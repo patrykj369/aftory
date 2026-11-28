@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 import type { Copy } from '../i18n';
 
-const rowA = ['CycloneDX 1.6', 'Dependency‑Track', 'Azure DevOps', '.NET', 'IIS', 'Windows Server', 'PostgreSQL', 'OpenAPI', 'OIDC', 'Docker Compose'];
-const rowB = ['release ID', 'sha256 digest', 'SBOM revision', 'runtime manifest', 'topology scope', 'evidence TTL', 'rollback', 'verified closure', 'exception', 'audit trail'];
+const rowA = ['CycloneDX', 'Dependency‑Track', 'Azure DevOps', '.NET', 'IIS', 'Windows Server', 'PostgreSQL', 'OpenAPI', 'OIDC', 'Docker'];
 
 function Row({ items, reverse }: { items: string[]; reverse?: boolean }) {
   const all = [...items, ...items];
@@ -22,7 +21,6 @@ export default function Marquee({ t }: { t: Copy }) {
     <section className="marquee" aria-label={t.marquee}>
       <p className="marquee__label">{t.marquee}</p>
       <Row items={rowA} />
-      <Row items={rowB} reverse />
     </section>
   );
 }
