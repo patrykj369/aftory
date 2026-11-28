@@ -20,6 +20,15 @@ const en = {
     primary: 'See how it works',
     secondary: 'Try the planner',
     points: ['No permanent agent', 'No customer passwords', 'Unknown stays unknown'],
+    ledger: {
+      title: 'Release 4.2.1 · fix for DEMO-2026-0001',
+      claimed: 'Ticket says',
+      evidence: 'Evidence says',
+      claim: 'Fix shipped',
+      checking: 'checking evidence…',
+      observed: (d: number) => `observed day ${d}`,
+      foot: 'One release, four installations. Only one fix is proven.',
+    },
   },
   app: {
     demo: 'Demo data',
@@ -198,6 +207,15 @@ const pl: Copy = {
     primary: 'Zobacz, jak to działa',
     secondary: 'Wypróbuj planer',
     points: ['Bez stałego agenta', 'Bez haseł klientów', 'Nieznane zostaje nieznane'],
+    ledger: {
+      title: 'Wydanie 4.2.1 · poprawka DEMO-2026-0001',
+      claimed: 'Według ticketu',
+      evidence: 'Według dowodów',
+      claim: 'Poprawka wydana',
+      checking: 'sprawdzanie dowodów…',
+      observed: (d: number) => `obserwacja: dzień ${d}`,
+      foot: 'Jedno wydanie, cztery instalacje. Tylko jedna poprawka jest potwierdzona.',
+    },
   },
   app: {
     demo: 'Dane demo',

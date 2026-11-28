@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 import { useEffect, useState } from 'react';
 import { copy, detectLang, saveLang, type Lang } from './i18n';
-import { magneticHandlers, useRevealAll, useScrollProgress } from './hooks/motion';
-import Horizon from './components/Horizon';
+import { magneticHandlers, useRevealAll } from './hooks/motion';
+import ReleaseLedger from './components/ReleaseLedger';
 import ProductWindow from './components/ProductWindow';
 import Marquee from './components/Marquee';
 import Story from './components/Story';
@@ -37,7 +37,6 @@ export default function App() {
   const [lang, setLang] = useState<Lang>(detectLang);
   const [scrolled, setScrolled] = useState(false);
   const t = copy[lang];
-  const [heroRef, heroP] = useScrollProgress<HTMLElement>();
   useRevealAll([lang]);
 
   useEffect(() => {
@@ -55,7 +54,6 @@ export default function App() {
   }, []);
 
   const other: Lang = lang === 'en' ? 'pl' : 'en';
-  let wordIndex = 0;
 
   return (
     <>
@@ -84,34 +82,29 @@ export default function App() {
       </header>
 
       <main id="main">
-        <section className="hero" id="top" ref={heroRef} aria-labelledby="hero-title" style={{ '--hp': heroP } as React.CSSProperties}>
-          <Horizon />
-          <div className="hero__fade" aria-hidden="true" />
-          <div className="wrap hero__inner">
-            <p className="pill"><span className="pill__tag">{t.hero.badge}</span>{t.hero.badgeText}</p>
-            <h1 id="hero-title" className="hero__title" key={lang}>
-              {t.hero.title.map((line, li) => (
-                <span className={`hero__line${li === 1 ? ' hero__line--accent' : ''}`} key={li}>
-                  {line.split(' ').map((w) => {
-                    const i = wordIndex++;
-                    return (
-                      <span className="word" key={i}>
-                        <span style={{ animationDelay: `${120 + i * 80}ms` }}>{w}</span>
-                      </span>
-                    );
-                  })}
-                </span>
-              ))}
-            </h1>
-            <p className="hero__lead">{t.hero.lead}</p>
-            <div className="cta">
-              <a className="btn btn--primary btn--lg" href="#story" {...magneticHandlers()}>{t.hero.primary} <span aria-hidden="true">→</span></a>
-              <a className="btn btn--glass btn--lg" href="#planner" {...magneticHandlers()}>{t.hero.secondary}</a>
+        <section className="hero" id="top" aria-labelledby="hero-title">
+          <div className="hero__grid" aria-hidden="true" />
+          <div className="wrap hero__inner" key={lang}>
+            <div className="hero__copy">
+              <p className="hero__stage mono"><span className="hero__stagetag">{t.hero.badge}</span>{t.hero.badgeText}</p>
+              <h1 id="hero-title" className="hero__title">
+                <span className="hero__line">{t.hero.title[0]}</span>
+                <span className="hero__line hero__line--accent">{t.hero.title[1]}</span>
+              </h1>
+              <p className="hero__lead">{t.hero.lead}</p>
+              <div className="cta">
+                <a className="btn btn--primary btn--lg" href="#story">{t.hero.primary} <span aria-hidden="true">→</span></a>
+                <a className="btn btn--glass btn--lg" href="#planner">{t.hero.secondary}</a>
+              </div>
+              <ul className="hero__points">
+                {t.hero.points.map((p) => <li key={p}>{p}</li>)}
+              </ul>
             </div>
-            <ul className="hero__points">
-              {t.hero.points.map((p) => <li key={p}>{p}</li>)}
-            </ul>
+            <ReleaseLedger t={t} />
           </div>
+        </section>
+
+        <section className="product-peek" aria-label={t.nav.features}>
           <div className="wrap">
             <ProductWindow t={t} />
           </div>

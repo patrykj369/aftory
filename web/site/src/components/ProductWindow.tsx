@@ -4,7 +4,7 @@ import { useMemo } from 'react';
 import type { Copy } from '../i18n';
 import { aggregate, steps, summarize } from '../demo/ledger';
 import { Status } from './Status';
-import { useInView, useScrollProgress, useTicker } from '../hooks/motion';
+import { useInView, useTicker } from '../hooks/motion';
 import aftermark from '../../../../assets/aftermark.svg';
 
 const navIcons = [
@@ -19,7 +19,6 @@ const navIcons = [
 
 export default function ProductWindow({ t }: { t: Copy }) {
   const [viewRef, inView] = useInView<HTMLDivElement>();
-  const [scrollRef, p] = useScrollProgress<HTMLDivElement>();
   const tick = useTicker(2600, inView);
   const idx = tick % steps.length;
   const step = steps[idx]!;
@@ -29,19 +28,11 @@ export default function ProductWindow({ t }: { t: Copy }) {
     return Array.from({ length: 5 }, (_, i) => t.app.events[(tick + n - i) % n]!);
   }, [tick, t]);
 
-  // Tilt from 22deg to 0 as the window scrolls into place.
-  const k = Math.min(1, Math.max(0, (p - 0.05) / 0.35));
-  const style = {
-    '--tilt': `${(1 - k) * 22}deg`,
-    '--lift': `${(1 - k) * 60}px`,
-    '--scale': `${0.92 + k * 0.08}`,
-  } as React.CSSProperties;
-
   const values = [step.installations.length, sum.fixed, sum.affected, sum.unknown + sum.partial + sum.stale + sum.pending + sum.conflict];
 
   return (
-    <div className="pw-stage" ref={scrollRef}>
-      <div className="pw" ref={viewRef} style={style}>
+    <div className="pw-stage" data-reveal>
+      <div className="pw" ref={viewRef}>
         <div className="pw__chrome">
           <span className="pw__dots" aria-hidden="true"><i /><i /><i /></span>
           <span className="pw__url mono">app.aftory · {t.app.org}</span>
