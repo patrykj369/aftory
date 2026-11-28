@@ -1,0 +1,92 @@
+# 03. Wymagania funkcjonalne
+
+[← Zakres](02_MVP_SCOPE.md) · [Procesy →](04_WORKFLOWS_UX.md)
+
+Każde wymaganie ma stabilne ID, priorytet i kryterium akceptacji. Szczegółowe reguły normatywne: [model domenowy](05_DOMAIN_MODEL.md). W razie sprzeczności nie implementować na podstawie domysłu: zapisać decyzję i uzgodnić zmianę. „Operator” oznacza uprawnionego użytkownika producenta.
+
+## FR-01. Organizacja, tożsamość i dostęp
+
+| ID | Priorytet | Wymaganie | Kryterium akceptacji |
+|---|---|---|---|
+| FR-001 | MUST | Organizacja producenta z izolowanymi danymi i członkostwem | Żądanie użytkownika A do zasobu organizacji B nie ujawnia ani treści, ani istnienia zasobu. |
+| FR-002 | MUST | Logowanie OIDC i zaproszenia do organizacji; brak lokalnych haseł użytkowników | Użytkownik bez aktywnego członkostwa nie uzyskuje dostępu; unieważnienie członkostwa działa również dla aktywnej sesji zgodnie z polityką. |
+| FR-003 | MUST | Role Administrator, Security Manager, Operator, Viewer i tożsamość integracji | Viewer nie modyfikuje; Operator nie zmienia polityk zaufania ani nie zatwierdza ocen SCA; token integracji nie ma dostępu do UI. |
+| FR-004 | MUST | Audyt zmian, importów, zatwierdzeń, eksportów i prób naruszenia uprawnień | Dla zmiany można wskazać aktora, organizację, czas, obiekt, typ akcji, correlation ID i wynik. |
+
+## FR-02. Product Registry i SBOM
+
+| ID | Priorytet | Wymaganie | Kryterium akceptacji |
+|---|---|---|---|
+| FR-010 | MUST | CRUD produktów i archiwizacja bez usuwania historii | Produkt archiwalny nie przyjmuje nowych wydań bez reaktywacji; historia pozostaje dostępna. |
+| FR-011 | MUST | Rejestr wydania z niezmiennym release ID, etykietą wersji, artefaktem i digestem | Dwa buildy o tej samej wersji mają odrębne ID; ponowne przesłanie identycznego manifestu jest idempotentne. |
+| FR-012 | MUST | Import CycloneDX JSON (zakres 1.6 w pierwszej wersji) z walidacją schematu, limitami, identyfikatorem i hashem dokumentu | Błędny format odrzucony z przyczyną; prawidłowy dokument przypięty do konkretnego wydania, nigdy wyłącznie do nazwy produktu. |
+| FR-013 | MUST | Historia wersji SBOM i manifestów | Korekta tworzy nową rewizję; zależne oceny są oznaczone do ponownej weryfikacji, bez nadpisywania wcześniejszego dowodu. |
+| FR-014 | SHOULD | Wczytywanie SPDX oraz dodatkowych formatów | Nie rozbija podstawowego kontraktu wydań; format rozpoznany jawnie. |
+
+## FR-03. Installed Base
+
+| ID | Priorytet | Wymaganie | Kryterium akceptacji |
+|---|---|---|---|
+| FR-020 | MUST | Rejestr klientów i instalacji produktu, środowisko, właściciel procesu, opcjonalne identyfikatory zewnętrzne | Jeden klient ma wiele instalacji; instalacja należy do jednego produktu w MVP. |
+| FR-021 | MUST | Węzły z niezmiennym ID, typem i rolą w topologii | Dwa węzły mogą mieć różne wydania; brak dowodu jednego nie może zostać przykryty dowodem drugiego. |
+| FR-022 | MUST | Jawne potwierdzenie zakresu topologii, jego źródło, czas i ważność | Niekompletna/przeterminowana topologia blokuje potwierdzenie poprawki dla całej instalacji. |
+| FR-023 | MUST | Import CSV klientów, instalacji i węzłów z podglądem, walidacją i mapowaniem ID | Błędy wierszy widoczne przed zatwierdzeniem; powtórzenie importu nie duplikuje rekordów; użytkownik otrzymuje raport. |
+| FR-024 | MUST | Archiwizacja i dekomisja węzłów/instalacji z uzasadnieniem i dowodem | Dezaktywacja nie usuwa historii; niepotwierdzone wycofanie nie usuwa jednostki z zakresu kampanii. |
+
+## FR-04. Exposure Engine
+
+| ID | Priorytet | Wymaganie | Kryterium akceptacji |
+|---|---|---|---|
+| FR-030 | MUST | Import ustaleń SCA z zachowaniem źródła, identyfikatorów, komponentu, severity, czasu i surowego odnośnika | Powtórne pobranie nie mnoży ustaleń; aliasy CVE/GHSA nie są automatycznie scalane bez rozpoznanej tożsamości. |
+| FR-031 | MUST | Ocena wpływu podatności na wydanie: affected/fixed/not_affected/unknown oraz uzasadnienie i dowód | Sama obecność komponentu nie potwierdza exploitable; brak ustalenia nie oznacza not_affected. |
+| FR-032 | MUST | Zatwierdzanie i rewizje ocen przez Security Manager | Zmiana oceny uruchamia przeliczenie zależnych instalacji i kampanii, a decyzje pozostają audytowalne. |
+| FR-033 | MUST | Obliczanie stanu węzła i agregacja instalacji w kontekście jednej podatności | Przypadki wielowęzłowe, brak oceny, konflikt, niepełna topologia i przeterminowanie zachowują reguły FR-040–046. |
+| FR-034 | MUST | Lista wpływu filtrowana po produkcie, podatności, kliencie, statusie i czasie | Liczby w dashboardzie sumują się do zakresu, osobno pokazują braki danych; eksport odpowiada filtrom. |
+| FR-035 | SHOULD | Import/eksport VEX w uzgodnionym formacie | Niezaakceptowana informacja VEX nie zamyka problemu. |
+
+## FR-05. Evidence Engine
+
+| ID | Priorytet | Wymaganie | Kryterium akceptacji |
+|---|---|---|---|
+| FR-040 | MUST | Rejestr źródeł, tożsamości węzłów, zakresu, polityk ważności i dopuszczalnych typów obserwacji | Nowe źródło jest niezaufane domyślnie; nie może samodzielnie nadać sobie uprawnień do dowolnego węzła. |
+| FR-041 | MUST | Obserwacje runtime, offline, pipeline, download, manual, change z observedAt i receivedAt | Dane importowane nie są nadpisywane; korekty są osobnymi zdarzeniami; błędy czasu i mapowania trafiają do kwarantanny. |
+| FR-042 | MUST | Weryfikacja manifestu runtime i zgodności identyfikatorów, zakresu i autoryzacji źródła | Nieznany digest, nierozpoznany węzeł, brak wymaganych artefaktów lub nieautoryzowane źródło nie dają potwierdzenia poprawki. |
+| FR-043 | MUST | Rozróżnienie jakości dowodu i faktu deploymentu od runtime | Pobranie, deklaracja klienta, samo zakończenie pipeline'u i niezweryfikowany plik offline nie potwierdzają poprawki. |
+| FR-044 | MUST | Przeterminowanie, konflikt, invalidacja po zmianie lub rollbacku | Nowe wdrożenie po ostatniej obserwacji powoduje ponowną weryfikację; niejednoznaczna kolejność nie skutkuje stanem fixed. |
+| FR-045 | MUST | Wyjaśnienie stanu z powodem, identyfikatorami wejść, wersją polityki i czasem przeliczenia | Użytkownik widzi, dlaczego stan jest nieznany i jakie informacje są potrzebne. |
+| FR-046 | MUST | Ponowna ocena na zdarzenie, zmianę polityki i upływ ważności | Stan nieaktualny nie jest wyświetlany jako potwierdzony nawet przy opóźnionym zadaniu w tle. |
+| FR-047 | SHOULD | Podpisane raporty offline z ochroną przed replay i rejestracją kluczy | Podpis sam nie dowodzi prawdziwości pomiaru; tylko dopuszczone źródło i metoda mogą nadać status silnego dowodu. |
+
+## FR-06. Evidence Gap Planner
+
+| ID | Priorytet | Wymaganie | Kryterium akceptacji |
+|---|---|---|---|
+| FR-050 | MUST | Generowanie atomowych luk dla węzłów/topologii z kodem przyczyny | Znana podatna instalacja może mieć równolegle luki innych węzłów; luka nie jest zadaniem naprawy. |
+| FR-051 | MUST | Katalog akcji z pokryciem luk, szacowanymi minutami, typem, właścicielem, ograniczeniami i źródłem | Koszt nieujemny, działanie niedostępne wykluczone, pokrycie wyjaśnialne. |
+| FR-052 | MUST | Obliczenie planu przy limicie minut, zgodach na kontakt i raport offline | Maksymalizacja pokrycia w zadanym zakresie, następnie minimalizacja kosztu; luki bez akcji pozostają jawne. |
+| FR-053 | MUST | Plan z uzasadnieniem, szacunkami, niepokrytymi lukami i statusem optimal/heuristic | Czas obliczeń ograniczony; wynik heurystyczny nie jest opisywany jako optimum. |
+| FR-054 | MUST | Zatwierdzenie planu przez operatora i utworzenie zadań | Wygenerowanie/wykonanie zadania samo nie zmienia stanu instalacji; ponowna akceptacja identycznego planu nie duplikuje zadań. |
+| FR-055 | MUST | Plan przelicza się przy zmianie luk, akcji lub ograniczeń; stare plany zachowane | Nieaktualny plan wymaga ponownego przeglądu; nie wykonuje zewnętrznych czynności samodzielnie. |
+
+## FR-07. Kampanie, komunikacja i raportowanie
+
+| ID | Priorytet | Wymaganie | Kryterium akceptacji |
+|---|---|---|---|
+| FR-060 | MUST | Kampania dla produktu i podatności z zakresem, wydaniem poprawki, właścicielem, datami | Zakres zapamiętany i monitorowany; nowe dotknięte instalacje sygnalizowane, nie znikają w raportach. |
+| FR-061 | MUST | Zadania: analiza, kontakt, aktualizacja poza PSCP, weryfikacja; statusy i terminy | Zadanie może zakończyć się niepowodzeniem; zakończenie zadania nie stanowi dowodu runtime. |
+| FR-062 | MUST | Rejestr komunikacji z klientem, data, odbiorca referencyjny, kanał i wynik | Brak automatycznej wysyłki w MVP; zapis komunikacji nie oznacza potwierdzenia aktualizacji. |
+| FR-063 | MUST | Rozróżnienie verified closure, exception/accepted risk i open | Brak kompletnego dowodu blokuje verified closure; wyjątek wymaga uprawnienia, powodu, terminu i osobnego raportowania. |
+| FR-064 | MUST | Automatyczne ponowne otwarcie/review po zmianie stanu, wygaśnięciu dowodu lub zmianie zakresu | Kampania zamknięta nie może pozostać oznaczona jako potwierdzona po wykryciu rollbacku. |
+| FR-065 | MUST | Raport CSV/JSON oraz czytelny wydruk HTML, zawierający stan, zakres, dowody i niepewność | Eksport podlega RBAC i audytowi; czas danych i wersja polityki jawne; brak deklaracji „bezpieczny ogólnie”. |
+| FR-066 | SHOULD | Synchronizacja ticketów w Jira, idempotentne powiązania i statusy | Zamknięty ticket w Jira nie zamyka ustalenia w PSCP. |
+
+## FR-08. Integracje i obsługa operacyjna
+
+| ID | Priorytet | Wymaganie | Kryterium akceptacji |
+|---|---|---|---|
+| FR-070 | MUST | Wersjonowane API ingest z uwierzytelnianiem, idempotencją i limitami | Ponowienie żądania z tym samym ID i treścią zwraca poprzedni wynik; inna treść z tym ID wywołuje konflikt. |
+| FR-071 | MUST | Adapter Dependency-Track do kontrolowanego importu ustaleń dla przypisanego wydania | Niepowodzenie integracji widoczne, poprzednie dane nie znikają; brak danych oznacza niepewność. |
+| FR-072 | MUST | Referencyjny kontrakt Azure DevOps: SBOM, manifest, zdarzenie wdrożenia i odrębna obserwacja runtime; lokalny emitter/API | Test lokalny w laboratorium potwierdza przepływ; deployment nie awansuje sam do runtime. Nie wymaga tworzenia pipeline'u projektu ani płatnego CI/CD. |
+| FR-073 | MUST | Referencyjna metoda pomiaru Windows/.NET bez stałego agenta PSCP | Uruchamiana przez uprawnionego operatora lub istniejące narzędzie; brak dostępu nie prowadzi do zgadywania stanu. |
+| FR-074 | MUST | Status synchronizacji, retry, kwarantanna, diagnostyka i ręczne ponowienie | Awaria źródła nie tworzy fałszywego statusu fixed; operator widzi last success i błąd. |
+| FR-075 | SHOULD | Dokumentacja integracji z istniejącym GitHub Actions klienta, dodatkowy adapter CRM/ITSM | Ten sam kontrakt źródłowy bez odmiennej logiki bezpieczeństwa; brak tworzenia workflow projektu, wykonywalny przykład odroczony do odrębnej zgody. |

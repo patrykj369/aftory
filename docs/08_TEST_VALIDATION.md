@@ -1,0 +1,76 @@
+# 08. Testy, laboratorium i walidacja
+
+[← Bezpieczeństwo](07_SECURITY_NFR.md) · [Decyzje →](09_DECISIONS_RISKS.md)
+
+## 1. Podejście
+
+PoC potwierdza jedynie wykonalność uproszczonej logiki na danych syntetycznych. MVP musi osobno udowodnić poprawność reguł, rzeczywistą integrację, wartość operacyjną i gotowość do zapłaty. Brak wywiadów i testów konkurentów jest nadal ograniczeniem. Testy opisane poniżej nie zostały wykonane na MVP, ponieważ jego kod jeszcze nie istnieje.
+
+## 2. Laboratorium (R&D-003–006)
+
+Publiczna lub własna demonstracyjna aplikacja .NET z trzema buildami; co najmniej dwa buildy mają różny manifest, także przy tej samej etykiecie wersji. Używać wyłącznie kontrolowanych danych i komponentów testowych, bez narażania systemów publicznych; realny SBOM i wyniki SCA z prawdziwych zależności pozyskać w odizolowanym środowisku. Nie uruchamiać exploita. Zbudować 3–5 odrębnych instalacji (jedna wielowęzłowa), dwa typy źródeł runtime oraz jeden scenariusz bez dostępu. Użyć lokalnych poleceń build/test/SBOM, referencyjnego kontraktu zdarzeń Azure DevOps (lokalny emitter), Dependency-Track i rzeczywistego pomiaru manifestu uruchomionej aplikacji. Rzeczywisty, już dostępny zewnętrzny pipeline tylko po autoryzacji i bez nieuzgodnionych kosztów; brak GitHub Actions i CI/CD własnego repozytorium. Rozszerzyć do 20 syntetycznych instalacji dla reprodukcji PoC.
+
+Zarejestrować: publikacja wydania, pobranie, deployment, pomiar runtime, częściowa aktualizacja, rollback, zdarzenie opóźnione, awaria źródła, błędna tożsamość i wygasły dowód. Wersje i oczekiwane wyniki zapisać przed uruchomieniem testów; zachować powtarzalne fixtures bez sekretów.
+
+## 3. Macierz testów akceptacyjnych
+
+| ID | Zakres / przypadek | Oczekiwany wynik | Wymagania |
+|---|---|---|---|
+| T-REG-01 | Identyczny numer wersji, dwa różne buildy | Odrębne wydania; nie można połączyć po etykiecie | FR-011 |
+| T-REG-02 | Niepoprawny SBOM, ponowny import, korekta | Walidacja, idempotencja, rewizja i review | FR-012,013 |
+| T-REG-03 | Import 20 instalacji z błędnym mapowaniem | Podgląd błędów; poprawny import bez duplikatów | FR-020–024 |
+| T-SCA-01 | CVE w zależności i niezaakceptowane VEX | Ustalenie widoczne, ocena nie potwierdza braku wpływu | FR-030–032 |
+| T-SCA-02 | Ustalenie zniknęło, zmienił się SBOM | Brak automatycznego fixed; review | FR-013,032 |
+| T-EV-01 | Pobranie, deklaracja lub pipeline | Nie daje fixed | FR-041,043 |
+| T-EV-02 | Runtime z odpowiednim manifestem i autoryzacją | Fixed tylko dla podatności z zatwierdzoną oceną fixed | FR-031,042 |
+| T-EV-03 | Nieznany hash, hash na dysku bez runtime, brak artefaktu lub niezaufane źródło | Unknown/pending, nigdy fixed | FR-040–043 |
+| T-EV-04 | Duplikat, replay, przyszły czas, spóźnione i sprzeczne zdarzenia | Idempotencja, kwarantanna lub konflikt; brak fałszywego fixed | FR-041,044,070 |
+| T-EV-05 | Węzeł podatny, węzeł bez danych, niepełny/nieaktualny zakres | Affected/partial/unknown zależnie od reguł; wszystkie luki widoczne | FR-021,022,033,050 |
+| T-EV-06 | Poprawione wydanie na wszystkich znanych węzłach, pełny zakres | Fixed z identyfikatorami dowodów i ważnością | FR-033,045 |
+| T-EV-07 | Upływ TTL i opóźniony worker | Brak aktualnego fixed na odczycie | FR-046 |
+| T-EV-08 | Rollback/nowy deployment po pomiarze | Invalidacja, ponowne otwarcie, nowy pomiar podatnego wydania → affected | FR-044,064 |
+| T-EV-09 | Rewizja oceny, utrata zaufania do źródła | Ponowna ocena zależnych wyników | FR-032,040,046 |
+| T-PL-01 | Wiele luk pokrytych przez akcję zbiorczą | Maksymalne pokrycie i niższy koszt przy identycznych danych | FR-050–053 |
+| T-PL-02 | Limit, zakaz kontaktu, brak akcji, nakładające się zakresy | Brak naruszeń ograniczeń, brak podwójnego liczenia, jawne luki | FR-051,052 |
+| T-PL-03 | Duży problem lub timeout | Jawny tryb heuristic, wynik wykonalny, UI nieblokowane | FR-053 |
+| T-PL-04 | Plan zatwierdzony, zadanie wykonane bez dowodu | Stan instalacji bez zmian; powtórka nie duplikuje zadań | FR-054,055 |
+| T-CAM-01 | Próba closure przy unknown / częściowej topologii | Verified closure odrzucone; wyjątek osobno | FR-060–064 |
+| T-CAM-02 | Eksport raportu i nowa instalacja po utworzeniu kampanii | Raport ze snapshotem; nowa instalacja sygnalizowana | FR-060,065 |
+| T-INT-01 | Lokalne zdarzenia wg kontraktu CI/CD, D-Track, runtime w laboratorium | Pełny przepływ i jawne błędy synchronizacji | FR-070–074 |
+| T-SEC-01 | Cross-tenant odczyt/zapis/listy/job/storage/export | Odmowa i brak ujawnienia danych | FR-001,003,004 |
+| T-SEC-02 | Token spoza zakresu / cofnięty / podmieniona tożsamość | Odmowa i zapis audytowy | FR-002,003,040,070 |
+| T-SEC-03 | Próba modyfikacji historycznych dowodów | Brak możliwości nadpisania przez użytkownika | FR-004,041 |
+| T-SEC-04 | Sekrety i dane klientów w logu/raporcie | Redakcja, prywatne storage i ograniczenie eksportu | NFR-01 |
+| T-SEC-05 | Złośliwy JSON/CSV/HTML, zbyt duży plik | Bezpieczne odrzucenie lub escapowanie | NFR-01 |
+| T-SEC-06 | Niedozwolony host/redirect w konektorze | Brak połączenia, widoczny błąd | NFR-01 |
+| T-SEC-07 | CSRF, niepoprawny token, nieaktywne członkostwo | Odmowa | FR-002,003 |
+| T-SEC-08 | Próba wywołania dowolnego polecenia u klienta | Brak takiej zdolności w produkcie | FR-073 |
+| T-NFR-01 | Obciążenie i duży planner/import | Quoty, limity, pomiary p95, brak blokady API | NFR-03–06 |
+| T-NFR-02 | Odtworzenie po awarii | Udokumentowany wynik RPO/RTO i spójność danych | NFR-07 |
+| T-NFR-03 | Dostępność, uruchomienie lokalne, alerty | Smoke, klawiatura, runbook | NFR-08–11 |
+
+Unit: reguły domeny, parser, solver z referencyjnym brute-force dla małych zbiorów, zegar kontrolowany. Integration: PostgreSQL, izolacja, worker, outbox, retry, API contract tests. E2E: scenariusz od onboarding do report i ponownego otwarcia. Security: testy negatywne również dla eksportów i zadań w tle. Do każdego błędu regresyjny test. Testy manualne w przeglądarce dla kluczowych ekranów.
+
+Kontrole jakości (w tym build, lint, testy, SCA, skan sekretów, SBOM i smoke) uruchamiać lokalnie i rejestrować ich rzeczywisty wynik w PR. Brak workflow CI/CD nie zwalnia z żadnego testu. Rzeczywisty test transportu zewnętrznego pipeline'u odnotować osobno; nie deklarować jego wykonania na podstawie fixtures. Automatyzacja testów lokalnych nie jest automatyzacją CI/CD repozytorium.
+
+## 4. Benchmark operacyjny i unikatowość
+
+Na identycznych danych porównać: (A) proces rzeczywisty w firmie (arkusze, CI/CD, SCA, ITSM), (B) PSCP bez planera i (C) PSCP z plannerem. Zmierzyć czas operatora, konfigurację i mapowanie źródeł, liczbę kontaktów, nieudane odczyty, kompletność i fałszywe potwierdzenia, także czas oczekiwania. Zachować ten sam rygor dowodowy i scope. Koszty zadeklarowane w plannerze porównać z wykonaniem; nie liczyć szacunków z PoC jako oszczędności.
+
+Równolegle przetestować Distr, ArtefactFlow oraz Dependency-Track + Jira na tym samym scenariuszu (lub demo dostawcy z tym scenariuszem). Sprawdzić: import bez zmiany dystrybucji, Windows/IIS, topologię, aktualność dowodów, plany wieloźródłowe z ograniczeniami, brak fałszywego closure i wysiłek konfiguracji. Zapisać dokładną wersję produktu, plan cenowy, datę i dowód. Brak dostępu do funkcji ≠ brak funkcji. Dopiero po tym można oceniać siłę wyróżnika.
+
+## 5. Walidacja komercyjna
+
+Wywiady problemowe (12 niezależnych ISV) o ostatniej rzeczywistej kampanii, kosztach i narzędziach; nie prezentować koncepcji na początku. Celowo uwzględnić firmy, które problem rozwiązały. Nie udostępniać poufnych danych bez umów i zgód. Rekrutacja i pytania z Validation Lab; brak kontaktów wykonanych na tym etapie.
+
+| Bramka | Roboczy warunek GO |
+|---|---|
+| G1 – problem | ≥ 12 firm, ≥ 7 potwierdza powtarzalny kosztowny problem, ≥ 5 niewystarczalność obecnego procesu |
+| G2 – dostęp do danych | ≥ 3 firmy zgadzają się na retrospekcję/pilota z uzgodnionymi danymi |
+| G3 – poprawność | Zero fałszywych fixed/verified closure w uzgodnionym zestawie; przejście wszystkich krytycznych testów i bramki bezpieczeństwa |
+| G4 – wartość | W ≥ 2 z 3 retrospekcji co najmniej 30% mniej pracy weryfikacyjnej przy równym pokryciu i rygorze; ≥ 2 firmy potwierdzają wagę wyróżnika, porównanie z konkurentem wykonane |
+| G5 – komercjalizacja | ≥ 2 rzeczywiste zobowiązania do płatnego pilota; gotowość do abonamentu testowana osobno |
+
+Etap III proponował również 50% skrócenia czasu ustalenia zakresu wpływu. To oddzielna metryka eksploracyjna, nie zamiennik progu 30% dla weryfikacji z etapu V. Progi robocze zamrozić przed testami, zapisać zmiany wraz z uzasadnieniem. Cena pilota 1500–3000 PLN netto i abonamentu 499–1499 PLN netto/mies. to hipotezy z wcześniejszego raportu, nie cennik. GO techniczne pozwala na kontrolowane testy; GO komercyjne na dalsze finansowanie. Jeśli G1/G2/G4/G5 nie zachodzą, rozważyć pivot/stop; nie zwiększać funkcjonalności tylko dla ratowania hipotezy.
+
+Przed dopuszczeniem do pilota biznesowego potwierdzić zawarcie odpłatnej licencji komercyjnej albo wyraźny, pisemny wyjątek udzielony przez właściciela praw (zob. [LICENSE.md](../LICENSE.md)). Bezpłatny wyjątek nie jest dowodem osiągnięcia G5. Testy osobiste i laboratoryjne nie wymagają budowy systemu rozliczeń.

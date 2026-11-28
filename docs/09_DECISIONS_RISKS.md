@@ -1,0 +1,80 @@
+# 09. Decyzje architektoniczno-produktowe, ryzyka i źródła
+
+[← Walidacja](08_TEST_VALIDATION.md) · [Indeks](../README.md)
+
+## 1. Rejestr decyzji (ADR-lite)
+
+Decyzje ADR-001–012 są proponowane (PROPOSED); ADR-015 akceptuje nazwę, ADR-016 proponuje system wizualny, a ADR-017 zatwierdza znak, paletę i sylwetkę Peak. ADR-013 i ADR-014 odzwierciedlają wyraźne decyzje właściciela dotyczące odroczenia CI/CD i zasad odpłatności; ADR-018 zatwierdza wybór PolyForm i zastępuje wcześniejsze szczegółowe założenia ADR-014; ADR-019 historycznie opisywał kierunek strony v0.6, obecnie zastąpiony przez ADR-020; ADR-020 zatwierdza zasadę niezależnego projektu i wycofuje wcześniejsze makiety strony; warunki komercyjne wymagają uzgodnienia przed publikacją. Zmiana po rozpoczęciu implementacji wymaga nowej rewizji i aktualizacji wymagań/testów. Nie zmieniać historii po cichu.
+
+| ADR | Decyzja | Uzasadnienie / alternatywy |
+|---|---|---|
+| ADR-001 | Pierwszy segment: niezależni ISV on-premise/hybrydowi, .NET/Windows jako referencyjne środowisko | Dopasowanie kompetencji i możliwość niskokosztowego labu; nie wyklucza Linux/containers w przyszłości. |
+| ADR-002 | Brak własnego SCA i dystrybucji | Koncentracja na korelacji i dowodach; zależność od jakości danych zewnętrznych. |
+| ADR-003 | Agent-optional, bez stałego agenta w MVP | Mniej barier u klientów; nie zapewnia pełnej widoczności, wymaga jawnego unknown. |
+| ADR-004 | Niezmienna tożsamość wydania i manifest aktywnych artefaktów | Numer wersji nie wystarcza; koszt dodatkowego pomiaru i rejestracji. |
+| ADR-005 | Dowody append-only, wynik pochodny, polityki wersjonowane | Audyt i ponowna ocena; brak pełnego event sourcing w MVP. |
+| ADR-006 | Modularny monolit .NET/React/PostgreSQL, OIDC | Mały zespół, prostsze wdrożenie; alternatywy: mikroserwisy, inny stos, odroczone. |
+| ADR-007 | Multi-tenant od początku, pilot zamknięty | Izolacja danych nawet przy małej liczbie klientów; nie otwierać publicznego self-service. |
+| ADR-008 | Evidence Gap Planner jako MUST, deterministyczna optymalizacja | Rdzeń hipotezy wyróżnika; brak autonomicznych agentów i obietnic optimum po timeout. |
+| ADR-009 | Kontrakt Azure DevOps testowany lokalnie + Dependency-Track + CSV/API jako pierwsze integracje | Konkretny pionowy scenariusz bez marketplace i bez obowiązkowego zewnętrznego pipeline'u; potwierdzić wersje i dostępność przed implementacją. |
+| ADR-010 | Brak automatycznego wykonywania napraw i wysyłki do klienta | Ograniczenie ryzyka; operator kontroluje działania. |
+| ADR-011 | Oddzielenie verified closure od exception i statusu ticketu | Zapobieganie fałszywej pewności. |
+| ADR-012 | English-first UI z i18n, polska dokumentacja | Globalna ambicja, lokalny pilot; decyzja robocza do uzgodnienia. |
+| ADR-013 | Local-first: odroczenie CI/CD repozytorium (ACCEPTED) | Ograniczenie kosztów. Brak workflow GitHub Actions, runnerów i automatycznych buildów/deploy; lokalne skrypty i ręczny review. Integracje z CI/CD klientów pozostają. Wznowienie tylko po wyraźnej decyzji właściciela i ocenie kosztów. |
+| ADR-014 | Darmowy użytek osobisty, odpłatny biznesowy (SUPERSEDED przez ADR-018) | Historyczna decyzja o modelu. Zakres praw i wyjątków określa PolyForm; brak automatycznej egzekucji/billing w MVP. |
+| ADR-015 | Nazwa Aftory (ACCEPTED jako wybór właściciela) | Publiczna marka, identyfikatory PSCP pozostają; weryfikacja znaku i domeny przed publikacją. |
+| ADR-016 | Wspólny dark-first design, Afi, PL/EN landing (PARTIALLY ACCEPTED; zob. ADR-017) | Historyczna propozycja wspólnego designu, tokenów i demo; część dotycząca struktury strony została zastąpiona przez ADR-020. Nie rozszerza MVP technicznego. |
+| ADR-017 | Afi Peak, znak i paleta (ACCEPTED) | Zastępuje wcześniejszego motyla; jedna kanoniczna sylwetka i mimika jako warstwa. Szczegóły komponentu, animacji i social: docs/13. Nie zmienia reguł domenowych, licencji ani zasad local-first. |
+
+| ADR-018 | PolyForm Noncommercial License 1.0.0 (ACCEPTED) | Zastępuje autorski projekt licencji i niezgodne założenia ADR-014. Pełny tekst w [LICENSE.md](../LICENSE.md); komercyjne uprawnienia poza PolyForm na podstawie odrębnej odpłatnej umowy; [zasady](14_LICENSING.md). |
+| ADR-019 | Public website direction v0.6 (SUPERSEDED przez ADR-020) | Historyczna korekta kierunku. Wcześniejszy prototyp i narzucone motywy wizualne wycofano z roli referencji. |
+| ADR-020 | Niezależny design Aftory; OpenBot jako referencja jakościowa (ACCEPTED co do kierunku) | Decyzja właściciela: nie kopiować układu, kolejności sekcji, efektów ani kompozycji. Projekt oparty na potrzebach Aftory, zachowane Aftermark, kanoniczna paleta i Afi Peak. Brak kolejnych samodzielnych prototypów strony HTML. Docelowy layout wymaga odrębnej akceptacji; kryteria w docs/10–13. |
+
+## 2. Ryzyka
+
+| ID | Ryzyko | Poziom | Odpowiedź / warunek redukcji |
+|---|---|---|---|
+| R-01 | ArtefactFlow lub Distr ma równoważny planner lub lepszy workflow | Wysoki | Porównanie demonstracyjne na tych samych danych; pivot jeśli brak istotnej przewagi. |
+| R-02 | Firmy nie mają wiarygodnego rejestru i nie udostępnią danych | Wysoki | Import i retrospekcja przed rozbudową; jawny unknown, decyzja STOP przy braku dostępu. |
+| R-03 | Wysoki koszt przygotowania konektorów / mapowania | Wysoki | Jedna integracja każdego typu, kanoniczny kontrakt, pomiar całkowitego kosztu onboardingu. |
+| R-04 | Fałszywe fixed przez niepełny zakres, słabe źródło lub błędny manifest | Krytyczny | Reguły fail-closed, testy negatywne, review, ograniczenie twierdzeń. |
+| R-05 | Naruszenie izolacji tenantów, ujawnienie podatności klienta | Krytyczny | RBAC, tenant scope, testy cross-tenant, prywatny storage, bramka bezpieczeństwa. |
+| R-06 | Zaufane źródło przekazuje nieprawdziwy pomiar | Wysoki | Zakres i metoda, audyt, rotacja, odwołanie zaufania; w przyszłości attestation, nie obietnica pełnej weryfikacji. |
+| R-07 | Planner optymalizuje złe szacunki, a nie rzeczywistą pracę | Wysoki | Kalibracja kosztów, benchmark, wynik jako plan potencjalny; brak gwarancji. |
+| R-08 | Popyt wynika tylko z CRA lub nie dotyczy wybranego klienta | Wysoki | Walidacja niezależnie od regulacji i przydatności operacyjnej; analiza zakresu prawnego oddzielnie. |
+| R-09 | Produkt sam staje się przedmiotem regulacji lub wymaga szczególnych umów | Wysoki | Ocena prawna przed pilotem; brak deklaracji certyfikacji. |
+| R-10 | Jeden założyciel, za szeroki zakres | Wysoki | P0 przed P1, pionowy przepływ, brak marketplace i funkcji enterprise. |
+| R-11 | Konflikt własności intelektualnej i zobowiązań wobec pracodawcy | Wysoki | Uzgodnienia przed użyciem infrastruktury lub danych; osobne repo i środowisko. |
+| R-12 | Brak komercyjnej gotowości mimo dobrych testów | Wysoki | G5, płatne piloty i kryteria stop. |
+| R-13 | Brak CI powoduje pomijanie kontroli jakości lub niepowtarzalne buildy | Wysoki | Lokalne skrypty z kodami wyjścia, udokumentowane wersje narzędzi, ręczny review dowodów przed merge. |
+| R-14 | Nieuzgodnione koszty automatyzacji | Średni | Nie konfigurować runnerów ani zewnętrznego CI/CD bez zgody właściciela i oceny kosztów. |
+| R-15 | Niejasna licencja, nieuprawniony użytek komercyjny lub konflikt licencji zależności | Wysoki | Standardowa PolyForm i odrębne warunki komercyjne, przegląd prawny, audyt zależności, ręczna weryfikacja licencji w pilotażu. |
+
+| R-16 | Wtórny design, podobieństwo do konkretnej marki lub generyczny AI slop | Średni | Samodzielna koncepcja, jakościowy review oryginalności i użyteczności, zatwierdzenie właściciela; ADR-020. |
+
+## 3. Otwarte decyzje przed implementacją
+
+- Nazwa Aftory, znak, kanoniczna paleta i Afi Peak są ustalone; sprawdzenie znaków towarowych i domen pozostaje otwarte. Docelowy układ strony i szczegóły UI do zaprojektowania niezależnie od referencji oraz zatwierdzenia przez właściciela.
+- Model wdrożenia pilota (hosted lub self-hosted), budżet, region danych, dostawca OIDC, retencja i polityka backupów.
+- Konkretny mechanizm identyfikacji procesu .NET/IIS i wymaganych artefaktów dla publicznej aplikacji laboratoryjnej; czy bez zmian w aplikacji da się uzyskać wystarczający dowód.
+- Kontrakt mapowania ustaleń Dependency-Track do wydania i oceny SCA; reguła świeżości assessments.
+- Progi zaufania, tolerancja czasu, polityka konfliktów, dozwolona metoda offline w pierwszym pilocie.
+- Czy wystarczy jeden model instalacji/jeden produkt, czy rzeczywisty pilot wymaga zestawu produktów.
+- Polityka zatwierdzeń i wyjątków w małych zespołach; zakres dostępu operatorów i eksportu.
+- Wersje i zgodność licencji bibliotek, identyfikacja właściciela praw oraz uzupełnienie informacji o prawach w NOTICE.md, cennik, sposób zawarcia umowy, warunki wsparcia i ewentualne dodatkowe uprawnienia poza PolyForm. Model odpłatności został już ustalony; szczegółowe warunki wymagają przeglądu prawnego przed udostępnieniem.
+
+## 4. Źródła i status wiedzy
+
+Podstawą specyfikacji są wcześniejsze etapy projektu i inspekcja faktycznego HTML PoC (`product_security_poc.html`), a także raporty `product_security_opportunity_atlas_stage2.html` i `product_security_validation_stage3.html`. Opis MVP nie jest nowym pełnym badaniem rynku. Poniższe odnośniki pochodzą z wcześniejszych etapów i dokumentacji; ich aktualność, funkcjonalność oraz wersje API należy sprawdzić w zadaniu R&D przed implementacją. Nie przyjęto cen konkurencji jako podstawy decyzji architektonicznej.
+
+- [Distr – vulnerability management](https://distr.sh/docs/platform/vulnerability-management/): bezpośrednie nakładanie funkcjonalności.
+- [ArtefactFlow – installed base](https://docs.artefactflow.com/concepts/installed-base/): bezpośredni konkurent.
+- [Cybellum – integrations](https://cybellum.com/integrations/): zakres integracyjny Product Security.
+- [Replicated – instance insights](https://docs.replicated.com/vendor/instance-insights-details): widoczność instalacji.
+- [Dependency-Track discussion #5845](https://github.com/DependencyTrack/dependency-track/discussions/5845): sygnał potrzeby grupowania wydań według klientów/środowisk, nie reprezentatywne badanie.
+- [Dependency-Track](https://dependencytrack.org/): źródło ustaleń, nie zamiennik całego workflow.
+- [CycloneDX specification](https://cyclonedx.org/specification/overview/): format SBOM; dokładny schemat i wersje do przypięcia w repo.
+- [NIST SP 800-40 Rev. 4](https://csrc.nist.gov/pubs/sp/800/40/r4/final): kontekst zarządzania poprawkami i weryfikacji.
+- [Rozporządzenie UE 2024/2847 (CRA)](https://eur-lex.europa.eu/eli/reg/2024/2847/oj): kontekst prawny, nie dowód zgodności produktu ani obowiązek zakupu PSCP.
+
+Wyróżnik Evidence Gap Planner pozostaje hipotezą. Syntetyczne 55 vs 165 minut z PoC to wynik obliczenia na zadeklarowanych kosztach, nie niezależny pomiar. Potwierdzona implementacja PoC nie potwierdza poprawności całego MVP, gotowości komercyjnej ani unikatowości na świecie.
