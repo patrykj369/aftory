@@ -1,0 +1,54 @@
+# 02. Zakres MVP i granice produktu
+
+[← Wizja](01_PRODUCT_VISION.md) · [Wymagania →](03_FUNCTIONAL_REQUIREMENTS.md)
+
+## 1. Cel wydania
+
+Pierwszy produkt pilotażowy ma umożliwić producentowi przeprowadzenie jednej rzeczywistej kampanii bezpieczeństwa od importu ustalenia SCA do udokumentowanej oceny zasięgu, planu weryfikacji i kontroli wdrożenia poprawki. Ma działać bez stałego agenta PSCP i bez przekazywania haseł do serwerów klientów.
+
+MVP jest mniejszy niż docelową platformę Aftory. W pilotażu może obsługiwać kilka organizacji producentów, ale od pierwszej wersji wymaga izolacji danych. Nie jest otwartą usługą self-service dla dowolnego użytkownika Internetu.
+
+## 2. Priorytety
+
+- **MUST / P0:** warunek wydania pilotażowego; nie wolno usuwać krytycznych kontroli bezpieczeństwa dla przyspieszenia realizacji.
+- **SHOULD / P1:** funkcja zwiększająca wartość, do realizacji po działającym pionowym przepływie; nie blokuje pilota, o ile uzgodniono obejście.
+- **LATER / P2:** poza MVP, bez rozpoczęcia implementacji przed ponowną oceną.
+
+| Moduł | MUST | SHOULD / później |
+|---|---|---|
+| Organizacja i dostęp | Zaproszenia, OIDC, RBAC, tenant isolation, audyt | SSO klienta w odrębnym portalu (P2) |
+| Product Registry | Produkty, wydania, manifest artefaktów, CycloneDX JSON | SPDX, release discovery (P1) |
+| Installed Base | Klienci, instalacje, węzły, kompletność zakresu, import CSV | Synchronizacja CRM (P1) |
+| Exposure Engine | Import ustaleń, zaakceptowane oceny wydań, zakres wpływu | Zaawansowana automatyzacja VEX (P1) |
+| Evidence Engine | Obserwacje, pochodzenie, czas, weryfikacja tożsamości, konflikty, zmiany | Podpisane raporty offline (P1) |
+| Gap Planner | Katalog ręcznych i zbiorczych akcji, koszty, ograniczenia, plan, luki | Model prawdopodobieństwa sukcesu (P2) |
+| Kampania | Zadania, osoby, terminy, zapis komunikacji, raport, ponowne otwarcie | Jira sync (P1), wysyłka automatyczna (P2) |
+| Integracje | Importy plikowe, API push, jeden adapter SCA (Dependency-Track), referencyjny kontrakt zdarzeń Azure DevOps testowany lokalnie | Dodatkowe integracje CI/CD klientów, pozostałe SCA, ITSM (P1); CI/CD projektu odroczone (P2/decyzja) |
+| Operacje | Dashboard, eksport, kopie, logi, monitorowanie, kontrolowany onboarding | Automatyczne rozliczanie abonamentów i egzekwowanie licencji w aplikacji (P2); uprawnienia do pilota weryfikowane ręcznie |
+
+## 3. Minimalny scenariusz
+
+1. Użytkownik tworzy produkt i importuje trzy wydania z SBOM i manifestem.
+2. Importuje 20 instalacji, w tym wielowęzłowe, oraz ewidencję tożsamości węzłów.
+3. Pobiera/importuje ustalenia SCA i zatwierdza ocenę dla każdego wydania.
+4. System oblicza stan podatności osobno dla każdego węzła i agreguje instalacje.
+5. System wskazuje luki, a operator dobiera plan weryfikacji z dostępnych akcji.
+6. Operator prowadzi kampanię, rejestruje komunikację i nowe obserwacje; poprawkę dostarcza istniejący proces dystrybucji.
+7. System aktualizuje status na podstawie dowodów, reaguje na rollback, konflikt i upływ ważności.
+8. Użytkownik eksportuje raport z wynikami, ograniczeniami i identyfikatorami dowodów.
+
+## 4. Poza zakresem
+
+Skanowanie infrastruktury klientów i własny silnik CVE/SCA/SAST/DAST; automatyczne wdrażanie poprawek; zdalne wykonywanie poleceń; stały agent, EDR i inwentaryzacja całej infrastruktury; pełna obsługa CRA i raportowanie do organów; certyfikacja, doradztwo prawne; autonomiczni agenci AI; rozbudowane GRC, portal klienta, billing, marketplace konektorów; wsparcie dowolnych formatów SBOM; automatyczne ustalanie exploitability bez danych; produkcyjne high availability na wielu regionach. Podpis cyfrowy dowodów offline to rozszerzenie, nie wolno traktować niepodpisanego importu jako niezależnie zweryfikowanego dowodu.
+
+**Wyłączenie kosztowe:** CI/CD własnego repozytorium (GitHub Actions, workflow, runnery, automatyczne release/deploy, wymagane status checks zależne od CI) nie należy do początkowego MVP. Build i wszystkie kontrole jakości uruchamiane lokalnie. Integracja z istniejącym CI/CD klientów pozostaje w zakresie, lecz nie wymaga uruchomienia płatnej infrastruktury CI/CD na potrzeby projektu.
+
+**Licencja:** PolyForm Noncommercial 1.0.0, odrębna odpłatna licencja dla użytku komercyjnego nieobjętego PolyForm. Bez automatycznego systemu licencji, billing i paywalla. Zob. [LICENSE.md](../LICENSE.md) i [zasady](14_LICENSING.md).
+
+## 5. Warunki ukończenia
+
+- Wszystkie wymagania MUST i scenariusze krytyczne zaliczone (lokalnie, bez obowiązkowego CI/CD), brak otwartych błędów blokujących lub krytycznych luk bezpieczeństwa.
+- Działający end-to-end na rzeczywistym SBOM i kontrolowanych instalacjach laboratoryjnych; dane demo odseparowane.
+- Udokumentowane ograniczenia każdego źródła oraz brak automatycznego zamknięcia na podstawie pobrania, samego deploymentu lub deklaracji.
+- Dostępna procedura konfiguracji, onboarding, odtworzenie kopii i usunięcie danych pilota.
+- Bramka pilota technicznego i komercyjnego zgodna z [planem walidacji](08_TEST_VALIDATION.md); płatność nie zastępuje bramki bezpieczeństwa.

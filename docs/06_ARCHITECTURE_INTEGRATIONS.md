@@ -1,0 +1,130 @@
+# 06. Architektura techniczna i integracje
+
+[← Model domenowy](05_DOMAIN_MODEL.md) · [Bezpieczeństwo →](07_SECURITY_NFR.md)
+
+## 1. Proponowane decyzje architektoniczne
+
+Dla małego zespołu: modularny monolit, a nie mikroserwisy. Stos roboczy, do zatwierdzenia przed implementacją: ASP.NET Core / .NET 10, React + TypeScript, PostgreSQL, EF Core, OpenAPI, Docker i Docker Compose; OIDC przez istniejącego dostawcę tożsamości. Nie zakładamy zależności od Azure w domenie. Azure jako opcjonalne środowisko pilota, nie wymóg. Wybór konkretnych wersji pakietów i dostawcy OIDC dopiero po sprawdzeniu wsparcia, licencji i aktualnych podatności.
+
+```mermaid
+flowchart LR
+    A[Azure DevOps / CI] --> G[Authenticated Ingest API]
+    S[Dependency-Track] --> W[Integration Worker]
+    C[CSV / authorized operator] --> UI[React UI]
+    R[Existing monitoring / runtime collector] --> G
+    UI --> API[ASP.NET Core API]
+    G --> M[Domain modules]
+    API --> M
+    W --> M
+    M --> DB[(PostgreSQL)]
+    M --> B[(Private blob storage)]
+    DB --> W
+    O[OIDC provider] --> API
+```
+
+Frontend i API pod jednym originem (reverse proxy/BFF), ograniczenie CORS i bez przechowywania tokenów długoterminowych w localStorage. Worker może działać jako osobny proces tego samego monolitu, korzysta z trwałej kolejki w PostgreSQL i outbox. Brak potrzeby Redis, Kubernetes, message brokera czy data lake w MVP. Surowe dokumenty w prywatnym storage z kontrolą dostępu i checksumami; lokalnie wolumen, w pilocie zgodny adapter obiektowy. Nie zapisywać sekretów w payloadach lub DB w postaci jawnej.
+
+## 2. Sugerowana struktura kodu (nieutworzona)
+
+```text
+src/
+  Api/                 # HTTP, BFF, auth, OpenAPI
+  Worker/              # retry, ingest, sync, reevaluation
+  Modules/
+    Identity/
+    ProductRegistry/
+    InstalledBase/
+    Exposure/
+    Evidence/
+    Planner/
+    Campaigns/
+    Integrations/
+    Audit/
+  Infrastructure/      # DB, outbox, storage, telemetry
+  Web/                 # React, TypeScript, i18n
+  Collectors/          # referencyjny pomiar .NET/Windows
+contracts/             # schemas, OpenAPI, CSV templates
+lab/                   # bezpieczne środowisko testowe
+tests/                 # unit, integration, E2E, security
+infra/                 # lokalny compose, IaC po zatwierdzeniu hostingu
+```
+
+Moduły posiadają własne usługi i kontrakty; bez cyklicznych zależności. Reguły domenowe poza kontrolerami i UI; UI nie oblicza stanu bezpieczeństwa. Operacje zapisu atomowe, z outbox w tej samej transakcji. Migracje bazy wersjonowane i testowane. Projekcja stanu pochodnego odtwarzalna; nie zastępuje źródłowych dowodów.
+
+## 3. Kontrakty HTTP (projekt)
+
+Prefix `/api/v1`. Sesja użytkownika ustala organizację przez zweryfikowane członkostwo; ingest używa tożsamości integracji związanej z tenantem i zakresem. Każdy identyfikator sprawdzany serwerowo. Listy paginowane, filtrowane, przewidywalnie sortowane. `ProblemDetails` dla błędów, correlation ID, bez ujawniania danych innych organizacji. Operacje importu: upload/preview → commit → job status.
+
+| Metoda / ścieżka | Przeznaczenie |
+|---|---|
+| GET /products; POST /products | Rejestr produktów |
+| POST /products/{id}/releases | Utworzenie wydania i manifestu |
+| POST /releases/{id}/sbom-imports | Import SBOM do rewizji |
+| POST /installation-imports; POST /installation-imports/{id}/commit | Import CSV z podglądem |
+| GET /installations/{id}; GET /installations/{id}/nodes | Stan i topologia |
+| POST /installations/{id}/topology-observations | Obserwacja zakresu |
+| POST /findings/imports | Import ustaleń, w tym plikowe obejście |
+| PUT /releases/{id}/assessments/{vulnerabilityId} | Nowa rewizja oceny, z concurrency token |
+| POST /assessments/{id}/approve | Zatwierdzenie |
+| GET /exposures?vulnerabilityId=...&productId=... | Ocena wpływu |
+| POST /ingest/events | Ingest zdarzeń runtime/deployment/change |
+| GET /evidence/{id}; GET /evaluations/{id} | Ślad dowodowy i uzasadnienie |
+| POST /campaigns; GET /campaigns/{id} | Kampania |
+| POST /campaigns/{id}/plans | Obliczenie planu (job) |
+| POST /plans/{id}/approve | Zatwierdzenie snapshotu i utworzenie zadań |
+| POST /campaigns/{id}/communications | Rejestr komunikacji |
+| POST /campaigns/{id}/exceptions | Wyjątek z akceptacją |
+| POST /campaigns/{id}/close | Walidacja warunków zamknięcia |
+| GET /campaigns/{id}/report?format=csv | Raport (również JSON/HTML) |
+| GET /jobs/{id}; POST /jobs/{id}/retry | Stan i ponowienie zadania |
+
+Ścieżki robocze; `/ingest/events` korzysta z wersji kontraktu w polu schemaVersion i prefiksu API. Ustalić ostateczne URI w OpenAPI przed kodowaniem; nie traktować tej tabeli jako gotowej specyfikacji OpenAPI.
+
+## 4. Minimalny kontrakt zdarzenia integracyjnego
+
+Przykład syntetyczny, nie dane klienta. ID źródła wynika z uwierzytelnienia; pole payloadu nie nadaje zaufania. W produkcji walidacja JSON Schema, osobne schematy kind, limity i kontrola uprawnień do węzła.
+
+```json
+{
+  "schemaVersion": 1,
+  "eventId": "demo-runtime-001",
+  "kind": "runtime",
+  "installationExternalId": "lab-install-01",
+  "nodeExternalId": "lab-node-A",
+  "observedAt": "2026-11-28T12:00:00Z",
+  "releaseExternalId": "build-43-001",
+  "method": "application-runtime-manifest-v1",
+  "artifacts": [
+    {"name": "Demo.Api.dll", "algorithm": "sha256", "digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"}
+  ]
+}
+```
+
+`receivedAt` ustala serwer. Klucz idempotencji `(tenant_id, source_id, event_id)` z hashem kanonicznej treści; duplikat identyczny zwraca dotychczasowy wynik, inny → 409 i alert. Zdarzenia późne mogą wymusić reevaluation, lecz nie nadpisują nowszej wiedzy bez udokumentowanej kolejności. Dopuszczalne `kind`: runtime, offline-runtime, pipeline, download, manual, change; nie wszystkie dostępne przez każdy typ źródła.
+
+## 5. Integracje MVP
+
+| Integracja | Kierunek i dane | Ograniczenie |
+|---|---|---|
+| Azure DevOps | Istniejący pipeline klienta lub lokalny emitter → API: release/build ID, manifest, SBOM, deployment event; runtime osobno | Nie traktować statusu deploymentu jako pomiaru runtime; preferowane krótkotrwałe poświadczenia lub ograniczony sekret pilota |
+| Dependency-Track | Worker → API dostawcy: kontrolowany import ustaleń i identyfikatorów projektów/SBOM | Mapowanie projektu do release ID zatwierdzane; nie wnioskować fixed z braku ustalenia; wersja API do sprawdzenia w spike |
+| CSV | Import ręczny klientów, instalacji, węzłów i referencji | Jawne mapowanie, preview, limit, bez automatycznego łączenia po nazwie |
+| Runtime .NET/Windows | Istniejący monitoring lub autoryzowany pomiar uruchamiany na żądanie → API | Nie instalować stałej usługi; pomiar musi powiązać uruchomiony proces i manifest; brak połączenia → nieznany stan |
+| Offline | Import raportu do kolejki review | Niezweryfikowany plik nie jest silnym dowodem; podpisy i rejestracja kluczy P1 |
+| CRM/ITSM | CSV i odnośniki zewnętrzne | Synchronizacja Jira i CRM P1, brak automatycznej wysyłki |
+
+Nie pobierać dowolnych URL podanych przez użytkownika bez kontroli SSRF; konektory używają zatwierdzonej konfiguracji, wąskich uprawnień i limitów. Każda integracja posiada dokumentację zakresu, błędów, mapowania, retry i procedury odłączenia. Adaptery konwertują dane zewnętrzne do modelu kanonicznego, a nie rozszerzają reguł domeny na podstawie dostawcy.
+
+## 6. Przetwarzanie asynchroniczne
+
+Import i synchronizacja zapisują raw_ref, hash i status. Transakcyjny outbox z eventami ReleaseRegistered, FindingImported, AssessmentApproved, EvidenceAccepted, ScopeChanged, PolicyChanged i EvidenceExpired; worker przelicza tylko zależny zakres. Ponowienia z backoff i limitem, dead-letter/kwarantanna, lease z timeoutem; zadania idempotentne. UI wyświetla postęp i ostatni udany sync. Spóźniony worker nie powoduje pokazania wygasłego fixed: sprawdzenie ważności na odczycie.
+
+## 7. Środowiska i lokalne kontrole jakości (bez CI/CD projektu)
+
+Lokalnie Docker Compose (API/worker/DB, testowy dostawca OIDC i Dependency-Track jako opcjonalny profil), testowe dane seedowane wyłącznie w dev. Lokalne, powtarzalne skrypty/instrukcje: lint, build, testy, SCA, skan sekretów i SBOM własnego produktu; blokada akceptacji przy krytycznych błędach wg polityki, wyjątki audytowane. Testy integracyjne na prawdziwej instancji PostgreSQL, E2E przeglądarkowe, smoke po deploy. Pilotaż oddzielony od dev; infrastruktura deklaratywna, HTTPS, prywatna DB i storage, kontrolowany dostęp operatorski. Sekrety w zewnętrznym secret store. Migracje z planem rollback/forward; nie kasować tabel w automacie bez przeglądu. Azure App Service/Container Apps i zarządzany PostgreSQL są opcjami, wybór po ocenie kosztów.
+
+### Polityka CI/CD i kosztów
+
+Repozytorium GitHub służy początkowo do kontroli wersji i PR. Nie tworzyć `.github/workflows/`, runnerów, automatycznych buildów, release'ów, deploymentów ani wymaganych checks zależnych od CI/CD. Nie przenosić tego obowiązku do płatnego Azure DevOps lub innej usługi. Lokalny skrypt kontrolny ma być powtarzalny, zwracać kod błędu i dostarczać wyniki do ręcznego review PR. Wymagania bezpieczeństwa oraz DoD pozostają bez zmian.
+
+Kontrakty dla zewnętrznych pipeline'ów są częścią produktu. W laboratorium emitować prawdziwe dane build/SBOM/manifest i zdarzenia deploymentu z lokalnych poleceń i kontrolowanych fixtures. Rzeczywista integracja z już dostępnym pipeline'em klienta/labu tylko po autoryzacji i bez nieuzgodnionych kosztów. Nie tworzyć workflow projektu pod pretekstem testu konektora. Zmiana polityki wymaga decyzji właściciela (ADR-013), oceny kosztów i odrębnych zadań.

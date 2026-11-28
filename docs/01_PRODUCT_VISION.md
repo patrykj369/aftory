@@ -1,0 +1,67 @@
+# 01. Wizja produktu i uzasadnienie biznesowe
+
+[← Indeks](../README.md) · [Zakres MVP →](02_MVP_SCOPE.md)
+
+## 1. Problem
+
+Producent aplikacji B2B może znać podatności swoich komponentów i wiedzieć, że wydał poprawkę, ale nie mieć aktualnej, wiarygodnej informacji o tym, które wersje faktycznie działają u klientów. Dane są rozproszone między systemami budowania, skanerami, rejestrem licencji, CRM, ITSM, monitoringiem i ręcznymi deklaracjami. W środowiskach on-premise producent nie zawsze posiada dostęp do infrastruktury klienta. Każda instalacja może składać się z kilku węzłów, a aktualizacje i rollbacki odbywają się niezależnie.
+
+Konsekwencją są ręczna identyfikacja zakresu wpływu, powielanie pracy, opóźniona komunikacja i możliwość przedwczesnego zamknięcia problemu bezpieczeństwa. Brak informacji nie oznacza braku podatności. Pobranie instalatora nie oznacza uruchomienia poprawionej wersji.
+
+## 2. Pierwszy segment klientów (hipoteza ICP)
+
+Niezależni producenci własnego oprogramowania biznesowego (ISV), początkowo Polska i UE, docelowo także inne rynki. Preferowany segment to 10–200 pracowników, 20–500 niezależnych instalacji, kilka utrzymywanych wydań oraz własne działy wsparcia i wdrożeń. Szczególnie interesujące: ERP, WMS, ITSM, PPM, systemy ewidencyjne i aplikacje specjalistyczne oparte o .NET, IIS i Windows Server, także hybrydowe. To kryteria rekrutacji do pilota, nie dowód wielkości rynku.
+
+| Osoba | Potrzeba | Obecne substytuty |
+|---|---|---|
+| Product Security / PSIRT | Ustalenie wpływu podatności na produkt i klientów | SCA, SBOM, arkusze, e-mail |
+| DevOps / Release Manager | Powiązanie poprawki z wydaniami i artefaktami | CI/CD, dokumentacja wydań |
+| Support / Implementation | Lista klientów, kolejność i sposób kontaktu | CRM, ITSM, ręczne listy |
+| Kierownik techniczny | Rzeczywisty stan kampanii i audytowalność decyzji | Raporty, spotkania, dashboardy |
+| Administrator klienta | Możliwość przekazania minimalnego dowodu bez oddawania kontroli nad infrastrukturą | Skrypty, raporty, ticket |
+
+Kupujący ekonomiczny (do weryfikacji): CTO, kierownik IT/security lub właściciel producenta. Użytkownik końcowy produktu producenta nie jest podstawowym nabywcą PSCP.
+
+## 3. Propozycja wartości
+
+- Jeden model produktu, wydania, instalacji i węzła, niezależny od narzędzia dystrybucji.
+- Oddzielenie podatności komponentu od zaakceptowanej oceny wpływu na wydanie i obserwowanego stanu konkretnej instalacji.
+- Jawne rozróżnienie stanów potwierdzonych, nieznanych, nieaktualnych i sprzecznych.
+- Minimalny plan pozyskania brakujących dowodów (Evidence Gap Planner), zamiast ręcznego wykonywania każdej kontroli.
+- Zamknięcie kampanii wyłącznie na podstawie jawnych dowodów lub udokumentowanych wyjątków; wyjątek nie oznacza poprawki.
+
+### Jobs to be done
+
+Gdy pojawi się podatność dotycząca produktu, chcę szybko określić, które wydania i instalacje wymagają działania, a w przypadku braków danych chcę otrzymać wykonalny plan weryfikacji. Gdy poprawka zostanie opublikowana, chcę śledzić jej faktyczne wdrożenie, bez mylenia deklaracji z dowodem technicznym.
+
+## 4. Pozycjonowanie i konkurencja
+
+PSCP jest warstwą koordynacji Product SecOps, a nie skanerem, systemem dystrybucji, EDR, SIEM, GRC czy certyfikatorem CRA. Wcześniejsze badanie wskazało znaczące nakładanie zakresu z Distr i ArtefactFlow oraz częściowe z Cybellum, Replicated i Dependency-Track. Niezależność od agenta czy import SBOM nie są unikatowe.
+
+**Kandydat na wyróżnik:** Evidence Gap Planner optymalizujący dobór dostępnych działań weryfikacyjnych na podstawie kosztu, pokrycia luk i ograniczeń dostępu. Różnica ma dotyczyć rzeczywistej redukcji pracy przy tym samym rygorze dowodowym. Nie ustalono wyłączności rynkowej ani ochrony patentowej. Uczciwe pozycjonowanie: „optymalizacja pozyskiwania dowodów”, bez twierdzeń „jedyny na świecie”.
+
+## 5. Hipotezy i miary
+
+| ID | Hipoteza | Sposób sprawdzenia |
+|---|---|---|
+| H-01 | Problem występuje regularnie u niezależnych ISV | Wywiady o ostatnich rzeczywistych akcjach |
+| H-02 | Dane można uzyskać bez wymiany dystrybucji i stałego agenta | Retrospekcja na danych trzech firm, laboratorium |
+| H-03 | Planner ogranicza koszt ręcznych kontroli | Benchmark przy równym pokryciu i rygorze |
+| H-04 | Decyzje są bardziej wiarygodne niż samo śledzenie statusów ticketów | Testy negatywne, niezależny przegląd dowodów |
+| H-05 | Klient zapłaci za platformę | Płatne pilotaże; nie deklaracje zainteresowania |
+
+Cele i metody są w [08_TEST_VALIDATION.md](08_TEST_VALIDATION.md). CRA jest katalizatorem, nie jedyną wartością produktu. Żadna funkcja MVP nie jest gwarancją zgodności prawnej.
+
+## 6. Model licencjonowania i komercjalizacji
+
+Aftory jest produktem source-available na licencji [PolyForm Noncommercial License 1.0.0](../LICENSE.md) (`PolyForm-Noncommercial-1.0.0`). Bezpłatne są zastosowania dozwolone przez PolyForm, w tym niekomercyjne i użycie przez organizacje wskazane w klauzuli Noncommercial Organizations. Użytek komercyjny nieobjęty tą licencją (np. typowy użytek wewnętrzny przedsiębiorstwa, JDG, B2B i usługi na rzecz klientów) wymaga odrębnej odpłatnej licencji, również przy self-hostingu. Bezpłatna licencja nie obejmuje kosztów hostingu, infrastruktury ani umownego wsparcia. Nie jest to licencja open source. Szczegóły modelu i obowiązki dystrybucyjne: [zasady licencjonowania](14_LICENSING.md).
+
+W pilotażu licencja komercyjna i jej ewentualne wyjątki są uzgadniane indywidualnie i dokumentowane ręcznie. Ceny, okresy rozliczeniowe, limity i warianty komercyjne pozostają do walidacji; brak automatycznych płatności, kluczy licencyjnych i kontroli licencji w aplikacji MVP.
+
+## 7. Kierunek po MVP
+
+Rozszerzenie zakresu na więcej technologii i integracji, historyczną rekonstrukcję stanu wiedzy (Security Time Machine), prywatnościową wymianę dowodów i automatyzację kampanii. Warunkiem jest potwierdzenie wartości pierwszego przepływu, a nie liczba funkcji.
+
+## Marka
+
+Aftory (after + story) jest zaakceptowaną nazwą produktu. Kategoria: Product Security Operations. Hasło: Security doesn’t end at release. Zasady komunikacji i odróżnienia od innych marek: [10_BRAND_IDENTITY.md](10_BRAND_IDENTITY.md).
