@@ -30,6 +30,7 @@ W tym repozytorium słowo „chroniony” zawsze dotyczy wskazanej podatności, 
 | [Strona marketingowa](docs/12_MARKETING_WEBSITE.md) | Struktura, copy PL/EN, interakcje i wymagania publikacji |
 | [System maskotki Afi Peak](docs/13_MASCOT_SYSTEM.md) | Oficjalna sylwetka, mimika, animacje, zasady marketingu |
 | [Afi Character Studio](prototypes/afi-studio.html) | Lokalny podgląd i eksport wariantów SVG |
+| [Strona publiczna](web/site/README.md) | Implementacja strony PL/EN (PSCP-072), uruchamiana lokalnie |
 | [TO_DO_TASKS.md](TO_DO_TASKS.md) | Backlog implementacyjny i kolejność realizacji |
 | [DONE_TASKS.md](DONE_TASKS.md) | Rejestr zakończonych prac |
 | [AGENTS.md](AGENTS.md) | Reguły pracy w repozytorium, także dla agentów AI |
