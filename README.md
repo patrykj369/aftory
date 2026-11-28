@@ -1,0 +1,60 @@
+# Aftory
+
+**Dokumentacja MVP v0.7 | status: projekt do zatwierdzenia | 2026-11-28**
+
+**Aftory** to zatwierdzona nazwa produktu. Jest to platforma Product Security Operations dla producentów oprogramowania biznesowego. Łączy informacje o wydaniach, podatnościach, instalacjach klientów i dowodach ich aktualnego stanu. Nie zastępuje skanerów, CI/CD, CRM, ITSM ani mechanizmów dystrybucji.
+
+> Security doesn’t end at release.
+
+> Bezpieczeństwo nie kończy się na wydaniu.
+
+PSCP pozostaje prefiksem technicznych identyfikatorów backlogu, aby nie zrywać powiązań.
+
+W tym repozytorium słowo „chroniony” zawsze dotyczy wskazanej podatności, zdefiniowanego zakresu i czasu obserwacji, a nie ogólnej gwarancji bezpieczeństwa.
+
+## Dokumenty
+
+| Dokument | Przeznaczenie |
+|---|---|
+| [Wizja produktu](docs/01_PRODUCT_VISION.md) | Problem, klient, wartość, pozycjonowanie, hipotezy |
+| [Zakres MVP](docs/02_MVP_SCOPE.md) | Granice pierwszego wydania i kryteria sukcesu |
+| [Wymagania funkcjonalne](docs/03_FUNCTIONAL_REQUIREMENTS.md) | Numerowane wymagania, kryteria akceptacji |
+| [Procesy biznesowe i UX](docs/04_WORKFLOWS_UX.md) | Przepływy end-to-end, ekrany, role, stany |
+| [Model domenowy i reguły](docs/05_DOMAIN_MODEL.md) | Encje, tożsamość, silnik dowodów i planner |
+| [Architektura i integracje](docs/06_ARCHITECTURE_INTEGRATIONS.md) | Proponowany stos, moduły, API, kontrakty |
+| [Bezpieczeństwo i NFR](docs/07_SECURITY_NFR.md) | Threat model, izolacja, integralność, operacje |
+| [Testy i walidacja](docs/08_TEST_VALIDATION.md) | Testy, laboratorium, benchmark, bramki GO/NO-GO |
+| [Decyzje i ryzyka](docs/09_DECISIONS_RISKS.md) | ADR-lite, otwarte pytania, ryzyka i źródła |
+| [Marka i maskotka](docs/10_BRAND_IDENTITY.md) | Pozycjonowanie, Afi, język marki i marketing |
+| [Design system](docs/11_DESIGN_SYSTEM.md) | Tokeny, komponenty, UI platformy, dostępność |
+| [Strona marketingowa](docs/12_MARKETING_WEBSITE.md) | Struktura, copy PL/EN, interakcje i wymagania publikacji |
+| [System maskotki Afi Peak](docs/13_MASCOT_SYSTEM.md) | Oficjalna sylwetka, mimika, animacje, zasady marketingu |
+| [Afi Character Studio](prototypes/afi-studio.html) | Lokalny podgląd i eksport wariantów SVG |
+| [TO_DO_TASKS.md](TO_DO_TASKS.md) | Backlog implementacyjny i kolejność realizacji |
+| [DONE_TASKS.md](DONE_TASKS.md) | Rejestr zakończonych prac |
+| [AGENTS.md](AGENTS.md) | Reguły pracy w repozytorium, także dla agentów AI |
+| [Zasady licencjonowania](docs/14_LICENSING.md) | Model komercyjny, dystrybucja, obowiązki i wyjątki PolyForm |
+| [LICENSE.md](LICENSE.md) | Oficjalny tekst PolyForm Noncommercial 1.0.0 |
+| [NOTICE.md](NOTICE.md) | Informacje o prawach i noty do uzupełnienia przed publikacją |
+
+## Zasady rozwoju i licencjonowania
+
+**Local-first, bez CI/CD projektu na początkowym etapie.** GitHub służy do wersjonowania, branchy, PR i przeglądu kodu. Nie tworzymy workflow GitHub Actions, runnerów, automatycznych buildów ani deploymentów; nie konfigurujemy płatnych usług CI/CD. Build, testy, lint, SCA, skan sekretów i SBOM uruchamiamy lokalnie według powtarzalnej instrukcji/skryptów. Automatyzacja repozytorium wymaga późniejszej, wyraźnej decyzji właściciela i uzgodnienia kosztów. Nie dotyczy to funkcji produktu służących do integracji z istniejącym CI/CD klientów (w tym Azure DevOps).
+
+**Licencjonowanie:** Aftory jest produktem source-available na licencji [PolyForm Noncommercial License 1.0.0](LICENSE.md) (`PolyForm-Noncommercial-1.0.0`). Bezpłatne są zastosowania dozwolone przez PolyForm, w tym niekomercyjne i użycie przez organizacje wskazane w klauzuli Noncommercial Organizations. Użytek komercyjny nieobjęty tą licencją (np. typowy użytek wewnętrzny przedsiębiorstwa, JDG, B2B i usługi na rzecz klientów) wymaga odrębnej odpłatnej licencji, również przy self-hostingu. Bezpłatna licencja nie obejmuje kosztów hostingu, infrastruktury ani umownego wsparcia. Nie jest to licencja open source. Szczegóły modelu i obowiązki dystrybucyjne: [zasady licencjonowania](docs/14_LICENSING.md). Cennik i warunki handlowe ustalimy osobno; brak automatycznego billing/licencjonowania w MVP.
+
+## Punkt wyjścia
+
+Dotychczasowy PoC to lokalny HTML z syntetycznym rejestrem 20 instalacji, 23 węzłami, trzema wydaniami, dwiema fikcyjnymi podatnościami i 14 akcjami weryfikacyjnymi. Kod PoC zawiera 21 testów logiki. Nie jest działającym backendem ani produkcyjnym systemem bezpieczeństwa. Nie ma konektorów, uwierzytelniania źródeł, izolacji tenantów ani niezależnego potwierdzenia runtime. Nie włączamy fikcyjnych danych do środowisk klientów.
+
+## Jak zacząć
+
+1. Zatwierdzić zakres i decyzje architektoniczne oraz szczegóły identyfikacji wizualnej.
+2. Zrealizować lokalnie zadania P0 w kolejności zależności z backlogu, zaczynając od laboratorium i kontraktów danych.
+3. Zweryfikować pionowy przepływ: wydanie → ustalenie bezpieczeństwa → instalacja → dowód → ocena → kampania → ponowna weryfikacja.
+4. Nie wdrażać u rzeczywistych klientów przed spełnieniem bramki bezpieczeństwa i uzyskaniem odpowiednich zgód.
+5. Równolegle walidować wartość komercyjną; nie interpretować ukończonej implementacji jako potwierdzenia popytu.
+
+## Status repozytorium
+
+Ten pakiet zawiera wyłącznie dokumentację projektową. Kod, pipeline'y, infrastruktura i testy MVP nie zostały dostarczone. Wymagania oznaczone jako MUST należą do proponowanego MVP pilotażowego, a nie do już zrealizowanych funkcji. Nazwa Aftory jest zaakceptowana; dostępność prawna nazwy wymaga weryfikacji. Znak Aftermark, paleta oraz sylwetka Afi Peak są zaakceptowane. OpenBot jest wyłącznie referencją jakości wykonania, nie wzorcem layoutu. Aftory wymaga niezależnego projektu strony i platformy zgodnie z docs/10–13 i ADR-020. Poprzednie prototypy strony wycofano z roli referencji; nie tworzymy kolejnych samodzielnych prototypów `aftory-home.html`. Stos technologiczny, pozostałe szczegóły UI i cele ilościowe pozostają propozycjami do zatwierdzenia. Projekt docelowej strony nie jest jeszcze zatwierdzony. Pakiet zachowuje studio maskotki i assety; nie zawiera odrzuconego prototypu strony.
