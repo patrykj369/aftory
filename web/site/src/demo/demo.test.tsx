@@ -82,3 +82,19 @@ describe('demo planner', () => {
     }
   });
 });
+
+import { beats, beatInstallation } from '../components/Story';
+
+describe('story beats', () => {
+  it('follow the evidence rules for each event', () => {
+    expect(beats.map((b) => aggregate(beatInstallation(b)))).toEqual(['unknown', 'pending', 'fixed', 'affected', 'affected']);
+  });
+  it('only a runtime event can make a node fixed', () => {
+    for (let i = 0; i < beats.length; i++) {
+      const prev = beats[i - 1]?.nodes ?? [];
+      beats[i]!.nodes.forEach((s, n) => {
+        if (s === 'fixed' && prev[n] !== 'fixed') expect(beats[i]!.kind).toBe('runtime');
+      });
+    }
+  });
+});
