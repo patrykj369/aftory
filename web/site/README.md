@@ -25,7 +25,7 @@ There is no CI/CD for this repository (ADR-013). Run the checks locally and past
 | `src/demo/ledger.ts` | Synthetic rollout timeline and simplified installation aggregation (docs/05 §4.4). |
 | `src/demo/planner.ts` | Small exact Evidence Gap Planner for the demo (docs/05 §5). |
 | `src/demo/demo.test.tsx` | Tests that the demo never shows a forbidden state and that the planner is optimal on small inputs. |
-| `src/components/` | Hero release ledger (`ReleaseLedger`), live product window, sticky scroll story, bento, planner, stacking role cards, Afi field. |
+| `src/components/` | Hero scenery (`HeroBackdrop`: aurora, horizon, floating status chips), live product window, release-day orbit story, bento, planner, stacking role cards, Afi field, `SplitTitle` heading reveal, `CursorGlow`. |
 | `src/hooks/motion.ts` | Dependency-free motion helpers: reveal on scroll, scroll progress, spotlight/tilt, magnetic buttons. All honour `prefers-reduced-motion`. |
 | `src/styles.css` | Canonical tokens from docs/11, dark-first. |
 

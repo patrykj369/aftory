@@ -18,7 +18,7 @@ export function useReducedMotion(): boolean {
 /** Adds `is-in` to every [data-reveal] element once it enters the viewport. */
 export function useRevealAll(deps: unknown[] = []): void {
   useEffect(() => {
-    const els = Array.from(document.querySelectorAll<HTMLElement>('[data-reveal]:not(.is-in)'));
+    const els = Array.from(document.querySelectorAll<HTMLElement>('[data-reveal]:not(.is-in), [data-split]:not(.is-in)'));
     if (!('IntersectionObserver' in window)) {
       els.forEach((e) => e.classList.add('is-in'));
       return;

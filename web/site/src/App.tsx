@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 import { useEffect, useState } from 'react';
 import { copy, detectLang, saveLang, type Lang } from './i18n';
-import { magneticHandlers, useRevealAll } from './hooks/motion';
-import ReleaseLedger from './components/ReleaseLedger';
+import { magneticHandlers, useRevealAll, useScrollProgress } from './hooks/motion';
+import HeroBackdrop, { HeroChips, HeroHorizon } from './components/HeroBackdrop';
+import SplitTitle from './components/SplitTitle';
+import CursorGlow from './components/CursorGlow';
 import ProductWindow from './components/ProductWindow';
 import Marquee from './components/Marquee';
 import Story from './components/Story';
@@ -37,6 +39,7 @@ export default function App() {
   const [lang, setLang] = useState<Lang>(detectLang);
   const [scrolled, setScrolled] = useState(false);
   const t = copy[lang];
+  const [heroRef, heroP] = useScrollProgress<HTMLElement>();
   useRevealAll([lang]);
 
   useEffect(() => {
@@ -54,11 +57,13 @@ export default function App() {
   }, []);
 
   const other: Lang = lang === 'en' ? 'pl' : 'en';
+  let wordIndex = 0;
 
   return (
     <>
       <a className="skip" href="#main">{t.skip}</a>
       <ScrollBar />
+      <CursorGlow />
       <header className={`topbar${scrolled ? ' is-scrolled' : ''}`}>
         <div className="topbar__inner">
           <a className="brand" href="#top" aria-label="Aftory">
@@ -82,30 +87,33 @@ export default function App() {
       </header>
 
       <main id="main">
-        <section className="hero" id="top" aria-labelledby="hero-title">
-          <div className="hero__grid" aria-hidden="true" />
-          <div className="wrap hero__inner" key={lang}>
-            <div className="hero__copy">
-              <p className="hero__stage mono"><span className="hero__stagetag">{t.hero.badge}</span>{t.hero.badgeText}</p>
-              <h1 id="hero-title" className="hero__title">
-                <span className="hero__line">{t.hero.title[0]}</span>
-                <span className="hero__line hero__line--accent">{t.hero.title[1]}</span>
-              </h1>
-              <p className="hero__lead">{t.hero.lead}</p>
-              <div className="cta">
-                <a className="btn btn--primary btn--lg" href="#story">{t.hero.primary} <span aria-hidden="true">→</span></a>
-                <a className="btn btn--glass btn--lg" href="#planner">{t.hero.secondary}</a>
-              </div>
-              <ul className="hero__points">
-                {t.hero.points.map((p) => <li key={p}>{p}</li>)}
-              </ul>
+        <section className="hero" id="top" ref={heroRef} aria-labelledby="hero-title" style={{ '--hp': heroP } as React.CSSProperties}>
+          <HeroBackdrop />
+          <div className="wrap hero__inner">
+            <HeroChips t={t} />
+            <p className="pill"><span className="pill__tag">{t.hero.badge}</span>{t.hero.badgeText}</p>
+            <h1 id="hero-title" className="hero__title" key={lang}>
+              {t.hero.title.map((line, li) => (
+                <span className={`hero__line${li === t.hero.title.length - 1 ? ' hero__line--accent' : ''}`} key={li}>
+                  {line.split(' ').map((w) => {
+                    const i = wordIndex++;
+                    return (
+                      <span className="word" key={i}>
+                        <span style={{ animationDelay: `${120 + i * 80}ms` }}>{w}</span>
+                      </span>
+                    );
+                  })}
+                </span>
+              ))}
+            </h1>
+            <p className="hero__lead">{t.hero.lead}</p>
+            <div className="cta">
+              <a className="btn btn--primary btn--lg" href="#story" {...magneticHandlers()}>{t.hero.primary} <span aria-hidden="true">→</span></a>
+              <a className="btn btn--glass btn--lg" href="#planner" {...magneticHandlers()}>{t.hero.secondary}</a>
             </div>
-            <ReleaseLedger t={t} />
           </div>
-        </section>
-
-        <section className="product-peek" aria-label={t.nav.features}>
-          <div className="wrap">
+          <div className="wrap hero__stage">
+            <HeroHorizon />
             <ProductWindow t={t} />
           </div>
         </section>
@@ -117,25 +125,10 @@ export default function App() {
         <Planner t={t} />
         <Roles t={t} />
 
-        <section className="section scope" aria-label={t.scope.mvp}>
-          <div className="wrap scope__grid" data-reveal>
-            <div>
-              <p className="eyebrow">{t.scope.mvp}</p>
-              <ul className="chips">{t.scope.mvpItems.map((x) => <li key={x} className="chip chip--on">{x}</li>)}</ul>
-            </div>
-            <div>
-              <p className="eyebrow eyebrow--muted">{t.scope.later}</p>
-              <ul className="chips">{t.scope.laterItems.map((x) => <li key={x} className="chip">{x}</li>)}</ul>
-            </div>
-            <p className="never">{t.scope.never}</p>
-          </div>
-        </section>
-
         <section id="faq" className="section" aria-labelledby="faq-title">
           <div className="wrap faq-grid">
-            <div className="section__intro" data-reveal>
-              <p className="eyebrow">{t.faq.eyebrow}</p>
-              <h2 id="faq-title">{t.faq.title}</h2>
+            <div className="section__intro">
+              <SplitTitle id="faq-title" text={t.faq.title} />
             </div>
             <div className="faq">
               {t.faq.items.map(([q, a], i) => (
@@ -152,8 +145,7 @@ export default function App() {
           <div className="wrap">
             <div className="license-card" data-reveal>
               <div className="license-card__head">
-                <p className="eyebrow">{t.license.eyebrow}</p>
-                <h2 id="license-title">{t.license.title}</h2>
+                <SplitTitle id="license-title" text={t.license.title} />
                 <p className="lead">{t.license.body}</p>
               </div>
               <div className="license-card__cols">
@@ -174,6 +166,7 @@ export default function App() {
         <section className="final" aria-labelledby="final-title">
           <AfiField />
           <div className="final__overlay">
+           <div className="final__glass">
             <h2 id="final-title">
               <span>{t.final.title[0]}</span>
               <span className="accent">{t.final.title[1]}</span>
@@ -184,6 +177,7 @@ export default function App() {
               <a className="btn btn--glass btn--lg" href="#faq" {...magneticHandlers()}>{t.final.secondary}</a>
             </div>
             <p className="final__hint mono">{t.final.hint}</p>
+           </div>
           </div>
         </section>
       </main>

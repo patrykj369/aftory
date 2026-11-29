@@ -3,6 +3,7 @@ import { useId, useMemo, useState } from 'react';
 import type { Copy } from '../i18n';
 import { demoActions, demoGaps, plan } from '../demo/planner';
 import { StatusIcon } from './Status';
+import SplitTitle from './SplitTitle';
 
 export default function Planner({ t }: { t: Copy }) {
   const [budget, setBudget] = useState(60);
@@ -13,10 +14,9 @@ export default function Planner({ t }: { t: Copy }) {
   return (
     <section id="planner" className="section planner-sec" aria-labelledby="planner-title">
       <div className="wrap">
-        <div className="section__intro" data-reveal>
-          <p className="eyebrow">{t.planner.eyebrow}</p>
-          <h2 id="planner-title">{t.planner.title}</h2>
-          <p className="lead">{t.planner.lead}</p>
+        <div className="section__intro">
+          <SplitTitle id="planner-title" text={t.planner.title} />
+          <p className="lead" data-reveal>{t.planner.lead}</p>
         </div>
         <div className="planner" data-reveal>
           <div className="planner__ring" aria-hidden="true" />

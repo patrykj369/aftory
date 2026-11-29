@@ -3,6 +3,7 @@
 import type { Copy } from '../i18n';
 import { spotlightHandlers, useInView, useTicker } from '../hooks/motion';
 import { StatusIcon } from './Status';
+import SplitTitle from './SplitTitle';
 import afiIdle from '../../../../assets/afi.svg';
 import afiWink from '../../../../assets/mascot/afi-wink.svg';
 import afiFocus from '../../../../assets/mascot/afi-focus.svg';
@@ -108,15 +109,13 @@ export default function Features({ t }: { t: Copy }) {
   return (
     <section id="features" className="section features" aria-labelledby="features-title">
       <div className="wrap">
-        <div className="section__intro" data-reveal>
-          <p className="eyebrow">{t.features.eyebrow}</p>
-          <h2 id="features-title">{t.features.title}</h2>
+        <div className="section__intro">
+          <SplitTitle id="features-title" text={t.features.title} />
         </div>
         <div className="bento" ref={ref}>
           {t.features.cards.map((c, i) => (
             <article key={c.tag} className={`bento__card tone--${tones[i]} bento__card--${i}`} data-reveal style={{ '--d': `${i * 70}ms` } as React.CSSProperties} {...spotlightHandlers()}>
               <div className="bento__inner">
-                <p className="bento__tag mono">{c.tag}</p>
                 <h3>{c.title}</h3>
                 <p className="bento__body">{c.body}</p>
                 <div className="bento__mini">{minis[i]}</div>
