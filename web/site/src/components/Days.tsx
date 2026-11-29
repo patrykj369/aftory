@@ -10,6 +10,7 @@ import AfiFigure, { type Face } from './AfiFigure';
 import SplitTitle from './SplitTitle';
 import { Cube, projector, type Tone } from './Iso';
 import { beats } from '../demo/story';
+import GlassAfis from './GlassAfis';
 import type { NodeState } from '../demo/ledger';
 
 const p = projector(46, 30, 128, 92);
@@ -36,7 +37,10 @@ function Row({ t, i }: { t: Copy; i: number }) {
         <h3>{step.title}</h3>
         <p>{step.body}</p>
       </div>
-      <figure className="day__panel">
+      <div className="glassbox">
+      <GlassAfis cols={6} rows={4} seed={i + 2} />
+      <figure className="day__panel glass glass--baked">
+        <div className="glass__bg" aria-hidden="true"><GlassAfis cols={6} rows={4} seed={i + 2} /></div>
         <svg viewBox={`0 0 ${W} ${H}`} className="day__scene" aria-hidden="true">
           {NX.map((x, n) => (
             <g key={n}>
@@ -50,7 +54,7 @@ function Row({ t, i }: { t: Copy; i: number }) {
         {NX.map((x, n) => {
           const [X, Y] = p.P(x + 2, 2, 0);
           return (
-            <span key={n} className={`stamp stamp--${beat.nodes[n]}`} style={{ left: pct(X, W), top: pct(Y + 8, H), transitionDelay: `${700 + n * 140}ms` }}>
+            <span key={n} className={`stamp stamp--${beat.nodes[n]}`} style={{ left: pct(X, W), top: pct(Y - 6, H), transitionDelay: `${700 + n * 140}ms` }}>
               <b>{d.nodes[n]}</b>{d.stamp[beat.nodes[n]!]}
             </span>
           );
@@ -61,6 +65,7 @@ function Row({ t, i }: { t: Copy; i: number }) {
         </div>
         <figcaption className="demo-tag">{d.demo}</figcaption>
       </figure>
+      </div>
     </li>
   );
 }

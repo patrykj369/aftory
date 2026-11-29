@@ -9,6 +9,7 @@ import type { Copy } from '../i18n';
 import AfiFigure, { type Face } from './AfiFigure';
 import { Cube, projector, type Block } from './Iso';
 import { useReducedMotion } from '../hooks/motion';
+import GlassAfis from './GlassAfis';
 
 const p = projector(64, 40, 310, 196);
 const { P } = p;
@@ -73,7 +74,10 @@ export default function StackHero({ t }: { t: Copy }) {
   const pct = (v: number, of: number) => `${((v / of) * 100).toFixed(2)}%`;
 
   return (
-    <div className="stage" ref={root} role="img" aria-label={st.label}>
+    <div className="glassbox glassbox--hero">
+    <GlassAfis cols={6} rows={6} seed={1} />
+    <div className="stage glass glass--baked" ref={root} role="img" aria-label={st.label}>
+      <div className="glass__bg" aria-hidden="true"><GlassAfis cols={6} rows={6} seed={1} /></div>
       <svg className="stage__scene" viewBox={`0 0 ${W} ${H}`} aria-hidden="true">
         <ellipse cx={310} cy={196 + 4 * 64 + 18} rx="250" ry="40" className="stage__shadow" />
         {BLOCKS.filter((b) => b.id !== 'slot' && b.z < 1.8).map((b) => <Cube key={b.id} p={p} b={b} />)}
@@ -86,11 +90,12 @@ export default function StackHero({ t }: { t: Copy }) {
         <AfiFigure shadeId="stageShade" eyesRef={eyes} blink />
       </div>
       {st.toasts.map(([title, note], i) => (
-        <div key={i} className={`toast toast--${TOAST_TONE[i]}${TOAST_STEP[step] === i ? ' is-on' : ''}`} style={{ left: pct(TOAST_AT[i]![0], W), top: pct(TOAST_AT[i]![1], H) }} aria-hidden="true">
+        <div key={i} className={`toast toast--n${i} toast--${TOAST_TONE[i]}${TOAST_STEP[step] === i ? ' is-on' : ''}`} style={{ left: pct(TOAST_AT[i]![0], W), top: pct(TOAST_AT[i]![1], H) }} aria-hidden="true">
           <b>{title}</b><span>{note}</span>
         </div>
       ))}
       <p className="demo-tag">{st.demo}</p>
+    </div>
     </div>
   );
 }

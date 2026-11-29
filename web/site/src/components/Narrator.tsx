@@ -95,6 +95,8 @@ export default function Narrator({ t }: { t: Copy }) {
   }, [shown]);
   useEffect(() => () => window.clearTimeout(timer.current), []);
   useEffect(() => { if (!shown) setOpen(null); }, [shown]);
+  const ownNow = SECTIONS[cur]?.id === 'story' || SECTIONS[cur]?.id === 'license';
+  useEffect(() => { if (ownNow) setOpen(null); }, [ownNow]);
 
   const go = (i: number) => {
     const el = document.querySelector(SECTIONS[i]?.sel ?? '');
@@ -114,7 +116,7 @@ export default function Narrator({ t }: { t: Copy }) {
   const next = cur + 1 < SECTIONS.length ? cur + 1 : -1;
 
   return (
-    <aside className={`narr${shown && !own ? ' is-shown' : ''}${open ? ' is-open' : ''}`} aria-label={n.label} inert={!shown || own} data-face={open === 'map' ? 'happy' : sec?.face ?? 'idle'}>
+    <aside className={`narr${shown && !own ? ' is-shown' : ''}${open && !own ? ' is-open' : ''}`} aria-label={n.label} inert={!shown || own} data-face={open === 'map' ? 'happy' : sec?.face ?? 'idle'}>
       <div className="narr__bubble" inert={!open} aria-hidden={!open}>
         {open === 'map' ? (
           <nav aria-label={n.label}>
