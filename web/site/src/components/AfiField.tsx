@@ -12,19 +12,15 @@ export default function AfiField({ cols = 12, rows = 4 }: { cols?: number; rows?
   const ref = useRef<HTMLDivElement | null>(null);
   const reduced = useReducedMotion();
 
+  // Eyes follow the pointer only while it is over the field: rects are read
+  // once per pointer frame, and nothing runs while idle or off screen.
   useEffect(() => {
     const root = ref.current;
-    if (!root || reduced) return;
+    if (!root || reduced || !window.matchMedia('(pointer: fine)').matches) return;
     const afis = Array.from(root.querySelectorAll<HTMLElement>('.afi'));
-    let mx = -9999, my = -9999, raf = 0, auto = 0, pointer = false;
+    let mx = 0, my = 0, raf = 0;
     const update = () => {
       raf = 0;
-      if (!pointer) {
-        auto += 0.012;
-        const r = root.getBoundingClientRect();
-        mx = r.left + r.width * (0.5 + 0.4 * Math.cos(auto));
-        my = r.top + r.height * (0.5 + 0.35 * Math.sin(auto * 1.3));
-      }
       for (const a of afis) {
         const r = a.getBoundingClientRect();
         const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
@@ -37,23 +33,18 @@ export default function AfiField({ cols = 12, rows = 4 }: { cols?: number; rows?
         a.style.setProperty('--near', near.toFixed(3));
         a.classList.toggle('is-happy', near > 0.55);
       }
-      if (!pointer) raf = requestAnimationFrame(update);
     };
-    const onMove = (e: PointerEvent) => {
-      pointer = true;
-      mx = e.clientX; my = e.clientY;
-      if (!raf) raf = requestAnimationFrame(update);
+    const onMove = (e: PointerEvent) => { mx = e.clientX; my = e.clientY; if (!raf) raf = requestAnimationFrame(update); };
+    const onLeave = () => {
+      if (raf) { cancelAnimationFrame(raf); raf = 0; }
+      for (const a of afis) {
+        a.style.removeProperty('--ex'); a.style.removeProperty('--ey'); a.style.removeProperty('--near');
+        a.classList.remove('is-happy');
+      }
     };
-    const onLeave = () => { pointer = false; if (!raf) raf = requestAnimationFrame(update); };
-    const io = new IntersectionObserver(([e]) => {
-      if (e?.isIntersecting) { if (!raf) raf = requestAnimationFrame(update); }
-      else if (raf) { cancelAnimationFrame(raf); raf = 0; }
-    });
-    io.observe(root);
     root.addEventListener('pointermove', onMove);
     root.addEventListener('pointerleave', onLeave);
     return () => {
-      io.disconnect();
       root.removeEventListener('pointermove', onMove);
       root.removeEventListener('pointerleave', onLeave);
       if (raf) cancelAnimationFrame(raf);
@@ -66,7 +57,7 @@ export default function AfiField({ cols = 12, rows = 4 }: { cols?: number; rows?
       {cells.map((i) => {
         const fill = FILLS[(i * 5 + Math.floor(i / cols)) % FILLS.length];
         return (
-          <span className="afi" key={i} style={{ '--delay': `${(i % 9) * 0.37}s`, '--bob': `${(i % 5) * 0.23}s` } as React.CSSProperties}>
+          <span className="afi" key={i} style={{ '--delay': `${(i % 9) * 0.37}s` } as React.CSSProperties}>
             <svg viewBox="0 0 160 160">
               <path d={BODY} fill={fill} />
               <g className="afi__eyes" fill="#22281d">

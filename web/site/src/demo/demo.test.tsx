@@ -85,6 +85,20 @@ describe('demo planner', () => {
 
 import { beats, beatInstallation } from '../components/Story';
 
+import { copy } from '../i18n';
+
+describe('story pipeline copy', () => {
+  it('has a stage, a ticket claim and a day label for every beat in both languages', () => {
+    for (const lang of ['en', 'pl'] as const) {
+      const s = copy[lang].story;
+      expect(s.steps).toHaveLength(beats.length);
+      expect(s.claims).toHaveLength(beats.length);
+      expect(s.nodes).toHaveLength(beats[0]!.nodes.length);
+      for (const b of beats) expect(s.dayShort(b.day)).toMatch(/\d{2}$/);
+    }
+  });
+});
+
 describe('story beats', () => {
   it('follow the evidence rules for each event', () => {
     expect(beats.map((b) => aggregate(beatInstallation(b)))).toEqual(['unknown', 'pending', 'fixed', 'affected', 'affected']);

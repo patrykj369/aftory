@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { copy, detectLang, saveLang, type Lang } from './i18n';
-import { magneticHandlers, useRevealAll, useScrollProgress } from './hooks/motion';
-import HeroBackdrop, { HeroChips, HeroHorizon } from './components/HeroBackdrop';
+import { useRevealAll } from './hooks/motion';
+import { HeroSky, HeroHorizon } from './components/HeroBackdrop';
 import SplitTitle from './components/SplitTitle';
-import CursorGlow from './components/CursorGlow';
 import ProductWindow from './components/ProductWindow';
 import Marquee from './components/Marquee';
 import Story from './components/Story';
@@ -16,8 +15,9 @@ import AfiField from './components/AfiField';
 import aftermark from '../../../assets/aftermark.svg';
 import afiIdle from '../../../assets/afi.svg';
 
+// Writes the transform directly: no React render per scroll frame.
 function ScrollBar() {
-  const [p, setP] = useState(0);
+  const ref = useRef<HTMLElement | null>(null);
   useEffect(() => {
     let raf = 0;
     const on = () => {
@@ -25,21 +25,20 @@ function ScrollBar() {
       raf = requestAnimationFrame(() => {
         raf = 0;
         const h = document.documentElement.scrollHeight - window.innerHeight;
-        setP(h > 0 ? window.scrollY / h : 0);
+        if (ref.current) ref.current.style.transform = `scaleX(${h > 0 ? window.scrollY / h : 0})`;
       });
     };
     on();
     window.addEventListener('scroll', on, { passive: true });
-    return () => window.removeEventListener('scroll', on);
+    return () => { window.removeEventListener('scroll', on); if (raf) cancelAnimationFrame(raf); };
   }, []);
-  return <div className="scrollbar" aria-hidden="true"><i style={{ transform: `scaleX(${p})` }} /></div>;
+  return <div className="scrollbar" aria-hidden="true"><i ref={ref} /></div>;
 }
 
 export default function App() {
   const [lang, setLang] = useState<Lang>(detectLang);
   const [scrolled, setScrolled] = useState(false);
   const t = copy[lang];
-  const [heroRef, heroP] = useScrollProgress<HTMLElement>();
   useRevealAll([lang]);
 
   useEffect(() => {
@@ -50,20 +49,18 @@ export default function App() {
   }, [lang, t]);
 
   useEffect(() => {
-    const on = () => setScrolled(window.scrollY > 24);
+    const on = () => setScrolled(window.scrollY > 24); // React bails out when the boolean is unchanged
     on();
     window.addEventListener('scroll', on, { passive: true });
     return () => window.removeEventListener('scroll', on);
   }, []);
 
   const other: Lang = lang === 'en' ? 'pl' : 'en';
-  let wordIndex = 0;
 
   return (
     <>
       <a className="skip" href="#main">{t.skip}</a>
       <ScrollBar />
-      <CursorGlow />
       <header className={`topbar${scrolled ? ' is-scrolled' : ''}`}>
         <div className="topbar__inner">
           <a className="brand" href="#top" aria-label="Aftory">
@@ -87,30 +84,23 @@ export default function App() {
       </header>
 
       <main id="main">
-        <section className="hero" id="top" ref={heroRef} aria-labelledby="hero-title" style={{ '--hp': heroP } as React.CSSProperties}>
-          <HeroBackdrop />
-          <div className="wrap hero__inner">
-            <HeroChips t={t} />
-            <p className="pill"><span className="pill__tag">{t.hero.badge}</span>{t.hero.badgeText}</p>
-            <h1 id="hero-title" className="hero__title" key={lang}>
+        <section className="hero" id="top" aria-labelledby="hero-title">
+          <HeroSky />
+          <div className="wrap hero__inner" key={lang}>
+            <p className="hero__stage-tag mono"><span>{t.hero.badge}</span>{t.hero.badgeText}</p>
+            <h1 id="hero-title" className="hero__title">
               {t.hero.title.map((line, li) => (
-                <span className={`hero__line${li === t.hero.title.length - 1 ? ' hero__line--accent' : ''}`} key={li}>
-                  {line.split(' ').map((w) => {
-                    const i = wordIndex++;
-                    return (
-                      <span className="word" key={i}>
-                        <span style={{ animationDelay: `${120 + i * 80}ms` }}>{w}</span>
-                      </span>
-                    );
-                  })}
-                </span>
+                <span className={`hero__line${li === t.hero.title.length - 1 ? ' hero__line--accent' : ''}`} key={li}>{line}</span>
               ))}
             </h1>
             <p className="hero__lead">{t.hero.lead}</p>
             <div className="cta">
-              <a className="btn btn--primary btn--lg" href="#story" {...magneticHandlers()}>{t.hero.primary} <span aria-hidden="true">→</span></a>
-              <a className="btn btn--glass btn--lg" href="#planner" {...magneticHandlers()}>{t.hero.secondary}</a>
+              <a className="btn btn--primary btn--lg" href="#story">{t.hero.primary} <span aria-hidden="true">→</span></a>
+              <a className="btn btn--glass btn--lg" href="#planner">{t.hero.secondary}</a>
             </div>
+            <ul className="hero__points">
+              {t.hero.points.map((p) => <li key={p}>{p}</li>)}
+            </ul>
           </div>
           <div className="wrap hero__stage">
             <HeroHorizon />
@@ -173,8 +163,8 @@ export default function App() {
             </h2>
             <p>{t.final.body}</p>
             <div className="cta cta--center">
-              <a className="btn btn--primary btn--lg" href="#story" {...magneticHandlers()}>{t.final.primary}</a>
-              <a className="btn btn--glass btn--lg" href="#faq" {...magneticHandlers()}>{t.final.secondary}</a>
+              <a className="btn btn--primary btn--lg" href="#story">{t.final.primary}</a>
+              <a className="btn btn--glass btn--lg" href="#faq">{t.final.secondary}</a>
             </div>
             <p className="final__hint mono">{t.final.hint}</p>
            </div>

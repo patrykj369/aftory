@@ -1,11 +1,16 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// "After the release": a sticky, scroll-driven instrument. A day counter rolls
-// like an odometer, a playhead moves along a ruler of days, and one installation
-// is drawn as an orbit of three nodes. Each event arrives as a comet; validity
-// arcs show how long each node's evidence stays valid.
+// "After the release" as a pipeline. Five stages of one installation (download,
+// deploy, runtime, rollback, expiry) run left to right like a CI pipeline; under
+// it, what the ticket claims sits next to what the evidence says for each node.
+//
+// Performance: the active stage changes only when a step crosses the middle of
+// the viewport (IntersectionObserver), so React renders 5 times per pass, not
+// once per scroll frame. Everything else is CSS transitions on opacity,
+// transform and colour. No autoplay (docs/11: no automatic carousels).
+import { useEffect, useRef, useState } from 'react';
 import type { Copy } from '../i18n';
-import { aggregate, type NodeState, type InstallationSnapshot } from '../demo/ledger';
-import { useReducedMotion, useScrollProgress } from '../hooks/motion';
+import { aggregate, type InstallationSnapshot, type NodeState, type Reason } from '../demo/ledger';
+import { Status } from './Status';
 
 type Kind = 'download' | 'pipeline' | 'runtime' | 'change' | 'expiry';
 interface Beat { kind: Kind; day: number; targets: number[]; nodes: NodeState[]; validity: number[] }
@@ -22,14 +27,20 @@ export const beats: Beat[] = [
 export function beatInstallation(b: Beat): InstallationSnapshot {
   return {
     id: 'story', customer: 'C', scopeConfirmed: true,
-    nodes: b.nodes.map((s, i) => ({ id: `n${i}`, state: s, reason: 'noSource' })),
+    nodes: b.nodes.map((s, i) => ({ id: `n${i}`, state: s, reason: reasonFor(s) })),
   };
 }
 
-const MAX_DAY = 40;
-const dayToX = (d: number) => Math.sqrt(d / MAX_DAY); // compress late days so early ones breathe
-const NODE_ANGLES = [-90, 30, 150];
-const R = 165;
+/** The evidence behind each node state in this story. */
+function reasonFor(s: NodeState): Reason {
+  switch (s) {
+    case 'pending': return 'deployNoRuntime';
+    case 'fixed': return 'runtimeFixed';
+    case 'affected': return 'rollback';
+    case 'stale': return 'expired';
+    default: return 'downloadOnly';
+  }
+}
 
 function Odometer({ value }: { value: number }) {
   const digits = String(value).padStart(2, '0').split('');
@@ -47,102 +58,112 @@ function Odometer({ value }: { value: number }) {
 }
 
 export default function Story({ t }: { t: Copy }) {
-  const [ref, p] = useScrollProgress<HTMLElement>('sticky');
-  const reduced = useReducedMotion();
-  const f = p * beats.length * 0.999;
-  const idx = Math.min(beats.length - 1, Math.floor(f));
+  const [idx, setIdx] = useState(0);
+  const stepsRef = useRef<(HTMLLIElement | null)[]>([]);
+
+  useEffect(() => {
+    const els = stepsRef.current.filter((e): e is HTMLLIElement => !!e);
+    if (!('IntersectionObserver' in window) || els.length === 0) return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const en of entries) if (en.isIntersecting) setIdx(Number((en.target as HTMLElement).dataset.i));
+      },
+      { rootMargin: '-45% 0px -50% 0px' },
+    );
+    els.forEach((e) => io.observe(e));
+    return () => io.disconnect();
+  }, []);
+
+  const go = (i: number) => {
+    setIdx(i);
+    const el = stepsRef.current[i];
+    // On wide screens the steps are a scroll list; bring the chosen one to the middle.
+    if (el && el.offsetParent && window.matchMedia('(min-width: 1000px)').matches) {
+      el.scrollIntoView({ block: 'center', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    }
+  };
+
   const beat = beats[idx]!;
-  const next = beats[idx + 1];
-  const local = f - idx;
-  // Playhead eases from this beat's day towards the next one within the beat.
-  const head = next ? dayToX(beat.day) + (dayToX(next.day) - dayToX(beat.day)) * Math.max(0, (local - 0.7) / 0.3) : dayToX(beat.day);
   const inst = aggregate(beatInstallation(beat));
-  const step = t.story.steps[idx]!;
+  const s = t.story;
+  const step = s.steps[idx]!;
 
   return (
-    <section id="story" className="story" ref={ref} aria-labelledby="story-title" style={{ '--beats': beats.length } as React.CSSProperties}>
-      <h2 id="story-title" className="sr-only">{t.story.title}</h2>
-      <div className="story__sticky">
-        <div className="story__bg" aria-hidden="true" data-state={inst} />
-        <div className="wrap story__grid">
-          <div className="story__copy">
-            <p className="story__day">
-              <span className="story__daylabel">{t.story.dayLabel}</span>
+    <section id="story" className="flow" aria-labelledby="story-title">
+      <div className="wrap flow__grid">
+        <div className="flow__copy">
+          <p className="eyebrow">{s.eyebrow}</p>
+          <h2 id="story-title">{s.title}</h2>
+          <ol className="flow__steps">
+            {s.steps.map((st, i) => (
+              <li
+                key={st.tag}
+                data-i={i}
+                ref={(el) => { stepsRef.current[i] = el; }}
+                className={`flow__step${i === idx ? ' is-active' : ''}${i < idx ? ' is-past' : ''}`}
+              >
+                <p className="flow__steptag mono">{s.dayShort(beats[i]!.day)} · {st.tag}</p>
+                <p className="flow__steptitle">{st.title}</p>
+                <p className="flow__stepbody">{st.body}</p>
+              </li>
+            ))}
+          </ol>
+        </div>
+
+        <div className="flow__aside">
+          <div className={`flow__panel flow__panel--${inst}`}>
+            <div className="flow__head">
+              <div>
+                <p className="flow__inst">{s.installation}</p>
+                <p className="flow__daylabel">{s.dayLabel}</p>
+              </div>
               <Odometer value={beat.day} />
-            </p>
-            <div className="story__texts" aria-live="polite">
-              {t.story.steps.map((s, i) => (
-                <div key={s.tag} className={`story__text${i === idx ? ' is-active' : ''}`} aria-hidden={i !== idx}>
-                  <p className="story__title">{s.title}</p>
-                  <p className="story__body">{s.body}</p>
+              <span className="demo-badge">{t.app.demo}</span>
+            </div>
+
+            <ol className="pipe" aria-label={s.pipelineLabel} style={{ '--p': idx / (beats.length - 1) } as React.CSSProperties}>
+              {s.steps.map((st, i) => (
+                <li key={st.tag} className={`pipe__stage pipe__stage--${beats[i]!.kind}${i === idx ? ' is-active' : ''}${i < idx ? ' is-done' : ''}`}>
+                  <button type="button" onClick={() => go(i)} aria-current={i === idx ? 'step' : undefined}>
+                    <span className="pipe__dot" aria-hidden="true" />
+                    <span className="pipe__tag mono">{st.tag}</span>
+                    <span className="pipe__day mono">{s.dayShort(beats[i]!.day)}</span>
+                  </button>
+                </li>
+              ))}
+            </ol>
+
+            {/* Narrow screens have no scroll list: the active step's text lives in the panel. */}
+            <div className="flow__now" aria-live="polite">
+              <p className="flow__steptitle">{step.title}</p>
+              <p className="flow__stepbody">{step.body}</p>
+            </div>
+
+            <div className="claim">
+              <span className="claim__label mono">{s.claimLabel}</span>
+              <span className="claim__value" key={`c${idx}`}>{s.claims[idx]}</span>
+            </div>
+
+            <div className="evid" role="table" aria-label={s.evidenceLabel}>
+              <div className="evid__row evid__row--head" role="row">
+                <span role="columnheader">{s.nodeLabel}</span>
+                <span role="columnheader">{s.evidenceLabel}</span>
+              </div>
+              {beat.nodes.map((state, i) => (
+                <div className={`evid__row${beat.targets.includes(i) ? ' is-hit' : ''}`} role="row" key={i}>
+                  <span role="cell" className="evid__node mono">{s.nodes[i]}</span>
+                  <span role="cell" className="evid__verdict" key={`${idx}-${state}`}>
+                    <Status state={state} t={t} compact />
+                    <span className="evid__why">{t.reasons[reasonFor(state)]}</span>
+                  </span>
                 </div>
               ))}
             </div>
-          </div>
 
-          <div className="story__viz">
-            <svg viewBox="-260 -230 520 460" className={`orbit orbit--${beat.kind}`} role="img" aria-label={`${step.title} ${t.states[inst]}`}>
-              <defs>
-                <radialGradient id="coreGlow"><stop offset="0" stopColor="currentColor" stopOpacity="0.55" /><stop offset="1" stopColor="currentColor" stopOpacity="0" /></radialGradient>
-                <filter id="blur8" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="8" /></filter>
-              </defs>
-              <circle r="205" className="orbit__ring orbit__ring--outer" />
-              <circle r={R} className="orbit__ring" />
-              <circle r="78" className={`orbit__shield${beat.kind === 'download' ? ' is-on' : ''}`} />
-              <g className={`core core--${inst}`}>
-                <circle r="120" fill="url(#coreGlow)" className="core__glow" />
-                <circle r="58" className="core__body" />
-                <text y="5" textAnchor="middle" className="core__label">{t.story.installation}</text>
-                <text y="92" textAnchor="middle" className="core__state">{t.states[inst]}</text>
-              </g>
-              <g className={reduced ? '' : 'orbit__spin'}>
-                {NODE_ANGLES.map((a, i) => {
-                  const x = Math.cos((a * Math.PI) / 180) * R;
-                  const y = Math.sin((a * Math.PI) / 180) * R;
-                  const s = beat.nodes[i]!;
-                  const v = beat.validity[i]!;
-                  const circ = 2 * Math.PI * 30;
-                  return (
-                    <g key={i} transform={`translate(${x} ${y})`} className={`orb orb--${s}${beat.targets.includes(i) ? ' is-hit' : ''}`}>
-                      <circle r="34" className="orb__halo" filter="url(#blur8)" />
-                      <circle r="30" className="orb__track" />
-                      <circle r="30" className="orb__validity" strokeDasharray={`${circ * v} ${circ}`} transform="rotate(-90)" />
-                      <circle r="20" className="orb__body" />
-                      <g className={reduced ? '' : 'orbit__counter'}>
-                        <text y="54" textAnchor="middle" className="orb__name">{t.story.nodes[i]}</text>
-                        <text y="70" textAnchor="middle" className="orb__state">{t.states[s]}</text>
-                      </g>
-                    </g>
-                  );
-                })}
-              </g>
-              {!reduced && (
-                <g className="comet" key={`c-${idx}`}>
-                  <path d="M-260 -40 Q -160 -60 -80 -10" className={`comet__tail comet__tail--${beat.kind}`} />
-                  <circle r="7" className={`comet__head comet__head--${beat.kind}`}>
-                    <animateMotion dur="0.9s" fill="freeze" path="M-260 -40 Q -160 -60 -80 -10" calcMode="spline" keyTimes="0;1" keySplines="0.22 1 0.36 1" />
-                  </circle>
-                </g>
-              )}
-              {beat.kind === 'download' && <text x="-150" y="-70" textAnchor="middle" className="orbit__note">download ≠ runtime</text>}
-            </svg>
-          </div>
-        </div>
-
-        <div className="wrap ruler-wrap">
-          <div className="ruler" aria-hidden="true">
-            <div className="ruler__ticks">
-              {Array.from({ length: 41 }, (_, d) => (
-                <i key={d} style={{ left: `${dayToX(d) * 100}%` }} className={d % 5 === 0 ? 'major' : ''} />
-              ))}
+            <div className="flow__result">
+              <span className="mono">{s.result}</span>
+              <Status state={inst} t={t} />
             </div>
-            {beats.map((b, i) => (
-              <span key={b.day} className={`ruler__mark${i === idx ? ' is-active' : i < idx ? ' is-past' : ''}`} style={{ left: `${dayToX(b.day) * 100}%` }}>
-                <b className="mono">{t.story.steps[i]!.tag}</b>
-              </span>
-            ))}
-            <span className="ruler__head" style={{ left: `${head * 100}%` }} />
-            <span className="ruler__fill" style={{ width: `${head * 100}%` }} />
           </div>
         </div>
       </div>
