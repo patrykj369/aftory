@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { copy, detectLang, saveLang, type Lang } from './i18n';
 import { magneticHandlers, usePauseOffscreen, useRevealAll } from './hooks/motion';
 import SplitTitle from './components/SplitTitle';
-import StackHero from './components/StackHero';
+import Journey from './components/Journey';
 import Days from './components/Days';
 import Statement from './components/Statement';
 import Features from './components/Features';
@@ -36,7 +36,6 @@ export default function App() {
   const [lang, setLang] = useState<Lang>(detectLang);
   const [scrolled, setScrolled] = useState(false);
   const t = copy[lang];
-  const heroRef = useRef<HTMLElement | null>(null);
   useRevealAll([lang]);
   usePauseOffscreen();
 
@@ -84,35 +83,31 @@ export default function App() {
       </header>
 
       <main id="main">
-        <section className="hero" id="top" ref={heroRef} aria-labelledby="hero-title">
-          <div className="hero__grid">
-            <div className="hero__copy">
-              <h1 id="hero-title" className="hero__title" key={lang} aria-label={t.hero.title.join(' ')}>
-                {t.hero.title.map((line, li) => (
-                  <span className="hero__line" key={li}>
-                    {line.split(' ').map((w, wi, all) => {
-                      const i = wordIndex++;
-                      const last = li === t.hero.title.length - 1 && wi === all.length - 1;
-                      return (
-                        <span className={`word${last ? ' word--mark' : ''}`} key={i}>
-                          <span style={{ animationDelay: `${120 + i * 70}ms` }}>{w}</span>
-                        </span>
-                      );
-                    })}
-                  </span>
-                ))}
-              </h1>
-              <p className="hero__lead">{t.stack.lead}</p>
-              <div className="cta">
-                <a className="btn btn--primary btn--lg" href="#story" {...magneticHandlers()}>{t.hero.primary} <span aria-hidden="true">→</span></a>
-                <a className="btn btn--line btn--lg" href="#planner" {...magneticHandlers()}>{t.hero.secondary}</a>
-              </div>
-              <p className="hero__status mono"><i aria-hidden="true" />{t.hero.badge} · {t.hero.badgeText}</p>
+        <Journey t={t} title={
+          <>
+            <h1 id="hero-title" className="hero__title" key={lang} aria-label={t.hero.title.join(' ')}>
+              {t.hero.title.map((line, li) => (
+                <span className="hero__line" key={li}>
+                  {line.split(' ').map((w, wi, all) => {
+                    const i = wordIndex++;
+                    const last = li === t.hero.title.length - 1 && wi === all.length - 1;
+                    return (
+                      <span className={`word${last ? ' word--mark' : ''}`} key={i}>
+                        <span style={{ animationDelay: `${60 + i * 60}ms` }}>{w}</span>
+                      </span>
+                    );
+                  })}
+                </span>
+              ))}
+            </h1>
+            <p className="hero__lead">{t.journey.lead}</p>
+            <div className="cta">
+              <a className="btn btn--primary btn--lg" href="#story">{t.hero.primary} <span aria-hidden="true">↓</span></a>
+              <a className="btn btn--line btn--lg" href="#planner">{t.hero.secondary}</a>
             </div>
-            <StackHero t={t} />
-          </div>
-        </section>
-
+            <p className="hero__status mono"><i aria-hidden="true" />{t.hero.badge} · {t.hero.badgeText}</p>
+          </>
+        } />
         <Days t={t} />
         <Statement t={t} />
         <Features t={t} />

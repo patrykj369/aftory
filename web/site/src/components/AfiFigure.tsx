@@ -29,10 +29,11 @@ function useBlink(on: boolean) {
   return ref;
 }
 
-export default function AfiFigure({ eyesRef, shadeId, blink = false }: { eyesRef?: Ref<SVGGElement>; shadeId: string; blink?: boolean }) {
+export default function AfiFigure({ eyesRef, shadeId, blink = false, at }: { eyesRef?: Ref<SVGGElement>; shadeId: string; blink?: boolean; at?: { x: number; y: number; size: number } }) {
   const own = useBlink(blink);
+  // `at` places the figure inside another SVG (viewBox units) instead of as a block.
   return (
-    <svg viewBox="0 0 160 160" className="afig">
+    <svg viewBox="0 0 160 160" className="afig" {...(at ? { x: at.x, y: at.y, width: at.size, height: at.size } : {})}>
       <defs>
         <linearGradient id={shadeId} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0.45" stopColor="#000" stopOpacity="0" />
