@@ -35,7 +35,6 @@ export default function Footer({ t, lang, home = '' }: { t: Copy; lang: Lang; ho
           <a href={`./license.html?lang=${lang}`}>{f.licenseLink}</a>
         </nav>
         <div className="footer__meta">
-          <p>{f.status}</p>
           <p>{f.demo}</p>
           <p>{f.license}</p>
         </div>

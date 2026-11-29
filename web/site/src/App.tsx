@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 import { useEffect, useRef, useState } from 'react';
 import { copy, detectLang, saveLang, type Lang } from './i18n';
+import { Download, Server } from 'lucide-react';
+import { DOWNLOAD_URL } from './links';
 import { usePauseOffscreen, useRevealAll } from './hooks/motion';
 import SplitTitle from './components/SplitTitle';
 import Journey from './components/Journey';
@@ -76,7 +78,7 @@ export default function App() {
             <button type="button" className="lang" onClick={() => setLang(other)} aria-label={`${t.langSwitch.otherShort}, ${t.langSwitch.label}: ${t.langSwitch.other}`} lang={other}>
               {t.langSwitch.otherShort}
             </button>
-            <a className="btn btn--primary btn--sm" href="#story">{t.nav.cta}</a>
+            <a className="btn btn--primary btn--sm" href={DOWNLOAD_URL}><Download size={15} aria-hidden="true" /> {t.nav.cta}</a>
           </div>
         </div>
       </header>
@@ -101,10 +103,10 @@ export default function App() {
             </h1>
             <p className="hero__lead">{t.journey.lead}</p>
             <div className="cta">
-              <a className="btn btn--primary btn--lg" href="#story">{t.hero.primary} <span aria-hidden="true">↓</span></a>
-              <a className="btn btn--line btn--lg" href="#planner">{t.hero.secondary}</a>
+              <a className="btn btn--primary btn--lg" href={DOWNLOAD_URL}><Download size={18} aria-hidden="true" /> {t.hero.primary}</a>
+              <a className="btn btn--line btn--lg" href="#story">{t.hero.secondary} <span aria-hidden="true">↓</span></a>
             </div>
-            <p className="hero__status mono"><i aria-hidden="true" />{t.hero.badge} · {t.hero.badgeText}</p>
+            <p className="hero__status"><Server size={15} aria-hidden="true" /> {t.hero.selfHosted}</p>
           </>
         } />
         <Days t={t} />

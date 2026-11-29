@@ -147,7 +147,6 @@ export default function Features({ t }: { t: Copy }) {
           return (
             <article key={i} className={`ch ch--${i}`}>
               <div className="ch__text">
-                <p className="ch__n mono">0{i + 1} · {c.tag}</p>
                 <h3>{c.title}</h3>
                 <p>{c.body}</p>
               </div>
