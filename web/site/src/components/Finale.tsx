@@ -7,8 +7,48 @@
 // One rAF writes CSS variables only for Afis whose look actually changes, and
 // one timer blinks a random Afi now and then; both stop when the field leaves
 // the view. With reduced motion the Afis just sit.
+// The first time the field scrolls into view, the Afis fall in from above,
+// bottom rows first, land with a small squash and settle into their rows
+// (one Web Animation per Afi on its inner SVG, transform only).
 // The faces react to the pointer only, never to a security state.
 import { useEffect, useRef } from 'react';
+
+/** Afis drop in from the top once, row by row from the bottom, and land in their places. */
+function useAfiDrop(root: React.RefObject<HTMLDivElement | null>) {
+  useEffect(() => {
+    const el = root.current;
+    if (!el || window.matchMedia('(prefers-reduced-motion: reduce)').matches || !('IntersectionObserver' in window)) return;
+    el.classList.add('is-wait');
+    const io = new IntersectionObserver(([e]) => {
+      if (!e?.isIntersecting) return;
+      io.disconnect();
+      const afis = Array.from(el.querySelectorAll<HTMLElement>('.afi'));
+      const top = el.getBoundingClientRect().top;
+      const rows = new Map<number, number>();
+      afis.forEach((a) => { const y = Math.round(a.getBoundingClientRect().top - top); if (!rows.has(y)) rows.set(y, rows.size); });
+      const n = rows.size;
+      afis.forEach((a) => {
+        if (a.offsetParent === null || getComputedStyle(a).opacity === '0') return;
+        const svg = a.querySelector('svg');
+        if (!svg) return;
+        const y = a.getBoundingClientRect().top - top;
+        const row = rows.get(Math.round(y)) ?? 0;
+        const fall = y + a.offsetHeight + 60 + Math.random() * 220;
+        const rot = (Math.random() - 0.5) * 50;
+        const delay = (n - 1 - row) * 150 + Math.random() * 260;
+        svg.animate([
+          { transform: `translateY(${-fall}px) rotate(${rot}deg)`, easing: 'cubic-bezier(.5,0,.9,.5)' },
+          { transform: 'translateY(0) rotate(0deg) scale(1.1, 0.82)', offset: 0.7, easing: 'cubic-bezier(.2,.7,.4,1)' },
+          { transform: 'translateY(-9%) scale(0.96, 1.05)', offset: 0.85, easing: 'cubic-bezier(.5,0,.6,1)' },
+          { transform: 'none' },
+        ], { duration: 950 + Math.random() * 300, delay, fill: 'backwards' });
+      });
+      el.classList.remove('is-wait');
+    }, { threshold: 0.25 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [root]);
+}
 import { Download } from 'lucide-react';
 import type { Copy } from '../i18n';
 import { AFI_BODY } from './AfiFigure';
@@ -105,6 +145,7 @@ export default function Finale({ t }: { t: Copy }) {
   const field = useRef<HTMLDivElement | null>(null);
   const F = t.final;
   useAfiEyes(field);
+  useAfiDrop(field);
   const cells = Array.from({ length: COLS * ROWS }, (_, i) => i);
   // The clearing for the message: Afis inside an ellipse around the centre are left out and
   // the ones at its rim fade. Done per Afi (opacity), not with a mask, so a moving eye repaints

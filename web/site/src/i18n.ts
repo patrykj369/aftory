@@ -239,6 +239,7 @@ const en = {
     ] as [string, string, string][],
     paid: 'Commercial use, including self‑hosting in a company, needs a separate license.',
     notOss: 'Source‑available, not an open source license. Only the full English text is binding.',
+    hint: 'Pick a card to read it',
   },
   licensePage: {
     back: 'Back to aftory',
@@ -504,6 +505,7 @@ const pl: Copy = {
     ],
     paid: 'Zastosowanie komercyjne, także self‑hosting w firmie, wymaga osobnej licencji.',
     notOss: 'Kod dostępny publicznie, ale to nie jest licencja open source. Wiążący jest tylko pełny tekst angielski.',
+    hint: 'Wybierz kartę, żeby ją przeczytać',
   },
   licensePage: {
     back: 'Wróć do aftory',
