@@ -4,10 +4,11 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ConceptA, ConceptB, ConceptC } from './Concepts';
+import ConceptD from './ConceptD';
 import './concepts.css';
 
 const c = new URLSearchParams(location.search).get('c') ?? 'a';
-const Page = c === 'b' ? ConceptB : c === 'c' ? ConceptC : ConceptA;
+const Page = c === 'd' ? ConceptD : c === 'b' ? ConceptB : c === 'c' ? ConceptC : ConceptA;
 document.body.dataset.concept = c;
 
 createRoot(document.getElementById('root')!).render(
