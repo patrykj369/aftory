@@ -72,6 +72,8 @@ const en = {
       id: 'CAMPAIGN · C-0142', title: 'Verify fix 4.2.1',
       items: [['a-app', 'fixed', 'runtime manifest'], ['a-api', 'fixed', 'runtime manifest'], ['c-app', 'fixed', 'runtime manifest'], ['d-app', 'unknown', 'only “we updated”']] as [string, string, string][],
       lock: ['Verified closure blocked:', '1 node unknown'] as [string, string],
+      progress: (n: number) => `${n} of 4 confirmed`,
+      close: 'Close as verified',
     },
   },
   planner: {
@@ -136,7 +138,14 @@ const en = {
     mvpItems: ['CycloneDX JSON', 'Dependency‑Track', 'Azure DevOps events', 'Windows / .NET runtime check', 'CSV import', 'Ingest API'],
     later: 'Later',
     laterItems: ['SPDX, VEX', 'Jira', 'Signed offline reports', 'CRM / ITSM'],
-    never: 'Never: remote command execution, stored customer passwords, automatic patching.',
+    planned: 'planned',
+    title: 'Your systems stay yours.',
+    lead: 'Aftory only reads what you give it: manifests, events and imports. Three things it never does, by design.',
+    rules: [
+      ['read', 'Read‑only', 'No remote commands on your servers or your customers’ machines.'],
+      ['keys', 'No customer passwords', 'Aftory does not store passwords or keys to anyone’s systems.'],
+      ['human', 'People decide', 'No automatic patching. Aftory shows what to do; your team does it.'],
+    ] as [string, string, string][],
   },
   faq: {
     eyebrow: 'Questions',
@@ -328,6 +337,8 @@ const pl: Copy = {
       id: 'KAMPANIA · C-0142', title: 'Weryfikacja poprawki 4.2.1',
       items: [['a-app', 'fixed', 'manifest runtime'], ['a-api', 'fixed', 'manifest runtime'], ['c-app', 'fixed', 'manifest runtime'], ['d-app', 'unknown', 'tylko „zaktualizowaliśmy”']] as [string, string, string][],
       lock: ['Zamknięcie zweryfikowane zablokowane:', '1 węzeł nieznany'] as [string, string],
+      progress: (n: number) => `${n} z 4 potwierdzone`,
+      close: 'Zamknij jako zweryfikowane',
     },
   },
   planner: {
@@ -392,7 +403,14 @@ const pl: Copy = {
     mvpItems: ['CycloneDX JSON', 'Dependency‑Track', 'Zdarzenia Azure DevOps', 'Pomiar runtime Windows / .NET', 'Import CSV', 'API ingest'],
     later: 'Później',
     laterItems: ['SPDX, VEX', 'Jira', 'Podpisane raporty offline', 'CRM / ITSM'],
-    never: 'Nigdy: zdalne wykonywanie poleceń, przechowywanie haseł klientów, automatyczne łatanie.',
+    planned: 'planowane',
+    title: 'Twoje systemy zostają Twoje.',
+    lead: 'Aftory czyta tylko to, co mu przekażesz: manifesty, zdarzenia i importy. Trzech rzeczy nie robi nigdy, z założenia.',
+    rules: [
+      ['read', 'Tylko odczyt', 'Żadnych zdalnych poleceń na Twoich serwerach ani na maszynach klientów.'],
+      ['keys', 'Bez haseł klientów', 'Aftory nie przechowuje haseł ani kluczy do niczyich systemów.'],
+      ['human', 'Decydują ludzie', 'Bez automatycznego łatania. Aftory pokazuje, co zrobić, a robi to Twój zespół.'],
+    ],
   },
   faq: {
     eyebrow: 'Pytania',

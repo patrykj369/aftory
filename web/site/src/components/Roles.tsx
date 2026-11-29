@@ -3,10 +3,13 @@
 // small piece of the real interface that answers its question: an approved
 // assessment with its impact list (Product Security), the release chain kept
 // apart from runtime proof (DevOps), a campaign log (Support) and a report
-// snapshot (Management). Each card has its own background and plays a short
-// entry when it comes into view (CSS transitions on [data-reveal]); a few small
-// loops (a packet on the chain, typing dots) run only while the section is on
-// screen. Only concepts the product has (docs/03).
+// snapshot (Management). Each piece plays in order when the card comes into
+// view (CSS transitions on [data-reveal]): the impact list is assessed row by
+// row, the pipeline runs step by step, the log fills message by message, the
+// report is built cell by cell. Pointing at a card or clicking it plays it
+// again. With reduced motion everything is simply there. Only concepts the
+// product has (docs/03).
+import { useEffect, useRef } from 'react';
 import { BriefcaseBusiness, GitBranch, Headset, ShieldCheck, type LucideIcon } from 'lucide-react';
 import type { Copy } from '../i18n';
 import type { NodeState } from '../demo/ledger';
@@ -106,8 +109,33 @@ function Mgmt({ t }: { t: Copy }) {
 
 const UI = [Security, Ops, Support, Mgmt];
 
+/** Play a card's sequence again: snap the pieces back without transitions, then let them run. */
+function replay(card: HTMLElement, force: boolean) {
+  if (!card.classList.contains('is-play') || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const now = performance.now();
+  const last = Number(card.dataset.played || 0);
+  if (!force && now - last < 3200) return;
+  card.dataset.played = String(now);
+  card.classList.add('is-reset', 'is-replay');
+  card.classList.remove('is-play');
+  void card.offsetWidth;
+  card.classList.remove('is-reset');
+  card.classList.add('is-play');
+}
+
 export default function Roles({ t }: { t: Copy }) {
   const R = t.roles;
+  const grid = useRef<HTMLDivElement | null>(null);
+  // Each card plays its sequence once when most of it is on screen.
+  useEffect(() => {
+    const cards = Array.from(grid.current?.querySelectorAll<HTMLElement>('.rc') ?? []);
+    if (!('IntersectionObserver' in window)) { cards.forEach((c) => c.classList.add('is-play')); return; }
+    const io = new IntersectionObserver((es) => es.forEach((e) => {
+      if (e.isIntersecting) { e.target.classList.add('is-play'); (e.target as HTMLElement).dataset.played = String(performance.now()); io.unobserve(e.target); }
+    }), { threshold: 0.45 });
+    cards.forEach((c) => io.observe(c));
+    return () => io.disconnect();
+  }, []);
   return (
     <section id="roles" className="roles-sec" aria-labelledby="roles-title">
       <div className="wrap">
@@ -117,12 +145,19 @@ export default function Roles({ t }: { t: Copy }) {
             {ICONS.map((Icon, i) => <span key={i} className={`roles-av roles-av--${KEYS[i]}`}><Icon size={18} strokeWidth={1.8} /></span>)}
           </div>
         </div>
-        <div className="roles-grid">
+        <div className="roles-grid" ref={grid}>
           {R.cards.map((c, i) => {
             const Icon = ICONS[i]!;
             const View = UI[i]!;
             return (
-              <article key={c.role} className={`rc rc--${KEYS[i]}`} data-reveal style={{ ['--d' as string]: `${(i % 2) * 120}ms` }}>
+              <article
+                key={c.role}
+                className={`rc rc--${KEYS[i]}`}
+                data-reveal
+                style={{ ['--d' as string]: `${(i % 2) * 120}ms` }}
+                onPointerEnter={(e) => { if (e.pointerType === 'mouse') replay(e.currentTarget, false); }}
+                onClick={(e) => replay(e.currentTarget, true)}
+              >
                 <header className="rc__head">
                   <span className={`roles-av roles-av--${KEYS[i]}`} aria-hidden="true"><Icon size={18} strokeWidth={1.8} /></span>
                   <div>

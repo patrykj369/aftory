@@ -13,7 +13,7 @@ import type { Copy } from '../i18n';
 import { demoActions, demoGaps, plan } from '../demo/planner';
 import { useMotion } from '../motion/useMotion';
 import SplitTitle from './SplitTitle';
-import AfiFigure from './AfiFigure';
+import Wordmark from './Wordmark';
 
 const NAV_ICONS: LucideIcon[] = [Package, Server, ShieldAlert, Megaphone, FileCheck2, FileText];
 
@@ -101,7 +101,7 @@ export default function Planner({ t }: { t: Copy }) {
           </div>
           <div className="app__body">
             <aside className="app__nav" aria-hidden="true">
-              <p className="app__brand"><span className="app__afi" data-face="idle"><AfiFigure shadeId="appAfiShade" /></span> aftory</p>
+              <p className="app__brand"><Wordmark shadeId="appAfiShade" blink={false} /></p>
               <ul>
                 {A.nav.map((n, i) => { const Icon = NAV_ICONS[i]!; return <li key={n} className={i === 3 ? 'is-on' : ''}><Icon size={16} strokeWidth={1.8} /> {n}</li>; })}
               </ul>

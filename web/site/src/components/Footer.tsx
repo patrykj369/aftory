@@ -3,6 +3,7 @@
 import type { Copy, Lang } from '../i18n';
 import { socials } from '../socials';
 import AfiFigure from './AfiFigure';
+import Wordmark from './Wordmark';
 import { useInView } from '../hooks/motion';
 
 export default function Footer({ t, lang, home = '' }: { t: Copy; lang: Lang; home?: string }) {
@@ -14,7 +15,7 @@ export default function Footer({ t, lang, home = '' }: { t: Copy; lang: Lang; ho
       <div className="wrap footer__inner">
         <div className="footer__brand">
           <div>
-            <p className="footer__word">aftory</p>
+            <p className="footer__word"><Wordmark shadeId="ftWordShade" blink={false} /></p>
             <p className="footer__tagline">{f.tagline}</p>
             <ul className="socials" aria-label={f.social}>
               {socials.map((s) => (

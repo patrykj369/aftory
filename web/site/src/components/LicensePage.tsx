@@ -6,7 +6,7 @@ import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import licenseRaw from '../../../../LICENSE.md?raw';
 import { copy, detectLang, saveLang, type Lang } from '../i18n';
 import Footer from './Footer';
-import AfiFigure from './AfiFigure';
+import Wordmark from './Wordmark';
 
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
@@ -53,8 +53,7 @@ export default function LicensePage() {
       <header className="topbar is-scrolled lic-top">
         <div className="topbar__inner">
           <a className="brand" href={home} aria-label="Aftory">
-            <span className="brand__afi" data-face="idle"><AfiFigure shadeId="brandShade" blink /></span>
-            <span>aftory</span>
+            <Wordmark shadeId="brandShade" />
           </a>
           <div className="topbar__end">
             <button type="button" className="lang" onClick={() => setLang(other)} aria-label={`${t.langSwitch.label}: ${t.langSwitch.other}`} lang={other}>

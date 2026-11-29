@@ -14,7 +14,7 @@ import Planner from './components/Planner';
 import Roles from './components/Roles';
 import LicenseDoc from './components/LicenseDoc';
 import Footer from './components/Footer';
-import AfiFigure from './components/AfiFigure';
+import Wordmark from './components/Wordmark';
 import Finale from './components/Finale';
 
 function ScrollBar() {
@@ -65,8 +65,7 @@ export default function App() {
       <header className={`topbar${scrolled ? ' is-scrolled' : ''}`}>
         <div className="topbar__inner">
           <a className="brand" href="#top" aria-label="Aftory">
-            <span className="brand__afi" data-face="idle"><AfiFigure shadeId="brandShade" blink /></span>
-            <span>aftory</span>
+            <Wordmark shadeId="brandShade" />
           </a>
           <nav aria-label={t.nav.label} className="nav">
             <a href="#story">{t.nav.story}</a>

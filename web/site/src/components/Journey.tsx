@@ -55,7 +55,7 @@ const down = (a: [number, number], b: [number, number]) =>
 const up = (a: [number, number], b: [number, number]) =>
   `M${a[0].toFixed(1)} ${a[1].toFixed(1)} C${a[0].toFixed(1)} ${(a[1] - 120).toFixed(1)} ${b[0].toFixed(1)} ${(b[1] + 120).toFixed(1)} ${b[0].toFixed(1)} ${(b[1] + 6).toFixed(1)}`;
 
-/** The version box of installation i: a slab on the cloud and the rack, the screen on the workstation. */
+/** The version slab of installation i. */
 function Slab({ i, v, tone, cls }: { i: number; v: string; tone: Tone; cls: string }) {
   return <Cube p={p} b={{ id: `app${i}`, ...VB[i]!, label: v, side: 'l', tone }} cls={cls} />;
 }
@@ -181,12 +181,6 @@ export default function Journey({ t, title }: { t: Copy; title: React.ReactNode 
       };
       const swap = (n: number, toV: string, at: number) => {
         const out = toV === '4.2.1' ? 'old' : 'new', inn = toV === '4.2.1' ? 'new' : 'old';
-        if (KINDS[n] === 'desk') {
-          // A screen does not fly away: the new version lights up on it.
-          tl.to(q(`.s-${out}-${n}`), { opacity: 0, duration: 2 }, at + 1)
-            .fromTo(q(`.s-${inn}-${n}`), { opacity: 0 }, { opacity: 1, duration: 2 }, at + 1.4);
-          return;
-        }
         tl.to(q(`.s-${out}-${n}`), { opacity: 0, x: 70, y: -40, duration: 2.4, ease: 'power2.in' }, at)
           .fromTo(q(`.s-${inn}-${n}`), { opacity: 0, x: 0, y: -80 }, { opacity: 1, y: 0, duration: 3, ease: EASE.out }, at + 1.2);
       };
