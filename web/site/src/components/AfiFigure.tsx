@@ -41,7 +41,7 @@ export default function AfiFigure({ eyesRef, shadeId, blink = false }: { eyesRef
       </defs>
       <path d={AFI_BODY} fill="#D1EE91" />
       <path d={AFI_BODY} fill={`url(#${shadeId})`} />
-      <g ref={eyesRef ?? own} className="afig__eyes">
+      <g ref={own} className="afig__blink"><g ref={eyesRef} className="afig__eyes">
         <g className="afig__face afig__face--idle" fill={INK}><rect x="57" y="73" width="11" height="19" rx="5.5" /><rect x="92" y="73" width="11" height="19" rx="5.5" /></g>
         <g className="afig__face afig__face--sleep" fill="none" stroke={INK} strokeWidth="4" strokeLinecap="round"><path d="M54 82 Q62 90 70 82 M90 82 Q98 90 106 82" /></g>
         <g className="afig__face afig__face--happy" fill="none" stroke={INK} strokeLinecap="round"><path d="M54 82 Q62 66 70 82 M90 82 Q98 66 106 82" strokeWidth="6" /><path d="M75 92 Q80 99 85 92" strokeWidth="3" /></g>
@@ -49,7 +49,7 @@ export default function AfiFigure({ eyesRef, shadeId, blink = false }: { eyesRef
         <g className="afig__face afig__face--sus" fill={INK}><rect x="56" y="78" width="12" height="11" rx="4" /><rect x="92" y="70" width="12" height="20" rx="5" /><path d="M51 73 L72 76" fill="none" stroke={INK} strokeWidth="4" strokeLinecap="round" /></g>
         <g className="afig__face afig__face--focus" fill={INK}><path d="M52 72 L72 78 M88 78 L108 72" fill="none" stroke={INK} strokeWidth="4" strokeLinecap="round" /><rect x="57" y="79" width="11" height="13" rx="4" /><rect x="92" y="79" width="11" height="13" rx="4" /></g>
         <g className="afig__face afig__face--shock" fill={INK}><ellipse cx="62" cy="81" rx="9" ry="12" /><ellipse cx="98" cy="81" rx="9" ry="12" /><circle cx="80" cy="103" r="5" /></g>
-      </g>
+      </g></g>
     </svg>
   );
 }
