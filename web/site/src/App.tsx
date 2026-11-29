@@ -13,8 +13,11 @@ import Features from './components/Features';
 import Planner from './components/Planner';
 import Roles from './components/Roles';
 import AfiField from './components/AfiField';
+import ZeroLicense from './components/ZeroLicense';
+import Footer from './components/Footer';
+import Narrator from './components/Narrator';
+import RotWord from './components/RotWord';
 import aftermark from '../../../assets/aftermark.svg';
-import afiIdle from '../../../assets/afi.svg';
 
 function ScrollBar() {
   const bar = useRef<HTMLElement | null>(null);
@@ -92,14 +95,18 @@ export default function App() {
         <section className="hero" id="top" ref={heroRef} aria-labelledby="hero-title">
           <div className="wrap hero__inner">
             <p className="hero__tag"><span className="hero__tagname mono">{t.hero.badge}</span><span>{t.hero.badgeText}</span></p>
-            <h1 id="hero-title" className="hero__title" key={lang}>
+            <h1 id="hero-title" className="hero__title" key={lang} aria-label={t.hero.title.join(' ')}>
               {t.hero.title.map((line, li) => (
                 <span className={`hero__line${li === t.hero.title.length - 1 ? ' hero__line--accent' : ''}`} key={li}>
-                  {line.split(' ').map((w) => {
+                  {line.split(' ').map((w, wi, all) => {
                     const i = wordIndex++;
+                    const rot = li === t.hero.title.length - 1 && wi === all.length - 1;
+                    const bare = w.replace(/[.!?]$/, '');
                     return (
                       <span className="word" key={i}>
-                        <span style={{ animationDelay: `${120 + i * 80}ms` }}>{w}</span>
+                        <span style={{ animationDelay: `${120 + i * 80}ms` }}>
+                          {rot ? <><RotWord final={bare} tries={t.hero.tries} />{w.slice(bare.length)}</> : w}
+                        </span>
                       </span>
                     );
                   })}
@@ -141,27 +148,7 @@ export default function App() {
           </div>
         </section>
 
-        <section id="license" className="section license-sec" aria-labelledby="license-title">
-          <div className="wrap">
-            <div className="license-card" data-reveal>
-              <div className="license-card__head">
-                <SplitTitle id="license-title" text={t.license.title} />
-                <p className="lead">{t.license.body}</p>
-              </div>
-              <div className="license-card__cols">
-                <div>
-                  <h3>{t.license.free}</h3>
-                  <ul className="ticks">{t.license.freeItems.map((x) => <li key={x}>{x}</li>)}</ul>
-                </div>
-                <div>
-                  <h3>{t.license.paid}</h3>
-                  <ul className="ticks ticks--muted">{t.license.paidItems.map((x) => <li key={x}>{x}</li>)}</ul>
-                </div>
-              </div>
-              <p className="fineprint">{t.license.note}</p>
-            </div>
-          </div>
-        </section>
+        <ZeroLicense t={t} lang={lang} />
 
         <section className="final" aria-labelledby="final-title">
           <AfiField />
@@ -182,31 +169,8 @@ export default function App() {
         </section>
       </main>
 
-      <footer className="footer">
-        <div className="wrap footer__inner">
-          <div className="footer__brand">
-            <img src={afiIdle} alt="" width={64} height={64} />
-            <div>
-              <p className="footer__word">aftory</p>
-              <p className="footer__tagline">{t.footer.tagline}</p>
-            </div>
-          </div>
-          <nav className="footer__nav" aria-label="Footer">
-            <a href="#story">{t.nav.story}</a>
-            <a href="#features">{t.nav.features}</a>
-            <a href="#planner">{t.nav.planner}</a>
-            <a href="#faq">{t.nav.faq}</a>
-            <a href="#license">{t.nav.license}</a>
-          </nav>
-          <div className="footer__meta">
-            <p>{t.footer.status}</p>
-            <p>{t.footer.demo}</p>
-            <p>{t.footer.license}</p>
-            <a href="#top">{t.footer.top} ↑</a>
-          </div>
-        </div>
-        <p className="footer__giant" aria-hidden="true">aftory</p>
-      </footer>
+      <Footer t={t} lang={lang} />
+      <Narrator t={t} />
     </>
   );
 }

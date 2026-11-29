@@ -9,13 +9,10 @@
 // Motion: transforms only (Web Animations API), nothing runs with
 // prefers-reduced-motion, and the loop stops while the hero is off screen.
 import { useEffect, useRef, useState } from 'react';
-import afiRaw from '../../../../assets/afi.svg?raw';
+import AfiFigure, { type Face } from './AfiFigure';
 import { useReducedMotion } from '../hooks/motion';
 
-const BODY = /<path d="([^"]+)"/.exec(afiRaw)?.[1] ?? '';
-type Face = 'idle' | 'sleep' | 'happy' | 'wink' | 'focus' | 'sus' | 'shock';
 const SLOTS = [0.5, 0.2, 0.8, 0.35, 0.65];
-const INK = '#22281d';
 
 export default function HeroAfi() {
   const reduced = useReducedMotion();
@@ -156,24 +153,7 @@ export default function HeroAfi() {
       <div className="hafi__sparks" ref={sparks}>{Array.from({ length: 7 }, (_, i) => <i key={i} />)}</div>
       <div className="hafi__body" ref={body} style={reduced ? undefined : { transform: 'translateY(105%)' }}>
         <div className="hafi__tilt" ref={tilt}>
-        <svg viewBox="0 0 160 160">
-          <path d={BODY} fill="#D1EE91" />
-          <path d={BODY} fill="url(#hafiShade)" />
-          <defs>
-            <linearGradient id="hafiShade" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0.45" stopColor="#000" stopOpacity="0" />
-              <stop offset="1" stopColor="#000" stopOpacity="0.18" />
-            </linearGradient>
-          </defs>
-          <g ref={eyes} className="hafi__eyes">
-            {/* Faces from assets/mascot/*.svg, one visible at a time. */}
-            <g className="hafi__face hafi__face--idle" fill={INK}><rect x="57" y="73" width="11" height="19" rx="5.5" /><rect x="92" y="73" width="11" height="19" rx="5.5" /></g>
-            <g className="hafi__face hafi__face--sleep" fill="none" stroke={INK} strokeWidth="4" strokeLinecap="round"><path d="M54 82 Q62 90 70 82 M90 82 Q98 90 106 82" /></g>
-            <g className="hafi__face hafi__face--happy" fill="none" stroke={INK} strokeLinecap="round"><path d="M54 82 Q62 66 70 82 M90 82 Q98 66 106 82" strokeWidth="6" /><path d="M75 92 Q80 99 85 92" strokeWidth="3" /></g>
-            <g className="hafi__face hafi__face--wink" fill={INK}><rect x="57" y="73" width="11" height="19" rx="5.5" /><path d="M91 82 Q98 74 105 82" fill="none" stroke={INK} strokeWidth="5" strokeLinecap="round" /></g>
-            <g className="hafi__face hafi__face--sus" fill={INK}><rect x="56" y="78" width="12" height="11" rx="4" /><rect x="92" y="70" width="12" height="20" rx="5" /><path d="M51 73 L72 76" fill="none" stroke={INK} strokeWidth="4" strokeLinecap="round" /></g>
-          </g>
-        </svg>
+          <AfiFigure eyesRef={eyes} shadeId="hafiShade" />
         </div>
       </div>
     </div>
