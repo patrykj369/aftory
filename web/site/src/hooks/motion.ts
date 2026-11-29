@@ -40,37 +40,64 @@ export function useRevealAll(deps: unknown[] = []): void {
   }, deps);
 }
 
-/** 0 when the element's top hits the bottom of the viewport, 1 when its bottom hits the top. */
-export function useScrollProgress<T extends HTMLElement>(mode: 'through' | 'sticky' = 'through'): [RefObject<T | null>, number] {
+/** Scroll position of an element as 0..1, without re-rendering.
+ *  'through': 0 when its top meets the viewport bottom, 1 when its bottom meets the top.
+ *  'sticky': 0..1 across the scrollable length of a tall sticky section.
+ *  The callback runs at most once per animation frame and only while the element is near the viewport. */
+export function useScrollDriver<T extends HTMLElement>(
+  onProgress: (p: number, el: T) => void,
+  mode: 'through' | 'sticky' = 'through',
+): RefObject<T | null> {
   const ref = useRef<T | null>(null);
-  const [p, setP] = useState(0);
+  const cb = useRef(onProgress);
+  cb.current = onProgress;
   useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
     let raf = 0;
+    let visible = true;
+    let last = -1;
     const calc = () => {
       raf = 0;
-      const el = ref.current;
-      if (!el) return;
       const r = el.getBoundingClientRect();
       const vh = window.innerHeight;
-      const v =
-        mode === 'sticky'
-          ? -r.top / Math.max(1, r.height - vh)
-          : (vh - r.top) / (vh + r.height);
-      setP(Math.min(1, Math.max(0, v)));
+      const v = mode === 'sticky' ? -r.top / Math.max(1, r.height - vh) : (vh - r.top) / (vh + r.height);
+      const p = Math.min(1, Math.max(0, v));
+      if (Math.abs(p - last) < 0.0005) return;
+      last = p;
+      cb.current(p, el);
     };
     const on = () => {
-      if (!raf) raf = requestAnimationFrame(calc);
+      if (visible && !raf) raf = requestAnimationFrame(calc);
     };
+    const io = 'IntersectionObserver' in window
+      ? new IntersectionObserver(([e]) => { visible = !!e?.isIntersecting; if (visible) on(); }, { rootMargin: '100px' })
+      : null;
+    io?.observe(el);
     calc();
     window.addEventListener('scroll', on, { passive: true });
     window.addEventListener('resize', on);
     return () => {
+      io?.disconnect();
       window.removeEventListener('scroll', on);
       window.removeEventListener('resize', on);
       if (raf) cancelAnimationFrame(raf);
     };
   }, [mode]);
-  return [ref, p];
+  return ref;
+}
+
+/** Pauses CSS animations inside sections that are off screen (adds `is-off`). */
+export function usePauseOffscreen(): void {
+  useEffect(() => {
+    if (!('IntersectionObserver' in window)) return;
+    const io = new IntersectionObserver(
+      (entries) => entries.forEach((e) => e.target.classList.toggle('is-off', !e.isIntersecting)),
+      { rootMargin: '150px 0px' },
+    );
+    document.querySelectorAll('main > section, main > div, footer').forEach((el) => io.observe(el));
+    return () => io.disconnect();
+  }, []);
 }
 
 /** True while the element is (roughly) on screen; used to pause loops off-screen. */

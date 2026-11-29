@@ -4,7 +4,7 @@ import { useMemo } from 'react';
 import type { Copy } from '../i18n';
 import { aggregate, steps, summarize } from '../demo/ledger';
 import { Status } from './Status';
-import { useInView, useScrollProgress, useTicker } from '../hooks/motion';
+import { useInView, useReducedMotion, useScrollDriver, useTicker } from '../hooks/motion';
 import aftermark from '../../../../assets/aftermark.svg';
 
 const navIcons = [
@@ -19,7 +19,15 @@ const navIcons = [
 
 export default function ProductWindow({ t }: { t: Copy }) {
   const [viewRef, inView] = useInView<HTMLDivElement>();
-  const [scrollRef, p] = useScrollProgress<HTMLDivElement>();
+  const reduced = useReducedMotion();
+  // The window settles onto the horizon as it scrolls into place. Written straight
+  // to the element's transform so scrolling never re-renders React.
+  const scrollRef = useScrollDriver<HTMLDivElement>((p, el) => {
+    const pw = el.firstElementChild as HTMLElement | null;
+    if (!pw || reduced) return;
+    const k = Math.min(1, Math.max(0, (p - 0.05) / 0.35));
+    pw.style.transform = `translate3d(0, ${((1 - k) * 60).toFixed(1)}px, 0) rotateX(${((1 - k) * 18).toFixed(2)}deg) scale(${(0.93 + k * 0.07).toFixed(3)})`;
+  });
   const tick = useTicker(2600, inView);
   const idx = tick % steps.length;
   const step = steps[idx]!;
@@ -29,19 +37,11 @@ export default function ProductWindow({ t }: { t: Copy }) {
     return Array.from({ length: 5 }, (_, i) => t.app.events[(tick + n - i) % n]!);
   }, [tick, t]);
 
-  // Tilt from 22deg to 0 as the window scrolls into place.
-  const k = Math.min(1, Math.max(0, (p - 0.05) / 0.35));
-  const style = {
-    '--tilt': `${(1 - k) * 22}deg`,
-    '--lift': `${(1 - k) * 60}px`,
-    '--scale': `${0.92 + k * 0.08}`,
-  } as React.CSSProperties;
-
   const values = [step.installations.length, sum.fixed, sum.affected, sum.unknown + sum.partial + sum.stale + sum.pending + sum.conflict];
 
   return (
     <div className="pw-stage" ref={scrollRef}>
-      <div className="pw" ref={viewRef} style={style}>
+      <div className="pw" ref={viewRef}>
         <div className="pw__chrome">
           <span className="pw__dots" aria-hidden="true"><i /><i /><i /></span>
           <span className="pw__url mono">app.aftory · {t.app.org}</span>

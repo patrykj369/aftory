@@ -25,11 +25,21 @@ There is no CI/CD for this repository (ADR-013). Run the checks locally and past
 | `src/demo/ledger.ts` | Synthetic rollout timeline and simplified installation aggregation (docs/05 §4.4). |
 | `src/demo/planner.ts` | Small exact Evidence Gap Planner for the demo (docs/05 §5). |
 | `src/demo/demo.test.tsx` | Tests that the demo never shows a forbidden state and that the planner is optimal on small inputs. |
-| `src/components/` | Hero scenery (`HeroBackdrop`: aurora, horizon, floating status chips), live product window, release-day orbit story, bento, planner, stacking role cards, Afi field, `SplitTitle` heading reveal, `CursorGlow`. |
+| `src/components/` | Hero horizon (`HeroBackdrop`), live product window, release story (day odometer + per-node pipeline lanes + day ruler), bento, planner, stacking role cards, Afi field, `SplitTitle` heading reveal. |
 | `src/hooks/motion.ts` | Dependency-free motion helpers: reveal on scroll, scroll progress, spotlight/tilt, magnetic buttons. All honour `prefers-reduced-motion`. |
 | `src/styles.css` | Canonical tokens from docs/11, dark-first. |
 
 Brand assets are imported from the repository root `assets/` (Aftermark, Afi Peak), not copied.
+
+## Motion and performance
+
+Scrolling must stay smooth on an ordinary laptop. Rules the site follows:
+
+- Infinite animations use only `transform` and `opacity`; no animated gradients, `@property` angles, blur filters or background positions.
+- No `backdrop-filter` on anything that moves; the only ones are the top bar and the final card.
+- Scroll-driven effects write CSS variables or styles directly (`useScrollDriver`); React state changes only on discrete steps.
+- Sections off screen pause their CSS animations (`usePauseOffscreen`).
+- `prefers-reduced-motion` turns all of it off.
 
 ## Before publication
 

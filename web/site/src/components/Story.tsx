@@ -1,18 +1,24 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// "After the release": a sticky, scroll-driven instrument. A day counter rolls
-// like an odometer, a playhead moves along a ruler of days, and one installation
-// is drawn as an orbit of three nodes. Each event arrives as a comet; validity
-// arcs show how long each node's evidence stays valid.
+// "After the release": a sticky, scroll-driven walk through 40 days of one
+// installation. Left: a day odometer and what just happened. Right: the
+// release as a pipeline. Each node is a lane (release → download → deploy →
+// runtime → validity); a new event travels down the lanes it touches, the
+// verdict shows "checking evidence…" and then resolves, and the header keeps
+// the ticket's claim next to what the evidence supports.
+// Scrolling only re-renders when the beat changes; the ruler playhead is
+// written straight to a CSS variable.
+import { useState } from 'react';
 import type { Copy } from '../i18n';
 import { aggregate, type NodeState, type InstallationSnapshot } from '../demo/ledger';
-import { useReducedMotion, useScrollProgress } from '../hooks/motion';
+import { useScrollDriver } from '../hooks/motion';
+import { Status } from './Status';
 
 type Kind = 'download' | 'pipeline' | 'runtime' | 'change' | 'expiry';
 interface Beat { kind: Kind; day: number; targets: number[]; nodes: NodeState[]; validity: number[] }
 
 // Node states after each event. Validated against the aggregation rules in tests.
 export const beats: Beat[] = [
-  { kind: 'download', day: 0, targets: [], nodes: ['unknown', 'unknown', 'unknown'], validity: [0, 0, 0] },
+  { kind: 'download', day: 0, targets: [0, 1, 2], nodes: ['unknown', 'unknown', 'unknown'], validity: [0, 0, 0] },
   { kind: 'pipeline', day: 2, targets: [0, 1, 2], nodes: ['pending', 'pending', 'pending'], validity: [0, 0, 0] },
   { kind: 'runtime', day: 5, targets: [0, 1, 2], nodes: ['fixed', 'fixed', 'fixed'], validity: [1, 1, 1] },
   { kind: 'change', day: 9, targets: [1], nodes: ['fixed', 'affected', 'fixed'], validity: [0.88, 0, 0.88] },
@@ -28,8 +34,18 @@ export function beatInstallation(b: Beat): InstallationSnapshot {
 
 const MAX_DAY = 40;
 const dayToX = (d: number) => Math.sqrt(d / MAX_DAY); // compress late days so early ones breathe
-const NODE_ANGLES = [-90, 30, 150];
-const R = 165;
+
+/** How far down the lane a node got, and the tone of the stage it stopped at. */
+function lane(state: NodeState): { reached: number; tone: string } {
+  switch (state) {
+    case 'unknown': return { reached: 2, tone: 'unknown' }; // release, download
+    case 'pending': return { reached: 3, tone: 'pending' }; // … deploy
+    case 'fixed': return { reached: 5, tone: 'fixed' }; // … runtime, validity
+    case 'affected': return { reached: 4, tone: 'affected' }; // runtime shows the old build
+    case 'stale': return { reached: 5, tone: 'stale' }; // proof expired
+    default: return { reached: 1, tone: 'unknown' };
+  }
+}
 
 function Odometer({ value }: { value: number }) {
   const digits = String(value).padStart(2, '0').split('');
@@ -47,17 +63,23 @@ function Odometer({ value }: { value: number }) {
 }
 
 export default function Story({ t }: { t: Copy }) {
-  const [ref, p] = useScrollProgress<HTMLElement>('sticky');
-  const reduced = useReducedMotion();
-  const f = p * beats.length * 0.999;
-  const idx = Math.min(beats.length - 1, Math.floor(f));
+  const [idx, setIdx] = useState(0);
+  const ref = useScrollDriver<HTMLElement>((p, el) => {
+    const f = p * beats.length * 0.999;
+    const i = Math.min(beats.length - 1, Math.floor(f));
+    const b = beats[i]!;
+    const next = beats[i + 1];
+    const local = f - i;
+    // Playhead eases from this beat's day towards the next one near the end of the beat.
+    const head = next ? dayToX(b.day) + (dayToX(next.day) - dayToX(b.day)) * Math.max(0, (local - 0.7) / 0.3) : dayToX(b.day);
+    el.style.setProperty('--head', head.toFixed(4));
+    setIdx((prev) => (prev === i ? prev : i));
+  }, 'sticky');
+
   const beat = beats[idx]!;
-  const next = beats[idx + 1];
-  const local = f - idx;
-  // Playhead eases from this beat's day towards the next one within the beat.
-  const head = next ? dayToX(beat.day) + (dayToX(next.day) - dayToX(beat.day)) * Math.max(0, (local - 0.7) / 0.3) : dayToX(beat.day);
   const inst = aggregate(beatInstallation(beat));
   const step = t.story.steps[idx]!;
+  const fl = t.story.flow;
 
   return (
     <section id="story" className="story" ref={ref} aria-labelledby="story-title" style={{ '--beats': beats.length } as React.CSSProperties}>
@@ -80,53 +102,57 @@ export default function Story({ t }: { t: Copy }) {
             </div>
           </div>
 
-          <div className="story__viz">
-            <svg viewBox="-260 -230 520 460" className={`orbit orbit--${beat.kind}`} role="img" aria-label={`${step.title} ${t.states[inst]}`}>
-              <defs>
-                <radialGradient id="coreGlow"><stop offset="0" stopColor="currentColor" stopOpacity="0.55" /><stop offset="1" stopColor="currentColor" stopOpacity="0" /></radialGradient>
-                <filter id="blur8" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="8" /></filter>
-              </defs>
-              <circle r="205" className="orbit__ring orbit__ring--outer" />
-              <circle r={R} className="orbit__ring" />
-              <circle r="78" className={`orbit__shield${beat.kind === 'download' ? ' is-on' : ''}`} />
-              <g className={`core core--${inst}`}>
-                <circle r="120" fill="url(#coreGlow)" className="core__glow" />
-                <circle r="58" className="core__body" />
-                <text y="5" textAnchor="middle" className="core__label">{t.story.installation}</text>
-                <text y="92" textAnchor="middle" className="core__state">{t.states[inst]}</text>
-              </g>
-              <g className={reduced ? '' : 'orbit__spin'}>
-                {NODE_ANGLES.map((a, i) => {
-                  const x = Math.cos((a * Math.PI) / 180) * R;
-                  const y = Math.sin((a * Math.PI) / 180) * R;
-                  const s = beat.nodes[i]!;
-                  const v = beat.validity[i]!;
-                  const circ = 2 * Math.PI * 30;
-                  return (
-                    <g key={i} transform={`translate(${x} ${y})`} className={`orb orb--${s}${beat.targets.includes(i) ? ' is-hit' : ''}`}>
-                      <circle r="34" className="orb__halo" filter="url(#blur8)" />
-                      <circle r="30" className="orb__track" />
-                      <circle r="30" className="orb__validity" strokeDasharray={`${circ * v} ${circ}`} transform="rotate(-90)" />
-                      <circle r="20" className="orb__body" />
-                      <g className={reduced ? '' : 'orbit__counter'}>
-                        <text y="54" textAnchor="middle" className="orb__name">{t.story.nodes[i]}</text>
-                        <text y="70" textAnchor="middle" className="orb__state">{t.states[s]}</text>
-                      </g>
-                    </g>
-                  );
-                })}
-              </g>
-              {!reduced && (
-                <g className="comet" key={`c-${idx}`}>
-                  <path d="M-260 -40 Q -160 -60 -80 -10" className={`comet__tail comet__tail--${beat.kind}`} />
-                  <circle r="7" className={`comet__head comet__head--${beat.kind}`}>
-                    <animateMotion dur="0.9s" fill="freeze" path="M-260 -40 Q -160 -60 -80 -10" calcMode="spline" keyTimes="0;1" keySplines="0.22 1 0.36 1" />
-                  </circle>
-                </g>
-              )}
-              {beat.kind === 'download' && <text x="-150" y="-70" textAnchor="middle" className="orbit__note">download ≠ runtime</text>}
-            </svg>
-          </div>
+          <figure className="flow" aria-label={`${fl.title}: ${step.title} ${t.states[inst]}`}>
+            <div className="flow__head">
+              <p className="flow__title mono">{fl.title}</p>
+              <span className="demo-badge">{t.app.demo}</span>
+            </div>
+            <div className="flow__verdicts">
+              <div className="flow__claim">
+                <span className="flow__label">{fl.claimed}</span>
+                <span className="flow__shipped"><StatusMark /> {fl.claim}</span>
+              </div>
+              <div className="flow__evidence" key={`v-${idx}`}>
+                <span className="flow__label">{fl.evidence}</span>
+                <span className="flow__checking mono" aria-hidden="true">{fl.checking}</span>
+                <span className="flow__result"><Status state={inst} t={t} /></span>
+              </div>
+            </div>
+
+            <div className="flow__stages mono" aria-hidden="true">
+              <span />
+              {fl.stages.map((s) => <span key={s}>{s}</span>)}
+              <span />
+            </div>
+            <ul className="flow__lanes">
+              {beat.nodes.map((state, n) => {
+                const { reached, tone } = lane(state);
+                const hit = beat.targets.includes(n);
+                const v = beat.validity[n] ?? 0;
+                return (
+                  <li key={hit ? `${n}-${idx}` : n} className={`lane lane--${tone}${hit ? ' is-hit' : ''}`} style={{ '--reached': reached, '--to': (reached - 1) / 4 } as React.CSSProperties}>
+                    <span className="lane__name mono">{t.story.nodes[n]}</span>
+                    <span className="lane__track" aria-hidden="true">
+                      <span className="lane__rail"><i /></span>
+                      {[0, 1, 2, 3, 4].map((k) => (
+                        <span key={k} className={`lane__stop${k < reached - 1 ? ' is-done' : k === reached - 1 ? ' is-last' : ''}`} style={{ '--k': k } as React.CSSProperties}>
+                          {k === 4 && <b className="lane__ttl" style={{ transform: `scaleX(${v})` }} />}
+                        </span>
+                      ))}
+                      {hit && <span className="lane__pulse"><i /></span>}
+                    </span>
+                    <span className="lane__verdict">
+                      {hit && <span className="lane__checking mono" aria-hidden="true">{fl.checking}</span>}
+                      <span className="lane__result">
+                        <Status state={state} t={t} compact />
+                        {hit && <span className="lane__note">{fl.notes[idx]}</span>}
+                      </span>
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          </figure>
         </div>
 
         <div className="wrap ruler-wrap">
@@ -141,11 +167,17 @@ export default function Story({ t }: { t: Copy }) {
                 <b className="mono">{t.story.steps[i]!.tag}</b>
               </span>
             ))}
-            <span className="ruler__head" style={{ left: `${head * 100}%` }} />
-            <span className="ruler__fill" style={{ width: `${head * 100}%` }} />
+            <span className="ruler__fill" />
+            <span className="ruler__head" />
           </div>
         </div>
       </div>
     </section>
+  );
+}
+
+function StatusMark() {
+  return (
+    <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3 8.5 6.5 12 13 4.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
   );
 }

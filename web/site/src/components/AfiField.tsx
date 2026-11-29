@@ -17,23 +17,39 @@ export default function AfiField({ cols = 12, rows = 4 }: { cols?: number; rows?
     if (!root || reduced) return;
     const afis = Array.from(root.querySelectorAll<HTMLElement>('.afi'));
     let mx = -9999, my = -9999, raf = 0, auto = 0, pointer = false;
+    // Centres relative to the field, measured once (and on resize) so a frame
+    // does one layout read and then only writes: no layout thrashing.
+    let centres: { x: number; y: number }[] = [];
+    const measure = () => {
+      const base = root.getBoundingClientRect();
+      centres = afis.map((a) => { const r = a.getBoundingClientRect(); return { x: r.left - base.left + r.width / 2, y: r.top - base.top + r.height / 2 }; });
+    };
+    const last = afis.map(() => ({ ex: 99, ey: 99, near: 9 }));
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(root);
     const update = () => {
       raf = 0;
+      const base = root.getBoundingClientRect();
       if (!pointer) {
         auto += 0.012;
-        const r = root.getBoundingClientRect();
-        mx = r.left + r.width * (0.5 + 0.4 * Math.cos(auto));
-        my = r.top + r.height * (0.5 + 0.35 * Math.sin(auto * 1.3));
+        mx = base.left + base.width * (0.5 + 0.4 * Math.cos(auto));
+        my = base.top + base.height * (0.5 + 0.35 * Math.sin(auto * 1.3));
       }
-      for (const a of afis) {
-        const r = a.getBoundingClientRect();
-        const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-        const dx = mx - cx, dy = my - cy;
+      for (let i = 0; i < afis.length; i++) {
+        const a = afis[i]!;
+        const c = centres[i] ?? { x: 0, y: 0 };
+        const dx = mx - (base.left + c.x), dy = my - (base.top + c.y);
         const d = Math.hypot(dx, dy) || 1;
         const k = Math.min(1, d / 160);
-        a.style.setProperty('--ex', `${(dx / d) * 7 * k}px`);
-        a.style.setProperty('--ey', `${(dy / d) * 6 * k}px`);
+        const ex = (dx / d) * 7 * k, ey = (dy / d) * 6 * k;
         const near = Math.max(0, 1 - d / 220);
+        const prev = last[i]!;
+        // Skip writes that would not change a pixel; most Afis are far away.
+        if (Math.abs(prev.ex - ex) < 0.15 && Math.abs(prev.ey - ey) < 0.15 && Math.abs(prev.near - near) < 0.01) continue;
+        last[i] = { ex, ey, near };
+        a.style.setProperty('--ex', `${ex.toFixed(2)}px`);
+        a.style.setProperty('--ey', `${ey.toFixed(2)}px`);
         a.style.setProperty('--near', near.toFixed(3));
         a.classList.toggle('is-happy', near > 0.55);
       }
@@ -54,6 +70,7 @@ export default function AfiField({ cols = 12, rows = 4 }: { cols?: number; rows?
     root.addEventListener('pointerleave', onLeave);
     return () => {
       io.disconnect();
+      ro.disconnect();
       root.removeEventListener('pointermove', onMove);
       root.removeEventListener('pointerleave', onLeave);
       if (raf) cancelAnimationFrame(raf);

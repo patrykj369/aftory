@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { copy, detectLang, saveLang, type Lang } from './i18n';
-import { magneticHandlers, useRevealAll, useScrollProgress } from './hooks/motion';
-import HeroBackdrop, { HeroChips, HeroHorizon } from './components/HeroBackdrop';
+import { magneticHandlers, usePauseOffscreen, useRevealAll, useScrollDriver } from './hooks/motion';
+import { HeroHorizon } from './components/HeroBackdrop';
 import SplitTitle from './components/SplitTitle';
-import CursorGlow from './components/CursorGlow';
 import ProductWindow from './components/ProductWindow';
 import Marquee from './components/Marquee';
 import Story from './components/Story';
@@ -17,30 +16,33 @@ import aftermark from '../../../assets/aftermark.svg';
 import afiIdle from '../../../assets/afi.svg';
 
 function ScrollBar() {
-  const [p, setP] = useState(0);
+  const bar = useRef<HTMLElement | null>(null);
   useEffect(() => {
     let raf = 0;
-    const on = () => {
-      if (raf) return;
-      raf = requestAnimationFrame(() => {
-        raf = 0;
-        const h = document.documentElement.scrollHeight - window.innerHeight;
-        setP(h > 0 ? window.scrollY / h : 0);
-      });
+    const calc = () => {
+      raf = 0;
+      const h = document.documentElement.scrollHeight - window.innerHeight;
+      if (bar.current) bar.current.style.transform = `scaleX(${h > 0 ? (window.scrollY / h).toFixed(4) : 0})`;
     };
-    on();
+    const on = () => { if (!raf) raf = requestAnimationFrame(calc); };
+    calc();
     window.addEventListener('scroll', on, { passive: true });
-    return () => window.removeEventListener('scroll', on);
+    return () => { window.removeEventListener('scroll', on); if (raf) cancelAnimationFrame(raf); };
   }, []);
-  return <div className="scrollbar" aria-hidden="true"><i style={{ transform: `scaleX(${p})` }} /></div>;
+  return <div className="scrollbar" aria-hidden="true"><i ref={bar} /></div>;
 }
 
 export default function App() {
   const [lang, setLang] = useState<Lang>(detectLang);
   const [scrolled, setScrolled] = useState(false);
   const t = copy[lang];
-  const [heroRef, heroP] = useScrollProgress<HTMLElement>();
+  // Headline drifts up a little as the hero scrolls away (direct style write).
+  const heroRef = useScrollDriver<HTMLElement>((p, el) => {
+    const inner = el.querySelector<HTMLElement>('.hero__inner');
+    if (inner && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) inner.style.transform = `translate3d(0, ${(-p * 80).toFixed(1)}px, 0)`;
+  });
   useRevealAll([lang]);
+  usePauseOffscreen();
 
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -63,7 +65,6 @@ export default function App() {
     <>
       <a className="skip" href="#main">{t.skip}</a>
       <ScrollBar />
-      <CursorGlow />
       <header className={`topbar${scrolled ? ' is-scrolled' : ''}`}>
         <div className="topbar__inner">
           <a className="brand" href="#top" aria-label="Aftory">
@@ -87,11 +88,9 @@ export default function App() {
       </header>
 
       <main id="main">
-        <section className="hero" id="top" ref={heroRef} aria-labelledby="hero-title" style={{ '--hp': heroP } as React.CSSProperties}>
-          <HeroBackdrop />
+        <section className="hero" id="top" ref={heroRef} aria-labelledby="hero-title">
           <div className="wrap hero__inner">
-            <HeroChips t={t} />
-            <p className="pill"><span className="pill__tag">{t.hero.badge}</span>{t.hero.badgeText}</p>
+            <p className="hero__tag"><span className="hero__tagname mono">{t.hero.badge}</span><span>{t.hero.badgeText}</span></p>
             <h1 id="hero-title" className="hero__title" key={lang}>
               {t.hero.title.map((line, li) => (
                 <span className={`hero__line${li === t.hero.title.length - 1 ? ' hero__line--accent' : ''}`} key={li}>
