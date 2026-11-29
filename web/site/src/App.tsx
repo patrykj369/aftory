@@ -13,6 +13,7 @@ import LicenseCards from './components/LicenseCards';
 import Footer from './components/Footer';
 import Narrator from './components/Narrator';
 import AfiFigure from './components/AfiFigure';
+import AfiField from './components/AfiField';
 
 function ScrollBar() {
   const bar = useRef<HTMLElement | null>(null);
@@ -137,22 +138,20 @@ export default function App() {
         <LicenseCards t={t} lang={lang} />
 
         <section className="final" aria-labelledby="final-title">
-          <div className="wrap final__poster">
-            <div className="final__copy">
-              <h2 id="final-title">
-                <span>{t.final.title[0]}</span>
-                <span>{t.final.title[1]}</span>
-              </h2>
-              <p>{t.final.body}</p>
-              <div className="cta">
-                <a className="btn btn--ink btn--lg" href="#story" {...magneticHandlers()}>{t.final.primary}</a>
-                <a className="btn btn--inkline btn--lg" href="#faq" {...magneticHandlers()}>{t.final.secondary}</a>
-              </div>
+          <AfiField />
+          <div className="final__overlay">
+           <div className="final__glass">
+            <h2 id="final-title">
+              <span>{t.final.title[0]}</span>
+              <span className="accent">{t.final.title[1]}</span>
+            </h2>
+            <p>{t.final.body}</p>
+            <div className="cta cta--center">
+              <a className="btn btn--primary btn--lg" href="#story" {...magneticHandlers()}>{t.final.primary}</a>
+              <a className="btn btn--glass btn--lg" href="#faq" {...magneticHandlers()}>{t.final.secondary}</a>
             </div>
-            <div className="final__afi" aria-hidden="true">
-              <div className="final__disc" />
-              <div className="final__body" data-face="wink"><AfiFigure shadeId="finalShade" blink /></div>
-            </div>
+            <p className="final__hint mono">{t.final.hint}</p>
+           </div>
           </div>
         </section>
       </main>

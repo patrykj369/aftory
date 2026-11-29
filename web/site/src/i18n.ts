@@ -257,7 +257,7 @@ const en = {
       roles: ['Four roles, four questions, one picture of the truth.', 'Who it is for'],
       faq: ['Got a question? Someone probably asked it already.', 'FAQ'],
       license: ['Noncommercial use costs exactly zero. Really.', 'License'],
-      final: ['Thanks for reading. I keep watching your release.', 'Finish'],
+      final: ['This is my crew. We keep an eye on your release.', 'Finish'],
     } as Record<string, [string, string]>,
   },
   final: {
@@ -537,7 +537,7 @@ const pl: Copy = {
       roles: ['Cztery role, cztery pytania, jeden obraz prawdy.', 'Dla kogo'],
       faq: ['Masz pytanie? Pewnie ktoś już je zadał.', 'FAQ'],
       license: ['Użytek niekomercyjny kosztuje dokładnie zero. Serio.', 'Licencja'],
-      final: ['Dzięki za uwagę. Dalej pilnuję Twojego wydania.', 'Na koniec'],
+      final: ['To moja ekipa. Pilnujemy Twojego wydania.', 'Na koniec'],
     } as Record<string, [string, string]>,
   },
   final: {

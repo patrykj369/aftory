@@ -109,7 +109,7 @@ export default function Narrator({ t }: { t: Copy }) {
 
   const sec = SECTIONS[cur];
   // Sections with their own Afi do not need a second one in the corner.
-  const own = sec?.id === 'story' || sec?.id === 'license' || sec?.id === 'final';
+  const own = sec?.id === 'story' || sec?.id === 'license';
   const line = sec ? n.sections[sec.id] : undefined;
   const next = cur + 1 < SECTIONS.length ? cur + 1 : -1;
 
