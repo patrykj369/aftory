@@ -75,9 +75,9 @@ const en = {
     },
   },
   planner: {
-    eyebrow: 'Evidence Gap Lab',
     title: 'Check less. Prove the same.',
-    lead: 'Seven evidence gaps are open in this demo campaign. This is the real planning algorithm: change the budget or forbid customer contact, and it picks the cheapest set of checks that covers the most gaps.',
+    lead: 'Campaign C‑0142 still has seven evidence gaps. The planner in Aftory picks the cheapest set of checks that closes the most of them. Move the budget or forbid customer contact and the plan changes: this is the real algorithm, running in your browser.',
+    app: { window: 'Aftory · Campaigns', nav: ['Releases', 'Installations', 'Vulnerabilities', 'Campaigns', 'Evidence', 'Reports'], crumb: 'Campaigns / C‑0142', heading: 'Verification plan', draft: 'Draft', approve: 'Approve plan', approved: (n: number) => `${n} ${n === 1 ? 'task' : 'tasks'} created. No security state changed.`, user: 'MK' },
     scenarios: 'Ready scenarios',
     scenario: { tight: 'Tight time budget', noContact: 'No customer contact', max: 'Maximum coverage' } as Record<string, string>,
     actionsTitle: 'Possible checks',
@@ -101,7 +101,7 @@ const en = {
     uncovered: 'Still open',
     none: 'none, every gap has a check',
     covers: (n: number) => `covers ${n} ${n === 1 ? 'gap' : 'gaps'}`,
-    disclaimer: 'Demo data. Costs are operator estimates, not measured savings. Approving a plan creates tasks; it never changes a security state.',
+    disclaimer: 'Costs are operator estimates, not measured savings. Approving a plan creates tasks; it never changes a security state.',
     actions: {
       monitoring: 'Read existing monitoring for 4 nodes',
       apiRead: 'Bulk read from customer API',
@@ -116,18 +116,14 @@ const en = {
     } as Record<string, string>,
   },
   roles: {
-    eyebrow: 'For the whole team',
     title: 'One picture. Four people stop guessing.',
-    label: 'Choose a perspective',
     customer: 'Customer',
-    tiles: {
-      release: { t: 'Release', v: '4.2.1 · build 7f3c9e', d: ['Immutable release identity', 'SBOM: CycloneDX', 'Manifest: 14 artifacts'] },
-      vuln: { t: 'Assessment', v: 'CVE‑2026‑1234 · approved', d: ['Affects 4.2.0, fixed in 4.2.1', 'Finding source: Dependency‑Track', 'Approved by Product Security'] },
-      impact: { t: 'Impact', v: '4 customers · 1 unknown', d: ['Unknowns are counted, not hidden'] },
-      deploy: { t: 'Deployment events', v: '4.2.1 deployed to 3 of 4', d: ['Source: Azure DevOps events', 'A deployment is not runtime proof'] },
-      campaign: { t: 'Campaign', v: 'C‑0142 · 2 of 4 verified', d: ['Customer C: rollback observed, call first', 'Customer B: no contact allowed, monitoring only', 'Communication log kept per task'] },
-      report: { t: 'Report snapshot', v: '29 Nov 2026 · 18:40 UTC', d: ['Scope: 4 customers, 9 installations', 'Evidence IDs per installation', '1 exception: reason, approver, expiry'] },
-    } as Record<string, { t: string; v: string; d: string[] }>,
+    ui: {
+      sec: { cve: 'CVE‑2026‑1234', badge: 'assessment approved', scope: 'Affects 4.2.0 · fixed in 4.2.1', source: 'Finding from Dependency‑Track', count: '1 unknown, counted' },
+      ops: { steps: [['Build', '7f3c9e'], ['SBOM', 'CycloneDX'], ['Manifest', '14 artifacts'], ['Deployed', '3 of 4']] as [string, string][], proof: 'Runtime proof', proofV: '1 of 4', note: 'A deployment is not runtime proof.' },
+      sup: { title: 'Campaign C‑0142', progress: '2 of 4 verified', log: [['MK', 'Customer C: rollback observed. We call first.', '09:12'], ['AN', 'Customer B: no contact allowed, monitoring only.', '09:20'], ['MK', 'Customer A: runtime manifest matches 4.2.1.', '10:02']] as [string, string, string][], task: 'Verification after the update' },
+      mgmt: { title: 'Report snapshot', time: '29 Nov 2026 · 18:40 UTC', scope: '4 customers · 9 installations', rows: [['A', 'fixed fixed fixed'], ['B', 'unknown unknown'], ['C', 'affected fixed'], ['D', 'fixed fixed']] as [string, string][], exception: '1 exception · reason, approver, expiry', ids: 'Evidence ID for every installation' },
+    },
     cards: [
       { role: 'Product Security', q: 'Which releases and customers does this hit?', a: 'Approved assessments per release and an impact list that counts unknowns instead of hiding them.' },
       { role: 'DevOps / Release', q: 'Which build has the fix, and where did it land?', a: 'Immutable release identity, manifests and deployment events, kept separate from runtime proof.' },
@@ -164,10 +160,31 @@ const en = {
     paidItems: ['Internal product security at a commercial vendor', 'Sole traders and contractors in commercial work', 'Services delivered to customers'],
     note: 'Hosting, infrastructure and contractual support are not included in the free license. This is a summary; the license text prevails.',
   },
+  fleet: {
+    title: 'Everything about your instances, gathered in one place.',
+    lead: 'Cloud tenants, customer servers, clusters and workstations. Aftory collects versions, deployments and runtime evidence from every installation and keeps them as one current picture, the one reports, campaigns and the gap list are made from.',
+    inLabel: 'Installations',
+    outLabel: 'What you get from it',
+    more: '+ 4 more installations',
+    rows: [
+      ['cloud', 'Customer A', 'cloud · eu-central', '4.2.1', 'fixed', 'runtime manifest · 2 h ago'],
+      ['server', 'Customer B', 'server room · on-prem', '4.2.0', 'affected', 'rollback · yesterday'],
+      ['cluster', 'Customer D', 'Kubernetes cluster', '4.2.1', 'pending', 'pipeline · 3 h ago'],
+      ['desk', 'Customer C', 'workstation', '4.2.1', 'stale', 'evidence from 41 days ago'],
+      ['server', 'Customer E', 'no access yet', '—', 'unknown', 'no source'],
+    ] as [string, string, string, string, string, string][],
+    hub: { release: 'Release 4.2.1', total: '9 installations', last: 'last evidence 2 h ago' },
+    counts: [['fixed', 4], ['pending', 2], ['affected', 1], ['stale', 1], ['unknown', 1]] as [string, number][],
+    outs: [
+      ['report', 'Report for a customer', 'The state of each installation, with evidence IDs and observation times.'],
+      ['campaign', 'Update campaign', 'Who still needs the fix, and whom to call first.'],
+      ['gaps', 'Evidence gaps', 'Where proof is missing, and what would provide it.'],
+    ] as [string, string, string][],
+  },
   verdict: {
     claim: ['Ticket #4821 · day 2', 'Fixed', 'release 4.2.1 shipped'] as [string, string, string],
     proofTitle: 'Runtime evidence · day 40',
-    proof: [['fixed', 'app-01', 'confirmed'], ['affected', 'api-01', 'rolled back to 4.2.0'], ['stale', 'worker-01', 'proof expired']] as [string, string, string][],
+    proof: [['fixed', 'Cloud', 'confirmed'], ['affected', 'Customer server', 'rolled back to 4.2.0'], ['stale', 'Workstation', 'proof expired']] as [string, string, string][],
   },
   journey: {
     lead: 'Shipping a fix takes minutes. Knowing it runs at every customer takes evidence. Aftory follows each release out to the installations and keeps confirmed, shipped and unknown apart.',
@@ -182,7 +199,6 @@ const en = {
     title: 'Forty days in the life of a fix.',
     lead: 'One release, three installations: in the cloud, on a customer’s server and on a workstation. Every signal moves the picture, and Aftory keeps saying what is known and what is not.',
     day: 'Day',
-    demo: 'demo data',
     nodes: ['Cloud', 'Customer server', 'Workstation'],
     steps: [
       { d: 0, title: 'Someone downloads the fix.', body: 'The installer left the portal. Nothing changed on any installation yet, so all three stay unknown.', afi: 'A download is not proof.' },
@@ -203,17 +219,17 @@ const en = {
     more: 'Read the full license',
   },
   licDoc: {
-    title: 'Source in view. Terms in writing.',
-    lead: 'Aftory is source-available under PolyForm Noncommercial 1.0.0. Noncommercial use is free. It is not an open source license.',
-    facts: ['Read, run, change and share the code for any noncommercial purpose.', 'Charities, schools, public research and government institutions may use it regardless of funding.', 'Commercial use needs a separate, paid license.'],
-    sheet: 'Excerpt from the license text',
-    notes: [
-      'Free for any noncommercial purpose.',
-      'Study, research, testing and hobby projects without an anticipated commercial application.',
-      'These organizations may use it whatever their source of funding.',
-    ],
-    paid: ['Commercial use', 'Use in a company, including self-hosting, freelance work or services for clients, needs a separate license. Prices are not set yet.'],
-    binding: 'Excerpt. Only the full English text of the license is binding.',
+    title: 'Free for any noncommercial purpose.',
+    zero: 'What Aftory costs for noncommercial use',
+    lead: 'Aftory is source‑available under PolyForm Noncommercial 1.0.0. You can read, run, change and share the code without paying, as long as the purpose is noncommercial.',
+    free: [
+      ['learn', 'Learning, research and testing', 'Personal study, experiments and tests without an anticipated commercial application.'],
+      ['hobby', 'Hobby and private projects', 'Your own projects and private use.'],
+      ['org', 'Noncommercial organizations', 'Charities, schools and universities, public research, public safety and health, environmental and government institutions, whatever their funding.'],
+      ['code', 'The code itself', 'Read it, run it, change it and share it for any noncommercial purpose.'],
+    ] as [string, string, string][],
+    paid: 'Commercial use, including self‑hosting in a company, needs a separate license.',
+    notOss: 'Source‑available, not an open source license. Only the full English text is binding.',
   },
   licensePage: {
     back: 'Back to aftory',
@@ -225,9 +241,8 @@ const en = {
   final: {
     title: ['Know what runs.', 'Prove what’s fixed.'],
     body: 'Aftory follows every installation of your release and shows the reason behind each state. It would rather show an unknown than a fake green.',
-    primary: 'Back to the start',
+    primary: 'Download',
     secondary: 'Read the FAQ',
-    legend: [['fixed', '2 of 3: verified by evidence'], ['unknown', '1 of 3: unknown, and shown as unknown']] as [string, string][],
   },
   footer: {
     tagline: 'Security doesn’t end at release.',
@@ -316,9 +331,9 @@ const pl: Copy = {
     },
   },
   planner: {
-    eyebrow: 'Evidence Gap Lab',
     title: 'Sprawdzaj mniej. Dowodź tak samo.',
-    lead: 'W tej demonstracyjnej kampanii otwartych jest siedem luk dowodowych. To prawdziwy algorytm planowania: zmień budżet albo zablokuj kontakt z klientem, a wybierze najtańszy zestaw sprawdzeń, który pokrywa najwięcej luk.',
+    lead: 'W kampanii C‑0142 zostało siedem luk dowodowych. Planer w Aftory wybiera najtańszy zestaw sprawdzeń, który zamyka ich najwięcej. Przesuń budżet albo zablokuj kontakt z klientem, a plan się zmieni: to prawdziwy algorytm, działający w Twojej przeglądarce.',
+    app: { window: 'Aftory · Kampanie', nav: ['Wydania', 'Instalacje', 'Podatności', 'Kampanie', 'Dowody', 'Raporty'], crumb: 'Kampanie / C‑0142', heading: 'Plan weryfikacji', draft: 'Szkic', approve: 'Zatwierdź plan', approved: (n: number) => `Utworzono ${n} ${n === 1 ? 'zadanie' : n < 5 ? 'zadania' : 'zadań'}. Żaden stan bezpieczeństwa się nie zmienił.`, user: 'MK' },
     scenarios: 'Gotowe scenariusze',
     scenario: { tight: 'Mały budżet czasu', noContact: 'Bez kontaktu z klientem', max: 'Maksymalne pokrycie' } as Record<string, string>,
     actionsTitle: 'Możliwe sprawdzenia',
@@ -342,7 +357,7 @@ const pl: Copy = {
     uncovered: 'Nadal otwarte',
     none: 'brak, każda luka ma kontrolę',
     covers: (n: number) => `pokrywa ${n} ${n === 1 ? 'lukę' : n < 5 ? 'luki' : 'luk'}`,
-    disclaimer: 'Dane demonstracyjne. Koszty to szacunki operatora, nie zmierzone oszczędności. Zatwierdzenie planu tworzy zadania i nigdy nie zmienia stanu bezpieczeństwa.',
+    disclaimer: 'Koszty to szacunki operatora, nie zmierzone oszczędności. Zatwierdzenie planu tworzy zadania i nigdy nie zmienia stanu bezpieczeństwa.',
     actions: {
       monitoring: 'Odczyt istniejącego monitoringu dla 4 węzłów',
       apiRead: 'Zbiorczy odczyt z API klienta',
@@ -357,18 +372,14 @@ const pl: Copy = {
     },
   },
   roles: {
-    eyebrow: 'Dla całego zespołu',
     title: 'Jeden obraz. Cztery osoby przestają zgadywać.',
-    label: 'Wybierz perspektywę',
     customer: 'Klient',
-    tiles: {
-      release: { t: 'Wydanie', v: '4.2.1 · build 7f3c9e', d: ['Niezmienna tożsamość wydania', 'SBOM: CycloneDX', 'Manifest: 14 artefaktów'] },
-      vuln: { t: 'Ocena', v: 'CVE‑2026‑1234 · zatwierdzona', d: ['Dotyczy 4.2.0, naprawiona w 4.2.1', 'Źródło ustalenia: Dependency‑Track', 'Zatwierdził Product Security'] },
-      impact: { t: 'Wpływ', v: '4 klientów · 1 nieznany', d: ['Nieznane są liczone, nie ukrywane'] },
-      deploy: { t: 'Zdarzenia wdrożeń', v: '4.2.1 wdrożone u 3 z 4', d: ['Źródło: zdarzenia Azure DevOps', 'Wdrożenie to nie dowód z runtime'] },
-      campaign: { t: 'Kampania', v: 'C‑0142 · 2 z 4 potwierdzone', d: ['Klient C: widoczny rollback, dzwonimy najpierw', 'Klient B: brak zgody na kontakt, tylko monitoring', 'Rejestr komunikacji przy każdym zadaniu'] },
-      report: { t: 'Migawka raportu', v: '29 lis 2026 · 18:40 UTC', d: ['Zakres: 4 klientów, 9 instalacji', 'ID dowodów dla każdej instalacji', '1 wyjątek: powód, akceptujący, termin'] },
-    } as Record<string, { t: string; v: string; d: string[] }>,
+    ui: {
+      sec: { cve: 'CVE‑2026‑1234', badge: 'ocena zatwierdzona', scope: 'Dotyczy 4.2.0 · naprawione w 4.2.1', source: 'Ustalenie z Dependency‑Track', count: '1 nieznany, policzony' },
+      ops: { steps: [['Build', '7f3c9e'], ['SBOM', 'CycloneDX'], ['Manifest', '14 artefaktów'], ['Wdrożone', '3 z 4']], proof: 'Dowód z runtime', proofV: '1 z 4', note: 'Wdrożenie to nie dowód z runtime.' },
+      sup: { title: 'Kampania C‑0142', progress: '2 z 4 potwierdzone', log: [['MK', 'Klient C: widoczny rollback. Dzwonimy najpierw.', '09:12'], ['AN', 'Klient B: brak zgody na kontakt, tylko monitoring.', '09:20'], ['MK', 'Klient A: manifest runtime zgodny z 4.2.1.', '10:02']], task: 'Weryfikacja po aktualizacji' },
+      mgmt: { title: 'Migawka raportu', time: '29 lis 2026 · 18:40 UTC', scope: '4 klientów · 9 instalacji', rows: [['A', 'fixed fixed fixed'], ['B', 'unknown unknown'], ['C', 'affected fixed'], ['D', 'fixed fixed']], exception: '1 wyjątek · powód, akceptujący, termin', ids: 'ID dowodu dla każdej instalacji' },
+    },
     cards: [
       { role: 'Product Security', q: 'Których wydań i klientów to dotyczy?', a: 'Zatwierdzone oceny dla wydań i lista wpływu, która liczy nieznane zamiast je ukrywać.' },
       { role: 'DevOps / Release', q: 'Który build ma poprawkę i gdzie trafił?', a: 'Niezmienna tożsamość wydania, manifesty i zdarzenia wdrożeń oddzielone od dowodu z runtime.' },
@@ -405,10 +416,31 @@ const pl: Copy = {
     paidItems: ['Wewnętrzne bezpieczeństwo produktów w komercyjnej firmie', 'JDG i kontraktorzy w działalności komercyjnej', 'Usługi świadczone klientom'],
     note: 'Bezpłatna licencja nie obejmuje hostingu, infrastruktury ani umownego wsparcia. To skrót; rozstrzyga tekst licencji.',
   },
+  fleet: {
+    title: 'Informacje o Twoich instancjach są zbierane w jednym miejscu.',
+    lead: 'Chmury, serwery klientów, klastry i stacje robocze. Aftory zbiera wersje, wdrożenia i dowody z runtime z każdej instalacji i trzyma je jako jeden aktualny obraz, z którego powstają raporty, kampanie i lista luk.',
+    inLabel: 'Instalacje',
+    outLabel: 'Co z tego masz',
+    more: '+ 4 kolejne instalacje',
+    rows: [
+      ['cloud', 'Klient A', 'chmura · eu-central', '4.2.1', 'fixed', 'manifest runtime · 2 h temu'],
+      ['server', 'Klient B', 'serwerownia · on-prem', '4.2.0', 'affected', 'rollback · wczoraj'],
+      ['cluster', 'Klient D', 'klaster Kubernetes', '4.2.1', 'pending', 'pipeline · 3 h temu'],
+      ['desk', 'Klient C', 'stacja robocza', '4.2.1', 'stale', 'dowód sprzed 41 dni'],
+      ['server', 'Klient E', 'jeszcze bez dostępu', '—', 'unknown', 'brak źródła'],
+    ],
+    hub: { release: 'Wydanie 4.2.1', total: '9 instalacji', last: 'ostatni dowód 2 h temu' },
+    counts: [['fixed', 4], ['pending', 2], ['affected', 1], ['stale', 1], ['unknown', 1]],
+    outs: [
+      ['report', 'Raport dla klienta', 'Stan każdej instalacji z ID dowodów i czasem obserwacji.'],
+      ['campaign', 'Kampania aktualizacji', 'Kto jeszcze potrzebuje poprawki i do kogo zadzwonić najpierw.'],
+      ['gaps', 'Luki dowodowe', 'Gdzie brakuje dowodu i co może go dostarczyć.'],
+    ],
+  },
   verdict: {
     claim: ['Ticket #4821 · dzień 2', 'Naprawione', 'wydanie 4.2.1 wysłane'] as [string, string, string],
     proofTitle: 'Dowody runtime · dzień 40',
-    proof: [['fixed', 'app-01', 'potwierdzone'], ['affected', 'api-01', 'rollback do 4.2.0'], ['stale', 'worker-01', 'dowód wygasł']] as [string, string, string][],
+    proof: [['fixed', 'Chmura', 'potwierdzone'], ['affected', 'Serwer klienta', 'rollback do 4.2.0'], ['stale', 'Stacja robocza', 'dowód wygasł']] as [string, string, string][],
   },
   journey: {
     lead: 'Wydanie poprawki trwa minuty. Wiedza, że działa u każdego klienta, wymaga dowodów. Aftory śledzi wydanie aż do instalacji i nie myli tego, co potwierdzone, z tym, co tylko wysłane albo nieznane.',
@@ -423,7 +455,6 @@ const pl: Copy = {
     title: 'Czterdzieści dni z życia poprawki.',
     lead: 'Jedno wydanie, trzy instalacje: w chmurze, na serwerze klienta i na stacji roboczej. Każdy sygnał zmienia obraz, a Aftory cały czas mówi, co wiadomo, a czego nie.',
     day: 'Dzień',
-    demo: 'dane demo',
     nodes: ['Chmura', 'Serwer klienta', 'Stacja robocza'],
     steps: [
       { d: 0, title: 'Ktoś pobiera poprawkę.', body: 'Instalator wyszedł z portalu. W żadnej instalacji nic się jeszcze nie zmieniło, więc wszystkie trzy zostają nieznane.', afi: 'Pobranie to nie dowód.' },
@@ -444,17 +475,17 @@ const pl: Copy = {
     more: 'Przeczytaj pełną licencję',
   },
   licDoc: {
-    title: 'Kod na widoku. Zasady na piśmie.',
-    lead: 'Kod Aftory jest dostępny na licencji PolyForm Noncommercial 1.0.0. Użytek niekomercyjny jest bezpłatny. To nie jest licencja open source.',
-    facts: ['Czytaj, uruchamiaj, zmieniaj i udostępniaj kod w dowolnym celu niekomercyjnym.', 'Organizacje charytatywne, szkoły, publiczne instytucje badawcze i rządowe mogą go używać niezależnie od finansowania.', 'Użytek komercyjny wymaga osobnej, płatnej licencji.'],
-    sheet: 'Fragment tekstu licencji',
-    notes: [
-      'Bezpłatnie w każdym celu niekomercyjnym.',
-      'Nauka, badania, testy i projekty hobbystyczne bez przewidywanego zastosowania komercyjnego.',
-      'Te organizacje mogą korzystać niezależnie od źródła finansowania.',
+    title: 'Za darmo do każdego niekomercyjnego celu.',
+    zero: 'Tyle kosztuje Aftory przy użyciu niekomercyjnym',
+    lead: 'Aftory jest udostępniane na licencji PolyForm Noncommercial 1.0.0. Możesz czytać, uruchamiać, zmieniać i udostępniać kod bez opłat, jeśli cel jest niekomercyjny.',
+    free: [
+      ['learn', 'Nauka, badania i testy', 'Osobista nauka, eksperymenty i testy bez przewidywanego zastosowania komercyjnego.'],
+      ['hobby', 'Projekty hobbystyczne i prywatne', 'Własne projekty i użytek prywatny.'],
+      ['org', 'Organizacje niekomercyjne', 'Fundacje, szkoły i uczelnie, publiczne instytuty badawcze, służby bezpieczeństwa i zdrowia, ochrona środowiska i instytucje rządowe, niezależnie od finansowania.'],
+      ['code', 'Sam kod', 'Czytaj, uruchamiaj, zmieniaj i udostępniaj go w dowolnym celu niekomercyjnym.'],
     ],
-    paid: ['Użytek komercyjny', 'Użycie w firmie, także self-hosting, praca na zlecenie czy usługi dla klientów, wymaga osobnej licencji. Cennik nie jest jeszcze ustalony.'],
-    binding: 'Fragment. Wiąże wyłącznie pełny angielski tekst licencji.',
+    paid: 'Zastosowanie komercyjne, także self‑hosting w firmie, wymaga osobnej licencji.',
+    notOss: 'Kod dostępny publicznie, ale to nie jest licencja open source. Wiążący jest tylko pełny tekst angielski.',
   },
   licensePage: {
     back: 'Wróć do aftory',
@@ -466,9 +497,8 @@ const pl: Copy = {
   final: {
     title: ['Wiedz, co działa.', 'Potwierdź, co naprawiono.'],
     body: 'Aftory śledzi każdą instalację Twojego wydania i przy każdym stanie pokazuje przyczynę. Woli pokazać „nieznane” niż fałszywą zieleń.',
-    primary: 'Wróć na początek',
+    primary: 'Pobierz',
     secondary: 'Przeczytaj FAQ',
-    legend: [['fixed', '2 z 3: potwierdzone dowodem'], ['unknown', '1 z 3: nieznane i tak pokazane']] as [string, string][],
   },
   footer: {
     tagline: 'Bezpieczeństwo nie kończy się na wydaniu.',

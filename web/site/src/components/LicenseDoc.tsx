@@ -1,81 +1,50 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// The license as a document, not a promo. A paper sheet with the SPDX header
-// and three clauses quoted verbatim from LICENSE.md (PolyForm Noncommercial
-// 1.0.0, English text, which is binding). When the sheet enters the view the
-// key phrase of each clause is marked with a highlighter one after another and a margin note
-// explains each one in the reader's language. Commercial use gets its own note
-// at the foot of the sheet. The full text is one link away.
-import { useRef } from 'react';
+// The license as one number. A giant zero (what noncommercial use costs) with
+// Afi sitting inside it, and next to it the cases that are free, taken from
+// the permitted purposes of PolyForm Noncommercial 1.0.0 (LICENSE.md). One
+// small line says that commercial use needs a separate license; the full
+// text is one link away. The zero draws itself once when it comes into view
+// (CSS transition on [data-reveal]); with reduced motion it is simply there.
+import { Building2, Code2, FlaskConical, Heart, type LucideIcon } from 'lucide-react';
 import type { Copy, Lang } from '../i18n';
-import { useMotion } from '../motion/useMotion';
+import AfiFigure from './AfiFigure';
 
-/** Verbatim from LICENSE.md. Do not paraphrase: these are the binding words. */
-/** Third item: the phrase the highlighter marks (a substring of the clause). */
-const CLAUSES: [string, string, string][] = [
-  ['Noncommercial Purposes', 'Any noncommercial purpose is a permitted purpose.', 'Any noncommercial purpose'],
-  ['Personal Uses', 'Personal use for research, experiment, and testing for the benefit of public knowledge, personal study, private entertainment, hobby projects, amateur pursuits, or religious observance, without any anticipated commercial application, is use for a permitted purpose.', 'without any anticipated commercial application'],
-  ['Noncommercial Organizations', 'Use by any charitable organization, educational institution, public research organization, public safety or health organization, environmental protection organization, or government institution is use for a permitted purpose regardless of the source of funding or obligations resulting from the funding.', 'regardless of the source of funding'],
-];
+const ICONS: Record<string, LucideIcon> = { learn: FlaskConical, hobby: Heart, org: Building2, code: Code2 };
 
 export default function LicenseDoc({ t, lang }: { t: Copy; lang: Lang }) {
-  const ref = useRef<HTMLElement | null>(null);
   const L = t.licDoc;
-  useMotion((m) => {
-    const { gsap, ScrollTrigger, MQ, EASE } = m;
-    const el = ref.current;
-    if (!el) return;
-    const mm = gsap.matchMedia();
-    mm.add(MQ.motion, () => {
-      const q = (s: string) => Array.from(el.querySelectorAll(s));
-      const tl = gsap.timeline({ paused: true, defaults: { ease: EASE.out } });
-      tl.fromTo(q('.ld-sheet'), { y: 60, rotate: 1.5, opacity: 0 }, { y: 0, rotate: 0, opacity: 1, duration: 0.8 }, 0)
-        .fromTo(q('.ld-line'), { opacity: 0, y: 8 }, { opacity: 1, y: 0, duration: 0.35, stagger: 0.06 }, 0.3)
-        .fromTo(q('.ld-mark'), { backgroundSize: '0% 100%' }, { backgroundSize: '100% 100%', duration: 0.7, ease: EASE.inOut, stagger: 0.45 }, 0.9)
-        .fromTo(q('.ld-note'), { opacity: 0, x: 16 }, { opacity: 1, x: 0, duration: 0.45, stagger: 0.45 }, 1.2)
-        .fromTo(q('.ld-paid'), { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.5 }, 2.4);
-      const st = ScrollTrigger.create({ trigger: el.querySelector('.ld-sheet')!, start: 'top 75%', once: true, onEnter: () => tl.play() });
-      return () => st.kill();
-    });
-    return () => mm.revert();
-  }, [], true);
-
   return (
-    <section id="license" className="ld" ref={ref} aria-labelledby="license-title">
+    <section id="license" className="ld" aria-labelledby="license-title">
       <div className="wrap ld__grid">
+        <figure className="ld-zero" data-reveal aria-label={`0 · ${L.zero}`}>
+          <svg viewBox="0 0 320 420" className="ld-zero__svg" aria-hidden="true">
+            <rect className="ld-zero__ring" x="34" y="34" width="252" height="352" rx="126" pathLength={1} />
+          </svg>
+          <div className="ld-zero__afi" data-face="happy" aria-hidden="true"><AfiFigure shadeId="ldAfiShade" blink /></div>
+          <figcaption className="ld-zero__cap mono">{L.zero}</figcaption>
+        </figure>
+
         <div className="ld__copy">
           <p className="ld__name mono">{t.zero.license}</p>
           <h2 id="license-title" className="ld__title">{L.title}</h2>
           <p className="ld__lead">{L.lead}</p>
-          <ul className="ld__facts">
-            {L.facts.map((f) => <li key={f}>{f}</li>)}
+          <ul className="ld__free">
+            {L.free.map(([k, h, b], i) => {
+              const Icon = ICONS[k] ?? Heart;
+              return (
+                <li key={k} data-reveal style={{ ['--d' as string]: `${150 + i * 90}ms` }}>
+                  <span className="ld__ico" aria-hidden="true"><Icon size={18} strokeWidth={1.8} /></span>
+                  <div><h3>{h}</h3><p>{b}</p></div>
+                </li>
+              );
+            })}
           </ul>
-          <a className="btn btn--ink" href={`./license.html?lang=${lang}`}>{t.zero.more} <span aria-hidden="true">→</span></a>
-        </div>
-        <article className="ld-sheet" aria-label={L.sheet}>
-          <header className="ld-sheet__head mono ld-line">
-            <span>LICENSE.md</span>
-            <span>SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0</span>
-          </header>
-          <p className="ld-sheet__title ld-line"># PolyForm Noncommercial License 1.0.0</p>
-          {CLAUSES.map(([h, body, key], i) => {
-            const [pre, post] = body.split(key) as [string, string];
-            return (
-            <div key={h} className="ld-clause">
-              <div className="ld-clause__text" lang="en">
-                <p className="ld-h mono ld-line">## {h}</p>
-                <p className="ld-line">{pre}<mark className="ld-mark">{key}</mark>{post}</p>
-              </div>
-              <p className="ld-note"><span className="ld-note__n mono">{i + 1}</span>{L.notes[i]}</p>
-            </div>
-            );
-          })}
-          <p className="ld-dots ld-line mono" aria-hidden="true">## Fair Use · ## No Other Rights · ## Patent Defense · …</p>
-          <div className="ld-paid">
-            <p className="ld-paid__t">{L.paid[0]}</p>
-            <p>{L.paid[1]}</p>
+          <p className="ld__paid"><span aria-hidden="true">*</span> {L.paid}</p>
+          <div className="ld__more">
+            <a className="btn btn--ink" href={`./license.html?lang=${lang}`}>{t.zero.more} <span aria-hidden="true">→</span></a>
+            <p className="ld__oss">{L.notOss}</p>
           </div>
-          <p className="ld-sheet__foot mono">{L.binding}</p>
-        </article>
+        </div>
       </div>
     </section>
   );

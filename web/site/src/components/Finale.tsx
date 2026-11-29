@@ -1,103 +1,138 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// The closing composition and the callback to the hero. The same lime release
-// token lands once more with Afi on it; evidence from three installations
-// travels in. Two receipts arrive and turn into checks, the third stays an open
-// question, because the page promised to show an unknown rather than a fake
-// green. Beside it: the message and the way back to the start. The footer's
-// giant wordmark follows directly below. One sequence on entry; static without
-// motion.
-import { useRef } from 'react';
+// The closing wall of Afis, back by request and restyled for this page: a field
+// of Afi Peaks in the brand colours whose eyes follow the cursor (the ones
+// close to it smile), with a clearing in the middle that holds the message and
+// the download. No glass and no blur over the moving field: the clearing is a
+// set of Afis left out of the field, so the text sits on the plain background.
+// One rAF writes CSS variables only for Afis whose look actually changes, and
+// one timer blinks a random Afi now and then; both stop when the field leaves
+// the view. With reduced motion the Afis just sit.
+// The faces react to the pointer only, never to a security state.
+import { useEffect, useRef } from 'react';
+import { Download } from 'lucide-react';
 import type { Copy } from '../i18n';
-import { useMotion } from '../motion/useMotion';
-import { Cube, projector } from './Iso';
-import AfiFigure from './AfiFigure';
+import { AFI_BODY } from './AfiFigure';
+import { DOWNLOAD_URL } from '../links';
 
-const p = projector(76, 44, 260, 226);
-const TOK = { x: -1.25, y: -0.75, z: 0, w: 2.5, d: 1.5, h: 0.5 };
-const [TX, TY] = p.P(TOK.x + TOK.w / 2, TOK.y + TOK.d / 2, TOK.z + TOK.h);
-// Where the evidence comes from (the three installations of the story), and where each receipt lands.
-const FROM: [number, number][] = [[10, 380], [260, 428], [510, 380]];
-const LAND: [number, number][] = [[TX - 92, TY + 44], [TX, TY + 70], [TX + 92, TY + 44]];
-const path = (i: number) => {
-  const [x0, y0] = FROM[i]!, [x1, y1] = LAND[i]!;
-  return `M${x0} ${y0} C${x0} ${(y0 + y1) / 2 + 30} ${x1} ${y1 + 60} ${x1} ${y1}`;
-};
+const FILLS = ['#D1EE91', '#9DDBB4', '#A9C6EF', '#E9C583', '#FFAAA3', '#D1EE91', '#B0B8C4'];
+const COLS = 15, ROWS = 6;
+
+function useAfiEyes(root: React.RefObject<HTMLDivElement | null>) {
+  useEffect(() => {
+    const el = root.current;
+    if (!el || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const afis = Array.from(el.querySelectorAll<HTMLElement>('.afi'));
+    let mx = 0, my = 0, raf = 0, auto = 0, pointer = false, visible = false;
+    // Centres measured once and on resize, so a frame reads layout once and then only writes.
+    let centres: { x: number; y: number }[] = [];
+    const measure = () => {
+      const base = el.getBoundingClientRect();
+      centres = afis.map((a) => { const r = a.getBoundingClientRect(); return { x: r.left - base.left + r.width / 2, y: r.top - base.top + r.height / 2 }; });
+    };
+    const last = afis.map(() => ({ ex: 99, ey: 99, near: 9 }));
+    // Work in field coordinates: scrolling moves the field and the pointer together with it
+    // in auto mode, so nothing needs rewriting while the page scrolls.
+    let frame = 0;
+    const update = () => {
+      raf = 0;
+      let lx: number, ly: number;
+      if (pointer) {
+        const base = el.getBoundingClientRect();
+        lx = mx - base.left; ly = my - base.top;
+      } else {
+        // Nobody points: an invisible point drifts slowly over the field so the wall stays alive.
+        if (++frame % 2) { if (visible) raf = requestAnimationFrame(update); return; }
+        auto += 0.02;
+        lx = el.clientWidth * (0.5 + 0.42 * Math.cos(auto));
+        ly = el.clientHeight * (0.5 + 0.38 * Math.sin(auto * 1.3));
+      }
+      for (let i = 0; i < afis.length; i++) {
+        const c = centres[i];
+        if (!c) continue;
+        const dx = lx - c.x, dy = ly - c.y;
+        const d = Math.hypot(dx, dy) || 1;
+        const k = Math.min(1, d / 160);
+        const ex = (dx / d) * 7 * k, ey = (dy / d) * 6 * k;
+        const near = Math.max(0, 1 - d / 220);
+        const prev = last[i]!;
+        if (Math.abs(prev.ex - ex) < 0.3 && Math.abs(prev.ey - ey) < 0.3 && Math.abs(prev.near - near) < 0.02) continue;
+        last[i] = { ex, ey, near };
+        const a = afis[i]!;
+        a.style.setProperty('--ex', `${ex.toFixed(1)}px`);
+        a.style.setProperty('--ey', `${ey.toFixed(1)}px`);
+        a.style.setProperty('--near', near.toFixed(2));
+        a.classList.toggle('is-happy', near > 0.55);
+      }
+      if (!pointer && visible) raf = requestAnimationFrame(update);
+    };
+    const kick = () => { if (!raf && visible) raf = requestAnimationFrame(update); };
+    // Blinks: one random Afi at a time on a timer (WAAPI, 170 ms), instead of ninety looping CSS animations.
+    let blinkT = 0;
+    const blink = () => {
+      blinkT = window.setTimeout(() => {
+        if (visible && !document.hidden) {
+          const eyes = afis[Math.floor(Math.random() * afis.length)]?.querySelectorAll('.afi__eyes rect');
+          eyes?.forEach((e) => e.animate([{ transform: 'scaleY(1)' }, { transform: 'scaleY(0.1)', offset: 0.5 }, { transform: 'scaleY(1)' }], { duration: 170 }));
+        }
+        blink();
+      }, 180 + Math.random() * 420);
+    };
+    blink();
+    const onMove = (e: PointerEvent) => { pointer = true; mx = e.clientX; my = e.clientY; kick(); };
+    const onLeave = () => { pointer = false; kick(); };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    const io = new IntersectionObserver(([e]) => {
+      visible = !!e?.isIntersecting;
+      if (visible) { measure(); kick(); } else if (raf) { cancelAnimationFrame(raf); raf = 0; }
+    });
+    io.observe(el);
+    const zone = el.parentElement!;
+    zone.addEventListener('pointermove', onMove);
+    zone.addEventListener('pointerleave', onLeave);
+    return () => {
+      io.disconnect(); ro.disconnect();
+      zone.removeEventListener('pointermove', onMove);
+      zone.removeEventListener('pointerleave', onLeave);
+      if (raf) cancelAnimationFrame(raf);
+      clearTimeout(blinkT);
+    };
+  }, [root]);
+}
 
 export default function Finale({ t }: { t: Copy }) {
-  const ref = useRef<HTMLElement | null>(null);
+  const field = useRef<HTMLDivElement | null>(null);
   const F = t.final;
-  useMotion((m) => {
-    const { gsap, ScrollTrigger, MQ, EASE } = m;
-    const el = ref.current;
-    if (!el) return;
-    const mm = gsap.matchMedia();
-    mm.add(MQ.motion, () => {
-      const q = (s: string) => Array.from(el.querySelectorAll(s));
-      const face = (f: string) => () => q('.fn-afi').forEach((a) => a.setAttribute('data-face', f));
-      // Afi greets on landing and then just watches; it never reacts to a receipt or a state.
-      const tl = gsap.timeline({ paused: true, defaults: { ease: EASE.out } });
-      tl.fromTo(q('.fn-token'), { y: -140, opacity: 0 }, { y: 0, opacity: 1, duration: 0.8, ease: 'power3.in' }, 0)
-        .fromTo(q('.fn-shadow'), { scale: 0.3, opacity: 0, transformOrigin: '50% 50%' }, { scale: 1, opacity: 1, duration: 0.8, ease: 'power3.in' }, 0)
-        .fromTo(q('.fn-token'), { scaleY: 1 }, { keyframes: { scaleY: [0.9, 1.04, 1] }, transformOrigin: '50% 100%', duration: 0.35 }, 0.8)
-        .fromTo(q('.fn-afi'), { scale: 0, transformOrigin: '50% 100%' }, { scale: 1, duration: 0.5, ease: EASE.pop }, 0.95)
-        .fromTo(q('.fn-wire:not(.fn-wire--open)'), { drawSVG: '0%' }, { drawSVG: '100%', duration: 0.9, stagger: 0.36, ease: EASE.inOut }, 1.2)
-        .fromTo(q('.fn-wire--open'), { opacity: 0 }, { opacity: 1, duration: 0.6 }, 1.4)
-        .call(face('happy'), [], 1.0)
-        .call(face('idle'), [], 1.9);
-      // Two receipts arrive; the evidence from the middle installation stops halfway and fades.
-      q('.fn-dot').forEach((d, i) => {
-        const wire = q('.fn-wire')[i] as unknown as SVGPathElement;
-        const open = i === 1;
-        tl.fromTo(d, { opacity: 0 }, { opacity: 1, duration: 0.1 }, 1.9 + i * 0.18)
-          .to(d, { motionPath: { path: wire, align: wire, alignOrigin: [0.5, 0.5], end: open ? 0.45 : 1 }, duration: open ? 0.6 : 0.8, ease: open ? 'power2.out' : EASE.inOut }, 1.9 + i * 0.18)
-          .to(d, { opacity: 0, duration: open ? 0.5 : 0.15 }, (open ? 2.5 : 2.7) + i * 0.18);
-      });
-      tl.fromTo(q('.fn-ok'), { scale: 0, transformOrigin: '50% 50%' }, { scale: 1, duration: 0.4, ease: EASE.pop, stagger: 0.36 }, 2.75)
-        .fromTo(q('.fn-q'), { opacity: 0, scale: 0.6, transformOrigin: '50% 50%' }, { opacity: 1, scale: 1, duration: 0.4, ease: EASE.pop }, 3.15)
-        .fromTo(q('.fn-copy > *'), { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.6, stagger: 0.1 }, 0.4);
-      const st = ScrollTrigger.create({ trigger: el, start: 'top 65%', once: true, onEnter: () => tl.play() });
-      return () => st.kill();
-    });
-    return () => mm.revert();
-  }, [], true);
-
+  useAfiEyes(field);
+  const cells = Array.from({ length: COLS * ROWS }, (_, i) => i);
+  // The clearing for the message: Afis inside an ellipse around the centre are left out and
+  // the ones at its rim fade. Done per Afi (opacity), not with a mask, so a moving eye repaints
+  // one small Afi instead of the whole masked field.
+  const fade = (i: number) => {
+    const dx = ((i % COLS) + 0.5) / COLS - 0.5, dy = (Math.floor(i / COLS) + 0.5) / ROWS - 0.5;
+    const r = Math.hypot(dx / 0.36, dy / 0.46);
+    return r < 0.78 ? 0 : r < 1.05 ? (r - 0.78) / 0.27 : 1;
+  };
   return (
-    <section className="fn" ref={ref} aria-labelledby="final-title">
-      <div className="wrap fn__grid">
-        <div className="fn__scene" aria-hidden="true">
-          <svg viewBox="0 0 520 440" className="fn__svg">
-            <ellipse className="fn-shadow" cx={TX} cy={TY + 116} rx="180" ry="46" />
-            {[0, 1, 2].map((i) => <path key={i} className={`fn-wire${i === 1 ? ' fn-wire--open' : ''}`} d={path(i)} />)}
-            <g className="fn-token">
-              <Cube p={p} b={{ id: 'fin', ...TOK, label: '4.2.1', side: 'l', tone: 'lime' }} />
-            </g>
-            {[0, 2].map((i) => (
-              <g key={i} className="fn-ok" transform={`translate(${LAND[i]![0]} ${LAND[i]![1]})`}>
-                <circle r="15" className="ok__c" /><path d="m-6 0 4 4 8-8" className="ok__p" />
-              </g>
-            ))}
-            <g className="fn-q" transform={`translate(${LAND[1]![0]} ${LAND[1]![1]})`}>
-              <circle r="15" /><text y="5.5" textAnchor="middle">?</text>
-            </g>
-            {[0, 1, 2].map((i) => <circle key={i} className="fn-dot" r="6" cx="0" cy="0" opacity="0" />)}
-            <g className="fn-afi" data-face="idle">
-              <AfiFigure shadeId="fnAfiShade" blink at={{ x: TX - 66, y: TY - 122, size: 132 }} />
-            </g>
-          </svg>
-          <ul className="fn__legend mono">
-            {F.legend.map(([s, txt]) => <li key={txt} className={`status--${s}`}>{txt}</li>)}
-          </ul>
-        </div>
-        <div className="fn-copy">
-          <h2 id="final-title" className="fn__title">
-            <span>{F.title[0]}</span>
-            <span className="accent">{F.title[1]}</span>
-          </h2>
-          <p className="fn__body">{F.body}</p>
-          <div className="cta">
-            <a className="btn btn--primary btn--lg" href="#top">{F.primary} <span aria-hidden="true">↑</span></a>
-            <a className="btn btn--line btn--lg" href="#faq">{F.secondary}</a>
-          </div>
+    <section className="fn" aria-labelledby="final-title">
+      <div className="fn__field" ref={field} aria-hidden="true" style={{ '--cols': COLS } as React.CSSProperties}>
+        {cells.map((i) => (
+          <span className="afi" key={i} style={{ '--o': fade(i).toFixed(2) } as React.CSSProperties}>
+            <svg viewBox="0 0 160 160">
+              <path d={AFI_BODY} fill={FILLS[(i * 5 + Math.floor(i / COLS)) % FILLS.length]} />
+              <g className="afi__eyes" fill="#22281d"><rect x="57" y="73" width="11" height="19" rx="5.5" /><rect x="92" y="73" width="11" height="19" rx="5.5" /></g>
+              <g className="afi__smile" fill="none" stroke="#22281d" strokeWidth="6" strokeLinecap="round"><path d="M54 82 Q62 66 70 82 M90 82 Q98 66 106 82" /></g>
+            </svg>
+          </span>
+        ))}
+      </div>
+      <div className="fn__copy">
+        <h2 id="final-title" className="fn__title"><span>{F.title[0]}</span><span className="fn__accent">{F.title[1]}</span></h2>
+        <p className="fn__body">{F.body}</p>
+        <div className="cta">
+          <a className="btn btn--primary btn--lg" href={DOWNLOAD_URL}><Download size={18} aria-hidden="true" /> {F.primary}</a>
+          <a className="btn btn--line btn--lg" href="#faq">{F.secondary}</a>
         </div>
       </div>
     </section>

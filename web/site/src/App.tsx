@@ -9,6 +9,7 @@ import Journey from './components/Journey';
 import Days from './components/Days';
 import Statement from './components/Statement';
 import Features from './components/Features';
+import Fleet from './components/Fleet';
 import Planner from './components/Planner';
 import Roles from './components/Roles';
 import LicenseDoc from './components/LicenseDoc';
@@ -111,6 +112,7 @@ export default function App() {
         } />
         <Days t={t} />
         <Statement t={t} />
+        <Fleet t={t} />
         <Features t={t} />
         <Planner t={t} />
         <Roles t={t} />

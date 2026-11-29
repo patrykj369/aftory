@@ -1,6 +1,6 @@
 # Aftory — public website (PSCP-072)
 
-Marketing site for Aftory, PL/EN. React + TypeScript + Vite, no external fonts, CDNs, trackers or third-party services. All product views use clearly marked synthetic demo data (`src/demo/`).
+Marketing site for Aftory, PL/EN. React + TypeScript + Vite, no external fonts loaded at runtime, CDNs, trackers or third-party services. Product views use synthetic data (`src/demo/`); by the owner's decision of 2026-11-29 they carry no "demo" labels, and one footer line says that product views on the page are illustrative (AGENTS.md, docs/12).
 
 ## Local commands
 
@@ -26,7 +26,8 @@ There is no CI/CD for this repository (ADR-013). Run the checks locally and past
 | `src/demo/story.ts` | Node states and versions for the forty-day story, checked against the aggregation rules in tests. |
 | `src/demo/planner.ts` | Small exact Evidence Gap Planner for the demo (docs/05 §5). |
 | `src/demo/demo.test.tsx` | Tests that the demo never shows a forbidden state and that the planner is optimal on small inputs. |
-| `src/components/` | Concept "Evidence in Motion" (v8). One object, the lime release token `4.2.1` with Afi on it, travels through the page. `Journey` (hero entry sequence, then a pinned, scroll-scrubbed timeline of days 0, 2, 5, 9 and 40 on large screens), `Days` (the same story as a plain vertical timeline on small screens and with reduced motion), `Statement` (published fix ≠ verified fix, the culmination), `Features` (four chapters, each its own composition), `Planner` (Evidence Gap Lab: the real solver drawn as a bipartite graph), `Roles` (one product view re-arranged per role with GSAP Flip), `LicenseDoc` (the license as a document with verbatim clauses), `Finale` (the token lands once more), `Iso` (isometric projection and glass slabs), `SplitTitle`. |
+| `src/components/` | Concept "Evidence in Motion" (v9). `Journey` (hero: release 4.2.1 ships to three installations, then a pinned, scroll-scrubbed timeline of days 0, 2, 5, 9 and 40 on large screens with Afi walking the day rail), `Install` (the three installation kinds drawn in isometric glass: cloud, customer server, workstation), `Days` (the same story as a plain vertical timeline on small screens and with reduced motion), `Statement` (published fix ≠ verified fix), `Fleet` (every installation in one place: installations, Aftory, what it produces), `Features` (four chapters, each its own composition), `Planner` (Evidence Gap Lab as an Aftory window running the real solver), `Roles` (four role cards, each with a small piece of the interface), `LicenseDoc` (a giant zero and the free uses of PolyForm Noncommercial), `Finale` (the wall of Afis whose eyes follow the cursor), `Iso` (isometric projection and glass slabs), `SplitTitle`. |
+| `src/links.ts` | Where "Download" points: the GitHub Releases page. The repository must be public and hold a release before the site goes live. |
 | `src/components/` (shared) | `AfiFigure` (canonical Peak with all mascot faces, also the logo mark), `Status`, `Footer` (social icons, copyright, Afi peeking over the wordmark), `LicensePage`. |
 | `license.html`, `src/license-main.tsx` | Separate license page: short summary plus the unmodified `LICENSE.md` rendered as text (no HTML injected). |
 | `src/socials.ts` | Footer social icons. Paths from Simple Icons (CC0; LinkedIn from v10.4.0). The marks are trademarks of their owners; links point to each service's home page until Aftory has real profiles. |
@@ -38,15 +39,22 @@ Brand assets are imported from the repository root `assets/` (Aftermark, Afi Pea
 
 ## Motion and performance
 
-One animation engine: GSAP 3.15.1 (exact version) with ScrollTrigger, DrawSVGPlugin, MotionPathPlugin, TextPlugin and, loaded on the first role switch, Flip. No smooth-scroll library and no scroll hijacking; native scrolling drives `ScrollTrigger` with a short scrub.
+One animation engine: GSAP 3.15.1 (exact version) with ScrollTrigger, DrawSVGPlugin, MotionPathPlugin and TextPlugin. Small decorative loops are CSS or SVG (`animateMotion` in `Fleet`) and pause off screen. No smooth-scroll library and no scroll hijacking; native scrolling drives `ScrollTrigger` with a short scrub.
 
-- First download is React and the page only (about 93 kB gzip of JS). GSAP (about 57 kB gzip) arrives as a second chunk; the hero scene stays hidden until its start states exist, at most 2.5 s.
+- First download is React and the page only (about 99 kB gzip of JS). GSAP (about 57 kB gzip) arrives as a second chunk; the hero scene stays hidden until its start states exist, at most 2.5 s.
 - Scenes are built inside `gsap.matchMedia()` and reverted on unmount. Large pinned scenes only run at 900 × 560 and up with motion allowed; smaller screens and `prefers-reduced-motion` get still, complete compositions.
-- Scroll-linked scenes are deterministic in both directions; Afi's face is derived from scroll progress, never from a node state.
+- Scroll-linked scenes are deterministic in both directions; Afi's face is derived from scroll progress (it smiles on the rail), never from a node state. The finale's Afis react to the pointer only.
+- The Journey layout is measured, not guessed: the copy column follows the header's content edge, the scene takes what is left (capped by window height), and on scroll the scene is fitted between the caption and the right edge from the real layout, so copy, caption and drawing never overlap at 1280–3440 px wide and short windows.
+- The finale field uses no mask or blur: the clearing for the text is a set of Afis left out, one timer blinks a random Afi, and eye updates are computed in field coordinates so scrolling rewrites nothing.
 - Animate `transform`, `opacity`, `clip-path` and SVG strokes only. No live `backdrop-filter` over moving content. Sections off screen pause their CSS loops (`usePauseOffscreen`); GSAP sleeps in hidden tabs with `requestAnimationFrame`.
 
 **GSAP licence (needs owner approval).** GSAP is not open source. It is distributed under the "Standard 'no charge' license" (https://gsap.com/standard-license), free also for commercial use, with one restriction relevant to us: it may not be used in a product that competes with Webflow (a visual site builder). Aftory does not, but the owner should confirm this before publication.
 
+## Fonts and icons
+
+- Inter (variable), self-hosted from the npm package `@fontsource-variable/inter` 5.3.0, SIL Open Font License 1.1. The files are bundled into `dist/`; nothing is fetched from Google Fonts or another CDN.
+- Icons from `lucide-react` 1.72.0, ISC license (Feather-derived icons MIT). Tree-shaken: only the icons used are bundled.
+
 ## Before publication
 
-Not published anywhere. Before any public release: owner approval of the concept, trademark/domain check (PSCP-073), real contact channel and links, NOTICE.md completed, privacy information. Also: replace the social links with real Aftory profiles (or remove the ones without a profile), and confirm the footer claim "We support all platforms" against the actual supported platforms.
+Not published anywhere. Publish only when the repository is public and has a first release, because "Download" points to its GitHub Releases page (`src/links.ts`). Before any public release: owner approval of the concept, trademark/domain check (PSCP-073), real contact channel and links, NOTICE.md completed, privacy information. Also: replace the social links with real Aftory profiles (or remove the ones without a profile), and confirm the footer claim "We support all platforms" against the actual supported platforms.

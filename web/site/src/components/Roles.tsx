@@ -1,95 +1,140 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// One product view, four perspectives. The same six panels (release, vulnerability
-// assessment, impact, deployments, campaign, report) re-arrange themselves for
-// DevOps, Security, Support and Management: the panel that answers that role's
-// question grows and shows its details, the rest step back. Positions animate
-// with GSAP Flip (loaded on the first switch); without motion they just change.
-// Contents are demo data and only concepts the product actually has (docs/03).
-import { useLayoutEffect, useRef, useState } from 'react';
+// Four people, four questions, one product. Each role gets its own card with a
+// small piece of the real interface that answers its question: an approved
+// assessment with its impact list (Product Security), the release chain kept
+// apart from runtime proof (DevOps), a campaign log (Support) and a report
+// snapshot (Management). Each card has its own background and plays a short
+// entry when it comes into view (CSS transitions on [data-reveal]); a few small
+// loops (a packet on the chain, typing dots) run only while the section is on
+// screen. Only concepts the product has (docs/03).
+import { BriefcaseBusiness, GitBranch, Headset, ShieldCheck, type LucideIcon } from 'lucide-react';
 import type { Copy } from '../i18n';
-import { loadMotion, type Motion } from '../motion/useMotion';
+import type { NodeState } from '../demo/ledger';
 import { StatusIcon } from './Status';
 import SplitTitle from './SplitTitle';
 
-type Size = 'lg' | 'md' | 'sm';
-type Tile = 'release' | 'vuln' | 'impact' | 'deploy' | 'campaign' | 'report';
-const LAYOUT: Record<string, [Tile, Size][]> = {
-  security: [['vuln', 'lg'], ['impact', 'md'], ['release', 'md'], ['report', 'md'], ['deploy', 'sm'], ['campaign', 'sm']],
-  devops: [['release', 'lg'], ['deploy', 'md'], ['impact', 'md'], ['vuln', 'md'], ['campaign', 'sm'], ['report', 'sm']],
-  support: [['campaign', 'lg'], ['impact', 'md'], ['report', 'md'], ['deploy', 'md'], ['vuln', 'sm'], ['release', 'sm']],
-  management: [['report', 'lg'], ['impact', 'md'], ['campaign', 'md'], ['vuln', 'md'], ['release', 'sm'], ['deploy', 'sm']],
-};
-const ROLES = Object.keys(LAYOUT);
-const IMPACT: [string, string][] = [['affected', 'C'], ['unknown', 'B'], ['fixed', 'A'], ['fixed', 'D']];
+const ICONS: LucideIcon[] = [ShieldCheck, GitBranch, Headset, BriefcaseBusiness];
+const KEYS = ['sec', 'ops', 'sup', 'mgmt'] as const;
+const IMPACT: [NodeState, string][] = [['affected', 'C'], ['unknown', 'B'], ['fixed', 'A'], ['fixed', 'D']];
 
-// Flip is only needed once someone switches a role, so it loads then (with the motion module).
-let flipLoad: Promise<{ m: Motion; Flip: typeof Flip }> | null = null;
-const loadFlip = () => (flipLoad ??= Promise.all([loadMotion(), import('gsap/Flip')]).then(([m, f]) => { m.gsap.registerPlugin(f.Flip); return { m, Flip: f.Flip }; }));
+function Security({ t }: { t: Copy }) {
+  const u = t.roles.ui.sec;
+  return (
+    <div className="ru ru-sec" aria-hidden="true">
+      <div className="ru-sec__head">
+        <span className="ru-sec__cve mono">{u.cve}</span>
+        <span className="ru-pill"><StatusIcon state="fixed" size={12} /> {u.badge}</span>
+      </div>
+      <p className="ru-sec__scope">{u.scope}</p>
+      <ul className="ru-sec__list">
+        {IMPACT.map(([s, c], i) => (
+          <li key={c} className={`ru-step status--${s}`} style={{ ['--i' as string]: i }}>
+            <StatusIcon state={s} size={14} /> <span>{t.roles.customer} {c}</span> <em>{t.states[s]}</em>
+          </li>
+        ))}
+      </ul>
+      <p className="ru-sec__foot mono"><span>{u.source}</span><b className="status--unknown">{u.count}</b></p>
+    </div>
+  );
+}
+
+function Ops({ t }: { t: Copy }) {
+  const u = t.roles.ui.ops;
+  return (
+    <div className="ru ru-ops" aria-hidden="true">
+      <ol className="ru-ops__chain">
+        {u.steps.map(([k, v], i) => (
+          <li key={k} className="ru-step ru-ops__node" style={{ ['--i' as string]: i }}><span className="mono">{k}</span><b>{v}</b></li>
+        ))}
+        <i className="ru-ops__pkt" />
+      </ol>
+      <div className="ru-ops__proof ru-step" style={{ ['--i' as string]: 4 }}>
+        <span className="mono">{u.proof}</span>
+        <span className="ru-ops__dots">{[0, 1, 2, 3].map((n) => <i key={n} className={n === 0 ? 'on' : ''} />)}</span>
+        <b>{u.proofV}</b>
+      </div>
+      <p className="ru-ops__note">{u.note}</p>
+    </div>
+  );
+}
+
+function Support({ t }: { t: Copy }) {
+  const u = t.roles.ui.sup;
+  return (
+    <div className="ru ru-sup" aria-hidden="true">
+      <div className="ru-sup__head">
+        <b>{u.title}</b>
+        <span className="mono">{u.progress}</span>
+        <i className="ru-sup__bar"><b /></i>
+      </div>
+      <ul className="ru-sup__log">
+        {u.log.map(([who, msg, time], i) => (
+          <li key={i} className="ru-step" style={{ ['--i' as string]: i }}>
+            <span className={`ru-av ru-av--${who}`}>{who}</span>
+            <p>{msg}</p>
+            <time className="mono">{time}</time>
+          </li>
+        ))}
+        <li className="ru-step ru-sup__typing" style={{ ['--i' as string]: 3 }}>
+          <span className="ru-av ru-av--AN">AN</span>
+          <p><i /><i /><i /></p>
+        </li>
+      </ul>
+      <p className="ru-sup__task mono"><StatusIcon state="pending" size={12} /> {u.task}</p>
+    </div>
+  );
+}
+
+function Mgmt({ t }: { t: Copy }) {
+  const u = t.roles.ui.mgmt;
+  return (
+    <div className="ru ru-mgmt" aria-hidden="true">
+      <div className="ru-mgmt__head"><b>{u.title}</b><span className="mono">{u.time}</span></div>
+      <p className="ru-mgmt__scope mono">{u.scope}</p>
+      <ul className="ru-mgmt__rows">
+        {u.rows.map(([c, states], i) => (
+          <li key={c} className="ru-step" style={{ ['--i' as string]: i }}>
+            <span>{t.roles.customer} {c}</span>
+            <span className="ru-mgmt__cells">{states.split(' ').map((s, n) => <i key={n} className={`ru-cell ru-cell--${s}`} style={{ ['--n' as string]: n }} />)}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="ru-mgmt__foot"><span><StatusIcon state="fixed" size={12} /> {u.ids}</span><span><StatusIcon state="stale" size={12} /> {u.exception}</span></p>
+    </div>
+  );
+}
+
+const UI = [Security, Ops, Support, Mgmt];
 
 export default function Roles({ t }: { t: Copy }) {
   const R = t.roles;
-  const [role, setRole] = useState(0);
-  const grid = useRef<HTMLDivElement | null>(null);
-  const pending = useRef<{ state: Flip.FlipState; Flip: typeof Flip; m: Motion } | null>(null);
-  const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-  const pick = async (i: number) => {
-    if (i === role) return;
-    if (!reduced() && grid.current) {
-      const { m, Flip: F } = await loadFlip();
-      pending.current = { state: F.getState(grid.current.querySelectorAll('.rt')), Flip: F, m };
-    }
-    setRole(i);
-  };
-
-  useLayoutEffect(() => {
-    const p = pending.current;
-    if (!p || !grid.current) return;
-    pending.current = null;
-    const { gsap, EASE } = p.m;
-    p.Flip.from(p.state, { duration: 0.7, ease: EASE.inOut, stagger: 0.025, nested: true, scale: false, zIndex: 2 });
-    gsap.fromTo(grid.current.querySelectorAll('.rt--lg .rt__more li'), { opacity: 0, y: 8 }, { opacity: 1, y: 0, duration: 0.35, stagger: 0.06, delay: 0.35 });
-    gsap.fromTo('.roles__q', { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.45, ease: EASE.out });
-  }, [role]);
-
-  const key = ROLES[role]!;
-  const card = R.cards[role]!;
   return (
     <section id="roles" className="roles-sec" aria-labelledby="roles-title">
       <div className="wrap">
         <div className="roles-head">
           <SplitTitle id="roles-title" text={R.title} />
-          <div className="roles-tabs" role="tablist" aria-label={R.label}>
-            {R.cards.map((c, i) => (
-              <button key={c.role} type="button" role="tab" id={`role-tab-${i}`} aria-selected={role === i} aria-controls="role-panel" className={`roles-tab${role === i ? ' is-on' : ''}`} onClick={() => pick(i)}
-                onKeyDown={(e) => { if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { const n = (i + (e.key === 'ArrowRight' ? 1 : 3)) % 4; pick(n); (e.currentTarget.parentElement!.children[n] as HTMLElement).focus(); } }}
-                tabIndex={role === i ? 0 : -1}>
-                {c.role}
-              </button>
-            ))}
+          <div className="roles-avs" aria-hidden="true">
+            {ICONS.map((Icon, i) => <span key={i} className={`roles-av roles-av--${KEYS[i]}`}><Icon size={18} strokeWidth={1.8} /></span>)}
           </div>
         </div>
-        <div className="roles-view" id="role-panel" role="tabpanel" aria-labelledby={`role-tab-${role}`}>
-          <div className="roles__qa">
-            <p className="roles__q">“{card.q}”</p>
-            <p className="roles__a">{card.a}</p>
-          </div>
-          <div className="roles__grid" ref={grid} data-role={key}>
-            {LAYOUT[key]!.map(([id, size]) => {
-              const tile = R.tiles[id]!;
-              return (
-                <article key={id} data-flip-id={id} className={`rt rt--${size} rt--${id}`}>
-                  <p className="rt__t mono">{tile.t}</p>
-                  <p className="rt__v">{tile.v}</p>
-                  {id === 'impact' && (
-                    <ul className="rt__impact">{IMPACT.map(([s, c], i) => <li key={i} className={`status--${s}`}><StatusIcon state={s as never} /> <span>{R.customer} {c}</span> <em>{t.states[s as 'fixed']}</em></li>)}</ul>
-                  )}
-                  <ul className="rt__more">{tile.d.map((d) => <li key={d}>{d}</li>)}</ul>
-                </article>
-              );
-            })}
-          </div>
-          <p className="roles__demo mono">{t.days.demo}</p>
+        <div className="roles-grid">
+          {R.cards.map((c, i) => {
+            const Icon = ICONS[i]!;
+            const View = UI[i]!;
+            return (
+              <article key={c.role} className={`rc rc--${KEYS[i]}`} data-reveal style={{ ['--d' as string]: `${(i % 2) * 120}ms` }}>
+                <header className="rc__head">
+                  <span className={`roles-av roles-av--${KEYS[i]}`} aria-hidden="true"><Icon size={18} strokeWidth={1.8} /></span>
+                  <div>
+                    <h3 className="rc__role">{c.role}</h3>
+                    <p className="rc__q">“{c.q}”</p>
+                  </div>
+                </header>
+                <View t={t} />
+                <p className="rc__a">{c.a}</p>
+              </article>
+            );
+          })}
         </div>
       </div>
     </section>
