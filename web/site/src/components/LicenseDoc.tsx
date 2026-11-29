@@ -37,7 +37,7 @@ export default function LicenseDoc({ t, lang }: { t: Copy; lang: Lang }) {
       return () => st.kill();
     });
     return () => mm.revert();
-  });
+  }, [], true);
 
   return (
     <section id="license" className="ld" ref={ref} aria-labelledby="license-title">

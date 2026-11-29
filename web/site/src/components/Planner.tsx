@@ -86,7 +86,7 @@ export default function Planner({ t }: { t: Copy }) {
       return () => st.kill();
     });
     return () => mm.revert();
-  });
+  }, [], true);
 
   const selected = new Set(r.selected);
   const covered = new Set(r.covered);

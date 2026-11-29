@@ -36,7 +36,7 @@ export default function Statement({ t }: { t: Copy }) {
       return () => st.kill();
     });
     return () => mm.revert();
-  });
+  }, [], true);
 
   const title = (
     <>

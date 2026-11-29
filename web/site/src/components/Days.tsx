@@ -10,6 +10,8 @@ import { beats } from '../demo/story';
 import type { NodeState } from '../demo/ledger';
 import { StatusIcon } from './Status';
 import SplitTitle from './SplitTitle';
+import { useMedia } from '../hooks/motion';
+import { MQ } from '../motion/mq';
 
 const p = projector(40, 24, 150, 64);
 const W = 430, H = 250;
@@ -18,7 +20,10 @@ const NX = [0, 2.6, 5.2];
 
 export default function Days({ t }: { t: Copy }) {
   const d = t.days;
+  // On large screens with motion the pinned Journey tells this story; skip the DOM entirely.
+  const full = useMedia(MQ.full);
   const pc = (v: number, of: number) => `${((v / of) * 100).toFixed(2)}%`;
+  if (full) return null;
   return (
     <section className="days" aria-labelledby="days-title">
       <div className="wrap">

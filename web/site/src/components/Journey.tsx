@@ -353,6 +353,7 @@ export default function Journey({ t, title }: { t: Copy; title: React.ReactNode 
         </div>
 
         <div className="j-cap" aria-hidden="false">
+          <h2 className="sr-only">{d.title}</h2>
           <ol className="j-steps">
             {d.steps.map((s, i) => (
               <li key={i} className={`j-step j-step-${i}`}>

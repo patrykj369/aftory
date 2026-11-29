@@ -135,7 +135,7 @@ export default function Features({ t }: { t: Copy }) {
         .to(q('.fx-lock svg'), { keyframes: { rotate: [0, -12, 10, -6, 0] }, transformOrigin: '50% 70%', duration: 0.6 }, 1.55));
     });
     return () => mm.revert();
-  });
+  }, [], true);
 
   const chapters = [<Builds f={f} />, <Record f={f} />, <Tree f={f} />, <Campaign f={f} />];
   return (

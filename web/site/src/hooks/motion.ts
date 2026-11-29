@@ -57,3 +57,16 @@ export function useInView<T extends HTMLElement>(margin = '200px'): [RefObject<T
   }, [margin]);
   return [ref, inView];
 }
+
+/** Live result of a media query (no SSR here, so the first value is already right). */
+export function useMedia(query: string): boolean {
+  const [on, setOn] = useState(() => window.matchMedia(query).matches);
+  useEffect(() => {
+    const mq = window.matchMedia(query);
+    const ch = () => setOn(mq.matches);
+    ch();
+    mq.addEventListener('change', ch);
+    return () => mq.removeEventListener('change', ch);
+  }, [query]);
+  return on;
+}

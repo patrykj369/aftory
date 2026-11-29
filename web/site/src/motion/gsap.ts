@@ -26,11 +26,6 @@ export const EASE = {
 /** Durations (s) for triggered sequences. Scroll-linked ones use timeline units. */
 export const DUR = { micro: 0.25, short: 0.45, base: 0.7, long: 1.1 };
 
-export const MQ = {
-  full: '(min-width: 900px) and (min-height: 560px) and (prefers-reduced-motion: no-preference)',
-  compact: '(max-width: 899.98px), (max-height: 559.98px)',
-  motion: '(prefers-reduced-motion: no-preference)',
-  reduced: '(prefers-reduced-motion: reduce)',
-};
 
 export { gsap, ScrollTrigger };
+export { MQ } from './mq';

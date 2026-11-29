@@ -59,7 +59,7 @@ export default function Finale({ t }: { t: Copy }) {
       return () => st.kill();
     });
     return () => mm.revert();
-  });
+  }, [], true);
 
   return (
     <section className="fn" ref={ref} aria-labelledby="final-title">

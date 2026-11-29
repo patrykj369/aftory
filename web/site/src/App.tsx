@@ -73,7 +73,7 @@ export default function App() {
             <a href="#license">{t.nav.license}</a>
           </nav>
           <div className="topbar__end">
-            <button type="button" className="lang" onClick={() => setLang(other)} aria-label={`${t.langSwitch.label}: ${t.langSwitch.other}`} lang={other}>
+            <button type="button" className="lang" onClick={() => setLang(other)} aria-label={`${t.langSwitch.otherShort}, ${t.langSwitch.label}: ${t.langSwitch.other}`} lang={other}>
               {t.langSwitch.otherShort}
             </button>
             <a className="btn btn--primary btn--sm" href="#story">{t.nav.cta}</a>
