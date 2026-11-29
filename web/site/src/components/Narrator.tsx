@@ -117,7 +117,7 @@ export default function Narrator({ t }: { t: Copy }) {
 
   return (
     <aside className={`narr${shown && !own ? ' is-shown' : ''}${open && !own ? ' is-open' : ''}`} aria-label={n.label} inert={!shown || own} data-face={open === 'map' ? 'happy' : sec?.face ?? 'idle'}>
-      <div className="narr__bubble" inert={!open} aria-hidden={!open}>
+      <div className="narr__bubble" inert={!open || own} aria-hidden={!open || own}>
         {open === 'map' ? (
           <nav aria-label={n.label}>
             <p className="narr__who mono">{n.label}</p>
