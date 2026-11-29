@@ -6,8 +6,9 @@
 // verdict shows "checking evidence…" and then resolves, and the header keeps
 // the ticket's claim next to what the evidence supports.
 // Scrolling only re-renders when the beat changes; the ruler playhead is
-// written straight to a CSS variable.
-import { useState } from 'react';
+// written straight to a CSS variable on the ruler. Each beat also sends a
+// wave through the card and appends an entry to the evidence stream.
+import { Fragment, useState } from 'react';
 import type { Copy } from '../i18n';
 import { aggregate, type NodeState, type InstallationSnapshot } from '../demo/ledger';
 import { useScrollDriver } from '../hooks/motion';
@@ -72,7 +73,7 @@ export default function Story({ t }: { t: Copy }) {
     const local = f - i;
     // Playhead eases from this beat's day towards the next one near the end of the beat.
     const head = next ? dayToX(b.day) + (dayToX(next.day) - dayToX(b.day)) * Math.max(0, (local - 0.7) / 0.3) : dayToX(b.day);
-    el.style.setProperty('--head', head.toFixed(4));
+    el.querySelector<HTMLElement>('.ruler')?.style.setProperty('--head', head.toFixed(4));
     setIdx((prev) => (prev === i ? prev : i));
   }, 'sticky');
 
@@ -95,14 +96,20 @@ export default function Story({ t }: { t: Copy }) {
             <div className="story__texts" aria-live="polite">
               {t.story.steps.map((s, i) => (
                 <div key={s.tag} className={`story__text${i === idx ? ' is-active' : ''}`} aria-hidden={i !== idx}>
-                  <p className="story__title">{s.title}</p>
+                  <p className="story__kind mono"><i className={`story__kinddot kind--${beats[i]!.kind}`} />{s.tag} · {fl.day(beats[i]!.day)}</p>
+                  <p className="story__title">
+                    {s.title.split(' ').map((w, k) => (
+                      <Fragment key={k}><span className="story__w"><span style={{ transitionDelay: `${80 + k * 45}ms` }}>{w}</span></span>{' '}</Fragment>
+                    ))}
+                  </p>
                   <p className="story__body">{s.body}</p>
                 </div>
               ))}
             </div>
           </div>
 
-          <figure className="flow" aria-label={`${fl.title}: ${step.title} ${t.states[inst]}`}>
+          <figure className={`flow flow--${inst}`} aria-label={`${fl.title}: ${step.title} ${t.states[inst]}`}>
+            <span className="flow__wave" key={`w-${idx}`} aria-hidden="true" />
             <div className="flow__head">
               <p className="flow__title mono">{fl.title}</p>
               <span className="demo-badge">{t.app.demo}</span>
@@ -152,6 +159,22 @@ export default function Story({ t }: { t: Copy }) {
                 );
               })}
             </ul>
+            <div className="flow__feed">
+              <p className="flow__feedtitle"><span className="live" aria-hidden="true" />{fl.feed}</p>
+              <ol className="flow__log">
+                {beats.slice(0, idx + 1).map((b, i) => ({ b, i })).reverse().slice(0, 3).map(({ b, i }) => {
+                  const [kind, text, meta] = fl.log[i]!;
+                  return (
+                    <li key={i} className={`logline kind--${b.kind}${i === idx ? ' is-new' : ''}`}>
+                      <span className="logline__kind mono">{kind}</span>
+                      <span className="logline__text">{text}</span>
+                      <span className="logline__meta mono">{meta}</span>
+                      <span className="logline__day mono">{fl.day(b.day)}</span>
+                    </li>
+                  );
+                })}
+              </ol>
+            </div>
           </figure>
         </div>
 
@@ -159,7 +182,7 @@ export default function Story({ t }: { t: Copy }) {
           <div className="ruler" aria-hidden="true">
             <div className="ruler__ticks">
               {Array.from({ length: 41 }, (_, d) => (
-                <i key={d} style={{ left: `${dayToX(d) * 100}%` }} className={d % 5 === 0 ? 'major' : ''} />
+                <i key={d} style={{ left: `${dayToX(d) * 100}%`, '--x': dayToX(d) } as React.CSSProperties} className={d % 5 === 0 ? 'major' : ''} />
               ))}
             </div>
             {beats.map((b, i) => (

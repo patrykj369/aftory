@@ -17,13 +17,13 @@ const navIcons = [
   'M2 13 6 7l3 3 5-7',
 ];
 
-export default function ProductWindow({ t }: { t: Copy }) {
+export default function ProductWindow({ t, children }: { t: Copy; children?: React.ReactNode }) {
   const [viewRef, inView] = useInView<HTMLDivElement>();
   const reduced = useReducedMotion();
   // The window settles onto the horizon as it scrolls into place. Written straight
   // to the element's transform so scrolling never re-renders React.
   const scrollRef = useScrollDriver<HTMLDivElement>((p, el) => {
-    const pw = el.firstElementChild as HTMLElement | null;
+    const pw = el.firstElementChild as HTMLElement | null; // .pw-move: window and anything riding on it
     if (!pw || reduced) return;
     const k = Math.min(1, Math.max(0, (p - 0.05) / 0.35));
     pw.style.transform = `translate3d(0, ${((1 - k) * 60).toFixed(1)}px, 0) rotateX(${((1 - k) * 18).toFixed(2)}deg) scale(${(0.93 + k * 0.07).toFixed(3)})`;
@@ -41,6 +41,8 @@ export default function ProductWindow({ t }: { t: Copy }) {
 
   return (
     <div className="pw-stage" ref={scrollRef}>
+      <div className="pw-move">
+      {children}
       <div className="pw" ref={viewRef}>
         <div className="pw__chrome">
           <span className="pw__dots" aria-hidden="true"><i /><i /><i /></span>
@@ -114,6 +116,7 @@ export default function ProductWindow({ t }: { t: Copy }) {
             </div>
           </div>
         </div>
+      </div>
       </div>
       <div className="pw__glow" aria-hidden="true" />
     </div>

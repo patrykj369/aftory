@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { copy, detectLang, saveLang, type Lang } from './i18n';
 import { magneticHandlers, usePauseOffscreen, useRevealAll, useScrollDriver } from './hooks/motion';
 import { HeroHorizon } from './components/HeroBackdrop';
+import HeroAfi from './components/HeroAfi';
 import SplitTitle from './components/SplitTitle';
 import ProductWindow from './components/ProductWindow';
 import Marquee from './components/Marquee';
@@ -113,7 +114,7 @@ export default function App() {
           </div>
           <div className="wrap hero__stage">
             <HeroHorizon />
-            <ProductWindow t={t} />
+            <ProductWindow t={t}><HeroAfi /></ProductWindow>
           </div>
         </section>
 
