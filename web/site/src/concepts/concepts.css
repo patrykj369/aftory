@@ -148,18 +148,28 @@ body[data-concept='c'] { background: var(--lime); color: var(--ink); }
 .ca__label { position: absolute; left: 0; top: 18px; font: 600 12px var(--mono); text-transform: uppercase; letter-spacing: .08em; }
 
 /* ---------- D: paper + lime poster + isometric library stack ---------- */
-body[data-concept='d'] { background: #f2f0e8; color: var(--ink); }
-.cd .ctop__cta { background: var(--ink); color: var(--lime); }
+body[data-concept='d'] { background: #111210; color: #f2f4ed; }
+.cd .ctop__cta { background: var(--lime); color: var(--ink); }
+.cd .ctop__nav a { color: #f2f4ed; }
+.cd__brand { gap: 8px; }
+.cd__logo { display: block; width: 40px; height: 40px; margin: -6px -2px -6px -6px; transition: transform .35s cubic-bezier(.34,1.56,.64,1); }
+.cd__brand:hover .cd__logo { transform: translateY(-3px) rotate(-6deg); }
+.cd__brand:hover .afig__face--idle { display: none; }
+.cd__brand:hover .afig__face--happy { display: inline; }
 .cd__hero { display: grid; grid-template-columns: 1fr 1.08fr; gap: 28px; padding: 12px clamp(20px, 3vw, 40px) 32px; min-height: calc(100vh - 82px); }
 .cd__copy { display: flex; flex-direction: column; justify-content: center; padding: 20px clamp(0px, 2vw, 24px) 20px 16px; }
 .cd h1 { font-size: clamp(46px, 6.6vw, 108px); line-height: 0.92; letter-spacing: -0.06em; font-weight: 850; }
 .cd mark { background: none; color: inherit; position: relative; white-space: nowrap; z-index: 0; }
 .cd mark::before { content: ''; position: absolute; z-index: -1; left: -0.05em; right: -0.03em; bottom: 0.05em; height: 0.4em; background: var(--lime); transform-origin: 0 50%; animation: swipe .9s var(--ease) .4s both; border-radius: 3px; }
-.cd__lead { margin-top: 26px; font-size: clamp(17px, 1.35vw, 20px); line-height: 1.5; color: #3d4436; max-width: 31em; }
+.cd__lead { margin-top: 26px; font-size: clamp(17px, 1.35vw, 20px); line-height: 1.5; color: #c4cbbd; max-width: 31em; }
 .cd__cta { display: flex; gap: 12px; margin-top: 28px; flex-wrap: wrap; }
-.cd__status { display: flex; align-items: center; gap: 10px; margin-top: 34px; font: 500 12.5px var(--mono); color: #5d6455; }
+.cd__status { display: flex; align-items: center; gap: 10px; margin-top: 34px; font: 500 12.5px var(--mono); color: #8d9586; }
+.cd .cbtn--ink { background: var(--lime); color: var(--ink); }
+.cd .cbtn--line { border-color: #3a3e34; color: #f2f4ed; }
+.cd mark { color: var(--ink); }
+.cd mark::before { bottom: -0.02em; height: 0.9em; left: -0.08em; right: -0.06em; border-radius: 6px; }
 .cd__status i { width: 8px; height: 8px; border-radius: 50%; background: #c99a3c; }
-.cd__stage { position: relative; background: var(--lime); border-radius: 32px; overflow: hidden; min-height: 560px; display: grid; place-items: center; }
+.cd__stage { position: relative; color: var(--ink); background: var(--lime); border-radius: 32px; overflow: hidden; min-height: 560px; display: grid; place-items: center; }
 .cd__scene { width: min(100%, 700px); height: auto; overflow: visible; margin-top: 90px; }
 .cd__shadow { fill: rgba(21,25,16,0.12); }
 .blk polygon { stroke: var(--ink); stroke-width: 1.6; stroke-linejoin: round; transition: fill .4s; }

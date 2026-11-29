@@ -96,7 +96,7 @@ export default function ConceptD() {
   return (
     <div className="cd">
       <header className="ctop">
-        <a className="ctop__brand" href="#"><svg viewBox="0 0 48 48" width="24" height="24"><path fill="#151910" d="M5 40 20 8h9L14 40H5Zm15-4 10-21 13 25h-9l-5-10-3 6h-6Z" /></svg><span>aftory</span></a>
+        <a className="ctop__brand cd__brand" href="#" aria-label="Aftory"><span className="cd__logo" data-face="idle"><AfiFigure shadeId="logoShade" blink /></span><span>aftory</span></a>
         <nav className="ctop__nav">{['Jak to działa', 'Produkt', 'Gap Planner', 'FAQ', 'Licencja'].map((n) => <a key={n} href="#">{n}</a>)}</nav>
         <div className="ctop__end"><a className="ctop__cta" href="#">Zobacz w ruchu</a></div>
       </header>
