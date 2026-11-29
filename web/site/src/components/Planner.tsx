@@ -9,7 +9,7 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Copy } from '../i18n';
 import { demoActions, demoGaps, plan } from '../demo/planner';
-import { gsap, ScrollTrigger, MQ, EASE } from '../motion/gsap';
+import { useMotion } from '../motion/useMotion';
 import SplitTitle from './SplitTitle';
 
 const MAX = 120;
@@ -28,10 +28,17 @@ function useCount(value: number) {
     const el = ref.current;
     if (!el) return;
     if (!el.textContent) el.textContent = String(last.current);
-    const o = { v: last.current };
+    const from = last.current;
     last.current = value;
-    const tw = gsap.to(o, { v: value, duration: 0.5, ease: EASE.out, onUpdate: () => { el.textContent = String(Math.round(o.v)); } });
-    return () => { tw.kill(); el.textContent = String(value); };
+    if (from === value || window.matchMedia('(prefers-reduced-motion: reduce)').matches) { el.textContent = String(value); return; }
+    // 0.5 s, cubic ease-out; one rAF loop per change, cancelled on the next.
+    const t0 = performance.now();
+    let raf = requestAnimationFrame(function step(now) {
+      const k = Math.min(1, (now - t0) / 500);
+      el.textContent = String(Math.round(from + (value - from) * (1 - (1 - k) ** 3)));
+      if (k < 1) raf = requestAnimationFrame(step);
+    });
+    return () => { cancelAnimationFrame(raf); el.textContent = String(value); };
   }, [value]);
   return ref;
 }
@@ -63,7 +70,8 @@ export default function Planner({ t }: { t: Copy }) {
   }, [t]);
 
   // One entry sequence: gaps first (they come from the story), then the edges, then the actions.
-  useEffect(() => {
+  useMotion((m) => {
+    const { gsap, ScrollTrigger, MQ, EASE } = m;
     const el = root.current;
     if (!el) return;
     const mm = gsap.matchMedia();
@@ -78,7 +86,7 @@ export default function Planner({ t }: { t: Copy }) {
       return () => st.kill();
     });
     return () => mm.revert();
-  }, []);
+  });
 
   const selected = new Set(r.selected);
   const covered = new Set(r.covered);

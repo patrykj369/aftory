@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 import { useEffect, useRef, useState } from 'react';
 import { copy, detectLang, saveLang, type Lang } from './i18n';
-import { magneticHandlers, usePauseOffscreen, useRevealAll } from './hooks/motion';
+import { usePauseOffscreen, useRevealAll } from './hooks/motion';
 import SplitTitle from './components/SplitTitle';
 import Journey from './components/Journey';
 import Days from './components/Days';
@@ -9,11 +9,10 @@ import Statement from './components/Statement';
 import Features from './components/Features';
 import Planner from './components/Planner';
 import Roles from './components/Roles';
-import LicenseCards from './components/LicenseCards';
+import LicenseDoc from './components/LicenseDoc';
 import Footer from './components/Footer';
-import Narrator from './components/Narrator';
 import AfiFigure from './components/AfiFigure';
-import AfiField from './components/AfiField';
+import Finale from './components/Finale';
 
 function ScrollBar() {
   const bar = useRef<HTMLElement | null>(null);
@@ -130,29 +129,12 @@ export default function App() {
           </div>
         </section>
 
-        <LicenseCards t={t} lang={lang} />
+        <LicenseDoc t={t} lang={lang} />
 
-        <section className="final" aria-labelledby="final-title">
-          <AfiField />
-          <div className="final__overlay">
-           <div className="final__glass">
-            <h2 id="final-title">
-              <span>{t.final.title[0]}</span>
-              <span className="accent">{t.final.title[1]}</span>
-            </h2>
-            <p>{t.final.body}</p>
-            <div className="cta cta--center">
-              <a className="btn btn--primary btn--lg" href="#story" {...magneticHandlers()}>{t.final.primary}</a>
-              <a className="btn btn--glass btn--lg" href="#faq" {...magneticHandlers()}>{t.final.secondary}</a>
-            </div>
-            <p className="final__hint mono">{t.final.hint}</p>
-           </div>
-          </div>
-        </section>
+        <Finale t={t} />
       </main>
 
       <Footer t={t} lang={lang} />
-      <Narrator t={t} />
     </>
   );
 }

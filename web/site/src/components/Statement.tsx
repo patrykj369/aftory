@@ -4,15 +4,16 @@
 // like an equation. A stroke turns "=" into "≠", the two halves split, and the
 // brand colour floods out of the sign: published fix ≠ verified fix.
 // Scroll-scrubbed on large screens; a still, readable composition elsewhere.
-import { useEffect, useRef } from 'react';
+import { useRef } from 'react';
 import type { Copy } from '../i18n';
-import { gsap, ScrollTrigger, MQ } from '../motion/gsap';
+import { useMotion } from '../motion/useMotion';
 import { StatusIcon } from './Status';
 
 export default function Statement({ t }: { t: Copy }) {
   const ref = useRef<HTMLElement | null>(null);
   const v = t.verdict;
-  useEffect(() => {
+  useMotion((m) => {
+    const { gsap, ScrollTrigger, MQ } = m;
     const el = ref.current;
     if (!el) return;
     const q = (s: string) => Array.from(el.querySelectorAll(s));
@@ -35,7 +36,7 @@ export default function Statement({ t }: { t: Copy }) {
       return () => st.kill();
     });
     return () => mm.revert();
-  }, []);
+  });
 
   const title = (
     <>

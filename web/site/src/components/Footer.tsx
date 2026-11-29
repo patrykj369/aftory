@@ -2,7 +2,6 @@
 // Site footer, shared by the landing page and the license page.
 import type { Copy, Lang } from '../i18n';
 import { socials } from '../socials';
-import afiIdle from '../../../../assets/afi.svg';
 import AfiFigure from './AfiFigure';
 import { useInView } from '../hooks/motion';
 
@@ -14,7 +13,6 @@ export default function Footer({ t, lang, home = '' }: { t: Copy; lang: Lang; ho
     <footer className="footer">
       <div className="wrap footer__inner">
         <div className="footer__brand">
-          <img src={afiIdle} alt="" width={64} height={64} />
           <div>
             <p className="footer__word">aftory</p>
             <p className="footer__tagline">{f.tagline}</p>

@@ -15,9 +15,9 @@
 //
 // Compact screens and reduced motion get the hero without pinning and the
 // timeline as a plain list (Days.tsx). Nothing here re-renders React per frame.
-import { useEffect, useRef } from 'react';
+import { useRef } from 'react';
 import type { Copy } from '../i18n';
-import { gsap, ScrollTrigger, MQ, EASE } from '../motion/gsap';
+import { useMotion } from '../motion/useMotion';
 import { beats } from '../demo/story';
 import type { NodeState } from '../demo/ledger';
 import { Cube, faces, projector, type Tone } from './Iso';
@@ -72,7 +72,8 @@ export default function Journey({ t, title }: { t: Copy; title: React.ReactNode 
   const root = useRef<HTMLElement | null>(null);
   const j = t.journey, d = t.days;
 
-  useEffect(() => {
+  useMotion((m) => {
+    const { gsap, ScrollTrigger, MQ, EASE } = m;
     const el = root.current;
     if (!el) return;
     const q = (sel: string): Element[] => Array.from(el.querySelectorAll(sel));
@@ -109,7 +110,8 @@ export default function Journey({ t, title }: { t: Copy; title: React.ReactNode 
         .from(q('.h-old'), { opacity: 0, y: -26, duration: 0.5, stagger: 0.1 }, 0.6)
         .from(q('.j-token'), { opacity: 0, y: -90, duration: 0.8, ease: 'back.out(1.4)' }, 0.75)
         .from(q('.j-afi'), { scale: 0, transformOrigin: '50% 100%', duration: 0.5, ease: EASE.pop }, 1.25)
-        .call(face('focus'), [], 1.7)
+        .call(face('happy'), [], 1.3)
+        .call(face('focus'), [], 1.75)
         .fromTo(q('.h-branch'), { drawSVG: '0%' }, { drawSVG: '100%', duration: 0.7, stagger: 0.14, ease: EASE.inOut }, 1.55)
         .fromTo(q('.h-pkt'), { opacity: 0 }, { opacity: 1, duration: 0.1, stagger: 0.14 }, 1.7);
       q('.h-pkt').forEach((pk, i) => {
@@ -124,11 +126,10 @@ export default function Journey({ t, title }: { t: Copy; title: React.ReactNode 
         .to(q('.h-rcpt'), { motionPath: { path: q('.h-branch')[0] as unknown as SVGPathElement, align: q('.h-branch')[0] as unknown as SVGPathElement, alignOrigin: [0.5, 0.5], start: 1, end: 0 }, duration: 0.7, ease: EASE.inOut }, 3.05)
         .to(q('.h-rcpt'), { opacity: 0, duration: 0.15 }, 3.7)
         .fromTo(q('.j-token-ok'), { opacity: 0, scale: 0.4, transformOrigin: '50% 50%' }, { opacity: 1, scale: 1, duration: 0.4, ease: EASE.pop }, 3.7)
-        .call(face('happy'), [], 3.7)
         .from(q('.h-tint'), { opacity: 0, duration: 0.5, stagger: 0.12 }, 3.55)
         .from(q('.h-chip'), { opacity: 0, y: 14, duration: 0.5, stagger: 0.12 }, 3.6)
         .to(q('.h-branch'), { opacity: 0.35, duration: 0.6 }, 4.1)
-        .call(face('idle'), [], 5.2);
+        .call(face('idle'), [], 4.4);
 
       if (!full) return () => { window.removeEventListener('pointermove', onMove); };
 
@@ -146,7 +147,6 @@ export default function Journey({ t, title }: { t: Copy; title: React.ReactNode 
         .fromTo(q('.j-rail-day'), { opacity: 0, y: 8 }, { opacity: 1, y: 0, duration: 2, stagger: 1 }, 5)
         .to(q('.j-carrier'), { x: DAY_X[0]! - tokenTop[0], y: RAIL_Y - 26 - tokenTop[1], scale: 0.62, duration: 8, ease: EASE.inOut }, 2)
         .to(q('.j-token-ok'), { opacity: 0, duration: 2 }, 2)
-        .call(face('sus'), [], 9)
         .fromTo(q('.j-cap'), { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 4 }, 6);
 
       const capIn = (i: number, at: number) => {
@@ -192,38 +192,45 @@ export default function Journey({ t, title }: { t: Copy; title: React.ReactNode 
       });
       tl.fromTo(q('.s-back'), { drawSVG: '0%', opacity: 0.6 }, { drawSVG: '100%', duration: 5, stagger: 1 }, B[2]!)
         .to(q('.s-back'), { opacity: 0, duration: 3 }, B[2]! + 9)
-        .to(q('.s-beam'), { opacity: 0, duration: 3 }, B[2]! + 2)
-        .call(face('happy'), [], B[2]! + 8);
+        .to(q('.s-beam'), { opacity: 0, duration: 3 }, B[2]! + 2);
 
       // Day 9: rollback on api-01. The fixed build lifts out, 4.2.0 drops back, affected.
       carry(3, B[3]!); capIn(3, B[3]!);
       swap(1, '4.2.0', B[3]! + 1);
       setState(1, 'fixed', 'affected', B[3]! + 4);
       tl.fromTo(q('.s-roll'), { opacity: 0, rotate: -120, transformOrigin: '50% 50%' }, { opacity: 1, rotate: 0, duration: 4 }, B[3]! + 1)
-        .to(q('.s-roll'), { opacity: 0, duration: 2 }, B[3]! + 9)
-        .call(face('shock'), [], B[3]! + 3);
+        .to(q('.s-roll'), { opacity: 0, duration: 2 }, B[3]! + 9);
 
       // Day 40: thirty days pass, worker-01's proof frosts over.
       carry(4, B[4]!); capIn(4, B[4]!);
       tl.fromTo(q('.j-rail-gap'), { opacity: 0.25 }, { opacity: 1, duration: 4 }, B[4]! - 4);
       setState(2, 'fixed', 'stale', B[4]! + 3);
-      tl.call(face('sleep'), [], B[4]! + 3)
-        .fromTo(q('.s-gap'), { opacity: 0, drawSVG: '0%' }, { opacity: 1, drawSVG: '100%', duration: 4, stagger: 1 }, B[4]! + 8)
+      tl.fromTo(q('.s-gap'), { opacity: 0, drawSVG: '0%' }, { opacity: 1, drawSVG: '100%', duration: 4, stagger: 1 }, B[4]! + 8)
         .fromTo(q('.s-gap-lbl'), { opacity: 0, y: 8 }, { opacity: 1, y: 0, duration: 3, stagger: 1 }, B[4]! + 10)
-        .call(face('sus'), [], B[4]! + 10)
         .to({}, { duration: 1 }, 99);
 
       const st = ScrollTrigger.create({
         trigger: el, start: 'top top', end: 'bottom bottom', scrub: 0.6, animation: tl,
         // Scrolling during the intro: finish it at once, the scroll owns the scene from here.
-        onUpdate: (self) => { if (self.progress > 0.002 && intro.isActive()) intro.progress(1); },
+        onUpdate: (self) => {
+          if (self.progress > 0.002 && intro.isActive()) intro.progress(1);
+          // Afi reacts to what happens in the story, never to a node's state: it follows the
+          // release along the rail, then looks curiously at the gaps. Derived from progress,
+          // so it is the same scrolling down and up.
+          if (!intro.isActive()) {
+            const f = self.progress < 0.04 ? 'idle' : self.progress < (B[4]! + 10) / 100 ? 'focus' : 'sus';
+            q('.j-afi').forEach((a) => { if (a.getAttribute('data-face') !== f) a.setAttribute('data-face', f); });
+          }
+        },
       });
       if (window.scrollY > 4) intro.progress(1);
       return () => { st.kill(); window.removeEventListener('pointermove', onMove); };
     });
 
-    return () => { mm.revert(); if (raf) cancelAnimationFrame(raf); el.classList.remove('is-static'); };
-  }, []);
+    // The scene stays hidden until its start states exist (see .journey:not(.is-live) in CSS).
+    el.classList.add('is-live');
+    return () => { mm.revert(); if (raf) cancelAnimationFrame(raf); el.classList.remove('is-static', 'is-live'); };
+  });
 
   const [tx, ty] = tokenTop;
   return (

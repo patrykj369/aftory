@@ -4,9 +4,9 @@
 // evidence record read like a document, a topology tree, a campaign that
 // cannot close. Every chapter plays one short sequence when it enters the
 // view (GSAP, once); with reduced motion everything is simply there.
-import { useEffect, useRef } from 'react';
+import { useRef } from 'react';
 import type { Copy } from '../i18n';
-import { gsap, ScrollTrigger, MQ, EASE } from '../motion/gsap';
+import { useMotion } from '../motion/useMotion';
 import { Cube, projector } from './Iso';
 import { StatusIcon } from './Status';
 import SplitTitle from './SplitTitle';
@@ -90,7 +90,8 @@ function Campaign({ f }: { f: Copy['features'] }) {
 export default function Features({ t }: { t: Copy }) {
   const ref = useRef<HTMLElement | null>(null);
   const f = t.features;
-  useEffect(() => {
+  useMotion((m) => {
+    const { gsap, ScrollTrigger, MQ, EASE } = m;
     const el = ref.current;
     if (!el) return;
     const mm = gsap.matchMedia();
@@ -134,7 +135,7 @@ export default function Features({ t }: { t: Copy }) {
         .to(q('.fx-lock svg'), { keyframes: { rotate: [0, -12, 10, -6, 0] }, transformOrigin: '50% 70%', duration: 0.6 }, 1.55));
     });
     return () => mm.revert();
-  }, []);
+  });
 
   const chapters = [<Builds f={f} />, <Record f={f} />, <Tree f={f} />, <Campaign f={f} />];
   return (
