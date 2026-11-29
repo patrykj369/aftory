@@ -23,10 +23,11 @@ There is no CI/CD for this repository (ADR-013). Run the checks locally and past
 |---|---|
 | `src/i18n.ts` | All copy, English and Polish. Language from `?lang=`, saved choice, then browser language. |
 | `src/demo/ledger.ts` | Synthetic rollout timeline and simplified installation aggregation (docs/05 §4.4). |
+| `src/demo/story.ts` | Node states and versions for the forty-day story, checked against the aggregation rules in tests. |
 | `src/demo/planner.ts` | Small exact Evidence Gap Planner for the demo (docs/05 §5). |
 | `src/demo/demo.test.tsx` | Tests that the demo never shows a forbidden state and that the planner is optimal on small inputs. |
-| `src/components/` | Hero horizon (`HeroBackdrop`) with Afi peeking over the product window (`HeroAfi`: wakes up, follows the cursor, hops on click), live product window, release story (day odometer, per-node pipeline lanes, evidence stream, day ruler), bento, planner, stacking role cards, Afi field, `SplitTitle` heading reveal. |
-| `src/components/` (v6) | `AfiFigure` (canonical Peak with all mascot faces), `Narrator` (Afi as the page guide: one line per section, "Next" button, section map on click; hides over the hero and the footer), `RotWord` (hero word tries "download / deploy" once and lands on "release"), `ZeroLicense` (big glass zero with cursor lens and three facts), `Footer` (social icons, copyright, Afi peeking over the wordmark), `LicensePage`. |
+| `src/components/` | Visual language since v7: dark page, lime colour fields, flat isometric blocks with ink outlines and hard offset shadows (no glow, glass or gradient text). `Iso` (projection and block drawing), `StackHero` (one installation as a stack of libraries; a vulnerable openssl block is swapped and evidence arrives), `Days` (forty days of a fix, five rows of node stacks; states come from `src/demo/story.ts`), `LicenseCards`, bento, planner, stacking role cards, `SplitTitle` heading reveal. |
+| `src/components/` (shared) | `AfiFigure` (canonical Peak with all mascot faces, also the logo mark), `Narrator` (Afi as the page guide in sections without their own Afi), `Footer` (social icons, copyright, Afi peeking over the wordmark), `LicensePage`. |
 | `license.html`, `src/license-main.tsx` | Separate license page: short summary plus the unmodified `LICENSE.md` rendered as text (no HTML injected). |
 | `src/socials.ts` | Footer social icons. Paths from Simple Icons (CC0; LinkedIn from v10.4.0). The marks are trademarks of their owners; links point to each service's home page until Aftory has real profiles. |
 | `src/hooks/motion.ts` | Dependency-free motion helpers: reveal on scroll, scroll progress, spotlight/tilt, magnetic buttons. All honour `prefers-reduced-motion`. |

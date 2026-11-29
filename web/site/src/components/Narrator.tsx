@@ -108,11 +108,13 @@ export default function Narrator({ t }: { t: Copy }) {
   const hide = () => { window.clearTimeout(timer.current); muted.current = true; setOpen(null); };
 
   const sec = SECTIONS[cur];
+  // Sections with their own Afi do not need a second one in the corner.
+  const own = sec?.id === 'story' || sec?.id === 'license' || sec?.id === 'final';
   const line = sec ? n.sections[sec.id] : undefined;
   const next = cur + 1 < SECTIONS.length ? cur + 1 : -1;
 
   return (
-    <aside className={`narr${shown ? ' is-shown' : ''}${open ? ' is-open' : ''}`} aria-label={n.label} inert={!shown} data-face={open === 'map' ? 'happy' : sec?.face ?? 'idle'}>
+    <aside className={`narr${shown && !own ? ' is-shown' : ''}${open ? ' is-open' : ''}`} aria-label={n.label} inert={!shown || own} data-face={open === 'map' ? 'happy' : sec?.face ?? 'idle'}>
       <div className="narr__bubble" inert={!open} aria-hidden={!open}>
         {open === 'map' ? (
           <nav aria-label={n.label}>

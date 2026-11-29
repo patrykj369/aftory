@@ -1,23 +1,18 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 import { useEffect, useRef, useState } from 'react';
 import { copy, detectLang, saveLang, type Lang } from './i18n';
-import { magneticHandlers, usePauseOffscreen, useRevealAll, useScrollDriver } from './hooks/motion';
-import { HeroHorizon } from './components/HeroBackdrop';
-import HeroAfi from './components/HeroAfi';
+import { magneticHandlers, usePauseOffscreen, useRevealAll } from './hooks/motion';
 import SplitTitle from './components/SplitTitle';
-import ProductWindow from './components/ProductWindow';
-import Marquee from './components/Marquee';
-import Story from './components/Story';
+import StackHero from './components/StackHero';
+import Days from './components/Days';
 import Statement from './components/Statement';
 import Features from './components/Features';
 import Planner from './components/Planner';
 import Roles from './components/Roles';
-import AfiField from './components/AfiField';
-import ZeroLicense from './components/ZeroLicense';
+import LicenseCards from './components/LicenseCards';
 import Footer from './components/Footer';
 import Narrator from './components/Narrator';
-import RotWord from './components/RotWord';
-import aftermark from '../../../assets/aftermark.svg';
+import AfiFigure from './components/AfiFigure';
 
 function ScrollBar() {
   const bar = useRef<HTMLElement | null>(null);
@@ -40,11 +35,7 @@ export default function App() {
   const [lang, setLang] = useState<Lang>(detectLang);
   const [scrolled, setScrolled] = useState(false);
   const t = copy[lang];
-  // Headline drifts up a little as the hero scrolls away (direct style write).
-  const heroRef = useScrollDriver<HTMLElement>((p, el) => {
-    const inner = el.querySelector<HTMLElement>('.hero__inner');
-    if (inner && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) inner.style.transform = `translate3d(0, ${(-p * 80).toFixed(1)}px, 0)`;
-  });
+  const heroRef = useRef<HTMLElement | null>(null);
   useRevealAll([lang]);
   usePauseOffscreen();
 
@@ -72,7 +63,7 @@ export default function App() {
       <header className={`topbar${scrolled ? ' is-scrolled' : ''}`}>
         <div className="topbar__inner">
           <a className="brand" href="#top" aria-label="Aftory">
-            <img src={aftermark} alt="" width={26} height={26} />
+            <span className="brand__afi" data-face="idle"><AfiFigure shadeId="brandShade" blink /></span>
             <span>aftory</span>
           </a>
           <nav aria-label={t.nav.label} className="nav">
@@ -93,40 +84,35 @@ export default function App() {
 
       <main id="main">
         <section className="hero" id="top" ref={heroRef} aria-labelledby="hero-title">
-          <div className="wrap hero__inner">
-            <p className="hero__tag"><span className="hero__tagname mono">{t.hero.badge}</span><span>{t.hero.badgeText}</span></p>
-            <h1 id="hero-title" className="hero__title" key={lang} aria-label={t.hero.title.join(' ')}>
-              {t.hero.title.map((line, li) => (
-                <span className={`hero__line${li === t.hero.title.length - 1 ? ' hero__line--accent' : ''}`} key={li}>
-                  {line.split(' ').map((w, wi, all) => {
-                    const i = wordIndex++;
-                    const rot = li === t.hero.title.length - 1 && wi === all.length - 1;
-                    const bare = w.replace(/[.!?]$/, '');
-                    return (
-                      <span className="word" key={i}>
-                        <span style={{ animationDelay: `${120 + i * 80}ms` }}>
-                          {rot ? <><RotWord final={bare} tries={t.hero.tries} />{w.slice(bare.length)}</> : w}
+          <div className="hero__grid">
+            <div className="hero__copy">
+              <h1 id="hero-title" className="hero__title" key={lang} aria-label={t.hero.title.join(' ')}>
+                {t.hero.title.map((line, li) => (
+                  <span className="hero__line" key={li}>
+                    {line.split(' ').map((w, wi, all) => {
+                      const i = wordIndex++;
+                      const last = li === t.hero.title.length - 1 && wi === all.length - 1;
+                      return (
+                        <span className={`word${last ? ' word--mark' : ''}`} key={i}>
+                          <span style={{ animationDelay: `${120 + i * 70}ms` }}>{w}</span>
                         </span>
-                      </span>
-                    );
-                  })}
-                </span>
-              ))}
-            </h1>
-            <p className="hero__lead">{t.hero.lead}</p>
-            <div className="cta">
-              <a className="btn btn--primary btn--lg" href="#story" {...magneticHandlers()}>{t.hero.primary} <span aria-hidden="true">→</span></a>
-              <a className="btn btn--glass btn--lg" href="#planner" {...magneticHandlers()}>{t.hero.secondary}</a>
+                      );
+                    })}
+                  </span>
+                ))}
+              </h1>
+              <p className="hero__lead">{t.stack.lead}</p>
+              <div className="cta">
+                <a className="btn btn--primary btn--lg" href="#story" {...magneticHandlers()}>{t.hero.primary} <span aria-hidden="true">→</span></a>
+                <a className="btn btn--line btn--lg" href="#planner" {...magneticHandlers()}>{t.hero.secondary}</a>
+              </div>
+              <p className="hero__status mono"><i aria-hidden="true" />{t.hero.badge} · {t.hero.badgeText}</p>
             </div>
-          </div>
-          <div className="wrap hero__stage">
-            <HeroHorizon />
-            <ProductWindow t={t}><HeroAfi /></ProductWindow>
+            <StackHero t={t} />
           </div>
         </section>
 
-        <Marquee t={t} />
-        <Story t={t} />
+        <Days t={t} />
         <Statement t={t} />
         <Features t={t} />
         <Planner t={t} />
@@ -148,23 +134,25 @@ export default function App() {
           </div>
         </section>
 
-        <ZeroLicense t={t} lang={lang} />
+        <LicenseCards t={t} lang={lang} />
 
         <section className="final" aria-labelledby="final-title">
-          <AfiField />
-          <div className="final__overlay">
-           <div className="final__glass">
-            <h2 id="final-title">
-              <span>{t.final.title[0]}</span>
-              <span className="accent">{t.final.title[1]}</span>
-            </h2>
-            <p>{t.final.body}</p>
-            <div className="cta cta--center">
-              <a className="btn btn--primary btn--lg" href="#story" {...magneticHandlers()}>{t.final.primary}</a>
-              <a className="btn btn--glass btn--lg" href="#faq" {...magneticHandlers()}>{t.final.secondary}</a>
+          <div className="wrap final__poster">
+            <div className="final__copy">
+              <h2 id="final-title">
+                <span>{t.final.title[0]}</span>
+                <span>{t.final.title[1]}</span>
+              </h2>
+              <p>{t.final.body}</p>
+              <div className="cta">
+                <a className="btn btn--ink btn--lg" href="#story" {...magneticHandlers()}>{t.final.primary}</a>
+                <a className="btn btn--inkline btn--lg" href="#faq" {...magneticHandlers()}>{t.final.secondary}</a>
+              </div>
             </div>
-            <p className="final__hint mono">{t.final.hint}</p>
-           </div>
+            <div className="final__afi" aria-hidden="true">
+              <div className="final__disc" />
+              <div className="final__body" data-face="wink"><AfiFigure shadeId="finalShade" blink /></div>
+            </div>
           </div>
         </section>
       </main>

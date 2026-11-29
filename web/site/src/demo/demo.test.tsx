@@ -83,7 +83,7 @@ describe('demo planner', () => {
   });
 });
 
-import { beats, beatInstallation } from '../components/Story';
+import { beats, beatInstallation } from './story';
 
 describe('story beats', () => {
   it('follow the evidence rules for each event', () => {

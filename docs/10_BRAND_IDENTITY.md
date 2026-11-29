@@ -82,6 +82,8 @@ Zasady:
 - zapis w tekście: `Aftory`,
 - identyfikatory techniczne PSCP pozostają bez zmian.
 
+Decyzja właściciela z 2026-11-29: na stronie marketingowej (PSCP-072, od v7) przy wordmarku `aftory` stoi kanoniczny Afi Peak zamiast Aftermark, również jako favicon. Czy Afi zastępuje Aftermark jako oficjalny znak także poza stroną, potwierdzić przy akceptacji strony.
+
 ## 6. Rola maskotki Afi Peak
 
 Afi Peak jest prostą, bardzo rozpoznawalną postacią marketingową marki. Jej siła ma wynikać z prostoty, tak jak w przypadku najlepszych startupowych maskotek systemowych.

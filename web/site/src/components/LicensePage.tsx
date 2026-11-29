@@ -6,7 +6,7 @@ import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import licenseRaw from '../../../../LICENSE.md?raw';
 import { copy, detectLang, saveLang, type Lang } from '../i18n';
 import Footer from './Footer';
-import aftermark from '../../../../assets/aftermark.svg';
+import AfiFigure from './AfiFigure';
 
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
@@ -53,7 +53,7 @@ export default function LicensePage() {
       <header className="topbar is-scrolled lic-top">
         <div className="topbar__inner">
           <a className="brand" href={home} aria-label="Aftory">
-            <img src={aftermark} alt="" width={26} height={26} />
+            <span className="brand__afi" data-face="idle"><AfiFigure shadeId="brandShade" blink /></span>
             <span>aftory</span>
           </a>
           <div className="topbar__end">

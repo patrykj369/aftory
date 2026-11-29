@@ -189,6 +189,42 @@ const en = {
     paidItems: ['Internal product security at a commercial vendor', 'Sole traders and contractors in commercial work', 'Services delivered to customers'],
     note: 'Hosting, infrastructure and contractual support are not included in the free license. This is a summary; the license text prevails.',
   },
+  stack: {
+    lead: 'Your product is a stack of libraries at every customer. Aftory shows which block really runs there, and whether a fix is proven or just shipped.',
+    label: 'One customer installation as a stack of libraries (demo data)',
+    demo: 'demo data',
+    lines: ['This is one customer installation. Every block is a library.', 'Oops. This openssl version is vulnerable.', 'Swapping the block…', 'Shipped. But is it running at the customer?', 'Runtime confirms it. Now we know.'],
+    toasts: [
+      ['openssl 3.0.7', 'vulnerable version'],
+      ['4.2.1 shipped with openssl 3.0.13', 'ticket: fixed · not proof'],
+      ['Runtime app-01: openssl 3.0.13', 'confirmed 2 min ago'],
+    ] as [string, string][],
+  },
+  days: {
+    title: 'Forty days in the life of a fix.',
+    lead: 'One customer, three nodes, release 4.2.1. Every signal moves the picture, and Aftory keeps saying what is known and what is not.',
+    day: 'Day',
+    demo: 'demo data',
+    nodes: ['app-01', 'api-01', 'worker-01'],
+    steps: [
+      { d: 0, title: 'Someone downloads the fix.', body: 'The installer left the portal. Nothing changed on any node yet, so every node stays unknown.', afi: 'A download is not proof.' },
+      { d: 2, title: 'The pipeline says “deployed”.', body: 'The new version should be there. Aftory records the change and waits for a runtime check: pending, not fixed.', afi: 'Deployed? Let us check.' },
+      { d: 5, title: 'A runtime manifest arrives.', body: 'All three nodes run exactly the fixed build, from an authorised source. Now they are verified.', afi: 'Confirmed. Now we know.' },
+      { d: 9, title: 'One node rolls back.', body: 'api-01 goes back to 4.2.0. Its earlier evidence no longer counts, and the node is affected again.', afi: 'Rollback. Back to affected.' },
+      { d: 40, title: 'The evidence gets old.', body: 'Proof is valid for 30 days. worker-01 sent nothing new since, so its “verified” turns into stale.', afi: 'Old proof is no proof.' },
+    ],
+    stamp: { unknown: 'unknown', pending: 'pending', fixed: 'verified', affected: 'affected', stale: 'stale' } as Record<string, string>,
+  },
+  lic: {
+    title: 'Free for noncommercial use.',
+    lead: 'The code is available under PolyForm Noncommercial 1.0.0. Here is what that means in practice.',
+    cards: [
+      ['Free', 'Learning and hobby', 'Personal study, hobby projects, noncommercial research and testing.'],
+      ['Free', 'Public good', 'Charities, schools, public research, public safety and health, environmental and government institutions.'],
+      ['Paid', 'Commercial use', 'Use in a company, including self‑hosting, needs a separate license. Prices are not set yet.'],
+    ] as [string, string, string][],
+    afi: 'Noncommercial? Then it costs nothing.',
+  },
   zero: {
     unit: 'in any currency',
     title: 'For noncommercial use.',
@@ -221,7 +257,7 @@ const en = {
       roles: ['Four roles, four questions, one picture of the truth.', 'Who it is for'],
       faq: ['Got a question? Someone probably asked it already.', 'FAQ'],
       license: ['Noncommercial use costs exactly zero. Really.', 'License'],
-      final: ['This is my crew. We keep an eye on your release.', 'Finish'],
+      final: ['Thanks for reading. I keep watching your release.', 'Finish'],
     } as Record<string, [string, string]>,
   },
   final: {
@@ -433,6 +469,42 @@ const pl: Copy = {
     paidItems: ['Wewnętrzne bezpieczeństwo produktów w komercyjnej firmie', 'JDG i kontraktorzy w działalności komercyjnej', 'Usługi świadczone klientom'],
     note: 'Bezpłatna licencja nie obejmuje hostingu, infrastruktury ani umownego wsparcia. To skrót; rozstrzyga tekst licencji.',
   },
+  stack: {
+    lead: 'Twój produkt to stos bibliotek u każdego klienta. Aftory pokazuje, który klocek naprawdę tam działa i czy poprawka jest potwierdzona, czy tylko wysłana.',
+    label: 'Jedna instalacja klienta jako stos bibliotek (dane demo)',
+    demo: 'dane demo',
+    lines: ['To jest jedna instalacja klienta. Każdy klocek to biblioteka.', 'Ups. Ta wersja openssl ma podatność.', 'Wymieniamy klocek…', 'Wydane. Ale czy już działa u klienta?', 'Runtime potwierdza. Teraz wiemy.'],
+    toasts: [
+      ['openssl 3.0.7', 'podatność w tej wersji'],
+      ['Wydano 4.2.1 z openssl 3.0.13', 'ticket: naprawione · to nie dowód'],
+      ['Runtime app-01: openssl 3.0.13', 'potwierdzone 2 min temu'],
+    ] as [string, string][],
+  },
+  days: {
+    title: 'Czterdzieści dni z życia poprawki.',
+    lead: 'Jeden klient, trzy węzły, wydanie 4.2.1. Każdy sygnał zmienia obraz, a Aftory cały czas mówi, co wiadomo, a czego nie.',
+    day: 'Dzień',
+    demo: 'dane demo',
+    nodes: ['app-01', 'api-01', 'worker-01'],
+    steps: [
+      { d: 0, title: 'Ktoś pobiera poprawkę.', body: 'Instalator wyszedł z portalu. Na żadnym węźle nic się jeszcze nie zmieniło, więc każdy zostaje nieznany.', afi: 'Pobranie to nie dowód.' },
+      { d: 2, title: 'Pipeline mówi „wdrożone”.', body: 'Nowa wersja powinna już być. Aftory zapisuje zmianę i czeka na sprawdzenie w runtime: oczekuje, a nie naprawione.', afi: 'Wdrożone? Sprawdźmy.' },
+      { d: 5, title: 'Przychodzi manifest z runtime.', body: 'Wszystkie trzy węzły uruchamiają dokładnie naprawiony build z zaufanego źródła. Teraz są potwierdzone.', afi: 'Potwierdzone. Teraz wiemy.' },
+      { d: 9, title: 'Jeden węzeł robi rollback.', body: 'api-01 wraca do 4.2.0. Jego wcześniejszy dowód przestaje się liczyć i węzeł znów jest dotknięty.', afi: 'Rollback. Znów dotknięty.' },
+      { d: 40, title: 'Dowód się starzeje.', body: 'Dowód jest ważny 30 dni. worker-01 od tamtej pory nic nie przysłał, więc jego „potwierdzone” zmienia się w nieaktualne.', afi: 'Stary dowód to żaden dowód.' },
+    ],
+    stamp: { unknown: 'nieznane', pending: 'oczekuje', fixed: 'potwierdzone', affected: 'dotknięte', stale: 'nieaktualne' } as Record<string, string>,
+  },
+  lic: {
+    title: 'Bezpłatnie do użytku niekomercyjnego.',
+    lead: 'Kod jest dostępny na licencji PolyForm Noncommercial 1.0.0. Oto co to znaczy w praktyce.',
+    cards: [
+      ['Bezpłatnie', 'Nauka i hobby', 'Nauka własna, projekty hobbystyczne, niekomercyjne badania i testy.'],
+      ['Bezpłatnie', 'Dobro publiczne', 'Organizacje charytatywne, szkoły, publiczne badania, bezpieczeństwo i zdrowie publiczne, ochrona środowiska, instytucje rządowe.'],
+      ['Odpłatnie', 'Użytek komercyjny', 'Użycie w firmie, także self‑hosting, wymaga osobnej licencji. Cennik nie jest jeszcze ustalony.'],
+    ] as [string, string, string][],
+    afi: 'Niekomercyjnie? To nic nie kosztuje.',
+  },
   zero: {
     unit: 'w każdej walucie',
     title: 'Za użytek niekomercyjny.',
@@ -465,7 +537,7 @@ const pl: Copy = {
       roles: ['Cztery role, cztery pytania, jeden obraz prawdy.', 'Dla kogo'],
       faq: ['Masz pytanie? Pewnie ktoś już je zadał.', 'FAQ'],
       license: ['Użytek niekomercyjny kosztuje dokładnie zero. Serio.', 'Licencja'],
-      final: ['To moja ekipa. Pilnujemy Twojego wydania.', 'Na koniec'],
+      final: ['Dzięki za uwagę. Dalej pilnuję Twojego wydania.', 'Na koniec'],
     } as Record<string, [string, string]>,
   },
   final: {
