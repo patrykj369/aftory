@@ -4,7 +4,7 @@
 # every asset on the site is original and reproducible.
 #
 #   materials  graphite anodised aluminium, brushed dark metal, satin plastic,
-#              dark technical glass, lime emission (used sparingly), engraving
+#              dark technical glass, cobalt emission (used sparingly), engraving
 #   lights     key / rim / fill area lights with physical sizes, plus practicals
 #   camera     a 35 mm-sensor camera with a focal length and optional DOF
 #   anchors    world points projected to the frame per rendered frame, so the
@@ -177,7 +177,7 @@ def techglass(name='techglass', color='#0c0f13', rough=0.06, trans=0.85):
 
 
 def emissive(name='lime', color='#80b5ff', strength=0.0):
-    """Lime emission. Strength is animated from code, 0 means 'not lit'."""
+    """Cobalt emission. Strength is animated from code, 0 means 'not lit'."""
     m, b = _mat(name)
     if b:
         b.inputs['Base Color'].default_value = hexrgb('#161b23')

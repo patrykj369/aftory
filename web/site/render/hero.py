@@ -72,7 +72,7 @@ def intro_state(t):
     place_camera(lib.mix(15.0, 13.4, lib.ease(lib.seg(t, 0.6, 1.4))))
     # 1.1-1.8 s the release travels in and along the row
     lib.set_emit(M['path'], 1.6 * lib.ease(lib.seg(t, 1.1, 1.8)))
-    # servers idle: white status lights always on (they run); lime only where evidence arrived
+    # servers idle: white status lights always on (they run); blue only where evidence arrived
     lib.set_emit(M["led"], 1.2)
     w = lib.seg(t, 1.5, 2.2)
     up = lib.ease_out(w)

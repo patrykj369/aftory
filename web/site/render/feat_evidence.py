@@ -3,7 +3,7 @@
 # The release module (4.2.1, live label from the page) and an Aftory panel in
 # one set. Runtime evidence from a customer's installation arrives as a seal
 # that arcs in and docks into the module's first socket; the socket and the
-# front edge turn lime. The camera then moves to the panel, where the evidence
+# front edge turn blue. The camera then moves to the panel, where the evidence
 # record (live HTML) fills the view.
 # Usage: python feat_evidence.py OUT [still P | seq N] [scale] [samples]
 import sys

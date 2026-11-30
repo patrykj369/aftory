@@ -6,7 +6,7 @@
 # as live text (nothing is written into the render). Along the front run four
 # sockets; runtime evidence arrives as a seal that docks into a socket, and an
 # empty socket is a gap in the evidence. The state of a seal is its colour:
-# fixed (lime), affected (amber), stale (matte grey); unknown is an empty socket.
+# fixed (cobalt blue), affected (white), stale (matte grey); unknown is an empty socket.
 import math
 import bpy
 import lib
@@ -64,7 +64,7 @@ def module(name, loc=(0, 0), rot=0.0, z=0.0, n=4):
         g = lib.emissive(f'{name}_glow{i}', '#4f8cff', 0.0)
         part(_flat_caps(lib.cyl(f'{name}_gl{i}', SOCK_R + 0.022, 0.006, (x, SOCK_Y, H + 0.024), g, bevel=0.0, verts=64)))  # a lit ring between socket and bezel
         glows.append(g)
-    # a thin light line along the front edge: white while waiting, lime once evidence arrives
+    # a thin light line along the front edge: white while waiting, blue once evidence arrives
     edge = lib.emissive(name + '_edge', '#e4eaf4', 0.0)
     part(lib.rbox(name + '_edge', (W - 0.3, 0.012, 0.012), (0, -D / 2 - 0.004, 0.07), edge, bevel=0.0, segs=1))
     return {'root': root, 'top': H + 0.02, 'glows': glows, 'edge': edge, 'sx': sx}

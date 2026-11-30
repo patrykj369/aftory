@@ -12,7 +12,7 @@
 #              the console come into view; the lights go back to day 0
 #   day 0      4.2.1 is published: the console, nothing known yet
 #   day 2      the pipeline ships it: white pulses run to all three
-#   day 5      runtime evidence runs back to the console; lime on arrival
+#   day 5      runtime evidence runs back to the console; blue on arrival
 #   day 9      a change on the server: it goes back to 4.2.0 (amber)
 #   day 40     the workstation's evidence runs out (its light dims)
 #   end        wide: published to three, confirmed on one

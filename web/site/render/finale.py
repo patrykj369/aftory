@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-# Finale: the last calm frame. The release module of 4.2.1 with every socket
-# filled: four lime seals, evidence from every node, the front edge lime. Afi
+# Finale: the last calm frame. The release module of 4.2.1: three sockets hold
+# blue evidence seals, the fourth stays empty with a slow waiting light. Afi
 # stands beside it on the floor. The module's label is live HTML from the page.
 # The camera turns slowly round them as the page reaches the end.
 import sys
