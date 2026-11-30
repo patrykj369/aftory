@@ -32,11 +32,13 @@ if WHAT == 'plaque':
     for y in (-0.085, 0.085):  # an engraved border on both faces
         for (sx, sz, x, z) in ((2.0, 0.03, 0, 0.62), (2.0, 0.03, 0, -0.62), (0.03, 1.24, -1.0, 0), (0.03, 1.24, 1.0, 0)):
             lib.rbox(f'b{y}{x}{z}', (sx, 0.012, sz), (x, y, z), g, bevel=0.004, segs=1).parent = root
-    lib.area('key', (-4, -5, 4), (0, 0, 0), (3, 3), 300, '#f2f4f0')
-    lib.area('rim', (4, 3, 2), (0, 0, 0), (1, 4), 260, '#dbe6de')
-    lib.area('top', (0, 0, 5), (0, 0, 0), (4, 2), 120, '#ffffff')
+    # brushed metal shows what it reflects: a broad soft card in front gives the face its sheen
+    lib.area('key', (-4, -5, 4), (0, 0, 0), (3, 3), 900, '#f2f4f0')
+    lib.area('card', (0.6, -12, 1.6), (0, 0, 0), (10, 5), 2600, '#eef2ee')
+    lib.area('rim', (4, 3, 2), (0, 0, 0), (1, 4), 500, '#dbe6de')
+    lib.area('top', (0, 0, 5), (0, 0, 0), (4, 2), 400, '#ffffff')
     lib.camera((0, -9, 0.9), (0, 0, 0), lens=85)
-    for i in range(36):
+    for i in (range(36) if len(sys.argv) < 6 else [int(sys.argv[5])]):
         root.rotation_euler = (0, 0, math.radians(i * 10))
         s.render.filepath = os.path.join(OUT, f'p{i:02d}.png')
         bpy.ops.render.render(write_still=True)

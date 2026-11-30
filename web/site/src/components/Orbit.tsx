@@ -17,6 +17,8 @@ import AfiFace, { type AfiFaceApi } from '../cinema/AfiFace';
 const ICONS: LucideIcon[] = [FileJson, Radar, Workflow, Cpu, FileSpreadsheet, Webhook];
 const BASE = `${import.meta.env.BASE_URL}cinema/orbit/`;
 const STEPS = 36;
+// absolute, because a url() inside a custom property resolves against the stylesheet that uses it
+const SHEET = new URL(`${BASE}plaque.webp`, window.location.href).href;
 const PERIOD = 48; // seconds per turn
 
 export default function Orbit({ t }: { t: Copy }) {
@@ -102,7 +104,7 @@ export default function Orbit({ t }: { t: Copy }) {
           {sc.mvpItems.map((name, i) => {
             const Icon = ICONS[i] ?? Webhook;
             return (
-              <li key={name} className="orb__p" style={{ '--sheet': `url(${BASE}plaque.webp)` } as React.CSSProperties}>
+              <li key={name} className="orb__p" style={{ '--sheet': `url(${SHEET})` } as React.CSSProperties}>
                 <button type="button" aria-pressed={sel === i} aria-describedby="orb-desc"
                   onPointerEnter={() => setSel(i)} onPointerLeave={() => setSel(null)} onFocus={() => setSel(i)} onBlur={() => setSel(null)}>
                   <span className="orb__face2"><Icon size={22} strokeWidth={1.6} aria-hidden="true" /><span>{name}</span></span>
