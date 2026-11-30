@@ -24,5 +24,31 @@
     ]
    }
   ]
+ },
+ "evidence": {
+  "base": 2.0,
+  "n": 40,
+  "tracks": [
+   {
+    "aspect": 2.0,
+    "variants": [
+     {
+      "dir": "evidence/a200-h540",
+      "w": 1080,
+      "h": 540
+     },
+     {
+      "dir": "evidence/a200-h900",
+      "w": 1800,
+      "h": 900
+     },
+     {
+      "dir": "evidence/a200-h1440",
+      "w": 2880,
+      "h": 1440
+     }
+    ]
+   }
+  ]
  }
 }
