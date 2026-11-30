@@ -279,7 +279,7 @@ const en = {
     body: 'Aftory follows every installation of your release and shows the reason behind each state. It would rather show an unknown than a fake green.',
     primary: 'Download',
     secondary: 'Read the FAQ',
-    scene: 'The row of server racks from the start of the page, Afi on the first, every evidence light lit lime, seen from a slowly turning camera.',
+    scene: 'The release module of 4.2.1 with every socket filled by a lime evidence seal and its front edge lit, Afi behind it, seen from a slowly turning camera.',
   },
   footer: {
     tagline: 'Security doesn’t end at release.',
@@ -572,7 +572,7 @@ const pl: Copy = {
     body: 'Aftory śledzi każdą instalację Twojego wydania i przy każdym stanie pokazuje przyczynę. Woli pokazać „nieznane” niż fałszywą zieleń.',
     primary: 'Pobierz',
     secondary: 'Przeczytaj FAQ',
-    scene: 'Rząd szaf serwerowych z początku strony, Afi na pierwszej, wszystkie diody dowodu świecą limonkowo, widziane z powoli obracającej się kamery.',
+    scene: 'Moduł wydania 4.2.1 ze wszystkimi gniazdami wypełnionymi limonkowymi pieczęciami dowodu i podświetloną krawędzią, za nim Afi, widziane z powoli obracającej się kamery.',
   },
   footer: {
     tagline: 'Bezpieczeństwo nie kończy się na wydaniu.',
