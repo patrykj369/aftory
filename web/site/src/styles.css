@@ -526,21 +526,30 @@ input[type='range']::-moz-range-thumb { width: 18px; height: 18px; border-radius
 .j-stage { position: relative; }
 .j-copy { position: relative; z-index: 2; }
 .hero__title { font-size: clamp(44px, 6.2vw, 100px); line-height: 0.95; letter-spacing: -0.055em; font-weight: 820; }
-.hero__line { display: block; }
+/* The title is read in, line by line: a lime read head runs along each line and the text exists
+   only behind it (a clip, not a fade). The marked word is then filled like a highlighter. Only the
+   start state is in the keyframes (fill: backwards), so without animation everything simply shows. */
+.hero__line { --wipe: 1.05s cubic-bezier(0.65, 0, 0.15, 1); --at: calc(120ms + var(--li, 0) * 170ms); position: relative; display: block; width: fit-content; animation: lineWipe var(--wipe) var(--at) backwards; }
+.hero__line::after { content: ''; position: absolute; top: 0.08em; bottom: 0.02em; left: 100%; width: 3px; border-radius: 2px; background: var(--accent); opacity: 0; animation: lineHead var(--wipe) var(--at) backwards; pointer-events: none; }
+@keyframes lineWipe { from { clip-path: inset(-0.15em 100% -0.2em 0); } to { clip-path: inset(-0.15em 0 -0.2em 0); } }
+@keyframes lineHead { from { left: -3px; opacity: 1; } 88% { opacity: 1; } to { left: calc(100% - 3px); opacity: 0; } }
 .word { display: inline-block; overflow: hidden; vertical-align: top; padding-bottom: 0.1em; margin-bottom: -0.1em; margin-right: 0.22em; }
 .word:last-child { margin-right: 0; }
-.word > span { display: inline-block; animation: wordUp 0.9s var(--ease) both; }
-@keyframes wordUp { from { transform: translateY(104%); } }
-.word--mark { overflow: visible; }
-.word--mark > span { color: var(--on-accent); background: var(--accent); padding: 0 0.12em; margin: 0 -0.04em; border-radius: 0.1em; box-decoration-break: clone; }
-.hero__lead { margin-top: 26px; max-width: 46ch; color: var(--muted); font-size: clamp(17px, 1.35vw, 20px); line-height: 1.55; text-wrap: pretty; animation: fadeUp 0.8s var(--ease) 0.45s both; }
-.cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 32px; animation: fadeUp 0.8s var(--ease) 0.6s both; }
-.hero__status { display: flex; align-items: center; gap: 8px; margin-top: 26px; color: var(--muted); font-size: 14px; animation: fadeUp 0.8s var(--ease) 0.75s both; }
-@keyframes fadeUp { from { opacity: 0; transform: translateY(14px); } }
+.word > span { display: inline-block; }
+.word--mark > span { color: var(--on-accent); background: linear-gradient(var(--accent), var(--accent)) no-repeat 0 0 / 100% 100%; padding: 0 0.12em; border-radius: 0.1em; box-decoration-break: clone; animation: markFill 0.6s cubic-bezier(0.65, 0, 0.15, 1) calc(var(--at) + 0.95s) backwards; }
+@keyframes markFill { from { background-size: 0% 100%; color: var(--text); } 55% { color: var(--text); } }
+/* lead, buttons and status rise out of a slot */
+.hero__lead, .cta, .hero__status { animation: slotUp 0.9s cubic-bezier(0.2, 0.7, 0, 1) var(--slot, 0.6s) backwards; }
+@keyframes slotUp { from { clip-path: inset(100% 0 -10% 0); transform: translateY(0.9em); } }
+.hero__lead { --slot: 0.62s; margin-top: 26px; max-width: 46ch; color: var(--muted); font-size: clamp(17px, 1.35vw, 20px); line-height: 1.55; text-wrap: pretty; }
+.cta { --slot: 0.78s; display: flex; flex-wrap: wrap; gap: 12px; margin-top: 32px; }
+.hero__status { --slot: 0.92s; display: flex; align-items: center; gap: 8px; margin-top: 26px; color: var(--muted); font-size: 14px; }
 
 .j-scene { position: relative; aspect-ratio: 1040 / 700; }
+.j-cam { position: absolute; inset: 0; }
 .j-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .j-over { position: absolute; inset: 0; pointer-events: none; }
+.s-stamps { position: absolute; inset: 0; }
 .plate { fill: url(#plateG); stroke: rgba(209,238,145,0.22); stroke-width: 1; stroke-dasharray: 3 6; }
 .plate__lbl { font: 600 12px var(--mono); fill: rgba(209,238,145,0.6); letter-spacing: 0.06em; text-transform: uppercase; }
 .branch { fill: none; stroke: var(--accent); stroke-width: 1.6; stroke-linecap: round; }
@@ -548,6 +557,42 @@ input[type='range']::-moz-range-thumb { width: 18px; height: 18px; border-radius
 .branch--back { stroke: var(--verified); stroke-dasharray: 2 6; opacity: 0; }
 .beam { fill: none; stroke: var(--info); stroke-width: 1.6; stroke-linecap: round; opacity: 0; }
 .pkt { fill: var(--accent); stroke: var(--ink); stroke-width: 1.5; opacity: 0; }
+.pkt--dl { opacity: 1; }
+.pkg { fill: var(--accent); stroke: var(--ink); stroke-width: 1.5; } .pkg__l { fill: none; stroke: var(--ink); stroke-width: 1.4; }
+.s-pkg, .x-card, .s-chg, .s-pkt2 { opacity: 0; }
+/* proof cards: a runtime manifest (green band) or a change record (red band) */
+.card__b { fill: #f2f4ed; stroke: var(--ink); stroke-width: 1.5; } .card__l { fill: none; stroke: #5c6652; stroke-width: 1.6; stroke-linecap: round; }
+.card--ok .card__h { fill: var(--verified); } .card--chg .card__h { fill: var(--affected); }
+/* exploded view */
+.x-rt { opacity: 0; }
+.rt .blk__top { fill: rgba(209,238,145,0.34); } .rt .blk__l { fill: rgba(209,238,145,0.22); } .rt .blk__r { fill: rgba(209,238,145,0.14); }
+.rt polygon { stroke: rgba(209,238,145,0.7); }
+.x-call path { fill: none; stroke: rgba(242,244,237,0.38); stroke-width: 1; stroke-dasharray: 0 1; }
+.x-call text { font: 600 12px var(--mono); fill: var(--muted); text-anchor: end; opacity: 0; }
+.x-call-0 text { fill: var(--text); } .x-call-1 text { fill: var(--accent); }
+/* proofs filed on the release */
+.j-proof { opacity: 0; }
+/* freshness ring */
+.s-ttl { transform: scale(0); }
+.ttl__track { fill: rgba(13,14,12,0.86); stroke: var(--review); stroke-width: 3; stroke-dasharray: 2 4; opacity: 0.3; }
+.ttl__run { fill: none; stroke: var(--verified); stroke-width: 3.5; stroke-linecap: round; }
+.ttl__n { font: 700 13px var(--mono); fill: var(--text); text-anchor: middle; }
+.ttl__k { font: 600 11px var(--mono); fill: var(--muted); text-anchor: middle; letter-spacing: 0.04em; text-transform: uppercase; }
+/* the comparison: the claim as a wireframe, the evidence as the solid scene */
+.c-pub { opacity: 0; }
+.c-w { fill: none; stroke: var(--accent); stroke-width: 1.3; stroke-linejoin: round; }
+.c-w--slab { stroke-width: 1.6; }
+.c-w--plate { stroke: rgba(209,238,145,0.4); }
+.c-lbl { font: 700 13px var(--mono); fill: var(--accent); opacity: 0; }
+.pill__b { fill: rgba(13,14,12,0.9); stroke: var(--accent); stroke-width: 1; } .pill__t { font: 600 11.5px var(--mono); fill: var(--accent); text-anchor: middle; }
+.c-stamp .pill__in { transform: scale(0); }
+.c-h__in { transform: translateY(150px); }
+.c-h text { text-anchor: middle; }
+.c-h__k { font: 600 14px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; fill: var(--muted); }
+.c-h__n { font: 800 78px var(--font); letter-spacing: -0.05em; }
+.c-h--pub .c-h__n { fill: none; stroke: var(--accent); stroke-width: 1.6; }
+.c-h--conf .c-h__n { fill: var(--text); }
+.c-h__s { font: 500 17px var(--font); fill: #d6dccf; }
 .rcpt { opacity: 0; } .rcpt rect { fill: #f2f4ed; stroke: var(--ink); stroke-width: 1.5; } .rcpt path { stroke: #5c6652; stroke-width: 1.4; fill: none; }
 .h-old-0, .h-old-1 { opacity: 0; }
 .q__c { fill: rgba(176,184,196,0.14); stroke: var(--unknown); stroke-width: 1.4; } .q__t { fill: var(--unknown); font: 700 18px var(--font); text-anchor: middle; }
@@ -560,7 +605,6 @@ input[type='range']::-moz-range-thumb { width: 18px; height: 18px; border-radius
 .rail__note { font: 500 11px var(--mono); fill: var(--review); text-anchor: middle; }
 .portal { fill: rgba(242,244,237,0.05); stroke: rgba(242,244,237,0.22); }
 .portal__t { font: 600 12px var(--mono); fill: var(--muted); text-anchor: middle; }
-.s-dl-dot { fill: var(--unknown); }
 .roll__c { fill: rgba(255,170,163,0.16); stroke: var(--affected); stroke-width: 1.6; } .roll__p { fill: none; stroke: var(--affected); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .gap { fill: none; stroke: var(--review); stroke-width: 1.6; stroke-dasharray: 6 6; opacity: 0; }
 /* installation hosts (Install.tsx) */
@@ -578,16 +622,16 @@ input[type='range']::-moz-range-thumb { width: 18px; height: 18px; border-radius
 
 .j-cap { display: none; }
 /* "See how it works" lands where Day 0 is fully on screen (unit 20 of 100 over 460vh, plus the header padding). */
-.j-anchor { position: absolute; left: 0; top: calc(92vh + 84px); }
+.j-anchor { position: absolute; left: 0; top: calc(90vh + 84px); }
 
 /* Compact (phones, short screens) and reduced motion: hero only, the timeline is the Days list. */
 .journey { padding: 112px var(--gutter) 40px; }
 .j-stage { max-width: 1360px; margin: 0 auto; display: grid; gap: 24px; }
-.s-layer, .j-rail, [class*='s-stamp-'], .gaplbl { display: none; }
+.s-layer, .j-rail, [class*='s-stamp-'], .gaplbl, .c-pub, .c-h--conf, .j-proofs { display: none; }
 .j-anchor { top: auto; bottom: 0; }
 
 @media (min-width: 900px) and (min-height: 560px) and (prefers-reduced-motion: no-preference) {
-  .journey { height: 560vh; padding: 0; }
+  .journey { height: 660vh; padding: 0; }
   /* One measured layout for every size: the copy column starts where the header's logo
      does, and the scene gets what is left on the right (it may reach under the empty left
      fifth of its own drawing, never under the text), capped by the window height. */
@@ -608,11 +652,11 @@ input[type='range']::-moz-range-thumb { width: 18px; height: 18px; border-radius
   .h-chip { translate: -30% 0; }
   .j-rail { opacity: 0; }
   .j-rail, [class*='s-stamp-'], .gaplbl { display: revert; }
-  .j-rail { display: inline; }
+  .j-rail, .c-pub, .c-h--conf, .j-proofs { display: inline; }
   .stamp { display: flex; }
   .j-cap { display: flex; position: absolute; left: var(--cl); top: 0; bottom: 0; width: min(28vw, 400px); flex-direction: column; justify-content: center; gap: clamp(18px, 3.4vh, 28px); padding-top: 64px; opacity: 0; }
   /* all five steps share one grid cell, so the block is as tall as the longest step and the ledger never runs into it */
-  .j-steps { display: grid; }
+  .j-steps { display: grid; clip-path: inset(-12px -60px -12px -12px); }
   .j-step { grid-area: 1 / 1; opacity: 0; }
   .j-step h3 { font-size: clamp(24px, min(2.4vw, 4.4vh), 36px); line-height: 1.08; letter-spacing: -0.035em; margin-top: 6px; }
   .j-step p:not(.j-day) { color: var(--muted); margin-top: clamp(8px, 1.8vh, 14px); font-size: clamp(15px, 2.2vh, 16.5px); }

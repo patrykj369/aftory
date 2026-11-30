@@ -88,13 +88,13 @@ export default function App() {
           <>
             <h1 id="hero-title" className="hero__title" key={lang} aria-label={t.hero.title.join(' ')}>
               {t.hero.title.map((line, li) => (
-                <span className="hero__line" key={li}>
+                <span className="hero__line" key={li} style={{ '--li': li } as React.CSSProperties}>
                   {line.split(' ').map((w, wi, all) => {
                     const i = wordIndex++;
                     const last = li === t.hero.title.length - 1 && wi === all.length - 1;
                     return (
                       <span className={`word${last ? ' word--mark' : ''}`} key={i}>
-                        <span style={{ animationDelay: `${60 + i * 60}ms` }}>{w}</span>
+                        <span>{w}</span>
                       </span>
                     );
                   })}

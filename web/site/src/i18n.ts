@@ -203,6 +203,11 @@ const en = {
     later: '+31 days',
     gap: 'evidence gap',
     ledger: 'Evidence log',
+    parts: ['app 4.2.1', 'runtime', 'host'],
+    ttl: 'since proof',
+    claim: 'fixed',
+    pub: ['Published fix', '3/3', 'fixed, says the ticket'],
+    conf: ['Verified fix', '1/3', 'confirmed by runtime evidence'],
   },
   days: {
     title: 'Forty days in the life of a fix.',
@@ -469,6 +474,11 @@ const pl: Copy = {
     later: '+31 dni',
     gap: 'luka dowodowa',
     ledger: 'Dziennik dowodów',
+    parts: ['aplikacja 4.2.1', 'runtime', 'host'],
+    ttl: 'od dowodu',
+    claim: 'naprawione',
+    pub: ['Opublikowana poprawka', '3/3', 'naprawione według zgłoszenia'],
+    conf: ['Potwierdzona poprawka', '1/3', 'potwierdzona dowodem runtime'],
   },
   days: {
     title: 'Czterdzieści dni z życia poprawki.',
