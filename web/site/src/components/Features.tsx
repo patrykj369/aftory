@@ -21,6 +21,8 @@ import campaignData from '../cinema/campaign.json';
 
 const RULE_ICONS: Record<string, LucideIcon> = { read: Eye, keys: KeyRound, human: UserCheck };
 type St = 'fixed' | 'affected' | 'stale' | 'unknown' | 'pending';
+// the seals in the installed-base scene, socket by socket (render/feat_nodes.py STATES)
+const NODE_STATES: St[] = ['fixed', 'affected', 'stale', 'unknown'];
 
 function Chapter({ c }: { c: { tag: string; title: string; body: string } }) {
   return (
@@ -55,7 +57,10 @@ export default function Features({ t }: { t: Copy }) {
         <Chapter c={ch[1]!} />
       </Scene>
 
-      <Scene name="nodes" data={nodesData} side="tl" tall={230} aria={f.scenes[2]!} labels={[]} screens={[
+      <Scene name="nodes" data={nodesData} side="tl" tall={230} aria={f.scenes[2]!} labels={NODE_STATES.map((s, i) => ({
+        key: `n${i}`, className: `lbl-node lbl-node--top lbl-node--${s}`, from: 0.3 + i * 0.1,
+        node: <span className="lbl-node__n"><StatusIcon state={s} /><b>{t.days.stamp[s]}</b></span>,
+      }))} screens={[
         { key: 'A', ...TOPO_SIZE, node: <TopologyView t={t} /> },
         { key: 'M', ...MOD_SIZE, node: <ModuleLabel t={t} /> },
       ]}>

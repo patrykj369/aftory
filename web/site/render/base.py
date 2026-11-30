@@ -16,11 +16,36 @@ SAMPLES = int(sys.argv[5]) if len(sys.argv) > 5 else 16
 
 def setup(w=1600, h=800, floor='#090b0f', rough=0.55):
     s = lib.reset((int(w * SCALE), int(h * SCALE)), SAMPLES)
-    lib.rbox('floor', (80, 80, 1), (0, 0, -0.5), lib.anodized('floor', floor, rough), bevel=0)
+    # a satin floor: reflections stay soft pools of light, never blown-out hot spots
+    lib.rbox('floor', (80, 80, 1), (0, 0, -0.5), lib.anodized('floor', '#07090d', max(rough, 0.56)), bevel=0)
     return s
 
 
+_GRADED = []
+
+
+def grade():
+    """One lighting grade for every product scene (v14): the overhead key and top
+    lights are softer (no hot spots on the floor), and a thin cobalt rim from
+    behind draws the silhouettes, so dark objects read by their edges."""
+    if _GRADED:
+        return
+    _GRADED.append(True)
+    for o in bpy.data.objects:
+        if o.type != 'LIGHT':
+            continue
+        n = o.name.split('.')[0]
+        if n in ('key', 'top'):
+            o.data.energy *= 0.62
+        elif n == 'fill':
+            o.data.energy *= 1.6
+    # high and steep, so its reflection on the floor stays behind the set
+    rim = lib.area('cobalt_rim', (0, 12, 7.5), (0, 1.5, 0.9), (18, 0.4), 520, '#80b5ff')
+    rim.data.spread = 0.6
+
+
 def run(name, state, anchors):
+    grade()
     if MODE == 'still':
         state(ARG)
         lib.fix_shift()

@@ -26,6 +26,7 @@ import AfiFace, { type AfiFaceApi, type FaceName } from '../cinema/AfiFace';
 import { cover } from '../cinema/fit';
 import { useScrub } from '../cinema/useScrub';
 import { tracksFor } from '../cinema/tracks';
+import { onPointer } from '../cinema/director';
 import heroAnchors from '../cinema/hero-anchors.json';
 import { beats } from '../demo/story';
 import { StatusIcon } from './Status';
@@ -234,10 +235,12 @@ export default function Hero({ t, title }: { t: Copy; title: React.ReactNode }) 
       if (sec > 1.6 && !blinked) { f.blink(); blinked = true; }
       f.look(sec > 2.05 ? cellPx(frame) : null);
     };
-    const onMove = (e: PointerEvent) => {
+    // the shared pointer (director): Afi looks at it once the intro is over, in the hero only
+    let offP: (() => void) | null = null;
+    const onMove = (x: number, y: number) => {
       if (!done || !inHero()) return;
       const r = el.getBoundingClientRect();
-      f.look([e.clientX - r.left, e.clientY - r.top]);
+      f.look([((x + 1) / 2) * window.innerWidth - r.left, ((y + 1) / 2) * window.innerHeight - r.top]);
     };
     const settle = () => {
       done = true;
@@ -247,7 +250,7 @@ export default function Hero({ t, title }: { t: Copy; title: React.ReactNode }) 
       if (reduced) return;
       const next = () => { idle = window.setTimeout(() => { if (!document.hidden) f.blink(); next(); }, 2800 + Math.random() * 3600); };
       next();
-      window.addEventListener('pointermove', onMove, { passive: true });
+      offP = onPointer(onMove);
     };
     const finalStill = () => {
       const im = img.current;
@@ -266,7 +269,7 @@ export default function Hero({ t, title }: { t: Copy; title: React.ReactNode }) 
     ro.observe(el);
     const cleanup = () => {
       ro.disconnect(); done = true; cancelAnimationFrame(raf);
-      window.clearTimeout(idle); window.removeEventListener('pointermove', onMove);
+      window.clearTimeout(idle); offP?.();
     };
     if (reduced || saveData) { finalStill(); return cleanup; }
 

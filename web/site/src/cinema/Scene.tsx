@@ -8,7 +8,8 @@
 // when the stage is narrower than the frame, and centred vertically when it is
 // wider. A label that would still touch the copy is moved to its other side.
 // Compact screens and reduced motion show the key frame with labels in place.
-import { useMemo, useRef, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { onPointer } from './director';
 import { useScrub, type Track, type FrameInfo } from './useScrub';
 import { tracksFor } from './tracks';
 import AfiFace, { type AfiFaceApi } from './AfiFace';
@@ -87,6 +88,35 @@ export default function Scene({ id, name, data, tracks, labels, screens = [], st
     return Math.min(1, Math.max(0, (mid - ch / 2) / (fh - ch)));
   };
 
+  // the shared pointer: the whole set (picture and everything anchored to it) moves as one
+  // layer, a few px against the copy, so depth reads without bending a flat image. Afi
+  // follows the pointer only where the story gives it nothing to look at.
+  const look = useRef<[number, number] | null>(null);
+  useEffect(() => {
+    const st = stage.current, cp = copy.current, el = sec.current;
+    if (!st || !cp || !el) return;
+    let on = false, blink = 0;
+    const io = new IntersectionObserver(([e]) => { on = !!e?.isIntersecting; }, { rootMargin: '0px' });
+    io.observe(el);
+    const off = onPointer((x, y) => {
+      if (!on) return;
+      st.style.translate = `${(-x * 14).toFixed(2)}px ${(-y * 9).toFixed(2)}px`;
+      cp.style.translate = `${(x * 4).toFixed(2)}px ${(y * 3).toFixed(2)}px`;
+      if (afi && !afi.look && face.current) {
+        const r = st.getBoundingClientRect();
+        const p: [number, number] = [((x + 1) / 2) * window.innerWidth - r.left, ((y + 1) / 2) * window.innerHeight - r.top];
+        look.current = p;
+        face.current.look(p);
+      }
+    });
+    if (afi) {
+      const next = () => { blink = window.setTimeout(() => { if (on && !document.hidden) face.current?.blink(); next(); }, 2600 + Math.random() * 3800); };
+      next();
+    }
+    return () => { off(); io.disconnect(); window.clearTimeout(blink); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   useScrub({
     section: sec, stage, canvas: cv, n: data.n, still: key, tracks: ts, name, fx, fy,
     onFrame: ({ f, at, p, sw, sh, moved }: FrameInfo) => {
@@ -101,7 +131,7 @@ export default function Scene({ id, name, data, tracks, labels, screens = [], st
         face.current.place((f.face as number[][]).map((q) => at(q)), 1, 1);
         face.current.face('idle');
         const tgt = afi.look ? (f[afi.look] as number[] | undefined) : undefined;
-        face.current.look(tgt ? at(tgt) : null);
+        face.current.look(tgt ? at(tgt) : look.current);
       }
       screens.forEach((sc, k) => {
         const el = scr.current?.children[k] as HTMLElement | undefined;

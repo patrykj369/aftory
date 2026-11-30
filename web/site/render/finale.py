@@ -15,13 +15,17 @@ from mathutils import Vector
 
 s = base.setup(1600, 900, floor='#08090c', rough=0.46)
 MOD = modmod.module('mod', loc=(1.4, 0.2), rot=-6)
-SEALS = [modmod.seal(f'seal{i}', 'fixed') for i in range(4)]
+# Three installations proved the fix; the fourth has sent nothing yet. The finale
+# shows both: the module is not complete, and the gap stays visible (an empty
+# socket with a slow waiting light), never painted over as "all green".
+SEALS = [modmod.seal(f'seal{i}', 'fixed') for i in range(3)]
+GAP = 3
 a = afimod.build('afi', lib.satin('afi', '#80b5ff', 0.4))
 a.scale = (0.95, 0.95, 0.95)
 a.location = (0.9, 1.7, 0.0)
 a.rotation_euler = (0, 0, math.radians(-4))
 lib.area('key', (-1, -4, 9), (1.2, 0.2, 0.4), (3, 2), 700, '#eff3f9')
-lib.area('rim', (6, 8, 5), (1, 1, 2), (10, 0.6), 2400, '#c8d6ef')
+lib.area('rim', (6, 8, 5), (1, 1, 2), (10, 0.6), 1200, '#c8d6ef')
 lib.area('rimL', (-2, 5, 3), (1, 0.5, 0.6), (0.5, 3), 260, '#d8e0ef')
 lib.area('fill', (-2, -14, 5), (0, 0, 1.5), (10, 8), 60, '#ffffff')
 cam = lib.camera((0, -14, 3), (1.0, 0.0, 0.45), lens=50, fstop=4.0, focus=a)
@@ -37,13 +41,20 @@ def state(p):
     for i, sl in enumerate(SEALS):
         modmod.place_seal(sl, MOD, i, 1.0, Vector((0, 0, 5)))
         lib.set_emit(MOD['glows'][i], 3.0)
-    lib.set_emit(MOD['edge'], 2.2)
-    MOD['edge'].node_tree.nodes['Principled BSDF'].inputs['Emission Color'].default_value = lib.hexrgb('#4f8cff')
+    g = MOD['glows'][GAP]
+    g.node_tree.nodes['Principled BSDF'].inputs['Emission Color'].default_value = lib.hexrgb('#e3e9f4')
+    lib.set_emit(g, 0.5 + 0.35 * math.sin(p * math.pi * 6) ** 2)
+    # the front edge stays white: the release is not proven everywhere yet
+    lib.set_emit(MOD['edge'], 1.4)
+    MOD['edge'].node_tree.nodes['Principled BSDF'].inputs['Emission Color'].default_value = lib.hexrgb('#e3e9f4')
 
 
 def anchors():
     lib.bpy.context.view_layer.update()
-    return {'face': [lib.r4(v) for v in lib.project([a.matrix_world @ q for q in FACE])], 'M': modmod.label_quad(MOD)}
+    out = {'face': [lib.r4(v) for v in lib.project([a.matrix_world @ q for q in FACE])], 'M': modmod.label_quad(MOD)}
+    for i in range(4):
+        out[f's{i}'] = modmod.socket_point(MOD, i, 0.05)
+    return out
 
 
 base.run('finale', state, anchors)

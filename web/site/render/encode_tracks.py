@@ -17,6 +17,7 @@
 # (x' = 0.5 + (x - 0.5) * base / aspect, verified against Blender exports).
 import json
 import os
+import shutil
 import subprocess
 import sys
 
@@ -67,7 +68,7 @@ def main():
         mid = variants[len(variants) // 2] if variants else None
         if mid:
             key = os.path.join(SITE, 'public', 'cinema', mid['dir'], frames[-1][:-4] + '.webp')
-            subprocess.run(['cp', key, os.path.join(SITE, 'public', 'cinema', name, 'key.webp')], check=True)
+            shutil.copyfile(key, os.path.join(SITE, 'public', 'cinema', name, 'key.webp'))
     json.dump(man, open(man_path, 'w'), indent=1)
 
 
