@@ -28,6 +28,8 @@ Afi Peak to:
 
 Plik kanoniczny: `assets/afi.svg`.
 
+Kolor Afiego od 2026-11-30 (decyzja właściciela, PSCP-072): jasny kobalt `#80B5FF` na stronie i w renderach; oczy i miny w kolorze tła `#0B1220`. Sylwetka bez zmian.
+
 ## 3. Zasady wizualne
 
 ### Dozwolone
