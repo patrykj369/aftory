@@ -33,7 +33,8 @@ for s in $SCENES; do
       hero)  w=$([ "$A" = base ] && echo "960 1600 2560" || ([ "$A" = 2.39 ] && echo "2560 3440" || echo "5120"))
              hd=$([ "$A" = base ] && echo base || echo "a$tag")
              bash encode_hero.sh "$out" "$HERE/../public/cinema/hero/$hd" "$w"
-             [ "$A" = base ] && cp "$out/anchors.json" "$HERE/../src/cinema/hero-anchors.json" ;;
+             if [ "$A" = base ]; then cp "$out/anchors.json" "$HERE/../src/cinema/hero-anchors.json"; fi
+             "$PY" hero_tracks.py ;;
       orbit) ;;
       *)     "$PY" encode_tracks.py "$s" "$out" ;;
     esac

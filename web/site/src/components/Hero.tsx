@@ -28,12 +28,30 @@ import { useScrub } from '../cinema/useScrub';
 import { tracksFor } from '../cinema/tracks';
 import { onPointer } from '../cinema/director';
 import heroAnchors from '../cinema/hero-anchors.json';
+import heroTracks from '../cinema/hero-tracks.json';
 import { beats } from '../demo/story';
 import { StatusIcon } from './Status';
 import ConsoleView, { CON_W, CON_H, setConsole } from './ConsoleView';
 import { quadMatrix, type Pt } from '../cinema/quad';
 
 const FW = 1600, FH = 900;
+// The hero comes in framing tracks (16:9, 21:9, 32:9), each a few widths, all
+// rendered with the same vertical field of view: a wide track shows the 16:9
+// frame in its centre plus more of the set at the sides. The track nearest the
+// window's aspect is used; its anchors are the 16:9 ones moved in (x' = 0.5 +
+// (x - 0.5) * 16:9 / aspect). Widths are downscales only.
+type HTrack = { aspect: number; dir: string; widths: number[] };
+const HT = [...(heroTracks as HTrack[])].sort((a, b) => a.aspect - b.aspect);
+const BASE_A = FW / FH;
+const hTrack = (a: number) => HT.reduce((b, t) => (Math.abs(Math.log(t.aspect / a)) < Math.abs(Math.log(b.aspect / a)) ? t : b));
+const hWidth = (t: HTrack, px: number) => { const ws = [...t.widths].sort((x, y) => x - y); return ws.find((w) => w >= px * 0.98) ?? ws[ws.length - 1]!; };
+const hSet = (t: HTrack, kind: 'poster' | 'end', ext: string) => t.widths.map((w) => `${BASE}hero/${t.dir}/${kind}-${w}.${ext} ${w}w`).join(', ');
+// media query bounds between neighbouring tracks (geometric mean of their aspects)
+const hMedia = (i: number) => {
+  const lo = i > 0 ? Math.sqrt(HT[i - 1]!.aspect * HT[i]!.aspect) : 0, hi = i < HT.length - 1 ? Math.sqrt(HT[i]!.aspect * HT[i + 1]!.aspect) : 0;
+  return [lo ? `(min-aspect-ratio: ${Math.round(lo * 1000)}/1000)` : '', hi ? `(max-aspect-ratio: ${Math.round(hi * 1000) - 1}/1000)` : ''].filter(Boolean).join(' and ') || undefined;
+};
+const B0 = HT.find((t) => Math.abs(t.aspect - BASE_A) < 0.02) ?? HT[0]!;
 const BASE = `${import.meta.env.BASE_URL}cinema/`;
 type HFrame = { face: number[][]; cell: number[] };
 const HF = (heroAnchors as { fps: number; frames: HFrame[] }).frames;
@@ -211,14 +229,18 @@ export default function Hero({ t, title }: { t: Copy; title: React.ReactNode }) 
     const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;
     let frame = 0, raf = 0, idle = 0, blinked = false, done = false;
     // keep video, image and overlay on one crop; the overlay works in stage px
-    let sw = 1, sh = 1, crop = cover(FW, FH, 1, 1);
-    const atH = (q: readonly number[]): [number, number] => [((q[0]! * FW - crop.x) / crop.w) * sw, ((q[1]! * FH - crop.y) / crop.h) * sh];
+    let sw = 1, sh = 1, crop = cover(FW, FH, 1, 1), tr = B0, fw = FW;
+    const atH = (q: readonly number[]): [number, number] => {
+      const x = 0.5 + (q[0]! - 0.5) * (BASE_A / tr.aspect);
+      return [((x * fw - crop.x) / crop.w) * sw, ((q[1]! * FH - crop.y) / crop.h) * sh];
+    };
     const cellPx = (i: number) => atH(HF[i]!.cell);
     const layout = () => {
       const r = el.getBoundingClientRect();
       sw = r.width || 1; sh = r.height || 1;
-      const fx = heroFx(sw, sh), fy = heroFy(sw, sh);
-      crop = cover(FW, FH, sw, sh, fx, fy);
+      tr = hTrack(sw / sh); fw = FH * tr.aspect;
+      const fx = heroFx(sw, sh), fy = heroFy(sw, sh, fw, FH);
+      crop = cover(fw, FH, sw, sh, fx, fy);
       s.setAttribute('viewBox', `0 0 ${sw.toFixed(1)} ${sh.toFixed(1)}`);
       el.style.setProperty('--fx', `${fx * 100}%`);
       el.style.setProperty('--fy', `${fy * 100}%`);
@@ -255,10 +277,10 @@ export default function Hero({ t, title }: { t: Copy; title: React.ReactNode }) 
     const finalStill = () => {
       const im = img.current;
       im?.parentElement?.querySelectorAll('source').forEach((so) => {
-        so.srcset = so.type === 'image/avif' ? `${BASE}hero/end.avif` : `${BASE}hero/end.webp`;
-        so.removeAttribute('sizes');
+        const t = HT[Number(so.dataset.track)] ?? B0;
+        so.srcset = hSet(t, 'end', so.type === 'image/avif' ? 'avif' : 'webp');
       });
-      if (im) { im.removeAttribute('sizes'); im.srcset = `${BASE}hero/end.webp`; }
+      if (im) im.srcset = hSet(B0, 'end', 'webp');
       settle();
     };
 
@@ -290,9 +312,10 @@ export default function Hero({ t, title }: { t: Copy; title: React.ReactNode }) 
     let started = 0;
     const start = () => {
       if (!inHero()) { finalStill(); return; }
-      const small = window.matchMedia('(max-width: 899.98px)').matches;
       const canAv1 = v.canPlayType('video/webm; codecs="av01.0.05M.08"') === 'probably';
-      v.src = `${BASE}hero/intro${small ? '-960' : ''}.${canAv1 ? 'webm' : 'mp4'}`;
+      // the width that covers the stage at the screen's density (at most 2x), from the current track
+      const need = Math.max(sw, sh * tr.aspect) * Math.min(window.devicePixelRatio || 1, 2);
+      v.src = `${BASE}hero/${tr.dir}/intro-${hWidth(tr, need)}.${canAv1 ? 'webm' : 'mp4'}`;
       v.play().catch(finalStill);
     };
     if (document.readyState === 'complete') started = window.setTimeout(start, 60);
@@ -305,10 +328,13 @@ export default function Hero({ t, title }: { t: Copy; title: React.ReactNode }) 
       <div className="cine__pin">
         <div className="hero3__stage" ref={stage} role="img" aria-label={t.hero.sceneLabel}>
           <picture>
-            <source media="(prefers-reduced-motion: reduce)" srcSet={`${BASE}hero/end.avif`} type="image/avif" />
-            <source media="(prefers-reduced-motion: reduce)" srcSet={`${BASE}hero/end.webp`} type="image/webp" />
-            <source srcSet={`${BASE}hero/poster-960.avif 960w, ${BASE}hero/poster.avif 1600w`} sizes="(max-width: 899.98px) 160vw, 100vw" type="image/avif" />
-            <img ref={img} src={`${BASE}hero/poster.webp`} srcSet={`${BASE}hero/poster-960.webp 960w, ${BASE}hero/poster.webp 1600w`} sizes="(max-width: 899.98px) 160vw, 100vw" alt="" width={FW} height={FH} fetchPriority="high" />
+            <source media="(prefers-reduced-motion: reduce)" srcSet={hSet(B0, 'end', 'avif')} sizes="(max-width: 899.98px) 160vw, 100vw" type="image/avif" />
+            <source media="(prefers-reduced-motion: reduce)" srcSet={hSet(B0, 'end', 'webp')} sizes="(max-width: 899.98px) 160vw, 100vw" type="image/webp" />
+            {HT.map((t, i) => (['avif', 'webp'] as const).map((ext) => (
+              <source key={`${t.dir}-${ext}`} data-track={i} media={hMedia(i)} srcSet={hSet(t, 'poster', ext)}
+                sizes={t === B0 ? '(max-width: 899.98px) 160vw, 100vw' : '100vw'} type={`image/${ext}`} />
+            )))}
+            <img ref={img} src={`${BASE}hero/${B0.dir}/poster-${hWidth(B0, 1600)}.webp`} srcSet={hSet(B0, 'poster', 'webp')} sizes="(max-width: 899.98px) 160vw, 100vw" alt="" width={FW} height={FH} fetchPriority="high" />
           </picture>
           <video ref={video} muted playsInline preload="none" aria-hidden="true" tabIndex={-1} disablePictureInPicture />
           <canvas ref={cv} className="cine__cv" aria-hidden="true" />
