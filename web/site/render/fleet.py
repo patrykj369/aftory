@@ -30,12 +30,13 @@ lib.area('rim', (0, 8, 4), (0, 0, 1), (18, 0.6), 2600, '#dbe6de')
 lib.area('fill', (0, -14, 3), (0, 0, 1), (12, 6), 70, '#ffffff')
 lib.area('dc_rim', (-5.0, 5.0, 4), (-5.0, 1.6, 1.5), (6, 0.5), 1200, '#d7e4da')
 cam = lib.camera((0, -10, 2), (0, 0, 1.1), lens=40, fstop=4.0, focus=None)
+cam.data.shift_x = -0.2  # the set sits right; the section title reads on the left
 
 
 def state(p):
     c = lib.ease(p)
     t = Vector((lib.mix(-3.6, 2.4, c), lib.mix(1.2, 0.6, c), lib.mix(2.0, 1.2, c)))
-    cam.location = lib.orbit(t, lib.mix(13.5, 12.5, c), lib.mix(12, 10, c), lib.mix(-14, 10, c))
+    cam.location = lib.orbit(t, lib.mix(15.5, 14.5, c), lib.mix(12, 10, c), lib.mix(-14, 10, c))
     lib.look_at(cam, t)
     cam.data.dof.focus_distance = (cam.location - t).length
     lib.set_emit(M['led'], 1.2)

@@ -53,6 +53,13 @@ const stateAt = (p: number, i: number) => {
   beats.forEach((b, k) => { if (p >= SWITCH[k]![i]!) { st = b.nodes[i]!; ver = b.versions[i]!; } });
   return { st, ver };
 };
+// Installation labels only where their installation is in view: none on the
+// console close-ups (the console shows the states), one in each close-up.
+const CLOSE: [number, number, string | null][] = [[0.25, 0.35, null], [0.51, 0.565, 'cloud'], [0.61, 0.69, null], [0.69, 0.8, 'server'], [0.825, 0.9, 'ws']];
+const labelOn = (p: number, k: string) => {
+  const c = CLOSE.find(([a, b]) => p >= a && p < b);
+  return !c || c[2] === k;
+};
 // Afi: what to look at and which face, by time in the story (events only)
 const afiAt = (p: number): [FaceName, string | null] => {
   if (p < 0.2) return ['idle', null];
@@ -128,7 +135,7 @@ export default function Hero({ t, title }: { t: Copy; title: React.ReactNode }) 
         if (!node) return;
         const [x, y] = at(fr[k] as number[]);
         node.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
-        node.classList.toggle('is-on', show);
+        node.classList.toggle('is-on', show && labelOn(p, k));
         const { st, ver } = stateAt(p, n);
         if (node.dataset.st !== st) {
           node.dataset.st = st;

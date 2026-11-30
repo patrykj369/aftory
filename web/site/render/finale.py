@@ -26,6 +26,7 @@ lib.area('rim', (6, 8, 5), (1, 1, 2), (10, 0.6), 2400, '#cfe8d6')
 lib.area('rimL', (-4, 4, 4), (0, 0, 1.6), (0.5, 6), 900, '#dfe8e2')
 lib.area('fill', (-2, -14, 5), (0, 0, 1.5), (10, 8), 60, '#ffffff')
 cam = lib.camera((0, -14, 3), (1.4, 1.2, 2.2), lens=50, fstop=4.0, focus=a)
+cam.data.shift_x = -0.16  # the row sits right; the closing copy reads on the left
 FACE = afimod.face_anchor_local()
 T = Vector((2.3, 0.0, 1.5))
 

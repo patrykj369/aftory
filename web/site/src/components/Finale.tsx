@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Finale: the closed Evidence Core with Afi on top as the last calm frame
-// (render/finale.py). It turns through a small angle as the page reaches the
-// end, a rim light draws its edges and the set fades into the page. Afi's face
+// Finale: the hero's row of server racks with Afi on the first, as the last
+// calm frame (render/finale.py). The camera turns through a small angle as
+// the page reaches the end and the set fades into the page. Afi's face
 // is live and looks at the reader. Then the message and the download.
 import { Download } from 'lucide-react';
 import type { Copy } from '../i18n';
