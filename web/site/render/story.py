@@ -48,18 +48,18 @@ CON = panels.panel('console', w=5.0, h=2.9, t=0.16)
 CON.location = (-4.4, 6.4, 0.0)
 CON.rotation_euler = (math.radians(-4), 0, math.radians(12))
 # routes (floor x, y); the hero already has IN (origin -> rack) and OUT (rack -> cloud)
-white_m = lib.emissive('path_dist', '#e9efe9', 0.0)
+white_m = lib.emissive('path_dist', '#e4eaf4', 0.0)
 R_WS = [(-3.2, -1.6), (-4.05, -0.9), (-4.05, 0.05)]
 R_CON = [(0.8, 0.75), (0.8, 3.6), (-4.1, 5.6)]
 R_DC = [(5.6, -1.0), (7.6, 1.0), (7.6, 3.9), (5.8, 3.9)]
 P_DC = infra.groove_path('pdc', R_DC)
-P_WS = infra.groove_path('pws', R_WS, mat=lib.emissive('path_ws', '#e9efe9', 0.0))
-P_CON = infra.groove_path('pcon', R_CON, mat=lib.emissive('path_con', '#D1EE91', 0.0))
+P_WS = infra.groove_path('pws', R_WS, mat=lib.emissive('path_ws', '#e4eaf4', 0.0))
+P_CON = infra.groove_path('pcon', R_CON, mat=lib.emissive('path_con', '#80b5ff', 0.0))
 R_IN = [(-9.0, -4.2), (-3.2, -1.6), (-1.0, -1.0), (5.6, -1.0)]
 NEW = [o for o in bpy.data.objects if o.name.startswith(('ws_', 'console', 'pws_', 'pcon_', 'dc', 'pdc_'))]
 
-pulse_w = lib.emissive('pulse_w', '#f2f5f0', 9.0)
-pulse_l = lib.emissive('pulse_l', '#D1EE91', 9.0)
+pulse_w = lib.emissive('pulse_w', '#edf1f8', 9.0)
+pulse_l = lib.emissive('pulse_l', '#80b5ff', 9.0)
 
 
 def pulse(name, mat):
@@ -113,13 +113,13 @@ def place_pulse(o, pts, x):
 
 
 # ---------------------------------------------------------------- lights for the wider set
-SETL = [lib.area('set_key', (-4, -6, 16), (-1, 3, 0), (20, 14), 800, '#f2f4f0'),
-        lib.area('set_rim', (-2, 14, 6), (-1, 3, 1), (22, 0.8), 2600, '#d7e4da'),
-        lib.area('con_key', (-8, 2, 5), (-4.4, 6.4, 1.5), (3, 2), 260, '#eef2ee')]
+SETL = [lib.area('set_key', (-4, -6, 16), (-1, 3, 0), (20, 14), 800, '#edf1f7'),
+        lib.area('set_rim', (-2, 14, 6), (-1, 3, 1), (22, 0.8), 2600, '#cfdaec'),
+        lib.area('con_key', (-8, 2, 5), (-4.4, 6.4, 1.5), (3, 2), 260, '#eaeef6')]
 SET_E = [o.data.energy for o in SETL]
 warm = lib.area('warm', (3.0, -4.0, 3.5), (2.3, 0, 1.4), (4, 3), 0, '#f2c493')
 HERO_L = [bpy.data.objects[n] for n in ('kick', 'rim', 'fill', 'rimL')]
-dc_rim = lib.area('dc_rim', (5.8, 8.5, 4), (5.8, 4.8, 1.5), (7, 0.5), 0, '#d7e4da')
+dc_rim = lib.area('dc_rim', (5.8, 8.5, 4), (5.8, 4.8, 1.5), (7, 0.5), 0, '#cfdaec')
 HERO_E = [o.data.energy for o in HERO_L]
 
 # ---------------------------------------------------------------- states (mirror of src/demo/story.ts)
@@ -127,7 +127,7 @@ KEYS = ('cloud', 'server', 'ws')
 BEATS = [('unknown',) * 3, ('pending',) * 3, ('fixed',) * 3, ('fixed', 'affected', 'fixed'), ('fixed', 'affected', 'stale')]
 # when each beat becomes true in the picture (same table as Hero.tsx SWITCH)
 SWITCH = [[0.22, 0.22, 0.22], [0.47, 0.48, 0.49], [0.64, 0.652, 0.664], [0.79, 0.79, 0.79], [0.88, 0.88, 0.88]]
-COL = {'pending': ('#e9efe9', 1.6), 'fixed': ('#b8e35f', 2.6), 'affected': ('#e8a25a', 2.6), 'stale': ('#8c8f86', 1.0), 'unknown': ('#000000', 0.0)}
+COL = {'pending': ('#e4eaf4', 1.6), 'fixed': ('#4f8cff', 2.6), 'affected': ('#eef3fb', 2.6), 'stale': ('#7d8ca6', 1.0), 'unknown': ('#000000', 0.0)}
 
 
 def state_at(p, i):
@@ -141,7 +141,7 @@ def state_at(p, i):
 def set_status(mat, st, mixin=1.0):
     c, e = COL[st]
     b = mat.node_tree.nodes['Principled BSDF']
-    b.inputs['Emission Color'].default_value = lib.hexrgb(c if st != 'unknown' else '#D1EE91')
+    b.inputs['Emission Color'].default_value = lib.hexrgb(c if st != 'unknown' else '#80b5ff')
     b.inputs['Emission Strength'].default_value = e * mixin
 
 
@@ -208,7 +208,7 @@ def state(p):
         place_pulse(DIST[k], ROUTE_DIST[k], x)
     lit_d = lib.ease(lib.seg(p, 0.38, 0.49)) * (1 - lib.ease(lib.seg(p, 0.56, 0.62)))
     ev = lib.ease(lib.seg(p, 0.60, 0.665))
-    col = '#e9efe9' if p < 0.56 else '#b8e35f'
+    col = '#e4eaf4' if p < 0.56 else '#4f8cff'
     for mn in ('path', 'path_ws'):
         mt = M['path'] if mn == 'path' else bpy.data.materials['path_ws']
         mt.node_tree.nodes['Principled BSDF'].inputs['Emission Color'].default_value = lib.hexrgb(col)

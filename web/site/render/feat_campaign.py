@@ -16,7 +16,7 @@ import module as modmod
 import panels
 from mathutils import Vector
 
-s = base.setup(floor='#0b0d0b', rough=0.42)
+s = base.setup(floor='#090b0f', rough=0.42)
 P = panels.panel('A', w=2.6, h=3.2)
 P.location, P.rotation_euler = (0.6, 1.2, 0.0), (math.radians(-4), 0, math.radians(-8))
 INST = []
@@ -27,10 +27,10 @@ for i, (x, y, r) in enumerate(((-3.1, -0.7, 24), (-2.5, 2.2, 12), (3.3, 2.2, -12
 SEALS = [modmod.seal(f'cs{i}', 'fixed') for i in range(3)]
 FROM = Vector((0.6, -6.0, 5.0))
 
-lib.area('key', (-6, -6, 8), (0, 0, 1), (5, 3), 1100, '#f2f4f0')
-lib.area('rim', (2, 7, 4), (0, 0, 1), (14, 0.6), 2200, '#dbe6de')
+lib.area('key', (-6, -6, 8), (0, 0, 1), (5, 3), 1100, '#edf1f7')
+lib.area('rim', (2, 7, 4), (0, 0, 1), (14, 0.6), 2200, '#d3ddee')
 lib.area('fill', (0, -12, 3), (0, 0, 1), (10, 6), 70, '#ffffff')
-lib.area('kick', (7, -2, 1.0), (0, 0, 1), (0.3, 4), 260, '#e8efe9')
+lib.area('kick', (7, -2, 1.0), (0, 0, 1), (0.3, 4), 260, '#e3e9f4')
 cam = lib.camera((0, -10, 2), (0, 0, 1.1), lens=40, fstop=3.5, focus=None)
 cam.data.shift_x = -0.14
 
@@ -49,7 +49,7 @@ def state(p):
             lib.set_emit(m['edge'], 0.8)
         else:  # nothing arrives: the socket waits, a faint white pulse
             g = m['glows'][0]
-            g.node_tree.nodes['Principled BSDF'].inputs['Emission Color'].default_value = lib.hexrgb('#e9efe9')
+            g.node_tree.nodes['Principled BSDF'].inputs['Emission Color'].default_value = lib.hexrgb('#e4eaf4')
             lib.set_emit(g, 0.6 * (0.5 + 0.5 * math.sin(p * math.pi * 10)) * lib.seg(p, 0.5, 0.6))
             lib.set_emit(m['edge'], 0.4)
 

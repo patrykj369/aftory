@@ -13,17 +13,17 @@ M = {}
 
 def mats():
     if not M:
-        M['shell'] = lib.anodized('rk_shell', '#161a17', 0.36)
-        M['bezel'] = lib.brushed('rk_bezel', '#59615a', 0.3, 0.8)
-        M['slot'] = lib.matte('rk_slot', '#030403', 0.7, 0.1)
-        M['bay'] = lib.anodized('rk_bay', '#222723', 0.3)
-        M['led'] = lib.emissive('rk_led', '#e8efe9', 0.0)
-        M['ok'] = lib.emissive('rk_ok', '#D1EE91', 0.0)
-        M['deck'] = lib.anodized('cl_deck', '#1a1e1b', 0.32)
-        M['blade'] = lib.brushed('cl_blade', '#323833', 0.26, 0.7)
-        M['under'] = lib.emissive('cl_under', '#e9efe9', 0.0)
-        M['path'] = lib.emissive('path', '#b8e35f', 0.0)
-        M['groove'] = lib.matte('groove', '#050605', 0.6, 0.2)
+        M['shell'] = lib.anodized('rk_shell', '#13171d', 0.36)
+        M['bezel'] = lib.brushed('rk_bezel', '#525a68', 0.3, 0.8)
+        M['slot'] = lib.matte('rk_slot', '#030304', 0.7, 0.1)
+        M['bay'] = lib.anodized('rk_bay', '#1c222d', 0.3)
+        M['led'] = lib.emissive('rk_led', '#e3e9f4', 0.0)
+        M['ok'] = lib.emissive('rk_ok', '#80b5ff', 0.0)
+        M['deck'] = lib.anodized('cl_deck', '#161a22', 0.32)
+        M['blade'] = lib.brushed('cl_blade', '#2f333b', 0.26, 0.7)
+        M['under'] = lib.emissive('cl_under', '#e4eaf4', 0.0)
+        M['path'] = lib.emissive('path', '#4f8cff', 0.0)
+        M['groove'] = lib.matte('groove', '#040507', 0.6, 0.2)
     return M
 
 
@@ -50,7 +50,7 @@ def rack(name, units=7, w=1.5, d=1.1, uh=0.34, base=(0, 0)):
         for k in range(3):
             lib.rbox(f'{name}_b{u}_{k}', (0.17, 0.02, uh * 0.5), (x0 + 0.02 + k * 0.2, yf - 0.03, z), m['bay'], bevel=0.006, segs=1)
         leds.append(lib.rbox(f'{name}_l{u}', (0.1, 0.02, 0.022), (x0 + w / 2 - 0.2, yf - 0.035, z + 0.05), m['led'], bevel=0.004, segs=1))
-        ok_m = lib.emissive(f'{name}_ok{u}', '#b8e35f', 0.0)
+        ok_m = lib.emissive(f'{name}_ok{u}', '#4f8cff', 0.0)
         oks.append((lib.rbox(f'{name}_k{u}', (0.1, 0.02, 0.022), (x0 + w / 2 - 0.2, yf - 0.035, z - 0.04), ok_m, bevel=0.004, segs=1), ok_m))
     return {'top': h, 'leds': leds, 'oks': oks, 'front_y': yf, 'x': x0, 'y': y0}
 
@@ -79,11 +79,11 @@ def workstation(name, base=(0, 0)):
         lib.rbox(f'{name}_leg{sx}', (0.06, 0.9, 0.9), (x0 + sx * 1.0, y0, 0.45), m['shell'], bevel=0.015, segs=2)
     lib.rbox(name + '_top', (2.3, 1.0, 0.06), (x0, y0, 0.93), m['bezel'], bevel=0.02, segs=2)
     lib.rbox(name + '_mon', (1.3, 0.06, 0.78), (x0 - 0.15, y0 + 0.2, 1.48), m['shell'], bevel=0.025, segs=3)
-    lib.rbox(name + '_scr', (1.22, 0.01, 0.7), (x0 - 0.15, y0 + 0.165, 1.48), lib.emissive(name + '_scr', '#cfd8d0', 0.04), bevel=0.004, segs=1)
+    lib.rbox(name + '_scr', (1.22, 0.01, 0.7), (x0 - 0.15, y0 + 0.165, 1.48), lib.emissive(name + '_scr', '#c4cfe3', 0.04), bevel=0.004, segs=1)
     lib.rbox(name + '_neck', (0.1, 0.1, 0.18), (x0 - 0.15, y0 + 0.26, 1.04), m['bezel'], bevel=0.02, segs=2)
     lib.rbox(name + '_twr', (0.42, 0.9, 0.95), (x0 + 1.55, y0, 0.475), m['shell'], bevel=0.03, segs=3)
     lib.rbox(name + '_twf', (0.4, 0.02, 0.9), (x0 + 1.55, y0 - 0.455, 0.475), m['bezel'], bevel=0.008, segs=2)
-    st = lib.emissive(name + '_st', '#D1EE91', 0.0)
+    st = lib.emissive(name + '_st', '#80b5ff', 0.0)
     lib.rbox(name + '_led', (0.24, 0.02, 0.025), (x0 + 1.55, y0 - 0.47, 0.82), st, bevel=0.004, segs=1)
     lib.rbox(name + '_led2', (0.03, 0.02, 0.03), (x0 + 1.55, y0 - 0.47, 0.74), m['led'], bevel=0.004, segs=1)
     return {'st': st, 'top': 1.9, 'x': x0, 'y': y0, 'tower': (x0 + 1.55, y0 - 0.5, 0.82)}

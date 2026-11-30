@@ -25,6 +25,7 @@ import type { Copy } from '../i18n';
 import AfiFace, { type AfiFaceApi, type FaceName } from '../cinema/AfiFace';
 import { cover } from '../cinema/fit';
 import { useScrub } from '../cinema/useScrub';
+import { tracksFor } from '../cinema/tracks';
 import heroAnchors from '../cinema/hero-anchors.json';
 import { beats } from '../demo/story';
 import { StatusIcon } from './Status';
@@ -49,6 +50,20 @@ const occMask = (w: number, h: number, polys: [number, number][][]) => {
 type SDT = { n: number; w: number; h: number; frames: SFrame[] };
 const SD_META = { n: 180, w: 1440, h: 810 };
 const KEYS = ['cloud', 'server', 'ws'] as const;
+
+// One crop for the hero (poster, intro video) and the story canvas, so the cut
+// from the intro to the story is seamless. Afi sits near the top of the frame:
+// on screens wider than 16:9 the crop is moved up so the top of Afi's body
+// always stays below the navigation bar (never under it).
+const NAV = 76;
+const AFI_TOP = (() => { const [c, , u] = HF[LAST]!.face; return c![1]! + (u![1]! - c![1]!) * 5.4; })();
+const heroFx = (sw: number, sh: number) => (sw / sh < 1.25 ? 0.64 : 0.5);
+const heroFy = (sw: number, sh: number, fw = FW, fh = FH) => {
+  const s = Math.max(sw / fw, sh / fh), ch = sh / s;
+  if (fh - ch < 1) return 0.5;
+  const lim = (AFI_TOP * fh - ((NAV + 18) * ch) / sh) / (fh - ch);
+  return Math.max(0, Math.min(0.5, lim));
+};
 
 // Story timeline (progress of the pinned section), matching render/story.py.
 const DAYS: [number, number][] = [[0.21, 0.335], [0.335, 0.5], [0.5, 0.68], [0.68, 0.8], [0.8, 0.9]];
@@ -94,66 +109,73 @@ export default function Hero({ t, title }: { t: Copy; title: React.ReactNode }) 
   const clipEl = useRef<HTMLDivElement | null>(null);
   const face = useRef<AfiFaceApi | null>(null);
   const story = useRef({ p: 0, intro: true });
-  const sd = useRef<SDT | null>(null);
-  useEffect(() => {
-    if (!window.matchMedia('(min-width: 900px)').matches) return;
-    let live = true;
-    import('../cinema/story.json').then((m) => { if (live) sd.current = m.default as unknown as SDT; });
-    return () => { live = false; };
-  }, []);
   const d = t.days;
 
   // ---------- the story (pinned, scrubbed; large screens with motion only)
   useScrub({
-    section: sec, stage, canvas: cv, n: SD_META.n, fw: SD_META.w, fh: SD_META.h, still: 0,
-    url: (i) => `${BASE}story/f${String(i).padStart(3, '0')}.webp`,
-    onFrame: (i, at, p) => {
+    section: sec, stage, canvas: cv, n: SD_META.n, still: 0, name: 'story', fx: heroFx, fy: heroFy,
+    tracks: tracksFor('story', SD_META.w, SD_META.h, () => import('../cinema/story.json').then((m) => (m.default as unknown as SDT).frames)),
+    onFrame: ({ i, f: fr0, at, p, want, sw, sh }) => {
       const el = sec.current, f = face.current, box = lab.current;
       if (!el || !f || !box) return;
       if (!el.classList.contains('is-scrub')) { el.classList.remove('is-story'); story.current.p = 0; return; }
+      const fr = fr0 as SFrame;
       story.current.p = p;
-      el.style.setProperty('--sp', p.toFixed(4));
+      el.style.setProperty('--sp', want.toFixed(4));
       const inStory = p > 0.002;
       el.classList.toggle('is-story', inStory);
       if (!inStory) return;
-      const fr = sd.current?.frames[i];
-      if (!fr) return;
-      // reads first: the stage size and the active caption's box (labels must not sit under it)
+      // reads first: the active caption's box (labels and the console must stay clear of it)
       const sr = stage.current!.getBoundingClientRect();
       const day = DAYS.findIndex(([a, b]) => p >= a && p < b);
       const capEl = day >= 0 ? el.querySelectorAll<HTMLElement>('.st-day')[day] : el.querySelector<HTMLElement>('.st-end');
       const cr = capEl?.getBoundingClientRect();
       const cap = cr && cr.width ? [cr.left - sr.left - 16, cr.top - sr.top - 16, cr.right - sr.left + 16, cr.bottom - sr.top + 16] : null;
       const underCap = (x: number, y: number) => !!cap && x + 90 > cap[0]! && x - 90 < cap[2]! && y + 80 > cap[1]! && y < cap[3]!;
-      f.place(fr.face as number[][], FW, FH);
+      f.place((fr.face as number[][]).map((q) => at(q)), 1, 1);
       const [fc, look] = afiAt(p);
       f.face(fc);
-      f.look(look ? [(fr[look] as number[])[0]! * FW, (fr[look] as number[])[1]! * FH] : null);
-      // day captions
+      f.look(look ? at(fr[look] as number[]) : null);
+      // day captions (by the picture's progress, so text and image change together)
       el.querySelectorAll<HTMLElement>('.st-day').forEach((n, k) => n.classList.toggle('is-on', k === day));
       el.querySelector('.st-end')?.classList.toggle('is-on', p >= END);
       // Aftory's installed-base view on the console in the set: live states from the beats
       const con = scr.current;
+      let conBox: number[] | null = null;
       if (con && fr.P) {
         const q = fr.P.q.map((c) => at(c)) as Pt[];
         con.style.transform = quadMatrix(CON_W, CON_H, q);
         con.style.setProperty('--p', p.toFixed(3));
         // only while the whole screen is in the frame: a screen cut by the edge reads as a glitch
-        const inFrame = q.every(([x, y]) => x > -0.02 * sr.width && x < 1.02 * sr.width && y > -0.02 * sr.height && y < 1.02 * sr.height);
-        con.classList.toggle('is-on', p > 0.04 && inFrame);
+        const inFrame = q.every(([x, y]) => x > -0.02 * sw && x < 1.02 * sw && y > -0.02 * sh && y < 1.02 * sh);
+        const on = p > 0.04 && inFrame;
+        con.classList.toggle('is-on', on);
+        if (on) conBox = [Math.min(...q.map((c) => c[0])), Math.min(...q.map((c) => c[1])), Math.max(...q.map((c) => c[0])), Math.max(...q.map((c) => c[1]))];
         // racks, the workstation and Afi in front of the console hide that part of the screen
         const occ = (fr.PO ?? []).filter((poly) => poly.length > 2);
         const clip = clipEl.current;
         if (clip) {
-          const key = `${i}:${sr.width}x${sr.height}`;
+          const key = `${i}:${sw}x${sh}`;
           if (clip.dataset.k !== key) {
             clip.dataset.k = key;
-            clip.style.maskImage = clip.style.webkitMaskImage = occ.length ? occMask(sr.width, sr.height, occ.map((poly) => poly.map((c) => at(c)))) : 'none';
+            clip.style.maskImage = clip.style.webkitMaskImage = occ.length ? occMask(sw, sh, occ.map((poly) => poly.map((c) => at(c)))) : 'none';
           }
         }
         let dk = 0;
         DAYS.forEach(([a], k) => { if (p >= a) dk = k; });
         setConsole(con, beats[dk]!.day, KEYS.map((_, n) => stateAt(p, n)));
+      }
+      // the caption moves to the part of its column the console leaves free (never over it):
+      // the three places are computed from the column, not from where the caption is now
+      const capBox = el.querySelector<HTMLElement>('.st-cap');
+      if (capBox && cap) {
+        const h = cap[3]! - cap[1]!, colL = cap[0]!, colR = cap[2]!;
+        const free = (y0: number, y1: number) => !conBox || !(conBox[0]! < colR && conBox[2]! > colL && conBox[1]! < y1 && conBox[3]! > y0);
+        const mid: [number, number] = [sh * 0.5 - h * 0.4, sh * 0.5 + h * 0.6];
+        const low: [number, number] = [sh - Math.max(40, sh * 0.08) - h, sh - Math.max(40, sh * 0.08)];
+        const high: [number, number] = [NAV + Math.max(24, sh * 0.05), NAV + Math.max(24, sh * 0.05) + h];
+        const pos = free(...mid) ? 'mid' : free(...low) ? 'low' : free(...high) ? 'high' : 'low';
+        if (capBox.dataset.pos !== pos) capBox.dataset.pos = pos;
       }
       // labels on the installations: state from the beats, version
       const show = p >= 0.2;
@@ -187,21 +209,24 @@ export default function Hero({ t, title }: { t: Copy; title: React.ReactNode }) 
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;
     let frame = 0, raf = 0, idle = 0, blinked = false, done = false;
-    const cellPx = (i: number): [number, number] => [HF[i]!.cell[0]! * FW, HF[i]!.cell[1]! * FH];
-    const fxy = () => (el.getBoundingClientRect().width / el.getBoundingClientRect().height < 1.25 ? 0.64 : 0.5);
-
-    // keep video, image and overlay on one crop
+    // keep video, image and overlay on one crop; the overlay works in stage px
+    let sw = 1, sh = 1, crop = cover(FW, FH, 1, 1);
+    const atH = (q: readonly number[]): [number, number] => [((q[0]! * FW - crop.x) / crop.w) * sw, ((q[1]! * FH - crop.y) / crop.h) * sh];
+    const cellPx = (i: number) => atH(HF[i]!.cell);
     const layout = () => {
       const r = el.getBoundingClientRect();
-      const fx = fxy();
-      const c = cover(FW, FH, r.width, r.height, fx, 0.5);
-      s.setAttribute('viewBox', `${c.x.toFixed(1)} ${c.y.toFixed(1)} ${c.w.toFixed(1)} ${c.h.toFixed(1)}`);
+      sw = r.width || 1; sh = r.height || 1;
+      const fx = heroFx(sw, sh), fy = heroFy(sw, sh);
+      crop = cover(FW, FH, sw, sh, fx, fy);
+      s.setAttribute('viewBox', `0 0 ${sw.toFixed(1)} ${sh.toFixed(1)}`);
       el.style.setProperty('--fx', `${fx * 100}%`);
+      el.style.setProperty('--fy', `${fy * 100}%`);
+      if (inHero()) show(frame);
     };
     const inHero = () => story.current.p <= 0.002;
     const show = (i: number) => {
       frame = Math.max(0, Math.min(LAST, i));
-      if (inHero()) f.place(HF[frame]!.face, FW, FH);
+      if (inHero()) f.place(HF[frame]!.face.map((q) => atH(q)), 1, 1);
     };
     const cue = (sec: number) => {
       if (!inHero()) return;
@@ -212,8 +237,7 @@ export default function Hero({ t, title }: { t: Copy; title: React.ReactNode }) 
     const onMove = (e: PointerEvent) => {
       if (!done || !inHero()) return;
       const r = el.getBoundingClientRect();
-      const c = cover(FW, FH, r.width, r.height, fxy(), 0.5);
-      f.look([c.x + ((e.clientX - r.left) / r.width) * c.w, c.y + ((e.clientY - r.top) / r.height) * c.h]);
+      f.look([e.clientX - r.left, e.clientY - r.top]);
     };
     const settle = () => {
       done = true;

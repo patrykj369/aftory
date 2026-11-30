@@ -14,15 +14,15 @@ _M = {}
 
 def mats():
     if not _M:
-        _M['frame'] = lib.brushed('pn_frame', '#4b524c', 0.22, 0.8)
-        _M['back'] = lib.anodized('pn_back', '#1c201d', 0.38)
-        _M['screen'] = lib.emissive('pn_screen', '#cfd8d0', 0.05)
+        _M['frame'] = lib.brushed('pn_frame', '#454c58', 0.22, 0.8)
+        _M['back'] = lib.anodized('pn_back', '#171c25', 0.38)
+        _M['screen'] = lib.emissive('pn_screen', '#c4cfe3', 0.05)
         b = _M['screen'].node_tree.nodes['Principled BSDF']
-        b.inputs['Base Color'].default_value = lib.hexrgb('#050605')
+        b.inputs['Base Color'].default_value = lib.hexrgb('#040507')
         b.inputs['Roughness'].default_value = 0.08
         b.inputs['Coat Weight'].default_value = 1.0
         b.inputs['Coat Roughness'].default_value = 0.05
-        _M['foot'] = lib.brushed('pn_foot', '#2f3530', 0.3, 0.7)
+        _M['foot'] = lib.brushed('pn_foot', '#272f3d', 0.3, 0.7)
     return _M
 
 

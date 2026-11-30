@@ -7,7 +7,7 @@ import afiRaw from '../../../../assets/afi.svg?raw';
 
 export const AFI_BODY = /<path d="([^"]+)"/.exec(afiRaw)?.[1] ?? '';
 export type Face = 'idle' | 'sleep' | 'happy' | 'wink' | 'sus' | 'focus' | 'shock';
-const INK = '#22281d';
+const INK = '#0b1220';
 
 // Random blinks on a timer (Web Animations API), so nothing ticks between
 // blinks. Used where no parent drives the eyes.
@@ -36,11 +36,11 @@ export default function AfiFigure({ eyesRef, shadeId, blink = false, at }: { eye
     <svg viewBox="0 0 160 160" className="afig" {...(at ? { x: at.x, y: at.y, width: at.size, height: at.size } : {})}>
       <defs>
         <linearGradient id={shadeId} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0.45" stopColor="#000" stopOpacity="0" />
-          <stop offset="1" stopColor="#000" stopOpacity="0.18" />
+          <stop offset="0.45" stopColor="#000000" stopOpacity="0" />
+          <stop offset="1" stopColor="#000000" stopOpacity="0.18" />
         </linearGradient>
       </defs>
-      <path d={AFI_BODY} fill="#D1EE91" />
+      <path d={AFI_BODY} fill="#80b5ff" />
       <path d={AFI_BODY} fill={`url(#${shadeId})`} />
       <g ref={own} className="afig__blink"><g ref={eyesRef} className="afig__eyes">
         <g className="afig__face afig__face--idle" fill={INK}><rect x="57" y="73" width="11" height="19" rx="5.5" /><rect x="92" y="73" width="11" height="19" rx="5.5" /></g>

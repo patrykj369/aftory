@@ -23,14 +23,14 @@ _M = {}
 def mats():
     if _M:
         return _M
-    _M['body'] = lib.brushed('mod_body', '#3d433e', 0.26, 0.8)
-    _M['face'] = lib.anodized('mod_face', '#111411', 0.5)
-    _M['label'] = lib.matte('mod_label', '#030403', 0.75, 0.08)
-    _M['sock'] = lib.matte('mod_sock', '#020302', 0.9, 0.02)
-    _M['ring'] = lib.brushed('mod_ring', '#6c746d', 0.22, 0.7)
-    _M['fixed'] = lib.satin('seal_fixed', '#c9ec72', 0.36)
-    _M['affected'] = lib.satin('seal_affected', '#d99a52', 0.4)
-    _M['stale'] = lib.matte('seal_stale', '#5d615b', 0.62, 0.3)
+    _M['body'] = lib.brushed('mod_body', '#383e48', 0.26, 0.8)
+    _M['face'] = lib.anodized('mod_face', '#0e1117', 0.5)
+    _M['label'] = lib.matte('mod_label', '#030304', 0.75, 0.08)
+    _M['sock'] = lib.matte('mod_sock', '#020203', 0.9, 0.02)
+    _M['ring'] = lib.brushed('mod_ring', '#636c7d', 0.22, 0.7)
+    _M['fixed'] = lib.satin('seal_fixed', '#80b5ff', 0.36)
+    _M['affected'] = lib.satin('seal_affected', '#eef3fb', 0.4)
+    _M['stale'] = lib.matte('seal_stale', '#5a6680', 0.62, 0.3)
     return _M
 
 
@@ -61,11 +61,11 @@ def module(name, loc=(0, 0), rot=0.0, z=0.0, n=4):
     for i, x in enumerate(sx):
         part(_flat_caps(lib.cyl(f'{name}_ring{i}', SOCK_R + 0.035, 0.03, (x, SOCK_Y, H + 0.01), m['ring'], bevel=0.0)))
         part(_flat_caps(lib.cyl(f'{name}_sock{i}', SOCK_R, 0.034, (x, SOCK_Y, H + 0.012), m['sock'], bevel=0.0)))
-        g = lib.emissive(f'{name}_glow{i}', '#b8e35f', 0.0)
+        g = lib.emissive(f'{name}_glow{i}', '#4f8cff', 0.0)
         part(_flat_caps(lib.cyl(f'{name}_gl{i}', SOCK_R + 0.022, 0.006, (x, SOCK_Y, H + 0.024), g, bevel=0.0, verts=64)))  # a lit ring between socket and bezel
         glows.append(g)
     # a thin light line along the front edge: white while waiting, lime once evidence arrives
-    edge = lib.emissive(name + '_edge', '#e9efe9', 0.0)
+    edge = lib.emissive(name + '_edge', '#e4eaf4', 0.0)
     part(lib.rbox(name + '_edge', (W - 0.3, 0.012, 0.012), (0, -D / 2 - 0.004, 0.07), edge, bevel=0.0, segs=1))
     return {'root': root, 'top': H + 0.02, 'glows': glows, 'edge': edge, 'sx': sx}
 

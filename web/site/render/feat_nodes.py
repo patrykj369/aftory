@@ -17,9 +17,9 @@ import module as modmod
 import panels
 from mathutils import Vector
 
-s = base.setup(floor='#0b0d0b', rough=0.42)
+s = base.setup(floor='#090b0f', rough=0.42)
 STATES = ['fixed', 'affected', 'stale', 'unknown']
-GLOW = {'fixed': ('#b8e35f', 3.0), 'affected': ('#e8a25a', 2.6), 'stale': ('#8c8f86', 0.8), 'unknown': ('#000000', 0.0)}
+GLOW = {'fixed': ('#4f8cff', 3.0), 'affected': ('#eef3fb', 2.6), 'stale': ('#7d8ca6', 0.8), 'unknown': ('#000000', 0.0)}
 MOD = modmod.module('mod', loc=(0.4, -1.0), rot=0)
 SEALS = [modmod.seal(f'seal{i}', st) if st != 'unknown' else None for i, st in enumerate(STATES)]
 FROM = [Vector((-6, -3, 3)), Vector((-2, 5, 4)), Vector((6, 3, 3.5)), None]
@@ -28,10 +28,10 @@ for g, st in zip(MOD['glows'], STATES):
 P = panels.panel('A', w=4.6, h=2.6)
 P.location, P.rotation_euler = (0.6, 3.0, 0.0), (math.radians(-4), 0, 0)
 
-lib.area('key', (-6, -6, 8), (0, 0, 1), (5, 3), 1100, '#f2f4f0')
-lib.area('rim', (0, 7, 3.5), (0, 0, 1), (14, 0.6), 2200, '#dbe6de')
+lib.area('key', (-6, -6, 8), (0, 0, 1), (5, 3), 1100, '#edf1f7')
+lib.area('rim', (0, 7, 3.5), (0, 0, 1), (14, 0.6), 2200, '#d3ddee')
 lib.area('fill', (0, -12, 3), (0, 0, 1), (10, 6), 70, '#ffffff')
-lib.area('kick', (7, -2, 1.0), (0, 0, 1), (0.3, 4), 220, '#e8efe9')
+lib.area('kick', (7, -2, 1.0), (0, 0, 1), (0.3, 4), 220, '#e3e9f4')
 cam = lib.camera((0, -10, 2), (0, 0, 1.1), lens=40, fstop=3.5, focus=None)
 cam.data.shift_x = -0.16
 

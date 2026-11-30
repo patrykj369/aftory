@@ -61,13 +61,13 @@ export default function Footer({ t, lang, home = '' }: { t: Copy; lang: Lang; ho
           <svg viewBox="0 0 160 160" className="fafi__svg">
             <defs>
               <linearGradient id="fafiFill" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0.15" stopColor="#D1EE91" />
-                <stop offset="0.78" stopColor="#D1EE91" stopOpacity="0.32" />
+                <stop offset="0.15" stopColor="#80b5ff" />
+                <stop offset="0.78" stopColor="#80b5ff" stopOpacity="0.32" />
               </linearGradient>
             </defs>
             <path d={AFI_BODY} fill="url(#fafiFill)" />
-            <g className="fafi__face fafi__face--sleep" fill="none" stroke="#22281d" strokeWidth="4.5" strokeLinecap="round"><path d="M54 80 Q62 88 70 80 M90 80 Q98 88 106 80" /></g>
-            <g className="fafi__face fafi__face--happy" fill="none" stroke="#22281d" strokeLinecap="round"><path d="M54 80 Q62 64 70 80 M90 80 Q98 64 106 80" strokeWidth="6" /><path d="M74 90 Q80 98 86 90" strokeWidth="3.5" /></g>
+            <g className="fafi__face fafi__face--sleep" fill="none" stroke="#0b1220" strokeWidth="4.5" strokeLinecap="round"><path d="M54 80 Q62 88 70 80 M90 80 Q98 88 106 80" /></g>
+            <g className="fafi__face fafi__face--happy" fill="none" stroke="#0b1220" strokeLinecap="round"><path d="M54 80 Q62 64 70 80 M90 80 Q98 64 106 80" strokeWidth="6" /><path d="M74 90 Q80 98 86 90" strokeWidth="3.5" /></g>
           </svg>
         </span></span>ry</p>
       </div>

@@ -17,7 +17,7 @@ export interface AfiFaceApi {
   look(p: [number, number] | null): void;
   blink(): void;
 }
-const INK = '#1e2419';
+const INK = '#0b1220';
 
 const AfiFace = forwardRef<AfiFaceApi>(function AfiFace(_, ref) {
   const g = useRef<SVGGElement | null>(null);

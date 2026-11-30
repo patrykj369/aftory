@@ -14,17 +14,17 @@ import lib
 import panels
 from mathutils import Vector
 
-s = base.setup(floor='#0b0d0b', rough=0.3)
+s = base.setup(floor='#090b0f', rough=0.3)
 A = panels.panel('A')
 B = panels.panel('B')
 A.location, A.rotation_euler = (-1.85, 0.2, 0.0), (math.radians(-6), 0, math.radians(16))
 B.location, B.rotation_euler = (1.85, 0.2, 0.0), (math.radians(-6), 0, math.radians(-16))
-lib.rbox('plinth', (8.6, 3.0, 0.08), (0, 0.4, 0.04), lib.anodized('plinth', '#121512', 0.42), bevel=0.02, segs=2)
+lib.rbox('plinth', (8.6, 3.0, 0.08), (0, 0.4, 0.04), lib.anodized('plinth', '#0f1218', 0.42), bevel=0.02, segs=2)
 
-lib.area('key', (-6, -4, 8), (0, 0, 1), (5, 3), 1300, '#f2f4f0')
-lib.area('top', (0, 0.6, 6.5), (0, 0.6, 0), (9, 0.35), 700, '#e9efe9')
-lib.area('rim', (0, 6, 3.2), (0, 0, 1), (12, 0.6), 2200, '#dbe6de')
-lib.area('kickR', (6.5, 0.5, 1.0), (0, 0, 1), (0.3, 4), 160, '#e8efe9')
+lib.area('key', (-6, -4, 8), (0, 0, 1), (5, 3), 1300, '#edf1f7')
+lib.area('top', (0, 0.6, 6.5), (0, 0.6, 0), (9, 0.35), 700, '#e4eaf4')
+lib.area('rim', (0, 6, 3.2), (0, 0, 1), (12, 0.6), 2200, '#d3ddee')
+lib.area('kickR', (6.5, 0.5, 1.0), (0, 0, 1), (0.3, 4), 160, '#e3e9f4')
 lib.area('fill', (0, -12, 3), (0, 0, 1), (10, 6), 80, '#ffffff')
 cam = lib.camera((0, -10, 2), (0, 0, 1.1), lens=40, fstop=4.0, focus=None)
 cam.data.shift_x = -0.17  # the panels sit right of centre, the copy reads in the dark left third

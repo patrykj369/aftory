@@ -22,14 +22,14 @@ os.makedirs(OUT, exist_ok=True)
 s = lib.reset((int(1920 * SCALE), int(1080 * SCALE)), SAMPLES)
 
 # ---- set: a dark studio floor and a row of the customer's server racks, Afi on the first
-lib.rbox('floor', (80, 80, 1), (0, 0, -0.5), lib.anodized('floor', '#0b0d0b', 0.3), bevel=0)
+lib.rbox('floor', (80, 80, 1), (0, 0, -0.5), lib.anodized('floor', '#090b0f', 0.3), bevel=0)
 RACKS = [infra.rack(f'rack{i}', units=7, base=(i * 1.56, 0.0)) for i in range(4)]
 RK = RACKS[0]
 top = RK['top']
 # the release comes in from off screen and runs along the front of the row
 P_IN = infra.groove_path('pin', [(-9.0, -4.2), (-3.2, -1.6), (-1.0, -1.0), (5.6, -1.0)])
 
-afi_m = lib.satin('afi', '#c9ec72', 0.4)
+afi_m = lib.satin('afi', '#80b5ff', 0.4)
 afi = afimod.build('afi', afi_m)
 AFI_S = 0.62
 afi.scale = (AFI_S, AFI_S, AFI_S)
@@ -37,12 +37,12 @@ afi.location = (-0.15, -0.05, top)
 afi.rotation_euler = (0, 0, math.radians(30))
 
 # ---- lights
-lib.area('key', (-7, -5, 9), (0, 0, 1.5), (6, 4), 1700, '#f4f6f2')
-lib.area('rim', (3, 6, 5), (2.3, 0, 1.5), (12, 0.6), 2400, '#cfe8d6')
+lib.area('key', (-7, -5, 9), (0, 0, 1.5), (6, 4), 1700, '#eff3f9')
+lib.area('rim', (3, 6, 5), (2.3, 0, 1.5), (12, 0.6), 2400, '#c8d6ef')
 lib.area('fill', (-2, -14, 5), (0, 0, 1.5), (10, 8), 70, '#ffffff')
-lib.area('kick', (9, -4, 1.0), (2.3, 0, 1.0), (5, 0.4), 420, '#dfe7e2')
-lib.area('rimL', (-4, 4, 4), (0, 0, 1.6), (0.5, 6), 900, '#dfe8e2')
-sweep = lib.area('sweep', (-14, 2, 7), (0, 0, 1), (0.8, 18), 0, '#f2f5f0')
+lib.area('kick', (9, -4, 1.0), (2.3, 0, 1.0), (5, 0.4), 420, '#d8e0ee')
+lib.area('rimL', (-4, 4, 4), (0, 0, 1.6), (0.5, 6), 900, '#d8e0ef')
+sweep = lib.area('sweep', (-14, 2, 7), (0, 0, 1), (0.8, 18), 0, '#edf1f8')
 key_l = bpy.data.objects['key']
 KEY_E = key_l.data.energy
 M = infra.mats()
@@ -86,6 +86,7 @@ def intro_state(t):
 
 
 def anchors():
+    lib.fix_shift()
     bpy.context.view_layer.update()
     mw = afi.matrix_world
     pts = [mw @ p for p in FACE]
@@ -95,6 +96,7 @@ def anchors():
 
 
 def render(path):
+    lib.fix_shift()
     s.render.filepath = path
     bpy.ops.render.render(write_still=True)
 

@@ -14,7 +14,7 @@ import lib
 import infra
 from mathutils import Vector
 
-s = base.setup(floor='#0b0d0b', rough=0.3)
+s = base.setup(floor='#090b0f', rough=0.3)
 DC = [infra.rack(f'dc{i}', units=7, base=(-3.4 + i * 1.56, 4.8)) for i in range(3)]  # the cloud tenant: racks in a data centre
 RK = infra.rack('rk', units=6, base=(1.5, 1.2))
 WS = infra.workstation('ws', base=(3.6, -0.3))
@@ -22,14 +22,14 @@ M = infra.mats()
 # status lights as in the copy: cloud fixed, server affected, workstation stale
 for _o, m in RK['oks']:
     b = m.node_tree.nodes['Principled BSDF']
-    b.inputs['Emission Color'].default_value = lib.hexrgb('#e8a25a')
+    b.inputs['Emission Color'].default_value = lib.hexrgb('#eef3fb')
 wsb = WS['st'].node_tree.nodes['Principled BSDF']
-wsb.inputs['Emission Color'].default_value = lib.hexrgb('#8c8f86')
+wsb.inputs['Emission Color'].default_value = lib.hexrgb('#7d8ca6')
 
-lib.area('key', (-2, -8, 9), (1, 2, 1), (8, 4), 1300, '#f2f4f0')
-lib.area('rim', (0, 8, 4), (0, 0, 1), (18, 0.6), 2600, '#dbe6de')
+lib.area('key', (-2, -8, 9), (1, 2, 1), (8, 4), 1300, '#edf1f7')
+lib.area('rim', (0, 8, 4), (0, 0, 1), (18, 0.6), 2600, '#d3ddee')
 lib.area('fill', (0, -14, 3), (0, 0, 1), (12, 6), 70, '#ffffff')
-lib.area('dc_rim', (-1.9, 8.6, 4), (-1.9, 4.8, 1.5), (6, 0.5), 1200, '#d7e4da')
+lib.area('dc_rim', (-1.9, 8.6, 4), (-1.9, 4.8, 1.5), (6, 0.5), 1200, '#cfdaec')
 cam = lib.camera((0, -10, 2), (0, 0, 1.1), lens=40, fstop=4.0, focus=None)
 cam.data.shift_x = -0.16  # the set sits right; the section title reads on the left
 

@@ -3,132 +3,297 @@
 //
 // The section's scroll position picks a frame: the same position always shows
 // the same frame, so scrolling back, jumping, resizing or reloading half-way
-// lands on the right picture without replaying anything. Frames load only when
-// the section comes near the viewport, coarse to fine (every 8th, 4th, 2nd,
-// then the rest), and the nearest loaded frame is drawn until the exact one
-// arrives. The canvas is sized to the cropped part of the frame in frame
-// pixels, so drawing is a plain copy. On compact screens and with reduced
-// motion nothing is loaded: the section shows its key frame as an <img>.
+// lands on the right picture without replaying anything.
+//
+// Three frame numbers are kept apart:
+//   requested  the frame the scroll position asks for,
+//   loaded     frames whose compressed bytes are in memory (all of them, once
+//              the scene came near: a WebP frame is 10-150 kB),
+//   displayed  the frame actually drawn on the canvas.
+// Only a window of frames around the requested one is decoded (ImageBitmap,
+// decoded off the main thread), within a byte budget; the rest are closed.
+// While the requested frame is not decoded yet, the nearest decoded one is
+// drawn, and everything laid over the picture (labels, live screens, Afi's
+// face, occlusion masks) is placed from the anchors of the DISPLAYED frame,
+// in the same callback that drew it. Overlays never run ahead of the image.
+//
+// A scene may come in several tracks (aspect ratios: 16:9, 21:9, 32:9, each
+// with its own anchors, all with the same vertical framing) and each track in
+// several widths. The track closest to the stage's aspect and the smallest
+// width that needs no upscaling at the device pixel ratio are chosen; a
+// change (resize, monitor move) switches only once the new track's anchors and
+// first frame are ready. The poster <img> stays visible until the canvas has a
+// valid frame. Scenes far from the viewport release their frames (director).
 import { useEffect, type RefObject } from 'react';
 import { MQ } from '../motion/mq';
 import { cover, type Crop } from './fit';
+import { register } from './director';
+
+export type Anchors = Record<string, unknown>;
+export interface Variant { /** frames at `${dir}/fNNN.webp` (URL prefix) */ dir: string; w: number; h: number }
+export interface Track {
+  /** frame aspect ratio (w / h) */
+  aspect: number;
+  /** per-frame anchors for this framing (normalised coordinates, shared by all widths) */
+  anchors: Anchors[] | (() => Promise<Anchors[]>);
+  variants: Variant[];
+}
+export interface FrameInfo {
+  /** displayed frame index */
+  i: number;
+  /** progress that matches the displayed frame (0..1) */
+  p: number;
+  /** progress the scroll position asks for (0..1) */
+  want: number;
+  /** anchors of the displayed frame */
+  f: Anchors;
+  /** maps normalised frame coordinates to stage pixels for the displayed frame's crop */
+  at: (q: readonly number[]) => [number, number];
+  /** stage size in CSS px */
+  sw: number; sh: number;
+  /** true when the stage was resized or the track changed since the last call */
+  moved: boolean;
+}
 
 export interface ScrubOpts {
   section: RefObject<HTMLElement | null>;
   stage: RefObject<HTMLElement | null>;
   canvas: RefObject<HTMLCanvasElement | null>;
-  /** URL of frame i */
-  url: (i: number) => string;
   n: number;
-  fw: number;
-  fh: number;
+  tracks: Track[];
   /** key frame shown statically (compact screens, reduced motion) */
   still: number;
-  fx?: number;
-  fy?: number;
-  /** called whenever the shown frame changes; `at` maps normalised frame coordinates to stage pixels */
-  onFrame?: (i: number, at: (p: readonly number[]) => [number, number], p: number) => void;
+  /** object-position of the crop (0..1); a function may move it with the stage size */
+  fx?: number | ((sw: number, sh: number, fw: number, fh: number) => number);
+  fy?: number | ((sw: number, sh: number, fw: number, fh: number) => number);
+  name?: string;
+  /** called after every draw with the displayed frame, and for the still when static */
+  onFrame?: (o: FrameInfo) => void;
+}
+
+const BUDGET = 96 * 1024 * 1024; // decoded bytes per scene
+const AHEAD = 8;                  // decoded window around the requested frame
+
+interface Live {
+  track: Track; v: Variant; anchors: Anchors[];
+  blobs: (Blob | null)[]; bmps: (ImageBitmap | null)[];
+  fetching: Set<number>; decoding: Set<number>; ctl: AbortController; cap: number;
 }
 
 export function useScrub(o: ScrubOpts) {
   useEffect(() => {
     const sec = o.section.current, stage = o.stage.current, cv = o.canvas.current;
     if (!sec || !stage || !cv) return;
-    let crop: Crop = { x: 0, y: 0, w: o.fw, h: o.fh };
-    let bw = 1, bh = 1;
-    const at = (p: readonly number[]): [number, number] => [((p[0]! * o.fw - crop.x) / crop.w) * bw, ((p[1]! * o.fh - crop.y) / crop.h) * bh];
+    const mq = window.matchMedia(MQ.full);
+    const ctx = cv.getContext('2d', { alpha: false });
+    let dead = false, live = false, near = false;
+    let sw = 1, sh = 1, moved = true;
+    let cur: Live | null = null;      // track being displayed
+    let next: Live | null = null;     // track being prepared after a resize
+    let shown = -1, want = 0, wantP = 0, ready = false;
+    let crop: Crop = { x: 0, y: 0, w: 1, h: 1 };
+
+    const val = (v: ScrubOpts['fx'], fw: number, fh: number) => (typeof v === 'function' ? v(sw, sh, fw, fh) : v ?? 0.5);
     const measure = () => {
       const r = stage.getBoundingClientRect();
-      bw = r.width || 1; bh = r.height || 1;
-      crop = cover(o.fw, o.fh, bw, bh, o.fx ?? 0.5, o.fy ?? 0.5);
+      sw = r.width || 1; sh = r.height || 1;
     };
-    const mq = window.matchMedia(MQ.full);
-    let shown = -1;
-    const imgs: (HTMLImageElement | null)[] = new Array(o.n).fill(null);
-    const ctx = cv.getContext('2d', { alpha: false });
-    let raf = 0, loading = false, live = false;
+    const pick = (): [Track, Variant] => {
+      const a = sw / sh;
+      const track = o.tracks.reduce((b, t) => (Math.abs(Math.log(t.aspect / a)) < Math.abs(Math.log(b.aspect / a)) ? t : b));
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const vs = [...track.variants].sort((x, y) => x.w - y.w);
+      const ok = vs.find((v) => Math.max((sw * dpr) / v.w, (sh * dpr) / v.h) <= 1.02);
+      return [track, ok ?? vs[vs.length - 1]!];
+    };
+    const cropFor = (v: Variant) => cover(v.w, v.h, sw, sh, val(o.fx, v.w, v.h), val(o.fy, v.w, v.h));
+    const at = (q: readonly number[]): [number, number] => {
+      const v = cur?.v;
+      if (!v) return [q[0]! * sw, q[1]! * sh];
+      return [((q[0]! * v.w - crop.x) / crop.w) * sw, ((q[1]! * v.h - crop.y) / crop.h) * sh];
+    };
+    const url = (v: Variant, i: number) => `${v.dir}/f${String(i).padStart(3, '0')}.webp`;
+    const requested = (p: number) => Math.round(p * (o.n - 1));
 
-    const draw = (i: number, force = false) => {
-      let j = -1;
-      for (let d = 0; d < o.n; d++) {
-        if (imgs[i - d]) { j = i - d; break; }
-        if (imgs[i + d]) { j = i + d; break; }
-      }
-      if (j < 0 || !ctx) return;
-      const w = Math.round(crop.w), h = Math.round(crop.h);
-      if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; force = true; }
-      if (j === shown && !force) return;
-      ctx.drawImage(imgs[j]!, crop.x, crop.y, crop.w, crop.h, 0, 0, w, h);
-      shown = j;
+    const make = async (track: Track, v: Variant): Promise<Live | null> => {
+      const anchors = typeof track.anchors === 'function' ? await track.anchors() : track.anchors;
+      if (dead) return null;
+      const cap = Math.max(6, Math.floor(BUDGET / (v.w * v.h * 4)));
+      return { track, v, anchors, blobs: new Array(o.n).fill(null), bmps: new Array(o.n).fill(null), fetching: new Set(), decoding: new Set(), ctl: new AbortController(), cap };
     };
-    const progress = () => {
-      const r = sec.getBoundingClientRect();
-      const span = r.height - window.innerHeight;
-      return span > 0 ? Math.min(1, Math.max(0, -r.top / span)) : 0;
+    const drop = (L: Live | null) => {
+      if (!L) return;
+      L.ctl.abort();
+      L.bmps.forEach((b) => b?.close());
+      L.bmps.fill(null);
     };
-    let want = -1;
-    const update = (force = false) => {
-      raf = 0;
-      const p = progress();
-      const i = Math.round(p * (o.n - 1));
-      draw(i, force);
-      if (i !== want || force) { want = i; o.onFrame?.(i, at, p); }
-    };
-    const onScroll = () => { if (!raf) raf = requestAnimationFrame(() => update()); };
-    const order = () => {
+
+    // ---- loading: compressed bytes for all frames, nearest first, coarse to fine
+    const order = (L: Live) => {
       const seen = new Set<number>(), out: number[] = [];
-      const add = (i: number) => { if (i >= 0 && i < o.n && !seen.has(i)) { seen.add(i); out.push(i); } };
-      add(Math.round(progress() * (o.n - 1)));
+      const add = (i: number) => { if (i >= 0 && i < o.n && !seen.has(i) && !L.blobs[i]) { seen.add(i); out.push(i); } };
+      for (let d = 0; d <= AHEAD; d++) { add(want + d); add(want - d); }
       add(0); add(o.n - 1);
       for (const step of [8, 4, 2, 1]) for (let i = 0; i < o.n; i += step) add(i);
       return out;
     };
-    const load = () => {
-      if (loading) return;
-      loading = true;
-      const queue = order();
-      let active = 0;
-      const next = () => {
-        while (active < 4 && queue.length) {
-          const i = queue.shift()!;
-          const im = new Image();
-          im.decoding = 'async';
-          active++;
-          im.onload = () => {
-            im.decode().catch(() => undefined).finally(() => {
-              imgs[i] = im; active--;
-              if (Math.abs(i - want) <= 1 || shown < 0) update(true);
-              next();
-            });
-          };
-          im.onerror = () => { active--; next(); };
-          im.src = o.url(i);
+    const fetchAll = (L: Live) => {
+      const q = order(L);
+      const pump = () => {
+        while (L.fetching.size < 4 && q.length && !L.ctl.signal.aborted) {
+          // re-prioritise: frames near the requested one jump the queue
+          q.sort((a, b) => Math.abs(a - want) - Math.abs(b - want) - (a % 8 === 0 ? 0.5 : 0) + (b % 8 === 0 ? 0.5 : 0));
+          const i = q.shift()!;
+          if (L.blobs[i]) continue;
+          L.fetching.add(i);
+          fetch(url(L.v, i), { signal: L.ctl.signal })
+            .then((r) => (r.ok ? r.blob() : null))
+            .then((b) => { L.blobs[i] = b; L.fetching.delete(i); if (b) decodeNear(L); pump(); })
+            .catch(() => { L.fetching.delete(i); if (!L.ctl.signal.aborted) pump(); });
         }
       };
-      next();
+      pump();
     };
-    const io = new IntersectionObserver((es) => {
-      for (const e of es) if (e.isIntersecting && live) load();
-    }, { rootMargin: '120% 0px' });
-    const ro = new ResizeObserver(() => { measure(); if (live) update(true); else o.onFrame?.(o.still, at, 1); });
+    // ---- decoding: a bounded window around the requested frame
+    const decodeNear = (L: Live) => {
+      if (L.ctl.signal.aborted || !near) return;
+      const target: number[] = [];
+      for (let d = 0; d <= AHEAD && target.length < L.cap; d++) {
+        for (const i of d ? [want + d, want - d] : [want]) if (i >= 0 && i < o.n) target.push(i);
+      }
+      // keep the window, the displayed frame and, in what is left of the budget,
+      // the nearest one-in-eight frames as fallbacks for a fast jump; close the rest
+      const keep = new Set(target);
+      if (shown >= 0) keep.add(shown);
+      const spare = L.bmps.map((b, i) => (b && !keep.has(i) && i % 8 === 0 ? i : -1)).filter((i) => i >= 0)
+        .sort((a, b) => Math.abs(a - want) - Math.abs(b - want)).slice(0, Math.max(0, L.cap - keep.size));
+      for (const i of spare) keep.add(i);
+      L.bmps.forEach((b, i) => { if (b && !keep.has(i)) { b.close(); L.bmps[i] = null; } });
+      for (const i of target) {
+        const b = L.blobs[i];
+        if (!b || L.bmps[i] || L.decoding.has(i)) continue;
+        if (L.decoding.size >= 3) break;
+        L.decoding.add(i);
+        createImageBitmap(b).then((bm) => {
+          L.decoding.delete(i);
+          if (L.ctl.signal.aborted || dead) { bm.close(); return; }
+          L.bmps[i] = bm;
+          if (L === next) promote();
+          else if (L === cur && (Math.abs(i - want) < Math.abs(shown - want) || shown < 0)) paint(true);
+          decodeNear(L);
+        }).catch(() => { L.decoding.delete(i); });
+      }
+    };
 
+    // ---- drawing + overlays, atomically
+    const nearest = (L: Live, i: number) => {
+      for (let d = 0; d < o.n; d++) {
+        if (L.bmps[i - d]) return i - d;
+        if (L.bmps[i + d]) return i + d;
+      }
+      return -1;
+    };
+    const paint = (force = false) => {
+      const L = cur;
+      if (!L || !ctx) return;
+      const j = nearest(L, want);
+      if (j < 0) return;
+      const c = cropFor(L.v);
+      const w = Math.round(c.w), h = Math.round(c.h);
+      const resized = cv.width !== w || cv.height !== h || c.x !== crop.x || c.y !== crop.y;
+      if (j === shown && !force && !resized && !moved) return;
+      crop = c;
+      if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+      ctx.drawImage(L.bmps[j]!, c.x, c.y, c.w, c.h, 0, 0, w, h);
+      shown = j;
+      if (!ready) { ready = true; sec.classList.add('is-ready'); }
+      const f = L.anchors[j];
+      if (f) o.onFrame?.({ i: j, p: o.n > 1 ? j / (o.n - 1) : 0, want: wantP, f, at, sw, sh, moved });
+      moved = false;
+    };
+    const promote = () => {
+      const N = next;
+      if (!N || nearest(N, want) < 0) return;
+      const old = cur;
+      cur = N; next = null; moved = true;
+      drop(old);
+      paint(true);
+    };
+    let pending: Variant | null = null;
+    const prepare = async () => {
+      const [t, v] = pick();
+      if (cur?.v === v || next?.v === v || pending === v) return;
+      drop(next); next = null;
+      pending = v;
+      const L = await make(t, v);
+      if (pending === v) pending = null;
+      if (!L || dead || pick()[1] !== v) return;
+      if (!cur) { cur = L; moved = true; } else next = L;
+      if (near) { fetchAll(L); decodeNear(L); }
+    };
+
+    // ---- static: the key frame as the poster with overlays
+    const still = async () => {
+      const [t] = pick();
+      const anchors = typeof t.anchors === 'function' ? await t.anchors() : t.anchors;
+      if (dead || live) return;
+      const v = t.variants[0]!;
+      crop = cover(v.w, v.h, sw, sh, val(o.fx, v.w, v.h), val(o.fy, v.w, v.h));
+      const f = anchors[o.still];
+      const atS = (q: readonly number[]): [number, number] => [((q[0]! * v.w - crop.x) / crop.w) * sw, ((q[1]! * v.h - crop.y) / crop.h) * sh];
+      if (f) o.onFrame?.({ i: o.still, p: 1, want: 1, f, at: atS, sw, sh, moved: true });
+    };
+
+    const frame = (p: number, force: boolean) => {
+      if (!live) return;
+      wantP = p;
+      const i = requested(p);
+      const changed = i !== want;
+      want = i;
+      if (force) { measure(); moved = true; void prepare(); }
+      if (cur && (changed || force)) decodeNear(cur);
+      if (next && changed) decodeNear(next);
+      paint(force);
+    };
+    const setNear = (on: boolean) => {
+      near = on;
+      if (!live) return;
+      if (on) { void prepare().then(() => { if (cur && near) { fetchAll(cur); decodeNear(cur); } }); }
+      else { drop(cur); drop(next); next = null; if (cur) cur = { ...cur, bmps: new Array(o.n).fill(null), fetching: new Set(), decoding: new Set(), ctl: new AbortController() }; shown = -1; }
+    };
+
+    // canvas memory can be reclaimed by the browser (context loss): repaint when it is back
+    const onRestore = () => { shown = -1; paint(true); };
+    cv.addEventListener('contextrestored', onRestore);
+
+    let off: (() => void) | null = null;
     const apply = () => {
       live = mq.matches;
       sec.classList.toggle('is-scrub', live);
       measure();
-      if (live) { window.addEventListener('scroll', onScroll, { passive: true }); io.observe(sec); update(true); }
-      else { window.removeEventListener('scroll', onScroll); o.onFrame?.(o.still, at, 1); }
+      if (live) {
+        if (!off) off = register({ el: sec, name: o.name, frame, near: setNear });
+      } else {
+        off?.(); off = null;
+        drop(cur); drop(next); cur = next = null; shown = -1; ready = false;
+        sec.classList.remove('is-ready');
+        void still();
+      }
     };
+    const ro = new ResizeObserver(() => { measure(); moved = true; if (!live) void still(); });
     apply();
     ro.observe(stage);
     mq.addEventListener('change', apply);
     return () => {
+      dead = true;
       mq.removeEventListener('change', apply);
-      window.removeEventListener('scroll', onScroll);
-      io.disconnect(); ro.disconnect();
-      if (raf) cancelAnimationFrame(raf);
-      for (const im of imgs) if (im) im.src = '';
+      cv.removeEventListener('contextrestored', onRestore);
+      off?.(); ro.disconnect();
+      drop(cur); drop(next);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 }
+
+/** One 16:9-or-other track from a single folder of frames (the layout used before tracks). */
+export const single = (dir: string, w: number, h: number, anchors: Track['anchors'], more: Variant[] = []): Track => ({ aspect: w / h, anchors, variants: [{ dir, w, h }, ...more] });

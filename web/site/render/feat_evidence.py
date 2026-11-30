@@ -16,16 +16,16 @@ import panels
 import module as modmod
 from mathutils import Vector
 
-s = base.setup(floor='#0b0d0b', rough=0.42)
+s = base.setup(floor='#090b0f', rough=0.42)
 MOD = modmod.module('mod', loc=(2.2, -0.8), rot=-8)
 SEAL = modmod.seal('seal', 'fixed')
 START = Vector((-5.0, -2.5, 3.2))
 P = panels.panel('A', w=3.6, h=2.2)
 P.location, P.rotation_euler = (0.6, 2.4, 0.0), (math.radians(-5), 0, math.radians(-6))
 
-lib.area('key', (-2, -3, 9), (1.4, 0.6, 0.5), (4, 3), 900, '#f2f4f0')
-lib.area('rim', (0, 6, 3.5), (0, 0, 1), (12, 0.6), 2000, '#dbe6de')
-lib.area('kick', (6, -1, 1.0), (0, 0, 1), (0.3, 4), 220, '#e8efe9')
+lib.area('key', (-2, -3, 9), (1.4, 0.6, 0.5), (4, 3), 900, '#edf1f7')
+lib.area('rim', (0, 6, 3.5), (0, 0, 1), (12, 0.6), 2000, '#d3ddee')
+lib.area('kick', (6, -1, 1.0), (0, 0, 1), (0.3, 4), 220, '#e3e9f4')
 lib.area('fill', (0, -12, 3), (0, 0, 1), (10, 6), 70, '#ffffff')
 lib.area('top', (0.6, 1.0, 5), (2.2, -0.8, 0), (3, 2), 160, '#ffffff')
 cam = lib.camera((0, -10, 2), (0, 0, 1.1), lens=40, fstop=3.2, focus=None)
@@ -54,7 +54,7 @@ def state(p):
     on = lib.ease(lib.seg(p, 0.42, 0.5))
     lib.set_emit(MOD['glows'][0], 3.0 * on)
     lib.set_emit(MOD['edge'], 0.8 + 1.4 * on)
-    MOD['edge'].node_tree.nodes['Principled BSDF'].inputs['Emission Color'].default_value = lib.hexrgb('#e9efe9' if on < 0.5 else '#b8e35f')
+    MOD['edge'].node_tree.nodes['Principled BSDF'].inputs['Emission Color'].default_value = lib.hexrgb('#e4eaf4' if on < 0.5 else '#4f8cff')
 
 
 def anchors():

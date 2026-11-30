@@ -30,7 +30,23 @@ def hexrgb(h):
     return srgb(tuple(int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)))
 
 
+# Framing tracks. AFTORY_ASPECT widens the frame (e.g. 2.39 for 21:9, 3.56 for
+# 32:9) while keeping the scene's own vertical field of view and camera shift
+# in world terms, so the scene's base frame is exactly the centre of the wide
+# one and its anchors map with x' = 0.5 + (x - 0.5) * BASE_ASPECT / ASPECT.
+# AFTORY_H sets the frame height in pixels (quality profile); the width follows.
+WIDE = {'base': None, 'aspect': None}
+
+
 def reset(res=(1920, 1080), samples=64, fps=30):
+    base = res[0] / res[1]
+    a = float(os.environ.get('AFTORY_ASPECT', '0') or 0)
+    hh = int(os.environ.get('AFTORY_H', '0') or 0)
+    if a or hh:
+        h = hh or res[1]
+        res = (int(round(h * (a or base) / 2) * 2), h)
+    WIDE['base'] = base
+    WIDE['aspect'] = (a or None) if a and abs(a - base) > 1e-3 else None
     bpy.ops.wm.read_factory_settings(use_empty=True)
     addon_utils.enable('cycles', default_set=True)
     s = bpy.context.scene
@@ -72,7 +88,7 @@ def reset(res=(1920, 1080), samples=64, fps=30):
     s.render.image_settings.color_depth = '8'
     w = bpy.data.worlds.new('world')
     w.use_nodes = True
-    w.node_tree.nodes['Background'].inputs[0].default_value = (0.0012, 0.0014, 0.0013, 1)
+    w.node_tree.nodes['Background'].inputs[0].default_value = (0.0010, 0.0013, 0.0022, 1)
     w.node_tree.nodes['Background'].inputs[1].default_value = 1.0
     s.world = w
     return s
@@ -107,7 +123,7 @@ def _micro(m, bsdf, scale=180.0, strength=0.04, stretch=None):
     return nz
 
 
-def anodized(name='anodized', color='#2a2f2b', rough=0.34):
+def anodized(name='anodized', color='#232a36', rough=0.34):
     """Graphite anodised aluminium: metallic, soft highlights, faint grain."""
     m, b = _mat(name)
     if b:
@@ -120,7 +136,7 @@ def anodized(name='anodized', color='#2a2f2b', rough=0.34):
     return m
 
 
-def brushed(name='brushed', color='#3a3f3b', rough=0.26, aniso=0.75):
+def brushed(name='brushed', color='#353b44', rough=0.26, aniso=0.75):
     """Brushed dark metal: anisotropic highlight stretched along the brushing."""
     m, b = _mat(name)
     if b:
@@ -132,7 +148,7 @@ def brushed(name='brushed', color='#3a3f3b', rough=0.26, aniso=0.75):
     return m
 
 
-def satin(name='satin', color='#D1EE91', rough=0.42):
+def satin(name='satin', color='#80b5ff', rough=0.42):
     """Satin plastic (Afi): soft wide highlight, a thin clear coat, a touch of subsurface."""
     m, b = _mat(name)
     if b:
@@ -148,7 +164,7 @@ def satin(name='satin', color='#D1EE91', rough=0.42):
     return m
 
 
-def techglass(name='techglass', color='#0d120f', rough=0.06, trans=0.85):
+def techglass(name='techglass', color='#0c0f13', rough=0.06, trans=0.85):
     """Dark technical glass: mostly transmissive, tinted, polished."""
     m, b = _mat(name)
     if b:
@@ -160,18 +176,18 @@ def techglass(name='techglass', color='#0d120f', rough=0.06, trans=0.85):
     return m
 
 
-def emissive(name='lime', color='#D1EE91', strength=0.0):
+def emissive(name='lime', color='#80b5ff', strength=0.0):
     """Lime emission. Strength is animated from code, 0 means 'not lit'."""
     m, b = _mat(name)
     if b:
-        b.inputs['Base Color'].default_value = hexrgb('#1c2118')
+        b.inputs['Base Color'].default_value = hexrgb('#161b23')
         b.inputs['Roughness'].default_value = 0.4
         b.inputs['Emission Color'].default_value = hexrgb(color)
         b.inputs['Emission Strength'].default_value = strength
     return m
 
 
-def matte(name='matte', color='#0b0d0b', rough=0.55, spec=0.35):
+def matte(name='matte', color='#090b0f', rough=0.55, spec=0.35):
     m, b = _mat(name)
     if b:
         b.inputs['Base Color'].default_value = hexrgb(color)
@@ -181,7 +197,7 @@ def matte(name='matte', color='#0b0d0b', rough=0.55, spec=0.35):
     return m
 
 
-def ink(name='ink', color='#151913'):
+def ink(name='ink', color='#11151b'):
     m, b = _mat(name)
     if b:
         b.inputs['Base Color'].default_value = hexrgb(color)
@@ -250,7 +266,7 @@ def area(name, loc, target, size=(2, 2), power=500, color='#ffffff', shape='RECT
     return o
 
 
-def point(name, loc, power=50, color='#D1EE91', radius=0.1):
+def point(name, loc, power=50, color='#80b5ff', radius=0.1):
     d = bpy.data.lights.new(name, 'POINT')
     d.energy = power
     d.shadow_soft_size = radius
@@ -273,6 +289,10 @@ def camera(loc, target, lens=50, fstop=None, focus=None):
     c = bpy.data.cameras.new('cam')
     c.lens = lens
     c.sensor_width = 36
+    if WIDE['aspect']:
+        # same vertical field of view as the base frame: the base frame's sensor height
+        c.sensor_fit = 'VERTICAL'
+        c.sensor_height = 36 / WIDE['base']
     c.clip_start = 0.05
     c.clip_end = 400
     o = link(bpy.data.objects.new('cam', c))
@@ -378,6 +398,30 @@ def set_emit(mat, v):
     mat.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value = v
 
 
+_SHIFT = {}
+
+
+def fix_shift():
+    """Camera shift is a fraction of the sensor's fitted side: the width for the
+    scene's own (auto-fit) frame, the height in a wide track (vertical fit).
+    Rescale the shift the scene set so the picture moves by the same amount."""
+    if not WIDE['aspect']:
+        return
+    c = bpy.context.scene.camera.data
+    k = WIDE['base']
+    last = _SHIFT.get('applied')
+    if last is None or abs(c.shift_x - last) > 1e-9:
+        _SHIFT['orig'] = c.shift_x
+    c.shift_x = _SHIFT['orig'] * k
+    _SHIFT['applied'] = c.shift_x
+    # shift_y is in the same unit (the larger side): keep it in world terms too
+    lasty = _SHIFT.get('applied_y')
+    if lasty is None or abs(c.shift_y - lasty) > 1e-9:
+        _SHIFT['orig_y'] = c.shift_y
+    c.shift_y = _SHIFT['orig_y'] * k
+    _SHIFT['applied_y'] = c.shift_y
+
+
 def run_sequence(out, n, state, anchors=None, first=0, last=None, name='f'):
     """Render a deterministic sequence: state(p) sets the scene for p in [0, 1].
     Frames that already exist are skipped (resumable). Anchors go to anchors.json."""
@@ -389,6 +433,7 @@ def run_sequence(out, n, state, anchors=None, first=0, last=None, name='f'):
     for i in range(n):
         p = i / (n - 1) if n > 1 else 0.0
         state(p)
+        fix_shift()
         if anchors:
             bpy.context.view_layer.update()
             data['frames'].append(anchors())
