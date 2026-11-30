@@ -22,6 +22,18 @@ export interface Label { key: string; node: ReactNode; className?: string; /** v
 
 type Box = [number, number, number, number];
 const hit = (a: Box, b: Box) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
+/** Does a box touch a convex quad (any corner or the centre of the box inside it)? */
+const inQuad = (x: number, y: number, q: Pt[]) => {
+  let sign = 0;
+  for (let i = 0; i < q.length; i++) {
+    const [ax, ay] = q[i]!, [bx, by] = q[(i + 1) % q.length]!;
+    const c = Math.sign((bx - ax) * (y - ay) - (by - ay) * (x - ax));
+    if (c && sign && c !== sign) return false;
+    if (c) sign = c;
+  }
+  return true;
+};
+const onQuad = (b: Box, q: Pt[]) => [[b[0], b[1]], [b[2], b[1]], [b[0], b[3]], [b[2], b[3]], [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2]].some(([x, y]) => inQuad(x!, y!, q));
 
 /** Normalised extent of every anchored object over all frames: [x0, y0, x1, y1]. */
 function extent(frames: Record<string, unknown>[], keys: string[]): Box {
@@ -156,15 +168,15 @@ export default function Scene({ id, name, data, tracks, labels, screens = [], st
         const tgt = afi.look ? (f[afi.look] as number[] | undefined) : undefined;
         face.current.look(tgt ? at(tgt) : look.current);
       }
-      // live screens and placed labels: later labels keep clear of both
+      // live screens (their real outline, not the box around it) and placed labels: later labels keep clear of both
       const placed: Box[] = [];
+      const quads: Pt[][] = [];
       screens.forEach((sc, k) => {
         const el = scr.current?.children[k] as HTMLElement | undefined;
         const a = f[sc.key] as { q: number[][] } | undefined;
         if (!el || !a) return;
         const q = a.q.map((c) => at(c)) as Pt[];
-        const xs = q.map((c) => c[0]), ys = q.map((c) => c[1]);
-        placed.push([Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]);
+        quads.push(q);
         el.style.transform = quadMatrix(sc.w, sc.h, q);
         el.style.setProperty('--p', p.toFixed(3));
         el.dataset.step = String(Math.min(9, Math.floor(p * 10)));
@@ -192,7 +204,10 @@ export default function Scene({ id, name, data, tracks, labels, screens = [], st
         if (on) {
           const gap = h + 6, prev = shift.current[k] ?? 0;
           const steps = [prev, 0, gap, -gap, 2 * gap, -2 * gap].filter((d, i, all) => all.indexOf(d) === i);
-          const ok = (d: number) => { const b = bx(x, y + d); return b[1] >= 4 && b[3] <= sh - 4 && !placed.some((q) => hit(b, [q[0] - 4, q[1] - 4, q[2] + 4, q[3] + 4])); };
+          const ok = (d: number) => {
+            const b = bx(x, y + d);
+            return b[1] >= 4 && b[3] <= sh - 4 && !placed.some((q) => hit(b, [q[0] - 4, q[1] - 4, q[2] + 4, q[3] + 4])) && !quads.some((q) => onQuad(b, q));
+          };
           const d = steps.find(ok) ?? 0;
           shift.current[k] = d;
           y += d;

@@ -1057,3 +1057,7 @@ input[type='range']::-moz-range-thumb { width: 18px; height: 18px; border-radius
   .faq__a, .faq__icon, .faq__icon::after { transition: none; }
   .faq details[open] .faq__a { animation: none; }
 }
+/* state labels on module sockets: a dark pill just below the socket, readable on the lit module */
+.lbl-node--top { translate: -50% clamp(14px, 2.6vh, 40px); padding: 4px 10px 5px; border-radius: 9px; background: rgba(7,12,23,0.84); border: 1px solid rgba(242,246,252,0.12); }
+/* the plaque's text turns with the plaque (foreshortened like its face), so it never sticks out of it */
+.orb__face2 { transform: scaleX(max(0.55, var(--face, 1))); }
