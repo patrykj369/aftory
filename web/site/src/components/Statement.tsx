@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // The culmination of the timeline. The ticket from day 2 ("fixed") and the
-// evidence from day 40 meet in the middle as one sentence that first reads
-// like an equation. A stroke turns "=" into "≠", the two halves split, and the
-// brand colour floods out of the sign: published fix ≠ verified fix.
+// evidence from day 40 meet in the middle as one sentence; the two halves
+// split, and the brand colour floods out of the sign: published fix ≠ verified
+// fix. The sign is "≠" at every scroll position, so a reader who stops midway
+// never reads the opposite. The section ends on the flood, which scrolls away
+// with the page (no empty frame before the next section).
 // Scroll-scrubbed on large screens; a still, readable composition elsewhere.
 import { useRef } from 'react';
 import type { Copy } from '../i18n';
@@ -22,16 +24,13 @@ export default function Statement({ t }: { t: Copy }) {
       const tl = gsap.timeline({ defaults: { ease: 'none' } });
       tl.fromTo(q('.v-a'), { x: '9%', y: '34%' }, { x: '0%', y: '0%', duration: 4, ease: 'power2.inOut' }, 2)
         .fromTo(q('.v-b'), { x: '-9%', y: '-34%' }, { x: '0%', y: '0%', duration: 4, ease: 'power2.inOut' }, 2)
-        .fromTo(q('.v-slash'), { drawSVG: '0%' }, { drawSVG: '100%', duration: 1.6 }, 1.2)
         .fromTo(q('.v-flood'), { clipPath: 'circle(0% at 50% 50%)' }, { clipPath: 'circle(150% at 50% 50%)', duration: 4.5, ease: 'power2.in' }, 3)
         .fromTo(q('.v-claim'), { opacity: 0, x: -40, rotate: -6 }, { opacity: 1, x: 0, rotate: -3, duration: 2.5 }, 0)
         .fromTo(q('.v-proof'), { opacity: 0, x: 40, rotate: 5 }, { opacity: 1, x: 0, rotate: 2, duration: 2.5 }, 0.4)
         .to(q('.v-claim'), { y: -40, opacity: 0, duration: 2 }, 5)
         .to(q('.v-proof'), { y: 40, opacity: 0, duration: 2 }, 5)
         .fromTo(q('.v-sub'), { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 2 }, 6.5)
-        .to({}, { duration: 2 }, 8.5)
-        .to(q('.v-flood'), { clipPath: 'inset(0% 0% 100% 0%)', duration: 2.5, ease: 'power2.in' }, 9.5)
-        .to(q('.v-sub, .v-line'), { opacity: 0, y: -30, duration: 2 }, 9.8);
+        .to({}, { duration: 2 }, 8.5);
       const st = ScrollTrigger.create({ trigger: el, start: 'top top', end: 'bottom bottom', scrub: 0.6, animation: tl });
       return () => st.kill();
     });
