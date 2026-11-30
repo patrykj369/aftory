@@ -1049,3 +1049,11 @@ input[type='range']::-moz-range-thumb { width: 18px; height: 18px; border-radius
   .st-cap:has(.is-on)::before { opacity: 1; }
   .st-day, .st-end { text-shadow: 0 1px 18px rgba(7,12,23,0.7); }
 }
+/* FAQ, calmer: the open state is a quiet outline, not a spinning filled disc */
+.faq details[open] .faq__icon { transform: none; background: transparent; color: var(--accent); border-color: rgba(128,181,255,0.5); }
+.faq details[open] summary { color: var(--text); }
+.faq summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 6px; }
+@media (prefers-reduced-motion: reduce) {
+  .faq__a, .faq__icon, .faq__icon::after { transition: none; }
+  .faq details[open] .faq__a { animation: none; }
+}
