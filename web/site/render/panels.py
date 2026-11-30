@@ -95,7 +95,7 @@ def occluders(root, groups):
                 mw = o.matrix_world
                 ev = o.evaluated_get(bpy.context.evaluated_depsgraph_get())
                 me = ev.to_mesh()
-                pts += [mw @ v.co for v in me.vertices[::7]]
+                pts += [mw @ v.co for v in list(me.vertices)[::7]]
                 ev.to_mesh_clear()
             else:
                 pts += [o.matrix_world @ Vector(c) for c in o.bound_box]
