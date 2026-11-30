@@ -85,3 +85,15 @@ export function CampaignView({ t }: { t: Copy }) {
     </div>
   );
 }
+
+// the live label on the release module's face: version, build and digest
+export const MOD_SIZE = { w: 694, h: 200 };
+export function ModuleLabel({ t, i = 0 }: { t: Copy; i?: number }) {
+  const [build, digest] = t.features.builds[i]!;
+  return (
+    <div className="ml">
+      <p className="ml__v"><span className="mono">{t.features.release.title}</span><b>4.2.1</b></p>
+      <p className="ml__id mono"><span>{build}</span><span>{digest}</span></p>
+    </div>
+  );
+}

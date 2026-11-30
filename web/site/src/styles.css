@@ -959,3 +959,10 @@ input[type='range']::-moz-range-thumb { width: 18px; height: 18px; border-radius
 @media (min-width: 900px) {
   .fn3 .scene__frame::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgba(5,6,5,0.82) 0%, rgba(5,6,5,0.5) 30%, rgba(5,6,5,0) 50%); }
 }
+/* the release module's live label (engraved look: light ink on the dark face) */
+.ml { position: absolute; inset: 0; display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 36px; padding: 18px 34px; color: rgba(225,232,225,0.88); }
+.ml__v { display: grid; gap: 4px; }
+.ml__v .mono { font-size: 17px; letter-spacing: 0.12em; text-transform: uppercase; color: rgba(161,168,160,0.9); }
+.ml__v b { font: 800 96px/0.9 var(--font); letter-spacing: -0.05em; }
+.ml__id { display: grid; gap: 10px; justify-items: end; font-size: 22px; color: rgba(161,168,160,0.95); }
+.ml__id span:first-child { color: rgba(225,232,225,0.9); }

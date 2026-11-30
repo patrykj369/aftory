@@ -13,7 +13,7 @@ import { StatusIcon } from './Status';
 import SplitTitle from './SplitTitle';
 import Scene from '../cinema/Scene';
 import ReleaseView from './ReleaseView';
-import { EvidenceView, TopologyView, CampaignView, EV_SIZE, TOPO_SIZE, CAMP_SIZE } from './PanelViews';
+import { EvidenceView, TopologyView, CampaignView, EV_SIZE, TOPO_SIZE, CAMP_SIZE, ModuleLabel, MOD_SIZE } from './PanelViews';
 import buildsData from '../cinema/builds.json';
 import evidenceData from '../cinema/evidence.json';
 import nodesData from '../cinema/nodes.json';
@@ -50,6 +50,7 @@ export default function Features({ t }: { t: Copy }) {
 
       <Scene name="evidence" data={evidenceData} side="bl" tall={230} aria={f.scenes[1]!} labels={[]} screens={[
         { key: 'A', ...EV_SIZE, node: <EvidenceView t={t} /> },
+        { key: 'M', ...MOD_SIZE, node: <ModuleLabel t={t} /> },
       ]}>
         <Chapter c={ch[1]!} />
       </Scene>
