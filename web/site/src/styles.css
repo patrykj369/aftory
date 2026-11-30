@@ -958,7 +958,7 @@ input[type='range']::-moz-range-thumb { width: 18px; height: 18px; border-radius
 
 /* the closing copy reads over a dark falloff, not over the floor light */
 @media (min-width: 900px) {
-  .fn3 .scene__frame::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgba(5,6,5,0.82) 0%, rgba(5,6,5,0.5) 30%, rgba(5,6,5,0) 50%); }
+  .fn3 .scene__frame::after, .scene--evidence .scene__frame::after, .scene--nodes .scene__frame::after, .scene--campaign .scene__frame::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgba(5,6,5,0.82) 0%, rgba(5,6,5,0.5) 30%, rgba(5,6,5,0) 50%); }
 }
 /* the release module's live label (engraved look: light ink on the dark face) */
 .ml { position: absolute; inset: 0; display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 36px; padding: 18px 34px; color: rgba(225,232,225,0.88); }
