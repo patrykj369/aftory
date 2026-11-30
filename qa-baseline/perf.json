@@ -1,0 +1,120 @@
+[
+ {
+  "viewport": "1920x1080",
+  "gpu": "NVIDIA GeForce RTX 4060 Laptop GPU (Windows 11, headed Chrome)",
+  "pageHeight": 32618,
+  "heapStartMB": 6,
+  "idle": {
+   "frames": 359,
+   "medianMs": 8.3,
+   "p95Ms": 9,
+   "maxMs": 12,
+   "fpsMedian": 120,
+   "over25msPct": 0,
+   "over50msPct": 0
+  },
+  "normalDown": {
+   "frames": 2172,
+   "medianMs": 8.3,
+   "p95Ms": 16.6,
+   "maxMs": 42,
+   "fpsMedian": 120,
+   "over25msPct": 0,
+   "over50msPct": 0
+  },
+  "normalUp": {
+   "frames": 1162,
+   "medianMs": 8.3,
+   "p95Ms": 9.2,
+   "maxMs": 33,
+   "fpsMedian": 120,
+   "over25msPct": 0,
+   "over50msPct": 0
+  },
+  "heapAfter1MB": 6,
+  "fastDown": {
+   "frames": 454,
+   "medianMs": 8.3,
+   "p95Ms": 9.2,
+   "maxMs": 17,
+   "fpsMedian": 120,
+   "over25msPct": 0,
+   "over50msPct": 0
+  },
+  "fastUp": {
+   "frames": 694,
+   "medianMs": 8.3,
+   "p95Ms": 8.8,
+   "maxMs": 17,
+   "fpsMedian": 120,
+   "over25msPct": 0,
+   "over50msPct": 0
+  },
+  "heapAfter5MB": 6,
+  "cls": 0,
+  "lcpMs": 544,
+  "longTasks": 2,
+  "longTaskTotalMs": 278,
+  "longestTaskMs": 189,
+  "console": []
+ },
+ {
+  "viewport": "3440x1440",
+  "gpu": "NVIDIA GeForce RTX 4060 Laptop GPU (Windows 11, headed Chrome)",
+  "pageHeight": 41402,
+  "heapStartMB": 6,
+  "idle": {
+   "frames": 359,
+   "medianMs": 8.3,
+   "p95Ms": 8.7,
+   "maxMs": 12,
+   "fpsMedian": 120,
+   "over25msPct": 0,
+   "over50msPct": 0
+  },
+  "normalDown": {
+   "frames": 1363,
+   "medianMs": 8.3,
+   "p95Ms": 16.7,
+   "maxMs": 100,
+   "fpsMedian": 120,
+   "over25msPct": 3,
+   "over50msPct": 1
+  },
+  "normalUp": {
+   "frames": 2800,
+   "medianMs": 8.4,
+   "p95Ms": 16.4,
+   "maxMs": 125,
+   "fpsMedian": 119,
+   "over25msPct": 3,
+   "over50msPct": 0
+  },
+  "heapAfter1MB": 6,
+  "fastDown": {
+   "frames": 263,
+   "medianMs": 8.3,
+   "p95Ms": 9.2,
+   "maxMs": 75,
+   "fpsMedian": 120,
+   "over25msPct": 1,
+   "over50msPct": 0
+  },
+  "fastUp": {
+   "frames": 454,
+   "medianMs": 8.4,
+   "p95Ms": 16.7,
+   "maxMs": 83,
+   "fpsMedian": 119,
+   "over25msPct": 3,
+   "over50msPct": 0
+  },
+  "heapAfter5MB": 6,
+  "cls": 0,
+  "lcpMs": 524,
+  "longTasks": 2,
+  "longTaskTotalMs": 282,
+  "longestTaskMs": 186,
+  "console": []
+ }
+]
