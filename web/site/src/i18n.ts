@@ -62,9 +62,9 @@ const en = {
     release: { app: 'Releases', title: 'Release', immutable: 'immutable', digest: 'Artifact digest', sbom: 'SBOM', sbomV: 'CycloneDX JSON · linked', compare: 'Compared with', differs: 'Different digest · separate build' },
     scenes: [
       'Two lit panels in a dark studio show Aftory’s release view of version 4.2.1: one for build-431, one for build-432. As the camera comes round, both views show that the digests differ, so the two builds stay separate.',
-      'A customer’s server and an Aftory panel in a dark studio. A light pulse runs from the server to the panel, which shows the evidence record: source, method, scope, observed and received time, build and result.',
-      'Four compact servers of one installation stand in a row, each with its own status light: verified, affected, stale and one dark, unknown. The Aftory panel behind them shows the same installation as a topology.',
-      'A tall Aftory panel shows campaign C-0142 with four installations standing around it. Three light up as runtime evidence comes in; the fourth sends nothing, so closing the campaign as verified stays blocked.',
+      'The release module of version 4.2.1 and an Aftory panel in a dark studio. Runtime evidence from a customer’s installation arrives as a seal and docks into the module’s first socket, which lights up; the panel shows the evidence record: source, method, scope, observed and received time, build and result.',
+      'The release module has four sockets, one per node of an installation. Seals arrive for three of them, each in its state’s colour: verified, affected and stale; the fourth socket stays empty, unknown. The Aftory panel behind shows the same installation as a topology.',
+      'A tall Aftory panel shows campaign C-0142 with four installations around it, each a module with one socket. Seals of runtime evidence dock into three of them; the fourth socket stays empty, so closing the campaign as verified stays blocked.',
     ] as string[],
     record: {
       title: 'Evidence record',
@@ -355,9 +355,9 @@ const pl: Copy = {
     release: { app: 'Wydania', title: 'Wydanie', immutable: 'niezmienne', digest: 'Skrót artefaktu', sbom: 'SBOM', sbomV: 'CycloneDX JSON · powiązany', compare: 'Porównanie z', differs: 'Inny skrót · osobny build' },
     scenes: [
       'Dwie oświetlone tafle w ciemnym studiu pokazują widok wydania 4.2.1 w Aftory: jedna dla build-431, druga dla build-432. Gdy kamera obchodzi je dookoła, oba widoki pokazują, że skróty się różnią, więc buildy pozostają osobne.',
-      'Serwer klienta i tafla Aftory w ciemnym studiu. Impuls światła biegnie od serwera do tafli, która pokazuje rekord dowodu: źródło, metodę, zakres, czas obserwacji i odbioru, build i wynik.',
-      'Cztery kompaktowe serwery jednej instalacji stoją w rzędzie, każdy z własną diodą stanu: potwierdzony, dotknięty, nieaktualny i jeden ciemny, nieznany. Tafla Aftory za nimi pokazuje tę samą instalację jako topologię.',
-      'Wysoka tafla Aftory pokazuje kampanię C-0142, a wokół niej stoją cztery instalacje. Trzy zapalają się, gdy przychodzą dowody z runtime; czwarta nic nie przysyła, więc zamknięcie kampanii jako potwierdzonej pozostaje zablokowane.',
+      'Moduł wydania 4.2.1 i tafla Aftory w ciemnym studiu. Dowód z runtime z instalacji klienta przylatuje jako pieczęć i wpina się w pierwsze gniazdo modułu, które się zapala; tafla pokazuje rekord dowodu: źródło, metodę, zakres, czas obserwacji i odbioru, build i wynik.',
+      'Moduł wydania ma cztery gniazda, po jednym na węzeł instalacji. Do trzech przylatują pieczęcie w kolorze swojego stanu: potwierdzony, dotknięty i nieaktualny; czwarte gniazdo zostaje puste, nieznane. Tafla Aftory za nim pokazuje tę samą instalację jako topologię.',
+      'Wysoka tafla Aftory pokazuje kampanię C-0142, a wokół niej stoją cztery instalacje, każda jako moduł z jednym gniazdem. Pieczęcie dowodów z runtime wpinają się w trzy z nich; czwarte gniazdo zostaje puste, więc zamknięcie kampanii jako potwierdzonej pozostaje zablokowane.',
     ] as string[],
     record: {
       title: 'Rekord dowodu',

@@ -55,11 +55,9 @@ export default function Features({ t }: { t: Copy }) {
         <Chapter c={ch[1]!} />
       </Scene>
 
-      <Scene name="nodes" data={nodesData} side="tl" tall={230} aria={f.scenes[2]!} labels={f.tree.nodes.map(([n, s], i) => ({
-        key: `n${i}`, className: `lbl-node lbl-node--top lbl-node--${s}`, from: 0.12 + i * 0.12,
-        node: <span className="lbl-node__n"><StatusIcon state={s as St} /><b className="mono">{n}</b></span>,
-      }))} screens={[
+      <Scene name="nodes" data={nodesData} side="tl" tall={230} aria={f.scenes[2]!} labels={[]} screens={[
         { key: 'A', ...TOPO_SIZE, node: <TopologyView t={t} /> },
+        { key: 'M', ...MOD_SIZE, node: <ModuleLabel t={t} /> },
       ]}>
         <Chapter c={ch[2]!} />
       </Scene>

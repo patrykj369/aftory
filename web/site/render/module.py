@@ -41,8 +41,8 @@ def _flat_caps(o):
     return o
 
 
-def module(name, loc=(0, 0), rot=0.0, z=0.0):
-    """Builds a module under one empty; returns {root, top, sockets (local), glows}."""
+def module(name, loc=(0, 0), rot=0.0, z=0.0, n=4):
+    """Builds a module under one empty (n sockets, from the right); returns {root, top, sx, glows, edge}."""
     m = mats()
     root = bpy.data.objects.new(name, None)
     bpy.context.scene.collection.objects.link(root)
@@ -57,7 +57,8 @@ def module(name, loc=(0, 0), rot=0.0, z=0.0):
     x0, x1, y0, y1 = LABEL
     part(lib.rbox(name + '_label', (x1 - x0, y1 - y0, 0.01), ((x0 + x1) / 2, (y0 + y1) / 2, H + 0.017), m['label'], bevel=0.004, segs=1))
     glows = []
-    for i, x in enumerate(SOCK_X):
+    sx = SOCK_X[len(SOCK_X) - n:]
+    for i, x in enumerate(sx):
         part(_flat_caps(lib.cyl(f'{name}_ring{i}', SOCK_R + 0.035, 0.03, (x, SOCK_Y, H + 0.01), m['ring'], bevel=0.0)))
         part(_flat_caps(lib.cyl(f'{name}_sock{i}', SOCK_R, 0.034, (x, SOCK_Y, H + 0.012), m['sock'], bevel=0.0)))
         g = lib.emissive(f'{name}_glow{i}', '#b8e35f', 0.0)
@@ -66,7 +67,7 @@ def module(name, loc=(0, 0), rot=0.0, z=0.0):
     # a thin light line along the front edge: white while waiting, lime once evidence arrives
     edge = lib.emissive(name + '_edge', '#e9efe9', 0.0)
     part(lib.rbox(name + '_edge', (W - 0.3, 0.012, 0.012), (0, -D / 2 - 0.004, 0.07), edge, bevel=0.0, segs=1))
-    return {'root': root, 'top': H + 0.02, 'glows': glows, 'edge': edge}
+    return {'root': root, 'top': H + 0.02, 'glows': glows, 'edge': edge, 'sx': sx}
 
 
 def seal(name, state):
@@ -77,7 +78,7 @@ def seal(name, state):
 
 
 def socket_world(mod, i, lift=0.0):
-    return mod['root'].matrix_world @ Vector((SOCK_X[i], SOCK_Y, H + 0.08 + lift))
+    return mod['root'].matrix_world @ Vector((mod['sx'][i], SOCK_Y, H + 0.08 + lift))
 
 
 def place_seal(o, mod, i, x, start):
