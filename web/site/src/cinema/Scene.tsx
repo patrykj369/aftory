@@ -184,9 +184,9 @@ export default function Scene({ id, name, data, tracks, labels, screens = [], st
           flip = true;
           x = left ? Math.max(x, cb[2] + 24 - ox) : Math.min(x, cb[0] - 24 - ox - w);
         }
-        // keep it inside the picture
-        x = Math.min(sw - 8 - ox - w, Math.max(8 - ox, x));
-        y = Math.min(sh - 8 - oy - h, Math.max(8 - oy, y));
+        // keep it inside the visible picture (the frame overhangs the window by 16 px for the parallax)
+        x = Math.min(sw - 28 - ox - w, Math.max(28 - ox, x));
+        y = Math.min(sh - 28 - oy - h, Math.max(28 - oy, y));
         // labels that would land on one another (small screens, close anchors) step apart vertically;
         // the last step that worked is tried first, so they do not jump between frames
         if (on) {

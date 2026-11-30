@@ -203,7 +203,9 @@ export default function Hero({ t, title }: { t: Copy; title: React.ReactNode }) 
         if (!node) return;
         const [x, y] = at(fr[k] as number[]);
         node.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
-        node.classList.toggle('is-on', show && labelOn(p, k) && !underCap(x, y));
+        // only for an installation inside the picture (a label cut by the window edge is not shown)
+        const inView = x > 80 && x < sw - 80 && y > NAV + 8 && y < sh - 90;
+        node.classList.toggle('is-on', show && inView && labelOn(p, k) && !underCap(x, y));
         const { st, ver } = stateAt(p, n);
         if (node.dataset.st !== st) {
           node.dataset.st = st;
