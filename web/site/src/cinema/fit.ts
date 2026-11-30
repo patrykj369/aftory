@@ -5,10 +5,13 @@
 // overlays land exactly on the rendered pixels.
 export interface Crop { x: number; y: number; w: number; h: number }
 
-export function cover(fw: number, fh: number, bw: number, bh: number, fx = 0.5, fy = 0.5): Crop {
-  const s = Math.max(bw / fw, bh / fh);
+// `z` > 1 zooms out of the cover fit (never past the frame's full width): the
+// crop is then taller than the frame and the box gets empty bands above and
+// below, which the scene's edge fade turns into darkness.
+export function cover(fw: number, fh: number, bw: number, bh: number, fx = 0.5, fy = 0.5, z = 1): Crop {
+  const s = Math.max(Math.max(bw / fw, bh / fh) / Math.max(1, z), bw / fw);
   const w = bw / s, h = bh / s;
-  return { x: (fw - w) * fx, y: (fh - h) * fy, w, h };
+  return { x: (fw - w) * fx, y: h > fh ? (fh - h) / 2 : (fh - h) * fy, w, h };
 }
 
 /** A point given in normalised frame coordinates, in frame pixels. */

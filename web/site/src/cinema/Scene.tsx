@@ -32,7 +32,8 @@ function extent(frames: Record<string, unknown>[], keys: string[]): Box {
     if (x! < -0.05 || x! > 1.05 || y! < -0.05 || y! > 1.05) return;
     x0 = Math.min(x0, x!); x1 = Math.max(x1, x!); y0 = Math.min(y0, y!); y1 = Math.max(y1, y!);
   };
-  for (const f of frames) for (const k of keys) {
+  // the part of the move where the set comes to rest and is read; earlier frames fly in from outside
+  for (const f of frames.slice(Math.floor(frames.length * 0.4))) for (const k of keys) {
     const a = f[k] as { q?: number[][] } | number[] | number[][] | undefined;
     if (!a) continue;
     if (Array.isArray(a)) { if (Array.isArray(a[0])) (a as number[][]).forEach(add); else add(a); }
@@ -60,7 +61,9 @@ export default function Scene({ id, name, data, tracks, labels, screens = [], st
   const ts = useMemo(() => tracks ?? tracksFor(name, data.w, data.h, data.frames), [tracks, name, data]);
   // the copy's column, in stage px (measured on resize)
   const cbox = useRef<Box | null>(null);
-  const sizes = useRef<[number, number][]>([]);
+  const sizes = useRef<[number, number, number, number][]>([]);
+  const last = useRef<[number, number][]>([]);
+  const shift = useRef<number[]>([]);
 
   const left = side === 'tl' || side === 'bl';
   // the objects' extent in the current track's frame (a wide track shows the base frame in its centre)
@@ -68,21 +71,37 @@ export default function Scene({ id, name, data, tracks, labels, screens = [], st
     const k = data.w / data.h / (fw / fh);
     return [0.5 + (ext[0] - 0.5) * k, ext[1], 0.5 + (ext[2] - 0.5) * k, ext[3]];
   };
+  // the copy only matters where it sits on the picture (beside it on large screens, below it on compact ones)
+  const copyRoom = (sw: number, sh: number) => {
+    const c = cbox.current;
+    const beside = c ? c[1] < sh - 1 && c[3] > 1 : window.innerWidth >= 900;
+    if (!beside) return 0;
+    return c ? (left ? c[2] + 32 : sw - c[0] + 32) / sw : 0.36;
+  };
+  // the picture's scale: cover, unless the set would not fit beside the copy; then up to 1.3x smaller
+  // (never narrower than the stage), the bands above and below fading into the page
+  const scale = (sw: number, sh: number, fw: number, fh: number) => {
+    const sc = Math.max(sw / fw, sh / fh), room = copyRoom(sw, sh);
+    if (!room) return sc;
+    const e = extIn(fw, fh), need = (sw * (1 - room) - 24) / ((e[2] - e[0]) * fw);
+    return Math.max(sw / fw, sc / 1.3, Math.min(sc, need));
+  };
+  const fz = (sw: number, sh: number, fw: number, fh: number) => Math.max(sw / fw, sh / fh) / scale(sw, sh, fw, fh);
   const fx = (sw: number, sh: number, fw: number, fh: number) => {
-    const s = Math.max(sw / fw, sh / fh), cw = sw / s;
+    const s = scale(sw, sh, fw, fh), cw = sw / s;
     if (fw - cw < 1) return 0.5;
     const e = extIn(fw, fh);
-    const c = cbox.current;
-    const room = c ? (left ? c[2] + 32 : sw - c[0] + 32) / sw : 0.36;
-    // keep the objects out of the copy's column, then as centred as that allows
+    const room = copyRoom(sw, sh);
+    if (!room) return Math.min(1, Math.max(0, Math.min(Math.max(0.5, (e[2] * fw - cw) / (fw - cw)), (e[0] * fw) / (fw - cw))));
+    // never cut the far side of the set; within that, keep it out of the copy's column, then centred
     const fitR = (e[2] * fw - cw) / (fw - cw), fitL = (e[0] * fw) / (fw - cw);
-    let x = Math.min(Math.max(0.5, fitR), fitL);
-    if (left) x = Math.min(x, (e[0] * fw - room * cw) / (fw - cw));
-    else x = Math.max(x, (e[2] * fw - (1 - room) * cw) / (fw - cw));
+    let x: number;
+    if (left) x = Math.max(fitR, Math.min(0.5, (e[0] * fw - room * cw) / (fw - cw)));
+    else x = Math.min(fitL, Math.max(0.5, (e[2] * fw - (1 - room) * cw) / (fw - cw)));
     return Math.min(1, Math.max(0, x));
   };
   const fy = (sw: number, sh: number, fw: number, fh: number) => {
-    const s = Math.max(sw / fw, sh / fh), ch = sh / s;
+    const s = scale(sw, sh, fw, fh), ch = sh / s;
     if (fh - ch < 1) return 0.5;
     const mid = ((ext[1] + ext[3]) / 2) * fh;
     return Math.min(1, Math.max(0, (mid - ch / 2) / (fh - ch)));
@@ -118,14 +137,18 @@ export default function Scene({ id, name, data, tracks, labels, screens = [], st
   }, []);
 
   useScrub({
-    section: sec, stage, canvas: cv, n: data.n, still: key, tracks: ts, name, fx, fy,
+    section: sec, stage, canvas: cv, n: data.n, still: key, tracks: ts, name, fx, fy, fz,
     onFrame: ({ f, at, p, sw, sh, moved }: FrameInfo) => {
       const box = lab.current;
       if (!box) return;
       if (moved) {
         const st = stage.current!.getBoundingClientRect(), cr = copy.current?.getBoundingClientRect();
         cbox.current = cr && cr.width ? [cr.left - st.left, cr.top - st.top, cr.right - st.left, cr.bottom - st.top] : null;
-        sizes.current = Array.from(box.children, (c) => [(c as HTMLElement).offsetWidth, (c as HTMLElement).offsetHeight]);
+        // each label's box relative to its anchor point (its CSS translate), measured where it stands now
+        sizes.current = Array.from(box.children, (c, k) => {
+          const el = c as HTMLElement, r = el.getBoundingClientRect(), [lx, ly] = last.current[k] ?? [0, 0];
+          return [el.offsetWidth, el.offsetHeight, r.left - st.left - lx, r.top - st.top - ly];
+        });
       }
       if (afi && face.current && f.face) {
         face.current.place((f.face as number[][]).map((q) => at(q)), 1, 1);
@@ -133,11 +156,16 @@ export default function Scene({ id, name, data, tracks, labels, screens = [], st
         const tgt = afi.look ? (f[afi.look] as number[] | undefined) : undefined;
         face.current.look(tgt ? at(tgt) : look.current);
       }
+      // live screens and placed labels: later labels keep clear of both
+      const placed: Box[] = [];
       screens.forEach((sc, k) => {
         const el = scr.current?.children[k] as HTMLElement | undefined;
         const a = f[sc.key] as { q: number[][] } | undefined;
         if (!el || !a) return;
-        el.style.transform = quadMatrix(sc.w, sc.h, a.q.map((c) => at(c)) as Pt[]);
+        const q = a.q.map((c) => at(c)) as Pt[];
+        const xs = q.map((c) => c[0]), ys = q.map((c) => c[1]);
+        placed.push([Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]);
+        el.style.transform = quadMatrix(sc.w, sc.h, q);
         el.style.setProperty('--p', p.toFixed(3));
         el.dataset.step = String(Math.min(9, Math.floor(p * 10)));
       });
@@ -146,19 +174,34 @@ export default function Scene({ id, name, data, tracks, labels, screens = [], st
         const el = box.children[k] as HTMLElement | undefined;
         const a = f[l.key] as number[] | undefined;
         if (!el || !a) return;
+        const on = p >= (l.from ?? 0);
         let [x, y] = at(a);
-        // labels hang centred under/over their anchor; if that box meets the copy, flip it to the far side
-        const [w, h] = sizes.current[k] ?? [200, 60];
+        const [w, h, ox, oy] = sizes.current[k] ?? [200, 60, -100, -60];
+        const bx = (x: number, y: number): Box => [x + ox, y + oy, x + ox + w, y + oy + h];
+        // a label whose box meets the copy moves to the copy's far side
         let flip = false;
-        if (cb && hit([x - w / 2, y - h - 14, x + w / 2, y + 14], [cb[0] - 12, cb[1] - 12, cb[2] + 12, cb[3] + 12])) {
+        if (cb && hit(bx(x, y), [cb[0] - 12, cb[1] - 12, cb[2] + 12, cb[3] + 12])) {
           flip = true;
-          x = left ? Math.max(x, cb[2] + 24 + w / 2) : Math.min(x, cb[0] - 24 - w / 2);
+          x = left ? Math.max(x, cb[2] + 24 - ox) : Math.min(x, cb[0] - 24 - ox - w);
         }
-        x = Math.min(sw - w / 2 - 8, Math.max(w / 2 + 8, x));
-        y = Math.min(sh - 8, Math.max(h + 24, y));
+        // keep it inside the picture
+        x = Math.min(sw - 8 - ox - w, Math.max(8 - ox, x));
+        y = Math.min(sh - 8 - oy - h, Math.max(8 - oy, y));
+        // labels that would land on one another (small screens, close anchors) step apart vertically;
+        // the last step that worked is tried first, so they do not jump between frames
+        if (on) {
+          const gap = h + 6, prev = shift.current[k] ?? 0;
+          const steps = [prev, 0, gap, -gap, 2 * gap, -2 * gap].filter((d, i, all) => all.indexOf(d) === i);
+          const ok = (d: number) => { const b = bx(x, y + d); return b[1] >= 4 && b[3] <= sh - 4 && !placed.some((q) => hit(b, [q[0] - 4, q[1] - 4, q[2] + 4, q[3] + 4])); };
+          const d = steps.find(ok) ?? 0;
+          shift.current[k] = d;
+          y += d;
+          placed.push(bx(x, y));
+        }
+        last.current[k] = [x, y];
         el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
         el.classList.toggle('is-flip', flip);
-        el.classList.toggle('is-on', p >= (l.from ?? 0));
+        el.classList.toggle('is-on', on);
       });
     },
   });

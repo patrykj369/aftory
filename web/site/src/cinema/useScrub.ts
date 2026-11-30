@@ -66,6 +66,8 @@ export interface ScrubOpts {
   /** object-position of the crop (0..1); a function may move it with the stage size */
   fx?: number | ((sw: number, sh: number, fw: number, fh: number) => number);
   fy?: number | ((sw: number, sh: number, fw: number, fh: number) => number);
+  /** zoom out of the cover fit (>= 1) where the set would not fit beside the copy */
+  fz?: number | ((sw: number, sh: number, fw: number, fh: number) => number);
   name?: string;
   /** called after every draw with the displayed frame, and for the still when static */
   onFrame?: (o: FrameInfo) => void;
@@ -93,7 +95,7 @@ export function useScrub(o: ScrubOpts) {
     let shown = -1, want = 0, wantP = 0, ready = false;
     let crop: Crop = { x: 0, y: 0, w: 1, h: 1 };
 
-    const val = (v: ScrubOpts['fx'], fw: number, fh: number) => (typeof v === 'function' ? v(sw, sh, fw, fh) : v ?? 0.5);
+    const val = (v: ScrubOpts['fx'], fw: number, fh: number, d = 0.5) => (typeof v === 'function' ? v(sw, sh, fw, fh) : v ?? d);
     const measure = () => {
       const r = stage.getBoundingClientRect();
       sw = r.width || 1; sh = r.height || 1;
@@ -106,7 +108,7 @@ export function useScrub(o: ScrubOpts) {
       const ok = vs.find((v) => Math.max((sw * dpr) / v.w, (sh * dpr) / v.h) <= 1.02);
       return [track, ok ?? vs[vs.length - 1]!];
     };
-    const cropFor = (v: Variant) => cover(v.w, v.h, sw, sh, val(o.fx, v.w, v.h), val(o.fy, v.w, v.h));
+    const cropFor = (v: Variant) => cover(v.w, v.h, sw, sh, val(o.fx, v.w, v.h), val(o.fy, v.w, v.h), val(o.fz, v.w, v.h, 1));
     const at = (q: readonly number[]): [number, number] => {
       const v = cur?.v;
       if (!v) return [q[0]! * sw, q[1]! * sh];
@@ -204,7 +206,21 @@ export function useScrub(o: ScrubOpts) {
       if (j === shown && !force && !resized && !moved) return;
       crop = c;
       if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
-      ctx.drawImage(L.bmps[j]!, c.x, c.y, c.w, c.h, 0, 0, w, h);
+      if (c.y < 0 || c.x < 0) {
+        // zoomed out: draw the part of the crop that lies on the frame, the rest stays empty
+        const k = w / c.w, x0 = Math.max(0, c.x), y0 = Math.max(0, c.y), x1 = Math.min(L.v.w, c.x + c.w), y1 = Math.min(L.v.h, c.y + c.h);
+        ctx.clearRect(0, 0, w, h);
+        const dy0 = (y0 - c.y) * k, dy1 = (y1 - c.y) * k, fade = (dy1 - dy0) * 0.12;
+        ctx.drawImage(L.bmps[j]!, x0, y0, x1 - x0, y1 - y0, (x0 - c.x) * k, dy0, (x1 - x0) * k, dy1 - dy0);
+        // soften the picture's own top and bottom edges into the empty bands
+        ctx.globalCompositeOperation = 'destination-out';
+        for (const [a, b] of [[dy0, dy0 + fade], [dy1, dy1 - fade]] as const) {
+          const g = ctx.createLinearGradient(0, a, 0, b);
+          g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = g; ctx.fillRect(0, Math.min(a, b), w, fade);
+        }
+        ctx.globalCompositeOperation = 'source-over';
+      } else ctx.drawImage(L.bmps[j]!, c.x, c.y, c.w, c.h, 0, 0, w, h);
       shown = j;
       if (!ready) { ready = true; sec.classList.add('is-ready'); }
       const f = L.anchors[j];
@@ -238,7 +254,7 @@ export function useScrub(o: ScrubOpts) {
       const anchors = typeof t.anchors === 'function' ? await t.anchors() : t.anchors;
       if (dead || live) return;
       const v = t.variants[0]!;
-      crop = cover(v.w, v.h, sw, sh, val(o.fx, v.w, v.h), val(o.fy, v.w, v.h));
+      crop = cover(v.w, v.h, sw, sh, val(o.fx, v.w, v.h), val(o.fy, v.w, v.h), val(o.fz, v.w, v.h, 1));
       const f = anchors[o.still];
       const atS = (q: readonly number[]): [number, number] => [((q[0]! * v.w - crop.x) / crop.w) * sw, ((q[1]! * v.h - crop.y) / crop.h) * sh];
       if (f) o.onFrame?.({ i: o.still, p: 1, want: 1, f, at: atS, sw, sh, moved: true });

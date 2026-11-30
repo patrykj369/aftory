@@ -58,6 +58,15 @@ export default function Planner({ t }: { t: Copy }) {
   const budgetId = useId();
   const root = useRef<HTMLElement | null>(null);
   useEffect(() => setApproved(false), [r]);
+  // once the reader works in the window, its scroll-driven tilt stops (nothing clickable moves)
+  useEffect(() => {
+    const el = root.current;
+    if (!el) return;
+    const on = (e: Event) => { if ((e.target as HTMLElement).closest('.app')) el.classList.add('is-engaged'); };
+    el.addEventListener('pointerdown', on);
+    el.addEventListener('focusin', on);
+    return () => { el.removeEventListener('pointerdown', on); el.removeEventListener('focusin', on); };
+  }, []);
 
   // One entry sequence when the window comes into view: the frame, then the rows, then the totals.
   useMotion((m) => {
