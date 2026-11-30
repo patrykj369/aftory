@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Integrations as an orbit: metal plaques (prerendered, render/orbit.py) turn
-// around the customer's server rack with Afi (Aftory runs on your own
-// infrastructure). Each plaque shows the rendered step that
+// around the release module with Afi behind it (the module's label is live).
+// Each plaque shows the rendered step that
 // matches its place on the orbit, so the light on it changes as it turns, and
 // it passes in front of and behind the core. The symbol and the name are live
 // on top of the plaque. Pointing at a plaque or focusing it stops the orbit
@@ -12,6 +12,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Cpu, FileJson, FileSpreadsheet, Radar, Webhook, Workflow, type LucideIcon } from 'lucide-react';
 import type { Copy } from '../i18n';
 import coreData from '../cinema/orbit-core.json';
+import { quadMatrix, type Pt } from '../cinema/quad';
+import { ModuleLabel, MOD_SIZE } from './PanelViews';
 import AfiFace, { type AfiFaceApi } from '../cinema/AfiFace';
 
 const ICONS: LucideIcon[] = [FileJson, Radar, Workflow, Cpu, FileSpreadsheet, Webhook];
@@ -38,8 +40,15 @@ export default function Orbit({ t }: { t: Copy }) {
     const n = plaques.length;
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     let a = 0.35, raf = 0, last = 0, on = false;
+    const lbl = el.querySelector<HTMLElement>('.orb__lbl');
     const place = () => {
       const r = el.getBoundingClientRect();
+      // the module's live label on its face: the 4 rendered corners, in the cut-out's own box
+      const cw = el.querySelector<HTMLElement>('.orb__corewrap');
+      if (lbl && cw) {
+        const w = cw.offsetWidth, h = cw.offsetHeight;
+        lbl.style.transform = quadMatrix(MOD_SIZE.w, MOD_SIZE.h, coreData.M.q.map(([x, y]) => [x! * w, y! * h]) as Pt[]);
+      }
       const rx = r.width * 0.42, ry = r.height * 0.17, cx = r.width / 2, cy = r.height * 0.56;
       let front = -1, best = -2;
       plaques.forEach((p, i) => {
@@ -98,6 +107,7 @@ export default function Orbit({ t }: { t: Copy }) {
       <div className="orb__stage" ref={box}>
         <div className="orb__corewrap">
           <img className="orb__core" src={`${BASE}core.webp`} alt="" width={coreData.w} height={coreData.h} loading="lazy" decoding="async" />
+          <div className="orb__lbl" style={{ width: MOD_SIZE.w, height: MOD_SIZE.h }} aria-hidden="true"><ModuleLabel t={t} /></div>
           <svg className="orb__face" viewBox={`0 0 ${coreData.w} ${coreData.h}`} aria-hidden="true"><AfiFace ref={face} /></svg>
         </div>
         <ul className="orb__list" aria-label={sc.mvp}>

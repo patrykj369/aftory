@@ -5,8 +5,8 @@
 #           step that matches each plaque's place on the orbit, so its light
 #           changes with its orientation, and draws the integration's symbol
 #           and name live on top (no text in textures)
-#   core    the customer's server rack with Afi on top (Aftory runs on your
-#           own infrastructure), seen almost level, as a cut-out
+#   core    the release module with every socket proven and Afi behind it,
+#           seen slightly from above, as a cut-out (label and face live)
 # Usage: python orbit.py OUT plaque|core [scale] [samples]
 import sys
 import os
@@ -46,25 +46,27 @@ else:
     s = lib.reset((int(1200 * SCALE), int(900 * SCALE)), SAMPLES)
     s.render.film_transparent = True
     s.render.image_settings.color_mode = 'RGBA'
-    import infra
+    import module as modmod
     import afi as afimod
-    RK = infra.rack('rack', units=7, base=(0.0, 0.0))
-    M = infra.mats()
-    lib.set_emit(M['led'], 1.2)
-    for _o, m in RK['oks']:
-        lib.set_emit(m, 2.6)
+    MOD = modmod.module('mod', loc=(0.0, 0.0), rot=0)
+    for i in range(4):
+        sl = modmod.seal(f'seal{i}', 'fixed')
+        modmod.place_seal(sl, MOD, i, 1.0, Vector((0, 0, 5)))
+        lib.set_emit(MOD['glows'][i], 3.0)
+    lib.set_emit(MOD['edge'], 2.2)
+    MOD['edge'].node_tree.nodes['Principled BSDF'].inputs['Emission Color'].default_value = lib.hexrgb('#b8e35f')
     am = lib.satin('afi', '#c9ec72', 0.4)
     a = afimod.build('afi', am)
-    a.scale = (0.62, 0.62, 0.62)
-    a.location = (-0.1, -0.1, RK['top'])
+    a.scale = (0.95, 0.95, 0.95)
+    a.location = (-0.3, 1.25, 0.0)
     lib.area('key', (-9, -4, 9), (0, 0, 1), (7, 4), 2200, '#f4f6f2')
     lib.area('rim', (8, 9, 4), (0, 0, 1), (10, 0.6), 2400, '#cfe8d6')
     lib.area('rim2', (-8, 9, 4), (0, 0, 1), (10, 0.6), 1400, '#cfe8d6')
     lib.area('fill', (0, -14, 5), (0, 0, 1), (10, 10), 90, '#ffffff')
-    cam = lib.camera(lib.orbit((0, 0, 1.75), 13, 10, 0), (0, 0, 1.75), lens=50)
+    cam = lib.camera(lib.orbit((0, 0.3, 0.5), 10, 28, 0), (0, 0.3, 0.5), lens=50)
     mw = a.matrix_world
     bpy.context.view_layer.update()
     face = [lib.r4(p) for p in lib.project([a.matrix_world @ q for q in afimod.face_anchor_local()])]
-    lib.save_json(os.path.join(OUT, 'core.json'), {'w': s.render.resolution_x, 'h': s.render.resolution_y, 'face': face})
+    lib.save_json(os.path.join(OUT, 'core.json'), {'w': s.render.resolution_x, 'h': s.render.resolution_y, 'face': face, 'M': modmod.label_quad(MOD)})
     s.render.filepath = os.path.join(OUT, 'core.png')
     bpy.ops.render.render(write_still=True)

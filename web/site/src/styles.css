@@ -797,8 +797,9 @@ input[type='range']::-moz-range-thumb { width: 18px; height: 18px; border-radius
 .orb__head { text-align: center; }
 .orb__title { font-size: clamp(36px, 4.4vw, 64px); line-height: 1.04; letter-spacing: -0.045em; font-weight: 800; max-width: 16ch; margin: 0 auto; }
 .orb__lead { color: var(--muted); max-width: 52ch; margin: 18px auto 0; font-size: 17px; }
-.orb__stage { position: relative; height: clamp(380px, 62vw, 700px); max-width: 1440px; margin: 24px auto 0; }
-.orb__corewrap { position: absolute; left: 50%; top: 54%; height: 84%; aspect-ratio: 528 / 997; translate: -50% -50%; z-index: 2; }
+.orb__stage { position: relative; height: clamp(320px, 44vw, 580px); max-width: 1440px; margin: 24px auto 0; }
+.orb__corewrap { position: absolute; left: 50%; top: 54%; width: min(52%, 600px); aspect-ratio: 919 / 541; translate: -50% -50%; z-index: 2; }
+.orb__lbl { position: absolute; left: 0; top: 0; transform-origin: 0 0; pointer-events: none; }
 .orb__core { width: 100%; height: 100%; display: block; }
 .orb__face { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .orb__list { position: absolute; inset: 0; }
