@@ -128,7 +128,7 @@ export default function Orbit({ t }: { t: Copy }) {
         <p className="orb__lead">{sc.orbitLead}</p>
       </div>
       <div className="orb__stage" ref={box}>
-        <div className="orb__corewrap">
+        <div className="orb__corewrap" style={{ aspectRatio: `${coreData.w} / ${coreData.h}` }}>
           <img className="orb__core" src={`${BASE}core.webp`} alt="" width={coreData.w} height={coreData.h} loading="lazy" decoding="async" />
           <div className="orb__lbl" style={{ width: MOD_SIZE.w, height: MOD_SIZE.h }} aria-hidden="true"><ModuleLabel t={t} /></div>
           <svg className="orb__face" viewBox={`0 0 ${coreData.w} ${coreData.h}`} aria-hidden="true"><AfiFace ref={face} /></svg>

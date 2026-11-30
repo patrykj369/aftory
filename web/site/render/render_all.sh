@@ -35,7 +35,7 @@ for s in $SCENES; do
              bash encode_hero.sh "$out" "$HERE/../public/cinema/hero/$hd" "$w"
              if [ "$A" = base ]; then cp "$out/anchors.json" "$HERE/../src/cinema/hero-anchors.json"; fi
              "$PY" hero_tracks.py ;;
-      orbit) ;;
+      orbit) "${PYPIL:-python3}" encode_orbit.py "$out" || echo "orbit: run encode_orbit.py $out with Pillow" ;;
       *)     "$PY" encode_tracks.py "$s" "$out" ;;
     esac
   done
