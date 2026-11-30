@@ -255,6 +255,12 @@ export function useScrub(o: ScrubOpts) {
       if (dead || live) return;
       const v = t.variants[0]!;
       crop = cover(v.w, v.h, sw, sh, val(o.fx, v.w, v.h), val(o.fy, v.w, v.h), val(o.fz, v.w, v.h, 1));
+      // the poster image shows exactly this crop, so the labels land on it
+      const img = stage.querySelector<HTMLImageElement>('.scene__still');
+      if (img) {
+        const kx = sw / crop.w, ky = sh / crop.h;
+        Object.assign(img.style, { objectFit: 'fill', inset: 'auto', maxWidth: 'none', maxHeight: 'none', left: `${(-crop.x * kx).toFixed(1)}px`, top: `${(-crop.y * ky).toFixed(1)}px`, width: `${(v.w * kx).toFixed(1)}px`, height: `${(v.h * ky).toFixed(1)}px` });
+      }
       const f = anchors[o.still];
       const atS = (q: readonly number[]): [number, number] => [((q[0]! * v.w - crop.x) / crop.w) * sw, ((q[1]! * v.h - crop.y) / crop.h) * sh];
       if (f) o.onFrame?.({ i: o.still, p: 1, want: 1, f, at: atS, sw, sh, moved: true });
