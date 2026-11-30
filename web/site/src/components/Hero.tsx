@@ -37,7 +37,14 @@ type HFrame = { face: number[][]; cell: number[] };
 const HF = (heroAnchors as { fps: number; frames: HFrame[] }).frames;
 const FPS = (heroAnchors as { fps: number }).fps;
 const LAST = HF.length - 1;
-type SFrame = Record<string, number[] | number[][]> & { P?: { q: number[][] } };
+type SFrame = Record<string, number[] | number[][]> & { P?: { q: number[][] }; PO?: number[][][] };
+
+// a mask that is opaque except where the given polygons (stage px) lie
+const occMask = (w: number, h: number, polys: [number, number][][]) => {
+  const d = polys.map((poly) => `M${poly.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join('L')}Z`).join('');
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='${w.toFixed(0)}' height='${h.toFixed(0)}'><defs><mask id='m'><rect width='100%' height='100%' fill='white'/><path d='${d}' fill='black'/></mask></defs><rect width='100%' height='100%' fill='white' mask='url(%23m)'/></svg>`;
+  return `url("data:image/svg+xml,${svg.replace(/</g, '%3C').replace(/>/g, '%3E')}")`;
+};
 // story anchors are fetched with the frames, not in the first bundle
 type SDT = { n: number; w: number; h: number; frames: SFrame[] };
 const SD_META = { n: 180, w: 1440, h: 810 };
@@ -84,6 +91,7 @@ export default function Hero({ t, title }: { t: Copy; title: React.ReactNode }) 
   const cv = useRef<HTMLCanvasElement | null>(null);
   const lab = useRef<HTMLDivElement | null>(null);
   const scr = useRef<HTMLDivElement | null>(null);
+  const clipEl = useRef<HTMLDivElement | null>(null);
   const face = useRef<AfiFaceApi | null>(null);
   const story = useRef({ p: 0, intro: true });
   const sd = useRef<SDT | null>(null);
@@ -110,20 +118,39 @@ export default function Hero({ t, title }: { t: Copy; title: React.ReactNode }) 
       if (!inStory) return;
       const fr = sd.current?.frames[i];
       if (!fr) return;
+      // reads first: the stage size and the active caption's box (labels must not sit under it)
+      const sr = stage.current!.getBoundingClientRect();
+      const day = DAYS.findIndex(([a, b]) => p >= a && p < b);
+      const capEl = day >= 0 ? el.querySelectorAll<HTMLElement>('.st-day')[day] : el.querySelector<HTMLElement>('.st-end');
+      const cr = capEl?.getBoundingClientRect();
+      const cap = cr && cr.width ? [cr.left - sr.left - 16, cr.top - sr.top - 16, cr.right - sr.left + 16, cr.bottom - sr.top + 16] : null;
+      const underCap = (x: number, y: number) => !!cap && x + 90 > cap[0]! && x - 90 < cap[2]! && y + 80 > cap[1]! && y < cap[3]!;
       f.place(fr.face as number[][], FW, FH);
       const [fc, look] = afiAt(p);
       f.face(fc);
       f.look(look ? [(fr[look] as number[])[0]! * FW, (fr[look] as number[])[1]! * FH] : null);
       // day captions
-      const day = DAYS.findIndex(([a, b]) => p >= a && p < b);
       el.querySelectorAll<HTMLElement>('.st-day').forEach((n, k) => n.classList.toggle('is-on', k === day));
       el.querySelector('.st-end')?.classList.toggle('is-on', p >= END);
       // Aftory's installed-base view on the console in the set: live states from the beats
       const con = scr.current;
       if (con && fr.P) {
-        con.style.transform = quadMatrix(CON_W, CON_H, fr.P.q.map((c) => at(c)) as Pt[]);
+        const q = fr.P.q.map((c) => at(c)) as Pt[];
+        con.style.transform = quadMatrix(CON_W, CON_H, q);
         con.style.setProperty('--p', p.toFixed(3));
-        con.classList.toggle('is-on', p > 0.04);
+        // only while the whole screen is in the frame: a screen cut by the edge reads as a glitch
+        const inFrame = q.every(([x, y]) => x > -0.02 * sr.width && x < 1.02 * sr.width && y > -0.02 * sr.height && y < 1.02 * sr.height);
+        con.classList.toggle('is-on', p > 0.04 && inFrame);
+        // racks, the workstation and Afi in front of the console hide that part of the screen
+        const occ = (fr.PO ?? []).filter((poly) => poly.length > 2);
+        const clip = clipEl.current;
+        if (clip) {
+          const key = `${i}:${sr.width}x${sr.height}`;
+          if (clip.dataset.k !== key) {
+            clip.dataset.k = key;
+            clip.style.maskImage = clip.style.webkitMaskImage = occ.length ? occMask(sr.width, sr.height, occ.map((poly) => poly.map((c) => at(c)))) : 'none';
+          }
+        }
         let dk = 0;
         DAYS.forEach(([a], k) => { if (p >= a) dk = k; });
         setConsole(con, beats[dk]!.day, KEYS.map((_, n) => stateAt(p, n)));
@@ -135,7 +162,7 @@ export default function Hero({ t, title }: { t: Copy; title: React.ReactNode }) 
         if (!node) return;
         const [x, y] = at(fr[k] as number[]);
         node.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
-        node.classList.toggle('is-on', show && labelOn(p, k));
+        node.classList.toggle('is-on', show && labelOn(p, k) && !underCap(x, y));
         const { st, ver } = stateAt(p, n);
         if (node.dataset.st !== st) {
           node.dataset.st = st;
@@ -261,7 +288,9 @@ export default function Hero({ t, title }: { t: Copy; title: React.ReactNode }) 
           <svg ref={svg} className="hero3__over" viewBox={`0 0 ${FW} ${FH}`} preserveAspectRatio="none" aria-hidden="true">
             <AfiFace ref={face} />
           </svg>
-          <div className="st-screen" ref={scr} style={{ width: CON_W, height: CON_H }} aria-hidden="true"><ConsoleView t={t} /><i className="scene__sheen" /></div>
+          <div className="st-clip" ref={clipEl} aria-hidden="true">
+            <div className="st-screen" ref={scr} style={{ width: CON_W, height: CON_H }}><ConsoleView t={t} /><i className="scene__sheen" /></div>
+          </div>
           <div className="st-labels" ref={lab} aria-hidden="true">
             <div className="st-rel"><span className="mono">4.2.1</span></div>
             {KEYS.map((k, n) => (

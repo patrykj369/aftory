@@ -251,7 +251,13 @@ TOPS = {'cloud': Vector((5.8, 4.2, CLOUD[0]['top'] + 0.3)), 'server': Vector((2.
 BASES = {'cloud': Vector((5.8, 4.0, 0.4)), 'server': Vector((2.3, -1.2, 0.4)), 'ws': Vector((-5.6, 0.2, 0.3))}
 
 
+OCC = None
+
+
 def anchors():
+    global OCC
+    if OCC is None:
+        OCC = panels.groups_by_prefix(('rack', 'dc', 'ws_', 'afi'))
     bpy.context.view_layer.update()
     out = {}
     mw = afi.matrix_world
@@ -264,6 +270,7 @@ def anchors():
     out['chg_c'] = console_point(0.5, ROW_Y['server'])
     out['core'] = console_point(0.5, 0.5)
     out['P'] = panels.quad(CON)
+    out['PO'] = panels.occluders(CON, OCC)
     return out
 
 

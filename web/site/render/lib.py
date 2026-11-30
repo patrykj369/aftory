@@ -11,6 +11,7 @@
 #              page can place live HTML/SVG (Afi's face, labels) on the render
 import math
 import json
+import os
 import bpy
 import addon_utils
 from mathutils import Vector
@@ -35,6 +36,16 @@ def reset(res=(1920, 1080), samples=64, fps=30):
     s = bpy.context.scene
     s.render.engine = 'CYCLES'
     s.cycles.device = 'CPU'
+    gpu = os.environ.get('AFTORY_GPU', '').upper()  # OPTIX, CUDA, HIP, ONEAPI or METAL: render on that GPU
+    if gpu:
+        prefs = bpy.context.preferences.addons['cycles'].preferences
+        prefs.compute_device_type = gpu
+        prefs.get_devices()
+        for d in prefs.devices:
+            d.use = d.type == gpu
+        if any(d.use for d in prefs.devices):
+            s.cycles.device = 'GPU'
+        print('render device:', s.cycles.device, [d.name for d in prefs.devices if d.use])
     s.cycles.samples = samples
     s.cycles.use_adaptive_sampling = True
     s.cycles.adaptive_threshold = 0.02

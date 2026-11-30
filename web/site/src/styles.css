@@ -793,7 +793,7 @@ input[type='range']::-moz-range-thumb { width: 18px; height: 18px; border-radius
 .lbl-lock b { font-weight: 650; }
 
 /* ---------- v13 integrations orbit ---------- */
-.orb { padding: 120px 0 40px; }
+.orb { padding: 120px 0 40px; overflow-x: clip; }
 .orb__head { text-align: center; }
 .orb__title { font-size: clamp(36px, 4.4vw, 64px); line-height: 1.04; letter-spacing: -0.045em; font-weight: 800; max-width: 16ch; margin: 0 auto; }
 .orb__lead { color: var(--muted); max-width: 52ch; margin: 18px auto 0; font-size: 17px; }
@@ -922,6 +922,7 @@ input[type='range']::-moz-range-thumb { width: 18px; height: 18px; border-radius
 .cv__row[data-st='fixed'] .cv__st { color: var(--accent); }
 .cv__foot { display: flex; gap: 40px; align-items: center; padding: 0 30px; border-top: 1px solid rgba(240,242,238,0.1); background: #0b0d0b; font-size: 16px; color: var(--muted); }
 .cv__foot b { color: var(--text); font-size: 22px; margin-left: 8px; }
+.st-clip { position: absolute; inset: 0; pointer-events: none; -webkit-mask-size: 100% 100%; mask-size: 100% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
 .st-screen { position: absolute; left: 0; top: 0; transform-origin: 0 0; overflow: hidden; opacity: 0; transition: opacity .35s var(--ease); will-change: transform; backface-visibility: hidden; pointer-events: none; }
 .st-screen.is-on { opacity: 1; }
 .pv { position: absolute; inset: 0; display: grid; grid-template-rows: auto 1fr; background: #080a08; color: var(--text); }
