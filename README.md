@@ -35,6 +35,7 @@ W tym repozytorium słowo „chroniony” zawsze dotyczy wskazanej podatności, 
 | [DONE_TASKS.md](DONE_TASKS.md) | Rejestr zakończonych prac |
 | [AGENTS.md](AGENTS.md) | Reguły pracy w repozytorium, także dla agentów AI |
 | [Zasady licencjonowania](docs/14_LICENSING.md) | Model komercyjny, dystrybucja, obowiązki i wyjątki PolyForm |
+| [Art direction witryny](docs/15_WEBSITE_ART_DIRECTION.md) | Paleta, materiały, światło, obiekty 3D, Afi, storyboard, system ruchu i budżet wydajności (v13) |
 | [LICENSE.md](LICENSE.md) | Oficjalny tekst PolyForm Noncommercial 1.0.0 |
 | [NOTICE.md](NOTICE.md) | Informacje o prawach i noty do uzupełnienia przed publikacją |
 

@@ -1,0 +1,68 @@
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Integrations "Orbital Ecosystem": the parts that the page composes.
+#   plaque  one brushed metal plaque turning a full circle about its vertical
+#           axis in 36 steps, on a transparent background; the page shows the
+#           step that matches each plaque's place on the orbit, so its light
+#           changes with its orientation, and draws the integration's symbol
+#           and name live on top (no text in textures)
+#   core    the customer's server rack with Afi on top (Aftory runs on your
+#           own infrastructure), seen almost level, as a cut-out
+# Usage: python orbit.py OUT plaque|core [scale] [samples]
+import sys
+import os
+import math
+sys.path.insert(0, os.path.dirname(__file__))
+OUT, WHAT = sys.argv[1], sys.argv[2]
+SCALE = float(sys.argv[3]) if len(sys.argv) > 3 else 1.0
+SAMPLES = int(sys.argv[4]) if len(sys.argv) > 4 else 24
+import bpy
+import lib
+from mathutils import Vector
+
+os.makedirs(OUT, exist_ok=True)
+if WHAT == 'plaque':
+    s = lib.reset((int(320 * SCALE), int(240 * SCALE)), SAMPLES)
+    s.render.film_transparent = True
+    s.render.image_settings.color_mode = 'RGBA'
+    m = lib.brushed('plaque', '#7d857f', 0.24, 0.75)
+    g = lib.matte('engr', '#101210', 0.7, 0.2)
+    root = bpy.data.objects.new('root', None)
+    bpy.context.scene.collection.objects.link(root)
+    lib.rbox('plaque', (2.4, 0.16, 1.6), (0, 0, 0), m, bevel=0.12, segs=5).parent = root
+    for y in (-0.085, 0.085):  # an engraved border on both faces
+        for (sx, sz, x, z) in ((2.0, 0.03, 0, 0.62), (2.0, 0.03, 0, -0.62), (0.03, 1.24, -1.0, 0), (0.03, 1.24, 1.0, 0)):
+            lib.rbox(f'b{y}{x}{z}', (sx, 0.012, sz), (x, y, z), g, bevel=0.004, segs=1).parent = root
+    lib.area('key', (-4, -5, 4), (0, 0, 0), (3, 3), 300, '#f2f4f0')
+    lib.area('rim', (4, 3, 2), (0, 0, 0), (1, 4), 260, '#dbe6de')
+    lib.area('top', (0, 0, 5), (0, 0, 0), (4, 2), 120, '#ffffff')
+    lib.camera((0, -9, 0.9), (0, 0, 0), lens=85)
+    for i in range(36):
+        root.rotation_euler = (0, 0, math.radians(i * 10))
+        s.render.filepath = os.path.join(OUT, f'p{i:02d}.png')
+        bpy.ops.render.render(write_still=True)
+else:
+    s = lib.reset((int(1200 * SCALE), int(900 * SCALE)), SAMPLES)
+    s.render.film_transparent = True
+    s.render.image_settings.color_mode = 'RGBA'
+    import infra
+    import afi as afimod
+    RK = infra.rack('rack', units=7, base=(0.0, 0.0))
+    M = infra.mats()
+    lib.set_emit(M['led'], 1.2)
+    for _o, m in RK['oks']:
+        lib.set_emit(m, 2.6)
+    am = lib.satin('afi', '#c9ec72', 0.4)
+    a = afimod.build('afi', am)
+    a.scale = (0.62, 0.62, 0.62)
+    a.location = (-0.1, -0.1, RK['top'])
+    lib.area('key', (-9, -4, 9), (0, 0, 1), (7, 4), 2200, '#f4f6f2')
+    lib.area('rim', (8, 9, 4), (0, 0, 1), (10, 0.6), 2400, '#cfe8d6')
+    lib.area('rim2', (-8, 9, 4), (0, 0, 1), (10, 0.6), 1400, '#cfe8d6')
+    lib.area('fill', (0, -14, 5), (0, 0, 1), (10, 10), 90, '#ffffff')
+    cam = lib.camera(lib.orbit((0, 0, 1.75), 13, 10, 0), (0, 0, 1.75), lens=50)
+    mw = a.matrix_world
+    bpy.context.view_layer.update()
+    face = [lib.r4(p) for p in lib.project([a.matrix_world @ q for q in afimod.face_anchor_local()])]
+    lib.save_json(os.path.join(OUT, 'core.json'), {'w': s.render.resolution_x, 'h': s.render.resolution_y, 'face': face})
+    s.render.filepath = os.path.join(OUT, 'core.png')
+    bpy.ops.render.render(write_still=True)

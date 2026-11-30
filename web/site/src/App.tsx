@@ -5,11 +5,12 @@ import { Download, Server } from 'lucide-react';
 import { DOWNLOAD_URL } from './links';
 import { usePauseOffscreen, useRevealAll } from './hooks/motion';
 import SplitTitle from './components/SplitTitle';
-import Journey from './components/Journey';
+import Hero from './components/Hero';
 import Days from './components/Days';
 import Statement from './components/Statement';
 import Features from './components/Features';
 import Fleet from './components/Fleet';
+import Orbit from './components/Orbit';
 import Planner from './components/Planner';
 import Roles from './components/Roles';
 import LicenseDoc from './components/LicenseDoc';
@@ -84,7 +85,7 @@ export default function App() {
       </header>
 
       <main id="main">
-        <Journey t={t} title={
+        <Hero t={t} title={
           <>
             <h1 id="hero-title" className="hero__title" key={lang} aria-label={t.hero.title.join(' ')}>
               {t.hero.title.map((line, li) => (
@@ -111,8 +112,9 @@ export default function App() {
         } />
         <Days t={t} />
         <Statement t={t} />
-        <Fleet t={t} />
         <Features t={t} />
+        <Fleet t={t} />
+        <Orbit t={t} />
         <Planner t={t} />
         <Roles t={t} />
 

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // The forty-day timeline for phones, short screens and reduced motion: the
-// same five beats as the pinned Journey scene, as a vertical rail of events.
+// same five beats as the pinned story in Hero, as a vertical rail of events.
 // Each event shows the three installations (cloud, customer server, workstation)
 // with their version box tinted by the evidence state (and always labelled in
 // text). Each row plays a short entry once when it comes into view.
@@ -21,7 +21,7 @@ const NX = [0, 2.6, 5.2];
 
 export default function Days({ t }: { t: Copy }) {
   const d = t.days;
-  // On large screens with motion the pinned Journey tells this story; skip the DOM entirely.
+  // On large screens with motion the pinned story in Hero tells it; skip the DOM entirely.
   const full = useMedia(MQ.full);
   const pc = (v: number, of: number) => `${((v / of) * 100).toFixed(2)}%`;
   if (full) return null;

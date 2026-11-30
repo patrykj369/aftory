@@ -17,6 +17,7 @@ const en = {
     primary: 'Download',
     secondary: 'See how it works',
     selfHosted: 'Self-hosted. Runs on your own infrastructure.',
+    sceneLabel: 'A row of a customer’s server racks with Afi on the first. The release runs in along the row as a path of light; the servers light up rack by rack where evidence arrived, and one stays dark because nothing has reported from it.',
   },
   states: {
     affected: 'Affected',
@@ -58,6 +59,13 @@ const en = {
       { tag: 'Campaigns', title: 'Close only what is proven.', body: 'Remediation tasks, customer communication, exceptions and reports with evidence IDs. Verified closure stays blocked while any node is unknown.' },
     ],
     builds: [['build-431', 'sha256:c3a9f04e1b7d2a65'], ['build-432', 'sha256:7f10be93c2d48e01']] as [string, string][],
+    release: { app: 'Releases', title: 'Release', immutable: 'immutable', digest: 'Artifact digest', sbom: 'SBOM', sbomV: 'CycloneDX JSON · linked', compare: 'Compared with', differs: 'Different digest · separate build' },
+    scenes: [
+      'Two lit panels in a dark studio show Aftory’s release view of version 4.2.1: one for build-431, one for build-432. As the camera comes round, both views show that the digests differ, so the two builds stay separate.',
+      'A customer’s server and an Aftory panel in a dark studio. A light pulse runs from the server to the panel, which shows the evidence record: source, method, scope, observed and received time, build and result.',
+      'Four compact servers of one installation stand in a row, each with its own status light: verified, affected, stale and one dark, unknown. The Aftory panel behind them shows the same installation as a topology.',
+      'A tall Aftory panel shows campaign C-0142 with four installations standing around it. Three light up as runtime evidence comes in; the fourth sends nothing, so closing the campaign as verified stays blocked.',
+    ] as string[],
     record: {
       title: 'Evidence record',
       rows: [['Source', 'runtime manifest (authorised)'], ['Method', 'read of the running process'], ['Scope', 'Customer C · app-01'], ['Observed', '2026‑11‑05 12:04'], ['Received', '2026‑11‑05 12:06'], ['Build', '4.2.1+431 · matches release'], ['Result', 'fixed, verified']] as [string, string][],
@@ -139,6 +147,17 @@ const en = {
     later: 'Later',
     laterItems: ['SPDX, VEX', 'Jira', 'Signed offline reports', 'CRM / ITSM'],
     planned: 'planned',
+    orbitTitle: 'Plugs into what you already run.',
+    orbitLead: 'Six integrations bring builds, events and runtime evidence in. Nothing on this orbit is a promise: each one exists in the MVP.',
+    orbitHint: 'Point at a plaque or focus it to stop the orbit and see what it brings in.',
+    desc: [
+      'CycloneDX JSON: the SBOM of every build, so Aftory knows which components a release contains.',
+      'Dependency‑Track: findings and project IDs, imported under control. A missing finding never counts as fixed.',
+      'Azure DevOps events: release, build, manifest and deployment events from your pipeline. A deployment is recorded, not taken as runtime proof.',
+      'Windows / .NET runtime check: reads which build is actually running. This is the evidence that confirms a fix.',
+      'CSV import: customers, installations and nodes, with explicit mapping and a preview before anything is saved.',
+      'Ingest API: an authenticated endpoint for runtime, deployment and change events from your own tools.',
+    ],
     title: 'Your systems stay yours.',
     lead: 'Aftory only reads what you give it: manifests, events and imports. Three things it never does, by design.',
     rules: [
@@ -174,6 +193,7 @@ const en = {
     lead: 'Cloud tenants, customer servers, clusters and workstations. Aftory collects versions, deployments and runtime evidence from every installation and keeps them as one current picture, the one reports, campaigns and the gap list are made from.',
     inLabel: 'Installations',
     outLabel: 'What you get from it',
+    scene: 'Three kinds of installation in one dark set: a cloud tenant as a row of racks in a data centre, a customer’s server rack and a workstation. Each carries its live installation card from Aftory.',
     more: '+ 4 more installations',
     rows: [
       ['cloud', 'Customer A', 'cloud · eu-central', '4.2.1', 'fixed', 'runtime manifest · 2 h ago'],
@@ -245,6 +265,7 @@ const en = {
     paid: 'Commercial use, including self‑hosting in a company, needs a separate license.',
     notOss: 'Source‑available, not an open source license. Only the full English text is binding.',
     hint: 'Pick a card to read it',
+    scene: 'A monumental zero of brushed graphite metal between dark architectural planes, turning slowly while a strip of light crosses it. Afi sits at its foot.',
   },
   licensePage: {
     back: 'Back to aftory',
@@ -258,6 +279,7 @@ const en = {
     body: 'Aftory follows every installation of your release and shows the reason behind each state. It would rather show an unknown than a fake green.',
     primary: 'Download',
     secondary: 'Read the FAQ',
+    scene: 'The closed Evidence Core with Afi on top, turning slightly under a rim light; its data paths and one inner cell glow lime.',
   },
   footer: {
     tagline: 'Security doesn’t end at release.',
@@ -288,6 +310,7 @@ const pl: Copy = {
     primary: 'Pobierz',
     secondary: 'Zobacz, jak to działa',
     selfHosted: 'Self-hosted. Działa na Twojej infrastrukturze.',
+    sceneLabel: 'Rząd szaf serwerowych klienta z Afim na pierwszej. Wydanie biegnie wzdłuż rzędu jako ścieżka światła; serwery zapalają się szafa po szafie tam, gdzie dotarł dowód, a jeden zostaje ciemny, bo nic z niego nie przyszło.',
   },
   states: {
     affected: 'Podatna',
@@ -329,6 +352,13 @@ const pl: Copy = {
       { tag: 'Kampanie', title: 'Zamykaj tylko to, co potwierdzone.', body: 'Zadania naprawcze, komunikacja z klientem, wyjątki i raporty z identyfikatorami dowodów. Zamknięcie zweryfikowane pozostaje zablokowane, dopóki jakikolwiek węzeł jest nieznany.' },
     ],
     builds: [['build-431', 'sha256:c3a9f04e1b7d2a65'], ['build-432', 'sha256:7f10be93c2d48e01']] as [string, string][],
+    release: { app: 'Wydania', title: 'Wydanie', immutable: 'niezmienne', digest: 'Skrót artefaktu', sbom: 'SBOM', sbomV: 'CycloneDX JSON · powiązany', compare: 'Porównanie z', differs: 'Inny skrót · osobny build' },
+    scenes: [
+      'Dwie oświetlone tafle w ciemnym studiu pokazują widok wydania 4.2.1 w Aftory: jedna dla build-431, druga dla build-432. Gdy kamera obchodzi je dookoła, oba widoki pokazują, że skróty się różnią, więc buildy pozostają osobne.',
+      'Serwer klienta i tafla Aftory w ciemnym studiu. Impuls światła biegnie od serwera do tafli, która pokazuje rekord dowodu: źródło, metodę, zakres, czas obserwacji i odbioru, build i wynik.',
+      'Cztery kompaktowe serwery jednej instalacji stoją w rzędzie, każdy z własną diodą stanu: potwierdzony, dotknięty, nieaktualny i jeden ciemny, nieznany. Tafla Aftory za nimi pokazuje tę samą instalację jako topologię.',
+      'Wysoka tafla Aftory pokazuje kampanię C-0142, a wokół niej stoją cztery instalacje. Trzy zapalają się, gdy przychodzą dowody z runtime; czwarta nic nie przysyła, więc zamknięcie kampanii jako potwierdzonej pozostaje zablokowane.',
+    ] as string[],
     record: {
       title: 'Rekord dowodu',
       rows: [['Źródło', 'manifest runtime (autoryzowany)'], ['Metoda', 'odczyt działającego procesu'], ['Zakres', 'Klient C · app-01'], ['Obserwowano', '2026‑11‑05 12:04'], ['Odebrano', '2026‑11‑05 12:06'], ['Build', '4.2.1+431 · zgodny z wydaniem'], ['Wynik', 'naprawione, potwierdzone']] as [string, string][],
@@ -410,6 +440,17 @@ const pl: Copy = {
     later: 'Później',
     laterItems: ['SPDX, VEX', 'Jira', 'Podpisane raporty offline', 'CRM / ITSM'],
     planned: 'planowane',
+    orbitTitle: 'Łączy się z tym, czego już używasz.',
+    orbitLead: 'Sześć integracji dostarcza buildy, zdarzenia i dowody z runtime. Nic na tej orbicie nie jest obietnicą: każda z nich jest w MVP.',
+    orbitHint: 'Wskaż tabliczkę albo ustaw na niej fokus, żeby zatrzymać orbitę i zobaczyć, co wnosi.',
+    desc: [
+      'CycloneDX JSON: SBOM każdego buildu, dzięki któremu Aftory wie, z jakich komponentów składa się wydanie.',
+      'Dependency‑Track: ustalenia i identyfikatory projektów importowane pod kontrolą. Brak ustalenia nigdy nie oznacza naprawy.',
+      'Zdarzenia Azure DevOps: wydania, buildy, manifesty i wdrożenia z Twojego pipeline. Wdrożenie jest zapisywane, ale nie jest dowodem z runtime.',
+      'Pomiar runtime Windows / .NET: odczyt buildu, który naprawdę działa. To dowód, który potwierdza poprawkę.',
+      'Import CSV: klienci, instalacje i węzły, z jawnym mapowaniem i podglądem przed zapisem.',
+      'API ingest: uwierzytelniony punkt dla zdarzeń runtime, wdrożeń i zmian z Twoich własnych narzędzi.',
+    ] as string[],
     title: 'Twoje systemy zostają Twoje.',
     lead: 'Aftory czyta tylko to, co mu przekażesz: manifesty, zdarzenia i importy. Trzech rzeczy nie robi nigdy, z założenia.',
     rules: [
@@ -445,6 +486,7 @@ const pl: Copy = {
     lead: 'Chmury, serwery klientów, klastry i stacje robocze. Aftory zbiera wersje, wdrożenia i dowody z runtime z każdej instalacji i trzyma je jako jeden aktualny obraz, z którego powstają raporty, kampanie i lista luk.',
     inLabel: 'Instalacje',
     outLabel: 'Co z tego masz',
+    scene: 'Trzy rodzaje instalacji w jednym ciemnym planie: chmura jako rząd szaf w centrum danych, szafa serwerowa klienta i stacja robocza. Każda ma swoją żywą kartę instalacji z Aftory.',
     more: '+ 4 kolejne instalacje',
     rows: [
       ['cloud', 'Klient A', 'chmura · eu-central', '4.2.1', 'fixed', 'manifest runtime · 2 h temu'],
@@ -516,6 +558,7 @@ const pl: Copy = {
     paid: 'Zastosowanie komercyjne, także self‑hosting w firmie, wymaga osobnej licencji.',
     notOss: 'Kod dostępny publicznie, ale to nie jest licencja open source. Wiążący jest tylko pełny tekst angielski.',
     hint: 'Wybierz kartę, żeby ją przeczytać',
+    scene: 'Monumentalne zero ze szczotkowanego grafitowego metalu między ciemnymi płaszczyznami architektury, powoli obracane, gdy przesuwa się po nim pas światła. Afi siedzi u jego podstawy.',
   },
   licensePage: {
     back: 'Wróć do aftory',
@@ -529,6 +572,7 @@ const pl: Copy = {
     body: 'Aftory śledzi każdą instalację Twojego wydania i przy każdym stanie pokazuje przyczynę. Woli pokazać „nieznane” niż fałszywą zieleń.',
     primary: 'Pobierz',
     secondary: 'Przeczytaj FAQ',
+    scene: 'Zamknięty Evidence Core z Afi na szczycie, lekko obracany w świetle krawędziowym; jego ścieżki danych i jedna komora świecą limonkowo.',
   },
   footer: {
     tagline: 'Bezpieczeństwo nie kończy się na wydaniu.',

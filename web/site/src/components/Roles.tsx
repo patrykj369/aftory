@@ -1,15 +1,12 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Four people, four questions, one product. Each role gets its own card with a
-// small piece of the real interface that answers its question: an approved
-// assessment with its impact list (Product Security), the release chain kept
-// apart from runtime proof (DevOps), a campaign log (Support) and a report
-// snapshot (Management). Each piece plays in order when the card comes into
-// view (CSS transitions on [data-reveal]): the impact list is assessed row by
-// row, the pipeline runs step by step, the log fills message by message, the
-// report is built cell by cell. Pointing at a card or clicking it plays it
-// again. With reduced motion everything is simply there. Only concepts the
-// product has (docs/03).
-import { useEffect, useRef } from 'react';
+// Four people, four questions, one product: a single product window whose
+// view switches with the role (tabs). Product Security sees an approved
+// assessment with its impact list, DevOps the release chain kept apart from
+// runtime proof, Support a campaign log, Management a report snapshot. The
+// switch takes 400-700 ms (a mask, not a fade-and-slide); then the view plays
+// its short sequence (CSS transitions). With reduced motion everything is
+// simply there. Only concepts the product has (docs/03).
+import { useEffect, useRef, useState } from 'react';
 import { BriefcaseBusiness, GitBranch, Headset, ShieldCheck, type LucideIcon } from 'lucide-react';
 import type { Copy } from '../i18n';
 import type { NodeState } from '../demo/ledger';
@@ -17,7 +14,6 @@ import { StatusIcon } from './Status';
 import SplitTitle from './SplitTitle';
 
 const ICONS: LucideIcon[] = [ShieldCheck, GitBranch, Headset, BriefcaseBusiness];
-const KEYS = ['sec', 'ops', 'sup', 'mgmt'] as const;
 const IMPACT: [NodeState, string][] = [['affected', 'C'], ['unknown', 'B'], ['fixed', 'A'], ['fixed', 'D']];
 
 function Security({ t }: { t: Copy }) {
@@ -108,68 +104,70 @@ function Mgmt({ t }: { t: Copy }) {
 }
 
 const UI = [Security, Ops, Support, Mgmt];
+const NAV_FOR = [2, 0, 3, 5]; // which part of the product each role works in
 
-/** Play a card's sequence again: snap the pieces back without transitions, then let them run. */
-function replay(card: HTMLElement, force: boolean) {
-  if (!card.classList.contains('is-play') || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const now = performance.now();
-  const last = Number(card.dataset.played || 0);
-  if (!force && now - last < 3200) return;
-  card.dataset.played = String(now);
-  card.classList.add('is-reset', 'is-replay');
-  card.classList.remove('is-play');
-  void card.offsetWidth;
-  card.classList.remove('is-reset');
-  card.classList.add('is-play');
-}
-
+/** One product window; the role tabs switch what it shows (400-700 ms), never four separate dashboards. */
 export default function Roles({ t }: { t: Copy }) {
   const R = t.roles;
-  const grid = useRef<HTMLDivElement | null>(null);
-  // Each card plays its sequence once when most of it is on screen.
+  const A = t.planner.app;
+  const [r, setR] = useState(0);
+  const pane = useRef<HTMLDivElement | null>(null);
+  const tabs = useRef<(HTMLButtonElement | null)[]>([]);
+  // replay the pane's sequence when the role changes or the window first comes into view
   useEffect(() => {
-    const cards = Array.from(grid.current?.querySelectorAll<HTMLElement>('.rc') ?? []);
-    if (!('IntersectionObserver' in window)) { cards.forEach((c) => c.classList.add('is-play')); return; }
-    const io = new IntersectionObserver((es) => es.forEach((e) => {
-      if (e.isIntersecting) { e.target.classList.add('is-play'); (e.target as HTMLElement).dataset.played = String(performance.now()); io.unobserve(e.target); }
-    }), { threshold: 0.45 });
-    cards.forEach((c) => io.observe(c));
+    const el = pane.current;
+    if (!el) return;
+    el.classList.remove('is-play');
+    void el.offsetWidth;
+    if (!('IntersectionObserver' in window)) { el.classList.add('is-play'); return; }
+    const io = new IntersectionObserver(([e]) => { if (e?.isIntersecting) { el.classList.add('is-play'); io.disconnect(); } }, { threshold: 0.35 });
+    io.observe(el);
     return () => io.disconnect();
-  }, []);
+  }, [r]);
+  const onKey = (e: React.KeyboardEvent) => {
+    const d = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? -1 : 0;
+    if (!d) return;
+    e.preventDefault();
+    const n = (r + d + R.cards.length) % R.cards.length;
+    setR(n);
+    tabs.current[n]?.focus();
+  };
+  const View = UI[r]!;
+  const c = R.cards[r]!;
   return (
-    <section id="roles" className="roles-sec" aria-labelledby="roles-title">
-      <div className="wrap">
-        <div className="roles-head">
+    <section id="roles" className="roles3" aria-labelledby="roles-title">
+      <div className="wrap roles3__grid">
+        <div className="roles3__side">
           <SplitTitle id="roles-title" text={R.title} />
-          <div className="roles-avs" aria-hidden="true">
-            {ICONS.map((Icon, i) => <span key={i} className={`roles-av roles-av--${KEYS[i]}`}><Icon size={18} strokeWidth={1.8} /></span>)}
+          <div className="roles3__tabs" role="tablist" aria-orientation="vertical" onKeyDown={onKey}>
+            {R.cards.map((card, i) => {
+              const Icon = ICONS[i]!;
+              return (
+                <button key={card.role} ref={(b) => { tabs.current[i] = b; }} type="button" role="tab" id={`role-tab-${i}`} aria-controls="role-pane"
+                  aria-selected={r === i} tabIndex={r === i ? 0 : -1} className={`roles3__tab${r === i ? ' is-on' : ''}`} onClick={() => setR(i)}>
+                  <Icon size={18} strokeWidth={1.8} aria-hidden="true" />
+                  <span><b>{card.role}</b><em>“{card.q}”</em></span>
+                </button>
+              );
+            })}
           </div>
         </div>
-        <div className="roles-grid" ref={grid}>
-          {R.cards.map((c, i) => {
-            const Icon = ICONS[i]!;
-            const View = UI[i]!;
-            return (
-              <article
-                key={c.role}
-                className={`rc rc--${KEYS[i]}`}
-                data-reveal
-                style={{ ['--d' as string]: `${(i % 2) * 120}ms` }}
-                onPointerEnter={(e) => { if (e.pointerType === 'mouse') replay(e.currentTarget, false); }}
-                onClick={(e) => replay(e.currentTarget, true)}
-              >
-                <header className="rc__head">
-                  <span className={`roles-av roles-av--${KEYS[i]}`} aria-hidden="true"><Icon size={18} strokeWidth={1.8} /></span>
-                  <div>
-                    <h3 className="rc__role">{c.role}</h3>
-                    <p className="rc__q">“{c.q}”</p>
-                  </div>
-                </header>
+        <div className="roles3__win">
+          <div className="app roles3__app">
+            <div className="app__bar" aria-hidden="true">
+              <span className="app__dots"><i /><i /><i /></span>
+              <span className="app__title mono">Aftory · {A.nav[NAV_FOR[r]!]}</span>
+            </div>
+            <div className="roles3__body">
+              <ul className="roles3__nav" aria-hidden="true">
+                {A.nav.map((n, i) => <li key={n} className={i === NAV_FOR[r] ? 'is-on' : ''}>{n}</li>)}
+              </ul>
+              <div className="roles3__pane" id="role-pane" role="tabpanel" aria-labelledby={`role-tab-${r}`} ref={pane} key={r}>
                 <View t={t} />
-                <p className="rc__a">{c.a}</p>
-              </article>
-            );
-          })}
+              </div>
+            </div>
+          </div>
+          <p className="roles3__a" aria-live="polite">{c.a}</p>
         </div>
       </div>
     </section>
