@@ -18,6 +18,8 @@
   <ItemGroup>
     <!-- Official CycloneDX schemas, validated offline (PSCP-011). Copied next to every app that references Infrastructure. -->
     <None Include="..\..\contracts\schemas\vendor\cyclonedx\**\*.schema.json" LinkBase="schemas/cyclonedx" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Aftory's own contract schemas (PSCP-014 findings import): the same files the contract tests use. -->
+    <None Include="..\..\contracts\schemas\findings-import.v1.schema.json;..\..\contracts\schemas\common.v1.schema.json" LinkBase="schemas/aftory" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <!-- CSV column rules (PSCP-013): the contract file itself, so import and contract tests cannot drift apart. -->

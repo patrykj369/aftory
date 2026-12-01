@@ -81,6 +81,7 @@ app.MapProductEndpoints();
 app.MapSbomEndpoints();
 app.MapInstalledBaseEndpoints();
 app.MapInstallationImportEndpoints();
+app.MapFindingEndpoints();
 
 await app.RunAsync();
 return 0;

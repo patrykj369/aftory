@@ -52,6 +52,9 @@ public static class DependencyInjection
         services.AddScoped<IJobHandler, InstalledBase.InstallationImportHandler>();
         services.AddSingleton<Products.CycloneDxValidator>();
         services.AddScoped<IJobHandler, Products.SbomImportHandler>();
+        services.AddScoped<Findings.FindingImports>();
+        services.AddSingleton<Findings.FindingReportValidator>();
+        services.AddScoped<IJobHandler, Findings.FindingImportHandler>();
         services.AddScoped<RawDocumentStore>();
         services.AddSingleton<JobRunner>();
         services.AddSingleton<OutboxDispatcher>();

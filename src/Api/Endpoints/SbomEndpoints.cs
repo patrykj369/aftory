@@ -124,7 +124,7 @@ internal static class SbomEndpoints
     }
 
     /// <summary>Reads at most <paramref name="limit"/> bytes; null when the body is larger.</summary>
-    private static async Task<ReadOnlyMemory<byte>?> ReadAsync(Stream body, long limit, CancellationToken ct)
+    internal static async Task<ReadOnlyMemory<byte>?> ReadAsync(Stream body, long limit, CancellationToken ct)
     {
         using var buffer = new MemoryStream();
         var chunk = new byte[81920];

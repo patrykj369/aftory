@@ -883,13 +883,15 @@ button:disabled {
   border-radius: var(--radius-m);
   background: var(--bg-deep);
 }
-.import-file input[type='file'] {
+.import-file input[type='file'],
+.field input[type='file'] {
   font: inherit;
   font-size: 13px;
   color: var(--muted);
   max-width: 100%;
 }
-.import-file input[type='file']::file-selector-button {
+.import-file input[type='file']::file-selector-button,
+.field input[type='file']::file-selector-button {
   font: inherit;
   font-weight: 600;
   margin-right: 10px;
@@ -954,4 +956,106 @@ button:disabled {
   .tiles {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+
+/* SCA findings (PSCP-014). Severity stays in the cobalt palette: urgency reads as fill weight, not hue. */
+.tiles--filter {
+  grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+}
+button.tile {
+  font: inherit;
+  color: var(--text);
+  text-align: left;
+  display: grid;
+  gap: 4px;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease;
+}
+button.tile:hover {
+  border-color: var(--accent);
+}
+button.tile[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent-fill) 22%, var(--bg-deep));
+}
+.tile__label {
+  font-size: 12px;
+  color: var(--muted);
+}
+.tile__value {
+  font-size: 26px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.tile--critical .tile__value {
+  color: var(--text);
+}
+.tile--critical {
+  box-shadow: inset 3px 0 0 var(--text);
+}
+.tile--high {
+  box-shadow: inset 3px 0 0 var(--accent-fill-hi);
+}
+.tile--medium {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.tile--muted .tile__value,
+.tile--unknown .tile__value,
+.tile--low .tile__value {
+  color: var(--muted);
+}
+.sev {
+  width: fit-content;
+  justify-self: start;
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.sev--critical {
+  background: var(--text);
+  color: var(--ink);
+}
+.sev--high {
+  background: var(--accent-fill);
+  color: var(--on-accent);
+}
+.sev--medium {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.sev--low {
+  border-color: var(--border);
+  color: var(--muted);
+}
+.sev--unknown {
+  border: 1px dashed var(--muted);
+  color: var(--muted);
+}
+.sev--none {
+  color: var(--muted);
+}
+.row--muted td {
+  color: var(--muted);
+}
+.block {
+  display: block;
+}
+.tag--review {
+  border-style: dashed;
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.block-tag {
+  display: inline-block;
+  margin: 6px 0 0;
+  padding: 3px 8px;
+  border-radius: var(--radius-s);
+  white-space: normal;
+  line-height: 1.4;
 }
