@@ -1,0 +1,63 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+
+namespace Aftory.Domain.Identity;
+
+/// <summary>A producer organisation using Aftory. All tenant data is scoped by its id (ADR-007).</summary>
+public sealed class Tenant
+{
+    public Guid Id { get; init; }
+    public required string Slug { get; init; }
+    public required string Name { get; set; }
+    public DateTimeOffset CreatedAt { get; init; }
+}
+
+/// <summary>
+/// A person known to Aftory, identified only by the OIDC issuer and subject. There are no local
+/// passwords (FR-002). Email and name are display data from the identity provider, never keys.
+/// </summary>
+public sealed class User
+{
+    public Guid Id { get; init; }
+    public required string Issuer { get; init; }
+    public required string Subject { get; init; }
+    public string? Email { get; set; }
+    public string? DisplayName { get; set; }
+    public DateTimeOffset CreatedAt { get; init; }
+    public DateTimeOffset LastSeenAt { get; set; }
+}
+
+public enum MembershipStatus
+{
+    Active = 1,
+    Revoked = 2,
+}
+
+/// <summary>The only thing that gives a user access to a tenant. Checked on every request.</summary>
+public sealed class Membership : ITenantOwned
+{
+    public Guid TenantId { get; init; }
+    public Guid UserId { get; init; }
+    public Role Roles { get; set; }
+    public MembershipStatus Status { get; set; }
+    public DateTimeOffset CreatedAt { get; init; }
+    public DateTimeOffset? RevokedAt { get; set; }
+    public Guid? RevokedBy { get; set; }
+}
+
+/// <summary>
+/// Single-use invitation into a tenant. Only a SHA-256 of the token is stored; the token itself is
+/// shown once to the administrator who created it.
+/// </summary>
+public sealed class Invitation : ITenantOwned
+{
+    public Guid Id { get; init; }
+    public Guid TenantId { get; init; }
+    public required string TokenHash { get; init; }
+    public Role Roles { get; init; }
+    public string? Note { get; init; }
+    public Guid? CreatedBy { get; init; }
+    public DateTimeOffset CreatedAt { get; init; }
+    public DateTimeOffset ExpiresAt { get; init; }
+    public DateTimeOffset? AcceptedAt { get; set; }
+    public Guid? AcceptedBy { get; set; }
+}

@@ -1,0 +1,60 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Same-origin fetch wrapper for the BFF API (docs/06 §1). The session lives in an HttpOnly
+// cookie the script cannot read; writes carry the CSRF token, and tenant-scoped calls name the
+// selected tenant, which the server checks against the caller's own memberships.
+
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly detail?: string,
+  ) {
+    super(`API responded ${status}`);
+  }
+}
+
+let csrfToken: string | null = null;
+
+/** Forget the CSRF token: it is bound to the signed-in user, so it changes with the session. */
+export function resetCsrf() {
+  csrfToken = null;
+}
+
+async function csrf(): Promise<string> {
+  if (csrfToken) return csrfToken;
+  const response = await fetch('/api/v1/auth/csrf', { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+  if (!response.ok) throw new ApiError(response.status);
+  csrfToken = ((await response.json()) as { token: string }).token;
+  return csrfToken;
+}
+
+export interface RequestOptions {
+  method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
+  body?: unknown;
+  tenantId?: string | null;
+  signal?: AbortSignal;
+}
+
+export async function api<T>(path: string, { method = 'GET', body, tenantId, signal }: RequestOptions = {}): Promise<T> {
+  const headers: Record<string, string> = { Accept: 'application/json' };
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  if (tenantId) headers['X-Aftory-Tenant'] = tenantId;
+  if (method !== 'GET') headers['X-CSRF-TOKEN'] = await csrf();
+
+  const response = await fetch(`/api/v1${path}`, {
+    method,
+    headers,
+    credentials: 'same-origin',
+    body: body === undefined ? undefined : JSON.stringify(body),
+    signal,
+  });
+  if (!response.ok) {
+    let detail: string | undefined;
+    try {
+      detail = ((await response.json()) as { detail?: string }).detail;
+    } catch {
+      detail = undefined;
+    }
+    throw new ApiError(response.status, detail);
+  }
+  return (await response.json()) as T;
+}

@@ -31,6 +31,17 @@ Otwórz <http://localhost:8080>. Usługi:
 
 Zatrzymanie: `docker compose -f infra/compose/compose.yaml down` (dodaj `-v`, aby usunąć dane bazy).
 
+### Logowanie (Keycloak, PSCP-005)
+
+W `infra\compose\.env` ustaw `AFTORY_OIDC_CLIENT_SECRET`, `KEYCLOAK_ADMIN_PASSWORD` i `AFTORY_DEV_USER_PASSWORD` (np. `openssl rand -base64 32`; pozostałe wartości OIDC są już w `.env.example`). Potem:
+
+```powershell
+docker compose -f infra/compose/compose.yaml --profile oidc up --build -d
+docker compose -f infra/compose/compose.yaml exec api dotnet Aftory.Api.dll create-tenant demo "Demo Software"
+```
+
+Komenda wypisuje jednorazowy link `/invite#token=...`. Otwórz `http://localhost:8080` + ten link, zaloguj się jako `alice` (hasło z `AFTORY_DEV_USER_PASSWORD`) i przyjmij zaproszenie; alice zostaje administratorem organizacji. Kolejne osoby (`sam`, `olga`) zapraszasz w UI: Członkowie → Zaproś członka. Konsola Keycloak: <http://localhost:8081> (`admin` / `KEYCLOAK_ADMIN_PASSWORD`). Bez profilu `oidc` i z pustym `AFTORY_OIDC_AUTHORITY` UI pokazuje ekran logowania, a API odpowiada 503 na `/api/v1/auth/login`. Model tożsamości i tenantów: [docs/17](docs/17_IDENTITY_TENANCY.md).
+
 ## Praca nad kodem
 
 ```powershell
@@ -38,9 +49,11 @@ Zatrzymanie: `docker compose -f infra/compose/compose.yaml down` (dodaj `-v`, ab
 docker compose -f infra/compose/compose.yaml up -d db
 $env:ConnectionStrings__Aftory = "Host=localhost;Port=5432;Database=aftory;Username=aftory;Password=<z .env>"
 dotnet run --project src/Api -- migrate
-dotnet run --project src/Api --urls http://localhost:8081
-cd src/Web; npm ci; $env:AFTORY_API_URL = "http://localhost:8081"; npm run dev   # http://localhost:5173
+dotnet run --project src/Api --urls http://localhost:5080
+cd src/Web; npm ci; $env:AFTORY_API_URL = "http://localhost:5080"; npm run dev   # http://localhost:5173
 ```
+
+Logowanie przy pracy z hot reload: uruchom `keycloak` z profilem `oidc` i ustaw przed `dotnet run` zmienne `Authentication__Oidc__Authority=http://localhost:8081/realms/aftory`, `Authentication__Oidc__ClientId=aftory-web`, `Authentication__Oidc__ClientSecret=<z .env>`, `Authentication__Oidc__RequireHttpsMetadata=false`. Realm ma już adres zwrotny `http://localhost:5173/api/v1/auth/callback`.
 
 Connection string nie ma wartości domyślnej w `appsettings`, celowo: API i worker kończą start z czytelnym błędem, jeśli go brakuje. Hasła trzymaj w `.env` albo w `dotnet user-secrets`, nigdy w repozytorium.
 
@@ -75,16 +88,17 @@ Pliki ignorowane przez git (np. `infra/compose/.env`) nie są skanowane, bo z za
 
 ```text
 src/
-  Api/             ASP.NET Core: HTTP, health, ProblemDetails, correlation ID, komenda migrate
+  Api/             ASP.NET Core: HTTP, health, ProblemDetails, correlation ID, OIDC/BFF, CSRF,
+                   kontekst tenanta, komendy migrate i create-tenant
   Worker/          proces tła (heartbeat; kolejka/outbox w PSCP-006)
-  Domain/          reguły domenowe bez zależności od frameworków (np. IClock)
-  Infrastructure/  EF Core + Npgsql, migracje, zegar systemowy
+  Domain/          reguły domenowe bez zależności od frameworków (IClock, role, tenanci)
+  Infrastructure/  EF Core + Npgsql, migracje, filtr tenanta, usługa tożsamości, zegar
   Web/             React 19 + TypeScript + Vite, i18n EN/PL, paleta Cobalt
 tests/
   UnitTests/       testy jednostkowe
   IntegrationTests/ API na prawdziwym PostgreSQL (Testcontainers)
 infra/
-  compose/         compose.yaml i .env.example
+  compose/         compose.yaml, .env.example, realm Keycloak (profil oidc)
   docker/          Dockerfile API/worker, frontend, konfiguracja nginx
 scripts/           check.ps1, check.sh, license-report.mjs
 ```

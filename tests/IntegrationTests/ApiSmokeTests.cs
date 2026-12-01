@@ -22,6 +22,8 @@ public class ApiSmokeTests(PostgresApiFactory factory) : IClassFixture<PostgresA
         var db = scope.ServiceProvider.GetRequiredService<AftoryDbContext>();
         Assert.Empty(await db.Database.GetPendingMigrationsAsync());
         Assert.NotEmpty(await db.Database.GetAppliedMigrationsAsync());
+        // Every model change ships with a migration (contracts/README.md, migration model).
+        Assert.False(db.Database.HasPendingModelChanges());
     }
 
     [Fact]

@@ -1,0 +1,77 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+import { api, resetCsrf } from './client';
+
+export const roles = ['administrator', 'security-manager', 'operator', 'viewer'] as const;
+export type Role = (typeof roles)[number];
+
+export interface Membership {
+  tenantId: string;
+  slug: string;
+  name: string;
+  roles: Role[];
+}
+
+export interface Me {
+  user: { id: string; displayName: string | null; email: string | null };
+  memberships: Membership[];
+}
+
+export interface Member {
+  userId: string;
+  displayName: string | null;
+  email: string | null;
+  roles: Role[];
+  status: 'active' | 'revoked';
+  joinedAt: string;
+  revokedAt: string | null;
+}
+
+export interface PendingInvitation {
+  id: string;
+  roles: Role[];
+  note: string | null;
+  createdAt: string;
+  expiresAt: string;
+}
+
+export interface IssuedInvitation {
+  id: string;
+  token: string;
+  roles: Role[];
+  expiresAt: string;
+}
+
+export const fetchMe = (signal?: AbortSignal) => api<Me>('/me', { signal });
+
+export function loginUrl(returnUrl: string) {
+  return `/api/v1/auth/login?returnUrl=${encodeURIComponent(returnUrl)}`;
+}
+
+export async function logout(): Promise<string | null> {
+  const result = await api<{ endSessionUrl: string | null }>('/auth/logout', { method: 'POST' });
+  resetCsrf();
+  return result.endSessionUrl;
+}
+
+export const listMembers = (tenantId: string, signal?: AbortSignal) =>
+  api<{ items: Member[] }>('/tenant/members', { tenantId, signal }).then((r) => r.items);
+
+export const listInvitations = (tenantId: string, signal?: AbortSignal) =>
+  api<{ items: PendingInvitation[] }>('/tenant/invitations', { tenantId, signal }).then((r) => r.items);
+
+export const createInvitation = (tenantId: string, input: { roles: Role[]; note?: string; expiresInDays?: number }) =>
+  api<IssuedInvitation>('/tenant/invitations', { method: 'POST', tenantId, body: input });
+
+export const revokeMember = (tenantId: string, userId: string) =>
+  api<Member>(`/tenant/members/${encodeURIComponent(userId)}/revoke`, { method: 'POST', tenantId });
+
+export const changeRoles = (tenantId: string, userId: string, next: Role[]) =>
+  api<Member>(`/tenant/members/${encodeURIComponent(userId)}/roles`, { method: 'PUT', tenantId, body: { roles: next } });
+
+export const acceptInvitation = (token: string) =>
+  api<Membership>('/invitations/accept', { method: 'POST', body: { token } });
+
+/** Invitation link: the token travels in the fragment, which browsers never send to a server or log. */
+export function invitationLink(token: string) {
+  return `${window.location.origin}/invite#token=${token}`;
+}

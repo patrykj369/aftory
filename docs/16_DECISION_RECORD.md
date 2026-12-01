@@ -39,7 +39,7 @@ Wersje przypinane w PSCP-003 i sprawdzane pod kątem wsparcia, licencji i podatn
 - .NET 10 (LTS), ASP.NET Core, EF Core 10 z dostawcą Npgsql (PostgreSQL License).
 - PostgreSQL 17 w kontenerze (obraz oficjalny).
 - React 19 + TypeScript + Vite, ten sam zestaw narzędzi co strona `web/site`, ale osobna aplikacja `src/Web`.
-- Dostawca OIDC dla dev: lokalny kontener w profilu Compose; wybór konkretnego produktu w PSCP-005 po przeglądzie licencji. Do czasu PSCP-005 API nie wystawia danych tenantów.
+- Dostawca OIDC dla dev: Keycloak 26.8.2 (Apache-2.0) w profilu Compose `oidc`, wybrany przez właściciela 2026-12-01. Szczegóły i pozostałe decyzje tożsamości: [docs/17](17_IDENTITY_TENANCY.md).
 - Brak Redis, brokera, Kubernetes i usług cloud. Kolejka i outbox w PostgreSQL (PSCP-006).
 
 ## 3. Marka
@@ -62,7 +62,7 @@ Nazwa Aftory (ADR-015), znak Aftermark, kanoniczna paleta i Afi Peak (ADR-017) s
 |---|---|---|---|
 | Znak towarowy i domena Aftory | PSCP-073 | publicznym użyciem nazwy / publikacją strony | Właściciel |
 | Szczegóły self-hosted: budżet, lokalizacja danych, retencja, backupy | PSCP-051, PSCP-056 | PSCP-052 (pilot) | Właściciel + implementacja |
-| Dostawca OIDC (dev i pilot) | PSCP-005 | pierwszym zasobem tenantowym w API | Implementacja, akceptacja właściciela |
+| Dostawca OIDC (dev i pilot) | PSCP-005 | **Rozstrzygnięte 2026-12-01:** Keycloak dla dev; pilot z IdP klienta przez standardowy OIDC ([docs/17](17_IDENTITY_TENANCY.md)) | Właściciel |
 | Mechanizm identyfikacji procesu .NET/IIS i wymagane artefakty | PSCP-002 (spike), PSCP-042 | PSCP-022 | Implementacja |
 | Mapowanie Dependency-Track → wydanie, świeżość assessments | PSCP-002, PSCP-040 | PSCP-014/015 | Implementacja, akceptacja właściciela |
 | Progi zaufania, tolerancja czasu, polityka konfliktów, metoda offline | PSCP-020, PSCP-023 | PSCP-023 | Właściciel (polityka) + implementacja |
