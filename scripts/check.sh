@@ -1,0 +1,121 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Local quality gate for the Aftory platform (ADR-013: no CI/CD, every check runs locally).
+# Exit code is non-zero when any step fails. Paste the summary into the PR.
+#
+# Usage: scripts/check.sh [--skip-integration] [--skip-secrets]
+#   --skip-integration  skip tests that need Docker (Testcontainers PostgreSQL)
+#   --skip-secrets      skip the gitleaks secret scan
+set -uo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+OUT="$ROOT/artifacts"
+GITLEAKS_IMAGE="zricethezav/gitleaks:v8.28.0"
+SKIP_INTEGRATION=0
+SKIP_SECRETS=0
+for arg in "$@"; do
+  case "$arg" in
+    --skip-integration) SKIP_INTEGRATION=1 ;;
+    --skip-secrets) SKIP_SECRETS=1 ;;
+    *) echo "Unknown option: $arg" >&2; exit 2 ;;
+  esac
+done
+
+mkdir -p "$OUT/sbom" "$OUT/test-results"
+export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
+declare -a RESULTS=()
+FAILED=0
+
+step() {
+  local name="$1"; shift
+  echo
+  echo "==> $name"
+  local start=$SECONDS
+  if "$@"; then
+    RESULTS+=("PASS  $name ($((SECONDS - start))s)")
+  else
+    RESULTS+=("FAIL  $name ($((SECONDS - start))s)")
+    FAILED=1
+  fi
+}
+skip() { RESULTS+=("SKIP  $1 ($2)"); }
+
+cd "$ROOT"
+
+# --- .NET -------------------------------------------------------------------
+step "dotnet tool restore" dotnet tool restore
+step "dotnet restore (locked)" dotnet restore Aftory.slnx --locked-mode
+step "dotnet format (verify)" dotnet format Aftory.slnx --verify-no-changes --no-restore
+step "dotnet build (Release, warnings as errors)" dotnet build Aftory.slnx -c Release --no-restore
+
+dotnet_vulnerable() {
+  local report
+  report="$(dotnet list Aftory.slnx package --vulnerable --include-transitive 2>&1)" || { echo "$report"; return 1; }
+  echo "$report" > "$OUT/dotnet-vulnerable.txt"
+  if grep -q "has the following vulnerable packages" <<<"$report"; then echo "$report"; return 1; fi
+  echo "No vulnerable NuGet packages."
+}
+step "NuGet SCA (vulnerable packages)" dotnet_vulnerable
+
+step "unit tests" dotnet test tests/UnitTests -c Release --no-build \
+  --logger "trx;LogFileName=unit.trx" --results-directory "$OUT/test-results"
+if [[ $SKIP_INTEGRATION -eq 1 ]]; then
+  skip "integration tests (PostgreSQL)" "--skip-integration"
+else
+  step "integration tests (PostgreSQL via Docker)" dotnet test tests/IntegrationTests -c Release --no-build \
+    --logger "trx;LogFileName=integration.trx" --results-directory "$OUT/test-results"
+fi
+
+# --- Web --------------------------------------------------------------------
+web() { (cd "$ROOT/src/Web" && "$@"); }
+step "npm ci" web npm ci --no-fund --no-audit
+step "web lint, typecheck, test, build" web npm run check
+step "npm audit (SCA)" web npm audit --audit-level=low
+
+# --- SBOM and licences --------------------------------------------------------
+step "SBOM .NET (CycloneDX)" dotnet CycloneDX Aftory.slnx --exclude-test-projects --output-format Json \
+  -o "$OUT/sbom" -fn dotnet.cdx.json --set-name Aftory --set-version 0.1.0 --disable-package-restore
+step "SBOM web (CycloneDX)" bash -c "cd '$ROOT/src/Web' && npm sbom --sbom-format cyclonedx --omit dev > '$OUT/sbom/web.cdx.json'"
+step "third-party licence report" node scripts/license-report.mjs "$OUT/licenses.md" "$OUT/sbom/dotnet.cdx.json" "$OUT/sbom/web.cdx.json"
+
+# --- Secrets ------------------------------------------------------------------
+# Scans the committed history plus src/ and tests/ in the working tree. Git-ignored local files such
+# as infra/compose/.env hold real local passwords by design and are not scanned; run the check after
+# committing so new files are covered by the history scan.
+secrets() {
+  local run=(gitleaks)
+  local root="$ROOT"
+  if ! command -v gitleaks >/dev/null 2>&1; then
+    run=(docker run --rm -v "$ROOT:/repo:ro" "$GITLEAKS_IMAGE")
+    root=/repo
+  fi
+  "${run[@]}" git --redact --no-banner "$root" &&
+    "${run[@]}" dir --redact --no-banner "$root/src" &&
+    "${run[@]}" dir --redact --no-banner "$root/tests"
+}
+if [[ $SKIP_SECRETS -eq 1 ]]; then skip "secret scan (gitleaks)" "--skip-secrets"; else step "secret scan (gitleaks: history, src, tests)" secrets; fi
+
+# --- Guard rails --------------------------------------------------------------
+no_ci() {
+  if [[ -d "$ROOT/.github/workflows" ]]; then echo ".github/workflows exists: forbidden by ADR-013"; return 1; fi
+  echo "No CI/CD workflows in the repository."
+}
+step "no CI/CD workflows (ADR-013)" no_ci
+
+spdx_headers() {
+  local missing
+  missing="$(git ls-files --cached --others --exclude-standard -- 'src/**/*.cs' 'src/**/*.ts' 'src/**/*.tsx' 'tests/**/*.cs' 'scripts/*' \
+    | grep -v '/Migrations/.*Designer.cs$' | while read -r f; do grep -q 'SPDX-License-Identifier' "$f" || echo "$f"; done)"
+  if [[ -n "$missing" ]]; then echo "Missing SPDX header:"; echo "$missing"; return 1; fi
+  echo "All source files carry the SPDX header."
+}
+step "SPDX headers" spdx_headers
+
+echo
+echo "================ Aftory local check summary ================"
+echo "date:    $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+echo "commit:  $(git rev-parse --short HEAD 2>/dev/null)$(git diff --quiet 2>/dev/null || echo ' (+ uncommitted changes)')"
+echo "dotnet:  $(dotnet --version)   node: $(node --version)   npm: $(npm --version)"
+printf '%s\n' "${RESULTS[@]}"
+echo "reports: artifacts/ (test-results, sbom, licenses.md)"
+exit $FAILED

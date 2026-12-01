@@ -31,6 +31,7 @@ W tym repozytorium słowo „chroniony” zawsze dotyczy wskazanej podatności, 
 | [System maskotki Afi Peak](docs/13_MASCOT_SYSTEM.md) | Oficjalna sylwetka, mimika, animacje, zasady marketingu |
 | [Afi Character Studio](prototypes/afi-studio.html) | Lokalny podgląd i eksport wariantów SVG |
 | [Strona publiczna](web/site/README.md) | Implementacja strony PL/EN (PSCP-072), uruchamiana lokalnie |
+| [Praca lokalna z platformą](DEVELOPMENT.md) | Uruchomienie stacku Compose, praca nad kodem, lokalne skrypty kontroli |
 | [TO_DO_TASKS.md](TO_DO_TASKS.md) | Backlog implementacyjny i kolejność realizacji |
 | [DONE_TASKS.md](DONE_TASKS.md) | Rejestr zakończonych prac |
 | [AGENTS.md](AGENTS.md) | Reguły pracy w repozytorium, także dla agentów AI |
@@ -60,7 +61,7 @@ Dotychczasowy PoC to lokalny HTML z syntetycznym rejestrem 20 instalacji, 23 wę
 
 ## Status repozytorium
 
-Ten pakiet zawiera wyłącznie dokumentację projektową. Kod, pipeline'y, infrastruktura i testy MVP nie zostały dostarczone. Wymagania oznaczone jako MUST należą do proponowanego MVP pilotażowego, a nie do już zrealizowanych funkcji. Nazwa Aftory jest zaakceptowana; dostępność prawna nazwy wymaga weryfikacji. Znak Aftermark, paleta oraz sylwetka Afi Peak są zaakceptowane. OpenBot jest wyłącznie referencją jakości wykonania, nie wzorcem layoutu. Aftory wymaga niezależnego projektu strony i platformy zgodnie z docs/10–13 i ADR-020. Poprzednie prototypy strony wycofano z roli referencji; nie tworzymy kolejnych samodzielnych prototypów `aftory-home.html`. Stos technologiczny, pozostałe szczegóły UI i cele ilościowe pozostają propozycjami do zatwierdzenia. Projekt docelowej strony nie jest jeszcze zatwierdzony. Pakiet zachowuje studio maskotki i assety; nie zawiera odrzuconego prototypu strony.
+Repozytorium zawiera dokumentację, stronę publiczną (`web/site`) oraz szkielet platformy (PSCP-003: `src/`, `tests/`, `infra/`, `scripts/`), bez funkcji domenowych MVP; zob. [DEVELOPMENT.md](DEVELOPMENT.md). Wymagania oznaczone jako MUST należą do proponowanego MVP pilotażowego, a nie do już zrealizowanych funkcji. Nazwa Aftory jest zaakceptowana; dostępność prawna nazwy wymaga weryfikacji. Znak Aftermark, paleta oraz sylwetka Afi Peak są zaakceptowane. OpenBot jest wyłącznie referencją jakości wykonania, nie wzorcem layoutu. Aftory wymaga niezależnego projektu strony i platformy zgodnie z docs/10–13 i ADR-020. Poprzednie prototypy strony wycofano z roli referencji; nie tworzymy kolejnych samodzielnych prototypów `aftory-home.html`. Stos technologiczny, pozostałe szczegóły UI i cele ilościowe pozostają propozycjami do zatwierdzenia. Projekt docelowej strony nie jest jeszcze zatwierdzony. Pakiet zachowuje studio maskotki i assety; nie zawiera odrzuconego prototypu strony.
 
 ## Kierunek 2026-12-01 (PSCP-079)
 

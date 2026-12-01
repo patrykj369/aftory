@@ -1,0 +1,4 @@
+<!-- SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Domain rules only: no framework, database or HTTP dependencies. -->
+</Project>

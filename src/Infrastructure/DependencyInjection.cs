@@ -1,0 +1,37 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+
+using Aftory.Domain.Time;
+using Aftory.Infrastructure.Persistence;
+using Aftory.Infrastructure.Time;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Aftory.Infrastructure;
+
+public static class DependencyInjection
+{
+    public const string ConnectionStringName = "Aftory";
+
+    /// <summary>
+    /// Registers the database and clock. Fails fast when the connection string is missing:
+    /// there is deliberately no default with credentials in appsettings (no secrets in the repo).
+    /// </summary>
+    public static IServiceCollection AddAftoryInfrastructure(this IServiceCollection services, IConfiguration configuration)
+    {
+        var connectionString = configuration.GetConnectionString(ConnectionStringName);
+        if (string.IsNullOrWhiteSpace(connectionString))
+        {
+            throw new InvalidOperationException(
+                $"Connection string 'ConnectionStrings:{ConnectionStringName}' is not configured. " +
+                "Set ConnectionStrings__Aftory in the environment (see infra/compose/.env.example).");
+        }
+
+        services.AddDbContext<AftoryDbContext>(options => options.UseNpgsql(connectionString, npgsql =>
+            npgsql.MigrationsHistoryTable("__ef_migrations_history", AftoryDbContext.Schema)));
+
+        services.AddSingleton(TimeProvider.System);
+        services.AddSingleton<IClock, SystemClock>();
+        return services;
+    }
+}

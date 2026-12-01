@@ -1,0 +1,147 @@
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Local quality gate for the Aftory platform on Windows (ADR-013: no CI/CD, every check runs locally).
+# Same steps as scripts/check.sh. Works in Windows PowerShell 5.1 and PowerShell 7.
+# Exit code is non-zero when any step fails. Paste the summary into the PR.
+#
+# Usage: powershell -ExecutionPolicy Bypass -File scripts\check.ps1 [-SkipIntegration] [-SkipSecrets]
+#   -SkipIntegration  skip tests that need Docker Desktop (Testcontainers PostgreSQL)
+#   -SkipSecrets      skip the gitleaks secret scan
+[CmdletBinding()]
+param(
+    [switch]$SkipIntegration,
+    [switch]$SkipSecrets
+)
+
+$ErrorActionPreference = 'Continue'
+$Root = Split-Path -Parent $PSScriptRoot
+$Out = Join-Path $Root 'artifacts'
+$GitleaksImage = 'zricethezav/gitleaks:v8.28.0'
+$env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
+$env:DOTNET_NOLOGO = '1'
+
+New-Item -ItemType Directory -Force -Path (Join-Path $Out 'sbom'), (Join-Path $Out 'test-results') | Out-Null
+$script:Results = New-Object System.Collections.Generic.List[string]
+$script:Failed = $false
+
+function Invoke-Step([string]$Name, [scriptblock]$Action) {
+    Write-Host ''
+    Write-Host "==> $Name" -ForegroundColor Cyan
+    $watch = [Diagnostics.Stopwatch]::StartNew()
+    $global:LASTEXITCODE = 0
+    $ok = $true
+    try {
+        $result = & $Action
+        if ($result -is [bool] -and -not $result) { $ok = $false }
+        if ($LASTEXITCODE -ne 0) { $ok = $false }
+    }
+    catch {
+        Write-Host $_ -ForegroundColor Red
+        $ok = $false
+    }
+    $secs = [int]$watch.Elapsed.TotalSeconds
+    if ($ok) { $script:Results.Add("PASS  $Name (${secs}s)") }
+    else { $script:Results.Add("FAIL  $Name (${secs}s)"); $script:Failed = $true }
+}
+
+function Skip-Step([string]$Name, [string]$Why) { $script:Results.Add("SKIP  $Name ($Why)") }
+
+Push-Location $Root
+try {
+    # --- .NET -----------------------------------------------------------------
+    Invoke-Step 'dotnet tool restore' { dotnet tool restore | Out-Host }
+    Invoke-Step 'dotnet restore (locked)' { dotnet restore Aftory.slnx --locked-mode | Out-Host }
+    Invoke-Step 'dotnet format (verify)' { dotnet format Aftory.slnx --verify-no-changes --no-restore | Out-Host }
+    Invoke-Step 'dotnet build (Release, warnings as errors)' { dotnet build Aftory.slnx -c Release --no-restore | Out-Host }
+
+    Invoke-Step 'NuGet SCA (vulnerable packages)' {
+        $report = dotnet list Aftory.slnx package --vulnerable --include-transitive 2>&1 | Out-String
+        if ($LASTEXITCODE -ne 0) { Write-Host $report; return $false }
+        Set-Content -Path (Join-Path $Out 'dotnet-vulnerable.txt') -Value $report
+        if ($report -match 'has the following vulnerable packages') { Write-Host $report; return $false }
+        Write-Host 'No vulnerable NuGet packages.'
+        return $true
+    }
+
+    Invoke-Step 'unit tests' {
+        dotnet test tests/UnitTests -c Release --no-build --logger 'trx;LogFileName=unit.trx' --results-directory (Join-Path $Out 'test-results') | Out-Host
+    }
+    if ($SkipIntegration) { Skip-Step 'integration tests (PostgreSQL)' '-SkipIntegration' }
+    else {
+        Invoke-Step 'integration tests (PostgreSQL via Docker)' {
+            dotnet test tests/IntegrationTests -c Release --no-build --logger 'trx;LogFileName=integration.trx' --results-directory (Join-Path $Out 'test-results') | Out-Host
+        }
+    }
+
+    # --- Web ------------------------------------------------------------------
+    $web = Join-Path $Root 'src/Web'
+    Invoke-Step 'npm ci' { Push-Location $web; try { npm ci --no-fund --no-audit | Out-Host } finally { Pop-Location } }
+    Invoke-Step 'web lint, typecheck, test, build' { Push-Location $web; try { npm run check | Out-Host } finally { Pop-Location } }
+    Invoke-Step 'npm audit (SCA)' { Push-Location $web; try { npm audit --audit-level=low | Out-Host } finally { Pop-Location } }
+
+    # --- SBOM and licences ----------------------------------------------------
+    Invoke-Step 'SBOM .NET (CycloneDX)' {
+        dotnet CycloneDX Aftory.slnx --exclude-test-projects --output-format Json -o (Join-Path $Out 'sbom') -fn dotnet.cdx.json --set-name Aftory --set-version 0.1.0 --disable-package-restore | Out-Host
+    }
+    Invoke-Step 'SBOM web (CycloneDX)' {
+        Push-Location $web
+        try {
+            $sbom = npm sbom --sbom-format cyclonedx --omit dev | Out-String
+            if ($LASTEXITCODE -ne 0) { return $false }
+            [IO.File]::WriteAllText((Join-Path $Out 'sbom/web.cdx.json'), $sbom)
+        }
+        finally { Pop-Location }
+    }
+    Invoke-Step 'third-party licence report' {
+        node scripts/license-report.mjs (Join-Path $Out 'licenses.md') (Join-Path $Out 'sbom/dotnet.cdx.json') (Join-Path $Out 'sbom/web.cdx.json') | Out-Host
+    }
+
+    # --- Secrets --------------------------------------------------------------
+    # History plus src/ and tests/ in the working tree. Git-ignored local files such as
+    # infra/compose/.env are not scanned; run after committing so new files are covered.
+    if ($SkipSecrets) { Skip-Step 'secret scan (gitleaks)' '-SkipSecrets' }
+    else {
+        Invoke-Step 'secret scan (gitleaks: history, src, tests)' {
+            if (Get-Command gitleaks -ErrorAction SilentlyContinue) {
+                gitleaks git --redact --no-banner $Root | Out-Host; if ($LASTEXITCODE -ne 0) { return $false }
+                gitleaks dir --redact --no-banner (Join-Path $Root 'src') | Out-Host; if ($LASTEXITCODE -ne 0) { return $false }
+                gitleaks dir --redact --no-banner (Join-Path $Root 'tests') | Out-Host
+            }
+            else {
+                $mount = "${Root}:/repo:ro"
+                docker run --rm -v $mount $GitleaksImage git --redact --no-banner /repo | Out-Host; if ($LASTEXITCODE -ne 0) { return $false }
+                docker run --rm -v $mount $GitleaksImage dir --redact --no-banner /repo/src | Out-Host; if ($LASTEXITCODE -ne 0) { return $false }
+                docker run --rm -v $mount $GitleaksImage dir --redact --no-banner /repo/tests | Out-Host
+            }
+        }
+    }
+
+    # --- Guard rails ----------------------------------------------------------
+    Invoke-Step 'no CI/CD workflows (ADR-013)' {
+        if (Test-Path (Join-Path $Root '.github/workflows')) { Write-Host '.github/workflows exists: forbidden by ADR-013'; return $false }
+        Write-Host 'No CI/CD workflows in the repository.'
+        return $true
+    }
+    Invoke-Step 'SPDX headers' {
+        $files = git ls-files --cached --others --exclude-standard -- 'src/**/*.cs' 'src/**/*.ts' 'src/**/*.tsx' 'tests/**/*.cs' 'scripts/*' |
+            Where-Object { $_ -notmatch '/Migrations/.*Designer\.cs$' }
+        $missing = @($files | Where-Object { -not (Select-String -Path $_ -Pattern 'SPDX-License-Identifier' -Quiet) })
+        if ($missing.Count -gt 0) { Write-Host 'Missing SPDX header:'; $missing | ForEach-Object { Write-Host "  $_" }; return $false }
+        Write-Host 'All source files carry the SPDX header.'
+        return $true
+    }
+
+    Write-Host ''
+    Write-Host '================ Aftory local check summary ================'
+    Write-Host ("date:    {0}" -f (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ'))
+    $commit = git rev-parse --short HEAD
+    git diff --quiet; if ($LASTEXITCODE -ne 0) { $commit = "$commit (+ uncommitted changes)" }
+    Write-Host "commit:  $commit"
+    Write-Host ("dotnet:  {0}   node: {1}   npm: {2}" -f (dotnet --version), (node --version), (npm --version))
+    $script:Results | ForEach-Object { Write-Host $_ }
+    Write-Host 'reports: artifacts\ (test-results, sbom, licenses.md)'
+}
+finally {
+    Pop-Location
+}
+
+if ($script:Failed) { exit 1 } else { exit 0 }

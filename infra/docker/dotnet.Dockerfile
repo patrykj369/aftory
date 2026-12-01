@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# One build for the API (also used for "migrate" and "healthcheck") and the worker.
+# Select with --build-arg PROJECT=Api|Worker.
+ARG PROJECT=Api
+
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+ARG PROJECT
+WORKDIR /src
+COPY global.json Directory.Build.props Directory.Packages.props .editorconfig ./
+COPY src/Domain/Aftory.Domain.csproj src/Domain/packages.lock.json src/Domain/
+COPY src/Infrastructure/Aftory.Infrastructure.csproj src/Infrastructure/packages.lock.json src/Infrastructure/
+COPY src/${PROJECT}/Aftory.${PROJECT}.csproj src/${PROJECT}/packages.lock.json src/${PROJECT}/
+RUN dotnet restore src/${PROJECT}/Aftory.${PROJECT}.csproj --locked-mode
+COPY src/Domain src/Domain
+COPY src/Infrastructure src/Infrastructure
+COPY src/${PROJECT} src/${PROJECT}
+RUN dotnet publish src/${PROJECT}/Aftory.${PROJECT}.csproj -c Release --no-restore -o /app /p:UseAppHost=false
+
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
+ARG PROJECT
+ENV DOTNET_CLI_TELEMETRY_OPTOUT=1 \
+    ASPNETCORE_HTTP_PORTS=8080 \
+    AFTORY_ENTRY=Aftory.${PROJECT}.dll
+WORKDIR /app
+COPY --from=build /app .
+COPY LICENSE.md NOTICE.md /app/legal/
+USER $APP_UID
+EXPOSE 8080
+ENTRYPOINT ["sh", "-c", "exec dotnet \"$AFTORY_ENTRY\" \"$@\"", "--"]
