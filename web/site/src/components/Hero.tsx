@@ -76,25 +76,28 @@ const KEYS = ['cloud', 'server', 'ws'] as const;
 // always stays below the navigation bar (never under it).
 const NAV = 76;
 const AFI_TOP = (() => { const [c, , u] = HF[LAST]!.face; return c![1]! + (u![1]! - c![1]!) * 5.4; })();
-// Phones (portrait): the hero is a full-height crop of the racks; once the story starts the
-// camera pulls back to a wide band in the upper part of the screen (about two thirds of the
-// frame's width), so the story reads as on a large screen with the caption below it.
+// Phones (portrait): the set is a wide band (about two thirds of the frame's width), so the
+// whole row with Afi reads as on a large screen. In the hero the band sits under the copy;
+// once the story starts it glides up and the caption takes the lower part of the screen.
 const PHONE = (sw: number, sh: number) => sw < 900 && sh > sw * 1.1;
 const ease = (p: number, a: number, b: number) => { const k = Math.min(1, Math.max(0, (p - a) / (b - a))); return k * k * (3 - 2 * k); };
 const PULL = [0.025, 0.17] as const;
-const heroFz = (sw: number, sh: number, fw: number, fh: number, p = 0) => {
+// screen y (px) where the hero band starts on phones: just under the copy, measured in layout
+let heroBandTop = -1;
+const heroFz = (sw: number, sh: number, fw: number, fh: number, _p = 0) => {
   if (!PHONE(sw, sh)) return 1;
-  const z = Math.max(1, Math.max(sw / fw, sh / fh) / (sw / (0.66 * fw)));
-  return 1 + (z - 1) * ease(p, PULL[0], PULL[1]);
+  return Math.max(1, Math.max(sw / fw, sh / fh) / (sw / (0.66 * fw)));
 };
-const heroFx = (sw: number, sh: number, _fw = FW, _fh = FH, p = 0) => {
-  const x = sw / sh < 1.25 ? 0.64 : 0.5;
-  return PHONE(sw, sh) ? x + (0.5 - x) * ease(p, PULL[0], PULL[1]) : x;
-};
+const heroFx = (sw: number, sh: number, _fw = FW, _fh = FH, _p = 0) => (PHONE(sw, sh) ? 0.5 : sw / sh < 1.25 ? 0.64 : 0.5);
 const heroFy = (sw: number, sh: number, fw = FW, fh = FH, p = 0) => {
   const z = heroFz(sw, sh, fw, fh, p);
   const s = Math.max(Math.max(sw / fw, sh / fh) / z, sw / fw), ch = sh / s;
-  if (ch > fh + 1) return 0.3; // the band sits above the caption
+  if (ch > fh + 1) {
+    // the band: under the hero copy, then above the story caption
+    const room = (ch - fh) * s;
+    const top = heroBandTop < 0 ? room : Math.max(0, Math.min(room, heroBandTop));
+    return top / room + (0.3 - top / room) * ease(p, PULL[0], PULL[1]);
+  }
   if (fh - ch < 1) return 0.5;
   const lim = (AFI_TOP * fh - ((NAV + 18) * ch) / sh) / (fh - ch);
   return Math.max(0, Math.min(0.5, lim));
@@ -257,8 +260,20 @@ export default function Hero({ t, title }: { t: Copy; title: React.ReactNode }) 
       const r = el.getBoundingClientRect();
       sw = r.width || 1; sh = r.height || 1;
       tr = hTrack(sw / sh); fw = FH * tr.aspect;
-      const fx = heroFx(sw, sh), fy = heroFy(sw, sh, fw, FH);
-      crop = cover(fw, FH, sw, sh, fx, fy);
+      if (PHONE(sw, sh)) {
+        // the band starts a little above the end of the copy: the top of the frame is dark ceiling
+        const st = sec.current?.querySelector('.hero__status') ?? sec.current?.querySelector('.cta');
+        const k = sw / (0.66 * fw);
+        heroBandTop = st ? st.getBoundingClientRect().bottom - r.top - 0.08 * FH * k : -1;
+      }
+      const fx = heroFx(sw, sh), fy = heroFy(sw, sh, fw, FH), fz = heroFz(sw, sh, fw, FH);
+      crop = cover(fw, FH, sw, sh, fx, fy, fz);
+      // zoomed out (phones): the poster and the video are laid as the band itself
+      const k = sw / crop.w;
+      el.style.setProperty('--mx', `${(-crop.x * k).toFixed(1)}px`);
+      el.style.setProperty('--my', `${(-crop.y * k).toFixed(1)}px`);
+      el.style.setProperty('--mw', `${(fw * k).toFixed(1)}px`);
+      el.style.setProperty('--mh', `${(FH * k).toFixed(1)}px`);
       s.setAttribute('viewBox', `0 0 ${sw.toFixed(1)} ${sh.toFixed(1)}`);
       el.style.setProperty('--fx', `${fx * 100}%`);
       el.style.setProperty('--fy', `${fy * 100}%`);

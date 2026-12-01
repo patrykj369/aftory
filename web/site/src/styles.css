@@ -1146,6 +1146,10 @@ input[type='range']::-moz-range-thumb { width: 18px; height: 18px; border-radius
   /* hero + story */
   .cine__pin { display: block; }
   .hero3__stage { position: absolute; inset: 0; height: auto; margin: 0; }
+  /* the poster and the intro video are laid as the band (its box is the whole frame) */
+  .hero3__stage picture { inset: 0; }
+  .hero3__stage img, .hero3__stage video { inset: auto; left: var(--mx, 0); top: var(--my, 0); width: var(--mw, 100%); height: var(--mh, 100%); max-width: none; object-fit: fill;
+    -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 16%, #000 84%, transparent); mask-image: linear-gradient(180deg, transparent 0, #000 16%, #000 84%, transparent); }
   .hero3__stage::after { content: ''; position: absolute; inset: 0; pointer-events: none; transition: opacity .6s var(--ease);
     background: linear-gradient(180deg, rgba(7,12,23,0.9) 0, rgba(7,12,23,0.72) 34%, rgba(7,12,23,0.2) 58%, rgba(7,12,23,0) 72%); }
   .cine.is-story .hero3__stage::after { opacity: 0; }
@@ -1185,40 +1189,48 @@ input[type='range']::-moz-range-thumb { width: 18px; height: 18px; border-radius
 }
 
 /* ---------------------------------------------------------------- contact Afi
-   Afi in the bottom-right corner; the message window stretches out of it as a
-   circle growing from the button (same gesture as the mobile menu). */
-.cafi { --b: 64px; position: fixed; z-index: 45; right: max(20px, calc(env(safe-area-inset-right) + 12px)); bottom: max(20px, calc(env(safe-area-inset-bottom) + 12px)); }
+   A rendered 3D Afi (live eyes on top) stands in the bottom-right corner. The
+   message window opens with the mobile menu's gesture: a blue wave, then the
+   dark sheet, grow as circles out of Afi, and the content rises after them. */
+.cafi { --b: 84px; --ox: calc(100% - var(--b) / 2); --oy: calc(100% + 10px + var(--b) / 2);
+  position: fixed; z-index: 45; right: max(14px, calc(env(safe-area-inset-right) + 8px)); bottom: max(10px, calc(env(safe-area-inset-bottom) + 6px)); }
 .menu-open .cafi { visibility: hidden; }
-.cafi__btn { position: relative; display: grid; place-items: center; width: var(--b); height: var(--b); padding: 0; border-radius: 50%; border: 1px solid var(--border); background: var(--surface); cursor: pointer;
-  box-shadow: 0 10px 30px rgba(3, 7, 15, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06); transition: border-color .3s var(--ease), transform .45s var(--ease), background-color .3s var(--ease); }
-.cafi__btn .afig { width: 46px; height: 46px; margin-top: 4px; transition: transform .45s var(--ease); }
-.cafi__btn .afig__eyes { transition: transform .12s linear; }
-.cafi__btn:hover, .cafi__btn:focus-visible, .cafi.is-open .cafi__btn { border-color: var(--accent-fill); background: var(--elevated); }
-.cafi__btn:hover .afig, .cafi.is-open .cafi__btn .afig { transform: translateY(-3px) scale(1.04); }
+.cafi { transition: transform .6s var(--ease), opacity .4s var(--ease), visibility 0s; }
+.cafi.is-away { transform: translateY(130%) scale(0.8); opacity: 0; visibility: hidden; transition: transform .45s cubic-bezier(.5,0,.75,0), opacity .3s ease .1s, visibility 0s linear .45s; }
+.cafi__btn { position: relative; display: block; width: var(--b); height: var(--b); padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.cafi__btn::before { content: ''; position: absolute; left: 18%; right: 18%; bottom: 9%; height: 16%; border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(0, 0, 0, 0.7), rgba(0, 0, 0, 0)); transition: transform .5s var(--ease), opacity .5s var(--ease); }
+.cafi__btn::after { content: ''; position: absolute; inset: 14% 10% 4%; border-radius: 50%; background: radial-gradient(closest-side, rgba(41, 104, 232, 0.38), rgba(41, 104, 232, 0));
+  opacity: 0; transition: opacity .5s var(--ease); z-index: -1; }
+.cafi__afi { position: absolute; inset: -16%; transition: transform .55s var(--ease); }
+.cafi__afi img, .cafi__afi svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cafi__afi svg { overflow: visible; }
+.cafi__btn:hover .cafi__afi, .cafi__btn:focus-visible .cafi__afi, .cafi.is-open .cafi__afi { transform: translateY(-5px) scale(1.05); }
+.cafi__btn:hover::before, .cafi.is-open .cafi__btn::before { transform: scale(0.82); opacity: 0.7; }
+.cafi__btn:hover::after, .cafi__btn:focus-visible::after, .cafi.is-open .cafi__btn::after { opacity: 1; }
 .cafi__btn:hover .afig__face--idle { display: none; }
 .cafi__btn:hover .afig__face--happy { display: inline; }
-.cafi__btn:active { transform: scale(0.95); }
-.cafi__btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.cafi__btn:active .cafi__afi { transform: translateY(1px) scale(0.96, 0.93); transition-duration: .12s; }
+.cafi__btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-.cafi__panel { position: absolute; right: 0; bottom: calc(var(--b) + 14px); width: min(372px, calc(100vw - 2 * var(--gutter))); padding: 20px 20px 16px; border-radius: 20px;
-  background: var(--surface); border: 1px solid var(--border); box-shadow: 0 24px 60px rgba(3, 7, 15, 0.6);
-  clip-path: circle(0px at calc(100% - var(--b) / 2) calc(100% + 14px + var(--b) / 2)); visibility: hidden;
-  transition: clip-path .4s cubic-bezier(0.55, 0, 0.75, 0.2), visibility 0s linear .4s; }
-.cafi.is-open .cafi__panel { clip-path: circle(160% at calc(100% - var(--b) / 2) calc(100% + 14px + var(--b) / 2)); visibility: visible; transition: clip-path .7s var(--ease), visibility 0s; }
-.cafi__panel > * { opacity: 0; transform: translateY(10px); transition: opacity .2s ease, transform .2s ease; }
-.cafi.is-open .cafi__panel > * { opacity: 1; transform: none; transition: opacity .45s var(--ease), transform .6s var(--ease); }
-.cafi.is-open .cafi__panel > :nth-child(1) { transition-delay: .12s; }
-.cafi.is-open .cafi__panel > :nth-child(2) { transition-delay: .17s; }
-.cafi.is-open .cafi__panel > :nth-child(3) { transition-delay: .22s; }
-.cafi.is-open .cafi__panel > :nth-child(4) { transition-delay: .27s; }
-.cafi.is-open .cafi__panel > :nth-child(5) { transition-delay: .32s; }
+.cafi__panel { position: absolute; right: 4px; bottom: calc(var(--b) + 10px); width: min(380px, calc(100vw - 2 * var(--gutter))); border-radius: 22px; overflow: hidden; visibility: hidden; transition: visibility 0s linear .9s; }
+.cafi.is-open .cafi__panel { visibility: visible; transition-delay: 0s; }
+.cafi__wave, .cafi__bg { position: absolute; inset: 0; border-radius: inherit; clip-path: circle(0 at var(--ox) var(--oy)); pointer-events: none; }
+.cafi__wave { background: linear-gradient(160deg, var(--accent-fill), #14243d 70%); transition: clip-path .6s cubic-bezier(.76,0,.24,1) .22s; }
+.cafi__bg { background: var(--bg-deep); box-shadow: inset 0 0 0 1px var(--border); transition: clip-path .6s cubic-bezier(.76,0,.24,1) .12s; }
+.cafi.is-open .cafi__wave { clip-path: circle(150% at var(--ox) var(--oy)); transition-delay: 0s; transition-duration: .8s; }
+.cafi.is-open .cafi__bg { clip-path: circle(150% at var(--ox) var(--oy)); transition-delay: .12s; transition-duration: .85s; }
+.cafi__in { position: relative; padding: 22px 22px 18px; }
+.cafi__in > * { opacity: 0; transform: translateY(18px); transition: opacity .2s ease, transform .35s cubic-bezier(.76,0,.24,1); }
+.cafi.is-open .cafi__in > * { opacity: 1; transform: none; transition: opacity .6s ease calc(.4s + var(--i, 0) * 60ms), transform .9s cubic-bezier(.22,1,.36,1) calc(.4s + var(--i, 0) * 60ms); }
+.cafi__in > :nth-child(2) { --i: 1; } .cafi__in > :nth-child(3) { --i: 2; } .cafi__in > :nth-child(4) { --i: 3; } .cafi__in > :nth-child(5) { --i: 4; }
 .cafi__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.cafi__title { margin: 0; font-size: 19px; font-weight: 700; letter-spacing: -0.02em; color: var(--text); }
+.cafi__title { margin: 0; font-size: 21px; font-weight: 700; letter-spacing: -0.02em; color: var(--text); }
 .cafi__x { display: grid; place-items: center; width: 34px; height: 34px; margin: -6px -8px -6px 0; border: 0; border-radius: 10px; background: transparent; color: var(--muted); cursor: pointer; }
 .cafi__x:hover { color: var(--text); background: rgba(255, 255, 255, 0.06); }
-.cafi__lead { margin: 6px 0 14px; font-size: 14.5px; line-height: 1.5; color: var(--muted); }
+.cafi__lead { margin: 6px 0 16px; font-size: 14.5px; line-height: 1.5; color: var(--muted); }
 .cafi__form { display: grid; gap: 10px; }
-.cafi__form textarea { width: 100%; min-height: 116px; resize: vertical; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg); color: var(--text);
+.cafi__form textarea { width: 100%; min-height: 116px; resize: vertical; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--border); background: #0b1426; color: var(--text);
   font: inherit; font-size: 15px; line-height: 1.5; transition: border-color .2s var(--ease); }
 .cafi__form textarea::placeholder { color: var(--unknown); }
 .cafi__form textarea:focus { outline: none; border-color: var(--accent-fill); }
@@ -1230,10 +1242,18 @@ input[type='range']::-moz-range-thumb { width: 18px; height: 18px; border-radius
 .cafi__addr a:hover { text-decoration: underline; }
 .cafi__copy { display: inline-flex; align-items: center; gap: 6px; flex: none; min-height: 32px; padding: 0 8px; border: 0; border-radius: 9px; background: transparent; color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; }
 .cafi__copy:hover { color: var(--text); background: rgba(255, 255, 255, 0.06); }
-@media (max-width: 899.98px) { .cafi { --b: 56px; } .cafi__btn .afig { width: 40px; height: 40px; } }
+@media (max-width: 899.98px) { .cafi { --b: 70px; } }
 @media (prefers-reduced-motion: reduce) {
-  .cafi__panel, .cafi.is-open .cafi__panel { clip-path: none; opacity: 0; transition: opacity .15s linear, visibility 0s linear .15s; }
-  .cafi.is-open .cafi__panel { opacity: 1; transition: opacity .15s linear; }
-  .cafi__panel > *, .cafi.is-open .cafi__panel > * { opacity: 1; transform: none; transition: none; }
-  .cafi__btn, .cafi__btn .afig { transition: none; }
+  .cafi__wave { display: none; }
+  .cafi__bg, .cafi.is-open .cafi__bg { clip-path: none; opacity: 0; transition: opacity .2s; }
+  .cafi.is-open .cafi__bg { opacity: 1; }
+  .cafi__in > *, .cafi.is-open .cafi__in > * { opacity: 1; transform: none; transition: none; }
+  .cafi__panel { transition: visibility 0s linear .2s; }
+  .cafi__in { opacity: 0; transition: opacity .2s; }
+  .cafi.is-open .cafi__in { opacity: 1; }
+  .cafi__afi, .cafi__btn::before, .cafi__btn::after { transition: none; }
 }
+
+/* phones: nobody runs the Docker images from a phone, so the hero leads with the tour;
+   the release link stays in the finale and the footer */
+@media (max-width: 899.98px) { .hero3__copy .cta .btn--primary { display: none; } }

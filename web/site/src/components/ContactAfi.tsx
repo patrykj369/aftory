@@ -6,11 +6,23 @@
 // Afi is only the contact button: no bot answers, no state comes from it.
 import { useEffect, useId, useRef, useState } from 'react';
 import { Copy, Check, Send, X } from 'lucide-react';
-import AfiFigure from './AfiFigure';
+import { AfiFaces, useBlink } from './AfiFigure';
 import { onPointer } from '../cinema/director';
 import type { copy } from '../i18n';
 
 export const CONTACT_EMAIL = 'contact@patrykjablonski.cloud';
+
+// Afi rendered in 3D (render/contact_afi.py, same satin and light as the hero),
+// face not rendered: the eyes are drawn live on the body. FACE is the projected
+// face centre, +x and +z points from that render, in 0..1 image coordinates;
+// they give the affine that lays the canonical face (svg units) on the body.
+const IMG = `${import.meta.env.BASE_URL}cinema/contact/`;
+const FACE = [[0.5, 0.56825], [0.6356, 0.56636], [0.5, 0.43235]] as const;
+const FACE_M = (() => {
+  const [c, x, z] = FACE;
+  const ax = (x[0] - c[0]) / 20, ay = (x[1] - c[1]) / 20, dx = -(z[0] - c[0]) / 20, dy = -(z[1] - c[1]) / 20;
+  return `matrix(${ax} ${ay} ${dx} ${dy} ${c[0] - 80 * ax - 82.5 * dx} ${c[1] - 80 * ay - 82.5 * dy})`;
+})();
 
 export default function ContactAfi({ t }: { t: (typeof copy)['en'] }) {
   const c = t.contact;
@@ -21,6 +33,7 @@ export default function ContactAfi({ t }: { t: (typeof copy)['en'] }) {
   const root = useRef<HTMLDivElement | null>(null);
   const btn = useRef<HTMLButtonElement | null>(null);
   const eyes = useRef<SVGGElement | null>(null);
+  const blink = useBlink(true);
   const area = useRef<HTMLTextAreaElement | null>(null);
   const id = useId();
 
@@ -31,11 +44,31 @@ export default function ContactAfi({ t }: { t: (typeof copy)['en'] }) {
     return onPointer((x, y) => {
       const r = b.getBoundingClientRect();
       const dx = ((x + 1) / 2) * window.innerWidth - (r.left + r.width / 2);
-      const dy = ((y + 1) / 2) * window.innerHeight - (r.top + r.height * 0.52);
+      const dy = ((y + 1) / 2) * window.innerHeight - (r.top + r.height * 0.55);
       const d = Math.hypot(dx, dy) || 1;
       const k = Math.min(1, d / 260);
-      e.style.transform = `translate(${((dx / d) * 9 * k).toFixed(2)}px, ${((dy / d) * 6 * k).toFixed(2)}px)`;
+      e.setAttribute('transform', `translate(${((dx / d) * 9 * k).toFixed(2)} ${((dy / d) * 6 * k).toFixed(2)})`);
     });
+  }, []);
+
+  // phones: the pinned story and scenes keep their captions at the bottom of the
+  // screen, so Afi steps aside while one of them holds the screen
+  const [away, setAway] = useState(false);
+  useEffect(() => {
+    const phone = window.matchMedia('(max-width: 899.98px)');
+    let raf = 0;
+    const check = () => {
+      raf = 0;
+      if (!phone.matches) { setAway(false); return; }
+      const h = window.innerHeight;
+      const held = (el: Element) => { const r = el.getBoundingClientRect(); return r.top <= 1 && r.bottom >= h - 1; };
+      setAway([...document.querySelectorAll('.cine.is-story, .scene')].some(held));
+    };
+    const on = () => { if (!raf) raf = requestAnimationFrame(check); };
+    check();
+    window.addEventListener('scroll', on, { passive: true });
+    phone.addEventListener('change', on);
+    return () => { window.removeEventListener('scroll', on); phone.removeEventListener('change', on); if (raf) cancelAnimationFrame(raf); };
   }, []);
 
   useEffect(() => {
@@ -64,29 +97,36 @@ export default function ContactAfi({ t }: { t: (typeof copy)['en'] }) {
 
   const face = sent ? 'wink' : open ? 'happy' : 'idle';
   return (
-    <div ref={root} className={`cafi${open ? ' is-open' : ''}`} data-face={face}>
+    <div ref={root} className={`cafi${open ? ' is-open' : ''}${away && !open ? ' is-away' : ''}`} data-face={face}>
       <div className="cafi__panel" id={`${id}-p`} role="dialog" aria-modal="false" aria-labelledby={`${id}-t`} inert={!open}>
-        <div className="cafi__head">
-          <p className="cafi__title" id={`${id}-t`}>{c.title}</p>
-          <button type="button" className="cafi__x" aria-label={c.close} onClick={() => { setOpen(false); btn.current?.focus(); }}><X size={18} aria-hidden="true" /></button>
-        </div>
-        <p className="cafi__lead">{c.lead}</p>
-        <form className="cafi__form" onSubmit={send}>
-          <label className="sr-only" htmlFor={`${id}-m`}>{c.label}</label>
-          <textarea ref={area} id={`${id}-m`} rows={5} value={msg} placeholder={c.placeholder} onChange={(e) => { setMsg(e.target.value); setSent(false); }} />
-          <button type="submit" className="btn btn--primary cafi__send" disabled={!msg.trim()}><Send size={16} aria-hidden="true" /> {c.send}</button>
-        </form>
-        <p className="cafi__note" aria-live="polite">{sent ? c.sent : c.note}</p>
-        <div className="cafi__addr">
-          <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
-          <button type="button" className="cafi__copy" onClick={copyAddr} aria-label={c.copy}>
-            {copied ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}
-            <span aria-live="polite">{copied ? c.copied : ''}</span>
-          </button>
+        <i className="cafi__wave" aria-hidden="true" />
+        <i className="cafi__bg" aria-hidden="true" />
+        <div className="cafi__in">
+          <div className="cafi__head">
+            <p className="cafi__title" id={`${id}-t`}>{c.title}</p>
+            <button type="button" className="cafi__x" aria-label={c.close} onClick={() => { setOpen(false); btn.current?.focus(); }}><X size={18} aria-hidden="true" /></button>
+          </div>
+          <p className="cafi__lead">{c.lead}</p>
+          <form className="cafi__form" onSubmit={send}>
+            <label className="sr-only" htmlFor={`${id}-m`}>{c.label}</label>
+            <textarea ref={area} id={`${id}-m`} rows={5} value={msg} placeholder={c.placeholder} onChange={(e) => { setMsg(e.target.value); setSent(false); }} />
+            <button type="submit" className="btn btn--primary cafi__send" disabled={!msg.trim()}><Send size={16} aria-hidden="true" /> {c.send}</button>
+          </form>
+          <p className="cafi__note" aria-live="polite">{sent ? c.sent : c.note}</p>
+          <div className="cafi__addr">
+            <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
+            <button type="button" className="cafi__copy" onClick={copyAddr} aria-label={c.copy}>
+              {copied ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}
+              <span aria-live="polite">{copied ? c.copied : ''}</span>
+            </button>
+          </div>
         </div>
       </div>
       <button ref={btn} type="button" className="cafi__btn" aria-expanded={open} aria-controls={`${id}-p`} aria-label={open ? c.close : c.open} onClick={() => setOpen((o) => !o)}>
-        <AfiFigure eyesRef={eyes} shadeId={`${id}-sh`} blink />
+        <span className="cafi__afi" aria-hidden="true">
+          <img src={`${IMG}afi-192.webp`} srcSet={`${IMG}afi-192.webp 192w, ${IMG}afi-320.webp 320w`} sizes="112px" alt="" width={192} height={192} decoding="async" />
+          <svg viewBox="0 0 1 1"><g transform={FACE_M}><g ref={blink} className="afig__blink"><g ref={eyes} className="afig__eyes"><AfiFaces /></g></g></g></svg>
+        </span>
       </button>
     </div>
   );

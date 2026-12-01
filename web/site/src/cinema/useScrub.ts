@@ -223,6 +223,8 @@ export function useScrub(o: ScrubOpts) {
           g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)');
           ctx.fillStyle = g; ctx.fillRect(0, Math.min(a, b), w, fade);
         }
+        // and the resampled edge rows themselves (a faint line otherwise)
+        ctx.fillStyle = '#000'; ctx.fillRect(0, dy0 - 2, w, 3); ctx.fillRect(0, dy1 - 1, w, 3);
         ctx.globalCompositeOperation = 'source-over';
       } else ctx.drawImage(L.bmps[j]!, c.x, c.y, c.w, c.h, 0, 0, w, h);
       shown = j;
