@@ -12,8 +12,7 @@ Status: proponowany backlog v0.7. Zadania niżej są otwarte; ukończone przenie
 
 | ID | P | Zadanie | Zależności | AC / wymagania |
 |---|---|---|---|---|
-| PSCP-010 | P0 | Product Registry, wydania i manifesty (2026-12-01: w PR, decyzje w docs/19) | 004–006 | FR-010/011; T-REG-01 |
-| PSCP-011 | P0 | Import CycloneDX, rewizje i raw storage | 010 | FR-012/013; T-REG-02 |
+| PSCP-011 | P0 | Import CycloneDX, rewizje i raw storage (2026-12-01: w PR, decyzje w docs/20) | 010 | FR-012/013; T-REG-02 |
 | PSCP-012 | P0 | Customers, installations, nodes, topology | 005,010 | FR-020–022/024; zakres i historia |
 | PSCP-013 | P0 | CSV preview/commit oraz mapowanie zewnętrzne | 012,006 | FR-023; T-REG-03 |
 | PSCP-014 | P0 | Finding registry i import plikowy | 011,006 | FR-030; T-SCA-01, idempotencja |

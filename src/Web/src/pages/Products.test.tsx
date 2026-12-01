@@ -8,6 +8,7 @@ import { I18nProvider } from '../i18n/I18nProvider';
 import { ProductDetail } from './ProductDetail';
 import { Products } from './Products';
 import { ReleaseDetail } from './ReleaseDetail';
+import type { SbomClient } from '../components/SbomPanel';
 
 afterEach(cleanup);
 
@@ -137,6 +138,14 @@ describe('ProductDetail', () => {
   });
 });
 
+const noSbom = (): SbomClient => ({
+  listSbomImports: vi.fn().mockResolvedValue([]),
+  listSbomRevisions: vi.fn().mockResolvedValue([]),
+  listSbomComponents: vi.fn().mockResolvedValue({ items: [], page: { total: 0, nextCursor: null } }),
+  importSbom: vi.fn(),
+  downloadSbom: vi.fn(),
+});
+
 describe('ReleaseDetail', () => {
   it('lists every artifact with its MVID and digest', async () => {
     const getRelease = vi.fn().mockResolvedValue(
@@ -150,6 +159,7 @@ describe('ReleaseDetail', () => {
         tenant={tenant(['viewer'])}
         releaseId="r1"
         client={{ getRelease, getProduct: vi.fn().mockResolvedValue(product()) }}
+        sbomClient={noSbom()}
       />,
     );
 
@@ -164,6 +174,7 @@ describe('ReleaseDetail', () => {
         tenant={tenant(['viewer'])}
         releaseId="r9"
         client={{ getRelease: vi.fn().mockRejectedValue(new ApiError(404)), getProduct: vi.fn() }}
+        sbomClient={noSbom()}
       />,
     );
 

@@ -12,7 +12,7 @@ Jedno źródło prawdy dla wszystkiego, co przekracza granicę systemu: API HTTP
 | [csv/](csv/) | Szablony `customers`, `installations`, `nodes` i reguły kolumn (`columns.v1.json`) | FR-020–023, T-SEC-05 |
 | [fixtures/](fixtures/) | Przykłady poprawne i niepoprawne; `invalid/index.json` mówi, dlaczego każdy ma zostać odrzucony | — |
 
-SBOM nie ma tu własnego schematu: obowiązuje oficjalny schemat CycloneDX 1.6 JSON, przypinany w PSCP-011.
+SBOM nie ma tu własnego schematu: obowiązują oficjalne schematy CycloneDX 1.6 i 1.7 JSON, przypięte w [schemas/vendor/cyclonedx](schemas/vendor/cyclonedx/README.md) (PSCP-011).
 
 ## Reguły zapisane w kontrakcie
 

@@ -6,13 +6,25 @@ import * as productsApi from '../api/products';
 import type { Product, Release } from '../api/products';
 import { useI18n } from '../i18n/I18nProvider';
 import { Link } from '../router';
+import { SbomPanel, type SbomClient } from '../components/SbomPanel';
+import { canEditRegistry } from './Products';
 
 type Api = Pick<typeof productsApi, 'getRelease' | 'getProduct'>;
 
 type State = { kind: 'loading' } | { kind: 'missing' } | { kind: 'failed' } | { kind: 'ready'; release: Release; product: Product | null };
 
 /** One immutable release: identity, digest and every artifact with its MVID (FR-011). */
-export function ReleaseDetail({ tenant, releaseId, client = productsApi }: { tenant: Membership; releaseId: string; client?: Api }) {
+export function ReleaseDetail({
+  tenant,
+  releaseId,
+  client = productsApi,
+  sbomClient,
+}: {
+  tenant: Membership;
+  releaseId: string;
+  client?: Api;
+  sbomClient?: SbomClient;
+}) {
   const { t, formatDateTime } = useI18n();
   const [state, setState] = useState<State>({ kind: 'loading' });
 
@@ -124,6 +136,7 @@ export function ReleaseDetail({ tenant, releaseId, client = productsApi }: { ten
           </table>
         </div>
       </section>
+      <SbomPanel tenant={tenant} releaseId={r.id} canImport={canEditRegistry(tenant)} client={sbomClient} />
     </>
   );
 }

@@ -38,6 +38,9 @@ public sealed class AftoryDbContext(DbContextOptions<AftoryDbContext> options, I
     public DbSet<Product> Products => Set<Product>();
     public DbSet<Release> Releases => Set<Release>();
     public DbSet<ReleaseArtifact> ReleaseArtifacts => Set<ReleaseArtifact>();
+    public DbSet<SbomImport> SbomImports => Set<SbomImport>();
+    public DbSet<SbomRevision> SbomRevisions => Set<SbomRevision>();
+    public DbSet<SbomComponent> SbomComponents => Set<SbomComponent>();
 
     /// <summary>
     /// ASP.NET Core data-protection keys (they encrypt session cookies). Kept in the database so
