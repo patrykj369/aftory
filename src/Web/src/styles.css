@@ -625,3 +625,107 @@ button:disabled {
     flex-direction: column;
   }
 }
+
+/* Product registry */
+.panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.count {
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--elevated);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.breadcrumb {
+  font-size: 13px;
+  color: var(--muted);
+}
+.breadcrumb a,
+.table a {
+  color: var(--accent);
+  text-decoration: none;
+}
+.breadcrumb a:hover,
+.table a:hover {
+  text-decoration: underline;
+}
+.mono-title {
+  font-family: var(--mono);
+  font-size: 22px;
+  overflow-wrap: anywhere;
+}
+.break {
+  overflow-wrap: anywhere;
+}
+.facts__wide {
+  grid-column: 1 / -1;
+}
+.form-row--even {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.form-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+.form-inline .field {
+  flex: 1 1 240px;
+}
+.field textarea {
+  font: 13px/1.45 var(--mono);
+  color: var(--text);
+  background: var(--bg-deep);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  padding: 8px 10px;
+  resize: vertical;
+  min-width: 0;
+}
+.field input[type='file'] {
+  padding: 4px;
+}
+.field-errors {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 2px;
+}
+
+/* Wide identifier tables become one card per row on phones: digests stay readable. */
+@media (max-width: 760px) {
+  .table--stack thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  .table--stack tr {
+    display: grid;
+    gap: 6px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .table--stack tr:last-child {
+    border-bottom: 0;
+  }
+  .table--stack td {
+    display: grid;
+    gap: 2px;
+    padding: 0;
+    border: 0;
+  }
+  .table--stack td::before {
+    content: attr(data-label);
+    font: 600 12px var(--font);
+    color: var(--muted);
+  }
+}

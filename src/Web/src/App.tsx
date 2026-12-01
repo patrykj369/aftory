@@ -5,6 +5,9 @@ import { AcceptInvitation } from './pages/AcceptInvitation';
 import { Audit } from './pages/Audit';
 import { Members } from './pages/Members';
 import { Overview } from './pages/Overview';
+import { ProductDetail } from './pages/ProductDetail';
+import { Products } from './pages/Products';
+import { ReleaseDetail } from './pages/ReleaseDetail';
 import { NoOrganisation, SessionProblem, SignIn } from './pages/SignIn';
 import { usePath } from './router';
 import { hasAnyRole, useSession } from './session/SessionProvider';
@@ -29,8 +32,13 @@ export function App() {
   }
 
   const { me, tenant } = session;
+  const productId = /^\/products\/([0-9a-f-]{36})$/i.exec(path)?.[1];
+  const releaseId = /^\/releases\/([0-9a-f-]{36})$/i.exec(path)?.[1];
   let page = <Overview />;
   if (!tenant) page = <NoOrganisation />;
+  else if (path === '/products') page = <Products key={tenant.tenantId} tenant={tenant} />;
+  else if (productId) page = <ProductDetail key={`${tenant.tenantId}:${productId}`} tenant={tenant} productId={productId} />;
+  else if (releaseId) page = <ReleaseDetail key={`${tenant.tenantId}:${releaseId}`} tenant={tenant} releaseId={releaseId} />;
   else if (path === '/administration/members' && hasAnyRole(tenant, 'administrator', 'security-manager'))
     page = <Members key={tenant.tenantId} tenant={tenant} currentUserId={me.user.id} />;
   else if (path === '/administration/audit' && hasAnyRole(tenant, 'administrator', 'security-manager'))

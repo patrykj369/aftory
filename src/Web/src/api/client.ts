@@ -7,6 +7,8 @@ export class ApiError extends Error {
   constructor(
     readonly status: number,
     readonly detail?: string,
+    /** Field errors of a 400 validation problem, keyed by field (for example "artifacts[2].digest"). */
+    readonly errors?: Record<string, string[]>,
   ) {
     super(`API responded ${status}`);
   }
@@ -28,7 +30,7 @@ async function csrf(): Promise<string> {
 }
 
 export interface RequestOptions {
-  method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: unknown;
   tenantId?: string | null;
   signal?: AbortSignal;
@@ -48,13 +50,13 @@ export async function api<T>(path: string, { method = 'GET', body, tenantId, sig
     signal,
   });
   if (!response.ok) {
-    let detail: string | undefined;
+    let problem: { detail?: string; errors?: Record<string, string[]> } = {};
     try {
-      detail = ((await response.json()) as { detail?: string }).detail;
+      problem = (await response.json()) as typeof problem;
     } catch {
-      detail = undefined;
+      problem = {};
     }
-    throw new ApiError(response.status, detail);
+    throw new ApiError(response.status, problem.detail, problem.errors);
   }
   return (await response.json()) as T;
 }

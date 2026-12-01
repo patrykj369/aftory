@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Aftory API
-  version: 1.0.0-draft.3
+  version: 1.0.0-draft.4
   summary: Versioned HTTP contract of the Aftory platform (PSCP-004).
   description: |
     Contract-first description of the MVP API (docs/06 §3). `x-aftory-status` says whether an
@@ -309,9 +309,11 @@ paths:
     get:
       tags: [Products]
       operationId: listProducts
-      x-aftory-status: planned
+      summary: Products of the tenant ordered by name (FR-010). Archived ones only on request.
+      x-aftory-status: implemented
       x-aftory-task: PSCP-010
       parameters:
+        - $ref: '#/components/parameters/Tenant'
         - $ref: '#/components/parameters/Cursor'
         - $ref: '#/components/parameters/Limit'
         - name: includeArchived
@@ -327,8 +329,11 @@ paths:
     post:
       tags: [Products]
       operationId: createProduct
-      x-aftory-status: planned
+      summary: Administrator, security manager or operator. externalId is unique in the tenant.
+      x-aftory-status: implemented
       x-aftory-task: PSCP-010
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
       requestBody:
         required: true
         content:
@@ -342,17 +347,120 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Product' }
+        '409':
+          description: externalId already used in this tenant
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /products/{productId}:
+    parameters:
+      - $ref: '#/components/parameters/ProductId'
+    get:
+      tags: [Products]
+      operationId: getProduct
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-010
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Product
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Product' }
+        default: { $ref: '#/components/responses/Problem' }
+    patch:
+      tags: [Products]
+      operationId: updateProduct
+      summary: Rename. externalId never changes; it is what integrations match on.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-010
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProductUpdate' }
+      responses:
+        '200':
+          description: Updated product
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Product' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /products/{productId}/archive:
+    parameters:
+      - $ref: '#/components/parameters/ProductId'
+    post:
+      tags: [Products]
+      operationId: archiveProduct
+      summary: Archive without deleting history. An archived product accepts no new releases (FR-010). Idempotent.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-010
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Archived product
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Product' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /products/{productId}/reactivate:
+    parameters:
+      - $ref: '#/components/parameters/ProductId'
+    post:
+      tags: [Products]
+      operationId: reactivateProduct
+      summary: Undo archiving. Idempotent.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-010
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Active product
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Product' }
         default: { $ref: '#/components/responses/Problem' }
 
   /products/{productId}/releases:
     parameters:
       - $ref: '#/components/parameters/ProductId'
+    get:
+      tags: [Products]
+      operationId: listReleases
+      summary: Releases of a product, newest registration first. Archived products keep their history.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-010
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Page of releases (without artifact lists)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReleasePage' }
+        default: { $ref: '#/components/responses/Problem' }
     post:
       tags: [Products]
       operationId: registerRelease
-      summary: Register a release with its manifest. Identical manifest again is idempotent (FR-011).
-      x-aftory-status: planned
+      summary: >-
+        Register a release with its manifest. Identical manifest again is idempotent (FR-011), whatever the key order,
+        artifact order or time zone. The version label decides nothing: two builds with one label are two releases (T-REG-01).
+        Request body up to 2 MiB.
+      x-aftory-status: implemented
       x-aftory-task: PSCP-010
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
       requestBody:
         required: true
         content:
@@ -361,6 +469,8 @@ paths:
       responses:
         '201':
           description: Registered
+          headers:
+            Location: { schema: { type: string } }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Release' }
@@ -370,10 +480,31 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Release' }
         '409':
-          description: releaseExternalId already used with a different manifest
+          description: >-
+            releaseExternalId already used with a different manifest, the same artifact set already registered under
+            another releaseExternalId of the product, or the product is archived
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /releases/{releaseId}:
+    parameters:
+      - $ref: '#/components/parameters/ReleaseId'
+    get:
+      tags: [Products]
+      operationId: getRelease
+      summary: Release with its artifacts. Immutable once registered.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-010
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Release
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Release' }
         default: { $ref: '#/components/responses/Problem' }
 
   /releases/{releaseId}/sbom-imports:
@@ -1044,14 +1175,25 @@ components:
         externalId: { $ref: '../schemas/common.v1.schema.json#/$defs/externalId' }
         name: { type: string, minLength: 1, maxLength: 200 }
 
+    ProductUpdate:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200 }
+
     Product:
       type: object
-      required: [id, externalId, name, archived]
+      required: [id, externalId, name, archived, createdAt, releaseCount]
       properties:
         id: { $ref: '#/components/schemas/Id' }
         externalId: { type: string }
         name: { type: string }
         archived: { type: boolean }
+        createdAt: { type: string, format: date-time }
+        archivedAt: { type: [string, 'null'], format: date-time }
+        releaseCount: { type: integer, minimum: 0 }
+        latestReleaseAt: { type: [string, 'null'], format: date-time }
 
     ProductPage:
       type: object
@@ -1060,16 +1202,41 @@ components:
         items: { type: array, items: { $ref: '#/components/schemas/Product' } }
         page: { $ref: '#/components/schemas/PageInfo' }
 
+    ReleaseArtifact:
+      type: object
+      required: [name, algorithm, digest]
+      properties:
+        name: { type: string }
+        mvid: { type: [string, 'null'], format: uuid }
+        algorithm: { const: sha256 }
+        digest: { $ref: '../schemas/common.v1.schema.json#/$defs/sha256' }
+
     Release:
       type: object
-      required: [id, productId, releaseExternalId, versionLabel, manifestDigest, registeredAt]
+      required: [id, productId, releaseExternalId, versionLabel, manifestDigest, registeredAt, artifactCount]
       properties:
         id: { $ref: '#/components/schemas/Id' }
         productId: { $ref: '#/components/schemas/Id' }
         releaseExternalId: { type: string }
-        versionLabel: { type: string }
-        manifestDigest: { $ref: '../schemas/common.v1.schema.json#/$defs/sha256' }
-        registeredAt: { $ref: '../schemas/common.v1.schema.json#/$defs/timestamp' }
+        versionLabel: { type: string, description: Informational only; never used to match. }
+        manifestDigest:
+          $ref: '../schemas/common.v1.schema.json#/$defs/sha256'
+          description: SHA-256 of the normalised manifest (artifacts sorted by name, times in UTC).
+        registeredAt: { type: string, format: date-time }
+        publishedAt: { type: [string, 'null'], format: date-time }
+        identity: { type: [string, 'null'] }
+        artifactCount: { type: integer, minimum: 1 }
+        artifacts:
+          description: Present on a single release (GET /releases/{releaseId} and registration), absent in lists.
+          type: [array, 'null']
+          items: { $ref: '#/components/schemas/ReleaseArtifact' }
+
+    ReleasePage:
+      type: object
+      required: [items, page]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/Release' } }
+        page: { $ref: '#/components/schemas/PageInfo' }
 
     ImportPreview:
       type: object
