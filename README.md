@@ -31,6 +31,7 @@ W tym repozytorium słowo „chroniony” zawsze dotyczy wskazanej podatności, 
 | [System maskotki Afi Peak](docs/13_MASCOT_SYSTEM.md) | Oficjalna sylwetka, mimika, animacje, zasady marketingu |
 | [Afi Character Studio](prototypes/afi-studio.html) | Lokalny podgląd i eksport wariantów SVG |
 | [Strona publiczna](web/site/README.md) | Implementacja strony PL/EN (PSCP-072), uruchamiana lokalnie |
+| [Laboratorium](lab/README.md) | Powtarzalny lab PSCP-002: 3 buildy, SBOM/SCA, 4 instalacje, manifest runtime |
 | [Praca lokalna z platformą](DEVELOPMENT.md) | Uruchomienie stacku Compose, praca nad kodem, lokalne skrypty kontroli |
 | [TO_DO_TASKS.md](TO_DO_TASKS.md) | Backlog implementacyjny i kolejność realizacji |
 | [DONE_TASKS.md](DONE_TASKS.md) | Rejestr zakończonych prac |

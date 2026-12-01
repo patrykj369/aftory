@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Four synthetic installations of the lab application (docs/08 §2). Ports bind to 127.0.0.1 only.
+# Started by lab/lab.sh up (or lab.ps1 up) after the builds exist in lab/out.
+name: aftory-lab
+
+x-node: &node
+  restart: "no"
+  security_opt: [no-new-privileges:true]
+
+services:
+  # Customer A, production: one node, current release b102.
+  a1:
+    <<: *node
+    image: aftory-lab/app:b102
+    build: { context: ., args: { BUILD: lab-app-b102 } }
+    environment: { LAB_INSTALLATION_ID: lab-cust-a-prod, LAB_NODE_ID: a1, LAB_RUNTIME_MANIFEST: "true" }
+    ports: ["127.0.0.1:9101:8080"]
+
+  # Customer B, production: two nodes, update finished on one only (partial rollout).
+  b1:
+    <<: *node
+    image: aftory-lab/app:b102
+    environment: { LAB_INSTALLATION_ID: lab-cust-b-prod, LAB_NODE_ID: b1, LAB_RUNTIME_MANIFEST: "true" }
+    ports: ["127.0.0.1:9102:8080"]
+  b2:
+    <<: *node
+    image: aftory-lab/app:b101
+    build: { context: ., args: { BUILD: lab-app-b101 } }
+    environment: { LAB_INSTALLATION_ID: lab-cust-b-prod, LAB_NODE_ID: b2, LAB_RUNTIME_MANIFEST: "true" }
+    ports: ["127.0.0.1:9103:8080"]
+
+  # Customer C, test: "1.4.1" again, but the b103 rebuild (same label, different manifest).
+  c1:
+    <<: *node
+    image: aftory-lab/app:b103
+    build: { context: ., args: { BUILD: lab-app-b103 } }
+    environment: { LAB_INSTALLATION_ID: lab-cust-c-test, LAB_NODE_ID: c1, LAB_RUNTIME_MANIFEST: "true" }
+    ports: ["127.0.0.1:9104:8080"]
+
+  # Customer D, production: no runtime source agreed (manifest disabled). Must stay unknown.
+  d1:
+    <<: *node
+    image: aftory-lab/app:b101
+    environment: { LAB_INSTALLATION_ID: lab-cust-d-prod, LAB_NODE_ID: d1, LAB_RUNTIME_MANIFEST: "false" }
+    ports: ["127.0.0.1:9105:8080"]

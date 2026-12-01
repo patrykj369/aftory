@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "eventId": "lab-b2-639317162661470645-639317162899172681",
+  "kind": "runtime",
+  "installationExternalId": "lab-cust-b-prod",
+  "nodeExternalId": "b2",
+  "observedAt": "2026-12-01T10:04:49.9172681+00:00",
+  "processStartedAt": "2026-12-01T10:04:26.1470645+00:00",
+  "method": "application-runtime-manifest-v1",
+  "runtime": ".NET 10.0.15",
+  "artifacts": [
+    {
+      "name": "LabApp.dll",
+      "mvid": "106dae0f-c4a0-4e92-9f6c-7b3af4e92e43",
+      "algorithm": "sha256",
+      "digest": "0bd5277267e942464448f6f0478620554d1df5e61b71c40bd33f165f17b5ad76",
+      "diskChangedSinceStartup": false
+    },
+    {
+      "name": "Newtonsoft.Json.dll",
+      "mvid": "20735148-1523-4917-a5e8-f91b0b239405",
+      "algorithm": "sha256",
+      "digest": "99177a4cbe03625768d64a3d73392310372888f74c3eb271cf775e93057a38e6",
+      "diskChangedSinceStartup": false
+    }
+  ]
+}

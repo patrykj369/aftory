@@ -62,7 +62,7 @@ Decyzje ADR-001–012 zostały zaakceptowane przez właściciela 2026-12-01 (PSC
 
 - Nazwa Aftory, znak, kanoniczna paleta i Afi Peak są ustalone; sprawdzenie znaków towarowych i domen pozostaje otwarte. Docelowy układ strony i szczegóły UI do zaprojektowania niezależnie od referencji oraz zatwierdzenia przez właściciela.
 - Self-hosted jako ustalony model pilota; szczegóły instalacji, budżet, lokalizacja danych, OIDC, retencja i backupy pozostają otwarte.
-- Konkretny mechanizm identyfikacji procesu .NET/IIS i wymaganych artefaktów dla publicznej aplikacji laboratoryjnej; czy bez zmian w aplikacji da się uzyskać wystarczający dowód.
+- Konkretny mechanizm identyfikacji procesu .NET/IIS i wymaganych artefaktów dla publicznej aplikacji laboratoryjnej; czy bez zmian w aplikacji da się uzyskać wystarczający dowód. *Stan 2026-12-01 (PSCP-002):* w labie (kontenery Linux) tożsamość zestawu = MVID z załadowanego modułu, dopasowanie wydania po MVID wszystkich zestawów, SHA-256 pomocniczo; podmiana pliku bez restartu wykrywana. Pomiar bez zmian w aplikacji i na Windows/IIS pozostaje otwarty (PSCP-042). Zob. [lab/README.md](../lab/README.md).
 - Kontrakt mapowania ustaleń Dependency-Track do wydania i oceny SCA; reguła świeżości assessments.
 - Progi zaufania, tolerancja czasu, polityka konfliktów, dozwolona metoda offline w pierwszym pilocie.
 - Czy wystarczy jeden model instalacji/jeden produkt, czy rzeczywisty pilot wymaga zestawu produktów.

@@ -1,0 +1,7 @@
+<!-- SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Aftory.Lab.LabTool</RootNamespace>
+  </PropertyGroup>
+</Project>

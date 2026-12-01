@@ -1,10 +1,10 @@
 # Rejestr ukończonych zadań MVP
 
-Na dzień przygotowania dokumentacji nie ukończono żadnego zadania implementacyjnego MVP. Nie przenosić tutaj prac tylko dlatego, że istnieje PoC.
+Nie przenosić tutaj prac tylko dlatego, że istnieje PoC.
 
 | ID | Zadanie | Data | PR / commit | Dowód testów i akceptacja |
 |---|---|---|---|---|
-| — | — | — | — | — |
+| PSCP-003 | Scaffold .NET/React/DB, Compose, repo i lokalne skrypty kontroli | 2026-12-01 | PR #6, merge d70ed73 (commity 885fa1e, fe3ee1d) | `scripts/check.sh` 16/16 PASS na fe3ee1d (9 testów jednostkowych, 8 integracyjnych na PostgreSQL, 6 testów web, SCA NuGet/npm bez podatności, SBOM, 61 licencji permisywnych, gitleaks bez wycieków, brak workflow); smoke Compose (migrate 0, api healthy, worker połączony, UI przez nginx). Ograniczenie: uruchomione w kontenerze Linux, `check.ps1` nie był odpalony na Windows. Akceptacja i merge: właściciel, 2026-12-01 |
 
 ## Kontekst prac R&D poprzedzających MVP
 

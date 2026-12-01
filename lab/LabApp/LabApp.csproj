@@ -1,0 +1,23 @@
+<!-- SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 -->
+<!-- Synthetic "customer-installed" application for the Aftory lab. Build variants are selected with
+     -p:LabVersion, -p:JsonVersion and -p:LabVariant (see lab/builds.json). -->
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <LabVersion Condition="'$(LabVersion)' == ''">0.0.0</LabVersion>
+    <JsonVersion Condition="'$(JsonVersion)' == ''">13.0.4</JsonVersion>
+    <LabVariant Condition="'$(LabVariant)' == ''">baseline</LabVariant>
+    <Version>$(LabVersion)</Version>
+    <AssemblyName>LabApp</AssemblyName>
+    <RootNamespace>Aftory.Lab.LabApp</RootNamespace>
+    <DefineConstants Condition="'$(LabVariant)' == 'hotfix'">$(DefineConstants);LAB_HOTFIX</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Newtonsoft.Json" Version="$(JsonVersion)" />
+  </ItemGroup>
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>LabVariant</_Parameter1>
+      <_Parameter2>$(LabVariant)</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
+</Project>
