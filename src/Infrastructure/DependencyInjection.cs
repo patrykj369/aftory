@@ -46,6 +46,9 @@ public static class DependencyInjection
         services.AddScoped<JobScheduler>();
         services.AddScoped<IdempotencyService>();
         services.AddScoped<Products.ProductRegistry>();
+        services.AddScoped<Products.SbomImports>();
+        services.AddSingleton<Products.CycloneDxValidator>();
+        services.AddScoped<IJobHandler, Products.SbomImportHandler>();
         services.AddScoped<RawDocumentStore>();
         services.AddSingleton<JobRunner>();
         services.AddSingleton<OutboxDispatcher>();

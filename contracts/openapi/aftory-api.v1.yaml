@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Aftory API
-  version: 1.0.0-draft.4
+  version: 1.0.0-draft.5
   summary: Versioned HTTP contract of the Aftory platform (PSCP-004).
   description: |
     Contract-first description of the MVP API (docs/06 §3). `x-aftory-status` says whether an
@@ -513,18 +513,143 @@ paths:
     post:
       tags: [Products]
       operationId: importSbom
-      summary: Import a CycloneDX 1.6 JSON SBOM as a new revision of the release (FR-012/013).
-      x-aftory-status: planned
+      summary: >-
+        Import a CycloneDX JSON SBOM (1.6 or 1.7) as a new revision of the release (FR-012/013). The document is stored
+        as sent and validated in the worker against the official schemas in contracts/schemas/vendor/cyclonedx. The same
+        document as the current revision changes nothing (200). Up to 20 MiB by default (Storage:MaxDocumentBytes).
+      x-aftory-status: implemented
       x-aftory-task: PSCP-011
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
       requestBody:
         required: true
         content:
           application/vnd.cyclonedx+json:
             schema:
               type: object
-              description: Validated against the official CycloneDX 1.6 JSON schema, pinned in PSCP-011.
+              description: Validated against the official CycloneDX 1.6 / 1.7 JSON schema.
+          application/json:
+            schema: { type: object }
       responses:
         '202': { $ref: '#/components/responses/JobAccepted' }
+        '200':
+          description: The document is already the current revision; nothing queued
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SbomRevision' }
+        '400':
+          description: Not JSON, not CycloneDX or an unsupported specVersion; nothing stored
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '413':
+          description: Document over the size limit
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '415':
+          description: Only CycloneDX JSON is accepted
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+    get:
+      tags: [Products]
+      operationId: listSbomImports
+      summary: The 50 most recent uploads with their outcome; rejections keep their reasons.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-011
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Imports, newest first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/SbomImport' } }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /releases/{releaseId}/sbom-revisions:
+    parameters:
+      - $ref: '#/components/parameters/ReleaseId'
+    get:
+      tags: [Products]
+      operationId: listSbomRevisions
+      summary: Accepted SBOM revisions, newest first. The first one is current; earlier ones stay as evidence.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-011
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Revisions
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/SbomRevision' } }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /sbom-revisions/{revisionId}/components:
+    parameters:
+      - name: revisionId
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/Id' }
+    get:
+      tags: [Products]
+      operationId: listSbomComponents
+      summary: Components of a revision in document order (nested ones flattened). q filters by name or purl.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-011
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - $ref: '#/components/parameters/Cursor'
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 500, default: 100 }
+        - name: q
+          in: query
+          schema: { type: string, maxLength: 200 }
+      responses:
+        '200':
+          description: Page of components
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, page]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/SbomComponent' } }
+                  page: { $ref: '#/components/schemas/PageInfo' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /sbom-revisions/{revisionId}/document:
+    parameters:
+      - name: revisionId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [Products]
+      operationId: downloadSbom
+      summary: The original document, byte for byte, after re-checking its SHA-256. Every download is audited.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-011
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: The stored document
+          content:
+            application/vnd.cyclonedx+json:
+              schema: { type: object }
         default: { $ref: '#/components/responses/Problem' }
 
   /installation-imports:
@@ -1230,6 +1355,63 @@ components:
           description: Present on a single release (GET /releases/{releaseId} and registration), absent in lists.
           type: [array, 'null']
           items: { $ref: '#/components/schemas/ReleaseArtifact' }
+
+    SbomImport:
+      type: object
+      required: [id, releaseId, status, documentSha256, size, createdAt, jobId, jobState, errors]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        releaseId: { $ref: '#/components/schemas/Id' }
+        status: { type: string, enum: [queued, accepted, unchanged, rejected] }
+        documentSha256: { $ref: '../schemas/common.v1.schema.json#/$defs/sha256' }
+        size: { type: integer, minimum: 0 }
+        createdAt: { type: string, format: date-time }
+        completedAt: { type: [string, 'null'], format: date-time }
+        jobId: { $ref: '#/components/schemas/Id' }
+        jobState: { type: string, enum: [queued, running, succeeded, failed, dead_lettered] }
+        jobError: { type: [string, 'null'] }
+        revisionId: { type: [string, 'null'], format: uuid }
+        revision: { type: [integer, 'null'] }
+        errors:
+          type: array
+          maxItems: 50
+          items:
+            type: object
+            required: [path, message]
+            properties:
+              path: { type: string }
+              message: { type: string }
+
+    SbomRevision:
+      type: object
+      required: [id, releaseId, revision, format, specVersion, documentSha256, componentCount, importedAt, current]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        releaseId: { $ref: '#/components/schemas/Id' }
+        revision: { type: integer, minimum: 1 }
+        format: { const: cyclonedx-json }
+        specVersion: { type: string, enum: ['1.6', '1.7'] }
+        documentSha256: { $ref: '../schemas/common.v1.schema.json#/$defs/sha256' }
+        serialNumber: { type: [string, 'null'] }
+        bomVersion: { type: [integer, 'null'] }
+        subjectName: { type: [string, 'null'] }
+        subjectVersion: { type: [string, 'null'] }
+        generatedAt: { type: [string, 'null'], format: date-time }
+        componentCount: { type: integer, minimum: 0 }
+        importedAt: { type: string, format: date-time }
+        current: { type: boolean }
+
+    SbomComponent:
+      type: object
+      required: [ordinal, type, name]
+      properties:
+        ordinal: { type: integer, minimum: 1 }
+        bomRef: { type: [string, 'null'] }
+        type: { type: string }
+        group: { type: [string, 'null'] }
+        name: { type: string }
+        version: { type: [string, 'null'] }
+        purl: { type: [string, 'null'] }
 
     ReleasePage:
       type: object

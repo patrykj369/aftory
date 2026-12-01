@@ -12,6 +12,7 @@ COPY src/Infrastructure/Aftory.Infrastructure.csproj src/Infrastructure/packages
 COPY src/${PROJECT}/Aftory.${PROJECT}.csproj src/${PROJECT}/packages.lock.json src/${PROJECT}/
 RUN dotnet restore src/${PROJECT}/Aftory.${PROJECT}.csproj --locked-mode
 COPY src/Domain src/Domain
+COPY contracts/schemas/vendor contracts/schemas/vendor
 COPY src/Infrastructure src/Infrastructure
 COPY src/${PROJECT} src/${PROJECT}
 RUN dotnet publish src/${PROJECT}/Aftory.${PROJECT}.csproj -c Release --no-restore -o /app /p:UseAppHost=false

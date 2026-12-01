@@ -34,11 +34,14 @@ export interface RequestOptions {
   body?: unknown;
   tenantId?: string | null;
   signal?: AbortSignal;
+  /** Sends a document as is (for example an SBOM file) instead of JSON-encoding body. */
+  raw?: { body: Blob | string; contentType: string };
 }
 
-export async function api<T>(path: string, { method = 'GET', body, tenantId, signal }: RequestOptions = {}): Promise<T> {
+export async function api<T>(path: string, { method = 'GET', body, tenantId, signal, raw }: RequestOptions = {}): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json' };
-  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  if (raw) headers['Content-Type'] = raw.contentType;
+  else if (body !== undefined) headers['Content-Type'] = 'application/json';
   if (tenantId) headers['X-Aftory-Tenant'] = tenantId;
   if (method !== 'GET') headers['X-CSRF-TOKEN'] = await csrf();
 
@@ -46,7 +49,7 @@ export async function api<T>(path: string, { method = 'GET', body, tenantId, sig
     method,
     headers,
     credentials: 'same-origin',
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: raw ? raw.body : body === undefined ? undefined : JSON.stringify(body),
     signal,
   });
   if (!response.ok) {

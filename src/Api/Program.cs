@@ -78,6 +78,7 @@ app.MapAuthEndpoints();
 app.MapMembershipEndpoints();
 app.MapPlatformEndpoints();
 app.MapProductEndpoints();
+app.MapSbomEndpoints();
 
 await app.RunAsync();
 return 0;

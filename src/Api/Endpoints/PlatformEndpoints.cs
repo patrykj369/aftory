@@ -84,7 +84,7 @@ internal static class PlatformEndpoints
         new(a.Id, a.OccurredAt, a.ActorType, a.ActorId, a.Action, a.ObjectType, a.ObjectId, Wire(a.Outcome), a.CorrelationId,
             a.Details is null ? null : JsonDocument.Parse(a.Details).RootElement.Clone());
 
-    private static JobDto ToDto(Job j) =>
+    internal static JobDto ToDto(Job j) =>
         new(j.Id, j.Type, Wire(j.State), j.Attempts, j.MaxAttempts, j.CreatedAt, j.StartedAt, j.FinishedAt,
             j.State is JobState.Queued or JobState.Failed ? j.RunAfter : null, j.LastError);
 

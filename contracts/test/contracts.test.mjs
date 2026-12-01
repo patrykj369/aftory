@@ -9,6 +9,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Ajv2020 from 'ajv/dist/2020.js';
+import AjvDraft7 from 'ajv';
 import addFormats from 'ajv-formats';
 import SwaggerParser from '@apidevtools/swagger-parser';
 import { validateCsv, idsOf } from './csv.mjs';
@@ -20,7 +21,7 @@ const json = (p) => JSON.parse(read(p));
 
 const ajv = new Ajv2020({ allErrors: true, strict: true, strictRequired: false });
 addFormats(ajv);
-for (const f of readdirSync(join(root, 'schemas'))) ajv.addSchema(json(join(root, 'schemas', f)));
+for (const f of readdirSync(join(root, 'schemas')).filter((x) => x.endsWith('.json'))) ajv.addSchema(json(join(root, 'schemas', f)));
 const schema = (name) => {
   const v = ajv.getSchema(`https://contracts.aftory.local/schemas/${name}.v1.schema.json`);
   assert.ok(v, `schema ${name} not found`);
@@ -165,4 +166,24 @@ test('the ingest example in docs/06 §4 is a valid event', () => {
   const example = /```json\n([\s\S]*?)```/.exec(doc)?.[1];
   assert.ok(example, 'docs/06 has a JSON example');
   accept('ingest-event', JSON.parse(example), 'docs/06 §4 example');
+});
+
+test('real lab SBOMs are valid against the vendored official CycloneDX schemas (PSCP-011)', () => {
+  const vendor = join(root, 'schemas', 'vendor', 'cyclonedx');
+  for (const version of ['1.6', '1.7']) {
+    // The official schemas are draft-07 and carry annotation keywords (meta:enum), hence not strict.
+    const cdx = new AjvDraft7({ allErrors: true, strict: false, validateFormats: false });
+    for (const f of readdirSync(join(vendor, version))) cdx.addSchema(json(join(vendor, version, f)), f);
+    const validate = cdx.getSchema(`bom-${version}.schema.json`);
+    assert.ok(validate, `bom-${version} schema compiles`);
+    for (const f of readdirSync(join(lab, 'sbom'))) {
+      const doc = json(join(lab, 'sbom', f));
+      if (version === '1.6') {
+        doc.specVersion = '1.6';
+        doc.$schema = 'http://cyclonedx.org/schema/bom-1.6.schema.json';
+      }
+      assert.ok(validate(doc), `${f} as ${version}: ${JSON.stringify(validate.errors?.slice(0, 3))}`);
+    }
+    assert.equal(validate({ bomFormat: 'CycloneDX', specVersion: version, components: [{ type: 'spaceship', name: 'x' }] }), false);
+  }
 });
