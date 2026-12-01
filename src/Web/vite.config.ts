@@ -13,7 +13,12 @@ export default defineConfig({
   server: {
     port: 5173,
     fs: { allow: [repoRoot] },
-    proxy: { '/api': apiTarget, '/health': apiTarget },
+    // Keep the browser's Host header: the API builds the OIDC redirect URI from it, and the
+    // identity provider only accepts registered origins (http://localhost:5173 in the dev realm).
+    proxy: {
+      '/api': { target: apiTarget, changeOrigin: false, xfwd: true },
+      '/health': { target: apiTarget, changeOrigin: false },
+    },
   },
   build: { outDir: 'dist', sourcemap: false },
   test: { environment: 'jsdom', include: ['src/**/*.test.{ts,tsx}'] },
