@@ -2,6 +2,7 @@
 
 using System.Linq.Expressions;
 using Aftory.Domain.Identity;
+using Aftory.Domain.InstalledBase;
 using Aftory.Domain.Platform;
 using Aftory.Domain.Products;
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
@@ -41,6 +42,13 @@ public sealed class AftoryDbContext(DbContextOptions<AftoryDbContext> options, I
     public DbSet<SbomImport> SbomImports => Set<SbomImport>();
     public DbSet<SbomRevision> SbomRevisions => Set<SbomRevision>();
     public DbSet<SbomComponent> SbomComponents => Set<SbomComponent>();
+
+    public DbSet<Customer> Customers => Set<Customer>();
+    public DbSet<Installation> Installations => Set<Installation>();
+    public DbSet<Node> Nodes => Set<Node>();
+    public DbSet<TopologyObservation> TopologyObservations => Set<TopologyObservation>();
+    public DbSet<TopologyObservationNode> TopologyObservationNodes => Set<TopologyObservationNode>();
+    public DbSet<InstalledBaseEvent> InstalledBaseEvents => Set<InstalledBaseEvent>();
 
     /// <summary>
     /// ASP.NET Core data-protection keys (they encrypt session cookies). Kept in the database so

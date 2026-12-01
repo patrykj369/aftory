@@ -1,0 +1,169 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Installed base (PSCP-012): customers, installations, nodes and confirmed topology. Scope and
+// topology state are decided by the server; the UI shows what it answered.
+import { api } from './client';
+import type { Page } from './products';
+
+export type UnitStatus = 'active' | 'withdrawal_pending' | 'decommissioned';
+export type Environment = 'production' | 'staging' | 'test' | 'other';
+export type NodeType = 'server' | 'vm' | 'container' | 'workstation' | 'other';
+export type TopologySource = 'customer-confirmation' | 'operator-inventory' | 'integration';
+export type TopologyState = 'confirmed' | 'unconfirmed' | 'expired' | 'incomplete';
+
+export const environments: Environment[] = ['production', 'staging', 'test', 'other'];
+export const nodeTypes: NodeType[] = ['server', 'vm', 'container', 'workstation', 'other'];
+export const topologySources: TopologySource[] = ['customer-confirmation', 'operator-inventory', 'integration'];
+
+export interface Customer {
+  id: string;
+  externalId: string;
+  name: string;
+  crmRef: string | null;
+  status: 'active' | 'archived';
+  createdAt: string;
+  archivedAt: string | null;
+  installationsInScope: number;
+  installationsTotal: number;
+}
+
+export interface Topology {
+  state: TopologyState;
+  blocksFixConfirmation: boolean;
+  revision: number | null;
+  confirmedAt: string | null;
+  validUntil: string | null;
+  source: TopologySource | null;
+  missingNodeExternalIds: string[];
+}
+
+export interface Installation {
+  id: string;
+  externalId: string;
+  customerId: string;
+  customerExternalId: string;
+  customerName: string;
+  productId: string;
+  productExternalId: string;
+  productName: string;
+  environment: Environment;
+  processOwnerRef: string | null;
+  status: UnitStatus;
+  inScope: boolean;
+  createdAt: string;
+  statusChangedAt: string;
+  nodesInScope: number;
+  topology: Topology;
+}
+
+export interface InstalledNode {
+  id: string;
+  externalId: string;
+  installationId: string;
+  nodeType: NodeType;
+  role: string | null;
+  status: UnitStatus;
+  inScope: boolean;
+  createdAt: string;
+  statusChangedAt: string;
+}
+
+export interface TopologyObservation {
+  id: string;
+  revision: number;
+  source: TopologySource;
+  confirmedAt: string;
+  validUntil: string | null;
+  note: string | null;
+  recordedAt: string;
+  nodeExternalIds: string[];
+}
+
+export interface HistoryEvent {
+  id: string;
+  subjectType: 'customer' | 'installation' | 'node';
+  subjectId: string;
+  subjectExternalId: string | null;
+  kind: string;
+  reason: string | null;
+  evidence: string | null;
+  changes: Record<string, { from: unknown; to: unknown }> | Record<string, unknown> | null;
+  occurredAt: string;
+  actorId: string | null;
+}
+
+const enc = encodeURIComponent;
+
+const query = (params: Record<string, string | boolean | null | undefined>) => {
+  const q = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) if (v !== null && v !== undefined && v !== false) q.set(k, String(v));
+  const s = q.toString();
+  return s ? `?${s}` : '';
+};
+
+export const listCustomers = (tenantId: string, includeArchived: boolean, cursor: string | null, signal?: AbortSignal) =>
+  api<Page<Customer>>(`/customers${query({ includeArchived, cursor })}`, { tenantId, signal });
+
+export const getCustomer = (tenantId: string, customerId: string, signal?: AbortSignal) =>
+  api<Customer>(`/customers/${enc(customerId)}`, { tenantId, signal });
+
+export const createCustomer = (tenantId: string, input: { externalId: string; name: string; crmRef?: string }) =>
+  api<Customer>('/customers', { method: 'POST', tenantId, body: input });
+
+export const updateCustomer = (tenantId: string, customerId: string, input: { name?: string; crmRef?: string }) =>
+  api<Customer>(`/customers/${enc(customerId)}`, { method: 'PATCH', tenantId, body: input });
+
+export const setCustomerArchived = (tenantId: string, customerId: string, archived: boolean, reason: string) =>
+  api<Customer>(`/customers/${enc(customerId)}/${archived ? 'archive' : 'reactivate'}`, { method: 'POST', tenantId, body: { reason } });
+
+export const customerHistory = (tenantId: string, customerId: string, signal?: AbortSignal) =>
+  api<Page<HistoryEvent>>(`/customers/${enc(customerId)}/history`, { tenantId, signal });
+
+export interface InstallationFilter {
+  customerId?: string;
+  includeDecommissioned?: boolean;
+}
+
+export const listInstallations = (tenantId: string, filter: InstallationFilter, cursor: string | null, signal?: AbortSignal) =>
+  api<Page<Installation>>(`/installations${query({ ...filter, cursor })}`, { tenantId, signal });
+
+export const getInstallation = (tenantId: string, installationId: string, signal?: AbortSignal) =>
+  api<Installation>(`/installations/${enc(installationId)}`, { tenantId, signal });
+
+export const createInstallation = (
+  tenantId: string,
+  input: { externalId: string; customerId: string; productId: string; environment: Environment; processOwnerRef?: string },
+) => api<Installation>('/installations', { method: 'POST', tenantId, body: input });
+
+export const updateInstallation = (tenantId: string, installationId: string, input: { environment?: Environment; processOwnerRef?: string }) =>
+  api<Installation>(`/installations/${enc(installationId)}`, { method: 'PATCH', tenantId, body: input });
+
+/** Without evidence the installation only becomes withdrawal_pending and stays in campaign scope. */
+export const decommissionInstallation = (tenantId: string, installationId: string, reason: string, evidence?: string) =>
+  api<Installation>(`/installations/${enc(installationId)}/decommission`, { method: 'POST', tenantId, body: { reason, evidence } });
+
+export const reinstateInstallation = (tenantId: string, installationId: string, reason: string) =>
+  api<Installation>(`/installations/${enc(installationId)}/reinstate`, { method: 'POST', tenantId, body: { reason } });
+
+export const installationHistory = (tenantId: string, installationId: string, signal?: AbortSignal) =>
+  api<Page<HistoryEvent>>(`/installations/${enc(installationId)}/history`, { tenantId, signal });
+
+export const listNodes = (tenantId: string, installationId: string, cursor: string | null, signal?: AbortSignal) =>
+  api<Page<InstalledNode>>(`/installations/${enc(installationId)}/nodes${query({ cursor, limit: '200' })}`, { tenantId, signal });
+
+export const createNode = (tenantId: string, installationId: string, input: { externalId: string; nodeType: NodeType; role?: string }) =>
+  api<InstalledNode>(`/installations/${enc(installationId)}/nodes`, { method: 'POST', tenantId, body: input });
+
+export const decommissionNode = (tenantId: string, nodeId: string, reason: string, evidence?: string) =>
+  api<InstalledNode>(`/nodes/${enc(nodeId)}/decommission`, { method: 'POST', tenantId, body: { reason, evidence } });
+
+export const reinstateNode = (tenantId: string, nodeId: string, reason: string) =>
+  api<InstalledNode>(`/nodes/${enc(nodeId)}/reinstate`, { method: 'POST', tenantId, body: { reason } });
+
+export const listTopology = (tenantId: string, installationId: string, signal?: AbortSignal) =>
+  api<TopologyObservation[]>(`/installations/${enc(installationId)}/topology-observations`, { tenantId, signal });
+
+export const recordTopology = (
+  tenantId: string,
+  installationId: string,
+  input: { nodeExternalIds: string[]; confirmedAt: string; validUntil?: string; source: TopologySource; note?: string },
+) => api<TopologyObservation>(`/installations/${enc(installationId)}/topology-observations`, { method: 'POST', tenantId, body: input });

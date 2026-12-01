@@ -79,6 +79,7 @@ app.MapMembershipEndpoints();
 app.MapPlatformEndpoints();
 app.MapProductEndpoints();
 app.MapSbomEndpoints();
+app.MapInstalledBaseEndpoints();
 
 await app.RunAsync();
 return 0;

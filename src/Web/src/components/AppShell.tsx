@@ -21,7 +21,7 @@ interface Section {
 const sections: Section[] = [
   { key: 'nav.overview', href: '/' },
   { key: 'nav.products', href: '/products', prefixes: ['/products/', '/releases/'] },
-  { key: 'nav.installations' },
+  { key: 'nav.installations', href: '/installations', prefixes: ['/installations/', '/customers/'] },
   { key: 'nav.vulnerabilities' },
   { key: 'nav.evidence' },
   { key: 'nav.planner' },
