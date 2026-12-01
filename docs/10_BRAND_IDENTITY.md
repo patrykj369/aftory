@@ -132,3 +132,7 @@ Wizualnie Aftory ma kojarzyć się z:
 Nie zatwierdzono docelowego layoutu strony. Poprzednie iteracje landing page, w tym v0.6, zostały wycofane jako wzorce projektowe ze względu na zbyt duże podobieństwo do OpenBot. Nie odtwarzać ich i nie tworzyć kolejnych samodzielnych prototypów `aftory-home.html`. Kolejne prace nad stroną prowadzić w ramach uzgodnionej implementacji, zgodnie z [12_MARKETING_WEBSITE.md](12_MARKETING_WEBSITE.md).
 
 Wymagania jakościowe nie oznaczają obowiązku stosowania efektów wizualnych. Jeżeli wybranego efektu nie można wykonać dobrze, dostępnie i przy uzgodnionych kosztach, należy go uprościć lub pominąć, jawnie opisując ograniczenie.
+
+## 10. Pozycjonowanie i strategia komunikacji
+
+Kategoria: Post-Release Intelligence Platform. Security pozostaje rdzeniem przekazu; codzienna widoczność wersji, instalacji, wsparcia i dowodów rozszerza wartość. Wzorem OpenBot w zakresie podejścia marketingowego (nie layoutu ani treści) stawiamy na rozpoznawalną maskotkę Afi, wyrazistą stronę, transparentny rozwój, changelog, materiały techniczne, demonstracje i społeczność. Wyróżnienie cenowe/source-available/self-hosted należy pokazywać uczciwie, bez nieudokumentowanych porównań, fikcyjnych referencji i nazywania produktu open source. Zachować ADR-020.

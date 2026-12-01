@@ -90,3 +90,24 @@ Każde wymaganie ma stabilne ID, priorytet i kryterium akceptacji. Szczegółowe
 | FR-073 | MUST | Referencyjna metoda pomiaru Windows/.NET bez stałego agenta PSCP | Uruchamiana przez uprawnionego operatora lub istniejące narzędzie; brak dostępu nie prowadzi do zgadywania stanu. |
 | FR-074 | MUST | Status synchronizacji, retry, kwarantanna, diagnostyka i ręczne ponowienie | Awaria źródła nie tworzy fałszywego statusu fixed; operator widzi last success i błąd. |
 | FR-075 | SHOULD | Dokumentacja integracji z istniejącym GitHub Actions klienta, dodatkowy adapter CRM/ITSM | Ten sam kontrakt źródłowy bez odmiennej logiki bezpieczeństwa; brak tworzenia workflow projektu, wykonywalny przykład odroczony do odrębnej zgody. |
+
+## FR-09. Continuous Fleet & Release Intelligence
+
+| ID | P | Wymaganie | Kryterium akceptacji |
+|---|---|---|---|
+| FR-025 | MUST | Polityka cyklu życia wydania: status wsparcia, EOL, zalecane/minimalne wydanie per produkt/kanał, daty i rewizje | Stan nie wynika z porównania tekstu wersji; brak polityki = unknown; zmiana polityki audytowana. |
+| FR-026 | MUST | Cykliczna ocena ostatnich obserwacji instalacji i węzłów | Fresh/stale/missing/conflict niezależnie od CVE; awaria źródła lub upływ TTL nie oznacza poprawki ani aktualności. |
+| FR-027 | MUST | Wykrywanie EOL i zaległych aktualizacji wg zatwierdzonej polityki i terminów | Uwzględnia kanał, wyjątki, zakres i czas; nieznana wersja pozostaje unknown; nigdy nie wywnioskuje podatności wyłącznie z EOL. |
+| FR-028 | MUST | Wykrywanie nieoczekiwanych różnic buildów/węzłów, rollout i rollback | Rozróżnia dozwolony rollout od niezgodności; brak obserwacji jednego węzła nie oznacza zgodności; historia pozostaje. |
+| FR-029 | MUST | Harmonogram raportów floty, adopcji, wsparcia, zaległości i luk | Raport snapshot per tenant/product z czasem, polityką, mianownikiem, unknown/stale; lokalny worker, historia i eksport, bez obowiązkowej wysyłki lub usług zewnętrznych. |
+
+## FR-10. Aftory Collector SDK (.NET)
+
+| ID | P | Wymaganie | Kryterium akceptacji |
+|---|---|---|---|
+| FR-076 | MUST | Opcjonalna biblioteka .NET, jawny opt-in, stabilna tożsamość instalacji/węzła i build/runtime manifest | Referencyjne IIS/ASP.NET Core i worker; bez zdalnych poleceń, danych biznesowych, listy niezwiązanych procesów i sekretów. |
+| FR-077 | MUST | Obserwacja przy starcie i konfigurowalny heartbeat HTTPS push; autoryzacja scoped per node/source | TLS, rotacja/revocation, deduplikacja, czas i identyfikatory; błędny token/obcy scope/replay odrzucony; nie ufać claimed release bez oceny. |
+| FR-078 | MUST | Nieblokujące raportowanie, bounded retry/backoff i kolejka | Awaria sieci/backendu nie blokuje aplikacji; limity, timeouty, bezpieczna diagnostyka, opt-out; utrata danych ujawniona przez freshness. |
+| FR-079 | MUST | Wersjonowany kontrakt i pakiet SDK, instrukcja integracji i testy aktualizacji/rollback | Zmiana build ID i restart widoczne; podmiana pliku bez restartu nie daje false fixed; niepełny manifest = unverified/unknown; zgodność kontraktu z FR-040–046. |
+
+SDK to źródło obserwacji, nie niezależna attestation. Nadal obsługiwać pomiar operatorski FR-073 i import/API bez SDK.

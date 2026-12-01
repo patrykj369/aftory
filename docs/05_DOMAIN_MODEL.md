@@ -121,3 +121,7 @@ PoC: przeszukiwanie dokładne do 18 akcji, 100 luk. MVP: dokładny solver dla ma
 ### Wynik i ograniczenia
 
 Plan przechowuje snapshot wejścia, pokrycie, koszt, ograniczenia, przyczyny wykluczeń, luki niepokryte i wersję solvera. Zatwierdzenie planu nie nadaje żadnego statusu dowodowego. Zadanie zakończone bez dowodu pozostawia lukę. Przy zmianie danych plan wymaga przeliczenia; nie wykonuje zdalnych działań. Koszty i pokrycie są deklaracjami operatora, a nie zmierzoną oszczędnością.
+
+## 8. Rozszerzenie domeny Fleet Intelligence
+
+ReleaseSupportPolicy: tenant_id, product_id, channel, revision, effective_from, support_until per release, recommended_release_id, allowed_release_ids, deadline, approval. FleetEvaluation: node/installation_id, policy_revision, last_observation_ref, evaluated_at, valid_until, support_state, update_state, consistency_state, reason_codes. ReportSchedule/ReportSnapshot: tenant_id, scope, cadence, timezone, next_run_at, policy_revision, evaluated_at, counts, unknown/stale, evidence_refs. Statusy polityki i świeżości są ortogonalne do Assessment/Evaluation podatności; brak danych nie może zostać przekształcony w compliant. Oczekiwane mieszane wersje podczas rolloutu wymagają jawnej polityki z terminem. Rewizje i snapshoty nie nadpisują historii. Zachować FR-040–046 i tenant isolation.

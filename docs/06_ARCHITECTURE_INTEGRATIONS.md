@@ -128,3 +128,11 @@ Lokalnie Docker Compose (API/worker/DB, testowy dostawca OIDC i Dependency-Track
 Repozytorium GitHub służy początkowo do kontroli wersji i PR. Nie tworzyć `.github/workflows/`, runnerów, automatycznych buildów, release'ów, deploymentów ani wymaganych checks zależnych od CI/CD. Nie przenosić tego obowiązku do płatnego Azure DevOps lub innej usługi. Lokalny skrypt kontrolny ma być powtarzalny, zwracać kod błędu i dostarczać wyniki do ręcznego review PR. Wymagania bezpieczeństwa oraz DoD pozostają bez zmian.
 
 Kontrakty dla zewnętrznych pipeline'ów są częścią produktu. W laboratorium emitować prawdziwe dane build/SBOM/manifest i zdarzenia deploymentu z lokalnych poleceń i kontrolowanych fixtures. Rzeczywista integracja z już dostępnym pipeline'em klienta/labu tylko po autoryzacji i bez nieuzgodnionych kosztów. Nie tworzyć workflow projektu pod pretekstem testu konektora. Zmiana polityki wymaga decyzji właściciela (ADR-013), oceny kosztów i odrębnych zadań.
+
+## 8. Self-hosted-first i opcjonalny Collector SDK
+
+Referencyjna dystrybucja: jeden wersjonowany Docker Compose (API, frontend, worker, PostgreSQL, OIDC zgodnie z wybraną konfiguracją), trwałe wolumeny, sekrety poza repo, TLS, healthchecks, backup/restore, migracje i aktualizacja z udokumentowanym rollbackiem zgodnym ze schematem. Brak obowiązkowej usługi cloud i telemetrii do Aftory jako dostawcy. Zachować ten sam kod i tenant isolation; SaaS-ready oznacza kontrakty i konfigurację, nie uruchomienie SaaS.
+
+Collector SDK .NET: biblioteka/NuGet osadzona w produkcie producenta, explicit opt-in, outbound push do skonfigurowanej instancji, brak połączenia przychodzącego i zdalnych poleceń. Startup + konfigurowalny heartbeat, scoped credential per źródło, TLS, bounded retry/backoff, bezpieczne logi i limity. Identyfikator instalacji/węzła, build/manifest rzeczywiście aktywnych artefaktów w możliwym zakresie, observed_at, event ID; nie zbierać danych biznesowych, użytkowników ani sekretów. Backend waliduje zakres, czas, pochodzenie i politykę. Niepełna obserwacja pozostaje unknown/unverified. SDK nie zastępuje FR-073 ani niezależnej atestacji.
+
+Worker okresowo przelicza FleetEvaluation i tworzy snapshoty raportów. Na odczycie ponownie sprawdza ważność, również przy opóźnieniu workera. Harmonogram, integracje i raporty działają lokalnie. FR-025–029/076–079, docs/15.
