@@ -6,6 +6,7 @@ import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import licenseRaw from '../../../../LICENSE.md?raw';
 import { copy, detectLang, saveLang, type Lang } from '../i18n';
 import Footer from './Footer';
+import ContactAfi from './ContactAfi';
 import Wordmark from './Wordmark';
 
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -84,6 +85,7 @@ export default function LicensePage() {
         </div>
       </main>
       <Footer t={t} lang={lang} home={home} />
+      <ContactAfi t={t} />
     </>
   );
 }

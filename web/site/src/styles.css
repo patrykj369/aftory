@@ -1183,3 +1183,57 @@ input[type='range']::-moz-range-thumb { width: 18px; height: 18px; border-radius
   .v-card__big { font-size: 20px; margin-top: 4px; }
   .v-card li { font-size: 12.5px; }
 }
+
+/* ---------------------------------------------------------------- contact Afi
+   Afi in the bottom-right corner; the message window stretches out of it as a
+   circle growing from the button (same gesture as the mobile menu). */
+.cafi { --b: 64px; position: fixed; z-index: 45; right: max(20px, calc(env(safe-area-inset-right) + 12px)); bottom: max(20px, calc(env(safe-area-inset-bottom) + 12px)); }
+.menu-open .cafi { visibility: hidden; }
+.cafi__btn { position: relative; display: grid; place-items: center; width: var(--b); height: var(--b); padding: 0; border-radius: 50%; border: 1px solid var(--border); background: var(--surface); cursor: pointer;
+  box-shadow: 0 10px 30px rgba(3, 7, 15, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06); transition: border-color .3s var(--ease), transform .45s var(--ease), background-color .3s var(--ease); }
+.cafi__btn .afig { width: 46px; height: 46px; margin-top: 4px; transition: transform .45s var(--ease); }
+.cafi__btn .afig__eyes { transition: transform .12s linear; }
+.cafi__btn:hover, .cafi__btn:focus-visible, .cafi.is-open .cafi__btn { border-color: var(--accent-fill); background: var(--elevated); }
+.cafi__btn:hover .afig, .cafi.is-open .cafi__btn .afig { transform: translateY(-3px) scale(1.04); }
+.cafi__btn:hover .afig__face--idle { display: none; }
+.cafi__btn:hover .afig__face--happy { display: inline; }
+.cafi__btn:active { transform: scale(0.95); }
+.cafi__btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+.cafi__panel { position: absolute; right: 0; bottom: calc(var(--b) + 14px); width: min(372px, calc(100vw - 2 * var(--gutter))); padding: 20px 20px 16px; border-radius: 20px;
+  background: var(--surface); border: 1px solid var(--border); box-shadow: 0 24px 60px rgba(3, 7, 15, 0.6);
+  clip-path: circle(0px at calc(100% - var(--b) / 2) calc(100% + 14px + var(--b) / 2)); visibility: hidden;
+  transition: clip-path .4s cubic-bezier(0.55, 0, 0.75, 0.2), visibility 0s linear .4s; }
+.cafi.is-open .cafi__panel { clip-path: circle(160% at calc(100% - var(--b) / 2) calc(100% + 14px + var(--b) / 2)); visibility: visible; transition: clip-path .7s var(--ease), visibility 0s; }
+.cafi__panel > * { opacity: 0; transform: translateY(10px); transition: opacity .2s ease, transform .2s ease; }
+.cafi.is-open .cafi__panel > * { opacity: 1; transform: none; transition: opacity .45s var(--ease), transform .6s var(--ease); }
+.cafi.is-open .cafi__panel > :nth-child(1) { transition-delay: .12s; }
+.cafi.is-open .cafi__panel > :nth-child(2) { transition-delay: .17s; }
+.cafi.is-open .cafi__panel > :nth-child(3) { transition-delay: .22s; }
+.cafi.is-open .cafi__panel > :nth-child(4) { transition-delay: .27s; }
+.cafi.is-open .cafi__panel > :nth-child(5) { transition-delay: .32s; }
+.cafi__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.cafi__title { margin: 0; font-size: 19px; font-weight: 700; letter-spacing: -0.02em; color: var(--text); }
+.cafi__x { display: grid; place-items: center; width: 34px; height: 34px; margin: -6px -8px -6px 0; border: 0; border-radius: 10px; background: transparent; color: var(--muted); cursor: pointer; }
+.cafi__x:hover { color: var(--text); background: rgba(255, 255, 255, 0.06); }
+.cafi__lead { margin: 6px 0 14px; font-size: 14.5px; line-height: 1.5; color: var(--muted); }
+.cafi__form { display: grid; gap: 10px; }
+.cafi__form textarea { width: 100%; min-height: 116px; resize: vertical; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg); color: var(--text);
+  font: inherit; font-size: 15px; line-height: 1.5; transition: border-color .2s var(--ease); }
+.cafi__form textarea::placeholder { color: var(--unknown); }
+.cafi__form textarea:focus { outline: none; border-color: var(--accent-fill); }
+.cafi__send { justify-self: end; min-height: 42px; padding: 0 18px; border-radius: 12px; font-size: 15px; }
+.cafi__send:disabled { opacity: 0.45; cursor: default; }
+.cafi__note { margin: 10px 0 0; font-size: 13px; line-height: 1.45; color: var(--unknown); }
+.cafi__addr { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); font-size: 14px; }
+.cafi__addr a { color: var(--accent); text-decoration: none; overflow-wrap: anywhere; }
+.cafi__addr a:hover { text-decoration: underline; }
+.cafi__copy { display: inline-flex; align-items: center; gap: 6px; flex: none; min-height: 32px; padding: 0 8px; border: 0; border-radius: 9px; background: transparent; color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; }
+.cafi__copy:hover { color: var(--text); background: rgba(255, 255, 255, 0.06); }
+@media (max-width: 899.98px) { .cafi { --b: 56px; } .cafi__btn .afig { width: 40px; height: 40px; } }
+@media (prefers-reduced-motion: reduce) {
+  .cafi__panel, .cafi.is-open .cafi__panel { clip-path: none; opacity: 0; transition: opacity .15s linear, visibility 0s linear .15s; }
+  .cafi.is-open .cafi__panel { opacity: 1; transition: opacity .15s linear; }
+  .cafi__panel > *, .cafi.is-open .cafi__panel > * { opacity: 1; transform: none; transition: none; }
+  .cafi__btn, .cafi__btn .afig { transition: none; }
+}
