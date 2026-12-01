@@ -37,7 +37,7 @@ function ScrollBar() {
 }
 
 /* Phones and small tablets: the section links live behind a menu button in the header. */
-function MobileMenu({ t }: { t: (typeof copy)['en'] }) {
+function MobileMenu({ t, onLang }: { t: (typeof copy)['en']; onLang: () => void }) {
   const [open, setOpen] = useState(false);
   const btn = useRef<HTMLButtonElement | null>(null);
   const panel = useRef<HTMLDivElement | null>(null);
@@ -80,12 +80,13 @@ function MobileMenu({ t }: { t: (typeof copy)['en'] }) {
         <nav aria-label={t.nav.label} className="mnav__in">
           {links.map(([h, l], i) => (
             <a key={h} href={h} className="mnav__a" style={{ '--i': i } as React.CSSProperties}>
-              <span className="mnav__no mono" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
               <span className="mnav__mask"><span className="mnav__t">{l}</span></span>
             </a>
           ))}
-          <a className="btn btn--primary btn--lg mnav__cta" href={DOWNLOAD_URL}><Download size={18} aria-hidden="true" /> {t.nav.cta}</a>
         </nav>
+        <p className="mnav__foot">
+          <button type="button" lang={t.langSwitch.otherShort.toLowerCase()} onClick={onLang}>{t.langSwitch.other}</button>
+        </p>
       </div>, document.body)}
     </>
   );
@@ -136,7 +137,7 @@ export default function App() {
               {t.langSwitch.otherShort}
             </button>
             <a className="btn btn--primary btn--sm" href={DOWNLOAD_URL}><Download size={15} aria-hidden="true" /> {t.nav.cta}</a>
-            <MobileMenu t={t} key={lang} />
+            <MobileMenu t={t} key={lang} onLang={() => setLang(other)} />
           </div>
         </div>
       </header>
