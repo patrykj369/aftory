@@ -18,7 +18,7 @@ Jak Aftory wie, kim jest użytkownik, do której organizacji należy i co wolno 
 | Założenie organizacji | Komenda operatora platformy `Aftory.Api create-tenant <slug> <nazwa>`, która wypisuje zaproszenie dla pierwszego administratora. Operator nie staje się członkiem | docs/07 §1: operator platformy oddzielony od administratora tenanta |
 | CSRF | Synchronizer token: losowy sekret w zaszyfrowanym bilecie sesji, odczytywany przez `GET /api/v1/auth/csrf`, wysyłany jako `X-CSRF-TOKEN` przy każdym zapisie z cookie. Nowy przy każdym logowaniu | Nie wymaga drugiego cookie ani HTTPS w dev; SameSite to druga warstwa |
 | Klucze data protection | W PostgreSQL (`aftory.data_protection_keys`), więc sesje przeżywają restart API i działają przy kilku instancjach | Kontener API jest tylko do odczytu |
-| RLS w PostgreSQL | **Odłożone**, nie włączone w tej wersji. Bariera w aplikacji (niżej) plus klucze z `tenant_id`. Ocena RLS przy rozdzieleniu ról bazy (migracje vs aplikacja) w PSCP-006 | RLS bez osobnej roli bazy dla aplikacji nie chroni przed niczym, bo właściciel tabel go omija |
+| RLS w PostgreSQL | **Odłożone** do utwardzenia pilota (PSCP-051), ocena w [docs/18 §6](18_PLATFORM_SERVICES.md). Bariera w aplikacji (niżej) plus klucze z `tenant_id` | RLS bez osobnej roli bazy dla aplikacji nie chroni przed niczym, bo właściciel tabel go omija |
 
 ## 2. Jak żądanie dostaje tenanta
 
@@ -47,6 +47,6 @@ Testy integracyjne nie uruchamiają IdP: punkt `/test/sign-in`, istniejący wył
 ## 4. Ograniczenia i dalsze kroki
 
 - Klucze data protection są w bazie nieszyfrowane. Przed pilotem: szyfrowanie kluczy certyfikatem lub sekretem z magazynu (PSCP-051/056).
-- Audyt zmian członkostwa jest na razie w logach strukturalnych (identyfikatory, bez e-maili i tokenów). Trwały, append-only audyt: PSCP-006.
+- Zmiany członkostwa, zaproszenia i odmowy dostępu trafiają do append-only audytu ([docs/18 §1](18_PLATFORM_SERVICES.md)).
 - Zmiana ról ma API, w UI jest lista, zaproszenia i odwołanie. Edycja ról w UI dojdzie z ekranem administracji.
 - Lokalnie po HTTP cookie `Secure` działa dzięki wyjątkowi przeglądarek dla `localhost`. Safari może tego nie respektować: wtedy używaj Chrome/Firefox albo HTTPS.

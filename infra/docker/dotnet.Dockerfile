@@ -24,6 +24,8 @@ ENV DOTNET_CLI_TELEMETRY_OPTOUT=1 \
 WORKDIR /app
 COPY --from=build /app .
 COPY LICENSE.md NOTICE.md /app/legal/
+# Mount point for the raw-document volume; a new named volume inherits this ownership.
+RUN mkdir -p /data/raw && chown -R $APP_UID /data
 USER $APP_UID
 EXPOSE 8080
 ENTRYPOINT ["sh", "-c", "exec dotnet \"$AFTORY_ENTRY\" \"$@\"", "--"]

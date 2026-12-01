@@ -25,8 +25,8 @@ Otwórz <http://localhost:8080>. Usługi:
 |---|---|
 | `db` | PostgreSQL 17, wolumen `db-data`, port tylko na `127.0.0.1` (domyślnie 5432, `AFTORY_DB_PORT`) |
 | `migrate` | jednorazowo stosuje migracje (`Aftory.Api migrate`) i kończy pracę; API startuje dopiero po sukcesie |
-| `api` | ASP.NET Core, `/api/v1/...`, `/health/live`, `/health/ready`; kontener tylko do odczytu, bez roota |
-| `worker` | proces tła tego samego monolitu; na razie heartbeat do bazy, kolejka i outbox w PSCP-006 |
+| `api` | ASP.NET Core, `/api/v1/...`, `/health/live`, `/health/ready`; kontener tylko do odczytu, bez roota; surowe dokumenty na wolumenie `raw-data` (`/data`) |
+| `worker` | proces tła tego samego monolitu: dostarcza outbox i wykonuje zadania z kolejki w PostgreSQL ([docs/18](docs/18_PLATFORM_SERVICES.md)); można uruchomić kilka instancji |
 | `web` | nginx z buildem React; jeden origin dla UI i API (`/api` jest proxowane do `api`) |
 
 Zatrzymanie: `docker compose -f infra/compose/compose.yaml down` (dodaj `-v`, aby usunąć dane bazy).
@@ -48,8 +48,10 @@ Komenda wypisuje jednorazowy link `/invite#token=...`. Otwórz `http://localhost
 # baza z Compose, API i frontend z hot reload
 docker compose -f infra/compose/compose.yaml up -d db
 $env:ConnectionStrings__Aftory = "Host=localhost;Port=5432;Database=aftory;Username=aftory;Password=<z .env>"
+$env:Storage__RawPath = "$PWD\artifacts\raw-data"   # surowe dokumenty poza kontenerem (katalog w .gitignore)
 dotnet run --project src/Api -- migrate
 dotnet run --project src/Api --urls http://localhost:5080
+dotnet run --project src/Worker                                                    # outbox i zadania, osobny terminal
 cd src/Web; npm ci; $env:AFTORY_API_URL = "http://localhost:5080"; npm run dev   # http://localhost:5173
 ```
 
@@ -90,9 +92,10 @@ Pliki ignorowane przez git (np. `infra/compose/.env`) nie są skanowane, bo z za
 src/
   Api/             ASP.NET Core: HTTP, health, ProblemDetails, correlation ID, OIDC/BFF, CSRF,
                    kontekst tenanta, komendy migrate i create-tenant
-  Worker/          proces tła (heartbeat; kolejka/outbox w PSCP-006)
+  Worker/          proces tła: outbox, kolejka zadań, heartbeat
   Domain/          reguły domenowe bez zależności od frameworków (IClock, role, tenanci)
-  Infrastructure/  EF Core + Npgsql, migracje, filtr tenanta, usługa tożsamości, zegar
+  Infrastructure/  EF Core + Npgsql, migracje, filtr tenanta, usługa tożsamości, audyt, zadania,
+                   outbox, idempotencja, storage dokumentów, zegar
   Web/             React 19 + TypeScript + Vite, i18n EN/PL, paleta Cobalt
 tests/
   UnitTests/       testy jednostkowe

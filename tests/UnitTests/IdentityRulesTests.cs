@@ -61,3 +61,28 @@ public class IdentityRulesTests
         Assert.Equal(expected, AuthEndpoints.SafeReturnUrl(input));
     }
 }
+
+public class PlatformRulesTests
+{
+    [Fact]
+    public void Canonical_hash_ignores_key_order_and_whitespace_but_not_values()
+    {
+        static string H(string json) => Aftory.Infrastructure.Platform.CanonicalJson.Hash(System.Text.Json.JsonDocument.Parse(json).RootElement);
+
+        Assert.Equal(H("{\"a\":1,\"b\":{\"y\":[1,2],\"x\":\"é\"}}"), H("{ \"b\": {\"x\":\"\\u00e9\", \"y\":[1, 2]}, \"a\": 1 }"));
+        Assert.NotEqual(H("{\"a\":1}"), H("{\"a\":2}"));
+        Assert.NotEqual(H("{\"a\":[1,2]}"), H("{\"a\":[2,1]}"));
+        Assert.NotEqual(H("{\"a\":\"1\"}"), H("{\"a\":1}"));
+    }
+
+    [Fact]
+    public void Backoff_grows_and_is_capped()
+    {
+        var b = TimeSpan.FromSeconds(10);
+        var max = TimeSpan.FromMinutes(15);
+
+        Assert.InRange(Aftory.Infrastructure.Platform.Backoff.Delay(1, b, max).TotalSeconds, 8, 12);
+        Assert.InRange(Aftory.Infrastructure.Platform.Backoff.Delay(3, b, max).TotalSeconds, 32, 48);
+        Assert.True(Aftory.Infrastructure.Platform.Backoff.Delay(30, b, max) <= max);
+    }
+}

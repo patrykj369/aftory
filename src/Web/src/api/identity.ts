@@ -75,3 +75,21 @@ export const acceptInvitation = (token: string) =>
 export function invitationLink(token: string) {
   return `${window.location.origin}/invite#token=${token}`;
 }
+
+export interface AuditEvent {
+  id: string;
+  occurredAt: string;
+  actorType: string;
+  actorId: string | null;
+  action: string;
+  objectType: string | null;
+  objectId: string | null;
+  outcome: 'succeeded' | 'denied' | 'failed';
+  correlationId: string | null;
+}
+
+export const listAudit = (tenantId: string, cursor?: string | null, signal?: AbortSignal) =>
+  api<{ items: AuditEvent[]; page: { nextCursor: string | null } }>(
+    `/tenant/audit?limit=50${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`,
+    { tenantId, signal },
+  );

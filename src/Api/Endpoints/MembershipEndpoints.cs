@@ -3,7 +3,9 @@
 using Aftory.Api.Auth;
 using Aftory.Api.Http;
 using Aftory.Domain.Identity;
+using Aftory.Domain.Platform;
 using Aftory.Infrastructure.Identity;
+using Aftory.Infrastructure.Platform;
 using Microsoft.AspNetCore.Authentication;
 
 namespace Aftory.Api.Endpoints;
@@ -52,9 +54,15 @@ internal static class MembershipEndpoints
             })
             .WithName("GetMe").WithTags("Identity").RequireAuthorization();
 
-        app.MapPost("/api/v1/invitations/accept", async (AcceptInput input, HttpContext http, IdentityService identity, CancellationToken ct) =>
+        app.MapPost("/api/v1/invitations/accept", async (AcceptInput input, HttpContext http, IdentityService identity, AuditLog audit, CancellationToken ct) =>
             {
                 var result = await identity.AcceptInvitationAsync(http.User.UserId()!.Value, input.Token ?? "", ct);
+                if (!result.Ok)
+                {
+                    // Repeated failures from one user can mean token guessing; the token itself is never logged.
+                    await audit.AppendAsync("invitation.rejected", null, AuditOutcome.Denied, details: new { reason = result.Error.ToString() }, ct: ct);
+                }
+
                 return result.Error switch
                 {
                     IdentityError.None => TypedResults.Ok(ToDto(result.Value!)),

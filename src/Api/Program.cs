@@ -59,6 +59,7 @@ app.UseMiddleware<SecurityHeadersMiddleware>();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseAuthentication();
+app.UseMiddleware<AuditContextMiddleware>();
 app.UseMiddleware<CsrfMiddleware>();
 app.UseAuthorization();
 
@@ -75,6 +76,7 @@ if (app.Environment.IsDevelopment())
 app.MapSystemEndpoints();
 app.MapAuthEndpoints();
 app.MapMembershipEndpoints();
+app.MapPlatformEndpoints();
 
 await app.RunAsync();
 return 0;

@@ -4,6 +4,7 @@ using System.Text.RegularExpressions;
 using Aftory.Domain.Identity;
 using Aftory.Domain.Time;
 using Aftory.Infrastructure.Persistence;
+using Aftory.Infrastructure.Platform;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
@@ -47,7 +48,7 @@ public sealed record InvitationView(Guid Id, Role Roles, string? Note, DateTimeO
 /// the cross-tenant reads here are only the user's own memberships and the invitation lookup by
 /// token hash, both explicit.
 /// </summary>
-public sealed partial class IdentityService(AftoryDbContext db, IClock clock, ILogger<IdentityService> logger)
+public sealed partial class IdentityService(AftoryDbContext db, IClock clock, AuditLog audit, AuditContext auditContext, ILogger<IdentityService> logger)
 {
     public static readonly TimeSpan DefaultInvitationLifetime = TimeSpan.FromDays(7);
     public static readonly TimeSpan MaxInvitationLifetime = TimeSpan.FromDays(30);
@@ -66,6 +67,8 @@ public sealed partial class IdentityService(AftoryDbContext db, IClock clock, IL
         user.Email = Truncate(email, 320);
         user.DisplayName = Truncate(displayName, 200);
         user.LastSeenAt = now;
+        auditContext.Set(AuditContext.User, user.Id.ToString(), auditContext.CorrelationId);
+        audit.Add("user.signed_in", null, objectType: "user", objectId: user.Id.ToString());
         try
         {
             await db.SaveChangesAsync(ct);
@@ -126,6 +129,8 @@ public sealed partial class IdentityService(AftoryDbContext db, IClock clock, IL
         var tenant = new Tenant { Id = Guid.CreateVersion7(), Slug = slug, Name = name.Trim(), CreatedAt = clock.UtcNow };
         db.Tenants.Add(tenant);
         var issued = AddInvitation(tenant.Id, Role.Administrator, "Initial administrator", null, DefaultInvitationLifetime);
+        audit.Add("tenant.created", tenant.Id, objectType: "tenant", objectId: tenant.Id.ToString(), details: new { slug });
+        audit.Add("invitation.created", tenant.Id, objectType: "invitation", objectId: issued.Id.ToString(), details: new { roles = Roles.Names(Role.Administrator) });
         await db.SaveChangesAsync(ct);
         LogTenantCreated(logger, tenant.Id, slug);
         return Result.Success<IssuedInvitation>(issued);
@@ -140,6 +145,8 @@ public sealed partial class IdentityService(AftoryDbContext db, IClock clock, IL
         }
 
         var issued = AddInvitation(tenantId, roles, note, invitedBy, life);
+        audit.Add("invitation.created", tenantId, objectType: "invitation", objectId: issued.Id.ToString(),
+            details: new { roles = Roles.Names(roles), expiresAt = issued.ExpiresAt });
         await db.SaveChangesAsync(ct);
         LogInvited(logger, tenantId, issued.Id, invitedBy, roles);
         return Result.Success<IssuedInvitation>(issued);
@@ -205,6 +212,8 @@ public sealed partial class IdentityService(AftoryDbContext db, IClock clock, IL
             existing.RevokedBy = null;
         }
 
+        audit.Add("invitation.accepted", invitation.TenantId, objectType: "membership", objectId: userId.ToString(),
+            details: new { invitationId = invitation.Id, roles = Roles.Names(invitation.Roles), rejoined = existing is not null });
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         LogAccepted(logger, invitation.TenantId, invitation.Id, userId);
@@ -234,6 +243,8 @@ public sealed partial class IdentityService(AftoryDbContext db, IClock clock, IL
 
         var before = membership.Roles;
         membership.Roles = roles;
+        audit.Add("membership.roles_changed", tenantId, objectType: "membership", objectId: userId.ToString(),
+            details: new { before = Roles.Names(before), after = Roles.Names(roles) });
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         LogRolesChanged(logger, tenantId, userId, actor, before, roles);
@@ -261,6 +272,8 @@ public sealed partial class IdentityService(AftoryDbContext db, IClock clock, IL
         membership.Status = MembershipStatus.Revoked;
         membership.RevokedAt = clock.UtcNow;
         membership.RevokedBy = actor;
+        audit.Add("membership.revoked", tenantId, objectType: "membership", objectId: userId.ToString(),
+            details: new { roles = Roles.Names(membership.Roles) });
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         LogRevoked(logger, tenantId, userId, actor);
