@@ -498,7 +498,7 @@ input[type='range']::-moz-range-thumb { width: 18px; height: 18px; border-radius
 .journey { padding: 112px var(--gutter) 40px; }
 .s-layer, .j-rail, [class*='s-stamp-'], .gaplbl, .c-pub, .c-h--conf, .j-proofs { display: none; }
 
-@media (min-width: 900px) and (min-height: 560px) and (prefers-reduced-motion: no-preference) {
+@media (min-height: 520px) and (prefers-reduced-motion: no-preference) {
   .journey { height: 660vh; padding: 0; }
   /* One measured layout for every size: the copy column starts where the header's logo
      does, and the scene gets what is left on the right (it may reach under the empty left
@@ -522,7 +522,7 @@ input[type='range']::-moz-range-thumb { width: 18px; height: 18px; border-radius
 }
 @media (min-width: 900px) and (max-height: 819.98px) and (prefers-reduced-motion: no-preference) {
 }
-@media (max-width: 899.98px), (max-height: 559.98px), (prefers-reduced-motion: reduce) {
+@media (max-height: 519.98px), (prefers-reduced-motion: reduce) {
 }
 /* Large screen without motion: the hero is a still two-column composition. */
 @media (min-width: 1000px) and (prefers-reduced-motion: reduce) {
@@ -590,7 +590,7 @@ input[type='range']::-moz-range-thumb { width: 18px; height: 18px; border-radius
 .v-card .status--fixed svg { color: var(--verified); } .v-card .status--affected svg { color: var(--affected); } .v-card .status--stale svg { color: var(--review); }
 .verdict { padding: 96px 0; }
 
-@media (min-width: 900px) and (min-height: 560px) and (prefers-reduced-motion: no-preference) {
+@media (min-height: 520px) and (prefers-reduced-motion: no-preference) {
   .verdict { height: 300vh; padding: 0; }
   .v-stage { position: sticky; top: 0; height: 100vh; height: 100svh; max-width: none; padding: 0; overflow: hidden; }
   /* light that gathers behind the sign: a soft cobalt exposure, never a flat board */
@@ -607,7 +607,7 @@ input[type='range']::-moz-range-thumb { width: 18px; height: 18px; border-radius
   .v-card { font-size: clamp(14px, calc(var(--u) * 1), 20px); }
 }
 /* narrower desktops: the records go above and below the title instead of beside it */
-@media (min-width: 900px) and (max-width: 1399.98px) and (min-height: 560px) and (prefers-reduced-motion: no-preference) {
+@media (min-width: 900px) and (max-width: 1399.98px) and (min-height: 520px) and (prefers-reduced-motion: no-preference) {
   .v-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto auto; }
   .v-title { grid-column: 1 / -1; grid-row: 2; }
   .v-claim { grid-column: 1; grid-row: 1; justify-self: start; align-self: end; }
@@ -752,7 +752,7 @@ input[type='range']::-moz-range-thumb { width: 18px; height: 18px; border-radius
    area up to 21:9 that every framing track shares), sized from the stage, so a
    3440 or 5120 px wide window is composed like a 1440 one, not centred on black.
    --u is one hundredth of the stage width capped by the height (16:9 basis). */
-@media (min-width: 900px) and (min-height: 560px) and (prefers-reduced-motion: no-preference) {
+@media (min-height: 520px) and (prefers-reduced-motion: no-preference) {
   .scene { height: var(--tall, 220vh); }
   .scene__pin { position: sticky; top: 0; height: 100vh; height: 100svh; padding: 0; display: block; overflow: hidden; }
   .scene__frame { position: absolute; inset: -16px; width: auto; height: auto; aspect-ratio: auto; margin: 0; will-change: translate;
@@ -771,13 +771,13 @@ input[type='range']::-moz-range-thumb { width: 18px; height: 18px; border-radius
   .scene__tag { font-size: clamp(12.5px, calc(var(--u) * 0.86), 18px); }
   .scene__copy .cta { margin-top: clamp(20px, calc(var(--u) * 1.8), 44px); }
 }
-@media (min-width: 900px) and ((max-height: 559.98px) or (prefers-reduced-motion: reduce)) {
+@media (min-width: 900px) and ((max-height: 519.98px) or (prefers-reduced-motion: reduce)) {
   .scene__pin { max-width: var(--wrap); margin: 0 auto; }
   .scene__frame { aspect-ratio: 2 / 1; margin: 0; }
 }
 
 /* ---------- v13 story (pinned with the hero) ---------- */
-@media (min-width: 900px) and (min-height: 560px) and (prefers-reduced-motion: no-preference) {
+@media (min-height: 520px) and (prefers-reduced-motion: no-preference) {
   .cine { height: 640vh; }
   .cine__pin { position: sticky; top: 0; height: 100vh; min-height: 0; }
   .cine__anchor { top: calc(0.225 * 540vh); bottom: auto; }
@@ -1037,14 +1037,14 @@ input[type='range']::-moz-range-thumb { width: 18px; height: 18px; border-radius
 .st-end__neq { margin-block: 0.2em; }
 .rv__k + .rv__ver { margin-top: 10px; }
 /* compact screens: the picture is a 4:3 band above the copy, so instance cards keep only name and state */
-@media not ((min-width: 900px) and (min-height: 560px) and (prefers-reduced-motion: no-preference)) {
+@media (max-width: 899.98px), not ((min-height: 520px) and (prefers-reduced-motion: no-preference)) {
   .lbl-inst { padding: 6px 9px; gap: 1px; font-size: 12px; border-radius: 9px; }
   .lbl-inst > span:not(.lbl-inst__st), .lbl-inst em { display: none; }
   .lbl-inst__st { font-size: 11.5px !important; }
 }
 /* story captions: the set passes behind the copy during the camera move, so the
    caption column gets the same falloff as the scenes, only while a caption shows */
-@media (min-width: 900px) and (min-height: 560px) and (prefers-reduced-motion: no-preference) {
+@media (min-height: 520px) and (prefers-reduced-motion: no-preference) {
   .st-cap::before { content: ''; position: absolute; z-index: -1; top: 0; bottom: 0; left: calc(-1 * var(--edge)); width: calc(var(--edge) + var(--copy-w) * 1.5);
     background: linear-gradient(90deg, rgba(7,12,23,0.82) 0, rgba(7,12,23,0.62) 55%, rgba(7,12,23,0) 100%); opacity: 0; transition: opacity .6s var(--ease); }
   .st-cap:has(.is-on)::before { opacity: 1; }
@@ -1071,7 +1071,7 @@ input[type='range']::-moz-range-thumb { width: 18px; height: 18px; border-radius
 @keyframes veil-on { from { opacity: 0; } to { opacity: 1; } }
 @keyframes set-dim { from { opacity: 1; } to { opacity: 0.35; } }
 @supports (animation-timeline: view()) {
-  @media (min-width: 900px) and (min-height: 560px) and (prefers-reduced-motion: no-preference) {
+  @media (min-height: 520px) and (prefers-reduced-motion: no-preference) {
     .scene, .cine { view-timeline: --sec block; }
     .scene__pin::before, .scene__pin::after, .cine__pin::after {
       content: ''; position: absolute; left: 0; right: 0; z-index: 3; height: 42vh; pointer-events: none;
@@ -1136,3 +1136,50 @@ input[type='range']::-moz-range-thumb { width: 18px; height: 18px; border-radius
 .day__st--stale .day__what { color: var(--review); }
 .day__st--pending .day__what { color: var(--info); }
 .day__st--unknown .day__what { color: var(--unknown); }
+
+/* ---------- Phones (portrait) get the full, scroll-scrubbed experience ----------
+   The same pinned sets as on large screens, composed for a tall screen: the rendered set
+   is a wide band in the upper part (the camera pulls back so the whole set fits the width),
+   live labels ride on it, and the copy sits in the lower part over a dark falloff. */
+@media (max-width: 899.98px) and (min-height: 520px) and (prefers-reduced-motion: no-preference) {
+  :root { --edge: var(--gutter); --copy-w: calc(100vw - 2 * var(--gutter)); }
+  /* hero + story */
+  .cine__pin { display: block; }
+  .hero3__stage { position: absolute; inset: 0; height: auto; margin: 0; }
+  .hero3__stage::after { content: ''; position: absolute; inset: 0; pointer-events: none; transition: opacity .6s var(--ease);
+    background: linear-gradient(180deg, rgba(7,12,23,0.9) 0, rgba(7,12,23,0.72) 34%, rgba(7,12,23,0.2) 58%, rgba(7,12,23,0) 72%); }
+  .cine.is-story .hero3__stage::after { opacity: 0; }
+  .hero3__copy { position: absolute; inset: 0 0 auto 0; padding: calc(var(--nav-h) + 16px) var(--gutter) 0; }
+  .hero__title { font-size: clamp(38px, 11.4vw, 56px); }
+  .st-cap { left: var(--gutter); right: var(--gutter); width: auto; top: auto; bottom: 0; height: 46svh; }
+  .st-cap::before { left: calc(-1 * var(--gutter)); right: calc(-1 * var(--gutter)); width: auto; top: -8svh;
+    background: linear-gradient(180deg, rgba(7,12,23,0) 0, rgba(7,12,23,0.78) 22%, rgba(7,12,23,0.92) 60%); }
+  .st-cap :is(.st-day, .st-end), .st-cap[data-pos] :is(.st-day, .st-end) { top: auto; bottom: max(28px, 4svh); translate: 0 0; }
+  .st-day__n b { font-size: clamp(52px, 15vw, 72px); }
+  .st-day h3 { font-size: clamp(24px, 7vw, 30px); margin-top: 8px; }
+  .st-day p:last-child { font-size: 15.5px; margin-top: 8px; line-height: 1.5; }
+  .st-end__n { font-size: clamp(48px, 13vw, 64px); }
+  .st-end__row em { font-size: 13px; }
+  .st-node { padding: 6px 9px 7px; font-size: 12px; gap: 2px; }
+  .st-node .st-ver { font-size: 11px; }
+  .st-state { font-size: 11.5px; }
+  /* scenes */
+  .scene__copy, .scene__copy--tl, .scene__copy--tr, .scene__copy--bl, .scene__copy--br { left: var(--gutter); right: var(--gutter); width: auto; top: auto; bottom: max(28px, 4svh); }
+  .scene__pin::after { z-index: 1; }
+  .scene__copy::before { content: ''; position: absolute; z-index: -1; left: calc(-1 * var(--gutter)); right: calc(-1 * var(--gutter)); top: -12svh; bottom: -6svh;
+    background: linear-gradient(180deg, rgba(7,12,23,0) 0, rgba(7,12,23,0.8) 30%, rgba(7,12,23,0.94) 70%); pointer-events: none; }
+  .scene__copy h3 { font-size: clamp(26px, 7.6vw, 34px); }
+  .scene__copy > p:last-child, .fn3 .scene__copy > p { font-size: 15.5px; line-height: 1.5; }
+  .scene__h2 { font-size: clamp(30px, 9vw, 42px); }
+  .scene__copy .cta { margin-top: 18px; }
+  /* the statement: the sign in the middle, the two records above and below it */
+  .v-grid { inset: var(--nav-h) 0 0 0; padding: 0 var(--gutter); grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; row-gap: clamp(14px, 2.6svh, 26px); }
+  .v-title { grid-column: 1; grid-row: 2; font-size: clamp(32px, 9.6vw, 46px); }
+  .v-row { white-space: normal; flex-wrap: wrap; }
+  .v-claim { grid-column: 1; grid-row: 1; justify-self: start; align-self: end; width: min(76vw, 300px); }
+  .v-proof { grid-column: 1; grid-row: 3; justify-self: end; align-self: start; width: min(84vw, 330px); }
+  .v-sub { grid-column: 1; grid-row: 4; font-size: 15px; }
+  .v-card { padding: 12px 14px; }
+  .v-card__big { font-size: 20px; margin-top: 4px; }
+  .v-card li { font-size: 12.5px; }
+}

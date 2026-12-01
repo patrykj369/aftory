@@ -86,7 +86,7 @@ export default function Scene({ id, name, data, tracks, labels, screens = [], st
   // the copy only matters where it sits on the picture (beside it on large screens, below it on compact ones)
   const copyRoom = (sw: number, sh: number) => {
     const c = cbox.current;
-    const beside = c ? c[1] < sh - 1 && c[3] > 1 : window.innerWidth >= 900;
+    const beside = window.innerWidth >= 900 && (c ? c[1] < sh - 1 && c[3] > 1 : true);
     if (!beside) return 0;
     return c ? (left ? c[2] + 32 : sw - c[0] + 32) / sw : 0.36;
   };
@@ -94,6 +94,11 @@ export default function Scene({ id, name, data, tracks, labels, screens = [], st
   // (never narrower than the stage), the bands above and below fading into the page
   const scale = (sw: number, sh: number, fw: number, fh: number) => {
     const sc = Math.max(sw / fw, sh / fh), room = copyRoom(sw, sh);
+    // portrait phones: pull back until the whole set fits the width, as a band above the copy
+    if (sw < 900 && sh > sw * 1.1) {
+      const e = extIn(fw, fh);
+      return Math.max(sw / fw, Math.min(sc, (sw - 16) / ((e[2] - e[0]) * fw)));
+    }
     if (!room) return sc;
     const e = extIn(fw, fh), need = (sw * (1 - room) - 24) / ((e[2] - e[0]) * fw);
     return Math.max(sw / fw, sc / 1.3, Math.min(sc, need));
@@ -114,6 +119,7 @@ export default function Scene({ id, name, data, tracks, labels, screens = [], st
   };
   const fy = (sw: number, sh: number, fw: number, fh: number) => {
     const s = scale(sw, sh, fw, fh), ch = sh / s;
+    if (ch > fh + 1) return sw < 900 ? 0.3 : 0.5; // a band: on phones above the copy
     if (fh - ch < 1) return 0.5;
     const mid = ((ext[1] + ext[3]) / 2) * fh;
     return Math.min(1, Math.max(0, (mid - ch / 2) / (fh - ch)));

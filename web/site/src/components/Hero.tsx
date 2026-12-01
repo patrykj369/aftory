@@ -76,9 +76,25 @@ const KEYS = ['cloud', 'server', 'ws'] as const;
 // always stays below the navigation bar (never under it).
 const NAV = 76;
 const AFI_TOP = (() => { const [c, , u] = HF[LAST]!.face; return c![1]! + (u![1]! - c![1]!) * 5.4; })();
-const heroFx = (sw: number, sh: number) => (sw / sh < 1.25 ? 0.64 : 0.5);
-const heroFy = (sw: number, sh: number, fw = FW, fh = FH) => {
-  const s = Math.max(sw / fw, sh / fh), ch = sh / s;
+// Phones (portrait): the hero is a full-height crop of the racks; once the story starts the
+// camera pulls back to a wide band in the upper part of the screen (about two thirds of the
+// frame's width), so the story reads as on a large screen with the caption below it.
+const PHONE = (sw: number, sh: number) => sw < 900 && sh > sw * 1.1;
+const ease = (p: number, a: number, b: number) => { const k = Math.min(1, Math.max(0, (p - a) / (b - a))); return k * k * (3 - 2 * k); };
+const PULL = [0.025, 0.17] as const;
+const heroFz = (sw: number, sh: number, fw: number, fh: number, p = 0) => {
+  if (!PHONE(sw, sh)) return 1;
+  const z = Math.max(1, Math.max(sw / fw, sh / fh) / (sw / (0.66 * fw)));
+  return 1 + (z - 1) * ease(p, PULL[0], PULL[1]);
+};
+const heroFx = (sw: number, sh: number, _fw = FW, _fh = FH, p = 0) => {
+  const x = sw / sh < 1.25 ? 0.64 : 0.5;
+  return PHONE(sw, sh) ? x + (0.5 - x) * ease(p, PULL[0], PULL[1]) : x;
+};
+const heroFy = (sw: number, sh: number, fw = FW, fh = FH, p = 0) => {
+  const z = heroFz(sw, sh, fw, fh, p);
+  const s = Math.max(Math.max(sw / fw, sh / fh) / z, sw / fw), ch = sh / s;
+  if (ch > fh + 1) return 0.3; // the band sits above the caption
   if (fh - ch < 1) return 0.5;
   const lim = (AFI_TOP * fh - ((NAV + 18) * ch) / sh) / (fh - ch);
   return Math.max(0, Math.min(0.5, lim));
@@ -132,7 +148,7 @@ export default function Hero({ t, title }: { t: Copy; title: React.ReactNode }) 
 
   // ---------- the story (pinned, scrubbed; large screens with motion only)
   useScrub({
-    section: sec, stage, canvas: cv, n: SD_META.n, still: 0, name: 'story', fx: heroFx, fy: heroFy,
+    section: sec, stage, canvas: cv, n: SD_META.n, still: 0, name: 'story', fx: heroFx, fy: heroFy, fz: heroFz,
     tracks: tracksFor('story', SD_META.w, SD_META.h, () => import('../cinema/story.json').then((m) => (m.default as unknown as SDT).frames)),
     onFrame: ({ i, f: fr0, at, p, want, sw, sh }) => {
       const el = sec.current, f = face.current, box = lab.current;

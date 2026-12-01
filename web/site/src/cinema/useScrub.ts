@@ -55,6 +55,9 @@ export interface FrameInfo {
   moved: boolean;
 }
 
+/** a crop parameter: fixed, or from the stage and frame size (and the progress the scroll asks for) */
+export type Fit = number | ((sw: number, sh: number, fw: number, fh: number, p: number) => number);
+
 export interface ScrubOpts {
   section: RefObject<HTMLElement | null>;
   stage: RefObject<HTMLElement | null>;
@@ -64,10 +67,10 @@ export interface ScrubOpts {
   /** key frame shown statically (compact screens, reduced motion) */
   still: number;
   /** object-position of the crop (0..1); a function may move it with the stage size */
-  fx?: number | ((sw: number, sh: number, fw: number, fh: number) => number);
-  fy?: number | ((sw: number, sh: number, fw: number, fh: number) => number);
+  fx?: Fit;
+  fy?: Fit;
   /** zoom out of the cover fit (>= 1) where the set would not fit beside the copy */
-  fz?: number | ((sw: number, sh: number, fw: number, fh: number) => number);
+  fz?: Fit;
   name?: string;
   /** called after every draw with the displayed frame, and for the still when static */
   onFrame?: (o: FrameInfo) => void;
@@ -95,7 +98,7 @@ export function useScrub(o: ScrubOpts) {
     let shown = -1, want = 0, wantP = 0, ready = false;
     let crop: Crop = { x: 0, y: 0, w: 1, h: 1 };
 
-    const val = (v: ScrubOpts['fx'], fw: number, fh: number, d = 0.5) => (typeof v === 'function' ? v(sw, sh, fw, fh) : v ?? d);
+    const val = (v: Fit | undefined, fw: number, fh: number, d = 0.5, p = wantP) => (typeof v === 'function' ? v(sw, sh, fw, fh, p) : v ?? d);
     const measure = () => {
       const r = stage.getBoundingClientRect();
       sw = r.width || 1; sh = r.height || 1;
@@ -105,7 +108,8 @@ export function useScrub(o: ScrubOpts) {
       const track = o.tracks.reduce((b, t) => (Math.abs(Math.log(t.aspect / a)) < Math.abs(Math.log(b.aspect / a)) ? t : b));
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const vs = [...track.variants].sort((x, y) => x.w - y.w);
-      const ok = vs.find((v) => Math.max((sw * dpr) / v.w, (sh * dpr) / v.h) <= 1.02);
+      // enough frame pixels for the crop as it is shown (a pulled-back band needs fewer than a cover fit)
+      const ok = vs.find((v) => (sw * dpr) / cover(v.w, v.h, sw, sh, 0.5, 0.5, val(o.fz, v.w, v.h, 1, 0.5)).w <= 1.02);
       return [track, ok ?? vs[vs.length - 1]!];
     };
     const cropFor = (v: Variant) => cover(v.w, v.h, sw, sh, val(o.fx, v.w, v.h), val(o.fy, v.w, v.h), val(o.fz, v.w, v.h, 1));
