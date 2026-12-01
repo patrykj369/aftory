@@ -148,3 +148,32 @@ internal sealed class InstalledBaseEventConfiguration : IEntityTypeConfiguration
         b.ToTable(t => t.HasCheckConstraint("ck_installed_base_events_subject", "subject_type IN ('customer', 'installation', 'node')"));
     }
 }
+
+internal sealed class InstallationImportConfiguration : IEntityTypeConfiguration<InstallationImport>
+{
+    public void Configure(EntityTypeBuilder<InstallationImport> b)
+    {
+        b.ToTable("installation_imports");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).HasColumnName("id");
+        b.Property(x => x.TenantId).HasColumnName("tenant_id");
+        b.Property(x => x.Status).HasColumnName("status").HasMaxLength(20).HasConversion(SnakeEnum.Converter<InstallationImportStatus>());
+        b.Property(x => x.CustomersSha256).HasColumnName("customers_sha256").HasMaxLength(64);
+        b.Property(x => x.InstallationsSha256).HasColumnName("installations_sha256").HasMaxLength(64);
+        b.Property(x => x.NodesSha256).HasColumnName("nodes_sha256").HasMaxLength(64);
+        b.Property(x => x.Counts).HasColumnName("counts").HasColumnType("jsonb");
+        b.Property(x => x.ErrorCount).HasColumnName("error_count");
+        b.Property(x => x.Errors).HasColumnName("errors").HasColumnType("jsonb");
+        b.Property(x => x.Changes).HasColumnName("changes").HasColumnType("jsonb");
+        b.Property(x => x.CreatedAt).HasColumnName("created_at");
+        b.Property(x => x.CreatedBy).HasColumnName("created_by");
+        b.Property(x => x.ExpiresAt).HasColumnName("expires_at");
+        b.Property(x => x.JobId).HasColumnName("job_id");
+        b.Property(x => x.CommittedBy).HasColumnName("committed_by");
+        b.Property(x => x.CompletedAt).HasColumnName("completed_at");
+        b.HasIndex(x => new { x.TenantId, x.CreatedAt });
+        b.HasIndex(x => x.JobId).IsUnique();
+        b.HasOne<Domain.Identity.Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Domain.Platform.Job>().WithMany().HasForeignKey(x => x.JobId).OnDelete(DeleteBehavior.Restrict);
+    }
+}

@@ -5,6 +5,7 @@ import { AcceptInvitation } from './pages/AcceptInvitation';
 import { Audit } from './pages/Audit';
 import { CustomerDetail } from './pages/CustomerDetail';
 import { InstallationDetail } from './pages/InstallationDetail';
+import { InstallationImport } from './pages/InstallationImport';
 import { Installations } from './pages/Installations';
 import { Members } from './pages/Members';
 import { Overview } from './pages/Overview';
@@ -45,6 +46,7 @@ export function App() {
   else if (productId) page = <ProductDetail key={`${tenant.tenantId}:${productId}`} tenant={tenant} productId={productId} />;
   else if (releaseId) page = <ReleaseDetail key={`${tenant.tenantId}:${releaseId}`} tenant={tenant} releaseId={releaseId} />;
   else if (path === '/installations') page = <Installations key={tenant.tenantId} tenant={tenant} />;
+  else if (path === '/installations/import') page = <InstallationImport key={tenant.tenantId} tenant={tenant} />;
   else if (customerId) page = <CustomerDetail key={`${tenant.tenantId}:${customerId}`} tenant={tenant} customerId={customerId} />;
   else if (installationId)
     page = <InstallationDetail key={`${tenant.tenantId}:${installationId}`} tenant={tenant} installationId={installationId} />;

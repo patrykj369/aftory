@@ -167,3 +167,71 @@ export const recordTopology = (
   installationId: string,
   input: { nodeExternalIds: string[]; confirmedAt: string; validUntil?: string; source: TopologySource; note?: string },
 ) => api<TopologyObservation>(`/installations/${enc(installationId)}/topology-observations`, { method: 'POST', tenantId, body: input });
+
+export type ImportFile = 'customers' | 'installations' | 'nodes';
+export const importFiles: ImportFile[] = ['customers', 'installations', 'nodes'];
+
+export interface ImportError {
+  file: ImportFile;
+  row: number;
+  column: string;
+  code: string;
+  message: string;
+}
+
+export interface ImportChange {
+  file: ImportFile;
+  row: number;
+  externalId: string;
+  kind: 'new' | 'changed';
+  fields: Record<string, { from: unknown; to: unknown }> | null;
+  note: string | null;
+}
+
+export interface InstallationImport {
+  id: string;
+  status: 'previewed' | 'expired' | 'committing' | 'committed' | 'failed';
+  files: Record<ImportFile, boolean>;
+  rows: { new: number; unchanged: number; changed: number; rejected: number };
+  errorCount: number;
+  errors: ImportError[];
+  changes: ImportChange[];
+  createdAt: string;
+  expiresAt: string;
+  completedAt: string | null;
+  jobId: string | null;
+}
+
+/** Uploads the CSV files for a preview; nothing is written to the installed base yet. */
+export const previewImport = (tenantId: string, files: Partial<Record<ImportFile, File>>) => {
+  const form = new FormData();
+  for (const name of importFiles) {
+    const file = files[name];
+    if (file) form.append(name, file, file.name);
+  }
+  return api<InstallationImport>('/installation-imports', { method: 'POST', tenantId, form });
+};
+
+export const getImport = (tenantId: string, importId: string, signal?: AbortSignal) =>
+  api<InstallationImport>(`/installation-imports/${enc(importId)}`, { tenantId, signal });
+
+export const listImports = (tenantId: string, signal?: AbortSignal) =>
+  api<{ items: InstallationImport[] }>('/installation-imports', { tenantId, signal });
+
+export const commitImport = (tenantId: string, importId: string) =>
+  api<{ import: InstallationImport }>(`/installation-imports/${enc(importId)}/commit`, { method: 'POST', tenantId });
+
+/** Saves the header-only template; fetched with the tenant header like every other call. */
+export async function downloadTemplate(tenantId: string, file: ImportFile) {
+  const response = await fetch(`/api/v1/installation-imports/templates/${file}.csv`, {
+    credentials: 'same-origin',
+    headers: { 'X-Aftory-Tenant': tenantId },
+  });
+  if (!response.ok) throw new Error(`Download failed (${response.status})`);
+  const url = URL.createObjectURL(await response.blob());
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${file}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}

@@ -62,6 +62,13 @@ export function Installations({ tenant, client = baseApi }: { tenant: Membership
       <header className="page-header">
         <h1>{t('base.title')}</h1>
         <p className="lead">{t('base.lead')}</p>
+        {canEditRegistry(tenant) && (
+          <p>
+            <Link href="/installations/import" className="button-link">
+              {t('base.import')}
+            </Link>
+          </p>
+        )}
       </header>
 
       <section className="panel" aria-labelledby="installations-title" aria-busy={installations.kind === 'loading'}>

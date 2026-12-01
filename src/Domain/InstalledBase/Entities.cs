@@ -149,3 +149,41 @@ public sealed class InstalledBaseEvent : ITenantOwned
     public DateTimeOffset OccurredAt { get; init; }
     public Guid? ActorId { get; init; }
 }
+
+public enum InstallationImportStatus
+{
+    /// <summary>Validated and waiting for a decision; nothing is written to the installed base.</summary>
+    Previewed = 1,
+    /// <summary>Commit accepted; the job is applying it.</summary>
+    Committing = 2,
+    Committed = 3,
+    /// <summary>The data changed after the preview and the import no longer validates; nothing was written.</summary>
+    Failed = 4,
+}
+
+/// <summary>
+/// One CSV import (FR-023): the original files (raw storage, by SHA-256), the preview with every
+/// row error and planned change, and, after commit, the report of what was written.
+/// </summary>
+public sealed class InstallationImport : ITenantOwned
+{
+    public Guid Id { get; init; }
+    public Guid TenantId { get; init; }
+    public InstallationImportStatus Status { get; set; }
+    public string? CustomersSha256 { get; init; }
+    public string? InstallationsSha256 { get; init; }
+    public string? NodesSha256 { get; init; }
+    /// <summary>JSON: {"new": n, "unchanged": n, "changed": n, "rejected": n}.</summary>
+    public required string Counts { get; set; }
+    public int ErrorCount { get; set; }
+    /// <summary>JSON array of row errors (first 1000).</summary>
+    public required string Errors { get; set; }
+    /// <summary>JSON array of planned changes (first 500).</summary>
+    public required string Changes { get; set; }
+    public DateTimeOffset CreatedAt { get; init; }
+    public Guid? CreatedBy { get; init; }
+    public DateTimeOffset ExpiresAt { get; init; }
+    public Guid? JobId { get; set; }
+    public Guid? CommittedBy { get; set; }
+    public DateTimeOffset? CompletedAt { get; set; }
+}

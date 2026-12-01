@@ -49,6 +49,7 @@ public sealed class AftoryDbContext(DbContextOptions<AftoryDbContext> options, I
     public DbSet<TopologyObservation> TopologyObservations => Set<TopologyObservation>();
     public DbSet<TopologyObservationNode> TopologyObservationNodes => Set<TopologyObservationNode>();
     public DbSet<InstalledBaseEvent> InstalledBaseEvents => Set<InstalledBaseEvent>();
+    public DbSet<InstallationImport> InstallationImports => Set<InstallationImport>();
 
     /// <summary>
     /// ASP.NET Core data-protection keys (they encrypt session cookies). Kept in the database so
