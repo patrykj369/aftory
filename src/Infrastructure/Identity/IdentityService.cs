@@ -189,8 +189,11 @@ public sealed partial class IdentityService(AftoryDbContext db, IClock clock, IL
         {
             db.Memberships.Add(new Membership
             {
-                TenantId = invitation.TenantId, UserId = userId, Roles = invitation.Roles,
-                Status = MembershipStatus.Active, CreatedAt = now,
+                TenantId = invitation.TenantId,
+                UserId = userId,
+                Roles = invitation.Roles,
+                Status = MembershipStatus.Active,
+                CreatedAt = now,
             });
         }
         else
@@ -276,8 +279,14 @@ public sealed partial class IdentityService(AftoryDbContext db, IClock clock, IL
         var now = clock.UtcNow;
         var invitation = new Invitation
         {
-            Id = Guid.CreateVersion7(), TenantId = tenantId, TokenHash = InvitationTokens.Hash(token), Roles = roles,
-            Note = string.IsNullOrWhiteSpace(note) ? null : note.Trim(), CreatedBy = createdBy, CreatedAt = now, ExpiresAt = now + lifetime,
+            Id = Guid.CreateVersion7(),
+            TenantId = tenantId,
+            TokenHash = InvitationTokens.Hash(token),
+            Roles = roles,
+            Note = string.IsNullOrWhiteSpace(note) ? null : note.Trim(),
+            CreatedBy = createdBy,
+            CreatedAt = now,
+            ExpiresAt = now + lifetime,
         };
         db.Invitations.Add(invitation);
         return new IssuedInvitation(invitation.Id, tenantId, token, roles, invitation.ExpiresAt);

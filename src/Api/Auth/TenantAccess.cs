@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
-using Aftory.Domain.Identity;
 using Aftory.Api.Http;
+using Aftory.Domain.Identity;
 using Aftory.Infrastructure.Identity;
 
 namespace Aftory.Api.Auth;
