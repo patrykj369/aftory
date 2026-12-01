@@ -14,5 +14,6 @@ builder.Logging.AddJsonConsole(options =>
 
 builder.Services.AddAftoryInfrastructure(builder.Configuration);
 builder.Services.AddHostedService<HeartbeatService>();
+builder.Services.AddHostedService<PlatformWorker>();
 
 await builder.Build().RunAsync();

@@ -67,6 +67,9 @@ services:
       start_period: 10s
     read_only: true
     tmpfs: [/tmp]
+    volumes:
+      # Raw documents (SBOM, import files), addressed by SHA-256 (PSCP-006). Private to api and worker.
+      - raw-data:/data
     security_opt: [no-new-privileges:true]
     restart: unless-stopped
 
@@ -81,6 +84,8 @@ services:
       migrate: { condition: service_completed_successfully }
     read_only: true
     tmpfs: [/tmp]
+    volumes:
+      - raw-data:/data
     security_opt: [no-new-privileges:true]
     restart: unless-stopped
 
@@ -121,3 +126,4 @@ services:
 
 volumes:
   db-data:
+  raw-data:

@@ -2,7 +2,9 @@
 
 using Aftory.Api.Http;
 using Aftory.Domain.Identity;
+using Aftory.Domain.Platform;
 using Aftory.Infrastructure.Identity;
+using Aftory.Infrastructure.Platform;
 
 namespace Aftory.Api.Auth;
 
@@ -58,6 +60,8 @@ internal static class TenantAccess
             selected = memberships.FirstOrDefault(m => m.TenantId == requested);
             if (selected is null)
             {
+                // Recorded without a tenant: the caller learns nothing, the platform log keeps the attempt.
+                await DeniedAsync(http, null, "not_a_member", new { requestedTenant = requested });
                 return Problems.NotFound();
             }
         }
@@ -76,6 +80,7 @@ internal static class TenantAccess
 
         if ((selected.Roles & required) == 0)
         {
+            await DeniedAsync(http, selected.TenantId, "missing_role", new { required = Roles.Names(required), held = Roles.Names(selected.Roles) });
             return Problems.Forbidden("Your role in this organisation does not allow this operation.");
         }
 
@@ -83,4 +88,9 @@ internal static class TenantAccess
         http.RequestServices.GetRequiredService<MemberContext>().Set(selected.TenantId, userId, selected.Roles);
         return null;
     }
+
+    private static Task DeniedAsync(HttpContext http, Guid? tenantId, string reason, object details) =>
+        http.RequestServices.GetRequiredService<AuditLog>().AppendAsync("access.denied", tenantId, AuditOutcome.Denied,
+            objectType: "endpoint", objectId: $"{http.Request.Method} {(http.GetEndpoint() as RouteEndpoint)?.RoutePattern.RawText ?? "?"}",
+            details: new { reason, details }, ct: http.RequestAborted);
 }

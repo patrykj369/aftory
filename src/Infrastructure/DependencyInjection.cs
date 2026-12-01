@@ -3,6 +3,7 @@
 using Aftory.Domain.Identity;
 using Aftory.Domain.Time;
 using Aftory.Infrastructure.Identity;
+using Aftory.Infrastructure.Platform;
 using Aftory.Infrastructure.Persistence;
 using Aftory.Infrastructure.Time;
 using Microsoft.EntityFrameworkCore;
@@ -35,6 +36,18 @@ public static class DependencyInjection
         services.AddScoped<TenantScope>();
         services.AddScoped<ITenantScope>(sp => sp.GetRequiredService<TenantScope>());
         services.AddScoped<IdentityService>();
+
+        services.AddSingleton(configuration.GetSection("Jobs").Get<JobOptions>() ?? new JobOptions());
+        services.AddSingleton(configuration.GetSection("Outbox").Get<OutboxOptions>() ?? new OutboxOptions());
+        services.AddSingleton(configuration.GetSection("Storage").Get<StorageOptions>() ?? new StorageOptions());
+        services.AddScoped<AuditContext>();
+        services.AddScoped<AuditLog>();
+        services.AddScoped<Outbox>();
+        services.AddScoped<JobScheduler>();
+        services.AddScoped<IdempotencyService>();
+        services.AddScoped<RawDocumentStore>();
+        services.AddSingleton<JobRunner>();
+        services.AddSingleton<OutboxDispatcher>();
 
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<IClock, SystemClock>();

@@ -55,5 +55,13 @@ internal static class IdentityFixture
         return client;
     }
 
+    /// <summary>Runs <paramref name="work"/> in a DI scope bound to the tenant, like a request or a job.</summary>
+    public static async Task<T> InTenantAsync<T>(this PostgresApiFactory factory, Guid tenantId, Func<IServiceProvider, Task<T>> work)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<TenantScope>().Enter(tenantId);
+        return await work(scope.ServiceProvider);
+    }
+
     internal sealed record CsrfDto(string Token);
 }

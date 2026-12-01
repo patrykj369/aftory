@@ -2,6 +2,7 @@
 
 using Aftory.Api.Auth;
 using Aftory.Infrastructure.Persistence;
+using Aftory.Infrastructure.Platform;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -34,11 +35,23 @@ public sealed class PostgresApiFactory : WebApplicationFactory<Program>, IAsyncL
 
     public string ConnectionString => _db.GetConnectionString();
 
+    public string RawPath { get; } = Path.Combine(Path.GetTempPath(), $"aftory-raw-{Guid.NewGuid():N}");
+
     public async Task InitializeAsync() => await _db.StartAsync();
 
     async Task IAsyncLifetime.DisposeAsync()
     {
         _migrated.Dispose();
+        if (Directory.Exists(RawPath))
+        {
+            foreach (var f in Directory.EnumerateFiles(RawPath, "*", SearchOption.AllDirectories))
+            {
+                File.SetAttributes(f, FileAttributes.Normal);
+            }
+
+            Directory.Delete(RawPath, recursive: true);
+        }
+
         await _db.DisposeAsync();
         await base.DisposeAsync();
     }
@@ -68,7 +81,24 @@ public sealed class PostgresApiFactory : WebApplicationFactory<Program>, IAsyncL
     {
         builder.UseEnvironment("Testing");
         builder.UseSetting("ConnectionStrings:Aftory", ConnectionString);
-        builder.ConfigureServices(services => services.AddSingleton<IStartupFilter, TestSignInStartupFilter>());
+        builder.UseSetting("Storage:RawPath", RawPath);
+        builder.UseSetting("Storage:MaxDocumentBytes", "1048576");
+        // Retries in milliseconds instead of minutes, so retry and dead-letter paths run in a test.
+        builder.UseSetting("Jobs:BaseDelay", "00:00:00.001");
+        builder.UseSetting("Jobs:MaxDelay", "00:00:00.005");
+        builder.UseSetting("Outbox:BaseDelay", "00:00:00.001");
+        builder.UseSetting("Outbox:MaxDelay", "00:00:00.005");
+        builder.UseSetting("Outbox:MaxAttempts", "2");
+        builder.ConfigureServices(services =>
+        {
+            services.AddSingleton<IStartupFilter, TestSignInStartupFilter>();
+            services.AddScoped<IJobHandler, TestHandlers.Succeed>();
+            services.AddScoped<IJobHandler, TestHandlers.Fail>();
+            services.AddScoped<IJobHandler, TestHandlers.Flaky>();
+            services.AddScoped<IJobHandler, TestHandlers.Scope>();
+            services.AddScoped<IOutboxHandler, TestHandlers.EnqueueOnEvent>();
+            services.AddScoped<IOutboxHandler, TestHandlers.BrokenEvent>();
+        });
     }
 
     private sealed class TestSignInStartupFilter : IStartupFilter

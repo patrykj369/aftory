@@ -3,6 +3,8 @@
 using System.Security.Cryptography;
 using System.Text;
 using Aftory.Api.Auth;
+using Aftory.Domain.Platform;
+using Aftory.Infrastructure.Platform;
 using Microsoft.AspNetCore.Authentication;
 
 namespace Aftory.Api.Http;
@@ -26,6 +28,8 @@ internal sealed class CsrfMiddleware(RequestDelegate next)
             var session = await context.AuthenticateAsync(AuthenticationSetup.CookieScheme);
             if (session.Succeeded && !Matches(SessionToken(session.Properties), context.Request.Headers[AuthenticationSetup.CsrfHeaderName]))
             {
+                await context.RequestServices.GetRequiredService<AuditLog>().AppendAsync("security.csrf_rejected", null, AuditOutcome.Denied,
+                    details: new { method = context.Request.Method, path = context.Request.Path.Value }, ct: context.RequestAborted);
                 await Problems.Forbidden("Missing or invalid CSRF token.").ExecuteAsync(context);
                 return;
             }

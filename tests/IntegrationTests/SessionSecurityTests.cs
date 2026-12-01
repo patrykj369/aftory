@@ -196,5 +196,10 @@ public class SessionSecurityTests(PostgresApiFactory factory) : IClassFixture<Po
         Assert.Matches("/invite#token=[A-Za-z0-9_-]{43}", output.ToString());
         Assert.Equal(1, duplicate);
         Assert.Equal(2, invalid);
+        await using var scope = factory.Services.CreateAsyncScope();
+        var created = await scope.ServiceProvider.GetRequiredService<AftoryDbContext>().AuditEvents
+            .Join(scope.ServiceProvider.GetRequiredService<AftoryDbContext>().Tenants, e => e.TenantId, t => t.Id, (e, t) => new { e, t })
+            .Where(x => x.e.Action == "tenant.created" && x.t.Slug == "acme-test").Select(x => x.e).SingleAsync();
+        Assert.Equal("operator", created.ActorType);
     }
 }

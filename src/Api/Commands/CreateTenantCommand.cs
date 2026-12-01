@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
 using Aftory.Infrastructure.Identity;
+using Aftory.Infrastructure.Platform;
 
 namespace Aftory.Api.Commands;
 
@@ -20,6 +21,7 @@ internal static class CreateTenantCommand
         }
 
         await using var scope = services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<AuditContext>().Set(AuditContext.Operator, "cli:create-tenant", null);
         var identity = scope.ServiceProvider.GetRequiredService<IdentityService>();
         var result = await identity.CreateTenantAsync(args[1], args[2], CancellationToken.None);
         switch (result.Error)

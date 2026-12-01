@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Aftory API
-  version: 1.0.0-draft.2
+  version: 1.0.0-draft.3
   summary: Versioned HTTP contract of the Aftory platform (PSCP-004).
   description: |
     Contract-first description of the MVP API (docs/06 §3). `x-aftory-status` says whether an
@@ -41,6 +41,7 @@ tags:
   - name: Evidence
   - name: Campaigns
   - name: Jobs
+  - name: Audit
 
 paths:
   /system/info:
@@ -836,8 +837,11 @@ paths:
     get:
       tags: [Jobs]
       operationId: getJob
-      x-aftory-status: planned
+      summary: State of a job of the current tenant, with attempts, next attempt and last error (FR-074). Any role.
+      x-aftory-status: implemented
       x-aftory-task: PSCP-006
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
       responses:
         '200':
           description: Job state
@@ -852,10 +856,43 @@ paths:
     post:
       tags: [Jobs]
       operationId: retryJob
-      x-aftory-status: planned
+      summary: Manual retry of a failed or dead-lettered job with a fresh attempt budget; audited. Operator, security manager or administrator. Other states answer 409.
+      x-aftory-status: implemented
       x-aftory-task: PSCP-006
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
       responses:
         '202': { $ref: '#/components/responses/JobAccepted' }
+        '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /tenant/audit:
+    get:
+      tags: [Audit]
+      operationId: listAuditEvents
+      summary: Audit trail of the current tenant, newest first (FR-004). Administrator or security manager. Append-only; nothing can edit it.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-006
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Page of audit events
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, page]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/AuditEvent' }
+                  page:
+                    type: object
+                    properties:
+                      nextCursor: { type: [string, 'null'] }
         default: { $ref: '#/components/responses/Problem' }
 
 components:
@@ -1217,12 +1254,32 @@ components:
 
     Job:
       type: object
-      required: [id, type, state, createdAt]
+      required: [id, type, state, attempts, maxAttempts, createdAt]
       properties:
         id: { $ref: '#/components/schemas/Id' }
         type: { type: string }
-        state: { enum: [queued, running, succeeded, failed, dead_lettered] }
+        state:
+          enum: [queued, running, succeeded, failed, dead_lettered]
+          description: failed = the last attempt failed and another is scheduled at nextAttemptAt; dead_lettered = out of attempts, needs a manual retry.
         attempts: { type: integer, minimum: 0 }
-        createdAt: { $ref: '../schemas/common.v1.schema.json#/$defs/timestamp' }
-        finishedAt: { $ref: '../schemas/common.v1.schema.json#/$defs/timestamp' }
-        error: { type: string }
+        maxAttempts: { type: integer, minimum: 1 }
+        createdAt: { type: string, format: date-time }
+        startedAt: { type: [string, 'null'], format: date-time }
+        finishedAt: { type: [string, 'null'], format: date-time }
+        nextAttemptAt: { type: [string, 'null'], format: date-time }
+        error: { type: [string, 'null'], description: 'Exception type and message of the last failure; no stack traces or payloads.' }
+
+    AuditEvent:
+      type: object
+      required: [id, occurredAt, actorType, action, outcome]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        occurredAt: { type: string, format: date-time }
+        actorType: { enum: [user, system, operator, anonymous, integration] }
+        actorId: { type: [string, 'null'] }
+        action: { type: string, examples: [membership.revoked, invitation.created, access.denied, job.retried] }
+        objectType: { type: [string, 'null'] }
+        objectId: { type: [string, 'null'] }
+        outcome: { enum: [succeeded, denied, failed] }
+        correlationId: { type: [string, 'null'] }
+        details: { type: [object, 'null'], description: Identifiers only; never tokens, secrets or payloads. }

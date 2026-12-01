@@ -2,6 +2,7 @@
 import { AppShell } from './components/AppShell';
 import { useI18n } from './i18n/I18nProvider';
 import { AcceptInvitation } from './pages/AcceptInvitation';
+import { Audit } from './pages/Audit';
 import { Members } from './pages/Members';
 import { Overview } from './pages/Overview';
 import { NoOrganisation, SessionProblem, SignIn } from './pages/SignIn';
@@ -32,6 +33,8 @@ export function App() {
   if (!tenant) page = <NoOrganisation />;
   else if (path === '/administration/members' && hasAnyRole(tenant, 'administrator', 'security-manager'))
     page = <Members key={tenant.tenantId} tenant={tenant} currentUserId={me.user.id} />;
+  else if (path === '/administration/audit' && hasAnyRole(tenant, 'administrator', 'security-manager'))
+    page = <Audit key={tenant.tenantId} tenant={tenant} />;
 
   return (
     <AppShell path={path} me={me} tenant={tenant} onSelectTenant={selectTenant} onSignOut={signOut}>
