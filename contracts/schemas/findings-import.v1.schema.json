@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.aftory.local/schemas/findings-import.v1.schema.json",
+  "title": "Findings import v1",
+  "description": "SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0. File-based import of SCA findings for one release (FR-030, PSCP-014). A finding is not an assessment: it never sets affected/not_affected. The absence of a finding never means not affected. Aliases are kept, not merged (FR-030).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "importId", "releaseExternalId", "scanner", "scannedAt", "findings"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "importId": { "$ref": "common.v1.schema.json#/$defs/externalId" },
+    "releaseExternalId": { "$ref": "common.v1.schema.json#/$defs/externalId" },
+    "sbomDocumentDigest": { "$ref": "common.v1.schema.json#/$defs/sha256" },
+    "scanner": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "version": { "type": "string", "maxLength": 50 },
+        "database": { "type": "string", "maxLength": 100 }
+      }
+    },
+    "scannedAt": { "$ref": "common.v1.schema.json#/$defs/timestamp" },
+    "findings": {
+      "type": "array",
+      "maxItems": 50000,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["vulnerabilityId", "component", "severity"],
+        "properties": {
+          "vulnerabilityId": { "type": "string", "pattern": "^(CVE-[0-9]{4}-[0-9]{4,}|GHSA(-[23456789cfghjmpqrvwx]{4}){3}|[A-Z][A-Z0-9]*-[A-Za-z0-9._:-]+)$" },
+          "aliases": { "type": "array", "maxItems": 50, "uniqueItems": true, "items": { "type": "string", "maxLength": 100 } },
+          "component": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "version"],
+            "properties": {
+              "purl": { "type": "string", "pattern": "^pkg:[a-z]+/", "maxLength": 500 },
+              "name": { "type": "string", "minLength": 1, "maxLength": 300 },
+              "version": { "type": "string", "minLength": 1, "maxLength": 100 }
+            }
+          },
+          "severity": { "enum": ["critical", "high", "medium", "low", "none", "unknown"] },
+          "advisoryUrl": { "type": "string", "format": "uri", "pattern": "^https://", "maxLength": 500 },
+          "sourceFindingId": { "type": "string", "maxLength": 200 }
+        }
+      }
+    }
+  }
+}

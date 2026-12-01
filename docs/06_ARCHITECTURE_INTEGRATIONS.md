@@ -78,7 +78,7 @@ Prefix `/api/v1`. Sesja użytkownika ustala organizację przez zweryfikowane cz�
 | GET /campaigns/{id}/report?format=csv | Raport (również JSON/HTML) |
 | GET /jobs/{id}; POST /jobs/{id}/retry | Stan i ponowienie zadania |
 
-Ścieżki robocze; `/ingest/events` korzysta z wersji kontraktu w polu schemaVersion i prefiksu API. Ustalić ostateczne URI w OpenAPI przed kodowaniem; nie traktować tej tabeli jako gotowej specyfikacji OpenAPI.
+Kontrakt obowiązujący: [contracts/openapi/aftory-api.v1.yaml](../contracts/openapi/aftory-api.v1.yaml) (PSCP-004), wraz z JSON Schema zdarzeń i manifestów oraz zasadami wersjonowania w [contracts/README.md](../contracts/README.md). Ta tabela jest skrótem; w razie rozbieżności rozstrzyga kontrakt, a jego zmiana wymaga PR z testami kontraktowymi.
 
 ## 4. Minimalny kontrakt zdarzenia integracyjnego
 
@@ -92,7 +92,8 @@ Przykład syntetyczny, nie dane klienta. ID źródła wynika z uwierzytelnienia;
   "installationExternalId": "lab-install-01",
   "nodeExternalId": "lab-node-A",
   "observedAt": "2026-11-28T12:00:00Z",
-  "releaseExternalId": "build-43-001",
+  "processStartedAt": "2026-11-28T11:58:00Z",
+  "claimedReleaseExternalId": "build-43-001",
   "method": "application-runtime-manifest-v1",
   "artifacts": [
     {"name": "Demo.Api.dll", "algorithm": "sha256", "digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"}

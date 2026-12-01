@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "eventId": "change-b1-rollback-0001",
+  "kind": "change",
+  "installationExternalId": "lab-cust-b-prod",
+  "nodeExternalId": "b1",
+  "observedAt": "2026-12-01T11:00:00+01:00",
+  "change": { "type": "rollback", "targetReleaseExternalId": "lab-app-b101" }
+}

@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "eventId": "download-d1-0001",
+  "kind": "download",
+  "installationExternalId": "lab-cust-d-prod",
+  "nodeExternalId": "d1",
+  "observedAt": "2026-12-01T07:00:00Z",
+  "claimedReleaseExternalId": "lab-app-b102",
+  "artifacts": [
+    { "name": "lab-app-1.4.1.zip", "algorithm": "sha256", "digest": "0000000000000000000000000000000000000000000000000000000000000001" }
+  ]
+}

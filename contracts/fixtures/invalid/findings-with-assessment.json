@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "importId": "sca-bad-1",
+  "releaseExternalId": "lab-app-b101",
+  "scanner": { "name": "some-scanner" },
+  "scannedAt": "2026-12-01T10:04:00Z",
+  "findings": [
+    { "vulnerabilityId": "GHSA-5crp-9r3c-p9vr", "component": { "name": "Newtonsoft.Json", "version": "12.0.3" }, "severity": "high", "status": "not_affected" }
+  ]
+}

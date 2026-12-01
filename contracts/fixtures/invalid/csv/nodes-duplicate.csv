@@ -1,0 +1,3 @@
+node_external_id,installation_external_id,node_type,role,status
+a1,lab-cust-a-prod,container,web,active
+a1,lab-cust-a-prod,container,web,active
