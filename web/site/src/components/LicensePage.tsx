@@ -66,7 +66,6 @@ export default function LicensePage() {
       </header>
       <main id="main" className="lic">
         <div className="wrap lic__wrap">
-          <p className="zero__license mono">{t.zero.license}</p>
           <h1 className="lic__title">{lp.title}</h1>
           <p className="lead">{lp.lead}</p>
           <dl className="zero__facts">

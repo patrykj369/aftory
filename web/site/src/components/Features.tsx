@@ -27,7 +27,6 @@ const NODE_STATES: St[] = ['fixed', 'affected', 'stale', 'unknown'];
 function Chapter({ c }: { c: { tag: string; title: string; body: string } }) {
   return (
     <>
-      <p className="scene__tag mono">{c.tag}</p>
       <h3>{c.title}</h3>
       <p>{c.body}</p>
     </>

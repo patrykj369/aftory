@@ -17,7 +17,6 @@ export default function LicenseDoc({ t, lang }: { t: Copy; lang: Lang }) {
   return (
     <section id="license" className="ld3" aria-labelledby="license-title">
       <Scene name="zero" data={zeroData} side="tr" tall={190} aria={L.scene} afi={{ look: 'zero' }} labels={[]}>
-        <p className="scene__tag mono">{t.zero.license}</p>
         <h2 id="license-title" className="scene__h2">{L.title}</h2>
         <p>{L.zero}: 0.</p>
       </Scene>
