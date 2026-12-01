@@ -1124,3 +1124,18 @@ input[type='range']::-moz-range-thumb { width: 18px; height: 18px; border-radius
   .mnav__no, .mnav__cta { opacity: 1; }
   .burger i { transition: none; }
 }
+/* Days (phones, short screens, reduced motion): a still from the rendered story per day, states under it */
+.day__panel { padding: 0; overflow: hidden; }
+.day__img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; background: #05080f;
+  -webkit-mask-image: linear-gradient(#000 70%, transparent); mask-image: linear-gradient(#000 70%, transparent); }
+.day__panel figcaption { position: static; inset: auto; aspect-ratio: auto; pointer-events: auto; padding: 0 14px 12px; margin-top: -14px; position: relative; }
+.day__states { display: grid; gap: 6px; list-style: none; margin: 0 0 10px; padding: 0; }
+.day__st { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; font-size: 13px; }
+.day__where { color: var(--muted); }
+.day__what { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+.day__what .mono { font-weight: 400; color: var(--muted); font-size: 12px; }
+.day__st--fixed .day__what { color: var(--verified); }
+.day__st--affected .day__what { color: var(--affected); }
+.day__st--stale .day__what { color: var(--review); }
+.day__st--pending .day__what { color: var(--info); }
+.day__st--unknown .day__what { color: var(--unknown); }
