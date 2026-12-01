@@ -55,7 +55,7 @@ code, .mono { font-family: var(--mono); font-size: 0.9em; font-feature-settings:
 .wrap { max-width: var(--wrap); margin: 0 auto; padding: 0 var(--gutter); }
 
 /* ---------- Reveal ---------- */
-[data-reveal] { opacity: 0; transform: translateY(28px); transition: opacity .8s var(--ease) var(--d, 0ms), transform .8s var(--ease) var(--d, 0ms); }
+[data-reveal] { opacity: 0; transform: translateY(20px); transition: opacity 1.1s cubic-bezier(.25,.1,.25,1) var(--d, 0ms), transform 1.3s var(--ease) var(--d, 0ms); }
 [data-reveal].is-in { opacity: 1; transform: none; }
 
 /* ---------- Scroll progress + header ---------- */
@@ -733,7 +733,7 @@ input[type='range']::-moz-range-thumb { width: 18px; height: 18px; border-radius
 .scene { position: relative; }
 .scene__pin { position: relative; padding: 32px var(--gutter); display: grid; gap: 22px; }
 .scene__frame { position: relative; aspect-ratio: 4 / 3; overflow: hidden; margin: 0 calc(-1 * var(--gutter));
-  -webkit-mask-image: linear-gradient(transparent, #000000 10%, #000000 88%, transparent); mask-image: linear-gradient(transparent, #000000 10%, #000000 88%, transparent); }
+  -webkit-mask-image: linear-gradient(transparent, #000000 18%, #000000 78%, transparent); mask-image: linear-gradient(transparent, #000000 18%, #000000 78%, transparent); }
 .scene__still, .scene__cv { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .scene__cv { display: none; }
 .scene__labels { position: absolute; inset: 0; pointer-events: none; }
@@ -1061,3 +1061,23 @@ input[type='range']::-moz-range-thumb { width: 18px; height: 18px; border-radius
 .lbl-node--top { translate: -50% clamp(14px, 2.6vh, 40px); padding: 4px 10px 5px; border-radius: 9px; background: rgba(7,12,23,0.84); border: 1px solid rgba(242,246,252,0.12); }
 /* the plaque's text turns with the plaque (foreshortened like its face), so it never sticks out of it */
 .orb__face2 { transform: scaleX(max(0.55, var(--face, 1))); }
+/* Soft hand-offs between sections. Each pinned set dissolves into the page as it arrives and
+   as it leaves: a veil in the page colour over its top edge while it slides in, one over its
+   bottom edge and a gentle dim of the picture while it slides out. Driven by the browser's
+   scroll timeline (compositor only, no script, opacity only); browsers without scroll-driven
+   animations keep the static edge fades. */
+@keyframes veil-off { from { opacity: 1; } to { opacity: 0; } }
+@keyframes veil-on { from { opacity: 0; } to { opacity: 1; } }
+@keyframes set-dim { from { opacity: 1; } to { opacity: 0.35; } }
+@supports (animation-timeline: view()) {
+  @media (min-width: 900px) and (min-height: 560px) and (prefers-reduced-motion: no-preference) {
+    .scene, .cine { view-timeline: --sec block; }
+    .scene__pin::before, .scene__pin::after, .cine__pin::after {
+      content: ''; position: absolute; left: 0; right: 0; z-index: 3; height: 42vh; pointer-events: none;
+      animation-timing-function: cubic-bezier(.45, 0, .55, 1); animation-fill-mode: both; animation-timeline: --sec;
+    }
+    .scene__pin::before { top: 0; background: linear-gradient(var(--bg-deep) 0, rgba(7,12,23,0.82) 22%, rgba(7,12,23,0.4) 55%, rgba(7,12,23,0)); animation-name: veil-off; animation-range: entry 0% entry 85%; }
+    .scene__pin::after, .cine__pin::after { bottom: 0; background: linear-gradient(rgba(7,12,23,0), rgba(7,12,23,0.4) 45%, rgba(7,12,23,0.82) 78%, var(--bg-deep)); animation-name: veil-on; animation-range: exit 0% exit 55%; }
+    .scene__frame, .hero3__stage { animation: set-dim linear both; animation-timeline: --sec; animation-range: exit 0% exit 90%; }
+  }
+}

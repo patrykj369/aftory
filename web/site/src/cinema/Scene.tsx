@@ -203,12 +203,14 @@ export default function Scene({ id, name, data, tracks, labels, screens = [], st
         // the last step that worked is tried first, so they do not jump between frames
         if (on) {
           const gap = h + 6, prev = shift.current[k] ?? 0;
-          const steps = [prev, 0, gap, -gap, 2 * gap, -2 * gap].filter((d, i, all) => all.indexOf(d) === i);
-          const ok = (d: number) => {
+          const steps = [prev, 0, gap, -gap, 2 * gap, -2 * gap, 3 * gap, -3 * gap].filter((d, i, all) => all.indexOf(d) === i);
+          // first keep clear of labels, the copy and the live screens; where that is impossible (small
+          // screens, sockets a few pixels apart) a label may lie on a screen but never on another label
+          const ok = (d: number, loose: boolean) => {
             const b = bx(x, y + d);
-            return b[1] >= 4 && b[3] <= sh - 4 && !placed.some((q) => hit(b, [q[0] - 4, q[1] - 4, q[2] + 4, q[3] + 4])) && !quads.some((q) => onQuad(b, q));
+            return b[1] >= 4 && b[3] <= sh - 4 && !(cb && hit(b, cb)) && !placed.some((q) => hit(b, [q[0] - 4, q[1] - 4, q[2] + 4, q[3] + 4])) && (loose || !quads.some((q) => onQuad(b, q)));
           };
-          const d = steps.find(ok) ?? 0;
+          const d = steps.find((d) => ok(d, false)) ?? steps.find((d) => ok(d, true)) ?? 0;
           shift.current[k] = d;
           y += d;
           placed.push(bx(x, y));
