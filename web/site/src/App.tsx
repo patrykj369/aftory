@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { copy, detectLang, saveLang, type Lang } from './i18n';
-import { Download, Menu, Server, X } from 'lucide-react';
+import { Download, Server } from 'lucide-react';
 import { DOWNLOAD_URL } from './links';
 import { usePauseOffscreen, useRevealAll } from './hooks/motion';
 import SplitTitle from './components/SplitTitle';
@@ -55,11 +55,16 @@ function MobileMenu({ t }: { t: (typeof copy)['en'] }) {
   const links: [string, string][] = [['#story', t.nav.story], ['#features', t.nav.features], ['#planner', t.nav.planner], ['#faq', t.nav.faq], ['#license', t.nav.license]];
   return (
     <>
-      <button ref={btn} type="button" className="burger" aria-expanded={open} aria-controls="mnav" aria-label={open ? t.nav.close : t.nav.open} onClick={() => setOpen((o) => !o)}>
-        {open ? <X size={22} aria-hidden="true" /> : <Menu size={22} aria-hidden="true" />}
+      <button ref={btn} type="button" className={`burger${open ? ' is-open' : ''}`} aria-expanded={open} aria-controls="mnav" aria-label={open ? t.nav.close : t.nav.open} onClick={() => {
+        // the panel opens as a circle from the button itself
+        const r = btn.current?.getBoundingClientRect();
+        if (r && panel.current) { panel.current.style.setProperty('--ox', `${Math.round(r.left + r.width / 2)}px`); panel.current.style.setProperty('--oy', `${Math.round(r.top + r.height / 2)}px`); }
+        setOpen((o) => !o);
+      }}>
+        <i aria-hidden="true" /><i aria-hidden="true" />
       </button>
       {/* outside the header: its backdrop blur would make it the box a fixed panel is sized in */}
-      {createPortal(<div ref={panel} id="mnav" className={`mnav${open ? ' is-open' : ''}`} hidden={!open} onClick={(e) => {
+      {createPortal(<div ref={panel} id="mnav" className={`mnav${open ? ' is-open' : ''}`} inert={!open} onClick={(e) => {
         const a = (e.target as HTMLElement).closest('a');
         const h = a?.getAttribute('href') ?? '';
         if (h.startsWith('#')) {
@@ -70,9 +75,16 @@ function MobileMenu({ t }: { t: (typeof copy)['en'] }) {
           requestAnimationFrame(() => { document.querySelector(h)?.scrollIntoView(); history.replaceState(null, '', h); });
         } else if (a || e.target === e.currentTarget) setOpen(false);
       }}>
+        <i className="mnav__wave" aria-hidden="true" />
+        <i className="mnav__bg" aria-hidden="true" />
         <nav aria-label={t.nav.label} className="mnav__in">
-          {links.map(([h, l], i) => <a key={h} href={h} style={{ '--i': i } as React.CSSProperties}>{l}</a>)}
-          <a className="btn btn--primary btn--lg mnav__cta" href={DOWNLOAD_URL} style={{ '--i': links.length } as React.CSSProperties}><Download size={18} aria-hidden="true" /> {t.nav.cta}</a>
+          {links.map(([h, l], i) => (
+            <a key={h} href={h} className="mnav__a" style={{ '--i': i } as React.CSSProperties}>
+              <span className="mnav__no mono" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
+              <span className="mnav__mask"><span className="mnav__t">{l}</span></span>
+            </a>
+          ))}
+          <a className="btn btn--primary btn--lg mnav__cta" href={DOWNLOAD_URL}><Download size={18} aria-hidden="true" /> {t.nav.cta}</a>
         </nav>
       </div>, document.body)}
     </>

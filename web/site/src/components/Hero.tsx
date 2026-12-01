@@ -218,7 +218,7 @@ export default function Hero({ t, title }: { t: Copy; title: React.ReactNode }) 
       if (rel) {
         const [x, y] = at(fr.rel as number[]);
         rel.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
-        rel.classList.toggle('is-on', p >= 0.26 && p < 0.4);
+        rel.classList.toggle('is-on', p >= 0.26 && p < 0.4 && !underCap(x, y - 24));
       }
     },
   });
