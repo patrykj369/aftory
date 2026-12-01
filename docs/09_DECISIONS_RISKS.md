@@ -30,6 +30,12 @@ Decyzje ADR-001–012 są proponowane (PROPOSED); ADR-015 akceptuje nazwę, ADR-
 | ADR-019 | Public website direction v0.6 (SUPERSEDED przez ADR-020) | Historyczna korekta kierunku. Wcześniejszy prototyp i narzucone motywy wizualne wycofano z roli referencji. |
 | ADR-020 | Niezależny design Aftory; OpenBot jako referencja jakościowa (ACCEPTED co do kierunku) | Decyzja właściciela: nie kopiować układu, kolejności sekcji, efektów ani kompozycji. Projekt oparty na potrzebach Aftory, zachowane Aftermark, kanoniczna paleta i Afi Peak. Brak kolejnych samodzielnych prototypów strony HTML. Docelowy layout wymaga odrębnej akceptacji; kryteria w docs/10–13. |
 
+| ADR-021 | Post-Release Intelligence Platform (ACCEPTED, 2026-12-01) | Product Security pozostaje kluczowym zastosowaniem; zachować pełny MVP i planer, rozszerzyć o Fleet/Release Intelligence. Role nie oznaczają wymaganych stanowisk. |
+| ADR-022 | Opcjonalny Collector SDK .NET i ciągła kontrola floty (ACCEPTED co do kierunku) | Rozszerza ADR-003, nie znosi FR-073 ani rygoru dowodowego; FR-025–029,076–079. |
+| ADR-023 | Self-hosted-first, SaaS-ready (ACCEPTED) | Najpierw lokalna dystrybucja Compose; SaaS dopiero po wyraźnej decyzji, bez nowej infrastruktury. |
+| ADR-024 | Community commercial grant obok PolyForm (ACCEPTED co do kierunku) | Uzupełnia ADR-018; nie modyfikuje LICENSE.md. Limit 10 instalacji i warunki to propozycja do przeglądu prawnego; dopiero udzielone uprawnienie zezwala na użytek. |
+| ADR-025 | CRA roadmap oraz community-led marketing (ACCEPTED co do kierunku) | Przygotowanie przed 11.12.2027, bez gwarancji zgodności; marketing inspirowany skuteczną komunikacją OpenBot, bez kopiowania layoutu, copy lub assetów. |
+
 ## 2. Ryzyka
 
 | ID | Ryzyko | Poziom | Odpowiedź / warunek redukcji |
@@ -55,7 +61,7 @@ Decyzje ADR-001–012 są proponowane (PROPOSED); ADR-015 akceptuje nazwę, ADR-
 ## 3. Otwarte decyzje przed implementacją
 
 - Nazwa Aftory, znak, kanoniczna paleta i Afi Peak są ustalone; sprawdzenie znaków towarowych i domen pozostaje otwarte. Docelowy układ strony i szczegóły UI do zaprojektowania niezależnie od referencji oraz zatwierdzenia przez właściciela.
-- Model wdrożenia pilota (hosted lub self-hosted), budżet, region danych, dostawca OIDC, retencja i polityka backupów.
+- Self-hosted jako ustalony model pilota; szczegóły instalacji, budżet, lokalizacja danych, OIDC, retencja i backupy pozostają otwarte.
 - Konkretny mechanizm identyfikacji procesu .NET/IIS i wymaganych artefaktów dla publicznej aplikacji laboratoryjnej; czy bez zmian w aplikacji da się uzyskać wystarczający dowód.
 - Kontrakt mapowania ustaleń Dependency-Track do wydania i oceny SCA; reguła świeżości assessments.
 - Progi zaufania, tolerancja czasu, polityka konfliktów, dozwolona metoda offline w pierwszym pilocie.
@@ -78,3 +84,10 @@ Podstawą specyfikacji są wcześniejsze etapy projektu i inspekcja faktycznego 
 - [Rozporządzenie UE 2024/2847 (CRA)](https://eur-lex.europa.eu/eli/reg/2024/2847/oj): kontekst prawny, nie dowód zgodności produktu ani obowiązek zakupu PSCP.
 
 Wyróżnik Evidence Gap Planner pozostaje hipotezą. Syntetyczne 55 vs 165 minut z PoC to wynik obliczenia na zadeklarowanych kosztach, nie niezależny pomiar. Potwierdzona implementacja PoC nie potwierdza poprawności całego MVP, gotowości komercyjnej ani unikatowości na świecie.
+
+### Ryzyka dodatkowe (ADR-021–025)
+
+- SDK może zwiększyć koszt integracji, ryzyko supply chain i wymaga zgody klienta; testować narzut, opt-out, offline i metodę obserwacji. Brak SDK nie blokuje alternatywnych źródeł.
+- Wariant Community może ograniczyć konwersję albo generować nieopłacalne wsparcie; limity, uprawnienia dystrybucji SDK i warunki przejścia na plan płatny wymagają przeglądu prawnego. Brak automatycznej blokady bezpieczeństwa.
+- Self-hosted obniża koszt hostingu dostawcy, ale zwiększa koszt wsparcia i rozproszone aktualizacje. Mierzyć TCO.
+- Harmonogram CRA nie oznacza, że wszystkie funkcje są wymagane prawnie ani że Aftory automatycznie zapewnia zgodność. Ocenić również obowiązki samego producenta Aftory.

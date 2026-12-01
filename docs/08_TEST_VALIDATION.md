@@ -74,3 +74,17 @@ Wywiady problemowe (12 niezależnych ISV) o ostatniej rzeczywistej kampanii, kos
 Etap III proponował również 50% skrócenia czasu ustalenia zakresu wpływu. To oddzielna metryka eksploracyjna, nie zamiennik progu 30% dla weryfikacji z etapu V. Progi robocze zamrozić przed testami, zapisać zmiany wraz z uzasadnieniem. Cena pilota 1500–3000 PLN netto i abonamentu 499–1499 PLN netto/mies. to hipotezy z wcześniejszego raportu, nie cennik. GO techniczne pozwala na kontrolowane testy; GO komercyjne na dalsze finansowanie. Jeśli G1/G2/G4/G5 nie zachodzą, rozważyć pivot/stop; nie zwiększać funkcjonalności tylko dla ratowania hipotezy.
 
 Przed dopuszczeniem do pilota biznesowego potwierdzić zawarcie odpłatnej licencji komercyjnej albo wyraźny, pisemny wyjątek udzielony przez właściciela praw (zob. [LICENSE.md](../LICENSE.md)). Bezpłatny wyjątek nie jest dowodem osiągnięcia G5. Testy osobiste i laboratoryjne nie wymagają budowy systemu rozliczeń.
+
+## 6. Dodatkowe testy (plan, nie wyniki)
+
+| ID | Scenariusz | Warunek |
+|---|---|---|
+| T-FLEET-01 | EOL, kanały, terminy i brak polityki | Jawny unknown, właściwa rewizja, brak utożsamiania EOL z CVE. |
+| T-FLEET-02 | Mieszane buildy, dozwolony rollout, rollback, brak węzła | Rozbieżność tylko wg polityki, niepełny zakres nie jest zgodnością. |
+| T-FLEET-03 | Upływ TTL, awaria źródła/workera, raport cykliczny | Stale/unknown, snapshot z mianownikiem i czasem, tenant isolation. |
+| T-SDK-01 | IIS/worker: start, restart, aktualizacja, podmiana bez restartu | Dowód aktywnego zakresu lub unverified; zero false fixed w zestawie. |
+| T-SDK-02 | Replay, obcy węzeł, revoked token, brak sieci, duży payload | Odmowa lub ograniczone retry; aplikacja działa; brak sekretów i nieautoryzowanych danych. |
+| T-SDK-03 | Integracja, aktualizacja i usunięcie SDK | Powtarzalna instrukcja, pomiar czasu i narzutu, jawny opt-out. |
+| T-HOST-01 | Czysta instalacja Compose, backup/restore, aktualizacja i awaria | Udokumentowana procedura, trwałość danych, bez obowiązkowego cloud. |
+
+Dodatkowo mierzyć czas integracji referencyjnej aplikacji (roboczy cel ≤ 1 dzień roboczy), odsetek świeżych obserwacji w uzgodnionym zakresie, koszt utrzymania konektorów, regularność korzystania z Fleet Intelligence, TCO self-hosted oraz konwersję Community na płatne licencje. Zachować G1–G5 i benchmark planera. Community nie liczy się jako płatny pilot. Cel CRA: mapa obowiązków i dowodów, ocena prawna zakresu i testy przed 11.12.2027, bez deklaracji zgodności.

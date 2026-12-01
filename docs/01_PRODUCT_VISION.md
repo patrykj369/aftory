@@ -54,7 +54,7 @@ Cele i metody są w [08_TEST_VALIDATION.md](08_TEST_VALIDATION.md). CRA jest kat
 
 ## 6. Model licencjonowania i komercjalizacji
 
-Aftory jest produktem source-available na licencji [PolyForm Noncommercial License 1.0.0](../LICENSE.md) (`PolyForm-Noncommercial-1.0.0`). Bezpłatne są zastosowania dozwolone przez PolyForm, w tym niekomercyjne i użycie przez organizacje wskazane w klauzuli Noncommercial Organizations. Użytek komercyjny nieobjęty tą licencją (np. typowy użytek wewnętrzny przedsiębiorstwa, JDG, B2B i usługi na rzecz klientów) wymaga odrębnej odpłatnej licencji, również przy self-hostingu. Bezpłatna licencja nie obejmuje kosztów hostingu, infrastruktury ani umownego wsparcia. Nie jest to licencja open source. Szczegóły modelu i obowiązki dystrybucyjne: [zasady licencjonowania](14_LICENSING.md).
+Aftory jest produktem source-available na licencji [PolyForm Noncommercial License 1.0.0](../LICENSE.md) (`PolyForm-Noncommercial-1.0.0`). Bezpłatne są zastosowania dozwolone przez PolyForm, w tym niekomercyjne i użycie przez organizacje wskazane w klauzuli Noncommercial Organizations. Użytek komercyjny nieobjęty tą licencją (np. typowy użytek wewnętrzny przedsiębiorstwa, JDG, B2B i usługi na rzecz klientów) wymaga odrębnego uprawnienia komercyjnego: odpłatnej umowy lub wyraźnie udzielonej bezpłatnej licencji Community. Projekt Community nie przyznaje jeszcze nowych praw; zasada dotyczy także self-hostingu. Bezpłatna licencja nie obejmuje kosztów hostingu, infrastruktury ani umownego wsparcia. Nie jest to licencja open source. Szczegóły modelu i obowiązki dystrybucyjne: [zasady licencjonowania](14_LICENSING.md).
 
 W pilotażu licencja komercyjna i jej ewentualne wyjątki są uzgadniane indywidualnie i dokumentowane ręcznie. Ceny, okresy rozliczeniowe, limity i warianty komercyjne pozostają do walidacji; brak automatycznych płatności, kluczy licencyjnych i kontroli licencji w aplikacji MVP.
 
@@ -64,4 +64,12 @@ Rozszerzenie zakresu na więcej technologii i integracji, historyczną rekonstru
 
 ## Marka
 
-Aftory (after + story) jest zaakceptowaną nazwą produktu. Kategoria: Product Security Operations. Hasło: Security doesn’t end at release. Zasady komunikacji i odróżnienia od innych marek: [10_BRAND_IDENTITY.md](10_BRAND_IDENTITY.md).
+Aftory (after + story) jest zaakceptowaną nazwą produktu. Kategoria: Post-Release Intelligence Platform; Product Security Operations jest kluczowym obszarem zastosowania. Hasło: Security doesn’t end at release. Zasady komunikacji i odróżnienia od innych marek: [10_BRAND_IDENTITY.md](10_BRAND_IDENTITY.md).
+
+## 8. Kierunek produktu (2026-12-01)
+
+Aftory = **Post-Release Intelligence Platform**: Fleet Intelligence (instalacje, węzły, wersje, świeżość), Release Intelligence (adopcja, EOL, zaległości, rollback), Security Intelligence (ekspozycja i kampanie) oraz Evidence Intelligence (pochodzenie, jakość, audyt, planer). Jedna baza dowodowa, nie cztery oddzielne produkty. Hasło „Security doesn’t end at release” pozostaje.
+
+Wartość codzienna: monitorowanie i raportowanie stanu floty również bez aktywnej kampanii CVE. Collector SDK .NET jest opcjonalnym sposobem pozyskiwania obserwacji, obok API, importów i pomiarów operatorskich. Role Product Security/PSIRT opisują odpowiedzialność, nie wymagane stanowisko; administrator, DevOps lub programista mogą łączyć role zgodnie z RBAC.
+
+Strategia: najpierw self-hosted; SaaS dopiero po odrębnej decyzji. Konkurujemy dostępnością cenową, source-available, kontrolą danych, prostym onboardingiem, niezależnością od dystrybucji i charakterystyczną komunikacją produktową. Przewaga cenowa jest hipotezą do pomiaru TCO, nie stwierdzeniem, że każdy konkurent jest droższy. CRA jest katalizatorem oraz kierunkiem roadmapy przed 11.12.2027, nie obietnicą automatycznej zgodności. Zachować pełny MVP i walidację, również dla planera. Szczegóły docs/15.

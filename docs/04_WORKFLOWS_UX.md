@@ -78,3 +78,7 @@ Wybrać kampanię, datę obliczenia i zakres. Widok przedstawia licznik wszystki
 ## Wzorce interakcji
 
 Tabela z filtrami, paginacją, zachowaniem kontekstu i pustym stanem; szczegóły w panelu lub stronie; operacje destrukcyjne jako archiwizacja z potwierdzeniem; import jako preview → commit → wynik; zadania asynchroniczne z retry; błędy bez ujawniania sekretów; stan źródła degraded/stale jawny. Akcja zatwierdzenia oceny, wyjątku i zmiany zaufania wymaga podsumowania wpływu i uzasadnienia. Brak źródła lub danych nie może znikać w filtrze domyślnym.
+
+## WF-07. Codzienna kontrola floty
+
+Overview pokazuje aktualne / zaległe / EOL / unknown oraz rozbieżności węzłów i świeżość danych, oddzielnie od ekspozycji CVE. Operator definiuje politykę wydania i termin aktualizacji per kanał; drill-down prowadzi do instalacji, manifestu, przyczyn i historii. Raporty okresowe są snapshotami, nie domniemaniem pełnego pokrycia. Użytkownik może rozpocząć istniejącą kampanię z listy luk. Administrator/programista może pełnić role operacyjne i security, z audytem i polityką zatwierdzeń; stanowisko PSIRT nie jest wymagane.

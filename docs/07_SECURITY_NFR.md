@@ -58,3 +58,7 @@ Nie zbierać haseł, kluczy klientów, pełnych list procesów, adresów IP ani 
 ## 5. Warunki pilota
 
 Przegląd threat model, testy izolacji i negatywne testy evidence, brak niezaakceptowanych krytycznych luk, test odtworzenia, zatwierdzony zakres danych i źródeł, procedura zgłoszeń bezpieczeństwa i kontakt z operatorem. Nie deklarować certyfikacji CRA lub zgodności z normami. Wymagania regulacyjne dla PSCP jako produktu wymagają odrębnej oceny prawnej.
+
+## 6. Collector SDK i self-hosting: dodatkowe wymagania
+
+Threat model rozszerzyć o podszywanie się pod węzeł, replay, przejęte credential, fałszywy manifest, wyciek przez logi, błędny opt-in i przeciążenie procesu klienta. Scoped token/identyfikacja źródła, rotacja i revocation, TLS, ograniczony payload, idempotencja, walidacja czasu i jawny brak niezależnej atestacji. SDK nie wykonuje poleceń, nie otwiera portu przychodzącego, nie blokuje pracy aplikacji w przypadku awarii sieci; testy przy braku backendu i z ograniczoną pamięcią. OIDC/RBAC, kontrola danych, kopie, aktualizacja, odtworzenie i izolacja obowiązują również przy self-hostingu. Nie obniżać bezpieczeństwa w edycji Community.

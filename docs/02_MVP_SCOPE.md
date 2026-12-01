@@ -39,11 +39,11 @@ MVP jest mniejszy niż docelową platformę Aftory. W pilotażu może obsługiwa
 
 ## 4. Poza zakresem
 
-Skanowanie infrastruktury klientów i własny silnik CVE/SCA/SAST/DAST; automatyczne wdrażanie poprawek; zdalne wykonywanie poleceń; stały agent, EDR i inwentaryzacja całej infrastruktury; pełna obsługa CRA i raportowanie do organów; certyfikacja, doradztwo prawne; autonomiczni agenci AI; rozbudowane GRC, portal klienta, billing, marketplace konektorów; wsparcie dowolnych formatów SBOM; automatyczne ustalanie exploitability bez danych; produkcyjne high availability na wielu regionach. Podpis cyfrowy dowodów offline to rozszerzenie, nie wolno traktować niepodpisanego importu jako niezależnie zweryfikowanego dowodu.
+Skanowanie infrastruktury klientów i własny silnik CVE/SCA/SAST/DAST; automatyczne wdrażanie poprawek; zdalne wykonywanie poleceń; obowiązkowy odrębny stały agent (opcjonalny osadzony Collector SDK pozostaje w zakresie), EDR i inwentaryzacja całej infrastruktury; pełna obsługa CRA i raportowanie do organów; certyfikacja, doradztwo prawne; autonomiczni agenci AI; rozbudowane GRC, portal klienta, billing, marketplace konektorów; wsparcie dowolnych formatów SBOM; automatyczne ustalanie exploitability bez danych; produkcyjne high availability na wielu regionach. Podpis cyfrowy dowodów offline to rozszerzenie, nie wolno traktować niepodpisanego importu jako niezależnie zweryfikowanego dowodu.
 
 **Wyłączenie kosztowe:** CI/CD własnego repozytorium (GitHub Actions, workflow, runnery, automatyczne release/deploy, wymagane status checks zależne od CI) nie należy do początkowego MVP. Build i wszystkie kontrole jakości uruchamiane lokalnie. Integracja z istniejącym CI/CD klientów pozostaje w zakresie, lecz nie wymaga uruchomienia płatnej infrastruktury CI/CD na potrzeby projektu.
 
-**Licencja:** PolyForm Noncommercial 1.0.0, odrębna odpłatna licencja dla użytku komercyjnego nieobjętego PolyForm. Bez automatycznego systemu licencji, billing i paywalla. Zob. [LICENSE.md](../LICENSE.md) i [zasady](14_LICENSING.md).
+**Licencja:** PolyForm Noncommercial 1.0.0, odrębne uprawnienie komercyjne (Community lub płatne) dla użytku nieobjętego PolyForm. Bez automatycznego systemu licencji, billing i paywalla. Zob. [LICENSE.md](../LICENSE.md) i [zasady](14_LICENSING.md).
 
 ## 5. Warunki ukończenia
 
@@ -52,3 +52,7 @@ Skanowanie infrastruktury klientów i własny silnik CVE/SCA/SAST/DAST; automaty
 - Udokumentowane ograniczenia każdego źródła oraz brak automatycznego zamknięcia na podstawie pobrania, samego deploymentu lub deklaracji.
 - Dostępna procedura konfiguracji, onboarding, odtworzenie kopii i usunięcie danych pilota.
 - Bramka pilota technicznego i komercyjnego zgodna z [planem walidacji](08_TEST_VALIDATION.md); płatność nie zastępuje bramki bezpieczeństwa.
+
+## 6. Rozszerzenie MUST (ADR-021–025)
+
+Nie usuwamy ani nie degradujemy żadnego istniejącego P0, także Evidence Gap Planner. P0 obejmuje dodatkowo opcjonalny Collector SDK .NET (FR-076–079), politykę wspieranych wydań, aktualizacji i stanu floty (FR-025–029), raporty cykliczne bez obowiązkowego e-maila oraz powtarzalny self-hosted deployment z aktualizacją, backup/restore i dokumentacją. SaaS, dodatkowe języki SDK oraz automatyczne naprawy są poza MVP. Nabywca może przypisać kilka ról jednej osobie; nie wymaga się odrębnego PSIRT. Użytek komercyjny może być objęty płatną umową albo wyraźnie udzielonym uprawnieniem Community; do zatwierdzenia warunków Community nie przyznaje praw. Zob. docs/15.

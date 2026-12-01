@@ -21,7 +21,7 @@ Przeczytaj README, dokumenty `docs/02_MVP_SCOPE.md`, `03_FUNCTIONAL_REQUIREMENTS
 
 ## Licencjonowanie
 
-- Respektuj [LICENSE.md](LICENSE.md): oficjalny tekst PolyForm Noncommercial 1.0.0, bez modyfikacji. Nie zawężaj uprawnień do osobistego użytku ani nie pomijaj Noncommercial Organizations. Komercyjne użycie nieobjęte licencją wymaga osobnej odpłatnej umowy. Stosuj `SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0` dla własnego kodu objętego licencją, zachowuj notices oraz licencje komponentów zewnętrznych. Nie zmieniaj licencji bez decyzji właściciela. Zob. [zasady](docs/14_LICENSING.md).
+- Respektuj [LICENSE.md](LICENSE.md): oficjalny tekst PolyForm Noncommercial 1.0.0, bez modyfikacji. Nie zawężaj uprawnień do osobistego użytku ani nie pomijaj Noncommercial Organizations. Komercyjne użycie nieobjęte licencją wymaga odrębnego uprawnienia: odpłatnej umowy albo wyraźnie udzielonej bezpłatnej licencji Community/zgody. Projekt Community nie jest jeszcze obowiązującą licencją. Stosuj `SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0` dla własnego kodu objętego licencją, zachowuj notices oraz licencje komponentów zewnętrznych. Nie zmieniaj licencji bez decyzji właściciela. Zob. [zasady](docs/14_LICENSING.md).
 - Nie przedstawiaj produktu jako open source. Sprawdzaj zgodność licencji zależności i zachowuj wymagane informacje o prawach osób trzecich. Nie dodawaj billing, paywalla, serwera licencji ani mechanizmu blokowania funkcji w MVP; onboarding i uprawnienie do użycia komercyjnego są obsługiwane ręcznie.
 
 ## Zasady implementacji
@@ -30,7 +30,7 @@ Przeczytaj README, dokumenty `docs/02_MVP_SCOPE.md`, `03_FUNCTIONAL_REQUIREMENTS
 - Tenant context z uwierzytelnienia, autoryzacja na każdym zasobie i w workerze. Nie ufaj tenant_id, source_id, verified ani timestamp z payloadu bez walidacji.
 - Nigdy nie uznawaj pobrania, deklaracji, statusu ticketu ani samego deploymentu za dowód runtime. Brak danych ≠ brak wpływu. Plan nie zmienia statusu bezpieczeństwa.
 - Append-only dla dowodów, rewizje dla ocen, idempotencja importów i zdarzeń. Nie usuwaj niekorzystnej historii. Nie obiecuj kryptograficznej niezmienności bez jej implementacji.
-- Brak zdalnego wykonywania poleceń i stałego agenta w MVP. Żadne połączenie z infrastrukturą prawdziwego klienta bez wyraźnej autoryzacji.
+- Brak zdalnego wykonywania poleceń i obowiązkowego odrębnego agenta w MVP. Opcjonalny Collector SDK osadzony w aplikacji, z jawnie włączoną telemetrią wychodzącą, nie jest agentem zdalnego zarządzania. Żadne połączenie z infrastrukturą prawdziwego klienta bez wyraźnej autoryzacji.
 - Nie zapisuj sekretów ani danych produkcyjnych w repo, fixture, screenshotach, logach lub promptach. Używaj bezpiecznych syntetycznych danych. Nie dodawaj podatnych zależności do produkcji na potrzeby demo.
 - Pisz testy jednostkowe i negatywne razem z kodem. Testuj integrację z bazą, izolację i zachowanie przy błędach. Nie wyłączaj kontroli bezpieczeństwa w celu uzyskania pozytywnego wyniku lokalnych testów.
 - UI: spójna nawigacja, dostępność, tekstowe statusy, kontekst podatności i czas obserwacji, brak zduplikowanych procesów.
@@ -48,3 +48,7 @@ Przeczytaj README, dokumenty `docs/02_MVP_SCOPE.md`, `03_FUNCTIONAL_REQUIREMENTS
 ## Definition of Done
 
 Kryteria akceptacji spełnione, testy uruchomione, brak nowych blokujących błędów, przegląd kodu i bezpieczeństwa, aktualna dokumentacja i kontrakty, migracje sprawdzone (jeśli dotyczy), brak sekretów i danych klientów. Zmiana ma dowód w PR. Jeśli test nie mógł zostać wykonany, jawnie opisz ograniczenie i nie zamykaj zadania wymagającego tego testu.
+
+## Post-Release Intelligence (ADR-021–025)
+
+Zachowaj wszystkie dotychczasowe P0, w tym planer. Stosuj docs/15, FR-025–029, FR-076–079 i PSCP-045–049, 056–058, 076–079. Self-hosted jest pierwszym modelem produktu; SaaS odroczony, bez nowych płatnych usług. Role oznaczają odpowiedzialność i uprawnienia, nie wymagane stanowiska. Marketing może inspirować się strategią komunikacji i budowania społeczności OpenBot, nie kopiować jego layoutu, materiałów, kodu ani copy. Nie publikuj niezatwierdzonych cen, warunków Community, twierdzeń o zgodności CRA ani fikcyjnych funkcji. Zachowaj izolację, jawne unknown i rygor dowodowy.

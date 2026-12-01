@@ -2,7 +2,7 @@
 
 **Dokumentacja MVP v0.7 | status: projekt do zatwierdzenia | 2026-11-28**
 
-**Aftory** to zatwierdzona nazwa produktu. Jest to platforma Product Security Operations dla producentów oprogramowania biznesowego. Łączy informacje o wydaniach, podatnościach, instalacjach klientów i dowodach ich aktualnego stanu. Nie zastępuje skanerów, CI/CD, CRM, ITSM ani mechanizmów dystrybucji.
+**Aftory** to zatwierdzona nazwa produktu. Jest to platforma Post-Release Intelligence dla producentów oprogramowania biznesowego, z Product Security Operations jako kluczowym zastosowaniem. Łączy informacje o wydaniach, podatnościach, instalacjach klientów i dowodach ich aktualnego stanu. Nie zastępuje skanerów, CI/CD, CRM, ITSM ani mechanizmów dystrybucji.
 
 > Security doesn’t end at release.
 
@@ -34,6 +34,7 @@ W tym repozytorium słowo „chroniony” zawsze dotyczy wskazanej podatności, 
 | [TO_DO_TASKS.md](TO_DO_TASKS.md) | Backlog implementacyjny i kolejność realizacji |
 | [DONE_TASKS.md](DONE_TASKS.md) | Rejestr zakończonych prac |
 | [AGENTS.md](AGENTS.md) | Reguły pracy w repozytorium, także dla agentów AI |
+| [Post-Release Intelligence](docs/15_POST_RELEASE_INTELLIGENCE.md) | Collector SDK, ciągła kontrola instalacji, self-hosted, CRA i go-to-market |
 | [Zasady licencjonowania](docs/14_LICENSING.md) | Model komercyjny, dystrybucja, obowiązki i wyjątki PolyForm |
 | [LICENSE.md](LICENSE.md) | Oficjalny tekst PolyForm Noncommercial 1.0.0 |
 | [NOTICE.md](NOTICE.md) | Informacje o prawach i noty do uzupełnienia przed publikacją |
@@ -42,7 +43,7 @@ W tym repozytorium słowo „chroniony” zawsze dotyczy wskazanej podatności, 
 
 **Local-first, bez CI/CD projektu na początkowym etapie.** GitHub służy do wersjonowania, branchy, PR i przeglądu kodu. Nie tworzymy workflow GitHub Actions, runnerów, automatycznych buildów ani deploymentów; nie konfigurujemy płatnych usług CI/CD. Build, testy, lint, SCA, skan sekretów i SBOM uruchamiamy lokalnie według powtarzalnej instrukcji/skryptów. Automatyzacja repozytorium wymaga późniejszej, wyraźnej decyzji właściciela i uzgodnienia kosztów. Nie dotyczy to funkcji produktu służących do integracji z istniejącym CI/CD klientów (w tym Azure DevOps).
 
-**Licencjonowanie:** Aftory jest produktem source-available na licencji [PolyForm Noncommercial License 1.0.0](LICENSE.md) (`PolyForm-Noncommercial-1.0.0`). Bezpłatne są zastosowania dozwolone przez PolyForm, w tym niekomercyjne i użycie przez organizacje wskazane w klauzuli Noncommercial Organizations. Użytek komercyjny nieobjęty tą licencją (np. typowy użytek wewnętrzny przedsiębiorstwa, JDG, B2B i usługi na rzecz klientów) wymaga odrębnej odpłatnej licencji, również przy self-hostingu. Bezpłatna licencja nie obejmuje kosztów hostingu, infrastruktury ani umownego wsparcia. Nie jest to licencja open source. Szczegóły modelu i obowiązki dystrybucyjne: [zasady licencjonowania](docs/14_LICENSING.md). Cennik i warunki handlowe ustalimy osobno; brak automatycznego billing/licencjonowania w MVP.
+**Licencjonowanie:** Aftory jest produktem source-available na licencji [PolyForm Noncommercial License 1.0.0](LICENSE.md) (`PolyForm-Noncommercial-1.0.0`). Bezpłatne są zastosowania dozwolone przez PolyForm, w tym niekomercyjne i użycie przez organizacje wskazane w klauzuli Noncommercial Organizations. Użytek komercyjny nieobjęty tą licencją (np. typowy użytek wewnętrzny przedsiębiorstwa, JDG, B2B i usługi na rzecz klientów) wymaga odrębnego uprawnienia komercyjnego: odpłatnej umowy lub wyraźnie udzielonej bezpłatnej licencji Community. Projekt Community nie przyznaje jeszcze nowych praw; zasada dotyczy także self-hostingu. Bezpłatna licencja nie obejmuje kosztów hostingu, infrastruktury ani umownego wsparcia. Nie jest to licencja open source. Szczegóły modelu i obowiązki dystrybucyjne: [zasady licencjonowania](docs/14_LICENSING.md). Cennik i warunki handlowe ustalimy osobno; brak automatycznego billing/licencjonowania w MVP.
 
 ## Punkt wyjścia
 
@@ -59,3 +60,7 @@ Dotychczasowy PoC to lokalny HTML z syntetycznym rejestrem 20 instalacji, 23 wę
 ## Status repozytorium
 
 Ten pakiet zawiera wyłącznie dokumentację projektową. Kod, pipeline'y, infrastruktura i testy MVP nie zostały dostarczone. Wymagania oznaczone jako MUST należą do proponowanego MVP pilotażowego, a nie do już zrealizowanych funkcji. Nazwa Aftory jest zaakceptowana; dostępność prawna nazwy wymaga weryfikacji. Znak Aftermark, paleta oraz sylwetka Afi Peak są zaakceptowane. OpenBot jest wyłącznie referencją jakości wykonania, nie wzorcem layoutu. Aftory wymaga niezależnego projektu strony i platformy zgodnie z docs/10–13 i ADR-020. Poprzednie prototypy strony wycofano z roli referencji; nie tworzymy kolejnych samodzielnych prototypów `aftory-home.html`. Stos technologiczny, pozostałe szczegóły UI i cele ilościowe pozostają propozycjami do zatwierdzenia. Projekt docelowej strony nie jest jeszcze zatwierdzony. Pakiet zachowuje studio maskotki i assety; nie zawiera odrzuconego prototypu strony.
+
+## Kierunek 2026-12-01 (PSCP-079)
+
+Self-hosted-first, SaaS-ready: najpierw powtarzalny produkt do samodzielnego wdrożenia, następnie ewentualny SaaS na podstawie odrębnej decyzji. Zachowujemy wszystkie P0, w tym Evidence Gap Planner, i rozszerzamy je o opcjonalny Aftory Collector SDK dla .NET oraz bieżące monitorowanie floty: wersje, wsparcie/EOL, zaległe aktualizacje, niespójności węzłów i raporty. CRA jest kierunkiem rozwoju, nie deklaracją zgodności. Planowany Aftory Community: ograniczony bezpłatny użytek komercyjny na odrębnych warunkach, bez zmian PolyForm. Zob. ADR-021–025 i docs/15. To decyzje i zadania, nie funkcje już dostępne.

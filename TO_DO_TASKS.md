@@ -54,7 +54,17 @@ Status: proponowany backlog v0.7. Wszystkie zadania niżej są otwarte. P0 = MUS
 | PSCP-041 | P0 | Referencyjny kontrakt zdarzeń CI/CD (Azure DevOps) i lokalny emitter | 002,010,011,021 | FR-072; manifest/SBOM/deployment jako odrębne wejścia; test lokalny; rzeczywisty zewnętrzny pipeline tylko po autoryzacji i bez nieuzgodnionych kosztów |
 | PSCP-042 | P0 | Pomiar runtime Windows/.NET bez stałego agenta | 002,020–023 | FR-073; realny pomiar procesu, hash i test braku restartu |
 | PSCP-043 | P0 | Status integracji, retry, kwarantanna, bezpieczny onboarding | 006,040–042 | FR-074; test awarii źródła, T-SEC-06/08 |
-| PSCP-044 | P0 | E2E całego workflow na labie | 035,043 | T-INT-01; scenariusze aktualizacji, częściowego wdrożenia i rollbacku |
+| PSCP-044 | P0 | E2E całego workflow na labie | 035,043,045,049 | T-INT-01; scenariusze aktualizacji, częściowego wdrożenia i rollbacku |
+
+## M4b — Collector i Continuous Fleet Intelligence
+
+| ID | P | Zadanie | Zależności | AC / wymagania |
+|---|---|---|---|---|
+| PSCP-045 | P0 | Aftory Collector SDK: kontrakt, tożsamość, opt-in, pakiet .NET | 004,020–022,042 | FR-076–079; T-SDK-01–03; lab IIS/worker, bez obowiązkowego agenta i zdalnych poleceń |
+| PSCP-046 | P0 | Release lifecycle: support/EOL, kanały, target, terminy, rewizje | 010,015 | FR-025/027; T-FLEET-01 |
+| PSCP-047 | P0 | Ciągła ocena wersji, świeżości i rozbieżności węzłów | 023,024,045,046 | FR-026/028; T-FLEET-02/03; mixed rollout, rollback, unknown |
+| PSCP-048 | P0 | Fleet dashboard, adopcja wydań, zaległości i drill-down | 025,047 | FR-025–028; rozdzielenie polityki aktualizacji i CVE, pełny zakres |
+| PSCP-049 | P0 | Raporty cykliczne, snapshoty, harmonogram, eksport | 035,047,048 | FR-029; T-FLEET-03; zakres, czas, unknown, historia, izolacja |
 
 ## M5 — wydanie pilotażowe i walidacja
 
@@ -62,10 +72,14 @@ Status: proponowany backlog v0.7. Wszystkie zadania niżej są otwarte. P0 = MUS
 |---|---|---|---|---|
 | PSCP-050 | P0 | Threat model, testy izolacji, importów i sesji | 044 | T-SEC-01–08; brak krytycznych luk; przegląd wszystkich ścieżek |
 | PSCP-051 | P0 | Testy skali, monitoring, retencja, backup/restore | 044 | T-NFR-01–03; rzeczywiste pomiary i runbook |
-| PSCP-052 | P0 | Zamknięte środowisko pilota, instrukcje i onboarding | 050,051,001 | Bramka techniczna G3; zgody, procedury danych, demo i test smoke; ręczna weryfikacja uprawnienia licencyjnego dla pilota biznesowego |
+| PSCP-052 | P0 | Zamknięte środowisko pilota, instrukcje i onboarding | 050,051,001,056 | Bramka techniczna G3; zgody, procedury danych, demo i test smoke; ręczna weryfikacja uprawnienia licencyjnego dla pilota biznesowego |
 | PSCP-053 | P0 | Wywiady problemowe i rekrutacja (R&D, równolegle) | 001 | Zapis wyników G1/G2, bez fikcyjnych kontaktów, decyzja GO/PIVOT/STOP |
 | PSCP-054 | P0 | Porównanie konkurencji i benchmark na tym samym scenariuszu | 002,053 (porównanie można rozpocząć wcześniej); 044 dla PSCP | Wyniki G4, dowody wersji konkurenta i czas/rygor pomiaru |
 | PSCP-055 | P0 | Pilotaże i decyzja o komercjalizacji | 052–054 | G5, pomiar wartości, feedback, decyzja o dalszej inwestycji; nie oznaczać GO przy braku danych |
+
+| PSCP-056 | P0 | Produkcyjna dystrybucja self-hosted (Compose, konfiguracja, backup, aktualizacja) | 044,050,051 | T-HOST-01; bez obowiązkowej usługi cloud, powtarzalny onboarding, runbook, rollback/migracje |
+| PSCP-057 | P0 | CRA: analiza zakresu i mapa wymagań, dowodów, luk i odpowiedzialności | 001; równolegle | Oficjalne źródła, ocena prawna także samego Aftory, roadmapa do 11.12.2027, brak deklaracji certyfikacji |
+| PSCP-058 | P0 | Model Community i umowy komercyjne, prawa SDK, warunki dystrybucji | 001,057 | docs/14, ADR-024; oddzielna licencja/zgoda, limit i definicje, prawny review, bez modyfikacji PolyForm i bez billing |
 
 ## P1 — po pełnym pionowym przepływie i decyzji
 
@@ -89,8 +103,19 @@ Status: proponowany backlog v0.7. Wszystkie zadania niżej są otwarte. P0 = MUS
 
 Dawne prototypy landing page zostały wycofane jako wzorce; nie tworzyć kolejnych. Studio maskotki jest jedynie demonstratorem assetów. Żadne z powyższych zadań nie jest ukończone. Nie tworzyć workflow CI/CD, GitHub Pages ani płatnych usług.
 
+## Strategia i dokumentacja (odrębny strumień)
+
+| ID | P | Zadanie | Zależności | AC |
+|---|---|---|---|---|
+| PSCP-076 | P1 | Community-led/product-led marketing i aktualizacja copy PL/EN | 072,074,058 | docs/10/12/15; własne demo, changelog, treści techniczne, social Afi, transparentne statusy, bez kopiowania OpenBot ani obietnic niegotowych funkcji |
+| PSCP-077 | P1 | Benchmark TCO, konwersji Community i codziennej wartości | 053,054,058 | Rzeczywiste koszty, porównywalne zakresy ofert, częstotliwość użytkowania, brak niepotwierdzonych twierdzeń cenowych |
+| PSCP-078 | P1 | Roadmapa funkcji wspierających CRA do 11.12.2027 | 057,044 | Priorytety według zweryfikowanej mapy luk, testy, raportowanie i ślad dowodowy; bez deklaracji zgodności |
+| PSCP-079 | P0 | Uzgodnić i zrewidować dokumentację kierunku Post-Release Intelligence | 001 (decyzje właściciela; dokumentacja równolegle) | ADR-021–025, docs/15, aktualizacja FR i backlogu; PR i akceptacja właściciela; nie oznaczać implementacji jako wykonanej |
+
 ## P2 — kierunki dalsze (nie są zadaniami implementacyjnymi MVP)
 
 **Odroczone CI/CD repozytorium:** GitHub Actions, automatyczny build/test/release/deploy, runnerzy, wymagane status checks. Brak aktywnego zadania implementacyjnego; powrót wyłącznie po decyzji właściciela i zatwierdzeniu budżetu (ADR-013).
 
 Security Time Machine z pełną rekonstrukcją historycznej wiedzy; privacy-preserving evidence exchange; rozszerzony coverage intelligence; solver z ryzykiem i prawdopodobieństwem sukcesu; portal klienta i federacja; automatyzacja wysyłki po autoryzacji; billing; szerszy ekosystem integracji; dodatkowe technologie runtime. Każdy kierunek wymaga odrębnej decyzji produktowej, specyfikacji, testów i ID przed realizacją.
+
+SaaS jest odroczony do odrębnej decyzji właściciela po stabilizacji self-hosted, walidacji kosztów, bezpieczeństwa i popytu. Nie uruchamiać hostingu ani CI/CD w ramach tej rewizji.

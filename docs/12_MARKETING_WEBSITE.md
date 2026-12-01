@@ -27,7 +27,7 @@ Poniższa tabela określa pytania, na które witryna powinna odpowiadać. Nie na
 | Zobaczenie działania | Wiarygodna demonstracja scenariusza produktowego, np. ekspozycja na podatność, weryfikacja runtime, rollback lub Evidence Gap Planner. Forma dowolna; wyłącznie prawdziwe zrzuty albo jawnie oznaczone dane demonstracyjne. |
 | Dopasowanie do środowiska | Integracje i agent-optional zgodnie z zakresem MVP; jasno odróżnić planowane funkcje od dostępnych. |
 | Zastosowanie zespołowe | Wartość dla ról DevOps, Security, Support i Management, bez narzucania diagramu lub osobnych kart. |
-| Koszty i warunki użycia | PolyForm Noncommercial 1.0.0, odpłatna odrębna licencja komercyjna poza zakresem PolyForm, brak niezatwierdzonych cen. Zob. [14_LICENSING.md](14_LICENSING.md). |
+| Koszty i warunki użycia | PolyForm Noncommercial 1.0.0, osobne uprawnienia Community/komercyjne poza zakresem PolyForm (Community po zatwierdzeniu warunków), brak niezatwierdzonych cen. Zob. [14_LICENSING.md](14_LICENSING.md). |
 | Rozwianie wątpliwości | Czy to skaner, czy wymagany jest agent, co oznacza dowód, czy produkt gwarantuje CRA, aktualny etap rozwoju. Można użyć FAQ lub innej czytelnej formy. |
 | Następny krok | Wyłącznie realne, dostępne i zatwierdzone działania. Przed publikacją potwierdzić kanał kontaktu, dokumentację, repozytorium i dostępność produktu. |
 
@@ -53,3 +53,7 @@ Zespół projektowy sam ustala architekturę informacji, kompozycję i sposób p
 ## 6. Zakres realizacji
 
 Niniejszy dokument jest specyfikacją, nie makietą. Dalsze prace dopiero w uzgodnionym strumieniu implementacji strony (PSCP-072); nie wytwarzać kolejnych jednoplikowych prototypów landing page. Zachować brak CI/CD repozytorium, brak nieuzgodnionych kosztów, zewnętrznych usług i śledzenia. Nie symulować zaawansowanych efektów lub nieistniejącej funkcjonalności dla wrażenia kompletności. Ograniczenia techniczne ujawniać, a problematyczne elementy uprościć lub odroczyć. Nie rozszerza to zakresu technicznego MVP.
+
+## 7. Brief przyszłej aktualizacji treści (PSCP-076)
+
+Po akceptacji PR #3 i warunków licencji zaktualizować copy PL/EN: Post-Release Intelligence, Fleet/Release/Security/Evidence, self-hosted-first, optional Collector SDK i Community. Funkcje planowane oznaczać jako planowane; bez obietnic CRA compliance. Marketing inspirowany podejściem OpenBot: product-led, transparentny rozwój, techniczne demo, Afi, dokumentacja, changelog i edukacja. Oryginalny design oraz ADR-020 pozostają. Ta rewizja dokumentacji nie zmienia kodu, layoutu ani aktywnego PR #3.
