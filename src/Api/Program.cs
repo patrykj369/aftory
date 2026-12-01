@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
+using Aftory.Api.Auth;
+using Aftory.Api.Commands;
 using Aftory.Api.Endpoints;
 using Aftory.Api.Http;
 using Aftory.Infrastructure;
 using Aftory.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.HttpOverrides;
 
 if (args.Length > 0 && args[0] == "healthcheck")
 {
@@ -22,6 +25,7 @@ builder.Logging.AddJsonConsole(options =>
 });
 
 builder.Services.AddAftoryInfrastructure(builder.Configuration);
+builder.Services.AddAftoryAuthentication(builder.Configuration);
 builder.Services.AddProblemDetails(options =>
     options.CustomizeProblemDetails = ctx => ctx.ProblemDetails.Extensions["correlationId"] = ctx.HttpContext.TraceIdentifier);
 builder.Services.AddOpenApi("v1");
@@ -35,10 +39,28 @@ if (args.Length > 0 && args[0] == "migrate")
     return await DatabaseMigrator.MigrateAsync(app.Services);
 }
 
+if (args.Length > 0 && args[0] == "create-tenant")
+{
+    return await CreateTenantCommand.RunAsync(app.Services, args, Console.Out);
+}
+
+// Behind the bundled nginx (Compose) the scheme and client address come from the proxy, so the
+// OIDC redirect URI is built with the public origin. Only enabled where a proxy is guaranteed.
+if (app.Configuration.GetValue<bool>("Aftory:TrustForwardedHeaders"))
+{
+    var forwarded = new ForwardedHeadersOptions { ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto };
+    forwarded.KnownIPNetworks.Clear();
+    forwarded.KnownProxies.Clear();
+    app.UseForwardedHeaders(forwarded);
+}
+
 app.UseMiddleware<CorrelationIdMiddleware>();
 app.UseMiddleware<SecurityHeadersMiddleware>();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+app.UseAuthentication();
+app.UseMiddleware<CsrfMiddleware>();
+app.UseAuthorization();
 
 // Liveness never touches dependencies; readiness requires the database.
 app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });
@@ -51,6 +73,8 @@ if (app.Environment.IsDevelopment())
 }
 
 app.MapSystemEndpoints();
+app.MapAuthEndpoints();
+app.MapMembershipEndpoints();
 
 await app.RunAsync();
 return 0;

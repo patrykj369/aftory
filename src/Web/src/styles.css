@@ -387,3 +387,241 @@ p {
     animation: none !important;
   }
 }
+
+/* Identity (PSCP-005) */
+.h2 {
+  font-size: 15px;
+}
+.topbar__group {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.tenant-name {
+  font-weight: 600;
+}
+.tenant-select select,
+.field input {
+  font: inherit;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  padding: 6px 10px;
+  min-width: 0;
+}
+.user {
+  color: var(--muted);
+  font-size: 13px;
+  max-width: 24ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.button-primary {
+  font: inherit;
+  font-weight: 600;
+  padding: 8px 16px;
+  border-radius: 10px;
+  border: 0;
+  background: var(--accent-fill);
+  color: var(--on-accent);
+  cursor: pointer;
+}
+.button-primary:hover {
+  background: var(--accent-fill-hi);
+}
+.button-quiet,
+.button-danger {
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 5px 10px;
+  border-radius: var(--radius-s);
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.button-quiet:hover {
+  color: var(--text);
+  background: var(--elevated);
+}
+.button-danger {
+  border-color: var(--text);
+  color: var(--text);
+}
+button:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+.notice {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius-s);
+  background: var(--bg-deep);
+}
+
+/* Gate: sign-in and invitation pages */
+.gate {
+  min-height: 100vh;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  padding: 20px 32px;
+  background: radial-gradient(60rem 30rem at 50% -10%, var(--elevated), transparent 70%), var(--bg);
+}
+.gate__top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.gate__card {
+  align-self: center;
+  justify-self: center;
+  width: min(440px, 100%);
+  display: grid;
+  gap: 16px;
+  justify-items: start;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-m);
+  padding: 28px;
+}
+.gate__afi {
+  width: 64px;
+}
+.boot {
+  padding: 32px;
+  color: var(--muted);
+}
+
+/* Members */
+.table-wrap {
+  overflow-x: auto;
+}
+.table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.table th {
+  text-align: left;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  padding: 0 12px 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+.table td {
+  padding: 10px 12px 10px 0;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+.table tr:last-child td {
+  border-bottom: 0;
+}
+.table tr.is-muted td {
+  color: var(--unknown);
+}
+.cell-actions {
+  white-space: nowrap;
+  text-align: right;
+}
+.cell-actions button + button {
+  margin-left: 6px;
+}
+.tag {
+  margin-left: 8px;
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.form {
+  display: grid;
+  gap: 16px;
+}
+.roles {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+.roles legend {
+  font-size: 12px;
+  color: var(--muted);
+  margin-bottom: 6px;
+  padding: 0;
+}
+.check {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  cursor: pointer;
+}
+.check input {
+  accent-color: var(--accent-fill);
+}
+.form-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 140px;
+  gap: 12px;
+}
+.field {
+  display: grid;
+  gap: 4px;
+}
+.field span {
+  font-size: 12px;
+  color: var(--muted);
+}
+.issued {
+  display: grid;
+  gap: 8px;
+  padding: 14px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-s);
+  background: var(--bg-deep);
+}
+.issued__row {
+  display: flex;
+  gap: 8px;
+}
+.issued__row input {
+  flex: 1;
+  min-width: 0;
+  font: 13px var(--mono);
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  padding: 6px 10px;
+}
+.plain-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+}
+
+@media (max-width: 760px) {
+  .topbar {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .gate {
+    padding: 16px;
+  }
+  .form-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .issued__row {
+    flex-direction: column;
+  }
+}

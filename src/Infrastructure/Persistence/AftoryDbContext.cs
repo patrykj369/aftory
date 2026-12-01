@@ -1,21 +1,56 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
+using System.Linq.Expressions;
+using Aftory.Domain.Identity;
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 namespace Aftory.Infrastructure.Persistence;
 
 /// <summary>
-/// Single PostgreSQL database for the modular monolith (ADR-006). Each module will own its
-/// tables inside the "aftory" schema; tenant-scoped entities arrive with PSCP-005.
+/// Single PostgreSQL database for the modular monolith (ADR-006). Each module owns its tables
+/// inside the "aftory" schema.
 /// </summary>
-public sealed class AftoryDbContext(DbContextOptions<AftoryDbContext> options) : DbContext(options)
+/// <remarks>
+/// Every <see cref="ITenantOwned"/> entity gets a global query filter on the current tenant
+/// scope. Without a scope the filter matches nothing, so a forgotten tenant check fails closed
+/// instead of returning another tenant's rows (T-SEC-01). The few deliberate cross-tenant reads
+/// (resolving a user's own memberships) call <c>IgnoreQueryFilters()</c> explicitly.
+/// </remarks>
+public sealed class AftoryDbContext(DbContextOptions<AftoryDbContext> options, ITenantScope? tenantScope = null)
+    : DbContext(options), IDataProtectionKeyContext
 {
     public const string Schema = "aftory";
+
+    public DbSet<Tenant> Tenants => Set<Tenant>();
+    public DbSet<User> Users => Set<User>();
+    public DbSet<Membership> Memberships => Set<Membership>();
+    public DbSet<Invitation> Invitations => Set<Invitation>();
+
+    /// <summary>
+    /// ASP.NET Core data-protection keys (they encrypt session cookies). Kept in the database so
+    /// sessions survive an API restart and every API instance can read them.
+    /// </summary>
+    public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
+
+    /// <summary>Read by the query filters on every query; EF parameterises it per execution.</summary>
+    internal Guid CurrentTenantId => tenantScope?.TenantId ?? Guid.Empty;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
         modelBuilder.HasDefaultSchema(Schema);
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(AftoryDbContext).Assembly);
+
+        foreach (var entity in modelBuilder.Model.GetEntityTypes().Where(e => typeof(ITenantOwned).IsAssignableFrom(e.ClrType)))
+        {
+            var parameter = Expression.Parameter(entity.ClrType, "e");
+            var body = Expression.Equal(
+                Expression.Property(parameter, nameof(ITenantOwned.TenantId)),
+                Expression.Property(Expression.Constant(this), nameof(CurrentTenantId)));
+            modelBuilder.Entity(entity.ClrType).HasQueryFilter(Expression.Lambda(body, parameter));
+        }
+
         base.OnModelCreating(modelBuilder);
     }
 }

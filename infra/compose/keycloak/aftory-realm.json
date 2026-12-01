@@ -1,0 +1,70 @@
+{
+  "realm": "aftory",
+  "displayName": "Aftory (local development)",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": false,
+  "bruteForceProtected": true,
+  "accessTokenLifespan": 300,
+  "ssoSessionIdleTimeout": 28800,
+  "ssoSessionMaxLifespan": 43200,
+  "clients": [
+    {
+      "clientId": "aftory-web",
+      "name": "Aftory web (BFF)",
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${AFTORY_OIDC_CLIENT_SECRET}",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "frontchannelLogout": false,
+      "fullScopeAllowed": false,
+      "redirectUris": [
+        "http://localhost:${AFTORY_HTTP_PORT:8080}/api/v1/auth/callback",
+        "http://localhost:5173/api/v1/auth/callback"
+      ],
+      "webOrigins": [],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:${AFTORY_HTTP_PORT:8080}/##http://localhost:5173/"
+      },
+      "defaultClientScopes": ["openid", "profile", "email", "basic"],
+      "optionalClientScopes": []
+    }
+  ],
+  "users": [
+    {
+      "username": "alice",
+      "email": "alice@example.test",
+      "emailVerified": true,
+      "firstName": "Alice",
+      "lastName": "Admin",
+      "enabled": true,
+      "credentials": [{ "type": "password", "value": "${AFTORY_DEV_USER_PASSWORD}", "temporary": false }]
+    },
+    {
+      "username": "sam",
+      "email": "sam@example.test",
+      "emailVerified": true,
+      "firstName": "Sam",
+      "lastName": "Security",
+      "enabled": true,
+      "credentials": [{ "type": "password", "value": "${AFTORY_DEV_USER_PASSWORD}", "temporary": false }]
+    },
+    {
+      "username": "olga",
+      "email": "olga@example.test",
+      "emailVerified": true,
+      "firstName": "Olga",
+      "lastName": "Operator",
+      "enabled": true,
+      "credentials": [{ "type": "password", "value": "${AFTORY_DEV_USER_PASSWORD}", "temporary": false }]
+    }
+  ]
+}

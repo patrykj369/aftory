@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
+using Aftory.Domain.Identity;
 using Aftory.Domain.Time;
+using Aftory.Infrastructure.Identity;
 using Aftory.Infrastructure.Persistence;
 using Aftory.Infrastructure.Time;
 using Microsoft.EntityFrameworkCore;
@@ -14,7 +16,7 @@ public static class DependencyInjection
     public const string ConnectionStringName = "Aftory";
 
     /// <summary>
-    /// Registers the database and clock. Fails fast when the connection string is missing:
+    /// Registers the database, tenant scope, identity services and clock. Fails fast when the connection string is missing:
     /// there is deliberately no default with credentials in appsettings (no secrets in the repo).
     /// </summary>
     public static IServiceCollection AddAftoryInfrastructure(this IServiceCollection services, IConfiguration configuration)
@@ -29,6 +31,10 @@ public static class DependencyInjection
 
         services.AddDbContext<AftoryDbContext>(options => options.UseNpgsql(connectionString, npgsql =>
             npgsql.MigrationsHistoryTable("__ef_migrations_history", AftoryDbContext.Schema)));
+
+        services.AddScoped<TenantScope>();
+        services.AddScoped<ITenantScope>(sp => sp.GetRequiredService<TenantScope>());
+        services.AddScoped<IdentityService>();
 
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<IClock, SystemClock>();

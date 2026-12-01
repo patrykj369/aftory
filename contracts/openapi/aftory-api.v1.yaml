@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Aftory API
-  version: 1.0.0-draft.1
+  version: 1.0.0-draft.2
   summary: Versioned HTTP contract of the Aftory platform (PSCP-004).
   description: |
     Contract-first description of the MVP API (docs/06 §3). `x-aftory-status` says whether an
@@ -11,6 +11,10 @@ info:
 
     - The tenant comes from the authenticated session or integration credential, never from the
       request. A resource of another tenant answers 404, exactly like a missing one (FR-001).
+      A user with several memberships selects one of their own tenants with `X-Aftory-Tenant`;
+      any other value answers 404. Membership and roles are re-read on every request.
+    - Every state-changing request made with the session cookie carries `X-CSRF-TOKEN` from
+      `GET /auth/csrf`; without it the answer is 403.
     - Errors are RFC 9457 problem details with a `correlationId`.
     - Lists are paginated with an opaque cursor, sorted predictably, and return the total count.
     - Imports follow upload/preview → commit → job status. Writes that change an approved record
@@ -29,6 +33,8 @@ security:
 
 tags:
   - name: System
+  - name: Auth
+  - name: Identity
   - name: Products
   - name: Installed base
   - name: Findings and assessments
@@ -58,6 +64,245 @@ paths:
                   product: { type: string }
                   version: { type: string }
                   apiVersion: { const: v1 }
+
+  /auth/login:
+    get:
+      tags: [Auth]
+      operationId: login
+      summary: Starts the OIDC authorization code flow with PKCE (browser navigation, not XHR).
+      security: []
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-005
+      parameters:
+        - name: returnUrl
+          in: query
+          description: Local path to return to after login. Anything else is replaced with `/`.
+          schema: { type: string, maxLength: 2000 }
+      responses:
+        '302': { description: Redirect to the identity provider }
+        '503': { $ref: '#/components/responses/Problem' }
+
+  /auth/logout:
+    post:
+      tags: [Auth]
+      operationId: logout
+      summary: Ends the Aftory session. The SPA then navigates to `endSessionUrl` to end the provider session.
+      security: []
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-005
+      responses:
+        '200':
+          description: Session ended
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [endSessionUrl]
+                properties:
+                  endSessionUrl: { type: [string, 'null'] }
+
+  /auth/csrf:
+    get:
+      tags: [Auth]
+      operationId: getCsrfToken
+      summary: CSRF token bound to the current session, to send as `X-CSRF-TOKEN` on writes.
+      security: []
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-005
+      responses:
+        '200':
+          description: Token
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [token]
+                properties:
+                  token: { type: string }
+
+  /me:
+    get:
+      tags: [Identity]
+      operationId: getMe
+      summary: The signed-in user and their active memberships. Not tenant-scoped.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-005
+      responses:
+        '200':
+          description: Current user
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [user, memberships]
+                properties:
+                  user:
+                    type: object
+                    required: [id]
+                    properties:
+                      id: { $ref: '#/components/schemas/Id' }
+                      displayName: { type: [string, 'null'] }
+                      email: { type: [string, 'null'] }
+                  memberships:
+                    type: array
+                    items: { $ref: '#/components/schemas/TenantMembership' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /invitations/accept:
+    post:
+      tags: [Identity]
+      operationId: acceptInvitation
+      summary: Joins the tenant of a single-use invitation. Unknown, used and expired tokens give the same 400.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-005
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [token]
+              properties:
+                token: { type: string, minLength: 43, maxLength: 43 }
+      responses:
+        '200':
+          description: Membership created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TenantMembership' }
+        '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /tenant/members:
+    get:
+      tags: [Identity]
+      operationId: listMembers
+      summary: Members of the current tenant, including revoked ones. Administrator or security manager.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-005
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Members
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/Member' } }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /tenant/members/{userId}/roles:
+    parameters:
+      - $ref: '#/components/parameters/UserId'
+      - $ref: '#/components/parameters/Tenant'
+    put:
+      tags: [Identity]
+      operationId: changeMemberRoles
+      summary: Replaces a member's roles. Administrator. The last administrator cannot be demoted (409).
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-005
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [roles]
+              properties:
+                roles: { $ref: '#/components/schemas/RoleList' }
+      responses:
+        '200':
+          description: Updated member
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Member' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /tenant/members/{userId}/revoke:
+    parameters:
+      - $ref: '#/components/parameters/UserId'
+      - $ref: '#/components/parameters/Tenant'
+    post:
+      tags: [Identity]
+      operationId: revokeMembership
+      summary: Revokes a membership; it takes effect on the member's next request. The record is kept. Administrator.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-005
+      responses:
+        '200':
+          description: Revoked member
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Member' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /tenant/invitations:
+    parameters:
+      - $ref: '#/components/parameters/Tenant'
+    get:
+      tags: [Identity]
+      operationId: listInvitations
+      summary: Pending, unexpired invitations (without tokens). Administrator or security manager.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-005
+      responses:
+        '200':
+          description: Invitations
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, roles, createdAt, expiresAt]
+                      properties:
+                        id: { $ref: '#/components/schemas/Id' }
+                        roles: { $ref: '#/components/schemas/RoleList' }
+                        note: { type: [string, 'null'] }
+                        createdAt: { type: string, format: date-time }
+                        expiresAt: { type: string, format: date-time }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Identity]
+      operationId: createInvitation
+      summary: Issues a single-use invitation. The token is in this response only; Aftory stores its SHA-256. Administrator.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-005
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [roles]
+              properties:
+                roles: { $ref: '#/components/schemas/RoleList' }
+                note: { type: string, maxLength: 200 }
+                expiresInDays: { type: integer, minimum: 1, maximum: 30, default: 7 }
+      responses:
+        '201':
+          description: Invitation issued
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, token, roles, expiresAt]
+                properties:
+                  id: { $ref: '#/components/schemas/Id' }
+                  token: { type: string }
+                  roles: { $ref: '#/components/schemas/RoleList' }
+                  expiresAt: { type: string, format: date-time }
+        default: { $ref: '#/components/responses/Problem' }
 
   /products:
     get:
@@ -626,6 +871,16 @@ components:
       description: Per-source credential scoped to one tenant and its allowed nodes and kinds (FR-040, PSCP-020). Not usable for the UI.
 
   parameters:
+    Tenant:
+      name: X-Aftory-Tenant
+      in: header
+      description: Selects one of the caller's own tenants. Required only with several memberships.
+      schema: { $ref: '#/components/schemas/Id' }
+    UserId:
+      name: userId
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/Id' }
     Cursor:
       name: cursor
       in: query
@@ -689,6 +944,38 @@ components:
       type: string
       format: uuid
       description: Server-generated identifier. Never meaningful across tenants.
+
+    Role:
+      type: string
+      enum: [administrator, security-manager, operator, viewer]
+      description: Additive tenant roles (docs/07 §1). Administrator does not imply security-manager.
+
+    RoleList:
+      type: array
+      minItems: 1
+      uniqueItems: true
+      items: { $ref: '#/components/schemas/Role' }
+
+    TenantMembership:
+      type: object
+      required: [tenantId, slug, name, roles]
+      properties:
+        tenantId: { $ref: '#/components/schemas/Id' }
+        slug: { type: string }
+        name: { type: string }
+        roles: { $ref: '#/components/schemas/RoleList' }
+
+    Member:
+      type: object
+      required: [userId, roles, status, joinedAt]
+      properties:
+        userId: { $ref: '#/components/schemas/Id' }
+        displayName: { type: [string, 'null'] }
+        email: { type: [string, 'null'] }
+        roles: { $ref: '#/components/schemas/RoleList' }
+        status: { enum: [active, revoked] }
+        joinedAt: { type: string, format: date-time }
+        revokedAt: { type: [string, 'null'], format: date-time }
 
     Problem:
       type: object

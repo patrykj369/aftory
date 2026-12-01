@@ -3,12 +3,24 @@
 #   copy infra/compose/.env.example to infra/compose/.env and set your own password, then
 #   docker compose -f infra/compose/compose.yaml up --build -d
 # UI: http://localhost:8080
+# With the local identity provider (Keycloak, ADR-002/docs/16), add the "oidc" profile:
+#   docker compose -f infra/compose/compose.yaml --profile oidc up --build -d
 name: aftory
 
 x-dotnet-env: &dotnet-env
   ConnectionStrings__Aftory: Host=db;Port=5432;Database=${POSTGRES_DB:-aftory};Username=${POSTGRES_USER:-aftory};Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in infra/compose/.env}
   DOTNET_ENVIRONMENT: ${AFTORY_ENVIRONMENT:-Development}
   ASPNETCORE_ENVIRONMENT: ${AFTORY_ENVIRONMENT:-Development}
+
+x-oidc-env: &oidc-env
+  # Browser-facing issuer, and the address the API uses inside the Compose network.
+  Authentication__Oidc__Authority: ${AFTORY_OIDC_AUTHORITY:-}
+  Authentication__Oidc__MetadataAddress: ${AFTORY_OIDC_METADATA_ADDRESS:-}
+  Authentication__Oidc__ClientId: ${AFTORY_OIDC_CLIENT_ID:-aftory-web}
+  Authentication__Oidc__ClientSecret: ${AFTORY_OIDC_CLIENT_SECRET:-}
+  Authentication__Oidc__RequireHttpsMetadata: ${AFTORY_OIDC_REQUIRE_HTTPS_METADATA:-true}
+  # nginx in front of the API sets X-Forwarded-Proto; the API is not reachable any other way.
+  Aftory__TrustForwardedHeaders: "true"
 
 services:
   db:
@@ -43,7 +55,8 @@ services:
 
   api:
     image: aftory/api:local
-    environment: *dotnet-env
+    environment:
+      <<: [*dotnet-env, *oidc-env]
     depends_on:
       migrate: { condition: service_completed_successfully }
     healthcheck:
@@ -80,6 +93,29 @@ services:
       - "127.0.0.1:${AFTORY_HTTP_PORT:-8080}:8080"
     depends_on:
       api: { condition: service_healthy }
+    security_opt: [no-new-privileges:true]
+    restart: unless-stopped
+
+  # Local OIDC provider for development only (profile "oidc"). Dev mode, in-container H2
+  # storage, realm imported from keycloak/aftory-realm.json. Not a production setup.
+  keycloak:
+    profiles: [oidc]
+    image: keycloak/keycloak:26.8.2
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Set KEYCLOAK_ADMIN_PASSWORD in infra/compose/.env}
+      # Tokens carry the browser-facing issuer; the API reaches Keycloak over the back channel.
+      KC_HOSTNAME: http://localhost:${AFTORY_OIDC_PORT:-8081}
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HEALTH_ENABLED: "true"
+      AFTORY_HTTP_PORT: ${AFTORY_HTTP_PORT:-8080}
+      AFTORY_OIDC_CLIENT_SECRET: ${AFTORY_OIDC_CLIENT_SECRET:?Set AFTORY_OIDC_CLIENT_SECRET in infra/compose/.env}
+      AFTORY_DEV_USER_PASSWORD: ${AFTORY_DEV_USER_PASSWORD:?Set AFTORY_DEV_USER_PASSWORD in infra/compose/.env}
+    volumes:
+      - ./keycloak/aftory-realm.json:/opt/keycloak/data/import/aftory-realm.json:ro
+    ports:
+      - "127.0.0.1:${AFTORY_OIDC_PORT:-8081}:8080"
     security_opt: [no-new-privileges:true]
     restart: unless-stopped
 

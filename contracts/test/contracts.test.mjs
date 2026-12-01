@@ -148,13 +148,16 @@ test('OpenAPI covers every route listed in docs/06 §3', async () => {
 
 test('implemented operations match the running API surface', async () => {
   const api = await SwaggerParser.parse(join(root, 'openapi', 'aftory-api.v1.yaml'), parserOptions);
+  const endpoints = join(root, '..', 'src', 'Api', 'Endpoints');
+  const source = readdirSync(endpoints).filter((f) => f.endsWith('.cs')).map((f) => read(join(endpoints, f))).join('\n');
+  // Mapped routes as "METHOD path", with route constraints such as {userId:guid} normalised to {userId}.
+  const mapped = new Set([...source.matchAll(/app\.Map(Get|Post|Put|Delete|Patch)\("([^"]+)"/g)]
+    .map(([, m, p]) => `${m.toLowerCase()} ${p.replace(/\{(\w+):[^}]+\}/g, '{$1}')}`));
   const implemented = Object.entries(api.paths).flatMap(([p, item]) =>
     Object.entries(item).filter(([, op]) => op?.['x-aftory-status'] === 'implemented').map(([m]) => `${m} /api/v1${p}`));
-  const source = read(join(root, '..', 'src', 'Api', 'Endpoints', 'SystemEndpoints.cs'));
-  for (const route of implemented) {
-    const [, path] = route.split(' ');
-    assert.ok(source.includes(`"${path}"`), `${route} is marked implemented but not mapped in the API`);
-  }
+  for (const route of implemented) assert.ok(mapped.has(route), `${route} is marked implemented but not mapped in the API`);
+  const documented = new Set(implemented);
+  for (const route of mapped) assert.ok(documented.has(route), `${route} is mapped in the API but not marked implemented in the contract`);
 });
 
 test('the ingest example in docs/06 §4 is a valid event', () => {
