@@ -4,6 +4,8 @@
 
 Status: nazwa Aftory, znak Aftermark, paleta oraz maskotka Afi Peak zaakceptowane. Wersja dokumentu: v0.7.
 
+Zmiana z 2026-11-30 (decyzja właściciela w PSCP-072): kolorystyka strony, Afiego i stanów to **Cobalt Blue** (tło `#0B1220`, powierzchnie `#14243D`, akcent `#2968E8`, jasny akcent `#80B5FF`, tekst `#F2F6FC`); szczegóły w [11_DESIGN_SYSTEM.md](11_DESIGN_SYSTEM.md) i [15_WEBSITE_ART_DIRECTION.md](15_WEBSITE_ART_DIRECTION.md). Do decyzji: czy przekolorować też pliki kanoniczne w `assets/` (znak, Afi).
+
 ## 1. Marka
 
 **Aftory** to marka nowoczesnego startupu produktowego, a nie narzędzia compliance o korporacyjnym charakterze. Marka ma być krótka, techniczna, wiarygodna i zapamiętywalna. Ma sprawiać wrażenie produktu dopracowanego, ale nie przeprojektowanego. Ma brzmieć jak samodzielna firma technologiczna.

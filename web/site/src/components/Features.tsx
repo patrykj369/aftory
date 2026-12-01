@@ -1,127 +1,99 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Colourful bento of product capabilities, each with a small live UI.
+// The product in four scenes, each a lit set rendered in Blender and scrubbed
+// by scrolling (see Scene), with Aftory's own views as live HTML laid on the
+// rendered panels (no interface text in textures):
+//   Release registry  release 4.2.1 as two builds on two panels
+//   Evidence          the evidence record, its source a customer's server
+//   Installed base    four nodes in the set, the topology on the panel
+//   Campaigns         the campaign view; one installation sends nothing
+// After them: the three things Aftory never does.
+import { Eye, KeyRound, UserCheck, type LucideIcon } from 'lucide-react';
 import type { Copy } from '../i18n';
-import { spotlightHandlers, useInView, useTicker } from '../hooks/motion';
 import { StatusIcon } from './Status';
 import SplitTitle from './SplitTitle';
-import afiIdle from '../../../../assets/afi.svg';
-import afiWink from '../../../../assets/mascot/afi-wink.svg';
-import afiFocus from '../../../../assets/mascot/afi-focus.svg';
+import Scene from '../cinema/Scene';
+import ReleaseView from './ReleaseView';
+import { EvidenceView, TopologyView, CampaignView, EV_SIZE, TOPO_SIZE, CAMP_SIZE, ModuleLabel, MOD_SIZE } from './PanelViews';
+import buildsData from '../cinema/builds.json';
+import evidenceData from '../cinema/evidence.json';
+import nodesData from '../cinema/nodes.json';
+import campaignData from '../cinema/campaign.json';
 
-function ReleaseMini({ tick }: { tick: number }) {
-  const full = ['c3a9f04e1b7d2a65', '7f10be93c2d48e01'];
-  const n = (tick % 6) * 4 + 4;
+const RULE_ICONS: Record<string, LucideIcon> = { read: Eye, keys: KeyRound, human: UserCheck };
+type St = 'fixed' | 'affected' | 'stale' | 'unknown' | 'pending';
+// the seals in the installed-base scene, socket by socket (render/feat_nodes.py STATES)
+const NODE_STATES: St[] = ['fixed', 'affected', 'stale', 'unknown'];
+
+function Chapter({ c }: { c: { tag: string; title: string; body: string } }) {
   return (
-    <div className="mini mini--release" aria-hidden="true">
-      {full.map((h, i) => (
-        <div key={h} className="mini__rel">
-          <span className="mini__ver">4.2.1</span>
-          <span className="mono">build-{431 + i}</span>
-          <span className="mono mini__hash">sha256:{h.slice(0, Math.min(h.length, n))}<i className="caret" /></span>
-        </div>
-      ))}
-      <span className="mini__neq">≠</span>
-    </div>
+    <>
+      <p className="scene__tag mono">{c.tag}</p>
+      <h3>{c.title}</h3>
+      <p>{c.body}</p>
+    </>
   );
 }
-
-function EvidenceMini({ tick }: { tick: number }) {
-  const rows = [
-    ['runtime', 'a-app', '12:04', 'fixed'],
-    ['pipeline', 'a-api', '11:58', 'pending'],
-    ['manual', 'd-app', '11:40', 'unknown'],
-    ['change', 'c-api', '11:22', 'affected'],
-  ] as const;
-  const show = (tick % 5) + 1;
-  return (
-    <ul className="mini mini--evidence" aria-hidden="true">
-      {rows.slice(0, show).map(([k, n, time, s]) => (
-        <li key={k + n}>
-          <StatusIcon state={s} />
-          <span className="mono">{n}</span>
-          <span>{k}</span>
-          <span className="mono mini__time">{time}</span>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-function TopologyMini() {
-  const nodes = [[60, 40], [150, 30], [220, 70], [90, 110], [180, 120]] as const;
-  return (
-    <svg className="mini mini--topo" viewBox="0 0 280 150" aria-hidden="true">
-      {nodes.map(([x, y], i) => (
-        <line key={i} x1="140" y1="75" x2={x} y2={y} className={i === 4 ? 'edge edge--dash' : 'edge'} style={{ animationDelay: `${i * 0.3}s` }} />
-      ))}
-      <circle cx="140" cy="75" r="14" className="hub" />
-      {nodes.map(([x, y], i) => (
-        <circle key={`n${i}`} cx={x} cy={y} r="8" className={i === 4 ? 'tn tn--open' : 'tn'} style={{ animationDelay: `${i * 0.25}s` }} />
-      ))}
-    </svg>
-  );
-}
-
-function PlannerMini({ tick }: { tick: number }) {
-  const covered = [0, 4, 4, 5, 7][tick % 5]!;
-  return (
-    <div className="mini mini--plan" aria-hidden="true">
-      <div className="mini__cells">
-        {Array.from({ length: 7 }, (_, i) => <i key={i} className={i < covered ? 'on' : ''} />)}
-      </div>
-      <div className="mini__planmeta mono"><span>{covered}/7</span><span>{[0, 20, 20, 35, 50][tick % 5]} min</span></div>
-    </div>
-  );
-}
-
-function CampaignMini({ tick }: { tick: number }) {
-  const rows = ['a-app', 'a-api', 'c-app', 'd-app'];
-  const done = tick % 5;
-  return (
-    <ul className="mini mini--camp" aria-hidden="true">
-      {rows.map((r, i) => (
-        <li key={r} className={i < done ? 'done' : ''}><i />{r}</li>
-      ))}
-      <li className="lock">{done >= 4 ? '✓ verified closure' : '⨯ closure blocked · 1 unknown'}</li>
-    </ul>
-  );
-}
-
-function AgentMini({ tick }: { tick: number }) {
-  const src = tick % 4 === 3 ? afiWink : tick % 4 === 1 ? afiFocus : afiIdle;
-  return (
-    <div className="mini mini--agent" aria-hidden="true">
-      <img src={src} alt="" width={96} height={96} />
-      <span className="mono">0 agents installed</span>
-    </div>
-  );
-}
-
-const tones = ['lime', 'mint', 'blue', 'sand', 'coral', 'ink'];
 
 export default function Features({ t }: { t: Copy }) {
-  const [ref, inView] = useInView<HTMLDivElement>();
-  const tick = useTicker(1300, inView);
-  const minis = [
-    <ReleaseMini tick={tick} />, <EvidenceMini tick={tick} />, <TopologyMini />,
-    <PlannerMini tick={tick} />, <CampaignMini tick={tick} />, <AgentMini tick={tick} />,
-  ];
+  const f = t.features;
+  const ch = f.chapters;
   return (
-    <section id="features" className="section features" aria-labelledby="features-title">
+    <section id="features" className="features" aria-labelledby="features-title">
+      <div className="features__intro wrap">
+        <SplitTitle id="features-title" text={f.title} />
+      </div>
+
+      <Scene name="builds" data={buildsData} side="tl" tall={230} aria={f.scenes[0]!} labels={[]} screens={[
+        { key: 'A', w: 664, h: 400, node: <ReleaseView t={t} i={0} /> },
+        { key: 'B', w: 664, h: 400, node: <ReleaseView t={t} i={1} /> },
+      ]}>
+        <Chapter c={ch[0]!} />
+      </Scene>
+
+      <Scene name="evidence" data={evidenceData} side="bl" tall={230} aria={f.scenes[1]!} labels={[]} screens={[
+        { key: 'A', ...EV_SIZE, node: <EvidenceView t={t} /> },
+        { key: 'M', ...MOD_SIZE, node: <ModuleLabel t={t} /> },
+      ]}>
+        <Chapter c={ch[1]!} />
+      </Scene>
+
+      <Scene name="nodes" data={nodesData} side="tl" tall={230} aria={f.scenes[2]!} labels={NODE_STATES.map((s, i) => ({
+        key: `n${i}`, className: `lbl-node lbl-node--top lbl-node--${s}`, from: 0.3 + i * 0.1,
+        node: <span className="lbl-node__n"><StatusIcon state={s} /><b>{t.days.stamp[s]}</b></span>,
+      }))} screens={[
+        { key: 'A', ...TOPO_SIZE, node: <TopologyView t={t} /> },
+        { key: 'M', ...MOD_SIZE, node: <ModuleLabel t={t} /> },
+      ]}>
+        <Chapter c={ch[2]!} />
+      </Scene>
+
+      <Scene name="campaign" data={campaignData} side="tl" tall={230} aria={f.scenes[3]!} labels={f.campaign.items.map(([n, s], i) => ({
+        key: `s${i}`, className: `lbl-node lbl-node--top lbl-node--${s}`, from: i < 3 ? 0.2 + i * 0.13 : 0.6,
+        node: <span className="lbl-node__n"><StatusIcon state={s as St} /><b className="mono">{n}</b></span>,
+      }))} screens={[
+        { key: 'A', ...CAMP_SIZE, node: <CampaignView t={t} /> },
+      ]}>
+        <Chapter c={ch[3]!} />
+      </Scene>
+
       <div className="wrap">
-        <div className="section__intro">
-          <SplitTitle id="features-title" text={t.features.title} />
-        </div>
-        <div className="bento" ref={ref}>
-          {t.features.cards.map((c, i) => (
-            <article key={c.tag} className={`bento__card tone--${tones[i]} bento__card--${i}`} data-reveal style={{ '--d': `${i * 70}ms` } as React.CSSProperties} {...spotlightHandlers()}>
-              <div className="bento__inner">
-                <h3>{c.title}</h3>
-                <p className="bento__body">{c.body}</p>
-                <div className="bento__mini">{minis[i]}</div>
-              </div>
-            </article>
-          ))}
+        <div className="fx-rules">
+          <div className="fx-rules__intro">
+            <h3>{t.scope.title}</h3>
+            <p>{t.scope.lead}</p>
+          </div>
+          <ul className="fx-rules__list">
+            {t.scope.rules.map(([k, h, b], i) => {
+              const Icon = RULE_ICONS[k] ?? Eye;
+              return (
+                <li key={k} data-reveal style={{ '--d': `${i * 110}ms` } as React.CSSProperties}>
+                  <span className="fx-rules__ico" aria-hidden="true"><Icon size={20} strokeWidth={1.8} />{k === 'keys' && <i />}</span>
+                  <h4>{h}</h4>
+                  <p>{b}</p>
+                </li>
+              );
+            })}
+          </ul>
         </div>
       </div>
     </section>

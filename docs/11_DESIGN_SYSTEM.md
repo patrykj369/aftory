@@ -6,21 +6,26 @@ Status: znak, kanoniczna paleta i Afi Peak zaakceptowane; pozostałe szczegóły
 
 ## Tokeny
 
-| Token | Wartość | Rola |
-|---|---|---|
-| bg | #111210 | główne tło |
-| surface | #181A17 | karty i sidebar |
-| elevated | #20231E | menu i szczegóły |
-| border | #33372E | delikatne obramowania |
-| text | #F2F4ED | tekst |
-| muted | #B0B8AA | tekst drugorzędny |
-| accent | #D1EE91 | akcja, focus, znak |
-| on-accent | #151910 | napis na akcencie |
-| verified | #9DDBB4 | potwierdzone (w kontekście) |
-| affected | #FFAAA3 | dotknięte |
-| review | #E9C583 | niezweryfikowane / konflikt |
-| unknown | #B0B8C4 | stan nieznany |
-| info | #A9C6EF | informacje |
+Decyzja właściciela z 2026-11-30 (PSCP-072, PR #3): strona, Afi i kolory stanów przechodzą na paletę **Cobalt Blue** („wszystko tworzymy w tejże kolorystyce”). Tabela pokazuje tokeny obowiązujące na stronie (`web/site/src/styles.css`); poprzednie wartości v0.7 w ostatniej kolumnie. Pliki kanoniczne w `assets/` nie zostały jeszcze przekolorowane (decyzja właściciela).
+
+| Token | Wartość | Rola | Było (v0.7) |
+|---|---|---|---|
+| bg | #0B1220 | główne tło | #111210 |
+| surface | #14243D | karty i sidebar | #181A17 |
+| elevated | #1B2E4D | menu i szczegóły | #20231E |
+| border | #2A3E61 | delikatne obramowania | #33372E |
+| text | #F2F6FC | tekst | #F2F4ED |
+| muted | #A3B1C7 | tekst drugorzędny | #B0B8AA |
+| accent | #80B5FF | tekst i linie akcentu, focus, Afi | #D1EE91 |
+| accent-fill | #2968E8 | wypełnienie przycisku głównego | (accent) |
+| on-accent | #F2F6FC | napis na wypełnieniu akcentu | #151910 |
+| verified | #80B5FF | potwierdzone (z ikoną i słowem) | #9DDBB4 |
+| affected | #F2F6FC | dotknięte (biel z ikoną ostrzeżenia) | #FFAAA3 |
+| review | #94A3BB | niezweryfikowane / konflikt / nieaktualne | #E9C583 |
+| unknown | #7D8CA6 | stan nieznany | #B0B8C4 |
+| info | #5E92F5 | informacje | #A9C6EF |
+
+Ponieważ paleta stanów jest wąska (odcienie niebieskiego i szarości), stan nigdy nie jest przekazywany samym kolorem: ikona i słowo są obowiązkowe wszędzie, gdzie pojawia się stan.
 
 Nie używamy akcentu marki jako jedynego oznaczenia bezpieczeństwa. Statusy domenowe mapować do wartości backendu, nie wyliczać w UI. Tekst i ikona zawsze niezależne od koloru. Nie nazywać całego klienta „secure”.
 
@@ -32,7 +37,7 @@ Spacing 4, 8, 12, 16, 20, 24, 32, 48, 64, 96. Promienie 8/12/18/24; przyciski 10
 
 | Komponent | Reguła |
 |---|---|
-| Button | Primary limonkowy, secondary outline, tertiary tekst; destructive z tekstem i potwierdzeniem; focus, disabled, busy |
+| Button | Primary kobaltowy (`#2968E8`, biały napis), secondary outline, tertiary tekst; destructive z tekstem i potwierdzeniem; focus, disabled, busy |
 | App shell | sidebar 224–248 px, topbar z tenantem, breadcrumb, język; responsywna szuflada lub poziomy scroll na małym ekranie |
 | Data table | filtry i wyszukiwanie, sortowanie, paginacja; status tekstowy, timestamp i źródło, jawny licznik wszystkich wyników; poziomy scroll tylko dla tabeli |
 | Detail drawer | jeden wybrany zasób, kontekst podatności, scope i czas; akcje zależne od roli; Escape i przywrócenie fokusu |

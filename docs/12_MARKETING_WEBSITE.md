@@ -24,7 +24,7 @@ Poniższa tabela określa pytania, na które witryna powinna odpowiadać. Nie na
 |---|---|
 | Zrozumienie produktu | Co robi Aftory, dla kogo jest przeznaczony i jaki problem rozwiązuje. |
 | Zrozumienie wartości | Związek między wydaniami, podatnościami, instalacjami klientów i dowodami; brak danych nie oznacza braku wpływu. |
-| Zobaczenie działania | Wiarygodna demonstracja scenariusza produktowego, np. ekspozycja na podatność, weryfikacja runtime, rollback lub Evidence Gap Planner. Forma dowolna; wyłącznie prawdziwe zrzuty albo jawnie oznaczone dane demonstracyjne. |
+| Zobaczenie działania | Wiarygodna demonstracja scenariusza produktowego, np. ekspozycja na podatność, weryfikacja runtime, rollback lub Evidence Gap Planner. Forma dowolna; prawdziwe zrzuty albo widoki produktu z danymi przykładowymi. Na stronie wystarcza jedno zdanie w stopce, że widoki produktu są poglądowe, bez etykiet „demo” przy sekcjach (decyzja właściciela z 2026-11-29). |
 | Dopasowanie do środowiska | Integracje i agent-optional zgodnie z zakresem MVP; jasno odróżnić planowane funkcje od dostępnych. |
 | Zastosowanie zespołowe | Wartość dla ról DevOps, Security, Support i Management, bez narzucania diagramu lub osobnych kart. |
 | Koszty i warunki użycia | PolyForm Noncommercial 1.0.0, osobne uprawnienia Community/komercyjne poza zakresem PolyForm (Community po zatwierdzeniu warunków), brak niezatwierdzonych cen. Zob. [14_LICENSING.md](14_LICENSING.md). |
@@ -40,7 +40,7 @@ Zespół projektowy sam ustala architekturę informacji, kompozycję i sposób p
 - Tekst krótki, naturalny, konkretny, zrozumiały dla odbiorcy technicznego. Unikać korpomowy, automatycznych sloganów i powtórzeń. Nie obiecywać pełnego bezpieczeństwa, „0 zgadywania”, certyfikacji CRA, unikatowości na świecie ani niezmierzonych oszczędności.
 - Mikrointerakcje i motion tylko z uzasadnieniem; projektować statyczny fallback i respektować reduced motion. Brak obowiązku wykorzystywania konkretnych technik animacji, gradientów i efektów.
 - PL/EN w pełni, bez pozostawiania fragmentów w drugim języku; czytelność dłuższych tłumaczeń. Responsywność, semantyka, dostępność klawiaturą, kontrast i wydajność zgodnie z [11_DESIGN_SYSTEM.md](11_DESIGN_SYSTEM.md).
-- Bez fikcyjnych klientów, testimoniali, zmyślonych statystyk, niedziałających przycisków udających funkcje, fikcyjnych pobrań czy aktywnych formularzy bez backendu. Status projektu i demonstracji oznaczać adekwatnie do stanu faktycznego.
+- Bez fikcyjnych klientów, testimoniali, zmyślonych statystyk, niedziałających przycisków udających funkcje, fikcyjnych pobrań czy aktywnych formularzy bez backendu. Aftory jest self-hostowany, więc głównym działaniem jest „Pobierz”, prowadzące do GitHub Releases repozytorium; stronę publikuje się dopiero, gdy repozytorium jest publiczne i ma pierwsze wydanie. Status projektu przedstawiać zgodnie ze stanem faktycznym w chwili publikacji.
 
 ## 5. Proces projektowania i kryteria akceptacji
 
