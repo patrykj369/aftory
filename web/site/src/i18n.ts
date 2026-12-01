@@ -10,7 +10,7 @@ const en = {
       'Aftory connects releases, vulnerabilities, customer installations and runtime evidence, so B2B software vendors know what runs and can prove what’s fixed.',
   },
   skip: 'Skip to content',
-  nav: { story: 'How it works', features: 'Product', planner: 'Gap Planner', faq: 'FAQ', license: 'License', label: 'Main', cta: 'Download' },
+  nav: { story: 'How it works', features: 'Product', planner: 'Gap Planner', faq: 'FAQ', license: 'License', label: 'Main', cta: 'Download', open: 'Open menu', close: 'Close menu' },
   langSwitch: { label: 'Language', other: 'Polski', otherShort: 'PL' },
   hero: {
     title: ['Security doesn’t', 'end at release.'],
@@ -303,7 +303,7 @@ const pl: Copy = {
       'Aftory łączy wydania, podatności, instalacje klientów i dowody z runtime, aby producenci oprogramowania B2B wiedzieli, co działa, i mogli potwierdzić, co naprawiono.',
   },
   skip: 'Przejdź do treści',
-  nav: { story: 'Jak to działa', features: 'Produkt', planner: 'Gap Planner', faq: 'FAQ', license: 'Licencja', label: 'Główna', cta: 'Pobierz' },
+  nav: { story: 'Jak to działa', features: 'Produkt', planner: 'Gap Planner', faq: 'FAQ', license: 'Licencja', label: 'Główna', cta: 'Pobierz', open: 'Otwórz menu', close: 'Zamknij menu' },
   langSwitch: { label: 'Język', other: 'English', otherShort: 'EN' },
   hero: {
     title: ['Bezpieczeństwo', 'nie kończy się', 'na wydaniu.'],

@@ -1081,3 +1081,18 @@ input[type='range']::-moz-range-thumb { width: 18px; height: 18px; border-radius
     .scene__frame, .hero3__stage { animation: set-dim linear both; animation-timeline: --sec; animation-range: exit 0% exit 90%; }
   }
 }
+/* Mobile menu (below 960 px): a button in the header opens the section links over the page */
+.burger { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin-right: -10px; color: var(--text); background: none; border: 0; border-radius: 12px; cursor: pointer; }
+.burger:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.mnav { position: fixed; inset: 76px 0 0 0; z-index: 49; background: var(--bg-deep); padding: 12px var(--edge) 40px; overflow-y: auto; }
+.mnav[hidden] { display: none; }
+.mnav__in { display: grid; gap: 4px; }
+.mnav__in a:not(.btn) { display: block; padding: 14px 2px; font-size: 22px; font-weight: 650; letter-spacing: -0.01em; color: var(--text); text-decoration: none; border-bottom: 1px solid rgba(242,246,252,0.08); }
+.mnav__in a:not(.btn):active { color: var(--accent); }
+.mnav__cta { margin-top: 24px; justify-self: start; }
+.mnav.is-open .mnav__in > a { animation: mnav-in .45s var(--ease) both; animation-delay: calc(var(--i) * 35ms); }
+@keyframes mnav-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.menu-open, .menu-open body { overflow: hidden; }
+.menu-open .topbar { background: var(--bg-deep); border-color: rgba(242,246,252,0.06); }
+@media (min-width: 960px) { .burger, .mnav { display: none !important; } }
+@media (prefers-reduced-motion: reduce) { .mnav.is-open .mnav__in > a { animation: none; } }

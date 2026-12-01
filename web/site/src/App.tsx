@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { copy, detectLang, saveLang, type Lang } from './i18n';
-import { Download, Server } from 'lucide-react';
+import { Download, Menu, Server, X } from 'lucide-react';
 import { DOWNLOAD_URL } from './links';
 import { usePauseOffscreen, useRevealAll } from './hooks/motion';
 import SplitTitle from './components/SplitTitle';
@@ -33,6 +34,49 @@ function ScrollBar() {
     return () => { window.removeEventListener('scroll', on); if (raf) cancelAnimationFrame(raf); };
   }, []);
   return <div className="scrollbar" aria-hidden="true"><i ref={bar} /></div>;
+}
+
+/* Phones and small tablets: the section links live behind a menu button in the header. */
+function MobileMenu({ t }: { t: (typeof copy)['en'] }) {
+  const [open, setOpen] = useState(false);
+  const btn = useRef<HTMLButtonElement | null>(null);
+  const panel = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    document.documentElement.classList.add('menu-open');
+    panel.current?.querySelector('a')?.focus({ preventScroll: true });
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { setOpen(false); btn.current?.focus(); } };
+    const wide = window.matchMedia('(min-width: 960px)');
+    const onWide = () => { if (wide.matches) setOpen(false); };
+    window.addEventListener('keydown', key);
+    wide.addEventListener('change', onWide);
+    return () => { document.documentElement.classList.remove('menu-open'); window.removeEventListener('keydown', key); wide.removeEventListener('change', onWide); };
+  }, [open]);
+  const links: [string, string][] = [['#story', t.nav.story], ['#features', t.nav.features], ['#planner', t.nav.planner], ['#faq', t.nav.faq], ['#license', t.nav.license]];
+  return (
+    <>
+      <button ref={btn} type="button" className="burger" aria-expanded={open} aria-controls="mnav" aria-label={open ? t.nav.close : t.nav.open} onClick={() => setOpen((o) => !o)}>
+        {open ? <X size={22} aria-hidden="true" /> : <Menu size={22} aria-hidden="true" />}
+      </button>
+      {/* outside the header: its backdrop blur would make it the box a fixed panel is sized in */}
+      {createPortal(<div ref={panel} id="mnav" className={`mnav${open ? ' is-open' : ''}`} hidden={!open} onClick={(e) => {
+        const a = (e.target as HTMLElement).closest('a');
+        const h = a?.getAttribute('href') ?? '';
+        if (h.startsWith('#')) {
+          // the page is scroll-locked while the menu is open: unlock first, then go to the section
+          e.preventDefault();
+          document.documentElement.classList.remove('menu-open');
+          setOpen(false);
+          requestAnimationFrame(() => { document.querySelector(h)?.scrollIntoView(); history.replaceState(null, '', h); });
+        } else if (a || e.target === e.currentTarget) setOpen(false);
+      }}>
+        <nav aria-label={t.nav.label} className="mnav__in">
+          {links.map(([h, l], i) => <a key={h} href={h} style={{ '--i': i } as React.CSSProperties}>{l}</a>)}
+          <a className="btn btn--primary btn--lg mnav__cta" href={DOWNLOAD_URL} style={{ '--i': links.length } as React.CSSProperties}><Download size={18} aria-hidden="true" /> {t.nav.cta}</a>
+        </nav>
+      </div>, document.body)}
+    </>
+  );
 }
 
 export default function App() {
@@ -80,6 +124,7 @@ export default function App() {
               {t.langSwitch.otherShort}
             </button>
             <a className="btn btn--primary btn--sm" href={DOWNLOAD_URL}><Download size={15} aria-hidden="true" /> {t.nav.cta}</a>
+            <MobileMenu t={t} key={lang} />
           </div>
         </div>
       </header>
