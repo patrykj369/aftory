@@ -1,0 +1,61 @@
+[
+ {
+  "viewport": "1920x1080",
+  "gpu": "NVIDIA GeForce RTX 4060 Laptop GPU (Windows 11, headed Chrome)",
+  "pageHeight": 32803,
+  "heapStartMB": 6,
+  "idle": {
+   "frames": 359,
+   "medianMs": 8.3,
+   "p95Ms": 8.8,
+   "maxMs": 9,
+   "fpsMedian": 120,
+   "over25msPct": 0,
+   "over50msPct": 0
+  },
+  "normalDown": {
+   "frames": 1013,
+   "medianMs": 8.4,
+   "p95Ms": 50,
+   "maxMs": 175,
+   "fpsMedian": 119,
+   "over25msPct": 10,
+   "over50msPct": 5
+  },
+  "normalUp": {
+   "frames": 2066,
+   "medianMs": 8.4,
+   "p95Ms": 25,
+   "maxMs": 133,
+   "fpsMedian": 119,
+   "over25msPct": 5,
+   "over50msPct": 3
+  },
+  "heapAfter1MB": 6,
+  "fastDown": {
+   "frames": 213,
+   "medianMs": 8.4,
+   "p95Ms": 16.8,
+   "maxMs": 42,
+   "fpsMedian": 119,
+   "over25msPct": 1,
+   "over50msPct": 0
+  },
+  "fastUp": {
+   "frames": 404,
+   "medianMs": 8.4,
+   "p95Ms": 24.9,
+   "maxMs": 67,
+   "fpsMedian": 119,
+   "over25msPct": 4,
+   "over50msPct": 0
+  },
+  "heapAfter5MB": 8,
+  "cls": 0.455,
+  "lcpMs": 624,
+  "longTasks": 5,
+  "longTaskTotalMs": 479,
+  "longestTaskMs": 189,
+  "console": []
+ }
+]
