@@ -2,19 +2,19 @@
 
 [← Decyzje i ryzyka](09_DECISIONS_RISKS.md) · [Indeks](../README.md) · [Backlog](../TO_DO_TASKS.md)
 
-Status: **przygotowane do akceptacji właściciela, 2026-12-01.** Dokument zbiera decyzje potrzebne do rozpoczęcia implementacji (PSCP-001) i przypisuje każdą otwartą kwestię z [docs/09 §3](09_DECISIONS_RISKS.md) do konkretnego zadania i momentu, w którym musi zostać rozstrzygnięta. Zadanie PSCP-001 pozostaje w `TO_DO_TASKS.md`, dopóki właściciel nie zaakceptuje tego zapisu w PR i nie zostaną uzupełnione dane w `NOTICE.md`.
+Status: **ADR-001–012 zaakceptowane przez właściciela 2026-12-01** (karta decyzji w wątku projektu). Pozostaje uzupełnienie `NOTICE.md`. Dokument zbiera decyzje potrzebne do rozpoczęcia implementacji (PSCP-001) i przypisuje każdą otwartą kwestię z [docs/09 §3](09_DECISIONS_RISKS.md) do konkretnego zadania i momentu, w którym musi zostać rozstrzygnięta. Zadanie PSCP-001 pozostaje w `TO_DO_TASKS.md`, dopóki właściciel nie zaakceptuje tego zapisu w PR i nie zostaną uzupełnione dane w `NOTICE.md`.
 
 ## 1. Zakres
 
 | Element | Decyzja | Źródło | Status |
 |---|---|---|---|
-| Zakres MVP | Pionowy przepływ z docs/02 §3 (wydanie → ustalenie → instalacja → dowód → ocena → kampania → raport) oraz rozszerzenie MUST z docs/02 §6 (Collector SDK .NET, Fleet/Release Intelligence, self-hosted) | docs/02, ADR-021–023 | Do akceptacji |
-| Priorytety | Najpierw P0 w kolejności zależności z backlogu; P1/P2 dopiero po decyzji właściciela | AGENTS.md, TO_DO_TASKS.md | Do akceptacji |
+| Zakres MVP | Pionowy przepływ z docs/02 §3 (wydanie → ustalenie → instalacja → dowód → ocena → kampania → raport) oraz rozszerzenie MUST z docs/02 §6 (Collector SDK .NET, Fleet/Release Intelligence, self-hosted) | docs/02, ADR-021–023 | Przyjęte 2026-12-01 |
+| Priorytety | Najpierw P0 w kolejności zależności z backlogu; P1/P2 dopiero po decyzji właściciela | AGENTS.md, TO_DO_TASKS.md | Przyjęte 2026-12-01 |
 | Strona marketingowa | Zakończona na obecnym etapie (decyzja właściciela 2026-12-01); PR #3 czeka na akceptację i nie blokuje platformy | wiadomość właściciela 2026-12-01 | Przyjęte |
 
 ## 2. Status ADR po tej rewizji
 
-| ADR | Temat | Status przed | Proponowany status po akceptacji PR |
+| ADR | Temat | Status przed | Status po decyzji właściciela |
 |---|---|---|---|
 | ADR-001 | Segment: ISV on-premise/hybrydowi, .NET/Windows jako referencja | PROPOSED | ACCEPTED |
 | ADR-002 | Brak własnego SCA i dystrybucji | PROPOSED | ACCEPTED |
@@ -30,7 +30,7 @@ Status: **przygotowane do akceptacji właściciela, 2026-12-01.** Dokument zbier
 | ADR-012 | UI English-first z i18n, dokumentacja po polsku | PROPOSED | ACCEPTED (polska wersja UI jako drugi język przez i18n, bez blokowania P0) |
 | ADR-013–025 | Bez zmian | — | Bez zmian |
 
-Zmiana statusu w [docs/09](09_DECISIONS_RISKS.md) następuje razem z merge tego PR. Odrzucenie lub zmiana któregokolwiek ADR wymaga rewizji powiązanych FR, testów i backlogu przed rozpoczęciem zadań, których dotyczy.
+Statusy w [docs/09](09_DECISIONS_RISKS.md) zaktualizowano w tym samym PR. Odrzucenie lub zmiana któregokolwiek ADR wymaga rewizji powiązanych FR, testów i backlogu przed rozpoczęciem zadań, których dotyczy.
 
 ### Doprecyzowanie stosu (ADR-006)
 
@@ -51,7 +51,7 @@ Nazwa Aftory (ADR-015), znak Aftermark, kanoniczna paleta i Afi Peak (ADR-017) s
 | Element | Decyzja | Status |
 |---|---|---|
 | Model wdrożenia | Self-hosted, jeden Docker Compose (ADR-023); bez hostingu dostawcy i bez SaaS | Przyjęte |
-| Pilot | Zamknięty, wielu tenantów z izolacją od pierwszej wersji (ADR-007); bez self-service | Do akceptacji |
+| Pilot | Zamknięty, wielu tenantów z izolacją od pierwszej wersji (ADR-007); bez self-service | Przyjęte 2026-12-01 |
 | Bramki | G1–G5 z docs/08 bez zmian; G3 (poprawność i bezpieczeństwo) przed jakimkolwiek pilotem z danymi firmy | Przyjęte |
 | Dane | Wyłącznie syntetyczne lub laboratoryjne do PSCP-052; żadnych danych pracodawcy ani klientów bez zgód (R-11) | Przyjęte |
 | Uprawnienie komercyjne pilota | Ręczna weryfikacja: płatna umowa albo pisemna zgoda/Community przed pilotem biznesowym (docs/14) | Przyjęte |
