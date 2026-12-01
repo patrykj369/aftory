@@ -1,0 +1,42 @@
+{
+  "$comment": "SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0. Machine-readable column rules for the CSV templates (FR-023). Used by contract tests and, later, by the import preview (PSCP-013).",
+  "format": {
+    "encoding": "UTF-8 (BOM allowed)",
+    "delimiter": ",",
+    "header": "required, exact column names, any order not allowed",
+    "maxBytes": 5242880,
+    "maxRows": 10000,
+    "formulaPrefixes": ["=", "+", "-", "@", "\t", "\r"],
+    "formulaRule": "A cell starting with one of formulaPrefixes is rejected in preview (T-SEC-05). Leading '-' is allowed only in columns marked allowLeadingDash."
+  },
+  "files": {
+    "customers": {
+      "columns": [
+        { "name": "customer_external_id", "required": true, "type": "externalId", "unique": true },
+        { "name": "customer_name", "required": true, "type": "text", "maxLength": 200 },
+        { "name": "crm_ref", "required": false, "type": "text", "maxLength": 128 }
+      ]
+    },
+    "installations": {
+      "columns": [
+        { "name": "installation_external_id", "required": true, "type": "externalId", "unique": true },
+        { "name": "customer_external_id", "required": true, "type": "externalId", "references": "customers.customer_external_id" },
+        { "name": "product_external_id", "required": true, "type": "externalId" },
+        { "name": "environment", "required": true, "type": "enum", "values": ["production", "staging", "test", "other"] },
+        { "name": "process_owner_ref", "required": false, "type": "text", "maxLength": 128 },
+        { "name": "topology_confirmed_at", "required": false, "type": "timestamp" },
+        { "name": "topology_source", "required": false, "type": "enum", "values": ["customer-confirmation", "operator-inventory", "integration"], "requiredWith": "topology_confirmed_at" }
+      ]
+    },
+    "nodes": {
+      "columns": [
+        { "name": "node_external_id", "required": true, "type": "externalId", "uniqueWithin": "installation_external_id" },
+        { "name": "installation_external_id", "required": true, "type": "externalId", "references": "installations.installation_external_id" },
+        { "name": "node_type", "required": true, "type": "enum", "values": ["server", "vm", "container", "workstation", "other"] },
+        { "name": "role", "required": false, "type": "text", "maxLength": 64 },
+        { "name": "status", "required": true, "type": "enum", "values": ["active", "decommissioned"] }
+      ]
+    }
+  },
+  "matching": "Rows are matched to existing records only by external id within the tenant, never by name (docs/06 §5). Re-importing the same file creates no duplicates."
+}

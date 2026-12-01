@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "eventId": "manual-d1-0001",
+  "kind": "manual",
+  "installationExternalId": "lab-cust-d-prod",
+  "nodeExternalId": "d1",
+  "observedAt": "2026-12-01T09:30:00Z",
+  "claimedReleaseExternalId": "lab-app-b102",
+  "manual": { "statement": "Customer says the update was installed last week.", "declaredBy": "customer-d-it-contact" }
+}

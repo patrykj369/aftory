@@ -1,0 +1,1 @@
+{ "schemaVersion": 1, "installationExternalId": "lab-cust-a-prod", "nodeExternalId": "a1", "eventId": "x-digest-1", "kind": "runtime", "observedAt": "2026-12-01T10:00:00Z", "processStartedAt": "2026-12-01T09:00:00Z", "method": "application-runtime-manifest-v1", "artifacts": [{ "name": "LabApp.dll", "algorithm": "sha256", "digest": "DF7BC7" }] }

@@ -1,0 +1,941 @@
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+openapi: 3.1.1
+info:
+  title: Aftory API
+  version: 1.0.0-draft.1
+  summary: Versioned HTTP contract of the Aftory platform (PSCP-004).
+  description: |
+    Contract-first description of the MVP API (docs/06 §3). `x-aftory-status` says whether an
+    operation is implemented or planned, and `x-aftory-task` names the backlog task that builds it.
+    Rules that hold for every operation:
+
+    - The tenant comes from the authenticated session or integration credential, never from the
+      request. A resource of another tenant answers 404, exactly like a missing one (FR-001).
+    - Errors are RFC 9457 problem details with a `correlationId`.
+    - Lists are paginated with an opaque cursor, sorted predictably, and return the total count.
+    - Imports follow upload/preview → commit → job status. Writes that change an approved record
+      carry an `If-Match` concurrency token.
+    - The UI never computes security state; every state in a response comes with its reason,
+      evidence identifiers, policy revision and evaluation time (FR-045).
+  license:
+    name: PolyForm-Noncommercial-1.0.0
+    identifier: PolyForm-Noncommercial-1.0.0
+servers:
+  - url: /api/v1
+    description: Same origin as the web app (docs/06 §1)
+
+security:
+  - session: []
+
+tags:
+  - name: System
+  - name: Products
+  - name: Installed base
+  - name: Findings and assessments
+  - name: Evidence
+  - name: Campaigns
+  - name: Jobs
+
+paths:
+  /system/info:
+    get:
+      tags: [System]
+      operationId: getSystemInfo
+      summary: Product and contract version. No tenant data.
+      security: []
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-003
+      responses:
+        '200':
+          description: Version information
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [product, version, apiVersion]
+                properties:
+                  product: { type: string }
+                  version: { type: string }
+                  apiVersion: { const: v1 }
+
+  /products:
+    get:
+      tags: [Products]
+      operationId: listProducts
+      x-aftory-status: planned
+      x-aftory-task: PSCP-010
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+        - name: includeArchived
+          in: query
+          schema: { type: boolean, default: false }
+      responses:
+        '200':
+          description: Page of products
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProductPage' }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Products]
+      operationId: createProduct
+      x-aftory-status: planned
+      x-aftory-task: PSCP-010
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProductInput' }
+      responses:
+        '201':
+          description: Created
+          headers:
+            Location: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Product' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /products/{productId}/releases:
+    parameters:
+      - $ref: '#/components/parameters/ProductId'
+    post:
+      tags: [Products]
+      operationId: registerRelease
+      summary: Register a release with its manifest. Identical manifest again is idempotent (FR-011).
+      x-aftory-status: planned
+      x-aftory-task: PSCP-010
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '../schemas/release-manifest.v1.schema.json' }
+      responses:
+        '201':
+          description: Registered
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Release' }
+        '200':
+          description: Same manifest already registered; earlier result returned
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Release' }
+        '409':
+          description: releaseExternalId already used with a different manifest
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /releases/{releaseId}/sbom-imports:
+    parameters:
+      - $ref: '#/components/parameters/ReleaseId'
+    post:
+      tags: [Products]
+      operationId: importSbom
+      summary: Import a CycloneDX 1.6 JSON SBOM as a new revision of the release (FR-012/013).
+      x-aftory-status: planned
+      x-aftory-task: PSCP-011
+      requestBody:
+        required: true
+        content:
+          application/vnd.cyclonedx+json:
+            schema:
+              type: object
+              description: Validated against the official CycloneDX 1.6 JSON schema, pinned in PSCP-011.
+      responses:
+        '202': { $ref: '#/components/responses/JobAccepted' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /installation-imports:
+    post:
+      tags: [Installed base]
+      operationId: previewInstallationImport
+      summary: Upload customers/installations/nodes CSV and get a preview with per-row errors (FR-023).
+      x-aftory-status: planned
+      x-aftory-task: PSCP-013
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                customers: { type: string, contentMediaType: text/csv }
+                installations: { type: string, contentMediaType: text/csv }
+                nodes: { type: string, contentMediaType: text/csv }
+      responses:
+        '201':
+          description: Preview created; nothing is written yet
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportPreview' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /installation-imports/{importId}/commit:
+    parameters:
+      - $ref: '#/components/parameters/ImportId'
+    post:
+      tags: [Installed base]
+      operationId: commitInstallationImport
+      x-aftory-status: planned
+      x-aftory-task: PSCP-013
+      responses:
+        '202': { $ref: '#/components/responses/JobAccepted' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /installations/{installationId}:
+    parameters:
+      - $ref: '#/components/parameters/InstallationId'
+    get:
+      tags: [Installed base]
+      operationId: getInstallation
+      x-aftory-status: planned
+      x-aftory-task: PSCP-012
+      responses:
+        '200':
+          description: Installation with topology scope
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Installation' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /installations/{installationId}/nodes:
+    parameters:
+      - $ref: '#/components/parameters/InstallationId'
+    get:
+      tags: [Installed base]
+      operationId: listInstallationNodes
+      x-aftory-status: planned
+      x-aftory-task: PSCP-012
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Page of nodes
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NodePage' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /installations/{installationId}/topology-observations:
+    parameters:
+      - $ref: '#/components/parameters/InstallationId'
+    post:
+      tags: [Installed base]
+      operationId: recordTopologyObservation
+      summary: Record who confirmed the node scope, when, and until when it is valid (FR-022).
+      x-aftory-status: planned
+      x-aftory-task: PSCP-012
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [nodeExternalIds, confirmedAt, source]
+              properties:
+                nodeExternalIds:
+                  type: array
+                  items: { $ref: '../schemas/common.v1.schema.json#/$defs/externalId' }
+                confirmedAt: { $ref: '../schemas/common.v1.schema.json#/$defs/timestamp' }
+                validUntil: { $ref: '../schemas/common.v1.schema.json#/$defs/timestamp' }
+                source: { enum: [customer-confirmation, operator-inventory, integration] }
+      responses:
+        '201': { description: Recorded }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /findings/imports:
+    post:
+      tags: [Findings and assessments]
+      operationId: importFindings
+      x-aftory-status: planned
+      x-aftory-task: PSCP-014
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '../schemas/findings-import.v1.schema.json' }
+      responses:
+        '202': { $ref: '#/components/responses/JobAccepted' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /releases/{releaseId}/assessments/{vulnerabilityId}:
+    parameters:
+      - $ref: '#/components/parameters/ReleaseId'
+      - name: vulnerabilityId
+        in: path
+        required: true
+        schema: { type: string, maxLength: 100 }
+    put:
+      tags: [Findings and assessments]
+      operationId: reviseAssessment
+      summary: Create a new revision of the assessment (draft until approved, FR-031/032).
+      x-aftory-status: planned
+      x-aftory-task: PSCP-015
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AssessmentInput' }
+      responses:
+        '200':
+          description: New revision
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Assessment' }
+        '412': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /assessments/{assessmentId}/approve:
+    parameters:
+      - name: assessmentId
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/Id' }
+    post:
+      tags: [Findings and assessments]
+      operationId: approveAssessment
+      summary: Approve a revision. Security Manager only (FR-003, FR-032).
+      x-aftory-status: planned
+      x-aftory-task: PSCP-015
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '200':
+          description: Approved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Assessment' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /exposures:
+    get:
+      tags: [Findings and assessments]
+      operationId: listExposures
+      summary: Impact per installation for one vulnerability; counts add up to the scope (FR-034).
+      x-aftory-status: planned
+      x-aftory-task: PSCP-025
+      parameters:
+        - name: vulnerabilityId
+          in: query
+          required: true
+          schema: { type: string, maxLength: 100 }
+        - name: productId
+          in: query
+          schema: { $ref: '#/components/schemas/Id' }
+        - name: state
+          in: query
+          schema: { $ref: '#/components/schemas/SecurityState' }
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Page of evaluations with totals per state
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ExposurePage' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /ingest/events:
+    post:
+      tags: [Evidence]
+      operationId: ingestEvent
+      summary: Accept one observation or change from an integration (FR-041, FR-070).
+      description: |
+        Idempotency key: (tenant, source, eventId) plus a hash of the canonical body. The same id with
+        the same body returns the earlier result (200); the same id with another body returns 409 and
+        raises an alert. Accepting an event does not make it evidence of a fix: validation and policy
+        decide, and the result is visible on the evidence record.
+      security:
+        - integration: []
+      x-aftory-status: planned
+      x-aftory-task: PSCP-021
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '../schemas/ingest-event.v1.schema.json' }
+      responses:
+        '202':
+          description: Accepted for processing
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IngestReceipt' }
+        '200':
+          description: Duplicate of an earlier event with identical content
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IngestReceipt' }
+        '409':
+          description: eventId already used with different content
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '413': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /evidence/{evidenceId}:
+    parameters:
+      - name: evidenceId
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/Id' }
+    get:
+      tags: [Evidence]
+      operationId: getEvidence
+      x-aftory-status: planned
+      x-aftory-task: PSCP-025
+      responses:
+        '200':
+          description: Evidence record with validation result
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Evidence' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /evaluations/{evaluationId}:
+    parameters:
+      - name: evaluationId
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/Id' }
+    get:
+      tags: [Evidence]
+      operationId: getEvaluation
+      x-aftory-status: planned
+      x-aftory-task: PSCP-025
+      responses:
+        '200':
+          description: Evaluation with reasons and inputs (FR-045)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Evaluation' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /campaigns:
+    post:
+      tags: [Campaigns]
+      operationId: createCampaign
+      x-aftory-status: planned
+      x-aftory-task: PSCP-030
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CampaignInput' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Campaign' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /campaigns/{campaignId}:
+    parameters:
+      - $ref: '#/components/parameters/CampaignId'
+    get:
+      tags: [Campaigns]
+      operationId: getCampaign
+      x-aftory-status: planned
+      x-aftory-task: PSCP-030
+      responses:
+        '200':
+          description: Campaign
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Campaign' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /campaigns/{campaignId}/plans:
+    parameters:
+      - $ref: '#/components/parameters/CampaignId'
+    post:
+      tags: [Campaigns]
+      operationId: computePlan
+      summary: Compute a verification plan as a job (FR-052/053).
+      x-aftory-status: planned
+      x-aftory-task: PSCP-032
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [minutesBudget]
+              properties:
+                minutesBudget: { type: integer, minimum: 0, maximum: 100000 }
+      responses:
+        '202': { $ref: '#/components/responses/JobAccepted' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /plans/{planId}/approve:
+    parameters:
+      - name: planId
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/Id' }
+    post:
+      tags: [Campaigns]
+      operationId: approvePlan
+      summary: Approve a plan snapshot and create tasks; approving the same plan again creates nothing new (FR-054).
+      x-aftory-status: planned
+      x-aftory-task: PSCP-033
+      responses:
+        '200': { description: Tasks created or already present }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /campaigns/{campaignId}/communications:
+    parameters:
+      - $ref: '#/components/parameters/CampaignId'
+    post:
+      tags: [Campaigns]
+      operationId: recordCommunication
+      x-aftory-status: planned
+      x-aftory-task: PSCP-034
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [installationId, channel, occurredAt, outcome]
+              properties:
+                installationId: { $ref: '#/components/schemas/Id' }
+                channel: { enum: [email, phone, ticket, meeting, other] }
+                recipientRef: { type: string, maxLength: 200 }
+                occurredAt: { $ref: '../schemas/common.v1.schema.json#/$defs/timestamp' }
+                outcome: { type: string, maxLength: 2000 }
+      responses:
+        '201': { description: Recorded; not a confirmation of any update (FR-062) }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /campaigns/{campaignId}/exceptions:
+    parameters:
+      - $ref: '#/components/parameters/CampaignId'
+    post:
+      tags: [Campaigns]
+      operationId: requestException
+      x-aftory-status: planned
+      x-aftory-task: PSCP-034
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [installationId, reason, expiresAt]
+              properties:
+                installationId: { $ref: '#/components/schemas/Id' }
+                reason: { type: string, minLength: 10, maxLength: 2000 }
+                expiresAt: { $ref: '../schemas/common.v1.schema.json#/$defs/timestamp' }
+      responses:
+        '201': { description: Exception requested; reported separately from verified closure (FR-063) }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /campaigns/{campaignId}/close:
+    parameters:
+      - $ref: '#/components/parameters/CampaignId'
+    post:
+      tags: [Campaigns]
+      operationId: closeCampaign
+      summary: Validate closure conditions; verified closure is refused while any unit is unknown or partial (T-CAM-01).
+      x-aftory-status: planned
+      x-aftory-task: PSCP-034
+      responses:
+        '200':
+          description: Closed
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Campaign' }
+        '422': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /campaigns/{campaignId}/report:
+    parameters:
+      - $ref: '#/components/parameters/CampaignId'
+    get:
+      tags: [Campaigns]
+      operationId: getCampaignReport
+      x-aftory-status: planned
+      x-aftory-task: PSCP-035
+      parameters:
+        - name: format
+          in: query
+          required: true
+          schema: { enum: [csv, json, html] }
+      responses:
+        '200':
+          description: Report snapshot with evaluation time and policy revision (FR-065)
+          content:
+            text/csv: { schema: { type: string } }
+            application/json: { schema: { type: object } }
+            text/html: { schema: { type: string } }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /jobs/{jobId}:
+    parameters:
+      - $ref: '#/components/parameters/JobId'
+    get:
+      tags: [Jobs]
+      operationId: getJob
+      x-aftory-status: planned
+      x-aftory-task: PSCP-006
+      responses:
+        '200':
+          description: Job state
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Job' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /jobs/{jobId}/retry:
+    parameters:
+      - $ref: '#/components/parameters/JobId'
+    post:
+      tags: [Jobs]
+      operationId: retryJob
+      x-aftory-status: planned
+      x-aftory-task: PSCP-006
+      responses:
+        '202': { $ref: '#/components/responses/JobAccepted' }
+        default: { $ref: '#/components/responses/Problem' }
+
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: __Host-aftory
+      description: Browser session established through OIDC (FR-002, PSCP-005). Secure, HttpOnly, SameSite; CSRF token on writes.
+    integration:
+      type: http
+      scheme: bearer
+      description: Per-source credential scoped to one tenant and its allowed nodes and kinds (FR-040, PSCP-020). Not usable for the UI.
+
+  parameters:
+    Cursor:
+      name: cursor
+      in: query
+      schema: { type: string, maxLength: 500 }
+    Limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+    IfMatch:
+      name: If-Match
+      in: header
+      required: true
+      schema: { type: string }
+    ProductId:
+      name: productId
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/Id' }
+    ReleaseId:
+      name: releaseId
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/Id' }
+    InstallationId:
+      name: installationId
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/Id' }
+    ImportId:
+      name: importId
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/Id' }
+    CampaignId:
+      name: campaignId
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/Id' }
+    JobId:
+      name: jobId
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/Id' }
+
+  responses:
+    Problem:
+      description: Error as RFC 9457 problem details
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    JobAccepted:
+      description: Work queued as a job
+      headers:
+        Location: { schema: { type: string } }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Job' }
+
+  schemas:
+    Id:
+      type: string
+      format: uuid
+      description: Server-generated identifier. Never meaningful across tenants.
+
+    Problem:
+      type: object
+      required: [type, title, status, correlationId]
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        correlationId: { type: string }
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items: { type: string }
+
+    PageInfo:
+      type: object
+      required: [total]
+      properties:
+        total: { type: integer, minimum: 0 }
+        nextCursor: { type: [string, 'null'] }
+
+    ProductInput:
+      type: object
+      additionalProperties: false
+      required: [externalId, name]
+      properties:
+        externalId: { $ref: '../schemas/common.v1.schema.json#/$defs/externalId' }
+        name: { type: string, minLength: 1, maxLength: 200 }
+
+    Product:
+      type: object
+      required: [id, externalId, name, archived]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        externalId: { type: string }
+        name: { type: string }
+        archived: { type: boolean }
+
+    ProductPage:
+      type: object
+      required: [items, page]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/Product' } }
+        page: { $ref: '#/components/schemas/PageInfo' }
+
+    Release:
+      type: object
+      required: [id, productId, releaseExternalId, versionLabel, manifestDigest, registeredAt]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        productId: { $ref: '#/components/schemas/Id' }
+        releaseExternalId: { type: string }
+        versionLabel: { type: string }
+        manifestDigest: { $ref: '../schemas/common.v1.schema.json#/$defs/sha256' }
+        registeredAt: { $ref: '../schemas/common.v1.schema.json#/$defs/timestamp' }
+
+    ImportPreview:
+      type: object
+      required: [id, rows, errors, expiresAt]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        rows:
+          type: object
+          properties:
+            new: { type: integer }
+            unchanged: { type: integer }
+            changed: { type: integer }
+            rejected: { type: integer }
+        errors:
+          type: array
+          items:
+            type: object
+            required: [file, row, column, code]
+            properties:
+              file: { enum: [customers, installations, nodes] }
+              row: { type: integer, minimum: 1 }
+              column: { type: string }
+              code: { type: string }
+              message: { type: string }
+        expiresAt: { $ref: '../schemas/common.v1.schema.json#/$defs/timestamp' }
+
+    Installation:
+      type: object
+      required: [id, externalId, customerId, productId, environment, topology]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        externalId: { type: string }
+        customerId: { $ref: '#/components/schemas/Id' }
+        productId: { $ref: '#/components/schemas/Id' }
+        environment: { enum: [production, staging, test, other] }
+        topology:
+          type: object
+          required: [state]
+          properties:
+            state: { enum: [confirmed, unconfirmed, expired] }
+            confirmedAt: { $ref: '../schemas/common.v1.schema.json#/$defs/timestamp' }
+            validUntil: { $ref: '../schemas/common.v1.schema.json#/$defs/timestamp' }
+            source: { type: string }
+
+    Node:
+      type: object
+      required: [id, externalId, installationId, nodeType, status]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        externalId: { type: string }
+        installationId: { $ref: '#/components/schemas/Id' }
+        nodeType: { enum: [server, vm, container, workstation, other] }
+        role: { type: string }
+        status: { enum: [active, decommissioned] }
+
+    NodePage:
+      type: object
+      required: [items, page]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/Node' } }
+        page: { $ref: '#/components/schemas/PageInfo' }
+
+    AssessmentOutcome:
+      enum: [affected, fixed, not_affected, unknown]
+
+    AssessmentInput:
+      type: object
+      additionalProperties: false
+      required: [outcome, reason]
+      properties:
+        outcome: { $ref: '#/components/schemas/AssessmentOutcome' }
+        reason: { type: string, minLength: 10, maxLength: 4000 }
+        evidenceRefs: { type: array, items: { type: string, maxLength: 500 } }
+
+    Assessment:
+      type: object
+      required: [id, releaseId, vulnerabilityId, outcome, reason, status, revision]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        releaseId: { $ref: '#/components/schemas/Id' }
+        vulnerabilityId: { type: string }
+        outcome: { $ref: '#/components/schemas/AssessmentOutcome' }
+        reason: { type: string }
+        status: { enum: [draft, approved, review_required, superseded] }
+        revision: { type: integer, minimum: 1 }
+        approvedBy: { type: string }
+        approvedAt: { $ref: '../schemas/common.v1.schema.json#/$defs/timestamp' }
+
+    SecurityState:
+      description: State of one vulnerability on a node or installation, computed by the backend only (docs/05).
+      enum: [affected, fixed, not_affected, partial, unknown, pending, stale, conflict, review_required]
+
+    Evaluation:
+      type: object
+      required: [id, scope, state, reasons, inputs, policyRevision, evaluatedAt]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        scope:
+          type: object
+          required: [vulnerabilityId]
+          properties:
+            vulnerabilityId: { type: string }
+            installationId: { $ref: '#/components/schemas/Id' }
+            nodeId: { $ref: '#/components/schemas/Id' }
+        state: { $ref: '#/components/schemas/SecurityState' }
+        reasons:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [code]
+            properties:
+              code: { type: string }
+              detail: { type: string }
+        inputs:
+          type: object
+          properties:
+            evidenceIds: { type: array, items: { $ref: '#/components/schemas/Id' } }
+            assessmentId: { $ref: '#/components/schemas/Id' }
+            releaseId: { $ref: '#/components/schemas/Id' }
+        policyRevision: { type: integer }
+        evaluatedAt: { $ref: '../schemas/common.v1.schema.json#/$defs/timestamp' }
+        validUntil: { $ref: '../schemas/common.v1.schema.json#/$defs/timestamp' }
+
+    ExposurePage:
+      type: object
+      required: [items, totals, page]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/Evaluation' } }
+        totals:
+          type: object
+          description: Count per state; the sum equals page.total (FR-034).
+          additionalProperties: { type: integer, minimum: 0 }
+        page: { $ref: '#/components/schemas/PageInfo' }
+
+    IngestReceipt:
+      type: object
+      required: [evidenceId, eventId, receivedAt, validation]
+      properties:
+        evidenceId: { $ref: '#/components/schemas/Id' }
+        eventId: { type: string }
+        receivedAt: { $ref: '../schemas/common.v1.schema.json#/$defs/timestamp' }
+        validation: { enum: [pending, accepted, quarantined, rejected] }
+
+    Evidence:
+      type: object
+      required: [id, kind, nodeId, sourceId, observedAt, receivedAt, method, validation]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        kind: { enum: [runtime, offline-runtime, pipeline, download, manual, change] }
+        nodeId: { $ref: '#/components/schemas/Id' }
+        sourceId: { $ref: '#/components/schemas/Id' }
+        observedAt: { $ref: '../schemas/common.v1.schema.json#/$defs/timestamp' }
+        receivedAt: { $ref: '../schemas/common.v1.schema.json#/$defs/timestamp' }
+        method: { type: string }
+        recognisedReleaseId: { type: [string, 'null'] }
+        validation: { enum: [pending, accepted, quarantined, rejected] }
+        validationReasons: { type: array, items: { type: string } }
+
+    CampaignInput:
+      type: object
+      additionalProperties: false
+      required: [productId, vulnerabilityId, ownerRef]
+      properties:
+        productId: { $ref: '#/components/schemas/Id' }
+        vulnerabilityId: { type: string, maxLength: 100 }
+        targetReleaseId: { $ref: '#/components/schemas/Id' }
+        ownerRef: { type: string, maxLength: 200 }
+        dueAt: { $ref: '../schemas/common.v1.schema.json#/$defs/timestamp' }
+
+    Campaign:
+      type: object
+      required: [id, productId, vulnerabilityId, status, scopeRevision]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        productId: { $ref: '#/components/schemas/Id' }
+        vulnerabilityId: { type: string }
+        targetReleaseId: { $ref: '#/components/schemas/Id' }
+        status: { enum: [open, verified_closed, closed_with_exceptions, reopened] }
+        scopeRevision: { type: integer }
+        dueAt: { $ref: '../schemas/common.v1.schema.json#/$defs/timestamp' }
+
+    Job:
+      type: object
+      required: [id, type, state, createdAt]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        type: { type: string }
+        state: { enum: [queued, running, succeeded, failed, dead_lettered] }
+        attempts: { type: integer, minimum: 0 }
+        createdAt: { $ref: '../schemas/common.v1.schema.json#/$defs/timestamp' }
+        finishedAt: { $ref: '../schemas/common.v1.schema.json#/$defs/timestamp' }
+        error: { type: string }

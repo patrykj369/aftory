@@ -1,0 +1,165 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Contract tests (PSCP-004): schemas compile, valid fixtures (including real lab output) pass,
+// every invalid fixture is rejected, CSV templates follow their spec, and the OpenAPI document
+// is valid and resolves every reference.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import Ajv2020 from 'ajv/dist/2020.js';
+import addFormats from 'ajv-formats';
+import SwaggerParser from '@apidevtools/swagger-parser';
+import { validateCsv, idsOf } from './csv.mjs';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const lab = join(root, '..', 'lab', 'fixtures');
+const read = (p) => readFileSync(p, 'utf8');
+const json = (p) => JSON.parse(read(p));
+
+const ajv = new Ajv2020({ allErrors: true, strict: true, strictRequired: false });
+addFormats(ajv);
+for (const f of readdirSync(join(root, 'schemas'))) ajv.addSchema(json(join(root, 'schemas', f)));
+const schema = (name) => {
+  const v = ajv.getSchema(`https://contracts.aftory.local/schemas/${name}.v1.schema.json`);
+  assert.ok(v, `schema ${name} not found`);
+  return v;
+};
+
+// Schemas carry stable $id URLs; tooling resolves them to the files in schemas/ (no network).
+const ID_BASE = 'https://contracts.aftory.local/schemas/';
+const parserOptions = {
+  resolve: {
+    aftory: {
+      order: 1,
+      canRead: (file) => file.url.startsWith(ID_BASE),
+      read: (file) => read(join(root, 'schemas', file.url.slice(ID_BASE.length).split('#')[0])),
+    },
+  },
+};
+
+const accept = (name, doc, label) => {
+  const validate = schema(name);
+  assert.ok(validate(doc), `${label} should be valid: ${ajv.errorsText(validate.errors)}`);
+};
+
+test('real lab runtime events match the ingest schema', () => {
+  const dirs = [join(lab, 'events'), join(lab, 'swap', '1-no-restart'), join(lab, 'swap', '2-after-restart')];
+  let count = 0;
+  for (const dir of dirs) {
+    for (const f of readdirSync(dir).filter((x) => x.endsWith('.json'))) {
+      accept('ingest-event', json(join(dir, f)), `${dir}/${f}`);
+      count++;
+    }
+  }
+  assert.ok(count >= 8, `expected lab events, found ${count}`);
+});
+
+test('a file swapped without restart is representable and flagged', () => {
+  const evt = json(join(lab, 'swap', '1-no-restart', 'a1.json'));
+  accept('ingest-event', evt, 'swap a1');
+  assert.ok(evt.artifacts.some((a) => a.diskChangedSinceStartup === true));
+});
+
+test('real lab release manifests match the release manifest schema', () => {
+  for (const f of readdirSync(join(lab, 'releases'))) accept('release-manifest', json(join(lab, 'releases', f)), f);
+});
+
+test('hand-written valid fixtures pass', () => {
+  for (const f of readdirSync(join(root, 'fixtures', 'valid'))) {
+    const name = f.startsWith('findings') ? 'findings-import' : f.startsWith('release') ? 'release-manifest' : 'ingest-event';
+    accept(name, json(join(root, 'fixtures', 'valid', f)), f);
+  }
+});
+
+test('the lab SCA result agrees with the findings fixture', () => {
+  const sca = json(join(lab, 'sca', 'lab-app-b101.vulnerable.json'));
+  const advisories = JSON.stringify(sca).match(/GHSA-[a-z0-9-]+/g) ?? [];
+  const fixture = json(join(root, 'fixtures', 'valid', 'findings-import-b101.json'));
+  assert.deepEqual([...new Set(advisories)], fixture.findings.map((x) => x.vulnerabilityId));
+});
+
+test('every invalid fixture is rejected for its schema', () => {
+  const dir = join(root, 'fixtures', 'invalid');
+  const index = json(join(dir, 'index.json'));
+  const files = readdirSync(dir).filter((f) => f.endsWith('.json') && f !== 'index.json');
+  assert.deepEqual(files.sort(), Object.keys(index).filter((k) => !k.startsWith('$')).sort(), 'index.json lists every invalid fixture');
+  for (const f of files) {
+    const validate = schema(index[f].schema);
+    assert.equal(validate(json(join(dir, f))), false, `${f} must be rejected: ${index[f].reason}`);
+  }
+});
+
+const spec = json(join(root, 'csv', 'columns.v1.json'));
+
+test('CSV templates are valid against their column spec', () => {
+  const customers = read(join(root, 'csv', 'customers.v1.csv'));
+  const installations = read(join(root, 'csv', 'installations.v1.csv'));
+  const nodes = read(join(root, 'csv', 'nodes.v1.csv'));
+  const known = { customers: idsOf(spec, 'customers', customers), installations: idsOf(spec, 'installations', installations) };
+  assert.deepEqual(validateCsv(spec, 'customers', customers, known), []);
+  assert.deepEqual(validateCsv(spec, 'installations', installations, known), []);
+  assert.deepEqual(validateCsv(spec, 'nodes', nodes, known), []);
+});
+
+test('invalid CSV files are rejected with row-level codes', () => {
+  const dir = join(root, 'fixtures', 'invalid', 'csv');
+  const known = {
+    customers: idsOf(spec, 'customers', read(join(root, 'csv', 'customers.v1.csv'))),
+    installations: idsOf(spec, 'installations', read(join(root, 'csv', 'installations.v1.csv'))),
+  };
+  const codes = (file, f) => validateCsv(spec, file, read(join(dir, f)), known).map((e) => e.code);
+
+  assert.deepEqual(codes('customers', 'customers-formula.csv'), ['formula_prefix']);
+  assert.deepEqual(codes('customers', 'customers-wrong-header-order.csv'), ['header_mismatch']);
+  assert.deepEqual(codes('installations', 'installations-bad-enum-and-reference.csv').sort(), ['invalid_value', 'unknown_reference']);
+  assert.deepEqual(codes('installations', 'installations-confirmed-without-source.csv').sort(), ['invalid_timestamp', 'required_with']);
+  assert.deepEqual(codes('nodes', 'nodes-duplicate.csv'), ['duplicate']);
+});
+
+test('OpenAPI document is valid and every reference resolves', async () => {
+  const api = await SwaggerParser.validate(join(root, 'openapi', 'aftory-api.v1.yaml'), parserOptions);
+  assert.equal(api.openapi.startsWith('3.1'), true);
+  for (const [path, item] of Object.entries(api.paths)) {
+    for (const [method, op] of Object.entries(item)) {
+      if (typeof op !== 'object' || !op.operationId) continue;
+      assert.ok(['implemented', 'planned'].includes(op['x-aftory-status']), `${method} ${path} needs x-aftory-status`);
+      assert.match(op['x-aftory-task'] ?? '', /^PSCP-\d{3}$/, `${method} ${path} needs x-aftory-task`);
+    }
+  }
+});
+
+test('OpenAPI covers every route listed in docs/06 §3', async () => {
+  const api = await SwaggerParser.parse(join(root, 'openapi', 'aftory-api.v1.yaml'), parserOptions);
+  const expected = [
+    'get /products', 'post /products', 'post /products/{productId}/releases', 'post /releases/{releaseId}/sbom-imports',
+    'post /installation-imports', 'post /installation-imports/{importId}/commit', 'get /installations/{installationId}',
+    'get /installations/{installationId}/nodes', 'post /installations/{installationId}/topology-observations',
+    'post /findings/imports', 'put /releases/{releaseId}/assessments/{vulnerabilityId}', 'post /assessments/{assessmentId}/approve',
+    'get /exposures', 'post /ingest/events', 'get /evidence/{evidenceId}', 'get /evaluations/{evaluationId}',
+    'post /campaigns', 'get /campaigns/{campaignId}', 'post /campaigns/{campaignId}/plans', 'post /plans/{planId}/approve',
+    'post /campaigns/{campaignId}/communications', 'post /campaigns/{campaignId}/exceptions', 'post /campaigns/{campaignId}/close',
+    'get /campaigns/{campaignId}/report', 'get /jobs/{jobId}', 'post /jobs/{jobId}/retry',
+  ];
+  const actual = Object.entries(api.paths).flatMap(([p, item]) => Object.keys(item).filter((m) => m !== 'parameters').map((m) => `${m} ${p}`));
+  for (const route of expected) assert.ok(actual.includes(route), `missing ${route}`);
+});
+
+test('implemented operations match the running API surface', async () => {
+  const api = await SwaggerParser.parse(join(root, 'openapi', 'aftory-api.v1.yaml'), parserOptions);
+  const implemented = Object.entries(api.paths).flatMap(([p, item]) =>
+    Object.entries(item).filter(([, op]) => op?.['x-aftory-status'] === 'implemented').map(([m]) => `${m} /api/v1${p}`));
+  const source = read(join(root, '..', 'src', 'Api', 'Endpoints', 'SystemEndpoints.cs'));
+  for (const route of implemented) {
+    const [, path] = route.split(' ');
+    assert.ok(source.includes(`"${path}"`), `${route} is marked implemented but not mapped in the API`);
+  }
+});
+
+test('the ingest example in docs/06 §4 is a valid event', () => {
+  const doc = read(join(root, '..', 'docs', '06_ARCHITECTURE_INTEGRATIONS.md'));
+  const example = /```json\n([\s\S]*?)```/.exec(doc)?.[1];
+  assert.ok(example, 'docs/06 has a JSON example');
+  accept('ingest-event', JSON.parse(example), 'docs/06 §4 example');
+});

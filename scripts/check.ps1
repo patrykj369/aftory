@@ -78,6 +78,12 @@ try {
     Invoke-Step 'web lint, typecheck, test, build' { Push-Location $web; try { npm run check | Out-Host } finally { Pop-Location } }
     Invoke-Step 'npm audit (SCA)' { Push-Location $web; try { npm audit --audit-level=low | Out-Host } finally { Pop-Location } }
 
+    # --- Contracts --------------------------------------------------------------
+    $contracts = Join-Path $Root 'contracts'
+    Invoke-Step 'contracts npm ci' { Push-Location $contracts; try { npm ci --no-fund --no-audit | Out-Host } finally { Pop-Location } }
+    Invoke-Step 'contract tests (schemas, fixtures, CSV, OpenAPI)' { Push-Location $contracts; try { npm test | Out-Host } finally { Pop-Location } }
+    Invoke-Step 'npm audit contracts (SCA)' { Push-Location $contracts; try { npm audit --audit-level=low | Out-Host } finally { Pop-Location } }
+
     # --- SBOM and licences ----------------------------------------------------
     Invoke-Step 'SBOM .NET (CycloneDX)' {
         dotnet CycloneDX Aftory.slnx --exclude-test-projects --output-format Json -o (Join-Path $Out 'sbom') -fn dotnet.cdx.json --set-name Aftory --set-version 0.1.0 --disable-package-restore | Out-Host
@@ -122,7 +128,7 @@ try {
         return $true
     }
     Invoke-Step 'SPDX headers' {
-        $files = git ls-files --cached --others --exclude-standard -- 'src/**/*.cs' 'src/**/*.ts' 'src/**/*.tsx' 'tests/**/*.cs' 'scripts/*' |
+        $files = git ls-files --cached --others --exclude-standard -- 'src/**/*.cs' 'src/**/*.ts' 'src/**/*.tsx' 'tests/**/*.cs' 'scripts/*' 'contracts/test/*' 'contracts/openapi/*' 'lab/**/*.cs' |
             Where-Object { $_ -notmatch '/Migrations/.*Designer\.cs$' }
         $missing = @($files | Where-Object { -not (Select-String -Path $_ -Pattern 'SPDX-License-Identifier' -Quiet) })
         if ($missing.Count -gt 0) { Write-Host 'Missing SPDX header:'; $missing | ForEach-Object { Write-Host "  $_" }; return $false }

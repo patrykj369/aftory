@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.aftory.local/schemas/common.v1.schema.json",
+  "title": "Aftory common definitions v1",
+  "description": "SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0. Shared building blocks of Aftory contracts.",
+  "$defs": {
+    "externalId": {
+      "description": "Identifier chosen by the producer or its systems. Opaque to Aftory; never interpreted as a version or a tenant.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]*$"
+    },
+    "timestamp": {
+      "description": "RFC 3339 date-time with an explicit offset. Times without an offset are rejected.",
+      "type": "string",
+      "format": "date-time",
+      "pattern": "(Z|[+-][0-9]{2}:[0-9]{2})$"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "mvid": {
+      "description": ".NET Module Version ID of a compiled assembly (lab/README.md, conclusion 1).",
+      "type": "string",
+      "format": "uuid"
+    },
+    "artifactName": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 260,
+      "pattern": "^[^/\\\\\\u0000-\\u001f]+$"
+    },
+    "artifact": {
+      "description": "One file of a release or one artifact observed on a node. digest is always SHA-256 in v1.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "algorithm", "digest"],
+      "properties": {
+        "name": { "$ref": "#/$defs/artifactName" },
+        "mvid": { "$ref": "#/$defs/mvid" },
+        "algorithm": { "const": "sha256" },
+        "digest": { "$ref": "#/$defs/sha256" }
+      }
+    }
+  }
+}

@@ -72,6 +72,12 @@ step "npm ci" web npm ci --no-fund --no-audit
 step "web lint, typecheck, test, build" web npm run check
 step "npm audit (SCA)" web npm audit --audit-level=low
 
+# --- Contracts ----------------------------------------------------------------
+contracts() { (cd "$ROOT/contracts" && "$@"); }
+step "contracts npm ci" contracts npm ci --no-fund --no-audit
+step "contract tests (schemas, fixtures, CSV, OpenAPI)" contracts npm test
+step "npm audit contracts (SCA)" contracts npm audit --audit-level=low
+
 # --- SBOM and licences --------------------------------------------------------
 step "SBOM .NET (CycloneDX)" dotnet CycloneDX Aftory.slnx --exclude-test-projects --output-format Json \
   -o "$OUT/sbom" -fn dotnet.cdx.json --set-name Aftory --set-version 0.1.0 --disable-package-restore
@@ -104,7 +110,7 @@ step "no CI/CD workflows (ADR-013)" no_ci
 
 spdx_headers() {
   local missing
-  missing="$(git ls-files --cached --others --exclude-standard -- 'src/**/*.cs' 'src/**/*.ts' 'src/**/*.tsx' 'tests/**/*.cs' 'scripts/*' \
+  missing="$(git ls-files --cached --others --exclude-standard -- 'src/**/*.cs' 'src/**/*.ts' 'src/**/*.tsx' 'tests/**/*.cs' 'scripts/*' 'contracts/test/*' 'contracts/openapi/*' 'lab/**/*.cs' \
     | grep -v '/Migrations/.*Designer.cs$' | while read -r f; do grep -q 'SPDX-License-Identifier' "$f" || echo "$f"; done)"
   if [[ -n "$missing" ]]; then echo "Missing SPDX header:"; echo "$missing"; return 1; fi
   echo "All source files carry the SPDX header."

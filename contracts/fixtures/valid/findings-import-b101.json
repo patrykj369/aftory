@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "importId": "sca-lab-app-b101-2026-12-01",
+  "releaseExternalId": "lab-app-b101",
+  "scanner": { "name": "dotnet list package --vulnerable", "version": "10.0.115", "database": "GitHub Advisory Database via nuget.org" },
+  "scannedAt": "2026-12-01T10:04:00Z",
+  "findings": [
+    {
+      "vulnerabilityId": "GHSA-5crp-9r3c-p9vr",
+      "component": { "purl": "pkg:nuget/Newtonsoft.Json@12.0.3", "name": "Newtonsoft.Json", "version": "12.0.3" },
+      "severity": "high",
+      "advisoryUrl": "https://github.com/advisories/GHSA-5crp-9r3c-p9vr"
+    }
+  ]
+}

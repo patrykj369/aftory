@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "eventId": "azdo-run-4711-deploy-b1",
+  "kind": "pipeline",
+  "installationExternalId": "lab-cust-b-prod",
+  "nodeExternalId": "b1",
+  "observedAt": "2026-12-01T08:15:00Z",
+  "claimedReleaseExternalId": "lab-app-b102",
+  "pipeline": { "system": "azure-devops", "runId": "4711", "stage": "deployment", "result": "succeeded" }
+}

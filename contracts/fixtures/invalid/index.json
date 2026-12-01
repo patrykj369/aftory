@@ -1,0 +1,18 @@
+{
+  "$comment": "Each invalid fixture, the schema it must fail and why. Contract tests require every file here to be rejected.",
+  "event-tenant-in-payload.json": { "schema": "ingest-event", "reason": "tenant comes from authentication, never from the payload" },
+  "event-self-verified.json": { "schema": "ingest-event", "reason": "a sender cannot declare its own event verified" },
+  "event-received-at-in-payload.json": { "schema": "ingest-event", "reason": "receivedAt is set by the server" },
+  "event-time-without-offset.json": { "schema": "ingest-event", "reason": "timestamps need an explicit offset" },
+  "event-runtime-without-artifacts.json": { "schema": "ingest-event", "reason": "a runtime observation without artifacts cannot identify a release" },
+  "event-runtime-without-process-start.json": { "schema": "ingest-event", "reason": "runtime events must say when the process started (restart detection)" },
+  "event-bad-digest.json": { "schema": "ingest-event", "reason": "digest must be 64 lower-case hex characters" },
+  "event-unsupported-algorithm.json": { "schema": "ingest-event", "reason": "only sha256 in v1" },
+  "event-bad-event-id.json": { "schema": "ingest-event", "reason": "eventId has a restricted character set" },
+  "event-unknown-kind.json": { "schema": "ingest-event", "reason": "kind is a closed list" },
+  "event-path-in-artifact-name.json": { "schema": "ingest-event", "reason": "artifact names cannot contain paths" },
+  "event-pipeline-without-details.json": { "schema": "ingest-event", "reason": "pipeline events need run, stage and result" },
+  "event-future-schema-version.json": { "schema": "ingest-event", "reason": "unknown schemaVersion is rejected, not guessed" },
+  "findings-with-assessment.json": { "schema": "findings-import", "reason": "a finding cannot carry an assessment outcome" },
+  "release-manifest-without-artifacts.json": { "schema": "release-manifest", "reason": "a release needs at least one artifact" }
+}

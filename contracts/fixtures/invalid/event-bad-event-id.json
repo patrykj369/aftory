@@ -1,0 +1,1 @@
+{ "schemaVersion": 1, "installationExternalId": "lab-cust-a-prod", "nodeExternalId": "a1", "eventId": "has spaces", "kind": "manual", "observedAt": "2026-12-01T10:00:00Z", "manual": { "statement": "ok" } }
