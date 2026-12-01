@@ -5,7 +5,7 @@ export type Lang = 'en' | 'pl';
 
 const en = {
   meta: {
-    title: 'Aftory — Security doesn’t end at release',
+    title: 'Aftory | Security doesn’t end at release',
     description:
       'Aftory connects releases, vulnerabilities, customer installations and runtime evidence, so B2B software vendors know what runs and can prove what’s fixed.',
   },
@@ -298,7 +298,7 @@ export type Copy = typeof en;
 
 const pl: Copy = {
   meta: {
-    title: 'Aftory — Bezpieczeństwo nie kończy się na wydaniu',
+    title: 'Aftory | Bezpieczeństwo nie kończy się na wydaniu',
     description:
       'Aftory łączy wydania, podatności, instalacje klientów i dowody z runtime, aby producenci oprogramowania B2B wiedzieli, co działa, i mogli potwierdzić, co naprawiono.',
   },

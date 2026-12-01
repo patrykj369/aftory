@@ -43,7 +43,7 @@ export default function LicensePage() {
   const other: Lang = lang === 'en' ? 'pl' : 'en';
   useEffect(() => {
     document.documentElement.lang = lang;
-    document.title = `${lp.title} — Aftory`;
+    document.title = `${lp.title} | Aftory`;
     saveLang(lang);
   }, [lang, lp.title]);
   const home = `./index.html?lang=${lang}`;
