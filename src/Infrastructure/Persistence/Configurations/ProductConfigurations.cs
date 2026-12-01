@@ -1,0 +1,80 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+
+using Aftory.Domain.Products;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace Aftory.Infrastructure.Persistence.Configurations;
+
+// Children reference their parent through (tenant_id, id), so a release can never point at a
+// product of another tenant, even through a bug in the application (ADR-007, T-SEC-01).
+
+internal sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
+{
+    public void Configure(EntityTypeBuilder<Product> b)
+    {
+        b.ToTable("products");
+        b.HasKey(x => x.Id);
+        b.HasAlternateKey(x => new { x.TenantId, x.Id });
+        b.Property(x => x.Id).HasColumnName("id");
+        b.Property(x => x.TenantId).HasColumnName("tenant_id");
+        b.Property(x => x.ExternalId).HasColumnName("external_id").HasMaxLength(128);
+        b.Property(x => x.Name).HasColumnName("name").HasMaxLength(200);
+        b.Property(x => x.Status).HasColumnName("status").HasMaxLength(20).HasConversion(SnakeEnum.Converter<ProductStatus>());
+        b.Property(x => x.CreatedAt).HasColumnName("created_at");
+        b.Property(x => x.CreatedBy).HasColumnName("created_by");
+        b.Property(x => x.ArchivedAt).HasColumnName("archived_at");
+        b.Property(x => x.ArchivedBy).HasColumnName("archived_by");
+        b.HasIndex(x => new { x.TenantId, x.ExternalId }).IsUnique();
+        b.HasIndex(x => new { x.TenantId, x.Name, x.Id });
+        b.HasOne<Domain.Identity.Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class ReleaseConfiguration : IEntityTypeConfiguration<Release>
+{
+    public void Configure(EntityTypeBuilder<Release> b)
+    {
+        b.ToTable("releases");
+        b.HasKey(x => x.Id);
+        b.HasAlternateKey(x => new { x.TenantId, x.Id });
+        b.Property(x => x.Id).HasColumnName("id");
+        b.Property(x => x.TenantId).HasColumnName("tenant_id");
+        b.Property(x => x.ProductId).HasColumnName("product_id");
+        b.Property(x => x.ExternalId).HasColumnName("external_id").HasMaxLength(128);
+        b.Property(x => x.VersionLabel).HasColumnName("version_label").HasMaxLength(64);
+        b.Property(x => x.IdentityNote).HasColumnName("identity_note").HasMaxLength(200);
+        b.Property(x => x.PublishedAt).HasColumnName("published_at");
+        b.Property(x => x.ManifestDigest).HasColumnName("manifest_digest").HasMaxLength(64);
+        b.Property(x => x.ArtifactSetDigest).HasColumnName("artifact_set_digest").HasMaxLength(64);
+        b.Property(x => x.RegisteredAt).HasColumnName("registered_at");
+        b.Property(x => x.RegisteredBy).HasColumnName("registered_by");
+        // The release id is per product; the artifact set is per product too (recognition would be ambiguous).
+        b.HasIndex(x => new { x.TenantId, x.ProductId, x.ExternalId }).IsUnique();
+        b.HasIndex(x => new { x.TenantId, x.ProductId, x.ArtifactSetDigest }).IsUnique();
+        b.HasIndex(x => new { x.TenantId, x.ProductId, x.RegisteredAt, x.Id });
+        b.HasOne<Product>().WithMany().HasForeignKey(x => new { x.TenantId, x.ProductId })
+            .HasPrincipalKey(p => new { p.TenantId, p.Id }).OnDelete(DeleteBehavior.Restrict);
+        b.HasMany(x => x.Artifacts).WithOne().HasForeignKey(x => new { x.TenantId, x.ReleaseId })
+            .HasPrincipalKey(r => new { r.TenantId, r.Id }).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class ReleaseArtifactConfiguration : IEntityTypeConfiguration<ReleaseArtifact>
+{
+    public void Configure(EntityTypeBuilder<ReleaseArtifact> b)
+    {
+        b.ToTable("release_artifacts");
+        b.HasKey(x => new { x.TenantId, x.ReleaseId, x.Name });
+        b.Property(x => x.TenantId).HasColumnName("tenant_id");
+        b.Property(x => x.ReleaseId).HasColumnName("release_id");
+        b.Property(x => x.Name).HasColumnName("name").HasMaxLength(260);
+        b.Property(x => x.Mvid).HasColumnName("mvid");
+        b.Property(x => x.Algorithm).HasColumnName("algorithm").HasMaxLength(20);
+        b.Property(x => x.Digest).HasColumnName("digest").HasMaxLength(64);
+        // Runtime recognition (PSCP-022) looks artifacts up by MVID and by digest.
+        b.HasIndex(x => new { x.TenantId, x.Mvid }).HasFilter("mvid IS NOT NULL");
+        b.HasIndex(x => new { x.TenantId, x.Digest });
+        b.ToTable(t => t.HasCheckConstraint("ck_release_artifacts_digest", "algorithm = 'sha256' AND digest ~ '^[0-9a-f]{64}$'"));
+    }
+}

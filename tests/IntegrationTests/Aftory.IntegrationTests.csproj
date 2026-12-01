@@ -19,4 +19,8 @@
   <ItemGroup>
     <Using Include="Xunit" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Real manifests from the lab (PSCP-002): b102 and b103 share the label 1.4.1 (T-REG-01). -->
+    <None Include="..\..\lab\fixtures\releases\*.json" LinkBase="fixtures/releases" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

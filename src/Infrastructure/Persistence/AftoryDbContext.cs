@@ -3,6 +3,7 @@
 using System.Linq.Expressions;
 using Aftory.Domain.Identity;
 using Aftory.Domain.Platform;
+using Aftory.Domain.Products;
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
@@ -33,6 +34,10 @@ public sealed class AftoryDbContext(DbContextOptions<AftoryDbContext> options, I
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
     public DbSet<IdempotencyRecord> IdempotencyRecords => Set<IdempotencyRecord>();
     public DbSet<RawDocument> RawDocuments => Set<RawDocument>();
+
+    public DbSet<Product> Products => Set<Product>();
+    public DbSet<Release> Releases => Set<Release>();
+    public DbSet<ReleaseArtifact> ReleaseArtifacts => Set<ReleaseArtifact>();
 
     /// <summary>
     /// ASP.NET Core data-protection keys (they encrypt session cookies). Kept in the database so

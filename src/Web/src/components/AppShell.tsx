@@ -10,6 +10,8 @@ import { Wordmark } from './Brand';
 interface Section {
   key: MessageKey;
   href?: string;
+  /** Deeper pages that belong to the section, such as a product's releases. */
+  prefixes?: string[];
   visible?: (tenant: Membership | null) => boolean;
 }
 
@@ -18,7 +20,7 @@ interface Section {
 // convenience: the API enforces every role.
 const sections: Section[] = [
   { key: 'nav.overview', href: '/' },
-  { key: 'nav.products' },
+  { key: 'nav.products', href: '/products', prefixes: ['/products/', '/releases/'] },
   { key: 'nav.installations' },
   { key: 'nav.vulnerabilities' },
   { key: 'nav.evidence' },
@@ -69,24 +71,27 @@ export function AppShell({
           <ul className="nav-list">
             {sections
               .filter((s) => !s.visible || s.visible(tenant))
-              .map(({ key, href }) => (
-                <li key={key}>
-                  {href ? (
-                    <Link
-                      className={`nav-item${path === href ? ' is-current' : ''}`}
-                      href={href}
-                      aria-current={path === href ? 'page' : undefined}
-                    >
-                      {t(key)}
-                    </Link>
-                  ) : (
-                    <span className="nav-item is-disabled" aria-disabled="true" title={t('nav.unavailable')}>
-                      {t(key)}
-                      <span className="visually-hidden">, {t('nav.unavailable')}</span>
-                    </span>
-                  )}
-                </li>
-              ))}
+              .map(({ key, href, prefixes }) => {
+                const current = path === href || (prefixes ?? []).some((p) => path.startsWith(p));
+                return (
+                  <li key={key}>
+                    {href ? (
+                      <Link
+                        className={`nav-item${current ? ' is-current' : ''}`}
+                        href={href}
+                        aria-current={path === href ? 'page' : current ? 'location' : undefined}
+                      >
+                        {t(key)}
+                      </Link>
+                    ) : (
+                      <span className="nav-item is-disabled" aria-disabled="true" title={t('nav.unavailable')}>
+                        {t(key)}
+                        <span className="visually-hidden">, {t('nav.unavailable')}</span>
+                      </span>
+                    )}
+                  </li>
+                );
+              })}
           </ul>
         </nav>
       </aside>
