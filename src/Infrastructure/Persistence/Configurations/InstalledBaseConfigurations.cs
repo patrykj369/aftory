@@ -1,0 +1,150 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+
+using Aftory.Domain.InstalledBase;
+using Aftory.Domain.Products;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace Aftory.Infrastructure.Persistence.Configurations;
+
+// Same rule as the product registry: every reference goes through (tenant_id, id), so an
+// installation can never point at another tenant's customer or product (ADR-007, T-SEC-01).
+
+internal sealed class CustomerConfiguration : IEntityTypeConfiguration<Customer>
+{
+    public void Configure(EntityTypeBuilder<Customer> b)
+    {
+        b.ToTable("customers");
+        b.HasKey(x => x.Id);
+        b.HasAlternateKey(x => new { x.TenantId, x.Id });
+        b.Property(x => x.Id).HasColumnName("id");
+        b.Property(x => x.TenantId).HasColumnName("tenant_id");
+        b.Property(x => x.ExternalId).HasColumnName("external_id").HasMaxLength(128);
+        b.Property(x => x.Name).HasColumnName("name").HasMaxLength(200);
+        b.Property(x => x.CrmRef).HasColumnName("crm_ref").HasMaxLength(128);
+        b.Property(x => x.Status).HasColumnName("status").HasMaxLength(20).HasConversion(SnakeEnum.Converter<CustomerStatus>());
+        b.Property(x => x.CreatedAt).HasColumnName("created_at");
+        b.Property(x => x.CreatedBy).HasColumnName("created_by");
+        b.Property(x => x.ArchivedAt).HasColumnName("archived_at");
+        b.HasIndex(x => new { x.TenantId, x.ExternalId }).IsUnique();
+        b.HasIndex(x => new { x.TenantId, x.Name, x.Id });
+        b.HasOne<Domain.Identity.Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class InstallationConfiguration : IEntityTypeConfiguration<Installation>
+{
+    public void Configure(EntityTypeBuilder<Installation> b)
+    {
+        b.ToTable("installations");
+        b.HasKey(x => x.Id);
+        b.HasAlternateKey(x => new { x.TenantId, x.Id });
+        b.Ignore(x => x.InScope);
+        b.Property(x => x.Id).HasColumnName("id");
+        b.Property(x => x.TenantId).HasColumnName("tenant_id");
+        b.Property(x => x.ExternalId).HasColumnName("external_id").HasMaxLength(128);
+        b.Property(x => x.CustomerId).HasColumnName("customer_id");
+        b.Property(x => x.ProductId).HasColumnName("product_id");
+        b.Property(x => x.Environment).HasColumnName("environment").HasMaxLength(20).HasConversion(SnakeEnum.Converter<InstallationEnvironment>());
+        b.Property(x => x.ProcessOwnerRef).HasColumnName("process_owner_ref").HasMaxLength(128);
+        b.Property(x => x.Status).HasColumnName("status").HasMaxLength(20).HasConversion(SnakeEnum.Converter<UnitStatus>());
+        b.Property(x => x.CreatedAt).HasColumnName("created_at");
+        b.Property(x => x.CreatedBy).HasColumnName("created_by");
+        b.Property(x => x.StatusChangedAt).HasColumnName("status_changed_at");
+        b.HasIndex(x => new { x.TenantId, x.ExternalId }).IsUnique();
+        b.HasIndex(x => new { x.TenantId, x.CustomerId });
+        b.HasIndex(x => new { x.TenantId, x.ProductId });
+        b.HasOne<Customer>().WithMany().HasForeignKey(x => new { x.TenantId, x.CustomerId })
+            .HasPrincipalKey(c => new { c.TenantId, c.Id }).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Product>().WithMany().HasForeignKey(x => new { x.TenantId, x.ProductId })
+            .HasPrincipalKey(p => new { p.TenantId, p.Id }).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class NodeConfiguration : IEntityTypeConfiguration<Node>
+{
+    public void Configure(EntityTypeBuilder<Node> b)
+    {
+        b.ToTable("nodes");
+        b.HasKey(x => x.Id);
+        b.HasAlternateKey(x => new { x.TenantId, x.Id });
+        b.Ignore(x => x.InScope);
+        b.Property(x => x.Id).HasColumnName("id");
+        b.Property(x => x.TenantId).HasColumnName("tenant_id");
+        b.Property(x => x.InstallationId).HasColumnName("installation_id");
+        b.Property(x => x.ExternalId).HasColumnName("external_id").HasMaxLength(128);
+        b.Property(x => x.Type).HasColumnName("node_type").HasMaxLength(20).HasConversion(SnakeEnum.Converter<NodeType>());
+        b.Property(x => x.Role).HasColumnName("role").HasMaxLength(64);
+        b.Property(x => x.Status).HasColumnName("status").HasMaxLength(20).HasConversion(SnakeEnum.Converter<UnitStatus>());
+        b.Property(x => x.CreatedAt).HasColumnName("created_at");
+        b.Property(x => x.CreatedBy).HasColumnName("created_by");
+        b.Property(x => x.StatusChangedAt).HasColumnName("status_changed_at");
+        b.HasIndex(x => new { x.TenantId, x.InstallationId, x.ExternalId }).IsUnique();
+        b.HasOne<Installation>().WithMany().HasForeignKey(x => new { x.TenantId, x.InstallationId })
+            .HasPrincipalKey(i => new { i.TenantId, i.Id }).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class TopologyObservationConfiguration : IEntityTypeConfiguration<TopologyObservation>
+{
+    public void Configure(EntityTypeBuilder<TopologyObservation> b)
+    {
+        b.ToTable("topology_observations");
+        b.HasKey(x => x.Id);
+        b.HasAlternateKey(x => new { x.TenantId, x.Id });
+        b.Property(x => x.Id).HasColumnName("id");
+        b.Property(x => x.TenantId).HasColumnName("tenant_id");
+        b.Property(x => x.InstallationId).HasColumnName("installation_id");
+        b.Property(x => x.Revision).HasColumnName("revision");
+        b.Property(x => x.Source).HasColumnName("source").HasMaxLength(30).HasConversion(SnakeEnum.Converter<TopologySource>());
+        b.Property(x => x.ConfirmedAt).HasColumnName("confirmed_at");
+        b.Property(x => x.ValidUntil).HasColumnName("valid_until");
+        b.Property(x => x.Note).HasColumnName("note").HasMaxLength(500);
+        b.Property(x => x.RecordedAt).HasColumnName("recorded_at");
+        b.Property(x => x.RecordedBy).HasColumnName("recorded_by");
+        b.HasIndex(x => new { x.TenantId, x.InstallationId, x.Revision }).IsUnique();
+        b.HasOne<Installation>().WithMany().HasForeignKey(x => new { x.TenantId, x.InstallationId })
+            .HasPrincipalKey(i => new { i.TenantId, i.Id }).OnDelete(DeleteBehavior.Restrict);
+        b.HasMany(x => x.Nodes).WithOne().HasForeignKey(x => new { x.TenantId, x.ObservationId })
+            .HasPrincipalKey(o => new { o.TenantId, o.Id }).OnDelete(DeleteBehavior.Restrict);
+        b.ToTable(t => t.HasCheckConstraint("ck_topology_observations_validity", "valid_until IS NULL OR valid_until > confirmed_at"));
+    }
+}
+
+internal sealed class TopologyObservationNodeConfiguration : IEntityTypeConfiguration<TopologyObservationNode>
+{
+    public void Configure(EntityTypeBuilder<TopologyObservationNode> b)
+    {
+        b.ToTable("topology_observation_nodes");
+        b.HasKey(x => new { x.TenantId, x.ObservationId, x.NodeId });
+        b.Property(x => x.TenantId).HasColumnName("tenant_id");
+        b.Property(x => x.ObservationId).HasColumnName("observation_id");
+        b.Property(x => x.NodeId).HasColumnName("node_id");
+        b.HasOne<Node>().WithMany().HasForeignKey(x => new { x.TenantId, x.NodeId })
+            .HasPrincipalKey(n => new { n.TenantId, n.Id }).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class InstalledBaseEventConfiguration : IEntityTypeConfiguration<InstalledBaseEvent>
+{
+    public void Configure(EntityTypeBuilder<InstalledBaseEvent> b)
+    {
+        b.ToTable("installed_base_events");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).HasColumnName("id");
+        b.Property(x => x.TenantId).HasColumnName("tenant_id");
+        b.Property(x => x.SubjectType).HasColumnName("subject_type").HasMaxLength(20);
+        b.Property(x => x.SubjectId).HasColumnName("subject_id");
+        b.Property(x => x.InstallationId).HasColumnName("installation_id");
+        b.Property(x => x.Kind).HasColumnName("kind").HasMaxLength(30);
+        b.Property(x => x.Reason).HasColumnName("reason").HasMaxLength(500);
+        b.Property(x => x.Evidence).HasColumnName("evidence").HasMaxLength(500);
+        b.Property(x => x.Changes).HasColumnName("changes").HasColumnType("jsonb");
+        b.Property(x => x.OccurredAt).HasColumnName("occurred_at");
+        b.Property(x => x.ActorId).HasColumnName("actor_id");
+        b.HasIndex(x => new { x.TenantId, x.SubjectId, x.OccurredAt });
+        b.HasIndex(x => new { x.TenantId, x.InstallationId, x.OccurredAt });
+        b.HasOne<Domain.Identity.Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
+        b.ToTable(t => t.HasCheckConstraint("ck_installed_base_events_subject", "subject_type IN ('customer', 'installation', 'node')"));
+    }
+}

@@ -3,6 +3,9 @@ import { AppShell } from './components/AppShell';
 import { useI18n } from './i18n/I18nProvider';
 import { AcceptInvitation } from './pages/AcceptInvitation';
 import { Audit } from './pages/Audit';
+import { CustomerDetail } from './pages/CustomerDetail';
+import { InstallationDetail } from './pages/InstallationDetail';
+import { Installations } from './pages/Installations';
 import { Members } from './pages/Members';
 import { Overview } from './pages/Overview';
 import { ProductDetail } from './pages/ProductDetail';
@@ -34,11 +37,17 @@ export function App() {
   const { me, tenant } = session;
   const productId = /^\/products\/([0-9a-f-]{36})$/i.exec(path)?.[1];
   const releaseId = /^\/releases\/([0-9a-f-]{36})$/i.exec(path)?.[1];
+  const customerId = /^\/customers\/([0-9a-f-]{36})$/i.exec(path)?.[1];
+  const installationId = /^\/installations\/([0-9a-f-]{36})$/i.exec(path)?.[1];
   let page = <Overview />;
   if (!tenant) page = <NoOrganisation />;
   else if (path === '/products') page = <Products key={tenant.tenantId} tenant={tenant} />;
   else if (productId) page = <ProductDetail key={`${tenant.tenantId}:${productId}`} tenant={tenant} productId={productId} />;
   else if (releaseId) page = <ReleaseDetail key={`${tenant.tenantId}:${releaseId}`} tenant={tenant} releaseId={releaseId} />;
+  else if (path === '/installations') page = <Installations key={tenant.tenantId} tenant={tenant} />;
+  else if (customerId) page = <CustomerDetail key={`${tenant.tenantId}:${customerId}`} tenant={tenant} customerId={customerId} />;
+  else if (installationId)
+    page = <InstallationDetail key={`${tenant.tenantId}:${installationId}`} tenant={tenant} installationId={installationId} />;
   else if (path === '/administration/members' && hasAnyRole(tenant, 'administrator', 'security-manager'))
     page = <Members key={tenant.tenantId} tenant={tenant} currentUserId={me.user.id} />;
   else if (path === '/administration/audit' && hasAnyRole(tenant, 'administrator', 'security-manager'))

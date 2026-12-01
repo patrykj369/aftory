@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Aftory API
-  version: 1.0.0-draft.5
+  version: 1.0.0-draft.6
   summary: Versioned HTTP contract of the Aftory platform (PSCP-004).
   description: |
     Contract-first description of the MVP API (docs/06 §3). `x-aftory-status` says whether an
@@ -689,20 +689,312 @@ paths:
         '202': { $ref: '#/components/responses/JobAccepted' }
         default: { $ref: '#/components/responses/Problem' }
 
+  /customers:
+    get:
+      tags: [Installed base]
+      operationId: listCustomers
+      summary: Customers ordered by name (FR-020). Archived ones only on request.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-012
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+        - name: includeArchived
+          in: query
+          schema: { type: boolean, default: false }
+      responses:
+        '200':
+          description: Page of customers
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CustomerPage' }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Installed base]
+      operationId: createCustomer
+      summary: Administrator, security manager or operator. externalId is unique in the tenant and never changes.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-012
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CustomerInput' }
+      responses:
+        '201':
+          description: Created
+          headers:
+            Location: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Customer' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /customers/{customerId}:
+    parameters:
+      - $ref: '#/components/parameters/CustomerId'
+    get:
+      tags: [Installed base]
+      operationId: getCustomer
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-012
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Customer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Customer' }
+        default: { $ref: '#/components/responses/Problem' }
+    patch:
+      tags: [Installed base]
+      operationId: updateCustomer
+      summary: Change the name or CRM reference; an empty crmRef clears it. Recorded in the history.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-012
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CustomerUpdate' }
+      responses:
+        '200':
+          description: Updated customer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Customer' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /customers/{customerId}/archive:
+    parameters:
+      - $ref: '#/components/parameters/CustomerId'
+    post:
+      tags: [Installed base]
+      operationId: archiveCustomer
+      summary: Refused (409) while the customer has installations in scope. Idempotent.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-012
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReasonInput' }
+      responses:
+        '200':
+          description: Archived customer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Customer' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /customers/{customerId}/reactivate:
+    parameters:
+      - $ref: '#/components/parameters/CustomerId'
+    post:
+      tags: [Installed base]
+      operationId: reactivateCustomer
+      summary: Undo archiving. Idempotent.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-012
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReasonInput' }
+      responses:
+        '200':
+          description: Active customer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Customer' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /customers/{customerId}/history:
+    parameters:
+      - $ref: '#/components/parameters/CustomerId'
+    get:
+      tags: [Installed base]
+      operationId: customerHistory
+      summary: Append-only history of the customer, newest first (FR-024).
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-012
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Page of history events
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InstalledBaseHistoryPage' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /installations:
+    get:
+      tags: [Installed base]
+      operationId: listInstallations
+      summary: Installations ordered by external id. Decommissioned ones only on request.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-012
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+        - name: customerId
+          in: query
+          schema: { $ref: '#/components/schemas/Id' }
+        - name: productId
+          in: query
+          schema: { $ref: '#/components/schemas/Id' }
+        - name: includeDecommissioned
+          in: query
+          schema: { type: boolean, default: false }
+      responses:
+        '200':
+          description: Page of installations
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InstallationPage' }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Installed base]
+      operationId: createInstallation
+      summary: One product at one customer (FR-020). Customer and product must be active and never change afterwards.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-012
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/InstallationInput' }
+      responses:
+        '201':
+          description: Created
+          headers:
+            Location: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Installation' }
+        default: { $ref: '#/components/responses/Problem' }
+
   /installations/{installationId}:
     parameters:
       - $ref: '#/components/parameters/InstallationId'
     get:
       tags: [Installed base]
       operationId: getInstallation
-      x-aftory-status: planned
+      x-aftory-status: implemented
       x-aftory-task: PSCP-012
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
       responses:
         '200':
           description: Installation with topology scope
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Installation' }
+        default: { $ref: '#/components/responses/Problem' }
+    patch:
+      tags: [Installed base]
+      operationId: updateInstallation
+      summary: Change the environment or process owner reference; an empty processOwnerRef clears it.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-012
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/InstallationUpdate' }
+      responses:
+        '200':
+          description: Updated installation
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Installation' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /installations/{installationId}/decommission:
+    parameters:
+      - $ref: '#/components/parameters/InstallationId'
+    post:
+      tags: [Installed base]
+      operationId: decommissionInstallation
+      summary: With evidence the installation is decommissioned and leaves campaign scope; without, it only becomes withdrawal_pending and stays in scope (FR-024).
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-012
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DecommissionInput' }
+      responses:
+        '200':
+          description: Installation after the change
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Installation' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /installations/{installationId}/reinstate:
+    parameters:
+      - $ref: '#/components/parameters/InstallationId'
+    post:
+      tags: [Installed base]
+      operationId: reinstateInstallation
+      summary: Back to active. Refused while the customer is archived.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-012
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReasonInput' }
+      responses:
+        '200':
+          description: Active installation
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Installation' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /installations/{installationId}/history:
+    parameters:
+      - $ref: '#/components/parameters/InstallationId'
+    get:
+      tags: [Installed base]
+      operationId: installationHistory
+      summary: Append-only history of the installation and its nodes, newest first (FR-024).
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-012
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Page of history events
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InstalledBaseHistoryPage' }
         default: { $ref: '#/components/responses/Problem' }
 
   /installations/{installationId}/nodes:
@@ -711,9 +1003,11 @@ paths:
     get:
       tags: [Installed base]
       operationId: listInstallationNodes
-      x-aftory-status: planned
+      summary: All nodes, decommissioned ones included, ordered by external id.
+      x-aftory-status: implemented
       x-aftory-task: PSCP-012
       parameters:
+        - $ref: '#/components/parameters/Tenant'
         - $ref: '#/components/parameters/Cursor'
         - $ref: '#/components/parameters/Limit'
       responses:
@@ -723,33 +1017,157 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/NodePage' }
         default: { $ref: '#/components/responses/Problem' }
-
-  /installations/{installationId}/topology-observations:
-    parameters:
-      - $ref: '#/components/parameters/InstallationId'
     post:
       tags: [Installed base]
-      operationId: recordTopologyObservation
-      summary: Record who confirmed the node scope, when, and until when it is valid (FR-022).
-      x-aftory-status: planned
+      operationId: createNode
+      summary: externalId is unique within the installation and never changes (FR-021).
+      x-aftory-status: implemented
       x-aftory-task: PSCP-012
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
       requestBody:
         required: true
         content:
           application/json:
-            schema:
-              type: object
-              additionalProperties: false
-              required: [nodeExternalIds, confirmedAt, source]
-              properties:
-                nodeExternalIds:
-                  type: array
-                  items: { $ref: '../schemas/common.v1.schema.json#/$defs/externalId' }
-                confirmedAt: { $ref: '../schemas/common.v1.schema.json#/$defs/timestamp' }
-                validUntil: { $ref: '../schemas/common.v1.schema.json#/$defs/timestamp' }
-                source: { enum: [customer-confirmation, operator-inventory, integration] }
+            schema: { $ref: '#/components/schemas/NodeInput' }
       responses:
-        '201': { description: Recorded }
+        '201':
+          description: Created
+          headers:
+            Location: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Node' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /installations/{installationId}/topology-observations:
+    parameters:
+      - $ref: '#/components/parameters/InstallationId'
+    get:
+      tags: [Installed base]
+      operationId: listTopologyObservations
+      summary: Confirmations, newest revision first (up to 100).
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-012
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Confirmations
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/TopologyObservation' } }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Installed base]
+      operationId: recordTopologyObservation
+      summary: Record who confirmed the node scope, when, and until when it is valid (FR-022). Unknown or decommissioned nodes are refused; the same confirmation as the latest is idempotent.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-012
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TopologyObservationInput' }
+      responses:
+        '201':
+          description: Recorded as a new revision
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TopologyObservation' }
+        '200':
+          description: Same as the latest confirmation; nothing recorded
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TopologyObservation' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /nodes/{nodeId}:
+    parameters:
+      - $ref: '#/components/parameters/NodeId'
+    get:
+      tags: [Installed base]
+      operationId: getNode
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-012
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Node
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Node' }
+        default: { $ref: '#/components/responses/Problem' }
+    patch:
+      tags: [Installed base]
+      operationId: updateNode
+      summary: Change the node type or role; an empty role clears it.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-012
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NodeUpdate' }
+      responses:
+        '200':
+          description: Updated node
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Node' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /nodes/{nodeId}/decommission:
+    parameters:
+      - $ref: '#/components/parameters/NodeId'
+    post:
+      tags: [Installed base]
+      operationId: decommissionNode
+      summary: Same rule as for installations; only evidence takes the node out of scope.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-012
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DecommissionInput' }
+      responses:
+        '200':
+          description: Node after the change
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Node' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /nodes/{nodeId}/reinstate:
+    parameters:
+      - $ref: '#/components/parameters/NodeId'
+    post:
+      tags: [Installed base]
+      operationId: reinstateNode
+      summary: Back to active. Refused while the installation is decommissioned.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-012
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReasonInput' }
+      responses:
+        '200':
+          description: Active node
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Node' }
         default: { $ref: '#/components/responses/Problem' }
 
   /findings/imports:
@@ -1197,6 +1615,16 @@ components:
       in: path
       required: true
       schema: { $ref: '#/components/schemas/Id' }
+    CustomerId:
+      name: customerId
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/Id' }
+    NodeId:
+      name: nodeId
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/Id' }
     InstallationId:
       name: installationId
       in: path
@@ -1445,40 +1873,206 @@ components:
               message: { type: string }
         expiresAt: { $ref: '../schemas/common.v1.schema.json#/$defs/timestamp' }
 
+    ReasonInput:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 1, maxLength: 500 }
+
+    DecommissionInput:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 1, maxLength: 500 }
+        evidence:
+          type: string
+          maxLength: 500
+          description: Reference to the proof of withdrawal (protocol, ticket, letter). Without it the unit only becomes withdrawal_pending.
+
+    UnitStatus:
+      enum: [active, withdrawal_pending, decommissioned]
+
+    CustomerInput:
+      type: object
+      additionalProperties: false
+      required: [externalId, name]
+      properties:
+        externalId: { $ref: '../schemas/common.v1.schema.json#/$defs/externalId' }
+        name: { type: string, minLength: 1, maxLength: 200, description: 'May be a pseudonym. Matching never uses it.' }
+        crmRef: { type: string, maxLength: 128 }
+
+    CustomerUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200 }
+        crmRef: { type: string, maxLength: 128 }
+
+    Customer:
+      type: object
+      required: [id, externalId, name, status, createdAt, installationsInScope, installationsTotal]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        externalId: { type: string }
+        name: { type: string }
+        crmRef: { type: [string, 'null'] }
+        status: { enum: [active, archived] }
+        createdAt: { $ref: '../schemas/common.v1.schema.json#/$defs/timestamp' }
+        archivedAt: { type: [string, 'null'], format: date-time }
+        installationsInScope: { type: integer, minimum: 0 }
+        installationsTotal: { type: integer, minimum: 0 }
+
+    CustomerPage:
+      type: object
+      required: [items, page]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/Customer' } }
+        page: { $ref: '#/components/schemas/PageInfo' }
+
+    InstallationInput:
+      type: object
+      additionalProperties: false
+      required: [externalId, customerId, productId, environment]
+      properties:
+        externalId: { $ref: '../schemas/common.v1.schema.json#/$defs/externalId' }
+        customerId: { $ref: '#/components/schemas/Id' }
+        productId: { $ref: '#/components/schemas/Id' }
+        environment: { enum: [production, staging, test, other] }
+        processOwnerRef: { type: string, maxLength: 128, description: 'A team or role reference, not a personal profile.' }
+
+    InstallationUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        environment: { enum: [production, staging, test, other] }
+        processOwnerRef: { type: string, maxLength: 128 }
+
     Installation:
       type: object
-      required: [id, externalId, customerId, productId, environment, topology]
+      required: [id, externalId, customerId, productId, environment, status, inScope, nodesInScope, topology]
       properties:
         id: { $ref: '#/components/schemas/Id' }
         externalId: { type: string }
         customerId: { $ref: '#/components/schemas/Id' }
+        customerExternalId: { type: string }
+        customerName: { type: string }
         productId: { $ref: '#/components/schemas/Id' }
+        productExternalId: { type: string }
+        productName: { type: string }
         environment: { enum: [production, staging, test, other] }
+        processOwnerRef: { type: [string, 'null'] }
+        status: { $ref: '#/components/schemas/UnitStatus' }
+        inScope: { type: boolean, description: 'False only once decommissioned with evidence.' }
+        createdAt: { $ref: '../schemas/common.v1.schema.json#/$defs/timestamp' }
+        statusChangedAt: { $ref: '../schemas/common.v1.schema.json#/$defs/timestamp' }
+        nodesInScope: { type: integer, minimum: 0 }
         topology:
           type: object
-          required: [state]
+          required: [state, blocksFixConfirmation, missingNodeExternalIds]
           properties:
-            state: { enum: [confirmed, unconfirmed, expired] }
-            confirmedAt: { $ref: '../schemas/common.v1.schema.json#/$defs/timestamp' }
-            validUntil: { $ref: '../schemas/common.v1.schema.json#/$defs/timestamp' }
-            source: { type: string }
+            state: { enum: [confirmed, unconfirmed, expired, incomplete] }
+            blocksFixConfirmation: { type: boolean, description: 'True unless the latest confirmation is current and lists every node in scope (FR-022).' }
+            revision: { type: [integer, 'null'] }
+            confirmedAt: { type: [string, 'null'], format: date-time }
+            validUntil: { type: [string, 'null'], format: date-time }
+            source: { type: [string, 'null'] }
+            missingNodeExternalIds: { type: array, items: { type: string } }
+
+    InstallationPage:
+      type: object
+      required: [items, page]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/Installation' } }
+        page: { $ref: '#/components/schemas/PageInfo' }
+
+    NodeInput:
+      type: object
+      additionalProperties: false
+      required: [externalId, nodeType]
+      properties:
+        externalId: { $ref: '../schemas/common.v1.schema.json#/$defs/externalId' }
+        nodeType: { enum: [server, vm, container, workstation, other] }
+        role: { type: string, maxLength: 64 }
+
+    NodeUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        nodeType: { enum: [server, vm, container, workstation, other] }
+        role: { type: string, maxLength: 64 }
 
     Node:
       type: object
-      required: [id, externalId, installationId, nodeType, status]
+      required: [id, externalId, installationId, nodeType, status, inScope]
       properties:
         id: { $ref: '#/components/schemas/Id' }
         externalId: { type: string }
         installationId: { $ref: '#/components/schemas/Id' }
         nodeType: { enum: [server, vm, container, workstation, other] }
-        role: { type: string }
-        status: { enum: [active, decommissioned] }
+        role: { type: [string, 'null'] }
+        status: { $ref: '#/components/schemas/UnitStatus' }
+        inScope: { type: boolean }
+        createdAt: { $ref: '../schemas/common.v1.schema.json#/$defs/timestamp' }
+        statusChangedAt: { $ref: '../schemas/common.v1.schema.json#/$defs/timestamp' }
 
     NodePage:
       type: object
       required: [items, page]
       properties:
         items: { type: array, items: { $ref: '#/components/schemas/Node' } }
+        page: { $ref: '#/components/schemas/PageInfo' }
+
+    TopologyObservationInput:
+      type: object
+      additionalProperties: false
+      required: [nodeExternalIds, confirmedAt, source]
+      properties:
+        nodeExternalIds:
+          type: array
+          minItems: 1
+          maxItems: 5000
+          uniqueItems: true
+          items: { $ref: '../schemas/common.v1.schema.json#/$defs/externalId' }
+        confirmedAt: { $ref: '../schemas/common.v1.schema.json#/$defs/timestamp' }
+        validUntil: { $ref: '../schemas/common.v1.schema.json#/$defs/timestamp' }
+        source: { enum: [customer-confirmation, operator-inventory, integration] }
+        note: { type: string, maxLength: 500 }
+
+    TopologyObservation:
+      type: object
+      required: [id, revision, source, confirmedAt, recordedAt, nodeExternalIds]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        revision: { type: integer, minimum: 1 }
+        source: { enum: [customer-confirmation, operator-inventory, integration] }
+        confirmedAt: { $ref: '../schemas/common.v1.schema.json#/$defs/timestamp' }
+        validUntil: { type: [string, 'null'], format: date-time }
+        note: { type: [string, 'null'] }
+        recordedAt: { $ref: '../schemas/common.v1.schema.json#/$defs/timestamp' }
+        nodeExternalIds: { type: array, items: { type: string } }
+
+    InstalledBaseHistoryPage:
+      type: object
+      required: [items, page]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, subjectType, subjectId, kind, occurredAt]
+            properties:
+              id: { $ref: '#/components/schemas/Id' }
+              subjectType: { enum: [customer, installation, node] }
+              subjectId: { $ref: '#/components/schemas/Id' }
+              subjectExternalId: { type: [string, 'null'], description: 'Set for nodes.' }
+              kind: { enum: [created, updated, archived, reactivated, withdrawal_requested, decommissioned, reinstated, topology_confirmed] }
+              reason: { type: [string, 'null'] }
+              evidence: { type: [string, 'null'] }
+              changes: { type: [object, 'null'], description: 'Changed fields as {"field": {"from": .., "to": ..}}' }
+              occurredAt: { $ref: '../schemas/common.v1.schema.json#/$defs/timestamp' }
+              actorId: { type: [string, 'null'], format: uuid }
         page: { $ref: '#/components/schemas/PageInfo' }
 
     AssessmentOutcome:
