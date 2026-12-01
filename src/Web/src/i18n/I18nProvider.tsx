@@ -1,0 +1,65 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { locales, messages, type Locale, type MessageKey } from './messages';
+
+const STORAGE_KEY = 'aftory.locale';
+
+interface I18nValue {
+  locale: Locale;
+  setLocale: (locale: Locale) => void;
+  t: (key: MessageKey) => string;
+  formatDateTime: (value: Date) => string;
+}
+
+const I18nContext = createContext<I18nValue | null>(null);
+
+function readStoredLocale(): Locale | null {
+  try {
+    const stored = window.localStorage.getItem(STORAGE_KEY);
+    return locales.includes(stored as Locale) ? (stored as Locale) : null;
+  } catch {
+    return null;
+  }
+}
+
+function detectLocale(): Locale {
+  return readStoredLocale() ?? (navigator.language.toLowerCase().startsWith('pl') ? 'pl' : 'en');
+}
+
+export function I18nProvider({ children, initialLocale }: { children: ReactNode; initialLocale?: Locale }) {
+  const [locale, setLocaleState] = useState<Locale>(() => initialLocale ?? detectLocale());
+
+  useEffect(() => {
+    document.documentElement.lang = locale;
+  }, [locale]);
+
+  const setLocale = useCallback((next: Locale) => {
+    setLocaleState(next);
+    try {
+      window.localStorage.setItem(STORAGE_KEY, next);
+    } catch {
+      // Storage can be blocked; the choice still applies to this session.
+    }
+  }, []);
+
+  const value = useMemo<I18nValue>(() => {
+    const dateFormat = new Intl.DateTimeFormat(locale === 'pl' ? 'pl-PL' : 'en-GB', {
+      dateStyle: 'medium',
+      timeStyle: 'medium',
+    });
+    return {
+      locale,
+      setLocale,
+      t: (key) => messages[locale][key],
+      formatDateTime: (d) => dateFormat.format(d),
+    };
+  }, [locale, setLocale]);
+
+  return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
+}
+
+export function useI18n(): I18nValue {
+  const ctx = useContext(I18nContext);
+  if (!ctx) throw new Error('useI18n must be used inside I18nProvider');
+  return ctx;
+}

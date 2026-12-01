@@ -1,0 +1,37 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 2
+
+[*.{cs,csproj,props,targets}]
+indent_size = 4
+
+[*.cs]
+file_header_template = SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+dotnet_sort_system_directives_first = true
+csharp_style_namespace_declarations = file_scoped:warning
+csharp_prefer_braces = true:warning
+dotnet_style_qualification_for_field = false:warning
+csharp_style_var_for_built_in_types = true:suggestion
+dotnet_diagnostic.IDE0005.severity = warning
+dotnet_diagnostic.IDE0073.severity = warning
+# xUnit test method names use underscores
+dotnet_diagnostic.CA1707.severity = none
+# public types in an app (not a library) do not need ConfigureAwait
+dotnet_diagnostic.CA2007.severity = none
+
+[*.{ps1,cmd}]
+end_of_line = crlf
+indent_size = 4
+
+[*.sh]
+indent_size = 2
+
+# EF Core migrations are generated; keep them as the tool writes them
+[src/Infrastructure/Persistence/Migrations/*.cs]
+generated_code = true

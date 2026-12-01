@@ -1,0 +1,87 @@
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Local development stack (ADR-006/023). From the repo root:
+#   copy infra/compose/.env.example to infra/compose/.env and set your own password, then
+#   docker compose -f infra/compose/compose.yaml up --build -d
+# UI: http://localhost:8080
+name: aftory
+
+x-dotnet-env: &dotnet-env
+  ConnectionStrings__Aftory: Host=db;Port=5432;Database=${POSTGRES_DB:-aftory};Username=${POSTGRES_USER:-aftory};Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in infra/compose/.env}
+  DOTNET_ENVIRONMENT: ${AFTORY_ENVIRONMENT:-Development}
+  ASPNETCORE_ENVIRONMENT: ${AFTORY_ENVIRONMENT:-Development}
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-aftory}
+      POSTGRES_USER: ${POSTGRES_USER:-aftory}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in infra/compose/.env}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    ports:
+      # Loopback only, for local tools; never exposed on the network.
+      - "127.0.0.1:${AFTORY_DB_PORT:-5432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  migrate:
+    build:
+      context: ../..
+      dockerfile: infra/docker/dotnet.Dockerfile
+      args: { PROJECT: Api }
+    image: aftory/api:local
+    command: ["migrate"]
+    environment: *dotnet-env
+    depends_on:
+      db: { condition: service_healthy }
+    restart: "no"
+
+  api:
+    image: aftory/api:local
+    environment: *dotnet-env
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD", "dotnet", "Aftory.Api.dll", "healthcheck"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: [no-new-privileges:true]
+    restart: unless-stopped
+
+  worker:
+    build:
+      context: ../..
+      dockerfile: infra/docker/dotnet.Dockerfile
+      args: { PROJECT: Worker }
+    image: aftory/worker:local
+    environment: *dotnet-env
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: [no-new-privileges:true]
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ../..
+      dockerfile: infra/docker/web.Dockerfile
+    image: aftory/web:local
+    ports:
+      - "127.0.0.1:${AFTORY_HTTP_PORT:-8080}:8080"
+    depends_on:
+      api: { condition: service_healthy }
+    security_opt: [no-new-privileges:true]
+    restart: unless-stopped
+
+volumes:
+  db-data:

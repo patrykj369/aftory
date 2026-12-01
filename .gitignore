@@ -1,3 +1,21 @@
 
 __pycache__/
 *.pyc
+
+# .NET
+bin/
+obj/
+*.user
+.vs/
+TestResults/
+
+# local quality reports (scripts/check)
+artifacts/
+
+# local environment (never commit secrets)
+.env
+infra/compose/.env
+
+# Node
+node_modules/
+dist/

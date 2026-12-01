@@ -1,0 +1,12 @@
+**/bin
+**/obj
+**/node_modules
+**/dist
+**/TestResults
+**/.env
+artifacts
+.git
+web
+prototypes
+docs
+tests
