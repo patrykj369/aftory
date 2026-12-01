@@ -3,8 +3,8 @@
 using Aftory.Domain.Identity;
 using Aftory.Domain.Time;
 using Aftory.Infrastructure.Identity;
-using Aftory.Infrastructure.Platform;
 using Aftory.Infrastructure.Persistence;
+using Aftory.Infrastructure.Platform;
 using Aftory.Infrastructure.Time;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
