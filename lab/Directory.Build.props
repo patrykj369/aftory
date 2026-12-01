@@ -1,0 +1,18 @@
+<!-- SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 -->
+<!-- The lab is NOT part of the product. It deliberately builds a release with a known-vulnerable
+     dependency (no exploit is ever run) so that SBOM/SCA and evidence rules can be tested on real
+     data (docs/08 §2). It therefore does not inherit the product's central packages or the
+     "vulnerable package = build error" rule. -->
+<Project>
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
+    <Deterministic>true</Deterministic>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <NuGetAudit>true</NuGetAudit>
+    <WarningsNotAsErrors>NU1901;NU1902;NU1903;NU1904</WarningsNotAsErrors>
+    <PackageLicenseExpression>PolyForm-Noncommercial-1.0.0</PackageLicenseExpression>
+  </PropertyGroup>
+</Project>

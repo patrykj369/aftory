@@ -1,0 +1,8 @@
+{
+  "comment": "Three builds of the lab application. build-102 and build-103 carry the same version label on purpose (T-REG-01): only the manifest tells them apart.",
+  "builds": [
+    { "id": "lab-app-b101", "label": "1.4.0", "jsonVersion": "12.0.3", "variant": "baseline" },
+    { "id": "lab-app-b102", "label": "1.4.1", "jsonVersion": "13.0.4", "variant": "baseline" },
+    { "id": "lab-app-b103", "label": "1.4.1", "jsonVersion": "12.0.3", "variant": "hotfix" }
+  ]
+}

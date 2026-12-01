@@ -1,14 +1,13 @@
 # Backlog MVP — Aftory
 
-Status: proponowany backlog v0.7. Wszystkie zadania niżej są otwarte. P0 = MUST, P1 = SHOULD, P2 = poza MVP. Kolejność wynika z zależności, nie z kalendarza. ID pozostają niezmienne. Na początkowym etapie obowiązuje local-first: GitHub bez CI/CD projektu, wszystkie kontrole lokalnie; wdrożenie automatyzacji dopiero po odrębnej zgodzie właściciela. Zob. ADR-013/018. `AC` = kryteria akceptacji zadania; pełne szczegóły w dokumentach.
+Status: proponowany backlog v0.7. Zadania niżej są otwarte; ukończone przeniesiono do DONE_TASKS.md. P0 = MUST, P1 = SHOULD, P2 = poza MVP. Kolejność wynika z zależności, nie z kalendarza. ID pozostają niezmienne. Na początkowym etapie obowiązuje local-first: GitHub bez CI/CD projektu, wszystkie kontrole lokalnie; wdrożenie automatyzacji dopiero po odrębnej zgodzie właściciela. Zob. ADR-013/018. `AC` = kryteria akceptacji zadania; pełne szczegóły w dokumentach.
 
 ## M0 — fundament i laboratorium
 
 | ID | P | Zadanie | Zależności | AC / wymagania |
 |---|---|---|---|---|
-| PSCP-001 | P0 | Zatwierdzić scope, ADR, identyfikację marki i model pilota | — | Zapis decyzji; otwarte kwestie z docs/09 przypisane; uzupełnione dane właściciela w NOTICE.md; niezmieniony tekst PolyForm w LICENSE.md; odrębne warunki komercyjne i przegląd licencji zależności przed udostępnieniem |
+| PSCP-001 | P0 | Zatwierdzić scope, ADR, identyfikację marki i model pilota (2026-12-01: zakres i ADR-001–012 zaakceptowane, PR #5; brakuje danych do NOTICE.md) | — | Zapis decyzji; otwarte kwestie z docs/09 przypisane; uzupełnione dane właściciela w NOTICE.md; niezmieniony tekst PolyForm w LICENSE.md; odrębne warunki komercyjne i przegląd licencji zależności przed udostępnieniem |
 | PSCP-002 | P0 | Spike: publiczna aplikacja .NET, 3 buildy, realny SBOM/SCA, 3–5 instalacji | 001 | Powtarzalny lab, bezpieczne dane, manifest runtime; T-INT-01 w części lab |
-| PSCP-003 | P0 | Scaffold .NET/React/DB, Compose, repo i lokalne skrypty kontroli | 001 | Lokalny smoke, build/test/lint/SCA/secret scan/SBOM, bez sekretów; brak workflow GitHub Actions, runnerów i CI/CD projektu; NFR-10/11 |
 | PSCP-004 | P0 | Kontrakty OpenAPI, JSON Schema, CSV i model migracji | 001,002,003 | Wersjonowane kontrakty i fixtures, walidacja; FR-070 |
 | PSCP-005 | P0 | Tożsamość, OIDC, członkostwo, RBAC, tenant isolation | 003,004 | FR-001–003; T-SEC-01/02/07 na pierwszych zasobach |
 | PSCP-006 | P0 | Audyt, storage, outbox, worker i idempotencja | 003–005 | FR-004/070/074; testy restartu, retry, błędów i izolacji |

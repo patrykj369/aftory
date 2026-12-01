@@ -1,0 +1,60 @@
+# Laboratorium Aftory (PSCP-002)
+
+Powtarzalne, lokalne laboratorium do sprawdzania reguł dowodowych na prawdziwych buildach .NET, prawdziwym SBOM i prawdziwym SCA. Dane są syntetyczne, nie dotykamy żadnego systemu klienta, nie uruchamiamy exploitów. Lab nie jest kodem produktu i nie wchodzi do `Aftory.slnx`.
+
+Oczekiwane wyniki zapisano przed pierwszym uruchomieniem: [EXPECTED.md](EXPECTED.md).
+
+## Uruchomienie
+
+```powershell
+powershell -ExecutionPolicy Bypass -File lab\lab.ps1 all    # Windows
+lab/lab.sh all                                              # Linux / macOS / WSL
+```
+
+Kroki osobno: `build`, `up`, `observe`, `swap`, `down`. Wymagania jak dla platformy (DEVELOPMENT.md): .NET 10 SDK, Node.js, Docker. Porty 9101–9105 tylko na 127.0.0.1.
+
+| Krok | Co robi | Wynik w `fixtures/` |
+|---|---|---|
+| build | publikuje 3 buildy z [builds.json](builds.json), liczy tożsamość każdego wydania, SBOM CycloneDX i SCA | `releases/`, `sbom/`, `sca/` |
+| up | 4 instalacje, 5 węzłów w Docker Compose ([compose.yaml](compose.yaml)) | — |
+| observe | czyta manifest runtime każdego węzła, zapisuje zdarzenie w kształcie z docs/06 §4, rozpoznaje wydanie | `events/`, `recognition.md` |
+| swap | podmienia `LabApp.dll` na a1 bez restartu, obserwuje, restartuje, obserwuje | `swap/` |
+
+## Elementy
+
+- **LabApp**: syntetyczna aplikacja ASP.NET Core, zależna od Newtonsoft.Json. Trzy warianty: b101 (1.4.0, Newtonsoft 12.0.3), b102 (1.4.1, 13.0.4), b103 (1.4.1 z innym kodem i z powrotem 12.0.3). Endpoint `/.well-known/aftory/runtime-manifest` (tylko gdy `LAB_RUNTIME_MANIFEST=true`) zwraca listę zestawów załadowanych w procesie.
+- **LabTool**: `release-manifest` (tożsamość buildu z opublikowanych plików), `observe` (manifest węzła → zdarzenie), `match` (prototyp rozpoznania wydania, FR-042).
+- **fixtures/**: wynik ostatniego przebiegu, wersjonowany w repo jako dane wejściowe dla PSCP-004 (kontrakty) i testów domenowych. Bez sekretów i bez ścieżek lokalnych.
+
+## Wyniki
+
+Przebieg 2026-12-01, .NET SDK 10.0.115, runtime .NET 10.0.15, Docker na Linuksie, oba skrypty (`lab.sh` i `lab.ps1` w PowerShell 7.7) z identycznym wynikiem. Wszystkie wyniki zgodne z EXPECTED.md.
+
+| Węzeł | Build | Rozpoznanie | Zgodne z oczekiwaniem |
+|---|---|---|---|
+| a1 (A, prod) | b102 | lab-app-b102 | tak |
+| b1 (B, prod) | b102 | lab-app-b102 | tak |
+| b2 (B, prod) | b101 | lab-app-b101, instalacja B jest więc częściowo zaktualizowana | tak |
+| c1 (C, test) | b103 | lab-app-b103, nie b102, mimo etykiety 1.4.1 | tak |
+| d1 (D, prod) | b101 | brak obserwacji, unknown | tak |
+| a1 po podmianie pliku bez restartu | b102 w pamięci, b101 na dysku | lab-app-b102 z flagą „needs review” dla `LabApp.dll` | tak |
+| a1 po restarcie | mieszanka plików | unknown: żadne wydanie nie pasuje | tak |
+
+SCA: GHSA-5crp-9r3c-p9vr (High) w b101 i b103, brak w b102. SBOM wskazuje Newtonsoft.Json 12.0.3 / 13.0.4 zgodnie z buildem.
+
+## Wnioski ze spike'u (decyzje do potwierdzenia w PR)
+
+1. **Tożsamość zestawu .NET = MVID, nie hash pliku.** MVID (Module Version ID) pochodzi z metadanych modułu już załadowanego do pamięci, więc podmiana pliku bez restartu go nie zmienia, a hash pliku tak. Odpowiada to wprost na otwartą kwestię z docs/09 („mechanizm identyfikacji procesu .NET i wymagane artefakty”). Proponowane: manifest wydania = lista zestawów z MVID i SHA-256; dopasowanie wydania wyłącznie po MVID wszystkich zestawów wydania; SHA-256 jako dowód pomocniczy i do wykrywania zmian na dysku.
+2. **Buildy deterministyczne dają stabilne MVID.** Kolejne przebiegi `build` (bash i PowerShell) dały identyczne MVID dla tych samych wejść. Do potwierdzenia na Windows i przy innej wersji SDK w PSCP-042: inne SDK może dać inne MVID, więc manifest wydania trzeba liczyć z artefaktów faktycznie wydanych, nigdy przez ponowny build.
+3. **Etykieta wersji nic nie rozstrzyga** (T-REG-01 w części lab): b102 i b103 to „1.4.1”, ale tylko b103 jest podatny.
+4. **Podmiana bez restartu musi dawać review, nie fixed.** Proces nadal wykonuje stary kod; plik na dysku jest nowy. Proponowany kontrakt: `diskChangedSinceStartup` per artefakt i `processStartedAt` w zdarzeniu runtime.
+5. **Identyfikator zdarzenia musi być per obserwacja.** Pierwsza wersja liczyła `eventId` z węzła i startu procesu; druga obserwacja tego samego procesu po podmianie pliku miałaby ten sam identyfikator z inną treścią, a docs/06 §4 traktuje to jako konflikt 409. Poprawione na węzeł + start procesu + czas obserwacji. Do uwzględnienia w kontrakcie zdarzeń (PSCP-004).
+6. **Brak źródła to luka, nie wynik.** d1 nie wystawia manifestu: lab zapisuje to jako lukę („no runtime observation”), nigdy jako „not affected”.
+7. **Zakres manifestu:** tylko zestawy z katalogu aplikacji, bez współdzielonego runtime .NET. Wersja runtime jest w zdarzeniu (`runtime`), ale nie wchodzi do dopasowania; podatności w samym runtime .NET wymagają osobnej decyzji (poza MVP lub osobny artefakt).
+
+## Ograniczenia
+
+- Kontenery Linux zamiast Windows/IIS. FR-073 (pomiar na Windows/IIS, bez stałego agenta) sprawdza PSCP-042.
+- Manifest wystawia sama aplikacja, bez uwierzytelnienia; to prototyp metody, którą w produkcie realizuje opcjonalny Collector SDK albo autoryzowany pomiar operatora. Zaufanie do źródła: PSCP-020/021.
+- SCA z `dotnet list package --vulnerable` (GitHub Advisory Database przez NuGet). Rzeczywisty sync z Dependency-Track: PSCP-040. Lokalny emitter zdarzeń CI/CD: PSCP-041.
+- Pomiar obejmuje 5 węzłów; rozszerzenie do 20 syntetycznych instalacji dla reprodukcji PoC (docs/08 §2) zostanie zrobione przy fixtures rejestru instalacji (PSCP-012/013).
