@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 import { useCallback, useEffect, useState } from 'react';
 import { fetchSystemInfo, type SystemInfo } from '../api/system';
-import { AfiIdle } from '../components/Aftermark';
+import { AfiFigure } from '../components/Brand';
 import { useI18n } from '../i18n/I18nProvider';
 
 type ApiState =
@@ -77,7 +77,9 @@ export function Overview({ loadInfo = fetchSystemInfo }: { loadInfo?: typeof fet
       </section>
 
       <section className="empty" aria-labelledby="empty-title">
-        <AfiIdle />
+        <span className="empty__afi">
+          <AfiFigure />
+        </span>
         <div>
           <h2 id="empty-title">{t('empty.title')}</h2>
           <p>{t('empty.body')}</p>

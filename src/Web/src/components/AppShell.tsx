@@ -2,7 +2,7 @@
 import type { ReactNode } from 'react';
 import { useI18n } from '../i18n/I18nProvider';
 import { locales, type MessageKey } from '../i18n/messages';
-import { Aftermark } from './Aftermark';
+import { Wordmark } from './Brand';
 
 // Section order follows docs/11 "Ekrany i hierarchia". Sections without an implementation stay
 // visible but disabled, so the structure is honest about what exists today.
@@ -27,10 +27,9 @@ export function AppShell({ children }: { children: ReactNode }) {
         {t('app.skip')}
       </a>
       <aside className="sidebar">
-        <div className="brand">
-          <Aftermark />
-          <span className="brand-name">aftory</span>
-        </div>
+        <a className="brand" href="/">
+          <Wordmark />
+        </a>
         <nav aria-label={t('nav.label')}>
           <ul className="nav-list">
             {sections.map(({ key, available }) => (

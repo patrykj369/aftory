@@ -4,6 +4,8 @@ WORKDIR /src/src/Web
 COPY src/Web/package.json src/Web/package-lock.json ./
 RUN npm ci --no-fund --no-audit
 COPY src/Web ./
+# brand assets shared with the site (canonical Afi geometry)
+COPY assets /src/assets
 RUN npm run build
 
 FROM nginxinc/nginx-unprivileged:1.29-alpine AS runtime
