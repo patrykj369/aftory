@@ -80,6 +80,7 @@ app.MapPlatformEndpoints();
 app.MapProductEndpoints();
 app.MapSbomEndpoints();
 app.MapInstalledBaseEndpoints();
+app.MapInstallationImportEndpoints();
 
 await app.RunAsync();
 return 0;

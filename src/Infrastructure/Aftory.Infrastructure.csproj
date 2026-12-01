@@ -20,6 +20,11 @@
     <None Include="..\..\contracts\schemas\vendor\cyclonedx\**\*.schema.json" LinkBase="schemas/cyclonedx" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
+    <!-- CSV column rules (PSCP-013): the contract file itself, so import and contract tests cannot drift apart. -->
+    <EmbeddedResource Include="..\..\contracts\csv\columns.v1.json" LogicalName="Aftory.Csv.columns.v1.json" />
+  </ItemGroup>
+  <ItemGroup>
     <InternalsVisibleTo Include="Aftory.IntegrationTests" />
+    <InternalsVisibleTo Include="Aftory.UnitTests" />
   </ItemGroup>
 </Project>

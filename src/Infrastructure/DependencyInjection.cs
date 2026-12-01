@@ -48,6 +48,8 @@ public static class DependencyInjection
         services.AddScoped<Products.ProductRegistry>();
         services.AddScoped<Products.SbomImports>();
         services.AddScoped<InstalledBase.InstalledBaseRegistry>();
+        services.AddScoped<InstalledBase.InstallationImports>();
+        services.AddScoped<IJobHandler, InstalledBase.InstallationImportHandler>();
         services.AddSingleton<Products.CycloneDxValidator>();
         services.AddScoped<IJobHandler, Products.SbomImportHandler>();
         services.AddScoped<RawDocumentStore>();

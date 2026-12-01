@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Aftory API
-  version: 1.0.0-draft.6
+  version: 1.0.0-draft.7
   summary: Versioned HTTP contract of the Aftory platform (PSCP-004).
   description: |
     Contract-first description of the MVP API (docs/06 §3). `x-aftory-status` says whether an
@@ -653,18 +653,41 @@ paths:
         default: { $ref: '#/components/responses/Problem' }
 
   /installation-imports:
+    get:
+      tags: [Installed base]
+      operationId: listInstallationImports
+      summary: The 20 most recent imports, newest first, without row details.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-013
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Recent imports
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/ImportPreview' } }
+        default: { $ref: '#/components/responses/Problem' }
     post:
       tags: [Installed base]
       operationId: previewInstallationImport
-      summary: Upload customers/installations/nodes CSV and get a preview with per-row errors (FR-023).
-      x-aftory-status: planned
+      summary: Upload customers/installations/nodes CSV and get a preview with per-row errors (FR-023). Nothing is written to the installed base.
+      x-aftory-status: implemented
       x-aftory-task: PSCP-013
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
       requestBody:
         required: true
         content:
           multipart/form-data:
             schema:
               type: object
+              additionalProperties: false
+              minProperties: 1
               properties:
                 customers: { type: string, contentMediaType: text/csv }
                 installations: { type: string, contentMediaType: text/csv }
@@ -677,16 +700,69 @@ paths:
               schema: { $ref: '#/components/schemas/ImportPreview' }
         default: { $ref: '#/components/responses/Problem' }
 
+  /installation-imports/templates/{file}:
+    parameters:
+      - name: file
+        in: path
+        required: true
+        schema: { enum: [customers.csv, installations.csv, nodes.csv] }
+    get:
+      tags: [Installed base]
+      operationId: getCsvTemplate
+      summary: Header-only CSV template built from csv/columns.v1.json.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-013
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Template
+          content:
+            text/csv:
+              schema: { type: string }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /installation-imports/{importId}:
+    parameters:
+      - $ref: '#/components/parameters/ImportId'
+    get:
+      tags: [Installed base]
+      operationId: getInstallationImport
+      summary: Preview, and after commit the report of what was written.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-013
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Import
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportPreview' }
+        default: { $ref: '#/components/responses/Problem' }
+
   /installation-imports/{importId}/commit:
     parameters:
       - $ref: '#/components/parameters/ImportId'
     post:
       tags: [Installed base]
       operationId: commitInstallationImport
-      x-aftory-status: planned
+      summary: Only for a preview without errors, within 24 hours. The job re-checks against current data and writes all or nothing. Asking again returns the same job.
+      x-aftory-status: implemented
       x-aftory-task: PSCP-013
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
       responses:
-        '202': { $ref: '#/components/responses/JobAccepted' }
+        '202':
+          description: Commit queued
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [import, job]
+                properties:
+                  import: { $ref: '#/components/schemas/ImportPreview' }
+                  job: { $ref: '#/components/schemas/Job' }
         default: { $ref: '#/components/responses/Problem' }
 
   /customers:
@@ -1850,28 +1926,53 @@ components:
 
     ImportPreview:
       type: object
-      required: [id, rows, errors, expiresAt]
+      required: [id, status, files, rows, errorCount, errors, changes, createdAt, expiresAt]
       properties:
         id: { $ref: '#/components/schemas/Id' }
+        status: { enum: [previewed, expired, committing, committed, failed] }
+        files:
+          type: object
+          properties:
+            customers: { type: boolean }
+            installations: { type: boolean }
+            nodes: { type: boolean }
         rows:
           type: object
+          required: [new, unchanged, changed, rejected]
           properties:
             new: { type: integer }
             unchanged: { type: integer }
             changed: { type: integer }
             rejected: { type: integer }
+        errorCount: { type: integer, minimum: 0, description: 'All errors; the list holds the first 1000.' }
         errors:
           type: array
           items:
             type: object
-            required: [file, row, column, code]
+            required: [file, row, column, code, message]
             properties:
               file: { enum: [customers, installations, nodes] }
-              row: { type: integer, minimum: 1 }
+              row: { type: integer, minimum: 0, description: '1 is the header; 0 is the whole file.' }
               column: { type: string }
               code: { type: string }
               message: { type: string }
+        changes:
+          type: array
+          description: Planned (or, once committed, applied) new and changed records; the first 500.
+          items:
+            type: object
+            required: [file, row, externalId, kind]
+            properties:
+              file: { enum: [customers, installations, nodes] }
+              row: { type: integer }
+              externalId: { type: string }
+              kind: { enum: [new, changed] }
+              fields: { type: [object, 'null'] }
+              note: { type: [string, 'null'] }
+        createdAt: { $ref: '../schemas/common.v1.schema.json#/$defs/timestamp' }
         expiresAt: { $ref: '../schemas/common.v1.schema.json#/$defs/timestamp' }
+        completedAt: { type: [string, 'null'], format: date-time }
+        jobId: { type: [string, 'null'], format: uuid }
 
     ReasonInput:
       type: object

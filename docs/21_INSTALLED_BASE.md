@@ -2,7 +2,7 @@
 
 [← Import SBOM](20_SBOM_IMPORT.md) · [Rejestr produktów](19_PRODUCT_REGISTRY.md) · [Kontrakty](../contracts/README.md)
 
-Status: zaimplementowane w PSCP-012, do akceptacji w PR. Spełnia FR-020, FR-021, FR-022 i FR-024. Import CSV (FR-023) to PSCP-013.
+Status: zaimplementowane w PSCP-012, do akceptacji w PR. Spełnia FR-020, FR-021, FR-022 i FR-024. Import CSV (FR-023): [docs/22](22_CSV_IMPORT.md).
 
 ## Model
 
