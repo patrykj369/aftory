@@ -1,0 +1,85 @@
+# 16. Rejestr decyzji PSCP-001 — start implementacji platformy
+
+[← Decyzje i ryzyka](09_DECISIONS_RISKS.md) · [Indeks](../README.md) · [Backlog](../TO_DO_TASKS.md)
+
+Status: **ADR-001–012 zaakceptowane przez właściciela 2026-12-01** (karta decyzji w wątku projektu). Pozostaje uzupełnienie `NOTICE.md`. Dokument zbiera decyzje potrzebne do rozpoczęcia implementacji (PSCP-001) i przypisuje każdą otwartą kwestię z [docs/09 §3](09_DECISIONS_RISKS.md) do konkretnego zadania i momentu, w którym musi zostać rozstrzygnięta. Zadanie PSCP-001 pozostaje w `TO_DO_TASKS.md`, dopóki właściciel nie zaakceptuje tego zapisu w PR i nie zostaną uzupełnione dane w `NOTICE.md`.
+
+## 1. Zakres
+
+| Element | Decyzja | Źródło | Status |
+|---|---|---|---|
+| Zakres MVP | Pionowy przepływ z docs/02 §3 (wydanie → ustalenie → instalacja → dowód → ocena → kampania → raport) oraz rozszerzenie MUST z docs/02 §6 (Collector SDK .NET, Fleet/Release Intelligence, self-hosted) | docs/02, ADR-021–023 | Przyjęte 2026-12-01 |
+| Priorytety | Najpierw P0 w kolejności zależności z backlogu; P1/P2 dopiero po decyzji właściciela | AGENTS.md, TO_DO_TASKS.md | Przyjęte 2026-12-01 |
+| Strona marketingowa | Zakończona na obecnym etapie (decyzja właściciela 2026-12-01); PR #3 czeka na akceptację i nie blokuje platformy | wiadomość właściciela 2026-12-01 | Przyjęte |
+
+## 2. Status ADR po tej rewizji
+
+| ADR | Temat | Status przed | Status po decyzji właściciela |
+|---|---|---|---|
+| ADR-001 | Segment: ISV on-premise/hybrydowi, .NET/Windows jako referencja | PROPOSED | ACCEPTED |
+| ADR-002 | Brak własnego SCA i dystrybucji | PROPOSED | ACCEPTED |
+| ADR-003 | Agent-optional, bez stałego agenta | PROPOSED | ACCEPTED (z rozszerzeniem ADR-022) |
+| ADR-004 | Niezmienna tożsamość wydania i manifest | PROPOSED | ACCEPTED |
+| ADR-005 | Dowody append-only, wynik pochodny, polityki wersjonowane | PROPOSED | ACCEPTED |
+| ADR-006 | Modularny monolit .NET 10 / React + TS / PostgreSQL, EF Core, OIDC, Docker Compose | PROPOSED | **ACCEPTED 2026-11-28** (decyzja właściciela przed pracami nad stroną) |
+| ADR-007 | Multi-tenant od początku, zamknięty pilot | PROPOSED | ACCEPTED |
+| ADR-008 | Evidence Gap Planner jako MUST, deterministyczny | PROPOSED | ACCEPTED |
+| ADR-009 | Pierwsze integracje: lokalny kontrakt Azure DevOps, Dependency-Track, CSV/API | PROPOSED | ACCEPTED (wersje API potwierdza PSCP-002/040) |
+| ADR-010 | Brak automatycznych napraw i wysyłki do klienta | PROPOSED | ACCEPTED |
+| ADR-011 | Verified closure ≠ wyjątek ≠ status ticketu | PROPOSED | ACCEPTED |
+| ADR-012 | UI English-first z i18n, dokumentacja po polsku | PROPOSED | ACCEPTED (polska wersja UI jako drugi język przez i18n, bez blokowania P0) |
+| ADR-013–025 | Bez zmian | — | Bez zmian |
+
+Statusy w [docs/09](09_DECISIONS_RISKS.md) zaktualizowano w tym samym PR. Odrzucenie lub zmiana któregokolwiek ADR wymaga rewizji powiązanych FR, testów i backlogu przed rozpoczęciem zadań, których dotyczy.
+
+### Doprecyzowanie stosu (ADR-006)
+
+Wersje przypinane w PSCP-003 i sprawdzane pod kątem wsparcia, licencji i podatności:
+
+- .NET 10 (LTS), ASP.NET Core, EF Core 10 z dostawcą Npgsql (PostgreSQL License).
+- PostgreSQL 17 w kontenerze (obraz oficjalny).
+- React 19 + TypeScript + Vite, ten sam zestaw narzędzi co strona `web/site`, ale osobna aplikacja `src/Web`.
+- Dostawca OIDC dla dev: lokalny kontener w profilu Compose; wybór konkretnego produktu w PSCP-005 po przeglądzie licencji. Do czasu PSCP-005 API nie wystawia danych tenantów.
+- Brak Redis, brokera, Kubernetes i usług cloud. Kolejka i outbox w PostgreSQL (PSCP-006).
+
+## 3. Marka
+
+Nazwa Aftory (ADR-015), znak Aftermark, kanoniczna paleta i Afi Peak (ADR-017) są zatwierdzone. Interfejs platformy korzysta z tokenów z docs/11 w palecie Cobalt Blue (decyzja właściciela 2026-11-30). Afi w produkcie wyłącznie jako dyskretny pusty stan lub element edukacyjny; produkt nie dekoruje incydentów. Weryfikacja znaku towarowego i domeny: PSCP-073, przed publicznym użyciem.
+
+## 4. Model pilota
+
+| Element | Decyzja | Status |
+|---|---|---|
+| Model wdrożenia | Self-hosted, jeden Docker Compose (ADR-023); bez hostingu dostawcy i bez SaaS | Przyjęte |
+| Pilot | Zamknięty, wielu tenantów z izolacją od pierwszej wersji (ADR-007); bez self-service | Przyjęte 2026-12-01 |
+| Bramki | G1–G5 z docs/08 bez zmian; G3 (poprawność i bezpieczeństwo) przed jakimkolwiek pilotem z danymi firmy | Przyjęte |
+| Dane | Wyłącznie syntetyczne lub laboratoryjne do PSCP-052; żadnych danych pracodawcy ani klientów bez zgód (R-11) | Przyjęte |
+| Uprawnienie komercyjne pilota | Ręczna weryfikacja: płatna umowa albo pisemna zgoda/Community przed pilotem biznesowym (docs/14) | Przyjęte |
+
+## 5. Przypisanie otwartych kwestii (docs/09 §3)
+
+| Otwarta kwestia | Zadanie | Rozstrzygnąć przed | Odpowiada |
+|---|---|---|---|
+| Znak towarowy i domena Aftory | PSCP-073 | publicznym użyciem nazwy / publikacją strony | Właściciel |
+| Szczegóły self-hosted: budżet, lokalizacja danych, retencja, backupy | PSCP-051, PSCP-056 | PSCP-052 (pilot) | Właściciel + implementacja |
+| Dostawca OIDC (dev i pilot) | PSCP-005 | pierwszym zasobem tenantowym w API | Implementacja, akceptacja właściciela |
+| Mechanizm identyfikacji procesu .NET/IIS i wymagane artefakty | PSCP-002 (spike), PSCP-042 | PSCP-022 | Implementacja |
+| Mapowanie Dependency-Track → wydanie, świeżość assessments | PSCP-002, PSCP-040 | PSCP-014/015 | Implementacja, akceptacja właściciela |
+| Progi zaufania, tolerancja czasu, polityka konfliktów, metoda offline | PSCP-020, PSCP-023 | PSCP-023 | Właściciel (polityka) + implementacja |
+| Jeden produkt czy zestaw produktów w pilocie | PSCP-053 (wywiady) | PSCP-052 | Właściciel |
+| Polityka zatwierdzeń i wyjątków w małych zespołach, dostęp operatorów i eksport | PSCP-005, PSCP-034 | PSCP-034 | Właściciel |
+| Wersje i licencje bibliotek | PSCP-003 (lokalny raport licencji i SCA), każdy PR dodający zależność | każdym merge z nową zależnością | Implementacja, review w PR |
+| Właściciel praw i noty w NOTICE.md | PSCP-001 | zamknięciem PSCP-001 | **Właściciel — wymagane dane** |
+| Cennik, umowa, wsparcie, Community | PSCP-058 | pierwszym pilotem biznesowym | Właściciel + przegląd prawny |
+| Zakres CRA dla klientów i dla Aftory | PSCP-057 | PSCP-052 | Właściciel + przegląd prawny |
+
+## 6. Licencje
+
+- `LICENSE.md` pozostaje niezmienionym tekstem PolyForm Noncommercial 1.0.0. Ta rewizja go nie dotyka.
+- Każdy nowy plik własnego kodu otrzymuje nagłówek `SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0`; metadane pakietów (.csproj, package.json) podają ten identyfikator.
+- `NOTICE.md`: linia `Required Notice: Copyright 2026 <właściciel praw>` wymaga danych podanych przez właściciela (osoba fizyczna lub podmiot) oraz kontaktu licencyjnego. Bez tych danych PSCP-001 pozostaje otwarte, ale nie blokuje lokalnego scaffoldu (PSCP-003), ponieważ repozytorium nie jest dystrybuowane.
+- Przegląd licencji zależności: lokalny skrypt kontroli z PSCP-003 generuje listę licencji pakietów NuGet i npm; zależność o licencji copyleft lub niestandardowej wymaga decyzji w PR przed merge. Warunki komercyjne i Community: PSCP-058.
+
+## 7. Co dalej
+
+Po akceptacji: aktualizacja statusów w docs/09, wpis PSCP-001 w `DONE_TASKS.md` z odnośnikiem do PR, następnie PSCP-003 (scaffold, Compose, lokalne skrypty kontroli) i PSCP-002 (lab) równolegle, potem PSCP-004.

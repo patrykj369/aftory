@@ -4,22 +4,22 @@
 
 ## 1. Rejestr decyzji (ADR-lite)
 
-Decyzje ADR-001–012 są proponowane (PROPOSED); ADR-015 akceptuje nazwę, ADR-016 proponuje system wizualny, a ADR-017 zatwierdza znak, paletę i sylwetkę Peak. ADR-013 i ADR-014 odzwierciedlają wyraźne decyzje właściciela dotyczące odroczenia CI/CD i zasad odpłatności; ADR-018 zatwierdza wybór PolyForm i zastępuje wcześniejsze szczegółowe założenia ADR-014; ADR-019 historycznie opisywał kierunek strony v0.6, obecnie zastąpiony przez ADR-020; ADR-020 zatwierdza zasadę niezależnego projektu i wycofuje wcześniejsze makiety strony; warunki komercyjne wymagają uzgodnienia przed publikacją. Zmiana po rozpoczęciu implementacji wymaga nowej rewizji i aktualizacji wymagań/testów. Nie zmieniać historii po cichu.
+Decyzje ADR-001–012 zostały zaakceptowane przez właściciela 2026-12-01 (PSCP-001, [rejestr decyzji](16_DECISION_RECORD.md)); ADR-006 już 2026-11-28; ADR-015 akceptuje nazwę, ADR-016 proponuje system wizualny, a ADR-017 zatwierdza znak, paletę i sylwetkę Peak. ADR-013 i ADR-014 odzwierciedlają wyraźne decyzje właściciela dotyczące odroczenia CI/CD i zasad odpłatności; ADR-018 zatwierdza wybór PolyForm i zastępuje wcześniejsze szczegółowe założenia ADR-014; ADR-019 historycznie opisywał kierunek strony v0.6, obecnie zastąpiony przez ADR-020; ADR-020 zatwierdza zasadę niezależnego projektu i wycofuje wcześniejsze makiety strony; warunki komercyjne wymagają uzgodnienia przed publikacją. Zmiana po rozpoczęciu implementacji wymaga nowej rewizji i aktualizacji wymagań/testów. Nie zmieniać historii po cichu.
 
 | ADR | Decyzja | Uzasadnienie / alternatywy |
 |---|---|---|
-| ADR-001 | Pierwszy segment: niezależni ISV on-premise/hybrydowi, .NET/Windows jako referencyjne środowisko | Dopasowanie kompetencji i możliwość niskokosztowego labu; nie wyklucza Linux/containers w przyszłości. |
-| ADR-002 | Brak własnego SCA i dystrybucji | Koncentracja na korelacji i dowodach; zależność od jakości danych zewnętrznych. |
-| ADR-003 | Agent-optional, bez stałego agenta w MVP | Mniej barier u klientów; nie zapewnia pełnej widoczności, wymaga jawnego unknown. |
-| ADR-004 | Niezmienna tożsamość wydania i manifest aktywnych artefaktów | Numer wersji nie wystarcza; koszt dodatkowego pomiaru i rejestracji. |
-| ADR-005 | Dowody append-only, wynik pochodny, polityki wersjonowane | Audyt i ponowna ocena; brak pełnego event sourcing w MVP. |
-| ADR-006 | Modularny monolit .NET/React/PostgreSQL, OIDC | Mały zespół, prostsze wdrożenie; alternatywy: mikroserwisy, inny stos, odroczone. |
-| ADR-007 | Multi-tenant od początku, pilot zamknięty | Izolacja danych nawet przy małej liczbie klientów; nie otwierać publicznego self-service. |
-| ADR-008 | Evidence Gap Planner jako MUST, deterministyczna optymalizacja | Rdzeń hipotezy wyróżnika; brak autonomicznych agentów i obietnic optimum po timeout. |
-| ADR-009 | Kontrakt Azure DevOps testowany lokalnie + Dependency-Track + CSV/API jako pierwsze integracje | Konkretny pionowy scenariusz bez marketplace i bez obowiązkowego zewnętrznego pipeline'u; potwierdzić wersje i dostępność przed implementacją. |
-| ADR-010 | Brak automatycznego wykonywania napraw i wysyłki do klienta | Ograniczenie ryzyka; operator kontroluje działania. |
-| ADR-011 | Oddzielenie verified closure od exception i statusu ticketu | Zapobieganie fałszywej pewności. |
-| ADR-012 | English-first UI z i18n, polska dokumentacja | Globalna ambicja, lokalny pilot; decyzja robocza do uzgodnienia. |
+| ADR-001 | Pierwszy segment: niezależni ISV on-premise/hybrydowi, .NET/Windows jako referencyjne środowisko (ACCEPTED 2026-12-01) | Dopasowanie kompetencji i możliwość niskokosztowego labu; nie wyklucza Linux/containers w przyszłości. |
+| ADR-002 | Brak własnego SCA i dystrybucji (ACCEPTED 2026-12-01) | Koncentracja na korelacji i dowodach; zależność od jakości danych zewnętrznych. |
+| ADR-003 | Agent-optional, bez stałego agenta w MVP (ACCEPTED 2026-12-01) | Mniej barier u klientów; nie zapewnia pełnej widoczności, wymaga jawnego unknown. |
+| ADR-004 | Niezmienna tożsamość wydania i manifest aktywnych artefaktów (ACCEPTED 2026-12-01) | Numer wersji nie wystarcza; koszt dodatkowego pomiaru i rejestracji. |
+| ADR-005 | Dowody append-only, wynik pochodny, polityki wersjonowane (ACCEPTED 2026-12-01) | Audyt i ponowna ocena; brak pełnego event sourcing w MVP. |
+| ADR-006 | Modularny monolit .NET/React/PostgreSQL, OIDC (ACCEPTED 2026-11-28) | Mały zespół, prostsze wdrożenie; alternatywy: mikroserwisy, inny stos, odroczone. |
+| ADR-007 | Multi-tenant od początku, pilot zamknięty (ACCEPTED 2026-12-01) | Izolacja danych nawet przy małej liczbie klientów; nie otwierać publicznego self-service. |
+| ADR-008 | Evidence Gap Planner jako MUST, deterministyczna optymalizacja (ACCEPTED 2026-12-01) | Rdzeń hipotezy wyróżnika; brak autonomicznych agentów i obietnic optimum po timeout. |
+| ADR-009 | Kontrakt Azure DevOps testowany lokalnie + Dependency-Track + CSV/API jako pierwsze integracje (ACCEPTED 2026-12-01) | Konkretny pionowy scenariusz bez marketplace i bez obowiązkowego zewnętrznego pipeline'u; potwierdzić wersje i dostępność przed implementacją. |
+| ADR-010 | Brak automatycznego wykonywania napraw i wysyłki do klienta (ACCEPTED 2026-12-01) | Ograniczenie ryzyka; operator kontroluje działania. |
+| ADR-011 | Oddzielenie verified closure od exception i statusu ticketu (ACCEPTED 2026-12-01) | Zapobieganie fałszywej pewności. |
+| ADR-012 | English-first UI z i18n, polska dokumentacja (ACCEPTED 2026-12-01) | Globalna ambicja, lokalny pilot; decyzja robocza do uzgodnienia. |
 | ADR-013 | Local-first: odroczenie CI/CD repozytorium (ACCEPTED) | Ograniczenie kosztów. Brak workflow GitHub Actions, runnerów i automatycznych buildów/deploy; lokalne skrypty i ręczny review. Integracje z CI/CD klientów pozostają. Wznowienie tylko po wyraźnej decyzji właściciela i ocenie kosztów. |
 | ADR-014 | Darmowy użytek osobisty, odpłatny biznesowy (SUPERSEDED przez ADR-018) | Historyczna decyzja o modelu. Zakres praw i wyjątków określa PolyForm; brak automatycznej egzekucji/billing w MVP. |
 | ADR-015 | Nazwa Aftory (ACCEPTED jako wybór właściciela) | Publiczna marka, identyfikatory PSCP pozostają; weryfikacja znaku i domeny przed publikacją. |
