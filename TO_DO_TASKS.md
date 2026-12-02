@@ -17,7 +17,6 @@ Status: proponowany backlog v0.7. Zadania niżej są otwarte; ukończone przenie
 
 | ID | P | Zadanie | Zależności | AC / wymagania |
 |---|---|---|---|---|
-| PSCP-020 | P0 | Źródła, mapowanie tożsamości i polityki dowodów (2026-12-02: w PR, decyzje w docs/25) | 005,012 | FR-040; scope i revocation |
 | PSCP-021 | P0 | Ingest zdarzeń z walidacją, kwarantanną i idempotencją | 004,006,020 | FR-041/070; T-EV-04/T-SEC-02 |
 | PSCP-022 | P0 | Manifest runtime, rozpoznanie release i jakość dowodu | 010,021 | FR-042/043; T-EV-01–03 |
 | PSCP-023 | P0 | Silnik węzła, konflikty, TTL i invalidacja | 015,022 | FR-044–046; T-EV-04/07–09 |

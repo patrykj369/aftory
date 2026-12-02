@@ -99,3 +99,36 @@ export const getEvidencePolicy = (tenantId: string, signal?: AbortSignal) =>
   api<{ current: EvidencePolicy; history: EvidencePolicy[] }>('/evidence-policy', { tenantId, signal });
 export const reviseEvidencePolicy = (tenantId: string, basedOn: number, input: EvidencePolicyInput) =>
   api<EvidencePolicy>('/evidence-policy', { method: 'PUT', tenantId, body: input, headers: { 'If-Match': `"${basedOn}"` } });
+
+// Observations a source sent (PSCP-021): stored append-only, accepted or quarantined with reasons.
+export type ObservationValidation = 'pending' | 'accepted' | 'quarantined' | 'rejected';
+export type QuarantineReason =
+  | 'node_unknown'
+  | 'identity_mismatch'
+  | 'node_decommissioned'
+  | 'observed_in_future'
+  | 'process_start_after_observation'
+  | 'method_not_in_policy';
+
+export interface Observation {
+  id: string;
+  eventId: string;
+  kind: EvidenceKind;
+  installationExternalId: string;
+  nodeExternalId: string;
+  installationId: string | null;
+  nodeId: string | null;
+  resolvedVia: 'identity' | 'registry' | null;
+  observedAt: string;
+  receivedAt: string;
+  processStartedAt: string | null;
+  method: string | null;
+  claimedReleaseExternalId: string | null;
+  validation: ObservationValidation;
+  validationReasons: QuarantineReason[];
+  sourceTrustRevision: number;
+  policyRevision: number;
+}
+
+export const listObservations = (tenantId: string, id: string, validation: ObservationValidation | null, signal?: AbortSignal) =>
+  api<{ items: Observation[] }>(`${src(id)}/observations${validation ? `?validation=${validation}` : ''}`, { tenantId, signal }).then((r) => r.items);

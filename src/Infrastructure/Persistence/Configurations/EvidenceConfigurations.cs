@@ -132,3 +132,54 @@ internal sealed class EvidencePolicyConfiguration : IEntityTypeConfiguration<Evi
         });
     }
 }
+
+internal sealed class ObservationConfiguration : IEntityTypeConfiguration<Observation>
+{
+    public void Configure(EntityTypeBuilder<Observation> b)
+    {
+        b.ToTable("observations");
+        b.HasKey(x => x.Id);
+        b.HasAlternateKey(x => new { x.TenantId, x.Id });
+        b.Property(x => x.Id).HasColumnName("id");
+        b.Property(x => x.TenantId).HasColumnName("tenant_id");
+        b.Property(x => x.SourceId).HasColumnName("source_id");
+        b.Property(x => x.EventId).HasColumnName("event_id").HasMaxLength(128);
+        b.Property(x => x.ContentHash).HasColumnName("content_hash").HasMaxLength(64).IsFixedLength();
+        b.Property(x => x.Kind).HasColumnName("kind").HasMaxLength(20);
+        b.Property(x => x.InstallationExternalId).HasColumnName("installation_external_id").HasMaxLength(128);
+        b.Property(x => x.NodeExternalId).HasColumnName("node_external_id").HasMaxLength(128);
+        b.Property(x => x.InstallationId).HasColumnName("installation_id");
+        b.Property(x => x.NodeId).HasColumnName("node_id");
+        b.Property(x => x.ResolvedVia).HasColumnName("resolved_via").HasMaxLength(20);
+        b.Property(x => x.ObservedAt).HasColumnName("observed_at");
+        b.Property(x => x.ReceivedAt).HasColumnName("received_at");
+        b.Property(x => x.ProcessStartedAt).HasColumnName("process_started_at");
+        b.Property(x => x.Method).HasColumnName("method").HasMaxLength(64);
+        b.Property(x => x.ClaimedReleaseExternalId).HasColumnName("claimed_release_external_id").HasMaxLength(128);
+        b.Property(x => x.Validation).HasColumnName("validation").HasMaxLength(20).HasConversion(SnakeEnum.Converter<EvidenceValidation>());
+        b.Property(x => x.ValidationReasons).HasColumnName("validation_reasons");
+        b.Property(x => x.SourceTrustRevision).HasColumnName("source_trust_revision");
+        b.Property(x => x.PolicyRevision).HasColumnName("policy_revision");
+        b.Property(x => x.CredentialId).HasColumnName("credential_id");
+        b.Property(x => x.Payload).HasColumnName("payload").HasColumnType("jsonb");
+        // The idempotency key of FR-070: one event id per source, for ever.
+        b.HasIndex(x => new { x.TenantId, x.SourceId, x.EventId }).IsUnique();
+        b.HasIndex(x => new { x.TenantId, x.SourceId, x.ReceivedAt });
+        b.HasIndex(x => new { x.TenantId, x.NodeId, x.ObservedAt });
+        b.HasOne<Source>().WithMany().HasForeignKey(x => new { x.TenantId, x.SourceId })
+            .HasPrincipalKey(s => new { s.TenantId, s.Id }).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<SourceCredential>().WithMany().HasForeignKey(x => new { x.TenantId, x.CredentialId })
+            .HasPrincipalKey(c => new { c.TenantId, c.Id }).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Installation>().WithMany().HasForeignKey(x => new { x.TenantId, x.InstallationId })
+            .HasPrincipalKey(i => new { i.TenantId, i.Id }).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Node>().WithMany().HasForeignKey(x => new { x.TenantId, x.NodeId })
+            .HasPrincipalKey(n => new { n.TenantId, n.Id }).OnDelete(DeleteBehavior.Restrict);
+        b.ToTable(t =>
+        {
+            t.HasCheckConstraint("ck_observations_kind", "kind IN ('runtime','offline-runtime','pipeline','download','manual','change')");
+            t.HasCheckConstraint("ck_observations_validation", "validation IN ('pending','accepted','quarantined','rejected')");
+            t.HasCheckConstraint("ck_observations_quarantine_reason", "(validation = 'quarantined') = (cardinality(validation_reasons) > 0)");
+            t.HasCheckConstraint("ck_observations_resolution", "(node_id IS NULL) = (installation_id IS NULL)");
+        });
+    }
+}

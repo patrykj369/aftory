@@ -2,7 +2,7 @@
 
 [← Oceny wydań](24_ASSESSMENTS.md) · [Model domeny §4](05_DOMAIN_MODEL.md) · [Bezpieczeństwo](07_SECURITY_NFR.md) · [Kontrakty](../contracts/README.md)
 
-Status: zaimplementowane w PSCP-020, do akceptacji w PR. Spełnia FR-040 i T-SEC-02 (token spoza zakresu, cofnięty lub wygasły → odmowa i zapis audytowy). Przyjmowanie zdarzeń (`POST /ingest/events`) to PSCP-021; korzysta z tego, co tu powstało.
+Status: zaimplementowane w PSCP-020 (PR #19). Spełnia FR-040 i T-SEC-02 (token spoza zakresu, cofnięty lub wygasły → odmowa i zapis audytowy). Przyjmowanie zdarzeń opisuje [docs/26](26_INGEST.md).
 
 ## Przepływ
 
@@ -35,7 +35,7 @@ Status: zaimplementowane w PSCP-020, do akceptacji w PR. Spełnia FR-040 i T-SEC
 
 ## Poza zakresem (kolejne zadania)
 
-- Przyjmowanie zdarzeń, kwarantanna, idempotencja `(tenant, source, eventId)`: PSCP-021.
+- Przyjmowanie zdarzeń, kwarantanna, idempotencja `(tenant, source, eventId)`: zrobione w PSCP-021, [docs/26](26_INGEST.md).
 - Weryfikacja manifestu runtime i jakości dowodu z użyciem polityki: PSCP-022/023.
 - Ustawianie zakresu pojedynczych węzłów jest w API; ekran ustawia całe instalacje i pokazuje pojedyncze węzły.
 - Ograniczanie liczby prób z nieznanym tokenem (rate limiting): przed pilotem, razem z limitami ingestu.

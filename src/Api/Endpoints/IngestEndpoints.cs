@@ -1,0 +1,130 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+
+using System.Globalization;
+using System.Threading.RateLimiting;
+using Aftory.Api.Auth;
+using Aftory.Api.Http;
+using Aftory.Domain.Evidence;
+using Aftory.Domain.Identity;
+using Aftory.Infrastructure.Evidence;
+using Aftory.Infrastructure.Persistence.Configurations;
+using Microsoft.AspNetCore.Mvc;
+
+namespace Aftory.Api.Endpoints;
+
+/// <summary>
+/// Per-source rate limit of the ingest (FR-070). In memory, per API instance: it protects the database from one noisy
+/// or broken collector, it is not a quota. The partition key is the authenticated source, never something the body says.
+/// </summary>
+internal sealed class IngestRateLimiter(IngestOptions options) : IDisposable
+{
+    private readonly PartitionedRateLimiter<Guid> _limiter = PartitionedRateLimiter.Create<Guid, Guid>(source =>
+        RateLimitPartition.GetTokenBucketLimiter(source, _ => new TokenBucketRateLimiterOptions
+        {
+            TokenLimit = Math.Max(1, options.EventsPerMinute),
+            TokensPerPeriod = Math.Max(1, options.EventsPerMinute / 60),
+            ReplenishmentPeriod = TimeSpan.FromSeconds(1),
+            QueueLimit = 0,
+            AutoReplenishment = true,
+        }));
+
+    /// <summary>Null when the event may go ahead; otherwise how long to wait.</summary>
+    public TimeSpan? TryAcquire(Guid sourceId)
+    {
+        using var lease = _limiter.AttemptAcquire(sourceId);
+        return lease.IsAcquired ? null : lease.TryGetMetadata(MetadataName.RetryAfter, out var after) ? after : TimeSpan.FromSeconds(1);
+    }
+
+    public void Dispose() => _limiter.Dispose();
+}
+
+/// <summary>The ingest API for integrations and the observations a source sent, for people (FR-041, FR-070, PSCP-021).</summary>
+internal static class IngestEndpoints
+{
+    public sealed record IngestReceiptDto(Guid EvidenceId, string EventId, DateTimeOffset ReceivedAt, string Validation, IReadOnlyList<string> ValidationReasons);
+
+    public sealed record ObservationDto(Guid Id, string EventId, string Kind, string InstallationExternalId, string NodeExternalId, Guid? InstallationId,
+        Guid? NodeId, string? ResolvedVia, DateTimeOffset ObservedAt, DateTimeOffset ReceivedAt, DateTimeOffset? ProcessStartedAt, string? Method,
+        string? ClaimedReleaseExternalId, string Validation, IReadOnlyList<string> ValidationReasons, int SourceTrustRevision, int PolicyRevision);
+
+    private static readonly Role[] Readers = [Role.Administrator, Role.SecurityManager];
+
+    public static IEndpointRouteBuilder MapIngestEndpoints(this IEndpointRouteBuilder app)
+    {
+        var options = app.ServiceProvider.GetRequiredService<IngestOptions>();
+
+        app.MapPost("/api/v1/ingest/events", async (HttpRequest request, HttpResponse response, SourceContext context, IngestRateLimiter limiter,
+                IngestEventValidator validator, EventIngest ingest, CancellationToken ct) =>
+            {
+                var source = context.Source!;
+                if (limiter.TryAcquire(source.Id) is { } wait)
+                {
+                    response.Headers.RetryAfter = Math.Ceiling(Math.Max(1, wait.TotalSeconds)).ToString(CultureInfo.InvariantCulture);
+                    return TypedResults.Problem(statusCode: 429, title: "Too many requests",
+                        detail: $"This source may send {options.EventsPerMinute} events a minute.");
+                }
+
+                if (request.ContentType?.Split(';')[0].Trim().ToLowerInvariant() != "application/json")
+                {
+                    return TypedResults.Problem(statusCode: 415, title: "Unsupported media type", detail: "Send the event as application/json.");
+                }
+
+                var body = await SbomEndpoints.ReadAsync(request.Body, options.MaxEventBytes, ct);
+                if (body is null)
+                {
+                    return TypedResults.Problem(statusCode: 413, title: "Payload too large", detail: $"An event can be at most {options.MaxEventBytes} bytes.");
+                }
+
+                var (evt, issues) = await validator.ParseAsync(body.Value, ct);
+                if (evt is null)
+                {
+                    return TypedResults.ValidationProblem(issues.GroupBy(i => i.Path).ToDictionary(g => g.Key, g => g.Select(i => i.Message).ToArray()),
+                        title: "The event does not match ingest-event v1; nothing was stored.");
+                }
+
+                var result = await ingest.IngestAsync(source, context.Credential!, evt, ct);
+                return result.Outcome switch
+                {
+                    IngestOutcome.Stored => TypedResults.Accepted((string?)null, Receipt(result.Observation!)),
+                    IngestOutcome.Duplicate => TypedResults.Ok(Receipt(result.Observation!)),
+                    IngestOutcome.Conflict => Problems.Conflict($"Event id '{evt.EventId}' was already used with different content. Send a new id for a new observation."),
+                    _ => Problems.Forbidden(result.Denial switch
+                    {
+                        IngestDenials.SourceNotActive => "This source is not active; an administrator has to activate it.",
+                        IngestDenials.KindNotAllowed => $"This source may not send '{evt.Kind}' events.",
+                        _ => "The node is outside this source's scope.",
+                    }),
+                };
+            })
+            .WithName("IngestEvent").WithTags("Evidence").RequireSource()
+            .WithMetadata(new RequestSizeLimitAttribute(options.MaxEventBytes + 1L));
+
+        app.MapGet("/api/v1/sources/{sourceId:guid}/observations", async (Guid sourceId, string? validation, int? limit, SourceRegistry registry,
+                EventIngest ingest, CancellationToken ct) =>
+            {
+                if (validation is not null && !Enum.GetValues<EvidenceValidation>().Any(v => SnakeEnumPublic.ToWire(v) == validation))
+                {
+                    return Problems.Validation("validation", "One of pending, accepted, quarantined, rejected.");
+                }
+
+                if (await registry.FindAsync(sourceId, ct) is null)
+                {
+                    return Problems.NotFound();
+                }
+
+                var items = await ingest.RecentAsync(sourceId, validation, limit ?? 50, ct);
+                return TypedResults.Ok(new { items = items.Select(ToDto).ToList() });
+            })
+            .WithName("ListSourceObservations").WithTags("Evidence sources").RequireTenant(Readers);
+
+        return app;
+    }
+
+    private static IngestReceiptDto Receipt(Observation o) =>
+        new(o.Id, o.EventId, o.ReceivedAt, SnakeEnumPublic.ToWire(o.Validation), o.ValidationReasons);
+
+    private static ObservationDto ToDto(Observation o) =>
+        new(o.Id, o.EventId, o.Kind, o.InstallationExternalId, o.NodeExternalId, o.InstallationId, o.NodeId, o.ResolvedVia, o.ObservedAt, o.ReceivedAt,
+            o.ProcessStartedAt, o.Method, o.ClaimedReleaseExternalId, SnakeEnumPublic.ToWire(o.Validation), o.ValidationReasons, o.SourceTrustRevision,
+            o.PolicyRevision);
+}

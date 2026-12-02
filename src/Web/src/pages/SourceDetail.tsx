@@ -5,7 +5,14 @@ import type { Membership } from '../api/identity';
 import * as installedBaseApi from '../api/installedBase';
 import type { Installation, InstalledNode } from '../api/installedBase';
 import * as sourcesApi from '../api/sources';
-import { sourceTypes, type EvidenceKind, type SourceDetail as Detail, type SourceType } from '../api/sources';
+import {
+  sourceTypes,
+  type EvidenceKind,
+  type Observation,
+  type ObservationValidation,
+  type SourceDetail as Detail,
+  type SourceType,
+} from '../api/sources';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
 import { Link } from '../router';
@@ -24,6 +31,7 @@ export type SourceDetailClient = Pick<
   | 'revokeCredential'
   | 'addNodeIdentity'
   | 'removeNodeIdentity'
+  | 'listObservations'
 >;
 export type InstallationsClient = Pick<typeof installedBaseApi, 'listInstallations' | 'listNodes'>;
 
@@ -185,6 +193,8 @@ export function SourceDetail({
         }}
         onRevoke={(id) => act(() => client.revokeCredential(tenant.tenantId, s.id, id))}
       />
+
+      <Observations tenant={tenant} sourceId={s.id} client={client} />
     </>
   );
 }
@@ -570,6 +580,98 @@ function Credentials({
           </button>
           {detail.source.usableCredentials >= 2 && <p className="hint form-inline__full">{t('sources.rotateHint')}</p>}
         </form>
+      )}
+    </section>
+  );
+}
+
+type ObservationFilter = Extract<ObservationValidation, 'accepted' | 'quarantined'> | null;
+const observationFilters: ObservationFilter[] = [null, 'accepted', 'quarantined'];
+
+/** What the source sent and what the ingest decided (PSCP-021). Read-only: events are never edited, only resent. */
+function Observations({ tenant, sourceId, client }: { tenant: Membership; sourceId: string; client: Pick<SourceDetailClient, 'listObservations'> }) {
+  const { t, formatDateTime } = useI18n();
+  const [filter, setFilter] = useState<ObservationFilter>(null);
+  const [loaded, setLoaded] = useState<{ filter: ObservationFilter; items: Observation[] | 'failed' } | null>(null);
+  // A result for another filter is stale: show loading until this one arrives.
+  const items = loaded?.filter === filter ? loaded.items : null;
+
+  useEffect(() => {
+    const controller = new AbortController();
+    client.listObservations(tenant.tenantId, sourceId, filter, controller.signal).then(
+      (list) => setLoaded({ filter, items: list }),
+      () => !controller.signal.aborted && setLoaded({ filter, items: 'failed' }),
+    );
+    return () => controller.abort();
+  }, [client, tenant.tenantId, sourceId, filter]);
+
+  return (
+    <section className="panel" aria-labelledby="source-observations">
+      <div>
+        <h2 id="source-observations">{t('observations.title')}</h2>
+        <p className="hint">{t('observations.lead')}</p>
+      </div>
+      <div className="segmented" role="group" aria-label={t('observations.filter')}>
+        {observationFilters.map((f) => (
+          <button key={f ?? 'all'} type="button" className="segmented__option" aria-pressed={filter === f} onClick={() => setFilter(f)}>
+            {t(`observations.${f ?? 'all'}` as MessageKey)}
+          </button>
+        ))}
+      </div>
+      {items === null && <p className="hint">{t('products.loading')}</p>}
+      {items === 'failed' && (
+        <p className="notice" role="alert">
+          {t('observations.failed')}
+        </p>
+      )}
+      {Array.isArray(items) && items.length === 0 && <p className="hint">{t(filter ? 'observations.noneFiltered' : 'observations.none')}</p>}
+      {Array.isArray(items) && items.length > 0 && (
+        <div className="table-wrap">
+          <table className="table table--stack">
+            <thead>
+              <tr>
+                <th scope="col">{t('observations.received')}</th>
+                <th scope="col">{t('observations.event')}</th>
+                <th scope="col">{t('observations.node')}</th>
+                <th scope="col">{t('observations.result')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {items.map((o) => (
+                <tr key={o.id}>
+                  <td data-label={t('observations.received')}>
+                    <time dateTime={o.receivedAt}>{formatDateTime(new Date(o.receivedAt))}</time>
+                    <span className="hint observation__sub">
+                      {t('observations.observed').replace('{time}', formatDateTime(new Date(o.observedAt)))}
+                    </span>
+                  </td>
+                  <td data-label={t('observations.event')}>
+                    <span className="mono break">{o.eventId}</span>
+                    <span className="hint observation__sub">{t(`kind.${o.kind}` as MessageKey)}</span>
+                  </td>
+                  <td data-label={t('observations.node')}>
+                    <span className="mono break">
+                      {o.installationExternalId} / {o.nodeExternalId}
+                    </span>
+                    {!o.nodeId && <span className="hint observation__sub">{t('observations.unresolved')}</span>}
+                  </td>
+                  <td data-label={t('observations.result')}>
+                    <span className={o.validation === 'accepted' ? 'tag tag--flush' : 'tag tag--review tag--flush'}>
+                      {t(`observations.state.${o.validation}` as MessageKey)}
+                    </span>
+                    {o.validationReasons.length > 0 && (
+                      <ul className="observation__reasons">
+                        {o.validationReasons.map((r) => (
+                          <li key={r}>{t(`observations.reason.${r}` as MessageKey)}</li>
+                        ))}
+                      </ul>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </section>
   );
