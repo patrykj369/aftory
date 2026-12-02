@@ -1198,15 +1198,17 @@ input[type='range']::-moz-range-thumb { width: 18px; height: 18px; border-radius
 .cafi { transition: transform .6s var(--ease), opacity .4s var(--ease), visibility 0s; }
 .cafi.is-away { transform: translateY(130%) scale(0.8); opacity: 0; visibility: hidden; transition: transform .45s cubic-bezier(.5,0,.75,0), opacity .3s ease .1s, visibility 0s linear .45s; }
 .cafi__btn { position: relative; display: block; width: var(--b); height: var(--b); padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.cafi__btn::before { content: ''; position: absolute; left: 18%; right: 18%; bottom: 9%; height: 16%; border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(0, 0, 0, 0.7), rgba(0, 0, 0, 0)); transition: transform .5s var(--ease), opacity .5s var(--ease); }
-.cafi__btn::after { content: ''; position: absolute; inset: 14% 10% 4%; border-radius: 50%; background: radial-gradient(closest-side, rgba(41, 104, 232, 0.38), rgba(41, 104, 232, 0));
-  opacity: 0; transition: opacity .5s var(--ease); z-index: -1; }
+.cafi__btn::before { content: ''; position: absolute; left: -14%; right: -14%; bottom: -6%; height: 38%; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(34% 26% at 50% 46%, rgba(4, 8, 16, 0.85), rgba(4, 8, 16, 0)),
+    radial-gradient(closest-side, rgba(128, 181, 255, 0.8), rgba(41, 104, 232, 0.36) 52%, rgba(41, 104, 232, 0));
+  transition: transform .5s var(--ease), opacity .5s var(--ease); }
+.cafi__btn::after { content: ''; position: absolute; inset: 0 -6% -2%; border-radius: 50%; pointer-events: none; background: radial-gradient(closest-side, rgba(64, 128, 245, 0.5), rgba(41, 104, 232, 0));
+  opacity: 0.85; transition: opacity .5s var(--ease); z-index: -1; }
 .cafi__afi { position: absolute; inset: -16%; transition: transform .55s var(--ease); }
 .cafi__afi img, .cafi__afi svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .cafi__afi svg { overflow: visible; }
 .cafi__btn:hover .cafi__afi, .cafi__btn:focus-visible .cafi__afi, .cafi.is-open .cafi__afi { transform: translateY(-5px) scale(1.05); }
-.cafi__btn:hover::before, .cafi.is-open .cafi__btn::before { transform: scale(0.82); opacity: 0.7; }
+.cafi__btn:hover::before, .cafi.is-open .cafi__btn::before { transform: scale(0.9); opacity: 0.85; }
 .cafi__btn:hover::after, .cafi__btn:focus-visible::after, .cafi.is-open .cafi__btn::after { opacity: 1; }
 .cafi__btn:hover .afig__face--idle { display: none; }
 .cafi__btn:hover .afig__face--happy { display: inline; }
