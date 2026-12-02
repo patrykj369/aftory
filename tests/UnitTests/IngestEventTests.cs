@@ -133,7 +133,7 @@ public class IngestEventTests
     private static readonly DateTimeOffset Now = new(2026, 12, 2, 10, 0, 0, TimeSpan.Zero);
 
     private static IngestEvent Event(string kind = "runtime", DateTimeOffset? observed = null, DateTimeOffset? started = null, string? method = "application-runtime-manifest-v1") =>
-        new("e-1", kind, "inst", "node", observed ?? Now.AddMinutes(-1), started ?? (kind == "runtime" ? Now.AddMinutes(-5) : null), method, null, null, "{}", new string('0', 64));
+        new("e-1", kind, "inst", "node", observed ?? Now.AddMinutes(-1), started ?? (kind == "runtime" ? Now.AddMinutes(-5) : null), method, null, null, [], "{}", new string('0', 64));
 
     [Theory]
     [InlineData(300, true)]

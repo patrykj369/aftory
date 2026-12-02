@@ -45,7 +45,11 @@ internal static class IngestEndpoints
 
     public sealed record ObservationDto(Guid Id, string EventId, string Kind, string InstallationExternalId, string NodeExternalId, Guid? InstallationId,
         Guid? NodeId, string? ResolvedVia, DateTimeOffset ObservedAt, DateTimeOffset ReceivedAt, DateTimeOffset? ProcessStartedAt, string? Method,
-        string? ClaimedReleaseExternalId, string Validation, IReadOnlyList<string> ValidationReasons, int SourceTrustRevision, int PolicyRevision);
+        string? ClaimedReleaseExternalId, string Validation, IReadOnlyList<string> ValidationReasons, int SourceTrustRevision, int PolicyRevision,
+        RecognitionDto? Recognition);
+
+    public sealed record RecognitionDto(string Algorithm, string Status, Guid? ReleaseId, string? ReleaseExternalId, string? ReleaseVersionLabel, string Quality,
+        IReadOnlyList<string> Reasons, IReadOnlyList<string> FlaggedArtifacts, DateTimeOffset RecognisedAt);
 
     private static readonly Role[] Readers = [Role.Administrator, Role.SecurityManager];
 
@@ -123,8 +127,14 @@ internal static class IngestEndpoints
     private static IngestReceiptDto Receipt(Observation o) =>
         new(o.Id, o.EventId, o.ReceivedAt, SnakeEnumPublic.ToWire(o.Validation), o.ValidationReasons);
 
-    private static ObservationDto ToDto(Observation o) =>
-        new(o.Id, o.EventId, o.Kind, o.InstallationExternalId, o.NodeExternalId, o.InstallationId, o.NodeId, o.ResolvedVia, o.ObservedAt, o.ReceivedAt,
+    private static ObservationDto ToDto(ObservationView view)
+    {
+        var o = view.Observation;
+        var r = view.Recognition;
+        return new(o.Id, o.EventId, o.Kind, o.InstallationExternalId, o.NodeExternalId, o.InstallationId, o.NodeId, o.ResolvedVia, o.ObservedAt, o.ReceivedAt,
             o.ProcessStartedAt, o.Method, o.ClaimedReleaseExternalId, SnakeEnumPublic.ToWire(o.Validation), o.ValidationReasons, o.SourceTrustRevision,
-            o.PolicyRevision);
+            o.PolicyRevision,
+            r is null ? null : new RecognitionDto(r.Algorithm, SnakeEnumPublic.ToWire(r.Status), r.ReleaseId, view.ReleaseExternalId, view.ReleaseVersionLabel,
+                SnakeEnumPublic.ToWire(r.Quality), r.Reasons, r.FlaggedArtifacts, r.RecognisedAt));
+    }
 }

@@ -1223,3 +1223,17 @@ tr[aria-selected='true'] {
   font-size: 13px;
   color: var(--muted);
 }
+.tag--strong {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--text);
+}
+.observation__sub + .tag,
+.tag + .observation__sub {
+  margin-top: 4px;
+}
+.tag-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}

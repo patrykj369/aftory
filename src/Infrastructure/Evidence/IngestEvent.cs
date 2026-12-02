@@ -21,6 +21,7 @@ public sealed record IngestEvent(
     string? Method,
     string? ClaimedReleaseExternalId,
     string? ChangeType,
+    IReadOnlyList<ObservedArtifact> Artifacts,
     string CanonicalPayload,
     string ContentHash);
 
@@ -89,6 +90,7 @@ public sealed partial class IngestEventValidator
                 Text(root, "method"),
                 Text(root, "claimedReleaseExternalId"),
                 change,
+                ArtifactsOf(root),
                 canonical,
                 Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(canonical)))), []);
         }
@@ -185,6 +187,20 @@ public sealed partial class IngestEventValidator
 
         issues.Add(new(name, "An RFC 3339 time with an offset, for example 2026-12-01T10:04:00Z."));
         return null;
+    }
+
+    private static List<ObservedArtifact> ArtifactsOf(JsonElement root)
+    {
+        if (!root.TryGetProperty("artifacts", out var list) || list.ValueKind != JsonValueKind.Array)
+        {
+            return [];
+        }
+
+        return [.. list.EnumerateArray().Select(a => new ObservedArtifact(
+            Text(a, "name")!,
+            Text(a, "mvid") is { } m && Guid.TryParse(m, out var mvid) ? mvid : null,
+            Text(a, "digest")?.ToLowerInvariant(),
+            a.TryGetProperty("diskChangedSinceStartup", out var changed) && changed.ValueKind == JsonValueKind.True))];
     }
 
     private static string? Text(JsonElement e, string name) =>

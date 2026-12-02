@@ -199,8 +199,6 @@ namespace Aftory.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasAlternateKey("TenantId", "Id");
-
                     b.HasIndex("TenantId", "CredentialId");
 
                     b.HasIndex("TenantId", "InstallationId");
@@ -221,6 +219,71 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_observations_resolution", "(node_id IS NULL) = (installation_id IS NULL)");
 
                             t.HasCheckConstraint("ck_observations_validation", "validation IN ('pending','accepted','quarantined','rejected')");
+                        });
+                });
+
+            modelBuilder.Entity("Aftory.Domain.Evidence.ObservationRecognition", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Algorithm")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("algorithm");
+
+                    b.PrimitiveCollection<List<string>>("FlaggedArtifacts")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("flagged_artifacts");
+
+                    b.Property<Guid>("ObservationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("observation_id");
+
+                    b.Property<string>("Quality")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("quality");
+
+                    b.PrimitiveCollection<List<string>>("Reasons")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("reasons");
+
+                    b.Property<DateTimeOffset>("RecognisedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("recognised_at");
+
+                    b.Property<Guid?>("ReleaseId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("release_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "ReleaseId");
+
+                    b.HasIndex("TenantId", "ObservationId", "RecognisedAt");
+
+                    b.ToTable("observation_recognitions", "aftory", t =>
+                        {
+                            t.HasCheckConstraint("ck_observation_recognitions_release", "(status = 'recognised') = (release_id IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_observation_recognitions_verified", "quality <> 'verified_observation' OR status = 'recognised'");
                         });
                 });
 
@@ -2128,6 +2191,22 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Aftory.Domain.Evidence.ObservationRecognition", b =>
+                {
+                    b.HasOne("Aftory.Domain.Evidence.Observation", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ObservationId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Aftory.Domain.Products.Release", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ReleaseId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("Aftory.Domain.Evidence.SourceCredential", b =>

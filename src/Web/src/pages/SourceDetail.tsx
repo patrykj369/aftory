@@ -8,6 +8,7 @@ import * as sourcesApi from '../api/sources';
 import {
   sourceTypes,
   type EvidenceKind,
+  type EvidenceQuality,
   type Observation,
   type ObservationValidation,
   type SourceDetail as Detail,
@@ -585,6 +586,16 @@ function Credentials({
   );
 }
 
+const qualityClass: Record<EvidenceQuality, string> = {
+  verified_observation: 'tag tag--flush tag--strong',
+  review_required: 'tag tag--flush tag--review',
+  unverified: 'tag tag--flush',
+  not_evidence: 'tag tag--flush',
+};
+/** Reasons that only say "all is well" are not repeated under the tag. */
+const explained = (o: Observation) => (o.recognition?.reasons ?? []).filter((r) => r !== 'all_artifacts_match');
+const flaggedBy = new Set(['disk_changed_since_startup', 'digest_differs_from_release']);
+
 type ObservationFilter = Extract<ObservationValidation, 'accepted' | 'quarantined'> | null;
 const observationFilters: ObservationFilter[] = [null, 'accepted', 'quarantined'];
 
@@ -656,13 +667,33 @@ function Observations({ tenant, sourceId, client }: { tenant: Membership; source
                     {!o.nodeId && <span className="hint observation__sub">{t('observations.unresolved')}</span>}
                   </td>
                   <td data-label={t('observations.result')}>
-                    <span className={o.validation === 'accepted' ? 'tag tag--flush' : 'tag tag--review tag--flush'}>
-                      {t(`observations.state.${o.validation}` as MessageKey)}
+                    <span className="tag-row">
+                      <span className={o.validation === 'accepted' ? 'tag tag--flush' : 'tag tag--review tag--flush'}>
+                        {t(`observations.state.${o.validation}` as MessageKey)}
+                      </span>
+                      {o.recognition && (
+                        <span className={qualityClass[o.recognition.quality]}>{t(`quality.${o.recognition.quality}` as MessageKey)}</span>
+                      )}
                     </span>
-                    {o.validationReasons.length > 0 && (
+                    {o.recognition?.releaseExternalId && (
+                      <span className="hint observation__sub">
+                        {t('recognition.release')
+                          .replace('{release}', o.recognition.releaseExternalId)
+                          .replace('{label}', o.recognition.releaseVersionLabel ?? '')}
+                      </span>
+                    )}
+                    {(o.validationReasons.length > 0 || explained(o).length > 0) && (
                       <ul className="observation__reasons">
                         {o.validationReasons.map((r) => (
                           <li key={r}>{t(`observations.reason.${r}` as MessageKey)}</li>
+                        ))}
+                        {explained(o).map((r) => (
+                          <li key={r}>
+                            {t(`recognition.reason.${r}` as MessageKey)}
+                            {flaggedBy.has(r) && o.recognition && o.recognition.flaggedArtifacts.length > 0 && (
+                              <> <span className="mono">{o.recognition.flaggedArtifacts.join(', ')}</span></>
+                            )}
+                          </li>
                         ))}
                       </ul>
                     )}

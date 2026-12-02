@@ -128,6 +128,32 @@ export interface Observation {
   validationReasons: QuarantineReason[];
   sourceTrustRevision: number;
   policyRevision: number;
+  recognition: Recognition | null;
+}
+
+// Release recognition and evidence quality (PSCP-022): which release runs, decided by artifact identity, never by label.
+export type EvidenceQuality = 'verified_observation' | 'review_required' | 'unverified' | 'not_evidence';
+export type RecognitionReason =
+  | 'all_artifacts_match'
+  | 'no_release_matches'
+  | 'several_releases_match'
+  | 'disk_changed_since_startup'
+  | 'digest_differs_from_release'
+  | 'digest_unreadable'
+  | 'claimed_release_differs'
+  | 'offline_not_authorised'
+  | 'kind_cannot_confirm_runtime';
+
+export interface Recognition {
+  algorithm: string;
+  status: 'recognised' | 'unknown' | 'ambiguous' | 'not_applicable';
+  releaseId: string | null;
+  releaseExternalId: string | null;
+  releaseVersionLabel: string | null;
+  quality: EvidenceQuality;
+  reasons: RecognitionReason[];
+  flaggedArtifacts: string[];
+  recognisedAt: string;
 }
 
 export const listObservations = (tenantId: string, id: string, validation: ObservationValidation | null, signal?: AbortSignal) =>
