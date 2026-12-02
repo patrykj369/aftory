@@ -25,6 +25,8 @@ const en = {
     copy: 'Copy address',
     copied: 'Copied',
     subject: 'Aftory: message from the website',
+    hint: 'Got a question? Go ahead, write to us!',
+    hintClose: 'Dismiss',
   },
   hero: {
     title: ['Security doesn’t', 'end at release.'],
@@ -332,6 +334,8 @@ const pl: Copy = {
     copy: 'Kopiuj adres',
     copied: 'Skopiowano',
     subject: 'Aftory: wiadomość ze strony',
+    hint: 'Masz pytanie? Śmiało, napisz do nas!',
+    hintClose: 'Zamknij podpowiedź',
   },
   hero: {
     title: ['Bezpieczeństwo', 'nie kończy się', 'na wydaniu.'],

@@ -7,6 +7,7 @@ import licenseRaw from '../../../../LICENSE.md?raw';
 import { copy, detectLang, saveLang, type Lang } from '../i18n';
 import Footer from './Footer';
 import ContactAfi from './ContactAfi';
+import CursorDot from './CursorDot';
 import Wordmark from './Wordmark';
 
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -85,6 +86,7 @@ export default function LicensePage() {
       </main>
       <Footer t={t} lang={lang} home={home} />
       <ContactAfi t={t} />
+      <CursorDot />
     </>
   );
 }

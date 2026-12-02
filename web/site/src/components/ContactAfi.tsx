@@ -11,6 +11,8 @@ import { onPointer } from '../cinema/director';
 import type { copy } from '../i18n';
 
 export const CONTACT_EMAIL = 'contact@patrykjablonski.cloud';
+const HINT_KEY = 'aftory-contact-hint';
+const HINT_IN = 4000, HINT_FOR = 12000;
 
 // Afi rendered in 3D (render/contact_afi.py, same satin and light as the hero),
 // face not rendered: the eyes are drawn live on the body. FACE is the projected
@@ -71,6 +73,25 @@ export default function ContactAfi({ t }: { t: (typeof copy)['en'] }) {
     return () => { window.removeEventListener('scroll', on); phone.removeEventListener('change', on); if (raf) cancelAnimationFrame(raf); };
   }, []);
 
+  // a speech bubble a few seconds after the page loads: once per visit, gone for
+  // good after a click on it, on Afi or on its close button (or after a while)
+  const [hint, setHint] = useState(false);
+  const seen = () => { try { sessionStorage.setItem(HINT_KEY, '1'); } catch { /* storage blocked: only this page view */ } };
+  useEffect(() => {
+    let done = false;
+    try { done = sessionStorage.getItem(HINT_KEY) === '1'; } catch { /* storage blocked */ }
+    if (done) return;
+    const show = window.setTimeout(() => setHint(true), HINT_IN);
+    return () => window.clearTimeout(show);
+  }, []);
+  useEffect(() => {
+    if (!hint) return;
+    const hide = window.setTimeout(() => { setHint(false); seen(); }, HINT_FOR);
+    return () => window.clearTimeout(hide);
+  }, [hint]);
+  const dropHint = () => { if (hint) { setHint(false); seen(); } };
+  const openPanel = () => { dropHint(); setOpen(true); };
+
   useEffect(() => {
     if (!open) return;
     // keyboard and mouse users land in the message field; on touch, focus the
@@ -95,9 +116,14 @@ export default function ContactAfi({ t }: { t: (typeof copy)['en'] }) {
     try { await navigator.clipboard.writeText(CONTACT_EMAIL); setCopied(true); window.setTimeout(() => setCopied(false), 1800); } catch { /* clipboard blocked: the address stays visible */ }
   };
 
-  const face = sent ? 'wink' : open ? 'happy' : 'idle';
+  const face = sent ? 'wink' : open || hint ? 'happy' : 'idle';
+  const showHint = hint && !open && !away;
   return (
-    <div ref={root} className={`cafi${open ? ' is-open' : ''}${away && !open ? ' is-away' : ''}`} data-face={face}>
+    <div ref={root} className={`cafi${open ? ' is-open' : ''}${away && !open ? ' is-away' : ''}${showHint ? ' is-hint' : ''}`} data-face={face}>
+      <div className="cafi__hint" inert={!showHint}>
+        <button type="button" className="cafi__hint-t" onClick={openPanel}>{c.hint}</button>
+        <button type="button" className="cafi__hint-x" aria-label={c.hintClose} onClick={dropHint}><X size={14} aria-hidden="true" /></button>
+      </div>
       <div className="cafi__panel" id={`${id}-p`} role="dialog" aria-modal="false" aria-labelledby={`${id}-t`} inert={!open}>
         <i className="cafi__wave" aria-hidden="true" />
         <i className="cafi__bg" aria-hidden="true" />
@@ -122,7 +148,7 @@ export default function ContactAfi({ t }: { t: (typeof copy)['en'] }) {
           </div>
         </div>
       </div>
-      <button ref={btn} type="button" className="cafi__btn" aria-expanded={open} aria-controls={`${id}-p`} aria-label={open ? c.close : c.open} onClick={() => setOpen((o) => !o)}>
+      <button ref={btn} type="button" className="cafi__btn" aria-expanded={open} aria-controls={`${id}-p`} aria-label={open ? c.close : c.open} onClick={() => { dropHint(); setOpen((o) => !o); }}>
         <span className="cafi__afi" aria-hidden="true">
           <img src={`${IMG}afi-192.webp`} srcSet={`${IMG}afi-192.webp 192w, ${IMG}afi-320.webp 320w`} sizes="112px" alt="" width={192} height={192} decoding="async" />
           <svg viewBox="0 0 1 1"><g transform={FACE_M}><g ref={blink} className="afig__blink"><g ref={eyes} className="afig__eyes"><AfiFaces /></g></g></g></svg>
