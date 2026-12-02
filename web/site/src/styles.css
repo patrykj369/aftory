@@ -1146,6 +1146,10 @@ input[type='range']::-moz-range-thumb { width: 18px; height: 18px; border-radius
   /* hero + story */
   .cine__pin { display: block; }
   .hero3__stage { position: absolute; inset: 0; height: auto; margin: 0; }
+  /* the poster and the intro video are laid as the band (its box is the whole frame) */
+  .hero3__stage picture { inset: 0; }
+  .hero3__stage img, .hero3__stage video { inset: auto; left: var(--mx, 0); top: var(--my, 0); width: var(--mw, 100%); height: var(--mh, 100%); max-width: none; object-fit: fill;
+    -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 16%, #000 84%, transparent); mask-image: linear-gradient(180deg, transparent 0, #000 16%, #000 84%, transparent); }
   .hero3__stage::after { content: ''; position: absolute; inset: 0; pointer-events: none; transition: opacity .6s var(--ease);
     background: linear-gradient(180deg, rgba(7,12,23,0.9) 0, rgba(7,12,23,0.72) 34%, rgba(7,12,23,0.2) 58%, rgba(7,12,23,0) 72%); }
   .cine.is-story .hero3__stage::after { opacity: 0; }
@@ -1183,3 +1187,116 @@ input[type='range']::-moz-range-thumb { width: 18px; height: 18px; border-radius
   .v-card__big { font-size: 20px; margin-top: 4px; }
   .v-card li { font-size: 12.5px; }
 }
+
+/* ---------------------------------------------------------------- contact Afi
+   A rendered 3D Afi (live eyes on top) stands in the bottom-right corner. The
+   message window opens with the mobile menu's gesture: a blue wave, then the
+   dark sheet, grow as circles out of Afi, and the content rises after them. */
+.cafi { --b: 84px; --ox: calc(100% - var(--b) / 2); --oy: calc(100% + 10px + var(--b) / 2);
+  position: fixed; z-index: 45; right: max(14px, calc(env(safe-area-inset-right) + 8px)); bottom: max(10px, calc(env(safe-area-inset-bottom) + 6px)); }
+.menu-open .cafi { visibility: hidden; }
+.cafi { transition: transform .6s var(--ease), opacity .4s var(--ease), visibility 0s; }
+.cafi.is-away { transform: translateY(130%) scale(0.8); opacity: 0; visibility: hidden; transition: transform .45s cubic-bezier(.5,0,.75,0), opacity .3s ease .1s, visibility 0s linear .45s; }
+.cafi__btn { position: relative; display: block; width: var(--b); height: var(--b); padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.cafi__btn::before { content: ''; position: absolute; left: -14%; right: -14%; bottom: -6%; height: 38%; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(34% 26% at 50% 46%, rgba(4, 8, 16, 0.85), rgba(4, 8, 16, 0)),
+    radial-gradient(closest-side, rgba(128, 181, 255, 0.8), rgba(41, 104, 232, 0.36) 52%, rgba(41, 104, 232, 0));
+  transition: transform .5s var(--ease), opacity .5s var(--ease); }
+.cafi__btn::after { content: ''; position: absolute; inset: 0 -6% -2%; border-radius: 50%; pointer-events: none; background: radial-gradient(closest-side, rgba(64, 128, 245, 0.5), rgba(41, 104, 232, 0));
+  opacity: 0.85; transition: opacity .5s var(--ease); z-index: -1; }
+.cafi__afi { position: absolute; inset: -16%; transition: transform .55s var(--ease); }
+.cafi__afi img, .cafi__afi svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cafi__afi svg { overflow: visible; }
+.cafi__btn:hover .cafi__afi, .cafi__btn:focus-visible .cafi__afi, .cafi.is-open .cafi__afi { transform: translateY(-5px) scale(1.05); }
+.cafi__btn:hover::before, .cafi.is-open .cafi__btn::before { transform: scale(0.9); opacity: 0.85; }
+.cafi__btn:hover::after, .cafi__btn:focus-visible::after, .cafi.is-open .cafi__btn::after { opacity: 1; }
+.cafi__btn:hover .afig__face--idle { display: none; }
+.cafi__btn:hover .afig__face--happy { display: inline; }
+.cafi__btn:active .cafi__afi { transform: translateY(1px) scale(0.96, 0.93); transition-duration: .12s; }
+.cafi__btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.cafi__panel { position: absolute; right: 4px; bottom: calc(var(--b) + 10px); width: min(380px, calc(100vw - 2 * var(--gutter))); border-radius: 22px; overflow: hidden; visibility: hidden; transition: visibility 0s linear .9s; }
+.cafi.is-open .cafi__panel { visibility: visible; transition-delay: 0s; }
+.cafi__wave, .cafi__bg { position: absolute; inset: 0; border-radius: inherit; clip-path: circle(0 at var(--ox) var(--oy)); pointer-events: none; }
+.cafi__wave { background: linear-gradient(160deg, var(--accent-fill), #14243d 70%); transition: clip-path .6s cubic-bezier(.76,0,.24,1) .22s; }
+.cafi__bg { background: var(--bg-deep); box-shadow: inset 0 0 0 1px var(--border); transition: clip-path .6s cubic-bezier(.76,0,.24,1) .12s; }
+.cafi.is-open .cafi__wave { clip-path: circle(150% at var(--ox) var(--oy)); transition-delay: 0s; transition-duration: .8s; }
+.cafi.is-open .cafi__bg { clip-path: circle(150% at var(--ox) var(--oy)); transition-delay: .12s; transition-duration: .85s; }
+.cafi__in { position: relative; padding: 22px 22px 18px; }
+.cafi__in > * { opacity: 0; transform: translateY(18px); transition: opacity .2s ease, transform .35s cubic-bezier(.76,0,.24,1); }
+.cafi.is-open .cafi__in > * { opacity: 1; transform: none; transition: opacity .6s ease calc(.4s + var(--i, 0) * 60ms), transform .9s cubic-bezier(.22,1,.36,1) calc(.4s + var(--i, 0) * 60ms); }
+.cafi__in > :nth-child(2) { --i: 1; } .cafi__in > :nth-child(3) { --i: 2; } .cafi__in > :nth-child(4) { --i: 3; } .cafi__in > :nth-child(5) { --i: 4; }
+.cafi__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.cafi__title { margin: 0; font-size: 21px; font-weight: 700; letter-spacing: -0.02em; color: var(--text); }
+.cafi__x { display: grid; place-items: center; width: 34px; height: 34px; margin: -6px -8px -6px 0; border: 0; border-radius: 10px; background: transparent; color: var(--muted); cursor: pointer; }
+.cafi__x:hover { color: var(--text); background: rgba(255, 255, 255, 0.06); }
+.cafi__lead { margin: 6px 0 16px; font-size: 14.5px; line-height: 1.5; color: var(--muted); }
+.cafi__form { display: grid; gap: 10px; }
+.cafi__form textarea { width: 100%; min-height: 116px; resize: vertical; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--border); background: #0b1426; color: var(--text);
+  font: inherit; font-size: 15px; line-height: 1.5; transition: border-color .2s var(--ease); }
+.cafi__form textarea::placeholder { color: var(--unknown); }
+.cafi__form textarea:focus { outline: none; border-color: var(--accent-fill); }
+.cafi__send { justify-self: end; min-height: 42px; padding: 0 18px; border-radius: 12px; font-size: 15px; }
+.cafi__send:disabled { opacity: 0.45; cursor: default; }
+.cafi__note { margin: 10px 0 0; font-size: 13px; line-height: 1.45; color: var(--unknown); }
+.cafi__addr { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); font-size: 14px; }
+.cafi__addr a { color: var(--accent); text-decoration: none; overflow-wrap: anywhere; }
+.cafi__addr a:hover { text-decoration: underline; }
+.cafi__copy { display: inline-flex; align-items: center; gap: 6px; flex: none; min-height: 32px; padding: 0 8px; border: 0; border-radius: 9px; background: transparent; color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; }
+.cafi__copy:hover { color: var(--text); background: rgba(255, 255, 255, 0.06); }
+/* the bubble a few seconds after load: it grows out of Afi's head, Afi hops once */
+.cafi__hint { position: absolute; right: calc(var(--b) * 0.62); bottom: calc(var(--b) * 0.92); display: flex; align-items: flex-start; gap: 2px; width: max-content; max-width: min(320px, calc(100vw - var(--b) - 2 * var(--gutter)));
+  padding: 4px 4px 4px 0; border-radius: 18px 18px 4px 18px; background: var(--surface); border: 1px solid var(--border); box-shadow: 0 14px 34px rgba(3, 7, 15, 0.5);
+  transform-origin: 100% 100%; opacity: 0; transform: translate(10px, 10px) scale(0.4); visibility: hidden;
+  transition: opacity .25s ease, transform .3s cubic-bezier(.5,0,.75,0), visibility 0s linear .3s; }
+.cafi.is-hint .cafi__hint { opacity: 1; transform: none; visibility: visible; transition: opacity .35s ease, transform .7s cubic-bezier(.34,1.56,.64,1), visibility 0s; }
+.cafi__hint::before { content: ''; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(120deg, rgba(41, 104, 232, 0.28), rgba(41, 104, 232, 0) 55%); }
+.cafi__hint-t { position: relative; padding: 9px 4px 10px 15px; border: 0; background: none; color: var(--text); font: 500 14.5px/1.4 var(--font); text-align: left; cursor: pointer; }
+.cafi__hint-t:hover { color: var(--accent); }
+.cafi__hint-x { position: relative; display: grid; place-items: center; flex: none; width: 26px; height: 26px; margin-top: 4px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); cursor: pointer; }
+.cafi__hint-x:hover { color: var(--text); background: rgba(255, 255, 255, 0.06); }
+.cafi.is-hint .cafi__afi { animation: cafi-hop .9s cubic-bezier(.34,1.3,.64,1) .05s; }
+@keyframes cafi-hop { 0% { transform: none; } 22% { transform: translateY(2px) scale(1.06, 0.92); } 50% { transform: translateY(-9px) scale(0.97, 1.04); } 78% { transform: translateY(1px) scale(1.03, 0.97); } 100% { transform: none; } }
+@media (max-width: 899.98px) { .cafi { --b: 70px; } }
+@media (prefers-reduced-motion: reduce) {
+  .cafi__wave { display: none; }
+  .cafi__bg, .cafi.is-open .cafi__bg { clip-path: none; opacity: 0; transition: opacity .2s; }
+  .cafi.is-open .cafi__bg { opacity: 1; }
+  .cafi__in > *, .cafi.is-open .cafi__in > * { opacity: 1; transform: none; transition: none; }
+  .cafi__panel { transition: visibility 0s linear .2s; }
+  .cafi__in { opacity: 0; transition: opacity .2s; }
+  .cafi.is-open .cafi__in { opacity: 1; }
+  .cafi__afi, .cafi__btn::before, .cafi__btn::after { transition: none; }
+  .cafi__hint, .cafi.is-hint .cafi__hint { transform: none; transition: opacity .2s linear, visibility 0s linear .2s; }
+  .cafi.is-hint .cafi__hint { transition: opacity .2s linear; }
+  .cafi.is-hint .cafi__afi { animation: none; }
+}
+
+/* phones: nobody runs the Docker images from a phone, so the hero leads with the tour;
+   the release link stays in the finale and the footer */
+@media (max-width: 899.98px) { .hero3__copy .cta .btn--primary { display: none; } }
+
+/* ---------------------------------------------------------------- pointer dot
+   Mouse and trackpad only: a light dot with a soft glow that slowly shimmers
+   between white and the light accent. Only transform and opacity animate. */
+.has-dot, .has-dot * { cursor: none !important; }
+.cdot { display: none; }
+.has-dot .cdot { display: block; position: fixed; left: 0; top: 0; z-index: 2147483000; width: 0; height: 0; pointer-events: none; opacity: 0; transition: opacity .25s ease; will-change: transform; }
+.has-dot .cdot.is-on { opacity: 1; }
+.cdot i { position: absolute; left: 0; top: 0; border-radius: 50%; translate: -50% -50%; transition: transform .35s var(--ease), opacity .35s var(--ease), width .3s var(--ease), height .3s var(--ease), border-radius .3s var(--ease); }
+.cdot__core { width: 11px; height: 11px; background: #f2f6fc; box-shadow: 0 0 0 1.5px rgba(11, 18, 32, 0.55), 0 0 6px 1px rgba(242, 246, 252, 0.75); }
+.cdot__halo { width: 40px; height: 40px; background: radial-gradient(closest-side, rgba(242, 246, 252, 0.42), rgba(242, 246, 252, 0.12) 55%, rgba(242, 246, 252, 0)); animation: cdot-breathe 2.8s ease-in-out infinite; }
+.cdot__tint { width: 46px; height: 46px; background: radial-gradient(closest-side, rgba(128, 181, 255, 0.5), rgba(41, 104, 232, 0.16) 55%, rgba(41, 104, 232, 0)); animation: cdot-shimmer 4.2s ease-in-out infinite; }
+@keyframes cdot-breathe { 0%, 100% { transform: scale(0.82); opacity: 0.75; } 50% { transform: scale(1.08); opacity: 1; } }
+@keyframes cdot-shimmer { 0%, 100% { transform: scale(0.9); opacity: 0.15; } 45% { transform: scale(1.15); opacity: 0.85; } 70% { transform: scale(1); opacity: 0.45; } }
+/* over things you can press: the dot opens up and the glow grows */
+.cdot.is-press .cdot__core { transform: scale(2.4); opacity: 0.32; }
+.cdot.is-press .cdot__halo { width: 64px; height: 64px; }
+.cdot.is-press .cdot__tint { width: 72px; height: 72px; }
+/* over text fields: a thin light bar, so it reads where the text goes */
+.cdot.is-text .cdot__core { width: 3px; height: 20px; border-radius: 2px; }
+.cdot.is-text .cdot__halo, .cdot.is-text .cdot__tint { opacity: 0.35; }
+.cdot.is-down .cdot__core { transform: scale(0.7); }
+.cdot.is-down.is-press .cdot__core { transform: scale(1.8); opacity: 0.45; }
+@media (prefers-reduced-motion: reduce) { .cdot__halo, .cdot__tint { animation: none; } .cdot__tint { opacity: 0.4; } }
