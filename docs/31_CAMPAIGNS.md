@@ -59,3 +59,4 @@ Instalacja produktu, która nie jest wycofana i nie ma decyzji w kampanii (ani d
 - Zamknięcie, wyjątki, komunikacja i ponowne otwarcie: PSCP-034. Plan weryfikacji i zadania z planu: PSCP-031–033. Raport: PSCP-035.
 - Lista kampanii pokazuje 500 najnowszych.
 - Katalog działań i pokrycie luk kampanii: zrobione w PSCP-031, [docs/32](32_ACTION_CATALOG.md).
+- Obliczenie planu z wyjaśnieniem: zrobione w PSCP-032, [docs/33](33_PLAN_SOLVER.md).

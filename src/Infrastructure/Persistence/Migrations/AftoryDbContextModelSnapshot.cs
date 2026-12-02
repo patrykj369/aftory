@@ -1824,6 +1824,114 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                     b.ToTable("topology_observation_nodes", "aftory");
                 });
 
+            modelBuilder.Entity("Aftory.Domain.Planning.CampaignPlan", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Algorithm")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("algorithm");
+
+                    b.Property<bool>("AllowCustomerContact")
+                        .HasColumnType("boolean")
+                        .HasColumnName("allow_customer_contact");
+
+                    b.Property<bool>("AllowOfflineReports")
+                        .HasColumnType("boolean")
+                        .HasColumnName("allow_offline_reports");
+
+                    b.Property<int?>("BudgetMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("budget_minutes");
+
+                    b.Property<Guid>("CampaignId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("campaign_id");
+
+                    b.Property<DateTimeOffset?>("ComputedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("computed_at");
+
+                    b.Property<int?>("CoveredGaps")
+                        .HasColumnType("integer")
+                        .HasColumnName("covered_gaps");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<long?>("ElapsedMs")
+                        .HasColumnType("bigint")
+                        .HasColumnName("elapsed_ms");
+
+                    b.Property<int?>("ExpectedMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("expected_minutes");
+
+                    b.Property<string>("Failure")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("failure");
+
+                    b.Property<string>("HeuristicReason")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("heuristic_reason");
+
+                    b.Property<string>("InputDigest")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("input_digest");
+
+                    b.Property<Guid?>("JobId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("job_id");
+
+                    b.Property<string>("Mode")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("mode");
+
+                    b.Property<string>("Result")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("result");
+
+                    b.Property<string>("Snapshot")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("snapshot");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<int?>("TotalGaps")
+                        .HasColumnType("integer")
+                        .HasColumnName("total_gaps");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "CampaignId", "CreatedAt");
+
+                    b.ToTable("campaign_plans", "aftory", t =>
+                        {
+                            t.HasCheckConstraint("ck_campaign_plans_budget", "budget_minutes IS NULL OR budget_minutes >= 0");
+                        });
+                });
+
             modelBuilder.Entity("Aftory.Domain.Planning.CatalogAction", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3108,6 +3216,16 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                     b.HasOne("Aftory.Domain.InstalledBase.TopologyObservation", null)
                         .WithMany("Nodes")
                         .HasForeignKey("TenantId", "ObservationId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Aftory.Domain.Planning.CampaignPlan", b =>
+                {
+                    b.HasOne("Aftory.Domain.Campaigns.Campaign", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "CampaignId")
                         .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();

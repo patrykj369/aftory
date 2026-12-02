@@ -2,7 +2,7 @@
 
 [← Kampanie](31_CAMPAIGNS.md) · [Model domeny §5](05_DOMAIN_MODEL.md) · [Przepływy UX, WF-04](04_WORKFLOWS_UX.md) · [Architektura i API](06_ARCHITECTURE_INTEGRATIONS.md)
 
-Status: zaimplementowane w PSCP-031, do akceptacji w PR. Spełnia FR-051 (katalog działań z pokryciem luk, szacowanymi minutami, typem, właścicielem, ograniczeniami i źródłem; koszt nieujemny, działanie niedostępne wykluczone, pokrycie wyjaśnialne) i część T-PL-02 dotyczącą katalogu: zakaz kontaktu, brak działania i nakładające się zakresy bez podwójnego liczenia luk. Wybór działań w limicie czasu (solver) to PSCP-032.
+Status: zaimplementowane w PSCP-031, do akceptacji w PR. Spełnia FR-051 (katalog działań z pokryciem luk, szacowanymi minutami, typem, właścicielem, ograniczeniami i źródłem; koszt nieujemny, działanie niedostępne wykluczone, pokrycie wyjaśnialne) i część T-PL-02 dotyczącą katalogu: zakaz kontaktu, brak działania i nakładające się zakresy bez podwójnego liczenia luk. Wybór działań w limicie czasu (solver) opisuje [docs/33](33_PLAN_SOLVER.md).
 
 ## Działanie
 

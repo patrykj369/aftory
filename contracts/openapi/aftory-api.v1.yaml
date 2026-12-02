@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Aftory API
-  version: 1.0.0-draft.17
+  version: 1.0.0-draft.18
   summary: Versioned HTTP contract of the Aftory platform (PSCP-004).
   description: |
     Contract-first description of the MVP API (docs/06 §3). `x-aftory-status` says whether an
@@ -2702,11 +2702,16 @@ paths:
     parameters:
       - $ref: '#/components/parameters/CampaignId'
     post:
-      tags: [Campaigns]
+      tags: [Planner]
       operationId: computePlan
-      summary: Compute a verification plan as a job (FR-052/053).
-      x-aftory-status: planned
+      summary: >-
+        Compute a verification plan as a job (FR-052/053): maximise covered gaps within the optional minute budget,
+        then minimise minutes. Actions needing customer contact or an offline report are used only when allowed.
+        The result says whether it is optimal or heuristic and why every gap stays open.
+      x-aftory-status: implemented
       x-aftory-task: PSCP-032
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
       requestBody:
         required: true
         content:
@@ -2714,11 +2719,64 @@ paths:
             schema:
               type: object
               additionalProperties: false
-              required: [minutesBudget]
               properties:
-                minutesBudget: { type: integer, minimum: 0, maximum: 100000 }
+                minutesBudget: { type: integer, minimum: 0, maximum: 1000000, description: Omitted means no budget. }
+                allowCustomerContact: { type: boolean, default: false }
+                allowOfflineReports: { type: boolean, default: false }
       responses:
-        '202': { $ref: '#/components/responses/JobAccepted' }
+        '202':
+          description: Plan queued; follow the plan (Location) or the job.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [plan, job]
+                properties:
+                  plan: { $ref: '#/components/schemas/Plan' }
+                  job: { $ref: '#/components/schemas/Job' }
+        default: { $ref: '#/components/responses/Problem' }
+    get:
+      tags: [Planner]
+      operationId: listCampaignPlans
+      summary: Plans of a campaign, newest first, without snapshot and result.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-032
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Plans
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/Plan' } }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /plans/{planId}:
+    parameters:
+      - name: planId
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/Id' }
+    get:
+      tags: [Planner]
+      operationId: getPlan
+      summary: >-
+        A plan with its frozen input, steps and open gaps. stale is true when the current coverage under the plan's
+        settings differs from the input it was computed on (FR-055); a plan is never recomputed in place.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-032
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Plan
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Plan' }
         default: { $ref: '#/components/responses/Problem' }
 
   /plans/{planId}/approve:
@@ -2728,7 +2786,7 @@ paths:
         required: true
         schema: { $ref: '#/components/schemas/Id' }
     post:
-      tags: [Campaigns]
+      tags: [Planner]
       operationId: approvePlan
       summary: Approve a plan snapshot and create tasks; approving the same plan again creates nothing new (FR-054).
       x-aftory-status: planned
@@ -4292,6 +4350,59 @@ components:
         removedAt: { type: [string, 'null'], format: date-time }
         removalReason: { type: [string, 'null'] }
 
+    Plan:
+      type: object
+      required: [id, campaignId, status, allowCustomerContact, allowOfflineReports, createdAt]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        campaignId: { $ref: '#/components/schemas/Id' }
+        status: { enum: [computing, ready, failed] }
+        minutesBudget: { type: [integer, 'null'] }
+        allowCustomerContact: { type: boolean }
+        allowOfflineReports: { type: boolean }
+        jobId: { type: [string, 'null'], format: uuid }
+        algorithm: { type: [string, 'null'], examples: [plan-solver-v1] }
+        mode: { enum: [optimal, heuristic, null], description: Heuristic is never presented as optimal. }
+        heuristicReason: { enum: [too_many_candidates, time_limit, null] }
+        expectedMinutes: { type: [integer, 'null'] }
+        coveredGaps: { type: [integer, 'null'] }
+        totalGaps: { type: [integer, 'null'] }
+        inputDigest: { type: [string, 'null'], description: SHA-256 of what decides the result. }
+        elapsedMs: { type: [integer, 'null'] }
+        failure: { type: [string, 'null'] }
+        stale: { type: [boolean, 'null'], description: Only on a single ready plan. }
+        createdAt: { $ref: '../schemas/common.v1.schema.json#/$defs/timestamp' }
+        createdBy: { type: [string, 'null'], format: uuid }
+        computedAt: { type: [string, 'null'], format: date-time }
+        snapshot:
+          type: [object, 'null']
+          description: Gaps, usable candidates with action revision and frozen minutes, and exclusions with reasons.
+        result:
+          type: [object, 'null']
+          properties:
+            steps:
+              type: array
+              items:
+                type: object
+                properties:
+                  order: { type: integer }
+                  candidateId: { type: string }
+                  actionId: { $ref: '#/components/schemas/Id' }
+                  actionName: { type: string }
+                  installationId: { type: [string, 'null'], format: uuid }
+                  minutes: { type: integer }
+                  waitHours: { type: [integer, 'null'] }
+                  newGapIds: { type: array, items: { $ref: '#/components/schemas/Id' } }
+                  alternativeCandidateIds: { type: array, items: { type: string } }
+            uncovered:
+              type: array
+              items:
+                type: object
+                properties:
+                  gapId: { $ref: '#/components/schemas/Id' }
+                  reason: { enum: [no_candidate, excluded_by_plan_settings, over_budget] }
+                  exclusionReasons: { type: array, items: { type: string } }
+            nodes: { type: integer }
     CampaignCoverage:
       type: object
       required: [campaignId, vulnerabilityId, totals, gaps, candidates, exclusions, uncoveredGapIds, policyRevision, evaluatedAt]

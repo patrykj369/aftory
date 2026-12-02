@@ -68,6 +68,8 @@ public static class DependencyInjection
         services.AddScoped<Evidence.Exposure>();
         services.AddScoped<Campaigns.CampaignService>();
         services.AddScoped<Planning.ActionCatalog>();
+        services.AddScoped<Planning.PlanService>();
+        services.AddScoped<IJobHandler, Planning.PlanComputeHandler>();
         foreach (var type in new[] { "evidence.received", "source.trust_changed", "installation.scope_changed", "policy.changed" })
         {
             services.AddScoped<IOutboxHandler>(sp => new Evidence.ReevaluateNodes(

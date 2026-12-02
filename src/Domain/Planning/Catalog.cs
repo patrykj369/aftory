@@ -103,3 +103,43 @@ public sealed class PlanningConstraint : ITenantOwned
 
     public bool InForceAt(DateTimeOffset now) => RemovedAt is null && (ValidUntil is null || ValidUntil > now);
 }
+
+public enum PlanStatus
+{
+    Computing = 1,
+    Ready,
+    Failed,
+}
+
+/// <summary>
+/// A computed plan for a campaign (FR-052/053): parameters, a snapshot of its inputs with a digest, and the
+/// result with its explanation. Written once when computed; a newer input makes it stale, never rewritten (FR-055).
+/// Approving it and creating tasks comes with PSCP-033; nothing here changes any state of evidence.
+/// </summary>
+public sealed class CampaignPlan : ITenantOwned
+{
+    public Guid Id { get; init; }
+    public Guid TenantId { get; init; }
+    public Guid CampaignId { get; init; }
+    public PlanStatus Status { get; set; } = PlanStatus.Computing;
+    public int? BudgetMinutes { get; init; }
+    public bool AllowCustomerContact { get; init; }
+    public bool AllowOfflineReports { get; init; }
+    public Guid? JobId { get; set; }
+    public string? Algorithm { get; set; }
+    /// <summary>optimal or heuristic; never optimal without a finished exact search.</summary>
+    public string? Mode { get; set; }
+    public string? HeuristicReason { get; set; }
+    public int? ExpectedMinutes { get; set; }
+    public int? CoveredGaps { get; set; }
+    public int? TotalGaps { get; set; }
+    /// <summary>SHA-256 of the coverage input; a different digest now means the plan is stale.</summary>
+    public string? InputDigest { get; set; }
+    public string? Snapshot { get; set; }
+    public string? Result { get; set; }
+    public long? ElapsedMs { get; set; }
+    public string? Failure { get; set; }
+    public DateTimeOffset CreatedAt { get; init; }
+    public Guid? CreatedBy { get; init; }
+    public DateTimeOffset? ComputedAt { get; set; }
+}
