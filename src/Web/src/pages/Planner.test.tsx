@@ -74,6 +74,10 @@ function client(over: Partial<PlannerClient> = {}): PlannerClient {
     createConstraint: vi.fn(() => Promise.reject(new Error('unused'))),
     removeConstraint: vi.fn(() => Promise.reject(new Error('unused'))),
     getCoverage: vi.fn(() => Promise.resolve(coverage)),
+    listPlans: vi.fn(() => Promise.resolve({ items: [] })),
+    getPlan: vi.fn(() => Promise.reject(new Error('unused'))),
+    computePlan: vi.fn(() => Promise.reject(new Error('unused'))),
+    approvePlan: vi.fn(() => Promise.reject(new Error('unused'))),
     listCampaigns: vi.fn(() => Promise.resolve({ items: [summary] })),
     listCustomers: vi.fn(() =>
       Promise.resolve({ items: [{ id: 'cs', name: 'Hospital South' }], page: { total: 1, nextCursor: null } }),

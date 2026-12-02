@@ -248,6 +248,15 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("owner_ref");
 
+                    b.Property<string>("PlanCandidateId")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("plan_candidate_id");
+
+                    b.Property<Guid?>("PlanId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("plan_id");
+
                     b.Property<string>("Result")
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)")
@@ -284,6 +293,10 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                     b.HasIndex("TenantId", "InstallationId");
 
                     b.HasIndex("TenantId", "CampaignId", "CreatedAt");
+
+                    b.HasIndex("TenantId", "CampaignId", "PlanCandidateId")
+                        .IsUnique()
+                        .HasFilter("plan_candidate_id IS NOT NULL AND status IN ('open', 'in_progress')");
 
                     b.ToTable("campaign_tasks", "aftory");
                 });
@@ -1843,6 +1856,14 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                     b.Property<bool>("AllowOfflineReports")
                         .HasColumnType("boolean")
                         .HasColumnName("allow_offline_reports");
+
+                    b.Property<DateTimeOffset?>("ApprovedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("approved_at");
+
+                    b.Property<Guid?>("ApprovedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("approved_by");
 
                     b.Property<int?>("BudgetMinutes")
                         .HasColumnType("integer")

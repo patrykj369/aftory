@@ -109,7 +109,12 @@ internal sealed class CampaignTaskConfiguration : IEntityTypeConfiguration<Campa
         b.Property(x => x.CreatedBy).HasColumnName("created_by");
         b.Property(x => x.UpdatedAt).HasColumnName("updated_at");
         b.Property(x => x.CompletedAt).HasColumnName("completed_at");
+        b.Property(x => x.PlanId).HasColumnName("plan_id");
+        b.Property(x => x.PlanCandidateId).HasColumnName("plan_candidate_id").HasMaxLength(80);
         b.HasIndex(x => new { x.TenantId, x.CampaignId, x.CreatedAt });
+        // One open task per plan step in a campaign: approving the same plan again, or an identical one, creates nothing new.
+        b.HasIndex(x => new { x.TenantId, x.CampaignId, x.PlanCandidateId }).IsUnique()
+            .HasFilter("plan_candidate_id IS NOT NULL AND status IN ('open', 'in_progress')");
         b.HasOne<Campaign>().WithMany().HasForeignKey(x => new { x.TenantId, x.CampaignId })
             .HasPrincipalKey(c => new { c.TenantId, c.Id }).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<Installation>().WithMany().HasForeignKey(x => new { x.TenantId, x.InstallationId })

@@ -142,4 +142,7 @@ public sealed class CampaignPlan : ITenantOwned
     public DateTimeOffset CreatedAt { get; init; }
     public Guid? CreatedBy { get; init; }
     public DateTimeOffset? ComputedAt { get; set; }
+    /// <summary>Set once when an operator approves the plan and its tasks are created (FR-054).</summary>
+    public DateTimeOffset? ApprovedAt { get; set; }
+    public Guid? ApprovedBy { get; set; }
 }

@@ -60,3 +60,4 @@ Instalacja produktu, która nie jest wycofana i nie ma decyzji w kampanii (ani d
 - Lista kampanii pokazuje 500 najnowszych.
 - Katalog działań i pokrycie luk kampanii: zrobione w PSCP-031, [docs/32](32_ACTION_CATALOG.md).
 - Obliczenie planu z wyjaśnieniem: zrobione w PSCP-032, [docs/33](33_PLAN_SOLVER.md).
+- Ekran planu i zatwierdzanie zadań z planu: zrobione w PSCP-033, [docs/34](34_PLAN_APPROVAL.md). Zadania z planu mają znacznik „z planu”.

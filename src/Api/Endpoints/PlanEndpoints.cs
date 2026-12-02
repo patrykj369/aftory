@@ -22,7 +22,9 @@ internal static class PlanEndpoints
     public sealed record PlanDto(Guid Id, Guid CampaignId, string Status, int? MinutesBudget, bool AllowCustomerContact, bool AllowOfflineReports,
         Guid? JobId, string? Algorithm, string? Mode, string? HeuristicReason, int? ExpectedMinutes, int? CoveredGaps, int? TotalGaps,
         string? InputDigest, long? ElapsedMs, string? Failure, bool? Stale, DateTimeOffset CreatedAt, Guid? CreatedBy, DateTimeOffset? ComputedAt,
-        JsonElement? Snapshot, JsonElement? Result);
+        DateTimeOffset? ApprovedAt, Guid? ApprovedBy, JsonElement? Snapshot, JsonElement? Result);
+
+    public sealed record ApprovalDto(PlanDto Plan, IReadOnlyList<CampaignEndpoints.TaskDto> Tasks, int Created, int Reused);
 
     public sealed record PlanAccepted(PlanDto Plan, PlatformEndpoints.JobDto Job);
 
@@ -55,13 +57,27 @@ internal static class PlanEndpoints
             })
             .WithName("GetPlan").WithTags("Planner").RequireTenant(Roles.All);
 
+        app.MapPost("/api/v1/plans/{planId:guid}/approve", async (Guid planId, MemberContext member, PlanService plans, CancellationToken ct) =>
+            {
+                var (outcome, approval) = await plans.ApproveAsync(planId, member.UserId, ct);
+                return outcome switch
+                {
+                    PlanOutcome.NotFound => Problems.NotFound(),
+                    PlanOutcome.NotReady => Problems.Conflict("The plan is not computed yet or its computation failed."),
+                    PlanOutcome.Stale => Problems.Conflict("The plan is stale: gaps, actions or constraints changed. Compute a new plan and review it."),
+                    _ => TypedResults.Ok(new ApprovalDto(ToDto(approval!.Plan, false, full: false),
+                        [.. approval.Tasks.Select(CampaignEndpoints.ToDto)], approval.Created, approval.Reused)),
+                };
+            })
+            .WithName("ApprovePlan").WithTags("Planner").RequireTenant(Writers);
+
         return app;
     }
 
     private static PlanDto ToDto(CampaignPlan p, bool? stale, bool full) =>
         new(p.Id, p.CampaignId, SnakeEnumPublic.ToWire(p.Status), p.BudgetMinutes, p.AllowCustomerContact, p.AllowOfflineReports, p.JobId, p.Algorithm,
             p.Mode, p.HeuristicReason, p.ExpectedMinutes, p.CoveredGaps, p.TotalGaps, p.InputDigest, p.ElapsedMs, p.Failure, stale, p.CreatedAt,
-            p.CreatedBy, p.ComputedAt, full ? Element(p.Snapshot) : null, full ? Element(p.Result) : null);
+            p.CreatedBy, p.ComputedAt, p.ApprovedAt, p.ApprovedBy, full ? Element(p.Snapshot) : null, full ? Element(p.Result) : null);
 
     private static JsonElement? Element(string? json) => json is null ? null : JsonDocument.Parse(json).RootElement.Clone();
 }

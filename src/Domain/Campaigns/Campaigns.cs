@@ -118,6 +118,10 @@ public sealed class CampaignTask : ITenantOwned
     public Guid? CreatedBy { get; init; }
     public DateTimeOffset UpdatedAt { get; set; }
     public DateTimeOffset? CompletedAt { get; set; }
+    /// <summary>The approved plan that created this task, if any (FR-054).</summary>
+    public Guid? PlanId { get; init; }
+    /// <summary>The plan step (candidate id: action, or action/installation) this task carries out; unique among open tasks.</summary>
+    public string? PlanCandidateId { get; init; }
 
     public static bool IsFinal(CampaignTaskStatus status) => status is CampaignTaskStatus.Done or CampaignTaskStatus.Failed or CampaignTaskStatus.Cancelled;
 }

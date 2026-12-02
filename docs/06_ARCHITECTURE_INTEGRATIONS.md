@@ -77,7 +77,7 @@ Prefix `/api/v1`. Sesja użytkownika ustala organizację przez zweryfikowane cz�
 | GET, POST /campaigns; GET, PATCH /campaigns/{id}; POST /campaigns/{id}/scope/include, /scope/exclude; GET /campaigns/{id}/scope-history; POST /campaigns/{id}/tasks; PATCH /campaign-tasks/{id} | Kampania z zakresem w rewizjach, nowymi instalacjami, docelowym wydaniem i zadaniami (PSCP-030) |
 | GET, POST /actions; GET, PATCH /actions/{id}; GET /actions/{id}/revisions; GET, POST /planning-constraints; POST /planning-constraints/{id}/remove; GET /campaigns/{id}/coverage | Katalog akcji z historią kosztów, ograniczenia planowania i pokrycie luk kampanii z powodami wykluczeń (PSCP-031) |
 | GET, POST /campaigns/{id}/plans; GET /plans/{id} | Plan weryfikacji liczony w tle: optymalny lub heurystyczny, z wyjaśnieniem, budżetem minut i flagą nieaktualności (PSCP-032) |
-| POST /plans/{id}/approve | Zatwierdzenie snapshotu i utworzenie zadań |
+| POST /plans/{id}/approve | Zatwierdzenie aktualnego planu i utworzenie zadań kampanii bez duplikatów; nieaktualny plan → 409 (PSCP-033) |
 | POST /campaigns/{id}/communications | Rejestr komunikacji |
 | POST /campaigns/{id}/exceptions | Wyjątek z akceptacją |
 | POST /campaigns/{id}/close | Walidacja warunków zamknięcia |

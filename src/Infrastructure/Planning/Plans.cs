@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using Aftory.Domain.Campaigns;
 using Aftory.Domain.Planning;
 using Aftory.Domain.Platform;
 using Aftory.Domain.Time;
@@ -34,8 +35,8 @@ public sealed record PlanRequest(int? BudgetMinutes, bool AllowCustomerContact, 
 
 public sealed record PlanGap(Guid Id, Guid InstallationId, string InstallationExternalId, string? NodeExternalId, string Reason, string Resolution);
 
-public sealed record PlanCandidate(string Id, Guid ActionId, string ActionName, int ActionRevision, string ActionType, Guid? InstallationId, int Minutes,
-    int? WaitHours, bool RequiresCustomerContact, bool OfflineReport, IReadOnlyList<Guid> GapIds);
+public sealed record PlanCandidate(string Id, Guid ActionId, string ActionName, int ActionRevision, string ActionType, string OwnerRef, Guid? InstallationId,
+    int Minutes, int? WaitHours, bool RequiresCustomerContact, bool OfflineReport, IReadOnlyList<Guid> GapIds);
 
 public sealed record PlanExclusion(Guid ActionId, string ActionName, Guid? InstallationId, string Reason, IReadOnlyList<Guid> GapIds);
 
@@ -55,7 +56,12 @@ public enum PlanOutcome
     Ok = 1,
     NotFound,
     Invalid,
+    NotReady,
+    Stale,
 }
+
+/// <summary>An approved plan with the open tasks that carry out its steps: created now, or already there from an earlier approval.</summary>
+public sealed record PlanApproval(CampaignPlan Plan, IReadOnlyList<CampaignTask> Tasks, int Created, int Reused);
 
 /// <summary>
 /// Plans for a campaign (FR-052/053, docs/33): a request freezes nothing yet and queues the computation; the job
@@ -163,6 +169,89 @@ public sealed class PlanService(AftoryDbContext db, ActionCatalog catalog, JobSc
         await db.SaveChangesAsync(ct);
     }
 
+    /// <summary>
+    /// Approves a ready, current plan and creates one task per step (FR-054). A step that already has an open task in the
+    /// campaign, from this plan or an identical earlier one, reuses it; approving again creates nothing. A stale plan
+    /// is refused: it needs a new computation and review first (FR-055). Tasks never change any evidence state.
+    /// </summary>
+    public async Task<(PlanOutcome Outcome, PlanApproval? Approval)> ApproveAsync(Guid planId, Guid? actor, CancellationToken ct)
+    {
+        var campaignId = await db.CampaignPlans.Where(p => p.Id == planId).Select(p => (Guid?)p.CampaignId).SingleOrDefaultAsync(ct);
+        if (campaignId is null)
+        {
+            return (PlanOutcome.NotFound, null);
+        }
+
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        // One approval at a time per campaign, so two approvals cannot both create the same step's task.
+        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM aftory.campaigns WHERE id = {campaignId} FOR UPDATE", ct);
+        var plan = await db.CampaignPlans.SingleAsync(p => p.Id == planId, ct);
+        if (plan.Status != PlanStatus.Ready || plan.Result is null || plan.Snapshot is null)
+        {
+            return (PlanOutcome.NotReady, null);
+        }
+
+        var result = JsonSerializer.Deserialize<PlanResult>(plan.Result, Json)!;
+        var snapshot = JsonSerializer.Deserialize<PlanSnapshot>(plan.Snapshot, Json)!;
+        var stepIds = result.Steps.Select(s => s.CandidateId).ToList();
+        var open = await db.CampaignTasks.Where(t => t.CampaignId == plan.CampaignId && t.PlanCandidateId != null && stepIds.Contains(t.PlanCandidateId)
+                && (t.Status == CampaignTaskStatus.Open || t.Status == CampaignTaskStatus.InProgress))
+            .ToDictionaryAsync(t => t.PlanCandidateId!, StringComparer.Ordinal, ct);
+        if (plan.ApprovedAt is not null)
+        {
+            return (PlanOutcome.Ok, new PlanApproval(plan, [.. stepIds.Where(open.ContainsKey).Select(id => open[id])], 0, open.Count));
+        }
+
+        if (await IsStaleAsync(plan, ct) != false)
+        {
+            return (PlanOutcome.Stale, null);
+        }
+
+        var now = clock.UtcNow;
+        var candidates = snapshot.Candidates.ToDictionary(c => c.Id, StringComparer.Ordinal);
+        var installations = snapshot.Gaps.GroupBy(g => g.InstallationId).ToDictionary(g => g.Key, g => g.First().InstallationExternalId);
+        var tasks = new List<CampaignTask>();
+        var created = 0;
+        foreach (var step in result.Steps)
+        {
+            if (open.TryGetValue(step.CandidateId, out var existing))
+            {
+                tasks.Add(existing);
+                continue;
+            }
+
+            var c = candidates[step.CandidateId];
+            var where = c.InstallationId is { } i && installations.TryGetValue(i, out var externalId) ? $" · {externalId}" : "";
+            var title = $"{c.ActionName}{where}";
+            var task = new CampaignTask
+            {
+                Id = Guid.CreateVersion7(),
+                TenantId = plan.TenantId,
+                CampaignId = plan.CampaignId,
+                InstallationId = c.InstallationId,
+                Type = c.RequiresCustomerContact ? CampaignTaskType.Contact : CampaignTaskType.Verification,
+                Title = title.Length <= 200 ? title : title[..200],
+                OwnerRef = c.OwnerRef,
+                CreatedAt = now,
+                CreatedBy = actor,
+                UpdatedAt = now,
+                PlanId = plan.Id,
+                PlanCandidateId = c.Id,
+            };
+            db.CampaignTasks.Add(task);
+            tasks.Add(task);
+            created++;
+        }
+
+        plan.ApprovedAt = now;
+        plan.ApprovedBy = actor;
+        audit.Add("plan.approved", plan.TenantId, objectType: "campaign_plan", objectId: plan.Id.ToString(),
+            details: new { plan.CampaignId, created, reused = tasks.Count - created, plan.InputDigest });
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return (PlanOutcome.Ok, new PlanApproval(plan, tasks, created, tasks.Count - created));
+    }
+
     private static PlanResult Explain(Problem problem, SolverResult solved)
     {
         var candidates = problem.Snapshot.Candidates.ToDictionary(c => c.Id, StringComparer.Ordinal);
@@ -211,7 +300,7 @@ public sealed class PlanService(AftoryDbContext db, ActionCatalog catalog, JobSc
                     continue;
                 }
 
-                candidates.Add(new PlanCandidate(c.Id, a.Id, a.Name, a.Revision, SnakeWire(a.Type), c.InstallationId, c.Minutes, a.WaitHours,
+                candidates.Add(new PlanCandidate(c.Id, a.Id, a.Name, a.Revision, SnakeWire(a.Type), a.OwnerRef, c.InstallationId, c.Minutes, a.WaitHours,
                     a.RequiresCustomerContact, a.OfflineReport, c.GapIds));
             }
 

@@ -484,6 +484,7 @@ function TaskItem({
       <div className="campaign-task__head">
         <span className="tag tag--flush">{t(`campaign.task.type.${task.type}` as MessageKey)}</span>
         <strong>{task.title}</strong>
+        {task.planId && <span className="tag tag--new">{t('campaign.task.fromPlan')}</span>}
         <span className={task.status === 'done' ? 'tag tag--strong' : task.status === 'failed' ? 'tag tag--review' : 'tag'}>
           {t(`campaign.task.status.${task.status}` as MessageKey)}
         </span>

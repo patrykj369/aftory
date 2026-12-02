@@ -46,6 +46,8 @@ export interface CampaignTask {
   createdAt: string;
   updatedAt: string;
   completedAt: string | null;
+  /** The approved plan that created this task (PSCP-033). */
+  planId?: string | null;
 }
 
 export interface ScopeRow {

@@ -2,7 +2,7 @@
 
 [← Katalog działań](32_ACTION_CATALOG.md) · [Model domeny §5](05_DOMAIN_MODEL.md) · [Przepływy UX, WF-04](04_WORKFLOWS_UX.md) · [Architektura i API](06_ARCHITECTURE_INTEGRATIONS.md)
 
-Status: zaimplementowane w PSCP-032, do akceptacji w PR. Spełnia FR-052 (plan w budżecie minut, ze zgodą na kontakt i raporty offline; najpierw maksimum pokrycia, potem minimum kosztu; luki bez działania zostają jawne) i FR-053 (uzasadnienie, szacunki, niepokryte luki, status optymalny albo heurystyczny, ograniczony czas obliczeń). Testy T-PL-01, T-PL-02 i T-PL-03 oraz porównanie z pełnym przeglądem. Zatwierdzenie planu, tworzenie zadań i ekran planu to PSCP-033.
+Status: zaimplementowane w PSCP-032, do akceptacji w PR. Spełnia FR-052 (plan w budżecie minut, ze zgodą na kontakt i raporty offline; najpierw maksimum pokrycia, potem minimum kosztu; luki bez działania zostają jawne) i FR-053 (uzasadnienie, szacunki, niepokryte luki, status optymalny albo heurystyczny, ograniczony czas obliczeń). Testy T-PL-01, T-PL-02 i T-PL-03 oraz porównanie z pełnym przeglądem. Zatwierdzenie planu, tworzenie zadań i ekran planu opisuje [docs/34](34_PLAN_APPROVAL.md).
 
 ## Obliczenie
 
