@@ -18,6 +18,8 @@ import LicenseDoc from './components/LicenseDoc';
 import Footer from './components/Footer';
 import Wordmark from './components/Wordmark';
 import Finale from './components/Finale';
+import ContactAfi from './components/ContactAfi';
+import CursorDot from './components/CursorDot';
 
 function ScrollBar() {
   const bar = useRef<HTMLElement | null>(null);
@@ -198,6 +200,8 @@ export default function App() {
       </main>
 
       <Footer t={t} lang={lang} />
+      <ContactAfi t={t} />
+      <CursorDot />
     </>
   );
 }

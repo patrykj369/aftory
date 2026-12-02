@@ -6,6 +6,8 @@ import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import licenseRaw from '../../../../LICENSE.md?raw';
 import { copy, detectLang, saveLang, type Lang } from '../i18n';
 import Footer from './Footer';
+import ContactAfi from './ContactAfi';
+import CursorDot from './CursorDot';
 import Wordmark from './Wordmark';
 
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -65,7 +67,6 @@ export default function LicensePage() {
       </header>
       <main id="main" className="lic">
         <div className="wrap lic__wrap">
-          <p className="zero__license mono">{t.zero.license}</p>
           <h1 className="lic__title">{lp.title}</h1>
           <p className="lead">{lp.lead}</p>
           <dl className="zero__facts">
@@ -84,6 +85,8 @@ export default function LicensePage() {
         </div>
       </main>
       <Footer t={t} lang={lang} home={home} />
+      <ContactAfi t={t} />
+      <CursorDot />
     </>
   );
 }
