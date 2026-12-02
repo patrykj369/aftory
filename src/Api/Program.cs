@@ -86,6 +86,7 @@ app.MapFindingEndpoints();
 app.MapAssessmentEndpoints();
 app.MapSourceEndpoints();
 app.MapIngestEndpoints();
+app.MapNodeEvidenceEndpoints();
 
 await app.RunAsync();
 return 0;

@@ -88,6 +88,74 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Aftory.Domain.Evidence.NodeEvaluation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Algorithm")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("algorithm");
+
+                    b.Property<DateTimeOffset>("EvaluatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("evaluated_at");
+
+                    b.PrimitiveCollection<List<Guid>>("InputObservationIds")
+                        .IsRequired()
+                        .HasColumnType("uuid[]")
+                        .HasColumnName("input_observation_ids");
+
+                    b.Property<Guid>("NodeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("node_id");
+
+                    b.Property<int>("PolicyRevision")
+                        .HasColumnType("integer")
+                        .HasColumnName("policy_revision");
+
+                    b.PrimitiveCollection<List<string>>("Reasons")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("reasons");
+
+                    b.Property<Guid?>("ReleaseId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("release_id");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("state");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("Trigger")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("trigger");
+
+                    b.Property<DateTimeOffset?>("ValidUntil")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("valid_until");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "ReleaseId");
+
+                    b.HasIndex("TenantId", "NodeId", "EvaluatedAt");
+
+                    b.ToTable("node_evaluations", "aftory");
+                });
+
             modelBuilder.Entity("Aftory.Domain.Evidence.Observation", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2162,6 +2230,22 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("data_protection_keys", "aftory");
+                });
+
+            modelBuilder.Entity("Aftory.Domain.Evidence.NodeEvaluation", b =>
+                {
+                    b.HasOne("Aftory.Domain.InstalledBase.Node", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "NodeId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Aftory.Domain.Products.Release", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ReleaseId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("Aftory.Domain.Evidence.Observation", b =>

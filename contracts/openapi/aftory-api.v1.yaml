@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Aftory API
-  version: 1.0.0-draft.12
+  version: 1.0.0-draft.13
   summary: Versioned HTTP contract of the Aftory platform (PSCP-004).
   description: |
     Contract-first description of the MVP API (docs/06 §3). `x-aftory-status` says whether an
@@ -2013,6 +2013,64 @@ paths:
                   items: { type: array, items: { $ref: '#/components/schemas/Observation' } }
         default: { $ref: '#/components/responses/Problem' }
 
+  /nodes/{nodeId}/evidence-state:
+    parameters:
+      - name: nodeId
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/Id' }
+    get:
+      tags: [Evidence]
+      operationId: getNodeEvidenceState
+      summary: What runs on the node and how sure Aftory is, computed at read time (FR-044–046, PSCP-023).
+      description: |
+        The current state is computed by node-engine-v1 on every read from the stored observations, the current
+        evidence policy and the current trust in each source, so an expired observation is never shown as current even
+        when no background job ran (FR-046). History lists the recorded evaluations, written when a result changes,
+        with the trigger. With vulnerabilityId, the state of that vulnerability on the node: only a verified
+        observation with an approved assessment of the recognised release gives fixed or not_affected (docs/28).
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-023
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - name: vulnerabilityId
+          in: query
+          description: CVE, GHSA or other identifier known to the organisation (400 otherwise).
+          schema: { type: string, maxLength: 100 }
+      responses:
+        '200':
+          description: Current state, optional vulnerability state and recorded history
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NodeEvidenceDetail' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /installations/{installationId}/node-evidence:
+    parameters:
+      - name: installationId
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/Id' }
+    get:
+      tags: [Evidence]
+      operationId: listInstallationNodeEvidence
+      summary: Current evidence state of every node of the installation, decommissioned and missing ones included (PSCP-023).
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-023
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: One entry per node
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/NodeEvidence' } }
+        default: { $ref: '#/components/responses/Problem' }
+
   /evidence/{evidenceId}:
     parameters:
       - name: evidenceId
@@ -3244,6 +3302,78 @@ components:
 
     EvidenceQuality:
       enum: [verified_observation, review_required, unverified, not_evidence]
+
+    NodeEvidenceState:
+      enum: [verified_observation, review_required, unverified, stale, conflict, invalidated, missing, decommissioned]
+
+    NodeEvidence:
+      type: object
+      required: [nodeId, installationId, state, reasons, inputObservationIds, algorithm, policyRevision, evaluatedAt]
+      properties:
+        nodeId: { $ref: '#/components/schemas/Id' }
+        installationId: { $ref: '#/components/schemas/Id' }
+        state: { $ref: '#/components/schemas/NodeEvidenceState' }
+        release:
+          description: The release the newest trusted runtime observation names; null when none is recognised or observations conflict.
+          oneOf:
+            - type: object
+              required: [id, externalId, versionLabel]
+              properties:
+                id: { $ref: '#/components/schemas/Id' }
+                externalId: { type: string }
+                versionLabel: { type: string }
+            - type: 'null'
+        validUntil: { type: [string, 'null'], format: date-time }
+        reasons:
+          type: array
+          items:
+            enum: [current_verified_observation, file_changed_under_process, release_not_recognised, observation_expired,
+              contradicting_observations, change_after_observation, order_ambiguous, no_runtime_observation,
+              untrusted_observations_ignored, node_decommissioned]
+        inputObservationIds: { type: array, items: { $ref: '#/components/schemas/Id' } }
+        algorithm: { type: string, examples: [node-engine-v1] }
+        policyRevision: { type: integer }
+        evaluatedAt: { type: string, format: date-time }
+
+    NodeEvidenceDetail:
+      type: object
+      required: [current, history]
+      properties:
+        current: { $ref: '#/components/schemas/NodeEvidence' }
+        vulnerability:
+          oneOf:
+            - type: object
+              required: [vulnerabilityId, state, reason]
+              properties:
+                vulnerabilityId: { type: string }
+                state: { enum: [affected, fixed, not_affected, pending, stale, conflict, unknown, out_of_scope] }
+                reason: { type: string }
+                assessment:
+                  oneOf:
+                    - type: object
+                      required: [id, revision, outcome]
+                      properties:
+                        id: { $ref: '#/components/schemas/Id' }
+                        revision: { type: integer }
+                        outcome: { enum: [affected, fixed, not_affected, unknown] }
+                    - type: 'null'
+            - type: 'null'
+        history:
+          type: array
+          items:
+            type: object
+            required: [id, state, reasons, inputObservationIds, algorithm, policyRevision, trigger, evaluatedAt]
+            properties:
+              id: { $ref: '#/components/schemas/Id' }
+              state: { $ref: '#/components/schemas/NodeEvidenceState' }
+              releaseId: { type: [string, 'null'], format: uuid }
+              validUntil: { type: [string, 'null'], format: date-time }
+              reasons: { type: array, items: { type: string } }
+              inputObservationIds: { type: array, items: { $ref: '#/components/schemas/Id' } }
+              algorithm: { type: string }
+              policyRevision: { type: integer }
+              trigger: { type: string, examples: [evidence.received, policy.changed, source.trust_changed, installation.scope_changed] }
+              evaluatedAt: { type: string, format: date-time }
 
     Evidence:
       type: object

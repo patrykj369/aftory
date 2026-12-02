@@ -214,3 +214,29 @@ internal sealed class ObservationRecognitionConfiguration : IEntityTypeConfigura
         });
     }
 }
+
+internal sealed class NodeEvaluationConfiguration : IEntityTypeConfiguration<NodeEvaluation>
+{
+    public void Configure(EntityTypeBuilder<NodeEvaluation> b)
+    {
+        b.ToTable("node_evaluations");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).HasColumnName("id");
+        b.Property(x => x.TenantId).HasColumnName("tenant_id");
+        b.Property(x => x.NodeId).HasColumnName("node_id");
+        b.Property(x => x.Algorithm).HasColumnName("algorithm").HasMaxLength(64);
+        b.Property(x => x.PolicyRevision).HasColumnName("policy_revision");
+        b.Property(x => x.State).HasColumnName("state").HasMaxLength(30).HasConversion(SnakeEnum.Converter<NodeEvidenceState>());
+        b.Property(x => x.ReleaseId).HasColumnName("release_id");
+        b.Property(x => x.ValidUntil).HasColumnName("valid_until");
+        b.Property(x => x.Reasons).HasColumnName("reasons");
+        b.Property(x => x.InputObservationIds).HasColumnName("input_observation_ids");
+        b.Property(x => x.Trigger).HasColumnName("trigger").HasMaxLength(64);
+        b.Property(x => x.EvaluatedAt).HasColumnName("evaluated_at");
+        b.HasIndex(x => new { x.TenantId, x.NodeId, x.EvaluatedAt });
+        b.HasOne<Node>().WithMany().HasForeignKey(x => new { x.TenantId, x.NodeId })
+            .HasPrincipalKey(n => new { n.TenantId, n.Id }).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Aftory.Domain.Products.Release>().WithMany().HasForeignKey(x => new { x.TenantId, x.ReleaseId })
+            .HasPrincipalKey(r => new { r.TenantId, r.Id }).OnDelete(DeleteBehavior.Restrict);
+    }
+}

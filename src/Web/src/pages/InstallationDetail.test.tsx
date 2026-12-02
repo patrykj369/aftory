@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Membership } from '../api/identity';
-import type { Installation, InstalledNode, Topology } from '../api/installedBase';
+import type { Installation, InstalledNode, NodeEvidence, Topology } from '../api/installedBase';
 import { I18nProvider } from '../i18n/I18nProvider';
 import { InstallationDetail } from './InstallationDetail';
 
@@ -66,12 +66,33 @@ const node = (externalId: string, over: Partial<InstalledNode> = {}): InstalledN
   ...over,
 });
 
+const evidence = (nodeId: string, over: Partial<NodeEvidence> = {}): NodeEvidence => ({
+  nodeId,
+  installationId: 'i1',
+  state: 'verified_observation',
+  release: { id: 'r1', externalId: 'b101', versionLabel: '4.2.1' },
+  validUntil: '2026-12-03T10:00:00Z',
+  reasons: ['current_verified_observation'],
+  inputObservationIds: ['o1'],
+  algorithm: 'node-engine-v1',
+  policyRevision: 1,
+  evaluatedAt: '2026-12-02T10:00:00Z',
+  ...over,
+});
+
 const page = <T,>(items: T[]) => Promise.resolve({ items, page: { total: items.length, nextCursor: null } });
 
 function client(over: Partial<Parameters<typeof InstallationDetail>[0]['client']> = {}) {
   return {
     getInstallation: vi.fn(() => Promise.resolve(installation())),
     listNodes: vi.fn(() => page([node('srv-01'), node('srv-02'), node('srv-03'), node('srv-old', { status: 'decommissioned', inScope: false })])),
+    listNodeEvidence: vi.fn(() =>
+      Promise.resolve([
+        evidence('n-srv-01'),
+        evidence('n-srv-02', { state: 'invalidated', release: null, validUntil: null, reasons: ['change_after_observation'] }),
+        evidence('n-srv-03', { state: 'missing', release: null, validUntil: null, reasons: ['no_runtime_observation'] }),
+      ]),
+    ),
     listTopology: vi.fn(() => Promise.resolve([])),
     installationHistory: vi.fn(() => page([])),
     createNode: vi.fn(() => Promise.resolve(node('srv-04'))),
@@ -102,6 +123,24 @@ describe('InstallationDetail', () => {
     expect(await screen.findByText('Incomplete')).toBeTruthy();
     expect(screen.getByText(/A fix cannot be confirmed for this installation until they are confirmed/)).toBeTruthy();
     expect(within(paragraphOf(screen.getByText(/Not confirmed/))).getByText('srv-03')).toBeTruthy();
+  });
+
+  it('shows per node what the evidence says runs and why, in words', async () => {
+    renderDetail(['viewer']);
+
+    const verified = rowOf(await screen.findByText('Verified runtime'));
+    expect(within(verified).getByText('srv-01')).toBeTruthy();
+    expect(within(verified).getByText('b101 · 4.2.1')).toBeTruthy();
+    expect(within(verified).getByText(/Valid until/)).toBeTruthy();
+    expect(within(verified).queryByText(/A current, trusted runtime observation/)).toBeNull();
+
+    const invalidated = rowOf(screen.getByText('Invalidated by a change'));
+    expect(within(invalidated).getByText('srv-02')).toBeTruthy();
+    expect(within(invalidated).getByText('A deployment or change came after the last observation.')).toBeTruthy();
+
+    const missing = rowOf(screen.getByText('No evidence'));
+    expect(within(missing).getByText('srv-03')).toBeTruthy();
+    expect(within(rowOf(screen.getByText('srv-old'))).getByText('—')).toBeTruthy();
   });
 
   it('shows no editing controls to a viewer', async () => {

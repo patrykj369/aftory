@@ -1,0 +1,190 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+
+using System.Text.Json;
+using Aftory.Domain.Evidence;
+using Aftory.Domain.Findings;
+using Aftory.Domain.InstalledBase;
+using Aftory.Domain.Platform;
+using Aftory.Domain.Time;
+using Aftory.Infrastructure.Persistence;
+using Aftory.Infrastructure.Platform;
+using Microsoft.EntityFrameworkCore;
+
+namespace Aftory.Infrastructure.Evidence;
+
+/// <summary>The engine's result for a node, computed now, with the policy revision it used.</summary>
+public sealed record NodeEvidence(Guid NodeId, Guid InstallationId, NodeEngineResult Result, int PolicyRevision, DateTimeOffset EvaluatedAt);
+
+/// <summary>
+/// Runs the node engine over stored observations (PSCP-023). Reads compute the state again every time, so an expired
+/// observation is never shown as current even when no background job ran (FR-046, T-EV-07). Events, policy changes,
+/// changes of source trust and of the installed base record a new evaluation when the result changes (FR-045 history).
+/// </summary>
+public sealed class NodeEvaluator(AftoryDbContext db, EvidencePolicies policies, Outbox outbox, IClock clock)
+{
+    /// <summary>Enough history for the newest observation, the newest change and the conflict window.</summary>
+    private const int ObservationsPerNode = 100;
+
+    public async Task<Dictionary<Guid, NodeEvidence>> CurrentAsync(IReadOnlyCollection<Guid> nodeIds, CancellationToken ct)
+    {
+        var result = new Dictionary<Guid, NodeEvidence>();
+        if (nodeIds.Count == 0)
+        {
+            return result;
+        }
+
+        var policy = await policies.CurrentAsync(ct);
+        var now = clock.UtcNow;
+        var nodes = await db.Nodes.AsNoTracking().Where(n => nodeIds.Contains(n.Id))
+            .Select(n => new { n.Id, n.InstallationId, n.Status }).ToListAsync(ct);
+        var inputs = await InputsAsync(nodes.ToDictionary(n => n.Id, n => n.InstallationId), ct);
+        foreach (var node in nodes)
+        {
+            var engine = NodeEngine.Evaluate(inputs.GetValueOrDefault(node.Id) ?? [], policy, node.Status == UnitStatus.Decommissioned, now);
+            result[node.Id] = new NodeEvidence(node.Id, node.InstallationId, engine, policy.Revision, now);
+        }
+
+        return result;
+    }
+
+    /// <summary>Evaluates and records the nodes whose result differs from their last recorded evaluation.</summary>
+    public async Task<int> RecordAsync(IReadOnlyCollection<Guid> nodeIds, string trigger, CancellationToken ct)
+    {
+        var current = await CurrentAsync(nodeIds, ct);
+        var ids = current.Keys.ToList();
+        var last = (await db.NodeEvaluations.AsNoTracking().Where(e => ids.Contains(e.NodeId)).ToListAsync(ct))
+            .GroupBy(e => e.NodeId).ToDictionary(g => g.Key, g => g.OrderByDescending(e => e.EvaluatedAt).ThenByDescending(e => e.Id).First());
+        var written = 0;
+        foreach (var (nodeId, evidence) in current)
+        {
+            var r = evidence.Result;
+            if (last.TryGetValue(nodeId, out var previous) && previous.State == r.State && previous.ReleaseId == r.ReleaseId
+                && previous.ValidUntil == r.ValidUntil && previous.PolicyRevision == evidence.PolicyRevision
+                && previous.Reasons.SequenceEqual(r.Reasons) && previous.InputObservationIds.SequenceEqual(r.Inputs))
+            {
+                continue;
+            }
+
+            var evaluation = new NodeEvaluation
+            {
+                Id = Guid.CreateVersion7(),
+                TenantId = db.CurrentTenantId,
+                NodeId = nodeId,
+                Algorithm = NodeEngine.Algorithm,
+                PolicyRevision = evidence.PolicyRevision,
+                State = r.State,
+                ReleaseId = r.ReleaseId,
+                ValidUntil = r.ValidUntil,
+                Reasons = [.. r.Reasons],
+                InputObservationIds = [.. r.Inputs],
+                Trigger = trigger,
+                EvaluatedAt = evidence.EvaluatedAt,
+            };
+            db.NodeEvaluations.Add(evaluation);
+            outbox.Add("node.evaluated", db.CurrentTenantId, new
+            {
+                nodeId,
+                evidence.InstallationId,
+                evaluationId = evaluation.Id,
+                state = Persistence.Configurations.SnakeEnumPublic.ToWire(r.State),
+                r.ReleaseId,
+                previousState = previous is null ? null : Persistence.Configurations.SnakeEnumPublic.ToWire(previous.State),
+            });
+            written++;
+        }
+
+        await db.SaveChangesAsync(ct);
+        return written;
+    }
+
+    public Task<List<NodeEvaluation>> HistoryAsync(Guid nodeId, int limit, CancellationToken ct) =>
+        db.NodeEvaluations.AsNoTracking().Where(e => e.NodeId == nodeId).OrderByDescending(e => e.EvaluatedAt).ThenByDescending(e => e.Id)
+            .Take(Math.Clamp(limit, 1, 100)).ToListAsync(ct);
+
+    /// <summary>The approved assessment outcome of a vulnerability for a release; null when none is approved (review required counts as none).</summary>
+    public async Task<(Assessment? Assessment, AssessmentOutcome? Outcome)> ApprovedAsync(Guid releaseId, Guid vulnerabilityId, CancellationToken ct)
+    {
+        var assessment = await db.Assessments.AsNoTracking()
+            .Where(a => a.ReleaseId == releaseId && a.VulnerabilityId == vulnerabilityId && a.Status == AssessmentStatus.Approved)
+            .OrderByDescending(a => a.Revision).FirstOrDefaultAsync(ct);
+        return (assessment, assessment?.Outcome);
+    }
+
+    private async Task<Dictionary<Guid, List<EngineObservation>>> InputsAsync(Dictionary<Guid, Guid> installationOf, CancellationToken ct)
+    {
+        var nodeIds = installationOf.Keys.ToList();
+        var relevant = new[] { EvidenceKinds.Runtime, EvidenceKinds.Change, EvidenceKinds.Pipeline };
+        var rows = await db.Observations.AsNoTracking()
+            .Where(o => o.NodeId != null && nodeIds.Contains(o.NodeId.Value) && o.Validation == EvidenceValidation.Accepted && relevant.Contains(o.Kind))
+            .Select(o => new { o.Id, NodeId = o.NodeId!.Value, o.SourceId, o.Kind, o.ObservedAt, o.ReceivedAt, o.ProcessStartedAt, o.Payload })
+            .ToListAsync(ct);
+        rows = [.. rows.GroupBy(r => r.NodeId).SelectMany(g => g.OrderByDescending(r => r.ObservedAt).Take(ObservationsPerNode))];
+
+        var ids = rows.Select(r => r.Id).ToList();
+        var recognitions = (await db.ObservationRecognitions.AsNoTracking().Where(r => ids.Contains(r.ObservationId)).ToListAsync(ct))
+            .GroupBy(r => r.ObservationId).ToDictionary(g => g.Key, g => g.OrderByDescending(r => r.RecognisedAt).ThenByDescending(r => r.Id).First());
+
+        // Trust is judged now, not when the event arrived: a suspended source or a narrowed scope drops its observations (T-EV-09).
+        var sourceIds = rows.Select(r => r.SourceId).Distinct().ToList();
+        var active = (await db.Sources.AsNoTracking().Where(s => sourceIds.Contains(s.Id) && s.Status == Domain.Evidence.SourceStatus.Active)
+            .Select(s => s.Id).ToListAsync(ct)).ToHashSet();
+        var scope = await db.SourceScope.AsNoTracking().Where(e => sourceIds.Contains(e.SourceId))
+            .Select(e => new { e.SourceId, e.InstallationId, e.NodeId }).ToListAsync(ct);
+        bool Trusted(Guid source, Guid node) => active.Contains(source)
+            && scope.Any(e => e.SourceId == source && e.InstallationId == installationOf[node] && (e.NodeId == null || e.NodeId == node));
+
+        return rows.GroupBy(r => r.NodeId).ToDictionary(g => g.Key, g => g.Select(r =>
+        {
+            var recognition = recognitions.GetValueOrDefault(r.Id);
+            return new EngineObservation(r.Id, r.Kind, r.ObservedAt, r.ReceivedAt, r.ProcessStartedAt, recognition?.ReleaseId, recognition?.Quality,
+                ChangeTypeOf(r.Kind, r.Payload), Trusted(r.SourceId, r.NodeId));
+        }).ToList());
+    }
+
+    /// <summary>Change events by their type; a pipeline counts as a change only for a succeeded deployment (docs/05 §4.2).</summary>
+    private static string? ChangeTypeOf(string kind, string payload)
+    {
+        if (kind == EvidenceKinds.Runtime)
+        {
+            return null;
+        }
+
+        using var json = JsonDocument.Parse(payload);
+        if (kind == EvidenceKinds.Change && json.RootElement.TryGetProperty("change", out var change))
+        {
+            return change.GetProperty("type").GetString();
+        }
+
+        return kind == EvidenceKinds.Pipeline && json.RootElement.TryGetProperty("pipeline", out var p)
+            && p.GetProperty("stage").GetString() == "deployment" && p.GetProperty("result").GetString() == "succeeded"
+            ? "deployment"
+            : null;
+    }
+}
+
+/// <summary>Re-evaluates nodes when something they depend on changes (FR-046, T-EV-08/09).</summary>
+public sealed class ReevaluateNodes(AftoryDbContext db, NodeEvaluator evaluator, string type) : IOutboxHandler
+{
+    public string Type => type;
+
+    public async Task HandleAsync(OutboxMessage message, CancellationToken ct)
+    {
+        var payload = JsonDocument.Parse(message.Payload).RootElement;
+        List<Guid> nodes = type switch
+        {
+            "evidence.received" => payload.TryGetProperty("nodeId", out var n) && n.ValueKind == JsonValueKind.String ? [n.GetGuid()] : [],
+            "source.trust_changed" => await NodesObservedByAsync(payload.GetProperty("sourceId").GetGuid(), ct),
+            "installation.scope_changed" => await db.Nodes.Where(x => x.InstallationId == payload.GetProperty("installationId").GetGuid())
+                .Select(x => x.Id).ToListAsync(ct),
+            // A new policy can change every node that has observations.
+            _ => await db.Observations.Where(o => o.NodeId != null).Select(o => o.NodeId!.Value).Distinct().ToListAsync(ct),
+        };
+        foreach (var chunk in nodes.Chunk(200))
+        {
+            await evaluator.RecordAsync(chunk, type, ct);
+        }
+    }
+
+    private Task<List<Guid>> NodesObservedByAsync(Guid sourceId, CancellationToken ct) =>
+        db.Observations.Where(o => o.SourceId == sourceId && o.NodeId != null).Select(o => o.NodeId!.Value).Distinct().ToListAsync(ct);
+}
