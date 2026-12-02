@@ -15,6 +15,7 @@ import {
   type TopologyObservation,
   type TopologySource,
 } from '../api/installedBase';
+import { ExposurePanel } from '../components/Exposure';
 import { HistoryList, ReasonForm, TopologyBadge, UnitStatusBadge } from '../components/InstalledBase';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
@@ -26,6 +27,7 @@ type Api = Pick<
   | 'getInstallation'
   | 'listNodes'
   | 'listNodeEvidence'
+  | 'getInstallationExposure'
   | 'listTopology'
   | 'installationHistory'
   | 'createNode'
@@ -215,6 +217,8 @@ export function InstallationDetail({
         )}
         {editable && !decommissioned && <AddNode tenant={tenant} installationId={i.id} client={client} onDone={reload} />}
       </section>
+
+      {!decommissioned && <ExposurePanel tenant={tenant} installationId={i.id} client={client} />}
 
       {editable && <Lifecycle tenant={tenant} installation={i} client={client} onChanged={reload} />}
 

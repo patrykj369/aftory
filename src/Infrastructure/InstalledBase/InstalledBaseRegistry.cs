@@ -188,6 +188,13 @@ public sealed class InstalledBaseRegistry(AftoryDbContext db, ITenantScope scope
         return installation is null ? null : (await ViewsAsync([installation], ct))[0];
     }
 
+    /// <summary>Views of the given installations, in no particular order; unknown ids are left out.</summary>
+    public async Task<IReadOnlyList<InstallationView>> FindInstallationsAsync(IReadOnlyCollection<Guid> installationIds, CancellationToken ct)
+    {
+        var installations = await db.Installations.AsNoTracking().Where(i => installationIds.Contains(i.Id)).ToListAsync(ct);
+        return await ViewsAsync(installations, ct);
+    }
+
     /// <summary>Builds views for a page in a fixed number of queries: names, nodes in scope and latest confirmations.</summary>
     private async Task<IReadOnlyList<InstallationView>> ViewsAsync(List<Installation> installations, CancellationToken ct)
     {

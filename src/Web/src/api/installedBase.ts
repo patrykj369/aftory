@@ -273,3 +273,70 @@ export interface NodeEvidence {
 
 export const listNodeEvidence = (tenantId: string, installationId: string, signal?: AbortSignal) =>
   api<{ items: NodeEvidence[] }>(`/installations/${enc(installationId)}/node-evidence`, { tenantId, signal }).then((r) => r.items);
+
+// Exposure of an installation to one vulnerability, with atomic gaps (PSCP-024). Computed by the backend at read time.
+export type InstallationState = 'affected' | 'fixed' | 'not_affected' | 'partial' | 'conflict' | 'unknown' | 'stale' | 'pending' | 'out_of_scope';
+export type NodeVulnerabilityState = 'affected' | 'fixed' | 'not_affected' | 'pending' | 'stale' | 'conflict' | 'unknown' | 'out_of_scope';
+export type GapReason =
+  | 'runtime_observation_missing'
+  | 'release_not_recognised'
+  | 'observation_stale'
+  | 'observation_invalidated'
+  | 'evidence_conflict'
+  | 'evidence_needs_review'
+  | 'assessment_missing'
+  | 'assessment_unknown'
+  | 'topology_unconfirmed'
+  | 'topology_expired'
+  | 'topology_incomplete';
+export type GapResolution =
+  | 'measure_runtime'
+  | 'restart_and_measure'
+  | 'register_or_identify_release'
+  | 'approve_assessment'
+  | 'revise_assessment'
+  | 'confirm_topology';
+
+type ReleaseRef = { id: string; externalId: string; versionLabel: string };
+
+export interface Gap {
+  id: string;
+  installationId: string;
+  installationExternalId: string;
+  nodeId: string | null;
+  nodeExternalId: string | null;
+  reason: GapReason;
+  resolution: GapResolution;
+  release: ReleaseRef | null;
+}
+
+export interface NodeExposure {
+  nodeId: string;
+  externalId: string;
+  evidenceState: NodeEvidenceState;
+  release: ReleaseRef | null;
+  state: NodeVulnerabilityState;
+  reason: string;
+  assessment: { id: string; revision: number; outcome: string } | null;
+  validUntil: string | null;
+  inputObservationIds: string[];
+}
+
+export interface InstallationExposure {
+  installationId: string;
+  installationExternalId: string;
+  vulnerabilityId: string;
+  state: InstallationState;
+  reason: string;
+  validUntil: string | null;
+  topology: { state: TopologyState; missingNodeExternalIds: string[] };
+  nodes: NodeExposure[];
+  gaps: Gap[];
+  inputObservationIds: string[];
+  algorithm: string;
+  policyRevision: number;
+  evaluatedAt: string;
+}
+
+export const getInstallationExposure = (tenantId: string, installationId: string, vulnerabilityId: string, signal?: AbortSignal) =>
+  api<InstallationExposure>(`/installations/${enc(installationId)}/exposure${query({ vulnerabilityId })}`, { tenantId, signal });
