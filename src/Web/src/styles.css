@@ -1237,3 +1237,50 @@ tr[aria-selected='true'] {
   flex-wrap: wrap;
   gap: 6px;
 }
+
+/* Exposure of an installation to one vulnerability, with its gaps (PSCP-024). */
+.exposure {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+.exposure__verdict {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font-size: 16px;
+}
+.exposure h3 {
+  margin: 18px 0 2px;
+}
+.exposure-nodes {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+}
+.exposure-nodes > li {
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+.exposure-nodes__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.exposure-nodes__head .observation__sub {
+  display: inline;
+}
+.gap-list {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  font-size: 14px;
+}
+.gap-list li + li {
+  margin-top: 4px;
+}
+.exposure__basis {
+  margin-top: 12px;
+  font-size: 12px;
+}

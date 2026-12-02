@@ -1,0 +1,112 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+
+using Aftory.Api.Auth;
+using Aftory.Api.Http;
+using Aftory.Domain.Identity;
+using Aftory.Infrastructure.Evidence;
+using Aftory.Infrastructure.Persistence;
+using Aftory.Infrastructure.Persistence.Configurations;
+using Microsoft.EntityFrameworkCore;
+using static Aftory.Api.Endpoints.NodeEvidenceEndpoints;
+
+namespace Aftory.Api.Endpoints;
+
+/// <summary>The state of one vulnerability per installation and node, and the atomic gaps (FR-033, FR-050, PSCP-024).</summary>
+internal static class ExposureEndpoints
+{
+    /// <summary>Installations evaluated by one gap listing; the rest is reported as truncated.</summary>
+    private const int GapInstallationLimit = 500;
+
+    public sealed record TopologyRef(string State, IReadOnlyList<string> MissingNodeExternalIds);
+
+    public sealed record NodeExposureDto(Guid NodeId, string ExternalId, string EvidenceState, ReleaseRef? Release, string State, string Reason,
+        AssessmentRef? Assessment, DateTimeOffset? ValidUntil, IReadOnlyList<Guid> InputObservationIds);
+
+    public sealed record GapDto(Guid Id, Guid InstallationId, string InstallationExternalId, Guid? NodeId, string? NodeExternalId, string Reason,
+        string Resolution, ReleaseRef? Release);
+
+    public sealed record InstallationExposureDto(Guid InstallationId, string InstallationExternalId, string VulnerabilityId, string State, string Reason,
+        DateTimeOffset? ValidUntil, TopologyRef Topology, IReadOnlyList<NodeExposureDto> Nodes, IReadOnlyList<GapDto> Gaps,
+        IReadOnlyList<Guid> InputObservationIds, string Algorithm, int PolicyRevision, DateTimeOffset EvaluatedAt);
+
+    public sealed record GapListDto(string VulnerabilityId, int Installations, bool Truncated, IReadOnlyList<GapDto> Items);
+
+    public static IEndpointRouteBuilder MapExposureEndpoints(this IEndpointRouteBuilder app)
+    {
+        app.MapGet("/api/v1/installations/{installationId:guid}/exposure", async (Guid installationId, string? vulnerabilityId, Exposure exposure,
+                AftoryDbContext db, CancellationToken ct) =>
+            {
+                if (!await db.Installations.AnyAsync(i => i.Id == installationId, ct))
+                {
+                    return Problems.NotFound();
+                }
+
+                var vulnerability = await VulnerabilityAsync(db, vulnerabilityId, ct);
+                if (vulnerability is null)
+                {
+                    return Problems.Validation("vulnerabilityId", "Not a vulnerability known to this organisation.");
+                }
+
+                var result = await exposure.EvaluateAsync(vulnerability.Value.Id, [installationId], ct);
+                var releases = await ReleasesAsync(db, result, ct);
+                return TypedResults.Ok(ToDto(result[0], vulnerability.Value.Identifier, releases));
+            })
+            .WithName("GetInstallationExposure").WithTags("Evidence").RequireTenant(Roles.All);
+
+        app.MapGet("/api/v1/gaps", async (string? vulnerabilityId, Guid? productId, Exposure exposure, AftoryDbContext db, CancellationToken ct) =>
+            {
+                var vulnerability = await VulnerabilityAsync(db, vulnerabilityId, ct);
+                if (vulnerability is null)
+                {
+                    return Problems.Validation("vulnerabilityId", "Not a vulnerability known to this organisation.");
+                }
+
+                var ids = await exposure.InstallationsInScopeAsync(productId, GapInstallationLimit + 1, ct);
+                var truncated = ids.Count > GapInstallationLimit;
+                var result = await exposure.EvaluateAsync(vulnerability.Value.Id, [.. ids.Take(GapInstallationLimit)], ct);
+                var releases = await ReleasesAsync(db, result, ct);
+                var gaps = result.SelectMany(r => Gaps(r, releases)).ToList();
+                return TypedResults.Ok(new GapListDto(vulnerability.Value.Identifier, result.Count, truncated, gaps));
+            })
+            .WithName("ListGaps").WithTags("Evidence").RequireTenant(Roles.All);
+
+        return app;
+    }
+
+    private static async Task<(Guid Id, string Identifier)?> VulnerabilityAsync(AftoryDbContext db, string? identifier, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(identifier))
+        {
+            return null;
+        }
+
+        var v = await db.Vulnerabilities.AsNoTracking().Where(x => x.Identifier == identifier.Trim()).Select(x => new { x.Id, x.Identifier })
+            .SingleOrDefaultAsync(ct);
+        return v is null ? null : (v.Id, v.Identifier);
+    }
+
+    private static Task<Dictionary<Guid, ReleaseRef>> ReleasesAsync(AftoryDbContext db, IEnumerable<InstallationExposure> result, CancellationToken ct)
+    {
+        var ids = result.SelectMany(r => r.Nodes.Select(n => n.Evidence.Result.ReleaseId).Concat(r.Result.Gaps.Select(g => g.ReleaseId)))
+            .OfType<Guid>().Distinct().ToList();
+        return db.Releases.AsNoTracking().Where(r => ids.Contains(r.Id)).Select(r => new ReleaseRef(r.Id, r.ExternalId, r.VersionLabel))
+            .ToDictionaryAsync(r => r.Id, ct);
+    }
+
+    private static IEnumerable<GapDto> Gaps(InstallationExposure e, Dictionary<Guid, ReleaseRef> releases)
+    {
+        var names = e.Nodes.ToDictionary(n => n.NodeId, n => n.ExternalId);
+        return e.Result.Gaps.Select(g => new GapDto(g.Id, g.InstallationId, e.Installation.Installation.ExternalId, g.NodeId,
+            g.NodeId is { } n ? names.GetValueOrDefault(n) : null, g.Reason, g.Resolution, g.ReleaseId is { } r ? releases.GetValueOrDefault(r) : null));
+    }
+
+    private static InstallationExposureDto ToDto(InstallationExposure e, string vulnerabilityId, Dictionary<Guid, ReleaseRef> releases) =>
+        new(e.Installation.Installation.Id, e.Installation.Installation.ExternalId, vulnerabilityId, SnakeEnumPublic.ToWire(e.Result.State),
+            e.Result.Reason, e.Result.ValidUntil,
+            new TopologyRef(SnakeEnumPublic.ToWire(e.Installation.Topology.State), e.Installation.MissingNodeExternalIds),
+            [.. e.Nodes.Select(n => new NodeExposureDto(n.NodeId, n.ExternalId, SnakeEnumPublic.ToWire(n.Evidence.Result.State),
+                n.Evidence.Result.ReleaseId is { } r ? releases.GetValueOrDefault(r) : null, SnakeEnumPublic.ToWire(n.Verdict.State), n.Verdict.Reason,
+                n.Assessment is null ? null : new AssessmentRef(n.Assessment.Id, n.Assessment.Revision, SnakeEnumPublic.ToWire(n.Assessment.Outcome)),
+                n.Evidence.Result.ValidUntil, n.Evidence.Result.Inputs))],
+            [.. Gaps(e, releases)], e.Result.Inputs, InstallationAggregator.Algorithm, e.PolicyRevision, e.EvaluatedAt);
+}

@@ -1,0 +1,76 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+
+using Aftory.Domain.Findings;
+using Aftory.Domain.InstalledBase;
+using Aftory.Domain.Time;
+using Aftory.Infrastructure.InstalledBase;
+using Aftory.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+
+namespace Aftory.Infrastructure.Evidence;
+
+/// <summary>One node of an installation with its evidence, its vulnerability state and the assessment that decided it.</summary>
+public sealed record NodeExposure(Guid NodeId, string ExternalId, NodeEvidence Evidence, NodeVerdict Verdict, Assessment? Assessment);
+
+public sealed record InstallationExposure(
+    InstallationView Installation,
+    InstallationResult Result,
+    IReadOnlyList<NodeExposure> Nodes,
+    int PolicyRevision,
+    DateTimeOffset EvaluatedAt);
+
+/// <summary>
+/// The state of one vulnerability for installations and their nodes (FR-033) with every gap (FR-050), computed at read
+/// time from the node engine (PSCP-023), the approved assessments and the confirmed topology. Nothing here is stored:
+/// the result is derived (ADR-005), so a lapsed observation, scope or assessment shows at once.
+/// </summary>
+public sealed class Exposure(AftoryDbContext db, NodeEvaluator evaluator, InstalledBaseRegistry registry, EvidencePolicies policies,
+    IClock clock)
+{
+    public async Task<IReadOnlyList<InstallationExposure>> EvaluateAsync(Guid vulnerabilityId, IReadOnlyCollection<Guid> installationIds,
+        CancellationToken ct)
+    {
+        var views = await registry.FindInstallationsAsync(installationIds, ct);
+        if (views.Count == 0)
+        {
+            return [];
+        }
+
+        var policy = await policies.CurrentAsync(ct);
+        var ids = views.Select(v => v.Installation.Id).ToList();
+        var nodes = await db.Nodes.AsNoTracking().Where(n => ids.Contains(n.InstallationId))
+            .Select(n => new { n.Id, n.InstallationId, n.ExternalId }).ToListAsync(ct);
+        var evidence = await evaluator.CurrentAsync([.. nodes.Select(n => n.Id)], ct);
+        var evaluatedAt = evidence.Values.Select(e => e.EvaluatedAt).DefaultIfEmpty(clock.UtcNow).First();
+        var releaseIds = evidence.Values.Select(e => e.Result.ReleaseId).OfType<Guid>().Distinct().ToList();
+        var approved = (await db.Assessments.AsNoTracking()
+                .Where(a => releaseIds.Contains(a.ReleaseId) && a.VulnerabilityId == vulnerabilityId && a.Status == AssessmentStatus.Approved)
+                .ToListAsync(ct))
+            .GroupBy(a => a.ReleaseId).ToDictionary(g => g.Key, g => g.OrderByDescending(a => a.Revision).First());
+        var byInstallation = nodes.ToLookup(n => n.InstallationId);
+
+        return [.. views.OrderBy(v => v.Installation.ExternalId, StringComparer.Ordinal).Select(view =>
+        {
+            var own = byInstallation[view.Installation.Id].Where(n => evidence.ContainsKey(n.Id)).Select(n =>
+            {
+                var e = evidence[n.Id];
+                var assessment = e.Result.ReleaseId is { } release ? approved.GetValueOrDefault(release) : null;
+                var (state, reason) = NodeEngine.Operational(e.Result, assessment?.Outcome);
+                // Only an assessment that decided the state is shown as its basis.
+                var basis = state is OperationalState.Fixed or OperationalState.NotAffected or OperationalState.Affected
+                    || reason == "assessment_unknown" ? assessment : null;
+                return new NodeExposure(n.Id, n.ExternalId, e, new NodeVerdict(n.Id, e.Result, state, reason, basis?.Id), basis);
+            }).OrderBy(n => n.ExternalId, StringComparer.Ordinal).ToList();
+
+            var result = InstallationAggregator.Aggregate(vulnerabilityId, view.Installation.Id, !view.Installation.InScope, view.Topology,
+                view.LatestTopology?.ValidUntil, [.. own.Select(n => n.Verdict)]);
+            return new InstallationExposure(view, result, own, policy.Revision, own.Count > 0 ? own[0].Evidence.EvaluatedAt : evaluatedAt);
+        })];
+    }
+
+    /// <summary>Installations that still count (not decommissioned), optionally of one product, in external id order.</summary>
+    public Task<List<Guid>> InstallationsInScopeAsync(Guid? productId, int limit, CancellationToken ct) =>
+        db.Installations.AsNoTracking()
+            .Where(i => i.Status != UnitStatus.Decommissioned && (productId == null || i.ProductId == productId))
+            .OrderBy(i => i.ExternalId).ThenBy(i => i.Id).Select(i => i.Id).Take(limit).ToListAsync(ct);
+}

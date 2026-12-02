@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Aftory API
-  version: 1.0.0-draft.13
+  version: 1.0.0-draft.14
   summary: Versioned HTTP contract of the Aftory platform (PSCP-004).
   description: |
     Contract-first description of the MVP API (docs/06 §3). `x-aftory-status` says whether an
@@ -2071,6 +2071,66 @@ paths:
                   items: { type: array, items: { $ref: '#/components/schemas/NodeEvidence' } }
         default: { $ref: '#/components/responses/Problem' }
 
+  /installations/{installationId}/exposure:
+    parameters:
+      - name: installationId
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/Id' }
+    get:
+      tags: [Evidence]
+      operationId: getInstallationExposure
+      summary: >-
+        State of one vulnerability for the installation and each node, with every atomic gap, computed at read time
+        (FR-033, FR-050, PSCP-024). An affected node makes the installation affected; an unconfirmed, expired or
+        incomplete scope makes it partial; fixed needs every node in a confirmed scope fixed or not affected.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-024
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - name: vulnerabilityId
+          in: query
+          required: true
+          description: A vulnerability known to the tenant; anything else answers 400.
+          schema: { type: string, maxLength: 100 }
+      responses:
+        '200':
+          description: Installation state, node states, gaps and inputs
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InstallationExposure' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /gaps:
+    get:
+      tags: [Evidence]
+      operationId: listGaps
+      summary: >-
+        Every atomic gap of one vulnerability across installations in scope (not decommissioned), optionally of one
+        product (FR-050). At most 500 installations are evaluated per call; `truncated` says when more exist.
+        A gap is missing information, never a remediation task; its id is stable while the gap exists.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-024
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - name: vulnerabilityId
+          in: query
+          required: true
+          schema: { type: string, maxLength: 100 }
+        - name: productId
+          in: query
+          schema: { $ref: '#/components/schemas/Id' }
+      responses:
+        '200':
+          description: Gaps in installation order
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GapList' }
+        '400': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
   /evidence/{evidenceId}:
     parameters:
       - name: evidenceId
@@ -3374,6 +3434,107 @@ components:
               policyRevision: { type: integer }
               trigger: { type: string, examples: [evidence.received, policy.changed, source.trust_changed, installation.scope_changed] }
               evaluatedAt: { type: string, format: date-time }
+
+    InstallationState:
+      description: State of one vulnerability for a whole installation (docs/05 §4.4).
+      enum: [affected, fixed, not_affected, partial, conflict, unknown, stale, pending, out_of_scope]
+
+    Gap:
+      type: object
+      required: [id, installationId, installationExternalId, nodeId, nodeExternalId, reason, resolution, release]
+      properties:
+        id:
+          description: Derived from vulnerability, installation, node and reason; the same gap keeps its id across reads.
+          allOf: [{ $ref: '#/components/schemas/Id' }]
+        installationId: { $ref: '#/components/schemas/Id' }
+        installationExternalId: { type: string }
+        nodeId: { type: [string, 'null'], format: uuid, description: Null for a gap of the whole topology. }
+        nodeExternalId: { type: [string, 'null'] }
+        reason:
+          enum: [runtime_observation_missing, release_not_recognised, observation_stale, observation_invalidated, evidence_conflict,
+            evidence_needs_review, assessment_missing, assessment_unknown, topology_unconfirmed, topology_expired, topology_incomplete]
+        resolution:
+          enum: [measure_runtime, restart_and_measure, register_or_identify_release, approve_assessment, revise_assessment, confirm_topology]
+        release:
+          description: The release whose assessment is missing or unknown; null for other gaps.
+          oneOf:
+            - type: object
+              required: [id, externalId, versionLabel]
+              properties:
+                id: { $ref: '#/components/schemas/Id' }
+                externalId: { type: string }
+                versionLabel: { type: string }
+            - type: 'null'
+
+    GapList:
+      type: object
+      required: [vulnerabilityId, installations, truncated, items]
+      properties:
+        vulnerabilityId: { type: string }
+        installations: { type: integer, description: Installations evaluated. }
+        truncated: { type: boolean }
+        items: { type: array, items: { $ref: '#/components/schemas/Gap' } }
+
+    InstallationExposure:
+      type: object
+      required: [installationId, installationExternalId, vulnerabilityId, state, reason, topology, nodes, gaps, inputObservationIds, algorithm,
+        policyRevision, evaluatedAt]
+      properties:
+        installationId: { $ref: '#/components/schemas/Id' }
+        installationExternalId: { type: string }
+        vulnerabilityId: { type: string }
+        state: { $ref: '#/components/schemas/InstallationState' }
+        reason:
+          type: string
+          examples: [node_affected, topology_unconfirmed, topology_expired, topology_incomplete, node_conflict, node_unknown, node_stale,
+            node_pending, all_nodes_resolved, no_nodes_in_scope, installation_decommissioned]
+        validUntil:
+          type: [string, 'null']
+          format: date-time
+          description: Set for fixed and not_affected only; the earliest validity of the node evidence and the topology confirmation.
+        topology:
+          type: object
+          required: [state, missingNodeExternalIds]
+          properties:
+            state: { enum: [confirmed, unconfirmed, expired, incomplete] }
+            missingNodeExternalIds: { type: array, items: { type: string } }
+        nodes:
+          type: array
+          items:
+            type: object
+            required: [nodeId, externalId, evidenceState, state, reason, inputObservationIds]
+            properties:
+              nodeId: { $ref: '#/components/schemas/Id' }
+              externalId: { type: string }
+              evidenceState: { $ref: '#/components/schemas/NodeEvidenceState' }
+              release:
+                oneOf:
+                  - type: object
+                    required: [id, externalId, versionLabel]
+                    properties:
+                      id: { $ref: '#/components/schemas/Id' }
+                      externalId: { type: string }
+                      versionLabel: { type: string }
+                  - type: 'null'
+              state: { enum: [affected, fixed, not_affected, pending, stale, conflict, unknown, out_of_scope] }
+              reason: { type: string }
+              assessment:
+                description: The approved assessment that decided the state; null when none did.
+                oneOf:
+                  - type: object
+                    required: [id, revision, outcome]
+                    properties:
+                      id: { $ref: '#/components/schemas/Id' }
+                      revision: { type: integer }
+                      outcome: { enum: [affected, fixed, not_affected, unknown] }
+                  - type: 'null'
+              validUntil: { type: [string, 'null'], format: date-time }
+              inputObservationIds: { type: array, items: { $ref: '#/components/schemas/Id' } }
+        gaps: { type: array, items: { $ref: '#/components/schemas/Gap' } }
+        inputObservationIds: { type: array, items: { $ref: '#/components/schemas/Id' } }
+        algorithm: { type: string, examples: [installation-aggregation-v1] }
+        policyRevision: { type: integer }
+        evaluatedAt: { type: string, format: date-time }
 
     Evidence:
       type: object

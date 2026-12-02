@@ -52,4 +52,4 @@ Progi pochodzą z bieżącej rewizji polityki: ważność runtime 24 h, toleranc
 
 - Do oceny bierzemy najwyżej 100 najnowszych obserwacji runtime, zmian i pipeline na węzeł; starsze nie mogą wpłynąć na wynik przy ważności 24 h i oknie 60 min.
 - Brak ponownego rozpoznania wstecz, gdy wydanie zostanie zarejestrowane po obserwacji (docs/27). Następny pomiar kolektora je rozpozna.
-- Agregacja węzłów do instalacji i atomowe luki: PSCP-024. Zamknięcie i ponowne otwarcie w kampanii na podstawie `node.evaluated`: PSCP-034.
+- Agregacja węzłów do instalacji i atomowe luki: zrobione w PSCP-024, [docs/29](29_INSTALLATION_EXPOSURE.md). Zamknięcie i ponowne otwarcie w kampanii na podstawie `node.evaluated`: PSCP-034.

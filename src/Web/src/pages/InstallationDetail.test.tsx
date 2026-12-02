@@ -2,7 +2,8 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Membership } from '../api/identity';
-import type { Installation, InstalledNode, NodeEvidence, Topology } from '../api/installedBase';
+import { ApiError } from '../api/client';
+import type { Installation, InstallationExposure, InstalledNode, NodeEvidence, Topology } from '../api/installedBase';
 import { I18nProvider } from '../i18n/I18nProvider';
 import { InstallationDetail } from './InstallationDetail';
 
@@ -80,6 +81,48 @@ const evidence = (nodeId: string, over: Partial<NodeEvidence> = {}): NodeEvidenc
   ...over,
 });
 
+const exposure = (): InstallationExposure => ({
+  installationId: 'i1',
+  installationExternalId: 'inst-1',
+  vulnerabilityId: 'CVE-2026-1234',
+  state: 'affected',
+  reason: 'node_affected',
+  validUntil: null,
+  topology: { state: 'incomplete', missingNodeExternalIds: ['srv-03'] },
+  nodes: [
+    {
+      nodeId: 'n-srv-01',
+      externalId: 'srv-01',
+      evidenceState: 'verified_observation',
+      release: { id: 'r1', externalId: 'b101', versionLabel: '4.2.1' },
+      state: 'affected',
+      reason: 'assessment_affected',
+      assessment: { id: 'a1', revision: 1, outcome: 'affected' },
+      validUntil: '2026-12-03T10:00:00Z',
+      inputObservationIds: ['o1'],
+    },
+    {
+      nodeId: 'n-srv-03',
+      externalId: 'srv-03',
+      evidenceState: 'missing',
+      release: null,
+      state: 'unknown',
+      reason: 'no_runtime_observation',
+      assessment: null,
+      validUntil: null,
+      inputObservationIds: [],
+    },
+  ],
+  gaps: [
+    { id: 'g1', installationId: 'i1', installationExternalId: 'inst-1', nodeId: 'n-srv-03', nodeExternalId: 'srv-03', reason: 'runtime_observation_missing', resolution: 'measure_runtime', release: null },
+    { id: 'g2', installationId: 'i1', installationExternalId: 'inst-1', nodeId: 'n-srv-03', nodeExternalId: 'srv-03', reason: 'topology_incomplete', resolution: 'confirm_topology', release: null },
+  ],
+  inputObservationIds: ['o1'],
+  algorithm: 'installation-aggregation-v1',
+  policyRevision: 2,
+  evaluatedAt: '2026-12-02T10:00:00Z',
+});
+
 const page = <T,>(items: T[]) => Promise.resolve({ items, page: { total: items.length, nextCursor: null } });
 
 function client(over: Partial<Parameters<typeof InstallationDetail>[0]['client']> = {}) {
@@ -93,6 +136,7 @@ function client(over: Partial<Parameters<typeof InstallationDetail>[0]['client']
         evidence('n-srv-03', { state: 'missing', release: null, validUntil: null, reasons: ['no_runtime_observation'] }),
       ]),
     ),
+    getInstallationExposure: vi.fn(() => Promise.resolve(exposure())),
     listTopology: vi.fn(() => Promise.resolve([])),
     installationHistory: vi.fn(() => page([])),
     createNode: vi.fn(() => Promise.resolve(node('srv-04'))),
@@ -141,6 +185,30 @@ describe('InstallationDetail', () => {
     const missing = rowOf(screen.getByText('No evidence'));
     expect(within(missing).getByText('srv-03')).toBeTruthy();
     expect(within(rowOf(screen.getByText('srv-old'))).getByText('—')).toBeTruthy();
+  });
+
+  it('checks the exposure to a vulnerability and lists every gap per node in words', async () => {
+    const api = renderDetail(['viewer']);
+
+    fireEvent.change(await screen.findByLabelText('Vulnerability'), { target: { value: ' CVE-2026-1234 ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Check' }));
+
+    expect(await screen.findByText('At least one node runs a release assessed as affected.')).toBeTruthy();
+    expect(api.getInstallationExposure).toHaveBeenCalledWith('t1', 'i1', 'CVE-2026-1234');
+    const exposurePanel = within(screen.getByRole('region', { name: 'Exposure to a vulnerability' }));
+    expect(exposurePanel.getByText('No trusted runtime observation.')).toBeTruthy();
+    expect(exposurePanel.getByText('Not in the scope confirmation.')).toBeTruthy();
+    expect(exposurePanel.getAllByText(/Next:/)).toHaveLength(2);
+    expect(exposurePanel.getByText('Based on 1 observations and policy revision 2, computed', { exact: false })).toBeTruthy();
+  });
+
+  it('says plainly when the vulnerability is not known yet', async () => {
+    renderDetail(['viewer'], client({ getInstallationExposure: vi.fn(() => Promise.reject(new ApiError(400, 'Bad request'))) }));
+
+    fireEvent.change(await screen.findByLabelText('Vulnerability'), { target: { value: 'CVE-2099-0001' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Check' }));
+
+    expect((await screen.findByRole('alert')).textContent).toMatch(/not known to your organisation/);
   });
 
   it('shows no editing controls to a viewer', async () => {

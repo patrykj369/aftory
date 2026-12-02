@@ -14,7 +14,10 @@ using Npgsql;
 
 namespace Aftory.IntegrationTests;
 
-/// <summary>Node engine through the API: validity, invalidation, conflicts and re-evaluation (FR-044–046, T-EV-04/07–09, PSCP-023).</summary>
+/// <summary>
+/// Node engine through the API: validity, invalidation, conflicts and re-evaluation (FR-044–046, T-EV-04/07–09, PSCP-023), and
+/// the installation aggregate with its gaps (FR-033, FR-050, T-EV-05/06, PSCP-024).
+/// </summary>
 public class NodeEvidenceTests(PostgresApiFactory factory) : IClassFixture<PostgresApiFactory>, IAsyncLifetime
 {
     private const string Ghsa = "GHSA-5crp-9r3c-p9vr";
@@ -33,6 +36,14 @@ public class NodeEvidenceTests(PostgresApiFactory factory) : IClassFixture<Postg
     private sealed record NodeDetail(Evidence Current, VulnerabilityState? Vulnerability, Recorded[] History);
     private sealed record EvidenceList(Evidence[] Items);
     private sealed record AssessmentDto(Guid Id, int Revision);
+    private sealed record Topology(string State, string[] MissingNodeExternalIds);
+    private sealed record NodeExposure(Guid NodeId, string ExternalId, string EvidenceState, ReleaseRef? Release, string State, string Reason,
+        AssessmentRef? Assessment, DateTimeOffset? ValidUntil, Guid[] InputObservationIds);
+    private sealed record Gap(Guid Id, Guid InstallationId, string InstallationExternalId, Guid? NodeId, string? NodeExternalId, string Reason,
+        string Resolution, ReleaseRef? Release);
+    private sealed record InstallationExposure(Guid InstallationId, string VulnerabilityId, string State, string Reason, DateTimeOffset? ValidUntil,
+        Topology Topology, NodeExposure[] Nodes, Gap[] Gaps, Guid[] InputObservationIds, string Algorithm);
+    private sealed record GapList(string VulnerabilityId, int Installations, bool Truncated, Gap[] Items);
 
     private sealed record Lab(Guid Tenant, HttpClient Admin, HttpClient Security, Guid Source, HttpClient Collector, Guid Installation, Guid A1, Guid A2,
         Dictionary<string, Guid> Releases);
@@ -88,13 +99,13 @@ public class NodeEvidenceTests(PostgresApiFactory factory) : IClassFixture<Postg
     }
 
     /// <summary>A lab measurement of <paramref name="build"/> (a1 = b102, b2 = b101) sent as node a1, observed <paramref name="ago"/> before now.</summary>
-    private static JsonObject Measurement(string build, string eventId, TimeSpan ago, TimeSpan? startedAgo = null)
+    private static JsonObject Measurement(string build, string eventId, TimeSpan ago, TimeSpan? startedAgo = null, string node = "a1")
     {
         var doc = JsonNode.Parse(Fixture("lab-events", $"{build}.json"))!.AsObject();
         var now = DateTimeOffset.UtcNow;
         doc["eventId"] = eventId;
         doc["installationExternalId"] = "lab-cust-a-prod";
-        doc["nodeExternalId"] = "a1";
+        doc["nodeExternalId"] = node;
         doc["observedAt"] = At(now - ago);
         doc["processStartedAt"] = At(now - (startedAgo ?? ago + TimeSpan.FromMinutes(5)));
         return doc;
@@ -292,6 +303,117 @@ public class NodeEvidenceTests(PostgresApiFactory factory) : IClassFixture<Postg
             await using var command = new NpgsqlCommand(sql, connection);
             await Assert.ThrowsAsync<PostgresException>(() => command.ExecuteNonQueryAsync());
         }
+    }
+
+    private static async Task<InstallationExposure> ExposureAsync(HttpClient client, Guid installation) =>
+        await Expect<InstallationExposure>(await client.GetAsync(U($"/api/v1/installations/{installation}/exposure?vulnerabilityId={Ghsa}")));
+
+    private static async Task ConfirmScopeAsync(Lab lab, params string[] nodes) =>
+        await Expect<JsonObject>(await lab.Admin.PostAsJsonAsync(U($"/api/v1/installations/{lab.Installation}/topology-observations"),
+            new { nodeExternalIds = nodes, confirmedAt = At(DateTimeOffset.UtcNow.AddMinutes(-1)), source = "customer-confirmation" }), HttpStatusCode.Created);
+
+    /// <summary>b102 carries the fix for the GHSA, approved without a scanner finding on that release (an advisory is enough).</summary>
+    private static async Task FixedB102Async(Lab lab)
+    {
+        var put = new HttpRequestMessage(HttpMethod.Put, U($"/api/v1/releases/{lab.Releases["lab-app-b102"]}/assessments/{Ghsa}"))
+        {
+            Content = JsonContent.Create(new { outcome = "fixed", reason = "Newtonsoft.Json upgraded to 13.0.1 in this build.", evidenceRefs = new[] { "SEC-2" } }),
+        };
+        put.Headers.IfMatch.Add(new EntityTagHeaderValue("\"0\""));
+        var draft = await Expect<AssessmentDto>(await lab.Security.SendAsync(put));
+        var approve = new HttpRequestMessage(HttpMethod.Post, U($"/api/v1/assessments/{draft.Id}/approve"));
+        approve.Headers.IfMatch.Add(new EntityTagHeaderValue($"\"{draft.Revision}\""));
+        await Expect<AssessmentDto>(await lab.Security.SendAsync(approve));
+    }
+
+    [Fact]
+    public async Task The_fixed_release_on_every_node_of_a_confirmed_scope_makes_the_installation_fixed()
+    {
+        // T-EV-06
+        var lab = await LabAsync();
+        await FixedB102Async(lab);
+        await SendAsync(lab, Measurement("a1", "m-a1", TimeSpan.FromMinutes(30)));
+        await SendAsync(lab, Measurement("a1", "m-a2", TimeSpan.FromMinutes(10), node: "a2"));
+        var unconfirmed = await ExposureAsync(lab.Admin, lab.Installation);
+        await ConfirmScopeAsync(lab, "a1", "a2");
+        var confirmed = await ExposureAsync(lab.Security, lab.Installation);
+
+        Assert.Equal(("partial", "topology_unconfirmed"), (unconfirmed.State, unconfirmed.Reason));
+        var scopeGap = Assert.Single(unconfirmed.Gaps);
+        Assert.Equal(("topology_unconfirmed", "confirm_topology", (Guid?)null), (scopeGap.Reason, scopeGap.Resolution, scopeGap.NodeId));
+        Assert.Null(unconfirmed.ValidUntil);
+
+        Assert.Equal(("fixed", "all_nodes_resolved", "confirmed"), (confirmed.State, confirmed.Reason, confirmed.Topology.State));
+        Assert.Empty(confirmed.Gaps);
+        Assert.All(confirmed.Nodes, n => Assert.Equal(("fixed", "lab-app-b102", "fixed"), (n.State, n.Release!.ExternalId, n.Assessment!.Outcome)));
+        // Valid until the older measurement expires (24 h policy), with both measurements as its inputs.
+        Assert.Equal(confirmed.Nodes.Single(n => n.ExternalId == "a1").ValidUntil, confirmed.ValidUntil);
+        Assert.Equal(2, confirmed.InputObservationIds.Length);
+        Assert.Equal("installation-aggregation-v1", confirmed.Algorithm);
+    }
+
+    [Fact]
+    public async Task A_vulnerable_node_makes_the_installation_affected_while_every_other_gap_stays_listed()
+    {
+        // T-EV-05
+        var lab = await LabAsync();
+        await AffectedB101Async(lab);
+        await SendAsync(lab, Measurement("b2", "m-1", TimeSpan.FromMinutes(10)));
+        await ConfirmScopeAsync(lab, "a1");
+        await Expect<Created>(await lab.Admin.PostAsJsonAsync(U($"/api/v1/installations/{lab.Installation}/nodes"), new { externalId = "a3", nodeType = "server" }),
+            HttpStatusCode.Created);
+
+        var exposure = await ExposureAsync(lab.Admin, lab.Installation);
+        var gaps = await Expect<GapList>(await lab.Admin.GetAsync(U($"/api/v1/gaps?vulnerabilityId={Ghsa}")));
+        var again = await ExposureAsync(lab.Admin, lab.Installation);
+
+        Assert.Equal(("affected", "node_affected"), (exposure.State, exposure.Reason));
+        Assert.Equal(("affected", "lab-app-b101"), (exposure.Nodes.Single(n => n.ExternalId == "a1").State,
+            exposure.Nodes.Single(n => n.ExternalId == "a1").Release!.ExternalId));
+        Assert.Equal(
+            [("a2", "runtime_observation_missing"), ("a2", "topology_incomplete"), ("a3", "runtime_observation_missing"), ("a3", "topology_incomplete")],
+            exposure.Gaps.Select(g => (g.NodeExternalId, g.Reason)).OrderBy(g => g.NodeExternalId, StringComparer.Ordinal).ThenBy(g => g.Reason, StringComparer.Ordinal));
+        // The same gap keeps its id, and the tenant-wide list carries exactly the installation's gaps.
+        Assert.Equal(exposure.Gaps.Select(g => g.Id).Order(), again.Gaps.Select(g => g.Id).Order());
+        Assert.Equal((1, false), (gaps.Installations, gaps.Truncated));
+        Assert.Equal(exposure.Gaps.Select(g => g.Id).Order(), gaps.Items.Select(g => g.Id).Order());
+        Assert.All(gaps.Items, g => Assert.Equal("lab-cust-a-prod", g.InstallationExternalId));
+    }
+
+    [Fact]
+    public async Task A_node_without_an_approved_assessment_leaves_an_assessment_gap_naming_its_release()
+    {
+        var lab = await LabAsync();
+        await SendAsync(lab, Measurement("a1", "m-a1", TimeSpan.FromMinutes(10)));
+        await SendAsync(lab, Measurement("a1", "m-a2", TimeSpan.FromMinutes(10), node: "a2"));
+        await ConfirmScopeAsync(lab, "a1", "a2");
+        await AffectedB101Async(lab); // makes the GHSA known; b102 itself is not assessed
+
+        var exposure = await ExposureAsync(lab.Admin, lab.Installation);
+
+        Assert.Equal(("unknown", "node_unknown"), (exposure.State, exposure.Reason));
+        Assert.Equal(2, exposure.Gaps.Length);
+        Assert.All(exposure.Gaps, g => Assert.Equal(("assessment_missing", "approve_assessment", "lab-app-b102"), (g.Reason, g.Resolution, g.Release!.ExternalId)));
+    }
+
+    [Fact]
+    public async Task Exposure_needs_a_known_vulnerability_and_stays_within_the_tenant()
+    {
+        var lab = await LabAsync();
+        await AffectedB101Async(lab);
+        var stranger = await factory.UserAsync("stranger");
+        await factory.TenantAsync(stranger);
+        var other = await factory.SessionAsync(stranger);
+
+        var unknown = await lab.Admin.GetAsync(U($"/api/v1/installations/{lab.Installation}/exposure?vulnerabilityId=CVE-2099-0001"));
+        var missing = await lab.Admin.GetAsync(U($"/api/v1/installations/{lab.Installation}/exposure"));
+        var gapsWithout = await lab.Admin.GetAsync(U("/api/v1/gaps"));
+        var cross = await other.GetAsync(U($"/api/v1/installations/{lab.Installation}/exposure?vulnerabilityId={Ghsa}"));
+        var crossGaps = await other.GetAsync(U($"/api/v1/gaps?vulnerabilityId={Ghsa}"));
+
+        Assert.Equal((HttpStatusCode.BadRequest, HttpStatusCode.BadRequest, HttpStatusCode.BadRequest), (unknown.StatusCode, missing.StatusCode, gapsWithout.StatusCode));
+        Assert.Equal(HttpStatusCode.NotFound, cross.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, crossGaps.StatusCode); // the GHSA is not known to the other tenant
     }
 
     private async Task<T> InDbAsync<T>(Func<AftoryDbContext, Task<T>> query)
