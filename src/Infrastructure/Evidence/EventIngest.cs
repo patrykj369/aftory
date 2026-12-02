@@ -30,6 +30,8 @@ public static class IngestDenials
     public const string OutOfScope = "out_of_scope";
 }
 
+public sealed record ObservationView(Observation Observation, ObservationRecognition? Recognition, string? ReleaseExternalId, string? ReleaseVersionLabel);
+
 public sealed record IngestResult(IngestOutcome Outcome, Observation? Observation, string? Denial = null);
 
 /// <summary>
@@ -91,7 +93,23 @@ public sealed class EventIngest(AftoryDbContext db, SourceDirectory directory, E
             Payload = evt.CanonicalPayload,
         };
         db.Observations.Add(observation);
-        var announcement = new { observationId = observation.Id, observation.Kind, observation.NodeId, observation.InstallationId, observation.ObservedAt };
+        ObservationRecognition? recognition = null;
+        if (reasons.Count == 0)
+        {
+            recognition = await RecogniseAsync(observation, evt, now, ct);
+            db.ObservationRecognitions.Add(recognition);
+        }
+
+        var announcement = new
+        {
+            observationId = observation.Id,
+            observation.Kind,
+            observation.NodeId,
+            observation.InstallationId,
+            observation.ObservedAt,
+            releaseId = recognition?.ReleaseId,
+            quality = recognition is null ? null : Persistence.Configurations.SnakeEnumPublic.ToWire(recognition.Quality),
+        };
         if (reasons.Count == 0)
         {
             outbox.Add("evidence.received", source.TenantId, announcement);
@@ -115,6 +133,44 @@ public sealed class EventIngest(AftoryDbContext db, SourceDirectory directory, E
         }
 
         return new IngestResult(IngestOutcome.Stored, observation);
+    }
+
+    /// <summary>
+    /// Release recognition for an accepted observation (FR-042/043). Candidates are the releases of the installation's
+    /// product that share at least one artifact identity with the observation, so a product with many releases is cheap.
+    /// </summary>
+    private async Task<ObservationRecognition> RecogniseAsync(Observation observation, IngestEvent evt, DateTimeOffset now, CancellationToken ct)
+    {
+        List<ReleaseCandidate> candidates = [];
+        if (evt.Artifacts.Count > 0 && observation.InstallationId is { } installationId
+            && evt.Kind is EvidenceKinds.Runtime or EvidenceKinds.OfflineRuntime)
+        {
+            var product = await db.Installations.Where(i => i.Id == installationId).Select(i => i.ProductId).SingleAsync(ct);
+            var mvids = evt.Artifacts.Where(a => a.Mvid is not null).Select(a => a.Mvid).Distinct().ToList();
+            var digests = evt.Artifacts.Where(a => a.Digest is not null).Select(a => a.Digest!).Distinct().ToList();
+            var ids = await (from a in db.ReleaseArtifacts
+                             join r in db.Releases on a.ReleaseId equals r.Id
+                             where r.ProductId == product && ((a.Mvid != null && mvids.Contains(a.Mvid)) || digests.Contains(a.Digest))
+                             select r.Id).Distinct().Take(500).ToListAsync(ct);
+            var releases = await db.Releases.AsNoTracking().Include(r => r.Artifacts).Where(r => ids.Contains(r.Id)).ToListAsync(ct);
+            candidates = [.. releases.Select(r => new ReleaseCandidate(r.Id, r.ExternalId,
+                [.. r.Artifacts.Select(a => new ReleaseArtifactIdentity(a.Name, a.Mvid, a.Digest))]))];
+        }
+
+        var result = ReleaseRecognition.Recognise(evt.Kind, evt.Artifacts, candidates, evt.ClaimedReleaseExternalId);
+        return new ObservationRecognition
+        {
+            Id = Guid.CreateVersion7(),
+            TenantId = observation.TenantId,
+            ObservationId = observation.Id,
+            Algorithm = ReleaseRecognition.Algorithm,
+            Status = result.Status,
+            ReleaseId = result.Release?.ReleaseId,
+            Quality = result.Quality,
+            Reasons = [.. result.Reasons],
+            FlaggedArtifacts = [.. result.FlaggedArtifacts],
+            RecognisedAt = now,
+        };
     }
 
     /// <summary>Quarantine reasons for an event whose source and scope are already fine; empty means accepted.</summary>
@@ -154,8 +210,8 @@ public sealed class EventIngest(AftoryDbContext db, SourceDirectory directory, E
         return reasons;
     }
 
-    /// <summary>Recent observations of one source, newest first (the source page, PSCP-021).</summary>
-    public Task<List<Observation>> RecentAsync(Guid sourceId, string? validation, int limit, CancellationToken ct)
+    /// <summary>Recent observations of one source, newest first, each with its newest recognition (the source page).</summary>
+    public async Task<List<ObservationView>> RecentAsync(Guid sourceId, string? validation, int limit, CancellationToken ct)
     {
         var query = db.Observations.AsNoTracking().Where(o => o.SourceId == sourceId);
         foreach (var v in Enum.GetValues<EvidenceValidation>())
@@ -166,7 +222,19 @@ public sealed class EventIngest(AftoryDbContext db, SourceDirectory directory, E
             }
         }
 
-        return query.OrderByDescending(o => o.ReceivedAt).ThenByDescending(o => o.Id).Take(Math.Clamp(limit, 1, 200)).ToListAsync(ct);
+        var observations = await query.OrderByDescending(o => o.ReceivedAt).ThenByDescending(o => o.Id).Take(Math.Clamp(limit, 1, 200)).ToListAsync(ct);
+        var ids = observations.Select(o => o.Id).ToList();
+        var recognitions = (await db.ObservationRecognitions.AsNoTracking().Where(r => ids.Contains(r.ObservationId)).ToListAsync(ct))
+            .GroupBy(r => r.ObservationId).ToDictionary(g => g.Key, g => g.OrderByDescending(r => r.RecognisedAt).ThenByDescending(r => r.Id).First());
+        var releaseIds = recognitions.Values.Where(r => r.ReleaseId is not null).Select(r => r.ReleaseId!.Value).Distinct().ToList();
+        var releases = await db.Releases.AsNoTracking().Where(r => releaseIds.Contains(r.Id))
+            .Select(r => new { r.Id, r.ExternalId, r.VersionLabel }).ToDictionaryAsync(r => r.Id, ct);
+        return [.. observations.Select(o =>
+        {
+            var recognition = recognitions.GetValueOrDefault(o.Id);
+            var release = recognition?.ReleaseId is { } rid ? releases.GetValueOrDefault(rid) : null;
+            return new ObservationView(o, recognition, release?.ExternalId, release?.VersionLabel);
+        })];
     }
 
     private async Task<IngestResult?> RepeatAsync(Source source, IngestEvent evt, CancellationToken ct)

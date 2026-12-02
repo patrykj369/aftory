@@ -166,10 +166,21 @@ describe('SourceDetail', () => {
       validationReasons: [],
       sourceTrustRevision: 3,
       policyRevision: 0,
+      recognition: {
+        algorithm: 'release-recognition-v1',
+        status: 'recognised',
+        releaseId: 'r1',
+        releaseExternalId: 'lab-app-b103',
+        releaseVersionLabel: '1.4.1',
+        quality: 'review_required',
+        reasons: ['all_artifacts_match', 'disk_changed_since_startup'],
+        flaggedArtifacts: ['LabApp.dll'],
+        recognisedAt: '2026-12-02T10:00:00Z',
+      },
       ...over,
     });
     const quarantined = observation({ id: 'o2', eventId: 'unknown-1', nodeExternalId: 'lab-node-Z', nodeId: null, installationId: null, resolvedVia: null,
-      validation: 'quarantined', validationReasons: ['node_unknown'] });
+      validation: 'quarantined', validationReasons: ['node_unknown'], recognition: null });
     const listObservations = vi.fn().mockImplementation((_t: string, _s: string, v: string | null) =>
       Promise.resolve(v === 'quarantined' ? [quarantined] : [quarantined, observation({})]));
     wrap(<SourceDetail tenant={tenant(['security-manager'])} sourceId="s1" client={detailClient(detail(), { listObservations })} installations={installations} />);
@@ -177,6 +188,9 @@ describe('SourceDetail', () => {
     const section = (await screen.findByRole('heading', { name: 'Received events' })).closest('section') as HTMLElement;
     expect(await within(section).findByText('demo-runtime-001')).toBeTruthy();
     expect(within(section).getByText(/Unknown node/)).toBeTruthy();
+    expect(within(section).getByText('Needs review')).toBeTruthy();
+    expect(within(section).getByText('Release lab-app-b103 (1.4.1)')).toBeTruthy();
+    expect(within(section).getByText('LabApp.dll')).toBeTruthy();
 
     fireEvent.click(within(section).getByRole('button', { name: 'Quarantine' }));
     await waitFor(() => expect(listObservations).toHaveBeenLastCalledWith('t1', 's1', 'quarantined', expect.anything()));

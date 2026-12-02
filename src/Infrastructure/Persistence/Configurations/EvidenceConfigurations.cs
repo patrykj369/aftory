@@ -183,3 +183,34 @@ internal sealed class ObservationConfiguration : IEntityTypeConfiguration<Observ
         });
     }
 }
+
+internal sealed class ObservationRecognitionConfiguration : IEntityTypeConfiguration<ObservationRecognition>
+{
+    public void Configure(EntityTypeBuilder<ObservationRecognition> b)
+    {
+        b.ToTable("observation_recognitions");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).HasColumnName("id");
+        b.Property(x => x.TenantId).HasColumnName("tenant_id");
+        b.Property(x => x.ObservationId).HasColumnName("observation_id");
+        b.Property(x => x.Algorithm).HasColumnName("algorithm").HasMaxLength(64);
+        b.Property(x => x.Status).HasColumnName("status").HasMaxLength(20).HasConversion(SnakeEnum.Converter<RecognitionStatus>());
+        b.Property(x => x.ReleaseId).HasColumnName("release_id");
+        b.Property(x => x.Quality).HasColumnName("quality").HasMaxLength(30).HasConversion(SnakeEnum.Converter<EvidenceQuality>());
+        b.Property(x => x.Reasons).HasColumnName("reasons");
+        b.Property(x => x.FlaggedArtifacts).HasColumnName("flagged_artifacts");
+        b.Property(x => x.RecognisedAt).HasColumnName("recognised_at");
+        b.HasIndex(x => new { x.TenantId, x.ObservationId, x.RecognisedAt });
+        b.HasIndex(x => new { x.TenantId, x.ReleaseId });
+        b.HasOne<Observation>().WithMany().HasForeignKey(x => new { x.TenantId, x.ObservationId })
+            .HasPrincipalKey(o => new { o.TenantId, o.Id }).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Aftory.Domain.Products.Release>().WithMany().HasForeignKey(x => new { x.TenantId, x.ReleaseId })
+            .HasPrincipalKey(r => new { r.TenantId, r.Id }).OnDelete(DeleteBehavior.Restrict);
+        b.ToTable(t =>
+        {
+            t.HasCheckConstraint("ck_observation_recognitions_release", "(status = 'recognised') = (release_id IS NOT NULL)");
+            t.HasCheckConstraint("ck_observation_recognitions_verified",
+                "quality <> 'verified_observation' OR status = 'recognised'");
+        });
+    }
+}

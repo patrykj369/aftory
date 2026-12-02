@@ -49,7 +49,7 @@ Strona źródła (Integracje → źródło) ma sekcję „Odebrane zdarzenia”:
 
 ## Dalsze kroki
 
-- Rozpoznanie wydania z manifestu runtime i jakość dowodu: PSCP-022.
+- Rozpoznanie wydania z manifestu runtime i jakość dowodu: zrobione w PSCP-022, [docs/27](27_RELEASE_RECOGNITION.md).
 - Konflikty, TTL i unieważnianie: PSCP-023. Progi domyślne polityki (24 h, 300 s, 60 min) zaakceptowane przez właściciela 2026-12-02.
 - `GET /evidence/{id}` ze śladem dowodowym: PSCP-025.
 - Ograniczanie prób z nieznanym tokenem (limit przed uwierzytelnieniem): przed pilotem.

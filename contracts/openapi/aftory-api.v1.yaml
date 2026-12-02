@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Aftory API
-  version: 1.0.0-draft.11
+  version: 1.0.0-draft.12
   summary: Versioned HTTP contract of the Aftory platform (PSCP-004).
   description: |
     Contract-first description of the MVP API (docs/06 §3). `x-aftory-status` says whether an
@@ -3213,6 +3213,37 @@ components:
         validationReasons: { type: array, items: { $ref: '#/components/schemas/QuarantineReason' } }
         sourceTrustRevision: { type: integer }
         policyRevision: { type: integer, description: 0 = the documented defaults. }
+        recognition:
+          oneOf:
+            - $ref: '#/components/schemas/Recognition'
+            - type: 'null'
+          description: Newest recognition; null for quarantined events, which are never recognised.
+
+    Recognition:
+      type: object
+      description: |
+        Which registered release the observation shows running and what it is worth as evidence (FR-042/043, PSCP-022,
+        docs/27). A release matches only when every artifact of it is loaded with its identity: the MVID for .NET
+        assemblies, the SHA-256 otherwise. The version label and claimedReleaseExternalId never decide. Only
+        verified_observation can later confirm a fix.
+      required: [algorithm, status, quality, reasons, flaggedArtifacts, recognisedAt]
+      properties:
+        algorithm: { type: string, examples: [release-recognition-v1] }
+        status: { enum: [recognised, unknown, ambiguous, not_applicable] }
+        releaseId: { type: [string, 'null'], format: uuid }
+        releaseExternalId: { type: [string, 'null'] }
+        releaseVersionLabel: { type: [string, 'null'], description: Informational only. }
+        quality: { $ref: '#/components/schemas/EvidenceQuality' }
+        reasons:
+          type: array
+          items:
+            enum: [all_artifacts_match, no_release_matches, several_releases_match, disk_changed_since_startup, digest_differs_from_release,
+              digest_unreadable, claimed_release_differs, offline_not_authorised, kind_cannot_confirm_runtime]
+        flaggedArtifacts: { type: array, items: { type: string }, description: Artifact names behind review reasons. }
+        recognisedAt: { type: string, format: date-time }
+
+    EvidenceQuality:
+      enum: [verified_observation, review_required, unverified, not_evidence]
 
     Evidence:
       type: object
