@@ -12,6 +12,7 @@ import { InstallationImport } from './pages/InstallationImport';
 import { Installations } from './pages/Installations';
 import { Members } from './pages/Members';
 import { Overview } from './pages/Overview';
+import { Planner } from './pages/Planner';
 import { ProductDetail } from './pages/ProductDetail';
 import { Products } from './pages/Products';
 import { ReleaseDetail } from './pages/ReleaseDetail';
@@ -62,6 +63,7 @@ export function App() {
     page = <InstallationDetail key={`${tenant.tenantId}:${installationId}`} tenant={tenant} installationId={installationId} />;
   else if (path === '/vulnerabilities') page = <Vulnerabilities key={tenant.tenantId} tenant={tenant} />;
   else if (evidenceId) page = <Evidence key={`${tenant.tenantId}:${evidenceId}`} tenant={tenant} evidenceId={evidenceId} />;
+  else if (path === '/planner') page = <Planner key={tenant.tenantId} tenant={tenant} />;
   else if (path === '/campaigns') page = <Campaigns key={tenant.tenantId} tenant={tenant} />;
   else if (campaignId) page = <CampaignDetail key={`${tenant.tenantId}:${campaignId}`} tenant={tenant} campaignId={campaignId} />;
   else if (path === '/integrations' && canSeeSources) page = <Sources key={tenant.tenantId} tenant={tenant} />;

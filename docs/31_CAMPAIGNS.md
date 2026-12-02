@@ -58,3 +58,4 @@ Instalacja produktu, która nie jest wycofana i nie ma decyzji w kampanii (ani d
 - Stany są liczone przy odczycie dla najwyżej 2000 instalacji w zakresie. Migawki do raportu i zamknięcia przychodzą w PSCP-034/035.
 - Zamknięcie, wyjątki, komunikacja i ponowne otwarcie: PSCP-034. Plan weryfikacji i zadania z planu: PSCP-031–033. Raport: PSCP-035.
 - Lista kampanii pokazuje 500 najnowszych.
+- Katalog działań i pokrycie luk kampanii: zrobione w PSCP-031, [docs/32](32_ACTION_CATALOG.md).

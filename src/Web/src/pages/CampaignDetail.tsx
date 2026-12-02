@@ -186,6 +186,9 @@ export function CampaignDetail({ tenant, campaignId, client = defaultClient }: {
           <Link href={`/vulnerabilities?vulnerabilityId=${encodeURIComponent(c.vulnerabilityId)}`} className="exposure__all">
             {t('campaign.impact')}
           </Link>
+          <Link href={`/planner?campaignId=${c.id}`} className="exposure__all campaign-plan-link">
+            {t('campaign.planCoverage')}
+          </Link>
         </div>
         <p>
           {t('campaign.inScopeLead')

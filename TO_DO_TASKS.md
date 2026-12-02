@@ -22,7 +22,6 @@ Status: proponowany backlog v0.7. Zadania niżej są otwarte; ukończone przenie
 
 | ID | P | Zadanie | Zależności | AC / wymagania |
 |---|---|---|---|---|
-| PSCP-030 | P0 | Kampania i zakres, target release, zadania | 015,024 | FR-060/061; nowe instalacje sygnalizowane |
 | PSCP-031 | P0 | Katalog akcji i ograniczeń, edycja kosztów | 024,030 | FR-051; walidacja akcji i scope |
 | PSCP-032 | P0 | Solver dokładny/heurystyczny i wyjaśnienie | 031 | FR-052/053; T-PL-01–03, porównanie z brute-force |
 | PSCP-033 | P0 | UI planera, snapshot i zatwierdzanie zadań | 032,030 | FR-054/055; T-PL-04, brak duplikacji |
