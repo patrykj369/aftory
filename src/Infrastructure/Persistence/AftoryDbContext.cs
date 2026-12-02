@@ -65,6 +65,7 @@ public sealed class AftoryDbContext(DbContextOptions<AftoryDbContext> options, I
     public DbSet<EvidencePolicy> EvidencePolicies => Set<EvidencePolicy>();
     public DbSet<Observation> Observations => Set<Observation>();
     public DbSet<ObservationRecognition> ObservationRecognitions => Set<ObservationRecognition>();
+    public DbSet<NodeEvaluation> NodeEvaluations => Set<NodeEvaluation>();
 
     /// <summary>
     /// ASP.NET Core data-protection keys (they encrypt session cookies). Kept in the database so

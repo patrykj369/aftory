@@ -71,6 +71,7 @@ Prefix `/api/v1`. Sesja użytkownika ustala organizację przez zweryfikowane cz�
 | GET /evidence-policy; PUT /evidence-policy | Polityka dowodów jako rewizje |
 | POST /ingest/events | Ingest zdarzeń runtime/deployment/change: walidacja schematem, idempotencja, kwarantanna, limity (PSCP-021) |
 | GET /sources/{id}/observations | Ostatnie zdarzenia źródła z wynikiem walidacji |
+| GET /nodes/{id}/evidence-state; GET /installations/{id}/node-evidence | Stan dowodu węzła liczony przy odczycie, historia ocen, stan podatności na węźle (PSCP-023) |
 | GET /evidence/{id}; GET /evaluations/{id} | Ślad dowodowy i uzasadnienie |
 | POST /campaigns; GET /campaigns/{id} | Kampania |
 | POST /campaigns/{id}/plans | Obliczenie planu (job) |

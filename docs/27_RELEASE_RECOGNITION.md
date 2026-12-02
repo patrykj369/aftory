@@ -50,6 +50,6 @@ W sekcji „Odebrane zdarzenia” na stronie źródła każde przyjęte zdarzeni
 
 ## Dalsze kroki
 
-- Silnik węzła, konflikty, TTL i unieważnianie przez `change`: PSCP-023.
+- Silnik węzła, konflikty, TTL i unieważnianie przez `change`: zrobione w PSCP-023, [docs/28](28_NODE_ENGINE.md).
 - `GET /evidence/{id}` ze śladem dowodowym: PSCP-025.
 - Autoryzowane pochodzenie raportów offline (podpisy, rejestracja kluczy): P1.

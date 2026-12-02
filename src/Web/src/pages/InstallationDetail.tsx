@@ -9,6 +9,8 @@ import {
   type HistoryEvent,
   type Installation,
   type InstalledNode,
+  type NodeEvidence,
+  type NodeEvidenceState,
   type NodeType,
   type TopologyObservation,
   type TopologySource,
@@ -23,6 +25,7 @@ type Api = Pick<
   typeof baseApi,
   | 'getInstallation'
   | 'listNodes'
+  | 'listNodeEvidence'
   | 'listTopology'
   | 'installationHistory'
   | 'createNode'
@@ -55,6 +58,7 @@ export function InstallationDetail({
   const editable = canEditRegistry(tenant);
   const [installation, setInstallation] = useState<Load<Installation>>({ kind: 'loading' });
   const [nodes, setNodes] = useState<InstalledNode[] | null>(null);
+  const [evidence, setEvidence] = useState<Map<string, NodeEvidence> | null>(null);
   const [observations, setObservations] = useState<TopologyObservation[] | null>(null);
   const [history, setHistory] = useState<HistoryEvent[] | null>(null);
   const [version, setVersion] = useState(0);
@@ -69,6 +73,10 @@ export function InstallationDetail({
     );
     client.listNodes(tenant.tenantId, installationId, null, signal).then(
       (p) => setNodes(p.items),
+      () => undefined,
+    );
+    client.listNodeEvidence(tenant.tenantId, installationId, signal).then(
+      (items) => setEvidence(new Map(items.map((e) => [e.nodeId, e]))),
       () => undefined,
     );
     client.listTopology(tenant.tenantId, installationId, signal).then(setObservations, () => undefined);
@@ -203,7 +211,7 @@ export function InstallationDetail({
         </div>
         {nodes !== null && nodes.length === 0 && <p className="hint">{t('base.noNodes')}</p>}
         {nodes !== null && nodes.length > 0 && (
-          <NodeTable nodes={nodes} editable={editable && !decommissioned} tenant={tenant} client={client} onChanged={reload} />
+          <NodeTable nodes={nodes} evidence={evidence} editable={editable && !decommissioned} tenant={tenant} client={client} onChanged={reload} />
         )}
         {editable && !decommissioned && <AddNode tenant={tenant} installationId={i.id} client={client} onDone={reload} />}
       </section>
@@ -218,14 +226,54 @@ export function InstallationDetail({
   );
 }
 
+const evidenceTag: Record<NodeEvidenceState, string> = {
+  verified_observation: 'tag tag--strong',
+  review_required: 'tag tag--review',
+  invalidated: 'tag tag--review',
+  conflict: 'tag tag--review',
+  unverified: 'tag',
+  stale: 'tag',
+  missing: 'tag',
+  decommissioned: 'tag',
+};
+
+/** What the evidence says runs on one node (FR-044–046): state, release, validity and the reasons in words. */
+function NodeEvidenceCell({ evidence }: { evidence: NodeEvidence | undefined }) {
+  const { t, formatDateTime } = useI18n();
+  if (!evidence) return <span className="hint">—</span>;
+  const reasons = evidence.reasons.filter((r) => r !== 'current_verified_observation');
+  return (
+    <div className="node-evidence">
+      <span className={evidenceTag[evidence.state]}>{t(`nodeEvidence.state.${evidence.state}` as MessageKey)}</span>
+      {evidence.release && (
+        <span className="observation__sub mono">
+          {evidence.release.externalId} · {evidence.release.versionLabel}
+        </span>
+      )}
+      {evidence.validUntil && evidence.state === 'verified_observation' && (
+        <span className="observation__sub">{t('nodeEvidence.validUntil').replace('{time}', formatDateTime(new Date(evidence.validUntil)))}</span>
+      )}
+      {reasons.length > 0 && (
+        <ul className="observation__reasons">
+          {reasons.map((r) => (
+            <li key={r}>{t(`nodeEvidence.reason.${r}` as MessageKey)}</li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 function NodeTable({
   nodes,
+  evidence,
   editable,
   tenant,
   client,
   onChanged,
 }: {
   nodes: InstalledNode[];
+  evidence: Map<string, NodeEvidence> | null;
   editable: boolean;
   tenant: Membership;
   client: Api;
@@ -243,6 +291,7 @@ function NodeTable({
               <th scope="col">{t('base.nodeType')}</th>
               <th scope="col">{t('base.role')}</th>
               <th scope="col">{t('products.status')}</th>
+              <th scope="col">{t('nodeEvidence.column')}</th>
               {editable && (
                 <th scope="col">
                   <span className="visually-hidden">{t('base.actions')}</span>
@@ -260,6 +309,9 @@ function NodeTable({
                 <td data-label={t('base.role')}>{n.role ?? '—'}</td>
                 <td data-label={t('products.status')}>
                   <UnitStatusBadge status={n.status} />
+                </td>
+                <td data-label={t('nodeEvidence.column')}>
+                  <NodeEvidenceCell evidence={evidence?.get(n.id)} />
                 </td>
                 {editable && (
                   <td className="cell-actions">

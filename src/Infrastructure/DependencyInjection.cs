@@ -64,6 +64,13 @@ public static class DependencyInjection
         services.AddScoped<Evidence.SourceDirectory>();
         services.AddScoped<Evidence.EvidencePolicies>();
         services.AddScoped<Evidence.EventIngest>();
+        services.AddScoped<Evidence.NodeEvaluator>();
+        foreach (var type in new[] { "evidence.received", "source.trust_changed", "installation.scope_changed", "policy.changed" })
+        {
+            services.AddScoped<IOutboxHandler>(sp => new Evidence.ReevaluateNodes(
+                sp.GetRequiredService<AftoryDbContext>(), sp.GetRequiredService<Evidence.NodeEvaluator>(), type));
+        }
+
         services.AddSingleton<Evidence.IngestEventValidator>();
         services.AddScoped<RawDocumentStore>();
         services.AddSingleton<JobRunner>();

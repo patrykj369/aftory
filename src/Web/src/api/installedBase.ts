@@ -235,3 +235,41 @@ export async function downloadTemplate(tenantId: string, file: ImportFile) {
   a.click();
   URL.revokeObjectURL(url);
 }
+
+// Node evidence state (PSCP-023): what the evidence says runs on each node right now, recomputed on every read.
+export type NodeEvidenceState =
+  | 'verified_observation'
+  | 'review_required'
+  | 'unverified'
+  | 'stale'
+  | 'conflict'
+  | 'invalidated'
+  | 'missing'
+  | 'decommissioned';
+export type NodeEvidenceReason =
+  | 'current_verified_observation'
+  | 'file_changed_under_process'
+  | 'release_not_recognised'
+  | 'observation_expired'
+  | 'contradicting_observations'
+  | 'change_after_observation'
+  | 'order_ambiguous'
+  | 'no_runtime_observation'
+  | 'untrusted_observations_ignored'
+  | 'node_decommissioned';
+
+export interface NodeEvidence {
+  nodeId: string;
+  installationId: string;
+  state: NodeEvidenceState;
+  release: { id: string; externalId: string; versionLabel: string } | null;
+  validUntil: string | null;
+  reasons: NodeEvidenceReason[];
+  inputObservationIds: string[];
+  algorithm: string;
+  policyRevision: number;
+  evaluatedAt: string;
+}
+
+export const listNodeEvidence = (tenantId: string, installationId: string, signal?: AbortSignal) =>
+  api<{ items: NodeEvidence[] }>(`/installations/${enc(installationId)}/node-evidence`, { tenantId, signal }).then((r) => r.items);
