@@ -1,0 +1,125 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+
+using Aftory.Domain.Findings;
+using Aftory.Domain.Products;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace Aftory.Infrastructure.Persistence.Configurations;
+
+internal sealed class VulnerabilityConfiguration : IEntityTypeConfiguration<Vulnerability>
+{
+    public void Configure(EntityTypeBuilder<Vulnerability> b)
+    {
+        b.ToTable("vulnerabilities");
+        b.HasKey(x => x.Id);
+        b.HasAlternateKey(x => new { x.TenantId, x.Id });
+        b.Property(x => x.Id).HasColumnName("id");
+        b.Property(x => x.TenantId).HasColumnName("tenant_id");
+        b.Property(x => x.Identifier).HasColumnName("identifier").HasMaxLength(100);
+        b.Property(x => x.Namespace).HasColumnName("namespace").HasMaxLength(50);
+        b.Property(x => x.FirstSeenAt).HasColumnName("first_seen_at");
+        b.HasIndex(x => new { x.TenantId, x.Identifier }).IsUnique();
+    }
+}
+
+internal sealed class FindingImportConfiguration : IEntityTypeConfiguration<FindingImport>
+{
+    public void Configure(EntityTypeBuilder<FindingImport> b)
+    {
+        b.ToTable("finding_imports");
+        b.HasKey(x => x.Id);
+        b.HasAlternateKey(x => new { x.TenantId, x.Id });
+        b.Property(x => x.Id).HasColumnName("id");
+        b.Property(x => x.TenantId).HasColumnName("tenant_id");
+        b.Property(x => x.ReleaseId).HasColumnName("release_id");
+        b.Property(x => x.SourceImportId).HasColumnName("source_import_id").HasMaxLength(128);
+        b.Property(x => x.DocumentSha256).HasColumnName("document_sha256").HasMaxLength(64);
+        b.Property(x => x.Size).HasColumnName("size");
+        b.Property(x => x.Status).HasColumnName("status").HasMaxLength(20).HasConversion(SnakeEnum.Converter<FindingImportStatus>());
+        b.Property(x => x.ScannerName).HasColumnName("scanner_name").HasMaxLength(100);
+        b.Property(x => x.ScannerVersion).HasColumnName("scanner_version").HasMaxLength(50);
+        b.Property(x => x.ScannerDatabase).HasColumnName("scanner_database").HasMaxLength(100);
+        b.Property(x => x.ScannedAt).HasColumnName("scanned_at");
+        b.Property(x => x.SbomRevisionId).HasColumnName("sbom_revision_id");
+        b.Property(x => x.Counts).HasColumnName("counts").HasColumnType("jsonb");
+        b.Property(x => x.Errors).HasColumnName("errors").HasColumnType("jsonb");
+        b.Property(x => x.JobId).HasColumnName("job_id");
+        b.Property(x => x.CreatedAt).HasColumnName("created_at");
+        b.Property(x => x.CreatedBy).HasColumnName("created_by");
+        b.Property(x => x.CompletedAt).HasColumnName("completed_at");
+        // The producer's import id is the idempotency key of an upload (FR-030).
+        b.HasIndex(x => new { x.TenantId, x.ReleaseId, x.SourceImportId }).IsUnique();
+        b.HasIndex(x => new { x.TenantId, x.ReleaseId, x.CreatedAt });
+        b.HasIndex(x => x.JobId).IsUnique();
+        b.HasOne<Release>().WithMany().HasForeignKey(x => new { x.TenantId, x.ReleaseId })
+            .HasPrincipalKey(r => new { r.TenantId, r.Id }).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<SbomRevision>().WithMany().HasForeignKey(x => new { x.TenantId, x.SbomRevisionId })
+            .HasPrincipalKey(r => new { r.TenantId, r.Id }).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Domain.Platform.Job>().WithMany().HasForeignKey(x => x.JobId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class FindingConfiguration : IEntityTypeConfiguration<Finding>
+{
+    public void Configure(EntityTypeBuilder<Finding> b)
+    {
+        b.ToTable("findings");
+        b.HasKey(x => x.Id);
+        b.HasAlternateKey(x => new { x.TenantId, x.Id });
+        b.Property(x => x.Id).HasColumnName("id");
+        b.Property(x => x.TenantId).HasColumnName("tenant_id");
+        b.Property(x => x.ReleaseId).HasColumnName("release_id");
+        b.Property(x => x.VulnerabilityId).HasColumnName("vulnerability_id");
+        b.Property(x => x.Scanner).HasColumnName("scanner").HasMaxLength(100);
+        b.Property(x => x.ComponentKey).HasColumnName("component_key").HasMaxLength(500);
+        b.Property(x => x.ComponentName).HasColumnName("component_name").HasMaxLength(300);
+        b.Property(x => x.ComponentVersion).HasColumnName("component_version").HasMaxLength(100);
+        b.Property(x => x.ComponentPurl).HasColumnName("component_purl").HasMaxLength(500);
+        // Stored as its rank so lists sort by urgency in the database; the wire name comes from the enum.
+        b.Property(x => x.Severity).HasColumnName("severity_rank").HasConversion<short>();
+        b.Property(x => x.Aliases).HasColumnName("aliases");
+        b.Property(x => x.AdvisoryUrl).HasColumnName("advisory_url").HasMaxLength(500);
+        b.Property(x => x.SourceFindingId).HasColumnName("source_finding_id").HasMaxLength(200);
+        b.Property(x => x.FirstSeenAt).HasColumnName("first_seen_at");
+        b.Property(x => x.LastSeenAt).HasColumnName("last_seen_at");
+        b.Property(x => x.FirstImportId).HasColumnName("first_import_id");
+        b.Property(x => x.LastImportId).HasColumnName("last_import_id");
+        b.Property(x => x.NotReportedSince).HasColumnName("not_reported_since");
+        b.Property(x => x.NotReportedImportId).HasColumnName("not_reported_import_id");
+        b.HasIndex(x => new { x.TenantId, x.ReleaseId, x.VulnerabilityId, x.Scanner, x.ComponentKey }).IsUnique();
+        b.HasIndex(x => new { x.TenantId, x.ReleaseId, x.Severity });
+        b.HasIndex(x => new { x.TenantId, x.VulnerabilityId });
+        b.HasOne<Release>().WithMany().HasForeignKey(x => new { x.TenantId, x.ReleaseId })
+            .HasPrincipalKey(r => new { r.TenantId, r.Id }).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Vulnerability>().WithMany().HasForeignKey(x => new { x.TenantId, x.VulnerabilityId })
+            .HasPrincipalKey(v => new { v.TenantId, v.Id }).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<FindingImport>().WithMany().HasForeignKey(x => new { x.TenantId, x.FirstImportId })
+            .HasPrincipalKey(i => new { i.TenantId, i.Id }).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<FindingImport>().WithMany().HasForeignKey(x => new { x.TenantId, x.LastImportId })
+            .HasPrincipalKey(i => new { i.TenantId, i.Id }).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<FindingImport>().WithMany().HasForeignKey(x => new { x.TenantId, x.NotReportedImportId })
+            .HasPrincipalKey(i => new { i.TenantId, i.Id }).OnDelete(DeleteBehavior.Restrict);
+        b.ToTable(t => t.HasCheckConstraint("ck_findings_severity", "severity_rank BETWEEN 1 AND 6"));
+    }
+}
+
+internal sealed class FindingObservationConfiguration : IEntityTypeConfiguration<FindingObservation>
+{
+    public void Configure(EntityTypeBuilder<FindingObservation> b)
+    {
+        b.ToTable("finding_observations");
+        b.HasKey(x => new { x.TenantId, x.FindingId, x.ImportId });
+        b.Property(x => x.TenantId).HasColumnName("tenant_id");
+        b.Property(x => x.FindingId).HasColumnName("finding_id");
+        b.Property(x => x.ImportId).HasColumnName("import_id");
+        b.Property(x => x.Position).HasColumnName("position");
+        b.Property(x => x.Severity).HasColumnName("severity_rank").HasConversion<short>();
+        b.Property(x => x.ScannedAt).HasColumnName("scanned_at");
+        b.HasIndex(x => new { x.TenantId, x.ImportId });
+        b.HasOne<Finding>().WithMany().HasForeignKey(x => new { x.TenantId, x.FindingId })
+            .HasPrincipalKey(f => new { f.TenantId, f.Id }).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<FindingImport>().WithMany().HasForeignKey(x => new { x.TenantId, x.ImportId })
+            .HasPrincipalKey(i => new { i.TenantId, i.Id }).OnDelete(DeleteBehavior.Restrict);
+    }
+}

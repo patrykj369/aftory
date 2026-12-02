@@ -6,6 +6,7 @@ import * as productsApi from '../api/products';
 import type { Product, Release } from '../api/products';
 import { useI18n } from '../i18n/I18nProvider';
 import { Link } from '../router';
+import { FindingsPanel, type FindingsClient } from '../components/FindingsPanel';
 import { SbomPanel, type SbomClient } from '../components/SbomPanel';
 import { canEditRegistry } from './Products';
 
@@ -19,11 +20,13 @@ export function ReleaseDetail({
   releaseId,
   client = productsApi,
   sbomClient,
+  findingsClient,
 }: {
   tenant: Membership;
   releaseId: string;
   client?: Api;
   sbomClient?: SbomClient;
+  findingsClient?: FindingsClient;
 }) {
   const { t, formatDateTime } = useI18n();
   const [state, setState] = useState<State>({ kind: 'loading' });
@@ -137,6 +140,7 @@ export function ReleaseDetail({
         </div>
       </section>
       <SbomPanel tenant={tenant} releaseId={r.id} canImport={canEditRegistry(tenant)} client={sbomClient} />
+      <FindingsPanel tenant={tenant} releaseId={r.id} canImport={canEditRegistry(tenant)} client={findingsClient} />
     </>
   );
 }

@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Aftory API
-  version: 1.0.0-draft.7
+  version: 1.0.0-draft.8
   summary: Versioned HTTP contract of the Aftory platform (PSCP-004).
   description: |
     Contract-first description of the MVP API (docs/06 §3). `x-aftory-status` says whether an
@@ -1246,19 +1246,156 @@ paths:
               schema: { $ref: '#/components/schemas/Node' }
         default: { $ref: '#/components/responses/Problem' }
 
-  /findings/imports:
+  /releases/{releaseId}/finding-imports:
+    parameters:
+      - $ref: '#/components/parameters/ReleaseId'
     post:
       tags: [Findings and assessments]
       operationId: importFindings
-      x-aftory-status: planned
+      summary: >-
+        Import a scanner report (findings import v1) for the release (FR-030). The report is stored as sent and validated
+        in the worker against contracts/schemas/findings-import.v1.schema.json. importId is the idempotency key per release:
+        the same id with the same bytes returns the earlier import (200), with other bytes 409. A finding is never an
+        assessment, and a finding missing from a newer scan is only flagged for review.
+      x-aftory-status: implemented
       x-aftory-task: PSCP-014
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
       requestBody:
         required: true
         content:
           application/json:
             schema: { $ref: '../schemas/findings-import.v1.schema.json' }
       responses:
-        '202': { $ref: '#/components/responses/JobAccepted' }
+        '202':
+          description: Stored and queued for validation
+          headers:
+            Location: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FindingImport' }
+        '200':
+          description: The same importId with identical content was sent before; that import is returned
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FindingImport' }
+        '400':
+          description: Not JSON, wrong schemaVersion, missing ids or a report for another release; nothing stored
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '409':
+          description: importId already used for this release with different content
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '413':
+          description: Document over the size limit
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '415':
+          description: Only application/json is accepted
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+    get:
+      tags: [Findings and assessments]
+      operationId: listFindingImports
+      summary: The 50 most recent scanner reports with their outcome; rejections keep their reasons.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-014
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Imports, newest first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/FindingImport' } }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /finding-imports/{importId}:
+    parameters:
+      - name: importId
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/Id' }
+    get:
+      tags: [Findings and assessments]
+      operationId: getFindingImport
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-014
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: The import with its outcome
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FindingImport' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /finding-imports/{importId}/document:
+    parameters:
+      - name: importId
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/Id' }
+    get:
+      tags: [Findings and assessments]
+      operationId: downloadFindingImport
+      summary: The original report, byte for byte, after re-checking its SHA-256. Every download is audited.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-014
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: The stored report
+          content:
+            application/json:
+              schema: { type: object }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /releases/{releaseId}/findings:
+    parameters:
+      - $ref: '#/components/parameters/ReleaseId'
+    get:
+      tags: [Findings and assessments]
+      operationId: listFindings
+      summary: >-
+        Findings of the release: reported ones first, then by severity, vulnerability and component. The summary counts
+        reported findings per severity and, separately, findings a newer scan no longer lists. q matches the vulnerability
+        id, component name or package URL. inCurrentSbom is null when the release has no SBOM.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-014
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - $ref: '#/components/parameters/Cursor'
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 500, default: 100 }
+        - name: severity
+          in: query
+          schema: { $ref: '#/components/schemas/Severity' }
+        - name: state
+          in: query
+          schema: { type: string, enum: [reported, not_reported] }
+        - name: q
+          in: query
+          schema: { type: string, maxLength: 200 }
+      responses:
+        '200':
+          description: Page of findings with a summary of the whole release
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FindingPage' }
         default: { $ref: '#/components/responses/Problem' }
 
   /releases/{releaseId}/assessments/{vulnerabilityId}:
@@ -1885,6 +2022,100 @@ components:
             properties:
               path: { type: string }
               message: { type: string }
+
+    Severity:
+      type: string
+      enum: [critical, high, medium, low, unknown, none]
+
+    FindingImport:
+      type: object
+      required: [id, releaseId, sourceImportId, status, documentSha256, size, errors, createdAt, jobId, jobState]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        releaseId: { $ref: '#/components/schemas/Id' }
+        sourceImportId: { $ref: '../schemas/common.v1.schema.json#/$defs/externalId' }
+        status: { type: string, enum: [queued, accepted, rejected] }
+        documentSha256: { $ref: '../schemas/common.v1.schema.json#/$defs/sha256' }
+        size: { type: integer, minimum: 0 }
+        scanner:
+          type: [object, 'null']
+          required: [name]
+          properties:
+            name: { type: string }
+            version: { type: [string, 'null'] }
+            database: { type: [string, 'null'] }
+        scannedAt: { type: [string, 'null'], format: date-time }
+        sbomRevisionId: { type: [string, 'null'], format: uuid }
+        counts:
+          description: Set once accepted. noLongerReported counts findings this scan newly flagged as missing.
+          type: [object, 'null']
+          required: [reported, new, seenAgain, noLongerReported]
+          properties:
+            reported: { type: integer, minimum: 0 }
+            new: { type: integer, minimum: 0 }
+            seenAgain: { type: integer, minimum: 0 }
+            noLongerReported: { type: integer, minimum: 0 }
+        errors:
+          type: array
+          maxItems: 50
+          items:
+            type: object
+            required: [path, message]
+            properties:
+              path: { type: string }
+              message: { type: string }
+        createdAt: { type: string, format: date-time }
+        completedAt: { type: [string, 'null'], format: date-time }
+        jobId: { $ref: '#/components/schemas/Id' }
+        jobState: { type: string, enum: [queued, running, succeeded, failed, dead_lettered] }
+        jobError: { type: [string, 'null'] }
+
+    Finding:
+      description: >-
+        What one scanner reports about one vulnerability in one component of a release. Not an assessment: it never says
+        affected or not affected. notReportedSince is set when a newer scan by the same scanner no longer lists it; that
+        is a reason to review, never evidence of a fix (T-SCA-02).
+      type: object
+      required: [id, vulnerabilityId, aliases, severity, scanner, component, firstSeenAt, lastSeenAt, observations]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        vulnerabilityId: { type: string }
+        aliases: { type: array, items: { type: string } }
+        severity: { $ref: '#/components/schemas/Severity' }
+        scanner: { type: string }
+        component:
+          type: object
+          required: [name, version]
+          properties:
+            name: { type: string }
+            version: { type: string }
+            purl: { type: [string, 'null'] }
+        advisoryUrl: { type: [string, 'null'] }
+        sourceFindingId: { type: [string, 'null'] }
+        firstSeenAt: { type: string, format: date-time }
+        lastSeenAt: { type: string, format: date-time }
+        notReportedSince: { type: [string, 'null'], format: date-time }
+        observations: { type: integer, minimum: 1 }
+        inCurrentSbom: { type: [boolean, 'null'] }
+
+    FindingPage:
+      type: object
+      required: [items, summary, page]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/Finding' } }
+        summary:
+          type: object
+          required: [total, critical, high, medium, low, unknown, none, notReported]
+          properties:
+            total: { type: integer, minimum: 0 }
+            critical: { type: integer, minimum: 0 }
+            high: { type: integer, minimum: 0 }
+            medium: { type: integer, minimum: 0 }
+            low: { type: integer, minimum: 0 }
+            unknown: { type: integer, minimum: 0 }
+            none: { type: integer, minimum: 0 }
+            notReported: { type: integer, minimum: 0 }
+        page: { $ref: '#/components/schemas/PageInfo' }
 
     SbomRevision:
       type: object

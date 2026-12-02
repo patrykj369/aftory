@@ -137,7 +137,7 @@ test('OpenAPI covers every route listed in docs/06 §3', async () => {
     'get /products', 'post /products', 'post /products/{productId}/releases', 'post /releases/{releaseId}/sbom-imports',
     'post /installation-imports', 'post /installation-imports/{importId}/commit', 'get /installations/{installationId}',
     'get /installations/{installationId}/nodes', 'post /installations/{installationId}/topology-observations',
-    'post /findings/imports', 'put /releases/{releaseId}/assessments/{vulnerabilityId}', 'post /assessments/{assessmentId}/approve',
+    'post /releases/{releaseId}/finding-imports', 'put /releases/{releaseId}/assessments/{vulnerabilityId}', 'post /assessments/{assessmentId}/approve',
     'get /exposures', 'post /ingest/events', 'get /evidence/{evidenceId}', 'get /evaluations/{evaluationId}',
     'post /campaigns', 'get /campaigns/{campaignId}', 'post /campaigns/{campaignId}/plans', 'post /plans/{planId}/approve',
     'post /campaigns/{campaignId}/communications', 'post /campaigns/{campaignId}/exceptions', 'post /campaigns/{campaignId}/close',

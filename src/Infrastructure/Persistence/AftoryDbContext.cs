@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
 using System.Linq.Expressions;
+using Aftory.Domain.Findings;
 using Aftory.Domain.Identity;
 using Aftory.Domain.InstalledBase;
 using Aftory.Domain.Platform;
@@ -50,6 +51,11 @@ public sealed class AftoryDbContext(DbContextOptions<AftoryDbContext> options, I
     public DbSet<TopologyObservationNode> TopologyObservationNodes => Set<TopologyObservationNode>();
     public DbSet<InstalledBaseEvent> InstalledBaseEvents => Set<InstalledBaseEvent>();
     public DbSet<InstallationImport> InstallationImports => Set<InstallationImport>();
+
+    public DbSet<Vulnerability> Vulnerabilities => Set<Vulnerability>();
+    public DbSet<FindingImport> FindingImports => Set<FindingImport>();
+    public DbSet<Finding> Findings => Set<Finding>();
+    public DbSet<FindingObservation> FindingObservations => Set<FindingObservation>();
 
     /// <summary>
     /// ASP.NET Core data-protection keys (they encrypt session cookies). Kept in the database so

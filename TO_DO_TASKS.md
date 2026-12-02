@@ -12,8 +12,7 @@ Status: proponowany backlog v0.7. Zadania niżej są otwarte; ukończone przenie
 
 | ID | P | Zadanie | Zależności | AC / wymagania |
 |---|---|---|---|---|
-| PSCP-013 | P0 | CSV preview/commit oraz mapowanie zewnętrzne (2026-12-01: w PR, decyzje w docs/22) | 012,006 | FR-023; T-REG-03 |
-| PSCP-014 | P0 | Finding registry i import plikowy | 011,006 | FR-030; T-SCA-01, idempotencja |
+| PSCP-014 | P0 | Finding registry i import plikowy (2026-12-01: w PR, decyzje w docs/23) | 011,006 | FR-030; T-SCA-01, idempotencja |
 | PSCP-015 | P0 | Oceny wydań, approval i rewizje | 014,005 | FR-031/032; T-SCA-01/02 |
 
 ## M2 — Evidence i Exposure (rdzeń)

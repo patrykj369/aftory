@@ -22,5 +22,6 @@
     <None Include="..\..\contracts\fixtures\invalid\release-manifest-*.json" LinkBase="fixtures/invalid" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\contracts\csv\*.csv" LinkBase="fixtures/csv" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\contracts\fixtures\invalid\csv\*.csv" LinkBase="fixtures/csv-invalid" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\contracts\fixtures\valid\findings-*.json;..\..\contracts\fixtures\invalid\findings-*.json" LinkBase="fixtures/findings" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

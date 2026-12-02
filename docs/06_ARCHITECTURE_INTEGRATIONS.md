@@ -63,7 +63,7 @@ Prefix `/api/v1`. Sesja użytkownika ustala organizację przez zweryfikowane cz�
 | POST /installation-imports; POST /installation-imports/{id}/commit | Import CSV z podglądem |
 | GET /installations/{id}; GET /installations/{id}/nodes | Stan i topologia |
 | POST /installations/{id}/topology-observations | Obserwacja zakresu |
-| POST /findings/imports | Import ustaleń, w tym plikowe obejście |
+| POST /releases/{id}/finding-imports | Import ustaleń, w tym plikowe obejście (identyfikator importu = klucz idempotencji) |
 | PUT /releases/{id}/assessments/{vulnerabilityId} | Nowa rewizja oceny, z concurrency token |
 | POST /assessments/{id}/approve | Zatwierdzenie |
 | GET /exposures?vulnerabilityId=...&productId=... | Ocena wpływu |

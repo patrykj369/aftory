@@ -88,7 +88,7 @@ public sealed class CycloneDxValidator
             var errors = schema.Validate(Encoding.UTF8.GetString(document.Span));
             if (errors.Count > 0)
             {
-                return Rejected([.. Leaves(errors).Take(MaxIssues)]);
+                return Rejected([.. SchemaIssues.Leaves(errors).Take(MaxIssues)]);
             }
 
             var components = new List<SbomComponentInfo>();
@@ -135,8 +135,39 @@ public sealed class CycloneDxValidator
     private Task<JsonSchema> LoadAsync(string version) =>
         JsonSchema.FromFileAsync(Path.Combine(_schemaRoot, version, $"bom-{version}.schema.json"));
 
+    private static bool Flatten(JsonElement list, List<SbomComponentInfo> into)
+    {
+        if (list.ValueKind != JsonValueKind.Array)
+        {
+            return true;
+        }
+
+        foreach (var c in list.EnumerateArray())
+        {
+            if (into.Count >= MaxComponents)
+            {
+                return false;
+            }
+
+            into.Add(new SbomComponentInfo(Text(c, "bom-ref"), Text(c, "type") ?? "library", Text(c, "group"), Text(c, "name") ?? "", Text(c, "version"), Text(c, "purl")));
+            if (c.TryGetProperty("components", out var nested) && !Flatten(nested, into))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static string? Text(JsonElement e, string name) =>
+        e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+}
+
+/// <summary>Turns JSON Schema validation errors into readable issues with a dotted path.</summary>
+internal static class SchemaIssues
+{
     /// <summary>The innermost errors say what is actually wrong; the wrappers (oneOf, array item) only say where.</summary>
-    private static IEnumerable<SbomIssue> Leaves(IEnumerable<ValidationError> errors)
+    public static IEnumerable<SbomIssue> Leaves(IEnumerable<ValidationError> errors)
     {
         foreach (var error in errors)
         {
@@ -169,7 +200,7 @@ public sealed class CycloneDxValidator
     private static string Describe(ValidationErrorKind kind) => kind switch
     {
         ValidationErrorKind.PropertyRequired => "Required property is missing.",
-        ValidationErrorKind.NoAdditionalPropertiesAllowed => "Property is not allowed by the CycloneDX schema.",
+        ValidationErrorKind.NoAdditionalPropertiesAllowed => "Property is not allowed by the schema.",
         ValidationErrorKind.NotInEnumeration => "Value is not one of the allowed values.",
         ValidationErrorKind.PatternMismatch => "Value does not match the required pattern.",
         ValidationErrorKind.StringExpected => "Must be a string.",
@@ -180,31 +211,4 @@ public sealed class CycloneDxValidator
         ValidationErrorKind.BooleanExpected => "Must be true or false.",
         _ => $"Schema rule violated: {kind}.",
     };
-
-    private static bool Flatten(JsonElement list, List<SbomComponentInfo> into)
-    {
-        if (list.ValueKind != JsonValueKind.Array)
-        {
-            return true;
-        }
-
-        foreach (var c in list.EnumerateArray())
-        {
-            if (into.Count >= MaxComponents)
-            {
-                return false;
-            }
-
-            into.Add(new SbomComponentInfo(Text(c, "bom-ref"), Text(c, "type") ?? "library", Text(c, "group"), Text(c, "name") ?? "", Text(c, "version"), Text(c, "purl")));
-            if (c.TryGetProperty("components", out var nested) && !Flatten(nested, into))
-            {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    private static string? Text(JsonElement e, string name) =>
-        e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
 }
