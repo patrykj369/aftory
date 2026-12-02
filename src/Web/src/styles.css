@@ -1334,3 +1334,51 @@ tr[aria-selected='true'] {
 .impact-filter .field--narrow {
   flex: 0 1 220px;
 }
+
+/* Campaigns (PSCP-030): new installations waiting for a decision, exclusions with reasons, tasks. */
+.campaign-new {
+  border-left: 3px solid var(--accent);
+}
+.impact-total--static {
+  cursor: default;
+}
+.campaign-target {
+  margin-top: 16px;
+}
+.campaign-exclude {
+  display: grid;
+  gap: 8px;
+  min-width: 220px;
+}
+.campaign-excluded,
+.campaign-tasks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+}
+.campaign-excluded li,
+.campaign-task {
+  display: grid;
+  gap: 6px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+.campaign-excluded li {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+}
+.campaign-excluded li:last-child,
+.campaign-task:last-child {
+  border-bottom: 0;
+}
+.campaign-task__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.campaign-task__result {
+  margin: 0;
+  color: var(--muted);
+}

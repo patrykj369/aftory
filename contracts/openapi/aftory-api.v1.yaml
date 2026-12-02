@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Aftory API
-  version: 1.0.0-draft.15
+  version: 1.0.0-draft.16
   summary: Versioned HTTP contract of the Aftory platform (PSCP-004).
   description: |
     Contract-first description of the MVP API (docs/06 §3). `x-aftory-status` says whether an
@@ -2203,11 +2203,45 @@ paths:
         default: { $ref: '#/components/responses/Problem' }
 
   /campaigns:
+    get:
+      tags: [Campaigns]
+      operationId: listCampaigns
+      summary: Campaigns of the organisation, newest first, with scope and open task counts (at most 500).
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-030
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Campaigns
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [campaign, included, excluded, openTasks]
+                      properties:
+                        campaign: { $ref: '#/components/schemas/Campaign' }
+                        included: { type: integer }
+                        excluded: { type: integer }
+                        openTasks: { type: integer }
+        default: { $ref: '#/components/responses/Problem' }
     post:
       tags: [Campaigns]
       operationId: createCampaign
-      x-aftory-status: planned
+      summary: >-
+        Start a campaign for one vulnerability of one product (FR-060). Without `installationIds` the scope is every
+        installation of the product that is not decommissioned, whatever its state. One running campaign per product
+        and vulnerability (409). The target release must have an approved fixed or not affected assessment.
+      x-aftory-status: implemented
       x-aftory-task: PSCP-030
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
       requestBody:
         required: true
         content:
@@ -2218,7 +2252,9 @@ paths:
           description: Created
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/Campaign' }
+              schema: { $ref: '#/components/schemas/CampaignDetail' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
         default: { $ref: '#/components/responses/Problem' }
 
   /campaigns/{campaignId}:
@@ -2227,14 +2263,203 @@ paths:
     get:
       tags: [Campaigns]
       operationId: getCampaign
-      x-aftory-status: planned
+      summary: >-
+        The campaign with the live state of every installation in scope, the excluded ones with their reasons, new
+        installations of the product nobody has decided on yet (FR-060), and the tasks (FR-061). Computed at read time.
+      x-aftory-status: implemented
       x-aftory-task: PSCP-030
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
       responses:
         '200':
           description: Campaign
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/Campaign' }
+              schema: { $ref: '#/components/schemas/CampaignDetail' }
+        default: { $ref: '#/components/responses/Problem' }
+    patch:
+      tags: [Campaigns]
+      operationId: updateCampaign
+      summary: Change title, owner, due date or target release; "" clears dueAt and targetReleaseId.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-030
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                title: { type: string, maxLength: 200 }
+                ownerRef: { type: string, maxLength: 200 }
+                dueAt: { type: string }
+                targetReleaseId: { type: string }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CampaignDetail' }
+        '400': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /campaigns/{campaignId}/scope/include:
+    parameters:
+      - $ref: '#/components/parameters/CampaignId'
+    post:
+      tags: [Campaigns]
+      operationId: includeInCampaign
+      summary: Include installations of the product (new or excluded earlier) as one new scope revision; a stale scopeRevision is 409.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-030
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ScopeChange' }
+      responses:
+        '200':
+          description: Scope changed, or nothing to change
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CampaignDetail' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /campaigns/{campaignId}/scope/exclude:
+    parameters:
+      - $ref: '#/components/parameters/CampaignId'
+    post:
+      tags: [Campaigns]
+      operationId: excludeFromCampaign
+      summary: Exclude installations with a required reason; they stay listed with it (FR-060).
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-030
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ScopeChange' }
+      responses:
+        '200':
+          description: Scope changed, or nothing to change
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CampaignDetail' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /campaigns/{campaignId}/scope-history:
+    parameters:
+      - $ref: '#/components/parameters/CampaignId'
+    get:
+      tags: [Campaigns]
+      operationId: getCampaignScopeHistory
+      summary: Append-only scope revisions, newest first (last 100).
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-030
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Scope revisions
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [revision, action, installationIds, occurredAt]
+                      properties:
+                        revision: { type: integer }
+                        action: { enum: [created, included, excluded] }
+                        installationIds: { type: array, items: { $ref: '#/components/schemas/Id' } }
+                        reason: { type: [string, 'null'] }
+                        actorId: { type: [string, 'null'] }
+                        occurredAt: { type: string, format: date-time }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /campaigns/{campaignId}/tasks:
+    parameters:
+      - $ref: '#/components/parameters/CampaignId'
+    post:
+      tags: [Campaigns]
+      operationId: createCampaignTask
+      summary: A coordination task (FR-061); an installation named must be in scope. Completing a task is never evidence.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-030
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [type, title]
+              properties:
+                type: { enum: [analysis, contact, update, verification] }
+                title: { type: string, maxLength: 200 }
+                installationId: { $ref: '#/components/schemas/Id' }
+                ownerRef: { type: string, maxLength: 200 }
+                dueAt: { $ref: '../schemas/common.v1.schema.json#/$defs/timestamp' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CampaignTask' }
+        '400': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /campaign-tasks/{taskId}:
+    parameters:
+      - name: taskId
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/Id' }
+    patch:
+      tags: [Campaigns]
+      operationId: updateCampaignTask
+      summary: Move a task on; done and failed need a result. Done, failed and cancelled tasks do not change (409).
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-030
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                status: { $ref: '#/components/schemas/CampaignTaskStatus' }
+                result: { type: string, maxLength: 2000 }
+                ownerRef: { type: string, maxLength: 200 }
+                dueAt: { type: string }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CampaignTask' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
         default: { $ref: '#/components/responses/Problem' }
 
   /campaigns/{campaignId}/plans:
@@ -3351,23 +3576,7 @@ components:
           additionalProperties: { type: integer, minimum: 0 }
         items:
           type: array
-          items:
-            type: object
-            required: [installationId, installationExternalId, customer, product, environment, state, reason, nodesInScope, gaps, topologyState,
-              inputObservationIds]
-            properties:
-              installationId: { $ref: '#/components/schemas/Id' }
-              installationExternalId: { type: string }
-              customer: { type: object, required: [id, name], properties: { id: { $ref: '#/components/schemas/Id' }, name: { type: string } } }
-              product: { type: object, required: [id, name], properties: { id: { $ref: '#/components/schemas/Id' }, name: { type: string } } }
-              environment: { enum: [production, staging, test, other] }
-              state: { $ref: '#/components/schemas/InstallationState' }
-              reason: { type: string }
-              validUntil: { type: [string, 'null'], format: date-time }
-              nodesInScope: { type: integer }
-              gaps: { type: integer }
-              topologyState: { enum: [confirmed, unconfirmed, expired, incomplete] }
-              inputObservationIds: { type: array, items: { $ref: '#/components/schemas/Id' } }
+          items: { $ref: '#/components/schemas/ExposureRow' }
         page:
           type: object
           required: [total]
@@ -3377,6 +3586,24 @@ components:
         algorithm: { type: string }
         policyRevision: { type: integer }
         evaluatedAt: { type: string, format: date-time }
+
+    ExposureRow:
+      type: object
+      required: [installationId, installationExternalId, customer, product, environment, state, reason, nodesInScope, gaps, topologyState,
+        inputObservationIds]
+      properties:
+        installationId: { $ref: '#/components/schemas/Id' }
+        installationExternalId: { type: string }
+        customer: { type: object, required: [id, name], properties: { id: { $ref: '#/components/schemas/Id' }, name: { type: string } } }
+        product: { type: object, required: [id, name], properties: { id: { $ref: '#/components/schemas/Id' }, name: { type: string } } }
+        environment: { enum: [production, staging, test, other] }
+        state: { $ref: '#/components/schemas/InstallationState' }
+        reason: { type: string }
+        validUntil: { type: [string, 'null'], format: date-time }
+        nodesInScope: { type: integer }
+        gaps: { type: integer }
+        topologyState: { enum: [confirmed, unconfirmed, expired, incomplete] }
+        inputObservationIds: { type: array, items: { $ref: '#/components/schemas/Id' } }
 
     EvidenceDetail:
       type: object
@@ -3657,21 +3884,107 @@ components:
       properties:
         productId: { $ref: '#/components/schemas/Id' }
         vulnerabilityId: { type: string, maxLength: 100 }
+        title: { type: string, maxLength: 200, description: Defaults to "<vulnerability> in <product>". }
         targetReleaseId: { $ref: '#/components/schemas/Id' }
         ownerRef: { type: string, maxLength: 200 }
         dueAt: { $ref: '../schemas/common.v1.schema.json#/$defs/timestamp' }
+        installationIds:
+          type: array
+          minItems: 1
+          maxItems: 2000
+          items: { $ref: '#/components/schemas/Id' }
+          description: A subset of the product's installations; leave out for all of them.
 
     Campaign:
       type: object
-      required: [id, productId, vulnerabilityId, status, scopeRevision]
+      required: [id, productId, productName, vulnerabilityId, title, ownerRef, status, scopeRevision, createdAt, updatedAt]
       properties:
         id: { $ref: '#/components/schemas/Id' }
         productId: { $ref: '#/components/schemas/Id' }
+        productName: { type: string }
         vulnerabilityId: { type: string }
-        targetReleaseId: { $ref: '#/components/schemas/Id' }
-        status: { enum: [open, verified_closed, closed_with_exceptions, reopened] }
+        title: { type: string }
+        ownerRef: { type: string }
+        targetReleaseId: { type: [string, 'null'] }
+        status: { enum: [open, verified_closed, closed_with_exceptions, reopened], description: Workflow status, never a security state. }
         scopeRevision: { type: integer }
-        dueAt: { $ref: '../schemas/common.v1.schema.json#/$defs/timestamp' }
+        dueAt: { type: [string, 'null'], format: date-time }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+    ScopeChange:
+      type: object
+      additionalProperties: false
+      required: [scopeRevision, installationIds]
+      properties:
+        scopeRevision: { type: integer, description: The revision being changed; a stale one is 409. }
+        installationIds: { type: array, minItems: 1, maxItems: 2000, items: { $ref: '#/components/schemas/Id' } }
+        reason: { type: string, maxLength: 500, description: Required to exclude. }
+
+    CampaignTaskStatus:
+      enum: [open, in_progress, done, failed, cancelled]
+
+    CampaignTask:
+      type: object
+      required: [id, campaignId, type, title, status, createdAt, updatedAt]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        campaignId: { $ref: '#/components/schemas/Id' }
+        installationId: { type: [string, 'null'] }
+        type: { enum: [analysis, contact, update, verification] }
+        title: { type: string }
+        ownerRef: { type: [string, 'null'] }
+        dueAt: { type: [string, 'null'], format: date-time }
+        status: { $ref: '#/components/schemas/CampaignTaskStatus' }
+        result: { type: [string, 'null'] }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        completedAt: { type: [string, 'null'], format: date-time }
+
+    CampaignDetail:
+      type: object
+      required: [campaign, totals, installations, excluded, newInstallations, tasks, algorithm, policyRevision, evaluatedAt]
+      properties:
+        campaign: { $ref: '#/components/schemas/Campaign' }
+        targetRelease:
+          type: [object, 'null']
+          required: [id, externalId, versionLabel]
+          properties:
+            id: { $ref: '#/components/schemas/Id' }
+            externalId: { type: string }
+            versionLabel: { type: string }
+        totals:
+          type: object
+          description: Count per installation state over the installations in scope, zeros included.
+          additionalProperties: { type: integer, minimum: 0 }
+        installations:
+          type: array
+          items:
+            type: object
+            required: [exposure, inclusionReason, includedInRevision, includedAt]
+            properties:
+              exposure: { $ref: '#/components/schemas/ExposureRow' }
+              inclusionReason: { enum: [initial_scope, added_by_user] }
+              includedInRevision: { type: integer }
+              includedAt: { type: string, format: date-time }
+        excluded:
+          type: array
+          items:
+            type: object
+            required: [installationId, installationExternalId, excludedAt]
+            properties:
+              installationId: { $ref: '#/components/schemas/Id' }
+              installationExternalId: { type: string }
+              reason: { type: [string, 'null'] }
+              excludedAt: { type: string, format: date-time }
+        newInstallations:
+          type: array
+          description: Installations of the product in neither list; they stay here until included or excluded (FR-060).
+          items: { $ref: '#/components/schemas/ExposureRow' }
+        tasks: { type: array, items: { $ref: '#/components/schemas/CampaignTask' } }
+        algorithm: { type: string }
+        policyRevision: { type: integer }
+        evaluatedAt: { type: string, format: date-time }
 
     Job:
       type: object

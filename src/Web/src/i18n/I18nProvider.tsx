@@ -9,6 +9,8 @@ interface I18nValue {
   setLocale: (locale: Locale) => void;
   t: (key: MessageKey) => string;
   formatDateTime: (value: Date) => string;
+  /** Day only, for due dates. */
+  formatDate: (value: Date) => string;
 }
 
 const I18nContext = createContext<I18nValue | null>(null);
@@ -43,6 +45,7 @@ export function I18nProvider({ children, initialLocale }: { children: ReactNode;
   }, []);
 
   const value = useMemo<I18nValue>(() => {
+    const dayFormat = new Intl.DateTimeFormat(locale === 'pl' ? 'pl-PL' : 'en-GB', { dateStyle: 'medium' });
     const dateFormat = new Intl.DateTimeFormat(locale === 'pl' ? 'pl-PL' : 'en-GB', {
       dateStyle: 'medium',
       timeStyle: 'medium',
@@ -52,6 +55,7 @@ export function I18nProvider({ children, initialLocale }: { children: ReactNode;
       setLocale,
       t: (key) => messages[locale][key],
       formatDateTime: (d) => dateFormat.format(d),
+      formatDate: (d) => dayFormat.format(d),
     };
   }, [locale, setLocale]);
 

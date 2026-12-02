@@ -2,6 +2,8 @@
 import { AppShell } from './components/AppShell';
 import { useI18n } from './i18n/I18nProvider';
 import { AcceptInvitation } from './pages/AcceptInvitation';
+import { CampaignDetail } from './pages/CampaignDetail';
+import { Campaigns } from './pages/Campaigns';
 import { Audit } from './pages/Audit';
 import { CustomerDetail } from './pages/CustomerDetail';
 import { Evidence } from './pages/Evidence';
@@ -46,6 +48,7 @@ export function App() {
   const installationId = /^\/installations\/([0-9a-f-]{36})$/i.exec(path)?.[1];
   const sourceId = /^\/integrations\/sources\/([0-9a-f-]{36})$/i.exec(path)?.[1];
   const evidenceId = /^\/evidence\/([0-9a-f-]{36})$/i.exec(path)?.[1];
+  const campaignId = /^\/campaigns\/([0-9a-f-]{36})$/i.exec(path)?.[1];
   const canSeeSources = hasAnyRole(tenant, 'administrator', 'security-manager');
   let page = <Overview />;
   if (!tenant) page = <NoOrganisation />;
@@ -59,6 +62,8 @@ export function App() {
     page = <InstallationDetail key={`${tenant.tenantId}:${installationId}`} tenant={tenant} installationId={installationId} />;
   else if (path === '/vulnerabilities') page = <Vulnerabilities key={tenant.tenantId} tenant={tenant} />;
   else if (evidenceId) page = <Evidence key={`${tenant.tenantId}:${evidenceId}`} tenant={tenant} evidenceId={evidenceId} />;
+  else if (path === '/campaigns') page = <Campaigns key={tenant.tenantId} tenant={tenant} />;
+  else if (campaignId) page = <CampaignDetail key={`${tenant.tenantId}:${campaignId}`} tenant={tenant} campaignId={campaignId} />;
   else if (path === '/integrations' && canSeeSources) page = <Sources key={tenant.tenantId} tenant={tenant} />;
   else if (sourceId && canSeeSources) page = <SourceDetail key={`${tenant.tenantId}:${sourceId}`} tenant={tenant} sourceId={sourceId} />;
   else if (path === '/administration/members' && hasAnyRole(tenant, 'administrator', 'security-manager'))

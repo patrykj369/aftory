@@ -1,0 +1,487 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+
+using Aftory.Domain.Campaigns;
+using Aftory.Domain.Findings;
+using Aftory.Domain.InstalledBase;
+using Aftory.Domain.Time;
+using Aftory.Infrastructure.Evidence;
+using Aftory.Infrastructure.Persistence;
+using Aftory.Infrastructure.Platform;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+
+namespace Aftory.Infrastructure.Campaigns;
+
+public enum CampaignOutcome
+{
+    Ok,
+    NotFound,
+    Invalid,
+    Conflict,
+    Unchanged,
+}
+
+public sealed record CampaignResult<T>(CampaignOutcome Outcome, T? Value, IDictionary<string, string[]>? Errors = null, string? Detail = null);
+
+internal static class CampaignResult
+{
+    public static CampaignResult<T> Invalid<T>(string field, string message) =>
+        new(CampaignOutcome.Invalid, default, new Dictionary<string, string[]> { [field] = [message] });
+}
+
+public sealed record CampaignInput(Guid ProductId, string VulnerabilityId, string? Title, string OwnerRef, DateTimeOffset? DueAt, Guid? TargetReleaseId,
+    IReadOnlyList<Guid>? InstallationIds);
+
+public sealed record CampaignChanges(string? Title, string? OwnerRef, DateTimeOffset? DueAt, bool ClearDueAt, Guid? TargetReleaseId, bool ClearTargetRelease);
+
+public sealed record TaskInput(CampaignTaskType Type, string Title, Guid? InstallationId, string? OwnerRef, DateTimeOffset? DueAt);
+
+public sealed record TaskChanges(CampaignTaskStatus? Status, string? Result, string? OwnerRef, DateTimeOffset? DueAt, bool ClearDueAt);
+
+/// <summary>A campaign with its names, its scope rows and what the evidence says about each installation right now.</summary>
+public sealed record CampaignView(
+    Campaign Campaign,
+    string ProductName,
+    string VulnerabilityIdentifier,
+    (Guid Id, string ExternalId, string VersionLabel)? TargetRelease,
+    IReadOnlyList<CampaignInstallation> Scope,
+    IReadOnlyList<InstallationExposure> Exposure,
+    IReadOnlyList<InstallationExposure> NewInstallations,
+    IReadOnlyList<CampaignTask> Tasks);
+
+public sealed record CampaignSummary(Campaign Campaign, string ProductName, string VulnerabilityIdentifier, int Included, int Excluded, int OpenTasks);
+
+/// <summary>
+/// Campaigns (FR-060) and their tasks (FR-061). The scope is remembered as revisions with an append-only history;
+/// installations of the product that are in neither list are signalled as new until someone includes or excludes them.
+/// Nothing here sets a security state: that is always the evidence engine's (PSCP-023/024).
+/// </summary>
+public sealed class CampaignService(AftoryDbContext db, Exposure exposure, AuditLog audit, Outbox outbox, IClock clock)
+{
+    public const int MaxScope = 2000;
+
+    private Guid Tenant => db.CurrentTenantId;
+
+    public async Task<IReadOnlyList<CampaignSummary>> ListAsync(CancellationToken ct)
+    {
+        var campaigns = await db.Campaigns.AsNoTracking().OrderByDescending(c => c.CreatedAt).ThenByDescending(c => c.Id).Take(500).ToListAsync(ct);
+        var ids = campaigns.Select(c => c.Id).ToList();
+        var scope = await db.CampaignInstallations.AsNoTracking().Where(s => ids.Contains(s.CampaignId))
+            .GroupBy(s => new { s.CampaignId, s.Status }).Select(g => new { g.Key.CampaignId, g.Key.Status, Count = g.Count() }).ToListAsync(ct);
+        var open = await db.CampaignTasks.AsNoTracking()
+            .Where(t => ids.Contains(t.CampaignId) && (t.Status == CampaignTaskStatus.Open || t.Status == CampaignTaskStatus.InProgress))
+            .GroupBy(t => t.CampaignId).Select(g => new { CampaignId = g.Key, Count = g.Count() }).ToDictionaryAsync(g => g.CampaignId, g => g.Count, ct);
+        var names = await NamesAsync(campaigns, ct);
+        return [.. campaigns.Select(c => new CampaignSummary(c, names.Products[c.ProductId], names.Vulnerabilities[c.VulnerabilityId],
+            scope.Where(s => s.CampaignId == c.Id && s.Status == CampaignInstallationStatus.Included).Sum(s => s.Count),
+            scope.Where(s => s.CampaignId == c.Id && s.Status == CampaignInstallationStatus.Excluded).Sum(s => s.Count),
+            open.GetValueOrDefault(c.Id)))];
+    }
+
+    public async Task<CampaignView?> FindAsync(Guid campaignId, CancellationToken ct)
+    {
+        var campaign = await db.Campaigns.AsNoTracking().SingleOrDefaultAsync(c => c.Id == campaignId, ct);
+        if (campaign is null)
+        {
+            return null;
+        }
+
+        var names = await NamesAsync([campaign], ct);
+        var scope = await db.CampaignInstallations.AsNoTracking().Where(s => s.CampaignId == campaignId).ToListAsync(ct);
+        var listed = scope.Select(s => s.InstallationId).ToHashSet();
+        // New: installations of the product that still count and that nobody has decided on for this campaign (FR-060).
+        var candidates = await db.Installations.AsNoTracking()
+            .Where(i => i.ProductId == campaign.ProductId && i.Status != UnitStatus.Decommissioned).Select(i => i.Id).ToListAsync(ct);
+        var unlisted = candidates.Where(id => !listed.Contains(id)).Take(MaxScope).ToList();
+        var included = scope.Where(s => s.Status == CampaignInstallationStatus.Included).Select(s => s.InstallationId).ToList();
+        var evaluated = await exposure.EvaluateAsync(campaign.VulnerabilityId, [.. included, .. unlisted], ct);
+        var target = campaign.TargetReleaseId is { } r
+            ? await db.Releases.AsNoTracking().Where(x => x.Id == r).Select(x => new { x.Id, x.ExternalId, x.VersionLabel }).SingleAsync(ct)
+            : null;
+        var tasks = await db.CampaignTasks.AsNoTracking().Where(t => t.CampaignId == campaignId)
+            .OrderBy(t => t.CreatedAt).ThenBy(t => t.Id).ToListAsync(ct);
+        var includedSet = included.ToHashSet();
+        return new CampaignView(campaign, names.Products[campaign.ProductId], names.Vulnerabilities[campaign.VulnerabilityId],
+            target is null ? null : (target.Id, target.ExternalId, target.VersionLabel), scope,
+            ImpactView.Sort(evaluated.Where(e => includedSet.Contains(e.Installation.Installation.Id))),
+            ImpactView.Sort(evaluated.Where(e => !includedSet.Contains(e.Installation.Installation.Id))), tasks);
+    }
+
+    public Task<List<CampaignScopeEvent>> ScopeHistoryAsync(Guid campaignId, CancellationToken ct) =>
+        db.CampaignScopeEvents.AsNoTracking().Where(e => e.CampaignId == campaignId).OrderByDescending(e => e.Revision).ThenByDescending(e => e.OccurredAt)
+            .Take(100).ToListAsync(ct);
+
+    public async Task<CampaignResult<Campaign>> CreateAsync(CampaignInput input, Guid? actor, CancellationToken ct)
+    {
+        var product = await db.Products.AsNoTracking().Where(p => p.Id == input.ProductId).Select(p => new { p.Id, p.Name }).SingleOrDefaultAsync(ct);
+        if (product is null)
+        {
+            return CampaignResult.Invalid<Campaign>("productId", "Not a product of this organisation.");
+        }
+
+        var vulnerability = await db.Vulnerabilities.AsNoTracking().SingleOrDefaultAsync(v => v.Identifier == input.VulnerabilityId, ct);
+        if (vulnerability is null)
+        {
+            return CampaignResult.Invalid<Campaign>("vulnerabilityId", "Not a vulnerability known to this organisation. Import findings or write an assessment first.");
+        }
+
+        if (input.TargetReleaseId is { } target && await TargetProblemAsync(product.Id, vulnerability.Id, target, ct) is { } problem)
+        {
+            return CampaignResult.Invalid<Campaign>("targetReleaseId", problem);
+        }
+
+        var inProduct = await db.Installations.AsNoTracking()
+            .Where(i => i.ProductId == product.Id && i.Status != UnitStatus.Decommissioned).Select(i => i.Id).ToListAsync(ct);
+        List<Guid> scope;
+        if (input.InstallationIds is { } chosen)
+        {
+            var allowed = inProduct.ToHashSet();
+            if (chosen.Any(id => !allowed.Contains(id)))
+            {
+                return CampaignResult.Invalid<Campaign>("installationIds", "Only installations of this product that are not decommissioned can be in scope.");
+            }
+
+            scope = [.. chosen.Distinct()];
+        }
+        else
+        {
+            // By default every installation of the product that still counts, known state or not (WF-03 step 3).
+            scope = inProduct;
+        }
+
+        if (scope.Count > MaxScope)
+        {
+            return CampaignResult.Invalid<Campaign>("installationIds", $"At most {MaxScope} installations per campaign.");
+        }
+
+        var now = clock.UtcNow;
+        var campaign = new Campaign
+        {
+            Id = Guid.CreateVersion7(),
+            TenantId = Tenant,
+            ProductId = product.Id,
+            VulnerabilityId = vulnerability.Id,
+            Title = string.IsNullOrWhiteSpace(input.Title) ? $"{vulnerability.Identifier} in {product.Name}" : input.Title.Trim(),
+            OwnerRef = input.OwnerRef.Trim(),
+            TargetReleaseId = input.TargetReleaseId,
+            DueAt = input.DueAt,
+            ScopeRevision = 1,
+            CreatedAt = now,
+            CreatedBy = actor,
+            UpdatedAt = now,
+        };
+        db.Campaigns.Add(campaign);
+        foreach (var id in scope)
+        {
+            db.CampaignInstallations.Add(new CampaignInstallation
+            {
+                Id = Guid.CreateVersion7(),
+                TenantId = Tenant,
+                CampaignId = campaign.Id,
+                InstallationId = id,
+                Status = CampaignInstallationStatus.Included,
+                InclusionReason = InclusionReasons.InitialScope,
+                IncludedAt = now,
+                IncludedInRevision = 1,
+            });
+        }
+
+        ScopeEvent(campaign, "created", scope, null, actor, now);
+        audit.Add("campaign.created", Tenant, objectType: "campaign", objectId: campaign.Id.ToString(),
+            details: new { productId = product.Id, vulnerability = vulnerability.Identifier, installations = scope.Count });
+        outbox.Add("campaign.created", Tenant, new { campaignId = campaign.Id, productId = product.Id, vulnerabilityId = vulnerability.Id });
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "ux_campaigns_running" })
+        {
+            return new(CampaignOutcome.Conflict, null, Detail: "A running campaign for this product and vulnerability already exists.");
+        }
+
+        return new(CampaignOutcome.Ok, campaign);
+    }
+
+    public async Task<CampaignResult<Campaign>> UpdateAsync(Guid campaignId, CampaignChanges changes, Guid? actor, CancellationToken ct)
+    {
+        var campaign = await db.Campaigns.SingleOrDefaultAsync(c => c.Id == campaignId, ct);
+        if (campaign is null)
+        {
+            return new(CampaignOutcome.NotFound, null);
+        }
+
+        var fields = new List<string>();
+        if (changes.Title is { } title && title.Trim() != campaign.Title)
+        {
+            campaign.Title = title.Trim();
+            fields.Add("title");
+        }
+
+        if (changes.OwnerRef is { } owner && owner.Trim() != campaign.OwnerRef)
+        {
+            campaign.OwnerRef = owner.Trim();
+            fields.Add("ownerRef");
+        }
+
+        var due = changes.ClearDueAt ? null : changes.DueAt ?? campaign.DueAt;
+        if (due != campaign.DueAt)
+        {
+            campaign.DueAt = due;
+            fields.Add("dueAt");
+        }
+
+        var target = changes.ClearTargetRelease ? null : changes.TargetReleaseId ?? campaign.TargetReleaseId;
+        if (target != campaign.TargetReleaseId)
+        {
+            if (target is { } t && await TargetProblemAsync(campaign.ProductId, campaign.VulnerabilityId, t, ct) is { } problem)
+            {
+                return CampaignResult.Invalid<Campaign>("targetReleaseId", problem);
+            }
+
+            campaign.TargetReleaseId = target;
+            fields.Add("targetReleaseId");
+        }
+
+        if (fields.Count == 0)
+        {
+            return new(CampaignOutcome.Unchanged, campaign);
+        }
+
+        campaign.UpdatedAt = clock.UtcNow;
+        audit.Add("campaign.updated", Tenant, objectType: "campaign", objectId: campaign.Id.ToString(), details: new { fields, actor });
+        await db.SaveChangesAsync(ct);
+        return new(CampaignOutcome.Ok, campaign);
+    }
+
+    /// <summary>
+    /// Includes installations of the product (new ones or excluded earlier) or excludes included or new ones with a
+    /// reason. Each call is one scope revision; <paramref name="expectedRevision"/> guards against a stale view.
+    /// </summary>
+    public async Task<CampaignResult<Campaign>> ChangeScopeAsync(Guid campaignId, int expectedRevision, bool include, IReadOnlyList<Guid> installationIds,
+        string? reason, Guid? actor, CancellationToken ct)
+    {
+        var campaign = await db.Campaigns.SingleOrDefaultAsync(c => c.Id == campaignId, ct);
+        if (campaign is null)
+        {
+            return new(CampaignOutcome.NotFound, null);
+        }
+
+        if (campaign.ScopeRevision != expectedRevision)
+        {
+            return new(CampaignOutcome.Conflict, campaign, Detail: "The scope changed meanwhile. Reload and try again.");
+        }
+
+        var ids = installationIds.Distinct().ToList();
+        var allowed = (await db.Installations.AsNoTracking()
+            .Where(i => ids.Contains(i.Id) && i.ProductId == campaign.ProductId && (!include || i.Status != UnitStatus.Decommissioned))
+            .Select(i => i.Id).ToListAsync(ct)).ToHashSet();
+        if (ids.Count == 0 || ids.Any(id => !allowed.Contains(id)))
+        {
+            return CampaignResult.Invalid<Campaign>("installationIds",
+                include ? "Only installations of this product that are not decommissioned can be included." : "Only installations of this product can be excluded.");
+        }
+
+        var rows = await db.CampaignInstallations.Where(s => s.CampaignId == campaignId && ids.Contains(s.InstallationId)).ToDictionaryAsync(s => s.InstallationId, ct);
+        var wanted = include ? CampaignInstallationStatus.Included : CampaignInstallationStatus.Excluded;
+        var changed = ids.Where(id => !rows.TryGetValue(id, out var row) || row.Status != wanted).ToList();
+        if (changed.Count == 0)
+        {
+            return new(CampaignOutcome.Unchanged, campaign);
+        }
+
+        if (include && await db.CampaignInstallations.CountAsync(s => s.CampaignId == campaignId && s.Status == CampaignInstallationStatus.Included, ct)
+            + changed.Count > MaxScope)
+        {
+            return CampaignResult.Invalid<Campaign>("installationIds", $"At most {MaxScope} installations per campaign.");
+        }
+
+        var now = clock.UtcNow;
+        campaign.ScopeRevision++;
+        campaign.UpdatedAt = now;
+        foreach (var id in changed)
+        {
+            if (!rows.TryGetValue(id, out var row))
+            {
+                row = new CampaignInstallation
+                {
+                    Id = Guid.CreateVersion7(),
+                    TenantId = Tenant,
+                    CampaignId = campaignId,
+                    InstallationId = id,
+                    InclusionReason = InclusionReasons.AddedByUser,
+                };
+                db.CampaignInstallations.Add(row);
+            }
+
+            row.Status = wanted;
+            if (include)
+            {
+                row.IncludedAt = now;
+                row.IncludedInRevision = campaign.ScopeRevision;
+                row.ExcludedAt = null;
+                row.ExclusionReason = null;
+            }
+            else
+            {
+                if (row.IncludedInRevision == 0)
+                {
+                    row.IncludedAt = now; // never included: the row records the decision about a new installation
+                }
+
+                row.ExcludedAt = now;
+                row.ExclusionReason = reason;
+            }
+        }
+
+        ScopeEvent(campaign, include ? "included" : "excluded", changed, reason, actor, now);
+        audit.Add(include ? "campaign.scope_included" : "campaign.scope_excluded", Tenant, objectType: "campaign", objectId: campaign.Id.ToString(),
+            details: new { revision = campaign.ScopeRevision, installations = changed, reason });
+        outbox.Add("campaign.scope_changed", Tenant, new { campaignId, revision = campaign.ScopeRevision });
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return new(CampaignOutcome.Conflict, null, Detail: "The scope changed meanwhile. Reload and try again.");
+        }
+
+        return new(CampaignOutcome.Ok, campaign);
+    }
+
+    public async Task<CampaignResult<CampaignTask>> AddTaskAsync(Guid campaignId, TaskInput input, Guid? actor, CancellationToken ct)
+    {
+        var campaign = await db.Campaigns.AsNoTracking().SingleOrDefaultAsync(c => c.Id == campaignId, ct);
+        if (campaign is null)
+        {
+            return new(CampaignOutcome.NotFound, null);
+        }
+
+        if (input.InstallationId is { } installation
+            && !await db.CampaignInstallations.AnyAsync(s => s.CampaignId == campaignId && s.InstallationId == installation
+                && s.Status == CampaignInstallationStatus.Included, ct))
+        {
+            return CampaignResult.Invalid<CampaignTask>("installationId", "Tasks can only name an installation in the campaign's scope.");
+        }
+
+        var now = clock.UtcNow;
+        var task = new CampaignTask
+        {
+            Id = Guid.CreateVersion7(),
+            TenantId = Tenant,
+            CampaignId = campaignId,
+            InstallationId = input.InstallationId,
+            Type = input.Type,
+            Title = input.Title.Trim(),
+            OwnerRef = input.OwnerRef?.Trim(),
+            DueAt = input.DueAt,
+            CreatedAt = now,
+            CreatedBy = actor,
+            UpdatedAt = now,
+        };
+        db.CampaignTasks.Add(task);
+        audit.Add("campaign.task_created", Tenant, objectType: "campaign_task", objectId: task.Id.ToString(),
+            details: new { campaignId, type = Persistence.Configurations.SnakeEnumPublic.ToWire(task.Type) });
+        await db.SaveChangesAsync(ct);
+        return new(CampaignOutcome.Ok, task);
+    }
+
+    public async Task<CampaignResult<CampaignTask>> UpdateTaskAsync(Guid taskId, TaskChanges changes, Guid? actor, CancellationToken ct)
+    {
+        var task = await db.CampaignTasks.SingleOrDefaultAsync(t => t.Id == taskId, ct);
+        if (task is null)
+        {
+            return new(CampaignOutcome.NotFound, null);
+        }
+
+        if (CampaignTask.IsFinal(task.Status))
+        {
+            return new(CampaignOutcome.Conflict, task, Detail: "A finished task does not change; create a new task to try again.");
+        }
+
+        var fields = new List<string>();
+        if (changes.Status is { } status && status != task.Status)
+        {
+            if (status is CampaignTaskStatus.Done or CampaignTaskStatus.Failed && string.IsNullOrWhiteSpace(changes.Result))
+            {
+                return CampaignResult.Invalid<CampaignTask>("result", "Say what happened when a task is done or failed.");
+            }
+
+            task.Status = status;
+            fields.Add("status");
+            if (CampaignTask.IsFinal(status))
+            {
+                task.CompletedAt = clock.UtcNow;
+            }
+        }
+
+        if (changes.Result is { } result && result.Trim() != task.Result)
+        {
+            task.Result = result.Trim();
+            fields.Add("result");
+        }
+
+        if (changes.OwnerRef is { } owner && owner.Trim() != task.OwnerRef)
+        {
+            task.OwnerRef = owner.Trim();
+            fields.Add("ownerRef");
+        }
+
+        var due = changes.ClearDueAt ? null : changes.DueAt ?? task.DueAt;
+        if (due != task.DueAt)
+        {
+            task.DueAt = due;
+            fields.Add("dueAt");
+        }
+
+        if (fields.Count == 0)
+        {
+            return new(CampaignOutcome.Unchanged, task);
+        }
+
+        task.UpdatedAt = clock.UtcNow;
+        audit.Add("campaign.task_updated", Tenant, objectType: "campaign_task", objectId: task.Id.ToString(),
+            details: new { task.CampaignId, fields, status = Persistence.Configurations.SnakeEnumPublic.ToWire(task.Status), actor });
+        await db.SaveChangesAsync(ct);
+        return new(CampaignOutcome.Ok, task);
+    }
+
+    /// <summary>The target must be a release of the product whose approved assessment says fixed or not affected.</summary>
+    private async Task<string?> TargetProblemAsync(Guid productId, Guid vulnerabilityId, Guid releaseId, CancellationToken ct)
+    {
+        if (!await db.Releases.AnyAsync(r => r.Id == releaseId && r.ProductId == productId, ct))
+        {
+            return "Not a release of this product.";
+        }
+
+        var outcome = await db.Assessments.AsNoTracking()
+            .Where(a => a.ReleaseId == releaseId && a.VulnerabilityId == vulnerabilityId && a.Status == AssessmentStatus.Approved)
+            .OrderByDescending(a => a.Revision).Select(a => (AssessmentOutcome?)a.Outcome).FirstOrDefaultAsync(ct);
+        return outcome is AssessmentOutcome.Fixed or AssessmentOutcome.NotAffected
+            ? null
+            : "The target release needs an approved fixed or not affected assessment for this vulnerability.";
+    }
+
+    private void ScopeEvent(Campaign campaign, string action, List<Guid> installations, string? reason, Guid? actor, DateTimeOffset now) =>
+        db.CampaignScopeEvents.Add(new CampaignScopeEvent
+        {
+            Id = Guid.CreateVersion7(),
+            TenantId = Tenant,
+            CampaignId = campaign.Id,
+            Revision = campaign.ScopeRevision,
+            Action = action,
+            InstallationIds = installations,
+            Reason = reason,
+            ActorId = actor,
+            OccurredAt = now,
+        });
+
+    private async Task<(Dictionary<Guid, string> Products, Dictionary<Guid, string> Vulnerabilities)> NamesAsync(IReadOnlyCollection<Campaign> campaigns,
+        CancellationToken ct)
+    {
+        var productIds = campaigns.Select(c => c.ProductId).Distinct().ToList();
+        var vulnerabilityIds = campaigns.Select(c => c.VulnerabilityId).Distinct().ToList();
+        return (await db.Products.AsNoTracking().Where(p => productIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id, p => p.Name, ct),
+            await db.Vulnerabilities.AsNoTracking().Where(v => vulnerabilityIds.Contains(v.Id)).ToDictionaryAsync(v => v.Id, v => v.Identifier, ct));
+    }
+}

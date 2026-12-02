@@ -74,7 +74,7 @@ Prefix `/api/v1`. Sesja użytkownika ustala organizację przez zweryfikowane cz�
 | GET /nodes/{id}/evidence-state; GET /installations/{id}/node-evidence | Stan dowodu węzła liczony przy odczycie, historia ocen, stan podatności na węźle (PSCP-023) |
 | GET /installations/{id}/exposure?vulnerabilityId=; GET /gaps?vulnerabilityId= | Stan podatności instalacji i węzłów z atomowymi lukami, liczony przy odczycie (PSCP-024) |
 | GET /evidence/{id}; GET /evaluations/{id} | Ślad dowodowy: obserwacja z walidacją, rozpoznaniem i źródłem (PSCP-025); zapisane oceny wraz z kampanią (PSCP-034) |
-| POST /campaigns; GET /campaigns/{id} | Kampania |
+| GET, POST /campaigns; GET, PATCH /campaigns/{id}; POST /campaigns/{id}/scope/include, /scope/exclude; GET /campaigns/{id}/scope-history; POST /campaigns/{id}/tasks; PATCH /campaign-tasks/{id} | Kampania z zakresem w rewizjach, nowymi instalacjami, docelowym wydaniem i zadaniami (PSCP-030) |
 | POST /campaigns/{id}/plans | Obliczenie planu (job) |
 | POST /plans/{id}/approve | Zatwierdzenie snapshotu i utworzenie zadań |
 | POST /campaigns/{id}/communications | Rejestr komunikacji |

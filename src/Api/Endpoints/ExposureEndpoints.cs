@@ -163,7 +163,7 @@ internal static class ExposureEndpoints
         return (new Impact(vulnerability.Value, all.Count, truncated, all, filtered), null);
     }
 
-    private static ExposureRowDto Row(InstallationExposure r)
+    internal static ExposureRowDto Row(InstallationExposure r)
     {
         var i = r.Installation;
         return new ExposureRowDto(i.Installation.Id, i.Installation.ExternalId, new NamedRef(i.Installation.CustomerId, i.CustomerName),
