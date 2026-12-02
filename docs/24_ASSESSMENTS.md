@@ -26,7 +26,7 @@ Status: zaimplementowane w PSCP-015, do akceptacji w PR. Spełnia FR-031/032, T-
 | Temat | Decyzja | Uzasadnienie |
 |---|---|---|
 | Kto zatwierdza | Tylko rola Security Manager. Administrator bez tej roli dostaje 403 | FR-003, docs/07 |
-| Zasada czterech oczu | Na razie nie wymagana: Security Manager może zatwierdzić własny szkic. Audyt zapisuje autora i zatwierdzającego osobno | Polityka zatwierdzeń w małych zespołach to otwarte pytanie PSCP-034 (docs/16). Wymuszenie teraz zablokowałoby zespoły jednoosobowe |
+| Zasada czterech oczu | Nie wymagana: Security Manager może zatwierdzić własny szkic. Audyt zapisuje autora i zatwierdzającego osobno | Decyzja właściciela (2026-12-02): bezpieczeństwem często zajmuje się jedna osoba, a system ma jej pomagać w pracy, nie blokować |
 | Rewizje | Każdy zapis to nowy wiersz. Triggery blokują DELETE/TRUNCATE i zmianę treści decyzji (wynik, uzasadnienie, dowody, autor, SBOM); zmieniać się mogą tylko pola stanu | ADR-005, ślad decyzji |
 | Równoległa edycja | `If-Match` z numerem ostatniej widzianej rewizji (`"0"` dla pierwszej). Brak nagłówka → 428, nieaktualny → 412 z bieżącym `ETag` | Dwie osoby nie nadpiszą się po cichu |
 | Zatwierdzenie | Tylko najnowszy szkic; starszy szkic, już zatwierdzony lub zastąpiony → 409. Szkic napisany przy innym SBOM niż bieżący → 409 | Zatwierdza się dokładnie to, co widać, przy aktualnym SBOM |
