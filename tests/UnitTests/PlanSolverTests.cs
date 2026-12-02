@@ -1,0 +1,164 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+
+using Aftory.Infrastructure.Planning;
+
+namespace Aftory.UnitTests;
+
+/// <summary>Plan solver: objective, budget, explanation and the optimal/heuristic distinction (FR-052/053, T-PL-01–03).</summary>
+public class PlanSolverTests
+{
+    private static Guid[] Gaps(int n) => [.. Enumerable.Range(1, n).Select(i => new Guid(i, 0, 0, new byte[8]))];
+
+    private static SolverItem Item(string id, int minutes, params Guid[] gaps) => new(id, minutes, gaps);
+
+    [Fact]
+    public void T_PL_01_one_bulk_action_beats_several_cheap_single_ones_when_it_covers_the_same_for_less()
+    {
+        var g = Gaps(5);
+        var items = new[]
+        {
+            Item("bulk", 30, g),
+            Item("visit-1", 10, g[0]), Item("visit-2", 10, g[1]), Item("visit-3", 10, g[2]), Item("visit-4", 10, g[3]), Item("visit-5", 10, g[4]),
+        };
+
+        var result = PlanSolver.Solve(items, g, budget: null);
+
+        Assert.Equal(SolverMode.Optimal, result.Mode);
+        Assert.Equal(("bulk", 30, 5), (Assert.Single(result.Steps).Id, result.Minutes, result.Covered));
+        Assert.Empty(result.UncoveredGapIds);
+    }
+
+    [Fact]
+    public void T_PL_02_the_budget_is_never_exceeded_and_what_does_not_fit_stays_uncovered()
+    {
+        var g = Gaps(4);
+        var items = new[] { Item("a", 20, g[0], g[1]), Item("b", 15, g[2]), Item("c", 15, g[3]), Item("d", 50, g) };
+
+        var result = PlanSolver.Solve(items, g, budget: 35);
+
+        Assert.True(result.Minutes <= 35);
+        Assert.Equal(3, result.Covered);
+        Assert.Equal(["a", "b"], result.Steps.Select(s => s.Id).Order());
+        Assert.Equal(new[] { g[3] }, result.UncoveredGapIds);
+    }
+
+    [Fact]
+    public void T_PL_02_overlapping_candidates_never_count_a_gap_twice_and_steps_name_only_new_gaps()
+    {
+        var g = Gaps(3);
+        var items = new[] { Item("a", 10, g[0], g[1]), Item("b", 10, g[1], g[2]) };
+
+        var result = PlanSolver.Solve(items, g, budget: null);
+
+        Assert.Equal(3, result.Covered);
+        Assert.Equal(3, result.Steps.Sum(s => s.NewGapIds.Count));
+    }
+
+    [Fact]
+    public void A_gap_no_candidate_covers_is_reported_and_a_zero_budget_still_takes_free_candidates()
+    {
+        var g = Gaps(3);
+        var items = new[] { Item("free", 0, g[0]), Item("paid", 5, g[1]) };
+
+        var result = PlanSolver.Solve(items, g, budget: 0);
+
+        Assert.Equal(("free", 0), (Assert.Single(result.Steps).Id, result.Minutes));
+        Assert.Equal(new[] { g[1], g[2] }.Order(), result.UncoveredGapIds);
+    }
+
+    [Fact]
+    public void Equal_coverage_and_cost_prefers_fewer_actions_then_smaller_ids()
+    {
+        var g = Gaps(2);
+        var fewer = PlanSolver.Solve([Item("a", 5, g[0]), Item("b", 5, g[1]), Item("z", 10, g)], g, budget: null);
+        Assert.Equal("z", Assert.Single(fewer.Steps).Id);
+
+        var ids = PlanSolver.Solve([Item("y", 10, g), Item("x", 10, g)], g, budget: null);
+        Assert.Equal("x", Assert.Single(ids.Steps).Id);
+    }
+
+    [Fact]
+    public void Brute_force_agrees_with_the_exact_solver_on_random_problems()
+    {
+        var random = new Random(20261202);
+        for (var round = 0; round < 300; round++)
+        {
+            var g = Gaps(random.Next(1, 12));
+            var items = Enumerable.Range(0, random.Next(0, 11)).Select(i => Item($"c{i:00}", random.Next(0, 4) == 0 ? 0 : random.Next(1, 40),
+                [.. g.Where(_ => random.Next(3) == 0)])).ToList();
+            int? budget = random.Next(3) == 0 ? null : random.Next(0, 80);
+
+            var result = PlanSolver.Solve(items, g, budget);
+            var best = BruteForce(items, g, budget);
+
+            Assert.Equal(SolverMode.Optimal, result.Mode);
+            Assert.True(PlanSolver.Compare(result.Covered, result.Minutes, [.. result.Steps.Select(s => s.Id).Order(StringComparer.Ordinal)],
+                best.Covered, best.Minutes, best.Ids) == 0, $"round {round}: {result.Covered}/{result.Minutes} vs {best.Covered}/{best.Minutes}");
+        }
+    }
+
+    [Fact]
+    public void T_PL_03_a_large_problem_is_solved_heuristically_feasible_and_said_so()
+    {
+        var random = new Random(7);
+        var g = Gaps(300);
+        var items = Enumerable.Range(0, 200).Select(i => Item($"c{i:000}", random.Next(1, 60), [.. g.Where(_ => random.Next(20) == 0)])).ToList();
+
+        var result = PlanSolver.Solve(items, g, budget: 400);
+
+        Assert.Equal((SolverMode.Heuristic, "too_many_candidates"), (result.Mode, result.HeuristicReason));
+        Assert.True(result.Minutes <= 400);
+        Assert.Equal(result.Minutes, result.Steps.Sum(s => s.Minutes));
+        Assert.Equal(result.Covered + result.UncoveredGapIds.Count, g.Length);
+    }
+
+    [Fact]
+    public void T_PL_03_running_out_of_time_gives_a_feasible_heuristic_result()
+    {
+        var random = new Random(11);
+        var g = Gaps(120);
+        var items = Enumerable.Range(0, 40).Select(i => Item($"c{i:00}", random.Next(1, 30), [.. g.Where(_ => random.Next(6) == 0)])).ToList();
+
+        var result = PlanSolver.Solve(items, g, budget: 120, new SolverOptions(TimeLimit: TimeSpan.Zero));
+
+        Assert.Equal((SolverMode.Heuristic, "time_limit"), (result.Mode, result.HeuristicReason));
+        Assert.True(result.Minutes <= 120);
+        Assert.True(result.Covered > 0);
+    }
+
+    [Fact]
+    public void The_same_input_gives_the_same_plan_in_any_order()
+    {
+        var g = Gaps(6);
+        var items = new[] { Item("a", 10, g[0], g[1]), Item("b", 10, g[2], g[3]), Item("c", 10, g[4], g[5]), Item("d", 25, g) };
+
+        var first = PlanSolver.Solve(items, g, budget: 30);
+        var second = PlanSolver.Solve([.. items.Reverse()], [.. g.Reverse()], budget: 30);
+
+        Assert.Equal(first.Steps.Select(s => s.Id), second.Steps.Select(s => s.Id));
+        Assert.Equal("d", Assert.Single(first.Steps).Id);
+    }
+
+    private static (int Covered, int Minutes, List<string> Ids) BruteForce(List<SolverItem> items, Guid[] gaps, int? budget)
+    {
+        (int Covered, int Minutes, List<string> Ids) best = (0, 0, []);
+        for (var mask = 0; mask < 1 << items.Count; mask++)
+        {
+            var chosen = items.Where((_, i) => (mask & (1 << i)) != 0).ToList();
+            var minutes = chosen.Sum(c => c.Minutes);
+            if (budget is { } b && minutes > b)
+            {
+                continue;
+            }
+
+            var covered = chosen.SelectMany(c => c.GapIds).Where(gaps.Contains).Distinct().Count();
+            var ids = chosen.Select(c => c.Id).Order(StringComparer.Ordinal).ToList();
+            if (PlanSolver.Compare(covered, minutes, ids, best.Covered, best.Minutes, best.Ids) < 0)
+            {
+                best = (covered, minutes, ids);
+            }
+        }
+
+        return best;
+    }
+}

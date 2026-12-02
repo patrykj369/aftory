@@ -103,3 +103,37 @@ internal sealed class PlanningConstraintConfiguration : IEntityTypeConfiguration
             .HasPrincipalKey(a => new { a.TenantId, a.Id }).OnDelete(DeleteBehavior.Restrict);
     }
 }
+
+internal sealed class CampaignPlanConfiguration : IEntityTypeConfiguration<CampaignPlan>
+{
+    public void Configure(EntityTypeBuilder<CampaignPlan> b)
+    {
+        b.ToTable("campaign_plans", t => t.HasCheckConstraint("ck_campaign_plans_budget", "budget_minutes IS NULL OR budget_minutes >= 0"));
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).HasColumnName("id");
+        b.Property(x => x.TenantId).HasColumnName("tenant_id");
+        b.Property(x => x.CampaignId).HasColumnName("campaign_id");
+        b.Property(x => x.Status).HasColumnName("status").HasMaxLength(20).HasConversion(SnakeEnum.Converter<PlanStatus>());
+        b.Property(x => x.BudgetMinutes).HasColumnName("budget_minutes");
+        b.Property(x => x.AllowCustomerContact).HasColumnName("allow_customer_contact");
+        b.Property(x => x.AllowOfflineReports).HasColumnName("allow_offline_reports");
+        b.Property(x => x.JobId).HasColumnName("job_id");
+        b.Property(x => x.Algorithm).HasColumnName("algorithm").HasMaxLength(40);
+        b.Property(x => x.Mode).HasColumnName("mode").HasMaxLength(20);
+        b.Property(x => x.HeuristicReason).HasColumnName("heuristic_reason").HasMaxLength(40);
+        b.Property(x => x.ExpectedMinutes).HasColumnName("expected_minutes");
+        b.Property(x => x.CoveredGaps).HasColumnName("covered_gaps");
+        b.Property(x => x.TotalGaps).HasColumnName("total_gaps");
+        b.Property(x => x.InputDigest).HasColumnName("input_digest").HasMaxLength(64);
+        b.Property(x => x.Snapshot).HasColumnName("snapshot").HasColumnType("jsonb");
+        b.Property(x => x.Result).HasColumnName("result").HasColumnType("jsonb");
+        b.Property(x => x.ElapsedMs).HasColumnName("elapsed_ms");
+        b.Property(x => x.Failure).HasColumnName("failure").HasMaxLength(500);
+        b.Property(x => x.CreatedAt).HasColumnName("created_at");
+        b.Property(x => x.CreatedBy).HasColumnName("created_by");
+        b.Property(x => x.ComputedAt).HasColumnName("computed_at");
+        b.HasIndex(x => new { x.TenantId, x.CampaignId, x.CreatedAt });
+        b.HasOne<Aftory.Domain.Campaigns.Campaign>().WithMany().HasForeignKey(x => new { x.TenantId, x.CampaignId })
+            .HasPrincipalKey(c => new { c.TenantId, c.Id }).OnDelete(DeleteBehavior.Restrict);
+    }
+}

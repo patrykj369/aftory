@@ -91,6 +91,7 @@ app.MapNodeEvidenceEndpoints();
 app.MapExposureEndpoints();
 app.MapCampaignEndpoints();
 app.MapPlanningEndpoints();
+app.MapPlanEndpoints();
 
 await app.RunAsync();
 return 0;

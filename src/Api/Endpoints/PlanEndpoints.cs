@@ -1,0 +1,67 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Aftory.Api.Auth;
+using Aftory.Api.Http;
+using Aftory.Domain.Identity;
+using Aftory.Domain.Planning;
+using Aftory.Infrastructure.Persistence.Configurations;
+using Aftory.Infrastructure.Planning;
+
+namespace Aftory.Api.Endpoints;
+
+/// <summary>Verification plans of a campaign: computed as a job, explained, and marked stale when inputs change (FR-052/053, PSCP-032).</summary>
+internal static class PlanEndpoints
+{
+    private static readonly Role[] Writers = [Role.Administrator, Role.SecurityManager, Role.Operator];
+
+    [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+    public sealed record PlanRequestDto(int? MinutesBudget, bool? AllowCustomerContact, bool? AllowOfflineReports);
+
+    public sealed record PlanDto(Guid Id, Guid CampaignId, string Status, int? MinutesBudget, bool AllowCustomerContact, bool AllowOfflineReports,
+        Guid? JobId, string? Algorithm, string? Mode, string? HeuristicReason, int? ExpectedMinutes, int? CoveredGaps, int? TotalGaps,
+        string? InputDigest, long? ElapsedMs, string? Failure, bool? Stale, DateTimeOffset CreatedAt, Guid? CreatedBy, DateTimeOffset? ComputedAt,
+        JsonElement? Snapshot, JsonElement? Result);
+
+    public sealed record PlanAccepted(PlanDto Plan, PlatformEndpoints.JobDto Job);
+
+    public sealed record PlanListDto(IReadOnlyList<PlanDto> Items);
+
+    public static IEndpointRouteBuilder MapPlanEndpoints(this IEndpointRouteBuilder app)
+    {
+        app.MapPost("/api/v1/campaigns/{campaignId:guid}/plans", async (Guid campaignId, PlanRequestDto input, MemberContext member, PlanService plans,
+                CancellationToken ct) =>
+            {
+                var request = new PlanRequest(input.MinutesBudget, input.AllowCustomerContact ?? false, input.AllowOfflineReports ?? false);
+                var (outcome, plan, job, detail) = await plans.RequestAsync(campaignId, request, member.UserId, ct);
+                return outcome switch
+                {
+                    PlanOutcome.NotFound => Problems.NotFound(),
+                    PlanOutcome.Invalid => Problems.Validation("minutesBudget", detail!),
+                    _ => TypedResults.Accepted($"/api/v1/plans/{plan!.Id}", new PlanAccepted(ToDto(plan, null, full: false), PlatformEndpoints.ToDto(job!))),
+                };
+            })
+            .WithName("ComputePlan").WithTags("Planner").RequireTenant(Writers);
+
+        app.MapGet("/api/v1/campaigns/{campaignId:guid}/plans", async (Guid campaignId, PlanService plans, CancellationToken ct) =>
+            TypedResults.Ok(new PlanListDto([.. (await plans.ListAsync(campaignId, ct)).Select(p => ToDto(p, null, full: false))])))
+            .WithName("ListCampaignPlans").WithTags("Planner").RequireTenant(Roles.All);
+
+        app.MapGet("/api/v1/plans/{planId:guid}", async (Guid planId, PlanService plans, CancellationToken ct) =>
+            {
+                var plan = await plans.FindAsync(planId, ct);
+                return plan is null ? Problems.NotFound() : TypedResults.Ok(ToDto(plan, await plans.IsStaleAsync(plan, ct), full: true));
+            })
+            .WithName("GetPlan").WithTags("Planner").RequireTenant(Roles.All);
+
+        return app;
+    }
+
+    private static PlanDto ToDto(CampaignPlan p, bool? stale, bool full) =>
+        new(p.Id, p.CampaignId, SnakeEnumPublic.ToWire(p.Status), p.BudgetMinutes, p.AllowCustomerContact, p.AllowOfflineReports, p.JobId, p.Algorithm,
+            p.Mode, p.HeuristicReason, p.ExpectedMinutes, p.CoveredGaps, p.TotalGaps, p.InputDigest, p.ElapsedMs, p.Failure, stale, p.CreatedAt,
+            p.CreatedBy, p.ComputedAt, full ? Element(p.Snapshot) : null, full ? Element(p.Result) : null);
+
+    private static JsonElement? Element(string? json) => json is null ? null : JsonDocument.Parse(json).RootElement.Clone();
+}
