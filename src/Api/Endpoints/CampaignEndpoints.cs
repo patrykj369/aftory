@@ -50,7 +50,7 @@ internal static class CampaignEndpoints
     public sealed record ExcludedDto(Guid InstallationId, string InstallationExternalId, string? Reason, DateTimeOffset ExcludedAt);
 
     public sealed record TaskDto(Guid Id, Guid CampaignId, Guid? InstallationId, string Type, string Title, string? OwnerRef, DateTimeOffset? DueAt,
-        string Status, string? Result, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, DateTimeOffset? CompletedAt);
+        string Status, string? Result, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, DateTimeOffset? CompletedAt, Guid? PlanId);
 
     public sealed record CampaignDetailDto(CampaignDto Campaign, ReleaseRef? TargetRelease, IReadOnlyDictionary<string, int> Totals,
         IReadOnlyList<ScopeRowDto> Installations, IReadOnlyList<ExcludedDto> Excluded, IReadOnlyList<ExposureRowDto> NewInstallations,
@@ -268,7 +268,7 @@ internal static class CampaignEndpoints
 
     internal static TaskDto ToDto(CampaignTask t) =>
         new(t.Id, t.CampaignId, t.InstallationId, SnakeEnumPublic.ToWire(t.Type), t.Title, t.OwnerRef, t.DueAt, SnakeEnumPublic.ToWire(t.Status), t.Result,
-            t.CreatedAt, t.UpdatedAt, t.CompletedAt);
+            t.CreatedAt, t.UpdatedAt, t.CompletedAt, t.PlanId);
 
     private static string? Text(string? value, int max, string field, Dictionary<string, string[]> errors)
     {

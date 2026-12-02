@@ -1423,3 +1423,46 @@ tr[aria-selected='true'] {
 .campaign-plan-link {
   margin-left: 16px;
 }
+/* Verification plan (PSCP-033): numbers first, then mode, steps and open gaps. */
+.plan-settings {
+  margin-bottom: 12px;
+}
+.plan-settings .check-row {
+  flex: 1 1 260px;
+  padding-bottom: 8px;
+}
+.plan-history {
+  max-width: 520px;
+  margin: 12px 0;
+}
+.plan {
+  display: grid;
+  gap: 12px;
+  margin-top: 12px;
+}
+.plan-stale {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+.plan-stale p {
+  margin: 0;
+}
+.plan-mode {
+  margin: 0;
+}
+.plan-approve {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.plan-approve p {
+  margin: 0;
+}
+@media (max-width: 640px) {
+  .plan-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Aftory API
-  version: 1.0.0-draft.18
+  version: 1.0.0-draft.19
   summary: Versioned HTTP contract of the Aftory platform (PSCP-004).
   description: |
     Contract-first description of the MVP API (docs/06 §3). `x-aftory-status` says whether an
@@ -2788,11 +2788,27 @@ paths:
     post:
       tags: [Planner]
       operationId: approvePlan
-      summary: Approve a plan snapshot and create tasks; approving the same plan again creates nothing new (FR-054).
-      x-aftory-status: planned
+      summary: >-
+        Approve a ready, current plan and create one campaign task per step (FR-054). A step with an open task from an
+        earlier approval reuses it, so approving again or approving an identical plan creates nothing new. A stale plan
+        or one still computing gives 409 (FR-055). Tasks never change any evidence state.
+      x-aftory-status: implemented
       x-aftory-task: PSCP-033
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
       responses:
-        '200': { description: Tasks created or already present }
+        '200':
+          description: Tasks created or already present
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [plan, tasks, created, reused]
+                properties:
+                  plan: { $ref: '#/components/schemas/Plan' }
+                  tasks: { type: array, items: { $ref: '#/components/schemas/CampaignTask' } }
+                  created: { type: integer, minimum: 0 }
+                  reused: { type: integer, minimum: 0 }
         default: { $ref: '#/components/responses/Problem' }
 
   /campaigns/{campaignId}/communications:
@@ -4239,6 +4255,7 @@ components:
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
         completedAt: { type: [string, 'null'], format: date-time }
+        planId: { type: [string, 'null'], format: uuid, description: The approved plan that created the task (PSCP-033). }
 
     CampaignDetail:
       type: object
@@ -4374,6 +4391,8 @@ components:
         createdAt: { $ref: '../schemas/common.v1.schema.json#/$defs/timestamp' }
         createdBy: { type: [string, 'null'], format: uuid }
         computedAt: { type: [string, 'null'], format: date-time }
+        approvedAt: { type: [string, 'null'], format: date-time }
+        approvedBy: { type: [string, 'null'], format: uuid }
         snapshot:
           type: [object, 'null']
           description: Gaps, usable candidates with action revision and frozen minutes, and exclusions with reasons.

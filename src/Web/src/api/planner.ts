@@ -149,3 +149,64 @@ export const removeConstraint = (tenantId: string, constraintId: string, reason:
 
 export const getCoverage = (tenantId: string, campaignId: string, signal?: AbortSignal) =>
   api<Coverage>(`/campaigns/${enc(campaignId)}/coverage`, { tenantId, signal });
+
+// Plans (PSCP-032/033): computed as a job, explained, approved into campaign tasks.
+export type PlanStatus = 'computing' | 'ready' | 'failed';
+export type UncoveredReason = 'no_candidate' | 'excluded_by_plan_settings' | 'over_budget';
+
+export interface PlanStep {
+  order: number;
+  candidateId: string;
+  actionId: string;
+  actionName: string;
+  installationId: string | null;
+  minutes: number;
+  waitHours: number | null;
+  newGapIds: string[];
+  alternativeCandidateIds: string[];
+}
+
+export interface PlanSnapshot {
+  gaps: { id: string; installationId: string; installationExternalId: string; nodeExternalId: string | null; reason: string; resolution: GapResolution }[];
+  candidates: { id: string; actionId: string; actionName: string; installationId: string | null; minutes: number; requiresCustomerContact: boolean }[];
+}
+
+export interface Plan {
+  id: string;
+  campaignId: string;
+  status: PlanStatus;
+  minutesBudget: number | null;
+  allowCustomerContact: boolean;
+  allowOfflineReports: boolean;
+  algorithm: string | null;
+  mode: 'optimal' | 'heuristic' | null;
+  heuristicReason: 'too_many_candidates' | 'time_limit' | null;
+  expectedMinutes: number | null;
+  coveredGaps: number | null;
+  totalGaps: number | null;
+  elapsedMs: number | null;
+  failure: string | null;
+  stale: boolean | null;
+  createdAt: string;
+  computedAt: string | null;
+  approvedAt: string | null;
+  snapshot: PlanSnapshot | null;
+  result: { steps: PlanStep[]; uncovered: { gapId: string; reason: UncoveredReason; exclusionReasons: string[] }[] } | null;
+}
+
+export interface PlanSettings {
+  minutesBudget?: number;
+  allowCustomerContact: boolean;
+  allowOfflineReports: boolean;
+}
+
+export const computePlan = (tenantId: string, campaignId: string, settings: PlanSettings) =>
+  api<{ plan: Plan }>(`/campaigns/${enc(campaignId)}/plans`, { method: 'POST', tenantId, body: settings });
+
+export const listPlans = (tenantId: string, campaignId: string, signal?: AbortSignal) =>
+  api<{ items: Plan[] }>(`/campaigns/${enc(campaignId)}/plans`, { tenantId, signal });
+
+export const getPlan = (tenantId: string, planId: string, signal?: AbortSignal) => api<Plan>(`/plans/${enc(planId)}`, { tenantId, signal });
+
+export const approvePlan = (tenantId: string, planId: string) =>
+  api<{ plan: Plan; tasks: { id: string }[]; created: number; reused: number }>(`/plans/${enc(planId)}/approve`, { method: 'POST', tenantId });

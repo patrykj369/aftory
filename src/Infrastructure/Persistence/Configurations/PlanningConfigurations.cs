@@ -132,6 +132,8 @@ internal sealed class CampaignPlanConfiguration : IEntityTypeConfiguration<Campa
         b.Property(x => x.CreatedAt).HasColumnName("created_at");
         b.Property(x => x.CreatedBy).HasColumnName("created_by");
         b.Property(x => x.ComputedAt).HasColumnName("computed_at");
+        b.Property(x => x.ApprovedAt).HasColumnName("approved_at");
+        b.Property(x => x.ApprovedBy).HasColumnName("approved_by");
         b.HasIndex(x => new { x.TenantId, x.CampaignId, x.CreatedAt });
         b.HasOne<Aftory.Domain.Campaigns.Campaign>().WithMany().HasForeignKey(x => new { x.TenantId, x.CampaignId })
             .HasPrincipalKey(c => new { c.TenantId, c.Id }).OnDelete(DeleteBehavior.Restrict);

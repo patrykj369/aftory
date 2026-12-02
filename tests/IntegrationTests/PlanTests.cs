@@ -17,7 +17,9 @@ public class PlanTests(PostgresApiFactory factory) : IClassFixture<PostgresApiFa
     private sealed record Created(Guid Id);
     private sealed record ActionDto(Guid Id, int Revision);
     private sealed record CampaignRef(Guid Id);
-    private sealed record CampaignDetail(CampaignRef Campaign);
+    private sealed record TaskDto(Guid Id, Guid? InstallationId, string Type, string Title, string? OwnerRef, string Status, Guid? PlanId);
+    private sealed record CampaignDetail(CampaignRef Campaign, Dictionary<string, int> Totals, TaskDto[] Tasks);
+    private sealed record Approval(Plan Plan, TaskDto[] Tasks, int Created, int Reused);
     private sealed record Job(Guid Id, string Type);
     private sealed record Step(int Order, string CandidateId, Guid ActionId, string ActionName, Guid? InstallationId, int Minutes, Guid[] NewGapIds,
         string[] AlternativeCandidateIds);
@@ -27,7 +29,7 @@ public class PlanTests(PostgresApiFactory factory) : IClassFixture<PostgresApiFa
     private sealed record SnapshotCandidate(string Id, Guid ActionId, int ActionRevision, int Minutes);
     private sealed record Snapshot(SnapshotGap[] Gaps, SnapshotCandidate[] Candidates);
     private sealed record Plan(Guid Id, string Status, int? MinutesBudget, string? Algorithm, string? Mode, string? HeuristicReason, int? ExpectedMinutes,
-        int? CoveredGaps, int? TotalGaps, string? InputDigest, bool? Stale, Snapshot? Snapshot, Result? Result);
+        int? CoveredGaps, int? TotalGaps, string? InputDigest, bool? Stale, DateTimeOffset? ApprovedAt, Snapshot? Snapshot, Result? Result);
     private sealed record Accepted(Plan Plan, Job Job);
     private sealed record PlanList(Plan[] Items);
 
@@ -156,5 +158,59 @@ public class PlanTests(PostgresApiFactory factory) : IClassFixture<PostgresApiFa
         var again = await ComputeAsync(lab, campaign, new { minutesBudget = 60, allowCustomerContact = true, allowOfflineReports = true });
         Assert.Equal((report.Id, 60, false), (Assert.Single(again.Result!.Steps).ActionId, again.ExpectedMinutes!.Value, again.Stale!.Value));
         Assert.Equal(HttpStatusCode.NotFound, (await lab.Viewer.GetAsync(U($"/api/v1/plans/{Guid.NewGuid()}"))).StatusCode);
+    }
+
+    [Fact]
+    public async Task T_PL_04_approving_creates_tasks_once_and_a_done_task_without_evidence_changes_nothing()
+    {
+        var lab = await LabAsync();
+        var campaign = (await Expect<CampaignDetail>(await lab.Admin.PostAsJsonAsync(U("/api/v1/campaigns"),
+            new { productId = lab.Product, vulnerabilityId = Ghsa, ownerRef = "security-lead" }), HttpStatusCode.Created)).Campaign.Id;
+        var monitoring = await Expect<ActionDto>(await lab.Admin.PostAsJsonAsync(U("/api/v1/actions"),
+            new { name = "Monitoring export", type = "monitoring_read", ownerRef = "ops", costMode = "once", expectedMinutes = 30 }), HttpStatusCode.Created);
+        var report = await Expect<ActionDto>(await lab.Admin.PostAsJsonAsync(U("/api/v1/actions"),
+            new { name = "Customer report", type = "customer_report", ownerRef = "account-team", expectedMinutes = 60 }), HttpStatusCode.Created);
+        var before = await Expect<CampaignDetail>(await lab.Viewer.GetAsync(U($"/api/v1/campaigns/{campaign}")));
+
+        var plan = await ComputeAsync(lab, campaign, new { allowCustomerContact = true, allowOfflineReports = true });
+        Assert.Equal(HttpStatusCode.Forbidden, (await lab.Viewer.PostAsync(U($"/api/v1/plans/{plan.Id}/approve"), null)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await lab.Admin.PostAsync(U($"/api/v1/plans/{Guid.NewGuid()}/approve"), null)).StatusCode);
+
+        var approved = await Expect<Approval>(await lab.Admin.PostAsync(U($"/api/v1/plans/{plan.Id}/approve"), null));
+        Assert.Equal((2, 0), (approved.Created, approved.Reused));
+        Assert.NotNull(approved.Plan.ApprovedAt);
+        Assert.All(approved.Tasks, t => Assert.Equal(("contact", "account-team", "open", plan.Id), (t.Type, t.OwnerRef, t.Status, t.PlanId!.Value)));
+        Assert.Equal(new[] { "Customer report · north-prod", "Customer report · south-prod" }, approved.Tasks.Select(t => t.Title).Order());
+
+        // Approving again, or approving an identical recomputed plan, creates nothing new.
+        var again = await Expect<Approval>(await lab.Admin.PostAsync(U($"/api/v1/plans/{plan.Id}/approve"), null));
+        Assert.Equal((0, 2), (again.Created, again.Reused));
+        var identical = await ComputeAsync(lab, campaign, new { allowCustomerContact = true, allowOfflineReports = true });
+        Assert.Equal(plan.InputDigest, identical.InputDigest);
+        var reused = await Expect<Approval>(await lab.Admin.PostAsync(U($"/api/v1/plans/{identical.Id}/approve"), null));
+        Assert.Equal((0, 2), (reused.Created, reused.Reused));
+        Assert.Equal(approved.Tasks.Select(t => t.Id).Order(), reused.Tasks.Select(t => t.Id).Order());
+
+        // A task done without evidence leaves every installation state as it was.
+        var task = approved.Tasks[0];
+        await Expect<TaskDto>(await lab.Admin.PatchAsJsonAsync(U($"/api/v1/campaign-tasks/{task.Id}"), new { status = "done", result = "Report requested." }));
+        var after = await Expect<CampaignDetail>(await lab.Viewer.GetAsync(U($"/api/v1/campaigns/{campaign}")));
+        Assert.Equal(before.Totals, after.Totals);
+        Assert.Equal(2, after.Tasks.Count(t => t.PlanId == plan.Id));
+
+        // A stale plan needs a new computation and review; a plan still computing cannot be approved either.
+        await Expect<ActionDto>(await lab.Admin.PatchAsJsonAsync(U($"/api/v1/actions/{monitoring.Id}"), new { revision = 1, expectedMinutes = 5 }));
+        var stale = await ComputeAsync(lab, campaign, new { allowCustomerContact = true, allowOfflineReports = true });
+        await Expect<ActionDto>(await lab.Admin.PatchAsJsonAsync(U($"/api/v1/actions/{report.Id}"), new { revision = 1, expectedMinutes = 50 }));
+        Assert.Equal(HttpStatusCode.Conflict, (await lab.Admin.PostAsync(U($"/api/v1/plans/{stale.Id}/approve"), null)).StatusCode);
+        var queued = await Expect<Accepted>(await lab.Admin.PostAsJsonAsync(U($"/api/v1/campaigns/{campaign}/plans"), new { }), HttpStatusCode.Accepted);
+        Assert.Equal(HttpStatusCode.Conflict, (await lab.Admin.PostAsync(U($"/api/v1/plans/{queued.Plan.Id}/approve"), null)).StatusCode);
+        await DrainAsync();
+
+        // After the done task, a fresh plan creates a task again only for the step that has no open task.
+        var next = await ComputeAsync(lab, campaign, new { allowCustomerContact = true, allowOfflineReports = true });
+        var nextApproval = await Expect<Approval>(await lab.Admin.PostAsync(U($"/api/v1/plans/{next.Id}/approve"), null));
+        Assert.Equal(nextApproval.Tasks.Length, nextApproval.Created + nextApproval.Reused);
+        Assert.DoesNotContain(nextApproval.Tasks, t => t.Id == task.Id);
     }
 }

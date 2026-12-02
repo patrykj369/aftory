@@ -22,6 +22,7 @@ import {
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
 import { Link, navigate } from '../router';
+import { PlanPanel } from './PlanPanel';
 import { canEditRegistry } from './Products';
 
 export type PlannerClient = Omit<typeof plannerApi, 'actionTypes' | 'resolutions' | 'suggestedResolutions'> &
@@ -33,8 +34,8 @@ const defaultClient: PlannerClient = { ...plannerApi, listCampaigns: campaignsAp
 type Catalog = { actions: CatalogAction[]; constraints: PlanningConstraint[] };
 
 /**
- * Gap Planner, first part (FR-051): the gaps of a campaign against the action catalogue, with costs, exclusions
- * and what stays uncovered; the catalogue and the constraints. Choosing actions within a budget comes with plans.
+ * Gap Planner (FR-051–055): the gaps of a campaign against the action catalogue, with costs, exclusions and what
+ * stays uncovered; the plan chosen within a budget and its approval; the catalogue and the constraints.
  */
 export function Planner({ tenant, client = defaultClient }: { tenant: Membership; client?: PlannerClient }) {
   const { t } = useI18n();
@@ -121,6 +122,13 @@ export function Planner({ tenant, client = defaultClient }: { tenant: Membership
         )}
         {campaignId && <CoverageView key={`${campaignId}:${version}`} tenant={tenant} client={client} campaignId={campaignId} />}
       </section>
+
+      {campaignId && (
+        <section className="panel" aria-labelledby="planner-plan">
+          <h2 id="planner-plan">{t('plan.title')}</h2>
+          <PlanPanel key={campaignId} tenant={tenant} client={client} campaignId={campaignId} canEdit={canEdit} />
+        </section>
+      )}
 
       <section className="panel" aria-labelledby="planner-catalog">
         <h2 id="planner-catalog">{t('planner.catalog')}</h2>
