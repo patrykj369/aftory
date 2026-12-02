@@ -6,7 +6,7 @@ Status: zaimplementowane w PSCP-030, do akceptacji w PR. Spełnia FR-060 (kampan
 
 ## Zasada
 
-Kampania koordynuje pracę, ale nigdy nie ustala stanu bezpieczeństwa. Stan każdej instalacji w kampanii jest liczony przy odczycie tym samym algorytmem co widok instalacji i lista wpływu (docs/29, docs/30). Status kampanii (`open`, `verified_closed`, `closed_with_exceptions`, `reopened`) jest statusem przepływu pracy. Zamknięcie i ponowne otwarcie przychodzą w PSCP-034. Zakończenie zadania nie jest dowodem.
+Kampania koordynuje pracę, ale nigdy nie ustala stanu bezpieczeństwa. Stan każdej instalacji w kampanii jest liczony przy odczycie tym samym algorytmem co widok instalacji i lista wpływu (docs/29, docs/30). Status kampanii (`open`, `verified_closed`, `closed_with_exceptions`, `reopened`) jest statusem przepływu pracy. Zamknięcie i ponowne otwarcie opisuje [docs/35](35_CAMPAIGN_CLOSURE.md). Zakończenie zadania nie jest dowodem.
 
 ## Tworzenie
 
@@ -56,7 +56,7 @@ Instalacja produktu, która nie jest wycofana i nie ma decyzji w kampanii (ani d
 ## Ograniczenia
 
 - Stany są liczone przy odczycie dla najwyżej 2000 instalacji w zakresie. Migawki do raportu i zamknięcia przychodzą w PSCP-034/035.
-- Zamknięcie, wyjątki, komunikacja i ponowne otwarcie: PSCP-034. Plan weryfikacji i zadania z planu: PSCP-031–033. Raport: PSCP-035.
+- Zamknięcie, wyjątki, komunikacja i ponowne otwarcie: zrobione w PSCP-034, [docs/35](35_CAMPAIGN_CLOSURE.md). Plan weryfikacji i zadania z planu: PSCP-031–033. Raport: PSCP-035.
 - Lista kampanii pokazuje 500 najnowszych.
 - Katalog działań i pokrycie luk kampanii: zrobione w PSCP-031, [docs/32](32_ACTION_CATALOG.md).
 - Obliczenie planu z wyjaśnieniem: zrobione w PSCP-032, [docs/33](33_PLAN_SOLVER.md).

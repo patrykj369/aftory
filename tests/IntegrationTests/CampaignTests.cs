@@ -6,6 +6,9 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json.Nodes;
 using Aftory.Domain.Identity;
+using Aftory.Infrastructure.Campaigns;
+using Aftory.Infrastructure.Platform;
+using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 
 namespace Aftory.IntegrationTests;
@@ -25,8 +28,16 @@ public class CampaignTests(PostgresApiFactory factory) : IClassFixture<PostgresA
     private sealed record Excluded(Guid InstallationId, string InstallationExternalId, string? Reason);
     private sealed record ReleaseRef(Guid Id, string ExternalId, string VersionLabel);
     private sealed record TaskDto(Guid Id, Guid? InstallationId, string Type, string Title, string Status, string? Result, DateTimeOffset? CompletedAt);
+    private sealed record ClosureUnit(Guid InstallationId, string InstallationExternalId, string State, Guid? ExceptionId, string Verdict);
+    private sealed record Closure(string? Result, bool ReviewRequired, int Verified, int Excepted, ClosureUnit[] Blocking, Guid[] NewInstallationIds);
+    private sealed record ExceptionDto(Guid Id, Guid InstallationId, string Reason, DateTimeOffset ExpiresAt, bool InForce, DateTimeOffset? RevokedAt);
     private sealed record Detail(CampaignDto Campaign, ReleaseRef? TargetRelease, Dictionary<string, int> Totals, ScopeRow[] Installations,
-        Excluded[] Excluded, ExposureRow[] NewInstallations, TaskDto[] Tasks, string Algorithm, int PolicyRevision);
+        Excluded[] Excluded, ExposureRow[] NewInstallations, TaskDto[] Tasks, string Algorithm, int PolicyRevision, Closure Closure, ExceptionDto[] Exceptions);
+    private sealed record Communication(Guid Id, Guid InstallationId, string Channel, string? RecipientRef, DateTimeOffset OccurredAt, string Outcome);
+    private sealed record CommunicationList(Communication[] Items);
+    private sealed record StatusEvent(string Status, string PreviousStatus, string Reason, string[] Causes, Guid? ActorId, ClosureUnit[] Units);
+    private sealed record StatusHistory(StatusEvent[] Items);
+    private sealed record Blocked(ClosureUnit[] Blocking, Guid[] NewInstallationIds);
     private sealed record Summary(CampaignDto Campaign, int Included, int Excluded, int OpenTasks);
     private sealed record CampaignList(Summary[] Items);
     private sealed record ScopeEvent(int Revision, string Action, Guid[] InstallationIds, string? Reason);
@@ -275,5 +286,120 @@ public class CampaignTests(PostgresApiFactory factory) : IClassFixture<PostgresA
         var after = await GetAsync(lab.Viewer, campaign);
         Assert.Equal("partial", after.Installations.Single().Exposure.State);
         Assert.Equal("done", after.Tasks.Single().Status);
+    }
+
+    private static string In(TimeSpan delta) => (DateTimeOffset.UtcNow + delta).ToString("yyyy-MM-ddTHH:mm:ssZ", System.Globalization.CultureInfo.InvariantCulture);
+
+    [Fact]
+    public async Task T_CAM_01_verified_closure_is_refused_while_units_are_partial_and_exceptions_close_apart_until_one_is_revoked()
+    {
+        var lab = await LabAsync();
+        var campaign = (await Expect<Detail>(await CreateAsync(lab.Admin, lab), HttpStatusCode.Created)).Campaign.Id;
+        var (prod, test) = (lab.Installations[0], lab.Installations[1]);
+
+        // Both installations are partial (no nodes, no topology): no closure of any kind, and the response names them.
+        var detail = await GetAsync(lab.Viewer, campaign);
+        Assert.Equal((null, false, 0, 2), (detail.Closure.Result, detail.Closure.ReviewRequired, detail.Closure.Verified, detail.Closure.Blocking.Length));
+        Assert.Equal(HttpStatusCode.Forbidden, (await lab.Viewer.PostAsJsonAsync(U($"/api/v1/campaigns/{campaign}/close"), new { reason = "Done" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await lab.Security.PostAsJsonAsync(U($"/api/v1/campaigns/{campaign}/close"), new { })).StatusCode);
+        var refused = await lab.Security.PostAsJsonAsync(U($"/api/v1/campaigns/{campaign}/close"), new { reason = "Everything updated" });
+        Assert.Equal((HttpStatusCode)422, refused.StatusCode);
+        var blocked = (await refused.Content.ReadFromJsonAsync<Blocked>())!;
+        Assert.Equal(new[] { prod, test }.Order(), blocked.Blocking.Select(b => b.InstallationId).Order());
+        Assert.All(blocked.Blocking, b => Assert.Equal(("partial", "blocking"), (b.State, b.Verdict)));
+
+        // Communication is recorded, never sent, and confirms nothing.
+        Assert.Equal(HttpStatusCode.BadRequest, (await lab.Admin.PostAsJsonAsync(U($"/api/v1/campaigns/{campaign}/communications"),
+            new { installationId = prod, channel = "email", occurredAt = In(TimeSpan.FromDays(1)), outcome = "Will update" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await lab.Admin.PostAsJsonAsync(U($"/api/v1/campaigns/{campaign}/communications"),
+            new { installationId = prod, channel = "fax", occurredAt = In(-TimeSpan.FromHours(1)), outcome = "x" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await lab.Viewer.PostAsJsonAsync(U($"/api/v1/campaigns/{campaign}/communications"),
+            new { installationId = prod, channel = "email", occurredAt = In(-TimeSpan.FromHours(1)), outcome = "x" })).StatusCode);
+        var said = await Expect<Communication>(await lab.Admin.PostAsJsonAsync(U($"/api/v1/campaigns/{campaign}/communications"),
+            new
+            {
+                installationId = prod,
+                channel = "phone",
+                recipientRef = "crm:contact-42",
+                occurredAt = In(-TimeSpan.FromHours(2)),
+                outcome = "Customer will install b102 in the Friday window."
+            }), HttpStatusCode.Created);
+        Assert.Equal(("phone", "crm:contact-42"), (said.Channel, said.RecipientRef));
+        Assert.Single((await Expect<CommunicationList>(await lab.Viewer.GetAsync(U($"/api/v1/campaigns/{campaign}/communications")))).Items);
+        Assert.Equal(2, (await GetAsync(lab.Viewer, campaign)).Closure.Blocking.Length);
+
+        // Exceptions: a security decision with a reason and an end, one in force per installation.
+        var body = new { installationId = prod, reason = "Customer accepted the risk until the next maintenance window.", expiresAt = In(TimeSpan.FromDays(30)) };
+        var operatorUser = await factory.UserAsync("operator");
+        await factory.AddMemberAsync(lab.Tenant, operatorUser, Role.Operator);
+        Assert.Equal(HttpStatusCode.Forbidden, (await (await factory.SessionAsync(operatorUser)).PostAsJsonAsync(U($"/api/v1/campaigns/{campaign}/exceptions"),
+            body)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await lab.Security.PostAsJsonAsync(U($"/api/v1/campaigns/{campaign}/exceptions"),
+            new { installationId = prod, reason = "short", expiresAt = In(TimeSpan.FromDays(30)) })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await lab.Security.PostAsJsonAsync(U($"/api/v1/campaigns/{campaign}/exceptions"),
+            new { installationId = prod, reason = "Accepted risk for a while.", expiresAt = In(-TimeSpan.FromDays(1)) })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await lab.Security.PostAsJsonAsync(U($"/api/v1/campaigns/{campaign}/exceptions"),
+            new { installationId = prod, reason = "Accepted risk for a while.", expiresAt = In(TimeSpan.FromDays(400)) })).StatusCode);
+        var first = await Expect<ExceptionDto>(await lab.Security.PostAsJsonAsync(U($"/api/v1/campaigns/{campaign}/exceptions"), body), HttpStatusCode.Created);
+        Assert.True(first.InForce);
+        Assert.Equal(HttpStatusCode.Conflict, (await lab.Security.PostAsJsonAsync(U($"/api/v1/campaigns/{campaign}/exceptions"), body)).StatusCode);
+
+        // One unit excepted, one still partial: still no closure.
+        detail = await GetAsync(lab.Viewer, campaign);
+        Assert.Equal((null, 1, test), (detail.Closure.Result, detail.Closure.Excepted, Assert.Single(detail.Closure.Blocking).InstallationId));
+        Assert.Equal((HttpStatusCode)422, (await lab.Security.PostAsJsonAsync(U($"/api/v1/campaigns/{campaign}/close"), new { reason = "x" })).StatusCode);
+
+        await Expect<ExceptionDto>(await lab.Security.PostAsJsonAsync(U($"/api/v1/campaigns/{campaign}/exceptions"),
+            new { installationId = test, reason = "Test system, isolated network, accepted until rebuild.", expiresAt = In(TimeSpan.FromDays(14)) }),
+            HttpStatusCode.Created);
+        var closed = await Expect<Detail>(await lab.Security.PostAsJsonAsync(U($"/api/v1/campaigns/{campaign}/close"),
+            new { reason = "Both systems wait for their windows; risk accepted." }));
+        Assert.Equal(("closed_with_exceptions", false), (closed.Campaign.Status, closed.Closure.ReviewRequired));
+        // The exception never changes the technical state.
+        Assert.All(closed.Installations, i => Assert.Equal("partial", i.Exposure.State));
+        Assert.Equal(HttpStatusCode.Conflict, (await lab.Security.PostAsJsonAsync(U($"/api/v1/campaigns/{campaign}/close"), new { reason = "again" })).StatusCode);
+
+        // Revoking one exception breaks the closure: shown at once on read, and the review reopens it.
+        Assert.Equal(HttpStatusCode.BadRequest, (await lab.Security.PostAsJsonAsync(U($"/api/v1/campaign-exceptions/{first.Id}/revoke"), new { })).StatusCode);
+        await Expect<ExceptionDto>(await lab.Security.PostAsJsonAsync(U($"/api/v1/campaign-exceptions/{first.Id}/revoke"),
+            new { reason = "The customer withdrew the acceptance." }));
+        Assert.True((await GetAsync(lab.Viewer, campaign)).Closure.ReviewRequired);
+        var sweep = factory.Services.GetRequiredService<CampaignReviewSweep>();
+        Assert.True(await sweep.SweepAsync(CancellationToken.None) >= 1);
+        var reopened = await GetAsync(lab.Viewer, campaign);
+        Assert.Equal(("reopened", false), (reopened.Campaign.Status, reopened.Closure.ReviewRequired));
+        await DrainAsync();
+        var history = await Expect<StatusHistory>(await lab.Viewer.GetAsync(U($"/api/v1/campaigns/{campaign}/status-history")));
+        Assert.Equal(new[] { ("reopened", "closed_with_exceptions"), ("closed_with_exceptions", "open") },
+            history.Items.Select(e => (e.Status, e.PreviousStatus)));
+        Assert.Null(history.Items[0].ActorId);
+        Assert.Equal(["exception_lapsed", "installation_not_resolved"], history.Items[0].Causes);
+        Assert.All(history.Items[1].Units, u => Assert.Equal("exception", u.Verdict));
+
+        // Only a closed campaign reopens by hand; the history and communications are never rewritten.
+        Assert.Equal(HttpStatusCode.Conflict, (await lab.Admin.PostAsJsonAsync(U($"/api/v1/campaigns/{campaign}/reopen"), new { reason = "x" })).StatusCode);
+        await using var connection = new NpgsqlConnection(factory.ConnectionString);
+        await connection.OpenAsync();
+        foreach (var sql in new[]
+        {
+            "UPDATE aftory.campaign_status_events SET reason = 'rewritten'",
+            "DELETE FROM aftory.campaign_status_events",
+            "TRUNCATE aftory.campaign_status_events",
+            "UPDATE aftory.campaign_communications SET outcome = 'rewritten'",
+            "DELETE FROM aftory.campaign_communications",
+        })
+        {
+            await using var command = new NpgsqlCommand(sql, connection);
+            await Assert.ThrowsAsync<PostgresException>(() => command.ExecuteNonQueryAsync());
+        }
+    }
+
+    private async Task DrainAsync()
+    {
+        var runner = factory.Services.GetRequiredService<JobRunner>();
+        var outbox = factory.Services.GetRequiredService<OutboxDispatcher>();
+        while (await runner.RunDueAsync(20, CancellationToken.None) + await outbox.DispatchAsync(50, CancellationToken.None) > 0)
+        {
+        }
     }
 }

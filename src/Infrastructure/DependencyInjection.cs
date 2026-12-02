@@ -67,6 +67,14 @@ public static class DependencyInjection
         services.AddScoped<Evidence.NodeEvaluator>();
         services.AddScoped<Evidence.Exposure>();
         services.AddScoped<Campaigns.CampaignService>();
+        services.AddScoped<Campaigns.CampaignClosure>();
+        services.AddSingleton<Campaigns.CampaignReviewSweep>();
+        foreach (var type in new[] { "node.evaluated", "assessment.approved", "assessment.review_required", "installation.scope_changed", "policy.changed",
+            "source.trust_changed", "campaign.exception_revoked" })
+        {
+            services.AddScoped<IOutboxHandler>(sp => new Campaigns.ReviewClosedCampaigns(sp.GetRequiredService<AftoryDbContext>(),
+                sp.GetRequiredService<Campaigns.CampaignClosure>(), type));
+        }
         services.AddScoped<Planning.ActionCatalog>();
         services.AddScoped<Planning.PlanService>();
         services.AddScoped<IJobHandler, Planning.PlanComputeHandler>();

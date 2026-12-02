@@ -68,6 +68,66 @@ export interface CampaignDetail {
   algorithm: string;
   policyRevision: number;
   evaluatedAt: string;
+  closure: Closure;
+  exceptions: CampaignExceptionRecord[];
+}
+
+export type ClosureVerdict = 'verified' | 'exception' | 'blocking';
+
+export interface ClosureUnit {
+  installationId: string;
+  installationExternalId: string;
+  state: InstallationState;
+  reason: string;
+  validUntil: string | null;
+  exceptionId: string | null;
+  verdict: ClosureVerdict;
+}
+
+/** Whether the campaign could close now and as what; reviewRequired: closed, but the evidence no longer supports it. */
+export interface Closure {
+  result: 'verified_closed' | 'closed_with_exceptions' | null;
+  reviewRequired: boolean;
+  verified: number;
+  excepted: number;
+  blocking: ClosureUnit[];
+  newInstallationIds: string[];
+}
+
+export interface CampaignExceptionRecord {
+  id: string;
+  installationId: string;
+  reason: string;
+  expiresAt: string;
+  inForce: boolean;
+  grantedAt: string;
+  grantedBy: string | null;
+  revokedAt: string | null;
+  revocationReason: string | null;
+}
+
+export type CommunicationChannel = 'email' | 'phone' | 'ticket' | 'meeting' | 'other';
+export const channels: CommunicationChannel[] = ['email', 'phone', 'ticket', 'meeting', 'other'];
+
+export interface Communication {
+  id: string;
+  installationId: string;
+  channel: CommunicationChannel;
+  recipientRef: string | null;
+  occurredAt: string;
+  outcome: string;
+  recordedAt: string;
+}
+
+export interface StatusEvent {
+  id: string;
+  status: CampaignStatus;
+  previousStatus: CampaignStatus;
+  reason: string;
+  causes: string[];
+  actorId: string | null;
+  occurredAt: string;
+  units: ClosureUnit[];
 }
 
 export interface CampaignInput {
@@ -116,3 +176,27 @@ export const createTask = (
 
 export const updateTask = (tenantId: string, taskId: string, changes: { status?: TaskStatus; result?: string }) =>
   api<CampaignTask>(`/campaign-tasks/${enc(taskId)}`, { method: 'PATCH', tenantId, body: changes });
+
+export const closeCampaign = (tenantId: string, campaignId: string, reason: string) =>
+  api<CampaignDetail>(`/campaigns/${enc(campaignId)}/close`, { method: 'POST', tenantId, body: { reason } });
+
+export const reopenCampaign = (tenantId: string, campaignId: string, reason: string) =>
+  api<CampaignDetail>(`/campaigns/${enc(campaignId)}/reopen`, { method: 'POST', tenantId, body: { reason } });
+
+export const statusHistory = (tenantId: string, campaignId: string, signal?: AbortSignal) =>
+  api<{ items: StatusEvent[] }>(`/campaigns/${enc(campaignId)}/status-history`, { tenantId, signal });
+
+export const grantException = (tenantId: string, campaignId: string, input: { installationId: string; reason: string; expiresAt: string }) =>
+  api<CampaignExceptionRecord>(`/campaigns/${enc(campaignId)}/exceptions`, { method: 'POST', tenantId, body: input });
+
+export const revokeException = (tenantId: string, exceptionId: string, reason: string) =>
+  api<CampaignExceptionRecord>(`/campaign-exceptions/${enc(exceptionId)}/revoke`, { method: 'POST', tenantId, body: { reason } });
+
+export const listCommunications = (tenantId: string, campaignId: string, signal?: AbortSignal) =>
+  api<{ items: Communication[] }>(`/campaigns/${enc(campaignId)}/communications`, { tenantId, signal });
+
+export const recordCommunication = (
+  tenantId: string,
+  campaignId: string,
+  input: { installationId: string; channel: CommunicationChannel; recipientRef?: string; occurredAt: string; outcome: string },
+) => api<Communication>(`/campaigns/${enc(campaignId)}/communications`, { method: 'POST', tenantId, body: input });

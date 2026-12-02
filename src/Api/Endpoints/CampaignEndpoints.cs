@@ -54,7 +54,21 @@ internal static class CampaignEndpoints
 
     public sealed record CampaignDetailDto(CampaignDto Campaign, ReleaseRef? TargetRelease, IReadOnlyDictionary<string, int> Totals,
         IReadOnlyList<ScopeRowDto> Installations, IReadOnlyList<ExcludedDto> Excluded, IReadOnlyList<ExposureRowDto> NewInstallations,
-        IReadOnlyList<TaskDto> Tasks, string Algorithm, int PolicyRevision, DateTimeOffset EvaluatedAt);
+        IReadOnlyList<TaskDto> Tasks, string Algorithm, int PolicyRevision, DateTimeOffset EvaluatedAt, ClosureDto Closure,
+        IReadOnlyList<ExceptionDto> Exceptions);
+
+    public sealed record ClosureUnitDto(Guid InstallationId, string InstallationExternalId, string State, string Reason, DateTimeOffset? ValidUntil,
+        Guid? ExceptionId, string Verdict);
+
+    /// <summary>
+    /// Whether the campaign could be closed now and as what (FR-063). reviewRequired: it is closed, but the live evaluation no
+    /// longer supports that closure; shown at read time even before the worker reopens it (FR-064).
+    /// </summary>
+    public sealed record ClosureDto(string? Result, bool ReviewRequired, int Verified, int Excepted, IReadOnlyList<ClosureUnitDto> Blocking,
+        IReadOnlyList<Guid> NewInstallationIds);
+
+    public sealed record ExceptionDto(Guid Id, Guid InstallationId, string Reason, DateTimeOffset ExpiresAt, bool InForce, DateTimeOffset GrantedAt,
+        Guid? GrantedBy, DateTimeOffset? RevokedAt, string? RevocationReason);
 
     public sealed record ScopeEventDto(int Revision, string Action, IReadOnlyList<Guid> InstallationIds, string? Reason, Guid? ActorId,
         DateTimeOffset OccurredAt);
@@ -266,6 +280,12 @@ internal static class CampaignEndpoints
         new(c.Id, c.ProductId, productName, vulnerability, c.Title, c.OwnerRef, c.TargetReleaseId, c.DueAt, SnakeEnumPublic.ToWire(c.Status),
             c.ScopeRevision, c.CreatedAt, c.UpdatedAt);
 
+    internal static ClosureUnitDto ToDto(ClosureUnit u) =>
+        new(u.InstallationId, u.InstallationExternalId, u.State, u.Reason, u.ValidUntil, u.ExceptionId, u.Verdict);
+
+    internal static ExceptionDto ToDto(CampaignWaiver e, DateTimeOffset now) =>
+        new(e.Id, e.InstallationId, e.Reason, e.ExpiresAt, e.InForceAt(now), e.GrantedAt, e.GrantedBy, e.RevokedAt, e.RevocationReason);
+
     internal static TaskDto ToDto(CampaignTask t) =>
         new(t.Id, t.CampaignId, t.InstallationId, SnakeEnumPublic.ToWire(t.Type), t.Title, t.OwnerRef, t.DueAt, SnakeEnumPublic.ToWire(t.Status), t.Result,
             t.CreatedAt, t.UpdatedAt, t.CompletedAt, t.PlanId);
@@ -287,7 +307,7 @@ internal static class CampaignEndpoints
         return null;
     }
 
-    private static DateTimeOffset? Time(string? value, string field, Dictionary<string, string[]> errors)
+    internal static DateTimeOffset? Time(string? value, string field, Dictionary<string, string[]> errors)
     {
         if (string.IsNullOrEmpty(value))
         {
@@ -303,7 +323,7 @@ internal static class CampaignEndpoints
         return parsed;
     }
 
-    private static T? Enum<T>(string? wire, string field, Dictionary<string, string[]> errors) where T : struct, System.Enum
+    internal static T? Enum<T>(string? wire, string field, Dictionary<string, string[]> errors) where T : struct, System.Enum
     {
         foreach (var value in System.Enum.GetValues<T>())
         {
@@ -334,6 +354,15 @@ internal sealed class CampaignDetails(CampaignService campaigns, EvidencePolicie
         var names = await db.Installations.AsNoTracking().Where(i => excludedIds.Contains(i.Id)).ToDictionaryAsync(i => i.Id, i => i.ExternalId, ct);
         var policy = await policies.CurrentAsync(ct);
         var evaluatedAt = view.Exposure.Concat(view.NewInstallations).Select(e => (DateTimeOffset?)e.EvaluatedAt).FirstOrDefault() ?? clock.UtcNow;
+        var now = clock.UtcNow;
+        var exceptions = await db.CampaignExceptions.AsNoTracking().Where(e => e.CampaignId == campaignId).OrderByDescending(e => e.GrantedAt).ToListAsync(ct);
+        var check = CampaignClosure.Check(view, exceptions, now);
+        var closed = CampaignClosure.IsClosed(view.Campaign.Status);
+        var reviewRequired = closed && !(check.Holds
+            && (view.Campaign.Status == CampaignStatus.ClosedWithExceptions || check.Result == CampaignStatus.VerifiedClosed));
+        var closure = new CampaignEndpoints.ClosureDto(check.Result is { } result ? SnakeEnumPublic.ToWire(result) : null, reviewRequired,
+            check.Units.Count(u => u.Verdict == ClosureVerdicts.Verified), check.Units.Count(u => u.Verdict == ClosureVerdicts.Exception),
+            [.. check.Units.Where(u => u.Verdict == ClosureVerdicts.Blocking).Select(CampaignEndpoints.ToDto)], check.NewInstallationIds);
         return new CampaignEndpoints.CampaignDetailDto(
             CampaignEndpoints.ToDto(view.Campaign, view.ProductName, view.VulnerabilityIdentifier),
             view.TargetRelease is { } r ? new ReleaseRef(r.Id, r.ExternalId, r.VersionLabel) : null,
@@ -348,6 +377,6 @@ internal sealed class CampaignDetails(CampaignService campaigns, EvidencePolicie
                     s.ExcludedAt!.Value))],
             [.. view.NewInstallations.Select(ExposureEndpoints.Row)],
             [.. view.Tasks.Select(CampaignEndpoints.ToDto)],
-            InstallationAggregator.Algorithm, policy.Revision, evaluatedAt);
+            InstallationAggregator.Algorithm, policy.Revision, evaluatedAt, closure, [.. exceptions.Select(e => CampaignEndpoints.ToDto(e, now))]);
     }
 }

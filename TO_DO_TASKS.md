@@ -22,7 +22,6 @@ Status: proponowany backlog v0.7. Zadania niżej są otwarte; ukończone przenie
 
 | ID | P | Zadanie | Zależności | AC / wymagania |
 |---|---|---|---|---|
-| PSCP-033 | P0 | UI planera, snapshot i zatwierdzanie zadań | 032,030 | FR-054/055; T-PL-04, brak duplikacji |
 | PSCP-034 | P0 | Komunikacja, wyjątki, closure i reopening | 030,023,024 | FR-062–064; T-CAM-01/T-EV-08/09 |
 | PSCP-035 | P0 | Raport CSV/JSON/HTML i overview | 025,033,034 | FR-065; T-CAM-02/T-SEC-04/05; ślad dowodowy |
 

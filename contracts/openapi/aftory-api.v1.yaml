@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Aftory API
-  version: 1.0.0-draft.19
+  version: 1.0.0-draft.20
   summary: Versioned HTTP contract of the Aftory platform (PSCP-004).
   description: |
     Contract-first description of the MVP API (docs/06 §3). `x-aftory-status` says whether an
@@ -2191,10 +2191,11 @@ paths:
       tags: [Evidence]
       operationId: getEvaluation
       description: >-
-        Stored evaluations come with campaign snapshots; until then node and installation results are computed at read
-        time (PSCP-023/024) and carry their inputs, policy revision and time themselves.
+        Stored evaluations by id come with report snapshots (PSCP-035). Node and installation results are computed at read
+        time (PSCP-023/024) and carry their inputs, policy revision and time; every campaign closure and reopening keeps a
+        snapshot of the installation states in its status history (PSCP-034).
       x-aftory-status: planned
-      x-aftory-task: PSCP-034
+      x-aftory-task: PSCP-035
       responses:
         '200':
           description: Evaluation with reasons and inputs (FR-045)
@@ -2814,11 +2815,35 @@ paths:
   /campaigns/{campaignId}/communications:
     parameters:
       - $ref: '#/components/parameters/CampaignId'
+    get:
+      tags: [Campaigns]
+      operationId: listCommunications
+      summary: Communication records of a campaign, newest first (at most 500).
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-034
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Records
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/Communication' } }
+        default: { $ref: '#/components/responses/Problem' }
     post:
       tags: [Campaigns]
       operationId: recordCommunication
-      x-aftory-status: planned
+      summary: >-
+        Record that a customer was contacted about an installation in scope (FR-062). Nothing is sent; the record never
+        confirms an update. occurredAt may not be in the future. Append-only.
+      x-aftory-status: implemented
       x-aftory-task: PSCP-034
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
       requestBody:
         required: true
         content:
@@ -2830,11 +2855,15 @@ paths:
               properties:
                 installationId: { $ref: '#/components/schemas/Id' }
                 channel: { enum: [email, phone, ticket, meeting, other] }
-                recipientRef: { type: string, maxLength: 200 }
+                recipientRef: { type: string, maxLength: 200, description: A role or CRM reference, not personal data. }
                 occurredAt: { $ref: '../schemas/common.v1.schema.json#/$defs/timestamp' }
-                outcome: { type: string, maxLength: 2000 }
+                outcome: { type: string, minLength: 1, maxLength: 2000 }
       responses:
-        '201': { description: Recorded; not a confirmation of any update (FR-062) }
+        '201':
+          description: Recorded; not a confirmation of any update (FR-062)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Communication' }
         default: { $ref: '#/components/responses/Problem' }
 
   /campaigns/{campaignId}/exceptions:
@@ -2843,8 +2872,14 @@ paths:
     post:
       tags: [Campaigns]
       operationId: requestException
-      x-aftory-status: planned
+      summary: >-
+        Grant an exception (accepted risk) for an installation in scope (FR-063). Security Manager or administrator; a
+        reason of at least 10 characters and an end at most 365 days ahead. One in force per installation (409); an expired
+        one is replaced. Never changes the installation's state; reported apart from verified closure.
+      x-aftory-status: implemented
       x-aftory-task: PSCP-034
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
       requestBody:
         required: true
         content:
@@ -2858,7 +2893,43 @@ paths:
                 reason: { type: string, minLength: 10, maxLength: 2000 }
                 expiresAt: { $ref: '../schemas/common.v1.schema.json#/$defs/timestamp' }
       responses:
-        '201': { description: Exception requested; reported separately from verified closure (FR-063) }
+        '201':
+          description: Exception in force
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CampaignException' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /campaign-exceptions/{exceptionId}/revoke:
+    parameters:
+      - name: exceptionId
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/Id' }
+    post:
+      tags: [Campaigns]
+      operationId: revokeException
+      summary: Revoke an exception with a reason; a closure that relied on it is reopened by the next review (FR-064).
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-034
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 1, maxLength: 2000 }
+      responses:
+        '200':
+          description: Revoked
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CampaignException' }
         default: { $ref: '#/components/responses/Problem' }
 
   /campaigns/{campaignId}/close:
@@ -2867,16 +2938,111 @@ paths:
     post:
       tags: [Campaigns]
       operationId: closeCampaign
-      summary: Validate closure conditions; verified closure is refused while any unit is unknown or partial (T-CAM-01).
-      x-aftory-status: planned
+      summary: >-
+        Close after checking the live evaluation (FR-063, T-CAM-01): verified_closed when every installation in scope is
+        fixed or not affected with valid evidence and no new installation waits; closed_with_exceptions when the rest is
+        covered by exceptions in force. Otherwise 422 naming the blocking units. Security Manager or administrator. The
+        status history keeps a snapshot of every unit.
+      x-aftory-status: implemented
       x-aftory-task: PSCP-034
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 1, maxLength: 2000 }
       responses:
         '200':
           description: Closed
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/Campaign' }
-        '422': { $ref: '#/components/responses/Problem' }
+              schema: { $ref: '#/components/schemas/CampaignDetail' }
+        '422':
+          description: Closure conditions not met; blocking lists the units and newInstallationIds the undecided installations
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Problem'
+                  - type: object
+                    properties:
+                      blocking: { type: array, items: { $ref: '#/components/schemas/ClosureUnit' } }
+                      newInstallationIds: { type: array, items: { $ref: '#/components/schemas/Id' } }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /campaigns/{campaignId}/reopen:
+    parameters:
+      - $ref: '#/components/parameters/CampaignId'
+    post:
+      tags: [Campaigns]
+      operationId: reopenCampaign
+      summary: >-
+        Reopen a closed campaign by hand with a reason. The system also reopens one by itself when its closure no longer
+        holds (FR-064). 409 when the campaign is not closed or another campaign for the same product and vulnerability runs.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-034
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 1, maxLength: 2000 }
+      responses:
+        '200':
+          description: Reopened
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CampaignDetail' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /campaigns/{campaignId}/status-history:
+    parameters:
+      - $ref: '#/components/parameters/CampaignId'
+    get:
+      tags: [Campaigns]
+      operationId: getCampaignStatusHistory
+      summary: Every close and reopen, newest first, with who (null for the system), why and the units as they were. Append-only.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-034
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: History
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, status, previousStatus, reason, causes, occurredAt, units]
+                      properties:
+                        id: { $ref: '#/components/schemas/Id' }
+                        status: { enum: [open, verified_closed, closed_with_exceptions, reopened] }
+                        previousStatus: { enum: [open, verified_closed, closed_with_exceptions, reopened] }
+                        reason: { type: string }
+                        causes: { type: array, items: { enum: [installation_not_resolved, exception_lapsed, new_installation] } }
+                        scopeRevision: { type: integer }
+                        policyRevision: { type: integer }
+                        actorId: { type: [string, 'null'], format: uuid }
+                        occurredAt: { type: string, format: date-time }
+                        units: { type: array, items: { $ref: '#/components/schemas/ClosureUnit' } }
         default: { $ref: '#/components/responses/Problem' }
 
   /campaigns/{campaignId}/report:
@@ -4259,7 +4425,7 @@ components:
 
     CampaignDetail:
       type: object
-      required: [campaign, totals, installations, excluded, newInstallations, tasks, algorithm, policyRevision, evaluatedAt]
+      required: [campaign, totals, installations, excluded, newInstallations, tasks, algorithm, policyRevision, evaluatedAt, closure, exceptions]
       properties:
         campaign: { $ref: '#/components/schemas/Campaign' }
         targetRelease:
@@ -4301,6 +4467,61 @@ components:
         algorithm: { type: string }
         policyRevision: { type: integer }
         evaluatedAt: { type: string, format: date-time }
+        closure:
+          type: object
+          description: >-
+            Whether the campaign could close now and as what (FR-063). reviewRequired is true when it is closed but the live
+            evaluation no longer supports the closure, before the review reopens it (FR-064).
+          required: [result, reviewRequired, verified, excepted, blocking, newInstallationIds]
+          properties:
+            result: { enum: [verified_closed, closed_with_exceptions, null] }
+            reviewRequired: { type: boolean }
+            verified: { type: integer, minimum: 0 }
+            excepted: { type: integer, minimum: 0 }
+            blocking: { type: array, items: { $ref: '#/components/schemas/ClosureUnit' } }
+            newInstallationIds: { type: array, items: { $ref: '#/components/schemas/Id' } }
+        exceptions: { type: array, items: { $ref: '#/components/schemas/CampaignException' } }
+
+    ClosureUnit:
+      type: object
+      required: [installationId, installationExternalId, state, reason, verdict]
+      properties:
+        installationId: { $ref: '#/components/schemas/Id' }
+        installationExternalId: { type: string }
+        state: { type: string }
+        reason: { type: string }
+        validUntil: { type: [string, 'null'], format: date-time }
+        exceptionId: { type: [string, 'null'], format: uuid }
+        verdict: { enum: [verified, exception, blocking] }
+        inputObservationIds: { type: array, items: { $ref: '#/components/schemas/Id' } }
+
+    CampaignException:
+      type: object
+      required: [id, installationId, reason, expiresAt, inForce, grantedAt]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        installationId: { $ref: '#/components/schemas/Id' }
+        reason: { type: string }
+        expiresAt: { type: string, format: date-time }
+        inForce: { type: boolean }
+        grantedAt: { type: string, format: date-time }
+        grantedBy: { type: [string, 'null'], format: uuid }
+        revokedAt: { type: [string, 'null'], format: date-time }
+        revocationReason: { type: [string, 'null'] }
+
+    Communication:
+      type: object
+      required: [id, campaignId, installationId, channel, occurredAt, outcome, recordedAt]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        campaignId: { $ref: '#/components/schemas/Id' }
+        installationId: { $ref: '#/components/schemas/Id' }
+        channel: { enum: [email, phone, ticket, meeting, other] }
+        recipientRef: { type: [string, 'null'] }
+        occurredAt: { type: string, format: date-time }
+        outcome: { type: string }
+        recordedAt: { type: string, format: date-time }
+        recordedBy: { type: [string, 'null'], format: uuid }
 
     CatalogActionInput:
       type: object

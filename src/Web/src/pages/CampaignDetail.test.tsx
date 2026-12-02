@@ -120,6 +120,15 @@ const detail = (over: Partial<Detail> = {}): Detail => ({
   algorithm: "installation-aggregation-v1",
   policyRevision: 1,
   evaluatedAt: "2026-12-02T12:00:00Z",
+  closure: {
+    result: null,
+    reviewRequired: false,
+    verified: 0,
+    excepted: 0,
+    blocking: [],
+    newInstallationIds: [],
+  },
+  exceptions: [],
   ...over,
 });
 
@@ -133,6 +142,13 @@ function client(over: Partial<CampaignClient> = {}): CampaignClient {
     listReleases: vi.fn(() =>
       Promise.resolve({ items: [], page: { total: 0, nextCursor: null } }),
     ),
+    closeCampaign: vi.fn(() => Promise.resolve(detail())),
+    reopenCampaign: vi.fn(() => Promise.resolve(detail())),
+    statusHistory: vi.fn(() => Promise.resolve({ items: [] })),
+    grantException: vi.fn(() => Promise.reject(new Error("unused"))),
+    revokeException: vi.fn(() => Promise.reject(new Error("unused"))),
+    listCommunications: vi.fn(() => Promise.resolve({ items: [] })),
+    recordCommunication: vi.fn(() => Promise.reject(new Error("unused"))),
     ...over,
   };
 }
