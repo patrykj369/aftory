@@ -1382,3 +1382,44 @@ tr[aria-selected='true'] {
   margin: 0;
   color: var(--muted);
 }
+
+/* Gap Planner (PSCP-031): coverage, catalogue and constraints as lists of cards. */
+.planner-campaign {
+  max-width: 420px;
+  margin-bottom: 12px;
+}
+.catalog {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+}
+.catalog__item {
+  display: grid;
+  gap: 6px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+.catalog__item:last-child {
+  border-bottom: 0;
+}
+.catalog__item--off {
+  color: var(--muted);
+}
+.catalog__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.catalog__cost .field--narrow {
+  flex: 0 1 200px;
+}
+.check-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+}
+.campaign-plan-link {
+  margin-left: 16px;
+}

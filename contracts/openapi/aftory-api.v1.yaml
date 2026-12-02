@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Aftory API
-  version: 1.0.0-draft.16
+  version: 1.0.0-draft.17
   summary: Versioned HTTP contract of the Aftory platform (PSCP-004).
   description: |
     Contract-first description of the MVP API (docs/06 §3). `x-aftory-status` says whether an
@@ -41,6 +41,7 @@ tags:
   - name: Evidence sources
   - name: Evidence
   - name: Campaigns
+  - name: Planner
   - name: Jobs
   - name: Audit
 
@@ -2462,6 +2463,241 @@ paths:
         '409': { $ref: '#/components/responses/Problem' }
         default: { $ref: '#/components/responses/Problem' }
 
+  /actions:
+    get:
+      tags: [Planner]
+      operationId: listActions
+      summary: The action catalogue (FR-051), by name; inactive actions included.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-031
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Actions
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/CatalogAction' } }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Planner]
+      operationId: createAction
+      summary: >-
+        Add an action. Without `resolutions` the type's usual ones are taken; a customer report needs contact and comes
+        offline unless said otherwise. Cost is minutes of work, never negative. Names are unique.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-031
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CatalogActionInput' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CatalogAction' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /actions/{actionId}:
+    parameters:
+      - $ref: '#/components/parameters/ActionId'
+    get:
+      tags: [Planner]
+      operationId: getAction
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-031
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Action
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CatalogAction' }
+        default: { $ref: '#/components/responses/Problem' }
+    patch:
+      tags: [Planner]
+      operationId: updateAction
+      summary: >-
+        Change an action at the revision you saw (stale is 409). Each change is a new revision kept as history, so plans
+        can cite the cost they used (FR-055). `clear` empties optional fields.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-031
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/CatalogActionInput'
+              type: object
+              required: [revision]
+              properties:
+                revision: { type: integer }
+                clear: { type: array, items: { enum: [waitHours, sourceId, productId, customerId, environment] } }
+      responses:
+        '200':
+          description: Updated, or nothing to change
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CatalogAction' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /actions/{actionId}/revisions:
+    parameters:
+      - $ref: '#/components/parameters/ActionId'
+    get:
+      tags: [Planner]
+      operationId: listActionRevisions
+      summary: Append-only revisions of an action, newest first, with each changed field as [old, new].
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-031
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Revisions
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [revision, changes, expectedMinutes, occurredAt]
+                      properties:
+                        revision: { type: integer }
+                        changes: { type: object, additionalProperties: { type: array, minItems: 2, maxItems: 2 } }
+                        expectedMinutes: { type: integer }
+                        actorId: { type: [string, 'null'] }
+                        occurredAt: { type: string, format: date-time }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /planning-constraints:
+    get:
+      tags: [Planner]
+      operationId: listPlanningConstraints
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-031
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - name: includeRemoved
+          in: query
+          schema: { type: boolean }
+      responses:
+        '200':
+          description: Constraints
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/PlanningConstraint' } }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Planner]
+      operationId: createPlanningConstraint
+      summary: A contact ban for a customer or installation, or an action unavailable there (FR-051/052).
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-031
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [kind, reason]
+              properties:
+                kind: { enum: [no_customer_contact, action_unavailable] }
+                customerId: { $ref: '#/components/schemas/Id' }
+                installationId: { $ref: '#/components/schemas/Id' }
+                actionId: { $ref: '#/components/schemas/Id' }
+                reason: { type: string, maxLength: 500 }
+                validUntil: { $ref: '../schemas/common.v1.schema.json#/$defs/timestamp' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlanningConstraint' }
+        '400': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /planning-constraints/{constraintId}/remove:
+    parameters:
+      - name: constraintId
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/Id' }
+    post:
+      tags: [Planner]
+      operationId: removePlanningConstraint
+      summary: Lift a constraint with a reason; it stays listed with includeRemoved.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-031
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason: { type: string, maxLength: 500 }
+      responses:
+        '200':
+          description: Removed, or already removed
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlanningConstraint' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /campaigns/{campaignId}/coverage:
+    parameters:
+      - $ref: '#/components/parameters/CampaignId'
+    get:
+      tags: [Planner]
+      operationId: getCampaignCoverage
+      summary: >-
+        Gaps of the installations in scope matched against the catalogue: candidates with cost and covered gaps,
+        exclusions with reasons, and gaps no usable action covers. Coverage is an expectation, not a result. Computed at
+        read time; the input of plans (PSCP-032).
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-031
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Coverage
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CampaignCoverage' }
+        default: { $ref: '#/components/responses/Problem' }
+
   /campaigns/{campaignId}/plans:
     parameters:
       - $ref: '#/components/parameters/CampaignId'
@@ -2746,6 +2982,11 @@ components:
       schema: { $ref: '#/components/schemas/Id' }
     CampaignId:
       name: campaignId
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/Id' }
+    ActionId:
+      name: actionId
       in: path
       required: true
       schema: { $ref: '#/components/schemas/Id' }
@@ -3985,6 +4226,136 @@ components:
         algorithm: { type: string }
         policyRevision: { type: integer }
         evaluatedAt: { type: string, format: date-time }
+
+    CatalogActionInput:
+      type: object
+      additionalProperties: false
+      properties:
+        name: { type: string, maxLength: 200 }
+        type: { $ref: '#/components/schemas/ActionType' }
+        ownerRef: { type: string, maxLength: 200 }
+        resolutions: { type: array, minItems: 1, items: { $ref: '#/components/schemas/GapResolution' } }
+        costMode: { enum: [once, per_installation], description: once = one cost for every matching gap; per_installation = paid per installation. }
+        expectedMinutes: { type: integer, minimum: 0, maximum: 100000 }
+        waitHours: { type: integer, minimum: 0, maximum: 10000, description: Waiting for someone else; not part of the cost. }
+        requiresCustomerContact: { type: boolean }
+        offlineReport: { type: boolean }
+        sourceId: { $ref: '#/components/schemas/Id' }
+        productId: { $ref: '#/components/schemas/Id' }
+        customerId: { $ref: '#/components/schemas/Id' }
+        environment: { enum: [production, staging, test, other] }
+        active: { type: boolean }
+
+    ActionType:
+      enum: [monitoring_read, api_bulk_read, runtime_measurement, identity_verification, customer_report, topology_confirmation, assessment_review]
+
+    GapResolution:
+      enum: [measure_runtime, restart_and_measure, register_or_identify_release, approve_assessment, revise_assessment, confirm_topology]
+
+    CatalogAction:
+      type: object
+      required: [id, name, type, ownerRef, resolutions, costMode, expectedMinutes, requiresCustomerContact, offlineReport, active, revision, createdAt,
+        updatedAt]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        name: { type: string }
+        type: { $ref: '#/components/schemas/ActionType' }
+        ownerRef: { type: string }
+        resolutions: { type: array, items: { $ref: '#/components/schemas/GapResolution' } }
+        costMode: { enum: [once, per_installation] }
+        expectedMinutes: { type: integer, minimum: 0 }
+        waitHours: { type: [integer, 'null'] }
+        requiresCustomerContact: { type: boolean }
+        offlineReport: { type: boolean }
+        sourceId: { type: [string, 'null'] }
+        productId: { type: [string, 'null'] }
+        customerId: { type: [string, 'null'] }
+        environment: { type: [string, 'null'] }
+        active: { type: boolean }
+        revision: { type: integer }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+    PlanningConstraint:
+      type: object
+      required: [id, kind, reason, inForce, createdAt]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        kind: { enum: [no_customer_contact, action_unavailable] }
+        customerId: { type: [string, 'null'] }
+        installationId: { type: [string, 'null'] }
+        actionId: { type: [string, 'null'] }
+        reason: { type: string }
+        validUntil: { type: [string, 'null'], format: date-time }
+        inForce: { type: boolean }
+        createdAt: { type: string, format: date-time }
+        removedAt: { type: [string, 'null'], format: date-time }
+        removalReason: { type: [string, 'null'] }
+
+    CampaignCoverage:
+      type: object
+      required: [campaignId, vulnerabilityId, totals, gaps, candidates, exclusions, uncoveredGapIds, policyRevision, evaluatedAt]
+      properties:
+        campaignId: { $ref: '#/components/schemas/Id' }
+        vulnerabilityId: { type: string }
+        totals:
+          type: object
+          required: [gaps, coverable, uncovered]
+          properties:
+            gaps: { type: integer }
+            coverable: { type: integer }
+            uncovered: { type: integer }
+        gaps:
+          type: array
+          items:
+            type: object
+            required: [id, installationId, installationExternalId, reason, resolution, coveredBy]
+            properties:
+              id: { $ref: '#/components/schemas/Id' }
+              installationId: { $ref: '#/components/schemas/Id' }
+              installationExternalId: { type: string }
+              nodeId: { type: [string, 'null'] }
+              nodeExternalId: { type: [string, 'null'] }
+              reason: { type: string }
+              resolution: { $ref: '#/components/schemas/GapResolution' }
+              coveredBy: { type: array, items: { type: string }, description: Candidate ids. }
+        candidates:
+          type: array
+          items:
+            type: object
+            required: [id, action, minutes, gapIds]
+            properties:
+              id: { type: string, description: Stable for the same action and installation. }
+              action: { $ref: '#/components/schemas/ActionRef' }
+              installationId: { type: [string, 'null'], description: null for an action with one cost for all its gaps. }
+              installationExternalId: { type: [string, 'null'] }
+              minutes: { type: integer }
+              gapIds: { type: array, items: { $ref: '#/components/schemas/Id' } }
+        exclusions:
+          type: array
+          items:
+            type: object
+            required: [action, reason, gapIds]
+            properties:
+              action: { $ref: '#/components/schemas/ActionRef' }
+              installationId: { type: [string, 'null'] }
+              installationExternalId: { type: [string, 'null'] }
+              reason: { enum: [action_inactive, source_not_active, customer_contact_forbidden, action_unavailable_here] }
+              gapIds: { type: array, items: { $ref: '#/components/schemas/Id' } }
+        uncoveredGapIds: { type: array, items: { $ref: '#/components/schemas/Id' } }
+        policyRevision: { type: integer }
+        evaluatedAt: { type: string, format: date-time }
+
+    ActionRef:
+      type: object
+      required: [id, name, type, revision, requiresCustomerContact, offlineReport]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        name: { type: string }
+        type: { $ref: '#/components/schemas/ActionType' }
+        revision: { type: integer }
+        requiresCustomerContact: { type: boolean }
+        offlineReport: { type: boolean }
 
     Job:
       type: object

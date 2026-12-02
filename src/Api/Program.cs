@@ -90,6 +90,7 @@ app.MapIngestEndpoints();
 app.MapNodeEvidenceEndpoints();
 app.MapExposureEndpoints();
 app.MapCampaignEndpoints();
+app.MapPlanningEndpoints();
 
 await app.RunAsync();
 return 0;
