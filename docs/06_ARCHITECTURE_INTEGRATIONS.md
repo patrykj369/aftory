@@ -67,6 +67,8 @@ Prefix `/api/v1`. Sesja użytkownika ustala organizację przez zweryfikowane cz�
 | PUT /releases/{id}/assessments/{vulnerabilityId} | Nowa rewizja oceny, z concurrency token |
 | POST /assessments/{id}/approve | Zatwierdzenie |
 | GET /exposures?vulnerabilityId=...&productId=... | Ocena wpływu |
+| GET /sources; POST /sources | Rejestr źródeł dowodów: zakres, rodzaje, poświadczenia, mapowania węzłów (PSCP-020) |
+| GET /evidence-policy; PUT /evidence-policy | Polityka dowodów jako rewizje |
 | POST /ingest/events | Ingest zdarzeń runtime/deployment/change |
 | GET /evidence/{id}; GET /evaluations/{id} | Ślad dowodowy i uzasadnienie |
 | POST /campaigns; GET /campaigns/{id} | Kampania |

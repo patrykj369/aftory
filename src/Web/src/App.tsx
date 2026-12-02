@@ -12,6 +12,8 @@ import { Overview } from './pages/Overview';
 import { ProductDetail } from './pages/ProductDetail';
 import { Products } from './pages/Products';
 import { ReleaseDetail } from './pages/ReleaseDetail';
+import { SourceDetail } from './pages/SourceDetail';
+import { Sources } from './pages/Sources';
 import { NoOrganisation, SessionProblem, SignIn } from './pages/SignIn';
 import { usePath } from './router';
 import { hasAnyRole, useSession } from './session/SessionProvider';
@@ -40,6 +42,8 @@ export function App() {
   const releaseId = /^\/releases\/([0-9a-f-]{36})$/i.exec(path)?.[1];
   const customerId = /^\/customers\/([0-9a-f-]{36})$/i.exec(path)?.[1];
   const installationId = /^\/installations\/([0-9a-f-]{36})$/i.exec(path)?.[1];
+  const sourceId = /^\/integrations\/sources\/([0-9a-f-]{36})$/i.exec(path)?.[1];
+  const canSeeSources = hasAnyRole(tenant, 'administrator', 'security-manager');
   let page = <Overview />;
   if (!tenant) page = <NoOrganisation />;
   else if (path === '/products') page = <Products key={tenant.tenantId} tenant={tenant} />;
@@ -50,6 +54,8 @@ export function App() {
   else if (customerId) page = <CustomerDetail key={`${tenant.tenantId}:${customerId}`} tenant={tenant} customerId={customerId} />;
   else if (installationId)
     page = <InstallationDetail key={`${tenant.tenantId}:${installationId}`} tenant={tenant} installationId={installationId} />;
+  else if (path === '/integrations' && canSeeSources) page = <Sources key={tenant.tenantId} tenant={tenant} />;
+  else if (sourceId && canSeeSources) page = <SourceDetail key={`${tenant.tenantId}:${sourceId}`} tenant={tenant} sourceId={sourceId} />;
   else if (path === '/administration/members' && hasAnyRole(tenant, 'administrator', 'security-manager'))
     page = <Members key={tenant.tenantId} tenant={tenant} currentUserId={me.user.id} />;
   else if (path === '/administration/audit' && hasAnyRole(tenant, 'administrator', 'security-manager'))

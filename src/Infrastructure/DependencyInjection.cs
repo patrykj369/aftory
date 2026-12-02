@@ -58,6 +58,10 @@ public static class DependencyInjection
         services.AddScoped<Findings.ReleaseAssessments>();
         services.AddScoped<IOutboxHandler, Findings.ReviewOnSbomRevision>();
         services.AddScoped<IOutboxHandler, Findings.ReviewOnFindingNotReported>();
+        services.AddScoped<Evidence.SourceRegistry>();
+        services.AddScoped<Evidence.SourceAuthenticator>();
+        services.AddScoped<Evidence.SourceDirectory>();
+        services.AddScoped<Evidence.EvidencePolicies>();
         services.AddScoped<RawDocumentStore>();
         services.AddSingleton<JobRunner>();
         services.AddSingleton<OutboxDispatcher>();

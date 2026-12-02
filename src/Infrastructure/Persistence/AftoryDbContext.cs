@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
 using System.Linq.Expressions;
+using Aftory.Domain.Evidence;
 using Aftory.Domain.Findings;
 using Aftory.Domain.Identity;
 using Aftory.Domain.InstalledBase;
@@ -57,6 +58,11 @@ public sealed class AftoryDbContext(DbContextOptions<AftoryDbContext> options, I
     public DbSet<Finding> Findings => Set<Finding>();
     public DbSet<FindingObservation> FindingObservations => Set<FindingObservation>();
     public DbSet<Assessment> Assessments => Set<Assessment>();
+    public DbSet<Source> Sources => Set<Source>();
+    public DbSet<SourceScopeEntry> SourceScope => Set<SourceScopeEntry>();
+    public DbSet<SourceNodeIdentity> SourceNodeIdentities => Set<SourceNodeIdentity>();
+    public DbSet<SourceCredential> SourceCredentials => Set<SourceCredential>();
+    public DbSet<EvidencePolicy> EvidencePolicies => Set<EvidencePolicy>();
 
     /// <summary>
     /// ASP.NET Core data-protection keys (they encrypt session cookies). Kept in the database so

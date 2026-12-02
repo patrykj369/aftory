@@ -1,0 +1,134 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+
+using Aftory.Domain.Evidence;
+using Aftory.Domain.InstalledBase;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace Aftory.Infrastructure.Persistence.Configurations;
+
+internal sealed class SourceConfiguration : IEntityTypeConfiguration<Source>
+{
+    public void Configure(EntityTypeBuilder<Source> b)
+    {
+        b.ToTable("sources");
+        b.HasKey(x => x.Id);
+        b.HasAlternateKey(x => new { x.TenantId, x.Id });
+        b.Property(x => x.Id).HasColumnName("id");
+        b.Property(x => x.TenantId).HasColumnName("tenant_id");
+        b.Property(x => x.Name).HasColumnName("name").HasMaxLength(200);
+        b.Property(x => x.Type).HasColumnName("type").HasMaxLength(20).HasConversion(SnakeEnum.Converter<SourceType>());
+        b.Property(x => x.Description).HasColumnName("description").HasMaxLength(2000);
+        b.Property(x => x.Status).HasColumnName("status").HasMaxLength(20).HasConversion(SnakeEnum.Converter<SourceStatus>());
+        b.Property(x => x.AllowedKinds).HasColumnName("allowed_kinds");
+        b.Property(x => x.CreatedAt).HasColumnName("created_at");
+        b.Property(x => x.CreatedBy).HasColumnName("created_by");
+        b.Property(x => x.StatusChangedAt).HasColumnName("status_changed_at");
+        b.Property(x => x.StatusChangedBy).HasColumnName("status_changed_by");
+        b.Property(x => x.StatusReason).HasColumnName("status_reason").HasMaxLength(1000);
+        b.Property(x => x.LastSeenAt).HasColumnName("last_seen_at");
+        b.Property(x => x.TrustRevision).HasColumnName("trust_revision").IsConcurrencyToken();
+        b.HasIndex(x => new { x.TenantId, x.Name }).IsUnique().HasFilter("status <> 'revoked'");
+        b.ToTable(t => t.HasCheckConstraint("ck_sources_kinds",
+            "allowed_kinds <@ ARRAY['runtime','offline-runtime','pipeline','download','manual','change']::text[]"));
+    }
+}
+
+internal sealed class SourceScopeEntryConfiguration : IEntityTypeConfiguration<SourceScopeEntry>
+{
+    public void Configure(EntityTypeBuilder<SourceScopeEntry> b)
+    {
+        b.ToTable("source_scope");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).HasColumnName("id");
+        b.Property(x => x.TenantId).HasColumnName("tenant_id");
+        b.Property(x => x.SourceId).HasColumnName("source_id");
+        b.Property(x => x.InstallationId).HasColumnName("installation_id");
+        b.Property(x => x.NodeId).HasColumnName("node_id");
+        b.Property(x => x.AddedAt).HasColumnName("added_at");
+        b.Property(x => x.AddedBy).HasColumnName("added_by");
+        b.HasIndex(x => new { x.TenantId, x.SourceId, x.InstallationId, x.NodeId }).IsUnique().AreNullsDistinct(false);
+        b.HasOne<Source>().WithMany().HasForeignKey(x => new { x.TenantId, x.SourceId })
+            .HasPrincipalKey(s => new { s.TenantId, s.Id }).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Installation>().WithMany().HasForeignKey(x => new { x.TenantId, x.InstallationId })
+            .HasPrincipalKey(i => new { i.TenantId, i.Id }).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Node>().WithMany().HasForeignKey(x => new { x.TenantId, x.NodeId })
+            .HasPrincipalKey(n => new { n.TenantId, n.Id }).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class SourceNodeIdentityConfiguration : IEntityTypeConfiguration<SourceNodeIdentity>
+{
+    public void Configure(EntityTypeBuilder<SourceNodeIdentity> b)
+    {
+        b.ToTable("source_node_identities");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).HasColumnName("id");
+        b.Property(x => x.TenantId).HasColumnName("tenant_id");
+        b.Property(x => x.SourceId).HasColumnName("source_id");
+        b.Property(x => x.ExternalRef).HasColumnName("external_ref").HasMaxLength(128);
+        b.Property(x => x.NodeId).HasColumnName("node_id");
+        b.Property(x => x.CreatedAt).HasColumnName("created_at");
+        b.Property(x => x.CreatedBy).HasColumnName("created_by");
+        b.Property(x => x.RemovedAt).HasColumnName("removed_at");
+        b.Property(x => x.RemovedBy).HasColumnName("removed_by");
+        // One live meaning per external reference of a source.
+        b.HasIndex(x => new { x.TenantId, x.SourceId, x.ExternalRef }).IsUnique().HasFilter("removed_at IS NULL");
+        b.HasOne<Source>().WithMany().HasForeignKey(x => new { x.TenantId, x.SourceId })
+            .HasPrincipalKey(s => new { s.TenantId, s.Id }).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Node>().WithMany().HasForeignKey(x => new { x.TenantId, x.NodeId })
+            .HasPrincipalKey(n => new { n.TenantId, n.Id }).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class SourceCredentialConfiguration : IEntityTypeConfiguration<SourceCredential>
+{
+    public void Configure(EntityTypeBuilder<SourceCredential> b)
+    {
+        b.ToTable("source_credentials");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).HasColumnName("id");
+        b.Property(x => x.TenantId).HasColumnName("tenant_id");
+        b.Property(x => x.SourceId).HasColumnName("source_id");
+        b.Property(x => x.Prefix).HasColumnName("prefix").HasMaxLength(16);
+        b.Property(x => x.TokenHash).HasColumnName("token_hash").HasMaxLength(64).IsFixedLength();
+        b.Property(x => x.CreatedAt).HasColumnName("created_at");
+        b.Property(x => x.CreatedBy).HasColumnName("created_by");
+        b.Property(x => x.ExpiresAt).HasColumnName("expires_at");
+        b.Property(x => x.RevokedAt).HasColumnName("revoked_at");
+        b.Property(x => x.RevokedBy).HasColumnName("revoked_by");
+        b.Property(x => x.LastUsedAt).HasColumnName("last_used_at");
+        // Looked up before the tenant is known, so unique across the platform.
+        b.HasIndex(x => x.TokenHash).IsUnique();
+        b.HasIndex(x => new { x.TenantId, x.SourceId });
+        b.HasOne<Source>().WithMany().HasForeignKey(x => new { x.TenantId, x.SourceId })
+            .HasPrincipalKey(s => new { s.TenantId, s.Id }).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class EvidencePolicyConfiguration : IEntityTypeConfiguration<EvidencePolicy>
+{
+    public void Configure(EntityTypeBuilder<EvidencePolicy> b)
+    {
+        b.ToTable("evidence_policies");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).HasColumnName("id");
+        b.Property(x => x.TenantId).HasColumnName("tenant_id");
+        b.Property(x => x.Revision).HasColumnName("revision");
+        b.Property(x => x.RuntimeValidityHours).HasColumnName("runtime_validity_hours");
+        b.Property(x => x.FutureToleranceSeconds).HasColumnName("future_tolerance_seconds");
+        b.Property(x => x.ConflictWindowMinutes).HasColumnName("conflict_window_minutes");
+        b.Property(x => x.RuntimeMethods).HasColumnName("runtime_methods");
+        b.Property(x => x.Note).HasColumnName("note").HasMaxLength(1000);
+        b.Property(x => x.CreatedAt).HasColumnName("created_at");
+        b.Property(x => x.CreatedBy).HasColumnName("created_by");
+        b.HasIndex(x => new { x.TenantId, x.Revision }).IsUnique();
+        b.ToTable(t =>
+        {
+            t.HasCheckConstraint("ck_evidence_policies_revision", "revision >= 1");
+            t.HasCheckConstraint("ck_evidence_policies_validity", "runtime_validity_hours BETWEEN 1 AND 720");
+            t.HasCheckConstraint("ck_evidence_policies_tolerance", "future_tolerance_seconds BETWEEN 0 AND 3600");
+            t.HasCheckConstraint("ck_evidence_policies_window", "conflict_window_minutes BETWEEN 1 AND 1440");
+        });
+    }
+}
