@@ -55,6 +55,9 @@ public static class DependencyInjection
         services.AddScoped<Findings.FindingImports>();
         services.AddSingleton<Findings.FindingReportValidator>();
         services.AddScoped<IJobHandler, Findings.FindingImportHandler>();
+        services.AddScoped<Findings.ReleaseAssessments>();
+        services.AddScoped<IOutboxHandler, Findings.ReviewOnSbomRevision>();
+        services.AddScoped<IOutboxHandler, Findings.ReviewOnFindingNotReported>();
         services.AddScoped<RawDocumentStore>();
         services.AddSingleton<JobRunner>();
         services.AddSingleton<OutboxDispatcher>();

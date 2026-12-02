@@ -123,3 +123,44 @@ internal sealed class FindingObservationConfiguration : IEntityTypeConfiguration
             .HasPrincipalKey(i => new { i.TenantId, i.Id }).OnDelete(DeleteBehavior.Restrict);
     }
 }
+
+internal sealed class AssessmentConfiguration : IEntityTypeConfiguration<Assessment>
+{
+    public void Configure(EntityTypeBuilder<Assessment> b)
+    {
+        b.ToTable("assessments");
+        b.HasKey(x => x.Id);
+        b.HasAlternateKey(x => new { x.TenantId, x.Id });
+        b.Property(x => x.Id).HasColumnName("id");
+        b.Property(x => x.TenantId).HasColumnName("tenant_id");
+        b.Property(x => x.ReleaseId).HasColumnName("release_id");
+        b.Property(x => x.VulnerabilityId).HasColumnName("vulnerability_id");
+        b.Property(x => x.Revision).HasColumnName("revision");
+        b.Property(x => x.Outcome).HasColumnName("outcome").HasMaxLength(20).HasConversion(SnakeEnum.Converter<AssessmentOutcome>());
+        b.Property(x => x.Reason).HasColumnName("reason").HasMaxLength(4000);
+        b.Property(x => x.EvidenceRefs).HasColumnName("evidence_refs");
+        b.Property(x => x.SbomRevisionId).HasColumnName("sbom_revision_id");
+        b.Property(x => x.Status).HasColumnName("status").HasMaxLength(20).HasConversion(SnakeEnum.Converter<AssessmentStatus>());
+        b.Property(x => x.CreatedAt).HasColumnName("created_at");
+        b.Property(x => x.CreatedBy).HasColumnName("created_by");
+        b.Property(x => x.ApprovedAt).HasColumnName("approved_at");
+        b.Property(x => x.ApprovedBy).HasColumnName("approved_by");
+        b.Property(x => x.ReviewReason).HasColumnName("review_reason").HasMaxLength(30).HasConversion(SnakeEnum.Converter<ReviewReason>());
+        b.Property(x => x.ReviewRequiredAt).HasColumnName("review_required_at");
+        b.Property(x => x.SupersededAt).HasColumnName("superseded_at");
+        b.HasIndex(x => new { x.TenantId, x.ReleaseId, x.VulnerabilityId, x.Revision }).IsUnique();
+        b.HasIndex(x => new { x.TenantId, x.ReleaseId, x.Status });
+        // At most one revision per release and vulnerability counts at any time.
+        b.HasIndex(x => new { x.TenantId, x.ReleaseId, x.VulnerabilityId }).IsUnique()
+            .HasFilter("status IN ('approved', 'review_required')").HasDatabaseName("ux_assessments_current");
+        b.HasOne<Release>().WithMany().HasForeignKey(x => new { x.TenantId, x.ReleaseId })
+            .HasPrincipalKey(r => new { r.TenantId, r.Id }).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Vulnerability>().WithMany().HasForeignKey(x => new { x.TenantId, x.VulnerabilityId })
+            .HasPrincipalKey(v => new { v.TenantId, v.Id }).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<SbomRevision>().WithMany().HasForeignKey(x => new { x.TenantId, x.SbomRevisionId })
+            .HasPrincipalKey(r => new { r.TenantId, r.Id }).OnDelete(DeleteBehavior.Restrict);
+        b.ToTable(t => t.HasCheckConstraint("ck_assessments_revision", "revision >= 1"));
+        b.ToTable(t => t.HasCheckConstraint("ck_assessments_approval",
+            "(status = 'draft' AND approved_at IS NULL) OR status = 'superseded' OR (status IN ('approved', 'review_required') AND approved_at IS NOT NULL)"));
+    }
+}

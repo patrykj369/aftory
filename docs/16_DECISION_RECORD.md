@@ -67,7 +67,7 @@ Nazwa Aftory (ADR-015), znak Aftermark, kanoniczna paleta i Afi Peak (ADR-017) s
 | Mapowanie Dependency-Track → wydanie, świeżość assessments | PSCP-002, PSCP-040 | PSCP-014/015 | Implementacja, akceptacja właściciela |
 | Progi zaufania, tolerancja czasu, polityka konfliktów, metoda offline | PSCP-020, PSCP-023 | PSCP-023 | Właściciel (polityka) + implementacja |
 | Jeden produkt czy zestaw produktów w pilocie | PSCP-053 (wywiady) | PSCP-052 | Właściciel |
-| Polityka zatwierdzeń i wyjątków w małych zespołach, dostęp operatorów i eksport | PSCP-005, PSCP-034 | PSCP-034 | Właściciel |
+| Polityka zatwierdzeń i wyjątków w małych zespołach, dostęp operatorów i eksport | PSCP-005, PSCP-034 | PSCP-034. **Częściowo rozstrzygnięte 2026-12-02:** Security Manager może zatwierdzać własne oceny, bez zasady czterech oczu ([docs/24](24_ASSESSMENTS.md)). Wyjątki i eksport nadal otwarte | Właściciel |
 | Wersje i licencje bibliotek | PSCP-003 (lokalny raport licencji i SCA), każdy PR dodający zależność | każdym merge z nową zależnością | Implementacja, review w PR |
 | Właściciel praw i noty w NOTICE.md | PSCP-001 | zamknięciem PSCP-001 | **Właściciel — wymagane dane** |
 | Cennik, umowa, wsparcie, Community | PSCP-058 | pierwszym pilotem biznesowym | Właściciel + przegląd prawny |

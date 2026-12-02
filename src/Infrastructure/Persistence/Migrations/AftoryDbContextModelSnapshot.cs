@@ -26,6 +26,111 @@ namespace Aftory.Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Aftory.Domain.Findings.Assessment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("ApprovedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("approved_at");
+
+                    b.Property<Guid?>("ApprovedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("approved_by");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.PrimitiveCollection<List<string>>("EvidenceRefs")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("evidence_refs");
+
+                    b.Property<string>("Outcome")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("outcome");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("reason");
+
+                    b.Property<Guid>("ReleaseId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("release_id");
+
+                    b.Property<string>("ReviewReason")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("review_reason");
+
+                    b.Property<DateTimeOffset?>("ReviewRequiredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("review_required_at");
+
+                    b.Property<int>("Revision")
+                        .HasColumnType("integer")
+                        .HasColumnName("revision");
+
+                    b.Property<Guid?>("SbomRevisionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("sbom_revision_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset?>("SupersededAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("superseded_at");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("VulnerabilityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("vulnerability_id");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("TenantId", "Id");
+
+                    b.HasIndex("TenantId", "SbomRevisionId");
+
+                    b.HasIndex("TenantId", "VulnerabilityId");
+
+                    b.HasIndex("TenantId", "ReleaseId", "Status");
+
+                    b.HasIndex("TenantId", "ReleaseId", "VulnerabilityId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_assessments_current")
+                        .HasFilter("status IN ('approved', 'review_required')");
+
+                    b.HasIndex("TenantId", "ReleaseId", "VulnerabilityId", "Revision")
+                        .IsUnique();
+
+                    b.ToTable("assessments", "aftory", t =>
+                        {
+                            t.HasCheckConstraint("ck_assessments_approval", "(status = 'draft' AND approved_at IS NULL) OR status = 'superseded' OR (status IN ('approved', 'review_required') AND approved_at IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_assessments_revision", "revision >= 1");
+                        });
+                });
+
             modelBuilder.Entity("Aftory.Domain.Findings.Finding", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1556,6 +1661,29 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("data_protection_keys", "aftory");
+                });
+
+            modelBuilder.Entity("Aftory.Domain.Findings.Assessment", b =>
+                {
+                    b.HasOne("Aftory.Domain.Products.Release", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ReleaseId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Aftory.Domain.Products.SbomRevision", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "SbomRevisionId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Aftory.Domain.Findings.Vulnerability", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "VulnerabilityId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Aftory.Domain.Findings.Finding", b =>

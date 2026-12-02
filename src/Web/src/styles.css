@@ -1059,3 +1059,88 @@ button.tile[aria-pressed='true'] {
   white-space: normal;
   line-height: 1.4;
 }
+/* Assessments (PSCP-015): the outcome in force carries weight, everything else stays quiet. */
+.tag--flush {
+  margin-left: 0;
+  width: fit-content;
+  justify-self: start;
+}
+.outcome {
+  font-weight: 600;
+}
+.outcome--affected {
+  color: var(--affected);
+}
+.outcome--not_affected,
+.outcome--fixed {
+  color: var(--accent);
+}
+.outcome--unknown {
+  color: var(--muted);
+  font-weight: 500;
+}
+tr[aria-selected='true'] {
+  background: var(--elevated);
+}
+.assessment {
+  display: grid;
+  gap: 14px;
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-m);
+  background: var(--bg-deep);
+}
+.assessment h3,
+.assessment h4 {
+  margin: 0;
+}
+.assessment h4 {
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 600;
+}
+.assessment p {
+  margin: 0;
+}
+.pending {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+  padding: 14px 16px;
+  border-left: 3px solid var(--accent-fill);
+  background: var(--surface);
+  border-radius: 0 var(--radius-s) var(--radius-s) 0;
+}
+.assessment-form {
+  padding-top: 4px;
+}
+.assessment-form textarea {
+  font-family: var(--font);
+}
+.revisions {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0;
+}
+.revision {
+  display: grid;
+  gap: 6px;
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+}
+.revision--old {
+  color: var(--muted);
+}
+.revision__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.evidence {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 12px;
+}

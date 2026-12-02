@@ -56,6 +56,7 @@ public sealed class AftoryDbContext(DbContextOptions<AftoryDbContext> options, I
     public DbSet<FindingImport> FindingImports => Set<FindingImport>();
     public DbSet<Finding> Findings => Set<Finding>();
     public DbSet<FindingObservation> FindingObservations => Set<FindingObservation>();
+    public DbSet<Assessment> Assessments => Set<Assessment>();
 
     /// <summary>
     /// ASP.NET Core data-protection keys (they encrypt session cookies). Kept in the database so

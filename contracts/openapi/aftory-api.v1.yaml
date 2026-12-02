@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Aftory API
-  version: 1.0.0-draft.8
+  version: 1.0.0-draft.9
   summary: Versioned HTTP contract of the Aftory platform (PSCP-004).
   description: |
     Contract-first description of the MVP API (docs/06 §3). `x-aftory-status` says whether an
@@ -1398,20 +1398,68 @@ paths:
               schema: { $ref: '#/components/schemas/FindingPage' }
         default: { $ref: '#/components/responses/Problem' }
 
+  /releases/{releaseId}/assessments:
+    parameters:
+      - $ref: '#/components/parameters/ReleaseId'
+    get:
+      tags: [Findings and assessments]
+      operationId: listAssessments
+      summary: >-
+        One row per vulnerability that has a finding or an assessment in the release. Rows needing a decision (unassessed,
+        draft, review_required) come first, then by highest severity. effectiveOutcome is the approved outcome; a draft, a
+        review or no assessment at all count as unknown (docs/05 §4.3, T-SCA-01).
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-015
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Overview of the release
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/AssessmentOverview' } }
+        default: { $ref: '#/components/responses/Problem' }
+
   /releases/{releaseId}/assessments/{vulnerabilityId}:
     parameters:
       - $ref: '#/components/parameters/ReleaseId'
       - name: vulnerabilityId
         in: path
         required: true
-        schema: { type: string, maxLength: 100 }
+        schema: { $ref: '#/components/schemas/VulnerabilityId' }
+    get:
+      tags: [Findings and assessments]
+      operationId: getAssessmentHistory
+      summary: All revisions, newest first. ETag carries the latest revision ("0" when there is none yet).
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-015
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Revisions
+          headers:
+            ETag: { $ref: '#/components/headers/RevisionETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AssessmentHistory' }
+        default: { $ref: '#/components/responses/Problem' }
     put:
       tags: [Findings and assessments]
       operationId: reviseAssessment
-      summary: Create a new revision of the assessment (draft until approved, FR-031/032).
-      x-aftory-status: planned
+      summary: >-
+        Create a new revision as a draft (FR-031/032). If-Match names the latest revision the writer has seen ("0" for the
+        first); a stale value answers 412 with the current ETag, a missing one 428. fixed and not_affected need at least one
+        evidence reference. An older draft becomes superseded; the approved revision stays in force until a new one is
+        approved.
+      x-aftory-status: implemented
       x-aftory-task: PSCP-015
       parameters:
+        - $ref: '#/components/parameters/Tenant'
         - $ref: '#/components/parameters/IfMatch'
       requestBody:
         required: true
@@ -1421,10 +1469,14 @@ paths:
       responses:
         '200':
           description: New revision
+          headers:
+            ETag: { $ref: '#/components/headers/RevisionETag' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Assessment' }
+        '400': { $ref: '#/components/responses/Problem' }
         '412': { $ref: '#/components/responses/Problem' }
+        '428': { $ref: '#/components/responses/Problem' }
         default: { $ref: '#/components/responses/Problem' }
 
   /assessments/{assessmentId}/approve:
@@ -1436,17 +1488,26 @@ paths:
     post:
       tags: [Findings and assessments]
       operationId: approveAssessment
-      summary: Approve a revision. Security Manager only (FR-003, FR-032).
-      x-aftory-status: planned
+      summary: >-
+        Approve a draft. Security Manager only (FR-003, FR-032). If-Match names the revision being approved. 409 when the
+        revision is not the latest draft or the release's SBOM changed after it was written; the previous approved revision
+        becomes superseded.
+      x-aftory-status: implemented
       x-aftory-task: PSCP-015
       parameters:
+        - $ref: '#/components/parameters/Tenant'
         - $ref: '#/components/parameters/IfMatch'
       responses:
         '200':
           description: Approved
+          headers:
+            ETag: { $ref: '#/components/headers/RevisionETag' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Assessment' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '412': { $ref: '#/components/responses/Problem' }
+        '428': { $ref: '#/components/responses/Problem' }
         default: { $ref: '#/components/responses/Problem' }
 
   /exposures:
@@ -1858,6 +1919,11 @@ components:
       in: path
       required: true
       schema: { $ref: '#/components/schemas/Id' }
+
+  headers:
+    RevisionETag:
+      description: Latest revision as a strong ETag, e.g. "3". Send it back in If-Match.
+      schema: { type: string }
 
   responses:
     Problem:
@@ -2410,6 +2476,11 @@ components:
     AssessmentOutcome:
       enum: [affected, fixed, not_affected, unknown]
 
+    VulnerabilityId:
+      type: string
+      maxLength: 100
+      pattern: '^(CVE-[0-9]{4}-[0-9]{4,}|GHSA(-[23456789cfghjmpqrvwx]{4}){3}|[A-Z][A-Z0-9]*-[A-Za-z0-9._:-]+)$'
+
     AssessmentInput:
       type: object
       additionalProperties: false
@@ -2417,21 +2488,56 @@ components:
       properties:
         outcome: { $ref: '#/components/schemas/AssessmentOutcome' }
         reason: { type: string, minLength: 10, maxLength: 4000 }
-        evidenceRefs: { type: array, items: { type: string, maxLength: 500 } }
+        evidenceRefs:
+          type: array
+          maxItems: 20
+          description: Required (at least one) for fixed and not_affected.
+          items: { type: string, minLength: 1, maxLength: 500 }
 
     Assessment:
       type: object
-      required: [id, releaseId, vulnerabilityId, outcome, reason, status, revision]
+      required: [id, releaseId, vulnerabilityId, revision, outcome, reason, evidenceRefs, status, createdAt]
       properties:
         id: { $ref: '#/components/schemas/Id' }
         releaseId: { $ref: '#/components/schemas/Id' }
         vulnerabilityId: { type: string }
+        revision: { type: integer, minimum: 1 }
         outcome: { $ref: '#/components/schemas/AssessmentOutcome' }
         reason: { type: string }
+        evidenceRefs: { type: array, items: { type: string } }
         status: { enum: [draft, approved, review_required, superseded] }
-        revision: { type: integer, minimum: 1 }
-        approvedBy: { type: string }
-        approvedAt: { $ref: '../schemas/common.v1.schema.json#/$defs/timestamp' }
+        sbomRevisionId: { type: [string, 'null'], format: uuid, description: 'The SBOM revision the decision was written against.' }
+        createdAt: { $ref: '../schemas/common.v1.schema.json#/$defs/timestamp' }
+        approvedAt: { type: [string, 'null'], format: date-time }
+        approvedBy: { type: [string, 'null'], format: uuid }
+        reviewReason: { type: [string, 'null'], enum: [sbom_changed, finding_not_reported, null] }
+        reviewRequiredAt: { type: [string, 'null'], format: date-time }
+        supersededAt: { type: [string, 'null'], format: date-time }
+
+    AssessmentOverview:
+      type: object
+      required: [vulnerabilityId, state, effectiveOutcome, findings]
+      properties:
+        vulnerabilityId: { type: string }
+        state: { enum: [unassessed, draft, review_required, approved] }
+        effectiveOutcome: { $ref: '#/components/schemas/AssessmentOutcome' }
+        findings:
+          type: object
+          required: [reported, notReported]
+          properties:
+            reported: { type: integer, minimum: 0 }
+            notReported: { type: integer, minimum: 0 }
+        highestSeverity: { oneOf: [{ $ref: '#/components/schemas/Severity' }, { type: 'null' }] }
+        current: { oneOf: [{ $ref: '#/components/schemas/Assessment' }, { type: 'null' }], description: 'Approved or review_required revision.' }
+        latest: { oneOf: [{ $ref: '#/components/schemas/Assessment' }, { type: 'null' }] }
+
+    AssessmentHistory:
+      type: object
+      required: [vulnerabilityId, latestRevision, revisions]
+      properties:
+        vulnerabilityId: { type: string }
+        latestRevision: { type: integer, minimum: 0 }
+        revisions: { type: array, items: { $ref: '#/components/schemas/Assessment' } }
 
     SecurityState:
       description: State of one vulnerability on a node or installation, computed by the backend only (docs/05).

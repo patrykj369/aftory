@@ -6,7 +6,9 @@ import * as productsApi from '../api/products';
 import type { Product, Release } from '../api/products';
 import { useI18n } from '../i18n/I18nProvider';
 import { Link } from '../router';
+import { AssessmentsPanel, type AssessmentsClient } from '../components/AssessmentsPanel';
 import { FindingsPanel, type FindingsClient } from '../components/FindingsPanel';
+import { hasAnyRole } from '../session/SessionProvider';
 import { SbomPanel, type SbomClient } from '../components/SbomPanel';
 import { canEditRegistry } from './Products';
 
@@ -21,12 +23,14 @@ export function ReleaseDetail({
   client = productsApi,
   sbomClient,
   findingsClient,
+  assessmentsClient,
 }: {
   tenant: Membership;
   releaseId: string;
   client?: Api;
   sbomClient?: SbomClient;
   findingsClient?: FindingsClient;
+  assessmentsClient?: AssessmentsClient;
 }) {
   const { t, formatDateTime } = useI18n();
   const [state, setState] = useState<State>({ kind: 'loading' });
@@ -140,6 +144,13 @@ export function ReleaseDetail({
         </div>
       </section>
       <SbomPanel tenant={tenant} releaseId={r.id} canImport={canEditRegistry(tenant)} client={sbomClient} />
+      <AssessmentsPanel
+        tenant={tenant}
+        releaseId={r.id}
+        canEdit={canEditRegistry(tenant)}
+        canApprove={hasAnyRole(tenant, 'security-manager')}
+        client={assessmentsClient}
+      />
       <FindingsPanel tenant={tenant} releaseId={r.id} canImport={canEditRegistry(tenant)} client={findingsClient} />
     </>
   );

@@ -285,7 +285,7 @@ public sealed class FindingImportHandler(AftoryDbContext db, RawDocumentStore st
         // One import at a time per tenant: vulnerabilities are shared by releases, and "not reported any more"
         // must be decided against the findings as the previous import left them.
         await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended({"findings:" + import.TenantId.ToString("N")}, 0))", ct);
-        var counts = await RecordAsync(import, report!, now, ct);
+        var (counts, dropped) = await RecordAsync(import, report!, now, ct);
         import.Status = FindingImportStatus.Accepted;
         import.ScannerName = report!.ScannerName;
         import.ScannerVersion = report.ScannerVersion;
@@ -297,12 +297,13 @@ public sealed class FindingImportHandler(AftoryDbContext db, RawDocumentStore st
         audit.Add("findings.imported", import.TenantId, objectType: "release", objectId: import.ReleaseId.ToString(),
             details: new { importId, counts.Reported, counts.New, counts.SeenAgain, counts.NoLongerReported });
         // Assessments (PSCP-015) review new findings and findings that are no longer reported; nothing is decided here.
-        outbox.Add("findings.imported", import.TenantId, new { releaseId = import.ReleaseId, importId, counts.New, counts.NoLongerReported });
+        outbox.Add("findings.imported", import.TenantId,
+            new { releaseId = import.ReleaseId, importId, counts.New, counts.NoLongerReported, notReportedVulnerabilityIds = dropped });
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
     }
 
-    private async Task<FindingImportCounts> RecordAsync(FindingImport import, FindingReport report, DateTimeOffset now, CancellationToken ct)
+    private async Task<(FindingImportCounts Counts, IReadOnlyList<Guid> NotReportedVulnerabilityIds)> RecordAsync(FindingImport import, FindingReport report, DateTimeOffset now, CancellationToken ct)
     {
         // The same vulnerability in the same component twice in one report is one finding; the first entry counts.
         var entries = report.Findings.DistinctBy(e => (e.VulnerabilityId, e.ComponentKey)).ToList();
@@ -326,6 +327,7 @@ public sealed class FindingImportHandler(AftoryDbContext db, RawDocumentStore st
         var existing = await db.Findings.Where(f => f.ReleaseId == import.ReleaseId && f.Scanner == report.ScannerName)
             .ToDictionaryAsync(f => (f.VulnerabilityId, f.ComponentKey), ct);
         int created = 0, seenAgain = 0, missing = 0;
+        var dropped = new HashSet<Guid>();
         var reported = new HashSet<Guid>();
         foreach (var e in entries)
         {
@@ -394,12 +396,17 @@ public sealed class FindingImportHandler(AftoryDbContext db, RawDocumentStore st
         {
             if (finding.NotReportedSince is null || report.ScannedAt < finding.NotReportedSince)
             {
-                missing += finding.NotReportedSince is null ? 1 : 0;
+                if (finding.NotReportedSince is null)
+                {
+                    missing++;
+                    dropped.Add(finding.VulnerabilityId);
+                }
+
                 finding.NotReportedSince = report.ScannedAt;
                 finding.NotReportedImportId = import.Id;
             }
         }
 
-        return new FindingImportCounts(entries.Count, created, seenAgain, missing);
+        return (new FindingImportCounts(entries.Count, created, seenAgain, missing), [.. dropped]);
     }
 }
