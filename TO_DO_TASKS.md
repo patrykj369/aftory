@@ -12,8 +12,6 @@ Status: proponowany backlog v0.7. Zadania niżej są otwarte; ukończone przenie
 
 | ID | P | Zadanie | Zależności | AC / wymagania |
 |---|---|---|---|---|
-| PSCP-014 | P0 | Finding registry i import plikowy (2026-12-01: w PR, decyzje w docs/23) | 011,006 | FR-030; T-SCA-01, idempotencja |
-| PSCP-015 | P0 | Oceny wydań, approval i rewizje (2026-12-02: w PR, decyzje w docs/24) | 014,005 | FR-031/032; T-SCA-01/02 |
 
 ## M2 — Evidence i Exposure (rdzeń)
 
