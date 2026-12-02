@@ -38,10 +38,12 @@ export interface RequestOptions {
   raw?: { body: Blob | string; contentType: string };
   /** Sends multipart/form-data; the browser sets the boundary. */
   form?: FormData;
+  /** Extra request headers, for example If-Match on a revision write. */
+  headers?: Record<string, string>;
 }
 
-export async function api<T>(path: string, { method = 'GET', body, tenantId, signal, raw, form }: RequestOptions = {}): Promise<T> {
-  const headers: Record<string, string> = { Accept: 'application/json' };
+export async function api<T>(path: string, { method = 'GET', body, tenantId, signal, raw, form, headers: extra }: RequestOptions = {}): Promise<T> {
+  const headers: Record<string, string> = { ...extra, Accept: 'application/json' };
   if (raw) headers['Content-Type'] = raw.contentType;
   // With form data, fetch sets multipart/form-data and its boundary itself.
   else if (body !== undefined && !form) headers['Content-Type'] = 'application/json';

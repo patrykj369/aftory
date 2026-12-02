@@ -258,9 +258,13 @@ public sealed class ProductRegistry(AftoryDbContext db, ITenantScope scope, Audi
                 : new(RegistryOutcome.ManifestConflict, null, byId);
         }
 
-        var bySet = await db.Releases.AsNoTracking()
+        var bySet = await db.Releases.AsNoTracking().Include(r => r.Artifacts)
             .SingleOrDefaultAsync(r => r.ProductId == productId && r.ArtifactSetDigest == setDigest, ct);
-        return bySet is null ? null : new(RegistryOutcome.DuplicateArtifactSet, null, bySet);
+        // A concurrent registration of this very release can commit between the two reads: judge it by its own id.
+        return bySet is null ? null
+            : bySet.ExternalId != externalId ? new(RegistryOutcome.DuplicateArtifactSet, null, bySet)
+            : bySet.ManifestDigest == manifestDigest ? new(RegistryOutcome.Unchanged, bySet)
+            : new(RegistryOutcome.ManifestConflict, null, bySet);
     }
 
     private async Task AuditRefusalAsync(RegistryResult<Release> result, Guid productId, ReleaseManifest manifest, CancellationToken ct)
