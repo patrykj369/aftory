@@ -1144,3 +1144,46 @@ tr[aria-selected='true'] {
   padding-left: 18px;
   font-size: 12px;
 }
+/* Evidence sources (PSCP-020) */
+.kind-list {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: flex-end;
+}
+.form-row--three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.scope-list {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.scope-list .check {
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+.identity-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+.identity-row .button-quiet {
+  margin-left: auto;
+}
+@media (max-width: 640px) {
+  .form-row--three {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.form-inline .field--narrow {
+  flex: 0 1 160px;
+}

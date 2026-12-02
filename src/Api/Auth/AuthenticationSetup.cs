@@ -129,6 +129,7 @@ internal static class AuthenticationSetup
 
         services.AddAuthorization();
         services.AddScoped<MemberContext>();
+        services.AddScoped<SourceContext>();
         return services;
     }
 

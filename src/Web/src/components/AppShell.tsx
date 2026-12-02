@@ -26,7 +26,12 @@ const sections: Section[] = [
   { key: 'nav.evidence' },
   { key: 'nav.planner' },
   { key: 'nav.campaigns' },
-  { key: 'nav.integrations' },
+  {
+    key: 'nav.integrations',
+    href: '/integrations',
+    prefixes: ['/integrations/'],
+    visible: (t) => hasAnyRole(t, 'administrator', 'security-manager'),
+  },
   {
     key: 'nav.members',
     href: '/administration/members',

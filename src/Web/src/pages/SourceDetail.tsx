@@ -1,0 +1,576 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { ApiError } from '../api/client';
+import type { Membership } from '../api/identity';
+import * as installedBaseApi from '../api/installedBase';
+import type { Installation, InstalledNode } from '../api/installedBase';
+import * as sourcesApi from '../api/sources';
+import { sourceTypes, type EvidenceKind, type SourceDetail as Detail, type SourceType } from '../api/sources';
+import { useI18n } from '../i18n/I18nProvider';
+import type { MessageKey } from '../i18n/messages';
+import { Link } from '../router';
+import { hasAnyRole } from '../session/SessionProvider';
+import { KindPicker, Kinds, sourceStatusClass } from './Sources';
+
+export type SourceDetailClient = Pick<
+  typeof sourcesApi,
+  | 'getSource'
+  | 'updateSource'
+  | 'setSourceScope'
+  | 'activateSource'
+  | 'suspendSource'
+  | 'revokeSource'
+  | 'issueCredential'
+  | 'revokeCredential'
+  | 'addNodeIdentity'
+  | 'removeNodeIdentity'
+>;
+export type InstallationsClient = Pick<typeof installedBaseApi, 'listInstallations' | 'listNodes'>;
+
+type State = { kind: 'loading' } | { kind: 'missing' } | { kind: 'failed' } | { kind: 'ready'; detail: Detail };
+
+/** One source: what it may send, about which nodes, under which names, with which credentials (FR-040, T-SEC-02). */
+export function SourceDetail({
+  tenant,
+  sourceId,
+  client = sourcesApi,
+  installations = installedBaseApi,
+}: {
+  tenant: Membership;
+  sourceId: string;
+  client?: SourceDetailClient;
+  installations?: InstallationsClient;
+}) {
+  const { t, formatDateTime } = useI18n();
+  const isAdmin = hasAnyRole(tenant, 'administrator');
+  const [state, setState] = useState<State>({ kind: 'loading' });
+  const [notice, setNotice] = useState<{ error: boolean; text: string } | null>(null);
+
+  const load = useCallback(
+    (signal?: AbortSignal) =>
+      client.getSource(tenant.tenantId, sourceId, signal).then(
+        (detail) => setState({ kind: 'ready', detail }),
+        (e: unknown) => !signal?.aborted && setState({ kind: e instanceof ApiError && e.status === 404 ? 'missing' : 'failed' }),
+      ),
+    [client, tenant.tenantId, sourceId],
+  );
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void load(controller.signal);
+    return () => controller.abort();
+  }, [load]);
+
+  /** Runs a write; on success shows the returned detail, on refusal the server's reason. */
+  const act = async (work: () => Promise<Detail | unknown>, done?: string) => {
+    setNotice(null);
+    try {
+      const result = await work();
+      if (result && typeof result === 'object' && 'source' in result) setState({ kind: 'ready', detail: result as Detail });
+      else await load();
+      if (done) setNotice({ error: false, text: done });
+      return true;
+    } catch (err) {
+      const fields = err instanceof ApiError && err.errors ? Object.values(err.errors).flat().join(' ') : '';
+      setNotice({ error: true, text: (err instanceof ApiError && (err.detail || fields)) || t('products.actionFailed') });
+      return false;
+    }
+  };
+
+  if (state.kind === 'loading') return <p className="hint">{t('products.loading')}</p>;
+  if (state.kind !== 'ready') {
+    return (
+      <section className="panel">
+        <p className={state.kind === 'failed' ? 'notice' : undefined} role={state.kind === 'failed' ? 'alert' : undefined}>
+          {t(state.kind === 'missing' ? 'sources.missing' : 'product.failed')}
+        </p>
+        <Link href="/integrations">{t('sources.back')}</Link>
+      </section>
+    );
+  }
+
+  const { detail } = state;
+  const s = detail.source;
+  const editable = isAdmin && s.status !== 'revoked';
+  return (
+    <>
+      <header className="page-header">
+        <nav aria-label={t('product.breadcrumb')} className="breadcrumb">
+          <Link href="/integrations">{t('sources.title')}</Link>
+        </nav>
+        <h1>{s.name}</h1>
+        <p className="lead">
+          <span className={sourceStatusClass[s.status]}>{t(`sources.state.${s.status}` as MessageKey)}</span>{' '}
+          {t(`sources.stateLead.${s.status}` as MessageKey)}
+        </p>
+      </header>
+
+      {notice && (
+        <p className={notice.error ? 'notice' : 'hint'} role={notice.error ? 'alert' : 'status'}>
+          {notice.text}
+        </p>
+      )}
+
+      <section className="panel" aria-labelledby="source-facts">
+        <h2 id="source-facts">{t('sources.trust')}</h2>
+        <dl className="facts">
+          <div>
+            <dt>{t('sources.typeLabel')}</dt>
+            <dd>{t(`sources.type.${s.type}` as MessageKey)}</dd>
+          </div>
+          <div>
+            <dt>{t('sources.kinds')}</dt>
+            <dd>{s.allowedKinds.length ? <Kinds kinds={s.allowedKinds} /> : t('sources.noKinds')}</dd>
+          </div>
+          <div>
+            <dt>{t('sources.lastSeen')}</dt>
+            <dd>{s.lastSeenAt ? <time dateTime={s.lastSeenAt}>{formatDateTime(new Date(s.lastSeenAt))}</time> : t('sources.never')}</dd>
+          </div>
+          <div>
+            <dt>{t('sources.trustRevision')}</dt>
+            <dd>{s.trustRevision}</dd>
+          </div>
+          {s.statusReason && (
+            <div className="facts__wide">
+              <dt>{t('sources.reason')}</dt>
+              <dd>{s.statusReason}</dd>
+            </div>
+          )}
+        </dl>
+        {editable && <StatusActions status={s.status} onActivate={() => act(() => client.activateSource(tenant.tenantId, s.id), t('sources.activated'))}
+          onSuspend={(reason) => act(() => client.suspendSource(tenant.tenantId, s.id, reason))}
+          onRevoke={(reason) => act(() => client.revokeSource(tenant.tenantId, s.id, reason))} />}
+      </section>
+
+      {editable && (
+        <Settings
+          key={`settings-${s.trustRevision}`}
+          detail={detail}
+          onSave={(input) => act(() => client.updateSource(tenant.tenantId, s.id, input), t('sources.saved'))}
+        />
+      )}
+
+      <Scope
+        key={`scope-${s.trustRevision}`}
+        tenant={tenant}
+        detail={detail}
+        editable={editable}
+        installations={installations}
+        onSave={(ids, nodeIds) => act(() => client.setSourceScope(tenant.tenantId, s.id, ids, nodeIds), t('sources.saved'))}
+      />
+
+      <Identities
+        key={`identities-${s.trustRevision}`}
+        tenant={tenant}
+        detail={detail}
+        editable={editable}
+        installations={installations}
+        onAdd={(ref, nodeId) => act(() => client.addNodeIdentity(tenant.tenantId, s.id, ref, nodeId))}
+        onRemove={(id) => act(() => client.removeNodeIdentity(tenant.tenantId, s.id, id))}
+      />
+
+      <Credentials
+        detail={detail}
+        editable={editable}
+        onIssue={async (days) => {
+          setNotice(null);
+          try {
+            const issued = await client.issueCredential(tenant.tenantId, s.id, days);
+            await load();
+            return issued.token;
+          } catch (err) {
+            setNotice({ error: true, text: (err instanceof ApiError && err.detail) || t('products.actionFailed') });
+            return null;
+          }
+        }}
+        onRevoke={(id) => act(() => client.revokeCredential(tenant.tenantId, s.id, id))}
+      />
+    </>
+  );
+}
+
+function StatusActions({
+  status,
+  onActivate,
+  onSuspend,
+  onRevoke,
+}: {
+  status: Detail['source']['status'];
+  onActivate: () => Promise<boolean>;
+  onSuspend: (reason: string) => Promise<boolean>;
+  onRevoke: (reason: string) => Promise<boolean>;
+}) {
+  const { t } = useI18n();
+  const [mode, setMode] = useState<'suspend' | 'revoke' | null>(null);
+  const [reason, setReason] = useState('');
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if ((await (mode === 'suspend' ? onSuspend : onRevoke)(reason.trim())) === true) {
+      setMode(null);
+      setReason('');
+    }
+  };
+  return (
+    <div className="actions-row">
+      {status !== 'active' && (
+        <button type="button" className="button-primary" onClick={() => void onActivate()}>
+          {t('sources.activate')}
+        </button>
+      )}
+      {status !== 'suspended' && (
+        <button type="button" className="button-secondary" onClick={() => setMode('suspend')}>
+          {t('sources.suspend')}
+        </button>
+      )}
+      <button type="button" className="button-danger" onClick={() => setMode('revoke')}>
+        {t('sources.revoke')}
+      </button>
+      {mode && (
+        <form className="form-inline form-inline__full" onSubmit={(e) => void submit(e)}>
+          <label className="field">
+            <span>{t(mode === 'suspend' ? 'sources.suspendReason' : 'sources.revokeReason')}</span>
+            <input value={reason} onChange={(e) => setReason(e.target.value)} minLength={3} maxLength={1000} required />
+          </label>
+          <button type="submit" className={mode === 'revoke' ? 'button-danger' : 'button-secondary'} disabled={reason.trim().length < 3}>
+            {t(mode === 'suspend' ? 'sources.suspend' : 'sources.revokeConfirm')}
+          </button>
+          <button type="button" className="button-quiet" onClick={() => setMode(null)}>
+            {t('sources.cancel')}
+          </button>
+        </form>
+      )}
+    </div>
+  );
+}
+
+function Settings({ detail, onSave }: { detail: Detail; onSave: (input: sourcesApi.SourceInput) => Promise<boolean> }) {
+  const { t } = useI18n();
+  const s = detail.source;
+  const [name, setName] = useState(s.name);
+  const [type, setType] = useState<SourceType>(s.type);
+  const [description, setDescription] = useState(s.description ?? '');
+  const [kinds, setKinds] = useState<EvidenceKind[]>(s.allowedKinds);
+  return (
+    <section className="panel" aria-labelledby="source-settings">
+      <h2 id="source-settings">{t('sources.settings')}</h2>
+      <form
+        className="form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void onSave({ name: name.trim(), type, description: description.trim() || null, allowedKinds: kinds });
+        }}
+      >
+        <div className="form-row">
+          <label className="field">
+            <span>{t('sources.name')}</span>
+            <input value={name} onChange={(e) => setName(e.target.value)} maxLength={200} required />
+          </label>
+          <label className="field">
+            <span>{t('sources.typeLabel')}</span>
+            <select value={type} onChange={(e) => setType(e.target.value as SourceType)}>
+              {sourceTypes.map((x) => (
+                <option key={x} value={x}>
+                  {t(`sources.type.${x}` as MessageKey)}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <label className="field">
+          <span>{t('sources.description')}</span>
+          <input value={description} onChange={(e) => setDescription(e.target.value)} maxLength={2000} />
+        </label>
+        <KindPicker value={kinds} onChange={setKinds} />
+        <p className="hint">{t('sources.kindsHint')}</p>
+        <div>
+          <button type="submit" className="button-secondary" disabled={!name.trim()}>
+            {t('sources.save')}
+          </button>
+        </div>
+      </form>
+    </section>
+  );
+}
+
+function useInstallations(tenant: Membership, client: InstallationsClient) {
+  const [items, setItems] = useState<Installation[] | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    client.listInstallations(tenant.tenantId, {}, null, controller.signal).then((p) => setItems(p.items), () => setItems([]));
+    return () => controller.abort();
+  }, [client, tenant.tenantId]);
+  return items;
+}
+
+function Scope({
+  tenant,
+  detail,
+  editable,
+  installations,
+  onSave,
+}: {
+  tenant: Membership;
+  detail: Detail;
+  editable: boolean;
+  installations: InstallationsClient;
+  onSave: (installationIds: string[], nodeIds: string[]) => Promise<boolean>;
+}) {
+  const { t } = useI18n();
+  const all = useInstallations(tenant, installations);
+  const whole = detail.scope.filter((e) => !e.nodeId).map((e) => e.installationId);
+  const single = detail.scope.filter((e) => e.nodeId);
+  const [selected, setSelected] = useState<string[]>(whole);
+  const changed = selected.length !== whole.length || selected.some((id) => !whole.includes(id));
+  return (
+    <section className="panel" aria-labelledby="source-scope">
+      <div>
+        <h2 id="source-scope">
+          {t('sources.scope')}
+          <span className="count">{detail.scope.length}</span>
+        </h2>
+        <p className="hint">{t('sources.scopeLead')}</p>
+      </div>
+      {detail.scope.length === 0 && <p className="hint">{t('sources.noScope')}</p>}
+      {single.length > 0 && (
+        <ul className="change-list">
+          {single.map((e) => (
+            <li key={e.nodeId}>
+              <span className="mono">
+                {e.installationExternalId} / {e.nodeExternalId}
+              </span>{' '}
+              <span className="hint">{t('sources.nodeOnly')}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {!editable && whole.length > 0 && (
+        <ul className="change-list">
+          {detail.scope
+            .filter((e) => !e.nodeId)
+            .map((e) => (
+              <li key={e.installationId} className="mono">
+                {e.installationExternalId}
+              </li>
+            ))}
+        </ul>
+      )}
+      {editable && all && (
+        <form
+          className="form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void onSave(selected, single.flatMap((x) => (x.nodeId ? [x.nodeId] : [])));
+          }}
+        >
+          <fieldset className="scope-list">
+            <legend className="visually-hidden">{t('sources.scope')}</legend>
+            {all.map((i) => (
+              <label key={i.id} className="check">
+                <input
+                  type="checkbox"
+                  checked={selected.includes(i.id)}
+                  onChange={() => setSelected(selected.includes(i.id) ? selected.filter((x) => x !== i.id) : [...selected, i.id])}
+                />
+                <span className="mono">{i.externalId}</span>
+                <span className="hint">
+                  {i.customerName} · {i.productName}
+                </span>
+              </label>
+            ))}
+          </fieldset>
+          <div>
+            <button type="submit" className="button-secondary" disabled={!changed}>
+              {t('sources.saveScope')}
+            </button>
+          </div>
+        </form>
+      )}
+    </section>
+  );
+}
+
+function Identities({
+  tenant,
+  detail,
+  editable,
+  installations,
+  onAdd,
+  onRemove,
+}: {
+  tenant: Membership;
+  detail: Detail;
+  editable: boolean;
+  installations: InstallationsClient;
+  onAdd: (externalRef: string, nodeId: string) => Promise<boolean>;
+  onRemove: (mappingId: string) => Promise<boolean>;
+}) {
+  const { t } = useI18n();
+  const [nodes, setNodes] = useState<(InstalledNode & { installationExternalId: string })[]>([]);
+  const [ref, setRef] = useState('');
+  const [nodeId, setNodeId] = useState('');
+
+  useEffect(() => {
+    if (!editable) return;
+    const controller = new AbortController();
+    const byInstallation = new Map<string, { externalId: string; nodeIds: Set<string> | null }>();
+    for (const e of detail.scope) {
+      const entry = byInstallation.get(e.installationId) ?? { externalId: e.installationExternalId, nodeIds: new Set<string>() };
+      if (!e.nodeId) entry.nodeIds = null;
+      else entry.nodeIds?.add(e.nodeId);
+      byInstallation.set(e.installationId, entry);
+    }
+    Promise.all(
+      [...byInstallation].map(([id, entry]) =>
+        installations.listNodes(tenant.tenantId, id, null, controller.signal).then((p) =>
+          p.items.filter((n) => entry.nodeIds === null || entry.nodeIds.has(n.id)).map((n) => ({ ...n, installationExternalId: entry.externalId })),
+        ),
+      ),
+    ).then((lists) => setNodes(lists.flat()), () => undefined);
+    return () => controller.abort();
+  }, [editable, installations, tenant.tenantId, detail.scope]);
+
+  return (
+    <section className="panel" aria-labelledby="source-identities">
+      <div>
+        <h2 id="source-identities">
+          {t('sources.identities')}
+          <span className="count">{detail.nodeIdentities.length}</span>
+        </h2>
+        <p className="hint">{t('sources.identitiesLead')}</p>
+      </div>
+      {detail.nodeIdentities.length > 0 && (
+        <ul className="change-list">
+          {detail.nodeIdentities.map((m) => (
+            <li key={m.id} className="identity-row">
+              <span className="mono">{m.externalRef}</span>
+              <span aria-hidden="true">→</span>
+              <span className="mono">
+                {m.installationExternalId} / {m.nodeExternalId}
+              </span>
+              {editable && (
+                <button type="button" className="button-quiet" onClick={() => void onRemove(m.id)}>
+                  {t('sources.remove')}
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {editable && (
+        <form
+          className="form-inline"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void onAdd(ref.trim(), nodeId).then((ok) => {
+              if (ok) {
+                setRef('');
+                setNodeId('');
+              }
+            });
+          }}
+        >
+          <label className="field">
+            <span>{t('sources.externalRef')}</span>
+            <input className="mono" value={ref} onChange={(e) => setRef(e.target.value)} maxLength={128} placeholder="host-7f3a" />
+          </label>
+          <label className="field">
+            <span>{t('sources.node')}</span>
+            <select value={nodeId} onChange={(e) => setNodeId(e.target.value)}>
+              <option value="">{nodes.length ? t('sources.pickNode') : t('sources.noNodes')}</option>
+              {nodes.map((n) => (
+                <option key={n.id} value={n.id}>
+                  {n.installationExternalId} / {n.externalId}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button type="submit" className="button-secondary" disabled={!ref.trim() || !nodeId}>
+            {t('sources.map')}
+          </button>
+        </form>
+      )}
+    </section>
+  );
+}
+
+function Credentials({
+  detail,
+  editable,
+  onIssue,
+  onRevoke,
+}: {
+  detail: Detail;
+  editable: boolean;
+  onIssue: (days: number | null) => Promise<string | null>;
+  onRevoke: (credentialId: string) => Promise<boolean>;
+}) {
+  const { t, formatDateTime } = useI18n();
+  const [days, setDays] = useState('365');
+  const [token, setToken] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  return (
+    <section className="panel" aria-labelledby="source-credentials">
+      <div>
+        <h2 id="source-credentials">
+          {t('sources.credentials')}
+          <span className="count">{detail.source.usableCredentials}</span>
+        </h2>
+        <p className="hint">{t('sources.credentialsLead')}</p>
+      </div>
+      {token && (
+        <div className="issued" role="status">
+          <p>{t('sources.tokenOnce')}</p>
+          <div className="issued__row">
+            <input className="mono" readOnly value={token} aria-label={t('sources.token')} onFocus={(e) => e.target.select()} />
+            <button
+              type="button"
+              className="button-secondary"
+              onClick={() => navigator.clipboard?.writeText(token).then(() => setCopied(true), () => setCopied(false))}
+            >
+              {copied ? t('invite.copied') : t('invite.copy')}
+            </button>
+          </div>
+        </div>
+      )}
+      {detail.credentials.length > 0 && (
+        <ul className="change-list">
+          {detail.credentials.map((c) => (
+            <li key={c.id} className={c.state === 'active' ? 'identity-row' : 'identity-row row--muted'}>
+              <span className="mono">{c.prefix}…</span>
+              <span className={c.state === 'active' ? 'tag tag--flush' : 'tag tag--review tag--flush'}>{t(`sources.credential.${c.state}` as MessageKey)}</span>
+              <span className="hint">
+                {c.expiresAt ? t('sources.expires').replace('{time}', formatDateTime(new Date(c.expiresAt))) : t('sources.noExpiry')}
+                {' · '}
+                {c.lastUsedAt ? t('sources.used').replace('{time}', formatDateTime(new Date(c.lastUsedAt))) : t('sources.unused')}
+              </span>
+              {editable && c.state === 'active' && (
+                <button type="button" className="button-quiet" onClick={() => void onRevoke(c.id)}>
+                  {t('sources.revokeCredential')}
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {editable && (
+        <form
+          className="form-inline"
+          onSubmit={(e) => {
+            e.preventDefault();
+            setCopied(false);
+            void onIssue(days ? Number(days) : null).then(setToken);
+          }}
+        >
+          <label className="field field--narrow">
+            <span>{t('sources.validDays')}</span>
+            <input type="number" min={1} max={730} value={days} onChange={(e) => setDays(e.target.value)} />
+          </label>
+          <button type="submit" className="button-secondary" disabled={detail.source.usableCredentials >= 2}>
+            {t('sources.issue')}
+          </button>
+          {detail.source.usableCredentials >= 2 && <p className="hint form-inline__full">{t('sources.rotateHint')}</p>}
+        </form>
+      )}
+    </section>
+  );
+}

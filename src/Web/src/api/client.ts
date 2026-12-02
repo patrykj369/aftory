@@ -66,5 +66,6 @@ export async function api<T>(path: string, { method = 'GET', body, tenantId, sig
     }
     throw new ApiError(response.status, problem.detail, problem.errors);
   }
+  if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
 }

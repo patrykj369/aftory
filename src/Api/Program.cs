@@ -83,6 +83,7 @@ app.MapInstalledBaseEndpoints();
 app.MapInstallationImportEndpoints();
 app.MapFindingEndpoints();
 app.MapAssessmentEndpoints();
+app.MapSourceEndpoints();
 
 await app.RunAsync();
 return 0;
