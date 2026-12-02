@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../api/client';
 import type { Membership } from '../api/identity';
-import type { EvidencePolicy, Source, SourceDetail as Detail } from '../api/sources';
+import type { EvidencePolicy, Observation, Source, SourceDetail as Detail } from '../api/sources';
 import { I18nProvider } from '../i18n/I18nProvider';
 import { SourceDetail, type InstallationsClient, type SourceDetailClient } from './SourceDetail';
 import { Sources, type SourcesClient } from './Sources';
@@ -97,6 +97,7 @@ const detailClient = (d: Detail, over: Partial<SourceDetailClient> = {}): Source
   revokeCredential: vi.fn().mockResolvedValue(undefined),
   addNodeIdentity: vi.fn().mockResolvedValue(d),
   removeNodeIdentity: vi.fn().mockResolvedValue(undefined),
+  listObservations: vi.fn().mockResolvedValue([]),
   ...over,
 });
 
@@ -144,5 +145,42 @@ describe('SourceDetail', () => {
     expect(await screen.findByText('lab-install-01')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Issue credential' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Suspend' })).toBeNull();
+  });
+
+  it('lists received events and explains why one is in quarantine', async () => {
+    const observation = (over: Partial<Observation>): Observation => ({
+      id: 'o1',
+      eventId: 'demo-runtime-001',
+      kind: 'runtime',
+      installationExternalId: 'lab-install-01',
+      nodeExternalId: 'lab-node-A',
+      installationId: 'i1',
+      nodeId: 'n1',
+      resolvedVia: 'registry',
+      observedAt: '2026-12-02T09:59:00Z',
+      receivedAt: '2026-12-02T10:00:00Z',
+      processStartedAt: '2026-12-02T09:57:00Z',
+      method: 'application-runtime-manifest-v1',
+      claimedReleaseExternalId: null,
+      validation: 'accepted',
+      validationReasons: [],
+      sourceTrustRevision: 3,
+      policyRevision: 0,
+      ...over,
+    });
+    const quarantined = observation({ id: 'o2', eventId: 'unknown-1', nodeExternalId: 'lab-node-Z', nodeId: null, installationId: null, resolvedVia: null,
+      validation: 'quarantined', validationReasons: ['node_unknown'] });
+    const listObservations = vi.fn().mockImplementation((_t: string, _s: string, v: string | null) =>
+      Promise.resolve(v === 'quarantined' ? [quarantined] : [quarantined, observation({})]));
+    wrap(<SourceDetail tenant={tenant(['security-manager'])} sourceId="s1" client={detailClient(detail(), { listObservations })} installations={installations} />);
+
+    const section = (await screen.findByRole('heading', { name: 'Received events' })).closest('section') as HTMLElement;
+    expect(await within(section).findByText('demo-runtime-001')).toBeTruthy();
+    expect(within(section).getByText(/Unknown node/)).toBeTruthy();
+
+    fireEvent.click(within(section).getByRole('button', { name: 'Quarantine' }));
+    await waitFor(() => expect(listObservations).toHaveBeenLastCalledWith('t1', 's1', 'quarantined', expect.anything()));
+    await waitFor(() => expect(within(section).queryByText('demo-runtime-001')).toBeNull());
+    expect(within(section).getByText('unknown-1')).toBeTruthy();
   });
 });

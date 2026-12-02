@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Aftory API
-  version: 1.0.0-draft.10
+  version: 1.0.0-draft.11
   summary: Versioned HTTP contract of the Aftory platform (PSCP-004).
   description: |
     Contract-first description of the MVP API (docs/06 §3). `x-aftory-status` says whether an
@@ -1919,13 +1919,24 @@ paths:
       operationId: ingestEvent
       summary: Accept one observation or change from an integration (FR-041, FR-070).
       description: |
-        Idempotency key: (tenant, source, eventId) plus a hash of the canonical body. The same id with
-        the same body returns the earlier result (200); the same id with another body returns 409 and
-        raises an alert. Accepting an event does not make it evidence of a fix: validation and policy
-        decide, and the result is visible on the evidence record.
+        Idempotency key: (tenant, source, eventId) plus a SHA-256 of the canonical body (keys sorted, no
+        insignificant whitespace). The same id with the same body returns the earlier receipt (200); the same
+        id with another body returns 409 and raises an alert in the audit log (ingest.conflict).
+
+        A body that fails ingest-event v1 is rejected whole (400) and nothing is stored. A source that is not
+        active, a kind it may not send or a node outside its scope is refused (403) and audited as
+        ingest.denied (T-SEC-02). Everything else is stored append-only (202): validation is accepted, or
+        quarantined with reasons when the node is unknown, the source's mapping names another installation,
+        the node is decommissioned (except for change events), observedAt or processStartedAt lie beyond the
+        policy's future tolerance, the process started after the observation, or a runtime method is not in
+        the evidence policy (docs/26). Quarantined events never count as evidence. Accepting an event does not
+        make it evidence of a fix: recognition and evaluation decide later (PSCP-022/023).
+
+        Limits: 1 MiB per event (413) and a per-source token bucket, 600 events a minute by default (429 with
+        Retry-After). Both are configuration (Ingest:MaxEventBytes, Ingest:EventsPerMinute).
       security:
         - integration: []
-      x-aftory-status: planned
+      x-aftory-status: implemented
       x-aftory-task: PSCP-021
       requestBody:
         required: true
@@ -1934,22 +1945,72 @@ paths:
             schema: { $ref: '../schemas/ingest-event.v1.schema.json' }
       responses:
         '202':
-          description: Accepted for processing
+          description: Stored now; validation is accepted or quarantined
           content:
             application/json:
               schema: { $ref: '#/components/schemas/IngestReceipt' }
         '200':
-          description: Duplicate of an earlier event with identical content
+          description: Duplicate of an earlier event with identical content; the earlier receipt
           content:
             application/json:
               schema: { $ref: '#/components/schemas/IngestReceipt' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403':
+          description: Source not active, kind not allowed for the source, or node outside its scope; audited
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
         '409':
           description: eventId already used with different content
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
         '413': { $ref: '#/components/responses/Problem' }
-        '429': { $ref: '#/components/responses/Problem' }
+        '415': { $ref: '#/components/responses/Problem' }
+        '429':
+          description: Over the source's rate limit
+          headers:
+            Retry-After:
+              description: Seconds to wait before the next event.
+              schema: { type: integer, minimum: 1 }
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /sources/{sourceId}/observations:
+    parameters:
+      - name: sourceId
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/Id' }
+    get:
+      tags: [Evidence sources]
+      operationId: listSourceObservations
+      summary: >-
+        Most recent observations a source sent, newest first, with their validation. Administrator and
+        Security Manager (docs/07 §1).
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-021
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - name: validation
+          in: query
+          schema: { enum: [pending, accepted, quarantined, rejected] }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+      responses:
+        '200':
+          description: Observations
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/Observation' } }
         default: { $ref: '#/components/responses/Problem' }
 
   /evidence/{evidenceId}:
@@ -3116,12 +3177,42 @@ components:
 
     IngestReceipt:
       type: object
-      required: [evidenceId, eventId, receivedAt, validation]
+      required: [evidenceId, eventId, receivedAt, validation, validationReasons]
       properties:
         evidenceId: { $ref: '#/components/schemas/Id' }
         eventId: { type: string }
         receivedAt: { $ref: '../schemas/common.v1.schema.json#/$defs/timestamp' }
         validation: { enum: [pending, accepted, quarantined, rejected] }
+        validationReasons:
+          type: array
+          description: Quarantine reasons; empty when accepted.
+          items: { $ref: '#/components/schemas/QuarantineReason' }
+
+    QuarantineReason:
+      enum: [node_unknown, identity_mismatch, node_decommissioned, observed_in_future, process_start_after_observation, method_not_in_policy]
+
+    Observation:
+      type: object
+      description: One event as a source sent it, stored append-only, with what the server decided (PSCP-021).
+      required: [id, eventId, kind, installationExternalId, nodeExternalId, observedAt, receivedAt, validation, validationReasons, sourceTrustRevision, policyRevision]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        eventId: { type: string }
+        kind: { $ref: '#/components/schemas/EvidenceKind' }
+        installationExternalId: { type: string }
+        nodeExternalId: { type: string }
+        installationId: { type: [string, 'null'], format: uuid }
+        nodeId: { type: [string, 'null'], format: uuid, description: Null when the identifiers are unknown or the mapping disagreed. }
+        resolvedVia: { enum: [identity, registry, null] }
+        observedAt: { type: string, format: date-time }
+        receivedAt: { type: string, format: date-time }
+        processStartedAt: { type: [string, 'null'], format: date-time }
+        method: { type: [string, 'null'] }
+        claimedReleaseExternalId: { type: [string, 'null'] }
+        validation: { enum: [pending, accepted, quarantined, rejected] }
+        validationReasons: { type: array, items: { $ref: '#/components/schemas/QuarantineReason' } }
+        sourceTrustRevision: { type: integer }
+        policyRevision: { type: integer, description: 0 = the documented defaults. }
 
     Evidence:
       type: object

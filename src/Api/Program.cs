@@ -26,6 +26,7 @@ builder.Logging.AddJsonConsole(options =>
 
 builder.Services.AddAftoryInfrastructure(builder.Configuration);
 builder.Services.AddAftoryAuthentication(builder.Configuration);
+builder.Services.AddSingleton<Aftory.Api.Endpoints.IngestRateLimiter>();
 builder.Services.AddProblemDetails(options =>
     options.CustomizeProblemDetails = ctx => ctx.ProblemDetails.Extensions["correlationId"] = ctx.HttpContext.TraceIdentifier);
 builder.Services.AddOpenApi("v1");
@@ -84,6 +85,7 @@ app.MapInstallationImportEndpoints();
 app.MapFindingEndpoints();
 app.MapAssessmentEndpoints();
 app.MapSourceEndpoints();
+app.MapIngestEndpoints();
 
 await app.RunAsync();
 return 0;

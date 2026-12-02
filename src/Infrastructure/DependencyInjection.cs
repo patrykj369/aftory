@@ -40,6 +40,7 @@ public static class DependencyInjection
         services.AddSingleton(configuration.GetSection("Jobs").Get<JobOptions>() ?? new JobOptions());
         services.AddSingleton(configuration.GetSection("Outbox").Get<OutboxOptions>() ?? new OutboxOptions());
         services.AddSingleton(configuration.GetSection("Storage").Get<StorageOptions>() ?? new StorageOptions());
+        services.AddSingleton(configuration.GetSection("Ingest").Get<Evidence.IngestOptions>() ?? new Evidence.IngestOptions());
         services.AddScoped<AuditContext>();
         services.AddScoped<AuditLog>();
         services.AddScoped<Outbox>();
@@ -62,6 +63,8 @@ public static class DependencyInjection
         services.AddScoped<Evidence.SourceAuthenticator>();
         services.AddScoped<Evidence.SourceDirectory>();
         services.AddScoped<Evidence.EvidencePolicies>();
+        services.AddScoped<Evidence.EventIngest>();
+        services.AddSingleton<Evidence.IngestEventValidator>();
         services.AddScoped<RawDocumentStore>();
         services.AddSingleton<JobRunner>();
         services.AddSingleton<OutboxDispatcher>();

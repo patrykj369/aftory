@@ -2,7 +2,7 @@
 
 [← Oceny wydań](24_ASSESSMENTS.md) · [Model domeny §4](05_DOMAIN_MODEL.md) · [Bezpieczeństwo](07_SECURITY_NFR.md) · [Kontrakty](../contracts/README.md)
 
-Status: zaimplementowane w PSCP-020, do akceptacji w PR. Spełnia FR-040 i T-SEC-02 (token spoza zakresu, cofnięty lub wygasły → odmowa i zapis audytowy). Przyjmowanie zdarzeń (`POST /ingest/events`) to PSCP-021; korzysta z tego, co tu powstało.
+Status: zaimplementowane w PSCP-020 (PR #19). Spełnia FR-040 i T-SEC-02 (token spoza zakresu, cofnięty lub wygasły → odmowa i zapis audytowy). Przyjmowanie zdarzeń opisuje [docs/26](26_INGEST.md).
 
 ## Przepływ
 
@@ -29,13 +29,13 @@ Status: zaimplementowane w PSCP-020, do akceptacji w PR. Spełnia FR-040 i T-SEC
 | Rozpoznanie węzła | Najpierw mapowanie źródła (jego nazwa węzła), potem identyfikatory rejestru (`installationExternalId` + `nodeExternalId`). Wynik: `resolved`, `unmapped`, `mismatch` (mapowanie wskazuje węzeł innej instalacji niż deklarowana) albo `out_of_scope`. Nic nie tworzy mapowań automatycznie | FR-042: nierozpoznany węzeł nie daje potwierdzenia; PSCP-021 kieruje takie zdarzenia do kwarantanny |
 | Mapowania | Tylko na węzeł w zakresie źródła; jedna aktywna nazwa na źródło. Usunięcie zostawia wiersz (`removed_at`) | Ślad, kto i kiedy powiązał nazwę z węzłem |
 | Rewizja zaufania | Każda zmiana zakresu, rodzajów, mapowań lub stanu podnosi `trustRevision` i wysyła outbox `source.trust_changed` | T-EV-09: utrata zaufania do źródła wymaga ponownej oceny zależnych wyników (PSCP-023+) |
-| Polityka dowodów | Jedna na tenanta, rewizje tylko dopisywane (trigger). Do pierwszego zapisu obowiązuje rewizja 0 z wartościami domyślnymi: ważność runtime 24 h, tolerancja przyszłego czasu 300 s, okno konfliktu 60 min (parametr roboczy z PoC), metoda `application-runtime-manifest-v1`. Zmiana z `If-Match` (428/412) i outbox `policy.changed` | FR-046; progi do akceptacji właściciela przed PSCP-023 (docs/16) |
+| Polityka dowodów | Jedna na tenanta, rewizje tylko dopisywane (trigger). Do pierwszego zapisu obowiązuje rewizja 0 z wartościami domyślnymi: ważność runtime 24 h, tolerancja przyszłego czasu 300 s, okno konfliktu 60 min (parametr roboczy z PoC), metoda `application-runtime-manifest-v1`. Zmiana z `If-Match` (428/412) i outbox `policy.changed` | FR-046; progi zaakceptowane przez właściciela 2026-12-02 (docs/16) |
 | Niezmienność | Triggery: źródła, poświadczenia i mapowania bez DELETE/TRUNCATE; kolumny tożsamości (hash tokenu, prefiks, źródło, nazwa i węzeł mapowania) bez zmian; polityka bez UPDATE/DELETE | ADR-005 |
 | Uprawnienia | Zarządzanie: Administrator. Odczyt: Administrator i Security Manager. Operator i Viewer: brak dostępu | docs/07 §1 |
 
 ## Poza zakresem (kolejne zadania)
 
-- Przyjmowanie zdarzeń, kwarantanna, idempotencja `(tenant, source, eventId)`: PSCP-021.
+- Przyjmowanie zdarzeń, kwarantanna, idempotencja `(tenant, source, eventId)`: zrobione w PSCP-021, [docs/26](26_INGEST.md).
 - Weryfikacja manifestu runtime i jakości dowodu z użyciem polityki: PSCP-022/023.
 - Ustawianie zakresu pojedynczych węzłów jest w API; ekran ustawia całe instalacje i pokazuje pojedyncze węzły.
 - Ograniczanie liczby prób z nieznanym tokenem (rate limiting): przed pilotem, razem z limitami ingestu.

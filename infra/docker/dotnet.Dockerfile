@@ -13,7 +13,7 @@ COPY src/${PROJECT}/Aftory.${PROJECT}.csproj src/${PROJECT}/packages.lock.json s
 RUN dotnet restore src/${PROJECT}/Aftory.${PROJECT}.csproj --locked-mode
 COPY src/Domain src/Domain
 COPY contracts/schemas/vendor contracts/schemas/vendor
-COPY contracts/schemas/findings-import.v1.schema.json contracts/schemas/common.v1.schema.json contracts/schemas/
+COPY contracts/schemas/findings-import.v1.schema.json contracts/schemas/ingest-event.v1.schema.json contracts/schemas/common.v1.schema.json contracts/schemas/
 COPY contracts/csv/columns.v1.json contracts/csv/columns.v1.json
 COPY src/Infrastructure src/Infrastructure
 COPY src/${PROJECT} src/${PROJECT}

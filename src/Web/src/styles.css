@@ -1187,3 +1187,39 @@ tr[aria-selected='true'] {
 .form-inline .field--narrow {
   flex: 0 1 160px;
 }
+
+/* Two- or three-way switch for a list view (received events of a source, PSCP-021). */
+.segmented {
+  display: inline-flex;
+  justify-self: start;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  overflow: hidden;
+}
+.segmented__option {
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 6px 12px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.segmented__option + .segmented__option {
+  border-left: 1px solid var(--border);
+}
+.segmented__option[aria-pressed='true'] {
+  background: var(--elevated);
+  color: var(--text);
+}
+.observation__sub {
+  display: block;
+  font-size: 12px;
+}
+.observation__reasons {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  font-size: 13px;
+  color: var(--muted);
+}
