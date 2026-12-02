@@ -125,3 +125,73 @@ public sealed class CampaignTask : ITenantOwned
 
     public static bool IsFinal(CampaignTaskStatus status) => status is CampaignTaskStatus.Done or CampaignTaskStatus.Failed or CampaignTaskStatus.Cancelled;
 }
+
+public enum CommunicationChannel
+{
+    Email = 1,
+    Phone,
+    Ticket,
+    Meeting,
+    Other,
+}
+
+/// <summary>
+/// A record that someone talked to a customer about an installation (FR-062). Append-only. Aftory sends nothing itself,
+/// and a record never confirms an update: only evidence does.
+/// </summary>
+public sealed class CampaignCommunication : ITenantOwned
+{
+    public Guid Id { get; init; }
+    public Guid TenantId { get; init; }
+    public Guid CampaignId { get; init; }
+    public Guid InstallationId { get; init; }
+    public CommunicationChannel Channel { get; init; }
+    /// <summary>A reference to the recipient (a role, a CRM contact id), not personal data.</summary>
+    public string? RecipientRef { get; init; }
+    public DateTimeOffset OccurredAt { get; init; }
+    public required string Outcome { get; init; }
+    public DateTimeOffset RecordedAt { get; init; }
+    public Guid? RecordedBy { get; init; }
+}
+
+/// <summary>
+/// An accepted risk for one installation in a campaign (FR-063): an administrative decision with a reason and an expiry,
+/// reported apart from verified closure. It never changes the technical state of the installation.
+/// </summary>
+public sealed class CampaignWaiver : ITenantOwned
+{
+    public Guid Id { get; init; }
+    public Guid TenantId { get; init; }
+    public Guid CampaignId { get; init; }
+    public Guid InstallationId { get; init; }
+    public required string Reason { get; init; }
+    public DateTimeOffset ExpiresAt { get; init; }
+    public DateTimeOffset GrantedAt { get; init; }
+    public Guid? GrantedBy { get; init; }
+    public DateTimeOffset? RevokedAt { get; set; }
+    public Guid? RevokedBy { get; set; }
+    public string? RevocationReason { get; set; }
+
+    public bool InForceAt(DateTimeOffset now) => RevokedAt is null && ExpiresAt > now;
+}
+
+/// <summary>
+/// Append-only history of a campaign's workflow status: each close and reopen with who (or the system), why, and a snapshot
+/// of every installation's evaluated state at that moment (FR-063/064). The snapshot is what was known then, not a current state.
+/// </summary>
+public sealed class CampaignStatusEvent : ITenantOwned
+{
+    public Guid Id { get; init; }
+    public Guid TenantId { get; init; }
+    public Guid CampaignId { get; init; }
+    public CampaignStatus Status { get; init; }
+    public CampaignStatus PreviousStatus { get; init; }
+    public required string Reason { get; init; }
+    /// <summary>Machine-readable reasons for a system reopen, for example installation_not_resolved or exception_expired.</summary>
+    public List<string> Causes { get; init; } = [];
+    public required string Snapshot { get; init; }
+    public int ScopeRevision { get; init; }
+    public int PolicyRevision { get; init; }
+    public Guid? ActorId { get; init; }
+    public DateTimeOffset OccurredAt { get; init; }
+}

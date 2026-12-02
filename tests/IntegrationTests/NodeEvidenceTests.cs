@@ -362,6 +362,50 @@ public class NodeEvidenceTests(PostgresApiFactory factory) : IClassFixture<Postg
         Assert.Equal("installation-aggregation-v1", confirmed.Algorithm);
     }
 
+    private sealed record CampaignState(Guid Id, string Status);
+    private sealed record ClosureState(string? Result, bool ReviewRequired);
+    private sealed record CampaignDetail(CampaignState Campaign, ClosureState Closure);
+    private sealed record StatusEvent(string Status, string[] Causes);
+    private sealed record StatusHistory(StatusEvent[] Items);
+    private sealed record InstallationDto(Guid ProductId);
+
+    [Fact]
+    public async Task A_verified_closure_reopens_on_rollback_and_on_lost_source_trust()
+    {
+        // T-EV-08 and T-EV-09 for campaigns (FR-064): the closure is checked again whenever the evidence behind it changes.
+        var lab = await LabAsync();
+        await FixedB102Async(lab);
+        await SendAsync(lab, Measurement("a1", "m-a1", TimeSpan.FromMinutes(60)));
+        await SendAsync(lab, Measurement("a1", "m-a2", TimeSpan.FromMinutes(50), node: "a2"));
+        await ConfirmScopeAsync(lab, "a1", "a2");
+        await DrainAsync();
+        var product = (await Expect<InstallationDto>(await lab.Admin.GetAsync(U($"/api/v1/installations/{lab.Installation}")))).ProductId;
+        var campaign = (await Expect<CampaignDetail>(await lab.Admin.PostAsJsonAsync(U("/api/v1/campaigns"),
+            new { productId = product, vulnerabilityId = Ghsa, ownerRef = "security-lead" }), HttpStatusCode.Created)).Campaign.Id;
+
+        var closed = await Expect<CampaignDetail>(await lab.Security.PostAsJsonAsync(U($"/api/v1/campaigns/{campaign}/close"),
+            new { reason = "b102 measured on every node of the confirmed scope." }));
+        Assert.Equal("verified_closed", closed.Campaign.Status);
+
+        // A rollback after the measurement invalidates it; the campaign cannot stay confirmed.
+        await SendAsync(lab, Change("rollback", "rollback-1", TimeSpan.FromMinutes(30)));
+        await DrainAsync();
+        var reopened = await Expect<CampaignDetail>(await lab.Admin.GetAsync(U($"/api/v1/campaigns/{campaign}")));
+        Assert.Equal(("reopened", (string?)null), (reopened.Campaign.Status, reopened.Closure.Result));
+
+        // A new measurement restores the result and the campaign closes again; suspending the source takes the trust away.
+        await SendAsync(lab, Measurement("a1", "m-a1-again", TimeSpan.FromMinutes(1), startedAgo: TimeSpan.FromMinutes(20)));
+        await DrainAsync();
+        Assert.Equal("verified_closed", (await Expect<CampaignDetail>(await lab.Security.PostAsJsonAsync(U($"/api/v1/campaigns/{campaign}/close"),
+            new { reason = "Measured again after the redeployment." }))).Campaign.Status);
+        await Expect<JsonObject>(await lab.Admin.PostAsJsonAsync(U($"/api/v1/sources/{lab.Source}/suspend"), new { reason = "Collector host compromised." }));
+        await DrainAsync();
+
+        var history = await Expect<StatusHistory>(await lab.Admin.GetAsync(U($"/api/v1/campaigns/{campaign}/status-history")));
+        Assert.Equal(["reopened", "verified_closed", "reopened", "verified_closed"], history.Items.Select(e => e.Status));
+        Assert.All(history.Items.Where(e => e.Status == "reopened"), e => Assert.Contains("installation_not_resolved", e.Causes));
+    }
+
     [Fact]
     public async Task A_vulnerable_node_makes_the_installation_affected_while_every_other_gap_stays_listed()
     {

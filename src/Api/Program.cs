@@ -92,6 +92,7 @@ app.MapExposureEndpoints();
 app.MapCampaignEndpoints();
 app.MapPlanningEndpoints();
 app.MapPlanEndpoints();
+app.MapCampaignClosureEndpoints();
 
 await app.RunAsync();
 return 0;

@@ -1,7 +1,14 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 import { useEffect, useState, type FormEvent } from 'react';
 import * as campaignsApi from '../api/campaigns';
-import { finalTaskStatuses, taskTypes, type CampaignDetail as Detail, type CampaignTask, type TaskType } from '../api/campaigns';
+import {
+  finalTaskStatuses,
+  taskTypes,
+  type CampaignDetail as Detail,
+  type CampaignExceptionRecord,
+  type CampaignTask,
+  type TaskType,
+} from '../api/campaigns';
 import { ApiError } from '../api/client';
 import type { Membership } from '../api/identity';
 import { decidedStates, undecidedStates, type ExposureRow } from '../api/impact';
@@ -11,10 +18,12 @@ import { stateTag } from '../components/Exposure';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
 import { Link } from '../router';
+import { ClosurePanel, CommunicationsPanel, ExceptionsPanel, type ClosureClient } from './CampaignClosure';
 import { campaignStatusTag } from './Campaigns';
 import { canEditRegistry } from './Products';
 
 export type CampaignClient = Pick<typeof campaignsApi, 'getCampaign' | 'updateCampaign' | 'changeScope' | 'createTask' | 'updateTask'> &
+  ClosureClient &
   Pick<typeof productsApi, 'listReleases'>;
 
 const defaultClient: CampaignClient = {
@@ -62,7 +71,7 @@ export function CampaignDetail({ tenant, campaignId, client = defaultClient }: {
   const c = detail.campaign;
 
   /** Runs a change; a fresh detail replaces the view, a stale revision reloads it. */
-  const run = (work: Promise<Detail | CampaignTask>) => {
+  const run = (work: Promise<Detail | CampaignTask | CampaignExceptionRecord>) => {
     setBusy(true);
     setMessage(null);
     return work.then(
@@ -165,6 +174,8 @@ export function CampaignDetail({ tenant, campaignId, client = defaultClient }: {
           />
         )}
       </section>
+
+      <ClosurePanel tenant={tenant} client={client} detail={detail} busy={busy} run={run} />
 
       {detail.newInstallations.length > 0 && (
         <section className="panel campaign-new" aria-labelledby="campaign-new">
@@ -287,6 +298,9 @@ export function CampaignDetail({ tenant, campaignId, client = defaultClient }: {
           />
         )}
       </section>
+
+      <ExceptionsPanel tenant={tenant} client={client} detail={detail} busy={busy} run={run} />
+      <CommunicationsPanel tenant={tenant} client={client} detail={detail} canEdit={canEdit} />
     </>
   );
 }
