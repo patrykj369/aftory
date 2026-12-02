@@ -1,0 +1,32 @@
+# 30. Widok wpływu, szczegóły dowodów i wyjaśnienia (PSCP-025)
+
+[← Agregacja instalacji](29_INSTALLATION_EXPOSURE.md) · [Przepływy UX](04_WORKFLOWS_UX.md) · [Architektura i API](06_ARCHITECTURE_INTEGRATIONS.md)
+
+Status: zaimplementowane w PSCP-025, do akceptacji w PR. Spełnia FR-034 (lista wpływu filtrowana po produkcie, podatności, kliencie, stanie i czasie; liczby sumują się do zakresu, braki danych pokazane osobno; eksport odpowiada filtrom) i FR-045 (stan z powodem, identyfikatorami wejść, wersją polityki i czasem przeliczenia).
+
+## Lista wpływu
+
+`GET /api/v1/exposures?vulnerabilityId=` liczy stan podatności dla każdej instalacji w zakresie (wycofane instalacje są poza zakresem) tym samym algorytmem co widok instalacji (docs/29). Zasady:
+
+- **Zakres** wyznaczają filtry produktu i klienta. `totals` liczą każdy stan w całym zakresie, także zera, i sumują się do `scope`. Filtry stanu (`state`) i czasu (`expiresBefore`) zawężają tylko listę, nigdy liczniki, więc brak danych nie znika w filtrze.
+- **Kolejność**: najpierw `affected`, potem stany bez rozstrzygnięcia (`conflict`, `partial`, `unknown`, `stale`, `pending`), na końcu `fixed` i `not_affected`. W obrębie stanu sortowanie po identyfikatorze instalacji.
+- **Filtr czasu** `expiresBefore` pokazuje wyniki `fixed`/`not_affected`, których ważność kończy się przed podaną chwilą: to te, które wkrótce przestaną być potwierdzone. Stan historyczny („jak było tydzień temu”) zapiszą migawki kampanii i raportów (PSCP-034/035), bo wynik jest liczony przy odczycie.
+- **Stronicowanie** kursorem po pozycji na posortowanej liście; jedna odpowiedź ocenia najwyżej 2000 instalacji, flaga `truncated` mówi, gdy zakres jest większy.
+- **Eksport** `GET /api/v1/exposures/export` zwraca CSV z tymi samymi wierszami co lista przy tych samych filtrach, bez stronicowania. Komórki zaczynające się od `=`, `+`, `-`, `@` dostają apostrof (ochrona przed wstrzyknięciem formuł), reszta według RFC 4180.
+
+## Ślad dowodowy
+
+`GET /api/v1/evidence/{id}` zwraca jedną obserwację z walidacją, rozpoznaniem wydania (z powodami i algorytmem), rewizją zaufania źródła i polityki oraz nazwą, typem i stanem źródła. Każdy identyfikator wejścia z wyniku węzła, instalacji lub listy wpływu prowadzi tutaj. Dostęp mają wszystkie role tenanta (wyjaśnialność dla każdego, kto widzi wynik); pełna lista zdarzeń źródła pozostaje dla administratora i Security Managera. Ładunek zdarzenia nie jest zwracany.
+
+`GET /evaluations/{id}` zostaje zaplanowane na PSCP-034: do tego czasu wyniki nie są zapisywane, a każdy wynik sam niesie wejścia, rewizję polityki i czas.
+
+## Interfejs
+
+- **Podatności** (`/vulnerabilities`, link `?vulnerabilityId=` otwiera listę od razu): identyfikator, produkt, klient; zdanie „N instalacji w zakresie: X rozstrzygniętych, Y z brakującymi informacjami”; liczniki w dwóch grupach (rozstrzygnięte i brakujące informacje), które filtrują listę; wiersz z klientem, produktem, środowiskiem, stanem z powodem słowami, liczbą luk i ważnością; eksport CSV.
+- **Dowód** (`/evidence/{id}`): co zaobserwowano, jak oceniono, z jakiego źródła; ostrzeżenie, gdy źródło nie jest już aktywne.
+- Panel „Narażenie na podatność” w instalacji prowadzi do listy wszystkich instalacji i do dowodów każdego węzła.
+
+## Ograniczenia
+
+- Liczone na żądanie: przy dużej flocie (powyżej 2000 instalacji w zakresie) trzeba zawęzić filtrem. Materializacja wyników przyjdzie z kampaniami.
+- Listy produktów i klientów w filtrach pokazują pierwszą stronę słowników.

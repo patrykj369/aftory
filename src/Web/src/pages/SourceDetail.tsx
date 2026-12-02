@@ -8,12 +8,12 @@ import * as sourcesApi from '../api/sources';
 import {
   sourceTypes,
   type EvidenceKind,
-  type EvidenceQuality,
   type Observation,
   type ObservationValidation,
   type SourceDetail as Detail,
   type SourceType,
 } from '../api/sources';
+import { explained, flaggedBy, qualityClass } from '../components/observation';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
 import { Link } from '../router';
@@ -586,15 +586,6 @@ function Credentials({
   );
 }
 
-const qualityClass: Record<EvidenceQuality, string> = {
-  verified_observation: 'tag tag--flush tag--strong',
-  review_required: 'tag tag--flush tag--review',
-  unverified: 'tag tag--flush',
-  not_evidence: 'tag tag--flush',
-};
-/** Reasons that only say "all is well" are not repeated under the tag. */
-const explained = (o: Observation) => (o.recognition?.reasons ?? []).filter((r) => r !== 'all_artifacts_match');
-const flaggedBy = new Set(['disk_changed_since_startup', 'digest_differs_from_release']);
 
 type ObservationFilter = Extract<ObservationValidation, 'accepted' | 'quarantined'> | null;
 const observationFilters: ObservationFilter[] = [null, 'accepted', 'quarantined'];

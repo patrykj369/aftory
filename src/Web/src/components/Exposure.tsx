@@ -6,6 +6,7 @@ import type * as baseApi from '../api/installedBase';
 import type { Gap, InstallationExposure, InstallationState, NodeVulnerabilityState } from '../api/installedBase';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
+import { Link } from '../router';
 
 type Api = Pick<typeof baseApi, 'getInstallationExposure'>;
 
@@ -88,6 +89,9 @@ function ExposureResult({ exposure, formatDateTime }: { exposure: InstallationEx
       <div className="exposure__verdict">
         <span className="mono">{exposure.vulnerabilityId}</span>
         <span className={stateTag(exposure.state)}>{t(`exposure.state.${exposure.state}` as MessageKey)}</span>
+        <Link href={`/vulnerabilities?vulnerabilityId=${encodeURIComponent(exposure.vulnerabilityId)}`} className="exposure__all">
+          {t('exposure.allInstallations')}
+        </Link>
       </div>
       <p>{t(`exposure.reason.${exposure.reason}` as MessageKey)}</p>
       {exposure.validUntil && (
@@ -122,6 +126,17 @@ function ExposureResult({ exposure, formatDateTime }: { exposure: InstallationEx
                   </span>
                 )}
               </div>
+              {n.inputObservationIds.length > 0 && (
+                <span className="hint exposure-inputs">
+                  {t('exposure.inputs')}{' '}
+                  {n.inputObservationIds.map((id, k) => (
+                    <span key={id}>
+                      {k > 0 && ', '}
+                      <Link href={`/evidence/${id}`}>{t('exposure.input').replace('{n}', String(k + 1))}</Link>
+                    </span>
+                  ))}
+                </span>
+              )}
               {(nodeGaps.get(n.nodeId) ?? []).length > 0 && (
                 <ul className="gap-list">
                   {(nodeGaps.get(n.nodeId) ?? []).map((g) => (

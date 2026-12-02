@@ -223,6 +223,18 @@ public sealed class EventIngest(AftoryDbContext db, SourceDirectory directory, E
         }
 
         var observations = await query.OrderByDescending(o => o.ReceivedAt).ThenByDescending(o => o.Id).Take(Math.Clamp(limit, 1, 200)).ToListAsync(ct);
+        return await ViewsAsync(observations, ct);
+    }
+
+    /// <summary>One stored observation with its latest recognition, for the evidence trail (FR-045); null when not this tenant's.</summary>
+    public async Task<ObservationView?> FindAsync(Guid observationId, CancellationToken ct)
+    {
+        var observation = await db.Observations.AsNoTracking().SingleOrDefaultAsync(o => o.Id == observationId, ct);
+        return observation is null ? null : (await ViewsAsync([observation], ct))[0];
+    }
+
+    private async Task<List<ObservationView>> ViewsAsync(List<Observation> observations, CancellationToken ct)
+    {
         var ids = observations.Select(o => o.Id).ToList();
         var recognitions = (await db.ObservationRecognitions.AsNoTracking().Where(r => ids.Contains(r.ObservationId)).ToListAsync(ct))
             .GroupBy(r => r.ObservationId).ToDictionary(g => g.Key, g => g.OrderByDescending(r => r.RecognisedAt).ThenByDescending(r => r.Id).First());

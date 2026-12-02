@@ -50,4 +50,4 @@ Węzły `affected`, `fixed` i `not_affected` nie mają luk. Identyfikator luki t
 
 - Wynik nie jest zapisywany; historia stanu instalacji powstanie w kampanii (PSCP-030, zamknięcie i ponowne otwarcie PSCP-034).
 - `GET /gaps` liczy na żądanie; przy większej flocie dojdzie stronicowanie po instalacjach.
-- Widok wpływu, filtry i wyjaśnienia: PSCP-025. Katalog akcji i plan: PSCP-031–033.
+- Widok wpływu, filtry i wyjaśnienia: zrobione w PSCP-025, [docs/30](30_IMPACT_VIEW.md). Katalog akcji i plan: PSCP-031–033.

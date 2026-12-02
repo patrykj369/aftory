@@ -112,7 +112,8 @@ describe('AssessmentsPanel', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Save as draft revision 2' }));
 
     expect(await screen.findByText(/Someone changed this assessment meanwhile/)).toBeTruthy();
-    expect(c.getAssessmentHistory).toHaveBeenCalledTimes(2);
+    // The notice shows before the reload is issued; wait for it instead of racing it.
+    await vi.waitFor(() => expect(c.getAssessmentHistory).toHaveBeenCalledTimes(2));
   });
 
   it('shows a decision sent back to review as unknown, with the reason', async () => {

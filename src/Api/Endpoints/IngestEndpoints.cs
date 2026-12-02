@@ -7,8 +7,10 @@ using Aftory.Api.Http;
 using Aftory.Domain.Evidence;
 using Aftory.Domain.Identity;
 using Aftory.Infrastructure.Evidence;
+using Aftory.Infrastructure.Persistence;
 using Aftory.Infrastructure.Persistence.Configurations;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace Aftory.Api.Endpoints;
 
@@ -50,6 +52,10 @@ internal static class IngestEndpoints
 
     public sealed record RecognitionDto(string Algorithm, string Status, Guid? ReleaseId, string? ReleaseExternalId, string? ReleaseVersionLabel, string Quality,
         IReadOnlyList<string> Reasons, IReadOnlyList<string> FlaggedArtifacts, DateTimeOffset RecognisedAt);
+
+    public sealed record SourceRefDto(Guid Id, string Name, string Type, string Status);
+
+    public sealed record EvidenceDetailDto(ObservationDto Observation, SourceRefDto Source);
 
     private static readonly Role[] Readers = [Role.Administrator, Role.SecurityManager];
 
@@ -120,6 +126,22 @@ internal static class IngestEndpoints
                 return TypedResults.Ok(new { items = items.Select(ToDto).ToList() });
             })
             .WithName("ListSourceObservations").WithTags("Evidence sources").RequireTenant(Readers);
+
+        // Every role may follow an input id of a result to the observation behind it (FR-045 explainability).
+        app.MapGet("/api/v1/evidence/{evidenceId:guid}", async (Guid evidenceId, EventIngest ingest, AftoryDbContext db, CancellationToken ct) =>
+            {
+                var view = await ingest.FindAsync(evidenceId, ct);
+                if (view is null)
+                {
+                    return Problems.NotFound();
+                }
+
+                var source = await db.Sources.AsNoTracking().Where(x => x.Id == view.Observation.SourceId)
+                    .Select(x => new { x.Id, x.Name, x.Type, x.Status }).SingleAsync(ct);
+                return TypedResults.Ok(new EvidenceDetailDto(ToDto(view),
+                    new SourceRefDto(source.Id, source.Name, SnakeEnumPublic.ToWire(source.Type), SnakeEnumPublic.ToWire(source.Status))));
+            })
+            .WithName("GetEvidence").WithTags("Evidence").RequireTenant(Roles.All);
 
         return app;
     }

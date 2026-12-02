@@ -1,0 +1,278 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+import { useEffect, useState, type FormEvent } from 'react';
+import { ApiError } from '../api/client';
+import type { Membership } from '../api/identity';
+import * as impactApi from '../api/impact';
+import { decidedStates, undecidedStates, type ExposureFilter, type ExposurePage, type ExposureRow } from '../api/impact';
+import * as baseApi from '../api/installedBase';
+import type { Customer, InstallationState } from '../api/installedBase';
+import * as productsApi from '../api/products';
+import type { Product } from '../api/products';
+import { stateTag } from '../components/Exposure';
+import { useI18n } from '../i18n/I18nProvider';
+import type { MessageKey } from '../i18n/messages';
+import { Link, navigate } from '../router';
+
+export type VulnerabilitiesClient = Pick<typeof impactApi, 'listExposures' | 'downloadExposures'> &
+  Pick<typeof productsApi, 'listProducts'> &
+  Pick<typeof baseApi, 'listCustomers'>;
+
+const defaultClient: VulnerabilitiesClient = { ...impactApi, listProducts: productsApi.listProducts, listCustomers: baseApi.listCustomers };
+
+type Outcome = 'unknown' | 'failed' | { page: ExposurePage; items: ExposureRow[] };
+type Result =
+  | { kind: 'idle' }
+  | { kind: 'loading' }
+  | { kind: 'unknown' }
+  | { kind: 'failed' }
+  | { kind: 'ready'; filter: ExposureFilter; page: ExposurePage; items: ExposureRow[] };
+
+/**
+ * Where one vulnerability stands across installations (FR-034): totals that add up to the scope, decided and
+ * undecided states side by side, and every row explained in words. Nothing is computed here.
+ */
+export function Vulnerabilities({ tenant, client = defaultClient }: { tenant: Membership; client?: VulnerabilitiesClient }) {
+  const { t, formatDateTime } = useI18n();
+  const initial = new URLSearchParams(window.location.search).get('vulnerabilityId') ?? '';
+  const [vulnerability, setVulnerability] = useState(initial);
+  const [productId, setProductId] = useState('');
+  const [customerId, setCustomerId] = useState('');
+  const [products, setProducts] = useState<Product[]>([]);
+  const [customers, setCustomers] = useState<Customer[]>([]);
+  const [filter, setFilter] = useState<ExposureFilter | null>(initial ? { vulnerabilityId: initial } : null);
+  const [loaded, setLoaded] = useState<{ filter: ExposureFilter; outcome: Outcome } | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [exportFailed, setExportFailed] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    client.listProducts(tenant.tenantId, false, null, controller.signal).then((p) => setProducts(p.items), () => undefined);
+    client.listCustomers(tenant.tenantId, false, null, controller.signal).then((p) => setCustomers(p.items), () => undefined);
+    return () => controller.abort();
+  }, [client, tenant.tenantId]);
+
+  useEffect(() => {
+    if (!filter) return;
+    const controller = new AbortController();
+    client.listExposures(tenant.tenantId, filter, null, controller.signal).then(
+      (page) => setLoaded({ filter, outcome: { page, items: page.items } }),
+      (err: unknown) =>
+        !controller.signal.aborted && setLoaded({ filter, outcome: err instanceof ApiError && err.status === 400 ? 'unknown' : 'failed' }),
+    );
+    return () => controller.abort();
+  }, [client, tenant.tenantId, filter]);
+
+  // A result for another filter is stale: show loading until this one arrives.
+  const result: Result =
+    filter === null
+      ? { kind: 'idle' }
+      : loaded?.filter !== filter
+        ? { kind: 'loading' }
+        : typeof loaded.outcome === 'string'
+          ? { kind: loaded.outcome }
+          : { kind: 'ready', filter, ...loaded.outcome };
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    const id = vulnerability.trim();
+    if (!id) return;
+    navigate(`/vulnerabilities?vulnerabilityId=${encodeURIComponent(id)}`, { replace: true });
+    setExportFailed(false);
+    setFilter({ vulnerabilityId: id, productId: productId || null, customerId: customerId || null });
+  };
+
+  const filterState = (state: InstallationState | null) => {
+    if (filter) setFilter({ ...filter, state });
+  };
+
+  const more = () => {
+    if (result.kind !== 'ready' || !result.page.page.nextCursor || !loaded) return;
+    const current = loaded;
+    const { page, items } = result;
+    setLoadingMore(true);
+    client.listExposures(tenant.tenantId, current.filter, page.page.nextCursor).then(
+      (next) => {
+        setLoaded({ filter: current.filter, outcome: { page: next, items: [...items, ...next.items] } });
+        setLoadingMore(false);
+      },
+      () => setLoadingMore(false),
+    );
+  };
+
+  return (
+    <>
+      <header className="page-header">
+        <h1>{t('impact.title')}</h1>
+        <p className="lead">{t('impact.lead')}</p>
+      </header>
+
+      <section className="panel" aria-labelledby="impact-filter-title">
+        <h2 id="impact-filter-title" className="visually-hidden">
+          {t('impact.filter')}
+        </h2>
+        <form className="form-inline impact-filter" onSubmit={submit}>
+          <label className="field">
+            <span>{t('exposure.vulnerability')}</span>
+            <input
+              className="mono"
+              value={vulnerability}
+              onChange={(e) => setVulnerability(e.target.value)}
+              placeholder="CVE-2026-12345"
+              maxLength={100}
+              spellCheck={false}
+              autoComplete="off"
+            />
+          </label>
+          <label className="field field--narrow">
+            <span>{t('base.product')}</span>
+            <select value={productId} onChange={(e) => setProductId(e.target.value)}>
+              <option value="">{t('impact.allProducts')}</option>
+              {products.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field field--narrow">
+            <span>{t('base.customer')}</span>
+            <select value={customerId} onChange={(e) => setCustomerId(e.target.value)}>
+              <option value="">{t('impact.allCustomers')}</option>
+              {customers.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button type="submit" className="button-secondary" disabled={result.kind === 'loading' || vulnerability.trim() === ''}>
+            {t('exposure.check')}
+          </button>
+        </form>
+        {result.kind === 'loading' && <p className="hint">{t('products.loading')}</p>}
+        {result.kind === 'unknown' && (
+          <p className="notice" role="alert">
+            {t('exposure.unknownVulnerability')}
+          </p>
+        )}
+        {result.kind === 'failed' && (
+          <p className="notice" role="alert">
+            {t('product.failed')}
+          </p>
+        )}
+      </section>
+
+      {result.kind === 'ready' && (
+        <section className="panel" aria-labelledby="impact-result-title">
+          <div className="panel-head">
+            <h2 id="impact-result-title">
+              <span className="mono">{result.page.vulnerabilityId}</span>
+            </h2>
+            <button
+              type="button"
+              className="button-quiet"
+              onClick={() => {
+                setExportFailed(false);
+                client.downloadExposures(tenant.tenantId, result.filter).catch(() => setExportFailed(true));
+              }}
+            >
+              {t('impact.export')}
+            </button>
+          </div>
+          <p>
+            {t('impact.scope')
+              .replace('{scope}', String(result.page.scope))
+              .replace('{decided}', String(decidedStates.reduce((n, s) => n + (result.page.totals[s] ?? 0), 0)))
+              .replace('{undecided}', String(undecidedStates.reduce((n, s) => n + (result.page.totals[s] ?? 0), 0)))}
+          </p>
+          {result.page.truncated && <p className="notice">{t('impact.truncated')}</p>}
+          {exportFailed && (
+            <p className="notice" role="alert">
+              {t('impact.exportFailed')}
+            </p>
+          )}
+          <div className="impact-totals">
+            {[
+              { label: 'impact.decided', states: decidedStates },
+              { label: 'impact.undecided', states: undecidedStates },
+            ].map((group) => (
+              <div key={group.label} className="impact-totals__group" role="group" aria-label={t(group.label as MessageKey)}>
+                <span className="hint">{t(group.label as MessageKey)}</span>
+                <div className="impact-totals__row">
+                  {group.states.map((s) => (
+                    <button
+                      key={s}
+                      type="button"
+                      className="impact-total"
+                      aria-pressed={result.filter.state === s}
+                      onClick={() => filterState(result.filter.state === s ? null : s)}
+                    >
+                      <span className="impact-total__count">{result.page.totals[s] ?? 0}</span>
+                      <span className={stateTag(s)}>{t(`exposure.state.${s}` as MessageKey)}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+          {result.filter.state && (
+            <p className="hint">
+              {t('impact.filtered').replace('{state}', t(`exposure.state.${result.filter.state}` as MessageKey))}{' '}
+              <button type="button" className="button-link" onClick={() => filterState(null)}>
+                {t('impact.clearFilter')}
+              </button>
+            </p>
+          )}
+          {result.items.length === 0 ? (
+            <p className="hint">{t('impact.none')}</p>
+          ) : (
+            <div className="table-wrap">
+              <table className="table table--stack">
+                <thead>
+                  <tr>
+                    <th scope="col">{t('base.installation')}</th>
+                    <th scope="col">{t('impact.state')}</th>
+                    <th scope="col">{t('exposure.gaps')}</th>
+                    <th scope="col">{t('topology.validUntil')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {result.items.map((r) => (
+                    <tr key={r.installationId}>
+                      <td data-label={t('base.installation')}>
+                        <Link href={`/installations/${r.installationId}`} className="mono">
+                          {r.installationExternalId}
+                        </Link>
+                        <span className="hint observation__sub">
+                          {r.customer.name} · {r.product.name} · {t(`environment.${r.environment}` as MessageKey)}
+                        </span>
+                      </td>
+                      <td data-label={t('impact.state')}>
+                        <span className={stateTag(r.state)}>{t(`exposure.state.${r.state}` as MessageKey)}</span>
+                        <span className="observation__sub">{t(`exposure.reason.${r.reason}` as MessageKey)}</span>
+                      </td>
+                      <td data-label={t('exposure.gaps')}>{r.gaps}</td>
+                      <td data-label={t('topology.validUntil')}>
+                        {r.validUntil ? <time dateTime={r.validUntil}>{formatDateTime(new Date(r.validUntil))}</time> : '—'}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {result.page.page.nextCursor && (
+            <button type="button" className="button-secondary" onClick={more} disabled={loadingMore}>
+              {t('impact.more')}
+            </button>
+          )}
+          <p className="hint exposure__basis">
+            {t('impact.basis')
+              .replace('{policy}', String(result.page.policyRevision))
+              .replace('{time}', formatDateTime(new Date(result.page.evaluatedAt)))}
+          </p>
+        </section>
+      )}
+    </>
+  );
+}

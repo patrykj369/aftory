@@ -17,7 +17,6 @@ Status: proponowany backlog v0.7. Zadania niżej są otwarte; ukończone przenie
 
 | ID | P | Zadanie | Zależności | AC / wymagania |
 |---|---|---|---|---|
-| PSCP-024 | P0 | Agregacja instalacji i atomowe luki | 012,023 | FR-033/050; T-EV-05/06 |
 | PSCP-025 | P0 | Widok wpływu, szczegóły dowodów, filtry i explainability | 024 | FR-034/045; wyniki sumują się do scope |
 
 ## M3 — Planner i kampanie
