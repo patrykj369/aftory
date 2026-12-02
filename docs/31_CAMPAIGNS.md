@@ -1,0 +1,60 @@
+# 31. Kampanie: zakres, docelowe wydanie i zadania (PSCP-030)
+
+[← Widok wpływu](30_IMPACT_VIEW.md) · [Model domeny](05_DOMAIN_MODEL.md) · [Przepływy UX](04_WORKFLOWS_UX.md) · [Architektura i API](06_ARCHITECTURE_INTEGRATIONS.md)
+
+Status: zaimplementowane w PSCP-030, do akceptacji w PR. Spełnia FR-060 (kampania dla podatności i produktu, zakres z rewizjami, wykluczenia z powodem, nowe instalacje sygnalizowane) i FR-061 (zadania analizy, kontaktu, aktualizacji i weryfikacji z właścicielem, terminem i statusem). Część „nowa instalacja sygnalizowana” z T-CAM-02 jest pokryta; raport ze snapshotem przychodzi w PSCP-035.
+
+## Zasada
+
+Kampania koordynuje pracę, ale nigdy nie ustala stanu bezpieczeństwa. Stan każdej instalacji w kampanii jest liczony przy odczycie tym samym algorytmem co widok instalacji i lista wpływu (docs/29, docs/30). Status kampanii (`open`, `verified_closed`, `closed_with_exceptions`, `reopened`) jest statusem przepływu pracy. Zamknięcie i ponowne otwarcie przychodzą w PSCP-034. Zakończenie zadania nie jest dowodem.
+
+## Tworzenie
+
+`POST /api/v1/campaigns` z produktem, identyfikatorem podatności i prowadzącym (`ownerRef`), opcjonalnie z tytułem, terminem, docelowym wydaniem i listą instalacji.
+
+- **Zakres domyślny**: wszystkie instalacje produktu, które nie są wycofane, niezależnie od stanu (WF-03 krok 3). Lista `installationIds` może go zawęzić, ale tylko do instalacji tego produktu. Instalacje pominięte przy tworzeniu są od razu widoczne jako nowe.
+- **Podatność** musi być znana organizacji (z importu wyników skanera albo z oceny). Nieznany identyfikator daje 400.
+- **Jedna trwająca kampania** (`open` lub `reopened`) na produkt i podatność. Wymusza to unikalny indeks częściowy w bazie; druga próba daje 409.
+- **Docelowe wydanie** musi być wydaniem tego produktu z zatwierdzoną oceną `fixed` albo `not_affected` dla tej podatności. Można je ustawić później przez `PATCH`, a `""` je czyści.
+
+## Zakres w rewizjach
+
+Każda zmiana zakresu to nowa rewizja (`scopeRevision`) i jeden wpis w historii `campaign_scope_events`. Historia jest tylko do dopisywania, co wymuszają wyzwalacze bazy na `UPDATE`, `DELETE` i `TRUNCATE`.
+
+- `POST /campaigns/{id}/scope/include` dołącza instalacje produktu: nowe albo wcześniej wykluczone. Wycofanej instalacji nie można dołączyć.
+- `POST /campaigns/{id}/scope/exclude` wyklucza instalacje z wymaganym powodem. Wykluczone zostają na liście z powodem i czasem; można je dołączyć ponownie.
+- Obie operacje wymagają `scopeRevision`, którą widział użytkownik. Nieaktualna rewizja daje 409 i nic nie zmienia. Operacja, która nic nie zmienia, nie tworzy rewizji.
+- `GET /campaigns/{id}/scope-history` zwraca ostatnie 100 rewizji: akcję, instalacje, powód, autora i czas.
+
+## Nowe instalacje
+
+Instalacja produktu, która nie jest wycofana i nie ma decyzji w kampanii (ani dołączona, ani wykluczona), jest pokazana w `newInstallations` razem z jej bieżącym stanem. Zostaje tam, dopóki ktoś jej nie dołączy albo nie wykluczy. Sygnał nie znika sam z czasem, więc żadna nowa instalacja nie wypada z pola widzenia.
+
+## Szczegóły kampanii
+
+`GET /campaigns/{id}` zwraca kampanię, docelowe wydanie, liczniki stanów instalacji w zakresie (z zerami), wiersze zakresu z powodem dołączenia i rewizją, wykluczone, nowe instalacje, zadania oraz algorytm, rewizję polityki i czas obliczenia. Wszystkie role tenanta mogą czytać; zmiany wymagają roli administratora, Security Managera albo operatora. Każda zmiana trafia do audytu, a utworzenie i zmiana zakresu dodatkowo do outboxa (`campaign.created`, `campaign.scope_changed`).
+
+## Zadania
+
+`POST /campaigns/{id}/tasks` tworzy zadanie typu `analysis`, `contact`, `update` albo `verification`, z tytułem, opcjonalną instalacją (musi być w zakresie), właścicielem i terminem. `PATCH /campaign-tasks/{id}` zmienia status (`open`, `in_progress`, `done`, `failed`, `cancelled`), wynik, właściciela i termin.
+
+- `done` i `failed` wymagają opisu wyniku.
+- Zadania `done`, `failed` i `cancelled` są ostateczne: kolejna zmiana daje 409. Ponowną próbę zapisuje się jako nowe zadanie.
+- Zadania z planu weryfikacji (PSCP-031–033) dołączą do tej samej listy.
+
+## Interfejs
+
+- **Kampanie** (`/campaigns`): lista z tytułem, podatnością, produktem, prowadzącym, statusem, zakresem („N w zakresie, M wykluczonych”), otwartymi zadaniami i terminem. Formularz „Rozpocznij kampanię” dla ról z prawem zapisu objaśnia zakres domyślny. Lista wpływu podatności (docs/30) ma link, który otwiera formularz z wypełnioną podatnością i produktem.
+- **Kampania** (`/campaigns/{id}`):
+  - Fakty: status, prowadzący, termin, docelowe wydanie (z wyborem wydania i zasadą jego ważności) i rewizja zakresu.
+  - Panel nowych instalacji z przyciskami „Dołącz” i „Wyklucz”.
+  - Instalacje w zakresie z licznikami rozstrzygniętych stanów i brakujących informacji, stanem z powodem słowami, lukami i ważnością. Każda instalacja ma „Wyklucz” z polem powodu.
+  - Wykluczone z powodem i „Dołącz ponownie”.
+  - Zadania z „Rozpocznij”, „Zakończ” (wynik wymagany) i „Anuluj zadanie”.
+- Konflikt rewizji odświeża widok i mówi, co się stało.
+
+## Ograniczenia
+
+- Stany są liczone przy odczycie dla najwyżej 2000 instalacji w zakresie. Migawki do raportu i zamknięcia przychodzą w PSCP-034/035.
+- Zamknięcie, wyjątki, komunikacja i ponowne otwarcie: PSCP-034. Plan weryfikacji i zadania z planu: PSCP-031–033. Raport: PSCP-035.
+- Lista kampanii pokazuje 500 najnowszych.

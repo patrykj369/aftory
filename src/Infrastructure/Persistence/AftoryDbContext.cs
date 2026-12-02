@@ -66,6 +66,10 @@ public sealed class AftoryDbContext(DbContextOptions<AftoryDbContext> options, I
     public DbSet<Observation> Observations => Set<Observation>();
     public DbSet<ObservationRecognition> ObservationRecognitions => Set<ObservationRecognition>();
     public DbSet<NodeEvaluation> NodeEvaluations => Set<NodeEvaluation>();
+    public DbSet<Domain.Campaigns.Campaign> Campaigns => Set<Domain.Campaigns.Campaign>();
+    public DbSet<Domain.Campaigns.CampaignInstallation> CampaignInstallations => Set<Domain.Campaigns.CampaignInstallation>();
+    public DbSet<Domain.Campaigns.CampaignScopeEvent> CampaignScopeEvents => Set<Domain.Campaigns.CampaignScopeEvent>();
+    public DbSet<Domain.Campaigns.CampaignTask> CampaignTasks => Set<Domain.Campaigns.CampaignTask>();
 
     /// <summary>
     /// ASP.NET Core data-protection keys (they encrypt session cookies). Kept in the database so

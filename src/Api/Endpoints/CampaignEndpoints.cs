@@ -1,0 +1,353 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+
+using System.Text.Json.Serialization;
+using Aftory.Api.Auth;
+using Aftory.Api.Http;
+using Aftory.Domain.Campaigns;
+using Aftory.Domain.Identity;
+using Aftory.Domain.Products;
+using Aftory.Infrastructure.Campaigns;
+using Aftory.Infrastructure.Evidence;
+using Aftory.Infrastructure.Persistence;
+using Aftory.Infrastructure.Persistence.Configurations;
+using Microsoft.EntityFrameworkCore;
+using static Aftory.Api.Endpoints.ExposureEndpoints;
+using static Aftory.Api.Endpoints.NodeEvidenceEndpoints;
+
+namespace Aftory.Api.Endpoints;
+
+/// <summary>Campaigns, their scope and tasks (FR-060, FR-061, PSCP-030).</summary>
+internal static class CampaignEndpoints
+{
+    private static readonly Role[] Writers = [Role.Administrator, Role.SecurityManager, Role.Operator];
+
+    [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+    public sealed record CampaignRequest(Guid? ProductId, string? VulnerabilityId, string? Title, string? OwnerRef, string? DueAt, Guid? TargetReleaseId,
+        Guid[]? InstallationIds);
+
+    // Absent or null leaves a value; "" clears dueAt and targetReleaseId.
+    [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+    public sealed record CampaignUpdate(string? Title, string? OwnerRef, string? DueAt, string? TargetReleaseId);
+
+    [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+    public sealed record ScopeRequest(int? ScopeRevision, Guid[]? InstallationIds, string? Reason);
+
+    [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+    public sealed record TaskRequest(string? Type, string? Title, Guid? InstallationId, string? OwnerRef, string? DueAt);
+
+    [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+    public sealed record TaskUpdate(string? Status, string? Result, string? OwnerRef, string? DueAt);
+
+    public sealed record CampaignDto(Guid Id, Guid ProductId, string ProductName, string VulnerabilityId, string Title, string OwnerRef,
+        Guid? TargetReleaseId, DateTimeOffset? DueAt, string Status, int ScopeRevision, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt);
+
+    public sealed record CampaignSummaryDto(CampaignDto Campaign, int Included, int Excluded, int OpenTasks);
+
+    public sealed record CampaignListDto(IReadOnlyList<CampaignSummaryDto> Items);
+
+    public sealed record ScopeRowDto(ExposureRowDto Exposure, string InclusionReason, int IncludedInRevision, DateTimeOffset IncludedAt);
+
+    public sealed record ExcludedDto(Guid InstallationId, string InstallationExternalId, string? Reason, DateTimeOffset ExcludedAt);
+
+    public sealed record TaskDto(Guid Id, Guid CampaignId, Guid? InstallationId, string Type, string Title, string? OwnerRef, DateTimeOffset? DueAt,
+        string Status, string? Result, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, DateTimeOffset? CompletedAt);
+
+    public sealed record CampaignDetailDto(CampaignDto Campaign, ReleaseRef? TargetRelease, IReadOnlyDictionary<string, int> Totals,
+        IReadOnlyList<ScopeRowDto> Installations, IReadOnlyList<ExcludedDto> Excluded, IReadOnlyList<ExposureRowDto> NewInstallations,
+        IReadOnlyList<TaskDto> Tasks, string Algorithm, int PolicyRevision, DateTimeOffset EvaluatedAt);
+
+    public sealed record ScopeEventDto(int Revision, string Action, IReadOnlyList<Guid> InstallationIds, string? Reason, Guid? ActorId,
+        DateTimeOffset OccurredAt);
+
+    public sealed record ScopeHistoryDto(IReadOnlyList<ScopeEventDto> Items);
+
+    public static IEndpointRouteBuilder MapCampaignEndpoints(this IEndpointRouteBuilder app)
+    {
+        app.MapGet("/api/v1/campaigns", async (CampaignService campaigns, CancellationToken ct) =>
+            {
+                var list = await campaigns.ListAsync(ct);
+                return TypedResults.Ok(new CampaignListDto([.. list.Select(s => new CampaignSummaryDto(
+                    ToDto(s.Campaign, s.ProductName, s.VulnerabilityIdentifier), s.Included, s.Excluded, s.OpenTasks))]));
+            })
+            .WithName("ListCampaigns").WithTags("Campaigns").RequireTenant(Roles.All);
+
+        app.MapPost("/api/v1/campaigns", async (CampaignRequest input, MemberContext member, CampaignService campaigns, CampaignDetails details,
+                CancellationToken ct) =>
+            {
+                var errors = new Dictionary<string, string[]>();
+                if (input.ProductId is null)
+                {
+                    errors["productId"] = ["Required."];
+                }
+
+                var vulnerability = input.VulnerabilityId?.Trim() ?? "";
+                if (vulnerability.Length is < 1 or > 100)
+                {
+                    errors["vulnerabilityId"] = ["1–100 characters."];
+                }
+
+                var title = Text(input.Title, 200, "title", errors);
+                var owner = Text(input.OwnerRef, 200, "ownerRef", errors);
+                if (owner is null && !errors.ContainsKey("ownerRef"))
+                {
+                    errors["ownerRef"] = ["Required: who leads the campaign."];
+                }
+
+                var due = Time(input.DueAt, "dueAt", errors);
+                if (input.InstallationIds is { Length: 0 })
+                {
+                    errors["installationIds"] = ["Leave it out to take every installation of the product, or name at least one."];
+                }
+
+                if (errors.Count > 0)
+                {
+                    return TypedResults.ValidationProblem(errors);
+                }
+
+                var result = await campaigns.CreateAsync(new CampaignInput(input.ProductId!.Value, vulnerability, title, owner!, due, input.TargetReleaseId,
+                    input.InstallationIds), member.UserId, ct);
+                return result.Outcome switch
+                {
+                    CampaignOutcome.Ok => TypedResults.Created($"/api/v1/campaigns/{result.Value!.Id}", await details.DetailAsync(result.Value.Id, ct)),
+                    CampaignOutcome.Conflict => Problems.Conflict(result.Detail!),
+                    _ => TypedResults.ValidationProblem(result.Errors!),
+                };
+            })
+            .WithName("CreateCampaign").WithTags("Campaigns").RequireTenant(Writers);
+
+        app.MapGet("/api/v1/campaigns/{campaignId:guid}", async (Guid campaignId, CampaignDetails details, CancellationToken ct) =>
+                await details.DetailAsync(campaignId, ct) is { } dto ? TypedResults.Ok(dto) : Problems.NotFound())
+            .WithName("GetCampaign").WithTags("Campaigns").RequireTenant(Roles.All);
+
+        app.MapPatch("/api/v1/campaigns/{campaignId:guid}", async (Guid campaignId, CampaignUpdate input, MemberContext member, CampaignService campaigns,
+                CampaignDetails details, CancellationToken ct) =>
+            {
+                var errors = new Dictionary<string, string[]>();
+                var title = input.Title is null ? null : Text(input.Title, 200, "title", errors) ?? Required("title", errors);
+                var owner = input.OwnerRef is null ? null : Text(input.OwnerRef, 200, "ownerRef", errors) ?? Required("ownerRef", errors);
+                var due = input.DueAt is null or "" ? null : Time(input.DueAt, "dueAt", errors);
+                Guid? target = null;
+                if (input.TargetReleaseId is { Length: > 0 } t)
+                {
+                    if (Guid.TryParse(t, out var parsed))
+                    {
+                        target = parsed;
+                    }
+                    else
+                    {
+                        errors["targetReleaseId"] = ["A release id, or \"\" to clear it."];
+                    }
+                }
+
+                if (errors.Count > 0)
+                {
+                    return TypedResults.ValidationProblem(errors);
+                }
+
+                var result = await campaigns.UpdateAsync(campaignId,
+                    new CampaignChanges(title, owner, due, input.DueAt == "", target, input.TargetReleaseId == ""), member.UserId, ct);
+                return await Answer(result, campaignId, details, ct);
+            })
+            .WithName("UpdateCampaign").WithTags("Campaigns").RequireTenant(Writers);
+
+        app.MapPost("/api/v1/campaigns/{campaignId:guid}/scope/include", async (Guid campaignId, ScopeRequest input, MemberContext member,
+                CampaignService campaigns, CampaignDetails details, CancellationToken ct) =>
+                await ChangeScope(campaignId, input, include: true, member, campaigns, details, ct))
+            .WithName("IncludeInCampaign").WithTags("Campaigns").RequireTenant(Writers);
+
+        app.MapPost("/api/v1/campaigns/{campaignId:guid}/scope/exclude", async (Guid campaignId, ScopeRequest input, MemberContext member,
+                CampaignService campaigns, CampaignDetails details, CancellationToken ct) =>
+                await ChangeScope(campaignId, input, include: false, member, campaigns, details, ct))
+            .WithName("ExcludeFromCampaign").WithTags("Campaigns").RequireTenant(Writers);
+
+        app.MapGet("/api/v1/campaigns/{campaignId:guid}/scope-history", async (Guid campaignId, CampaignService campaigns, AftoryDbContext db,
+                CancellationToken ct) =>
+            {
+                if (!await db.Campaigns.AnyAsync(c => c.Id == campaignId, ct))
+                {
+                    return Problems.NotFound();
+                }
+
+                var events = await campaigns.ScopeHistoryAsync(campaignId, ct);
+                return TypedResults.Ok(new ScopeHistoryDto([.. events.Select(e =>
+                    new ScopeEventDto(e.Revision, e.Action, e.InstallationIds, e.Reason, e.ActorId, e.OccurredAt))]));
+            })
+            .WithName("GetCampaignScopeHistory").WithTags("Campaigns").RequireTenant(Roles.All);
+
+        app.MapPost("/api/v1/campaigns/{campaignId:guid}/tasks", async (Guid campaignId, TaskRequest input, MemberContext member, CampaignService campaigns,
+                CancellationToken ct) =>
+            {
+                var errors = new Dictionary<string, string[]>();
+                var type = Enum<CampaignTaskType>(input.Type, "type", errors);
+                var title = Text(input.Title, 200, "title", errors) ?? Required("title", errors);
+                var owner = Text(input.OwnerRef, 200, "ownerRef", errors);
+                var due = Time(input.DueAt, "dueAt", errors);
+                if (errors.Count > 0)
+                {
+                    return TypedResults.ValidationProblem(errors);
+                }
+
+                var result = await campaigns.AddTaskAsync(campaignId, new TaskInput(type!.Value, title!, input.InstallationId, owner, due), member.UserId, ct);
+                return result.Outcome switch
+                {
+                    CampaignOutcome.Ok => TypedResults.Created($"/api/v1/campaign-tasks/{result.Value!.Id}", ToDto(result.Value)),
+                    CampaignOutcome.NotFound => Problems.NotFound(),
+                    _ => TypedResults.ValidationProblem(result.Errors!),
+                };
+            })
+            .WithName("CreateCampaignTask").WithTags("Campaigns").RequireTenant(Writers);
+
+        app.MapPatch("/api/v1/campaign-tasks/{taskId:guid}", async (Guid taskId, TaskUpdate input, MemberContext member, CampaignService campaigns,
+                CancellationToken ct) =>
+            {
+                var errors = new Dictionary<string, string[]>();
+                var status = input.Status is null ? null : Enum<CampaignTaskStatus>(input.Status, "status", errors);
+                var result = Text(input.Result, 2000, "result", errors);
+                var owner = Text(input.OwnerRef, 200, "ownerRef", errors);
+                var due = input.DueAt is null or "" ? null : Time(input.DueAt, "dueAt", errors);
+                if (errors.Count > 0)
+                {
+                    return TypedResults.ValidationProblem(errors);
+                }
+
+                var answer = await campaigns.UpdateTaskAsync(taskId, new TaskChanges(status, result, owner, due, input.DueAt == ""), member.UserId, ct);
+                return answer.Outcome switch
+                {
+                    CampaignOutcome.Ok or CampaignOutcome.Unchanged => TypedResults.Ok(ToDto(answer.Value!)),
+                    CampaignOutcome.NotFound => Problems.NotFound(),
+                    CampaignOutcome.Conflict => Problems.Conflict(answer.Detail!),
+                    _ => TypedResults.ValidationProblem(answer.Errors!),
+                };
+            })
+            .WithName("UpdateCampaignTask").WithTags("Campaigns").RequireTenant(Writers);
+
+        return app;
+    }
+
+    private static async Task<IResult> ChangeScope(Guid campaignId, ScopeRequest input, bool include, MemberContext member, CampaignService campaigns,
+        CampaignDetails details, CancellationToken ct)
+    {
+        var errors = new Dictionary<string, string[]>();
+        if (input.ScopeRevision is null)
+        {
+            errors["scopeRevision"] = ["Required: the revision you are changing."];
+        }
+
+        if (input.InstallationIds is not { Length: > 0 and <= CampaignService.MaxScope })
+        {
+            errors["installationIds"] = [$"1–{CampaignService.MaxScope} installations."];
+        }
+
+        var reason = Text(input.Reason, 500, "reason", errors);
+        if (!include && reason is null && !errors.ContainsKey("reason"))
+        {
+            errors["reason"] = ["Required: say why the installation leaves the campaign."];
+        }
+
+        if (errors.Count > 0)
+        {
+            return TypedResults.ValidationProblem(errors);
+        }
+
+        var result = await campaigns.ChangeScopeAsync(campaignId, input.ScopeRevision!.Value, include, input.InstallationIds!, reason, member.UserId, ct);
+        return await Answer(result, campaignId, details, ct);
+    }
+
+    private static async Task<IResult> Answer(CampaignResult<Campaign> result, Guid campaignId, CampaignDetails details, CancellationToken ct) =>
+        result.Outcome switch
+        {
+            CampaignOutcome.Ok or CampaignOutcome.Unchanged => TypedResults.Ok(await details.DetailAsync(campaignId, ct)),
+            CampaignOutcome.NotFound => Problems.NotFound(),
+            CampaignOutcome.Conflict => Problems.Conflict(result.Detail!),
+            _ => TypedResults.ValidationProblem(result.Errors!),
+        };
+
+    internal static CampaignDto ToDto(Campaign c, string productName, string vulnerability) =>
+        new(c.Id, c.ProductId, productName, vulnerability, c.Title, c.OwnerRef, c.TargetReleaseId, c.DueAt, SnakeEnumPublic.ToWire(c.Status),
+            c.ScopeRevision, c.CreatedAt, c.UpdatedAt);
+
+    internal static TaskDto ToDto(CampaignTask t) =>
+        new(t.Id, t.CampaignId, t.InstallationId, SnakeEnumPublic.ToWire(t.Type), t.Title, t.OwnerRef, t.DueAt, SnakeEnumPublic.ToWire(t.Status), t.Result,
+            t.CreatedAt, t.UpdatedAt, t.CompletedAt);
+
+    private static string? Text(string? value, int max, string field, Dictionary<string, string[]> errors)
+    {
+        var trimmed = value?.Trim();
+        if (trimmed is { Length: > 0 } && (trimmed.Length > max || trimmed.Any(char.IsControl)))
+        {
+            errors[field] = [$"At most {max} characters, no control characters."];
+        }
+
+        return string.IsNullOrEmpty(trimmed) ? null : trimmed;
+    }
+
+    private static string? Required(string field, Dictionary<string, string[]> errors)
+    {
+        errors.TryAdd(field, ["Required."]);
+        return null;
+    }
+
+    private static DateTimeOffset? Time(string? value, string field, Dictionary<string, string[]> errors)
+    {
+        if (string.IsNullOrEmpty(value))
+        {
+            return null;
+        }
+
+        var parsed = ReleaseManifest.ParseTimestamp(value);
+        if (parsed is null)
+        {
+            errors[field] = ["An RFC 3339 timestamp with an offset."];
+        }
+
+        return parsed;
+    }
+
+    private static T? Enum<T>(string? wire, string field, Dictionary<string, string[]> errors) where T : struct, System.Enum
+    {
+        foreach (var value in System.Enum.GetValues<T>())
+        {
+            if (SnakeEnumPublic.ToWire(value) == wire)
+            {
+                return value;
+            }
+        }
+
+        errors[field] = [$"One of {string.Join(", ", System.Enum.GetValues<T>().Select(SnakeEnumPublic.ToWire))}."];
+        return null;
+    }
+}
+
+/// <summary>Builds the campaign view: scope with live exposure, excluded rows, new installations and tasks.</summary>
+internal sealed class CampaignDetails(CampaignService campaigns, EvidencePolicies policies, Domain.Time.IClock clock, AftoryDbContext db)
+{
+    public async Task<CampaignEndpoints.CampaignDetailDto?> DetailAsync(Guid campaignId, CancellationToken ct)
+    {
+        var view = await campaigns.FindAsync(campaignId, ct);
+        if (view is null)
+        {
+            return null;
+        }
+
+        var scope = view.Scope.ToDictionary(s => s.InstallationId);
+        var excludedIds = view.Scope.Where(s => s.Status == CampaignInstallationStatus.Excluded).Select(s => s.InstallationId).ToList();
+        var names = await db.Installations.AsNoTracking().Where(i => excludedIds.Contains(i.Id)).ToDictionaryAsync(i => i.Id, i => i.ExternalId, ct);
+        var policy = await policies.CurrentAsync(ct);
+        var evaluatedAt = view.Exposure.Concat(view.NewInstallations).Select(e => (DateTimeOffset?)e.EvaluatedAt).FirstOrDefault() ?? clock.UtcNow;
+        return new CampaignEndpoints.CampaignDetailDto(
+            CampaignEndpoints.ToDto(view.Campaign, view.ProductName, view.VulnerabilityIdentifier),
+            view.TargetRelease is { } r ? new ReleaseRef(r.Id, r.ExternalId, r.VersionLabel) : null,
+            ImpactView.Totals(view.Exposure),
+            [.. view.Exposure.Select(e =>
+            {
+                var row = scope[e.Installation.Installation.Id];
+                return new CampaignEndpoints.ScopeRowDto(ExposureEndpoints.Row(e), row.InclusionReason, row.IncludedInRevision, row.IncludedAt);
+            })],
+            [.. view.Scope.Where(s => s.Status == CampaignInstallationStatus.Excluded).OrderByDescending(s => s.ExcludedAt)
+                .Select(s => new CampaignEndpoints.ExcludedDto(s.InstallationId, names.GetValueOrDefault(s.InstallationId, ""), s.ExclusionReason,
+                    s.ExcludedAt!.Value))],
+            [.. view.NewInstallations.Select(ExposureEndpoints.Row)],
+            [.. view.Tasks.Select(CampaignEndpoints.ToDto)],
+            InstallationAggregator.Algorithm, policy.Revision, evaluatedAt);
+    }
+}

@@ -29,4 +29,5 @@ Status: zaimplementowane w PSCP-025, do akceptacji w PR. Spełnia FR-034 (lista 
 ## Ograniczenia
 
 - Liczone na żądanie: przy dużej flocie (powyżej 2000 instalacji w zakresie) trzeba zawęzić filtrem. Materializacja wyników przyjdzie z kampaniami.
+- Kampanie z zakresem, nowymi instalacjami i zadaniami: zrobione w PSCP-030, [docs/31](31_CAMPAIGNS.md).
 - Listy produktów i klientów w filtrach pokazują pierwszą stronę słowników.

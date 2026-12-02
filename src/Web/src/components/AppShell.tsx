@@ -25,7 +25,7 @@ const sections: Section[] = [
   { key: 'nav.vulnerabilities', href: '/vulnerabilities', prefixes: ['/evidence/'] },
   { key: 'nav.evidence' },
   { key: 'nav.planner' },
-  { key: 'nav.campaigns' },
+  { key: 'nav.campaigns', href: '/campaigns', prefixes: ['/campaigns/'] },
   {
     key: 'nav.integrations',
     href: '/integrations',

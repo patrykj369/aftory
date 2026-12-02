@@ -1,0 +1,118 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+
+using Aftory.Domain.Campaigns;
+using Aftory.Domain.Findings;
+using Aftory.Domain.InstalledBase;
+using Aftory.Domain.Products;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace Aftory.Infrastructure.Persistence.Configurations;
+
+// Every reference goes through (tenant_id, id), as in the registries (ADR-007, T-SEC-01).
+
+internal sealed class CampaignConfiguration : IEntityTypeConfiguration<Campaign>
+{
+    public void Configure(EntityTypeBuilder<Campaign> b)
+    {
+        b.ToTable("campaigns");
+        b.HasKey(x => x.Id);
+        b.HasAlternateKey(x => new { x.TenantId, x.Id });
+        b.Property(x => x.Id).HasColumnName("id");
+        b.Property(x => x.TenantId).HasColumnName("tenant_id");
+        b.Property(x => x.ProductId).HasColumnName("product_id");
+        b.Property(x => x.VulnerabilityId).HasColumnName("vulnerability_id");
+        b.Property(x => x.Title).HasColumnName("title").HasMaxLength(200);
+        b.Property(x => x.OwnerRef).HasColumnName("owner_ref").HasMaxLength(200);
+        b.Property(x => x.TargetReleaseId).HasColumnName("target_release_id");
+        b.Property(x => x.DueAt).HasColumnName("due_at");
+        b.Property(x => x.Status).HasColumnName("status").HasMaxLength(30).HasConversion(SnakeEnum.Converter<CampaignStatus>());
+        b.Property(x => x.ScopeRevision).HasColumnName("scope_revision").IsConcurrencyToken();
+        b.Property(x => x.CreatedAt).HasColumnName("created_at");
+        b.Property(x => x.CreatedBy).HasColumnName("created_by");
+        b.Property(x => x.UpdatedAt).HasColumnName("updated_at");
+        b.HasIndex(x => new { x.TenantId, x.CreatedAt });
+        // One running campaign per product and vulnerability; closed ones stay as history.
+        b.HasIndex(x => new { x.TenantId, x.ProductId, x.VulnerabilityId }).IsUnique()
+            .HasFilter("status IN ('open', 'reopened')").HasDatabaseName("ux_campaigns_running");
+        b.HasOne<Product>().WithMany().HasForeignKey(x => new { x.TenantId, x.ProductId })
+            .HasPrincipalKey(p => new { p.TenantId, p.Id }).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Vulnerability>().WithMany().HasForeignKey(x => new { x.TenantId, x.VulnerabilityId })
+            .HasPrincipalKey(v => new { v.TenantId, v.Id }).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Release>().WithMany().HasForeignKey(x => new { x.TenantId, x.TargetReleaseId })
+            .HasPrincipalKey(r => new { r.TenantId, r.Id }).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class CampaignInstallationConfiguration : IEntityTypeConfiguration<CampaignInstallation>
+{
+    public void Configure(EntityTypeBuilder<CampaignInstallation> b)
+    {
+        b.ToTable("campaign_installations");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).HasColumnName("id");
+        b.Property(x => x.TenantId).HasColumnName("tenant_id");
+        b.Property(x => x.CampaignId).HasColumnName("campaign_id");
+        b.Property(x => x.InstallationId).HasColumnName("installation_id");
+        b.Property(x => x.Status).HasColumnName("status").HasMaxLength(20).HasConversion(SnakeEnum.Converter<CampaignInstallationStatus>());
+        b.Property(x => x.InclusionReason).HasColumnName("inclusion_reason").HasMaxLength(40);
+        b.Property(x => x.IncludedAt).HasColumnName("included_at");
+        b.Property(x => x.IncludedInRevision).HasColumnName("included_in_revision");
+        b.Property(x => x.ExcludedAt).HasColumnName("excluded_at");
+        b.Property(x => x.ExclusionReason).HasColumnName("exclusion_reason").HasMaxLength(2000);
+        b.HasIndex(x => new { x.TenantId, x.CampaignId, x.InstallationId }).IsUnique();
+        b.HasOne<Campaign>().WithMany().HasForeignKey(x => new { x.TenantId, x.CampaignId })
+            .HasPrincipalKey(c => new { c.TenantId, c.Id }).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Installation>().WithMany().HasForeignKey(x => new { x.TenantId, x.InstallationId })
+            .HasPrincipalKey(i => new { i.TenantId, i.Id }).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class CampaignScopeEventConfiguration : IEntityTypeConfiguration<CampaignScopeEvent>
+{
+    public void Configure(EntityTypeBuilder<CampaignScopeEvent> b)
+    {
+        b.ToTable("campaign_scope_events");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).HasColumnName("id");
+        b.Property(x => x.TenantId).HasColumnName("tenant_id");
+        b.Property(x => x.CampaignId).HasColumnName("campaign_id");
+        b.Property(x => x.Revision).HasColumnName("revision");
+        b.Property(x => x.Action).HasColumnName("action").HasMaxLength(20);
+        b.Property(x => x.InstallationIds).HasColumnName("installation_ids");
+        b.Property(x => x.Reason).HasColumnName("reason").HasMaxLength(2000);
+        b.Property(x => x.ActorId).HasColumnName("actor_id");
+        b.Property(x => x.OccurredAt).HasColumnName("occurred_at");
+        b.HasIndex(x => new { x.TenantId, x.CampaignId, x.Revision });
+        b.HasOne<Campaign>().WithMany().HasForeignKey(x => new { x.TenantId, x.CampaignId })
+            .HasPrincipalKey(c => new { c.TenantId, c.Id }).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class CampaignTaskConfiguration : IEntityTypeConfiguration<CampaignTask>
+{
+    public void Configure(EntityTypeBuilder<CampaignTask> b)
+    {
+        b.ToTable("campaign_tasks");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).HasColumnName("id");
+        b.Property(x => x.TenantId).HasColumnName("tenant_id");
+        b.Property(x => x.CampaignId).HasColumnName("campaign_id");
+        b.Property(x => x.InstallationId).HasColumnName("installation_id");
+        b.Property(x => x.Type).HasColumnName("type").HasMaxLength(20).HasConversion(SnakeEnum.Converter<CampaignTaskType>());
+        b.Property(x => x.Title).HasColumnName("title").HasMaxLength(200);
+        b.Property(x => x.OwnerRef).HasColumnName("owner_ref").HasMaxLength(200);
+        b.Property(x => x.DueAt).HasColumnName("due_at");
+        b.Property(x => x.Status).HasColumnName("status").HasMaxLength(20).HasConversion(SnakeEnum.Converter<CampaignTaskStatus>());
+        b.Property(x => x.Result).HasColumnName("result").HasMaxLength(2000);
+        b.Property(x => x.CreatedAt).HasColumnName("created_at");
+        b.Property(x => x.CreatedBy).HasColumnName("created_by");
+        b.Property(x => x.UpdatedAt).HasColumnName("updated_at");
+        b.Property(x => x.CompletedAt).HasColumnName("completed_at");
+        b.HasIndex(x => new { x.TenantId, x.CampaignId, x.CreatedAt });
+        b.HasOne<Campaign>().WithMany().HasForeignKey(x => new { x.TenantId, x.CampaignId })
+            .HasPrincipalKey(c => new { c.TenantId, c.Id }).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Installation>().WithMany().HasForeignKey(x => new { x.TenantId, x.InstallationId })
+            .HasPrincipalKey(i => new { i.TenantId, i.Id }).OnDelete(DeleteBehavior.Restrict);
+    }
+}

@@ -12,6 +12,7 @@ import { stateTag } from '../components/Exposure';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
 import { Link, navigate } from '../router';
+import { canEditRegistry } from './Products';
 
 export type VulnerabilitiesClient = Pick<typeof impactApi, 'listExposures' | 'downloadExposures'> &
   Pick<typeof productsApi, 'listProducts'> &
@@ -168,6 +169,14 @@ export function Vulnerabilities({ tenant, client = defaultClient }: { tenant: Me
             <h2 id="impact-result-title">
               <span className="mono">{result.page.vulnerabilityId}</span>
             </h2>
+            {canEditRegistry(tenant) && (
+              <Link
+                href={`/campaigns?vulnerabilityId=${encodeURIComponent(result.page.vulnerabilityId)}${result.filter.productId ? `&productId=${result.filter.productId}` : ''}`}
+                className="exposure__all"
+              >
+                {t('campaigns.new')}
+              </Link>
+            )}
             <button
               type="button"
               className="button-quiet"
