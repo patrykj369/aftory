@@ -66,14 +66,14 @@ Prefix `/api/v1`. Sesja użytkownika ustala organizację przez zweryfikowane cz�
 | POST /releases/{id}/finding-imports | Import ustaleń, w tym plikowe obejście (identyfikator importu = klucz idempotencji) |
 | PUT /releases/{id}/assessments/{vulnerabilityId} | Nowa rewizja oceny, z concurrency token |
 | POST /assessments/{id}/approve | Zatwierdzenie |
-| GET /exposures?vulnerabilityId=...&productId=... | Ocena wpływu |
+| GET /exposures?vulnerabilityId=...&productId=...&customerId=...&state=...&expiresBefore=...; GET /exposures/export | Lista wpływu z licznikami sumującymi się do zakresu i eksport CSV z tymi samymi filtrami (PSCP-025) |
 | GET /sources; POST /sources | Rejestr źródeł dowodów: zakres, rodzaje, poświadczenia, mapowania węzłów (PSCP-020) |
 | GET /evidence-policy; PUT /evidence-policy | Polityka dowodów jako rewizje |
 | POST /ingest/events | Ingest zdarzeń runtime/deployment/change: walidacja schematem, idempotencja, kwarantanna, limity (PSCP-021) |
 | GET /sources/{id}/observations | Ostatnie zdarzenia źródła z wynikiem walidacji |
 | GET /nodes/{id}/evidence-state; GET /installations/{id}/node-evidence | Stan dowodu węzła liczony przy odczycie, historia ocen, stan podatności na węźle (PSCP-023) |
 | GET /installations/{id}/exposure?vulnerabilityId=; GET /gaps?vulnerabilityId= | Stan podatności instalacji i węzłów z atomowymi lukami, liczony przy odczycie (PSCP-024) |
-| GET /evidence/{id}; GET /evaluations/{id} | Ślad dowodowy i uzasadnienie |
+| GET /evidence/{id}; GET /evaluations/{id} | Ślad dowodowy: obserwacja z walidacją, rozpoznaniem i źródłem (PSCP-025); zapisane oceny wraz z kampanią (PSCP-034) |
 | POST /campaigns; GET /campaigns/{id} | Kampania |
 | POST /campaigns/{id}/plans | Obliczenie planu (job) |
 | POST /plans/{id}/approve | Zatwierdzenie snapshotu i utworzenie zadań |

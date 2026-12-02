@@ -1284,3 +1284,53 @@ tr[aria-selected='true'] {
   margin-top: 12px;
   font-size: 12px;
 }
+
+/* Impact list of one vulnerability (PSCP-025): totals by state, decided and undecided side by side. */
+.impact-totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px 32px;
+  margin: 12px 0 16px;
+}
+.impact-totals__group {
+  display: grid;
+  gap: 6px;
+}
+.impact-totals__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.impact-total {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font: inherit;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+}
+.impact-total[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--elevated);
+}
+.impact-total__count {
+  font-size: 18px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.exposure-inputs {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+}
+.exposure__all {
+  margin-left: auto;
+  font-size: 14px;
+}
+.impact-filter .field--narrow {
+  flex: 0 1 220px;
+}

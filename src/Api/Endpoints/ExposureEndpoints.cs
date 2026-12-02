@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
+using System.Text;
 using Aftory.Api.Auth;
 using Aftory.Api.Http;
 using Aftory.Domain.Identity;
+using Aftory.Domain.Time;
 using Aftory.Infrastructure.Evidence;
 using Aftory.Infrastructure.Persistence;
 using Aftory.Infrastructure.Persistence.Configurations;
@@ -30,6 +32,19 @@ internal static class ExposureEndpoints
         IReadOnlyList<Guid> InputObservationIds, string Algorithm, int PolicyRevision, DateTimeOffset EvaluatedAt);
 
     public sealed record GapListDto(string VulnerabilityId, int Installations, bool Truncated, IReadOnlyList<GapDto> Items);
+
+    public sealed record NamedRef(Guid Id, string Name);
+
+    public sealed record ExposureRowDto(Guid InstallationId, string InstallationExternalId, NamedRef Customer, NamedRef Product, string Environment,
+        string State, string Reason, DateTimeOffset? ValidUntil, int NodesInScope, int Gaps, string TopologyState, IReadOnlyList<Guid> InputObservationIds);
+
+    public sealed record PageInfo(int Total, string? NextCursor);
+
+    public sealed record ExposurePageDto(string VulnerabilityId, int Scope, bool Truncated, IReadOnlyDictionary<string, int> Totals,
+        IReadOnlyList<ExposureRowDto> Items, PageInfo Page, string Algorithm, int PolicyRevision, DateTimeOffset EvaluatedAt);
+
+    /// <summary>Installations evaluated by one impact list or export; the rest is reported as truncated.</summary>
+    private const int ImpactInstallationLimit = 2000;
 
     public static IEndpointRouteBuilder MapExposureEndpoints(this IEndpointRouteBuilder app)
     {
@@ -61,7 +76,7 @@ internal static class ExposureEndpoints
                     return Problems.Validation("vulnerabilityId", "Not a vulnerability known to this organisation.");
                 }
 
-                var ids = await exposure.InstallationsInScopeAsync(productId, GapInstallationLimit + 1, ct);
+                var ids = await exposure.InstallationsInScopeAsync(productId, null, GapInstallationLimit + 1, ct);
                 var truncated = ids.Count > GapInstallationLimit;
                 var result = await exposure.EvaluateAsync(vulnerability.Value.Id, [.. ids.Take(GapInstallationLimit)], ct);
                 var releases = await ReleasesAsync(db, result, ct);
@@ -70,7 +85,91 @@ internal static class ExposureEndpoints
             })
             .WithName("ListGaps").WithTags("Evidence").RequireTenant(Roles.All);
 
+        app.MapGet("/api/v1/exposures", async (string? vulnerabilityId, Guid? productId, Guid? customerId, string? state, DateTimeOffset? expiresBefore,
+                string? cursor, int? limit, Exposure exposure, EvidencePolicies policies, IClock clock, AftoryDbContext db, CancellationToken ct) =>
+            {
+                var offset = 0;
+                if (cursor is not null && (Cursor.Decode(cursor, 1) is not [var o] || !int.TryParse(o, out offset) || offset < 0))
+                {
+                    return Problems.Validation("cursor", "Not a cursor from this list.");
+                }
+
+                var impact = await ImpactAsync(db, exposure, vulnerabilityId, productId, customerId, state, expiresBefore, ct);
+                if (impact.Error is { } error)
+                {
+                    return error;
+                }
+
+                var (v, scope, truncated, all, filtered) = impact.Value;
+                var take = Math.Clamp(limit ?? 50, 1, 200);
+                var page = filtered.Skip(offset).Take(take).ToList();
+                var next = offset + take < filtered.Count ? Cursor.Encode((offset + take).ToString(System.Globalization.CultureInfo.InvariantCulture)) : null;
+                var policy = await policies.CurrentAsync(ct);
+                var evaluatedAt = all.Count > 0 ? all[0].EvaluatedAt : clock.UtcNow;
+                return TypedResults.Ok(new ExposurePageDto(v.Identifier, scope, truncated, ImpactView.Totals(all), [.. page.Select(Row)],
+                    new PageInfo(filtered.Count, next), InstallationAggregator.Algorithm, policy.Revision, evaluatedAt));
+            })
+            .WithName("ListExposures").WithTags("Evidence").RequireTenant(Roles.All);
+
+        app.MapGet("/api/v1/exposures/export", async (string? vulnerabilityId, Guid? productId, Guid? customerId, string? state,
+                DateTimeOffset? expiresBefore, Exposure exposure, AftoryDbContext db, CancellationToken ct) =>
+            {
+                var impact = await ImpactAsync(db, exposure, vulnerabilityId, productId, customerId, state, expiresBefore, ct);
+                if (impact.Error is { } error)
+                {
+                    return error;
+                }
+
+                var (v, _, _, _, filtered) = impact.Value;
+                var name = $"exposure-{new string([.. v.Identifier.Select(c => char.IsAsciiLetterOrDigit(c) || c == '-' ? c : '_')])}";
+                return TypedResults.File(Encoding.UTF8.GetBytes(ImpactView.Csv(v.Identifier, filtered)), "text/csv; charset=utf-8", $"{name}.csv");
+            })
+            .WithName("ExportExposures").WithTags("Evidence").RequireTenant(Roles.All);
+
         return app;
+    }
+
+    private sealed record Impact((Guid Id, string Identifier) Vulnerability, int Scope, bool Truncated, List<InstallationExposure> All,
+        List<InstallationExposure> Filtered);
+
+    /// <summary>
+    /// Evaluates the scope (installations in scope of the product and customer filters) and applies the state and time
+    /// filters afterwards, so the totals always describe the whole scope (FR-034) and the list and export agree.
+    /// </summary>
+    private static async Task<(Impact Value, IResult? Error)> ImpactAsync(AftoryDbContext db, Exposure exposure, string? vulnerabilityId, Guid? productId,
+        Guid? customerId, string? state, DateTimeOffset? expiresBefore, CancellationToken ct)
+    {
+        var vulnerability = await VulnerabilityAsync(db, vulnerabilityId, ct);
+        if (vulnerability is null)
+        {
+            return (null!, Problems.Validation("vulnerabilityId", "Not a vulnerability known to this organisation."));
+        }
+
+        InstallationState? wanted = null;
+        if (state is not null)
+        {
+            wanted = ImpactView.Order.Cast<InstallationState?>().FirstOrDefault(s => SnakeEnumPublic.ToWire(s!.Value) == state);
+            if (wanted is null)
+            {
+                return (null!, Problems.Validation("state", "Not an installation state."));
+            }
+        }
+
+        var ids = await exposure.InstallationsInScopeAsync(productId, customerId, ImpactInstallationLimit + 1, ct);
+        var truncated = ids.Count > ImpactInstallationLimit;
+        var all = ImpactView.Sort(await exposure.EvaluateAsync(vulnerability.Value.Id, [.. ids.Take(ImpactInstallationLimit)], ct));
+        var filtered = all.Where(r => (wanted is null || r.Result.State == wanted)
+            && (expiresBefore is null || (r.Result.ValidUntil is { } until && until < expiresBefore))).ToList();
+        return (new Impact(vulnerability.Value, all.Count, truncated, all, filtered), null);
+    }
+
+    private static ExposureRowDto Row(InstallationExposure r)
+    {
+        var i = r.Installation;
+        return new ExposureRowDto(i.Installation.Id, i.Installation.ExternalId, new NamedRef(i.Installation.CustomerId, i.CustomerName),
+            new NamedRef(i.Installation.ProductId, i.ProductName), SnakeEnumPublic.ToWire(i.Installation.Environment), SnakeEnumPublic.ToWire(r.Result.State),
+            r.Result.Reason, r.Result.ValidUntil, r.Nodes.Count(n => n.Verdict.State != OperationalState.OutOfScope), r.Result.Gaps.Count,
+            SnakeEnumPublic.ToWire(i.Topology.State), r.Result.Inputs);
     }
 
     private static async Task<(Guid Id, string Identifier)?> VulnerabilityAsync(AftoryDbContext db, string? identifier, CancellationToken ct)

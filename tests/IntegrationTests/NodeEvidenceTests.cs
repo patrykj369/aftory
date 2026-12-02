@@ -44,6 +44,16 @@ public class NodeEvidenceTests(PostgresApiFactory factory) : IClassFixture<Postg
     private sealed record InstallationExposure(Guid InstallationId, string VulnerabilityId, string State, string Reason, DateTimeOffset? ValidUntil,
         Topology Topology, NodeExposure[] Nodes, Gap[] Gaps, Guid[] InputObservationIds, string Algorithm);
     private sealed record GapList(string VulnerabilityId, int Installations, bool Truncated, Gap[] Items);
+    private sealed record NamedRef(Guid Id, string Name);
+    private sealed record ExposureRow(Guid InstallationId, string InstallationExternalId, NamedRef Customer, NamedRef Product, string State, string Reason,
+        DateTimeOffset? ValidUntil, int NodesInScope, int Gaps, string TopologyState, Guid[] InputObservationIds);
+    private sealed record PageInfo(int Total, string? NextCursor);
+    private sealed record ExposurePage(string VulnerabilityId, int Scope, bool Truncated, Dictionary<string, int> Totals, ExposureRow[] Items, PageInfo Page,
+        string Algorithm, int PolicyRevision);
+    private sealed record RecognitionDto(string Status, string? ReleaseExternalId, string Quality, string[] Reasons);
+    private sealed record ObservationDto(Guid Id, string EventId, string Kind, Guid? NodeId, string Validation, RecognitionDto? Recognition);
+    private sealed record SourceDto(Guid Id, string Name, string Type, string Status);
+    private sealed record EvidenceDetail(ObservationDto Observation, SourceDto Source);
 
     private sealed record Lab(Guid Tenant, HttpClient Admin, HttpClient Security, Guid Source, HttpClient Collector, Guid Installation, Guid A1, Guid A2,
         Dictionary<string, Guid> Releases);
@@ -414,6 +424,104 @@ public class NodeEvidenceTests(PostgresApiFactory factory) : IClassFixture<Postg
         Assert.Equal((HttpStatusCode.BadRequest, HttpStatusCode.BadRequest, HttpStatusCode.BadRequest), (unknown.StatusCode, missing.StatusCode, gapsWithout.StatusCode));
         Assert.Equal(HttpStatusCode.NotFound, cross.StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, crossGaps.StatusCode); // the GHSA is not known to the other tenant
+    }
+
+    /// <summary>Three installations: lab (a1 vulnerable), a second with one silent node, a third without any node.</summary>
+    private async Task<Lab> ThreeInstallationsAsync()
+    {
+        var lab = await LabAsync();
+        await AffectedB101Async(lab);
+        await SendAsync(lab, Measurement("b2", "m-1", TimeSpan.FromMinutes(10)));
+        var installation = await Expect<JsonObject>(await lab.Admin.GetAsync(U($"/api/v1/installations/{lab.Installation}")));
+        foreach (var name in new[] { "lab-cust-a-test", "lab-cust-a-dr" })
+        {
+            var created = await Expect<Created>(await lab.Admin.PostAsJsonAsync(U("/api/v1/installations"), new
+            {
+                externalId = name,
+                customerId = installation["customerId"]!.GetValue<Guid>(),
+                productId = installation["productId"]!.GetValue<Guid>(),
+                environment = "test",
+            }), HttpStatusCode.Created);
+            if (name == "lab-cust-a-test")
+            {
+                await Expect<Created>(await lab.Admin.PostAsJsonAsync(U($"/api/v1/installations/{created.Id}/nodes"), new { externalId = "t1", nodeType = "server" }),
+                    HttpStatusCode.Created);
+            }
+        }
+
+        return lab;
+    }
+
+    [Fact]
+    public async Task The_impact_list_totals_add_up_to_the_scope_and_filters_page_and_export_agree()
+    {
+        var lab = await ThreeInstallationsAsync();
+
+        var all = await Expect<ExposurePage>(await lab.Admin.GetAsync(U($"/api/v1/exposures?vulnerabilityId={Ghsa}&limit=2")));
+        var next = await Expect<ExposurePage>(await lab.Admin.GetAsync(U($"/api/v1/exposures?vulnerabilityId={Ghsa}&limit=2&cursor={all.Page.NextCursor}")));
+        var partial = await Expect<ExposurePage>(await lab.Admin.GetAsync(U($"/api/v1/exposures?vulnerabilityId={Ghsa}&state=partial")));
+        var csv = await lab.Admin.GetAsync(U($"/api/v1/exposures/export?vulnerabilityId={Ghsa}&state=partial"));
+        var csvText = await csv.Content.ReadAsStringAsync();
+
+        // The scope is three installations; the totals cover every state and add up to it, whatever the page or filter.
+        Assert.Equal((3, false), (all.Scope, all.Truncated));
+        Assert.Equal(3, all.Totals.Values.Sum());
+        Assert.Equal((1, 2), (all.Totals["affected"], all.Totals["partial"]));
+        Assert.Equal(all.Totals, partial.Totals);
+        // Affected first, then the undecided ones; two per page.
+        Assert.Equal(["lab-cust-a-prod", "lab-cust-a-dr"], all.Items.Select(i => i.InstallationExternalId));
+        Assert.Equal(("affected", "node_affected"), (all.Items[0].State, all.Items[0].Reason));
+        Assert.Equal((3, (string?)null), (next.Page.Total, next.Page.NextCursor));
+        Assert.Equal(["lab-cust-a-test"], next.Items.Select(i => i.InstallationExternalId));
+        Assert.Equal((2, 2), (partial.Page.Total, partial.Items.Length));
+        Assert.All(partial.Items, i => Assert.Equal("partial", i.State));
+        Assert.Equal((1, 2), (partial.Items.Single(i => i.InstallationExternalId == "lab-cust-a-test").NodesInScope,
+            partial.Items.Single(i => i.InstallationExternalId == "lab-cust-a-test").Gaps));
+        // The export carries exactly the filtered rows.
+        Assert.Equal("text/csv", csv.Content.Headers.ContentType!.MediaType);
+        var lines = csvText.Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
+        Assert.StartsWith("vulnerability_id,installation_external_id,customer,product", lines[0], StringComparison.Ordinal);
+        Assert.Equal(["lab-cust-a-dr", "lab-cust-a-test"], lines.Skip(1).Select(l => l.Split(',')[1]));
+        Assert.All(lines.Skip(1), l => Assert.Equal("partial", l.Split(',')[5]));
+    }
+
+    [Fact]
+    public async Task The_impact_list_rejects_bad_filters()
+    {
+        var lab = await ThreeInstallationsAsync();
+
+        var badState = await lab.Admin.GetAsync(U($"/api/v1/exposures?vulnerabilityId={Ghsa}&state=done"));
+        var badCursor = await lab.Admin.GetAsync(U($"/api/v1/exposures?vulnerabilityId={Ghsa}&cursor=nonsense"));
+        var noVulnerability = await lab.Admin.GetAsync(U("/api/v1/exposures/export"));
+        var none = await Expect<ExposurePage>(await lab.Admin.GetAsync(U($"/api/v1/exposures?vulnerabilityId={Ghsa}&customerId={Guid.NewGuid()}")));
+
+        Assert.Equal((HttpStatusCode.BadRequest, HttpStatusCode.BadRequest, HttpStatusCode.BadRequest),
+            (badState.StatusCode, badCursor.StatusCode, noVulnerability.StatusCode));
+        Assert.Equal((0, 0), (none.Scope, none.Totals.Values.Sum()));
+    }
+
+    [Fact]
+    public async Task Every_input_of_a_result_leads_to_its_observation_and_source_for_every_role_of_the_tenant_only()
+    {
+        var lab = await LabAsync();
+        await AffectedB101Async(lab);
+        await SendAsync(lab, Measurement("b2", "m-1", TimeSpan.FromMinutes(10)));
+        var viewerUser = await factory.UserAsync("viewer");
+        await factory.AddMemberAsync(lab.Tenant, viewerUser, Role.Viewer);
+        var viewer = await factory.SessionAsync(viewerUser);
+        var exposure = await ExposureAsync(viewer, lab.Installation);
+        var input = Assert.Single(exposure.InputObservationIds);
+
+        var detail = await Expect<EvidenceDetail>(await viewer.GetAsync(U($"/api/v1/evidence/{input}")));
+        var stranger = await factory.UserAsync("stranger");
+        await factory.TenantAsync(stranger);
+        var cross = await (await factory.SessionAsync(stranger)).GetAsync(U($"/api/v1/evidence/{input}"));
+
+        Assert.Equal(("m-1", "runtime", lab.A1, "accepted"), (detail.Observation.EventId, detail.Observation.Kind, detail.Observation.NodeId, detail.Observation.Validation));
+        Assert.Equal(("recognised", "lab-app-b101", "verified_observation"),
+            (detail.Observation.Recognition!.Status, detail.Observation.Recognition.ReleaseExternalId, detail.Observation.Recognition.Quality));
+        Assert.Equal((lab.Source, "Lab collector", "active"), (detail.Source.Id, detail.Source.Name, detail.Source.Status));
+        Assert.Equal(HttpStatusCode.NotFound, cross.StatusCode);
     }
 
     private async Task<T> InDbAsync<T>(Func<AftoryDbContext, Task<T>> query)

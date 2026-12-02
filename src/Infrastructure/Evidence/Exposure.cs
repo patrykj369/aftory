@@ -68,9 +68,10 @@ public sealed class Exposure(AftoryDbContext db, NodeEvaluator evaluator, Instal
         })];
     }
 
-    /// <summary>Installations that still count (not decommissioned), optionally of one product, in external id order.</summary>
-    public Task<List<Guid>> InstallationsInScopeAsync(Guid? productId, int limit, CancellationToken ct) =>
+    /// <summary>Installations that still count (not decommissioned), optionally of one product or customer, in external id order.</summary>
+    public Task<List<Guid>> InstallationsInScopeAsync(Guid? productId, Guid? customerId, int limit, CancellationToken ct) =>
         db.Installations.AsNoTracking()
-            .Where(i => i.Status != UnitStatus.Decommissioned && (productId == null || i.ProductId == productId))
+            .Where(i => i.Status != UnitStatus.Decommissioned && (productId == null || i.ProductId == productId)
+                && (customerId == null || i.CustomerId == customerId))
             .OrderBy(i => i.ExternalId).ThenBy(i => i.Id).Select(i => i.Id).Take(limit).ToListAsync(ct);
 }

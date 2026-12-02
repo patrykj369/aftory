@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Aftory API
-  version: 1.0.0-draft.14
+  version: 1.0.0-draft.15
   summary: Versioned HTTP contract of the Aftory platform (PSCP-004).
   description: |
     Contract-first description of the MVP API (docs/06 §3). `x-aftory-status` says whether an
@@ -1513,30 +1513,56 @@ paths:
 
   /exposures:
     get:
-      tags: [Findings and assessments]
+      tags: [Evidence]
       operationId: listExposures
-      summary: Impact per installation for one vulnerability; counts add up to the scope (FR-034).
-      x-aftory-status: planned
+      summary: >-
+        Impact per installation for one vulnerability (FR-034, PSCP-025). The scope is every installation in scope (not
+        decommissioned) matching productId and customerId; `totals` count every state of that scope and add up to
+        `scope`, whatever the state or time filter. Most urgent first: affected, conflict, partial, unknown, stale,
+        pending, fixed, not affected. Computed at read time; at most 2000 installations, `truncated` says when more exist.
+      x-aftory-status: implemented
       x-aftory-task: PSCP-025
       parameters:
-        - name: vulnerabilityId
-          in: query
-          required: true
-          schema: { type: string, maxLength: 100 }
-        - name: productId
-          in: query
-          schema: { $ref: '#/components/schemas/Id' }
-        - name: state
-          in: query
-          schema: { $ref: '#/components/schemas/SecurityState' }
+        - $ref: '#/components/parameters/Tenant'
+        - $ref: '#/components/parameters/ExposureVulnerability'
+        - $ref: '#/components/parameters/ExposureProduct'
+        - $ref: '#/components/parameters/ExposureCustomer'
+        - $ref: '#/components/parameters/ExposureState'
+        - $ref: '#/components/parameters/ExposureExpiresBefore'
         - $ref: '#/components/parameters/Cursor'
         - $ref: '#/components/parameters/Limit'
       responses:
         '200':
-          description: Page of evaluations with totals per state
+          description: Page of installations with totals for the whole scope
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ExposurePage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /exposures/export:
+    get:
+      tags: [Evidence]
+      operationId: exportExposures
+      summary: The same rows as `GET /exposures` with the same filters, unpaged, as CSV (FR-034). Cells that a spreadsheet would run as formulas are prefixed with an apostrophe.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-025
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - $ref: '#/components/parameters/ExposureVulnerability'
+        - $ref: '#/components/parameters/ExposureProduct'
+        - $ref: '#/components/parameters/ExposureCustomer'
+        - $ref: '#/components/parameters/ExposureState'
+        - $ref: '#/components/parameters/ExposureExpiresBefore'
+      responses:
+        '200':
+          description: >-
+            CSV with columns vulnerability_id, installation_external_id, customer, product, environment, state, reason,
+            valid_until, nodes_in_scope, gaps, topology, input_observations, policy_revision, evaluated_at
+          content:
+            text/csv:
+              schema: { type: string }
+        '400': { $ref: '#/components/responses/Problem' }
         default: { $ref: '#/components/responses/Problem' }
 
   /sources:
@@ -2140,14 +2166,18 @@ paths:
     get:
       tags: [Evidence]
       operationId: getEvidence
-      x-aftory-status: planned
+      summary: One observation behind a result, with its validation, recognition and source, for every role (FR-045, PSCP-025).
+      x-aftory-status: implemented
       x-aftory-task: PSCP-025
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
       responses:
         '200':
-          description: Evidence record with validation result
+          description: Observation and its source
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/Evidence' }
+              schema: { $ref: '#/components/schemas/EvidenceDetail' }
+        '404': { $ref: '#/components/responses/Problem' }
         default: { $ref: '#/components/responses/Problem' }
 
   /evaluations/{evaluationId}:
@@ -2159,8 +2189,11 @@ paths:
     get:
       tags: [Evidence]
       operationId: getEvaluation
+      description: >-
+        Stored evaluations come with campaign snapshots; until then node and installation results are computed at read
+        time (PSCP-023/024) and carry their inputs, policy revision and time themselves.
       x-aftory-status: planned
-      x-aftory-task: PSCP-025
+      x-aftory-task: PSCP-034
       responses:
         '200':
           description: Evaluation with reasons and inputs (FR-045)
@@ -2410,6 +2443,29 @@ components:
       description: Per-source credential scoped to one tenant and its allowed nodes and kinds (FR-040, PSCP-020). Not usable for the UI.
 
   parameters:
+    ExposureVulnerability:
+      name: vulnerabilityId
+      in: query
+      required: true
+      description: A vulnerability known to the tenant; anything else answers 400.
+      schema: { type: string, maxLength: 100 }
+    ExposureProduct:
+      name: productId
+      in: query
+      schema: { $ref: '#/components/schemas/Id' }
+    ExposureCustomer:
+      name: customerId
+      in: query
+      schema: { $ref: '#/components/schemas/Id' }
+    ExposureState:
+      name: state
+      in: query
+      schema: { $ref: '#/components/schemas/InstallationState' }
+    ExposureExpiresBefore:
+      name: expiresBefore
+      in: query
+      description: Only results whose validity ends before this time (fixed or not affected that will lapse).
+      schema: { type: string, format: date-time }
     Tenant:
       name: X-Aftory-Tenant
       in: header
@@ -3284,14 +3340,57 @@ components:
 
     ExposurePage:
       type: object
-      required: [items, totals, page]
+      required: [vulnerabilityId, scope, truncated, totals, items, page, algorithm, policyRevision, evaluatedAt]
       properties:
-        items: { type: array, items: { $ref: '#/components/schemas/Evaluation' } }
+        vulnerabilityId: { type: string }
+        scope: { type: integer, description: Installations in scope of the product and customer filters. }
+        truncated: { type: boolean }
         totals:
           type: object
-          description: Count per state; the sum equals page.total (FR-034).
+          description: Count per installation state over the whole scope, zeros included; the sum equals scope (FR-034).
           additionalProperties: { type: integer, minimum: 0 }
-        page: { $ref: '#/components/schemas/PageInfo' }
+        items:
+          type: array
+          items:
+            type: object
+            required: [installationId, installationExternalId, customer, product, environment, state, reason, nodesInScope, gaps, topologyState,
+              inputObservationIds]
+            properties:
+              installationId: { $ref: '#/components/schemas/Id' }
+              installationExternalId: { type: string }
+              customer: { type: object, required: [id, name], properties: { id: { $ref: '#/components/schemas/Id' }, name: { type: string } } }
+              product: { type: object, required: [id, name], properties: { id: { $ref: '#/components/schemas/Id' }, name: { type: string } } }
+              environment: { enum: [production, staging, test, other] }
+              state: { $ref: '#/components/schemas/InstallationState' }
+              reason: { type: string }
+              validUntil: { type: [string, 'null'], format: date-time }
+              nodesInScope: { type: integer }
+              gaps: { type: integer }
+              topologyState: { enum: [confirmed, unconfirmed, expired, incomplete] }
+              inputObservationIds: { type: array, items: { $ref: '#/components/schemas/Id' } }
+        page:
+          type: object
+          required: [total]
+          properties:
+            total: { type: integer, description: Rows after the state and time filters. }
+            nextCursor: { type: [string, 'null'] }
+        algorithm: { type: string }
+        policyRevision: { type: integer }
+        evaluatedAt: { type: string, format: date-time }
+
+    EvidenceDetail:
+      type: object
+      required: [observation, source]
+      properties:
+        observation: { $ref: '#/components/schemas/Observation' }
+        source:
+          type: object
+          required: [id, name, type, status]
+          properties:
+            id: { $ref: '#/components/schemas/Id' }
+            name: { type: string }
+            type: { type: string }
+            status: { type: string }
 
     IngestReceipt:
       type: object
