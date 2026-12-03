@@ -85,6 +85,7 @@ Prefix `/api/v1`. Sesja użytkownika ustala organizację przez zweryfikowane cz�
 | GET /overview | Przegląd: kampanie według pilności, wygasające wyniki, źródła i zadania wymagające uwagi (PSCP-035) |
 | GET, PUT, PATCH /integrations/dependency-track; GET /integrations/dependency-track/projects | Połączenie z serwerem z listy dozwolonych, klucz tylko zaszyfrowany, projekty serwera (PSCP-040) |
 | GET, POST /integrations/dependency-track/mappings; POST /dependency-track-mappings/{id}/approve, /retire, /sync; GET /dependency-track-mappings/{id}/syncs | Przypisanie projektu do release z zatwierdzeniem, synchronizacja i jej historia (PSCP-040) |
+| POST /integration/products/{product}/releases; POST /integration/products/{product}/releases/{release}/sbom-imports | Manifest i SBOM z pipeline'u, poświadczeniem źródła z rodzajem `pipeline`; wdrożenie przez /ingest/events (PSCP-041) |
 | GET /jobs/{id}; POST /jobs/{id}/retry | Stan i ponowienie zadania |
 
 Kontrakt obowiązujący: [contracts/openapi/aftory-api.v1.yaml](../contracts/openapi/aftory-api.v1.yaml) (PSCP-004), wraz z JSON Schema zdarzeń i manifestów oraz zasadami wersjonowania w [contracts/README.md](../contracts/README.md). Ta tabela jest skrótem; w razie rozbieżności rozstrzyga kontrakt, a jego zmiana wymaga PR z testami kontraktowymi.
@@ -116,7 +117,7 @@ Przykład syntetyczny, nie dane klienta. ID źródła wynika z uwierzytelnienia;
 
 | Integracja | Kierunek i dane | Ograniczenie |
 |---|---|---|
-| Azure DevOps | Istniejący pipeline klienta lub lokalny emitter → API: release/build ID, manifest, SBOM, deployment event; runtime osobno | Nie traktować statusu deploymentu jako pomiaru runtime; preferowane krótkotrwałe poświadczenia lub ograniczony sekret pilota |
+| Azure DevOps | Istniejący pipeline klienta lub lokalny emitter → API: release/build ID, manifest, SBOM, deployment event; runtime osobno | Nie traktować statusu deploymentu jako pomiaru runtime; preferowane krótkotrwałe poświadczenia lub ograniczony sekret pilota. Kontrakt i emitter: [docs/38](38_CICD_CONTRACT.md) |
 | Dependency-Track | Worker → API dostawcy: kontrolowany import ustaleń i identyfikatorów projektów/SBOM | Mapowanie projektu do release ID zatwierdzane; nie wnioskować fixed z braku ustalenia; adres tylko z listy dozwolonych (SSRF). Sprawdzone na 4.14.1, [docs/37](37_DEPENDENCY_TRACK.md) |
 | CSV | Import ręczny klientów, instalacji, węzłów i referencji | Jawne mapowanie, preview, limit, bez automatycznego łączenia po nazwie |
 | Runtime .NET/Windows | Istniejący monitoring lub autoryzowany pomiar uruchamiany na żądanie → API | Nie instalować stałej usługi; pomiar musi powiązać uruchomiony proces i manifest; brak połączenia → nieznany stan |

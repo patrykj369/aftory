@@ -380,6 +380,9 @@
       "aftory.domain": {
         "type": "Project"
       },
+      "aftory.emitter": {
+        "type": "Project"
+      },
       "aftory.infrastructure": {
         "type": "Project",
         "dependencies": {

@@ -27,7 +27,6 @@ Status: proponowany backlog v0.7. Zadania niżej są otwarte; ukończone przenie
 
 | ID | P | Zadanie | Zależności | AC / wymagania |
 |---|---|---|---|---|
-| PSCP-040 | P0 | Adapter Dependency-Track i mapowanie projektu do release | 011,014,020 | FR-071; rzeczywisty sync w labie, T-INT-01 |
 | PSCP-041 | P0 | Referencyjny kontrakt zdarzeń CI/CD (Azure DevOps) i lokalny emitter | 002,010,011,021 | FR-072; manifest/SBOM/deployment jako odrębne wejścia; test lokalny; rzeczywisty zewnętrzny pipeline tylko po autoryzacji i bez nieuzgodnionych kosztów |
 | PSCP-042 | P0 | Pomiar runtime Windows/.NET bez stałego agenta | 002,020–023 | FR-073; realny pomiar procesu, hash i test braku restartu |
 | PSCP-043 | P0 | Status integracji, retry, kwarantanna, bezpieczny onboarding | 006,040–042 | FR-074; test awarii źródła, T-SEC-06/08 |

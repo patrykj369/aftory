@@ -11,6 +11,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Api\Aftory.Api.csproj" />
+    <ProjectReference Include="..\..\src\Emitter\Aftory.Emitter.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />

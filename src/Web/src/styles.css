@@ -1498,3 +1498,16 @@ tr[aria-selected='true'] {
 .dtrack-id {
   white-space: nowrap;
 }
+/* A command to copy: wraps instead of scrolling the page on a phone. */
+.command {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  background: var(--elevated);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 13px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}

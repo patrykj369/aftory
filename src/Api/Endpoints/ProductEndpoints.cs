@@ -39,7 +39,7 @@ internal static class ProductEndpoints
     private static readonly Role[] Writers = [Role.Administrator, Role.SecurityManager, Role.Operator];
 
     /// <summary>5000 artifacts with names and MVIDs stay well under this.</summary>
-    private const long ManifestSizeLimit = 2 * 1024 * 1024;
+    internal const long ManifestSizeLimit = 2 * 1024 * 1024;
 
     public static IEndpointRouteBuilder MapProductEndpoints(this IEndpointRouteBuilder app)
     {
@@ -190,7 +190,7 @@ internal static class ProductEndpoints
         new(v.Product.Id, v.Product.ExternalId, v.Product.Name, v.Product.Status == ProductStatus.Archived, v.Product.CreatedAt,
             v.Product.ArchivedAt, v.ReleaseCount, v.LatestReleaseAt);
 
-    private static ReleaseDto ToDto(Release r, bool withArtifacts) =>
+    internal static ReleaseDto ToDto(Release r, bool withArtifacts) =>
         new(r.Id, r.ProductId, r.ExternalId, r.VersionLabel, r.ManifestDigest, r.RegisteredAt, r.PublishedAt, r.IdentityNote, r.Artifacts.Count,
             withArtifacts ? r.Artifacts.OrderBy(a => a.Name, StringComparer.Ordinal).Select(a => new ArtifactDto(a.Name, a.Mvid, a.Algorithm, a.Digest)).ToList() : null);
 }
