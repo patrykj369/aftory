@@ -141,7 +141,7 @@ test('OpenAPI covers every route listed in docs/06 §3', async () => {
     'get /exposures', 'post /ingest/events', 'get /evidence/{evidenceId}', 'get /evaluations/{evaluationId}',
     'post /campaigns', 'get /campaigns/{campaignId}', 'post /campaigns/{campaignId}/plans', 'post /plans/{planId}/approve',
     'post /campaigns/{campaignId}/communications', 'post /campaigns/{campaignId}/exceptions', 'post /campaigns/{campaignId}/close',
-    'get /campaigns/{campaignId}/report', 'get /jobs/{jobId}', 'post /jobs/{jobId}/retry',
+    'post /campaigns/{campaignId}/reports', 'get /campaign-reports/{reportId}/export', 'get /overview', 'get /jobs/{jobId}', 'post /jobs/{jobId}/retry',
   ];
   const actual = Object.entries(api.paths).flatMap(([p, item]) => Object.keys(item).filter((m) => m !== 'parameters').map((m) => `${m} ${p}`));
   for (const route of expected) assert.ok(actual.includes(route), `missing ${route}`);

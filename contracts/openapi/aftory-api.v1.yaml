@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Aftory API
-  version: 1.0.0-draft.20
+  version: 1.0.0-draft.21
   summary: Versioned HTTP contract of the Aftory platform (PSCP-004).
   description: |
     Contract-first description of the MVP API (docs/06 §3). `x-aftory-status` says whether an
@@ -2191,17 +2191,38 @@ paths:
       tags: [Evidence]
       operationId: getEvaluation
       description: >-
-        Stored evaluations by id come with report snapshots (PSCP-035). Node and installation results are computed at read
-        time (PSCP-023/024) and carry their inputs, policy revision and time; every campaign closure and reopening keeps a
-        snapshot of the installation states in its status history (PSCP-034).
-      x-aftory-status: planned
+        The evaluation of one installation as stored in a campaign report (PSCP-035). Live node and installation results
+        are computed at read time (PSCP-023/024); a report keeps the copy that was taken out, so its id stays valid.
+      x-aftory-status: implemented
       x-aftory-task: PSCP-035
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
       responses:
         '200':
           description: Evaluation with reasons and inputs (FR-045)
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Evaluation' }
+        '404': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /overview:
+    get:
+      tags: [Campaigns]
+      operationId: getOverview
+      summary: >-
+        Start page: campaigns that need someone by urgency (at most 25 evaluated), results expiring within 7 days,
+        sources that are pending, suspended or silent for 24 h, and failing jobs. Computed on request. Any role.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-035
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Overview
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Overview' }
         default: { $ref: '#/components/responses/Problem' }
 
   /campaigns:
@@ -3045,26 +3066,109 @@ paths:
                         units: { type: array, items: { $ref: '#/components/schemas/ClosureUnit' } }
         default: { $ref: '#/components/responses/Problem' }
 
-  /campaigns/{campaignId}/report:
+  /campaigns/{campaignId}/reports:
     parameters:
       - $ref: '#/components/parameters/CampaignId'
     get:
       tags: [Campaigns]
-      operationId: getCampaignReport
-      x-aftory-status: planned
+      operationId: listCampaignReports
+      summary: Reports of the campaign, newest first (at most 100), without their content. Any role.
+      x-aftory-status: implemented
       x-aftory-task: PSCP-035
       parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Reports
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/CampaignReport' } }
+        '404': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Campaigns]
+      operationId: createCampaignReport
+      description: >-
+        Freezes what the live evaluation, scope, exceptions, communication and tasks show now (FR-065, T-CAM-02). The
+        document is stored as generated with its SHA-256; one stored evaluation per installation is kept. Operator,
+        Security Manager or administrator. Audited as campaign.report_created.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-035
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '201':
+          description: Report taken
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CampaignReport' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /campaign-reports/{reportId}:
+    parameters:
+      - name: reportId
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/Id' }
+    get:
+      tags: [Campaigns]
+      operationId: getCampaignReport
+      summary: One report without its content. Any role.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-035
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Report
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CampaignReport' }
+        '404': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /campaign-reports/{reportId}/export:
+    parameters:
+      - name: reportId
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/Id' }
+    get:
+      tags: [Campaigns]
+      operationId: exportCampaignReport
+      description: >-
+        One rendering of a stored report. JSON is the stored document byte for byte (its SHA-256 equals the report's);
+        CSV has one row per installation with formula-guarded cells; HTML is a printable page with every value escaped,
+        no script and a sandboxing CSP (T-SEC-05). The recipient reference of a communication and observation payloads are
+        never included (T-SEC-04). Bytes that no longer match their hash are refused with 500. Operator, Security Manager
+        or administrator; every export is audited as campaign.report_exported.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-035
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
         - name: format
           in: query
           required: true
           schema: { enum: [csv, json, html] }
       responses:
         '200':
-          description: Report snapshot with evaluation time and policy revision (FR-065)
+          description: Report rendering; X-Aftory-Report-Sha256 names the stored document.
+          headers:
+            X-Aftory-Report-Sha256:
+              schema: { type: string, pattern: '^[0-9a-f]{64}$' }
           content:
             text/csv: { schema: { type: string } }
             application/json: { schema: { type: object } }
             text/html: { schema: { type: string } }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
         default: { $ref: '#/components/responses/Problem' }
 
   /jobs/{jobId}:
@@ -4014,16 +4118,15 @@ components:
 
     Evaluation:
       type: object
-      required: [id, scope, state, reasons, inputs, policyRevision, evaluatedAt]
+      required: [id, scope, state, reasons, inputs, policyRevision, evaluatedAt, reportId, campaignId]
       properties:
         id: { $ref: '#/components/schemas/Id' }
         scope:
           type: object
-          required: [vulnerabilityId]
+          required: [vulnerabilityId, installationId]
           properties:
             vulnerabilityId: { type: string }
             installationId: { $ref: '#/components/schemas/Id' }
-            nodeId: { $ref: '#/components/schemas/Id' }
         state: { $ref: '#/components/schemas/SecurityState' }
         reasons:
           type: array
@@ -4033,16 +4136,91 @@ components:
             required: [code]
             properties:
               code: { type: string }
-              detail: { type: string }
         inputs:
           type: object
+          required: [evidenceIds, assessmentIds, releaseIds]
           properties:
             evidenceIds: { type: array, items: { $ref: '#/components/schemas/Id' } }
-            assessmentId: { $ref: '#/components/schemas/Id' }
-            releaseId: { $ref: '#/components/schemas/Id' }
+            assessmentIds: { type: array, items: { $ref: '#/components/schemas/Id' } }
+            releaseIds: { type: array, items: { $ref: '#/components/schemas/Id' } }
         policyRevision: { type: integer }
         evaluatedAt: { $ref: '../schemas/common.v1.schema.json#/$defs/timestamp' }
-        validUntil: { $ref: '../schemas/common.v1.schema.json#/$defs/timestamp' }
+        validUntil: { type: [string, 'null'], format: date-time }
+        reportId: { $ref: '#/components/schemas/Id' }
+        campaignId: { $ref: '#/components/schemas/Id' }
+
+    CampaignReport:
+      type: object
+      required: [id, campaignId, campaignStatus, scopeRevision, policyRevision, evaluatedAt, installations, sha256, createdAt]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        campaignId: { $ref: '#/components/schemas/Id' }
+        campaignStatus: { enum: [open, verified_closed, closed_with_exceptions, reopened] }
+        scopeRevision: { type: integer }
+        policyRevision: { type: integer }
+        evaluatedAt: { type: string, format: date-time }
+        installations: { type: integer, minimum: 0 }
+        sha256: { type: string, pattern: '^[0-9a-f]{64}$' }
+        createdAt: { type: string, format: date-time }
+        createdBy: { type: [string, 'null'], format: uuid }
+
+    Overview:
+      type: object
+      required: [campaigns, truncated, closedCampaigns, totals, expiring, sources, jobs, evaluatedAt]
+      properties:
+        campaigns:
+          type: array
+          items:
+            type: object
+            required: [id, title, status, productName, vulnerabilityId, installations, totals, blocking, newInstallations, reviewRequired, openTasks]
+            properties:
+              id: { $ref: '#/components/schemas/Id' }
+              title: { type: string }
+              status: { enum: [open, verified_closed, closed_with_exceptions, reopened] }
+              productName: { type: string }
+              vulnerabilityId: { type: string }
+              installations: { type: integer }
+              totals: { type: object, additionalProperties: { type: integer } }
+              blocking: { type: integer }
+              newInstallations: { type: integer }
+              reviewRequired: { type: boolean, description: Closed, but the closure no longer holds. }
+              openTasks: { type: integer }
+              dueAt: { type: [string, 'null'], format: date-time }
+              nextExpiry: { type: [string, 'null'], format: date-time }
+        truncated: { type: boolean }
+        closedCampaigns: { type: integer }
+        totals: { type: object, additionalProperties: { type: integer } }
+        expiring:
+          type: array
+          items:
+            type: object
+            required: [campaignId, vulnerabilityId, installationId, installationExternalId, customerName, state, validUntil]
+            properties:
+              campaignId: { $ref: '#/components/schemas/Id' }
+              vulnerabilityId: { type: string }
+              installationId: { $ref: '#/components/schemas/Id' }
+              installationExternalId: { type: string }
+              customerName: { type: string }
+              state: { enum: [fixed, not_affected] }
+              validUntil: { type: string, format: date-time }
+        sources:
+          type: array
+          items:
+            type: object
+            required: [id, name, status, issue]
+            properties:
+              id: { $ref: '#/components/schemas/Id' }
+              name: { type: string }
+              status: { enum: [pending, active, suspended, revoked] }
+              issue: { enum: [not_activated, suspended, never_seen, silent] }
+              lastSeenAt: { type: [string, 'null'], format: date-time }
+        jobs:
+          type: object
+          required: [failing, deadLettered]
+          properties:
+            failing: { type: integer }
+            deadLettered: { type: integer }
+        evaluatedAt: { type: string, format: date-time }
 
     ExposurePage:
       type: object

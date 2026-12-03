@@ -73,6 +73,8 @@ public sealed class AftoryDbContext(DbContextOptions<AftoryDbContext> options, I
     public DbSet<Domain.Campaigns.CampaignCommunication> CampaignCommunications => Set<Domain.Campaigns.CampaignCommunication>();
     public DbSet<Domain.Campaigns.CampaignWaiver> CampaignExceptions => Set<Domain.Campaigns.CampaignWaiver>();
     public DbSet<Domain.Campaigns.CampaignStatusEvent> CampaignStatusEvents => Set<Domain.Campaigns.CampaignStatusEvent>();
+    public DbSet<Domain.Campaigns.CampaignReport> CampaignReports => Set<Domain.Campaigns.CampaignReport>();
+    public DbSet<Domain.Campaigns.ReportEvaluation> ReportEvaluations => Set<Domain.Campaigns.ReportEvaluation>();
     public DbSet<Domain.Planning.CatalogAction> CatalogActions => Set<Domain.Planning.CatalogAction>();
     public DbSet<Domain.Planning.CatalogActionRevision> CatalogActionRevisions => Set<Domain.Planning.CatalogActionRevision>();
     public DbSet<Domain.Planning.PlanningConstraint> PlanningConstraints => Set<Domain.Planning.PlanningConstraint>();

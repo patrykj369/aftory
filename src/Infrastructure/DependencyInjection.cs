@@ -68,6 +68,8 @@ public static class DependencyInjection
         services.AddScoped<Evidence.Exposure>();
         services.AddScoped<Campaigns.CampaignService>();
         services.AddScoped<Campaigns.CampaignClosure>();
+        services.AddScoped<Campaigns.CampaignReports>();
+        services.AddScoped<Campaigns.Overview>();
         services.AddSingleton<Campaigns.CampaignReviewSweep>();
         foreach (var type in new[] { "node.evaluated", "assessment.approved", "assessment.review_required", "installation.scope_changed", "policy.changed",
             "source.trust_changed", "campaign.exception_revoked" })

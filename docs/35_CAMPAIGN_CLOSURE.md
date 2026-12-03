@@ -76,6 +76,6 @@ Zgodnie z decyzją z 2026-12-02 (docs/24) nie ma zasady czterech oczu: Security 
 
 ## Ograniczenia
 
-- Zapisane oceny po identyfikatorze (`GET /evaluations/{id}`) przechodzą do PSCP-035 razem z migawkami raportu. Stan instalacji w chwili zamknięcia jest w historii statusu.
+- Zapisane oceny po identyfikatorze (`GET /evaluations/{id}`) przyszły z raportami w PSCP-035 ([docs/36](36_CAMPAIGN_REPORTS.md)). Stan instalacji w chwili zamknięcia jest w historii statusu.
 - Przegląd po zdarzeniu bez wskazanego produktu (polityka, zaufanie do źródła) sprawdza wszystkie zamknięte kampanie organizacji. Przy dużej liczbie kampanii może to wymagać kolejki.
 - Ekran nie pozwala zmienić terminu wyjątku. Zmiana to cofnięcie i nowy wyjątek.

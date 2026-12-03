@@ -394,6 +394,128 @@ public class CampaignTests(PostgresApiFactory factory) : IClassFixture<PostgresA
         }
     }
 
+    private sealed record ReportDto(Guid Id, Guid CampaignId, string CampaignStatus, int ScopeRevision, int PolicyRevision, int Installations, string Sha256);
+    private sealed record ReportList(ReportDto[] Items);
+    private sealed record EvaluationScope(string VulnerabilityId, Guid InstallationId);
+    private sealed record EvaluationReason(string Code);
+    private sealed record EvaluationDto(Guid Id, EvaluationScope Scope, string State, EvaluationReason[] Reasons, int PolicyRevision, Guid ReportId,
+        Guid CampaignId);
+    private sealed record OverviewCampaign(Guid Id, string Status, int Installations, Dictionary<string, int> Totals, int Blocking, int NewInstallations,
+        bool ReviewRequired);
+    private sealed record OverviewDto(OverviewCampaign[] Campaigns, Dictionary<string, int> Totals);
+
+    [Fact]
+    public async Task T_CAM_02_a_report_is_a_frozen_snapshot_with_its_hash_and_takes_nothing_unsafe_out()
+    {
+        var lab = await LabAsync();
+        // A customer name written to break a spreadsheet and a page (T-SEC-05).
+        const string evil = "=HYPERLINK(\"http://x.invalid\")<script>alert(1)</script>";
+        var customer = await Expect<Created>(await lab.Admin.PostAsJsonAsync(U("/api/v1/customers"), new { externalId = "cust-evil", name = evil }),
+            HttpStatusCode.Created);
+        var hostile = (await Expect<Created>(await lab.Admin.PostAsJsonAsync(U("/api/v1/installations"),
+            new { externalId = "lab-evil", customerId = customer.Id, productId = lab.Product, environment = "production" }), HttpStatusCode.Created)).Id;
+        var campaign = (await Expect<Detail>(await CreateAsync(lab.Admin, lab, new { installationIds = new[] { lab.Installations[0], hostile } }),
+            HttpStatusCode.Created)).Campaign.Id;
+        await Expect<Communication>(await lab.Admin.PostAsJsonAsync(U($"/api/v1/campaigns/{campaign}/communications"),
+            new { installationId = hostile, channel = "email", recipientRef = "crm:contact-42", occurredAt = In(-TimeSpan.FromHours(1)), outcome = "<b>Call</b> back" }),
+            HttpStatusCode.Created);
+
+        // Taking a report out is limited; seeing that reports exist is not.
+        Assert.Equal(HttpStatusCode.Forbidden, (await lab.Viewer.PostAsync(U($"/api/v1/campaigns/{campaign}/reports"), null)).StatusCode);
+        var report = await Expect<ReportDto>(await lab.Admin.PostAsync(U($"/api/v1/campaigns/{campaign}/reports"), null), HttpStatusCode.Created);
+        Assert.Equal((2, "open", 1), (report.Installations, report.CampaignStatus, report.ScopeRevision));
+        Assert.Matches("^[0-9a-f]{64}$", report.Sha256);
+        Assert.Equal(report.Id, Assert.Single((await Expect<ReportList>(await lab.Viewer.GetAsync(U($"/api/v1/campaigns/{campaign}/reports")))).Items).Id);
+        Assert.Equal(HttpStatusCode.Forbidden, (await lab.Viewer.GetAsync(U($"/api/v1/campaign-reports/{report.Id}/export?format=json"))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await lab.Admin.GetAsync(U($"/api/v1/campaign-reports/{report.Id}/export?format=xml"))).StatusCode);
+
+        var json = await lab.Admin.GetAsync(U($"/api/v1/campaign-reports/{report.Id}/export?format=json"));
+        Assert.Equal(HttpStatusCode.OK, json.StatusCode);
+        var bytes = await json.Content.ReadAsByteArrayAsync();
+        Assert.Equal(report.Sha256, Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(bytes)));
+        Assert.Equal(report.Sha256, json.Headers.GetValues("X-Aftory-Report-Sha256").Single());
+        var text = Encoding.UTF8.GetString(bytes);
+        var document = JsonNode.Parse(text)!;
+        Assert.Contains("not a statement that any installation is secure in general", document["statement"]!.GetValue<string>(), StringComparison.Ordinal);
+        Assert.Equal(report.PolicyRevision, document["basis"]!["policyRevision"]!.GetValue<int>());
+        Assert.Equal(2, document["totals"]!["partial"]!.GetValue<int>());
+        Assert.Equal(2, document["uncertainty"]!["unresolved"]!.GetValue<int>());
+        Assert.Equal("lab-a-test", document["newInstallations"]![0]!["externalId"]!.GetValue<string>());
+        // Who was contacted may name a person: the reference stays in the platform (T-SEC-04).
+        Assert.DoesNotContain("crm:contact-42", text, StringComparison.Ordinal);
+        Assert.Equal("<b>Call</b> back", document["communications"]![0]!["outcome"]!.GetValue<string>());
+
+        // A stored evaluation can be looked up by id.
+        var evaluationId = document["installations"]![0]!["evaluationId"]!.GetValue<Guid>();
+        var evaluation = await Expect<EvaluationDto>(await lab.Viewer.GetAsync(U($"/api/v1/evaluations/{evaluationId}")));
+        Assert.Equal((Ghsa, "partial", report.Id, campaign), (evaluation.Scope.VulnerabilityId, evaluation.State, evaluation.ReportId, evaluation.CampaignId));
+        Assert.Single(evaluation.Reasons);
+        Assert.Equal(HttpStatusCode.NotFound, (await lab.Viewer.GetAsync(U($"/api/v1/evaluations/{Guid.NewGuid()}"))).StatusCode);
+
+        var csv = await lab.Admin.GetAsync(U($"/api/v1/campaign-reports/{report.Id}/export?format=csv"));
+        Assert.Equal("text/csv", csv.Content.Headers.ContentType!.MediaType);
+        var lines = (await csv.Content.ReadAsStringAsync()).Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
+        Assert.Equal(string.Join(',', CampaignReports.CsvColumns), lines[0]);
+        Assert.Equal(3, lines.Length);
+        Assert.Contains("\"'=HYPERLINK(\"\"http://x.invalid\"\")<script>alert(1)</script>\"", lines.Single(l => l.Contains("lab-evil", StringComparison.Ordinal)),
+            StringComparison.Ordinal);
+
+        var html = await lab.Admin.GetAsync(U($"/api/v1/campaign-reports/{report.Id}/export?format=html"));
+        var page = await html.Content.ReadAsStringAsync();
+        Assert.Equal("text/html", html.Content.Headers.ContentType!.MediaType);
+        Assert.DoesNotContain("<script", page, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("<b>", page, StringComparison.Ordinal);
+        Assert.Contains("&lt;script&gt;", page, StringComparison.Ordinal);
+        Assert.Contains("sandbox", html.Headers.GetValues("Content-Security-Policy").Single(), StringComparison.Ordinal);
+        Assert.Contains(report.Sha256, page, StringComparison.Ordinal);
+
+        // A later installation changes the live campaign and the overview, not the report already taken.
+        await InstallationAsync(lab, "lab-a-late");
+        Assert.Equal(bytes, await (await lab.Admin.GetAsync(U($"/api/v1/campaign-reports/{report.Id}/export?format=json"))).Content.ReadAsByteArrayAsync());
+        var second = await Expect<ReportDto>(await lab.Admin.PostAsync(U($"/api/v1/campaigns/{campaign}/reports"), null), HttpStatusCode.Created);
+        Assert.NotEqual(report.Sha256, second.Sha256);
+        var overview = await Expect<OverviewDto>(await lab.Viewer.GetAsync(U("/api/v1/overview")));
+        var row = Assert.Single(overview.Campaigns);
+        Assert.Equal((campaign, 2, 2, 2, false), (row.Id, row.Installations, row.NewInstallations, row.Blocking, row.ReviewRequired));
+        Assert.Equal(2, overview.Totals["partial"]);
+
+        await using var connection = new NpgsqlConnection(factory.ConnectionString);
+        await connection.OpenAsync();
+        async Task<long> CountAsync(string sql)
+        {
+            await using var command = new NpgsqlCommand(sql, connection);
+            command.Parameters.AddWithValue("t", lab.Tenant);
+            return (long)(await command.ExecuteScalarAsync())!;
+        }
+
+        Assert.Equal(4, await CountAsync("SELECT count(*) FROM aftory.audit_events WHERE tenant_id = @t AND action = 'campaign.report_exported'"));
+        Assert.Equal(2, await CountAsync("SELECT count(*) FROM aftory.audit_events WHERE tenant_id = @t AND action = 'campaign.report_created'"));
+        foreach (var sql in new[]
+        {
+            "UPDATE aftory.campaign_reports SET content = '{}'",
+            "DELETE FROM aftory.campaign_reports",
+            "TRUNCATE aftory.campaign_reports CASCADE",
+            "UPDATE aftory.report_evaluations SET state = 'fixed'",
+        })
+        {
+            await using var command = new NpgsqlCommand(sql, connection);
+            await Assert.ThrowsAsync<PostgresException>(() => command.ExecuteNonQueryAsync());
+        }
+
+        // Bytes changed behind the platform's back are never handed out.
+        await using (var tamper = new NpgsqlCommand(
+            "ALTER TABLE aftory.campaign_reports DISABLE TRIGGER campaign_reports_immutable; " +
+            "UPDATE aftory.campaign_reports SET content = replace(content, 'partial', 'fixed') WHERE id = @id; " +
+            "ALTER TABLE aftory.campaign_reports ENABLE TRIGGER campaign_reports_immutable;", connection))
+        {
+            tamper.Parameters.AddWithValue("id", report.Id);
+            await tamper.ExecuteNonQueryAsync();
+        }
+
+        Assert.Equal(HttpStatusCode.InternalServerError, (await lab.Admin.GetAsync(U($"/api/v1/campaign-reports/{report.Id}/export?format=csv"))).StatusCode);
+        Assert.Equal(1, await CountAsync("SELECT count(*) FROM aftory.audit_events WHERE tenant_id = @t AND action = 'campaign.report_exported' AND outcome = 'failed'"));
+    }
+
     private async Task DrainAsync()
     {
         var runner = factory.Services.GetRequiredService<JobRunner>();

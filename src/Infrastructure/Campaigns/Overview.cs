@@ -1,0 +1,106 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+
+using Aftory.Domain.Campaigns;
+using Aftory.Domain.Evidence;
+using Aftory.Domain.Platform;
+using Aftory.Domain.Time;
+using Aftory.Infrastructure.Evidence;
+using Aftory.Infrastructure.Persistence;
+using Aftory.Infrastructure.Persistence.Configurations;
+using Microsoft.EntityFrameworkCore;
+
+namespace Aftory.Infrastructure.Campaigns;
+
+public sealed record OverviewCampaign(Guid Id, string Title, string Status, string ProductName, string VulnerabilityId, int Installations,
+    IReadOnlyDictionary<string, int> Totals, int Blocking, int NewInstallations, bool ReviewRequired, int OpenTasks, DateTimeOffset? DueAt,
+    DateTimeOffset? NextExpiry);
+
+public sealed record ExpiringResult(Guid CampaignId, string VulnerabilityId, Guid InstallationId, string InstallationExternalId, string CustomerName,
+    string State, DateTimeOffset ValidUntil);
+
+public sealed record SourceAttention(Guid Id, string Name, string Status, string Issue, DateTimeOffset? LastSeenAt);
+
+public sealed record OverviewResult(IReadOnlyList<OverviewCampaign> Campaigns, bool Truncated, int ClosedCampaigns,
+    IReadOnlyDictionary<string, int> Totals, IReadOnlyList<ExpiringResult> Expiring, IReadOnlyList<SourceAttention> Sources, int FailingJobs,
+    int DeadLetteredJobs, DateTimeOffset EvaluatedAt);
+
+/// <summary>
+/// The start page (docs/04, docs/36): campaigns that need someone, ordered by urgency, with their live state counts,
+/// results about to expire, sources that are silent or stopped, and failing jobs. Every number is computed now from
+/// the evidence engine, like the campaign screen, never from a cached summary.
+/// </summary>
+public sealed class Overview(AftoryDbContext db, CampaignClosure closure, IClock clock)
+{
+    /// <summary>At most this many campaigns are evaluated for one overview; each one evaluates its whole scope.</summary>
+    public const int MaxCampaigns = 25;
+
+    public static readonly TimeSpan ExpiryHorizon = TimeSpan.FromDays(7);
+
+    public static readonly TimeSpan SilentAfter = TimeSpan.FromHours(24);
+
+    public async Task<OverviewResult> GetAsync(CancellationToken ct)
+    {
+        var now = clock.UtcNow;
+        var all = await db.Campaigns.AsNoTracking().OrderByDescending(c => c.UpdatedAt).ThenByDescending(c => c.Id)
+            .Select(c => new { c.Id, c.Status }).ToListAsync(ct);
+        // Active campaigns first; closed ones are checked too, because a closed campaign whose closure lapsed needs someone.
+        var candidates = all.Where(c => !CampaignClosure.IsClosed(c.Status)).Concat(all.Where(c => CampaignClosure.IsClosed(c.Status))).ToList();
+        var openTasks = await db.CampaignTasks.AsNoTracking()
+            .Where(t => t.Status == CampaignTaskStatus.Open || t.Status == CampaignTaskStatus.InProgress)
+            .GroupBy(t => t.CampaignId).Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(g => g.Key, g => g.Count, ct);
+
+        var rows = new List<OverviewCampaign>();
+        var expiring = new List<ExpiringResult>();
+        var totals = new Dictionary<string, int>();
+        foreach (var candidate in candidates.Take(MaxCampaigns))
+        {
+            if (await closure.CheckAsync(candidate.Id, ct) is not { } found)
+            {
+                continue;
+            }
+
+            var (view, check, _) = found;
+
+            var closed = CampaignClosure.IsClosed(view.Campaign.Status);
+            var review = closed && (!check.Holds || (view.Campaign.Status == CampaignStatus.VerifiedClosed && check.Result != CampaignStatus.VerifiedClosed));
+            if (closed && !review)
+            {
+                continue;
+            }
+
+            var counts = ImpactView.Totals(view.Exposure);
+            foreach (var (state, n) in counts)
+            {
+                totals[state] = totals.GetValueOrDefault(state) + n;
+            }
+
+            var soon = view.Exposure.Where(e => e.Result.State is InstallationState.Fixed or InstallationState.NotAffected
+                && e.Result.ValidUntil is { } v && v > now && v <= now + ExpiryHorizon).ToList();
+            expiring.AddRange(soon.Select(e => new ExpiringResult(view.Campaign.Id, view.VulnerabilityIdentifier, e.Installation.Installation.Id,
+                e.Installation.Installation.ExternalId, e.Installation.CustomerName, SnakeEnumPublic.ToWire(e.Result.State), e.Result.ValidUntil!.Value)));
+            rows.Add(new OverviewCampaign(view.Campaign.Id, view.Campaign.Title, SnakeEnumPublic.ToWire(view.Campaign.Status), view.ProductName,
+                view.VulnerabilityIdentifier, view.Exposure.Count, counts, check.Units.Count(u => u.Verdict == ClosureVerdicts.Blocking),
+                view.NewInstallations.Count, review, openTasks.GetValueOrDefault(view.Campaign.Id), view.Campaign.DueAt,
+                soon.Count > 0 ? soon.Min(e => e.Result.ValidUntil) : null));
+        }
+
+        var ordered = rows.OrderByDescending(r => r.ReviewRequired).ThenByDescending(r => r.Status == "reopened")
+            .ThenByDescending(r => r.Totals.GetValueOrDefault("affected")).ThenBy(r => r.DueAt ?? DateTimeOffset.MaxValue).ThenBy(r => r.Title, StringComparer.Ordinal)
+            .ToList();
+
+        var silentBefore = now - SilentAfter;
+        var sources = await db.Sources.AsNoTracking()
+            .Where(s => s.Status == SourceStatus.Pending || s.Status == SourceStatus.Suspended
+                || (s.Status == SourceStatus.Active && (s.LastSeenAt == null || s.LastSeenAt < silentBefore)))
+            .OrderBy(s => s.Name).Take(50).ToListAsync(ct);
+        var jobs = await db.Jobs.AsNoTracking().Where(j => j.State == JobState.Failed || j.State == JobState.DeadLettered)
+            .GroupBy(j => j.State).Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(g => g.Key, g => g.Count, ct);
+
+        return new OverviewResult(ordered, candidates.Count > MaxCampaigns, all.Count(c => CampaignClosure.IsClosed(c.Status)), totals,
+            [.. expiring.OrderBy(e => e.ValidUntil).Take(20)],
+            [.. sources.Select(s => new SourceAttention(s.Id, s.Name, SnakeEnumPublic.ToWire(s.Status),
+                s.Status switch { SourceStatus.Pending => "not_activated", SourceStatus.Suspended => "suspended", _ => s.LastSeenAt is null ? "never_seen" : "silent" },
+                s.LastSeenAt))],
+            jobs.GetValueOrDefault(JobState.Failed), jobs.GetValueOrDefault(JobState.DeadLettered), now);
+    }
+}

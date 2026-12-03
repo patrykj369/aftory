@@ -18,7 +18,7 @@ Status: zaimplementowane w PSCP-025, do akceptacji w PR. Spełnia FR-034 (lista 
 
 `GET /api/v1/evidence/{id}` zwraca jedną obserwację z walidacją, rozpoznaniem wydania (z powodami i algorytmem), rewizją zaufania źródła i polityki oraz nazwą, typem i stanem źródła. Każdy identyfikator wejścia z wyniku węzła, instalacji lub listy wpływu prowadzi tutaj. Dostęp mają wszystkie role tenanta (wyjaśnialność dla każdego, kto widzi wynik); pełna lista zdarzeń źródła pozostaje dla administratora i Security Managera. Ładunek zdarzenia nie jest zwracany.
 
-`GET /evaluations/{id}` zostaje zaplanowane na PSCP-035 (migawki raportu; stan w chwili zamknięcia kampanii jest w jej historii statusu, docs/35): do tego czasu wyniki nie są zapisywane, a każdy wynik sam niesie wejścia, rewizję polityki i czas.
+`GET /evaluations/{id}` zwraca od PSCP-035 ocenę instalacji zapisaną w raporcie kampanii ([docs/36](36_CAMPAIGN_REPORTS.md)). Wyniki bieżące nie są zapisywane: każdy sam niesie wejścia, rewizję polityki i czas.
 
 ## Interfejs
 

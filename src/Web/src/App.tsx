@@ -51,7 +51,7 @@ export function App() {
   const evidenceId = /^\/evidence\/([0-9a-f-]{36})$/i.exec(path)?.[1];
   const campaignId = /^\/campaigns\/([0-9a-f-]{36})$/i.exec(path)?.[1];
   const canSeeSources = hasAnyRole(tenant, 'administrator', 'security-manager');
-  let page = <Overview />;
+  let page = <Overview key={tenant?.tenantId ?? 'none'} tenant={tenant} />;
   if (!tenant) page = <NoOrganisation />;
   else if (path === '/products') page = <Products key={tenant.tenantId} tenant={tenant} />;
   else if (productId) page = <ProductDetail key={`${tenant.tenantId}:${productId}`} tenant={tenant} productId={productId} />;
