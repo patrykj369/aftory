@@ -6,6 +6,7 @@ using Aftory.Infrastructure.Identity;
 using Aftory.Infrastructure.Persistence;
 using Aftory.Infrastructure.Platform;
 using Aftory.Infrastructure.Time;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -32,6 +33,12 @@ public static class DependencyInjection
 
         services.AddDbContext<AftoryDbContext>(options => options.UseNpgsql(connectionString, npgsql =>
             npgsql.MigrationsHistoryTable("__ef_migrations_history", AftoryDbContext.Schema)));
+
+        // Data-protection keys live in PostgreSQL so the API (session cookies, stored integration keys) and the worker
+        // (which decrypts those keys to synchronise) share them. For a pilot, keys must also be encrypted at rest (docs/16 §7).
+        services.AddDataProtection()
+            .SetApplicationName("aftory")
+            .PersistKeysToDbContext<AftoryDbContext>();
 
         services.AddScoped<TenantScope>();
         services.AddScoped<ITenantScope>(sp => sp.GetRequiredService<TenantScope>());
@@ -69,6 +76,12 @@ public static class DependencyInjection
         services.AddScoped<Campaigns.CampaignService>();
         services.AddScoped<Campaigns.CampaignClosure>();
         services.AddScoped<Campaigns.CampaignReports>();
+        services.AddSingleton(configuration.GetSection("DependencyTrack").Get<Integrations.DependencyTrackOptions>() ?? new Integrations.DependencyTrackOptions());
+        services.AddSingleton<Integrations.DependencyTrackTransport>();
+        services.AddSingleton<Integrations.DependencyTrackClient>();
+        services.AddScoped<Integrations.DependencyTrackService>();
+        services.AddScoped<IJobHandler, Integrations.DependencyTrackSyncHandler>();
+        services.AddSingleton<Integrations.DependencyTrackScheduler>();
         services.AddScoped<Campaigns.Overview>();
         services.AddSingleton<Campaigns.CampaignReviewSweep>();
         foreach (var type in new[] { "node.evaluated", "assessment.approved", "assessment.review_required", "installation.scope_changed", "policy.changed",

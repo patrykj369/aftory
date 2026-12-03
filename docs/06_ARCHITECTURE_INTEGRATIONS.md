@@ -83,6 +83,8 @@ Prefix `/api/v1`. Sesja użytkownika ustala organizację przez zweryfikowane cz�
 | POST /campaigns/{id}/close; POST /campaigns/{id}/reopen; GET /campaigns/{id}/status-history | Zamknięcie po sprawdzeniu dowodów (422 z blokującymi), ręczne i automatyczne ponowne otwarcie, historia z migawką (PSCP-034) |
 | GET, POST /campaigns/{id}/reports; GET /campaign-reports/{id}; GET /campaign-reports/{id}/export?format=csv | Raport kampanii jako migawka z SHA-256, eksport CSV/JSON/HTML z audytem (PSCP-035) |
 | GET /overview | Przegląd: kampanie według pilności, wygasające wyniki, źródła i zadania wymagające uwagi (PSCP-035) |
+| GET, PUT, PATCH /integrations/dependency-track; GET /integrations/dependency-track/projects | Połączenie z serwerem z listy dozwolonych, klucz tylko zaszyfrowany, projekty serwera (PSCP-040) |
+| GET, POST /integrations/dependency-track/mappings; POST /dependency-track-mappings/{id}/approve, /retire, /sync; GET /dependency-track-mappings/{id}/syncs | Przypisanie projektu do release z zatwierdzeniem, synchronizacja i jej historia (PSCP-040) |
 | GET /jobs/{id}; POST /jobs/{id}/retry | Stan i ponowienie zadania |
 
 Kontrakt obowiązujący: [contracts/openapi/aftory-api.v1.yaml](../contracts/openapi/aftory-api.v1.yaml) (PSCP-004), wraz z JSON Schema zdarzeń i manifestów oraz zasadami wersjonowania w [contracts/README.md](../contracts/README.md). Ta tabela jest skrótem; w razie rozbieżności rozstrzyga kontrakt, a jego zmiana wymaga PR z testami kontraktowymi.
@@ -115,7 +117,7 @@ Przykład syntetyczny, nie dane klienta. ID źródła wynika z uwierzytelnienia;
 | Integracja | Kierunek i dane | Ograniczenie |
 |---|---|---|
 | Azure DevOps | Istniejący pipeline klienta lub lokalny emitter → API: release/build ID, manifest, SBOM, deployment event; runtime osobno | Nie traktować statusu deploymentu jako pomiaru runtime; preferowane krótkotrwałe poświadczenia lub ograniczony sekret pilota |
-| Dependency-Track | Worker → API dostawcy: kontrolowany import ustaleń i identyfikatorów projektów/SBOM | Mapowanie projektu do release ID zatwierdzane; nie wnioskować fixed z braku ustalenia; wersja API do sprawdzenia w spike |
+| Dependency-Track | Worker → API dostawcy: kontrolowany import ustaleń i identyfikatorów projektów/SBOM | Mapowanie projektu do release ID zatwierdzane; nie wnioskować fixed z braku ustalenia; adres tylko z listy dozwolonych (SSRF). Sprawdzone na 4.14.1, [docs/37](37_DEPENDENCY_TRACK.md) |
 | CSV | Import ręczny klientów, instalacji, węzłów i referencji | Jawne mapowanie, preview, limit, bez automatycznego łączenia po nazwie |
 | Runtime .NET/Windows | Istniejący monitoring lub autoryzowany pomiar uruchamiany na żądanie → API | Nie instalować stałej usługi; pomiar musi powiązać uruchomiony proces i manifest; brak połączenia → nieznany stan |
 | Offline | Import raportu do kolejki review | Niezweryfikowany plik nie jest silnym dowodem; podpisy i rejestracja kluczy P1 |

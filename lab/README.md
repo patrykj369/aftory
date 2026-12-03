@@ -20,6 +20,20 @@ Kroki osobno: `build`, `up`, `observe`, `swap`, `down`. Wymagania jak dla platfo
 | observe | czyta manifest runtime każdego węzła, zapisuje zdarzenie w kształcie z docs/06 §4, rozpoznaje wydanie | `events/`, `recognition.md` |
 | swap | podmienia `LabApp.dll` na a1 bez restartu, obserwuje, restartuje, obserwuje | `swap/` |
 
+## Dependency-Track (PSCP-040)
+
+```bash
+lab/lab.sh build          # także SBOM CycloneDX 1.6 (fixtures/sbom/*.cdx16.json): Dependency-Track 4.x nie przyjmuje 1.7
+lab/dtrack.sh up          # dependencytrack/apiserver:4.14.1 na 127.0.0.1:8091, około 3 GB RAM
+lab/dtrack.sh setup       # hasło administratora, zespół tylko do odczytu z kluczem, mirror OSV NuGet, trzy projekty
+lab/dtrack.sh findings    # nagrywa odpowiedzi API do fixtures/dtrack/
+source lab/out/dtrack.env && AFTORY_LAB_DTRACK_URL=$DTRACK_URL AFTORY_LAB_DTRACK_KEY=$DTRACK_API_KEY \
+  dotnet test tests/IntegrationTests --filter DependencyTrackTests
+lab/dtrack.sh down
+```
+
+Sekrety są generowane i trafiają tylko do `lab/out/dtrack.env` (poza gitem). Za proxy z inspekcją TLS: `DTRACK_EXTRA_CA=/ścieżka/ca.pem lab/dtrack.sh up`. Przebieg 2026-12-03: b101 i b103 po jednym znalezisku GHSA-5crp-9r3c-p9vr (High, Newtonsoft.Json 12.0.3), b102 bez znalezisk, zgodnie z EXPECTED.md. Decyzje: [docs/37](../docs/37_DEPENDENCY_TRACK.md).
+
 ## Elementy
 
 - **LabApp**: syntetyczna aplikacja ASP.NET Core, zależna od Newtonsoft.Json. Trzy warianty: b101 (1.4.0, Newtonsoft 12.0.3), b102 (1.4.1, 13.0.4), b103 (1.4.1 z innym kodem i z powrotem 12.0.3). Endpoint `/.well-known/aftory/runtime-manifest` (tylko gdy `LAB_RUNTIME_MANIFEST=true`) zwraca listę zestawów załadowanych w procesie.
@@ -56,5 +70,5 @@ SCA: GHSA-5crp-9r3c-p9vr (High) w b101 i b103, brak w b102. SBOM wskazuje Newton
 
 - Kontenery Linux zamiast Windows/IIS. FR-073 (pomiar na Windows/IIS, bez stałego agenta) sprawdza PSCP-042.
 - Manifest wystawia sama aplikacja, bez uwierzytelnienia; to prototyp metody, którą w produkcie realizuje opcjonalny Collector SDK albo autoryzowany pomiar operatora. Zaufanie do źródła: PSCP-020/021.
-- SCA z `dotnet list package --vulnerable` (GitHub Advisory Database przez NuGet). Rzeczywisty sync z Dependency-Track: PSCP-040. Lokalny emitter zdarzeń CI/CD: PSCP-041.
+- SCA z `dotnet list package --vulnerable` (GitHub Advisory Database przez NuGet). Rzeczywisty sync z Dependency-Track: niżej. Lokalny emitter zdarzeń CI/CD: PSCP-041.
 - Pomiar obejmuje 5 węzłów; rozszerzenie do 20 syntetycznych instalacji dla reprodukcji PoC (docs/08 §2) zostanie zrobione przy fixtures rejestru instalacji (PSCP-012/013).

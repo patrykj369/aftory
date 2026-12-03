@@ -22,7 +22,6 @@ Status: proponowany backlog v0.7. Zadania niżej są otwarte; ukończone przenie
 
 | ID | P | Zadanie | Zależności | AC / wymagania |
 |---|---|---|---|---|
-| PSCP-035 | P0 | Raport CSV/JSON/HTML i overview | 025,033,034 | FR-065; T-CAM-02/T-SEC-04/05; ślad dowodowy |
 
 ## M4 — rzeczywiste integracje
 

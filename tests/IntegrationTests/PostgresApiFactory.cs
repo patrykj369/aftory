@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
 using Aftory.Api.Auth;
+using Aftory.Infrastructure.Integrations;
 using Aftory.Infrastructure.Persistence;
 using Aftory.Infrastructure.Platform;
 using Microsoft.AspNetCore.Authentication;
@@ -89,9 +90,16 @@ public sealed class PostgresApiFactory : WebApplicationFactory<Program>, IAsyncL
         builder.UseSetting("Outbox:BaseDelay", "00:00:00.001");
         builder.UseSetting("Outbox:MaxDelay", "00:00:00.005");
         builder.UseSetting("Outbox:MaxAttempts", "2");
+        // The only Dependency-Track server the tests may reach: the recorded lab answers (FakeDependencyTrack).
+        builder.UseSetting("DependencyTrack:AllowedBaseUrls:0", FakeDependencyTrack.BaseUrl);
+        if (FakeDependencyTrack.LiveBaseUrl is { } live)
+        {
+            builder.UseSetting("DependencyTrack:AllowedBaseUrls:1", live);
+        }
         builder.ConfigureServices(services =>
         {
             services.AddSingleton<IStartupFilter, TestSignInStartupFilter>();
+            services.AddSingleton(new DependencyTrackTransport(FakeDependencyTrack.Instance));
             services.AddScoped<IJobHandler, TestHandlers.Succeed>();
             services.AddScoped<IJobHandler, TestHandlers.Fail>();
             services.AddScoped<IJobHandler, TestHandlers.Flaky>();

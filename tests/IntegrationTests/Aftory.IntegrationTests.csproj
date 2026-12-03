@@ -26,6 +26,7 @@
     <None Include="..\..\lab\fixtures\swap\1-no-restart\*.json" LinkBase="fixtures/lab-swap-1" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\lab\fixtures\swap\2-after-restart\*.json" LinkBase="fixtures/lab-swap-2" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\lab\fixtures\sbom\*.json" LinkBase="fixtures/sbom" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\lab\fixtures\dtrack\*.json" LinkBase="fixtures/dtrack" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\contracts\fixtures\valid\findings-*.json;..\..\contracts\fixtures\invalid\findings-*.json" LinkBase="fixtures/findings" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\contracts\fixtures\valid\ingest-*.json;..\..\contracts\fixtures\invalid\event-*.json" LinkBase="fixtures/events" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

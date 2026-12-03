@@ -6,6 +6,7 @@ import { CampaignDetail } from './pages/CampaignDetail';
 import { Campaigns } from './pages/Campaigns';
 import { Audit } from './pages/Audit';
 import { CustomerDetail } from './pages/CustomerDetail';
+import { DependencyTrackPanel } from './pages/DependencyTrack';
 import { Evidence } from './pages/Evidence';
 import { InstallationDetail } from './pages/InstallationDetail';
 import { InstallationImport } from './pages/InstallationImport';
@@ -66,7 +67,13 @@ export function App() {
   else if (path === '/planner') page = <Planner key={tenant.tenantId} tenant={tenant} />;
   else if (path === '/campaigns') page = <Campaigns key={tenant.tenantId} tenant={tenant} />;
   else if (campaignId) page = <CampaignDetail key={`${tenant.tenantId}:${campaignId}`} tenant={tenant} campaignId={campaignId} />;
-  else if (path === '/integrations' && canSeeSources) page = <Sources key={tenant.tenantId} tenant={tenant} />;
+  else if (path === '/integrations' && canSeeSources)
+    page = (
+      <>
+        <Sources key={tenant.tenantId} tenant={tenant} />
+        <DependencyTrackPanel key={`dtrack:${tenant.tenantId}`} tenant={tenant} />
+      </>
+    );
   else if (sourceId && canSeeSources) page = <SourceDetail key={`${tenant.tenantId}:${sourceId}`} tenant={tenant} sourceId={sourceId} />;
   else if (path === '/administration/members' && hasAnyRole(tenant, 'administrator', 'security-manager'))
     page = <Members key={tenant.tenantId} tenant={tenant} currentUserId={me.user.id} />;

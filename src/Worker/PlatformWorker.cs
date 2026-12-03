@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
 using Aftory.Infrastructure.Campaigns;
+using Aftory.Infrastructure.Integrations;
 using Aftory.Infrastructure.Platform;
 
 namespace Aftory.Worker;
@@ -15,6 +16,8 @@ internal sealed partial class PlatformWorker(
     OutboxDispatcher outbox,
     JobRunner jobs,
     CampaignReviewSweep campaigns,
+    DependencyTrackScheduler dependencyTrack,
+    DependencyTrackOptions dependencyTrackOptions,
     IConfiguration configuration,
     ILogger<PlatformWorker> logger) : BackgroundService
 {
@@ -23,6 +26,8 @@ internal sealed partial class PlatformWorker(
         var idle = TimeSpan.FromSeconds(configuration.GetValue("Worker:IdlePollSeconds", 2.0));
         var reviewEvery = TimeSpan.FromMinutes(configuration.GetValue("Worker:CampaignReviewMinutes", 5.0));
         var nextReview = DateTimeOffset.UtcNow;
+        var syncEvery = TimeSpan.FromMinutes(dependencyTrackOptions.SchedulerMinutes);
+        var nextSync = DateTimeOffset.UtcNow;
         LogStarted(logger, jobs.WorkerId);
 
         while (!stoppingToken.IsCancellationRequested)
@@ -36,6 +41,12 @@ internal sealed partial class PlatformWorker(
                 {
                     nextReview = DateTimeOffset.UtcNow + reviewEvery;
                     await campaigns.SweepAsync(stoppingToken);
+                }
+
+                if (DateTimeOffset.UtcNow >= nextSync)
+                {
+                    nextSync = DateTimeOffset.UtcNow + syncEvery;
+                    await dependencyTrack.EnqueueDueAsync(stoppingToken);
                 }
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)

@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Aftory API
-  version: 1.0.0-draft.21
+  version: 1.0.0-draft.22
   summary: Versioned HTTP contract of the Aftory platform (PSCP-004).
   description: |
     Contract-first description of the MVP API (docs/06 §3). `x-aftory-status` says whether an
@@ -44,6 +44,7 @@ tags:
   - name: Planner
   - name: Jobs
   - name: Audit
+  - name: Integrations
 
 paths:
   /system/info:
@@ -3171,6 +3172,293 @@ paths:
         '404': { $ref: '#/components/responses/Problem' }
         default: { $ref: '#/components/responses/Problem' }
 
+  /integrations/dependency-track:
+    get:
+      tags: [Integrations]
+      operationId: getDependencyTrack
+      summary: >-
+        The organisation's Dependency-Track connection, or null, and the base URLs this installation may connect to
+        (DependencyTrack:AllowedBaseUrls). The API key is never returned, only its last four characters. Operator,
+        Security Manager or administrator.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-040
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Connection and allow-list
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [connection, allowedBaseUrls]
+                properties:
+                  connection:
+                    oneOf:
+                      - $ref: '#/components/schemas/DependencyTrackConnection'
+                      - type: 'null'
+                  allowedBaseUrls: { type: array, items: { type: string } }
+        '403': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+    put:
+      tags: [Integrations]
+      operationId: connectDependencyTrack
+      description: >-
+        Sets or replaces the server and API key (FR-071). The base URL must equal an allow-listed one after normalisation
+        (SSRF, docs/06 §5); anything else answers 400 without any request being made. The server must answer the version and a
+        project listing with the key before anything is stored (502 with `code` otherwise). The key is stored encrypted, never
+        logged or audited. Administrator.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-040
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [baseUrl, apiKey]
+              properties:
+                baseUrl: { type: string, maxLength: 2000 }
+                apiKey: { type: string, minLength: 8, maxLength: 500, writeOnly: true }
+                syncIntervalMinutes: { type: integer, minimum: 15, maximum: 10080 }
+      responses:
+        '200':
+          description: Connected
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DependencyTrackConnection' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+    patch:
+      tags: [Integrations]
+      operationId: updateDependencyTrack
+      summary: Pauses or resumes synchronisation and changes its interval. Administrator.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-040
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                enabled: { type: boolean }
+                syncIntervalMinutes: { type: integer, minimum: 15, maximum: 10080 }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DependencyTrackConnection' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /integrations/dependency-track/projects:
+    get:
+      tags: [Integrations]
+      operationId: listDependencyTrackProjects
+      summary: >-
+        Active projects of the server, 100 per page, each with its Aftory mapping if one is not retired. A failure of the
+        server answers 502 with `code`, never an empty list. Operator, Security Manager or administrator.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-040
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 10000, default: 1 }
+      responses:
+        '200':
+          description: Projects
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, total, page]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/DependencyTrackProject' } }
+                  total: { type: integer, minimum: 0 }
+                  page: { type: integer, minimum: 1 }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /integrations/dependency-track/mappings:
+    get:
+      tags: [Integrations]
+      operationId: listDependencyTrackMappings
+      summary: Project-to-release mappings with their last synchronisation (at most 500). Operator, Security Manager or administrator.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-040
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Mappings
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/DependencyTrackMapping' } }
+        '403': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Integrations]
+      operationId: proposeDependencyTrackMapping
+      description: >-
+        Proposes that a Dependency-Track project (by UUID, confirmed on the server) feeds one release. Nothing is imported until
+        a Security Manager or administrator approves; names and versions are never matched automatically (docs/06 §5). A project or
+        release with a mapping that is not retired answers 409. Operator, Security Manager or administrator.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-040
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [projectUuid, releaseId]
+              properties:
+                projectUuid: { type: string, format: uuid }
+                releaseId: { $ref: '#/components/schemas/Id' }
+      responses:
+        '201':
+          description: Proposed
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DependencyTrackMapping' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /dependency-track-mappings/{mappingId}/approve:
+    parameters:
+      - $ref: '#/components/parameters/DependencyTrackMappingId'
+    post:
+      tags: [Integrations]
+      operationId: approveDependencyTrackMapping
+      summary: Approves a proposed mapping and queues its first synchronisation. Security Manager or administrator, also for their own proposal.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-040
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Approved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DependencyTrackMapping' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /dependency-track-mappings/{mappingId}/retire:
+    parameters:
+      - $ref: '#/components/parameters/DependencyTrackMappingId'
+    post:
+      tags: [Integrations]
+      operationId: retireDependencyTrackMapping
+      summary: Ends a mapping with a reason. Synchronisation stops; findings it imported stay. Security Manager or administrator.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-040
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 1, maxLength: 500 }
+      responses:
+        '200':
+          description: Retired
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DependencyTrackMapping' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /dependency-track-mappings/{mappingId}/sync:
+    parameters:
+      - $ref: '#/components/parameters/DependencyTrackMappingId'
+    post:
+      tags: [Integrations]
+      operationId: syncDependencyTrackMapping
+      summary: >-
+        Queues a synchronisation of an approved mapping; repeated requests within the same minute return the same job.
+        Operator, Security Manager or administrator.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-040
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '202':
+          description: Queued
+          headers:
+            Location: { schema: { type: string } }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [jobId]
+                properties:
+                  jobId: { $ref: '#/components/schemas/Id' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /dependency-track-mappings/{mappingId}/syncs:
+    parameters:
+      - $ref: '#/components/parameters/DependencyTrackMappingId'
+    get:
+      tags: [Integrations]
+      operationId: listDependencyTrackSyncs
+      summary: The last 50 synchronisation attempts of a mapping, newest first. Append-only history. Operator, Security Manager or administrator.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-040
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Synchronisations
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/DependencyTrackSync' } }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
   /jobs/{jobId}:
     parameters:
       - $ref: '#/components/parameters/JobId'
@@ -3248,6 +3536,11 @@ components:
       description: Per-source credential scoped to one tenant and its allowed nodes and kinds (FR-040, PSCP-020). Not usable for the UI.
 
   parameters:
+    DependencyTrackMappingId:
+      name: mappingId
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/Id' }
     ExposureVulnerability:
       name: vulnerabilityId
       in: query
@@ -3406,6 +3699,9 @@ components:
         status: { type: integer }
         detail: { type: string }
         correlationId: { type: string }
+        code:
+          type: string
+          description: Stable cause where one exists, for example the Dependency-Track failure behind a 502 (unauthorized, timeout, server_error).
         errors:
           type: object
           additionalProperties:
@@ -4917,3 +5213,82 @@ components:
         outcome: { enum: [succeeded, denied, failed] }
         correlationId: { type: [string, 'null'] }
         details: { type: [object, 'null'], description: Identifiers only; never tokens, secrets or payloads. }
+
+    DependencyTrackConnection:
+      type: object
+      required: [id, baseUrl, apiKeyHint, enabled, syncIntervalMinutes, serverVersion, lastCheckedAt, lastCheckError, updatedAt]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        baseUrl: { type: string, description: Normalised scheme://host:port/path. }
+        apiKeyHint: { type: string, description: Last four characters of the key; the key itself is never returned. }
+        enabled: { type: boolean }
+        syncIntervalMinutes: { type: integer, minimum: 15, maximum: 10080 }
+        serverVersion: { type: [string, 'null'] }
+        lastCheckedAt: { type: [string, 'null'], format: date-time }
+        lastCheckError: { type: [string, 'null'] }
+        updatedAt: { type: string, format: date-time }
+
+    DependencyTrackProject:
+      type: object
+      required: [uuid, name, version, lastBomImport, lastVulnerabilityAnalysis, mappingId, mappingStatus, releaseId]
+      properties:
+        uuid: { type: string, format: uuid }
+        name: { type: string }
+        version: { type: [string, 'null'] }
+        lastBomImport: { type: [string, 'null'], format: date-time }
+        lastVulnerabilityAnalysis: { type: [string, 'null'], format: date-time, description: Null means not analysed; such a project is never imported. }
+        mappingId: { oneOf: [{ $ref: '#/components/schemas/Id' }, { type: 'null' }] }
+        mappingStatus: { enum: [proposed, approved, retired, null] }
+        releaseId: { oneOf: [{ $ref: '#/components/schemas/Id' }, { type: 'null' }] }
+
+    DependencyTrackSync:
+      type: object
+      required: [id, startedAt, finishedAt, outcome, error, detail, findings, suppressed, skipped, findingImportId, serverVersion, analysedAt]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        startedAt: { type: string, format: date-time }
+        finishedAt: { type: string, format: date-time }
+        outcome:
+          enum: [imported, unchanged, failed]
+          description: failed imports nothing and changes nothing imported before; a missing answer never means fixed.
+        error:
+          type: [string, 'null']
+          description: >-
+            timeout, unreachable, redirected, unauthorized, forbidden, not_found, server_error, unexpected_response, too_large,
+            not_analysed, disabled, key_unreadable, rejected or conflict.
+        detail: { type: [string, 'null'] }
+        findings: { type: integer, minimum: 0 }
+        suppressed: { type: integer, minimum: 0, description: Imported findings Dependency-Track marks as suppressed; imported like the rest. }
+        skipped: { type: integer, minimum: 0, description: Findings the findings contract cannot hold (no version, unusable identifier). }
+        findingImportId: { oneOf: [{ $ref: '#/components/schemas/Id' }, { type: 'null' }] }
+        serverVersion: { type: [string, 'null'] }
+        analysedAt: { type: [string, 'null'], format: date-time }
+
+    DependencyTrackMapping:
+      type: object
+      required: [id, projectUuid, projectName, projectVersion, releaseId, releaseExternalId, releaseVersionLabel, productId, productName, status,
+        proposedAt, proposedBy, approvedAt, approvedBy, retiredAt, retireReason, lastSyncAt, lastSuccessAt, lastError, lastSync]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        projectUuid: { type: string, format: uuid }
+        projectName: { type: string }
+        projectVersion: { type: [string, 'null'] }
+        releaseId: { $ref: '#/components/schemas/Id' }
+        releaseExternalId: { type: string }
+        releaseVersionLabel: { type: string }
+        productId: { $ref: '#/components/schemas/Id' }
+        productName: { type: string }
+        status: { enum: [proposed, approved, retired] }
+        proposedAt: { type: string, format: date-time }
+        proposedBy: { oneOf: [{ $ref: '#/components/schemas/Id' }, { type: 'null' }] }
+        approvedAt: { type: [string, 'null'], format: date-time }
+        approvedBy: { oneOf: [{ $ref: '#/components/schemas/Id' }, { type: 'null' }] }
+        retiredAt: { type: [string, 'null'], format: date-time }
+        retireReason: { type: [string, 'null'] }
+        lastSyncAt: { type: [string, 'null'], format: date-time }
+        lastSuccessAt: { type: [string, 'null'], format: date-time }
+        lastError: { type: [string, 'null'] }
+        lastSync:
+          oneOf:
+            - $ref: '#/components/schemas/DependencyTrackSync'
+            - type: 'null'
