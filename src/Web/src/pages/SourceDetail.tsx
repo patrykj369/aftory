@@ -151,6 +151,8 @@ export function SourceDetail({
           onRevoke={(reason) => act(() => client.revokeSource(tenant.tenantId, s.id, reason))} />}
       </section>
 
+      {s.allowedKinds.includes('pipeline') && <PipelineUse />}
+
       {editable && (
         <Settings
           key={`settings-${s.trustRevision}`}
@@ -695,6 +697,35 @@ function Observations({ tenant, sourceId, client }: { tenant: Membership; source
           </table>
         </div>
       )}
+    </section>
+  );
+}
+
+/** How a build pipeline uses this source (FR-072, docs/38): three separate inputs, none of them runtime evidence. */
+export function PipelineUse() {
+  const { t } = useI18n();
+  const commands = [
+    'aftory-emit manifest --release <release-id> --version <label> --publish-dir <dir> --out manifest.json',
+    'aftory-emit release --product <product-external-id> --manifest manifest.json',
+    'aftory-emit sbom --product <product-external-id> --release <release-id> --file sbom.cdx.json',
+    'aftory-emit deployment --installation <id> --node <id> --release <release-id> --run <run-id>',
+  ];
+  return (
+    <section className="panel" aria-labelledby="source-pipeline">
+      <div>
+        <h2 id="source-pipeline">{t('pipeline.title')}</h2>
+        <p className="hint">{t('pipeline.lead')}</p>
+      </div>
+      <pre className="command" aria-label={t('pipeline.commands')}>
+        {commands.join('\n\n')}
+      </pre>
+      <ul className="change-list">
+        <li>{t('pipeline.token')}</li>
+        <li>{t('pipeline.notRuntime')}</li>
+        <li>
+          {t('pipeline.templates')} <span className="mono">contracts/azure-devops/</span>
+        </li>
+      </ul>
     </section>
   );
 }

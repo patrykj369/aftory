@@ -34,6 +34,14 @@ lab/dtrack.sh down
 
 Sekrety są generowane i trafiają tylko do `lab/out/dtrack.env` (poza gitem). Za proxy z inspekcją TLS: `DTRACK_EXTRA_CA=/ścieżka/ca.pem lab/dtrack.sh up`. Przebieg 2026-12-03: b101 i b103 po jednym znalezisku GHSA-5crp-9r3c-p9vr (High, Newtonsoft.Json 12.0.3), b102 bez znalezisk, zgodnie z EXPECTED.md. Decyzje: [docs/37](../docs/37_DEPENDENCY_TRACK.md).
 
+## Pipeline CI/CD (PSCP-041)
+
+```bash
+AFTORY_URL=http://localhost:8080 AFTORY_TOKEN=... lab/pipeline.sh
+```
+
+Wysyła do działającego Aftory to, co wysłałby pipeline Azure DevOps z szablonów `contracts/azure-devops/`: manifest (liczony z `out/*/publish`), rejestrację i SBOM każdego buildu, a potem zdarzenia wdrożenia dla węzłów a1, b1, b2 i c1. Wymaga produktu `lab-app` i źródła z rodzajem `pipeline`, którego zakres obejmuje instalacje labu. Wdrożenia są zapisywane jako zmiany, nigdy jako runtime. Decyzje: [docs/38](../docs/38_CICD_CONTRACT.md).
+
 ## Elementy
 
 - **LabApp**: syntetyczna aplikacja ASP.NET Core, zależna od Newtonsoft.Json. Trzy warianty: b101 (1.4.0, Newtonsoft 12.0.3), b102 (1.4.1, 13.0.4), b103 (1.4.1 z innym kodem i z powrotem 12.0.3). Endpoint `/.well-known/aftory/runtime-manifest` (tylko gdy `LAB_RUNTIME_MANIFEST=true`) zwraca listę zestawów załadowanych w procesie.
@@ -70,5 +78,5 @@ SCA: GHSA-5crp-9r3c-p9vr (High) w b101 i b103, brak w b102. SBOM wskazuje Newton
 
 - Kontenery Linux zamiast Windows/IIS. FR-073 (pomiar na Windows/IIS, bez stałego agenta) sprawdza PSCP-042.
 - Manifest wystawia sama aplikacja, bez uwierzytelnienia; to prototyp metody, którą w produkcie realizuje opcjonalny Collector SDK albo autoryzowany pomiar operatora. Zaufanie do źródła: PSCP-020/021.
-- SCA z `dotnet list package --vulnerable` (GitHub Advisory Database przez NuGet). Rzeczywisty sync z Dependency-Track: niżej. Lokalny emitter zdarzeń CI/CD: PSCP-041.
+- SCA z `dotnet list package --vulnerable` (GitHub Advisory Database przez NuGet). Rzeczywisty sync z Dependency-Track: niżej. Lokalny emitter zdarzeń CI/CD: `lab/pipeline.sh`, niżej.
 - Pomiar obejmuje 5 węzłów; rozszerzenie do 20 syntetycznych instalacji dla reprodukcji PoC (docs/08 §2) zostanie zrobione przy fixtures rejestru instalacji (PSCP-012/013).

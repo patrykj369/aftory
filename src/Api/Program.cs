@@ -95,6 +95,7 @@ app.MapPlanEndpoints();
 app.MapCampaignClosureEndpoints();
 app.MapReportEndpoints();
 app.MapDependencyTrackEndpoints();
+app.MapPipelineEndpoints();
 
 await app.RunAsync();
 return 0;

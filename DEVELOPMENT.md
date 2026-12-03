@@ -93,6 +93,7 @@ src/
   Api/             ASP.NET Core: HTTP, health, ProblemDetails, correlation ID, OIDC/BFF, CSRF,
                    kontekst tenanta, komendy migrate i create-tenant
   Worker/          proces tła: outbox, kolejka zadań, heartbeat
+  Emitter/         aftory-emit: narzędzie .NET dla pipeline'ów CI/CD (manifest, SBOM, wdrożenie; docs/38)
   Domain/          reguły domenowe bez zależności od frameworków (IClock, role, tenanci)
   Infrastructure/  EF Core + Npgsql, migracje, filtr tenanta, usługa tożsamości, audyt, zadania,
                    outbox, idempotencja, storage dokumentów, zegar

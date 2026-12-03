@@ -1,0 +1,13 @@
+<!-- SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>aftory-emit</AssemblyName>
+    <RootNamespace>Aftory.Emitter</RootNamespace>
+    <!-- Runs as a .NET tool in a customer's pipeline (dotnet tool install, or dotnet run from this repository). -->
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>aftory-emit</ToolCommandName>
+    <PackageId>Aftory.Emitter</PackageId>
+    <Description>Sends a build's release manifest, SBOM and deployment event to Aftory (FR-072).</Description>
+  </PropertyGroup>
+</Project>

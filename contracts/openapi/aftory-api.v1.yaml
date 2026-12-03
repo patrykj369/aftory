@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Aftory API
-  version: 1.0.0-draft.22
+  version: 1.0.0-draft.23
   summary: Versioned HTTP contract of the Aftory platform (PSCP-004).
   description: |
     Contract-first description of the MVP API (docs/06 §3). `x-aftory-status` says whether an
@@ -45,6 +45,7 @@ tags:
   - name: Jobs
   - name: Audit
   - name: Integrations
+  - name: Pipeline
 
 paths:
   /system/info:
@@ -3457,6 +3458,92 @@ paths:
                   items: { type: array, items: { $ref: '#/components/schemas/DependencyTrackSync' } }
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /integration/products/{productExternalId}/releases:
+    parameters:
+      - name: productExternalId
+        in: path
+        required: true
+        schema: { type: string, maxLength: 128 }
+    post:
+      tags: [Pipeline]
+      operationId: pipelineRegisterRelease
+      description: >-
+        A build pipeline registers a release of an existing product with its manifest (FR-072, docs/38). Authenticated with
+        a source credential of an active source allowed to send kind `pipeline`; otherwise 403, audited as pipeline.denied.
+        The same manifest again answers 200 (a retried step); another manifest under the same release id is 409. A pipeline
+        never creates products (404). Registering a release says nothing about what runs anywhere.
+      security:
+        - integration: []
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-041
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '../schemas/release-manifest.v1.schema.json' }
+      responses:
+        '201':
+          description: Registered
+          headers:
+            Location: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Release' }
+        '200':
+          description: Already registered with this manifest
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Release' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '413': { $ref: '#/components/responses/Problem' }
+        '415': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /integration/products/{productExternalId}/releases/{releaseExternalId}/sbom-imports:
+    parameters:
+      - name: productExternalId
+        in: path
+        required: true
+        schema: { type: string, maxLength: 128 }
+      - name: releaseExternalId
+        in: path
+        required: true
+        schema: { type: string, maxLength: 128 }
+    post:
+      tags: [Pipeline]
+      operationId: pipelineImportSbom
+      description: >-
+        A build pipeline sends the CycloneDX SBOM of a registered release, separately from the manifest (FR-072). Same
+        source rules as the release registration. Same checks and job as the SBOM import of the screen (PSCP-011): 202 with
+        the job, 200 when this SBOM is already the current revision.
+      security:
+        - integration: []
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-041
+      requestBody:
+        required: true
+        content:
+          application/vnd.cyclonedx+json: { schema: { type: object } }
+          application/json: { schema: { type: object } }
+      responses:
+        '202': { $ref: '#/components/responses/JobAccepted' }
+        '200':
+          description: This SBOM is already the current revision
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SbomRevision' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '413': { $ref: '#/components/responses/Problem' }
+        '415': { $ref: '#/components/responses/Problem' }
         default: { $ref: '#/components/responses/Problem' }
 
   /jobs/{jobId}:

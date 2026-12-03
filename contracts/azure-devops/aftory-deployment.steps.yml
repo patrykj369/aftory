@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Reference Azure DevOps step template for a deployment job (FR-072, docs/38): one event per node after the deployment
+# step, also when it failed. Aftory records it as a change on the node, never as proof of what runs: that takes a
+# runtime observation from a monitoring source or the Collector.
+#
+#   - template: aftory-deployment.steps.yml
+#     parameters:
+#       installation: cust-a-prod
+#       nodes: [app-01, app-02]
+#       release: lab-app-$(Build.BuildNumber)
+
+parameters:
+  - name: installation
+    type: string
+  - name: nodes
+    type: object
+  - name: release
+    type: string
+  - name: emitter
+    type: string
+    default: aftory-emit
+
+steps:
+  - ${{ each node in parameters.nodes }}:
+      - script: >-
+          ${{ parameters.emitter }} deployment --installation "${{ parameters.installation }}" --node "${{ node }}"
+          --release "${{ parameters.release }}" --run "$(Build.BuildId)" --attempt "$(System.JobAttempt)"
+          --result "$(Agent.JobStatus)"
+        displayName: Aftory deployment event ${{ node }}
+        condition: always()
+        env:
+          AFTORY_URL: $(AFTORY_URL)
+          AFTORY_TOKEN: $(AFTORY_TOKEN)

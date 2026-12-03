@@ -1,0 +1,53 @@
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Reference Azure DevOps step template (FR-072, PSCP-041, docs/38). Not run by this repository (ADR-013): a customer
+# includes it in their own build pipeline after `dotnet publish` and the SBOM step.
+#
+#   steps:
+#   - template: aftory-build.steps.yml
+#     parameters:
+#       product: lab-app
+#       release: lab-app-$(Build.BuildNumber)
+#       version: 1.4.1
+#       publishDir: $(Build.ArtifactStagingDirectory)/publish
+#       sbom: $(Build.ArtifactStagingDirectory)/sbom.cdx.json
+#
+# Needs the secret variable AFTORY_TOKEN (credential of an Aftory source allowed to send kind 'pipeline') and the
+# variable AFTORY_URL. The emitter is the .NET tool aftory-emit (dotnet pack src/Emitter in the Aftory repository).
+
+parameters:
+  - name: product
+    type: string
+  - name: release
+    type: string
+  - name: version
+    type: string
+  - name: publishDir
+    type: string
+  - name: sbom
+    type: string
+    default: ''
+  - name: emitter
+    type: string
+    default: aftory-emit
+
+steps:
+  # The manifest is computed from the published files, never by building again (lab/README.md, conclusion 2).
+  - script: >-
+      ${{ parameters.emitter }} manifest --release "${{ parameters.release }}" --version "${{ parameters.version }}"
+      --publish-dir "${{ parameters.publishDir }}" --out "$(Agent.TempDirectory)/aftory-release-manifest.json"
+    displayName: Aftory release manifest
+
+  - script: ${{ parameters.emitter }} release --product "${{ parameters.product }}" --manifest "$(Agent.TempDirectory)/aftory-release-manifest.json"
+    displayName: Aftory register release
+    env:
+      AFTORY_URL: $(AFTORY_URL)
+      AFTORY_TOKEN: $(AFTORY_TOKEN)
+
+  - ${{ if ne(parameters.sbom, '') }}:
+      - script: >-
+          ${{ parameters.emitter }} sbom --product "${{ parameters.product }}" --release "${{ parameters.release }}"
+          --file "${{ parameters.sbom }}"
+        displayName: Aftory SBOM
+        env:
+          AFTORY_URL: $(AFTORY_URL)
+          AFTORY_TOKEN: $(AFTORY_TOKEN)

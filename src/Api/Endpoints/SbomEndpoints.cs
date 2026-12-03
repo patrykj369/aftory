@@ -147,7 +147,7 @@ internal static class SbomEndpoints
             v.Import.CompletedAt, v.Import.JobId, SnakeEnumPublic.ToWire(v.JobState), v.JobError, v.Import.RevisionId, v.Revision,
             v.Import.Errors is null ? [] : JsonSerializer.Deserialize<List<IssueDto>>(v.Import.Errors, JsonSerializerOptions.Web) ?? []);
 
-    private static SbomRevisionDto ToDto(SbomRevision r, bool current) =>
+    internal static SbomRevisionDto ToDto(SbomRevision r, bool current) =>
         new(r.Id, r.ReleaseId, r.Revision, r.Format, r.SpecVersion, r.DocumentSha256, r.SerialNumber, r.BomVersion, r.SubjectName, r.SubjectVersion,
             r.GeneratedAt, r.ComponentCount, r.ImportedAt, current);
 }
