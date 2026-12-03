@@ -73,7 +73,7 @@ Prefix `/api/v1`. Sesja użytkownika ustala organizację przez zweryfikowane cz�
 | GET /sources/{id}/observations | Ostatnie zdarzenia źródła z wynikiem walidacji |
 | GET /nodes/{id}/evidence-state; GET /installations/{id}/node-evidence | Stan dowodu węzła liczony przy odczycie, historia ocen, stan podatności na węźle (PSCP-023) |
 | GET /installations/{id}/exposure?vulnerabilityId=; GET /gaps?vulnerabilityId= | Stan podatności instalacji i węzłów z atomowymi lukami, liczony przy odczycie (PSCP-024) |
-| GET /evidence/{id}; GET /evaluations/{id} | Ślad dowodowy: obserwacja z walidacją, rozpoznaniem i źródłem (PSCP-025); zapisane oceny po identyfikatorze z migawkami raportu (PSCP-035) |
+| GET /evidence/{id}; GET /evaluations/{id} | Ślad dowodowy: obserwacja z walidacją, rozpoznaniem i źródłem (PSCP-025); zapisana ocena instalacji z raportu kampanii (PSCP-035) |
 | GET, POST /campaigns; GET, PATCH /campaigns/{id}; POST /campaigns/{id}/scope/include, /scope/exclude; GET /campaigns/{id}/scope-history; POST /campaigns/{id}/tasks; PATCH /campaign-tasks/{id} | Kampania z zakresem w rewizjach, nowymi instalacjami, docelowym wydaniem i zadaniami (PSCP-030) |
 | GET, POST /actions; GET, PATCH /actions/{id}; GET /actions/{id}/revisions; GET, POST /planning-constraints; POST /planning-constraints/{id}/remove; GET /campaigns/{id}/coverage | Katalog akcji z historią kosztów, ograniczenia planowania i pokrycie luk kampanii z powodami wykluczeń (PSCP-031) |
 | GET, POST /campaigns/{id}/plans; GET /plans/{id} | Plan weryfikacji liczony w tle: optymalny lub heurystyczny, z wyjaśnieniem, budżetem minut i flagą nieaktualności (PSCP-032) |
@@ -81,7 +81,8 @@ Prefix `/api/v1`. Sesja użytkownika ustala organizację przez zweryfikowane cz�
 | GET, POST /campaigns/{id}/communications | Rejestr komunikacji, bez wysyłki i bez potwierdzania aktualizacji (PSCP-034) |
 | POST /campaigns/{id}/exceptions; POST /campaign-exceptions/{id}/revoke | Wyjątek z powodem i terminem, cofanie (PSCP-034) |
 | POST /campaigns/{id}/close; POST /campaigns/{id}/reopen; GET /campaigns/{id}/status-history | Zamknięcie po sprawdzeniu dowodów (422 z blokującymi), ręczne i automatyczne ponowne otwarcie, historia z migawką (PSCP-034) |
-| GET /campaigns/{id}/report?format=csv | Raport (również JSON/HTML) |
+| GET, POST /campaigns/{id}/reports; GET /campaign-reports/{id}; GET /campaign-reports/{id}/export?format=csv | Raport kampanii jako migawka z SHA-256, eksport CSV/JSON/HTML z audytem (PSCP-035) |
+| GET /overview | Przegląd: kampanie według pilności, wygasające wyniki, źródła i zadania wymagające uwagi (PSCP-035) |
 | GET /jobs/{id}; POST /jobs/{id}/retry | Stan i ponowienie zadania |
 
 Kontrakt obowiązujący: [contracts/openapi/aftory-api.v1.yaml](../contracts/openapi/aftory-api.v1.yaml) (PSCP-004), wraz z JSON Schema zdarzeń i manifestów oraz zasadami wersjonowania w [contracts/README.md](../contracts/README.md). Ta tabela jest skrótem; w razie rozbieżności rozstrzyga kontrakt, a jego zmiana wymaga PR z testami kontraktowymi.

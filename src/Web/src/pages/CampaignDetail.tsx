@@ -13,21 +13,25 @@ import { ApiError } from '../api/client';
 import type { Membership } from '../api/identity';
 import { decidedStates, undecidedStates, type ExposureRow } from '../api/impact';
 import * as productsApi from '../api/products';
+import * as reportsApi from '../api/reports';
 import type { Release } from '../api/products';
 import { stateTag } from '../components/Exposure';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
 import { Link } from '../router';
 import { ClosurePanel, CommunicationsPanel, ExceptionsPanel, type ClosureClient } from './CampaignClosure';
+import { ReportsPanel, type ReportsClient } from './CampaignReports';
 import { campaignStatusTag } from './Campaigns';
 import { canEditRegistry } from './Products';
 
 export type CampaignClient = Pick<typeof campaignsApi, 'getCampaign' | 'updateCampaign' | 'changeScope' | 'createTask' | 'updateTask'> &
   ClosureClient &
+  ReportsClient &
   Pick<typeof productsApi, 'listReleases'>;
 
 const defaultClient: CampaignClient = {
   ...campaignsApi,
+  ...reportsApi,
   listReleases: productsApi.listReleases,
 };
 
@@ -301,6 +305,7 @@ export function CampaignDetail({ tenant, campaignId, client = defaultClient }: {
 
       <ExceptionsPanel tenant={tenant} client={client} detail={detail} busy={busy} run={run} />
       <CommunicationsPanel tenant={tenant} client={client} detail={detail} canEdit={canEdit} />
+      <ReportsPanel tenant={tenant} campaignId={c.id} client={client} />
     </>
   );
 }

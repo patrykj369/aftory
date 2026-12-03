@@ -195,3 +195,47 @@ public sealed class CampaignStatusEvent : ITenantOwned
     public Guid? ActorId { get; init; }
     public DateTimeOffset OccurredAt { get; init; }
 }
+
+/// <summary>
+/// A campaign report (FR-065): what the evidence showed for the campaign at one moment, frozen. The content is stored
+/// byte for byte as it was generated, with its SHA-256, and every export is rendered from it, so CSV, JSON and HTML
+/// of one report always agree and never pick up later evidence. Append-only.
+/// </summary>
+public sealed class CampaignReport : ITenantOwned
+{
+    public Guid Id { get; init; }
+    public Guid TenantId { get; init; }
+    public Guid CampaignId { get; init; }
+    public CampaignStatus CampaignStatus { get; init; }
+    public int ScopeRevision { get; init; }
+    public int PolicyRevision { get; init; }
+    public DateTimeOffset EvaluatedAt { get; init; }
+    public int Installations { get; init; }
+    /// <summary>The report document as UTF-8 JSON text, exactly as generated (not jsonb, which would reorder it).</summary>
+    public required string Content { get; init; }
+    public required string ContentSha256 { get; init; }
+    public DateTimeOffset CreatedAt { get; init; }
+    public Guid? CreatedBy { get; init; }
+}
+
+/// <summary>
+/// The stored evaluation of one installation in a report, addressable by id (GET /evaluations/{id}). Results are
+/// otherwise computed at read time; this is the copy someone took out. Append-only.
+/// </summary>
+public sealed class ReportEvaluation : ITenantOwned
+{
+    public Guid Id { get; init; }
+    public Guid TenantId { get; init; }
+    public Guid ReportId { get; init; }
+    public Guid CampaignId { get; init; }
+    public Guid InstallationId { get; init; }
+    public Guid VulnerabilityId { get; init; }
+    public required string State { get; init; }
+    public required string Reason { get; init; }
+    public DateTimeOffset? ValidUntil { get; init; }
+    public List<Guid> InputObservationIds { get; init; } = [];
+    public List<Guid> AssessmentIds { get; init; } = [];
+    public List<Guid> ReleaseIds { get; init; } = [];
+    public int PolicyRevision { get; init; }
+    public DateTimeOffset EvaluatedAt { get; init; }
+}

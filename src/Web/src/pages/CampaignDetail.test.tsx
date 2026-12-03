@@ -148,6 +148,9 @@ function client(over: Partial<CampaignClient> = {}): CampaignClient {
     grantException: vi.fn(() => Promise.reject(new Error("unused"))),
     revokeException: vi.fn(() => Promise.reject(new Error("unused"))),
     listCommunications: vi.fn(() => Promise.resolve({ items: [] })),
+    listReports: vi.fn(() => Promise.resolve({ items: [] })),
+    createReport: vi.fn(() => Promise.reject(new Error("unused"))),
+    downloadReport: vi.fn(() => Promise.resolve()),
     recordCommunication: vi.fn(() => Promise.reject(new Error("unused"))),
     ...over,
   };

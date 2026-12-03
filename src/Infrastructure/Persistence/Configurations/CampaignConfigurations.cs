@@ -195,3 +195,57 @@ internal sealed class CampaignStatusEventConfiguration : IEntityTypeConfiguratio
             .HasPrincipalKey(c => new { c.TenantId, c.Id }).OnDelete(DeleteBehavior.Restrict);
     }
 }
+
+internal sealed class CampaignReportConfiguration : IEntityTypeConfiguration<CampaignReport>
+{
+    public void Configure(EntityTypeBuilder<CampaignReport> b)
+    {
+        b.ToTable("campaign_reports", t => t.HasCheckConstraint("ck_campaign_reports_sha256", "content_sha256 ~ '^[0-9a-f]{64}$'"));
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).HasColumnName("id");
+        b.Property(x => x.TenantId).HasColumnName("tenant_id");
+        b.Property(x => x.CampaignId).HasColumnName("campaign_id");
+        b.Property(x => x.CampaignStatus).HasColumnName("campaign_status").HasMaxLength(30).HasConversion(SnakeEnum.Converter<CampaignStatus>());
+        b.Property(x => x.ScopeRevision).HasColumnName("scope_revision");
+        b.Property(x => x.PolicyRevision).HasColumnName("policy_revision");
+        b.Property(x => x.EvaluatedAt).HasColumnName("evaluated_at");
+        b.Property(x => x.Installations).HasColumnName("installations");
+        b.Property(x => x.Content).HasColumnName("content").HasColumnType("text");
+        b.Property(x => x.ContentSha256).HasColumnName("content_sha256").HasMaxLength(64);
+        b.Property(x => x.CreatedAt).HasColumnName("created_at");
+        b.Property(x => x.CreatedBy).HasColumnName("created_by");
+        b.HasIndex(x => new { x.TenantId, x.CampaignId, x.CreatedAt });
+        b.HasAlternateKey(x => new { x.TenantId, x.Id });
+        b.HasOne<Campaign>().WithMany().HasForeignKey(x => new { x.TenantId, x.CampaignId })
+            .HasPrincipalKey(c => new { c.TenantId, c.Id }).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class ReportEvaluationConfiguration : IEntityTypeConfiguration<ReportEvaluation>
+{
+    public void Configure(EntityTypeBuilder<ReportEvaluation> b)
+    {
+        b.ToTable("report_evaluations");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).HasColumnName("id");
+        b.Property(x => x.TenantId).HasColumnName("tenant_id");
+        b.Property(x => x.ReportId).HasColumnName("report_id");
+        b.Property(x => x.CampaignId).HasColumnName("campaign_id");
+        b.Property(x => x.InstallationId).HasColumnName("installation_id");
+        b.Property(x => x.VulnerabilityId).HasColumnName("vulnerability_id");
+        b.Property(x => x.State).HasColumnName("state").HasMaxLength(30);
+        b.Property(x => x.Reason).HasColumnName("reason").HasMaxLength(100);
+        b.Property(x => x.ValidUntil).HasColumnName("valid_until");
+        b.Property(x => x.InputObservationIds).HasColumnName("input_observation_ids");
+        b.Property(x => x.AssessmentIds).HasColumnName("assessment_ids");
+        b.Property(x => x.ReleaseIds).HasColumnName("release_ids");
+        b.Property(x => x.PolicyRevision).HasColumnName("policy_revision");
+        b.Property(x => x.EvaluatedAt).HasColumnName("evaluated_at");
+        b.HasIndex(x => new { x.TenantId, x.ReportId });
+        b.HasIndex(x => new { x.TenantId, x.InstallationId });
+        b.HasOne<CampaignReport>().WithMany().HasForeignKey(x => new { x.TenantId, x.ReportId })
+            .HasPrincipalKey(r => new { r.TenantId, r.Id }).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Installation>().WithMany().HasForeignKey(x => new { x.TenantId, x.InstallationId })
+            .HasPrincipalKey(i => new { i.TenantId, i.Id }).OnDelete(DeleteBehavior.Restrict);
+    }
+}

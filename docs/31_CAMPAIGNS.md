@@ -2,7 +2,7 @@
 
 [← Widok wpływu](30_IMPACT_VIEW.md) · [Model domeny](05_DOMAIN_MODEL.md) · [Przepływy UX](04_WORKFLOWS_UX.md) · [Architektura i API](06_ARCHITECTURE_INTEGRATIONS.md)
 
-Status: zaimplementowane w PSCP-030, do akceptacji w PR. Spełnia FR-060 (kampania dla podatności i produktu, zakres z rewizjami, wykluczenia z powodem, nowe instalacje sygnalizowane) i FR-061 (zadania analizy, kontaktu, aktualizacji i weryfikacji z właścicielem, terminem i statusem). Część „nowa instalacja sygnalizowana” z T-CAM-02 jest pokryta; raport ze snapshotem przychodzi w PSCP-035.
+Status: zaimplementowane w PSCP-030, do akceptacji w PR. Spełnia FR-060 (kampania dla podatności i produktu, zakres z rewizjami, wykluczenia z powodem, nowe instalacje sygnalizowane) i FR-061 (zadania analizy, kontaktu, aktualizacji i weryfikacji z właścicielem, terminem i statusem). Część „nowa instalacja sygnalizowana” z T-CAM-02 jest pokryta; raport ze snapshotem opisuje [docs/36](36_CAMPAIGN_REPORTS.md).
 
 ## Zasada
 
