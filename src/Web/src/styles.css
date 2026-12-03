@@ -1485,3 +1485,16 @@ tr[aria-selected='true'] {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
+/* Dependency-Track: retired mappings stay listed, folded away. */
+.retired-list summary {
+  cursor: pointer;
+  color: var(--accent);
+  padding: 4px 0;
+}
+.retired-list summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.dtrack-id {
+  white-space: nowrap;
+}

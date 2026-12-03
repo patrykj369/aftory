@@ -9,6 +9,8 @@ export class ApiError extends Error {
     readonly detail?: string,
     /** Field errors of a 400 validation problem, keyed by field (for example "artifacts[2].digest"). */
     readonly errors?: Record<string, string[]>,
+    /** A stable machine-readable cause some problems carry, for example "unauthorized" from an integration. */
+    readonly code?: string,
   ) {
     super(`API responded ${status}`);
   }
@@ -58,13 +60,13 @@ export async function api<T>(path: string, { method = 'GET', body, tenantId, sig
     signal,
   });
   if (!response.ok) {
-    let problem: { detail?: string; errors?: Record<string, string[]> } = {};
+    let problem: { detail?: string; errors?: Record<string, string[]>; code?: string } = {};
     try {
       problem = (await response.json()) as typeof problem;
     } catch {
       problem = {};
     }
-    throw new ApiError(response.status, problem.detail, problem.errors);
+    throw new ApiError(response.status, problem.detail, problem.errors, typeof problem.code === 'string' ? problem.code : undefined);
   }
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;

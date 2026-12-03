@@ -35,6 +35,9 @@ build() {
     # SBOM and SCA read the restore result of the build just published (same properties).
     (cd "$ROOT" && dotnet CycloneDX "$LAB/LabApp/LabApp.csproj" --disable-package-restore --output-format Json \
       -o "$FIX/sbom" -fn "$id.cdx.json" --set-name "lab-app" --set-version "$label" --no-serial-number >/dev/null)
+    # Dependency-Track 4.14 accepts CycloneDX up to 1.6 (PSCP-040, lab/dtrack.sh): same restore, older spec.
+    (cd "$ROOT" && dotnet CycloneDX "$LAB/LabApp/LabApp.csproj" --disable-package-restore --output-format Json --spec-version 1.6 \
+      -o "$FIX/sbom" -fn "$id.cdx16.json" --set-name "lab-app" --set-version "$label" --no-serial-number >/dev/null)
     dotnet list "$LAB/LabApp/LabApp.csproj" package --vulnerable --include-transitive --format json |
       sed "s#$ROOT#.#g" > "$FIX/sca/$id.vulnerable.json"
     unset LabVersion JsonVersion LabVariant

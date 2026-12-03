@@ -2,11 +2,9 @@
 
 using System.Security.Claims;
 using Aftory.Infrastructure.Identity;
-using Aftory.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
-using Microsoft.AspNetCore.DataProtection;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 
 namespace Aftory.Api.Auth;
@@ -45,11 +43,8 @@ internal static class AuthenticationSetup
         var oidc = configuration.GetSection("Authentication:Oidc").Get<OidcSettings>() ?? new OidcSettings();
         services.AddSingleton(oidc);
 
-        // Session cookies are encrypted with data-protection keys kept in PostgreSQL.
-        // For a pilot, keys must additionally be encrypted at rest (docs/16 §7, PSCP-006/pilot hardening).
-        services.AddDataProtection()
-            .SetApplicationName("aftory")
-            .PersistKeysToDbContext<AftoryDbContext>();
+        // Session cookies are encrypted with data-protection keys kept in PostgreSQL (registered with the infrastructure,
+        // AddAftoryInfrastructure). For a pilot, keys must additionally be encrypted at rest (docs/16 §7).
 
         var auth = services.AddAuthentication(options =>
         {
