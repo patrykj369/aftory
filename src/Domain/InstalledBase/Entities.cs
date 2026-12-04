@@ -71,6 +71,8 @@ public sealed class Installation : ITenantOwned
     public InstallationEnvironment Environment { get; set; }
     /// <summary>A reference to the person or team owning the update process, not a personal profile.</summary>
     public string? ProcessOwnerRef { get; set; }
+    /// <summary>The product's update channel (docs/42); null means the lifecycle policy's default channel.</summary>
+    public string? Channel { get; set; }
     public UnitStatus Status { get; set; } = UnitStatus.Active;
     public DateTimeOffset CreatedAt { get; init; }
     public Guid? CreatedBy { get; init; }

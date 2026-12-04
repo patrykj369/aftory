@@ -1556,3 +1556,104 @@ tr[aria-selected='true'] {
   display: block;
   margin-top: 4px;
 }
+
+/* Release lifecycle (PSCP-046): end of support and overdue updates are the strongest cue, unknown the quietest */
+.tag--alert {
+  border-color: var(--affected);
+  background: var(--affected);
+  color: var(--ink);
+  font-weight: 600;
+}
+.verdict {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+/* On a phone each row becomes a card: release or node first, then every verdict with its column name. */
+@media (max-width: 640px) {
+  .table--stack thead {
+    display: none;
+  }
+  .table--stack,
+  .table--stack tbody,
+  .table--stack tr,
+  .table--stack th,
+  .table--stack td {
+    display: block;
+    width: 100%;
+  }
+  .table--stack tr {
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .table--stack th,
+  .table--stack td {
+    border: 0;
+    padding: 4px 0;
+  }
+  .table--stack td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 12px;
+    color: var(--muted);
+    font-family: var(--mono);
+  }
+}
+.policy-editor {
+  border-top: 1px solid var(--border);
+  padding-top: 16px;
+}
+.policy-channel {
+  min-width: 0;
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 12px 14px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-m);
+}
+.policy-channel legend {
+  padding: 0 6px;
+  font-weight: 600;
+}
+.policy-releases,
+.policy-exceptions {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.policy-release {
+  display: grid;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-s);
+}
+.policy-release--on {
+  border-style: solid;
+  border-color: var(--accent-fill);
+  background: color-mix(in srgb, var(--accent-fill) 8%, transparent);
+}
+.policy-release .check,
+.policy-exceptions li {
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+.policy-exceptions li {
+  display: flex;
+  align-items: baseline;
+  gap: 6px 10px;
+}
+.revisions summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--accent);
+}
+.revision-list {
+  margin: 10px 0 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 10px;
+}

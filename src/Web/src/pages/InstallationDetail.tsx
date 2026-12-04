@@ -16,6 +16,7 @@ import {
   type TopologySource,
 } from '../api/installedBase';
 import { ExposurePanel } from '../components/Exposure';
+import { InstallationLifecyclePanel, type LifecycleClient } from '../components/ReleaseLifecycle';
 import { HistoryList, ReasonForm, TopologyBadge, UnitStatusBadge } from '../components/InstalledBase';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
@@ -51,10 +52,12 @@ export function InstallationDetail({
   tenant,
   installationId,
   client = baseApi,
+  lifecycle,
 }: {
   tenant: Membership;
   installationId: string;
   client?: Api;
+  lifecycle?: LifecycleClient;
 }) {
   const { t, formatDateTime } = useI18n();
   const editable = canEditRegistry(tenant);
@@ -219,6 +222,8 @@ export function InstallationDetail({
       </section>
 
       {!decommissioned && <ExposurePanel tenant={tenant} installationId={i.id} client={client} />}
+
+      {!decommissioned && <InstallationLifecyclePanel tenant={tenant} installationId={i.id} editable={editable} client={lifecycle} />}
 
       {editable && <Lifecycle tenant={tenant} installation={i} client={client} onChanged={reload} />}
 

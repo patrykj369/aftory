@@ -41,6 +41,7 @@ public sealed class AftoryDbContext(DbContextOptions<AftoryDbContext> options, I
     public DbSet<Product> Products => Set<Product>();
     public DbSet<Release> Releases => Set<Release>();
     public DbSet<ReleaseArtifact> ReleaseArtifacts => Set<ReleaseArtifact>();
+    public DbSet<ReleaseLifecyclePolicy> ReleaseLifecyclePolicies => Set<ReleaseLifecyclePolicy>();
     public DbSet<SbomImport> SbomImports => Set<SbomImport>();
     public DbSet<SbomRevision> SbomRevisions => Set<SbomRevision>();
     public DbSet<SbomComponent> SbomComponents => Set<SbomComponent>();

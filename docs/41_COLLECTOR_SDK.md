@@ -1,6 +1,6 @@
 # 41. Aftory Collector SDK dla .NET (PSCP-045)
 
-[← Status integracji](40_INTEGRATION_STATUS.md) · [Architektura i API](06_ARCHITECTURE_INTEGRATIONS.md) · [Pomiar operatora](39_OPERATOR_MEASUREMENT.md) · [Źródła dowodów](25_EVIDENCE_SOURCES.md) · [Laboratorium](../lab/README.md)
+[← Status integracji](40_INTEGRATION_STATUS.md) · [Cykl życia wydań →](42_RELEASE_LIFECYCLE.md) · [Architektura i API](06_ARCHITECTURE_INTEGRATIONS.md) · [Pomiar operatora](39_OPERATOR_MEASUREMENT.md) · [Źródła dowodów](25_EVIDENCE_SOURCES.md) · [Laboratorium](../lab/README.md)
 
 Status: zaimplementowane w PSCP-045, do akceptacji w PR. Spełnia:
 

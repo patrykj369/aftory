@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
+using System.Text.Json;
 using Aftory.Domain.Products;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Aftory.Infrastructure.Persistence.Configurations;
@@ -155,4 +157,47 @@ internal sealed class SbomComponentConfiguration : IEntityTypeConfiguration<Sbom
         b.HasOne<SbomRevision>().WithMany().HasForeignKey(x => new { x.TenantId, x.RevisionId })
             .HasPrincipalKey(r => new { r.TenantId, r.Id }).OnDelete(DeleteBehavior.Restrict);
     }
+}
+
+/// <summary>
+/// Lifecycle policy revisions (PSCP-046). Channels and exceptions are one document per revision, stored as jsonb;
+/// the database rejects any change or delete of a row (append-only, like evidence policies).
+/// </summary>
+internal sealed class ReleaseLifecyclePolicyConfiguration : IEntityTypeConfiguration<ReleaseLifecyclePolicy>
+{
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+    public void Configure(EntityTypeBuilder<ReleaseLifecyclePolicy> b)
+    {
+        b.ToTable("release_lifecycle_policies");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).HasColumnName("id");
+        b.Property(x => x.TenantId).HasColumnName("tenant_id");
+        b.Property(x => x.ProductId).HasColumnName("product_id");
+        b.Property(x => x.Revision).HasColumnName("revision");
+        b.Property(x => x.EffectiveFrom).HasColumnName("effective_from");
+        b.Property(x => x.Channels).HasColumnName("channels").HasColumnType("jsonb").HasConversion(
+            v => JsonSerializer.Serialize(v, Json), v => JsonSerializer.Deserialize<List<LifecycleChannel>>(v, Json) ?? new List<LifecycleChannel>(),
+            Document<LifecycleChannel>());
+        b.Property(x => x.Exceptions).HasColumnName("exceptions").HasColumnType("jsonb").HasConversion(
+            v => JsonSerializer.Serialize(v, Json), v => JsonSerializer.Deserialize<List<LifecycleExemption>>(v, Json) ?? new List<LifecycleExemption>(),
+            Document<LifecycleExemption>());
+        b.Property(x => x.Note).HasColumnName("note").HasMaxLength(1000);
+        b.Property(x => x.CreatedAt).HasColumnName("created_at");
+        b.Property(x => x.CreatedBy).HasColumnName("created_by");
+        b.HasIndex(x => new { x.TenantId, x.ProductId, x.Revision }).IsUnique();
+        b.HasOne<Product>().WithMany().HasForeignKey(x => new { x.TenantId, x.ProductId })
+            .HasPrincipalKey(p => new { p.TenantId, p.Id }).OnDelete(DeleteBehavior.Restrict);
+        b.ToTable(t =>
+        {
+            t.HasCheckConstraint("ck_release_lifecycle_policies_revision", "revision >= 1");
+            t.HasCheckConstraint("ck_release_lifecycle_policies_effective", "effective_from >= created_at - interval '5 minutes'");
+        });
+    }
+
+    // Rows are insert-only; compare by content so EF never sees a phantom change.
+    private static ValueComparer<List<T>> Document<T>() => new(
+        (a, c) => JsonSerializer.Serialize(a, Json) == JsonSerializer.Serialize(c, Json),
+        v => JsonSerializer.Serialize(v, Json).GetHashCode(StringComparison.Ordinal),
+        v => JsonSerializer.Deserialize<List<T>>(JsonSerializer.Serialize(v, Json), Json)!);
 }

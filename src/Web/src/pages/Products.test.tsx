@@ -69,6 +69,17 @@ describe('Products', () => {
   });
 });
 
+// The lifecycle panel has its own tests; here it stays loading so it adds nothing to the page.
+const pending = () => new Promise<never>(() => undefined);
+const lifecycle = {
+  getLifecyclePolicy: pending,
+  reviseLifecyclePolicy: pending,
+  getProductLifecycle: pending,
+  getInstallationLifecycle: pending,
+  setInstallationChannel: pending,
+  listInstallations: pending,
+};
+
 describe('ProductDetail', () => {
   const detailClient = (over = {}) => ({
     getProduct: vi.fn().mockResolvedValue(product()),
@@ -80,7 +91,7 @@ describe('ProductDetail', () => {
   });
 
   it('shows both builds that share a version label as separate releases', async () => {
-    wrap(<ProductDetail tenant={tenant(['viewer'])} productId="p1" client={detailClient()} />);
+    wrap(<ProductDetail tenant={tenant(['viewer'])} productId="p1" lifecycle={lifecycle} client={detailClient()} />);
 
     expect(await screen.findByRole('link', { name: 'lab-app-b103' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'lab-app-b102' })).toBeTruthy();
@@ -93,7 +104,7 @@ describe('ProductDetail', () => {
     const registerRelease = vi
       .fn()
       .mockRejectedValue(new ApiError(400, undefined, { 'artifacts[0].digest': ['64 lower-case hexadecimal characters.'] }));
-    wrap(<ProductDetail tenant={tenant(['operator'])} productId="p1" client={detailClient({ registerRelease })} />);
+    wrap(<ProductDetail tenant={tenant(['operator'])} productId="p1" lifecycle={lifecycle} client={detailClient({ registerRelease })} />);
 
     fireEvent.change(await screen.findByLabelText('Manifest (JSON)'), { target: { value: '{"schemaVersion":1}' } });
     fireEvent.click(screen.getByRole('button', { name: 'Register release' }));
@@ -104,7 +115,7 @@ describe('ProductDetail', () => {
 
   it('refuses text that is not JSON before sending it', async () => {
     const registerRelease = vi.fn();
-    wrap(<ProductDetail tenant={tenant(['operator'])} productId="p1" client={detailClient({ registerRelease })} />);
+    wrap(<ProductDetail tenant={tenant(['operator'])} productId="p1" lifecycle={lifecycle} client={detailClient({ registerRelease })} />);
 
     fireEvent.change(await screen.findByLabelText('Manifest (JSON)'), { target: { value: '{oops' } });
     fireEvent.click(screen.getByRole('button', { name: 'Register release' }));
@@ -115,7 +126,7 @@ describe('ProductDetail', () => {
 
   it('says when the same manifest was already registered', async () => {
     const registerRelease = vi.fn().mockResolvedValue(release('r1', 'lab-app-b102'));
-    wrap(<ProductDetail tenant={tenant(['operator'])} productId="p1" client={detailClient({ registerRelease })} />);
+    wrap(<ProductDetail tenant={tenant(['operator'])} productId="p1" lifecycle={lifecycle} client={detailClient({ registerRelease })} />);
 
     await screen.findByRole('link', { name: 'lab-app-b102' });
     fireEvent.change(screen.getByLabelText('Manifest (JSON)'), { target: { value: '{}' } });
@@ -126,7 +137,7 @@ describe('ProductDetail', () => {
 
   it('archives only after confirmation and then stops offering registration', async () => {
     const client = detailClient();
-    wrap(<ProductDetail tenant={tenant(['administrator'])} productId="p1" client={client} />);
+    wrap(<ProductDetail tenant={tenant(['administrator'])} productId="p1" lifecycle={lifecycle} client={client} />);
 
     fireEvent.click(await screen.findByRole('button', { name: 'Archive' }));
     expect(client.setArchived).not.toHaveBeenCalled();

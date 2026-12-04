@@ -45,6 +45,7 @@ const installation = (over: Partial<Installation> = {}): Installation => ({
   productName: 'Lab App',
   environment: 'production',
   processOwnerRef: 'it-ops',
+  channel: null,
   status: 'active',
   inScope: true,
   createdAt: '2026-11-01T10:00:00Z',
@@ -151,10 +152,20 @@ function client(over: Partial<Parameters<typeof InstallationDetail>[0]['client']
   };
 }
 
+// The lifecycle panel has its own tests; here it stays loading so it adds nothing to the page.
+const pending = () => new Promise<never>(() => undefined);
+const lifecycle = {
+  getLifecyclePolicy: pending,
+  reviseLifecyclePolicy: pending,
+  getProductLifecycle: pending,
+  getInstallationLifecycle: pending,
+  setInstallationChannel: pending,
+  listInstallations: pending,
+};
 const renderDetail = (roles: Membership['roles'], api = client()) => {
   render(
     <I18nProvider initialLocale="en">
-      <InstallationDetail tenant={tenant(roles)} installationId="i1" client={api} />
+      <InstallationDetail tenant={tenant(roles)} installationId="i1" client={api} lifecycle={lifecycle} />
     </I18nProvider>,
   );
   return api;

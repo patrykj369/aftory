@@ -47,6 +47,7 @@ internal sealed class InstallationConfiguration : IEntityTypeConfiguration<Insta
         b.Property(x => x.ProductId).HasColumnName("product_id");
         b.Property(x => x.Environment).HasColumnName("environment").HasMaxLength(20).HasConversion(SnakeEnum.Converter<InstallationEnvironment>());
         b.Property(x => x.ProcessOwnerRef).HasColumnName("process_owner_ref").HasMaxLength(128);
+        b.Property(x => x.Channel).HasColumnName("channel").HasMaxLength(32);
         b.Property(x => x.Status).HasColumnName("status").HasMaxLength(20).HasConversion(SnakeEnum.Converter<UnitStatus>());
         b.Property(x => x.CreatedAt).HasColumnName("created_at");
         b.Property(x => x.CreatedBy).HasColumnName("created_by");

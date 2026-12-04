@@ -80,6 +80,7 @@ app.MapAuthEndpoints();
 app.MapMembershipEndpoints();
 app.MapPlatformEndpoints();
 app.MapProductEndpoints();
+app.MapLifecycleEndpoints();
 app.MapSbomEndpoints();
 app.MapInstalledBaseEndpoints();
 app.MapInstallationImportEndpoints();
