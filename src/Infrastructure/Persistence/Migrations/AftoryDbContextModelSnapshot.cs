@@ -839,6 +839,10 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("received_at");
 
+                    b.Property<Guid?>("RecheckOf")
+                        .HasColumnType("uuid")
+                        .HasColumnName("recheck_of");
+
                     b.Property<string>("ResolvedVia")
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
@@ -872,6 +876,10 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                     b.HasIndex("TenantId", "CredentialId");
 
                     b.HasIndex("TenantId", "InstallationId");
+
+                    b.HasIndex("TenantId", "RecheckOf")
+                        .IsUnique()
+                        .HasFilter("recheck_of IS NOT NULL");
 
                     b.HasIndex("TenantId", "NodeId", "ObservedAt");
 
@@ -2261,6 +2269,10 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("connection_id");
 
+                    b.Property<int>("ConsecutiveFailures")
+                        .HasColumnType("integer")
+                        .HasColumnName("consecutive_failures");
+
                     b.Property<string>("LastError")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
@@ -2313,6 +2325,10 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("RetiredBy")
                         .HasColumnType("uuid")
                         .HasColumnName("retired_by");
+
+                    b.Property<DateTimeOffset?>("RetryAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("retry_at");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -3602,6 +3618,12 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                     b.HasOne("Aftory.Domain.InstalledBase.Node", null)
                         .WithMany()
                         .HasForeignKey("TenantId", "NodeId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Aftory.Domain.Evidence.Observation", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "RecheckOf")
                         .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict);
 

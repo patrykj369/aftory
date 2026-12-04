@@ -14,14 +14,22 @@ public static class Cli
           aftory-emit sbom       --product <externalId> --release <id> --file <cyclonedx.json>
           aftory-emit deployment --installation <externalId> --node <externalId> --release <id> --run <runId>
                                  [--attempt <n>] [--result succeeded|failed|canceled] [--system <name>] [--at <utc>]
-          aftory-emit event      --file <event.json>      (an ingest event written by aftory-measure)
+          aftory-emit event      --file <event.json> [--dry-run]   (an ingest event, e.g. written by aftory-measure)
+        --dry-run asks what Aftory would do with the event and stores nothing; it also works before the source is activated.
         environment: AFTORY_URL (https://aftory.example), AFTORY_TOKEN (source credential; never on the command line)
-        exit codes: 0 stored or already known, 1 refused by Aftory, 2 usage, 3 Aftory unavailable
+        exit codes: 0 stored or already known (dry run: would be accepted), 1 refused by Aftory (dry run: would be refused
+                    or quarantined), 2 usage, 3 Aftory unavailable
         """;
 
     public static async Task<int> RunAsync(string[] args, TextWriter output, TextWriter error, Func<string, string?> environment, HttpClient? http,
         CancellationToken ct)
     {
+        var dryRun = args.Length > 0 && args[0] == "event" && args.Contains("--dry-run");
+        if (dryRun)
+        {
+            args = [.. args.Where(a => a != "--dry-run")];
+        }
+
         if (args.Length == 0 || !TryOptions(args[1..], out var o))
         {
             await error.WriteLineAsync(Usage);
@@ -76,6 +84,11 @@ public static class Cli
             using (owned)
             {
                 var client = new AftoryClient(http ?? owned!, token.Trim());
+                if (dryRun)
+                {
+                    return await DryRunAsync(await client.EventDryRunAsync(await File.ReadAllTextAsync(Need(o, "file"), ct), ct), output, error);
+                }
+
                 var result = args[0] switch
                 {
                     "release" => await client.RegisterReleaseAsync(Need(o, "product"), await File.ReadAllTextAsync(Need(o, "manifest"), ct), ct),
@@ -101,6 +114,56 @@ public static class Cli
             await error.WriteLineAsync(ex.Message);
             return 2;
         }
+    }
+
+    /// <summary>One line saying what would happen; the exit code lets a pipeline stop before the real send.</summary>
+    private static async Task<int> DryRunAsync(EmitResult result, TextWriter output, TextWriter error)
+    {
+        if (result.Outcome != EmitOutcome.AlreadyKnown)
+        {
+            await error.WriteLineAsync($"dry run: {result.Outcome} ({result.Status?.ToString(CultureInfo.InvariantCulture) ?? "no answer"})");
+            if (result.Body.Length > 0)
+            {
+                await error.WriteLineAsync(result.Body.Length <= 2000 ? result.Body : result.Body[..2000]);
+            }
+
+            return result.ExitCode == 0 ? 1 : result.ExitCode;
+        }
+
+        using var doc = System.Text.Json.JsonDocument.Parse(result.Body);
+        var root = doc.RootElement;
+        string? Text(string name) => root.TryGetProperty(name, out var v) && v.ValueKind == System.Text.Json.JsonValueKind.String ? v.GetString() : null;
+        var reasons = root.TryGetProperty("validationReasons", out var r) && r.ValueKind == System.Text.Json.JsonValueKind.Array
+            ? string.Join(", ", r.EnumerateArray().Select(x => x.GetString()))
+            : "";
+        var refusal = Text("refusal");
+        var validation = Text("validation");
+        // A source that is not active yet is the normal case while onboarding: say what happens once it is.
+        var pending = refusal == "source_not_active" && validation is not null;
+        var parts = new List<string>
+        {
+            pending ? $"would be {validation} once the source is activated" : refusal is null ? $"would be {validation}" : $"would be refused: {refusal}",
+        };
+        if ((refusal is null || pending) && reasons.Length > 0)
+        {
+            parts[0] += $" ({reasons})";
+        }
+
+        parts.Add($"node {Text("node")}");
+        if (root.TryGetProperty("recognition", out var rec) && rec.ValueKind == System.Text.Json.JsonValueKind.Object
+            && rec.TryGetProperty("status", out var status))
+        {
+            parts.Add($"release {status.GetString()}");
+        }
+
+        if (Text("alreadyReceived") is { } already)
+        {
+            parts.Add(already == "same" ? "already received" : "event id already used for a different event");
+        }
+
+        var ok = (refusal is null || pending) && validation == "accepted";
+        await (ok ? output : error).WriteLineAsync($"dry run: {string.Join("; ", parts)}; nothing stored");
+        return ok ? 0 : 1;
     }
 
     /// <summary>An event is stored even when Aftory cannot use it yet (unknown node, outside scope); the step log says so.</summary>

@@ -6,11 +6,13 @@ import * as installedBaseApi from '../api/installedBase';
 import type { Installation, InstalledNode } from '../api/installedBase';
 import * as sourcesApi from '../api/sources';
 import {
+  healthClass,
   sourceTypes,
   type EvidenceKind,
   type Observation,
   type ObservationValidation,
   type SourceDetail as Detail,
+  type SourceHealth,
   type SourceType,
 } from '../api/sources';
 import { explained, flaggedBy, qualityClass } from '../components/observation';
@@ -33,6 +35,8 @@ export type SourceDetailClient = Pick<
   | 'addNodeIdentity'
   | 'removeNodeIdentity'
   | 'listObservations'
+  | 'getSourceHealth'
+  | 'recheckObservation'
 >;
 export type InstallationsClient = Pick<typeof installedBaseApi, 'listInstallations' | 'listNodes'>;
 
@@ -151,6 +155,8 @@ export function SourceDetail({
           onRevoke={(reason) => act(() => client.revokeSource(tenant.tenantId, s.id, reason))} />}
       </section>
 
+      <Health key={`health-${s.trustRevision}-${s.status}-${s.lastSeenAt ?? ''}`} tenant={tenant} sourceId={s.id} client={client} />
+
       {s.allowedKinds.includes('pipeline') && <PipelineUse />}
       {s.allowedKinds.includes('runtime') && <MeasurementUse />}
 
@@ -198,7 +204,7 @@ export function SourceDetail({
         onRevoke={(id) => act(() => client.revokeCredential(tenant.tenantId, s.id, id))}
       />
 
-      <Observations tenant={tenant} sourceId={s.id} client={client} />
+      <Observations tenant={tenant} sourceId={s.id} client={client} canRecheck={editable} />
     </>
   );
 }
@@ -594,9 +600,37 @@ type ObservationFilter = Extract<ObservationValidation, 'accepted' | 'quarantine
 const observationFilters: ObservationFilter[] = [null, 'accepted', 'quarantined'];
 
 /** What the source sent and what the ingest decided (PSCP-021). Read-only: events are never edited, only resent. */
-function Observations({ tenant, sourceId, client }: { tenant: Membership; sourceId: string; client: Pick<SourceDetailClient, 'listObservations'> }) {
+function Observations({
+  tenant,
+  sourceId,
+  client,
+  canRecheck,
+}: {
+  tenant: Membership;
+  sourceId: string;
+  client: Pick<SourceDetailClient, 'listObservations' | 'recheckObservation'>;
+  canRecheck: boolean;
+}) {
   const { t, formatDateTime } = useI18n();
   const [filter, setFilter] = useState<ObservationFilter>(null);
+  const [reload, setReload] = useState(0);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [outcome, setOutcome] = useState<{ error: boolean; text: string } | null>(null);
+
+  /** Judges a quarantined event again under today's configuration; an accepted copy is stored next to the original. */
+  const recheck = async (o: Observation) => {
+    setBusy(o.id);
+    setOutcome(null);
+    try {
+      const result = await client.recheckObservation(tenant.tenantId, o.id);
+      setOutcome({ error: false, text: t(`recheck.${result.outcome}` as MessageKey) });
+      setReload((n) => n + 1);
+    } catch (err) {
+      setOutcome({ error: true, text: (err instanceof ApiError && err.detail) || t('products.actionFailed') });
+    } finally {
+      setBusy(null);
+    }
+  };
   const [loaded, setLoaded] = useState<{ filter: ObservationFilter; items: Observation[] | 'failed' } | null>(null);
   // A result for another filter is stale: show loading until this one arrives.
   const items = loaded?.filter === filter ? loaded.items : null;
@@ -608,7 +642,7 @@ function Observations({ tenant, sourceId, client }: { tenant: Membership; source
       () => !controller.signal.aborted && setLoaded({ filter, items: 'failed' }),
     );
     return () => controller.abort();
-  }, [client, tenant.tenantId, sourceId, filter]);
+  }, [client, tenant.tenantId, sourceId, filter, reload]);
 
   return (
     <section className="panel" aria-labelledby="source-observations">
@@ -623,6 +657,11 @@ function Observations({ tenant, sourceId, client }: { tenant: Membership; source
           </button>
         ))}
       </div>
+      {outcome && (
+        <p className={outcome.error ? 'notice' : 'hint'} role={outcome.error ? 'alert' : 'status'}>
+          {outcome.text}
+        </p>
+      )}
       {items === null && <p className="hint">{t('products.loading')}</p>}
       {items === 'failed' && (
         <p className="notice" role="alert">
@@ -691,12 +730,109 @@ function Observations({ tenant, sourceId, client }: { tenant: Membership; source
                         ))}
                       </ul>
                     )}
+                    {o.recheckOf && <span className="hint observation__sub">{t('recheck.copy')}</span>}
+                    {canRecheck && o.recheckable && (
+                      <button type="button" className="button-secondary observation__recheck" disabled={busy !== null} onClick={() => void recheck(o)}>
+                        {busy === o.id ? t('recheck.busy') : t('recheck.action')}
+                      </button>
+                    )}
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
+      )}
+    </section>
+  );
+}
+
+/**
+ * What the source last did and what it still needs (FR-074, docs/40): the state, when it last called and last delivered
+ * something that counts, its last quarantine and refusal, and the onboarding steps. Computed on the server.
+ */
+function Health({ tenant, sourceId, client }: { tenant: Membership; sourceId: string; client: Pick<SourceDetailClient, 'getSourceHealth'> }) {
+  const { t, formatDateTime } = useI18n();
+  const [health, setHealth] = useState<SourceHealth | 'failed' | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    client.getSourceHealth(tenant.tenantId, sourceId, controller.signal).then(setHealth, () => !controller.signal.aborted && setHealth('failed'));
+    return () => controller.abort();
+  }, [client, tenant.tenantId, sourceId]);
+
+  const when = (at: string | null) => (at ? <time dateTime={at}>{formatDateTime(new Date(at))}</time> : t('sources.never'));
+  return (
+    <section className="panel" aria-labelledby="source-health" aria-busy={health === null}>
+      <div>
+        <h2 id="source-health">{t('health.title')}</h2>
+        <p className="hint">{t('health.lead')}</p>
+      </div>
+      {health === null && <p className="hint">{t('products.loading')}</p>}
+      {health === 'failed' && (
+        <p className="notice" role="alert">
+          {t('health.failed')}
+        </p>
+      )}
+      {health && health !== 'failed' && (
+        <>
+          <p>
+            <span className={healthClass[health.state]}>{t(`health.state.${health.state}` as MessageKey)}</span>{' '}
+            <span className="hint">{t(`health.stateLead.${health.state}` as MessageKey)}</span>
+          </p>
+          <dl className="facts">
+            <div>
+              <dt>{t('health.lastContact')}</dt>
+              <dd>{when(health.lastContactAt)}</dd>
+            </div>
+            <div>
+              <dt>{t('health.lastAccepted')}</dt>
+              <dd>{when(health.lastAcceptedAt)}</dd>
+            </div>
+            <div>
+              <dt>{t('health.window')}</dt>
+              <dd>
+                {t('health.counts').replace('{accepted}', String(health.accepted)).replace('{quarantined}', String(health.quarantined))}
+              </dd>
+            </div>
+            {health.lastQuarantinedAt && (
+              <div className="facts__wide">
+                <dt>{t('health.lastQuarantine')}</dt>
+                <dd>
+                  {when(health.lastQuarantinedAt)}
+                  {health.lastQuarantineReasons.length > 0 && (
+                    <span className="hint block">
+                      {health.lastQuarantineReasons.map((r) => t(`observations.reason.${r}` as MessageKey)).join('; ')}
+                    </span>
+                  )}
+                </dd>
+              </div>
+            )}
+            {health.lastDenial && (
+              <div className="facts__wide">
+                <dt>{t('health.lastDenial')}</dt>
+                <dd>
+                  {when(health.lastDenial.at)} <span className="mono">{health.lastDenial.reason}</span>
+                </dd>
+              </div>
+            )}
+          </dl>
+          {health.onboarding.some((step) => !step.done) && (
+            <div>
+              <h3>{t('health.onboarding')}</h3>
+              <ul className="onboarding" aria-label={t('health.onboarding')}>
+                {health.onboarding.map((step) => (
+                  <li key={step.step} className={step.done ? 'onboarding__step onboarding__step--done' : 'onboarding__step'}>
+                    <span className="visually-hidden">{t(step.done ? 'health.done' : 'health.open')}: </span>
+                    {t(`health.step.${step.step}` as MessageKey)}
+                  </li>
+                ))}
+              </ul>
+              <p className="hint">{t('health.tryFirst')}</p>
+              <pre className="command">aftory-emit event --file event.json --dry-run</pre>
+            </div>
+          )}
+        </>
       )}
     </section>
   );

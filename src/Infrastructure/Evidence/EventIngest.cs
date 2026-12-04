@@ -32,7 +32,32 @@ public static class IngestDenials
 
 public sealed record ObservationView(Observation Observation, ObservationRecognition? Recognition, string? ReleaseExternalId, string? ReleaseVersionLabel);
 
-public sealed record IngestResult(IngestOutcome Outcome, Observation? Observation, string? Denial = null);
+public enum RecheckOutcome
+{
+    NotFound,
+    /// <summary>Accepted from the start, or itself a recheck copy: nothing to do (409).</summary>
+    NotQuarantined,
+    /// <summary>A reason no configuration can cure, such as a time in the future (409).</summary>
+    NotRecheckable,
+    /// <summary>The source may not send this today (inactive, kind no longer allowed, node out of scope): 409, audited.</summary>
+    SourceRefused,
+    /// <summary>Judged again and still quarantined; nothing is stored (200 with the reasons).</summary>
+    StillQuarantined,
+    /// <summary>An accepted copy was stored now (201).</summary>
+    Accepted,
+    /// <summary>An earlier recheck already stored the accepted copy (200).</summary>
+    AlreadyAccepted,
+}
+
+public sealed record RecheckResult(RecheckOutcome Outcome, Observation? Copy, IReadOnlyList<string> Reasons);
+
+public sealed record DryRunRecognition(string Status, string? ReleaseExternalId, string Quality, IReadOnlyList<string> Reasons);
+
+/// <summary>What the ingest would decide; <c>Refusal</c> null means the source may send it, <c>AlreadyReceived</c> is same / conflict / null.</summary>
+public sealed record DryRun(string? Refusal, string Node, string? Validation, IReadOnlyList<string> Reasons, DryRunRecognition? Recognition,
+    string? AlreadyReceived);
+
+public sealed record IngestResult(IngestOutcome Outcome, Observation? Observation, string? Denial = null, IReadOnlyList<string>? Reasons = null);
 
 /// <summary>
 /// Takes one validated event from an authenticated source (FR-041, FR-070, docs/06 §4). Duplicates return the earlier
@@ -40,7 +65,8 @@ public sealed record IngestResult(IngestOutcome Outcome, Observation? Observatio
 /// node outside its scope are refused and audited (T-SEC-02). Everything else is stored, append-only, and judged against
 /// the current policy: problems with time or identity put it in quarantine (T-EV-04), where it never counts as evidence.
 /// </summary>
-public sealed class EventIngest(AftoryDbContext db, SourceDirectory directory, EvidencePolicies policies, AuditLog audit, Outbox outbox, IClock clock)
+public sealed class EventIngest(AftoryDbContext db, SourceDirectory directory, EvidencePolicies policies, AuditLog audit, Outbox outbox, IClock clock,
+    IngestEventValidator validator)
 {
     public async Task<IngestResult> IngestAsync(Source source, SourceCredential credential, IngestEvent evt, CancellationToken ct)
     {
@@ -60,18 +86,35 @@ public sealed class EventIngest(AftoryDbContext db, SourceDirectory directory, E
             return await DenyAsync(source, evt, IngestDenials.OutOfScope, ct);
         }
 
+        return await StoreAsync(source, credential.Id, evt, node, null, ct);
+    }
+
+    /// <summary>
+    /// Stores one event the source may send, judged against the current policy. <paramref name="recheckOf"/> names the
+    /// quarantined observation an accepted recheck copies; such a copy is stored only when it is accepted.
+    /// </summary>
+    private async Task<IngestResult> StoreAsync(Source source, Guid credentialId, IngestEvent evt, NodeResolution node, Observation? recheckOf,
+        CancellationToken ct)
+    {
         var policy = await policies.CurrentAsync(ct);
         // PostgreSQL keeps microseconds: the receipt of a retry must equal the first one.
         var now = new DateTimeOffset(clock.UtcNow.UtcTicks / 10 * 10, TimeSpan.Zero);
         var resolved = node.Status == NodeResolutionStatus.Resolved;
         var decommissioned = resolved && await db.Nodes.AnyAsync(n => n.Id == node.NodeId && n.Status == UnitStatus.Decommissioned, ct);
         var reasons = Judge(evt, node.Status, decommissioned, policy, now);
+        if (recheckOf is not null && reasons.Count > 0)
+        {
+            return new IngestResult(IngestOutcome.Stored, null, Reasons: reasons);
+        }
+
         var observation = new Observation
         {
             Id = Guid.CreateVersion7(),
             TenantId = source.TenantId,
             SourceId = source.Id,
-            EventId = evt.EventId,
+            // A recheck keeps the sender's id in the payload; the stored id must stay unique per source (FR-070).
+            EventId = recheckOf is null ? evt.EventId : $"recheck:{recheckOf.Id:N}",
+            RecheckOf = recheckOf?.Id,
             ContentHash = evt.ContentHash,
             Kind = evt.Kind,
             InstallationExternalId = evt.InstallationExternalId,
@@ -89,7 +132,7 @@ public sealed class EventIngest(AftoryDbContext db, SourceDirectory directory, E
             ValidationReasons = reasons,
             SourceTrustRevision = source.TrustRevision,
             PolicyRevision = policy.Revision,
-            CredentialId = credential.Id,
+            CredentialId = credentialId,
             Payload = evt.CanonicalPayload,
         };
         db.Observations.Add(observation);
@@ -127,12 +170,136 @@ public sealed class EventIngest(AftoryDbContext db, SourceDirectory directory, E
         }
         catch (DbUpdateException ex) when (ex.InnerException is Npgsql.PostgresException { SqlState: Npgsql.PostgresErrorCodes.UniqueViolation })
         {
-            // A concurrent retry of the same event won the insert: answer as if this request came second.
+            // A concurrent retry of the same event (or a concurrent recheck) won the insert: answer as if this request came second.
             db.ChangeTracker.Clear();
+            if (recheckOf is not null)
+            {
+                return new IngestResult(IngestOutcome.Duplicate,
+                    await db.Observations.AsNoTracking().SingleAsync(o => o.RecheckOf == recheckOf.Id, ct));
+            }
+
             return await RepeatAsync(source, evt, ct) ?? throw new InvalidOperationException("Unique violation without a stored event.", ex);
         }
 
         return new IngestResult(IngestOutcome.Stored, observation);
+    }
+
+    /// <summary>Quarantine reasons a change of configuration can cure; time and data problems never become evidence by waiting.</summary>
+    public static readonly IReadOnlySet<string> RecheckableReasons = new HashSet<string>(StringComparer.Ordinal)
+    {
+        QuarantineReasons.NodeUnknown, QuarantineReasons.IdentityMismatch, QuarantineReasons.MethodNotInPolicy,
+    };
+
+    /// <summary>
+    /// Judges a quarantined observation again, under today's mappings, scope and policy (FR-074, docs/40). Only when it
+    /// passes now is an accepted copy stored, pointing at the original, which stays quarantined for the record. A copy is
+    /// judged like a new event, so an observation that is too old simply ages out in the evidence engine.
+    /// </summary>
+    public async Task<RecheckResult> RecheckAsync(Guid observationId, CancellationToken ct)
+    {
+        var original = await db.Observations.AsNoTracking().SingleOrDefaultAsync(o => o.Id == observationId, ct);
+        if (original is null)
+        {
+            return new(RecheckOutcome.NotFound, null, []);
+        }
+
+        if (original.Validation != EvidenceValidation.Quarantined || original.RecheckOf is not null)
+        {
+            return new(RecheckOutcome.NotQuarantined, null, []);
+        }
+
+        if (original.ValidationReasons.Any(r => !RecheckableReasons.Contains(r)))
+        {
+            return new(RecheckOutcome.NotRecheckable, null, [.. original.ValidationReasons.Where(r => !RecheckableReasons.Contains(r))]);
+        }
+
+        if (await db.Observations.AsNoTracking().SingleOrDefaultAsync(o => o.RecheckOf == original.Id, ct) is { } done)
+        {
+            return new(RecheckOutcome.AlreadyAccepted, done, []);
+        }
+
+        var source = await db.Sources.AsNoTracking().SingleAsync(s => s.Id == original.SourceId, ct);
+        var (evt, _) = await validator.ParseAsync(System.Text.Encoding.UTF8.GetBytes(original.Payload), ct);
+        if (evt is null)
+        {
+            // The contract no longer accepts what it accepted then; nothing new is stored.
+            return new(RecheckOutcome.NotRecheckable, null, ["payload_invalid"]);
+        }
+
+        string? refusal = source.Status != SourceStatus.Active ? IngestDenials.SourceNotActive
+            : !SourceDirectory.Permits(source, evt.Kind) ? IngestDenials.KindNotAllowed : null;
+        var node = await directory.ResolveNodeAsync(source.Id, evt.InstallationExternalId, evt.NodeExternalId, ct);
+        refusal ??= node.Status == NodeResolutionStatus.OutOfScope ? IngestDenials.OutOfScope : null;
+        if (refusal is not null)
+        {
+            await audit.AppendAsync("ingest.recheck_refused", source.TenantId, AuditOutcome.Denied, "observation", original.Id.ToString(), new { refusal }, ct);
+            return new(RecheckOutcome.SourceRefused, null, [refusal]);
+        }
+
+        var result = await StoreAsync(source, original.CredentialId, evt, node, original, ct);
+        if (result.Observation is null)
+        {
+            await audit.AppendAsync("ingest.rechecked", source.TenantId, AuditOutcome.Failed, "observation", original.Id.ToString(),
+                new { validation = "quarantined", reasons = result.Reasons }, ct);
+            return new(RecheckOutcome.StillQuarantined, null, result.Reasons ?? []);
+        }
+
+        if (result.Outcome == IngestOutcome.Duplicate)
+        {
+            return new(RecheckOutcome.AlreadyAccepted, result.Observation, []);
+        }
+
+        await audit.AppendAsync("ingest.rechecked", source.TenantId, AuditOutcome.Succeeded, "observation", original.Id.ToString(),
+            new { validation = "accepted", copyId = result.Observation.Id }, ct);
+        return new(RecheckOutcome.Accepted, result.Observation, []);
+    }
+
+    /// <summary>
+    /// Everything the ingest would decide about an event, without storing, auditing or announcing anything (FR-074, safe
+    /// onboarding): whether the source may send it, which node it names, whether it would be accepted or quarantined and
+    /// why, and which release a runtime observation would be recognised as. Works for a pending source too, so an
+    /// integration can be tried before an administrator lets anything it sends count.
+    /// </summary>
+    public async Task<DryRun> DryRunAsync(Source source, IngestEvent evt, CancellationToken ct)
+    {
+        var earlier = await db.Observations.AsNoTracking().Where(o => o.SourceId == source.Id && o.EventId == evt.EventId)
+            .Select(o => o.ContentHash).SingleOrDefaultAsync(ct);
+        string? refusal = source.Status != SourceStatus.Active ? IngestDenials.SourceNotActive
+            : !SourceDirectory.Permits(source, evt.Kind) ? IngestDenials.KindNotAllowed : null;
+        var node = await directory.ResolveNodeAsync(source.Id, evt.InstallationExternalId, evt.NodeExternalId, ct);
+        if (node.Status == NodeResolutionStatus.OutOfScope)
+        {
+            return new(IngestDenials.OutOfScope, Persistence.Configurations.SnakeEnumPublic.ToWire(node.Status), null, [], null,
+                earlier is null ? null : earlier == evt.ContentHash ? "same" : "conflict");
+        }
+
+        var policy = await policies.CurrentAsync(ct);
+        var now = clock.UtcNow;
+        var resolved = node.Status == NodeResolutionStatus.Resolved;
+        var decommissioned = resolved && await db.Nodes.AnyAsync(n => n.Id == node.NodeId && n.Status == UnitStatus.Decommissioned, ct);
+        var reasons = Judge(evt, node.Status, decommissioned, policy, now);
+        DryRunRecognition? recognition = null;
+        if (reasons.Count == 0 && resolved)
+        {
+            var probe = new Observation
+            {
+                EventId = evt.EventId,
+                ContentHash = evt.ContentHash,
+                Kind = evt.Kind,
+                InstallationExternalId = evt.InstallationExternalId,
+                NodeExternalId = evt.NodeExternalId,
+                InstallationId = node.InstallationId,
+                NodeId = node.NodeId,
+                Payload = "{}",
+            };
+            var r = await RecogniseAsync(probe, evt, now, ct);
+            var release = r.ReleaseId is { } id ? await db.Releases.AsNoTracking().Where(x => x.Id == id).Select(x => x.ExternalId).SingleAsync(ct) : null;
+            recognition = new DryRunRecognition(Persistence.Configurations.SnakeEnumPublic.ToWire(r.Status), release,
+                Persistence.Configurations.SnakeEnumPublic.ToWire(r.Quality), r.Reasons);
+        }
+
+        return new(refusal, Persistence.Configurations.SnakeEnumPublic.ToWire(node.Status), reasons.Count == 0 ? "accepted" : "quarantined", reasons,
+            recognition, earlier is null ? null : earlier == evt.ContentHash ? "same" : "conflict");
     }
 
     /// <summary>

@@ -88,6 +88,7 @@ const client = (over: Partial<DependencyTrackClient> = {}): DependencyTrackClien
   retireDtMapping: vi.fn(() => Promise.resolve(mapping({ status: 'retired' }))),
   syncDtMapping: vi.fn(() => Promise.resolve({ jobId: 'j1' })),
   listDtSyncs: vi.fn(() => Promise.resolve([sync()])),
+  getIntegrationStatus: vi.fn(() => Promise.reject(new ApiError(403))),
   listProducts: vi.fn(() =>
     Promise.resolve({
       items: [{ id: 'prod1', externalId: 'lab-app', name: 'Lab App', archived: false, createdAt: '', archivedAt: null, releaseCount: 2, latestReleaseAt: null }],
@@ -189,6 +190,30 @@ describe('DependencyTrackPanel', () => {
     expect(await screen.findByText('Failed')).toBeTruthy();
     expect(screen.getByText('The server reported an error.')).toBeTruthy();
     expect(screen.getByText(/Showing findings from the last good synchronisation/)).toBeTruthy();
+  });
+
+  it('says when a failing synchronisation is tried again', async () => {
+    const health = (state: 'retrying' | 'needs_action', n: number) => ({
+      evaluatedAt: '',
+      windowHours: 24,
+      sources: [],
+      dependencyTrack: {
+        enabled: true,
+        baseUrl: connection.baseUrl,
+        syncIntervalMinutes: 60,
+        mappings: [{ mappingId: 'm1', releaseId: 'r101', projectName: 'lab-app', state, lastSyncAt: '2026-12-03T11:00:01Z', lastSuccessAt: '2026-12-03T10:00:01Z',
+          lastError: 'server_error', consecutiveFailures: n, nextAttemptAt: '2026-12-03T11:10:01Z' }],
+      },
+    });
+    const failing = vi.fn(() => Promise.resolve([mapping({ lastError: 'server_error', lastSync: sync({ outcome: 'failed', error: 'server_error', findings: 0 }) })]));
+    renderPanel(['administrator'], client({ listDtMappings: failing, getIntegrationStatus: vi.fn(() => Promise.resolve(health('retrying', 2))) }));
+    expect(await screen.findByText('Retrying by itself')).toBeTruthy();
+    expect(screen.getByText(/Failed 2 times in a row; next attempt/)).toBeTruthy();
+    cleanup();
+
+    renderPanel(['administrator'], client({ listDtMappings: failing, getIntegrationStatus: vi.fn(() => Promise.resolve(health('needs_action', 3))) }));
+    expect(await screen.findByText('Needs action')).toBeTruthy();
+    expect(screen.getByText(/does not go away by itself/)).toBeTruthy();
   });
 
   it('lets only deciders approve or retire, and retiring needs a reason', async () => {

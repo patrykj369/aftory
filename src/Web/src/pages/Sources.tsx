@@ -3,13 +3,13 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { ApiError } from '../api/client';
 import type { Membership } from '../api/identity';
 import * as sourcesApi from '../api/sources';
-import { evidenceKinds, sourceTypes, type EvidenceKind, type EvidencePolicy, type Source, type SourceType } from '../api/sources';
+import { evidenceKinds, healthClass, sourceTypes, type EvidenceKind, type EvidencePolicy, type Source, type SourceHealthState, type SourceType } from '../api/sources';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
 import { Link, navigate } from '../router';
 import { hasAnyRole } from '../session/SessionProvider';
 
-export type SourcesClient = Pick<typeof sourcesApi, 'listSources' | 'createSource' | 'getEvidencePolicy' | 'reviseEvidencePolicy'>;
+export type SourcesClient = Pick<typeof sourcesApi, 'listSources' | 'createSource' | 'getEvidencePolicy' | 'reviseEvidencePolicy' | 'getIntegrationStatus'>;
 
 type Load<T> = { kind: 'loading' } | { kind: 'failed' } | { kind: 'ready'; value: T };
 
@@ -25,12 +25,18 @@ export function Sources({ tenant, client = sourcesApi }: { tenant: Membership; c
   const { t, formatDateTime } = useI18n();
   const isAdmin = hasAnyRole(tenant, 'administrator');
   const [list, setList] = useState<Load<Source[]>>({ kind: 'loading' });
+  // The health of each source; the list stands on its own if the status cannot be read.
+  const [health, setHealth] = useState<Map<string, SourceHealthState>>(new Map());
 
   useEffect(() => {
     const controller = new AbortController();
     client.listSources(tenant.tenantId, controller.signal).then(
       (value) => setList({ kind: 'ready', value }),
       () => !controller.signal.aborted && setList({ kind: 'failed' }),
+    );
+    client.getIntegrationStatus(tenant.tenantId, controller.signal).then(
+      (status) => setHealth(new Map(status.sources.map((h) => [h.sourceId, h.state]))),
+      () => undefined,
     );
     return () => controller.abort();
   }, [client, tenant.tenantId]);
@@ -74,6 +80,7 @@ export function Sources({ tenant, client = sourcesApi }: { tenant: Membership; c
                     </td>
                     <td data-label={t('sources.status')}>
                       <span className={sourceStatusClass[s.status]}>{t(`sources.state.${s.status}` as MessageKey)}</span>
+                      <HealthBadge state={health.get(s.id)} status={s.status} />
                     </td>
                     <td data-label={t('sources.kinds')}>
                       {s.allowedKinds.length === 0 ? <span className="hint">{t('sources.noKinds')}</span> : <Kinds kinds={s.allowedKinds} />}
@@ -96,6 +103,17 @@ export function Sources({ tenant, client = sourcesApi }: { tenant: Membership; c
       {isAdmin && <CreateSource tenant={tenant} client={client} />}
       <PolicyPanel tenant={tenant} client={client} canEdit={isAdmin} />
     </>
+  );
+}
+
+/** The health state, shown only where it says more than the status (an active source's real condition). */
+function HealthBadge({ state, status }: { state: SourceHealthState | undefined; status: Source['status'] }) {
+  const { t } = useI18n();
+  if (!state || status !== 'active') return null;
+  return (
+    <span className="block">
+      <span className={healthClass[state]}>{t(`health.state.${state}` as MessageKey)}</span>
+    </span>
   );
 }
 

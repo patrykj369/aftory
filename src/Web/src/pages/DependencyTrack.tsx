@@ -6,14 +6,21 @@ import type { DtMapping, DtProject, DtStatus, DtSync } from '../api/dependencyTr
 import type { Membership } from '../api/identity';
 import * as productsApi from '../api/products';
 import type { Product, Release } from '../api/products';
+import * as sourcesApi from '../api/sources';
+import type { SyncHealth } from '../api/sources';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
 import { Link } from '../router';
 import { hasAnyRole } from '../session/SessionProvider';
 
-export type DependencyTrackClient = typeof dtApi & Pick<typeof productsApi, 'listProducts' | 'listReleases'>;
+export type DependencyTrackClient = typeof dtApi & Pick<typeof productsApi, 'listProducts' | 'listReleases'> & Pick<typeof sourcesApi, 'getIntegrationStatus'>;
 
-const defaultClient: DependencyTrackClient = { ...dtApi, listProducts: productsApi.listProducts, listReleases: productsApi.listReleases };
+const defaultClient: DependencyTrackClient = {
+  ...dtApi,
+  listProducts: productsApi.listProducts,
+  listReleases: productsApi.listReleases,
+  getIntegrationStatus: sourcesApi.getIntegrationStatus,
+};
 
 type Load<T> = { kind: 'loading' } | { kind: 'failed'; code?: string } | { kind: 'ready'; value: T };
 
@@ -245,6 +252,8 @@ function Mappings({ tenant, client }: { tenant: Membership; client: DependencyTr
   const cause = useCause();
   const canDecide = hasAnyRole(tenant, 'administrator', 'security-manager');
   const [mappings, setMappings] = useState<Load<DtMapping[]>>({ kind: 'loading' });
+  // Retry state and next attempt per mapping (docs/40); readers without access to the status simply do not see it.
+  const [health, setHealth] = useState<Map<string, SyncHealth>>(new Map());
   const [projects, setProjects] = useState<Load<{ items: DtProject[]; total: number }>>({ kind: 'loading' });
   const [version, setVersion] = useState(0);
   const [message, setMessage] = useState<{ error: boolean; text: string } | null>(null);
@@ -257,6 +266,10 @@ function Mappings({ tenant, client }: { tenant: Membership; client: DependencyTr
     client.listDtMappings(tenant.tenantId, controller.signal).then(
       (value) => setMappings({ kind: 'ready', value }),
       () => !controller.signal.aborted && setMappings({ kind: 'failed' }),
+    );
+    client.getIntegrationStatus(tenant.tenantId, controller.signal).then(
+      (status) => setHealth(new Map((status.dependencyTrack?.mappings ?? []).map((h) => [h.mappingId, h]))),
+      () => undefined,
     );
     client.listDtProjects(tenant.tenantId, 1, controller.signal).then(
       (value) => setProjects({ kind: 'ready', value }),
@@ -332,7 +345,7 @@ function Mappings({ tenant, client }: { tenant: Membership; client: DependencyTr
                         <span className={mappingClass[m.status]}>{t(`dtrack.mapping.${m.status}` as MessageKey)}</span>
                       </td>
                       <td data-label={t('dtrack.lastSync')}>
-                        <LastSync mapping={m} />
+                        <LastSync mapping={m} health={health.get(m.id)} />
                       </td>
                       <td className="cell-actions">
                         {m.status === 'proposed' && canDecide && (
@@ -484,13 +497,17 @@ function Mappings({ tenant, client }: { tenant: Membership; client: DependencyTr
   );
 }
 
-function LastSync({ mapping }: { mapping: DtMapping }) {
+function LastSync({ mapping, health }: { mapping: DtMapping; health?: SyncHealth }) {
   const { t, formatDateTime } = useI18n();
   const cause = useCause();
   const s = mapping.lastSync;
   if (!s) return <span className="hint">{t(mapping.status === 'approved' ? 'dtrack.pending' : 'dtrack.never')}</span>;
+  const next = health?.nextAttemptAt ? formatDateTime(new Date(health.nextAttemptAt)) : null;
   return (
     <>
+      {health && (health.state === 'retrying' || health.state === 'needs_action') && (
+        <span className="status status-review sync-state">{t(`dtrack.sync.${health.state}` as MessageKey)}</span>
+      )}
       <span className={s.outcome === 'failed' ? 'status status-review' : 'status status-ok'}>{t(`dtrack.outcome.${s.outcome}` as MessageKey)}</span>
       <span className="hint block">
         <time dateTime={s.finishedAt}>{formatDateTime(new Date(s.finishedAt))}</time>
@@ -499,6 +516,13 @@ function LastSync({ mapping }: { mapping: DtMapping }) {
       {s.outcome === 'failed' && <span className="block">{cause(s.error)}</span>}
       {s.outcome === 'failed' && mapping.lastSuccessAt && (
         <span className="hint block">{t('dtrack.keptSince').replace('{time}', formatDateTime(new Date(mapping.lastSuccessAt)))}</span>
+      )}
+      {health && next && health.state !== 'disabled' && (
+        <span className="hint block">
+          {t(health.state === 'retrying' ? 'dtrack.sync.retryAt' : health.state === 'needs_action' ? 'dtrack.sync.regularAt' : 'dtrack.sync.nextAt')
+            .replace('{time}', next)
+            .replace('{n}', String(health.consecutiveFailures))}
+        </span>
       )}
     </>
   );

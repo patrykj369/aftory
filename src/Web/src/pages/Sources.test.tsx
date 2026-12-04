@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../api/client';
 import type { Membership } from '../api/identity';
-import type { EvidencePolicy, Observation, Source, SourceDetail as Detail } from '../api/sources';
+import type { EvidencePolicy, Observation, Source, SourceDetail as Detail, SourceHealth } from '../api/sources';
 import { I18nProvider } from '../i18n/I18nProvider';
 import { SourceDetail, type InstallationsClient, type SourceDetailClient } from './SourceDetail';
 import { Sources, type SourcesClient } from './Sources';
@@ -41,11 +41,29 @@ const policy: EvidencePolicy = {
   isDefault: true,
 };
 
+const health = (over: Partial<SourceHealth> = {}): SourceHealth => ({
+  sourceId: 's1',
+  name: 'Lab collector',
+  type: 'collector',
+  status: 'active',
+  state: 'healthy',
+  onboarding: (['kinds', 'scope', 'activated', 'credential', 'first_contact', 'first_event', 'first_accepted'] as const).map((step) => ({ step, done: true })),
+  lastContactAt: '2026-12-02T10:00:00Z',
+  lastAcceptedAt: '2026-12-02T10:00:00Z',
+  lastQuarantinedAt: null,
+  lastQuarantineReasons: [],
+  accepted: 3,
+  quarantined: 0,
+  lastDenial: null,
+  ...over,
+});
+
 const listClient = (over: Partial<SourcesClient> = {}): SourcesClient => ({
   listSources: vi.fn().mockResolvedValue([source({ status: 'active', scopeEntries: 2 }), source({ id: 's2', name: 'Old CI', status: 'revoked' })]),
   createSource: vi.fn().mockResolvedValue({ source: source(), scope: [], nodeIdentities: [], credentials: [] }),
   getEvidencePolicy: vi.fn().mockResolvedValue({ current: policy, history: [] }),
   reviseEvidencePolicy: vi.fn().mockResolvedValue({ ...policy, revision: 1, isDefault: false }),
+  getIntegrationStatus: vi.fn().mockResolvedValue({ evaluatedAt: '', windowHours: 24, sources: [health({ state: 'quarantining' })], dependencyTrack: null }),
   ...over,
 });
 
@@ -58,6 +76,7 @@ describe('Sources', () => {
     const table = await screen.findByRole('table');
     expect(within(table).getByText('Active')).toBeTruthy();
     expect(within(table).getByText('Revoked')).toBeTruthy();
+    expect(await within(table).findByText('Everything quarantined')).toBeTruthy();
     expect(await screen.findByText('24 h')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Register source' })).toBeNull();
     expect(screen.queryByRole('button', { name: /Save as revision/ })).toBeNull();
@@ -98,6 +117,8 @@ const detailClient = (d: Detail, over: Partial<SourceDetailClient> = {}): Source
   addNodeIdentity: vi.fn().mockResolvedValue(d),
   removeNodeIdentity: vi.fn().mockResolvedValue(undefined),
   listObservations: vi.fn().mockResolvedValue([]),
+  getSourceHealth: vi.fn().mockResolvedValue(health()),
+  recheckObservation: vi.fn().mockResolvedValue({ outcome: 'accepted', reasons: [], copy: null }),
   ...over,
 });
 
@@ -166,6 +187,8 @@ describe('SourceDetail', () => {
       validationReasons: [],
       sourceTrustRevision: 3,
       policyRevision: 0,
+      recheckOf: null,
+      recheckable: false,
       recognition: {
         algorithm: 'release-recognition-v1',
         status: 'recognised',
@@ -196,5 +219,50 @@ describe('SourceDetail', () => {
     await waitFor(() => expect(listObservations).toHaveBeenLastCalledWith('t1', 's1', 'quarantined', expect.anything()));
     await waitFor(() => expect(within(section).queryByText('demo-runtime-001')).toBeNull());
     expect(within(section).getByText('unknown-1')).toBeTruthy();
+  });
+
+  it('shows the integration status with what is still missing to onboard it', async () => {
+    const pending = health({
+      status: 'pending',
+      state: 'not_activated',
+      lastContactAt: null,
+      lastAcceptedAt: null,
+      accepted: 0,
+      onboarding: health().onboarding.map((s) => ({ ...s, done: ['kinds', 'scope', 'credential'].includes(s.step) })),
+      lastDenial: { at: '2026-12-02T10:00:00Z', reason: 'source_not_active' },
+    });
+    wrap(<SourceDetail tenant={tenant(['security-manager'])} sourceId="s1" client={detailClient(detail(), { getSourceHealth: vi.fn().mockResolvedValue(pending) })} installations={installations} />);
+
+    const section = (await screen.findByRole('heading', { name: 'Integration status' })).closest('section') as HTMLElement;
+    expect(await within(section).findByText('Not activated')).toBeTruthy();
+    const steps = within(section).getByRole('list', { name: 'Onboarding' });
+    expect(within(steps).getAllByText('still open:').length).toBe(4);
+    expect(within(steps).getByText('Activated').closest('li')?.className).not.toContain('--done');
+    expect(within(section).getByText('source_not_active')).toBeTruthy();
+    expect(within(section).getByText(/--dry-run/)).toBeTruthy();
+  });
+
+  it('lets an administrator check a quarantined event again after fixing the configuration', async () => {
+    const quarantined: Observation = {
+      id: 'o2', eventId: 'host-1', kind: 'runtime', installationExternalId: 'lab-install-01', nodeExternalId: 'host-7f3a', installationId: null, nodeId: null,
+      resolvedVia: null, observedAt: '2026-12-02T09:59:00Z', receivedAt: '2026-12-02T10:00:00Z', processStartedAt: null, method: 'application-runtime-manifest-v1',
+      claimedReleaseExternalId: null, validation: 'quarantined', validationReasons: ['node_unknown'], sourceTrustRevision: 1, policyRevision: 0, recognition: null,
+      recheckOf: null, recheckable: true,
+    };
+    const listObservations = vi.fn().mockResolvedValue([quarantined]);
+    const c = detailClient(detail({ source: source({ status: 'active' }) }), { listObservations });
+    wrap(<SourceDetail tenant={tenant(['administrator'])} sourceId="s1" client={c} installations={installations} />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Check again' }));
+    await waitFor(() => expect(c.recheckObservation).toHaveBeenCalledWith('t1', 'o2'));
+    expect(await screen.findByText(/Accepted under the current configuration/)).toBeTruthy();
+    await waitFor(() => expect(listObservations).toHaveBeenCalledTimes(2));
+  });
+
+  it('does not offer a recheck to a Security Manager', async () => {
+    const listObservations = vi.fn().mockResolvedValue([]);
+    wrap(<SourceDetail tenant={tenant(['security-manager'])} sourceId="s1" client={detailClient(detail(), { listObservations })} installations={installations} />);
+    await screen.findByRole('heading', { name: 'Received events' });
+    expect(screen.queryByRole('button', { name: 'Check again' })).toBeNull();
   });
 });

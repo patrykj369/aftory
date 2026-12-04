@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Aftory API
-  version: 1.0.0-draft.24
+  version: 1.0.0-draft.25
   summary: Versioned HTTP contract of the Aftory platform (PSCP-004).
   description: |
     Contract-first description of the MVP API (docs/06 §3). `x-aftory-status` says whether an
@@ -2006,6 +2006,125 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /ingest/events/dry-run:
+    post:
+      tags: [Evidence]
+      operationId: dryRunIngestEvent
+      summary: Say what POST /ingest/events would do with an event, without storing it (FR-074, docs/40).
+      description: |
+        Safe onboarding: the same schema, scope, node and policy checks as POST /ingest/events, but nothing is
+        stored, audited or announced, and no evidence state changes. It also answers for a source that is
+        not active yet, with refusal source_not_active and the validation the event would get once it is.
+        alreadyReceived says whether the eventId is already stored (same: identical body; conflict: another
+        body). Rate limited like the real endpoint. aftory-emit event --dry-run calls it.
+      security:
+        - integration: []
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-043
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '../schemas/ingest-event.v1.schema.json' }
+      responses:
+        '200':
+          description: What would happen
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IngestDryRun' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '413': { $ref: '#/components/responses/Problem' }
+        '415': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /observations/{observationId}/recheck:
+    parameters:
+      - name: observationId
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/Id' }
+    post:
+      tags: [Evidence]
+      operationId: recheckObservation
+      summary: Judge a quarantined event again under today's configuration. Administrator only (FR-074, docs/40).
+      description: |
+        Only for quarantine reasons that configuration can cure: node_unknown, identity_mismatch and
+        method_not_in_policy. The source must still be active, allowed the kind and scoped to the node; the
+        stored payload is checked again with the current mappings and policy. When it passes, an accepted copy
+        is stored append-only with recheckOf pointing at the original and eventId recheck:{original id}; the
+        original stays quarantined as the record. Each original is accepted at most once. Audited as
+        ingest.rechecked, or ingest.recheck_refused when the source may no longer send it.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-043
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '201':
+          description: Accepted now; the copy
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecheckResult' }
+        '200':
+          description: Still quarantined, or already accepted by an earlier recheck
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecheckResult' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409':
+          description: Not quarantined, quarantined for a reason no configuration cures, or the source may not send it today
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /integrations/status:
+    get:
+      tags: [Evidence sources]
+      operationId: getIntegrationStatus
+      summary: State of every source and Dependency-Track mapping. Administrator and Security Manager (FR-074, docs/40).
+      description: |
+        Computed on the server from stored facts: for each source when it last called, last delivered an
+        accepted event and was last quarantined or refused, the counts of the last 24 hours and the onboarding
+        steps; for each approved Dependency-Track mapping the last success, the last error and the next attempt.
+        A failing integration is never a reason for a state elsewhere: its evidence only ages out.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-043
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Status
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IntegrationStatus' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /sources/{sourceId}/health:
+    parameters:
+      - name: sourceId
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/Id' }
+    get:
+      tags: [Evidence sources]
+      operationId: getSourceHealth
+      summary: The integration status of one source. Administrator and Security Manager (FR-074, docs/40).
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-043
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Status of the source
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SourceHealth' }
+        '404': { $ref: '#/components/responses/Problem' }
         default: { $ref: '#/components/responses/Problem' }
 
   /sources/{sourceId}/observations:
@@ -4595,7 +4714,7 @@ components:
               id: { $ref: '#/components/schemas/Id' }
               name: { type: string }
               status: { enum: [pending, active, suspended, revoked] }
-              issue: { enum: [not_activated, suspended, never_seen, silent] }
+              issue: { enum: [not_activated, suspended, never_seen, silent, quarantining, degraded] }
               lastSeenAt: { type: [string, 'null'], format: date-time }
         jobs:
           type: object
@@ -4704,6 +4823,111 @@ components:
             - $ref: '#/components/schemas/Recognition'
             - type: 'null'
           description: Newest recognition; null for quarantined events, which are never recognised.
+        recheckOf: { type: [string, 'null'], format: uuid, description: On the accepted copy a recheck stored, the quarantined original. }
+        recheckable: { type: boolean, description: Quarantined only for reasons configuration can cure, and not itself a copy. }
+
+    IngestDryRun:
+      type: object
+      required: [dryRun, node, validationReasons]
+      properties:
+        dryRun: { const: true }
+        refusal:
+          enum: [source_not_active, kind_not_allowed, out_of_scope, null]
+          description: Why POST /ingest/events would answer 403; null when the source may send it.
+        node: { enum: [resolved, unmapped, mismatch, out_of_scope] }
+        validation: { enum: [accepted, quarantined, null], description: Null only when the node is outside the scope. }
+        validationReasons: { type: array, items: { $ref: '#/components/schemas/QuarantineReason' } }
+        recognition:
+          oneOf:
+            - type: object
+              required: [status, quality, reasons]
+              properties:
+                status: { enum: [recognised, unknown, ambiguous, not_applicable] }
+                releaseExternalId: { type: [string, 'null'] }
+                quality: { $ref: '#/components/schemas/EvidenceQuality' }
+                reasons: { type: array, items: { type: string } }
+            - type: 'null'
+        alreadyReceived: { enum: [same, conflict, null] }
+
+    RecheckResult:
+      type: object
+      required: [outcome, reasons]
+      properties:
+        outcome: { enum: [accepted, already_accepted, still_quarantined] }
+        reasons: { type: array, items: { $ref: '#/components/schemas/QuarantineReason' }, description: What still blocks it. }
+        copy:
+          oneOf:
+            - $ref: '#/components/schemas/Observation'
+            - type: 'null'
+
+    SourceHealth:
+      type: object
+      required: [sourceId, name, type, status, state, onboarding, lastQuarantineReasons, accepted, quarantined]
+      properties:
+        sourceId: { $ref: '#/components/schemas/Id' }
+        name: { type: string }
+        type: { type: string }
+        status: { enum: [pending, active, suspended, revoked] }
+        state:
+          enum: [not_activated, suspended, revoked, awaiting_first_contact, awaiting_first_event, quarantining, silent, degraded, healthy]
+          description: The first rule that holds, in this order (docs/40).
+        onboarding:
+          type: array
+          items:
+            type: object
+            required: [step, done]
+            properties:
+              step: { enum: [kinds, scope, activated, credential, first_contact, first_event, first_accepted] }
+              done: { type: boolean }
+        lastContactAt: { type: [string, 'null'], format: date-time }
+        lastAcceptedAt: { type: [string, 'null'], format: date-time }
+        lastQuarantinedAt: { type: [string, 'null'], format: date-time }
+        lastQuarantineReasons: { type: array, items: { $ref: '#/components/schemas/QuarantineReason' } }
+        accepted: { type: integer, description: Accepted events received in the window. }
+        quarantined: { type: integer, description: Quarantined events received in the window. }
+        lastDenial:
+          oneOf:
+            - type: object
+              required: [at, reason]
+              properties:
+                at: { type: string, format: date-time }
+                reason: { type: string, examples: [kind_not_allowed, out_of_scope, source_not_active, pipeline_not_allowed] }
+            - type: 'null'
+
+    SyncHealth:
+      type: object
+      required: [mappingId, releaseId, projectName, state, consecutiveFailures]
+      properties:
+        mappingId: { $ref: '#/components/schemas/Id' }
+        releaseId: { $ref: '#/components/schemas/Id' }
+        projectName: { type: string }
+        state: { enum: [never_synced, healthy, retrying, needs_action, disabled] }
+        lastSyncAt: { type: [string, 'null'], format: date-time }
+        lastSuccessAt: { type: [string, 'null'], format: date-time }
+        lastError: { type: [string, 'null'] }
+        consecutiveFailures: { type: integer }
+        nextAttemptAt:
+          type: [string, 'null']
+          format: date-time
+          description: A temporary failure is retried after 5 min, doubling up to the sync interval; null when disabled.
+
+    IntegrationStatus:
+      type: object
+      required: [evaluatedAt, windowHours, sources]
+      properties:
+        evaluatedAt: { type: string, format: date-time }
+        windowHours: { type: integer, const: 24 }
+        sources: { type: array, items: { $ref: '#/components/schemas/SourceHealth' } }
+        dependencyTrack:
+          oneOf:
+            - type: object
+              required: [enabled, baseUrl, syncIntervalMinutes, mappings]
+              properties:
+                enabled: { type: boolean }
+                baseUrl: { type: string }
+                syncIntervalMinutes: { type: integer }
+                mappings: { type: array, items: { $ref: '#/components/schemas/SyncHealth' } }
+            - type: 'null'
 
     Recognition:
       type: object
