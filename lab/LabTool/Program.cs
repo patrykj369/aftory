@@ -132,7 +132,7 @@ int Match(string releasesDir, string eventsDir, string output)
     {
         var evt = JsonNode.Parse(File.ReadAllText(file))!;
         var loaded = evt["artifacts"]!.AsArray().ToDictionary(a => a!["name"]!.GetValue<string>(), a => a!["mvid"]!.GetValue<string>());
-        var swapped = evt["artifacts"]!.AsArray().Where(a => a!["diskChangedSinceStartup"]!.GetValue<bool>()).Select(a => a!["name"]!.GetValue<string>()).ToList();
+        var swapped = evt["artifacts"]!.AsArray().Where(a => a!["diskChangedSinceStartup"]?.GetValue<bool>() == true).Select(a => a!["name"]!.GetValue<string>()).ToList();
 
         var candidates = releases.Where(r => r["artifacts"]!.AsArray().All(a =>
             loaded.TryGetValue(a!["name"]!.GetValue<string>(), out var mvid) && mvid == a["mvid"]!.GetValue<string>())).ToList();

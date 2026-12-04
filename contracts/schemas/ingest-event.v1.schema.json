@@ -37,6 +37,10 @@
           "diskChangedSinceStartup": {
             "type": "boolean",
             "description": "The file on disk differs from the one loaded at start-up (replaced without restart). Forces review, never fixed."
+          },
+          "loaded": {
+            "type": "boolean",
+            "description": "false: the process has not loaded this assembly yet, so its identity was read from the file it will load (operator measurement, docs/39). Absent means loaded."
           }
         }
       }

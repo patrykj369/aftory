@@ -54,6 +54,12 @@ public sealed class AftoryClient(HttpClient http, string token, int attempts = 4
         SendAsync("/api/v1/ingest/events", DeploymentEvent(deployment).ToJsonString(), "application/json", ct);
 
     /// <summary>
+    /// Sends an ingest event written elsewhere, as it is: an operator measurement (aftory-measure, FR-073) carried from a
+    /// server without network access. Aftory validates it like any other event; the client adds nothing to it.
+    /// </summary>
+    public Task<EmitResult> EventAsync(string eventJson, CancellationToken ct) => SendAsync("/api/v1/ingest/events", eventJson, "application/json", ct);
+
+    /// <summary>
     /// Ingest event of kind pipeline, stage deployment (docs/06 §4). The id names the run, its attempt and the node, so a
     /// retried step is recognised as the same event, and a re-run of the stage is a new one. The release is a claim only:
     /// Aftory never treats a deployment as proof of what runs (FR-072).

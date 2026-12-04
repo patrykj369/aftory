@@ -46,7 +46,7 @@ const accept = (name, doc, label) => {
 };
 
 test('real lab runtime events match the ingest schema', () => {
-  const dirs = [join(lab, 'events'), join(lab, 'swap', '1-no-restart'), join(lab, 'swap', '2-after-restart')];
+  const dirs = [join(lab, 'events'), join(lab, 'swap', '1-no-restart'), join(lab, 'swap', '2-after-restart'), join(lab, 'measure')];
   let count = 0;
   for (const dir of dirs) {
     for (const f of readdirSync(dir).filter((x) => x.endsWith('.json'))) {

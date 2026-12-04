@@ -1,0 +1,14 @@
+<!-- SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>aftory-measure</AssemblyName>
+    <RootNamespace>Aftory.Measure</RootNamespace>
+    <Description>One-off operator measurement of a running .NET process: what assemblies it actually runs (FR-073). No agent, no network.</Description>
+    <!-- Operators copy one self-contained file to the server, published as described in docs/39. -->
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Diagnostics.Runtime" />
+  </ItemGroup>
+</Project>

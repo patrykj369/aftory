@@ -11,7 +11,7 @@ powershell -ExecutionPolicy Bypass -File lab\lab.ps1 all    # Windows
 lab/lab.sh all                                              # Linux / macOS / WSL
 ```
 
-Kroki osobno: `build`, `up`, `observe`, `swap`, `down`. Wymagania jak dla platformy (DEVELOPMENT.md): .NET 10 SDK, Node.js, Docker. Porty 9101–9105 tylko na 127.0.0.1.
+Kroki osobno: `build`, `up`, `observe`, `swap`, `measure`, `down`. Wymagania jak dla platformy (DEVELOPMENT.md): .NET 10 SDK, Node.js, Docker. Porty 9101–9105 tylko na 127.0.0.1.
 
 | Krok | Co robi | Wynik w `fixtures/` |
 |---|---|---|
@@ -41,6 +41,15 @@ AFTORY_URL=http://localhost:8080 AFTORY_TOKEN=... lab/pipeline.sh
 ```
 
 Wysyła do działającego Aftory to, co wysłałby pipeline Azure DevOps z szablonów `contracts/azure-devops/`: manifest (liczony z `out/*/publish`), rejestrację i SBOM każdego buildu, a potem zdarzenia wdrożenia dla węzłów a1, b1, b2 i c1. Wymaga produktu `lab-app` i źródła z rodzajem `pipeline`, którego zakres obejmuje instalacje labu. Wdrożenia są zapisywane jako zmiany, nigdy jako runtime. Decyzje: [docs/38](../docs/38_CICD_CONTRACT.md).
+
+## Pomiar operatora bez agenta (PSCP-042)
+
+```bash
+lab/lab.sh measure                                          # Linux / macOS / WSL
+powershell -ExecutionPolicy Bypass -File lab\lab.ps1 measure # Windows
+```
+
+Uruchamia b102 bezpośrednio na maszynie (port 9110, tylko 127.0.0.1), mierzy proces narzędziem `aftory-measure`, podmienia `LabApp.dll` z b101 bez restartu (stary plik przemianowany), mierzy ponownie, restartuje i mierzy trzeci raz. Wynik: `fixtures/measure/` (zdarzenia, `process.txt` z PID i czasem startu, `recognition.md`). Wymaga wcześniejszego `build`. Przebieg 2026-12-04 na Linuksie: b102; b102 do przeglądu z `LabApp.dll` w tym samym procesie; po restarcie unknown, zgodnie z EXPECTED.md. Decyzje: [docs/39](../docs/39_OPERATOR_MEASUREMENT.md).
 
 ## Elementy
 
@@ -76,7 +85,7 @@ SCA: GHSA-5crp-9r3c-p9vr (High) w b101 i b103, brak w b102. SBOM wskazuje Newton
 
 ## Ograniczenia
 
-- Kontenery Linux zamiast Windows/IIS. FR-073 (pomiar na Windows/IIS, bez stałego agenta) sprawdza PSCP-042.
+- Kontenery Linux zamiast Windows/IIS. Pomiar procesu bez agenta (FR-073) jest w kroku `measure`; na Windows uruchamia go `lab.ps1 measure`.
 - Manifest wystawia sama aplikacja, bez uwierzytelnienia; to prototyp metody, którą w produkcie realizuje opcjonalny Collector SDK albo autoryzowany pomiar operatora. Zaufanie do źródła: PSCP-020/021.
 - SCA z `dotnet list package --vulnerable` (GitHub Advisory Database przez NuGet). Rzeczywisty sync z Dependency-Track: niżej. Lokalny emitter zdarzeń CI/CD: `lab/pipeline.sh`, niżej.
 - Pomiar obejmuje 5 węzłów; rozszerzenie do 20 syntetycznych instalacji dla reprodukcji PoC (docs/08 §2) zostanie zrobione przy fixtures rejestru instalacji (PSCP-012/013).

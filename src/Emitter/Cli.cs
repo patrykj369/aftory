@@ -14,6 +14,7 @@ public static class Cli
           aftory-emit sbom       --product <externalId> --release <id> --file <cyclonedx.json>
           aftory-emit deployment --installation <externalId> --node <externalId> --release <id> --run <runId>
                                  [--attempt <n>] [--result succeeded|failed|canceled] [--system <name>] [--at <utc>]
+          aftory-emit event      --file <event.json>      (an ingest event written by aftory-measure)
         environment: AFTORY_URL (https://aftory.example), AFTORY_TOKEN (source credential; never on the command line)
         exit codes: 0 stored or already known, 1 refused by Aftory, 2 usage, 3 Aftory unavailable
         """;
@@ -46,7 +47,7 @@ public static class Cli
                 return 0;
             }
 
-            if (args[0] is not ("release" or "sbom" or "deployment"))
+            if (args[0] is not ("release" or "sbom" or "deployment" or "event"))
             {
                 await error.WriteLineAsync(Usage);
                 return 2;
@@ -79,6 +80,7 @@ public static class Cli
                 {
                     "release" => await client.RegisterReleaseAsync(Need(o, "product"), await File.ReadAllTextAsync(Need(o, "manifest"), ct), ct),
                     "sbom" => await client.ImportSbomAsync(Need(o, "product"), Need(o, "release"), await File.ReadAllTextAsync(Need(o, "file"), ct), ct),
+                    "event" => await client.EventAsync(await File.ReadAllTextAsync(Need(o, "file"), ct), ct),
                     _ => await client.DeploymentAsync(new Deployment(Need(o, "installation"), Need(o, "node"), Need(o, "release"), Need(o, "run"),
                         Result(o.GetValueOrDefault("result", "succeeded")), Time(o, "at") ?? DateTimeOffset.UtcNow, o.GetValueOrDefault("system", "azure-devops"),
                         int.Parse(o.GetValueOrDefault("attempt", "1"), NumberStyles.None, CultureInfo.InvariantCulture)), ct),

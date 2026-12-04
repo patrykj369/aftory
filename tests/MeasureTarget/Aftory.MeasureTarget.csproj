@@ -1,0 +1,11 @@
+<!-- SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Aftory.MeasureTarget</RootNamespace>
+    <Description>A real .NET process for the operator measurement tests (PSCP-042). Not shipped.</Description>
+    <IsPackable>false</IsPackable>
+    <!-- Same bytes for the same source, like a vendor's release build (lab/README.md, conclusion 2). -->
+    <Deterministic>true</Deterministic>
+  </PropertyGroup>
+</Project>
