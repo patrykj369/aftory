@@ -31,10 +31,10 @@ internal static class InstalledBaseEndpoints
     public sealed record DecommissionInput(string? Reason, string? Evidence);
 
     [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-    public sealed record InstallationInput(string? ExternalId, Guid? CustomerId, Guid? ProductId, string? Environment, string? ProcessOwnerRef);
+    public sealed record InstallationInput(string? ExternalId, Guid? CustomerId, Guid? ProductId, string? Environment, string? ProcessOwnerRef, string? Channel = null);
 
     [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-    public sealed record InstallationUpdate(string? Environment, string? ProcessOwnerRef);
+    public sealed record InstallationUpdate(string? Environment, string? ProcessOwnerRef, string? Channel = null);
 
     [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
     public sealed record NodeInput(string? ExternalId, string? NodeType, string? Role);
@@ -54,7 +54,7 @@ internal static class InstalledBaseEndpoints
         string? Source, IReadOnlyList<string> MissingNodeExternalIds);
 
     public sealed record InstallationDto(Guid Id, string ExternalId, Guid CustomerId, string CustomerExternalId, string CustomerName, Guid ProductId,
-        string ProductExternalId, string ProductName, string Environment, string? ProcessOwnerRef, string Status, bool InScope,
+        string ProductExternalId, string ProductName, string Environment, string? ProcessOwnerRef, string? Channel, string Status, bool InScope,
         DateTimeOffset CreatedAt, DateTimeOffset StatusChangedAt, int NodesInScope, TopologyDto Topology);
 
     public sealed record InstallationPage(IReadOnlyList<InstallationDto> Items, PageInfo Page);
@@ -217,12 +217,14 @@ internal static class InstalledBaseEndpoints
 
                 var environment = Enum<InstallationEnvironment>(input.Environment, "environment", required: true, errors);
                 var owner = Optional(input.ProcessOwnerRef, 128, "processOwnerRef", errors);
+                var channel = Channel(input.Channel, errors);
                 if (errors.Count > 0)
                 {
                     return TypedResults.ValidationProblem(errors);
                 }
 
-                var result = await registry.CreateInstallationAsync(externalId, input.CustomerId!.Value, input.ProductId!.Value, environment!.Value, owner, member.UserId, ct);
+                var result = await registry.CreateInstallationAsync(externalId, input.CustomerId!.Value, input.ProductId!.Value, environment!.Value, owner, member.UserId, ct,
+                    channel);
                 return result.Outcome switch
                 {
                     BaseOutcome.Created => TypedResults.Created($"/api/v1/installations/{result.Value!.Id}",
@@ -244,12 +246,14 @@ internal static class InstalledBaseEndpoints
                 var errors = new Dictionary<string, string[]>();
                 var environment = Enum<InstallationEnvironment>(input.Environment, "environment", required: false, errors);
                 var owner = Optional(input.ProcessOwnerRef, 128, "processOwnerRef", errors);
+                var channel = Channel(input.Channel, errors);
                 if (errors.Count > 0)
                 {
                     return TypedResults.ValidationProblem(errors);
                 }
 
-                var result = await registry.UpdateInstallationAsync(installationId, environment, owner, input.ProcessOwnerRef is not null, member.UserId, ct);
+                var result = await registry.UpdateInstallationAsync(installationId, environment, owner, input.ProcessOwnerRef is not null, member.UserId, ct,
+                    channel, input.Channel is not null);
                 return await InstallationAnswer(result.Outcome, installationId, registry, ct);
             })
             .WithName("UpdateInstallation").WithTags("Installed base").RequireTenant(Writers);
@@ -523,6 +527,23 @@ internal static class InstalledBaseEndpoints
         return string.IsNullOrEmpty(trimmed) ? null : trimmed;
     }
 
+    /// <summary>An update channel of the product (docs/42). Empty clears it, so the policy's default channel applies.</summary>
+    private static string? Channel(string? value, Dictionary<string, string[]> errors)
+    {
+        var trimmed = value?.Trim();
+        if (string.IsNullOrEmpty(trimmed))
+        {
+            return null;
+        }
+
+        if (!LifecycleRules.IsChannelName(trimmed))
+        {
+            errors["channel"] = ["1–32 characters: lower case letters, digits and -, starting with a letter."];
+        }
+
+        return trimmed;
+    }
+
     private static T? Enum<T>(string? wire, string field, bool required, Dictionary<string, string[]> errors) where T : struct, System.Enum
     {
         if (wire is null)
@@ -594,7 +615,7 @@ internal static class InstalledBaseEndpoints
         var topology = new TopologyDto(SnakeEnumPublic.ToWire(v.Topology.State), v.Topology.BlocksFixConfirmation, latest?.Revision, latest?.ConfirmedAt,
             latest?.ValidUntil, latest is null ? null : SourceToWire(latest.Source), v.MissingNodeExternalIds);
         return new(i.Id, i.ExternalId, i.CustomerId, v.CustomerExternalId, v.CustomerName, i.ProductId, v.ProductExternalId, v.ProductName,
-            SnakeEnumPublic.ToWire(i.Environment), i.ProcessOwnerRef, SnakeEnumPublic.ToWire(i.Status), i.InScope, i.CreatedAt, i.StatusChangedAt,
+            SnakeEnumPublic.ToWire(i.Environment), i.ProcessOwnerRef, i.Channel, SnakeEnumPublic.ToWire(i.Status), i.InScope, i.CreatedAt, i.StatusChangedAt,
             v.NodesInScope, topology);
     }
 

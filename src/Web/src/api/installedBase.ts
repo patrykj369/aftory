@@ -47,6 +47,8 @@ export interface Installation {
   productName: string;
   environment: Environment;
   processOwnerRef: string | null;
+  /** Update channel (docs/42); null follows the lifecycle policy's default channel. */
+  channel: string | null;
   status: UnitStatus;
   inScope: boolean;
   createdAt: string;
@@ -120,6 +122,7 @@ export const customerHistory = (tenantId: string, customerId: string, signal?: A
 
 export interface InstallationFilter {
   customerId?: string;
+  productId?: string;
   includeDecommissioned?: boolean;
 }
 

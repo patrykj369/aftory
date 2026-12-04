@@ -1827,6 +1827,11 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<string>("Channel")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("channel");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -3226,6 +3231,65 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Aftory.Domain.Products.ReleaseLifecyclePolicy", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Channels")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("channels");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTimeOffset>("EffectiveFrom")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("effective_from");
+
+                    b.Property<string>("Exceptions")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("exceptions");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("note");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
+                    b.Property<int>("Revision")
+                        .HasColumnType("integer")
+                        .HasColumnName("revision");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "ProductId", "Revision")
+                        .IsUnique();
+
+                    b.ToTable("release_lifecycle_policies", "aftory", t =>
+                        {
+                            t.HasCheckConstraint("ck_release_lifecycle_policies_effective", "effective_from >= created_at - interval '5 minutes'");
+
+                            t.HasCheckConstraint("ck_release_lifecycle_policies_revision", "revision >= 1");
+                        });
+                });
+
             modelBuilder.Entity("Aftory.Domain.Products.SbomComponent", b =>
                 {
                     b.Property<Guid>("TenantId")
@@ -4056,6 +4120,16 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                     b.HasOne("Aftory.Domain.Products.Release", null)
                         .WithMany("Artifacts")
                         .HasForeignKey("TenantId", "ReleaseId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Aftory.Domain.Products.ReleaseLifecyclePolicy", b =>
+                {
+                    b.HasOne("Aftory.Domain.Products.Product", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ProductId")
                         .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();

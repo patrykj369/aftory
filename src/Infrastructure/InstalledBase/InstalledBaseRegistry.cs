@@ -233,7 +233,7 @@ public sealed class InstalledBaseRegistry(AftoryDbContext db, ITenantScope scope
     }
 
     public async Task<BaseResult<Installation>> CreateInstallationAsync(string externalId, Guid customerId, Guid productId,
-        InstallationEnvironment environment, string? processOwnerRef, Guid? actor, CancellationToken ct)
+        InstallationEnvironment environment, string? processOwnerRef, Guid? actor, CancellationToken ct, string? channel = null)
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var customerStatus = await LockCustomerAsync(customerId, exclusive: false, ct);
@@ -281,6 +281,7 @@ public sealed class InstalledBaseRegistry(AftoryDbContext db, ITenantScope scope
             ProductId = productId,
             Environment = environment,
             ProcessOwnerRef = processOwnerRef,
+            Channel = channel,
             CreatedAt = now,
             CreatedBy = actor,
             StatusChangedAt = now,
@@ -300,7 +301,7 @@ public sealed class InstalledBaseRegistry(AftoryDbContext db, ITenantScope scope
     }
 
     public async Task<BaseResult<Installation>> UpdateInstallationAsync(Guid installationId, InstallationEnvironment? environment, string? processOwnerRef,
-        bool setProcessOwnerRef, Guid? actor, CancellationToken ct)
+        bool setProcessOwnerRef, Guid? actor, CancellationToken ct, string? channel = null, bool setChannel = false)
     {
         var installation = await db.Installations.SingleOrDefaultAsync(i => i.Id == installationId, ct);
         if (installation is null)
@@ -319,6 +320,13 @@ public sealed class InstalledBaseRegistry(AftoryDbContext db, ITenantScope scope
         {
             changes["processOwnerRef"] = Change(installation.ProcessOwnerRef, processOwnerRef);
             installation.ProcessOwnerRef = processOwnerRef;
+        }
+
+        // The channel decides which lifecycle rules apply (docs/42); null follows the policy's default channel.
+        if (setChannel && channel != installation.Channel)
+        {
+            changes["channel"] = Change(installation.Channel, channel);
+            installation.Channel = channel;
         }
 
         if (changes.Count == 0)

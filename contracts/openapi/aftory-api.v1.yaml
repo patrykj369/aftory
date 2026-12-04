@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Aftory API
-  version: 1.0.0-draft.25
+  version: 1.0.0-draft.26
   summary: Versioned HTTP contract of the Aftory platform (PSCP-004).
   description: |
     Contract-first description of the MVP API (docs/06 §3). `x-aftory-status` says whether an
@@ -37,6 +37,7 @@ tags:
   - name: Identity
   - name: Products
   - name: Installed base
+  - name: Release lifecycle
   - name: Findings and assessments
   - name: Evidence sources
   - name: Evidence
@@ -490,6 +491,81 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /products/{productId}/lifecycle-policy:
+    get:
+      tags: [Release lifecycle]
+      operationId: getLifecyclePolicy
+      summary: >-
+        The product's release lifecycle policy (FR-025, docs/42): the revision in effect at `at` (default now), the latest
+        revision and all revisions, newest first. ETag carries the latest revision ("0" without any). Without a policy every
+        verdict is unknown. Any member.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-046
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - $ref: '#/components/parameters/ProductId'
+        - $ref: '#/components/parameters/LifecycleAt'
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LifecyclePolicyView' }
+        '404': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+    put:
+      tags: [Release lifecycle]
+      operationId: reviseLifecyclePolicy
+      summary: >-
+        Save, and so approve, a new revision covering every channel. If-Match names the latest revision (428 without it,
+        412 when stale). Releases are registry ids of this product, never version text; effectiveFrom cannot lie in the past
+        nor before the latest revision. Audited as release_lifecycle_policy.revised, announces lifecycle_policy.changed.
+        Administrator or Security Manager.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-046
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - $ref: '#/components/parameters/ProductId'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LifecyclePolicyInput' }
+      responses:
+        '200':
+          description: The new revision
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LifecyclePolicy' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '412': { $ref: '#/components/responses/Problem' }
+        '428': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /products/{productId}/lifecycle:
+    get:
+      tags: [Release lifecycle]
+      operationId: getProductLifecycle
+      summary: >-
+        Every registered release (newest 200) on every channel of the revision in effect at `at`, evaluated at read time
+        (FR-027). No vulnerability field: end of support is a policy fact, not a finding. Any member.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-046
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - $ref: '#/components/parameters/ProductId'
+        - $ref: '#/components/parameters/LifecycleAt'
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProductLifecycle' }
+        '404': { $ref: '#/components/responses/Problem' }
         default: { $ref: '#/components/responses/Problem' }
 
   /releases/{releaseId}:
@@ -2193,6 +2269,29 @@ paths:
               schema: { $ref: '#/components/schemas/NodeEvidenceDetail' }
         default: { $ref: '#/components/responses/Problem' }
 
+  /installations/{installationId}/lifecycle:
+    get:
+      tags: [Release lifecycle]
+      operationId: getInstallationLifecycle
+      summary: >-
+        Each node in scope with the release a current verified observation names, judged on the installation's channel at
+        `at` (FR-027). Any other evidence state leaves the node unknown. The summary takes the worst known state, so an
+        unknown node never hides an end of support or an overdue update elsewhere. Any member.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-046
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - $ref: '#/components/parameters/InstallationId'
+        - $ref: '#/components/parameters/LifecycleAt'
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InstallationLifecycle' }
+        '404': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
   /installations/{installationId}/node-evidence:
     parameters:
       - name: installationId
@@ -3793,6 +3892,12 @@ components:
       in: header
       required: true
       schema: { type: string }
+    LifecycleAt:
+      name: at
+      in: query
+      required: false
+      description: Evaluate at this time instead of now (past or future); deadlines and ends of support follow it.
+      schema: { type: string, format: date-time }
     ProductId:
       name: productId
       in: path
@@ -4251,6 +4356,148 @@ components:
         items: { type: array, items: { $ref: '#/components/schemas/Customer' } }
         page: { $ref: '#/components/schemas/PageInfo' }
 
+    ChannelName:
+      type: string
+      pattern: '^[a-z][a-z0-9-]{0,31}$'
+
+    LifecycleChannel:
+      type: object
+      additionalProperties: false
+      required: [name, isDefault]
+      properties:
+        name: { $ref: '#/components/schemas/ChannelName' }
+        isDefault: { type: boolean, description: Exactly one channel per revision; installations without a channel follow it. }
+        releases:
+          type: array
+          maxItems: 500
+          description: Releases the channel covers. A release left out has no known state on this channel.
+          items:
+            type: object
+            additionalProperties: false
+            required: [releaseId]
+            properties:
+              releaseId: { $ref: '#/components/schemas/Id' }
+              supportUntil: { type: [string, 'null'], format: date-time, description: Null means no end of support is announced. }
+        recommendedReleaseId: { type: [string, 'null'], format: uuid, description: One of the channel releases, supported when the revision takes effect. }
+        allowedReleaseIds: { type: array, items: { $ref: '#/components/schemas/Id' }, description: Releases an installation may stay on while they are supported. }
+        updateDeadline: { type: [string, 'null'], format: date-time, description: After it a release that is neither recommended nor allowed is overdue. Needs a recommended release. }
+
+    LifecycleException:
+      type: object
+      additionalProperties: false
+      required: [installationId, releaseId, until, reason]
+      properties:
+        installationId: { $ref: '#/components/schemas/Id' }
+        releaseId: { $ref: '#/components/schemas/Id' }
+        until: { type: string, format: date-time }
+        reason: { type: string, minLength: 1, maxLength: 500 }
+
+    LifecyclePolicyInput:
+      type: object
+      additionalProperties: false
+      required: [channels]
+      properties:
+        effectiveFrom: { type: string, format: date-time, description: Default now. Not in the past and not before the latest revision. }
+        channels: { type: array, minItems: 1, maxItems: 20, items: { $ref: '#/components/schemas/LifecycleChannel' } }
+        exceptions:
+          type: array
+          maxItems: 500
+          description: Dated exceptions; they cover the update state of one installation on one release and never the support state.
+          items: { $ref: '#/components/schemas/LifecycleException' }
+        note: { type: [string, 'null'], maxLength: 1000 }
+
+    LifecyclePolicy:
+      type: object
+      required: [id, productId, revision, effectiveFrom, inEffect, channels, exceptions, createdAt]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        productId: { $ref: '#/components/schemas/Id' }
+        revision: { type: integer, minimum: 1 }
+        effectiveFrom: { type: string, format: date-time }
+        inEffect: { type: boolean }
+        channels: { type: array, items: { $ref: '#/components/schemas/LifecycleChannel' } }
+        exceptions: { type: array, items: { $ref: '#/components/schemas/LifecycleException' } }
+        note: { type: [string, 'null'] }
+        createdAt: { type: string, format: date-time }
+        approvedBy: { type: [string, 'null'], format: uuid, description: The member who saved and so approved the revision. }
+
+    LifecyclePolicyView:
+      type: object
+      required: [latestRevision, revisions, evaluatedAt]
+      properties:
+        inEffect: { oneOf: [{ $ref: '#/components/schemas/LifecyclePolicy' }, { type: 'null' }] }
+        latestRevision: { type: integer, minimum: 0 }
+        revisions: { type: array, items: { $ref: '#/components/schemas/LifecyclePolicy' } }
+        evaluatedAt: { type: string, format: date-time }
+
+    LifecycleVerdict:
+      type: object
+      description: Support and update state with reasons and the revision used. Deliberately without any vulnerability field (T-FLEET-01).
+      required: [supportState, updateState, reasons]
+      properties:
+        channel: { type: [string, 'null'] }
+        supportState: { enum: [supported, eol, unknown] }
+        updateState: { enum: [current, allowed, excepted, update_due, overdue, unknown] }
+        reasons:
+          type: array
+          items:
+            enum: [no_policy, no_default_channel, channel_not_in_policy, release_unknown, release_not_in_policy, support_ended,
+              support_ends_within_90_days, no_support_end_announced, recommended_release, allowed_release, no_recommended_release,
+              exception_active, exception_expired, before_deadline, no_deadline, deadline_passed]
+        policyRevision: { type: [integer, 'null'] }
+        supportUntil: { type: [string, 'null'], format: date-time }
+        recommendedReleaseId: { type: [string, 'null'], format: uuid }
+        updateDeadline: { type: [string, 'null'], format: date-time }
+        exceptionUntil: { type: [string, 'null'], format: date-time }
+
+    LifecycleReleaseRef:
+      type: object
+      required: [id, releaseExternalId, versionLabel]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        releaseExternalId: { type: string }
+        versionLabel: { type: string, description: Shown only; never compared. }
+
+    ProductLifecycle:
+      type: object
+      required: [productId, channels, releases, evaluatedAt]
+      properties:
+        productId: { $ref: '#/components/schemas/Id' }
+        policyRevision: { type: [integer, 'null'] }
+        channels: { type: array, items: { type: string } }
+        releases:
+          type: array
+          items:
+            type: object
+            required: [release, channels]
+            properties:
+              release: { $ref: '#/components/schemas/LifecycleReleaseRef' }
+              channels: { type: array, items: { $ref: '#/components/schemas/LifecycleVerdict' } }
+        evaluatedAt: { type: string, format: date-time }
+
+    InstallationLifecycle:
+      type: object
+      required: [installationId, productId, supportState, updateState, nodes, evaluatedAt]
+      properties:
+        installationId: { $ref: '#/components/schemas/Id' }
+        productId: { $ref: '#/components/schemas/Id' }
+        channel: { type: [string, 'null'] }
+        supportState: { enum: [supported, eol, unknown] }
+        updateState: { enum: [current, allowed, excepted, update_due, overdue, unknown] }
+        policyRevision: { type: [integer, 'null'] }
+        nodes:
+          type: array
+          items:
+            type: object
+            required: [nodeId, nodeExternalId, evidenceState, verdict]
+            properties:
+              nodeId: { $ref: '#/components/schemas/Id' }
+              nodeExternalId: { type: string }
+              evidenceState: { type: string }
+              release: { oneOf: [{ $ref: '#/components/schemas/LifecycleReleaseRef' }, { type: 'null' }] }
+              verdict: { $ref: '#/components/schemas/LifecycleVerdict' }
+        evaluatedAt: { type: string, format: date-time }
+
     InstallationInput:
       type: object
       additionalProperties: false
@@ -4261,6 +4508,7 @@ components:
         productId: { $ref: '#/components/schemas/Id' }
         environment: { enum: [production, staging, test, other] }
         processOwnerRef: { type: string, maxLength: 128, description: 'A team or role reference, not a personal profile.' }
+        channel: { $ref: '#/components/schemas/ChannelName' }
 
     InstallationUpdate:
       type: object
@@ -4268,6 +4516,10 @@ components:
       properties:
         environment: { enum: [production, staging, test, other] }
         processOwnerRef: { type: string, maxLength: 128 }
+        channel:
+          type: string
+          maxLength: 32
+          description: Update channel of the product (docs/42). An empty string clears it, so the policy's default channel applies.
 
     Installation:
       type: object
@@ -4283,6 +4535,7 @@ components:
         productName: { type: string }
         environment: { enum: [production, staging, test, other] }
         processOwnerRef: { type: [string, 'null'] }
+        channel: { type: [string, 'null'], description: 'Null follows the lifecycle policy default channel.' }
         status: { $ref: '#/components/schemas/UnitStatus' }
         inScope: { type: boolean, description: 'False only once decommissioned with evidence.' }
         createdAt: { $ref: '../schemas/common.v1.schema.json#/$defs/timestamp' }

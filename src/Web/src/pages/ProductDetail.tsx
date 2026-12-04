@@ -4,6 +4,7 @@ import { ApiError } from '../api/client';
 import type { Membership } from '../api/identity';
 import * as productsApi from '../api/products';
 import type { Product, Release } from '../api/products';
+import { ProductLifecyclePanel, type LifecycleClient } from '../components/ReleaseLifecycle';
 import { useI18n } from '../i18n/I18nProvider';
 import { Link } from '../router';
 import { canEditRegistry } from './Products';
@@ -21,7 +22,17 @@ interface Releases {
 export const shortDigest = (digest: string) => `${digest.slice(0, 12)}…`;
 
 /** One product: its releases (newest first), registration of a new build, rename and archiving. */
-export function ProductDetail({ tenant, productId, client = productsApi }: { tenant: Membership; productId: string; client?: Api }) {
+export function ProductDetail({
+  tenant,
+  productId,
+  client = productsApi,
+  lifecycle,
+}: {
+  tenant: Membership;
+  productId: string;
+  client?: Api;
+  lifecycle?: LifecycleClient;
+}) {
   const { t, formatDateTime } = useI18n();
   const editable = canEditRegistry(tenant);
   const [product, setProduct] = useState<Load<Product>>({ kind: 'loading' });
@@ -178,6 +189,8 @@ export function ProductDetail({ tenant, productId, client = productsApi }: { ten
           </div>
         )}
       </section>
+
+      <ProductLifecyclePanel tenant={tenant} productId={p.id} client={lifecycle} key={version} />
 
       {editable && !p.archived && (
         <RegisterRelease

@@ -33,7 +33,6 @@ Status: proponowany backlog v0.7. Zadania niżej są otwarte; ukończone przenie
 
 | ID | P | Zadanie | Zależności | AC / wymagania |
 |---|---|---|---|---|
-| PSCP-045 | P0 | Aftory Collector SDK: kontrakt, tożsamość, opt-in, pakiet .NET | 004,020–022,042 | FR-076–079; T-SDK-01–03; lab IIS/worker, bez obowiązkowego agenta i zdalnych poleceń |
 | PSCP-046 | P0 | Release lifecycle: support/EOL, kanały, target, terminy, rewizje | 010,015 | FR-025/027; T-FLEET-01 |
 | PSCP-047 | P0 | Ciągła ocena wersji, świeżości i rozbieżności węzłów | 023,024,045,046 | FR-026/028; T-FLEET-02/03; mixed rollout, rollback, unknown |
 | PSCP-048 | P0 | Fleet dashboard, adopcja wydań, zaległości i drill-down | 025,047 | FR-025–028; rozdzielenie polityki aktualizacji i CVE, pełny zakres |
