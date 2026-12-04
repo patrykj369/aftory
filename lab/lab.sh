@@ -6,6 +6,7 @@
 #   lab/lab.sh up        start the 4 synthetic installations (Docker Compose)
 #   lab/lab.sh observe   read runtime manifests of all nodes -> fixtures/events, recognise releases
 #   lab/lab.sh swap      replace a file on node a1 without restart, observe, restart, observe again
+#   lab/lab.sh measure   run b102 on this machine, measure the process with aftory-measure, swap a file, restart (PSCP-042)
 #   lab/lab.sh down      stop and remove the installations
 #   lab/lab.sh all       build, up, observe, swap, down
 set -euo pipefail
@@ -80,12 +81,47 @@ swap() {
 
 down() { "${COMPOSE[@]}" down; }
 
+# FR-073 (PSCP-042): the operator measurement on a real process of this machine, no container and no agent. The process
+# is measured from outside, once per step; it must keep its pid and start time across a measurement.
+measure() {
+  local dir="$OUT/measure" res="$FIX/measure" pid
+  rm -rf "$dir" "$res" && mkdir -p "$dir/app" "$res"
+  cp -r "$OUT/lab-app-b102/publish/." "$dir/app/"
+  dotnet build "$ROOT/src/Measure" -c Release -o "$dir/tool" --nologo -v quiet
+  start_app() {
+    ASPNETCORE_URLS=http://127.0.0.1:9110 dotnet "$dir/app/LabApp.dll" >"$dir/app.log" 2>&1 &
+    pid=$!
+    for _ in $(seq 1 30); do curl -fs http://127.0.0.1:9110/ >/dev/null && return; sleep 1; done
+    echo "LabApp did not start" >&2; return 1
+  }
+  measure_once() {
+    dotnet "$dir/tool/aftory-measure.dll" --installation lab-cust-a-prod --node a1 --pid "$pid" --out "$res/$1.json"
+    echo "$1: pid $pid, started $(ps -o lstart= -p "$pid")" >> "$res/process.txt"
+  }
+  start_app
+  measure_once 1-running
+  # A deployment without a restart: the loaded file is renamed away, the b101 file put in its place.
+  mv "$dir/app/LabApp.dll" "$dir/app/LabApp.dll.old"
+  cp "$OUT/lab-app-b101/publish/LabApp.dll" "$dir/app/LabApp.dll"
+  measure_once 2-no-restart
+  curl -fs http://127.0.0.1:9110/ >/dev/null && echo "2-no-restart: still answering after two measurements" >> "$res/process.txt"
+  node -e 'const [a, b] = process.argv.slice(1).map(f => require(f).processStartedAt);
+    console.log(a === b ? `same process across measurements (started ${a})` : `PROCESS RESTARTED: ${a} -> ${b}`)' \
+    "$res/1-running.json" "$res/2-no-restart.json" >> "$res/process.txt"
+  kill "$pid" && wait "$pid" 2>/dev/null || true
+  start_app
+  measure_once 3-after-restart
+  kill "$pid" && wait "$pid" 2>/dev/null || true
+  labtool match "$FIX/releases" "$res" "$res/recognition.md"
+}
+
 case "${1:-}" in
   build) build ;;
   up) up ;;
   observe) observe ;;
   swap) swap ;;
+  measure) measure ;;
   down) down ;;
   all) build && up && observe && swap && down ;;
-  *) sed -n '3,12p' "$0"; exit 2 ;;
+  *) sed -n '3,13p' "$0"; exit 2 ;;
 esac

@@ -152,6 +152,7 @@ export function SourceDetail({
       </section>
 
       {s.allowedKinds.includes('pipeline') && <PipelineUse />}
+      {s.allowedKinds.includes('runtime') && <MeasurementUse />}
 
       {editable && (
         <Settings
@@ -725,6 +726,31 @@ export function PipelineUse() {
         <li>
           {t('pipeline.templates')} <span className="mono">contracts/azure-devops/</span>
         </li>
+      </ul>
+    </section>
+  );
+}
+
+export function MeasurementUse() {
+  const { t } = useI18n();
+  const commands = [
+    'aftory-measure --installation <id> --node <id> --pid <process-id> --out measurement.json',
+    'aftory-emit event --file measurement.json',
+  ];
+  return (
+    <section className="panel" aria-labelledby="source-measure">
+      <div>
+        <h2 id="source-measure">{t('measure.title')}</h2>
+        <p className="hint">{t('measure.lead')}</p>
+      </div>
+      <pre className="command" aria-label={t('measure.commands')}>
+        {commands.join('\n\n')}
+      </pre>
+      <ul className="change-list">
+        <li>{t('measure.iis')}</li>
+        <li>{t('measure.noAccess')}</li>
+        <li>{t('measure.swap')}</li>
+        <li>{t('measure.policy')}</li>
       </ul>
     </section>
   );

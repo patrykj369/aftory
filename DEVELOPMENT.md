@@ -94,6 +94,7 @@ src/
                    kontekst tenanta, komendy migrate i create-tenant
   Worker/          proces tła: outbox, kolejka zadań, heartbeat
   Emitter/         aftory-emit: narzędzie .NET dla pipeline'ów CI/CD (manifest, SBOM, wdrożenie; docs/38)
+  Measure/         aftory-measure: jednorazowy pomiar działającego procesu .NET przez operatora, bez sieci (docs/39)
   Domain/          reguły domenowe bez zależności od frameworków (IClock, role, tenanci)
   Infrastructure/  EF Core + Npgsql, migracje, filtr tenanta, usługa tożsamości, audyt, zadania,
                    outbox, idempotencja, storage dokumentów, zegar
@@ -101,6 +102,7 @@ src/
 tests/
   UnitTests/       testy jednostkowe
   IntegrationTests/ API na prawdziwym PostgreSQL (Testcontainers)
+  MeasureTarget/   prawdziwy proces .NET mierzony w testach aftory-measure (nie jest dostarczany)
 infra/
   compose/         compose.yaml, .env.example, realm Keycloak (profil oidc)
   docker/          Dockerfile API/worker, frontend, konfiguracja nginx

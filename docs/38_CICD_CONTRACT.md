@@ -1,6 +1,6 @@
 # 38. Kontrakt CI/CD (Azure DevOps) i lokalny emitter (PSCP-041)
 
-[← Dependency-Track](37_DEPENDENCY_TRACK.md) · [Architektura i API](06_ARCHITECTURE_INTEGRATIONS.md) · [Źródła dowodów](25_EVIDENCE_SOURCES.md) · [Laboratorium](../lab/README.md)
+[← Dependency-Track](37_DEPENDENCY_TRACK.md) · [Pomiar operatora →](39_OPERATOR_MEASUREMENT.md) · [Architektura i API](06_ARCHITECTURE_INTEGRATIONS.md) · [Źródła dowodów](25_EVIDENCE_SOURCES.md) · [Laboratorium](../lab/README.md)
 
 Status: zaimplementowane w PSCP-041, do akceptacji w PR. Spełnia:
 

@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 # Aftory lab (PSCP-002) for Windows. Same steps as lab.sh. Synthetic data only.
 #
-#   powershell -ExecutionPolicy Bypass -File lab\lab.ps1 build|up|observe|swap|down|all
+#   powershell -ExecutionPolicy Bypass -File lab\lab.ps1 build|up|observe|swap|measure|down|all
 [CmdletBinding()]
-param([Parameter(Position = 0)][ValidateSet('build', 'up', 'observe', 'swap', 'down', 'all')][string]$Command = 'all')
+param([Parameter(Position = 0)][ValidateSet('build', 'up', 'observe', 'swap', 'measure', 'down', 'all')][string]$Command = 'all')
 
 $ErrorActionPreference = 'Stop'
 $Lab = $PSScriptRoot
@@ -85,11 +85,57 @@ function Invoke-Swap {
     Invoke-Compose up -d --force-recreate a1 | Out-Null; Wait-Nodes
 }
 
+# FR-073 (PSCP-042): the operator measurement on a real process of this machine (on Windows: a real Windows process),
+# no container and no agent. The process must keep its pid and start time across a measurement.
+function Invoke-Measure {
+    $dir = Join-Path $Out 'measure'; $res = Join-Path $Fix 'measure'; $app = Join-Path $dir 'app'
+    foreach ($d in $dir, $res) { if (Test-Path $d) { Remove-Item -Recurse -Force $d } }
+    New-Item -ItemType Directory -Force -Path $app, $res | Out-Null
+    Copy-Item -Recurse (Join-Path $Out 'lab-app-b102/publish/*') $app
+    dotnet build (Join-Path $Root 'src/Measure') -c Release -o (Join-Path $dir 'tool') --nologo -v quiet; Assert-Exit 'build aftory-measure'
+    $tool = Join-Path $dir 'tool/aftory-measure.dll'
+    $log = Join-Path $res 'process.txt'
+
+    function Start-LabApp {
+        $env:ASPNETCORE_URLS = 'http://127.0.0.1:9110'
+        $p = Start-Process dotnet -ArgumentList "`"$(Join-Path $app 'LabApp.dll')`"" -PassThru -NoNewWindow `
+            -RedirectStandardOutput (Join-Path $dir 'app.log') -RedirectStandardError (Join-Path $dir 'app.err')
+        Remove-Item Env:ASPNETCORE_URLS
+        for ($i = 0; $i -lt 30; $i++) {
+            try { Invoke-WebRequest -UseBasicParsing -TimeoutSec 2 'http://127.0.0.1:9110/' | Out-Null; return $p } catch { Start-Sleep -Seconds 1 }
+        }
+        throw 'LabApp did not start'
+    }
+    function Measure-Once($p, [string]$Name) {
+        dotnet $tool --installation lab-cust-a-prod --node a1 --pid $p.Id --out (Join-Path $res "$Name.json"); Assert-Exit "measure $Name"
+        Add-Content $log "${Name}: pid $($p.Id), started $($p.StartTime.ToUniversalTime().ToString('o'))"
+    }
+
+    $p = Start-LabApp
+    Measure-Once $p '1-running'
+    # A deployment without a restart: Windows keeps the loaded file in use, so it is renamed away and b101's put in its place.
+    Rename-Item (Join-Path $app 'LabApp.dll') 'LabApp.dll.old'
+    Copy-Item (Join-Path $Out 'lab-app-b101/publish/LabApp.dll') (Join-Path $app 'LabApp.dll')
+    Measure-Once $p '2-no-restart'
+    Invoke-WebRequest -UseBasicParsing -TimeoutSec 2 'http://127.0.0.1:9110/' | Out-Null
+    Add-Content $log '2-no-restart: still answering after two measurements'
+    $a = (Get-Content -Raw (Join-Path $res '1-running.json') | ConvertFrom-Json).processStartedAt
+    $b = (Get-Content -Raw (Join-Path $res '2-no-restart.json') | ConvertFrom-Json).processStartedAt
+    Add-Content $log $(if ("$a" -eq "$b") { "same process across measurements (started $a)" } else { "PROCESS RESTARTED: $a -> $b" })
+    Stop-Process -Id $p.Id; $p.WaitForExit()
+    $p = Start-LabApp
+    Measure-Once $p '3-after-restart'
+    Stop-Process -Id $p.Id; $p.WaitForExit()
+    Invoke-LabTool match (Join-Path $Fix 'releases') $res (Join-Path $res 'recognition.md'); Assert-Exit 'match'
+    Get-Content $log, (Join-Path $res 'recognition.md')
+}
+
 switch ($Command) {
     'build' { Invoke-Build }
     'up' { Invoke-Up }
     'observe' { Invoke-Observe }
     'swap' { Invoke-Swap }
+    'measure' { Invoke-Measure }
     'down' { Invoke-Compose down }
     'all' { Invoke-Build; Invoke-Up; Invoke-Observe; Invoke-Swap; Invoke-Compose down }
 }

@@ -120,7 +120,7 @@ Przykład syntetyczny, nie dane klienta. ID źródła wynika z uwierzytelnienia;
 | Azure DevOps | Istniejący pipeline klienta lub lokalny emitter → API: release/build ID, manifest, SBOM, deployment event; runtime osobno | Nie traktować statusu deploymentu jako pomiaru runtime; preferowane krótkotrwałe poświadczenia lub ograniczony sekret pilota. Kontrakt i emitter: [docs/38](38_CICD_CONTRACT.md) |
 | Dependency-Track | Worker → API dostawcy: kontrolowany import ustaleń i identyfikatorów projektów/SBOM | Mapowanie projektu do release ID zatwierdzane; nie wnioskować fixed z braku ustalenia; adres tylko z listy dozwolonych (SSRF). Sprawdzone na 4.14.1, [docs/37](37_DEPENDENCY_TRACK.md) |
 | CSV | Import ręczny klientów, instalacji, węzłów i referencji | Jawne mapowanie, preview, limit, bez automatycznego łączenia po nazwie |
-| Runtime .NET/Windows | Istniejący monitoring lub autoryzowany pomiar uruchamiany na żądanie → API | Nie instalować stałej usługi; pomiar musi powiązać uruchomiony proces i manifest; brak połączenia → nieznany stan |
+| Runtime .NET/Windows | Istniejący monitoring lub autoryzowany pomiar uruchamiany na żądanie → API | Nie instalować stałej usługi; pomiar musi powiązać uruchomiony proces i manifest; brak połączenia → nieznany stan. Pomiar referencyjny `aftory-measure` (MVID z pamięci procesu, bez sieci) i wysyłka `aftory-emit event`: [docs/39](39_OPERATOR_MEASUREMENT.md) |
 | Offline | Import raportu do kolejki review | Niezweryfikowany plik nie jest silnym dowodem; podpisy i rejestracja kluczy P1 |
 | CRM/ITSM | CSV i odnośniki zewnętrzne | Synchronizacja Jira i CRM P1, brak automatycznej wysyłki |
 

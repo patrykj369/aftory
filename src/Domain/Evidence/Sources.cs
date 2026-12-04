@@ -131,6 +131,6 @@ public sealed class EvidencePolicy : ITenantOwned
         public const int RuntimeValidityHours = 24;
         public const int FutureToleranceSeconds = 300;
         public const int ConflictWindowMinutes = 60;
-        public static readonly IReadOnlyList<string> RuntimeMethods = ["application-runtime-manifest-v1"];
+        public static readonly IReadOnlyList<string> RuntimeMethods = ["application-runtime-manifest-v1", "operator-process-memory-v1"];
     }
 }

@@ -1,0 +1,5 @@
+1-running: pid 17603, started Fri Dec  4 17:20:55 2026
+2-no-restart: pid 17603, started Fri Dec  4 17:20:55 2026
+2-no-restart: still answering after two measurements
+same process across measurements (started 2026-12-04T17:20:55.5500000Z)
+3-after-restart: pid 17673, started Fri Dec  4 17:20:57 2026
