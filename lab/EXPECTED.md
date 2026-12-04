@@ -35,8 +35,16 @@ Proces `LabApp.dll` z b102 uruchomiony wprost na maszynie (bez kontenera), mierz
 2. `LabApp.dll` z b101 podstawiony na dysku (stary plik przemianowany, nie nadpisany), bez restartu. Oczekiwane: nadal lab-app-b102 z flagą `diskChangedSinceStartup` dla `LabApp.dll`; ten sam PID i ten sam czas startu procesu przed pomiarem i po nim, proces odpowiada na żądania.
 3. Po restarcie. Oczekiwane: unknown (mieszanka plików), jak w punkcie 2 podmiany.
 
+## Collector SDK w procesie (PSCP-045)
+
+Ten sam b102 uruchomiony wprost na maszynie, z prawdziwym Collector SDK w procesie (hook startowy .NET, tylko w labie; aplikacja bez zmian). SDK obserwuje przy starcie i co 10 s, a każde wysłane zdarzenie trafia do pliku. Oczekiwania takie jak w pomiarze operatora, bo to ta sama metoda odczytu, tylko od środka procesu. Zapisane razem z pierwszym przebiegiem 2026-12-04 i z nim zgodne.
+
+1. Obserwacja startowa. Oczekiwane: lab-app-b102; `Newtonsoft.Json.dll` jeszcze niezaładowany, więc z dysku z `loaded: false`.
+2. `LabApp.dll` z b101 podstawiony bez restartu, następny heartbeat. Oczekiwane: nadal lab-app-b102 z flagą `diskChangedSinceStartup` dla `LabApp.dll` (do przeglądu).
+3. Po restarcie. Oczekiwane: unknown (mieszanka plików).
+
 ## Czego ten lab nie dowodzi
 
-- Kontenery Linux, nie Windows/IIS. Pomiar procesu .NET (FR-073) jest w kroku `measure`; na Windows uruchamia go `lab.ps1 measure`.
-- Manifest wystawia sama aplikacja (prototyp metody Collector SDK). Uwierzytelnienie źródła, zakres i polityka zaufania to PSCP-020/021; tu nie ma uwierzytelnienia, port jest dostępny tylko z 127.0.0.1.
+- Kontenery Linux, nie Windows/IIS. Pomiar procesu .NET (FR-073) jest w kroku `measure`, Collector SDK w kroku `collector`; na Windows uruchamia je `lab.ps1 measure` i `lab.ps1 collector`. IIS nie był uruchamiany.
+- W krokach `observe` i `swap` manifest wystawia sama aplikacja (prototyp metody Collector SDK; prawdziwe SDK jest w kroku `collector`). Uwierzytelnienie źródła, zakres i polityka zaufania to PSCP-020/021; tu nie ma uwierzytelnienia, port jest dostępny tylko z 127.0.0.1.
 - SCA pochodzi z `dotnet list package --vulnerable` (baza GitHub Advisory przez NuGet). Dependency-Track jest w PSCP-040.

@@ -95,6 +95,8 @@ src/
   Worker/          proces tła: outbox, kolejka zadań, heartbeat
   Emitter/         aftory-emit: narzędzie .NET dla pipeline'ów CI/CD (manifest, SBOM, wdrożenie; docs/38)
   Measure/         aftory-measure: jednorazowy pomiar działającego procesu .NET przez operatora, bez sieci (docs/39)
+  Observation/     wspólny odczyt zestawów procesu do zdarzenia runtime (pomiar operatora i Collector SDK), bez sieci
+  Collector/       Aftory.Collector: opcjonalny pakiet NuGet dla aplikacji producenta, start + heartbeat (docs/41)
   Domain/          reguły domenowe bez zależności od frameworków (IClock, role, tenanci)
   Infrastructure/  EF Core + Npgsql, migracje, filtr tenanta, usługa tożsamości, audyt, zadania,
                    outbox, idempotencja, storage dokumentów, zegar

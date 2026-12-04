@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
-namespace Aftory.Measure;
+namespace Aftory.Observation;
 
 /// <summary>One managed module of a running process, with the MVID read from the process memory, not from the file.</summary>
 public sealed record LoadedAssembly(string Path, Guid? Mvid);

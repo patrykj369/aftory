@@ -11,7 +11,7 @@ powershell -ExecutionPolicy Bypass -File lab\lab.ps1 all    # Windows
 lab/lab.sh all                                              # Linux / macOS / WSL
 ```
 
-Kroki osobno: `build`, `up`, `observe`, `swap`, `measure`, `down`. Wymagania jak dla platformy (DEVELOPMENT.md): .NET 10 SDK, Node.js, Docker. Porty 9101–9105 tylko na 127.0.0.1.
+Kroki osobno: `build`, `up`, `observe`, `swap`, `measure`, `collector`, `down`. Wymagania jak dla platformy (DEVELOPMENT.md): .NET 10 SDK, Node.js, Docker. Porty 9101–9105 tylko na 127.0.0.1.
 
 | Krok | Co robi | Wynik w `fixtures/` |
 |---|---|---|
@@ -51,6 +51,15 @@ powershell -ExecutionPolicy Bypass -File lab\lab.ps1 measure # Windows
 
 Uruchamia b102 bezpośrednio na maszynie (port 9110, tylko 127.0.0.1), mierzy proces narzędziem `aftory-measure`, podmienia `LabApp.dll` z b101 bez restartu (stary plik przemianowany), mierzy ponownie, restartuje i mierzy trzeci raz. Wynik: `fixtures/measure/` (zdarzenia, `process.txt` z PID i czasem startu, `recognition.md`). Wymaga wcześniejszego `build`. Przebieg 2026-12-04 na Linuksie: b102; b102 do przeglądu z `LabApp.dll` w tym samym procesie; po restarcie unknown, zgodnie z EXPECTED.md. Decyzje: [docs/39](../docs/39_OPERATOR_MEASUREMENT.md).
 
+## Collector SDK w procesie (PSCP-045)
+
+```bash
+lab/lab.sh collector                                          # Linux / macOS / WSL
+powershell -ExecutionPolicy Bypass -File lab\lab.ps1 collector # Windows
+```
+
+Uruchamia b102 bezpośrednio na maszynie (port 9111, tylko 127.0.0.1) z prawdziwym Collector SDK w procesie. SDK wchodzi przez hook startowy .NET (`CollectorHook`, tylko w labie), więc aplikacja i tożsamości wydań z PSCP-002 zostają bez zmian; producent dodaje SDK jedną linią w `Program.cs` ([docs/41](../docs/41_COLLECTOR_SDK.md)). Lab nie ma uruchomionego Aftory, więc każde zdarzenie, które SDK wysłałoby, trafia do pliku. Kroki: obserwacja startowa, podmiana `LabApp.dll` z b101 bez restartu i następny heartbeat (co 10 s), restart. Wynik: `fixtures/collector/`. Przebieg 2026-12-04 na Linuksie (bash i pwsh): b102; b102 do przeglądu z `LabApp.dll`; po restarcie unknown, zgodnie z EXPECTED.md.
+
 ## Elementy
 
 - **LabApp**: syntetyczna aplikacja ASP.NET Core, zależna od Newtonsoft.Json. Trzy warianty: b101 (1.4.0, Newtonsoft 12.0.3), b102 (1.4.1, 13.0.4), b103 (1.4.1 z innym kodem i z powrotem 12.0.3). Endpoint `/.well-known/aftory/runtime-manifest` (tylko gdy `LAB_RUNTIME_MANIFEST=true`) zwraca listę zestawów załadowanych w procesie.
@@ -85,7 +94,7 @@ SCA: GHSA-5crp-9r3c-p9vr (High) w b101 i b103, brak w b102. SBOM wskazuje Newton
 
 ## Ograniczenia
 
-- Kontenery Linux zamiast Windows/IIS. Pomiar procesu bez agenta (FR-073) jest w kroku `measure`; na Windows uruchamia go `lab.ps1 measure`.
+- Kontenery Linux zamiast Windows/IIS. Pomiar procesu bez agenta (FR-073) jest w kroku `measure`, Collector SDK w kroku `collector`; na Windows uruchamia je `lab.ps1`. IIS nie był uruchamiany.
 - Manifest wystawia sama aplikacja, bez uwierzytelnienia; to prototyp metody, którą w produkcie realizuje opcjonalny Collector SDK albo autoryzowany pomiar operatora. Zaufanie do źródła: PSCP-020/021.
 - SCA z `dotnet list package --vulnerable` (GitHub Advisory Database przez NuGet). Rzeczywisty sync z Dependency-Track: niżej. Lokalny emitter zdarzeń CI/CD: `lab/pipeline.sh`, niżej.
 - Pomiar obejmuje 5 węzłów; rozszerzenie do 20 syntetycznych instalacji dla reprodukcji PoC (docs/08 §2) zostanie zrobione przy fixtures rejestru instalacji (PSCP-012/013).

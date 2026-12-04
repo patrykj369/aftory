@@ -158,6 +158,7 @@ export function SourceDetail({
       <Health key={`health-${s.trustRevision}-${s.status}-${s.lastSeenAt ?? ''}`} tenant={tenant} sourceId={s.id} client={client} />
 
       {s.allowedKinds.includes('pipeline') && <PipelineUse />}
+      {s.allowedKinds.includes('runtime') && s.type === 'collector' && <CollectorUse />}
       {s.allowedKinds.includes('runtime') && <MeasurementUse />}
 
       {editable && (
@@ -887,6 +888,44 @@ export function MeasurementUse() {
         <li>{t('measure.noAccess')}</li>
         <li>{t('measure.swap')}</li>
         <li>{t('measure.policy')}</li>
+      </ul>
+    </section>
+  );
+}
+
+/** How a vendor's .NET application reports itself with the Collector SDK (FR-076–079, docs/41). */
+export function CollectorUse() {
+  const { t } = useI18n();
+  const program = 'builder.Services.AddAftoryCollector(builder.Configuration.GetSection("Aftory:Collector"));';
+  const settings = [
+    '"Aftory": {',
+    '  "Collector": {',
+    '    "Enabled": true,',
+    '    "Endpoint": "https://<your-aftory>",',
+    '    "InstallationExternalId": "<installation-id>",',
+    '    "NodeExternalId": "<node-id>",',
+    '    "HeartbeatInterval": "00:15:00"',
+    '  }',
+    '}',
+  ];
+  return (
+    <section className="panel" aria-labelledby="source-collector">
+      <div>
+        <h2 id="source-collector">{t('collector.title')}</h2>
+        <p className="hint">{t('collector.lead')}</p>
+      </div>
+      <pre className="command" aria-label={t('collector.code')}>
+        {['dotnet add package Aftory.Collector', program, settings.join('\n')].join('\n\n')}
+      </pre>
+      <ul className="change-list">
+        <li>
+          {t('collector.token')} <span className="mono">AFTORY_COLLECTOR_TOKEN</span>
+        </li>
+        <li>
+          {t('collector.optOut')} <span className="mono">AFTORY_COLLECTOR_DISABLED=true</span>
+        </li>
+        <li>{t('collector.never')}</li>
+        <li>{t('collector.unmapped')}</li>
       </ul>
     </section>
   );

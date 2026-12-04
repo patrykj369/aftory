@@ -265,4 +265,12 @@ describe('SourceDetail', () => {
     await screen.findByRole('heading', { name: 'Received events' });
     expect(screen.queryByRole('button', { name: 'Check again' })).toBeNull();
   });
+
+  it('shows how to integrate the Collector SDK on a collector source that sends runtime evidence', async () => {
+    wrap(<SourceDetail tenant={tenant(['administrator'])} sourceId="s1" client={detailClient(detail({ source: source({ type: 'collector', allowedKinds: ['runtime'] }) }))} installations={installations} />);
+    const section = (await screen.findByRole('heading', { name: 'Use with the Collector SDK' })).closest('section') as HTMLElement;
+    expect(within(section).getByText(/AddAftoryCollector/)).toBeTruthy();
+    expect(within(section).getByText('AFTORY_COLLECTOR_TOKEN')).toBeTruthy();
+    expect(within(section).getByText('AFTORY_COLLECTOR_DISABLED=true')).toBeTruthy();
+  });
 });

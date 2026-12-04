@@ -11,4 +11,7 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.Diagnostics.Runtime" />
   </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Observation/Aftory.Observation.csproj" />
+  </ItemGroup>
 </Project>
