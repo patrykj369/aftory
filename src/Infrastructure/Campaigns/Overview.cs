@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
 using Aftory.Domain.Campaigns;
-using Aftory.Domain.Evidence;
 using Aftory.Domain.Platform;
 using Aftory.Domain.Time;
 using Aftory.Infrastructure.Evidence;
@@ -29,14 +28,12 @@ public sealed record OverviewResult(IReadOnlyList<OverviewCampaign> Campaigns, b
 /// results about to expire, sources that are silent or stopped, and failing jobs. Every number is computed now from
 /// the evidence engine, like the campaign screen, never from a cached summary.
 /// </summary>
-public sealed class Overview(AftoryDbContext db, CampaignClosure closure, IClock clock)
+public sealed class Overview(AftoryDbContext db, CampaignClosure closure, IntegrationHealth health, IClock clock)
 {
     /// <summary>At most this many campaigns are evaluated for one overview; each one evaluates its whole scope.</summary>
     public const int MaxCampaigns = 25;
 
     public static readonly TimeSpan ExpiryHorizon = TimeSpan.FromDays(7);
-
-    public static readonly TimeSpan SilentAfter = TimeSpan.FromHours(24);
 
     public async Task<OverviewResult> GetAsync(CancellationToken ct)
     {
@@ -88,19 +85,15 @@ public sealed class Overview(AftoryDbContext db, CampaignClosure closure, IClock
             .ThenByDescending(r => r.Totals.GetValueOrDefault("affected")).ThenBy(r => r.DueAt ?? DateTimeOffset.MaxValue).ThenBy(r => r.Title, StringComparer.Ordinal)
             .ToList();
 
-        var silentBefore = now - SilentAfter;
-        var sources = await db.Sources.AsNoTracking()
-            .Where(s => s.Status == SourceStatus.Pending || s.Status == SourceStatus.Suspended
-                || (s.Status == SourceStatus.Active && (s.LastSeenAt == null || s.LastSeenAt < silentBefore)))
-            .OrderBy(s => s.Name).Take(50).ToListAsync(ct);
+        // The same states the integration status shows (docs/40), limited to those that need someone.
+        var sources = (await health.GetAsync(ct)).Sources.Where(h => SourceHealthStates.NeedsAttention(h.State)).Take(50).ToList();
         var jobs = await db.Jobs.AsNoTracking().Where(j => j.State == JobState.Failed || j.State == JobState.DeadLettered)
             .GroupBy(j => j.State).Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(g => g.Key, g => g.Count, ct);
 
         return new OverviewResult(ordered, candidates.Count > MaxCampaigns, all.Count(c => CampaignClosure.IsClosed(c.Status)), totals,
             [.. expiring.OrderBy(e => e.ValidUntil).Take(20)],
-            [.. sources.Select(s => new SourceAttention(s.Id, s.Name, SnakeEnumPublic.ToWire(s.Status),
-                s.Status switch { SourceStatus.Pending => "not_activated", SourceStatus.Suspended => "suspended", _ => s.LastSeenAt is null ? "never_seen" : "silent" },
-                s.LastSeenAt))],
+            [.. sources.Select(h => new SourceAttention(h.SourceId, h.Name, h.Status,
+                h.State == SourceHealthStates.AwaitingFirstContact ? "never_seen" : h.State, h.LastContactAt))],
             jobs.GetValueOrDefault(JobState.Failed), jobs.GetValueOrDefault(JobState.DeadLettered), now);
     }
 }

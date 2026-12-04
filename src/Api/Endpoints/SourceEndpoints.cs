@@ -160,6 +160,14 @@ internal static class SourceEndpoints
             })
             .WithName("RemoveSourceNodeIdentity").WithTags("Evidence sources").RequireTenant(Role.Administrator);
 
+        // FR-074: what each integration last did, computed on the server (docs/40).
+        app.MapGet("/api/v1/integrations/status", async (IntegrationHealth health, CancellationToken ct) => TypedResults.Ok(await health.GetAsync(ct)))
+            .WithName("GetIntegrationStatus").WithTags("Evidence sources").RequireTenant(Readers);
+
+        app.MapGet("/api/v1/sources/{sourceId:guid}/health", async (Guid sourceId, IntegrationHealth health, CancellationToken ct) =>
+                await health.SourceAsync(sourceId, ct) is { } h ? Results.Ok(h) : Problems.NotFound())
+            .WithName("GetSourceHealth").WithTags("Evidence sources").RequireTenant(Readers);
+
         app.MapGet("/api/v1/evidence-policy", async (HttpResponse response, EvidencePolicies policies, CancellationToken ct) =>
             {
                 var current = await policies.CurrentAsync(ct);

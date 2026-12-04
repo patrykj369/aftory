@@ -27,6 +27,7 @@ Status: zaimplementowane w PSCP-040, do akceptacji w PR. Spełnia:
 - **Pominięte wpisy są policzone.** Znalezisko bez wersji komponentu albo z identyfikatorem, którego kontrakt nie przyjmuje, jest pomijane i liczone jako `skipped`.
 - **Ważność:** CRITICAL, HIGH, MEDIUM, LOW bez zmian; INFO jako `none`; UNASSIGNED i inne jako `unknown`.
 - **Historia tylko do dopisywania.** `dependency_track_syncs` ma wyzwalacze bazy jak inne rejestry. Każda próba zapisuje wynik (`imported`, `unchanged`, `failed`), kod przyczyny, liczby, wersję serwera i czas analizy, a audyt dostaje `dependency_track.synced` albo `dependency_track.sync_failed`.
+- **Ponowienia (PSCP-043).** Błąd przejściowy (`timeout`, `unreachable`, `server_error`, `unexpected_response`, `not_analysed`) jest ponawiany po 5 min, potem z podwajaną przerwą, najwyżej co interwał. Pozostałe kody czekają na zwykły interwał, bo bez zmiany konfiguracji wynik byłby ten sam. Szczegóły i stany: [docs/40](40_INTEGRATION_STATUS.md).
 - **Wycofanie przypisania** wymaga powodu, zatrzymuje synchronizację i zostawia zaimportowane znaleziska. Release można potem przypisać ponownie.
 - **CycloneDX 1.6 dla Dependency-Track.** Dependency-Track 4.12 i 4.14 odrzucają CycloneDX 1.7 („Unrecognized specVersion 1.7”), więc lab generuje dodatkowo `*.cdx16.json`. SBOM 1.7 pozostaje wejściem Aftory (PSCP-011).
 

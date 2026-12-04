@@ -49,7 +49,7 @@ export interface Overview {
     state: InstallationState;
     validUntil: string;
   }[];
-  sources: { id: string; name: string; status: string; issue: 'not_activated' | 'suspended' | 'never_seen' | 'silent'; lastSeenAt: string | null }[];
+  sources: { id: string; name: string; status: string; issue: 'not_activated' | 'suspended' | 'never_seen' | 'silent' | 'quarantining' | 'degraded'; lastSeenAt: string | null }[];
   jobs: { failing: number; deadLettered: number };
   evaluatedAt: string;
 }

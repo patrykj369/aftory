@@ -59,6 +59,10 @@ public sealed class AftoryClient(HttpClient http, string token, int attempts = 4
     /// </summary>
     public Task<EmitResult> EventAsync(string eventJson, CancellationToken ct) => SendAsync("/api/v1/ingest/events", eventJson, "application/json", ct);
 
+    /// <summary>What Aftory would do with the event, without storing it (docs/40): for trying a new integration before it counts.</summary>
+    public Task<EmitResult> EventDryRunAsync(string eventJson, CancellationToken ct) =>
+        SendAsync("/api/v1/ingest/events/dry-run", eventJson, "application/json", ct);
+
     /// <summary>
     /// Ingest event of kind pipeline, stage deployment (docs/06 §4). The id names the run, its attempt and the node, so a
     /// retried step is recognised as the same event, and a re-run of the stage is a new one. The release is a claim only:

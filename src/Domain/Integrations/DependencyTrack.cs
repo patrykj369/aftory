@@ -62,6 +62,10 @@ public sealed class DependencyTrackMapping : ITenantOwned
     public DateTimeOffset? LastSyncAt { get; set; }
     public DateTimeOffset? LastSuccessAt { get; set; }
     public string? LastError { get; set; }
+    /// <summary>Failed attempts since the last success (FR-074).</summary>
+    public int ConsecutiveFailures { get; set; }
+    /// <summary>When a temporary failure is tried again, sooner than the interval; null after a success or a failure that needs a person.</summary>
+    public DateTimeOffset? RetryAt { get; set; }
 }
 
 public enum SyncOutcome
@@ -94,4 +98,26 @@ public sealed class DependencyTrackSync : ITenantOwned
     public Guid? FindingImportId { get; init; }
     public string? ServerVersion { get; init; }
     public DateTimeOffset? AnalysedAt { get; init; }
+}
+
+/// <summary>
+/// Which synchronisation failures go away by themselves and which need a person (FR-074, docs/40). A temporary one is
+/// tried again sooner than the interval, with a growing delay; one that needs a person keeps the normal interval, so a
+/// fixed server or key recovers without anyone pressing a button, but the screen says someone has to act.
+/// </summary>
+public static class SyncFailures
+{
+    public static readonly TimeSpan FirstRetry = TimeSpan.FromMinutes(5);
+
+    /// <summary>The server or the network did not answer usefully, or Dependency-Track has not analysed the project yet.</summary>
+    public static bool IsTemporary(string? code) => code is "timeout" or "unreachable" or "server_error" or "unexpected_response" or "not_analysed";
+
+    /// <summary>5, 10, 20, 40 … minutes after the n-th failure in a row, never later than the normal interval.</summary>
+    public static TimeSpan RetryDelay(int consecutiveFailures, int intervalMinutes)
+    {
+        var interval = TimeSpan.FromMinutes(intervalMinutes);
+        var exponent = Math.Clamp(consecutiveFailures - 1, 0, 20);
+        var delay = FirstRetry * Math.Pow(2, exponent);
+        return delay < interval ? delay : interval;
+    }
 }

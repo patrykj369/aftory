@@ -59,6 +59,8 @@ internal sealed class DependencyTrackMappingConfiguration : IEntityTypeConfigura
         b.Property(x => x.LastSyncAt).HasColumnName("last_sync_at");
         b.Property(x => x.LastSuccessAt).HasColumnName("last_success_at");
         b.Property(x => x.LastError).HasColumnName("last_error").HasMaxLength(500);
+        b.Property(x => x.ConsecutiveFailures).HasColumnName("consecutive_failures");
+        b.Property(x => x.RetryAt).HasColumnName("retry_at");
         // A project feeds one release, and a release is fed by one project, while the mapping is live.
         b.HasIndex(x => new { x.TenantId, x.ProjectUuid }).IsUnique().HasFilter("status <> 'retired'");
         b.HasIndex(x => new { x.TenantId, x.ReleaseId }).IsUnique().HasFilter("status <> 'retired'");

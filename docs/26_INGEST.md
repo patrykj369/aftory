@@ -52,4 +52,5 @@ Strona źródła (Integracje → źródło) ma sekcję „Odebrane zdarzenia”:
 - Rozpoznanie wydania z manifestu runtime i jakość dowodu: zrobione w PSCP-022, [docs/27](27_RELEASE_RECOGNITION.md).
 - Konflikty, TTL i unieważnianie: zrobione w PSCP-023, [docs/28](28_NODE_ENGINE.md). Progi domyślne polityki (24 h, 300 s, 60 min) zaakceptowane przez właściciela 2026-12-02.
 - `GET /evidence/{id}` ze śladem dowodowym: PSCP-025.
+- Ponowne sprawdzenie zdarzenia z kwarantanny po poprawie konfiguracji (przyjęta kopia z `recheck_of`, oryginał zostaje) i próbne wysłanie bez zapisu: zrobione w PSCP-043, [docs/40](40_INTEGRATION_STATUS.md).
 - Ograniczanie prób z nieznanym tokenem (limit przed uwierzytelnieniem): przed pilotem.

@@ -17,6 +17,8 @@ Status: zaimplementowane w PSCP-042, do akceptacji w PR. Spełnia:
 | Pomiar | Serwer aplikacji, konto operatora z prawem do podglądu procesu | `aftory-measure --installation <id> --node <id> --pid <pid> --out measurement.json` | Plik ze zdarzeniem runtime (docs/06 §4), metoda `operator-process-memory-v1`. Nic nie jest wysyłane. |
 | Wysyłka | Dowolna maszyna z dostępem do Aftory | `AFTORY_TOKEN=… aftory-emit event --file measurement.json` | `POST /ingest/events` poświadczeniem źródła z rodzajem `runtime`. Dalej jak każde zdarzenie: zakres, polityka, rozpoznanie wydania (PSCP-021–023). |
 
+Przed pierwszą prawdziwą wysyłką `aftory-emit event --file measurement.json --dry-run` pokazuje, czy zdarzenie zostałoby przyjęte, i niczego nie zapisuje (PSCP-043, [docs/40](40_INTEGRATION_STATUS.md)).
+
 Na IIS `appcmd list wp` podaje PID procesu każdej puli aplikacji. `--process <nazwa>` działa tylko wtedy, gdy proces o tej nazwie jest dokładnie jeden; przy kilku `w3wp` narzędzie odmawia zamiast zgadywać.
 
 ## Decyzje

@@ -15,6 +15,8 @@ const detail = (): EvidenceDetail => ({
   observation: {
     id: 'o1',
     eventId: 'host-7f3a9c-run-0852',
+    recheckOf: null,
+    recheckable: false,
     kind: 'runtime',
     installationExternalId: 'lab-install-01',
     nodeExternalId: 'lab-node-A',

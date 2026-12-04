@@ -1511,3 +1511,48 @@ tr[aria-selected='true'] {
   white-space: pre-wrap;
   overflow-wrap: break-word;
 }
+
+/* Integration status (PSCP-043): onboarding steps as a checklist, done steps quiet, open steps outlined. */
+.onboarding {
+  margin: 8px 0 12px;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.onboarding__step {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px dashed var(--review);
+  color: var(--text);
+  font-size: 13px;
+}
+.onboarding__step::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 2px solid var(--review);
+}
+.onboarding__step--done {
+  border-style: solid;
+  border-color: var(--border);
+  color: var(--muted);
+}
+.onboarding__step--done::before {
+  border-color: var(--verified);
+  background: var(--verified);
+}
+.observation__recheck {
+  margin-top: 8px;
+  padding: 4px 10px;
+  font-size: 13px;
+}
+.sync-state {
+  display: block;
+  margin-top: 4px;
+}

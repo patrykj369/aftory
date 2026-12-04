@@ -128,7 +128,7 @@ Nie pobierać dowolnych URL podanych przez użytkownika bez kontroli SSRF; konek
 
 ## 6. Przetwarzanie asynchroniczne
 
-Import i synchronizacja zapisują raw_ref, hash i status. Transakcyjny outbox z eventami ReleaseRegistered, FindingImported, AssessmentApproved, EvidenceAccepted, ScopeChanged, PolicyChanged i EvidenceExpired; worker przelicza tylko zależny zakres. Ponowienia z backoff i limitem, dead-letter/kwarantanna, lease z timeoutem; zadania idempotentne. UI wyświetla postęp i ostatni udany sync. Spóźniony worker nie powoduje pokazania wygasłego fixed: sprawdzenie ważności na odczycie.
+Import i synchronizacja zapisują raw_ref, hash i status. Transakcyjny outbox z eventami ReleaseRegistered, FindingImported, AssessmentApproved, EvidenceAccepted, ScopeChanged, PolicyChanged i EvidenceExpired; worker przelicza tylko zależny zakres. Ponowienia z backoff i limitem, dead-letter/kwarantanna, lease z timeoutem; zadania idempotentne. UI wyświetla postęp i ostatni udany sync. Status każdego źródła i synchronizacji, ponowienia Dependency-Track, ponowne sprawdzenie zdarzeń z kwarantanny i próbne wysłanie (`/ingest/events/dry-run`): [docs/40](40_INTEGRATION_STATUS.md). Spóźniony worker nie powoduje pokazania wygasłego fixed: sprawdzenie ważności na odczycie.
 
 ## 7. Środowiska i lokalne kontrole jakości (bez CI/CD projektu)
 

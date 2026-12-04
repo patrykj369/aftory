@@ -129,6 +129,10 @@ export interface Observation {
   sourceTrustRevision: number;
   policyRevision: number;
   recognition: Recognition | null;
+  /** Set on the accepted copy a recheck stored; points at the quarantined original (PSCP-043). */
+  recheckOf: string | null;
+  /** Quarantined only for configuration reasons an administrator can fix, so it can be checked again. */
+  recheckable: boolean;
 }
 
 // Release recognition and evidence quality (PSCP-022): which release runs, decided by artifact identity, never by label.
@@ -158,3 +162,77 @@ export interface Recognition {
 
 export const listObservations = (tenantId: string, id: string, validation: ObservationValidation | null, signal?: AbortSignal) =>
   api<{ items: Observation[] }>(`${src(id)}/observations${validation ? `?validation=${validation}` : ''}`, { tenantId, signal }).then((r) => r.items);
+
+// Integration status (PSCP-043, FR-074, docs/40): computed on the server from stored facts.
+export type SourceHealthState =
+  | 'not_activated'
+  | 'suspended'
+  | 'revoked'
+  | 'awaiting_first_contact'
+  | 'awaiting_first_event'
+  | 'quarantining'
+  | 'silent'
+  | 'degraded'
+  | 'healthy';
+export type OnboardingStepName = 'kinds' | 'scope' | 'activated' | 'credential' | 'first_contact' | 'first_event' | 'first_accepted';
+
+export interface SourceHealth {
+  sourceId: string;
+  name: string;
+  type: SourceType;
+  status: SourceStatus;
+  state: SourceHealthState;
+  onboarding: { step: OnboardingStepName; done: boolean }[];
+  lastContactAt: string | null;
+  lastAcceptedAt: string | null;
+  lastQuarantinedAt: string | null;
+  lastQuarantineReasons: QuarantineReason[];
+  accepted: number;
+  quarantined: number;
+  lastDenial: { at: string; reason: string } | null;
+}
+
+export type SyncHealthState = 'never_synced' | 'healthy' | 'retrying' | 'needs_action' | 'disabled';
+
+export interface SyncHealth {
+  mappingId: string;
+  releaseId: string;
+  projectName: string;
+  state: SyncHealthState;
+  lastSyncAt: string | null;
+  lastSuccessAt: string | null;
+  lastError: string | null;
+  consecutiveFailures: number;
+  nextAttemptAt: string | null;
+}
+
+export interface IntegrationStatus {
+  evaluatedAt: string;
+  windowHours: number;
+  sources: SourceHealth[];
+  dependencyTrack: { enabled: boolean; baseUrl: string; syncIntervalMinutes: number; mappings: SyncHealth[] } | null;
+}
+
+export interface RecheckResult {
+  outcome: 'accepted' | 'already_accepted' | 'still_quarantined';
+  reasons: QuarantineReason[];
+  copy: Observation | null;
+}
+
+export const getIntegrationStatus = (tenantId: string, signal?: AbortSignal) => api<IntegrationStatus>('/integrations/status', { tenantId, signal });
+export const getSourceHealth = (tenantId: string, id: string, signal?: AbortSignal) => api<SourceHealth>(`${src(id)}/health`, { tenantId, signal });
+export const recheckObservation = (tenantId: string, observationId: string) =>
+  api<RecheckResult>(`/observations/${encodeURIComponent(observationId)}/recheck`, { method: 'POST', tenantId });
+
+/** Health states that need someone, as the overview lists them; the others are fine or waiting on the integration. */
+export const healthClass: Record<SourceHealthState, string> = {
+  healthy: 'status status-ok',
+  awaiting_first_event: 'status status-unknown',
+  awaiting_first_contact: 'status status-review',
+  not_activated: 'status status-review',
+  degraded: 'status status-review',
+  quarantining: 'status status-review',
+  silent: 'status status-review',
+  suspended: 'status status-unknown',
+  revoked: 'status status-unknown',
+};

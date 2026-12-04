@@ -412,6 +412,65 @@ public class DependencyTrackTests(PostgresApiFactory factory) : IClassFixture<Po
         Assert.Equal(["unchanged", "imported"], syncs.Select(s => s.Outcome));
     }
 
+    private sealed record SyncHealth(Guid MappingId, string State, DateTimeOffset? LastSyncAt, DateTimeOffset? LastSuccessAt, string? LastError,
+        int ConsecutiveFailures, DateTimeOffset? NextAttemptAt);
+    private sealed record DtHealth(bool Enabled, SyncHealth[] Mappings);
+    private sealed record IntegrationStatus(DtHealth? DependencyTrack);
+
+    private static async Task<SyncHealth> HealthAsync(Lab lab, Guid mapping) =>
+        (await Expect<IntegrationStatus>(await lab.Admin.GetAsync(U("/api/v1/integrations/status")), HttpStatusCode.OK)).DependencyTrack!.Mappings
+        .Single(m => m.MappingId == mapping);
+
+    /// <summary>
+    /// FR-074, test of a source failure: a server that keeps failing is tried again sooner and sooner apart, the status
+    /// says so with the last success and the error, a failure only a person can fix waits for the interval, and nothing
+    /// that was imported changes or turns fixed meanwhile.
+    /// </summary>
+    [Fact]
+    public async Task A_failing_server_is_retried_with_growing_delays_and_the_status_shows_last_success_and_error()
+    {
+        var lab = await LabAsync();
+        var mapping = await ApprovedAsync(lab);
+        var healthy = await HealthAsync(lab, mapping.Id);
+        Assert.Equal(("healthy", 0), (healthy.State, healthy.ConsecutiveFailures));
+        var lastSuccess = healthy.LastSuccessAt;
+
+        lab.Server.Status = HttpStatusCode.InternalServerError;
+        var first = await SyncNowAsync(lab, mapping.Id);
+        var retrying = await HealthAsync(lab, mapping.Id);
+        Assert.Equal(("retrying", "server_error", 1, lastSuccess), (retrying.State, retrying.LastError, retrying.ConsecutiveFailures, retrying.LastSuccessAt));
+        Assert.Equal(first!.FinishedAt.AddMinutes(5), retrying.NextAttemptAt!.Value, TimeSpan.FromSeconds(1));
+        var second = await SyncNowAsync(lab, mapping.Id);
+        Assert.Equal(second!.FinishedAt.AddMinutes(10), (await HealthAsync(lab, mapping.Id)).NextAttemptAt!.Value, TimeSpan.FromSeconds(1));
+
+        // The scheduler brings a temporary failure back when its retry is due, well before the 60-minute interval.
+        await using (var connection = new NpgsqlConnection(factory.ConnectionString))
+        {
+            await connection.OpenAsync();
+            await using var command = new NpgsqlCommand("UPDATE aftory.dependency_track_mappings SET retry_at = now() - interval '1 second' WHERE id = @id", connection);
+            command.Parameters.AddWithValue("id", mapping.Id);
+            await command.ExecuteNonQueryAsync();
+        }
+
+        lab.Server.Status = HttpStatusCode.Unauthorized;
+        await factory.Services.GetRequiredService<DependencyTrackScheduler>().EnqueueDueAsync(CancellationToken.None);
+        await DrainAsync();
+        // A wrong key does not go away by retrying: it waits for the interval and the screen asks for a person.
+        var needsAction = await HealthAsync(lab, mapping.Id);
+        Assert.Equal(("needs_action", "unauthorized", 3), (needsAction.State, needsAction.LastError, needsAction.ConsecutiveFailures));
+        Assert.Equal(needsAction.LastSyncAt!.Value.AddMinutes(60), needsAction.NextAttemptAt!.Value, TimeSpan.FromSeconds(1));
+
+        // Meanwhile what was imported stays as it was: still reported, not "no longer reported", never fixed.
+        Assert.Null(Assert.Single(await FindingsAsync(lab)).NotReportedSince);
+
+        // Recovery resets the count.
+        lab.Server.Status = null;
+        await SyncNowAsync(lab, mapping.Id);
+        var recovered = await HealthAsync(lab, mapping.Id);
+        Assert.Equal(("healthy", 0, (string?)null), (recovered.State, recovered.ConsecutiveFailures, recovered.LastError));
+        Assert.True(recovered.LastSuccessAt > lastSuccess);
+    }
+
     /// <summary>
     /// T-INT-01 against the real lab server: runs only when lab/dtrack.sh is up and AFTORY_LAB_DTRACK_URL and
     /// AFTORY_LAB_DTRACK_KEY name it (lab/README.md). Without them there is nothing to run and the test returns.

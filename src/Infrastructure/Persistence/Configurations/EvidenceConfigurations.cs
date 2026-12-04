@@ -162,6 +162,11 @@ internal sealed class ObservationConfiguration : IEntityTypeConfiguration<Observ
         b.Property(x => x.PolicyRevision).HasColumnName("policy_revision");
         b.Property(x => x.CredentialId).HasColumnName("credential_id");
         b.Property(x => x.Payload).HasColumnName("payload").HasColumnType("jsonb");
+        b.Property(x => x.RecheckOf).HasColumnName("recheck_of");
+        // A quarantined observation is accepted at most once by a recheck.
+        b.HasIndex(x => new { x.TenantId, x.RecheckOf }).IsUnique().HasFilter("recheck_of IS NOT NULL");
+        b.HasOne<Observation>().WithMany().HasForeignKey(x => new { x.TenantId, x.RecheckOf })
+            .HasPrincipalKey(o => new { o.TenantId, o.Id }).OnDelete(DeleteBehavior.Restrict);
         // The idempotency key of FR-070: one event id per source, for ever.
         b.HasIndex(x => new { x.TenantId, x.SourceId, x.EventId }).IsUnique();
         b.HasIndex(x => new { x.TenantId, x.SourceId, x.ReceivedAt });

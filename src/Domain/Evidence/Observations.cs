@@ -67,4 +67,9 @@ public sealed class Observation : ITenantOwned
     public Guid CredentialId { get; init; }
     /// <summary>Canonical JSON of the request body as received.</summary>
     public required string Payload { get; init; }
+    /// <summary>
+    /// Set on the accepted copy an administrator made of a quarantined observation after fixing what put it there
+    /// (a node mapping, the evidence policy; FR-074, docs/40). The quarantined original stays as it was.
+    /// </summary>
+    public Guid? RecheckOf { get; init; }
 }

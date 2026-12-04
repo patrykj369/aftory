@@ -366,11 +366,17 @@ public sealed class DependencyTrackService(AftoryDbContext db, DependencyTrackCl
         if (sync.Outcome == SyncOutcome.Failed)
         {
             mapping.LastError = sync.Error;
+            mapping.ConsecutiveFailures++;
+            mapping.RetryAt = SyncFailures.IsTemporary(sync.Error)
+                ? sync.FinishedAt + SyncFailures.RetryDelay(mapping.ConsecutiveFailures, connection.SyncIntervalMinutes)
+                : null;
         }
         else
         {
             mapping.LastSuccessAt = sync.FinishedAt;
             mapping.LastError = null;
+            mapping.ConsecutiveFailures = 0;
+            mapping.RetryAt = null;
         }
 
         audit.Add(sync.Outcome == SyncOutcome.Failed ? "dependency_track.sync_failed" : "dependency_track.synced", Tenant,
@@ -472,10 +478,11 @@ public sealed class DependencyTrackScheduler(IServiceScopeFactory scopes, IClock
             var db = scope.ServiceProvider.GetRequiredService<AftoryDbContext>();
             var rows = await db.DependencyTrackMappings.IgnoreQueryFilters().Where(m => m.Status == MappingStatus.Approved)
                 .Join(db.DependencyTrackConnections.IgnoreQueryFilters().Where(c => c.Enabled), m => m.ConnectionId, c => c.Id,
-                    (m, c) => new { m.TenantId, m.Id, m.LastSyncAt, c.SyncIntervalMinutes })
+                    (m, c) => new { m.TenantId, m.Id, m.LastSyncAt, m.RetryAt, c.SyncIntervalMinutes })
                 .ToListAsync(ct);
-            // The key names the last run, so a job queued and not yet run is not queued again on the next tick.
-            due = [.. rows.Where(r => r.LastSyncAt is null || r.LastSyncAt.Value.AddMinutes(r.SyncIntervalMinutes) <= now)
+            // A temporary failure comes back sooner (RetryAt), everything else after the interval (FR-074). The key names the
+            // last run, so a job queued and not yet run is not queued again on the next tick.
+            due = [.. rows.Where(r => r.LastSyncAt is null || r.LastSyncAt.Value.AddMinutes(r.SyncIntervalMinutes) <= now || r.RetryAt <= now)
                 .Select(r => (r.TenantId, r.Id, $"dtrack:{r.Id:N}:after:{r.LastSyncAt?.UtcTicks.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "never"}"))];
         }
 

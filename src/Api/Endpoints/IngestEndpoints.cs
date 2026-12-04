@@ -48,7 +48,12 @@ internal static class IngestEndpoints
     public sealed record ObservationDto(Guid Id, string EventId, string Kind, string InstallationExternalId, string NodeExternalId, Guid? InstallationId,
         Guid? NodeId, string? ResolvedVia, DateTimeOffset ObservedAt, DateTimeOffset ReceivedAt, DateTimeOffset? ProcessStartedAt, string? Method,
         string? ClaimedReleaseExternalId, string Validation, IReadOnlyList<string> ValidationReasons, int SourceTrustRevision, int PolicyRevision,
-        RecognitionDto? Recognition);
+        RecognitionDto? Recognition, Guid? RecheckOf, bool Recheckable);
+
+    public sealed record DryRunDto(bool DryRun, string? Refusal, string Node, string? Validation, IReadOnlyList<string> ValidationReasons,
+        DryRunRecognition? Recognition, string? AlreadyReceived);
+
+    public sealed record RecheckDto(string Outcome, IReadOnlyList<string> Reasons, ObservationDto? Copy);
 
     public sealed record RecognitionDto(string Algorithm, string Status, Guid? ReleaseId, string? ReleaseExternalId, string? ReleaseVersionLabel, string Quality,
         IReadOnlyList<string> Reasons, IReadOnlyList<string> FlaggedArtifacts, DateTimeOffset RecognisedAt);
@@ -109,6 +114,60 @@ internal static class IngestEndpoints
             .WithName("IngestEvent").WithTags("Evidence").RequireSource()
             .WithMetadata(new RequestSizeLimitAttribute(options.MaxEventBytes + 1L));
 
+        // Safe onboarding (FR-074, docs/40): the same checks as POST /ingest/events, nothing stored, nothing audited.
+        app.MapPost("/api/v1/ingest/events/dry-run", async (HttpRequest request, HttpResponse response, SourceContext context, IngestRateLimiter limiter,
+                IngestEventValidator validator, EventIngest ingest, CancellationToken ct) =>
+            {
+                var source = context.Source!;
+                if (limiter.TryAcquire(source.Id) is { } wait)
+                {
+                    response.Headers.RetryAfter = Math.Ceiling(Math.Max(1, wait.TotalSeconds)).ToString(CultureInfo.InvariantCulture);
+                    return TypedResults.Problem(statusCode: 429, title: "Too many requests",
+                        detail: $"This source may send {options.EventsPerMinute} events a minute.");
+                }
+
+                if (request.ContentType?.Split(';')[0].Trim().ToLowerInvariant() != "application/json")
+                {
+                    return TypedResults.Problem(statusCode: 415, title: "Unsupported media type", detail: "Send the event as application/json.");
+                }
+
+                var body = await SbomEndpoints.ReadAsync(request.Body, options.MaxEventBytes, ct);
+                if (body is null)
+                {
+                    return TypedResults.Problem(statusCode: 413, title: "Payload too large", detail: $"An event can be at most {options.MaxEventBytes} bytes.");
+                }
+
+                var (evt, issues) = await validator.ParseAsync(body.Value, ct);
+                if (evt is null)
+                {
+                    return TypedResults.ValidationProblem(issues.GroupBy(i => i.Path).ToDictionary(g => g.Key, g => g.Select(i => i.Message).ToArray()),
+                        title: "The event does not match ingest-event v1.");
+                }
+
+                var d = await ingest.DryRunAsync(source, evt, ct);
+                return (IResult)TypedResults.Ok(new DryRunDto(true, d.Refusal, d.Node, d.Validation, d.Reasons, d.Recognition, d.AlreadyReceived));
+            })
+            .WithName("DryRunIngestEvent").WithTags("Evidence").RequireSource()
+            .WithMetadata(new RequestSizeLimitAttribute(options.MaxEventBytes + 1L));
+
+        app.MapPost("/api/v1/observations/{observationId:guid}/recheck", async (Guid observationId, EventIngest ingest, CancellationToken ct) =>
+            {
+                var result = await ingest.RecheckAsync(observationId, ct);
+                var copy = result.Copy is null ? null : ToDto(new ObservationView(result.Copy, null, null, null));
+                var dto = new RecheckDto(SnakeEnumPublic.ToWire(result.Outcome), result.Reasons, copy);
+                return result.Outcome switch
+                {
+                    RecheckOutcome.NotFound => Problems.NotFound(),
+                    RecheckOutcome.NotQuarantined => Problems.Conflict("Only a quarantined observation can be checked again."),
+                    RecheckOutcome.NotRecheckable => Problems.Conflict(
+                        $"Quarantined for a reason no configuration can cure ({string.Join(", ", result.Reasons)}); the source has to send a corrected event."),
+                    RecheckOutcome.SourceRefused => Problems.Conflict($"The source may not send this event today ({string.Join(", ", result.Reasons)})."),
+                    RecheckOutcome.Accepted => TypedResults.Created($"/api/v1/evidence/{result.Copy!.Id}", dto),
+                    _ => TypedResults.Ok(dto),
+                };
+            })
+            .WithName("RecheckObservation").WithTags("Evidence sources").RequireTenant(Role.Administrator);
+
         app.MapGet("/api/v1/sources/{sourceId:guid}/observations", async (Guid sourceId, string? validation, int? limit, SourceRegistry registry,
                 EventIngest ingest, CancellationToken ct) =>
             {
@@ -157,6 +216,8 @@ internal static class IngestEndpoints
             o.ProcessStartedAt, o.Method, o.ClaimedReleaseExternalId, SnakeEnumPublic.ToWire(o.Validation), o.ValidationReasons, o.SourceTrustRevision,
             o.PolicyRevision,
             r is null ? null : new RecognitionDto(r.Algorithm, SnakeEnumPublic.ToWire(r.Status), r.ReleaseId, view.ReleaseExternalId, view.ReleaseVersionLabel,
-                SnakeEnumPublic.ToWire(r.Quality), r.Reasons, r.FlaggedArtifacts, r.RecognisedAt));
+                SnakeEnumPublic.ToWire(r.Quality), r.Reasons, r.FlaggedArtifacts, r.RecognisedAt),
+            o.RecheckOf,
+            o.Validation == EvidenceValidation.Quarantined && o.RecheckOf is null && o.ValidationReasons.All(EventIngest.RecheckableReasons.Contains));
     }
 }
