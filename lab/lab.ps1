@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 # Aftory lab (PSCP-002) for Windows. Same steps as lab.sh. Synthetic data only.
 #
-#   powershell -ExecutionPolicy Bypass -File lab\lab.ps1 build|up|observe|swap|measure|down|all
+#   powershell -ExecutionPolicy Bypass -File lab\lab.ps1 build|up|observe|swap|measure|collector|down|all
 [CmdletBinding()]
-param([Parameter(Position = 0)][ValidateSet('build', 'up', 'observe', 'swap', 'measure', 'down', 'all')][string]$Command = 'all')
+param([Parameter(Position = 0)][ValidateSet('build', 'up', 'observe', 'swap', 'measure', 'collector', 'down', 'all')][string]$Command = 'all')
 
 $ErrorActionPreference = 'Stop'
 $Lab = $PSScriptRoot
@@ -130,12 +130,56 @@ function Invoke-Measure {
     Get-Content $log, (Join-Path $res 'recognition.md')
 }
 
+# FR-076–079 (PSCP-045): the Collector SDK inside a real, unmodified LabApp process (startup hook, lab only). The SDK
+# observes at start-up and every 10 s; its "Aftory" is a directory, so every observation it sends lands in a file.
+function Invoke-Collector {
+    $dir = Join-Path $Out 'collector'; $res = Join-Path $Fix 'collector'; $app = Join-Path $dir 'app'; $sent = Join-Path $dir 'sent'
+    foreach ($d in $dir, $res) { if (Test-Path $d) { Remove-Item -Recurse -Force $d } }
+    New-Item -ItemType Directory -Force -Path $app, $res, $sent | Out-Null
+    Copy-Item -Recurse (Join-Path $Out 'lab-app-b102/publish/*') $app
+    dotnet build (Join-Path $Lab 'CollectorHook') -c Release -o (Join-Path $dir 'hook') --nologo -v quiet; Assert-Exit 'build collector hook'
+    $log = Join-Path $res 'process.txt'
+
+    function Start-LabApp {
+        $env:ASPNETCORE_URLS = 'http://127.0.0.1:9111'
+        $env:AFTORY_LAB_COLLECTOR_OUT = $sent
+        $env:DOTNET_STARTUP_HOOKS = Join-Path $dir 'hook/Aftory.Lab.CollectorHook.dll'
+        $p = Start-Process dotnet -ArgumentList "`"$(Join-Path $app 'LabApp.dll')`"" -PassThru -NoNewWindow `
+            -RedirectStandardOutput (Join-Path $dir 'app.log') -RedirectStandardError (Join-Path $dir 'app.err')
+        Remove-Item Env:ASPNETCORE_URLS, Env:AFTORY_LAB_COLLECTOR_OUT, Env:DOTNET_STARTUP_HOOKS
+        for ($i = 0; $i -lt 30; $i++) {
+            try { Invoke-WebRequest -UseBasicParsing -TimeoutSec 2 'http://127.0.0.1:9111/' | Out-Null; return $p } catch { Start-Sleep -Seconds 1 }
+        }
+        throw 'LabApp did not start'
+    }
+    function Take-Observation([int]$Before, [string]$Name) {
+        for ($i = 0; $i -lt 30 -and @(Get-ChildItem $sent -Filter *.json).Count -le $Before; $i++) { Start-Sleep -Seconds 1 }
+        Copy-Item (Get-ChildItem $sent -Filter *.json | Sort-Object LastWriteTime | Select-Object -Last 1).FullName (Join-Path $res "$Name.json")
+    }
+
+    $p = Start-LabApp
+    Take-Observation 0 '1-startup'
+    # A deployment without a restart: Windows keeps the loaded file in use, so it is renamed away and b101's put in its place.
+    Rename-Item (Join-Path $app 'LabApp.dll') 'LabApp.dll.old'
+    Copy-Item (Join-Path $Out 'lab-app-b101/publish/LabApp.dll') (Join-Path $app 'LabApp.dll')
+    Take-Observation @(Get-ChildItem $sent -Filter *.json).Count '2-heartbeat-after-swap'
+    $p.Refresh(); Add-Content $log "2-heartbeat-after-swap: pid $($p.Id), working set $([int]($p.WorkingSet64 / 1KB)) KiB"
+    Stop-Process -Id $p.Id; $p.WaitForExit()
+    $p = Start-LabApp
+    Take-Observation @(Get-ChildItem $sent -Filter *.json).Count '3-after-restart'
+    Stop-Process -Id $p.Id; $p.WaitForExit()
+    Add-Content $log "observations sent in total: $(@(Get-ChildItem $sent -Filter *.json).Count)"
+    Invoke-LabTool match (Join-Path $Fix 'releases') $res (Join-Path $res 'recognition.md'); Assert-Exit 'match'
+    Get-Content $log, (Join-Path $res 'recognition.md')
+}
+
 switch ($Command) {
     'build' { Invoke-Build }
     'up' { Invoke-Up }
     'observe' { Invoke-Observe }
     'swap' { Invoke-Swap }
     'measure' { Invoke-Measure }
+    'collector' { Invoke-Collector }
     'down' { Invoke-Compose down }
     'all' { Invoke-Build; Invoke-Up; Invoke-Observe; Invoke-Swap; Invoke-Compose down }
 }

@@ -1,0 +1,12 @@
+<!-- SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 -->
+<!-- Lab only (PSCP-045): starts the Collector SDK inside the unmodified LabApp through a .NET startup hook, so the lab's
+     release identities stay those of PSCP-002. A vendor integrates the SDK with one line in Program.cs instead (docs/41). -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>Aftory.Lab.CollectorHook</AssemblyName>
+    <RootNamespace>Aftory.Lab.CollectorHook</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Collector/Aftory.Collector.csproj" />
+  </ItemGroup>
+</Project>

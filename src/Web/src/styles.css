@@ -1509,7 +1509,7 @@ tr[aria-selected='true'] {
   font-size: 13px;
   line-height: 1.6;
   white-space: pre-wrap;
-  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
 }
 
 /* Integration status (PSCP-043): onboarding steps as a checklist, done steps quiet, open steps outlined. */

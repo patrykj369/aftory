@@ -27,7 +27,6 @@ Status: proponowany backlog v0.7. Zadania niżej są otwarte; ukończone przenie
 
 | ID | P | Zadanie | Zależności | AC / wymagania |
 |---|---|---|---|---|
-| PSCP-043 | P0 | Status integracji, retry, kwarantanna, bezpieczny onboarding | 006,040–042 | FR-074; test awarii źródła, T-SEC-06/08 |
 | PSCP-044 | P0 | E2E całego workflow na labie | 035,043,045,049 | T-INT-01; scenariusze aktualizacji, częściowego wdrożenia i rollbacku |
 
 ## M4b — Collector i Continuous Fleet Intelligence

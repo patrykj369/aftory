@@ -7,6 +7,7 @@
 #   lab/lab.sh observe   read runtime manifests of all nodes -> fixtures/events, recognise releases
 #   lab/lab.sh swap      replace a file on node a1 without restart, observe, restart, observe again
 #   lab/lab.sh measure   run b102 on this machine, measure the process with aftory-measure, swap a file, restart (PSCP-042)
+#   lab/lab.sh collector run b102 with the Collector SDK inside: start-up, heartbeat after a file swap, restart (PSCP-045)
 #   lab/lab.sh down      stop and remove the installations
 #   lab/lab.sh all       build, up, observe, swap, down
 set -euo pipefail
@@ -115,12 +116,54 @@ measure() {
   labtool match "$FIX/releases" "$res" "$res/recognition.md"
 }
 
+# FR-076–079 (PSCP-045): the Collector SDK inside a real, unmodified LabApp process (startup hook, lab only). The SDK
+# observes at start-up and every 10 s; its "Aftory" is a directory, so every observation it sends lands in a file.
+collector() {
+  local dir="$OUT/collector" res="$FIX/collector" pid
+  rm -rf "$dir" "$res" && mkdir -p "$dir/app" "$res"
+  cp -r "$OUT/lab-app-b102/publish/." "$dir/app/"
+  dotnet build "$LAB/CollectorHook" -c Release -o "$dir/hook" --nologo -v quiet
+  start_app() {
+    AFTORY_LAB_COLLECTOR_OUT="$dir/sent" DOTNET_STARTUP_HOOKS="$dir/hook/Aftory.Lab.CollectorHook.dll" ASPNETCORE_URLS=http://127.0.0.1:9111 \
+      dotnet "$dir/app/LabApp.dll" >"$dir/app.log" 2>&1 &
+    pid=$!
+    for _ in $(seq 1 30); do curl -fs http://127.0.0.1:9111/ >/dev/null && return; sleep 1; done
+    echo "LabApp did not start" >&2; return 1
+  }
+  # The newest observation the SDK sent, once one newer than the given count exists.
+  take() {
+    local before="$1" name="$2"
+    for _ in $(seq 1 30); do
+      [ "$(ls "$dir/sent" 2>/dev/null | wc -l)" -gt "$before" ] && break; sleep 1
+    done
+    cp "$(ls -t "$dir/sent"/*.json | head -1)" "$res/$name.json"
+  }
+  local start
+  start=$(date +%s%3N)
+  start_app
+  take 0 1-startup
+  echo "1-startup: first observation $(( $(date +%s%3N) - start )) ms after launch (includes the app's own start)" >> "$res/process.txt"
+  curl -fs http://127.0.0.1:9111/ >/dev/null && echo "1-startup: app answering" >> "$res/process.txt"
+  # A deployment without a restart, as in the measure step; the next heartbeat must still say b102, flagged.
+  mv "$dir/app/LabApp.dll" "$dir/app/LabApp.dll.old"
+  cp "$OUT/lab-app-b101/publish/LabApp.dll" "$dir/app/LabApp.dll"
+  take "$(ls "$dir/sent" | wc -l)" 2-heartbeat-after-swap
+  echo "2-heartbeat-after-swap: pid $pid, rss $(ps -o rss= -p "$pid" | tr -d ' ') KiB" >> "$res/process.txt"
+  kill "$pid" && wait "$pid" 2>/dev/null || true
+  start_app
+  take "$(ls "$dir/sent" | wc -l)" 3-after-restart
+  kill "$pid" && wait "$pid" 2>/dev/null || true
+  echo "observations sent in total: $(ls "$dir/sent" | wc -l)" >> "$res/process.txt"
+  labtool match "$FIX/releases" "$res" "$res/recognition.md"
+}
+
 case "${1:-}" in
   build) build ;;
   up) up ;;
   observe) observe ;;
   swap) swap ;;
   measure) measure ;;
+  collector) collector ;;
   down) down ;;
   all) build && up && observe && swap && down ;;
   *) sed -n '3,13p' "$0"; exit 2 ;;

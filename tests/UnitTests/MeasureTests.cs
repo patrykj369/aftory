@@ -7,6 +7,7 @@ using Aftory.Domain.Evidence;
 using Aftory.Emitter;
 using Aftory.Infrastructure.Evidence;
 using Aftory.Measure;
+using Aftory.Observation;
 using MeasureCli = Aftory.Measure.Cli;
 
 namespace Aftory.UnitTests;

@@ -3,6 +3,9 @@
   <Folder Name="/src/Api/">
     <Project Path="src/Api/Aftory.Api.csproj" />
   </Folder>
+  <Folder Name="/src/Collector/">
+    <Project Path="src/Collector/Aftory.Collector.csproj" />
+  </Folder>
   <Folder Name="/src/Domain/">
     <Project Path="src/Domain/Aftory.Domain.csproj" />
   </Folder>
@@ -14,6 +17,9 @@
   </Folder>
   <Folder Name="/src/Measure/">
     <Project Path="src/Measure/Aftory.Measure.csproj" />
+  </Folder>
+  <Folder Name="/src/Observation/">
+    <Project Path="src/Observation/Aftory.Observation.csproj" />
   </Folder>
   <Folder Name="/src/Worker/">
     <Project Path="src/Worker/Aftory.Worker.csproj" />

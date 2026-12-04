@@ -1,0 +1,4 @@
+1-startup: first observation 1134 ms after launch (includes the app's own start)
+1-startup: app answering
+2-heartbeat-after-swap: pid 6577, rss 85612 KiB
+observations sent in total: 4

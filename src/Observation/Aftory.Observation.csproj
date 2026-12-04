@@ -1,0 +1,9 @@
+<!-- SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Aftory.Observation</RootNamespace>
+    <Description>Which assemblies a .NET process actually runs, as an Aftory runtime event: memory first, disk only compared (FR-073, FR-076). No network code.</Description>
+    <PackageId>Aftory.Observation</PackageId>
+    <IsPackable>true</IsPackable>
+  </PropertyGroup>
+</Project>
