@@ -1657,3 +1657,30 @@ tr[aria-selected='true'] {
   display: grid;
   gap: 10px;
 }
+
+/* Fleet evaluation (PSCP-047) */
+.subhead {
+  margin: 0 0 8px;
+  font-size: 14px;
+}
+.fleet-releases,
+.fleet-changes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.fleet-releases li,
+.fleet-changes li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  overflow-wrap: anywhere;
+}
+.fleet-releases__count {
+  margin-left: auto;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}

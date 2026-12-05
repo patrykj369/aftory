@@ -178,3 +178,34 @@ internal sealed class InstallationImportConfiguration : IEntityTypeConfiguration
         b.HasOne<Domain.Platform.Job>().WithMany().HasForeignKey(x => x.JobId).OnDelete(DeleteBehavior.Restrict);
     }
 }
+
+/// <summary>Recorded fleet evaluations (PSCP-047): append-only history, the current state is computed at read time.</summary>
+internal sealed class FleetEvaluationConfiguration : IEntityTypeConfiguration<FleetEvaluation>
+{
+    public void Configure(EntityTypeBuilder<FleetEvaluation> b)
+    {
+        b.ToTable("fleet_evaluations");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).HasColumnName("id");
+        b.Property(x => x.TenantId).HasColumnName("tenant_id");
+        b.Property(x => x.InstallationId).HasColumnName("installation_id");
+        b.Property(x => x.Algorithm).HasColumnName("algorithm").HasMaxLength(64);
+        b.Property(x => x.EvidencePolicyRevision).HasColumnName("evidence_policy_revision");
+        b.Property(x => x.LifecyclePolicyRevision).HasColumnName("lifecycle_policy_revision");
+        b.Property(x => x.Freshness).HasColumnName("freshness").HasMaxLength(20).HasConversion(SnakeEnum.Converter<Freshness>());
+        b.Property(x => x.Consistency).HasColumnName("consistency").HasMaxLength(20).HasConversion(SnakeEnum.Converter<Consistency>());
+        b.Property(x => x.Support).HasColumnName("support_state").HasMaxLength(20).HasConversion(SnakeEnum.Converter<Domain.Products.SupportState>());
+        b.Property(x => x.Update).HasColumnName("update_state").HasMaxLength(20).HasConversion(SnakeEnum.Converter<Domain.Products.UpdateState>());
+        b.Property(x => x.Reasons).HasColumnName("reasons");
+        b.Property(x => x.NodesInScope).HasColumnName("nodes_in_scope");
+        b.Property(x => x.NodesFresh).HasColumnName("nodes_fresh");
+        b.Property(x => x.Releases).HasColumnName("releases").HasColumnType("jsonb");
+        b.Property(x => x.ValidUntil).HasColumnName("valid_until");
+        b.Property(x => x.Trigger).HasColumnName("trigger").HasMaxLength(64);
+        b.Property(x => x.EvaluatedAt).HasColumnName("evaluated_at");
+        b.HasIndex(x => new { x.TenantId, x.InstallationId, x.EvaluatedAt });
+        b.HasOne<Installation>().WithMany().HasForeignKey(x => new { x.TenantId, x.InstallationId })
+            .HasPrincipalKey(i => new { i.TenantId, i.Id }).OnDelete(DeleteBehavior.Restrict);
+        b.ToTable(t => t.HasCheckConstraint("ck_fleet_evaluations_nodes", "nodes_in_scope >= 0 AND nodes_fresh BETWEEN 0 AND nodes_in_scope"));
+    }
+}

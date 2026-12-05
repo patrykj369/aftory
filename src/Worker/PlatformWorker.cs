@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
 using Aftory.Infrastructure.Campaigns;
+using Aftory.Infrastructure.Evidence;
 using Aftory.Infrastructure.Integrations;
 using Aftory.Infrastructure.Platform;
 
@@ -10,12 +11,14 @@ namespace Aftory.Worker;
 /// Delivers outbox events and runs due jobs. Several worker processes can run side by side:
 /// claims use row locks and leases, so each message and job is taken by one worker at a time.
 /// Polls quickly while there is work and backs off to the idle interval when there is none. Every few minutes it also
-/// reviews closed campaigns, which catches expiries that no event announces (FR-064).
+/// reviews closed campaigns, which catches expiries that no event announces (FR-064), and evaluates the fleet again,
+/// because observations expire and deadlines pass without an event (FR-026).
 /// </summary>
 internal sealed partial class PlatformWorker(
     OutboxDispatcher outbox,
     JobRunner jobs,
     CampaignReviewSweep campaigns,
+    FleetSweep fleet,
     DependencyTrackScheduler dependencyTrack,
     DependencyTrackOptions dependencyTrackOptions,
     IConfiguration configuration,
@@ -26,6 +29,8 @@ internal sealed partial class PlatformWorker(
         var idle = TimeSpan.FromSeconds(configuration.GetValue("Worker:IdlePollSeconds", 2.0));
         var reviewEvery = TimeSpan.FromMinutes(configuration.GetValue("Worker:CampaignReviewMinutes", 5.0));
         var nextReview = DateTimeOffset.UtcNow;
+        var fleetEvery = TimeSpan.FromMinutes(configuration.GetValue("Worker:FleetSweepMinutes", 15.0));
+        var nextFleet = DateTimeOffset.UtcNow;
         var syncEvery = TimeSpan.FromMinutes(dependencyTrackOptions.SchedulerMinutes);
         var nextSync = DateTimeOffset.UtcNow;
         LogStarted(logger, jobs.WorkerId);
@@ -41,6 +46,12 @@ internal sealed partial class PlatformWorker(
                 {
                     nextReview = DateTimeOffset.UtcNow + reviewEvery;
                     await campaigns.SweepAsync(stoppingToken);
+                }
+
+                if (DateTimeOffset.UtcNow >= nextFleet)
+                {
+                    nextFleet = DateTimeOffset.UtcNow + fleetEvery;
+                    await fleet.SweepAsync(stoppingToken);
                 }
 
                 if (DateTimeOffset.UtcNow >= nextSync)

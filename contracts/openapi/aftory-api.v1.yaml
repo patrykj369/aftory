@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Aftory API
-  version: 1.0.0-draft.26
+  version: 1.0.0-draft.27
   summary: Versioned HTTP contract of the Aftory platform (PSCP-004).
   description: |
     Contract-first description of the MVP API (docs/06 §3). `x-aftory-status` says whether an
@@ -38,6 +38,7 @@ tags:
   - name: Products
   - name: Installed base
   - name: Release lifecycle
+  - name: Fleet
   - name: Findings and assessments
   - name: Evidence sources
   - name: Evidence
@@ -2292,6 +2293,51 @@ paths:
         '404': { $ref: '#/components/responses/Problem' }
         default: { $ref: '#/components/responses/Problem' }
 
+  /installations/{installationId}/fleet:
+    get:
+      tags: [Fleet]
+      operationId: getInstallationFleet
+      summary: >-
+        Freshness and consistency of one installation computed now (FR-026/028, docs/43): the worst node decides freshness; a mix of
+        releases is a rollout only when the lifecycle policy covers every release in it (recommended, allowed, excepted or due
+        before a deadline), otherwise divergent; any node without a current verified observation makes it incomplete, never
+        consistent. With release moves of the nodes (update or rollback by registry order, never version text) and the recorded
+        evaluations, newest first. No vulnerability field. Any member.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-047
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - $ref: '#/components/parameters/InstallationId'
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InstallationFleet' }
+        '404': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /fleet:
+    get:
+      tags: [Fleet]
+      operationId: getFleet
+      summary: >-
+        Installations in scope (first 500 by identifier) with their fleet state and totals over exactly those installations, so
+        every count shares one denominator; `truncated` says when more exist. Computed at read time. Any member.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-047
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - { name: productId, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: customerId, in: query, required: false, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Fleet' }
+        default: { $ref: '#/components/responses/Problem' }
+
   /installations/{installationId}/node-evidence:
     parameters:
       - name: installationId
@@ -4496,6 +4542,118 @@ components:
               evidenceState: { type: string }
               release: { oneOf: [{ $ref: '#/components/schemas/LifecycleReleaseRef' }, { type: 'null' }] }
               verdict: { $ref: '#/components/schemas/LifecycleVerdict' }
+        evaluatedAt: { type: string, format: date-time }
+
+    Freshness: { enum: [fresh, stale, conflict, unverified, missing] }
+
+    Consistency: { enum: [consistent, rollout, divergent, incomplete] }
+
+    FleetReason:
+      enum: [all_nodes_fresh, no_nodes_in_scope, node_stale, node_missing, node_conflict, node_unverified, single_release, nodes_unknown,
+        rollout_within_policy, mixed_without_policy, mixed_outside_policy, rollout_deadline_passed, rollout_without_deadline, no_node_on_recommended]
+
+    InstallationFleet:
+      type: object
+      description: Orthogonal to vulnerability state; stale or missing evidence never counts as fixed or current (T-FLEET-03).
+      required: [installationId, freshness, consistency, supportState, updateState, reasons, nodesInScope, nodesFresh, releases, nodes, changes, history, algorithm, evidencePolicyRevision, evaluatedAt]
+      properties:
+        installationId: { $ref: '#/components/schemas/Id' }
+        freshness: { $ref: '#/components/schemas/Freshness' }
+        consistency: { $ref: '#/components/schemas/Consistency' }
+        supportState: { enum: [supported, eol, unknown] }
+        updateState: { enum: [current, allowed, excepted, update_due, overdue, unknown] }
+        reasons: { type: array, items: { $ref: '#/components/schemas/FleetReason' } }
+        nodesInScope: { type: integer, minimum: 0 }
+        nodesFresh: { type: integer, minimum: 0 }
+        releases:
+          type: array
+          description: Releases nodes verifiably run; a node that is not verified is not counted.
+          items:
+            type: object
+            required: [release, nodes]
+            properties:
+              release: { $ref: '#/components/schemas/LifecycleReleaseRef' }
+              nodes: { type: integer, minimum: 1 }
+        validUntil: { type: [string, 'null'], format: date-time, description: When the first verified observation expires; null when only new evidence can change it. }
+        nodes:
+          type: array
+          items:
+            type: object
+            required: [nodeId, nodeExternalId, freshness, supportState, updateState]
+            properties:
+              nodeId: { $ref: '#/components/schemas/Id' }
+              nodeExternalId: { type: string }
+              freshness: { $ref: '#/components/schemas/Freshness' }
+              release: { oneOf: [{ $ref: '#/components/schemas/LifecycleReleaseRef' }, { type: 'null' }] }
+              supportState: { enum: [supported, eol, unknown] }
+              updateState: { enum: [current, allowed, excepted, update_due, overdue, unknown] }
+        changes:
+          type: array
+          items:
+            type: object
+            required: [nodeId, nodeExternalId, from, to, kind, at]
+            properties:
+              nodeId: { $ref: '#/components/schemas/Id' }
+              nodeExternalId: { type: string }
+              from: { $ref: '#/components/schemas/LifecycleReleaseRef' }
+              to: { $ref: '#/components/schemas/LifecycleReleaseRef' }
+              kind: { enum: [update, rollback], description: By the order in which the releases were registered. }
+              at: { type: string, format: date-time }
+        history:
+          type: array
+          description: Recorded evaluations (append-only), written by events and the periodic sweep only when the result changes.
+          items:
+            type: object
+            required: [id, freshness, consistency, supportState, updateState, reasons, nodesInScope, nodesFresh, trigger, evaluatedAt]
+            properties:
+              id: { $ref: '#/components/schemas/Id' }
+              freshness: { $ref: '#/components/schemas/Freshness' }
+              consistency: { $ref: '#/components/schemas/Consistency' }
+              supportState: { type: string }
+              updateState: { type: string }
+              reasons: { type: array, items: { $ref: '#/components/schemas/FleetReason' } }
+              nodesInScope: { type: integer }
+              nodesFresh: { type: integer }
+              lifecyclePolicyRevision: { type: [integer, 'null'] }
+              trigger: { type: string }
+              evaluatedAt: { type: string, format: date-time }
+        algorithm: { type: string }
+        evidencePolicyRevision: { type: integer }
+        lifecyclePolicyRevision: { type: [integer, 'null'] }
+        evaluatedAt: { type: string, format: date-time }
+
+    Fleet:
+      type: object
+      required: [installations, truncated, freshness, consistency, supportState, updateState, items, algorithm, evidencePolicyRevision, evaluatedAt]
+      properties:
+        installations: { type: integer, minimum: 0, description: The denominator of every count below. }
+        truncated: { type: boolean }
+        freshness: { type: object, additionalProperties: { type: integer } }
+        consistency: { type: object, additionalProperties: { type: integer } }
+        supportState: { type: object, additionalProperties: { type: integer } }
+        updateState: { type: object, additionalProperties: { type: integer } }
+        items:
+          type: array
+          items:
+            type: object
+            required: [installationId, installationExternalId, customer, product, freshness, consistency, supportState, updateState, reasons, nodesInScope, nodesFresh]
+            properties:
+              installationId: { $ref: '#/components/schemas/Id' }
+              installationExternalId: { type: string }
+              customer: { type: object, properties: { id: { $ref: '#/components/schemas/Id' }, name: { type: string } } }
+              product: { type: object, properties: { id: { $ref: '#/components/schemas/Id' }, name: { type: string } } }
+              channel: { type: [string, 'null'] }
+              freshness: { $ref: '#/components/schemas/Freshness' }
+              consistency: { $ref: '#/components/schemas/Consistency' }
+              supportState: { type: string }
+              updateState: { type: string }
+              reasons: { type: array, items: { $ref: '#/components/schemas/FleetReason' } }
+              nodesInScope: { type: integer }
+              nodesFresh: { type: integer }
+              validUntil: { type: [string, 'null'], format: date-time }
+              lifecyclePolicyRevision: { type: [integer, 'null'] }
+        algorithm: { type: string }
+        evidencePolicyRevision: { type: integer }
         evaluatedAt: { type: string, format: date-time }
 
     InstallationInput:
