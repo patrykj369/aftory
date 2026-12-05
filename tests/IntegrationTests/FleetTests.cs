@@ -1,0 +1,279 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+
+using System.Globalization;
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text;
+using System.Text.Json.Nodes;
+using Aftory.Infrastructure.Evidence;
+using Aftory.Infrastructure.Persistence;
+using Aftory.Infrastructure.Platform;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
+
+namespace Aftory.IntegrationTests;
+
+/// <summary>
+/// Continuous fleet evaluation through the API (FR-026/028, T-FLEET-02/03, PSCP-047): mixed builds diverge unless the policy
+/// allows the rollout, a missing node is never consistency, rollback is recognised, expiry turns fresh into stale without any
+/// worker, recorded history stays, and totals keep their denominator per tenant.
+/// </summary>
+public class FleetTests(PostgresApiFactory factory) : IClassFixture<PostgresApiFactory>, IAsyncLifetime
+{
+    private sealed record Created(Guid Id);
+    private sealed record SourceRef(Guid Id);
+    private sealed record Detail(SourceRef Source);
+    private sealed record Issued(string Token);
+    private sealed record Receipt(string Validation);
+    private sealed record ReleaseRef(Guid Id, string ReleaseExternalId, string VersionLabel);
+    private sealed record ReleaseCount(ReleaseRef Release, int Nodes);
+    private sealed record FleetNode(Guid NodeId, string NodeExternalId, string Freshness, ReleaseRef? Release, string SupportState, string UpdateState);
+    private sealed record Change(string NodeExternalId, ReleaseRef From, ReleaseRef To, string Kind, DateTimeOffset At);
+    private sealed record Recorded(Guid Id, string Freshness, string Consistency, string Trigger, int NodesInScope, int NodesFresh);
+    private sealed record InstallationFleet(string Freshness, string Consistency, string SupportState, string UpdateState, string[] Reasons, int NodesInScope,
+        int NodesFresh, ReleaseCount[] Releases, DateTimeOffset? ValidUntil, FleetNode[] Nodes, Change[] Changes, Recorded[] History, string Algorithm,
+        int? LifecyclePolicyRevision);
+    private sealed record Row(Guid InstallationId, string InstallationExternalId, string Freshness, string Consistency, int NodesInScope, int NodesFresh);
+    private sealed record Fleet(int Installations, bool Truncated, Dictionary<string, int> Freshness, Dictionary<string, int> Consistency, Row[] Items,
+        DateTimeOffset EvaluatedAt);
+
+    private sealed record Lab(Guid Tenant, HttpClient Admin, Guid Product, Guid B101, Guid B102, Guid Installation, HttpClient Collector);
+
+    public Task InitializeAsync() => factory.EnsureMigratedAsync();
+
+    public Task DisposeAsync() => Task.CompletedTask;
+
+    private static Uri U(string path) => new(path, UriKind.Relative);
+
+    private static string Fixture(string dir, string name) => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "fixtures", dir, name));
+
+    private static string At(DateTimeOffset t) => t.UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ss.fffZ", CultureInfo.InvariantCulture);
+
+    private static async Task<T> Expect<T>(HttpResponseMessage response, HttpStatusCode status = HttpStatusCode.OK)
+    {
+        Assert.True(response.StatusCode == status, $"{response.StatusCode}: {await response.Content.ReadAsStringAsync()}");
+        return (await response.Content.ReadFromJsonAsync<T>())!;
+    }
+
+    private async Task<Lab> LabAsync(string installationExternalId = "lab-cust-a-prod")
+    {
+        var admin = await factory.UserAsync("admin");
+        var tenant = await factory.TenantAsync(admin);
+        var client = await factory.SessionAsync(admin);
+        var product = await Expect<Created>(await client.PostAsJsonAsync(U("/api/v1/products"), new { externalId = "lab-app", name = "Lab App" }), HttpStatusCode.Created);
+        var releases = new Dictionary<string, Guid>();
+        foreach (var r in new[] { "lab-app-b101", "lab-app-b102" })
+        {
+            releases[r] = (await Expect<Created>(await client.PostAsync(U($"/api/v1/products/{product.Id}/releases"),
+                new StringContent(Fixture("releases", $"{r}.json"), Encoding.UTF8, "application/json")), HttpStatusCode.Created)).Id;
+        }
+
+        var customer = await Expect<Created>(await client.PostAsJsonAsync(U("/api/v1/customers"), new { externalId = "cust-a", name = "Customer A" }),
+            HttpStatusCode.Created);
+        var installation = (await Expect<Created>(await client.PostAsJsonAsync(U("/api/v1/installations"),
+            new { externalId = installationExternalId, customerId = customer.Id, productId = product.Id, environment = "production" }), HttpStatusCode.Created)).Id;
+        foreach (var node in new[] { "a1", "a2" })
+        {
+            await Expect<Created>(await client.PostAsJsonAsync(U($"/api/v1/installations/{installation}/nodes"), new { externalId = node, nodeType = "server" }),
+                HttpStatusCode.Created);
+        }
+
+        var source = (await Expect<Detail>(await client.PostAsJsonAsync(U("/api/v1/sources"),
+            new { name = "Lab collector", type = "collector", allowedKinds = new[] { "runtime" } }), HttpStatusCode.Created)).Source.Id;
+        await Expect<JsonObject>(await client.PutAsJsonAsync(U($"/api/v1/sources/{source}/scope"), new { installationIds = new[] { installation }, nodeIds = Array.Empty<Guid>() }));
+        await Expect<JsonObject>(await client.PostAsync(U($"/api/v1/sources/{source}/activate"), null));
+        var token = (await Expect<Issued>(await client.PostAsync(U($"/api/v1/sources/{source}/credentials"), null), HttpStatusCode.Created)).Token;
+        var collector = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost") });
+        collector.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        return new Lab(tenant, client, product.Id, releases["lab-app-b101"], releases["lab-app-b102"], installation, collector);
+    }
+
+    /// <summary>A lab measurement: fixture a1 is build b102, b2 is build b101.</summary>
+    private static async Task SendAsync(Lab lab, string build, string node, string eventId, TimeSpan ago, TimeSpan? startedAgo = null,
+        string installation = "lab-cust-a-prod")
+    {
+        var doc = JsonNode.Parse(Fixture("lab-events", $"{build}.json"))!.AsObject();
+        var now = DateTimeOffset.UtcNow;
+        doc["eventId"] = eventId;
+        doc["installationExternalId"] = installation;
+        doc["nodeExternalId"] = node;
+        doc["observedAt"] = At(now - ago);
+        doc["processStartedAt"] = At(now - (startedAgo ?? ago + TimeSpan.FromMinutes(5)));
+        Assert.Equal("accepted", (await Expect<Receipt>(await lab.Collector.PostAsync(U("/api/v1/ingest/events"),
+            new StringContent(doc.ToJsonString(), Encoding.UTF8, "application/json")), HttpStatusCode.Accepted)).Validation);
+    }
+
+    private static async Task<InstallationFleet> FleetAsync(HttpClient client, Guid installation) =>
+        await Expect<InstallationFleet>(await client.GetAsync(U($"/api/v1/installations/{installation}/fleet")));
+
+    private static Task<HttpResponseMessage> PolicyAsync(Lab lab, DateTimeOffset? deadline, string ifMatch) =>
+        lab.Admin.SendAsync(new HttpRequestMessage(HttpMethod.Put, U($"/api/v1/products/{lab.Product}/lifecycle-policy"))
+        {
+            Content = JsonContent.Create(new
+            {
+                channels = new[]
+                {
+                    new
+                    {
+                        name = "stable", isDefault = true, releases = new[] { new { releaseId = lab.B101 }, new { releaseId = lab.B102 } },
+                        recommendedReleaseId = lab.B102, updateDeadline = deadline,
+                    },
+                },
+            }),
+            Headers = { IfMatch = { new EntityTagHeaderValue($"\"{ifMatch}\"") } },
+        });
+
+    private async Task DrainAsync()
+    {
+        var runner = factory.Services.GetRequiredService<JobRunner>();
+        var outbox = factory.Services.GetRequiredService<OutboxDispatcher>();
+        while (await runner.RunDueAsync(20, CancellationToken.None) + await outbox.DispatchAsync(50, CancellationToken.None) > 0)
+        {
+        }
+    }
+
+    [Fact]
+    public async Task Mixed_builds_diverge_without_a_policy_are_a_rollout_within_one_and_diverge_again_after_the_deadline()
+    {
+        var lab = await LabAsync();
+
+        // Nothing observed yet: missing and incomplete, never consistent.
+        var empty = await FleetAsync(lab.Admin, lab.Installation);
+        Assert.Equal(("missing", "incomplete", 2, 0), (empty.Freshness, empty.Consistency, empty.NodesInScope, empty.NodesFresh));
+
+        // Only a1 reports: the installation stays incomplete; a2 is a named gap.
+        await SendAsync(lab, "a1", "a1", "f-a1", TimeSpan.FromMinutes(5));
+        await DrainAsync();
+        var half = await FleetAsync(lab.Admin, lab.Installation);
+        Assert.Equal(("missing", "incomplete"), (half.Freshness, half.Consistency));
+        Assert.Contains("node_missing", half.Reasons);
+        Assert.Equal("b102", half.Releases.Single().Release.ReleaseExternalId[^4..]);
+
+        // a2 runs b101: a mix without a policy is an unexpected difference.
+        await SendAsync(lab, "b2", "a2", "f-a2", TimeSpan.FromMinutes(4));
+        await DrainAsync();
+        var mixed = await FleetAsync(lab.Admin, lab.Installation);
+        Assert.Equal(("fresh", "divergent"), (mixed.Freshness, mixed.Consistency));
+        Assert.Contains("mixed_without_policy", mixed.Reasons);
+        Assert.Equal(2, mixed.Releases.Length);
+
+        // A policy with b102 as the target and a deadline ahead makes it a rollout in progress.
+        await Expect<JsonObject>(await PolicyAsync(lab, DateTimeOffset.UtcNow.AddDays(7), "0"));
+        await DrainAsync();
+        var rollout = await FleetAsync(lab.Admin, lab.Installation);
+        Assert.Equal(("rollout", "update_due", (int?)1), (rollout.Consistency, rollout.UpdateState, rollout.LifecyclePolicyRevision));
+        Assert.Contains("rollout_within_policy", rollout.Reasons);
+
+        // Without a deadline the same mix is no longer explicit, so it diverges.
+        await Expect<JsonObject>(await PolicyAsync(lab, null, "1"));
+        await DrainAsync();
+        var open = await FleetAsync(lab.Admin, lab.Installation);
+        Assert.Equal("divergent", open.Consistency);
+        Assert.Contains("rollout_without_deadline", open.Reasons);
+
+        // The recorded history keeps every step, written by the events (no sweep ran).
+        Assert.Equal(["divergent", "rollout", "divergent", "incomplete", "incomplete"],
+            open.History.Select(h => h.Consistency).Take(5).ToArray());
+        Assert.All(open.History, h => Assert.NotEqual("sweep", h.Trigger));
+        Assert.Equal("fleet-v1", open.Algorithm);
+    }
+
+    [Fact]
+    public async Task A_rollback_is_recognised_from_the_registry_order_and_kept_in_the_history()
+    {
+        var lab = await LabAsync();
+        await SendAsync(lab, "a1", "a1", "r-1", TimeSpan.FromMinutes(30));
+        await DrainAsync();
+        // a1 restarted on b101 (registered before b102): a rollback, not an update.
+        await SendAsync(lab, "b2", "a1", "r-2", TimeSpan.FromMinutes(10), startedAgo: TimeSpan.FromMinutes(15));
+        await DrainAsync();
+        await SendAsync(lab, "a1", "a1", "r-3", TimeSpan.FromMinutes(2), startedAgo: TimeSpan.FromMinutes(5));
+        await DrainAsync();
+
+        var fleet = await FleetAsync(lab.Admin, lab.Installation);
+        Assert.Equal(2, fleet.Changes.Length);
+        Assert.Equal(("a1", "update", "lab-app-b101", "lab-app-b102"),
+            (fleet.Changes[0].NodeExternalId, fleet.Changes[0].Kind, fleet.Changes[0].From.ReleaseExternalId, fleet.Changes[0].To.ReleaseExternalId));
+        Assert.Equal(("rollback", "lab-app-b102", "lab-app-b101"),
+            (fleet.Changes[1].Kind, fleet.Changes[1].From.ReleaseExternalId, fleet.Changes[1].To.ReleaseExternalId));
+    }
+
+    [Fact]
+    public async Task An_expired_observation_is_stale_on_read_even_when_no_worker_ran_and_the_sweep_records_it()
+    {
+        var lab = await LabAsync();
+        // Both nodes verified almost 24 h ago; the default policy keeps runtime evidence 24 h, so it expires in seconds.
+        var age = TimeSpan.FromHours(24) - TimeSpan.FromSeconds(8);
+        await SendAsync(lab, "a1", "a1", "t-1", age);
+        await SendAsync(lab, "a1", "a2", "t-2", age);
+        await DrainAsync();
+        var fresh = await FleetAsync(lab.Admin, lab.Installation);
+        Assert.Equal(("fresh", "consistent"), (fresh.Freshness, fresh.Consistency));
+        Assert.True(fresh.ValidUntil < DateTimeOffset.UtcNow.AddMinutes(2));
+
+        // Once that passes (no event, no worker), the read itself says stale and incomplete, never fresh.
+        var wait = fresh.ValidUntil!.Value - DateTimeOffset.UtcNow + TimeSpan.FromSeconds(1);
+        if (wait > TimeSpan.Zero)
+        {
+            await Task.Delay(wait);
+        }
+
+        var stale = await FleetAsync(lab.Admin, lab.Installation);
+        Assert.Equal(("stale", "incomplete", 0), (stale.Freshness, stale.Consistency, stale.NodesFresh));
+        Assert.Empty(stale.Releases);
+        Assert.Equal("fresh", stale.History[0].Freshness);
+
+        // The periodic sweep records the expiry once; a second sweep writes nothing new.
+        var sweep = factory.Services.GetRequiredService<FleetSweep>();
+        Assert.True(await sweep.SweepAsync(CancellationToken.None) >= 1);
+        var recorded = await FleetAsync(lab.Admin, lab.Installation);
+        Assert.Equal(("stale", "sweep"), (recorded.History[0].Freshness, recorded.History[0].Trigger));
+        var before = recorded.History.Length;
+        await sweep.SweepAsync(CancellationToken.None);
+        Assert.Equal(before, (await FleetAsync(lab.Admin, lab.Installation)).History.Length);
+    }
+
+    [Fact]
+    public async Task The_fleet_totals_have_one_denominator_and_stay_inside_the_tenant()
+    {
+        var lab = await LabAsync();
+        await SendAsync(lab, "a1", "a1", "s-1", TimeSpan.FromMinutes(5));
+        await SendAsync(lab, "a1", "a2", "s-2", TimeSpan.FromMinutes(5));
+        var customer = await Expect<Created>(await lab.Admin.PostAsJsonAsync(U("/api/v1/customers"), new { externalId = "cust-b", name = "Customer B" }),
+            HttpStatusCode.Created);
+        await Expect<Created>(await lab.Admin.PostAsJsonAsync(U("/api/v1/installations"),
+            new { externalId = "lab-cust-b-prod", customerId = customer.Id, productId = lab.Product, environment = "production" }), HttpStatusCode.Created);
+        await DrainAsync();
+
+        var fleet = await Expect<Fleet>(await lab.Admin.GetAsync(U("/api/v1/fleet")));
+        Assert.Equal((2, false), (fleet.Installations, fleet.Truncated));
+        Assert.Equal(fleet.Installations, fleet.Freshness.Values.Sum());
+        Assert.Equal(fleet.Installations, fleet.Consistency.Values.Sum());
+        Assert.Equal((1, 1), (fleet.Freshness["fresh"], fleet.Freshness["missing"]));
+        Assert.Equal((1, 1), (fleet.Consistency["consistent"], fleet.Consistency["incomplete"]));
+        Assert.Equal(1, (await Expect<Fleet>(await lab.Admin.GetAsync(U($"/api/v1/fleet?customerId={customer.Id}")))).Installations);
+
+        var otherAdmin = await factory.UserAsync("other");
+        await factory.TenantAsync(otherAdmin);
+        var other = await factory.SessionAsync(otherAdmin);
+        Assert.Equal(0, (await Expect<Fleet>(await other.GetAsync(U("/api/v1/fleet")))).Installations);
+        Assert.Equal(HttpStatusCode.NotFound, (await other.GetAsync(U($"/api/v1/installations/{lab.Installation}/fleet"))).StatusCode);
+    }
+
+    [Theory]
+    [InlineData("UPDATE aftory.fleet_evaluations SET consistency = 'consistent'")]
+    [InlineData("DELETE FROM aftory.fleet_evaluations")]
+    [InlineData("TRUNCATE aftory.fleet_evaluations")]
+    public async Task Recorded_evaluations_cannot_be_rewritten_even_with_direct_sql(string sql)
+    {
+        var lab = await LabAsync();
+        await SendAsync(lab, "a1", "a1", "i-1", TimeSpan.FromMinutes(5));
+        await DrainAsync();
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AftoryDbContext>();
+        Assert.True(await db.FleetEvaluations.IgnoreQueryFilters().AnyAsync(e => e.TenantId == lab.Tenant));
+        await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlRawAsync(sql));
+    }
+}

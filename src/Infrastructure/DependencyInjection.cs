@@ -74,6 +74,13 @@ public static class DependencyInjection
         services.AddScoped<Evidence.EventIngest>();
         services.AddScoped<Evidence.IntegrationHealth>();
         services.AddScoped<Evidence.NodeEvaluator>();
+        services.AddScoped<Evidence.FleetEvaluator>();
+        services.AddSingleton<Evidence.FleetSweep>();
+        foreach (var type in new[] { "node.evaluated", "lifecycle_policy.changed", "installation.scope_changed" })
+        {
+            services.AddScoped<IOutboxHandler>(sp => new Evidence.ReevaluateFleet(sp.GetRequiredService<AftoryDbContext>(),
+                sp.GetRequiredService<Evidence.FleetEvaluator>(), type));
+        }
         services.AddScoped<Evidence.Exposure>();
         services.AddScoped<Campaigns.CampaignService>();
         services.AddScoped<Campaigns.CampaignClosure>();

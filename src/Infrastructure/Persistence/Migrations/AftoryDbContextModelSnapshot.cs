@@ -1820,6 +1820,101 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                     b.ToTable("customers", "aftory");
                 });
 
+            modelBuilder.Entity("Aftory.Domain.InstalledBase.FleetEvaluation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Algorithm")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("algorithm");
+
+                    b.Property<string>("Consistency")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("consistency");
+
+                    b.Property<DateTimeOffset>("EvaluatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("evaluated_at");
+
+                    b.Property<int>("EvidencePolicyRevision")
+                        .HasColumnType("integer")
+                        .HasColumnName("evidence_policy_revision");
+
+                    b.Property<string>("Freshness")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("freshness");
+
+                    b.Property<Guid>("InstallationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("installation_id");
+
+                    b.Property<int?>("LifecyclePolicyRevision")
+                        .HasColumnType("integer")
+                        .HasColumnName("lifecycle_policy_revision");
+
+                    b.Property<int>("NodesFresh")
+                        .HasColumnType("integer")
+                        .HasColumnName("nodes_fresh");
+
+                    b.Property<int>("NodesInScope")
+                        .HasColumnType("integer")
+                        .HasColumnName("nodes_in_scope");
+
+                    b.PrimitiveCollection<List<string>>("Reasons")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("reasons");
+
+                    b.Property<string>("Releases")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("releases");
+
+                    b.Property<string>("Support")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("support_state");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("Trigger")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("trigger");
+
+                    b.Property<string>("Update")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("update_state");
+
+                    b.Property<DateTimeOffset?>("ValidUntil")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("valid_until");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "InstallationId", "EvaluatedAt");
+
+                    b.ToTable("fleet_evaluations", "aftory", t =>
+                        {
+                            t.HasCheckConstraint("ck_fleet_evaluations_nodes", "nodes_in_scope >= 0 AND nodes_fresh BETWEEN 0 AND nodes_in_scope");
+                        });
+                });
+
             modelBuilder.Entity("Aftory.Domain.InstalledBase.Installation", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3893,6 +3988,16 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                     b.HasOne("Aftory.Domain.Identity.Tenant", null)
                         .WithMany()
                         .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Aftory.Domain.InstalledBase.FleetEvaluation", b =>
+                {
+                    b.HasOne("Aftory.Domain.InstalledBase.Installation", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "InstallationId")
+                        .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

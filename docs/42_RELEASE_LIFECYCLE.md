@@ -1,6 +1,6 @@
 # 42. Cykl życia wydań: wsparcie, EOL, kanały, terminy (PSCP-046)
 
-[← Collector SDK](41_COLLECTOR_SDK.md) · [Model domeny §8](05_DOMAIN_MODEL.md) · [Architektura](06_ARCHITECTURE_INTEGRATIONS.md) · [Silnik węzła](28_NODE_ENGINE.md) · [Testy](08_TEST_VALIDATION.md)
+[← Collector SDK](41_COLLECTOR_SDK.md) · [Ocena floty →](43_FLEET_EVALUATION.md) · [Model domeny §8](05_DOMAIN_MODEL.md) · [Architektura](06_ARCHITECTURE_INTEGRATIONS.md) · [Silnik węzła](28_NODE_ENGINE.md) · [Testy](08_TEST_VALIDATION.md)
 
 Status: zaimplementowane w PSCP-046, do akceptacji w PR. Spełnia:
 

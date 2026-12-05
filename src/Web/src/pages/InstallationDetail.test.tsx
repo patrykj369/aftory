@@ -162,10 +162,11 @@ const lifecycle = {
   setInstallationChannel: pending,
   listInstallations: pending,
 };
+const fleet = { getInstallationFleet: pending };
 const renderDetail = (roles: Membership['roles'], api = client()) => {
   render(
     <I18nProvider initialLocale="en">
-      <InstallationDetail tenant={tenant(roles)} installationId="i1" client={api} lifecycle={lifecycle} />
+      <InstallationDetail tenant={tenant(roles)} installationId="i1" client={api} lifecycle={lifecycle} fleet={fleet} />
     </I18nProvider>,
   );
   return api;
