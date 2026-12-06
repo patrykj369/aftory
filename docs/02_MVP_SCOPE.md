@@ -8,6 +8,10 @@ Pierwszy produkt pilotażowy ma umożliwić producentowi przeprowadzenie jednej 
 
 MVP jest mniejszy niż docelową platformę Aftory. W pilotażu może obsługiwać kilka organizacji producentów, ale od pierwszej wersji wymaga izolacji danych. Nie jest otwartą usługą self-service dla dowolnego użytkownika Internetu.
 
+### Granica technologiczna MVP
+
+Rdzeń, rejestry, import CycloneDX JSON, API i reguły dowodowe nie wymagają .NET ani IIS w monitorowanej aplikacji. Referencyjny pionowy przepływ MVP wykorzystuje .NET, opcjonalny SDK .NET 10, pomiar operatorski .NET/Windows oraz generator manifestów zestawów .NET, zgodnie z FR-072–079. IIS/ASP.NET Core i worker pozostają scenariuszami referencyjnymi, a Linux jest środowiskiem już użytym w labie. Przed deklaracją wsparcia Windows/IIS konieczna jest walidacja tych scenariuszy; nie rozszerza to zakresu o inne runtime. Zewnętrzny producent może integrować inne technologie przez kontrakty API, o ile zapewni własne wiarygodne źródło i manifest; nie jest to gotowy, zwalidowany kolektor. Dodatkowe SDK, generatory i metody runtime pozostają poza MVP. [Macierz aktualnego i docelowego wsparcia](15_POST_RELEASE_INTELLIGENCE.md#21-zakres-wsparcia-technologicznego).
+
 ## 2. Priorytety
 
 - **MUST / P0:** warunek wydania pilotażowego; nie wolno usuwać krytycznych kontroli bezpieczeństwa dla przyspieszenia realizacji.

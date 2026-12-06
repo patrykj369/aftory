@@ -26,6 +26,7 @@ Przeczytaj README, dokumenty `docs/02_MVP_SCOPE.md`, `03_FUNCTIONAL_REQUIREMENTS
 
 ## Zasady implementacji
 
+- Technology-agnostic core (ADR-026, docs/15 §2.1): nie uzależniaj modelu domenowego od .NET, IIS, systemu operacyjnego ani konkretnego CI/CD. Specyficzne metody pomiaru i generowania manifestów pozostają w SDK/kolektorach/adapterach. Nie deklaruj natywnego wsparcia technologii bez testów; rozróżniaj możliwość integracji przez kontrakt, implementację i zwalidowane wsparcie. Dodatkowe technologie są poza MVP do osobnej decyzji; nie osłabiaj rygoru dowodowego.
 - Deterministyczne reguły domenowe, kontrolowany zegar, testowalne moduły, jawne typy stanów. UI nie wylicza bezpieczeństwa.
 - Tenant context z uwierzytelnienia, autoryzacja na każdym zasobie i w workerze. Nie ufaj tenant_id, source_id, verified ani timestamp z payloadu bez walidacji.
 - Nigdy nie uznawaj pobrania, deklaracji, statusu ticketu ani samego deploymentu za dowód runtime. Brak danych ≠ brak wpływu. Plan nie zmienia statusu bezpieczeństwa.

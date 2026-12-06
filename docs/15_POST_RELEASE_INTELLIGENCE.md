@@ -10,6 +10,49 @@ Cztery perspektywy wspólnego modelu: Fleet (co działa i gdzie), Release (adopc
 
 Pierwszy pakiet .NET, z możliwością integracji z ASP.NET Core/IIS i workerem. Dobrowolny opt-in przez producenta i zgodnie z warunkami klienta. Zdarzenie po starcie/restart, okresowy heartbeat, stabilne identyfikatory instalacji/węzła/źródła, build ID, zakres aktywnych artefaktów i digest, czas obserwacji i event ID. Wysyłka HTTPS wyłącznie do skonfigurowanego endpointu self-hosted; żadnego obowiązkowego telefonu do dostawcy. Scoped credential, rotacja, revocation, bounded retry/backoff, limity, timeout, bezpieczne logi i opt-out. Nie zbierać danych biznesowych, użytkowników, haseł ani niepowiązanych procesów. Brak zdalnych poleceń. SDK nie zastępuje alternatywnego API/importu/pomiaru operatorskiego ani niezależnej atestacji. Obserwacja niepełna, nieaktualna lub sprzeczna nie jest potwierdzeniem poprawki. Dodatkowe platformy po MVP. Prawa dystrybucji biblioteki w aplikacjach klientów uzgodnić przed wydaniem.
 
+### 2.1. Zakres wsparcia technologicznego
+
+Aftory jest platformą niezależną technologicznie, przeznaczoną do zarządzania cyklem życia wydań, bezpieczeństwem oraz weryfikacją stanu oprogramowania wdrożonego w rozproszonych środowiskach klientów. Obsługa poszczególnych technologii realizowana jest poprzez rozszerzalny system kolektorów, SDK, adapterów i otwartych kontraktów integracyjnych.
+
+**Technology-agnostic core** (ADR-026): technologia, w której napisano Aftory, nie jest wymogiem wobec oprogramowania producenta. Rozróżniamy trzy poziomy: zgodność kontraktową (możliwość integracji), natywną implementację (narzędzie dostępne w kodzie) oraz zwalidowane wsparcie (testy na konkretnym środowisku i wersji). To nie są pojęcia zamienne.
+
+#### Stan obecny — 2026-12-06
+
+Stan na main `258c56c`, przed tą rewizją dokumentacji. Podstawa: DONE_TASKS (PSCP-010–025, 040–045), docs/27, 38, 39, 41 oraz kod emitera, pomiaru i SDK. Nie jest to deklaracja gotowości produkcyjnej.
+
+| Obszar | Stan obecny | Ograniczenie |
+|---|---|---|
+| Product/Release Registry, Installed Base, Evidence, Exposure, Planner, kampanie | Zaimplementowane, model wspólny dla różnych technologii | Wiarygodność wyniku zależy od danych i dowodów; pełny pilot jeszcze nieukończony |
+| Import SBOM | CycloneDX JSON 1.6/1.7; integracja Dependency-Track | Nie wymaga .NET w produkcie; nie oznacza obsługi wszystkich formatów |
+| API/CSV i manifesty | Kontrakty niezależne od języka; artefakty z SHA-256, opcjonalnym MVID | Integracja własna innego runtime wymaga generatora i wiarygodnego pomiaru |
+| Release recognition | MVID dla zestawów .NET; SHA-256 dla artefaktów bez MVID | Nie wystarcza sam hash pliku na dysku ani deklaracja wersji; brak potwierdzonego E2E dla innych runtime |
+| Aftory Collector SDK | Biblioteka net10.0; start i heartbeat; testy na Linux/.NET 10 | Brak przebiegu Windows/IIS; .NET 8 i .NET Framework poza zakresem SDK MVP; brak publikacji NuGet |
+| Aftory Measure | Pomiar działających procesów CLR przez ClrMD; lab Linux/.NET 10 | Windows/IIS i ścieżka .NET Framework przewidziane w kodzie, lecz niezwalidowane; nie mierzy Java/Node/Python itp. |
+| Aftory Emitter | Generator manifestu zestawów .NET po publikacji; wysyłka manifestu, SBOM, wdrożeń i zdarzeń | Generator pomija natywne DLL i nie obsługuje innych runtime; szablony Azure DevOps przetestowane lokalnie, nie na rzeczywistym zewnętrznym pipeline |
+| Java, Node.js, Python, PHP, Go, Rust, C/C++ i inne | Możliwość rejestracji produktu/importu i własnej integracji przez API | Brak dedykowanych kolektorów, generatorów manifestów i zwalidowanego przepływu runtime |
+
+#### Zakres MVP (referencyjne wsparcie)
+
+- .NET 10: opcjonalny Collector SDK, ASP.NET Core (w tym scenariusz Windows Server/IIS) i worker; pomiar operatorski .NET oraz manifest wydanych zestawów. IIS nie jest obowiązkowy: proces .NET może działać także bez IIS. Zweryfikowany lab Linux pozostaje punktem odniesienia; przeprowadzić rzeczywisty przebieg Windows/IIS przed deklaracją jego zwalidowanego wsparcia (FR-073/076–079, T-SDK-01–03 i PSCP-044).
+- Import CSV, CycloneDX, Dependency-Track, API push, referencyjna integracja Azure DevOps; nie wymagamy wymiany istniejącego CI/CD producenta.
+- Własne integracje innych technologii możliwe przez udokumentowane kontrakty i konfigurację źródła/metody. Nie obiecujemy natywnego ani zwalidowanego wsparcia tych technologii w MVP. Żadna deklaracja, deployment lub hash pliku na dysku nie jest samodzielnym dowodem runtime; brak danych pozostaje unknown/unverified.
+
+#### Rozwój po MVP — P2, kierunki do walidacji
+
+| Kierunek | Potencjalny zakres |
+|---|---|
+| Rozszerzenie .NET | Dodatkowe wspierane wersje .NET, środowiska Linux/Kestrel, kontenery, legacy .NET Framework — zależnie od potrzeb i wyników testów |
+| Java/JVM | Manifest JAR/WAR, SDK lub pomiar aktywnych artefaktów (np. Spring Boot/Tomcat) |
+| Node.js/TypeScript | Manifest paczek i buildu oraz SDK/adapter aktywnego runtime |
+| Python i PHP | Odpowiednie manifesty, identyfikacja aktywnego kodu i zależności |
+| Go, Rust, C/C++ i inne aplikacje natywne | Tożsamość uruchomionego artefaktu binarnego, metody pomiaru dopasowane do runtime |
+| Kontenery i Kubernetes | Adaptery tożsamości obrazu, węzła/workloadu i faktycznie uruchomionej wersji; sam deployment nie potwierdza runtime |
+| Dalsze CI/CD i monitoring | Kolejne adaptery do istniejących systemów producentów; odrębne zadania i decyzje |
+
+Kolejność jest propozycją do walidacji popytu, kosztu i wiarygodności pomiaru, nie zatwierdzonym harmonogramem. Każde rozszerzenie wymaga osobnego ID, specyfikacji manifestu i metody, testów pozytywnych/negatywnych (aktualizacja, rollback, podmiana bez restartu tam, gdzie dotyczy, niepełny zakres i nieaktualny dowód), autoryzacji źródła i przeglądu bezpieczeństwa. Nie zmieniamy reguł zaufania w celu łatwiejszego wsparcia kolejnego stosu. Nie rozpoczynamy implementacji przed zamknięciem bramek MVP i decyzją właściciela.
+
+Źródła: [DONE_TASKS](../DONE_TASKS.md), [rozpoznawanie](27_RELEASE_RECOGNITION.md), [emitter](38_CICD_CONTRACT.md), [Measure](39_OPERATOR_MEASUREMENT.md), [Collector](41_COLLECTOR_SDK.md), [kontrakty](../contracts/README.md).
+
 ## 3. Bieżące działanie
 
 Operator ustala wspierane wydania, kanał, zalecany/minimalny build, EOL, termin i wyjątki. Worker lokalny oraz ocena na odczycie wykrywają nieaktualność danych, opóźnione aktualizacje, brak wsparcia, nieznane wersje, nieoczekiwaną rozbieżność węzłów, rollback. Planowany rollout może czasowo dopuszczać mieszane wersje. Dashboard pokazuje przyczyny, czas, zakres oraz drill-down do dowodu. Cykliczny raport z historią i eksportem podaje mianownik, stany unknown/stale, politykę i snapshot. Nie utożsamia EOL z CVE ani aktualnego wydania z bezpieczeństwem całego systemu. Bez konieczności aktywnej kampanii.

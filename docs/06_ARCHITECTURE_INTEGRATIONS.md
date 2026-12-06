@@ -24,6 +24,10 @@ flowchart LR
 
 Frontend i API pod jednym originem (reverse proxy/BFF), ograniczenie CORS i bez przechowywania tokenów długoterminowych w localStorage. Worker może działać jako osobny proces tego samego monolitu, korzysta z trwałej kolejki w PostgreSQL i outbox. Brak potrzeby Redis, Kubernetes, message brokera czy data lake w MVP. Surowe dokumenty w prywatnym storage z kontrolą dostępu i checksumami; lokalnie wolumen, w pilocie zgodny adapter obiektowy. Nie zapisywać sekretów w payloadach lub DB w postaci jawnej.
 
+### Technology-agnostic core (ADR-026)
+
+Stos samego Aftory (.NET/React/PostgreSQL) nie narzuca stosu monitorowanym produktom. Rozdzielamy rdzeń domenowy i kanoniczne kontrakty od narzędzi specyficznych dla języka/runtime: generatorów manifestów, SDK, pomiarów operatorskich i adapterów integracji. Obecny algorytm rozpoznawania używa MVID zestawów .NET albo SHA-256 artefaktów bez MVID; nie oznacza to, że sam hash pliku na dysku jest dowodem aktywnego runtime. Nowe metody muszą być jawnie dopuszczone w polityce, autoryzowane i walidowane według tych samych reguł. Nie wprowadzamy nowego API, frameworku wtyczek ani kolektorów innych języków w ramach MVP. Zob. [macierz wsparcia](15_POST_RELEASE_INTELLIGENCE.md#21-zakres-wsparcia-technologicznego).
+
 ## 2. Struktura kodu (szkielet z PSCP-003; moduły powstają z zadaniami)
 
 ```text

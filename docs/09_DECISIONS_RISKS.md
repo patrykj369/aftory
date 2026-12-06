@@ -36,6 +36,8 @@ Decyzje ADR-001–012 zostały zaakceptowane przez właściciela 2026-12-01 (PSC
 | ADR-024 | Community commercial grant obok PolyForm (ACCEPTED co do kierunku) | Uzupełnia ADR-018; nie modyfikuje LICENSE.md. Limit 10 instalacji i warunki to propozycja do przeglądu prawnego; dopiero udzielone uprawnienie zezwala na użytek. |
 | ADR-025 | CRA roadmap oraz community-led marketing (ACCEPTED co do kierunku) | Przygotowanie przed 11.12.2027, bez gwarancji zgodności; marketing inspirowany skuteczną komunikacją OpenBot, bez kopiowania layoutu, copy lub assetów. |
 
+| ADR-026 | Technology-agnostic core; rozdzielenie zgodności kontraktowej, natywnej implementacji i zwalidowanego wsparcia (kierunek wskazany przez właściciela 2026-12-06; szczegóły do akceptacji w PR) | Doprecyzowuje ADR-001/004/009/022; .NET jest pierwszym ekosystemem integracyjnym, IIS nie jest wymagany. Bez zmiany P0, kontraktów, reguł dowodów i stosu Aftory. Dalsze technologie po MVP według popytu i testów; [docs/15 §2.1](15_POST_RELEASE_INTELLIGENCE.md#21-zakres-wsparcia-technologicznego). |
+
 ## 2. Ryzyka
 
 | ID | Ryzyko | Poziom | Odpowiedź / warunek redukcji |
