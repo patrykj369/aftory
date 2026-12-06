@@ -22,6 +22,8 @@ Niezależni producenci własnego oprogramowania biznesowego (ISV), początkowo P
 
 Kupujący ekonomiczny (do weryfikacji): CTO, kierownik IT/security lub właściciel producenta. Użytkownik końcowy produktu producenta nie jest podstawowym nabywcą PSCP.
 
+Pierwszy segment .NET/Windows/IIS jest wyborem pilotażowym (ADR-001), nie ograniczeniem docelowego rynku ani wymaganiem, aby aplikacja korzystała z IIS. Aftory jest platformą niezależną technologicznie, przeznaczoną do zarządzania cyklem życia wydań, bezpieczeństwem oraz weryfikacją stanu oprogramowania wdrożonego w rozproszonych środowiskach klientów. Obsługa poszczególnych technologii realizowana jest poprzez rozszerzalny system kolektorów, SDK, adapterów i otwartych kontraktów integracyjnych. Szczegółowa [macierz wsparcia](15_POST_RELEASE_INTELLIGENCE.md#21-zakres-wsparcia-technologicznego) rozróżnia możliwości rdzenia od natywnych narzędzi.
+
 ## 3. Propozycja wartości
 
 - Jeden model produktu, wydania, instalacji i węzła, niezależny od narzędzia dystrybucji.

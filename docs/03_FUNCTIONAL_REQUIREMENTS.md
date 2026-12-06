@@ -110,4 +110,6 @@ Każde wymaganie ma stabilne ID, priorytet i kryterium akceptacji. Szczegółowe
 | FR-078 | MUST | Nieblokujące raportowanie, bounded retry/backoff i kolejka | Awaria sieci/backendu nie blokuje aplikacji; limity, timeouty, bezpieczna diagnostyka, opt-out; utrata danych ujawniona przez freshness. |
 | FR-079 | MUST | Wersjonowany kontrakt i pakiet SDK, instrukcja integracji i testy aktualizacji/rollback | Zmiana build ID i restart widoczne; podmiana pliku bez restartu nie daje false fixed; niepełny manifest = unverified/unknown; zgodność kontraktu z FR-040–046. |
 
+Zakres technologiczny FR-072–079: referencyjne narzędzia MVP są .NET (SDK: net10.0); IIS jest scenariuszem testowym, nie wymogiem platformy ani kontraktu. Integracje własne korzystają z tych samych FR-040–046 i polityk dowodowych. Dodatkowe natywne SDK/metody/generatory wymagają oddzielnej specyfikacji i walidacji po MVP (ADR-026, [docs/15 §2.1](15_POST_RELEASE_INTELLIGENCE.md#21-zakres-wsparcia-technologicznego)).
+
 SDK to źródło obserwacji, nie niezależna attestation. Nadal obsługiwać pomiar operatorski FR-073 i import/API bez SDK.
