@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Aftory API
-  version: 1.0.0-draft.27
+  version: 1.0.0-draft.28
   summary: Versioned HTTP contract of the Aftory platform (PSCP-004).
   description: |
     Contract-first description of the MVP API (docs/06 §3). `x-aftory-status` says whether an
@@ -2322,14 +2322,26 @@ paths:
       tags: [Fleet]
       operationId: getFleet
       summary: >-
-        Installations in scope (first 500 by identifier) with their fleet state and totals over exactly those installations, so
-        every count shares one denominator; `truncated` says when more exist. Computed at read time. Any member.
+        Fleet dashboard (PSCP-048, docs/44). Totals, node counts and release adoption always cover every installation in the
+        product/customer scope (up to 5000; `truncated` says when more exist), so each count shares one denominator. The state
+        filters and `backlog` only narrow `items`; `matching` is their count. Computed at read time. Any member.
       x-aftory-status: implemented
-      x-aftory-task: PSCP-047
+      x-aftory-task: PSCP-048
       parameters:
         - $ref: '#/components/parameters/Tenant'
         - { name: productId, in: query, required: false, schema: { type: string, format: uuid } }
         - { name: customerId, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: freshness, in: query, required: false, schema: { $ref: '#/components/schemas/Freshness' } }
+        - { name: consistency, in: query, required: false, schema: { $ref: '#/components/schemas/Consistency' } }
+        - { name: support, in: query, required: false, schema: { enum: [supported, eol, unknown] } }
+        - { name: update, in: query, required: false, schema: { enum: [current, allowed, excepted, update_due, overdue, unknown] } }
+        - name: backlog
+          in: query
+          required: false
+          description: Only installations that have to move (overdue, due, or end of support), most urgent first. Unknown is a gap, not backlog.
+          schema: { type: boolean }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+        - { name: cursor, in: query, required: false, schema: { type: string } }
       responses:
         '200':
           description: Result
@@ -4624,14 +4636,45 @@ components:
 
     Fleet:
       type: object
-      required: [installations, truncated, freshness, consistency, supportState, updateState, items, algorithm, evidencePolicyRevision, evaluatedAt]
+      required: [installations, truncated, nodesInScope, nodesFresh, freshness, consistency, supportState, updateState, adoption, matching, items,
+        nextCursor, algorithm, evidencePolicyRevision, evaluatedAt]
       properties:
         installations: { type: integer, minimum: 0, description: The denominator of every count below. }
         truncated: { type: boolean }
+        nodesInScope: { type: integer, minimum: 0 }
+        nodesFresh: { type: integer, minimum: 0, description: Nodes with a current verified observation. }
         freshness: { type: object, additionalProperties: { type: integer } }
         consistency: { type: object, additionalProperties: { type: integer } }
         supportState: { type: object, additionalProperties: { type: integer } }
         updateState: { type: object, additionalProperties: { type: integer } }
+        adoption:
+          type: array
+          description: Release adoption per product and channel. Nodes without current verified evidence are `nodesInScope - nodesKnown`.
+          items:
+            type: object
+            required: [product, channel, installations, nodesInScope, nodesKnown, recommendedRelease, updateDeadline, lifecyclePolicyRevision, releases]
+            properties:
+              product: { type: object, properties: { id: { $ref: '#/components/schemas/Id' }, name: { type: string } } }
+              channel: { type: [string, 'null'] }
+              installations: { type: integer }
+              nodesInScope: { type: integer }
+              nodesKnown: { type: integer }
+              recommendedRelease: { oneOf: [{ $ref: '#/components/schemas/LifecycleReleaseRef' }, { type: 'null' }] }
+              updateDeadline: { type: [string, 'null'], format: date-time }
+              lifecyclePolicyRevision: { type: [integer, 'null'] }
+              releases:
+                type: array
+                items:
+                  type: object
+                  required: [release, nodes, installations, supportState, supportUntil, recommended]
+                  properties:
+                    release: { $ref: '#/components/schemas/LifecycleReleaseRef' }
+                    nodes: { type: integer }
+                    installations: { type: integer }
+                    supportState: { enum: [supported, eol, unknown] }
+                    supportUntil: { type: [string, 'null'], format: date-time }
+                    recommended: { type: boolean }
+        matching: { type: integer, minimum: 0, description: Installations that pass the state filters. }
         items:
           type: array
           items:
@@ -4642,7 +4685,7 @@ components:
               installationExternalId: { type: string }
               customer: { type: object, properties: { id: { $ref: '#/components/schemas/Id' }, name: { type: string } } }
               product: { type: object, properties: { id: { $ref: '#/components/schemas/Id' }, name: { type: string } } }
-              channel: { type: [string, 'null'] }
+              channel: { type: [string, 'null'], description: The installation's channel, or the policy's default one. }
               freshness: { $ref: '#/components/schemas/Freshness' }
               consistency: { $ref: '#/components/schemas/Consistency' }
               supportState: { type: string }
@@ -4652,6 +4695,10 @@ components:
               nodesFresh: { type: integer }
               validUntil: { type: [string, 'null'], format: date-time }
               lifecyclePolicyRevision: { type: [integer, 'null'] }
+              updateDeadline: { type: [string, 'null'], format: date-time, description: Earliest deadline among nodes that still have to move. }
+              supportUntil: { type: [string, 'null'], format: date-time, description: Earliest end of support among verified releases. }
+              recommendedRelease: { oneOf: [{ $ref: '#/components/schemas/LifecycleReleaseRef' }, { type: 'null' }] }
+        nextCursor: { type: [string, 'null'] }
         algorithm: { type: string }
         evidencePolicyRevision: { type: integer }
         evaluatedAt: { type: string, format: date-time }

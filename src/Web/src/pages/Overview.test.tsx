@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { Fleet } from '../api/fleet';
 import type { Overview as OverviewData } from '../api/reports';
 import { I18nProvider } from '../i18n/I18nProvider';
 import { Overview } from './Overview';
@@ -87,6 +88,7 @@ describe('Overview', () => {
           tenant={{ tenantId: 't1', slug: 'acme', name: 'Acme', roles: ['viewer'] }}
           loadInfo={() => new Promise(() => undefined)}
           loadOverview={() => Promise.resolve(data)}
+          loadFleet={() => new Promise(() => undefined)}
         />
       </I18nProvider>,
     );
@@ -100,5 +102,31 @@ describe('Overview', () => {
     // A viewer sees the source but not a link into the integration settings.
     expect(screen.queryByRole('link', { name: 'Monitoring' })).toBeNull();
     expect(screen.queryByText(/not that nothing is affected/)).toBeNull();
+  });
+
+  it('shows the fleet apart from vulnerabilities, each count linking to its filter', async () => {
+    const fleet = {
+      installations: 5,
+      freshness: { fresh: 1, stale: 3, conflict: 0, unverified: 0, missing: 1 },
+      consistency: { consistent: 1, rollout: 0, divergent: 2, incomplete: 2 },
+      supportState: { supported: 3, eol: 1, unknown: 1 },
+      updateState: { current: 2, allowed: 0, excepted: 0, update_due: 0, overdue: 3, unknown: 0 },
+    } as unknown as Fleet;
+    render(
+      <I18nProvider initialLocale="en">
+        <Overview
+          tenant={{ tenantId: 't1', slug: 'acme', name: 'Acme', roles: ['viewer'] }}
+          loadInfo={() => new Promise(() => undefined)}
+          loadOverview={() => new Promise(() => undefined)}
+          loadFleet={() => Promise.resolve(fleet)}
+        />
+      </I18nProvider>,
+    );
+    expect(await screen.findByRole('heading', { name: 'Fleet' })).toBeTruthy();
+    expect(screen.getByText(/separate from vulnerability exposure/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: '3' }).getAttribute('href')).toBe('/fleet?update=overdue');
+    expect(screen.getByRole('link', { name: '2' }).getAttribute('href')).toBe('/fleet?consistency=divergent');
+    // Installations without current evidence: everything that is not fresh, never hidden.
+    expect(screen.getByRole('link', { name: '4' })).toBeTruthy();
   });
 });

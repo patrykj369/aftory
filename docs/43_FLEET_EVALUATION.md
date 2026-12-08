@@ -1,14 +1,14 @@
 # 43. Ciągła ocena floty: świeżość, spójność, rollout, rollback (PSCP-047)
 
-[← Cykl życia wydań](42_RELEASE_LIFECYCLE.md) · [Silnik węzła](28_NODE_ENGINE.md) · [Model domeny §8](05_DOMAIN_MODEL.md) · [Testy](08_TEST_VALIDATION.md)
+[← Cykl życia wydań](42_RELEASE_LIFECYCLE.md) · [Dashboard floty →](44_FLEET_DASHBOARD.md) · [Silnik węzła](28_NODE_ENGINE.md) · [Model domeny §8](05_DOMAIN_MODEL.md) · [Testy](08_TEST_VALIDATION.md)
 
 Status: zaimplementowane w PSCP-047, do akceptacji w PR. Spełnia:
 
 - **FR-026:** cykliczna ocena ostatnich obserwacji instalacji i węzłów: aktualne, przeterminowane, brak, konflikt, niezależnie od CVE. Awaria źródła, wstrzymany worker ani upływ ważności nie dają poprawki ani aktualności.
 - **FR-028:** wykrywanie nieoczekiwanych różnic buildów między węzłami, rolloutu i wycofania. Dozwolony rollout różni się od niezgodności, brak obserwacji jednego węzła nie oznacza zgodności, historia zostaje.
-- **T-FLEET-02:** mieszane buildy, dozwolony rollout, wycofanie, brakujący węzeł. **T-FLEET-03:** upływ ważności i awaria workera dają stale/unknown, podsumowanie ma mianownik i czas, izolacja tenantów. Raport cykliczny to PSCP-050; ta ocena jest jego wejściem.
+- **T-FLEET-02:** mieszane buildy, dozwolony rollout, wycofanie, brakujący węzeł. **T-FLEET-03:** upływ ważności i awaria workera dają stale/unknown, podsumowanie ma mianownik i czas, izolacja tenantów. Raport cykliczny to PSCP-049; ta ocena jest jego wejściem.
 
-Dashboard floty to PSCP-048. Tu jest ocena, jej historia, API i panel na stronie instalacji.
+Dashboard floty to PSCP-048 ([docs/44](44_FLEET_DASHBOARD.md)). Tu jest ocena, jej historia, API i panel na stronie instalacji.
 
 ## Ocena instalacji
 
@@ -62,7 +62,7 @@ Zmiany wydań odczytuje się z zapisanych ocen węzłów (`node_evaluations`). Z
 | Metoda | Ścieżka | Wynik |
 |---|---|---|
 | GET | `/api/v1/installations/{id}/fleet` | Ocena teraz: węzły, wydania, zmiany (`update`/`rollback`), zapisane oceny (najnowsze 50) |
-| GET | `/api/v1/fleet?productId=&customerId=` | Pierwsze 500 instalacji w zakresie (wg identyfikatora) i sumy tylko po nich, więc wszystkie liczby mają jeden mianownik `installations`; `truncated`, gdy jest ich więcej. Czas `evaluatedAt` |
+| GET | `/api/v1/fleet?productId=&customerId=` | Sumy po całym zakresie z jednym mianownikiem `installations` i czasem `evaluatedAt`; filtry, zaległości i adopcja wydań w PSCP-048 (docs/44) |
 
 Dostęp ma każdy członek. Cudzy tenant dostaje 404 albo pustą flotę. Kontrakt: draft.27.
 
@@ -90,5 +90,5 @@ Strona instalacji ma panel „Świeżość i spójność”. Pokazuje stan, „N
 
 ## Ograniczenia
 
-- Ocena instalacji sięga do 100 ostatnich obserwacji na węzeł, jak silnik węzła. Lista floty ma najwyżej 500 instalacji na odpowiedź.
+- Ocena instalacji sięga do 100 ostatnich obserwacji na węzeł, jak silnik węzła. Dashboard liczy do 5000 instalacji na odczyt (docs/44).
 - Przegląd ocenia wszystkie instalacje tenanta naraz. Przy bardzo dużych flotach trzeba go będzie dzielić na partie zadań (PSCP-051).

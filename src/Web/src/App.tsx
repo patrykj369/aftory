@@ -8,6 +8,7 @@ import { Audit } from './pages/Audit';
 import { CustomerDetail } from './pages/CustomerDetail';
 import { DependencyTrackPanel } from './pages/DependencyTrack';
 import { Evidence } from './pages/Evidence';
+import { Fleet } from './pages/Fleet';
 import { InstallationDetail } from './pages/InstallationDetail';
 import { InstallationImport } from './pages/InstallationImport';
 import { Installations } from './pages/Installations';
@@ -62,6 +63,7 @@ export function App() {
   else if (customerId) page = <CustomerDetail key={`${tenant.tenantId}:${customerId}`} tenant={tenant} customerId={customerId} />;
   else if (installationId)
     page = <InstallationDetail key={`${tenant.tenantId}:${installationId}`} tenant={tenant} installationId={installationId} />;
+  else if (path === '/fleet') page = <Fleet key={tenant.tenantId} tenant={tenant} />;
   else if (path === '/vulnerabilities') page = <Vulnerabilities key={tenant.tenantId} tenant={tenant} />;
   else if (evidenceId) page = <Evidence key={`${tenant.tenantId}:${evidenceId}`} tenant={tenant} evidenceId={evidenceId} />;
   else if (path === '/planner') page = <Planner key={tenant.tenantId} tenant={tenant} />;
