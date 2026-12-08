@@ -48,3 +48,36 @@ Ten sam b102 uruchomiony wprost na maszynie, z prawdziwym Collector SDK w proces
 - Kontenery Linux, nie Windows/IIS. Pomiar procesu .NET (FR-073) jest w kroku `measure`, Collector SDK w kroku `collector`; na Windows uruchamia je `lab.ps1 measure` i `lab.ps1 collector`. IIS nie był uruchamiany.
 - W krokach `observe` i `swap` manifest wystawia sama aplikacja (prototyp metody Collector SDK; prawdziwe SDK jest w kroku `collector`). Uwierzytelnienie źródła, zakres i polityka zaufania to PSCP-020/021; tu nie ma uwierzytelnienia, port jest dostępny tylko z 127.0.0.1.
 - SCA pochodzi z `dotnet list package --vulnerable` (baza GitHub Advisory przez NuGet). Dependency-Track jest w PSCP-040.
+
+## E2E całego workflow (PSCP-044, zapisane 2026-12-08 przed pierwszym uruchomieniem kroku `e2e`)
+
+Prawdziwe Aftory (API, PostgreSQL, zadania i outbox) nasłuchuje na 127.0.0.1. Prawdziwe buildy z `lab/out` działają jako procesy na tej maszynie. Wejścia idą tymi samymi drogami co u producenta: `aftory-emit` (kontrakt CI/CD), Collector SDK w procesie, `aftory-measure` z `aftory-emit event`, Dependency-Track (żywy z `lab/dtrack.sh`, albo nagrane odpowiedzi tego samego serwera, gdy żywego nie ma). Ocena podatności i zamknięcie kampanii to decyzje człowieka przez API, tak jak w UI.
+
+Organizacja: produkt `lab-app`; klienci i instalacje z importu CSV, topologia potwierdzona przez klienta dla wszystkich czterech instalacji. Źródła:
+
+| Źródło | Typ | Zakres | Uwagi |
+|---|---|---|---|
+| Pipeline | `pipeline` | instalacje A, B, C | brak zakresu dla D |
+| Collector SDK | `collector`, runtime | węzły a1, b1, b2 | |
+| Pomiar operatora | `other`, runtime | węzeł c1 | `aftory-measure` + `aftory-emit event` |
+| d1 | — | — | brak uzgodnionego źródła |
+
+### Kroki i oczekiwane wyniki (podatność GHSA-5crp-9r3c-p9vr)
+
+1. **Build.** Pipeline rejestruje b101, b102 i b103 z manifestami liczonymi z `out/*/publish` oraz SBOM. Dependency-Track zwraca znalezisko w b101 i b103, w b102 nic. Security Manager zatwierdza ocenę: b101 i b103 `affected`, b102 `fixed`.
+2. **Wdrożenie bez runtime.** Pipeline zgłasza wdrożenia a1=b102, b1=b102, b2=b101, c1=b103. Oczekiwane: żadna instalacja nie jest `fixed` (T-EV-01). Wdrożenie jest zmianą, nie dowodem tego, co działa.
+3. **Runtime.** Procesy a1 i b1 (b102) oraz b2 (b101) startują z Collector SDK. c1 (b103) jest mierzony przez operatora. Oczekiwane:
+   - A: `fixed`;
+   - B: `affected`, bo b2 działa na b101 (częściowe wdrożenie);
+   - C: `affected`, bo rozpoznany jest b103, nie b102, mimo etykiety 1.4.1;
+   - D: nie `fixed` i nie `not_affected`, z luką `runtime_observation_missing` na d1.
+4. **Kampania.** Kampania dla `lab-app` z celem b102 obejmuje cztery instalacje. Zamknięcie zweryfikowane jest odrzucone (422), blokują B, C i D.
+5. **Jawne błędy synchronizacji.**
+   - Pipeline próbuje zgłosić wdrożenie na d1, poza swoim zakresem. Oczekiwane: odmowa 403, widoczna jako ostatnia odmowa w zdrowiu źródła; d1 bez zmian.
+   - Dependency-Track jest niedostępny podczas synchronizacji (tylko z nagranymi odpowiedziami). Oczekiwane: synchronizacja `failed` z błędem widocznym przy mapowaniu i w statusie integracji, znaleziska bez zmian. Po powrocie serwera synchronizacja jest znowu `imported`.
+6. **Aktualizacja.**
+   - b2: pipeline zgłasza wdrożenie b102, pliki b102 lądują na dysku bez restartu. Oczekiwane: następny heartbeat daje na b2 przegląd (`evidence_needs_review`), B nadal nie jest `fixed`. Po restarcie B jest `fixed`.
+   - c1: wdrożenie b102, restart, nowy pomiar operatora. Oczekiwane: C `fixed`.
+7. **Wyjątek i zamknięcie.** D dostaje wyjątek Security Managera (brak uzgodnionego źródła, ryzyko zaakceptowane do określonej daty). Oczekiwane: kampania zamknięta jako `closed_with_exceptions`, A, B i C zweryfikowane, D jako wyjątek. Stan techniczny D się nie zmienia.
+8. **Rollback.** Pipeline zgłasza na a1 wdrożenie b101, a1 restartuje na b101. Oczekiwane: A `affected`; zamknięta kampania wymaga przeglądu, przegląd otwiera ją ponownie (`reopened`), a historia statusu zachowuje zamknięcie.
+9. **Raporty.** Raport kampanii po rollbacku: JSON z SHA-256 zgodnym z pobranymi bajtami, A `affected`, B i C `fixed`, D nierozstrzygnięty. Raport floty: cztery instalacje, d1 jako luka (brak aktualnego dowodu), bez instalacji liczonej jako aktualna bez dowodu.
