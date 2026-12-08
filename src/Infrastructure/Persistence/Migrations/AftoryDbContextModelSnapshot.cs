@@ -1915,6 +1915,209 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Aftory.Domain.InstalledBase.FleetReport", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("content");
+
+                    b.Property<string>("ContentSha256")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("content_sha256");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<Guid?>("CustomerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("customer_id");
+
+                    b.Property<int>("Divergent")
+                        .HasColumnType("integer")
+                        .HasColumnName("divergent");
+
+                    b.Property<DateTimeOffset>("EvaluatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("evaluated_at");
+
+                    b.Property<int>("EvidencePolicyRevision")
+                        .HasColumnType("integer")
+                        .HasColumnName("evidence_policy_revision");
+
+                    b.Property<int>("Installations")
+                        .HasColumnType("integer")
+                        .HasColumnName("installations");
+
+                    b.Property<int>("NodesFresh")
+                        .HasColumnType("integer")
+                        .HasColumnName("nodes_fresh");
+
+                    b.Property<int>("NodesInScope")
+                        .HasColumnType("integer")
+                        .HasColumnName("nodes_in_scope");
+
+                    b.Property<int>("NotFresh")
+                        .HasColumnType("integer")
+                        .HasColumnName("not_fresh");
+
+                    b.Property<Guid?>("ProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
+                    b.Property<Guid?>("ScheduleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("schedule_id");
+
+                    b.Property<DateTimeOffset?>("ScheduledFor")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("scheduled_for");
+
+                    b.Property<int>("SupportEol")
+                        .HasColumnType("integer")
+                        .HasColumnName("support_eol");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("Trigger")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("trigger");
+
+                    b.Property<bool>("Truncated")
+                        .HasColumnType("boolean")
+                        .HasColumnName("truncated");
+
+                    b.Property<int>("UpdateDue")
+                        .HasColumnType("integer")
+                        .HasColumnName("update_due");
+
+                    b.Property<int>("UpdateOverdue")
+                        .HasColumnType("integer")
+                        .HasColumnName("update_overdue");
+
+                    b.Property<int>("UpdateUnknown")
+                        .HasColumnType("integer")
+                        .HasColumnName("update_unknown");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "CreatedAt");
+
+                    b.HasIndex("TenantId", "ScheduleId", "ScheduledFor")
+                        .IsUnique()
+                        .HasFilter("schedule_id IS NOT NULL");
+
+                    b.ToTable("fleet_reports", "aftory", t =>
+                        {
+                            t.HasCheckConstraint("ck_fleet_reports_trigger", "(trigger = 'schedule' AND schedule_id IS NOT NULL AND scheduled_for IS NOT NULL) OR (trigger = 'manual' AND schedule_id IS NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("Aftory.Domain.InstalledBase.FleetReportSchedule", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Active")
+                        .HasColumnType("boolean")
+                        .HasColumnName("active");
+
+                    b.Property<string>("Cadence")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("cadence");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<Guid?>("CustomerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("customer_id");
+
+                    b.Property<int?>("DayOfMonth")
+                        .HasColumnType("integer")
+                        .HasColumnName("day_of_month");
+
+                    b.Property<int?>("DayOfWeek")
+                        .HasColumnType("integer")
+                        .HasColumnName("day_of_week");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.Property<DateTimeOffset?>("NextRunAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("next_run_at");
+
+                    b.Property<Guid?>("ProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
+                    b.Property<int>("Revision")
+                        .HasColumnType("integer")
+                        .HasColumnName("revision");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<TimeOnly>("TimeOfDay")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("time_of_day");
+
+                    b.Property<string>("TimeZone")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("time_zone");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Active", "NextRunAt");
+
+                    b.HasIndex("TenantId", "CustomerId");
+
+                    b.HasIndex("TenantId", "ProductId");
+
+                    b.ToTable("fleet_report_schedules", "aftory", t =>
+                        {
+                            t.HasCheckConstraint("ck_fleet_report_schedules_day_of_month", "day_of_month IS NULL OR day_of_month BETWEEN 1 AND 28");
+
+                            t.HasCheckConstraint("ck_fleet_report_schedules_day_of_week", "day_of_week IS NULL OR day_of_week BETWEEN 1 AND 7");
+                        });
+                });
+
             modelBuilder.Entity("Aftory.Domain.InstalledBase.Installation", b =>
                 {
                     b.Property<Guid>("Id")
@@ -4000,6 +4203,30 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Aftory.Domain.InstalledBase.FleetReport", b =>
+                {
+                    b.HasOne("Aftory.Domain.InstalledBase.FleetReportSchedule", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ScheduleId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("Aftory.Domain.InstalledBase.FleetReportSchedule", b =>
+                {
+                    b.HasOne("Aftory.Domain.InstalledBase.Customer", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "CustomerId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Aftory.Domain.Products.Product", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ProductId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("Aftory.Domain.InstalledBase.Installation", b =>

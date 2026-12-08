@@ -68,6 +68,8 @@ public sealed class AftoryDbContext(DbContextOptions<AftoryDbContext> options, I
     public DbSet<ObservationRecognition> ObservationRecognitions => Set<ObservationRecognition>();
     public DbSet<NodeEvaluation> NodeEvaluations => Set<NodeEvaluation>();
     public DbSet<Domain.InstalledBase.FleetEvaluation> FleetEvaluations => Set<Domain.InstalledBase.FleetEvaluation>();
+    public DbSet<Domain.InstalledBase.FleetReportSchedule> FleetReportSchedules => Set<Domain.InstalledBase.FleetReportSchedule>();
+    public DbSet<Domain.InstalledBase.FleetReport> FleetReports => Set<Domain.InstalledBase.FleetReport>();
     public DbSet<Domain.Campaigns.Campaign> Campaigns => Set<Domain.Campaigns.Campaign>();
     public DbSet<Domain.Campaigns.CampaignInstallation> CampaignInstallations => Set<Domain.Campaigns.CampaignInstallation>();
     public DbSet<Domain.Campaigns.CampaignScopeEvent> CampaignScopeEvents => Set<Domain.Campaigns.CampaignScopeEvent>();

@@ -1,6 +1,6 @@
 # 44. Dashboard floty: stan, adopcja wydań, zaległości i drill-down (PSCP-048)
 
-[← Ocena floty](43_FLEET_EVALUATION.md) · [Cykl życia wydań](42_RELEASE_LIFECYCLE.md) · [Workflow WF-07](04_WORKFLOWS_UX.md) · [Testy](08_TEST_VALIDATION.md)
+[← Ocena floty](43_FLEET_EVALUATION.md) · [Raporty cykliczne →](45_FLEET_REPORTS.md) · [Cykl życia wydań](42_RELEASE_LIFECYCLE.md) · [Workflow WF-07](04_WORKFLOWS_UX.md) · [Testy](08_TEST_VALIDATION.md)
 
 Status: zaimplementowane w PSCP-048, do akceptacji w PR. Spełnia:
 
@@ -8,7 +8,7 @@ Status: zaimplementowane w PSCP-048, do akceptacji w PR. Spełnia:
 - **FR-025–028** w widoku floty: stan aktualizacji i wsparcia według polityki (docs/42), świeżość i spójność (docs/43). Ekran tylko pokazuje stany policzone przez serwer.
 - **Pełny zakres:** każda liczba ma jeden mianownik, czyli wszystkie instalacje w wybranym zakresie produktu i klienta. Filtr stanu zawęża tylko listę, nigdy sum, więc luka nie znika w filtrze (docs/04, „Wzorce interakcji”).
 
-Raporty cykliczne i snapshoty to PSCP-049.
+Raporty cykliczne i snapshoty to PSCP-049 ([docs/45](45_FLEET_REPORTS.md)).
 
 ## Co pokazuje ekran „Flota”
 
@@ -66,4 +66,4 @@ Stan liczy się na odczycie dla wszystkich instalacji w zakresie, maksymalnie 50
 
 - Każdy odczyt ocenia cały zakres (do 5000 instalacji, partiami po 100). Czas odpowiedzi dla dużych flot zmierzy PSCP-051. Przy przekroczeniu limitu ekran prosi o zawężenie zakresu.
 - Listy produktów i klientów w wyborze zakresu to ich pierwsza strona API.
-- Trendy w czasie i snapshoty to PSCP-049; tu jest stan bieżący, a historia instalacji jest na jej stronie.
+- Migawki i ich historia są w docs/45; tu jest stan bieżący, a historia instalacji jest na jej stronie.

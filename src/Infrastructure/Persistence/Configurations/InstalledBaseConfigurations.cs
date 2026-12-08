@@ -209,3 +209,78 @@ internal sealed class FleetEvaluationConfiguration : IEntityTypeConfiguration<Fl
         b.ToTable(t => t.HasCheckConstraint("ck_fleet_evaluations_nodes", "nodes_in_scope >= 0 AND nodes_fresh BETWEEN 0 AND nodes_in_scope"));
     }
 }
+
+internal sealed class FleetReportScheduleConfiguration : IEntityTypeConfiguration<FleetReportSchedule>
+{
+    public void Configure(EntityTypeBuilder<FleetReportSchedule> b)
+    {
+        b.ToTable("fleet_report_schedules");
+        b.HasKey(x => x.Id);
+        b.HasAlternateKey(x => new { x.TenantId, x.Id });
+        b.Property(x => x.Id).HasColumnName("id");
+        b.Property(x => x.TenantId).HasColumnName("tenant_id");
+        b.Property(x => x.Name).HasColumnName("name").HasMaxLength(ReportCadenceRules.MaxNameLength);
+        b.Property(x => x.ProductId).HasColumnName("product_id");
+        b.Property(x => x.CustomerId).HasColumnName("customer_id");
+        b.Property(x => x.Cadence).HasColumnName("cadence").HasMaxLength(20).HasConversion(SnakeEnum.Converter<ReportCadence>());
+        b.Property(x => x.TimeOfDay).HasColumnName("time_of_day");
+        b.Property(x => x.DayOfWeek).HasColumnName("day_of_week");
+        b.Property(x => x.DayOfMonth).HasColumnName("day_of_month");
+        b.Property(x => x.TimeZone).HasColumnName("time_zone").HasMaxLength(64);
+        b.Property(x => x.Active).HasColumnName("active");
+        b.Property(x => x.NextRunAt).HasColumnName("next_run_at");
+        b.Property(x => x.Revision).HasColumnName("revision");
+        b.Property(x => x.CreatedAt).HasColumnName("created_at");
+        b.Property(x => x.CreatedBy).HasColumnName("created_by");
+        b.Property(x => x.UpdatedAt).HasColumnName("updated_at");
+        b.HasIndex(x => new { x.Active, x.NextRunAt });
+        b.HasOne<Product>().WithMany().HasForeignKey(x => new { x.TenantId, x.ProductId })
+            .HasPrincipalKey(p => new { p.TenantId, p.Id }).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Customer>().WithMany().HasForeignKey(x => new { x.TenantId, x.CustomerId })
+            .HasPrincipalKey(c => new { c.TenantId, c.Id }).OnDelete(DeleteBehavior.Restrict);
+        b.ToTable(t =>
+        {
+            t.HasCheckConstraint("ck_fleet_report_schedules_day_of_week", "day_of_week IS NULL OR day_of_week BETWEEN 1 AND 7");
+            t.HasCheckConstraint("ck_fleet_report_schedules_day_of_month", "day_of_month IS NULL OR day_of_month BETWEEN 1 AND 28");
+        });
+    }
+}
+
+internal sealed class FleetReportConfiguration : IEntityTypeConfiguration<FleetReport>
+{
+    public void Configure(EntityTypeBuilder<FleetReport> b)
+    {
+        b.ToTable("fleet_reports");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).HasColumnName("id");
+        b.Property(x => x.TenantId).HasColumnName("tenant_id");
+        b.Property(x => x.ScheduleId).HasColumnName("schedule_id");
+        b.Property(x => x.ScheduledFor).HasColumnName("scheduled_for");
+        b.Property(x => x.ProductId).HasColumnName("product_id");
+        b.Property(x => x.CustomerId).HasColumnName("customer_id");
+        b.Property(x => x.Trigger).HasColumnName("trigger").HasMaxLength(20);
+        b.Property(x => x.Installations).HasColumnName("installations");
+        b.Property(x => x.Truncated).HasColumnName("truncated");
+        b.Property(x => x.NodesInScope).HasColumnName("nodes_in_scope");
+        b.Property(x => x.NodesFresh).HasColumnName("nodes_fresh");
+        b.Property(x => x.NotFresh).HasColumnName("not_fresh");
+        b.Property(x => x.UpdateOverdue).HasColumnName("update_overdue");
+        b.Property(x => x.UpdateDue).HasColumnName("update_due");
+        b.Property(x => x.UpdateUnknown).HasColumnName("update_unknown");
+        b.Property(x => x.SupportEol).HasColumnName("support_eol");
+        b.Property(x => x.Divergent).HasColumnName("divergent");
+        b.Property(x => x.EvidencePolicyRevision).HasColumnName("evidence_policy_revision");
+        b.Property(x => x.EvaluatedAt).HasColumnName("evaluated_at");
+        // Text, not jsonb, so the stored bytes and therefore the SHA-256 never change.
+        b.Property(x => x.Content).HasColumnName("content");
+        b.Property(x => x.ContentSha256).HasColumnName("content_sha256").HasMaxLength(64);
+        b.Property(x => x.CreatedAt).HasColumnName("created_at");
+        b.Property(x => x.CreatedBy).HasColumnName("created_by");
+        b.HasIndex(x => new { x.TenantId, x.CreatedAt });
+        b.HasIndex(x => new { x.TenantId, x.ScheduleId, x.ScheduledFor }).IsUnique().HasFilter("schedule_id IS NOT NULL");
+        b.HasOne<FleetReportSchedule>().WithMany().HasForeignKey(x => new { x.TenantId, x.ScheduleId })
+            .HasPrincipalKey(s => new { s.TenantId, s.Id }).OnDelete(DeleteBehavior.Restrict);
+        b.ToTable(t => t.HasCheckConstraint("ck_fleet_reports_trigger",
+            "(trigger = 'schedule' AND schedule_id IS NOT NULL AND scheduled_for IS NOT NULL) OR (trigger = 'manual' AND schedule_id IS NULL)"));
+    }
+}

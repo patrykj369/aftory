@@ -134,6 +134,11 @@ export function Fleet({ tenant, client = defaultClient }: { tenant: Membership; 
         <p className="hint">
           {t('dash.notCve')} <Link href="/vulnerabilities">{t('dash.toVulnerabilities')}</Link>
         </p>
+        <p>
+          <Link href="/fleet/reports" className="button-link">
+            {t('freports.link')}
+          </Link>
+        </p>
       </header>
 
       <section className="panel" aria-labelledby="dash-scope">

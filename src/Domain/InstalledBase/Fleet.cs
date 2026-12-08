@@ -51,6 +51,9 @@ public static class FleetReasons
     public const string RolloutDeadlinePassed = "rollout_deadline_passed";
     public const string RolloutWithoutDeadline = "rollout_without_deadline";
     public const string NoNodeOnRecommended = "no_node_on_recommended";
+
+    /// <summary>Whether the reason names an evidence gap (no current verified observation) rather than a release mix.</summary>
+    public static bool IsGap(string reason) => reason is NoNodesInScope or NodeStale or NodeMissing or NodeConflict or NodeUnverified;
 }
 
 /// <summary>What the evidence says about one node in scope, as the fleet rules need it.</summary>
