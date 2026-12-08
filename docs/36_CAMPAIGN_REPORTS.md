@@ -63,5 +63,5 @@ Stan aktualności wydań, EOL i rozbieżności węzłów z docs/04 przychodzi z 
 ## Ograniczenia
 
 - Raport obejmuje najwyżej 2000 instalacji, czyli limit zakresu kampanii.
-- Raporty cykliczne i harmonogram to PSCP-049.
+- Raporty cykliczne floty i harmonogram: PSCP-049, [docs/45](45_FLEET_REPORTS.md).
 - Teksty w raporcie (nagłówki HTML, zdanie o zakresie) są po angielsku, żeby plik był jednakowy dla każdego odbiorcy. Ekran jest po polsku i angielsku.

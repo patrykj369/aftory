@@ -6,7 +6,7 @@ Status: zaimplementowane w PSCP-047, do akceptacji w PR. Spełnia:
 
 - **FR-026:** cykliczna ocena ostatnich obserwacji instalacji i węzłów: aktualne, przeterminowane, brak, konflikt, niezależnie od CVE. Awaria źródła, wstrzymany worker ani upływ ważności nie dają poprawki ani aktualności.
 - **FR-028:** wykrywanie nieoczekiwanych różnic buildów między węzłami, rolloutu i wycofania. Dozwolony rollout różni się od niezgodności, brak obserwacji jednego węzła nie oznacza zgodności, historia zostaje.
-- **T-FLEET-02:** mieszane buildy, dozwolony rollout, wycofanie, brakujący węzeł. **T-FLEET-03:** upływ ważności i awaria workera dają stale/unknown, podsumowanie ma mianownik i czas, izolacja tenantów. Raport cykliczny to PSCP-049; ta ocena jest jego wejściem.
+- **T-FLEET-02:** mieszane buildy, dozwolony rollout, wycofanie, brakujący węzeł. **T-FLEET-03:** upływ ważności i awaria workera dają stale/unknown, podsumowanie ma mianownik i czas, izolacja tenantów. Raport cykliczny to PSCP-049 ([docs/45](45_FLEET_REPORTS.md)); ta ocena jest jego wejściem.
 
 Dashboard floty to PSCP-048 ([docs/44](44_FLEET_DASHBOARD.md)). Tu jest ocena, jej historia, API i panel na stronie instalacji.
 

@@ -6,6 +6,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json.Nodes;
+using Aftory.Domain.Identity;
 using Aftory.Infrastructure.Evidence;
 using Aftory.Infrastructure.Persistence;
 using Aftory.Infrastructure.Platform;
@@ -47,6 +48,12 @@ public class FleetTests(PostgresApiFactory factory) : IClassFixture<PostgresApiF
         DateTimeOffset? UpdateDeadline, AdoptionRelease[] Releases);
     private sealed record Dashboard(int Installations, int NodesInScope, int NodesFresh, Dictionary<string, int> UpdateState,
         Dictionary<string, int> SupportState, Adoption[] Adoption, int Matching, DashRow[] Items, string? NextCursor);
+
+    private sealed record SnapshotDto(Guid Id, string Trigger, Guid? ScheduleId, DateTimeOffset? ScheduledFor, int Installations, int NodesInScope,
+        int NodesFresh, int NotFresh, int UpdateDue, int UpdateUnknown, string Sha256, DateTimeOffset CreatedAt, DateTimeOffset EvaluatedAt);
+    private sealed record SnapshotList(SnapshotDto[] Items);
+    private sealed record ScheduleDto(Guid Id, string Name, string Cadence, string TimeOfDay, int? DayOfWeek, bool Active, DateTimeOffset? NextRunAt,
+        int Revision, DateTimeOffset? LastReportAt);
 
     private sealed record Lab(Guid Tenant, HttpClient Admin, Guid Product, Guid B101, Guid B102, Guid Installation, HttpClient Collector);
 
@@ -326,6 +333,143 @@ public class FleetTests(PostgresApiFactory factory) : IClassFixture<PostgresApiF
         var raw = await lab.Admin.GetStringAsync(U("/api/v1/fleet"));
         Assert.DoesNotContain("vulnerab", raw, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("finding", raw, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task A_fleet_report_is_a_snapshot_with_denominator_unknowns_and_policy_and_its_export_never_changes()
+    {
+        var lab = await LabAsync();
+        await Expect<JsonObject>(await PolicyAsync(lab, DateTimeOffset.UtcNow.AddDays(10), "0"));
+        await SendAsync(lab, "a1", "a1", "p-1", TimeSpan.FromMinutes(5));
+        await SendAsync(lab, "b2", "a2", "p-2", TimeSpan.FromMinutes(5));
+        var customer = await Expect<Created>(await lab.Admin.PostAsJsonAsync(U("/api/v1/customers"), new { externalId = "cust-f", name = "=HYPERLINK(1)" }),
+            HttpStatusCode.Created);
+        await Expect<Created>(await lab.Admin.PostAsJsonAsync(U("/api/v1/installations"),
+            new { externalId = "lab-cust-f-prod", customerId = customer.Id, productId = lab.Product, environment = "production" }), HttpStatusCode.Created);
+        await DrainAsync();
+
+        var report = await Expect<SnapshotDto>(await lab.Admin.PostAsJsonAsync(U("/api/v1/fleet-reports"), new { }), HttpStatusCode.Created);
+        Assert.Equal(("manual", 2, 2, 2, 1, 1, 1), (report.Trigger, report.Installations, report.NodesInScope, report.NodesFresh, report.NotFresh,
+            report.UpdateDue, report.UpdateUnknown));
+
+        var json = await lab.Admin.GetAsync(U($"/api/v1/fleet-reports/{report.Id}/export?format=json"));
+        Assert.Equal(HttpStatusCode.OK, json.StatusCode);
+        Assert.Equal(report.Sha256, json.Headers.GetValues("X-Aftory-Report-Sha256").Single());
+        var bytes = await json.Content.ReadAsStringAsync();
+        Assert.Equal(report.Sha256, Aftory.Infrastructure.Campaigns.CampaignReports.Sha256(bytes));
+        var doc = JsonNode.Parse(bytes)!;
+        Assert.Equal(2, doc["totals"]!["installations"]!.GetValue<int>());
+        Assert.Contains("never counted as current", doc["statement"]!.GetValue<string>(), StringComparison.Ordinal);
+        Assert.Equal(1, doc["basis"]!["lifecyclePolicies"]![0]!["revision"]!.GetValue<int>());
+        Assert.Equal(1, doc["uncertainty"]!["installationsWithoutCurrentEvidence"]!.GetValue<int>());
+        Assert.Equal(1, doc["uncertainty"]!["gapReasons"]!["no_nodes_in_scope"]!.GetValue<int>());
+        Assert.Equal("lab-cust-f-prod", doc["gaps"]![0]!["externalId"]!.GetValue<string>());
+        Assert.Equal("lab-cust-a-prod", doc["backlog"]![0]!["externalId"]!.GetValue<string>());
+        Assert.Equal(2, doc["adoption"]![0]!["nodesKnown"]!.GetValue<int>());
+        // No field is about vulnerabilities; only the statement says that these states are not.
+        Assert.DoesNotContain("\"vulnerab", bytes, StringComparison.OrdinalIgnoreCase);
+
+        // CSV cells are guarded against formulas; HTML is sandboxed.
+        var csv = await lab.Admin.GetStringAsync(U($"/api/v1/fleet-reports/{report.Id}/export?format=csv"));
+        Assert.Contains("'=HYPERLINK(1)", csv, StringComparison.Ordinal);
+        var html = await lab.Admin.GetAsync(U($"/api/v1/fleet-reports/{report.Id}/export?format=html"));
+        Assert.StartsWith("sandbox", html.Headers.GetValues("Content-Security-Policy").Single(), StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.BadRequest, (await lab.Admin.GetAsync(U($"/api/v1/fleet-reports/{report.Id}/export?format=pdf"))).StatusCode);
+
+        // A later change makes a new snapshot; the old one stays byte for byte.
+        await Expect<Created>(await lab.Admin.PostAsJsonAsync(U("/api/v1/installations"),
+            new { externalId = "lab-cust-f-test", customerId = customer.Id, productId = lab.Product, environment = "test" }), HttpStatusCode.Created);
+        var later = await Expect<SnapshotDto>(await lab.Admin.PostAsJsonAsync(U("/api/v1/fleet-reports"), new { productId = lab.Product }), HttpStatusCode.Created);
+        Assert.Equal(3, later.Installations);
+        Assert.Equal(bytes, await lab.Admin.GetStringAsync(U($"/api/v1/fleet-reports/{report.Id}/export?format=json")));
+        var history = await Expect<SnapshotList>(await lab.Admin.GetAsync(U("/api/v1/fleet-reports")));
+        Assert.Equal([later.Id, report.Id], history.Items.Select(r => r.Id));
+
+        // Viewers see the history but cannot make or take out reports; another tenant sees nothing.
+        var viewer = await factory.UserAsync("viewer");
+        await factory.AddMemberAsync(lab.Tenant, viewer, Role.Viewer);
+        var v = await factory.SessionAsync(viewer);
+        Assert.Equal(2, (await Expect<SnapshotList>(await v.GetAsync(U("/api/v1/fleet-reports")))).Items.Length);
+        Assert.Equal(HttpStatusCode.Forbidden, (await v.PostAsJsonAsync(U("/api/v1/fleet-reports"), new { })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await v.GetAsync(U($"/api/v1/fleet-reports/{report.Id}/export?format=json"))).StatusCode);
+        var otherAdmin = await factory.UserAsync("other");
+        await factory.TenantAsync(otherAdmin);
+        var other = await factory.SessionAsync(otherAdmin);
+        Assert.Empty((await Expect<SnapshotList>(await other.GetAsync(U("/api/v1/fleet-reports")))).Items);
+        Assert.Equal(HttpStatusCode.NotFound, (await other.GetAsync(U($"/api/v1/fleet-reports/{report.Id}/export?format=json"))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await other.PostAsJsonAsync(U("/api/v1/fleet-reports"), new { productId = lab.Product })).StatusCode);
+
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AftoryDbContext>();
+        var actions = await db.AuditEvents.IgnoreQueryFilters().Where(a => a.TenantId == lab.Tenant && a.ObjectId == report.Id.ToString())
+            .Select(a => a.Action).ToListAsync();
+        Assert.Contains("fleet_report.created", actions);
+        Assert.Equal(4, actions.Count(a => a == "fleet_report.exported"));
+    }
+
+    [Fact]
+    public async Task A_schedule_makes_one_late_report_for_a_missed_run_and_moves_on()
+    {
+        var lab = await LabAsync();
+        var bad = await lab.Admin.PostAsJsonAsync(U("/api/v1/fleet-report-schedules"),
+            new { name = "Weekly", cadence = "weekly", timeOfDay = "07:00", timeZone = "Europe/Warsaw" });
+        Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
+        Assert.Contains("dayOfWeek", await bad.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.BadRequest, (await lab.Admin.PostAsJsonAsync(U("/api/v1/fleet-report-schedules"),
+            new { name = "Daily", cadence = "daily", timeOfDay = "7am", timeZone = "Europe/Warsaw" })).StatusCode);
+
+        var created = await lab.Admin.PostAsJsonAsync(U("/api/v1/fleet-report-schedules"),
+            new { name = "Daily fleet", productId = lab.Product, cadence = "daily", timeOfDay = "07:00", timeZone = "Europe/Warsaw" });
+        var schedule = await Expect<ScheduleDto>(created, HttpStatusCode.Created);
+        Assert.Equal(("\"1\"", true), (created.Headers.ETag?.Tag, schedule.Active));
+        Assert.True(schedule.NextRunAt > DateTimeOffset.UtcNow);
+
+        // The worker was down: the run was due three days ago.
+        var due = new DateTimeOffset(DateTimeOffset.UtcNow.Date.AddDays(-3).AddHours(6), TimeSpan.Zero);
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<AftoryDbContext>().Database
+                .ExecuteSqlInterpolatedAsync($"UPDATE aftory.fleet_report_schedules SET next_run_at = {due} WHERE id = {schedule.Id}");
+        }
+
+        var scheduler = factory.Services.GetRequiredService<FleetReportScheduler>();
+        Assert.Equal(1, await scheduler.EnqueueDueAsync(CancellationToken.None));
+        Assert.Equal(0, await scheduler.EnqueueDueAsync(CancellationToken.None));
+        await DrainAsync();
+        await DrainAsync();
+
+        var reports = await Expect<SnapshotList>(await lab.Admin.GetAsync(U($"/api/v1/fleet-reports?scheduleId={schedule.Id}")));
+        var r = Assert.Single(reports.Items);
+        Assert.Equal(("schedule", due, 1), (r.Trigger, r.ScheduledFor, r.Installations));
+        Assert.True(r.CreatedAt > r.ScheduledFor);
+        var after = (await Expect<JsonObject>(await lab.Admin.GetAsync(U("/api/v1/fleet-report-schedules"))))["items"]![0]!;
+        Assert.True(after["nextRunAt"]!.GetValue<DateTimeOffset>() > DateTimeOffset.UtcNow);
+        Assert.Equal(r.CreatedAt, after["lastReportAt"]!.GetValue<DateTimeOffset>());
+
+        // Edits need the current revision; switching off clears the next run.
+        var body = new { name = "Daily fleet", productId = lab.Product, cadence = "daily", timeOfDay = "07:00", timeZone = "Europe/Warsaw", active = false };
+        Assert.Equal((HttpStatusCode)428, (await lab.Admin.PutAsJsonAsync(U($"/api/v1/fleet-report-schedules/{schedule.Id}"), body)).StatusCode);
+        Task<HttpResponseMessage> Put(string revision) => lab.Admin.SendAsync(new HttpRequestMessage(HttpMethod.Put, U($"/api/v1/fleet-report-schedules/{schedule.Id}"))
+        {
+            Content = JsonContent.Create(body),
+            Headers = { IfMatch = { new EntityTagHeaderValue($"\"{revision}\"") } },
+        });
+        Assert.Equal(HttpStatusCode.PreconditionFailed, (await Put("7")).StatusCode);
+        var off = await Expect<ScheduleDto>(await Put("1"));
+        Assert.Equal((false, (DateTimeOffset?)null, 2), (off.Active, off.NextRunAt, off.Revision));
+    }
+
+    [Theory]
+    [InlineData("UPDATE aftory.fleet_reports SET installations = 0")]
+    [InlineData("DELETE FROM aftory.fleet_reports")]
+    [InlineData("TRUNCATE aftory.fleet_reports CASCADE")]
+    public async Task Fleet_reports_cannot_be_rewritten_even_with_direct_sql(string sql)
+    {
+        var lab = await LabAsync();
+        await Expect<SnapshotDto>(await lab.Admin.PostAsJsonAsync(U("/api/v1/fleet-reports"), new { }), HttpStatusCode.Created);
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AftoryDbContext>();
+        await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlRawAsync(sql));
     }
 
     [Theory]

@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Aftory API
-  version: 1.0.0-draft.28
+  version: 1.0.0-draft.29
   summary: Versioned HTTP contract of the Aftory platform (PSCP-004).
   description: |
     Contract-first description of the MVP API (docs/06 §3). `x-aftory-status` says whether an
@@ -2348,6 +2348,177 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Fleet' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /fleet-report-schedules:
+    get:
+      tags: [Fleet]
+      operationId: listFleetReportSchedules
+      summary: Fleet report schedules with their next run and last report (PSCP-049, docs/45). Any member.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-049
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Schedules by name
+          content:
+            application/json:
+              schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/FleetReportSchedule' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Fleet]
+      operationId: createFleetReportSchedule
+      summary: >-
+        Creates a schedule; the local worker makes a snapshot when it is due. At most 50 per organisation. Administrator,
+        Security Manager or operator; audited as fleet_report_schedule.created.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-049
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FleetReportScheduleInput' }
+      responses:
+        '201':
+          description: Created; ETag is the revision
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FleetReportSchedule' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /fleet-report-schedules/{scheduleId}:
+    parameters:
+      - name: scheduleId
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/Id' }
+    put:
+      tags: [Fleet]
+      operationId: updateFleetReportSchedule
+      summary: >-
+        Replaces the definition. If-Match with the current revision is required (428 without, 412 when stale). Switching
+        off clears the next run; schedules are never deleted, so reports keep their origin. Audited with before and after.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-049
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - { name: If-Match, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FleetReportScheduleInput' }
+      responses:
+        '200':
+          description: Saved; ETag is the new revision
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FleetReportSchedule' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /fleet-reports:
+    get:
+      tags: [Fleet]
+      operationId: listFleetReports
+      summary: Stored fleet report snapshots, newest first, with their headline counts (history). Any member.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-049
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - { name: scheduleId, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 200, default: 100 } }
+      responses:
+        '200':
+          description: Snapshots
+          content:
+            application/json:
+              schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/FleetReport' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Fleet]
+      operationId: createFleetReport
+      summary: >-
+        Makes a snapshot of the product/customer scope now (trigger manual). Administrator, Security Manager or operator;
+        audited as fleet_report.created.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-049
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                productId: { type: string, format: uuid }
+                customerId: { type: string, format: uuid }
+      responses:
+        '201':
+          description: Snapshot
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FleetReport' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /fleet-reports/{reportId}:
+    parameters:
+      - name: reportId
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/Id' }
+    get:
+      tags: [Fleet]
+      operationId: getFleetReport
+      summary: Metadata and headline counts of one snapshot. Any member.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-049
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Snapshot
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FleetReport' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /fleet-reports/{reportId}/export:
+    parameters:
+      - name: reportId
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/Id' }
+    get:
+      tags: [Fleet]
+      operationId: exportFleetReport
+      description: >-
+        One rendering of a stored snapshot. JSON is the stored document byte for byte; CSV has one formula-guarded row per
+        installation; HTML is a printable page with every value escaped, no script and a sandboxing CSP (T-SEC-05). Bytes
+        that no longer match their hash are refused with 500. Administrator, Security Manager or operator; every export is
+        audited as fleet_report.exported.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-049
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - name: format
+          in: query
+          required: true
+          schema: { enum: [csv, json, html] }
+      responses:
+        '200':
+          description: Rendering; X-Aftory-Report-Sha256 names the stored document.
+          headers:
+            X-Aftory-Report-Sha256:
+              schema: { type: string, pattern: '^[0-9a-f]{64}$' }
+          content:
+            text/csv: { schema: { type: string } }
+            application/json: { schema: { type: object } }
+            text/html: { schema: { type: string } }
         default: { $ref: '#/components/responses/Problem' }
 
   /installations/{installationId}/node-evidence:
@@ -4702,6 +4873,68 @@ components:
         algorithm: { type: string }
         evidencePolicyRevision: { type: integer }
         evaluatedAt: { type: string, format: date-time }
+
+    FleetReportScheduleInput:
+      type: object
+      additionalProperties: false
+      required: [name, cadence, timeOfDay, timeZone]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        productId: { type: [string, 'null'], format: uuid }
+        customerId: { type: [string, 'null'], format: uuid }
+        cadence: { enum: [daily, weekly, monthly] }
+        timeOfDay: { type: string, pattern: '^[0-2][0-9]:[0-5][0-9]$', description: Local time in timeZone. }
+        dayOfWeek: { type: [integer, 'null'], minimum: 1, maximum: 7, description: 'ISO day, 1 = Monday; weekly only.' }
+        dayOfMonth: { type: [integer, 'null'], minimum: 1, maximum: 28, description: Monthly only. }
+        timeZone: { type: string, description: 'IANA time zone, for example Europe/Warsaw.' }
+        active: { type: boolean, default: true }
+
+    FleetReportSchedule:
+      type: object
+      required: [id, name, product, customer, cadence, timeOfDay, timeZone, active, nextRunAt, revision, createdAt, updatedAt, lastReportAt]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        name: { type: string }
+        product: { oneOf: [{ type: object, properties: { id: { $ref: '#/components/schemas/Id' }, name: { type: string } } }, { type: 'null' }] }
+        customer: { oneOf: [{ type: object, properties: { id: { $ref: '#/components/schemas/Id' }, name: { type: string } } }, { type: 'null' }] }
+        cadence: { enum: [daily, weekly, monthly] }
+        timeOfDay: { type: string }
+        dayOfWeek: { type: [integer, 'null'] }
+        dayOfMonth: { type: [integer, 'null'] }
+        timeZone: { type: string }
+        active: { type: boolean }
+        nextRunAt: { type: [string, 'null'], format: date-time }
+        revision: { type: integer }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        lastReportAt: { type: [string, 'null'], format: date-time }
+
+    FleetReport:
+      type: object
+      required: [id, trigger, installations, truncated, nodesInScope, nodesFresh, notFresh, updateOverdue, updateDue, updateUnknown, supportEol, divergent,
+        evidencePolicyRevision, evaluatedAt, sha256, createdAt]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        trigger: { enum: [schedule, manual] }
+        scheduleId: { type: [string, 'null'], format: uuid }
+        scheduleName: { type: [string, 'null'] }
+        scheduledFor: { type: [string, 'null'], format: date-time, description: The run the schedule was due for; createdAt later means a late worker. }
+        product: { oneOf: [{ type: object, properties: { id: { $ref: '#/components/schemas/Id' }, name: { type: string } } }, { type: 'null' }] }
+        customer: { oneOf: [{ type: object, properties: { id: { $ref: '#/components/schemas/Id' }, name: { type: string } } }, { type: 'null' }] }
+        installations: { type: integer, description: The denominator of every count. }
+        truncated: { type: boolean }
+        nodesInScope: { type: integer }
+        nodesFresh: { type: integer }
+        notFresh: { type: integer, description: Installations without current verified evidence on every node. }
+        updateOverdue: { type: integer }
+        updateDue: { type: integer }
+        updateUnknown: { type: integer }
+        supportEol: { type: integer }
+        divergent: { type: integer }
+        evidencePolicyRevision: { type: integer }
+        evaluatedAt: { type: string, format: date-time }
+        sha256: { type: string, pattern: '^[0-9a-f]{64}$' }
+        createdAt: { type: string, format: date-time }
 
     InstallationInput:
       type: object

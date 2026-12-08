@@ -82,6 +82,7 @@ app.MapPlatformEndpoints();
 app.MapProductEndpoints();
 app.MapLifecycleEndpoints();
 app.MapFleetEndpoints();
+app.MapFleetReportEndpoints();
 app.MapSbomEndpoints();
 app.MapInstalledBaseEndpoints();
 app.MapInstallationImportEndpoints();

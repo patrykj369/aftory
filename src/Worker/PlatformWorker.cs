@@ -12,13 +12,15 @@ namespace Aftory.Worker;
 /// claims use row locks and leases, so each message and job is taken by one worker at a time.
 /// Polls quickly while there is work and backs off to the idle interval when there is none. Every few minutes it also
 /// reviews closed campaigns, which catches expiries that no event announces (FR-064), and evaluates the fleet again,
-/// because observations expire and deadlines pass without an event (FR-026).
+/// because observations expire and deadlines pass without an event (FR-026), and queues fleet report snapshots whose
+/// schedule is due (FR-029).
 /// </summary>
 internal sealed partial class PlatformWorker(
     OutboxDispatcher outbox,
     JobRunner jobs,
     CampaignReviewSweep campaigns,
     FleetSweep fleet,
+    FleetReportScheduler reports,
     DependencyTrackScheduler dependencyTrack,
     DependencyTrackOptions dependencyTrackOptions,
     IConfiguration configuration,
@@ -31,6 +33,8 @@ internal sealed partial class PlatformWorker(
         var nextReview = DateTimeOffset.UtcNow;
         var fleetEvery = TimeSpan.FromMinutes(configuration.GetValue("Worker:FleetSweepMinutes", 15.0));
         var nextFleet = DateTimeOffset.UtcNow;
+        var reportsEvery = TimeSpan.FromMinutes(configuration.GetValue("Worker:ReportSchedulerMinutes", 1.0));
+        var nextReports = DateTimeOffset.UtcNow;
         var syncEvery = TimeSpan.FromMinutes(dependencyTrackOptions.SchedulerMinutes);
         var nextSync = DateTimeOffset.UtcNow;
         LogStarted(logger, jobs.WorkerId);
@@ -52,6 +56,12 @@ internal sealed partial class PlatformWorker(
                 {
                     nextFleet = DateTimeOffset.UtcNow + fleetEvery;
                     await fleet.SweepAsync(stoppingToken);
+                }
+
+                if (DateTimeOffset.UtcNow >= nextReports)
+                {
+                    nextReports = DateTimeOffset.UtcNow + reportsEvery;
+                    worked += await reports.EnqueueDueAsync(stoppingToken);
                 }
 
                 if (DateTimeOffset.UtcNow >= nextSync)

@@ -22,7 +22,7 @@ const sections: Section[] = [
   { key: 'nav.overview', href: '/' },
   { key: 'nav.products', href: '/products', prefixes: ['/products/', '/releases/'] },
   { key: 'nav.installations', href: '/installations', prefixes: ['/installations/', '/customers/'] },
-  { key: 'nav.fleet', href: '/fleet' },
+  { key: 'nav.fleet', href: '/fleet', prefixes: ['/fleet/'] },
   { key: 'nav.vulnerabilities', href: '/vulnerabilities', prefixes: ['/evidence/'] },
   { key: 'nav.evidence' },
   { key: 'nav.planner', href: '/planner' },
