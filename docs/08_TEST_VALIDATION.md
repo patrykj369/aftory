@@ -36,7 +36,7 @@ Zarejestrować: publikacja wydania, pobranie, deployment, pomiar runtime, częś
 | T-PL-04 | Plan zatwierdzony, zadanie wykonane bez dowodu | Stan instalacji bez zmian; powtórka nie duplikuje zadań | FR-054,055 |
 | T-CAM-01 | Próba closure przy unknown / częściowej topologii | Verified closure odrzucone; wyjątek osobno | FR-060–064 |
 | T-CAM-02 | Eksport raportu i nowa instalacja po utworzeniu kampanii | Raport ze snapshotem; nowa instalacja sygnalizowana | FR-060,065 |
-| T-INT-01 | Lokalne zdarzenia wg kontraktu CI/CD, D-Track, runtime w laboratorium | Pełny przepływ i jawne błędy synchronizacji | FR-070–074 |
+| T-INT-01 | Lokalne zdarzenia wg kontraktu CI/CD, D-Track, runtime w laboratorium | Pełny przepływ i jawne błędy synchronizacji (`lab/lab.sh e2e`, [docs/46](46_LAB_E2E.md)) | FR-070–074 |
 | T-SEC-01 | Cross-tenant odczyt/zapis/listy/job/storage/export | Odmowa i brak ujawnienia danych | FR-001,003,004 |
 | T-SEC-02 | Token spoza zakresu / cofnięty / podmieniona tożsamość | Odmowa i zapis audytowy | FR-002,003,040,070 |
 | T-SEC-03 | Próba modyfikacji historycznych dowodów | Brak możliwości nadpisania przez użytkownika | FR-004,041 |

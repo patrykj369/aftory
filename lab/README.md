@@ -11,7 +11,7 @@ powershell -ExecutionPolicy Bypass -File lab\lab.ps1 all    # Windows
 lab/lab.sh all                                              # Linux / macOS / WSL
 ```
 
-Kroki osobno: `build`, `up`, `observe`, `swap`, `measure`, `collector`, `down`. Wymagania jak dla platformy (DEVELOPMENT.md): .NET 10 SDK, Node.js, Docker. Porty 9101–9105 tylko na 127.0.0.1.
+Kroki osobno: `build`, `up`, `observe`, `swap`, `measure`, `collector`, `e2e`, `down`. Wymagania jak dla platformy (DEVELOPMENT.md): .NET 10 SDK, Node.js, Docker. Porty 9101–9105 tylko na 127.0.0.1.
 
 | Krok | Co robi | Wynik w `fixtures/` |
 |---|---|---|
@@ -59,6 +59,15 @@ powershell -ExecutionPolicy Bypass -File lab\lab.ps1 collector # Windows
 ```
 
 Uruchamia b102 bezpośrednio na maszynie (port 9111, tylko 127.0.0.1) z prawdziwym Collector SDK w procesie. SDK wchodzi przez hook startowy .NET (`CollectorHook`, tylko w labie), więc aplikacja i tożsamości wydań z PSCP-002 zostają bez zmian; producent dodaje SDK jedną linią w `Program.cs` ([docs/41](../docs/41_COLLECTOR_SDK.md)). Lab nie ma uruchomionego Aftory, więc każde zdarzenie, które SDK wysłałoby, trafia do pliku. Kroki: obserwacja startowa, podmiana `LabApp.dll` z b101 bez restartu i następny heartbeat (co 10 s), restart. Wynik: `fixtures/collector/`. Przebieg 2026-12-04 na Linuksie (bash i pwsh): b102; b102 do przeglądu z `LabApp.dll`; po restarcie unknown, zgodnie z EXPECTED.md.
+
+## E2E całego workflow (PSCP-044)
+
+```bash
+lab/lab.sh e2e                                          # Linux / macOS / WSL
+powershell -ExecutionPolicy Bypass -File lab\lab.ps1 e2e # Windows
+```
+
+Prawdziwe Aftory na 127.0.0.1 (PostgreSQL w Dockerze), trzy buildy jako procesy na tej maszynie i każde wejście drogą producenta: `aftory-emit` (pipeline), Collector SDK w procesie (a1, b1, b2), `aftory-measure` z `aftory-emit event` (c1), d1 bez źródła, Dependency-Track żywy albo nagrany. Scenariusz: build, wdrożenie bez runtime, runtime, kampania, odmowy i awaria Dependency-Track, aktualizacja z podmianą plików bez restartu, wyjątek i zamknięcie, rollback, raporty. Wymaga wcześniejszego `build`; żywy Dependency-Track jak wyżej, z `AFTORY_LAB_DTRACK_URL` i `AFTORY_LAB_DTRACK_KEY`. Oczekiwania: [EXPECTED.md](EXPECTED.md#e2e-całego-workflow-pscp-044-zapisane-2026-12-08-przed-pierwszym-uruchomieniem-kroku-e2e), wynik: `fixtures/e2e/`, decyzje: [docs/46](../docs/46_LAB_E2E.md).
 
 ## Elementy
 

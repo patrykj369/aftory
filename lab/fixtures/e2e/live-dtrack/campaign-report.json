@@ -1,0 +1,264 @@
+{
+  "schemaVersion": 1,
+  "reportId": "01a2570e-d621-723c-adee-a78b1485165e",
+  "generatedAt": "2026-12-08T19:08:39.8410604+00:00",
+  "generatedBy": "01a2570d-2661-70a0-bd9a-094892f4c118",
+  "campaign": {
+    "id": "01a2570d-bf7f-7d97-9004-2675bdb5a146",
+    "title": "GHSA-5crp-9r3c-p9vr in Lab App",
+    "status": "reopened",
+    "productExternalId": "lab-app",
+    "productName": "Lab App",
+    "vulnerabilityId": "GHSA-5crp-9r3c-p9vr",
+    "ownerRef": "security-lead",
+    "dueAt": null,
+    "targetRelease": "lab-app-b102 (1.4.1)",
+    "createdAt": "2026-12-08T19:07:28.511599+00:00"
+  },
+  "basis": {
+    "evaluatedAt": "2026-12-08T19:08:39.8323538+00:00",
+    "policyRevision": 1,
+    "scopeRevision": 1,
+    "algorithm": "node-engine-v1"
+  },
+  "statement": "This report states what the evidence showed at the evaluation time for one vulnerability and the listed installations only. It is not a statement that any installation is secure in general. Unknown, partial, stale and pending results are reported as such and are not counted as fixed.",
+  "totals": {
+    "affected": 1,
+    "conflict": 0,
+    "partial": 0,
+    "unknown": 1,
+    "stale": 0,
+    "pending": 0,
+    "fixed": 2,
+    "not_affected": 0
+  },
+  "uncertainty": {
+    "unresolved": 2,
+    "gaps": 1,
+    "newInstallations": 0,
+    "gapReasons": {
+      "runtime_observation_missing": 1
+    }
+  },
+  "closure": {
+    "result": null,
+    "verified": 2,
+    "excepted": 1,
+    "blocking": 1
+  },
+  "installations": [
+    {
+      "evaluationId": "01a2570e-d63b-7750-b281-44d3478183b8",
+      "installationId": "01a2570d-30eb-7fd3-8309-127d4300a483",
+      "externalId": "lab-cust-a-prod",
+      "customerExternalId": "lab-cust-a",
+      "customerName": "Customer A",
+      "environment": "production",
+      "state": "affected",
+      "reason": "node_affected",
+      "validUntil": null,
+      "verdict": "blocking",
+      "exceptionId": null,
+      "topology": "confirmed",
+      "nodes": [
+        {
+          "nodeId": "01a2570d-3118-7a77-9195-b573185f79c3",
+          "externalId": "a1",
+          "state": "affected",
+          "reason": "assessment_affected",
+          "release": "lab-app-b101 (1.4.0)",
+          "validUntil": "2026-12-09T19:08:39.53281+00:00",
+          "assessmentId": "01a2570d-4827-75de-8893-57e785c1c402",
+          "evidenceIds": [
+            "01a2570e-d4fb-7d53-8e10-f1f379bf4cda"
+          ]
+        }
+      ],
+      "gaps": [],
+      "evidenceIds": [
+        "01a2570e-d4fb-7d53-8e10-f1f379bf4cda"
+      ]
+    },
+    {
+      "evaluationId": "01a2570e-d63b-76a7-ba66-dbc68413a5d0",
+      "installationId": "01a2570d-310b-7e4e-8518-620b3d906ed1",
+      "externalId": "lab-cust-d-prod",
+      "customerExternalId": "lab-cust-d",
+      "customerName": "Customer D",
+      "environment": "production",
+      "state": "unknown",
+      "reason": "node_unknown",
+      "validUntil": null,
+      "verdict": "exception",
+      "exceptionId": "01a2570e-84ec-7b7e-b2e3-e3e84d24f1b3",
+      "topology": "confirmed",
+      "nodes": [
+        {
+          "nodeId": "01a2570d-3130-76d3-8351-efdfc6a37809",
+          "externalId": "d1",
+          "state": "unknown",
+          "reason": "no_runtime_observation",
+          "release": null,
+          "validUntil": null,
+          "assessmentId": null,
+          "evidenceIds": []
+        }
+      ],
+      "gaps": [
+        {
+          "id": "8b8cd5a3-366e-81e9-97b9-b474a1703e46",
+          "nodeExternalId": "d1",
+          "reason": "runtime_observation_missing",
+          "resolution": "measure_runtime"
+        }
+      ],
+      "evidenceIds": []
+    },
+    {
+      "evaluationId": "01a2570e-d63b-78f7-87e2-181a624a29c7",
+      "installationId": "01a2570d-310b-7109-bb79-5cedf6b8b0f8",
+      "externalId": "lab-cust-b-prod",
+      "customerExternalId": "lab-cust-b",
+      "customerName": "Customer B",
+      "environment": "production",
+      "state": "fixed",
+      "reason": "all_nodes_resolved",
+      "validUntil": "2026-12-09T19:08:30.423498+00:00",
+      "verdict": "verified",
+      "exceptionId": null,
+      "topology": "confirmed",
+      "nodes": [
+        {
+          "nodeId": "01a2570d-312f-7d71-b48c-15bbc5bb1fc4",
+          "externalId": "b1",
+          "state": "fixed",
+          "reason": "assessment_fixed",
+          "release": "lab-app-b102 (1.4.1)",
+          "validUntil": "2026-12-09T19:08:30.423498+00:00",
+          "assessmentId": "01a2570d-4949-71be-b021-7d41c36d4b69",
+          "evidenceIds": [
+            "01a2570e-b163-7c03-82cd-8a7e79db2f94"
+          ]
+        },
+        {
+          "nodeId": "01a2570d-312f-74ec-b047-86371554840c",
+          "externalId": "b2",
+          "state": "fixed",
+          "reason": "assessment_fixed",
+          "release": "lab-app-b102 (1.4.1)",
+          "validUntil": "2026-12-09T19:08:31.80581+00:00",
+          "assessmentId": "01a2570d-4949-71be-b021-7d41c36d4b69",
+          "evidenceIds": [
+            "01a2570e-b6cd-7822-a29f-b4b49abeed5a"
+          ]
+        }
+      ],
+      "gaps": [],
+      "evidenceIds": [
+        "01a2570e-b6cd-7822-a29f-b4b49abeed5a",
+        "01a2570e-b163-7c03-82cd-8a7e79db2f94"
+      ]
+    },
+    {
+      "evaluationId": "01a2570e-d63b-7aac-89bc-e5bbe5f22dad",
+      "installationId": "01a2570d-310b-7079-82a1-ba1c4264cbc0",
+      "externalId": "lab-cust-c-test",
+      "customerExternalId": "lab-cust-c",
+      "customerName": "Customer C",
+      "environment": "test",
+      "state": "fixed",
+      "reason": "all_nodes_resolved",
+      "validUntil": "2026-12-09T19:08:18.576357+00:00",
+      "verdict": "verified",
+      "exceptionId": null,
+      "topology": "confirmed",
+      "nodes": [
+        {
+          "nodeId": "01a2570d-312f-7704-8481-3bb06fc1841e",
+          "externalId": "c1",
+          "state": "fixed",
+          "reason": "assessment_fixed",
+          "release": "lab-app-b102 (1.4.1)",
+          "validUntil": "2026-12-09T19:08:18.576357+00:00",
+          "assessmentId": "01a2570d-4949-71be-b021-7d41c36d4b69",
+          "evidenceIds": [
+            "01a2570e-83dc-7cfb-be42-c42cc868cdba"
+          ]
+        }
+      ],
+      "gaps": [],
+      "evidenceIds": [
+        "01a2570e-83dc-7cfb-be42-c42cc868cdba"
+      ]
+    }
+  ],
+  "excluded": [],
+  "newInstallations": [],
+  "evidence": [
+    {
+      "id": "01a2570e-83dc-7cfb-be42-c42cc868cdba",
+      "kind": "runtime",
+      "sourceName": "Operator measurement",
+      "sourceType": "other",
+      "nodeExternalId": "c1",
+      "observedAt": "2026-12-08T19:08:18.576357+00:00",
+      "receivedAt": "2026-12-08T19:08:18.779415+00:00",
+      "method": "operator-process-memory-v1",
+      "claimedRelease": null,
+      "validation": "accepted",
+      "contentSha256": "100d26e8e6fa1baa51cc41c4a1a283128919655341dcd23f4523591e0fe79777"
+    },
+    {
+      "id": "01a2570e-b163-7c03-82cd-8a7e79db2f94",
+      "kind": "runtime",
+      "sourceName": "Lab App collector SDK",
+      "sourceType": "collector",
+      "nodeExternalId": "b1",
+      "observedAt": "2026-12-08T19:08:30.423498+00:00",
+      "receivedAt": "2026-12-08T19:08:30.43475+00:00",
+      "method": "collector-sdk-in-process-v1",
+      "claimedRelease": null,
+      "validation": "accepted",
+      "contentSha256": "1a2e6c2c431712c3e37bffa950d2a3ea67240002448f05e4bace66118d200a95"
+    },
+    {
+      "id": "01a2570e-b6cd-7822-a29f-b4b49abeed5a",
+      "kind": "runtime",
+      "sourceName": "Lab App collector SDK",
+      "sourceType": "collector",
+      "nodeExternalId": "b2",
+      "observedAt": "2026-12-08T19:08:31.80581+00:00",
+      "receivedAt": "2026-12-08T19:08:31.820419+00:00",
+      "method": "collector-sdk-in-process-v1",
+      "claimedRelease": null,
+      "validation": "accepted",
+      "contentSha256": "4e1bf459ad3ce70fb864c7931499fce48d078b403bda0aa9ab8f772b5e4ac839"
+    },
+    {
+      "id": "01a2570e-d4fb-7d53-8e10-f1f379bf4cda",
+      "kind": "runtime",
+      "sourceName": "Lab App collector SDK",
+      "sourceType": "collector",
+      "nodeExternalId": "a1",
+      "observedAt": "2026-12-08T19:08:39.53281+00:00",
+      "receivedAt": "2026-12-08T19:08:39.546382+00:00",
+      "method": "collector-sdk-in-process-v1",
+      "claimedRelease": null,
+      "validation": "accepted",
+      "contentSha256": "9f09e5ec581bcf1e7b20cf83e0c72794cbdc1514f89ede34a32b275cc6bc5c34"
+    }
+  ],
+  "exceptions": [
+    {
+      "id": "01a2570e-84ec-7b7e-b2e3-e3e84d24f1b3",
+      "installationExternalId": "lab-cust-d-prod",
+      "reason": "No runtime source agreed with customer D; risk accepted until the next maintenance window.",
+      "grantedAt": "2026-12-08T19:08:19.030396+00:00",
+      "expiresAt": "2027-01-07T19:08:19+00:00",
+      "revokedAt": null,
+      "inForce": true
+    }
+  ],
+  "communications": [],
+  "tasks": []
+}

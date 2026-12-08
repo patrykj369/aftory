@@ -5,9 +5,13 @@ using System.Runtime.Loader;
 using Aftory.Collector;
 
 /// <summary>
-/// .NET startup hook (DOTNET_STARTUP_HOOKS) for the lab: runs the real Collector SDK in the LabApp process. The lab has
-/// no Aftory running, so "Aftory" is a directory: every observation the SDK would POST is written there as a file and
-/// answered 202, and LabTool recognises the releases from those files, as in the other lab steps.
+/// .NET startup hook (DOTNET_STARTUP_HOOKS) for the lab: runs the real Collector SDK in the LabApp process.
+/// <list type="bullet">
+/// <item><c>lab.sh collector</c> has no Aftory running, so "Aftory" is a directory (AFTORY_LAB_COLLECTOR_OUT): every
+/// observation the SDK would POST is written there as a file and answered 202, and LabTool recognises the releases.</item>
+/// <item><c>lab.sh e2e</c> (PSCP-044) runs a real Aftory on 127.0.0.1: AFTORY_LAB_COLLECTOR_URL names it, the credential
+/// comes from AFTORY_COLLECTOR_TOKEN as for any vendor, and LAB_INSTALLATION_ID and LAB_NODE_ID say which node this is.</item>
+/// </list>
 /// </summary>
 #pragma warning disable CA1050 // The runtime looks for a type named StartupHook outside any namespace.
 internal static class StartupHook
@@ -27,16 +31,31 @@ internal static class StartupHook
 
     private static void Start()
     {
-        var output = Environment.GetEnvironmentVariable("AFTORY_LAB_COLLECTOR_OUT") ?? throw new InvalidOperationException("AFTORY_LAB_COLLECTOR_OUT is not set.");
-        var collector = new AftoryCollector(new CollectorOptions
+        var url = Environment.GetEnvironmentVariable("AFTORY_LAB_COLLECTOR_URL");
+        var heartbeat = int.TryParse(Environment.GetEnvironmentVariable("AFTORY_LAB_HEARTBEAT_SECONDS"), out var seconds) ? seconds : 10;
+        var options = new CollectorOptions
         {
             Enabled = true,
-            Endpoint = new Uri("http://localhost"),
-            Token = "lab-only",
-            InstallationExternalId = "lab-cust-a-prod",
-            NodeExternalId = "a1",
-            HeartbeatInterval = TimeSpan.FromSeconds(10),
-        }, new HttpClient(new ToDirectory(output)));
+            InstallationExternalId = Environment.GetEnvironmentVariable("LAB_INSTALLATION_ID") ?? "lab-cust-a-prod",
+            NodeExternalId = Environment.GetEnvironmentVariable("LAB_NODE_ID") ?? "a1",
+            HeartbeatInterval = TimeSpan.FromSeconds(heartbeat),
+        };
+        HttpClient http;
+        if (url is not null)
+        {
+            options.Endpoint = new Uri(url);
+            http = new HttpClient();
+        }
+        else
+        {
+            var output = Environment.GetEnvironmentVariable("AFTORY_LAB_COLLECTOR_OUT")
+                ?? throw new InvalidOperationException("Set AFTORY_LAB_COLLECTOR_URL (a running Aftory) or AFTORY_LAB_COLLECTOR_OUT (a directory).");
+            options.Endpoint = new Uri("http://localhost");
+            options.Token = "lab-only";
+            http = new HttpClient(new ToDirectory(output));
+        }
+
+        var collector = new AftoryCollector(options, http);
         _ = Task.Run(() => collector.RunAsync(CancellationToken.None));
     }
 
