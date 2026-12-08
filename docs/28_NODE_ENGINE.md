@@ -23,7 +23,7 @@ Stan węzła nie jest polem, które ktoś ustawia. To wynik deterministycznej fu
 | 5 | W oknie konfliktu inna zaufana, ważna obserwacja po ostatniej zmianie wskazuje inne wydanie i nie dzieli ich restart procesu | `conflict` | `contradicting_observations` |
 | 6 | Jakość najnowszej obserwacji: `verified_observation`, `review_required`, pozostałe | ten sam stan / `unverified` | `current_verified_observation`, `file_changed_under_process`, `release_not_recognised` |
 
-Kolejność decyduje `observedAt`, nie czas odbioru, więc zdarzenie spóźnione nie nadpisuje nowszej wiedzy (docs/26). Restart rozpoznaję po `processStartedAt` najnowszej obserwacji: jeśli proces wystartował po starszej obserwacji, różne wydania to wdrożenie, a nie sprzeczność.
+Kolejność decyduje `observedAt`, nie czas odbioru, więc zdarzenie spóźnione nie nadpisuje nowszej wiedzy (docs/26). Restart rozpoznaję po `processStartedAt` najnowszej obserwacji: jeśli proces wystartował po starszej obserwacji, różne wydania to wdrożenie, a nie sprzeczność. Czas startu na Linuksie może być do 1 s wcześniejszy niż rzeczywisty (czas rozruchu jądra ma pełne sekundy, docs/39). Dlatego obserwacja innego, wcześniej uruchomionego procesu, zrobiona najwyżej 1 s po zgłoszonym starcie nowego, też jest oddzielona restartem. Ten sam proces i proces działający obok nadal dają `conflict`. Przypadek znalazł E2E na labie (PSCP-044, [docs/46](46_LAB_E2E.md)): restart tuż po heartbeacie dawał `conflict` na całe okno konfliktu.
 
 Progi pochodzą z bieżącej rewizji polityki: ważność runtime 24 h, tolerancja zegara 300 s, okno konfliktu 60 min (zaakceptowane przez właściciela 2026-12-02). Zmiana polityki przelicza wszystkie węzły tenanta.
 

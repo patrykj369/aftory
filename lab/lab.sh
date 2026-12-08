@@ -8,6 +8,7 @@
 #   lab/lab.sh swap      replace a file on node a1 without restart, observe, restart, observe again
 #   lab/lab.sh measure   run b102 on this machine, measure the process with aftory-measure, swap a file, restart (PSCP-042)
 #   lab/lab.sh collector run b102 with the Collector SDK inside: start-up, heartbeat after a file swap, restart (PSCP-045)
+#   lab/lab.sh e2e       the whole workflow against a real Aftory: pipeline, Dependency-Track, runtime, update, rollback (PSCP-044)
 #   lab/lab.sh down      stop and remove the installations
 #   lab/lab.sh all       build, up, observe, swap, down
 set -euo pipefail
@@ -157,6 +158,21 @@ collector() {
   labtool match "$FIX/releases" "$res" "$res/recognition.md"
 }
 
+# T-INT-01 (PSCP-044): the whole workflow on the lab. The integration test hosts a real Aftory on 127.0.0.1 with a throw-away
+# PostgreSQL (Docker), runs the three builds as processes with the Collector SDK, aftory-emit and aftory-measure as their own
+# processes, and writes the comparison with EXPECTED.md to fixtures/e2e/. Needs `build` first. For the live Dependency-Track:
+# source lab/out/dtrack.env and export AFTORY_LAB_DTRACK_URL / AFTORY_LAB_DTRACK_KEY before running.
+e2e() {
+  local dir="$OUT/e2e"
+  rm -rf "$dir" && mkdir -p "$dir"
+  dotnet build "$ROOT/src/Emitter" -c Release -o "$dir/tools/emit" --nologo -v quiet
+  dotnet build "$ROOT/src/Measure" -c Release -o "$dir/tools/measure" --nologo -v quiet
+  dotnet build "$LAB/CollectorHook" -c Release -o "$dir/hook" --nologo -v quiet
+  AFTORY_LAB_E2E="$LAB" dotnet test "$ROOT/tests/IntegrationTests" --nologo --filter "FullyQualifiedName~LabE2ETests" \
+    --logger "console;verbosity=normal"
+  echo "result: $FIX/e2e/*/results.md"
+}
+
 case "${1:-}" in
   build) build ;;
   up) up ;;
@@ -164,7 +180,8 @@ case "${1:-}" in
   swap) swap ;;
   measure) measure ;;
   collector) collector ;;
+  e2e) e2e ;;
   down) down ;;
   all) build && up && observe && swap && down ;;
-  *) sed -n '3,13p' "$0"; exit 2 ;;
+  *) sed -n '3,14p' "$0"; exit 2 ;;
 esac

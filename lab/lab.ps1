@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 # Aftory lab (PSCP-002) for Windows. Same steps as lab.sh. Synthetic data only.
 #
-#   powershell -ExecutionPolicy Bypass -File lab\lab.ps1 build|up|observe|swap|measure|collector|down|all
+#   powershell -ExecutionPolicy Bypass -File lab\lab.ps1 build|up|observe|swap|measure|collector|e2e|down|all
 [CmdletBinding()]
-param([Parameter(Position = 0)][ValidateSet('build', 'up', 'observe', 'swap', 'measure', 'collector', 'down', 'all')][string]$Command = 'all')
+param([Parameter(Position = 0)][ValidateSet('build', 'up', 'observe', 'swap', 'measure', 'collector', 'e2e', 'down', 'all')][string]$Command = 'all')
 
 $ErrorActionPreference = 'Stop'
 $Lab = $PSScriptRoot
@@ -173,6 +173,23 @@ function Invoke-Collector {
     Get-Content $log, (Join-Path $res 'recognition.md')
 }
 
+# T-INT-01 (PSCP-044): the whole workflow against a real Aftory, as lab.sh e2e. Needs build first and Docker for PostgreSQL.
+function Invoke-E2E {
+    $dir = Join-Path $Out 'e2e'
+    if (Test-Path $dir) { Remove-Item -Recurse -Force $dir }
+    New-Item -ItemType Directory -Force $dir | Out-Null
+    dotnet build (Join-Path $Root 'src/Emitter') -c Release -o (Join-Path $dir 'tools/emit') --nologo -v quiet; Assert-Exit 'build aftory-emit'
+    dotnet build (Join-Path $Root 'src/Measure') -c Release -o (Join-Path $dir 'tools/measure') --nologo -v quiet; Assert-Exit 'build aftory-measure'
+    dotnet build (Join-Path $Lab 'CollectorHook') -c Release -o (Join-Path $dir 'hook') --nologo -v quiet; Assert-Exit 'build collector hook'
+    $env:AFTORY_LAB_E2E = $Lab
+    try {
+        dotnet test (Join-Path $Root 'tests/IntegrationTests') --nologo --filter 'FullyQualifiedName~LabE2ETests' --logger 'console;verbosity=normal'
+        Assert-Exit 'e2e'
+    }
+    finally { Remove-Item Env:AFTORY_LAB_E2E }
+    Write-Host "result: $(Join-Path $Fix 'e2e')"
+}
+
 switch ($Command) {
     'build' { Invoke-Build }
     'up' { Invoke-Up }
@@ -180,6 +197,7 @@ switch ($Command) {
     'swap' { Invoke-Swap }
     'measure' { Invoke-Measure }
     'collector' { Invoke-Collector }
+    'e2e' { Invoke-E2E }
     'down' { Invoke-Compose down }
     'all' { Invoke-Build; Invoke-Up; Invoke-Observe; Invoke-Swap; Invoke-Compose down }
 }

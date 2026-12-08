@@ -125,6 +125,30 @@ public class NodeEngineTests
     }
 
     [Fact]
+    public void A_restart_right_after_a_heartbeat_is_a_restart_although_the_start_time_reads_up_to_a_second_early()
+    {
+        // PSCP-044 lab E2E: the old process's last heartbeat, then a restart 0.3 s later; Linux reports the new start 0.8 s early.
+        var heartbeat = Runtime(Min(10), B101, startedAgo: TimeSpan.FromHours(3));
+        var restarted = Runtime(Min(9), B102, startedAgo: Min(10) + TimeSpan.FromSeconds(0.5));
+
+        Assert.Equal((NodeEvidenceState.VerifiedObservation, B102), (Evaluate(heartbeat, restarted).State, Evaluate(heartbeat, restarted).ReleaseId));
+    }
+
+    [Fact]
+    public void Within_the_start_time_resolution_the_same_process_or_one_running_beside_still_disagrees()
+    {
+        // The same process said b101 just after the reported start: no restart lies between, so this stays a conflict.
+        var same = Runtime(Min(10), B101, startedAgo: Min(10) + TimeSpan.FromSeconds(0.5));
+        var newer = Runtime(Min(9), B102, startedAgo: Min(10) + TimeSpan.FromSeconds(0.5));
+        Assert.Equal(NodeEvidenceState.Conflict, Evaluate(same, newer).State);
+
+        // An earlier started process observed 1.5 s after the new start runs beside it: a conflict, as before.
+        var beside = Runtime(Min(10) - TimeSpan.FromSeconds(1.5), B101, startedAgo: TimeSpan.FromHours(3));
+        var started = Runtime(Min(9), B102, startedAgo: Min(10));
+        Assert.Equal(NodeEvidenceState.Conflict, Evaluate(beside, started).State);
+    }
+
+    [Fact]
     public void Disagreement_outside_the_conflict_window_is_history_not_conflict()
     {
         var r = Evaluate(Runtime(TimeSpan.FromHours(3), B101, startedAgo: TimeSpan.FromHours(5)), Runtime(Min(10), B102, startedAgo: TimeSpan.FromHours(5)));

@@ -6,7 +6,7 @@ Status: zaimplementowane w PSCP-040, do akceptacji w PR. Spełnia:
 
 - **FR-071:** błąd integracji jest widoczny (wynik i przyczyna każdej synchronizacji, ostatni błąd przy przypisaniu, 502 z kodem przyczyny zamiast pustej listy). Wcześniejsze dane nie znikają: nieudana synchronizacja niczego nie importuje i niczego nie zmienia. Brak danych to niepewność: projekt jeszcze nie analizowany nie daje pustego raportu.
 - **docs/06 §5:** mapowanie projektu do release jest zatwierdzane, a brak znaleziska nigdy nie oznacza „fixed”. Znalezisko, którego Dependency-Track już nie zgłasza, dostaje w imporcie znalezisk (PSCP-014) status „nie zgłaszane od”, a o naprawie decydują dowody i ocena.
-- **T-INT-01:** rzeczywisty sync w labie. Prawdziwy Dependency-Track 4.14.1 z trzema buildami z labu dał wynik zgodny z [lab/EXPECTED.md](../lab/EXPECTED.md): GHSA-5crp-9r3c-p9vr w b101 i b103, nic w b102.
+- **T-INT-01:** rzeczywisty sync w labie. Prawdziwy Dependency-Track 4.14.1 z trzema buildami z labu dał wynik zgodny z [lab/EXPECTED.md](../lab/EXPECTED.md): GHSA-5crp-9r3c-p9vr w b101 i b103, nic w b102. Cały workflow z Dependency-Track w jednym przebiegu: PSCP-044, [docs/46](46_LAB_E2E.md).
 
 ## Jak działa
 

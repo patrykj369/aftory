@@ -33,7 +33,6 @@ Status: proponowany backlog v0.7. Zadania niżej są otwarte; ukończone przenie
 
 | ID | P | Zadanie | Zależności | AC / wymagania |
 |---|---|---|---|---|
-| PSCP-049 | P0 | Raporty cykliczne, snapshoty, harmonogram, eksport | 035,047,048 | FR-029; T-FLEET-03; zakres, czas, unknown, historia, izolacja |
 
 ## M5 — wydanie pilotażowe i walidacja
 

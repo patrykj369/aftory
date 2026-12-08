@@ -1,6 +1,6 @@
 # 45. Raporty cykliczne floty: harmonogram, migawki, historia, eksport (PSCP-049)
 
-[← Dashboard floty](44_FLEET_DASHBOARD.md) · [Ocena floty](43_FLEET_EVALUATION.md) · [Raport kampanii](36_CAMPAIGN_REPORTS.md) · [Model domeny §8](05_DOMAIN_MODEL.md) · [Testy](08_TEST_VALIDATION.md)
+[← Dashboard floty](44_FLEET_DASHBOARD.md) · [Ocena floty](43_FLEET_EVALUATION.md) · [Raport kampanii](36_CAMPAIGN_REPORTS.md) · [Model domeny §8](05_DOMAIN_MODEL.md) · [Testy](08_TEST_VALIDATION.md) · [E2E na labie →](46_LAB_E2E.md)
 
 Status: zaimplementowane w PSCP-049, do akceptacji w PR. Spełnia:
 

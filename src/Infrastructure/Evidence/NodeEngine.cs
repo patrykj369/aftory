@@ -92,7 +92,7 @@ public static class NodeEngine
             .Where(o => latest.ObservedAt - o.ObservedAt <= window && o.ObservedAt + validity > now)
             .Where(o => change is null || o.ObservedAt > change.ObservedAt)
             .Where(o => o.ReleaseId != latest.ReleaseId)
-            .Where(o => !(latest.ProcessStartedAt is { } started && started > o.ObservedAt))
+            .Where(o => !SeparatedByRestart(o, latest))
             .ToList();
         if (contradicting.Count > 0)
         {
@@ -136,4 +136,20 @@ public static class NodeEngine
         NodeEvidenceState.Missing => (OperationalState.Unknown, "no_runtime_observation"),
         _ => (OperationalState.Unknown, "release_not_recognised"),
     };
+
+    /// <summary>
+    /// How early a reported processStartedAt may be: on Linux the kernel's boot time has whole seconds (docs/39), so a
+    /// process can be reported up to one second before it really started.
+    /// </summary>
+    public static readonly TimeSpan ProcessStartResolution = TimeSpan.FromSeconds(1);
+
+    /// <summary>
+    /// The older observation came before the process of the newest one started: a restart lies between them. Within the
+    /// resolution of the start time this holds only for an observation of another, earlier started process, so a restart
+    /// right after a heartbeat (found by the lab E2E, PSCP-044) is a restart and not a 60-minute conflict, while two
+    /// processes running side by side still disagree.
+    /// </summary>
+    private static bool SeparatedByRestart(EngineObservation older, EngineObservation latest) =>
+        latest.ProcessStartedAt is { } started && (started > older.ObservedAt
+            || (older.ProcessStartedAt is { } before && before < started && started + ProcessStartResolution > older.ObservedAt));
 }

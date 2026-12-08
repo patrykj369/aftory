@@ -1,0 +1,215 @@
+{
+  "schemaVersion": 1,
+  "reportId": "01a2570e-d714-74b8-9e99-5a6a9db96f00",
+  "generatedAt": "2026-12-08T19:08:40.0847618+00:00",
+  "generatedBy": "01a2570d-2661-70a0-bd9a-094892f4c118",
+  "trigger": "manual",
+  "schedule": null,
+  "scope": {
+    "product": {
+      "id": "01a2570d-2d98-7192-8c1d-53f7373be28d",
+      "name": "Lab App"
+    },
+    "customer": null
+  },
+  "basis": {
+    "evaluatedAt": "2026-12-08T19:08:40.1723711+00:00",
+    "algorithm": "fleet-v1",
+    "evidencePolicyRevision": 1,
+    "lifecyclePolicies": [
+      {
+        "productId": "01a2570d-2d98-7192-8c1d-53f7373be28d",
+        "product": "Lab App",
+        "revision": null
+      }
+    ],
+    "truncated": false,
+    "maxInstallations": 5000
+  },
+  "statement": "This snapshot states what the runtime evidence and the release lifecycle policy showed at the evaluation time for the listed scope only. Update state and end of support are not vulnerability statements, and nothing here says that an installation is secure. Unknown, stale, conflicting and missing evidence is reported as such and never counted as current.",
+  "totals": {
+    "installations": 4,
+    "nodesInScope": 5,
+    "nodesFresh": 4,
+    "freshness": {
+      "fresh": 3,
+      "stale": 0,
+      "conflict": 0,
+      "unverified": 0,
+      "missing": 1
+    },
+    "consistency": {
+      "consistent": 3,
+      "rollout": 0,
+      "divergent": 0,
+      "incomplete": 1
+    },
+    "support": {
+      "supported": 0,
+      "eol": 0,
+      "unknown": 4
+    },
+    "update": {
+      "current": 0,
+      "allowed": 0,
+      "excepted": 0,
+      "update_due": 0,
+      "overdue": 0,
+      "unknown": 4
+    }
+  },
+  "uncertainty": {
+    "installationsWithoutCurrentEvidence": 1,
+    "nodesUnknown": 1,
+    "updateUnknown": 4,
+    "supportUnknown": 4,
+    "gapReasons": {
+      "node_missing": 1
+    }
+  },
+  "adoption": [
+    {
+      "product": "Lab App",
+      "channel": null,
+      "installations": 4,
+      "nodesInScope": 5,
+      "nodesKnown": 4,
+      "recommendedRelease": null,
+      "updateDeadline": null,
+      "lifecyclePolicyRevision": null,
+      "releases": [
+        {
+          "release": "lab-app-b102 (1.4.1)",
+          "nodes": 3,
+          "installations": 2,
+          "support": "unknown",
+          "supportUntil": null,
+          "recommended": false
+        },
+        {
+          "release": "lab-app-b101 (1.4.0)",
+          "nodes": 1,
+          "installations": 1,
+          "support": "unknown",
+          "supportUntil": null,
+          "recommended": false
+        }
+      ]
+    }
+  ],
+  "backlog": [],
+  "gaps": [
+    {
+      "installationId": "01a2570d-310b-7e4e-8518-620b3d906ed1",
+      "externalId": "lab-cust-d-prod",
+      "customer": "Customer D",
+      "product": "Lab App",
+      "channel": null,
+      "freshness": "missing",
+      "consistency": "incomplete",
+      "support": "unknown",
+      "update": "unknown",
+      "reasons": [
+        "node_missing",
+        "nodes_unknown"
+      ],
+      "nodesInScope": 1,
+      "nodesFresh": 0,
+      "validUntil": null,
+      "updateDeadline": null,
+      "supportUntil": null,
+      "recommendedRelease": null,
+      "lifecyclePolicyRevision": null
+    }
+  ],
+  "installations": [
+    {
+      "installationId": "01a2570d-30eb-7fd3-8309-127d4300a483",
+      "externalId": "lab-cust-a-prod",
+      "customer": "Customer A",
+      "product": "Lab App",
+      "channel": null,
+      "freshness": "fresh",
+      "consistency": "consistent",
+      "support": "unknown",
+      "update": "unknown",
+      "reasons": [
+        "all_nodes_fresh",
+        "single_release"
+      ],
+      "nodesInScope": 1,
+      "nodesFresh": 1,
+      "validUntil": "2026-12-09T19:08:39.53281+00:00",
+      "updateDeadline": null,
+      "supportUntil": null,
+      "recommendedRelease": null,
+      "lifecyclePolicyRevision": null
+    },
+    {
+      "installationId": "01a2570d-310b-7109-bb79-5cedf6b8b0f8",
+      "externalId": "lab-cust-b-prod",
+      "customer": "Customer B",
+      "product": "Lab App",
+      "channel": null,
+      "freshness": "fresh",
+      "consistency": "consistent",
+      "support": "unknown",
+      "update": "unknown",
+      "reasons": [
+        "all_nodes_fresh",
+        "single_release"
+      ],
+      "nodesInScope": 2,
+      "nodesFresh": 2,
+      "validUntil": "2026-12-09T19:08:30.423498+00:00",
+      "updateDeadline": null,
+      "supportUntil": null,
+      "recommendedRelease": null,
+      "lifecyclePolicyRevision": null
+    },
+    {
+      "installationId": "01a2570d-310b-7079-82a1-ba1c4264cbc0",
+      "externalId": "lab-cust-c-test",
+      "customer": "Customer C",
+      "product": "Lab App",
+      "channel": null,
+      "freshness": "fresh",
+      "consistency": "consistent",
+      "support": "unknown",
+      "update": "unknown",
+      "reasons": [
+        "all_nodes_fresh",
+        "single_release"
+      ],
+      "nodesInScope": 1,
+      "nodesFresh": 1,
+      "validUntil": "2026-12-09T19:08:18.576357+00:00",
+      "updateDeadline": null,
+      "supportUntil": null,
+      "recommendedRelease": null,
+      "lifecyclePolicyRevision": null
+    },
+    {
+      "installationId": "01a2570d-310b-7e4e-8518-620b3d906ed1",
+      "externalId": "lab-cust-d-prod",
+      "customer": "Customer D",
+      "product": "Lab App",
+      "channel": null,
+      "freshness": "missing",
+      "consistency": "incomplete",
+      "support": "unknown",
+      "update": "unknown",
+      "reasons": [
+        "node_missing",
+        "nodes_unknown"
+      ],
+      "nodesInScope": 1,
+      "nodesFresh": 0,
+      "validUntil": null,
+      "updateDeadline": null,
+      "supportUntil": null,
+      "recommendedRelease": null,
+      "lifecyclePolicyRevision": null
+    }
+  ]
+}
