@@ -8,7 +8,7 @@ import type { MessageKey } from '../i18n/messages';
 
 export type FleetClient = Pick<typeof fleetApi, 'getInstallationFleet'>;
 
-const freshnessTag: Record<Freshness, string> = {
+export const freshnessTag: Record<Freshness, string> = {
   fresh: 'tag tag--flush tag--strong',
   stale: 'tag tag--flush tag--review',
   conflict: 'tag tag--flush tag--alert',
@@ -16,7 +16,7 @@ const freshnessTag: Record<Freshness, string> = {
   missing: 'tag tag--flush',
 };
 
-const consistencyTag: Record<Consistency, string> = {
+export const consistencyTag: Record<Consistency, string> = {
   consistent: 'tag tag--flush tag--strong',
   rollout: 'tag tag--flush tag--review',
   divergent: 'tag tag--flush tag--alert',

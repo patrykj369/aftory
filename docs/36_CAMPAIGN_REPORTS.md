@@ -51,7 +51,7 @@ Przed wydaniem pliku serwer jeszcze raz liczy skrót. Jeśli bajty w bazie nie z
 
 Wszystko jest liczone przy odczycie. Zamknięte kampanie, których zamknięcie nadal obowiązuje, są tylko policzone.
 
-Stan aktualności wydań, EOL i rozbieżności węzłów z docs/04 przychodzi z przeglądem floty (PSCP-048).
+Stan aktualności wydań, EOL i rozbieżności węzłów z docs/04 przychodzi z przeglądem floty (PSCP-048, [docs/44](44_FLEET_DASHBOARD.md)).
 
 ## Uprawnienia
 

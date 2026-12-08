@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { Membership } from '../api/identity';
 import { decidedStates, undecidedStates } from '../api/impact';
 import type { InstallationState } from '../api/installedBase';
+import { getFleet, type Fleet as FleetData } from '../api/fleet';
 import { getOverview, type Overview as OverviewData } from '../api/reports';
 import { fetchSystemInfo, type SystemInfo } from '../api/system';
 import { AfiFigure } from '../components/Brand';
@@ -28,10 +29,12 @@ export function Overview({
   tenant = null,
   loadInfo = fetchSystemInfo,
   loadOverview = getOverview,
+  loadFleet = getFleet,
 }: {
   tenant?: Membership | null;
   loadInfo?: typeof fetchSystemInfo;
   loadOverview?: typeof getOverview;
+  loadFleet?: typeof getFleet;
 }) {
   const { t, formatDateTime } = useI18n();
   const [state, setState] = useState<ApiState>({ kind: 'checking' });
@@ -57,6 +60,14 @@ export function Overview({
     );
     return () => controller.abort();
   }, [loadOverview, tenant, attempt]);
+
+  const [fleet, setFleet] = useState<FleetData | null>(null);
+  useEffect(() => {
+    if (!tenant) return;
+    const controller = new AbortController();
+    loadFleet(tenant.tenantId, { limit: 1 }, controller.signal).then(setFleet, () => undefined);
+    return () => controller.abort();
+  }, [loadFleet, tenant, attempt]);
 
   const retry = useCallback(() => {
     setState({ kind: 'checking' });
@@ -120,6 +131,35 @@ export function Overview({
             {data.closedCampaigns > 0 && ` ${t('overview.closedHidden').replace('{count}', String(data.closedCampaigns))}`}
             {data.truncated && ` ${t('overview.truncated')}`}
           </p>
+        </section>
+      )}
+
+      {fleet && fleet.installations > 0 && (
+        <section className="panel" aria-labelledby="overview-fleet">
+          <div className="panel-head">
+            <h2 id="overview-fleet">{t('overview.fleet')}</h2>
+            <Link href="/fleet">{t('overview.fleetOpen')}</Link>
+          </div>
+          <p className="hint">{t('overview.fleetLead')}</p>
+          <dl className="facts overview-facts">
+            {(
+              [
+                ['overview.fleetInstallations', fleet.installations, '/fleet'],
+                ['overview.fleetOverdue', fleet.updateState.overdue, '/fleet?update=overdue'],
+                ['overview.fleetEol', fleet.supportState.eol, '/fleet?support=eol'],
+                ['overview.fleetUnknown', fleet.updateState.unknown, '/fleet?update=unknown'],
+                ['overview.fleetDivergent', fleet.consistency.divergent, '/fleet?consistency=divergent'],
+                ['overview.fleetNotFresh', fleet.installations - fleet.freshness.fresh, '/fleet'],
+              ] as [MessageKey, number, string][]
+            ).map(([key, count, href]) => (
+              <div key={key}>
+                <dt>{t(key)}</dt>
+                <dd className="overview-count">
+                  <Link href={href}>{count}</Link>
+                </dd>
+              </div>
+            ))}
+          </dl>
         </section>
       )}
 

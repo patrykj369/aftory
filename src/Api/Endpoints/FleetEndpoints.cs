@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
+using System.Globalization;
 using Aftory.Api.Auth;
 using Aftory.Api.Http;
 using Aftory.Domain.Identity;
 using Aftory.Domain.InstalledBase;
+using Aftory.Domain.Products;
 using Aftory.Infrastructure.Evidence;
 using Aftory.Infrastructure.Persistence;
 using Aftory.Infrastructure.Persistence.Configurations;
@@ -34,10 +36,18 @@ internal static class FleetEndpoints
 
     public sealed record FleetRowDto(Guid InstallationId, string InstallationExternalId, NamedRef Customer, NamedRef Product, string? Channel,
         string Freshness, string Consistency, string SupportState, string UpdateState, IReadOnlyList<string> Reasons, int NodesInScope, int NodesFresh,
-        DateTimeOffset? ValidUntil, int? LifecyclePolicyRevision);
+        DateTimeOffset? ValidUntil, int? LifecyclePolicyRevision, DateTimeOffset? UpdateDeadline, DateTimeOffset? SupportUntil,
+        ReleaseRefDto? RecommendedRelease);
 
-    public sealed record FleetDto(int Installations, bool Truncated, IReadOnlyDictionary<string, int> Freshness, IReadOnlyDictionary<string, int> Consistency,
-        IReadOnlyDictionary<string, int> SupportState, IReadOnlyDictionary<string, int> UpdateState, IReadOnlyList<FleetRowDto> Items, string Algorithm,
+    public sealed record AdoptionReleaseDto(ReleaseRefDto Release, int Nodes, int Installations, string SupportState, DateTimeOffset? SupportUntil,
+        bool Recommended);
+
+    public sealed record AdoptionDto(NamedRef Product, string? Channel, int Installations, int NodesInScope, int NodesKnown,
+        ReleaseRefDto? RecommendedRelease, DateTimeOffset? UpdateDeadline, int? LifecyclePolicyRevision, IReadOnlyList<AdoptionReleaseDto> Releases);
+
+    public sealed record FleetDto(int Installations, bool Truncated, int NodesInScope, int NodesFresh, IReadOnlyDictionary<string, int> Freshness,
+        IReadOnlyDictionary<string, int> Consistency, IReadOnlyDictionary<string, int> SupportState, IReadOnlyDictionary<string, int> UpdateState,
+        IReadOnlyList<AdoptionDto> Adoption, int Matching, IReadOnlyList<FleetRowDto> Items, string? NextCursor, string Algorithm,
         int EvidencePolicyRevision, DateTimeOffset EvaluatedAt);
 
     public static IEndpointRouteBuilder MapFleetEndpoints(this IEndpointRouteBuilder app)
@@ -72,30 +82,80 @@ internal static class FleetEndpoints
             })
             .WithName("GetInstallationFleet").WithTags("Fleet").RequireTenant(Roles.All);
 
-        app.MapGet("/api/v1/fleet", async (Guid? productId, Guid? customerId, FleetEvaluator fleet, AftoryDbContext db, CancellationToken ct) =>
+        app.MapGet("/api/v1/fleet", async (Guid? productId, Guid? customerId, string? freshness, string? consistency, string? support, string? update,
+                bool? backlog, string? cursor, int? limit, FleetEvaluator fleet, AftoryDbContext db, CancellationToken ct) =>
             {
+                var bad = Invalid<Freshness>(freshness) ?? Invalid<Consistency>(consistency) ?? Invalid<SupportState>(support)
+                    ?? Invalid<UpdateState>(update);
+                if (bad is not null)
+                {
+                    return Problems.BadRequest($"Unknown state '{bad}'.");
+                }
+
+                var take = limit ?? 50;
+                if (take is < 1 or > 200)
+                {
+                    return Problems.BadRequest("limit must be between 1 and 200.");
+                }
+
+                var offset = 0;
+                if (cursor is not null && (Cursor.Decode(cursor, 1) is not [var o] || !int.TryParse(o, out offset) || offset < 0))
+                {
+                    return Problems.BadRequest("Invalid cursor.");
+                }
+
                 var summary = await fleet.SummaryAsync(new FleetFilter(productId, customerId), ct);
-                var ids = summary.Items.Select(i => i.InstallationId).ToList();
+
+                // Totals always cover the whole scope; the state filters only narrow the list (docs/04: a gap never hides in a filter).
+                var matching = summary.Items.Where(i =>
+                    (freshness is null || W(i.Result.Freshness) == freshness) && (consistency is null || W(i.Result.Consistency) == consistency)
+                    && (support is null || W(i.Result.Support) == support) && (update is null || W(i.Result.Update) == update)
+                    && (backlog is not true || FleetRollup.InBacklog(i.Result))).ToList();
+                if (backlog is true)
+                {
+                    matching = [.. matching.OrderBy(i => FleetRollup.Urgency(i.Result))];
+                }
+
+                var page = matching.Skip(offset).Take(take).ToList();
+                var ids = page.Select(i => i.InstallationId).ToList();
                 var names = await db.Installations.AsNoTracking().Where(i => ids.Contains(i.Id))
-                    .Join(db.Customers, i => i.CustomerId, c => c.Id, (i, c) => new { i.Id, i.ExternalId, i.CustomerId, CustomerName = c.Name, i.ProductId })
-                    .Join(db.Products, x => x.ProductId, p => p.Id, (x, p) => new { x.Id, x.ExternalId, x.CustomerId, x.CustomerName, x.ProductId, ProductName = p.Name })
+                    .Join(db.Customers, i => i.CustomerId, c => c.Id, (i, c) => new { i.Id, i.ExternalId, i.CustomerId, CustomerName = c.Name })
                     .ToDictionaryAsync(x => x.Id, ct);
-                return TypedResults.Ok(new FleetDto(summary.Installations, summary.Truncated, summary.Freshness, summary.Consistency, summary.Support,
-                    summary.Update,
-                    [.. summary.Items.Select(i =>
+                var productIds = page.Select(i => i.ProductId).Concat(summary.Adoption.Select(a => a.ProductId)).Distinct().ToList();
+                var products = await db.Products.AsNoTracking().Where(p => productIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id, p => p.Name, ct);
+                var releaseIds = summary.Adoption.SelectMany(a => a.Releases.Select(r => (Guid?)r.ReleaseId).Append(a.RecommendedReleaseId))
+                    .Concat(page.Select(i => FleetRollup.RecommendedRelease(i.Result))).OfType<Guid>().Distinct().ToList();
+                var releases = await db.Releases.AsNoTracking().Where(x => releaseIds.Contains(x.Id))
+                    .ToDictionaryAsync(x => x.Id, x => new ReleaseRefDto(x.Id, x.ExternalId, x.VersionLabel), ct);
+                ReleaseRefDto? Ref(Guid? id) => id is { } v ? releases.GetValueOrDefault(v) : null;
+
+                return TypedResults.Ok(new FleetDto(summary.Installations, summary.Truncated, summary.NodesInScope, summary.NodesFresh, summary.Freshness,
+                    summary.Consistency, summary.Support, summary.Update,
+                    [.. summary.Adoption.Select(a => new AdoptionDto(new NamedRef(a.ProductId, products.GetValueOrDefault(a.ProductId, "")), a.Channel,
+                            a.Installations, a.NodesInScope, a.NodesKnown, Ref(a.RecommendedReleaseId), a.UpdateDeadline, a.LifecyclePolicyRevision,
+                            [.. a.Releases.Select(r => new AdoptionReleaseDto(releases[r.ReleaseId], r.Nodes, r.Installations, W(r.Support), r.SupportUntil,
+                                r.Recommended))]))
+                        .OrderBy(a => a.Product.Name, StringComparer.Ordinal).ThenBy(a => a.Channel, StringComparer.Ordinal)],
+                    matching.Count,
+                    [.. page.Select(i =>
                     {
                         var n = names[i.InstallationId];
                         var r = i.Result;
-                        return new FleetRowDto(i.InstallationId, n.ExternalId, new NamedRef(n.CustomerId, n.CustomerName), new NamedRef(n.ProductId, n.ProductName),
-                            i.Channel, W(r.Freshness), W(r.Consistency), W(r.Support), W(r.Update), r.Reasons, r.NodesInScope, r.NodesFresh, r.ValidUntil,
-                            i.LifecyclePolicyRevision);
+                        return new FleetRowDto(i.InstallationId, n.ExternalId, new NamedRef(n.CustomerId, n.CustomerName),
+                            new NamedRef(i.ProductId, products.GetValueOrDefault(i.ProductId, "")), i.Channel, W(r.Freshness), W(r.Consistency),
+                            W(r.Support), W(r.Update), r.Reasons, r.NodesInScope, r.NodesFresh, r.ValidUntil, i.LifecyclePolicyRevision,
+                            FleetRollup.UpdateDeadline(r), FleetRollup.SupportUntil(r), Ref(FleetRollup.RecommendedRelease(r)));
                     })],
+                    offset + take < matching.Count ? Cursor.Encode((offset + take).ToString(CultureInfo.InvariantCulture)) : null,
                     FleetRules.Algorithm, summary.EvidencePolicyRevision, summary.EvaluatedAt));
             })
             .WithName("GetFleet").WithTags("Fleet").RequireTenant(Roles.All);
 
         return app;
     }
+
+    private static string? Invalid<T>(string? value) where T : struct, Enum =>
+        value is null || Enum.GetValues<T>().Any(v => W(v) == value) ? null : value;
 
     private static string W<T>(T value) where T : struct, Enum => SnakeEnumPublic.ToWire(value);
 }

@@ -33,13 +33,13 @@ const defaultClient: LifecycleClient = { ...lifecycleApi, listInstallations: bas
 /** Saving a revision approves it, so only the roles that approve policies may edit (docs/42). */
 export const canApprovePolicy = (tenant: Membership) => hasAnyRole(tenant, 'administrator', 'security-manager');
 
-const supportTag: Record<SupportState, string> = {
+export const supportTag: Record<SupportState, string> = {
   supported: 'tag tag--flush tag--strong',
   eol: 'tag tag--flush tag--alert',
   unknown: 'tag tag--flush',
 };
 
-const updateTag: Record<UpdateState, string> = {
+export const updateTag: Record<UpdateState, string> = {
   current: 'tag tag--flush tag--strong',
   allowed: 'tag tag--flush tag--strong',
   excepted: 'tag tag--flush tag--review',

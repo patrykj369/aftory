@@ -62,3 +62,78 @@ export interface InstallationFleet {
 
 export const getInstallationFleet = (tenantId: string, installationId: string, signal?: AbortSignal) =>
   api<InstallationFleet>(`/installations/${encodeURIComponent(installationId)}/fleet`, { tenantId, signal });
+
+/** Scope and list filters of the fleet dashboard (PSCP-048, docs/44). Totals always cover the whole scope. */
+export interface FleetQuery {
+  productId?: string;
+  customerId?: string;
+  freshness?: Freshness;
+  consistency?: Consistency;
+  support?: SupportState;
+  update?: UpdateState;
+  backlog?: boolean;
+  limit?: number;
+  cursor?: string | null;
+}
+
+export interface FleetRow {
+  installationId: string;
+  installationExternalId: string;
+  customer: { id: string; name: string };
+  product: { id: string; name: string };
+  channel: string | null;
+  freshness: Freshness;
+  consistency: Consistency;
+  supportState: SupportState;
+  updateState: UpdateState;
+  reasons: FleetReason[];
+  nodesInScope: number;
+  nodesFresh: number;
+  validUntil: string | null;
+  lifecyclePolicyRevision: number | null;
+  updateDeadline: string | null;
+  supportUntil: string | null;
+  recommendedRelease: FleetReleaseRef | null;
+}
+
+export interface AdoptionGroup {
+  product: { id: string; name: string };
+  channel: string | null;
+  installations: number;
+  nodesInScope: number;
+  nodesKnown: number;
+  recommendedRelease: FleetReleaseRef | null;
+  updateDeadline: string | null;
+  lifecyclePolicyRevision: number | null;
+  releases: { release: FleetReleaseRef; nodes: number; installations: number; supportState: SupportState; supportUntil: string | null; recommended: boolean }[];
+}
+
+export interface Fleet {
+  installations: number;
+  truncated: boolean;
+  nodesInScope: number;
+  nodesFresh: number;
+  freshness: Record<Freshness, number>;
+  consistency: Record<Consistency, number>;
+  supportState: Record<SupportState, number>;
+  updateState: Record<UpdateState, number>;
+  adoption: AdoptionGroup[];
+  matching: number;
+  items: FleetRow[];
+  nextCursor: string | null;
+  algorithm: string;
+  evidencePolicyRevision: number;
+  evaluatedAt: string;
+}
+
+export const freshnessStates: Freshness[] = ['fresh', 'stale', 'conflict', 'unverified', 'missing'];
+export const consistencyStates: Consistency[] = ['consistent', 'rollout', 'divergent', 'incomplete'];
+export const supportStates: SupportState[] = ['supported', 'eol', 'unknown'];
+export const updateStates: UpdateState[] = ['current', 'allowed', 'excepted', 'update_due', 'overdue', 'unknown'];
+
+export const getFleet = (tenantId: string, q: FleetQuery, signal?: AbortSignal) => {
+  const params = new URLSearchParams();
+  for (const [k, v] of Object.entries(q)) if (v !== undefined && v !== null && v !== false) params.set(k, String(v));
+  const s = params.toString();
+  return api<Fleet>(`/fleet${s ? `?${s}` : ''}`, { tenantId, signal });
+};

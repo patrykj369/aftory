@@ -25,8 +25,8 @@ public sealed record FleetFilter(Guid? ProductId, Guid? CustomerId);
 
 /// <summary>Totals over the installations in scope; every count has the same denominator, so a gap is never a percentage of less.</summary>
 public sealed record FleetSummary(int Installations, bool Truncated, IReadOnlyDictionary<string, int> Freshness, IReadOnlyDictionary<string, int> Consistency,
-    IReadOnlyDictionary<string, int> Support, IReadOnlyDictionary<string, int> Update, IReadOnlyList<InstallationFleet> Items, int EvidencePolicyRevision,
-    DateTimeOffset EvaluatedAt);
+    IReadOnlyDictionary<string, int> Support, IReadOnlyDictionary<string, int> Update, int NodesInScope, int NodesFresh,
+    IReadOnlyList<AdoptionGroup> Adoption, IReadOnlyList<InstallationFleet> Items, int EvidencePolicyRevision, DateTimeOffset EvaluatedAt);
 
 /// <summary>
 /// Continuous fleet evaluation (FR-026/028, PSCP-047, docs/43). Reads compute everything again at read time, so an expired
@@ -35,7 +35,8 @@ public sealed record FleetSummary(int Installations, bool Truncated, IReadOnlyDi
 /// </summary>
 public sealed class FleetEvaluator(AftoryDbContext db, NodeEvaluator nodes, EvidencePolicies evidencePolicies, Outbox outbox, IClock clock)
 {
-    internal const int MaxInstallations = 500;
+    /// <summary>Installations evaluated for one fleet read; beyond it the summary says it is truncated (PSCP-051 measures).</summary>
+    public const int MaxInstallations = 5000;
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     public async Task<Dictionary<Guid, InstallationFleet>> CurrentAsync(IReadOnlyCollection<Guid> installationIds, CancellationToken ct)
@@ -72,7 +73,9 @@ public sealed class FleetEvaluator(AftoryDbContext db, NodeEvaluator nodes, Evid
             }
 
             var fleet = FleetRules.Evaluate(inputs, policy, installation.Channel, installation.Id, now);
-            result[installation.Id] = new(installation.Id, installation.ProductId, installation.CustomerId, installation.Channel, fleet, evidenceRevision,
+            // The channel the policy applies: the installation's own, or the policy's default one.
+            var channel = installation.Channel ?? policy?.Channels.FirstOrDefault(c => c.IsDefault)?.Name;
+            result[installation.Id] = new(installation.Id, installation.ProductId, installation.CustomerId, channel, fleet, evidenceRevision,
                 policy?.Revision, now);
         }
 
@@ -201,7 +204,10 @@ public sealed class FleetEvaluator(AftoryDbContext db, NodeEvaluator nodes, Evid
             Enum.GetValues<T>().ToDictionary(SnakeEnumPublic.ToWire, v => values.Count(x => x.Equals(v)));
         var evidenceRevision = items.Count > 0 ? items[0].EvidencePolicyRevision : (await evidencePolicies.CurrentAsync(ct)).Revision;
         return new(items.Count, total > items.Count, Count(items.Select(i => i.Result.Freshness)), Count(items.Select(i => i.Result.Consistency)),
-            Count(items.Select(i => i.Result.Support)), Count(items.Select(i => i.Result.Update)), items, evidenceRevision, clock.UtcNow);
+            Count(items.Select(i => i.Result.Support)), Count(items.Select(i => i.Result.Update)), items.Sum(i => i.Result.NodesInScope),
+            items.Sum(i => i.Result.NodesFresh),
+            FleetRollup.Adoption(items.Select(i => new FleetRollupInput(i.InstallationId, i.ProductId, i.Channel, i.LifecyclePolicyRevision, i.Result))),
+            items, evidenceRevision, clock.UtcNow);
     }
 
     private static string ReleasesJson(IReadOnlyDictionary<Guid, int> releases) =>

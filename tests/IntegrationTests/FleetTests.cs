@@ -39,6 +39,15 @@ public class FleetTests(PostgresApiFactory factory) : IClassFixture<PostgresApiF
     private sealed record Fleet(int Installations, bool Truncated, Dictionary<string, int> Freshness, Dictionary<string, int> Consistency, Row[] Items,
         DateTimeOffset EvaluatedAt);
 
+    private sealed record Named(Guid Id, string Name);
+    private sealed record DashRow(Guid InstallationId, string InstallationExternalId, Named Customer, Named Product, string? Channel, string UpdateState,
+        string SupportState, DateTimeOffset? UpdateDeadline, ReleaseRef? RecommendedRelease);
+    private sealed record AdoptionRelease(ReleaseRef Release, int Nodes, int Installations, string SupportState, bool Recommended);
+    private sealed record Adoption(Named Product, string? Channel, int Installations, int NodesInScope, int NodesKnown, ReleaseRef? RecommendedRelease,
+        DateTimeOffset? UpdateDeadline, AdoptionRelease[] Releases);
+    private sealed record Dashboard(int Installations, int NodesInScope, int NodesFresh, Dictionary<string, int> UpdateState,
+        Dictionary<string, int> SupportState, Adoption[] Adoption, int Matching, DashRow[] Items, string? NextCursor);
+
     private sealed record Lab(Guid Tenant, HttpClient Admin, Guid Product, Guid B101, Guid B102, Guid Installation, HttpClient Collector);
 
     public Task InitializeAsync() => factory.EnsureMigratedAsync();
@@ -260,6 +269,63 @@ public class FleetTests(PostgresApiFactory factory) : IClassFixture<PostgresApiF
         var other = await factory.SessionAsync(otherAdmin);
         Assert.Equal(0, (await Expect<Fleet>(await other.GetAsync(U("/api/v1/fleet")))).Installations);
         Assert.Equal(HttpStatusCode.NotFound, (await other.GetAsync(U($"/api/v1/installations/{lab.Installation}/fleet"))).StatusCode);
+    }
+
+    [Fact]
+    public async Task The_dashboard_shows_adoption_and_backlog_over_the_whole_scope_and_filters_only_the_list()
+    {
+        var lab = await LabAsync();
+        var deadline = new DateTimeOffset(DateTimeOffset.UtcNow.Date.AddDays(10), TimeSpan.Zero);
+        await Expect<JsonObject>(await PolicyAsync(lab, deadline, "0"));
+        await SendAsync(lab, "a1", "a1", "d-1", TimeSpan.FromMinutes(5));
+        await SendAsync(lab, "b2", "a2", "d-2", TimeSpan.FromMinutes(5));
+        var customer = await Expect<Created>(await lab.Admin.PostAsJsonAsync(U("/api/v1/customers"), new { externalId = "cust-b", name = "Customer B" }),
+            HttpStatusCode.Created);
+        var empty = await Expect<Created>(await lab.Admin.PostAsJsonAsync(U("/api/v1/installations"),
+            new { externalId = "lab-cust-b-prod", customerId = customer.Id, productId = lab.Product, environment = "production" }), HttpStatusCode.Created);
+        await Expect<Created>(await lab.Admin.PostAsJsonAsync(U($"/api/v1/installations/{empty.Id}/nodes"), new { externalId = "b1", nodeType = "server" }),
+            HttpStatusCode.Created);
+        await DrainAsync();
+
+        var all = await Expect<Dashboard>(await lab.Admin.GetAsync(U("/api/v1/fleet")));
+        Assert.Equal((2, 3, 2, 2), (all.Installations, all.NodesInScope, all.NodesFresh, all.Matching));
+        Assert.Equal((1, 1), (all.UpdateState["update_due"], all.UpdateState["unknown"]));
+
+        // Adoption: one group for the default channel, with the unobserved node kept in the denominator.
+        var adoption = Assert.Single(all.Adoption);
+        Assert.Equal(("Lab App", "stable", 2, 3, 2), (adoption.Product.Name, adoption.Channel, adoption.Installations, adoption.NodesInScope, adoption.NodesKnown));
+        Assert.Equal(("lab-app-b102", deadline), (adoption.RecommendedRelease?.ReleaseExternalId, adoption.UpdateDeadline));
+        Assert.Equal([("lab-app-b101", 1, false), ("lab-app-b102", 1, true)],
+            adoption.Releases.Select(r => (r.Release.ReleaseExternalId, r.Nodes, r.Recommended)).OrderBy(r => r.Item1));
+
+        // Backlog: the installation that still has to move, with its deadline and target; the unknown one is a gap, not backlog.
+        var backlog = await Expect<Dashboard>(await lab.Admin.GetAsync(U("/api/v1/fleet?backlog=true")));
+        var row = Assert.Single(backlog.Items);
+        Assert.Equal((lab.Installation, "update_due", deadline, "lab-app-b102"), (row.InstallationId, row.UpdateState, row.UpdateDeadline,
+            row.RecommendedRelease?.ReleaseExternalId));
+        Assert.Equal(("Customer A", "Lab App", "stable"), (row.Customer.Name, row.Product.Name, row.Channel));
+        Assert.Equal(2, backlog.Installations);
+
+        // A state filter narrows the list only; the totals keep the whole scope.
+        var unknown = await Expect<Dashboard>(await lab.Admin.GetAsync(U("/api/v1/fleet?update=unknown")));
+        Assert.Equal(("lab-cust-b-prod", 1, 2), (Assert.Single(unknown.Items).InstallationExternalId, unknown.Matching, unknown.Installations));
+
+        // Paging walks every installation once.
+        var first = await Expect<Dashboard>(await lab.Admin.GetAsync(U("/api/v1/fleet?limit=1")));
+        Assert.NotNull(first.NextCursor);
+        var second = await Expect<Dashboard>(await lab.Admin.GetAsync(U($"/api/v1/fleet?limit=1&cursor={first.NextCursor}")));
+        Assert.Null(second.NextCursor);
+        Assert.NotEqual(first.Items.Single().InstallationId, second.Items.Single().InstallationId);
+
+        // Bad input is refused, and nothing in the answer is about vulnerabilities.
+        foreach (var bad in new[] { "update=bogus", "freshness=ok", "limit=0", "limit=201", "cursor=xyz" })
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, (await lab.Admin.GetAsync(U($"/api/v1/fleet?{bad}"))).StatusCode);
+        }
+
+        var raw = await lab.Admin.GetStringAsync(U("/api/v1/fleet"));
+        Assert.DoesNotContain("vulnerab", raw, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("finding", raw, StringComparison.OrdinalIgnoreCase);
     }
 
     [Theory]
