@@ -19,3 +19,4 @@ infra/compose/.env
 # Node
 node_modules/
 dist/
+dist/

@@ -9,7 +9,9 @@
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
-compose=(docker compose -f "$root/infra/compose/compose.yaml")
+# The development stack by default; the self-hosted distribution (deploy/aftoryctl) points these at its own files.
+compose=(docker compose -f "${AFTORY_COMPOSE_FILE:-$root/infra/compose/compose.yaml}")
+if [ -n "${AFTORY_ENV_FILE:-}" ]; then compose+=(--env-file "$AFTORY_ENV_FILE"); fi
 target="${1:-$root/backups}"
 stamp="$(date -u +%Y%m%dT%H%M%SZ)"
 dir="$target/aftory-$stamp"

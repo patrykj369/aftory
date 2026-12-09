@@ -3,13 +3,18 @@
 # Restore of an Aftory Compose stack from scripts/backup.sh (NFR-07, T-NFR-02, PSCP-051, docs/48).
 # Replaces the database and the raw-data volume with the backup, then runs "Aftory.Api verify" and compares
 # its counts with the ones recorded at backup time.
-# Usage: scripts/restore.sh <backup-dir> --yes     (--yes: the current data is replaced; there is no undo)
+# Usage: scripts/restore.sh <backup-dir> --yes [--no-start]   (--yes: the current data is replaced; there is no undo)
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
-compose=(docker compose -f "$root/infra/compose/compose.yaml")
-dir="${1:?Usage: scripts/restore.sh <backup-dir> --yes}"
+# The development stack by default; the self-hosted distribution (deploy/aftoryctl) points these at its own files.
+compose=(docker compose -f "${AFTORY_COMPOSE_FILE:-$root/infra/compose/compose.yaml}")
+if [ -n "${AFTORY_ENV_FILE:-}" ]; then compose+=(--env-file "$AFTORY_ENV_FILE"); fi
+dir="${1:?Usage: scripts/restore.sh <backup-dir> --yes [--no-start]}"
 [ "${2:-}" = "--yes" ] || { echo "This replaces the current database and documents. Run again with --yes." >&2; exit 2; }
+# --no-start: leave api, worker and web stopped (aftoryctl rollback starts the previous version itself).
+start=1
+[ "${3:-}" = "--no-start" ] && start=0
 dir="$(cd "$dir" && pwd)"
 
 started=$(date +%s)
@@ -39,6 +44,11 @@ echo "==> raw documents"
 api="$("${compose[@]}" ps -aq api)"
 docker run --rm --volumes-from "$api" -v "$dir:/backup:ro" postgres:17-alpine \
   sh -c 'find /data -mindepth 1 -delete && tar -C /data -xpf /backup/raw-data.tar'
+
+if [ "$start" = 0 ]; then
+  echo "Data restored from $dir in $(( $(date +%s) - started )) s; services left stopped."
+  exit 0
+fi
 
 echo "==> start and verify"
 "${compose[@]}" start api worker web

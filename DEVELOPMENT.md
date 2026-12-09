@@ -73,6 +73,17 @@ scripts/scale.sh                             # test skali pilota (ponad godzinę
 
 Alarmy, progi, retencja i wyniki pomiarów: [docs/48](docs/48_OPERATIONS_RUNBOOK.md). Ustawienia workera: `Worker:IdlePollSeconds` (2), `Worker:RetentionHours` (24), sekcje `Operations` i `Retention`.
 
+## Wydanie i instalacja self-hosted
+
+`infra/compose` to stos deweloperski (budowanie ze źródeł, Keycloak, port bazy na 127.0.0.1). Dystrybucja dla klientów to `deploy/` (obrazy z paczki, TLS, tryb Production, `aftoryctl`), opisana w [docs/49](docs/49_SELF_HOSTED.md).
+
+```bash
+scripts/release.sh 0.1.0     # dist/aftory-0.1.0.tar.gz: obrazy, compose, aftoryctl, dokumentacja, SBOM, sumy; nic nie publikuje
+scripts/host-test.sh         # T-HOST-01: instalacja, kopia/odtworzenie, aktualizacja z cofnięciem, awarie (około 10 min)
+```
+
+Za proxy z inspekcją TLS budowanie obrazów potrzebuje jego CA: `AFTORY_BUILD_CA_FILE=<plik PEM>` (sekret BuildKit, nie trafia do obrazu).
+
 ## Kontrola jakości przed PR
 
 ```powershell
@@ -119,8 +130,9 @@ tests/
   MeasureTarget/   prawdziwy proces .NET mierzony w testach aftory-measure (nie jest dostarczany)
 infra/
   compose/         compose.yaml, .env.example, realm Keycloak (profil oidc)
-  docker/          Dockerfile API/worker, frontend, konfiguracja nginx
-scripts/           check.ps1, check.sh, license-report.mjs
+  docker/          Dockerfile API/worker i frontendu
+deploy/            dystrybucja self-hosted: compose.yaml, .env.example, nginx (http/https), aftoryctl (docs/49)
+scripts/           check, release, host-test, scale, backup/restore, license-report.mjs
 ```
 
 Moduły domenowe (`Modules/Identity`, `ProductRegistry` i kolejne z docs/06 §2) powstają razem z zadaniami, które je wprowadzają.

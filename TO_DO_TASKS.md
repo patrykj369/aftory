@@ -37,7 +37,6 @@ Status: proponowany backlog v0.7. Zadania niżej są otwarte; ukończone przenie
 
 | ID | P | Zadanie | Zależności | AC / wymagania |
 |---|---|---|---|---|
-| PSCP-051 | P0 | Testy skali, monitoring, retencja, backup/restore | 044 | T-NFR-01–03; rzeczywiste pomiary i runbook |
 | PSCP-052 | P0 | Zamknięte środowisko pilota, instrukcje i onboarding | 050,051,001,056,059,065 | Bramka techniczna G3; zgody, procedury danych, demo i test smoke; ręczna weryfikacja uprawnienia licencyjnego dla pilota biznesowego |
 | PSCP-053 | P0 | Wywiady problemowe i rekrutacja (R&D, równolegle) | 001 | Zapis wyników G1/G2, bez fikcyjnych kontaktów, decyzja GO/PIVOT/STOP |
 | PSCP-054 | P0 | Porównanie konkurencji i benchmark na tym samym scenariuszu | 002,053 (porównanie można rozpocząć wcześniej); 044 dla PSCP | Wyniki G4, dowody wersji konkurenta i czas/rygor pomiaru |

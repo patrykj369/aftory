@@ -1,0 +1,119 @@
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Aftory self-hosted distribution (PSCP-056, docs/49). Images come from a release bundle (aftoryctl load) or a
+# registry you trust; nothing here builds from source and nothing calls out to a vendor service.
+# Operate with deploy/aftoryctl, which runs "docker compose" with this file and the .env next to it.
+name: aftory
+
+x-dotnet-env: &dotnet-env
+  ConnectionStrings__Aftory: Host=db;Port=5432;Database=${POSTGRES_DB:-aftory};Username=${POSTGRES_USER:-aftory};Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+  DOTNET_ENVIRONMENT: Production
+  ASPNETCORE_ENVIRONMENT: Production
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "20m", max-file: "5" }
+
+x-hardening: &hardening
+  read_only: true
+  tmpfs: [/tmp]
+  security_opt: [no-new-privileges:true]
+  cap_drop: [ALL]
+  logging: *logging
+  restart: unless-stopped
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-aftory}
+      POSTGRES_USER: ${POSTGRES_USER:-aftory}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    # No published port: only api, worker and migrate reach the database, over the Compose network.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    shm_size: 256m
+    security_opt: [no-new-privileges:true]
+    logging: *logging
+    restart: unless-stopped
+
+  migrate:
+    image: ${AFTORY_IMAGE_PREFIX:-aftory}/api:${AFTORY_VERSION:?Set AFTORY_VERSION in .env}
+    command: ["migrate"]
+    environment: *dotnet-env
+    depends_on:
+      db: { condition: service_healthy }
+    <<: *hardening
+    restart: "no"
+
+  api:
+    image: ${AFTORY_IMAGE_PREFIX:-aftory}/api:${AFTORY_VERSION:?Set AFTORY_VERSION in .env}
+    environment:
+      <<: *dotnet-env
+      Authentication__Oidc__Authority: ${AFTORY_OIDC_AUTHORITY:?Set AFTORY_OIDC_AUTHORITY in .env (your identity provider)}
+      Authentication__Oidc__ClientId: ${AFTORY_OIDC_CLIENT_ID:?Set AFTORY_OIDC_CLIENT_ID in .env}
+      Authentication__Oidc__ClientSecret: ${AFTORY_OIDC_CLIENT_SECRET:?Set AFTORY_OIDC_CLIENT_SECRET in .env}
+      Authentication__Oidc__RequireHttpsMetadata: "true"
+      # Only nginx in the web container reaches the API, and it sets X-Forwarded-Proto.
+      Aftory__TrustForwardedHeaders: "true"
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD", "dotnet", "Aftory.Api.dll", "healthcheck"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    volumes:
+      # Original documents (SBOM, scanner reports, import files), addressed by SHA-256. Back up with the database.
+      - raw-data:/data
+    <<: *hardening
+
+  worker:
+    image: ${AFTORY_IMAGE_PREFIX:-aftory}/worker:${AFTORY_VERSION:?Set AFTORY_VERSION in .env}
+    environment: *dotnet-env
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    healthcheck:
+      # Healthy while the main loop runs (docs/49 §5); "Aftory.Api operations" alarms when no worker reports at all.
+      test: ["CMD", "dotnet", "Aftory.Worker.dll", "healthcheck"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+    volumes:
+      - raw-data:/data
+    <<: *hardening
+
+  web:
+    image: ${AFTORY_IMAGE_PREFIX:-aftory}/web:${AFTORY_VERSION:?Set AFTORY_VERSION in .env}
+    ports:
+      - "${AFTORY_BIND_ADDRESS:-0.0.0.0}:${AFTORY_HTTP_PORT:-80}:8080"
+      - "${AFTORY_BIND_ADDRESS:-0.0.0.0}:${AFTORY_HTTPS_PORT:-443}:8443"
+    volumes:
+      # "https" (default): TLS here with your certificate in ./tls. "http": behind your own TLS reverse proxy.
+      - ./nginx/${AFTORY_WEB_MODE:-https}.conf:/etc/nginx/conf.d/default.conf:ro
+      - ${AFTORY_TLS_DIR:-./tls}:/etc/nginx/tls:ro
+    depends_on:
+      api: { condition: service_healthy }
+    healthcheck:
+      # Through nginx to the API; in https mode port 8080 still answers this path (and redirects the rest).
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health/live"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    logging: *logging
+    restart: unless-stopped
+
+volumes:
+  db-data:
+  raw-data:
