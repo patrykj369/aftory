@@ -16,7 +16,10 @@ namespace Aftory.Api.Endpoints;
 /// <summary>Periodic fleet reports: schedules, snapshots, history and export (FR-029, PSCP-049, docs/45).</summary>
 internal static class FleetReportEndpoints
 {
-    /// <summary>Making, scheduling and taking out reports copies customer data out of the platform (T-SEC-04).</summary>
+    /// <summary>
+    /// Making and scheduling reports: operator, Security Manager or administrator. Taking a report out is open to every
+    /// member, a viewer included (owner decision 2026-12-09, docs/47 §6); every export is audited (T-SEC-04).
+    /// </summary>
     private static readonly Role[] Reporters = [Role.Administrator, Role.SecurityManager, Role.Operator];
 
     public sealed record ScheduleBody(string? Name, Guid? ProductId, Guid? CustomerId, string? Cadence, string? TimeOfDay, int? DayOfWeek, int? DayOfMonth,
@@ -136,7 +139,7 @@ internal static class FleetReportEndpoints
                 http.Response.Headers["X-Aftory-Report-Sha256"] = report.ContentSha256;
                 return TypedResults.File(file.Content, file.ContentType, file.FileName);
             })
-            .WithName("ExportFleetReport").WithTags("Fleet").RequireTenant(Reporters);
+            .WithName("ExportFleetReport").WithTags("Fleet").RequireTenant(Roles.All);
 
         return app;
     }

@@ -15,8 +15,9 @@ namespace Aftory.Api.Endpoints;
 internal static class ReportEndpoints
 {
     /// <summary>
-    /// Creating and taking out a report copies customer data out of the platform (T-SEC-04): operator, Security Manager
-    /// or administrator. A viewer sees that reports exist and reads the campaign itself.
+    /// Creating a report freezes a snapshot: operator, Security Manager or administrator. Taking an existing report out is
+    /// open to every member, a viewer included, since it holds nothing the viewer cannot already read (owner decision
+    /// 2026-12-09, docs/47 §6). Every export is audited (T-SEC-04).
     /// </summary>
     private static readonly Role[] Exporters = [Role.Administrator, Role.SecurityManager, Role.Operator];
 
@@ -90,7 +91,7 @@ internal static class ReportEndpoints
                 http.Response.Headers["X-Aftory-Report-Sha256"] = report.ContentSha256;
                 return TypedResults.File(file.Content, file.ContentType, file.FileName);
             })
-            .WithName("ExportCampaignReport").WithTags("Campaigns").RequireTenant(Exporters);
+            .WithName("ExportCampaignReport").WithTags("Campaigns").RequireTenant(Roles.All);
 
         app.MapGet("/api/v1/evaluations/{evaluationId:guid}", async (Guid evaluationId, CampaignReports reports, AftoryDbContext db, CancellationToken ct) =>
             {

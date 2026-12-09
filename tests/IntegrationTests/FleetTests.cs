@@ -385,13 +385,13 @@ public class FleetTests(PostgresApiFactory factory) : IClassFixture<PostgresApiF
         var history = await Expect<SnapshotList>(await lab.Admin.GetAsync(U("/api/v1/fleet-reports")));
         Assert.Equal([later.Id, report.Id], history.Items.Select(r => r.Id));
 
-        // Viewers see the history but cannot make or take out reports; another tenant sees nothing.
+        // Viewers see the history and take reports out (docs/47 §6) but cannot make them; another tenant sees nothing.
         var viewer = await factory.UserAsync("viewer");
         await factory.AddMemberAsync(lab.Tenant, viewer, Role.Viewer);
         var v = await factory.SessionAsync(viewer);
         Assert.Equal(2, (await Expect<SnapshotList>(await v.GetAsync(U("/api/v1/fleet-reports")))).Items.Length);
         Assert.Equal(HttpStatusCode.Forbidden, (await v.PostAsJsonAsync(U("/api/v1/fleet-reports"), new { })).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await v.GetAsync(U($"/api/v1/fleet-reports/{report.Id}/export?format=json"))).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await v.GetAsync(U($"/api/v1/fleet-reports/{report.Id}/export?format=json"))).StatusCode);
         var otherAdmin = await factory.UserAsync("other");
         await factory.TenantAsync(otherAdmin);
         var other = await factory.SessionAsync(otherAdmin);
@@ -404,7 +404,8 @@ public class FleetTests(PostgresApiFactory factory) : IClassFixture<PostgresApiF
         var actions = await db.AuditEvents.IgnoreQueryFilters().Where(a => a.TenantId == lab.Tenant && a.ObjectId == report.Id.ToString())
             .Select(a => a.Action).ToListAsync();
         Assert.Contains("fleet_report.created", actions);
-        Assert.Equal(4, actions.Count(a => a == "fleet_report.exported"));
+        // Four by the administrator and one by the viewer.
+        Assert.Equal(5, actions.Count(a => a == "fleet_report.exported"));
     }
 
     [Fact]

@@ -110,8 +110,11 @@ public sealed class PlanService(AftoryDbContext db, ActionCatalog catalog, JobSc
         return (PlanOutcome.Ok, plan, job, null);
     }
 
-    public Task<List<CampaignPlan>> ListAsync(Guid campaignId, CancellationToken ct) =>
-        db.CampaignPlans.AsNoTracking().Where(p => p.CampaignId == campaignId).OrderByDescending(p => p.CreatedAt).ThenByDescending(p => p.Id).ToListAsync(ct);
+    /// <summary>Plans of one campaign, newest first; null when the campaign is not in this organisation.</summary>
+    public async Task<List<CampaignPlan>?> ListAsync(Guid campaignId, CancellationToken ct) =>
+        await db.Campaigns.AsNoTracking().AnyAsync(c => c.Id == campaignId, ct)
+            ? await db.CampaignPlans.AsNoTracking().Where(p => p.CampaignId == campaignId).OrderByDescending(p => p.CreatedAt).ThenByDescending(p => p.Id).ToListAsync(ct)
+            : null;
 
     public Task<CampaignPlan?> FindAsync(Guid planId, CancellationToken ct) =>
         db.CampaignPlans.AsNoTracking().SingleOrDefaultAsync(p => p.Id == planId, ct);

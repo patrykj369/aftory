@@ -30,6 +30,7 @@ internal static class SourceAccess
     public static TBuilder RequireSource<TBuilder>(this TBuilder builder)
         where TBuilder : IEndpointConventionBuilder
     {
+        builder.WithMetadata(new SourceAccessMetadata());
         builder.AddEndpointFilter(async (ctx, next) =>
         {
             var http = ctx.HttpContext;
@@ -51,3 +52,6 @@ internal static class SourceAccess
         return builder;
     }
 }
+
+/// <summary>Marks an endpoint reached with a source credential, so the route review (docs/47, PSCP-050) can list it.</summary>
+public sealed record SourceAccessMetadata;

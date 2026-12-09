@@ -6,7 +6,7 @@ Status: zaimplementowane w PSCP-049, do akceptacji w PR. Spełnia:
 
 - **FR-029:** harmonogram raportów floty, adopcji, wsparcia, zaległości i luk. Raport jest migawką per tenant, z zakresem produktu i klienta, czasem, polityką, mianownikiem i stanami unknown/stale. Działa w lokalnym workerze, ma historię i eksport. Nic nie jest wysyłane i nie jest potrzebna żadna usługa zewnętrzna.
 - **T-FLEET-03:** upływ ważności i awaria workera dają stale/unknown, a migawka ma mianownik i czas. Spóźniony worker robi jedną migawkę za pominięty termin z rzeczywistym czasem oceny. Izolacja tenantów obejmuje historię, eksport i zakres.
-- **T-SEC-04/05** jak w raporcie kampanii (docs/36): eksport tylko dla operatora, Security Managera i administratora, każde pobranie w audycie, CSV chroniony przed formułami, HTML bez skryptów i z CSP `sandbox`.
+- **T-SEC-04/05** jak w raporcie kampanii (docs/36): eksport dla każdej roli, także viewera (od PSCP-050, [docs/47](47_THREAT_MODEL.md) §6), każde pobranie w audycie, CSV chroniony przed formułami, HTML bez skryptów i z CSP `sandbox`.
 
 ## Migawka
 
@@ -51,13 +51,13 @@ Zmiana to nowa rewizja i wymaga `If-Match` (428 bez nagłówka, 412 przy nieaktu
 | GET | `/api/v1/fleet-reports?scheduleId=&limit=` | Każdy członek: historia z liczbami nagłówkowymi |
 | POST | `/api/v1/fleet-reports` z `productId`, `customerId` | Administrator, Security Manager, operator |
 | GET | `/api/v1/fleet-reports/{id}` | Każdy członek |
-| GET | `/api/v1/fleet-reports/{id}/export?format=json\|csv\|html` | Administrator, Security Manager, operator |
+| GET | `/api/v1/fleet-reports/{id}/export?format=json\|csv\|html` | Wszystkie role (od PSCP-050) |
 
 Eksport działa jak w docs/36: JSON to zapisany dokument bajt w bajt, CSV ma jeden wiersz na instalację, HTML to strona do druku. Przed wydaniem pliku serwer sprawdza skrót, a niezgodność daje 500 i wpis w audycie. Nagłówek `X-Aftory-Report-Sha256` pozwala sprawdzić kopię. Audyt: `fleet_report_schedule.created`, `fleet_report_schedule.changed`, `fleet_report.created`, `fleet_report.exported`. Kontrakt: draft.29.
 
 ## Interfejs
 
-Strona „Raporty floty” (`/fleet/reports`, link z dashboardu floty) ma trzy części: raport teraz z wyborem zakresu, harmonogramy (opis rytmu słowami, następny termin, ostatni raport, edycja, wyłączenie) i historię (czas, pochodzenie, zakres, liczby nagłówkowe, „N z M” węzłów, oznaczenie spóźnienia, skrót, pobieranie HTML/CSV/JSON). Viewer widzi harmonogramy i historię, ale nie tworzy ani nie pobiera raportów.
+Strona „Raporty floty” (`/fleet/reports`, link z dashboardu floty) ma trzy części: raport teraz z wyborem zakresu, harmonogramy (opis rytmu słowami, następny termin, ostatni raport, edycja, wyłączenie) i historię (czas, pochodzenie, zakres, liczby nagłówkowe, „N z M” węzłów, oznaczenie spóźnienia, skrót, pobieranie HTML/CSV/JSON). Viewer widzi harmonogramy i historię i pobiera raporty, ale ich nie tworzy (od PSCP-050).
 
 ## Decyzje
 
@@ -76,7 +76,7 @@ Strona „Raporty floty” (`/fleet/reports`, link z dashboardu floty) ma trzy c
   - uprawnienia viewera (403), izolacja tenantów (pusta historia, 404 eksportu, 400 dla cudzego produktu), audyt utworzenia i każdego eksportu;
   - harmonogram: walidacja, termin sprzed trzech dni daje jedną spóźnioną migawkę, drugi przebieg nic nie dodaje, następny termin w przyszłości, `If-Match` (428, 412), wyłączenie;
   - niezmienność `fleet_reports` przy bezpośrednim SQL (3 przypadki).
-- **Web** (`pages/FleetReports.test.tsx`, 3): harmonogramy i historia z oznaczeniem spóźnienia, tylko odczyt dla viewera, tworzenie harmonogramu z błędem pola z serwera, wyłączenie z rewizją, raport teraz i pobieranie.
+- **Web** (`pages/FleetReports.test.tsx`, 3): harmonogramy i historia z oznaczeniem spóźnienia, viewer czyta i pobiera, bez tworzenia, tworzenie harmonogramu z błędem pola z serwera, wyłączenie z rewizją, raport teraz i pobieranie.
 
 ## Ograniczenia
 

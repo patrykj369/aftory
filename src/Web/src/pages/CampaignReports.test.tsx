@@ -58,12 +58,14 @@ describe('ReportsPanel', () => {
     expect(api.createReport).toHaveBeenCalledWith('t1', 'c1');
   });
 
-  it('lets a viewer see reports but not take them out', async () => {
-    renderPanel(['viewer'], client());
+  it('lets a viewer download reports but not create them (docs/47 §6)', async () => {
+    const api = client();
+    renderPanel(['viewer'], api);
     expect(await screen.findByText(/12 installations/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Create report' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'CSV' })).toBeNull();
-    expect(screen.getByText(/create and download reports/)).toBeTruthy();
+    expect(screen.getByText(/Everyone can download them/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'CSV' }));
+    expect(api.downloadReport).toHaveBeenCalledWith('t1', report(), 'csv');
   });
 
   it('says when a download fails, in Polish', async () => {

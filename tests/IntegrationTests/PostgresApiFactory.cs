@@ -10,6 +10,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Testcontainers.PostgreSql;
 
 namespace Aftory.IntegrationTests;
@@ -75,6 +76,9 @@ public sealed class PostgresApiFactory : WebApplicationFactory<Program>, IAsyncL
     }
 
     /// <summary>HTTPS client with a cookie jar: the session cookie is Secure and __Host- prefixed.</summary>
+    /// <summary>Everything the host logged, at every level (T-SEC-04).</summary>
+    public LogCapture Logs { get; } = new();
+
     public HttpClient CreateBrowserClient() =>
         CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
 
@@ -96,6 +100,7 @@ public sealed class PostgresApiFactory : WebApplicationFactory<Program>, IAsyncL
         {
             builder.UseSetting("DependencyTrack:AllowedBaseUrls:1", live);
         }
+        builder.ConfigureLogging(logging => logging.AddProvider(Logs).AddFilter<LogCapture>(null, LogLevel.Trace));
         builder.ConfigureServices(services =>
         {
             services.AddSingleton<IStartupFilter, TestSignInStartupFilter>();

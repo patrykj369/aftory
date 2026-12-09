@@ -10,8 +10,8 @@ import { campaignStatusTag } from './Campaigns';
 
 export type ReportsClient = Pick<typeof reportsApi, 'listReports' | 'createReport' | 'downloadReport'>;
 
-/** Taking customer data out of the platform is limited to the roles that work the campaign (T-SEC-04). */
-export const canExport = (tenant: Membership) => hasAnyRole(tenant, 'administrator', 'security-manager', 'operator');
+/** Making a report freezes a snapshot, so it is for the roles that work the campaign. Every member may download one (docs/47 §6). */
+export const canCreateReports = (tenant: Membership) => hasAnyRole(tenant, 'administrator', 'security-manager', 'operator');
 
 /**
  * Reports of a campaign (FR-065): each one freezes what the evidence showed at one moment, with the policy revision
@@ -22,7 +22,7 @@ export function ReportsPanel({ tenant, campaignId, client = reportsApi }: { tena
   const [items, setItems] = useState<CampaignReport[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<MessageKey | null>(null);
-  const mayExport = canExport(tenant);
+  const mayCreate = canCreateReports(tenant);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -54,14 +54,14 @@ export function ReportsPanel({ tenant, campaignId, client = reportsApi }: { tena
     <section className="panel" aria-labelledby="campaign-reports">
       <h2 id="campaign-reports">{t('reports.title')}</h2>
       <p className="hint">{t('reports.lead')}</p>
-      {mayExport && (
+      {mayCreate && (
         <div className="report-actions">
           <button type="button" className="button-primary" onClick={create} disabled={busy}>
             {t(busy ? 'reports.creating' : 'reports.create')}
           </button>
         </div>
       )}
-      {!mayExport && <p className="hint">{t('reports.viewerHint')}</p>}
+      {!mayCreate && <p className="hint">{t('reports.viewerHint')}</p>}
       {failed && (
         <p className="notice" role="alert">
           {t(failed)}
@@ -86,15 +86,13 @@ export function ReportsPanel({ tenant, campaignId, client = reportsApi }: { tena
               <span className="observation__sub">
                 SHA-256 <span className="mono" title={r.sha256}>{r.sha256.slice(0, 16)}…</span>
               </span>
-              {mayExport && (
-                <span className="report-formats" role="group" aria-label={t('reports.download')}>
-                  {reportFormats.map((f) => (
-                    <button key={f} type="button" className="button-quiet" onClick={() => download(r, f)}>
-                      {t(`reports.format.${f}` as MessageKey)}
-                    </button>
-                  ))}
-                </span>
-              )}
+              <span className="report-formats" role="group" aria-label={t('reports.download')}>
+                {reportFormats.map((f) => (
+                  <button key={f} type="button" className="button-quiet" onClick={() => download(r, f)}>
+                    {t(`reports.format.${f}` as MessageKey)}
+                  </button>
+                ))}
+              </span>
             </li>
           ))}
         </ul>

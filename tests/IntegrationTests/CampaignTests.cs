@@ -426,7 +426,8 @@ public class CampaignTests(PostgresApiFactory factory) : IClassFixture<PostgresA
         Assert.Equal((2, "open", 1), (report.Installations, report.CampaignStatus, report.ScopeRevision));
         Assert.Matches("^[0-9a-f]{64}$", report.Sha256);
         Assert.Equal(report.Id, Assert.Single((await Expect<ReportList>(await lab.Viewer.GetAsync(U($"/api/v1/campaigns/{campaign}/reports")))).Items).Id);
-        Assert.Equal(HttpStatusCode.Forbidden, (await lab.Viewer.GetAsync(U($"/api/v1/campaign-reports/{report.Id}/export?format=json"))).StatusCode);
+        // A viewer may take out what it can read (owner decision 2026-12-09, docs/47 §6); making a report stays with the workers.
+        Assert.Equal(HttpStatusCode.OK, (await lab.Viewer.GetAsync(U($"/api/v1/campaign-reports/{report.Id}/export?format=json"))).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await lab.Admin.GetAsync(U($"/api/v1/campaign-reports/{report.Id}/export?format=xml"))).StatusCode);
 
         var json = await lab.Admin.GetAsync(U($"/api/v1/campaign-reports/{report.Id}/export?format=json"));
@@ -488,7 +489,8 @@ public class CampaignTests(PostgresApiFactory factory) : IClassFixture<PostgresA
             return (long)(await command.ExecuteScalarAsync())!;
         }
 
-        Assert.Equal(4, await CountAsync("SELECT count(*) FROM aftory.audit_events WHERE tenant_id = @t AND action = 'campaign.report_exported'"));
+        // Four by the administrator and one by the viewer.
+        Assert.Equal(5, await CountAsync("SELECT count(*) FROM aftory.audit_events WHERE tenant_id = @t AND action = 'campaign.report_exported'"));
         Assert.Equal(2, await CountAsync("SELECT count(*) FROM aftory.audit_events WHERE tenant_id = @t AND action = 'campaign.report_created'"));
         foreach (var sql in new[]
         {
