@@ -1,0 +1,189 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# T-HOST-01 (PSCP-056, docs/49 §8): the self-hosted distribution end to end on this machine, from release bundles,
+# the way an operator runs it. Clean installation with TLS, a new organisation, backup and restore, an upgrade,
+# a failed upgrade that rolls back by itself, a killed worker, a database restart and a full stop and start.
+#
+#   scripts/host-test.sh               builds two bundles (two versions of this tree) and runs everything
+#   AFTORY_HOST_TEST_SKIP_BUILD=1      reuse dist/ bundles from an earlier run
+#
+# Needs Docker with Compose and buildx, openssl and curl. Uses its own Compose project (aftory-hosttest), ports
+# 127.0.0.1:18080/18443 and a scratch directory; removes its containers and volumes at the end. Writes
+# artifacts/host-test/results.md. Login through a real identity provider is not part of it (docs/49 §8).
+set -euo pipefail
+
+root="$(cd "$(dirname "$0")/.." && pwd)"
+v1="0.0.1-hosttest.1"
+v2="0.0.1-hosttest.2"
+broken="0.0.1-hosttest.3-broken"
+work="$(mktemp -d /tmp/aftory-host-test.XXXXXX)"
+out="$root/artifacts/host-test"
+mkdir -p "$out"
+results="$out/results.md"
+export COMPOSE_PROJECT_NAME=aftory-hosttest
+https="https://127.0.0.1:18443"
+failed=0
+started=$(date +%s)
+
+{
+  echo "# T-HOST-01 self-hosted distribution ($(date -u +%Y-%m-%dT%H:%MZ))"
+  echo
+  echo "- Machine: $(nproc) CPUs, $(awk '/MemTotal/ {printf "%.0f GB", $2/1048576}' /proc/meminfo) RAM, $(. /etc/os-release && echo "$PRETTY_NAME")"
+  echo "- $(docker --version); $(docker compose version)"
+  echo "- Source: $(git -C "$root" rev-parse --short HEAD)$(git -C "$root" diff --quiet || echo ' + uncommitted changes')"
+  echo
+  echo "| Step | Expected | Result |"
+  echo "|---|---|---|"
+} > "$results"
+
+check() {
+  local step="$1" expected="$2" actual="$3" ok="$4"
+  local mark=PASS
+  [ "$ok" = 1 ] || { mark=FAIL; failed=1; }
+  printf '| %s | %s | %s: %s |\n' "$step" "$expected" "$mark" "$actual" >> "$results"
+  printf '[%s] %s: %s\n' "$mark" "$step" "$actual"
+}
+
+cleanup() {
+  for dir in "$work"/install; do
+    [ -f "$dir/compose.yaml" ] && (cd "$dir" && docker compose -f compose.yaml --env-file .env down -v --remove-orphans >/dev/null 2>&1 || true)
+  done
+  rm -rf "$work"
+}
+trap cleanup EXIT
+
+if [ -z "${AFTORY_HOST_TEST_SKIP_BUILD:-}" ]; then
+  "$root/scripts/release.sh" "$v1"
+  "$root/scripts/release.sh" "$v2"
+fi
+
+# With AFTORY_HOST_TEST_SKIP_BUILD the images of an earlier run are gone from Docker; take them from the bundle.
+docker image inspect "aftory/api:$v2" >/dev/null 2>&1 || docker load -q -i "$root/dist/aftory-$v2/images/aftory-images-$v2.tar" >/dev/null
+
+# A third bundle whose migration fails, to see the upgrade roll back by itself.
+cp -a "$root/dist/aftory-$v2" "$work/aftory-$broken"
+printf '%s\n' "$broken" > "$work/aftory-$broken/VERSION"
+rm "$work/aftory-$broken"/images/*.tar
+printf 'FROM aftory/api:%s\nENTRYPOINT ["sh", "-c", "echo simulated migration failure >&2; exit 3"]\n' "$v2" |
+  docker build -q -t "aftory/api:$broken" - >/dev/null
+docker tag "aftory/worker:$v2" "aftory/worker:$broken"
+docker tag "aftory/web:$v2" "aftory/web:$broken"
+docker save -o "$work/aftory-$broken/images/aftory-images-$broken.tar" "aftory/api:$broken" "aftory/worker:$broken" "aftory/web:$broken"
+(cd "$work/aftory-$broken" && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
+# The images must come from the bundles, not from the build cache of this machine.
+docker image rm "aftory/api:$broken" "aftory/worker:$broken" "aftory/web:$broken" "aftory/api:$v1" "aftory/worker:$v1" "aftory/web:$v1" \
+  "aftory/api:$v2" "aftory/worker:$v2" "aftory/web:$v2" >/dev/null 2>&1 || true
+
+# ---- 1. clean installation --------------------------------------------------------------------------------------------
+tar -C "$work" -xzf "$root/dist/aftory-$v1.tar.gz"
+mv "$work/aftory-$v1" "$work/install"
+cd "$work/install"
+ctl="$work/install/aftoryctl"
+
+if "$ctl" install >/dev/null 2>"$work/err"; then refused=0; else refused=1; fi
+check "1 install without identity provider" "refused with instructions" "$(tail -1 "$work/err" | cut -c1-90)" "$refused"
+[ "$(stat -c %a .env)" = 600 ] && mode=1 || mode=0
+check "1 .env" "written with mode 600, generated database password" "mode $(stat -c %a .env), password $(grep -c '^POSTGRES_PASSWORD=.\{20,\}' .env) set" "$mode"
+
+sed -i 's|^AFTORY_OIDC_AUTHORITY=.*|AFTORY_OIDC_AUTHORITY=https://idp.example.invalid/realms/aftory|; s|^AFTORY_OIDC_CLIENT_SECRET=.*|AFTORY_OIDC_CLIENT_SECRET=host-test-not-a-secret|' .env
+sed -i 's|^AFTORY_HTTP_PORT=.*|AFTORY_HTTP_PORT=18080|; s|^AFTORY_HTTPS_PORT=.*|AFTORY_HTTPS_PORT=18443|; s|^AFTORY_BIND_ADDRESS=.*|AFTORY_BIND_ADDRESS=127.0.0.1|' .env
+openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj "/CN=localhost" -keyout tls/tls.key -out tls/tls.crt >/dev/null 2>&1
+chmod 600 tls/tls.key
+t0=$(date +%s)
+"$ctl" install > "$work/install.log" 2>&1 && ok=1 || ok=0
+check "1 install $v1" "images from the bundle, all services healthy" "$(( $(date +%s) - t0 )) s, $(docker compose -f compose.yaml --env-file .env ps --format '{{.Service}}={{.Health}}' | grep -v '^migrate' | tr '\n' ' ')" "$ok"
+[ "$ok" = 1 ] || { cat "$work/install.log"; exit 1; }
+
+code=$(curl -sk -o /dev/null -w '%{http_code}' "$https/health/ready")
+hsts=$(curl -skI "$https/" | grep -ci '^strict-transport-security')
+check "1 HTTPS" "health 200, HSTS on the page" "health $code, HSTS header $hsts" "$([ "$code" = 200 ] && [ "$hsts" = 1 ] && echo 1 || echo 0)"
+redirect=$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' "http://127.0.0.1:18080/campaigns")
+check "1 HTTP" "308 to https" "$redirect" "$([[ "$redirect" == 308\ https://* ]] && echo 1 || echo 0)"
+ops=$(curl -sk -o /dev/null -w '%{http_code}' "$https/health/operations")
+check "1 operations endpoint from outside" "404" "$ops" "$([ "$ops" = 404 ] && echo 1 || echo 0)"
+dbport=$(docker compose -f compose.yaml --env-file .env port db 5432 2>/dev/null || true)
+[ "$dbport" = ":0" ] && dbport=""
+check "1 database port" "not published" "${dbport:-none}" "$([ -z "$dbport" ] && echo 1 || echo 0)"
+envmode=$(docker compose -f compose.yaml --env-file .env exec -T api printenv ASPNETCORE_ENVIRONMENT)
+check "1 production mode" "ASPNETCORE_ENVIRONMENT=Production (no development endpoints)" "$envmode" "$([ "$envmode" = Production ] && echo 1 || echo 0)"
+me=$(curl -sk -o /dev/null -w '%{http_code}' "$https/api/v1/me")
+check "1 API without a session" "401" "$me" "$([ "$me" = 401 ] && echo 1 || echo 0)"
+
+# ---- 2. organisation, status --------------------------------------------------------------------------------------------
+"$ctl" create-tenant acme "Acme Software" > "$work/tenant.txt"
+check "2 create-tenant" "organisation and a one-time invitation" "$(grep -c 'invite#token=' "$work/tenant.txt") invitation printed" "$(grep -q 'invite#token=' "$work/tenant.txt" && echo 1 || echo 0)"
+sleep 35
+"$ctl" status > "$work/status.txt" 2>&1 && st=0 || st=$?
+check "2 status" "all healthy, operations ok (exit 0)" "exit $st, $(grep -o '"status": *"[a-z]*"' "$work/status.txt" | head -1)" "$([ "$st" = 0 ] && echo 1 || echo 0)"
+
+tenants() { docker compose -f "$work/install/compose.yaml" --env-file "$work/install/.env" exec -T api dotnet Aftory.Api.dll verify | awk '/^rows tenants:/ {print $3}'; }
+
+# ---- 3. backup and restore -----------------------------------------------------------------------------------------------
+t0=$(date +%s)
+"$ctl" backup > "$work/backup.log" 2>&1 && ok=1 || ok=0
+backup="$(ls -dt backups/aftory-* | head -1)"
+check "3 backup" "dump, documents and manifest, mode 700" "$(( $(date +%s) - t0 )) s, $(ls "$backup" | tr '\n' ' '), dir $(stat -c %a "$backup")" "$ok"
+"$ctl" create-tenant beta "Beta Systems" >/dev/null
+before=$(tenants)
+t0=$(date +%s)
+"$ctl" restore "$backup" --yes > "$work/restore.log" 2>&1 && ok=1 || ok=0
+after=$(tenants)
+check "3 restore" "data as at the backup (the later organisation is gone), counts match" "$(( $(date +%s) - t0 )) s, tenants $before -> $after, $(grep -c 'Counts match' "$work/restore.log") match" \
+  "$([ "$ok" = 1 ] && [ "$before" = 2 ] && [ "$after" = 1 ] && echo 1 || echo 0)"
+
+# ---- 4. upgrade -------------------------------------------------------------------------------------------------------------
+tar -C "$work" -xzf "$root/dist/aftory-$v2.tar.gz"
+t0=$(date +%s)
+"$ctl" upgrade "$work/aftory-$v2" > "$work/upgrade.log" 2>&1 && ok=1 || ok=0
+version=$(grep '^AFTORY_VERSION=' .env | cut -d= -f2)
+image=$(docker inspect -f '{{.Config.Image}}' "$(docker compose -f compose.yaml --env-file .env ps -q api)")
+check "4 upgrade $v1 -> $v2" "backup first, new images, healthy, verify consistent, data kept" "$(( $(date +%s) - t0 )) s, .env $version, api $image, tenants $(tenants), $(grep -c '^consistent' "$work/upgrade.log") consistent" \
+  "$([ "$ok" = 1 ] && [ "$version" = "$v2" ] && [ "$image" = "aftory/api:$v2" ] && [ "$(tenants)" = 1 ] && echo 1 || echo 0)"
+
+# ---- 5. failed upgrade rolls back --------------------------------------------------------------------------------------------
+"$ctl" create-tenant gamma "Gamma Labs" >/dev/null
+t0=$(date +%s)
+"$ctl" upgrade "$work/aftory-$broken" > "$work/broken.log" 2>&1 && ok=0 || ok=1
+version=$(grep '^AFTORY_VERSION=' .env | cut -d= -f2)
+image=$(docker inspect -f '{{.Config.Image}}' "$(docker compose -f compose.yaml --env-file .env ps -q api)")
+health=$(docker inspect -f '{{.State.Health.Status}}' "$(docker compose -f compose.yaml --env-file .env ps -q api)")
+check "5 failing upgrade to $broken" "refused, rolled back to $v2 with the data from just before" "$(( $(date +%s) - t0 )) s, exit $([ "$ok" = 1 ] && echo non-zero || echo 0), .env $version, api $image $health, tenants $(tenants)" \
+  "$([ "$ok" = 1 ] && [ "$version" = "$v2" ] && [ "$image" = "aftory/api:$v2" ] && [ "$health" = healthy ] && [ "$(tenants)" = 2 ] && echo 1 || echo 0)"
+
+# ---- 6. failures ---------------------------------------------------------------------------------------------------------------
+# A crash, not "docker kill": Docker treats kill as a deliberate stop and does not restart.
+worker=$(docker compose -f compose.yaml --env-file .env ps -q worker)
+kill -9 "$(docker inspect -f '{{.State.Pid}}' "$worker")"
+sleep 5
+for _ in $(seq 1 60); do
+  [ "$(docker inspect -f '{{.State.Health.Status}}' "$worker")" = healthy ] && break
+  sleep 2
+done
+check "6 worker crashed (SIGKILL)" "restarted by Docker, healthy again" "restarts $(docker inspect -f '{{.RestartCount}}' "$worker"), $(docker inspect -f '{{.State.Health.Status}}' "$worker")" \
+  "$([ "$(docker inspect -f '{{.State.Health.Status}}' "$worker")" = healthy ] && echo 1 || echo 0)"
+
+docker compose -f compose.yaml --env-file .env stop worker >/dev/null
+docker compose -f compose.yaml --env-file .env exec -T api dotnet Aftory.Api.dll operations > "$work/silent.txt" 2>&1 && st=0 || st=$?
+sleep 125
+docker compose -f compose.yaml --env-file .env exec -T api dotnet Aftory.Api.dll operations > "$work/silent.txt" 2>&1 && st=0 || st=$?
+check "6 worker stopped 2 min" "alarm worker_silent, critical (exit 2)" "exit $st, $(grep -o 'worker_silent' "$work/silent.txt" | head -1)" "$([ "$st" = 2 ] && grep -q worker_silent "$work/silent.txt" && echo 1 || echo 0)"
+docker compose -f compose.yaml --env-file .env start worker >/dev/null
+
+docker compose -f compose.yaml --env-file .env restart db >/dev/null
+for _ in $(seq 1 60); do
+  [ "$(curl -sk -o /dev/null -w '%{http_code}' "$https/health/ready")" = 200 ] && break
+  sleep 2
+done
+code=$(curl -sk -o /dev/null -w '%{http_code}' "$https/health/ready")
+check "6 database restarted" "API ready again without a restart" "health $code" "$([ "$code" = 200 ] && echo 1 || echo 0)"
+
+"$ctl" down >/dev/null 2>&1
+"$ctl" up >/dev/null 2>&1 && ok=1 || ok=0
+check "6 full stop and start (reboot)" "data kept in the volumes" "tenants $(tenants), $(curl -sk -o /dev/null -w '%{http_code}' "$https/health/ready")" "$([ "$ok" = 1 ] && [ "$(tenants)" = 2 ] && echo 1 || echo 0)"
+
+{
+  echo
+  echo "Total $(( $(date +%s) - started )) s. Bundle $v1: $(du -h "$root/dist/aftory-$v1.tar.gz" | cut -f1)."
+} >> "$results"
+echo "Results: $results"
+exit "$failed"

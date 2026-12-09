@@ -1,6 +1,8 @@
+# syntax=docker/dockerfile:1
 # SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 # One build for the API (also used for "migrate" and "healthcheck") and the worker.
-# Select with --build-arg PROJECT=Api|Worker.
+# Select with --build-arg PROJECT=Api|Worker. Behind a TLS-inspecting proxy, pass its CA as the build secret "build_ca"
+# (scripts/release.sh: AFTORY_BUILD_CA_FILE); it is trusted only while restoring packages and never enters the image.
 ARG PROJECT=Api
 
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
@@ -10,7 +12,9 @@ COPY global.json Directory.Build.props Directory.Packages.props .editorconfig ./
 COPY src/Domain/Aftory.Domain.csproj src/Domain/packages.lock.json src/Domain/
 COPY src/Infrastructure/Aftory.Infrastructure.csproj src/Infrastructure/packages.lock.json src/Infrastructure/
 COPY src/${PROJECT}/Aftory.${PROJECT}.csproj src/${PROJECT}/packages.lock.json src/${PROJECT}/
-RUN dotnet restore src/${PROJECT}/Aftory.${PROJECT}.csproj --locked-mode
+RUN --mount=type=secret,id=build_ca,required=false \
+    if [ -s /run/secrets/build_ca ]; then cp /run/secrets/build_ca /usr/local/share/ca-certificates/build-ca.crt && update-ca-certificates >/dev/null; fi && \
+    dotnet restore src/${PROJECT}/Aftory.${PROJECT}.csproj --locked-mode
 COPY src/Domain src/Domain
 COPY contracts/schemas/vendor contracts/schemas/vendor
 COPY contracts/schemas/findings-import.v1.schema.json contracts/schemas/ingest-event.v1.schema.json contracts/schemas/common.v1.schema.json contracts/schemas/

@@ -1,0 +1,129 @@
+# 49. Instalacja self-hosted (PSCP-056)
+
+[← Runbook i skala](48_OPERATIONS_RUNBOOK.md) · [Usługi platformy](18_PLATFORM_SERVICES.md) · [Tożsamość i tenant](17_IDENTITY_TENANCY.md) · [Threat model](47_THREAT_MODEL.md) · [DEVELOPMENT.md](../DEVELOPMENT.md)
+
+Status: zaimplementowane w PSCP-056, do akceptacji w PR. Spełnia:
+
+- **T-HOST-01:** czysta instalacja z paczki wydania, kopia i odtworzenie, aktualizacja z cofnięciem i zachowanie przy awarii, sprawdzone na żywo (§8).
+- **AC PSCP-056:** bez obowiązkowej usługi w chmurze (paczka zawiera obrazy, instalacja działa offline), powtarzalny onboarding (`aftoryctl install`), runbook (tu i docs/48), rollback i migracje (§6).
+
+Ten dokument trafia do paczki jako `INSTALL.md`, a docs/48 jako `RUNBOOK.md`.
+
+## 1. Co jest w paczce
+
+`aftory-<wersja>.tar.gz` rozpakowany to katalog instalacji. Wszystko, czego operator potrzebuje, leży obok siebie:
+
+| Plik | Co to |
+|---|---|
+| `images/aftory-images-<wersja>.tar` | Obrazy `aftory/api`, `aftory/worker`, `aftory/web` tej wersji i `postgres:17-alpine`, z którym wersja była testowana. Ładowane lokalnie, bez rejestru. |
+| `compose.yaml` | Stos produkcyjny: `db`, `migrate`, `api`, `worker`, `web`. Bez budowania ze źródeł. |
+| `.env.example` | Ustawienia z opisem. `aftoryctl install` robi z niego `.env`. |
+| `nginx/` | Konfiguracja serwera WWW: `https.conf` (TLS w kontenerze), `http.conf` (za własnym proxy). |
+| `aftoryctl` | Narzędzie operatora (§4). |
+| `backup.sh`, `restore.sh` | Kopia i odtworzenie (docs/48 §3), wywoływane przez `aftoryctl`. |
+| `tls/` | Tu trafia certyfikat operatora. |
+| `sbom/` | SBOM CycloneDX zależności .NET i frontendu z bramki wydania. |
+| `INSTALL.md`, `RUNBOOK.md`, `LICENSE.md`, `NOTICE.md`, `VERSION` | Dokumentacja, licencja, wersja. |
+| `SHA256SUMS` | Sumy wszystkich plików. `aftoryctl` sprawdza je przed załadowaniem obrazów. Obok archiwum leży `aftory-<wersja>.tar.gz.sha256`. |
+
+## 2. Wymagania i przygotowanie
+
+- Linux x86-64 z Docker Engine i wtyczką Compose v2.24 lub nowszą, `bash`, `openssl`, `tar`. Windows Server i Docker Desktop nie są testowane; na Windows uruchamiać w WSL 2.
+- Zasoby: pomiary PSCP-051 (docs/48 §6) dotyczą 4 rdzeni i 16 GB RAM przy 7500 węzłach. Dla pilota do 1500 węzłów to wystarczy; baza rośnie około 1,3 GB na 500 tys. heartbeatów przed kompaktowaniem.
+- Dostawca tożsamości OIDC klienta (Entra ID, Keycloak, Okta i inne zgodne): klient poufny z przepływem authorization code, adres zwrotny `<AFTORY_PUBLIC_URL>/api/v1/auth/callback`. Aftory nie przechowuje haseł. Keycloak z `infra/compose` służy tylko do rozwoju.
+- Nazwa DNS i certyfikat TLS dla niej albo istniejące proxy TLS (§3).
+- Ruch wychodzący nie jest potrzebny do pracy Aftory. Potrzebny jest do dostawcy tożsamości i, jeśli używany, do serwera Dependency-Track klienta.
+
+## 3. TLS
+
+| Tryb (`AFTORY_WEB_MODE`) | Kiedy | Co zrobić |
+|---|---|---|
+| `https` (domyślny) | Aftory sam przyjmuje ruch | `tls/tls.crt` (pełny łańcuch, najpierw certyfikat serwera) i `tls/tls.key`. Klucz musi należeć do uid 101 (nginx w kontenerze) z trybem 600; `aftoryctl install` uruchomiony jako root ustawia to sam, inaczej podaje polecenie. Port 80 przekierowuje na 443 (308), HSTS rok, TLS 1.2 i 1.3. |
+| `http` | Za własnym proxy TLS klienta | Proxy kieruje na port `AFTORY_HTTP_PORT` i ustawia `X-Forwarded-Proto: https`. Nie wystawiać tego portu poza proxy (`AFTORY_BIND_ADDRESS=127.0.0.1`, gdy proxy jest na tej samej maszynie). |
+
+Odnowienie certyfikatu: podmienić pliki w `tls/` (z tym samym właścicielem) i `docker compose restart web` w katalogu instalacji. Przekierowanie z HTTP zakłada port 443; przy innym `AFTORY_HTTPS_PORT` użytkownicy wchodzą od razu na `https://…:<port>`.
+
+## 4. Instalacja
+
+```bash
+sha256sum -c aftory-0.1.0.tar.gz.sha256          # suma z miejsca pobrania, obok archiwum
+tar -xzf aftory-0.1.0.tar.gz && cd aftory-0.1.0  # katalog instalacji, np. /opt/aftory
+./aftoryctl install          # pierwszy raz: tworzy .env (600) z hasłem bazy i kończy z listą brakujących ustawień
+vi .env                      # AFTORY_PUBLIC_URL, AFTORY_OIDC_AUTHORITY, AFTORY_OIDC_CLIENT_ID, AFTORY_OIDC_CLIENT_SECRET
+cp /ścieżka/cert.pem tls/tls.crt && cp /ścieżka/klucz.pem tls/tls.key
+sudo ./aftoryctl install     # ładuje obrazy, startuje, czeka na zdrowie wszystkich usług
+./aftoryctl create-tenant acme "Acme Software"       # wypisuje jednorazowe zaproszenie pierwszego administratora
+```
+
+Zaproszenie otwiera się pod adresem Aftory (`https://…/invite#token=…`), administrator loguje się przez OIDC i przyjmuje je. Operator platformy nie staje się członkiem organizacji (docs/17). Dalsze osoby zaprasza administrator w UI.
+
+`.env` zawiera hasło bazy i sekret klienta OIDC: tryb 600, nie do repozytorium ani zgłoszeń. Klucze data protection są w bazie (szyfrowanie: PSCP-059), więc kopie trzeba chronić jak bazę.
+
+## 5. Codzienna eksploatacja
+
+| Polecenie | Co robi |
+|---|---|
+| `aftoryctl status` | Kontenery ze stanem zdrowia i alarmy `operations` (kod 0/1/2, docs/48 §2). Do crona albo monitoringu. |
+| `aftoryctl backup` | Kopia do `AFTORY_BACKUP_DIR` (domyślnie `./backups`), szyfrowana gpg przy `AFTORY_BACKUP_GPG_RECIPIENT`. Harmonogram: cron albo timer systemd, np. `15 2 * * * cd /opt/aftory && ./aftoryctl backup`. Kopie przenosić poza maszynę. |
+| `aftoryctl restore <kopia> --yes` | Zastępuje dane kopią i porównuje liczby z zapisanymi przy kopii. |
+| `aftoryctl verify`, `aftoryctl operations` | Spójność i alarmy (docs/48). |
+| `aftoryctl logs [usługa]`, `up`, `down` | Logi (JSON, rotacja 5 × 20 MB na usługę), start i zatrzymanie. Dane zostają w wolumenach `db-data` i `raw-data`. |
+
+Zdrowie: `api` (gotowość bazy), `worker` (pętla główna dotknęła pliku w ostatnich 5 minutach, `Worker:AliveSeconds`), `web` (przez nginx do API), `db` (`pg_isready`). Docker restartuje usługę po awarii (`restart: unless-stopped`). Kontenery aplikacji mają system plików tylko do odczytu, bez uprawnień (`cap_drop: ALL`, `no-new-privileges`), port bazy nie jest publikowany.
+
+## 6. Aktualizacja i cofnięcie
+
+```bash
+tar -xzf aftory-0.2.0.tar.gz -C /tmp
+cd /opt/aftory && ./aftoryctl upgrade /tmp/aftory-0.2.0
+```
+
+Kolejność: sprawdzenie sum nowej paczki i załadowanie obrazów, **kopia** bieżących danych, odłożenie bieżących plików i `.env` do `.previous/`, nowe pliki, `AFTORY_VERSION` w `.env`, migracje (usługa `migrate`), start, czekanie na zdrowie, `verify`. Ustawienia w `.env` zostają; nowe ustawienia z `.env.example` nowej wersji dopisuje się ręcznie według jej notatek.
+
+Gdy cokolwiek po kopii się nie uda, `aftoryctl` cofa sam: zatrzymuje nową wersję, przywraca pliki i `.env`, **odtwarza dane z kopii zrobionej na początku** (migracje idą tylko do przodu, więc stara wersja nie może pracować na nowszym schemacie) i startuje poprzednią wersję. Później, np. gdy błąd wyjdzie po godzinie pracy, to samo robi `aftoryctl rollback --yes`; dane zapisane od początku aktualizacji są wtedy tracone i trzeba to wiedzieć przed decyzją.
+
+## 7. Wydanie (opiekun projektu)
+
+```bash
+scripts/check.sh                    # bramka; tworzy też SBOM w artifacts/sbom
+scripts/release.sh 0.1.0            # dist/aftory-0.1.0/ i dist/aftory-0.1.0.tar.gz z sumą
+scripts/host-test.sh                # T-HOST-01 na dwóch paczkach z bieżącego drzewa (§8)
+```
+
+Obrazy mają etykiety OCI z wersją i commitem. Za proxy z inspekcją TLS: `AFTORY_BUILD_CA_FILE=<CA w PEM>`; certyfikat jest używany tylko przy pobieraniu pakietów i nie trafia do obrazów. **Publikacja nie jest automatyczna** (ADR-013, AGENTS.md): dołączenie paczki do GitHub Releases albo wypchnięcie obrazów do rejestru to osobny ręczny krok opiekuna, po zgodzie właściciela. Obraz `aftory/*` z rejestru wymaga tylko zmiany `AFTORY_IMAGE_PREFIX`.
+
+## 8. T-HOST-01: przebieg 2026-12-09
+
+`scripts/host-test.sh` buduje dwie paczki z bieżącego drzewa (`0.0.1-hosttest.1` i `.2`) i trzecią, której migracja kończy się błędem, usuwa obrazy z Dockera, żeby pochodziły z paczek, i przechodzi przez instalację jak operator, w osobnym projekcie Compose na portach 127.0.0.1:18080/18443. Wynik: `artifacts/host-test/results.md`.
+
+Maszyna: 4 rdzenie, 16 GB, Ubuntu 24.04, Docker 29.9, Compose 5.7. Paczka 241 MB. Cały przebieg 366 s (bez budowania).
+
+| Krok | Oczekiwane | Wynik |
+|---|---|---|
+| Instalacja bez dostawcy tożsamości | odmowa z instrukcją | PASS |
+| `.env` | tryb 600, wygenerowane hasło bazy | PASS |
+| Instalacja `.1` | obrazy z paczki, wszystkie usługi zdrowe | PASS, 35 s |
+| HTTPS | `/health/ready` 200, nagłówek HSTS | PASS |
+| HTTP | 308 na https | PASS |
+| `/health/operations` z zewnątrz | 404 | PASS |
+| Port bazy | nieopublikowany | PASS |
+| Tryb | `Production`, `/api/v1/me` bez sesji 401 | PASS |
+| `create-tenant` | organizacja i jednorazowe zaproszenie | PASS |
+| `status` | wszystko zdrowe, alarmy `ok` | PASS |
+| Kopia | dump, dokumenty, manifest, katalog 700 | PASS, 3 s |
+| Odtworzenie | organizacja dodana po kopii znika, liczby zgodne | PASS, 15 s |
+| Aktualizacja `.1` → `.2` | kopia, nowe obrazy, zdrowie, `verify`, dane zostają | PASS, 33 s |
+| Aktualizacja na wersję z błędną migracją | odmowa i samoczynny powrót do `.2` z danymi sprzed próby | PASS, 42 s |
+| Awaria workera (SIGKILL) | Docker restartuje, zdrowy | PASS |
+| Worker zatrzymany 2 min | alarm `worker_silent`, `operations` kod 2 | PASS |
+| Restart bazy | API znów gotowe bez restartu | PASS |
+| Pełne zatrzymanie i start | dane w wolumenach zostają | PASS |
+
+Poza testem: logowanie przez prawdziwego dostawcę OIDC (sprawdzone w PSCP-005 na Keycloaku; w teście adres dostawcy jest fikcyjny, więc sprawdzone jest tylko, że API wymaga sesji) i aktualizacja przez migrację schematu (obie wersje testowe mają ten sam schemat; migracje każdej wersji sprawdza bramka na czystej bazie, a niepowodzenie migracji i cofnięcie sprawdza krok z błędną migracją).
+
+## 9. Ograniczenia
+
+- Jeden serwer. Wysoka dostępność, replikacja bazy i drugi worker (docs/48 §5) nie są częścią dystrybucji pilota.
+- Certyfikat dostarcza operator; Aftory nie odnawia go sam (ACME wymagałoby usługi zewnętrznej i ruchu przychodzącego z internetu).
+- Paczka nie jest podpisana kryptograficznie; integralność opiera się na sumach SHA-256 z miejsca pobrania. Podpis wydań to decyzja razem z publikacją (§7).
+- Paczka ma około 240 MB, bo zawiera obrazy na instalację offline.

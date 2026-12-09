@@ -42,8 +42,10 @@ internal sealed partial class PlatformWorker(
         var nextSync = DateTimeOffset.UtcNow;
         LogStarted(logger, jobs.WorkerId);
 
+        var alive = WorkerAlive.PathOf(configuration);
         while (!stoppingToken.IsCancellationRequested)
         {
+            WorkerAlive.Touch(alive);
             var worked = 0;
             try
             {

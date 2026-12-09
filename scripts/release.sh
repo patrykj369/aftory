@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Builds a self-hosted release bundle (PSCP-056, docs/49 §7) on the maintainer's machine. Nothing is published:
+# attaching the bundle to a GitHub Release, or pushing the images to a registry, is a separate manual step.
+#
+#   scripts/release.sh <version>            e.g. 0.1.0; tags aftory/{api,worker,web}:<version>
+#
+# Output: dist/aftory-<version>/ (the installation directory an operator unpacks) and dist/aftory-<version>.tar.gz.
+# The bundle carries the four images (api, worker, web and the postgres image it was tested with) for offline
+# installation, compose.yaml, nginx configuration, aftoryctl, backup/restore, the install guide, licence files,
+# the SBOMs from artifacts/sbom when scripts/check.sh made them, and SHA256SUMS over all of it.
+# Behind a TLS-inspecting proxy: AFTORY_BUILD_CA_FILE=<its CA in PEM> (used during the build only).
+set -euo pipefail
+
+version="${1:?Usage: scripts/release.sh <version>}"
+[[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.]+)?$ ]] || { echo "Version like 0.1.0 or 0.1.0-rc.1." >&2; exit 2; }
+root="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$root"
+revision="$(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
+if [ -n "$(git status --porcelain 2>/dev/null)" ]; then
+  echo "warning: the working tree has uncommitted changes; the bundle will not match commit $revision." >&2
+  revision="$revision-dirty"
+fi
+postgres_image="postgres:17-alpine"
+out="$root/dist/aftory-$version"
+rm -rf "$out" "$out.tar.gz"
+mkdir -p "$out/images" "$out/nginx" "$out/tls"
+
+build=(docker buildx build --load
+  --label "org.opencontainers.image.version=$version"
+  --label "org.opencontainers.image.revision=$revision"
+  --label "org.opencontainers.image.licenses=PolyForm-Noncommercial-1.0.0")
+if [ -n "${AFTORY_BUILD_CA_FILE:-}" ]; then build+=(--secret "id=build_ca,src=$AFTORY_BUILD_CA_FILE"); fi
+if [ -n "${HTTPS_PROXY:-}" ]; then build+=(--network host --build-arg "HTTPS_PROXY=$HTTPS_PROXY"); fi
+
+echo "==> images $version ($revision)"
+"${build[@]}" --build-arg PROJECT=Api -f infra/docker/dotnet.Dockerfile -t "aftory/api:$version" .
+"${build[@]}" --build-arg PROJECT=Worker -f infra/docker/dotnet.Dockerfile -t "aftory/worker:$version" .
+"${build[@]}" -f infra/docker/web.Dockerfile -t "aftory/web:$version" .
+docker image inspect "$postgres_image" >/dev/null 2>&1 || docker pull "$postgres_image"
+
+echo "==> image archive"
+docker save -o "$out/images/aftory-images-$version.tar" "aftory/api:$version" "aftory/worker:$version" "aftory/web:$version" "$postgres_image"
+
+echo "==> files"
+cp deploy/compose.yaml deploy/.env.example deploy/aftoryctl "$out/"
+cp deploy/nginx/*.conf "$out/nginx/"
+cp scripts/backup.sh scripts/restore.sh "$out/"
+cp docs/49_SELF_HOSTED.md "$out/INSTALL.md"
+cp docs/48_OPERATIONS_RUNBOOK.md "$out/RUNBOOK.md"
+cp LICENSE.md NOTICE.md "$out/"
+printf '%s\n' "$version" > "$out/VERSION"
+printf 'Put your certificate here as tls.crt (full chain) and its key as tls.key (mode 600). See INSTALL.md §3.\n' > "$out/tls/README.txt"
+if [ -d artifacts/sbom ]; then mkdir -p "$out/sbom" && cp artifacts/sbom/* "$out/sbom/"; fi
+chmod 755 "$out/aftoryctl" "$out/backup.sh" "$out/restore.sh"
+
+echo "==> checksums"
+(cd "$out" && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
+tar -C "$root/dist" -czf "$out.tar.gz" "aftory-$version"
+sha256sum "$out.tar.gz" | sed "s|$root/dist/||" > "$out.tar.gz.sha256"
+du -sh "$out.tar.gz"
+echo "Bundle: $out.tar.gz (not published; see docs/49 §7)"

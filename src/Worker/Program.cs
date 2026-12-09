@@ -3,6 +3,12 @@
 using Aftory.Infrastructure;
 using Aftory.Worker;
 
+// "healthcheck": the container probe (docs/49). Healthy while the main loop has touched its file recently.
+if (args.Length > 0 && args[0] == "healthcheck")
+{
+    return WorkerAlive.Check(new ConfigurationBuilder().AddEnvironmentVariables().Build(), DateTimeOffset.UtcNow) ? 0 : 1;
+}
+
 var builder = Host.CreateApplicationBuilder(args);
 
 builder.Logging.ClearProviders();
@@ -17,3 +23,4 @@ builder.Services.AddHostedService<HeartbeatService>();
 builder.Services.AddHostedService<PlatformWorker>();
 
 await builder.Build().RunAsync();
+return 0;

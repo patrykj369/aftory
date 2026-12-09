@@ -1,0 +1,224 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Operator tool of the Aftory self-hosted distribution (PSCP-056, docs/49). Run it from the installation directory,
+# the unpacked release bundle: compose.yaml, .env, nginx/, tls/, images/ and this script side by side.
+#
+#   aftoryctl install                 load the bundled images, write .env with generated secrets, start, wait until healthy
+#   aftoryctl status                  containers, health and the operations alarms (exit 0 ok, 1 warning, 2 critical)
+#   aftoryctl create-tenant <slug> <name>   a new organisation; prints the invitation for its first administrator
+#   aftoryctl backup                  database + documents + manifest into AFTORY_BACKUP_DIR (docs/48 §3)
+#   aftoryctl restore <backup-dir> --yes    replace the current data with a backup and verify the counts
+#   aftoryctl upgrade <new-bundle-dir>      backup, new images and files, migrate, start, verify; rolls back on failure
+#   aftoryctl rollback                restore the files, version and data from before the last upgrade
+#   aftoryctl verify | operations     consistency check / alarms, as in docs/48
+#   aftoryctl up | down | logs [service]
+#
+# Needs Docker Engine with the Compose plugin (v2.24 or newer), bash, openssl and tar. No vendor service is contacted.
+set -euo pipefail
+
+here="$(cd "$(dirname "$0")" && pwd)"
+cd "$here"
+env_file="$here/.env"
+compose=(docker compose --project-directory "$here" -f "$here/compose.yaml" --env-file "$env_file")
+
+say() { printf '==> %s\n' "$*"; }
+die() { printf 'aftoryctl: %s\n' "$*" >&2; exit 1; }
+
+env_get() { grep -E "^$1=" "$env_file" 2>/dev/null | tail -1 | cut -d= -f2-; }
+
+env_set() {
+  local key="$1" value="$2" tmp
+  tmp="$(mktemp "$here/.env.XXXXXX")"
+  if grep -qE "^$key=" "$env_file"; then
+    awk -v k="$key" -v v="$value" 'BEGIN { FS = OFS = "=" } $1 == k { print k "=" v; next } { print }' "$env_file" > "$tmp"
+  else
+    cat "$env_file" > "$tmp"
+    printf '%s=%s\n' "$key" "$value" >> "$tmp"
+  fi
+  chmod 600 "$tmp"
+  mv "$tmp" "$env_file"
+}
+
+require_tools() {
+  command -v docker >/dev/null || die "Docker is not installed."
+  docker compose version >/dev/null 2>&1 || die "The Docker Compose plugin is missing (docker compose)."
+  command -v openssl >/dev/null || die "openssl is needed to generate secrets."
+}
+
+backup_env() {
+  export AFTORY_COMPOSE_FILE="$here/compose.yaml" AFTORY_ENV_FILE="$env_file"
+  export AFTORY_BACKUP_GPG_RECIPIENT="${AFTORY_BACKUP_GPG_RECIPIENT:-$(env_get AFTORY_BACKUP_GPG_RECIPIENT)}"
+}
+
+backup_dir() {
+  local dir
+  dir="$(env_get AFTORY_BACKUP_DIR)"
+  dir="${dir:-./backups}"
+  case "$dir" in /*) ;; *) dir="$here/$dir" ;; esac
+  printf '%s' "$dir"
+}
+
+load_images() {
+  local bundle="$1" archive
+  archive="$(ls "$bundle"/images/aftory-images-*.tar 2>/dev/null | head -1 || true)"
+  [ -n "$archive" ] || die "No images/aftory-images-*.tar in $bundle."
+  if [ -f "$bundle/SHA256SUMS" ]; then
+    say "check the bundle against SHA256SUMS"
+    (cd "$bundle" && sha256sum --quiet -c SHA256SUMS) || die "The bundle does not match its SHA256SUMS."
+  fi
+  say "load images from $(basename "$archive")"
+  docker load -i "$archive" | sed 's/^/    /'
+}
+
+wait_healthy() {
+  local service status
+  for _ in $(seq 1 90); do
+    local all=1
+    for service in api worker web; do
+      status="$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' \
+        "$("${compose[@]}" ps -q "$service" 2>/dev/null)" 2>/dev/null || echo missing)"
+      [ "$status" = healthy ] || [ "$status" = running ] || all=0
+    done
+    [ "$all" = 1 ] && return 0
+    sleep 2
+  done
+  "${compose[@]}" ps >&2
+  return 1
+}
+
+# nginx in the web container runs as uid 101 and must read the key; nobody else needs to.
+tls_key_owner() {
+  local key="$1"
+  [ "$(stat -c %u "$key")" = 101 ] && [ "$(stat -c %a "$key")" = 600 ] && return 0
+  if [ "$(id -u)" = 0 ]; then
+    chown 101:101 "$key" && chmod 600 "$key"
+    say "tls.key now belongs to uid 101 (nginx in the web container), mode 600"
+  else
+    die "nginx in the web container (uid 101) cannot read $key. Run: sudo chown 101:101 $key && sudo chmod 600 $key"
+  fi
+}
+
+cmd_install() {
+  require_tools
+  [ -f "$here/VERSION" ] || die "Run install from an unpacked release bundle (VERSION is missing)."
+  local version
+  version="$(cat "$here/VERSION")"
+  if [ ! -f "$env_file" ]; then
+    say "write .env (mode 600) with generated secrets"
+    umask 077
+    cp "$here/.env.example" "$env_file"
+    env_set POSTGRES_PASSWORD "$(openssl rand -hex 24)"
+    env_set AFTORY_VERSION "$version"
+  fi
+  [ -n "$(env_get AFTORY_OIDC_AUTHORITY)" ] && [ -n "$(env_get AFTORY_OIDC_CLIENT_SECRET)" ] ||
+    die "Set AFTORY_OIDC_AUTHORITY, AFTORY_OIDC_CLIENT_ID and AFTORY_OIDC_CLIENT_SECRET in $env_file (docs/49 §2), then run install again."
+  if [ "$(env_get AFTORY_WEB_MODE)" != http ]; then
+    local tls
+    tls="$(env_get AFTORY_TLS_DIR)"; tls="${tls:-./tls}"
+    case "$tls" in /*) ;; *) tls="$here/$tls" ;; esac
+    [ -s "$tls/tls.crt" ] && [ -s "$tls/tls.key" ] ||
+      die "Put your certificate in $tls/tls.crt (full chain) and the key in $tls/tls.key, or set AFTORY_WEB_MODE=http behind your own TLS proxy (docs/49 §3)."
+    tls_key_owner "$tls/tls.key"
+  fi
+  load_images "$here"
+  say "start Aftory $(env_get AFTORY_VERSION)"
+  "${compose[@]}" up -d
+  wait_healthy || die "Not healthy after 3 minutes; see 'aftoryctl logs'."
+  say "running. Next: aftoryctl create-tenant <slug> \"<name>\" and send the invitation to the first administrator."
+}
+
+cmd_status() {
+  "${compose[@]}" ps
+  echo
+  "${compose[@]}" exec -T api dotnet Aftory.Api.dll operations
+}
+
+cmd_backup() {
+  backup_env
+  "$here/backup.sh" "$(backup_dir)"
+}
+
+cmd_restore() {
+  backup_env
+  "$here/restore.sh" "$@"
+}
+
+# Upgrade: everything that could be needed to go back is kept in .previous/ before anything changes.
+cmd_upgrade() {
+  local bundle="${1:?Usage: aftoryctl upgrade <unpacked new bundle directory>}"
+  bundle="$(cd "$bundle" && pwd)"
+  [ -f "$bundle/VERSION" ] || die "$bundle is not a release bundle (VERSION is missing)."
+  local from to
+  from="$(env_get AFTORY_VERSION)"
+  to="$(cat "$bundle/VERSION")"
+  [ "$from" != "$to" ] || die "Aftory $to is already installed."
+  load_images "$bundle"
+
+  say "backup before the upgrade (Aftory $from)"
+  cmd_backup
+  local backup
+  backup="$(ls -dt "$(backup_dir)"/aftory-* | head -1)"
+
+  say "keep the current files in .previous/"
+  rm -rf "$here/.previous"
+  mkdir -p "$here/.previous"
+  cp -a "$here/compose.yaml" "$here/nginx" "$here/aftoryctl" "$here/backup.sh" "$here/restore.sh" "$here/VERSION" "$env_file" "$here/.previous/"
+  printf '%s\n' "$backup" > "$here/.previous/backup-path"
+
+  say "install the files of Aftory $to"
+  cp -a "$bundle/compose.yaml" "$bundle/backup.sh" "$bundle/restore.sh" "$bundle/VERSION" "$bundle/.env.example" "$here/"
+  rm -rf "$here/nginx" && cp -a "$bundle/nginx" "$here/nginx"
+  env_set AFTORY_VERSION "$to"
+
+  say "migrate and start Aftory $to"
+  if "${compose[@]}" up -d --remove-orphans && wait_healthy && "${compose[@]}" exec -T api dotnet Aftory.Api.dll verify; then
+    cp -a "$bundle/aftoryctl" "$here/aftoryctl.new" && mv "$here/aftoryctl.new" "$here/aftoryctl"
+    say "upgraded from $from to $to. The pre-upgrade backup is $backup; 'aftoryctl rollback' returns to it."
+  else
+    echo "aftoryctl: the upgrade to $to failed; rolling back to $from." >&2
+    cmd_rollback --yes
+    exit 1
+  fi
+}
+
+# Rollback: migrations only go forward, so going back means the previous images with the data from before the upgrade.
+# Anything written after that backup is lost; the backup taken at the start of the upgrade is that point.
+cmd_rollback() {
+  [ -d "$here/.previous" ] || die "Nothing to roll back to (.previous/ is missing)."
+  [ "${1:-}" = --yes ] || die "Rollback restores the data from before the last upgrade; changes since then are lost. Run again with --yes."
+  local backup
+  backup="$(cat "$here/.previous/backup-path")"
+  say "stop the new version"
+  "${compose[@]}" stop api worker web migrate 2>/dev/null || true
+  say "restore the files of $(cat "$here/.previous/VERSION")"
+  cp -a "$here/.previous/compose.yaml" "$here/.previous/backup.sh" "$here/.previous/restore.sh" "$here/.previous/VERSION" "$here/"
+  cp -a "$here/.previous/.env" "$env_file"
+  rm -rf "$here/nginx" && cp -a "$here/.previous/nginx" "$here/nginx"
+  say "restore the data from $backup"
+  # The previous version must not migrate the newer schema forward or meet it: the database is replaced first.
+  "${compose[@]}" up -d db
+  backup_env
+  "$here/restore.sh" "$backup" --yes --no-start
+  "${compose[@]}" up -d --force-recreate --remove-orphans
+  wait_healthy || die "The previous version is not healthy; see 'aftoryctl logs'."
+  "${compose[@]}" exec -T api dotnet Aftory.Api.dll verify
+  cp -a "$here/.previous/aftoryctl" "$here/aftoryctl.old" && mv "$here/aftoryctl.old" "$here/aftoryctl"
+  say "rolled back to $(env_get AFTORY_VERSION)"
+}
+
+case "${1:-}" in
+  install) cmd_install ;;
+  status) cmd_status ;;
+  up) "${compose[@]}" up -d && wait_healthy ;;
+  down) "${compose[@]}" down ;;
+  logs) shift; "${compose[@]}" logs --tail 200 "$@" ;;
+  backup) cmd_backup ;;
+  restore) shift; cmd_restore "$@" ;;
+  upgrade) shift; cmd_upgrade "$@" ;;
+  rollback) shift; cmd_rollback "$@" ;;
+  verify) "${compose[@]}" exec -T api dotnet Aftory.Api.dll verify ;;
+  operations) "${compose[@]}" exec -T api dotnet Aftory.Api.dll operations ;;
+  create-tenant) shift; "${compose[@]}" exec -T api dotnet Aftory.Api.dll create-tenant "$@" ;;
+  load) shift; load_images "${1:?Usage: aftoryctl load <bundle directory>}" ;;
+  *) sed -n '4,16p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+esac

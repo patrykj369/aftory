@@ -20,7 +20,7 @@ Bez dodatkowych usług. Stan liczy się z bazy przy każdym zapytaniu, więc dzi
 | `dotnet Aftory.Api.dll operations` | To samo w konsoli kontenera `api`. Kod wyjścia 0 `ok`, 1 `warning`, 2 `critical`; nadaje się do crona albo sprawdzenia w skrypcie. |
 | Log workera | Co 5 minut (`Operations:AlertLogInterval`) każdy aktywny alarm jako `Error` (critical) albo `Warning`, z kodem. |
 | Tabela `worker_heartbeats` | Worker zapisuje się co 30 s (`Operations:HeartbeatInterval`): identyfikator, host, start, ostatni sygnał. Wpisy starsze niż doba są usuwane. |
-| Metryki .NET (`System.Diagnostics.Metrics`, meter `Aftory`) | `aftory.jobs.completed`, `aftory.jobs.duration`, `aftory.outbox.handled`, `aftory.outbox.delay` (czas od zdarzenia do oceny), `aftory.ingest.events` (wynik), `aftory.plans.duration` (tryb, powód heurystyki), `aftory.dependency_track.syncs` (wynik). Podgląd bez instalacji czegokolwiek w obrazie: `dotnet-counters monitor --counters Aftory -p <pid>` z hosta deweloperskiego; eksport do Prometheus/OTel to decyzja dystrybucji (PSCP-056). |
+| Metryki .NET (`System.Diagnostics.Metrics`, meter `Aftory`) | `aftory.jobs.completed`, `aftory.jobs.duration`, `aftory.outbox.handled`, `aftory.outbox.delay` (czas od zdarzenia do oceny), `aftory.ingest.events` (wynik), `aftory.plans.duration` (tryb, powód heurystyki), `aftory.dependency_track.syncs` (wynik). Podgląd bez instalacji czegokolwiek w obrazie: `dotnet-counters monitor --counters Aftory -p <pid>` z hosta deweloperskiego; eksport do Prometheus/OTel nie jest częścią dystrybucji pilota (docs/49). |
 
 Logi są strukturalne (JSON) z identyfikatorem korelacji (PSCP-004). Sekrety i tokeny nie trafiają do logów (T-SEC-04, docs/47).
 
@@ -58,9 +58,9 @@ scripts/restore.sh backups/aftory-<czas> --yes          # zastępuje bieżące d
 
 Odtworzenie sprawdza manifest, zatrzymuje `api`, `worker` i `web`, tworzy bazę od nowa, `pg_restore`, rozpakowuje dokumenty, uruchamia usługi, czeka na healthcheck i porównuje wynik `verify` z zapisanym przy kopii. Różnica to błąd odtworzenia, nie ostrzeżenie.
 
-Kopia zawiera klucze data protection i dane wszystkich organizacji: trzymać ją tak jak bazę, najlepiej szyfrowaną (`AFTORY_BACKUP_GPG_RECIPIENT`) i poza maszyną z bazą. Harmonogram (cron/systemd timer) i miejsce przechowywania należą do dystrybucji pilota (PSCP-056). Skrypty są w bashu; na Windows uruchamiać z WSL albo Git Bash.
+Kopia zawiera klucze data protection i dane wszystkich organizacji: trzymać ją tak jak bazę, najlepiej szyfrowaną (`AFTORY_BACKUP_GPG_RECIPIENT`) i poza maszyną z bazą. Harmonogram (cron/systemd timer) i miejsce przechowywania: docs/49 §5. Skrypty są w bashu; na Windows uruchamiać z WSL albo Git Bash.
 
-**Pomiar (§6):** zrzut bazy pilota w skali 5 × 100 tys. zdarzeń (1,3 GB) trwa 17 s, odtworzenie 20 s, więc o RTO decyduje człowiek (decyzja, przygotowanie maszyny, `docker compose up`), nie dane. Robocze cele RPO ≤ 24 h i RTO ≤ 8 h są osiągalne przy kopii raz na dobę; RPO wyznacza częstotliwość kopii. Test `BackupRestoreTests` sprawdza przy każdej bramce: zrzut, odtworzenie do pustej bazy, te same liczby `verify`, identyczne bajty dokumentu, obecne wyzwalacze, wykrycie uszkodzonego pliku. Skrypty Compose sprawdzono składniowo; ich pełny przebieg na stosie Compose należy do onboardingu pilota (PSCP-056), bo wymaga zbudowanych obrazów.
+**Pomiar (§6):** zrzut bazy pilota w skali 5 × 100 tys. zdarzeń (1,3 GB) trwa 17 s, odtworzenie 20 s, więc o RTO decyduje człowiek (decyzja, przygotowanie maszyny, `docker compose up`), nie dane. Robocze cele RPO ≤ 24 h i RTO ≤ 8 h są osiągalne przy kopii raz na dobę; RPO wyznacza częstotliwość kopii. Test `BackupRestoreTests` sprawdza przy każdej bramce: zrzut, odtworzenie do pustej bazy, te same liczby `verify`, identyczne bajty dokumentu, obecne wyzwalacze, wykrycie uszkodzonego pliku. Na stosie produkcyjnym z paczki wydania kopię, odtworzenie i cofnięcie aktualizacji sprawdza T-HOST-01 (docs/49 §8, `aftoryctl backup|restore|rollback`).
 
 ## 4. Retencja (decyzja właściciela 2026-12-09)
 
@@ -117,4 +117,4 @@ Pełny raport generowany przez test: `artifacts/scale/results.md` (poza repozyto
 
 - **Widoki liczone dla całej floty są za wolne przy pełnej historii** (ekspozycja, kampania, flota, przegląd: p95 9–11 s przy 10 równoległych użytkownikach na tej maszynie). Przyczyna: odczyt liczy stan każdego węzła od nowa z do 100 ostatnich obserwacji (FR-046), czyli około 100 tys. wierszy na odczyt organizacji z 1500 węzłami. Przy domyślnym heartbeacie (96 na dobę) limit 100 jest zawsze pełny. Kierunek: odczyt z ostatniej zapisanej oceny węzła i sprawdzenie ważności w chwili odczytu (wygasanie dalej nie zależy od workera), albo osobna maszyna dla bazy. To zmiana sposobu liczenia stanu przy odczycie, więc idzie osobnym zadaniem przed pilotem (PSCP-065), nie cichą optymalizacją.
 - Drugi worker równolegle (§5) nie był mierzony.
-- Skrypty `backup.sh` i `restore.sh` sprawdzone składniowo; pełny przebieg na Compose w onboardingu pilota (PSCP-056). Mechanizm (`pg_dump`/`pg_restore`, `verify`) przechodzi w teście przy każdej bramce i w pełnej skali.
+- Skrypty `backup.sh` i `restore.sh` przeszły na stosie produkcyjnym w T-HOST-01 (PSCP-056, docs/49 §8).

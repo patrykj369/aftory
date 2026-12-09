@@ -52,7 +52,7 @@ Hash treści liczy `CanonicalJson.Hash`: klucze obiektów posortowane, bez biał
 - Metadane w `aftory.raw_documents` (organizacja, hash, rozmiar, typ, czas). Dokument innej organizacji jest niewidoczny.
 - Każdy odczyt ponownie liczy SHA-256; niezgodność to błąd integralności, a nie podanie zmienionego dowodu.
 - Limit rozmiaru `Storage:MaxDocumentBytes` (domyślnie 20 MB, jak limit nginx).
-- Lokalnie wolumen `raw-data` montowany w `api` i `worker` pod `/data`. Kopia zapasowa razem z bazą: `scripts/backup.sh` (docs/48 §3). W pilocie odpowiednik z prywatnym dostępem (PSCP-056).
+- Lokalnie wolumen `raw-data` montowany w `api` i `worker` pod `/data`. Kopia zapasowa razem z bazą: `scripts/backup.sh` (docs/48 §3). W dystrybucji self-hosted ten sam wolumen, dostępny tylko dla `api` i `worker` (docs/49).
 
 ## 6. RLS w PostgreSQL: ocena
 
