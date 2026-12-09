@@ -67,7 +67,7 @@ Krytycznych luk nie znaleziono: brak dostępu między organizacjami, brak ście�
 ## 6. Rozbieżności dokumentacji i ograniczenia
 
 - **Macierz z §7 jest wiążąca** (decyzja właściciela, 2026-12-09). Tabela ról w docs/07 §1 opisuje zamierzenie sprzed implementacji. Tam, gdzie się różnią, obowiązuje macierz, np. administrator zamyka kampanie i przyznaje wyjątki (docs/35). Zmiana roli na ścieżce zmienia macierz i wychodzi w review jako diff tego dokumentu.
-- **Viewer eksportuje** (decyzja właściciela, 2026-12-09). Viewer pobiera CSV ekspozycji oraz oryginały SBOM i raportów ustaleń, jak każda rola. Każde pobranie oryginału trafia do audytu. Przegląd w PSCP-050 proponował ograniczenie do operatora wzwyż (docs/07 §1: „nie domyślnie”), ale właściciel je odrzucił. Raporty kampanii i floty eksportuje nadal operator, Security Manager i administrator, zgodnie z docs/36 i docs/45.
+- **Viewer eksportuje wszystko, do czego ma dostęp** (decyzja właściciela, 2026-12-09): CSV ekspozycji, oryginały SBOM i raportów ustaleń oraz raporty kampanii i floty. Tworzenie raportów i harmonogramów zostaje przy operatorze, Security Managerze i administratorze. Każde pobranie oryginału i raportu trafia do audytu. Przegląd w PSCP-050 proponował ograniczenie eksportu do operatora wzwyż (docs/07 §1: „nie domyślnie”), ale właściciel je odrzucił.
 - **Limit treści na zwykłych ścieżkach JSON** to domyślne 30 MB Kestrela, przed nim nginx z limitem 20 MB. Importy mają własne, mniejsze limity. Niższy globalny limit to element utwardzenia pilota (PSCP-051).
 - **RLS** wyłączone do rozdzielenia ról bazy (PSCP-051, docs/18 §6). Barierą jest filtr aplikacji, który ten przegląd sprawdził na każdej ścieżce.
 - **Niezmienność historii** to wyzwalacze bazy i brak takich ścieżek w API. Właściciel bazy może je zdjąć. To nie jest niezmienność kryptograficzna i Aftory jej nie obiecuje.
@@ -92,7 +92,7 @@ Generowana z `EndpointDataSource` działającej aplikacji. „all roles” = ka�
 | POST | `/api/v1/auth/logout` | anonimowo |
 | POST | `/api/v1/campaign-exceptions/{exceptionId:guid}/revoke` | administrator, security-manager |
 | GET | `/api/v1/campaign-reports/{reportId:guid}` | all roles |
-| GET | `/api/v1/campaign-reports/{reportId:guid}/export` | administrator, security-manager, operator |
+| GET | `/api/v1/campaign-reports/{reportId:guid}/export` | all roles |
 | PATCH | `/api/v1/campaign-tasks/{taskId:guid}` | administrator, security-manager, operator |
 | GET | `/api/v1/campaigns` | all roles |
 | POST | `/api/v1/campaigns` | administrator, security-manager, operator |
@@ -139,7 +139,7 @@ Generowana z `EndpointDataSource` działającej aplikacji. „all roles” = ka�
 | GET | `/api/v1/fleet-reports` | all roles |
 | POST | `/api/v1/fleet-reports` | administrator, security-manager, operator |
 | GET | `/api/v1/fleet-reports/{reportId:guid}` | all roles |
-| GET | `/api/v1/fleet-reports/{reportId:guid}/export` | administrator, security-manager, operator |
+| GET | `/api/v1/fleet-reports/{reportId:guid}/export` | all roles |
 | GET | `/api/v1/gaps` | all roles |
 | POST | `/api/v1/ingest/events` | poświadczenie źródła (Bearer) |
 | POST | `/api/v1/ingest/events/dry-run` | poświadczenie źródła (Bearer) |

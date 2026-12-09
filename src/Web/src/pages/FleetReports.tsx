@@ -12,7 +12,7 @@ import { reportFormats, type ReportFormat } from '../api/reports';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
 import { Link } from '../router';
-import { canExport } from './CampaignReports';
+import { canCreateReports } from './CampaignReports';
 
 export type FleetReportsClient = Pick<
   typeof reportsApi,
@@ -74,7 +74,7 @@ export function FleetReports({ tenant, client = defaultClient }: { tenant: Membe
   const [editing, setEditing] = useState<FleetReportSchedule | 'new' | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<MessageKey | null>(null);
-  const may = canExport(tenant);
+  const may = canCreateReports(tenant);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -230,7 +230,7 @@ export function FleetReports({ tenant, client = defaultClient }: { tenant: Membe
                   <th scope="col">{t('overview.fleetEol')}</th>
                   <th scope="col">{t('overview.fleetUnknown')}</th>
                   <th scope="col">{t('overview.fleetDivergent')}</th>
-                  {may && <th scope="col">{t('reports.download')}</th>}
+                  <th scope="col">{t('reports.download')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -264,23 +264,21 @@ export function FleetReports({ tenant, client = defaultClient }: { tenant: Membe
                     <td data-label={t('overview.fleetEol')}>{r.supportEol}</td>
                     <td data-label={t('overview.fleetUnknown')}>{r.updateUnknown}</td>
                     <td data-label={t('overview.fleetDivergent')}>{r.divergent}</td>
-                    {may && (
-                      <td data-label={t('reports.download')}>
-                        <span className="report-formats" role="group" aria-label={t('reports.download')}>
-                          {reportFormats.map((f) => (
-                            <button
-                              key={f}
-                              type="button"
-                              className="button-quiet"
-                              aria-label={t(`reports.format.${f}` as MessageKey)}
-                              onClick={() => download(r, f)}
-                            >
-                              {f.toUpperCase()}
-                            </button>
-                          ))}
-                        </span>
-                      </td>
-                    )}
+                    <td data-label={t('reports.download')}>
+                      <span className="report-formats" role="group" aria-label={t('reports.download')}>
+                        {reportFormats.map((f) => (
+                          <button
+                            key={f}
+                            type="button"
+                            className="button-quiet"
+                            aria-label={t(`reports.format.${f}` as MessageKey)}
+                            onClick={() => download(r, f)}
+                          >
+                            {f.toUpperCase()}
+                          </button>
+                        ))}
+                      </span>
+                    </td>
                   </tr>
                 ))}
               </tbody>

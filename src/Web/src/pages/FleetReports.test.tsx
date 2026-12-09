@@ -76,7 +76,7 @@ const show = (c: FleetReportsClient, role: Role = 'operator', locale: 'en' | 'pl
   );
 
 describe('FleetReports', () => {
-  it('lists schedules and the history with counts and a late run, and lets a viewer only read', async () => {
+  it('lists schedules and the history with counts and a late run, and lets a viewer read and download only', async () => {
     show(client(), 'viewer');
     expect(await screen.findByText('Every Monday at 07:00 (Europe/Warsaw) · Lab App · All customers')).toBeTruthy();
     const history = (await screen.findByRole('heading', { name: 'History' })).closest('section') as HTMLElement;
@@ -85,7 +85,8 @@ describe('FleetReports', () => {
     expect(within(history).getAllByText(/made late/)).toHaveLength(1);
     expect(screen.queryByRole('button', { name: 'Create report' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'New schedule' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'CSV' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
+    expect(within(history).getAllByRole('button', { name: 'CSV' })).toHaveLength(2);
   });
 
   it('creates a schedule and shows field errors from the server', async () => {

@@ -2499,7 +2499,7 @@ paths:
       description: >-
         One rendering of a stored snapshot. JSON is the stored document byte for byte; CSV has one formula-guarded row per
         installation; HTML is a printable page with every value escaped, no script and a sandboxing CSP (T-SEC-05). Bytes
-        that no longer match their hash are refused with 500. Administrator, Security Manager or operator; every export is
+        that no longer match their hash are refused with 500. Every member, a viewer included (PSCP-050); every export is
         audited as fleet_report.exported.
       x-aftory-status: implemented
       x-aftory-task: PSCP-049
@@ -3595,8 +3595,8 @@ paths:
         One rendering of a stored report. JSON is the stored document byte for byte (its SHA-256 equals the report's);
         CSV has one row per installation with formula-guarded cells; HTML is a printable page with every value escaped,
         no script and a sandboxing CSP (T-SEC-05). The recipient reference of a communication and observation payloads are
-        never included (T-SEC-04). Bytes that no longer match their hash are refused with 500. Operator, Security Manager
-        or administrator; every export is audited as campaign.report_exported.
+        never included (T-SEC-04). Bytes that no longer match their hash are refused with 500. Every member, a viewer
+        included (PSCP-050); every export is audited as campaign.report_exported.
       x-aftory-status: implemented
       x-aftory-task: PSCP-035
       parameters:

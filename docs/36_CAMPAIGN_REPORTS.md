@@ -6,7 +6,7 @@ Status: zaimplementowane w PSCP-035, do akceptacji w PR. Spełnia:
 
 - **FR-065:** raport CSV, JSON i HTML ze stanem, zakresem, dowodami i niepewnością. Eksport podlega uprawnieniom i audytowi, czas danych i rewizja polityki są jawne, a raport nie twierdzi, że coś jest „ogólnie bezpieczne”.
 - **T-CAM-02:** raport ze snapshotem. Nowa instalacja dodana po raporcie zmienia kampanię i przegląd, ale nie zmienia raportu, który już powstał.
-- **T-SEC-04:** z raportu nie wychodzą treści obserwacji ani referencja odbiorcy komunikacji. Pobrać raport może tylko operator, Security Manager albo administrator, a każde pobranie trafia do audytu.
+- **T-SEC-04:** z raportu nie wychodzą treści obserwacji ani referencja odbiorcy komunikacji. Pobrać raport może każdy członek organizacji, także viewer (decyzja właściciela z 2026-12-09, [docs/47](47_THREAT_MODEL.md) §6), a każde pobranie trafia do audytu.
 - **T-SEC-05:** komórki CSV są chronione przed formułami. HTML ma każdą wartość zakodowaną, nie zawiera skryptów ani zasobów zewnętrznych i jest serwowany z polityką CSP `sandbox`.
 - Ślad dowodowy: każda instalacja w raporcie wskazuje swoje obserwacje, a każda obserwacja ma źródło, czas, walidację i skrót treści.
 
@@ -58,7 +58,8 @@ Stan aktualności wydań, EOL i rozbieżności węzłów z docs/04 przychodzi z 
 | Działanie | Kto |
 |---|---|
 | Lista raportów, metadane, zapisana ocena, przegląd | wszyscy członkowie |
-| Utworzenie i pobranie raportu | operator, Security Manager, administrator |
+| Utworzenie raportu | operator, Security Manager, administrator |
+| Pobranie raportu | wszystkie role (od PSCP-050) |
 
 ## Ograniczenia
 
