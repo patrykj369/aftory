@@ -37,7 +37,7 @@ Tabela opisuje zamierzenie sprzed implementacji. Wiążąca jest generowana z ko
 | Zbyt szeroki dostęp do środowiska klienta | Brak remote execution i przechowywania haseł klientów; pomiar inicjowany w istniejących granicach zaufania | T-SEC-08 |
 | Fałszywa pewność przez niepełny zakres | Jawna topologia, dowody węzłowe i ważność, unknown/partial, review_required | T-EV-05 |
 
-Przegląd modelu zagrożeń na kodzie, granice zaufania, mapa testów i znaleziska: [docs/47](47_THREAT_MODEL.md) (PSCP-050).
+Przegląd modelu zagrożeń na kodzie, granice zaufania, mapa testów i znaleziska: [docs/47](47_THREAT_MODEL.md) (PSCP-050). Pomiary NFR-03–08, alarmy, kopie i retencja: [docs/48](48_OPERATIONS_RUNBOOK.md) (PSCP-051).
 
 ## 3. Wymagania niefunkcjonalne (proponowane cele pilota, nie pomiary)
 

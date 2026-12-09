@@ -1,0 +1,120 @@
+# 48. Skala, monitoring, retencja i odtwarzanie: runbook (PSCP-051)
+
+[← Threat model](47_THREAT_MODEL.md) · [Wymagania NFR](07_SECURITY_NFR.md) · [Usługi platformy](18_PLATFORM_SERVICES.md) · [Testy](08_TEST_VALIDATION.md) · [DEVELOPMENT.md](../DEVELOPMENT.md)
+
+Status: zaimplementowane w PSCP-051, do akceptacji w PR. Spełnia:
+
+- **T-NFR-01 / NFR-03–06:** test skali pilota z rzeczywistymi pomiarami na opisanym sprzęcie (§6). Cele z docs/07 §3 są celami roboczymi do porównania, nie progami zaliczenia.
+- **T-NFR-02 / NFR-07:** kopia i odtworzenie z kontrolą spójności, zmierzone RPO/RTO (§3).
+- **T-NFR-03 / NFR-08:** metryki, stan kolejek, heartbeat workera, alarmy z kodami i ten runbook (§1–2).
+- **Retencja:** decyzja właściciela 2026-12-09, kompaktowanie powtórzonych heartbeatów po 90 dniach (§4).
+- RLS, osobne role bazy i szyfrowanie kluczy data protection wydzielono decyzją właściciela 2026-12-09 do **PSCP-059** (przed pilotem).
+
+## 1. Monitoring
+
+Bez dodatkowych usług. Stan liczy się z bazy przy każdym zapytaniu, więc działa też wtedy, gdy worker stoi.
+
+| Gdzie | Co |
+|---|---|
+| `GET /health/operations` | JSON ze stanem kolejek, ingestu, synchronizacji i workerów oraz listą alarmów. HTTP 200 przy `ok`, 503 przy `warning` albo `critical`. Bez danych tenantów (same liczby). W Compose nginx zwraca na tej ścieżce 404: endpoint jest dla monitoringu w sieci wewnętrznej, nie dla internetu. |
+| `dotnet Aftory.Api.dll operations` | To samo w konsoli kontenera `api`. Kod wyjścia 0 `ok`, 1 `warning`, 2 `critical`; nadaje się do crona albo sprawdzenia w skrypcie. |
+| Log workera | Co 5 minut (`Operations:AlertLogInterval`) każdy aktywny alarm jako `Error` (critical) albo `Warning`, z kodem. |
+| Tabela `worker_heartbeats` | Worker zapisuje się co 30 s (`Operations:HeartbeatInterval`): identyfikator, host, start, ostatni sygnał. Wpisy starsze niż doba są usuwane. |
+| Metryki .NET (`System.Diagnostics.Metrics`, meter `Aftory`) | `aftory.jobs.completed`, `aftory.jobs.duration`, `aftory.outbox.handled`, `aftory.outbox.delay` (czas od zdarzenia do oceny), `aftory.ingest.events` (wynik), `aftory.plans.duration` (tryb, powód heurystyki), `aftory.dependency_track.syncs` (wynik). Podgląd bez instalacji czegokolwiek w obrazie: `dotnet-counters monitor --counters Aftory -p <pid>` z hosta deweloperskiego; eksport do Prometheus/OTel to decyzja dystrybucji (PSCP-056). |
+
+Logi są strukturalne (JSON) z identyfikatorem korelacji (PSCP-004). Sekrety i tokeny nie trafiają do logów (T-SEC-04, docs/47).
+
+## 2. Alarmy i co robić
+
+Progi w sekcji `Operations` konfiguracji (`Operations__OutboxLag=00:05:00` itd.).
+
+| Kod | Waga | Kiedy | Co zrobić |
+|---|---|---|---|
+| `worker_silent` | critical | Brak heartbeatu workera od 2 min (`WorkerSilentAfter`) albo nigdy. Nic w tle nie działa: oceny, importy, synchronizacje, raporty cykliczne. | `docker compose ps worker`, `docker compose logs --tail 200 worker`. Restart `docker compose restart worker`. Odczyty w UI liczą stan w chwili odczytu, więc wygasanie dowodów działa dalej (FR-046), ale nowe zdarzenia czekają. |
+| `job_queue_lag` | warning | Najstarsze należne zadanie czeka ponad 5 min. | Sprawdzić, czy worker żyje i nie wisi na jednym długim zadaniu (`aftory.jobs.duration`, log). Duży import to zadanie asynchroniczne z założenia; alarm znika, gdy kolejka zejdzie. |
+| `jobs_dead_lettered` | warning | Zadanie wyczerpało próby. | Przyczyna w `GET /api/v1/jobs/{id}` (pole błędu) i w logu. Po usunięciu przyczyny `POST /api/v1/jobs/{id}/retry`. Nic nie jest ponawiane po cichu. |
+| `outbox_lag` | warning | Najstarsze zdarzenie czeka na ocenę ponad 2 min (NFR-06 zakłada 60 s). | Przy chwilowym zalewie (np. kolektory po awarii sieci) kolejka schodzi sama, tempo w §6. Trwały lag: drugi worker (§5) albo mocniejsza maszyna. |
+| `outbox_quarantined` | warning | Wiadomość padała przy każdej próbie i nie jest już ponawiana. | Log workera z identyfikatorem wiadomości. To błąd do zgłoszenia, nie stan do zignorowania: ocena węzła mogła nie powstać. |
+| `dependency_track_stale` | warning | Połączenie z aktywnymi mapowaniami bez udanej synchronizacji przez 3 interwały. | Ekran Integracje, `GET /api/v1/integrations/status`. Zwykle serwer DT nieosiągalny albo klucz wygasł. |
+| `dependency_track_failing` | warning | Kontrola połączenia albo ostatnia synchronizacja kończy się błędem. | Jak wyżej; błąd jest w statusie mapowania. Znaleziska z ostatniej udanej synchronizacji zostają. |
+| `ingest_rejections` | warning | Ponad 20% zdarzeń z ostatniej godziny odrzucone albo w kwarantannie (od 20 zdarzeń). | Ekran źródła: ostatnia odmowa i powód. Zwykle źle ustawiony zakres źródła, odwołany token albo kolektor z niezgodnym zegarem. |
+
+## 3. Kopia i odtworzenie (NFR-07, T-NFR-02)
+
+Kopia obejmuje **bazę** (wszystko, w tym klucze data protection) i **wolumen `raw-data`** (oryginalne SBOM-y, raporty skanerów, pliki importów). Jedno bez drugiego nie wystarcza: baza wskazuje pliki po SHA-256, a pliki bez bazy nie mają właściciela.
+
+```bash
+scripts/backup.sh [katalog]                 # domyślnie ./backups/aftory-<czas UTC>/
+AFTORY_BACKUP_GPG_RECIPIENT=<klucz> scripts/backup.sh   # oba pliki szyfrowane gpg
+scripts/restore.sh backups/aftory-<czas> --yes          # zastępuje bieżące dane, bez cofnięcia
+```
+
+| Krok kopii | Co robi |
+|---|---|
+| `verify` przed kopią | `dotnet Aftory.Api.dll verify` w kontenerze `api`: brak oczekujących migracji, obecne wyzwalacze historii (co najmniej 70), liczby wierszy kluczowych tabel, SHA-256 każdego zapisanego dokumentu zgodne z bazą. |
+| Baza | `pg_dump -Fc --no-owner` (spójna migawka bez zatrzymywania aplikacji). |
+| Dokumenty | `tar` wolumenu `raw-data` obrazem `postgres:17-alpine`, który już jest na maszynie. Dokumenty są tylko dopisywane, więc plik dodany w trakcie kopii najwyżej nie ma jeszcze wiersza w bazie. |
+| Manifest | `manifest.txt`: czas, migracja, SHA-256 obu plików, czasy kroków. Katalog `700`, pliki `600`. |
+
+Odtworzenie sprawdza manifest, zatrzymuje `api`, `worker` i `web`, tworzy bazę od nowa, `pg_restore`, rozpakowuje dokumenty, uruchamia usługi, czeka na healthcheck i porównuje wynik `verify` z zapisanym przy kopii. Różnica to błąd odtworzenia, nie ostrzeżenie.
+
+Kopia zawiera klucze data protection i dane wszystkich organizacji: trzymać ją tak jak bazę, najlepiej szyfrowaną (`AFTORY_BACKUP_GPG_RECIPIENT`) i poza maszyną z bazą. Harmonogram (cron/systemd timer) i miejsce przechowywania należą do dystrybucji pilota (PSCP-056). Skrypty są w bashu; na Windows uruchamiać z WSL albo Git Bash.
+
+**Pomiar (§6):** zrzut bazy pilota w skali 5 × 100 tys. zdarzeń (1,3 GB) trwa 17 s, odtworzenie 20 s, więc o RTO decyduje człowiek (decyzja, przygotowanie maszyny, `docker compose up`), nie dane. Robocze cele RPO ≤ 24 h i RTO ≤ 8 h są osiągalne przy kopii raz na dobę; RPO wyznacza częstotliwość kopii. Test `BackupRestoreTests` sprawdza przy każdej bramce: zrzut, odtworzenie do pustej bazy, te same liczby `verify`, identyczne bajty dokumentu, obecne wyzwalacze, wykrycie uszkodzonego pliku. Skrypty Compose sprawdzono składniowo; ich pełny przebieg na stosie Compose należy do onboardingu pilota (PSCP-056), bo wymaga zbudowanych obrazów.
+
+## 4. Retencja (decyzja właściciela 2026-12-09)
+
+Kolektor z domyślnym heartbeatem (15 min) dodaje 96 obserwacji na węzeł na dobę. Heartbeat, który mówi to samo co poprzedni i następny, po czasie nie wnosi informacji.
+
+- **Co jest usuwane:** starsze niż 90 dni (`Retention:CompactAfterDays`) środki serii identycznych ocen węzła (ten sam stan, wydanie, powody, polityka, algorytm), a potem środki serii identycznych zaakceptowanych obserwacji runtime (ten sam start procesu, metoda, deklarowane i rozpoznane wydanie, artefakty), na które nic już nie wskazuje.
+- **Co zostaje zawsze:** każda zmiana, pierwszy i ostatni element każdej serii, wszystko, na co wskazuje pozostała ocena albo raport kampanii, ponowne sprawdzenia, obserwacje odrzucone i w kwarantannie, wszystkie zmiany, deploymenty, audyt, migawki raportów. Historia nadal pokazuje, od kiedy do kiedy węzeł był w danym stanie.
+- **Jak:** worker raz na dobę (`Worker:RetentionHours`, pierwszy przebieg 10 min po starcie), jedna transakcja na organizację, najwyżej 50 000 ocen na przebieg (`Retention:MaxEvaluationsPerRun`), wpis audytu `retention.compacted` z liczbami. `Retention:Enabled=false` wyłącza (np. na czas dochodzenia).
+- **Baza pilnuje reguły:** wyzwalacze `observations`, `observation_recognitions` i `node_evaluations` odrzucają DELETE, chyba że transakcja ustawiła `aftory.retention = 'compaction'` (robi to tylko kompaktowanie). UPDATE i TRUNCATE są odrzucane zawsze. To wyjątek od append-only dopuszczony decyzją właściciela, opisany w docs/47 §5.
+
+## 5. Pojemność i skalowanie
+
+- Jeden worker przetwarza zdarzenia po kolei; tempo w §6. Kolejki (outbox i zadania) biorą wiadomości `FOR UPDATE SKIP LOCKED`, więc drugi kontener workera nie zdubluje pracy. Nie zmierzono tego w PSCP-051; przed użyciem w pilocie sprawdzić w onboardingu.
+- Odczyty liczą stan w chwili odczytu (FR-046), więc ich koszt rośnie z liczbą węzłów w zakresie, nie z historią: ocena bierze najwyżej 100 ostatnich obserwacji węzła (§6).
+- Limit przyjęć na źródło `Ingest:EventsPerMinute` (600) chroni przed zalewem jednego źródła; tysiące węzłów jednego kolektora przy krótkim heartbeacie mogą wymagać podniesienia.
+
+## 6. Test skali (T-NFR-01)
+
+```bash
+scripts/scale.sh            # pełna skala pilota, ponad godzinę na 4 rdzeniach
+AFTORY_SCALE_TENANTS=1 AFTORY_SCALE_EVENTS=15000 scripts/scale.sh   # szybki przebieg, kilka minut
+```
+
+Test `ScaleTests` działa tylko z `AFTORY_SCALE` (katalog wyników, skrypt ustawia `artifacts/scale/`); bramka go nie uruchamia. Aftory na Kestrelu pod 127.0.0.1 (prawdziwe HTTP), PostgreSQL 17 w kontenerze, jedna pętla workera jak w `PlatformWorker`. Dane są syntetyczne i generowane w teście; wyniki w `results.md`.
+
+### Przebieg 2026-12-09 (pełna skala NFR-03)
+
+**Sprzęt i środowisko.** Jedna maszyna wirtualna w chmurze: 4 rdzenie logiczne Intel Xeon 2,3 GHz, 16 GB RAM, Ubuntu 24.04. Na tych samych 4 rdzeniach: API (Kestrel, Debug build testów), pętla workera, PostgreSQL 17 w Dockerze (domyślna konfiguracja obrazu), 32 nadawców zdarzeń i 10 użytkowników testu. Port bazy przechodzi przez `docker-proxy` Testcontainers, który przy ingestu zużywał około pół rdzenia; w Compose baza jest w sieci wewnętrznej bez tego narzutu. Pilot na osobnej maszynie dla bazy i aplikacji będzie szybszy; to są wartości ostrożne, nie obietnica.
+
+**Dane.** 5 organizacji, każda: 500 instalacji, 1500 węzłów (import CSV), 50 wydań z manifestami, ustalenia GHSA na co drugim wydaniu, 99 000 heartbeatów runtime (66 na węzeł, co minutę, jedna trzecia węzłów przechodzi w połowie na nowsze wydanie z restartem). Razem 495 000 zdarzeń, 30 450 ocen węzłów, baza 1,3 GB. Czas całego przebiegu: 1 h 59 min.
+
+| Obszar | Cel roboczy (docs/07) | Wynik | Ocena |
+|---|---|---|---|
+| Ingest (NFR-03) | 100 tys. zdarzeń/tenant | 495 000 przyjętych, 0 odrzuconych, 366 zdarzeń/s, odpowiedź p50 85 ms, p95 120 ms | spełnione |
+| Ocena po zalewie | — | worker 92 oceny/s, ~12 poleceń SQL na ocenę; zaległość 513 tys. zeszła w 93 min | zachowanie przy awarii, nie typowe obciążenie |
+| Aktualność (NFR-06) | ≤ 60 s typowo | przy stałych 25 zdarzeniach/s (heartbeat co 5 min we wszystkich 7500 węzłach) i 10 czytających: p50 23 s, p95 50 s, max 55 s | na granicy; przy domyślnym heartbeacie (8/s) z zapasem |
+| Lista instalacji, szczegół, obserwacje źródła (NFR-04) | p95 ≤ 2 s | same: 6–10 ms; pod obciążeniem p95 0,5–1,1 s | spełnione |
+| Ekspozycja, kampania, flota, przegląd (NFR-04) | p95 ≤ 2 s | same: 1,1–2,0 s (prawie cały czas w SQL); pod obciążeniem 10 użytkowników p95 9–11 s | **niespełnione**, §7 |
+| Planner (NFR-05) | heurystyka ≤ 5 s | 500 akcji, 2000 luk: solver 34 ms, od żądania do wyniku 3,7 s, otwarcie gotowego planu 1,5 s | spełnione |
+| Eksport CSV ekspozycji, migawki raportów | — | eksport 1,1 s (500 instalacji); raport floty 1,5 s; raport kampanii 1,2 s | — |
+| Kopia (NFR-07) | RPO ≤ 24 h | `pg_dump -Fc` 16,8 s, 214 MB; dokumenty 0,4 MB | spełnione przy kopii dobowej |
+| Odtworzenie (NFR-07) | RTO ≤ 8 h | `pg_restore` do pustej bazy 19,5 s; liczby wierszy w 17 tabelach zgodne | spełnione; RTO wyznacza człowiek i maszyna, nie dane |
+| Przegląd floty workera | — | 1500 węzłów jednej organizacji: 0,8 s (osobny krótszy przebieg, 10 heartbeatów na węzeł) | — |
+| Kompaktowanie | — | jedna organizacja, cała historia kwalifikowana: 94 718 obserwacji i 1085 ocen usuniętych w 7,0 s, jedna transakcja | — |
+
+Pełny raport generowany przez test: `artifacts/scale/results.md` (poza repozytorium).
+
+**Znalezione i poprawione w tym zadaniu** (zmierzone na 1 organizacji, 15 tys. zdarzeń, przed i po):
+
+- Ocena węzła czytała **całą historię obserwacji** węzła z treścią JSON i dopiero w pamięci brała 100 najnowszych. Koszt rósł bez granic z każdym heartbeatem. Teraz baza zwraca najwyżej 100 najnowszych na węzeł (`LATERAL ... LIMIT 100` po indeksie `(tenant_id, node_id, observed_at)`), treść tylko dla zmian i pipeline'ów, ostatnią ocenę węzła wybiera baza, a zakres źródeł sprawdza zbiór zamiast przeszukiwania listy. Ten sam wynik silnika (testy dowodów bez zmian); odczyty ekspozycji, kampanii, floty i przeglądu 2,5 razy szybsze.
+- Heurystyka plannera przeszukiwała wszystkich kandydatów w każdej rundzie. Przy 500 akcjach na 500 instalacjach (250 tys. kandydatów) 13–28 s samego solvera. Teraz greedy leniwy (kolejka priorytetowa, zysk tylko maleje) i rzadkie maski bitowe: 0,9–1,2 s, a dla katalogu z akcjami klientów 31–34 ms. Wybór i wyjaśnienie identyczne co do kroku; pilnuje tego test porównujący z dawną implementacją na losowych problemach (`PlanSolverTests`).
+
+## 7. Otwarte po pomiarze
+
+- **Widoki liczone dla całej floty są za wolne przy pełnej historii** (ekspozycja, kampania, flota, przegląd: p95 9–11 s przy 10 równoległych użytkownikach na tej maszynie). Przyczyna: odczyt liczy stan każdego węzła od nowa z do 100 ostatnich obserwacji (FR-046), czyli około 100 tys. wierszy na odczyt organizacji z 1500 węzłami. Przy domyślnym heartbeacie (96 na dobę) limit 100 jest zawsze pełny. Kierunek: odczyt z ostatniej zapisanej oceny węzła i sprawdzenie ważności w chwili odczytu (wygasanie dalej nie zależy od workera), albo osobna maszyna dla bazy. To zmiana sposobu liczenia stanu przy odczycie, więc idzie osobnym zadaniem przed pilotem (PSCP-065), nie cichą optymalizacją.
+- Drugi worker równolegle (§5) nie był mierzony.
+- Skrypty `backup.sh` i `restore.sh` sprawdzone składniowo; pełny przebieg na Compose w onboardingu pilota (PSCP-056). Mechanizm (`pg_dump`/`pg_restore`, `verify`) przechodzi w teście przy każdej bramce i w pełnej skali.

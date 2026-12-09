@@ -45,9 +45,9 @@ Zarejestrować: publikacja wydania, pobranie, deployment, pomiar runtime, częś
 | T-SEC-06 | Niedozwolony host/redirect w konektorze | Brak połączenia, widoczny błąd | NFR-01 |
 | T-SEC-07 | CSRF, niepoprawny token, nieaktywne członkostwo | Odmowa | FR-002,003 |
 | T-SEC-08 | Próba wywołania dowolnego polecenia u klienta | Brak takiej zdolności w produkcie (T-SEC-01–08 po wszystkich ścieżkach: [docs/47](47_THREAT_MODEL.md)) | FR-073 |
-| T-NFR-01 | Obciążenie i duży planner/import | Quoty, limity, pomiary p95, brak blokady API | NFR-03–06 |
-| T-NFR-02 | Odtworzenie po awarii | Udokumentowany wynik RPO/RTO i spójność danych | NFR-07 |
-| T-NFR-03 | Dostępność, uruchomienie lokalne, alerty | Smoke, klawiatura, runbook | NFR-08–11 |
+| T-NFR-01 | Obciążenie i duży planner/import | Quoty, limity, pomiary p95, brak blokady API ([docs/48 §6](48_OPERATIONS_RUNBOOK.md), `scripts/scale.sh`) | NFR-03–06 |
+| T-NFR-02 | Odtworzenie po awarii | Udokumentowany wynik RPO/RTO i spójność danych ([docs/48 §3](48_OPERATIONS_RUNBOOK.md), `BackupRestoreTests`) | NFR-07 |
+| T-NFR-03 | Dostępność, uruchomienie lokalne, alerty | Smoke, klawiatura, runbook (alarmy: [docs/48 §1–2](48_OPERATIONS_RUNBOOK.md), `OperationsTests`) | NFR-08–11 |
 
 Unit: reguły domeny, parser, solver z referencyjnym brute-force dla małych zbiorów, zegar kontrolowany. Integration: PostgreSQL, izolacja, worker, outbox, retry, API contract tests. E2E: scenariusz od onboarding do report i ponownego otwarcia. Security: testy negatywne również dla eksportów i zadań w tle. Do każdego błędu regresyjny test. Testy manualne w przeglądarce dla kluczowych ekranów.
 

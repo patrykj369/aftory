@@ -115,3 +115,15 @@ public sealed class RawDocument : ITenantOwned
     public required string MediaType { get; init; }
     public DateTimeOffset StoredAt { get; init; }
 }
+
+/// <summary>
+/// Last sign of life of one worker process (PSCP-051). Instance-level, not tenant data: the operations monitor
+/// raises <c>worker_silent</c> when no worker has been seen for a while.
+/// </summary>
+public sealed class WorkerHeartbeat
+{
+    public required string WorkerId { get; init; }
+    public required string Host { get; init; }
+    public DateTimeOffset StartedAt { get; init; }
+    public DateTimeOffset SeenAt { get; set; }
+}

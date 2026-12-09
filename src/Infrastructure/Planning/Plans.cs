@@ -167,6 +167,7 @@ public sealed class PlanService(AftoryDbContext db, ActionCatalog catalog, JobSc
         plan.Result = JsonSerializer.Serialize(Explain(problem, solved), Json);
         plan.ElapsedMs = clockStart.ElapsedMilliseconds;
         plan.ComputedAt = clock.UtcNow;
+        Platform.AftoryMetrics.Plan(plan.Mode, plan.HeuristicReason, plan.ElapsedMs.Value);
         audit.Add("plan.computed", plan.TenantId, objectType: "campaign_plan", objectId: plan.Id.ToString(),
             details: new { plan.Mode, plan.CoveredGaps, plan.TotalGaps, plan.ExpectedMinutes, plan.InputDigest });
         await db.SaveChangesAsync(ct);

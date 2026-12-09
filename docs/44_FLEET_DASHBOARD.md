@@ -64,6 +64,6 @@ Stan liczy się na odczycie dla wszystkich instalacji w zakresie, maksymalnie 50
 
 ## Ograniczenia
 
-- Każdy odczyt ocenia cały zakres (do 5000 instalacji, partiami po 100). Czas odpowiedzi dla dużych flot zmierzy PSCP-051. Przy przekroczeniu limitu ekran prosi o zawężenie zakresu.
+- Każdy odczyt ocenia cały zakres (do 5000 instalacji, partiami po 100). Zmierzone w PSCP-051 (docs/48 §6): 1500 węzłów z pełną historią 1,3 s sam odczyt, p95 11 s przy 10 równoległych użytkownikach na 4 rdzeniach; przyspieszenie to PSCP-065. Przy przekroczeniu limitu ekran prosi o zawężenie zakresu.
 - Listy produktów i klientów w wyborze zakresu to ich pierwsza strona API.
 - Migawki i ich historia są w docs/45; tu jest stan bieżący, a historia instalacji jest na jej stronie.

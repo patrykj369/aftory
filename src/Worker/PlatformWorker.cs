@@ -20,6 +20,7 @@ internal sealed partial class PlatformWorker(
     JobRunner jobs,
     CampaignReviewSweep campaigns,
     FleetSweep fleet,
+    RetentionSweep retention,
     FleetReportScheduler reports,
     DependencyTrackScheduler dependencyTrack,
     DependencyTrackOptions dependencyTrackOptions,
@@ -35,6 +36,8 @@ internal sealed partial class PlatformWorker(
         var nextFleet = DateTimeOffset.UtcNow;
         var reportsEvery = TimeSpan.FromMinutes(configuration.GetValue("Worker:ReportSchedulerMinutes", 1.0));
         var nextReports = DateTimeOffset.UtcNow;
+        var retentionEvery = TimeSpan.FromHours(configuration.GetValue("Worker:RetentionHours", 24.0));
+        var nextRetention = DateTimeOffset.UtcNow + TimeSpan.FromMinutes(10);
         var syncEvery = TimeSpan.FromMinutes(dependencyTrackOptions.SchedulerMinutes);
         var nextSync = DateTimeOffset.UtcNow;
         LogStarted(logger, jobs.WorkerId);
@@ -62,6 +65,12 @@ internal sealed partial class PlatformWorker(
                 {
                     nextReports = DateTimeOffset.UtcNow + reportsEvery;
                     worked += await reports.EnqueueDueAsync(stoppingToken);
+                }
+
+                if (DateTimeOffset.UtcNow >= nextRetention)
+                {
+                    nextRetention = DateTimeOffset.UtcNow + retentionEvery;
+                    await retention.SweepAsync(stoppingToken);
                 }
 
                 if (DateTimeOffset.UtcNow >= nextSync)

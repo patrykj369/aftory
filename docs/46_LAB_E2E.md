@@ -69,4 +69,4 @@ Poprawka w silniku węzła (docs/28): obserwacja **innego, wcześniej uruchomion
 - Logowanie OIDC jest zastąpione testowym endpointem sesji (wszystko po zalogowaniu to kod produkcyjny).
 - Worker nie jest osobnym procesem. Test wywołuje te same `JobRunner`, `OutboxDispatcher` i `CampaignReviewSweep` co `Aftory.Worker`.
 - Pipeline to lokalny emitter kontraktu Azure DevOps, nie prawdziwy Azure DevOps (docs/08 §3: transport zewnętrznego pipeline'u odnotowuje się osobno).
-- 5 węzłów i 4 instalacje. Skala to PSCP-051.
+- 5 węzłów i 4 instalacje. Skalę mierzy osobny test (docs/48 §6).

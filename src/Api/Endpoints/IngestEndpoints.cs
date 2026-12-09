@@ -98,6 +98,8 @@ internal static class IngestEndpoints
                 }
 
                 var result = await ingest.IngestAsync(source, context.Credential!, evt, ct);
+                Aftory.Infrastructure.Platform.AftoryMetrics.Ingest(result.Observation?.Validation == Aftory.Domain.Evidence.EvidenceValidation.Quarantined && result.Outcome == IngestOutcome.Stored
+                    ? "quarantined" : result.Outcome.ToString().ToLowerInvariant());
                 return result.Outcome switch
                 {
                     IngestOutcome.Stored => TypedResults.Accepted((string?)null, Receipt(result.Observation!)),

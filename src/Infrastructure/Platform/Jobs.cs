@@ -178,6 +178,7 @@ public sealed partial class JobRunner(IServiceScopeFactory scopes, IClock clock,
             leaseToken.CancelAfter(options.Lease);
             await handler.HandleAsync(job, leaseToken.Token);
             await FinishAsync(job, JobState.Succeeded, null, null, CancellationToken.None);
+            AftoryMetrics.Job(job.Type, "succeeded", clock.UtcNow - now);
             LogSucceeded(logger, job.Id, job.Type, job.Attempts);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -190,6 +191,7 @@ public sealed partial class JobRunner(IServiceScopeFactory scopes, IClock clock,
             var dead = job.Attempts >= job.MaxAttempts;
             var runAfter = dead ? (DateTimeOffset?)null : clock.UtcNow + Backoff.Delay(job.Attempts, options.BaseDelay, options.MaxDelay);
             await FinishAsync(job, dead ? JobState.DeadLettered : JobState.Failed, Backoff.Describe(ex), runAfter, CancellationToken.None);
+            AftoryMetrics.Job(job.Type, dead ? "dead_lettered" : "failed", clock.UtcNow - now);
             LogFailed(logger, ex, job.Id, job.Type, job.Attempts, dead);
         }
 

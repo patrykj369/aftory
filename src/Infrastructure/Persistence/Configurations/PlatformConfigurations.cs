@@ -143,3 +143,17 @@ internal sealed class RawDocumentConfiguration : IEntityTypeConfiguration<RawDoc
         b.HasOne<Domain.Identity.Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
     }
 }
+
+internal sealed class WorkerHeartbeatConfiguration : IEntityTypeConfiguration<WorkerHeartbeat>
+{
+    public void Configure(EntityTypeBuilder<WorkerHeartbeat> b)
+    {
+        b.ToTable("worker_heartbeats");
+        b.HasKey(x => x.WorkerId);
+        b.Property(x => x.WorkerId).HasColumnName("worker_id").HasMaxLength(100);
+        b.Property(x => x.Host).HasColumnName("host").HasMaxLength(200);
+        b.Property(x => x.StartedAt).HasColumnName("started_at");
+        b.Property(x => x.SeenAt).HasColumnName("seen_at");
+        b.HasIndex(x => x.SeenAt);
+    }
+}
