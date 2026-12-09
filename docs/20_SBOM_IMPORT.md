@@ -25,7 +25,7 @@ Status: zaimplementowane w PSCP-011, do akceptacji w PR. Spełnia FR-012 i FR-01
 | Niezmienność | Rewizje i komponenty: trigger odrzuca UPDATE, DELETE i TRUNCATE. Importów nie da się usunąć | ADR-005, dowód |
 | Ponowna weryfikacja ocen | Każda nowa rewizja publikuje `sbom.revision_created` (wydanie, rewizja, poprzednia rewizja) w outbox. Konsumentem będą oceny wydań (PSCP-015), które oznaczą zależne oceny do review | FR-013. Ocen jeszcze nie ma, zdarzenie jest gotowe |
 | Wyszukiwanie komponentów | Po nazwie lub purl (`q`), stronicowane. Indeks haszowy po `purl` pod dopasowanie ustaleń (PSCP-014) | purl nie ma limitu długości, indeks B-tree mógłby odrzucić długi wpis |
-| Pobranie oryginału | Wszystkie role z dostępem do wydania. Każde pobranie trafia do audytu `sbom.downloaded` | SBOM ujawnia zależności klienta (docs/07, T-SEC-04) |
+| Pobranie oryginału | Administrator, Security Manager i operator (viewer nie od PSCP-050, [docs/47](47_THREAT_MODEL.md) F1). Każde pobranie trafia do audytu `sbom.downloaded` | SBOM ujawnia zależności klienta (docs/07, T-SEC-04) |
 | Nieudane zadanie | Import zostaje „w walidacji”, a UI pokazuje stan zadania. Ponowienie działa przez `POST /jobs/{id}/retry` (PSCP-006) | Błąd techniczny nie jest wynikiem walidacji |
 
 ## Poza zakresem

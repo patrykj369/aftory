@@ -30,6 +30,9 @@ internal static class SbomEndpoints
 
     private static readonly Role[] Writers = [Role.Administrator, Role.SecurityManager, Role.Operator];
 
+    /// <summary>Taking the raw document out is an export: not for viewers by default (docs/07 §1, PSCP-050).</summary>
+    private static readonly Role[] Exporters = [Role.Administrator, Role.SecurityManager, Role.Operator];
+
     public static IEndpointRouteBuilder MapSbomEndpoints(this IEndpointRouteBuilder app)
     {
         var limit = app.ServiceProvider.GetRequiredService<StorageOptions>().MaxDocumentBytes;
@@ -118,7 +121,7 @@ internal static class SbomEndpoints
                 await audit.AppendAsync("sbom.downloaded", member.TenantId, Domain.Platform.AuditOutcome.Succeeded, "sbom_revision", revisionId.ToString(), ct: ct);
                 return TypedResults.Stream(stream, SbomImports.MediaType, $"sbom-r{revision!.Revision}-{revision.DocumentSha256[..12]}.cdx.json");
             })
-            .WithName("DownloadSbom").WithTags("Products").RequireTenant(Roles.All);
+            .WithName("DownloadSbom").WithTags("Products").RequireTenant(Exporters);
 
         return app;
     }

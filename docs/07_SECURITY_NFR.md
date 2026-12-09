@@ -16,6 +16,8 @@ PSCP przetwarza wrażliwe informacje o podatnościach i wersjach produktów. Nie
 | Eksport danych | Tak | Tak | Tylko przyznany zakres | Nie domyślnie | Nie |
 | Audyt | Tak | Tak (zakres bezpieczeństwa) | Nie | Nie | Nie |
 
+Tabela opisuje zamierzenie sprzed implementacji. Wiążąca, generowana z kodu macierz dostępu do każdej ścieżki API i rozbieżności z tą tabelą: [docs/47](47_THREAT_MODEL.md) §6–7.
+
 \* Administrator może otrzymać oddzielną rolę Security Manager, ale nie przez samą funkcję admina. Role addytywne w obrębie tenanta; wszystkie ścieżki sprawdzają zakres. Platform operator (serwis) oddzielny od administratora tenantowego; brak domyślnego wglądu w dane, dostęp awaryjny czasowy i audytowany.
 
 ## 2. Model zagrożeń
@@ -34,6 +36,8 @@ PSCP przetwarza wrażliwe informacje o podatnościach i wersjach produktów. Nie
 | Przejęcie sesji / CSRF | Bezpieczne cookie, HTTPS, SameSite, CSRF protection, walidacja issuer/audience/nonce | T-SEC-07 |
 | Zbyt szeroki dostęp do środowiska klienta | Brak remote execution i przechowywania haseł klientów; pomiar inicjowany w istniejących granicach zaufania | T-SEC-08 |
 | Fałszywa pewność przez niepełny zakres | Jawna topologia, dowody węzłowe i ważność, unknown/partial, review_required | T-EV-05 |
+
+Przegląd modelu zagrożeń na kodzie, granice zaufania, mapa testów i znaleziska: [docs/47](47_THREAT_MODEL.md) (PSCP-050).
 
 ## 3. Wymagania niefunkcjonalne (proponowane cele pilota, nie pomiary)
 

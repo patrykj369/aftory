@@ -46,8 +46,10 @@ internal static class PlanEndpoints
             })
             .WithName("ComputePlan").WithTags("Planner").RequireTenant(Writers);
 
-        app.MapGet("/api/v1/campaigns/{campaignId:guid}/plans", async (Guid campaignId, PlanService plans, CancellationToken ct) =>
-            TypedResults.Ok(new PlanListDto([.. (await plans.ListAsync(campaignId, ct)).Select(p => ToDto(p, null, full: false))])))
+        app.MapGet("/api/v1/campaigns/{campaignId:guid}/plans", async Task<IResult> (Guid campaignId, PlanService plans, CancellationToken ct) =>
+            await plans.ListAsync(campaignId, ct) is { } list
+                ? TypedResults.Ok(new PlanListDto([.. list.Select(p => ToDto(p, null, full: false))]))
+                : Problems.NotFound())
             .WithName("ListCampaignPlans").WithTags("Planner").RequireTenant(Roles.All);
 
         app.MapGet("/api/v1/plans/{planId:guid}", async (Guid planId, PlanService plans, CancellationToken ct) =>

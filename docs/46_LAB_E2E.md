@@ -1,6 +1,6 @@
 # 46. E2E całego workflow na labie (PSCP-044)
 
-[← Raporty cykliczne floty](45_FLEET_REPORTS.md) · [Laboratorium](../lab/README.md) · [Oczekiwane wyniki](../lab/EXPECTED.md) · [Testy §2 i T-INT-01](08_TEST_VALIDATION.md) · [Dependency-Track](37_DEPENDENCY_TRACK.md) · [Kontrakt CI/CD](38_CICD_CONTRACT.md) · [Collector SDK](41_COLLECTOR_SDK.md)
+[← Raporty cykliczne floty](45_FLEET_REPORTS.md) · [Laboratorium](../lab/README.md) · [Oczekiwane wyniki](../lab/EXPECTED.md) · [Testy §2 i T-INT-01](08_TEST_VALIDATION.md) · [Dependency-Track](37_DEPENDENCY_TRACK.md) · [Kontrakt CI/CD](38_CICD_CONTRACT.md) · [Collector SDK](41_COLLECTOR_SDK.md) · [Threat model →](47_THREAT_MODEL.md)
 
 Status: zaimplementowane w PSCP-044, do akceptacji w PR. Spełnia:
 

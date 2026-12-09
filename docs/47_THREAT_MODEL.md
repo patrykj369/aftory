@@ -1,0 +1,317 @@
+# 47. Threat model i przegląd bezpieczeństwa (PSCP-050)
+
+[← E2E na labie](46_LAB_E2E.md) · [Bezpieczeństwo i NFR](07_SECURITY_NFR.md) · [Testy T-SEC](08_TEST_VALIDATION.md) · [Tożsamość i tenant](17_IDENTITY_TENANCY.md) · [Usługi platformy](18_PLATFORM_SERVICES.md) · [Źródła](25_EVIDENCE_SOURCES.md)
+
+Status: przegląd wykonany w PSCP-050 na kodzie z `main` po PSCP-044, do akceptacji w PR. Spełnia:
+
+- **T-SEC-01–08** (docs/08): każdy test ma tu wskazany plik, a testy przekrojowe idą po **wszystkich** ścieżkach API, nie po wybranych przykładach.
+- **AC PSCP-050:** brak krytycznych luk. Trzy znalezione słabości poprawiono w tym zadaniu (§5), dwie rozbieżności dokumentacji są opisane i czekają na decyzję właściciela.
+- **Przegląd wszystkich ścieżek:** macierz dostępu (§7) i inwentarz blokad historii (§8) są generowane z działającej aplikacji i z bazy. Test pada, gdy kod i ten dokument się rozjadą, więc każda nowa ścieżka albo tabela bez blokady wyjdzie w review.
+
+## 1. Co chronimy
+
+| Zasób | Dlaczego |
+|---|---|
+| Dane o podatnościach, SBOM, ustalenia i ekspozycja klientów | Ujawnienie mówi atakującemu, który klient ma niezałatany komponent. |
+| Dowody runtime i historia (obserwacje, oceny, audyt, raporty) | Podmiana historii daje fałszywe „naprawione” albo zaciera, kto o czym wiedział. |
+| Poświadczenia źródeł, klucz Dependency-Track, zaproszenia, sesje | Pozwalają podszyć się pod integrację albo użytkownika. |
+| Granica organizacji (tenant) | Jedna instancja obsługuje wiele organizacji. Wyciek między nimi to najpoważniejsza klasa błędu. |
+
+## 2. Granice zaufania
+
+1. **Przeglądarka → API.** Cookie `__Host-aftory` (BFF), CSRF dla każdej metody zmieniającej stan, rola sprawdzana na serwerze przy każdej ścieżce. UI tylko ukrywa przyciski, nie decyduje (docs/17).
+2. **Źródło (CI/CD, Collector SDK, emitter) → API.** Token Bearer per źródło, przechowywany jako hash, z zakresem instalacji lub węzłów i listą dozwolonych rodzajów zdarzeń. `tenant_id`, `source_id`, `verified` i czasy z treści nie są brane na wiarę (docs/25, docs/26).
+3. **API i worker → Dependency-Track.** Jedyne połączenie wychodzące. Adres z listy dozwolonych, bez przekierowań, klucz zaszyfrowany i nigdy nie zwracany (docs/37).
+4. **Aplikacja → PostgreSQL i storage dokumentów.** Filtr tenanta w aplikacji (fail closed), klucze z `tenant_id`, wyzwalacze odrzucające zmianę historii, pliki adresowane SHA-256 w katalogu organizacji (docs/18). RLS świadomie odłożone do PSCP-051 (docs/18 §6).
+5. **Infrastruktura klienta.** Aftory nie ma do niej wejścia. Pomiar uruchamia operator klienta (docs/39), SDK tylko wysyła (docs/41).
+
+## 3. Zagrożenia (STRIDE) i kontrole
+
+| Zagrożenie | Kontrola w kodzie | Test |
+|---|---|---|
+| **S:** podszycie pod użytkownika lub przejęcie sesji | OIDC, cookie HttpOnly/Secure/SameSite, CSRF synchronizer token, limit sesji 12 h | `SessionSecurityTests`, `RouteSecurityTests` (każda ścieżka zapisu bez CSRF = 403) |
+| **S:** podszycie pod źródło, token cofnięty lub spoza zakresu | Token per źródło (hash), zakres, aktywacja, cofnięcie, audyt odmów | `SourceTests`, `IngestTests`, `RouteSecurityTests` (token źródła na ścieżkach ludzi = 401 i odwrotnie) |
+| **T:** podmiana dowodów, ocen, audytu | Append-only w aplikacji i wyzwalacze w bazie na 37 tabelach, także na bezpośredni SQL | `AuditTests`, `AppendOnlyInventoryTests` (§8, TRUNCATE na każdej tabeli) |
+| **R:** zaprzeczenie działaniu | Audyt z aktorem, organizacją, obiektem i correlation ID, w tym odmowy CSRF i ingestu | `AuditTests`, `IngestTests` |
+| **I:** odczyt danych innej organizacji (IDOR/BOLA) | Tenant z członkostwa, filtr zapytań, 404 jak dla nieistniejącego | `TenantIsolationTests`, `CrossTenantSweepTests` (każda ścieżka z identyfikatorem) |
+| **I:** sekrety w logach, w bazie, w eksporcie | Tokeny jako hash, klucz DT szyfrowany, brak logowania treści żądań, eksport tylko dla operatora wzwyż i w audycie | `CrossTenantSweepTests.Secrets_…`, `DependencyTrackTests`, testy eksportów w modułach |
+| **I:** SSRF z konektora | Lista dozwolonych adresów, brak przekierowań | `DependencyTrackTests` (T-SEC-06) |
+| **D:** złośliwe lub ogromne wejście | Limity rozmiaru per ścieżka importu, głębokość JSON, walidacja schematów, rate limit ingestu, joby asynchroniczne | `MaliciousInputTests` (każda ścieżka zapisu), testy importów |
+| **E:** podniesienie uprawnień przez rolę | Filtr ról na każdej ścieżce, macierz generowana z kodu | `RouteSecurityTests` (każda rola spoza zestawu ścieżki = 403) |
+| **E:** wykonanie polecenia u klienta | Brak takiej zdolności: żadnego `Process.Start`, listenera, ładowania kodu w `src` | `ProductCapabilityTests`, `CollectorTests`, `MeasureTests`, docs/40 (T-SEC-08) |
+
+## 4. Mapa testów T-SEC
+
+| Test | Co sprawdza | Plik |
+|---|---|---|
+| T-SEC-01 | Wszystkie 152 ścieżki: organizacja B ma rekord każdego rodzaju, administrator A wywołuje każdą ścieżkę z parametrem identyfikatorami B. Żadna nie odpowiada 2xx, żadna nie zwraca identyfikatora ani nazwy B, liczba wierszy B w każdej tabeli z `tenant_id` się nie zmienia | `tests/IntegrationTests/CrossTenantSweepTests.cs`, `TenantIsolationTests.cs`, `IdempotencyAndStorageTests.cs` |
+| T-SEC-02 | Token spoza zakresu, cofnięty, nieaktywnego źródła; podmieniona tożsamość węzła; sesja na ścieżkach źródeł | `SourceTests.cs`, `IngestTests.cs`, `RouteSecurityTests.cs` |
+| T-SEC-03 | Inwentarz wyzwalaczy z bazy = §8; TRUNCATE odrzucony na każdej chronionej tabeli; UPDATE/DELETE odrzucone dla audytu i dowodów | `AppendOnlyInventoryTests.cs`, `AuditTests.cs`, testy modułów |
+| T-SEC-04 | Przejście przez cały produkt z zapisem logów na poziomie Trace: klucz DT, token źródła, token zaproszenia i token CSRF nie występują w żadnym wpisie (z wyjątkami i scope’ami) ani w żadnym wierszu żadnej tabeli. Kontrola pozytywna: znacznik zapisany jawnie jest znajdowany | `CrossTenantSweepTests.cs`, `LogCapture.cs` |
+| T-SEC-05 | Każda ścieżka zapisu: zepsuty JSON, zagnieżdżenie 5000, złe typy, formularz zamiast JSON, bajty NUL. Żadna odpowiedź 5xx. HTML w nazwach wraca jako tekst JSON z `nosniff`. CSV z formułami i HTML raportów: testy modułów | `MaliciousInputTests.cs`, `CampaignTests.cs`, `FleetTests.cs`, `InstallationImportTests.cs` |
+| T-SEC-06 | Adres spoza listy i przekierowanie w konektorze | `DependencyTrackTests.cs` |
+| T-SEC-07 | Atrybuty cookie, brak lub cudzy token CSRF, nieaktywne członkostwo, anonim na każdej ścieżce = 401 | `SessionSecurityTests.cs`, `RouteSecurityTests.cs` |
+| T-SEC-08 | Statyczny skan `src`, referencje SDK i narzędzia pomiaru, lista ścieżek źródła | `tests/UnitTests/ProductCapabilityTests.cs`, `CollectorTests.cs`, `MeasureTests.cs`, `IntegrationStatusTests.cs` |
+
+Macierz i inwentarz odświeża `AFTORY_WRITE_DOCS=1 dotnet test tests/IntegrationTests --filter "FullyQualifiedName~RouteSecurityTests|FullyQualifiedName~AppendOnlyInventoryTests"`. Zmianę trzeba przejrzeć w diffie, nie przyjmować w ciemno.
+
+## 5. Znalezione i poprawione
+
+| # | Waga | Znalezisko | Poprawka |
+|---|---|---|---|
+| F1 | Średnia | Viewer mógł pobrać eksport ekspozycji (`/exposures/export`) oraz oryginały SBOM i raportów ustaleń, choć docs/07 §1 daje mu eksport „nie domyślnie”, a pozostałe eksporty (raporty kampanii i floty) już były ograniczone | Eksport i pobranie oryginałów tylko dla administratora, Security Managera i operatora. Web nie pokazuje tych przycisków viewerowi. **Do akceptacji właściciela:** eksport jest w docs/16 nadal otwartą decyzją |
+| F2 | Niska | `GET /campaigns/{id}/plans` z kampanią innej organizacji dawał 200 z pustą listą zamiast 404. Danych nie ujawniał, ale potwierdzał mniej niż inne ścieżki | 404, gdy kampanii nie ma w organizacji, jak wszędzie indziej |
+| F3 | Niska | `raw_documents` (metadane oryginałów SBOM, raportów i plików instalacji) nie miały blokady w bazie. Aplikacja ich nie zmienia, ale bezpośredni SQL mógł | Migracja `RawDocumentGuard`: UPDATE, DELETE i TRUNCATE odrzucone jak dla innych dowodów |
+
+Krytycznych luk nie znaleziono: brak dostępu między organizacjami, brak ścieżki bez kontroli roli, brak zapisu bez CSRF, brak sekretu w logach i w bazie, brak 5xx na złośliwe wejście.
+
+## 6. Rozbieżności dokumentacji i ograniczenia
+
+- **docs/07 §1 a przyjęte decyzje modułów.** Tabela ról w docs/07 powstała przed implementacją. Od tego czasu przyjęto m.in., że administrator zamyka kampanie i przyznaje wyjątki (docs/35, „do potwierdzenia przez właściciela” w docs/16). Wiążąca jest macierz w §7, generowana z kodu. Docs/07 odsyła tu notą. Ewentualne zmiany ról to decyzja właściciela, nie tego zadania.
+- **Limit treści na zwykłych ścieżkach JSON** to domyślne 30 MB Kestrela, przed nim nginx z limitem 20 MB. Importy mają własne, mniejsze limity. Niższy globalny limit to element utwardzenia pilota (PSCP-051).
+- **RLS** wyłączone do rozdzielenia ról bazy (PSCP-051, docs/18 §6). Barierą jest filtr aplikacji, który ten przegląd sprawdził na każdej ścieżce.
+- **Niezmienność historii** to wyzwalacze bazy i brak takich ścieżek w API. Właściciel bazy może je zdjąć. To nie jest niezmienność kryptograficzna i Aftory jej nie obiecuje.
+- **`lab/`** (narzędzia laboratorium, w tym uruchamianie procesów aplikacji testowej) jest poza skanem T-SEC-08, bo nie jest częścią produktu.
+- **Platform operator** (dostęp serwisowy, docs/07 §1) nie istnieje w kodzie, więc nie ma czego testować. Wejdzie z wdrożeniem pilota.
+
+## 7. Macierz dostępu do ścieżek API
+
+Generowana z `EndpointDataSource` działającej aplikacji. „all roles” = każdy aktywny członek organizacji. „sesja, bez tenanta” = zalogowany użytkownik przed wyborem organizacji. „poświadczenie źródła” = token Bearer źródła.
+
+<!-- route-matrix:begin -->
+| Metoda | Ścieżka | Dostęp |
+|---|---|---|
+| GET | `/api/v1/actions` | all roles |
+| POST | `/api/v1/actions` | administrator, security-manager, operator |
+| GET | `/api/v1/actions/{actionId:guid}` | all roles |
+| PATCH | `/api/v1/actions/{actionId:guid}` | administrator, security-manager, operator |
+| GET | `/api/v1/actions/{actionId:guid}/revisions` | all roles |
+| POST | `/api/v1/assessments/{assessmentId:guid}/approve` | security-manager |
+| GET | `/api/v1/auth/csrf` | sesja, bez tenanta |
+| GET | `/api/v1/auth/login` | anonimowo |
+| POST | `/api/v1/auth/logout` | anonimowo |
+| POST | `/api/v1/campaign-exceptions/{exceptionId:guid}/revoke` | administrator, security-manager |
+| GET | `/api/v1/campaign-reports/{reportId:guid}` | all roles |
+| GET | `/api/v1/campaign-reports/{reportId:guid}/export` | administrator, security-manager, operator |
+| PATCH | `/api/v1/campaign-tasks/{taskId:guid}` | administrator, security-manager, operator |
+| GET | `/api/v1/campaigns` | all roles |
+| POST | `/api/v1/campaigns` | administrator, security-manager, operator |
+| GET | `/api/v1/campaigns/{campaignId:guid}` | all roles |
+| PATCH | `/api/v1/campaigns/{campaignId:guid}` | administrator, security-manager, operator |
+| POST | `/api/v1/campaigns/{campaignId:guid}/close` | administrator, security-manager |
+| GET | `/api/v1/campaigns/{campaignId:guid}/communications` | all roles |
+| POST | `/api/v1/campaigns/{campaignId:guid}/communications` | administrator, security-manager, operator |
+| GET | `/api/v1/campaigns/{campaignId:guid}/coverage` | all roles |
+| POST | `/api/v1/campaigns/{campaignId:guid}/exceptions` | administrator, security-manager |
+| GET | `/api/v1/campaigns/{campaignId:guid}/plans` | all roles |
+| POST | `/api/v1/campaigns/{campaignId:guid}/plans` | administrator, security-manager, operator |
+| POST | `/api/v1/campaigns/{campaignId:guid}/reopen` | administrator, security-manager, operator |
+| GET | `/api/v1/campaigns/{campaignId:guid}/reports` | all roles |
+| POST | `/api/v1/campaigns/{campaignId:guid}/reports` | administrator, security-manager, operator |
+| GET | `/api/v1/campaigns/{campaignId:guid}/scope-history` | all roles |
+| POST | `/api/v1/campaigns/{campaignId:guid}/scope/exclude` | administrator, security-manager, operator |
+| POST | `/api/v1/campaigns/{campaignId:guid}/scope/include` | administrator, security-manager, operator |
+| GET | `/api/v1/campaigns/{campaignId:guid}/status-history` | all roles |
+| POST | `/api/v1/campaigns/{campaignId:guid}/tasks` | administrator, security-manager, operator |
+| GET | `/api/v1/customers` | all roles |
+| POST | `/api/v1/customers` | administrator, security-manager, operator |
+| GET | `/api/v1/customers/{customerId:guid}` | all roles |
+| PATCH | `/api/v1/customers/{customerId:guid}` | administrator, security-manager, operator |
+| POST | `/api/v1/customers/{customerId:guid}/archive` | administrator, security-manager, operator |
+| GET | `/api/v1/customers/{customerId:guid}/history` | all roles |
+| POST | `/api/v1/customers/{customerId:guid}/reactivate` | administrator, security-manager, operator |
+| POST | `/api/v1/dependency-track-mappings/{mappingId:guid}/approve` | administrator, security-manager |
+| POST | `/api/v1/dependency-track-mappings/{mappingId:guid}/retire` | administrator, security-manager |
+| POST | `/api/v1/dependency-track-mappings/{mappingId:guid}/sync` | administrator, security-manager, operator |
+| GET | `/api/v1/dependency-track-mappings/{mappingId:guid}/syncs` | administrator, security-manager, operator |
+| GET | `/api/v1/evaluations/{evaluationId:guid}` | all roles |
+| GET | `/api/v1/evidence-policy` | administrator, security-manager |
+| PUT | `/api/v1/evidence-policy` | administrator |
+| GET | `/api/v1/evidence/{evidenceId:guid}` | all roles |
+| GET | `/api/v1/exposures` | all roles |
+| GET | `/api/v1/exposures/export` | administrator, security-manager, operator |
+| GET | `/api/v1/finding-imports/{importId:guid}` | all roles |
+| GET | `/api/v1/finding-imports/{importId:guid}/document` | administrator, security-manager, operator |
+| GET | `/api/v1/fleet` | all roles |
+| GET | `/api/v1/fleet-report-schedules` | all roles |
+| POST | `/api/v1/fleet-report-schedules` | administrator, security-manager, operator |
+| PUT | `/api/v1/fleet-report-schedules/{scheduleId:guid}` | administrator, security-manager, operator |
+| GET | `/api/v1/fleet-reports` | all roles |
+| POST | `/api/v1/fleet-reports` | administrator, security-manager, operator |
+| GET | `/api/v1/fleet-reports/{reportId:guid}` | all roles |
+| GET | `/api/v1/fleet-reports/{reportId:guid}/export` | administrator, security-manager, operator |
+| GET | `/api/v1/gaps` | all roles |
+| POST | `/api/v1/ingest/events` | poświadczenie źródła (Bearer) |
+| POST | `/api/v1/ingest/events/dry-run` | poświadczenie źródła (Bearer) |
+| GET | `/api/v1/installation-imports` | all roles |
+| POST | `/api/v1/installation-imports` | administrator, security-manager, operator |
+| GET | `/api/v1/installation-imports/templates/{file}` | all roles |
+| GET | `/api/v1/installation-imports/{importId:guid}` | all roles |
+| POST | `/api/v1/installation-imports/{importId:guid}/commit` | administrator, security-manager, operator |
+| GET | `/api/v1/installations` | all roles |
+| POST | `/api/v1/installations` | administrator, security-manager, operator |
+| GET | `/api/v1/installations/{installationId:guid}` | all roles |
+| PATCH | `/api/v1/installations/{installationId:guid}` | administrator, security-manager, operator |
+| POST | `/api/v1/installations/{installationId:guid}/decommission` | administrator, security-manager, operator |
+| GET | `/api/v1/installations/{installationId:guid}/exposure` | all roles |
+| GET | `/api/v1/installations/{installationId:guid}/fleet` | all roles |
+| GET | `/api/v1/installations/{installationId:guid}/history` | all roles |
+| GET | `/api/v1/installations/{installationId:guid}/lifecycle` | all roles |
+| GET | `/api/v1/installations/{installationId:guid}/node-evidence` | all roles |
+| GET | `/api/v1/installations/{installationId:guid}/nodes` | all roles |
+| POST | `/api/v1/installations/{installationId:guid}/nodes` | administrator, security-manager, operator |
+| POST | `/api/v1/installations/{installationId:guid}/reinstate` | administrator, security-manager, operator |
+| GET | `/api/v1/installations/{installationId:guid}/topology-observations` | all roles |
+| POST | `/api/v1/installations/{installationId:guid}/topology-observations` | administrator, security-manager, operator |
+| POST | `/api/v1/integration/products/{productExternalId}/releases` | poświadczenie źródła (Bearer) |
+| POST | `/api/v1/integration/products/{productExternalId}/releases/{releaseExternalId}/sbom-imports` | poświadczenie źródła (Bearer) |
+| GET | `/api/v1/integration/source` | poświadczenie źródła (Bearer) |
+| GET | `/api/v1/integrations/dependency-track` | administrator, security-manager, operator |
+| PATCH | `/api/v1/integrations/dependency-track` | administrator |
+| PUT | `/api/v1/integrations/dependency-track` | administrator |
+| GET | `/api/v1/integrations/dependency-track/mappings` | administrator, security-manager, operator |
+| POST | `/api/v1/integrations/dependency-track/mappings` | administrator, security-manager, operator |
+| GET | `/api/v1/integrations/dependency-track/projects` | administrator, security-manager, operator |
+| GET | `/api/v1/integrations/status` | administrator, security-manager |
+| POST | `/api/v1/invitations/accept` | sesja, bez tenanta |
+| GET | `/api/v1/jobs/{jobId:guid}` | all roles |
+| POST | `/api/v1/jobs/{jobId:guid}/retry` | administrator, security-manager, operator |
+| GET | `/api/v1/me` | sesja, bez tenanta |
+| GET | `/api/v1/nodes/{nodeId:guid}` | all roles |
+| PATCH | `/api/v1/nodes/{nodeId:guid}` | administrator, security-manager, operator |
+| POST | `/api/v1/nodes/{nodeId:guid}/decommission` | administrator, security-manager, operator |
+| GET | `/api/v1/nodes/{nodeId:guid}/evidence-state` | all roles |
+| POST | `/api/v1/nodes/{nodeId:guid}/reinstate` | administrator, security-manager, operator |
+| POST | `/api/v1/observations/{observationId:guid}/recheck` | administrator |
+| GET | `/api/v1/overview` | all roles |
+| GET | `/api/v1/planning-constraints` | all roles |
+| POST | `/api/v1/planning-constraints` | administrator, security-manager, operator |
+| POST | `/api/v1/planning-constraints/{constraintId:guid}/remove` | administrator, security-manager, operator |
+| GET | `/api/v1/plans/{planId:guid}` | all roles |
+| POST | `/api/v1/plans/{planId:guid}/approve` | administrator, security-manager, operator |
+| GET | `/api/v1/products` | all roles |
+| POST | `/api/v1/products` | administrator, security-manager, operator |
+| GET | `/api/v1/products/{productId:guid}` | all roles |
+| PATCH | `/api/v1/products/{productId:guid}` | administrator, security-manager, operator |
+| POST | `/api/v1/products/{productId:guid}/archive` | administrator, security-manager, operator |
+| GET | `/api/v1/products/{productId:guid}/lifecycle` | all roles |
+| GET | `/api/v1/products/{productId:guid}/lifecycle-policy` | all roles |
+| PUT | `/api/v1/products/{productId:guid}/lifecycle-policy` | administrator, security-manager |
+| POST | `/api/v1/products/{productId:guid}/reactivate` | administrator, security-manager, operator |
+| GET | `/api/v1/products/{productId:guid}/releases` | all roles |
+| POST | `/api/v1/products/{productId:guid}/releases` | administrator, security-manager, operator |
+| GET | `/api/v1/releases/{releaseId:guid}` | all roles |
+| GET | `/api/v1/releases/{releaseId:guid}/assessments` | all roles |
+| GET | `/api/v1/releases/{releaseId:guid}/assessments/{vulnerabilityId}` | all roles |
+| PUT | `/api/v1/releases/{releaseId:guid}/assessments/{vulnerabilityId}` | administrator, security-manager, operator |
+| GET | `/api/v1/releases/{releaseId:guid}/finding-imports` | all roles |
+| POST | `/api/v1/releases/{releaseId:guid}/finding-imports` | administrator, security-manager, operator |
+| GET | `/api/v1/releases/{releaseId:guid}/findings` | all roles |
+| GET | `/api/v1/releases/{releaseId:guid}/sbom-imports` | all roles |
+| POST | `/api/v1/releases/{releaseId:guid}/sbom-imports` | administrator, security-manager, operator |
+| GET | `/api/v1/releases/{releaseId:guid}/sbom-revisions` | all roles |
+| GET | `/api/v1/sbom-revisions/{revisionId:guid}/components` | all roles |
+| GET | `/api/v1/sbom-revisions/{revisionId:guid}/document` | administrator, security-manager, operator |
+| GET | `/api/v1/sources` | administrator, security-manager |
+| POST | `/api/v1/sources` | administrator |
+| GET | `/api/v1/sources/{sourceId:guid}` | administrator, security-manager |
+| PUT | `/api/v1/sources/{sourceId:guid}` | administrator |
+| POST | `/api/v1/sources/{sourceId:guid}/activate` | administrator |
+| POST | `/api/v1/sources/{sourceId:guid}/credentials` | administrator |
+| POST | `/api/v1/sources/{sourceId:guid}/credentials/{credentialId:guid}/revoke` | administrator |
+| GET | `/api/v1/sources/{sourceId:guid}/health` | administrator, security-manager |
+| POST | `/api/v1/sources/{sourceId:guid}/node-identities` | administrator |
+| DELETE | `/api/v1/sources/{sourceId:guid}/node-identities/{mappingId:guid}` | administrator |
+| GET | `/api/v1/sources/{sourceId:guid}/observations` | administrator, security-manager |
+| POST | `/api/v1/sources/{sourceId:guid}/revoke` | administrator |
+| PUT | `/api/v1/sources/{sourceId:guid}/scope` | administrator |
+| POST | `/api/v1/sources/{sourceId:guid}/suspend` | administrator |
+| GET | `/api/v1/system/info` | anonimowo |
+| GET | `/api/v1/tenant/audit` | administrator, security-manager |
+| GET | `/api/v1/tenant/invitations` | administrator, security-manager |
+| POST | `/api/v1/tenant/invitations` | administrator |
+| GET | `/api/v1/tenant/members` | administrator, security-manager |
+| POST | `/api/v1/tenant/members/{userId:guid}/revoke` | administrator |
+| PUT | `/api/v1/tenant/members/{userId:guid}/roles` | administrator |
+<!-- route-matrix:end -->
+
+## 8. Inwentarz blokad historii w bazie
+
+Generowany z `pg_trigger` po migracjach. `reject_*` odrzuca operację w całości, `guard_*` pozwala zmieniać pola opisowe, ale nie tożsamość rekordu.
+
+<!-- append-only:begin -->
+| Tabela | Funkcja | Poziom | Odrzuca |
+|---|---|---|---|
+| `assessments` | `guard_identity_columns` | row | UPDATE |
+| `assessments` | `reject_registry_change` | statement | DELETE, TRUNCATE |
+| `audit_events` | `reject_audit_change` | row | UPDATE, DELETE |
+| `audit_events` | `reject_audit_change` | statement | TRUNCATE |
+| `campaign_communications` | `reject_registry_change` | row | UPDATE, DELETE |
+| `campaign_communications` | `reject_registry_change` | statement | TRUNCATE |
+| `campaign_reports` | `reject_registry_change` | row | UPDATE, DELETE |
+| `campaign_reports` | `reject_registry_change` | statement | TRUNCATE |
+| `campaign_scope_events` | `reject_registry_change` | row | UPDATE, DELETE |
+| `campaign_scope_events` | `reject_registry_change` | statement | TRUNCATE |
+| `campaign_status_events` | `reject_registry_change` | row | UPDATE, DELETE |
+| `campaign_status_events` | `reject_registry_change` | statement | TRUNCATE |
+| `catalog_action_revisions` | `reject_registry_change` | row | UPDATE, DELETE |
+| `catalog_action_revisions` | `reject_registry_change` | statement | TRUNCATE |
+| `customers` | `guard_identity_columns` | row | UPDATE, DELETE |
+| `customers` | `reject_registry_change` | statement | TRUNCATE |
+| `dependency_track_syncs` | `reject_registry_change` | row | UPDATE, DELETE |
+| `dependency_track_syncs` | `reject_registry_change` | statement | TRUNCATE |
+| `evidence_policies` | `reject_registry_change` | row | UPDATE, DELETE |
+| `evidence_policies` | `reject_registry_change` | statement | TRUNCATE |
+| `finding_imports` | `reject_registry_change` | statement | DELETE, TRUNCATE |
+| `finding_observations` | `reject_registry_change` | row | UPDATE, DELETE |
+| `finding_observations` | `reject_registry_change` | statement | TRUNCATE |
+| `findings` | `guard_identity_columns` | row | UPDATE |
+| `findings` | `reject_registry_change` | statement | DELETE, TRUNCATE |
+| `fleet_evaluations` | `reject_registry_change` | row | UPDATE, DELETE |
+| `fleet_evaluations` | `reject_registry_change` | statement | TRUNCATE |
+| `fleet_reports` | `reject_registry_change` | row | UPDATE, DELETE |
+| `fleet_reports` | `reject_registry_change` | statement | TRUNCATE |
+| `installation_imports` | `reject_registry_change` | statement | DELETE, TRUNCATE |
+| `installations` | `guard_identity_columns` | row | UPDATE, DELETE |
+| `installations` | `reject_registry_change` | statement | TRUNCATE |
+| `installed_base_events` | `reject_registry_change` | row | UPDATE, DELETE |
+| `installed_base_events` | `reject_registry_change` | statement | TRUNCATE |
+| `node_evaluations` | `reject_registry_change` | row | UPDATE, DELETE |
+| `node_evaluations` | `reject_registry_change` | statement | TRUNCATE |
+| `nodes` | `guard_identity_columns` | row | UPDATE, DELETE |
+| `nodes` | `reject_registry_change` | statement | TRUNCATE |
+| `observation_recognitions` | `reject_registry_change` | row | UPDATE, DELETE |
+| `observation_recognitions` | `reject_registry_change` | statement | TRUNCATE |
+| `observations` | `reject_registry_change` | row | UPDATE, DELETE |
+| `observations` | `reject_registry_change` | statement | TRUNCATE |
+| `products` | `reject_registry_change` | statement | DELETE, TRUNCATE |
+| `raw_documents` | `reject_registry_change` | row | UPDATE, DELETE |
+| `raw_documents` | `reject_registry_change` | statement | TRUNCATE |
+| `release_artifacts` | `reject_registry_change` | row | UPDATE, DELETE |
+| `release_artifacts` | `reject_registry_change` | statement | TRUNCATE |
+| `release_lifecycle_policies` | `reject_registry_change` | row | UPDATE, DELETE |
+| `release_lifecycle_policies` | `reject_registry_change` | statement | TRUNCATE |
+| `releases` | `guard_release_identity` | row | UPDATE, DELETE |
+| `releases` | `reject_registry_change` | statement | TRUNCATE |
+| `report_evaluations` | `reject_registry_change` | row | UPDATE, DELETE |
+| `report_evaluations` | `reject_registry_change` | statement | TRUNCATE |
+| `sbom_components` | `reject_registry_change` | row | UPDATE, DELETE |
+| `sbom_components` | `reject_registry_change` | statement | TRUNCATE |
+| `sbom_imports` | `reject_registry_change` | statement | DELETE, TRUNCATE |
+| `sbom_revisions` | `reject_registry_change` | row | UPDATE, DELETE |
+| `sbom_revisions` | `reject_registry_change` | statement | TRUNCATE |
+| `source_credentials` | `guard_identity_columns` | row | UPDATE |
+| `source_credentials` | `reject_registry_change` | statement | DELETE, TRUNCATE |
+| `source_node_identities` | `guard_identity_columns` | row | UPDATE |
+| `source_node_identities` | `reject_registry_change` | statement | DELETE, TRUNCATE |
+| `sources` | `guard_identity_columns` | row | UPDATE |
+| `sources` | `reject_registry_change` | statement | DELETE, TRUNCATE |
+| `topology_observation_nodes` | `reject_registry_change` | row | UPDATE, DELETE |
+| `topology_observation_nodes` | `reject_registry_change` | statement | TRUNCATE |
+| `topology_observations` | `reject_registry_change` | row | UPDATE, DELETE |
+| `topology_observations` | `reject_registry_change` | statement | TRUNCATE |
+| `vulnerabilities` | `reject_registry_change` | row | UPDATE, DELETE |
+| `vulnerabilities` | `reject_registry_change` | statement | TRUNCATE |
+
+37 tabel, 70 wyzwalaczy.
+<!-- append-only:end -->

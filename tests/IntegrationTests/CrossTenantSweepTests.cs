@@ -1,0 +1,383 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+
+using System.Globalization;
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text;
+using System.Text.Json.Nodes;
+using Aftory.Domain.Identity;
+using Aftory.Infrastructure.Platform;
+using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
+
+namespace Aftory.IntegrationTests;
+
+/// <summary>
+/// T-SEC-01 over every path (PSCP-050): organisation B holds one of every kind of record the API can name, and an
+/// administrator of organisation A calls every route with B's identifiers. No call may succeed, none may show anything of
+/// B, and afterwards not a single row of B in any table has changed. The routes come from the running application
+/// (<see cref="RouteSecurityTests.Routes"/>), so a new route without an identifier mapping fails here until it is covered.
+/// </summary>
+public class CrossTenantSweepTests(PostgresApiFactory factory) : IClassFixture<PostgresApiFactory>, IAsyncLifetime
+{
+    private const string Ghsa = "GHSA-5crp-9r3c-p9vr";
+    private const string ProductB = "iso-tenant-b-app";
+    private const string Marker = "Isolation-B";
+
+    public Task InitializeAsync() => factory.EnsureMigratedAsync();
+
+    public Task DisposeAsync() => Task.CompletedTask;
+
+    private static Uri U(string path) => new(path, UriKind.Relative);
+
+    private static string Fixture(string dir, string name) => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "fixtures", dir, name));
+
+    private static async Task<JsonNode> Json(HttpResponseMessage response, HttpStatusCode status = HttpStatusCode.OK)
+    {
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.True(response.StatusCode == status, $"{response.RequestMessage?.Method} {response.RequestMessage?.RequestUri}: {(int)response.StatusCode} {body}");
+        return JsonNode.Parse(body)!;
+    }
+
+    /// <summary>The record's id, at the top or inside the one wrapping object the API answered with.</summary>
+    private static string Id(JsonNode node, string? wrapper = null)
+    {
+        var holder = wrapper is null ? node : node[wrapper];
+        if (holder?["id"] is { } id)
+        {
+            return id.GetValue<Guid>().ToString();
+        }
+
+        // One wrapping object, e.g. { "import": { "id": ... }, "job": ... }: the first object with an id.
+        return holder!.AsObject().Select(p => p.Value?["id"]).First(v => v is not null)!.GetValue<Guid>().ToString();
+    }
+
+    private async Task DrainAsync()
+    {
+        var runner = factory.Services.GetRequiredService<JobRunner>();
+        var outbox = factory.Services.GetRequiredService<OutboxDispatcher>();
+        while (await runner.RunDueAsync(20, CancellationToken.None) + await outbox.DispatchAsync(50, CancellationToken.None) > 0)
+        {
+        }
+    }
+
+    private static HttpRequestMessage WithRevision(HttpMethod method, string path, object body, string revision = "0")
+    {
+        var request = new HttpRequestMessage(method, U(path)) { Content = JsonContent.Create(body) };
+        request.Headers.IfMatch.Add(new EntityTagHeaderValue($"\"{revision}\""));
+        return request;
+    }
+
+    private static string In(TimeSpan delta) => (DateTimeOffset.UtcNow + delta).ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// Organisation B with one record of every kind a route can name. Keys are "segment:parameter", the path segment
+    /// just before the parameter, because the same parameter name means different records on different routes.
+    /// </summary>
+    private async Task<(Guid Tenant, Dictionary<string, string> Ids)> SeedAsync()
+    {
+        var ids = new Dictionary<string, string>();
+        var adminUser = await factory.UserAsync("admin-b");
+        var tenant = await factory.TenantAsync(adminUser);
+        var smUser = await factory.UserAsync("security-b");
+        await factory.AddMemberAsync(tenant, smUser, Role.SecurityManager);
+        ids["members:userId"] = smUser.ToString();
+        var admin = await factory.SessionAsync(adminUser);
+        var sm = await factory.SessionAsync(smUser);
+        ids["secret:csrf-token"] = admin.DefaultRequestHeaders.GetValues("X-CSRF-TOKEN").Single();
+
+        var product = Id(await Json(await admin.PostAsJsonAsync(U("/api/v1/products"), new { externalId = ProductB, name = $"{Marker} product" }),
+            HttpStatusCode.Created));
+        ids["products:productId"] = product;
+        var releases = new Dictionary<string, string>();
+        foreach (var build in new[] { "lab-app-b101", "lab-app-b102" })
+        {
+            releases[build] = Id(await Json(await admin.PostAsync(U($"/api/v1/products/{product}/releases"),
+                new StringContent(Fixture("releases", $"{build}.json"), Encoding.UTF8, "application/json")), HttpStatusCode.Created));
+        }
+
+        ids["releases:releaseId"] = releases["lab-app-b101"];
+        await Json(await admin.PostAsync(U($"/api/v1/releases/{releases["lab-app-b101"]}/sbom-imports"),
+            new StringContent(Fixture("sbom", "lab-app-b101.cdx.json"), Encoding.UTF8, "application/vnd.cyclonedx+json")), HttpStatusCode.Accepted);
+        var findings = await Json(await admin.PostAsync(U($"/api/v1/releases/{releases["lab-app-b101"]}/finding-imports"),
+            new StringContent(Fixture("findings", "findings-import-b101.json"), Encoding.UTF8, "application/json")), HttpStatusCode.Accepted);
+        ids["finding-imports:importId"] = Id(findings);
+        await DrainAsync();
+        ids["sbom-revisions:revisionId"] = Id((await Json(await admin.GetAsync(U($"/api/v1/releases/{releases["lab-app-b101"]}/sbom-revisions"))))["items"]![0]!);
+
+        var (key, _) = FakeDependencyTrack.Instance.NewKey();
+        await Json(await admin.PutAsJsonAsync(U("/api/v1/integrations/dependency-track"), new { baseUrl = FakeDependencyTrack.BaseUrl + "/", apiKey = key }));
+        ids["secret:dependency-track-key"] = key;
+        var mapping = Id(await Json(await admin.PostAsJsonAsync(U("/api/v1/integrations/dependency-track/mappings"),
+            new { projectUuid = Guid.Parse("4da5b5be-658f-4ffd-92b9-953afa36e549"), releaseId = releases["lab-app-b101"] }), HttpStatusCode.Created));
+        ids["dependency-track-mappings:mappingId"] = mapping;
+        await Json(await admin.PostAsync(U($"/api/v1/dependency-track-mappings/{mapping}/approve"), null));
+        await DrainAsync();
+
+        foreach (var (build, outcome) in new[] { ("lab-app-b101", "affected"), ("lab-app-b102", "fixed") })
+        {
+            using var put = WithRevision(HttpMethod.Put, $"/api/v1/releases/{releases[build]}/assessments/{Ghsa}",
+                new { outcome, reason = $"{Marker} assessment {outcome}.", evidenceRefs = new[] { "ISO-B" } });
+            var draft = await Json(await sm.SendAsync(put));
+            ids.TryAdd("assessments:assessmentId", Id(draft));
+            using var approve = new HttpRequestMessage(HttpMethod.Post, U($"/api/v1/assessments/{Id(draft)}/approve"));
+            approve.Headers.IfMatch.Add(new EntityTagHeaderValue($"\"{draft["revision"]}\""));
+            await Json(await sm.SendAsync(approve));
+        }
+
+        var customer = Id(await Json(await admin.PostAsJsonAsync(U("/api/v1/customers"), new { externalId = "iso-b-cust", name = $"{Marker} customer" }),
+            HttpStatusCode.Created));
+        ids["customers:customerId"] = customer;
+        using (var form = new MultipartFormDataContent())
+        {
+            var csv = new ByteArrayContent(Encoding.UTF8.GetBytes(
+                "installation_external_id,customer_external_id,product_external_id,environment,process_owner_ref,topology_confirmed_at,topology_source\n" +
+                $"iso-b-imported,iso-b-cust,{ProductB},production,ops,,\n"));
+            csv.Headers.ContentType = new MediaTypeHeaderValue("text/csv");
+            form.Add(csv, "installations", "installations.csv");
+            var preview = await Json(await admin.PostAsync(U("/api/v1/installation-imports"), form), HttpStatusCode.Created);
+            ids["installation-imports:importId"] = Id(preview);
+            var committed = await Json(await admin.PostAsync(U($"/api/v1/installation-imports/{Id(preview)}/commit"), null), HttpStatusCode.Accepted);
+            ids["jobs:jobId"] = Id(committed, "job");
+            await DrainAsync();
+        }
+
+        var installation = Id(await Json(await admin.PostAsJsonAsync(U("/api/v1/installations"),
+            new { externalId = "iso-b-prod", customerId = customer, productId = product, environment = "production" }), HttpStatusCode.Created));
+        ids["installations:installationId"] = installation;
+        var node = Id(await Json(await admin.PostAsJsonAsync(U($"/api/v1/installations/{installation}/nodes"), new { externalId = "iso-b-1", nodeType = "server" }),
+            HttpStatusCode.Created));
+        ids["nodes:nodeId"] = node;
+        await Json(await admin.PostAsJsonAsync(U($"/api/v1/installations/{installation}/topology-observations"),
+            new { nodeExternalIds = new[] { "iso-b-1" }, confirmedAt = In(-TimeSpan.FromHours(1)), source = "customer-confirmation" }), HttpStatusCode.Created);
+
+        var source = Id(await Json(await admin.PostAsJsonAsync(U("/api/v1/sources"),
+            new { name = $"{Marker} collector", type = "collector", allowedKinds = new[] { "runtime" } }), HttpStatusCode.Created), "source");
+        ids["sources:sourceId"] = source;
+        await Json(await admin.PutAsJsonAsync(U($"/api/v1/sources/{source}/scope"), new { installationIds = new[] { installation }, nodeIds = Array.Empty<Guid>() }));
+        await Json(await admin.PostAsync(U($"/api/v1/sources/{source}/activate"), null));
+        var issued = await Json(await admin.PostAsync(U($"/api/v1/sources/{source}/credentials"), null), HttpStatusCode.Created);
+        ids["credentials:credentialId"] = Id(issued, "credential");
+        var mapped = await Json(await admin.PostAsJsonAsync(U($"/api/v1/sources/{source}/node-identities"), new { externalRef = "host-iso-b", nodeId = node }),
+            HttpStatusCode.Created);
+        ids["node-identities:mappingId"] = Id(mapped["nodeIdentities"]![0]!);
+        var evt = JsonNode.Parse(Fixture("events", "ingest-collector-sdk.json"))!;
+        evt["installationExternalId"] = "iso-b-prod";
+        evt["nodeExternalId"] = "iso-b-1";
+        evt["eventId"] = "iso-b-event-1";
+        var bearer = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost") });
+        ids["secret:source-token"] = issued["token"]!.GetValue<string>();
+        bearer.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", ids["secret:source-token"]);
+        var receipt = await Json(await bearer.PostAsync(U("/api/v1/ingest/events"), new StringContent(evt.ToJsonString(), Encoding.UTF8, "application/json")),
+            HttpStatusCode.Accepted);
+        ids["evidence:evidenceId"] = receipt["evidenceId"]!.GetValue<Guid>().ToString();
+        ids["observations:observationId"] = ids["evidence:evidenceId"];
+        await DrainAsync();
+
+        ids["actions:actionId"] = Id(await Json(await admin.PostAsJsonAsync(U("/api/v1/actions"),
+            new { name = $"{Marker} report", type = "customer_report", ownerRef = "account-team", expectedMinutes = 60, productId = product }), HttpStatusCode.Created));
+        ids["planning-constraints:constraintId"] = Id(await Json(await admin.PostAsJsonAsync(U("/api/v1/planning-constraints"),
+            new { kind = "no_customer_contact", customerId = customer, reason = $"{Marker}: contact only through the service desk." }), HttpStatusCode.Created));
+
+        var campaign = Id(await Json(await admin.PostAsJsonAsync(U("/api/v1/campaigns"), new { productId = product, vulnerabilityId = Ghsa, ownerRef = "security-lead" }),
+            HttpStatusCode.Created), "campaign");
+        ids["campaigns:campaignId"] = campaign;
+        ids["campaign-tasks:taskId"] = Id(await Json(await admin.PostAsJsonAsync(U($"/api/v1/campaigns/{campaign}/tasks"),
+            new { type = "contact", title = $"{Marker} call", installationId = installation }), HttpStatusCode.Created));
+        ids["campaign-exceptions:exceptionId"] = Id(await Json(await sm.PostAsJsonAsync(U($"/api/v1/campaigns/{campaign}/exceptions"),
+            new { installationId = installation, reason = $"{Marker}: accepted until the next window.", expiresAt = In(TimeSpan.FromDays(30)) }), HttpStatusCode.Created));
+        await Json(await admin.PostAsJsonAsync(U($"/api/v1/campaigns/{campaign}/communications"),
+            new { installationId = installation, channel = "email", occurredAt = In(-TimeSpan.FromHours(1)), outcome = $"{Marker} informed" }), HttpStatusCode.Created);
+        ids["plans:planId"] = Id(await Json(await admin.PostAsJsonAsync(U($"/api/v1/campaigns/{campaign}/plans"), new { }), HttpStatusCode.Accepted), "plan");
+        await DrainAsync();
+        var report = Id(await Json(await admin.PostAsync(U($"/api/v1/campaigns/{campaign}/reports"), null), HttpStatusCode.Created));
+        ids["campaign-reports:reportId"] = report;
+        var document = await Json(await admin.GetAsync(U($"/api/v1/campaign-reports/{report}/export?format=json")));
+        ids["evaluations:evaluationId"] = document["installations"]![0]!["evaluationId"]!.GetValue<Guid>().ToString();
+
+        ids["fleet-report-schedules:scheduleId"] = Id(await Json(await admin.PostAsJsonAsync(U("/api/v1/fleet-report-schedules"),
+            new { name = $"{Marker} weekly", productId = product, cadence = "weekly", timeOfDay = "07:00", dayOfWeek = 1, timeZone = "Europe/Warsaw" }),
+            HttpStatusCode.Created));
+        ids["fleet-reports:reportId"] = Id(await Json(await admin.PostAsJsonAsync(U("/api/v1/fleet-reports"), new { productId = product }), HttpStatusCode.Created));
+        var invitation = await Json(await admin.PostAsJsonAsync(U("/api/v1/tenant/invitations"), new { roles = new[] { "viewer" } }), HttpStatusCode.Created);
+        ids["secret:invitation-token"] = invitation["token"]!.GetValue<string>();
+        await Json(await (await factory.SessionAsync(await factory.UserAsync("viewer-b"))).PostAsJsonAsync(U("/api/v1/invitations/accept"),
+            new { token = ids["secret:invitation-token"] }));
+
+        ids["integration-product:productExternalId"] = ProductB;
+        ids["integration-release:releaseExternalId"] = "lab-app-b101";
+        return (tenant, ids);
+    }
+
+    /// <summary>Rows of the tenant in every table that has a tenant_id column.</summary>
+    private async Task<Dictionary<string, long>> RowsAsync(Guid tenant)
+    {
+        await using var connection = new NpgsqlConnection(factory.ConnectionString);
+        await connection.OpenAsync();
+        var tables = new List<string>();
+        await using (var list = new NpgsqlCommand(
+            "SELECT table_name FROM information_schema.columns WHERE table_schema = 'aftory' AND column_name = 'tenant_id' ORDER BY table_name", connection))
+        await using (var reader = await list.ExecuteReaderAsync())
+        {
+            while (await reader.ReadAsync())
+            {
+                tables.Add(reader.GetString(0));
+            }
+        }
+
+        var counts = new Dictionary<string, long>();
+        foreach (var table in tables)
+        {
+            await using var count = new NpgsqlCommand($"SELECT count(*) FROM aftory.\"{table}\" WHERE tenant_id = @t", connection);
+            count.Parameters.AddWithValue("t", tenant);
+            counts[table] = (long)(await count.ExecuteScalarAsync())!;
+        }
+
+        return counts;
+    }
+
+    private static string Segment(string template, string parameter)
+    {
+        var parts = template.Split('/');
+        var at = Array.FindIndex(parts, p => p.StartsWith("{" + parameter, StringComparison.Ordinal));
+        return parameter switch
+        {
+            "productExternalId" => "integration-product",
+            "releaseExternalId" => "integration-release",
+            "userId" => "members",
+            _ => parts[at - 1],
+        };
+    }
+
+    /// <summary>
+    /// T-SEC-04 over the same walk through the product: the Dependency-Track key, the source token, the invitation
+    /// token and the CSRF token never reach a log line (any level, exceptions and scopes included) and are never
+    /// stored as they are. Tokens are kept as hashes and the key encrypted, so no row holds the plain value.
+    /// </summary>
+    [Fact]
+    public async Task Secrets_used_across_the_product_never_reach_the_logs_or_a_database_row()
+    {
+        factory.Logs.Recording = true;
+        Dictionary<string, string> ids;
+        try
+        {
+            (_, ids) = await SeedAsync();
+        }
+        finally
+        {
+            factory.Logs.Recording = false;
+        }
+
+        var secrets = ids.Where(p => p.Key.StartsWith("secret:", StringComparison.Ordinal)).ToDictionary(p => p.Key, p => p.Value);
+        Assert.Equal(4, secrets.Count);
+        Assert.All(secrets.Values, s => Assert.True(s.Length >= 20, "A secret this short would match by chance."));
+        var logs = factory.Logs.Entries.ToList();
+        Assert.True(logs.Count > 100, $"Only {logs.Count} log entries captured.");
+        Assert.Contains(logs, l => l.Contains("/api/v1/ingest/events", StringComparison.Ordinal));
+        Assert.Contains(logs, l => l.Contains(ids["products:productId"], StringComparison.Ordinal));
+        var inLogs = secrets.Where(s => logs.Any(l => l.Contains(s.Value, StringComparison.Ordinal))).Select(s => s.Key).ToList();
+        Assert.Empty(inLogs);
+
+        await using var connection = new NpgsqlConnection(factory.ConnectionString);
+        await connection.OpenAsync();
+        var tables = new List<string>();
+        await using (var list = new NpgsqlCommand("SELECT table_name FROM information_schema.tables WHERE table_schema = 'aftory' AND table_type = 'BASE TABLE'", connection))
+        await using (var reader = await list.ExecuteReaderAsync())
+        {
+            while (await reader.ReadAsync())
+            {
+                tables.Add(reader.GetString(0));
+            }
+        }
+
+        // The marker is written in plain text on purpose: it proves the search would find a value that is there.
+        var inRows = new List<string>();
+        foreach (var table in tables)
+        {
+            foreach (var (name, value) in secrets.Append(new("control", Marker)))
+            {
+                await using var count = new NpgsqlCommand($"SELECT count(*) FROM aftory.\"{table}\" t WHERE strpos(t::text, @s) > 0", connection);
+                count.Parameters.AddWithValue("s", value);
+                if ((long)(await count.ExecuteScalarAsync())! > 0)
+                {
+                    inRows.Add($"{name} in {table}");
+                }
+            }
+        }
+
+        Assert.True(tables.Count > 50, $"Only {tables.Count} tables found.");
+        Assert.Contains("control in products", inRows);
+        Assert.DoesNotContain(inRows, r => !r.StartsWith("control ", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Every_route_with_an_identifier_of_another_organisation_answers_as_if_it_did_not_exist_and_changes_nothing()
+    {
+        var (tenantB, ids) = await SeedAsync();
+        var adminA = await factory.UserAsync("admin-a");
+        var tenantA = await factory.TenantAsync(adminA);
+        var clientA = await factory.SessionAsync(adminA);
+        var sourceA = Id(await Json(await clientA.PostAsJsonAsync(U("/api/v1/sources"),
+            new { name = "A pipeline", type = "pipeline", allowedKinds = new[] { "pipeline", "runtime" } }), HttpStatusCode.Created), "source");
+        var productA = Id(await Json(await clientA.PostAsJsonAsync(U("/api/v1/products"), new { externalId = "a-app", name = "A app" }), HttpStatusCode.Created));
+        var customerA = Id(await Json(await clientA.PostAsJsonAsync(U("/api/v1/customers"), new { externalId = "a-cust", name = "A customer" }), HttpStatusCode.Created));
+        var installationA = Id(await Json(await clientA.PostAsJsonAsync(U("/api/v1/installations"),
+            new { externalId = "a-prod", customerId = customerA, productId = productA, environment = "production" }), HttpStatusCode.Created));
+        await Json(await clientA.PutAsJsonAsync(U($"/api/v1/sources/{sourceA}/scope"), new { installationIds = new[] { installationA }, nodeIds = Array.Empty<Guid>() }));
+        await Json(await clientA.PostAsync(U($"/api/v1/sources/{sourceA}/activate"), null));
+        var bearerA = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost") });
+        bearerA.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer",
+            (await Json(await clientA.PostAsync(U($"/api/v1/sources/{sourceA}/credentials"), null), HttpStatusCode.Created))["token"]!.GetValue<string>());
+        var before = await RowsAsync(tenantB);
+        var secrets = ids.Values.Where(v => Guid.TryParse(v, out _)).Append(Marker).ToList();
+
+        // Import templates are the same blank files for every organisation, so they hold nothing to isolate.
+        var routes = RouteSecurityTests.Routes(factory.Services)
+            .Where(r => r.Template.Contains('{', StringComparison.Ordinal) && !r.Template.Contains("/templates/", StringComparison.Ordinal)).ToList();
+        var missing = new List<string>();
+        var failures = new List<string>();
+        foreach (var route in routes)
+        {
+            var used = new List<string>();
+            var path = route.Path((template, parameter) =>
+            {
+                if (parameter == "vulnerabilityId")
+                {
+                    return Ghsa;
+                }
+
+                var key = $"{Segment(template, parameter)}:{parameter}";
+                if (!ids.TryGetValue(key, out var value))
+                {
+                    missing.Add($"{route.Key} needs {key}");
+                    return Guid.NewGuid().ToString();
+                }
+
+                used.Add(value);
+                return value;
+            });
+            using var request = new HttpRequestMessage(new HttpMethod(route.Method), U(path));
+            if (route.Writes)
+            {
+                request.Content = new StringContent("{}", Encoding.UTF8, "application/json");
+                request.Headers.IfMatch.Add(new EntityTagHeaderValue("\"1\""));
+            }
+
+            using var response = await (route.Access == "source" ? bearerA : clientA).SendAsync(request);
+            var body = await response.Content.ReadAsStringAsync();
+            var leaked = secrets.Where(s => !used.Contains(s) && body.Contains(s, StringComparison.OrdinalIgnoreCase)).ToList();
+            if (response.IsSuccessStatusCode || leaked.Count > 0)
+            {
+                failures.Add($"{route.Key} -> {(int)response.StatusCode}{(leaked.Count > 0 ? $", shows {string.Join(", ", leaked)}" : "")}");
+            }
+        }
+
+        Assert.Empty(missing);
+        Assert.Empty(failures);
+        var after = await RowsAsync(tenantB);
+        Assert.Equal(before, after);
+        Assert.Contains(before, t => t.Key == "observations" && t.Value > 0);
+        Assert.NotEqual(tenantA, tenantB);
+    }
+}

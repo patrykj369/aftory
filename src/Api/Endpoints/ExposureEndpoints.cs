@@ -124,7 +124,8 @@ internal static class ExposureEndpoints
                 var name = $"exposure-{new string([.. v.Identifier.Select(c => char.IsAsciiLetterOrDigit(c) || c == '-' ? c : '_')])}";
                 return TypedResults.File(Encoding.UTF8.GetBytes(ImpactView.Csv(v.Identifier, filtered)), "text/csv; charset=utf-8", $"{name}.csv");
             })
-            .WithName("ExportExposures").WithTags("Evidence").RequireTenant(Roles.All);
+            // Taking the list out is an export: not for viewers by default (docs/07 §1, PSCP-050).
+            .WithName("ExportExposures").WithTags("Evidence").RequireTenant(Role.Administrator, Role.SecurityManager, Role.Operator);
 
         return app;
     }

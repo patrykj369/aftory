@@ -44,7 +44,7 @@ Zarejestrować: publikacja wydania, pobranie, deployment, pomiar runtime, częś
 | T-SEC-05 | Złośliwy JSON/CSV/HTML, zbyt duży plik | Bezpieczne odrzucenie lub escapowanie | NFR-01 |
 | T-SEC-06 | Niedozwolony host/redirect w konektorze | Brak połączenia, widoczny błąd | NFR-01 |
 | T-SEC-07 | CSRF, niepoprawny token, nieaktywne członkostwo | Odmowa | FR-002,003 |
-| T-SEC-08 | Próba wywołania dowolnego polecenia u klienta | Brak takiej zdolności w produkcie | FR-073 |
+| T-SEC-08 | Próba wywołania dowolnego polecenia u klienta | Brak takiej zdolności w produkcie (T-SEC-01–08 po wszystkich ścieżkach: [docs/47](47_THREAT_MODEL.md)) | FR-073 |
 | T-NFR-01 | Obciążenie i duży planner/import | Quoty, limity, pomiary p95, brak blokady API | NFR-03–06 |
 | T-NFR-02 | Odtworzenie po awarii | Udokumentowany wynik RPO/RTO i spójność danych | NFR-07 |
 | T-NFR-03 | Dostępność, uruchomienie lokalne, alerty | Smoke, klawiatura, runbook | NFR-08–11 |

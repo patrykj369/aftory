@@ -29,6 +29,7 @@ internal static class TenantAccess
         }
 
         builder.RequireAuthorization();
+        builder.WithMetadata(new TenantRolesMetadata(required));
         builder.AddEndpointFilter(async (ctx, next) =>
         {
             var http = ctx.HttpContext;
@@ -94,3 +95,9 @@ internal static class TenantAccess
             objectType: "endpoint", objectId: $"{http.Request.Method} {(http.GetEndpoint() as RouteEndpoint)?.RoutePattern.RawText ?? "?"}",
             details: new { reason, details }, ct: http.RequestAborted);
 }
+
+/// <summary>
+/// The roles an endpoint admits, kept as metadata so the route review (docs/47, PSCP-050) reads them from the running
+/// application instead of from a list that could drift.
+/// </summary>
+public sealed record TenantRolesMetadata(Role Required);

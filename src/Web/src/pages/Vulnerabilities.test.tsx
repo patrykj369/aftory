@@ -62,10 +62,10 @@ function client(over: Partial<VulnerabilitiesClient> = {}): VulnerabilitiesClien
   };
 }
 
-const renderPage = (api = client()) => {
+const renderPage = (api = client(), member: Membership = tenant) => {
   render(
     <I18nProvider initialLocale="en">
-      <Vulnerabilities tenant={tenant} client={api} />
+      <Vulnerabilities tenant={member} client={api} />
     </I18nProvider>,
   );
   return api;
@@ -91,7 +91,7 @@ describe('Vulnerabilities', () => {
   });
 
   it('filters by state through the totals and exports exactly that filter', async () => {
-    const api = renderPage();
+    const api = renderPage(client(), { ...tenant, roles: ['operator'] });
     check('CVE-2026-1234');
 
     fireEvent.click(await screen.findByRole('button', { name: /2\s*Partial/ }));
@@ -100,6 +100,14 @@ describe('Vulnerabilities', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Export CSV' }));
 
     expect(api.downloadExposures).toHaveBeenCalledWith('t1', expect.objectContaining({ state: 'partial' }));
+  });
+
+  it('offers no export to a viewer, whose role may not take data out (docs/07)', async () => {
+    renderPage();
+    check('CVE-2026-1234');
+
+    expect(await screen.findByText('4 installations in scope: 2 decided, 2 still missing information.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Export CSV' })).toBeNull();
   });
 
   it('opens straight from a link and says plainly when the vulnerability is unknown', async () => {
