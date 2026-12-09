@@ -5,7 +5,7 @@
 Status: przegląd wykonany w PSCP-050 na kodzie z `main` po PSCP-044, do akceptacji w PR. Spełnia:
 
 - **T-SEC-01–08** (docs/08): każdy test ma tu wskazany plik, a testy przekrojowe idą po **wszystkich** ścieżkach API, nie po wybranych przykładach.
-- **AC PSCP-050:** brak krytycznych luk. Trzy znalezione słabości poprawiono w tym zadaniu (§5), dwie rozbieżności dokumentacji są opisane i czekają na decyzję właściciela.
+- **AC PSCP-050:** brak krytycznych luk. Dwie znalezione słabości poprawiono w tym zadaniu (§5). Dwie sprawy ról rozstrzygnął właściciel 2026-12-09 (§6).
 - **Przegląd wszystkich ścieżek:** macierz dostępu (§7) i inwentarz blokad historii (§8) są generowane z działającej aplikacji i z bazy. Test pada, gdy kod i ten dokument się rozjadą, więc każda nowa ścieżka albo tabela bez blokady wyjdzie w review.
 
 ## 1. Co chronimy
@@ -34,7 +34,7 @@ Status: przegląd wykonany w PSCP-050 na kodzie z `main` po PSCP-044, do akcepta
 | **T:** podmiana dowodów, ocen, audytu | Append-only w aplikacji i wyzwalacze w bazie na 37 tabelach, także na bezpośredni SQL | `AuditTests`, `AppendOnlyInventoryTests` (§8, TRUNCATE na każdej tabeli) |
 | **R:** zaprzeczenie działaniu | Audyt z aktorem, organizacją, obiektem i correlation ID, w tym odmowy CSRF i ingestu | `AuditTests`, `IngestTests` |
 | **I:** odczyt danych innej organizacji (IDOR/BOLA) | Tenant z członkostwa, filtr zapytań, 404 jak dla nieistniejącego | `TenantIsolationTests`, `CrossTenantSweepTests` (każda ścieżka z identyfikatorem) |
-| **I:** sekrety w logach, w bazie, w eksporcie | Tokeny jako hash, klucz DT szyfrowany, brak logowania treści żądań, eksport tylko dla operatora wzwyż i w audycie | `CrossTenantSweepTests.Secrets_…`, `DependencyTrackTests`, testy eksportów w modułach |
+| **I:** sekrety w logach, w bazie, w eksporcie | Tokeny jako hash, klucz DT szyfrowany, brak logowania treści żądań, każde pobranie oryginału w audycie | `CrossTenantSweepTests.Secrets_…`, `DependencyTrackTests`, testy eksportów w modułach |
 | **I:** SSRF z konektora | Lista dozwolonych adresów, brak przekierowań | `DependencyTrackTests` (T-SEC-06) |
 | **D:** złośliwe lub ogromne wejście | Limity rozmiaru per ścieżka importu, głębokość JSON, walidacja schematów, rate limit ingestu, joby asynchroniczne | `MaliciousInputTests` (każda ścieżka zapisu), testy importów |
 | **E:** podniesienie uprawnień przez rolę | Filtr ról na każdej ścieżce, macierz generowana z kodu | `RouteSecurityTests` (każda rola spoza zestawu ścieżki = 403) |
@@ -59,15 +59,15 @@ Macierz i inwentarz odświeża `AFTORY_WRITE_DOCS=1 dotnet test tests/Integratio
 
 | # | Waga | Znalezisko | Poprawka |
 |---|---|---|---|
-| F1 | Średnia | Viewer mógł pobrać eksport ekspozycji (`/exposures/export`) oraz oryginały SBOM i raportów ustaleń, choć docs/07 §1 daje mu eksport „nie domyślnie”, a pozostałe eksporty (raporty kampanii i floty) już były ograniczone | Eksport i pobranie oryginałów tylko dla administratora, Security Managera i operatora. Web nie pokazuje tych przycisków viewerowi. **Do akceptacji właściciela:** eksport jest w docs/16 nadal otwartą decyzją |
-| F2 | Niska | `GET /campaigns/{id}/plans` z kampanią innej organizacji dawał 200 z pustą listą zamiast 404. Danych nie ujawniał, ale potwierdzał mniej niż inne ścieżki | 404, gdy kampanii nie ma w organizacji, jak wszędzie indziej |
-| F3 | Niska | `raw_documents` (metadane oryginałów SBOM, raportów i plików instalacji) nie miały blokady w bazie. Aplikacja ich nie zmienia, ale bezpośredni SQL mógł | Migracja `RawDocumentGuard`: UPDATE, DELETE i TRUNCATE odrzucone jak dla innych dowodów |
+| F1 | Niska | `GET /campaigns/{id}/plans` z kampanią innej organizacji dawał 200 z pustą listą zamiast 404. Danych nie ujawniał, ale potwierdzał mniej niż inne ścieżki | 404, gdy kampanii nie ma w organizacji, jak wszędzie indziej |
+| F2 | Niska | `raw_documents` (metadane oryginałów SBOM, raportów i plików instalacji) nie miały blokady w bazie. Aplikacja ich nie zmienia, ale bezpośredni SQL mógł | Migracja `RawDocumentGuard`: UPDATE, DELETE i TRUNCATE odrzucone jak dla innych dowodów |
 
 Krytycznych luk nie znaleziono: brak dostępu między organizacjami, brak ścieżki bez kontroli roli, brak zapisu bez CSRF, brak sekretu w logach i w bazie, brak 5xx na złośliwe wejście.
 
 ## 6. Rozbieżności dokumentacji i ograniczenia
 
-- **docs/07 §1 a przyjęte decyzje modułów.** Tabela ról w docs/07 powstała przed implementacją. Od tego czasu przyjęto m.in., że administrator zamyka kampanie i przyznaje wyjątki (docs/35, „do potwierdzenia przez właściciela” w docs/16). Wiążąca jest macierz w §7, generowana z kodu. Docs/07 odsyła tu notą. Ewentualne zmiany ról to decyzja właściciela, nie tego zadania.
+- **Macierz z §7 jest wiążąca** (decyzja właściciela, 2026-12-09). Tabela ról w docs/07 §1 opisuje zamierzenie sprzed implementacji. Tam, gdzie się różnią, obowiązuje macierz, np. administrator zamyka kampanie i przyznaje wyjątki (docs/35). Zmiana roli na ścieżce zmienia macierz i wychodzi w review jako diff tego dokumentu.
+- **Viewer eksportuje** (decyzja właściciela, 2026-12-09). Viewer pobiera CSV ekspozycji oraz oryginały SBOM i raportów ustaleń, jak każda rola. Każde pobranie oryginału trafia do audytu. Przegląd w PSCP-050 proponował ograniczenie do operatora wzwyż (docs/07 §1: „nie domyślnie”), ale właściciel je odrzucił. Raporty kampanii i floty eksportuje nadal operator, Security Manager i administrator, zgodnie z docs/36 i docs/45.
 - **Limit treści na zwykłych ścieżkach JSON** to domyślne 30 MB Kestrela, przed nim nginx z limitem 20 MB. Importy mają własne, mniejsze limity. Niższy globalny limit to element utwardzenia pilota (PSCP-051).
 - **RLS** wyłączone do rozdzielenia ról bazy (PSCP-051, docs/18 §6). Barierą jest filtr aplikacji, który ten przegląd sprawdził na każdej ścieżce.
 - **Niezmienność historii** to wyzwalacze bazy i brak takich ścieżek w API. Właściciel bazy może je zdjąć. To nie jest niezmienność kryptograficzna i Aftory jej nie obiecuje.
@@ -129,9 +129,9 @@ Generowana z `EndpointDataSource` działającej aplikacji. „all roles” = ka�
 | PUT | `/api/v1/evidence-policy` | administrator |
 | GET | `/api/v1/evidence/{evidenceId:guid}` | all roles |
 | GET | `/api/v1/exposures` | all roles |
-| GET | `/api/v1/exposures/export` | administrator, security-manager, operator |
+| GET | `/api/v1/exposures/export` | all roles |
 | GET | `/api/v1/finding-imports/{importId:guid}` | all roles |
-| GET | `/api/v1/finding-imports/{importId:guid}/document` | administrator, security-manager, operator |
+| GET | `/api/v1/finding-imports/{importId:guid}/document` | all roles |
 | GET | `/api/v1/fleet` | all roles |
 | GET | `/api/v1/fleet-report-schedules` | all roles |
 | POST | `/api/v1/fleet-report-schedules` | administrator, security-manager, operator |
@@ -211,7 +211,7 @@ Generowana z `EndpointDataSource` działającej aplikacji. „all roles” = ka�
 | POST | `/api/v1/releases/{releaseId:guid}/sbom-imports` | administrator, security-manager, operator |
 | GET | `/api/v1/releases/{releaseId:guid}/sbom-revisions` | all roles |
 | GET | `/api/v1/sbom-revisions/{revisionId:guid}/components` | all roles |
-| GET | `/api/v1/sbom-revisions/{revisionId:guid}/document` | administrator, security-manager, operator |
+| GET | `/api/v1/sbom-revisions/{revisionId:guid}/document` | all roles |
 | GET | `/api/v1/sources` | administrator, security-manager |
 | POST | `/api/v1/sources` | administrator |
 | GET | `/api/v1/sources/{sourceId:guid}` | administrator, security-manager |

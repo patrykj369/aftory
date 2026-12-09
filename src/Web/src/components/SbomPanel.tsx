@@ -73,7 +73,7 @@ export function SbomPanel({
             <h2 id="sbom-title">{t('sbom.title')}</h2>
             <p className="hint">{t('sbom.lead')}</p>
           </div>
-          {current && canImport && (
+          {current && (
             <button type="button" className="button-quiet" onClick={() => void client.downloadSbom(tenant.tenantId, current)}>
               {t('sbom.download')}
             </button>

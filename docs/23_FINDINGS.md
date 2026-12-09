@@ -35,7 +35,7 @@ Status: zaimplementowane w PSCP-014, do akceptacji w PR. Spełnia FR-030 i czę�
 | Czas | `scannedAt` z jawną strefą; w przyszłości (ponad 5 min) → odrzucenie | Jak w PSCP-012/013 |
 | Duplikaty w raporcie | Ta sama podatność w tym samym komponencie dwa razy to jedno ustalenie (liczy się pierwszy wpis) | Brak mnożenia |
 | Współbieżność | Zadanie trzyma blokadę doradczą per tenant na czas zapisu | Podatności są wspólne dla wydań, a „już niezgłaszane” zależy od stanu po poprzednim imporcie |
-| Ślad | Audyt `findings.submitted`, `findings.imported`, `findings.rejected`, `findings.downloaded` (pobranie oryginału: administrator, Security Manager i operator, [docs/47](47_THREAT_MODEL.md) F1). Outbox `findings.imported` (wydanie, import, liczba nowych i już niezgłaszanych) dla PSCP-015 | Oceny muszą wiedzieć, co przejrzeć |
+| Ślad | Audyt `findings.submitted`, `findings.imported`, `findings.rejected`, `findings.downloaded`. Outbox `findings.imported` (wydanie, import, liczba nowych i już niezgłaszanych) dla PSCP-015 | Oceny muszą wiedzieć, co przejrzeć |
 | Niezmienność | Triggery: podatności i obserwacje bez UPDATE/DELETE/TRUNCATE; ustalenia i raporty bez DELETE; kolumny tożsamości ustalenia bez zmian | ADR-005 |
 | Ważność | `critical, high, medium, low, unknown, none`, zapisana jako ranga do sortowania. `unknown` sortuje się przed `none` | Nieznana ważność nie jest „bezpieczna” |
 | Kolory | Ważność rozróżnia wypełnienie i obramowanie w palecie Cobalt, bez czerwieni i żółci | Zasada palety projektu |

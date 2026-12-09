@@ -32,9 +32,6 @@ internal static class FindingEndpoints
 
     private static readonly Role[] Writers = [Role.Administrator, Role.SecurityManager, Role.Operator];
 
-    /// <summary>Taking the raw document out is an export: not for viewers by default (docs/07 §1, PSCP-050).</summary>
-    private static readonly Role[] Exporters = [Role.Administrator, Role.SecurityManager, Role.Operator];
-
     public static IEndpointRouteBuilder MapFindingEndpoints(this IEndpointRouteBuilder app)
     {
         var limit = app.ServiceProvider.GetRequiredService<StorageOptions>().MaxDocumentBytes;
@@ -89,7 +86,7 @@ internal static class FindingEndpoints
                 await audit.AppendAsync("findings.downloaded", member.TenantId, Domain.Platform.AuditOutcome.Succeeded, "finding_import", importId.ToString(), ct: ct);
                 return TypedResults.Stream(stream, FindingImports.MediaType, $"findings-{import.DocumentSha256[..12]}.json");
             })
-            .WithName("DownloadFindingImport").WithTags("Findings and assessments").RequireTenant(Exporters);
+            .WithName("DownloadFindingImport").WithTags("Findings and assessments").RequireTenant(Roles.All);
 
         app.MapGet("/api/v1/releases/{releaseId:guid}/findings", async (Guid releaseId, string? severity, string? state, string? q, string? cursor, int? limit,
                 FindingImports imports, CancellationToken ct) =>

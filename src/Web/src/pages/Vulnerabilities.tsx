@@ -177,18 +177,16 @@ export function Vulnerabilities({ tenant, client = defaultClient }: { tenant: Me
                 {t('campaigns.new')}
               </Link>
             )}
-            {canEditRegistry(tenant) && (
-              <button
-                type="button"
-                className="button-quiet"
-                onClick={() => {
-                  setExportFailed(false);
-                  client.downloadExposures(tenant.tenantId, result.filter).catch(() => setExportFailed(true));
-                }}
-              >
-                {t('impact.export')}
-              </button>
-            )}
+            <button
+              type="button"
+              className="button-quiet"
+              onClick={() => {
+                setExportFailed(false);
+                client.downloadExposures(tenant.tenantId, result.filter).catch(() => setExportFailed(true));
+              }}
+            >
+              {t('impact.export')}
+            </button>
           </div>
           <p>
             {t('impact.scope')

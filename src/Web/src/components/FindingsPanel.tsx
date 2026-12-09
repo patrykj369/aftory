@@ -188,7 +188,7 @@ export function FindingsPanel({
               }}
             />
           )}
-          {imports.length > 0 && <ImportList tenant={tenant} items={imports} client={client} canExport={canImport} />}
+          {imports.length > 0 && <ImportList tenant={tenant} items={imports} client={client} />}
         </section>
       )}
     </>
@@ -256,7 +256,7 @@ function FindingTable({ items }: { items: Finding[] }) {
   );
 }
 
-function ImportList({ tenant, items, client, canExport }: { tenant: Membership; items: FindingImport[]; client: FindingsClient; canExport: boolean }) {
+function ImportList({ tenant, items, client }: { tenant: Membership; items: FindingImport[]; client: FindingsClient }) {
   const { t, formatDateTime } = useI18n();
   return (
     <ul className="import-list">
@@ -269,11 +269,9 @@ function ImportList({ tenant, items, client, canExport }: { tenant: Membership; 
             <time className="hint" dateTime={i.createdAt}>
               {formatDateTime(new Date(i.createdAt))}
             </time>
-            {canExport && (
-              <button type="button" className="button-quiet" onClick={() => void client.downloadFindingImport(tenant.tenantId, i).catch(() => undefined)}>
-                {t('sbom.download')}
-              </button>
-            )}
+            <button type="button" className="button-quiet" onClick={() => void client.downloadFindingImport(tenant.tenantId, i).catch(() => undefined)}>
+              {t('sbom.download')}
+            </button>
           </div>
           {i.counts && (
             <p className="hint">

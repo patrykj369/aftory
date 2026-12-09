@@ -12,7 +12,7 @@ Status: zaimplementowane w PSCP-025, do akceptacji w PR. Spełnia FR-034 (lista 
 - **Kolejność**: najpierw `affected`, potem stany bez rozstrzygnięcia (`conflict`, `partial`, `unknown`, `stale`, `pending`), na końcu `fixed` i `not_affected`. W obrębie stanu sortowanie po identyfikatorze instalacji.
 - **Filtr czasu** `expiresBefore` pokazuje wyniki `fixed`/`not_affected`, których ważność kończy się przed podaną chwilą: to te, które wkrótce przestaną być potwierdzone. Stan historyczny („jak było tydzień temu”) zapiszą migawki kampanii i raportów (PSCP-034/035), bo wynik jest liczony przy odczycie.
 - **Stronicowanie** kursorem po pozycji na posortowanej liście; jedna odpowiedź ocenia najwyżej 2000 instalacji, flaga `truncated` mówi, gdy zakres jest większy.
-- **Eksport** `GET /api/v1/exposures/export` zwraca CSV z tymi samymi wierszami co lista przy tych samych filtrach, bez stronicowania. Tylko administrator, Security Manager i operator (od PSCP-050, [docs/47](47_THREAT_MODEL.md) F1). Komórki zaczynające się od `=`, `+`, `-`, `@` dostają apostrof (ochrona przed wstrzyknięciem formuł), reszta według RFC 4180.
+- **Eksport** `GET /api/v1/exposures/export` zwraca CSV z tymi samymi wierszami co lista przy tych samych filtrach, bez stronicowania. Komórki zaczynające się od `=`, `+`, `-`, `@` dostają apostrof (ochrona przed wstrzyknięciem formuł), reszta według RFC 4180.
 
 ## Ślad dowodowy
 

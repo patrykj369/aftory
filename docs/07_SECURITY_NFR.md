@@ -16,7 +16,7 @@ PSCP przetwarza wrażliwe informacje o podatnościach i wersjach produktów. Nie
 | Eksport danych | Tak | Tak | Tylko przyznany zakres | Nie domyślnie | Nie |
 | Audyt | Tak | Tak (zakres bezpieczeństwa) | Nie | Nie | Nie |
 
-Tabela opisuje zamierzenie sprzed implementacji. Wiążąca, generowana z kodu macierz dostępu do każdej ścieżki API i rozbieżności z tą tabelą: [docs/47](47_THREAT_MODEL.md) §6–7.
+Tabela opisuje zamierzenie sprzed implementacji. Wiążąca jest generowana z kodu macierz dostępu do każdej ścieżki API w [docs/47](47_THREAT_MODEL.md) §7 (decyzja właściciela z 2026-12-09); rozbieżności z tą tabelą: §6.
 
 \* Administrator może otrzymać oddzielną rolę Security Manager, ale nie przez samą funkcję admina. Role addytywne w obrębie tenanta; wszystkie ścieżki sprawdzają zakres. Platform operator (serwis) oddzielny od administratora tenantowego; brak domyślnego wglądu w dane, dostęp awaryjny czasowy i audytowany.
 

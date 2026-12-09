@@ -1624,7 +1624,7 @@ paths:
     get:
       tags: [Evidence]
       operationId: exportExposures
-      summary: The same rows as `GET /exposures` with the same filters, unpaged, as CSV (FR-034). Cells that a spreadsheet would run as formulas are prefixed with an apostrophe. Administrator, Security Manager and operator only (PSCP-050).
+      summary: The same rows as `GET /exposures` with the same filters, unpaged, as CSV (FR-034). Cells that a spreadsheet would run as formulas are prefixed with an apostrophe.
       x-aftory-status: implemented
       x-aftory-task: PSCP-025
       parameters:
