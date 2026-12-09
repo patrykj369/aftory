@@ -41,6 +41,16 @@ if (args.Length > 0 && args[0] == "migrate")
     return await DatabaseMigrator.MigrateAsync(app.Services);
 }
 
+if (args.Length > 0 && args[0] == "verify")
+{
+    return await VerifyCommand.RunAsync(app.Services, Console.Out);
+}
+
+if (args.Length > 0 && args[0] == "operations")
+{
+    return await OperationsCommand.RunAsync(app.Services, Console.Out);
+}
+
 if (args.Length > 0 && args[0] == "create-tenant")
 {
     return await CreateTenantCommand.RunAsync(app.Services, args, Console.Out);
@@ -68,6 +78,13 @@ app.UseAuthorization();
 // Liveness never touches dependencies; readiness requires the database.
 app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });
 app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = check => check.Tags.Contains("ready") });
+// Queues, workers, syncs and ingest for monitoring (NFR-08, docs/48): 200 when nothing needs attention, 503 otherwise.
+// Instance-wide numbers only; the bundled nginx does not publish it.
+app.MapGet("/health/operations", async (Aftory.Infrastructure.Platform.OperationsMonitor monitor, CancellationToken ct) =>
+{
+    var snapshot = await monitor.SnapshotAsync(ct);
+    return Results.Json(snapshot, OperationsCommand.Json, statusCode: snapshot.Status == "ok" ? StatusCodes.Status200OK : StatusCodes.Status503ServiceUnavailable);
+}).ExcludeFromDescription();
 
 if (app.Environment.IsDevelopment())
 {

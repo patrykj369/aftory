@@ -1,6 +1,6 @@
 # 47. Threat model i przegląd bezpieczeństwa (PSCP-050)
 
-[← E2E na labie](46_LAB_E2E.md) · [Bezpieczeństwo i NFR](07_SECURITY_NFR.md) · [Testy T-SEC](08_TEST_VALIDATION.md) · [Tożsamość i tenant](17_IDENTITY_TENANCY.md) · [Usługi platformy](18_PLATFORM_SERVICES.md) · [Źródła](25_EVIDENCE_SOURCES.md)
+[← E2E na labie](46_LAB_E2E.md) · [Bezpieczeństwo i NFR](07_SECURITY_NFR.md) · [Testy T-SEC](08_TEST_VALIDATION.md) · [Tożsamość i tenant](17_IDENTITY_TENANCY.md) · [Usługi platformy](18_PLATFORM_SERVICES.md) · [Źródła](25_EVIDENCE_SOURCES.md) · [Runbook i skala →](48_OPERATIONS_RUNBOOK.md)
 
 Status: przegląd wykonany w PSCP-050 na kodzie z `main` po PSCP-044, do akceptacji w PR. Spełnia:
 
@@ -22,7 +22,7 @@ Status: przegląd wykonany w PSCP-050 na kodzie z `main` po PSCP-044, do akcepta
 1. **Przeglądarka → API.** Cookie `__Host-aftory` (BFF), CSRF dla każdej metody zmieniającej stan, rola sprawdzana na serwerze przy każdej ścieżce. UI tylko ukrywa przyciski, nie decyduje (docs/17).
 2. **Źródło (CI/CD, Collector SDK, emitter) → API.** Token Bearer per źródło, przechowywany jako hash, z zakresem instalacji lub węzłów i listą dozwolonych rodzajów zdarzeń. `tenant_id`, `source_id`, `verified` i czasy z treści nie są brane na wiarę (docs/25, docs/26).
 3. **API i worker → Dependency-Track.** Jedyne połączenie wychodzące. Adres z listy dozwolonych, bez przekierowań, klucz zaszyfrowany i nigdy nie zwracany (docs/37).
-4. **Aplikacja → PostgreSQL i storage dokumentów.** Filtr tenanta w aplikacji (fail closed), klucze z `tenant_id`, wyzwalacze odrzucające zmianę historii, pliki adresowane SHA-256 w katalogu organizacji (docs/18). RLS świadomie odłożone do PSCP-051 (docs/18 §6).
+4. **Aplikacja → PostgreSQL i storage dokumentów.** Filtr tenanta w aplikacji (fail closed), klucze z `tenant_id`, wyzwalacze odrzucające zmianę historii, pliki adresowane SHA-256 w katalogu organizacji (docs/18). RLS świadomie odłożone do PSCP-059 (docs/18 §6).
 5. **Infrastruktura klienta.** Aftory nie ma do niej wejścia. Pomiar uruchamia operator klienta (docs/39), SDK tylko wysyła (docs/41).
 
 ## 3. Zagrożenia (STRIDE) i kontrole
@@ -68,8 +68,9 @@ Krytycznych luk nie znaleziono: brak dostępu między organizacjami, brak ście�
 
 - **Macierz z §7 jest wiążąca** (decyzja właściciela, 2026-12-09). Tabela ról w docs/07 §1 opisuje zamierzenie sprzed implementacji. Tam, gdzie się różnią, obowiązuje macierz, np. administrator zamyka kampanie i przyznaje wyjątki (docs/35). Zmiana roli na ścieżce zmienia macierz i wychodzi w review jako diff tego dokumentu.
 - **Viewer eksportuje wszystko, do czego ma dostęp** (decyzja właściciela, 2026-12-09): CSV ekspozycji, oryginały SBOM i raportów ustaleń oraz raporty kampanii i floty. Tworzenie raportów i harmonogramów zostaje przy operatorze, Security Managerze i administratorze. Każde pobranie oryginału i raportu trafia do audytu. Przegląd w PSCP-050 proponował ograniczenie eksportu do operatora wzwyż (docs/07 §1: „nie domyślnie”), ale właściciel je odrzucił.
-- **Limit treści na zwykłych ścieżkach JSON** to domyślne 30 MB Kestrela, przed nim nginx z limitem 20 MB. Importy mają własne, mniejsze limity. Niższy globalny limit to element utwardzenia pilota (PSCP-051).
-- **RLS** wyłączone do rozdzielenia ról bazy (PSCP-051, docs/18 §6). Barierą jest filtr aplikacji, który ten przegląd sprawdził na każdej ścieżce.
+- **Limit treści na zwykłych ścieżkach JSON** to domyślne 30 MB Kestrela, przed nim nginx z limitem 20 MB. Importy mają własne, mniejsze limity. Niższy globalny limit to element dystrybucji pilota (PSCP-056).
+- **RLS** wyłączone do rozdzielenia ról bazy (PSCP-059, docs/18 §6). Barierą jest filtr aplikacji, który ten przegląd sprawdził na każdej ścieżce.
+- **Retencja przez kompaktowanie** (decyzja właściciela, 2026-12-09, PSCP-051): `observations`, `observation_recognitions` i `node_evaluations` mają funkcję `reject_change_except_compaction`, która przepuszcza DELETE tylko w transakcji z `aftory.retention = 'compaction'`. Ustawia ją wyłącznie kompaktowanie starszych niż 90 dni powtórzeń (docs/48 §4); UPDATE i TRUNCATE są odrzucane zawsze, a każdy przebieg jest w audycie. Zmiany stanu, pierwszy i ostatni element serii oraz wszystko, na co wskazuje ocena albo raport, zostają.
 - **Niezmienność historii** to wyzwalacze bazy i brak takich ścieżek w API. Właściciel bazy może je zdjąć. To nie jest niezmienność kryptograficzna i Aftory jej nie obiecuje.
 - **`lab/`** (narzędzia laboratorium, w tym uruchamianie procesów aplikacji testowej) jest poza skanem T-SEC-08, bo nie jest częścią produktu.
 - **Platform operator** (dostęp serwisowy, docs/07 §1) nie istnieje w kodzie, więc nie ma czego testować. Wejdzie z wdrożeniem pilota.
@@ -276,13 +277,13 @@ Generowany z `pg_trigger` po migracjach. `reject_*` odrzuca operację w całośc
 | `installations` | `reject_registry_change` | statement | TRUNCATE |
 | `installed_base_events` | `reject_registry_change` | row | UPDATE, DELETE |
 | `installed_base_events` | `reject_registry_change` | statement | TRUNCATE |
-| `node_evaluations` | `reject_registry_change` | row | UPDATE, DELETE |
+| `node_evaluations` | `reject_change_except_compaction` | row | UPDATE, DELETE |
 | `node_evaluations` | `reject_registry_change` | statement | TRUNCATE |
 | `nodes` | `guard_identity_columns` | row | UPDATE, DELETE |
 | `nodes` | `reject_registry_change` | statement | TRUNCATE |
-| `observation_recognitions` | `reject_registry_change` | row | UPDATE, DELETE |
+| `observation_recognitions` | `reject_change_except_compaction` | row | UPDATE, DELETE |
 | `observation_recognitions` | `reject_registry_change` | statement | TRUNCATE |
-| `observations` | `reject_registry_change` | row | UPDATE, DELETE |
+| `observations` | `reject_change_except_compaction` | row | UPDATE, DELETE |
 | `observations` | `reject_registry_change` | statement | TRUNCATE |
 | `products` | `reject_registry_change` | statement | DELETE, TRUNCATE |
 | `raw_documents` | `reject_registry_change` | row | UPDATE, DELETE |

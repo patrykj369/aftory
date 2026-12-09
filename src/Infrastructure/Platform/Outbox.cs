@@ -105,6 +105,7 @@ public sealed partial class OutboxDispatcher(IServiceScopeFactory scopes, IClock
             message.Attempts++;
             await db.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);
+            AftoryMetrics.Outbox(message.Type, "processed", message.ProcessedAt.Value - message.OccurredAt);
             if (handlers.Count == 0)
             {
                 LogNoHandler(logger, message.Id, message.Type);
@@ -123,6 +124,7 @@ public sealed partial class OutboxDispatcher(IServiceScopeFactory scopes, IClock
             await db.Database.ExecuteSqlAsync(
                 $"UPDATE aftory.outbox_messages SET attempts = {attempts}, status = {status}, next_attempt_at = {next}, last_error = {error} WHERE id = {message.Id}", ct);
             await tx.CommitAsync(ct);
+            AftoryMetrics.Outbox(message.Type, quarantine ? "quarantined" : "failed", TimeSpan.Zero);
             LogFailed(logger, ex, message.Id, message.Type, attempts, quarantine);
         }
 

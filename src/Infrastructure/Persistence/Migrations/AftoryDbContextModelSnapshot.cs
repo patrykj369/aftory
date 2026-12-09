@@ -3361,6 +3361,34 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                     b.ToTable("raw_documents", "aftory");
                 });
 
+            modelBuilder.Entity("Aftory.Domain.Platform.WorkerHeartbeat", b =>
+                {
+                    b.Property<string>("WorkerId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("worker_id");
+
+                    b.Property<string>("Host")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("host");
+
+                    b.Property<DateTimeOffset>("SeenAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("seen_at");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.HasKey("WorkerId");
+
+                    b.HasIndex("SeenAt");
+
+                    b.ToTable("worker_heartbeats", "aftory");
+                });
+
             modelBuilder.Entity("Aftory.Domain.Products.Product", b =>
                 {
                     b.Property<Guid>("Id")

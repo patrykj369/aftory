@@ -108,6 +108,34 @@ public sealed class RawDocumentStore(AftoryDbContext db, StorageOptions options,
         return new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, useAsync: true);
     }
 
+    /// <summary>
+    /// Checks every stored document of every tenant against its metadata (PSCP-051, after a restore): missing files and
+    /// files whose bytes no longer match their SHA-256. Platform-operator use only; returns no content.
+    /// </summary>
+    public async Task<(int Checked, IReadOnlyList<string> Problems)> VerifyAllAsync(CancellationToken ct)
+    {
+        var problems = new List<string>();
+        var documents = await db.RawDocuments.IgnoreQueryFilters().AsNoTracking().Select(d => new { d.TenantId, d.Sha256, d.Size }).ToListAsync(ct);
+        foreach (var d in documents)
+        {
+            var path = PathFor(d.TenantId, d.Sha256);
+            if (!File.Exists(path))
+            {
+                problems.Add($"missing {d.Sha256}");
+                continue;
+            }
+
+            await using var file = File.OpenRead(path);
+            var actual = Convert.ToHexStringLower(await SHA256.HashDataAsync(file, ct));
+            if (actual != d.Sha256 || file.Length != d.Size)
+            {
+                problems.Add($"changed {d.Sha256}");
+            }
+        }
+
+        return (documents.Count, problems);
+    }
+
     private string TenantDir(Guid tenantId) => Path.Combine(options.RawPath, tenantId.ToString("N"));
 
     private string PathFor(Guid tenantId, string sha256)

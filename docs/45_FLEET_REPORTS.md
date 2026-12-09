@@ -64,7 +64,7 @@ Strona „Raporty floty” (`/fleet/reports`, link z dashboardu floty) ma trzy c
 - **Bez wysyłki.** FR-029 wyklucza obowiązkową wysyłkę i usługi zewnętrzne. Raport leży w platformie i jest pobierany na żądanie. Wysyłka e-mailem mogłaby dojść później jako opcja, po osobnej decyzji.
 - **Bez uzupełniania wstecz.** Migawka opisuje stan z chwili oceny. Dorobienie raportów za dni, w których worker nie działał, pokazałoby dzisiejszy stan z wcześniejszą datą.
 - **Teksty dokumentu po angielsku**, jak w raporcie kampanii, żeby plik był jednakowy dla każdego odbiorcy. Ekran jest po polsku i angielsku.
-- **Retencja** nie jest tu ustawiana. Migawki są historią i zostają. Retencję i kopie zapasowe obejmuje PSCP-051.
+- **Retencja** nie jest tu ustawiana. Migawki są historią i zostają. Kompaktowanie (docs/48 §4) ich nie dotyka; kopie zapasowe: docs/48 §3.
 
 ## Testy
 
@@ -80,6 +80,6 @@ Strona „Raporty floty” (`/fleet/reports`, link z dashboardu floty) ma trzy c
 
 ## Ograniczenia
 
-- Każda migawka ocenia do 5000 instalacji. Czas dla dużych flot zmierzy PSCP-051.
+- Każda migawka ocenia do 5000 instalacji. Zmierzone w PSCP-051 (docs/48 §6): migawka 500 instalacji z pełną historią 1,5 s.
 - Historia w API to najnowsze 200 migawek na zapytanie.
 - Strefę czasową wpisuje się jako identyfikator IANA. Formularz podpowiada strefę przeglądarki.

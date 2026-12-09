@@ -161,4 +161,90 @@ public class PlanSolverTests
 
         return best;
     }
+
+    /// <summary>
+    /// PSCP-051: the greedy was made lazy and sparse for 500 actions over 500 installations (docs/48 §6). It must choose
+    /// and explain exactly what the plain greedy of PSCP-033 chose: compared here on random problems, with and without a
+    /// budget, free candidates and ties included.
+    /// </summary>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    [InlineData(5)]
+    public void Fast_greedy_chooses_and_explains_exactly_what_the_plain_greedy_did(int seed)
+    {
+        var random = new Random(seed);
+        var gaps = Gaps(150 + random.Next(150));
+        var items = Enumerable.Range(0, 300 + random.Next(300)).Select(i => Item($"c{random.Next(10_000):00000}-{i}", random.Next(4) == 0 ? 0 : random.Next(1, 40),
+            [.. Enumerable.Range(0, 1 + random.Next(6)).Select(_ => gaps[random.Next(gaps.Length)]).Distinct()])).ToList();
+        foreach (var budget in new int?[] { null, 50 + random.Next(200) })
+        {
+            var fast = PlanSolver.Solve(items, gaps, budget, new SolverOptions(ExactCandidateLimit: 0));
+            var plain = PlainGreedy(items, gaps, budget);
+            Assert.Equal(SolverMode.Heuristic, fast.Mode);
+            Assert.Equal(plain.Select(s => (s.Id, s.Minutes, string.Join(",", s.NewGapIds))), fast.Steps.Select(s => (s.Id, s.Minutes, string.Join(",", s.NewGapIds))));
+        }
+    }
+
+    /// <summary>The greedy as PSCP-033 wrote it: scan every candidate each round, then drop the redundant, then explain.</summary>
+    private static List<SolverStep> PlainGreedy(List<SolverItem> all, Guid[] gaps, int? budget)
+    {
+        var items = all.Where(i => (budget is null || i.Minutes <= budget) && i.GapIds.Count > 0).OrderBy(i => i.Id, StringComparer.Ordinal).ToList();
+        var covered = new HashSet<Guid>();
+        var chosen = new List<int>();
+        var minutes = 0;
+        while (true)
+        {
+            var (bestIndex, bestGain, bestCost) = (-1, 0, 0);
+            for (var i = 0; i < items.Count; i++)
+            {
+                if (chosen.Contains(i) || (budget is { } b && minutes + items[i].Minutes > b))
+                {
+                    continue;
+                }
+
+                var gain = items[i].GapIds.Count(g => !covered.Contains(g));
+                var cost = items[i].Minutes;
+                if (gain > 0 && (bestIndex < 0 || (cost == 0 && bestCost != 0) || (cost == 0 && bestCost == 0 && gain > bestGain)
+                    || (cost != 0 && bestCost != 0 && (long)gain * bestCost > (long)bestGain * cost)
+                    || (cost != 0 && bestCost != 0 && (long)gain * bestCost == (long)bestGain * cost && gain > bestGain)))
+                {
+                    (bestIndex, bestGain, bestCost) = (i, gain, cost);
+                }
+            }
+
+            if (bestIndex < 0)
+            {
+                break;
+            }
+
+            chosen.Add(bestIndex);
+            minutes += items[bestIndex].Minutes;
+            covered.UnionWith(items[bestIndex].GapIds);
+        }
+
+        foreach (var i in chosen.OrderByDescending(i => items[i].Minutes).ThenByDescending(i => items[i].Id, StringComparer.Ordinal).ToList())
+        {
+            var others = chosen.Where(j => j != i).SelectMany(j => items[j].GapIds).ToHashSet();
+            if (items[i].GapIds.All(others.Contains))
+            {
+                chosen.Remove(i);
+            }
+        }
+
+        var shown = new HashSet<Guid>();
+        var steps = new List<SolverStep>();
+        while (chosen.Count > 0)
+        {
+            var next = chosen.OrderByDescending(i => items[i].GapIds.Count(g => !shown.Contains(g))).ThenBy(i => items[i].Minutes)
+                .ThenBy(i => items[i].Id, StringComparer.Ordinal).First();
+            steps.Add(new SolverStep(items[next].Id, items[next].Minutes, [.. items[next].GapIds.Distinct().Where(g => !shown.Contains(g)).Order()]));
+            shown.UnionWith(items[next].GapIds);
+            chosen.Remove(next);
+        }
+
+        return steps;
+    }
 }

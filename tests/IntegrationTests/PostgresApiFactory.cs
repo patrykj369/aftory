@@ -37,6 +37,18 @@ public sealed class PostgresApiFactory : WebApplicationFactory<Program>, IAsyncL
 
     public string ConnectionString => _db.GetConnectionString();
 
+    /// <summary>Runs a command inside the database container (pg_dump, pg_restore, psql for T-NFR-02); fails on a non-zero exit.</summary>
+    public async Task<string> ExecInDatabaseAsync(params string[] command)
+    {
+        var result = await _db.ExecAsync(command);
+        if (result.ExitCode != 0)
+        {
+            throw new InvalidOperationException($"{string.Join(' ', command)} exited {result.ExitCode}: {result.Stderr}");
+        }
+
+        return result.Stdout;
+    }
+
     public string RawPath { get; } = Path.Combine(Path.GetTempPath(), $"aftory-raw-{Guid.NewGuid():N}");
 
     public async Task InitializeAsync() => await _db.StartAsync();

@@ -379,6 +379,7 @@ public sealed class DependencyTrackService(AftoryDbContext db, DependencyTrackCl
             mapping.RetryAt = null;
         }
 
+        Platform.AftoryMetrics.Sync(sync.Outcome.ToString().ToLowerInvariant());
         audit.Add(sync.Outcome == SyncOutcome.Failed ? "dependency_track.sync_failed" : "dependency_track.synced", Tenant,
             sync.Outcome == SyncOutcome.Failed ? AuditOutcome.Failed : AuditOutcome.Succeeded, "dependency_track_mapping", mapping.Id.ToString(),
             new { outcome = sync.Outcome.ToString(), sync.Error, sync.Findings, sync.FindingImportId });

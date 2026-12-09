@@ -61,6 +61,18 @@ Connection string nie ma wartości domyślnej w `appsettings`, celowo: API i wor
 
 Nowa migracja: `dotnet tool restore`, potem `dotnet ef migrations add <Nazwa> --project src/Infrastructure --startup-project src/Infrastructure --output-dir Persistence/Migrations`. Migracje nie są stosowane automatycznie przy starcie API.
 
+## Eksploatacja: stan, spójność, kopie, skala
+
+```bash
+dotnet run --project src/Api -- operations   # stan kolejek, ingestu, synchronizacji i workerów; kod 0/1/2 = ok/warning/critical
+dotnet run --project src/Api -- verify       # migracje, wyzwalacze historii, liczby wierszy, SHA-256 dokumentów
+scripts/backup.sh                            # kopia stosu Compose: baza + raw-data + manifest
+scripts/restore.sh backups/aftory-<czas> --yes
+scripts/scale.sh                             # test skali pilota (ponad godzinę); mniejszy: AFTORY_SCALE_TENANTS=1 AFTORY_SCALE_EVENTS=15000
+```
+
+Alarmy, progi, retencja i wyniki pomiarów: [docs/48](docs/48_OPERATIONS_RUNBOOK.md). Ustawienia workera: `Worker:IdlePollSeconds` (2), `Worker:RetentionHours` (24), sekcje `Operations` i `Retention`.
+
 ## Kontrola jakości przed PR
 
 ```powershell

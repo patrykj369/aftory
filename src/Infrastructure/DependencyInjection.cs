@@ -46,6 +46,8 @@ public static class DependencyInjection
 
         services.AddSingleton(configuration.GetSection("Jobs").Get<JobOptions>() ?? new JobOptions());
         services.AddSingleton(configuration.GetSection("Outbox").Get<OutboxOptions>() ?? new OutboxOptions());
+        services.AddSingleton(configuration.GetSection("Operations").Get<OperationsOptions>() ?? new OperationsOptions());
+        services.AddScoped<OperationsMonitor>();
         services.AddSingleton(configuration.GetSection("Storage").Get<StorageOptions>() ?? new StorageOptions());
         services.AddSingleton(configuration.GetSection("Ingest").Get<Evidence.IngestOptions>() ?? new Evidence.IngestOptions());
         services.AddScoped<AuditContext>();
@@ -76,6 +78,9 @@ public static class DependencyInjection
         services.AddScoped<Evidence.NodeEvaluator>();
         services.AddScoped<Evidence.FleetEvaluator>();
         services.AddSingleton<Evidence.FleetSweep>();
+        services.AddSingleton(configuration.GetSection("Retention").Get<Evidence.RetentionOptions>() ?? new Evidence.RetentionOptions());
+        services.AddScoped<Evidence.RetentionCompaction>();
+        services.AddSingleton<Evidence.RetentionSweep>();
         services.AddScoped<Evidence.FleetReports>();
         services.AddSingleton<Evidence.FleetReportScheduler>();
         services.AddScoped<IJobHandler, Evidence.FleetReportJobHandler>();

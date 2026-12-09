@@ -44,7 +44,7 @@ public static class PlanSolver
         var words = Math.Max(1, (gapIndex.Count + 63) / 64);
         // Deterministic order; candidates over budget or covering nothing known can never help.
         var usable = items.Where(i => budget is null || i.Minutes <= budget)
-            .Select(i => new Item(i, Mask(i.GapIds, gapIndex, words)))
+            .Select(i => Item.Of(i, Mask(i.GapIds, gapIndex, words)))
             .Where(i => Count(i.Mask) > 0)
             .OrderBy(i => i.Source.Id, StringComparer.Ordinal)
             .ToList();
@@ -103,7 +103,39 @@ public static class PlanSolver
         return 0;
     }
 
-    private sealed record Item(SolverItem Source, ulong[] Mask);
+    /// <summary>A candidate with its gaps as a bit mask; <c>Words</c> lists the mask words that are not zero,
+    /// since a candidate usually covers the gaps of one installation and the rest of its mask is empty.</summary>
+    /// <summary>
+    /// The greedy order, smallest first: a free candidate before any paid one, then more new gaps per minute (compared
+    /// without division), then more new gaps, then the earlier candidate.
+    /// </summary>
+    private readonly record struct Rank(int Gain, int Cost, int Index) : IComparable<Rank>
+    {
+        public int CompareTo(Rank other)
+        {
+            if ((Cost == 0) != (other.Cost == 0))
+            {
+                return Cost == 0 ? -1 : 1;
+            }
+
+            if (Cost != 0)
+            {
+                var ratio = ((long)other.Gain * Cost).CompareTo((long)Gain * other.Cost);
+                if (ratio != 0)
+                {
+                    return ratio;
+                }
+            }
+
+            return Gain != other.Gain ? other.Gain.CompareTo(Gain) : Index.CompareTo(other.Index);
+        }
+    }
+
+    private sealed record Item(SolverItem Source, ulong[] Mask, int[] Words)
+    {
+        public static Item Of(SolverItem source, ulong[] mask) =>
+            new(source, mask, [.. Enumerable.Range(0, mask.Length).Where(w => mask[w] != 0)]);
+    }
 
     private sealed class Selection(List<int> chosen, ulong[] covered, int minutes)
     {
@@ -124,58 +156,56 @@ public static class PlanSolver
         var covered = new ulong[words];
         var chosen = new List<int>();
         var minutes = 0;
-        while (true)
+        // Lazy greedy: covered gaps only grow while choosing, so a candidate's gain can only fall and the gain it had when
+        // it was queued is an upper bound. The queue's first candidate, once its gain is fresh, beats every other one,
+        // which is the same choice as scanning all candidates each round, at a fraction of the work. Spent minutes only
+        // grow too, so a candidate that no longer fits, or adds nothing, leaves the queue for good.
+        var queue = new PriorityQueue<int, Rank>(items.Count);
+        for (var i = 0; i < items.Count; i++)
         {
-            var bestIndex = -1;
-            var bestGain = 0;
-            var bestCost = 0;
-            for (var i = 0; i < items.Count; i++)
-            {
-                if (chosen.Contains(i) || (budget is { } b && minutes + items[i].Source.Minutes > b))
-                {
-                    continue;
-                }
-
-                var gain = Gain(items[i].Mask, covered);
-                if (gain == 0)
-                {
-                    continue;
-                }
-
-                var cost = items[i].Source.Minutes;
-                // gain/cost > bestGain/bestCost without division; zero cost wins, ties keep the earlier id.
-                var better = bestIndex < 0
-                    || (cost == 0 && bestCost != 0)
-                    || (cost == 0 && bestCost == 0 && gain > bestGain)
-                    || (cost != 0 && bestCost != 0 && (long)gain * bestCost > (long)bestGain * cost)
-                    || (cost != 0 && bestCost != 0 && (long)gain * bestCost == (long)bestGain * cost && gain > bestGain);
-                if (better)
-                {
-                    (bestIndex, bestGain, bestCost) = (i, gain, cost);
-                }
-            }
-
-            if (bestIndex < 0)
-            {
-                break;
-            }
-
-            chosen.Add(bestIndex);
-            minutes += items[bestIndex].Source.Minutes;
-            Or(covered, items[bestIndex].Mask);
+            queue.Enqueue(i, new Rank(Count(items[i].Mask), items[i].Source.Minutes, i));
         }
 
-        // Remove candidates whose gaps the others already cover, most expensive first.
-        foreach (var i in chosen.OrderByDescending(i => items[i].Source.Minutes).ThenByDescending(i => items[i].Source.Id, StringComparer.Ordinal).ToList())
+        while (queue.TryDequeue(out var i, out var rank))
         {
-            var others = new ulong[words];
-            foreach (var j in chosen.Where(j => j != i))
+            var cost = items[i].Source.Minutes;
+            if (budget is { } b && minutes + cost > b)
             {
-                Or(others, items[j].Mask);
+                continue;
             }
 
-            if (Gain(items[i].Mask, others) == 0)
+            var gain = Gain(items[i], covered);
+            if (gain == 0)
             {
+                continue;
+            }
+
+            if (gain != rank.Gain)
+            {
+                queue.Enqueue(i, rank with { Gain = gain });
+                continue;
+            }
+
+            chosen.Add(i);
+            minutes += cost;
+            Or(covered, items[i].Mask);
+        }
+
+        // Remove candidates whose gaps the others already cover, most expensive first. A gap is covered by the others
+        // when at least two of the chosen cover it, so a count per gap answers that without rebuilding the union.
+        var holders = new int[words * 64];
+        foreach (var i in chosen)
+        {
+            ForEachBit(items[i], bit => holders[bit]++);
+        }
+
+        foreach (var i in chosen.OrderByDescending(i => items[i].Source.Minutes).ThenByDescending(i => items[i].Source.Id, StringComparer.Ordinal).ToList())
+        {
+            var redundant = true;
+            ForEachBit(items[i], bit => redundant &= holders[bit] >= 2);
+            if (redundant)
+            {
+                ForEachBit(items[i], bit => holders[bit]--);
                 chosen.Remove(i);
                 minutes -= items[i].Source.Minutes;
             }
@@ -233,7 +263,7 @@ public static class PlanSolver
             }
 
             var item = items[index];
-            if ((budget is null || minutes + item.Source.Minutes <= budget) && Gain(item.Mask, covered) > 0)
+            if ((budget is null || minutes + item.Source.Minutes <= budget) && Gain(item, covered) > 0)
             {
                 chosen.Add(index);
                 Visit(index + 1, chosen, Union(covered, item.Mask), minutes + item.Source.Minutes);
@@ -265,8 +295,21 @@ public static class PlanSolver
         var steps = new List<SolverStep>();
         while (remaining.Count > 0)
         {
-            var next = remaining.OrderByDescending(i => Gain(items[i].Mask, covered)).ThenBy(i => items[i].Source.Minutes)
-                .ThenBy(i => items[i].Source.Id, StringComparer.Ordinal).First();
+            // Most new gaps, then fewer minutes, then the smaller id.
+            var next = remaining[0];
+            var nextGain = Gain(items[next], covered);
+            foreach (var i in remaining.Skip(1))
+            {
+                var gain = Gain(items[i], covered);
+                var c = gain != nextGain ? nextGain.CompareTo(gain)
+                    : items[i].Source.Minutes != items[next].Source.Minutes ? items[i].Source.Minutes.CompareTo(items[next].Source.Minutes)
+                    : string.CompareOrdinal(items[i].Source.Id, items[next].Source.Id);
+                if (c < 0)
+                {
+                    (next, nextGain) = (i, gain);
+                }
+            }
+
             var fresh = items[next].Source.GapIds.Distinct().Where(g => gapIndex.TryGetValue(g, out var bit) && !Has(covered, bit)).Order().ToList();
             steps.Add(new SolverStep(items[next].Source.Id, items[next].Source.Minutes, fresh));
             Or(covered, items[next].Mask);
@@ -295,15 +338,26 @@ public static class PlanSolver
 
     private static int Count(ulong[] mask) => mask.Sum(w => BitOperations.PopCount(w));
 
-    private static int Gain(ulong[] mask, ulong[] covered)
+    private static int Gain(Item item, ulong[] covered)
     {
         var gain = 0;
-        for (var i = 0; i < mask.Length; i++)
+        foreach (var w in item.Words)
         {
-            gain += BitOperations.PopCount(mask[i] & ~covered[i]);
+            gain += BitOperations.PopCount(item.Mask[w] & ~covered[w]);
         }
 
         return gain;
+    }
+
+    private static void ForEachBit(Item item, Action<int> visit)
+    {
+        foreach (var w in item.Words)
+        {
+            for (var word = item.Mask[w]; word != 0; word &= word - 1)
+            {
+                visit(w * 64 + BitOperations.TrailingZeroCount(word));
+            }
+        }
     }
 
     private static void Or(ulong[] target, ulong[] mask)
