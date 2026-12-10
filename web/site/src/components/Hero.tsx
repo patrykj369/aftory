@@ -25,6 +25,7 @@ import type { Copy } from '../i18n';
 import AfiFace, { type AfiFaceApi, type FaceName } from '../cinema/AfiFace';
 import { cover } from '../cinema/fit';
 import { useScrub } from '../cinema/useScrub';
+import { follower, along } from '../cinema/follow';
 import { tracksFor } from '../cinema/tracks';
 import { onPointer } from '../cinema/director';
 import heroAnchors from '../cinema/hero-anchors.json';
@@ -96,48 +97,16 @@ const heroFx = (sw: number, sh: number, _fw = FW, _fh = FH, _p = 0) => (PHONE(sw
 // frames so it reads as part of the camera move, and starts from the hero's crop.
 let conX: [number, number][] | null = null; // console x extent per frame, base track
 const STORY_BASE = SD_META.w / SD_META.h;
-const planCache = new Map<string, { z: number[]; fx: number[] }>();
 const ZMAX = 1.4; // at most this much zoomed out (dark bands above and below) on near-square screens
-const smooth = (v: number[], R: number) => v.map((_, i) => {
-  let t = 0, n = 0;
-  for (let d = -R; d <= R; d++) { const x = v[i + d]; if (x !== undefined) { t += x; n++; } }
-  return t / n;
-});
-const conPlan = (A: number, cw: number, dflt: number, zmax: number) => {
-  const key = `${A.toFixed(3)}:${cw.toFixed(3)}:${dflt}:${zmax}`;
-  const hit = planCache.get(key);
-  if (hit) return hit;
-  const m = 0.02, k = STORY_BASE / A;
-  const ext = conX!.map(([a, b]) => [0.5 + (a - 0.5) * k, 0.5 + (b - 0.5) * k] as const);
-  // zoom out only where the console is wider than the crop (widest need nearby, then eased)
-  const need = ext.map(([x0, x1]) => Math.min(zmax, Math.max(1, (x1 - x0 + 2 * m) / cw)));
-  const z = smooth(need.map((_, i) => Math.max(...need.slice(Math.max(0, i - 4), i + 5))), 4);
-  // the range of crop positions that keeps the console whole, per frame
-  const range = ext.map(([x0, x1], i) => {
-    const w = Math.min(1, cw * z[i]!);
-    if (w >= 0.999) return [0.5, 0.5] as const;
-    const lo = Math.max(0, (x1 + m - w) / (1 - w)), hi = Math.min(1, (x0 - m) / (1 - w));
-    return lo <= hi ? ([lo, hi] as const) : ([(lo + hi) / 2, (lo + hi) / 2] as const);
-  });
-  const fit = (v: number[]) => v.map((f, i) => Math.min(range[i]![1], Math.max(range[i]![0], f)));
-  // as close to the usual crop as allowed, smoothed, and back inside the range
-  let fx = fit(range.map(() => dflt));
-  for (let r = 0; r < 4; r++) fx = fit(smooth(fx, 4));
-  const plan = { z, fx };
-  planCache.set(key, plan);
-  return plan;
-};
-const along = (v: number[], p: number) => {
-  const at = Math.min(v.length - 1, Math.max(0, p * (v.length - 1))), i = Math.floor(at);
-  return v[i]! + ((v[i + 1] ?? v[i]!) - v[i]!) * (at - i);
-};
+let plan: ReturnType<typeof follower> | null = null;
 const planFor = (sw: number, sh: number, fw: number, fh: number, p: number) => {
   if (!conX || p <= 0) return null;
   // the crop's width (share of the frame) before any slide: phones show their band
   const z0 = heroFz(sw, sh, fw, fh), s = Math.max(Math.max(sw / fw, sh / fh) / z0, sw / fw);
   const cw = sw / s / fw;
   if (cw >= 0.999) return null;
-  return conPlan(fw / fh, cw, heroFx(sw, sh), PHONE(sw, sh) ? 1 : ZMAX);
+  plan ??= follower(conX, STORY_BASE);
+  return plan(fw / fh, cw, heroFx(sw, sh), PHONE(sw, sh) ? 1 : ZMAX);
 };
 const storyFx = (sw: number, sh: number, fw = FW, fh = FH, p = 0) => {
   const dflt = heroFx(sw, sh), pl = planFor(sw, sh, fw, fh, p);
