@@ -82,6 +82,18 @@ Nazwa Aftory (ADR-015), znak Aftermark, kanoniczna paleta i Afi Peak (ADR-017) s
 - `NOTICE.md`: linia `Required Notice: Copyright 2026 <właściciel praw>` wymaga danych podanych przez właściciela (osoba fizyczna lub podmiot) oraz kontaktu licencyjnego. Bez tych danych PSCP-001 pozostaje otwarte, ale nie blokuje lokalnego scaffoldu (PSCP-003), ponieważ repozytorium nie jest dystrybuowane.
 - Przegląd licencji zależności: lokalny skrypt kontroli z PSCP-003 generuje listę licencji pakietów NuGet i npm; zależność o licencji copyleft lub niestandardowej wymaga decyzji w PR przed merge. Warunki komercyjne i Community: PSCP-058.
 
+## 6a. Rozwój po MVP (decyzje właściciela 2026-12-10)
+
+| Element | Decyzja |
+|---|---|
+| Rytm wydań | Co 2 tygodnie; każde wydanie przechodzi bramkę G3 z docs/50 §1 na commicie paczki, aktualizacja u klienta przez `aftoryctl upgrade`. Bez CI/CD (ADR-013) |
+| Powiadomienia wychodzące | Dopuszczone: webhook z serwera klienta (Teams, Slack, własny adres), włączany przez administratora. Zgodne z FR-029 („bez obowiązkowej wysyłki”): nadal opcjonalne, bez usługi dostawcy (PSCP-086) |
+| KEV i EPSS | Mogą ustalać kolejność podatności i kampanii; nigdy nie zmieniają stanu bezpieczeństwa ani dowodu (PSCP-083) |
+| Pakiet dowodów dla klienta | HTML, CSV i PDF (PSCP-084) |
+| Druga technologia SDK | Rekomendacja: Java (JVM); start dopiero po potwierdzeniu w wywiadach PSCP-053 i spike'u metody tożsamości (PSCP-089, ADR-026) |
+
+Kolejność pierwszych cykli i kandydaci: backlog, sekcja „M6 — cykle po MVP”.
+
 ## 7. Co dalej
 
 Po akceptacji: aktualizacja statusów w docs/09, wpis PSCP-001 w `DONE_TASKS.md` z odnośnikiem do PR, następnie PSCP-003 (scaffold, Compose, lokalne skrypty kontroli) i PSCP-002 (lab) równolegle, potem PSCP-004.
