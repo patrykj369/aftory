@@ -8,11 +8,12 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Copy, Check, Send, X } from 'lucide-react';
 import { AfiFaces, useBlink } from './AfiFigure';
 import { onPointer } from '../cinema/director';
+import { startTricks, type Tricks } from './afiTricks';
 import type { copy } from '../i18n';
 
 export const CONTACT_EMAIL = 'contact@patrykjablonski.cloud';
 const HINT_KEY = 'aftory-contact-hint';
-const HINT_IN = 4000, HINT_FOR = 12000;
+const HINT_IN = 1200, HINT_FOR = 12000;
 
 // Afi rendered in 3D (render/contact_afi.py, same satin and light as the hero),
 // face not rendered: the eyes are drawn live on the body. FACE is the projected
@@ -38,6 +39,9 @@ export default function ContactAfi({ t }: { t: (typeof copy)['en'] }) {
   const blink = useBlink(true);
   const area = useRef<HTMLTextAreaElement | null>(null);
   const id = useId();
+  const jump = useRef<HTMLSpanElement | null>(null);
+  const tricks = useRef<Tricks | null>(null);
+  const state = useRef({ open: false, away: false });
 
   // eyes look at the pointer (shared, smoothed pointer from the director)
   useEffect(() => {
@@ -81,8 +85,17 @@ export default function ContactAfi({ t }: { t: (typeof copy)['en'] }) {
     let done = false;
     try { done = sessionStorage.getItem(HINT_KEY) === '1'; } catch { /* storage blocked */ }
     if (done) return;
-    const show = window.setTimeout(() => setHint(true), HINT_IN);
-    return () => window.clearTimeout(show);
+    // not on arrival: the bubble waits until the reader reaches the questions or the end of
+    // the page, where a question is likely, and then shows once
+    const spots = ['#faq', '#license', '.fn3'].map((s) => document.querySelector(s)).filter(Boolean) as Element[];
+    let show = 0;
+    const io = new IntersectionObserver((es) => {
+      if (!es.some((e) => e.isIntersecting)) return;
+      io.disconnect();
+      show = window.setTimeout(() => setHint(true), HINT_IN);
+    }, { rootMargin: '0px 0px -30% 0px' });
+    spots.forEach((el) => io.observe(el));
+    return () => { io.disconnect(); window.clearTimeout(show); };
   }, []);
   useEffect(() => {
     if (!hint) return;
@@ -115,6 +128,18 @@ export default function ContactAfi({ t }: { t: (typeof copy)['en'] }) {
   const copyAddr = async () => {
     try { await navigator.clipboard.writeText(CONTACT_EMAIL); setCopied(true); window.setTimeout(() => setCopied(false), 1800); } catch { /* clipboard blocked: the address stays visible */ }
   };
+
+  // hops and somersaults now and then, while the page is still (afiTricks.ts)
+  state.current = { open, away };
+  useEffect(() => {
+    const j = jump.current, b = btn.current;
+    if (!j || !b) return;
+    const tr = startTricks(j, b, () => !state.current.open && !state.current.away);
+    tricks.current = tr;
+    return () => { tr.stop(); tricks.current = null; };
+  }, []);
+  // a hop to go with the speech bubble
+  useEffect(() => { if (hint) tricks.current?.play('hop'); }, [hint]);
 
   const face = sent ? 'wink' : open || hint ? 'happy' : 'idle';
   const showHint = hint && !open && !away;
@@ -149,10 +174,10 @@ export default function ContactAfi({ t }: { t: (typeof copy)['en'] }) {
         </div>
       </div>
       <button ref={btn} type="button" className="cafi__btn" aria-expanded={open} aria-controls={`${id}-p`} aria-label={open ? c.close : c.open} onClick={() => { dropHint(); setOpen((o) => !o); }}>
-        <span className="cafi__afi" aria-hidden="true">
+        <span className="cafi__jump" ref={jump} aria-hidden="true"><span className="cafi__afi">
           <img src={`${IMG}afi-192.webp`} srcSet={`${IMG}afi-192.webp 192w, ${IMG}afi-320.webp 320w`} sizes="112px" alt="" width={192} height={192} decoding="async" />
           <svg viewBox="0 0 1 1"><g transform={FACE_M}><g ref={blink} className="afig__blink"><g ref={eyes} className="afig__eyes"><AfiFaces /></g></g></g></svg>
-        </span>
+        </span></span>
       </button>
     </div>
   );

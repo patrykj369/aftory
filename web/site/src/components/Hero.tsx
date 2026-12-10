@@ -25,6 +25,7 @@ import type { Copy } from '../i18n';
 import AfiFace, { type AfiFaceApi, type FaceName } from '../cinema/AfiFace';
 import { cover } from '../cinema/fit';
 import { useScrub } from '../cinema/useScrub';
+import { follower, along } from '../cinema/follow';
 import { tracksFor } from '../cinema/tracks';
 import { onPointer } from '../cinema/director';
 import heroAnchors from '../cinema/hero-anchors.json';
@@ -89,6 +90,36 @@ const heroFz = (sw: number, sh: number, fw: number, fh: number, _p = 0) => {
   return Math.max(1, Math.max(sw / fw, sh / fh) / (sw / (0.66 * fw)));
 };
 const heroFx = (sw: number, sh: number, _fw = FW, _fh = FH, _p = 0) => (PHONE(sw, sh) ? 0.5 : sw / sh < 1.25 ? 0.64 : 0.5);
+// The story's console (Aftory's view on the big screen) must be whole on every
+// screen shape: where the cover crop would cut it (screens narrower than the
+// frame, e.g. 16:10, 4:3), the crop slides sideways to keep it in. The slide is
+// worked out per frame from the console's corners, smoothed over neighbouring
+// frames so it reads as part of the camera move, and starts from the hero's crop.
+let conX: [number, number][] | null = null; // console x extent per frame, base track
+const STORY_BASE = SD_META.w / SD_META.h;
+const ZMAX = 1.4; // at most this much zoomed out (dark bands above and below) on near-square screens
+let plan: ReturnType<typeof follower> | null = null;
+const planFor = (sw: number, sh: number, fw: number, fh: number, p: number) => {
+  if (!conX || p <= 0) return null;
+  // the crop's width (share of the frame) before any slide: phones show their band
+  const z0 = heroFz(sw, sh, fw, fh), s = Math.max(Math.max(sw / fw, sh / fh) / z0, sw / fw);
+  const cw = sw / s / fw;
+  if (cw >= 0.999) return null;
+  plan ??= follower(conX, STORY_BASE);
+  return plan(fw / fh, cw, heroFx(sw, sh), PHONE(sw, sh) ? 1 : ZMAX);
+};
+const storyFx = (sw: number, sh: number, fw = FW, fh = FH, p = 0) => {
+  const dflt = heroFx(sw, sh), pl = planFor(sw, sh, fw, fh, p);
+  return pl ? dflt + (along(pl.fx, p) - dflt) * ease(p, 0, 0.04) : dflt;
+};
+const storyFz = (sw: number, sh: number, fw = FW, fh = FH, p = 0) => {
+  const pl = planFor(sw, sh, fw, fh, p);
+  const z0 = heroFz(sw, sh, fw, fh, p);
+  return pl ? z0 * (1 + (along(pl.z, p) - 1) * ease(p, 0, 0.04)) : z0;
+};
+// zoomed out on a desktop screen: the picture's band sits in the middle
+const storyFy = (sw: number, sh: number, fw = FW, fh = FH, p = 0) =>
+  (!PHONE(sw, sh) && storyFz(sw, sh, fw, fh, p) > 1.0005 ? 0.5 : heroFy(sw, sh, fw, fh, p));
 const heroFy = (sw: number, sh: number, fw = FW, fh = FH, p = 0) => {
   const z = heroFz(sw, sh, fw, fh, p);
   const s = Math.max(Math.max(sw / fw, sh / fh) / z, sw / fw), ch = sh / s;
@@ -104,8 +135,7 @@ const heroFy = (sw: number, sh: number, fw = FW, fh = FH, p = 0) => {
 };
 
 // Story timeline (progress of the pinned section), matching render/story.py.
-const DAYS: [number, number][] = [[0.21, 0.335], [0.335, 0.5], [0.5, 0.68], [0.68, 0.8], [0.8, 0.9]];
-const END = 0.905;
+const DAYS: [number, number][] = [[0.21, 0.335], [0.335, 0.5], [0.5, 0.68], [0.68, 0.8], [0.8, 1.01]];
 // when each beat's states become true in the picture (day 5: when each manifest is filed)
 const SWITCH: number[][] = [[0.22, 0.22, 0.22], [0.47, 0.48, 0.49], [0.64, 0.652, 0.664], [0.79, 0.79, 0.79], [0.88, 0.88, 0.88]];
 const stateAt = (p: number, i: number) => {
@@ -151,8 +181,12 @@ export default function Hero({ t, title }: { t: Copy; title: React.ReactNode }) 
 
   // ---------- the story (pinned, scrubbed; large screens with motion only)
   useScrub({
-    section: sec, stage, canvas: cv, n: SD_META.n, still: 0, name: 'story', fx: heroFx, fy: heroFy, fz: heroFz,
-    tracks: tracksFor('story', SD_META.w, SD_META.h, () => import('../cinema/story.json').then((m) => (m.default as unknown as SDT).frames)),
+    section: sec, stage, canvas: cv, n: SD_META.n, still: 0, name: 'story', fx: storyFx, fy: storyFy, fz: storyFz,
+    tracks: tracksFor('story', SD_META.w, SD_META.h, () => import('../cinema/story.json').then((m) => {
+      const frames = (m.default as unknown as SDT).frames;
+      conX ??= frames.map((fr) => { const xs = (fr.P?.q ?? [[0.5, 0], [0.5, 0]]).map((c) => c[0]!); return [Math.min(...xs), Math.max(...xs)]; });
+      return frames;
+    })),
     onFrame: ({ i, f: fr0, at, p, want, sw, sh }) => {
       const el = sec.current, f = face.current, box = lab.current;
       if (!el || !f || !box) return;
@@ -166,7 +200,7 @@ export default function Hero({ t, title }: { t: Copy; title: React.ReactNode }) 
       // reads first: the active caption's box (labels and the console must stay clear of it)
       const sr = stage.current!.getBoundingClientRect();
       const day = DAYS.findIndex(([a, b]) => p >= a && p < b);
-      const capEl = day >= 0 ? el.querySelectorAll<HTMLElement>('.st-day')[day] : el.querySelector<HTMLElement>('.st-end');
+      const capEl = day >= 0 ? el.querySelectorAll<HTMLElement>('.st-day')[day] : null;
       const cr = capEl?.getBoundingClientRect();
       const cap = cr && cr.width ? [cr.left - sr.left - 16, cr.top - sr.top - 16, cr.right - sr.left + 16, cr.bottom - sr.top + 16] : null;
       const underCap = (x: number, y: number) => !!cap && x + 90 > cap[0]! && x - 90 < cap[2]! && y + 80 > cap[1]! && y < cap[3]!;
@@ -176,7 +210,6 @@ export default function Hero({ t, title }: { t: Copy; title: React.ReactNode }) 
       f.look(look ? at(fr[look] as number[]) : null);
       // day captions (by the picture's progress, so text and image change together)
       el.querySelectorAll<HTMLElement>('.st-day').forEach((n, k) => n.classList.toggle('is-on', k === day));
-      el.querySelector('.st-end')?.classList.toggle('is-on', p >= END);
       // Aftory's installed-base view on the console in the set: live states from the beats
       const con = scr.current;
       let conBox: number[] | null = null;
@@ -184,8 +217,10 @@ export default function Hero({ t, title }: { t: Copy; title: React.ReactNode }) 
         const q = fr.P.q.map((c) => at(c)) as Pt[];
         con.style.transform = quadMatrix(CON_W, CON_H, q);
         con.style.setProperty('--p', p.toFixed(3));
-        // only while the whole screen is in the frame: a screen cut by the edge reads as a glitch
-        const inFrame = q.every(([x, y]) => x > -0.02 * sw && x < 1.02 * sw && y > -0.02 * sh && y < 1.02 * sh);
+        // whenever the screen is in the picture, also when the camera has it partly past the edge
+        // (the view is cut with its screen, as a real one would be; an empty screen reads as broken)
+        const xs = q.map((c) => c[0]), ys = q.map((c) => c[1]);
+        const inFrame = Math.max(...xs) > 0.15 * sw && Math.min(...xs) < 0.85 * sw && Math.max(...ys) > 0.15 * sh && Math.min(...ys) < 0.85 * sh;
         const on = p > 0.04 && inFrame;
         con.classList.toggle('is-on', on);
         if (on) conBox = [Math.min(...q.map((c) => c[0])), Math.min(...q.map((c) => c[1])), Math.max(...q.map((c) => c[0])), Math.max(...q.map((c) => c[1]))];
@@ -401,11 +436,6 @@ export default function Hero({ t, title }: { t: Copy; title: React.ReactNode }) 
               <p>{s.body}</p>
             </div>
           ))}
-          <div className="st-end">
-            <p className="st-end__row"><span className="st-end__n st-end__n--pub">{t.journey.pub[1]}</span><span>{t.journey.pub[0]}<em>{t.journey.pub[2]}</em></span></p>
-            <p className="st-end__neq" aria-hidden="true">≠</p>
-            <p className="st-end__row"><span className="st-end__n">{t.journey.conf[1]}</span><span>{t.journey.conf[0]}<em>{t.journey.conf[2]}</em></span></p>
-          </div>
         </div>
       </div>
       <span id="story" className="cine__anchor" aria-hidden="true" />

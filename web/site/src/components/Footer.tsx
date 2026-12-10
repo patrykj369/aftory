@@ -4,6 +4,7 @@ import type { Copy, Lang } from '../i18n';
 import { socials } from '../socials';
 import { AFI_BODY } from './AfiFigure';
 import Wordmark from './Wordmark';
+import { CHANGES_URL, REPO_URL } from '../links';
 import { useInView } from '../hooks/motion';
 
 export default function Footer({ t, lang, home = '' }: { t: Copy; lang: Lang; home?: string }) {
@@ -32,8 +33,11 @@ export default function Footer({ t, lang, home = '' }: { t: Copy; lang: Lang; ho
           <a href={link('#story')}>{t.nav.story}</a>
           <a href={link('#features')}>{t.nav.features}</a>
           <a href={link('#planner')}>{t.nav.planner}</a>
+          <a href={link('#install')}>{t.nav.install}</a>
           <a href={link('#faq')}>{t.nav.faq}</a>
           <a href={`./license.html?lang=${lang}`}>{f.licenseLink}</a>
+          <a href={REPO_URL}>{f.source}</a>
+          <a href={CHANGES_URL}>{f.changes}</a>
         </nav>
         <div className="footer__meta">
           <p>{f.demo}</p>

@@ -77,7 +77,8 @@ export interface ScrubOpts {
 }
 
 const BUDGET = 96 * 1024 * 1024; // decoded bytes per scene
-const AHEAD = 8;                  // decoded window around the requested frame
+const AHEAD = 14;                 // decoded frames ahead in the scroll direction
+const BEHIND = 4;                 // and behind it
 
 interface Live {
   track: Track; v: Variant; anchors: Anchors[];
@@ -95,7 +96,7 @@ export function useScrub(o: ScrubOpts) {
     let sw = 1, sh = 1, moved = true;
     let cur: Live | null = null;      // track being displayed
     let next: Live | null = null;     // track being prepared after a resize
-    let shown = -1, want = 0, wantP = 0, ready = false;
+    let shown = -1, want = 0, wantP = 0, ready = false, dir = 1;
     let crop: Crop = { x: 0, y: 0, w: 1, h: 1 };
 
     const val = (v: Fit | undefined, fw: number, fh: number, d = 0.5, p = wantP) => (typeof v === 'function' ? v(sw, sh, fw, fh, p) : v ?? d);
@@ -138,7 +139,7 @@ export function useScrub(o: ScrubOpts) {
     const order = (L: Live) => {
       const seen = new Set<number>(), out: number[] = [];
       const add = (i: number) => { if (i >= 0 && i < o.n && !seen.has(i) && !L.blobs[i]) { seen.add(i); out.push(i); } };
-      for (let d = 0; d <= AHEAD; d++) { add(want + d); add(want - d); }
+      for (let d = 0; d <= AHEAD; d++) { add(want + d * dir); if (d <= BEHIND) add(want - d * dir); }
       add(0); add(o.n - 1);
       for (const step of [8, 4, 2, 1]) for (let i = 0; i < o.n; i += step) add(i);
       return out;
@@ -164,8 +165,9 @@ export function useScrub(o: ScrubOpts) {
     const decodeNear = (L: Live) => {
       if (L.ctl.signal.aborted || !near) return;
       const target: number[] = [];
+      // more frames ahead in the direction of scrolling than behind it
       for (let d = 0; d <= AHEAD && target.length < L.cap; d++) {
-        for (const i of d ? [want + d, want - d] : [want]) if (i >= 0 && i < o.n) target.push(i);
+        for (const i of d ? (d <= BEHIND ? [want + d * dir, want - d * dir] : [want + d * dir]) : [want]) if (i >= 0 && i < o.n) target.push(i);
       }
       // keep the window, the displayed frame and, in what is left of the budget,
       // the nearest one-in-eight frames as fallbacks for a fast jump; close the rest
@@ -277,6 +279,7 @@ export function useScrub(o: ScrubOpts) {
       wantP = p;
       const i = requested(p);
       const changed = i !== want;
+      if (i !== want) dir = i > want ? 1 : -1;
       want = i;
       if (force) { measure(); moved = true; void prepare(); }
       if (cur && (changed || force)) decodeNear(cur);
