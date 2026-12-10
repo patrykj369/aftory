@@ -113,8 +113,25 @@ Pełny raport generowany przez test: `artifacts/scale/results.md` (poza repozyto
 - Ocena węzła czytała **całą historię obserwacji** węzła z treścią JSON i dopiero w pamięci brała 100 najnowszych. Koszt rósł bez granic z każdym heartbeatem. Teraz baza zwraca najwyżej 100 najnowszych na węzeł (`LATERAL ... LIMIT 100` po indeksie `(tenant_id, node_id, observed_at)`), treść tylko dla zmian i pipeline'ów, ostatnią ocenę węzła wybiera baza, a zakres źródeł sprawdza zbiór zamiast przeszukiwania listy. Ten sam wynik silnika (testy dowodów bez zmian); odczyty ekspozycji, kampanii, floty i przeglądu 2,5 razy szybsze.
 - Heurystyka plannera przeszukiwała wszystkich kandydatów w każdej rundzie. Przy 500 akcjach na 500 instalacjach (250 tys. kandydatów) 13–28 s samego solvera. Teraz greedy leniwy (kolejka priorytetowa, zysk tylko maleje) i rzadkie maski bitowe: 0,9–1,2 s, a dla katalogu z akcjami klientów 31–34 ms. Wybór i wyjaśnienie identyczne co do kroku; pilnuje tego test porównujący z dawną implementacją na losowych problemach (`PlanSolverTests`).
 
+### Przebieg 2026-12-10 (PSCP-065, szybki odczyt floty)
+
+Ta sama maszyna, ten sam test, jedna organizacja w pełnej historii: 500 instalacji, 1500 węzłów, 99 000 heartbeatów (66 na węzeł). Kod z PSCP-059 (RLS, osobne role) i PSCP-065 (odczyt z ostatniej zapisanej oceny węzła, docs/28 „Szybki odczyt”). Dwa przebiegi różnią się tylko tempem zdarzeń w fazie odczytu.
+
+| Odczyt | Sam, mediana (było 2026-12-09) | 10 użytkowników, ingest 5 zdarzeń/s: p50 / p95 | 10 użytkowników, ingest 25 zdarzeń/s: p95 |
+|---|---|---|---|
+| Ekspozycja podatności | 49 ms (1,1–2,0 s dla czterech widoków) | 157 / 296 ms | 8,9 s |
+| Szczegół kampanii | 59 ms | 200 / 341 ms | 8,0 s |
+| Pulpit floty | 77 ms | 368 / 477 ms | 9,0 s |
+| Przegląd | 214 ms | 609 / 856 ms | 11,4 s |
+| Lista instalacji, szczegół, obserwacje źródła | 9–13 ms | p95 131–157 ms | 0,3–0,4 s |
+
+- **5 zdarzeń/s na organizację** to obciążenie z pełnej skali 2026-12-09 (25 zdarzeń/s na pięć organizacji) i nadal kilkanaście razy więcej niż domyślny heartbeat (1500 węzłów co 15 min to 1,7 zdarzenia/s). Worker nadąża: od zdarzenia do oceny p50 98 ms, p95 275 ms. **NFR-04 spełnione:** p95 wszystkich widoków floty 0,3–0,9 s (cel ≤ 2 s, było 9–11 s).
+- **25 zdarzeń/s na jedną organizację** (heartbeat co minutę na każdym z 1500 węzłów) to przeciążenie. Worker nie nadąża (od zdarzenia do oceny p50 35 s), więc prawie każdy węzeł ma czekające zdarzenie i odczyt liczy go od obserwacji jak przed PSCP-065. Pojedyncze odczyty nadal trwają 78–311 ms, ale pod obciążeniem p95 wraca do 8–11 s. Odczyt świadomie nie pokazuje starego wyniku węzła, który ma nowe, jeszcze nieocenione zdarzenie (nie wolno pokazać fałszywego `fixed`). Sygnałem jest alarm `outbox_lag` (§2); lekarstwem rzadszy heartbeat albo drugi worker (§5).
+- **Zaległość po zalewie 99 000 zdarzeń:** 77 wiadomości/s, 1351 s (przy wolniejszym pierwszym przebiegu tego dnia 45/s). Pierwsza wersja odczytu parsowała przy każdym odczycie wszystkie czekające zdarzenia outboxa i spowalniała worker czterokrotnie. Teraz baza filtruje je po węzłach z odczytu, a indeksy częściowe z migracji `PendingEventIndexes` obejmują tylko czekające zdarzenia trzech rodzajów (0,6 ms przy 100 tys. czekających).
+- Kopia 3,9 s, odtworzenie 6,2 s, eksport CSV 50 ms, raport floty 192 ms, planner bez zmian.
+
 ## 7. Otwarte po pomiarze
 
-- **Widoki liczone dla całej floty są za wolne przy pełnej historii** (ekspozycja, kampania, flota, przegląd: p95 9–11 s przy 10 równoległych użytkownikach na tej maszynie). Przyczyna: odczyt liczy stan każdego węzła od nowa z do 100 ostatnich obserwacji (FR-046), czyli około 100 tys. wierszy na odczyt organizacji z 1500 węzłami. Przy domyślnym heartbeacie (96 na dobę) limit 100 jest zawsze pełny. Kierunek: odczyt z ostatniej zapisanej oceny węzła i sprawdzenie ważności w chwili odczytu (wygasanie dalej nie zależy od workera), albo osobna maszyna dla bazy. To zmiana sposobu liczenia stanu przy odczycie, więc idzie osobnym zadaniem przed pilotem (PSCP-065), nie cichą optymalizacją.
+- Widoki liczone dla całej floty były za wolne przy pełnej historii: rozwiązane w PSCP-065 (przebieg 2026-12-10 wyżej). Zostaje: przy przeciążeniu workera (zaległość dziesiątek sekund) odczyt wraca do liczenia od obserwacji i do czasów sprzed PSCP-065.
 - Drugi worker równolegle (§5) nie był mierzony.
 - Skrypty `backup.sh` i `restore.sh` przeszły na stosie produkcyjnym w T-HOST-01 (PSCP-056, docs/49 §8).
