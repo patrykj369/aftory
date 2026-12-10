@@ -37,15 +37,29 @@ Status: proponowany backlog v0.7. Zadania niżej są otwarte; ukończone przenie
 
 | ID | P | Zadanie | Zależności | AC / wymagania |
 |---|---|---|---|---|
-| PSCP-052 | P0 | Zamknięte środowisko pilota, instrukcje i onboarding | 050,051,001,056,059,065 | Bramka techniczna G3; zgody, procedury danych, demo i test smoke; ręczna weryfikacja uprawnienia licencyjnego dla pilota biznesowego |
 | PSCP-053 | P0 | Wywiady problemowe i rekrutacja (R&D, równolegle) | 001 | Zapis wyników G1/G2, bez fikcyjnych kontaktów, decyzja GO/PIVOT/STOP |
 | PSCP-054 | P0 | Porównanie konkurencji i benchmark na tym samym scenariuszu | 002,053 (porównanie można rozpocząć wcześniej); 044 dla PSCP | Wyniki G4, dowody wersji konkurenta i czas/rygor pomiaru |
 | PSCP-055 | P0 | Pilotaże i decyzja o komercjalizacji | 052–054 | G5, pomiar wartości, feedback, decyzja o dalszej inwestycji; nie oznaczać GO przy braku danych |
 
 | PSCP-057 | P0 | CRA: analiza zakresu i mapa wymagań, dowodów, luk i odpowiedzialności | 001; równolegle | Oficjalne źródła, ocena prawna także samego Aftory, roadmapa do 11.12.2027, brak deklaracji certyfikacji |
 | PSCP-058 | P0 | Model Community i umowy komercyjne, prawa SDK, warunki dystrybucji | 001,057 | docs/14, ADR-024; oddzielna licencja/zgoda, limit i definicje, prawny review, bez modyfikacji PolyForm i bez billing |
-| PSCP-059 | P0 | Utwardzenie bazy przed pilotem: RLS, osobne role bazy, szyfrowanie kluczy data protection | 050,051 | Decyzja właściciela 2026-12-09 (wydzielone z PSCP-051); rola migracji oddzielona od roli aplikacji i workera, RLS na tabelach z `tenant_id` jako druga bariera za filtrem aplikacji, klucze data protection szyfrowane certyfikatem albo sekretem spoza bazy; testy izolacji z docs/47 przechodzą na nowych rolach; docs/17, 18, 47 |
-| PSCP-065 | P0 | Szybki odczyt stanu floty przy pełnej historii | 051 | Pomiar PSCP-051 (docs/48 §7): ekspozycja, kampania, flota i przegląd p95 9–11 s przy 10 użytkownikach i 1500 węzłach z pełną historią. Odczyt z ostatniej zapisanej oceny węzła z ważnością sprawdzaną w chwili odczytu (FR-046 bez zależności od workera), ten sam wynik co dziś w testach dowodów, ponowny pomiar `scripts/scale.sh` z p95 ≤ 2 s |
+
+## M6 — rozwój po MVP (decyzje właściciela 2026-12-10, docs/16 §6a)
+
+Bez stałych cykli wydań: funkcje powstają po kolei, każda jako osobne zadanie z PR, dopóki właściciel nie ma własnego środowiska (homelab) do pilota. Kolejność poniżej jest priorytetem; uwagi z pilota (PSCP-055) mają pierwszeństwo. Na pozycji VEX (po PSCP-083) wchodzi PSCP-061 (niżej w P1, eksport tylko zatwierdzonych ocen).
+
+| ID | P | Zadanie | Zależności | AC / wymagania |
+|---|---|---|---|---|
+| PSCP-080 | P1 | mapowanie grup z IdP na role | 005 | Konfiguracja per organizacja, roszczenie OIDC → rola; brak mapowania nie daje dostępu; testy odmowy i audyt zmian; docs/17 |
+| PSCP-081 | P1 | changelog w aplikacji i wersja z paczki | 056 | Notatki wydania z paczki, bez sprawdzania wersji przez internet; informacja dla administratora po aktualizacji |
+| PSCP-082 | P1 | drugi worker i strojenie PostgreSQL | 051, 065 | Pomiar dwóch workerów (`SKIP LOCKED`), czas od zdarzenia do oceny przy przeciążeniu z docs/48 §6; zalecenia do runbooka |
+| PSCP-083 | P1 | import KEV i EPSS z pliku, kolejność podatności i kampanii | 014, 030 | Plik dostarcza administrator, Aftory nie łączy się na zewnątrz; wpływ tylko na sortowanie i priorytet, nigdy na stan bezpieczeństwa ani dowód; data i źródło pliku widoczne |
+| PSCP-084 | P1 | pakiet dowodów dla klienta (HTML, CSV, PDF) | 035, 049 | Raport per klient: co było podatne, co zweryfikowano, kiedy i jakim dowodem, z mianownikiem i unknown; PDF bez płatnych bibliotek (licencja zależności sprawdzona w PR); viewer może eksportować (docs/47) |
+| PSCP-085 | P1 | zegar zgłoszeń CRA dla aktywnie wykorzystywanych podatności (24 h, 72 h, 14 dni) | 057, 083 | Ślad: kiedy producent się dowiedział, co i kiedy zrobił; bez wysyłki do ENISA i bez deklaracji zgodności |
+| PSCP-086 | P1 | powiadomienia webhook (alarmy, wygasające dowody, nowe raporty) | 051 | Opcjonalne, włącza administrator; z serwera klienta, bez usługi dostawcy; podpis HMAC, ponowienia, bez danych wrażliwych w treści; FR-029 bez zmian (brak obowiązkowej wysyłki) |
+| PSCP-087 | P1 | Tokeny API użytkowników (tylko odczyt na start) | 005, 050 | Zakres, wygasanie, odwołanie, audyt każdego użycia; trasa w macierzy docs/47 |
+| PSCP-088 | P1 | Raporty skanerów: Trivy, Grype, OSV-Scanner, SARIF | 014 | Adaptery na format ustaleń z docs/23, fixtures z prawdziwych narzędzi; wchodzi, gdy używa go firma pilotażowa |
+| PSCP-089 | P1 | Collector SDK dla Javy (JVM): spike metody tożsamości, potem SDK | 045 | Wybór właściciela 2026-12-10; tożsamość z SHA-256 JAR-ów faktycznie załadowanych; lab jak PSCP-002; „wspierane” dopiero po testach (ADR-026) |
 
 ## P1 — po pełnym pionowym przepływie i decyzji
 
