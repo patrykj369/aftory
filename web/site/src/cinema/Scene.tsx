@@ -97,7 +97,7 @@ export default function Scene({ id, name, data, tracks, labels, screens = [], st
     // portrait phones: pull back until the whole set fits the width, as a band above the copy
     if (sw < 900 && sh > sw * 1.1) {
       const e = extIn(fw, fh);
-      return Math.max(sw / fw, Math.min(sc, (sw - 16) / ((e[2] - e[0]) * fw)));
+      return Math.max(sw / fw, Math.min(sc, (sw - 40) / ((e[2] - e[0]) * fw)));
     }
     if (!room) return sc;
     const e = extIn(fw, fh), need = (sw * (1 - room) - 24) / ((e[2] - e[0]) * fw);
