@@ -2,6 +2,7 @@
 
 using System.Net;
 using System.Text.Json;
+using Aftory.Infrastructure.Identity;
 using Aftory.Infrastructure.Platform;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
@@ -17,7 +18,7 @@ public class OperationsTests(PostgresApiFactory factory) : IClassFixture<Postgre
 
     private async Task<OperationsSnapshot> SnapshotAsync()
     {
-        await using var scope = factory.Services.CreateAsyncScope();
+        await using var scope = factory.Services.CreateCrossTenantScope();
         return await scope.ServiceProvider.GetRequiredService<OperationsMonitor>().SnapshotAsync(CancellationToken.None);
     }
 
@@ -49,7 +50,7 @@ public class OperationsTests(PostgresApiFactory factory) : IClassFixture<Postgre
         Assert.Equal(["worker_silent"], Codes(first));
         Assert.Equal(HttpStatusCode.ServiceUnavailable, (await client.GetAsync(new Uri("/health/operations", UriKind.Relative))).StatusCode);
 
-        await using (var scope = factory.Services.CreateAsyncScope())
+        await using (var scope = factory.Services.CreateCrossTenantScope())
         {
             await scope.ServiceProvider.GetRequiredService<OperationsMonitor>().BeatAsync("worker-test", DateTimeOffset.UtcNow, CancellationToken.None);
         }
@@ -96,7 +97,7 @@ public class OperationsTests(PostgresApiFactory factory) : IClassFixture<Postgre
     [Fact]
     public async Task The_operations_command_exits_with_the_severity()
     {
-        await using (var scope = factory.Services.CreateAsyncScope())
+        await using (var scope = factory.Services.CreateCrossTenantScope())
         {
             await scope.ServiceProvider.GetRequiredService<OperationsMonitor>().BeatAsync("worker-cli", DateTimeOffset.UtcNow, CancellationToken.None);
         }

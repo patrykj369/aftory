@@ -6,6 +6,7 @@ using Aftory.Domain.InstalledBase;
 using Aftory.Domain.Platform;
 using Aftory.Domain.Products;
 using Aftory.Domain.Time;
+using Aftory.Infrastructure.Identity;
 using Aftory.Infrastructure.Persistence;
 using Aftory.Infrastructure.Persistence.Configurations;
 using Aftory.Infrastructure.Platform;
@@ -245,7 +246,7 @@ public sealed class FleetSweep(IServiceScopeFactory scopes)
     public async Task<int> SweepAsync(CancellationToken ct)
     {
         List<Guid> tenants;
-        await using (var scope = scopes.CreateAsyncScope())
+        await using (var scope = scopes.CreateCrossTenantScope())
         {
             tenants = await scope.ServiceProvider.GetRequiredService<AftoryDbContext>().Installations.IgnoreQueryFilters()
                 .Where(i => i.Status != UnitStatus.Decommissioned).Select(i => i.TenantId).Distinct().ToListAsync(ct);

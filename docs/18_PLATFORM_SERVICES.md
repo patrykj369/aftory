@@ -54,9 +54,9 @@ Hash treści liczy `CanonicalJson.Hash`: klucze obiektów posortowane, bez biał
 - Limit rozmiaru `Storage:MaxDocumentBytes` (domyślnie 20 MB, jak limit nginx).
 - Lokalnie wolumen `raw-data` montowany w `api` i `worker` pod `/data`. Kopia zapasowa razem z bazą: `scripts/backup.sh` (docs/48 §3). W dystrybucji self-hosted ten sam wolumen, dostępny tylko dla `api` i `worker` (docs/49).
 
-## 6. RLS w PostgreSQL: ocena
+## 6. RLS w PostgreSQL
 
-Ocenione w tym zadaniu, **nie włączone**. RLS działa tylko dla roli, która nie jest właścicielem tabel, a Aftory łączy się dziś jedną rolą (migracje i aplikacja). Włączenie wymaga: osobnej roli dla migracji i dla aplikacji, ustawienia tenanta w sesji bazy przy każdym połączeniu z puli (`SET LOCAL` w transakcji) oraz obejścia dla workera i zapytań ponad tenantami. To zmiana wdrożeniowa, więc trafia do utwardzenia bazy przed pilotem (PSCP-059, wydzielone z PSCP-051 decyzją właściciela 2026-12-09) razem z rozdzieleniem ról. Do tego czasu barierą jest filtr tenantów w aplikacji (fail closed, docs/17 §2), klucze z `tenant_id` i testy T-SEC-01.
+Ocenione w PSCP-005, **włączone w PSCP-059** (decyzja właściciela 2026-12-09) razem z rozdzieleniem ról: migracje jako właściciel schematu, API jako `aftory_api`, worker jako `aftory_worker`. Polityka `tenant_isolation` na każdej tabeli z `tenant_id`, tenant w sesji bazy ustawiany przy każdym poleceniu z `TenantScope` (`TenantSessionInterceptor`), jawne sekcje ponad tenantami dla workera i kilku wyszukań przed poznaniem tenanta. Opis, lista sekcji i strażnicy w Production: [docs/17 §2a](17_IDENTITY_TENANCY.md). Pierwszą barierą pozostaje filtr tenantów w aplikacji (fail closed, docs/17 §2) i klucze z `tenant_id`.
 
 ## 7. Testy
 

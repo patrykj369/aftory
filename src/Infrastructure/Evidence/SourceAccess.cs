@@ -26,7 +26,7 @@ public sealed record SourceAuthResult(Source? Source, SourceCredential? Credenti
 /// tenants by the token hash only; the tenant then comes from the credential, never from the request. Every refusal
 /// is audited without the token.
 /// </summary>
-public sealed class SourceAuthenticator(AftoryDbContext db, AuditLog audit, IClock clock)
+public sealed class SourceAuthenticator(AftoryDbContext db, Identity.TenantScope scope, AuditLog audit, IClock clock)
 {
     /// <summary>Last-use stamps are written at most this often, so a busy collector does not write on every call.</summary>
     private static readonly TimeSpan TouchInterval = TimeSpan.FromMinutes(1);
@@ -39,6 +39,7 @@ public sealed class SourceAuthenticator(AftoryDbContext db, AuditLog audit, IClo
         }
 
         var hash = SourceTokens.Hash(token!);
+        using var crossTenant = scope.CrossTenant();
         var credential = await db.SourceCredentials.IgnoreQueryFilters().SingleOrDefaultAsync(c => c.TokenHash == hash, ct);
         if (credential is null)
         {

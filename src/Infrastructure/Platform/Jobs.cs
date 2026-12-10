@@ -124,7 +124,7 @@ public sealed partial class JobRunner(IServiceScopeFactory scopes, IClock clock,
     /// <summary>Jobs whose lease expired on their last allowed attempt go to dead-letter instead of running again.</summary>
     private async Task DeadLetterAbandonedAsync(CancellationToken ct)
     {
-        await using var scope = scopes.CreateAsyncScope();
+        await using var scope = scopes.CreateCrossTenantScope();
         var db = scope.ServiceProvider.GetRequiredService<AftoryDbContext>();
         var now = clock.UtcNow;
         await db.Database.ExecuteSqlAsync($"""
@@ -140,7 +140,7 @@ public sealed partial class JobRunner(IServiceScopeFactory scopes, IClock clock,
         Job? job;
         var now = clock.UtcNow;
         var leaseUntil = now + options.Lease;
-        await using (var claimScope = scopes.CreateAsyncScope())
+        await using (var claimScope = scopes.CreateCrossTenantScope())
         {
             var db = claimScope.ServiceProvider.GetRequiredService<AftoryDbContext>();
             job = (await db.Jobs.FromSql($"""
@@ -201,6 +201,7 @@ public sealed partial class JobRunner(IServiceScopeFactory scopes, IClock clock,
     private async Task FinishAsync(Job job, JobState state, string? error, DateTimeOffset? runAfter, CancellationToken ct)
     {
         await using var scope = scopes.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<TenantScope>().Enter(job.TenantId);
         var db = scope.ServiceProvider.GetRequiredService<AftoryDbContext>();
         var now = clock.UtcNow;
         var wire = state == JobState.Succeeded ? "succeeded" : state == JobState.Failed ? "failed" : "dead_lettered";

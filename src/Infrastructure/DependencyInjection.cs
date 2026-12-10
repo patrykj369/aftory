@@ -23,7 +23,14 @@ public static class DependencyInjection
     /// </summary>
     public static IServiceCollection AddAftoryInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
+        // The migrate step is given only the owner connection (AftoryMigrations); everything else runs with the runtime
+        // role in ConnectionStrings:Aftory, and readiness refuses an owner connection in Production (docs/17 §2a).
         var connectionString = configuration.GetConnectionString(ConnectionStringName);
+        if (string.IsNullOrWhiteSpace(connectionString))
+        {
+            connectionString = configuration.GetConnectionString(Persistence.DatabaseMigrator.MigrationsConnectionStringName);
+        }
+
         if (string.IsNullOrWhiteSpace(connectionString))
         {
             throw new InvalidOperationException(
@@ -32,13 +39,21 @@ public static class DependencyInjection
         }
 
         services.AddDbContext<AftoryDbContext>(options => options.UseNpgsql(connectionString, npgsql =>
-            npgsql.MigrationsHistoryTable("__ef_migrations_history", AftoryDbContext.Schema)));
+            npgsql.MigrationsHistoryTable("__ef_migrations_history", AftoryDbContext.Schema))
+            .AddInterceptors(TenantSessionInterceptor.Instance));
 
         // Data-protection keys live in PostgreSQL so the API (session cookies, stored integration keys) and the worker
-        // (which decrypts those keys to synchronise) share them. For a pilot, keys must also be encrypted at rest (docs/16 §7).
-        services.AddDataProtection()
+        // (which decrypts those keys to synchronise) share them, encrypted with a secret kept outside the database
+        // (KeyEncryptionKeys, docs/17 §2). Production refuses to start without that secret (ProductionGuards).
+        var keyEncryption = KeyEncryptionKeys.From(configuration);
+        services.AddSingleton(keyEncryption);
+        var dataProtection = services.AddDataProtection()
             .SetApplicationName("aftory")
             .PersistKeysToDbContext<AftoryDbContext>();
+        if (keyEncryption.Configured)
+        {
+            dataProtection.AddKeyManagementOptions(o => o.XmlEncryptor = new SecretXmlEncryptor(keyEncryption));
+        }
 
         services.AddScoped<TenantScope>();
         services.AddScoped<ITenantScope>(sp => sp.GetRequiredService<TenantScope>());

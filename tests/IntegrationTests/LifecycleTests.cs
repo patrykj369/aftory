@@ -7,6 +7,7 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json.Nodes;
 using Aftory.Domain.Identity;
+using Aftory.Infrastructure.Identity;
 using Aftory.Infrastructure.Persistence;
 using Aftory.Infrastructure.Platform;
 using Microsoft.EntityFrameworkCore;
@@ -124,7 +125,7 @@ public class LifecycleTests(PostgresApiFactory factory) : IClassFixture<Postgres
 
     private async Task<List<string?>> AuditAsync(Guid tenant, string action)
     {
-        await using var scope = factory.Services.CreateAsyncScope();
+        await using var scope = factory.Services.CreateCrossTenantScope();
         var db = scope.ServiceProvider.GetRequiredService<AftoryDbContext>();
         return await db.AuditEvents.Where(a => a.TenantId == tenant && a.Action == action).OrderBy(a => a.OccurredAt).Select(a => a.Details).ToListAsync();
     }
@@ -212,7 +213,7 @@ public class LifecycleTests(PostgresApiFactory factory) : IClassFixture<Postgres
         // End of support is a policy fact: no vulnerability field, no findings, no exposure.
         var raw = await lab.Viewer.GetStringAsync(U($"/api/v1/products/{lab.Product}/lifecycle"));
         Assert.DoesNotContain("vulnerab", raw, StringComparison.OrdinalIgnoreCase);
-        await using (var scope = factory.Services.CreateAsyncScope())
+        await using (var scope = factory.Services.CreateCrossTenantScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<AftoryDbContext>();
             Assert.False(await db.Findings.IgnoreQueryFilters().AnyAsync(f => f.TenantId == lab.Tenant));
@@ -384,7 +385,7 @@ public class LifecycleTests(PostgresApiFactory factory) : IClassFixture<Postgres
         {
             channels = new[] { new { name = "stable", isDefault = true, releases = new[] { new { releaseId = lab.B101 } } } },
         }, "0"));
-        await using var scope = factory.Services.CreateAsyncScope();
+        await using var scope = factory.Services.CreateCrossTenantScope();
         var db = scope.ServiceProvider.GetRequiredService<AftoryDbContext>();
         await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlRawAsync(sql));
     }

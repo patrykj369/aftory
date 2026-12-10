@@ -7,8 +7,10 @@
 #   docker compose -f infra/compose/compose.yaml --profile oidc up --build -d
 name: aftory
 
+# Same roles as production (PSCP-059, docs/17 §2): migrate as the owner, the API and the worker as aftory_api and
+# aftory_worker, which row-level security binds, so local runs meet the same database rules.
 x-dotnet-env: &dotnet-env
-  ConnectionStrings__Aftory: Host=db;Port=5432;Database=${POSTGRES_DB:-aftory};Username=${POSTGRES_USER:-aftory};Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in infra/compose/.env}
+  DataProtection__KeyEncryptionKey: ${AFTORY_DATA_PROTECTION_KEY:-}
   DOTNET_ENVIRONMENT: ${AFTORY_ENVIRONMENT:-Development}
   ASPNETCORE_ENVIRONMENT: ${AFTORY_ENVIRONMENT:-Development}
 
@@ -48,7 +50,11 @@ services:
       args: { PROJECT: Api }
     image: aftory/api:local
     command: ["migrate"]
-    environment: *dotnet-env
+    environment:
+      <<: *dotnet-env
+      ConnectionStrings__AftoryMigrations: Host=db;Port=5432;Database=${POSTGRES_DB:-aftory};Username=${POSTGRES_USER:-aftory};Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in infra/compose/.env}
+      Database__ApiRolePassword: ${AFTORY_DB_API_PASSWORD:?Set AFTORY_DB_API_PASSWORD in infra/compose/.env}
+      Database__WorkerRolePassword: ${AFTORY_DB_WORKER_PASSWORD:?Set AFTORY_DB_WORKER_PASSWORD in infra/compose/.env}
     depends_on:
       db: { condition: service_healthy }
     restart: "no"
@@ -57,6 +63,7 @@ services:
     image: aftory/api:local
     environment:
       <<: [*dotnet-env, *oidc-env]
+      ConnectionStrings__Aftory: Host=db;Port=5432;Database=${POSTGRES_DB:-aftory};Username=aftory_api;Password=${AFTORY_DB_API_PASSWORD:?Set AFTORY_DB_API_PASSWORD in infra/compose/.env}
     depends_on:
       migrate: { condition: service_completed_successfully }
     healthcheck:
@@ -79,7 +86,9 @@ services:
       dockerfile: infra/docker/dotnet.Dockerfile
       args: { PROJECT: Worker }
     image: aftory/worker:local
-    environment: *dotnet-env
+    environment:
+      <<: *dotnet-env
+      ConnectionStrings__Aftory: Host=db;Port=5432;Database=${POSTGRES_DB:-aftory};Username=aftory_worker;Password=${AFTORY_DB_WORKER_PASSWORD:?Set AFTORY_DB_WORKER_PASSWORD in infra/compose/.env}
     depends_on:
       migrate: { condition: service_completed_successfully }
     read_only: true

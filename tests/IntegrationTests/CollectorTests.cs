@@ -6,6 +6,7 @@ using System.Runtime.Loader;
 using System.Text.Json.Nodes;
 using Aftory.Collector;
 using Aftory.Emitter;
+using Aftory.Infrastructure.Identity;
 using Aftory.Infrastructure.Persistence;
 using Aftory.Infrastructure.Platform;
 using Microsoft.EntityFrameworkCore;
@@ -149,7 +150,7 @@ public sealed class CollectorTests(PostgresApiFactory factory) : IClassFixture<P
 
     private async Task<int> ObservationsAsync(Lab lab)
     {
-        await using var scope = factory.Services.CreateAsyncScope();
+        await using var scope = factory.Services.CreateCrossTenantScope();
         return await scope.ServiceProvider.GetRequiredService<AftoryDbContext>().Observations.IgnoreQueryFilters().CountAsync(o => o.TenantId == lab.Tenant);
     }
 

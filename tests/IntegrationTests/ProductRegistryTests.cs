@@ -5,6 +5,7 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json.Nodes;
 using Aftory.Domain.Identity;
+using Aftory.Infrastructure.Identity;
 using Aftory.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -110,7 +111,7 @@ public class ProductRegistryTests(PostgresApiFactory factory) : IClassFixture<Po
         Assert.Equal(HttpStatusCode.Conflict, sameIdOtherBuild.StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, sameBuildOtherId.StatusCode);
         Assert.Contains("lab-app-b101", await sameBuildOtherId.Content.ReadAsStringAsync());
-        await using var scope = factory.Services.CreateAsyncScope();
+        await using var scope = factory.Services.CreateCrossTenantScope();
         var db = scope.ServiceProvider.GetRequiredService<AftoryDbContext>();
         Assert.Equal(2, await db.AuditEvents.CountAsync(a => a.TenantId == tenant && a.Action == "release.rejected"));
         Assert.Equal(1, await db.AuditEvents.CountAsync(a => a.TenantId == tenant && a.Action == "release.registered"));
@@ -258,10 +259,10 @@ public class ProductRegistryTests(PostgresApiFactory factory) : IClassFixture<Po
         var (_, admin) = await TenantAsync();
         var product = await CreateProductAsync(admin);
         await admin.PostAsync(U($"/api/v1/products/{product.Id}/releases"), Json(Lab("lab-app-b101")));
-        await using var scope = factory.Services.CreateAsyncScope();
+        await using var scope = factory.Services.CreateCrossTenantScope();
         var db = scope.ServiceProvider.GetRequiredService<AftoryDbContext>();
 
-        var ex = await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlRawAsync(sql));
+        var ex = await Assert.ThrowsAsync<PostgresException>(() => factory.ExecuteAsOwnerAsync(sql));
 
         Assert.Contains("immutable", ex.MessageText);
     }
@@ -272,7 +273,7 @@ public class ProductRegistryTests(PostgresApiFactory factory) : IClassFixture<Po
         var (ta, alice) = await TenantAsync();
         var (tb, bob) = await TenantAsync();
         var product = await CreateProductAsync(alice);
-        await using var scope = factory.Services.CreateAsyncScope();
+        await using var scope = factory.Services.CreateCrossTenantScope();
         var db = scope.ServiceProvider.GetRequiredService<AftoryDbContext>();
 
         var ex = await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlInterpolatedAsync($"""

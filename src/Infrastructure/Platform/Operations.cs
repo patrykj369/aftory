@@ -111,7 +111,7 @@ public sealed record OperationsSnapshot(
 }
 
 /// <summary>Reads the state of queues, ingest, syncs and workers from the database and turns it into alerts (NFR-08).</summary>
-public sealed class OperationsMonitor(AftoryDbContext db, IClock clock, OperationsOptions options)
+public sealed class OperationsMonitor(AftoryDbContext db, Identity.TenantScope scope, IClock clock, OperationsOptions options)
 {
     public async Task<OperationsSnapshot> SnapshotAsync(CancellationToken ct)
     {
@@ -122,6 +122,10 @@ public sealed class OperationsMonitor(AftoryDbContext db, IClock clock, Operatio
         {
             await connection.OpenAsync(ct);
         }
+
+        // Instance-wide counts over every tenant's queues and evidence; numbers only, no rows leave this method.
+        using var crossTenant = scope.CrossTenant();
+        await TenantSession.ApplyAsync(connection, null, scope.TenantId, crossTenant: true, ct);
 
         try
         {

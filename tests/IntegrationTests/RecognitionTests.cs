@@ -5,6 +5,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json.Nodes;
+using Aftory.Infrastructure.Identity;
 using Aftory.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -206,7 +207,7 @@ public class RecognitionTests(PostgresApiFactory factory) : IClassFixture<Postgr
 
     private async Task<T> InDbAsync<T>(Func<AftoryDbContext, Task<T>> query)
     {
-        await using var scope = factory.Services.CreateAsyncScope();
+        await using var scope = factory.Services.CreateCrossTenantScope();
         return await query(scope.ServiceProvider.GetRequiredService<AftoryDbContext>());
     }
 }

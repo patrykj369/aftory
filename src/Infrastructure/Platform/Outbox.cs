@@ -77,9 +77,15 @@ public sealed partial class OutboxDispatcher(IServiceScopeFactory scopes, IClock
         var now = clock.UtcNow;
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        var message = await db.OutboxMessages
-            .FromSql($"SELECT * FROM aftory.outbox_messages WHERE status = 'pending' AND next_attempt_at <= {now} ORDER BY next_attempt_at, id LIMIT 1 FOR UPDATE SKIP LOCKED")
-            .SingleOrDefaultAsync(ct);
+        OutboxMessage? message;
+        // Claiming looks at every tenant's queue; the handlers below then run inside the message's own tenant.
+        using (scope.ServiceProvider.GetRequiredService<Identity.TenantScope>().CrossTenant())
+        {
+            message = await db.OutboxMessages
+                .FromSql($"SELECT * FROM aftory.outbox_messages WHERE status = 'pending' AND next_attempt_at <= {now} ORDER BY next_attempt_at, id LIMIT 1 FOR UPDATE SKIP LOCKED")
+                .SingleOrDefaultAsync(ct);
+        }
+
         if (message is null)
         {
             return false;

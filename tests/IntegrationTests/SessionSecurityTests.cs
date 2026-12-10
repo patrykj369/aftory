@@ -3,6 +3,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using Aftory.Domain.Identity;
+using Aftory.Infrastructure.Identity;
 using Aftory.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -133,7 +134,7 @@ public class SessionSecurityTests(PostgresApiFactory factory) : IClassFixture<Po
         Assert.Equal(["operator", "viewer"], membership.Roles);
         Assert.Equal(HttpStatusCode.BadRequest, accept2.StatusCode);
 
-        await using var scope = factory.Services.CreateAsyncScope();
+        await using var scope = factory.Services.CreateCrossTenantScope();
         var db = scope.ServiceProvider.GetRequiredService<AftoryDbContext>();
         var row = await db.Invitations.IgnoreQueryFilters().SingleAsync(i => i.Id == issued.Id);
         Assert.NotEqual(issued.Token, row.TokenHash);
@@ -148,7 +149,7 @@ public class SessionSecurityTests(PostgresApiFactory factory) : IClassFixture<Po
         await factory.TenantAsync(admin);
         var created = await (await factory.SessionAsync(admin)).PostAsJsonAsync(U("/api/v1/tenant/invitations"), new { roles = new[] { "viewer" } });
         var issued = (await created.Content.ReadFromJsonAsync<Issued>())!;
-        await using (var scope = factory.Services.CreateAsyncScope())
+        await using (var scope = factory.Services.CreateCrossTenantScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<AftoryDbContext>();
             await db.Invitations.IgnoreQueryFilters().Where(i => i.Id == issued.Id)
@@ -196,7 +197,7 @@ public class SessionSecurityTests(PostgresApiFactory factory) : IClassFixture<Po
         Assert.Matches("/invite#token=[A-Za-z0-9_-]{43}", output.ToString());
         Assert.Equal(1, duplicate);
         Assert.Equal(2, invalid);
-        await using var scope = factory.Services.CreateAsyncScope();
+        await using var scope = factory.Services.CreateCrossTenantScope();
         var created = await scope.ServiceProvider.GetRequiredService<AftoryDbContext>().AuditEvents
             .Join(scope.ServiceProvider.GetRequiredService<AftoryDbContext>().Tenants, e => e.TenantId, t => t.Id, (e, t) => new { e, t })
             .Where(x => x.e.Action == "tenant.created" && x.t.Slug == "acme-test").Select(x => x.e).SingleAsync();

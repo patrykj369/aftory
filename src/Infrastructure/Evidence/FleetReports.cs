@@ -506,7 +506,7 @@ public sealed class FleetReportScheduler(IServiceScopeFactory scopes, IClock clo
     {
         var now = clock.UtcNow;
         List<(Guid Tenant, Guid Id)> due;
-        await using (var scope = scopes.CreateAsyncScope())
+        await using (var scope = scopes.CreateCrossTenantScope())
         {
             due = [.. (await scope.ServiceProvider.GetRequiredService<AftoryDbContext>().FleetReportSchedules.IgnoreQueryFilters()
                     .Where(s => s.Active && s.NextRunAt <= now).Select(s => new { s.TenantId, s.Id }).ToListAsync(ct))

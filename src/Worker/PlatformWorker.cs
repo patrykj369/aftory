@@ -3,6 +3,7 @@
 using Aftory.Infrastructure.Campaigns;
 using Aftory.Infrastructure.Evidence;
 using Aftory.Infrastructure.Integrations;
+using Aftory.Infrastructure.Persistence;
 using Aftory.Infrastructure.Platform;
 
 namespace Aftory.Worker;
@@ -25,6 +26,8 @@ internal sealed partial class PlatformWorker(
     DependencyTrackScheduler dependencyTrack,
     DependencyTrackOptions dependencyTrackOptions,
     IConfiguration configuration,
+    IServiceScopeFactory scopes,
+    IHostEnvironment environment,
     ILogger<PlatformWorker> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -43,8 +46,18 @@ internal sealed partial class PlatformWorker(
         LogStarted(logger, jobs.WorkerId);
 
         var alive = WorkerAlive.PathOf(configuration);
+        var roleChecked = false;
         while (!stoppingToken.IsCancellationRequested)
         {
+            // Production does no work as a role that escapes row-level security (docs/17 §2). The probe file stays
+            // untouched meanwhile, so the container turns unhealthy and the install or upgrade stops with the reason logged.
+            if (!roleChecked && !await RoleAcceptedAsync(stoppingToken))
+            {
+                await Task.Delay(idle * 5, stoppingToken).ContinueWith(_ => { }, TaskScheduler.Default);
+                continue;
+            }
+
+            roleChecked = true;
             WorkerAlive.Touch(alive);
             var worked = 0;
             try
@@ -97,6 +110,39 @@ internal sealed partial class PlatformWorker(
             }
         }
     }
+
+    private async Task<bool> RoleAcceptedAsync(CancellationToken ct)
+    {
+        try
+        {
+            await using var scope = scopes.CreateAsyncScope();
+            var problem = await ProductionGuards.RoleProblemAsync(scope.ServiceProvider.GetRequiredService<AftoryDbContext>(), ct);
+            if (problem is null)
+            {
+                return true;
+            }
+
+            if (environment.IsProduction())
+            {
+                LogRoleRefused(logger, problem);
+                return false;
+            }
+
+            LogRoleWarning(logger, problem);
+            return true;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            LogLoopFailed(logger, ex);
+            return false;
+        }
+    }
+
+    [LoggerMessage(Level = LogLevel.Critical, Message = "Worker refuses to run: {Problem}")]
+    private static partial void LogRoleRefused(ILogger logger, string problem);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{Problem} Allowed outside Production only.")]
+    private static partial void LogRoleWarning(ILogger logger, string problem);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Platform worker {WorkerId} started")]
     private static partial void LogStarted(ILogger logger, string workerId);

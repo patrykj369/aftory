@@ -6,6 +6,7 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json.Nodes;
 using Aftory.Domain.Identity;
+using Aftory.Infrastructure.Identity;
 using Aftory.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
@@ -102,7 +103,7 @@ public class IntegrationStatusTests(PostgresApiFactory factory) : IClassFixture<
 
     private async Task<int> CountAsync(Guid tenant, Func<AftoryDbContext, Guid, Task<int>> query)
     {
-        await using var scope = factory.Services.CreateAsyncScope();
+        await using var scope = factory.Services.CreateCrossTenantScope();
         return await query(scope.ServiceProvider.GetRequiredService<AftoryDbContext>(), tenant);
     }
 

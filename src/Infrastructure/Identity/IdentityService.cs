@@ -48,7 +48,7 @@ public sealed record InvitationView(Guid Id, Role Roles, string? Note, DateTimeO
 /// the cross-tenant reads here are only the user's own memberships and the invitation lookup by
 /// token hash, both explicit.
 /// </summary>
-public sealed partial class IdentityService(AftoryDbContext db, IClock clock, AuditLog audit, AuditContext auditContext, ILogger<IdentityService> logger)
+public sealed partial class IdentityService(AftoryDbContext db, TenantScope scope, IClock clock, AuditLog audit, AuditContext auditContext, ILogger<IdentityService> logger)
 {
     public static readonly TimeSpan DefaultInvitationLifetime = TimeSpan.FromDays(7);
     public static readonly TimeSpan MaxInvitationLifetime = TimeSpan.FromDays(30);
@@ -88,13 +88,16 @@ public sealed partial class IdentityService(AftoryDbContext db, IClock clock, Au
         db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Id == userId, ct);
 
     /// <summary>The user's active memberships across tenants. Deliberately cross-tenant: it lists only the caller's own rows.</summary>
-    public async Task<IReadOnlyList<MembershipView>> ActiveMembershipsAsync(Guid userId, CancellationToken ct) =>
-        await db.Memberships.IgnoreQueryFilters().AsNoTracking()
+    public async Task<IReadOnlyList<MembershipView>> ActiveMembershipsAsync(Guid userId, CancellationToken ct)
+    {
+        using var crossTenant = scope.CrossTenant();
+        return await db.Memberships.IgnoreQueryFilters().AsNoTracking()
             .Where(m => m.UserId == userId && m.Status == MembershipStatus.Active)
             .Join(db.Tenants, m => m.TenantId, t => t.Id, (m, t) => new { t.Id, t.Slug, t.Name, m.Roles })
             .OrderBy(v => v.Name).ThenBy(v => v.Id)
             .Select(v => new MembershipView(v.Id, v.Slug, v.Name, v.Roles))
             .ToListAsync(ct);
+    }
 
     public async Task<IReadOnlyList<MemberView>> MembersAsync(CancellationToken ct) =>
         await db.Memberships.AsNoTracking()
@@ -126,6 +129,8 @@ public sealed partial class IdentityService(AftoryDbContext db, IClock clock, Au
             return Result.Fail<IssuedInvitation>(IdentityError.Conflict);
         }
 
+        // The new organisation has no scope yet: its first rows (invitation, audit) are written cross-tenant.
+        using var crossTenant = scope.CrossTenant();
         var tenant = new Tenant { Id = Guid.CreateVersion7(), Slug = slug, Name = name.Trim(), CreatedAt = clock.UtcNow };
         db.Tenants.Add(tenant);
         var issued = AddInvitation(tenant.Id, Role.Administrator, "Initial administrator", null, DefaultInvitationLifetime);
@@ -166,6 +171,8 @@ public sealed partial class IdentityService(AftoryDbContext db, IClock clock, Au
 
         var hash = InvitationTokens.Hash(token);
         var now = clock.UtcNow;
+        // The tenant is learned from the invitation row itself, so this flow cannot start inside a tenant scope.
+        using var crossTenant = scope.CrossTenant();
         await using var tx = await db.Database.BeginTransactionAsync(ct);
 
         // Lookup by token hash is the one place a tenant is learned from the request; the token
