@@ -33,7 +33,6 @@ import { beats } from '../demo/story';
 import { StatusIcon } from './Status';
 import ConsoleView, { CON_W, CON_H, setConsole } from './ConsoleView';
 import { quadMatrix, type Pt } from '../cinema/quad';
-import { registerSnaps } from '../motion/smoothWheel';
 
 const FW = 1600, FH = 900;
 // The hero comes in framing tracks (16:9, 21:9, 32:9), each a few widths, all
@@ -106,9 +105,6 @@ const heroFy = (sw: number, sh: number, fw = FW, fh = FH, p = 0) => {
 
 // Story timeline (progress of the pinned section), matching render/story.py.
 const DAYS: [number, number][] = [[0.21, 0.335], [0.335, 0.5], [0.5, 0.68], [0.68, 0.8], [0.8, 1.01]];
-// where a wheel gesture stops the story (smoothWheel chapters): the hero, then each
-// day once its states have changed in the picture, then the end of the story
-const STOPS = [0, 0.27, 0.492, 0.672, 0.795, 0.925, 1];
 // when each beat's states become true in the picture (day 5: when each manifest is filed)
 const SWITCH: number[][] = [[0.22, 0.22, 0.22], [0.47, 0.48, 0.49], [0.64, 0.652, 0.664], [0.79, 0.79, 0.79], [0.88, 0.88, 0.88]];
 const stateAt = (p: number, i: number) => {
@@ -153,8 +149,6 @@ export default function Hero({ t, title }: { t: Copy; title: React.ReactNode }) 
   const d = t.days;
 
   // ---------- the story (pinned, scrubbed; large screens with motion only)
-  // one wheel gesture plays the story on to the next day
-  useEffect(() => (sec.current ? registerSnaps(sec.current, STOPS) : undefined), []);
   useScrub({
     section: sec, stage, canvas: cv, n: SD_META.n, still: 0, name: 'story', fx: heroFx, fy: heroFy, fz: heroFz,
     tracks: tracksFor('story', SD_META.w, SD_META.h, () => import('../cinema/story.json').then((m) => (m.default as unknown as SDT).frames)),
