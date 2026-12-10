@@ -38,7 +38,8 @@ echo "==> stop api and worker"
 echo "==> database"
 "${compose[@]}" exec -T db psql -U "$db_user" -d postgres -v ON_ERROR_STOP=1 \
   -c "DROP DATABASE IF EXISTS \"$db_name\" WITH (FORCE)" -c "CREATE DATABASE \"$db_name\" OWNER \"$db_user\""
-"${compose[@]}" exec -T db pg_restore -U "$db_user" -d "$db_name" --no-owner --exit-on-error < "$dir/db.dump"
+# Without the grants: roles are not part of a dump, and "migrate" grants the runtime roles again (PSCP-059).
+"${compose[@]}" exec -T db pg_restore -U "$db_user" -d "$db_name" --no-owner --no-acl --exit-on-error < "$dir/db.dump"
 
 echo "==> raw documents"
 api="$("${compose[@]}" ps -aq api)"
@@ -49,6 +50,9 @@ if [ "$start" = 0 ]; then
   echo "Data restored from $dir in $(( $(date +%s) - started )) s; services left stopped."
   exit 0
 fi
+
+echo "==> runtime roles and grants (migrate)"
+"${compose[@]}" run --rm migrate
 
 echo "==> start and verify"
 "${compose[@]}" start api worker web

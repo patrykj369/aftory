@@ -7,6 +7,7 @@ using System.Text.Json;
 using Aftory.Domain.Evidence;
 using Aftory.Domain.Identity;
 using Aftory.Infrastructure.Evidence;
+using Aftory.Infrastructure.Identity;
 using Aftory.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -79,7 +80,7 @@ public class SourceTests(PostgresApiFactory factory) : IClassFixture<PostgresApi
 
     private async Task<List<string>> AuditAsync(Guid tenant, string action)
     {
-        await using var scope = factory.Services.CreateAsyncScope();
+        await using var scope = factory.Services.CreateCrossTenantScope();
         var db = scope.ServiceProvider.GetRequiredService<AftoryDbContext>();
         var rows = await db.AuditEvents.Where(a => a.TenantId == tenant && a.Action == action).OrderBy(a => a.OccurredAt).Select(a => a.Details).ToListAsync();
         return rows.Select(d => d ?? "").ToList();
@@ -110,7 +111,7 @@ public class SourceTests(PostgresApiFactory factory) : IClassFixture<PostgresApi
         Assert.Equal(NodeResolutionStatus.OutOfScope, otherInstallation.Status);
         Assert.Equal(NodeResolutionStatus.Unmapped, unknown.Status);
 
-        await using var scope = factory.Services.CreateAsyncScope();
+        await using var scope = factory.Services.CreateCrossTenantScope();
         var db = scope.ServiceProvider.GetRequiredService<AftoryDbContext>();
         var source = await db.Sources.IgnoreQueryFilters().SingleAsync(s => s.Id == id);
         Assert.True(SourceDirectory.Permits(source, EvidenceKinds.Runtime));
@@ -154,7 +155,7 @@ public class SourceTests(PostgresApiFactory factory) : IClassFixture<PostgresApi
 
         await Expect<Credential>(await lab.Admin.PostAsync(U($"/api/v1/sources/{id}/credentials/{first.Credential.Id}/revoke"), null));
         var revoked = await Integration(first.Token).GetAsync(U("/api/v1/integration/source"));
-        await using (var scope = factory.Services.CreateAsyncScope())
+        await using (var scope = factory.Services.CreateCrossTenantScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<AftoryDbContext>();
             await db.Database.ExecuteSqlAsync($"UPDATE aftory.source_credentials SET expires_at = now() - interval '1 minute' WHERE id = {second.Credential.Id}");
@@ -306,7 +307,7 @@ public class SourceTests(PostgresApiFactory factory) : IClassFixture<PostgresApi
         Assert.Equal(HttpStatusCode.PreconditionFailed, stale.StatusCode);
         Assert.Equal((1, 1), (after.Current.Revision, after.History.Length));
 
-        await using var scope = factory.Services.CreateAsyncScope();
+        await using var scope = factory.Services.CreateCrossTenantScope();
         var db = scope.ServiceProvider.GetRequiredService<AftoryDbContext>();
         Assert.True(await db.OutboxMessages.IgnoreQueryFilters().AnyAsync(m => m.TenantId == lab.Tenant && m.Type == "policy.changed"));
         await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlRawAsync("UPDATE aftory.evidence_policies SET runtime_validity_hours = 720"));
@@ -332,7 +333,7 @@ public class SourceTests(PostgresApiFactory factory) : IClassFixture<PostgresApi
         await Expect<Issued>(await lab.Admin.PostAsync(U($"/api/v1/sources/{id}/credentials"), null), HttpStatusCode.Created);
         await Expect<Detail>(await lab.Admin.PostAsJsonAsync(U($"/api/v1/sources/{id}/node-identities"), new { externalRef = "host-7f3a", nodeId = lab.NodeA1 }),
             HttpStatusCode.Created);
-        await using var scope = factory.Services.CreateAsyncScope();
+        await using var scope = factory.Services.CreateCrossTenantScope();
         var db = scope.ServiceProvider.GetRequiredService<AftoryDbContext>();
 
         await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlRawAsync(sql));

@@ -15,7 +15,7 @@ Platforma działa w całości lokalnie (ADR-013, ADR-023). Nie ma CI/CD repozyto
 
 ```powershell
 copy infra\compose\.env.example infra\compose\.env
-# ustaw POSTGRES_PASSWORD w infra\compose\.env (plik jest w .gitignore)
+# ustaw POSTGRES_PASSWORD, AFTORY_DB_API_PASSWORD i AFTORY_DB_WORKER_PASSWORD w infra\compose\.env (plik jest w .gitignore)
 docker compose -f infra/compose/compose.yaml up --build -d
 ```
 
@@ -24,7 +24,7 @@ Otwórz <http://localhost:8080>. Usługi:
 | Usługa | Rola |
 |---|---|
 | `db` | PostgreSQL 17, wolumen `db-data`, port tylko na `127.0.0.1` (domyślnie 5432, `AFTORY_DB_PORT`) |
-| `migrate` | jednorazowo stosuje migracje (`Aftory.Api migrate`) i kończy pracę; API startuje dopiero po sukcesie |
+| `migrate` | jednorazowo stosuje migracje (`Aftory.Api migrate`) jako właściciel schematu, zakłada role `aftory_api` i `aftory_worker` i kończy pracę; API startuje dopiero po sukcesie |
 | `api` | ASP.NET Core, `/api/v1/...`, `/health/live`, `/health/ready`; kontener tylko do odczytu, bez roota; surowe dokumenty na wolumenie `raw-data` (`/data`) |
 | `worker` | proces tła tego samego monolitu: dostarcza outbox i wykonuje zadania z kolejki w PostgreSQL ([docs/18](docs/18_PLATFORM_SERVICES.md)); można uruchomić kilka instancji |
 | `web` | nginx z buildem React; jeden origin dla UI i API (`/api` jest proxowane do `api`) |
@@ -47,7 +47,9 @@ Komenda wypisuje jednorazowy link `/invite#token=...`. Otwórz `http://localhost
 ```powershell
 # baza z Compose, API i frontend z hot reload
 docker compose -f infra/compose/compose.yaml up -d db
-$env:ConnectionStrings__Aftory = "Host=localhost;Port=5432;Database=aftory;Username=aftory;Password=<z .env>"
+$env:ConnectionStrings__AftoryMigrations = "Host=localhost;Port=5432;Database=aftory;Username=aftory;Password=<POSTGRES_PASSWORD>"
+$env:Database__ApiRolePassword = "<AFTORY_DB_API_PASSWORD>"; $env:Database__WorkerRolePassword = "<AFTORY_DB_WORKER_PASSWORD>"
+$env:ConnectionStrings__Aftory = "Host=localhost;Port=5432;Database=aftory;Username=aftory_api;Password=<AFTORY_DB_API_PASSWORD>"
 $env:Storage__RawPath = "$PWD\artifacts\raw-data"   # surowe dokumenty poza kontenerem (katalog w .gitignore)
 dotnet run --project src/Api -- migrate
 dotnet run --project src/Api --urls http://localhost:5080
@@ -56,6 +58,8 @@ cd src/Web; npm ci; $env:AFTORY_API_URL = "http://localhost:5080"; npm run dev  
 ```
 
 Logowanie przy pracy z hot reload: uruchom `keycloak` z profilem `oidc` i ustaw przed `dotnet run` zmienne `Authentication__Oidc__Authority=http://localhost:8081/realms/aftory`, `Authentication__Oidc__ClientId=aftory-web`, `Authentication__Oidc__ClientSecret=<z .env>`, `Authentication__Oidc__RequireHttpsMetadata=false`. Realm ma już adres zwrotny `http://localhost:5173/api/v1/auth/callback`.
+
+API i worker łączą się rolą runtime, bo tylko ją wiąże RLS (PSCP-059, [docs/17 §2a](docs/17_IDENTITY_TENANCY.md)); worker może używać `aftory_api` lokalnie albo `aftory_worker`. Połączenie właścicielem poza Production działa, ale `/health/ready` zgłasza wtedy ostrzeżenie `database_role`. Nowe zapytanie ponad tenantami wymaga `TenantScope.CrossTenant()` i wpisu w docs/17 §2a (test `CrossTenantInventoryTests`).
 
 Connection string nie ma wartości domyślnej w `appsettings`, celowo: API i worker kończą start z czytelnym błędem, jeśli go brakuje. Hasła trzymaj w `.env` albo w `dotnet user-secrets`, nigdy w repozytorium.
 

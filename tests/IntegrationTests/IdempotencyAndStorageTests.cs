@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
 using System.Text;
+using Aftory.Infrastructure.Identity;
 using Aftory.Infrastructure.Persistence;
 using Aftory.Infrastructure.Platform;
 using Microsoft.EntityFrameworkCore;
@@ -87,7 +88,7 @@ public class IdempotencyAndStorageTests(PostgresApiFactory factory) : IClassFixt
 
         Assert.Equal(first.Sha256, second.Sha256);
         Assert.Equal(Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(bytes)), first.Sha256);
-        await using (var scope = factory.Services.CreateAsyncScope())
+        await using (var scope = factory.Services.CreateCrossTenantScope())
         {
             Assert.Equal(1, await scope.ServiceProvider.GetRequiredService<AftoryDbContext>().RawDocuments.IgnoreQueryFilters().CountAsync(d => d.TenantId == a));
         }

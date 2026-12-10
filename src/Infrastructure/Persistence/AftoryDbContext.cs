@@ -97,6 +97,11 @@ public sealed class AftoryDbContext(DbContextOptions<AftoryDbContext> options, I
     /// <summary>Read by the query filters on every query; EF parameterises it per execution.</summary>
     internal Guid CurrentTenantId => tenantScope?.TenantId ?? Guid.Empty;
 
+    /// <summary>The tenant the database session runs as (row-level security, <see cref="TenantSession"/>).</summary>
+    internal Guid? SessionTenantId => tenantScope?.TenantId;
+
+    internal bool SessionCrossTenant => tenantScope?.IsCrossTenant ?? false;
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);

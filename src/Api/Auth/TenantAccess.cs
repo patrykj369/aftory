@@ -79,13 +79,14 @@ internal static class TenantAccess
             return Problems.BadRequest($"You belong to several organisations; select one with {TenantHeader}.");
         }
 
+        // A verified member from here on: the scope is the organisation, also for the record of a refusal below.
+        http.RequestServices.GetRequiredService<TenantScope>().Enter(selected.TenantId);
         if ((selected.Roles & required) == 0)
         {
             await DeniedAsync(http, selected.TenantId, "missing_role", new { required = Roles.Names(required), held = Roles.Names(selected.Roles) });
             return Problems.Forbidden("Your role in this organisation does not allow this operation.");
         }
 
-        http.RequestServices.GetRequiredService<TenantScope>().Enter(selected.TenantId);
         http.RequestServices.GetRequiredService<MemberContext>().Set(selected.TenantId, userId, selected.Roles);
         return null;
     }

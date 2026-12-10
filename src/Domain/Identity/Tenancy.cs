@@ -16,4 +16,11 @@ public interface ITenantOwned
 public interface ITenantScope
 {
     Guid? TenantId { get; }
+
+    /// <summary>
+    /// True inside an explicit cross-tenant section (<c>TenantScope.CrossTenant()</c>): a background sweep picking work
+    /// for all tenants, or the few lookups that learn the tenant (memberships of the signed-in user, invitation and
+    /// integration token). The database's row-level security admits every tenant only then (docs/17 §2).
+    /// </summary>
+    bool IsCrossTenant { get; }
 }

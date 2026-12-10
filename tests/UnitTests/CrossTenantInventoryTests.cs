@@ -1,0 +1,57 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+
+using System.Text.RegularExpressions;
+
+namespace Aftory.UnitTests;
+
+/// <summary>
+/// PSCP-059: row-level security admits every tenant only inside an explicit cross-tenant section. Each section is
+/// listed here and in docs/17 §2 with its reason, so a new one fails this test until it is reviewed and added to both.
+/// </summary>
+public class CrossTenantInventoryTests
+{
+    private static readonly Regex Section = new(@"\.CrossTenant\(\)|CreateCrossTenantScope\(\)", RegexOptions.Compiled);
+
+    /// <summary>File (under src) and how many sections it opens: docs/17 §2 gives the reason for each.</summary>
+    private static readonly Dictionary<string, int> Reviewed = new(StringComparer.Ordinal)
+    {
+        ["Api/Commands/VerifyCommand.cs"] = 1,                       // operator check: counts and document hashes of all tenants
+        ["Infrastructure/Campaigns/CampaignClosure.cs"] = 1,         // sweep: which tenants have closed campaigns
+        ["Infrastructure/Evidence/FleetEvaluator.cs"] = 1,           // sweep: which tenants have installations
+        ["Infrastructure/Evidence/FleetReports.cs"] = 1,             // scheduler: which report schedules are due
+        ["Infrastructure/Evidence/Retention.cs"] = 1,                // sweep: which tenants have node evaluations
+        ["Infrastructure/Evidence/SourceAccess.cs"] = 1,             // integration token lookup, before the tenant is known
+        ["Infrastructure/Identity/IdentityService.cs"] = 3,          // own memberships, new organisation, invitation token
+        ["Infrastructure/Integrations/DependencyTrackService.cs"] = 1, // scheduler: which mappings are due a sync
+        ["Infrastructure/Platform/Jobs.cs"] = 2,                     // claiming a job, dead-lettering abandoned ones
+        ["Infrastructure/Platform/Operations.cs"] = 1,               // instance-wide queue and ingest counts
+        ["Infrastructure/Platform/Outbox.cs"] = 1,                   // claiming an outbox message
+    };
+
+    [Fact]
+    public void Every_cross_tenant_section_in_src_is_a_reviewed_one()
+    {
+        var src = Path.Combine(Root(), "src");
+        var found = Directory.EnumerateFiles(src, "*.cs", SearchOption.AllDirectories)
+            .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
+                && !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
+                && !f.EndsWith($"Identity{Path.DirectorySeparatorChar}TenantScope.cs", StringComparison.Ordinal))
+            .Select(f => (File: Path.GetRelativePath(src, f).Replace(Path.DirectorySeparatorChar, '/'),
+                Count: File.ReadLines(f).Count(l => !l.TrimStart().StartsWith("//", StringComparison.Ordinal) && Section.IsMatch(l))))
+            .Where(x => x.Count > 0)
+            .ToDictionary(x => x.File, x => x.Count, StringComparer.Ordinal);
+
+        Assert.Equal(Reviewed.OrderBy(p => p.Key, StringComparer.Ordinal), found.OrderBy(p => p.Key, StringComparer.Ordinal));
+    }
+
+    private static string Root()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Aftory.slnx")))
+        {
+            dir = dir.Parent;
+        }
+
+        return dir?.FullName ?? throw new InvalidOperationException("Repository root not found.");
+    }
+}

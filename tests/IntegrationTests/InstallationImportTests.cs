@@ -5,6 +5,7 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using Aftory.Domain.Identity;
+using Aftory.Infrastructure.Identity;
 using Aftory.Infrastructure.Persistence;
 using Aftory.Infrastructure.Platform;
 using Microsoft.EntityFrameworkCore;
@@ -143,7 +144,7 @@ public class InstallationImportTests(PostgresApiFactory factory) : IClassFixture
         Assert.Equal(new Counts(New: 0, Unchanged: 65, Changed: 0, Rejected: 0), again.Rows);
         Assert.Empty(again.Changes);
         Assert.Equal("committed", (await CommitAndRunAsync(admin, again.Id)).Status);
-        await using var scope = factory.Services.CreateAsyncScope();
+        await using var scope = factory.Services.CreateCrossTenantScope();
         var db = scope.ServiceProvider.GetRequiredService<AftoryDbContext>();
         Assert.Equal(5, await db.Customers.IgnoreQueryFilters().CountAsync(c => c.TenantId == tenant));
         Assert.Equal(20, await db.Installations.IgnoreQueryFilters().CountAsync(i => i.TenantId == tenant));

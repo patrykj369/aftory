@@ -4,8 +4,11 @@
 # Operate with deploy/aftoryctl, which runs "docker compose" with this file and the .env next to it.
 name: aftory
 
+# The API and the worker connect as their own roles (aftory_api, aftory_worker), which row-level security binds; only
+# migrate uses the owner role from POSTGRES_USER (docs/17 §2, PSCP-059). The data-protection keys in the database are
+# encrypted with AFTORY_DATA_PROTECTION_KEY, which never goes into a database backup: keep it with the .env.
 x-dotnet-env: &dotnet-env
-  ConnectionStrings__Aftory: Host=db;Port=5432;Database=${POSTGRES_DB:-aftory};Username=${POSTGRES_USER:-aftory};Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+  DataProtection__KeyEncryptionKey: ${AFTORY_DATA_PROTECTION_KEY:?Set AFTORY_DATA_PROTECTION_KEY in .env (aftoryctl generates it)}
   DOTNET_ENVIRONMENT: Production
   ASPNETCORE_ENVIRONMENT: Production
   DOTNET_CLI_TELEMETRY_OPTOUT: "1"
@@ -45,7 +48,12 @@ services:
   migrate:
     image: ${AFTORY_IMAGE_PREFIX:-aftory}/api:${AFTORY_VERSION:?Set AFTORY_VERSION in .env}
     command: ["migrate"]
-    environment: *dotnet-env
+    environment:
+      <<: *dotnet-env
+      ConnectionStrings__AftoryMigrations: Host=db;Port=5432;Database=${POSTGRES_DB:-aftory};Username=${POSTGRES_USER:-aftory};Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      # Creates or updates the runtime roles with these passwords on every start.
+      Database__ApiRolePassword: ${AFTORY_DB_API_PASSWORD:?Set AFTORY_DB_API_PASSWORD in .env (aftoryctl generates it)}
+      Database__WorkerRolePassword: ${AFTORY_DB_WORKER_PASSWORD:?Set AFTORY_DB_WORKER_PASSWORD in .env (aftoryctl generates it)}
     depends_on:
       db: { condition: service_healthy }
     <<: *hardening
@@ -55,6 +63,7 @@ services:
     image: ${AFTORY_IMAGE_PREFIX:-aftory}/api:${AFTORY_VERSION:?Set AFTORY_VERSION in .env}
     environment:
       <<: *dotnet-env
+      ConnectionStrings__Aftory: Host=db;Port=5432;Database=${POSTGRES_DB:-aftory};Username=aftory_api;Password=${AFTORY_DB_API_PASSWORD:?Set AFTORY_DB_API_PASSWORD in .env}
       Authentication__Oidc__Authority: ${AFTORY_OIDC_AUTHORITY:?Set AFTORY_OIDC_AUTHORITY in .env (your identity provider)}
       Authentication__Oidc__ClientId: ${AFTORY_OIDC_CLIENT_ID:?Set AFTORY_OIDC_CLIENT_ID in .env}
       Authentication__Oidc__ClientSecret: ${AFTORY_OIDC_CLIENT_SECRET:?Set AFTORY_OIDC_CLIENT_SECRET in .env}
@@ -76,7 +85,9 @@ services:
 
   worker:
     image: ${AFTORY_IMAGE_PREFIX:-aftory}/worker:${AFTORY_VERSION:?Set AFTORY_VERSION in .env}
-    environment: *dotnet-env
+    environment:
+      <<: *dotnet-env
+      ConnectionStrings__Aftory: Host=db;Port=5432;Database=${POSTGRES_DB:-aftory};Username=aftory_worker;Password=${AFTORY_DB_WORKER_PASSWORD:?Set AFTORY_DB_WORKER_PASSWORD in .env}
     depends_on:
       migrate: { condition: service_completed_successfully }
     healthcheck:

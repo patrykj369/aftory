@@ -6,6 +6,7 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json.Nodes;
 using Aftory.Domain.Identity;
+using Aftory.Infrastructure.Identity;
 using Aftory.Infrastructure.Persistence;
 using Aftory.Infrastructure.Platform;
 using Microsoft.EntityFrameworkCore;
@@ -570,7 +571,7 @@ public class NodeEvidenceTests(PostgresApiFactory factory) : IClassFixture<Postg
 
     private async Task<T> InDbAsync<T>(Func<AftoryDbContext, Task<T>> query)
     {
-        await using var scope = factory.Services.CreateAsyncScope();
+        await using var scope = factory.Services.CreateCrossTenantScope();
         return await query(scope.ServiceProvider.GetRequiredService<AftoryDbContext>());
     }
 }

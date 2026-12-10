@@ -4,6 +4,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Aftory.Domain.Identity;
+using Aftory.Infrastructure.Identity;
 using Aftory.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -82,7 +83,7 @@ public class AuditTests(PostgresApiFactory factory) : IClassFixture<PostgresApiF
 
         Assert.Equal(HttpStatusCode.NotFound, (await probe.GetAsync(U("/api/v1/tenant/members"))).StatusCode);
 
-        await using var scope = factory.Services.CreateAsyncScope();
+        await using var scope = factory.Services.CreateCrossTenantScope();
         var db = scope.ServiceProvider.GetRequiredService<AftoryDbContext>();
         var row = await db.AuditEvents.SingleAsync(e => e.Action == "access.denied" && e.ActorId == alice.ToString());
         Assert.Null(row.TenantId);
@@ -137,11 +138,11 @@ public class AuditTests(PostgresApiFactory factory) : IClassFixture<PostgresApiF
     {
         var admin = await factory.UserAsync("admin");
         await factory.TenantAsync(admin);
-        await using var scope = factory.Services.CreateAsyncScope();
+        await using var scope = factory.Services.CreateCrossTenantScope();
         var db = scope.ServiceProvider.GetRequiredService<AftoryDbContext>();
         var before = await db.AuditEvents.CountAsync();
 
-        var ex = await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlRawAsync(sql));
+        var ex = await Assert.ThrowsAsync<PostgresException>(() => factory.ExecuteAsOwnerAsync(sql));
 
         Assert.Contains("append-only", ex.MessageText);
         Assert.Equal(before, await db.AuditEvents.CountAsync());
@@ -156,7 +157,7 @@ public class AuditTests(PostgresApiFactory factory) : IClassFixture<PostgresApiF
 
         await client.PostAsJsonAsync(U("/api/v1/invitations/accept"), new { token = "x" });
 
-        await using var scope = factory.Services.CreateAsyncScope();
+        await using var scope = factory.Services.CreateCrossTenantScope();
         var db = scope.ServiceProvider.GetRequiredService<AftoryDbContext>();
         Assert.True(await db.AuditEvents.AnyAsync(e => e.Action == "security.csrf_rejected" && e.ActorId == user.ToString()));
     }

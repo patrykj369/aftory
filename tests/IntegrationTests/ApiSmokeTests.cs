@@ -2,6 +2,7 @@
 
 using System.Net;
 using System.Net.Http.Json;
+using Aftory.Infrastructure.Identity;
 using Aftory.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -18,7 +19,7 @@ public class ApiSmokeTests(PostgresApiFactory factory) : IClassFixture<PostgresA
         Assert.Equal(0, await DatabaseMigrator.MigrateAsync(factory.Services));
         Assert.Equal(0, await DatabaseMigrator.MigrateAsync(factory.Services));
 
-        await using var scope = factory.Services.CreateAsyncScope();
+        await using var scope = factory.Services.CreateCrossTenantScope();
         var db = scope.ServiceProvider.GetRequiredService<AftoryDbContext>();
         Assert.Empty(await db.Database.GetPendingMigrationsAsync());
         Assert.NotEmpty(await db.Database.GetAppliedMigrationsAsync());

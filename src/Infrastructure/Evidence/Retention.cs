@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
 using Aftory.Domain.Time;
+using Aftory.Infrastructure.Identity;
 using Aftory.Infrastructure.Persistence;
 using Aftory.Infrastructure.Platform;
 using Microsoft.EntityFrameworkCore;
@@ -106,7 +107,7 @@ public sealed class RetentionSweep(IServiceScopeFactory scopes, RetentionOptions
         }
 
         List<Guid> tenants;
-        await using (var scope = scopes.CreateAsyncScope())
+        await using (var scope = scopes.CreateCrossTenantScope())
         {
             tenants = await scope.ServiceProvider.GetRequiredService<AftoryDbContext>().NodeEvaluations.IgnoreQueryFilters()
                 .Select(e => e.TenantId).Distinct().ToListAsync(ct);

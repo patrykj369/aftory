@@ -4,6 +4,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Aftory.Domain.Identity;
+using Aftory.Infrastructure.Identity;
 using Aftory.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -172,7 +173,7 @@ public class InstalledBaseTests(PostgresApiFactory factory) : IClassFixture<Post
         var (tenant, admin) = await TenantAsync();
         var (_, _, installation) = await InstallationAsync(admin);
         var node = await NodeAsync(admin, installation.Id, "srv-01");
-        await using var scope = factory.Services.CreateAsyncScope();
+        await using var scope = factory.Services.CreateCrossTenantScope();
         var db = scope.ServiceProvider.GetRequiredService<AftoryDbContext>();
         var observation = Guid.NewGuid();
         // Recorded long ago with a validity that has since passed; the API refuses to record one already expired.
@@ -392,10 +393,10 @@ public class InstalledBaseTests(PostgresApiFactory factory) : IClassFixture<Post
         var (_, _, installation) = await InstallationAsync(admin);
         await NodeAsync(admin, installation.Id, "srv-01");
         await Created<Observation>(await ConfirmAsync(admin, installation.Id, ["srv-01"]));
-        await using var scope = factory.Services.CreateAsyncScope();
+        await using var scope = factory.Services.CreateCrossTenantScope();
         var db = scope.ServiceProvider.GetRequiredService<AftoryDbContext>();
 
-        var ex = await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlRawAsync(sql));
+        var ex = await Assert.ThrowsAsync<PostgresException>(() => factory.ExecuteAsOwnerAsync(sql));
 
         Assert.Contains("immutable", ex.MessageText);
     }
@@ -405,7 +406,7 @@ public class InstalledBaseTests(PostgresApiFactory factory) : IClassFixture<Post
     {
         var (_, admin) = await TenantAsync();
         var (_, _, installation) = await InstallationAsync(admin);
-        await using var scope = factory.Services.CreateAsyncScope();
+        await using var scope = factory.Services.CreateCrossTenantScope();
         var db = scope.ServiceProvider.GetRequiredService<AftoryDbContext>();
 
         var updated = await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE aftory.installations SET process_owner_ref = 'ops-b' WHERE id = {installation.Id}");
@@ -420,7 +421,7 @@ public class InstalledBaseTests(PostgresApiFactory factory) : IClassFixture<Post
         var (_, _, installation) = await InstallationAsync(admin);
         await NodeAsync(admin, installation.Id, "srv-01");
         await Created<Observation>(await ConfirmAsync(admin, installation.Id, ["srv-01"]));
-        await using var scope = factory.Services.CreateAsyncScope();
+        await using var scope = factory.Services.CreateCrossTenantScope();
         var db = scope.ServiceProvider.GetRequiredService<AftoryDbContext>();
 
         var actions = await db.AuditEvents.IgnoreQueryFilters().Where(a => a.TenantId == tenant).Select(a => a.Action).ToListAsync();

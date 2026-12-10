@@ -42,7 +42,6 @@ Status: proponowany backlog v0.7. Zadania niżej są otwarte; ukończone przenie
 | PSCP-054 | P0 | Porównanie konkurencji i benchmark na tym samym scenariuszu | 002,053 (porównanie można rozpocząć wcześniej); 044 dla PSCP | Wyniki G4, dowody wersji konkurenta i czas/rygor pomiaru |
 | PSCP-055 | P0 | Pilotaże i decyzja o komercjalizacji | 052–054 | G5, pomiar wartości, feedback, decyzja o dalszej inwestycji; nie oznaczać GO przy braku danych |
 
-| PSCP-056 | P0 | Produkcyjna dystrybucja self-hosted (Compose, konfiguracja, backup, aktualizacja) | 044,050,051 | T-HOST-01; bez obowiązkowej usługi cloud, powtarzalny onboarding, runbook, rollback/migracje |
 | PSCP-057 | P0 | CRA: analiza zakresu i mapa wymagań, dowodów, luk i odpowiedzialności | 001; równolegle | Oficjalne źródła, ocena prawna także samego Aftory, roadmapa do 11.12.2027, brak deklaracji certyfikacji |
 | PSCP-058 | P0 | Model Community i umowy komercyjne, prawa SDK, warunki dystrybucji | 001,057 | docs/14, ADR-024; oddzielna licencja/zgoda, limit i definicje, prawny review, bez modyfikacji PolyForm i bez billing |
 | PSCP-059 | P0 | Utwardzenie bazy przed pilotem: RLS, osobne role bazy, szyfrowanie kluczy data protection | 050,051 | Decyzja właściciela 2026-12-09 (wydzielone z PSCP-051); rola migracji oddzielona od roli aplikacji i workera, RLS na tabelach z `tenant_id` jako druga bariera za filtrem aplikacji, klucze data protection szyfrowane certyfikatem albo sekretem spoza bazy; testy izolacji z docs/47 przechodzą na nowych rolach; docs/17, 18, 47 |

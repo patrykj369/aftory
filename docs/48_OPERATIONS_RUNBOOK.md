@@ -8,7 +8,7 @@ Status: zaimplementowane w PSCP-051, do akceptacji w PR. Spełnia:
 - **T-NFR-02 / NFR-07:** kopia i odtworzenie z kontrolą spójności, zmierzone RPO/RTO (§3).
 - **T-NFR-03 / NFR-08:** metryki, stan kolejek, heartbeat workera, alarmy z kodami i ten runbook (§1–2).
 - **Retencja:** decyzja właściciela 2026-12-09, kompaktowanie powtórzonych heartbeatów po 90 dniach (§4).
-- RLS, osobne role bazy i szyfrowanie kluczy data protection wydzielono decyzją właściciela 2026-12-09 do **PSCP-059** (przed pilotem).
+- RLS, osobne role bazy i szyfrowanie kluczy data protection: zrobione w **PSCP-059** (docs/17 §2a). Odtworzenie uruchamia `migrate`, który przywraca granty ról runtime (dump ich nie zawiera).
 
 ## 1. Monitoring
 
@@ -41,7 +41,7 @@ Progi w sekcji `Operations` konfiguracji (`Operations__OutboxLag=00:05:00` itd.)
 
 ## 3. Kopia i odtworzenie (NFR-07, T-NFR-02)
 
-Kopia obejmuje **bazę** (wszystko, w tym klucze data protection) i **wolumen `raw-data`** (oryginalne SBOM-y, raporty skanerów, pliki importów). Jedno bez drugiego nie wystarcza: baza wskazuje pliki po SHA-256, a pliki bez bazy nie mają właściciela.
+Kopia obejmuje **bazę** (wszystko, w tym klucze data protection, od PSCP-059 zaszyfrowane sekretem z `.env`, którego kopia nie zawiera) i **wolumen `raw-data`** (oryginalne SBOM-y, raporty skanerów, pliki importów). Jedno bez drugiego nie wystarcza: baza wskazuje pliki po SHA-256, a pliki bez bazy nie mają właściciela.
 
 ```bash
 scripts/backup.sh [katalog]                 # domyślnie ./backups/aftory-<czas UTC>/
@@ -56,9 +56,9 @@ scripts/restore.sh backups/aftory-<czas> --yes          # zastępuje bieżące d
 | Dokumenty | `tar` wolumenu `raw-data` obrazem `postgres:17-alpine`, który już jest na maszynie. Dokumenty są tylko dopisywane, więc plik dodany w trakcie kopii najwyżej nie ma jeszcze wiersza w bazie. |
 | Manifest | `manifest.txt`: czas, migracja, SHA-256 obu plików, czasy kroków. Katalog `700`, pliki `600`. |
 
-Odtworzenie sprawdza manifest, zatrzymuje `api`, `worker` i `web`, tworzy bazę od nowa, `pg_restore`, rozpakowuje dokumenty, uruchamia usługi, czeka na healthcheck i porównuje wynik `verify` z zapisanym przy kopii. Różnica to błąd odtworzenia, nie ostrzeżenie.
+Odtworzenie sprawdza manifest, zatrzymuje `api`, `worker` i `web`, tworzy bazę od nowa, `pg_restore` (bez grantów), rozpakowuje dokumenty, uruchamia `migrate` (role i granty), uruchamia usługi, czeka na healthcheck i porównuje wynik `verify` z zapisanym przy kopii. Różnica to błąd odtworzenia, nie ostrzeżenie.
 
-Kopia zawiera klucze data protection i dane wszystkich organizacji: trzymać ją tak jak bazę, najlepiej szyfrowaną (`AFTORY_BACKUP_GPG_RECIPIENT`) i poza maszyną z bazą. Harmonogram (cron/systemd timer) i miejsce przechowywania: docs/49 §5. Skrypty są w bashu; na Windows uruchamiać z WSL albo Git Bash.
+Kopia zawiera (zaszyfrowane) klucze data protection i dane wszystkich organizacji: trzymać ją tak jak bazę. `.env` z `AFTORY_DATA_PROTECTION_KEY` kopiować osobno: bez niego odtworzona instancja kończy sesje i traci zapisane klucze API integracji; najlepiej szyfrowaną (`AFTORY_BACKUP_GPG_RECIPIENT`) i poza maszyną z bazą. Harmonogram (cron/systemd timer) i miejsce przechowywania: docs/49 §5. Skrypty są w bashu; na Windows uruchamiać z WSL albo Git Bash.
 
 **Pomiar (§6):** zrzut bazy pilota w skali 5 × 100 tys. zdarzeń (1,3 GB) trwa 17 s, odtworzenie 20 s, więc o RTO decyduje człowiek (decyzja, przygotowanie maszyny, `docker compose up`), nie dane. Robocze cele RPO ≤ 24 h i RTO ≤ 8 h są osiągalne przy kopii raz na dobę; RPO wyznacza częstotliwość kopii. Test `BackupRestoreTests` sprawdza przy każdej bramce: zrzut, odtworzenie do pustej bazy, te same liczby `verify`, identyczne bajty dokumentu, obecne wyzwalacze, wykrycie uszkodzonego pliku. Na stosie produkcyjnym z paczki wydania kopię, odtworzenie i cofnięcie aktualizacji sprawdza T-HOST-01 (docs/49 §8, `aftoryctl backup|restore|rollback`).
 

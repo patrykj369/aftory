@@ -4,6 +4,7 @@ using System.Net;
 using System.Net.Http.Json;
 using Aftory.Domain.Identity;
 using Aftory.Domain.Platform;
+using Aftory.Infrastructure.Identity;
 using Aftory.Infrastructure.Persistence;
 using Aftory.Infrastructure.Platform;
 using Microsoft.EntityFrameworkCore;
@@ -35,7 +36,7 @@ public class JobAndOutboxTests(PostgresApiFactory factory) : IClassFixture<Postg
 
     private async Task<Job> StateAsync(Guid id)
     {
-        await using var scope = factory.Services.CreateAsyncScope();
+        await using var scope = factory.Services.CreateCrossTenantScope();
         return await scope.ServiceProvider.GetRequiredService<AftoryDbContext>().Jobs.IgnoreQueryFilters().AsNoTracking().SingleAsync(j => j.Id == id);
     }
 
@@ -146,7 +147,7 @@ public class JobAndOutboxTests(PostgresApiFactory factory) : IClassFixture<Postg
     {
         var (_, tenant) = await TenantAsync();
         var job = await EnqueueAsync(tenant, "test.succeed", new { }, maxAttempts: 3);
-        await using (var scope = factory.Services.CreateAsyncScope())
+        await using (var scope = factory.Services.CreateCrossTenantScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<AftoryDbContext>();
             var expired = DateTimeOffset.UtcNow.AddMinutes(-1);
@@ -165,7 +166,7 @@ public class JobAndOutboxTests(PostgresApiFactory factory) : IClassFixture<Postg
     {
         var (_, tenant) = await TenantAsync();
         var job = await EnqueueAsync(tenant, "test.succeed", new { });
-        await using (var scope = factory.Services.CreateAsyncScope())
+        await using (var scope = factory.Services.CreateCrossTenantScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<AftoryDbContext>();
             var future = DateTimeOffset.UtcNow.AddMinutes(5);
@@ -185,7 +186,7 @@ public class JobAndOutboxTests(PostgresApiFactory factory) : IClassFixture<Postg
     {
         var (_, tenant) = await TenantAsync();
         var job = await EnqueueAsync(tenant, "test.succeed", new { }, maxAttempts: 2);
-        await using (var scope = factory.Services.CreateAsyncScope())
+        await using (var scope = factory.Services.CreateCrossTenantScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<AftoryDbContext>();
             var expired = DateTimeOffset.UtcNow.AddMinutes(-1);
@@ -239,7 +240,7 @@ public class JobAndOutboxTests(PostgresApiFactory factory) : IClassFixture<Postg
     {
         var (_, tenant) = await TenantAsync();
         Guid rolledBack;
-        await using (var scope = factory.Services.CreateAsyncScope())
+        await using (var scope = factory.Services.CreateCrossTenantScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<AftoryDbContext>();
             await using var tx = await db.Database.BeginTransactionAsync();
@@ -248,7 +249,7 @@ public class JobAndOutboxTests(PostgresApiFactory factory) : IClassFixture<Postg
             await tx.RollbackAsync();
         }
 
-        await using var check = factory.Services.CreateAsyncScope();
+        await using var check = factory.Services.CreateCrossTenantScope();
         Assert.False(await check.ServiceProvider.GetRequiredService<AftoryDbContext>().OutboxMessages.AnyAsync(m => m.Id == rolledBack));
     }
 
@@ -257,7 +258,7 @@ public class JobAndOutboxTests(PostgresApiFactory factory) : IClassFixture<Postg
     {
         var (_, tenant) = await TenantAsync();
         Guid messageId;
-        await using (var scope = factory.Services.CreateAsyncScope())
+        await using (var scope = factory.Services.CreateCrossTenantScope())
         {
             messageId = scope.ServiceProvider.GetRequiredService<Outbox>().Add("test.event", tenant, new { release = "r1" }).Id;
             await scope.ServiceProvider.GetRequiredService<AftoryDbContext>().SaveChangesAsync();
@@ -267,7 +268,7 @@ public class JobAndOutboxTests(PostgresApiFactory factory) : IClassFixture<Postg
         await dispatcher.DispatchAsync(100, CancellationToken.None);
         await dispatcher.DispatchAsync(100, CancellationToken.None);
 
-        await using var check = factory.Services.CreateAsyncScope();
+        await using var check = factory.Services.CreateCrossTenantScope();
         var db = check.ServiceProvider.GetRequiredService<AftoryDbContext>();
         var message = await db.OutboxMessages.SingleAsync(m => m.Id == messageId);
         Assert.Equal(OutboxStatus.Processed, message.Status);
@@ -280,7 +281,7 @@ public class JobAndOutboxTests(PostgresApiFactory factory) : IClassFixture<Postg
     {
         var (_, tenant) = await TenantAsync();
         Guid messageId;
-        await using (var scope = factory.Services.CreateAsyncScope())
+        await using (var scope = factory.Services.CreateCrossTenantScope())
         {
             messageId = scope.ServiceProvider.GetRequiredService<Outbox>().Add("test.broken", tenant, new { }).Id;
             await scope.ServiceProvider.GetRequiredService<AftoryDbContext>().SaveChangesAsync();
@@ -293,7 +294,7 @@ public class JobAndOutboxTests(PostgresApiFactory factory) : IClassFixture<Postg
             await Task.Delay(10);
         }
 
-        await using var check = factory.Services.CreateAsyncScope();
+        await using var check = factory.Services.CreateCrossTenantScope();
         var db = check.ServiceProvider.GetRequiredService<AftoryDbContext>();
         var message = await db.OutboxMessages.SingleAsync(m => m.Id == messageId);
         Assert.Equal(OutboxStatus.Quarantined, message.Status);

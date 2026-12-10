@@ -474,7 +474,7 @@ public sealed class DependencyTrackScheduler(IServiceScopeFactory scopes, IClock
     {
         List<(Guid Tenant, Guid Mapping, string Key)> due;
         var now = clock.UtcNow;
-        await using (var scope = scopes.CreateAsyncScope())
+        await using (var scope = scopes.CreateCrossTenantScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<AftoryDbContext>();
             var rows = await db.DependencyTrackMappings.IgnoreQueryFilters().Where(m => m.Status == MappingStatus.Approved)

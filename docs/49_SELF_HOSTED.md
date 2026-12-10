@@ -48,7 +48,7 @@ Odnowienie certyfikatu: podmienić pliki w `tls/` (z tym samym właścicielem) i
 ```bash
 sha256sum -c aftory-0.1.0.tar.gz.sha256          # suma z miejsca pobrania, obok archiwum
 tar -xzf aftory-0.1.0.tar.gz && cd aftory-0.1.0  # katalog instalacji, np. /opt/aftory
-./aftoryctl install          # pierwszy raz: tworzy .env (600) z hasłem bazy i kończy z listą brakujących ustawień
+./aftoryctl install          # pierwszy raz: tworzy .env (600) z hasłami bazy i kluczem data protection, kończy z listą brakujących ustawień
 vi .env                      # AFTORY_PUBLIC_URL, AFTORY_OIDC_AUTHORITY, AFTORY_OIDC_CLIENT_ID, AFTORY_OIDC_CLIENT_SECRET
 cp /ścieżka/cert.pem tls/tls.crt && cp /ścieżka/klucz.pem tls/tls.key
 sudo ./aftoryctl install     # ładuje obrazy, startuje, czeka na zdrowie wszystkich usług
@@ -57,7 +57,9 @@ sudo ./aftoryctl install     # ładuje obrazy, startuje, czeka na zdrowie wszyst
 
 Zaproszenie otwiera się pod adresem Aftory (`https://…/invite#token=…`), administrator loguje się przez OIDC i przyjmuje je. Operator platformy nie staje się członkiem organizacji (docs/17). Dalsze osoby zaprasza administrator w UI.
 
-`.env` zawiera hasło bazy i sekret klienta OIDC: tryb 600, nie do repozytorium ani zgłoszeń. Klucze data protection są w bazie (szyfrowanie: PSCP-059), więc kopie trzeba chronić jak bazę.
+`.env` zawiera hasła bazy, sekret szyfrujący klucze data protection i sekret klienta OIDC: tryb 600, nie do repozytorium ani zgłoszeń. **Skopiuj `.env` w bezpieczne miejsce osobno od kopii bazy.** Kopia bazy zawiera klucze data protection tylko zaszyfrowane (`AFTORY_DATA_PROTECTION_KEY`), więc sama nie wystarcza do podrobienia sesji; bez `.env` odtworzona instancja kończy sesje, a klucze API integracji trzeba wpisać od nowa.
+
+Role bazy (PSCP-059, docs/17 §2a): `POSTGRES_USER` jest właścicielem schematu i używa go tylko `migrate`. API łączy się jako `aftory_api`, worker jako `aftory_worker`. `migrate` przy każdym starcie zakłada te role albo ustawia im hasła z `.env` (`AFTORY_DB_API_PASSWORD`, `AFTORY_DB_WORKER_PASSWORD`), więc zmiana hasła to nowa wartość w `.env` i `aftoryctl up`. Na każdej tabeli danych organizacji działa RLS. Gdyby API łączyło się właścicielem albo superuserem, `/health/ready` jest niezdrowe, a worker nie pracuje: instalacja i aktualizacja zatrzymują się z przyczyną w logach.
 
 ## 5. Codzienna eksploatacja
 
@@ -78,7 +80,7 @@ tar -xzf aftory-0.2.0.tar.gz -C /tmp
 cd /opt/aftory && ./aftoryctl upgrade /tmp/aftory-0.2.0
 ```
 
-Kolejność: sprawdzenie sum nowej paczki i załadowanie obrazów, **kopia** bieżących danych, odłożenie bieżących plików i `.env` do `.previous/`, nowe pliki, `AFTORY_VERSION` w `.env`, migracje (usługa `migrate`), start, czekanie na zdrowie, `verify`. Ustawienia w `.env` zostają; nowe ustawienia z `.env.example` nowej wersji dopisuje się ręcznie według jej notatek.
+Kolejność: sprawdzenie sum nowej paczki i załadowanie obrazów, **kopia** bieżących danych, odłożenie bieżących plików i `.env` do `.previous/`, nowe pliki, `AFTORY_VERSION` w `.env`, migracje (usługa `migrate`), start, czekanie na zdrowie, `verify`. Ustawienia w `.env` zostają. Brakujące sekrety (hasła ról bazy, klucz data protection przy przejściu na wersję z PSCP-059) `aftoryctl` generuje sam przed kopią; pozostałe nowe ustawienia z `.env.example` nowej wersji dopisuje się ręcznie według jej notatek.
 
 Gdy cokolwiek po kopii się nie uda, `aftoryctl` cofa sam: zatrzymuje nową wersję, przywraca pliki i `.env`, **odtwarza dane z kopii zrobionej na początku** (migracje idą tylko do przodu, więc stara wersja nie może pracować na nowszym schemacie) i startuje poprzednią wersję. Później, np. gdy błąd wyjdzie po godzinie pracy, to samo robi `aftoryctl rollback --yes`; dane zapisane od początku aktualizacji są wtedy tracone i trzeba to wiedzieć przed decyzją.
 
@@ -92,28 +94,31 @@ scripts/host-test.sh                # T-HOST-01 na dwóch paczkach z bieżącego
 
 Obrazy mają etykiety OCI z wersją i commitem. Za proxy z inspekcją TLS: `AFTORY_BUILD_CA_FILE=<CA w PEM>`; certyfikat jest używany tylko przy pobieraniu pakietów i nie trafia do obrazów. **Publikacja nie jest automatyczna** (ADR-013, AGENTS.md): dołączenie paczki do GitHub Releases albo wypchnięcie obrazów do rejestru to osobny ręczny krok opiekuna, po zgodzie właściciela. Obraz `aftory/*` z rejestru wymaga tylko zmiany `AFTORY_IMAGE_PREFIX`.
 
-## 8. T-HOST-01: przebieg 2026-12-09
+## 8. T-HOST-01: przebieg 2026-12-10 (PSCP-059)
 
 `scripts/host-test.sh` buduje dwie paczki z bieżącego drzewa (`0.0.1-hosttest.1` i `.2`) i trzecią, której migracja kończy się błędem, usuwa obrazy z Dockera, żeby pochodziły z paczek, i przechodzi przez instalację jak operator, w osobnym projekcie Compose na portach 127.0.0.1:18080/18443. Wynik: `artifacts/host-test/results.md`.
 
-Maszyna: 4 rdzenie, 16 GB, Ubuntu 24.04, Docker 29.9, Compose 5.7. Paczka 241 MB. Cały przebieg 366 s (bez budowania).
+Maszyna: 4 rdzenie, 16 GB, Ubuntu 24.04, Docker 29.9, Compose 5.7. Paczka 241 MB. Cały przebieg 441 s (bez budowania, równolegle z bramką `check.sh`; 2026-12-09 przed PSCP-059: 366 s). Wynik: **22/22 PASS**.
 
 | Krok | Oczekiwane | Wynik |
 |---|---|---|
 | Instalacja bez dostawcy tożsamości | odmowa z instrukcją | PASS |
-| `.env` | tryb 600, wygenerowane hasło bazy | PASS |
-| Instalacja `.1` | obrazy z paczki, wszystkie usługi zdrowe | PASS, 35 s |
+| `.env` | tryb 600, wygenerowane hasła bazy (właściciel, `aftory_api`, `aftory_worker`) i klucz data protection | PASS |
+| Instalacja `.1` | obrazy z paczki, wszystkie usługi zdrowe | PASS, 41 s |
 | HTTPS | `/health/ready` 200, nagłówek HSTS | PASS |
 | HTTP | 308 na https | PASS |
 | `/health/operations` z zewnątrz | 404 | PASS |
 | Port bazy | nieopublikowany | PASS |
 | Tryb | `Production`, `/api/v1/me` bez sesji 401 | PASS |
+| Role bazy (PSCP-059) | API połączone jako `aftory_api`, worker jako `aftory_worker`, właściciel nie trzyma połączeń | PASS |
+| RLS (PSCP-059) | polityka na każdej tabeli z `tenant_id` | PASS, 53 polityki, 0 tabel bez |
+| Klucze data protection (PSCP-059) | w bazie tylko zaszyfrowane | PASS, 2 klucze, 0 jawnych |
 | `create-tenant` | organizacja i jednorazowe zaproszenie | PASS |
 | `status` | wszystko zdrowe, alarmy `ok` | PASS |
-| Kopia | dump, dokumenty, manifest, katalog 700 | PASS, 3 s |
-| Odtworzenie | organizacja dodana po kopii znika, liczby zgodne | PASS, 15 s |
-| Aktualizacja `.1` → `.2` | kopia, nowe obrazy, zdrowie, `verify`, dane zostają | PASS, 33 s |
-| Aktualizacja na wersję z błędną migracją | odmowa i samoczynny powrót do `.2` z danymi sprzed próby | PASS, 42 s |
+| Kopia | dump, dokumenty, manifest, katalog 700 | PASS, 5 s |
+| Odtworzenie | organizacja dodana po kopii znika, liczby zgodne; `migrate` przywraca granty ról | PASS, 28 s |
+| Aktualizacja `.1` → `.2` | `.env` bez haseł ról (jak ze starszej wersji): `aftoryctl` je generuje, `migrate` ustawia rolom; kopia, nowe obrazy, zdrowie, `verify`, dane zostają | PASS, 45 s |
+| Aktualizacja na wersję z błędną migracją | odmowa i samoczynny powrót do `.2` z danymi sprzed próby | PASS, 54 s |
 | Awaria workera (SIGKILL) | Docker restartuje, zdrowy | PASS |
 | Worker zatrzymany 2 min | alarm `worker_silent`, `operations` kod 2 | PASS |
 | Restart bazy | API znów gotowe bez restartu | PASS |

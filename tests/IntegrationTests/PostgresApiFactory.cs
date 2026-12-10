@@ -35,7 +35,20 @@ public sealed class PostgresApiFactory : WebApplicationFactory<Program>, IAsyncL
     private readonly SemaphoreSlim _migrated = new(1, 1);
     private bool _isMigrated;
 
+    /// <summary>The owner (superuser) connection: migrations and the tests' own SQL checks, which see every tenant.</summary>
     public string ConnectionString => _db.GetConnectionString();
+
+    /// <summary>Password of the runtime roles in this throw-away database; the API runs as aftory_api like in production (PSCP-059).</summary>
+    private readonly string _rolePassword = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(18));
+
+    /// <summary>The runtime connection the application uses: role aftory_api, bound by row-level security.</summary>
+    public string RuntimeConnectionString => new Npgsql.NpgsqlConnectionStringBuilder(ConnectionString)
+    {
+        Username = DatabaseMigrator.ApiRole,
+        Password = _rolePassword,
+    }.ConnectionString;
+
+    public string KeyEncryptionKey { get; } = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
 
     /// <summary>Runs a command inside the database container (pg_dump, pg_restore, psql for T-NFR-02); fails on a non-zero exit.</summary>
     public async Task<string> ExecInDatabaseAsync(params string[] command)
@@ -47,6 +60,15 @@ public sealed class PostgresApiFactory : WebApplicationFactory<Program>, IAsyncL
         }
 
         return result.Stdout;
+    }
+
+    /// <summary>Runs SQL as the owner role, the strongest database account: the history guards must refuse even it.</summary>
+    public async Task ExecuteAsOwnerAsync(string sql)
+    {
+        await using var connection = new Npgsql.NpgsqlConnection(ConnectionString);
+        await connection.OpenAsync();
+        await using var command = new Npgsql.NpgsqlCommand(sql, connection);
+        await command.ExecuteNonQueryAsync();
     }
 
     public string RawPath { get; } = Path.Combine(Path.GetTempPath(), $"aftory-raw-{Guid.NewGuid():N}");
@@ -97,7 +119,11 @@ public sealed class PostgresApiFactory : WebApplicationFactory<Program>, IAsyncL
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
-        builder.UseSetting("ConnectionStrings:Aftory", ConnectionString);
+        builder.UseSetting("ConnectionStrings:Aftory", RuntimeConnectionString);
+        builder.UseSetting("ConnectionStrings:AftoryMigrations", ConnectionString);
+        builder.UseSetting("Database:ApiRolePassword", _rolePassword);
+        builder.UseSetting("Database:WorkerRolePassword", _rolePassword);
+        builder.UseSetting("DataProtection:KeyEncryptionKey", KeyEncryptionKey);
         builder.UseSetting("Storage:RawPath", RawPath);
         builder.UseSetting("Storage:MaxDocumentBytes", "1048576");
         // Retries in milliseconds instead of minutes, so retry and dead-letter paths run in a test.

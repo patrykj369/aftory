@@ -33,7 +33,9 @@ internal static class IdentityFixture
 
     public static async Task AddMemberAsync(this PostgresApiFactory factory, Guid tenantId, Guid userId, Role roles)
     {
+        // Inviting happens inside the organisation, like the administrator's request does (row-level security, PSCP-059).
         await using var scope = factory.Services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<TenantScope>().Enter(tenantId);
         var identity = scope.ServiceProvider.GetRequiredService<IdentityService>();
         var invited = await identity.InviteAsync(tenantId, Guid.Empty, roles, null, null, CancellationToken.None);
         var accepted = await identity.AcceptInvitationAsync(userId, invited.Value!.Token, CancellationToken.None);

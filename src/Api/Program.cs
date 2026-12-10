@@ -32,9 +32,11 @@ builder.Services.AddProblemDetails(options =>
     options.CustomizeProblemDetails = ctx => ctx.ProblemDetails.Extensions["correlationId"] = ctx.HttpContext.TraceIdentifier);
 builder.Services.AddOpenApi("v1");
 builder.Services.AddHealthChecks()
-    .AddDbContextCheck<AftoryDbContext>("database", tags: ["ready"]);
+    .AddDbContextCheck<AftoryDbContext>("database", tags: ["ready"])
+    .AddCheck<DatabaseRoleHealthCheck>("database_role", tags: ["ready"]);
 
 var app = builder.Build();
+ProductionGuards.CheckStartup(app.Environment, app.Configuration);
 
 if (args.Length > 0 && args[0] == "migrate")
 {

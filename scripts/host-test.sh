@@ -83,7 +83,8 @@ ctl="$work/install/aftoryctl"
 if "$ctl" install >/dev/null 2>"$work/err"; then refused=0; else refused=1; fi
 check "1 install without identity provider" "refused with instructions" "$(tail -1 "$work/err" | cut -c1-90)" "$refused"
 [ "$(stat -c %a .env)" = 600 ] && mode=1 || mode=0
-check "1 .env" "written with mode 600, generated database password" "mode $(stat -c %a .env), password $(grep -c '^POSTGRES_PASSWORD=.\{20,\}' .env) set" "$mode"
+secrets=$(grep -cE '^(POSTGRES_PASSWORD|AFTORY_DB_API_PASSWORD|AFTORY_DB_WORKER_PASSWORD|AFTORY_DATA_PROTECTION_KEY)=.{20,}' .env)
+check "1 .env" "written with mode 600, generated database passwords and data-protection key" "mode $(stat -c %a .env), $secrets of 4 secrets set" "$([ "$mode" = 1 ] && [ "$secrets" = 4 ] && echo 1 || echo 0)"
 
 sed -i 's|^AFTORY_OIDC_AUTHORITY=.*|AFTORY_OIDC_AUTHORITY=https://idp.example.invalid/realms/aftory|; s|^AFTORY_OIDC_CLIENT_SECRET=.*|AFTORY_OIDC_CLIENT_SECRET=host-test-not-a-secret|' .env
 sed -i 's|^AFTORY_HTTP_PORT=.*|AFTORY_HTTP_PORT=18080|; s|^AFTORY_HTTPS_PORT=.*|AFTORY_HTTPS_PORT=18443|; s|^AFTORY_BIND_ADDRESS=.*|AFTORY_BIND_ADDRESS=127.0.0.1|' .env
@@ -109,6 +110,19 @@ check "1 production mode" "ASPNETCORE_ENVIRONMENT=Production (no development end
 me=$(curl -sk -o /dev/null -w '%{http_code}' "$https/api/v1/me")
 check "1 API without a session" "401" "$me" "$([ "$me" = 401 ] && echo 1 || echo 0)"
 
+# PSCP-059: runtime roles, row-level security, encrypted data-protection keys.
+sql() { docker compose -f "$work/install/compose.yaml" --env-file "$work/install/.env" exec -T db psql -U aftory -d aftory -tAc "$1"; }
+# A forged session cookie makes the API open its key ring, which creates the first key.
+curl -sk -o /dev/null -H 'Cookie: __Host-aftory=forged' "$https/api/v1/me"
+roles=$(sql "SELECT string_agg(DISTINCT usename, ',' ORDER BY usename) FROM pg_stat_activity WHERE usename IN ('aftory_api', 'aftory_worker', 'aftory') AND backend_type = 'client backend' AND pid <> pg_backend_pid()")
+check "1 database roles" "API as aftory_api, worker as aftory_worker, owner only for migrate" "connected: $roles" "$([ "$roles" = aftory_api,aftory_worker ] && echo 1 || echo 0)"
+policies=$(sql "SELECT count(*) FROM pg_policies WHERE schemaname = 'aftory' AND policyname = 'tenant_isolation'")
+open_tables=$(sql "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname = 'tenant_id' WHERE n.nspname = 'aftory' AND c.relkind = 'r' AND NOT c.relrowsecurity")
+check "1 row-level security" "a policy on every table with tenant_id" "$policies policies, $open_tables tables without" "$([ "$policies" -ge 50 ] && [ "$open_tables" = 0 ] && echo 1 || echo 0)"
+keys=$(sql "SELECT count(*) FROM aftory.data_protection_keys")
+plain=$(sql "SELECT count(*) FROM aftory.data_protection_keys WHERE xml NOT LIKE '%aftoryEncryptedKey%' OR xml LIKE '%<masterKey%'")
+check "1 data-protection keys" "stored encrypted with the key from .env" "$keys keys, $plain readable without it" "$([ "$keys" -ge 1 ] && [ "$plain" = 0 ] && echo 1 || echo 0)"
+
 # ---- 2. organisation, status --------------------------------------------------------------------------------------------
 "$ctl" create-tenant acme "Acme Software" > "$work/tenant.txt"
 check "2 create-tenant" "organisation and a one-time invitation" "$(grep -c 'invite#token=' "$work/tenant.txt") invitation printed" "$(grep -q 'invite#token=' "$work/tenant.txt" && echo 1 || echo 0)"
@@ -133,11 +147,13 @@ check "3 restore" "data as at the backup (the later organisation is gone), count
 
 # ---- 4. upgrade -------------------------------------------------------------------------------------------------------------
 tar -C "$work" -xzf "$root/dist/aftory-$v2.tar.gz"
+# An older .env without the runtime role passwords: upgrade generates them and migrate gives the roles the new ones.
+sed -i 's|^AFTORY_DB_API_PASSWORD=.*|AFTORY_DB_API_PASSWORD=|; s|^AFTORY_DB_WORKER_PASSWORD=.*|AFTORY_DB_WORKER_PASSWORD=|' .env
 t0=$(date +%s)
 "$ctl" upgrade "$work/aftory-$v2" > "$work/upgrade.log" 2>&1 && ok=1 || ok=0
 version=$(grep '^AFTORY_VERSION=' .env | cut -d= -f2)
 image=$(docker inspect -f '{{.Config.Image}}' "$(docker compose -f compose.yaml --env-file .env ps -q api)")
-check "4 upgrade $v1 -> $v2" "backup first, new images, healthy, verify consistent, data kept" "$(( $(date +%s) - t0 )) s, .env $version, api $image, tenants $(tenants), $(grep -c '^consistent' "$work/upgrade.log") consistent" \
+check "4 upgrade $v1 -> $v2" "missing role passwords generated, backup first, new images, healthy, verify consistent, data kept" "$(( $(date +%s) - t0 )) s, .env $version, api $image, tenants $(tenants), $(grep -c '^consistent' "$work/upgrade.log") consistent" \
   "$([ "$ok" = 1 ] && [ "$version" = "$v2" ] && [ "$image" = "aftory/api:$v2" ] && [ "$(tenants)" = 1 ] && echo 1 || echo 0)"
 
 # ---- 5. failed upgrade rolls back --------------------------------------------------------------------------------------------

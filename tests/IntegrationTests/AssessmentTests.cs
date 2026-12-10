@@ -6,6 +6,7 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json.Nodes;
 using Aftory.Domain.Identity;
+using Aftory.Infrastructure.Identity;
 using Aftory.Infrastructure.Persistence;
 using Aftory.Infrastructure.Platform;
 using Microsoft.EntityFrameworkCore;
@@ -142,7 +143,7 @@ public class AssessmentTests(PostgresApiFactory factory) : IClassFixture<Postgre
         Assert.Equal("approved", approved.Status);
         Assert.NotNull(approved.ApprovedAt);
         Assert.Equal(("approved", "not_affected"), (after.State, after.EffectiveOutcome));
-        await using var scope = factory.Services.CreateAsyncScope();
+        await using var scope = factory.Services.CreateCrossTenantScope();
         var db = scope.ServiceProvider.GetRequiredService<AftoryDbContext>();
         Assert.True(await db.OutboxMessages.IgnoreQueryFilters().AnyAsync(m => m.TenantId == team.Tenant && m.Type == "assessment.approved"));
     }
@@ -263,7 +264,7 @@ public class AssessmentTests(PostgresApiFactory factory) : IClassFixture<Postgre
     {
         var team = await TeamAsync();
         await Read(await ReviseAsync(team.Security, team.Release, Ghsa, "0", "affected", "Shipped and reachable from the import endpoint."));
-        await using var scope = factory.Services.CreateAsyncScope();
+        await using var scope = factory.Services.CreateCrossTenantScope();
         var db = scope.ServiceProvider.GetRequiredService<AftoryDbContext>();
 
         await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlRawAsync(sql));

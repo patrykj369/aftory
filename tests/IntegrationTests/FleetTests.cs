@@ -8,6 +8,7 @@ using System.Text;
 using System.Text.Json.Nodes;
 using Aftory.Domain.Identity;
 using Aftory.Infrastructure.Evidence;
+using Aftory.Infrastructure.Identity;
 using Aftory.Infrastructure.Persistence;
 using Aftory.Infrastructure.Platform;
 using Microsoft.EntityFrameworkCore;
@@ -399,7 +400,7 @@ public class FleetTests(PostgresApiFactory factory) : IClassFixture<PostgresApiF
         Assert.Equal(HttpStatusCode.NotFound, (await other.GetAsync(U($"/api/v1/fleet-reports/{report.Id}/export?format=json"))).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await other.PostAsJsonAsync(U("/api/v1/fleet-reports"), new { productId = lab.Product })).StatusCode);
 
-        await using var scope = factory.Services.CreateAsyncScope();
+        await using var scope = factory.Services.CreateCrossTenantScope();
         var db = scope.ServiceProvider.GetRequiredService<AftoryDbContext>();
         var actions = await db.AuditEvents.IgnoreQueryFilters().Where(a => a.TenantId == lab.Tenant && a.ObjectId == report.Id.ToString())
             .Select(a => a.Action).ToListAsync();
@@ -427,7 +428,7 @@ public class FleetTests(PostgresApiFactory factory) : IClassFixture<PostgresApiF
 
         // The worker was down: the run was due three days ago.
         var due = new DateTimeOffset(DateTimeOffset.UtcNow.Date.AddDays(-3).AddHours(6), TimeSpan.Zero);
-        await using (var scope = factory.Services.CreateAsyncScope())
+        await using (var scope = factory.Services.CreateCrossTenantScope())
         {
             await scope.ServiceProvider.GetRequiredService<AftoryDbContext>().Database
                 .ExecuteSqlInterpolatedAsync($"UPDATE aftory.fleet_report_schedules SET next_run_at = {due} WHERE id = {schedule.Id}");
@@ -468,7 +469,7 @@ public class FleetTests(PostgresApiFactory factory) : IClassFixture<PostgresApiF
     {
         var lab = await LabAsync();
         await Expect<SnapshotDto>(await lab.Admin.PostAsJsonAsync(U("/api/v1/fleet-reports"), new { }), HttpStatusCode.Created);
-        await using var scope = factory.Services.CreateAsyncScope();
+        await using var scope = factory.Services.CreateCrossTenantScope();
         var db = scope.ServiceProvider.GetRequiredService<AftoryDbContext>();
         await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlRawAsync(sql));
     }
@@ -482,7 +483,7 @@ public class FleetTests(PostgresApiFactory factory) : IClassFixture<PostgresApiF
         var lab = await LabAsync();
         await SendAsync(lab, "a1", "a1", "i-1", TimeSpan.FromMinutes(5));
         await DrainAsync();
-        await using var scope = factory.Services.CreateAsyncScope();
+        await using var scope = factory.Services.CreateCrossTenantScope();
         var db = scope.ServiceProvider.GetRequiredService<AftoryDbContext>();
         Assert.True(await db.FleetEvaluations.IgnoreQueryFilters().AnyAsync(e => e.TenantId == lab.Tenant));
         await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlRawAsync(sql));

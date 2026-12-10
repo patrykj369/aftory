@@ -6,6 +6,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
 using Aftory.Domain.Identity;
+using Aftory.Infrastructure.Identity;
 using Aftory.Infrastructure.Persistence;
 using Aftory.Infrastructure.Platform;
 using Microsoft.EntityFrameworkCore;
@@ -127,7 +128,7 @@ public class SbomImportTests(PostgresApiFactory factory) : IClassFixture<Postgre
         Assert.False(revisions[1].Current);
         Assert.Equal(3, (await ImportsAsync(client, release)).Length);
 
-        await using var scope = factory.Services.CreateAsyncScope();
+        await using var scope = factory.Services.CreateCrossTenantScope();
         var db = scope.ServiceProvider.GetRequiredService<AftoryDbContext>();
         Assert.Equal(3, await db.OutboxMessages.CountAsync(m => m.TenantId == tenant && m.Type == "sbom.revision_created"));
     }
@@ -147,7 +148,7 @@ public class SbomImportTests(PostgresApiFactory factory) : IClassFixture<Postgre
         Assert.Equal("succeeded", import.JobState);
         Assert.Contains(import.Errors, e => e.Path.StartsWith("components[0]", StringComparison.Ordinal));
         Assert.Empty(await RevisionsAsync(client, release));
-        await using var scope = factory.Services.CreateAsyncScope();
+        await using var scope = factory.Services.CreateCrossTenantScope();
         var db = scope.ServiceProvider.GetRequiredService<AftoryDbContext>();
         Assert.True(await db.AuditEvents.AnyAsync(e => e.TenantId == tenant && e.Action == "sbom.rejected"));
     }
@@ -216,7 +217,7 @@ public class SbomImportTests(PostgresApiFactory factory) : IClassFixture<Postgre
         var (_, client, release) = await ReleaseAsync();
         await client.PostAsync(U($"/api/v1/releases/{release}/sbom-imports"), Sbom(Fixture("sbom", "lab-app-b101.cdx.json")));
         await DrainAsync();
-        await using var scope = factory.Services.CreateAsyncScope();
+        await using var scope = factory.Services.CreateCrossTenantScope();
         var db = scope.ServiceProvider.GetRequiredService<AftoryDbContext>();
 
         var ex = await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlRawAsync(sql));

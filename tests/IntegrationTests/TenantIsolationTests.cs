@@ -102,7 +102,12 @@ public class TenantIsolationTests(PostgresApiFactory factory) : IClassFixture<Po
         var db = scope.ServiceProvider.GetRequiredService<AftoryDbContext>();
 
         Assert.Empty(await db.Memberships.ToListAsync());
-        Assert.NotEmpty(await db.Memberships.IgnoreQueryFilters().Where(m => m.UserId == alice).ToListAsync());
+        // Second barrier (PSCP-059): with the application filter switched off, row-level security still returns nothing.
+        Assert.Empty(await db.Memberships.IgnoreQueryFilters().Where(m => m.UserId == alice).ToListAsync());
+        using (scope.ServiceProvider.GetRequiredService<TenantScope>().CrossTenant())
+        {
+            Assert.NotEmpty(await db.Memberships.IgnoreQueryFilters().Where(m => m.UserId == alice).ToListAsync());
+        }
     }
 
     [Fact]

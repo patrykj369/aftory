@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
+using Aftory.Infrastructure.Identity;
 using Aftory.Infrastructure.Persistence;
 using Aftory.Infrastructure.Platform;
 using Microsoft.EntityFrameworkCore;
@@ -27,7 +28,8 @@ internal static class VerifyCommand
 
     public static async Task<int> RunAsync(IServiceProvider services, TextWriter output)
     {
-        await using var scope = services.CreateAsyncScope();
+        // Counts and document checks over every organisation: an operator command, numbers and hashes only.
+        await using var scope = services.GetRequiredService<IServiceScopeFactory>().CreateCrossTenantScope();
         var db = scope.ServiceProvider.GetRequiredService<AftoryDbContext>();
         var problems = new List<string>();
 
@@ -39,6 +41,7 @@ internal static class VerifyCommand
 
         await using var connection = new NpgsqlConnection(db.Database.GetConnectionString());
         await connection.OpenAsync();
+        await TenantSession.ApplyAsync(connection, null, null, crossTenant: true, CancellationToken.None);
         await using (var guards = new NpgsqlCommand("""
             SELECT count(*) FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace
              WHERE n.nspname = 'aftory' AND NOT t.tgisinternal

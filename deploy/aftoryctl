@@ -98,6 +98,17 @@ tls_key_owner() {
   fi
 }
 
+# Secrets a .env must have; generated where missing (install, and upgrade from a release that did not have them yet).
+# Hex keeps the passwords safe inside a connection string; the data-protection key is 32 bytes in Base64.
+ensure_secrets() {
+  local key
+  for key in POSTGRES_PASSWORD AFTORY_DB_API_PASSWORD AFTORY_DB_WORKER_PASSWORD; do
+    [ -n "$(env_get "$key")" ] || { say "generate $key"; env_set "$key" "$(openssl rand -hex 24)"; }
+  done
+  [ -n "$(env_get AFTORY_DATA_PROTECTION_KEY)" ] ||
+    { say "generate AFTORY_DATA_PROTECTION_KEY (back up .env: database backups do not contain it)"; env_set AFTORY_DATA_PROTECTION_KEY "$(openssl rand -base64 32)"; }
+}
+
 cmd_install() {
   require_tools
   [ -f "$here/VERSION" ] || die "Run install from an unpacked release bundle (VERSION is missing)."
@@ -107,9 +118,9 @@ cmd_install() {
     say "write .env (mode 600) with generated secrets"
     umask 077
     cp "$here/.env.example" "$env_file"
-    env_set POSTGRES_PASSWORD "$(openssl rand -hex 24)"
     env_set AFTORY_VERSION "$version"
   fi
+  ensure_secrets
   [ -n "$(env_get AFTORY_OIDC_AUTHORITY)" ] && [ -n "$(env_get AFTORY_OIDC_CLIENT_SECRET)" ] ||
     die "Set AFTORY_OIDC_AUTHORITY, AFTORY_OIDC_CLIENT_ID and AFTORY_OIDC_CLIENT_SECRET in $env_file (docs/49 §2), then run install again."
   if [ "$(env_get AFTORY_WEB_MODE)" != http ]; then
@@ -152,6 +163,9 @@ cmd_upgrade() {
   from="$(env_get AFTORY_VERSION)"
   to="$(cat "$bundle/VERSION")"
   [ "$from" != "$to" ] || die "Aftory $to is already installed."
+  require_tools
+  # A .env from an older release may lack secrets the new one needs (PSCP-059); the old version ignores them.
+  ensure_secrets
   load_images "$bundle"
 
   say "backup before the upgrade (Aftory $from)"
