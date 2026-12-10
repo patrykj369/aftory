@@ -20,11 +20,11 @@ internal static class IdentityFixture
     }
 
     /// <summary>Creates a tenant whose first administrator is <paramref name="admin"/>.</summary>
-    public static async Task<Guid> TenantAsync(this PostgresApiFactory factory, Guid admin)
+    public static async Task<Guid> TenantAsync(this PostgresApiFactory factory, Guid admin, string? slug = null)
     {
         await using var scope = factory.Services.CreateAsyncScope();
         var identity = scope.ServiceProvider.GetRequiredService<IdentityService>();
-        var created = await identity.CreateTenantAsync($"t-{Guid.NewGuid():N}"[..20], "Test organisation", CancellationToken.None);
+        var created = await identity.CreateTenantAsync(slug ?? $"t-{Guid.NewGuid():N}"[..20], "Test organisation", CancellationToken.None);
         Assert.True(created.Ok);
         var accepted = await identity.AcceptInvitationAsync(admin, created.Value!.Token, CancellationToken.None);
         Assert.True(accepted.Ok);

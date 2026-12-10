@@ -69,6 +69,9 @@ Role bazy (PSCP-059, docs/17 §2a): `POSTGRES_USER` jest właścicielem schematu
 | `aftoryctl backup` | Kopia do `AFTORY_BACKUP_DIR` (domyślnie `./backups`), szyfrowana gpg przy `AFTORY_BACKUP_GPG_RECIPIENT`. Harmonogram: cron albo timer systemd, np. `15 2 * * * cd /opt/aftory && ./aftoryctl backup`. Kopie przenosić poza maszynę. |
 | `aftoryctl restore <kopia> --yes` | Zastępuje dane kopią i porównuje liczby z zapisanymi przy kopii. |
 | `aftoryctl verify`, `aftoryctl operations` | Spójność i alarmy (docs/48). |
+| `aftoryctl smoke` | Smoke test instalacji: zdrowie, gotowość przez nginx, 401 bez logowania, HSTS i ważność certyfikatu, verify, alarmy, wiek ostatniej kopii (docs/50 §3). |
+| `aftoryctl demo prepare <katalog>`, `aftoryctl demo send` | Syntetyczny zestaw demo do próby onboardingu (docs/50 §4). |
+| `aftoryctl purge-tenant <slug>` | Koniec pilota: kopia, potem usunięcie organizacji z całą historią i dokumentami (docs/50 §6). |
 | `aftoryctl logs [usługa]`, `up`, `down` | Logi (JSON, rotacja 5 × 20 MB na usługę), start i zatrzymanie. Dane zostają w wolumenach `db-data` i `raw-data`. |
 
 Zdrowie: `api` (gotowość bazy), `worker` (pętla główna dotknęła pliku w ostatnich 5 minutach, `Worker:AliveSeconds`), `web` (przez nginx do API), `db` (`pg_isready`). Docker restartuje usługę po awarii (`restart: unless-stopped`). Kontenery aplikacji mają system plików tylko do odczytu, bez uprawnień (`cap_drop: ALL`, `no-new-privileges`), port bazy nie jest publikowany.
@@ -94,11 +97,11 @@ scripts/host-test.sh                # T-HOST-01 na dwóch paczkach z bieżącego
 
 Obrazy mają etykiety OCI z wersją i commitem. Za proxy z inspekcją TLS: `AFTORY_BUILD_CA_FILE=<CA w PEM>`; certyfikat jest używany tylko przy pobieraniu pakietów i nie trafia do obrazów. **Publikacja nie jest automatyczna** (ADR-013, AGENTS.md): dołączenie paczki do GitHub Releases albo wypchnięcie obrazów do rejestru to osobny ręczny krok opiekuna, po zgodzie właściciela. Obraz `aftory/*` z rejestru wymaga tylko zmiany `AFTORY_IMAGE_PREFIX`.
 
-## 8. T-HOST-01: przebieg 2026-12-10 (PSCP-059)
+## 8. T-HOST-01: przebieg 2026-12-10 (PSCP-059, PSCP-052)
 
 `scripts/host-test.sh` buduje dwie paczki z bieżącego drzewa (`0.0.1-hosttest.1` i `.2`) i trzecią, której migracja kończy się błędem, usuwa obrazy z Dockera, żeby pochodziły z paczek, i przechodzi przez instalację jak operator, w osobnym projekcie Compose na portach 127.0.0.1:18080/18443. Wynik: `artifacts/host-test/results.md`.
 
-Maszyna: 4 rdzenie, 16 GB, Ubuntu 24.04, Docker 29.9, Compose 5.7. Paczka 241 MB. Cały przebieg 441 s (bez budowania, równolegle z bramką `check.sh`; 2026-12-09 przed PSCP-059: 366 s). Wynik: **22/22 PASS**.
+Maszyna: 4 rdzenie, 16 GB, Ubuntu 24.04, Docker 29.9, Compose 5.7. Paczka 241 MB. Cały przebieg 441 s (bez budowania, równolegle z bramką `check.sh`; 2026-12-09 przed PSCP-059: 366 s). Wynik: **22/22 PASS**. Ponownie z PSCP-052 (commit 37b56c9, dwa nowe kroki: smoke test i usunięcie organizacji): **24/24 PASS**.
 
 | Krok | Oczekiwane | Wynik |
 |---|---|---|
@@ -117,6 +120,8 @@ Maszyna: 4 rdzenie, 16 GB, Ubuntu 24.04, Docker 29.9, Compose 5.7. Paczka 241 MB
 | `status` | wszystko zdrowe, alarmy `ok` | PASS |
 | Kopia | dump, dokumenty, manifest, katalog 700 | PASS, 5 s |
 | Odtworzenie | organizacja dodana po kopii znika, liczby zgodne; `migrate` przywraca granty ról | PASS, 28 s |
+| `aftoryctl smoke` (PSCP-052) | wszystkie punkty zaliczone poza certyfikatem testowym ważnym 2 dni (smoke wymaga 14) | PASS: kod 1, jedyny niezaliczony punkt to certyfikat |
+| `aftoryctl purge-tenant` (PSCP-052) | bez ponownie wpisanego slugu odmowa; potem kopia, organizacja usunięta, jeden wiersz audytu platformy | PASS |
 | Aktualizacja `.1` → `.2` | `.env` bez haseł ról (jak ze starszej wersji): `aftoryctl` je generuje, `migrate` ustawia rolom; kopia, nowe obrazy, zdrowie, `verify`, dane zostają | PASS, 45 s |
 | Aktualizacja na wersję z błędną migracją | odmowa i samoczynny powrót do `.2` z danymi sprzed próby | PASS, 54 s |
 | Awaria workera (SIGKILL) | Docker restartuje, zdrowy | PASS |

@@ -1,24 +1,24 @@
 {
   "schemaVersion": 1,
-  "reportId": "01a2570c-bb26-72b1-bd82-28dc315e5a6c",
-  "generatedAt": "2026-12-08T19:06:21.8627915+00:00",
-  "generatedBy": "01a2570b-10c6-7d73-8c9c-b9ad20be2c8e",
+  "reportId": "01a25f71-abec-7365-bdba-fc53665b8692",
+  "generatedAt": "2026-12-10T10:13:34.8288112+00:00",
+  "generatedBy": "01a25f6f-ef2e-71e2-a66f-e8826209d0cb",
   "trigger": "manual",
   "schedule": null,
   "scope": {
     "product": {
-      "id": "01a2570b-1741-7a32-802b-5d78416cc2cf",
+      "id": "01a25f6f-f72f-7aa8-a335-7dad9b0f12da",
       "name": "Lab App"
     },
     "customer": null
   },
   "basis": {
-    "evaluatedAt": "2026-12-08T19:06:21.9800272+00:00",
+    "evaluatedAt": "2026-12-10T10:13:34.9159207+00:00",
     "algorithm": "fleet-v1",
     "evidencePolicyRevision": 1,
     "lifecyclePolicies": [
       {
-        "productId": "01a2570b-1741-7a32-802b-5d78416cc2cf",
+        "productId": "01a25f6f-f72f-7aa8-a335-7dad9b0f12da",
         "product": "Lab App",
         "revision": null
       }
@@ -100,7 +100,7 @@
   "backlog": [],
   "gaps": [
     {
-      "installationId": "01a2570b-1a9a-760b-a24f-a2ed378c481b",
+      "installationId": "01a25f6f-fb66-726d-ac45-cf4ecd318ce4",
       "externalId": "lab-cust-d-prod",
       "customer": "Customer D",
       "product": "Lab App",
@@ -124,7 +124,7 @@
   ],
   "installations": [
     {
-      "installationId": "01a2570b-1a78-7208-af46-89db2bc1b42b",
+      "installationId": "01a25f6f-fb42-7d31-9919-9bf1eca08fbe",
       "externalId": "lab-cust-a-prod",
       "customer": "Customer A",
       "product": "Lab App",
@@ -139,14 +139,14 @@
       ],
       "nodesInScope": 1,
       "nodesFresh": 1,
-      "validUntil": "2026-12-09T19:06:21.247961+00:00",
+      "validUntil": "2026-12-11T10:13:33.527712+00:00",
       "updateDeadline": null,
       "supportUntil": null,
       "recommendedRelease": null,
       "lifecyclePolicyRevision": null
     },
     {
-      "installationId": "01a2570b-1a9a-70d0-86ed-0aa94192cf06",
+      "installationId": "01a25f6f-fb66-7e27-b1f1-11c11b006406",
       "externalId": "lab-cust-b-prod",
       "customer": "Customer B",
       "product": "Lab App",
@@ -161,14 +161,14 @@
       ],
       "nodesInScope": 2,
       "nodesFresh": 2,
-      "validUntil": "2026-12-09T19:06:12.908577+00:00",
+      "validUntil": "2026-12-11T10:13:25.664828+00:00",
       "updateDeadline": null,
       "supportUntil": null,
       "recommendedRelease": null,
       "lifecyclePolicyRevision": null
     },
     {
-      "installationId": "01a2570b-1a9a-79f9-ae14-636283a092ba",
+      "installationId": "01a25f6f-fb66-7a75-b509-5009a82210e4",
       "externalId": "lab-cust-c-test",
       "customer": "Customer C",
       "product": "Lab App",
@@ -183,14 +183,14 @@
       ],
       "nodesInScope": 1,
       "nodesFresh": 1,
-      "validUntil": "2026-12-09T19:06:00.235106+00:00",
+      "validUntil": "2026-12-11T10:13:12.121544+00:00",
       "updateDeadline": null,
       "supportUntil": null,
       "recommendedRelease": null,
       "lifecyclePolicyRevision": null
     },
     {
-      "installationId": "01a2570b-1a9a-760b-a24f-a2ed378c481b",
+      "installationId": "01a25f6f-fb66-726d-ac45-cf4ecd318ce4",
       "externalId": "lab-cust-d-prod",
       "customer": "Customer D",
       "product": "Lab App",

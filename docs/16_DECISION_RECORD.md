@@ -55,6 +55,8 @@ Nazwa Aftory (ADR-015), znak Aftermark, kanoniczna paleta i Afi Peak (ADR-017) s
 | Bramki | G1–G5 z docs/08 bez zmian; G3 (poprawność i bezpieczeństwo) przed jakimkolwiek pilotem z danymi firmy | Przyjęte |
 | Dane | Wyłącznie syntetyczne lub laboratoryjne do PSCP-052; żadnych danych pracodawcy ani klientów bez zgód (R-11) | Przyjęte |
 | Uprawnienie komercyjne pilota | Ręczna weryfikacja: płatna umowa albo pisemna zgoda/Community przed pilotem biznesowym (docs/14) | Przyjęte |
+| Procedura pilota (PSCP-052) | Bramka G3, smoke test, zestaw demo, zgody i ewidencja uprawnień poza repozytorium: [docs/50](50_PILOT.md). Wariant A (instalacja u firmy) domyślny, wariant B (środowisko właściciela) tylko na danych syntetycznych | Do akceptacji w PR |
+| Usunięcie danych po pilocie (PSCP-052) | `aftoryctl purge-tenant` usuwa całą organizację z historią dowodów i audytem (wymóg docs/02 §5); jedyny poza kompakcją sposób kasowania historii, tylko rolą właściciela bazy, nigdy pojedyncze zapisy; zostaje wiersz audytu platformy z liczbami | Do akceptacji w PR |
 
 ## 5. Przypisanie otwartych kwestii (docs/09 §3)
 

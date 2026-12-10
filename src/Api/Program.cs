@@ -58,6 +58,16 @@ if (args.Length > 0 && args[0] == "create-tenant")
     return await CreateTenantCommand.RunAsync(app.Services, args, Console.Out);
 }
 
+if (args.Length > 0 && args[0] == "purge-tenant")
+{
+    return await PurgeTenantCommand.RunAsync(app.Services, args, Console.Out);
+}
+
+if (args.Length > 0 && args[0] == "purge-tenant-files")
+{
+    return await PurgeTenantCommand.RunFilesAsync(app.Services, args, Console.Out);
+}
+
 // Behind the bundled nginx (Compose) the scheme and client address come from the proxy, so the
 // OIDC redirect URI is built with the public origin. Only enabled where a proxy is guaranteed.
 if (app.Configuration.GetValue<bool>("Aftory:TrustForwardedHeaders"))

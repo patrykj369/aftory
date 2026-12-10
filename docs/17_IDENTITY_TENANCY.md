@@ -45,6 +45,7 @@ Jak Aftory wie, kim jest użytkownik, do której organizacji należy i co wolno 
 | `OutboxDispatcher` (przejęcie zdarzenia) | Jak wyżej; handlery biegną w zakresie tenanta zdarzenia |
 | Przeglądy w tle: kampanie, flota, retencja, harmonogram raportów, synchronizacja Dependency-Track | Tylko lista organizacji albo terminów; praca dalej po jednej organizacji w jej zakresie |
 | `OperationsMonitor`, `Aftory.Api verify` | Liczby dla całej instancji i sumy SHA-256 dokumentów; żadne wiersze nie wychodzą |
+| `Aftory.Api purge-tenant` (`TenantPurge`, PSCP-052) | Koniec pilota: usuwa jedną organizację. Działa połączeniem właściciela bazy z kontenera migrate (właściciel i tak omija RLS), nie przez `TenantScope`; API i worker nie mają tej ścieżki ([docs/50](50_PILOT.md) §6) |
 
 - **Strażnicy w Production.** Readiness (`/health/ready`, sprawdzenie `database_role`) jest niezdrowe, gdy API łączy się rolą, która omija RLS (superuser, `BYPASSRLS`, właściciel tabel); poza Production to tylko ostrzeżenie. Worker w Production w takiej sytuacji nie wykonuje pracy i przestaje odświeżać sondę kontenera. API i worker nie startują w Production bez `DataProtection:KeyEncryptionKey`.
 

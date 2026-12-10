@@ -11,6 +11,9 @@
 #   aftoryctl upgrade <new-bundle-dir>      backup, new images and files, migrate, start, verify; rolls back on failure
 #   aftoryctl rollback                restore the files, version and data from before the last upgrade
 #   aftoryctl verify | operations     consistency check / alarms, as in docs/48
+#   aftoryctl smoke                   pilot smoke test: health, sign-in required, TLS, verify, alarms, last backup (docs/50 §3)
+#   aftoryctl demo prepare <dir> | demo send   synthetic demo kit for onboarding rehearsal (docs/50 §4)
+#   aftoryctl purge-tenant <slug>     end of a pilot: remove the organisation and ALL its data and documents (docs/50 §6)
 #   aftoryctl up | down | logs [service]
 #
 # Needs Docker Engine with the Compose plugin (v2.24 or newer), bash, openssl and tar. No vendor service is contacted.
@@ -144,6 +147,50 @@ cmd_status() {
   "${compose[@]}" exec -T api dotnet Aftory.Api.dll operations
 }
 
+# Pilot smoke test (PSCP-052, docs/50 §3): what must hold before and after every pilot session. Exit code = failed checks.
+cmd_smoke() {
+  local failed=0 base code mode tls backup newest
+  check() { if [ "$2" = 1 ]; then printf '  ok    %s\n' "$1"; else printf '  FAIL  %s\n' "$1"; failed=$(( failed + 1 )); fi; }
+  mode="$(env_get AFTORY_WEB_MODE)"
+  if [ "$mode" = http ]; then base="http://127.0.0.1:$(env_get AFTORY_HTTP_PORT)"; else base="https://127.0.0.1:$(env_get AFTORY_HTTPS_PORT)"; fi
+  say "smoke test of Aftory $(env_get AFTORY_VERSION) at $base"
+  check "api, worker and web healthy" "$(wait_healthy >/dev/null 2>&1 && echo 1 || echo 0)"
+  code="$(curl -sk -o /dev/null -w '%{http_code}' "$base/health/ready" || true)"
+  check "ready through the web container (HTTP $code)" "$([ "$code" = 200 ] && echo 1 || echo 0)"
+  code="$(curl -sk -o /dev/null -w '%{http_code}' "$base/api/v1/me" || true)"
+  check "API refuses a request without sign-in (HTTP $code)" "$([ "$code" = 401 ] && echo 1 || echo 0)"
+  if [ "$mode" != http ]; then
+    check "HSTS on the page" "$(curl -skI "$base/" | grep -qi '^strict-transport-security' && echo 1 || echo 0)"
+    tls="$(env_get AFTORY_TLS_DIR)"; tls="${tls:-./tls}"
+    check "certificate valid for 14 more days" "$(openssl x509 -checkend 1209600 -noout -in "$tls/tls.crt" >/dev/null 2>&1 && echo 1 || echo 0)"
+  fi
+  check "verify: schema, history guards and documents consistent" \
+    "$("${compose[@]}" exec -T api dotnet Aftory.Api.dll verify 2>/dev/null | grep -q '^consistent' && echo 1 || echo 0)"
+  check "operations alarms ok" "$("${compose[@]}" exec -T api dotnet Aftory.Api.dll operations >/dev/null 2>&1 && echo 1 || echo 0)"
+  backup="$(backup_dir)"
+  newest="$(ls -dt "$backup"/aftory-* 2>/dev/null | head -1 || true)"
+  check "a backup younger than 26 hours${newest:+ ($(basename "$newest"))}" \
+    "$([ -n "$newest" ] && [ $(( $(date +%s) - $(stat -c %Y "$newest") )) -lt 93600 ] && echo 1 || echo 0)"
+  [ "$failed" = 0 ] && say "smoke test passed" || say "$failed checks failed"
+  return "$failed"
+}
+
+# End of a pilot (docs/50 §6): the database part runs as the owner in the migrate container, the documents in the API.
+cmd_purge_tenant() {
+  local slug="${1:?Usage: aftoryctl purge-tenant <slug>}" answer out id
+  echo "This removes the organisation '$slug' and ALL its data: history, evidence, audit and stored documents."
+  echo "Backups taken before stay as they are (docs/50 §6). It cannot be undone except by restoring a backup."
+  read -rp "Type the slug again to confirm: " answer
+  [ "$answer" = "$slug" ] || die "Not confirmed; nothing removed."
+  say "backup first"
+  cmd_backup
+  out="$("${compose[@]}" run --rm -T migrate purge-tenant "$slug" --confirm "$slug")" || { printf '%s\n' "$out" >&2; die "purge failed; nothing removed."; }
+  printf '%s\n' "$out" | grep -v '^tenant-id='
+  id="$(printf '%s\n' "$out" | sed -n 's/^tenant-id=//p')"
+  "${compose[@]}" exec -T api dotnet Aftory.Api.dll purge-tenant-files "$id"
+  say "organisation '$slug' removed"
+}
+
 cmd_backup() {
   backup_env
   "$here/backup.sh" "$(backup_dir)"
@@ -182,6 +229,7 @@ cmd_upgrade() {
   say "install the files of Aftory $to"
   cp -a "$bundle/compose.yaml" "$bundle/backup.sh" "$bundle/restore.sh" "$bundle/VERSION" "$bundle/.env.example" "$here/"
   rm -rf "$here/nginx" && cp -a "$bundle/nginx" "$here/nginx"
+  if [ -d "$bundle/demo" ]; then rm -rf "$here/demo" && cp -a "$bundle/demo" "$here/demo"; fi
   env_set AFTORY_VERSION "$to"
 
   say "migrate and start Aftory $to"
@@ -232,6 +280,9 @@ case "${1:-}" in
   rollback) shift; cmd_rollback "$@" ;;
   verify) "${compose[@]}" exec -T api dotnet Aftory.Api.dll verify ;;
   operations) "${compose[@]}" exec -T api dotnet Aftory.Api.dll operations ;;
+  smoke) cmd_smoke ;;
+  demo) shift; "$here/demo/demo.sh" "$@" ;;
+  purge-tenant) shift; cmd_purge_tenant "$@" ;;
   create-tenant) shift; "${compose[@]}" exec -T api dotnet Aftory.Api.dll create-tenant "$@" ;;
   load) shift; load_images "${1:?Usage: aftoryctl load <bundle directory>}" ;;
   *) sed -n '4,16p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;

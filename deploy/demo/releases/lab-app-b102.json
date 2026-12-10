@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "releaseExternalId": "lab-app-b102",
+  "versionLabel": "1.4.1",
+  "identity": "every listed assembly loaded with the listed MVID",
+  "artifacts": [
+    {
+      "name": "LabApp.dll",
+      "mvid": "360d80c0-ec02-4a9f-82e5-25e5f3bbf8fa",
+      "algorithm": "sha256",
+      "digest": "df7bc7cb719baa398b59aabdf435dc41301bd19eb7c5570a3ae38be56bb60368"
+    },
+    {
+      "name": "Newtonsoft.Json.dll",
+      "mvid": "00b3a5ef-dbc3-4c2f-9c39-8fe4911d40e8",
+      "algorithm": "sha256",
+      "digest": "a28c251dfe36d881e9e2462e171441b8b0ec156fe3f452602c9149b1b9efe05b"
+    }
+  ]
+}
