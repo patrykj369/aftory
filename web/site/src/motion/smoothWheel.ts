@@ -21,7 +21,7 @@ export function registerSnaps(el: HTMLElement, stops: number[]): () => void {
   snaps.push(s);
   return () => { const i = snaps.indexOf(s); if (i >= 0) snaps.splice(i, 1); };
 }
-const PLAY_MIN = 0.9, PLAY_MAX = 1.8; // seconds a chapter takes to play, by its length
+const PLAY_MIN = 1.8, PLAY_MAX = 3.4; // seconds a chapter takes to play, by its length
 const HOLD = 260; // ms of wheel input ignored after a chapter lands
 
 const EASE = 9; // higher = quicker settle; ~9 settles a wheel step in ~0.35 s
@@ -97,7 +97,7 @@ export function smoothWheel(): () => void {
     const chapter = nextStop(target, d);
     if (chapter !== null) {
       const dist = Math.abs(chapter - window.scrollY);
-      play = { from: window.scrollY, to: chapter, t0: now, dur: Math.min(PLAY_MAX, Math.max(PLAY_MIN, dist / 1400)) };
+      play = { from: window.scrollY, to: chapter, t0: now, dur: Math.min(PLAY_MAX, Math.max(PLAY_MIN, dist / 380)) };
       target = current = window.scrollY;
       if (!raf) raf = requestAnimationFrame(frame);
       return;
