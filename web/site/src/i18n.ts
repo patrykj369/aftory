@@ -5,7 +5,7 @@ export type Lang = 'en' | 'pl';
 
 const en = {
   meta: {
-    title: 'Aftory | Which customers have the fix',
+    title: 'Aftory | Fix shipped. Now prove it.',
     description:
       'Aftory is a self-hosted tool for companies whose software is installed at their customers. It shows which installations already run a security fix and which ones nobody can confirm yet.',
   },
@@ -29,7 +29,7 @@ const en = {
     hintClose: 'Dismiss',
   },
   hero: {
-    title: ['The fix shipped.', 'Did it reach', 'your customers?'],
+    title: ['Fix shipped.', 'Now prove\u00a0it.'],
     primary: 'Download',
     secondary: 'See how it works',
     selfHosted: 'You install it yourself. The data stays on your server.',
@@ -315,7 +315,7 @@ export type Copy = typeof en;
 
 const pl: Copy = {
   meta: {
-    title: 'Aftory | Którzy klienci mają już poprawkę',
+    title: 'Aftory | Poprawka wydana. Teraz to udowodnij.',
     description:
       'Aftory to narzędzie instalowane u siebie, dla firm, których oprogramowanie działa u klientów. Pokazuje, które instalacje mają już poprawkę bezpieczeństwa, a których nikt jeszcze nie potwierdził.',
   },
@@ -339,7 +339,7 @@ const pl: Copy = {
     hintClose: 'Zamknij podpowiedź',
   },
   hero: {
-    title: ['Poprawka wyszła.', 'Czy dotarła', 'do klientów?'],
+    title: ['Poprawka wydana.', 'Teraz to', 'udowodnij.'],
     primary: 'Pobierz',
     secondary: 'Zobacz, jak to działa',
     selfHosted: 'Instalujesz u siebie. Dane zostają na Twoim serwerze.',
