@@ -1366,3 +1366,7 @@ input[type='range']::-moz-range-thumb { width: 18px; height: 18px; border-radius
 }
 /* the install commands scroll sideways inside their box on narrow phones */
 @media (max-width: 520px) { .term__body { font-size: 13px; padding: 16px 14px 18px; } }
+
+/* contact Afi: the tricks move this wrapper (transform only), hover keeps moving .cafi__afi inside it */
+.cafi__jump { position: absolute; inset: 0; transform-origin: 50% 88%; will-change: transform; }
+.cafi__btn::before { transform-origin: 50% 50%; }
