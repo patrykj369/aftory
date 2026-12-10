@@ -210,7 +210,7 @@ const en = {
       ['Does Aftory make us CRA compliant?', 'No. It helps you organise evidence about fixes in the field, but it is not a certification and gives no legal guarantee of compliance.'],
       ['Where does Aftory run?', 'On your own server: Linux with Docker. You download a package and install it yourself, so data about releases, customers and evidence stays with you.'],
       ['Is it open source?', 'No. The source is available under the PolyForm Noncommercial License 1.0.0. Commercial use outside that license needs a separate paid license.'],
-      ['Who makes Aftory?', 'Patryk, a software developer from Poland. Aftory is developed continuously and in the open: the code and every change are on GitHub, and questions go straight to the person who writes it.'],
+      ['Who makes Aftory?', 'Patryk Jabłoński, a systems and DevOps engineer from Poland with more than 7 years in IT. In his day job he runs business‑critical production environments on Microsoft Azure: infrastructure as code with Terraform, CI/CD pipelines, Windows and Linux servers, monitoring, security and incident response. Before that he spent years deploying and maintaining software at customers’ sites, together with their servers, networks and databases: the very work Aftory grew out of. He holds a CCNA, an engineering degree in computer science and an MBA, lectures at a university on operating systems, network infrastructure and automation, and is a doctoral candidate in management and quality. Aftory is developed in the open: the code and every change are on GitHub, and questions go straight to him.'],
     ] as [string, string][],
   },
   license: {
@@ -540,7 +540,7 @@ const pl: Copy = {
       ['Czy Aftory zapewnia zgodność z CRA?', 'Nie. Pomaga uporządkować dowody wdrożenia poprawek u klientów, ale nie jest certyfikacją i nie daje prawnej gwarancji zgodności.'],
       ['Gdzie działa Aftory?', 'Na Twoim serwerze: Linux z Dockerem. Pobierasz paczkę i instalujesz ją sam, więc dane o wydaniach, klientach i dowodach zostają u Ciebie.'],
       ['Czy to open source?', 'Nie. Kod jest dostępny na licencji PolyForm Noncommercial 1.0.0. Użytek komercyjny poza tą licencją wymaga odrębnej, odpłatnej licencji.'],
-      ['Kto tworzy Aftory?', 'Patryk, programista z Polski. Aftory jest rozwijane na bieżąco i jawnie: kod i każda zmiana są na GitHubie, a pytania trafiają prosto do osoby, która go pisze.'],
+      ['Kto tworzy Aftory?', 'Patryk Jabłoński, inżynier systemowy i DevOps z Polski, od ponad 7 lat w IT. Na co dzień odpowiada za krytyczne biznesowo środowiska produkcyjne w Microsoft Azure: infrastrukturę jako kod w Terraformie, potoki CI/CD, serwery Windows i Linux, monitoring, bezpieczeństwo i obsługę incydentów. Wcześniej przez lata wdrażał i utrzymywał oprogramowanie u klientów, razem z ich serwerami, sieciami i bazami danych, czyli dokładnie tę pracę, z której wyrosło Aftory. Ma certyfikat CCNA, dyplom inżyniera informatyki i MBA, jest wykładowcą akademickim (systemy operacyjne, infrastruktura sieciowa, automatyzacja) i doktorantem w dziedzinie zarządzania i jakości. Aftory rozwija jawnie: kod i każda zmiana są na GitHubie, a pytania trafiają prosto do niego.'],
     ],
   },
   license: {
