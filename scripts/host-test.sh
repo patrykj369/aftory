@@ -145,6 +145,20 @@ after=$(tenants)
 check "3 restore" "data as at the backup (the later organisation is gone), counts match" "$(( $(date +%s) - t0 )) s, tenants $before -> $after, $(grep -c 'Counts match' "$work/restore.log") match" \
   "$([ "$ok" = 1 ] && [ "$before" = 2 ] && [ "$after" = 1 ] && echo 1 || echo 0)"
 
+# PSCP-052 (docs/50 §3, §6): the pilot smoke test, and the end-of-pilot purge on the production stack.
+"$ctl" smoke > "$work/smoke.log" 2>&1 && st=0 || st=$?
+fails=$(grep -c '^  FAIL' "$work/smoke.log" || true)
+check "3 smoke" "every check passes except the 2-day test certificate (expires within 14 days)" "exit $st, $fails failed: $(grep '^  FAIL' "$work/smoke.log" | sed 's/^  FAIL  //' | tr '\n' ';')" \
+  "$([ "$st" = 1 ] && [ "$fails" = 1 ] && grep -q '^  FAIL  certificate' "$work/smoke.log" && echo 1 || echo 0)"
+"$ctl" create-tenant omega "Omega Pilot" >/dev/null
+printf 'wrong\n' | "$ctl" purge-tenant omega > "$work/purge-refused.log" 2>&1 && refused=0 || refused=1
+printf 'omega\n' | "$ctl" purge-tenant omega > "$work/purge.log" 2>&1 && ok=1 || ok=0
+purged=$(sql "SELECT count(*) FROM aftory.audit_events WHERE tenant_id IS NULL AND action = 'tenant.purged'")
+left=$(sql "SELECT count(*) FROM aftory.tenants WHERE slug = 'omega'")
+check "3 purge-tenant" "refused without the slug typed again; then backup, organisation removed, one platform audit row" \
+  "refused $refused, exit $([ "$ok" = 1 ] && echo 0 || echo 'non-zero'), omega rows $left, audit $purged, tenants $(tenants), $(grep -c 'Purged tenant' "$work/purge.log") purged" \
+  "$([ "$refused" = 1 ] && [ "$ok" = 1 ] && [ "$left" = 0 ] && [ "$purged" = 1 ] && [ "$(tenants)" = 1 ] && echo 1 || echo 0)"
+
 # ---- 4. upgrade -------------------------------------------------------------------------------------------------------------
 tar -C "$work" -xzf "$root/dist/aftory-$v2.tar.gz"
 # An older .env without the runtime role passwords: upgrade generates them and migrate gives the roles the new ones.
