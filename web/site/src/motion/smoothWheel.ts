@@ -50,7 +50,7 @@ export function smoothWheel(): () => void {
     last = now;
     if (play) {
       const k = Math.min(1, (now - play.t0) / 1000 / play.dur);
-      const e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2; // ease in-out
+      const e = (1 - Math.cos(Math.PI * k)) / 2; // sine in-out: no long standstill at either end
       current = target = play.from + (play.to - play.from) * e;
       if (k >= 1) { current = target = play.to; play = null; until = now + HOLD; }
     } else current += (target - current) * (1 - Math.exp(-EASE * dt));

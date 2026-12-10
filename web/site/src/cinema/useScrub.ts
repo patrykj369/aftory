@@ -76,6 +76,18 @@ export interface ScrubOpts {
   onFrame?: (o: FrameInfo) => void;
 }
 
+// numbers (also inside arrays and objects) between two frames' anchors
+const mix = (a: unknown, b: unknown, t: number): unknown => {
+  if (typeof a === 'number' && typeof b === 'number') return a + (b - a) * t;
+  if (Array.isArray(a) && Array.isArray(b) && a.length === b.length) return a.map((v, k) => mix(v, b[k], t));
+  if (a && b && typeof a === 'object' && typeof b === 'object' && !Array.isArray(a)) {
+    const o: Record<string, unknown> = {};
+    for (const k of Object.keys(a)) o[k] = k in (b as object) ? mix((a as Anchors)[k], (b as Anchors)[k], t) : (a as Anchors)[k];
+    return o;
+  }
+  return a;
+};
+
 const BUDGET = 96 * 1024 * 1024; // decoded bytes per scene
 const AHEAD = 14;                 // decoded frames ahead in the scroll direction
 const BEHIND = 4;                 // and behind it
@@ -96,7 +108,7 @@ export function useScrub(o: ScrubOpts) {
     let sw = 1, sh = 1, moved = true;
     let cur: Live | null = null;      // track being displayed
     let next: Live | null = null;     // track being prepared after a resize
-    let shown = -1, want = 0, wantP = 0, ready = false, dir = 1;
+    let shown = -1, shownT = 0, want = 0, wantF = 0, wantP = 0, ready = false, dir = 1;
     let crop: Crop = { x: 0, y: 0, w: 1, h: 1 };
 
     const val = (v: Fit | undefined, fw: number, fh: number, d = 0.5, p = wantP) => (typeof v === 'function' ? v(sw, sh, fw, fh, p) : v ?? d);
@@ -204,12 +216,18 @@ export function useScrub(o: ScrubOpts) {
     const paint = (force = false) => {
       const L = cur;
       if (!L || !ctx) return;
-      const j = nearest(L, want);
+      // between two decoded frames the next one is blended in by the fraction of
+      // the way to it, so a slow or eased scroll glides instead of stepping 1 frame
+      // per ~27 px; otherwise the nearest decoded frame is drawn
+      const b = Math.floor(wantF), t0 = wantF - b;
+      const blend = t0 > 0.02 && t0 < 0.98 && b + 1 < o.n && !!L.bmps[b] && !!L.bmps[b + 1];
+      const j = blend ? b : nearest(L, want);
       if (j < 0) return;
+      const t = blend ? Math.round(t0 * 32) / 32 : 0;
       const c = cropFor(L.v);
       const w = Math.round(c.w), h = Math.round(c.h);
       const resized = cv.width !== w || cv.height !== h || c.x !== crop.x || c.y !== crop.y;
-      if (j === shown && !force && !resized && !moved) return;
+      if (j === shown && t === shownT && !force && !resized && !moved) return;
       crop = c;
       if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
       if (c.y < 0 || c.x < 0) {
@@ -218,6 +236,11 @@ export function useScrub(o: ScrubOpts) {
         ctx.clearRect(0, 0, w, h);
         const dy0 = (y0 - c.y) * k, dy1 = (y1 - c.y) * k, fade = (dy1 - dy0) * 0.12;
         ctx.drawImage(L.bmps[j]!, x0, y0, x1 - x0, y1 - y0, (x0 - c.x) * k, dy0, (x1 - x0) * k, dy1 - dy0);
+        if (t) {
+          ctx.globalAlpha = t;
+          ctx.drawImage(L.bmps[j + 1]!, x0, y0, x1 - x0, y1 - y0, (x0 - c.x) * k, dy0, (x1 - x0) * k, dy1 - dy0);
+          ctx.globalAlpha = 1;
+        }
         // soften the picture's own top and bottom edges into the empty bands
         ctx.globalCompositeOperation = 'destination-out';
         for (const [a, b] of [[dy0, dy0 + fade], [dy1, dy1 - fade]] as const) {
@@ -228,11 +251,19 @@ export function useScrub(o: ScrubOpts) {
         // and the resampled edge rows themselves (a faint line otherwise)
         ctx.fillStyle = '#000'; ctx.fillRect(0, dy0 - 2, w, 3); ctx.fillRect(0, dy1 - 1, w, 3);
         ctx.globalCompositeOperation = 'source-over';
-      } else ctx.drawImage(L.bmps[j]!, c.x, c.y, c.w, c.h, 0, 0, w, h);
-      shown = j;
+      } else {
+        ctx.drawImage(L.bmps[j]!, c.x, c.y, c.w, c.h, 0, 0, w, h);
+        if (t) {
+          ctx.globalAlpha = t;
+          ctx.drawImage(L.bmps[j + 1]!, c.x, c.y, c.w, c.h, 0, 0, w, h);
+          ctx.globalAlpha = 1;
+        }
+      }
+      shown = j; shownT = t;
       if (!ready) { ready = true; sec.classList.add('is-ready'); }
-      const f = L.anchors[j];
-      if (f) o.onFrame?.({ i: j, p: o.n > 1 ? j / (o.n - 1) : 0, want: wantP, f, at, sw, sh, moved });
+      const a = L.anchors[j], a1 = t ? L.anchors[j + 1] : undefined;
+      const f = a && a1 ? (mix(a, a1, t) as Anchors) : a;
+      if (f) o.onFrame?.({ i: j, p: o.n > 1 ? (j + t) / (o.n - 1) : 0, want: wantP, f, at, sw, sh, moved });
       moved = false;
     };
     const promote = () => {
@@ -277,6 +308,7 @@ export function useScrub(o: ScrubOpts) {
     const frame = (p: number, force: boolean) => {
       if (!live) return;
       wantP = p;
+      wantF = Math.max(0, Math.min(o.n - 1, p * (o.n - 1)));
       const i = requested(p);
       const changed = i !== want;
       if (i !== want) dir = i > want ? 1 : -1;
