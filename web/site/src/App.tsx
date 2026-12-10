@@ -2,8 +2,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { copy, detectLang, saveLang, type Lang } from './i18n';
-import { Download, Server } from 'lucide-react';
-import { DOWNLOAD_URL } from './links';
+import { Download, Server, Terminal } from 'lucide-react';
+import { HAS_RELEASE, INSTALL_URL, REPO_URL } from './links';
+import { socials } from './socials';
 import { usePauseOffscreen, useRevealAll } from './hooks/motion';
 import SplitTitle from './components/SplitTitle';
 import Hero from './components/Hero';
@@ -14,12 +15,15 @@ import Fleet from './components/Fleet';
 import Orbit from './components/Orbit';
 import Planner from './components/Planner';
 import Roles from './components/Roles';
+import Install from './components/Install';
 import LicenseDoc from './components/LicenseDoc';
 import Footer from './components/Footer';
 import Wordmark from './components/Wordmark';
 import Finale from './components/Finale';
 import ContactAfi from './components/ContactAfi';
 import CursorDot from './components/CursorDot';
+
+const GH_PATH = socials.find((s) => s.id === 'github')!.path;
 
 function ScrollBar() {
   const bar = useRef<HTMLElement | null>(null);
@@ -54,7 +58,7 @@ function MobileMenu({ t, onLang }: { t: (typeof copy)['en']; onLang: () => void 
     wide.addEventListener('change', onWide);
     return () => { document.documentElement.classList.remove('menu-open'); window.removeEventListener('keydown', key); wide.removeEventListener('change', onWide); };
   }, [open]);
-  const links: [string, string][] = [['#story', t.nav.story], ['#features', t.nav.features], ['#planner', t.nav.planner], ['#faq', t.nav.faq], ['#license', t.nav.license]];
+  const links: [string, string][] = [['#story', t.nav.story], ['#features', t.nav.features], ['#planner', t.nav.planner], ['#install', t.nav.install], ['#faq', t.nav.faq], ['#license', t.nav.license], [REPO_URL, 'GitHub']];
   return (
     <>
       <button ref={btn} type="button" className={`burger${open ? ' is-open' : ''}`} aria-expanded={open} aria-controls="mnav" aria-label={open ? t.nav.close : t.nav.open} onClick={() => {
@@ -66,7 +70,7 @@ function MobileMenu({ t, onLang }: { t: (typeof copy)['en']; onLang: () => void 
         <i aria-hidden="true" /><i aria-hidden="true" />
       </button>
       {/* outside the header: its backdrop blur would make it the box a fixed panel is sized in */}
-      {createPortal(<div ref={panel} id="mnav" className={`mnav${open ? ' is-open' : ''}`} inert={!open} onClick={(e) => {
+      {typeof document !== 'undefined' && createPortal(<div ref={panel} id="mnav" className={`mnav${open ? ' is-open' : ''}`} inert={!open} onClick={(e) => {
         const a = (e.target as HTMLElement).closest('a');
         const h = a?.getAttribute('href') ?? '';
         if (h.startsWith('#')) {
@@ -131,6 +135,7 @@ export default function App() {
             <a href="#story">{t.nav.story}</a>
             <a href="#features">{t.nav.features}</a>
             <a href="#planner">{t.nav.planner}</a>
+            <a href="#install">{t.nav.install}</a>
             <a href="#faq">{t.nav.faq}</a>
             <a href="#license">{t.nav.license}</a>
           </nav>
@@ -138,7 +143,10 @@ export default function App() {
             <button type="button" className="lang" onClick={() => setLang(other)} aria-label={`${t.langSwitch.otherShort}, ${t.langSwitch.label}: ${t.langSwitch.other}`} lang={other}>
               {t.langSwitch.otherShort}
             </button>
-            <a className="btn btn--primary btn--sm" href={DOWNLOAD_URL}><Download size={15} aria-hidden="true" /> {t.nav.cta}</a>
+            <a className="gh" href={REPO_URL} aria-label={t.nav.github} title={t.nav.github}>
+              <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d={GH_PATH} fill="currentColor" /></svg>
+            </a>
+            <a className="btn btn--primary btn--sm" href={INSTALL_URL}>{HAS_RELEASE ? <Download size={15} aria-hidden="true" /> : <Terminal size={15} aria-hidden="true" />} {HAS_RELEASE ? t.nav.download : t.nav.cta}</a>
             <MobileMenu t={t} key={lang} onLang={() => setLang(other)} />
           </div>
         </div>
@@ -164,7 +172,7 @@ export default function App() {
             </h1>
             <p className="hero__lead">{t.journey.lead}</p>
             <div className="cta">
-              <a className="btn btn--primary btn--lg" href={DOWNLOAD_URL}><Download size={18} aria-hidden="true" /> {t.hero.primary}</a>
+              <a className="btn btn--primary btn--lg" href={INSTALL_URL}>{HAS_RELEASE ? <Download size={18} aria-hidden="true" /> : <Terminal size={18} aria-hidden="true" />} {HAS_RELEASE ? t.nav.download : t.hero.primary}</a>
               <a className="btn btn--line btn--lg" href="#story">{t.hero.secondary} <span aria-hidden="true">↓</span></a>
             </div>
             <p className="hero__status"><Server size={15} aria-hidden="true" /> {t.hero.selfHosted}</p>
@@ -173,10 +181,11 @@ export default function App() {
         <Days t={t} />
         <Statement t={t} />
         <Features t={t} />
+        <Planner t={t} />
         <Fleet t={t} />
         <Orbit t={t} />
-        <Planner t={t} />
         <Roles t={t} />
+        <Install t={t} />
 
         <section id="faq" className="section" aria-labelledby="faq-title">
           <div className="wrap faq-grid">

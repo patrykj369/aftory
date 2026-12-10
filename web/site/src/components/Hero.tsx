@@ -104,8 +104,7 @@ const heroFy = (sw: number, sh: number, fw = FW, fh = FH, p = 0) => {
 };
 
 // Story timeline (progress of the pinned section), matching render/story.py.
-const DAYS: [number, number][] = [[0.21, 0.335], [0.335, 0.5], [0.5, 0.68], [0.68, 0.8], [0.8, 0.9]];
-const END = 0.905;
+const DAYS: [number, number][] = [[0.21, 0.335], [0.335, 0.5], [0.5, 0.68], [0.68, 0.8], [0.8, 1.01]];
 // when each beat's states become true in the picture (day 5: when each manifest is filed)
 const SWITCH: number[][] = [[0.22, 0.22, 0.22], [0.47, 0.48, 0.49], [0.64, 0.652, 0.664], [0.79, 0.79, 0.79], [0.88, 0.88, 0.88]];
 const stateAt = (p: number, i: number) => {
@@ -166,7 +165,7 @@ export default function Hero({ t, title }: { t: Copy; title: React.ReactNode }) 
       // reads first: the active caption's box (labels and the console must stay clear of it)
       const sr = stage.current!.getBoundingClientRect();
       const day = DAYS.findIndex(([a, b]) => p >= a && p < b);
-      const capEl = day >= 0 ? el.querySelectorAll<HTMLElement>('.st-day')[day] : el.querySelector<HTMLElement>('.st-end');
+      const capEl = day >= 0 ? el.querySelectorAll<HTMLElement>('.st-day')[day] : null;
       const cr = capEl?.getBoundingClientRect();
       const cap = cr && cr.width ? [cr.left - sr.left - 16, cr.top - sr.top - 16, cr.right - sr.left + 16, cr.bottom - sr.top + 16] : null;
       const underCap = (x: number, y: number) => !!cap && x + 90 > cap[0]! && x - 90 < cap[2]! && y + 80 > cap[1]! && y < cap[3]!;
@@ -176,7 +175,6 @@ export default function Hero({ t, title }: { t: Copy; title: React.ReactNode }) 
       f.look(look ? at(fr[look] as number[]) : null);
       // day captions (by the picture's progress, so text and image change together)
       el.querySelectorAll<HTMLElement>('.st-day').forEach((n, k) => n.classList.toggle('is-on', k === day));
-      el.querySelector('.st-end')?.classList.toggle('is-on', p >= END);
       // Aftory's installed-base view on the console in the set: live states from the beats
       const con = scr.current;
       let conBox: number[] | null = null;
@@ -401,11 +399,6 @@ export default function Hero({ t, title }: { t: Copy; title: React.ReactNode }) 
               <p>{s.body}</p>
             </div>
           ))}
-          <div className="st-end">
-            <p className="st-end__row"><span className="st-end__n st-end__n--pub">{t.journey.pub[1]}</span><span>{t.journey.pub[0]}<em>{t.journey.pub[2]}</em></span></p>
-            <p className="st-end__neq" aria-hidden="true">≠</p>
-            <p className="st-end__row"><span className="st-end__n">{t.journey.conf[1]}</span><span>{t.journey.conf[0]}<em>{t.journey.conf[2]}</em></span></p>
-          </div>
         </div>
       </div>
       <span id="story" className="cine__anchor" aria-hidden="true" />

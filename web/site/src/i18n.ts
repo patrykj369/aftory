@@ -10,7 +10,7 @@ const en = {
       'Aftory is a self-hosted tool for companies whose software is installed at their customers. It shows which installations already run a security fix and which ones nobody can confirm yet.',
   },
   skip: 'Skip to content',
-  nav: { story: 'How it works', features: 'Product', planner: 'Gap Planner', faq: 'FAQ', license: 'License', label: 'Main', cta: 'Download', open: 'Open menu', close: 'Close menu' },
+  nav: { story: 'How it works', features: 'Product', planner: 'Gap Planner', install: 'Install', faq: 'FAQ', license: 'License', github: 'Aftory on GitHub', label: 'Main', cta: 'Install', download: 'Download', open: 'Open menu', close: 'Close menu' },
   langSwitch: { label: 'Language', other: 'Polski', otherShort: 'PL' },
   contact: {
     open: 'Write to us',
@@ -30,7 +30,7 @@ const en = {
   },
   hero: {
     title: ['Fix shipped.', 'Now prove\u00a0it.'],
-    primary: 'Download',
+    primary: 'Install',
     secondary: 'See how it works',
     selfHosted: 'You install it yourself. The data stays on your server.',
     sceneLabel: 'A row of a customer’s server racks with Afi on the first. The release runs in along the row as a path of light; the servers light up rack by rack where evidence arrived, and one stays dark because nothing has reported from it.',
@@ -128,6 +128,7 @@ const en = {
     none: 'none, every gap has a check',
     covers: (n: number) => `covers ${n} ${n === 1 ? 'gap' : 'gaps'}`,
     disclaimer: 'Costs are operator estimates, not measured savings. Approving a plan creates tasks; it never changes a security state.',
+    cta: 'Install it and plan on your own data',
     actions: {
       monitoring: 'Read existing monitoring for 4 nodes',
       apiRead: 'Bulk read from customer API',
@@ -165,7 +166,7 @@ const en = {
     planned: 'planned',
     orbitTitle: 'Where Aftory gets its data.',
     orbitLead: 'There are six integrations to start with, and all of them work in the current version. The ones planned for later are listed below.',
-    orbitHint: 'Point at a plaque or focus it to stop the orbit and read what it does.',
+    orbitHint: 'CycloneDX JSON, Dependency‑Track, Azure DevOps events, the .NET runtime check, CSV import and the Ingest API. Pick one to read what it brings in.',
     desc: [
       'CycloneDX JSON: the SBOM of every build, so Aftory knows which components a release contains.',
       'Dependency‑Track: findings and project IDs. If a finding disappears from an import, Aftory doesn’t treat that as a fix.',
@@ -182,6 +183,22 @@ const en = {
       ['human', 'No automatic patching', 'It shows what needs doing. Your team does the update.'],
     ] as [string, string, string][],
   },
+  install: {
+    title: 'Install it on your own server.',
+    lead: 'You need Linux with Docker and Compose, and a sign‑in provider with OIDC (Entra ID, Keycloak, Okta). The package carries its images, so the install works without internet access.',
+    label: 'Install commands',
+    cmds: [
+      ['tar -xzf aftory-<version>.tar.gz && cd aftory-<version>', 'unpack the release package'],
+      ['./aftoryctl install', 'creates .env and lists what is missing'],
+      ['sudo ./aftoryctl install', 'loads the images and starts the services'],
+      ['./aftoryctl create-tenant acme "Acme Software"', 'prints the invitation for the first admin'],
+    ] as [string, string][],
+    copy: 'Copy',
+    copied: 'Copied',
+    pending: 'The first release package is being prepared. Watch the repository on GitHub (Watch → Custom → Releases) to hear when it is out.',
+    guide: 'Full install guide',
+    repo: 'Source on GitHub',
+  },
   faq: {
     eyebrow: 'Questions',
     title: 'Questions and answers.',
@@ -193,6 +210,7 @@ const en = {
       ['Does Aftory make us CRA compliant?', 'No. It helps you organise evidence about fixes in the field, but it is not a certification and gives no legal guarantee of compliance.'],
       ['Where does Aftory run?', 'On your own server: Linux with Docker. You download a package and install it yourself, so data about releases, customers and evidence stays with you.'],
       ['Is it open source?', 'No. The source is available under the PolyForm Noncommercial License 1.0.0. Commercial use outside that license needs a separate paid license.'],
+      ['Who makes Aftory?', 'Patryk, a software developer from Poland. Aftory is developed continuously and in the open: the code and every change are on GitHub, and questions go straight to the person who writes it.'],
     ] as [string, string][],
   },
   license: {
@@ -293,8 +311,8 @@ const en = {
   },
   final: {
     title: ['Install it and try it', 'on your own releases.'],
-    body: 'Aftory runs on your own server with Linux and Docker, installed from a single package. It’s free for noncommercial use. Commercial use in a company needs a separate license: write to us and we’ll agree the terms.',
-    primary: 'Download',
+    body: 'Aftory runs on your own server with Linux and Docker, installed from a single package. Free for noncommercial use; for use in a company, write to us.',
+    primary: 'Install',
     secondary: 'Read the FAQ',
     scene: 'The release module of 4.2.1: three sockets hold blue evidence seals, the fourth stays empty with a faint waiting light. Afi stands beside it, seen from a slowly turning camera.',
   },
@@ -306,8 +324,10 @@ const en = {
     platforms: 'Server: Linux + Docker · runtime check: .NET',
     made: ['Made with', 'love', 'in Poland'] as [string, string, string],
     copyright: '© 2026 Aftory',
-    social: 'Aftory on social media',
+    social: 'Aftory online',
     licenseLink: 'License',
+    changes: 'Changelog',
+    source: 'Source code',
   },
 };
 
@@ -320,7 +340,7 @@ const pl: Copy = {
       'Aftory to narzędzie instalowane u siebie, dla firm, których oprogramowanie działa u klientów. Pokazuje, które instalacje mają już poprawkę bezpieczeństwa, a których nikt jeszcze nie potwierdził.',
   },
   skip: 'Przejdź do treści',
-  nav: { story: 'Jak to działa', features: 'Produkt', planner: 'Gap Planner', faq: 'FAQ', license: 'Licencja', label: 'Główna', cta: 'Pobierz', open: 'Otwórz menu', close: 'Zamknij menu' },
+  nav: { story: 'Jak to działa', features: 'Produkt', planner: 'Planer luk', install: 'Instalacja', faq: 'FAQ', license: 'Licencja', github: 'Aftory na GitHubie', label: 'Główna', cta: 'Zainstaluj', download: 'Pobierz', open: 'Otwórz menu', close: 'Zamknij menu' },
   langSwitch: { label: 'Język', other: 'English', otherShort: 'EN' },
   contact: {
     open: 'Napisz do nas',
@@ -340,7 +360,7 @@ const pl: Copy = {
   },
   hero: {
     title: ['Poprawka wydana.', 'Teraz to', 'udowodnij.'],
-    primary: 'Pobierz',
+    primary: 'Zainstaluj',
     secondary: 'Zobacz, jak to działa',
     selfHosted: 'Instalujesz u siebie. Dane zostają na Twoim serwerze.',
     sceneLabel: 'Rząd szaf serwerowych klienta z Afim na pierwszej. Wydanie biegnie wzdłuż rzędu jako ścieżka światła; serwery zapalają się szafa po szafie tam, gdzie dotarł dowód, a jeden zostaje ciemny, bo nic z niego nie przyszło.',
@@ -438,6 +458,7 @@ const pl: Copy = {
     none: 'brak, każda luka ma kontrolę',
     covers: (n: number) => `pokrywa ${n} ${n === 1 ? 'lukę' : n < 5 ? 'luki' : 'luk'}`,
     disclaimer: 'Koszty to szacunki operatora, nie zmierzone oszczędności. Zatwierdzenie planu tworzy zadania i nigdy nie zmienia stanu bezpieczeństwa.',
+    cta: 'Zainstaluj i zaplanuj na swoich danych',
     actions: {
       monitoring: 'Odczyt istniejącego monitoringu dla 4 węzłów',
       apiRead: 'Zbiorczy odczyt z API klienta',
@@ -475,7 +496,7 @@ const pl: Copy = {
     planned: 'planowane',
     orbitTitle: 'Skąd Aftory bierze dane.',
     orbitLead: 'Na start jest sześć integracji i wszystkie działają w obecnej wersji. Te zaplanowane na później są wypisane niżej.',
-    orbitHint: 'Najedź na tabliczkę albo ustaw na niej fokus, żeby zatrzymać orbitę i przeczytać opis.',
+    orbitHint: 'CycloneDX JSON, Dependency‑Track, zdarzenia Azure DevOps, pomiar aplikacji .NET, import CSV i Ingest API. Wybierz jedną, żeby zobaczyć, co wnosi.',
     desc: [
       'CycloneDX JSON: SBOM każdego buildu, dzięki któremu Aftory wie, z jakich komponentów składa się wydanie.',
       'Dependency‑Track: ustalenia i identyfikatory projektów. Jeśli ustalenie zniknie z importu, Aftory nie uznaje tego za naprawę.',
@@ -492,6 +513,22 @@ const pl: Copy = {
       ['human', 'Nie łata sam', 'Pokazuje, co trzeba zrobić. Aktualizację robi Twój zespół.'],
     ],
   },
+  install: {
+    title: 'Instalacja na własnym serwerze.',
+    lead: 'Potrzebujesz Linuksa z Dockerem i Compose oraz dostawcy logowania OIDC (Entra ID, Keycloak, Okta). Paczka zawiera obrazy, więc instalacja działa bez dostępu do internetu.',
+    label: 'Polecenia instalacji',
+    cmds: [
+      ['tar -xzf aftory-<wersja>.tar.gz && cd aftory-<wersja>', 'rozpakuj paczkę wydania'],
+      ['./aftoryctl install', 'tworzy .env i wypisuje, czego brakuje'],
+      ['sudo ./aftoryctl install', 'ładuje obrazy i uruchamia usługi'],
+      ['./aftoryctl create-tenant acme "Acme Software"', 'wypisuje zaproszenie dla pierwszego administratora'],
+    ],
+    copy: 'Kopiuj',
+    copied: 'Skopiowano',
+    pending: 'Pierwsza paczka wydania jest w przygotowaniu. Obserwuj repozytorium na GitHubie (Watch → Custom → Releases), żeby dostać powiadomienie.',
+    guide: 'Pełna instrukcja instalacji',
+    repo: 'Kod na GitHubie',
+  },
   faq: {
     eyebrow: 'Pytania',
     title: 'Pytania i odpowiedzi.',
@@ -503,6 +540,7 @@ const pl: Copy = {
       ['Czy Aftory zapewnia zgodność z CRA?', 'Nie. Pomaga uporządkować dowody wdrożenia poprawek u klientów, ale nie jest certyfikacją i nie daje prawnej gwarancji zgodności.'],
       ['Gdzie działa Aftory?', 'Na Twoim serwerze: Linux z Dockerem. Pobierasz paczkę i instalujesz ją sam, więc dane o wydaniach, klientach i dowodach zostają u Ciebie.'],
       ['Czy to open source?', 'Nie. Kod jest dostępny na licencji PolyForm Noncommercial 1.0.0. Użytek komercyjny poza tą licencją wymaga odrębnej, odpłatnej licencji.'],
+      ['Kto tworzy Aftory?', 'Patryk, programista z Polski. Aftory jest rozwijane na bieżąco i jawnie: kod i każda zmiana są na GitHubie, a pytania trafiają prosto do osoby, która go pisze.'],
     ],
   },
   license: {
@@ -603,8 +641,8 @@ const pl: Copy = {
   },
   final: {
     title: ['Zainstaluj i sprawdź', 'na swoich wydaniach.'],
-    body: 'Aftory działa na Twoim serwerze z Linuksem i Dockerem, instalowane z jednej paczki. Do użytku niekomercyjnego jest bezpłatne. Użycie komercyjne w firmie wymaga osobnej licencji: napisz do nas, a ustalimy warunki.',
-    primary: 'Pobierz',
+    body: 'Aftory działa na Twoim serwerze z Linuksem i Dockerem, instalowane z jednej paczki. Do użytku niekomercyjnego jest bezpłatne, a w sprawie użycia w firmie napisz do nas.',
+    primary: 'Zainstaluj',
     secondary: 'Przeczytaj FAQ',
     scene: 'Moduł wydania 4.2.1: w trzech gniazdach są niebieskie pieczęcie dowodu, czwarte zostaje puste ze słabym światłem oczekiwania. Obok stoi Afi, widziany z powoli obracającej się kamery.',
   },
@@ -616,8 +654,10 @@ const pl: Copy = {
     platforms: 'Serwer: Linux + Docker · pomiar: .NET',
     made: ['Tworzone z', 'miłością', 'w Polsce'] as [string, string, string],
     copyright: '© 2026 Aftory',
-    social: 'Aftory w mediach społecznościowych',
+    social: 'Aftory w sieci',
     licenseLink: 'Licencja',
+    changes: 'Historia zmian',
+    source: 'Kod źródłowy',
   },
 };
 

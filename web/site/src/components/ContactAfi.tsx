@@ -12,7 +12,7 @@ import type { copy } from '../i18n';
 
 export const CONTACT_EMAIL = 'contact@patrykjablonski.cloud';
 const HINT_KEY = 'aftory-contact-hint';
-const HINT_IN = 4000, HINT_FOR = 12000;
+const HINT_IN = 1200, HINT_FOR = 12000;
 
 // Afi rendered in 3D (render/contact_afi.py, same satin and light as the hero),
 // face not rendered: the eyes are drawn live on the body. FACE is the projected
@@ -81,8 +81,17 @@ export default function ContactAfi({ t }: { t: (typeof copy)['en'] }) {
     let done = false;
     try { done = sessionStorage.getItem(HINT_KEY) === '1'; } catch { /* storage blocked */ }
     if (done) return;
-    const show = window.setTimeout(() => setHint(true), HINT_IN);
-    return () => window.clearTimeout(show);
+    // not on arrival: the bubble waits until the reader reaches the questions or the end of
+    // the page, where a question is likely, and then shows once
+    const spots = ['#faq', '#license', '.fn3'].map((s) => document.querySelector(s)).filter(Boolean) as Element[];
+    let show = 0;
+    const io = new IntersectionObserver((es) => {
+      if (!es.some((e) => e.isIntersecting)) return;
+      io.disconnect();
+      show = window.setTimeout(() => setHint(true), HINT_IN);
+    }, { rootMargin: '0px 0px -30% 0px' });
+    spots.forEach((el) => io.observe(el));
+    return () => { io.disconnect(); window.clearTimeout(show); };
   }, []);
   useEffect(() => {
     if (!hint) return;
