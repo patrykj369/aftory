@@ -13,10 +13,10 @@ const en = {
   nav: { story: 'How it works', features: 'Product', planner: 'Gap Planner', faq: 'FAQ', license: 'License', label: 'Main', cta: 'Download', open: 'Open menu', close: 'Close menu' },
   langSwitch: { label: 'Language', other: 'Polski', otherShort: 'PL' },
   contact: {
-    open: 'Write to me',
+    open: 'Write to us',
     close: 'Close',
-    title: 'Write to me',
-    lead: 'A question about Aftory or the license? Write a few lines and I’ll reply by email.',
+    title: 'Write to us',
+    lead: 'A question about Aftory or the license? Write a few lines and we’ll reply by email.',
     label: 'Message',
     placeholder: 'Your message…',
     send: 'Send',
@@ -29,7 +29,7 @@ const en = {
     hintClose: 'Dismiss',
   },
   hero: {
-    title: ['Which customers', 'have the fix?'],
+    title: ['The fix shipped.', 'Did it reach', 'your customers?'],
     primary: 'Download',
     secondary: 'See how it works',
     selfHosted: 'You install it yourself. The data stays on your server.',
@@ -186,7 +186,7 @@ const en = {
     eyebrow: 'Questions',
     title: 'Questions and answers.',
     items: [
-      ['Who makes Aftory?', 'One person, a developer from Poland. The first version (MVP) is finished and tested in a lab setup, but it hasn’t been used in a real company yet. If you’d like to try it, write to me.'],
+      ['How much does Aftory cost?', 'Nothing for noncommercial use: learning, testing, hobby projects, and also schools, charities and public institutions. A company that uses Aftory commercially, including on its own server, needs a separate paid license. We agree the terms individually, so write to us. Hosting and infrastructure are on your side.'],
       ['Is Aftory a vulnerability scanner?', 'No. It imports findings from your SCA tool and connects them to releases, installations and evidence. Right now that tool is Dependency‑Track.'],
       ['Do I need to install an agent at my customers?', 'No permanent agent. Data comes from your pipelines, existing monitoring, a measurement started by hand by an authorised person, or an optional library (Collector SDK) built into your app. If there is nowhere to get data from, the state stays unknown.'],
       ['What counts as proof that a fix is in place?', 'An observation of the running process with a manifest of the relevant artifacts, from an authorised source, within its validity window. Downloads, deployments, declarations and closed tickets do not count.'],
@@ -233,7 +233,7 @@ const en = {
     proof: [['fixed', 'Cloud', 'confirmed'], ['affected', 'Customer server', 'rolled back to 4.2.0'], ['stale', 'Workstation', 'proof expired']] as [string, string, string][],
   },
   journey: {
-    lead: 'Shipping a fix is one thing. Knowing the customer installed it and didn’t roll back is another. Aftory collects data from releases, deployments and running apps, and shows for each installation what is confirmed and what isn’t.',
+    lead: 'Aftory collects data from your releases, deployments and the apps running at your customers. For every installation it shows whether the fix really runs there, was only shipped, or hasn’t been checked by anyone yet.',
     sceneLabel: 'Release 4.2.1 travels to three installations: in the cloud, on a customer’s server and on a workstation. The cloud is confirmed by a runtime manifest, the customer server is deployed but not measured, the workstation is unknown.',
     heroChips: ['confirmed by runtime', 'deployed, not measured', 'downloaded only'],
     portal: 'portal',
@@ -293,7 +293,7 @@ const en = {
   },
   final: {
     title: ['Install it and try it', 'on your own releases.'],
-    body: 'Aftory installs from a package on Linux with Docker. It’s an early version, built by one person. If something is missing or doesn’t work, write to me: that’s what decides what gets built next.',
+    body: 'Aftory runs on your own server with Linux and Docker, installed from a single package. It’s free for noncommercial use. Commercial use in a company needs a separate license: write to us and we’ll agree the terms.',
     primary: 'Download',
     secondary: 'Read the FAQ',
     scene: 'The release module of 4.2.1: three sockets hold blue evidence seals, the fourth stays empty with a faint waiting light. Afi stands beside it, seen from a slowly turning camera.',
@@ -323,10 +323,10 @@ const pl: Copy = {
   nav: { story: 'Jak to działa', features: 'Produkt', planner: 'Gap Planner', faq: 'FAQ', license: 'Licencja', label: 'Główna', cta: 'Pobierz', open: 'Otwórz menu', close: 'Zamknij menu' },
   langSwitch: { label: 'Język', other: 'English', otherShort: 'EN' },
   contact: {
-    open: 'Napisz do mnie',
+    open: 'Napisz do nas',
     close: 'Zamknij',
-    title: 'Napisz do mnie',
-    lead: 'Pytanie o Aftory albo licencję? Napisz kilka zdań, odpowiem mailem.',
+    title: 'Napisz do nas',
+    lead: 'Pytanie o Aftory albo licencję? Napisz kilka zdań, odpowiemy mailem.',
     label: 'Wiadomość',
     placeholder: 'Twoja wiadomość…',
     send: 'Wyślij',
@@ -339,7 +339,7 @@ const pl: Copy = {
     hintClose: 'Zamknij podpowiedź',
   },
   hero: {
-    title: ['Którzy klienci', 'mają już', 'poprawkę?'],
+    title: ['Poprawka wyszła.', 'Czy dotarła', 'do klientów?'],
     primary: 'Pobierz',
     secondary: 'Zobacz, jak to działa',
     selfHosted: 'Instalujesz u siebie. Dane zostają na Twoim serwerze.',
@@ -496,7 +496,7 @@ const pl: Copy = {
     eyebrow: 'Pytania',
     title: 'Pytania i odpowiedzi.',
     items: [
-      ['Kto robi Aftory?', 'Jedna osoba, programista z Polski. Pierwsza wersja (MVP) jest gotowa i przetestowana w laboratorium, ale nie była jeszcze używana w prawdziwej firmie. Jeśli chcesz ją wypróbować u siebie, napisz.'],
+      ['Ile kosztuje Aftory?', 'Przy użyciu niekomercyjnym nic: nauka, testy, projekty hobbystyczne, a także szkoły, fundacje i instytucje publiczne. Firma, która używa Aftory komercyjnie, także na własnym serwerze, potrzebuje osobnej, płatnej licencji. Warunki ustalamy indywidualnie, więc napisz do nas. Hosting i infrastruktura są po Twojej stronie.'],
       ['Czy Aftory jest skanerem podatności?', 'Nie. Importuje ustalenia z Twojego narzędzia SCA i łączy je z wydaniami, instalacjami i dowodami. Na razie tym narzędziem jest Dependency‑Track.'],
       ['Czy muszę instalować agenta u klientów?', 'Nie ma stałego agenta. Dane przychodzą z Twoich pipeline’ów, z istniejącego monitoringu, z pomiaru uruchamianego ręcznie przez uprawnioną osobę albo z opcjonalnej biblioteki (Collector SDK) wbudowanej w Twoją aplikację. Jeśli nie ma skąd wziąć danych, stan zostaje nieznany.'],
       ['Co jest dowodem, że poprawka działa?', 'Obserwacja uruchomionego procesu z manifestem istotnych artefaktów, z autoryzowanego źródła i w okresie ważności. Pobrania, wdrożenia, deklaracje i zamknięte tickety się nie liczą.'],
@@ -543,7 +543,7 @@ const pl: Copy = {
     proof: [['fixed', 'Chmura', 'potwierdzone'], ['affected', 'Serwer klienta', 'rollback do 4.2.0'], ['stale', 'Stacja robocza', 'dowód wygasł']] as [string, string, string][],
   },
   journey: {
-    lead: 'Wydać poprawkę to jedno. Wiedzieć, że klient ją zainstalował i nie cofnął, to drugie. Aftory zbiera dane z wydań, wdrożeń i działających aplikacji i przy każdej instalacji pokazuje, co jest potwierdzone, a co nie.',
+    lead: 'Aftory zbiera dane z Twoich wydań, wdrożeń i aplikacji działających u klientów. Przy każdej instalacji pokazuje, czy poprawka naprawdę tam działa, czy tylko została wysłana, czy nikt jeszcze tego nie sprawdził.',
     sceneLabel: 'Wydanie 4.2.1 trafia do trzech instalacji: w chmurze, na serwerze klienta i na stacji roboczej. Chmurę potwierdza manifest runtime, serwer klienta jest wdrożony, ale niezmierzony, stacja robocza pozostaje nieznana.',
     heroChips: ['potwierdzone w runtime', 'wdrożone, bez pomiaru', 'tylko pobrane'],
     portal: 'portal',
@@ -603,7 +603,7 @@ const pl: Copy = {
   },
   final: {
     title: ['Zainstaluj i sprawdź', 'na swoich wydaniach.'],
-    body: 'Aftory instaluje się z paczki na Linuksie z Dockerem. To wczesna wersja, którą rozwija jedna osoba. Jeśli czegoś brakuje albo coś nie działa, napisz: od tego zależy, co powstanie dalej.',
+    body: 'Aftory działa na Twoim serwerze z Linuksem i Dockerem, instalowane z jednej paczki. Do użytku niekomercyjnego jest bezpłatne. Użycie komercyjne w firmie wymaga osobnej licencji: napisz do nas, a ustalimy warunki.',
     primary: 'Pobierz',
     secondary: 'Przeczytaj FAQ',
     scene: 'Moduł wydania 4.2.1: w trzech gniazdach są niebieskie pieczęcie dowodu, czwarte zostaje puste ze słabym światłem oczekiwania. Obok stoi Afi, widziany z powoli obracającej się kamery.',
