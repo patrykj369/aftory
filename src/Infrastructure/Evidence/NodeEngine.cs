@@ -138,6 +138,34 @@ public static class NodeEngine
     };
 
     /// <summary>
+    /// The result <see cref="Evaluate"/> gives at <paramref name="now"/> for the same observations and policy, derived from
+    /// a result recorded earlier, or null when that cannot be known without the observations (PSCP-065). Time changes a
+    /// recorded result in one way only that can be derived: the newest observation expires at <c>ValidUntil</c> and the
+    /// node turns stale (FR-046). A conflict can also end when its older observations expire, and an unrecognised
+    /// observation turns stale with a release the record does not keep; both are left to <see cref="Evaluate"/>.
+    /// The caller guarantees that nothing else changed since the record: no new observation, trust, scope or policy.
+    /// </summary>
+    public static NodeEngineResult? Project(NodeEngineResult recorded, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(recorded);
+        switch (recorded.State)
+        {
+            case NodeEvidenceState.Missing or NodeEvidenceState.Invalidated or NodeEvidenceState.Stale or NodeEvidenceState.Decommissioned:
+                return recorded;
+            case NodeEvidenceState.VerifiedObservation or NodeEvidenceState.ReviewRequired or NodeEvidenceState.Unverified
+                when recorded.ValidUntil is { } until && until > now:
+                return recorded;
+            case NodeEvidenceState.VerifiedObservation or NodeEvidenceState.ReviewRequired
+                when recorded.ValidUntil is { } until && recorded.Inputs.Count > 0:
+                var notes = recorded.Reasons.Contains(NodeEvaluationReasons.UntrustedObservationsIgnored)
+                    ? new[] { NodeEvaluationReasons.UntrustedObservationsIgnored } : [];
+                return new(NodeEvidenceState.Stale, recorded.ReleaseId, until, [NodeEvaluationReasons.ObservationExpired, .. notes], [recorded.Inputs[0]]);
+            default:
+                return null;
+        }
+    }
+
+    /// <summary>
     /// How early a reported processStartedAt may be: on Linux the kernel's boot time has whole seconds (docs/39), so a
     /// process can be reported up to one second before it really started.
     /// </summary>

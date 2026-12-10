@@ -5,7 +5,9 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json.Nodes;
+using Aftory.Domain.Evidence;
 using Aftory.Domain.Identity;
+using Aftory.Infrastructure.Evidence;
 using Aftory.Infrastructure.Identity;
 using Aftory.Infrastructure.Persistence;
 using Aftory.Infrastructure.Platform;
@@ -230,6 +232,51 @@ public class NodeEvidenceTests(PostgresApiFactory factory) : IClassFixture<Postg
         Assert.Equal(("stale", 1), (beforeWorker.Current.State, beforeWorker.Current.PolicyRevision));
         Assert.Equal("verified_observation", beforeWorker.History[0].State); // nothing recorded yet, the read still says stale
         Assert.Equal(("stale", "policy.changed"), (afterWorker.History[0].State, afterWorker.History[0].Trigger));
+    }
+
+    [Fact]
+    public async Task Reads_answer_from_the_recorded_evaluation_exactly_as_a_fresh_computation_also_when_it_expires()
+    {
+        // PSCP-065: with every event processed, a read takes the recorded evaluation and judges its validity now.
+        var lab = await LabAsync();
+        var validity = TimeSpan.FromHours(24);
+        await SendAsync(lab, Measurement("a1", "m-1", validity - TimeSpan.FromSeconds(4)));
+        var pending = await factory.InTenantAsync(lab.Tenant, async sp =>
+        {
+            var evaluator = sp.GetRequiredService<NodeEvaluator>();
+            var read = await evaluator.CurrentAsync([lab.A1, lab.A2], CancellationToken.None);
+            return (read[lab.A1].Result.State, evaluator.ComputedOnLastRead);
+        });
+        await DrainAsync();
+
+        async Task<(Dictionary<Guid, NodeEvidence> Read, Dictionary<Guid, NodeEvidence> Computed, int ComputedOnRead)> CompareAsync() =>
+            await factory.InTenantAsync(lab.Tenant, async sp =>
+            {
+                var evaluator = sp.GetRequiredService<NodeEvaluator>();
+                var read = await evaluator.CurrentAsync([lab.A1, lab.A2], CancellationToken.None);
+                var computedOnRead = evaluator.ComputedOnLastRead;
+                return (read, await evaluator.ComputeAsync([lab.A1, lab.A2], CancellationToken.None), computedOnRead);
+            });
+
+        var fresh = await CompareAsync();
+        await Task.Delay(TimeSpan.FromSeconds(5));
+        var expired = await CompareAsync();
+
+        // Before the worker ran, the new observation was waiting in the outbox, so the read computed it, and a2 too: adding the nodes changed the installation scope, also still waiting.
+        Assert.Equal((NodeEvidenceState.VerifiedObservation, 2), pending);
+        foreach (var (snapshot, state) in new[] { (fresh, NodeEvidenceState.VerifiedObservation), (expired, NodeEvidenceState.Stale) })
+        {
+            Assert.Equal(0, snapshot.ComputedOnRead);
+            Assert.Equal(state, snapshot.Read[lab.A1].Result.State);
+            Assert.Equal(NodeEvidenceState.Missing, snapshot.Read[lab.A2].Result.State);
+            foreach (var node in new[] { lab.A1, lab.A2 })
+            {
+                var (r, c) = (snapshot.Read[node].Result, snapshot.Computed[node].Result);
+                Assert.Equal((c.State, c.ReleaseId, c.ValidUntil), (r.State, r.ReleaseId, r.ValidUntil));
+                Assert.Equal(c.Reasons, r.Reasons);
+                Assert.Equal(c.Inputs, r.Inputs);
+            }
+        }
     }
 
     [Fact]

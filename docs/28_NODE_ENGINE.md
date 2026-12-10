@@ -8,8 +8,19 @@ Status: zaimplementowane w PSCP-023, do akceptacji w PR. Spełnia FR-044 (konfli
 
 Stan węzła nie jest polem, które ktoś ustawia. To wynik deterministycznej funkcji (`node-engine-v1`) z trzech wejść: zaufanych obserwacji węzła z rozpoznaniem (PSCP-022), bieżącej rewizji polityki (PSCP-020) i chwili odczytu. Dzięki temu:
 
-- **Odczyt zawsze liczy na nowo.** `GET` stanu węzła oblicza wynik w chwili zapytania, więc obserwacja przeterminowana jest `stale` od razu, a nie dopiero po przebiegu workera.
+- **Odczyt zawsze daje wynik na chwilę zapytania.** Obserwacja przeterminowana jest `stale` od razu, a nie dopiero po przebiegu workera. Od PSCP-065 odczyt zaczyna od ostatniej zapisanej oceny węzła i sprawdza jej ważność w chwili odczytu (`NodeEngine.Project`); silnik liczy od obserwacji tylko tam, gdzie zapis nie wystarcza (niżej, „Szybki odczyt”). Wynik jest ten sam co przy liczeniu od nowa.
 - **Historia jest zapisywana append-only.** Po każdym zdarzeniu wejściowym (`evidence.received`, `source.trust_changed`, `installation.scope_changed`, `policy.changed`) handler outboxa przelicza dotknięte węzły i dopisuje wiersz do `node_evaluations`, ale tylko gdy wynik się zmienił. Wiersz zawiera stan, wydanie, ważność, powody, identyfikatory obserwacji wejściowych, algorytm, rewizję polityki i wyzwalacz. Zmiana wyniku ogłasza `node.evaluated` dla kampanii i raportów.
+
+## Szybki odczyt (PSCP-065)
+
+Widoki floty (ekspozycja, kampania, flota, przegląd) czytają stan tysięcy węzłów naraz. Liczenie każdego od do 100 obserwacji kosztowało przy 1500 węzłach z pełną historią p95 9–11 s (docs/48 §7). Teraz:
+
+1. Ostatnia zapisana ocena każdego węzła (jedno zapytanie, `LATERAL ... LIMIT 1` po indeksie `(tenant_id, node_id, evaluated_at)`).
+2. Projekcja na chwilę odczytu: `verified_observation` i `review_required` po terminie ważności stają się `stale` z powodem `observation_expired`, dokładnie jak w silniku; `missing`, `invalidated`, `stale` i `decommissioned` się nie zmieniają.
+3. Silnik liczy od obserwacji, gdy zapis nie odpowiada: inna rewizja polityki lub algorytm, czekające w outboxie zdarzenie dla węzła (`evidence.received`) albo instalacji (`installation.scope_changed`), czekająca zmiana zaufania źródła lub polityki (wtedy wszystkie węzły), `conflict` (wynik zależy od okna czasu), `unverified` po terminie. Zdarzenia w kwarantannie liczą się jak czekające.
+4. Węzeł bez żadnego zapisu i bez czekającego zdarzenia nie ma przyjętej obserwacji, więc `missing`; wycofany z użycia: `decommissioned`.
+
+Poprawność pilnuje test własności (`NodeEngineProjectionTests`: 3000 losowych historii, każdy próg ważności, projekcja równa ocenie silnika) i test integracyjny porównujący odczyt z pełnym przeliczeniem przed przetworzeniem zdarzeń, po nim i po wygaśnięciu (`NodeEvidenceTests`). Zapis historii (`RecordAsync`) nadal zawsze liczy od obserwacji.
 
 ## Kolejność reguł
 

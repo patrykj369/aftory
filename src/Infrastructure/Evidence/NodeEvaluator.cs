@@ -16,15 +16,23 @@ namespace Aftory.Infrastructure.Evidence;
 public sealed record NodeEvidence(Guid NodeId, Guid InstallationId, NodeEngineResult Result, int PolicyRevision, DateTimeOffset EvaluatedAt);
 
 /// <summary>
-/// Runs the node engine over stored observations (PSCP-023). Reads compute the state again every time, so an expired
-/// observation is never shown as current even when no background job ran (FR-046, T-EV-07). Events, policy changes,
-/// changes of source trust and of the installed base record a new evaluation when the result changes (FR-045 history).
+/// Runs the node engine over stored observations (PSCP-023). Events, policy changes, changes of source trust and of the
+/// installed base record a new evaluation when the result changes (FR-045 history).
 /// </summary>
+/// <remarks>
+/// Reads (<see cref="CurrentAsync"/>) start from the newest recorded evaluation of each node and judge its validity at
+/// the moment of reading (PSCP-065): an expired observation is never shown as current even when no background job ran
+/// (FR-046, T-EV-07). A node without any record and without a waiting event has no accepted observation. The engine runs
+/// over the observations again only for the nodes where the record cannot answer: another policy revision, a change
+/// still waiting in the outbox (new event, trust, scope or policy), a conflict, or an unrecognised observation that
+/// expired. The result is the one <see cref="ComputeAsync(IReadOnlyCollection{Guid}, CancellationToken)"/> gives.
+/// </remarks>
 public sealed class NodeEvaluator(AftoryDbContext db, EvidencePolicies policies, Outbox outbox, IClock clock)
 {
     /// <summary>Enough history for the newest observation, the newest change and the conflict window.</summary>
     private const int ObservationsPerNode = 100;
 
+    /// <summary>The state of each node now, for reading: from the recorded evaluation where it answers, else computed.</summary>
     public async Task<Dictionary<Guid, NodeEvidence>> CurrentAsync(IReadOnlyCollection<Guid> nodeIds, CancellationToken ct)
     {
         var result = new Dictionary<Guid, NodeEvidence>();
@@ -35,6 +43,109 @@ public sealed class NodeEvaluator(AftoryDbContext db, EvidencePolicies policies,
 
         var policy = await policies.CurrentAsync(ct);
         var now = clock.UtcNow;
+        var nodes = await db.Nodes.AsNoTracking().Where(n => nodeIds.Contains(n.Id))
+            .Select(n => new { n.Id, n.InstallationId, n.Status }).ToListAsync(ct);
+        var pending = await PendingAsync([.. nodes.Select(n => n.Id)], [.. nodes.Select(n => n.InstallationId).Distinct()], ct);
+        var recorded = pending.All ? [] : await LatestAsync([.. nodes.Where(n => n.Status != UnitStatus.Decommissioned).Select(n => n.Id)], ct);
+        var compute = new List<Guid>();
+        foreach (var node in nodes)
+        {
+            var settled = !pending.All && !pending.Nodes.Contains(node.Id) && !pending.Installations.Contains(node.InstallationId);
+            NodeEngineResult? answer = node.Status == UnitStatus.Decommissioned ? NodeEngine.Evaluate([], policy, decommissioned: true, now)
+                : !settled ? null
+                // Every accepted observation is announced and recorded, so a settled node without a record has none.
+                : !recorded.TryGetValue(node.Id, out var e) ? NodeEngine.Evaluate([], policy, decommissioned: false, now)
+                : e.PolicyRevision == policy.Revision && e.Algorithm == NodeEngine.Algorithm && e.State != NodeEvidenceState.Decommissioned
+                    ? NodeEngine.Project(new NodeEngineResult(e.State, e.ReleaseId, e.ValidUntil, e.Reasons, e.InputObservationIds), now)
+                : null;
+            if (answer is null)
+            {
+                compute.Add(node.Id);
+            }
+            else
+            {
+                result[node.Id] = new NodeEvidence(node.Id, node.InstallationId, answer, policy.Revision, now);
+            }
+        }
+
+        foreach (var (id, evidence) in await ComputeAsync(compute, policy, now, ct))
+        {
+            result[id] = evidence;
+        }
+
+        ComputedOnLastRead = compute.Count;
+        return result;
+    }
+
+    /// <summary>How many nodes the last <see cref="CurrentAsync"/> of this instance had to compute from observations (diagnostics, tests).</summary>
+    public int ComputedOnLastRead { get; private set; }
+
+    /// <summary>The newest recorded evaluation of each node, chosen in the database along (tenant, node, evaluated_at).</summary>
+    private async Task<Dictionary<Guid, NodeEvaluation>> LatestAsync(Guid[] nodeIds, CancellationToken ct)
+    {
+        if (nodeIds.Length == 0)
+        {
+            return [];
+        }
+
+        var tenant = db.CurrentTenantId;
+        return (await db.NodeEvaluations.FromSql($"""
+                SELECT e.* FROM unnest({nodeIds}::uuid[]) AS n(id)
+                CROSS JOIN LATERAL (
+                    SELECT * FROM aftory.node_evaluations x
+                    WHERE x.tenant_id = {tenant} AND x.node_id = n.id
+                    ORDER BY x.evaluated_at DESC, x.id DESC
+                    LIMIT 1) e
+                """).AsNoTracking().ToListAsync(ct))
+            .ToDictionary(e => e.NodeId);
+    }
+
+    /// <summary>
+    /// Of the given nodes, those whose recorded evaluation may be behind: an outbox event that re-evaluates them is not
+    /// processed yet (the observation and its event commit together, and so do a new evaluation and the processed event).
+    /// A pending trust or policy change can touch any node, so then every node is computed. Filtered in the database by
+    /// the nodes asked for, so a long backlog (after an outage) costs a scan of the waiting events, not their parsing here.
+    /// </summary>
+    private async Task<(bool All, HashSet<Guid> Nodes, HashSet<Guid> Installations)> PendingAsync(Guid[] nodeIds, Guid[] installationIds,
+        CancellationToken ct)
+    {
+        // The predicates repeat the partial indexes of migration PendingEventIndexes word for word, so the planner uses them.
+        var tenant = db.CurrentTenantId;
+        var all = await db.Database.SqlQuery<bool>($"""
+            SELECT EXISTS (SELECT 1 FROM aftory.outbox_messages m
+             WHERE m.tenant_id = {tenant} AND m.status IN ('pending', 'quarantined') AND m.type IN ('source.trust_changed', 'policy.changed')) AS "Value"
+            """).SingleAsync(ct);
+        if (all || nodeIds.Length == 0)
+        {
+            return (all, [], []);
+        }
+
+        var nodes = await db.Database.SqlQuery<Guid>($"""
+            SELECT DISTINCT (m.payload->>'nodeId')::uuid AS "Value" FROM aftory.outbox_messages m
+             WHERE m.tenant_id = {tenant} AND m.status IN ('pending', 'quarantined') AND m.type = 'evidence.received'
+               AND m.payload->>'nodeId' = ANY({nodeIds.Select(n => n.ToString()).ToArray()})
+            """).ToListAsync(ct);
+        var installations = await db.Database.SqlQuery<Guid>($"""
+            SELECT DISTINCT (m.payload->>'installationId')::uuid AS "Value" FROM aftory.outbox_messages m
+             WHERE m.tenant_id = {tenant} AND m.status IN ('pending', 'quarantined') AND m.type = 'installation.scope_changed'
+               AND m.payload->>'installationId' = ANY({installationIds.Select(i => i.ToString()).ToArray()})
+            """).ToListAsync(ct);
+        return (false, [.. nodes], [.. installations]);
+    }
+
+    /// <summary>The state of each node computed by the engine over its observations now: what <see cref="RecordAsync"/> records.</summary>
+    public async Task<Dictionary<Guid, NodeEvidence>> ComputeAsync(IReadOnlyCollection<Guid> nodeIds, CancellationToken ct) =>
+        nodeIds.Count == 0 ? [] : await ComputeAsync(nodeIds, await policies.CurrentAsync(ct), clock.UtcNow, ct);
+
+    private async Task<Dictionary<Guid, NodeEvidence>> ComputeAsync(IReadOnlyCollection<Guid> nodeIds, Domain.Evidence.EvidencePolicy policy,
+        DateTimeOffset now, CancellationToken ct)
+    {
+        var result = new Dictionary<Guid, NodeEvidence>();
+        if (nodeIds.Count == 0)
+        {
+            return result;
+        }
+
         var nodes = await db.Nodes.AsNoTracking().Where(n => nodeIds.Contains(n.Id))
             .Select(n => new { n.Id, n.InstallationId, n.Status, n.TenantId }).ToListAsync(ct);
         var inputs = await InputsAsync(nodes.ToDictionary(n => n.Id, n => (n.InstallationId, n.TenantId)), ct);
@@ -50,7 +161,7 @@ public sealed class NodeEvaluator(AftoryDbContext db, EvidencePolicies policies,
     /// <summary>Evaluates and records the nodes whose result differs from their last recorded evaluation.</summary>
     public async Task<int> RecordAsync(IReadOnlyCollection<Guid> nodeIds, string trigger, CancellationToken ct)
     {
-        var current = await CurrentAsync(nodeIds, ct);
+        var current = await ComputeAsync(nodeIds, ct);
         var ids = current.Keys.ToList();
         // Only the newest evaluation of each node, chosen in the database: a node's history grows with every change.
         var last = (await db.NodeEvaluations.AsNoTracking().Where(e => ids.Contains(e.NodeId))
