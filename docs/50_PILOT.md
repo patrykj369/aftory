@@ -35,7 +35,7 @@ Wynik zapisuje się w tabeli poniżej (data, commit, wynik). Niezaliczony punkt 
 
 | Data | Commit | Bramka | Lab E2E | T-HOST-01 | Skala | Wynik |
 |---|---|---|---|---|---|---|
-| (uzupełniane przy PR) | | | | | | |
+| 2026-12-10 | 37b56c9 (PSCP-052 na PSCP-065 i 059) | 19/19: 338 jednostkowych, 295 integracyjnych, 118 web | 29/29 zgodnych (nagrane odpowiedzi Dependency-Track) | 24/24 | p95 widoków floty 0,3–0,9 s (PSCP-065, docs/48 §6) | G3 technicznie spełnione; pilot z danymi firmy dopiero po §5 i §7 |
 
 ## 2. Środowisko pilota
 
