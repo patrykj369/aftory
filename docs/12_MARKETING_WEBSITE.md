@@ -54,6 +54,8 @@ Zespół projektowy sam ustala architekturę informacji, kompozycję i sposób p
 
 Niniejszy dokument jest specyfikacją, nie makietą. Dalsze prace dopiero w uzgodnionym strumieniu implementacji strony (PSCP-072); nie wytwarzać kolejnych jednoplikowych prototypów landing page. Zachować brak CI/CD repozytorium, brak nieuzgodnionych kosztów, zewnętrznych usług i śledzenia. Nie symulować zaawansowanych efektów lub nieistniejącej funkcjonalności dla wrażenia kompletności. Ograniczenia techniczne ujawniać, a problematyczne elementy uprościć lub odroczyć. Nie rozszerza to zakresu technicznego MVP.
 
+Profile społecznościowe w stopce (decyzja właściciela z 2026-12-10): ikony GitHub, Discord, LinkedIn, Reddit, Instagram, Facebook i X zostają na stronie. GitHub prowadzi do repozytorium, pozostałe do strony głównej danego serwisu, dopóki Aftory nie ma tam profilu. Właściciel poda adresy profili, a każdy z nich zastąpi stronę główną przy swojej ikonie w `web/site/src/socials.ts`. Nie usuwać tych ikon bez decyzji właściciela.
+
 ## 7. Brief przyszłej aktualizacji treści (PSCP-076)
 
 Po akceptacji PR #3 i warunków licencji zaktualizować copy PL/EN: Post-Release Intelligence, Fleet/Release/Security/Evidence, self-hosted-first, optional Collector SDK i Community. Funkcje planowane oznaczać jako planowane; bez obietnic CRA compliance. Marketing inspirowany podejściem OpenBot: product-led, transparentny rozwój, techniczne demo, Afi, dokumentacja, changelog i edukacja. Oryginalny design oraz ADR-020 pozostają. Ta rewizja dokumentacji nie zmienia kodu, layoutu ani aktywnego PR #3.
