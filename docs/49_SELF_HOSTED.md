@@ -69,6 +69,9 @@ Role bazy (PSCP-059, docs/17 §2a): `POSTGRES_USER` jest właścicielem schematu
 | `aftoryctl backup` | Kopia do `AFTORY_BACKUP_DIR` (domyślnie `./backups`), szyfrowana gpg przy `AFTORY_BACKUP_GPG_RECIPIENT`. Harmonogram: cron albo timer systemd, np. `15 2 * * * cd /opt/aftory && ./aftoryctl backup`. Kopie przenosić poza maszynę. |
 | `aftoryctl restore <kopia> --yes` | Zastępuje dane kopią i porównuje liczby z zapisanymi przy kopii. |
 | `aftoryctl verify`, `aftoryctl operations` | Spójność i alarmy (docs/48). |
+| `aftoryctl smoke` | Smoke test instalacji: zdrowie, gotowość przez nginx, 401 bez logowania, HSTS i ważność certyfikatu, verify, alarmy, wiek ostatniej kopii (docs/50 §3). |
+| `aftoryctl demo prepare <katalog>`, `aftoryctl demo send` | Syntetyczny zestaw demo do próby onboardingu (docs/50 §4). |
+| `aftoryctl purge-tenant <slug>` | Koniec pilota: kopia, potem usunięcie organizacji z całą historią i dokumentami (docs/50 §6). |
 | `aftoryctl logs [usługa]`, `up`, `down` | Logi (JSON, rotacja 5 × 20 MB na usługę), start i zatrzymanie. Dane zostają w wolumenach `db-data` i `raw-data`. |
 
 Zdrowie: `api` (gotowość bazy), `worker` (pętla główna dotknęła pliku w ostatnich 5 minutach, `Worker:AliveSeconds`), `web` (przez nginx do API), `db` (`pg_isready`). Docker restartuje usługę po awarii (`restart: unless-stopped`). Kontenery aplikacji mają system plików tylko do odczytu, bez uprawnień (`cap_drop: ALL`, `no-new-privileges`), port bazy nie jest publikowany.

@@ -44,6 +44,7 @@ docker save -o "$out/images/aftory-images-$version.tar" "aftory/api:$version" "a
 
 echo "==> files"
 cp deploy/compose.yaml deploy/.env.example deploy/aftoryctl "$out/"
+cp -r deploy/demo "$out/demo"
 cp deploy/nginx/*.conf "$out/nginx/"
 cp scripts/backup.sh scripts/restore.sh "$out/"
 cp docs/49_SELF_HOSTED.md "$out/INSTALL.md"
