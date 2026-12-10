@@ -86,13 +86,13 @@ Nazwa Aftory (ADR-015), znak Aftermark, kanoniczna paleta i Afi Peak (ADR-017) s
 
 | Element | Decyzja |
 |---|---|
-| Rytm wydań | Co 2 tygodnie; każde wydanie przechodzi bramkę G3 z docs/50 §1 na commicie paczki, aktualizacja u klienta przez `aftoryctl upgrade`. Bez CI/CD (ADR-013) |
+| Sposób rozwoju | Bez stałego rytmu wydań: kolejne funkcje powstają jedna po drugiej (zadanie, PR, merge na prośbę właściciela), dopóki właściciel nie zbuduje homelaba do pilota. Paczka do instalacji przechodzi bramkę G3 z docs/50 §1. Bez CI/CD (ADR-013) |
 | Powiadomienia wychodzące | Dopuszczone: webhook z serwera klienta (Teams, Slack, własny adres), włączany przez administratora. Zgodne z FR-029 („bez obowiązkowej wysyłki”): nadal opcjonalne, bez usługi dostawcy (PSCP-086) |
 | KEV i EPSS | Mogą ustalać kolejność podatności i kampanii; nigdy nie zmieniają stanu bezpieczeństwa ani dowodu (PSCP-083) |
 | Pakiet dowodów dla klienta | HTML, CSV i PDF (PSCP-084) |
-| Druga technologia SDK | Rekomendacja: Java (JVM); start dopiero po potwierdzeniu w wywiadach PSCP-053 i spike'u metody tożsamości (PSCP-089, ADR-026) |
+| Druga technologia SDK | Java (JVM), wybór właściciela; najpierw spike metody tożsamości w labie, „wspierane” dopiero po testach (PSCP-089, ADR-026) |
 
-Kolejność pierwszych cykli i kandydaci: backlog, sekcja „M6 — cykle po MVP”.
+Kolejność funkcji: backlog, sekcja „M6 — rozwój po MVP”.
 
 ## 7. Co dalej
 
