@@ -25,7 +25,7 @@ import type { Copy } from '../i18n';
 import AfiFace, { type AfiFaceApi, type FaceName } from '../cinema/AfiFace';
 import { cover } from '../cinema/fit';
 import { useScrub } from '../cinema/useScrub';
-import { follower, along } from '../cinema/follow';
+import { follower, along, type Extent } from '../cinema/follow';
 import { tracksFor } from '../cinema/tracks';
 import { onPointer } from '../cinema/director';
 import heroAnchors from '../cinema/hero-anchors.json';
@@ -95,10 +95,20 @@ const heroFx = (sw: number, sh: number, _fw = FW, _fh = FH, _p = 0) => (PHONE(sw
 // frame, e.g. 16:10, 4:3), the crop slides sideways to keep it in. The slide is
 // worked out per frame from the console's corners, smoothed over neighbouring
 // frames so it reads as part of the camera move, and starts from the hero's crop.
-let conX: [number, number][] | null = null; // console x extent per frame, base track
+let conX: Extent[][] | null = null; // console x extent per frame, base track
 const STORY_BASE = SD_META.w / SD_META.h;
 const ZMAX = 1.4; // at most this much zoomed out (dark bands above and below) on near-square screens
 let plan: ReturnType<typeof follower> | null = null;
+// the hero's crop position (given for the base 16:9 frame) in a wider track, which has
+// the base frame in its centre: the same picture, with room at the sides to follow
+const fxIn = (fx: number, sw: number, sh: number, A: number) => {
+  const k = STORY_BASE / A;
+  if (k >= 0.999) return fx;
+  const wb = Math.min(1, sw / sh / STORY_BASE), ww = wb * k;
+  return ww >= 0.999 ? 0.5 : (0.5 + (fx * (1 - wb) - 0.5) * k) / (1 - ww);
+};
+// screens no wider than 16:9 (not phones) take the 21:9 track and its spare sides
+const storyAspect = (sw: number, sh: number) => (!PHONE(sw, sh) && sw / sh <= STORY_BASE + 0.01 ? 2.39 : sw / sh);
 const planFor = (sw: number, sh: number, fw: number, fh: number, p: number) => {
   if (!conX || p <= 0) return null;
   // the crop's width (share of the frame) before any slide: phones show their band
@@ -106,10 +116,10 @@ const planFor = (sw: number, sh: number, fw: number, fh: number, p: number) => {
   const cw = sw / s / fw;
   if (cw >= 0.999) return null;
   plan ??= follower(conX, STORY_BASE);
-  return plan(fw / fh, cw, heroFx(sw, sh), PHONE(sw, sh) ? 1 : ZMAX);
+  return plan(fw / fh, cw, fxIn(heroFx(sw, sh), sw, sh, fw / fh), PHONE(sw, sh) ? 1 : ZMAX);
 };
 const storyFx = (sw: number, sh: number, fw = FW, fh = FH, p = 0) => {
-  const dflt = heroFx(sw, sh), pl = planFor(sw, sh, fw, fh, p);
+  const dflt = fxIn(heroFx(sw, sh), sw, sh, fw / fh), pl = planFor(sw, sh, fw, fh, p);
   return pl ? dflt + (along(pl.fx, p) - dflt) * ease(p, 0, 0.04) : dflt;
 };
 const storyFz = (sw: number, sh: number, fw = FW, fh = FH, p = 0) => {
@@ -136,8 +146,10 @@ const heroFy = (sw: number, sh: number, fw = FW, fh = FH, p = 0) => {
 
 // Story timeline (progress of the pinned section), matching render/story.py.
 const DAYS: [number, number][] = [[0.21, 0.335], [0.335, 0.5], [0.5, 0.68], [0.68, 0.8], [0.8, 1.01]];
-// when each beat's states become true in the picture (day 5: when each manifest is filed)
-const SWITCH: number[][] = [[0.22, 0.22, 0.22], [0.47, 0.48, 0.49], [0.64, 0.652, 0.664], [0.79, 0.79, 0.79], [0.88, 0.88, 0.88]];
+// when each beat's states become true in the picture (day 5: inside its own caption, cloud
+// during its close-up, then the server and the workstation, so the caption never says
+// "confirmed" over a "waiting" state)
+const SWITCH: number[][] = [[0.22, 0.22, 0.22], [0.47, 0.48, 0.49], [0.53, 0.58, 0.62], [0.79, 0.79, 0.79], [0.88, 0.88, 0.88]];
 const stateAt = (p: number, i: number) => {
   let st = beats[0]!.nodes[i]!, ver = beats[0]!.versions[i]!;
   beats.forEach((b, k) => { if (p >= SWITCH[k]![i]!) { st = b.nodes[i]!; ver = b.versions[i]!; } });
@@ -181,10 +193,10 @@ export default function Hero({ t, title }: { t: Copy; title: React.ReactNode }) 
 
   // ---------- the story (pinned, scrubbed; large screens with motion only)
   useScrub({
-    section: sec, stage, canvas: cv, n: SD_META.n, still: 0, name: 'story', fx: storyFx, fy: storyFy, fz: storyFz,
+    section: sec, stage, canvas: cv, n: SD_META.n, still: 0, name: 'story', fx: storyFx, fy: storyFy, fz: storyFz, aspect: storyAspect,
     tracks: tracksFor('story', SD_META.w, SD_META.h, () => import('../cinema/story.json').then((m) => {
       const frames = (m.default as unknown as SDT).frames;
-      conX ??= frames.map((fr) => { const xs = (fr.P?.q ?? [[0.5, 0], [0.5, 0]]).map((c) => c[0]!); return [Math.min(...xs), Math.max(...xs)]; });
+      conX ??= frames.map((fr) => { const xs = (fr.P?.q ?? []).map((c) => c[0]!); return xs.length ? [[Math.min(...xs), Math.max(...xs)] as const] : []; });
       return frames;
     })),
     onFrame: ({ i, f: fr0, at, p, want, sw, sh }) => {

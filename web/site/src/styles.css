@@ -1382,3 +1382,7 @@ input[type='range']::-moz-range-thumb { width: 18px; height: 18px; border-radius
 /* contact Afi: the tricks move this wrapper (transform only), hover keeps moving .cafi__afi inside it */
 .cafi__jump { position: absolute; inset: 0; transform-origin: 50% 88%; will-change: transform; }
 .cafi__btn::before { transform-origin: 50% 50%; }
+/* evidence scene: the module lies partly past the right edge of the rendered frame,
+   so its build and digest sit next to the version, in the part that is always in view */
+.scene--evidence .ml { grid-template-columns: auto auto; justify-content: start; gap: 28px; }
+.scene--evidence .ml__id { justify-items: start; font-size: 18px; }

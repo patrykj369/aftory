@@ -72,6 +72,9 @@ export interface ScrubOpts {
   /** zoom out of the cover fit (>= 1) where the set would not fit beside the copy */
   fz?: Fit;
   name?: string;
+  /** the frame aspect to choose a track by (default: the stage's); a wider track has room
+   *  at its sides for a crop that follows a screen (same picture in its centre) */
+  aspect?: (sw: number, sh: number) => number;
   /** called after every draw with the displayed frame, and for the still when static */
   onFrame?: (o: FrameInfo) => void;
 }
@@ -105,7 +108,7 @@ export function useScrub(o: ScrubOpts) {
       sw = r.width || 1; sh = r.height || 1;
     };
     const pick = (): [Track, Variant] => {
-      const a = sw / sh;
+      const a = o.aspect ? o.aspect(sw, sh) : sw / sh;
       const track = o.tracks.reduce((b, t) => (Math.abs(Math.log(t.aspect / a)) < Math.abs(Math.log(b.aspect / a)) ? t : b));
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const vs = [...track.variants].sort((x, y) => x.w - y.w);

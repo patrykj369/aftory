@@ -122,18 +122,12 @@ export default function Scene({ id, name, data, tracks, labels, screens = [], st
   // than the frame (screens partly outside the rendered frame itself are not followed)
   const follow = useMemo(() => {
     if (!screens.length) return null;
-    const ex: (Extent | null)[] = data.frames.map((f) => {
-      let x0 = 1, x1 = 0;
-      for (const sc of screens) {
-        const q = (f[sc.key] as { q?: number[][] } | undefined)?.q;
-        if (!q) continue;
-        const xs = q.map((c) => c[0]!);
-        const a = Math.min(...xs), b = Math.max(...xs);
-        if (a < -0.02 || b > 1.02) continue;
-        x0 = Math.min(x0, a); x1 = Math.max(x1, b);
-      }
-      return x1 > x0 ? [x0, x1] : null;
-    });
+    const ex: Extent[][] = data.frames.map((f) => screens.flatMap((sc) => {
+      const q = (f[sc.key] as { q?: number[][] } | undefined)?.q;
+      if (!q) return [];
+      const xs = q.map((c) => c[0]!);
+      return [[Math.min(...xs), Math.max(...xs)] as const];
+    }));
     return follower(ex, data.w / data.h);
   }, [data, screens]);
   const fxAt = (sw: number, sh: number, fw: number, fh: number, p = 1) => {
@@ -182,6 +176,8 @@ export default function Scene({ id, name, data, tracks, labels, screens = [], st
 
   useScrub({
     section: sec, stage, canvas: cv, n: data.n, still: key, tracks: ts, name, fx: fxAt, fy, fz,
+    // stages no wider than the frame (not phones) take the 21:9 track: room at its sides to follow a screen
+    aspect: (sw: number, sh: number) => (!(sw < 900 && sh > sw * 1.1) && sw / sh <= data.w / data.h + 0.01 && ts.some((t) => t.aspect > 2.3) ? Math.max(...ts.map((t) => t.aspect).filter((a) => a < 3)) : sw / sh),
     onFrame: ({ f, at, p, sw, sh, moved }: FrameInfo) => {
       const box = lab.current;
       if (!box) return;

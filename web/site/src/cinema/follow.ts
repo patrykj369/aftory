@@ -18,14 +18,24 @@ const smooth = (v: number[], R: number) => v.map((_, i) => {
 export interface Plan { z: number[]; fx: number[] }
 
 /** A planner for one scene: `ext` per frame in the base track, `base` its aspect. */
-export function follower(ext: (Extent | null)[], base: number) {
+/** `ext`: per frame, the x extents of the screens to keep (in the base track). */
+export function follower(ext: Extent[][], base: number) {
   const cache = new Map<string, Plan>();
   return (aspect: number, cw: number, dflt: number, zmax = 1, m = 0.02): Plan => {
     const key = `${aspect.toFixed(3)}:${cw.toFixed(4)}:${dflt.toFixed(4)}:${zmax}:${m}`;
     const hit = cache.get(key);
     if (hit) return hit;
     const k = base / aspect;
-    const e = ext.map((x) => (x ? ([0.5 + (x[0] - 0.5) * k, 0.5 + (x[1] - 0.5) * k] as const) : null));
+    // in this track's frame; a screen past the rendered frame's edge cannot be followed
+    const e = ext.map((xs) => {
+      let a = 1, b = 0;
+      for (const x of xs) {
+        const x0 = 0.5 + (x[0] - 0.5) * k, x1 = 0.5 + (x[1] - 0.5) * k;
+        if (x0 < -0.02 || x1 > 1.02) continue;
+        a = Math.min(a, x0); b = Math.max(b, x1);
+      }
+      return b > a ? ([a, b] as const) : null;
+    });
     const need = e.map((x) => (x ? Math.min(zmax, Math.max(1, (x[1] - x[0] + 2 * m) / cw)) : 1));
     const z = smooth(need.map((_, i) => Math.max(...need.slice(Math.max(0, i - 4), i + 5))), 4);
     const range = e.map((x, i) => {
