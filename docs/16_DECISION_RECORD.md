@@ -91,6 +91,7 @@ Nazwa Aftory (ADR-015), znak Aftermark, kanoniczna paleta i Afi Peak (ADR-017) s
 | KEV i EPSS | Mogą ustalać kolejność podatności i kampanii; nigdy nie zmieniają stanu bezpieczeństwa ani dowodu (PSCP-083) |
 | Pakiet dowodów dla klienta | HTML, CSV i PDF (PSCP-084) |
 | Druga technologia SDK | Java (JVM), wybór właściciela; najpierw spike metody tożsamości w labie, „wspierane” dopiero po testach (PSCP-089, ADR-026) |
+| Mapowanie grup z IdP (PSCP-080, propozycja w PR do akceptacji) | Drugie, opcjonalne wejście do organizacji obok zaproszeń (FR-002 bez zmian dla organizacji bez mapowania). Reguły per organizacja, związane z issuerem; grupy tylko z tokenu ID; członkowie z zaproszenia nietknięci; ręczne odwołanie wygrywa z grupami; ostatni administrator chroniony. Szczegóły docs/17 §2b |
 
 Kolejność funkcji: backlog, sekcja „M6 — rozwój po MVP”.
 

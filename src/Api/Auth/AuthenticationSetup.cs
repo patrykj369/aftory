@@ -19,6 +19,12 @@ internal sealed class OidcSettings
     public string? ClientSecret { get; set; }
     public bool RequireHttpsMetadata { get; set; } = true;
 
+    /// <summary>
+    /// ID token claim holding the user's groups, for organisations that map IdP groups to roles (PSCP-080, docs/17 §2b).
+    /// Keycloak and Entra ID use "groups"; the provider must be set to put it in the ID token.
+    /// </summary>
+    public string GroupsClaim { get; set; } = "groups";
+
     public bool IsConfigured => !string.IsNullOrWhiteSpace(Authority) && !string.IsNullOrWhiteSpace(ClientId);
 }
 
@@ -129,8 +135,9 @@ internal static class AuthenticationSetup
     }
 
     /// <summary>
-    /// The session keeps only the local user id and a display name. Provider tokens, groups and
-    /// roles from the IdP are dropped: roles are per tenant and live in Aftory (docs/07 §1).
+    /// The session keeps only the local user id and a display name. Provider tokens and roles from the IdP are dropped:
+    /// roles are per tenant and live in Aftory (docs/07 §1). Groups are handed to the identity service, which keeps them
+    /// on the user and applies the organisations' group mappings (PSCP-080); they never enter the session.
     /// </summary>
     private static async Task ReplacePrincipalWithLocalUserAsync(TokenValidatedContext ctx)
     {
@@ -147,10 +154,28 @@ internal static class AuthenticationSetup
         var email = claims?.FindFirstValue("email");
         var name = claims?.FindFirstValue("name") ?? claims?.FindFirstValue("preferred_username");
 
+        var settings = ctx.HttpContext.RequestServices.GetRequiredService<OidcSettings>();
+        var groups = GroupsFrom(claims, settings.GroupsClaim);
+
         var identity = ctx.HttpContext.RequestServices.GetRequiredService<IdentityService>();
-        var user = await identity.SignInAsync(token.Issuer, subject, email, name, ctx.HttpContext.RequestAborted);
+        var user = await identity.SignInAsync(token.Issuer, subject, email, name, groups, ctx.HttpContext.RequestAborted);
         ctx.Principal = CreatePrincipal(user.Id, user.DisplayName ?? user.Email);
         InitialiseSession(ctx.Properties!);
+    }
+
+    /// <summary>
+    /// Values of the groups claim. A JSON array in the token arrives as one claim per value (inbound mapping is off);
+    /// null when the token has no such claim, which the mapping treats as no groups.
+    /// </summary>
+    internal static IReadOnlyList<string>? GroupsFrom(ClaimsPrincipal? principal, string claim)
+    {
+        if (principal is null || string.IsNullOrWhiteSpace(claim))
+        {
+            return null;
+        }
+
+        var values = principal.FindAll(claim).Select(c => c.Value).ToList();
+        return values.Count == 0 ? null : values;
     }
 
     /// <summary>

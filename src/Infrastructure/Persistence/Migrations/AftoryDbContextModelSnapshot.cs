@@ -1589,6 +1589,45 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                     b.ToTable("vulnerabilities", "aftory");
                 });
 
+            modelBuilder.Entity("Aftory.Domain.Identity.IdpRoleMapping", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<int>("Revision")
+                        .HasColumnType("integer")
+                        .HasColumnName("revision");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Issuer")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("issuer");
+
+                    b.Property<string>("Rules")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("rules");
+
+                    b.HasKey("TenantId", "Revision");
+
+                    b.HasIndex("Issuer");
+
+                    b.ToTable("idp_role_mappings", "aftory", t =>
+                        {
+                            t.HasCheckConstraint("ck_idp_role_mappings_revision", "revision >= 1");
+                        });
+                });
+
             modelBuilder.Entity("Aftory.Domain.Identity.Invitation", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1674,6 +1713,12 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("roles");
 
+                    b.Property<int>("Source")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1)
+                        .HasColumnName("source");
+
                     b.Property<int>("Status")
                         .HasColumnType("integer")
                         .HasColumnName("status");
@@ -1685,6 +1730,8 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                     b.ToTable("memberships", "aftory", t =>
                         {
                             t.HasCheckConstraint("ck_memberships_roles", "roles > 0 AND roles < 16");
+
+                            t.HasCheckConstraint("ck_memberships_source", "source IN (1, 2)");
                         });
                 });
 
@@ -1739,6 +1786,13 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .HasMaxLength(320)
                         .HasColumnType("character varying(320)")
                         .HasColumnName("email");
+
+                    b.PrimitiveCollection<string[]>("IdpGroups")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text[]")
+                        .HasColumnName("idp_groups")
+                        .HasDefaultValueSql("'{}'::text[]");
 
                     b.Property<string>("Issuer")
                         .IsRequired()
@@ -4186,6 +4240,15 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("TenantId", "ImportId")
                         .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Aftory.Domain.Identity.IdpRoleMapping", b =>
+                {
+                    b.HasOne("Aftory.Domain.Identity.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

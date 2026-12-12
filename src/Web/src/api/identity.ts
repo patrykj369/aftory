@@ -24,6 +24,30 @@ export interface Member {
   status: 'active' | 'revoked';
   joinedAt: string;
   revokedAt: string | null;
+  /** invitation: changed by administrators; idp-mapping: roles follow the IdP groups (PSCP-080). */
+  source: 'invitation' | 'idp-mapping';
+}
+
+export interface IdpRoleRule {
+  group: string;
+  roles: Role[];
+}
+
+export interface IdpRoleMapping {
+  revision: number;
+  issuer: string | null;
+  groupsClaim: string;
+  rules: IdpRoleRule[];
+  updatedAt: string | null;
+  updatedBy: string | null;
+  updatedByName: string | null;
+}
+
+export interface SavedIdpRoleMapping {
+  mapping: IdpRoleMapping;
+  granted: number;
+  changed: number;
+  revoked: number;
 }
 
 export interface PendingInvitation {
@@ -67,6 +91,13 @@ export const revokeMember = (tenantId: string, userId: string) =>
 
 export const changeRoles = (tenantId: string, userId: string, next: Role[]) =>
   api<Member>(`/tenant/members/${encodeURIComponent(userId)}/roles`, { method: 'PUT', tenantId, body: { roles: next } });
+
+export const getIdpMapping = (tenantId: string, signal?: AbortSignal) =>
+  api<IdpRoleMapping>('/tenant/idp-role-mapping', { tenantId, signal });
+
+/** Replaces the whole rule list; the revision it builds on travels as If-Match (412 when someone saved meanwhile). */
+export const saveIdpMapping = (tenantId: string, basedOn: number, rules: IdpRoleRule[]) =>
+  api<SavedIdpRoleMapping>('/tenant/idp-role-mapping', { method: 'PUT', tenantId, body: { rules }, headers: { 'If-Match': `"${basedOn}"` } });
 
 export const acceptInvitation = (token: string) =>
   api<Membership>('/invitations/accept', { method: 'POST', body: { token } });

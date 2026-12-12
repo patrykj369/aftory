@@ -68,6 +68,7 @@ services:
       Authentication__Oidc__ClientId: ${AFTORY_OIDC_CLIENT_ID:?Set AFTORY_OIDC_CLIENT_ID in .env}
       Authentication__Oidc__ClientSecret: ${AFTORY_OIDC_CLIENT_SECRET:?Set AFTORY_OIDC_CLIENT_SECRET in .env}
       Authentication__Oidc__RequireHttpsMetadata: "true"
+      Authentication__Oidc__GroupsClaim: ${AFTORY_OIDC_GROUPS_CLAIM:-groups}
       # Only nginx in the web container reaches the API, and it sets X-Forwarded-Proto.
       Aftory__TrustForwardedHeaders: "true"
     depends_on:

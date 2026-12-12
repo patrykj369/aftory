@@ -19,6 +19,7 @@ public enum IdentityError
     LastAdministrator,
     InvalidRoles,
     Conflict,
+    ManagedByIdpMapping,
 }
 
 public sealed record Result<T>(T? Value, IdentityError Error)
@@ -35,7 +36,7 @@ public static class Result
 public sealed record MembershipView(Guid TenantId, string TenantSlug, string TenantName, Role Roles);
 
 public sealed record MemberView(Guid UserId, string? DisplayName, string? Email, Role Roles, MembershipStatus Status,
-    DateTimeOffset CreatedAt, DateTimeOffset? RevokedAt);
+    DateTimeOffset CreatedAt, DateTimeOffset? RevokedAt, MembershipSource Source);
 
 public sealed record IssuedInvitation(Guid Id, Guid TenantId, string Token, Role Roles, DateTimeOffset ExpiresAt);
 
@@ -48,13 +49,22 @@ public sealed record InvitationView(Guid Id, Role Roles, string? Note, DateTimeO
 /// the cross-tenant reads here are only the user's own memberships and the invitation lookup by
 /// token hash, both explicit.
 /// </summary>
-public sealed partial class IdentityService(AftoryDbContext db, TenantScope scope, IClock clock, AuditLog audit, AuditContext auditContext, ILogger<IdentityService> logger)
+public sealed partial class IdentityService(AftoryDbContext db, TenantScope scope, IClock clock, AuditLog audit, AuditContext auditContext,
+    IdpRoleMappingService idpMapping, ILogger<IdentityService> logger)
 {
     public static readonly TimeSpan DefaultInvitationLifetime = TimeSpan.FromDays(7);
     public static readonly TimeSpan MaxInvitationLifetime = TimeSpan.FromDays(30);
 
-    /// <summary>Finds or creates the local user for a verified OIDC identity (issuer + subject).</summary>
-    public async Task<User> SignInAsync(string issuer, string subject, string? email, string? displayName, CancellationToken ct)
+    /// <summary>Finds or creates the local user for a verified OIDC identity (issuer + subject), with no groups claim.</summary>
+    public Task<User> SignInAsync(string issuer, string subject, string? email, string? displayName, CancellationToken ct) =>
+        SignInAsync(issuer, subject, email, displayName, null, ct);
+
+    /// <summary>
+    /// Finds or creates the local user for a verified OIDC identity (issuer + subject), keeps the groups from the ID
+    /// token's groups claim and applies every organisation's IdP group mapping to the user (PSCP-080). Null groups means
+    /// the token carried no groups claim: mapped memberships are then revoked (fail closed).
+    /// </summary>
+    public async Task<User> SignInAsync(string issuer, string subject, string? email, string? displayName, IEnumerable<string>? groups, CancellationToken ct)
     {
         var now = clock.UtcNow;
         var user = await db.Users.SingleOrDefaultAsync(u => u.Issuer == issuer && u.Subject == subject, ct);
@@ -67,6 +77,7 @@ public sealed partial class IdentityService(AftoryDbContext db, TenantScope scop
         user.Email = Truncate(email, 320);
         user.DisplayName = Truncate(displayName, 200);
         user.LastSeenAt = now;
+        user.IdpGroups = IdpRoleMappings.NormaliseGroups(groups);
         auditContext.Set(AuditContext.User, user.Id.ToString(), auditContext.CorrelationId);
         audit.Add("user.signed_in", null, objectType: "user", objectId: user.Id.ToString());
         try
@@ -79,6 +90,8 @@ public sealed partial class IdentityService(AftoryDbContext db, TenantScope scop
             db.ChangeTracker.Clear();
             user = await db.Users.SingleAsync(u => u.Issuer == issuer && u.Subject == subject, ct);
         }
+
+        await idpMapping.SyncAtSignInAsync(user, ct);
 
         LogSignIn(logger, user.Id);
         return user;
@@ -103,7 +116,7 @@ public sealed partial class IdentityService(AftoryDbContext db, TenantScope scop
         await db.Memberships.AsNoTracking()
             .Join(db.Users, m => m.UserId, u => u.Id, (m, u) => new { m, u })
             .OrderBy(x => x.m.Status).ThenBy(x => x.u.DisplayName).ThenBy(x => x.u.Id)
-            .Select(x => new MemberView(x.u.Id, x.u.DisplayName, x.u.Email, x.m.Roles, x.m.Status, x.m.CreatedAt, x.m.RevokedAt))
+            .Select(x => new MemberView(x.u.Id, x.u.DisplayName, x.u.Email, x.m.Roles, x.m.Status, x.m.CreatedAt, x.m.RevokedAt, x.m.Source))
             .ToListAsync(ct);
 
     public async Task<IReadOnlyList<InvitationView>> PendingInvitationsAsync(CancellationToken ct)
@@ -212,8 +225,9 @@ public sealed partial class IdentityService(AftoryDbContext db, TenantScope scop
         }
         else
         {
-            // A revoked member invited again starts over with the invitation's roles.
+            // A revoked member invited again starts over with the invitation's roles, as an invited member.
             existing.Roles = invitation.Roles;
+            existing.Source = MembershipSource.Invitation;
             existing.Status = MembershipStatus.Active;
             existing.RevokedAt = null;
             existing.RevokedBy = null;
@@ -241,6 +255,12 @@ public sealed partial class IdentityService(AftoryDbContext db, TenantScope scop
         if (membership is null)
         {
             return Result.Fail<MemberView>(IdentityError.NotFound);
+        }
+
+        // Roles of a mapped member come from the IdP groups; a manual change would be undone at the next sign-in.
+        if (membership.Source == MembershipSource.IdpMapping)
+        {
+            return Result.Fail<MemberView>(IdentityError.ManagedByIdpMapping);
         }
 
         if (membership.Roles.HasFlag(Role.Administrator) && !roles.HasFlag(Role.Administrator) && await IsLastAdministratorAsync(userId, ct))
@@ -276,11 +296,15 @@ public sealed partial class IdentityService(AftoryDbContext db, TenantScope scop
             return Result.Fail<MemberView>(IdentityError.LastAdministrator);
         }
 
+        // An administrator's revocation outlasts the IdP groups: the membership stops being mapped, so no sign-in or
+        // mapping change brings it back. Only a new invitation does (docs/17 §2b).
+        var wasMapped = membership.Source == MembershipSource.IdpMapping;
         membership.Status = MembershipStatus.Revoked;
         membership.RevokedAt = clock.UtcNow;
         membership.RevokedBy = actor;
+        membership.Source = MembershipSource.Invitation;
         audit.Add("membership.revoked", tenantId, objectType: "membership", objectId: userId.ToString(),
-            details: new { roles = Roles.Names(membership.Roles) });
+            details: new { roles = Roles.Names(membership.Roles), wasMapped });
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         LogRevoked(logger, tenantId, userId, actor);

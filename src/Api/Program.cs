@@ -107,6 +107,7 @@ if (app.Environment.IsDevelopment())
 app.MapSystemEndpoints();
 app.MapAuthEndpoints();
 app.MapMembershipEndpoints();
+app.MapIdpMappingEndpoints();
 app.MapPlatformEndpoints();
 app.MapProductEndpoints();
 app.MapLifecycleEndpoints();

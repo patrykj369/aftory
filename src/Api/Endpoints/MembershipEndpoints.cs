@@ -20,7 +20,7 @@ internal static class MembershipEndpoints
     public sealed record MeDto(UserDto User, IReadOnlyList<MembershipDto> Memberships);
 
     public sealed record MemberDto(Guid UserId, string? DisplayName, string? Email, IReadOnlyList<string> Roles, string Status,
-        DateTimeOffset JoinedAt, DateTimeOffset? RevokedAt);
+        DateTimeOffset JoinedAt, DateTimeOffset? RevokedAt, string Source);
 
     public sealed record MemberPage(IReadOnlyList<MemberDto> Items);
 
@@ -130,11 +130,13 @@ internal static class MembershipEndpoints
         IdentityError.None => TypedResults.Ok(ToDto(result.Value!)),
         IdentityError.NotFound => Problems.NotFound(),
         IdentityError.LastAdministrator => Problems.Conflict("An organisation must keep at least one active administrator."),
+        IdentityError.ManagedByIdpMapping => Problems.Conflict("This member's roles come from the IdP group mapping; change the groups or the mapping."),
         _ => Problems.BadRequest("The request is invalid."),
     };
 
     private static MemberDto ToDto(MemberView m) =>
-        new(m.UserId, m.DisplayName, m.Email, Roles.Names(m.Roles), m.Status == MembershipStatus.Active ? "active" : "revoked", m.CreatedAt, m.RevokedAt);
+        new(m.UserId, m.DisplayName, m.Email, Roles.Names(m.Roles), m.Status == MembershipStatus.Active ? "active" : "revoked", m.CreatedAt, m.RevokedAt,
+            m.Source == MembershipSource.IdpMapping ? "idp-mapping" : "invitation");
 
     private static MembershipDto ToDto(MembershipView m) => new(m.TenantId, m.TenantSlug, m.TenantName, Roles.Names(m.Roles));
 }
