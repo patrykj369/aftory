@@ -120,13 +120,15 @@ export function IdpMapping({ tenant, client, onSaved }: { tenant: Membership; cl
         )}
       </p>
       <dl className="facts">
-        <dt>{t('idp.claim')}</dt>
-        <dd className="mono">{mapping.groupsClaim}</dd>
+        <div>
+          <dt>{t('idp.claim')}</dt>
+          <dd className="mono">{mapping.groupsClaim}</dd>
+        </div>
         {mapping.issuer && (
-          <>
+          <div>
             <dt>{t('idp.issuer')}</dt>
-            <dd className="mono">{mapping.issuer}</dd>
-          </>
+            <dd className="mono idp-issuer">{mapping.issuer}</dd>
+          </div>
         )}
       </dl>
 
@@ -144,7 +146,7 @@ export function IdpMapping({ tenant, client, onSaved }: { tenant: Membership; cl
         <form className="form" onSubmit={(e) => void submit(e)}>
           {rows.length === 0 && <p className="hint">{t('idp.noRules')}</p>}
           {rows.map((r, i) => (
-            <fieldset key={r.key} className="roles">
+            <fieldset key={r.key} className="roles idp-rule">
               <legend className="visually-hidden">
                 {t('idp.rule')} {i + 1}
               </legend>
@@ -176,7 +178,7 @@ export function IdpMapping({ tenant, client, onSaved }: { tenant: Membership; cl
                 .replace('{revoked}', String(saved.revoked))}
             </p>
           )}
-          <div className="form-row">
+          <div className="actions-row">
             <button type="button" className="button-secondary" disabled={rows.length >= 100} onClick={() => setRows((rs) => [...rs, ...toRows([{ group: '', roles: ['viewer'] }])])}>
               {t('idp.add')}
             </button>

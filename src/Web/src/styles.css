@@ -1156,6 +1156,18 @@ tr[aria-selected='true'] {
   gap: 8px;
   align-items: flex-end;
 }
+/* IdP group mapping (PSCP-080): one rule per line, the group field first, wrapping on narrow screens. */
+.idp-rule {
+  align-items: flex-end;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+.idp-rule .field {
+  flex: 1 1 220px;
+}
+.idp-issuer {
+  overflow-wrap: anywhere;
+}
 .form-row--three {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
