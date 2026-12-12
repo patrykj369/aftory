@@ -161,7 +161,7 @@ Ta sama maszyna, ten sam test, jedna organizacja w pełnej historii: 500 instala
 
 Ta sama maszyna (4 rdzenie Xeon 2,3 GHz, 16 GB). Jedna organizacja: 500 instalacji, 1500 węzłów, 30 000 heartbeatów (20 na węzeł), potem 120 s, w których 10 użytkowników czyta, a kolektory wysyłają stałe 25 zdarzeń/s (heartbeat co minutę na każdym węźle, przeciążenie z przebiegu 2026-12-10). Workery to pętle w procesie testu, każda z własną tożsamością zadań, jak osobne kontenery. Wyniki pełne: `scripts/scale.sh` z `AFTORY_SCALE_WORKERS` i `AFTORY_SCALE_PG`.
 
-**Poprawka do wcześniejszych przebiegów.** Testcontainers uruchamia PostgreSQL z `fsync=off`, `full_page_writes=off` i `synchronous_commit=off`; przebiegi 2026-12-09 i 2026-12-10 miały więc tańsze zapisy niż produkcja. Od tego przebiegu baza testu skali pracuje z trwałymi zapisami jak w Compose: `AFTORY_SCALE_PG=durable` (ustawienia obrazu) albo `tuned` (`deploy/postgres/aftory.conf`).
+**Poprawka do wcześniejszych przebiegów.** Testcontainers uruchamia PostgreSQL z `fsync=off`, `full_page_writes=off` i `synchronous_commit=off`; przebiegi 2026-12-09 i 2026-12-10 miały więc tańsze zapisy niż produkcja. Od tego przebiegu baza testu skali pracuje z trwałymi zapisami jak w Compose: zmienna `AFTORY_SCALE_PG` z wartością `durable` (ustawienia obrazu) albo `tuned` (`deploy/postgres/aftory.conf`).
 
 | Przebieg | Zaległość po zalewie: tempo (30 tys. zdarzeń, ok. 34,5 tys. wiadomości) | Od zdarzenia do oceny przy 25 zdarzeniach/s i 10 czytających: p50 / p95 | Widoki floty pod tym obciążeniem, p95 (ekspozycja, kampania, pulpit floty, przegląd) |
 |---|---|---|---|

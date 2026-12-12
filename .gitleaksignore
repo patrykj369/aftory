@@ -1,0 +1,4 @@
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Reviewed false positives of the secret scan (scripts/check.sh). One fingerprint per line: commit:file:rule:line.
+# PSCP-082: the runbook named the scale-test setting AFTORY_SCALE_PG with its value "durable"; not a secret.
+9a9a97039df2268c60aefab521cceb24fedf6323:docs/48_OPERATIONS_RUNBOOK.md:generic-api-key:164
