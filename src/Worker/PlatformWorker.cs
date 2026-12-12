@@ -9,8 +9,9 @@ using Aftory.Infrastructure.Platform;
 namespace Aftory.Worker;
 
 /// <summary>
-/// Delivers outbox events and runs due jobs. Several worker processes can run side by side:
-/// claims use row locks and leases, so each message and job is taken by one worker at a time.
+/// Delivers outbox events and runs due jobs. Several worker processes can run side by side (PSCP-082, docs/48 §5):
+/// claims use row locks and leases, so each message and job is taken by one worker at a time; evaluations lock their
+/// nodes and installations, and each periodic task below runs in one worker at a time (<see cref="WorkerLocks"/>).
 /// Polls quickly while there is work and backs off to the idle interval when there is none. Every few minutes it also
 /// reviews closed campaigns, which catches expiries that no event announces (FR-064), and evaluates the fleet again,
 /// because observations expire and deadlines pass without an event (FR-026), and queues fleet report snapshots whose
@@ -67,31 +68,33 @@ internal sealed partial class PlatformWorker(
                 if (DateTimeOffset.UtcNow >= nextReview)
                 {
                     nextReview = DateTimeOffset.UtcNow + reviewEvery;
-                    await campaigns.SweepAsync(stoppingToken);
+                    await WorkerLocks.RunAloneAsync(scopes, WorkerLocks.Periodic.CampaignReview, () => campaigns.SweepAsync(stoppingToken), stoppingToken);
                 }
 
                 if (DateTimeOffset.UtcNow >= nextFleet)
                 {
                     nextFleet = DateTimeOffset.UtcNow + fleetEvery;
-                    await fleet.SweepAsync(stoppingToken);
+                    await WorkerLocks.RunAloneAsync(scopes, WorkerLocks.Periodic.FleetSweep, () => fleet.SweepAsync(stoppingToken), stoppingToken);
                 }
 
                 if (DateTimeOffset.UtcNow >= nextReports)
                 {
                     nextReports = DateTimeOffset.UtcNow + reportsEvery;
-                    worked += await reports.EnqueueDueAsync(stoppingToken);
+                    await WorkerLocks.RunAloneAsync(scopes, WorkerLocks.Periodic.ReportSchedule, async () => worked += await reports.EnqueueDueAsync(stoppingToken),
+                        stoppingToken);
                 }
 
                 if (DateTimeOffset.UtcNow >= nextRetention)
                 {
                     nextRetention = DateTimeOffset.UtcNow + retentionEvery;
-                    await retention.SweepAsync(stoppingToken);
+                    await WorkerLocks.RunAloneAsync(scopes, WorkerLocks.Periodic.Retention, () => retention.SweepAsync(stoppingToken), stoppingToken);
                 }
 
                 if (DateTimeOffset.UtcNow >= nextSync)
                 {
                     nextSync = DateTimeOffset.UtcNow + syncEvery;
-                    await dependencyTrack.EnqueueDueAsync(stoppingToken);
+                    await WorkerLocks.RunAloneAsync(scopes, WorkerLocks.Periodic.DependencyTrackSchedule, () => dependencyTrack.EnqueueDueAsync(stoppingToken),
+                        stoppingToken);
                 }
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)

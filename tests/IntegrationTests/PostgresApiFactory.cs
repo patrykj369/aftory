@@ -28,9 +28,39 @@ public sealed class PostgresApiFactory : WebApplicationFactory<Program>, IAsyncL
 {
     public const string TestSignInPath = "/test/sign-in";
 
-    private readonly PostgreSqlContainer _db = new PostgreSqlBuilder("postgres:17-alpine")
-        .WithDatabase("aftory_test")
-        .Build();
+    private readonly PostgreSqlContainer _db = DatabaseSettings(new PostgreSqlBuilder("postgres:17-alpine").WithDatabase("aftory_test")).Build();
+
+    /// <summary>
+    /// The database settings of the scale test (docs/48 §6), from AFTORY_SCALE_PG. Without it, Testcontainers' defaults for
+    /// tests: fsync, full_page_writes and synchronous_commit off, which makes writes cheaper than in production.
+    /// "durable" turns them on again with the image's other defaults; "tuned" also starts with deploy/postgres/aftory.conf,
+    /// as the self-hosted Compose stack does (PSCP-082).
+    /// </summary>
+    private static PostgreSqlBuilder DatabaseSettings(PostgreSqlBuilder builder)
+    {
+        string[] durable = ["-c", "fsync=on", "-c", "full_page_writes=on", "-c", "synchronous_commit=on"];
+        switch (Environment.GetEnvironmentVariable("AFTORY_SCALE_PG"))
+        {
+            case "durable":
+                return builder.WithCommand(durable);
+            case "tuned":
+                var dir = new DirectoryInfo(AppContext.BaseDirectory);
+                while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "deploy", "postgres", "aftory.conf")))
+                {
+                    dir = dir.Parent;
+                }
+
+                var config = File.ReadAllBytes(Path.Combine(dir?.FullName ?? throw new FileNotFoundException("deploy/postgres/aftory.conf not found"),
+                    "deploy", "postgres", "aftory.conf"));
+                // Settings given on the command line win over the file; the durable ones come after Testcontainers' own.
+#pragma warning disable CS0618 // the replacement overload's path type is not public in Testcontainers 4.17
+                return builder.WithResourceMapping(config, "/etc/postgresql/aftory/aftory.conf")
+#pragma warning restore CS0618
+                    .WithCommand(["-c", "config_file=/etc/postgresql/aftory/aftory.conf", .. durable]);
+            default:
+                return builder;
+        }
+    }
 
     private readonly SemaphoreSlim _migrated = new(1, 1);
     private bool _isMigrated;

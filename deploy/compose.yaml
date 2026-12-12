@@ -32,8 +32,11 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-aftory}
       POSTGRES_USER: ${POSTGRES_USER:-aftory}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    # Settings for Aftory's load (docs/48 §5a); your own changes go in postgres/local.conf, which this file includes last.
+    command: ["postgres", "-c", "config_file=/etc/postgresql/aftory/aftory.conf"]
     volumes:
       - db-data:/var/lib/postgresql/data
+      - ./postgres:/etc/postgresql/aftory:ro
     # No published port: only api, worker and migrate reach the database, over the Compose network.
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
@@ -86,6 +89,9 @@ services:
 
   worker:
     image: ${AFTORY_IMAGE_PREFIX:-aftory}/worker:${AFTORY_VERSION:?Set AFTORY_VERSION in .env}
+    # More than one worker share the queues safely (docs/48 §5); measured gain and when to add one: docs/48 §6.
+    deploy:
+      replicas: ${AFTORY_WORKERS:-1}
     environment:
       <<: *dotnet-env
       ConnectionStrings__Aftory: Host=db;Port=5432;Database=${POSTGRES_DB:-aftory};Username=aftory_worker;Password=${AFTORY_DB_WORKER_PASSWORD:?Set AFTORY_DB_WORKER_PASSWORD in .env}

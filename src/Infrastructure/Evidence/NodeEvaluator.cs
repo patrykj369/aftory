@@ -159,8 +159,22 @@ public sealed class NodeEvaluator(AftoryDbContext db, EvidencePolicies policies,
     }
 
     /// <summary>Evaluates and records the nodes whose result differs from their last recorded evaluation.</summary>
+    /// <remarks>
+    /// Several workers may handle events about the same node at once (PSCP-082). The nodes are locked for the rest of the
+    /// transaction before anything is read, so the second worker computes after the first one committed and finds its
+    /// evaluation as the previous one: one change is recorded once, and the newest record is the one computed last.
+    /// </remarks>
     public async Task<int> RecordAsync(IReadOnlyCollection<Guid> nodeIds, string trigger, CancellationToken ct)
     {
+        if (db.Database.CurrentTransaction is null)
+        {
+            await using var tx = await db.Database.BeginTransactionAsync(ct);
+            var recorded = await RecordAsync(nodeIds, trigger, ct);
+            await tx.CommitAsync(ct);
+            return recorded;
+        }
+
+        await WorkerLocks.LockNodesAsync(db, nodeIds, ct);
         var current = await ComputeAsync(nodeIds, ct);
         var ids = current.Keys.ToList();
         // Only the newest evaluation of each node, chosen in the database: a node's history grows with every change.

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 # Operator tool of the Aftory self-hosted distribution (PSCP-056, docs/49). Run it from the installation directory,
-# the unpacked release bundle: compose.yaml, .env, nginx/, tls/, images/ and this script side by side.
+# the unpacked release bundle: compose.yaml, .env, nginx/, postgres/, tls/, images/ and this script side by side.
 #
 #   aftoryctl install                 load the bundled images, write .env with generated secrets, start, wait until healthy
 #   aftoryctl status                  containers, health and the operations alarms (exit 0 ok, 1 warning, 2 critical)
@@ -74,13 +74,17 @@ load_images() {
 }
 
 wait_healthy() {
-  local service status
+  local service status ids id
   for _ in $(seq 1 90); do
     local all=1
     for service in api worker web; do
-      status="$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' \
-        "$("${compose[@]}" ps -q "$service" 2>/dev/null)" 2>/dev/null || echo missing)"
-      [ "$status" = healthy ] || [ "$status" = running ] || all=0
+      # Every container of the service: AFTORY_WORKERS can run more than one worker.
+      ids="$("${compose[@]}" ps -q "$service" 2>/dev/null || true)"
+      [ -n "$ids" ] || all=0
+      for id in $ids; do
+        status="$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "$id" 2>/dev/null || echo missing)"
+        [ "$status" = healthy ] || [ "$status" = running ] || all=0
+      done
     done
     [ "$all" = 1 ] && return 0
     sleep 2
@@ -224,12 +228,15 @@ cmd_upgrade() {
   rm -rf "$here/.previous"
   mkdir -p "$here/.previous"
   cp -a "$here/compose.yaml" "$here/nginx" "$here/aftoryctl" "$here/backup.sh" "$here/restore.sh" "$here/VERSION" "$env_file" "$here/.previous/"
+  if [ -d "$here/postgres" ]; then cp -a "$here/postgres" "$here/.previous/"; fi
   printf '%s\n' "$backup" > "$here/.previous/backup-path"
 
   say "install the files of Aftory $to"
   cp -a "$bundle/compose.yaml" "$bundle/backup.sh" "$bundle/restore.sh" "$bundle/VERSION" "$bundle/.env.example" "$here/"
   rm -rf "$here/nginx" && cp -a "$bundle/nginx" "$here/nginx"
   if [ -d "$bundle/demo" ]; then rm -rf "$here/demo" && cp -a "$bundle/demo" "$here/demo"; fi
+  # Database settings: the release's file is replaced, your postgres/local.conf stays.
+  if [ -f "$bundle/postgres/aftory.conf" ]; then mkdir -p "$here/postgres" && cp -a "$bundle/postgres/aftory.conf" "$here/postgres/aftory.conf"; fi
   env_set AFTORY_VERSION "$to"
 
   say "migrate and start Aftory $to"
@@ -257,6 +264,7 @@ cmd_rollback() {
   cp -a "$here/.previous/compose.yaml" "$here/.previous/backup.sh" "$here/.previous/restore.sh" "$here/.previous/VERSION" "$here/"
   cp -a "$here/.previous/.env" "$env_file"
   rm -rf "$here/nginx" && cp -a "$here/.previous/nginx" "$here/nginx"
+  if [ -f "$here/.previous/postgres/aftory.conf" ]; then cp -a "$here/.previous/postgres/aftory.conf" "$here/postgres/aftory.conf"; fi
   say "restore the data from $backup"
   # The previous version must not migrate the newer schema forward or meet it: the database is replaced first.
   "${compose[@]}" up -d db

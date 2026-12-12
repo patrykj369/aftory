@@ -41,6 +41,9 @@ public sealed class ScaleTests : IClassFixture<PostgresApiFactory>, IAsyncLifeti
     private static readonly int Releases = Size("AFTORY_SCALE_RELEASES", 50);
     private static readonly int Events = Size("AFTORY_SCALE_EVENTS", 100_000);
     private static readonly int Senders = Size("AFTORY_SCALE_SENDERS", 32);
+    /// <summary>Worker loops side by side (PSCP-082), each with its own job runner identity, as separate worker containers have.</summary>
+    private static readonly int Workers = Size("AFTORY_SCALE_WORKERS", 1);
+
     private static readonly TimeSpan ReadPhase = TimeSpan.FromSeconds(Size("AFTORY_SCALE_READ_SECONDS", 60));
 
     /// <summary>
@@ -117,8 +120,18 @@ public sealed class ScaleTests : IClassFixture<PostgresApiFactory>, IAsyncLifeti
 
         Directory.CreateDirectory(Out);
         Header();
+        await using (var connection = new NpgsqlConnection(_factory.ConnectionString))
+        {
+            await connection.OpenAsync();
+            await using var settings = new NpgsqlCommand("""
+                SELECT string_agg(name || '=' || current_setting(name), ', ' ORDER BY name) FROM pg_settings
+                 WHERE name IN ('shared_buffers', 'work_mem', 'random_page_cost', 'jit', 'fsync', 'synchronous_commit', 'full_page_writes', 'max_wal_size')
+                """, connection);
+            _md.AppendLine(CultureInfo.InvariantCulture, $"Database settings in effect: {await settings.ExecuteScalarAsync()}").AppendLine();
+        }
+
         using var stop = new CancellationTokenSource();
-        var worker = Task.Run(() => WorkerLoopAsync(stop.Token));
+        var worker = Task.WhenAll(Enumerable.Range(0, Workers).Select(i => Task.Run(() => WorkerLoopAsync(i, stop.Token))));
         try
         {
             await SeedAsync();
@@ -146,16 +159,16 @@ public sealed class ScaleTests : IClassFixture<PostgresApiFactory>, IAsyncLifeti
         _md.AppendLine("# Aftory scale run (PSCP-051)").AppendLine()
             .AppendLine(CultureInfo.InvariantCulture, $"- Date: {DateTimeOffset.UtcNow:yyyy-MM-dd HH:mm} UTC")
             .AppendLine(CultureInfo.InvariantCulture, $"- Machine: {Environment.ProcessorCount} logical CPUs ({cpu ?? "unknown"}), {memory} RAM, {System.Runtime.InteropServices.RuntimeInformation.OSDescription}")
-            .AppendLine(CultureInfo.InvariantCulture, $"- .NET {Environment.Version}; PostgreSQL 17 (postgres:17-alpine) in Docker on the same machine; API on Kestrel over loopback HTTP; one worker loop in the same process")
+            .AppendLine(CultureInfo.InvariantCulture, $"- .NET {Environment.Version}; PostgreSQL 17 (postgres:17-alpine) in Docker on the same machine, settings: {Environment.GetEnvironmentVariable("AFTORY_SCALE_PG") ?? "test (fsync off)"}; API on Kestrel over loopback HTTP; {Workers} worker loop(s) in the same process")
             .AppendLine(CultureInfo.InvariantCulture, $"- Data: {Tenants} organisations × {Installations} installations × {NodesPerInstallation} nodes, {Releases} releases, {Events:N0} runtime events each (synthetic)")
             .AppendLine();
     }
 
     /// <summary>What the worker process does, in a loop: outbox (evaluations), jobs, heartbeat.</summary>
-    private async Task WorkerLoopAsync(CancellationToken ct)
+    private async Task WorkerLoopAsync(int index, CancellationToken ct)
     {
         var outbox = _factory.Services.GetRequiredService<OutboxDispatcher>();
-        var jobs = _factory.Services.GetRequiredService<JobRunner>();
+        var jobs = index == 0 ? _factory.Services.GetRequiredService<JobRunner>() : ActivatorUtilities.CreateInstance<JobRunner>(_factory.Services);
         var started = DateTimeOffset.UtcNow;
         var nextBeat = DateTimeOffset.MinValue;
         while (!ct.IsCancellationRequested)
@@ -165,7 +178,7 @@ public sealed class ScaleTests : IClassFixture<PostgresApiFactory>, IAsyncLifeti
                 if (DateTimeOffset.UtcNow >= nextBeat)
                 {
                     await using var scope = _factory.Services.CreateAsyncScope();
-                    await scope.ServiceProvider.GetRequiredService<OperationsMonitor>().BeatAsync("scale-worker", started, ct);
+                    await scope.ServiceProvider.GetRequiredService<OperationsMonitor>().BeatAsync($"scale-worker-{index}", started, ct);
                     nextBeat = DateTimeOffset.UtcNow.AddSeconds(10);
                 }
 

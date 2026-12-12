@@ -117,6 +117,10 @@ sql() { docker compose -f "$work/install/compose.yaml" --env-file "$work/install
 curl -sk -o /dev/null -H 'Cookie: __Host-aftory=forged' "$https/api/v1/me"
 roles=$(sql "SELECT string_agg(DISTINCT usename, ',' ORDER BY usename) FROM pg_stat_activity WHERE usename IN ('aftory_api', 'aftory_worker', 'aftory') AND backend_type = 'client backend' AND pid <> pg_backend_pid()")
 check "1 database roles" "API as aftory_api, worker as aftory_worker, owner only for migrate" "connected: $roles" "$([ "$roles" = aftory_api,aftory_worker ] && echo 1 || echo 0)"
+# PSCP-082: the database runs with postgres/aftory.conf (docs/48 §5a), durable writes untouched.
+pgset=$(sql "SELECT current_setting('shared_buffers') || ' jit=' || current_setting('jit') || ' fsync=' || current_setting('fsync') || ' synchronous_commit=' || current_setting('synchronous_commit')")
+check "1 PostgreSQL settings" "postgres/aftory.conf applied: shared_buffers 1GB, jit off, fsync and synchronous_commit on" "$pgset" \
+  "$([ "$pgset" = "1GB jit=off fsync=on synchronous_commit=on" ] && echo 1 || echo 0)"
 policies=$(sql "SELECT count(*) FROM pg_policies WHERE schemaname = 'aftory' AND policyname = 'tenant_isolation'")
 open_tables=$(sql "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname = 'tenant_id' WHERE n.nspname = 'aftory' AND c.relkind = 'r' AND NOT c.relrowsecurity")
 check "1 row-level security" "a policy on every table with tenant_id" "$policies policies, $open_tables tables without" "$([ "$policies" -ge 50 ] && [ "$open_tables" = 0 ] && echo 1 || echo 0)"
@@ -173,6 +177,19 @@ version=$(grep '^AFTORY_VERSION=' .env | cut -d= -f2)
 image=$(docker inspect -f '{{.Config.Image}}' "$(docker compose -f compose.yaml --env-file .env ps -q api)")
 check "4 upgrade $v1 -> $v2" "missing role passwords generated, backup first, new images, healthy, verify consistent, data kept, the application reports $v2 and records the upgrade history" "$(( $(date +%s) - t0 )) s, .env $version, api $image, tenants $(tenants), $(grep -c '^consistent' "$work/upgrade.log") consistent, running $(running), history $(upgrade_history)" \
   "$([ "$ok" = 1 ] && [ "$version" = "$v2" ] && [ "$image" = "aftory/api:$v2" ] && [ "$(tenants)" = 1 ] && [ "$(running)" = "$v2" ] && [ "$(upgrade_history)" = "$v1,$v2" ] && echo 1 || echo 0)"
+
+# PSCP-082: a second worker from .env (docs/48 §5), then back to one for the failure tests below.
+workers_healthy() { local n=0 id; for id in $(docker compose -f compose.yaml --env-file .env ps -q worker); do
+  [ "$(docker inspect -f '{{.State.Health.Status}}' "$id")" = healthy ] && n=$((n + 1)); done; echo "$n"; }
+grep -q '^AFTORY_WORKERS=' .env || echo 'AFTORY_WORKERS=1' >> .env
+sed -i 's|^AFTORY_WORKERS=.*|AFTORY_WORKERS=2|' .env
+docker compose -f compose.yaml --env-file .env up -d worker >/dev/null 2>&1
+for _ in $(seq 1 60); do [ "$(workers_healthy)" = 2 ] && break; sleep 3; done
+two=$(workers_healthy)
+"$ctl" status > "$work/status2.txt" 2>&1 && st=0 || st=$?
+check "4 two workers" "AFTORY_WORKERS=2 starts a second worker, both healthy, status ok" "$two healthy, status exit $st" "$([ "$two" = 2 ] && [ "$st" = 0 ] && echo 1 || echo 0)"
+sed -i 's|^AFTORY_WORKERS=.*|AFTORY_WORKERS=1|' .env
+docker compose -f compose.yaml --env-file .env up -d worker >/dev/null 2>&1
 
 # ---- 5. failed upgrade rolls back --------------------------------------------------------------------------------------------
 "$ctl" create-tenant gamma "Gamma Labs" >/dev/null
