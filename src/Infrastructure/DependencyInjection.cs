@@ -80,6 +80,7 @@ public static class DependencyInjection
         services.AddSingleton<Products.CycloneDxValidator>();
         services.AddScoped<IJobHandler, Products.SbomImportHandler>();
         services.AddScoped<Findings.FindingImports>();
+        services.AddScoped<Findings.ExploitDataService>();
         services.AddSingleton<Findings.FindingReportValidator>();
         services.AddScoped<IJobHandler, Findings.FindingImportHandler>();
         services.AddScoped<Findings.ReleaseAssessments>();

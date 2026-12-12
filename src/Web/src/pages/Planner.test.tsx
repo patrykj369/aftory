@@ -78,7 +78,7 @@ function client(over: Partial<PlannerClient> = {}): PlannerClient {
     getPlan: vi.fn(() => Promise.reject(new Error('unused'))),
     computePlan: vi.fn(() => Promise.reject(new Error('unused'))),
     approvePlan: vi.fn(() => Promise.reject(new Error('unused'))),
-    listCampaigns: vi.fn(() => Promise.resolve({ items: [summary] })),
+    listCampaigns: vi.fn(() => Promise.resolve({ items: [summary], sort: 'newest' as const, exploitSources: { kev: null, epss: null } })),
     listCustomers: vi.fn(() =>
       Promise.resolve({ items: [{ id: 'cs', name: 'Hospital South' }], page: { total: 1, nextCursor: null } }),
     ) as unknown as PlannerClient['listCustomers'],

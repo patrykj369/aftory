@@ -48,6 +48,8 @@ function client(over: Partial<CampaignsClient> = {}): CampaignsClient {
         items: [
           { campaign: campaign(), included: 3, excluded: 1, openTasks: 2 },
         ],
+        sort: "newest" as const,
+        exploitSources: { kev: null, epss: null },
       }),
     ),
     createCampaign: vi.fn(() =>
@@ -82,7 +84,59 @@ const renderPage = (roles: Role[], api = client()) => {
   return api;
 };
 
+const kevImport = {
+  id: "i1",
+  kind: "kev" as const,
+  fileName: "known_exploited_vulnerabilities.json",
+  documentSha256: "ab".repeat(32),
+  size: 100,
+  version: "2026.12.11",
+  publishedAt: "2026-12-11T00:00:00Z",
+  entries: 1400,
+  importedAt: "2026-12-12T09:00:00Z",
+  importedBy: null,
+};
+
 describe("Campaigns", () => {
+  it("orders known exploited first on request and names the KEV file behind the order", async () => {
+    const exploited = campaign({
+      id: "0b1e2c3d-0000-4000-8000-000000000002",
+      vulnerabilityId: "CVE-2026-1000",
+      title: "CVE-2026-1000 in Lab App",
+    });
+    const listCampaigns = vi.fn((_t: string, _s?: AbortSignal, sort: "newest" | "priority" = "newest") =>
+      Promise.resolve({
+        items: [
+          {
+            campaign: exploited,
+            included: 1,
+            excluded: 0,
+            openTasks: 1,
+            exploitation: {
+              cve: "CVE-2026-1000",
+              viaAlias: false,
+              kev: { dateAdded: "2026-12-01", dueDate: null, knownRansomware: true },
+              epss: { score: 0.97432, percentile: 0.999 },
+            },
+          },
+        ],
+        sort,
+        exploitSources: { kev: kevImport, epss: null },
+      }),
+    );
+    renderPage(["viewer"], client({ listCampaigns }));
+
+    await screen.findByRole("link", { name: "CVE-2026-1000 in Lab App" });
+    expect(screen.getByText(/KEV · ransomware/)).toBeTruthy();
+    expect(screen.getByText("EPSS 97.43% (percentile 99.9%)")).toBeTruthy();
+    expect(screen.getByText(/KEV: known_exploited_vulnerabilities\.json, published/)).toBeTruthy();
+    expect(screen.getByText(/EPSS: not loaded/)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Known exploited first" }));
+    await vi.waitFor(() => expect(listCampaigns).toHaveBeenLastCalledWith("t1", expect.anything(), "priority"));
+    expect(screen.getByRole("button", { name: "Known exploited first" }).getAttribute("aria-pressed")).toBe("true");
+  });
+
   it("lists campaigns with status, scope and open tasks; viewers get no form", async () => {
     renderPage(["viewer"]);
 

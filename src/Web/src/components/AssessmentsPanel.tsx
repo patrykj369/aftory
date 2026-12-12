@@ -4,9 +4,11 @@ import { ApiError } from '../api/client';
 import * as assessmentsApi from '../api/assessments';
 import type { Assessment, AssessmentHistory, AssessmentOverview, Outcome } from '../api/assessments';
 import { isVulnerabilityId, needsEvidence, outcomes } from '../api/assessments';
+import type { ExploitSources } from '../api/exploitData';
 import type { Membership } from '../api/identity';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
+import { ExploitBadge, ExploitSourcesLine } from './Exploitation';
 
 export type AssessmentsClient = Pick<typeof assessmentsApi, 'listAssessments' | 'getAssessmentHistory' | 'reviseAssessment' | 'approveAssessment'>;
 
@@ -39,6 +41,7 @@ export function AssessmentsPanel({
 }) {
   const { t } = useI18n();
   const [list, setList] = useState<Load<AssessmentOverview[]>>({ kind: 'loading' });
+  const [sources, setSources] = useState<ExploitSources | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
   const reload = useCallback(() => setVersion((v) => v + 1), []);
@@ -46,7 +49,10 @@ export function AssessmentsPanel({
   useEffect(() => {
     const controller = new AbortController();
     client.listAssessments(tenant.tenantId, releaseId, controller.signal).then(
-      (items) => setList({ kind: 'ready', value: items }),
+      (page) => {
+        setList({ kind: 'ready', value: page.items });
+        setSources(page.exploitSources ?? null);
+      },
       () => !controller.signal.aborted && setList({ kind: 'failed' }),
     );
     return () => controller.abort();
@@ -98,6 +104,7 @@ export function AssessmentsPanel({
                         <span className={`sev sev--${o.highestSeverity}`}>{t(`severity.${o.highestSeverity}` as MessageKey)}</span>
                       </span>
                     )}
+                    <ExploitBadge value={o.exploitation} />
                   </td>
                   <td data-label={t('assessments.findings')}>
                     {o.findings.reported + o.findings.notReported === 0
@@ -127,6 +134,7 @@ export function AssessmentsPanel({
               ))}
             </tbody>
           </table>
+          <ExploitSourcesLine sources={sources} />
         </div>
       )}
 

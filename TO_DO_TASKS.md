@@ -50,7 +50,6 @@ Bez stałych cykli wydań: funkcje powstają po kolei, każda jako osobne zadani
 
 | ID | P | Zadanie | Zależności | AC / wymagania |
 |---|---|---|---|---|
-| PSCP-082 | P1 | drugi worker i strojenie PostgreSQL | 051, 065 | Pomiar dwóch workerów (`SKIP LOCKED`), czas od zdarzenia do oceny przy przeciążeniu z docs/48 §6; zalecenia do runbooka |
 | PSCP-083 | P1 | import KEV i EPSS z pliku, kolejność podatności i kampanii | 014, 030 | Plik dostarcza administrator, Aftory nie łączy się na zewnątrz; wpływ tylko na sortowanie i priorytet, nigdy na stan bezpieczeństwa ani dowód; data i źródło pliku widoczne |
 | PSCP-084 | P1 | pakiet dowodów dla klienta (HTML, CSV, PDF) | 035, 049 | Raport per klient: co było podatne, co zweryfikowano, kiedy i jakim dowodem, z mianownikiem i unknown; PDF bez płatnych bibliotek (licencja zależności sprawdzona w PR); viewer może eksportować (docs/47) |
 | PSCP-085 | P1 | zegar zgłoszeń CRA dla aktywnie wykorzystywanych podatności (24 h, 72 h, 14 dni) | 057, 083 | Ślad: kiedy producent się dowiedział, co i kiedy zrobił; bez wysyłki do ENISA i bez deklaracji zgodności |

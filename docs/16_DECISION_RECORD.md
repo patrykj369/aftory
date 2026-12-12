@@ -93,6 +93,7 @@ Nazwa Aftory (ADR-015), znak Aftermark, kanoniczna paleta i Afi Peak (ADR-017) s
 | Druga technologia SDK | Java (JVM), wybór właściciela; najpierw spike metody tożsamości w labie, „wspierane” dopiero po testach (PSCP-089, ADR-026) |
 | Mapowanie grup z IdP (PSCP-080, propozycja w PR do akceptacji) | Drugie, opcjonalne wejście do organizacji obok zaproszeń (FR-002 bez zmian dla organizacji bez mapowania). Reguły per organizacja, związane z issuerem; grupy tylko z tokenu ID; członkowie z zaproszenia nietknięci; ręczne odwołanie wygrywa z grupami; ostatni administrator chroniony. Szczegóły docs/17 §2b |
 | Kilka workerów i ustawienia bazy (PSCP-082, propozycja w PR do akceptacji) | Liczba workerów to ustawienie operatora (`AFTORY_WORKERS`, domyślnie 1), bez wybierania lidera: oceny blokują swoje węzły i instalacje, zadania okresowe robi jeden worker naraz (docs/48 §5). Baza w Compose startuje z `deploy/postgres/aftory.conf`, operator zmienia ją w `local.conf` (docs/48 §5a). Test skali mierzy z trwałymi zapisami jak produkcja |
+| KEV i EPSS z pliku (PSCP-083, propozycja w PR do akceptacji) | Dane per organizacja, wgrywa Administrator, Aftory nic nie pobiera. Nowy plik zastępuje bieżące wartości, historia i oryginały zostają. Wpływ tylko na kolejność kampanii (`sort=priority`) i ocen wydania; aliasy CVE z wyników skanera liczą się do dopasowania, odpowiedź to mówi. Źródło (plik, data publikacji, data wgrania) przy każdej uporządkowanej liście. Szczegóły docs/51 |
 
 Kolejność funkcji: backlog, sekcja „M6 — rozwój po MVP”.
 

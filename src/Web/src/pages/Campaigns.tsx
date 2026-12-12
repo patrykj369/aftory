@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 import { useEffect, useState, type FormEvent } from 'react';
 import * as campaignsApi from '../api/campaigns';
-import type { CampaignSummary } from '../api/campaigns';
+import type { CampaignSort, CampaignSummary } from '../api/campaigns';
 import { ApiError } from '../api/client';
+import type { ExploitSources } from '../api/exploitData';
 import type { Membership } from '../api/identity';
+import { ExploitBadge, ExploitSourcesLine } from '../components/Exploitation';
 import * as productsApi from '../api/products';
 import type { Product } from '../api/products';
 import { useI18n } from '../i18n/I18nProvider';
@@ -18,7 +20,7 @@ const defaultClient: CampaignsClient = {
   listProducts: productsApi.listProducts,
 };
 
-type Load = { kind: 'loading' } | { kind: 'failed' } | { kind: 'ready'; items: CampaignSummary[] };
+type Load = { kind: 'loading' } | { kind: 'failed' } | { kind: 'ready'; items: CampaignSummary[]; sources: ExploitSources | null };
 
 /** End of the chosen day in the viewer's time zone, as an RFC 3339 timestamp. */
 export const endOfDay = (date: string) => (date ? new Date(`${date}T23:59:59`).toISOString() : undefined);
@@ -29,15 +31,16 @@ export const campaignStatusTag = (status: string) => (status === 'open' || statu
 export function Campaigns({ tenant, client = defaultClient }: { tenant: Membership; client?: CampaignsClient }) {
   const { t, formatDate } = useI18n();
   const [load, setLoad] = useState<Load>({ kind: 'loading' });
+  const [sort, setSort] = useState<CampaignSort>('newest');
 
   useEffect(() => {
     const controller = new AbortController();
-    client.listCampaigns(tenant.tenantId, controller.signal).then(
-      (page) => setLoad({ kind: 'ready', items: page.items }),
+    client.listCampaigns(tenant.tenantId, controller.signal, sort).then(
+      (page) => setLoad({ kind: 'ready', items: page.items, sources: page.exploitSources ?? null }),
       () => !controller.signal.aborted && setLoad({ kind: 'failed' }),
     );
     return () => controller.abort();
-  }, [client, tenant.tenantId]);
+  }, [client, tenant.tenantId, sort]);
 
   return (
     <>
@@ -52,6 +55,14 @@ export function Campaigns({ tenant, client = defaultClient }: { tenant: Membersh
         <h2 id="campaigns-list" className="visually-hidden">
           {t('campaigns.title')}
         </h2>
+        <div className="sort-toggle" role="group" aria-label={t('campaigns.sort')}>
+          <span className="hint">{t('campaigns.sort')}</span>
+          {(['newest', 'priority'] as const).map((s) => (
+            <button key={s} type="button" className={s === sort ? 'button-secondary' : 'button-quiet'} aria-pressed={s === sort} onClick={() => setSort(s)}>
+              {t(s === 'newest' ? 'campaigns.sort.newest' : 'campaigns.sort.priority')}
+            </button>
+          ))}
+        </div>
         {load.kind === 'loading' && <p className="hint">{t('products.loading')}</p>}
         {load.kind === 'failed' && (
           <p className="notice" role="alert">
@@ -72,13 +83,14 @@ export function Campaigns({ tenant, client = defaultClient }: { tenant: Membersh
                 </tr>
               </thead>
               <tbody>
-                {load.items.map(({ campaign: c, included, excluded, openTasks }) => (
+                {load.items.map(({ campaign: c, included, excluded, openTasks, exploitation }) => (
                   <tr key={c.id}>
                     <td data-label={t('campaigns.campaign')}>
                       <Link href={`/campaigns/${c.id}`}>{c.title}</Link>
                       <span className="hint observation__sub">
                         <span className="mono">{c.vulnerabilityId}</span> · {c.productName} · {c.ownerRef}
                       </span>
+                      <ExploitBadge value={exploitation} />
                     </td>
                     <td data-label={t('campaigns.status')}>
                       <span className={campaignStatusTag(c.status)}>{t(`campaign.status.${c.status}` as MessageKey)}</span>
@@ -94,6 +106,7 @@ export function Campaigns({ tenant, client = defaultClient }: { tenant: Membersh
             </table>
           </div>
         )}
+        {load.kind === 'ready' && load.items.length > 0 && <ExploitSourcesLine sources={load.sources} />}
       </section>
     </>
   );

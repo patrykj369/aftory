@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Aftory API
-  version: 1.0.0-draft.31
+  version: 1.0.0-draft.32
   summary: Versioned HTTP contract of the Aftory platform (PSCP-004).
   description: |
     Contract-first description of the MVP API (docs/06 §3). `x-aftory-status` says whether an
@@ -1587,7 +1587,8 @@ paths:
       operationId: listAssessments
       summary: >-
         One row per vulnerability that has a finding or an assessment in the release. Rows needing a decision (unassessed,
-        draft, review_required) come first, then by highest severity. effectiveOutcome is the approved outcome; a draft, a
+        draft, review_required) come first, then known exploited (KEV) and the higher EPSS score (PSCP-083), then by highest
+        severity. effectiveOutcome is the approved outcome; a draft, a
         review or no assessment at all count as unknown (docs/05 §4.3, T-SCA-01).
       x-aftory-status: implemented
       x-aftory-task: PSCP-015
@@ -1600,9 +1601,10 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [items]
+                required: [items, exploitSources]
                 properties:
                   items: { type: array, items: { $ref: '#/components/schemas/AssessmentOverview' } }
+                  exploitSources: { $ref: '#/components/schemas/ExploitSources' }
         default: { $ref: '#/components/responses/Problem' }
 
   /releases/{releaseId}/assessments/{vulnerabilityId}:
@@ -1689,6 +1691,113 @@ paths:
         '409': { $ref: '#/components/responses/Problem' }
         '412': { $ref: '#/components/responses/Problem' }
         '428': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /exploit-data:
+    get:
+      tags: [Findings and assessments]
+      operationId: getExploitData
+      summary: >-
+        The KEV and EPSS files the organisation's order is based on (PSCP-083): the newest of each kind, how many of the
+        organisation's vulnerabilities each matches (by CVE identifier or a scanner-reported CVE alias), and the last 20
+        imports. Aftory never downloads these files itself.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-083
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Current files and history
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ExploitStatus' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /exploit-data/kev:
+    post:
+      tags: [Findings and assessments]
+      operationId: importKev
+      summary: >-
+        Load the CISA KEV catalogue (known_exploited_vulnerabilities.json) as published. Replaces the current KEV values in
+        one transaction; the import and the original stay on record. A file with any bad entry is refused as a whole.
+        Administrator only. Orders lists; never changes a state, an assessment or evidence.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-083
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - name: fileName
+          in: query
+          required: false
+          schema: { type: string, maxLength: 260 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '201':
+          description: Imported
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ExploitImportResult' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '413': { $ref: '#/components/responses/Problem' }
+        '415': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /exploit-data/epss:
+    post:
+      tags: [Findings and assessments]
+      operationId: importEpss
+      summary: >-
+        Load the FIRST EPSS daily scores (epss_scores-YYYY-MM-DD.csv, plain or gzip). Same rules as the KEV import.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-083
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - name: fileName
+          in: query
+          required: false
+          schema: { type: string, maxLength: 260 }
+      requestBody:
+        required: true
+        content:
+          text/csv:
+            schema: { type: string }
+          application/gzip:
+            schema: { type: string, format: binary }
+      responses:
+        '201':
+          description: Imported
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ExploitImportResult' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '413': { $ref: '#/components/responses/Problem' }
+        '415': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /exploit-data/imports/{importId}/document:
+    parameters:
+      - name: importId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [Findings and assessments]
+      operationId: downloadExploitData
+      summary: The file as it was uploaded, byte for byte.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-083
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Original file
+          content:
+            application/json: { schema: { type: object } }
+            application/octet-stream: { schema: { type: string, format: binary } }
+        '404': { $ref: '#/components/responses/Problem' }
         default: { $ref: '#/components/responses/Problem' }
 
   /exposures:
@@ -2778,11 +2887,18 @@ paths:
     get:
       tags: [Campaigns]
       operationId: listCampaigns
-      summary: Campaigns of the organisation, newest first, with scope and open task counts (at most 500).
+      summary: >-
+        Campaigns of the organisation with scope and open task counts (at most 500). Newest first by default;
+        `sort=priority` puts known exploited vulnerabilities (KEV) first, then the higher EPSS score, then the rest, newest
+        first within equals (PSCP-083). The order never changes a state.
       x-aftory-status: implemented
       x-aftory-task: PSCP-030
       parameters:
         - $ref: '#/components/parameters/Tenant'
+        - name: sort
+          in: query
+          required: false
+          schema: { enum: [newest, priority], default: newest }
       responses:
         '200':
           description: Campaigns
@@ -2790,7 +2906,7 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [items]
+                required: [items, sort, exploitSources]
                 properties:
                   items:
                     type: array
@@ -2802,6 +2918,10 @@ paths:
                         included: { type: integer }
                         excluded: { type: integer }
                         openTasks: { type: integer }
+                        exploitation: { oneOf: [{ $ref: '#/components/schemas/Exploitation' }, { type: 'null' }] }
+                  sort: { enum: [newest, priority] }
+                  exploitSources: { $ref: '#/components/schemas/ExploitSources' }
+        '400': { $ref: '#/components/responses/Problem' }
         default: { $ref: '#/components/responses/Problem' }
     post:
       tags: [Campaigns]
@@ -5305,6 +5425,73 @@ components:
         highestSeverity: { oneOf: [{ $ref: '#/components/schemas/Severity' }, { type: 'null' }] }
         current: { oneOf: [{ $ref: '#/components/schemas/Assessment' }, { type: 'null' }], description: 'Approved or review_required revision.' }
         latest: { oneOf: [{ $ref: '#/components/schemas/Assessment' }, { type: 'null' }] }
+        exploitation: { oneOf: [{ $ref: '#/components/schemas/Exploitation' }, { type: 'null' }] }
+
+    Exploitation:
+      type: object
+      description: >-
+        What the newest KEV and EPSS files say about one vulnerability (PSCP-083). `cve` is its own identifier or, for a
+        GHSA and the like, a CVE alias a scanner reported (`viaAlias`). Orders lists only.
+      required: [cve, viaAlias]
+      properties:
+        cve: { type: string }
+        viaAlias: { type: boolean }
+        kev:
+          oneOf:
+            - type: object
+              required: [dateAdded, knownRansomware]
+              properties:
+                dateAdded: { type: string, format: date }
+                dueDate: { type: [string, 'null'], format: date }
+                knownRansomware: { type: boolean }
+            - type: 'null'
+        epss:
+          oneOf:
+            - type: object
+              required: [score, percentile]
+              properties:
+                score: { type: number, minimum: 0, maximum: 1 }
+                percentile: { type: number, minimum: 0, maximum: 1 }
+            - type: 'null'
+
+    ExploitImport:
+      type: object
+      required: [id, kind, fileName, documentSha256, size, entries, importedAt]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { enum: [kev, epss] }
+        fileName: { type: string }
+        documentSha256: { type: string }
+        size: { type: integer }
+        version: { type: [string, 'null'], description: KEV catalogVersion or EPSS model version. }
+        publishedAt: { type: [string, 'null'], format: date-time, description: KEV dateReleased or EPSS score date, as the file says. }
+        entries: { type: integer }
+        importedAt: { type: string, format: date-time }
+        importedBy: { type: [string, 'null'], format: uuid }
+
+    ExploitSources:
+      type: object
+      description: The files an exploitation order is based on, shown next to it.
+      properties:
+        kev: { oneOf: [{ $ref: '#/components/schemas/ExploitImport' }, { type: 'null' }] }
+        epss: { oneOf: [{ $ref: '#/components/schemas/ExploitImport' }, { type: 'null' }] }
+
+    ExploitStatus:
+      type: object
+      required: [kevMatched, epssMatched, history]
+      properties:
+        kev: { oneOf: [{ $ref: '#/components/schemas/ExploitImport' }, { type: 'null' }] }
+        epss: { oneOf: [{ $ref: '#/components/schemas/ExploitImport' }, { type: 'null' }] }
+        kevMatched: { type: integer }
+        epssMatched: { type: integer }
+        history: { type: array, items: { $ref: '#/components/schemas/ExploitImport' } }
+
+    ExploitImportResult:
+      type: object
+      required: [import, matched]
+      properties:
+        import: { $ref: '#/components/schemas/ExploitImport' }
+        matched: { type: integer }
 
     AssessmentHistory:
       type: object
@@ -5597,6 +5784,8 @@ components:
           properties:
             total: { type: integer, description: Rows after the state and time filters. }
             nextCursor: { type: [string, 'null'] }
+        exploitation: { oneOf: [{ $ref: '#/components/schemas/Exploitation' }, { type: 'null' }], description: What the loaded KEV and EPSS files say about this vulnerability (PSCP-083); context only. }
+        exploitSources: { $ref: '#/components/schemas/ExploitSources' }
         algorithm: { type: string }
         policyRevision: { type: integer }
         evaluatedAt: { type: string, format: date-time }

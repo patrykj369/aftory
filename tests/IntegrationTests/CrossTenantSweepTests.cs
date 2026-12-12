@@ -105,6 +105,10 @@ public class CrossTenantSweepTests(PostgresApiFactory factory) : IClassFixture<P
         ids["finding-imports:importId"] = Id(findings);
         await DrainAsync();
         ids["sbom-revisions:revisionId"] = Id((await Json(await admin.GetAsync(U($"/api/v1/releases/{releases["lab-app-b101"]}/sbom-revisions"))))["items"]![0]!);
+        var kev = new ByteArrayContent(Encoding.UTF8.GetBytes(
+            """{"catalogVersion":"b","vulnerabilities":[{"cveID":"CVE-2024-21907","dateAdded":"2024-01-03"}]}"""));
+        kev.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+        ids["imports:importId"] = Id((await Json(await admin.PostAsync(U("/api/v1/exploit-data/kev"), kev), HttpStatusCode.Created))["import"]!);
 
         var (key, _) = FakeDependencyTrack.Instance.NewKey();
         await Json(await admin.PutAsJsonAsync(U("/api/v1/integrations/dependency-track"), new { baseUrl = FakeDependencyTrack.BaseUrl + "/", apiKey = key }));

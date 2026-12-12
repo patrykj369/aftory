@@ -22,7 +22,7 @@ internal static class AssessmentEndpoints
     public sealed record FindingCountsDto(int Reported, int NotReported);
 
     public sealed record OverviewDto(string VulnerabilityId, string State, string EffectiveOutcome, FindingCountsDto Findings, string? HighestSeverity,
-        AssessmentDto? Current, AssessmentDto? Latest);
+        AssessmentDto? Current, AssessmentDto? Latest, ExploitDataEndpoints.ExploitationDto? Exploitation);
 
     public sealed record HistoryDto(string VulnerabilityId, int LatestRevision, IReadOnlyList<AssessmentDto> Revisions);
 
@@ -30,9 +30,10 @@ internal static class AssessmentEndpoints
 
     public static IEndpointRouteBuilder MapAssessmentEndpoints(this IEndpointRouteBuilder app)
     {
-        app.MapGet("/api/v1/releases/{releaseId:guid}/assessments", async (Guid releaseId, ReleaseAssessments assessments, CancellationToken ct) =>
+        app.MapGet("/api/v1/releases/{releaseId:guid}/assessments", async (Guid releaseId, ReleaseAssessments assessments, ExploitDataService exploitData,
+                CancellationToken ct) =>
                 await assessments.OverviewAsync(releaseId, ct) is { } list
-                    ? TypedResults.Ok(new { items = list.Select(ToDto).ToList() })
+                    ? TypedResults.Ok(new { items = list.Select(ToDto).ToList(), exploitSources = await ExploitDataEndpoints.SourcesAsync(exploitData, ct) })
                     : Problems.NotFound())
             .WithName("ListAssessments").WithTags("Findings and assessments").RequireTenant(Roles.All);
 
@@ -165,6 +166,7 @@ internal static class AssessmentEndpoints
         var effective = o.Current?.Status == AssessmentStatus.Approved ? SnakeEnumPublic.ToWire(o.Current.Outcome) : "unknown";
         return new(o.VulnerabilityId, state, effective, new FindingCountsDto(o.ReportedFindings, o.NotReportedFindings),
             o.HighestSeverity is { } s ? SnakeEnumPublic.ToWire(s) : null,
-            o.Current is null ? null : ToDto(o.Current, o.VulnerabilityId), o.Latest is null ? null : ToDto(o.Latest, o.VulnerabilityId));
+            o.Current is null ? null : ToDto(o.Current, o.VulnerabilityId), o.Latest is null ? null : ToDto(o.Latest, o.VulnerabilityId),
+            ExploitDataEndpoints.ToDto(o.Exploitation));
     }
 }

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Impact of one vulnerability across installations and the evidence trail behind every result (PSCP-025).
 import { api } from './client';
+import type { ExploitSources, Exploitation } from './exploitData';
 import type { InstallationState, TopologyState } from './installedBase';
 import type { Observation } from './sources';
 
@@ -29,6 +30,9 @@ export interface ExposurePage {
   algorithm: string;
   policyRevision: number;
   evaluatedAt: string;
+  /** KEV and EPSS of the vulnerability and the files they come from (PSCP-083); never part of the state. */
+  exploitation?: Exploitation | null;
+  exploitSources?: ExploitSources;
 }
 
 export interface ExposureFilter {

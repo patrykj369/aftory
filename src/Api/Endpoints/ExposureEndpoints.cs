@@ -6,6 +6,7 @@ using Aftory.Api.Http;
 using Aftory.Domain.Identity;
 using Aftory.Domain.Time;
 using Aftory.Infrastructure.Evidence;
+using Aftory.Infrastructure.Findings;
 using Aftory.Infrastructure.Persistence;
 using Aftory.Infrastructure.Persistence.Configurations;
 using Microsoft.EntityFrameworkCore;
@@ -41,7 +42,8 @@ internal static class ExposureEndpoints
     public sealed record PageInfo(int Total, string? NextCursor);
 
     public sealed record ExposurePageDto(string VulnerabilityId, int Scope, bool Truncated, IReadOnlyDictionary<string, int> Totals,
-        IReadOnlyList<ExposureRowDto> Items, PageInfo Page, string Algorithm, int PolicyRevision, DateTimeOffset EvaluatedAt);
+        IReadOnlyList<ExposureRowDto> Items, PageInfo Page, string Algorithm, int PolicyRevision, DateTimeOffset EvaluatedAt,
+        ExploitDataEndpoints.ExploitationDto? Exploitation, ExploitDataEndpoints.ExploitSourcesDto ExploitSources);
 
     /// <summary>Installations evaluated by one impact list or export; the rest is reported as truncated.</summary>
     private const int ImpactInstallationLimit = 2000;
@@ -86,7 +88,8 @@ internal static class ExposureEndpoints
             .WithName("ListGaps").WithTags("Evidence").RequireTenant(Roles.All);
 
         app.MapGet("/api/v1/exposures", async (string? vulnerabilityId, Guid? productId, Guid? customerId, string? state, DateTimeOffset? expiresBefore,
-                string? cursor, int? limit, Exposure exposure, EvidencePolicies policies, IClock clock, AftoryDbContext db, CancellationToken ct) =>
+                string? cursor, int? limit, Exposure exposure, EvidencePolicies policies, IClock clock, AftoryDbContext db, ExploitDataService exploitData,
+                CancellationToken ct) =>
             {
                 var offset = 0;
                 if (cursor is not null && (Cursor.Decode(cursor, 1) is not [var o] || !int.TryParse(o, out offset) || offset < 0))
@@ -107,7 +110,9 @@ internal static class ExposureEndpoints
                 var policy = await policies.CurrentAsync(ct);
                 var evaluatedAt = all.Count > 0 ? all[0].EvaluatedAt : clock.UtcNow;
                 return TypedResults.Ok(new ExposurePageDto(v.Identifier, scope, truncated, ImpactView.Totals(all), [.. page.Select(Row)],
-                    new PageInfo(filtered.Count, next), InstallationAggregator.Algorithm, policy.Revision, evaluatedAt));
+                    new PageInfo(filtered.Count, next), InstallationAggregator.Algorithm, policy.Revision, evaluatedAt,
+                    ExploitDataEndpoints.ToDto((await exploitData.SignalsAsync([v.Id], ct)).GetValueOrDefault(v.Id)),
+                    await ExploitDataEndpoints.SourcesAsync(exploitData, ct)));
             })
             .WithName("ListExposures").WithTags("Evidence").RequireTenant(Roles.All);
 

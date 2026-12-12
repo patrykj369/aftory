@@ -129,6 +129,10 @@ Generowana z `EndpointDataSource` działającej aplikacji. „all roles” = ka�
 | GET | `/api/v1/evidence-policy` | administrator, security-manager |
 | PUT | `/api/v1/evidence-policy` | administrator |
 | GET | `/api/v1/evidence/{evidenceId:guid}` | all roles |
+| GET | `/api/v1/exploit-data` | all roles |
+| POST | `/api/v1/exploit-data/epss` | administrator |
+| GET | `/api/v1/exploit-data/imports/{importId:guid}/document` | all roles |
+| POST | `/api/v1/exploit-data/kev` | administrator |
 | GET | `/api/v1/exposures` | all roles |
 | GET | `/api/v1/exposures/export` | all roles |
 | GET | `/api/v1/finding-imports/{importId:guid}` | all roles |
@@ -267,6 +271,8 @@ Generowany z `pg_trigger` po migracjach. `reject_*` odrzuca operację w całośc
 | `dependency_track_syncs` | `reject_registry_change` | statement | TRUNCATE |
 | `evidence_policies` | `reject_registry_change` | row | UPDATE, DELETE |
 | `evidence_policies` | `reject_registry_change` | statement | TRUNCATE |
+| `exploit_data_imports` | `reject_registry_change` | row | UPDATE, DELETE |
+| `exploit_data_imports` | `reject_registry_change` | statement | TRUNCATE |
 | `finding_imports` | `reject_registry_change` | statement | DELETE, TRUNCATE |
 | `finding_observations` | `reject_registry_change` | row | UPDATE, DELETE |
 | `finding_observations` | `reject_registry_change` | statement | TRUNCATE |
@@ -322,5 +328,5 @@ Generowany z `pg_trigger` po migracjach. `reject_*` odrzuca operację w całośc
 | `vulnerabilities` | `reject_registry_change` | row | UPDATE, DELETE |
 | `vulnerabilities` | `reject_registry_change` | statement | TRUNCATE |
 
-39 tabel, 74 wyzwalaczy.
+40 tabel, 76 wyzwalaczy.
 <!-- append-only:end -->

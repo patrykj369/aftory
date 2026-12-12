@@ -118,6 +118,7 @@ app.MapSbomEndpoints();
 app.MapInstalledBaseEndpoints();
 app.MapInstallationImportEndpoints();
 app.MapFindingEndpoints();
+app.MapExploitDataEndpoints();
 app.MapAssessmentEndpoints();
 app.MapSourceEndpoints();
 app.MapIngestEndpoints();
