@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Campaigns: scope with revisions, new installations, target release and tasks (PSCP-030).
 import { api } from './client';
+import type { ExploitSources, Exploitation } from './exploitData';
 import type { ExposureRow } from './impact';
 import type { InstallationState } from './installedBase';
 
@@ -31,6 +32,17 @@ export interface CampaignSummary {
   included: number;
   excluded: number;
   openTasks: number;
+  /** KEV and EPSS of the campaign's vulnerability; orders the list only (PSCP-083). */
+  exploitation?: Exploitation | null;
+}
+
+/** newest: as started; priority: known exploited first, then by EPSS (PSCP-083). */
+export type CampaignSort = 'newest' | 'priority';
+
+export interface CampaignList {
+  items: CampaignSummary[];
+  sort: CampaignSort;
+  exploitSources: ExploitSources;
 }
 
 export interface CampaignTask {
@@ -141,8 +153,8 @@ export interface CampaignInput {
 
 const enc = encodeURIComponent;
 
-export const listCampaigns = (tenantId: string, signal?: AbortSignal) =>
-  api<{ items: CampaignSummary[] }>('/campaigns', { tenantId, signal });
+export const listCampaigns = (tenantId: string, signal?: AbortSignal, sort: CampaignSort = 'newest') =>
+  api<CampaignList>(sort === 'newest' ? '/campaigns' : `/campaigns?sort=${sort}`, { tenantId, signal });
 
 export const createCampaign = (tenantId: string, input: CampaignInput) =>
   api<CampaignDetail>('/campaigns', { method: 'POST', tenantId, body: input });

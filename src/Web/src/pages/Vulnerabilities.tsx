@@ -9,6 +9,7 @@ import type { Customer, InstallationState } from '../api/installedBase';
 import * as productsApi from '../api/products';
 import type { Product } from '../api/products';
 import { stateTag } from '../components/Exposure';
+import { ExploitBadge, ExploitSourcesLine } from '../components/Exploitation';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
 import { Link, navigate } from '../router';
@@ -166,9 +167,12 @@ export function Vulnerabilities({ tenant, client = defaultClient }: { tenant: Me
       {result.kind === 'ready' && (
         <section className="panel" aria-labelledby="impact-result-title">
           <div className="panel-head">
-            <h2 id="impact-result-title">
-              <span className="mono">{result.page.vulnerabilityId}</span>
-            </h2>
+            <div>
+              <h2 id="impact-result-title">
+                <span className="mono">{result.page.vulnerabilityId}</span>
+              </h2>
+              <ExploitBadge value={result.page.exploitation} />
+            </div>
             {canEditRegistry(tenant) && (
               <Link
                 href={`/campaigns?vulnerabilityId=${encodeURIComponent(result.page.vulnerabilityId)}${result.filter.productId ? `&productId=${result.filter.productId}` : ''}`}
@@ -280,6 +284,7 @@ export function Vulnerabilities({ tenant, client = defaultClient }: { tenant: Me
               .replace('{policy}', String(result.page.policyRevision))
               .replace('{time}', formatDateTime(new Date(result.page.evaluatedAt)))}
           </p>
+          {result.page.exploitation && <ExploitSourcesLine sources={result.page.exploitSources} />}
         </section>
       )}
     </>

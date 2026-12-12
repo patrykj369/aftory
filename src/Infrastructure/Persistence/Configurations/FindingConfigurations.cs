@@ -164,3 +164,61 @@ internal sealed class AssessmentConfiguration : IEntityTypeConfiguration<Assessm
             "(status = 'draft' AND approved_at IS NULL) OR status = 'superseded' OR (status IN ('approved', 'review_required') AND approved_at IS NOT NULL)"));
     }
 }
+
+internal sealed class ExploitDataImportConfiguration : IEntityTypeConfiguration<ExploitDataImport>
+{
+    public void Configure(EntityTypeBuilder<ExploitDataImport> b)
+    {
+        b.ToTable("exploit_data_imports");
+        b.HasKey(x => x.Id);
+        b.HasAlternateKey(x => new { x.TenantId, x.Id });
+        b.Property(x => x.Id).HasColumnName("id");
+        b.Property(x => x.TenantId).HasColumnName("tenant_id");
+        b.Property(x => x.Kind).HasColumnName("kind").HasMaxLength(10).HasConversion(SnakeEnum.Converter<ExploitDataKind>());
+        b.Property(x => x.FileName).HasColumnName("file_name").HasMaxLength(200);
+        b.Property(x => x.DocumentSha256).HasColumnName("document_sha256").HasMaxLength(64);
+        b.Property(x => x.Size).HasColumnName("size");
+        b.Property(x => x.Version).HasColumnName("version").HasMaxLength(50);
+        b.Property(x => x.PublishedAt).HasColumnName("published_at");
+        b.Property(x => x.Entries).HasColumnName("entries");
+        b.Property(x => x.ImportedAt).HasColumnName("imported_at");
+        b.Property(x => x.ImportedBy).HasColumnName("imported_by");
+        b.HasIndex(x => new { x.TenantId, x.Kind, x.ImportedAt });
+    }
+}
+
+internal sealed class KevEntryConfiguration : IEntityTypeConfiguration<KevEntry>
+{
+    public void Configure(EntityTypeBuilder<KevEntry> b)
+    {
+        b.ToTable("kev_entries");
+        b.HasKey(x => new { x.TenantId, x.Cve });
+        b.Property(x => x.TenantId).HasColumnName("tenant_id");
+        b.Property(x => x.Cve).HasColumnName("cve").HasMaxLength(40);
+        b.Property(x => x.ImportId).HasColumnName("import_id");
+        b.Property(x => x.VendorProject).HasColumnName("vendor_project").HasMaxLength(200);
+        b.Property(x => x.Product).HasColumnName("product").HasMaxLength(200);
+        b.Property(x => x.Name).HasColumnName("name").HasMaxLength(300);
+        b.Property(x => x.DateAdded).HasColumnName("date_added");
+        b.Property(x => x.DueDate).HasColumnName("due_date");
+        b.Property(x => x.KnownRansomware).HasColumnName("known_ransomware");
+        b.HasOne<ExploitDataImport>().WithMany().HasForeignKey(x => new { x.TenantId, x.ImportId })
+            .HasPrincipalKey(i => new { i.TenantId, i.Id }).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class EpssScoreConfiguration : IEntityTypeConfiguration<EpssScore>
+{
+    public void Configure(EntityTypeBuilder<EpssScore> b)
+    {
+        b.ToTable("epss_scores");
+        b.HasKey(x => new { x.TenantId, x.Cve });
+        b.Property(x => x.TenantId).HasColumnName("tenant_id");
+        b.Property(x => x.Cve).HasColumnName("cve").HasMaxLength(40);
+        b.Property(x => x.ImportId).HasColumnName("import_id");
+        b.Property(x => x.Score).HasColumnName("score");
+        b.Property(x => x.Percentile).HasColumnName("percentile");
+        b.HasOne<ExploitDataImport>().WithMany().HasForeignKey(x => new { x.TenantId, x.ImportId })
+            .HasPrincipalKey(i => new { i.TenantId, i.Id }).OnDelete(DeleteBehavior.Restrict);
+    }
+}

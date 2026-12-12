@@ -2,6 +2,7 @@
 // Assessments of a release per vulnerability (PSCP-015, FR-031/032). Every change is a new revision; only an
 // approved revision counts, everything else is unknown. Writes name the revision they build on (If-Match).
 import { api } from './client';
+import type { ExploitSources, Exploitation } from './exploitData';
 import type { Severity } from './findings';
 
 export type Outcome = 'affected' | 'fixed' | 'not_affected' | 'unknown';
@@ -35,6 +36,13 @@ export interface AssessmentOverview {
   highestSeverity: Severity | null;
   current: Assessment | null;
   latest: Assessment | null;
+  /** KEV and EPSS of the vulnerability; orders the list only (PSCP-083). */
+  exploitation?: Exploitation | null;
+}
+
+export interface AssessmentList {
+  items: AssessmentOverview[];
+  exploitSources: ExploitSources;
 }
 
 export interface AssessmentHistory {
@@ -54,7 +62,7 @@ const path = (releaseId: string, vulnerabilityId: string) =>
 const tag = (revision: number) => `"${revision}"`;
 
 export const listAssessments = (tenantId: string, releaseId: string, signal?: AbortSignal) =>
-  api<{ items: AssessmentOverview[] }>(`/releases/${encodeURIComponent(releaseId)}/assessments`, { tenantId, signal }).then((r) => r.items);
+  api<AssessmentList>(`/releases/${encodeURIComponent(releaseId)}/assessments`, { tenantId, signal });
 
 export const getAssessmentHistory = (tenantId: string, releaseId: string, vulnerabilityId: string, signal?: AbortSignal) =>
   api<AssessmentHistory>(path(releaseId, vulnerabilityId), { tenantId, signal });

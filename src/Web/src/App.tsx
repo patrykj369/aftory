@@ -10,6 +10,7 @@ import { Audit } from './pages/Audit';
 import { CustomerDetail } from './pages/CustomerDetail';
 import { DependencyTrackPanel } from './pages/DependencyTrack';
 import { Evidence } from './pages/Evidence';
+import { ExploitData } from './pages/ExploitData';
 import { Fleet } from './pages/Fleet';
 import { FleetReports } from './pages/FleetReports';
 import { InstallationDetail } from './pages/InstallationDetail';
@@ -85,6 +86,7 @@ export function App() {
     page = <Members key={tenant.tenantId} tenant={tenant} currentUserId={me.user.id} />;
   else if (path === '/administration/audit' && hasAnyRole(tenant, 'administrator', 'security-manager'))
     page = <Audit key={tenant.tenantId} tenant={tenant} />;
+  else if (path === '/exploit-data') page = <ExploitData key={tenant.tenantId} tenant={tenant} />;
   else if (path === '/about') page = <About />;
 
   return (

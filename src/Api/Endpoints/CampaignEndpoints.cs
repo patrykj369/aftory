@@ -4,10 +4,12 @@ using System.Text.Json.Serialization;
 using Aftory.Api.Auth;
 using Aftory.Api.Http;
 using Aftory.Domain.Campaigns;
+using Aftory.Domain.Findings;
 using Aftory.Domain.Identity;
 using Aftory.Domain.Products;
 using Aftory.Infrastructure.Campaigns;
 using Aftory.Infrastructure.Evidence;
+using Aftory.Infrastructure.Findings;
 using Aftory.Infrastructure.Persistence;
 using Aftory.Infrastructure.Persistence.Configurations;
 using Microsoft.EntityFrameworkCore;
@@ -41,9 +43,12 @@ internal static class CampaignEndpoints
     public sealed record CampaignDto(Guid Id, Guid ProductId, string ProductName, string VulnerabilityId, string Title, string OwnerRef,
         Guid? TargetReleaseId, DateTimeOffset? DueAt, string Status, int ScopeRevision, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt);
 
-    public sealed record CampaignSummaryDto(CampaignDto Campaign, int Included, int Excluded, int OpenTasks);
+    public sealed record CampaignSummaryDto(CampaignDto Campaign, int Included, int Excluded, int OpenTasks, ExploitDataEndpoints.ExploitationDto? Exploitation);
 
-    public sealed record CampaignListDto(IReadOnlyList<CampaignSummaryDto> Items);
+    /// <param name="Items">Campaigns in the order asked for.</param>
+    /// <param name="Sort">newest (default) or priority: known exploited first, then by EPSS score, then newest (PSCP-083).</param>
+    /// <param name="ExploitSources">The KEV and EPSS files the exploitation values come from.</param>
+    public sealed record CampaignListDto(IReadOnlyList<CampaignSummaryDto> Items, string Sort, ExploitDataEndpoints.ExploitSourcesDto ExploitSources);
 
     public sealed record ScopeRowDto(ExposureRowDto Exposure, string InclusionReason, int IncludedInRevision, DateTimeOffset IncludedAt);
 
@@ -77,11 +82,26 @@ internal static class CampaignEndpoints
 
     public static IEndpointRouteBuilder MapCampaignEndpoints(this IEndpointRouteBuilder app)
     {
-        app.MapGet("/api/v1/campaigns", async (CampaignService campaigns, CancellationToken ct) =>
+        app.MapGet("/api/v1/campaigns", async (string? sort, CampaignService campaigns, ExploitDataService exploitData, CancellationToken ct) =>
             {
+                if (sort is not (null or "newest" or "priority"))
+                {
+                    return Problems.Validation("sort", "One of newest, priority.");
+                }
+
                 var list = await campaigns.ListAsync(ct);
-                return TypedResults.Ok(new CampaignListDto([.. list.Select(s => new CampaignSummaryDto(
-                    ToDto(s.Campaign, s.ProductName, s.VulnerabilityIdentifier), s.Included, s.Excluded, s.OpenTasks))]));
+                var signals = await exploitData.SignalsAsync([.. list.Select(s => s.Campaign.VulnerabilityId)], ct);
+                IEnumerable<CampaignSummary> ordered = list;
+                if (sort == "priority")
+                {
+                    // Only the order changes: the list is already newest first, and OrderBy keeps that within equal signals.
+                    ordered = list.OrderBy(s => signals.GetValueOrDefault(s.Campaign.VulnerabilityId), ExploitPriority.Comparer);
+                }
+
+                return Results.Ok(new CampaignListDto([.. ordered.Select(s => new CampaignSummaryDto(
+                        ToDto(s.Campaign, s.ProductName, s.VulnerabilityIdentifier), s.Included, s.Excluded, s.OpenTasks,
+                        ExploitDataEndpoints.ToDto(signals.GetValueOrDefault(s.Campaign.VulnerabilityId))))],
+                    sort ?? "newest", await ExploitDataEndpoints.SourcesAsync(exploitData, ct)));
             })
             .WithName("ListCampaigns").WithTags("Campaigns").RequireTenant(Roles.All);
 

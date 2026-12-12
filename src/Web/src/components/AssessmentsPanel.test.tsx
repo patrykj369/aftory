@@ -43,7 +43,7 @@ const row = (over: Partial<AssessmentOverview>): AssessmentOverview => ({
 });
 
 const client = (history: AssessmentHistory, over: Partial<AssessmentsClient> = {}): AssessmentsClient => ({
-  listAssessments: vi.fn().mockResolvedValue([row({})]),
+  listAssessments: vi.fn().mockResolvedValue({ items: [row({})], exploitSources: { kev: null, epss: null } }),
   getAssessmentHistory: vi.fn().mockResolvedValue(history),
   reviseAssessment: vi.fn().mockResolvedValue(revision({ revision: 2 })),
   approveAssessment: vi.fn().mockResolvedValue(revision({ status: 'approved' })),
@@ -120,7 +120,7 @@ describe('AssessmentsPanel', () => {
     const flagged = revision({ status: 'review_required', outcome: 'affected', reviewReason: 'sbom_changed', reviewRequiredAt: '2026-12-02T10:00:00Z' });
     const c = client(
       { vulnerabilityId: ghsa, latestRevision: 1, revisions: [flagged] },
-      { listAssessments: vi.fn().mockResolvedValue([row({ state: 'review_required', current: flagged, latest: flagged })]) },
+      { listAssessments: vi.fn().mockResolvedValue({ items: [row({ state: 'review_required', current: flagged, latest: flagged })], exploitSources: { kev: null, epss: null } }) },
     );
     show(['viewer'], c);
 
