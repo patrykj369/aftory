@@ -19,6 +19,7 @@ Ten dokument trafia do paczki jako `INSTALL.md`, a docs/48 jako `RUNBOOK.md`.
 | `compose.yaml` | Stos produkcyjny: `db`, `migrate`, `api`, `worker`, `web`. Bez budowania ze źródeł. |
 | `.env.example` | Ustawienia z opisem. `aftoryctl install` robi z niego `.env`. |
 | `nginx/` | Konfiguracja serwera WWW: `https.conf` (TLS w kontenerze), `http.conf` (za własnym proxy). |
+| `postgres/` | `aftory.conf`: ustawienia PostgreSQL pod obciążenie Aftory (docs/48 §5a). Własne zmiany w `postgres/local.conf`, który ten plik dołącza na końcu. |
 | `aftoryctl` | Narzędzie operatora (§4). |
 | `backup.sh`, `restore.sh` | Kopia i odtworzenie (docs/48 §3), wywoływane przez `aftoryctl`. |
 | `tls/` | Tu trafia certyfikat operatora. |
@@ -74,6 +75,10 @@ Role bazy (PSCP-059, docs/17 §2a): `POSTGRES_USER` jest właścicielem schematu
 | `aftoryctl purge-tenant <slug>` | Koniec pilota: kopia, potem usunięcie organizacji z całą historią i dokumentami (docs/50 §6). |
 | `aftoryctl logs [usługa]`, `up`, `down` | Logi (JSON, rotacja 5 × 20 MB na usługę), start i zatrzymanie. Dane zostają w wolumenach `db-data` i `raw-data`. |
 
+**Więcej workerów.** `AFTORY_WORKERS=2` w `.env` i `aftoryctl up` uruchamia drugi kontener workera; kolejki i oceny są na to przygotowane (docs/48 §5). Pomaga tylko wtedy, gdy baza ma wolny procesor: kiedy dodać drugi, a kiedy najpierw rzadszy heartbeat albo mocniejsza maszyna, mówi pomiar w docs/48 §6. `aftoryctl status` i healthcheck obejmują każdy kontener workera.
+
+**Ustawienia bazy.** `db` startuje z `postgres/aftory.conf` (pamięć, SSD, WAL, autovacuum, bez JIT, log wolnych zapytań; docs/48 §5a), dobranym do maszyny z §2. Inna ilość RAM: `shared_buffers` około ćwierć RAM, `effective_cache_size` około połowy, wpisane do `postgres/local.conf`, potem `docker compose restart db` w katalogu instalacji. Trwałość zapisów (`fsync`, `synchronous_commit`) zostaje domyślna i nie należy jej wyłączać.
+
 Zdrowie: `api` (gotowość bazy), `worker` (pętla główna dotknęła pliku w ostatnich 5 minutach, `Worker:AliveSeconds`), `web` (przez nginx do API), `db` (`pg_isready`). Docker restartuje usługę po awarii (`restart: unless-stopped`). Kontenery aplikacji mają system plików tylko do odczytu, bez uprawnień (`cap_drop: ALL`, `no-new-privileges`), port bazy nie jest publikowany.
 
 ## 6. Aktualizacja i cofnięcie
@@ -83,7 +88,7 @@ tar -xzf aftory-0.2.0.tar.gz -C /tmp
 cd /opt/aftory && ./aftoryctl upgrade /tmp/aftory-0.2.0
 ```
 
-Kolejność: sprawdzenie sum nowej paczki i załadowanie obrazów, **kopia** bieżących danych, odłożenie bieżących plików i `.env` do `.previous/`, nowe pliki, `AFTORY_VERSION` w `.env`, migracje (usługa `migrate`), start, czekanie na zdrowie, `verify`. Ustawienia w `.env` zostają. Brakujące sekrety (hasła ról bazy, klucz data protection przy przejściu na wersję z PSCP-059) `aftoryctl` generuje sam przed kopią; pozostałe nowe ustawienia z `.env.example` nowej wersji dopisuje się ręcznie według jej notatek.
+Kolejność: sprawdzenie sum nowej paczki i załadowanie obrazów, **kopia** bieżących danych, odłożenie bieżących plików i `.env` do `.previous/`, nowe pliki, `AFTORY_VERSION` w `.env`, migracje (usługa `migrate`), start, czekanie na zdrowie, `verify`. Ustawienia w `.env` i `postgres/local.conf` zostają; `postgres/aftory.conf` przychodzi z nowej wersji. Brakujące sekrety (hasła ról bazy, klucz data protection przy przejściu na wersję z PSCP-059) `aftoryctl` generuje sam przed kopią; pozostałe nowe ustawienia z `.env.example` nowej wersji dopisuje się ręcznie według jej notatek.
 
 Gdy cokolwiek po kopii się nie uda, `aftoryctl` cofa sam: zatrzymuje nową wersję, przywraca pliki i `.env`, **odtwarza dane z kopii zrobionej na początku** (migracje idą tylko do przodu, więc stara wersja nie może pracować na nowszym schemacie) i startuje poprzednią wersję. Później, np. gdy błąd wyjdzie po godzinie pracy, to samo robi `aftoryctl rollback --yes`; dane zapisane od początku aktualizacji są wtedy tracone i trzeba to wiedzieć przed decyzją.
 

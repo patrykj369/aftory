@@ -8,6 +8,7 @@ Status: zaimplementowane w PSCP-051, do akceptacji w PR. Spełnia:
 - **T-NFR-02 / NFR-07:** kopia i odtworzenie z kontrolą spójności, zmierzone RPO/RTO (§3).
 - **T-NFR-03 / NFR-08:** metryki, stan kolejek, heartbeat workera, alarmy z kodami i ten runbook (§1–2).
 - **Retencja:** decyzja właściciela 2026-12-09, kompaktowanie powtórzonych heartbeatów po 90 dniach (§4).
+- **PSCP-082:** kilka workerów obok siebie i ustawienia PostgreSQL dla Compose, zmierzone przy przeciążeniu (§5, §5a, §6).
 - RLS, osobne role bazy i szyfrowanie kluczy data protection: zrobione w **PSCP-059** (docs/17 §2a). Odtworzenie uruchamia `migrate`, który przywraca granty ról runtime (dump ich nie zawiera).
 
 ## 1. Monitoring
@@ -33,7 +34,7 @@ Progi w sekcji `Operations` konfiguracji (`Operations__OutboxLag=00:05:00` itd.)
 | `worker_silent` | critical | Brak heartbeatu workera od 2 min (`WorkerSilentAfter`) albo nigdy. Nic w tle nie działa: oceny, importy, synchronizacje, raporty cykliczne. | `docker compose ps worker`, `docker compose logs --tail 200 worker`. Restart `docker compose restart worker`. Odczyty w UI liczą stan w chwili odczytu, więc wygasanie dowodów działa dalej (FR-046), ale nowe zdarzenia czekają. |
 | `job_queue_lag` | warning | Najstarsze należne zadanie czeka ponad 5 min. | Sprawdzić, czy worker żyje i nie wisi na jednym długim zadaniu (`aftory.jobs.duration`, log). Duży import to zadanie asynchroniczne z założenia; alarm znika, gdy kolejka zejdzie. |
 | `jobs_dead_lettered` | warning | Zadanie wyczerpało próby. | Przyczyna w `GET /api/v1/jobs/{id}` (pole błędu) i w logu. Po usunięciu przyczyny `POST /api/v1/jobs/{id}/retry`. Nic nie jest ponawiane po cichu. |
-| `outbox_lag` | warning | Najstarsze zdarzenie czeka na ocenę ponad 2 min (NFR-06 zakłada 60 s). | Przy chwilowym zalewie (np. kolektory po awarii sieci) kolejka schodzi sama, tempo w §6. Trwały lag: drugi worker (§5) albo mocniejsza maszyna. |
+| `outbox_lag` | warning | Najstarsze zdarzenie czeka na ocenę ponad 2 min (NFR-06 zakłada 60 s). | Przy chwilowym zalewie (np. kolektory po awarii sieci) kolejka schodzi sama, tempo w §6. Trwały lag: najpierw sprawdzić heartbeat kolektorów, potem `AFTORY_WORKERS=2` (§5; dwa workery to około 1,6 raza szybciej, trzy około 2 razy) albo mocniejsza maszyna. |
 | `outbox_quarantined` | warning | Wiadomość padała przy każdej próbie i nie jest już ponawiana. | Log workera z identyfikatorem wiadomości. To błąd do zgłoszenia, nie stan do zignorowania: ocena węzła mogła nie powstać. |
 | `dependency_track_stale` | warning | Połączenie z aktywnymi mapowaniami bez udanej synchronizacji przez 3 interwały. | Ekran Integracje, `GET /api/v1/integrations/status`. Zwykle serwer DT nieosiągalny albo klucz wygasł. |
 | `dependency_track_failing` | warning | Kontrola połączenia albo ostatnia synchronizacja kończy się błędem. | Jak wyżej; błąd jest w statusie mapowania. Znaleziska z ostatniej udanej synchronizacji zostają. |
@@ -73,7 +74,33 @@ Kolektor z domyślnym heartbeatem (15 min) dodaje 96 obserwacji na węzeł na do
 
 ## 5. Pojemność i skalowanie
 
-- Jeden worker przetwarza zdarzenia po kolei; tempo w §6. Kolejki (outbox i zadania) biorą wiadomości `FOR UPDATE SKIP LOCKED`, więc drugi kontener workera nie zdubluje pracy. Nie zmierzono tego w PSCP-051; przed użyciem w pilocie sprawdzić w onboardingu.
+- Worker przetwarza zdarzenia po kolei, jedno na transakcję. Kilka workerów może pracować obok siebie (PSCP-082): `AFTORY_WORKERS=2` w `.env` i `aftoryctl up` (docs/49 §5). Co to zabezpiecza:
+  - kolejki (outbox i zadania) biorą wiadomości `FOR UPDATE SKIP LOCKED`, zadania mają dzierżawę, więc żadna wiadomość ani zadanie nie trafi do dwóch workerów naraz;
+  - ocena węzła i ocena floty instalacji najpierw blokują swoje węzły albo instalacje do końca transakcji (blokady doradcze PostgreSQL, 1024 sloty na rodzaj, zawsze w rosnącej kolejności). Drugi worker z tym samym węzłem czeka, potem widzi zapisaną ocenę pierwszego jako poprzednią: jedna zmiana trafia do historii raz, a najnowsza ocena jest policzona jako ostatnia;
+  - zadania okresowe (przegląd floty, przegląd zamkniętych kampanii, harmonogram raportów, retencja, harmonogram Dependency-Track) robi w danej chwili jeden worker; drugi pomija swoją turę, gdy blokada jest zajęta;
+  - kolejność ocen opiera się na zegarze maszyny. Workery w jednym Compose mają wspólny zegar; workery na kilku maszynach wymagają synchronizacji czasu (NTP).
+- **Kiedy drugi worker:** gdy alarm `outbox_lag` wraca przy zwykłej pracy, a nie tylko po awarii kolektorów. Pomiar w §6 (przebieg 2026-12-12): worker czeka głównie na bazę (około 16 poleceń SQL na wiadomość), więc drugi i trzeci przyspieszają przetwarzanie prawie proporcjonalnie także na tych samych 4 rdzeniach. Przy domyślnym heartbeacie (15 min) pilot do 1500 węzłów to około 2 zdarzeń/s i jeden worker wystarcza z dużym zapasem. Najpierw sprawdzić, czy kolektory nie wysyłają częściej niż trzeba.
+- Odczyty liczą stan w chwili odczytu (FR-046), więc ich koszt rośnie z liczbą węzłów w zakresie, nie z historią: ocena bierze najwyżej 100 ostatnich obserwacji węzła (§6). Węzeł z czekającym zdarzeniem jest liczony od obserwacji (PSCP-065), więc szybsze workery przyspieszają też widoki floty pod obciążeniem.
+- Limit przyjęć na źródło `Ingest:EventsPerMinute` (600) chroni przed zalewem jednego źródła; tysiące węzłów jednego kolektora przy krótkim heartbeacie mogą wymagać podniesienia.
+
+## 5a. Ustawienia PostgreSQL (PSCP-082)
+
+Compose startuje bazę z `postgres/aftory.conf` jako plikiem konfiguracji: najpierw `postgresql.conf` z katalogu danych (initdb), potem ustawienia Aftory, na końcu `postgres/local.conf`, jeśli operator go utworzy. Aktualizacja podmienia `aftory.conf`, `local.conf` zostaje.
+
+| Ustawienie | Wartość | Dlaczego |
+|---|---|---|
+| `shared_buffers` | 1GB (obraz: 128MB) | Cały zbiór roboczy pilota mieści się w pamięci bazy. Około ćwierć RAM maszyny bazy. |
+| `effective_cache_size` | 6GB | Tylko podpowiedź dla planera (pamięć podręczna systemu), nic nie rezerwuje. Około połowa RAM. |
+| `work_mem`, `maintenance_work_mem` | 16MB, 256MB | Sortowania widoków floty; vacuum, indeksy i kompaktowanie (§4). |
+| `random_page_cost`, `effective_io_concurrency` | 1.1, 200 | Dysk SSD (docs/49 §2). |
+| `max_wal_size`, `min_wal_size`, `wal_compression` | 4GB, 512MB, lz4 | Mniej wymuszonych checkpointów przy stałym strumieniu heartbeatów. |
+| `jit` | off | Krótkie zapytania w pętli; kompilacja kosztuje więcej, niż daje. |
+| `autovacuum_*_scale_factor`, `autovacuum_vacuum_cost_limit` | 0.05 / 0.02, 1000 | Outbox i obserwacje dostają wiele małych zapisów; vacuum wcześniej i szybciej. |
+| `log_min_duration_statement`, `log_lock_waits`, `log_autovacuum_min_duration` | 2s, on, 10s | Wolne zapytania i oczekiwanie na blokady w logu kontenera `db` (`aftoryctl logs db`). |
+
+Trwałość zapisów (`fsync`, `full_page_writes`, `synchronous_commit`) zostaje domyślna i włączona; nie wyłączać jej dla szybkości. Inna maszyna: w `postgres/local.conf` zmienić `shared_buffers` (około ćwierć RAM) i `effective_cache_size` (około połowa), potem `docker compose restart db`. Wartości w użyciu: `docker compose exec db psql -U aftory -c "SHOW shared_buffers"`. T-HOST-01 sprawdza, że ustawienia są w użyciu (docs/49 §8).
+
+**Co dał pomiar (§6, przebieg 2026-12-12):** na danych pilota (baza 115 MB) brak mierzalnej różnicy w przetwarzaniu i odczytach wobec ustawień obrazu; dane i tak mieszczą się w pamięci podręcznej systemu, a ograniczeniem jest procesor wspólny dla API, workerów i bazy. Ustawienia zostają jako zapas na większą historię (checkpointy, vacuum, pamięć) i dla diagnostyki, nie jako przyspieszenie.
 - Odczyty liczą stan w chwili odczytu (FR-046), więc ich koszt rośnie z liczbą węzłów w zakresie, nie z historią: ocena bierze najwyżej 100 ostatnich obserwacji węzła (§6).
 - Limit przyjęć na źródło `Ingest:EventsPerMinute` (600) chroni przed zalewem jednego źródła; tysiące węzłów jednego kolektora przy krótkim heartbeacie mogą wymagać podniesienia.
 
@@ -130,8 +157,28 @@ Ta sama maszyna, ten sam test, jedna organizacja w pełnej historii: 500 instala
 - **Zaległość po zalewie 99 000 zdarzeń:** 77 wiadomości/s, 1351 s (przy wolniejszym pierwszym przebiegu tego dnia 45/s). Pierwsza wersja odczytu parsowała przy każdym odczycie wszystkie czekające zdarzenia outboxa i spowalniała worker czterokrotnie. Teraz baza filtruje je po węzłach z odczytu, a indeksy częściowe z migracji `PendingEventIndexes` obejmują tylko czekające zdarzenia trzech rodzajów (0,6 ms przy 100 tys. czekających).
 - Kopia 3,9 s, odtworzenie 6,2 s, eksport CSV 50 ms, raport floty 192 ms, planner bez zmian.
 
+### Przebieg 2026-12-12 (PSCP-082, kilka workerów i ustawienia bazy)
+
+Ta sama maszyna (4 rdzenie Xeon 2,3 GHz, 16 GB). Jedna organizacja: 500 instalacji, 1500 węzłów, 30 000 heartbeatów (20 na węzeł), potem 120 s, w których 10 użytkowników czyta, a kolektory wysyłają stałe 25 zdarzeń/s (heartbeat co minutę na każdym węźle, przeciążenie z przebiegu 2026-12-10). Workery to pętle w procesie testu, każda z własną tożsamością zadań, jak osobne kontenery. Wyniki pełne: `scripts/scale.sh` z `AFTORY_SCALE_WORKERS` i `AFTORY_SCALE_PG`.
+
+**Poprawka do wcześniejszych przebiegów.** Testcontainers uruchamia PostgreSQL z `fsync=off`, `full_page_writes=off` i `synchronous_commit=off`; przebiegi 2026-12-09 i 2026-12-10 miały więc tańsze zapisy niż produkcja. Od tego przebiegu baza testu skali pracuje z trwałymi zapisami jak w Compose: `AFTORY_SCALE_PG=durable` (ustawienia obrazu) albo `tuned` (`deploy/postgres/aftory.conf`).
+
+| Przebieg | Zaległość po zalewie: tempo (30 tys. zdarzeń, ok. 34,5 tys. wiadomości) | Od zdarzenia do oceny przy 25 zdarzeniach/s i 10 czytających: p50 / p95 | Widoki floty pod tym obciążeniem, p95 (ekspozycja, kampania, pulpit floty, przegląd) |
+|---|---|---|---|
+| 1 worker, ustawienia obrazu | 104 wiad./s (337 s) | 26 s / 89 s | 2,0 / 2,0 / 3,0 / 2,4 s |
+| 1 worker, `aftory.conf` | 97 wiad./s (360 s) | 28 s / 90 s | 2,2 / 2,2 / 3,2 / 2,6 s |
+| 2 workery, ustawienia obrazu | 170 wiad./s (202 s) | 15 s / 71 s | 2,0 / 2,1 / 2,9 / 2,4 s |
+| 2 workery, `aftory.conf` | 152 wiad./s (228 s) | 15 s / 71 s | 2,0 / 2,1 / 2,9 / 2,5 s |
+| 3 workery, `aftory.conf` | 205 wiad./s (167 s) | 10 s / 51 s | 1,5 / 1,7 / 2,4 / 1,9 s |
+
+- **Workery skalują się prawie liniowo** do trzech na tych samych 4 rdzeniach: 1 → 2 → 3 to 100 → 160 → 205 wiadomości/s. Worker większość czasu czeka na odpowiedzi bazy (16 poleceń SQL na wiadomość), więc równoległe pętle wykorzystują procesor, który jeden zostawia wolny. Opóźnienie od zdarzenia do oceny pod przeciążeniem spada o połowę przy dwóch i o dwie trzecie przy trzech; widoki floty też przyspieszają, bo mniej węzłów ma czekające zdarzenie (§5).
+- **Przy 25 zdarzeniach/s na jedną organizację i 10 czytających żaden wariant nie nadąża** (NFR-06 zakłada 60 s typowo): to heartbeat co minutę na każdym z 1500 węzłów, 15 razy częściej niż domyślnie. Przy domyślnym heartbeacie jeden worker ma zapas (przebieg 2026-12-10: przy 5 zdarzeniach/s p95 275 ms).
+- **Ustawienia bazy bez mierzalnego wpływu** przy tej wielkości danych (różnice w granicach powtarzalności przebiegów). §5a.
+- Szybsze przetwarzanie zapisuje więcej ocen pośrednich (jeden worker 5900–6000 ocen węzłów, dwa 6350–6450): przy zaległości ocena jednego zdarzenia widzi już kolejne obserwacje węzła i następne zdarzenia nie mają nic nowego. To zachowanie zamierzone, nie dublowanie; dublowania pilnują testy (`NodeEvidenceTests`, dwa workery na jednej kolejce).
+- Wyniki pięciu przebiegów (`results.md`) są dołączone do PR PSCP-082.
+
 ## 7. Otwarte po pomiarze
 
 - Widoki liczone dla całej floty były za wolne przy pełnej historii: rozwiązane w PSCP-065 (przebieg 2026-12-10 wyżej). Zostaje: przy przeciążeniu workera (zaległość dziesiątek sekund) odczyt wraca do liczenia od obserwacji i do czasów sprzed PSCP-065.
-- Drugi worker równolegle (§5) nie był mierzony.
+- Kilka workerów zmierzono w PSCP-082 (przebieg 2026-12-12). Nie mierzono workerów na osobnych maszynach ani bazy na osobnej maszynie; pilot na jednej maszynie (docs/49) tego nie potrzebuje.
 - Skrypty `backup.sh` i `restore.sh` przeszły na stosie produkcyjnym w T-HOST-01 (PSCP-056, docs/49 §8).
