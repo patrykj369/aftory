@@ -42,21 +42,21 @@ export default function Features({ t }: { t: Copy }) {
         <SplitTitle id="features-title" text={f.title} />
       </div>
 
-      <Scene name="builds" data={buildsData} side="tl" tall={230} aria={f.scenes[0]!} labels={[]} screens={[
+      <Scene name="builds" data={buildsData} side="tl" tall={165} aria={f.scenes[0]!} labels={[]} screens={[
         { key: 'A', w: 664, h: 400, node: <ReleaseView t={t} i={0} /> },
         { key: 'B', w: 664, h: 400, node: <ReleaseView t={t} i={1} /> },
       ]}>
         <Chapter c={ch[0]!} />
       </Scene>
 
-      <Scene name="evidence" data={evidenceData} side="bl" tall={230} aria={f.scenes[1]!} labels={[]} screens={[
+      <Scene name="evidence" data={evidenceData} side="bl" tall={165} aria={f.scenes[1]!} labels={[]} screens={[
         { key: 'A', ...EV_SIZE, node: <EvidenceView t={t} /> },
         { key: 'M', ...MOD_SIZE, node: <ModuleLabel t={t} /> },
       ]}>
         <Chapter c={ch[1]!} />
       </Scene>
 
-      <Scene name="nodes" data={nodesData} side="tl" tall={230} aria={f.scenes[2]!} labels={NODE_STATES.map((s, i) => ({
+      <Scene name="nodes" data={nodesData} side="tl" tall={165} aria={f.scenes[2]!} labels={NODE_STATES.map((s, i) => ({
         key: `n${i}`, className: `lbl-node lbl-node--top lbl-node--${s}`, from: 0.3 + i * 0.1,
         node: <span className="lbl-node__n"><StatusIcon state={s} /><b>{t.days.stamp[s]}</b></span>,
       }))} screens={[
@@ -66,7 +66,7 @@ export default function Features({ t }: { t: Copy }) {
         <Chapter c={ch[2]!} />
       </Scene>
 
-      <Scene name="campaign" data={campaignData} side="tl" tall={230} aria={f.scenes[3]!} labels={f.campaign.items.map(([n, s], i) => ({
+      <Scene name="campaign" data={campaignData} side="tl" tall={165} aria={f.scenes[3]!} labels={f.campaign.items.map(([n, s], i) => ({
         key: `s${i}`, className: `lbl-node lbl-node--top lbl-node--${s}`, from: i < 3 ? 0.2 + i * 0.13 : 0.6,
         node: <span className="lbl-node__n"><StatusIcon state={s as St} /><b className="mono">{n}</b></span>,
       }))} screens={[

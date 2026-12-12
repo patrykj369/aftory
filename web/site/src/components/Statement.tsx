@@ -48,7 +48,7 @@ export default function Statement({ t }: { t: Copy }) {
         .fromTo(q('.v-proof'), { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 1.4 }, 4.6)
         .fromTo(q('.v-sub'), { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 1.6 }, 6)
         .to({}, { duration: 1.6 }, 7.6);
-      const st = ScrollTrigger.create({ trigger: el, start: 'top top', end: 'bottom bottom', scrub: 0.5, animation: tl });
+      const st = ScrollTrigger.create({ trigger: el, start: 'top 60%', end: 'bottom bottom', scrub: 0.5, animation: tl });
       return () => {
         st.kill();
         if (count) count.textContent = String(proven);

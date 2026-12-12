@@ -14,6 +14,7 @@ import { useScrub, type Track, type FrameInfo } from './useScrub';
 import { tracksFor } from './tracks';
 import AfiFace, { type AfiFaceApi } from './AfiFace';
 import { quadMatrix, type Pt } from './quad';
+import { follower, along, type Extent } from './follow';
 
 export interface SceneData { n: number; w: number; h: number; frames: Record<string, unknown>[] }
 /** A live view laid on a rendered screen: `key` names a frame anchor {q: four corners} */
@@ -97,7 +98,7 @@ export default function Scene({ id, name, data, tracks, labels, screens = [], st
     // portrait phones: pull back until the whole set fits the width, as a band above the copy
     if (sw < 900 && sh > sw * 1.1) {
       const e = extIn(fw, fh);
-      return Math.max(sw / fw, Math.min(sc, (sw - 16) / ((e[2] - e[0]) * fw)));
+      return Math.max(sw / fw, Math.min(sc, (sw - 40) / ((e[2] - e[0]) * fw)));
     }
     if (!room) return sc;
     const e = extIn(fw, fh), need = (sw * (1 - room) - 24) / ((e[2] - e[0]) * fw);
@@ -116,6 +117,25 @@ export default function Scene({ id, name, data, tracks, labels, screens = [], st
     if (left) x = Math.max(fitR, Math.min(0.5, (e[0] * fw - room * cw) / (fw - cw)));
     else x = Math.min(fitL, Math.max(0.5, (e[2] * fw - (1 - room) * cw) / (fw - cw)));
     return Math.min(1, Math.max(0, x));
+  };
+  // the live screens, frame by frame: the crop follows them where the stage is narrower
+  // than the frame (screens partly outside the rendered frame itself are not followed)
+  const follow = useMemo(() => {
+    if (!screens.length) return null;
+    const ex: Extent[][] = data.frames.map((f) => screens.flatMap((sc) => {
+      const q = (f[sc.key] as { q?: number[][] } | undefined)?.q;
+      if (!q) return [];
+      const xs = q.map((c) => c[0]!);
+      return [[Math.min(...xs), Math.max(...xs)] as const];
+    }));
+    return follower(ex, data.w / data.h);
+  }, [data, screens]);
+  const fxAt = (sw: number, sh: number, fw: number, fh: number, p = 1) => {
+    const x = fx(sw, sh, fw, fh);
+    const s = scale(sw, sh, fw, fh), cw = sw / s / fw;
+    if (!follow || cw >= 0.999) return x;
+    // the margin covers the pointer parallax (the frame moves up to 14 px)
+    return along(follow(fw / fh, cw, x, 1, Math.max(0.02, (20 / sw) * cw)).fx, p);
   };
   const fy = (sw: number, sh: number, fw: number, fh: number) => {
     const s = scale(sw, sh, fw, fh), ch = sh / s;
@@ -155,7 +175,9 @@ export default function Scene({ id, name, data, tracks, labels, screens = [], st
   }, []);
 
   useScrub({
-    section: sec, stage, canvas: cv, n: data.n, still: key, tracks: ts, name, fx, fy, fz,
+    section: sec, stage, canvas: cv, n: data.n, still: key, tracks: ts, name, fx: fxAt, fy, fz,
+    // stages no wider than the frame (not phones) take the 21:9 track: room at its sides to follow a screen
+    aspect: (sw: number, sh: number) => (!(sw < 900 && sh > sw * 1.1) && sw / sh <= data.w / data.h + 0.01 && ts.some((t) => t.aspect > 2.3) ? Math.max(...ts.map((t) => t.aspect).filter((a) => a < 3)) : sw / sh),
     onFrame: ({ f, at, p, sw, sh, moved }: FrameInfo) => {
       const box = lab.current;
       if (!box) return;

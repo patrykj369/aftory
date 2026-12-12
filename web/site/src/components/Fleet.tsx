@@ -19,7 +19,7 @@ export default function Fleet({ t }: { t: Copy }) {
   const f = t.fleet;
   return (
     <section className="fleet3" aria-labelledby="fleet-title">
-      <Scene name="fleet" data={fleetData} side="tl" tall={200} aria={f.scene} labels={SHOW.map(([k, r], i) => {
+      <Scene name="fleet" data={fleetData} side="tl" tall={170} aria={f.scene} labels={SHOW.map(([k, r], i) => {
         const [, who, where, ver, st, src] = f.rows[r]!;
         return {
           key: k, className: `lbl-inst lbl-inst--${st}`, from: 0.1 + i * 0.25,

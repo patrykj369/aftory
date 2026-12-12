@@ -7,6 +7,7 @@
 // outside the plan. "Approve plan" only reports the tasks it would create and
 // says that no security state changed. Rows never move; only marks, colours
 // and numbers do.
+import { INSTALL_URL } from '../links';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { FileCheck2, FileText, Megaphone, Package, Server, ShieldAlert, type LucideIcon } from 'lucide-react';
 import type { Copy } from '../i18n';
@@ -203,6 +204,7 @@ export default function Planner({ t }: { t: Copy }) {
         </div>
         <p className="lab__note">{L.notProof}</p>
         <p className="fineprint">{L.disclaimer}</p>
+        <p className="planner-cta"><a className="btn btn--line btn--lg" href={INSTALL_URL}>{L.cta} <span aria-hidden="true">→</span></a></p>
       </div>
     </section>
   );

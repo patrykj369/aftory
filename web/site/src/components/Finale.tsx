@@ -4,11 +4,11 @@
 // the last calm frame; the camera turns slowly as the page reaches the end.
 // The gap is shown, not hidden: each socket carries its state as text and
 // icon. The module's label and Afi's face are live. Then the message and the
-// download.
-import { Download } from 'lucide-react';
+// way to install.
+import { Download, Terminal } from 'lucide-react';
 import { StatusIcon } from './Status';
 import type { Copy } from '../i18n';
-import { DOWNLOAD_URL } from '../links';
+import { HAS_RELEASE, INSTALL_URL } from '../links';
 import Scene from '../cinema/Scene';
 import { ModuleLabel, MOD_SIZE } from './PanelViews';
 import finaleData from '../cinema/finale.json';
@@ -27,7 +27,7 @@ export default function Finale({ t }: { t: Copy }) {
         <h2 id="final-title" className="fn3__title"><span>{F.title[0]}</span> <span className="fn3__accent">{F.title[1]}</span></h2>
         <p>{F.body}</p>
         <div className="cta">
-          <a className="btn btn--primary btn--lg" href={DOWNLOAD_URL}><Download size={18} aria-hidden="true" /> {F.primary}</a>
+          <a className="btn btn--primary btn--lg" href={INSTALL_URL}>{HAS_RELEASE ? <Download size={18} aria-hidden="true" /> : <Terminal size={18} aria-hidden="true" />} {HAS_RELEASE ? t.nav.download : F.primary}</a>
           <a className="btn btn--line btn--lg" href="#faq">{F.secondary}</a>
         </div>
       </Scene>
