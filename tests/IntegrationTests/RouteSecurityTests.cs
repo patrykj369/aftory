@@ -23,8 +23,12 @@ public class RouteSecurityTests(PostgresApiFactory factory) : IClassFixture<Post
     /// <summary>Routes anyone may call: login starts the OIDC flow, logout only ends one's own session, system info is tenant-free.</summary>
     private static readonly string[] Anonymous = ["GET /api/v1/auth/login", "POST /api/v1/auth/logout", "GET /api/v1/system/info"];
 
-    /// <summary>Routes for a signed-in person before any tenant is chosen: the CSRF token, one's own memberships, accepting an invitation.</summary>
-    private static readonly string[] SessionOnly = ["GET /api/v1/auth/csrf", "GET /api/v1/me", "POST /api/v1/invitations/accept"];
+    /// <summary>
+    /// Routes for a signed-in person before any tenant is chosen: the CSRF token, one's own memberships, accepting an
+    /// invitation, and the instance's version and release notes (PSCP-081, no tenant data).
+    /// </summary>
+    private static readonly string[] SessionOnly = ["GET /api/v1/auth/csrf", "GET /api/v1/me", "GET /api/v1/system/release-notes",
+        "POST /api/v1/invitations/accept", "POST /api/v1/system/release-notes/seen"];
 
 
     internal sealed record Route(string Method, string Template, string Access, Role Roles)

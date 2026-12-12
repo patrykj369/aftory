@@ -10,6 +10,10 @@
     <PackageReference Include="Microsoft.Bcl.Cryptography" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Release notes of this build, shown in the application (PSCP-081). -->
+    <EmbeddedResource Include="..\..\CHANGELOG.md" LogicalName="Aftory.CHANGELOG.md" Link="CHANGELOG.md" />
+  </ItemGroup>
+  <ItemGroup>
     <InternalsVisibleTo Include="Aftory.IntegrationTests" />
     <InternalsVisibleTo Include="Aftory.UnitTests" />
   </ItemGroup>

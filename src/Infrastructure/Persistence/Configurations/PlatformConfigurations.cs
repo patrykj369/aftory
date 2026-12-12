@@ -157,3 +157,16 @@ internal sealed class WorkerHeartbeatConfiguration : IEntityTypeConfiguration<Wo
         b.HasIndex(x => x.SeenAt);
     }
 }
+
+internal sealed class InstanceVersionConfiguration : IEntityTypeConfiguration<InstanceVersion>
+{
+    public void Configure(EntityTypeBuilder<InstanceVersion> b)
+    {
+        b.ToTable("instance_versions");
+        b.HasKey(x => x.Version);
+        b.Property(x => x.Version).HasColumnName("version").HasMaxLength(64);
+        b.Property(x => x.Revision).HasColumnName("revision").HasMaxLength(64);
+        b.Property(x => x.InstalledAt).HasColumnName("installed_at");
+        b.HasIndex(x => x.InstalledAt);
+    }
+}

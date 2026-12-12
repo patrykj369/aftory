@@ -50,6 +50,7 @@ public static partial class DatabaseMigrator
         {
             await connection.OpenAsync(cancellationToken);
             await EnsureRuntimeRolesAsync(connection, configuration, logger, cancellationToken);
+            await RecordVersionAsync(connection, logger, cancellationToken);
         }
 
         await using (var scope = services.CreateAsyncScope())
@@ -63,6 +64,23 @@ public static partial class DatabaseMigrator
 
         LogDone(logger);
         return 0;
+    }
+
+    /// <summary>
+    /// The upgrade history (PSCP-081): the first migrate of each version adds a row; running it again changes nothing.
+    /// A rollback restores the database from before the upgrade, so the newer version's row goes with it.
+    /// </summary>
+    private static async Task RecordVersionAsync(NpgsqlConnection connection, ILogger logger, CancellationToken ct)
+    {
+        await using var command = new NpgsqlCommand(
+            "INSERT INTO aftory.instance_versions (version, revision, installed_at) VALUES (@v, @r, now()) ON CONFLICT (version) DO NOTHING",
+            connection);
+        command.Parameters.AddWithValue("v", Platform.AftoryVersion.Current);
+        command.Parameters.AddWithValue("r", (object?)Platform.AftoryVersion.Revision ?? DBNull.Value);
+        if (await command.ExecuteNonQueryAsync(ct) == 1)
+        {
+            LogVersionRecorded(logger, Platform.AftoryVersion.Current);
+        }
     }
 
     private static async Task EnsureRuntimeRolesAsync(NpgsqlConnection connection, IConfiguration configuration, ILogger logger, CancellationToken ct)
@@ -127,4 +145,7 @@ public static partial class DatabaseMigrator
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Database schema is up to date")]
     private static partial void LogDone(ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "First run of Aftory {Version} on this database recorded")]
+    private static partial void LogVersionRecorded(ILogger logger, string version);
 }

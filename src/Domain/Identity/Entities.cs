@@ -30,6 +30,9 @@ public sealed class User
     /// mapping applies at once to its mapped members, not only at their next sign-in. Empty when the IdP sent none.
     /// </summary>
     public string[] IdpGroups { get; set; } = [];
+
+    /// <summary>The Aftory version whose release notes the user last dismissed (PSCP-081); null when never.</summary>
+    public string? ReleaseNotesSeen { get; set; }
 }
 
 public enum MembershipStatus

@@ -10,6 +10,7 @@
 # installation, compose.yaml, nginx configuration, aftoryctl, backup/restore, the install guide, licence files,
 # the SBOMs from artifacts/sbom when scripts/check.sh made them, and SHA256SUMS over all of it.
 # Behind a TLS-inspecting proxy: AFTORY_BUILD_CA_FILE=<its CA in PEM> (used during the build only).
+# CHANGELOG.md must have a dated section for the version; AFTORY_RELEASE_NOTES_OPTIONAL=1 skips that for test bundles.
 set -euo pipefail
 
 version="${1:?Usage: scripts/release.sh <version>}"
@@ -21,12 +22,16 @@ if [ -n "$(git status --porcelain 2>/dev/null)" ]; then
   echo "warning: the working tree has uncommitted changes; the bundle will not match commit $revision." >&2
   revision="$revision-dirty"
 fi
+# Release notes are part of the bundle and of the application (PSCP-081): the version needs its dated section.
+[ -n "${AFTORY_RELEASE_NOTES_OPTIONAL:-}" ] || grep -qE "^## ${version//./\\.} \([0-9]{4}-[0-9]{2}-[0-9]{2}\)\$" CHANGELOG.md ||
+  { echo "CHANGELOG.md has no section \"## $version (YYYY-MM-DD)\"; write the release notes first (docs/49 §6a)." >&2; exit 2; }
 postgres_image="postgres:17-alpine"
 out="$root/dist/aftory-$version"
 rm -rf "$out" "$out.tar.gz"
 mkdir -p "$out/images" "$out/nginx" "$out/tls"
 
 build=(docker buildx build --load
+  --build-arg "AFTORY_VERSION=$version" --build-arg "AFTORY_REVISION=$revision"
   --label "org.opencontainers.image.version=$version"
   --label "org.opencontainers.image.revision=$revision"
   --label "org.opencontainers.image.licenses=PolyForm-Noncommercial-1.0.0")
@@ -49,7 +54,7 @@ cp deploy/nginx/*.conf "$out/nginx/"
 cp scripts/backup.sh scripts/restore.sh "$out/"
 cp docs/49_SELF_HOSTED.md "$out/INSTALL.md"
 cp docs/48_OPERATIONS_RUNBOOK.md "$out/RUNBOOK.md"
-cp LICENSE.md NOTICE.md "$out/"
+cp LICENSE.md NOTICE.md CHANGELOG.md "$out/"
 printf '%s\n' "$version" > "$out/VERSION"
 printf 'Put your certificate here as tls.crt (full chain) and its key as tls.key (mode 600). See INSTALL.md §3.\n' > "$out/tls/README.txt"
 if [ -d artifacts/sbom ]; then mkdir -p "$out/sbom" && cp artifacts/sbom/* "$out/sbom/"; fi

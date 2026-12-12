@@ -1156,6 +1156,33 @@ tr[aria-selected='true'] {
   gap: 8px;
   align-items: flex-end;
 }
+/* Upgrade notice and release notes (PSCP-081). */
+.update-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 20px;
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+}
+.update-notice p {
+  margin: 0;
+}
+.update-notice a.button-secondary {
+  display: inline-block;
+  text-decoration: none;
+}
+.change-items {
+  margin: 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 8px;
+}
 /* IdP group mapping (PSCP-080): one rule per line, the group field first, wrapping on narrow screens. */
 .idp-rule {
   align-items: flex-end;

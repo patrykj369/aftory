@@ -127,3 +127,14 @@ public sealed class WorkerHeartbeat
     public DateTimeOffset StartedAt { get; init; }
     public DateTimeOffset SeenAt { get; set; }
 }
+
+/// <summary>
+/// A version of Aftory that ran against this database (PSCP-081). Written by "Aftory.Api migrate" the first time a
+/// version migrates it, never changed or deleted: the instance's upgrade history, read by the in-app changelog.
+/// </summary>
+public sealed class InstanceVersion
+{
+    public required string Version { get; init; }
+    public string? Revision { get; init; }
+    public DateTimeOffset InstalledAt { get; init; }
+}
