@@ -8,6 +8,12 @@ import { IdpMapping, type IdpMappingApi } from './IdpMapping';
 
 afterEach(cleanup);
 
+function second(list: HTMLElement[]): HTMLElement {
+  const el = list[1];
+  if (!el) throw new Error('expected a second element');
+  return el;
+}
+
 const tenant = (roles: Membership['roles']): Membership => ({ tenantId: 't1', slug: 'acme', name: 'Acme', roles });
 const mapping: IdpRoleMapping = {
   revision: 3,
@@ -57,10 +63,10 @@ describe('IdpMapping', () => {
     await screen.findByDisplayValue('aftory-ops');
     fireEvent.click(screen.getByRole('button', { name: 'Add group' }));
     const inputs = screen.getAllByLabelText('Group (exact value from the claim)');
-    fireEvent.change(inputs[1]!, { target: { value: ' aftory-sec ' } });
+    fireEvent.change(second(inputs), { target: { value: ' aftory-sec ' } });
     const checks = screen.getAllByLabelText('Security manager');
-    fireEvent.click(checks[1]!);
-    fireEvent.click(screen.getAllByLabelText('Viewer')[1]!);
+    fireEvent.click(second(checks));
+    fireEvent.click(second(screen.getAllByLabelText('Viewer')));
     fireEvent.click(screen.getByRole('button', { name: 'Save mapping' }));
 
     expect(await screen.findByText('Saved and applied: 2 granted, 0 changed, 1 revoked.')).toBeTruthy();
@@ -81,7 +87,7 @@ describe('IdpMapping', () => {
     expect(await screen.findByText('Each rule needs a group name and at least one role.')).toBeTruthy();
     expect(saveIdpMapping).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getAllByRole('button', { name: 'Remove' })[1]!);
+    fireEvent.click(second(screen.getAllByRole('button', { name: 'Remove' })));
     fireEvent.click(screen.getByRole('button', { name: 'Save mapping' }));
     expect(await screen.findByText('This mapping would leave the organisation without an active administrator.')).toBeTruthy();
   });
