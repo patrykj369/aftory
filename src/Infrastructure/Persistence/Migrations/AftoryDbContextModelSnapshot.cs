@@ -1804,6 +1804,11 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("last_seen_at");
 
+                    b.Property<string>("ReleaseNotesSeen")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("release_notes_seen");
+
                     b.Property<string>("Subject")
                         .IsRequired()
                         .HasMaxLength(255)
@@ -3232,6 +3237,29 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                     b.HasKey("TenantId", "Scope", "Key");
 
                     b.ToTable("idempotency_records", "aftory");
+                });
+
+            modelBuilder.Entity("Aftory.Domain.Platform.InstanceVersion", b =>
+                {
+                    b.Property<string>("Version")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("version");
+
+                    b.Property<DateTimeOffset>("InstalledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("installed_at");
+
+                    b.Property<string>("Revision")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("revision");
+
+                    b.HasKey("Version");
+
+                    b.HasIndex("InstalledAt");
+
+                    b.ToTable("instance_versions", "aftory");
                 });
 
             modelBuilder.Entity("Aftory.Domain.Platform.Job", b =>

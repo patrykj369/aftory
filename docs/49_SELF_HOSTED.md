@@ -87,10 +87,18 @@ Kolejność: sprawdzenie sum nowej paczki i załadowanie obrazów, **kopia** bie
 
 Gdy cokolwiek po kopii się nie uda, `aftoryctl` cofa sam: zatrzymuje nową wersję, przywraca pliki i `.env`, **odtwarza dane z kopii zrobionej na początku** (migracje idą tylko do przodu, więc stara wersja nie może pracować na nowszym schemacie) i startuje poprzednią wersję. Później, np. gdy błąd wyjdzie po godzinie pracy, to samo robi `aftoryctl rollback --yes`; dane zapisane od początku aktualizacji są wtedy tracone i trzeba to wiedzieć przed decyzją.
 
+## 6a. Wersja i notatki wydania (PSCP-081)
+
+- **Wersja z paczki.** `scripts/release.sh <wersja>` buduje obrazy z tą wersją i commitem (`AFTORY_VERSION`, `AFTORY_REVISION` w `infra/docker/dotnet.Dockerfile`). Tę wersję podaje `/api/v1/system/info` i ekran „Wersja i zmiany”. Kompilacja deweloperska pokazuje wersję z `Directory.Build.props`. Aftory nie sprawdza w internecie, czy jest nowsza wersja.
+- **Historia aktualizacji.** Pierwsze `migrate` danej wersji zapisuje ją w `instance_versions` (wersja, commit, czas). Tabela jest tylko do dopisywania; `aftoryctl rollback` odtwarza bazę sprzed aktualizacji, więc nowsza wersja znika z historii razem z danymi.
+- **Notatki.** `CHANGELOG.md` w repozytorium: sekcja `## <wersja> (<RRRR-MM-DD>)` albo `## Unreleased`, w niej `### en` i `### pl` z punktami `- `. Plik jest wkompilowany w API (notatki zawsze pasują do działającej kompilacji) i dołączony do paczki. Format sprawdza test jednostkowy; `release.sh` odmawia zbudowania paczki bez datowanej sekcji tej wersji (paczki testowe T-HOST-01: `AFTORY_RELEASE_NOTES_OPTIONAL=1`). Tekst jest pokazywany jako tekst, nigdy jako HTML.
+- **W aplikacji.** Każdy zalogowany widzi „Wersja i zmiany” (`GET /api/v1/system/release-notes`). Po aktualizacji (więcej niż jedna wersja w historii, najnowsza to działająca) administrator dowolnej organizacji widzi nad stroną komunikat z wersją i datą, dopóki go nie zamknie (`POST /api/v1/system/release-notes/seen`, zapamiętane per użytkownik do następnej wersji). Pierwsza instalacja nie pokazuje komunikatu. `aftoryctl upgrade` na końcu wskazuje `CHANGELOG.md`.
+
 ## 7. Wydanie (opiekun projektu)
 
 ```bash
 scripts/check.sh                    # bramka; tworzy też SBOM w artifacts/sbom
+# CHANGELOG.md: zamień "## Unreleased" na "## 0.1.0 (RRRR-MM-DD)" (§6a), commit
 scripts/release.sh 0.1.0            # dist/aftory-0.1.0/ i dist/aftory-0.1.0.tar.gz z sumą
 scripts/host-test.sh                # T-HOST-01 na dwóch paczkach z bieżącego drzewa (§8)
 ```

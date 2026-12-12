@@ -43,6 +43,7 @@ const sections: Section[] = [
     href: '/administration/audit',
     visible: (t) => hasAnyRole(t, 'administrator', 'security-manager'),
   },
+  { key: 'nav.about', href: '/about' },
 ];
 
 export function AppShell({

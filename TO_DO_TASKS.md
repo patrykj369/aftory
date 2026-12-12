@@ -50,7 +50,6 @@ Bez stałych cykli wydań: funkcje powstają po kolei, każda jako osobne zadani
 
 | ID | P | Zadanie | Zależności | AC / wymagania |
 |---|---|---|---|---|
-| PSCP-080 | P1 | mapowanie grup z IdP na role | 005 | Konfiguracja per organizacja, roszczenie OIDC → rola; brak mapowania nie daje dostępu; testy odmowy i audyt zmian; docs/17 |
 | PSCP-081 | P1 | changelog w aplikacji i wersja z paczki | 056 | Notatki wydania z paczki, bez sprawdzania wersji przez internet; informacja dla administratora po aktualizacji |
 | PSCP-082 | P1 | drugi worker i strojenie PostgreSQL | 051, 065 | Pomiar dwóch workerów (`SKIP LOCKED`), czas od zdarzenia do oceny przy przeciążeniu z docs/48 §6; zalecenia do runbooka |
 | PSCP-083 | P1 | import KEV i EPSS z pliku, kolejność podatności i kampanii | 014, 030 | Plik dostarcza administrator, Aftory nie łączy się na zewnątrz; wpływ tylko na sortowanie i priorytet, nigdy na stan bezpieczeństwa ani dowód; data i źródło pliku widoczne |

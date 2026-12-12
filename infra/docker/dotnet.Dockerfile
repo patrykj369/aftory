@@ -21,7 +21,13 @@ COPY contracts/schemas/findings-import.v1.schema.json contracts/schemas/ingest-e
 COPY contracts/csv/columns.v1.json contracts/csv/columns.v1.json
 COPY src/Infrastructure src/Infrastructure
 COPY src/${PROJECT} src/${PROJECT}
-RUN dotnet publish src/${PROJECT}/Aftory.${PROJECT}.csproj -c Release --no-restore -o /app /p:UseAppHost=false
+COPY CHANGELOG.md ./
+# Release builds carry the bundle's version and commit (scripts/release.sh, PSCP-081); a plain build keeps
+# Directory.Build.props. The version shown in the application and recorded by migrate comes from here.
+ARG AFTORY_VERSION=
+ARG AFTORY_REVISION=
+RUN dotnet publish src/${PROJECT}/Aftory.${PROJECT}.csproj -c Release --no-restore -o /app /p:UseAppHost=false \
+    ${AFTORY_VERSION:+/p:Version=$AFTORY_VERSION} ${AFTORY_REVISION:+/p:SourceRevisionId=$AFTORY_REVISION}
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 ARG PROJECT

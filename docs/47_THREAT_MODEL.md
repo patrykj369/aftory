@@ -228,6 +228,8 @@ Generowana z `EndpointDataSource` działającej aplikacji. „all roles” = ka�
 | PUT | `/api/v1/sources/{sourceId:guid}/scope` | administrator |
 | POST | `/api/v1/sources/{sourceId:guid}/suspend` | administrator |
 | GET | `/api/v1/system/info` | anonimowo |
+| GET | `/api/v1/system/release-notes` | sesja, bez tenanta |
+| POST | `/api/v1/system/release-notes/seen` | sesja, bez tenanta |
 | GET | `/api/v1/tenant/audit` | administrator, security-manager |
 | GET | `/api/v1/tenant/idp-role-mapping` | administrator, security-manager |
 | PUT | `/api/v1/tenant/idp-role-mapping` | administrator |
@@ -281,6 +283,8 @@ Generowany z `pg_trigger` po migracjach. `reject_*` odrzuca operację w całośc
 | `installations` | `reject_registry_change` | statement | TRUNCATE |
 | `installed_base_events` | `reject_registry_change` | row | UPDATE, DELETE |
 | `installed_base_events` | `reject_registry_change` | statement | TRUNCATE |
+| `instance_versions` | `reject_registry_change` | row | UPDATE, DELETE |
+| `instance_versions` | `reject_registry_change` | statement | TRUNCATE |
 | `node_evaluations` | `reject_change_except_compaction` | row | UPDATE, DELETE |
 | `node_evaluations` | `reject_registry_change` | statement | TRUNCATE |
 | `nodes` | `guard_identity_columns` | row | UPDATE, DELETE |
@@ -318,5 +322,5 @@ Generowany z `pg_trigger` po migracjach. `reject_*` odrzuca operację w całośc
 | `vulnerabilities` | `reject_registry_change` | row | UPDATE, DELETE |
 | `vulnerabilities` | `reject_registry_change` | statement | TRUNCATE |
 
-38 tabel, 72 wyzwalaczy.
+39 tabel, 74 wyzwalaczy.
 <!-- append-only:end -->

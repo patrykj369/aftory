@@ -53,8 +53,9 @@ cleanup() {
 trap cleanup EXIT
 
 if [ -z "${AFTORY_HOST_TEST_SKIP_BUILD:-}" ]; then
-  "$root/scripts/release.sh" "$v1"
-  "$root/scripts/release.sh" "$v2"
+  # Test versions have no section in CHANGELOG.md; the release-notes check is for real releases only.
+  AFTORY_RELEASE_NOTES_OPTIONAL=1 "$root/scripts/release.sh" "$v1"
+  AFTORY_RELEASE_NOTES_OPTIONAL=1 "$root/scripts/release.sh" "$v2"
 fi
 
 # With AFTORY_HOST_TEST_SKIP_BUILD the images of an earlier run are gone from Docker; take them from the bundle.
@@ -130,6 +131,9 @@ sleep 35
 "$ctl" status > "$work/status.txt" 2>&1 && st=0 || st=$?
 check "2 status" "all healthy, operations ok (exit 0)" "exit $st, $(grep -o '"status": *"[a-z]*"' "$work/status.txt" | head -1)" "$([ "$st" = 0 ] && echo 1 || echo 0)"
 
+# Upgrade history as migrate records it (PSCP-081), oldest first.
+upgrade_history() { docker compose -f "$work/install/compose.yaml" --env-file "$work/install/.env" exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "SELECT string_agg(version, chr(44) ORDER BY installed_at) FROM aftory.instance_versions"'; }
+running() { curl -sk "$https/api/v1/system/info" | sed -n 's/.*"version":"\([^"]*\)".*/\1/p'; }
 tenants() { docker compose -f "$work/install/compose.yaml" --env-file "$work/install/.env" exec -T api dotnet Aftory.Api.dll verify | awk '/^rows tenants:/ {print $3}'; }
 
 # ---- 3. backup and restore -----------------------------------------------------------------------------------------------
@@ -167,8 +171,8 @@ t0=$(date +%s)
 "$ctl" upgrade "$work/aftory-$v2" > "$work/upgrade.log" 2>&1 && ok=1 || ok=0
 version=$(grep '^AFTORY_VERSION=' .env | cut -d= -f2)
 image=$(docker inspect -f '{{.Config.Image}}' "$(docker compose -f compose.yaml --env-file .env ps -q api)")
-check "4 upgrade $v1 -> $v2" "missing role passwords generated, backup first, new images, healthy, verify consistent, data kept" "$(( $(date +%s) - t0 )) s, .env $version, api $image, tenants $(tenants), $(grep -c '^consistent' "$work/upgrade.log") consistent" \
-  "$([ "$ok" = 1 ] && [ "$version" = "$v2" ] && [ "$image" = "aftory/api:$v2" ] && [ "$(tenants)" = 1 ] && echo 1 || echo 0)"
+check "4 upgrade $v1 -> $v2" "missing role passwords generated, backup first, new images, healthy, verify consistent, data kept, the application reports $v2 and records the upgrade history" "$(( $(date +%s) - t0 )) s, .env $version, api $image, tenants $(tenants), $(grep -c '^consistent' "$work/upgrade.log") consistent, running $(running), history $(upgrade_history)" \
+  "$([ "$ok" = 1 ] && [ "$version" = "$v2" ] && [ "$image" = "aftory/api:$v2" ] && [ "$(tenants)" = 1 ] && [ "$(running)" = "$v2" ] && [ "$(upgrade_history)" = "$v1,$v2" ] && echo 1 || echo 0)"
 
 # ---- 5. failed upgrade rolls back --------------------------------------------------------------------------------------------
 "$ctl" create-tenant gamma "Gamma Labs" >/dev/null

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 import { AppShell } from './components/AppShell';
+import { UpdateNotice } from './components/UpdateNotice';
 import { useI18n } from './i18n/I18nProvider';
+import { About } from './pages/About';
 import { AcceptInvitation } from './pages/AcceptInvitation';
 import { CampaignDetail } from './pages/CampaignDetail';
 import { Campaigns } from './pages/Campaigns';
@@ -83,9 +85,11 @@ export function App() {
     page = <Members key={tenant.tenantId} tenant={tenant} currentUserId={me.user.id} />;
   else if (path === '/administration/audit' && hasAnyRole(tenant, 'administrator', 'security-manager'))
     page = <Audit key={tenant.tenantId} tenant={tenant} />;
+  else if (path === '/about') page = <About />;
 
   return (
     <AppShell path={path} me={me} tenant={tenant} onSelectTenant={selectTenant} onSignOut={signOut}>
+      <UpdateNotice />
       {page}
     </AppShell>
   );

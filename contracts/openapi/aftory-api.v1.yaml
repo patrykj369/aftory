@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Aftory API
-  version: 1.0.0-draft.30
+  version: 1.0.0-draft.31
   summary: Versioned HTTP contract of the Aftory platform (PSCP-004).
   description: |
     Contract-first description of the MVP API (docs/06 §3). `x-aftory-status` says whether an
@@ -71,6 +71,41 @@ paths:
                   product: { type: string }
                   version: { type: string }
                   apiVersion: { const: v1 }
+
+  /system/release-notes:
+    get:
+      tags: [System]
+      operationId: getReleaseNotes
+      summary: >-
+        Version this instance runs (from the release bundle), its upgrade history as migrate recorded it, and the release
+        notes compiled into this build from CHANGELOG.md (PSCP-081, docs/49 §6a), newest first, in the requested language
+        with English as fallback. notice is true for an administrator of any organisation after an upgrade until they
+        dismiss it. Any signed-in user; no tenant data; nothing is fetched from the internet.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-081
+      parameters:
+        - name: lang
+          in: query
+          required: false
+          schema: { enum: [en, pl] }
+      responses:
+        '200':
+          description: Version, history and notes
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReleaseNotes' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /system/release-notes/seen:
+    post:
+      tags: [System]
+      operationId: markReleaseNotesSeen
+      summary: Dismisses the upgrade notice for the caller until the next version. Any signed-in user.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-081
+      responses:
+        '204': { description: Dismissed }
+        default: { $ref: '#/components/responses/Problem' }
 
   /auth/login:
     get:
@@ -4300,6 +4335,36 @@ components:
             invitation = accepted invitation, changed only by an administrator; idp-mapping = granted by the organisation's
             IdP group mapping, its roles follow the user's groups (PSCP-080). An administrator's revocation turns it into
             invitation, so no sign-in brings it back.
+
+    ReleaseNotes:
+      type: object
+      required: [version, revision, installed, releases, seenVersion, notice]
+      properties:
+        version: { type: string, description: Version of the running build (release bundle version; Directory.Build.props in development). }
+        revision: { type: [string, 'null'], description: Source commit of the build when known. }
+        installed:
+          type: array
+          description: Versions that ran against this database, newest first. More than one means an upgrade happened.
+          items:
+            type: object
+            required: [version, revision, installedAt]
+            properties:
+              version: { type: string }
+              revision: { type: [string, 'null'] }
+              installedAt: { type: string, format: date-time, description: First migrate of this version. }
+        releases:
+          type: array
+          items:
+            type: object
+            required: [version, date, language, items, current]
+            properties:
+              version: { type: [string, 'null'], description: null for work not yet in a release. }
+              date: { type: [string, 'null'], format: date }
+              language: { enum: [en, pl] }
+              items: { type: array, items: { type: string }, description: Plain text, never HTML. }
+              current: { type: boolean, description: The section of the running version (0.2.0-rc.1 belongs to 0.2.0). }
+        seenVersion: { type: [string, 'null'] }
+        notice: { type: boolean }
 
     IdpRoleRule:
       type: object

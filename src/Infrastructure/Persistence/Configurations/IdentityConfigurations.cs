@@ -37,6 +37,7 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
         b.Property(x => x.CreatedAt).HasColumnName("created_at");
         b.Property(x => x.LastSeenAt).HasColumnName("last_seen_at");
         b.Property(x => x.IdpGroups).HasColumnName("idp_groups").HasDefaultValueSql("'{}'::text[]");
+        b.Property(x => x.ReleaseNotesSeen).HasColumnName("release_notes_seen").HasMaxLength(64);
         b.HasIndex(x => new { x.Issuer, x.Subject }).IsUnique();
     }
 }

@@ -236,6 +236,7 @@ cmd_upgrade() {
   if "${compose[@]}" up -d --remove-orphans && wait_healthy && "${compose[@]}" exec -T api dotnet Aftory.Api.dll verify; then
     cp -a "$bundle/aftoryctl" "$here/aftoryctl.new" && mv "$here/aftoryctl.new" "$here/aftoryctl"
     say "upgraded from $from to $to. The pre-upgrade backup is $backup; 'aftoryctl rollback' returns to it."
+    say "what changed: CHANGELOG.md; administrators also see it in the application (Version and changes)."
   else
     echo "aftoryctl: the upgrade to $to failed; rolling back to $from." >&2
     cmd_rollback --yes
