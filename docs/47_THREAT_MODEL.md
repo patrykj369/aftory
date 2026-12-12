@@ -229,6 +229,8 @@ Generowana z `EndpointDataSource` działającej aplikacji. „all roles” = ka�
 | POST | `/api/v1/sources/{sourceId:guid}/suspend` | administrator |
 | GET | `/api/v1/system/info` | anonimowo |
 | GET | `/api/v1/tenant/audit` | administrator, security-manager |
+| GET | `/api/v1/tenant/idp-role-mapping` | administrator, security-manager |
+| PUT | `/api/v1/tenant/idp-role-mapping` | administrator |
 | GET | `/api/v1/tenant/invitations` | administrator, security-manager |
 | POST | `/api/v1/tenant/invitations` | administrator |
 | GET | `/api/v1/tenant/members` | administrator, security-manager |
@@ -272,6 +274,8 @@ Generowany z `pg_trigger` po migracjach. `reject_*` odrzuca operację w całośc
 | `fleet_evaluations` | `reject_registry_change` | statement | TRUNCATE |
 | `fleet_reports` | `reject_registry_change` | row | UPDATE, DELETE |
 | `fleet_reports` | `reject_registry_change` | statement | TRUNCATE |
+| `idp_role_mappings` | `reject_registry_change` | row | UPDATE, DELETE |
+| `idp_role_mappings` | `reject_registry_change` | statement | TRUNCATE |
 | `installation_imports` | `reject_registry_change` | statement | DELETE, TRUNCATE |
 | `installations` | `guard_identity_columns` | row | UPDATE, DELETE |
 | `installations` | `reject_registry_change` | statement | TRUNCATE |
@@ -314,5 +318,5 @@ Generowany z `pg_trigger` po migracjach. `reject_*` odrzuca operację w całośc
 | `vulnerabilities` | `reject_registry_change` | row | UPDATE, DELETE |
 | `vulnerabilities` | `reject_registry_change` | statement | TRUNCATE |
 
-37 tabel, 70 wyzwalaczy.
+38 tabel, 72 wyzwalaczy.
 <!-- append-only:end -->

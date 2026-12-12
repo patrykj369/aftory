@@ -6,8 +6,9 @@ import { roles as allRoles, type IssuedInvitation, type Member, type Membership,
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
 import { hasAnyRole } from '../session/SessionProvider';
+import { IdpMapping, type IdpMappingApi } from './IdpMapping';
 
-type Api = Pick<typeof identityApi, 'listMembers' | 'listInvitations' | 'createInvitation' | 'revokeMember' | 'invitationLink'>;
+type Api = Pick<typeof identityApi, 'listMembers' | 'listInvitations' | 'createInvitation' | 'revokeMember' | 'invitationLink'> & IdpMappingApi;
 
 type Load<T> = { kind: 'loading' } | { kind: 'ready'; value: T } | { kind: 'failed' };
 
@@ -90,7 +91,10 @@ export function Members({ tenant, currentUserId, client = identityApi }: { tenan
                       {m.userId === currentUserId && <span className="tag">{t('members.you')}</span>}
                     </td>
                     <td className="mono">{m.email ?? '—'}</td>
-                    <td>{m.roles.map((r) => t(roleKey(r))).join(', ')}</td>
+                    <td>
+                      {m.roles.map((r) => t(roleKey(r))).join(', ')}
+                      {m.source === 'idp-mapping' && <span className="tag">{t('members.fromIdp')}</span>}
+                    </td>
                     <td>
                       {m.status === 'active' ? (
                         <span className="status status-ok">{t('members.active')}</span>
@@ -134,6 +138,8 @@ export function Members({ tenant, currentUserId, client = identityApi }: { tenan
       </section>
 
       {isAdmin && <InviteForm tenant={tenant} client={client} onCreated={reload} />}
+
+      <IdpMapping tenant={tenant} client={client} onSaved={reload} />
 
       <section className="panel" aria-labelledby="pending-title">
         <h2 id="pending-title">{t('invite.pending')}</h2>

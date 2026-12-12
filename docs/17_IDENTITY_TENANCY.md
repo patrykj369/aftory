@@ -13,8 +13,8 @@ Jak Aftory wie, kim jest użytkownik, do której organizacji należy i co wolno 
 | Model sesji | BFF: przeglądarka ma tylko cookie `__Host-aftory` (HttpOnly, Secure, SameSite=Lax, ścieżka `/`, bez domeny). Tokeny OIDC nie trafiają do JavaScriptu i nie są zapisywane | docs/06 §1, T-SEC-07 |
 | Czas sesji | 8 h bezczynności (przesuwane), 12 h bezwzględnie | Dzień pracy; po 12 h ponowne logowanie |
 | Tożsamość użytkownika | Para `issuer` + `subject` z tokenu ID. E-mail i nazwa tylko do wyświetlania, nigdy jako klucz | E-mail się zmienia i może się powtarzać między IdP |
-| Role | Tylko w Aftory, per tenant: `administrator`, `security-manager`, `operator`, `viewer`, addytywne. Role i grupy z IdP są ignorowane | docs/07 §1. Administrator nie ma automatycznie roli security-manager |
-| Wejście do organizacji | Wyłącznie przez jednorazowe zaproszenie (domyślnie 7 dni, maks. 30). W bazie tylko SHA-256 tokenu | Brak samodzielnej rejestracji, FR-003 |
+| Role | Tylko w Aftory, per tenant: `administrator`, `security-manager`, `operator`, `viewer`, addytywne. Role z IdP są ignorowane; grupy z IdP liczą się tylko przez mapowanie skonfigurowane w organizacji (§2b, PSCP-080) | docs/07 §1. Administrator nie ma automatycznie roli security-manager |
+| Wejście do organizacji | Jednorazowe zaproszenie (domyślnie 7 dni, maks. 30; w bazie tylko SHA-256 tokenu) albo, jeśli administrator je włączy, mapowanie grup z IdP (§2b). Bez zaproszenia i bez pasującej reguły nie ma dostępu | Brak samodzielnej rejestracji, FR-003 |
 | Założenie organizacji | Komenda operatora platformy `Aftory.Api create-tenant <slug> <nazwa>`, która wypisuje zaproszenie dla pierwszego administratora. Operator nie staje się członkiem | docs/07 §1: operator platformy oddzielony od administratora tenanta |
 | CSRF | Synchronizer token: losowy sekret w zaszyfrowanym bilecie sesji, odczytywany przez `GET /api/v1/auth/csrf`, wysyłany jako `X-CSRF-TOKEN` przy każdym zapisie z cookie. Nowy przy każdym logowaniu | Nie wymaga drugiego cookie ani HTTPS w dev; SameSite to druga warstwa |
 | Klucze data protection | W PostgreSQL (`aftory.data_protection_keys`), więc sesje przeżywają restart API i działają przy kilku instancjach. **Zaszyfrowane** (PSCP-059) AES-256-GCM sekretem spoza bazy `DataProtection:KeyEncryptionKey` (32 bajty Base64, w `.env` instancji). Rotacja: nowy sekret w `KeyEncryptionKey`, stary w `PreviousKeyEncryptionKeys:0`, potem `Aftory.Api migrate` szyfruje wszystkie klucze nowym. Production nie startuje bez sekretu | Kopia bazy sama nie wystarcza do podrobienia sesji ani odczytu klucza API integracji. Kontener API jest tylko do odczytu |
@@ -40,6 +40,7 @@ Jak Aftory wie, kim jest użytkownik, do której organizacji należy i co wolno 
 | `IdentityService.ActiveMembershipsAsync` | Własne członkostwa zalogowanego użytkownika, zanim jest wybrany tenant |
 | `IdentityService.CreateTenantAsync` | Nowa organizacja nie ma jeszcze zakresu: jej pierwsze wiersze (zaproszenie, audyt) |
 | `IdentityService.AcceptInvitationAsync` | Tenant wynika z wiersza zaproszenia znalezionego po hashu tokenu |
+| `IdpRoleMappingService.SyncAtSignInAsync` | Logowanie (PSCP-080): mapowania grup wszystkich organizacji dla issuera użytkownika i jego własne członkostwa. Zapisuje tylko członkostwa tego użytkownika i ich audyt |
 | `SourceAuthenticator.AuthenticateAsync` | Poświadczenie integracji po hashu tokenu, zanim tenant jest znany |
 | `JobRunner` (przejęcie zadania, martwe zadania) | Kolejka zadań wszystkich organizacji; samo zadanie biegnie w zakresie swojego tenanta |
 | `OutboxDispatcher` (przejęcie zdarzenia) | Jak wyżej; handlery biegną w zakresie tenanta zdarzenia |
@@ -48,6 +49,20 @@ Jak Aftory wie, kim jest użytkownik, do której organizacji należy i co wolno 
 | `Aftory.Api purge-tenant` (`TenantPurge`, PSCP-052) | Koniec pilota: usuwa jedną organizację. Działa połączeniem właściciela bazy z kontenera migrate (właściciel i tak omija RLS), nie przez `TenantScope`; API i worker nie mają tej ścieżki ([docs/50](50_PILOT.md) §6) |
 
 - **Strażnicy w Production.** Readiness (`/health/ready`, sprawdzenie `database_role`) jest niezdrowe, gdy API łączy się rolą, która omija RLS (superuser, `BYPASSRLS`, właściciel tabel); poza Production to tylko ostrzeżenie. Worker w Production w takiej sytuacji nie wykonuje pracy i przestaje odświeżać sondę kontenera. API i worker nie startują w Production bez `DataProtection:KeyEncryptionKey`.
+
+## 2b. Mapowanie grup z IdP na role (PSCP-080)
+
+Dla firm, które zarządzają dostępem w swoim IdP (Keycloak, Entra ID, Okta). Wyłączone, dopóki administrator organizacji nie zapisze pierwszej reguły.
+
+- **Konfiguracja per organizacja.** Lista reguł `grupa → role` (do 100, każda grupa raz, role addytywne). Zapis w UI (Członkowie → „Grupy z dostawcy tożsamości”) albo `PUT /api/v1/tenant/idp-role-mapping` z `If-Match` (428 bez, 412 przy nieaktualnej rewizji). Zmienia tylko administrator; odczyt także security manager (macierz docs/47). Każdy zapis to nowa rewizja w `idp_role_mappings`, tabeli append-only (baza odrzuca UPDATE, DELETE, TRUNCATE), pod RLS. Pusta lista wyłącza mapowanie.
+- **Issuer.** Rewizja jest związana z issuerem administratora, który ją zapisał. Grupa o tej samej nazwie od innego dostawcy nie daje nic.
+- **Grupy.** Z tokenu ID, z roszczenia `Authentication:Oidc:GroupsClaim` (domyślnie `groups`; w paczce `AFTORY_OIDC_GROUPS_CLAIM`). Porównanie dokładne, z rozróżnieniem wielkości liter. Keycloak: mapper „Group Membership” z włączonym „Add to ID token” (bez pełnej ścieżki daje samą nazwę, z nią `/nazwa`); realm deweloperski ma go już (grupy `aftory-operators`, `aftory-security`). Entra ID: „groups claim” w konfiguracji tokenu (wartości to identyfikatory obiektów grup). Grupy z ostatniego logowania zostają przy użytkowniku (`users.idp_groups`), żeby zmiana mapowania działała od razu. Ponad 500 grup w tokenie albo przekroczenie limitu Entra (roszczenie „overage” zamiast listy) daje zero grup, czyli brak dostępu z mapowania, a nie częściowy zestaw ról.
+- **Brak mapowania nie daje dostępu.** Członkostwo z mapowania (`source = idp-mapping`) ma dokładnie sumę ról pasujących reguł. Gdy nic nie pasuje, członkostwo jest odwoływane; gdy znów pasuje, wraca. Brak roszczenia z grupami to zero grup.
+- **Kiedy działa.** (1) Przy każdym logowaniu, dla wszystkich organizacji z mapowaniem dla issuera użytkownika. (2) Od razu przy zapisie mapowania, dla członków z mapowania i dla znanych już użytkowników tego issuera, których ostatnie grupy pasują. Usunięcie osoby z grupy w IdP działa od jej następnego logowania (sesja trwa do 12 h); natychmiast odcina dostęp odwołanie w Aftory.
+- **Członkowie z zaproszenia są nietykalni.** Mapowanie nigdy nie zmienia ich ról ani statusu, nawet jeśli są w zmapowanej grupie.
+- **Ręczne zmiany.** Ról członka z mapowania nie da się edytować (409: zmienia się je grupami albo regułami). Odwołanie przez administratora jest trwałe: członkostwo przestaje być „z mapowania”, więc ani logowanie, ani zmiana reguł go nie przywróci. Powrót tylko przez nowe zaproszenie.
+- **Ostatni administrator.** Zapis mapowania, po którym organizacja nie miałaby aktywnego administratora, daje 409 i nic nie zmienia. Logowanie, które odebrałoby ostatniemu administratorowi tę rolę, niczego nie zmienia i zapisuje w audycie `membership.idp_sync_blocked` (odmowa).
+- **Audyt.** `idp_mapping.changed` (rewizja, issuer, reguły przed i po, liczby zmian), `membership.idp_granted`, `membership.idp_roles_changed`, `membership.idp_revoked`, `membership.idp_sync_blocked`. W audycie nie ma grup użytkownika, tylko role i numer rewizji mapowania.
 
 Skutek: odwołanie członkostwa albo odebranie roli działa od następnego żądania, bez czekania na wygaśnięcie sesji. Ostatniego aktywnego administratora nie da się odwołać ani zdegradować (409).
 
@@ -62,6 +77,7 @@ Skutek: odwołanie członkostwa albo odebranie roli działa od następnego żąd
 | T-SEC-07: atrybuty cookie, zapis bez tokenu CSRF i z tokenem innej sesji = 403, nowy token przy każdym logowaniu, limit 12 h, wylogowanie | `tests/IntegrationTests/SessionSecurityTests.cs` |
 | Zaproszenia: jednorazowe, hash w bazie, wygasłe i nieznane nieodróżnialne, ponowne dołączenie po odwołaniu | jw. |
 | `returnUrl` po logowaniu tylko lokalny (open redirect), parsowanie ról | `tests/UnitTests/IdentityRulesTests.cs` |
+| PSCP-080: bez mapowania grupy nie dają dostępu; grupa innego issuera nic nie daje; suma ról; wyjście z grupy odbiera dostęp przy następnym logowaniu (także otwartej sesji); zmiana reguł działa od razu; członkowie z zaproszenia nietknięci; edycja ról z mapowania 409, ręczne odwołanie trwałe; ostatni administrator chroniony przy zapisie i logowaniu; odczyt admin/SM, zapis tylko admin; walidacja, 428/412; mapowanie jednej organizacji nic nie daje w drugiej; rewizje append-only; audyt | `tests/IntegrationTests/IdpRoleMappingTests.cs`, `tests/UnitTests/IdpRoleMappingRulesTests.cs` |
 | T-SEC-02 (podszycie pod integrację) | Tu tylko część ludzka (OIDC). Poświadczenia źródeł: PSCP-020 |
 
 Testy integracyjne nie uruchamiają IdP: punkt `/test/sign-in`, istniejący wyłącznie w fabryce testowej, wystawia to samo cookie co callback OIDC. Pełny przepływ z Keycloak (logowanie, przyjęcie zaproszenia, CSRF z przeglądarki, wylogowanie razem z sesją IdP) sprawdzono ręcznie w Compose; opis w PR.
@@ -71,5 +87,6 @@ Testy integracyjne nie uruchamiają IdP: punkt `/test/sign-in`, istniejący wył
 - Sekret szyfrujący klucze data protection leży w `.env` obok kopii zapasowych bazy, ale nie w nich. Utrata sekretu kończy sesje i wymaga ponownego wpisania kluczy API integracji; trzeba go chronić i kopiować osobno (docs/49).
 - RLS nie chroni przed kodem, który sam otworzy sekcję ponad tenantami albo ustawi `aftory.cross_tenant`; to bariera na zapomniany filtr, nie na wstrzyknięcie SQL. Przeciw wstrzyknięciu działają zapytania parametryzowane (docs/47).
 - Zmiany członkostwa, zaproszenia i odmowy dostępu trafiają do append-only audytu ([docs/18 §1](18_PLATFORM_SERVICES.md)).
-- Zmiana ról ma API, w UI jest lista, zaproszenia i odwołanie. Edycja ról w UI dojdzie z ekranem administracji.
+- Zmiana ról ma API, w UI jest lista, zaproszenia, odwołanie i mapowanie grup z IdP. Edycja ról w UI dojdzie z ekranem administracji.
+- Mapowanie grup (§2b) czyta tylko token ID: nie pyta IdP o grupy (Microsoft Graph, SCIM) i nie widzi zmian w IdP między logowaniami. Pełny przepływ sprawdzono 2026-12-12 na Keycloaku 26.8.2 z realmem deweloperskim (logowanie w przeglądarce, grupy w tokenie ID): mapowanie `aftory-operators → operator` dało `olga` rolę operatora przy logowaniu, `sam` z niezmapowanej grupy nie dostał dostępu, po usunięciu `olga` z grupy w Keycloaku jej następne logowanie odwołało członkostwo, a otwarta sesja straciła dostęp; opis w PR.
 - Lokalnie po HTTP cookie `Secure` działa dzięki wyjątkowi przeglądarek dla `localhost`. Safari może tego nie respektować: wtedy używaj Chrome/Firefox albo HTTPS.

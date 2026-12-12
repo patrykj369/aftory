@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Aftory API
-  version: 1.0.0-draft.29
+  version: 1.0.0-draft.30
   summary: Versioned HTTP contract of the Aftory platform (PSCP-004).
   description: |
     Contract-first description of the MVP API (docs/06 §3). `x-aftory-status` says whether an
@@ -209,7 +209,9 @@ paths:
     put:
       tags: [Identity]
       operationId: changeMemberRoles
-      summary: Replaces a member's roles. Administrator. The last administrator cannot be demoted (409).
+      summary: >-
+        Replaces a member's roles. Administrator. The last administrator cannot be demoted (409); roles of a member from
+        the IdP group mapping cannot be edited here (409, PSCP-080).
       x-aftory-status: implemented
       x-aftory-task: PSCP-005
       requestBody:
@@ -246,6 +248,69 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Member' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /tenant/idp-role-mapping:
+    parameters:
+      - $ref: '#/components/parameters/Tenant'
+    get:
+      tags: [Identity]
+      operationId: getIdpRoleMapping
+      summary: >-
+        The organisation's IdP group mapping in force (PSCP-080, docs/17 §2b): rules group -> roles, bound to one issuer.
+        ETag carries the revision ("0" without any). Administrator or security manager.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-080
+      responses:
+        '200':
+          description: Mapping
+          headers:
+            ETag: { $ref: '#/components/headers/RevisionETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IdpRoleMapping' }
+        default: { $ref: '#/components/responses/Problem' }
+    put:
+      tags: [Identity]
+      operationId: reviseIdpRoleMapping
+      summary: >-
+        Saves a new revision with the full rule list (an empty list switches the mapping off) and applies it at once:
+        mapped members get, change or lose roles, users of the issuer whose last sign-in carried a mapped group become
+        members. Invited members are never changed. If-Match names the latest revision (428 without it, 412 when stale);
+        409 when the organisation would be left without an active administrator. At most 100 rules, each group once.
+        Audited as idp_mapping.changed (before/after) and membership.idp_*. Administrator.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-080
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [rules]
+              properties:
+                rules: { type: array, maxItems: 100, items: { $ref: '#/components/schemas/IdpRoleRule' } }
+      responses:
+        '200':
+          description: The new revision and how many memberships it granted, changed and revoked
+          headers:
+            ETag: { $ref: '#/components/headers/RevisionETag' }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [mapping, granted, changed, revoked]
+                properties:
+                  mapping: { $ref: '#/components/schemas/IdpRoleMapping' }
+                  granted: { type: integer }
+                  changed: { type: integer }
+                  revoked: { type: integer }
+        '409': { $ref: '#/components/responses/Problem' }
+        '412': { $ref: '#/components/responses/Problem' }
+        '428': { $ref: '#/components/responses/Problem' }
         default: { $ref: '#/components/responses/Problem' }
 
   /tenant/invitations:
@@ -4229,6 +4294,38 @@ components:
         status: { enum: [active, revoked] }
         joinedAt: { type: string, format: date-time }
         revokedAt: { type: [string, 'null'], format: date-time }
+        source:
+          enum: [invitation, idp-mapping]
+          description: >-
+            invitation = accepted invitation, changed only by an administrator; idp-mapping = granted by the organisation's
+            IdP group mapping, its roles follow the user's groups (PSCP-080). An administrator's revocation turns it into
+            invitation, so no sign-in brings it back.
+
+    IdpRoleRule:
+      type: object
+      additionalProperties: false
+      required: [group, roles]
+      properties:
+        group:
+          type: string
+          minLength: 1
+          maxLength: 256
+          description: Exact value of the groups claim (case-sensitive, no surrounding spaces). Keycloak without full path gives the bare name.
+        roles: { $ref: '#/components/schemas/RoleList' }
+
+    IdpRoleMapping:
+      type: object
+      required: [revision, issuer, groupsClaim, rules, updatedAt, updatedBy]
+      properties:
+        revision: { type: integer, minimum: 0, description: 0 when no mapping was ever saved. }
+        issuer:
+          type: [string, 'null']
+          description: The mapping applies only to users of this OIDC issuer, the one of the administrator who saved it.
+        groupsClaim: { type: string, description: 'ID token claim read at sign-in (instance setting Authentication:Oidc:GroupsClaim).' }
+        rules: { type: array, items: { $ref: '#/components/schemas/IdpRoleRule' } }
+        updatedAt: { type: [string, 'null'], format: date-time }
+        updatedBy: { oneOf: [{ $ref: '#/components/schemas/Id' }, { type: 'null' }] }
+        updatedByName: { type: [string, 'null'] }
 
     Problem:
       type: object

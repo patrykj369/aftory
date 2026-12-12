@@ -24,6 +24,12 @@ public sealed class User
     public string? DisplayName { get; set; }
     public DateTimeOffset CreatedAt { get; init; }
     public DateTimeOffset LastSeenAt { get; set; }
+
+    /// <summary>
+    /// Groups from the last sign-in's groups claim (PSCP-080), exact values. Kept so a change of an organisation's group
+    /// mapping applies at once to its mapped members, not only at their next sign-in. Empty when the IdP sent none.
+    /// </summary>
+    public string[] IdpGroups { get; set; } = [];
 }
 
 public enum MembershipStatus
@@ -39,6 +45,9 @@ public sealed class Membership : ITenantOwned
     public Guid UserId { get; init; }
     public Role Roles { get; set; }
     public MembershipStatus Status { get; set; }
+
+    /// <summary>Invitation (manual) or IdP group mapping (PSCP-080); decides whether sign-ins may change it.</summary>
+    public MembershipSource Source { get; set; } = MembershipSource.Invitation;
     public DateTimeOffset CreatedAt { get; init; }
     public DateTimeOffset? RevokedAt { get; set; }
     public Guid? RevokedBy { get; set; }

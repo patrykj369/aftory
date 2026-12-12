@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
+using System.Text.Json;
 using Aftory.Domain.Identity;
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Aftory.Infrastructure.Persistence.Configurations;
@@ -34,6 +36,7 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
         b.Property(x => x.DisplayName).HasColumnName("display_name").HasMaxLength(200);
         b.Property(x => x.CreatedAt).HasColumnName("created_at");
         b.Property(x => x.LastSeenAt).HasColumnName("last_seen_at");
+        b.Property(x => x.IdpGroups).HasColumnName("idp_groups").HasDefaultValueSql("'{}'::text[]");
         b.HasIndex(x => new { x.Issuer, x.Subject }).IsUnique();
     }
 }
@@ -52,10 +55,44 @@ internal sealed class MembershipConfiguration : IEntityTypeConfiguration<Members
         b.Property(x => x.CreatedAt).HasColumnName("created_at");
         b.Property(x => x.RevokedAt).HasColumnName("revoked_at");
         b.Property(x => x.RevokedBy).HasColumnName("revoked_by");
+        b.Property(x => x.Source).HasColumnName("source").HasDefaultValue(MembershipSource.Invitation);
         b.HasIndex(x => x.UserId);
         b.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
-        b.ToTable(t => t.HasCheckConstraint("ck_memberships_roles", "roles > 0 AND roles < 16"));
+        b.ToTable(t =>
+        {
+            t.HasCheckConstraint("ck_memberships_roles", "roles > 0 AND roles < 16");
+            t.HasCheckConstraint("ck_memberships_source", "source IN (1, 2)");
+        });
+    }
+}
+
+/// <summary>
+/// IdP group mapping revisions (PSCP-080). The rules are one document per revision, stored as jsonb; the database rejects
+/// any change or delete of a row (append-only), so the history of who could get which role is kept.
+/// </summary>
+internal sealed class IdpRoleMappingConfiguration : IEntityTypeConfiguration<IdpRoleMapping>
+{
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+    public void Configure(EntityTypeBuilder<IdpRoleMapping> b)
+    {
+        b.ToTable("idp_role_mappings");
+        b.HasKey(x => new { x.TenantId, x.Revision });
+        b.Property(x => x.TenantId).HasColumnName("tenant_id");
+        b.Property(x => x.Revision).HasColumnName("revision");
+        b.Property(x => x.Issuer).HasColumnName("issuer").HasMaxLength(500);
+        b.Property(x => x.Rules).HasColumnName("rules").HasColumnType("jsonb").HasConversion(
+            v => JsonSerializer.Serialize(v, Json), v => JsonSerializer.Deserialize<List<IdpRoleRule>>(v, Json) ?? new List<IdpRoleRule>(),
+            new ValueComparer<List<IdpRoleRule>>(
+                (a, c) => JsonSerializer.Serialize(a, Json) == JsonSerializer.Serialize(c, Json),
+                v => JsonSerializer.Serialize(v, Json).GetHashCode(StringComparison.Ordinal),
+                v => JsonSerializer.Deserialize<List<IdpRoleRule>>(JsonSerializer.Serialize(v, Json), Json)!));
+        b.Property(x => x.CreatedAt).HasColumnName("created_at");
+        b.Property(x => x.CreatedBy).HasColumnName("created_by");
+        b.HasIndex(x => x.Issuer);
+        b.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
+        b.ToTable(t => t.HasCheckConstraint("ck_idp_role_mappings_revision", "revision >= 1"));
     }
 }
 
