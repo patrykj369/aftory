@@ -84,8 +84,18 @@ public sealed class FleetEvaluator(AftoryDbContext db, NodeEvaluator nodes, Evid
     }
 
     /// <summary>Evaluates and records the installations whose result differs from their last recorded evaluation.</summary>
+    /// <remarks>Locks the installations first, as <see cref="NodeEvaluator.RecordAsync"/> locks nodes (PSCP-082).</remarks>
     public async Task<int> RecordAsync(IReadOnlyCollection<Guid> installationIds, string trigger, CancellationToken ct)
     {
+        if (db.Database.CurrentTransaction is null)
+        {
+            await using var tx = await db.Database.BeginTransactionAsync(ct);
+            var recorded = await RecordAsync(installationIds, trigger, ct);
+            await tx.CommitAsync(ct);
+            return recorded;
+        }
+
+        await WorkerLocks.LockInstallationsAsync(db, installationIds, ct);
         var current = await CurrentAsync(installationIds, ct);
         var ids = current.Keys.ToList();
         var last = (await db.FleetEvaluations.AsNoTracking().Where(e => ids.Contains(e.InstallationId)).ToListAsync(ct))

@@ -7,6 +7,7 @@ using System.Text;
 using System.Text.Json.Nodes;
 using Aftory.Domain.Evidence;
 using Aftory.Domain.Identity;
+using Aftory.Domain.Platform;
 using Aftory.Infrastructure.Evidence;
 using Aftory.Infrastructure.Identity;
 using Aftory.Infrastructure.Persistence;
@@ -614,6 +615,106 @@ public class NodeEvidenceTests(PostgresApiFactory factory) : IClassFixture<Postg
             (detail.Observation.Recognition!.Status, detail.Observation.Recognition.ReleaseExternalId, detail.Observation.Recognition.Quality));
         Assert.Equal((lab.Source, "Lab collector", "active"), (detail.Source.Id, detail.Source.Name, detail.Source.Status));
         Assert.Equal(HttpStatusCode.NotFound, cross.StatusCode);
+    }
+
+    [Fact]
+    public async Task Two_workers_evaluating_the_same_node_at_once_record_the_change_once()
+    {
+        // PSCP-082: the second worker waits for the first one's evaluation and finds nothing new to record.
+        var lab = await LabAsync();
+        await DrainAsync();
+        await SendAsync(lab, Measurement("a1", "m-1", TimeSpan.FromMinutes(5)));
+        var before = await InDbAsync(db => db.NodeEvaluations.IgnoreQueryFilters().CountAsync(e => e.NodeId == lab.A1));
+
+        async Task<int> RecordAsync()
+        {
+            await using var scope = factory.Services.CreateAsyncScope();
+            scope.ServiceProvider.GetRequiredService<TenantScope>().Enter(lab.Tenant);
+            scope.ServiceProvider.GetRequiredService<AuditContext>().Set(AuditContext.System, "test", null);
+            return await scope.ServiceProvider.GetRequiredService<NodeEvaluator>().RecordAsync([lab.A1], "test", CancellationToken.None);
+        }
+
+        var written = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => Task.Run(RecordAsync)));
+        var after = await InDbAsync(db => db.NodeEvaluations.IgnoreQueryFilters().CountAsync(e => e.NodeId == lab.A1));
+
+        Assert.Equal(1, written.Sum());
+        Assert.Equal(before + 1, after);
+    }
+
+    [Fact]
+    public async Task Two_workers_draining_one_queue_deliver_every_event_once_and_end_on_the_computed_state()
+    {
+        // PSCP-082, docs/48 §5: two dispatchers side by side over interleaved events of two nodes.
+        var lab = await LabAsync();
+        await AffectedB101Async(lab);
+        await DrainAsync();
+        for (var i = 0; i < 12; i++)
+        {
+            var build = i % 3 == 2 ? "b2" : "a1";
+            var started = TimeSpan.FromMinutes(40 - (i / 3 * 3));
+            await SendAsync(lab, Measurement(build, $"m-a1-{i}", TimeSpan.FromMinutes(30 - i), startedAgo: build == "b2" ? started : null));
+            await SendAsync(lab, Measurement(build, $"m-a2-{i}", TimeSpan.FromMinutes(30 - i), startedAgo: build == "b2" ? started : null, node: "a2"));
+        }
+
+        var outbox = factory.Services.GetRequiredService<OutboxDispatcher>();
+        var runner = factory.Services.GetRequiredService<JobRunner>();
+        await Task.WhenAll(Enumerable.Range(0, 2).Select(_ => Task.Run(async () =>
+        {
+            while (await outbox.DispatchAsync(5, CancellationToken.None) + await runner.RunDueAsync(5, CancellationToken.None) > 0)
+            {
+            }
+        })));
+        await DrainAsync();
+
+        var messages = await InDbAsync(db => db.OutboxMessages.IgnoreQueryFilters().Where(m => m.TenantId == lab.Tenant).Select(m => new { m.Status, m.Attempts }).ToListAsync());
+        Assert.All(messages, m => Assert.Equal((OutboxStatus.Processed, 1), (m.Status, m.Attempts)));
+        foreach (var node in new[] { lab.A1, lab.A2 })
+        {
+            var history = await InDbAsync(db => db.NodeEvaluations.IgnoreQueryFilters().Where(e => e.NodeId == node).OrderBy(e => e.EvaluatedAt).ThenBy(e => e.Id).ToListAsync());
+            // Never the same result twice in a row: every record is a change.
+            Assert.All(history.Zip(history.Skip(1)), p => Assert.False(p.First.State == p.Second.State && p.First.ReleaseId == p.Second.ReleaseId
+                && p.First.Reasons.SequenceEqual(p.Second.Reasons) && p.First.InputObservationIds.SequenceEqual(p.Second.InputObservationIds)));
+            await using var scope = factory.Services.CreateAsyncScope();
+            scope.ServiceProvider.GetRequiredService<TenantScope>().Enter(lab.Tenant);
+            var computed = (await scope.ServiceProvider.GetRequiredService<NodeEvaluator>().ComputeAsync([node], CancellationToken.None))[node].Result;
+            Assert.Equal((computed.State, computed.ReleaseId), (history[^1].State, history[^1].ReleaseId));
+            Assert.Equal(computed.Inputs, history[^1].InputObservationIds);
+        }
+    }
+
+    [Fact]
+    public async Task A_periodic_task_runs_in_one_worker_at_a_time()
+    {
+        var scopes = factory.Services.GetRequiredService<IServiceScopeFactory>();
+        var release = new TaskCompletionSource();
+        var started = new TaskCompletionSource();
+        var first = WorkerLocks.RunAloneAsync(scopes, WorkerLocks.Periodic.FleetSweep, async () =>
+        {
+            started.SetResult();
+            await release.Task;
+        }, CancellationToken.None);
+        await started.Task;
+
+        var ranWhileHeld = false;
+        var second = await WorkerLocks.RunAloneAsync(scopes, WorkerLocks.Periodic.FleetSweep, () => { ranWhileHeld = true; return Task.CompletedTask; },
+            CancellationToken.None);
+        var other = await WorkerLocks.RunAloneAsync(scopes, WorkerLocks.Periodic.Retention, () => Task.CompletedTask, CancellationToken.None);
+        release.SetResult();
+        Assert.True(await first);
+        var afterwards = await WorkerLocks.RunAloneAsync(scopes, WorkerLocks.Periodic.FleetSweep, () => Task.CompletedTask, CancellationToken.None);
+
+        Assert.False(second);
+        Assert.False(ranWhileHeld);
+        Assert.True(other);
+        Assert.True(afterwards);
+    }
+
+    [Fact]
+    public async Task An_evaluation_lock_outside_a_transaction_is_refused()
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AftoryDbContext>();
+        await Assert.ThrowsAsync<InvalidOperationException>(() => WorkerLocks.LockNodesAsync(db, [Guid.NewGuid()], CancellationToken.None));
     }
 
     private async Task<T> InDbAsync<T>(Func<AftoryDbContext, Task<T>> query)
