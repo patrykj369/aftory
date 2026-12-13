@@ -3,7 +3,7 @@
 
 [← VEX](52_VEX.md) · [Raporty kampanii](36_CAMPAIGN_REPORTS.md) · [Decyzje](16_DECISION_RECORD.md) · [Model zagrożeń](47_THREAT_MODEL.md)
 
-Status: zaimplementowane w PSCP-084, do akceptacji w PR.
+Status: zaimplementowane w PSCP-084 (PR #56).
 
 - **AC PSCP-084:** raport per klient: co było podatne, co zweryfikowano, kiedy i jakim dowodem, z mianownikiem i unknown (§1–§2); HTML, CSV i PDF (§3); PDF bez płatnych bibliotek, licencja zależności sprawdzona (§4); viewer może eksportować (§5).
 
