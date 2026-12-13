@@ -11,6 +11,7 @@ import { CustomerDetail } from './pages/CustomerDetail';
 import { DependencyTrackPanel } from './pages/DependencyTrack';
 import { Evidence } from './pages/Evidence';
 import { ExploitData } from './pages/ExploitData';
+import { Cra, CraCaseDetail } from './pages/Cra';
 import { Fleet } from './pages/Fleet';
 import { FleetReports } from './pages/FleetReports';
 import { InstallationDetail } from './pages/InstallationDetail';
@@ -56,6 +57,7 @@ export function App() {
   const sourceId = /^\/integrations\/sources\/([0-9a-f-]{36})$/i.exec(path)?.[1];
   const evidenceId = /^\/evidence\/([0-9a-f-]{36})$/i.exec(path)?.[1];
   const campaignId = /^\/campaigns\/([0-9a-f-]{36})$/i.exec(path)?.[1];
+  const craCaseId = /^\/cra\/([0-9a-f-]{36})$/i.exec(path)?.[1];
   const canSeeSources = hasAnyRole(tenant, 'administrator', 'security-manager');
   let page = <Overview key={tenant?.tenantId ?? 'none'} tenant={tenant} />;
   if (!tenant) page = <NoOrganisation />;
@@ -86,6 +88,8 @@ export function App() {
     page = <Members key={tenant.tenantId} tenant={tenant} currentUserId={me.user.id} />;
   else if (path === '/administration/audit' && hasAnyRole(tenant, 'administrator', 'security-manager'))
     page = <Audit key={tenant.tenantId} tenant={tenant} />;
+  else if (path === '/cra') page = <Cra key={tenant.tenantId} tenant={tenant} />;
+  else if (craCaseId) page = <CraCaseDetail key={`${tenant.tenantId}:${craCaseId}`} tenant={tenant} caseId={craCaseId} />;
   else if (path === '/exploit-data') page = <ExploitData key={tenant.tenantId} tenant={tenant} />;
   else if (path === '/about') page = <About />;
 

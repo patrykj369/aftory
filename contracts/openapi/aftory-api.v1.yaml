@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Aftory API
-  version: 1.0.0-draft.34
+  version: 1.0.0-draft.35
   summary: Versioned HTTP contract of the Aftory platform (PSCP-004).
   description: |
     Contract-first description of the MVP API (docs/06 §3). `x-aftory-status` says whether an
@@ -48,6 +48,8 @@ tags:
   - name: Audit
   - name: Integrations
   - name: Pipeline
+  - name: CRA
+    description: Reporting clock for actively exploited vulnerabilities (CRA art. 14). A trail only; Aftory sends nothing to ENISA or a CSIRT.
 
 paths:
   /system/info:
@@ -1964,6 +1966,170 @@ paths:
             application/json: { schema: { type: object } }
             application/octet-stream: { schema: { type: string, format: binary } }
         '404': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /cra-cases:
+    get:
+      tags: [CRA]
+      operationId: listCraCases
+      summary: >-
+        CRA cases with their clocks (PSCP-085, docs/54), open first by the next deadline, then closed ones (at most 500),
+        without steps. Any role.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-085
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - name: status
+          in: query
+          required: false
+          schema: { enum: [open, closed, all] }
+      responses:
+        '200':
+          description: Cases
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/CraCase' } }
+        '400': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [CRA]
+      operationId: openCraCase
+      description: >-
+        States that the manufacturer became aware of an actively exploited vulnerability at `awareAt`, which starts the
+        24-hour early warning and 72-hour notification clocks (CRA art. 14(2)). One open case per vulnerability and
+        product. Security Manager or administrator. Audited as cra.case_opened. Aftory sends nothing anywhere.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-085
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [vulnerabilityId, awareAt, awarenessSource]
+              properties:
+                vulnerabilityId: { type: string, description: A vulnerability identifier known to the organisation. }
+                productId: { type: [string, 'null'], format: uuid }
+                awareAt: { type: string, format: date-time, description: Not in the future. }
+                awarenessSource: { $ref: '#/components/schemas/CraAwarenessSource' }
+                awarenessNote: { type: [string, 'null'], maxLength: 2000 }
+      responses:
+        '201':
+          description: Case opened
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CraCase' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /cra-cases/{caseId}:
+    parameters:
+      - name: caseId
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/Id' }
+    get:
+      tags: [CRA]
+      operationId: getCraCase
+      summary: One case with its clock and the whole trail of steps, oldest first. Any role.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-085
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Case
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CraCase' }
+        '404': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /cra-cases/{caseId}/steps:
+    parameters:
+      - name: caseId
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/Id' }
+    post:
+      tags: [CRA]
+      operationId: recordCraStep
+      description: >-
+        Records what was done and when (append-only). The first step of each report type counts for its clock; the final
+        report needs a corrective measure first, and its clock is 14 days from the first one. `awareness_corrected` and
+        `note` need a note; `closed` needs a closure (`completed` only after the final report, `not_actively_exploited`
+        with a note) and ends the trail (409 afterwards). `memberStates` only for an early warning (EU codes),
+        `releaseId` only for a corrective measure. Security Manager or administrator. Audited as cra.step_recorded.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-085
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [type, occurredAt]
+              properties:
+                type: { $ref: '#/components/schemas/CraStepType' }
+                occurredAt: { type: string, format: date-time, description: Not in the future. }
+                reference: { type: [string, 'null'], maxLength: 200, description: 'E.g. the reporting platform case number; never the report itself.' }
+                memberStates: { type: array, maxItems: 27, items: { type: string, pattern: '^[A-Za-z]{2}$' } }
+                releaseId: { type: [string, 'null'], format: uuid }
+                closure: { oneOf: [{ $ref: '#/components/schemas/CraClosure' }, { type: 'null' }] }
+                note: { type: [string, 'null'], maxLength: 2000 }
+      responses:
+        '201':
+          description: Step recorded; the case as it is now
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CraCase' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /cra-candidates:
+    get:
+      tags: [CRA]
+      operationId: listCraCandidates
+      summary: >-
+        Vulnerabilities of the organisation that the newest KEV file lists (by CVE or a scanner-reported CVE alias) and
+        that have no CRA case: a prompt only, not the manufacturer's awareness. At most 200. Empty with `kev` null when
+        no KEV file was loaded. Any role.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-085
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Candidates
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, kev, truncated]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [vulnerabilityId, exploitation]
+                      properties:
+                        vulnerabilityId: { type: string }
+                        exploitation: { $ref: '#/components/schemas/Exploitation' }
+                  kev: { oneOf: [{ $ref: '#/components/schemas/ExploitImport' }, { type: 'null' }] }
+                  truncated: { type: boolean }
         default: { $ref: '#/components/responses/Problem' }
 
   /exposures:
@@ -5681,6 +5847,70 @@ components:
               properties:
                 score: { type: number, minimum: 0, maximum: 1 }
                 percentile: { type: number, minimum: 0, maximum: 1 }
+            - type: 'null'
+
+    CraAwarenessSource:
+      enum: [customer_report, kev_catalogue, threat_intelligence, authority, researcher, internal_monitoring, other]
+
+    CraStepType:
+      enum: [early_warning_sent, notification_sent, corrective_measure_available, final_report_sent, users_informed, awareness_corrected, note, closed]
+
+    CraClosure:
+      enum: [completed, not_actively_exploited]
+
+    CraStage:
+      type: object
+      required: [dueAt, doneAt, state]
+      properties:
+        dueAt: { type: [string, 'null'], format: date-time, description: Null while the final report waits for a corrective measure. }
+        doneAt: { type: [string, 'null'], format: date-time, description: The first step of this type. }
+        state: { enum: [due, overdue, done_on_time, done_late, waiting_for_corrective, not_required] }
+
+    CraCase:
+      type: object
+      required: [id, vulnerabilityId, productId, productName, awarenessSource, awarenessNote, openedAt, openedBy, exploitation, clock, steps]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        vulnerabilityId: { type: string }
+        productId: { type: [string, 'null'], format: uuid }
+        productName: { type: [string, 'null'] }
+        awarenessSource: { $ref: '#/components/schemas/CraAwarenessSource' }
+        awarenessNote: { type: [string, 'null'] }
+        openedAt: { type: string, format: date-time }
+        openedBy: { type: [string, 'null'], format: uuid }
+        exploitation: { oneOf: [{ $ref: '#/components/schemas/Exploitation' }, { type: 'null' }] }
+        clock:
+          type: object
+          required: [awareAt, earlyWarning, notification, finalReport, correctiveAt, usersInformedAt, status, closure, closedAt, nextDueAt]
+          properties:
+            awareAt: { type: string, format: date-time, description: The newest awareness_corrected step, else the case's awareAt. }
+            earlyWarning: { $ref: '#/components/schemas/CraStage' }
+            notification: { $ref: '#/components/schemas/CraStage' }
+            finalReport: { $ref: '#/components/schemas/CraStage' }
+            correctiveAt: { type: [string, 'null'], format: date-time }
+            usersInformedAt: { type: [string, 'null'], format: date-time }
+            status: { enum: [open, closed] }
+            closure: { oneOf: [{ $ref: '#/components/schemas/CraClosure' }, { type: 'null' }] }
+            closedAt: { type: [string, 'null'], format: date-time }
+            nextDueAt: { type: [string, 'null'], format: date-time }
+        steps:
+          description: Oldest first; null in lists.
+          oneOf:
+            - type: array
+              items:
+                type: object
+                required: [id, type, occurredAt, reference, memberStates, releaseId, closure, note, recordedAt, recordedBy]
+                properties:
+                  id: { $ref: '#/components/schemas/Id' }
+                  type: { $ref: '#/components/schemas/CraStepType' }
+                  occurredAt: { type: string, format: date-time }
+                  reference: { type: [string, 'null'] }
+                  memberStates: { type: array, items: { type: string } }
+                  releaseId: { type: [string, 'null'], format: uuid }
+                  closure: { oneOf: [{ $ref: '#/components/schemas/CraClosure' }, { type: 'null' }] }
+                  note: { type: [string, 'null'] }
+                  recordedAt: { type: string, format: date-time }
+                  recordedBy: { type: [string, 'null'], format: uuid }
             - type: 'null'
 
     ExploitImport:

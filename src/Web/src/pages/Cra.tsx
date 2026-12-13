@@ -1,0 +1,502 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+import { useEffect, useState, type FormEvent } from 'react';
+import { ApiError } from '../api/client';
+import * as craApi from '../api/cra';
+import { awarenessSources, stepTypes, type AwarenessSource, type CraCandidates, type CraCase, type CraClosure, type CraStage, type CraStepType } from '../api/cra';
+import type { Membership } from '../api/identity';
+import * as productsApi from '../api/products';
+import type { Product } from '../api/products';
+import { useI18n } from '../i18n/I18nProvider';
+import type { MessageKey } from '../i18n/messages';
+import { Link, navigate } from '../router';
+import { hasAnyRole } from '../session/SessionProvider';
+
+export type CraClient = Pick<typeof craApi, 'listCraCases' | 'listCraCandidates' | 'openCraCase' | 'getCraCase' | 'recordCraStep'>;
+type ProductsClient = Pick<typeof productsApi, 'listProducts'>;
+
+type Load<T> = { kind: 'loading' } | { kind: 'missing' } | { kind: 'failed' } | { kind: 'ready'; value: T };
+
+/** Stating awareness and recording reports is the manufacturer's regulatory decision (docs/54). */
+export const canRecordCra = (tenant: Membership) => hasAnyRole(tenant, 'administrator', 'security-manager');
+
+/** Value for a datetime-local input, in the browser's time zone. */
+const localInput = (d: Date) => {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+};
+
+const stageTag = (s: CraStage) =>
+  s.state === 'overdue' ? 'tag tag--alert' : s.state === 'due' ? 'tag tag--strong' : s.state === 'done_late' ? 'tag tag--review' : 'tag';
+
+function StageCell({ stage }: { stage: CraStage }) {
+  const { t, formatDateTime } = useI18n();
+  const when = stage.doneAt ?? stage.dueAt;
+  return (
+    <>
+      <span className={stageTag(stage)}>{t(`cra.state.${stage.state}` as MessageKey)}</span>
+      {when && (
+        <span className="observation__sub">
+          {t(stage.doneAt ? 'cra.doneAt' : 'cra.dueAt').replace('{time}', formatDateTime(new Date(when)))}
+        </span>
+      )}
+    </>
+  );
+}
+
+/** CRA reporting clock for actively exploited vulnerabilities (PSCP-085): cases, KEV prompts and opening a case. */
+export function Cra({ tenant, client = craApi, products = productsApi }: { tenant: Membership; client?: CraClient; products?: ProductsClient }) {
+  const { t, formatDate } = useI18n();
+  const [cases, setCases] = useState<Load<CraCase[]>>({ kind: 'loading' });
+  const [candidates, setCandidates] = useState<CraCandidates | null>(null);
+  const [productList, setProductList] = useState<Product[]>([]);
+  const [prefill, setPrefill] = useState('');
+  const mayRecord = canRecordCra(tenant);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    client.listCraCases(tenant.tenantId, controller.signal).then(
+      (value) => setCases({ kind: 'ready', value }),
+      () => !controller.signal.aborted && setCases({ kind: 'failed' }),
+    );
+    client.listCraCandidates(tenant.tenantId, controller.signal).then(setCandidates, () => undefined);
+    if (mayRecord) products.listProducts(tenant.tenantId, false, null, controller.signal).then((p) => setProductList(p.items), () => undefined);
+    return () => controller.abort();
+  }, [client, products, tenant.tenantId, mayRecord]);
+
+  const open = cases.kind === 'ready' ? cases.value.filter((c) => c.clock.status === 'open') : [];
+  const closed = cases.kind === 'ready' ? cases.value.filter((c) => c.clock.status === 'closed') : [];
+
+  const table = (items: CraCase[]) => (
+    <div className="table-wrap">
+      <table className="table table--stack">
+        <thead>
+          <tr>
+            <th scope="col">{t('cra.vulnerability')}</th>
+            <th scope="col">{t('cra.awareAt')}</th>
+            <th scope="col">{t('cra.earlyWarning')}</th>
+            <th scope="col">{t('cra.notification')}</th>
+            <th scope="col">{t('cra.finalReport')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {items.map((c) => (
+            <tr key={c.id}>
+              <td data-label={t('cra.vulnerability')}>
+                <Link href={`/cra/${c.id}`} className="mono">
+                  {c.vulnerabilityId}
+                </Link>
+                {c.productName && <span className="observation__sub">{c.productName}</span>}
+                {c.clock.closure && <span className="observation__sub">{t(`cra.closure.${c.clock.closure}` as MessageKey)}</span>}
+              </td>
+              <td data-label={t('cra.awareAt')}>
+                <time dateTime={c.clock.awareAt}>{formatDate(new Date(c.clock.awareAt))}</time>
+              </td>
+              <td data-label={t('cra.earlyWarning')}>
+                <StageCell stage={c.clock.earlyWarning} />
+              </td>
+              <td data-label={t('cra.notification')}>
+                <StageCell stage={c.clock.notification} />
+              </td>
+              <td data-label={t('cra.finalReport')}>
+                <StageCell stage={c.clock.finalReport} />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+
+  return (
+    <>
+      <header className="page-header">
+        <h1>{t('cra.title')}</h1>
+        <p className="lead">{t('cra.lead')}</p>
+      </header>
+
+      <section className="panel" aria-labelledby="cra-open" aria-busy={cases.kind === 'loading'}>
+        <h2 id="cra-open">{t('cra.openCases')}</h2>
+        {cases.kind === 'failed' && (
+          <p className="notice" role="alert">
+            {t('product.failed')}
+          </p>
+        )}
+        {cases.kind === 'ready' && open.length === 0 && <p className="hint">{t('cra.noOpen')}</p>}
+        {open.length > 0 && table(open)}
+      </section>
+
+      {candidates && (
+        <section className="panel" aria-labelledby="cra-candidates">
+          <h2 id="cra-candidates">{t('cra.candidates')}</h2>
+          <p className="hint">{candidates.kev ? t('cra.candidatesLead').replace('{file}', candidates.kev.fileName) : t('cra.noKev')}</p>
+          {candidates.kev && candidates.items.length === 0 && <p className="hint">{t('cra.noCandidates')}</p>}
+          {candidates.items.length > 0 && (
+            <ul className="catalog">
+              {candidates.items.map((c) => (
+                <li key={c.vulnerabilityId} className="catalog__item">
+                  <span className="catalog__head">
+                    <span className="mono">{c.vulnerabilityId}</span>
+                    <span className="tag tag--alert">KEV</span>
+                  </span>
+                  <span className="observation__sub">
+                    {t(c.exploitation.viaAlias ? 'cra.kevViaAlias' : 'cra.kevAdded')
+                      .replace('{cve}', c.exploitation.cve)
+                      .replace('{date}', c.exploitation.kev ? formatDate(new Date(c.exploitation.kev.dateAdded)) : '')}
+                  </span>
+                  {mayRecord && (
+                    <span>
+                      <button type="button" className="button-quiet" onClick={() => setPrefill(c.vulnerabilityId)}>
+                        {t('cra.openFor')}
+                      </button>
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+          {candidates.truncated && <p className="hint">{t('cra.truncated')}</p>}
+        </section>
+      )}
+
+      {mayRecord && (
+        <OpenCase
+          key={prefill}
+          tenant={tenant}
+          client={client}
+          products={productList}
+          vulnerabilityId={prefill}
+          onOpened={(c) => navigate(`/cra/${c.id}`)}
+        />
+      )}
+
+      {closed.length > 0 && (
+        <section className="panel" aria-labelledby="cra-closed">
+          <h2 id="cra-closed">{t('cra.closedCases')}</h2>
+          {table(closed)}
+        </section>
+      )}
+    </>
+  );
+}
+
+function OpenCase({
+  tenant,
+  client,
+  products,
+  vulnerabilityId,
+  onOpened,
+}: {
+  tenant: Membership;
+  client: CraClient;
+  products: Product[];
+  vulnerabilityId: string;
+  onOpened: (c: CraCase) => void;
+}) {
+  const { t } = useI18n();
+  const [vulnerability, setVulnerability] = useState(vulnerabilityId);
+  const [productId, setProductId] = useState('');
+  const [awareAt, setAwareAt] = useState(localInput(new Date()));
+  const [source, setSource] = useState<AwarenessSource>(vulnerabilityId ? 'kev_catalogue' : 'customer_report');
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    client
+      .openCraCase(tenant.tenantId, {
+        vulnerabilityId: vulnerability.trim(),
+        productId: productId || null,
+        awareAt: new Date(awareAt).toISOString(),
+        awarenessSource: source,
+        awarenessNote: note.trim() || null,
+      })
+      .then(onOpened, (err: unknown) => {
+        setBusy(false);
+        setError(
+          err instanceof ApiError && err.status === 409
+            ? t('cra.alreadyOpen')
+            : err instanceof ApiError && err.errors
+              ? Object.values(err.errors).flat().join(' ')
+              : t('cra.failed'),
+        );
+      });
+  };
+
+  return (
+    <section className="panel" aria-labelledby="cra-new">
+      <h2 id="cra-new">{t('cra.new')}</h2>
+      <p className="hint">{t('cra.newHint')}</p>
+      <form className="form" onSubmit={submit}>
+        <label className="field">
+          <span>{t('cra.vulnerability')}</span>
+          <input value={vulnerability} required maxLength={100} placeholder="CVE-2026-12345" onChange={(e) => setVulnerability(e.target.value)} />
+        </label>
+        <label className="field">
+          <span>{t('cra.product')}</span>
+          <select value={productId} onChange={(e) => setProductId(e.target.value)}>
+            <option value="">{t('cra.anyProduct')}</option>
+            {products.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="field">
+          <span>{t('cra.awareAt')}</span>
+          <input type="datetime-local" value={awareAt} required onChange={(e) => setAwareAt(e.target.value)} />
+        </label>
+        <label className="field">
+          <span>{t('cra.source')}</span>
+          <select value={source} onChange={(e) => setSource(e.target.value as AwarenessSource)}>
+            {awarenessSources.map((s) => (
+              <option key={s} value={s}>
+                {t(`cra.source.${s}` as MessageKey)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="field">
+          <span>{t('cra.note')}</span>
+          <input value={note} maxLength={2000} onChange={(e) => setNote(e.target.value)} />
+        </label>
+        {error && (
+          <p className="notice" role="alert">
+            {error}
+          </p>
+        )}
+        <button type="submit" className="button-primary" disabled={busy || vulnerability.trim() === '' || !awareAt}>
+          {t('cra.openCase')}
+        </button>
+      </form>
+    </section>
+  );
+}
+
+/** One CRA case: the three clocks, what is known and the whole trail (PSCP-085). */
+export function CraCaseDetail({ tenant, caseId, client = craApi }: { tenant: Membership; caseId: string; client?: CraClient }) {
+  const { t, formatDateTime, formatDate } = useI18n();
+  const [load, setLoad] = useState<Load<CraCase>>({ kind: 'loading' });
+
+  useEffect(() => {
+    const controller = new AbortController();
+    client.getCraCase(tenant.tenantId, caseId, controller.signal).then(
+      (value) => setLoad({ kind: 'ready', value }),
+      (err: unknown) => !controller.signal.aborted && setLoad({ kind: err instanceof ApiError && err.status === 404 ? 'missing' : 'failed' }),
+    );
+    return () => controller.abort();
+  }, [client, tenant.tenantId, caseId]);
+
+  if (load.kind === 'loading') return <p className="hint">{t('products.loading')}</p>;
+  if (load.kind !== 'ready')
+    return (
+      <p className="notice" role="alert">
+        {t(load.kind === 'missing' ? 'cra.missing' : 'product.failed')}
+      </p>
+    );
+
+  const c = load.value;
+  const time = (v: string | null) => (v ? <time dateTime={v}>{formatDateTime(new Date(v))}</time> : t('cra.notYet'));
+  return (
+    <>
+      <header className="page-header">
+        <nav aria-label={t('product.breadcrumb')} className="breadcrumb">
+          <Link href="/cra">{t('cra.title')}</Link>
+        </nav>
+        <h1 className="mono">{c.vulnerabilityId}</h1>
+        <p className="lead">{t('cra.caseLead')}</p>
+        <dl className="facts">
+          <div>
+            <dt>{t('cra.product')}</dt>
+            <dd>{c.productName ?? t('cra.anyProduct')}</dd>
+          </div>
+          <div>
+            <dt>{t('cra.awareAt')}</dt>
+            <dd>{time(c.clock.awareAt)}</dd>
+          </div>
+          <div>
+            <dt>{t('cra.source')}</dt>
+            <dd>{t(`cra.source.${c.awarenessSource}` as MessageKey)}</dd>
+          </div>
+          <div>
+            <dt>{t('cra.status')}</dt>
+            <dd>{c.clock.closure ? t(`cra.closure.${c.clock.closure}` as MessageKey) : t('cra.statusOpen')}</dd>
+          </div>
+          {c.exploitation?.kev && (
+            <div>
+              <dt>KEV</dt>
+              <dd>{t('cra.kevAdded').replace('{cve}', c.exploitation.cve).replace('{date}', formatDate(new Date(c.exploitation.kev.dateAdded)))}</dd>
+            </div>
+          )}
+        </dl>
+        {c.awarenessNote && <p className="hint">{c.awarenessNote}</p>}
+      </header>
+
+      <section className="panel" aria-labelledby="cra-clocks">
+        <h2 id="cra-clocks">{t('cra.clocks')}</h2>
+        <div className="table-wrap">
+          <table className="table table--stack">
+            <thead>
+              <tr>
+                <th scope="col">{t('cra.stage')}</th>
+                <th scope="col">{t('cra.deadline')}</th>
+                <th scope="col">{t('cra.state')}</th>
+                <th scope="col">{t('cra.done')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(
+                [
+                  ['earlyWarning', 'cra.earlyWarningRule'],
+                  ['notification', 'cra.notificationRule'],
+                  ['finalReport', 'cra.finalReportRule'],
+                ] as const
+              ).map(([key, rule]) => {
+                const s = c.clock[key];
+                return (
+                  <tr key={key}>
+                    <td data-label={t('cra.stage')}>
+                      {t(`cra.${key}` as MessageKey)}
+                      <span className="observation__sub">{t(rule)}</span>
+                    </td>
+                    <td data-label={t('cra.deadline')}>{time(s.dueAt)}</td>
+                    <td data-label={t('cra.state')}>
+                      <span className={stageTag(s)}>{t(`cra.state.${s.state}` as MessageKey)}</span>
+                    </td>
+                    <td data-label={t('cra.done')}>{time(s.doneAt)}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        <p className="hint">
+          {t('cra.usersInformed')}: {time(c.clock.usersInformedAt)}
+        </p>
+      </section>
+
+      <section className="panel" aria-labelledby="cra-trail">
+        <h2 id="cra-trail">{t('cra.trail')}</h2>
+        <ol className="catalog">
+          {(c.steps ?? []).map((s) => (
+            <li key={s.id} className="catalog__item">
+              <span className="catalog__head">
+                <time dateTime={s.occurredAt}>{formatDateTime(new Date(s.occurredAt))}</time>
+                <span className="tag">{t(`cra.step.${s.type}` as MessageKey)}</span>
+              </span>
+              {s.reference && <span className="observation__sub mono">{s.reference}</span>}
+              {s.memberStates.length > 0 && <span className="observation__sub">{s.memberStates.join(', ')}</span>}
+              {s.closure && <span className="observation__sub">{t(`cra.closure.${s.closure}` as MessageKey)}</span>}
+              {s.note && <span className="observation__sub">{s.note}</span>}
+              <span className="observation__sub">{t('cra.recordedAt').replace('{time}', formatDateTime(new Date(s.recordedAt)))}</span>
+            </li>
+          ))}
+        </ol>
+        {(c.steps ?? []).length === 0 && <p className="hint">{t('cra.noSteps')}</p>}
+      </section>
+
+      {canRecordCra(tenant) && c.clock.status === 'open' && (
+        <RecordStep tenant={tenant} client={client} item={c} onRecorded={(value) => setLoad({ kind: 'ready', value })} />
+      )}
+    </>
+  );
+}
+
+function RecordStep({ tenant, client, item, onRecorded }: { tenant: Membership; client: CraClient; item: CraCase; onRecorded: (c: CraCase) => void }) {
+  const { t } = useI18n();
+  const [type, setType] = useState<CraStepType>(
+    !item.clock.earlyWarning.doneAt ? 'early_warning_sent' : !item.clock.notification.doneAt ? 'notification_sent' : 'corrective_measure_available',
+  );
+  const [when, setWhen] = useState(localInput(new Date()));
+  const [reference, setReference] = useState('');
+  const [states, setStates] = useState('');
+  const [closure, setClosure] = useState<CraClosure>('completed');
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    client
+      .recordCraStep(tenant.tenantId, item.id, {
+        type,
+        occurredAt: new Date(when).toISOString(),
+        reference: reference.trim() || null,
+        memberStates: type === 'early_warning_sent' ? states.split(/[\s,;]+/).filter(Boolean) : [],
+        closure: type === 'closed' ? closure : null,
+        note: note.trim() || null,
+      })
+      .then(
+        (value) => {
+          setBusy(false);
+          setReference('');
+          setStates('');
+          setNote('');
+          onRecorded(value);
+        },
+        (err: unknown) => {
+          setBusy(false);
+          setError(err instanceof ApiError ? (err.errors ? Object.values(err.errors).flat().join(' ') : (err.detail ?? t('cra.failed'))) : t('cra.failed'));
+        },
+      );
+  };
+
+  return (
+    <section className="panel" aria-labelledby="cra-record">
+      <h2 id="cra-record">{t('cra.record')}</h2>
+      <p className="hint">{t('cra.recordHint')}</p>
+      <form className="form" onSubmit={submit}>
+        <label className="field">
+          <span>{t('cra.stepType')}</span>
+          <select value={type} onChange={(e) => setType(e.target.value as CraStepType)}>
+            {stepTypes.map((s) => (
+              <option key={s} value={s}>
+                {t(`cra.step.${s}` as MessageKey)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="field">
+          <span>{t('cra.when')}</span>
+          <input type="datetime-local" value={when} required onChange={(e) => setWhen(e.target.value)} />
+        </label>
+        <label className="field">
+          <span>{t('cra.reference')}</span>
+          <input value={reference} maxLength={200} placeholder={t('cra.referenceHint')} onChange={(e) => setReference(e.target.value)} />
+        </label>
+        {type === 'early_warning_sent' && (
+          <label className="field">
+            <span>{t('cra.memberStates')}</span>
+            <input value={states} placeholder="PL, DE" onChange={(e) => setStates(e.target.value)} />
+          </label>
+        )}
+        {type === 'closed' && (
+          <label className="field">
+            <span>{t('cra.closure')}</span>
+            <select value={closure} onChange={(e) => setClosure(e.target.value as CraClosure)}>
+              <option value="completed">{t('cra.closure.completed')}</option>
+              <option value="not_actively_exploited">{t('cra.closure.not_actively_exploited')}</option>
+            </select>
+          </label>
+        )}
+        <label className="field">
+          <span>{t('cra.note')}</span>
+          <input value={note} maxLength={2000} onChange={(e) => setNote(e.target.value)} />
+        </label>
+        {error && (
+          <p className="notice" role="alert">
+            {error}
+          </p>
+        )}
+        <button type="submit" className="button-primary" disabled={busy || !when}>
+          {t('cra.recordButton')}
+        </button>
+      </form>
+    </section>
+  );
+}

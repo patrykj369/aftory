@@ -128,7 +128,11 @@ public class CraTests(PostgresApiFactory factory) : IClassFixture<PostgresApiFac
     private static Task<HttpResponseMessage> OpenAsync(HttpClient client, string vulnerabilityId, DateTimeOffset aware, Guid? productId = null) =>
         client.PostAsJsonAsync(U("/api/v1/cra-cases"), new
         {
-            vulnerabilityId, productId, awareAt = At(aware), awarenessSource = "customer_report", awarenessNote = "Customer SOC saw exploitation.",
+            vulnerabilityId,
+            productId,
+            awareAt = At(aware),
+            awarenessSource = "customer_report",
+            awarenessNote = "Customer SOC saw exploitation.",
         });
 
     private static Task<HttpResponseMessage> StepAsync(HttpClient client, Guid caseId, object body) =>
@@ -164,7 +168,10 @@ public class CraTests(PostgresApiFactory factory) : IClassFixture<PostgresApiFac
         var id = opened.Id;
         await Expect<Case>(await StepAsync(lab.Security, id, new
         {
-            type = "early_warning_sent", occurredAt = At(aware.AddHours(26)), reference = "SRP-2026-0042", memberStates = new[] { "pl", "DE", "PL" },
+            type = "early_warning_sent",
+            occurredAt = At(aware.AddHours(26)),
+            reference = "SRP-2026-0042",
+            memberStates = new[] { "pl", "DE", "PL" },
         }), HttpStatusCode.Created);
         Assert.Equal(HttpStatusCode.BadRequest, (await StepAsync(lab.Security, id, new { type = "final_report_sent", occurredAt = At(aware.AddHours(27)) })).StatusCode);
         await Expect<Case>(await StepAsync(lab.Security, id, new { type = "notification_sent", occurredAt = At(aware.AddHours(28)), reference = "SRP-2026-0042" }),
@@ -173,7 +180,9 @@ public class CraTests(PostgresApiFactory factory) : IClassFixture<PostgresApiFac
             HttpStatusCode.Created);
         var informed = await Expect<Case>(await StepAsync(lab.Security, id, new
         {
-            type = "users_informed", occurredAt = At(aware.AddHours(29)), note = "Advisory to all customers.",
+            type = "users_informed",
+            occurredAt = At(aware.AddHours(29)),
+            note = "Advisory to all customers.",
         }), HttpStatusCode.Created);
         Assert.Equal(("done_late", "done_on_time", "due"), (informed.Clock.EarlyWarning.State, informed.Clock.Notification.State, informed.Clock.FinalReport.State));
         Assert.Equal(aware.AddHours(29).AddDays(14), informed.Clock.FinalReport.DueAt);
@@ -235,7 +244,9 @@ public class CraTests(PostgresApiFactory factory) : IClassFixture<PostgresApiFac
         Assert.Equal(HttpStatusCode.BadRequest, (await StepAsync(lab.Admin, opened.Id, new { type = "awareness_corrected", occurredAt = At(aware.AddHours(-20)) })).StatusCode);
         var corrected = await Expect<Case>(await StepAsync(lab.Admin, opened.Id, new
         {
-            type = "awareness_corrected", occurredAt = At(aware.AddHours(-20)), note = "The first customer ticket was earlier.",
+            type = "awareness_corrected",
+            occurredAt = At(aware.AddHours(-20)),
+            note = "The first customer ticket was earlier.",
         }), HttpStatusCode.Created);
         Assert.Equal((aware.AddHours(-20), aware.AddHours(4), "due"), (corrected.Clock.AwareAt, corrected.Clock.EarlyWarning.DueAt!.Value,
             corrected.Clock.EarlyWarning.State));
@@ -243,7 +254,10 @@ public class CraTests(PostgresApiFactory factory) : IClassFixture<PostgresApiFac
         Assert.Equal(HttpStatusCode.BadRequest, (await StepAsync(lab.Admin, opened.Id, new { type = "closed", occurredAt = At(aware), closure = "not_actively_exploited" })).StatusCode);
         var closed = await Expect<Case>(await StepAsync(lab.Admin, opened.Id, new
         {
-            type = "closed", occurredAt = At(aware), closure = "not_actively_exploited", note = "Proof of concept only, no exploitation seen.",
+            type = "closed",
+            occurredAt = At(aware),
+            closure = "not_actively_exploited",
+            note = "Proof of concept only, no exploitation seen.",
         }), HttpStatusCode.Created);
         Assert.Equal(("not_required", "not_required", "not_required"), (closed.Clock.EarlyWarning.State, closed.Clock.Notification.State,
             closed.Clock.FinalReport.State));
@@ -266,12 +280,16 @@ public class CraTests(PostgresApiFactory factory) : IClassFixture<PostgresApiFac
 
         Assert.Equal(HttpStatusCode.BadRequest, (await StepAsync(lab.Admin, created.Id, new
         {
-            type = "early_warning_sent", occurredAt = At(now), memberStates = new[] { "US" },
+            type = "early_warning_sent",
+            occurredAt = At(now),
+            memberStates = new[] { "US" },
         })).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await StepAsync(lab.Admin, created.Id, new { type = "early_warning_sent", occurredAt = At(now.AddHours(2)) })).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await StepAsync(lab.Admin, created.Id, new
         {
-            type = "corrective_measure_available", occurredAt = At(now), releaseId = other.Release,
+            type = "corrective_measure_available",
+            occurredAt = At(now),
+            releaseId = other.Release,
         })).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await StepAsync(lab.Admin, created.Id, new { type = "notification_sent", occurredAt = At(now), releaseId = lab.Release })).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await StepAsync(lab.Viewer, created.Id, new { type = "note", occurredAt = At(now), note = "x" })).StatusCode);

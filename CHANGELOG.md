@@ -17,6 +17,7 @@ the application shows it as text, never as HTML. Format and rules: docs/49 §6a.
 - Exploit data: administrators load the CISA KEV catalogue and FIRST EPSS scores from files (Aftory never downloads them). Campaigns can be ordered known exploited first, release assessments show KEV and EPSS, and every ordered list names the file and its date. Security states and evidence do not change.
 - VEX: each release imports and exports OpenVEX and CycloneDX VEX. An imported statement becomes a draft that a Security Manager approves; open drafts are never overwritten. Export contains approved decisions only.
 - Evidence packs: on a customer's page, take a pack that shows what was vulnerable, what was verified, when and by what evidence, with all of the customer's installations as the denominator and every unknown result. Download it as PDF, HTML, CSV or JSON; viewers can download too.
+- CRA reporting: for an actively exploited vulnerability, record when you became aware and what you reported and when. Aftory shows the 24-hour, 72-hour and 14-day deadlines and suggests KEV-listed vulnerabilities without a case. It sends nothing to ENISA or a CSIRT and does not state compliance.
 
 ### pl
 
@@ -26,6 +27,7 @@ the application shows it as text, never as HTML. Format and rules: docs/49 §6a.
 - Dane o exploitach: administrator wgrywa katalog CISA KEV i oceny FIRST EPSS z plików (Aftory ich nie pobiera). Kampanie można ustawić od wykorzystywanych w atakach, oceny wydania pokazują KEV i EPSS, a każda tak uporządkowana lista podaje plik i jego datę. Stany bezpieczeństwa i dowody się nie zmieniają.
 - VEX: każde wydanie importuje i eksportuje OpenVEX i CycloneDX VEX. Zaimportowane stwierdzenie staje się szkicem, który zatwierdza Security Manager; otwarte szkice nie są nadpisywane. Eksport zawiera tylko zatwierdzone decyzje.
 - Pakiety dowodów: na stronie klienta można utworzyć pakiet, który pokazuje, co było podatne, co zweryfikowano, kiedy i jakim dowodem, z wszystkimi instalacjami klienta jako mianownikiem i każdym nieznanym wynikiem. Do pobrania jako PDF, HTML, CSV lub JSON; pobrać może też viewer.
+- Zgłoszenia CRA: dla aktywnie wykorzystywanej podatności zapisujesz, kiedy się o niej dowiedziałeś oraz co i kiedy zgłosiłeś. Aftory pokazuje terminy 24 godzin, 72 godzin i 14 dni oraz podpowiada podatności z listy KEV bez sprawy. Niczego nie wysyła do ENISA ani CSIRT i nie stwierdza zgodności.
 
 ## 0.1.0 (2026-12-10)
 

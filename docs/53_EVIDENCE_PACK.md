@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 -->
 # 53. Pakiet dowodów dla klienta (PSCP-084)
 
-[← VEX](52_VEX.md) · [Raporty kampanii](36_CAMPAIGN_REPORTS.md) · [Decyzje](16_DECISION_RECORD.md) · [Model zagrożeń](47_THREAT_MODEL.md)
+[← VEX](52_VEX.md) · [Raporty kampanii](36_CAMPAIGN_REPORTS.md) · [Decyzje](16_DECISION_RECORD.md) · [Model zagrożeń](47_THREAT_MODEL.md) · [Zegar CRA →](54_CRA_REPORTING_CLOCK.md)
 
 Status: zaimplementowane w PSCP-084 (PR #56).
 
