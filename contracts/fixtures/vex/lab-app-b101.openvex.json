@@ -1,0 +1,63 @@
+{
+  "@context": "https://openvex.dev/ns/v0.2.0",
+  "@id": "urn:aftory:vex:5bfd58bc-30de-8a77-8877-7382ca86079d",
+  "author": "Lab Org",
+  "timestamp": "2026-12-05T10:00:00Z",
+  "version": 1,
+  "tooling": "Aftory",
+  "statements": [
+    {
+      "vulnerability": {
+        "name": "CVE-2099-0001"
+      },
+      "timestamp": "2026-12-02T10:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:generic/lab-app@lab-app-b101"
+        }
+      ],
+      "status": "not_affected",
+      "impact_statement": "The vulnerable parser is never called.",
+      "status_notes": "Evidence: analysis ANL-7"
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2099-0002"
+      },
+      "timestamp": "2026-12-03T10:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:generic/lab-app@lab-app-b101"
+        }
+      ],
+      "status": "affected",
+      "action_statement": "Update to b102."
+    },
+    {
+      "vulnerability": {
+        "name": "GHSA-5crp-9r3c-p9vr"
+      },
+      "timestamp": "2026-12-04T10:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:generic/lab-app@lab-app-b101"
+        }
+      ],
+      "status": "fixed",
+      "status_notes": "Fixed by the dependency update.\nEvidence: commit abc123"
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2099-0004"
+      },
+      "timestamp": "2026-12-05T10:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:generic/lab-app@lab-app-b101"
+        }
+      ],
+      "status": "under_investigation",
+      "status_notes": "Waiting for the supplier."
+    }
+  ]
+}

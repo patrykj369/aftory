@@ -8,6 +8,7 @@ import { useI18n } from '../i18n/I18nProvider';
 import { Link } from '../router';
 import { AssessmentsPanel, type AssessmentsClient } from '../components/AssessmentsPanel';
 import { FindingsPanel, type FindingsClient } from '../components/FindingsPanel';
+import { VexPanel } from '../components/VexPanel';
 import { hasAnyRole } from '../session/SessionProvider';
 import { SbomPanel, type SbomClient } from '../components/SbomPanel';
 import { canEditRegistry } from './Products';
@@ -34,6 +35,7 @@ export function ReleaseDetail({
 }) {
   const { t, formatDateTime } = useI18n();
   const [state, setState] = useState<State>({ kind: 'loading' });
+  const [vexImports, setVexImports] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -149,8 +151,10 @@ export function ReleaseDetail({
         releaseId={r.id}
         canEdit={canEditRegistry(tenant)}
         canApprove={hasAnyRole(tenant, 'security-manager')}
+        refresh={vexImports}
         client={assessmentsClient}
       />
+      <VexPanel tenant={tenant} releaseId={r.id} canImport={canEditRegistry(tenant)} onImported={() => setVexImports((n) => n + 1)} />
       <FindingsPanel tenant={tenant} releaseId={r.id} canImport={canEditRegistry(tenant)} client={findingsClient} />
     </>
   );

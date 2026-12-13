@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Aftory API
-  version: 1.0.0-draft.32
+  version: 1.0.0-draft.33
   summary: Versioned HTTP contract of the Aftory platform (PSCP-004).
   description: |
     Contract-first description of the MVP API (docs/06 §3). `x-aftory-status` says whether an
@@ -1691,6 +1691,126 @@ paths:
         '409': { $ref: '#/components/responses/Problem' }
         '412': { $ref: '#/components/responses/Problem' }
         '428': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /releases/{releaseId}/vex:
+    parameters:
+      - $ref: '#/components/parameters/ReleaseId'
+    post:
+      tags: [Findings and assessments]
+      operationId: importVex
+      summary: >-
+        Read an OpenVEX 0.2.0 or CycloneDX 1.4-1.7 VEX document for this release (PSCP-061, FR-035). Each statement becomes
+        at most a draft assessment revision, which counts only after a Security Manager approves it: an unapproved statement
+        closes nothing. Open drafts are never overwritten, a decision already approved with the same outcome is left alone,
+        and a vulnerability the document gives two statuses is skipped. With dryRun=true nothing is written and the
+        response says what an import would do. The document is kept as it was received.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-061
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - name: fileName
+          in: query
+          required: false
+          schema: { type: string, maxLength: 260 }
+        - name: dryRun
+          in: query
+          required: false
+          schema: { type: boolean, default: false }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+          application/vnd.cyclonedx+json:
+            schema: { type: object }
+      responses:
+        '200':
+          description: Preview (dryRun=true); nothing written
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VexPreview' }
+        '201':
+          description: Imported
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VexImport' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '413': { $ref: '#/components/responses/Problem' }
+        '415': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+    get:
+      tags: [Findings and assessments]
+      operationId: exportVex
+      summary: >-
+        The release's approved assessments as a VEX document (PSCP-061). Drafts and decisions sent back to review are left
+        out. The same approved assessments always give the same bytes. Every export is audited (vex.exported).
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-061
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - name: format
+          in: query
+          required: false
+          schema: { type: string, enum: [openvex, cyclonedx], default: openvex }
+      responses:
+        '200':
+          description: VEX document (attachment)
+          content:
+            application/json: { schema: { type: object } }
+            application/vnd.cyclonedx+json: { schema: { type: object } }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /releases/{releaseId}/vex/imports:
+    parameters:
+      - $ref: '#/components/parameters/ReleaseId'
+    get:
+      tags: [Findings and assessments]
+      operationId: listVexImports
+      summary: The last 50 VEX documents imported for this release, newest first, with what each statement led to.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-061
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Imports
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/VexImport' }
+        '404': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /vex-imports/{importId}/document:
+    parameters:
+      - name: importId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [Findings and assessments]
+      operationId: downloadVexImport
+      summary: The VEX document as it was imported, byte for byte.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-061
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Original document
+          content:
+            application/json: { schema: { type: object } }
+            application/vnd.cyclonedx+json: { schema: { type: object } }
+        '404': { $ref: '#/components/responses/Problem' }
         default: { $ref: '#/components/responses/Problem' }
 
   /exploit-data:
@@ -5492,6 +5612,57 @@ components:
       properties:
         import: { $ref: '#/components/schemas/ExploitImport' }
         matched: { type: integer }
+
+    VexItem:
+      type: object
+      required: [index, vulnerabilityId, status, outcome, result, revision, problem]
+      properties:
+        index: { type: integer, minimum: 0, description: Position of the statement in the document. }
+        vulnerabilityId: { type: [string, 'null'] }
+        status: { type: [string, 'null'], description: The status as the document wrote it. }
+        outcome:
+          oneOf:
+            - { $ref: '#/components/schemas/AssessmentOutcome' }
+            - { type: 'null' }
+        result:
+          type: string
+          enum: [draft_created, unchanged, open_draft, ambiguous, invalid, changed_meanwhile]
+        revision: { type: [integer, 'null'], description: The draft written, or the latest revision the release already had. }
+        problem: { type: [string, 'null'] }
+
+    VexPreview:
+      type: object
+      required: [format, documentId, author, issuedAt, statements, items]
+      properties:
+        format: { type: string, enum: [openvex, cyclonedx] }
+        documentId: { type: [string, 'null'] }
+        author: { type: [string, 'null'] }
+        issuedAt: { type: [string, 'null'], format: date-time }
+        statements: { type: integer }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/VexItem' }
+
+    VexImport:
+      type: object
+      required: [id, releaseId, format, fileName, documentSha256, size, documentId, author, issuedAt, statements, draftsCreated, items, importedAt, importedBy]
+      properties:
+        id: { type: string, format: uuid }
+        releaseId: { type: string, format: uuid }
+        format: { type: string, enum: [openvex, cyclonedx] }
+        fileName: { type: string }
+        documentSha256: { type: string }
+        size: { type: integer }
+        documentId: { type: [string, 'null'] }
+        author: { type: [string, 'null'] }
+        issuedAt: { type: [string, 'null'], format: date-time }
+        statements: { type: integer }
+        draftsCreated: { type: integer }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/VexItem' }
+        importedAt: { type: string, format: date-time }
+        importedBy: { type: [string, 'null'], format: uuid }
 
     AssessmentHistory:
       type: object
