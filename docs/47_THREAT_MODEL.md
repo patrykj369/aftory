@@ -114,6 +114,11 @@ Generowana z `EndpointDataSource` działającej aplikacji. „all roles” = ka�
 | POST | `/api/v1/campaigns/{campaignId:guid}/scope/include` | administrator, security-manager, operator |
 | GET | `/api/v1/campaigns/{campaignId:guid}/status-history` | all roles |
 | POST | `/api/v1/campaigns/{campaignId:guid}/tasks` | administrator, security-manager, operator |
+| GET | `/api/v1/cra-candidates` | all roles |
+| GET | `/api/v1/cra-cases` | all roles |
+| POST | `/api/v1/cra-cases` | administrator, security-manager |
+| GET | `/api/v1/cra-cases/{caseId:guid}` | all roles |
+| POST | `/api/v1/cra-cases/{caseId:guid}/steps` | administrator, security-manager |
 | GET | `/api/v1/customers` | all roles |
 | POST | `/api/v1/customers` | administrator, security-manager, operator |
 | GET | `/api/v1/customers/{customerId:guid}` | all roles |
@@ -273,6 +278,10 @@ Generowany z `pg_trigger` po migracjach. `reject_*` odrzuca operację w całośc
 | `campaign_status_events` | `reject_registry_change` | statement | TRUNCATE |
 | `catalog_action_revisions` | `reject_registry_change` | row | UPDATE, DELETE |
 | `catalog_action_revisions` | `reject_registry_change` | statement | TRUNCATE |
+| `cra_cases` | `reject_registry_change` | row | UPDATE, DELETE |
+| `cra_cases` | `reject_registry_change` | statement | TRUNCATE |
+| `cra_steps` | `reject_registry_change` | row | UPDATE, DELETE |
+| `cra_steps` | `reject_registry_change` | statement | TRUNCATE |
 | `customer_evidence_packs` | `reject_registry_change` | row | UPDATE, DELETE |
 | `customer_evidence_packs` | `reject_registry_change` | statement | TRUNCATE |
 | `customers` | `guard_identity_columns` | row | UPDATE, DELETE |
@@ -340,5 +349,5 @@ Generowany z `pg_trigger` po migracjach. `reject_*` odrzuca operację w całośc
 | `vulnerabilities` | `reject_registry_change` | row | UPDATE, DELETE |
 | `vulnerabilities` | `reject_registry_change` | statement | TRUNCATE |
 
-42 tabel, 80 wyzwalaczy.
+44 tabel, 84 wyzwalaczy.
 <!-- append-only:end -->

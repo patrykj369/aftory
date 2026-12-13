@@ -204,6 +204,9 @@ public class CrossTenantSweepTests(PostgresApiFactory factory) : IClassFixture<P
         var document = await Json(await admin.GetAsync(U($"/api/v1/campaign-reports/{report}/export?format=json")));
         ids["evaluations:evaluationId"] = document["installations"]![0]!["evaluationId"]!.GetValue<Guid>().ToString();
         ids["evidence-packs:packId"] = Id(await Json(await admin.PostAsync(U($"/api/v1/customers/{customer}/evidence-packs"), null), HttpStatusCode.Created));
+        ids["cra-cases:caseId"] = Id(await Json(await admin.PostAsJsonAsync(U("/api/v1/cra-cases"),
+            new { vulnerabilityId = Ghsa, productId = product, awareAt = In(-TimeSpan.FromHours(1)), awarenessSource = "researcher", awarenessNote = $"{Marker} report" }),
+            HttpStatusCode.Created));
 
         ids["fleet-report-schedules:scheduleId"] = Id(await Json(await admin.PostAsJsonAsync(U("/api/v1/fleet-report-schedules"),
             new { name = $"{Marker} weekly", productId = product, cadence = "weekly", timeOfDay = "07:00", dayOfWeek = 1, timeZone = "Europe/Warsaw" }),

@@ -82,6 +82,7 @@ public static class DependencyInjection
         services.AddScoped<Findings.FindingImports>();
         services.AddScoped<Findings.ExploitDataService>();
         services.AddScoped<Findings.VexService>();
+        services.AddScoped<Cra.CraCases>();
         services.AddSingleton<Findings.FindingReportValidator>();
         services.AddScoped<IJobHandler, Findings.FindingImportHandler>();
         services.AddScoped<Findings.ReleaseAssessments>();

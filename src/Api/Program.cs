@@ -131,6 +131,7 @@ app.MapPlanEndpoints();
 app.MapCampaignClosureEndpoints();
 app.MapReportEndpoints();
 app.MapEvidencePackEndpoints();
+app.MapCraEndpoints();
 app.MapDependencyTrackEndpoints();
 app.MapPipelineEndpoints();
 
