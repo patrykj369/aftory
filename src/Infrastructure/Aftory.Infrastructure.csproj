@@ -24,6 +24,8 @@
   <ItemGroup>
     <!-- CSV column rules (PSCP-013): the contract file itself, so import and contract tests cannot drift apart. -->
     <EmbeddedResource Include="..\..\contracts\csv\columns.v1.json" LogicalName="Aftory.Csv.columns.v1.json" />
+    <EmbeddedResource Include="Reports\Fonts\Inter-Regular.ttf" LogicalName="Aftory.Fonts.Inter-Regular.ttf" />
+    <EmbeddedResource Include="Reports\Fonts\Inter-Bold.ttf" LogicalName="Aftory.Fonts.Inter-Bold.ttf" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Aftory.IntegrationTests" />

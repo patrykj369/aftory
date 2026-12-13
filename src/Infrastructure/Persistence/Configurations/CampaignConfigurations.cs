@@ -249,3 +249,25 @@ internal sealed class ReportEvaluationConfiguration : IEntityTypeConfiguration<R
             .HasPrincipalKey(i => new { i.TenantId, i.Id }).OnDelete(DeleteBehavior.Restrict);
     }
 }
+
+internal sealed class CustomerEvidencePackConfiguration : IEntityTypeConfiguration<CustomerEvidencePack>
+{
+    public void Configure(EntityTypeBuilder<CustomerEvidencePack> b)
+    {
+        b.ToTable("customer_evidence_packs", t => t.HasCheckConstraint("ck_customer_evidence_packs_sha256", "content_sha256 ~ '^[0-9a-f]{64}$'"));
+        b.HasKey(x => x.Id);
+        b.HasAlternateKey(x => new { x.TenantId, x.Id });
+        b.Property(x => x.Id).HasColumnName("id");
+        b.Property(x => x.TenantId).HasColumnName("tenant_id");
+        b.Property(x => x.CustomerId).HasColumnName("customer_id");
+        b.Property(x => x.Campaigns).HasColumnName("campaigns");
+        b.Property(x => x.Installations).HasColumnName("installations");
+        b.Property(x => x.Content).HasColumnName("content").HasColumnType("text");
+        b.Property(x => x.ContentSha256).HasColumnName("content_sha256").HasMaxLength(64);
+        b.Property(x => x.CreatedAt).HasColumnName("created_at");
+        b.Property(x => x.CreatedBy).HasColumnName("created_by");
+        b.HasIndex(x => new { x.TenantId, x.CustomerId, x.CreatedAt });
+        b.HasOne<Customer>().WithMany().HasForeignKey(x => new { x.TenantId, x.CustomerId })
+            .HasPrincipalKey(c => new { c.TenantId, c.Id }).OnDelete(DeleteBehavior.Restrict);
+    }
+}
