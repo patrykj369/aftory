@@ -553,6 +553,60 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Aftory.Domain.Campaigns.CustomerEvidencePack", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("Campaigns")
+                        .HasColumnType("integer")
+                        .HasColumnName("campaigns");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("content");
+
+                    b.Property<string>("ContentSha256")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("content_sha256");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<Guid>("CustomerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("customer_id");
+
+                    b.Property<int>("Installations")
+                        .HasColumnType("integer")
+                        .HasColumnName("installations");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("TenantId", "Id");
+
+                    b.HasIndex("TenantId", "CustomerId", "CreatedAt");
+
+                    b.ToTable("customer_evidence_packs", "aftory", t =>
+                        {
+                            t.HasCheckConstraint("ck_customer_evidence_packs_sha256", "content_sha256 ~ '^[0-9a-f]{64}$'");
+                        });
+                });
+
             modelBuilder.Entity("Aftory.Domain.Campaigns.ReportEvaluation", b =>
                 {
                     b.Property<Guid>("Id")
@@ -4258,6 +4312,16 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                     b.HasOne("Aftory.Domain.InstalledBase.Installation", null)
                         .WithMany()
                         .HasForeignKey("TenantId", "InstallationId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Aftory.Domain.Campaigns.CustomerEvidencePack", b =>
+                {
+                    b.HasOne("Aftory.Domain.InstalledBase.Customer", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "CustomerId")
                         .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();

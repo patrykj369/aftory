@@ -175,6 +175,8 @@ public sealed class EvidencePacks(AftoryDbContext db, CampaignClosure closure, C
         return pack;
     }
 
+    public Task<bool> CustomerExistsAsync(Guid customerId, CancellationToken ct) => db.Customers.AnyAsync(c => c.Id == customerId, ct);
+
     public Task<List<CustomerEvidencePack>> ListAsync(Guid customerId, CancellationToken ct) =>
         db.CustomerEvidencePacks.AsNoTracking().Where(p => p.CustomerId == customerId).OrderByDescending(p => p.CreatedAt).ThenByDescending(p => p.Id)
             .Take(100).ToListAsync(ct);
