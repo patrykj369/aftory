@@ -222,3 +222,31 @@ internal sealed class EpssScoreConfiguration : IEntityTypeConfiguration<EpssScor
             .HasPrincipalKey(i => new { i.TenantId, i.Id }).OnDelete(DeleteBehavior.Restrict);
     }
 }
+
+internal sealed class VexImportConfiguration : IEntityTypeConfiguration<VexImport>
+{
+    public void Configure(EntityTypeBuilder<VexImport> b)
+    {
+        b.ToTable("vex_imports");
+        b.HasKey(x => x.Id);
+        b.HasAlternateKey(x => new { x.TenantId, x.Id });
+        b.Property(x => x.Id).HasColumnName("id");
+        b.Property(x => x.TenantId).HasColumnName("tenant_id");
+        b.Property(x => x.ReleaseId).HasColumnName("release_id");
+        b.Property(x => x.Format).HasColumnName("format").HasMaxLength(20).HasConversion(SnakeEnum.Converter<VexFormat>());
+        b.Property(x => x.FileName).HasColumnName("file_name").HasMaxLength(200);
+        b.Property(x => x.DocumentSha256).HasColumnName("document_sha256").HasMaxLength(64);
+        b.Property(x => x.Size).HasColumnName("size");
+        b.Property(x => x.DocumentId).HasColumnName("document_id").HasMaxLength(300);
+        b.Property(x => x.Author).HasColumnName("author").HasMaxLength(300);
+        b.Property(x => x.IssuedAt).HasColumnName("issued_at");
+        b.Property(x => x.Statements).HasColumnName("statements");
+        b.Property(x => x.DraftsCreated).HasColumnName("drafts_created");
+        b.Property(x => x.Results).HasColumnName("results").HasColumnType("jsonb");
+        b.Property(x => x.ImportedAt).HasColumnName("imported_at");
+        b.Property(x => x.ImportedBy).HasColumnName("imported_by");
+        b.HasIndex(x => new { x.TenantId, x.ReleaseId, x.ImportedAt });
+        b.HasOne<Release>().WithMany().HasForeignKey(x => new { x.TenantId, x.ReleaseId })
+            .HasPrincipalKey(r => new { r.TenantId, r.Id }).OnDelete(DeleteBehavior.Restrict);
+    }
+}

@@ -81,6 +81,7 @@ public static class DependencyInjection
         services.AddScoped<IJobHandler, Products.SbomImportHandler>();
         services.AddScoped<Findings.FindingImports>();
         services.AddScoped<Findings.ExploitDataService>();
+        services.AddScoped<Findings.VexService>();
         services.AddSingleton<Findings.FindingReportValidator>();
         services.AddScoped<IJobHandler, Findings.FindingImportHandler>();
         services.AddScoped<Findings.ReleaseAssessments>();

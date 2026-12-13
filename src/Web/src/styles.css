@@ -1872,3 +1872,7 @@ tr[aria-selected='true'] {
   gap: 8px;
   margin-bottom: 12px;
 }
+.vex-import,
+.vex-result {
+  margin-top: 12px;
+}

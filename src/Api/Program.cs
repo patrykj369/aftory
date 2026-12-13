@@ -119,6 +119,7 @@ app.MapInstalledBaseEndpoints();
 app.MapInstallationImportEndpoints();
 app.MapFindingEndpoints();
 app.MapExploitDataEndpoints();
+app.MapVexEndpoints();
 app.MapAssessmentEndpoints();
 app.MapSourceEndpoints();
 app.MapIngestEndpoints();

@@ -109,6 +109,10 @@ public class CrossTenantSweepTests(PostgresApiFactory factory) : IClassFixture<P
             """{"catalogVersion":"b","vulnerabilities":[{"cveID":"CVE-2024-21907","dateAdded":"2024-01-03"}]}"""));
         kev.Headers.ContentType = new MediaTypeHeaderValue("application/json");
         ids["imports:importId"] = Id((await Json(await admin.PostAsync(U("/api/v1/exploit-data/kev"), kev), HttpStatusCode.Created))["import"]!);
+        var vex = new StringContent(
+            """{"@context":"https://openvex.dev/ns/v0.2.0","statements":[{"vulnerability":{"name":"CVE-2024-21907"},"status":"under_investigation"}]}""",
+            Encoding.UTF8, "application/json");
+        ids["vex-imports:importId"] = Id(await Json(await admin.PostAsync(U($"/api/v1/releases/{releases["lab-app-b101"]}/vex"), vex), HttpStatusCode.Created));
 
         var (key, _) = FakeDependencyTrack.Instance.NewKey();
         await Json(await admin.PutAsJsonAsync(U("/api/v1/integrations/dependency-track"), new { baseUrl = FakeDependencyTrack.BaseUrl + "/", apiKey = key }));

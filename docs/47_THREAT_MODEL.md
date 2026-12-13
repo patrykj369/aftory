@@ -215,6 +215,9 @@ Generowana z `EndpointDataSource` działającej aplikacji. „all roles” = ka�
 | GET | `/api/v1/releases/{releaseId:guid}/sbom-imports` | all roles |
 | POST | `/api/v1/releases/{releaseId:guid}/sbom-imports` | administrator, security-manager, operator |
 | GET | `/api/v1/releases/{releaseId:guid}/sbom-revisions` | all roles |
+| GET | `/api/v1/releases/{releaseId:guid}/vex` | all roles |
+| POST | `/api/v1/releases/{releaseId:guid}/vex` | administrator, security-manager, operator |
+| GET | `/api/v1/releases/{releaseId:guid}/vex/imports` | all roles |
 | GET | `/api/v1/sbom-revisions/{revisionId:guid}/components` | all roles |
 | GET | `/api/v1/sbom-revisions/{revisionId:guid}/document` | all roles |
 | GET | `/api/v1/sources` | administrator, security-manager |
@@ -242,6 +245,7 @@ Generowana z `EndpointDataSource` działającej aplikacji. „all roles” = ka�
 | GET | `/api/v1/tenant/members` | administrator, security-manager |
 | POST | `/api/v1/tenant/members/{userId:guid}/revoke` | administrator |
 | PUT | `/api/v1/tenant/members/{userId:guid}/roles` | administrator |
+| GET | `/api/v1/vex-imports/{importId:guid}/document` | all roles |
 <!-- route-matrix:end -->
 
 ## 8. Inwentarz blokad historii w bazie
@@ -325,8 +329,10 @@ Generowany z `pg_trigger` po migracjach. `reject_*` odrzuca operację w całośc
 | `topology_observation_nodes` | `reject_registry_change` | statement | TRUNCATE |
 | `topology_observations` | `reject_registry_change` | row | UPDATE, DELETE |
 | `topology_observations` | `reject_registry_change` | statement | TRUNCATE |
+| `vex_imports` | `reject_registry_change` | row | UPDATE, DELETE |
+| `vex_imports` | `reject_registry_change` | statement | TRUNCATE |
 | `vulnerabilities` | `reject_registry_change` | row | UPDATE, DELETE |
 | `vulnerabilities` | `reject_registry_change` | statement | TRUNCATE |
 
-40 tabel, 76 wyzwalaczy.
+41 tabel, 78 wyzwalaczy.
 <!-- append-only:end -->

@@ -15,6 +15,7 @@ the application shows it as text, never as HTML. Format and rules: docs/49 §6a.
 - What's new: the installed version, its upgrade history and these notes are in the application. After an upgrade, administrators see a notice until they dismiss it.
 - More than one worker can share the work: set AFTORY_WORKERS in .env (INSTALL.md, RUNBOOK.md §5). The database now starts with settings for Aftory's load from postgres/aftory.conf; put your own in postgres/local.conf, which upgrades keep.
 - Exploit data: administrators load the CISA KEV catalogue and FIRST EPSS scores from files (Aftory never downloads them). Campaigns can be ordered known exploited first, release assessments show KEV and EPSS, and every ordered list names the file and its date. Security states and evidence do not change.
+- VEX: each release imports and exports OpenVEX and CycloneDX VEX. An imported statement becomes a draft that a Security Manager approves; open drafts are never overwritten. Export contains approved decisions only.
 
 ### pl
 
@@ -22,6 +23,7 @@ the application shows it as text, never as HTML. Format and rules: docs/49 §6a.
 - Co nowego: zainstalowana wersja, historia aktualizacji i te notatki są w aplikacji. Po aktualizacji administratorzy widzą komunikat, dopóki go nie zamkną.
 - Pracę może dzielić więcej niż jeden worker: AFTORY_WORKERS w .env (INSTALL.md, RUNBOOK.md §5). Baza startuje teraz z ustawieniami pod obciążenie Aftory z postgres/aftory.conf; własne zmiany w postgres/local.conf, który aktualizacja zostawia.
 - Dane o exploitach: administrator wgrywa katalog CISA KEV i oceny FIRST EPSS z plików (Aftory ich nie pobiera). Kampanie można ustawić od wykorzystywanych w atakach, oceny wydania pokazują KEV i EPSS, a każda tak uporządkowana lista podaje plik i jego datę. Stany bezpieczeństwa i dowody się nie zmieniają.
+- VEX: każde wydanie importuje i eksportuje OpenVEX i CycloneDX VEX. Zaimportowane stwierdzenie staje się szkicem, który zatwierdza Security Manager; otwarte szkice nie są nadpisywane. Eksport zawiera tylko zatwierdzone decyzje.
 
 ## 0.1.0 (2026-12-10)
 

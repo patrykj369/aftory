@@ -31,12 +31,15 @@ export function AssessmentsPanel({
   releaseId,
   canEdit,
   canApprove,
+  refresh = 0,
   client = assessmentsApi,
 }: {
   tenant: Membership;
   releaseId: string;
   canEdit: boolean;
   canApprove: boolean;
+  /** Changes when something outside the panel wrote assessments (a VEX import). */
+  refresh?: number;
   client?: AssessmentsClient;
 }) {
   const { t } = useI18n();
@@ -56,7 +59,7 @@ export function AssessmentsPanel({
       () => !controller.signal.aborted && setList({ kind: 'failed' }),
     );
     return () => controller.abort();
-  }, [client, tenant.tenantId, releaseId, version]);
+  }, [client, tenant.tenantId, releaseId, version, refresh]);
 
   const open = list.kind === 'ready' ? list.value.filter((o) => o.state !== 'approved').length : 0;
   const row = list.kind === 'ready' ? list.value.find((o) => o.vulnerabilityId === selected) : undefined;

@@ -62,6 +62,7 @@ public sealed class AftoryDbContext(DbContextOptions<AftoryDbContext> options, I
     public DbSet<Finding> Findings => Set<Finding>();
     public DbSet<FindingObservation> FindingObservations => Set<FindingObservation>();
     public DbSet<ExploitDataImport> ExploitDataImports => Set<ExploitDataImport>();
+    public DbSet<VexImport> VexImports => Set<VexImport>();
     public DbSet<KevEntry> KevEntries => Set<KevEntry>();
     public DbSet<EpssScore> EpssScores => Set<EpssScore>();
     public DbSet<Assessment> Assessments => Set<Assessment>();

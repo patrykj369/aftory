@@ -187,3 +187,21 @@ test('real lab SBOMs are valid against the vendored official CycloneDX schemas (
     assert.equal(validate({ bomFormat: 'CycloneDX', specVersion: version, components: [{ type: 'spaceship', name: 'x' }] }), false);
   }
 });
+
+test('exported VEX examples are valid OpenVEX 0.2.0 and CycloneDX 1.6 (PSCP-061)', () => {
+  const vex = join(root, 'fixtures', 'vex');
+  // The official OpenVEX schema is draft 2020-12 with format "iri", which ajv-formats does not define.
+  const open = new Ajv2020({ allErrors: true, strict: false, validateFormats: false });
+  const validateOpen = open.compile(json(join(root, 'schemas', 'vendor', 'openvex', 'openvex_json_schema_0.2.0.json')));
+  const openDoc = json(join(vex, 'lab-app-b101.openvex.json'));
+  assert.ok(validateOpen(openDoc), JSON.stringify(validateOpen.errors?.slice(0, 3)));
+  assert.equal(validateOpen({ ...openDoc, statements: [{ ...openDoc.statements[0], status: 'maybe' }] }), false);
+
+  const cdx = new AjvDraft7({ allErrors: true, strict: false, validateFormats: false });
+  const vendor = join(root, 'schemas', 'vendor', 'cyclonedx', '1.6');
+  for (const f of readdirSync(vendor)) cdx.addSchema(json(join(vendor, f)), f);
+  const validateCdx = cdx.getSchema('bom-1.6.schema.json');
+  const cdxDoc = json(join(vex, 'lab-app-b101.vex.cdx.json'));
+  assert.ok(validateCdx(cdxDoc), JSON.stringify(validateCdx.errors?.slice(0, 3)));
+  assert.equal(validateCdx({ ...cdxDoc, vulnerabilities: [{ id: 'CVE-2099-0001', analysis: { state: 'maybe' } }] }), false);
+});
