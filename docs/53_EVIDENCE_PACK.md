@@ -54,7 +54,7 @@ PDF powstaje we własnym kodzie (`src/Infrastructure/Reports/PdfReport.cs`, `Tru
 | iText 7+ | AGPL albo komercyjna | Odrzucone |
 | Chromium / wkhtmltopdf w kontenerze | różne, natywne binaria | Odrzucone: duży obraz, nowa powierzchnia ataku w API |
 
-Wybór właściciela w wątku projektu: wariant własnego generatora był rekomendowany; pozostałe warianty to PDFsharp 6.2.4 albo brak PDF po stronie serwera (druk HTML do PDF w przeglądarce).
+Decyzja właściciela 2026-12-13: własny generator PDF (odrzucone warianty: PDFsharp 6.2.4 na MIT, brak PDF po stronie serwera z drukiem HTML w przeglądarce).
 
 Generator obsługuje tylko to, czego potrzebuje pakiet: tekst, tabele z zawijaniem i podziałem na strony, ramki i linie. Czcionka to Inter 4.1 (SIL OFL 1.1, `src/Infrastructure/Reports/Fonts/`, skróty SHA-256 w README tam): do każdego PDF trafia podzbiór użytych glifów jako CIDFontType2 z mapą ToUnicode, więc polskie znaki są wyświetlane i kopiowalne. OFL pozwala osadzać czcionkę w dokumentach; tekst licencji jest w repozytorium i w NOTICE.md.
 
