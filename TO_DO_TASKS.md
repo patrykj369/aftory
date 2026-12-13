@@ -62,7 +62,6 @@ Bez stałych cykli wydań: funkcje powstają po kolei, każda jako osobne zadani
 | ID | Zadanie | Zależności | AC |
 |---|---|---|---|
 | PSCP-060 | SPDX i dodatkowe formaty SBOM | 011 | FR-014; testy walidacji i mapowania |
-| PSCP-061 | VEX import/eksport | 015 | FR-035; jawny status approval |
 | PSCP-062 | Podpisane raporty offline, rejestracja/rotacja kluczy | 020–023 | FR-047; replay, revocation, metodologia pomiaru |
 | PSCP-063 | Adapter Jira i dokumentacja kontraktu zewnętrznego GitHub Actions | 043 | FR-066/075; status ticketu nie zamyka podatności; brak workflow projektu; przykłady wykonywalne dopiero po odrębnej zgodzie |
 | PSCP-064 | Synchronizacja CRM/ITSM i discovery wydań | 043 | Idempotentne mapowanie, bez zgadywania tożsamości |

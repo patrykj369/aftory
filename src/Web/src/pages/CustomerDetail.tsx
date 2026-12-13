@@ -6,6 +6,7 @@ import * as baseApi from '../api/installedBase';
 import { environments, type Customer, type Environment, type HistoryEvent, type Installation } from '../api/installedBase';
 import * as productsApi from '../api/products';
 import type { Product } from '../api/products';
+import { EvidencePackPanel } from '../components/EvidencePackPanel';
 import { HistoryList, ReasonForm } from '../components/InstalledBase';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
@@ -119,6 +120,8 @@ export function CustomerDetail({ tenant, customerId, client = defaultClient }: {
         {installations !== null && installations.length === 0 && <p className="hint">{t('base.noInstallations')}</p>}
         {installations !== null && installations.length > 0 && <InstallationTable items={installations} />}
       </section>
+
+      <EvidencePackPanel tenant={tenant} customerId={c.id} />
 
       {editable && !archived && <CreateInstallation tenant={tenant} customer={c} client={client} />}
       {editable && <ManageCustomer tenant={tenant} customer={c} client={client} onChanged={reload} />}

@@ -43,7 +43,11 @@ internal static class EvidencePackEndpoints
             {
                 PackFormat? parsed = format switch
                 {
-                    "json" => PackFormat.Json, "csv" => PackFormat.Csv, "html" => PackFormat.Html, "pdf" => PackFormat.Pdf, _ => null,
+                    "json" => PackFormat.Json,
+                    "csv" => PackFormat.Csv,
+                    "html" => PackFormat.Html,
+                    "pdf" => PackFormat.Pdf,
+                    _ => null,
                 };
                 if (parsed is null)
                 {

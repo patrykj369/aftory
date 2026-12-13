@@ -1,9 +1,9 @@
 <!-- SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 -->
 # 52. VEX: import i eksport per wydanie (PSCP-061)
-
+ · [Pakiet dowodów →](53_EVIDENCE_PACK.md)
 [← KEV i EPSS](51_EXPLOIT_DATA.md) · [Wymagania](03_FUNCTIONAL_REQUIREMENTS.md) · [Decyzje](16_DECISION_RECORD.md) · [Model zagrożeń](47_THREAT_MODEL.md)
 
-Status: zaimplementowane w PSCP-061, do akceptacji w PR.
+Status: zaimplementowane w PSCP-061 (PR #55).
 
 - **AC PSCP-061 (FR-035, T-SCA-01):** import i eksport VEX w uzgodnionym formacie (§1); jawny status approval: niezaakceptowana informacja VEX nie zamyka problemu (§2); eksport tylko zatwierdzonych ocen (§3).
 
