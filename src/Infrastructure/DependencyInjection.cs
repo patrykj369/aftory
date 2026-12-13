@@ -111,6 +111,7 @@ public static class DependencyInjection
         services.AddScoped<Campaigns.CampaignService>();
         services.AddScoped<Campaigns.CampaignClosure>();
         services.AddScoped<Campaigns.CampaignReports>();
+        services.AddScoped<Campaigns.EvidencePacks>();
         services.AddSingleton(configuration.GetSection("DependencyTrack").Get<Integrations.DependencyTrackOptions>() ?? new Integrations.DependencyTrackOptions());
         services.AddSingleton<Integrations.DependencyTrackTransport>();
         services.AddSingleton<Integrations.DependencyTrackClient>();

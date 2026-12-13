@@ -239,3 +239,21 @@ public sealed class ReportEvaluation : ITenantOwned
     public int PolicyRevision { get; init; }
     public DateTimeOffset EvaluatedAt { get; init; }
 }
+
+/// <summary>
+/// A customer evidence pack (PSCP-084): every campaign that reaches the customer's installations, frozen at one moment
+/// with what was in scope, what was verified, when and by which evidence. Same rules as a campaign report: stored as the
+/// exact JSON bytes with their SHA-256, append-only, renderings made from the stored bytes only.
+/// </summary>
+public sealed class CustomerEvidencePack : ITenantOwned
+{
+    public Guid Id { get; init; }
+    public Guid TenantId { get; init; }
+    public Guid CustomerId { get; init; }
+    public int Campaigns { get; init; }
+    public int Installations { get; init; }
+    public required string Content { get; init; }
+    public required string ContentSha256 { get; init; }
+    public DateTimeOffset CreatedAt { get; init; }
+    public Guid? CreatedBy { get; init; }
+}

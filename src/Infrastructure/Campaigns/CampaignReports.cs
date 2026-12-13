@@ -196,7 +196,7 @@ public sealed class CampaignReports(AftoryDbContext db, CampaignClosure closure,
 
     public static string Sha256(string content) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(content)));
 
-    private async Task<ReportDocument> BuildAsync(Guid id, CampaignView view, ClosureCheck check, IReadOnlyList<CampaignWaiver> exceptions, Guid? actor,
+    internal async Task<ReportDocument> BuildAsync(Guid id, CampaignView view, ClosureCheck check, IReadOnlyList<CampaignWaiver> exceptions, Guid? actor,
         DateTimeOffset now, CancellationToken ct)
     {
         var c = view.Campaign;

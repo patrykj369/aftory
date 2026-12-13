@@ -119,6 +119,8 @@ Generowana z `EndpointDataSource` działającej aplikacji. „all roles” = ka�
 | GET | `/api/v1/customers/{customerId:guid}` | all roles |
 | PATCH | `/api/v1/customers/{customerId:guid}` | administrator, security-manager, operator |
 | POST | `/api/v1/customers/{customerId:guid}/archive` | administrator, security-manager, operator |
+| GET | `/api/v1/customers/{customerId:guid}/evidence-packs` | all roles |
+| POST | `/api/v1/customers/{customerId:guid}/evidence-packs` | administrator, security-manager, operator |
 | GET | `/api/v1/customers/{customerId:guid}/history` | all roles |
 | POST | `/api/v1/customers/{customerId:guid}/reactivate` | administrator, security-manager, operator |
 | POST | `/api/v1/dependency-track-mappings/{mappingId:guid}/approve` | administrator, security-manager |
@@ -126,6 +128,8 @@ Generowana z `EndpointDataSource` działającej aplikacji. „all roles” = ka�
 | POST | `/api/v1/dependency-track-mappings/{mappingId:guid}/sync` | administrator, security-manager, operator |
 | GET | `/api/v1/dependency-track-mappings/{mappingId:guid}/syncs` | administrator, security-manager, operator |
 | GET | `/api/v1/evaluations/{evaluationId:guid}` | all roles |
+| GET | `/api/v1/evidence-packs/{packId:guid}` | all roles |
+| GET | `/api/v1/evidence-packs/{packId:guid}/export` | all roles |
 | GET | `/api/v1/evidence-policy` | administrator, security-manager |
 | PUT | `/api/v1/evidence-policy` | administrator |
 | GET | `/api/v1/evidence/{evidenceId:guid}` | all roles |
@@ -269,6 +273,8 @@ Generowany z `pg_trigger` po migracjach. `reject_*` odrzuca operację w całośc
 | `campaign_status_events` | `reject_registry_change` | statement | TRUNCATE |
 | `catalog_action_revisions` | `reject_registry_change` | row | UPDATE, DELETE |
 | `catalog_action_revisions` | `reject_registry_change` | statement | TRUNCATE |
+| `customer_evidence_packs` | `reject_registry_change` | row | UPDATE, DELETE |
+| `customer_evidence_packs` | `reject_registry_change` | statement | TRUNCATE |
 | `customers` | `guard_identity_columns` | row | UPDATE, DELETE |
 | `customers` | `reject_registry_change` | statement | TRUNCATE |
 | `dependency_track_syncs` | `reject_registry_change` | row | UPDATE, DELETE |
@@ -334,5 +340,5 @@ Generowany z `pg_trigger` po migracjach. `reject_*` odrzuca operację w całośc
 | `vulnerabilities` | `reject_registry_change` | row | UPDATE, DELETE |
 | `vulnerabilities` | `reject_registry_change` | statement | TRUNCATE |
 
-41 tabel, 78 wyzwalaczy.
+42 tabel, 80 wyzwalaczy.
 <!-- append-only:end -->
