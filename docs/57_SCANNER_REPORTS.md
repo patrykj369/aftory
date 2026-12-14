@@ -5,7 +5,7 @@
 
 Status: zaimplementowane w PSCP-088, do akceptacji w PR.
 
-- **AC PSCP-088:** adaptery Trivy JSON, Grype JSON, OSV-Scanner JSON i SARIF 2.1.0 na format ustaleń z docs/23 (§2), fixtures z prawdziwych uruchomień Trivy i OSV-Scanner (§5). Grype: adapter gotowy, fixtures z prawdziwego uruchomienia czekają na dostęp do bazy Grype (§5).
+- **AC PSCP-088:** adaptery Trivy JSON, Grype JSON, OSV-Scanner JSON i SARIF 2.1.0 na format ustaleń z docs/23 (§2), fixtures z prawdziwych uruchomień Trivy, Grype i OSV-Scanner (§5).
 - **Tylko tłumaczenie.** Adapter nie dodaje oceny, stanu naprawy ani VEX. Ustalenie zostaje ustaleniem, pusty raport nie jest dowodem braku wpływu (docs/23).
 
 ## 1. Przepływ
@@ -25,9 +25,9 @@ Status: zaimplementowane w PSCP-088, do akceptacji w PR.
 |---|---|---|---|---|
 | `scanner.name` / `version` | `Trivy` / `Trivy.Version` | `Grype` / `descriptor.version` | `OSV-Scanner` / brak | `tool.driver.name` / `version` albo `semanticVersion` |
 | `scanner.database` | brak | `v{schema} built {built}` z `descriptor.db` | brak | brak |
-| `vulnerabilityId` | `VulnerabilityID` | `vulnerability.id` | identyfikator grupy (`groups[].ids[0]`) | `ruleId` |
+| `vulnerabilityId` | `VulnerabilityID` | `vulnerability.id` | identyfikator grupy (`groups[].ids[0]`) | `ruleId`; u Grype `{id}-{pakiet}`, więc bez końcówki z nazwą pakietu |
 | `aliases` | `VendorIDs` | `relatedVulnerabilities[].id` | pozostałe `groups[].ids`, `groups[].aliases` i `aliases` rekordów grupy | `deprecatedIds` reguły i `properties.aliases` wyniku |
-| komponent | `PkgName`, `InstalledVersion`, `PkgIdentifier.PURL` | `artifact.name`, `version`, `purl` | `package.name`, `version`, purl z `package.ecosystem` gdy go brak | `properties` (purl, name, version) albo treść wiadomości Trivy, Grype, OSV-Scanner |
+| komponent | `PkgName`, `InstalledVersion`, `PkgIdentifier.PURL` | `artifact.name`, `version`, `purl` | `package.name`, `version`, purl z `package.ecosystem` gdy go brak | `properties` wyniku (purl, name, version), jedyny purl z `properties.purls` reguły (Grype) albo treść wiadomości Trivy, Grype, OSV-Scanner |
 | `severity` | `Severity` | `vulnerability.severity` | `groups[].max_severity` (wynik CVSS), inaczej `database_specific.severity` rekordu | `security-severity` (wynik CVSS), inaczej tag ważności reguły albo linia `Severity:` wiadomości |
 | `advisoryUrl` | `PrimaryURL` | `dataSource` | `https://osv.dev/vulnerability/{id}` | `helpUri` reguły |
 
@@ -40,7 +40,7 @@ Status: zaimplementowane w PSCP-088, do akceptacji w PR.
 SARIF opisuje wyniki dowolnych analizatorów, nie tylko podatności pakietów. Wynik jest ustaleniem, gdy `ruleId` pasuje do wzorca identyfikatora podatności **i** reguła nie jest oznaczona jako `misconfiguration`, `secret` ani `license` **i** (identyfikator to `CVE-`/`GHSA-`, reguła ma tag `vulnerability` albo udało się odczytać pakiet). Pozostałe wyniki (np. `DS-0002` z Trivy dla Dockerfile, reguły CodeQL) są liczone w `counts.ignored`, nie odrzucane.
 
 - **Pakiet** z `result.properties` albo `rule.properties` (`purl`, `name`, `version`), a gdy ich brak, z treści wiadomości trzech skanerów (Trivy: `Package: … Installed Version: …`, OSV-Scanner: `Package '…@…' is vulnerable to`, Grype: `… vulnerability in {typ} package: {nazwa}, version {wersja} was found`). Podatność bez pakietu to błąd, nigdy zgadywanie.
-- **Bez purl.** SARIF z Trivy podaje nazwę i wersję bez purl. Komponent jest wtedy identyfikowany przez `nazwa@wersja`, więc ten sam CVE z JSON i z SARIF tego samego skanera to dwa ustalenia. Wysyłaj jeden format na skaner.
+- **Bez purl.** SARIF z Trivy i OSV-Scanner podaje nazwę i wersję bez purl. Komponent jest wtedy identyfikowany przez `nazwa@wersja`, więc ten sam CVE z JSON i z SARIF tego samego skanera to dwa ustalenia. Wysyłaj jeden format na skaner.
 - **Jeden skaner na plik.** Raport z kilkoma `runs` jest przyjęty, jeśli każdy run ma tę samą nazwę narzędzia; dwa różne narzędzia w jednym pliku to błąd (`runs[1].tool.driver.name`), bo skaner jest częścią tożsamości ustalenia i podstawą „już niezgłaszane”.
 
 ## 4. Czego nie robimy
@@ -52,12 +52,12 @@ SARIF opisuje wyniki dowolnych analizatorów, nie tylko podatności pakietów. W
 
 ## 5. Fixtures
 
-`lab/fixtures/scanners/` (opis i polecenia w README tego katalogu): Trivy 0.77.0 i OSV-Scanner 2.7.1 uruchomione na SBOM-ach lab-app b101, b102, b103 (te same co w lab E2E, PSCP-044), w JSON i SARIF, oraz `trivy-fs-mixed.sarif` (Trivy `fs --scanners vuln,misconfig`: jedna podatność i dwie reguły Dockerfile). b101 i b103 mają CVE-2024-21907 (GHSA-5crp-9r3c-p9vr) w Newtonsoft.Json 12.0.3, b102 jest czyste.
+`lab/fixtures/scanners/` (opis i polecenia w README tego katalogu): Trivy 0.77.0, Grype 0.122.1 (baza v6.1.10 z 2026-12-14) i OSV-Scanner 2.7.1 uruchomione na SBOM-ach lab-app b101, b102, b103 (te same co w lab E2E, PSCP-044), w JSON i SARIF, oraz `trivy-fs-mixed.sarif` (Trivy `fs --scanners vuln,misconfig`: jedna podatność i dwie reguły Dockerfile). b101 i b103 mają CVE-2024-21907 (GHSA-5crp-9r3c-p9vr) w Newtonsoft.Json 12.0.3, b102 jest czyste. Pliki są takie, jak zapisały je narzędzia (raport Grype zawiera ścieżkę bazy z maszyny, na której powstał).
 
-Grype 0.122.1 jest zbudowany, ale jego baza (`grype.anchore.io`) jest poza listą hostów środowiska, w którym powstał PR. Test Grype korzysta z ręcznie napisanego raportu w kształcie opisanym w dokumentacji Grype i jest tak oznaczony. Prawdziwe pliki: `grype sbom:lab-app-b101.cdx.json -o json` i `-o sarif` do tego katalogu, wiersze `InlineData` w `ScannerReportsTests` i zastąpienie ręcznego raportu prawdziwym.
+Ręcznie dopisany jest tylko jeden wpis w teście Grype (ważność „Negligible” i pakiet bez purl), bo lab nie ma takiego pakietu.
 
 ## 6. Testy
 
-- `tests/UnitTests/ScannerReportsTests.cs`: każdy prawdziwy plik z §5 daje oczekiwane ustalenie albo pusty raport, czasy i wersje skanerów, `ignored` dla SARIF mieszanego, ręczny Grype, odmowa podatności bez pakietu, raportu innego formatu i SARIF z dwoma narzędziami, progi CVSS i budowa purl.
-- `tests/IntegrationTests/ScannerImportTests.cs`: Trivy, OSV-Scanner i SARIF przez API do ustaleń wydania, oryginał bajt w bajt, ten sam plik = ten sam import, czysty skan oznacza „już niezgłaszane”, odmowy przed zapisem (nieznany format, zły format, `importId`, 415), konflikt nazwanego `importId`.
+- `tests/UnitTests/ScannerReportsTests.cs`: każdy prawdziwy plik z §5 daje oczekiwane ustalenie albo pusty raport, czasy, wersje i baza skanerów, `ignored` dla SARIF mieszanego, Grype „Negligible” = low, odmowa podatności bez pakietu, raportu innego formatu i SARIF z dwoma narzędziami, progi CVSS i budowa purl.
+- `tests/IntegrationTests/ScannerImportTests.cs`: Trivy, Grype, OSV-Scanner i SARIF przez API do ustaleń wydania, oryginał bajt w bajt, ten sam plik = ten sam import, czysty skan oznacza „już niezgłaszane”, odmowy przed zapisem (nieznany format, zły format, `importId`, 415), konflikt nazwanego `importId`.
 - `src/Web/src/components/FindingsPanel.test.tsx`: wybór formatu przy wysyłce, liczba pominiętych wyników SARIF.

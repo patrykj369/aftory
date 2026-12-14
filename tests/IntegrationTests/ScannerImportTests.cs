@@ -10,7 +10,7 @@ namespace Aftory.IntegrationTests;
 
 /// <summary>
 /// PSCP-088: native scanner reports through the findings import (docs/57). The real Trivy, OSV-Scanner and SARIF runs
-/// of lab/fixtures/scanners go in as sent and come out as the same findings as Aftory's own format would give.
+/// of lab/fixtures/scanners (Trivy, Grype, OSV-Scanner) go in as sent and come out as the same findings as Aftory's own format would give.
 /// </summary>
 public class ScannerImportTests(PostgresApiFactory factory) : IClassFixture<PostgresApiFactory>, IAsyncLifetime
 {
@@ -69,19 +69,22 @@ public class ScannerImportTests(PostgresApiFactory factory) : IClassFixture<Post
         var trivy = await ImportAsync(client, release, "trivy", "trivy-b101.json");
         var osv = await ImportAsync(client, release, "osv_scanner", "osv-scanner-b101.json");
         var sarif = await ImportAsync(client, release, "sarif", "trivy-fs-mixed.sarif", "application/sarif+json");
+        var grype = await ImportAsync(client, release, "grype", "grype-b101.json");
 
         Assert.Equal(("accepted", "trivy", "Trivy", "0.77.0"), (trivy.Status, trivy.Format, trivy.Scanner!.Name, trivy.Scanner.Version));
         Assert.Matches("^trivy-[0-9a-f]{16}$", trivy.SourceImportId);
         Assert.Equal(1, trivy.Counts!.New);
         Assert.Equal(("accepted", "osv_scanner"), (osv.Status, osv.Format));
         Assert.Equal(("accepted", 2), (sarif.Status, sarif.Counts!.Ignored));
+        Assert.Equal(("accepted", "grype", "v6.1.10 built 2026-12-14T06:33:18Z"), (grype.Status, grype.Format, grype.Scanner!.Database));
         var findings = (await client.GetFromJsonAsync<FindingPage>(U($"/api/v1/releases/{release}/findings")))!.Items;
         // Scanner is part of a finding's identity (docs/23), and so is the component: Trivy's SARIF names the package without a purl,
         // so it stays a finding of its own next to the one from Trivy's JSON (docs/57 §3).
-        Assert.Equal(3, findings.Length);
+        Assert.Equal(4, findings.Length);
         Assert.Contains(findings, f => f.Scanner == "Trivy" && f.VulnerabilityId == "CVE-2024-21907" && f.Aliases.Contains("GHSA-5crp-9r3c-p9vr")
             && f.Component.Purl == "pkg:nuget/Newtonsoft.Json@12.0.3");
         Assert.Contains(findings, f => f.Scanner == "Trivy" && f.VulnerabilityId == "CVE-2024-21907" && f.Component.Purl is null);
+        Assert.Contains(findings, f => f.Scanner == "Grype" && f.VulnerabilityId == "GHSA-5crp-9r3c-p9vr" && f.Aliases.Contains("CVE-2024-21907"));
         Assert.Contains(findings, f => f.Scanner == "OSV-Scanner" && f.VulnerabilityId == "GHSA-5crp-9r3c-p9vr" && f.Aliases.Contains("CVE-2024-21907"));
         Assert.All(findings, f => Assert.Equal(("Newtonsoft.Json", "12.0.3", "high"), (f.Component.Name, f.Component.Version, f.Severity)));
 

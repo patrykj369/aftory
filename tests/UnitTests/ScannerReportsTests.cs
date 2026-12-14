@@ -37,6 +37,8 @@ public class ScannerReportsTests
     [InlineData(FindingReportFormat.Sarif, "trivy-b101.sarif", "CVE-2024-21907", null, "Trivy")]
     [InlineData(FindingReportFormat.OsvScanner, "osv-scanner-b101.json", "GHSA-5crp-9r3c-p9vr", "CVE-2024-21907", "OSV-Scanner")]
     [InlineData(FindingReportFormat.Sarif, "osv-scanner-b101.sarif", "CVE-2024-21907", "GHSA-5crp-9r3c-p9vr", "osv-scanner")]
+    [InlineData(FindingReportFormat.Grype, "grype-b101.json", "GHSA-5crp-9r3c-p9vr", "CVE-2024-21907", "Grype")]
+    [InlineData(FindingReportFormat.Sarif, "grype-b101.sarif", "GHSA-5crp-9r3c-p9vr", null, "grype")]
     public async Task Real_reports_of_the_lab_give_the_known_finding(FindingReportFormat format, string file, string id, string? alias, string scanner)
     {
         var (report, ignored) = await TranslateFile(format, file);
@@ -61,7 +63,7 @@ public class ScannerReportsTests
             Assert.StartsWith("https://", f.AdvisoryUrl, StringComparison.Ordinal);
         }
 
-        if (format != FindingReportFormat.Sarif)
+        if (format != FindingReportFormat.Sarif || file.StartsWith("grype", StringComparison.Ordinal))
         {
             Assert.Equal("pkg:nuget/Newtonsoft.Json@12.0.3", f.Purl);
         }
@@ -72,6 +74,8 @@ public class ScannerReportsTests
     [InlineData(FindingReportFormat.Sarif, "trivy-b102.sarif")]
     [InlineData(FindingReportFormat.OsvScanner, "osv-scanner-b102.json")]
     [InlineData(FindingReportFormat.Sarif, "osv-scanner-b102.sarif")]
+    [InlineData(FindingReportFormat.Grype, "grype-b102.json")]
+    [InlineData(FindingReportFormat.Sarif, "grype-b102.sarif")]
     public async Task A_clean_scan_is_an_empty_list_not_a_verdict(FindingReportFormat format, string file)
     {
         var (report, _) = await TranslateFile(format, file, "lab-app-b102");
@@ -104,37 +108,23 @@ public class ScannerReportsTests
     }
 
     [Fact]
-    public async Task Grype_json_is_translated_with_related_ids_as_aliases()
+    public async Task Grype_names_its_database_and_negligible_is_low()
     {
-        // Hand-written in Grype's documented JSON shape until a real Grype run is possible from this environment.
-        var grype = new JsonObject
-        {
-            ["matches"] = new JsonArray(new JsonObject
-            {
-                ["vulnerability"] = new JsonObject { ["id"] = "GHSA-5crp-9r3c-p9vr", ["severity"] = "High", ["dataSource"] = "https://github.com/advisories/GHSA-5crp-9r3c-p9vr" },
-                ["relatedVulnerabilities"] = new JsonArray(new JsonObject { ["id"] = "CVE-2024-21907" }),
-                ["artifact"] = new JsonObject { ["name"] = "Newtonsoft.Json", ["version"] = "12.0.3", ["purl"] = "pkg:nuget/Newtonsoft.Json@12.0.3" },
-            }, new JsonObject
-            {
-                ["vulnerability"] = new JsonObject { ["id"] = "CVE-2020-0001", ["severity"] = "Negligible" },
-                ["artifact"] = new JsonObject { ["name"] = "libc", ["version"] = "2.31" },
-            }),
-            ["descriptor"] = new JsonObject
-            {
-                ["name"] = "grype",
-                ["version"] = "0.122.1",
-                ["timestamp"] = "2026-12-14T19:00:00.123456+01:00",
-                ["db"] = new JsonObject { ["status"] = new JsonObject { ["schemaVersion"] = "v6.1.0", ["built"] = "2026-12-14T06:00:00Z" } },
-            },
-        };
+        var (real, _) = await TranslateFile(FindingReportFormat.Grype, "grype-b101.json");
 
+        Assert.Equal("0.122.1", real.ScannerVersion);
+        Assert.Equal("v6.1.10 built 2026-12-14T06:33:18Z", real.ScannerDatabase);
+        Assert.NotEqual(Received, real.ScannedAt);
+
+        // Hand-written: the lab has no package that Grype rates negligible, nor one without a purl.
+        var grype = JsonNode.Parse(File.ReadAllText(Lab("grype-b101.json")))!.AsObject();
+        grype["matches"]!.AsArray().Add(new JsonObject
+        {
+            ["vulnerability"] = new JsonObject { ["id"] = "CVE-2020-0001", ["severity"] = "Negligible" },
+            ["artifact"] = new JsonObject { ["name"] = "libc", ["version"] = "2.31" },
+        });
         var (report, _) = await Translate(FindingReportFormat.Grype, Encoding.UTF8.GetBytes(grype.ToJsonString()));
 
-        Assert.Equal("Grype", report.ScannerName);
-        Assert.Equal("0.122.1", report.ScannerVersion);
-        Assert.Equal("v6.1.0 built 2026-12-14T06:00:00Z", report.ScannerDatabase);
-        Assert.Equal(new DateTimeOffset(2026, 12, 14, 18, 0, 0, TimeSpan.Zero), report.ScannedAt);
-        Assert.Equal(["CVE-2024-21907"], report.Findings[0].Aliases);
         Assert.Equal(Severity.Low, report.Findings[1].Severity);
         Assert.Null(report.Findings[1].Purl);
     }

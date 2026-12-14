@@ -270,7 +270,15 @@ public static partial class ScannerReports
                     var ruleId = Text(result, "ruleId");
                     var rule = RuleOf(result, ruleId, rules);
                     var message = Text(result, "message", "text") ?? Text(result, "message", "markdown") ?? "";
-                    var (pkg, version, purl) = SarifPackage(result, message);
+                    var (pkg, version, purl) = SarifPackage(result, rule, message);
+                    // Grype names its SARIF rules "{vulnerability}-{package}" (GHSA-5crp-9r3c-p9vr-Newtonsoft.Json); the
+                    // identifier is the part before the package name, never the whole rule id.
+                    if (pkg is not null && ruleId is not null && ruleId.EndsWith($"-{pkg}", StringComparison.Ordinal)
+                        && ruleId[..^(pkg.Length + 1)] is { Length: > 0 } stripped && VulnerabilityId().IsMatch(stripped))
+                    {
+                        ruleId = stripped;
+                    }
+
                     var tags = Strings(rule, "properties", "tags");
                     // A dependency vulnerability: an identifier Aftory accepts, and either a CVE/GHSA, a rule tagged as a
                     // vulnerability, or a named package. Code, configuration and secret rules (Trivy's DS-0002, CodeQL's
@@ -311,9 +319,11 @@ public static partial class ScannerReports
         return rules.FirstOrDefault(rule => Text(rule, "id") == ruleId);
     }
 
-    private static (string? Name, string? Version, string? Purl) SarifPackage(JsonElement result, string message)
+    private static (string? Name, string? Version, string? Purl) SarifPackage(JsonElement result, JsonElement rule, string message)
     {
-        var purl = Text(result, "properties", "purl");
+        // Grype puts the package's purls on the rule; one purl names the package, several would be a guess.
+        var rulePurls = Strings(rule, "properties", "purls");
+        var purl = Text(result, "properties", "purl") ?? (rulePurls.Count == 1 ? rulePurls[0] : null);
         var name = Text(result, "properties", "packageName") ?? Text(result, "properties", "package");
         var version = Text(result, "properties", "packageVersion") ?? Text(result, "properties", "installedVersion");
         if (name is not null && version is not null)
@@ -423,7 +433,7 @@ public static partial class ScannerReports
             "pypi" => "pypi",
             "go" or "golang" => "golang",
             "maven" => "maven",
-            "nuget" => "nuget",
+            "nuget" or "dotnet" => "nuget",
             "crates.io" or "cargo" => "cargo",
             "rubygems" or "gem" => "gem",
             "packagist" or "composer" => "composer",

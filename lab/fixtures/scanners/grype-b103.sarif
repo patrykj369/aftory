@@ -1,0 +1,65 @@
+{
+  "version": "2.1.0",
+  "$schema": "https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/schemas/sarif-schema-2.1.0.json",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "grype",
+          "version": "0.122.1",
+          "informationUri": "https://github.com/anchore/grype",
+          "rules": [
+            {
+              "id": "GHSA-5crp-9r3c-p9vr-Newtonsoft.Json",
+              "name": "DotnetMatcherExactDirectMatch",
+              "shortDescription": {
+                "text": "GHSA-5crp-9r3c-p9vr high vulnerability for Newtonsoft.Json package"
+              },
+              "fullDescription": {
+                "text": "Improper Handling of Exceptional Conditions in Newtonsoft.Json"
+              },
+              "helpUri": "https://github.com/advisories/GHSA-5crp-9r3c-p9vr",
+              "help": {
+                "text": "Vulnerability GHSA-5crp-9r3c-p9vr\nSeverity: high\nPackage: Newtonsoft.Json\nVersion: 12.0.3\nFix Version: 13.0.1\nType: dotnet\nLocation: \nData Namespace: github:language:dotnet\nLink: [GHSA-5crp-9r3c-p9vr](https://github.com/advisories/GHSA-5crp-9r3c-p9vr)",
+                "markdown": "**Vulnerability GHSA-5crp-9r3c-p9vr**\n| Severity | Package | Version | Fix Version | Type | Location | Data Namespace | Link |\n| --- | --- | --- | --- | --- | --- | --- | --- |\n| high  | Newtonsoft.Json  | 12.0.3  | 13.0.1  | dotnet  |   | github:language:dotnet  | [GHSA-5crp-9r3c-p9vr](https://github.com/advisories/GHSA-5crp-9r3c-p9vr)  |\n"
+              },
+              "properties": {
+                "purls": [
+                  "pkg:nuget/Newtonsoft.Json@12.0.3"
+                ],
+                "security-severity": "7.5"
+              }
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "GHSA-5crp-9r3c-p9vr-Newtonsoft.Json",
+          "level": "error",
+          "message": {
+            "text": "A high vulnerability in dotnet package: Newtonsoft.Json, version 12.0.3 was found "
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ""
+                },
+                "region": {
+                  "startLine": 1,
+                  "startColumn": 1,
+                  "endLine": 1,
+                  "endColumn": 1
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "6228ddf04be2cecb8f3120f74fc414177e7ef211adddd469608751530d489e77:1"
+          }
+        }
+      ]
+    }
+  ]
+}
