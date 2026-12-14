@@ -72,7 +72,7 @@ export function ApiTokens({ tenant, client = tokensApi }: { tenant: Membership; 
                 )
               }
             >
-              {copied ? t('invite.copied') : t('invite.copy')}
+              {copied ? t('invite.copied') : t('tokens.copy')}
             </button>
           </div>
         </div>
@@ -218,7 +218,7 @@ function TokenTable({
                 <td data-label={t('tokens.lastUsed')}>
                   {x.lastUsedAt ? <time dateTime={x.lastUsedAt}>{formatDateTime(new Date(x.lastUsedAt))}</time> : t('tokens.neverUsed')}
                 </td>
-                <td data-label={t('tokens.actions')}>
+                <td data-label={x.revokedAt ? undefined : t('tokens.actions')}>
                   {!x.revokedAt &&
                     (confirm === x.id ? (
                       <span className="actions-row">
