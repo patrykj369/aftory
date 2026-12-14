@@ -40,6 +40,8 @@ Progi w sekcji `Operations` konfiguracji (`Operations__OutboxLag=00:05:00` itd.)
 | `dependency_track_failing` | warning | Kontrola połączenia albo ostatnia synchronizacja kończy się błędem. | Jak wyżej; błąd jest w statusie mapowania. Znaleziska z ostatniej udanej synchronizacji zostają. |
 | `ingest_rejections` | warning | Ponad 20% zdarzeń z ostatniej godziny odrzucone albo w kwarantannie (od 20 zdarzeń). | Ekran źródła: ostatnia odmowa i powód. Zwykle źle ustawiony zakres źródła, odwołany token albo kolektor z niezgodnym zegarem. |
 
+**Alarmy organizacji przez webhook (PSCP-086).** Te alarmy instancji zostają przy monitoringu operatora. Organizacje mogą dostawać własne alarmy (ciche źródła, Dependency-Track do poprawy, zadania bez prób, terminy CRA) na Slacka, Teams albo do własnego odbiorcy, jeśli operator dopuści hosty w `AFTORY_WEBHOOK_HOSTS` ([docs/55](55_WEBHOOKS.md)). Webhooki wysyła worker; wysyłka, która wyczerpała próby, jest widoczna jako `failed` na ekranie Powiadomienia i nie podnosi `jobs_dead_lettered`. Gdy wysyłki stoją, najpierw sprawdzić zaporę wyjściową kontenera workera i czy host jest nadal na liście.
+
 ## 3. Kopia i odtworzenie (NFR-07, T-NFR-02)
 
 Kopia obejmuje **bazę** (wszystko, w tym klucze data protection, od PSCP-059 zaszyfrowane sekretem z `.env`, którego kopia nie zawiera) i **wolumen `raw-data`** (oryginalne SBOM-y, raporty skanerów, pliki importów). Jedno bez drugiego nie wystarcza: baza wskazuje pliki po SHA-256, a pliki bez bazy nie mają właściciela.

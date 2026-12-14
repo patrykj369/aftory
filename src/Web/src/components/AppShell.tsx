@@ -41,6 +41,11 @@ const sections: Section[] = [
     visible: (t) => hasAnyRole(t, 'administrator', 'security-manager'),
   },
   {
+    key: 'nav.notifications',
+    href: '/administration/notifications',
+    visible: (t) => hasAnyRole(t, 'administrator'),
+  },
+  {
     key: 'nav.audit',
     href: '/administration/audit',
     visible: (t) => hasAnyRole(t, 'administrator', 'security-manager'),

@@ -44,7 +44,7 @@ Jak Aftory wie, kim jest użytkownik, do której organizacji należy i co wolno 
 | `SourceAuthenticator.AuthenticateAsync` | Poświadczenie integracji po hashu tokenu, zanim tenant jest znany |
 | `JobRunner` (przejęcie zadania, martwe zadania) | Kolejka zadań wszystkich organizacji; samo zadanie biegnie w zakresie swojego tenanta |
 | `OutboxDispatcher` (przejęcie zdarzenia) | Jak wyżej; handlery biegną w zakresie tenanta zdarzenia |
-| Przeglądy w tle: kampanie, flota, retencja, harmonogram raportów, synchronizacja Dependency-Track | Tylko lista organizacji albo terminów; praca dalej po jednej organizacji w jej zakresie |
+| Przeglądy w tle: kampanie, flota, retencja, harmonogram raportów, synchronizacja Dependency-Track, powiadomienia webhook (PSCP-086; także usunięcie pamięci alarmów organizacji bez webhooka i starych wysyłek) | Tylko lista organizacji albo terminów; praca dalej po jednej organizacji w jej zakresie |
 | `OperationsMonitor`, `Aftory.Api verify` | Liczby dla całej instancji i sumy SHA-256 dokumentów; żadne wiersze nie wychodzą |
 | `Aftory.Api purge-tenant` (`TenantPurge`, PSCP-052) | Koniec pilota: usuwa jedną organizację. Działa połączeniem właściciela bazy z kontenera migrate (właściciel i tak omija RLS), nie przez `TenantScope`; API i worker nie mają tej ścieżki ([docs/50](50_PILOT.md) §6) |
 

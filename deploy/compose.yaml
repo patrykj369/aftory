@@ -74,6 +74,10 @@ services:
       Authentication__Oidc__GroupsClaim: ${AFTORY_OIDC_GROUPS_CLAIM:-groups}
       # Only nginx in the web container reaches the API, and it sets X-Forwarded-Proto.
       Aftory__TrustForwardedHeaders: "true"
+      # Outgoing webhooks (PSCP-086, docs/55): hosts organisations may send to, and the address messages link to.
+      Webhooks__AllowedHosts: ${AFTORY_WEBHOOK_HOSTS:-}
+      Webhooks__AllowHttp: ${AFTORY_WEBHOOK_ALLOW_HTTP:-false}
+      Webhooks__PublicUrl: ${AFTORY_PUBLIC_URL:-}
     depends_on:
       migrate: { condition: service_completed_successfully }
     healthcheck:
@@ -95,6 +99,10 @@ services:
     environment:
       <<: *dotnet-env
       ConnectionStrings__Aftory: Host=db;Port=5432;Database=${POSTGRES_DB:-aftory};Username=aftory_worker;Password=${AFTORY_DB_WORKER_PASSWORD:?Set AFTORY_DB_WORKER_PASSWORD in .env}
+      # Outgoing webhooks (PSCP-086, docs/55): hosts organisations may send to, and the address messages link to.
+      Webhooks__AllowedHosts: ${AFTORY_WEBHOOK_HOSTS:-}
+      Webhooks__AllowHttp: ${AFTORY_WEBHOOK_ALLOW_HTTP:-false}
+      Webhooks__PublicUrl: ${AFTORY_PUBLIC_URL:-}
     depends_on:
       migrate: { condition: service_completed_successfully }
     healthcheck:

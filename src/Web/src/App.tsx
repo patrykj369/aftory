@@ -18,6 +18,7 @@ import { InstallationDetail } from './pages/InstallationDetail';
 import { InstallationImport } from './pages/InstallationImport';
 import { Installations } from './pages/Installations';
 import { Members } from './pages/Members';
+import { Notifications } from './pages/Notifications';
 import { Overview } from './pages/Overview';
 import { Planner } from './pages/Planner';
 import { ProductDetail } from './pages/ProductDetail';
@@ -88,6 +89,8 @@ export function App() {
     page = <Members key={tenant.tenantId} tenant={tenant} currentUserId={me.user.id} />;
   else if (path === '/administration/audit' && hasAnyRole(tenant, 'administrator', 'security-manager'))
     page = <Audit key={tenant.tenantId} tenant={tenant} />;
+  else if (path === '/administration/notifications' && hasAnyRole(tenant, 'administrator'))
+    page = <Notifications key={tenant.tenantId} tenant={tenant} />;
   else if (path === '/cra') page = <Cra key={tenant.tenantId} tenant={tenant} />;
   else if (craCaseId) page = <CraCaseDetail key={`${tenant.tenantId}:${craCaseId}`} tenant={tenant} caseId={craCaseId} />;
   else if (path === '/exploit-data') page = <ExploitData key={tenant.tenantId} tenant={tenant} />;
