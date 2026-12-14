@@ -67,6 +67,7 @@ public static class WorkerLocks
         ReportSchedule = 3,
         Retention = 4,
         DependencyTrackSchedule = 5,
+        WebhookSweep = 6,
     }
 
     /// <summary>

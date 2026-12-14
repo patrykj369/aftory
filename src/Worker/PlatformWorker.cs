@@ -3,6 +3,7 @@
 using Aftory.Infrastructure.Campaigns;
 using Aftory.Infrastructure.Evidence;
 using Aftory.Infrastructure.Integrations;
+using Aftory.Infrastructure.Notifications;
 using Aftory.Infrastructure.Persistence;
 using Aftory.Infrastructure.Platform;
 
@@ -15,7 +16,7 @@ namespace Aftory.Worker;
 /// Polls quickly while there is work and backs off to the idle interval when there is none. Every few minutes it also
 /// reviews closed campaigns, which catches expiries that no event announces (FR-064), and evaluates the fleet again,
 /// because observations expire and deadlines pass without an event (FR-026), and queues fleet report snapshots whose
-/// schedule is due (FR-029).
+/// schedule is due (FR-029), and announces alerts and expiring results to the organisations' webhooks (PSCP-086).
 /// </summary>
 internal sealed partial class PlatformWorker(
     OutboxDispatcher outbox,
@@ -26,6 +27,8 @@ internal sealed partial class PlatformWorker(
     FleetReportScheduler reports,
     DependencyTrackScheduler dependencyTrack,
     DependencyTrackOptions dependencyTrackOptions,
+    WebhookSweep webhooks,
+    WebhookOptions webhookOptions,
     IConfiguration configuration,
     IServiceScopeFactory scopes,
     IHostEnvironment environment,
@@ -44,6 +47,8 @@ internal sealed partial class PlatformWorker(
         var nextRetention = DateTimeOffset.UtcNow + TimeSpan.FromMinutes(10);
         var syncEvery = TimeSpan.FromMinutes(dependencyTrackOptions.SchedulerMinutes);
         var nextSync = DateTimeOffset.UtcNow;
+        var webhooksEvery = TimeSpan.FromMinutes(webhookOptions.SweepMinutes);
+        var nextWebhooks = DateTimeOffset.UtcNow + TimeSpan.FromMinutes(1);
         LogStarted(logger, jobs.WorkerId);
 
         var alive = WorkerAlive.PathOf(configuration);
@@ -94,6 +99,13 @@ internal sealed partial class PlatformWorker(
                 {
                     nextSync = DateTimeOffset.UtcNow + syncEvery;
                     await WorkerLocks.RunAloneAsync(scopes, WorkerLocks.Periodic.DependencyTrackSchedule, () => dependencyTrack.EnqueueDueAsync(stoppingToken),
+                        stoppingToken);
+                }
+
+                if (DateTimeOffset.UtcNow >= nextWebhooks)
+                {
+                    nextWebhooks = DateTimeOffset.UtcNow + webhooksEvery;
+                    await WorkerLocks.RunAloneAsync(scopes, WorkerLocks.Periodic.WebhookSweep, async () => worked += await webhooks.SweepAsync(stoppingToken),
                         stoppingToken);
                 }
             }

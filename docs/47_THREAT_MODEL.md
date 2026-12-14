@@ -255,6 +255,14 @@ Generowana z `EndpointDataSource` działającej aplikacji. „all roles” = ka�
 | POST | `/api/v1/tenant/members/{userId:guid}/revoke` | administrator |
 | PUT | `/api/v1/tenant/members/{userId:guid}/roles` | administrator |
 | GET | `/api/v1/vex-imports/{importId:guid}/document` | all roles |
+| GET | `/api/v1/webhooks` | administrator |
+| POST | `/api/v1/webhooks` | administrator |
+| DELETE | `/api/v1/webhooks/{webhookId:guid}` | administrator |
+| PATCH | `/api/v1/webhooks/{webhookId:guid}` | administrator |
+| GET | `/api/v1/webhooks/{webhookId:guid}/deliveries` | administrator |
+| POST | `/api/v1/webhooks/{webhookId:guid}/deliveries/{deliveryId:guid}/retry` | administrator |
+| POST | `/api/v1/webhooks/{webhookId:guid}/secret` | administrator |
+| POST | `/api/v1/webhooks/{webhookId:guid}/test` | administrator |
 <!-- route-matrix:end -->
 
 ## 8. Inwentarz blokad historii w bazie

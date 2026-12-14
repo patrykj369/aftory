@@ -85,7 +85,7 @@ public sealed record ReportFile(byte[] Content, string ContentType, string FileN
 /// partial installations and their gaps as such, and never says that anything is safe in general. Creating and taking
 /// out a report are audited; renderings are made from the stored bytes only.
 /// </summary>
-public sealed class CampaignReports(AftoryDbContext db, CampaignClosure closure, AuditLog audit, IClock clock)
+public sealed class CampaignReports(AftoryDbContext db, CampaignClosure closure, Notifications.WebhookNotifier notifier, AuditLog audit, IClock clock)
 {
     public const int SchemaVersion = 1;
 
@@ -151,6 +151,9 @@ public sealed class CampaignReports(AftoryDbContext db, CampaignClosure closure,
         }));
         audit.Add("campaign.report_created", Tenant, objectType: "campaign_report", objectId: id.ToString(),
             details: new { campaignId, sha256 = report.ContentSha256, installations = report.Installations, report.PolicyRevision });
+        await notifier.QueueAsync(Domain.Notifications.WebhookTopic.Reports, new Domain.Notifications.WebhookEvent("report.created", now,
+            new Dictionary<string, object?> { ["kind"] = "campaign_report", ["reportId"] = id, ["campaignId"] = campaignId, ["trigger"] = "manual" },
+            $"/campaigns/{campaignId}"), ct);
         await db.SaveChangesAsync(ct);
         return report;
     }

@@ -79,7 +79,7 @@ public abstract record ScheduleOutcome
 /// and evidence gaps. It never says that anything is secure; update state and end of support are not vulnerabilities.
 /// Snapshots are append-only and every rendering is made from the stored bytes, checked against their SHA-256.
 /// </summary>
-public sealed class FleetReports(AftoryDbContext db, FleetEvaluator fleet, AuditLog audit, IClock clock)
+public sealed class FleetReports(AftoryDbContext db, FleetEvaluator fleet, Notifications.WebhookNotifier notifier, AuditLog audit, IClock clock)
 {
     public const int SchemaVersion = 1;
     public const int MaxSchedules = 50;
@@ -194,6 +194,9 @@ public sealed class FleetReports(AftoryDbContext db, FleetEvaluator fleet, Audit
         db.FleetReports.Add(report);
         audit.Add("fleet_report.created", Tenant, objectType: "fleet_report", objectId: id.ToString(),
             details: new { report.Trigger, scheduleId = schedule?.Id, scheduledFor, productId, customerId, sha256 = report.ContentSha256, report.Installations });
+        await notifier.QueueAsync(Domain.Notifications.WebhookTopic.Reports, new Domain.Notifications.WebhookEvent("report.created", now,
+            new Dictionary<string, object?> { ["kind"] = "fleet_report", ["reportId"] = id, ["scheduleId"] = schedule?.Id, ["trigger"] = schedule is null ? "manual" : "scheduled" },
+            "/fleet/reports"), ct);
         await db.SaveChangesAsync(ct);
         return report;
     }
