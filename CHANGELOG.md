@@ -20,6 +20,7 @@ the application shows it as text, never as HTML. Format and rules: docs/49 §6a.
 - CRA reporting: for an actively exploited vulnerability, record when you became aware and what you reported and when. Aftory shows the 24-hour, 72-hour and 14-day deadlines and suggests KEV-listed vulnerabilities without a case. It sends nothing to ENISA or a CSIRT and does not state compliance.
 - Notifications: administrators can send alerts (silent or failing sources, Dependency-Track syncs that need someone, jobs out of attempts, CRA deadlines), fixed results about to expire and new reports to Slack, Teams or their own receiver (Notifications in the menu). Messages are signed, retried, carry no names or vulnerability details and link back into Aftory. The operator lists the hosts Aftory may send to in AFTORY_WEBHOOK_HOSTS; empty by default.
 - API tokens: every member can issue personal tokens for scripts that read what they may read in one organisation (API tokens in the menu). A token only reads, always expires within a year, and every use is in the audit; administrators see and revoke the organisation's tokens.
+- Scanner reports: the findings import takes Trivy, Grype and OSV-Scanner JSON and SARIF as the scanners write them (pick the format next to the file, or ?format= in the API). The original is kept; SARIF results that are not about a vulnerable package are counted as skipped.
 
 ### pl
 
@@ -32,6 +33,7 @@ the application shows it as text, never as HTML. Format and rules: docs/49 §6a.
 - Zgłoszenia CRA: dla aktywnie wykorzystywanej podatności zapisujesz, kiedy się o niej dowiedziałeś oraz co i kiedy zgłosiłeś. Aftory pokazuje terminy 24 godzin, 72 godzin i 14 dni oraz podpowiada podatności z listy KEV bez sprawy. Niczego nie wysyła do ENISA ani CSIRT i nie stwierdza zgodności.
 - Powiadomienia: administrator może wysyłać alarmy (ciche lub zawodzące źródła, synchronizacje Dependency-Track do poprawy, zadania bez prób, terminy CRA), wyniki „naprawiona”, które zaraz wygasną, i informację o nowych raportach na Slacka, do Teams albo do własnego odbiorcy (Powiadomienia w menu). Wiadomości są podpisane, ponawiane, bez nazw i szczegółów podatności, z linkiem do Aftory. Hosty, do których Aftory może wysyłać, operator podaje w AFTORY_WEBHOOK_HOSTS; domyślnie żadne.
 - Tokeny API: każdy członek może wydać osobiste tokeny dla skryptów, które czytają to, co on może czytać w jednej organizacji (Tokeny API w menu). Token tylko czyta, zawsze wygasa najpóźniej po roku, a każde użycie jest w audycie; administratorzy widzą i odwołują tokeny organizacji.
+- Raporty skanerów: import ustaleń przyjmuje JSON z Trivy, Grype i OSV-Scanner oraz SARIF tak, jak zapisuje je skaner (format wybierasz obok pliku, w API ?format=). Oryginał zostaje; wyniki SARIF, które nie dotyczą podatnego pakietu, są liczone jako pominięte.
 
 ## 0.1.0 (2026-12-10)
 

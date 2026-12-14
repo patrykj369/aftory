@@ -11,6 +11,8 @@ Status: zaimplementowane w PSCP-014, do akceptacji w PR. Spełnia FR-030 i czę�
 3. Worker waliduje raport schematem kontraktu (ten sam plik co testy kontraktowe, offline). Następnie w jednej transakcji zapisuje podatności, ustalenia i obserwacje, albo zapisuje powody odrzucenia.
 4. Ekran wydania pokazuje ustalenia (kafelki ważności jako filtry, wyszukiwanie, „w bieżącym SBOM”) oraz listę raportów z wynikiem, licznikami i błędami.
 
+**Raporty skanerów (PSCP-088).** Ten sam endpoint przyjmuje też raport Trivy, Grype, OSV-Scanner albo SARIF tak, jak go zapisał skaner (`?format=`). Worker tłumaczy go na ten format i dalej wszystko działa jak wyżej; mapowanie, klucz idempotencji i ograniczenia w [docs/57](57_SCANNER_REPORTS.md).
+
 ## Model
 
 | Jednostka | Tożsamość | Co się zmienia |

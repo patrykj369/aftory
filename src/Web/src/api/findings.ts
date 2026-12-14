@@ -6,17 +6,22 @@ import { api } from './client';
 export type Severity = 'critical' | 'high' | 'medium' | 'low' | 'unknown' | 'none';
 export const severities: Severity[] = ['critical', 'high', 'medium', 'low', 'unknown', 'none'];
 
+/** Report formats the import takes (PSCP-088): Aftory's own findings import v1, or a scanner's own report. */
+export type FindingReportFormat = 'aftory' | 'trivy' | 'grype' | 'osv_scanner' | 'sarif';
+export const findingReportFormats: FindingReportFormat[] = ['aftory', 'trivy', 'grype', 'osv_scanner', 'sarif'];
+
 export interface FindingImport {
   id: string;
   releaseId: string;
   sourceImportId: string;
+  format: FindingReportFormat;
   status: 'queued' | 'accepted' | 'rejected';
   documentSha256: string;
   size: number;
   scanner: { name: string; version: string | null; database: string | null } | null;
   scannedAt: string | null;
   sbomRevisionId: string | null;
-  counts: { reported: number; new: number; seenAgain: number; noLongerReported: number } | null;
+  counts: { reported: number; new: number; seenAgain: number; noLongerReported: number; ignored?: number } | null;
   errors: { path: string; message: string }[];
   createdAt: string;
   completedAt: string | null;
@@ -79,9 +84,9 @@ export const listFindings = (tenantId: string, releaseId: string, filter: Findin
 export const listFindingImports = (tenantId: string, releaseId: string, signal?: AbortSignal) =>
   api<{ items: FindingImport[] }>(`${rel(releaseId)}/finding-imports`, { tenantId, signal }).then((r) => r.items);
 
-/** Sends the file as it is: the server keeps the exact bytes as the raw reference of every finding. */
-export const importFindings = (tenantId: string, releaseId: string, file: Blob) =>
-  api<FindingImport>(`${rel(releaseId)}/finding-imports`, {
+/** Sends the file as it is: the server keeps the exact bytes as the raw reference of every finding and translates a scanner's own report in the worker. */
+export const importFindings = (tenantId: string, releaseId: string, file: Blob, format: FindingReportFormat = 'aftory') =>
+  api<FindingImport>(`${rel(releaseId)}/finding-imports${format === 'aftory' ? '' : `?format=${format}`}`, {
     method: 'POST',
     tenantId,
     raw: { body: file, contentType: 'application/json' },
@@ -97,7 +102,7 @@ export async function downloadFindingImport(tenantId: string, item: FindingImpor
   const url = URL.createObjectURL(await response.blob());
   const a = document.createElement('a');
   a.href = url;
-  a.download = `findings-${item.sourceImportId.replace(/[^A-Za-z0-9._-]/g, '_')}.json`;
+  a.download = `findings-${item.sourceImportId.replace(/[^A-Za-z0-9._-]/g, '_')}.${item.format === 'sarif' ? 'sarif' : 'json'}`;
   a.click();
   URL.revokeObjectURL(url);
 }

@@ -1,0 +1,39 @@
+{
+  "SchemaVersion": 2,
+  "Trivy": {
+    "Version": "0.77.0"
+  },
+  "ReportID": "01a27626-b4e8-7c68-b668-c81d6a24c635",
+  "CreatedAt": "2026-12-14T20:02:57.896848096Z",
+  "ArtifactName": "lab-app-b102.cdx.json",
+  "ArtifactType": "cyclonedx",
+  "Results": [
+    {
+      "Target": "",
+      "Class": "lang-pkgs",
+      "Type": "nuget",
+      "Packages": [
+        {
+          "ID": "Newtonsoft.Json@13.0.4",
+          "Name": "Newtonsoft.Json",
+          "Identifier": {
+            "PURL": "pkg:nuget/Newtonsoft.Json@13.0.4",
+            "UID": "ebbbf65bf905c4fd",
+            "BOMRef": "pkg:nuget/Newtonsoft.Json@13.0.4"
+          },
+          "Version": "13.0.4",
+          "Licenses": [
+            "MIT"
+          ],
+          "Digest": "sha512:6D1FAFF84FF227A83B195DAE5F0D8EAD44A36187E32E438B0BC243E24092DB79AC2DAA672AD7493C1240EF97F01C7FBE12B21F7DE22ACD82132F102EAF82805C",
+          "Digests": [
+            {
+              "Digest": "sha512:6D1FAFF84FF227A83B195DAE5F0D8EAD44A36187E32E438B0BC243E24092DB79AC2DAA672AD7493C1240EF97F01C7FBE12B21F7DE22ACD82132F102EAF82805C",
+              "Source": "sbom"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

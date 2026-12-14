@@ -38,6 +38,7 @@ const imported = (over: Partial<FindingImport>): FindingImport => ({
   id: 'i1',
   releaseId: 'r1',
   sourceImportId: 'sca-1',
+  format: 'aftory',
   status: 'accepted',
   documentSha256: 'a'.repeat(64),
   size: 100,
@@ -55,13 +56,23 @@ const imported = (over: Partial<FindingImport>): FindingImport => ({
 });
 
 const client = (over: Partial<FindingsClient> = {}): FindingsClient => ({
-  listFindings: vi.fn().mockResolvedValue(
-    page([finding({}), finding({ id: 'f2', vulnerabilityId: 'CVE-2025-0001', severity: 'critical', notReportedSince: '2026-12-01T11:00:00Z' })]),
-  ),
-  listFindingImports: vi.fn().mockResolvedValue([
-    imported({}),
-    imported({ id: 'i2', sourceImportId: 'sca-bad', status: 'rejected', counts: null, errors: [{ path: 'findings.0.status', message: 'Property is not allowed by the schema.' }] }),
-  ]),
+  listFindings: vi
+    .fn()
+    .mockResolvedValue(
+      page([finding({}), finding({ id: 'f2', vulnerabilityId: 'CVE-2025-0001', severity: 'critical', notReportedSince: '2026-12-01T11:00:00Z' })]),
+    ),
+  listFindingImports: vi
+    .fn()
+    .mockResolvedValue([
+      imported({}),
+      imported({
+        id: 'i2',
+        sourceImportId: 'sca-bad',
+        status: 'rejected',
+        counts: null,
+        errors: [{ path: 'findings.0.status', message: 'Property is not allowed by the schema.' }],
+      }),
+    ]),
   importFindings: vi.fn().mockResolvedValue(imported({ status: 'queued' })),
   downloadFindingImport: vi.fn().mockResolvedValue(undefined),
   ...over,
@@ -92,13 +103,21 @@ describe('FindingsPanel', () => {
     setup(api);
 
     fireEvent.click(await screen.findByRole('button', { name: /High\s*1/ }));
-    await waitFor(() => expect(api.listFindings).toHaveBeenLastCalledWith('t1', 'r1', { severity: 'high', state: 'reported', q: undefined }, null, expect.anything()));
+    await waitFor(() =>
+      expect(api.listFindings).toHaveBeenLastCalledWith('t1', 'r1', { severity: 'high', state: 'reported', q: undefined }, null, expect.anything()),
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
     await waitFor(() => expect(api.listFindings).toHaveBeenLastCalledWith('t1', 'r1', {}, null, expect.anything()));
   });
 
   it('says plainly that an empty list is not proof of safety', async () => {
-    setup(client({ listFindings: vi.fn().mockResolvedValue({ ...page([]), summary: { ...page([]).summary, total: 0, high: 0, notReported: 0 } }), listFindingImports: vi.fn().mockResolvedValue([]) }), false);
+    setup(
+      client({
+        listFindings: vi.fn().mockResolvedValue({ ...page([]), summary: { ...page([]).summary, total: 0, high: 0, notReported: 0 } }),
+        listFindingImports: vi.fn().mockResolvedValue([]),
+      }),
+      false,
+    );
 
     expect(await screen.findByText(/not proof the release is unaffected/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Import findings' })).toBeNull();
@@ -108,10 +127,34 @@ describe('FindingsPanel', () => {
     const api = client({ importFindings: vi.fn().mockRejectedValue(new ApiError(409, 'conflict')) });
     setup(api);
 
-    const input = await screen.findByLabelText('Findings import (JSON, schema v1)');
+    const input = await screen.findByLabelText('Report file (JSON or SARIF)');
     fireEvent.change(input, { target: { files: [new File(['{}'], 'report.json', { type: 'application/json' })] } });
     fireEvent.click(screen.getByRole('button', { name: 'Import findings' }));
 
     expect(await screen.findByText(/already used for a different report/)).toBeTruthy();
+  });
+
+  it('sends a scanner report in the chosen format and shows what SARIF skipped', async () => {
+    const api = client({
+      listFindingImports: vi
+        .fn()
+        .mockResolvedValue([
+          imported({
+            sourceImportId: 'sarif-0123456789abcdef',
+            format: 'sarif',
+            scanner: { name: 'Trivy', version: '0.77.0', database: null },
+            counts: { reported: 1, new: 1, seenAgain: 0, noLongerReported: 0, ignored: 2 },
+          }),
+        ]),
+    });
+    setup(api);
+
+    expect(await screen.findByText(/2 SARIF results skipped/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Format'), { target: { value: 'trivy' } });
+    const file = new File(['{}'], 'trivy.json', { type: 'application/json' });
+    fireEvent.change(screen.getByLabelText('Report file (JSON or SARIF)'), { target: { files: [file] } });
+    fireEvent.click(screen.getByRole('button', { name: 'Import findings' }));
+
+    await waitFor(() => expect(api.importFindings).toHaveBeenCalledWith('t1', 'r1', file, 'trivy'));
   });
 });

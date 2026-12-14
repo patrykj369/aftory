@@ -129,6 +129,9 @@ public sealed partial class FindingReportValidator
             Text(scanner, "database"), scannedAt.ToUniversalTime(), Text(root, "sbomDocumentDigest"), entries), []);
     }
 
+    /// <summary>The external id rule of the contract (common.v1 externalId): 1–128 characters.</summary>
+    public static bool IsExternalId(string value) => value is { Length: > 0 and <= 128 } && ExternalId().IsMatch(value);
+
     /// <summary>"CVE-2024-1234" → "CVE", "GHSA-xxxx-…" → "GHSA", "OSV-…" → "OSV".</summary>
     public static string NamespaceOf(string identifier) => identifier[..identifier.IndexOf('-', StringComparison.Ordinal)];
 

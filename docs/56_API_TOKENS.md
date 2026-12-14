@@ -1,9 +1,9 @@
 <!-- SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 -->
 # 56. Tokeny API użytkowników (PSCP-087)
 
-[← Powiadomienia webhook](55_WEBHOOKS.md) · [Tożsamość i tenant](17_IDENTITY_TENANCY.md) · [Model zagrożeń](47_THREAT_MODEL.md) · [Decyzje](16_DECISION_RECORD.md)
+[← Powiadomienia webhook](55_WEBHOOKS.md) · [Tożsamość i tenant](17_IDENTITY_TENANCY.md) · [Model zagrożeń](47_THREAT_MODEL.md) · [Decyzje](16_DECISION_RECORD.md) · [Raporty skanerów →](57_SCANNER_REPORTS.md)
 
-Status: zaimplementowane w PSCP-087, do akceptacji w PR.
+Status: zaimplementowane w PSCP-087, PR #59 (merge 3884334, 2026-12-14).
 
 - **AC PSCP-087:** zakres (§2), wygasanie (§1), odwołanie (§4), audyt każdego użycia (§5), trasy w macierzy docs/47 §7 (kolumna „Token API”, generowana z kodu).
 - **Na start tylko odczyt.** Zapis przez token, tokeny serwisowe bez osoby i zawężanie tokenu do wybranych ścieżek to osobne decyzje.

@@ -7,6 +7,7 @@ using Aftory.Domain.Identity;
 using Aftory.Domain.Platform;
 using Aftory.Domain.Time;
 using Aftory.Infrastructure.Persistence;
+using Aftory.Infrastructure.Persistence.Configurations;
 using Aftory.Infrastructure.Platform;
 using Aftory.Infrastructure.Products;
 using Microsoft.EntityFrameworkCore;
@@ -27,7 +28,8 @@ public enum FindingSubmitOutcome
 
 public sealed record FindingSubmitResult(FindingSubmitOutcome Outcome, FindingImportView? Import = null, IReadOnlyList<SbomIssue>? Issues = null);
 
-public sealed record FindingImportCounts(int Reported, int New, int SeenAgain, int NoLongerReported);
+/// <summary>Import counters. Ignored: results of a native report that are not dependency vulnerabilities (SARIF code or configuration rules, PSCP-088).</summary>
+public sealed record FindingImportCounts(int Reported, int New, int SeenAgain, int NoLongerReported, int Ignored = 0);
 
 public sealed record FindingImportView(FindingImport Import, JobState JobState, string? JobError);
 
@@ -53,7 +55,16 @@ public sealed class FindingImports(AftoryDbContext db, ITenantScope scope, RawDo
 
     private Guid Tenant => scope.TenantId ?? throw new InvalidOperationException("Findings import used outside a tenant scope.");
 
-    public async Task<FindingSubmitResult> SubmitAsync(Guid releaseId, ReadOnlyMemory<byte> document, Guid? actor, CancellationToken ct)
+    public Task<FindingSubmitResult> SubmitAsync(Guid releaseId, ReadOnlyMemory<byte> document, Guid? actor, CancellationToken ct) =>
+        SubmitAsync(releaseId, document, FindingReportFormat.Aftory, null, actor, ct);
+
+    /// <summary>
+    /// Stores a report as sent. A native scanner report (PSCP-088) carries no import id or release: the import id comes
+    /// from <paramref name="importId"/>, or else from the format and the SHA-256 of the bytes, so a re-upload of the same
+    /// file is the same import.
+    /// </summary>
+    public async Task<FindingSubmitResult> SubmitAsync(Guid releaseId, ReadOnlyMemory<byte> document, FindingReportFormat format, string? importId,
+        Guid? actor, CancellationToken ct)
     {
         var release = await db.Releases.AsNoTracking().Where(r => r.Id == releaseId).Select(r => new { r.ExternalId }).SingleOrDefaultAsync(ct);
         if (release is null)
@@ -61,10 +72,23 @@ public sealed class FindingImports(AftoryDbContext db, ITenantScope scope, RawDo
             return new(FindingSubmitOutcome.NotFound);
         }
 
-        var (header, issues) = FindingReportValidator.Precheck(document);
-        if (header is not null && header.ReleaseExternalId != release.ExternalId)
+        var sha = Convert.ToHexStringLower(SHA256.HashData(document.Span));
+        FindingReportHeader? header;
+        IReadOnlyList<SbomIssue> issues;
+        if (format == FindingReportFormat.Aftory)
         {
-            issues = [new("releaseExternalId", $"The report is for \"{header.ReleaseExternalId}\", not for this release (\"{release.ExternalId}\").")];
+            (header, issues) = FindingReportValidator.Precheck(document);
+            if (header is not null && header.ReleaseExternalId != release.ExternalId)
+            {
+                issues = [new("releaseExternalId", $"The report is for \"{header.ReleaseExternalId}\", not for this release (\"{release.ExternalId}\").")];
+            }
+        }
+        else
+        {
+            var id = importId ?? $"{SnakeEnumPublic.ToWire(format).Replace('_', '-')}-{sha[..16]}";
+            issues = [.. new[] { FindingReportValidator.IsExternalId(id) ? null : new SbomIssue("importId", "1–128 characters, letters, digits and . _ : / -, starting with a letter or digit."),
+                ScannerReports.Precheck(format, document) }.OfType<SbomIssue>()];
+            header = new FindingReportHeader(id, release.ExternalId);
         }
 
         if (issues.Count > 0)
@@ -74,12 +98,11 @@ public sealed class FindingImports(AftoryDbContext db, ITenantScope scope, RawDo
             return new(FindingSubmitOutcome.Invalid, Issues: issues);
         }
 
-        var sha = Convert.ToHexStringLower(SHA256.HashData(document.Span));
         for (var attempt = 0; ; attempt++)
         {
             try
             {
-                return await SubmitOnceAsync(releaseId, header!.ImportId, sha, document, actor, ct);
+                return await SubmitOnceAsync(releaseId, header!.ImportId, format, sha, document, actor, ct);
             }
             catch (DbUpdateException ex) when (attempt == 0 && ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
             {
@@ -89,8 +112,8 @@ public sealed class FindingImports(AftoryDbContext db, ITenantScope scope, RawDo
         }
     }
 
-    private async Task<FindingSubmitResult> SubmitOnceAsync(Guid releaseId, string sourceImportId, string sha, ReadOnlyMemory<byte> document, Guid? actor,
-        CancellationToken ct)
+    private async Task<FindingSubmitResult> SubmitOnceAsync(Guid releaseId, string sourceImportId, FindingReportFormat format, string sha,
+        ReadOnlyMemory<byte> document, Guid? actor, CancellationToken ct)
     {
         var earlier = await db.FindingImports.AsNoTracking().SingleOrDefaultAsync(i => i.ReleaseId == releaseId && i.SourceImportId == sourceImportId, ct);
         if (earlier is not null)
@@ -110,6 +133,7 @@ public sealed class FindingImports(AftoryDbContext db, ITenantScope scope, RawDo
             TenantId = Tenant,
             ReleaseId = releaseId,
             SourceImportId = sourceImportId,
+            Format = format,
             DocumentSha256 = raw.Sha256,
             Size = raw.Size,
             JobId = job.Id,
@@ -118,7 +142,7 @@ public sealed class FindingImports(AftoryDbContext db, ITenantScope scope, RawDo
         };
         db.FindingImports.Add(import);
         audit.Add("findings.submitted", Tenant, objectType: "release", objectId: releaseId.ToString(),
-            details: new { importId, sourceImportId, sha256 = raw.Sha256, size = raw.Size });
+            details: new { importId, sourceImportId, format = SnakeEnumPublic.ToWire(format), sha256 = raw.Sha256, size = raw.Size });
         await db.SaveChangesAsync(ct);
         return new(FindingSubmitOutcome.Queued, new FindingImportView(import, job.State, null));
     }
@@ -247,7 +271,26 @@ public sealed class FindingImportHandler(AftoryDbContext db, RawDocumentStore st
         }
 
         var now = clock.UtcNow;
-        var (report, issues) = await validator.AnalyzeAsync(document, ct);
+        var ignored = 0;
+        IReadOnlyList<SbomIssue> issues;
+        FindingReport? report = null;
+        if (import.Format == FindingReportFormat.Aftory)
+        {
+            (report, issues) = await validator.AnalyzeAsync(document, ct);
+        }
+        else
+        {
+            // A native report (PSCP-088) is translated into findings import v1 and then checked like one.
+            var release = await db.Releases.AsNoTracking().Where(r => r.Id == import.ReleaseId).Select(r => r.ExternalId).SingleAsync(ct);
+            var converted = ScannerReports.Convert(import.Format, document, import.SourceImportId, release, import.CreatedAt);
+            ignored = converted.Ignored;
+            issues = converted.Issues;
+            if (converted.Document is { } translated)
+            {
+                (report, issues) = await validator.AnalyzeAsync(translated, ct);
+            }
+        }
+
         Guid? sbomRevisionId = null;
         if (report is not null)
         {
@@ -285,7 +328,8 @@ public sealed class FindingImportHandler(AftoryDbContext db, RawDocumentStore st
         // One import at a time per tenant: vulnerabilities are shared by releases, and "not reported any more"
         // must be decided against the findings as the previous import left them.
         await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended({"findings:" + import.TenantId.ToString("N")}, 0))", ct);
-        var (counts, dropped) = await RecordAsync(import, report!, now, ct);
+        var (recorded, dropped) = await RecordAsync(import, report!, now, ct);
+        var counts = recorded with { Ignored = ignored };
         import.Status = FindingImportStatus.Accepted;
         import.ScannerName = report!.ScannerName;
         import.ScannerVersion = report.ScannerVersion;

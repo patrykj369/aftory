@@ -1,0 +1,100 @@
+{
+  "SchemaVersion": 2,
+  "Trivy": {
+    "Version": "0.77.0"
+  },
+  "ReportID": "01a27626-aff2-786a-9c91-c2b8df98c148",
+  "CreatedAt": "2026-12-14T20:02:56.626553218Z",
+  "ArtifactName": "lab-app-b101.cdx.json",
+  "ArtifactType": "cyclonedx",
+  "Results": [
+    {
+      "Target": "",
+      "Class": "lang-pkgs",
+      "Type": "nuget",
+      "Packages": [
+        {
+          "ID": "Newtonsoft.Json@12.0.3",
+          "Name": "Newtonsoft.Json",
+          "Identifier": {
+            "PURL": "pkg:nuget/Newtonsoft.Json@12.0.3",
+            "UID": "f3bb21f0dbd10daf",
+            "BOMRef": "pkg:nuget/Newtonsoft.Json@12.0.3"
+          },
+          "Version": "12.0.3",
+          "Licenses": [
+            "MIT"
+          ],
+          "Digest": "sha512:6934665F0479C58BBE996C44F2BF16D435A72F4D92795F0BC1D40CB0BC1358FF0E660AC20B24EABCE01EE6145BD553506178E59FBAABD0F2A94B23BFA5C735F5",
+          "Digests": [
+            {
+              "Digest": "sha512:6934665F0479C58BBE996C44F2BF16D435A72F4D92795F0BC1D40CB0BC1358FF0E660AC20B24EABCE01EE6145BD553506178E59FBAABD0F2A94B23BFA5C735F5",
+              "Source": "sbom"
+            }
+          ]
+        }
+      ],
+      "Vulnerabilities": [
+        {
+          "VulnerabilityID": "CVE-2024-21907",
+          "VendorIDs": [
+            "GHSA-5crp-9r3c-p9vr"
+          ],
+          "PkgID": "Newtonsoft.Json@12.0.3",
+          "PkgName": "Newtonsoft.Json",
+          "PkgIdentifier": {
+            "PURL": "pkg:nuget/Newtonsoft.Json@12.0.3",
+            "UID": "f3bb21f0dbd10daf",
+            "BOMRef": "pkg:nuget/Newtonsoft.Json@12.0.3"
+          },
+          "InstalledVersion": "12.0.3",
+          "FixedVersion": "13.0.1",
+          "Status": "fixed",
+          "SeveritySource": "ghsa",
+          "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2024-21907",
+          "DataSource": {
+            "ID": "ghsa",
+            "Name": "GitHub Security Advisory NuGet",
+            "URL": "https://github.com/advisories?query=type%3Areviewed+ecosystem%3Anuget"
+          },
+          "Fingerprint": "sha256:2691270a34b7e4bf618cfa502f9d8109aea632108142cb6925c08f7a6d47fd4d",
+          "Title": "Improper Handling of Exceptional Conditions in Newtonsoft.Json",
+          "Description": "Newtonsoft.Json before version 13.0.1 is affected by a mishandling of exceptional conditions vulnerability. Crafted data that is passed to the JsonConvert.DeserializeObject method may trigger a StackOverflow exception resulting in denial of service. Depending on the usage of the library, an unauthenticated and remote attacker may be able to cause the denial of service condition.",
+          "Severity": "HIGH",
+          "CweIDs": [
+            "CWE-755"
+          ],
+          "VendorSeverity": {
+            "ghsa": 3,
+            "nvd": 3
+          },
+          "CVSS": {
+            "ghsa": {
+              "V3Vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+              "V3Score": 7.5
+            },
+            "nvd": {
+              "V3Vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+              "V3Score": 7.5
+            }
+          },
+          "References": [
+            "https://advisory.echohq.com/cve/CVE-2024-21907",
+            "https://alephsecurity.com/2018/10/22/StackOverflowException",
+            "https://alephsecurity.com/2018/10/22/StackOverflowException/",
+            "https://alephsecurity.com/vulns/aleph-2018004",
+            "https://github.com/JamesNK/Newtonsoft.Json",
+            "https://github.com/JamesNK/Newtonsoft.Json/commit/7e77bbe1beccceac4fc7b174b53abfefac278b66",
+            "https://github.com/JamesNK/Newtonsoft.Json/issues/2457",
+            "https://github.com/JamesNK/Newtonsoft.Json/pull/2462",
+            "https://github.com/advisories/GHSA-5crp-9r3c-p9vr",
+            "https://security.snyk.io/vuln/SNYK-DOTNET-NEWTONSOFTJSON-2774678",
+            "https://vulncheck.com/advisories/vc-advisory-GHSA-5crp-9r3c-p9vr"
+          ],
+          "PublishedDate": "2024-01-03T16:15:08.793Z",
+          "LastModifiedDate": "2026-07-14T23:17:13.903Z"
+        }
+      ]
+    }
+  ]
+}

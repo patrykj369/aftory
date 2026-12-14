@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Aftory API
-  version: 1.0.0-draft.37
+  version: 1.0.0-draft.38
   summary: Versioned HTTP contract of the Aftory platform (PSCP-004).
   description: |
     Contract-first description of the MVP API (docs/06 §3). `x-aftory-status` says whether an
@@ -1490,16 +1490,37 @@ paths:
         Import a scanner report (findings import v1) for the release (FR-030). The report is stored as sent and validated
         in the worker against contracts/schemas/findings-import.v1.schema.json. importId is the idempotency key per release:
         the same id with the same bytes returns the earlier import (200), with other bytes 409. A finding is never an
-        assessment, and a finding missing from a newer scan is only flagged for review.
+        assessment, and a finding missing from a newer scan is only flagged for review. With format other than aftory the
+        scanner's own report (Trivy JSON, Grype JSON, OSV-Scanner JSON or SARIF 2.1.0) is stored as sent and translated in
+        the worker into findings import v1 (PSCP-088, docs/57); the idempotency key is then the importId parameter or, without
+        it, the format with the first 16 hex digits of the document's SHA-256.
       x-aftory-status: implemented
       x-aftory-task: PSCP-014
       parameters:
         - $ref: '#/components/parameters/Tenant'
+        - name: format
+          in: query
+          required: false
+          description: Report format; aftory (default) is findings import v1.
+          schema: { type: string, enum: [aftory, trivy, grype, osv_scanner, sarif], default: aftory }
+        - name: importId
+          in: query
+          required: false
+          description: Idempotency key for a native scanner report. Not allowed with format=aftory, whose importId is in the document.
+          schema: { $ref: '../schemas/common.v1.schema.json#/$defs/externalId' }
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '../schemas/findings-import.v1.schema.json' }
+            schema:
+              description: findings import v1, or the scanner's own JSON when format is not aftory
+              oneOf:
+                - $ref: '../schemas/findings-import.v1.schema.json'
+                - type: object
+          application/sarif+json:
+            schema:
+              description: SARIF 2.1.0, only with format=sarif
+              type: object
       responses:
         '202':
           description: Stored and queued for validation
@@ -1514,7 +1535,9 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/FindingImport' }
         '400':
-          description: Not JSON, wrong schemaVersion, missing ids or a report for another release; nothing stored
+          description: >-
+            Not JSON, unknown format, a document that is not the named format, importId with format=aftory, wrong schemaVersion,
+            missing ids or a report for another release; nothing stored
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
@@ -1529,7 +1552,7 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
         '415':
-          description: Only application/json is accepted
+          description: Only application/json is accepted, and application/sarif+json with format=sarif
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
@@ -5351,11 +5374,15 @@ components:
 
     FindingImport:
       type: object
-      required: [id, releaseId, sourceImportId, status, documentSha256, size, errors, createdAt, jobId, jobState]
+      required: [id, releaseId, sourceImportId, format, status, documentSha256, size, errors, createdAt, jobId, jobState]
       properties:
         id: { $ref: '#/components/schemas/Id' }
         releaseId: { $ref: '#/components/schemas/Id' }
         sourceImportId: { $ref: '../schemas/common.v1.schema.json#/$defs/externalId' }
+        format:
+          description: Format of the stored document (PSCP-088); every import before it is aftory.
+          type: string
+          enum: [aftory, trivy, grype, osv_scanner, sarif]
         status: { type: string, enum: [queued, accepted, rejected] }
         documentSha256: { $ref: '../schemas/common.v1.schema.json#/$defs/sha256' }
         size: { type: integer, minimum: 0 }
@@ -5377,6 +5404,10 @@ components:
             new: { type: integer, minimum: 0 }
             seenAgain: { type: integer, minimum: 0 }
             noLongerReported: { type: integer, minimum: 0 }
+            ignored:
+              description: SARIF results that are not about a vulnerable package (misconfiguration, secret, licence, code); 0 otherwise.
+              type: integer
+              minimum: 0
         errors:
           type: array
           maxItems: 50
