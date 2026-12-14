@@ -18,6 +18,7 @@ the application shows it as text, never as HTML. Format and rules: docs/49 §6a.
 - VEX: each release imports and exports OpenVEX and CycloneDX VEX. An imported statement becomes a draft that a Security Manager approves; open drafts are never overwritten. Export contains approved decisions only.
 - Evidence packs: on a customer's page, take a pack that shows what was vulnerable, what was verified, when and by what evidence, with all of the customer's installations as the denominator and every unknown result. Download it as PDF, HTML, CSV or JSON; viewers can download too.
 - CRA reporting: for an actively exploited vulnerability, record when you became aware and what you reported and when. Aftory shows the 24-hour, 72-hour and 14-day deadlines and suggests KEV-listed vulnerabilities without a case. It sends nothing to ENISA or a CSIRT and does not state compliance.
+- Notifications: administrators can send alerts (silent or failing sources, Dependency-Track syncs that need someone, jobs out of attempts, CRA deadlines), fixed results about to expire and new reports to Slack, Teams or their own receiver (Notifications in the menu). Messages are signed, retried, carry no names or vulnerability details and link back into Aftory. The operator lists the hosts Aftory may send to in AFTORY_WEBHOOK_HOSTS; empty by default.
 
 ### pl
 
@@ -28,6 +29,7 @@ the application shows it as text, never as HTML. Format and rules: docs/49 §6a.
 - VEX: każde wydanie importuje i eksportuje OpenVEX i CycloneDX VEX. Zaimportowane stwierdzenie staje się szkicem, który zatwierdza Security Manager; otwarte szkice nie są nadpisywane. Eksport zawiera tylko zatwierdzone decyzje.
 - Pakiety dowodów: na stronie klienta można utworzyć pakiet, który pokazuje, co było podatne, co zweryfikowano, kiedy i jakim dowodem, z wszystkimi instalacjami klienta jako mianownikiem i każdym nieznanym wynikiem. Do pobrania jako PDF, HTML, CSV lub JSON; pobrać może też viewer.
 - Zgłoszenia CRA: dla aktywnie wykorzystywanej podatności zapisujesz, kiedy się o niej dowiedziałeś oraz co i kiedy zgłosiłeś. Aftory pokazuje terminy 24 godzin, 72 godzin i 14 dni oraz podpowiada podatności z listy KEV bez sprawy. Niczego nie wysyła do ENISA ani CSIRT i nie stwierdza zgodności.
+- Powiadomienia: administrator może wysyłać alarmy (ciche lub zawodzące źródła, synchronizacje Dependency-Track do poprawy, zadania bez prób, terminy CRA), wyniki „naprawiona”, które zaraz wygasną, i informację o nowych raportach na Slacka, do Teams albo do własnego odbiorcy (Powiadomienia w menu). Wiadomości są podpisane, ponawiane, bez nazw i szczegółów podatności, z linkiem do Aftory. Hosty, do których Aftory może wysyłać, operator podaje w AFTORY_WEBHOOK_HOSTS; domyślnie żadne.
 
 ## 0.1.0 (2026-12-10)
 

@@ -208,6 +208,15 @@ public class CrossTenantSweepTests(PostgresApiFactory factory) : IClassFixture<P
             new { vulnerabilityId = Ghsa, productId = product, awareAt = In(-TimeSpan.FromHours(1)), awarenessSource = "researcher", awarenessNote = $"{Marker} report" }),
             HttpStatusCode.Created));
 
+        var hookPath = FakeWebhookReceiver.NewPath();
+        var hook = await Json(await admin.PostAsJsonAsync(U("/api/v1/webhooks"),
+            new { name = $"{Marker} hook", url = $"https://{FakeWebhookReceiver.Host}{hookPath}", topics = new[] { "reports" } }), HttpStatusCode.Created);
+        ids["webhooks:webhookId"] = Id(hook, "webhook");
+        ids["secret:webhook-secret"] = hook["secret"]!.GetValue<string>();
+        ids["secret:webhook-url-path"] = hookPath;
+        ids["deliveries:deliveryId"] = Id(await Json(await admin.PostAsync(U($"/api/v1/webhooks/{ids["webhooks:webhookId"]}/test"), null), HttpStatusCode.Accepted));
+        await DrainAsync();
+
         ids["fleet-report-schedules:scheduleId"] = Id(await Json(await admin.PostAsJsonAsync(U("/api/v1/fleet-report-schedules"),
             new { name = $"{Marker} weekly", productId = product, cadence = "weekly", timeOfDay = "07:00", dayOfWeek = 1, timeZone = "Europe/Warsaw" }),
             HttpStatusCode.Created));
@@ -282,7 +291,7 @@ public class CrossTenantSweepTests(PostgresApiFactory factory) : IClassFixture<P
         }
 
         var secrets = ids.Where(p => p.Key.StartsWith("secret:", StringComparison.Ordinal)).ToDictionary(p => p.Key, p => p.Value);
-        Assert.Equal(4, secrets.Count);
+        Assert.Equal(6, secrets.Count);
         Assert.All(secrets.Values, s => Assert.True(s.Length >= 20, "A secret this short would match by chance."));
         var logs = factory.Logs.Entries.ToList();
         Assert.True(logs.Count > 100, $"Only {logs.Count} log entries captured.");

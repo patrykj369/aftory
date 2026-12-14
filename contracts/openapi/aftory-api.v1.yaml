@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Aftory API
-  version: 1.0.0-draft.35
+  version: 1.0.0-draft.36
   summary: Versioned HTTP contract of the Aftory platform (PSCP-004).
   description: |
     Contract-first description of the MVP API (docs/06 §3). `x-aftory-status` says whether an
@@ -50,6 +50,10 @@ tags:
   - name: Pipeline
   - name: CRA
     description: Reporting clock for actively exploited vulnerabilities (CRA art. 14). A trail only; Aftory sends nothing to ENISA or a CSIRT.
+  - name: Notifications
+    description: >-
+      Optional outgoing webhooks (PSCP-086, docs/55), administrator only. Sent from this server to hosts the installation's
+      operator allows; HMAC-signed, retried, without names, hosts or vulnerability details in the body.
 
 paths:
   /system/info:
@@ -2095,6 +2099,224 @@ paths:
               schema: { $ref: '#/components/schemas/CraCase' }
         '400': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /webhooks:
+    get:
+      tags: [Notifications]
+      operationId: listWebhooks
+      summary: >-
+        The organisation's webhooks with the operator's settings: allowed hosts (`Webhooks:AllowedHosts`), whether plain
+        http is allowed and whether messages carry links (`Webhooks:PublicUrl`). URL path, query and secret are never
+        shown. Administrator only (a Slack or Teams URL is a credential).
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-086
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Webhooks
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, allowedHosts, allowHttp, linksConfigured, maxEndpoints]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/Webhook' } }
+                  allowedHosts: { type: array, items: { type: string }, description: 'host, host:port or *.domain; without a port only the default one.' }
+                  allowHttp: { type: boolean }
+                  linksConfigured: { type: boolean }
+                  maxEndpoints: { type: integer }
+        '403': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Notifications]
+      operationId: createWebhook
+      description: >-
+        Adds a webhook. The URL must be absolute https (http only when the operator allows it), without credentials or
+        fragment, on an allowed host and port; it is stored encrypted. The signing secret is generated here and returned
+        in this answer only. At most `maxEndpoints` per organisation, names unique. Audited as webhook.created.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-086
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name, url, topics]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 100 }
+                url: { type: string, format: uri, maxLength: 2000 }
+                format: { $ref: '#/components/schemas/WebhookFormat' }
+                language: { enum: [en, pl], default: en }
+                topics: { type: array, items: { $ref: '#/components/schemas/WebhookTopic' } }
+                enabled: { type: boolean, default: true }
+      responses:
+        '201':
+          description: Webhook with its secret (shown once)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WebhookWithSecret' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /webhooks/{webhookId}:
+    parameters:
+      - name: webhookId
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/Id' }
+    patch:
+      tags: [Notifications]
+      operationId: updateWebhook
+      description: Changes the fields given; a new URL is checked like on creation. Audited as webhook.changed (without the URL path).
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-086
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                name: { type: string, minLength: 1, maxLength: 100 }
+                url: { type: string, format: uri, maxLength: 2000 }
+                format: { $ref: '#/components/schemas/WebhookFormat' }
+                language: { enum: [en, pl] }
+                topics: { type: array, items: { $ref: '#/components/schemas/WebhookTopic' } }
+                enabled: { type: boolean }
+      responses:
+        '200':
+          description: Webhook
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Webhook' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+    delete:
+      tags: [Notifications]
+      operationId: removeWebhook
+      summary: Removes the webhook and its delivery log. Audited as webhook.removed.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-086
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '204': { description: Removed }
+        '404': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /webhooks/{webhookId}/secret:
+    parameters:
+      - name: webhookId
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/Id' }
+    post:
+      tags: [Notifications]
+      operationId: rotateWebhookSecret
+      summary: A new signing secret, returned in this answer only; the old one stops at once. Audited as webhook.secret_rotated.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-086
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Webhook with its new secret
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WebhookWithSecret' }
+        '404': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /webhooks/{webhookId}/test:
+    parameters:
+      - name: webhookId
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/Id' }
+    post:
+      tags: [Notifications]
+      operationId: testWebhook
+      summary: Queues a `webhook.test` message, also to a switched-off webhook. 409 when its host is no longer allowed.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-086
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '202':
+          description: Delivery queued
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WebhookDelivery' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /webhooks/{webhookId}/deliveries:
+    parameters:
+      - name: webhookId
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/Id' }
+    get:
+      tags: [Notifications]
+      operationId: listWebhookDeliveries
+      summary: The newest 50 deliveries with their attempts and the last answer (status code, short error; never the response body).
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-086
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Deliveries
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/WebhookDelivery' } }
+        '404': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /webhooks/{webhookId}/deliveries/{deliveryId}/retry:
+    parameters:
+      - name: webhookId
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/Id' }
+      - name: deliveryId
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/Id' }
+    post:
+      tags: [Notifications]
+      operationId: retryWebhookDelivery
+      summary: Sends a failed or skipped delivery again with a fresh attempt budget; the receiver sees the same delivery id. Otherwise 409.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-086
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '202':
+          description: Queued again
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WebhookDelivery' }
         '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
         default: { $ref: '#/components/responses/Problem' }
@@ -5857,6 +6079,52 @@ components:
 
     CraClosure:
       enum: [completed, not_actively_exploited]
+
+    WebhookFormat:
+      enum: [generic, slack, teams]
+      description: generic = Aftory's signed JSON (docs/55 §3); slack = incoming webhook `{text}`; teams = Adaptive Card for a Teams workflow.
+
+    WebhookTopic:
+      enum: [alerts, evidence_expiring, reports]
+
+    WebhookDelivery:
+      type: object
+      required: [id, eventType, status, attempts, createdAt, lastAttemptAt, lastStatusCode, lastError, deliveredAt]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        eventType: { enum: [alert.raised, alert.cleared, evidence.expiring, report.created, webhook.test] }
+        status: { enum: [queued, delivered, retrying, failed, skipped] }
+        attempts: { type: integer }
+        createdAt: { type: string, format: date-time }
+        lastAttemptAt: { type: [string, 'null'], format: date-time }
+        lastStatusCode: { type: [integer, 'null'] }
+        lastError: { type: [string, 'null'] }
+        deliveredAt: { type: [string, 'null'], format: date-time }
+
+    Webhook:
+      type: object
+      required: [id, name, urlHint, host, format, language, topics, enabled, hostAllowed, createdAt, updatedAt, secretRotatedAt, lastDelivery]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        name: { type: string }
+        urlHint: { type: string, description: 'Scheme, host and port only, e.g. https://hooks.slack.com/…' }
+        host: { type: string }
+        format: { $ref: '#/components/schemas/WebhookFormat' }
+        language: { enum: [en, pl] }
+        topics: { type: array, items: { $ref: '#/components/schemas/WebhookTopic' } }
+        enabled: { type: boolean }
+        hostAllowed: { type: boolean, description: False when the operator removed the host from the list; deliveries then fail. }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        secretRotatedAt: { type: string, format: date-time }
+        lastDelivery: { oneOf: [{ $ref: '#/components/schemas/WebhookDelivery' }, { type: 'null' }] }
+
+    WebhookWithSecret:
+      type: object
+      required: [webhook, secret]
+      properties:
+        webhook: { $ref: '#/components/schemas/Webhook' }
+        secret: { type: string, description: 'whsec_… signing secret; shown in this answer only.' }
 
     CraStage:
       type: object

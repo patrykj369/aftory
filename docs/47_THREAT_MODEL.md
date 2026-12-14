@@ -21,7 +21,7 @@ Status: przegląd wykonany w PSCP-050 na kodzie z `main` po PSCP-044, do akcepta
 
 1. **Przeglądarka → API.** Cookie `__Host-aftory` (BFF), CSRF dla każdej metody zmieniającej stan, rola sprawdzana na serwerze przy każdej ścieżce. UI tylko ukrywa przyciski, nie decyduje (docs/17).
 2. **Źródło (CI/CD, Collector SDK, emitter) → API.** Token Bearer per źródło, przechowywany jako hash, z zakresem instalacji lub węzłów i listą dozwolonych rodzajów zdarzeń. `tenant_id`, `source_id`, `verified` i czasy z treści nie są brane na wiarę (docs/25, docs/26).
-3. **API i worker → Dependency-Track.** Jedyne połączenie wychodzące. Adres z listy dozwolonych, bez przekierowań, klucz zaszyfrowany i nigdy nie zwracany (docs/37).
+3. **API i worker → Dependency-Track i webhooki.** Jedyne połączenia wychodzące. Dependency-Track: adres z listy dozwolonych, bez przekierowań, klucz zaszyfrowany i nigdy nie zwracany (docs/37). Webhooki (PSCP-086): tylko z workera, host i port z listy operatora (`AFTORY_WEBHOOK_HOSTS`, domyślnie pusta), https, bez przekierowań, adres i klucz podpisu zaszyfrowane, treść bez nazw i identyfikatorów podatności (docs/55).
 4. **Aplikacja → PostgreSQL i storage dokumentów.** Filtr tenanta w aplikacji (fail closed), klucze z `tenant_id`, wyzwalacze odrzucające zmianę historii, pliki adresowane SHA-256 w katalogu organizacji (docs/18). Od PSCP-059 druga bariera w bazie: RLS na każdej tabeli z `tenant_id`, API i worker na rolach `aftory_api` / `aftory_worker`, które nie omijają polityk, klucze data protection zaszyfrowane sekretem spoza bazy (docs/17 §2a).
 5. **Infrastruktura klienta.** Aftory nie ma do niej wejścia. Pomiar uruchamia operator klienta (docs/39), SDK tylko wysyła (docs/41).
 
@@ -35,7 +35,7 @@ Status: przegląd wykonany w PSCP-050 na kodzie z `main` po PSCP-044, do akcepta
 | **R:** zaprzeczenie działaniu | Audyt z aktorem, organizacją, obiektem i correlation ID, w tym odmowy CSRF i ingestu | `AuditTests`, `IngestTests` |
 | **I:** odczyt danych innej organizacji (IDOR/BOLA) | Tenant z członkostwa, filtr zapytań, 404 jak dla nieistniejącego | `TenantIsolationTests`, `CrossTenantSweepTests` (każda ścieżka z identyfikatorem) |
 | **I:** sekrety w logach, w bazie, w eksporcie | Tokeny jako hash, klucz DT szyfrowany, brak logowania treści żądań, każde pobranie oryginału w audycie | `CrossTenantSweepTests.Secrets_…`, `DependencyTrackTests`, testy eksportów w modułach |
-| **I:** SSRF z konektora | Lista dozwolonych adresów, brak przekierowań | `DependencyTrackTests` (T-SEC-06) |
+| **I:** SSRF z konektora albo webhooka | Lista dozwolonych adresów (DT) i hostów z portem (webhooki) ustalana przez operatora, brak przekierowań, host sprawdzany także przy każdej wysyłce | `DependencyTrackTests` (T-SEC-06), `WebhookTests`, `WebhookRulesTests` |
 | **D:** złośliwe lub ogromne wejście | Limity rozmiaru per ścieżka importu, głębokość JSON, walidacja schematów, rate limit ingestu, joby asynchroniczne | `MaliciousInputTests` (każda ścieżka zapisu), testy importów |
 | **E:** podniesienie uprawnień przez rolę | Filtr ról na każdej ścieżce, macierz generowana z kodu | `RouteSecurityTests` (każda rola spoza zestawu ścieżki = 403) |
 | **E:** wykonanie polecenia u klienta | Brak takiej zdolności: żadnego `Process.Start`, listenera, ładowania kodu w `src` | `ProductCapabilityTests`, `CollectorTests`, `MeasureTests`, docs/40 (T-SEC-08) |
@@ -47,9 +47,9 @@ Status: przegląd wykonany w PSCP-050 na kodzie z `main` po PSCP-044, do akcepta
 | T-SEC-01 | Wszystkie 152 ścieżki: organizacja B ma rekord każdego rodzaju, administrator A wywołuje każdą ścieżkę z parametrem identyfikatorami B. Żadna nie odpowiada 2xx, żadna nie zwraca identyfikatora ani nazwy B, liczba wierszy B w każdej tabeli z `tenant_id` się nie zmienia | `tests/IntegrationTests/CrossTenantSweepTests.cs`, `TenantIsolationTests.cs`, `IdempotencyAndStorageTests.cs` |
 | T-SEC-02 | Token spoza zakresu, cofnięty, nieaktywnego źródła; podmieniona tożsamość węzła; sesja na ścieżkach źródeł | `SourceTests.cs`, `IngestTests.cs`, `RouteSecurityTests.cs` |
 | T-SEC-03 | Inwentarz wyzwalaczy z bazy = §8; TRUNCATE odrzucony na każdej chronionej tabeli; UPDATE/DELETE odrzucone dla audytu i dowodów | `AppendOnlyInventoryTests.cs`, `AuditTests.cs`, testy modułów |
-| T-SEC-04 | Przejście przez cały produkt z zapisem logów na poziomie Trace: klucz DT, token źródła, token zaproszenia i token CSRF nie występują w żadnym wpisie (z wyjątkami i scope’ami) ani w żadnym wierszu żadnej tabeli. Kontrola pozytywna: znacznik zapisany jawnie jest znajdowany | `CrossTenantSweepTests.cs`, `LogCapture.cs` |
+| T-SEC-04 | Przejście przez cały produkt z zapisem logów na poziomie Trace: klucz DT, token źródła, token zaproszenia, token CSRF, klucz podpisu i ścieżka adresu webhooka nie występują w żadnym wpisie (z wyjątkami i scope’ami) ani w żadnym wierszu żadnej tabeli. Kontrola pozytywna: znacznik zapisany jawnie jest znajdowany | `CrossTenantSweepTests.cs`, `LogCapture.cs` |
 | T-SEC-05 | Każda ścieżka zapisu: zepsuty JSON, zagnieżdżenie 5000, złe typy, formularz zamiast JSON, bajty NUL. Żadna odpowiedź 5xx. HTML w nazwach wraca jako tekst JSON z `nosniff`. CSV z formułami i HTML raportów: testy modułów | `MaliciousInputTests.cs`, `CampaignTests.cs`, `FleetTests.cs`, `InstallationImportTests.cs` |
-| T-SEC-06 | Adres spoza listy i przekierowanie w konektorze | `DependencyTrackTests.cs` |
+| T-SEC-06 | Adres spoza listy i przekierowanie w konektorze; host, port, schemat i dane logowania spoza zasad w webhooku | `DependencyTrackTests.cs`, `WebhookTests.cs`, `tests/UnitTests/WebhookRulesTests.cs` |
 | T-SEC-07 | Atrybuty cookie, brak lub cudzy token CSRF, nieaktywne członkostwo, anonim na każdej ścieżce = 401 | `SessionSecurityTests.cs`, `RouteSecurityTests.cs` |
 | T-SEC-08 | Statyczny skan `src`, referencje SDK i narzędzia pomiaru, lista ścieżek źródła | `tests/UnitTests/ProductCapabilityTests.cs`, `CollectorTests.cs`, `MeasureTests.cs`, `IntegrationStatusTests.cs` |
 
@@ -255,6 +255,14 @@ Generowana z `EndpointDataSource` działającej aplikacji. „all roles” = ka�
 | POST | `/api/v1/tenant/members/{userId:guid}/revoke` | administrator |
 | PUT | `/api/v1/tenant/members/{userId:guid}/roles` | administrator |
 | GET | `/api/v1/vex-imports/{importId:guid}/document` | all roles |
+| GET | `/api/v1/webhooks` | administrator |
+| POST | `/api/v1/webhooks` | administrator |
+| DELETE | `/api/v1/webhooks/{webhookId:guid}` | administrator |
+| PATCH | `/api/v1/webhooks/{webhookId:guid}` | administrator |
+| GET | `/api/v1/webhooks/{webhookId:guid}/deliveries` | administrator |
+| POST | `/api/v1/webhooks/{webhookId:guid}/deliveries/{deliveryId:guid}/retry` | administrator |
+| POST | `/api/v1/webhooks/{webhookId:guid}/secret` | administrator |
+| POST | `/api/v1/webhooks/{webhookId:guid}/test` | administrator |
 <!-- route-matrix:end -->
 
 ## 8. Inwentarz blokad historii w bazie

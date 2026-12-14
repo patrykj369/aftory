@@ -73,6 +73,44 @@ public sealed class PilotTests : IClassFixture<PostgresApiFactory>, IAsyncLifeti
         Assert.Equal(states, await StatesAsync(demo));
     }
 
+    /// <summary>
+    /// PSCP-086 on the demo kit's real evidence: the fixed result of customer A expires within the overview's 7 days and is
+    /// announced once; a CRA case whose 24-hour early warning has passed raises one critical alert. No names in either.
+    /// </summary>
+    [Fact]
+    public async Task Expiring_fixed_results_and_a_missed_cra_deadline_are_announced_once_to_a_webhook()
+    {
+        var demo = await OnboardDemoAsync("demo-hooks");
+        var product = (await Json(await demo.Client.GetAsync(U("/api/v1/products"))))["items"]![0]!["id"]!.GetValue<Guid>();
+        await Json(await demo.Client.PostAsJsonAsync(U("/api/v1/campaigns"), new { productId = product, vulnerabilityId = Ghsa, ownerRef = "security-lead" }),
+            HttpStatusCode.Created);
+        var awareAt = DateTimeOffset.UtcNow.AddHours(-30).ToString("yyyy-MM-ddTHH:mm:ssZ", System.Globalization.CultureInfo.InvariantCulture);
+        var craCase = (await Json(await demo.Client.PostAsJsonAsync(U("/api/v1/cra-cases"),
+            new { vulnerabilityId = Ghsa, productId = product, awareAt, awarenessSource = "researcher" }), HttpStatusCode.Created))["id"]!.GetValue<Guid>();
+        var path = FakeWebhookReceiver.NewPath();
+        await Json(await demo.Client.PostAsJsonAsync(U("/api/v1/webhooks"),
+            new { name = "Expiry", url = $"https://{FakeWebhookReceiver.Host}{path}", topics = new[] { "evidence_expiring", "alerts" } }), HttpStatusCode.Created);
+
+        Task<int> SweepAsync() => _factory.InTenantAsync(demo.Tenant,
+            sp => sp.GetRequiredService<Aftory.Infrastructure.Notifications.WebhookSignalEvaluator>().EvaluateAsync(CancellationToken.None));
+        Assert.True(await SweepAsync() >= 2);
+        Assert.Equal(0, await SweepAsync());
+        await DrainAsync();
+
+        var bodies = FakeWebhookReceiver.Instance.For(path).Select(r => JsonNode.Parse(r.Body)!).ToList();
+        var expiring = Assert.Single(bodies, b => b["type"]!.GetValue<string>() == "evidence.expiring");
+        Assert.True(expiring["data"]!["expiring"]!.GetValue<int>() >= 1);
+        Assert.Equal(expiring["data"]!["expiring"]!.GetValue<int>(), expiring["data"]!["new"]!.GetValue<int>());
+        Assert.Equal(1, expiring["data"]!["campaigns"]!.GetValue<int>());
+        var missed = Assert.Single(bodies, b => b["data"]?["code"]?.GetValue<string>() == "cra_deadline_missed");
+        Assert.Equal(("alert.raised", "early_warning", "critical"), (missed["type"]!.GetValue<string>(), missed["data"]!["stage"]!.GetValue<string>(),
+            missed["data"]!["severity"]!.GetValue<string>()));
+        Assert.Equal($"https://aftory.example.test/cra/{craCase}", missed["link"]!.GetValue<string>());
+        var all = string.Join('\n', bodies.Select(b => b.ToJsonString()));
+        Assert.DoesNotContain("lab-cust", all, StringComparison.Ordinal);
+        Assert.DoesNotContain(Ghsa, all, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task Purge_removes_one_organisation_its_history_and_documents_and_nothing_else()
     {

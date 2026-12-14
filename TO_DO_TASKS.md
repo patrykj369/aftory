@@ -50,7 +50,6 @@ Bez stałych cykli wydań: funkcje powstają po kolei, każda jako osobne zadani
 
 | ID | P | Zadanie | Zależności | AC / wymagania |
 |---|---|---|---|---|
-| PSCP-085 | P1 | zegar zgłoszeń CRA dla aktywnie wykorzystywanych podatności (24 h, 72 h, 14 dni) | 057, 083 | Ślad: kiedy producent się dowiedział, co i kiedy zrobił; bez wysyłki do ENISA i bez deklaracji zgodności |
 | PSCP-086 | P1 | powiadomienia webhook (alarmy, wygasające dowody, nowe raporty) | 051 | Opcjonalne, włącza administrator; z serwera klienta, bez usługi dostawcy; podpis HMAC, ponowienia, bez danych wrażliwych w treści; FR-029 bez zmian (brak obowiązkowej wysyłki) |
 | PSCP-087 | P1 | Tokeny API użytkowników (tylko odczyt na start) | 005, 050 | Zakres, wygasanie, odwołanie, audyt każdego użycia; trasa w macierzy docs/47 |
 | PSCP-088 | P1 | Raporty skanerów: Trivy, Grype, OSV-Scanner, SARIF | 014 | Adaptery na format ustaleń z docs/23, fixtures z prawdziwych narzędzi; wchodzi, gdy używa go firma pilotażowa |

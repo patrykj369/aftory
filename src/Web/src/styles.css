@@ -1876,3 +1876,26 @@ tr[aria-selected='true'] {
 .vex-result {
   margin-top: 12px;
 }
+
+/* Webhooks (PSCP-086): one block per endpoint, separated like list rows. */
+.hook {
+  display: grid;
+  gap: 8px;
+  padding-block: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.hook:first-of-type {
+  border-top: 0;
+}
+
+.hook__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.hook__head h3 {
+  margin: 0;
+}

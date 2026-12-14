@@ -168,11 +168,16 @@ public sealed class PostgresApiFactory : WebApplicationFactory<Program>, IAsyncL
         {
             builder.UseSetting("DependencyTrack:AllowedBaseUrls:1", live);
         }
+        // Webhooks go only to the recording receiver (FakeWebhookReceiver); three attempts keep the failure path short.
+        builder.UseSetting("Webhooks:AllowedHosts", $"{FakeWebhookReceiver.Host}, *.slack.receiver.test");
+        builder.UseSetting("Webhooks:PublicUrl", "https://aftory.example.test/");
+        builder.UseSetting("Webhooks:MaxAttempts", "3");
         builder.ConfigureLogging(logging => logging.AddProvider(Logs).AddFilter<LogCapture>(null, LogLevel.Trace));
         builder.ConfigureServices(services =>
         {
             services.AddSingleton<IStartupFilter, TestSignInStartupFilter>();
             services.AddSingleton(new DependencyTrackTransport(FakeDependencyTrack.Instance));
+            services.AddSingleton(new Aftory.Infrastructure.Notifications.WebhookTransport(FakeWebhookReceiver.Instance));
             services.AddScoped<IJobHandler, TestHandlers.Succeed>();
             services.AddScoped<IJobHandler, TestHandlers.Fail>();
             services.AddScoped<IJobHandler, TestHandlers.Flaky>();

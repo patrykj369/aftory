@@ -35,7 +35,10 @@ public sealed class Overview(AftoryDbContext db, CampaignClosure closure, Integr
 
     public static readonly TimeSpan ExpiryHorizon = TimeSpan.FromDays(7);
 
-    public async Task<OverviewResult> GetAsync(CancellationToken ct)
+    public Task<OverviewResult> GetAsync(CancellationToken ct) => GetAsync(20, ct);
+
+    /// <summary>The overview with up to <paramref name="expiringLimit"/> expiring results (the notification sweep wants all of them).</summary>
+    public async Task<OverviewResult> GetAsync(int expiringLimit, CancellationToken ct)
     {
         var now = clock.UtcNow;
         var all = await db.Campaigns.AsNoTracking().OrderByDescending(c => c.UpdatedAt).ThenByDescending(c => c.Id)
@@ -91,7 +94,7 @@ public sealed class Overview(AftoryDbContext db, CampaignClosure closure, Integr
             .GroupBy(j => j.State).Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(g => g.Key, g => g.Count, ct);
 
         return new OverviewResult(ordered, candidates.Count > MaxCampaigns, all.Count(c => CampaignClosure.IsClosed(c.Status)), totals,
-            [.. expiring.OrderBy(e => e.ValidUntil).Take(20)],
+            [.. expiring.OrderBy(e => e.ValidUntil).Take(expiringLimit)],
             [.. sources.Select(h => new SourceAttention(h.SourceId, h.Name, h.Status,
                 h.State == SourceHealthStates.AwaitingFirstContact ? "never_seen" : h.State, h.LastContactAt))],
             jobs.GetValueOrDefault(JobState.Failed), jobs.GetValueOrDefault(JobState.DeadLettered), now);

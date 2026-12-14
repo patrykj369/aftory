@@ -73,7 +73,8 @@ public enum PackFormat
 /// customer's installations, lists unknown and partial results as such, and never says that anything is secure in
 /// general. Creating and taking out a pack are audited; renderings are made from the stored bytes only.
 /// </summary>
-public sealed class EvidencePacks(AftoryDbContext db, CampaignClosure closure, CampaignReports reports, AuditLog audit, IClock clock)
+public sealed class EvidencePacks(AftoryDbContext db, CampaignClosure closure, CampaignReports reports, Notifications.WebhookNotifier notifier, AuditLog audit,
+    IClock clock)
 {
     public const int SchemaVersion = 1;
 
@@ -171,6 +172,9 @@ public sealed class EvidencePacks(AftoryDbContext db, CampaignClosure closure, C
         db.CustomerEvidencePacks.Add(pack);
         audit.Add("customer.evidence_pack_created", Tenant, objectType: "customer_evidence_pack", objectId: id.ToString(),
             details: new { customerId, sha256 = pack.ContentSha256, campaigns = pack.Campaigns, installations = pack.Installations });
+        await notifier.QueueAsync(Domain.Notifications.WebhookTopic.Reports, new Domain.Notifications.WebhookEvent("report.created", now,
+            new Dictionary<string, object?> { ["kind"] = "evidence_pack", ["reportId"] = id, ["customerId"] = customerId, ["trigger"] = "manual" },
+            $"/customers/{customerId}"), ct);
         await db.SaveChangesAsync(ct);
         return pack;
     }

@@ -83,6 +83,13 @@ public static class DependencyInjection
         services.AddScoped<Findings.ExploitDataService>();
         services.AddScoped<Findings.VexService>();
         services.AddScoped<Cra.CraCases>();
+        services.AddSingleton(configuration.GetSection("Webhooks").Get<Notifications.WebhookOptions>() ?? new Notifications.WebhookOptions());
+        services.AddSingleton<Notifications.WebhookTransport>();
+        services.AddScoped<Notifications.WebhookNotifier>();
+        services.AddScoped<Notifications.WebhookService>();
+        services.AddScoped<IJobHandler, Notifications.WebhookDeliveryHandler>();
+        services.AddScoped<Notifications.WebhookSignalEvaluator>();
+        services.AddSingleton<Notifications.WebhookSweep>();
         services.AddSingleton<Findings.FindingReportValidator>();
         services.AddScoped<IJobHandler, Findings.FindingImportHandler>();
         services.AddScoped<Findings.ReleaseAssessments>();

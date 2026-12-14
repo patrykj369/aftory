@@ -1,9 +1,9 @@
 <!-- SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 -->
 # 54. Zegar zgłoszeń CRA dla aktywnie wykorzystywanych podatności (PSCP-085)
 
-[← Pakiet dowodów](53_EVIDENCE_PACK.md) · [KEV i EPSS](51_EXPLOIT_DATA.md) · [Decyzje](16_DECISION_RECORD.md) · [Model zagrożeń](47_THREAT_MODEL.md)
+[← Pakiet dowodów](53_EVIDENCE_PACK.md) · [KEV i EPSS](51_EXPLOIT_DATA.md) · [Decyzje](16_DECISION_RECORD.md) · [Model zagrożeń](47_THREAT_MODEL.md) · [Powiadomienia webhook →](55_WEBHOOKS.md)
 
-Status: zaimplementowane w PSCP-085, do akceptacji w PR.
+Status: zaimplementowane w PSCP-085 (PR #57).
 
 - **AC PSCP-085:** ślad, kiedy producent się dowiedział (§2) i co i kiedy zrobił (§3), z terminami 24 h, 72 h i 14 dni (§1); bez wysyłki do ENISA i bez deklaracji zgodności (§5).
 
@@ -46,7 +46,7 @@ W aplikacji: Zgłoszenia CRA (lista otwartych spraw od najbliższego terminu, po
 
 ## 5. Czego nie ma
 
-- Wysyłki do ENISA, CSIRT ani nikogo innego, także przypomnień poza aplikacją (powiadomienia to PSCP-086).
+- Wysyłki do ENISA, CSIRT ani nikogo innego, także przypomnień poza aplikacją; webhook organizacji (PSCP-086, [docs/55](55_WEBHOOKS.md)) może przypomnieć o bliskim i minionym terminie, ale niczego nie zgłasza.
 - Treści zgłoszeń i formularzy platformy; Aftory trzyma czasy i numery referencyjne.
 - Poważnych incydentów (art. 14 ust. 3), które mają inny raport końcowy (miesiąc).
 - Oceny, czy produkt podlega CRA, i deklaracji zgodności; to PSCP-057 i przegląd prawny.

@@ -96,6 +96,9 @@ public sealed class AftoryDbContext(DbContextOptions<AftoryDbContext> options, I
     public DbSet<Domain.Planning.CampaignPlan> CampaignPlans => Set<Domain.Planning.CampaignPlan>();
     public DbSet<Domain.Cra.CraCase> CraCases => Set<Domain.Cra.CraCase>();
     public DbSet<Domain.Cra.CraStep> CraSteps => Set<Domain.Cra.CraStep>();
+    public DbSet<Domain.Notifications.WebhookEndpoint> WebhookEndpoints => Set<Domain.Notifications.WebhookEndpoint>();
+    public DbSet<Domain.Notifications.WebhookDelivery> WebhookDeliveries => Set<Domain.Notifications.WebhookDelivery>();
+    public DbSet<Domain.Notifications.WebhookSignal> WebhookSignals => Set<Domain.Notifications.WebhookSignal>();
 
     /// <summary>
     /// ASP.NET Core data-protection keys (they encrypt session cookies). Kept in the database so

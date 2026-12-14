@@ -133,6 +133,7 @@ app.MapReportEndpoints();
 app.MapEvidencePackEndpoints();
 app.MapCraEndpoints();
 app.MapDependencyTrackEndpoints();
+app.MapWebhookEndpoints();
 app.MapPipelineEndpoints();
 
 await app.RunAsync();
