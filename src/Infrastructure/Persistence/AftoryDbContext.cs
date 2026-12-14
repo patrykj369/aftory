@@ -31,6 +31,7 @@ public sealed class AftoryDbContext(DbContextOptions<AftoryDbContext> options, I
     public DbSet<User> Users => Set<User>();
     public DbSet<Membership> Memberships => Set<Membership>();
     public DbSet<Invitation> Invitations => Set<Invitation>();
+    public DbSet<ApiToken> ApiTokens => Set<ApiToken>();
     public DbSet<IdpRoleMapping> IdpRoleMappings => Set<IdpRoleMapping>();
 
     public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();

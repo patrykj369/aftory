@@ -1,9 +1,9 @@
 <!-- SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 -->
 # 55. Powiadomienia webhook (PSCP-086)
 
-[← Zegar zgłoszeń CRA](54_CRA_REPORTING_CLOCK.md) · [Decyzje](16_DECISION_RECORD.md) · [Model zagrożeń](47_THREAT_MODEL.md) · [Runbook](48_OPERATIONS_RUNBOOK.md)
+[← Zegar zgłoszeń CRA](54_CRA_REPORTING_CLOCK.md) · [Decyzje](16_DECISION_RECORD.md) · [Model zagrożeń](47_THREAT_MODEL.md) · [Runbook](48_OPERATIONS_RUNBOOK.md) · [Tokeny API →](56_API_TOKENS.md)
 
-Status: zaimplementowane w PSCP-086, do akceptacji w PR.
+Status: zaimplementowane w PSCP-086 (PR #58).
 
 - **AC PSCP-086:** powiadomienia o alarmach, wygasających dowodach i nowych raportach (§2); opcjonalne, włącza administrator (§1); z serwera klienta, bez usługi dostawcy (§4); podpis HMAC (§3), ponowienia (§3); bez danych wrażliwych w treści (§2); FR-029 bez zmian.
 - **FR-029:** raporty nadal leżą w platformie i nic nie jest wysyłane obowiązkowo. Webhook mówi tylko, że raport jest gotowy, i prowadzi do niego; treści raportu nie wysyła.

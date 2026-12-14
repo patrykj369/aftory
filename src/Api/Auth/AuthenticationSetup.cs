@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
 using System.Security.Claims;
+using Aftory.Domain.Identity;
 using Aftory.Infrastructure.Identity;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -37,6 +38,12 @@ internal sealed class OidcSettings
 internal static class AuthenticationSetup
 {
     public const string CookieScheme = "aftory";
+
+    /// <summary>Personal API tokens (PSCP-087): <c>Authorization: Bearer aft_pat_…</c>.</summary>
+    public const string ApiTokenScheme = "aftory-token";
+
+    /// <summary>Picks the token scheme for a personal token and the session cookie otherwise.</summary>
+    private const string SelectorScheme = "aftory-select";
     public const string SessionCookieName = "__Host-aftory";
     public const string CsrfItem = "aftory.csrf";
     public const string CsrfHeaderName = "X-CSRF-TOKEN";
@@ -54,9 +61,22 @@ internal static class AuthenticationSetup
 
         var auth = services.AddAuthentication(options =>
         {
-            options.DefaultScheme = CookieScheme;
-            options.DefaultChallengeScheme = CookieScheme;
+            options.DefaultScheme = SelectorScheme;
+            options.DefaultChallengeScheme = SelectorScheme;
+            options.DefaultSignInScheme = CookieScheme;
+            options.DefaultSignOutScheme = CookieScheme;
         });
+
+        // Only a bearer value that is meant to be a personal token goes to the token scheme. Any other bearer (a source
+        // credential) stays with the cookie scheme and so authenticates no one on a user route.
+        auth.AddPolicyScheme(SelectorScheme, null, options => options.ForwardDefaultSelector = ctx =>
+        {
+            var header = ctx.Request.Headers.Authorization.ToString();
+            return header.StartsWith("Bearer ", StringComparison.Ordinal) && ApiTokenRules.IsPersonalToken(header["Bearer ".Length..].Trim())
+                ? ApiTokenScheme
+                : CookieScheme;
+        });
+        auth.AddScheme<AuthenticationSchemeOptions, ApiTokenAuthenticationHandler>(ApiTokenScheme, null);
 
         auth.AddCookie(CookieScheme, options =>
         {

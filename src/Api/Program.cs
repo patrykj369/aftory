@@ -85,6 +85,7 @@ app.UseStatusCodePages();
 app.UseAuthentication();
 app.UseMiddleware<AuditContextMiddleware>();
 app.UseMiddleware<CsrfMiddleware>();
+app.UseMiddleware<ApiTokenGuardMiddleware>();
 app.UseAuthorization();
 
 // Liveness never touches dependencies; readiness requires the database.
@@ -134,6 +135,7 @@ app.MapEvidencePackEndpoints();
 app.MapCraEndpoints();
 app.MapDependencyTrackEndpoints();
 app.MapWebhookEndpoints();
+app.MapApiTokenEndpoints();
 app.MapPipelineEndpoints();
 
 await app.RunAsync();

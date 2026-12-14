@@ -305,6 +305,7 @@ public sealed partial class IdentityService(AftoryDbContext db, TenantScope scop
         membership.Source = MembershipSource.Invitation;
         audit.Add("membership.revoked", tenantId, objectType: "membership", objectId: userId.ToString(),
             details: new { roles = Roles.Names(membership.Roles), wasMapped });
+        await ApiTokenService.RevokeForMembershipAsync(db, audit, tenantId, userId, clock.UtcNow, ct);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         LogRevoked(logger, tenantId, userId, actor);

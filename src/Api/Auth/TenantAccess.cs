@@ -49,6 +49,13 @@ internal static class TenantAccess
         var identity = http.RequestServices.GetRequiredService<IdentityService>();
         var memberships = await identity.ActiveMembershipsAsync(userId, http.RequestAborted);
 
+        // A personal API token (PSCP-087) belongs to one organisation: it sees only that membership, whatever the header says.
+        var token = http.User.ApiToken();
+        if (token is not null)
+        {
+            memberships = [.. memberships.Where(m => m.TenantId == token.TenantId)];
+        }
+
         MembershipView? selected;
         var header = http.Request.Headers[TenantHeader];
         if (header.Count > 0)
@@ -88,6 +95,12 @@ internal static class TenantAccess
         }
 
         http.RequestServices.GetRequiredService<MemberContext>().Set(selected.TenantId, userId, selected.Roles);
+        if (token is not null)
+        {
+            await http.RequestServices.GetRequiredService<ApiTokenService>().RecordUseAsync(token, http.Request.Method,
+                ApiTokenGuardMiddleware.RouteOf(http), http.RequestAborted);
+        }
+
         return null;
     }
 
