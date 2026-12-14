@@ -14,12 +14,13 @@ Status: przegląd wykonany w PSCP-050 na kodzie z `main` po PSCP-044, do akcepta
 |---|---|
 | Dane o podatnościach, SBOM, ustalenia i ekspozycja klientów | Ujawnienie mówi atakującemu, który klient ma niezałatany komponent. |
 | Dowody runtime i historia (obserwacje, oceny, audyt, raporty) | Podmiana historii daje fałszywe „naprawione” albo zaciera, kto o czym wiedział. |
-| Poświadczenia źródeł, klucz Dependency-Track, zaproszenia, sesje | Pozwalają podszyć się pod integrację albo użytkownika. |
+| Poświadczenia źródeł, osobiste tokeny API, klucz Dependency-Track, zaproszenia, sesje | Pozwalają podszyć się pod integrację albo użytkownika. |
 | Granica organizacji (tenant) | Jedna instancja obsługuje wiele organizacji. Wyciek między nimi to najpoważniejsza klasa błędu. |
 
 ## 2. Granice zaufania
 
 1. **Przeglądarka → API.** Cookie `__Host-aftory` (BFF), CSRF dla każdej metody zmieniającej stan, rola sprawdzana na serwerze przy każdej ścieżce. UI tylko ukrywa przyciski, nie decyduje (docs/17).
+1a. **Skrypt z osobistym tokenem API → API** (PSCP-087). `Authorization: Bearer aft_pat_…`, przechowywany jako hash, zawsze z datą wygaśnięcia (do 365 dni). Tylko odczyt: tylko ścieżki GET organizacji (kolumna „Token API” w §7), nigdy zarządzanie tokenami ani ścieżki sesji. Działa z bieżącymi rolami właściciela w jednej organizacji; odwołanie członkostwa odwołuje jego tokeny na stałe. Każde użycie i każda odmowa w audycie (docs/56).
 2. **Źródło (CI/CD, Collector SDK, emitter) → API.** Token Bearer per źródło, przechowywany jako hash, z zakresem instalacji lub węzłów i listą dozwolonych rodzajów zdarzeń. `tenant_id`, `source_id`, `verified` i czasy z treści nie są brane na wiarę (docs/25, docs/26).
 3. **API i worker → Dependency-Track i webhooki.** Jedyne połączenia wychodzące. Dependency-Track: adres z listy dozwolonych, bez przekierowań, klucz zaszyfrowany i nigdy nie zwracany (docs/37). Webhooki (PSCP-086): tylko z workera, host i port z listy operatora (`AFTORY_WEBHOOK_HOSTS`, domyślnie pusta), https, bez przekierowań, adres i klucz podpisu zaszyfrowane, treść bez nazw i identyfikatorów podatności (docs/55).
 4. **Aplikacja → PostgreSQL i storage dokumentów.** Filtr tenanta w aplikacji (fail closed), klucze z `tenant_id`, wyzwalacze odrzucające zmianę historii, pliki adresowane SHA-256 w katalogu organizacji (docs/18). Od PSCP-059 druga bariera w bazie: RLS na każdej tabeli z `tenant_id`, API i worker na rolach `aftory_api` / `aftory_worker`, które nie omijają polityk, klucze data protection zaszyfrowane sekretem spoza bazy (docs/17 §2a).
@@ -30,6 +31,7 @@ Status: przegląd wykonany w PSCP-050 na kodzie z `main` po PSCP-044, do akcepta
 | Zagrożenie | Kontrola w kodzie | Test |
 |---|---|---|
 | **S:** podszycie pod użytkownika lub przejęcie sesji | OIDC, cookie HttpOnly/Secure/SameSite, CSRF synchronizer token, limit sesji 12 h | `SessionSecurityTests`, `RouteSecurityTests` (każda ścieżka zapisu bez CSRF = 403) |
+| **S/E:** osobisty token API użyty do zapisu, w innej organizacji, po odwołaniu lub wygaśnięciu | Osobny schemat uwierzytelnienia tylko dla `aft_pat_`, strażnik przed endpointem (tylko GET organizacji), organizacja z tokenu, role z członkostwa przy każdym żądaniu, odwołanie razem z członkostwem, audyt każdego użycia | `ApiTokenTests`, `RouteSecurityTests` (token na każdej ścieżce: zapis i sesja = 403, źródła = 401), `ApiTokenRulesTests` |
 | **S:** podszycie pod źródło, token cofnięty lub spoza zakresu | Token per źródło (hash), zakres, aktywacja, cofnięcie, audyt odmów | `SourceTests`, `IngestTests`, `RouteSecurityTests` (token źródła na ścieżkach ludzi = 401 i odwrotnie) |
 | **T:** podmiana dowodów, ocen, audytu | Append-only w aplikacji i wyzwalacze w bazie na 37 tabelach, także na bezpośredni SQL | `AuditTests`, `AppendOnlyInventoryTests` (§8, TRUNCATE na każdej tabeli) |
 | **R:** zaprzeczenie działaniu | Audyt z aktorem, organizacją, obiektem i correlation ID, w tym odmowy CSRF i ingestu | `AuditTests`, `IngestTests` |
@@ -44,10 +46,10 @@ Status: przegląd wykonany w PSCP-050 na kodzie z `main` po PSCP-044, do akcepta
 
 | Test | Co sprawdza | Plik |
 |---|---|---|
-| T-SEC-01 | Wszystkie 152 ścieżki: organizacja B ma rekord każdego rodzaju, administrator A wywołuje każdą ścieżkę z parametrem identyfikatorami B. Żadna nie odpowiada 2xx, żadna nie zwraca identyfikatora ani nazwy B, liczba wierszy B w każdej tabeli z `tenant_id` się nie zmienia | `tests/IntegrationTests/CrossTenantSweepTests.cs`, `TenantIsolationTests.cs`, `IdempotencyAndStorageTests.cs` |
-| T-SEC-02 | Token spoza zakresu, cofnięty, nieaktywnego źródła; podmieniona tożsamość węzła; sesja na ścieżkach źródeł | `SourceTests.cs`, `IngestTests.cs`, `RouteSecurityTests.cs` |
+| T-SEC-01 | Wszystkie ścieżki: organizacja B ma rekord każdego rodzaju, administrator A wywołuje każdą ścieżkę z parametrem identyfikatorami B. Żadna nie odpowiada 2xx, żadna nie zwraca identyfikatora ani nazwy B, liczba wierszy B w każdej tabeli z `tenant_id` się nie zmienia | `tests/IntegrationTests/CrossTenantSweepTests.cs`, `TenantIsolationTests.cs`, `IdempotencyAndStorageTests.cs` |
+| T-SEC-02 | Token spoza zakresu, cofnięty, nieaktywnego źródła; podmieniona tożsamość węzła; sesja na ścieżkach źródeł; osobisty token API: zapis, inna organizacja, odwołany, wygasły, na każdej ścieżce | `SourceTests.cs`, `IngestTests.cs`, `RouteSecurityTests.cs`, `ApiTokenTests.cs` |
 | T-SEC-03 | Inwentarz wyzwalaczy z bazy = §8; TRUNCATE odrzucony na każdej chronionej tabeli; UPDATE/DELETE odrzucone dla audytu i dowodów | `AppendOnlyInventoryTests.cs`, `AuditTests.cs`, testy modułów |
-| T-SEC-04 | Przejście przez cały produkt z zapisem logów na poziomie Trace: klucz DT, token źródła, token zaproszenia, token CSRF, klucz podpisu i ścieżka adresu webhooka nie występują w żadnym wpisie (z wyjątkami i scope’ami) ani w żadnym wierszu żadnej tabeli. Kontrola pozytywna: znacznik zapisany jawnie jest znajdowany | `CrossTenantSweepTests.cs`, `LogCapture.cs` |
+| T-SEC-04 | Przejście przez cały produkt z zapisem logów na poziomie Trace: klucz DT, token źródła, token zaproszenia, token CSRF, osobisty token API, klucz podpisu i ścieżka adresu webhooka nie występują w żadnym wpisie (z wyjątkami i scope’ami) ani w żadnym wierszu żadnej tabeli. Kontrola pozytywna: znacznik zapisany jawnie jest znajdowany | `CrossTenantSweepTests.cs`, `LogCapture.cs` |
 | T-SEC-05 | Każda ścieżka zapisu: zepsuty JSON, zagnieżdżenie 5000, złe typy, formularz zamiast JSON, bajty NUL. Żadna odpowiedź 5xx. HTML w nazwach wraca jako tekst JSON z `nosniff`. CSV z formułami i HTML raportów: testy modułów | `MaliciousInputTests.cs`, `CampaignTests.cs`, `FleetTests.cs`, `InstallationImportTests.cs` |
 | T-SEC-06 | Adres spoza listy i przekierowanie w konektorze; host, port, schemat i dane logowania spoza zasad w webhooku | `DependencyTrackTests.cs`, `WebhookTests.cs`, `tests/UnitTests/WebhookRulesTests.cs` |
 | T-SEC-07 | Atrybuty cookie, brak lub cudzy token CSRF, nieaktywne członkostwo, anonim na każdej ścieżce = 401 | `SessionSecurityTests.cs`, `RouteSecurityTests.cs` |
@@ -77,192 +79,195 @@ Krytycznych luk nie znaleziono: brak dostępu między organizacjami, brak ście�
 
 ## 7. Macierz dostępu do ścieżek API
 
-Generowana z `EndpointDataSource` działającej aplikacji. „all roles” = każdy aktywny członek organizacji. „sesja, bez tenanta” = zalogowany użytkownik przed wyborem organizacji. „poświadczenie źródła” = token Bearer źródła.
+Generowana z `EndpointDataSource` działającej aplikacji. „all roles” = każdy aktywny członek organizacji. „sesja, bez tenanta” = zalogowany użytkownik przed wyborem organizacji. „poświadczenie źródła” = token Bearer źródła. „Token API: odczyt” = ścieżka, którą może wywołać osobisty token API (PSCP-087), nadal tylko z rolami właściciela z kolumny „Dostęp”.
 
 <!-- route-matrix:begin -->
-| Metoda | Ścieżka | Dostęp |
-|---|---|---|
-| GET | `/api/v1/actions` | all roles |
-| POST | `/api/v1/actions` | administrator, security-manager, operator |
-| GET | `/api/v1/actions/{actionId:guid}` | all roles |
-| PATCH | `/api/v1/actions/{actionId:guid}` | administrator, security-manager, operator |
-| GET | `/api/v1/actions/{actionId:guid}/revisions` | all roles |
-| POST | `/api/v1/assessments/{assessmentId:guid}/approve` | security-manager |
-| GET | `/api/v1/auth/csrf` | sesja, bez tenanta |
-| GET | `/api/v1/auth/login` | anonimowo |
-| POST | `/api/v1/auth/logout` | anonimowo |
-| POST | `/api/v1/campaign-exceptions/{exceptionId:guid}/revoke` | administrator, security-manager |
-| GET | `/api/v1/campaign-reports/{reportId:guid}` | all roles |
-| GET | `/api/v1/campaign-reports/{reportId:guid}/export` | all roles |
-| PATCH | `/api/v1/campaign-tasks/{taskId:guid}` | administrator, security-manager, operator |
-| GET | `/api/v1/campaigns` | all roles |
-| POST | `/api/v1/campaigns` | administrator, security-manager, operator |
-| GET | `/api/v1/campaigns/{campaignId:guid}` | all roles |
-| PATCH | `/api/v1/campaigns/{campaignId:guid}` | administrator, security-manager, operator |
-| POST | `/api/v1/campaigns/{campaignId:guid}/close` | administrator, security-manager |
-| GET | `/api/v1/campaigns/{campaignId:guid}/communications` | all roles |
-| POST | `/api/v1/campaigns/{campaignId:guid}/communications` | administrator, security-manager, operator |
-| GET | `/api/v1/campaigns/{campaignId:guid}/coverage` | all roles |
-| POST | `/api/v1/campaigns/{campaignId:guid}/exceptions` | administrator, security-manager |
-| GET | `/api/v1/campaigns/{campaignId:guid}/plans` | all roles |
-| POST | `/api/v1/campaigns/{campaignId:guid}/plans` | administrator, security-manager, operator |
-| POST | `/api/v1/campaigns/{campaignId:guid}/reopen` | administrator, security-manager, operator |
-| GET | `/api/v1/campaigns/{campaignId:guid}/reports` | all roles |
-| POST | `/api/v1/campaigns/{campaignId:guid}/reports` | administrator, security-manager, operator |
-| GET | `/api/v1/campaigns/{campaignId:guid}/scope-history` | all roles |
-| POST | `/api/v1/campaigns/{campaignId:guid}/scope/exclude` | administrator, security-manager, operator |
-| POST | `/api/v1/campaigns/{campaignId:guid}/scope/include` | administrator, security-manager, operator |
-| GET | `/api/v1/campaigns/{campaignId:guid}/status-history` | all roles |
-| POST | `/api/v1/campaigns/{campaignId:guid}/tasks` | administrator, security-manager, operator |
-| GET | `/api/v1/cra-candidates` | all roles |
-| GET | `/api/v1/cra-cases` | all roles |
-| POST | `/api/v1/cra-cases` | administrator, security-manager |
-| GET | `/api/v1/cra-cases/{caseId:guid}` | all roles |
-| POST | `/api/v1/cra-cases/{caseId:guid}/steps` | administrator, security-manager |
-| GET | `/api/v1/customers` | all roles |
-| POST | `/api/v1/customers` | administrator, security-manager, operator |
-| GET | `/api/v1/customers/{customerId:guid}` | all roles |
-| PATCH | `/api/v1/customers/{customerId:guid}` | administrator, security-manager, operator |
-| POST | `/api/v1/customers/{customerId:guid}/archive` | administrator, security-manager, operator |
-| GET | `/api/v1/customers/{customerId:guid}/evidence-packs` | all roles |
-| POST | `/api/v1/customers/{customerId:guid}/evidence-packs` | administrator, security-manager, operator |
-| GET | `/api/v1/customers/{customerId:guid}/history` | all roles |
-| POST | `/api/v1/customers/{customerId:guid}/reactivate` | administrator, security-manager, operator |
-| POST | `/api/v1/dependency-track-mappings/{mappingId:guid}/approve` | administrator, security-manager |
-| POST | `/api/v1/dependency-track-mappings/{mappingId:guid}/retire` | administrator, security-manager |
-| POST | `/api/v1/dependency-track-mappings/{mappingId:guid}/sync` | administrator, security-manager, operator |
-| GET | `/api/v1/dependency-track-mappings/{mappingId:guid}/syncs` | administrator, security-manager, operator |
-| GET | `/api/v1/evaluations/{evaluationId:guid}` | all roles |
-| GET | `/api/v1/evidence-packs/{packId:guid}` | all roles |
-| GET | `/api/v1/evidence-packs/{packId:guid}/export` | all roles |
-| GET | `/api/v1/evidence-policy` | administrator, security-manager |
-| PUT | `/api/v1/evidence-policy` | administrator |
-| GET | `/api/v1/evidence/{evidenceId:guid}` | all roles |
-| GET | `/api/v1/exploit-data` | all roles |
-| POST | `/api/v1/exploit-data/epss` | administrator |
-| GET | `/api/v1/exploit-data/imports/{importId:guid}/document` | all roles |
-| POST | `/api/v1/exploit-data/kev` | administrator |
-| GET | `/api/v1/exposures` | all roles |
-| GET | `/api/v1/exposures/export` | all roles |
-| GET | `/api/v1/finding-imports/{importId:guid}` | all roles |
-| GET | `/api/v1/finding-imports/{importId:guid}/document` | all roles |
-| GET | `/api/v1/fleet` | all roles |
-| GET | `/api/v1/fleet-report-schedules` | all roles |
-| POST | `/api/v1/fleet-report-schedules` | administrator, security-manager, operator |
-| PUT | `/api/v1/fleet-report-schedules/{scheduleId:guid}` | administrator, security-manager, operator |
-| GET | `/api/v1/fleet-reports` | all roles |
-| POST | `/api/v1/fleet-reports` | administrator, security-manager, operator |
-| GET | `/api/v1/fleet-reports/{reportId:guid}` | all roles |
-| GET | `/api/v1/fleet-reports/{reportId:guid}/export` | all roles |
-| GET | `/api/v1/gaps` | all roles |
-| POST | `/api/v1/ingest/events` | poświadczenie źródła (Bearer) |
-| POST | `/api/v1/ingest/events/dry-run` | poświadczenie źródła (Bearer) |
-| GET | `/api/v1/installation-imports` | all roles |
-| POST | `/api/v1/installation-imports` | administrator, security-manager, operator |
-| GET | `/api/v1/installation-imports/templates/{file}` | all roles |
-| GET | `/api/v1/installation-imports/{importId:guid}` | all roles |
-| POST | `/api/v1/installation-imports/{importId:guid}/commit` | administrator, security-manager, operator |
-| GET | `/api/v1/installations` | all roles |
-| POST | `/api/v1/installations` | administrator, security-manager, operator |
-| GET | `/api/v1/installations/{installationId:guid}` | all roles |
-| PATCH | `/api/v1/installations/{installationId:guid}` | administrator, security-manager, operator |
-| POST | `/api/v1/installations/{installationId:guid}/decommission` | administrator, security-manager, operator |
-| GET | `/api/v1/installations/{installationId:guid}/exposure` | all roles |
-| GET | `/api/v1/installations/{installationId:guid}/fleet` | all roles |
-| GET | `/api/v1/installations/{installationId:guid}/history` | all roles |
-| GET | `/api/v1/installations/{installationId:guid}/lifecycle` | all roles |
-| GET | `/api/v1/installations/{installationId:guid}/node-evidence` | all roles |
-| GET | `/api/v1/installations/{installationId:guid}/nodes` | all roles |
-| POST | `/api/v1/installations/{installationId:guid}/nodes` | administrator, security-manager, operator |
-| POST | `/api/v1/installations/{installationId:guid}/reinstate` | administrator, security-manager, operator |
-| GET | `/api/v1/installations/{installationId:guid}/topology-observations` | all roles |
-| POST | `/api/v1/installations/{installationId:guid}/topology-observations` | administrator, security-manager, operator |
-| POST | `/api/v1/integration/products/{productExternalId}/releases` | poświadczenie źródła (Bearer) |
-| POST | `/api/v1/integration/products/{productExternalId}/releases/{releaseExternalId}/sbom-imports` | poświadczenie źródła (Bearer) |
-| GET | `/api/v1/integration/source` | poświadczenie źródła (Bearer) |
-| GET | `/api/v1/integrations/dependency-track` | administrator, security-manager, operator |
-| PATCH | `/api/v1/integrations/dependency-track` | administrator |
-| PUT | `/api/v1/integrations/dependency-track` | administrator |
-| GET | `/api/v1/integrations/dependency-track/mappings` | administrator, security-manager, operator |
-| POST | `/api/v1/integrations/dependency-track/mappings` | administrator, security-manager, operator |
-| GET | `/api/v1/integrations/dependency-track/projects` | administrator, security-manager, operator |
-| GET | `/api/v1/integrations/status` | administrator, security-manager |
-| POST | `/api/v1/invitations/accept` | sesja, bez tenanta |
-| GET | `/api/v1/jobs/{jobId:guid}` | all roles |
-| POST | `/api/v1/jobs/{jobId:guid}/retry` | administrator, security-manager, operator |
-| GET | `/api/v1/me` | sesja, bez tenanta |
-| GET | `/api/v1/nodes/{nodeId:guid}` | all roles |
-| PATCH | `/api/v1/nodes/{nodeId:guid}` | administrator, security-manager, operator |
-| POST | `/api/v1/nodes/{nodeId:guid}/decommission` | administrator, security-manager, operator |
-| GET | `/api/v1/nodes/{nodeId:guid}/evidence-state` | all roles |
-| POST | `/api/v1/nodes/{nodeId:guid}/reinstate` | administrator, security-manager, operator |
-| POST | `/api/v1/observations/{observationId:guid}/recheck` | administrator |
-| GET | `/api/v1/overview` | all roles |
-| GET | `/api/v1/planning-constraints` | all roles |
-| POST | `/api/v1/planning-constraints` | administrator, security-manager, operator |
-| POST | `/api/v1/planning-constraints/{constraintId:guid}/remove` | administrator, security-manager, operator |
-| GET | `/api/v1/plans/{planId:guid}` | all roles |
-| POST | `/api/v1/plans/{planId:guid}/approve` | administrator, security-manager, operator |
-| GET | `/api/v1/products` | all roles |
-| POST | `/api/v1/products` | administrator, security-manager, operator |
-| GET | `/api/v1/products/{productId:guid}` | all roles |
-| PATCH | `/api/v1/products/{productId:guid}` | administrator, security-manager, operator |
-| POST | `/api/v1/products/{productId:guid}/archive` | administrator, security-manager, operator |
-| GET | `/api/v1/products/{productId:guid}/lifecycle` | all roles |
-| GET | `/api/v1/products/{productId:guid}/lifecycle-policy` | all roles |
-| PUT | `/api/v1/products/{productId:guid}/lifecycle-policy` | administrator, security-manager |
-| POST | `/api/v1/products/{productId:guid}/reactivate` | administrator, security-manager, operator |
-| GET | `/api/v1/products/{productId:guid}/releases` | all roles |
-| POST | `/api/v1/products/{productId:guid}/releases` | administrator, security-manager, operator |
-| GET | `/api/v1/releases/{releaseId:guid}` | all roles |
-| GET | `/api/v1/releases/{releaseId:guid}/assessments` | all roles |
-| GET | `/api/v1/releases/{releaseId:guid}/assessments/{vulnerabilityId}` | all roles |
-| PUT | `/api/v1/releases/{releaseId:guid}/assessments/{vulnerabilityId}` | administrator, security-manager, operator |
-| GET | `/api/v1/releases/{releaseId:guid}/finding-imports` | all roles |
-| POST | `/api/v1/releases/{releaseId:guid}/finding-imports` | administrator, security-manager, operator |
-| GET | `/api/v1/releases/{releaseId:guid}/findings` | all roles |
-| GET | `/api/v1/releases/{releaseId:guid}/sbom-imports` | all roles |
-| POST | `/api/v1/releases/{releaseId:guid}/sbom-imports` | administrator, security-manager, operator |
-| GET | `/api/v1/releases/{releaseId:guid}/sbom-revisions` | all roles |
-| GET | `/api/v1/releases/{releaseId:guid}/vex` | all roles |
-| POST | `/api/v1/releases/{releaseId:guid}/vex` | administrator, security-manager, operator |
-| GET | `/api/v1/releases/{releaseId:guid}/vex/imports` | all roles |
-| GET | `/api/v1/sbom-revisions/{revisionId:guid}/components` | all roles |
-| GET | `/api/v1/sbom-revisions/{revisionId:guid}/document` | all roles |
-| GET | `/api/v1/sources` | administrator, security-manager |
-| POST | `/api/v1/sources` | administrator |
-| GET | `/api/v1/sources/{sourceId:guid}` | administrator, security-manager |
-| PUT | `/api/v1/sources/{sourceId:guid}` | administrator |
-| POST | `/api/v1/sources/{sourceId:guid}/activate` | administrator |
-| POST | `/api/v1/sources/{sourceId:guid}/credentials` | administrator |
-| POST | `/api/v1/sources/{sourceId:guid}/credentials/{credentialId:guid}/revoke` | administrator |
-| GET | `/api/v1/sources/{sourceId:guid}/health` | administrator, security-manager |
-| POST | `/api/v1/sources/{sourceId:guid}/node-identities` | administrator |
-| DELETE | `/api/v1/sources/{sourceId:guid}/node-identities/{mappingId:guid}` | administrator |
-| GET | `/api/v1/sources/{sourceId:guid}/observations` | administrator, security-manager |
-| POST | `/api/v1/sources/{sourceId:guid}/revoke` | administrator |
-| PUT | `/api/v1/sources/{sourceId:guid}/scope` | administrator |
-| POST | `/api/v1/sources/{sourceId:guid}/suspend` | administrator |
-| GET | `/api/v1/system/info` | anonimowo |
-| GET | `/api/v1/system/release-notes` | sesja, bez tenanta |
-| POST | `/api/v1/system/release-notes/seen` | sesja, bez tenanta |
-| GET | `/api/v1/tenant/audit` | administrator, security-manager |
-| GET | `/api/v1/tenant/idp-role-mapping` | administrator, security-manager |
-| PUT | `/api/v1/tenant/idp-role-mapping` | administrator |
-| GET | `/api/v1/tenant/invitations` | administrator, security-manager |
-| POST | `/api/v1/tenant/invitations` | administrator |
-| GET | `/api/v1/tenant/members` | administrator, security-manager |
-| POST | `/api/v1/tenant/members/{userId:guid}/revoke` | administrator |
-| PUT | `/api/v1/tenant/members/{userId:guid}/roles` | administrator |
-| GET | `/api/v1/vex-imports/{importId:guid}/document` | all roles |
-| GET | `/api/v1/webhooks` | administrator |
-| POST | `/api/v1/webhooks` | administrator |
-| DELETE | `/api/v1/webhooks/{webhookId:guid}` | administrator |
-| PATCH | `/api/v1/webhooks/{webhookId:guid}` | administrator |
-| GET | `/api/v1/webhooks/{webhookId:guid}/deliveries` | administrator |
-| POST | `/api/v1/webhooks/{webhookId:guid}/deliveries/{deliveryId:guid}/retry` | administrator |
-| POST | `/api/v1/webhooks/{webhookId:guid}/secret` | administrator |
-| POST | `/api/v1/webhooks/{webhookId:guid}/test` | administrator |
+| Metoda | Ścieżka | Dostęp | Token API |
+|---|---|---|---|
+| GET | `/api/v1/actions` | all roles | odczyt |
+| POST | `/api/v1/actions` | administrator, security-manager, operator | — |
+| GET | `/api/v1/actions/{actionId:guid}` | all roles | odczyt |
+| PATCH | `/api/v1/actions/{actionId:guid}` | administrator, security-manager, operator | — |
+| GET | `/api/v1/actions/{actionId:guid}/revisions` | all roles | odczyt |
+| GET | `/api/v1/api-tokens` | all roles | — |
+| POST | `/api/v1/api-tokens` | all roles | — |
+| POST | `/api/v1/api-tokens/{tokenId:guid}/revoke` | all roles | — |
+| POST | `/api/v1/assessments/{assessmentId:guid}/approve` | security-manager | — |
+| GET | `/api/v1/auth/csrf` | sesja, bez tenanta | — |
+| GET | `/api/v1/auth/login` | anonimowo | — |
+| POST | `/api/v1/auth/logout` | anonimowo | — |
+| POST | `/api/v1/campaign-exceptions/{exceptionId:guid}/revoke` | administrator, security-manager | — |
+| GET | `/api/v1/campaign-reports/{reportId:guid}` | all roles | odczyt |
+| GET | `/api/v1/campaign-reports/{reportId:guid}/export` | all roles | odczyt |
+| PATCH | `/api/v1/campaign-tasks/{taskId:guid}` | administrator, security-manager, operator | — |
+| GET | `/api/v1/campaigns` | all roles | odczyt |
+| POST | `/api/v1/campaigns` | administrator, security-manager, operator | — |
+| GET | `/api/v1/campaigns/{campaignId:guid}` | all roles | odczyt |
+| PATCH | `/api/v1/campaigns/{campaignId:guid}` | administrator, security-manager, operator | — |
+| POST | `/api/v1/campaigns/{campaignId:guid}/close` | administrator, security-manager | — |
+| GET | `/api/v1/campaigns/{campaignId:guid}/communications` | all roles | odczyt |
+| POST | `/api/v1/campaigns/{campaignId:guid}/communications` | administrator, security-manager, operator | — |
+| GET | `/api/v1/campaigns/{campaignId:guid}/coverage` | all roles | odczyt |
+| POST | `/api/v1/campaigns/{campaignId:guid}/exceptions` | administrator, security-manager | — |
+| GET | `/api/v1/campaigns/{campaignId:guid}/plans` | all roles | odczyt |
+| POST | `/api/v1/campaigns/{campaignId:guid}/plans` | administrator, security-manager, operator | — |
+| POST | `/api/v1/campaigns/{campaignId:guid}/reopen` | administrator, security-manager, operator | — |
+| GET | `/api/v1/campaigns/{campaignId:guid}/reports` | all roles | odczyt |
+| POST | `/api/v1/campaigns/{campaignId:guid}/reports` | administrator, security-manager, operator | — |
+| GET | `/api/v1/campaigns/{campaignId:guid}/scope-history` | all roles | odczyt |
+| POST | `/api/v1/campaigns/{campaignId:guid}/scope/exclude` | administrator, security-manager, operator | — |
+| POST | `/api/v1/campaigns/{campaignId:guid}/scope/include` | administrator, security-manager, operator | — |
+| GET | `/api/v1/campaigns/{campaignId:guid}/status-history` | all roles | odczyt |
+| POST | `/api/v1/campaigns/{campaignId:guid}/tasks` | administrator, security-manager, operator | — |
+| GET | `/api/v1/cra-candidates` | all roles | odczyt |
+| GET | `/api/v1/cra-cases` | all roles | odczyt |
+| POST | `/api/v1/cra-cases` | administrator, security-manager | — |
+| GET | `/api/v1/cra-cases/{caseId:guid}` | all roles | odczyt |
+| POST | `/api/v1/cra-cases/{caseId:guid}/steps` | administrator, security-manager | — |
+| GET | `/api/v1/customers` | all roles | odczyt |
+| POST | `/api/v1/customers` | administrator, security-manager, operator | — |
+| GET | `/api/v1/customers/{customerId:guid}` | all roles | odczyt |
+| PATCH | `/api/v1/customers/{customerId:guid}` | administrator, security-manager, operator | — |
+| POST | `/api/v1/customers/{customerId:guid}/archive` | administrator, security-manager, operator | — |
+| GET | `/api/v1/customers/{customerId:guid}/evidence-packs` | all roles | odczyt |
+| POST | `/api/v1/customers/{customerId:guid}/evidence-packs` | administrator, security-manager, operator | — |
+| GET | `/api/v1/customers/{customerId:guid}/history` | all roles | odczyt |
+| POST | `/api/v1/customers/{customerId:guid}/reactivate` | administrator, security-manager, operator | — |
+| POST | `/api/v1/dependency-track-mappings/{mappingId:guid}/approve` | administrator, security-manager | — |
+| POST | `/api/v1/dependency-track-mappings/{mappingId:guid}/retire` | administrator, security-manager | — |
+| POST | `/api/v1/dependency-track-mappings/{mappingId:guid}/sync` | administrator, security-manager, operator | — |
+| GET | `/api/v1/dependency-track-mappings/{mappingId:guid}/syncs` | administrator, security-manager, operator | odczyt |
+| GET | `/api/v1/evaluations/{evaluationId:guid}` | all roles | odczyt |
+| GET | `/api/v1/evidence-packs/{packId:guid}` | all roles | odczyt |
+| GET | `/api/v1/evidence-packs/{packId:guid}/export` | all roles | odczyt |
+| GET | `/api/v1/evidence-policy` | administrator, security-manager | odczyt |
+| PUT | `/api/v1/evidence-policy` | administrator | — |
+| GET | `/api/v1/evidence/{evidenceId:guid}` | all roles | odczyt |
+| GET | `/api/v1/exploit-data` | all roles | odczyt |
+| POST | `/api/v1/exploit-data/epss` | administrator | — |
+| GET | `/api/v1/exploit-data/imports/{importId:guid}/document` | all roles | odczyt |
+| POST | `/api/v1/exploit-data/kev` | administrator | — |
+| GET | `/api/v1/exposures` | all roles | odczyt |
+| GET | `/api/v1/exposures/export` | all roles | odczyt |
+| GET | `/api/v1/finding-imports/{importId:guid}` | all roles | odczyt |
+| GET | `/api/v1/finding-imports/{importId:guid}/document` | all roles | odczyt |
+| GET | `/api/v1/fleet` | all roles | odczyt |
+| GET | `/api/v1/fleet-report-schedules` | all roles | odczyt |
+| POST | `/api/v1/fleet-report-schedules` | administrator, security-manager, operator | — |
+| PUT | `/api/v1/fleet-report-schedules/{scheduleId:guid}` | administrator, security-manager, operator | — |
+| GET | `/api/v1/fleet-reports` | all roles | odczyt |
+| POST | `/api/v1/fleet-reports` | administrator, security-manager, operator | — |
+| GET | `/api/v1/fleet-reports/{reportId:guid}` | all roles | odczyt |
+| GET | `/api/v1/fleet-reports/{reportId:guid}/export` | all roles | odczyt |
+| GET | `/api/v1/gaps` | all roles | odczyt |
+| POST | `/api/v1/ingest/events` | poświadczenie źródła (Bearer) | — |
+| POST | `/api/v1/ingest/events/dry-run` | poświadczenie źródła (Bearer) | — |
+| GET | `/api/v1/installation-imports` | all roles | odczyt |
+| POST | `/api/v1/installation-imports` | administrator, security-manager, operator | — |
+| GET | `/api/v1/installation-imports/templates/{file}` | all roles | odczyt |
+| GET | `/api/v1/installation-imports/{importId:guid}` | all roles | odczyt |
+| POST | `/api/v1/installation-imports/{importId:guid}/commit` | administrator, security-manager, operator | — |
+| GET | `/api/v1/installations` | all roles | odczyt |
+| POST | `/api/v1/installations` | administrator, security-manager, operator | — |
+| GET | `/api/v1/installations/{installationId:guid}` | all roles | odczyt |
+| PATCH | `/api/v1/installations/{installationId:guid}` | administrator, security-manager, operator | — |
+| POST | `/api/v1/installations/{installationId:guid}/decommission` | administrator, security-manager, operator | — |
+| GET | `/api/v1/installations/{installationId:guid}/exposure` | all roles | odczyt |
+| GET | `/api/v1/installations/{installationId:guid}/fleet` | all roles | odczyt |
+| GET | `/api/v1/installations/{installationId:guid}/history` | all roles | odczyt |
+| GET | `/api/v1/installations/{installationId:guid}/lifecycle` | all roles | odczyt |
+| GET | `/api/v1/installations/{installationId:guid}/node-evidence` | all roles | odczyt |
+| GET | `/api/v1/installations/{installationId:guid}/nodes` | all roles | odczyt |
+| POST | `/api/v1/installations/{installationId:guid}/nodes` | administrator, security-manager, operator | — |
+| POST | `/api/v1/installations/{installationId:guid}/reinstate` | administrator, security-manager, operator | — |
+| GET | `/api/v1/installations/{installationId:guid}/topology-observations` | all roles | odczyt |
+| POST | `/api/v1/installations/{installationId:guid}/topology-observations` | administrator, security-manager, operator | — |
+| POST | `/api/v1/integration/products/{productExternalId}/releases` | poświadczenie źródła (Bearer) | — |
+| POST | `/api/v1/integration/products/{productExternalId}/releases/{releaseExternalId}/sbom-imports` | poświadczenie źródła (Bearer) | — |
+| GET | `/api/v1/integration/source` | poświadczenie źródła (Bearer) | — |
+| GET | `/api/v1/integrations/dependency-track` | administrator, security-manager, operator | odczyt |
+| PATCH | `/api/v1/integrations/dependency-track` | administrator | — |
+| PUT | `/api/v1/integrations/dependency-track` | administrator | — |
+| GET | `/api/v1/integrations/dependency-track/mappings` | administrator, security-manager, operator | odczyt |
+| POST | `/api/v1/integrations/dependency-track/mappings` | administrator, security-manager, operator | — |
+| GET | `/api/v1/integrations/dependency-track/projects` | administrator, security-manager, operator | odczyt |
+| GET | `/api/v1/integrations/status` | administrator, security-manager | odczyt |
+| POST | `/api/v1/invitations/accept` | sesja, bez tenanta | — |
+| GET | `/api/v1/jobs/{jobId:guid}` | all roles | odczyt |
+| POST | `/api/v1/jobs/{jobId:guid}/retry` | administrator, security-manager, operator | — |
+| GET | `/api/v1/me` | sesja, bez tenanta | — |
+| GET | `/api/v1/nodes/{nodeId:guid}` | all roles | odczyt |
+| PATCH | `/api/v1/nodes/{nodeId:guid}` | administrator, security-manager, operator | — |
+| POST | `/api/v1/nodes/{nodeId:guid}/decommission` | administrator, security-manager, operator | — |
+| GET | `/api/v1/nodes/{nodeId:guid}/evidence-state` | all roles | odczyt |
+| POST | `/api/v1/nodes/{nodeId:guid}/reinstate` | administrator, security-manager, operator | — |
+| POST | `/api/v1/observations/{observationId:guid}/recheck` | administrator | — |
+| GET | `/api/v1/overview` | all roles | odczyt |
+| GET | `/api/v1/planning-constraints` | all roles | odczyt |
+| POST | `/api/v1/planning-constraints` | administrator, security-manager, operator | — |
+| POST | `/api/v1/planning-constraints/{constraintId:guid}/remove` | administrator, security-manager, operator | — |
+| GET | `/api/v1/plans/{planId:guid}` | all roles | odczyt |
+| POST | `/api/v1/plans/{planId:guid}/approve` | administrator, security-manager, operator | — |
+| GET | `/api/v1/products` | all roles | odczyt |
+| POST | `/api/v1/products` | administrator, security-manager, operator | — |
+| GET | `/api/v1/products/{productId:guid}` | all roles | odczyt |
+| PATCH | `/api/v1/products/{productId:guid}` | administrator, security-manager, operator | — |
+| POST | `/api/v1/products/{productId:guid}/archive` | administrator, security-manager, operator | — |
+| GET | `/api/v1/products/{productId:guid}/lifecycle` | all roles | odczyt |
+| GET | `/api/v1/products/{productId:guid}/lifecycle-policy` | all roles | odczyt |
+| PUT | `/api/v1/products/{productId:guid}/lifecycle-policy` | administrator, security-manager | — |
+| POST | `/api/v1/products/{productId:guid}/reactivate` | administrator, security-manager, operator | — |
+| GET | `/api/v1/products/{productId:guid}/releases` | all roles | odczyt |
+| POST | `/api/v1/products/{productId:guid}/releases` | administrator, security-manager, operator | — |
+| GET | `/api/v1/releases/{releaseId:guid}` | all roles | odczyt |
+| GET | `/api/v1/releases/{releaseId:guid}/assessments` | all roles | odczyt |
+| GET | `/api/v1/releases/{releaseId:guid}/assessments/{vulnerabilityId}` | all roles | odczyt |
+| PUT | `/api/v1/releases/{releaseId:guid}/assessments/{vulnerabilityId}` | administrator, security-manager, operator | — |
+| GET | `/api/v1/releases/{releaseId:guid}/finding-imports` | all roles | odczyt |
+| POST | `/api/v1/releases/{releaseId:guid}/finding-imports` | administrator, security-manager, operator | — |
+| GET | `/api/v1/releases/{releaseId:guid}/findings` | all roles | odczyt |
+| GET | `/api/v1/releases/{releaseId:guid}/sbom-imports` | all roles | odczyt |
+| POST | `/api/v1/releases/{releaseId:guid}/sbom-imports` | administrator, security-manager, operator | — |
+| GET | `/api/v1/releases/{releaseId:guid}/sbom-revisions` | all roles | odczyt |
+| GET | `/api/v1/releases/{releaseId:guid}/vex` | all roles | odczyt |
+| POST | `/api/v1/releases/{releaseId:guid}/vex` | administrator, security-manager, operator | — |
+| GET | `/api/v1/releases/{releaseId:guid}/vex/imports` | all roles | odczyt |
+| GET | `/api/v1/sbom-revisions/{revisionId:guid}/components` | all roles | odczyt |
+| GET | `/api/v1/sbom-revisions/{revisionId:guid}/document` | all roles | odczyt |
+| GET | `/api/v1/sources` | administrator, security-manager | odczyt |
+| POST | `/api/v1/sources` | administrator | — |
+| GET | `/api/v1/sources/{sourceId:guid}` | administrator, security-manager | odczyt |
+| PUT | `/api/v1/sources/{sourceId:guid}` | administrator | — |
+| POST | `/api/v1/sources/{sourceId:guid}/activate` | administrator | — |
+| POST | `/api/v1/sources/{sourceId:guid}/credentials` | administrator | — |
+| POST | `/api/v1/sources/{sourceId:guid}/credentials/{credentialId:guid}/revoke` | administrator | — |
+| GET | `/api/v1/sources/{sourceId:guid}/health` | administrator, security-manager | odczyt |
+| POST | `/api/v1/sources/{sourceId:guid}/node-identities` | administrator | — |
+| DELETE | `/api/v1/sources/{sourceId:guid}/node-identities/{mappingId:guid}` | administrator | — |
+| GET | `/api/v1/sources/{sourceId:guid}/observations` | administrator, security-manager | odczyt |
+| POST | `/api/v1/sources/{sourceId:guid}/revoke` | administrator | — |
+| PUT | `/api/v1/sources/{sourceId:guid}/scope` | administrator | — |
+| POST | `/api/v1/sources/{sourceId:guid}/suspend` | administrator | — |
+| GET | `/api/v1/system/info` | anonimowo | — |
+| GET | `/api/v1/system/release-notes` | sesja, bez tenanta | — |
+| POST | `/api/v1/system/release-notes/seen` | sesja, bez tenanta | — |
+| GET | `/api/v1/tenant/audit` | administrator, security-manager | odczyt |
+| GET | `/api/v1/tenant/idp-role-mapping` | administrator, security-manager | odczyt |
+| PUT | `/api/v1/tenant/idp-role-mapping` | administrator | — |
+| GET | `/api/v1/tenant/invitations` | administrator, security-manager | odczyt |
+| POST | `/api/v1/tenant/invitations` | administrator | — |
+| GET | `/api/v1/tenant/members` | administrator, security-manager | odczyt |
+| POST | `/api/v1/tenant/members/{userId:guid}/revoke` | administrator | — |
+| PUT | `/api/v1/tenant/members/{userId:guid}/roles` | administrator | — |
+| GET | `/api/v1/vex-imports/{importId:guid}/document` | all roles | odczyt |
+| GET | `/api/v1/webhooks` | administrator | odczyt |
+| POST | `/api/v1/webhooks` | administrator | — |
+| DELETE | `/api/v1/webhooks/{webhookId:guid}` | administrator | — |
+| PATCH | `/api/v1/webhooks/{webhookId:guid}` | administrator | — |
+| GET | `/api/v1/webhooks/{webhookId:guid}/deliveries` | administrator | odczyt |
+| POST | `/api/v1/webhooks/{webhookId:guid}/deliveries/{deliveryId:guid}/retry` | administrator | — |
+| POST | `/api/v1/webhooks/{webhookId:guid}/secret` | administrator | — |
+| POST | `/api/v1/webhooks/{webhookId:guid}/test` | administrator | — |
 <!-- route-matrix:end -->
 
 ## 8. Inwentarz blokad historii w bazie

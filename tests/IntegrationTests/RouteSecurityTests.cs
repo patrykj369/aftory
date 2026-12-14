@@ -31,7 +31,7 @@ public class RouteSecurityTests(PostgresApiFactory factory) : IClassFixture<Post
         "POST /api/v1/invitations/accept", "POST /api/v1/system/release-notes/seen"];
 
 
-    internal sealed record Route(string Method, string Template, string Access, Role Roles)
+    internal sealed record Route(string Method, string Template, string Access, Role Roles, bool Token = false)
     {
         public string Key => $"{Method} {Template}";
 
@@ -64,7 +64,7 @@ public class RouteSecurityTests(PostgresApiFactory factory) : IClassFixture<Post
                     : e.Metadata.GetMetadata<SourceAccessMetadata>() is not null ? "source"
                     : e.Metadata.GetMetadata<IAllowAnonymous>() is null && e.Metadata.GetOrderedMetadata<IAuthorizeData>().Count > 0 ? "session"
                     : "anonymous";
-                return new Route(m, e.RoutePattern.RawText!, access, roles);
+                return new Route(m, e.RoutePattern.RawText!, access, roles, ApiTokenScopes.Reachable(m, e));
             }))
             .OrderBy(r => r.Template, StringComparer.Ordinal).ThenBy(r => r.Method, StringComparer.Ordinal)];
 
@@ -73,7 +73,7 @@ public class RouteSecurityTests(PostgresApiFactory factory) : IClassFixture<Post
     internal static string Matrix(IReadOnlyList<Route> routes)
     {
         var md = new StringBuilder();
-        md.Append("| Metoda | Ścieżka | Dostęp |\n|---|---|---|\n");
+        md.Append("| Metoda | Ścieżka | Dostęp | Token API |\n|---|---|---|---|\n");
         foreach (var r in routes)
         {
             var access = r.Access switch
@@ -83,7 +83,7 @@ public class RouteSecurityTests(PostgresApiFactory factory) : IClassFixture<Post
                 "session" => "sesja, bez tenanta",
                 _ => "anonimowo",
             };
-            md.Append(System.Globalization.CultureInfo.InvariantCulture, $"| {r.Method} | `{r.Template}` | {access} |\n");
+            md.Append(System.Globalization.CultureInfo.InvariantCulture, $"| {r.Method} | `{r.Template}` | {access} | {(r.Token ? "odczyt" : "—")} |\n");
         }
 
         return md.ToString();
@@ -226,5 +226,39 @@ public class RouteSecurityTests(PostgresApiFactory factory) : IClassFixture<Post
 
         Assert.Empty(userRoutes);
         Assert.Empty(sourceRoutes);
+    }
+
+    [Fact]
+    public async Task A_personal_api_token_reads_and_nothing_else()
+    {
+        var admin = await factory.UserAsync("admin");
+        await factory.TenantAsync(admin);
+        var session = await factory.SessionAsync(admin);
+        var issued = (await (await session.PostAsJsonAsync(new Uri("/api/v1/api-tokens", UriKind.Relative), new { name = "Route review" }))
+            .Content.ReadFromJsonAsync<System.Text.Json.Nodes.JsonObject>())!;
+        var bearer = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost") });
+        bearer.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", issued["token"]!.GetValue<string>());
+        var routes = Routes(factory.Services);
+
+        // Token routes are only GETs of the organisation, never the token routes themselves.
+        Assert.All(routes.Where(r => r.Token), r => Assert.True(r.Method == "GET" && r.Access == "tenant" && !r.Template.StartsWith("/api/v1/api-tokens", StringComparison.Ordinal), r.Key));
+        Assert.Contains(routes, r => r.Token && r.Template == "/api/v1/products");
+
+        var refused = await UnexpectedAsync(bearer, routes.Where(r => (r.Access is "tenant" or "session") && !r.Token), HttpStatusCode.Forbidden);
+        var sourceRoutes = await UnexpectedAsync(bearer, routes.Where(r => r.Access == "source"), HttpStatusCode.Unauthorized);
+        var admitted = new List<string>();
+        foreach (var route in routes.Where(r => r.Token))
+        {
+            using var request = Request(route);
+            using var response = await bearer.SendAsync(request);
+            if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+            {
+                admitted.Add($"{route.Key}: {(int)response.StatusCode}");
+            }
+        }
+
+        Assert.Empty(refused);
+        Assert.Empty(sourceRoutes);
+        Assert.Empty(admitted);
     }
 }

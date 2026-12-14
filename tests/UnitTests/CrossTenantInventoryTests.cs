@@ -21,6 +21,7 @@ public class CrossTenantInventoryTests
         ["Infrastructure/Evidence/FleetReports.cs"] = 1,             // scheduler: which report schedules are due
         ["Infrastructure/Evidence/Retention.cs"] = 1,                // sweep: which tenants have node evaluations
         ["Infrastructure/Evidence/SourceAccess.cs"] = 1,             // integration token lookup, before the tenant is known
+        ["Infrastructure/Identity/ApiTokenService.cs"] = 1,          // personal API token lookup, before the tenant is known
         ["Infrastructure/Identity/IdentityService.cs"] = 3,          // own memberships, new organisation, invitation token
         ["Infrastructure/Identity/IdpRoleMappingService.cs"] = 1,    // sign-in: the user's own memberships against mappings of their issuer
         ["Infrastructure/Integrations/DependencyTrackService.cs"] = 1, // scheduler: which mappings are due a sync

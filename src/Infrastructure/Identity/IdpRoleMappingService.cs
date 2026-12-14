@@ -104,7 +104,10 @@ public sealed partial class IdpRoleMappingService(AftoryDbContext db, TenantScop
             {
                 case Change.Granted: granted++; break;
                 case Change.RolesChanged: changed++; break;
-                case Change.Revoked: revoked++; break;
+                case Change.Revoked:
+                    revoked++;
+                    await ApiTokenService.RevokeForMembershipAsync(db, audit, tenantId, user.Id, clock.UtcNow, ct);
+                    break;
             }
         }
 
@@ -174,7 +177,10 @@ public sealed partial class IdpRoleMappingService(AftoryDbContext db, TenantScop
                 continue;
             }
 
-            Apply(tenantId, user.Id, existing, target, mapping?.Revision, null);
+            if (Apply(tenantId, user.Id, existing, target, mapping?.Revision, null) == Change.Revoked)
+            {
+                await ApiTokenService.RevokeForMembershipAsync(db, audit, tenantId, user.Id, clock.UtcNow, ct);
+            }
         }
 
         // Saved inside the cross-tenant section: row-level security checks the written rows against it.

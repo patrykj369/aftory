@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Aftory API
-  version: 1.0.0-draft.36
+  version: 1.0.0-draft.37
   summary: Versioned HTTP contract of the Aftory platform (PSCP-004).
   description: |
     Contract-first description of the MVP API (docs/06 §3). `x-aftory-status` says whether an
@@ -30,6 +30,7 @@ servers:
 
 security:
   - session: []
+  - apiToken: []
 
 tags:
   - name: System
@@ -2103,6 +2104,99 @@ paths:
         '409': { $ref: '#/components/responses/Problem' }
         default: { $ref: '#/components/responses/Problem' }
 
+  /api-tokens:
+    get:
+      tags: [Identity]
+      operationId: listApiTokens
+      summary: >-
+        The caller's personal API tokens, newest first, or with all=true every token of the organisation (administrator
+        only). Never the token itself. Not reachable with an API token.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-087
+      security:
+        - session: []
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - name: all
+          in: query
+          required: false
+          schema: { type: boolean }
+      responses:
+        '200':
+          description: Tokens and the rules for new ones
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, lifetimeDays, defaultLifetimeDays, scopes, maxActive]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/ApiToken' } }
+                  lifetimeDays: { type: array, items: { type: integer }, description: 'Lifetimes on offer, in days (7, 30, 90, 180, 365).' }
+                  defaultLifetimeDays: { type: integer }
+                  scopes: { type: array, items: { type: string, enum: [read] } }
+                  maxActive: { type: integer, description: Active tokens one member may hold in the organisation. }
+        '403': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Identity]
+      operationId: createApiToken
+      description: >-
+        Issues a personal API token for the caller in this organisation. Any role. The token is returned in this answer
+        only; Aftory keeps its SHA-256. It always expires (lifetimeDays from the offered list, default 90) and reads only.
+        409 when the caller already holds maxActive active tokens. Audited as api_token.created; every use as
+        api_token.used, every refusal as api_token.denied or access.denied.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-087
+      security:
+        - session: []
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 100 }
+                lifetimeDays: { type: integer, enum: [7, 30, 90, 180, 365] }
+                scope: { type: string, enum: [read] }
+      responses:
+        '201':
+          description: Issued
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiTokenIssued' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api-tokens/{tokenId}/revoke:
+    post:
+      tags: [Identity]
+      operationId: revokeApiToken
+      description: >-
+        Revokes a token at once. The owner revokes their own, an administrator any token of the organisation; to anyone
+        else it answers 404. Revoking again changes nothing. Ending a membership revokes the member's tokens for good.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-087
+      security:
+        - session: []
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - name: tokenId
+          in: path
+          required: true
+          schema: { $ref: '#/components/schemas/Id' }
+      responses:
+        '200':
+          description: Revoked
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiToken' }
+        '404': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
   /webhooks:
     get:
       tags: [Notifications]
@@ -4901,6 +4995,13 @@ components:
       in: cookie
       name: __Host-aftory
       description: Browser session established through OIDC (FR-002, PSCP-005). Secure, HttpOnly, SameSite; CSRF token on writes.
+    apiToken:
+      type: http
+      scheme: bearer
+      description: >-
+        Personal API token `aft_pat_…` (PSCP-087, docs/56), for scripts. Read only: accepted on the organisation's GET
+        operations (column "Token API" in docs/47 §7) with the owner's current roles in the token's organisation; any
+        other operation answers 403 and the token-management operations never accept it. Expires after at most 365 days.
     integration:
       type: http
       scheme: bearer
@@ -6125,6 +6226,30 @@ components:
       properties:
         webhook: { $ref: '#/components/schemas/Webhook' }
         secret: { type: string, description: 'whsec_… signing secret; shown in this answer only.' }
+
+    ApiToken:
+      type: object
+      required: [id, ownerId, ownerName, mine, name, prefix, scope, createdAt, expiresAt, lastUsedAt, revokedAt, revokedReason, active]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        ownerId: { $ref: '#/components/schemas/Id' }
+        ownerName: { type: [string, 'null'] }
+        mine: { type: boolean }
+        name: { type: string }
+        prefix: { type: string, description: 'aft_pat_ and the next four characters, to tell tokens apart.' }
+        scope: { type: string, enum: [read] }
+        createdAt: { type: string, format: date-time }
+        expiresAt: { type: string, format: date-time }
+        lastUsedAt: { type: [string, 'null'], format: date-time, description: Updated at most once a minute; the audit has every use. }
+        revokedAt: { type: [string, 'null'], format: date-time }
+        revokedReason: { type: [string, 'null'], enum: [owner, administrator, membership_revoked, null] }
+        active: { type: boolean }
+    ApiTokenIssued:
+      type: object
+      required: [apiToken, token]
+      properties:
+        apiToken: { $ref: '#/components/schemas/ApiToken' }
+        token: { type: string, description: 'aft_pat_… bearer token; shown in this answer only.' }
 
     CraStage:
       type: object

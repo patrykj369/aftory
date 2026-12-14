@@ -42,6 +42,7 @@ Jak Aftory wie, kim jest użytkownik, do której organizacji należy i co wolno 
 | `IdentityService.AcceptInvitationAsync` | Tenant wynika z wiersza zaproszenia znalezionego po hashu tokenu |
 | `IdpRoleMappingService.SyncAtSignInAsync` | Logowanie (PSCP-080): mapowania grup wszystkich organizacji dla issuera użytkownika i jego własne członkostwa. Zapisuje tylko członkostwa tego użytkownika i ich audyt |
 | `SourceAuthenticator.AuthenticateAsync` | Poświadczenie integracji po hashu tokenu, zanim tenant jest znany |
+| `ApiTokenService.AuthenticateAsync` | Osobisty token API (PSCP-087) po hashu tokenu, zanim tenant jest znany. Tylko odczyt jednego wiersza; zakresem żądania zostaje organizacja tokenu |
 | `JobRunner` (przejęcie zadania, martwe zadania) | Kolejka zadań wszystkich organizacji; samo zadanie biegnie w zakresie swojego tenanta |
 | `OutboxDispatcher` (przejęcie zdarzenia) | Jak wyżej; handlery biegną w zakresie tenanta zdarzenia |
 | Przeglądy w tle: kampanie, flota, retencja, harmonogram raportów, synchronizacja Dependency-Track, powiadomienia webhook (PSCP-086; także usunięcie pamięci alarmów organizacji bez webhooka i starych wysyłek) | Tylko lista organizacji albo terminów; praca dalej po jednej organizacji w jej zakresie |

@@ -217,6 +217,15 @@ public class CrossTenantSweepTests(PostgresApiFactory factory) : IClassFixture<P
         ids["deliveries:deliveryId"] = Id(await Json(await admin.PostAsync(U($"/api/v1/webhooks/{ids["webhooks:webhookId"]}/test"), null), HttpStatusCode.Accepted));
         await DrainAsync();
 
+        var apiToken = await Json(await admin.PostAsJsonAsync(U("/api/v1/api-tokens"), new { name = $"{Marker} script" }), HttpStatusCode.Created);
+        ids["api-tokens:tokenId"] = Id(apiToken, "apiToken");
+        ids["secret:api-token"] = apiToken["token"]!.GetValue<string>();
+        using (var reader = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost") }))
+        {
+            reader.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", ids["secret:api-token"]);
+            await Json(await reader.GetAsync(U("/api/v1/products")));
+        }
+
         ids["fleet-report-schedules:scheduleId"] = Id(await Json(await admin.PostAsJsonAsync(U("/api/v1/fleet-report-schedules"),
             new { name = $"{Marker} weekly", productId = product, cadence = "weekly", timeOfDay = "07:00", dayOfWeek = 1, timeZone = "Europe/Warsaw" }),
             HttpStatusCode.Created));
@@ -291,7 +300,7 @@ public class CrossTenantSweepTests(PostgresApiFactory factory) : IClassFixture<P
         }
 
         var secrets = ids.Where(p => p.Key.StartsWith("secret:", StringComparison.Ordinal)).ToDictionary(p => p.Key, p => p.Value);
-        Assert.Equal(6, secrets.Count);
+        Assert.Equal(7, secrets.Count);
         Assert.All(secrets.Values, s => Assert.True(s.Length >= 20, "A secret this short would match by chance."));
         var logs = factory.Logs.Entries.ToList();
         Assert.True(logs.Count > 100, $"Only {logs.Count} log entries captured.");

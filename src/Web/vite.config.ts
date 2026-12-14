@@ -16,7 +16,7 @@ export default defineConfig({
     // Keep the browser's Host header: the API builds the OIDC redirect URI from it, and the
     // identity provider only accepts registered origins (http://localhost:5173 in the dev realm).
     proxy: {
-      '/api': { target: apiTarget, changeOrigin: false, xfwd: true },
+      '/api/': { target: apiTarget, changeOrigin: false, xfwd: true },
       '/health': { target: apiTarget, changeOrigin: false },
     },
   },

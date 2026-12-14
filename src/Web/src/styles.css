@@ -593,6 +593,16 @@ button:disabled {
   display: flex;
   gap: 8px;
 }
+.code-sample {
+  margin: 0;
+  padding: 12px 14px;
+  overflow-x: auto;
+  font: 13px/1.6 var(--mono);
+  color: var(--text);
+  background: var(--bg-deep);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+}
 .issued__row input {
   flex: 1;
   min-width: 0;

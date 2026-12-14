@@ -59,6 +59,7 @@ public static class DependencyInjection
         services.AddScoped<ITenantScope>(sp => sp.GetRequiredService<TenantScope>());
         services.AddScoped<IdentityService>();
         services.AddScoped<IdpRoleMappingService>();
+        services.AddScoped<ApiTokenService>();
 
         services.AddSingleton(configuration.GetSection("Jobs").Get<JobOptions>() ?? new JobOptions());
         services.AddSingleton(configuration.GetSection("Outbox").Get<OutboxOptions>() ?? new OutboxOptions());

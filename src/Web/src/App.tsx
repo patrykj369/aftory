@@ -19,6 +19,7 @@ import { InstallationImport } from './pages/InstallationImport';
 import { Installations } from './pages/Installations';
 import { Members } from './pages/Members';
 import { Notifications } from './pages/Notifications';
+import { ApiTokens } from './pages/ApiTokens';
 import { Overview } from './pages/Overview';
 import { Planner } from './pages/Planner';
 import { ProductDetail } from './pages/ProductDetail';
@@ -94,6 +95,7 @@ export function App() {
   else if (path === '/cra') page = <Cra key={tenant.tenantId} tenant={tenant} />;
   else if (craCaseId) page = <CraCaseDetail key={`${tenant.tenantId}:${craCaseId}`} tenant={tenant} caseId={craCaseId} />;
   else if (path === '/exploit-data') page = <ExploitData key={tenant.tenantId} tenant={tenant} />;
+  else if (path === '/api-tokens') page = <ApiTokens key={tenant.tenantId} tenant={tenant} />;
   else if (path === '/about') page = <About />;
 
   return (
