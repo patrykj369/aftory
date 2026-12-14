@@ -15,6 +15,24 @@ public enum Severity
     None = 6,
 }
 
+/// <summary>
+/// The format a findings report was sent in (PSCP-088, docs/57). Every native format is converted on the worker into
+/// findings import v1 and validated against that schema; the original stays stored as sent.
+/// </summary>
+public enum FindingReportFormat
+{
+    /// <summary>Aftory's own findings import v1 (contracts/schemas/findings-import.v1.schema.json).</summary>
+    Aftory = 1,
+    /// <summary>Trivy JSON report (<c>--format json</c>, SchemaVersion 2).</summary>
+    Trivy = 2,
+    /// <summary>Grype JSON report (<c>-o json</c>).</summary>
+    Grype = 3,
+    /// <summary>OSV-Scanner JSON report (<c>--format json</c>).</summary>
+    OsvScanner = 4,
+    /// <summary>SARIF 2.1.0 from a dependency scanner (Trivy, Grype, OSV-Scanner and others that name the package).</summary>
+    Sarif = 5,
+}
+
 public enum FindingImportStatus
 {
     /// <summary>Stored and waiting for validation in the worker.</summary>
@@ -49,6 +67,7 @@ public sealed class FindingImport : ITenantOwned
     public Guid TenantId { get; init; }
     public Guid ReleaseId { get; init; }
     public required string SourceImportId { get; init; }
+    public FindingReportFormat Format { get; init; } = FindingReportFormat.Aftory;
     public required string DocumentSha256 { get; init; }
     public long Size { get; init; }
     public FindingImportStatus Status { get; set; } = FindingImportStatus.Queued;

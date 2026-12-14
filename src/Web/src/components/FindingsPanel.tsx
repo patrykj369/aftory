@@ -2,7 +2,8 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { ApiError } from '../api/client';
 import * as findingsApi from '../api/findings';
-import type { Finding, FindingFilter, FindingImport, FindingSummary, Severity } from '../api/findings';
+import { findingReportFormats } from '../api/findings';
+import type { Finding, FindingFilter, FindingImport, FindingReportFormat, FindingSummary, Severity } from '../api/findings';
 import type { Membership } from '../api/identity';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
@@ -266,6 +267,7 @@ function ImportList({ tenant, items, client }: { tenant: Membership; items: Find
             <span className={importStatus[i.status]}>{t(`findings.status.${i.status}` as MessageKey)}</span>
             <span className="mono">{i.sourceImportId}</span>
             {i.scanner && <span>{i.scanner.name}</span>}
+            {i.format && i.format !== 'aftory' && <span className="hint">{t(`findings.format.${i.format}` as MessageKey)}</span>}
             <time className="hint" dateTime={i.createdAt}>
               {formatDateTime(new Date(i.createdAt))}
             </time>
@@ -280,6 +282,7 @@ function ImportList({ tenant, items, client }: { tenant: Membership; items: Find
                 .replace('{new}', String(i.counts.new))
                 .replace('{seen}', String(i.counts.seenAgain))
                 .replace('{missing}', String(i.counts.noLongerReported))}
+              {i.counts.ignored ? ` ${t('findings.ignored').replace('{ignored}', String(i.counts.ignored))}` : ''}
             </p>
           )}
           {i.status === 'queued' && (i.jobState === 'failed' || i.jobState === 'dead_lettered') && <p className="hint">{t('sbom.jobProblem')}</p>}
@@ -301,6 +304,7 @@ function ImportList({ tenant, items, client }: { tenant: Membership; items: Find
 function Upload({ tenant, releaseId, client, onDone }: { tenant: Membership; releaseId: string; client: FindingsClient; onDone: () => void }) {
   const { t } = useI18n();
   const [file, setFile] = useState<File | null>(null);
+  const [format, setFormat] = useState<FindingReportFormat>('aftory');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ error: boolean; text: string; fields: [string, string[]][] } | null>(null);
 
@@ -311,7 +315,7 @@ function Upload({ tenant, releaseId, client, onDone }: { tenant: Membership; rel
     setBusy(true);
     setMessage(null);
     try {
-      await client.importFindings(tenant.tenantId, releaseId, file);
+      await client.importFindings(tenant.tenantId, releaseId, file, format);
       setMessage({ error: false, text: t('findings.sent'), fields: [] });
       setFile(null);
       form.reset();
@@ -334,8 +338,18 @@ function Upload({ tenant, releaseId, client, onDone }: { tenant: Membership; rel
   return (
     <form className="form-inline" onSubmit={(e) => void submit(e)}>
       <label className="field">
+        <span>{t('findings.formatLabel')}</span>
+        <select value={format} onChange={(e) => setFormat(e.target.value as FindingReportFormat)}>
+          {findingReportFormats.map((f) => (
+            <option key={f} value={f}>
+              {t(`findings.format.${f}` as MessageKey)}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="field">
         <span>{t('findings.file')}</span>
-        <input type="file" accept="application/json,.json" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+        <input type="file" accept="application/json,.json,.sarif" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
       </label>
       <button type="submit" className="button-primary" disabled={busy || !file}>
         {t('findings.upload')}

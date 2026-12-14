@@ -18,7 +18,7 @@ internal static class FindingEndpoints
 {
     public sealed record ScannerDto(string Name, string? Version, string? Database);
 
-    public sealed record FindingImportDto(Guid Id, Guid ReleaseId, string SourceImportId, string Status, string DocumentSha256, long Size,
+    public sealed record FindingImportDto(Guid Id, Guid ReleaseId, string SourceImportId, string Format, string Status, string DocumentSha256, long Size,
         ScannerDto? Scanner, DateTimeOffset? ScannedAt, Guid? SbomRevisionId, FindingImportCounts? Counts, IReadOnlyList<SbomEndpoints.IssueDto> Errors,
         DateTimeOffset CreatedAt, DateTimeOffset? CompletedAt, Guid JobId, string JobState, string? JobError);
 
@@ -36,12 +36,25 @@ internal static class FindingEndpoints
     {
         var limit = app.ServiceProvider.GetRequiredService<StorageOptions>().MaxDocumentBytes;
 
-        app.MapPost("/api/v1/releases/{releaseId:guid}/finding-imports", async (Guid releaseId, HttpRequest request, MemberContext member, FindingImports imports,
-                CancellationToken ct) =>
+        app.MapPost("/api/v1/releases/{releaseId:guid}/finding-imports", async (Guid releaseId, string? format, string? importId, HttpRequest request,
+                MemberContext member, FindingImports imports, CancellationToken ct) =>
             {
-                if (request.ContentType?.Split(';')[0].Trim().ToLowerInvariant() != FindingImports.MediaType)
+                // PSCP-088: ?format= names a native scanner report; without it the body is findings import v1.
+                if (!ScannerReports.Formats.TryGetValue(format ?? "aftory", out var reportFormat))
                 {
-                    return TypedResults.Problem(statusCode: 415, title: "Unsupported media type", detail: "Send the findings import (schema v1) as application/json.");
+                    return Problems.Validation("format", $"One of: {string.Join(", ", ScannerReports.Formats.Keys)}.");
+                }
+
+                if (importId is not null && reportFormat == FindingReportFormat.Aftory)
+                {
+                    return Problems.Validation("importId", "Findings import v1 carries its own importId; the parameter is for native scanner reports.");
+                }
+
+                var mediaType = request.ContentType?.Split(';')[0].Trim().ToLowerInvariant();
+                if (mediaType != FindingImports.MediaType && !(reportFormat == FindingReportFormat.Sarif && mediaType == "application/sarif+json"))
+                {
+                    return TypedResults.Problem(statusCode: 415, title: "Unsupported media type",
+                        detail: "Send the report as application/json (SARIF also as application/sarif+json).");
                 }
 
                 var document = await SbomEndpoints.ReadAsync(request.Body, limit, ct);
@@ -50,7 +63,7 @@ internal static class FindingEndpoints
                     return TypedResults.Problem(statusCode: 413, title: "Payload too large", detail: $"A findings import can be at most {limit} bytes.");
                 }
 
-                var result = await imports.SubmitAsync(releaseId, document.Value, member.UserId, ct);
+                var result = await imports.SubmitAsync(releaseId, document.Value, reportFormat, importId, member.UserId, ct);
                 return result.Outcome switch
                 {
                     FindingSubmitOutcome.NotFound => Problems.NotFound(),
@@ -148,7 +161,7 @@ internal static class FindingEndpoints
     private static FindingImportDto ToDto(FindingImportView v)
     {
         var i = v.Import;
-        return new(i.Id, i.ReleaseId, i.SourceImportId, SnakeEnumPublic.ToWire(i.Status), i.DocumentSha256, i.Size,
+        return new(i.Id, i.ReleaseId, i.SourceImportId, SnakeEnumPublic.ToWire(i.Format), SnakeEnumPublic.ToWire(i.Status), i.DocumentSha256, i.Size,
             i.ScannerName is null ? null : new ScannerDto(i.ScannerName, i.ScannerVersion, i.ScannerDatabase), i.ScannedAt, i.SbomRevisionId,
             i.Counts is null ? null : JsonSerializer.Deserialize<FindingImportCounts>(i.Counts, JsonSerializerOptions.Web),
             i.Errors is null ? [] : JsonSerializer.Deserialize<List<SbomEndpoints.IssueDto>>(i.Errors, JsonSerializerOptions.Web) ?? [],
