@@ -893,7 +893,7 @@ export function MeasurementUse() {
   );
 }
 
-/** How a vendor's .NET application reports itself with the Collector SDK (FR-076–079, docs/41). */
+/** How a vendor's .NET or JVM application reports itself with the Collector SDK (FR-076–079, docs/41, docs/58). */
 export function CollectorUse() {
   const { t } = useI18n();
   const program = 'builder.Services.AddAftoryCollector(builder.Configuration.GetSection("Aftory:Collector"));';
@@ -908,6 +908,15 @@ export function CollectorUse() {
     '  }',
     '}',
   ];
+  const jvm = [
+    'java -javaagent:aftory-collector.jar=aftory-collector.properties -jar <your-app>.jar',
+    '# aftory-collector.properties',
+    'enabled=true',
+    'endpoint=https://<your-aftory>',
+    'installationExternalId=<installation-id>',
+    'nodeExternalId=<node-id>',
+    'heartbeatInterval=PT15M',
+  ];
   return (
     <section className="panel" aria-labelledby="source-collector">
       <div>
@@ -916,6 +925,9 @@ export function CollectorUse() {
       </div>
       <pre className="command" aria-label={t('collector.code')}>
         {['dotnet add package Aftory.Collector', program, settings.join('\n')].join('\n\n')}
+      </pre>
+      <pre className="command" aria-label={t('collector.codeJvm')}>
+        {jvm.join('\n')}
       </pre>
       <ul className="change-list">
         <li>
@@ -926,6 +938,7 @@ export function CollectorUse() {
         </li>
         <li>{t('collector.never')}</li>
         <li>{t('collector.unmapped')}</li>
+        <li>{t('collector.jvmPolicy')}</li>
       </ul>
     </section>
   );

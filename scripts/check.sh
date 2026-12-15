@@ -3,9 +3,10 @@
 # Local quality gate for the Aftory platform (ADR-013: no CI/CD, every check runs locally).
 # Exit code is non-zero when any step fails. Paste the summary into the PR.
 #
-# Usage: scripts/check.sh [--skip-integration] [--skip-secrets]
+# Usage: scripts/check.sh [--skip-integration] [--skip-secrets] [--skip-java]
 #   --skip-integration  skip tests that need Docker (Testcontainers PostgreSQL)
 #   --skip-secrets      skip the gitleaks secret scan
+#   --skip-java         skip the Collector SDK for the JVM (needs a JDK 11+ and Maven)
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -13,10 +14,12 @@ OUT="$ROOT/artifacts"
 GITLEAKS_IMAGE="zricethezav/gitleaks:v8.28.0"
 SKIP_INTEGRATION=0
 SKIP_SECRETS=0
+SKIP_JAVA=0
 for arg in "$@"; do
   case "$arg" in
     --skip-integration) SKIP_INTEGRATION=1 ;;
     --skip-secrets) SKIP_SECRETS=1 ;;
+    --skip-java) SKIP_JAVA=1 ;;
     *) echo "Unknown option: $arg" >&2; exit 2 ;;
   esac
 done
@@ -78,6 +81,19 @@ step "contracts npm ci" contracts npm ci --no-fund --no-audit
 step "contract tests (schemas, fixtures, CSV, OpenAPI)" contracts npm test
 step "npm audit contracts (SCA)" contracts npm audit --audit-level=low
 
+# --- Collector SDK for the JVM (PSCP-089) ---------------------------------------
+# Compiles for Java 11 with warnings as errors, runs its tests, packages the agent and writes its SBOM. It has no
+# runtime dependencies (JUnit is test scope), so there is nothing for an SCA or licence step to report.
+java_sdk() {
+  if ! command -v mvn >/dev/null 2>&1 || ! command -v java >/dev/null 2>&1; then
+    echo "A JDK (11+) and Maven are needed for src/CollectorJava; install them or pass --skip-java."
+    return 1
+  fi
+  (cd "$ROOT/src/CollectorJava" && mvn -B -q verify org.cyclonedx:cyclonedx-maven-plugin:2.9.1:makeBom) &&
+    cp "$ROOT/src/CollectorJava/target/aftory-collector-java.cdx.json" "$OUT/sbom/java.cdx.json"
+}
+if [[ $SKIP_JAVA -eq 1 ]]; then skip "Collector SDK for the JVM (Maven)" "--skip-java"; else step "Collector SDK for the JVM (build, tests, SBOM)" java_sdk; fi
+
 # --- SBOM and licences --------------------------------------------------------
 step "SBOM .NET (CycloneDX)" dotnet CycloneDX Aftory.slnx --exclude-test-projects --output-format Json \
   -o "$OUT/sbom" -fn dotnet.cdx.json --set-name Aftory --set-version 0.1.0 --disable-package-restore
@@ -110,7 +126,7 @@ step "no CI/CD workflows (ADR-013)" no_ci
 
 spdx_headers() {
   local missing
-  missing="$(git ls-files --cached --others --exclude-standard -- 'src/**/*.cs' 'src/**/*.ts' 'src/**/*.tsx' 'tests/**/*.cs' 'scripts/*' 'contracts/test/*' 'contracts/openapi/*' 'lab/**/*.cs' 'deploy/aftoryctl' 'deploy/nginx/*' 'deploy/.env.example' 'deploy/demo/*.sh' \
+  missing="$(git ls-files --cached --others --exclude-standard -- 'src/**/*.cs' 'src/**/*.ts' 'src/**/*.tsx' 'tests/**/*.cs' 'scripts/*' 'contracts/test/*' 'contracts/openapi/*' 'lab/**/*.cs' 'src/**/*.java' 'src/**/pom.xml' 'lab/**/*.java' 'lab/**/pom.xml' 'deploy/aftoryctl' 'deploy/nginx/*' 'deploy/.env.example' 'deploy/demo/*.sh' \
     | grep -v '/Migrations/.*Designer.cs$' | while read -r f; do grep -q 'SPDX-License-Identifier' "$f" || echo "$f"; done)"
   if [[ -n "$missing" ]]; then echo "Missing SPDX header:"; echo "$missing"; return 1; fi
   echo "All source files carry the SPDX header."
@@ -121,7 +137,7 @@ echo
 echo "================ Aftory local check summary ================"
 echo "date:    $(date -u +%Y-%m-%dT%H:%M:%SZ)"
 echo "commit:  $(git rev-parse --short HEAD 2>/dev/null)$(git diff --quiet 2>/dev/null || echo ' (+ uncommitted changes)')"
-echo "dotnet:  $(dotnet --version)   node: $(node --version)   npm: $(npm --version)"
+echo "dotnet:  $(dotnet --version)   node: $(node --version)   npm: $(npm --version)   java: $(java -version 2>&1 | grep -m1 version | cut -d'"' -f2)"
 printf '%s\n' "${RESULTS[@]}"
 echo "reports: artifacts/ (test-results, sbom, licenses.md)"
 exit $FAILED

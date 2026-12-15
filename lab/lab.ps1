@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 # Aftory lab (PSCP-002) for Windows. Same steps as lab.sh. Synthetic data only.
 #
-#   powershell -ExecutionPolicy Bypass -File lab\lab.ps1 build|up|observe|swap|measure|collector|e2e|down|all
+#   powershell -ExecutionPolicy Bypass -File lab\lab.ps1 build|up|observe|swap|measure|collector|e2e|java-build|java|down|all
 [CmdletBinding()]
-param([Parameter(Position = 0)][ValidateSet('build', 'up', 'observe', 'swap', 'measure', 'collector', 'e2e', 'down', 'all')][string]$Command = 'all')
+param([Parameter(Position = 0)][ValidateSet('build', 'up', 'observe', 'swap', 'measure', 'collector', 'e2e', 'java-build', 'java', 'down', 'all')][string]$Command = 'all')
 
 $ErrorActionPreference = 'Stop'
 $Lab = $PSScriptRoot
@@ -190,6 +190,54 @@ function Invoke-E2E {
     Write-Host "result: $(Join-Path $Fix 'e2e')"
 }
 
+# PSCP-089: the three Java lab builds, the JVM collector agent, manifests, SBOMs and (with trivy on PATH) SCA, as lab.sh java-build.
+function Invoke-JavaBuild {
+    if (-not (Get-Command mvn -ErrorAction SilentlyContinue) -or -not (Get-Command java -ErrorAction SilentlyContinue)) { throw 'java-build needs a JDK (11+) and Maven on PATH' }
+    $dir = Join-Path $Out 'java'; $fix = Join-Path $Fix 'java'
+    if (Test-Path $dir) { Remove-Item -Recurse -Force $dir }
+    foreach ($d in 'releases', 'sbom', 'sca') { New-Item -ItemType Directory -Force -Path (Join-Path $fix $d) | Out-Null }
+    Push-Location (Join-Path $Root 'src/CollectorJava'); try { mvn -q -B package -DskipTests; Assert-Exit 'collector agent' } finally { Pop-Location }
+    New-Item -ItemType Directory -Force $dir | Out-Null
+    Copy-Item (Join-Path $Root 'src/CollectorJava/target/aftory-collector.jar') $dir
+    dotnet build (Join-Path $Root 'src/Emitter') -c Release -o (Join-Path $dir 'tools/emit') --nologo -v quiet; Assert-Exit 'build aftory-emit'
+    $builds = (Get-Content (Join-Path $Lab 'java/builds.json') -Raw | ConvertFrom-Json).builds
+    foreach ($b in $builds) {
+        Write-Host "==> $($b.id) (label $($b.label), Commons Text $($b.commonsText), $($b.variant))"
+        Push-Location (Join-Path $Lab 'java/app')
+        try { mvn -q -B clean package "-Dlab.label=$($b.label)" "-Dlab.commonsText=$($b.commonsText)" "-Dlab.variant=$($b.variant)"; Assert-Exit 'java build' } finally { Pop-Location }
+        $target = Join-Path $dir $b.id
+        New-Item -ItemType Directory -Force $target | Out-Null
+        Copy-Item (Join-Path $Lab 'java/app/target/lab-java-app.jar') $target
+        Copy-Item -Recurse (Join-Path $Lab 'java/app/target/lib') $target
+        dotnet (Join-Path $dir 'tools/emit/aftory-emit.dll') manifest --kind jvm --release $b.id --version $b.label --publish-dir $target --out (Join-Path $fix "releases/$($b.id).json")
+        Assert-Exit 'manifest'
+        $bom = Get-Content (Join-Path $Lab 'java/app/target/bom.json') -Raw | ConvertFrom-Json
+        $bom.PSObject.Properties.Remove('serialNumber'); $bom.metadata.PSObject.Properties.Remove('timestamp'); $bom.metadata.component.name = 'lab-java-app'
+        [IO.File]::WriteAllText((Join-Path $fix "sbom/$($b.id).cdx.json"), ($bom | ConvertTo-Json -Depth 50) + "`n")
+        if (Get-Command trivy -ErrorAction SilentlyContinue) {
+            $sca = trivy sbom --quiet --format json (Join-Path $fix "sbom/$($b.id).cdx.json") | Out-String | ConvertFrom-Json
+            $sca.PSObject.Properties.Remove('CreatedAt')
+            [IO.File]::WriteAllText((Join-Path $fix "sca/$($b.id).trivy.json"), ($sca | ConvertTo-Json -Depth 50) + "`n")
+        }
+        else { Write-Host "trivy not on PATH: SCA of $($b.id) skipped (fixtures/java/sca keeps the last run)" }
+    }
+}
+
+# PSCP-089: the Java builds with the JVM collector against a real Aftory, as lab.sh java. Needs Docker for PostgreSQL.
+function Invoke-Java {
+    if (-not (Test-Path (Join-Path $Out 'java/aftory-collector.jar'))) { Invoke-JavaBuild }
+    $res = Join-Path $Fix 'java/collector'
+    if (Test-Path $res) { Remove-Item -Recurse -Force $res }
+    New-Item -ItemType Directory -Force $res | Out-Null
+    $env:AFTORY_LAB_JAVA = $Lab
+    try {
+        dotnet test (Join-Path $Root 'tests/IntegrationTests') --nologo --filter 'FullyQualifiedName~JavaCollectorTests' --logger 'console;verbosity=normal'
+        Assert-Exit 'java'
+    }
+    finally { Remove-Item Env:AFTORY_LAB_JAVA }
+    Write-Host "result: $(Join-Path $res 'results.md')"
+}
+
 switch ($Command) {
     'build' { Invoke-Build }
     'up' { Invoke-Up }
@@ -198,6 +246,8 @@ switch ($Command) {
     'measure' { Invoke-Measure }
     'collector' { Invoke-Collector }
     'e2e' { Invoke-E2E }
+    'java-build' { Invoke-JavaBuild }
+    'java' { Invoke-Java }
     'down' { Invoke-Compose down }
     'all' { Invoke-Build; Invoke-Up; Invoke-Observe; Invoke-Swap; Invoke-Compose down }
 }

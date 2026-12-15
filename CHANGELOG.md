@@ -21,6 +21,7 @@ the application shows it as text, never as HTML. Format and rules: docs/49 §6a.
 - Notifications: administrators can send alerts (silent or failing sources, Dependency-Track syncs that need someone, jobs out of attempts, CRA deadlines), fixed results about to expire and new reports to Slack, Teams or their own receiver (Notifications in the menu). Messages are signed, retried, carry no names or vulnerability details and link back into Aftory. The operator lists the hosts Aftory may send to in AFTORY_WEBHOOK_HOSTS; empty by default.
 - API tokens: every member can issue personal tokens for scripts that read what they may read in one organisation (API tokens in the menu). A token only reads, always expires within a year, and every use is in the audit; administrators see and revoke the organisation's tokens.
 - Scanner reports: the findings import takes Trivy, Grype and OSV-Scanner JSON and SARIF as the scanners write them (pick the format next to the file, or ?format= in the API). The original is kept; SARIF results that are not about a vulnerable package are counted as skipped.
+- Java applications: the Collector SDK for the JVM (aftory-collector.jar, a Java agent for Java 11+) reports the JARs the JVM really loaded, at start-up and on every heartbeat, and aftory-emit writes release manifests for JVM builds (--kind jvm). Administrators allow the method collector-sdk-jvm-v1 in the evidence policy first. Tested on Linux with OpenJDK 21 so far.
 
 ### pl
 
@@ -34,6 +35,7 @@ the application shows it as text, never as HTML. Format and rules: docs/49 §6a.
 - Powiadomienia: administrator może wysyłać alarmy (ciche lub zawodzące źródła, synchronizacje Dependency-Track do poprawy, zadania bez prób, terminy CRA), wyniki „naprawiona”, które zaraz wygasną, i informację o nowych raportach na Slacka, do Teams albo do własnego odbiorcy (Powiadomienia w menu). Wiadomości są podpisane, ponawiane, bez nazw i szczegółów podatności, z linkiem do Aftory. Hosty, do których Aftory może wysyłać, operator podaje w AFTORY_WEBHOOK_HOSTS; domyślnie żadne.
 - Tokeny API: każdy członek może wydać osobiste tokeny dla skryptów, które czytają to, co on może czytać w jednej organizacji (Tokeny API w menu). Token tylko czyta, zawsze wygasa najpóźniej po roku, a każde użycie jest w audycie; administratorzy widzą i odwołują tokeny organizacji.
 - Raporty skanerów: import ustaleń przyjmuje JSON z Trivy, Grype i OSV-Scanner oraz SARIF tak, jak zapisuje je skaner (format wybierasz obok pliku, w API ?format=). Oryginał zostaje; wyniki SARIF, które nie dotyczą podatnego pakietu, są liczone jako pominięte.
+- Aplikacje Java: Collector SDK dla JVM (aftory-collector.jar, agent Java dla Javy 11+) raportuje JAR-y, które JVM naprawdę załadowała, przy starcie i przy każdym heartbeat, a aftory-emit liczy manifesty wydań buildów JVM (--kind jvm). Najpierw administrator dopuszcza metodę collector-sdk-jvm-v1 w polityce dowodów. Na razie sprawdzone na Linuksie z OpenJDK 21.
 
 ## 0.1.0 (2026-12-10)
 

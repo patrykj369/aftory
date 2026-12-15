@@ -5,6 +5,9 @@ __pycache__/
 # .NET
 bin/
 obj/
+
+# Maven (Java collector SDK and Java lab app, PSCP-089)
+target/
 *.user
 .vs/
 TestResults/

@@ -81,3 +81,23 @@ Organizacja: produkt `lab-app`; klienci i instalacje z importu CSV, topologia po
 7. **Wyjątek i zamknięcie.** D dostaje wyjątek Security Managera (brak uzgodnionego źródła, ryzyko zaakceptowane do określonej daty). Oczekiwane: kampania zamknięta jako `closed_with_exceptions`, A, B i C zweryfikowane, D jako wyjątek. Stan techniczny D się nie zmienia.
 8. **Rollback.** Pipeline zgłasza na a1 wdrożenie b101, a1 restartuje na b101. Oczekiwane: A `affected`; zamknięta kampania wymaga przeglądu, przegląd otwiera ją ponownie (`reopened`), a historia statusu zachowuje zamknięcie.
 9. **Raporty.** Raport kampanii po rollbacku: JSON z SHA-256 zgodnym z pobranymi bajtami, A `affected`, B i C `fixed`, D nierozstrzygnięty. Raport floty: cztery instalacje, d1 jako luka (brak aktualnego dowodu), bez instalacji liczonej jako aktualna bez dowodu.
+
+## Collector SDK dla JVM (PSCP-089, zapisane 2026-12-15 przed pierwszym uruchomieniem kroku `java`)
+
+Trzy buildy aplikacji Java z [java/builds.json](java/builds.json), uruchamiane wprost na maszynie z agentem `aftory-collector.jar` (`-javaagent`), z heartbeat co 10 s, przeciw prawdziwemu Aftory (test `JavaCollectorTests`).
+
+| Build | Etykieta | Commons Text | Wariant | Oczekiwane SCA |
+|---|---|---|---|---|
+| lab-java-b101 | 2.0.0 | 1.9 | baseline | CVE-2022-42889 (Critical) |
+| lab-java-b102 | 2.0.1 | 1.10.0 | baseline | brak znanych podatności w Commons Text |
+| lab-java-b103 | 2.0.1 | 1.9 | hotfix (inny `lab-java-app.jar`) | CVE-2022-42889 (Critical) |
+
+T-REG-01 jak dla .NET: b102 i b103 mają tę samą etykietę, różne SHA-256 `lab-java-app.jar` i `commons-text-*.jar`. Ten sam build zbudowany dwa razy daje te same skróty (jar odtwarzalny).
+
+1. **Start b102.** Oczekiwane: `verified_observation` lab-java-b102. Przed pierwszym żądaniem Commons Text nie jest jeszcze załadowany (`loaded: false`), ale jego skrót jest skrótem pliku otwartego przy starcie, więc wydanie i tak pasuje.
+2. **Heartbeat.** Nowa obserwacja tego samego procesu, ten sam `processStartedAt`, inny `eventId`.
+3. **Podmiana bez restartu.** `commons-text-1.10.0.jar` przemianowany, w jego miejsce plik z 1.9 pod tą samą nazwą. Oczekiwane: nadal lab-java-b102 (skrót pliku otwartego przy starcie), z `diskChangedSinceStartup` dla `commons-text-1.10.0.jar` i wynikiem `review_required`. Aplikacja odpowiada dalej.
+4. **Restart na mieszance plików.** JVM ładuje teraz Commons Text 1.9 pod nazwą pliku z 1.10.0. Oczekiwane: żadne wydanie nie pasuje, wynik `unverified` (unknown), nigdy b102 ani b101.
+5. **Start b103.** Oczekiwane: `verified_observation` lab-java-b103, nie b102 mimo etykiety 2.0.1.
+6. **Bez metody w polityce.** Tenant bez `collector-sdk-jvm-v1` w polityce dowodów: zdarzenie w kwarantannie (`method_not_in_policy`), SDK zapisuje ostrzeżenie w logu, aplikacja działa.
+7. **Opt-out.** `AFTORY_COLLECTOR_DISABLED=true`: agent niczego nie wysyła, aplikacja startuje normalnie.

@@ -1,9 +1,9 @@
 <!-- SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 -->
 # 57. Raporty skanerów: Trivy, Grype, OSV-Scanner, SARIF (PSCP-088)
 
-[← Tokeny API](56_API_TOKENS.md) · [Rejestr ustaleń SCA](23_FINDINGS.md) · [Decyzje](16_DECISION_RECORD.md) · [Kontrakty](../contracts/README.md)
+[← Tokeny API](56_API_TOKENS.md) · [Rejestr ustaleń SCA](23_FINDINGS.md) · [Decyzje](16_DECISION_RECORD.md) · [Kontrakty](../contracts/README.md) · [Collector SDK dla JVM →](58_COLLECTOR_SDK_JVM.md)
 
-Status: zaimplementowane w PSCP-088, do akceptacji w PR.
+Status: zaimplementowane w PSCP-088, PR #60 (merge 1415df5, 2026-12-14).
 
 - **AC PSCP-088:** adaptery Trivy JSON, Grype JSON, OSV-Scanner JSON i SARIF 2.1.0 na format ustaleń z docs/23 (§2), fixtures z prawdziwych uruchomień Trivy, Grype i OSV-Scanner (§5).
 - **Tylko tłumaczenie.** Adapter nie dodaje oceny, stanu naprawy ani VEX. Ustalenie zostaje ustaleniem, pusty raport nie jest dowodem braku wpływu (docs/23).

@@ -1,0 +1,166 @@
+{
+  "SchemaVersion": 2,
+  "Trivy": {
+    "Version": "0.77.0"
+  },
+  "ReportID": "01a27abc-04a3-7e07-8e91-224a9b9891a8",
+  "ArtifactName": "/home/user/aftory/lab/fixtures/java/sbom/lab-java-b102.cdx.json",
+  "ArtifactType": "cyclonedx",
+  "Results": [
+    {
+      "Target": "Java",
+      "Class": "lang-pkgs",
+      "Type": "jar",
+      "Packages": [
+        {
+          "ID": "aftory.lab:lab-java-app:2.0.1",
+          "Name": "aftory.lab:lab-java-app",
+          "Identifier": {
+            "PURL": "pkg:maven/aftory.lab/lab-java-app@2.0.1?type=jar",
+            "UID": "f8a90d30d6ef12fe",
+            "BOMRef": "pkg:maven/aftory.lab/lab-java-app@2.0.1?type=jar"
+          },
+          "Version": "2.0.1",
+          "DependsOn": [
+            "org.apache.commons:commons-text:1.10.0"
+          ]
+        },
+        {
+          "ID": "org.apache.commons:commons-lang3:3.12.0",
+          "Name": "org.apache.commons:commons-lang3",
+          "Identifier": {
+            "PURL": "pkg:maven/org.apache.commons/commons-lang3@3.12.0?type=jar",
+            "UID": "eca048132643ebd9",
+            "BOMRef": "pkg:maven/org.apache.commons/commons-lang3@3.12.0?type=jar"
+          },
+          "Version": "3.12.0",
+          "Licenses": [
+            "Apache-2.0"
+          ],
+          "Digest": "md5:19fe50567358922bdad277959ea69545",
+          "Digests": [
+            {
+              "Digest": "md5:19fe50567358922bdad277959ea69545",
+              "Source": "sbom"
+            },
+            {
+              "Digest": "sha1:c6842c86792ff03b9f1d1fe2aab8dc23aa6c6f0e",
+              "Source": "sbom"
+            },
+            {
+              "Digest": "sha256:d919d904486c037f8d193412da0c92e22a9fa24230b9d67a57855c5c31c7e94e",
+              "Source": "sbom"
+            },
+            {
+              "Digest": "sha512:fbdbc0943cb3498b0148e86a39b773f97c8e6013740f72dbc727faeabea402073e2cc8c4d68198e5fc6b08a13b7700236292e99d4785f2c9989f2e5fac11fd81",
+              "Source": "sbom"
+            }
+          ]
+        },
+        {
+          "ID": "org.apache.commons:commons-text:1.10.0",
+          "Name": "org.apache.commons:commons-text",
+          "Identifier": {
+            "PURL": "pkg:maven/org.apache.commons/commons-text@1.10.0?type=jar",
+            "UID": "e971ec3071b0fec9",
+            "BOMRef": "pkg:maven/org.apache.commons/commons-text@1.10.0?type=jar"
+          },
+          "Version": "1.10.0",
+          "Licenses": [
+            "Apache-2.0"
+          ],
+          "DependsOn": [
+            "org.apache.commons:commons-lang3:3.12.0"
+          ],
+          "Digest": "md5:4afc9bfa2d31dbf7330c98fcc954b892",
+          "Digests": [
+            {
+              "Digest": "md5:4afc9bfa2d31dbf7330c98fcc954b892",
+              "Source": "sbom"
+            },
+            {
+              "Digest": "sha1:3363381aef8cef2dbc1023b3e3a9433b08b64e01",
+              "Source": "sbom"
+            },
+            {
+              "Digest": "sha256:770cd903fa7b604d1f7ef7ba17f84108667294b2b478be8ed1af3bffb4ae0018",
+              "Source": "sbom"
+            },
+            {
+              "Digest": "sha512:afd836a1094449e0a791fee67363666c47b6d24acff353a5089b837b332c0f4af89565c354682521e37062d20e6b52d70c77bb4f24cca9b9532c274fc708a831",
+              "Source": "sbom"
+            }
+          ]
+        }
+      ],
+      "Vulnerabilities": [
+        {
+          "VulnerabilityID": "CVE-2025-48924",
+          "VendorIDs": [
+            "GHSA-j288-q9x7-2f5v"
+          ],
+          "PkgID": "org.apache.commons:commons-lang3:3.12.0",
+          "PkgName": "org.apache.commons:commons-lang3",
+          "PkgIdentifier": {
+            "PURL": "pkg:maven/org.apache.commons/commons-lang3@3.12.0?type=jar",
+            "UID": "eca048132643ebd9",
+            "BOMRef": "pkg:maven/org.apache.commons/commons-lang3@3.12.0?type=jar"
+          },
+          "InstalledVersion": "3.12.0",
+          "FixedVersion": "3.18.0",
+          "Status": "fixed",
+          "SeveritySource": "ghsa",
+          "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2025-48924",
+          "DataSource": {
+            "ID": "ghsa",
+            "Name": "GitHub Security Advisory Maven",
+            "URL": "https://github.com/advisories?query=type%3Areviewed+ecosystem%3Amaven"
+          },
+          "Fingerprint": "sha256:14a96022cb22d0c8778d4f50ab8ad262ac1f256698d3fe4767fa51d23d5c908d",
+          "Title": "commons-lang/commons-lang: org.apache.commons/commons-lang3: Uncontrolled Recursion vulnerability in Apache Commons Lang",
+          "Description": "Uncontrolled Recursion vulnerability in Apache Commons Lang.\n\nThis issue affects Apache Commons Lang: Starting with commons-lang:commons-lang 2.0 to 2.6, and, from org.apache.commons:commons-lang3 3.0 before 3.18.0.\n\nThe methods ClassUtils.getClass(...) can throw StackOverflowError on very long inputs. Because an Error is usually not handled by applications and libraries, a \nStackOverflowError could cause an application to stop.\n\nUsers are recommended to upgrade to version 3.18.0, which fixes the issue.",
+          "Severity": "MEDIUM",
+          "CweIDs": [
+            "CWE-674"
+          ],
+          "VendorSeverity": {
+            "amazon": 1,
+            "azure": 2,
+            "cbl-mariner": 2,
+            "ghsa": 2,
+            "redhat": 1,
+            "ubuntu": 2
+          },
+          "CVSS": {
+            "ghsa": {
+              "V3Vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:L/A:N",
+              "V3Score": 6.5
+            },
+            "redhat": {
+              "V3Vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:N/A:L",
+              "V3Score": 3.7
+            }
+          },
+          "References": [
+            "http://www.openwall.com/lists/oss-security/2025/07/11/1",
+            "https://access.redhat.com/security/cve/CVE-2025-48924",
+            "https://advisory.echohq.com/cve/CVE-2025-48924",
+            "https://github.com/apache/commons-lang",
+            "https://github.com/apache/commons-lang/commit/b424803abdb2bec818e4fbcb251ce031c22aca53",
+            "https://lists.apache.org/thread/bgv0lpswokgol11tloxnjfzdl7yrc1g1",
+            "https://lists.debian.org/debian-lts-announce/2025/08/msg00000.html",
+            "https://lists.debian.org/debian-lts-announce/2025/08/msg00026.html",
+            "https://lists.debian.org/debian-lts-announce/2025/09/msg00032.html",
+            "https://lists.debian.org/debian-lts-announce/2025/09/msg00036.html",
+            "https://nvd.nist.gov/vuln/detail/CVE-2025-48924",
+            "https://ubuntu.com/security/notices/USN-8364-1",
+            "https://www.cve.org/CVERecord?id=CVE-2025-48924",
+            "https://www.openwall.com/lists/oss-security/2025/07/11/1"
+          ],
+          "PublishedDate": "2025-07-11T15:15:24.347Z",
+          "LastModifiedDate": "2026-06-17T09:30:29.473Z"
+        }
+      ]
+    }
+  ]
+}

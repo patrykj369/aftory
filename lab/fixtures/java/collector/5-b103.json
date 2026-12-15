@@ -1,0 +1,33 @@
+{
+  "kind": "runtime",
+  "method": "collector-sdk-jvm-v1",
+  "eventId": "jvm-j1-1797356256060-1797356256718",
+  "runtime": "Java 21.0.13.1\u002B2-1-24.04.1-Ubuntu (Ubuntu)",
+  "artifacts": [
+    {
+      "name": "commons-lang3-3.11.jar",
+      "digest": "4ee380259c068d1dbe9e84ab52186f2acd65de067ec09beff731fca1697fdb16",
+      "loaded": false,
+      "algorithm": "sha256",
+      "diskChangedSinceStartup": false
+    },
+    {
+      "name": "commons-text-1.9.jar",
+      "digest": "0812f284ac5dd0d617461d9a2ab6ac6811137f25122dfffd4788a4871e732d00",
+      "loaded": false,
+      "algorithm": "sha256",
+      "diskChangedSinceStartup": false
+    },
+    {
+      "name": "lab-java-app.jar",
+      "digest": "15181018fdfb8536da3481bd686579a22b12d6adaf592d722e9b7446d1a21eaf",
+      "algorithm": "sha256",
+      "diskChangedSinceStartup": false
+    }
+  ],
+  "observedAt": "2026-12-15T17:37:36.718Z",
+  "schemaVersion": 1,
+  "nodeExternalId": "j1",
+  "processStartedAt": "2026-12-15T17:37:36.060Z",
+  "installationExternalId": "lab-java-prod"
+}

@@ -1,0 +1,8 @@
+{
+  "comment": "Three builds of the Java lab application (PSCP-089), like lab/builds.json for .NET. java-b102 and java-b103 carry the same version label on purpose (T-REG-01): only the manifest tells them apart. Commons Text 1.9 has CVE-2022-42889.",
+  "builds": [
+    { "id": "lab-java-b101", "label": "2.0.0", "commonsText": "1.9", "variant": "baseline" },
+    { "id": "lab-java-b102", "label": "2.0.1", "commonsText": "1.10.0", "variant": "baseline" },
+    { "id": "lab-java-b103", "label": "2.0.1", "commonsText": "1.9", "variant": "hotfix" }
+  ]
+}

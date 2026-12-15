@@ -60,6 +60,15 @@ powershell -ExecutionPolicy Bypass -File lab\lab.ps1 collector # Windows
 
 Uruchamia b102 bezpośrednio na maszynie (port 9111, tylko 127.0.0.1) z prawdziwym Collector SDK w procesie. SDK wchodzi przez hook startowy .NET (`CollectorHook`, tylko w labie), więc aplikacja i tożsamości wydań z PSCP-002 zostają bez zmian; producent dodaje SDK jedną linią w `Program.cs` ([docs/41](../docs/41_COLLECTOR_SDK.md)). Lab nie ma uruchomionego Aftory, więc każde zdarzenie, które SDK wysłałoby, trafia do pliku. Kroki: obserwacja startowa, podmiana `LabApp.dll` z b101 bez restartu i następny heartbeat (co 10 s), restart. Wynik: `fixtures/collector/`. Przebieg 2026-12-04 na Linuksie (bash i pwsh): b102; b102 do przeglądu z `LabApp.dll`; po restarcie unknown, zgodnie z EXPECTED.md.
 
+## Collector SDK dla JVM (PSCP-089)
+
+```bash
+lab/lab.sh java-build      # agent, trzy buildy z java/builds.json, manifesty, SBOM, SCA (JDK 11+, Maven; trivy opcjonalnie)
+lab/lab.sh java            # buildy jako procesy JVM z agentem przeciw prawdziwemu Aftory (Docker dla PostgreSQL)
+```
+
+Aplikacja Java (`java/app`, serwer HTTP z JDK i Commons Text) w trzech buildach: b101 z Commons Text 1.9 (CVE-2022-42889), b102 z 1.10.0, b103 z 1.9 i tą samą etykietą 2.0.1 co b102. Krok `java` uruchamia `JavaCollectorTests`: polityka bez metody, start b102, heartbeat, podmiana `commons-text-1.10.0.jar` bez restartu, restart na mieszance, b103, opt-out. Wynik i zdarzenia wysłane przez agenta: `fixtures/java/collector/`. Przebieg 2026-12-15 na Linuksie z OpenJDK 21: 12 z 12 zgodnie z EXPECTED.md. Decyzje: [docs/58](../docs/58_COLLECTOR_SDK_JVM.md).
+
 ## E2E całego workflow (PSCP-044)
 
 ```bash

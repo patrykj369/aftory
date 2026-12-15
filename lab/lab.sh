@@ -9,6 +9,8 @@
 #   lab/lab.sh measure   run b102 on this machine, measure the process with aftory-measure, swap a file, restart (PSCP-042)
 #   lab/lab.sh collector run b102 with the Collector SDK inside: start-up, heartbeat after a file swap, restart (PSCP-045)
 #   lab/lab.sh e2e       the whole workflow against a real Aftory: pipeline, Dependency-Track, runtime, update, rollback (PSCP-044)
+#   lab/lab.sh java-build build the 3 Java lab builds and the JVM collector agent; manifests, SBOMs, SCA (PSCP-089; JDK 11+, Maven)
+#   lab/lab.sh java      run the Java builds with the JVM collector against a real Aftory: start, heartbeat, swap, restart (PSCP-089)
 #   lab/lab.sh down      stop and remove the installations
 #   lab/lab.sh all       build, up, observe, swap, down
 set -euo pipefail
@@ -173,6 +175,38 @@ e2e() {
   echo "result: $FIX/e2e/*/results.md"
 }
 
+java_build() {
+  local dir="$OUT/java" fix="$FIX/java"
+  command -v mvn >/dev/null && command -v java >/dev/null || { echo "java-build needs a JDK (11+) and Maven on PATH" >&2; return 1; }
+  rm -rf "$dir" && mkdir -p "$dir" "$fix/releases" "$fix/sbom" "$fix/sca"
+  (cd "$ROOT/src/CollectorJava" && mvn -q -B package -DskipTests) && cp "$ROOT/src/CollectorJava/target/aftory-collector.jar" "$dir/"
+  dotnet build "$ROOT/src/Emitter" -c Release -o "$dir/tools/emit" --nologo -v quiet
+  node -e 'for (const b of require(process.argv[1]).builds) console.log([b.id, b.label, b.commonsText, b.variant].join(" "))' "$LAB/java/builds.json" |
+  while read -r id label text variant; do
+    echo "==> $id (label $label, Commons Text $text, $variant)"
+    (cd "$LAB/java/app" && mvn -q -B clean package -Dlab.label="$label" -Dlab.commonsText="$text" -Dlab.variant="$variant")
+    mkdir -p "$dir/$id"
+    cp "$LAB/java/app/target/lab-java-app.jar" "$dir/$id/" && cp -r "$LAB/java/app/target/lib" "$dir/$id/"
+    dotnet "$dir/tools/emit/aftory-emit.dll" manifest --kind jvm --release "$id" --version "$label" --publish-dir "$dir/$id" --out "$fix/releases/$id.json"
+    # The SBOM names the build; its serial number and time change on every build, so they are dropped.
+    node -e 'const f=require("fs"),b=JSON.parse(f.readFileSync(process.argv[1]));delete b.serialNumber;delete b.metadata.timestamp;b.metadata.component.name="lab-java-app";f.writeFileSync(process.argv[2],JSON.stringify(b,null,2)+"\n")' \
+      "$LAB/java/app/target/bom.json" "$fix/sbom/$id.cdx.json"
+    if command -v trivy >/dev/null; then
+      trivy sbom --quiet --format json "$fix/sbom/$id.cdx.json" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const r=JSON.parse(s);delete r.CreatedAt;process.stdout.write(JSON.stringify(r,null,2)+"\n")})' > "$fix/sca/$id.trivy.json"
+    else
+      echo "trivy not on PATH: SCA of $id skipped (fixtures/java/sca keeps the last run)" >&2
+    fi
+  done
+}
+
+java_run() {
+  [ -f "$OUT/java/aftory-collector.jar" ] || java_build
+  rm -rf "$FIX/java/collector" && mkdir -p "$FIX/java/collector"
+  AFTORY_LAB_JAVA="$LAB" dotnet test "$ROOT/tests/IntegrationTests" --nologo --filter "FullyQualifiedName~JavaCollectorTests" \
+    --logger "console;verbosity=normal"
+  echo "result: $FIX/java/collector/results.md"
+}
+
 case "${1:-}" in
   build) build ;;
   up) up ;;
@@ -181,7 +215,9 @@ case "${1:-}" in
   measure) measure ;;
   collector) collector ;;
   e2e) e2e ;;
+  java-build) java_build ;;
+  java) java_run ;;
   down) down ;;
   all) build && up && observe && swap && down ;;
-  *) sed -n '3,14p' "$0"; exit 2 ;;
+  *) sed -n '3,16p' "$0"; exit 2 ;;
 esac
