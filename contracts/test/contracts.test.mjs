@@ -67,6 +67,20 @@ test('real lab release manifests match the release manifest schema', () => {
   for (const f of readdirSync(join(lab, 'releases'))) accept('release-manifest', json(join(lab, 'releases', f)), f);
 });
 
+test('real JVM lab output (PSCP-089) matches the schemas: release manifests and every event the agent sent', () => {
+  const java = join(lab, 'java');
+  for (const f of readdirSync(join(java, 'releases'))) accept('release-manifest', json(join(java, 'releases', f)), f);
+  const events = readdirSync(join(java, 'collector')).filter((f) => f.endsWith('.json'));
+  assert.ok(events.length >= 5, 'the lab run saved the events the agent sent');
+  for (const f of events) {
+    const evt = json(join(java, 'collector', f));
+    accept('ingest-event', evt, f);
+    assert.equal(evt.method, 'collector-sdk-jvm-v1');
+  }
+  const swapped = json(join(java, 'collector', '3-heartbeat-after-swap.json'));
+  assert.ok(swapped.artifacts.some((a) => a.name === 'commons-text-1.10.0.jar' && a.diskChangedSinceStartup === true));
+});
+
 test('hand-written valid fixtures pass', () => {
   for (const f of readdirSync(join(root, 'fixtures', 'valid'))) {
     const name = f.startsWith('findings') ? 'findings-import' : f.startsWith('release') ? 'release-manifest' : 'ingest-event';

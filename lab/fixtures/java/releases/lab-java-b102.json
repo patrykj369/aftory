@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "releaseExternalId": "lab-java-b102",
+  "versionLabel": "2.0.1",
+  "identity": "every listed JAR loaded with the listed SHA-256",
+  "artifacts": [
+    {
+      "name": "commons-lang3-3.12.0.jar",
+      "algorithm": "sha256",
+      "digest": "d919d904486c037f8d193412da0c92e22a9fa24230b9d67a57855c5c31c7e94e"
+    },
+    {
+      "name": "commons-text-1.10.0.jar",
+      "algorithm": "sha256",
+      "digest": "770cd903fa7b604d1f7ef7ba17f84108667294b2b478be8ed1af3bffb4ae0018"
+    },
+    {
+      "name": "lab-java-app.jar",
+      "algorithm": "sha256",
+      "digest": "7042f3a84f6bb93e1535cb05a68d6c66ecd7eebe74fa8dc386a0a0f1e7f0769c"
+    }
+  ]
+}

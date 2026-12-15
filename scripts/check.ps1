@@ -3,13 +3,15 @@
 # Same steps as scripts/check.sh. Works in Windows PowerShell 5.1 and PowerShell 7.
 # Exit code is non-zero when any step fails. Paste the summary into the PR.
 #
-# Usage: powershell -ExecutionPolicy Bypass -File scripts\check.ps1 [-SkipIntegration] [-SkipSecrets]
+# Usage: powershell -ExecutionPolicy Bypass -File scripts\check.ps1 [-SkipIntegration] [-SkipSecrets] [-SkipJava]
 #   -SkipIntegration  skip tests that need Docker Desktop (Testcontainers PostgreSQL)
 #   -SkipSecrets      skip the gitleaks secret scan
+#   -SkipJava         skip the Collector SDK for the JVM (needs a JDK 11+ and Maven)
 [CmdletBinding()]
 param(
     [switch]$SkipIntegration,
-    [switch]$SkipSecrets
+    [switch]$SkipSecrets,
+    [switch]$SkipJava
 )
 
 $ErrorActionPreference = 'Continue'
@@ -84,6 +86,24 @@ try {
     Invoke-Step 'contract tests (schemas, fixtures, CSV, OpenAPI)' { Push-Location $contracts; try { npm test | Out-Host } finally { Pop-Location } }
     Invoke-Step 'npm audit contracts (SCA)' { Push-Location $contracts; try { npm audit --audit-level=low | Out-Host } finally { Pop-Location } }
 
+    # --- Collector SDK for the JVM (PSCP-089) ---------------------------------
+    if ($SkipJava) { Skip-Step 'Collector SDK for the JVM (Maven)' '-SkipJava' }
+    else {
+        Invoke-Step 'Collector SDK for the JVM (build, tests, SBOM)' {
+            if (-not (Get-Command mvn -ErrorAction SilentlyContinue) -or -not (Get-Command java -ErrorAction SilentlyContinue)) {
+                Write-Host 'A JDK (11+) and Maven are needed for src/CollectorJava; install them or pass -SkipJava.'
+                return $false
+            }
+            Push-Location (Join-Path $Root 'src/CollectorJava')
+            try {
+                mvn -B -q verify org.cyclonedx:cyclonedx-maven-plugin:2.9.1:makeBom | Out-Host
+                if ($LASTEXITCODE -ne 0) { return $false }
+                Copy-Item 'target/aftory-collector-java.cdx.json' (Join-Path $Out 'sbom/java.cdx.json')
+            }
+            finally { Pop-Location }
+        }
+    }
+
     # --- SBOM and licences ----------------------------------------------------
     Invoke-Step 'SBOM .NET (CycloneDX)' {
         dotnet CycloneDX Aftory.slnx --exclude-test-projects --output-format Json -o (Join-Path $Out 'sbom') -fn dotnet.cdx.json --set-name Aftory --set-version 0.1.0 --disable-package-restore | Out-Host
@@ -128,7 +148,7 @@ try {
         return $true
     }
     Invoke-Step 'SPDX headers' {
-        $files = git ls-files --cached --others --exclude-standard -- 'src/**/*.cs' 'src/**/*.ts' 'src/**/*.tsx' 'tests/**/*.cs' 'scripts/*' 'contracts/test/*' 'contracts/openapi/*' 'lab/**/*.cs' |
+        $files = git ls-files --cached --others --exclude-standard -- 'src/**/*.cs' 'src/**/*.ts' 'src/**/*.tsx' 'tests/**/*.cs' 'scripts/*' 'contracts/test/*' 'contracts/openapi/*' 'lab/**/*.cs' 'src/**/*.java' 'src/**/pom.xml' 'lab/**/*.java' 'lab/**/pom.xml' |
             Where-Object { $_ -notmatch '/Migrations/.*Designer\.cs$' }
         $missing = @($files | Where-Object { -not (Select-String -Path $_ -Pattern 'SPDX-License-Identifier' -Quiet) })
         if ($missing.Count -gt 0) { Write-Host 'Missing SPDX header:'; $missing | ForEach-Object { Write-Host "  $_" }; return $false }

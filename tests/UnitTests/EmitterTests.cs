@@ -109,6 +109,57 @@ public class EmitterTests
         }
     }
 
+    /// <summary>A minimal JAR: a zip with a manifest, as a build tool writes one.</summary>
+    private static void Jar(string path, string content, string? manifest = null)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        using var zip = System.IO.Compression.ZipFile.Open(path, System.IO.Compression.ZipArchiveMode.Create);
+        using (var writer = new StreamWriter(zip.CreateEntry("META-INF/MANIFEST.MF").Open()))
+        {
+            writer.Write("Manifest-Version: 1.0\r\n" + (manifest ?? "") + "\r\n");
+        }
+
+        using var entry = new StreamWriter(zip.CreateEntry("content.txt").Open());
+        entry.Write(content);
+    }
+
+    [Fact]
+    public async Task The_manifest_of_a_jvm_application_names_every_jar_by_sha256_without_the_collector()
+    {
+        var dir = Directory.CreateTempSubdirectory("aftory-emit-jvm-");
+        try
+        {
+            Jar(Path.Combine(dir.FullName, "app.jar"), "app");
+            Jar(Path.Combine(dir.FullName, "lib", "commons-text-1.10.0.jar"), "text");
+            Jar(Path.Combine(dir.FullName, "lib", "aftory-collector.jar"), "agent", "Premain-Class: aftory.collector.Agent\r\n");
+            await File.WriteAllTextAsync(Path.Combine(dir.FullName, "application.yml"), "not part of the identity");
+            var output = new StringWriter();
+            var exit = await Cli.RunAsync(["manifest", "--kind", "jvm", "--release", "java-b1", "--version", "2.0.0", "--publish-dir", dir.FullName], output,
+                TextWriter.Null, _ => null, null, CancellationToken.None);
+
+            Assert.Equal(0, exit);
+            var parsed = ReleaseManifest.Parse(JsonDocument.Parse(output.ToString()).RootElement);
+            Assert.NotNull(parsed.Manifest);
+            Assert.Equal(["app.jar", "commons-text-1.10.0.jar"], parsed.Manifest.Artifacts.Select(a => a.Name));
+            Assert.All(parsed.Manifest.Artifacts, a => Assert.Null(a.Mvid));
+            var digest = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(Path.Combine(dir.FullName, "app.jar"))));
+            Assert.Equal(digest, parsed.Manifest.Artifacts[0].Digest);
+
+            // Two different files with one name: Aftory matches by name, so the manifest is refused instead of guessed.
+            Jar(Path.Combine(dir.FullName, "plugins", "app.jar"), "another app");
+            var error = new StringWriter();
+            Assert.NotEqual(0, await Cli.RunAsync(["manifest", "--kind", "jvm", "--release", "java-b1", "--version", "2.0.0", "--publish-dir", dir.FullName],
+                TextWriter.Null, error, _ => null, null, CancellationToken.None));
+            Assert.Contains("app.jar", error.ToString(), StringComparison.Ordinal);
+            Assert.Equal(2, await Cli.RunAsync(["manifest", "--kind", "python", "--release", "r", "--version", "1", "--publish-dir", dir.FullName], TextWriter.Null,
+                TextWriter.Null, _ => null, null, CancellationToken.None));
+        }
+        finally
+        {
+            dir.Delete(recursive: true);
+        }
+    }
+
     [Theory]
     [InlineData("AFTORY_TOKEN missing")]
     [InlineData("--token on the command line")]

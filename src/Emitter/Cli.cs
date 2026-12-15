@@ -9,7 +9,7 @@ public static class Cli
 {
     public const string Usage = """
         usage:
-          aftory-emit manifest   --release <id> --version <label> --publish-dir <dir> [--published-at <utc>] [--out <file>]
+          aftory-emit manifest   --release <id> --version <label> --publish-dir <dir> [--kind dotnet|jvm] [--published-at <utc>] [--out <file>]
           aftory-emit release    --product <externalId> --manifest <file>
           aftory-emit sbom       --product <externalId> --release <id> --file <cyclonedx.json>
           aftory-emit deployment --installation <externalId> --node <externalId> --release <id> --run <runId>
@@ -40,12 +40,21 @@ public static class Cli
         {
             if (args[0] == "manifest")
             {
-                var manifest = ReleaseManifestBuilder.Build(Need(o, "release"), Need(o, "version"), Need(o, "publish-dir"), Time(o, "published-at"));
+                var kind = o.TryGetValue("kind", out var k) ? k : "dotnet";
+                if (kind is not ("dotnet" or "jvm"))
+                {
+                    await error.WriteLineAsync(Usage);
+                    return 2;
+                }
+
+                var manifest = kind == "jvm"
+                    ? ReleaseManifestBuilder.BuildJvm(Need(o, "release"), Need(o, "version"), Need(o, "publish-dir"), Time(o, "published-at"))
+                    : ReleaseManifestBuilder.Build(Need(o, "release"), Need(o, "version"), Need(o, "publish-dir"), Time(o, "published-at"));
                 var text = manifest.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true }) + "\n";
                 if (o.TryGetValue("out", out var file))
                 {
                     await File.WriteAllTextAsync(file, text, ct);
-                    await output.WriteLineAsync($"{manifest["artifacts"]!.AsArray().Count} assemblies -> {file}");
+                    await output.WriteLineAsync($"{manifest["artifacts"]!.AsArray().Count} {(kind == "jvm" ? "JARs" : "assemblies")} -> {file}");
                 }
                 else
                 {

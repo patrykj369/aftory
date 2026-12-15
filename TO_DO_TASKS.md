@@ -50,7 +50,6 @@ Bez stałych cykli wydań: funkcje powstają po kolei, każda jako osobne zadani
 
 | ID | P | Zadanie | Zależności | AC / wymagania |
 |---|---|---|---|---|
-| PSCP-088 | P1 | Raporty skanerów: Trivy, Grype, OSV-Scanner, SARIF | 014 | Adaptery na format ustaleń z docs/23, fixtures z prawdziwych narzędzi; wchodzi, gdy używa go firma pilotażowa |
 | PSCP-089 | P1 | Collector SDK dla Javy (JVM): spike metody tożsamości, potem SDK | 045 | Wybór właściciela 2026-12-10; tożsamość z SHA-256 JAR-ów faktycznie załadowanych; lab jak PSCP-002; „wspierane” dopiero po testach (ADR-026) |
 
 ## P1 — po pełnym pionowym przepływie i decyzji

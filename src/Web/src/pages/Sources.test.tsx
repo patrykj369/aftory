@@ -272,5 +272,7 @@ describe('SourceDetail', () => {
     expect(within(section).getByText(/AddAftoryCollector/)).toBeTruthy();
     expect(within(section).getByText('AFTORY_COLLECTOR_TOKEN')).toBeTruthy();
     expect(within(section).getByText('AFTORY_COLLECTOR_DISABLED=true')).toBeTruthy();
+    expect(within(section).getByLabelText('Integration in the JVM (Java agent)').textContent).toContain('-javaagent:aftory-collector.jar');
+    expect(within(section).getByText(/collector-sdk-jvm-v1/)).toBeTruthy();
   });
 });
