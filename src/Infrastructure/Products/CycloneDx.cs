@@ -121,7 +121,9 @@ public sealed class CycloneDxValidator
 
         if (Text(root, "bomFormat") != "CycloneDX")
         {
-            return [new SbomIssue("bomFormat", "Must be \"CycloneDX\". Only CycloneDX JSON is supported.")];
+            return [new SbomIssue("bomFormat", root.TryGetProperty("spdxVersion", out _)
+                ? $"Must be \"CycloneDX\". This looks like SPDX JSON: send it as {SbomFormats.SpdxJsonMediaType}."
+                : "Must be \"CycloneDX\" for CycloneDX JSON.")];
         }
 
         version = Text(root, "specVersion");
@@ -130,7 +132,7 @@ public sealed class CycloneDxValidator
             : [new SbomIssue("specVersion", $"Supported versions: {string.Join(", ", SupportedVersions)}. Got: {version ?? "none"}.")];
     }
 
-    private static SbomAnalysis Rejected(params SbomIssue[] issues) => new(issues, null, null, null, null, null, null, []);
+    internal static SbomAnalysis Rejected(params SbomIssue[] issues) => new(issues, null, null, null, null, null, null, []);
 
     private Task<JsonSchema> LoadAsync(string version) =>
         JsonSchema.FromFileAsync(Path.Combine(_schemaRoot, version, $"bom-{version}.schema.json"));

@@ -33,21 +33,23 @@ public sealed record SbomImportView(SbomImport Import, JobState JobState, string
 public sealed class SbomImports(AftoryDbContext db, ITenantScope scope, RawDocumentStore store, JobScheduler jobs, AuditLog audit, IClock clock)
 {
     public const string JobType = "sbom.import";
-    public const string MediaType = "application/vnd.cyclonedx+json";
 
     private Guid Tenant => scope.TenantId ?? throw new InvalidOperationException("SBOM import used outside a tenant scope.");
 
-    public async Task<SbomSubmitResult> SubmitAsync(Guid releaseId, ReadOnlyMemory<byte> document, Guid? actor, CancellationToken ct)
+    public Task<SbomSubmitResult> SubmitAsync(Guid releaseId, ReadOnlyMemory<byte> document, Guid? actor, CancellationToken ct) =>
+        SubmitAsync(releaseId, SbomFormats.CycloneDxJson, document, actor, ct);
+
+    public async Task<SbomSubmitResult> SubmitAsync(Guid releaseId, string format, ReadOnlyMemory<byte> document, Guid? actor, CancellationToken ct)
     {
         if (!await db.Releases.AnyAsync(r => r.Id == releaseId, ct))
         {
             return new(SbomSubmitOutcome.NotFound);
         }
 
-        var issues = CycloneDxValidator.Precheck(document);
+        var issues = SbomValidator.Precheck(format, document);
         if (issues.Count > 0)
         {
-            audit.Add("sbom.rejected", Tenant, AuditOutcome.Denied, "release", releaseId.ToString(), new { stage = "precheck", issues = issues.Count });
+            audit.Add("sbom.rejected", Tenant, AuditOutcome.Denied, "release", releaseId.ToString(), new { stage = "precheck", format, issues = issues.Count });
             await db.SaveChangesAsync(ct);
             return new(SbomSubmitOutcome.Invalid, Issues: issues);
         }
@@ -56,7 +58,7 @@ public sealed class SbomImports(AftoryDbContext db, ITenantScope scope, RawDocum
         {
             try
             {
-                return await SubmitOnceAsync(releaseId, document, actor, ct);
+                return await SubmitOnceAsync(releaseId, format, document, actor, ct);
             }
             catch (DbUpdateException ex) when (attempt == 0 && ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
             {
@@ -66,10 +68,10 @@ public sealed class SbomImports(AftoryDbContext db, ITenantScope scope, RawDocum
         }
     }
 
-    private async Task<SbomSubmitResult> SubmitOnceAsync(Guid releaseId, ReadOnlyMemory<byte> document, Guid? actor, CancellationToken ct)
+    private async Task<SbomSubmitResult> SubmitOnceAsync(Guid releaseId, string format, ReadOnlyMemory<byte> document, Guid? actor, CancellationToken ct)
     {
         await using var content = new MemoryStream(document.ToArray(), writable: false);
-        var raw = await store.PutAsync(Tenant, content, MediaType, ct);
+        var raw = await store.PutAsync(Tenant, content, SbomFormats.MediaType(format), ct);
         var current = await CurrentRevisionAsync(releaseId, ct);
         if (current?.DocumentSha256 == raw.Sha256)
         {
@@ -89,6 +91,7 @@ public sealed class SbomImports(AftoryDbContext db, ITenantScope scope, RawDocum
                 TenantId = Tenant,
                 ReleaseId = releaseId,
                 DocumentSha256 = raw.Sha256,
+                Format = format,
                 Size = raw.Size,
                 JobId = job.Id,
                 CreatedAt = clock.UtcNow,
@@ -96,7 +99,7 @@ public sealed class SbomImports(AftoryDbContext db, ITenantScope scope, RawDocum
             };
             db.SbomImports.Add(import);
             audit.Add("sbom.submitted", Tenant, objectType: "release", objectId: releaseId.ToString(),
-                details: new { importId = import.Id, sha256 = raw.Sha256, size = raw.Size });
+                details: new { importId = import.Id, format, sha256 = raw.Sha256, size = raw.Size });
         }
 
         await db.SaveChangesAsync(ct);
@@ -154,7 +157,7 @@ public sealed class SbomImports(AftoryDbContext db, ITenantScope scope, RawDocum
 }
 
 /// <summary>Worker side of the import: full schema validation, then a new revision or a recorded rejection.</summary>
-public sealed class SbomImportHandler(AftoryDbContext db, RawDocumentStore store, CycloneDxValidator validator, AuditLog audit, Outbox outbox, IClock clock)
+public sealed class SbomImportHandler(AftoryDbContext db, RawDocumentStore store, SbomValidator validator, AuditLog audit, Outbox outbox, IClock clock)
     : IJobHandler
 {
     public string Type => SbomImports.JobType;
@@ -177,7 +180,7 @@ public sealed class SbomImportHandler(AftoryDbContext db, RawDocumentStore store
             document = buffer.ToArray();
         }
 
-        var analysis = await validator.AnalyzeAsync(document, ct);
+        var analysis = await validator.AnalyzeAsync(import.Format, document, ct);
         var now = clock.UtcNow;
         if (!analysis.Valid)
         {
@@ -185,7 +188,7 @@ public sealed class SbomImportHandler(AftoryDbContext db, RawDocumentStore store
             import.Errors = JsonSerializer.Serialize(analysis.Issues, JsonSerializerOptions.Web);
             import.CompletedAt = now;
             audit.Add("sbom.rejected", import.TenantId, AuditOutcome.Denied, "release", import.ReleaseId.ToString(),
-                new { stage = "schema", importId, issues = analysis.Issues.Count });
+                new { stage = "schema", importId, format = import.Format, issues = analysis.Issues.Count });
             await db.SaveChangesAsync(ct);
             return;
         }
@@ -211,7 +214,7 @@ public sealed class SbomImportHandler(AftoryDbContext db, RawDocumentStore store
             ReleaseId = import.ReleaseId,
             Revision = (current?.Revision ?? 0) + 1,
             DocumentSha256 = import.DocumentSha256,
-            Format = CycloneDxValidator.Format,
+            Format = import.Format,
             SpecVersion = analysis.SpecVersion!,
             SerialNumber = analysis.SerialNumber,
             BomVersion = analysis.BomVersion,

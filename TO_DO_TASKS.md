@@ -50,7 +50,8 @@ Bez stałych cykli wydań: funkcje powstają po kolei, każda jako osobne zadani
 
 | ID | P | Zadanie | Zależności | AC / wymagania |
 |---|---|---|---|---|
-| PSCP-089 | P1 | Collector SDK dla Javy (JVM): spike metody tożsamości, potem SDK | 045 | Wybór właściciela 2026-12-10; tożsamość z SHA-256 JAR-ów faktycznie załadowanych; lab jak PSCP-002; „wspierane” dopiero po testach (ADR-026) |
+
+Wszystkie pozycje M6 z 2026-12-10 są w DONE_TASKS.md (ostatnia PSCP-089, 2026-12-15). Dalsze funkcje bierzemy z sekcji P1 niżej, w jej kolejności (od PSCP-060), dopóki właściciel nie ustali inaczej.
 
 ## P1 — po pełnym pionowym przepływie i decyzji
 

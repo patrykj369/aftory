@@ -1,0 +1,134 @@
+SPDXVersion: SPDX-2.3
+DataLicense: CC0-1.0
+SPDXID: SPDXRef-DOCUMENT
+DocumentName: .
+DocumentNamespace: https://anchore.com/syft/dir/3f75690c-dcef-478b-ae44-4fb6cf2e82fd
+LicenseListVersion: 3.29
+Creator: Organization: Anchore, Inc
+Creator: Tool: syft-1.57.2
+Created: 2026-12-15T18:05:24Z
+
+##### Unpackaged files
+
+FileName: lab-java-app.jar
+SPDXID: SPDXRef-File-lab-java-app.jar-84f8448c5222240a
+FileType: APPLICATION
+FileType: ARCHIVE
+FileChecksum: SHA1: 3b1fc49ef3627d0ddba15116dd15439129dbb026
+FileChecksum: SHA256: a672a9d73bafda8d5605ab9f0134e58ac329c40b8c41bd12c74e62d95b98d1a5
+LicenseConcluded: NOASSERTION
+LicenseInfoInFile: NOASSERTION
+FileCopyrightText: NOASSERTION
+
+FileName: lib/commons-lang3-3.11.jar
+SPDXID: SPDXRef-File-lib-commons-lang3-3.11.jar-0f6eeba44cc7ae61
+FileType: APPLICATION
+FileType: ARCHIVE
+FileChecksum: SHA1: 68e9a6adf7cf8eb7e9d31bbc554c7c75eeaac568
+FileChecksum: SHA256: 4ee380259c068d1dbe9e84ab52186f2acd65de067ec09beff731fca1697fdb16
+LicenseConcluded: NOASSERTION
+LicenseInfoInFile: NOASSERTION
+FileCopyrightText: NOASSERTION
+
+FileName: lib/commons-text-1.9.jar
+SPDXID: SPDXRef-File-lib-commons-text-1.9.jar-a8e59db4346e959a
+FileType: APPLICATION
+FileType: ARCHIVE
+FileChecksum: SHA1: ba6ac8c2807490944a0a27f6f8e68fb5ed2e80e2
+FileChecksum: SHA256: 0812f284ac5dd0d617461d9a2ab6ac6811137f25122dfffd4788a4871e732d00
+LicenseConcluded: NOASSERTION
+LicenseInfoInFile: NOASSERTION
+FileCopyrightText: NOASSERTION
+
+##### Package: .
+
+PackageName: .
+SPDXID: SPDXRef-DocumentRoot-Directory-.
+PackageSupplier: NOASSERTION
+PackageDownloadLocation: NOASSERTION
+PrimaryPackagePurpose: FILE
+PackageVerificationCode: f5b5db55077adc36011b752c3b5eba4033b0ccfd
+PackageLicenseConcluded: NOASSERTION
+PackageLicenseDeclared: NOASSERTION
+PackageCopyrightText: NOASSERTION
+
+##### Package: commons-lang3
+
+PackageName: commons-lang3
+SPDXID: SPDXRef-Package-java-archive-commons-lang3-3ca61eed509481aa
+PackageVersion: 3.11
+PackageSupplier: Organization: The Apache Software Foundation
+PackageOriginator: Organization: The Apache Software Foundation
+PackageDownloadLocation: NOASSERTION
+FilesAnalyzed: false
+PackageChecksum: SHA1: 68e9a6adf7cf8eb7e9d31bbc554c7c75eeaac568
+PackageSourceInfo: acquired package info from installed java archive: /lib/commons-lang3-3.11.jar
+PackageLicenseConcluded: NOASSERTION
+PackageLicenseDeclared: Apache-2.0
+PackageCopyrightText: NOASSERTION
+ExternalRef: SECURITY cpe23Type cpe:2.3:a:apache:commons-lang3:3.11:*:*:*:*:*:*:*
+ExternalRef: SECURITY cpe23Type cpe:2.3:a:apache:commons_lang3:3.11:*:*:*:*:*:*:*
+ExternalRef: SECURITY cpe23Type cpe:2.3:a:apache:commons:3.11:*:*:*:*:*:*:*
+ExternalRef: SECURITY cpe23Type cpe:2.3:a:apache:lang3:3.11:*:*:*:*:*:*:*
+ExternalRef: PACKAGE-MANAGER purl pkg:maven/org.apache.commons/commons-lang3@3.11
+
+##### Package: commons-text
+
+PackageName: commons-text
+SPDXID: SPDXRef-Package-java-archive-commons-text-6a8d23ea32b27dcc
+PackageVersion: 1.9
+PackageSupplier: Organization: The Apache Software Foundation
+PackageOriginator: Organization: The Apache Software Foundation
+PackageDownloadLocation: NOASSERTION
+FilesAnalyzed: false
+PackageChecksum: SHA1: ba6ac8c2807490944a0a27f6f8e68fb5ed2e80e2
+PackageSourceInfo: acquired package info from installed java archive: /lib/commons-text-1.9.jar
+PackageLicenseConcluded: NOASSERTION
+PackageLicenseDeclared: Apache-2.0
+PackageCopyrightText: NOASSERTION
+ExternalRef: SECURITY cpe23Type cpe:2.3:a:apache:commons-text:1.9:*:*:*:*:*:*:*
+ExternalRef: SECURITY cpe23Type cpe:2.3:a:apache:commons_text:1.9:*:*:*:*:*:*:*
+ExternalRef: SECURITY cpe23Type cpe:2.3:a:apache:commons:1.9:*:*:*:*:*:*:*
+ExternalRef: PACKAGE-MANAGER purl pkg:maven/org.apache.commons/commons-text@1.9
+
+##### Package: lab-java-app
+
+PackageName: lab-java-app
+SPDXID: SPDXRef-Package-java-archive-lab-java-app-f7bfaa7f138681dd
+PackageVersion: 2.0.0
+PackageSupplier: NOASSERTION
+PackageDownloadLocation: NOASSERTION
+FilesAnalyzed: false
+PackageChecksum: SHA1: 3b1fc49ef3627d0ddba15116dd15439129dbb026
+PackageSourceInfo: acquired package info from installed java archive: /lab-java-app.jar
+PackageLicenseConcluded: NOASSERTION
+PackageLicenseDeclared: NOASSERTION
+PackageCopyrightText: NOASSERTION
+ExternalRef: SECURITY cpe23Type cpe:2.3:a:lab-java-app:lab-java-app:2.0.0:*:*:*:*:*:*:*
+ExternalRef: SECURITY cpe23Type cpe:2.3:a:lab-java-app:lab_java_app:2.0.0:*:*:*:*:*:*:*
+ExternalRef: SECURITY cpe23Type cpe:2.3:a:lab_java_app:lab-java-app:2.0.0:*:*:*:*:*:*:*
+ExternalRef: SECURITY cpe23Type cpe:2.3:a:lab_java_app:lab_java_app:2.0.0:*:*:*:*:*:*:*
+ExternalRef: SECURITY cpe23Type cpe:2.3:a:lab-java:lab-java-app:2.0.0:*:*:*:*:*:*:*
+ExternalRef: SECURITY cpe23Type cpe:2.3:a:lab-java:lab_java_app:2.0.0:*:*:*:*:*:*:*
+ExternalRef: SECURITY cpe23Type cpe:2.3:a:lab_java:lab-java-app:2.0.0:*:*:*:*:*:*:*
+ExternalRef: SECURITY cpe23Type cpe:2.3:a:lab_java:lab_java_app:2.0.0:*:*:*:*:*:*:*
+ExternalRef: SECURITY cpe23Type cpe:2.3:a:lab:lab-java-app:2.0.0:*:*:*:*:*:*:*
+ExternalRef: SECURITY cpe23Type cpe:2.3:a:lab:lab_java_app:2.0.0:*:*:*:*:*:*:*
+ExternalRef: PACKAGE-MANAGER purl pkg:maven/aftory.lab/lab-java-app@2.0.0
+
+##### Relationships
+
+Relationship: SPDXRef-Package-java-archive-commons-lang3-3ca61eed509481aa OTHER SPDXRef-File-lib-commons-lang3-3.11.jar-0f6eeba44cc7ae61
+RelationshipComment: evident-by: indicates the package's existence is evident by the given file
+Relationship: SPDXRef-Package-java-archive-commons-text-6a8d23ea32b27dcc OTHER SPDXRef-File-lib-commons-text-1.9.jar-a8e59db4346e959a
+RelationshipComment: evident-by: indicates the package's existence is evident by the given file
+Relationship: SPDXRef-Package-java-archive-lab-java-app-f7bfaa7f138681dd OTHER SPDXRef-File-lab-java-app.jar-84f8448c5222240a
+RelationshipComment: evident-by: indicates the package's existence is evident by the given file
+Relationship: SPDXRef-DocumentRoot-Directory-. CONTAINS SPDXRef-Package-java-archive-commons-lang3-3ca61eed509481aa
+Relationship: SPDXRef-DocumentRoot-Directory-. CONTAINS SPDXRef-Package-java-archive-commons-text-6a8d23ea32b27dcc
+Relationship: SPDXRef-DocumentRoot-Directory-. CONTAINS SPDXRef-Package-java-archive-lab-java-app-f7bfaa7f138681dd
+Relationship: SPDXRef-DocumentRoot-Directory-. CONTAINS SPDXRef-File-lab-java-app.jar-84f8448c5222240a
+Relationship: SPDXRef-DocumentRoot-Directory-. CONTAINS SPDXRef-File-lib-commons-lang3-3.11.jar-0f6eeba44cc7ae61
+Relationship: SPDXRef-DocumentRoot-Directory-. CONTAINS SPDXRef-File-lib-commons-text-1.9.jar-a8e59db4346e959a
+Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-DocumentRoot-Directory-.
+

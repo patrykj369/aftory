@@ -30,6 +30,7 @@
     <None Include="..\..\lab\fixtures\swap\1-no-restart\*.json" LinkBase="fixtures/lab-swap-1" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\lab\fixtures\swap\2-after-restart\*.json" LinkBase="fixtures/lab-swap-2" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\lab\fixtures\sbom\*.json" LinkBase="fixtures/sbom" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\lab\fixtures\sbom-formats\*.json;..\..\lab\fixtures\sbom-formats\*.spdx;..\..\lab\fixtures\sbom-formats\*.xml" LinkBase="fixtures/sbom-formats" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\lab\fixtures\dtrack\*.json" LinkBase="fixtures/dtrack" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\lab\fixtures\scanners\*.json;..\..\lab\fixtures\scanners\*.sarif" LinkBase="fixtures/scanners" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\contracts\fixtures\valid\findings-*.json;..\..\contracts\fixtures\invalid\findings-*.json" LinkBase="fixtures/findings" CopyToOutputDirectory="PreserveNewest" />

@@ -29,6 +29,7 @@ const revision = (n: number, current: boolean): SbomRevision => ({
 const imported = (over: Partial<SbomImport>): SbomImport => ({
   id: 'i1',
   releaseId: 'r1',
+  format: 'cyclonedx-json',
   status: 'accepted',
   documentSha256: 'a'.repeat(64),
   size: 100,
@@ -45,18 +46,16 @@ const imported = (over: Partial<SbomImport>): SbomImport => ({
 
 const client = (over: Partial<SbomClient> = {}): SbomClient => ({
   listSbomRevisions: vi.fn().mockResolvedValue([revision(2, true), revision(1, false)]),
-  listSbomImports: vi
-    .fn()
-    .mockResolvedValue([
-      imported({}),
-      imported({
-        id: 'i2',
-        status: 'rejected',
-        revision: null,
-        revisionId: null,
-        errors: [{ path: 'components[0].type', message: 'Value is not one of the allowed values.' }],
-      }),
-    ]),
+  listSbomImports: vi.fn().mockResolvedValue([
+    imported({}),
+    imported({
+      id: 'i2',
+      status: 'rejected',
+      revision: null,
+      revisionId: null,
+      errors: [{ path: 'components[0].type', message: 'Value is not one of the allowed values.' }],
+    }),
+  ]),
   listSbomComponents: vi.fn().mockResolvedValue({
     items: [
       {
@@ -89,7 +88,7 @@ describe('SbomPanel', () => {
     renderPanel(api);
 
     expect(await screen.findByText('pkg:nuget/Newtonsoft.Json@12.0.3')).toBeTruthy();
-    expect(screen.getByText('CycloneDX 1.7')).toBeTruthy();
+    expect(screen.getByText('CycloneDX 1.7 JSON')).toBeTruthy();
     expect(screen.getByText('Rejected')).toBeTruthy();
     expect(screen.getByText('components[0].type')).toBeTruthy();
     expect(api.listSbomComponents).toHaveBeenCalledWith('t1', 'rev2', '', null, expect.anything());
@@ -99,17 +98,37 @@ describe('SbomPanel', () => {
   });
 
   it('sends the chosen file as it is and reports a refusal with its fields', async () => {
-    const importSbom = vi
-      .fn()
-      .mockRejectedValue(new ApiError(400, undefined, { specVersion: ['Supported versions: 1.6, 1.7. Got: 1.4.'] }));
+    const importSbom = vi.fn().mockRejectedValue(new ApiError(400, undefined, { specVersion: ['Supported versions: 1.6, 1.7. Got: 1.4.'] }));
     renderPanel(client({ importSbom }));
     const file = new File(['{"bomFormat":"CycloneDX","specVersion":"1.4"}'], 'bom.json', { type: 'application/json' });
 
-    fireEvent.change(await screen.findByLabelText('CycloneDX JSON (1.6 or 1.7)'), { target: { files: [file] } });
+    fireEvent.change(await screen.findByLabelText('SBOM file'), { target: { files: [file] } });
     fireEvent.click(screen.getByRole('button', { name: 'Import SBOM' }));
 
     expect(await screen.findByText('specVersion')).toBeTruthy();
-    expect(importSbom).toHaveBeenCalledWith('t1', 'r1', file);
+    expect(screen.getByText('The file is not a valid document in the chosen format:')).toBeTruthy();
+    expect(importSbom).toHaveBeenCalledWith('t1', 'r1', file, 'cyclonedx-json');
+  });
+
+  it('guesses the format from the file name and lets the person change it before sending', async () => {
+    const importSbom = vi.fn().mockResolvedValue({});
+    renderPanel(client({ importSbom }));
+    const file = new File(['SPDXVersion: SPDX-2.3'], 'app.spdx', { type: '' });
+
+    fireEvent.change(await screen.findByLabelText('SBOM file'), { target: { files: [file] } });
+    const format = screen.getByLabelText<HTMLSelectElement>('Format (CycloneDX 1.6/1.7, SPDX 2.2/2.3)');
+    expect(format.value).toBe('spdx-tag-value');
+    fireEvent.change(format, { target: { value: 'spdx-json' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Import SBOM' }));
+
+    expect(await screen.findByText('Received. Validation runs in the background; the result appears below.')).toBeTruthy();
+    expect(importSbom).toHaveBeenCalledWith('t1', 'r1', file, 'spdx-json');
+  });
+
+  it('names the format of an SPDX revision', async () => {
+    renderPanel(client({ listSbomRevisions: vi.fn().mockResolvedValue([{ ...revision(1, true), format: 'spdx-tag-value', specVersion: '2.3' }]) }));
+
+    expect(await screen.findByText('SPDX 2.3 tag-value')).toBeTruthy();
   });
 
   it('offers no upload to viewers and says when there is no SBOM yet', async () => {

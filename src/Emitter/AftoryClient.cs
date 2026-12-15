@@ -46,9 +46,28 @@ public sealed class AftoryClient(HttpClient http, string token, int attempts = 4
     public Task<EmitResult> RegisterReleaseAsync(string productExternalId, string manifestJson, CancellationToken ct) =>
         SendAsync($"/api/v1/integration/products/{Uri.EscapeDataString(productExternalId)}/releases", manifestJson, "application/json", ct);
 
-    public Task<EmitResult> ImportSbomAsync(string productExternalId, string releaseExternalId, string sbomJson, CancellationToken ct) =>
+    /// <summary>SBOM formats Aftory accepts (PSCP-060) and the media type that names each of them.</summary>
+    public static readonly IReadOnlyDictionary<string, string> SbomMediaTypes = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["cyclonedx-json"] = "application/vnd.cyclonedx+json",
+        ["cyclonedx-xml"] = "application/vnd.cyclonedx+xml",
+        ["spdx-json"] = "application/spdx+json",
+        ["spdx-tag-value"] = "text/spdx",
+    };
+
+    /// <summary>The format a file name suggests when --format is not given: *.spdx.json, *.spdx, *.xml, otherwise CycloneDX JSON.</summary>
+    public static string SbomFormatOf(string fileName) =>
+        fileName.EndsWith(".spdx.json", StringComparison.OrdinalIgnoreCase) ? "spdx-json"
+        : fileName.EndsWith(".spdx", StringComparison.OrdinalIgnoreCase) ? "spdx-tag-value"
+        : fileName.EndsWith(".xml", StringComparison.OrdinalIgnoreCase) ? "cyclonedx-xml"
+        : "cyclonedx-json";
+
+    public Task<EmitResult> ImportSbomAsync(string productExternalId, string releaseExternalId, string sbom, CancellationToken ct) =>
+        ImportSbomAsync(productExternalId, releaseExternalId, sbom, "cyclonedx-json", ct);
+
+    public Task<EmitResult> ImportSbomAsync(string productExternalId, string releaseExternalId, string sbom, string format, CancellationToken ct) =>
         SendAsync($"/api/v1/integration/products/{Uri.EscapeDataString(productExternalId)}/releases/{Uri.EscapeDataString(releaseExternalId)}/sbom-imports",
-            sbomJson, "application/vnd.cyclonedx+json", ct);
+            sbom, SbomMediaTypes[format], ct);
 
     public Task<EmitResult> DeploymentAsync(Deployment deployment, CancellationToken ct) =>
         SendAsync("/api/v1/ingest/events", DeploymentEvent(deployment).ToJsonString(), "application/json", ct);

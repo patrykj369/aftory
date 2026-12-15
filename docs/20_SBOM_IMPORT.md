@@ -1,6 +1,6 @@
 # 20. Import SBOM, rewizje i przechowywanie oryginałów (PSCP-011)
 
-[← Rejestr produktów](19_PRODUCT_REGISTRY.md) · [Usługi platformy](18_PLATFORM_SERVICES.md) · [Kontrakty](../contracts/README.md)
+[← Rejestr produktów](19_PRODUCT_REGISTRY.md) · [Usługi platformy](18_PLATFORM_SERVICES.md) · [Kontrakty](../contracts/README.md) · [SPDX i CycloneDX XML (PSCP-060)](59_SBOM_FORMATS.md)
 
 Status: zaimplementowane w PSCP-011, do akceptacji w PR. Spełnia FR-012 i FR-013, test T-REG-02.
 
@@ -30,6 +30,6 @@ Status: zaimplementowane w PSCP-011, do akceptacji w PR. Spełnia FR-012 i FR-01
 
 ## Poza zakresem
 
-- SPDX i inne formaty: FR-014 (P1).
+- SPDX i inne formaty: FR-014, zrealizowane w PSCP-060 (CycloneDX XML, SPDX 2.2/2.3 JSON i tag-value), [docs/59](59_SBOM_FORMATS.md).
 - Import SBOM przez tożsamość integracji (pipeline): PSCP-020/041.
 - Oznaczanie zależnych ocen do review: PSCP-015 (konsument zdarzenia).

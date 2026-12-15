@@ -11,6 +11,7 @@
 #   lab/lab.sh e2e       the whole workflow against a real Aftory: pipeline, Dependency-Track, runtime, update, rollback (PSCP-044)
 #   lab/lab.sh java-build build the 3 Java lab builds and the JVM collector agent; manifests, SBOMs, SCA (PSCP-089; JDK 11+, Maven)
 #   lab/lab.sh java      run the Java builds with the JVM collector against a real Aftory: start, heartbeat, swap, restart (PSCP-089)
+#   lab/lab.sh sbom-formats SPDX JSON/tag-value and CycloneDX XML of Java build b101 from Syft and Trivy (PSCP-060; after java-build)
 #   lab/lab.sh down      stop and remove the installations
 #   lab/lab.sh all       build, up, observe, swap, down
 set -euo pipefail
@@ -207,6 +208,24 @@ java_run() {
   echo "result: $FIX/java/collector/results.md"
 }
 
+sbom_formats() {
+  local dir="$OUT/java/lab-java-b101" fix="$FIX/sbom-formats"
+  [ -d "$dir" ] || java_build
+  command -v syft >/dev/null && command -v trivy >/dev/null || { echo "sbom-formats needs syft and trivy on PATH" >&2; return 1; }
+  mkdir -p "$fix"
+  # Scanned from inside the build folder so no local path ends up in a document.
+  (cd "$dir" && SYFT_CHECK_FOR_APP_UPDATE=false syft scan dir:. -q \
+    -o spdx-json="$fix/lab-java-b101.syft.spdx.json" -o spdx-json@2.2="$fix/lab-java-b101.syft-2.2.spdx.json" \
+    -o spdx-tag-value="$fix/lab-java-b101.syft.spdx" -o cyclonedx-xml="$fix/lab-java-b101.syft.cdx.xml")
+  (cd "$dir" && trivy rootfs --quiet --format spdx-json -o "$fix/lab-java-b101.trivy.spdx.json" . \
+    && trivy rootfs --quiet --format spdx -o "$fix/lab-java-b101.trivy.spdx" .)
+  # SCA of the SPDX document itself: findings name the same purls as the SPDX packages.
+  trivy sbom --quiet --format json "$fix/lab-java-b101.syft.spdx.json" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const r=JSON.parse(s);delete r.CreatedAt;process.stdout.write(JSON.stringify(r,null,2)+"\n")})' \
+    > "$fix/lab-java-b101.trivy-scan-of-spdx.json"
+  echo "versions: $(syft version | sed -n 's/^Version: *//p') syft, $(trivy version | sed -n 's/^Version: //p') trivy" > "$fix/TOOLS.txt"
+  ls -l "$fix"
+}
+
 case "${1:-}" in
   build) build ;;
   up) up ;;
@@ -217,7 +236,8 @@ case "${1:-}" in
   e2e) e2e ;;
   java-build) java_build ;;
   java) java_run ;;
+  sbom-formats) sbom_formats ;;
   down) down ;;
   all) build && up && observe && swap && down ;;
-  *) sed -n '3,16p' "$0"; exit 2 ;;
+  *) sed -n '3,17p' "$0"; exit 2 ;;
 esac

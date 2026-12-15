@@ -1,0 +1,1 @@
+versions: 1.57.2 syft, 0.77.0 trivy

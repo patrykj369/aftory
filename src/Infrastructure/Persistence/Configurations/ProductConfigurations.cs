@@ -91,6 +91,7 @@ internal sealed class SbomImportConfiguration : IEntityTypeConfiguration<SbomImp
         b.Property(x => x.TenantId).HasColumnName("tenant_id");
         b.Property(x => x.ReleaseId).HasColumnName("release_id");
         b.Property(x => x.DocumentSha256).HasColumnName("document_sha256").HasMaxLength(64);
+        b.Property(x => x.Format).HasColumnName("format").HasMaxLength(30);
         b.Property(x => x.Size).HasColumnName("size");
         b.Property(x => x.Status).HasColumnName("status").HasMaxLength(20).HasConversion(SnakeEnum.Converter<SbomImportStatus>());
         b.Property(x => x.Errors).HasColumnName("errors").HasColumnType("jsonb");

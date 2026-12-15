@@ -79,6 +79,9 @@ public static class DependencyInjection
         services.AddScoped<InstalledBase.InstallationImports>();
         services.AddScoped<IJobHandler, InstalledBase.InstallationImportHandler>();
         services.AddSingleton<Products.CycloneDxValidator>();
+        services.AddSingleton<Products.CycloneDxXmlValidator>();
+        services.AddSingleton<Products.SpdxValidator>();
+        services.AddSingleton<Products.SbomValidator>();
         services.AddScoped<IJobHandler, Products.SbomImportHandler>();
         services.AddScoped<Findings.FindingImports>();
         services.AddScoped<Findings.ExploitDataService>();

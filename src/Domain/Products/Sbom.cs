@@ -26,6 +26,8 @@ public sealed class SbomImport : ITenantOwned
     public Guid TenantId { get; init; }
     public Guid ReleaseId { get; init; }
     public required string DocumentSha256 { get; init; }
+    /// <summary>The format named by the upload's media type (FR-014): cyclonedx-json, cyclonedx-xml, spdx-json or spdx-tag-value.</summary>
+    public required string Format { get; init; }
     public long Size { get; init; }
     public SbomImportStatus Status { get; set; } = SbomImportStatus.Queued;
     /// <summary>JSON array of { path, message }; at most 50 entries.</summary>
