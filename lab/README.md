@@ -69,6 +69,14 @@ lab/lab.sh java            # buildy jako procesy JVM z agentem przeciw prawdziwe
 
 Aplikacja Java (`java/app`, serwer HTTP z JDK i Commons Text) w trzech buildach: b101 z Commons Text 1.9 (CVE-2022-42889), b102 z 1.10.0, b103 z 1.9 i tą samą etykietą 2.0.1 co b102. Krok `java` uruchamia `JavaCollectorTests`: polityka bez metody, start b102, heartbeat, podmiana `commons-text-1.10.0.jar` bez restartu, restart na mieszance, b103, opt-out. Wynik i zdarzenia wysłane przez agenta: `fixtures/java/collector/`. Przebieg 2026-12-15 na Linuksie z OpenJDK 21: 12 z 12 zgodnie z EXPECTED.md. Decyzje: [docs/58](../docs/58_COLLECTOR_SDK_JVM.md).
 
+## Formaty SBOM: SPDX i CycloneDX XML (PSCP-060)
+
+```bash
+lab/lab.sh sbom-formats    # Syft i Trivy na buildzie Java b101 (po java-build): SPDX 2.3/2.2 JSON, tag-value, CycloneDX XML
+```
+
+Wynik w `fixtures/sbom-formats/` (wersje narzędzi w `TOOLS.txt`, przebieg 2026-12-15: Syft 1.57.2, Trivy 0.77.0) oraz skan Trivy samego SPDX, na którym testy sprawdzają dopasowanie ustaleń do komponentów. Narzędzia skanują z wnętrza katalogu builda, więc dokumenty nie zawierają lokalnych ścieżek. Decyzje: [docs/59](../docs/59_SBOM_FORMATS.md).
+
 ## E2E całego workflow (PSCP-044)
 
 ```bash

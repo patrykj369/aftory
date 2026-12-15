@@ -11,7 +11,9 @@ public static class Cli
         usage:
           aftory-emit manifest   --release <id> --version <label> --publish-dir <dir> [--kind dotnet|jvm] [--published-at <utc>] [--out <file>]
           aftory-emit release    --product <externalId> --manifest <file>
-          aftory-emit sbom       --product <externalId> --release <id> --file <cyclonedx.json>
+          aftory-emit sbom       --product <externalId> --release <id> --file <sbom>
+                                 [--format cyclonedx-json|cyclonedx-xml|spdx-json|spdx-tag-value]  (default from the file name:
+                                 *.spdx.json, *.spdx, *.xml, otherwise CycloneDX JSON)
           aftory-emit deployment --installation <externalId> --node <externalId> --release <id> --run <runId>
                                  [--attempt <n>] [--result succeeded|failed|canceled] [--system <name>] [--at <utc>]
           aftory-emit event      --file <event.json> [--dry-run]   (an ingest event, e.g. written by aftory-measure)
@@ -64,7 +66,8 @@ public static class Cli
                 return 0;
             }
 
-            if (args[0] is not ("release" or "sbom" or "deployment" or "event"))
+            if (args[0] is not ("release" or "sbom" or "deployment" or "event")
+                || (args[0] == "sbom" && o.TryGetValue("format", out var f) && !AftoryClient.SbomMediaTypes.ContainsKey(f)))
             {
                 await error.WriteLineAsync(Usage);
                 return 2;
@@ -101,7 +104,8 @@ public static class Cli
                 var result = args[0] switch
                 {
                     "release" => await client.RegisterReleaseAsync(Need(o, "product"), await File.ReadAllTextAsync(Need(o, "manifest"), ct), ct),
-                    "sbom" => await client.ImportSbomAsync(Need(o, "product"), Need(o, "release"), await File.ReadAllTextAsync(Need(o, "file"), ct), ct),
+                    "sbom" => await client.ImportSbomAsync(Need(o, "product"), Need(o, "release"), await File.ReadAllTextAsync(Need(o, "file"), ct),
+                        o.GetValueOrDefault("format") ?? AftoryClient.SbomFormatOf(Need(o, "file")), ct),
                     "event" => await client.EventAsync(await File.ReadAllTextAsync(Need(o, "file"), ct), ct),
                     _ => await client.DeploymentAsync(new Deployment(Need(o, "installation"), Need(o, "node"), Need(o, "release"), Need(o, "run"),
                         Result(o.GetValueOrDefault("result", "succeeded")), Time(o, "at") ?? DateTimeOffset.UtcNow, o.GetValueOrDefault("system", "azure-devops"),

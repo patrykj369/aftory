@@ -4450,6 +4450,12 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .HasColumnType("jsonb")
                         .HasColumnName("errors");
 
+                    b.Property<string>("Format")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("format");
+
                     b.Property<Guid>("JobId")
                         .HasColumnType("uuid")
                         .HasColumnName("job_id");

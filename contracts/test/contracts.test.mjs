@@ -187,7 +187,7 @@ test('real lab SBOMs are valid against the vendored official CycloneDX schemas (
   for (const version of ['1.6', '1.7']) {
     // The official schemas are draft-07 and carry annotation keywords (meta:enum), hence not strict.
     const cdx = new AjvDraft7({ allErrors: true, strict: false, validateFormats: false });
-    for (const f of readdirSync(join(vendor, version))) cdx.addSchema(json(join(vendor, version, f)), f);
+    for (const f of readdirSync(join(vendor, version)).filter((n) => n.endsWith('.json'))) cdx.addSchema(json(join(vendor, version, f)), f);
     const validate = cdx.getSchema(`bom-${version}.schema.json`);
     assert.ok(validate, `bom-${version} schema compiles`);
     for (const f of readdirSync(join(lab, 'sbom'))) {
@@ -202,6 +202,23 @@ test('real lab SBOMs are valid against the vendored official CycloneDX schemas (
   }
 });
 
+test('real SPDX JSON from Syft and Trivy is valid against the vendored official SPDX schemas (PSCP-060)', () => {
+  const vendor = join(root, 'schemas', 'vendor', 'spdx');
+  const dir = join(lab, 'sbom-formats');
+  const files = readdirSync(dir).filter((n) => n.endsWith('.spdx.json'));
+  assert.ok(files.length >= 3, 'lab/fixtures/sbom-formats has the SPDX JSON fixtures');
+  for (const version of ['2.2', '2.3']) {
+    const spdx = new AjvDraft7({ allErrors: true, strict: false, validateFormats: false });
+    const validate = spdx.compile(json(join(vendor, version, 'spdx-schema.json')));
+    for (const f of files) {
+      const doc = json(join(dir, f));
+      if (doc.spdxVersion !== `SPDX-${version}`) continue;
+      assert.ok(validate(doc), `${f}: ${JSON.stringify(validate.errors?.slice(0, 3))}`);
+    }
+    assert.equal(validate({ spdxVersion: `SPDX-${version}`, SPDXID: 'SPDXRef-DOCUMENT', name: 'x', dataLicense: 'CC0-1.0' }), false, 'creationInfo is required');
+  }
+});
+
 test('exported VEX examples are valid OpenVEX 0.2.0 and CycloneDX 1.6 (PSCP-061)', () => {
   const vex = join(root, 'fixtures', 'vex');
   // The official OpenVEX schema is draft 2020-12 with format "iri", which ajv-formats does not define.
@@ -213,7 +230,7 @@ test('exported VEX examples are valid OpenVEX 0.2.0 and CycloneDX 1.6 (PSCP-061)
 
   const cdx = new AjvDraft7({ allErrors: true, strict: false, validateFormats: false });
   const vendor = join(root, 'schemas', 'vendor', 'cyclonedx', '1.6');
-  for (const f of readdirSync(vendor)) cdx.addSchema(json(join(vendor, f)), f);
+  for (const f of readdirSync(vendor).filter((n) => n.endsWith('.json'))) cdx.addSchema(json(join(vendor, f)), f);
   const validateCdx = cdx.getSchema('bom-1.6.schema.json');
   const cdxDoc = json(join(vex, 'lab-app-b101.vex.cdx.json'));
   assert.ok(validateCdx(cdxDoc), JSON.stringify(validateCdx.errors?.slice(0, 3)));

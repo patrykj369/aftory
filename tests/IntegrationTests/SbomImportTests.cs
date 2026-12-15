@@ -153,11 +153,81 @@ public class SbomImportTests(PostgresApiFactory factory) : IClassFixture<Postgre
         Assert.True(await db.AuditEvents.AnyAsync(e => e.TenantId == tenant && e.Action == "sbom.rejected"));
     }
 
+    private sealed record FormatRevision(Guid Id, string Format, string SpecVersion, int ComponentCount, string? SubjectName);
+    private sealed record FormatImport(string Format, string Status);
+    private sealed record FindingComponent(string? Purl);
+    private sealed record FindingRow(string VulnerabilityId, FindingComponent Component, bool? InCurrentSbom);
+
+    [Theory]
+    [InlineData("lab-java-b101.syft.spdx.json", "application/spdx+json", "spdx-json", "2.3", ".spdx.json")]
+    [InlineData("lab-java-b101.syft-2.2.spdx.json", "application/spdx+json", "spdx-json", "2.2", ".spdx.json")]
+    [InlineData("lab-java-b101.trivy.spdx", "text/spdx", "spdx-tag-value", "2.3", ".spdx")]
+    [InlineData("lab-java-b101.syft.cdx.xml", "application/vnd.cyclonedx+xml", "cyclonedx-xml", "1.7", ".cdx.xml")]
+    public async Task Spdx_and_cyclonedx_xml_become_revisions_and_come_back_byte_for_byte(string file, string mediaType, string format, string version, string extension)
+    {
+        var (_, client, release) = await ReleaseAsync();
+        var bytes = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "fixtures", "sbom-formats", file));
+        var body = new ByteArrayContent(bytes);
+        body.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(mediaType);
+
+        Assert.Equal(HttpStatusCode.Accepted, (await client.PostAsync(U($"/api/v1/releases/{release}/sbom-imports"), body)).StatusCode);
+        await DrainAsync();
+
+        var import = Assert.Single((await client.GetFromJsonAsync<ListOf<FormatImport>>(U($"/api/v1/releases/{release}/sbom-imports")))!.Items);
+        Assert.Equal((format, "accepted"), (import.Format, import.Status));
+        var revision = Assert.Single((await client.GetFromJsonAsync<ListOf<FormatRevision>>(U($"/api/v1/releases/{release}/sbom-revisions")))!.Items);
+        Assert.Equal((format, version), (revision.Format, revision.SpecVersion));
+        var text = Assert.Single((await client.GetFromJsonAsync<ComponentPage>(U($"/api/v1/sbom-revisions/{revision.Id}/components?q=pkg:maven/org.apache.commons/commons-text")))!.Items);
+        Assert.Equal(("1.9", "pkg:maven/org.apache.commons/commons-text@1.9"), (text.Version, text.Purl));
+
+        var download = await client.GetAsync(U($"/api/v1/sbom-revisions/{revision.Id}/document"));
+        Assert.Equal(bytes, await download.Content.ReadAsByteArrayAsync());
+        Assert.Equal(mediaType, download.Content.Headers.ContentType!.MediaType);
+        Assert.EndsWith(extension, download.Content.Headers.ContentDisposition!.FileName!.Trim('"'), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Findings_of_a_scanner_match_the_packages_of_an_spdx_sbom_by_purl()
+    {
+        var (_, client, release) = await ReleaseAsync();
+        var spdx = new ByteArrayContent(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "fixtures", "sbom-formats", "lab-java-b101.syft.spdx.json")));
+        spdx.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/spdx+json");
+        await client.PostAsync(U($"/api/v1/releases/{release}/sbom-imports"), spdx);
+        await DrainAsync();
+
+        var scan = Fixture("sbom-formats", "lab-java-b101.trivy-scan-of-spdx.json");
+        Assert.Equal(HttpStatusCode.Accepted,
+            (await client.PostAsync(U($"/api/v1/releases/{release}/finding-imports?format=trivy"), new StringContent(scan, Encoding.UTF8, "application/json"))).StatusCode);
+        await DrainAsync();
+
+        var findings = (await client.GetFromJsonAsync<ListOf<FindingRow>>(U($"/api/v1/releases/{release}/findings")))!.Items;
+        var text4shell = Assert.Single(findings, f => f.VulnerabilityId == "CVE-2022-42889");
+        Assert.Equal(("pkg:maven/org.apache.commons/commons-text@1.9", true), (text4shell.Component.Purl, text4shell.InCurrentSbom));
+    }
+
+    [Fact]
+    public async Task A_tag_value_document_with_an_unknown_tag_is_rejected_with_its_line()
+    {
+        var (_, client, release) = await ReleaseAsync();
+        var text = Fixture("sbom-formats", "lab-java-b101.syft.spdx").Replace("DataLicense: CC0-1.0", "DataLicense: CC0-1.0\nMadeUpTag: 1", StringComparison.Ordinal);
+
+        Assert.Equal(HttpStatusCode.Accepted, (await client.PostAsync(U($"/api/v1/releases/{release}/sbom-imports"), Sbom(text, "text/spdx"))).StatusCode);
+        await DrainAsync();
+
+        var import = Assert.Single(await ImportsAsync(client, release));
+        Assert.Equal("rejected", import.Status);
+        Assert.Equal(("line 3", "Unknown or misplaced tag MadeUpTag."), (import.Errors[0].Path, import.Errors[0].Message));
+        Assert.Empty(await RevisionsAsync(client, release));
+    }
+
     [Theory]
     [InlineData("{not json", "application/json", HttpStatusCode.BadRequest)]
     [InlineData("""{"bomFormat":"CycloneDX","specVersion":"1.4","components":[]}""", "application/vnd.cyclonedx+json", HttpStatusCode.BadRequest)]
     [InlineData("""{"spdxVersion":"SPDX-2.3"}""", "application/json", HttpStatusCode.BadRequest)]
     [InlineData("<bom/>", "application/xml", HttpStatusCode.UnsupportedMediaType)]
+    [InlineData("<bom/>", "application/vnd.cyclonedx+xml", HttpStatusCode.BadRequest)]
+    [InlineData("SPDXVersion: SPDX-3.0", "text/spdx", HttpStatusCode.BadRequest)]
+    [InlineData("""{"bomFormat":"CycloneDX","specVersion":"1.6"}""", "application/spdx+json", HttpStatusCode.BadRequest)]
     public async Task Unsupported_documents_are_refused_before_anything_is_queued(string body, string mediaType, HttpStatusCode expected)
     {
         var (_, client, release) = await ReleaseAsync();

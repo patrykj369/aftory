@@ -95,10 +95,9 @@ internal static class PipelineEndpoints
                     return denied;
                 }
 
-                var type = request.ContentType?.Split(';')[0].Trim().ToLowerInvariant();
-                if (type is not (SbomImports.MediaType or "application/json"))
+                if (SbomFormats.FromContentType(request.ContentType) is not { } format)
                 {
-                    return UnsupportedMediaType($"Send CycloneDX JSON as {SbomImports.MediaType} or application/json.");
+                    return UnsupportedMediaType($"Send {SbomFormats.Accepted}.");
                 }
 
                 var releaseId = await db.Releases.AsNoTracking()
@@ -115,7 +114,7 @@ internal static class PipelineEndpoints
                     return TypedResults.Problem(statusCode: 413, title: "Payload too large", detail: $"An SBOM can be at most {sbomLimit} bytes.");
                 }
 
-                var result = await imports.SubmitAsync(releaseId.Value, document.Value, null, ct);
+                var result = await imports.SubmitAsync(releaseId.Value, format, document.Value, null, ct);
                 return result.Outcome switch
                 {
                     SbomSubmitOutcome.NotFound => Problems.NotFound(),

@@ -65,6 +65,18 @@ public class EmitterTests
         Assert.Equal("application/vnd.cyclonedx+json", handler.Requests[1].Content!.Headers.ContentType!.MediaType);
     }
 
+    [Theory]
+    [InlineData("out/app.spdx.json", "application/spdx+json")]
+    [InlineData("out/app.spdx", "text/spdx")]
+    [InlineData("out/bom.xml", "application/vnd.cyclonedx+xml")]
+    [InlineData("out/bom.json", "application/vnd.cyclonedx+json")]
+    public async Task The_sbom_media_type_follows_the_format_of_the_file(string file, string mediaType)
+    {
+        var handler = new Scripted(HttpStatusCode.Accepted);
+        await Client(handler).ImportSbomAsync("lab-app", "lab-app-b102", "x", AftoryClient.SbomFormatOf(file), CancellationToken.None);
+        Assert.Equal(mediaType, handler.Requests[0].Content!.Headers.ContentType!.MediaType);
+    }
+
     [Fact]
     public async Task Unavailable_answers_are_retried_and_refusals_are_not()
     {

@@ -3,7 +3,8 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { ApiError } from '../api/client';
 import type { Membership } from '../api/identity';
 import * as sbomApi from '../api/sbom';
-import type { SbomComponent, SbomImport, SbomRevision } from '../api/sbom';
+import { sbomFormatLabel, sbomFormatOf, sbomFormats } from '../api/sbom';
+import type { SbomComponent, SbomFormat, SbomImport, SbomRevision } from '../api/sbom';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
 import { shortDigest } from '../pages/ProductDetail';
@@ -101,7 +102,7 @@ export function SbomPanel({
             </div>
             <div>
               <dt>{t('sbom.format')}</dt>
-              <dd>CycloneDX {current.specVersion}</dd>
+              <dd>{sbomFormatLabel(current.format, current.specVersion)}</dd>
             </div>
             <div>
               <dt>{t('sbom.components')}</dt>
@@ -140,6 +141,7 @@ export function SbomPanel({
                         {t('sbom.revision')} {i.revision}
                       </span>
                     )}
+                    <span>{sbomFormatLabel(i.format)}</span>
                     <span className="mono" title={i.documentSha256}>
                       {shortDigest(i.documentSha256)}
                     </span>
@@ -147,9 +149,7 @@ export function SbomPanel({
                       {formatDateTime(new Date(i.createdAt))}
                     </time>
                   </div>
-                  {i.status === 'queued' && (i.jobState === 'failed' || i.jobState === 'dead_lettered') && (
-                    <p className="hint">{t('sbom.jobProblem')}</p>
-                  )}
+                  {i.status === 'queued' && (i.jobState === 'failed' || i.jobState === 'dead_lettered') && <p className="hint">{t('sbom.jobProblem')}</p>}
                   {i.errors.length > 0 && (
                     <ul className="field-errors">
                       {i.errors.map((e, n) => (
@@ -172,6 +172,7 @@ export function SbomPanel({
 function Upload({ tenant, releaseId, client, onDone }: { tenant: Membership; releaseId: string; client: SbomClient; onDone: () => void }) {
   const { t } = useI18n();
   const [file, setFile] = useState<File | null>(null);
+  const [format, setFormat] = useState<SbomFormat>('cyclonedx-json');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ error: boolean; text: string; fields: [string, string[]][] } | null>(null);
 
@@ -182,7 +183,7 @@ function Upload({ tenant, releaseId, client, onDone }: { tenant: Membership; rel
     setBusy(true);
     setMessage(null);
     try {
-      await client.importSbom(tenant.tenantId, releaseId, file);
+      await client.importSbom(tenant.tenantId, releaseId, file, format);
       setMessage({ error: false, text: t('sbom.sent'), fields: [] });
       setFile(null);
       form.reset();
@@ -192,7 +193,7 @@ function Upload({ tenant, releaseId, client, onDone }: { tenant: Membership; rel
         err instanceof ApiError && err.status === 413
           ? t('sbom.tooLarge')
           : err instanceof ApiError && err.status === 400
-            ? t('sbom.notCycloneDx')
+            ? t('sbom.notSupported')
             : t('products.actionFailed');
       setMessage({ error: true, text, fields: err instanceof ApiError ? Object.entries(err.errors ?? {}) : [] });
     } finally {
@@ -206,9 +207,23 @@ function Upload({ tenant, releaseId, client, onDone }: { tenant: Membership; rel
         <span>{t('sbom.file')}</span>
         <input
           type="file"
-          accept="application/vnd.cyclonedx+json,application/json,.json"
-          onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+          accept="application/vnd.cyclonedx+json,application/json,application/vnd.cyclonedx+xml,application/spdx+json,text/spdx,.json,.xml,.spdx"
+          onChange={(e) => {
+            const chosen = e.target.files?.[0] ?? null;
+            setFile(chosen);
+            if (chosen) setFormat(sbomFormatOf(chosen.name));
+          }}
         />
+      </label>
+      <label className="field">
+        <span>{t('sbom.formatField')}</span>
+        <select value={format} onChange={(e) => setFormat(e.target.value as SbomFormat)}>
+          {sbomFormats.map((f) => (
+            <option key={f} value={f}>
+              {sbomFormatLabel(f)}
+            </option>
+          ))}
+        </select>
       </label>
       <button type="submit" className="button-primary" disabled={busy || !file}>
         {t('sbom.upload')}

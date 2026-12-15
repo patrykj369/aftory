@@ -17,7 +17,7 @@ internal static class SbomEndpoints
 {
     public sealed record IssueDto(string Path, string Message);
 
-    public sealed record SbomImportDto(Guid Id, Guid ReleaseId, string Status, string DocumentSha256, long Size, DateTimeOffset CreatedAt,
+    public sealed record SbomImportDto(Guid Id, Guid ReleaseId, string Format, string Status, string DocumentSha256, long Size, DateTimeOffset CreatedAt,
         DateTimeOffset? CompletedAt, Guid JobId, string JobState, string? JobError, Guid? RevisionId, int? Revision, IReadOnlyList<IssueDto> Errors);
 
     public sealed record SbomRevisionDto(Guid Id, Guid ReleaseId, int Revision, string Format, string SpecVersion, string DocumentSha256,
@@ -36,11 +36,9 @@ internal static class SbomEndpoints
 
         app.MapPost("/api/v1/releases/{releaseId:guid}/sbom-imports", async (Guid releaseId, HttpRequest request, MemberContext member, SbomImports imports, CancellationToken ct) =>
             {
-                var type = request.ContentType?.Split(';')[0].Trim().ToLowerInvariant();
-                if (type is not (SbomImports.MediaType or "application/json"))
+                if (SbomFormats.FromContentType(request.ContentType) is not { } format)
                 {
-                    return TypedResults.Problem(statusCode: 415, title: "Unsupported media type",
-                        detail: $"Send CycloneDX JSON as {SbomImports.MediaType} or application/json.");
+                    return TypedResults.Problem(statusCode: 415, title: "Unsupported media type", detail: $"Send {SbomFormats.Accepted}.");
                 }
 
                 var document = await ReadAsync(request.Body, limit, ct);
@@ -49,7 +47,7 @@ internal static class SbomEndpoints
                     return TypedResults.Problem(statusCode: 413, title: "Payload too large", detail: $"An SBOM can be at most {limit} bytes.");
                 }
 
-                var result = await imports.SubmitAsync(releaseId, document.Value, member.UserId, ct);
+                var result = await imports.SubmitAsync(releaseId, format, document.Value, member.UserId, ct);
                 return result.Outcome switch
                 {
                     SbomSubmitOutcome.NotFound => Problems.NotFound(),
@@ -116,7 +114,8 @@ internal static class SbomEndpoints
 
                 // SBOMs reveal a customer's exact dependencies (docs/07, T-SEC-04): every copy taken out is on record.
                 await audit.AppendAsync("sbom.downloaded", member.TenantId, Domain.Platform.AuditOutcome.Succeeded, "sbom_revision", revisionId.ToString(), ct: ct);
-                return TypedResults.Stream(stream, SbomImports.MediaType, $"sbom-r{revision!.Revision}-{revision.DocumentSha256[..12]}.cdx.json");
+                return TypedResults.Stream(stream, SbomFormats.MediaType(revision!.Format),
+                    $"sbom-r{revision.Revision}-{revision.DocumentSha256[..12]}{SbomFormats.FileExtension(revision.Format)}");
             })
             .WithName("DownloadSbom").WithTags("Products").RequireTenant(Roles.All);
 
@@ -143,7 +142,7 @@ internal static class SbomEndpoints
     }
 
     private static SbomImportDto ToDto(SbomImportView v) =>
-        new(v.Import.Id, v.Import.ReleaseId, SnakeEnumPublic.ToWire(v.Import.Status), v.Import.DocumentSha256, v.Import.Size, v.Import.CreatedAt,
+        new(v.Import.Id, v.Import.ReleaseId, v.Import.Format, SnakeEnumPublic.ToWire(v.Import.Status), v.Import.DocumentSha256, v.Import.Size, v.Import.CreatedAt,
             v.Import.CompletedAt, v.Import.JobId, SnakeEnumPublic.ToWire(v.JobState), v.JobError, v.Import.RevisionId, v.Revision,
             v.Import.Errors is null ? [] : JsonSerializer.Deserialize<List<IssueDto>>(v.Import.Errors, JsonSerializerOptions.Web) ?? []);
 

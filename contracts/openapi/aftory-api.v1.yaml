@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Aftory API
-  version: 1.0.0-draft.38
+  version: 1.0.0-draft.39
   summary: Versioned HTTP contract of the Aftory platform (PSCP-004).
   description: |
     Contract-first description of the MVP API (docs/06 §3). `x-aftory-status` says whether an
@@ -702,11 +702,13 @@ paths:
       tags: [Products]
       operationId: importSbom
       summary: >-
-        Import a CycloneDX JSON SBOM (1.6 or 1.7) as a new revision of the release (FR-012/013). The document is stored
-        as sent and validated in the worker against the official schemas in contracts/schemas/vendor/cyclonedx. The same
-        document as the current revision changes nothing (200). Up to 20 MiB by default (Storage:MaxDocumentBytes).
+        Import an SBOM as a new revision of the release (FR-012/013/014). The media type names the format, nothing is
+        guessed from the content: CycloneDX 1.6/1.7 JSON or XML, SPDX 2.2/2.3 JSON or SPDX 2.2/2.3 tag-value. The document
+        is stored as sent and validated in the worker against the official schemas in contracts/schemas/vendor (tag-value is
+        translated to SPDX JSON first). The same document as the current revision changes nothing (200). Up to 20 MiB by
+        default (Storage:MaxDocumentBytes).
       x-aftory-status: implemented
-      x-aftory-task: PSCP-011
+      x-aftory-task: PSCP-060
       parameters:
         - $ref: '#/components/parameters/Tenant'
       requestBody:
@@ -717,7 +719,13 @@ paths:
               type: object
               description: Validated against the official CycloneDX 1.6 / 1.7 JSON schema.
           application/json:
-            schema: { type: object }
+            schema: { type: object, description: Same as application/vnd.cyclonedx+json. }
+          application/vnd.cyclonedx+xml:
+            schema: { type: string, description: 'CycloneDX 1.6 / 1.7 XML, validated against the official XSD. DTDs are refused.' }
+          application/spdx+json:
+            schema: { type: object, description: SPDX 2.2 / 2.3 JSON, validated against the official SPDX JSON schema. }
+          text/spdx:
+            schema: { type: string, description: 'SPDX 2.2 / 2.3 tag-value (UTF-8). Unknown tags and snippets are rejected with their line.' }
       responses:
         '202': { $ref: '#/components/responses/JobAccepted' }
         '200':
@@ -726,7 +734,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/SbomRevision' }
         '400':
-          description: Not JSON, not CycloneDX or an unsupported specVersion; nothing stored
+          description: Not parseable in the named format, or an unsupported version; nothing stored
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
@@ -736,7 +744,7 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
         '415':
-          description: Only CycloneDX JSON is accepted
+          description: The media type names no accepted SBOM format
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
@@ -827,9 +835,11 @@ paths:
     get:
       tags: [Products]
       operationId: downloadSbom
-      summary: The original document, byte for byte, after re-checking its SHA-256. Every download is audited.
+      summary: >-
+        The original document, byte for byte, after re-checking its SHA-256, with the media type and file extension of its
+        format. Every download is audited.
       x-aftory-status: implemented
-      x-aftory-task: PSCP-011
+      x-aftory-task: PSCP-060
       parameters:
         - $ref: '#/components/parameters/Tenant'
       responses:
@@ -838,6 +848,12 @@ paths:
           content:
             application/vnd.cyclonedx+json:
               schema: { type: object }
+            application/vnd.cyclonedx+xml:
+              schema: { type: string }
+            application/spdx+json:
+              schema: { type: object }
+            text/spdx:
+              schema: { type: string }
         default: { $ref: '#/components/responses/Problem' }
 
   /installation-imports:
@@ -4920,7 +4936,7 @@ paths:
       tags: [Pipeline]
       operationId: pipelineImportSbom
       description: >-
-        A build pipeline sends the CycloneDX SBOM of a registered release, separately from the manifest (FR-072). Same
+        A build pipeline sends the SBOM of a registered release (any format of importSbom), separately from the manifest (FR-072). Same
         source rules as the release registration. Same checks and job as the SBOM import of the screen (PSCP-011): 202 with
         the job, 200 when this SBOM is already the current revision.
       security:
@@ -4932,6 +4948,9 @@ paths:
         content:
           application/vnd.cyclonedx+json: { schema: { type: object } }
           application/json: { schema: { type: object } }
+          application/vnd.cyclonedx+xml: { schema: { type: string } }
+          application/spdx+json: { schema: { type: object } }
+          text/spdx: { schema: { type: string } }
       responses:
         '202': { $ref: '#/components/responses/JobAccepted' }
         '200':
@@ -5344,10 +5363,11 @@ components:
 
     SbomImport:
       type: object
-      required: [id, releaseId, status, documentSha256, size, createdAt, jobId, jobState, errors]
+      required: [id, releaseId, format, status, documentSha256, size, createdAt, jobId, jobState, errors]
       properties:
         id: { $ref: '#/components/schemas/Id' }
         releaseId: { $ref: '#/components/schemas/Id' }
+        format: { $ref: '#/components/schemas/SbomFormat' }
         status: { type: string, enum: [queued, accepted, unchanged, rejected] }
         documentSha256: { $ref: '../schemas/common.v1.schema.json#/$defs/sha256' }
         size: { type: integer, minimum: 0 }
@@ -5477,10 +5497,12 @@ components:
         id: { $ref: '#/components/schemas/Id' }
         releaseId: { $ref: '#/components/schemas/Id' }
         revision: { type: integer, minimum: 1 }
-        format: { const: cyclonedx-json }
-        specVersion: { type: string, enum: ['1.6', '1.7'] }
+        format: { $ref: '#/components/schemas/SbomFormat' }
+        specVersion: { type: string, enum: ['1.6', '1.7', '2.2', '2.3'], description: 'CycloneDX 1.6/1.7 or SPDX 2.2/2.3, by format.' }
+        serialNumber:
+          type: [string, 'null']
+          description: CycloneDX serialNumber, or the SPDX documentNamespace.
         documentSha256: { $ref: '../schemas/common.v1.schema.json#/$defs/sha256' }
-        serialNumber: { type: [string, 'null'] }
         bomVersion: { type: [integer, 'null'] }
         subjectName: { type: [string, 'null'] }
         subjectVersion: { type: [string, 'null'] }
@@ -5488,6 +5510,14 @@ components:
         componentCount: { type: integer, minimum: 0 }
         importedAt: { type: string, format: date-time }
         current: { type: boolean }
+
+    SbomFormat:
+      type: string
+      enum: [cyclonedx-json, cyclonedx-xml, spdx-json, spdx-tag-value]
+      description: >-
+        Named by the upload's media type (application/vnd.cyclonedx+json or application/json, application/vnd.cyclonedx+xml,
+        application/spdx+json, text/spdx). SPDX packages become components except the package the document describes
+        (the subject); bomRef is the SPDXID and type follows primaryPackagePurpose.
 
     SbomComponent:
       type: object

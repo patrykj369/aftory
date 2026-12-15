@@ -16,8 +16,11 @@
     </PackageReference>
   </ItemGroup>
   <ItemGroup>
-    <!-- Official CycloneDX schemas, validated offline (PSCP-011). Copied next to every app that references Infrastructure. -->
+    <!-- Official CycloneDX JSON (PSCP-011) and XML (PSCP-060) schemas, validated offline. Copied next to every app that references Infrastructure. -->
+    <None Include="..\..\contracts\schemas\vendor\cyclonedx\**\*.xsd" LinkBase="schemas/cyclonedx" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\contracts\schemas\vendor\cyclonedx\**\*.schema.json" LinkBase="schemas/cyclonedx" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Official SPDX 2.2/2.3 JSON schemas, validated offline (PSCP-060). -->
+    <None Include="..\..\contracts\schemas\vendor\spdx\**\*.json" LinkBase="schemas/spdx" CopyToOutputDirectory="PreserveNewest" />
     <!-- Aftory's own contract schemas (PSCP-014 findings import, PSCP-021 ingest): the same files the contract tests use. -->
     <None Include="..\..\contracts\schemas\findings-import.v1.schema.json;..\..\contracts\schemas\ingest-event.v1.schema.json;..\..\contracts\schemas\common.v1.schema.json" LinkBase="schemas/aftory" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
