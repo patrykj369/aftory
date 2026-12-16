@@ -92,6 +92,9 @@ public sealed class AftoryDbContext(DbContextOptions<AftoryDbContext> options, I
     public DbSet<Domain.Integrations.DependencyTrackConnection> DependencyTrackConnections => Set<Domain.Integrations.DependencyTrackConnection>();
     public DbSet<Domain.Integrations.DependencyTrackMapping> DependencyTrackMappings => Set<Domain.Integrations.DependencyTrackMapping>();
     public DbSet<Domain.Integrations.DependencyTrackSync> DependencyTrackSyncs => Set<Domain.Integrations.DependencyTrackSync>();
+    public DbSet<Domain.Integrations.JiraConnection> JiraConnections => Set<Domain.Integrations.JiraConnection>();
+    public DbSet<Domain.Integrations.JiraLink> JiraLinks => Set<Domain.Integrations.JiraLink>();
+    public DbSet<Domain.Integrations.JiraIssueObservation> JiraIssueObservations => Set<Domain.Integrations.JiraIssueObservation>();
     public DbSet<Domain.Planning.CatalogAction> CatalogActions => Set<Domain.Planning.CatalogAction>();
     public DbSet<Domain.Planning.CatalogActionRevision> CatalogActionRevisions => Set<Domain.Planning.CatalogActionRevision>();
     public DbSet<Domain.Planning.PlanningConstraint> PlanningConstraints => Set<Domain.Planning.PlanningConstraint>();

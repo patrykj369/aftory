@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Aftory API
-  version: 1.0.0-draft.40
+  version: 1.0.0-draft.41
   summary: Versioned HTTP contract of the Aftory platform (PSCP-004).
   description: |
     Contract-first description of the MVP API (docs/06 §3). `x-aftory-status` says whether an
@@ -5040,6 +5040,278 @@ paths:
         '404': { $ref: '#/components/responses/Problem' }
         default: { $ref: '#/components/responses/Problem' }
 
+  /integrations/jira:
+    get:
+      tags: [Integrations]
+      operationId: getJira
+      summary: >-
+        The organisation's Jira connection, or null, and the base URLs this installation may connect to (Jira:AllowedBaseUrls,
+        docs/61). The token is never returned, only its last four characters. Operator, Security Manager or administrator.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-063
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Connection and allow-list
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [connection, allowedBaseUrls]
+                properties:
+                  connection:
+                    oneOf:
+                      - $ref: '#/components/schemas/JiraConnection'
+                      - type: 'null'
+                  allowedBaseUrls: { type: array, items: { type: string } }
+        '403': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+    put:
+      tags: [Integrations]
+      operationId: connectJira
+      description: >-
+        Sets or replaces the Jira site, account and project (FR-066). The base URL must equal an allow-listed one after
+        normalisation (SSRF); anything else answers 400 without any request being made. Jira Cloud takes the account e-mail
+        and an API token (Basic), Jira Data Center 8.14+ a personal access token (Bearer) and no e-mail. Before anything is
+        stored Jira must accept the token, show the project and offer the issue type (default Task, not a sub-task; 400 lists
+        the project's types). A refusal or failure of Jira answers 502 with `code`. The token is stored encrypted, never
+        logged or audited. Administrator. Audited as jira.connected or jira.connect_failed.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-063
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [baseUrl, deployment, token, projectKey]
+              properties:
+                baseUrl: { type: string, maxLength: 2000 }
+                deployment: { enum: [cloud, data_center] }
+                accountEmail: { type: [string, 'null'], maxLength: 320, description: Required for cloud, refused for data_center. }
+                token: { type: string, minLength: 8, maxLength: 500, writeOnly: true }
+                projectKey: { type: string, pattern: '^[A-Za-z][A-Za-z0-9_]{0,19}$' }
+                issueType: { type: [string, 'null'], maxLength: 100 }
+                syncIntervalMinutes: { type: integer, minimum: 15, maximum: 1440 }
+      responses:
+        '200':
+          description: Connected
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JiraConnection' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+    patch:
+      tags: [Integrations]
+      operationId: updateJira
+      summary: >-
+        Pauses or resumes the connection and changes how often statuses are read. A paused connection sends nothing to Jira and
+        refuses new links (409). Administrator.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-063
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                enabled: { type: boolean }
+                syncIntervalMinutes: { type: integer, minimum: 15, maximum: 1440 }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JiraConnection' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /integrations/jira/sync:
+    post:
+      tags: [Integrations]
+      operationId: syncJira
+      summary: >-
+        Queues a reading of every linked issue's status. Requests before the run starts return the same job. Only links
+        change; tasks, campaigns and findings never do. Operator, Security Manager or administrator.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-063
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '202':
+          description: Queued
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [jobId]
+                properties:
+                  jobId: { $ref: '#/components/schemas/Id' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /campaigns/{campaignId}/jira-links:
+    get:
+      tags: [Campaigns]
+      operationId: listJiraLinks
+      summary: >-
+        The Jira issues linked to the campaign's tasks, live and ended, with the status Jira last reported and the task's own
+        status. All roles.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-063
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - { name: campaignId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      responses:
+        '200':
+          description: Links
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/JiraLink' } }
+        '404': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /campaign-tasks/{taskId}/jira-issue:
+    post:
+      tags: [Campaigns]
+      operationId: createJiraIssue
+      description: >-
+        Creates an issue for the task in the connected project and links it. The project is first searched for the task's
+        label aftory-task-{taskId}; an issue found there is linked instead of creating a second one. Summary
+        "{vulnerability}: {task title}", labels aftory and aftory-task-{taskId}, a plain-text description with the
+        vulnerability, product, installation id, due date and a link to the campaign, never the customer's name. 409 when the
+        task already has a live link or the connection is paused; 502 with `code` when Jira refuses. Operator, Security
+        Manager or administrator. Audited as jira.issue_created.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-063
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - { name: taskId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      responses:
+        '200':
+          description: Linked
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JiraLink' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /campaign-tasks/{taskId}/jira-link:
+    post:
+      tags: [Campaigns]
+      operationId: linkJiraIssue
+      description: >-
+        Links an existing issue by key, after reading it from Jira. One live link per task and one per issue (409). Operator,
+        Security Manager or administrator. Audited as jira.issue_linked.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-063
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - { name: taskId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [issueKey]
+              properties:
+                issueKey: { type: string, maxLength: 31, description: 'For example SEC-42; case is ignored.' }
+      responses:
+        '200':
+          description: Linked
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JiraLink' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /jira-links/{linkId}/unlink:
+    post:
+      tags: [Campaigns]
+      operationId: unlinkJiraIssue
+      summary: >-
+        Ends a link with a reason. The row stays with who ended it and why; nothing changes in Jira. Operator, Security Manager
+        or administrator. Audited as jira.issue_unlinked.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-063
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - { name: linkId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 1, maxLength: 500 }
+      responses:
+        '200':
+          description: Unlinked
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JiraLink' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /jira-links/{linkId}/history:
+    get:
+      tags: [Campaigns]
+      operationId: getJiraLinkHistory
+      summary: >-
+        The link and up to 200 of its observations, newest first: one when first read and one for every change of status,
+        resolution or error. Append-only. All roles.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-063
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - { name: linkId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      responses:
+        '200':
+          description: History
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [link, items]
+                properties:
+                  link: { $ref: '#/components/schemas/JiraLink' }
+                  items: { type: array, items: { $ref: '#/components/schemas/JiraIssueObservation' } }
+        '404': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
   /integration/products/{productExternalId}/releases:
     parameters:
       - name: productExternalId
@@ -7756,6 +8028,67 @@ components:
         lastCheckedAt: { type: [string, 'null'], format: date-time }
         lastCheckError: { type: [string, 'null'] }
         updatedAt: { type: string, format: date-time }
+
+    JiraConnection:
+      type: object
+      required: [id, baseUrl, deployment, accountEmail, accountName, tokenHint, projectKey, issueType, enabled, syncIntervalMinutes, serverVersion,
+        lastCheckedAt, lastSyncAt, lastError, retryAt, updatedAt]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        baseUrl: { type: string, description: Normalised scheme://host:port/path. }
+        deployment: { enum: [cloud, data_center] }
+        accountEmail: { type: [string, 'null'] }
+        accountName: { type: [string, 'null'], description: Display name of the account as Jira reported it. }
+        tokenHint: { type: string, description: Last four characters of the token; the token itself is never returned. }
+        projectKey: { type: string }
+        issueType: { type: string }
+        enabled: { type: boolean }
+        syncIntervalMinutes: { type: integer, minimum: 15, maximum: 1440 }
+        serverVersion: { type: [string, 'null'] }
+        lastCheckedAt: { type: [string, 'null'], format: date-time }
+        lastSyncAt: { type: [string, 'null'], format: date-time }
+        lastError: { type: [string, 'null'], description: 'Code of the last failed status reading, for example unauthorized.' }
+        retryAt: { type: [string, 'null'], format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+    JiraLink:
+      type: object
+      description: >-
+        A campaign task and a Jira issue. The status is what Jira last reported; it never changes the task, the campaign or a
+        finding. jiraDoneTaskOpen is true when Jira reports done while the task is still open or in progress.
+      required: [id, taskId, campaignId, issueKey, browseUrl, createdInJira, linkedAt, linkedBy, unlinkedAt, unlinkReason, statusName,
+        statusCategory, resolution, issueUpdatedAt, lastSyncAt, lastError, taskStatus, jiraDoneTaskOpen]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        taskId: { $ref: '#/components/schemas/Id' }
+        campaignId: { $ref: '#/components/schemas/Id' }
+        issueKey: { type: string }
+        browseUrl: { type: string }
+        createdInJira: { type: boolean, description: True when Aftory created the issue, false when an existing one was linked. }
+        linkedAt: { type: string, format: date-time }
+        linkedBy: { oneOf: [{ $ref: '#/components/schemas/Id' }, { type: 'null' }] }
+        unlinkedAt: { type: [string, 'null'], format: date-time }
+        unlinkReason: { type: [string, 'null'] }
+        statusName: { type: [string, 'null'] }
+        statusCategory: { enum: [to_do, in_progress, done, unknown] }
+        resolution: { type: [string, 'null'] }
+        issueUpdatedAt: { type: [string, 'null'], format: date-time }
+        lastSyncAt: { type: [string, 'null'], format: date-time }
+        lastError: { type: [string, 'null'], description: 'Why the issue could not be read last time, for example not_found.' }
+        taskStatus: { enum: [open, in_progress, done, failed, cancelled] }
+        jiraDoneTaskOpen: { type: boolean }
+
+    JiraIssueObservation:
+      type: object
+      required: [id, observedAt, statusName, statusCategory, resolution, issueUpdatedAt, error]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        observedAt: { type: string, format: date-time }
+        statusName: { type: [string, 'null'] }
+        statusCategory: { enum: [to_do, in_progress, done, unknown] }
+        resolution: { type: [string, 'null'] }
+        issueUpdatedAt: { type: [string, 'null'], format: date-time }
+        error: { type: [string, 'null'] }
 
     DependencyTrackProject:
       type: object

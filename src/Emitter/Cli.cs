@@ -206,11 +206,14 @@ public static class Cli
         }
     }
 
-    /// <summary>Accepts the contract's values and Azure DevOps' Agent.JobStatus (Succeeded, SucceededWithIssues, Failed, Canceled).</summary>
-    private static string Result(string value) => value.ToLowerInvariant() switch
+    /// <summary>
+    /// Accepts the contract's values, Azure DevOps' Agent.JobStatus (Succeeded, SucceededWithIssues, Failed, Canceled) and
+    /// GitHub Actions' job.status (success, failure, cancelled), so a step can pass the platform's own value (docs/38, docs/61).
+    /// </summary>
+    public static string Result(string value) => value.ToLowerInvariant() switch
     {
-        "succeeded" or "succeededwithissues" => "succeeded",
-        "failed" => "failed",
+        "succeeded" or "succeededwithissues" or "success" => "succeeded",
+        "failed" or "failure" => "failed",
         "canceled" or "cancelled" => "canceled",
         _ => throw new ArgumentException("--result must be succeeded, failed or canceled."),
     };

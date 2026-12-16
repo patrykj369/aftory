@@ -9,6 +9,7 @@ import { Campaigns } from './pages/Campaigns';
 import { Audit } from './pages/Audit';
 import { CustomerDetail } from './pages/CustomerDetail';
 import { DependencyTrackPanel } from './pages/DependencyTrack';
+import { JiraPanel } from './pages/Jira';
 import { Evidence } from './pages/Evidence';
 import { OfflineReports } from './pages/OfflineReports';
 import { ExploitData } from './pages/ExploitData';
@@ -83,6 +84,7 @@ export function App() {
       <>
         <Sources key={tenant.tenantId} tenant={tenant} />
         <DependencyTrackPanel key={`dtrack:${tenant.tenantId}`} tenant={tenant} />
+        <JiraPanel key={`jira:${tenant.tenantId}`} tenant={tenant} />
       </>
     );
   else if (sourceId && canSeeSources) page = <SourceDetail key={`${tenant.tenantId}:${sourceId}`} tenant={tenant} sourceId={sourceId} />;

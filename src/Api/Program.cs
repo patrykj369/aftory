@@ -135,6 +135,7 @@ app.MapReportEndpoints();
 app.MapEvidencePackEndpoints();
 app.MapCraEndpoints();
 app.MapDependencyTrackEndpoints();
+app.MapJiraEndpoints();
 app.MapWebhookEndpoints();
 app.MapApiTokenEndpoints();
 app.MapPipelineEndpoints();

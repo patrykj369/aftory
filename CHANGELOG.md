@@ -24,6 +24,8 @@ the application shows it as text, never as HTML. Format and rules: docs/49 §6a.
 - SBOMs in SPDX 2.2/2.3 (JSON and tag-value) and CycloneDX XML, next to CycloneDX JSON. Pick the format when uploading (guessed from the file name); aftory-emit sbom has --format. Every format is checked against its official schema, and the original downloads in the same format.
 - Java applications: the Collector SDK for the JVM (aftory-collector.jar, a Java agent for Java 11+) reports the JARs the JVM really loaded, at start-up and on every heartbeat, and aftory-emit writes release manifests for JVM builds (--kind jvm). Administrators allow the method collector-sdk-jvm-v1 in the evidence policy first. Tested on Linux with OpenJDK 21 so far.
 - Signed offline reports: for servers that cannot reach Aftory, aftory-measure --sign-key writes a report signed with a key whose public half an administrator registers for the source. Members upload it under Offline reports. Keys rotate with a grace period and can be revoked, which takes back everything they signed. Whether signed reports count as runtime evidence is a switch in the evidence policy, off by default.
+- Jira: an administrator connects one Jira Cloud or Data Center project (Integrations → Jira; the operator allows the address in Jira:AllowedBaseUrls). On a campaign task, create a Jira issue or link an existing one by key; Aftory reads its status back and shows it next to the task. A ticket closed in Jira closes nothing in Aftory.
+- aftory-emit deployment accepts GitHub Actions job.status (success, failure, cancelled). docs/61 describes how a GitHub Actions workflow sends releases, SBOMs and deployments to Aftory with the same contract as Azure DevOps.
 
 ### pl
 
@@ -40,6 +42,8 @@ the application shows it as text, never as HTML. Format and rules: docs/49 §6a.
 - SBOM w formatach SPDX 2.2/2.3 (JSON i tag-value) i CycloneDX XML, obok CycloneDX JSON. Format wybierasz przy wgraniu (wstępnie z nazwy pliku), aftory-emit sbom ma --format. Każdy format jest sprawdzany oficjalnym schematem, a oryginał pobiera się w tym samym formacie.
 - Aplikacje Java: Collector SDK dla JVM (aftory-collector.jar, agent Java dla Javy 11+) raportuje JAR-y, które JVM naprawdę załadowała, przy starcie i przy każdym heartbeat, a aftory-emit liczy manifesty wydań buildów JVM (--kind jvm). Najpierw administrator dopuszcza metodę collector-sdk-jvm-v1 w polityce dowodów. Na razie sprawdzone na Linuksie z OpenJDK 21.
 - Podpisane raporty offline: dla serwerów bez połączenia z Aftory aftory-measure --sign-key zapisuje raport podpisany kluczem, którego część publiczną administrator rejestruje dla źródła. Członkowie wgrywają go w Raportach offline. Klucze rotuje się z okresem przejściowym i można je unieważnić, co odbiera moc wszystkiemu, co podpisały. To, czy podpisane raporty liczą się jako dowód runtime, ustala przełącznik w polityce dowodów, domyślnie wyłączony.
+- Jira: administrator łączy jeden projekt Jira Cloud lub Data Center (Integracje → Jira; adres dopuszcza operator w Jira:AllowedBaseUrls). Przy zadaniu kampanii można utworzyć zgłoszenie w Jira albo powiązać istniejące po kluczu; Aftory odczytuje jego status i pokazuje go przy zadaniu. Zamknięcie ticketu w Jira niczego w Aftory nie zamyka.
+- aftory-emit deployment przyjmuje job.status z GitHub Actions (success, failure, cancelled). docs/61 opisuje, jak workflow GitHub Actions wysyła do Aftory wydania, SBOM i wdrożenia tym samym kontraktem co Azure DevOps.
 
 ## 0.1.0 (2026-12-10)
 

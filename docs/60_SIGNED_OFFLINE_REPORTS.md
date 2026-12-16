@@ -1,9 +1,9 @@
 <!-- SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 -->
 # 60. Podpisane raporty offline (PSCP-062)
 
-[← SPDX i dodatkowe formaty SBOM](59_SBOM_FORMATS.md) · [Pomiar operatora](39_OPERATOR_MEASUREMENT.md) · [Rozpoznanie wydania](27_RELEASE_RECOGNITION.md) · [Silnik węzła](28_NODE_ENGINE.md) · [Kontrakty](../contracts/README.md)
+[← SPDX i dodatkowe formaty SBOM](59_SBOM_FORMATS.md) · [Pomiar operatora](39_OPERATOR_MEASUREMENT.md) · [Rozpoznanie wydania](27_RELEASE_RECOGNITION.md) · [Silnik węzła](28_NODE_ENGINE.md) · [Kontrakty](../contracts/README.md) · [Adapter Jira i GitHub Actions →](61_JIRA_GITHUB_ACTIONS.md)
 
-Status: zaimplementowane w PSCP-062, do akceptacji w PR. Spełnia FR-047 (SHOULD): podpisane raporty offline z ochroną przed replay i rejestracją kluczy. Podpis sam nie dowodzi prawdziwości pomiaru, dlatego to polityka dowodów decyduje, czy taki raport w ogóle może rozstrzygać o węźle, i domyślnie nie może.
+Status: zaimplementowane w PSCP-062, PR #63 (merge b8e3e82, 2026-12-16). Spełnia FR-047 (SHOULD): podpisane raporty offline z ochroną przed replay i rejestracją kluczy. Podpis sam nie dowodzi prawdziwości pomiaru, dlatego to polityka dowodów decyduje, czy taki raport w ogóle może rozstrzygać o węźle, i domyślnie nie może.
 
 ## 1. Po co
 

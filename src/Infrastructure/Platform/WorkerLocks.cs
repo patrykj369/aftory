@@ -68,6 +68,7 @@ public static class WorkerLocks
         Retention = 4,
         DependencyTrackSchedule = 5,
         WebhookSweep = 6,
+        JiraSchedule = 7,
     }
 
     /// <summary>
