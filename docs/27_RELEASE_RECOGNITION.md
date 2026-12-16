@@ -53,3 +53,4 @@ W sekcji „Odebrane zdarzenia” na stronie źródła każde przyjęte zdarzeni
 - Silnik węzła, konflikty, TTL i unieważnianie przez `change`: zrobione w PSCP-023, [docs/28](28_NODE_ENGINE.md).
 - `GET /evidence/{id}` ze śladem dowodowym: PSCP-025.
 - Autoryzowane pochodzenie raportów offline (podpisy, rejestracja kluczy): zrobione w PSCP-062, [docs/60](60_SIGNED_OFFLINE_REPORTS.md).
+- Buildy widziane w terenie bez zarejestrowanego wydania (odkrywanie, najbliższe wydanie; rejestruje osoba): zrobione w PSCP-064, [docs/62](62_INSTALLED_BASE_SYNC_RELEASE_DISCOVERY.md).

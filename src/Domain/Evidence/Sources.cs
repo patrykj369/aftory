@@ -36,7 +36,16 @@ public static class EvidenceKinds
     public const string Manual = "manual";
     public const string Change = "change";
 
-    public static readonly IReadOnlyList<string> All = [Runtime, OfflineRuntime, Pipeline, Download, Manual, Change];
+    /// <summary>
+    /// Not evidence: customers, installations and nodes from a CRM, ITSM or CMDB (PSCP-064, docs/62). Never accepted as an
+    /// ingest event; it only lets the source send the installed-base CSV files, which become an import preview.
+    /// </summary>
+    public const string InstalledBase = "installed-base";
+
+    public static readonly IReadOnlyList<string> All = [Runtime, OfflineRuntime, Pipeline, Download, Manual, Change, InstalledBase];
+
+    /// <summary>Kinds that describe nodes and so need a scope of installations or nodes.</summary>
+    public static bool IsEvidence(string kind) => kind != InstalledBase && IsKnown(kind);
 
     public static bool IsKnown(string kind) => All.Contains(kind, StringComparer.Ordinal);
 }
@@ -59,6 +68,11 @@ public sealed class Source : ITenantOwned
     public DateTimeOffset? LastSeenAt { get; set; }
     /// <summary>Raised on every change of scope, kinds or status; observations remember the revision they were judged under.</summary>
     public int TrustRevision { get; set; } = 1;
+    /// <summary>
+    /// With <see cref="EvidenceKinds.InstalledBase"/>: an import this source sends is committed at once when its preview has
+    /// no errors. Off by default: a person reviews every preview (PSCP-064).
+    /// </summary>
+    public bool ApplyInstalledBase { get; set; }
 }
 
 /// <summary>One scope entry: a whole installation (every node of it) or a single node.</summary>

@@ -73,6 +73,7 @@ public static class DependencyInjection
         services.AddScoped<JobScheduler>();
         services.AddScoped<IdempotencyService>();
         services.AddScoped<Products.ProductRegistry>();
+        services.AddScoped<Products.ReleaseDiscovery>();
         services.AddScoped<Products.ReleaseLifecycle>();
         services.AddScoped<Products.SbomImports>();
         services.AddScoped<InstalledBase.InstalledBaseRegistry>();

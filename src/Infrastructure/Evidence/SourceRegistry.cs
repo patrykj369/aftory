@@ -36,7 +36,7 @@ public static class SourceResults
     public static SourceResult<T> NotFound<T>() => new(SourceOutcome.NotFound);
 }
 
-public sealed record SourceInput(string Name, SourceType Type, string? Description, IReadOnlyList<string> AllowedKinds);
+public sealed record SourceInput(string Name, SourceType Type, string? Description, IReadOnlyList<string> AllowedKinds, bool ApplyInstalledBase = false);
 
 public sealed record SourceSummary(Source Source, int ScopeEntries, int UsableCredentials, int NodeIdentities);
 
@@ -117,6 +117,7 @@ public sealed class SourceRegistry(AftoryDbContext db, ITenantScope scope, Audit
             Type = input.Type,
             Description = Blank(input.Description),
             AllowedKinds = Distinct(input.AllowedKinds),
+            ApplyInstalledBase = input.ApplyInstalledBase,
             CreatedAt = now,
             CreatedBy = actor,
             StatusChangedAt = now,
@@ -124,7 +125,7 @@ public sealed class SourceRegistry(AftoryDbContext db, ITenantScope scope, Audit
         };
         db.Sources.Add(source);
         audit.Add("source.created", Tenant, objectType: "source", objectId: source.Id.ToString(),
-            details: new { source.Name, type = SnakeEnumWire(source.Type), allowedKinds = source.AllowedKinds });
+            details: new { source.Name, type = SnakeEnumWire(source.Type), allowedKinds = source.AllowedKinds, source.ApplyInstalledBase });
         return await SaveAsync(source, ct) ?? new(SourceOutcome.Created, source);
     }
 
@@ -173,6 +174,12 @@ public sealed class SourceRegistry(AftoryDbContext db, ITenantScope scope, Audit
             changes["allowedKinds"] = new { from = source.AllowedKinds, to = kinds };
             source.AllowedKinds = kinds;
             TrustChanged(source, "kinds_changed", new { added, removed });
+        }
+
+        if (source.ApplyInstalledBase != input.ApplyInstalledBase)
+        {
+            changes["applyInstalledBase"] = new { from = source.ApplyInstalledBase, to = input.ApplyInstalledBase };
+            source.ApplyInstalledBase = input.ApplyInstalledBase;
         }
 
         if (changes.Count == 0)
@@ -274,7 +281,8 @@ public sealed class SourceRegistry(AftoryDbContext db, ITenantScope scope, Audit
             return SourceResults.Conflict<Source>("Choose the observation kinds this source may send before activating it.");
         }
 
-        if (!await db.SourceScope.AnyAsync(e => e.SourceId == sourceId, ct))
+        // Customers and installations from a CRM describe no node, so a source that only sends them needs no scope.
+        if (source.AllowedKinds.Any(EvidenceKinds.IsEvidence) && !await db.SourceScope.AnyAsync(e => e.SourceId == sourceId, ct))
         {
             return SourceResults.Conflict<Source>("Give the source a scope of installations or nodes before activating it.");
         }
@@ -545,6 +553,11 @@ public sealed class SourceRegistry(AftoryDbContext db, ITenantScope scope, Audit
         if (input.AllowedKinds.FirstOrDefault(k => !EvidenceKinds.IsKnown(k)) is { } unknown)
         {
             return SourceResults.Invalid<Source>("allowedKinds", $"Unknown kind {unknown}. One of {string.Join(", ", EvidenceKinds.All)}.");
+        }
+
+        if (input.ApplyInstalledBase && !input.AllowedKinds.Contains(EvidenceKinds.InstalledBase))
+        {
+            return SourceResults.Invalid<Source>("applyInstalledBase", "Only a source allowed to send installed-base can have its imports applied.");
         }
 
         return null;

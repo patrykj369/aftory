@@ -28,9 +28,14 @@ internal sealed class SourceConfiguration : IEntityTypeConfiguration<Source>
         b.Property(x => x.StatusReason).HasColumnName("status_reason").HasMaxLength(1000);
         b.Property(x => x.LastSeenAt).HasColumnName("last_seen_at");
         b.Property(x => x.TrustRevision).HasColumnName("trust_revision").IsConcurrencyToken();
+        b.Property(x => x.ApplyInstalledBase).HasColumnName("apply_installed_base");
         b.HasIndex(x => new { x.TenantId, x.Name }).IsUnique().HasFilter("status <> 'revoked'");
-        b.ToTable(t => t.HasCheckConstraint("ck_sources_kinds",
-            "allowed_kinds <@ ARRAY['runtime','offline-runtime','pipeline','download','manual','change']::text[]"));
+        b.ToTable(t =>
+        {
+            t.HasCheckConstraint("ck_sources_kinds",
+                "allowed_kinds <@ ARRAY['runtime','offline-runtime','pipeline','download','manual','change','installed-base']::text[]");
+            t.HasCheckConstraint("ck_sources_apply_installed_base", "NOT apply_installed_base OR 'installed-base' = ANY (allowed_kinds)");
+        });
     }
 }
 

@@ -1,9 +1,9 @@
 <!-- SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 -->
 # 61. Adapter Jira i kontrakt GitHub Actions (PSCP-063)
 
-[← Podpisane raporty offline](60_SIGNED_OFFLINE_REPORTS.md) · [Kampanie](31_CAMPAIGNS.md) · [Dependency-Track](37_DEPENDENCY_TRACK.md) · [Kontrakt CI/CD](38_CICD_CONTRACT.md) · [Kontrakty](../contracts/README.md)
+[← Podpisane raporty offline](60_SIGNED_OFFLINE_REPORTS.md) · [Synchronizacja CRM i odkrywanie wydań →](62_INSTALLED_BASE_SYNC_RELEASE_DISCOVERY.md) · [Kampanie](31_CAMPAIGNS.md) · [Dependency-Track](37_DEPENDENCY_TRACK.md) · [Kontrakt CI/CD](38_CICD_CONTRACT.md) · [Kontrakty](../contracts/README.md)
 
-Status: zaimplementowane w PSCP-063, do akceptacji w PR. Spełnia:
+Status: zaimplementowane w PSCP-063, PR #64 (merge fca18e1, 2026-12-16). Spełnia:
 
 - **FR-066 (SHOULD):** synchronizacja ticketów w Jira z idempotentnym powiązaniem i statusem. Zamknięty ticket w Jira nie zamyka ustalenia, zadania ani kampanii.
 - **FR-075 (SHOULD), część GitHub Actions:** opis, jak istniejący workflow klienta wysyła do Aftory te same trzy wejścia co Azure DevOps (docs/38), tym samym narzędziem `aftory-emit` i tym samym kontraktem. Repozytorium nie zawiera żadnego pliku workflow (ADR-013). Wykonywalny przykład (plik `.yml` do skopiowania) powstanie dopiero po odrębnej zgodzie właściciela.

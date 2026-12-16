@@ -168,13 +168,17 @@ internal sealed class InstallationImportConfiguration : IEntityTypeConfiguration
         b.Property(x => x.Changes).HasColumnName("changes").HasColumnType("jsonb");
         b.Property(x => x.CreatedAt).HasColumnName("created_at");
         b.Property(x => x.CreatedBy).HasColumnName("created_by");
+        b.Property(x => x.SourceId).HasColumnName("source_id");
         b.Property(x => x.ExpiresAt).HasColumnName("expires_at");
         b.Property(x => x.JobId).HasColumnName("job_id");
         b.Property(x => x.CommittedBy).HasColumnName("committed_by");
         b.Property(x => x.CompletedAt).HasColumnName("completed_at");
         b.HasIndex(x => new { x.TenantId, x.CreatedAt });
         b.HasIndex(x => x.JobId).IsUnique();
+        b.HasIndex(x => new { x.TenantId, x.SourceId, x.CreatedAt }).HasFilter("source_id IS NOT NULL");
         b.HasOne<Domain.Identity.Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Domain.Evidence.Source>().WithMany().HasForeignKey(x => new { x.TenantId, x.SourceId })
+            .HasPrincipalKey(s => new { s.TenantId, s.Id }).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<Domain.Platform.Job>().WithMany().HasForeignKey(x => x.JobId).OnDelete(DeleteBehavior.Restrict);
     }
 }

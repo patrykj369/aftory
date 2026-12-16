@@ -4,10 +4,14 @@ using System.Text;
 using System.Text.Json;
 using Aftory.Api.Auth;
 using Aftory.Api.Http;
+using Aftory.Domain.Evidence;
 using Aftory.Domain.Identity;
 using Aftory.Domain.InstalledBase;
+using Aftory.Domain.Platform;
 using Aftory.Infrastructure.InstalledBase;
+using Aftory.Infrastructure.Persistence;
 using Aftory.Infrastructure.Persistence.Configurations;
+using Aftory.Infrastructure.Platform;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Aftory.Api.Endpoints;
@@ -18,7 +22,7 @@ internal static class InstallationImportEndpoints
     public sealed record FilesDto(bool Customers, bool Installations, bool Nodes);
 
     public sealed record ImportDto(Guid Id, string Status, FilesDto Files, ImportCounts Rows, int ErrorCount, IReadOnlyList<CsvError> Errors,
-        IReadOnlyList<PlannedChange> Changes, DateTimeOffset CreatedAt, DateTimeOffset ExpiresAt, DateTimeOffset? CompletedAt, Guid? JobId);
+        IReadOnlyList<PlannedChange> Changes, DateTimeOffset CreatedAt, DateTimeOffset ExpiresAt, DateTimeOffset? CompletedAt, Guid? JobId, Guid? SourceId);
 
     public sealed record CommitAccepted(ImportDto Import, PlatformEndpoints.JobDto Job);
 
@@ -30,46 +34,55 @@ internal static class InstallationImportEndpoints
 
         app.MapPost("/api/v1/installation-imports", async (HttpRequest request, MemberContext member, InstallationImports imports, CancellationToken ct) =>
             {
-                if (!request.HasFormContentType)
+                var (files, refusal) = await ReadFilesAsync(request, ct);
+                if (refusal is not null)
                 {
-                    return TypedResults.Problem(statusCode: 415, title: "Unsupported media type",
-                        detail: "Send multipart/form-data with the files customers, installations and/or nodes.");
+                    return refusal;
                 }
 
-                var form = await request.ReadFormAsync(ct);
-                var unknown = form.Files.Select(f => f.Name).Concat(form.Keys).Where(n => !CsvSpec.FileNames.Contains(n)).Distinct().ToList();
-                if (unknown.Count > 0)
-                {
-                    return Problems.Validation(unknown[0], "Only the files customers, installations and nodes are accepted.");
-                }
-
-                if (form.Files.Count == 0)
-                {
-                    return Problems.Validation("files", "Upload at least one of customers, installations, nodes.");
-                }
-
-                if (form.Files.GroupBy(f => f.Name).Any(g => g.Count() > 1))
-                {
-                    return Problems.Validation("files", "Each file may be uploaded once.");
-                }
-
-                var files = new Dictionary<string, byte[]>();
-                foreach (var file in form.Files)
-                {
-                    if (file.Length > maxFile)
-                    {
-                        return TypedResults.Problem(statusCode: 413, title: "Payload too large", detail: $"{file.Name}: a file can be at most {maxFile} bytes.");
-                    }
-
-                    using var buffer = new MemoryStream();
-                    await file.CopyToAsync(buffer, ct);
-                    files[file.Name] = buffer.ToArray();
-                }
-
-                var import = await imports.PreviewAsync(files, member.UserId, ct);
+                var import = await imports.PreviewAsync(files!, member.UserId, ct);
                 return TypedResults.Created($"/api/v1/installation-imports/{import.Id}", ToDto(import, imports));
             })
             .WithName("PreviewInstallationImport").WithTags("Installed base").RequireTenant(Writers)
+            .WithMetadata(new RequestSizeLimitAttribute((3 * maxFile) + (64 * 1024)));
+
+        // A CRM, ITSM or CMDB sends the same files (PSCP-064, docs/62). The import is a preview like any upload: a person
+        // commits it, unless an administrator set the source to apply previews without errors. Matching stays by external id.
+        app.MapPost("/api/v1/integration/installed-base", async (HttpRequest request, SourceContext context, AftoryDbContext db, InstallationImports imports,
+                AuditLog audit, CancellationToken ct) =>
+            {
+                var source = context.Source!;
+                if (source.Status != SourceStatus.Active || !source.AllowedKinds.Contains(EvidenceKinds.InstalledBase))
+                {
+                    audit.Add("installed_base.denied", source.TenantId, AuditOutcome.Denied, "source", source.Id.ToString(),
+                        new { status = source.Status.ToString() });
+                    await db.SaveChangesAsync(ct);
+                    return Problems.Forbidden(source.Status != SourceStatus.Active
+                        ? "This source is not active; an administrator has to activate it."
+                        : "This source may not send the installed base (allowed kind 'installed-base').");
+                }
+
+                var (files, refusal) = await ReadFilesAsync(request, ct);
+                if (refusal is not null)
+                {
+                    return refusal;
+                }
+
+                if (await imports.SameFromSourceAsync(source.Id, files!, ct) is { } same)
+                {
+                    return TypedResults.Ok(ToDto(same, imports));
+                }
+
+                var import = await imports.PreviewAsync(files!, null, ct, source.Id);
+                if (source.ApplyInstalledBase && import.ErrorCount == 0)
+                {
+                    var commit = await imports.CommitAsync(import.Id, null, ct);
+                    import = commit.Import ?? import;
+                }
+
+                return TypedResults.Created($"/api/v1/installation-imports/{import.Id}", ToDto(import, imports));
+            })
+            .WithName("IntegrationInstalledBase").WithTags("Installed base").RequireSource()
             .WithMetadata(new RequestSizeLimitAttribute((3 * maxFile) + (64 * 1024)));
 
         app.MapGet("/api/v1/installation-imports", async (InstallationImports imports, CancellationToken ct) =>
@@ -110,6 +123,49 @@ internal static class InstallationImportEndpoints
         return app;
     }
 
+    /// <summary>The CSV files of a multipart request, or the refusal: same rules for a person's upload and a CRM's.</summary>
+    private static async Task<(Dictionary<string, byte[]>? Files, IResult? Refusal)> ReadFilesAsync(HttpRequest request, CancellationToken ct)
+    {
+        var maxFile = CsvSpec.V1.Format.MaxBytes;
+        if (!request.HasFormContentType)
+        {
+            return (null, TypedResults.Problem(statusCode: 415, title: "Unsupported media type",
+                detail: "Send multipart/form-data with the files customers, installations and/or nodes."));
+        }
+
+        var form = await request.ReadFormAsync(ct);
+        var unknown = form.Files.Select(f => f.Name).Concat(form.Keys).Where(n => !CsvSpec.FileNames.Contains(n)).Distinct().ToList();
+        if (unknown.Count > 0)
+        {
+            return (null, Problems.Validation(unknown[0], "Only the files customers, installations and nodes are accepted."));
+        }
+
+        if (form.Files.Count == 0)
+        {
+            return (null, Problems.Validation("files", "Upload at least one of customers, installations, nodes."));
+        }
+
+        if (form.Files.GroupBy(f => f.Name).Any(g => g.Count() > 1))
+        {
+            return (null, Problems.Validation("files", "Each file may be uploaded once."));
+        }
+
+        var files = new Dictionary<string, byte[]>();
+        foreach (var file in form.Files)
+        {
+            if (file.Length > maxFile)
+            {
+                return (null, TypedResults.Problem(statusCode: 413, title: "Payload too large", detail: $"{file.Name}: a file can be at most {maxFile} bytes."));
+            }
+
+            using var buffer = new MemoryStream();
+            await file.CopyToAsync(buffer, ct);
+            files[file.Name] = buffer.ToArray();
+        }
+
+        return (files, null);
+    }
+
     private static string Status(InstallationImport i, InstallationImports imports) =>
         imports.IsExpired(i) ? "expired" : SnakeEnumPublic.ToWire(i.Status);
 
@@ -118,5 +174,5 @@ internal static class InstallationImportEndpoints
             JsonSerializer.Deserialize<ImportCounts>(i.Counts, JsonSerializerOptions.Web)!, i.ErrorCount,
             summary ? [] : JsonSerializer.Deserialize<List<CsvError>>(i.Errors, JsonSerializerOptions.Web) ?? [],
             summary ? [] : JsonSerializer.Deserialize<List<PlannedChange>>(i.Changes, JsonSerializerOptions.Web) ?? [],
-            i.CreatedAt, i.ExpiresAt, i.CompletedAt, i.JobId);
+            i.CreatedAt, i.ExpiresAt, i.CompletedAt, i.JobId, i.SourceId);
 }

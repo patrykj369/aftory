@@ -105,8 +105,7 @@ const query = (params: Record<string, string | boolean | null | undefined>) => {
 export const listCustomers = (tenantId: string, includeArchived: boolean, cursor: string | null, signal?: AbortSignal) =>
   api<Page<Customer>>(`/customers${query({ includeArchived, cursor })}`, { tenantId, signal });
 
-export const getCustomer = (tenantId: string, customerId: string, signal?: AbortSignal) =>
-  api<Customer>(`/customers/${enc(customerId)}`, { tenantId, signal });
+export const getCustomer = (tenantId: string, customerId: string, signal?: AbortSignal) => api<Customer>(`/customers/${enc(customerId)}`, { tenantId, signal });
 
 export const createCustomer = (tenantId: string, input: { externalId: string; name: string; crmRef?: string }) =>
   api<Customer>('/customers', { method: 'POST', tenantId, body: input });
@@ -203,6 +202,8 @@ export interface InstallationImport {
   expiresAt: string;
   completedAt: string | null;
   jobId: string | null;
+  /** The CRM/ITSM source that sent the files; null for an upload by a person (PSCP-064). */
+  sourceId: string | null;
 }
 
 /** Uploads the CSV files for a preview; nothing is written to the installed base yet. */
@@ -218,8 +219,7 @@ export const previewImport = (tenantId: string, files: Partial<Record<ImportFile
 export const getImport = (tenantId: string, importId: string, signal?: AbortSignal) =>
   api<InstallationImport>(`/installation-imports/${enc(importId)}`, { tenantId, signal });
 
-export const listImports = (tenantId: string, signal?: AbortSignal) =>
-  api<{ items: InstallationImport[] }>('/installation-imports', { tenantId, signal });
+export const listImports = (tenantId: string, signal?: AbortSignal) => api<{ items: InstallationImport[] }>('/installation-imports', { tenantId, signal });
 
 export const commitImport = (tenantId: string, importId: string) =>
   api<{ import: InstallationImport }>(`/installation-imports/${enc(importId)}/commit`, { method: 'POST', tenantId });
@@ -240,15 +240,7 @@ export async function downloadTemplate(tenantId: string, file: ImportFile) {
 }
 
 // Node evidence state (PSCP-023): what the evidence says runs on each node right now, recomputed on every read.
-export type NodeEvidenceState =
-  | 'verified_observation'
-  | 'review_required'
-  | 'unverified'
-  | 'stale'
-  | 'conflict'
-  | 'invalidated'
-  | 'missing'
-  | 'decommissioned';
+export type NodeEvidenceState = 'verified_observation' | 'review_required' | 'unverified' | 'stale' | 'conflict' | 'invalidated' | 'missing' | 'decommissioned';
 export type NodeEvidenceReason =
   | 'current_verified_observation'
   | 'file_changed_under_process'

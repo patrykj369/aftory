@@ -6,8 +6,9 @@ import { api } from './client';
 export type SourceType = 'collector' | 'pipeline' | 'monitoring' | 'other';
 export const sourceTypes: SourceType[] = ['collector', 'pipeline', 'monitoring', 'other'];
 export type SourceStatus = 'pending' | 'active' | 'suspended' | 'revoked';
-export type EvidenceKind = 'runtime' | 'offline-runtime' | 'pipeline' | 'download' | 'manual' | 'change';
-export const evidenceKinds: EvidenceKind[] = ['runtime', 'offline-runtime', 'pipeline', 'download', 'manual', 'change'];
+/** Source kinds. 'installed-base' is not evidence: it lets a CRM, ITSM or CMDB send the installed-base CSV files (PSCP-064). */
+export type EvidenceKind = 'runtime' | 'offline-runtime' | 'pipeline' | 'download' | 'manual' | 'change' | 'installed-base';
+export const evidenceKinds: EvidenceKind[] = ['runtime', 'offline-runtime', 'pipeline', 'download', 'manual', 'change', 'installed-base'];
 
 export interface Source {
   id: string;
@@ -24,6 +25,8 @@ export interface Source {
   scopeEntries: number;
   usableCredentials: number;
   nodeIdentities: number;
+  /** Imports this source sends are committed at once when the preview has no errors (PSCP-064). */
+  applyInstalledBase: boolean;
 }
 
 export interface SourceCredential {
@@ -56,6 +59,7 @@ export interface SourceInput {
   type: SourceType;
   description?: string | null;
   allowedKinds: EvidenceKind[];
+  applyInstalledBase?: boolean;
 }
 
 export interface EvidencePolicy {

@@ -28,6 +28,7 @@ const source = (over: Partial<Source> = {}): Source => ({
   scopeEntries: 0,
   usableCredentials: 0,
   nodeIdentities: 0,
+  applyInstalledBase: false,
   ...over,
 });
 
@@ -130,12 +131,10 @@ const detailClient = (d: Detail, over: Partial<SourceDetailClient> = {}): Source
   activateSource: vi.fn().mockResolvedValue(d),
   suspendSource: vi.fn().mockResolvedValue(d),
   revokeSource: vi.fn().mockResolvedValue(d),
-  issueCredential: vi
-    .fn()
-    .mockResolvedValue({
-      credential: { id: 'c1', prefix: 'aft_src_AbCd', createdAt: '', expiresAt: null, revokedAt: null, lastUsedAt: null, state: 'active' },
-      token: 'aft_src_AbCdEfGhIjKlMnOpQrStUvWxYz0123456789-_abcdefg',
-    }),
+  issueCredential: vi.fn().mockResolvedValue({
+    credential: { id: 'c1', prefix: 'aft_src_AbCd', createdAt: '', expiresAt: null, revokedAt: null, lastUsedAt: null, state: 'active' },
+    token: 'aft_src_AbCdEfGhIjKlMnOpQrStUvWxYz0123456789-_abcdefg',
+  }),
   revokeCredential: vi.fn().mockResolvedValue(undefined),
   addNodeIdentity: vi.fn().mockResolvedValue(d),
   removeNodeIdentity: vi.fn().mockResolvedValue(undefined),
@@ -166,6 +165,26 @@ describe('SourceDetail', () => {
     fireEvent.click(await screen.findByRole('checkbox', { name: /lab-install-01/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Save scope' }));
     await waitFor(() => expect(c.setSourceScope).toHaveBeenCalledWith('t1', 's1', ['i1'], []));
+  });
+
+  it('lets an administrator make a CRM source apply imports and shows how it sends the installed base', async () => {
+    const c = detailClient(detail({ source: source({ type: 'other', allowedKinds: ['installed-base'], status: 'active' }) }));
+    wrap(<SourceDetail tenant={tenant(['administrator'])} sourceId="s1" client={c} installations={installations} />);
+
+    expect(await screen.findByRole('heading', { name: 'Send the installed base from a CRM, ITSM or CMDB' })).toBeTruthy();
+    expect(screen.getByLabelText('Example request').textContent).toContain('/api/v1/integration/installed-base');
+    expect(screen.getByText(/someone reviews and commits it/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('checkbox', { name: /Apply installed-base imports without review/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
+    await waitFor(() =>
+      expect(c.updateSource).toHaveBeenCalledWith('t1', 's1', {
+        name: 'Lab collector',
+        type: 'other',
+        description: null,
+        allowedKinds: ['installed-base'],
+        applyInstalledBase: true,
+      }),
+    );
   });
 
   it('shows a new token once and asks for a reason before revoking', async () => {

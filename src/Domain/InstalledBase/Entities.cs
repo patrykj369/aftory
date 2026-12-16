@@ -184,6 +184,8 @@ public sealed class InstallationImport : ITenantOwned
     public required string Changes { get; set; }
     public DateTimeOffset CreatedAt { get; init; }
     public Guid? CreatedBy { get; init; }
+    /// <summary>The CRM/ITSM source that sent the files (PSCP-064); null for an upload by a person.</summary>
+    public Guid? SourceId { get; init; }
     public DateTimeOffset ExpiresAt { get; init; }
     public Guid? JobId { get; set; }
     public Guid? CommittedBy { get; set; }

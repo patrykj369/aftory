@@ -136,11 +136,7 @@ export function InstallationImport({ tenant, client = baseApi, pollMs = POLL_MS 
                 <div key={name} className="import-file">
                   <label className="field">
                     <span>{t(`import.file.${name}` as MessageKey)}</span>
-                    <input
-                      type="file"
-                      accept=".csv,text/csv"
-                      onChange={(e) => setFiles({ ...files, [name]: e.target.files?.[0] })}
-                    />
+                    <input type="file" accept=".csv,text/csv" onChange={(e) => setFiles({ ...files, [name]: e.target.files?.[0] })} />
                   </label>
                   <button
                     type="button"
@@ -225,9 +221,7 @@ function ImportResult({
       </dl>
 
       {value.status === 'previewed' && blocked && <p className="notice">{t('import.blocked')}</p>}
-      {value.status === 'previewed' && !blocked && (
-        <p className="hint">{t('import.ready').replace('{time}', formatDateTime(new Date(value.expiresAt)))}</p>
-      )}
+      {value.status === 'previewed' && !blocked && <p className="hint">{t('import.ready').replace('{time}', formatDateTime(new Date(value.expiresAt)))}</p>}
       {value.status === 'committing' && <p className="hint">{t('import.committing')}</p>}
       {value.status === 'failed' && <p className="notice">{t('import.failedLead')}</p>}
       {value.status === 'committed' && <p className="hint">{t(nothingToDo ? 'import.committedNothing' : 'import.committedLead')}</p>}
@@ -325,6 +319,7 @@ function RecentImports({ items, onOpen }: { items: Import[]; onOpen: (id: string
                 <button type="button" className="link-button" onClick={() => onOpen(i.id)}>
                   {formatDateTime(new Date(i.createdAt))}
                 </button>
+                {i.sourceId && <span className="hint block">{t('import.fromSource')}</span>}
               </td>
               <td data-label={t('import.col.files')}>
                 {importFiles

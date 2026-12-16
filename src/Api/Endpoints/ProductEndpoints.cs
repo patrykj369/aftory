@@ -7,8 +7,10 @@ using Aftory.Api.Auth;
 using Aftory.Api.Http;
 using Aftory.Domain.Identity;
 using Aftory.Domain.Products;
+using Aftory.Infrastructure.Persistence;
 using Aftory.Infrastructure.Products;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace Aftory.Api.Endpoints;
 
@@ -92,6 +94,24 @@ internal static class ProductEndpoints
         app.MapGet("/api/v1/products/{productId:guid}", async (Guid productId, ProductRegistry registry, CancellationToken ct) =>
                 await registry.FindAsync(productId, ct) is { } view ? TypedResults.Ok(ToDto(view)) : Problems.NotFound())
             .WithName("GetProduct").WithTags("Products").RequireTenant(Roles.All);
+
+        // Builds running at customers that match no registered release (PSCP-064, docs/62). Read-only; a person registers.
+        app.MapGet("/api/v1/products/{productId:guid}/release-discovery", async (Guid productId, int? days, AftoryDbContext db, ReleaseDiscovery discovery,
+                CancellationToken ct) =>
+            {
+                if (days is < 1 or > 90)
+                {
+                    return Problems.Validation("days", "1–90.");
+                }
+
+                if (!await db.Products.AnyAsync(p => p.Id == productId, ct))
+                {
+                    return Problems.NotFound();
+                }
+
+                return TypedResults.Ok(await discovery.DiscoverAsync(productId, days ?? 30, ct));
+            })
+            .WithName("DiscoverReleases").WithTags("Products").RequireTenant(Roles.All);
 
         app.MapPatch("/api/v1/products/{productId:guid}", async (Guid productId, ProductUpdate input, ProductRegistry registry, CancellationToken ct) =>
             {

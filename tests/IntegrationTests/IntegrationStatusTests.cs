@@ -291,6 +291,7 @@ public class IntegrationStatusTests(PostgresApiFactory factory) : IClassFixture<
             "GET /api/v1/integration/source",
             "POST /api/v1/ingest/events",
             "POST /api/v1/ingest/events/dry-run",
+            "POST /api/v1/integration/installed-base",
             "POST /api/v1/integration/products/{productExternalId}/releases",
             "POST /api/v1/integration/products/{productExternalId}/releases/{releaseExternalId}/sbom-imports",
         ], routes);

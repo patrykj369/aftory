@@ -167,6 +167,7 @@ export function SourceDetail({
       <Health key={`health-${s.trustRevision}-${s.status}-${s.lastSeenAt ?? ''}`} tenant={tenant} sourceId={s.id} client={client} />
 
       {s.allowedKinds.includes('pipeline') && <PipelineUse />}
+      {s.allowedKinds.includes('installed-base') && <InstalledBaseUse apply={s.applyInstalledBase} />}
       {s.allowedKinds.includes('runtime') && s.type === 'collector' && <CollectorUse />}
       {s.allowedKinds.includes('runtime') && <MeasurementUse />}
       {s.allowedKinds.includes('offline-runtime') && (
@@ -283,6 +284,8 @@ function Settings({ detail, onSave }: { detail: Detail; onSave: (input: sourcesA
   const [type, setType] = useState<SourceType>(s.type);
   const [description, setDescription] = useState(s.description ?? '');
   const [kinds, setKinds] = useState<EvidenceKind[]>(s.allowedKinds);
+  const [apply, setApply] = useState(s.applyInstalledBase);
+  const installedBase = kinds.includes('installed-base');
   return (
     <section className="panel" aria-labelledby="source-settings">
       <h2 id="source-settings">{t('sources.settings')}</h2>
@@ -290,7 +293,7 @@ function Settings({ detail, onSave }: { detail: Detail; onSave: (input: sourcesA
         className="form"
         onSubmit={(e) => {
           e.preventDefault();
-          void onSave({ name: name.trim(), type, description: description.trim() || null, allowedKinds: kinds });
+          void onSave({ name: name.trim(), type, description: description.trim() || null, allowedKinds: kinds, applyInstalledBase: installedBase && apply });
         }}
       >
         <div className="form-row">
@@ -315,6 +318,13 @@ function Settings({ detail, onSave }: { detail: Detail; onSave: (input: sourcesA
         </label>
         <KindPicker value={kinds} onChange={setKinds} />
         <p className="hint">{t('sources.kindsHint')}</p>
+        {installedBase && (
+          <label className="check">
+            <input type="checkbox" checked={apply} onChange={(e) => setApply(e.target.checked)} />
+            {t('sources.applyInstalledBase')}
+          </label>
+        )}
+        {installedBase && <p className="hint">{t('sources.applyInstalledBaseHint')}</p>}
         <div>
           <button type="submit" className="button-secondary" disabled={!name.trim()}>
             {t('sources.save')}
@@ -1052,6 +1062,33 @@ function Health({ tenant, sourceId, client }: { tenant: Membership; sourceId: st
 }
 
 /** How a build pipeline uses this source (FR-072, docs/38): three separate inputs, none of them runtime evidence. */
+/** How a CRM, ITSM or CMDB sends the installed base (PSCP-064, docs/62). */
+export function InstalledBaseUse({ apply }: { apply: boolean }) {
+  const { t } = useI18n();
+  const command = [
+    'curl -sS -X POST "$AFTORY_URL/api/v1/integration/installed-base" \\',
+    '  -H "Authorization: Bearer $AFTORY_TOKEN" \\',
+    '  -F customers=@customers.csv -F installations=@installations.csv -F nodes=@nodes.csv',
+  ];
+  return (
+    <section className="panel" aria-labelledby="source-installed-base">
+      <div>
+        <h2 id="source-installed-base">{t('installedBaseSync.title')}</h2>
+        <p className="hint">{t('installedBaseSync.lead')}</p>
+      </div>
+      <pre className="command" aria-label={t('installedBaseSync.command')}>
+        {command.join('\n')}
+      </pre>
+      <ul className="change-list">
+        <li>{t('installedBaseSync.match')}</li>
+        <li>{t(apply ? 'installedBaseSync.applied' : 'installedBaseSync.review')}</li>
+        <li>{t('installedBaseSync.same')}</li>
+        <li>{t('pipeline.token')}</li>
+      </ul>
+    </section>
+  );
+}
+
 export function PipelineUse() {
   const { t } = useI18n();
   const commands = [

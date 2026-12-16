@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Aftory API
-  version: 1.0.0-draft.41
+  version: 1.0.0-draft.42
   summary: Versioned HTTP contract of the Aftory platform (PSCP-004).
   description: |
     Contract-first description of the MVP API (docs/06 §3). `x-aftory-status` says whether an
@@ -541,6 +541,35 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Product' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /products/{productId}/release-discovery:
+    parameters:
+      - $ref: '#/components/parameters/ProductId'
+    get:
+      tags: [Products]
+      operationId: discoverReleases
+      summary: >-
+        Builds seen in accepted runtime evidence of the product's installations whose newest recognition is unknown, grouped by
+        the fingerprint of their artifacts, with the closest registered release (PSCP-064). Read only: Aftory never registers a release.
+      description: |
+        Scans at most 5000 observations of the window (truncated tells when there were more) and returns at most 100 builds.
+        registeredAs names a release registered since that now matches the build; old observations are not re-recognised.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-064
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - name: days
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 90, default: 30 }
+      responses:
+        '200':
+          description: Unregistered builds, most current first
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReleaseDiscovery' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
         default: { $ref: '#/components/responses/Problem' }
 
   /products/{productId}/releases:
@@ -3076,6 +3105,51 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/IntegrationSource' }
         '401': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /integration/installed-base:
+    post:
+      tags: [Installed base]
+      operationId: integrationInstalledBase
+      summary: >-
+        For a CRM, ITSM or CMDB: send the installed base in the CSV v1 contract with a source credential of kind
+        installed-base (PSCP-064). Each send becomes an import preview with sourceId; a person commits it unless an
+        administrator set applyInstalledBase, and then only a preview without errors is committed. Matching is by external id only.
+      description: |
+        Sending the same three files (by SHA-256) as the source's newest import that has not expired or failed returns that import with 200.
+        An inactive source, or one without the kind installed-base, gets 403 (audited as installed_base.denied).
+      security:
+        - integration: []
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-064
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: false
+              minProperties: 1
+              properties:
+                customers: { type: string, contentMediaType: text/csv }
+                installations: { type: string, contentMediaType: text/csv }
+                nodes: { type: string, contentMediaType: text/csv }
+      responses:
+        '200':
+          description: The same files as the source's current import; nothing new was created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportPreview' }
+        '201':
+          description: Preview created (status committing when applyInstalledBase committed it)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportPreview' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '413': { $ref: '#/components/responses/Problem' }
+        '415': { $ref: '#/components/responses/Problem' }
         default: { $ref: '#/components/responses/Problem' }
 
   /ingest/events:
@@ -5973,11 +6047,56 @@ components:
         items: { type: array, items: { $ref: '#/components/schemas/Release' } }
         page: { $ref: '#/components/schemas/PageInfo' }
 
+    ReleaseDiscovery:
+      type: object
+      required: [days, scanned, truncated, items]
+      properties:
+        days: { type: integer }
+        scanned: { type: integer, minimum: 0 }
+        truncated: { type: boolean }
+        items:
+          type: array
+          items:
+            type: object
+            required: [fingerprint, artifacts, claimedReleaseExternalIds, observations, nodes, currentOnNodes, installations, firstSeenAt, lastSeenAt, latestObservationId, registeredAs, closest]
+            properties:
+              fingerprint: { type: string, pattern: '^[0-9a-f]{64}$' }
+              artifacts:
+                type: array
+                items:
+                  type: object
+                  required: [name]
+                  properties:
+                    name: { type: string }
+                    mvid: { type: [string, 'null'] }
+                    digest: { type: [string, 'null'] }
+              claimedReleaseExternalIds: { type: array, items: { type: string }, description: 'What the senders called the release; a hint only.' }
+              observations: { type: integer }
+              nodes: { type: integer }
+              currentOnNodes: { type: integer, description: 'Nodes whose newest observation is this build.' }
+              installations: { type: array, items: { type: string } }
+              firstSeenAt: { type: string, format: date-time }
+              lastSeenAt: { type: string, format: date-time }
+              latestObservationId: { $ref: '#/components/schemas/Id' }
+              registeredAs: { type: [string, 'null'], description: 'External id of a release registered since that matches now.' }
+              closest:
+                anyOf:
+                  - type: 'null'
+                  - type: object
+                    required: [releaseId, releaseExternalId, matching, total, differing]
+                    properties:
+                      releaseId: { $ref: '#/components/schemas/Id' }
+                      releaseExternalId: { type: string }
+                      matching: { type: integer }
+                      total: { type: integer }
+                      differing: { type: array, items: { type: string } }
+
     ImportPreview:
       type: object
       required: [id, status, files, rows, errorCount, errors, changes, createdAt, expiresAt]
       properties:
         id: { $ref: '#/components/schemas/Id' }
+        sourceId: { anyOf: [{ $ref: '#/components/schemas/Id' }, { type: 'null' }], description: 'The source that sent the files (PSCP-064); null for an upload by a person.' }
         status: { enum: [previewed, expired, committing, committed, failed] }
         files:
           type: object
@@ -6908,10 +7027,15 @@ components:
         name: { type: string, minLength: 1, maxLength: 200 }
         type: { enum: [collector, pipeline, monitoring, other] }
         description: { type: [string, 'null'], maxLength: 2000 }
-        allowedKinds: { type: array, items: { $ref: '#/components/schemas/EvidenceKind' } }
+        allowedKinds: { type: array, items: { $ref: '#/components/schemas/SourceKind' } }
+        applyInstalledBase: { type: boolean, default: false, description: 'Commit installed-base previews from this source without review when they have no errors (PSCP-064). Requires the kind installed-base.' }
 
     EvidenceKind:
       enum: [runtime, offline-runtime, pipeline, download, manual, change]
+
+    SourceKind:
+      description: What a source may send. The evidence kinds, plus installed-base (PSCP-064), which lets the source send installed-base CSV files and is not an event kind.
+      enum: [runtime, offline-runtime, pipeline, download, manual, change, installed-base]
 
     Source:
       type: object
@@ -6922,7 +7046,7 @@ components:
         type: { enum: [collector, pipeline, monitoring, other] }
         description: { type: [string, 'null'] }
         status: { enum: [pending, active, suspended, revoked] }
-        allowedKinds: { type: array, items: { $ref: '#/components/schemas/EvidenceKind' } }
+        allowedKinds: { type: array, items: { $ref: '#/components/schemas/SourceKind' } }
         createdAt: { $ref: '../schemas/common.v1.schema.json#/$defs/timestamp' }
         statusChangedAt: { $ref: '../schemas/common.v1.schema.json#/$defs/timestamp' }
         statusReason: { type: [string, 'null'] }
@@ -6931,6 +7055,7 @@ components:
         scopeEntries: { type: integer, minimum: 0 }
         usableCredentials: { type: integer, minimum: 0 }
         nodeIdentities: { type: integer, minimum: 0 }
+        applyInstalledBase: { type: boolean, description: 'Error-free installed-base previews from this source are committed without review (PSCP-064).' }
 
     SourceDetail:
       type: object
@@ -7083,7 +7208,7 @@ components:
         sourceId: { $ref: '#/components/schemas/Id' }
         name: { type: string }
         status: { enum: [pending, active, suspended, revoked] }
-        allowedKinds: { type: array, items: { $ref: '#/components/schemas/EvidenceKind' } }
+        allowedKinds: { type: array, items: { $ref: '#/components/schemas/SourceKind' } }
         trustRevision: { type: integer }
         credentialPrefix: { type: string }
         credentialExpiresAt: { type: [string, 'null'], format: date-time }

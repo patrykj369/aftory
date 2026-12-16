@@ -16,7 +16,7 @@ namespace Aftory.Api.Endpoints;
 internal static class SourceEndpoints
 {
     [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-    public sealed record SourceBody(string? Name, string? Type, string? Description, IReadOnlyList<string>? AllowedKinds);
+    public sealed record SourceBody(string? Name, string? Type, string? Description, IReadOnlyList<string>? AllowedKinds, bool? ApplyInstalledBase = null);
 
     [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
     public sealed record ScopeBody(IReadOnlyList<Guid>? InstallationIds, IReadOnlyList<Guid>? NodeIds);
@@ -36,7 +36,7 @@ internal static class SourceEndpoints
 
     public sealed record SourceDto(Guid Id, string Name, string Type, string? Description, string Status, IReadOnlyList<string> AllowedKinds,
         DateTimeOffset CreatedAt, DateTimeOffset StatusChangedAt, string? StatusReason, DateTimeOffset? LastSeenAt, int TrustRevision,
-        int ScopeEntries, int UsableCredentials, int NodeIdentities);
+        int ScopeEntries, int UsableCredentials, int NodeIdentities, bool ApplyInstalledBase);
 
     public sealed record ScopeEntryDto(Guid InstallationId, string InstallationExternalId, Guid? NodeId, string? NodeExternalId);
 
@@ -217,7 +217,7 @@ internal static class SourceEndpoints
         {
             if (SnakeEnumPublic.ToWire(type) == body.Type)
             {
-                return new SourceInput(body.Name ?? "", type, body.Description, body.AllowedKinds ?? []);
+                return new SourceInput(body.Name ?? "", type, body.Description, body.AllowedKinds ?? [], body.ApplyInstalledBase ?? false);
             }
         }
 
@@ -254,7 +254,7 @@ internal static class SourceEndpoints
 
     private static SourceDto ToDto(Source s, int scope, int credentials, int identities) =>
         new(s.Id, s.Name, SnakeEnumPublic.ToWire(s.Type), s.Description, SnakeEnumPublic.ToWire(s.Status), s.AllowedKinds, s.CreatedAt, s.StatusChangedAt,
-            s.StatusReason, s.LastSeenAt, s.TrustRevision, scope, credentials, identities);
+            s.StatusReason, s.LastSeenAt, s.TrustRevision, scope, credentials, identities, s.ApplyInstalledBase);
 
     private static CredentialDto ToDto(SourceCredential c, DateTimeOffset now) =>
         new(c.Id, c.Prefix, c.CreatedAt, c.ExpiresAt, c.RevokedAt, c.LastUsedAt,

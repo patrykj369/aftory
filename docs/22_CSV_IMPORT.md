@@ -49,4 +49,4 @@ Ekran tłumaczy każdy kod (EN i PL); nieznany kod pokazuje komunikat z serwera.
 
 ## Poza zakresem
 
-Mapowanie kolumn innych niż szablon i import z integracji (CMDB, CRM) to późniejsze zadania. Import nie archiwizuje klientów ani instalacji; robi się to w Aftory z powodem.
+Mapowanie kolumn innych niż szablon to późniejsze zadanie. Integracja (CRM, ITSM, CMDB) wysyła te same pliki przez poświadczenie źródła od PSCP-064 (docs/62). Import nie archiwizuje klientów ani instalacji; robi się to w Aftory z powodem.

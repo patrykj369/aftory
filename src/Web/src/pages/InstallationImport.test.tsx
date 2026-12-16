@@ -25,6 +25,7 @@ const preview = (over: Partial<Import> = {}): Import => ({
   expiresAt: '2026-12-02T10:00:00Z',
   completedAt: null,
   jobId: null,
+  sourceId: null,
   ...over,
 });
 

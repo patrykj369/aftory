@@ -87,3 +87,29 @@ export const getRelease = (tenantId: string, releaseId: string, signal?: AbortSi
     tenantId,
     signal,
   });
+
+export interface DiscoveredBuild {
+  fingerprint: string;
+  artifacts: { name: string; mvid: string | null; digest: string | null }[];
+  claimedReleaseExternalIds: string[];
+  observations: number;
+  nodes: number;
+  currentOnNodes: number;
+  installations: string[];
+  firstSeenAt: string;
+  lastSeenAt: string;
+  latestObservationId: string;
+  registeredAs: string | null;
+  closest: { releaseId: string; releaseExternalId: string; matching: number; total: number; differing: string[] } | null;
+}
+
+export interface ReleaseDiscovery {
+  days: number;
+  scanned: number;
+  truncated: boolean;
+  items: DiscoveredBuild[];
+}
+
+/** Builds running at customers that no registered release matches (PSCP-064). Read-only: a person registers the release. */
+export const discoverReleases = (tenantId: string, productId: string, days: number, signal?: AbortSignal) =>
+  api<ReleaseDiscovery>(`/products/${encodeURIComponent(productId)}/release-discovery?days=${days}`, { tenantId, signal });

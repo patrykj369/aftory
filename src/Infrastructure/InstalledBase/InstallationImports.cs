@@ -42,7 +42,7 @@ public sealed class InstallationImports(AftoryDbContext db, ITenantScope scope, 
 
     private Guid Tenant => scope.TenantId ?? throw new InvalidOperationException("Installation import used outside a tenant scope.");
 
-    public async Task<InstallationImport> PreviewAsync(IReadOnlyDictionary<string, byte[]> files, Guid? actor, CancellationToken ct)
+    public async Task<InstallationImport> PreviewAsync(IReadOnlyDictionary<string, byte[]> files, Guid? actor, CancellationToken ct, Guid? sourceId = null)
     {
         var spec = CsvSpec.V1;
         var parsed = files.ToDictionary(f => f.Key, f => CsvTemplates.Validate(spec, f.Key, f.Value));
@@ -77,13 +77,28 @@ public sealed class InstallationImports(AftoryDbContext db, ITenantScope scope, 
             Changes = Json(Changes(plan).Take(MaxStoredChanges)),
             CreatedAt = now,
             CreatedBy = actor,
+            SourceId = sourceId,
             ExpiresAt = now + PreviewLifetime,
         };
         db.InstallationImports.Add(import);
         audit.Add("installation_import.previewed", Tenant, objectType: "installation_import", objectId: import.Id.ToString(),
-            details: new { files = hashes.Keys, plan.Counts, errors = plan.Errors.Count });
+            details: new { files = hashes.Keys, plan.Counts, errors = plan.Errors.Count, sourceId });
         await db.SaveChangesAsync(ct);
         return import;
+    }
+
+    /// <summary>
+    /// The source's newest import when it holds the same files and still means something: a preview not yet expired, a
+    /// commit under way or done. A CRM that sends an unchanged export every night gets that import back instead of a new one.
+    /// </summary>
+    public async Task<InstallationImport?> SameFromSourceAsync(Guid sourceId, IReadOnlyDictionary<string, byte[]> files, CancellationToken ct)
+    {
+        string? Sha(string name) => files.TryGetValue(name, out var content) ? Convert.ToHexStringLower(SHA256.HashData(content)) : null;
+        var newest = await db.InstallationImports.AsNoTracking().Where(i => i.SourceId == sourceId)
+            .OrderByDescending(i => i.CreatedAt).ThenByDescending(i => i.Id).FirstOrDefaultAsync(ct);
+        var same = newest is not null && newest.CustomersSha256 == Sha("customers") && newest.InstallationsSha256 == Sha("installations")
+            && newest.NodesSha256 == Sha("nodes");
+        return same && newest!.Status is not InstallationImportStatus.Failed && !IsExpired(newest) ? newest : null;
     }
 
     public Task<InstallationImport?> FindAsync(Guid importId, CancellationToken ct) =>

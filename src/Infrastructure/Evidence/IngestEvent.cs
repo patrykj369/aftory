@@ -189,7 +189,7 @@ public sealed partial class IngestEventValidator
         return null;
     }
 
-    private static List<ObservedArtifact> ArtifactsOf(JsonElement root)
+    internal static List<ObservedArtifact> ArtifactsOf(JsonElement root)
     {
         if (!root.TryGetProperty("artifacts", out var list) || list.ValueKind != JsonValueKind.Array)
         {
