@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Aftory API
-  version: 1.0.0-draft.39
+  version: 1.0.0-draft.40
   summary: Versioned HTTP contract of the Aftory platform (PSCP-004).
   description: |
     Contract-first description of the MVP API (docs/06 §3). `x-aftory-status` says whether an
@@ -2893,6 +2893,169 @@ paths:
         '400': { $ref: '#/components/responses/Problem' }
         '412': { $ref: '#/components/responses/Problem' }
         '428': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /sources/{sourceId}/offline-keys:
+    get:
+      tags: [Evidence sources]
+      operationId: listOfflineKeys
+      summary: >-
+        Public keys registered for the source to sign offline reports (FR-047, docs/60), newest first, with their status and
+        whether they verify a report now. Administrator or Security Manager.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-062
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - { name: sourceId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      responses:
+        '200':
+          description: Keys
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/OfflineReportKey' } }
+        '404': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Evidence sources]
+      operationId: registerOfflineKey
+      description: >-
+        Registers an ECDSA P-256 public key (PEM SubjectPublicKeyInfo, as aftory-measure keygen writes it) for a source that
+        may send offline-runtime and is not revoked. The private key never reaches Aftory. At most 5 active keys per
+        source. 409 when the same public key was ever registered in the organisation, also a revoked one. Administrator
+        only. Audited as offline_key.registered.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-062
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - { name: sourceId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name, publicKey]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 100 }
+                publicKey: { type: string, maxLength: 4096, description: PEM public key (-----BEGIN PUBLIC KEY-----). }
+      responses:
+        '201':
+          description: Registered
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OfflineReportKey' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+  /offline-keys/{keyId}/retire:
+    post:
+      tags: [Evidence sources]
+      operationId: retireOfflineKey
+      description: >-
+        Rotation: the key signs nothing new after graceDays (0–90, default 30), so reports made before the switch can
+        still be uploaded. Reports it signed before stay valid evidence. 409 when the key is not active. Administrator only.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-062
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - { name: keyId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                graceDays: { type: integer, minimum: 0, maximum: 90 }
+      responses:
+        '200':
+          description: Retired
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OfflineReportKey' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+  /offline-keys/{keyId}/revoke:
+    post:
+      tags: [Evidence sources]
+      operationId: revokeOfflineKey
+      description: >-
+        For a compromised key: at once and for good it verifies nothing, and every observation it signed stops counting
+        (the source's trust revision rises and nodes are evaluated again). Cannot be undone; the same public key cannot be
+        registered again. Administrator only. Audited as offline_key.revoked.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-062
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - { name: keyId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 1, maxLength: 500 }
+      responses:
+        '200':
+          description: Revoked
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OfflineReportKey' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+  /offline-reports:
+    post:
+      tags: [Evidence]
+      operationId: submitOfflineReport
+      description: >-
+        Upload of a signed offline report (signed-report.v1) by a member: Administrator, Security Manager or Operator. The
+        key id names the key and, through it, the source; the signature must verify with a key that is active or retired
+        within its grace period, otherwise 403 with reason unknown_key, key_revoked, key_retired or signature_invalid and
+        nothing is stored (audited as offline_report.refused). The payload is then ingested like POST /ingest/events for
+        that source (same validation, scope and quarantine); it must be kind offline-runtime. Replay: the same event id
+        with the same content answers 200 with the first receipt, with other content 409. Whether the observation counts
+        for the node is decided by the evidence policy (signedOfflineReports), at evaluation time.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-062
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/vnd.aftory.signed-report+json:
+            schema: { $ref: 'https://contracts.aftory.local/schemas/signed-report.v1.schema.json' }
+          application/json:
+            schema: { $ref: 'https://contracts.aftory.local/schemas/signed-report.v1.schema.json' }
+      responses:
+        '202':
+          description: Stored
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OfflineReportReceipt' }
+        '200':
+          description: The same report was uploaded before; the first receipt
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OfflineReportReceipt' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '413': { $ref: '#/components/responses/Problem' }
+        '415': { $ref: '#/components/responses/Problem' }
         default: { $ref: '#/components/responses/Problem' }
 
   /integration/source:
@@ -6584,6 +6747,9 @@ components:
         conflictWindowMinutes: { type: integer, minimum: 1, maximum: 1440 }
         runtimeMethods: { type: array, minItems: 1, maxItems: 20, items: { type: string, maxLength: 64, pattern: '^[a-z0-9][a-z0-9.-]*$' } }
         note: { type: [string, 'null'], maxLength: 1000 }
+        signedOfflineReports:
+          type: boolean
+          description: Whether offline-runtime reports with a verified signature of a registered key count as runtime evidence (PSCP-062). Default false.
 
     EvidencePolicy:
       type: object
@@ -6597,6 +6763,7 @@ components:
         note: { type: [string, 'null'] }
         createdAt: { type: [string, 'null'], format: date-time }
         isDefault: { type: boolean }
+        signedOfflineReports: { type: boolean }
 
     EvidencePolicyView:
       type: object
@@ -6604,6 +6771,38 @@ components:
       properties:
         current: { $ref: '#/components/schemas/EvidencePolicy' }
         history: { type: array, items: { $ref: '#/components/schemas/EvidencePolicy' } }
+
+    OfflineReportKey:
+      type: object
+      description: A public key that signs offline reports for one source (PSCP-062). Never deleted; the private key is never in Aftory.
+      required: [id, sourceId, name, algorithm, fingerprint, publicKey, status, createdAt, verifiesNow]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        sourceId: { $ref: '#/components/schemas/Id' }
+        name: { type: string }
+        algorithm: { const: ecdsa-p256-sha256 }
+        fingerprint: { type: string, pattern: '^[0-9a-f]{64}$', description: SHA-256 of the SubjectPublicKeyInfo. }
+        publicKey: { type: string, description: PEM. }
+        status: { enum: [active, retired, revoked] }
+        createdAt: { type: string, format: date-time }
+        retiredAt: { type: [string, 'null'], format: date-time }
+        acceptUntil: { type: [string, 'null'], format: date-time, description: A retired key verifies reports until then. }
+        revokedAt: { type: [string, 'null'], format: date-time }
+        revokeReason: { type: [string, 'null'] }
+        lastUsedAt: { type: [string, 'null'], format: date-time }
+        verifiesNow: { type: boolean }
+
+    OfflineReportReceipt:
+      type: object
+      required: [evidenceId, eventId, sourceId, keyId, receivedAt, validation, validationReasons]
+      properties:
+        evidenceId: { $ref: '#/components/schemas/Id' }
+        eventId: { type: string }
+        sourceId: { $ref: '#/components/schemas/Id' }
+        keyId: { type: [string, 'null'], format: uuid }
+        receivedAt: { type: string, format: date-time }
+        validation: { enum: [pending, accepted, quarantined, rejected] }
+        validationReasons: { type: array, items: { $ref: '#/components/schemas/QuarantineReason' } }
 
     IntegrationSource:
       type: object
@@ -6843,6 +7042,7 @@ components:
           description: Newest recognition; null for quarantined events, which are never recognised.
         recheckOf: { type: [string, 'null'], format: uuid, description: On the accepted copy a recheck stored, the quarantined original. }
         recheckable: { type: boolean, description: Quarantined only for reasons configuration can cure, and not itself a copy. }
+        offlineKeyId: { type: [string, 'null'], format: uuid, description: The key whose signature verified this offline report (PSCP-062); null for events sent with a source credential. }
 
     IngestDryRun:
       type: object
@@ -6966,7 +7166,7 @@ components:
           type: array
           items:
             enum: [all_artifacts_match, no_release_matches, several_releases_match, disk_changed_since_startup, digest_differs_from_release,
-              digest_unreadable, claimed_release_differs, offline_not_authorised, kind_cannot_confirm_runtime]
+              digest_unreadable, claimed_release_differs, offline_not_authorised, offline_signature_verified, kind_cannot_confirm_runtime]
         flaggedArtifacts: { type: array, items: { type: string }, description: Artifact names behind review reasons. }
         recognisedAt: { type: string, format: date-time }
 

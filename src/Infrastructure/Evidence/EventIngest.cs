@@ -59,6 +59,9 @@ public sealed record DryRun(string? Refusal, string Node, string? Validation, IR
 
 public sealed record IngestResult(IngestOutcome Outcome, Observation? Observation, string? Denial = null, IReadOnlyList<string>? Reasons = null);
 
+/// <summary>Who vouches for an event: a source credential, or a registered offline key whose signature verified (PSCP-062).</summary>
+public sealed record IngestSender(Guid? CredentialId, Guid? OfflineKeyId = null, Guid? SubmittedBy = null);
+
 /// <summary>
 /// Takes one validated event from an authenticated source (FR-041, FR-070, docs/06 §4). Duplicates return the earlier
 /// receipt; a reused event id with other content is a conflict. A source that is not active, a kind it may not send and a
@@ -86,14 +89,39 @@ public sealed class EventIngest(AftoryDbContext db, SourceDirectory directory, E
             return await DenyAsync(source, evt, IngestDenials.OutOfScope, ct);
         }
 
-        return await StoreAsync(source, credential.Id, evt, node, null, ct);
+        return await StoreAsync(source, new IngestSender(credential.Id), evt, node, null, ct);
+    }
+
+    /// <summary>
+    /// A signed offline report whose signature already verified against <paramref name="key"/> (PSCP-062). The key's source
+    /// is the sender, with the same checks as the ingest: active source, kind allowed, node in scope, then the policy.
+    /// </summary>
+    public async Task<IngestResult> IngestSignedAsync(Source source, OfflineReportKey key, Guid submittedBy, IngestEvent evt, CancellationToken ct)
+    {
+        if (await RepeatAsync(source, evt, ct) is { } repeat)
+        {
+            return repeat;
+        }
+
+        if (source.Status != SourceStatus.Active || !SourceDirectory.Permits(source, evt.Kind))
+        {
+            return await DenyAsync(source, evt, source.Status != SourceStatus.Active ? IngestDenials.SourceNotActive : IngestDenials.KindNotAllowed, ct);
+        }
+
+        var node = await directory.ResolveNodeAsync(source.Id, evt.InstallationExternalId, evt.NodeExternalId, ct);
+        if (node.Status == NodeResolutionStatus.OutOfScope)
+        {
+            return await DenyAsync(source, evt, IngestDenials.OutOfScope, ct);
+        }
+
+        return await StoreAsync(source, new IngestSender(null, key.Id, submittedBy), evt, node, null, ct);
     }
 
     /// <summary>
     /// Stores one event the source may send, judged against the current policy. <paramref name="recheckOf"/> names the
     /// quarantined observation an accepted recheck copies; such a copy is stored only when it is accepted.
     /// </summary>
-    private async Task<IngestResult> StoreAsync(Source source, Guid credentialId, IngestEvent evt, NodeResolution node, Observation? recheckOf,
+    private async Task<IngestResult> StoreAsync(Source source, IngestSender sender, IngestEvent evt, NodeResolution node, Observation? recheckOf,
         CancellationToken ct)
     {
         var policy = await policies.CurrentAsync(ct);
@@ -132,7 +160,9 @@ public sealed class EventIngest(AftoryDbContext db, SourceDirectory directory, E
             ValidationReasons = reasons,
             SourceTrustRevision = source.TrustRevision,
             PolicyRevision = policy.Revision,
-            CredentialId = credentialId,
+            CredentialId = sender.CredentialId,
+            OfflineKeyId = sender.OfflineKeyId,
+            SubmittedBy = sender.SubmittedBy,
             Payload = evt.CanonicalPayload,
         };
         db.Observations.Add(observation);
@@ -236,7 +266,16 @@ public sealed class EventIngest(AftoryDbContext db, SourceDirectory directory, E
             return new(RecheckOutcome.SourceRefused, null, [refusal]);
         }
 
-        var result = await StoreAsync(source, original.CredentialId, evt, node, original, ct);
+        // A signed report is only as good as its key today: a revoked or expired key cannot vouch for a copy.
+        if (original.OfflineKeyId is { } keyId
+            && await db.OfflineReportKeys.AsNoTracking().SingleAsync(k => k.Id == keyId, ct) is var key && !key.Verifies(clock.UtcNow))
+        {
+            var reason = key.Status == OfflineKeyStatus.Revoked ? OfflineReportRefusals.KeyRevoked : OfflineReportRefusals.KeyRetired;
+            await audit.AppendAsync("ingest.recheck_refused", source.TenantId, AuditOutcome.Denied, "observation", original.Id.ToString(), new { refusal = reason }, ct);
+            return new(RecheckOutcome.SourceRefused, null, [reason]);
+        }
+
+        var result = await StoreAsync(source, new IngestSender(original.CredentialId, original.OfflineKeyId, original.SubmittedBy), evt, node, original, ct);
         if (result.Observation is null)
         {
             await audit.AppendAsync("ingest.rechecked", source.TenantId, AuditOutcome.Failed, "observation", original.Id.ToString(),
@@ -324,7 +363,7 @@ public sealed class EventIngest(AftoryDbContext db, SourceDirectory directory, E
                 [.. r.Artifacts.Select(a => new ReleaseArtifactIdentity(a.Name, a.Mvid, a.Digest))]))];
         }
 
-        var result = ReleaseRecognition.Recognise(evt.Kind, evt.Artifacts, candidates, evt.ClaimedReleaseExternalId);
+        var result = ReleaseRecognition.Recognise(evt.Kind, evt.Artifacts, candidates, evt.ClaimedReleaseExternalId, observation.OfflineKeyId is not null);
         return new ObservationRecognition
         {
             Id = Guid.CreateVersion7(),

@@ -71,6 +71,7 @@ public sealed class AftoryDbContext(DbContextOptions<AftoryDbContext> options, I
     public DbSet<SourceScopeEntry> SourceScope => Set<SourceScopeEntry>();
     public DbSet<SourceNodeIdentity> SourceNodeIdentities => Set<SourceNodeIdentity>();
     public DbSet<SourceCredential> SourceCredentials => Set<SourceCredential>();
+    public DbSet<OfflineReportKey> OfflineReportKeys => Set<OfflineReportKey>();
     public DbSet<EvidencePolicy> EvidencePolicies => Set<EvidencePolicy>();
     public DbSet<Observation> Observations => Set<Observation>();
     public DbSet<ObservationRecognition> ObservationRecognitions => Set<ObservationRecognition>();

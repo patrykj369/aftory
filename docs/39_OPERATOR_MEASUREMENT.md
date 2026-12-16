@@ -58,4 +58,4 @@ Szczegóły źródła z rodzajem `runtime` pokazują polecenia pomiaru i wysyłk
 
 - **Nie uruchomiono na Windows ani na IIS.** Środowisko chmurowe projektu to Linux. Ten sam kod czyta procesy przez ClrMD na obu systemach, a wersja `win-x64` buduje się jako jeden plik, ale realny przebieg na Windows wymaga uruchomienia `lab\lab.ps1 measure` na maszynie z Windows.
 - .NET Framework na IIS (shadow copy, kilka domen aplikacji) obsłużony według dokumentacji ClrMD i ASP.NET, bez testu na prawdziwym IIS.
-- Plik pomiaru nie jest podpisany. Pochodzenie potwierdza poświadczenie źródła przy wysyłce; podpisy raportów to P1 (docs/27).
+- Plik pomiaru wysyłany `aftory-emit` nie jest podpisany: pochodzenie potwierdza poświadczenie źródła przy wysyłce. Dla serwerów bez połączenia z Aftory `--sign-key` zapisuje podpisany raport offline (PSCP-062, [docs/60](60_SIGNED_OFFLINE_REPORTS.md)).

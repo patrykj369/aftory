@@ -67,14 +67,15 @@ export interface EvidencePolicy {
   note: string | null;
   createdAt: string | null;
   isDefault: boolean;
+  /** Whether offline reports signed by a registered key count as runtime evidence (PSCP-062). Off by default. */
+  signedOfflineReports: boolean;
 }
 
 export type EvidencePolicyInput = Omit<EvidencePolicy, 'revision' | 'createdAt' | 'isDefault'>;
 
 const src = (id: string) => `/sources/${encodeURIComponent(id)}`;
 
-export const listSources = (tenantId: string, signal?: AbortSignal) =>
-  api<{ items: Source[] }>('/sources', { tenantId, signal }).then((r) => r.items);
+export const listSources = (tenantId: string, signal?: AbortSignal) => api<{ items: Source[] }>('/sources', { tenantId, signal }).then((r) => r.items);
 export const getSource = (tenantId: string, id: string, signal?: AbortSignal) => api<SourceDetail>(src(id), { tenantId, signal });
 export const createSource = (tenantId: string, input: SourceInput) => api<SourceDetail>('/sources', { method: 'POST', tenantId, body: input });
 export const updateSource = (tenantId: string, id: string, input: SourceInput) => api<SourceDetail>(src(id), { method: 'PUT', tenantId, body: input });
@@ -133,6 +134,8 @@ export interface Observation {
   recheckOf: string | null;
   /** Quarantined only for configuration reasons an administrator can fix, so it can be checked again. */
   recheckable: boolean;
+  /** The key whose signature verified this offline report (PSCP-062); null for events sent with a credential. */
+  offlineKeyId: string | null;
 }
 
 // Release recognition and evidence quality (PSCP-022): which release runs, decided by artifact identity, never by label.
@@ -146,6 +149,7 @@ export type RecognitionReason =
   | 'digest_unreadable'
   | 'claimed_release_differs'
   | 'offline_not_authorised'
+  | 'offline_signature_verified'
   | 'kind_cannot_confirm_runtime';
 
 export interface Recognition {

@@ -3,6 +3,8 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { ApiError } from '../api/client';
 import type { Membership } from '../api/identity';
 import * as installedBaseApi from '../api/installedBase';
+import * as offlineApi from '../api/offlineReports';
+import type { OfflineKey } from '../api/offlineReports';
 import type { Installation, InstalledNode } from '../api/installedBase';
 import * as sourcesApi from '../api/sources';
 import {
@@ -38,6 +40,7 @@ export type SourceDetailClient = Pick<
   | 'getSourceHealth'
   | 'recheckObservation'
 >;
+export type OfflineKeysClient = Pick<typeof offlineApi, 'listOfflineKeys' | 'registerOfflineKey' | 'retireOfflineKey' | 'revokeOfflineKey'>;
 export type InstallationsClient = Pick<typeof installedBaseApi, 'listInstallations' | 'listNodes'>;
 
 type State = { kind: 'loading' } | { kind: 'missing' } | { kind: 'failed' } | { kind: 'ready'; detail: Detail };
@@ -48,11 +51,13 @@ export function SourceDetail({
   sourceId,
   client = sourcesApi,
   installations = installedBaseApi,
+  offline = offlineApi,
 }: {
   tenant: Membership;
   sourceId: string;
   client?: SourceDetailClient;
   installations?: InstallationsClient;
+  offline?: OfflineKeysClient;
 }) {
   const { t, formatDateTime } = useI18n();
   const isAdmin = hasAnyRole(tenant, 'administrator');
@@ -113,8 +118,7 @@ export function SourceDetail({
         </nav>
         <h1>{s.name}</h1>
         <p className="lead">
-          <span className={sourceStatusClass[s.status]}>{t(`sources.state.${s.status}` as MessageKey)}</span>{' '}
-          {t(`sources.stateLead.${s.status}` as MessageKey)}
+          <span className={sourceStatusClass[s.status]}>{t(`sources.state.${s.status}` as MessageKey)}</span> {t(`sources.stateLead.${s.status}` as MessageKey)}
         </p>
       </header>
 
@@ -150,9 +154,14 @@ export function SourceDetail({
             </div>
           )}
         </dl>
-        {editable && <StatusActions status={s.status} onActivate={() => act(() => client.activateSource(tenant.tenantId, s.id), t('sources.activated'))}
-          onSuspend={(reason) => act(() => client.suspendSource(tenant.tenantId, s.id, reason))}
-          onRevoke={(reason) => act(() => client.revokeSource(tenant.tenantId, s.id, reason))} />}
+        {editable && (
+          <StatusActions
+            status={s.status}
+            onActivate={() => act(() => client.activateSource(tenant.tenantId, s.id), t('sources.activated'))}
+            onSuspend={(reason) => act(() => client.suspendSource(tenant.tenantId, s.id, reason))}
+            onRevoke={(reason) => act(() => client.revokeSource(tenant.tenantId, s.id, reason))}
+          />
+        )}
       </section>
 
       <Health key={`health-${s.trustRevision}-${s.status}-${s.lastSeenAt ?? ''}`} tenant={tenant} sourceId={s.id} client={client} />
@@ -160,6 +169,9 @@ export function SourceDetail({
       {s.allowedKinds.includes('pipeline') && <PipelineUse />}
       {s.allowedKinds.includes('runtime') && s.type === 'collector' && <CollectorUse />}
       {s.allowedKinds.includes('runtime') && <MeasurementUse />}
+      {s.allowedKinds.includes('offline-runtime') && (
+        <OfflineKeys key={`offline-${s.trustRevision}`} tenant={tenant} sourceId={s.id} editable={editable} client={offline} onRevoked={() => void load()} />
+      )}
 
       {editable && (
         <Settings
@@ -317,7 +329,10 @@ function useInstallations(tenant: Membership, client: InstallationsClient) {
   const [items, setItems] = useState<Installation[] | null>(null);
   useEffect(() => {
     const controller = new AbortController();
-    client.listInstallations(tenant.tenantId, {}, null, controller.signal).then((p) => setItems(p.items), () => setItems([]));
+    client.listInstallations(tenant.tenantId, {}, null, controller.signal).then(
+      (p) => setItems(p.items),
+      () => setItems([]),
+    );
     return () => controller.abort();
   }, [client, tenant.tenantId]);
   return items;
@@ -380,7 +395,10 @@ function Scope({
           className="form"
           onSubmit={(e) => {
             e.preventDefault();
-            void onSave(selected, single.flatMap((x) => (x.nodeId ? [x.nodeId] : [])));
+            void onSave(
+              selected,
+              single.flatMap((x) => (x.nodeId ? [x.nodeId] : [])),
+            );
           }}
         >
           <fieldset className="scope-list">
@@ -442,11 +460,16 @@ function Identities({
     }
     Promise.all(
       [...byInstallation].map(([id, entry]) =>
-        installations.listNodes(tenant.tenantId, id, null, controller.signal).then((p) =>
-          p.items.filter((n) => entry.nodeIds === null || entry.nodeIds.has(n.id)).map((n) => ({ ...n, installationExternalId: entry.externalId })),
-        ),
+        installations
+          .listNodes(tenant.tenantId, id, null, controller.signal)
+          .then((p) =>
+            p.items.filter((n) => entry.nodeIds === null || entry.nodeIds.has(n.id)).map((n) => ({ ...n, installationExternalId: entry.externalId })),
+          ),
       ),
-    ).then((lists) => setNodes(lists.flat()), () => undefined);
+    ).then(
+      (lists) => setNodes(lists.flat()),
+      () => undefined,
+    );
     return () => controller.abort();
   }, [editable, installations, tenant.tenantId, detail.scope]);
 
@@ -546,7 +569,12 @@ function Credentials({
             <button
               type="button"
               className="button-secondary"
-              onClick={() => navigator.clipboard?.writeText(token).then(() => setCopied(true), () => setCopied(false))}
+              onClick={() =>
+                navigator.clipboard?.writeText(token).then(
+                  () => setCopied(true),
+                  () => setCopied(false),
+                )
+              }
             >
               {copied ? t('invite.copied') : t('invite.copy')}
             </button>
@@ -596,6 +624,195 @@ function Credentials({
   );
 }
 
+const offlineKeyClass: Record<OfflineKey['status'], string> = {
+  active: 'tag tag--flush',
+  retired: 'tag tag--review tag--flush',
+  revoked: 'tag tag--review tag--flush',
+};
+
+/**
+ * Keys that sign offline reports for this source (FR-047, docs/60). The private key stays with the operator; Aftory keeps
+ * the public key. Retiring rotates with a grace period, revoking is for a compromised key and takes back what it signed.
+ */
+function OfflineKeys({
+  tenant,
+  sourceId,
+  editable,
+  client,
+  onRevoked,
+}: {
+  tenant: Membership;
+  sourceId: string;
+  editable: boolean;
+  client: OfflineKeysClient;
+  onRevoked: () => void;
+}) {
+  const { t, formatDateTime } = useI18n();
+  const [keys, setKeys] = useState<OfflineKey[] | 'loading' | 'failed'>('loading');
+  const [version, setVersion] = useState(0);
+  const [name, setName] = useState('');
+  const [pem, setPem] = useState('');
+  const [grace, setGrace] = useState<Record<string, string>>({});
+  const [reason, setReason] = useState<Record<string, string>>({});
+  const [revoking, setRevoking] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ error: boolean; text: string } | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    client.listOfflineKeys(tenant.tenantId, sourceId, controller.signal).then(setKeys, () => !controller.signal.aborted && setKeys('failed'));
+    return () => controller.abort();
+  }, [client, tenant.tenantId, sourceId, version]);
+
+  const run = async (work: () => Promise<unknown>, done: string) => {
+    setNotice(null);
+    try {
+      await work();
+      setNotice({ error: false, text: done });
+      setVersion((v) => v + 1);
+      return true;
+    } catch (err) {
+      const fields = err instanceof ApiError && err.errors ? Object.values(err.errors).flat().join(' ') : '';
+      setNotice({ error: true, text: (err instanceof ApiError && (fields || err.detail)) || t('products.actionFailed') });
+      return false;
+    }
+  };
+
+  const register = async (e: FormEvent) => {
+    e.preventDefault();
+    if (await run(() => client.registerOfflineKey(tenant.tenantId, sourceId, name.trim(), pem.trim()), t('offline.registered'))) {
+      setName('');
+      setPem('');
+    }
+  };
+
+  const commands = [
+    'aftory-measure keygen --out-private site.key --out-public site.pub',
+    'aftory-measure --installation <id> --node <id> --pid <process-id> --sign-key site.key --key-id <key-id> --out report.json',
+  ];
+  return (
+    <section className="panel" aria-labelledby="source-offline">
+      <div>
+        <h2 id="source-offline">{t('offline.keys')}</h2>
+        <p className="hint">{t('offline.keysLead')}</p>
+      </div>
+      <pre className="command" aria-label={t('offline.commands')}>
+        {commands.join('\n\n')}
+      </pre>
+      <ul className="change-list">
+        <li>{t('offline.privateStays')}</li>
+        <li>{t('offline.policyHint')}</li>
+      </ul>
+      {notice && (
+        <p className={notice.error ? 'notice' : 'hint'} role={notice.error ? 'alert' : 'status'}>
+          {notice.text}
+        </p>
+      )}
+      {keys === 'loading' && <p className="hint">{t('products.loading')}</p>}
+      {keys === 'failed' && (
+        <p className="notice" role="alert">
+          {t('product.failed')}
+        </p>
+      )}
+      {Array.isArray(keys) && keys.length === 0 && <p className="hint">{t('offline.none')}</p>}
+      {Array.isArray(keys) && keys.length > 0 && (
+        <ul className="change-list">
+          {keys.map((k) => (
+            <li key={k.id} className={k.verifiesNow ? 'identity-row' : 'identity-row row--muted'}>
+              <span>{k.name}</span>
+              <span className={offlineKeyClass[k.status]}>{t(`offline.status.${k.status}` as MessageKey)}</span>
+              <span className="hint">
+                <span className="mono">{t('offline.keyId').replace('{id}', k.id)}</span>
+                {' · '}
+                <span className="mono" title={k.fingerprint}>
+                  SHA-256 {k.fingerprint.slice(0, 16)}…
+                </span>
+                {' · '}
+                {k.status === 'retired' && k.acceptUntil
+                  ? t(k.verifiesNow ? 'offline.acceptUntil' : 'offline.graceOver').replace('{time}', formatDateTime(new Date(k.acceptUntil)))
+                  : k.status === 'revoked'
+                    ? t('offline.revokedBecause').replace('{reason}', k.revokeReason ?? '')
+                    : k.lastUsedAt
+                      ? t('sources.used').replace('{time}', formatDateTime(new Date(k.lastUsedAt)))
+                      : t('sources.unused')}
+              </span>
+              {editable && k.status === 'active' && (
+                <span className="form-inline">
+                  <label className="field field--narrow">
+                    <span>{t('offline.graceDays')}</span>
+                    <input type="number" min={0} max={90} value={grace[k.id] ?? '30'} onChange={(e) => setGrace({ ...grace, [k.id]: e.target.value })} />
+                  </label>
+                  <button
+                    type="button"
+                    className="button-quiet"
+                    onClick={() => void run(() => client.retireOfflineKey(tenant.tenantId, k.id, Number(grace[k.id] ?? '30')), t('offline.retired'))}
+                  >
+                    {t('offline.retire')}
+                  </button>
+                </span>
+              )}
+              {editable && k.status !== 'revoked' && revoking !== k.id && (
+                <button type="button" className="button-quiet" onClick={() => setRevoking(k.id)}>
+                  {t('offline.revoke')}
+                </button>
+              )}
+              {editable && revoking === k.id && (
+                <form
+                  className="form-inline"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void run(() => client.revokeOfflineKey(tenant.tenantId, k.id, (reason[k.id] ?? '').trim()), t('offline.revoked')).then((ok) => {
+                      if (ok) {
+                        setRevoking(null);
+                        onRevoked();
+                      }
+                    });
+                  }}
+                >
+                  <label className="field">
+                    <span>{t('offline.revokeReason')}</span>
+                    <input required maxLength={500} value={reason[k.id] ?? ''} onChange={(e) => setReason({ ...reason, [k.id]: e.target.value })} />
+                  </label>
+                  <button type="submit" className="button-danger">
+                    {t('offline.revokeConfirm')}
+                  </button>
+                  <button type="button" className="button-quiet" onClick={() => setRevoking(null)}>
+                    {t('offline.cancel')}
+                  </button>
+                  <p className="hint form-inline__full">{t('offline.revokeHint')}</p>
+                </form>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {editable && (
+        <form className="form" onSubmit={(e) => void register(e)}>
+          <label className="field">
+            <span>{t('offline.name')}</span>
+            <input required maxLength={100} value={name} onChange={(e) => setName(e.target.value)} />
+          </label>
+          <label className="field">
+            <span>{t('offline.publicKey')}</span>
+            <textarea
+              className="mono"
+              required
+              rows={4}
+              maxLength={4096}
+              placeholder="-----BEGIN PUBLIC KEY-----"
+              value={pem}
+              onChange={(e) => setPem(e.target.value)}
+            />
+          </label>
+          <div>
+            <button type="submit" className="button-secondary">
+              {t('offline.register')}
+            </button>
+          </div>
+        </form>
+      )}
+    </section>
+  );
+}
 
 type ObservationFilter = Extract<ObservationValidation, 'accepted' | 'quarantined'> | null;
 const observationFilters: ObservationFilter[] = [null, 'accepted', 'quarantined'];
@@ -686,9 +903,7 @@ function Observations({
                 <tr key={o.id}>
                   <td data-label={t('observations.received')}>
                     <time dateTime={o.receivedAt}>{formatDateTime(new Date(o.receivedAt))}</time>
-                    <span className="hint observation__sub">
-                      {t('observations.observed').replace('{time}', formatDateTime(new Date(o.observedAt)))}
-                    </span>
+                    <span className="hint observation__sub">{t('observations.observed').replace('{time}', formatDateTime(new Date(o.observedAt)))}</span>
                   </td>
                   <td data-label={t('observations.event')}>
                     <span className="mono break">{o.eventId}</span>
@@ -705,9 +920,7 @@ function Observations({
                       <span className={o.validation === 'accepted' ? 'tag tag--flush' : 'tag tag--review tag--flush'}>
                         {t(`observations.state.${o.validation}` as MessageKey)}
                       </span>
-                      {o.recognition && (
-                        <span className={qualityClass[o.recognition.quality]}>{t(`quality.${o.recognition.quality}` as MessageKey)}</span>
-                      )}
+                      {o.recognition && <span className={qualityClass[o.recognition.quality]}>{t(`quality.${o.recognition.quality}` as MessageKey)}</span>}
                     </span>
                     {o.recognition?.releaseExternalId && (
                       <span className="hint observation__sub">
@@ -725,7 +938,10 @@ function Observations({
                           <li key={r}>
                             {t(`recognition.reason.${r}` as MessageKey)}
                             {flaggedBy.has(r) && o.recognition && o.recognition.flaggedArtifacts.length > 0 && (
-                              <> <span className="mono">{o.recognition.flaggedArtifacts.join(', ')}</span></>
+                              <>
+                                {' '}
+                                <span className="mono">{o.recognition.flaggedArtifacts.join(', ')}</span>
+                              </>
                             )}
                           </li>
                         ))}
@@ -792,9 +1008,7 @@ function Health({ tenant, sourceId, client }: { tenant: Membership; sourceId: st
             </div>
             <div>
               <dt>{t('health.window')}</dt>
-              <dd>
-                {t('health.counts').replace('{accepted}', String(health.accepted)).replace('{quarantined}', String(health.quarantined))}
-              </dd>
+              <dd>{t('health.counts').replace('{accepted}', String(health.accepted)).replace('{quarantined}', String(health.quarantined))}</dd>
             </div>
             {health.lastQuarantinedAt && (
               <div className="facts__wide">
@@ -802,9 +1016,7 @@ function Health({ tenant, sourceId, client }: { tenant: Membership; sourceId: st
                 <dd>
                   {when(health.lastQuarantinedAt)}
                   {health.lastQuarantineReasons.length > 0 && (
-                    <span className="hint block">
-                      {health.lastQuarantineReasons.map((r) => t(`observations.reason.${r}` as MessageKey)).join('; ')}
-                    </span>
+                    <span className="hint block">{health.lastQuarantineReasons.map((r) => t(`observations.reason.${r}` as MessageKey)).join('; ')}</span>
                   )}
                 </dd>
               </div>
@@ -870,10 +1082,7 @@ export function PipelineUse() {
 
 export function MeasurementUse() {
   const { t } = useI18n();
-  const commands = [
-    'aftory-measure --installation <id> --node <id> --pid <process-id> --out measurement.json',
-    'aftory-emit event --file measurement.json',
-  ];
+  const commands = ['aftory-measure --installation <id> --node <id> --pid <process-id> --out measurement.json', 'aftory-emit event --file measurement.json'];
   return (
     <section className="panel" aria-labelledby="source-measure">
       <div>

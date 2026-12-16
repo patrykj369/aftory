@@ -10,6 +10,7 @@ import { Audit } from './pages/Audit';
 import { CustomerDetail } from './pages/CustomerDetail';
 import { DependencyTrackPanel } from './pages/DependencyTrack';
 import { Evidence } from './pages/Evidence';
+import { OfflineReports } from './pages/OfflineReports';
 import { ExploitData } from './pages/ExploitData';
 import { Cra, CraCaseDetail } from './pages/Cra';
 import { Fleet } from './pages/Fleet';
@@ -69,8 +70,7 @@ export function App() {
   else if (path === '/installations') page = <Installations key={tenant.tenantId} tenant={tenant} />;
   else if (path === '/installations/import') page = <InstallationImport key={tenant.tenantId} tenant={tenant} />;
   else if (customerId) page = <CustomerDetail key={`${tenant.tenantId}:${customerId}`} tenant={tenant} customerId={customerId} />;
-  else if (installationId)
-    page = <InstallationDetail key={`${tenant.tenantId}:${installationId}`} tenant={tenant} installationId={installationId} />;
+  else if (installationId) page = <InstallationDetail key={`${tenant.tenantId}:${installationId}`} tenant={tenant} installationId={installationId} />;
   else if (path === '/fleet') page = <Fleet key={tenant.tenantId} tenant={tenant} />;
   else if (path === '/fleet/reports') page = <FleetReports key={tenant.tenantId} tenant={tenant} />;
   else if (path === '/vulnerabilities') page = <Vulnerabilities key={tenant.tenantId} tenant={tenant} />;
@@ -88,13 +88,13 @@ export function App() {
   else if (sourceId && canSeeSources) page = <SourceDetail key={`${tenant.tenantId}:${sourceId}`} tenant={tenant} sourceId={sourceId} />;
   else if (path === '/administration/members' && hasAnyRole(tenant, 'administrator', 'security-manager'))
     page = <Members key={tenant.tenantId} tenant={tenant} currentUserId={me.user.id} />;
-  else if (path === '/administration/audit' && hasAnyRole(tenant, 'administrator', 'security-manager'))
-    page = <Audit key={tenant.tenantId} tenant={tenant} />;
-  else if (path === '/administration/notifications' && hasAnyRole(tenant, 'administrator'))
-    page = <Notifications key={tenant.tenantId} tenant={tenant} />;
+  else if (path === '/administration/audit' && hasAnyRole(tenant, 'administrator', 'security-manager')) page = <Audit key={tenant.tenantId} tenant={tenant} />;
+  else if (path === '/administration/notifications' && hasAnyRole(tenant, 'administrator')) page = <Notifications key={tenant.tenantId} tenant={tenant} />;
   else if (path === '/cra') page = <Cra key={tenant.tenantId} tenant={tenant} />;
   else if (craCaseId) page = <CraCaseDetail key={`${tenant.tenantId}:${craCaseId}`} tenant={tenant} caseId={craCaseId} />;
   else if (path === '/exploit-data') page = <ExploitData key={tenant.tenantId} tenant={tenant} />;
+  else if (path === '/offline-reports' && hasAnyRole(tenant, 'administrator', 'security-manager', 'operator'))
+    page = <OfflineReports key={tenant.tenantId} tenant={tenant} />;
   else if (path === '/api-tokens') page = <ApiTokens key={tenant.tenantId} tenant={tenant} />;
   else if (path === '/about') page = <About />;
 

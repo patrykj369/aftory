@@ -59,7 +59,8 @@ public static class NodeEngine
 
         var notes = observations.Any(o => !o.Trusted) ? new[] { NodeEvaluationReasons.UntrustedObservationsIgnored } : [];
         var trusted = observations.Where(o => o.Trusted).ToList();
-        var runtime = trusted.Where(o => o.Kind == EvidenceKinds.Runtime && o.Quality is not null)
+        // A signed offline report reaches the engine only when the policy lets signed reports count (NodeEvaluator, PSCP-062).
+        var runtime = trusted.Where(o => o.Kind is EvidenceKinds.Runtime or EvidenceKinds.OfflineRuntime && o.Quality is not null)
             .OrderByDescending(o => o.ObservedAt).ThenByDescending(o => o.ReceivedAt).ThenByDescending(o => o.Id).ToList();
         if (runtime.Count == 0)
         {

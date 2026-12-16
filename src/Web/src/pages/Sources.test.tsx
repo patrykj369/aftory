@@ -5,7 +5,8 @@ import { ApiError } from '../api/client';
 import type { Membership } from '../api/identity';
 import type { EvidencePolicy, Observation, Source, SourceDetail as Detail, SourceHealth } from '../api/sources';
 import { I18nProvider } from '../i18n/I18nProvider';
-import { SourceDetail, type InstallationsClient, type SourceDetailClient } from './SourceDetail';
+import type { OfflineKey } from '../api/offlineReports';
+import { SourceDetail, type InstallationsClient, type OfflineKeysClient, type SourceDetailClient } from './SourceDetail';
 import { Sources, type SourcesClient } from './Sources';
 
 afterEach(cleanup);
@@ -39,6 +40,7 @@ const policy: EvidencePolicy = {
   note: null,
   createdAt: null,
   isDefault: true,
+  signedOfflineReports: false,
 };
 
 const health = (over: Partial<SourceHealth> = {}): SourceHealth => ({
@@ -90,10 +92,26 @@ describe('Sources', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save as revision 1' }));
 
     await waitFor(() =>
-      expect(c.reviseEvidencePolicy).toHaveBeenCalledWith('t1', 0, expect.objectContaining({ runtimeValidityHours: 12, runtimeMethods: ['application-runtime-manifest-v1'] })),
+      expect(c.reviseEvidencePolicy).toHaveBeenCalledWith(
+        't1',
+        0,
+        expect.objectContaining({ runtimeValidityHours: 12, runtimeMethods: ['application-runtime-manifest-v1'] }),
+      ),
     );
     expect(await screen.findByText(/changed the policy meanwhile/)).toBeTruthy();
     expect(c.getEvidencePolicy).toHaveBeenCalledTimes(2);
+  });
+
+  it('lets an administrator make signed offline reports count, and says what a signature does not prove', async () => {
+    const c = listClient();
+    wrap(<Sources tenant={tenant(['administrator'])} client={c} />);
+
+    const toggle = await screen.findByLabelText('Signed offline reports count as runtime evidence');
+    expect((toggle as HTMLInputElement).checked).toBe(false);
+    expect(screen.getByText(/not that the measurement is true/)).toBeTruthy();
+    fireEvent.click(toggle);
+    fireEvent.click(screen.getByRole('button', { name: 'Save as revision 1' }));
+    await waitFor(() => expect(c.reviseEvidencePolicy).toHaveBeenCalledWith('t1', 0, expect.objectContaining({ signedOfflineReports: true })));
   });
 });
 
@@ -112,7 +130,12 @@ const detailClient = (d: Detail, over: Partial<SourceDetailClient> = {}): Source
   activateSource: vi.fn().mockResolvedValue(d),
   suspendSource: vi.fn().mockResolvedValue(d),
   revokeSource: vi.fn().mockResolvedValue(d),
-  issueCredential: vi.fn().mockResolvedValue({ credential: { id: 'c1', prefix: 'aft_src_AbCd', createdAt: '', expiresAt: null, revokedAt: null, lastUsedAt: null, state: 'active' }, token: 'aft_src_AbCdEfGhIjKlMnOpQrStUvWxYz0123456789-_abcdefg' }),
+  issueCredential: vi
+    .fn()
+    .mockResolvedValue({
+      credential: { id: 'c1', prefix: 'aft_src_AbCd', createdAt: '', expiresAt: null, revokedAt: null, lastUsedAt: null, state: 'active' },
+      token: 'aft_src_AbCdEfGhIjKlMnOpQrStUvWxYz0123456789-_abcdefg',
+    }),
   revokeCredential: vi.fn().mockResolvedValue(undefined),
   addNodeIdentity: vi.fn().mockResolvedValue(d),
   removeNodeIdentity: vi.fn().mockResolvedValue(undefined),
@@ -132,7 +155,9 @@ const installations: InstallationsClient = {
 
 describe('SourceDetail', () => {
   it('shows the refusal when a pending source is activated without scope, and saves a scope', async () => {
-    const c = detailClient(detail(), { activateSource: vi.fn().mockRejectedValue(new ApiError(409, 'Give the source a scope of installations or nodes before activating it.')) });
+    const c = detailClient(detail(), {
+      activateSource: vi.fn().mockRejectedValue(new ApiError(409, 'Give the source a scope of installations or nodes before activating it.')),
+    });
     wrap(<SourceDetail tenant={tenant(['administrator'])} sourceId="s1" client={c} installations={installations} />);
 
     fireEvent.click(await screen.findByRole('button', { name: 'Activate' }));
@@ -160,7 +185,12 @@ describe('SourceDetail', () => {
   });
 
   it('is read-only for a Security Manager', async () => {
-    const c = detailClient(detail({ source: source({ status: 'active', scopeEntries: 1 }), scope: [{ installationId: 'i1', installationExternalId: 'lab-install-01', nodeId: null, nodeExternalId: null }] }));
+    const c = detailClient(
+      detail({
+        source: source({ status: 'active', scopeEntries: 1 }),
+        scope: [{ installationId: 'i1', installationExternalId: 'lab-install-01', nodeId: null, nodeExternalId: null }],
+      }),
+    );
     wrap(<SourceDetail tenant={tenant(['security-manager'])} sourceId="s1" client={c} installations={installations} />);
 
     expect(await screen.findByText('lab-install-01')).toBeTruthy();
@@ -189,6 +219,7 @@ describe('SourceDetail', () => {
       policyRevision: 0,
       recheckOf: null,
       recheckable: false,
+      offlineKeyId: null,
       recognition: {
         algorithm: 'release-recognition-v1',
         status: 'recognised',
@@ -202,11 +233,23 @@ describe('SourceDetail', () => {
       },
       ...over,
     });
-    const quarantined = observation({ id: 'o2', eventId: 'unknown-1', nodeExternalId: 'lab-node-Z', nodeId: null, installationId: null, resolvedVia: null,
-      validation: 'quarantined', validationReasons: ['node_unknown'], recognition: null });
-    const listObservations = vi.fn().mockImplementation((_t: string, _s: string, v: string | null) =>
-      Promise.resolve(v === 'quarantined' ? [quarantined] : [quarantined, observation({})]));
-    wrap(<SourceDetail tenant={tenant(['security-manager'])} sourceId="s1" client={detailClient(detail(), { listObservations })} installations={installations} />);
+    const quarantined = observation({
+      id: 'o2',
+      eventId: 'unknown-1',
+      nodeExternalId: 'lab-node-Z',
+      nodeId: null,
+      installationId: null,
+      resolvedVia: null,
+      validation: 'quarantined',
+      validationReasons: ['node_unknown'],
+      recognition: null,
+    });
+    const listObservations = vi
+      .fn()
+      .mockImplementation((_t: string, _s: string, v: string | null) => Promise.resolve(v === 'quarantined' ? [quarantined] : [quarantined, observation({})]));
+    wrap(
+      <SourceDetail tenant={tenant(['security-manager'])} sourceId="s1" client={detailClient(detail(), { listObservations })} installations={installations} />,
+    );
 
     const section = (await screen.findByRole('heading', { name: 'Received events' })).closest('section') as HTMLElement;
     expect(await within(section).findByText('demo-runtime-001')).toBeTruthy();
@@ -231,7 +274,14 @@ describe('SourceDetail', () => {
       onboarding: health().onboarding.map((s) => ({ ...s, done: ['kinds', 'scope', 'credential'].includes(s.step) })),
       lastDenial: { at: '2026-12-02T10:00:00Z', reason: 'source_not_active' },
     });
-    wrap(<SourceDetail tenant={tenant(['security-manager'])} sourceId="s1" client={detailClient(detail(), { getSourceHealth: vi.fn().mockResolvedValue(pending) })} installations={installations} />);
+    wrap(
+      <SourceDetail
+        tenant={tenant(['security-manager'])}
+        sourceId="s1"
+        client={detailClient(detail(), { getSourceHealth: vi.fn().mockResolvedValue(pending) })}
+        installations={installations}
+      />,
+    );
 
     const section = (await screen.findByRole('heading', { name: 'Integration status' })).closest('section') as HTMLElement;
     expect(await within(section).findByText('Not activated')).toBeTruthy();
@@ -244,10 +294,27 @@ describe('SourceDetail', () => {
 
   it('lets an administrator check a quarantined event again after fixing the configuration', async () => {
     const quarantined: Observation = {
-      id: 'o2', eventId: 'host-1', kind: 'runtime', installationExternalId: 'lab-install-01', nodeExternalId: 'host-7f3a', installationId: null, nodeId: null,
-      resolvedVia: null, observedAt: '2026-12-02T09:59:00Z', receivedAt: '2026-12-02T10:00:00Z', processStartedAt: null, method: 'application-runtime-manifest-v1',
-      claimedReleaseExternalId: null, validation: 'quarantined', validationReasons: ['node_unknown'], sourceTrustRevision: 1, policyRevision: 0, recognition: null,
-      recheckOf: null, recheckable: true,
+      id: 'o2',
+      eventId: 'host-1',
+      kind: 'runtime',
+      installationExternalId: 'lab-install-01',
+      nodeExternalId: 'host-7f3a',
+      installationId: null,
+      nodeId: null,
+      resolvedVia: null,
+      observedAt: '2026-12-02T09:59:00Z',
+      receivedAt: '2026-12-02T10:00:00Z',
+      processStartedAt: null,
+      method: 'application-runtime-manifest-v1',
+      claimedReleaseExternalId: null,
+      validation: 'quarantined',
+      validationReasons: ['node_unknown'],
+      sourceTrustRevision: 1,
+      policyRevision: 0,
+      recognition: null,
+      recheckOf: null,
+      recheckable: true,
+      offlineKeyId: null,
     };
     const listObservations = vi.fn().mockResolvedValue([quarantined]);
     const c = detailClient(detail({ source: source({ status: 'active' }) }), { listObservations });
@@ -261,18 +328,124 @@ describe('SourceDetail', () => {
 
   it('does not offer a recheck to a Security Manager', async () => {
     const listObservations = vi.fn().mockResolvedValue([]);
-    wrap(<SourceDetail tenant={tenant(['security-manager'])} sourceId="s1" client={detailClient(detail(), { listObservations })} installations={installations} />);
+    wrap(
+      <SourceDetail tenant={tenant(['security-manager'])} sourceId="s1" client={detailClient(detail(), { listObservations })} installations={installations} />,
+    );
     await screen.findByRole('heading', { name: 'Received events' });
     expect(screen.queryByRole('button', { name: 'Check again' })).toBeNull();
   });
 
   it('shows how to integrate the Collector SDK on a collector source that sends runtime evidence', async () => {
-    wrap(<SourceDetail tenant={tenant(['administrator'])} sourceId="s1" client={detailClient(detail({ source: source({ type: 'collector', allowedKinds: ['runtime'] }) }))} installations={installations} />);
+    wrap(
+      <SourceDetail
+        tenant={tenant(['administrator'])}
+        sourceId="s1"
+        client={detailClient(detail({ source: source({ type: 'collector', allowedKinds: ['runtime'] }) }))}
+        installations={installations}
+      />,
+    );
     const section = (await screen.findByRole('heading', { name: 'Use with the Collector SDK' })).closest('section') as HTMLElement;
     expect(within(section).getByText(/AddAftoryCollector/)).toBeTruthy();
     expect(within(section).getByText('AFTORY_COLLECTOR_TOKEN')).toBeTruthy();
     expect(within(section).getByText('AFTORY_COLLECTOR_DISABLED=true')).toBeTruthy();
     expect(within(section).getByLabelText('Integration in the JVM (Java agent)').textContent).toContain('-javaagent:aftory-collector.jar');
     expect(within(section).getByText(/collector-sdk-jvm-v1/)).toBeTruthy();
+  });
+});
+
+const offlineKey = (over: Partial<OfflineKey> = {}): OfflineKey => ({
+  id: '3f0b1a52-9c1e-4d7e-8a4b-6d2f0c9e5a17',
+  sourceId: 's1',
+  name: 'Site Gdansk 2026',
+  algorithm: 'ecdsa-p256-sha256',
+  fingerprint: 'ab'.repeat(32),
+  publicKey: '-----BEGIN PUBLIC KEY-----\nMFkw\n-----END PUBLIC KEY-----',
+  status: 'active',
+  createdAt: '2026-12-01T08:00:00Z',
+  retiredAt: null,
+  acceptUntil: null,
+  revokedAt: null,
+  revokeReason: null,
+  lastUsedAt: null,
+  verifiesNow: true,
+  ...over,
+});
+
+const offlineClient = (keys: OfflineKey[], over: Partial<OfflineKeysClient> = {}): OfflineKeysClient => ({
+  listOfflineKeys: vi.fn().mockResolvedValue(keys),
+  registerOfflineKey: vi.fn().mockResolvedValue(offlineKey()),
+  retireOfflineKey: vi.fn().mockResolvedValue(offlineKey({ status: 'retired' })),
+  revokeOfflineKey: vi.fn().mockResolvedValue(offlineKey({ status: 'revoked' })),
+  ...over,
+});
+
+const keysPanel = async () => {
+  const section = (await screen.findByRole('heading', { name: 'Offline report keys' })).closest('section');
+  if (!section) throw new Error('no keys panel');
+  return section;
+};
+
+describe('Offline report keys', () => {
+  const offlineSource = () => detail({ source: source({ status: 'active', allowedKinds: ['offline-runtime'] }) });
+
+  it('lists keys with status as text and registers a pasted public key', async () => {
+    const keys = [
+      offlineKey(),
+      offlineKey({ id: 'k2', name: 'Old key', status: 'retired', acceptUntil: '2026-11-01T08:00:00Z', verifiesNow: false }),
+      offlineKey({ id: 'k3', name: 'Lost laptop', status: 'revoked', revokeReason: 'Laptop lost', verifiesNow: false }),
+    ];
+    const offline = offlineClient(keys);
+    wrap(
+      <SourceDetail tenant={tenant(['administrator'])} sourceId="s1" client={detailClient(offlineSource())} installations={installations} offline={offline} />,
+    );
+
+    const section = await keysPanel();
+    expect(await within(section).findByText('Site Gdansk 2026')).toBeTruthy();
+    expect(within(section).getByText('Retired')).toBeTruthy();
+    expect(within(section).getByText(/grace period ended/)).toBeTruthy();
+    expect(within(section).getByText(/revoked: Laptop lost/)).toBeTruthy();
+    expect(within(section).getByLabelText('aftory-measure commands for signed offline reports').textContent).toContain('--sign-key');
+    expect(within(section).getByLabelText('aftory-measure commands for signed offline reports').textContent).not.toMatch(/token/i);
+
+    fireEvent.change(within(section).getByLabelText(/^Name/), { target: { value: 'Site 2027' } });
+    fireEvent.change(within(section).getByLabelText(/^Public key/), { target: { value: '-----BEGIN PUBLIC KEY-----\nX\n-----END PUBLIC KEY-----\n' } });
+    fireEvent.click(within(section).getByRole('button', { name: 'Register key' }));
+    await waitFor(() =>
+      expect(offline.registerOfflineKey).toHaveBeenCalledWith('t1', 's1', 'Site 2027', '-----BEGIN PUBLIC KEY-----\nX\n-----END PUBLIC KEY-----'),
+    );
+    expect(await within(section).findByText(/Give its key id to the operator/)).toBeTruthy();
+    expect(offline.listOfflineKeys).toHaveBeenCalledTimes(2);
+  });
+
+  it('retires with a grace period and revokes only with a reason, then reloads the source', async () => {
+    const offline = offlineClient([offlineKey()]);
+    const c = detailClient(offlineSource());
+    wrap(<SourceDetail tenant={tenant(['administrator'])} sourceId="s1" client={c} installations={installations} offline={offline} />);
+
+    const section = await keysPanel();
+    fireEvent.change(await within(section).findByLabelText('Grace (days)'), { target: { value: '7' } });
+    fireEvent.click(within(section).getByRole('button', { name: 'Retire' }));
+    await waitFor(() => expect(offline.retireOfflineKey).toHaveBeenCalledWith('t1', offlineKey().id, 7));
+
+    fireEvent.click(within(section).getByRole('button', { name: 'Revoke' }));
+    fireEvent.change(within(section).getByLabelText(/^Why/), { target: { value: 'Laptop lost' } });
+    fireEvent.click(within(section).getByRole('button', { name: 'Revoke for good' }));
+    await waitFor(() => expect(offline.revokeOfflineKey).toHaveBeenCalledWith('t1', offlineKey().id, 'Laptop lost'));
+    await waitFor(() => expect(c.getSource).toHaveBeenCalledTimes(2));
+  });
+
+  it('shows keys to a Security Manager without any way to change them', async () => {
+    wrap(
+      <SourceDetail
+        tenant={tenant(['security-manager'])}
+        sourceId="s1"
+        client={detailClient(offlineSource())}
+        installations={installations}
+        offline={offlineClient([offlineKey()])}
+      />,
+    );
+    const section = await keysPanel();
+    expect(await within(section).findByText('Site Gdansk 2026')).toBeTruthy();
+    expect(within(section).queryByRole('button')).toBeNull();
   });
 });

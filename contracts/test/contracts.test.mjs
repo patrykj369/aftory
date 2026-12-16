@@ -6,6 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
+import { createPublicKey, verify } from 'node:crypto';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Ajv2020 from 'ajv/dist/2020.js';
@@ -86,6 +87,31 @@ test('hand-written valid fixtures pass', () => {
     const name = f.startsWith('findings') ? 'findings-import' : f.startsWith('release') ? 'release-manifest' : 'ingest-event';
     accept(name, json(join(root, 'fixtures', 'valid', f)), f);
   }
+});
+
+test('a signed offline report from aftory-measure matches its schema and verifies with node crypto (PSCP-062)', () => {
+  const dir = join(root, 'fixtures', 'signed-report');
+  const report = json(join(dir, 'report.json'));
+  accept('signed-report', report, 'signed-report/report.json');
+  const payload = Buffer.from(report.payload, 'base64');
+  const evt = JSON.parse(payload.toString('utf8'));
+  accept('ingest-event', evt, 'signed report payload');
+  assert.equal(evt.kind, 'offline-runtime');
+  // What is signed: the context line with the key id, then the payload bytes as they are.
+  const signed = Buffer.concat([Buffer.from(`aftory-signed-report-v1\n${report.keyId}\n`, 'utf8'), payload]);
+  const key = createPublicKey(read(join(dir, 'public.pem')));
+  const signature = Buffer.from(report.signature, 'base64');
+  assert.equal(verify('sha256', signed, { key, dsaEncoding: 'ieee-p1363' }, signature), true);
+  const otherId = Buffer.concat([Buffer.from(`aftory-signed-report-v1\n00000000-0000-4000-8000-000000000000\n`, 'utf8'), payload]);
+  assert.equal(verify('sha256', otherId, { key, dsaEncoding: 'ieee-p1363' }, signature), false);
+  const tampered = Buffer.from(signed);
+  tampered[tampered.length - 5] ^= 1;
+  assert.equal(verify('sha256', tampered, { key, dsaEncoding: 'ieee-p1363' }, signature), false);
+  // The envelope admits nothing else: no verdict, no tenant, no second signature scheme.
+  const validate = schema('signed-report');
+  assert.equal(validate({ ...report, verified: true }), false);
+  assert.equal(validate({ ...report, algorithm: 'rsa-pss-sha256' }), false);
+  assert.equal(validate({ ...report, signature: report.signature.slice(4) }), false);
 });
 
 test('the lab SCA result agrees with the findings fixture', () => {

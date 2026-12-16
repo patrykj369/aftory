@@ -1,9 +1,9 @@
 <!-- SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 -->
 # 59. SPDX i dodatkowe formaty SBOM (PSCP-060)
 
-[← Collector SDK dla JVM](58_COLLECTOR_SDK_JVM.md) · [Import SBOM](20_SBOM_IMPORT.md) · [Kontrakty](../contracts/README.md) · [Laboratorium](../lab/README.md)
+[← Collector SDK dla JVM](58_COLLECTOR_SDK_JVM.md) · [Podpisane raporty offline →](60_SIGNED_OFFLINE_REPORTS.md) · [Import SBOM](20_SBOM_IMPORT.md) · [Kontrakty](../contracts/README.md) · [Laboratorium](../lab/README.md)
 
-Status: zaimplementowane w PSCP-060, do akceptacji w PR. Spełnia FR-014 (SHOULD): SPDX oraz dodatkowe formaty, rozpoznane jawnie, bez zmiany podstawowego kontraktu wydań.
+Status: zaimplementowane w PSCP-060, PR #62 (merge 6491657, 2026-12-15). Spełnia FR-014 (SHOULD): SPDX oraz dodatkowe formaty, rozpoznane jawnie, bez zmiany podstawowego kontraktu wydań.
 
 ## 1. Co przyjmuje import
 

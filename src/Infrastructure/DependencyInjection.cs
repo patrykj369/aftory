@@ -104,6 +104,7 @@ public static class DependencyInjection
         services.AddScoped<Evidence.SourceDirectory>();
         services.AddScoped<Evidence.EvidencePolicies>();
         services.AddScoped<Evidence.EventIngest>();
+        services.AddScoped<Evidence.OfflineReports>();
         services.AddScoped<Evidence.IntegrationHealth>();
         services.AddScoped<Evidence.NodeEvaluator>();
         services.AddScoped<Evidence.FleetEvaluator>();

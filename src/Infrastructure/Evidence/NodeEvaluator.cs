@@ -148,7 +148,7 @@ public sealed class NodeEvaluator(AftoryDbContext db, EvidencePolicies policies,
 
         var nodes = await db.Nodes.AsNoTracking().Where(n => nodeIds.Contains(n.Id))
             .Select(n => new { n.Id, n.InstallationId, n.Status, n.TenantId }).ToListAsync(ct);
-        var inputs = await InputsAsync(nodes.ToDictionary(n => n.Id, n => (n.InstallationId, n.TenantId)), ct);
+        var inputs = await InputsAsync(nodes.ToDictionary(n => n.Id, n => (n.InstallationId, n.TenantId)), policy.SignedOfflineReports, ct);
         foreach (var node in nodes)
         {
             var engine = NodeEngine.Evaluate(inputs.GetValueOrDefault(node.Id) ?? [], policy, node.Status == UnitStatus.Decommissioned, now);
@@ -237,7 +237,8 @@ public sealed class NodeEvaluator(AftoryDbContext db, EvidencePolicies policies,
         return (assessment, assessment?.Outcome);
     }
 
-    private async Task<Dictionary<Guid, List<EngineObservation>>> InputsAsync(Dictionary<Guid, (Guid Installation, Guid Tenant)> nodes, CancellationToken ct)
+    private async Task<Dictionary<Guid, List<EngineObservation>>> InputsAsync(Dictionary<Guid, (Guid Installation, Guid Tenant)> nodes,
+        bool signedOfflineReports, CancellationToken ct)
     {
         if (nodes.Count == 0)
         {
@@ -247,7 +248,7 @@ public sealed class NodeEvaluator(AftoryDbContext db, EvidencePolicies policies,
         var installationOf = nodes.ToDictionary(n => n.Key, n => n.Value.Installation);
         var nodeIds = nodes.Keys.ToArray();
         var tenantIds = nodeIds.Select(n => nodes[n].Tenant).ToArray();
-        var relevant = new[] { EvidenceKinds.Runtime, EvidenceKinds.Change, EvidenceKinds.Pipeline };
+        var relevant = new[] { EvidenceKinds.Runtime, EvidenceKinds.OfflineRuntime, EvidenceKinds.Change, EvidenceKinds.Pipeline };
         // The newest observations of each node, taken in the database along the (tenant, node, observed_at) index: a node
         // collects a heartbeat every few minutes, so reading its whole history for every evaluation grows without bound
         // (PSCP-051, docs/48 §6). Only change and pipeline payloads are read; a runtime payload is not needed here.
@@ -256,6 +257,7 @@ public sealed class NodeEvaluator(AftoryDbContext db, EvidencePolicies policies,
                 CROSS JOIN LATERAL (
                     SELECT * FROM aftory.observations x
                     WHERE x.tenant_id = n.tenant_id AND x.node_id = n.id AND x.validation = 'accepted' AND x.kind = ANY({relevant})
+                      AND (x.kind <> 'offline-runtime' OR (x.offline_key_id IS NOT NULL AND {signedOfflineReports}))
                     ORDER BY x.observed_at DESC, x.id DESC
                     LIMIT {ObservationsPerNode}) o
                 """)
@@ -265,11 +267,12 @@ public sealed class NodeEvaluator(AftoryDbContext db, EvidencePolicies policies,
                 o.Id,
                 NodeId = o.NodeId!.Value,
                 o.SourceId,
+                o.OfflineKeyId,
                 o.Kind,
                 o.ObservedAt,
                 o.ReceivedAt,
                 o.ProcessStartedAt,
-                Payload = o.Kind == EvidenceKinds.Runtime ? null : o.Payload,
+                Payload = o.Kind == EvidenceKinds.Runtime || o.Kind == EvidenceKinds.OfflineRuntime ? null : o.Payload,
             })
             .ToListAsync(ct);
 
@@ -284,21 +287,26 @@ public sealed class NodeEvaluator(AftoryDbContext db, EvidencePolicies policies,
         // A scope entry without a node covers the whole installation.
         var scope = (await db.SourceScope.AsNoTracking().Where(e => sourceIds.Contains(e.SourceId))
             .Select(e => new { e.SourceId, e.InstallationId, e.NodeId }).ToListAsync(ct)).Select(e => (e.SourceId, e.InstallationId, e.NodeId)).ToHashSet();
-        bool Trusted(Guid source, Guid node) => active.Contains(source)
+        // A signed offline report whose key was revoked since (compromise, PSCP-062) no longer vouches for anything.
+        var keyIds = rows.Where(r => r.OfflineKeyId is not null).Select(r => r.OfflineKeyId!.Value).Distinct().ToList();
+        var revoked = keyIds.Count == 0 ? []
+            : (await db.OfflineReportKeys.AsNoTracking().Where(k => keyIds.Contains(k.Id) && k.Status == Domain.Evidence.OfflineKeyStatus.Revoked)
+                .Select(k => k.Id).ToListAsync(ct)).ToHashSet();
+        bool Trusted(Guid source, Guid node, Guid? key) => active.Contains(source) && (key is null || !revoked.Contains(key.Value))
             && (scope.Contains((source, installationOf[node], null)) || scope.Contains((source, installationOf[node], node)));
 
         return rows.GroupBy(r => r.NodeId).ToDictionary(g => g.Key, g => g.Select(r =>
         {
             var recognition = recognitions.GetValueOrDefault(r.Id);
             return new EngineObservation(r.Id, r.Kind, r.ObservedAt, r.ReceivedAt, r.ProcessStartedAt, recognition?.ReleaseId, recognition?.Quality,
-                ChangeTypeOf(r.Kind, r.Payload!), Trusted(r.SourceId, r.NodeId));
+                ChangeTypeOf(r.Kind, r.Payload!), Trusted(r.SourceId, r.NodeId, r.OfflineKeyId));
         }).ToList());
     }
 
     /// <summary>Change events by their type; a pipeline counts as a change only for a succeeded deployment (docs/05 §4.2).</summary>
     private static string? ChangeTypeOf(string kind, string payload)
     {
-        if (kind == EvidenceKinds.Runtime)
+        if (kind is EvidenceKinds.Runtime or EvidenceKinds.OfflineRuntime)
         {
             return null;
         }

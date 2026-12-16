@@ -122,6 +122,11 @@ public sealed class EvidencePolicy : ITenantOwned
     public int FutureToleranceSeconds { get; init; }
     public int ConflictWindowMinutes { get; init; }
     public List<string> RuntimeMethods { get; init; } = [];
+    /// <summary>
+    /// Whether an offline-runtime report with a verified signature of a registered key may count like runtime evidence
+    /// (FR-047, PSCP-062). Off by default: a signature proves who signed, not that the measurement is true.
+    /// </summary>
+    public bool SignedOfflineReports { get; init; }
     public string? Note { get; init; }
     public DateTimeOffset CreatedAt { get; init; }
     public Guid? CreatedBy { get; init; }
