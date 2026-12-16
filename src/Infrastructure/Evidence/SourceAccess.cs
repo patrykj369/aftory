@@ -147,7 +147,7 @@ public sealed class SourceDirectory(AftoryDbContext db)
 }
 
 public sealed record EvidencePolicyInput(int RuntimeValidityHours, int FutureToleranceSeconds, int ConflictWindowMinutes, IReadOnlyList<string> RuntimeMethods,
-    string? Note);
+    string? Note, bool SignedOfflineReports = false);
 
 public sealed record PolicyResult(SourceOutcome Outcome, EvidencePolicy? Policy, int CurrentRevision, IReadOnlyDictionary<string, string>? Errors = null);
 
@@ -188,6 +188,7 @@ public sealed class EvidencePolicies(AftoryDbContext db, ITenantScope scope, Aud
             FutureToleranceSeconds = input.FutureToleranceSeconds,
             ConflictWindowMinutes = input.ConflictWindowMinutes,
             RuntimeMethods = input.RuntimeMethods.Select(m => m.Trim()).Distinct().ToList(),
+            SignedOfflineReports = input.SignedOfflineReports,
             Note = string.IsNullOrWhiteSpace(input.Note) ? null : input.Note.Trim(),
             CreatedAt = clock.UtcNow,
             CreatedBy = actor,
@@ -200,6 +201,7 @@ public sealed class EvidencePolicies(AftoryDbContext db, ITenantScope scope, Aud
             futureToleranceSeconds = new { from = current.FutureToleranceSeconds, to = policy.FutureToleranceSeconds },
             conflictWindowMinutes = new { from = current.ConflictWindowMinutes, to = policy.ConflictWindowMinutes },
             runtimeMethods = new { from = current.RuntimeMethods, to = policy.RuntimeMethods },
+            signedOfflineReports = new { from = current.SignedOfflineReports, to = policy.SignedOfflineReports },
         };
         audit.Add("evidence_policy.revised", Tenant, objectType: "evidence_policy", objectId: policy.Revision.ToString(System.Globalization.CultureInfo.InvariantCulture),
             details: change);

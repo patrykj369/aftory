@@ -30,8 +30,12 @@ public static class ReleaseRecognition
 {
     public const string Algorithm = "release-recognition-v1";
 
+    /// <remarks>
+    /// <c>signedOffline</c>: an offline-runtime report whose signature by a registered key verified (PSCP-062) is recognised
+    /// like a runtime observation. Whether it counts for a node is decided at evaluation time by the policy and the key's status.
+    /// </remarks>
     public static RecognitionResult Recognise(string kind, IReadOnlyList<ObservedArtifact> observed, IReadOnlyList<ReleaseCandidate> candidates,
-        string? claimedReleaseExternalId)
+        string? claimedReleaseExternalId, bool signedOffline = false)
     {
         if (kind is not (EvidenceKinds.Runtime or EvidenceKinds.OfflineRuntime))
         {
@@ -48,13 +52,18 @@ public static class ReleaseRecognition
         {
             best = [.. matches.Take(2)];
         }
-        var offline = kind == EvidenceKinds.OfflineRuntime;
+        var offline = kind == EvidenceKinds.OfflineRuntime && !signedOffline;
+        var signed = kind == EvidenceKinds.OfflineRuntime && signedOffline;
         if (best.Count != 1)
         {
             List<string> reasons = [best.Count == 0 ? RecognitionReasons.NoReleaseMatches : RecognitionReasons.SeveralReleasesMatch];
             if (offline)
             {
                 reasons.Add(RecognitionReasons.OfflineNotAuthorised);
+            }
+            else if (signed)
+            {
+                reasons.Add(RecognitionReasons.OfflineSignatureVerified);
             }
 
             return new(best.Count == 0 ? RecognitionStatus.Unknown : RecognitionStatus.Ambiguous, null, EvidenceQuality.Unverified, reasons, []);
@@ -97,6 +106,10 @@ public static class ReleaseRecognition
         {
             result.Add(RecognitionReasons.OfflineNotAuthorised);
             quality = EvidenceQuality.Unverified;
+        }
+        else if (signed)
+        {
+            result.Add(RecognitionReasons.OfflineSignatureVerified);
         }
 
         return new(RecognitionStatus.Recognised, release, quality, result, [.. flagged]);

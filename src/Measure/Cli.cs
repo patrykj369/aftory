@@ -2,6 +2,7 @@
 
 using System.Diagnostics;
 using System.Globalization;
+using System.Text;
 using System.Text.Json;
 using Aftory.Observation;
 
@@ -14,9 +15,15 @@ public static class Cli
         usage:
           aftory-measure --installation <externalId> --node <externalId> (--pid <id> | --process <name>)
                          [--app-dir <dir>] [--claimed-release <id>] [--out <file>]
+                         [--sign-key <private.pem> --key-id <id>]
+          aftory-measure keygen --out-private <file> --out-public <file>
+          aftory-measure sign --in <event.json> --key <private.pem> --key-id <id> --out <report.json>
         Reads which assemblies a running .NET process has loaded, once, and writes a runtime event for Aftory.
         Nothing is installed, nothing keeps running, nothing is sent: send the file with `aftory-emit event --file <file>`.
-        exit codes: 0 measured, 2 usage, 3 not measured (no event written; Aftory keeps what it knew)
+        With --sign-key the event is an offline-runtime event signed with that key (docs/60): upload it in Aftory when the
+        server cannot reach Aftory. keygen makes the key pair (an Administrator registers the public key for the source and
+        gets the key id); sign signs an offline-runtime event file as it is.
+        exit codes: 0 done, 2 usage, 3 not measured or not written (Aftory keeps what it knew)
         """;
 
     private static readonly JsonSerializerOptions Indented = new() { WriteIndented = true };
@@ -24,8 +31,14 @@ public static class Cli
     public static async Task<int> RunAsync(string[] args, TextWriter output, TextWriter error, IProcessReader reader, Func<DateTimeOffset> clock,
         CancellationToken ct)
     {
+        if (args.Length > 0 && args[0] is "keygen" or "sign")
+        {
+            return await KeysAsync(args, output, error);
+        }
+
         if (!TryOptions(args, out var o) || !o.TryGetValue("installation", out var installation) || !o.TryGetValue("node", out var node)
-            || o.ContainsKey("pid") == o.ContainsKey("process"))
+            || o.ContainsKey("pid") == o.ContainsKey("process") || o.ContainsKey("sign-key") != o.ContainsKey("key-id")
+            || (o.TryGetValue("key-id", out var kid) && !Guid.TryParseExact(kid, "D", out _)))
         {
             await error.WriteLineAsync(Usage);
             return 2;
@@ -58,7 +71,15 @@ public static class Cli
                 throw new MeasurementException($"Process {pid} has loaded no assembly from its application directory; check --app-dir.");
             }
 
-            var text = RuntimeMeasurement.Event(snapshot, target, artifacts, observedAt).ToJsonString(Indented) + "\n";
+            var signKey = o.TryGetValue("sign-key", out var keyFile) ? await File.ReadAllTextAsync(keyFile, ct) : null;
+            var evt = signKey is null ? RuntimeMeasurement.Event(snapshot, target, artifacts, observedAt)
+                : RuntimeMeasurement.OfflineEvent(snapshot, target, artifacts, observedAt);
+            var text = evt.ToJsonString(Indented) + "\n";
+            if (signKey is not null)
+            {
+                text = OfflineSigning.Sign(Encoding.UTF8.GetBytes(text), signKey, Guid.ParseExact(o["key-id"], "D"));
+            }
+
             var changed = artifacts.Count(a => a.DiskChangedSinceStartup == true);
             var summary = string.Create(CultureInfo.InvariantCulture,
                 $"process {pid} ({snapshot.Runtime}), started {snapshot.StartedAt:u}: {artifacts.Count(a => a.Loaded)} loaded, " +
@@ -119,11 +140,63 @@ public static class Cli
         }
     }
 
+    /// <summary>keygen and sign: they touch only the files named, never a process and never the network.</summary>
+    private static async Task<int> KeysAsync(string[] args, TextWriter output, TextWriter error)
+    {
+        var keygen = args[0] == "keygen";
+        string[] known = keygen ? ["out-private", "out-public"] : ["in", "key", "key-id", "out"];
+        if (!TryOptions(args, 1, known, out var o) || known.Any(k => !o.ContainsKey(k))
+            || (!keygen && !Guid.TryParseExact(o["key-id"], "D", out _)))
+        {
+            await error.WriteLineAsync(Usage);
+            return 2;
+        }
+
+        try
+        {
+            if (keygen)
+            {
+                if (File.Exists(o["out-public"]))
+                {
+                    throw new IOException($"{o["out-public"]} exists; a key file is never overwritten.");
+                }
+
+                var (privatePem, publicPem) = OfflineSigning.NewKeyPair();
+                OfflineSigning.WriteNew(o["out-private"], privatePem + "\n", secret: true);
+                OfflineSigning.WriteNew(o["out-public"], publicPem + "\n", secret: false);
+                await output.WriteLineAsync(
+                    $"private key -> {o["out-private"]} (keep it on this machine), public key -> {o["out-public"]} (register it for the source in Aftory)");
+                return 0;
+            }
+
+            var payload = await File.ReadAllBytesAsync(o["in"]);
+            var report = OfflineSigning.Sign(payload, await File.ReadAllTextAsync(o["key"]), Guid.ParseExact(o["key-id"], "D"));
+            OfflineSigning.WriteNew(o["out"], report, secret: false);
+            await output.WriteLineAsync($"signed {o["in"]} -> {o["out"]}");
+            return 0;
+        }
+        catch (MeasurementException ex)
+        {
+            await error.WriteLineAsync($"not signed: {ex.Message}");
+            return 3;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            await error.WriteLineAsync($"not written: {ex.Message}");
+            return 3;
+        }
+    }
+
     private static bool TryOptions(string[] args, out Dictionary<string, string> options)
     {
+        string[] known = ["installation", "node", "pid", "process", "app-dir", "claimed-release", "out", "sign-key", "key-id"];
+        return TryOptions(args, 0, known, out options);
+    }
+
+    private static bool TryOptions(string[] args, int start, string[] known, out Dictionary<string, string> options)
+    {
         options = new(StringComparer.Ordinal);
-        string[] known = ["installation", "node", "pid", "process", "app-dir", "claimed-release", "out"];
-        for (var i = 0; i < args.Length; i += 2)
+        for (var i = start; i < args.Length; i += 2)
         {
             if (!args[i].StartsWith("--", StringComparison.Ordinal) || i + 1 >= args.Length || !known.Contains(args[i][2..]) || args[i + 1].Length == 0)
             {

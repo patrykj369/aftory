@@ -32,7 +32,7 @@ internal static class SourceEndpoints
 
     [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
     public sealed record PolicyBody(int? RuntimeValidityHours, int? FutureToleranceSeconds, int? ConflictWindowMinutes, IReadOnlyList<string>? RuntimeMethods,
-        string? Note);
+        string? Note, bool? SignedOfflineReports = null);
 
     public sealed record SourceDto(Guid Id, string Name, string Type, string? Description, string Status, IReadOnlyList<string> AllowedKinds,
         DateTimeOffset CreatedAt, DateTimeOffset StatusChangedAt, string? StatusReason, DateTimeOffset? LastSeenAt, int TrustRevision,
@@ -52,7 +52,7 @@ internal static class SourceEndpoints
     public sealed record IssuedCredentialDto(CredentialDto Credential, string Token);
 
     public sealed record PolicyDto(int Revision, int RuntimeValidityHours, int FutureToleranceSeconds, int ConflictWindowMinutes,
-        IReadOnlyList<string> RuntimeMethods, string? Note, DateTimeOffset? CreatedAt, bool IsDefault);
+        IReadOnlyList<string> RuntimeMethods, string? Note, DateTimeOffset? CreatedAt, bool IsDefault, bool SignedOfflineReports);
 
     public sealed record PolicyView(PolicyDto Current, IReadOnlyList<PolicyDto> History);
 
@@ -186,7 +186,7 @@ internal static class SourceEndpoints
                 }
 
                 var result = await policies.ReviseAsync(expected, new EvidencePolicyInput(body.RuntimeValidityHours ?? 0, body.FutureToleranceSeconds ?? -1,
-                    body.ConflictWindowMinutes ?? 0, body.RuntimeMethods ?? [], body.Note), member.UserId, ct);
+                    body.ConflictWindowMinutes ?? 0, body.RuntimeMethods ?? [], body.Note, body.SignedOfflineReports ?? false), member.UserId, ct);
                 response.Headers.ETag = Tag(result.CurrentRevision);
                 return result.Outcome switch
                 {
@@ -262,7 +262,7 @@ internal static class SourceEndpoints
 
     private static PolicyDto ToDto(EvidencePolicy p) =>
         new(p.Revision, p.RuntimeValidityHours, p.FutureToleranceSeconds, p.ConflictWindowMinutes, p.RuntimeMethods, p.Note,
-            p.Revision == 0 ? null : p.CreatedAt, p.Revision == 0);
+            p.Revision == 0 ? null : p.CreatedAt, p.Revision == 0, p.SignedOfflineReports);
 
     private static string Tag(int revision) => $"\"{revision.ToString(CultureInfo.InvariantCulture)}\"";
 

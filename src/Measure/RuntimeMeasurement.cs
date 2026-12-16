@@ -16,5 +16,14 @@ public static class RuntimeMeasurement
     public static JsonObject Event(ProcessSnapshot snapshot, MeasurementTarget target, IReadOnlyList<MeasuredArtifact> artifacts, DateTimeOffset observedAt) =>
         RuntimeObservation.Event(snapshot, target, artifacts, observedAt, Method, "measure");
 
+    /// <summary>The same measurement as an offline-runtime event, for a server that cannot reach Aftory (docs/60).</summary>
+    public static JsonObject OfflineEvent(ProcessSnapshot snapshot, MeasurementTarget target, IReadOnlyList<MeasuredArtifact> artifacts,
+        DateTimeOffset observedAt)
+    {
+        var evt = RuntimeObservation.Event(snapshot, target, artifacts, observedAt, Method, "offline");
+        evt["kind"] = OfflineSigning.OfflineKind;
+        return evt;
+    }
+
     public static string EventId(string node, DateTimeOffset started, DateTimeOffset observed) => RuntimeObservation.EventId("measure", node, started, observed);
 }

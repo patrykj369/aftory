@@ -51,13 +51,12 @@ Bez stałych cykli wydań: funkcje powstają po kolei, każda jako osobne zadani
 | ID | P | Zadanie | Zależności | AC / wymagania |
 |---|---|---|---|---|
 
-Wszystkie pozycje M6 z 2026-12-10 są w DONE_TASKS.md (ostatnia PSCP-089, 2026-12-15). Dalsze funkcje bierzemy z sekcji P1 niżej, w jej kolejności (od PSCP-060), dopóki właściciel nie ustali inaczej.
+Wszystkie pozycje M6 z 2026-12-10 są w DONE_TASKS.md (ostatnia PSCP-089, 2026-12-15). Dalsze funkcje bierzemy z sekcji P1 niżej, w jej kolejności (PSCP-060 w DONE, teraz PSCP-062), dopóki właściciel nie ustali inaczej.
 
 ## P1 — po pełnym pionowym przepływie i decyzji
 
 | ID | Zadanie | Zależności | AC |
 |---|---|---|---|
-| PSCP-060 | SPDX i dodatkowe formaty SBOM | 011 | FR-014; testy walidacji i mapowania |
 | PSCP-062 | Podpisane raporty offline, rejestracja/rotacja kluczy | 020–023 | FR-047; replay, revocation, metodologia pomiaru |
 | PSCP-063 | Adapter Jira i dokumentacja kontraktu zewnętrznego GitHub Actions | 043 | FR-066/075; status ticketu nie zamyka podatności; brak workflow projektu; przykłady wykonywalne dopiero po odrębnej zgodzie |
 | PSCP-064 | Synchronizacja CRM/ITSM i discovery wydań | 043 | Idempotentne mapowanie, bez zgadywania tożsamości |

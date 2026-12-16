@@ -48,7 +48,7 @@ internal static class IngestEndpoints
     public sealed record ObservationDto(Guid Id, string EventId, string Kind, string InstallationExternalId, string NodeExternalId, Guid? InstallationId,
         Guid? NodeId, string? ResolvedVia, DateTimeOffset ObservedAt, DateTimeOffset ReceivedAt, DateTimeOffset? ProcessStartedAt, string? Method,
         string? ClaimedReleaseExternalId, string Validation, IReadOnlyList<string> ValidationReasons, int SourceTrustRevision, int PolicyRevision,
-        RecognitionDto? Recognition, Guid? RecheckOf, bool Recheckable);
+        RecognitionDto? Recognition, Guid? RecheckOf, bool Recheckable, Guid? OfflineKeyId);
 
     public sealed record DryRunDto(bool DryRun, string? Refusal, string Node, string? Validation, IReadOnlyList<string> ValidationReasons,
         DryRunRecognition? Recognition, string? AlreadyReceived);
@@ -220,6 +220,7 @@ internal static class IngestEndpoints
             r is null ? null : new RecognitionDto(r.Algorithm, SnakeEnumPublic.ToWire(r.Status), r.ReleaseId, view.ReleaseExternalId, view.ReleaseVersionLabel,
                 SnakeEnumPublic.ToWire(r.Quality), r.Reasons, r.FlaggedArtifacts, r.RecognisedAt),
             o.RecheckOf,
-            o.Validation == EvidenceValidation.Quarantined && o.RecheckOf is null && o.ValidationReasons.All(EventIngest.RecheckableReasons.Contains));
+            o.Validation == EvidenceValidation.Quarantined && o.RecheckOf is null && o.ValidationReasons.All(EventIngest.RecheckableReasons.Contains),
+            o.OfflineKeyId);
     }
 }

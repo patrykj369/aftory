@@ -8,6 +8,7 @@ Jedno źródło prawdy dla wszystkiego, co przekracza granicę systemu: API HTTP
 | [schemas/ingest-event.v1.schema.json](schemas/ingest-event.v1.schema.json) | Zdarzenie `POST /ingest/events`: runtime, offline-runtime, pipeline, download, manual, change | FR-041–043, FR-070, docs/06 §4 |
 | [schemas/release-manifest.v1.schema.json](schemas/release-manifest.v1.schema.json) | Tożsamość wydania: artefakty z SHA-256 i, dla .NET, MVID | FR-011, ADR-004 |
 | [schemas/findings-import.v1.schema.json](schemas/findings-import.v1.schema.json) | Plikowy import ustaleń SCA dla jednego wydania | FR-030 |
+| [schemas/signed-report.v1.schema.json](schemas/signed-report.v1.schema.json) | Koperta podpisanego raportu offline `POST /offline-reports`: id klucza, payload, podpis ECDSA P-256 | FR-047, docs/60 |
 | [schemas/common.v1.schema.json](schemas/common.v1.schema.json) | Wspólne typy: identyfikator zewnętrzny, czas, digest, MVID, artefakt | — |
 | [csv/](csv/) | Szablony `customers`, `installations`, `nodes` i reguły kolumn (`columns.v1.json`) | FR-020–023, T-SEC-05 |
 | [fixtures/](fixtures/) | Przykłady poprawne i niepoprawne; `invalid/index.json` mówi, dlaczego każdy ma zostać odrzucony | — |

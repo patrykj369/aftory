@@ -64,7 +64,12 @@ public sealed class Observation : ITenantOwned
     /// <summary>The source's trust revision and the policy revision the event was judged under.</summary>
     public int SourceTrustRevision { get; init; }
     public int PolicyRevision { get; init; }
-    public Guid CredentialId { get; init; }
+    /// <summary>The source credential that sent the event; null for a signed offline report (then <see cref="OfflineKeyId"/> is set).</summary>
+    public Guid? CredentialId { get; init; }
+    /// <summary>The registered key whose signature on the offline report was verified (FR-047, PSCP-062).</summary>
+    public Guid? OfflineKeyId { get; init; }
+    /// <summary>The member who uploaded the signed offline report; the key, not this person, vouches for the measurement.</summary>
+    public Guid? SubmittedBy { get; init; }
     /// <summary>Canonical JSON of the request body as received.</summary>
     public required string Payload { get; init; }
     /// <summary>

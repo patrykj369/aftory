@@ -124,6 +124,7 @@ app.MapVexEndpoints();
 app.MapAssessmentEndpoints();
 app.MapSourceEndpoints();
 app.MapIngestEndpoints();
+app.MapOfflineReportEndpoints();
 app.MapNodeEvidenceEndpoints();
 app.MapExposureEndpoints();
 app.MapCampaignEndpoints();

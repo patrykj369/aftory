@@ -3,7 +3,16 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { ApiError } from '../api/client';
 import type { Membership } from '../api/identity';
 import * as sourcesApi from '../api/sources';
-import { evidenceKinds, healthClass, sourceTypes, type EvidenceKind, type EvidencePolicy, type Source, type SourceHealthState, type SourceType } from '../api/sources';
+import {
+  evidenceKinds,
+  healthClass,
+  sourceTypes,
+  type EvidenceKind,
+  type EvidencePolicy,
+  type Source,
+  type SourceHealthState,
+  type SourceType,
+} from '../api/sources';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
 import { Link, navigate } from '../router';
@@ -86,11 +95,19 @@ export function Sources({ tenant, client = sourcesApi }: { tenant: Membership; c
                       {s.allowedKinds.length === 0 ? <span className="hint">{t('sources.noKinds')}</span> : <Kinds kinds={s.allowedKinds} />}
                     </td>
                     <td data-label={t('sources.scope')}>
-                      {s.scopeEntries === 0 ? <span className="hint">{t('sources.noScope')}</span> : t('sources.scopeCount').replace('{n}', String(s.scopeEntries))}
+                      {s.scopeEntries === 0 ? (
+                        <span className="hint">{t('sources.noScope')}</span>
+                      ) : (
+                        t('sources.scopeCount').replace('{n}', String(s.scopeEntries))
+                      )}
                       {s.nodeIdentities > 0 && <span className="hint block">{t('sources.identityCount').replace('{n}', String(s.nodeIdentities))}</span>}
                     </td>
                     <td data-label={t('sources.lastSeen')}>
-                      {s.lastSeenAt ? <time dateTime={s.lastSeenAt}>{formatDateTime(new Date(s.lastSeenAt))}</time> : <span className="hint">{t('sources.never')}</span>}
+                      {s.lastSeenAt ? (
+                        <time dateTime={s.lastSeenAt}>{formatDateTime(new Date(s.lastSeenAt))}</time>
+                      ) : (
+                        <span className="hint">{t('sources.never')}</span>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -214,7 +231,7 @@ function PolicyPanel({ tenant, client, canEdit }: { tenant: Membership; client: 
   const { t, formatDateTime } = useI18n();
   const [policy, setPolicy] = useState<Load<EvidencePolicy>>({ kind: 'loading' });
   const [version, setVersion] = useState(0);
-  const [form, setForm] = useState<{ hours: string; tolerance: string; window: string; methods: string; note: string } | null>(null);
+  const [form, setForm] = useState<{ hours: string; tolerance: string; window: string; methods: string; note: string; signedOffline: boolean } | null>(null);
   const [message, setMessage] = useState<{ error: boolean; text: string; fields?: [string, string[]][] } | null>(null);
 
   useEffect(() => {
@@ -228,6 +245,7 @@ function PolicyPanel({ tenant, client, canEdit }: { tenant: Membership; client: 
           window: String(v.current.conflictWindowMinutes),
           methods: v.current.runtimeMethods.join('\n'),
           note: '',
+          signedOffline: v.current.signedOfflineReports,
         });
       },
       () => !controller.signal.aborted && setPolicy({ kind: 'failed' }),
@@ -249,6 +267,7 @@ function PolicyPanel({ tenant, client, canEdit }: { tenant: Membership; client: 
           .map((m) => m.trim())
           .filter(Boolean),
         note: form.note.trim() || null,
+        signedOfflineReports: form.signedOffline,
       });
       setMessage({ error: false, text: t('policy.saved') });
       setVersion((v) => v + 1);
@@ -278,7 +297,9 @@ function PolicyPanel({ tenant, client, canEdit }: { tenant: Membership; client: 
         <p className="hint">
           {p.isDefault
             ? t('policy.default')
-            : t('policy.revision').replace('{n}', String(p.revision)).replace('{time}', p.createdAt ? formatDateTime(new Date(p.createdAt)) : '')}
+            : t('policy.revision')
+                .replace('{n}', String(p.revision))
+                .replace('{time}', p.createdAt ? formatDateTime(new Date(p.createdAt)) : '')}
         </p>
       )}
       {p && !canEdit && (
@@ -298,6 +319,10 @@ function PolicyPanel({ tenant, client, canEdit }: { tenant: Membership; client: 
           <div className="facts__wide">
             <dt>{t('policy.methods')}</dt>
             <dd className="mono">{p.runtimeMethods.join(', ')}</dd>
+          </div>
+          <div className="facts__wide">
+            <dt>{t('policy.signedOffline')}</dt>
+            <dd>{t(p.signedOfflineReports ? 'policy.signedOffline.on' : 'policy.signedOffline.off')}</dd>
           </div>
         </dl>
       )}
@@ -321,6 +346,11 @@ function PolicyPanel({ tenant, client, canEdit }: { tenant: Membership; client: 
             <span>{t('policy.methods')}</span>
             <textarea rows={2} value={form.methods} onChange={(e) => setForm({ ...form, methods: e.target.value })} />
           </label>
+          <label className="check">
+            <input type="checkbox" checked={form.signedOffline} onChange={(e) => setForm({ ...form, signedOffline: e.target.checked })} />
+            {t('policy.signedOffline')}
+          </label>
+          <p className="hint">{t('policy.signedOfflineHint')}</p>
           <label className="field">
             <span>{t('policy.note')}</span>
             <input value={form.note} maxLength={1000} onChange={(e) => setForm({ ...form, note: e.target.value })} />

@@ -24,6 +24,7 @@ Status: przegląd wykonany w PSCP-050 na kodzie z `main` po PSCP-044, do akcepta
 2. **Źródło (CI/CD, Collector SDK, emitter) → API.** Token Bearer per źródło, przechowywany jako hash, z zakresem instalacji lub węzłów i listą dozwolonych rodzajów zdarzeń. `tenant_id`, `source_id`, `verified` i czasy z treści nie są brane na wiarę (docs/25, docs/26).
 3. **API i worker → Dependency-Track i webhooki.** Jedyne połączenia wychodzące. Dependency-Track: adres z listy dozwolonych, bez przekierowań, klucz zaszyfrowany i nigdy nie zwracany (docs/37). Webhooki (PSCP-086): tylko z workera, host i port z listy operatora (`AFTORY_WEBHOOK_HOSTS`, domyślnie pusta), https, bez przekierowań, adres i klucz podpisu zaszyfrowane, treść bez nazw i identyfikatorów podatności (docs/55).
 4. **Aplikacja → PostgreSQL i storage dokumentów.** Filtr tenanta w aplikacji (fail closed), klucze z `tenant_id`, wyzwalacze odrzucające zmianę historii, pliki adresowane SHA-256 w katalogu organizacji (docs/18). Od PSCP-059 druga bariera w bazie: RLS na każdej tabeli z `tenant_id`, API i worker na rolach `aftory_api` / `aftory_worker`, które nie omijają polityk, klucze data protection zaszyfrowane sekretem spoza bazy (docs/17 §2a).
+2a. **Członek wgrywający podpisany raport offline → API** (PSCP-062). Sesja Administratora, Security Managera lub Operatora; o tym, w imieniu którego źródła raport mówi, decyduje klucz publiczny zarejestrowany przez Administratora, a nie wgrywający. Podpis ECDSA P-256 jest sprawdzany przed parsowaniem zdarzenia; klucz prywatny nigdy nie trafia do Aftory (docs/60).
 5. **Infrastruktura klienta.** Aftory nie ma do niej wejścia. Pomiar uruchamia operator klienta (docs/39), SDK tylko wysyła (docs/41).
 
 ## 3. Zagrożenia (STRIDE) i kontrole
@@ -33,6 +34,7 @@ Status: przegląd wykonany w PSCP-050 na kodzie z `main` po PSCP-044, do akcepta
 | **S:** podszycie pod użytkownika lub przejęcie sesji | OIDC, cookie HttpOnly/Secure/SameSite, CSRF synchronizer token, limit sesji 12 h | `SessionSecurityTests`, `RouteSecurityTests` (każda ścieżka zapisu bez CSRF = 403) |
 | **S/E:** osobisty token API użyty do zapisu, w innej organizacji, po odwołaniu lub wygaśnięciu | Osobny schemat uwierzytelnienia tylko dla `aft_pat_`, strażnik przed endpointem (tylko GET organizacji), organizacja z tokenu, role z członkostwa przy każdym żądaniu, odwołanie razem z członkostwem, audyt każdego użycia | `ApiTokenTests`, `RouteSecurityTests` (token na każdej ścieżce: zapis i sesja = 403, źródła = 401), `ApiTokenRulesTests` |
 | **S:** podszycie pod źródło, token cofnięty lub spoza zakresu | Token per źródło (hash), zakres, aktywacja, cofnięcie, audyt odmów | `SourceTests`, `IngestTests`, `RouteSecurityTests` (token źródła na ścieżkach ludzi = 401 i odwrotnie) |
+| **S/T:** podrobiony, zmieniony lub powtórzony raport offline; przejęty klucz | Podpis nad id klucza i bajtami zdarzenia, klucze per źródło, odmowa przed parsowaniem, idempotencja `eventId`, unieważnienie odbiera dowód wstecz, polityka domyślnie nie liczy raportów offline | `OfflineReportTests`, `OfflineSigningTests`, test kontraktowy koperty |
 | **T:** podmiana dowodów, ocen, audytu | Append-only w aplikacji i wyzwalacze w bazie na 37 tabelach, także na bezpośredni SQL | `AuditTests`, `AppendOnlyInventoryTests` (§8, TRUNCATE na każdej tabeli) |
 | **R:** zaprzeczenie działaniu | Audyt z aktorem, organizacją, obiektem i correlation ID, w tym odmowy CSRF i ingestu | `AuditTests`, `IngestTests` |
 | **I:** odczyt danych innej organizacji (IDOR/BOLA) | Tenant z członkostwa, filtr zapytań, 404 jak dla nieistniejącego | `TenantIsolationTests`, `CrossTenantSweepTests` (każda ścieżka z identyfikatorem) |
@@ -202,6 +204,9 @@ Generowana z `EndpointDataSource` działającej aplikacji. „all roles” = ka�
 | GET | `/api/v1/nodes/{nodeId:guid}/evidence-state` | all roles | odczyt |
 | POST | `/api/v1/nodes/{nodeId:guid}/reinstate` | administrator, security-manager, operator | — |
 | POST | `/api/v1/observations/{observationId:guid}/recheck` | administrator | — |
+| POST | `/api/v1/offline-keys/{keyId:guid}/retire` | administrator | — |
+| POST | `/api/v1/offline-keys/{keyId:guid}/revoke` | administrator | — |
+| POST | `/api/v1/offline-reports` | administrator, security-manager, operator | — |
 | GET | `/api/v1/overview` | all roles | odczyt |
 | GET | `/api/v1/planning-constraints` | all roles | odczyt |
 | POST | `/api/v1/planning-constraints` | administrator, security-manager, operator | — |
@@ -245,6 +250,8 @@ Generowana z `EndpointDataSource` działającej aplikacji. „all roles” = ka�
 | POST | `/api/v1/sources/{sourceId:guid}/node-identities` | administrator | — |
 | DELETE | `/api/v1/sources/{sourceId:guid}/node-identities/{mappingId:guid}` | administrator | — |
 | GET | `/api/v1/sources/{sourceId:guid}/observations` | administrator, security-manager | odczyt |
+| GET | `/api/v1/sources/{sourceId:guid}/offline-keys` | administrator, security-manager | odczyt |
+| POST | `/api/v1/sources/{sourceId:guid}/offline-keys` | administrator | — |
 | POST | `/api/v1/sources/{sourceId:guid}/revoke` | administrator | — |
 | PUT | `/api/v1/sources/{sourceId:guid}/scope` | administrator | — |
 | POST | `/api/v1/sources/{sourceId:guid}/suspend` | administrator | — |
@@ -331,6 +338,8 @@ Generowany z `pg_trigger` po migracjach. `reject_*` odrzuca operację w całośc
 | `observation_recognitions` | `reject_registry_change` | statement | TRUNCATE |
 | `observations` | `reject_change_except_compaction` | row | UPDATE, DELETE |
 | `observations` | `reject_registry_change` | statement | TRUNCATE |
+| `offline_report_keys` | `reject_registry_change` | row | DELETE |
+| `offline_report_keys` | `reject_registry_change` | statement | TRUNCATE |
 | `products` | `reject_registry_change` | statement | DELETE, TRUNCATE |
 | `raw_documents` | `reject_registry_change` | row | UPDATE, DELETE |
 | `raw_documents` | `reject_registry_change` | statement | TRUNCATE |
@@ -362,5 +371,5 @@ Generowany z `pg_trigger` po migracjach. `reject_*` odrzuca operację w całośc
 | `vulnerabilities` | `reject_registry_change` | row | UPDATE, DELETE |
 | `vulnerabilities` | `reject_registry_change` | statement | TRUNCATE |
 
-44 tabel, 84 wyzwalaczy.
+45 tabel, 86 wyzwalaczy.
 <!-- append-only:end -->

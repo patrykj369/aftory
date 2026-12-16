@@ -840,6 +840,10 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("runtime_validity_hours");
 
+                    b.Property<bool>("SignedOfflineReports")
+                        .HasColumnType("boolean")
+                        .HasColumnName("signed_offline_reports");
+
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
@@ -948,7 +952,7 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .HasColumnName("content_hash")
                         .IsFixedLength();
 
-                    b.Property<Guid>("CredentialId")
+                    b.Property<Guid?>("CredentialId")
                         .HasColumnType("uuid")
                         .HasColumnName("credential_id");
 
@@ -993,6 +997,10 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("observed_at");
 
+                    b.Property<Guid?>("OfflineKeyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("offline_key_id");
+
                     b.Property<string>("Payload")
                         .IsRequired()
                         .HasColumnType("jsonb")
@@ -1027,6 +1035,10 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("source_trust_revision");
 
+                    b.Property<Guid?>("SubmittedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("submitted_by");
+
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
@@ -1048,6 +1060,8 @@ namespace Aftory.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("TenantId", "InstallationId");
 
+                    b.HasIndex("TenantId", "OfflineKeyId");
+
                     b.HasIndex("TenantId", "RecheckOf")
                         .IsUnique()
                         .HasFilter("recheck_of IS NOT NULL");
@@ -1063,9 +1077,13 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_observations_kind", "kind IN ('runtime','offline-runtime','pipeline','download','manual','change')");
 
+                            t.HasCheckConstraint("ck_observations_offline_signed", "offline_key_id IS NULL OR kind = 'offline-runtime'");
+
                             t.HasCheckConstraint("ck_observations_quarantine_reason", "(validation = 'quarantined') = (cardinality(validation_reasons) > 0)");
 
                             t.HasCheckConstraint("ck_observations_resolution", "(node_id IS NULL) = (installation_id IS NULL)");
+
+                            t.HasCheckConstraint("ck_observations_sender", "(credential_id IS NULL) <> (offline_key_id IS NULL)");
 
                             t.HasCheckConstraint("ck_observations_validation", "validation IN ('pending','accepted','quarantined','rejected')");
                         });
@@ -1133,6 +1151,105 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_observation_recognitions_release", "(status = 'recognised') = (release_id IS NOT NULL)");
 
                             t.HasCheckConstraint("ck_observation_recognitions_verified", "quality <> 'verified_observation' OR status = 'recognised'");
+                        });
+                });
+
+            modelBuilder.Entity("Aftory.Domain.Evidence.OfflineReportKey", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("AcceptUntil")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("accept_until");
+
+                    b.Property<string>("Algorithm")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("algorithm");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Fingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character(64)")
+                        .HasColumnName("fingerprint")
+                        .IsFixedLength();
+
+                    b.Property<DateTimeOffset?>("LastUsedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_used_at");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.Property<byte[]>("PublicKey")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("public_key");
+
+                    b.Property<DateTimeOffset?>("RetiredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("retired_at");
+
+                    b.Property<Guid?>("RetiredBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("retired_by");
+
+                    b.Property<string>("RevokeReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("revoke_reason");
+
+                    b.Property<DateTimeOffset?>("RevokedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("revoked_at");
+
+                    b.Property<Guid?>("RevokedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("revoked_by");
+
+                    b.Property<Guid>("SourceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("source_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "Fingerprint")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId", "SourceId");
+
+                    b.ToTable("offline_report_keys", "aftory", t =>
+                        {
+                            t.HasCheckConstraint("ck_offline_report_keys_algorithm", "algorithm = 'ecdsa-p256-sha256'");
+
+                            t.HasCheckConstraint("ck_offline_report_keys_fingerprint", "fingerprint ~ '^[0-9a-f]{64}$'");
+
+                            t.HasCheckConstraint("ck_offline_report_keys_status", "(status = 'active' AND retired_at IS NULL AND revoked_at IS NULL) OR (status = 'retired' AND retired_at IS NOT NULL AND accept_until IS NOT NULL AND revoked_at IS NULL) OR (status = 'revoked' AND revoked_at IS NOT NULL)");
                         });
                 });
 
@@ -4799,8 +4916,7 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("TenantId", "CredentialId")
                         .HasPrincipalKey("TenantId", "Id")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("Aftory.Domain.InstalledBase.Installation", null)
                         .WithMany()
@@ -4811,6 +4927,12 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                     b.HasOne("Aftory.Domain.InstalledBase.Node", null)
                         .WithMany()
                         .HasForeignKey("TenantId", "NodeId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Aftory.Domain.Evidence.OfflineReportKey", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "OfflineKeyId")
                         .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict);
 
@@ -4842,6 +4964,16 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .HasForeignKey("TenantId", "ReleaseId")
                         .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("Aftory.Domain.Evidence.OfflineReportKey", b =>
+                {
+                    b.HasOne("Aftory.Domain.Evidence.Source", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "SourceId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Aftory.Domain.Evidence.SourceCredential", b =>

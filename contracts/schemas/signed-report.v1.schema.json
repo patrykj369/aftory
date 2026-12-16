@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.aftory.local/schemas/signed-report.v1.schema.json",
+  "title": "Signed offline report v1",
+  "description": "SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0. Envelope of a signed offline report (FR-047, PSCP-062, docs/60), uploaded to POST /api/v1/offline-reports. The signature is ECDSA P-256 with SHA-256 in IEEE P1363 form (r||s, 64 bytes) over the UTF-8 bytes of \"aftory-signed-report-v1\\n{keyId}\\n\" followed by the exact payload bytes. The payload is an ingest event v1 of kind offline-runtime. A valid envelope proves only who signed it: whether it counts as runtime evidence is decided by the server from the key's status and the evidence policy.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "keyId", "algorithm", "payload", "signature"],
+  "properties": {
+    "format": { "const": "aftory-signed-report-v1" },
+    "keyId": { "type": "string", "format": "uuid", "description": "Id Aftory gave the public key when an Administrator registered it for the source." },
+    "algorithm": { "const": "ecdsa-p256-sha256" },
+    "payload": { "type": "string", "contentEncoding": "base64", "minLength": 4, "description": "Base64 of the event bytes exactly as signed; never re-serialised." },
+    "signature": { "type": "string", "contentEncoding": "base64", "minLength": 88, "maxLength": 88, "description": "Base64 of the 64-byte r||s signature." }
+  }
+}

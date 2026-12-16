@@ -106,6 +106,45 @@ internal sealed class SourceCredentialConfiguration : IEntityTypeConfiguration<S
     }
 }
 
+internal sealed class OfflineReportKeyConfiguration : IEntityTypeConfiguration<OfflineReportKey>
+{
+    public void Configure(EntityTypeBuilder<OfflineReportKey> b)
+    {
+        b.ToTable("offline_report_keys");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).HasColumnName("id");
+        b.Property(x => x.TenantId).HasColumnName("tenant_id");
+        b.Property(x => x.SourceId).HasColumnName("source_id");
+        b.Property(x => x.Name).HasColumnName("name").HasMaxLength(100);
+        b.Property(x => x.Algorithm).HasColumnName("algorithm").HasMaxLength(30);
+        b.Property(x => x.PublicKey).HasColumnName("public_key");
+        b.Property(x => x.Fingerprint).HasColumnName("fingerprint").HasMaxLength(64).IsFixedLength();
+        b.Property(x => x.Status).HasColumnName("status").HasMaxLength(20).HasConversion(SnakeEnum.Converter<OfflineKeyStatus>());
+        b.Property(x => x.CreatedAt).HasColumnName("created_at");
+        b.Property(x => x.CreatedBy).HasColumnName("created_by");
+        b.Property(x => x.RetiredAt).HasColumnName("retired_at");
+        b.Property(x => x.RetiredBy).HasColumnName("retired_by");
+        b.Property(x => x.AcceptUntil).HasColumnName("accept_until");
+        b.Property(x => x.RevokedAt).HasColumnName("revoked_at");
+        b.Property(x => x.RevokedBy).HasColumnName("revoked_by");
+        b.Property(x => x.RevokeReason).HasColumnName("revoke_reason").HasMaxLength(500);
+        b.Property(x => x.LastUsedAt).HasColumnName("last_used_at");
+        // A key once registered, even revoked, cannot be registered again in the tenant.
+        b.HasIndex(x => new { x.TenantId, x.Fingerprint }).IsUnique();
+        b.HasIndex(x => new { x.TenantId, x.SourceId });
+        b.HasOne<Source>().WithMany().HasForeignKey(x => new { x.TenantId, x.SourceId })
+            .HasPrincipalKey(s => new { s.TenantId, s.Id }).OnDelete(DeleteBehavior.Restrict);
+        b.ToTable(t =>
+        {
+            t.HasCheckConstraint("ck_offline_report_keys_algorithm", "algorithm = 'ecdsa-p256-sha256'");
+            t.HasCheckConstraint("ck_offline_report_keys_fingerprint", "fingerprint ~ '^[0-9a-f]{64}$'");
+            t.HasCheckConstraint("ck_offline_report_keys_status", "(status = 'active' AND retired_at IS NULL AND revoked_at IS NULL)"
+                + " OR (status = 'retired' AND retired_at IS NOT NULL AND accept_until IS NOT NULL AND revoked_at IS NULL)"
+                + " OR (status = 'revoked' AND revoked_at IS NOT NULL)");
+        });
+    }
+}
+
 internal sealed class EvidencePolicyConfiguration : IEntityTypeConfiguration<EvidencePolicy>
 {
     public void Configure(EntityTypeBuilder<EvidencePolicy> b)
@@ -119,6 +158,7 @@ internal sealed class EvidencePolicyConfiguration : IEntityTypeConfiguration<Evi
         b.Property(x => x.FutureToleranceSeconds).HasColumnName("future_tolerance_seconds");
         b.Property(x => x.ConflictWindowMinutes).HasColumnName("conflict_window_minutes");
         b.Property(x => x.RuntimeMethods).HasColumnName("runtime_methods");
+        b.Property(x => x.SignedOfflineReports).HasColumnName("signed_offline_reports");
         b.Property(x => x.Note).HasColumnName("note").HasMaxLength(1000);
         b.Property(x => x.CreatedAt).HasColumnName("created_at");
         b.Property(x => x.CreatedBy).HasColumnName("created_by");
@@ -161,6 +201,8 @@ internal sealed class ObservationConfiguration : IEntityTypeConfiguration<Observ
         b.Property(x => x.SourceTrustRevision).HasColumnName("source_trust_revision");
         b.Property(x => x.PolicyRevision).HasColumnName("policy_revision");
         b.Property(x => x.CredentialId).HasColumnName("credential_id");
+        b.Property(x => x.OfflineKeyId).HasColumnName("offline_key_id");
+        b.Property(x => x.SubmittedBy).HasColumnName("submitted_by");
         b.Property(x => x.Payload).HasColumnName("payload").HasColumnType("jsonb");
         b.Property(x => x.RecheckOf).HasColumnName("recheck_of");
         // A quarantined observation is accepted at most once by a recheck.
@@ -175,6 +217,8 @@ internal sealed class ObservationConfiguration : IEntityTypeConfiguration<Observ
             .HasPrincipalKey(s => new { s.TenantId, s.Id }).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<SourceCredential>().WithMany().HasForeignKey(x => new { x.TenantId, x.CredentialId })
             .HasPrincipalKey(c => new { c.TenantId, c.Id }).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<OfflineReportKey>().WithMany().HasForeignKey(x => new { x.TenantId, x.OfflineKeyId })
+            .HasPrincipalKey(k => new { k.TenantId, k.Id }).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<Installation>().WithMany().HasForeignKey(x => new { x.TenantId, x.InstallationId })
             .HasPrincipalKey(i => new { i.TenantId, i.Id }).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<Node>().WithMany().HasForeignKey(x => new { x.TenantId, x.NodeId })
@@ -185,6 +229,9 @@ internal sealed class ObservationConfiguration : IEntityTypeConfiguration<Observ
             t.HasCheckConstraint("ck_observations_validation", "validation IN ('pending','accepted','quarantined','rejected')");
             t.HasCheckConstraint("ck_observations_quarantine_reason", "(validation = 'quarantined') = (cardinality(validation_reasons) > 0)");
             t.HasCheckConstraint("ck_observations_resolution", "(node_id IS NULL) = (installation_id IS NULL)");
+            // Who vouches for the event: a source credential, or a verified signature of a registered offline key (PSCP-062).
+            t.HasCheckConstraint("ck_observations_sender", "(credential_id IS NULL) <> (offline_key_id IS NULL)");
+            t.HasCheckConstraint("ck_observations_offline_signed", "offline_key_id IS NULL OR kind = 'offline-runtime'");
         });
     }
 }

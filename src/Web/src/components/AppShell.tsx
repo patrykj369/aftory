@@ -36,6 +36,11 @@ const sections: Section[] = [
     visible: (t) => hasAnyRole(t, 'administrator', 'security-manager'),
   },
   {
+    key: 'nav.offlineReports',
+    href: '/offline-reports',
+    visible: (t) => hasAnyRole(t, 'administrator', 'security-manager', 'operator'),
+  },
+  {
     key: 'nav.members',
     href: '/administration/members',
     visible: (t) => hasAnyRole(t, 'administrator', 'security-manager'),
@@ -136,13 +141,7 @@ export function AppShell({
             </span>
             <div className="lang" role="group" aria-label={t('topbar.language')}>
               {locales.map((l) => (
-                <button
-                  key={l}
-                  type="button"
-                  className="lang-option"
-                  aria-pressed={locale === l}
-                  onClick={() => setLocale(l)}
-                >
+                <button key={l} type="button" className="lang-option" aria-pressed={locale === l} onClick={() => setLocale(l)}>
                   {l.toUpperCase()}
                 </button>
               ))}

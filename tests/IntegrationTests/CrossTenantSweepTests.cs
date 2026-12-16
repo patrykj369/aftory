@@ -161,8 +161,14 @@ public class CrossTenantSweepTests(PostgresApiFactory factory) : IClassFixture<P
             new { nodeExternalIds = new[] { "iso-b-1" }, confirmedAt = In(-TimeSpan.FromHours(1)), source = "customer-confirmation" }), HttpStatusCode.Created);
 
         var source = Id(await Json(await admin.PostAsJsonAsync(U("/api/v1/sources"),
-            new { name = $"{Marker} collector", type = "collector", allowedKinds = new[] { "runtime" } }), HttpStatusCode.Created), "source");
+            new { name = $"{Marker} collector", type = "collector", allowedKinds = new[] { "runtime", "offline-runtime" } }), HttpStatusCode.Created), "source");
         ids["sources:sourceId"] = source;
+        using (var offlineKey = System.Security.Cryptography.ECDsa.Create(System.Security.Cryptography.ECCurve.NamedCurves.nistP256))
+        {
+            ids["offline-keys:keyId"] = Id(await Json(await admin.PostAsJsonAsync(U($"/api/v1/sources/{source}/offline-keys"),
+                new { name = $"{Marker} offline key", publicKey = offlineKey.ExportSubjectPublicKeyInfoPem() }), HttpStatusCode.Created));
+        }
+
         await Json(await admin.PutAsJsonAsync(U($"/api/v1/sources/{source}/scope"), new { installationIds = new[] { installation }, nodeIds = Array.Empty<Guid>() }));
         await Json(await admin.PostAsync(U($"/api/v1/sources/{source}/activate"), null));
         var issued = await Json(await admin.PostAsync(U($"/api/v1/sources/{source}/credentials"), null), HttpStatusCode.Created);

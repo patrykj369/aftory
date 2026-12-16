@@ -23,10 +23,10 @@ Dodatkowe załadowane pliki nie przeszkadzają. Brak jednego artefaktu albo inna
 |---|---|---|
 | `verified_observation` | `runtime`, metoda z polityki, wydanie rozpoznane, żaden plik nie zmienił się pod procesem | Tak, jeśli ocena wydania to fixed i obserwacja jest aktualna |
 | `review_required` | Wydanie rozpoznane, ale plik podmieniony na dysku bez restartu (`diskChangedSinceStartup`) albo ten sam MVID z inną zawartością pliku niż w wydaniu | Nie, wymaga przeglądu (lab, wniosek 4) |
-| `unverified` | `runtime` bez pasującego wydania lub z kilkoma pasującymi; każdy raport `offline-runtime` (pochodzenie nieautoryzowane w MVP) | Nie |
+| `unverified` | `runtime` bez pasującego wydania lub z kilkoma pasującymi; raport `offline-runtime` bez zweryfikowanego podpisu zarejestrowanego klucza (podpisany przechodzi zwykłe rozpoznanie, docs/60) | Nie |
 | `not_evidence` | `pipeline`, `download`, `manual`, `change` | Nigdy. `change` posłuży do unieważniania (PSCP-023) |
 
-Powody (`reasons`) są jawne: `all_artifacts_match`, `no_release_matches`, `several_releases_match`, `disk_changed_since_startup`, `digest_differs_from_release`, `digest_unreadable` (tylko informacja: zdecydował MVID), `claimed_release_differs` (tylko informacja), `offline_not_authorised`, `kind_cannot_confirm_runtime`. Nazwy plików stojących za powodami przeglądu są w `flaggedArtifacts`.
+Powody (`reasons`) są jawne: `all_artifacts_match`, `no_release_matches`, `several_releases_match`, `disk_changed_since_startup`, `digest_differs_from_release`, `digest_unreadable` (tylko informacja: zdecydował MVID), `claimed_release_differs` (tylko informacja), `offline_not_authorised`, `offline_signature_verified` (tylko informacja: podpis zarejestrowanego klucza, PSCP-062), `kind_cannot_confirm_runtime`. Nazwy plików stojących za powodami przeglądu są w `flaggedArtifacts`.
 
 ## Decyzje
 
@@ -52,4 +52,4 @@ W sekcji „Odebrane zdarzenia” na stronie źródła każde przyjęte zdarzeni
 
 - Silnik węzła, konflikty, TTL i unieważnianie przez `change`: zrobione w PSCP-023, [docs/28](28_NODE_ENGINE.md).
 - `GET /evidence/{id}` ze śladem dowodowym: PSCP-025.
-- Autoryzowane pochodzenie raportów offline (podpisy, rejestracja kluczy): P1.
+- Autoryzowane pochodzenie raportów offline (podpisy, rejestracja kluczy): zrobione w PSCP-062, [docs/60](60_SIGNED_OFFLINE_REPORTS.md).

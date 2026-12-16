@@ -235,6 +235,36 @@ public sealed class MeasureTests : IDisposable
         }
     }
 
+    [Fact]
+    public async Task With_a_signing_key_the_measurement_is_an_offline_runtime_event_in_a_signed_envelope()
+    {
+        var process = await StartAsync();
+        var (privatePem, publicPem) = OfflineSigning.NewKeyPair();
+        var keyFile = Path.Combine(_app.FullName, "site.key");
+        await File.WriteAllTextAsync(keyFile, privatePem);
+        var keyId = Guid.NewGuid();
+
+        var (exit, envelope, error) = await MeasureAsync(process, null, "--sign-key", keyFile, "--key-id", keyId.ToString());
+        Assert.True(exit == 0, error);
+        var (parsed, issues) = SignedReport.Parse(Encoding.UTF8.GetBytes(envelope!.ToJsonString()), 1 << 20);
+        Assert.Empty(issues);
+        var key = new OfflineReportKey
+        {
+            Id = keyId,
+            Name = "site",
+            Algorithm = OfflineReportKey.EcdsaP256Sha256,
+            PublicKey = OfflineReports.PublicKey(publicPem)!,
+            Fingerprint = new string('0', 64),
+        };
+        Assert.True(OfflineReports.Verify(key, parsed!));
+        var evt = await ValidAsync(JsonNode.Parse(parsed!.Payload)!.AsObject());
+        Assert.Equal(EvidenceKinds.OfflineRuntime, evt.Kind);
+        Assert.StartsWith("offline-a1-", evt.EventId, StringComparison.Ordinal);
+
+        // Both or neither: a key without its id cannot be signed for.
+        Assert.Equal(2, (await MeasureAsync(process, null, "--sign-key", keyFile)).Exit);
+    }
+
     /// <summary>T-SEC-08: the tool reads and writes a file. It cannot send, listen or take commands.</summary>
     [Fact]
     public void The_measurement_tool_has_no_network_code()

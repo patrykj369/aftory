@@ -27,7 +27,7 @@ public enum EvidenceQuality
     VerifiedObservation = 1,
     /// <summary>Release recognised, but a file changed on disk since start-up or its digest differs from the release.</summary>
     ReviewRequired,
-    /// <summary>Runtime data that does not identify a release, or an offline report whose origin is not authorised.</summary>
+    /// <summary>Runtime data that does not identify a release, or an offline report without a verified signature.</summary>
     Unverified,
     /// <summary>Pipeline, download, manual or change: a signal or a hint, never evidence of the running state.</summary>
     NotEvidence,
@@ -44,6 +44,8 @@ public static class RecognitionReasons
     public const string DigestUnreadable = "digest_unreadable";
     public const string ClaimedReleaseDiffers = "claimed_release_differs";
     public const string OfflineNotAuthorised = "offline_not_authorised";
+    /// <summary>An offline report signed by a registered key that verified on upload (PSCP-062); the policy decides whether it counts.</summary>
+    public const string OfflineSignatureVerified = "offline_signature_verified";
     public const string KindCannotConfirmRuntime = "kind_cannot_confirm_runtime";
 }
 
