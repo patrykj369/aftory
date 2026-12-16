@@ -8,6 +8,7 @@ import { ProductLifecyclePanel, type LifecycleClient } from '../components/Relea
 import { useI18n } from '../i18n/I18nProvider';
 import { Link } from '../router';
 import { canEditRegistry } from './Products';
+import { ReleaseDiscoveryPanel, type DiscoveryClient } from './ReleaseDiscovery';
 
 type Api = Pick<typeof productsApi, 'getProduct' | 'listReleases' | 'renameProduct' | 'setArchived' | 'registerRelease'>;
 
@@ -27,11 +28,13 @@ export function ProductDetail({
   productId,
   client = productsApi,
   lifecycle,
+  discovery = productsApi,
 }: {
   tenant: Membership;
   productId: string;
   client?: Api;
   lifecycle?: LifecycleClient;
+  discovery?: DiscoveryClient;
 }) {
   const { t, formatDateTime } = useI18n();
   const editable = canEditRegistry(tenant);
@@ -48,9 +51,7 @@ export function ProductDetail({
           kind: e instanceof ApiError && e.status === 404 ? 'missing' : 'failed',
         });
     };
-    client
-      .getProduct(tenant.tenantId, productId, controller.signal)
-      .then((value) => setProduct({ kind: 'ready', value }), fail(setProduct));
+    client.getProduct(tenant.tenantId, productId, controller.signal).then((value) => setProduct({ kind: 'ready', value }), fail(setProduct));
     client.listReleases(tenant.tenantId, productId, null, controller.signal).then(
       (p) =>
         setReleases({
@@ -192,18 +193,11 @@ export function ProductDetail({
 
       <ProductLifecyclePanel tenant={tenant} productId={p.id} client={lifecycle} key={version} />
 
+      <ReleaseDiscoveryPanel tenant={tenant} productId={p.id} client={discovery} />
       {editable && !p.archived && (
-        <RegisterRelease
-          tenant={tenant}
-          productId={p.id}
-          client={client}
-          known={releases.kind === 'ready' ? releases.value.items : []}
-          onDone={reload}
-        />
+        <RegisterRelease tenant={tenant} productId={p.id} client={client} known={releases.kind === 'ready' ? releases.value.items : []} onDone={reload} />
       )}
-      {editable && (
-        <ManageProduct tenant={tenant} product={p} client={client} onChanged={(next) => setProduct({ kind: 'ready', value: next })} />
-      )}
+      {editable && <ManageProduct tenant={tenant} product={p} client={client} onChanged={(next) => setProduct({ kind: 'ready', value: next })} />}
     </>
   );
 }
@@ -323,17 +317,7 @@ function RegisterRelease({
   );
 }
 
-function ManageProduct({
-  tenant,
-  product,
-  client,
-  onChanged,
-}: {
-  tenant: Membership;
-  product: Product;
-  client: Api;
-  onChanged: (p: Product) => void;
-}) {
+function ManageProduct({ tenant, product, client, onChanged }: { tenant: Membership; product: Product; client: Api; onChanged: (p: Product) => void }) {
   const { t } = useI18n();
   const [name, setName] = useState(product.name);
   const [confirming, setConfirming] = useState(false);

@@ -1265,6 +1265,10 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .HasColumnType("text[]")
                         .HasColumnName("allowed_kinds");
 
+                    b.Property<bool>("ApplyInstalledBase")
+                        .HasColumnType("boolean")
+                        .HasColumnName("apply_installed_base");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -1330,7 +1334,9 @@ namespace Aftory.Infrastructure.Persistence.Migrations
 
                     b.ToTable("sources", "aftory", t =>
                         {
-                            t.HasCheckConstraint("ck_sources_kinds", "allowed_kinds <@ ARRAY['runtime','offline-runtime','pipeline','download','manual','change']::text[]");
+                            t.HasCheckConstraint("ck_sources_apply_installed_base", "NOT apply_installed_base OR 'installed-base' = ANY (allowed_kinds)");
+
+                            t.HasCheckConstraint("ck_sources_kinds", "allowed_kinds <@ ARRAY['runtime','offline-runtime','pipeline','download','manual','change','installed-base']::text[]");
                         });
                 });
 
@@ -2907,6 +2913,10 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(64)")
                         .HasColumnName("nodes_sha256");
 
+                    b.Property<Guid?>("SourceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("source_id");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -2923,6 +2933,9 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.HasIndex("TenantId", "CreatedAt");
+
+                    b.HasIndex("TenantId", "SourceId", "CreatedAt")
+                        .HasFilter("source_id IS NOT NULL");
 
                     b.ToTable("installation_imports", "aftory");
                 });
@@ -5564,6 +5577,12 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .HasForeignKey("TenantId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("Aftory.Domain.Evidence.Source", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "SourceId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("Aftory.Domain.InstalledBase.InstalledBaseEvent", b =>

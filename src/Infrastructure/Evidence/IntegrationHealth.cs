@@ -114,13 +114,25 @@ public sealed class IntegrationHealth(AftoryDbContext db, IClock clock)
                 .GroupBy(o => o.SourceId).Select(g => g.OrderByDescending(o => o.ReceivedAt).ThenByDescending(o => o.Id).First()).ToListAsync(ct))
             .ToDictionary(o => o.SourceId);
         var anyObservation = await db.Observations.AsNoTracking().Where(o => ids.Contains(o.SourceId)).Select(o => o.SourceId).Distinct().ToListAsync(ct);
+        // A CRM/ITSM source sends installed-base files, not events (PSCP-064): its imports count as what it sent.
+        var imports = await db.InstallationImports.AsNoTracking().Where(i => i.SourceId != null && ids.Contains(i.SourceId.Value))
+            .GroupBy(i => i.SourceId!.Value).Select(g => new { g.Key, At = g.Max(i => i.CreatedAt) }).ToDictionaryAsync(g => g.Key, g => g.At, ct);
+        foreach (var (source, at) in imports)
+        {
+            if (!lastAccepted.TryGetValue(source, out var seen) || seen < at)
+            {
+                lastAccepted[source] = at;
+            }
+        }
+
         var scoped = await db.SourceScope.AsNoTracking().Where(e => ids.Contains(e.SourceId)).Select(e => e.SourceId).Distinct().ToListAsync(ct);
         var credentials = await db.SourceCredentials.AsNoTracking().Where(c => ids.Contains(c.SourceId)).Select(c => c.SourceId).Distinct().ToListAsync(ct);
         var tenant = db.CurrentTenantId;
         var idStrings = ids.Select(i => i.ToString()).ToList();
         // Refusals are audited, not stored as observations (docs/26); the newest per source within the window.
         var denials = (await db.AuditEvents.AsNoTracking()
-                .Where(a => a.TenantId == tenant && (a.Action == "ingest.denied" || a.Action == "pipeline.denied") && a.ObjectType == "source"
+                .Where(a => a.TenantId == tenant && (a.Action == "ingest.denied" || a.Action == "pipeline.denied" || a.Action == "installed_base.denied")
+                    && a.ObjectType == "source"
                     && idStrings.Contains(a.ObjectId!) && a.OccurredAt >= since)
                 .GroupBy(a => a.ObjectId).Select(g => g.OrderByDescending(a => a.OccurredAt).First()).ToListAsync(ct))
             .ToDictionary(a => a.ObjectId!, a => new LastDenial(a.OccurredAt, DenialReason(a.Action, a.Details)));
@@ -130,12 +142,12 @@ public sealed class IntegrationHealth(AftoryDbContext db, IClock clock)
             var accepted = counts.Where(c => c.SourceId == s.Id && c.Validation == EvidenceValidation.Accepted).Sum(c => c.Count);
             var quarantined = counts.Where(c => c.SourceId == s.Id && c.Validation == EvidenceValidation.Quarantined).Sum(c => c.Count);
             var denial = denials.GetValueOrDefault(s.Id.ToString());
-            var hasEvent = anyObservation.Contains(s.Id);
+            var hasEvent = anyObservation.Contains(s.Id) || imports.ContainsKey(s.Id);
             var lastQ = lastQuarantined.GetValueOrDefault(s.Id);
             var onboarding = new List<OnboardingStep>
             {
                 new("kinds", s.AllowedKinds.Count > 0),
-                new("scope", scoped.Contains(s.Id)),
+                new("scope", scoped.Contains(s.Id) || !s.AllowedKinds.Any(EvidenceKinds.IsEvidence)),
                 new("activated", s.Status is SourceStatus.Active or SourceStatus.Suspended),
                 new("credential", credentials.Contains(s.Id)),
                 new("first_contact", s.LastSeenAt is not null),
@@ -194,6 +206,11 @@ public sealed class IntegrationHealth(AftoryDbContext db, IClock clock)
         if (action == "pipeline.denied")
         {
             return "pipeline_not_allowed";
+        }
+
+        if (action == "installed_base.denied")
+        {
+            return "installed_base_not_allowed";
         }
 
         try

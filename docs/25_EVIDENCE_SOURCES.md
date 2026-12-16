@@ -7,8 +7,8 @@ Status: zaimplementowane w PSCP-020 (PR #19). Spełnia FR-040 i T-SEC-02 (token 
 ## Przepływ
 
 1. Administrator rejestruje źródło (kolektor, pipeline, monitoring, inne). Źródło startuje jako **oczekujące**: bez zakresu i bez zaufania.
-2. Administrator wybiera dozwolone rodzaje obserwacji (`runtime`, `offline-runtime`, `pipeline`, `download`, `manual`, `change`) i zakres: całe instalacje albo pojedyncze węzły.
-3. Aktywacja wymaga zakresu i co najmniej jednego rodzaju (inaczej 409).
+2. Administrator wybiera dozwolone rodzaje obserwacji (`runtime`, `offline-runtime`, `pipeline`, `download`, `manual`, `change`) i zakres: całe instalacje albo pojedyncze węzły. Rodzaj `installed-base` (PSCP-064) nie jest obserwacją: pozwala wysyłać pliki bazy instalacji z CRM/ITSM (docs/62); źródło z samym tym rodzajem nie potrzebuje zakresu.
+3. Aktywacja wymaga co najmniej jednego rodzaju i, gdy jest wśród nich rodzaj obserwacji, zakresu (inaczej 409).
 4. Administrator wydaje poświadczenie. Token `aft_src_…` jest pokazany raz; Aftory przechowuje tylko SHA-256 i 12-znakowy prefiks.
 5. Integracja wysyła `Authorization: Bearer aft_src_…`. Może sprawdzić swoje uprawnienia przez `GET /api/v1/integration/source`.
 6. Gdy źródło nazywa węzeł inaczej niż rejestr (np. identyfikatorem hosta), administrator mapuje tę nazwę na węzeł z zakresu.

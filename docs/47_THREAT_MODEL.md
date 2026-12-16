@@ -21,7 +21,7 @@ Status: przegląd wykonany w PSCP-050 na kodzie z `main` po PSCP-044, do akcepta
 
 1. **Przeglądarka → API.** Cookie `__Host-aftory` (BFF), CSRF dla każdej metody zmieniającej stan, rola sprawdzana na serwerze przy każdej ścieżce. UI tylko ukrywa przyciski, nie decyduje (docs/17).
 1a. **Skrypt z osobistym tokenem API → API** (PSCP-087). `Authorization: Bearer aft_pat_…`, przechowywany jako hash, zawsze z datą wygaśnięcia (do 365 dni). Tylko odczyt: tylko ścieżki GET organizacji (kolumna „Token API” w §7), nigdy zarządzanie tokenami ani ścieżki sesji. Działa z bieżącymi rolami właściciela w jednej organizacji; odwołanie członkostwa odwołuje jego tokeny na stałe. Każde użycie i każda odmowa w audycie (docs/56).
-2. **Źródło (CI/CD, Collector SDK, emitter) → API.** Token Bearer per źródło, przechowywany jako hash, z zakresem instalacji lub węzłów i listą dozwolonych rodzajów zdarzeń. `tenant_id`, `source_id`, `verified` i czasy z treści nie są brane na wiarę (docs/25, docs/26).
+2. **Źródło (CI/CD, Collector SDK, emitter) → API.** Token Bearer per źródło, przechowywany jako hash, z zakresem instalacji lub węzłów i listą dozwolonych rodzajów zdarzeń. `tenant_id`, `source_id`, `verified` i czasy z treści nie są brane na wiarę (docs/25, docs/26). Źródło z rodzajem `installed-base` (PSCP-064) wysyła pliki bazy instalacji; trafiają one do podglądu, który zatwierdza osoba, chyba że Administrator włączył automatyczne zatwierdzanie podglądów bez błędów (docs/62).
 3. **API i worker → Dependency-Track, Jira i webhooki.** Jedyne połączenia wychodzące. Dependency-Track: adres z listy dozwolonych, bez przekierowań, klucz zaszyfrowany i nigdy nie zwracany (docs/37). Jira (PSCP-063): adres z listy operatora `Jira:AllowedBaseUrls` (domyślnie pusta), bez przekierowań, token zaszyfrowany i nigdy nie zwracany; do Jira trafia tylko to, o co poprosi osoba (utworzenie zgłoszenia: identyfikator podatności, tytuł zadania, produkt, identyfikator instalacji, bez nazwy klienta), a odpowiedź Jira jest tylko wyświetlana i nie zmienia stanu (docs/61). Webhooki (PSCP-086): tylko z workera, host i port z listy operatora (`AFTORY_WEBHOOK_HOSTS`, domyślnie pusta), https, bez przekierowań, adres i klucz podpisu zaszyfrowane, treść bez nazw i identyfikatorów podatności (docs/55).
 4. **Aplikacja → PostgreSQL i storage dokumentów.** Filtr tenanta w aplikacji (fail closed), klucze z `tenant_id`, wyzwalacze odrzucające zmianę historii, pliki adresowane SHA-256 w katalogu organizacji (docs/18). Od PSCP-059 druga bariera w bazie: RLS na każdej tabeli z `tenant_id`, API i worker na rolach `aftory_api` / `aftory_worker`, które nie omijają polityk, klucze data protection zaszyfrowane sekretem spoza bazy (docs/17 §2a).
 2a. **Członek wgrywający podpisany raport offline → API** (PSCP-062). Sesja Administratora, Security Managera lub Operatora; o tym, w imieniu którego źródła raport mówi, decyduje klucz publiczny zarejestrowany przez Administratora, a nie wgrywający. Podpis ECDSA P-256 jest sprawdzany przed parsowaniem zdarzenia; klucz prywatny nigdy nie trafia do Aftory (docs/60).
@@ -187,6 +187,7 @@ Generowana z `EndpointDataSource` działającej aplikacji. „all roles” = ka�
 | POST | `/api/v1/installations/{installationId:guid}/reinstate` | administrator, security-manager, operator | — |
 | GET | `/api/v1/installations/{installationId:guid}/topology-observations` | all roles | odczyt |
 | POST | `/api/v1/installations/{installationId:guid}/topology-observations` | administrator, security-manager, operator | — |
+| POST | `/api/v1/integration/installed-base` | poświadczenie źródła (Bearer) | — |
 | POST | `/api/v1/integration/products/{productExternalId}/releases` | poświadczenie źródła (Bearer) | — |
 | POST | `/api/v1/integration/products/{productExternalId}/releases/{releaseExternalId}/sbom-imports` | poświadczenie źródła (Bearer) | — |
 | GET | `/api/v1/integration/source` | poświadczenie źródła (Bearer) | — |
@@ -231,6 +232,7 @@ Generowana z `EndpointDataSource` działającej aplikacji. „all roles” = ka�
 | GET | `/api/v1/products/{productId:guid}/lifecycle-policy` | all roles | odczyt |
 | PUT | `/api/v1/products/{productId:guid}/lifecycle-policy` | administrator, security-manager | — |
 | POST | `/api/v1/products/{productId:guid}/reactivate` | administrator, security-manager, operator | — |
+| GET | `/api/v1/products/{productId:guid}/release-discovery` | all roles | odczyt |
 | GET | `/api/v1/products/{productId:guid}/releases` | all roles | odczyt |
 | POST | `/api/v1/products/{productId:guid}/releases` | administrator, security-manager, operator | — |
 | GET | `/api/v1/releases/{releaseId:guid}` | all roles | odczyt |
