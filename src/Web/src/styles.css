@@ -1431,6 +1431,16 @@ tr[aria-selected='true'] {
   margin: 0;
   color: var(--muted);
 }
+/* Jira issue of a task (PSCP-063): shown as Jira reports it, never as Aftory's state. */
+.campaign-task__jira {
+  display: grid;
+  gap: 4px;
+  padding-left: 10px;
+  border-left: 2px solid var(--border);
+}
+.campaign-task__jira p {
+  margin: 0;
+}
 
 /* Gap Planner (PSCP-031): coverage, catalogue and constraints as lists of cards. */
 .planner-campaign {

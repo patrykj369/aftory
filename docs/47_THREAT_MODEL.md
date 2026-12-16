@@ -14,7 +14,7 @@ Status: przegląd wykonany w PSCP-050 na kodzie z `main` po PSCP-044, do akcepta
 |---|---|
 | Dane o podatnościach, SBOM, ustalenia i ekspozycja klientów | Ujawnienie mówi atakującemu, który klient ma niezałatany komponent. |
 | Dowody runtime i historia (obserwacje, oceny, audyt, raporty) | Podmiana historii daje fałszywe „naprawione” albo zaciera, kto o czym wiedział. |
-| Poświadczenia źródeł, osobiste tokeny API, klucz Dependency-Track, zaproszenia, sesje | Pozwalają podszyć się pod integrację albo użytkownika. |
+| Poświadczenia źródeł, osobiste tokeny API, klucz Dependency-Track, token Jira, zaproszenia, sesje | Pozwalają podszyć się pod integrację albo użytkownika. |
 | Granica organizacji (tenant) | Jedna instancja obsługuje wiele organizacji. Wyciek między nimi to najpoważniejsza klasa błędu. |
 
 ## 2. Granice zaufania
@@ -22,7 +22,7 @@ Status: przegląd wykonany w PSCP-050 na kodzie z `main` po PSCP-044, do akcepta
 1. **Przeglądarka → API.** Cookie `__Host-aftory` (BFF), CSRF dla każdej metody zmieniającej stan, rola sprawdzana na serwerze przy każdej ścieżce. UI tylko ukrywa przyciski, nie decyduje (docs/17).
 1a. **Skrypt z osobistym tokenem API → API** (PSCP-087). `Authorization: Bearer aft_pat_…`, przechowywany jako hash, zawsze z datą wygaśnięcia (do 365 dni). Tylko odczyt: tylko ścieżki GET organizacji (kolumna „Token API” w §7), nigdy zarządzanie tokenami ani ścieżki sesji. Działa z bieżącymi rolami właściciela w jednej organizacji; odwołanie członkostwa odwołuje jego tokeny na stałe. Każde użycie i każda odmowa w audycie (docs/56).
 2. **Źródło (CI/CD, Collector SDK, emitter) → API.** Token Bearer per źródło, przechowywany jako hash, z zakresem instalacji lub węzłów i listą dozwolonych rodzajów zdarzeń. `tenant_id`, `source_id`, `verified` i czasy z treści nie są brane na wiarę (docs/25, docs/26).
-3. **API i worker → Dependency-Track i webhooki.** Jedyne połączenia wychodzące. Dependency-Track: adres z listy dozwolonych, bez przekierowań, klucz zaszyfrowany i nigdy nie zwracany (docs/37). Webhooki (PSCP-086): tylko z workera, host i port z listy operatora (`AFTORY_WEBHOOK_HOSTS`, domyślnie pusta), https, bez przekierowań, adres i klucz podpisu zaszyfrowane, treść bez nazw i identyfikatorów podatności (docs/55).
+3. **API i worker → Dependency-Track, Jira i webhooki.** Jedyne połączenia wychodzące. Dependency-Track: adres z listy dozwolonych, bez przekierowań, klucz zaszyfrowany i nigdy nie zwracany (docs/37). Jira (PSCP-063): adres z listy operatora `Jira:AllowedBaseUrls` (domyślnie pusta), bez przekierowań, token zaszyfrowany i nigdy nie zwracany; do Jira trafia tylko to, o co poprosi osoba (utworzenie zgłoszenia: identyfikator podatności, tytuł zadania, produkt, identyfikator instalacji, bez nazwy klienta), a odpowiedź Jira jest tylko wyświetlana i nie zmienia stanu (docs/61). Webhooki (PSCP-086): tylko z workera, host i port z listy operatora (`AFTORY_WEBHOOK_HOSTS`, domyślnie pusta), https, bez przekierowań, adres i klucz podpisu zaszyfrowane, treść bez nazw i identyfikatorów podatności (docs/55).
 4. **Aplikacja → PostgreSQL i storage dokumentów.** Filtr tenanta w aplikacji (fail closed), klucze z `tenant_id`, wyzwalacze odrzucające zmianę historii, pliki adresowane SHA-256 w katalogu organizacji (docs/18). Od PSCP-059 druga bariera w bazie: RLS na każdej tabeli z `tenant_id`, API i worker na rolach `aftory_api` / `aftory_worker`, które nie omijają polityk, klucze data protection zaszyfrowane sekretem spoza bazy (docs/17 §2a).
 2a. **Członek wgrywający podpisany raport offline → API** (PSCP-062). Sesja Administratora, Security Managera lub Operatora; o tym, w imieniu którego źródła raport mówi, decyduje klucz publiczny zarejestrowany przez Administratora, a nie wgrywający. Podpis ECDSA P-256 jest sprawdzany przed parsowaniem zdarzenia; klucz prywatny nigdy nie trafia do Aftory (docs/60).
 5. **Infrastruktura klienta.** Aftory nie ma do niej wejścia. Pomiar uruchamia operator klienta (docs/39), SDK tylko wysyła (docs/41).
@@ -35,11 +35,11 @@ Status: przegląd wykonany w PSCP-050 na kodzie z `main` po PSCP-044, do akcepta
 | **S/E:** osobisty token API użyty do zapisu, w innej organizacji, po odwołaniu lub wygaśnięciu | Osobny schemat uwierzytelnienia tylko dla `aft_pat_`, strażnik przed endpointem (tylko GET organizacji), organizacja z tokenu, role z członkostwa przy każdym żądaniu, odwołanie razem z członkostwem, audyt każdego użycia | `ApiTokenTests`, `RouteSecurityTests` (token na każdej ścieżce: zapis i sesja = 403, źródła = 401), `ApiTokenRulesTests` |
 | **S:** podszycie pod źródło, token cofnięty lub spoza zakresu | Token per źródło (hash), zakres, aktywacja, cofnięcie, audyt odmów | `SourceTests`, `IngestTests`, `RouteSecurityTests` (token źródła na ścieżkach ludzi = 401 i odwrotnie) |
 | **S/T:** podrobiony, zmieniony lub powtórzony raport offline; przejęty klucz | Podpis nad id klucza i bajtami zdarzenia, klucze per źródło, odmowa przed parsowaniem, idempotencja `eventId`, unieważnienie odbiera dowód wstecz, polityka domyślnie nie liczy raportów offline | `OfflineReportTests`, `OfflineSigningTests`, test kontraktowy koperty |
-| **T:** podmiana dowodów, ocen, audytu | Append-only w aplikacji i wyzwalacze w bazie na 37 tabelach, także na bezpośredni SQL | `AuditTests`, `AppendOnlyInventoryTests` (§8, TRUNCATE na każdej tabeli) |
+| **T:** podmiana dowodów, ocen, audytu | Append-only w aplikacji i wyzwalacze w bazie na 47 tabelach (§8), także na bezpośredni SQL | `AuditTests`, `AppendOnlyInventoryTests` (§8, TRUNCATE na każdej tabeli) |
 | **R:** zaprzeczenie działaniu | Audyt z aktorem, organizacją, obiektem i correlation ID, w tym odmowy CSRF i ingestu | `AuditTests`, `IngestTests` |
 | **I:** odczyt danych innej organizacji (IDOR/BOLA) | Tenant z członkostwa, filtr zapytań, 404 jak dla nieistniejącego | `TenantIsolationTests`, `CrossTenantSweepTests` (każda ścieżka z identyfikatorem) |
-| **I:** sekrety w logach, w bazie, w eksporcie | Tokeny jako hash, klucz DT szyfrowany, brak logowania treści żądań, każde pobranie oryginału w audycie | `CrossTenantSweepTests.Secrets_…`, `DependencyTrackTests`, testy eksportów w modułach |
-| **I:** SSRF z konektora albo webhooka | Lista dozwolonych adresów (DT) i hostów z portem (webhooki) ustalana przez operatora, brak przekierowań, host sprawdzany także przy każdej wysyłce | `DependencyTrackTests` (T-SEC-06), `WebhookTests`, `WebhookRulesTests` |
+| **I:** sekrety w logach, w bazie, w eksporcie | Tokeny jako hash, klucz DT i token Jira szyfrowane, brak logowania treści żądań, każde pobranie oryginału w audycie | `CrossTenantSweepTests.Secrets_…`, `DependencyTrackTests`, testy eksportów w modułach |
+| **I:** SSRF z konektora albo webhooka | Lista dozwolonych adresów (DT, Jira) i hostów z portem (webhooki) ustalana przez operatora, brak przekierowań, host sprawdzany także przy każdej wysyłce | `DependencyTrackTests` (T-SEC-06), `WebhookTests`, `WebhookRulesTests` |
 | **D:** złośliwe lub ogromne wejście | Limity rozmiaru per ścieżka importu, głębokość JSON, walidacja schematów, rate limit ingestu, joby asynchroniczne | `MaliciousInputTests` (każda ścieżka zapisu), testy importów |
 | **E:** podniesienie uprawnień przez rolę | Filtr ról na każdej ścieżce, macierz generowana z kodu | `RouteSecurityTests` (każda rola spoza zestawu ścieżki = 403) |
 | **E:** wykonanie polecenia u klienta | Brak takiej zdolności: żadnego `Process.Start`, listenera, ładowania kodu w `src` | `ProductCapabilityTests`, `CollectorTests`, `MeasureTests`, docs/40 (T-SEC-08) |
@@ -51,9 +51,9 @@ Status: przegląd wykonany w PSCP-050 na kodzie z `main` po PSCP-044, do akcepta
 | T-SEC-01 | Wszystkie ścieżki: organizacja B ma rekord każdego rodzaju, administrator A wywołuje każdą ścieżkę z parametrem identyfikatorami B. Żadna nie odpowiada 2xx, żadna nie zwraca identyfikatora ani nazwy B, liczba wierszy B w każdej tabeli z `tenant_id` się nie zmienia | `tests/IntegrationTests/CrossTenantSweepTests.cs`, `TenantIsolationTests.cs`, `IdempotencyAndStorageTests.cs` |
 | T-SEC-02 | Token spoza zakresu, cofnięty, nieaktywnego źródła; podmieniona tożsamość węzła; sesja na ścieżkach źródeł; osobisty token API: zapis, inna organizacja, odwołany, wygasły, na każdej ścieżce | `SourceTests.cs`, `IngestTests.cs`, `RouteSecurityTests.cs`, `ApiTokenTests.cs` |
 | T-SEC-03 | Inwentarz wyzwalaczy z bazy = §8; TRUNCATE odrzucony na każdej chronionej tabeli; UPDATE/DELETE odrzucone dla audytu i dowodów | `AppendOnlyInventoryTests.cs`, `AuditTests.cs`, testy modułów |
-| T-SEC-04 | Przejście przez cały produkt z zapisem logów na poziomie Trace: klucz DT, token źródła, token zaproszenia, token CSRF, osobisty token API, klucz podpisu i ścieżka adresu webhooka nie występują w żadnym wpisie (z wyjątkami i scope’ami) ani w żadnym wierszu żadnej tabeli. Kontrola pozytywna: znacznik zapisany jawnie jest znajdowany | `CrossTenantSweepTests.cs`, `LogCapture.cs` |
+| T-SEC-04 | Przejście przez cały produkt z zapisem logów na poziomie Trace: klucz DT, token Jira, token źródła, token zaproszenia, token CSRF, osobisty token API, klucz podpisu i ścieżka adresu webhooka nie występują w żadnym wpisie (z wyjątkami i scope’ami) ani w żadnym wierszu żadnej tabeli. Kontrola pozytywna: znacznik zapisany jawnie jest znajdowany | `CrossTenantSweepTests.cs`, `LogCapture.cs` |
 | T-SEC-05 | Każda ścieżka zapisu: zepsuty JSON, zagnieżdżenie 5000, złe typy, formularz zamiast JSON, bajty NUL. Żadna odpowiedź 5xx. HTML w nazwach wraca jako tekst JSON z `nosniff`. CSV z formułami i HTML raportów: testy modułów | `MaliciousInputTests.cs`, `CampaignTests.cs`, `FleetTests.cs`, `InstallationImportTests.cs` |
-| T-SEC-06 | Adres spoza listy i przekierowanie w konektorze; host, port, schemat i dane logowania spoza zasad w webhooku | `DependencyTrackTests.cs`, `WebhookTests.cs`, `tests/UnitTests/WebhookRulesTests.cs` |
+| T-SEC-06 | Adres spoza listy i przekierowanie w konektorze; host, port, schemat i dane logowania spoza zasad w webhooku | `DependencyTrackTests.cs`, `JiraTests.cs`, `WebhookTests.cs`, `tests/UnitTests/WebhookRulesTests.cs` |
 | T-SEC-07 | Atrybuty cookie, brak lub cudzy token CSRF, nieaktywne członkostwo, anonim na każdej ścieżce = 401 | `SessionSecurityTests.cs`, `RouteSecurityTests.cs` |
 | T-SEC-08 | Statyczny skan `src`, referencje SDK i narzędzia pomiaru, lista ścieżek źródła | `tests/UnitTests/ProductCapabilityTests.cs`, `CollectorTests.cs`, `MeasureTests.cs`, `IntegrationStatusTests.cs` |
 
@@ -102,6 +102,8 @@ Generowana z `EndpointDataSource` działającej aplikacji. „all roles” = ka�
 | GET | `/api/v1/campaign-reports/{reportId:guid}` | all roles | odczyt |
 | GET | `/api/v1/campaign-reports/{reportId:guid}/export` | all roles | odczyt |
 | PATCH | `/api/v1/campaign-tasks/{taskId:guid}` | administrator, security-manager, operator | — |
+| POST | `/api/v1/campaign-tasks/{taskId:guid}/jira-issue` | administrator, security-manager, operator | — |
+| POST | `/api/v1/campaign-tasks/{taskId:guid}/jira-link` | administrator, security-manager, operator | — |
 | GET | `/api/v1/campaigns` | all roles | odczyt |
 | POST | `/api/v1/campaigns` | administrator, security-manager, operator | — |
 | GET | `/api/v1/campaigns/{campaignId:guid}` | all roles | odczyt |
@@ -111,6 +113,7 @@ Generowana z `EndpointDataSource` działającej aplikacji. „all roles” = ka�
 | POST | `/api/v1/campaigns/{campaignId:guid}/communications` | administrator, security-manager, operator | — |
 | GET | `/api/v1/campaigns/{campaignId:guid}/coverage` | all roles | odczyt |
 | POST | `/api/v1/campaigns/{campaignId:guid}/exceptions` | administrator, security-manager | — |
+| GET | `/api/v1/campaigns/{campaignId:guid}/jira-links` | all roles | odczyt |
 | GET | `/api/v1/campaigns/{campaignId:guid}/plans` | all roles | odczyt |
 | POST | `/api/v1/campaigns/{campaignId:guid}/plans` | administrator, security-manager, operator | — |
 | POST | `/api/v1/campaigns/{campaignId:guid}/reopen` | administrator, security-manager, operator | — |
@@ -193,8 +196,14 @@ Generowana z `EndpointDataSource` działającej aplikacji. „all roles” = ka�
 | GET | `/api/v1/integrations/dependency-track/mappings` | administrator, security-manager, operator | odczyt |
 | POST | `/api/v1/integrations/dependency-track/mappings` | administrator, security-manager, operator | — |
 | GET | `/api/v1/integrations/dependency-track/projects` | administrator, security-manager, operator | odczyt |
+| GET | `/api/v1/integrations/jira` | administrator, security-manager, operator | odczyt |
+| PATCH | `/api/v1/integrations/jira` | administrator | — |
+| PUT | `/api/v1/integrations/jira` | administrator | — |
+| POST | `/api/v1/integrations/jira/sync` | administrator, security-manager, operator | — |
 | GET | `/api/v1/integrations/status` | administrator, security-manager | odczyt |
 | POST | `/api/v1/invitations/accept` | sesja, bez tenanta | — |
+| GET | `/api/v1/jira-links/{linkId:guid}/history` | all roles | odczyt |
+| POST | `/api/v1/jira-links/{linkId:guid}/unlink` | administrator, security-manager, operator | — |
 | GET | `/api/v1/jobs/{jobId:guid}` | all roles | odczyt |
 | POST | `/api/v1/jobs/{jobId:guid}/retry` | administrator, security-manager, operator | — |
 | GET | `/api/v1/me` | sesja, bez tenanta | — |
@@ -330,6 +339,10 @@ Generowany z `pg_trigger` po migracjach. `reject_*` odrzuca operację w całośc
 | `installed_base_events` | `reject_registry_change` | statement | TRUNCATE |
 | `instance_versions` | `reject_registry_change` | row | UPDATE, DELETE |
 | `instance_versions` | `reject_registry_change` | statement | TRUNCATE |
+| `jira_issue_observations` | `reject_registry_change` | row | UPDATE, DELETE |
+| `jira_issue_observations` | `reject_registry_change` | statement | TRUNCATE |
+| `jira_links` | `reject_registry_change` | row | DELETE |
+| `jira_links` | `reject_registry_change` | statement | TRUNCATE |
 | `node_evaluations` | `reject_change_except_compaction` | row | UPDATE, DELETE |
 | `node_evaluations` | `reject_registry_change` | statement | TRUNCATE |
 | `nodes` | `guard_identity_columns` | row | UPDATE, DELETE |
@@ -371,5 +384,5 @@ Generowany z `pg_trigger` po migracjach. `reject_*` odrzuca operację w całośc
 | `vulnerabilities` | `reject_registry_change` | row | UPDATE, DELETE |
 | `vulnerabilities` | `reject_registry_change` | statement | TRUNCATE |
 
-45 tabel, 86 wyzwalaczy.
+47 tabel, 90 wyzwalaczy.
 <!-- append-only:end -->

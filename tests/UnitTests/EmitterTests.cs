@@ -66,6 +66,19 @@ public class EmitterTests
     }
 
     [Theory]
+    [InlineData("Succeeded", "succeeded")]
+    [InlineData("SucceededWithIssues", "succeeded")]
+    [InlineData("Canceled", "canceled")]
+    [InlineData("success", "succeeded")]
+    [InlineData("failure", "failed")]
+    [InlineData("cancelled", "canceled")]
+    public void The_job_status_of_Azure_DevOps_and_GitHub_Actions_maps_to_the_contract(string status, string result) =>
+        Assert.Equal(result, Cli.Result(status));
+
+    [Fact]
+    public void A_skipped_job_is_not_a_deployment_result() => Assert.Throws<ArgumentException>(() => Cli.Result("skipped"));
+
+    [Theory]
     [InlineData("out/app.spdx.json", "application/spdx+json")]
     [InlineData("out/app.spdx", "text/spdx")]
     [InlineData("out/bom.xml", "application/vnd.cyclonedx+xml")]

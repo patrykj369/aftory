@@ -25,6 +25,7 @@ public class CrossTenantInventoryTests
         ["Infrastructure/Identity/IdentityService.cs"] = 3,          // own memberships, new organisation, invitation token
         ["Infrastructure/Identity/IdpRoleMappingService.cs"] = 1,    // sign-in: the user's own memberships against mappings of their issuer
         ["Infrastructure/Integrations/DependencyTrackService.cs"] = 1, // scheduler: which mappings are due a sync
+        ["Infrastructure/Integrations/JiraService.cs"] = 1,        // scheduler: which Jira connections are due a status read
         ["Infrastructure/Notifications/WebhookSweep.cs"] = 1,      // sweep: which tenants have webhooks; old signals and deliveries
         ["Infrastructure/Platform/Jobs.cs"] = 2,                     // claiming a job, dead-lettering abandoned ones
         ["Infrastructure/Platform/Operations.cs"] = 1,               // instance-wide queue and ingest counts

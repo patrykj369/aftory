@@ -27,6 +27,8 @@ internal sealed partial class PlatformWorker(
     FleetReportScheduler reports,
     DependencyTrackScheduler dependencyTrack,
     DependencyTrackOptions dependencyTrackOptions,
+    JiraScheduler jira,
+    JiraOptions jiraOptions,
     WebhookSweep webhooks,
     WebhookOptions webhookOptions,
     IConfiguration configuration,
@@ -47,6 +49,8 @@ internal sealed partial class PlatformWorker(
         var nextRetention = DateTimeOffset.UtcNow + TimeSpan.FromMinutes(10);
         var syncEvery = TimeSpan.FromMinutes(dependencyTrackOptions.SchedulerMinutes);
         var nextSync = DateTimeOffset.UtcNow;
+        var jiraEvery = TimeSpan.FromMinutes(jiraOptions.SchedulerMinutes);
+        var nextJira = DateTimeOffset.UtcNow + TimeSpan.FromMinutes(1);
         var webhooksEvery = TimeSpan.FromMinutes(webhookOptions.SweepMinutes);
         var nextWebhooks = DateTimeOffset.UtcNow + TimeSpan.FromMinutes(1);
         LogStarted(logger, jobs.WorkerId);
@@ -100,6 +104,12 @@ internal sealed partial class PlatformWorker(
                     nextSync = DateTimeOffset.UtcNow + syncEvery;
                     await WorkerLocks.RunAloneAsync(scopes, WorkerLocks.Periodic.DependencyTrackSchedule, () => dependencyTrack.EnqueueDueAsync(stoppingToken),
                         stoppingToken);
+                }
+
+                if (DateTimeOffset.UtcNow >= nextJira)
+                {
+                    nextJira = DateTimeOffset.UtcNow + jiraEvery;
+                    await WorkerLocks.RunAloneAsync(scopes, WorkerLocks.Periodic.JiraSchedule, () => jira.EnqueueDueAsync(stoppingToken), stoppingToken);
                 }
 
                 if (DateTimeOffset.UtcNow >= nextWebhooks)

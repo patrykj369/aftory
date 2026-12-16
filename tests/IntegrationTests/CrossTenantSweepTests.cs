@@ -214,6 +214,12 @@ public class CrossTenantSweepTests(PostgresApiFactory factory) : IClassFixture<P
             new { vulnerabilityId = Ghsa, productId = product, awareAt = In(-TimeSpan.FromHours(1)), awarenessSource = "researcher", awarenessNote = $"{Marker} report" }),
             HttpStatusCode.Created));
 
+        var (jiraToken, _) = FakeJira.Instance.NewSite(cloud: false);
+        ids["secret:jira-token"] = jiraToken;
+        await Json(await admin.PutAsJsonAsync(U("/api/v1/integrations/jira"),
+            new { baseUrl = FakeJira.BaseUrl, deployment = "data_center", token = jiraToken, projectKey = "SEC" }));
+        ids["jira-links:linkId"] = Id(await Json(await admin.PostAsync(U($"/api/v1/campaign-tasks/{ids["campaign-tasks:taskId"]}/jira-issue"), null)));
+
         var hookPath = FakeWebhookReceiver.NewPath();
         var hook = await Json(await admin.PostAsJsonAsync(U("/api/v1/webhooks"),
             new { name = $"{Marker} hook", url = $"https://{FakeWebhookReceiver.Host}{hookPath}", topics = new[] { "reports" } }), HttpStatusCode.Created);
@@ -306,7 +312,7 @@ public class CrossTenantSweepTests(PostgresApiFactory factory) : IClassFixture<P
         }
 
         var secrets = ids.Where(p => p.Key.StartsWith("secret:", StringComparison.Ordinal)).ToDictionary(p => p.Key, p => p.Value);
-        Assert.Equal(7, secrets.Count);
+        Assert.Equal(8, secrets.Count);
         Assert.All(secrets.Values, s => Assert.True(s.Length >= 20, "A secret this short would match by chance."));
         var logs = factory.Logs.Entries.ToList();
         Assert.True(logs.Count > 100, $"Only {logs.Count} log entries captured.");

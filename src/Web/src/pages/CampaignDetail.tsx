@@ -1,14 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import * as campaignsApi from '../api/campaigns';
-import {
-  finalTaskStatuses,
-  taskTypes,
-  type CampaignDetail as Detail,
-  type CampaignExceptionRecord,
-  type CampaignTask,
-  type TaskType,
-} from '../api/campaigns';
+import { finalTaskStatuses, taskTypes, type CampaignDetail as Detail, type CampaignExceptionRecord, type CampaignTask, type TaskType } from '../api/campaigns';
 import { ApiError } from '../api/client';
 import type { Membership } from '../api/identity';
 import { decidedStates, undecidedStates, type ExposureRow } from '../api/impact';
@@ -22,6 +15,8 @@ import { Link } from '../router';
 import { ClosurePanel, CommunicationsPanel, ExceptionsPanel, type ClosureClient } from './CampaignClosure';
 import { ReportsPanel, type ReportsClient } from './CampaignReports';
 import { campaignStatusTag } from './Campaigns';
+import * as jiraApi from '../api/jira';
+import { TaskJira, useCampaignJira, type JiraClient } from './Jira';
 import { canEditRegistry } from './Products';
 
 export type CampaignClient = Pick<typeof campaignsApi, 'getCampaign' | 'updateCampaign' | 'changeScope' | 'createTask' | 'updateTask'> &
@@ -41,13 +36,24 @@ type Load = { kind: 'loading' } | { kind: 'missing' } | { kind: 'failed' } | { k
  * One campaign (FR-060/061): the live state of every installation in scope, new installations waiting for a
  * decision, excluded ones with their reasons, the target release and the tasks. The page never sets a state.
  */
-export function CampaignDetail({ tenant, campaignId, client = defaultClient }: { tenant: Membership; campaignId: string; client?: CampaignClient }) {
+export function CampaignDetail({
+  tenant,
+  campaignId,
+  client = defaultClient,
+  jira = jiraApi,
+}: {
+  tenant: Membership;
+  campaignId: string;
+  client?: CampaignClient;
+  jira?: JiraClient;
+}) {
   const { t, formatDateTime, formatDate } = useI18n();
   const [load, setLoad] = useState<Load>({ kind: 'loading' });
   const [version, setVersion] = useState(0);
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const canEdit = canEditRegistry(tenant);
+  const jiraLinks = useCampaignJira(tenant, campaignId, jira);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -254,9 +260,7 @@ export function CampaignDetail({ tenant, campaignId, client = defaultClient }: {
                       {x.installationExternalId}
                     </Link>
                     <span className="observation__sub">{x.reason}</span>
-                    <span className="hint observation__sub">
-                      {t('campaign.excludedOn').replace('{time}', formatDateTime(new Date(x.excludedAt)))}
-                    </span>
+                    <span className="hint observation__sub">{t('campaign.excludedOn').replace('{time}', formatDateTime(new Date(x.excludedAt)))}</span>
                   </span>
                   {canEdit && (
                     <button type="button" className="button-quiet" disabled={busy} onClick={() => scope('include', [x.installationId])}>
@@ -290,7 +294,17 @@ export function CampaignDetail({ tenant, campaignId, client = defaultClient }: {
                 canEdit={canEdit}
                 busy={busy}
                 onChange={(changes) => run(client.updateTask(tenant.tenantId, task.id, changes))}
-              />
+              >
+                <TaskJira
+                  tenant={tenant}
+                  client={jira}
+                  taskId={task.id}
+                  link={jiraLinks.links.get(task.id)}
+                  canLink={jiraLinks.canLink}
+                  canEdit={canEdit}
+                  onChanged={jiraLinks.reload}
+                />
+              </TaskItem>
             ))}
           </ul>
         )}
@@ -480,12 +494,14 @@ function TaskItem({
   canEdit,
   busy,
   onChange,
+  children,
 }: {
   task: CampaignTask;
   installation: string | null;
   canEdit: boolean;
   busy: boolean;
   onChange: (changes: { status: CampaignTask['status']; result?: string }) => Promise<boolean>;
+  children?: ReactNode;
 }) {
   const { t, formatDateTime } = useI18n();
   const [finishing, setFinishing] = useState(false);
@@ -514,6 +530,7 @@ function TaskItem({
         {task.completedAt && ` · ${formatDateTime(new Date(task.completedAt))}`}
       </span>
       {task.result && <p className="campaign-task__result">{task.result}</p>}
+      {children}
       {canEdit && !final && !finishing && (
         <div className="actions-row">
           {task.status === 'open' && (

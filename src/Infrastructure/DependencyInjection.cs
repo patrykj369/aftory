@@ -131,6 +131,12 @@ public static class DependencyInjection
         services.AddScoped<Integrations.DependencyTrackService>();
         services.AddScoped<IJobHandler, Integrations.DependencyTrackSyncHandler>();
         services.AddSingleton<Integrations.DependencyTrackScheduler>();
+        services.AddSingleton(configuration.GetSection("Jira").Get<Integrations.JiraOptions>() ?? new Integrations.JiraOptions());
+        services.AddSingleton<Integrations.JiraTransport>();
+        services.AddSingleton<Integrations.JiraClient>();
+        services.AddScoped<Integrations.JiraService>();
+        services.AddScoped<IJobHandler, Integrations.JiraSyncHandler>();
+        services.AddSingleton<Integrations.JiraScheduler>();
         services.AddScoped<Campaigns.Overview>();
         services.AddSingleton<Campaigns.CampaignReviewSweep>();
         foreach (var type in new[] { "node.evaluated", "assessment.approved", "assessment.review_required", "installation.scope_changed", "policy.changed",

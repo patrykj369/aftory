@@ -168,6 +168,8 @@ public sealed class PostgresApiFactory : WebApplicationFactory<Program>, IAsyncL
         {
             builder.UseSetting("DependencyTrack:AllowedBaseUrls:1", live);
         }
+        // The only Jira the tests may reach (FakeJira).
+        builder.UseSetting("Jira:AllowedBaseUrls:0", FakeJira.BaseUrl);
         // Webhooks go only to the recording receiver (FakeWebhookReceiver); three attempts keep the failure path short.
         builder.UseSetting("Webhooks:AllowedHosts", $"{FakeWebhookReceiver.Host}, *.slack.receiver.test");
         builder.UseSetting("Webhooks:PublicUrl", "https://aftory.example.test/");
@@ -177,6 +179,7 @@ public sealed class PostgresApiFactory : WebApplicationFactory<Program>, IAsyncL
         {
             services.AddSingleton<IStartupFilter, TestSignInStartupFilter>();
             services.AddSingleton(new DependencyTrackTransport(FakeDependencyTrack.Instance));
+            services.AddSingleton(new JiraTransport(FakeJira.Instance));
             services.AddSingleton(new Aftory.Infrastructure.Notifications.WebhookTransport(FakeWebhookReceiver.Instance));
             services.AddScoped<IJobHandler, TestHandlers.Succeed>();
             services.AddScoped<IJobHandler, TestHandlers.Fail>();

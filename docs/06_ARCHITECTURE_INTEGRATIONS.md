@@ -125,8 +125,8 @@ Przykład syntetyczny, nie dane klienta. ID źródła wynika z uwierzytelnienia;
 | Dependency-Track | Worker → API dostawcy: kontrolowany import ustaleń i identyfikatorów projektów/SBOM | Mapowanie projektu do release ID zatwierdzane; nie wnioskować fixed z braku ustalenia; adres tylko z listy dozwolonych (SSRF). Sprawdzone na 4.14.1, [docs/37](37_DEPENDENCY_TRACK.md) |
 | CSV | Import ręczny klientów, instalacji, węzłów i referencji | Jawne mapowanie, preview, limit, bez automatycznego łączenia po nazwie |
 | Runtime .NET/Windows | Istniejący monitoring lub autoryzowany pomiar uruchamiany na żądanie → API | Nie instalować stałej usługi; pomiar musi powiązać uruchomiony proces i manifest; brak połączenia → nieznany stan. Pomiar referencyjny `aftory-measure` (MVID z pamięci procesu, bez sieci) i wysyłka `aftory-emit event`: [docs/39](39_OPERATOR_MEASUREMENT.md) |
-| Offline | Import raportu do kolejki review | Niezweryfikowany plik nie jest silnym dowodem; podpisy i rejestracja kluczy P1 |
-| CRM/ITSM | CSV i odnośniki zewnętrzne | Synchronizacja Jira i CRM P1, brak automatycznej wysyłki |
+| Offline | Import raportu do kolejki review | Niezweryfikowany plik nie jest silnym dowodem; podpisane raporty i rejestracja kluczy: [docs/60](60_SIGNED_OFFLINE_REPORTS.md) |
+| CRM/ITSM | CSV i odnośniki zewnętrzne; Jira: zgłoszenie tworzone lub wiązane z zadaniem kampanii na prośbę osoby, status tylko odczytywany | Status ticketu nigdy nie zamyka zadania, kampanii ani ustalenia; adres Jira tylko z listy dozwolonych (SSRF). [docs/61](61_JIRA_GITHUB_ACTIONS.md). Inne CRM/ITSM poza zakresem |
 
 Nie pobierać dowolnych URL podanych przez użytkownika bez kontroli SSRF; konektory używają zatwierdzonej konfiguracji, wąskich uprawnień i limitów. Każda integracja posiada dokumentację zakresu, błędów, mapowania, retry i procedury odłączenia. Adaptery konwertują dane zewnętrzne do modelu kanonicznego, a nie rozszerzają reguł domeny na podstawie dostawcy.
 

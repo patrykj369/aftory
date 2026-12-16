@@ -30,6 +30,10 @@ O tym, co działa na węźle, decyduje wyłącznie obserwacja runtime (PSCP-022/
 - **Kody wyjścia:** 0 zapisane albo już znane, 1 odmowa Aftory, 2 błąd użycia, 3 Aftory niedostępne. Krok pipeline'u może więc odróżnić błąd danych od awarii.
 - **Emitter jako narzędzie .NET** (`src/Emitter`, `aftory-emit`), bez zależności poza .NET. Działa na agentach Windows i Linux, czyli tam, gdzie i tak jest SDK do `dotnet publish`.
 
+## GitHub Actions
+
+Ten sam emitter i kontrakt w workflow GitHub Actions klienta: [docs/61 §5](61_JIRA_GITHUB_ACTIONS.md) (PSCP-063). `--result` przyjmuje także `job.status` (`success`, `failure`, `cancelled`). Bez pliku workflow w repozytorium.
+
 ## Szablony Azure DevOps
 
 - `contracts/azure-devops/aftory-build.steps.yml`: manifest, rejestracja i SBOM po publikacji.
