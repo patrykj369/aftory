@@ -51,13 +51,12 @@ Bez stałych cykli wydań: funkcje powstają po kolei, każda jako osobne zadani
 | ID | P | Zadanie | Zależności | AC / wymagania |
 |---|---|---|---|---|
 
-Wszystkie pozycje M6 z 2026-12-10 są w DONE_TASKS.md (ostatnia PSCP-089, 2026-12-15). Dalsze funkcje bierzemy z sekcji P1 niżej, w jej kolejności (PSCP-060, 062 i 063 w DONE, teraz PSCP-064), dopóki właściciel nie ustali inaczej.
+Wszystkie pozycje M6 z 2026-12-10 są w DONE_TASKS.md (ostatnia PSCP-089, 2026-12-15). Sekcja P1 funkcji jest zamknięta (PSCP-064 w DONE, 2026-12-16). 2026-12-17 właściciel wybrał PSCP-070/071 (design system w aplikacji, docs/63).
 
 ## P1 — po pełnym pionowym przepływie i decyzji
 
 | ID | Zadanie | Zależności | AC |
 |---|---|---|---|
-| PSCP-064 | Synchronizacja CRM/ITSM i discovery wydań | 043 | Idempotentne mapowanie, bez zgadywania tożsamości |
 
 ## Design i marketing — osobny strumień (bez blokowania P0)
 

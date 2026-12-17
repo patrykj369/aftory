@@ -112,7 +112,7 @@ describe('Fleet', () => {
 
     const adoption = must(screen.getByRole('heading', { name: 'Release adoption' }).closest('section'));
     expect(within(adoption).getByText('Recommended')).toBeTruthy();
-    expect(within(adoption).getByText('End of support').className).toContain('tag--alert');
+    expect(within(adoption).getByText('End of support').className).toContain('tag--affected');
     expect(within(adoption).getByText('Not known')).toBeTruthy();
     expect(within(adoption).getAllByText('1 nodes · 25%')).toHaveLength(2);
     expect(within(adoption).getByText('2 nodes · 50%')).toBeTruthy();

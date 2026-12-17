@@ -26,7 +26,7 @@ const localInput = (d: Date) => {
 };
 
 const stageTag = (s: CraStage) =>
-  s.state === 'overdue' ? 'tag tag--alert' : s.state === 'due' ? 'tag tag--strong' : s.state === 'done_late' ? 'tag tag--review' : 'tag';
+  s.state === 'overdue' ? 'tag tag--affected' : s.state === 'due' ? 'tag tag--info' : s.state === 'done_late' ? 'tag tag--review' : 'tag';
 
 function StageCell({ stage }: { stage: CraStage }) {
   const { t, formatDateTime } = useI18n();
@@ -136,7 +136,7 @@ export function Cra({ tenant, client = craApi, products = productsApi }: { tenan
                 <li key={c.vulnerabilityId} className="catalog__item">
                   <span className="catalog__head">
                     <span className="mono">{c.vulnerabilityId}</span>
-                    <span className="tag tag--alert">KEV</span>
+                    <span className="tag tag--affected">KEV</span>
                   </span>
                   <span className="observation__sub">
                     {t(c.exploitation.viaAlias ? 'cra.kevViaAlias' : 'cra.kevAdded')

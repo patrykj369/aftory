@@ -267,7 +267,7 @@ function ImportResult({
           <ul className="change-list">
             {value.changes.map((c) => (
               <li key={`${c.file}:${c.row}`}>
-                <span className={c.kind === 'new' ? 'tag tag--new' : 'tag'}>{t(`import.kind.${c.kind}` as MessageKey)}</span>
+                <span className={c.kind === 'new' ? 'tag tag--info' : 'tag'}>{t(`import.kind.${c.kind}` as MessageKey)}</span>
                 <span className="mono">{c.externalId}</span>
                 {c.fields &&
                   Object.entries(c.fields).map(([field, change]) => (

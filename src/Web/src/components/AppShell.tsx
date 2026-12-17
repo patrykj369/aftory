@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Me, Membership } from '../api/identity';
 import { useI18n } from '../i18n/I18nProvider';
 import { locales, type MessageKey } from '../i18n/messages';
@@ -9,54 +9,60 @@ import { Wordmark } from './Brand';
 
 interface Section {
   key: MessageKey;
-  href?: string;
+  href: string;
   /** Deeper pages that belong to the section, such as a product's releases. */
   prefixes?: string[];
   visible?: (tenant: Membership | null) => boolean;
 }
 
-// Section order follows docs/11 "Ekrany i hierarchia". Sections without an implementation stay
-// visible but disabled, so the structure is honest about what exists today. Visibility is only a
-// convenience: the API enforces every role.
-const sections: Section[] = [
-  { key: 'nav.overview', href: '/' },
-  { key: 'nav.products', href: '/products', prefixes: ['/products/', '/releases/'] },
-  { key: 'nav.installations', href: '/installations', prefixes: ['/installations/', '/customers/'] },
-  { key: 'nav.fleet', href: '/fleet', prefixes: ['/fleet/'] },
-  { key: 'nav.vulnerabilities', href: '/vulnerabilities', prefixes: ['/evidence/'] },
-  { key: 'nav.evidence' },
-  { key: 'nav.planner', href: '/planner' },
-  { key: 'nav.campaigns', href: '/campaigns', prefixes: ['/campaigns/'] },
-  { key: 'nav.cra', href: '/cra', prefixes: ['/cra/'] },
-  { key: 'nav.exploitData', href: '/exploit-data' },
+interface Group {
+  /** No label for the first group: the overview stands on its own. */
+  key?: MessageKey;
+  sections: Section[];
+}
+
+const admins = (t: Membership | null) => hasAnyRole(t, 'administrator', 'security-manager');
+
+// Groups follow the work (docs/11 "Ekrany i hierarchia", PSCP-071): what is shipped and where it runs, what to do about
+// vulnerabilities, where the data comes from, and the organisation. Visibility is only a convenience: the API enforces
+// every role.
+const groups: Group[] = [
+  { sections: [{ key: 'nav.overview', href: '/' }] },
   {
-    key: 'nav.integrations',
-    href: '/integrations',
-    prefixes: ['/integrations/'],
-    visible: (t) => hasAnyRole(t, 'administrator', 'security-manager'),
+    key: 'nav.group.estate',
+    sections: [
+      { key: 'nav.products', href: '/products', prefixes: ['/products/', '/releases/'] },
+      { key: 'nav.installations', href: '/installations', prefixes: ['/installations/', '/customers/'] },
+      { key: 'nav.fleet', href: '/fleet', prefixes: ['/fleet/'] },
+    ],
   },
   {
-    key: 'nav.offlineReports',
-    href: '/offline-reports',
-    visible: (t) => hasAnyRole(t, 'administrator', 'security-manager', 'operator'),
+    key: 'nav.group.security',
+    sections: [
+      { key: 'nav.vulnerabilities', href: '/vulnerabilities', prefixes: ['/evidence/'] },
+      { key: 'nav.planner', href: '/planner' },
+      { key: 'nav.campaigns', href: '/campaigns', prefixes: ['/campaigns/'] },
+      { key: 'nav.cra', href: '/cra', prefixes: ['/cra/'] },
+      { key: 'nav.exploitData', href: '/exploit-data' },
+    ],
   },
   {
-    key: 'nav.members',
-    href: '/administration/members',
-    visible: (t) => hasAnyRole(t, 'administrator', 'security-manager'),
+    key: 'nav.group.sources',
+    sections: [
+      { key: 'nav.integrations', href: '/integrations', prefixes: ['/integrations/'], visible: admins },
+      { key: 'nav.offlineReports', href: '/offline-reports', visible: (t) => hasAnyRole(t, 'administrator', 'security-manager', 'operator') },
+    ],
   },
   {
-    key: 'nav.notifications',
-    href: '/administration/notifications',
-    visible: (t) => hasAnyRole(t, 'administrator'),
+    key: 'nav.group.organisation',
+    sections: [
+      { key: 'nav.members', href: '/administration/members', visible: admins },
+      { key: 'nav.notifications', href: '/administration/notifications', visible: (t) => hasAnyRole(t, 'administrator') },
+      { key: 'nav.audit', href: '/administration/audit', visible: admins },
+      { key: 'nav.apiTokens', href: '/api-tokens' },
+      { key: 'nav.about', href: '/about' },
+    ],
   },
-  {
-    key: 'nav.audit',
-    href: '/administration/audit',
-    visible: (t) => hasAnyRole(t, 'administrator', 'security-manager'),
-  },
-  { key: 'nav.apiTokens', href: '/api-tokens' },
-  { key: 'nav.about', href: '/about' },
 ];
 
 export function AppShell({
@@ -76,43 +82,72 @@ export function AppShell({
 }) {
   const { t, locale, setLocale } = useI18n();
   const [signingOut, setSigningOut] = useState(false);
+  // On a phone the navigation and the account controls fold behind one button; any navigation closes it again.
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [openedAt, setOpenedAt] = useState(path);
+  const toggle = useRef<HTMLButtonElement>(null);
+  if (openedAt !== path) {
+    setOpenedAt(path);
+    setMenuOpen(false);
+  }
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      setMenuOpen(false);
+      toggle.current?.focus();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [menuOpen]);
   const userLabel = me.user.displayName ?? me.user.email ?? me.user.id;
 
   return (
-    <div className="shell">
+    <div className={`shell${menuOpen ? ' is-menu-open' : ''}`}>
       <a className="skip-link" href="#main">
         {t('app.skip')}
       </a>
       <aside className="sidebar">
-        <Link className="brand" href="/">
-          <Wordmark />
-        </Link>
-        <nav aria-label={t('nav.label')}>
-          <ul className="nav-list">
-            {sections
-              .filter((s) => !s.visible || s.visible(tenant))
-              .map(({ key, href, prefixes }) => {
-                const current = path === href || (prefixes ?? []).some((p) => path.startsWith(p));
-                return (
-                  <li key={key}>
-                    {href ? (
-                      <Link
-                        className={`nav-item${current ? ' is-current' : ''}`}
-                        href={href}
-                        aria-current={path === href ? 'page' : current ? 'location' : undefined}
-                      >
-                        {t(key)}
-                      </Link>
-                    ) : (
-                      <span className="nav-item is-disabled" aria-disabled="true" title={t('nav.unavailable')}>
-                        {t(key)}
-                        <span className="visually-hidden">, {t('nav.unavailable')}</span>
-                      </span>
-                    )}
-                  </li>
-                );
-              })}
-          </ul>
+        <div className="sidebar__head">
+          <Link className="brand" href="/">
+            <Wordmark />
+          </Link>
+          <button ref={toggle} type="button" className="menu-toggle" aria-expanded={menuOpen} aria-controls="app-menu" onClick={() => setMenuOpen((o) => !o)}>
+            <span className="menu-toggle__icon" aria-hidden="true" />
+            {t(menuOpen ? 'nav.close' : 'nav.menu')}
+          </button>
+        </div>
+        <nav id="app-menu" className="sidebar__nav" aria-label={t('nav.label')}>
+          {groups.map((g, i) => {
+            const visible = g.sections.filter((s) => !s.visible || s.visible(tenant));
+            if (visible.length === 0) return null;
+            const labelId = g.key ? `nav-group-${i}` : undefined;
+            return (
+              <div key={g.key ?? 'home'} className="nav-group">
+                {g.key && (
+                  <h2 id={labelId} className="nav-group__label">
+                    {t(g.key)}
+                  </h2>
+                )}
+                <ul className="nav-list" aria-labelledby={labelId}>
+                  {visible.map(({ key, href, prefixes }) => {
+                    const current = path === href || (prefixes ?? []).some((p) => path.startsWith(p));
+                    return (
+                      <li key={key}>
+                        <Link
+                          className={`nav-item${current ? ' is-current' : ''}`}
+                          href={href}
+                          aria-current={path === href ? 'page' : current ? 'location' : undefined}
+                        >
+                          {t(key)}
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            );
+          })}
         </nav>
       </aside>
       <div className="workspace">

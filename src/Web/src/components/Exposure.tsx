@@ -10,12 +10,19 @@ import { Link } from '../router';
 
 type Api = Pick<typeof baseApi, 'getInstallationExposure'>;
 
-const strong = new Set<string>(['fixed', 'not_affected']);
-const review = new Set<string>(['affected', 'partial', 'conflict']);
+const tones: Record<string, string> = {
+  fixed: 'verified',
+  not_affected: 'verified',
+  affected: 'affected',
+  partial: 'review',
+  conflict: 'review',
+  stale: 'review',
+  pending: 'review',
+  unknown: 'unknown',
+};
 
-/** Tag classes by state: decided-good states stand out, states that need attention are dashed, the rest stay plain. */
-export const stateTag = (state: InstallationState | NodeVulnerabilityState) =>
-  strong.has(state) ? 'tag tag--strong' : review.has(state) ? 'tag tag--review' : 'tag';
+/** Tag classes by state (docs/11 "Status"): each tone has its own icon and outline, so the state never rests on colour. */
+export const stateTag = (state: InstallationState | NodeVulnerabilityState) => (tones[state] ? `tag tag--${tones[state]}` : 'tag');
 
 /**
  * The state of one vulnerability for this installation and its nodes, and every gap that keeps it from being decided

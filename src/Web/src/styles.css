@@ -17,6 +17,7 @@
   --verified: #80b5ff;
   --affected: #f2f6fc;
   --review: #94a3bb;
+  --review-text: #c5d0e0;
   --unknown: #7d8ca6;
   --info: #5e92f5;
   --ink: #0b1220;
@@ -184,9 +185,77 @@ p {
   color: var(--text);
   box-shadow: inset 2px 0 0 var(--accent);
 }
-.nav-item.is-disabled {
+
+/* Navigation groups (PSCP-071): a quiet sentence-case label, no counters or icons. */
+.sidebar__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.sidebar__nav {
+  display: grid;
+  gap: 20px;
+}
+.nav-group {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+}
+.nav-group__label {
+  margin: 0;
+  padding: 0 10px;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
   color: var(--unknown);
-  cursor: not-allowed;
+}
+.menu-toggle {
+  display: none;
+  align-items: center;
+  gap: 8px;
+  font: inherit;
+  font-weight: 600;
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+}
+.menu-toggle__icon,
+.menu-toggle__icon::before,
+.menu-toggle__icon::after {
+  display: block;
+  width: 14px;
+  height: 2px;
+  border-radius: 1px;
+  background: currentColor;
+}
+.menu-toggle__icon {
+  position: relative;
+}
+.menu-toggle__icon::before,
+.menu-toggle__icon::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  transition: transform 160ms ease;
+}
+.menu-toggle__icon::before {
+  top: -5px;
+}
+.menu-toggle__icon::after {
+  top: 5px;
+}
+.menu-toggle[aria-expanded='true'] .menu-toggle__icon {
+  background: transparent;
+}
+.menu-toggle[aria-expanded='true'] .menu-toggle__icon::before {
+  transform: translateY(5px) rotate(45deg);
+}
+.menu-toggle[aria-expanded='true'] .menu-toggle__icon::after {
+  transform: translateY(-5px) rotate(-45deg);
 }
 
 .workspace {
@@ -297,21 +366,14 @@ p {
   gap: 6px;
   font-weight: 600;
 }
-.status::before {
-  content: '';
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  border: 2px solid currentColor;
+.status {
+  --tag-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.6'%3E%3Ccircle cx='12' cy='12' r='8'/%3E%3C/svg%3E");
 }
 .status-ok {
   color: var(--verified);
 }
-.status-ok::before {
-  background: currentColor;
-}
 .status-review {
-  color: var(--review);
+  color: var(--review-text);
 }
 .status-unknown {
   color: var(--unknown);
@@ -354,21 +416,32 @@ p {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto 1fr;
   }
+  /* Phone: brand and a menu button; the grouped navigation and the account controls open below them. */
   .sidebar {
     border-right: 0;
     border-bottom: 1px solid var(--border);
-    padding: 12px 16px;
-    gap: 12px;
+    padding: 10px 16px;
+    gap: 16px;
     min-width: 0;
   }
-  .nav-list {
-    display: flex;
-    overflow-x: auto;
-    scrollbar-width: thin;
-    gap: 4px;
+  .brand {
+    padding: 0;
   }
-  .nav-item {
-    white-space: nowrap;
+  .menu-toggle {
+    display: inline-flex;
+  }
+  .sidebar__nav {
+    display: none;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 16px 12px;
+    padding-bottom: 8px;
+  }
+  .is-menu-open .sidebar__nav {
+    display: grid;
+  }
+  .nav-group:first-child {
+    grid-column: 1 / -1;
   }
   .topbar,
   .main {
@@ -533,13 +606,89 @@ button:disabled {
 .cell-actions button + button {
   margin-left: 6px;
 }
+/* Tags and states (PSCP-071, docs/11 "Status"). A plain .tag is a neutral label. A state always carries a tone,
+   and every tone has its own line icon and border style, so the word, the icon and the outline say it without colour:
+   verified (check), affected (warning, the loudest), review (half circle, dashed), unknown (question, dotted),
+   info (dot: open, due, new). The tone follows the backend value; the UI never decides it. */
 .tag {
+  --tag-icon: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   margin-left: 8px;
-  padding: 1px 6px;
+  padding: 1px 8px;
   border: 1px solid var(--border);
   border-radius: 999px;
-  font-size: 11px;
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 500;
   color: var(--muted);
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.tag--verified,
+.tag--affected,
+.tag--review,
+.tag--unknown,
+.tag--info {
+  padding-left: 6px;
+}
+.tag--verified::before,
+.tag--affected::before,
+.tag--review::before,
+.tag--unknown::before,
+.tag--info::before,
+.status::before {
+  content: '';
+  flex: none;
+  width: 12px;
+  height: 12px;
+  background: currentColor;
+  -webkit-mask: var(--tag-icon) center / contain no-repeat;
+  mask: var(--tag-icon) center / contain no-repeat;
+}
+.tag--verified,
+.status-ok {
+  --tag-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M8 12.4l2.8 2.8L16.2 9.8'/%3E%3C/svg%3E");
+}
+.tag--affected {
+  --tag-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3.6 2.6 19.8h18.8z'/%3E%3Cpath d='M12 9.8v4.4M12 17.1v.1'/%3E%3C/svg%3E");
+}
+.tag--review,
+.status-review {
+  --tag-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.6'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 3a9 9 0 0 1 0 18z' fill='%23000'/%3E%3C/svg%3E");
+}
+.tag--unknown,
+.status-unknown {
+  --tag-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M9.6 9.6a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.4M12 16.6v.1'/%3E%3C/svg%3E");
+}
+.tag--info {
+  --tag-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='5' fill='%23000'/%3E%3C/svg%3E");
+}
+.tag--verified {
+  color: var(--verified);
+  border-color: color-mix(in srgb, var(--verified) 55%, transparent);
+  background: color-mix(in srgb, var(--verified) 12%, transparent);
+}
+.tag--affected {
+  color: var(--ink);
+  border-color: var(--affected);
+  background: var(--affected);
+  font-weight: 600;
+}
+.tag--review {
+  color: var(--review-text);
+  border-style: dashed;
+  border-color: var(--review);
+}
+.tag--unknown {
+  color: var(--muted);
+  border-style: dotted;
+  border-color: var(--unknown);
+}
+.tag--info {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent-fill) 80%, transparent);
 }
 .form {
   display: grid;
@@ -623,8 +772,16 @@ button:disabled {
 
 @media (max-width: 760px) {
   .topbar {
-    flex-direction: column;
-    align-items: flex-start;
+    flex-wrap: wrap;
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+  .topbar__group + .topbar__group {
+    display: none;
+  }
+  .is-menu-open .topbar__group + .topbar__group {
+    display: flex;
+    width: 100%;
   }
   .gate {
     padding: 16px;
@@ -958,10 +1115,6 @@ button:disabled {
 .change-list .tag {
   margin: 0 8px 0 0;
 }
-.tag--new {
-  border-color: var(--accent-fill);
-  color: var(--accent);
-}
 @media (max-width: 640px) {
   .tiles {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1055,11 +1208,6 @@ button.tile[aria-pressed='true'] {
 }
 .block {
   display: block;
-}
-.tag--review {
-  border-style: dashed;
-  border-color: var(--accent);
-  color: var(--accent);
 }
 .block-tag {
   display: inline-block;
@@ -1271,11 +1419,6 @@ tr[aria-selected='true'] {
   padding-left: 18px;
   font-size: 13px;
   color: var(--muted);
-}
-.tag--strong {
-  border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 18%, transparent);
-  color: var(--text);
 }
 .observation__sub + .tag,
 .tag + .observation__sub {
@@ -1544,6 +1687,21 @@ tr[aria-selected='true'] {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
+/* A count that opens a list reads as a number first; the link shows on hover and focus. */
+.overview-count a {
+  color: var(--text);
+  text-decoration: none;
+  border-bottom: 2px solid color-mix(in srgb, var(--accent) 45%, transparent);
+}
+.overview-count a:hover {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+@media (max-width: 760px) {
+  .overview-facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 /* Dependency-Track: retired mappings stay listed, folded away. */
 .retired-list summary {
   cursor: pointer;
@@ -1616,13 +1774,6 @@ tr[aria-selected='true'] {
   margin-top: 4px;
 }
 
-/* Release lifecycle (PSCP-046): end of support and overdue updates are the strongest cue, unknown the quietest */
-.tag--alert {
-  border-color: var(--affected);
-  background: var(--affected);
-  color: var(--ink);
-  font-weight: 600;
-}
 .verdict {
   display: grid;
   gap: 4px;

@@ -57,6 +57,7 @@ Nie przenosić tutaj prac tylko dlatego, że istnieje PoC.
 | PSCP-060 | SPDX i dodatkowe formaty SBOM | 2026-12-15 | PR #62, merge 6491657 | `scripts/check.sh` 20 kroków (518 jednostkowych, 355 integracyjnych, 157 web); fixtures z prawdziwych narzędzi Syft 1.57.2 i Trivy 0.77.0 (`lab/lab.sh sbom-formats`); SPDX 2.2/2.3 JSON i tag-value, CycloneDX XML walidowane oficjalnymi schematami offline; kontrakt draft.39; docs/59 |
 | PSCP-062 | Podpisane raporty offline, rejestracja/rotacja kluczy | 2026-12-16 | PR #63, merge b8e3e82 | `scripts/check.sh` 20 kroków (531 jednostkowych, 359 integracyjnych, 164 web); ECDSA P-256, rotacja z okresem przejściowym, unieważnienie wstecz, polityka domyślnie wyłączona; fixture z aftory-measure weryfikowany przez Node crypto; kontrakt draft.40; docs/60 |
 | PSCP-063 | Adapter Jira i dokumentacja kontraktu zewnętrznego GitHub Actions | 2026-12-16 | PR #64, merge fca18e1 | `scripts/check.sh` 20 kroków (565 jednostkowych, 363 integracyjnych, 173 web); Jira Cloud/DC REST v2 przeciw FakeJira, status tylko odczyt, idempotencja po etykiecie; GitHub Actions tylko dokumentacja; kontrakt draft.41; docs/61 |
+| PSCP-064 | Synchronizacja CRM/ITSM i discovery wydań | 2026-12-16 | PR #65, merge 44f7a5e | `scripts/check.sh` 20 kroków (569 jednostkowych, 367 integracyjnych, 177 web); neutralny kontrakt CSV przez poświadczenie źródła `installed-base`, idempotentny podgląd, automatyczne zatwierdzanie tylko bez błędów; odkrywanie buildów bez wydania, rejestruje osoba; kontrakt draft.42; docs/62 |
 
 ## Kontekst prac R&D poprzedzających MVP
 

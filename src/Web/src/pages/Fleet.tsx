@@ -415,7 +415,7 @@ function AdoptionPanel({ groups: adoption }: { groups: AdoptionGroup[] }) {
                       {r.release.releaseExternalId}
                     </Link>{' '}
                     <span className="hint">{r.release.versionLabel}</span>
-                    {r.recommended && <span className="tag tag--flush tag--strong">{t('dash.recommended')}</span>}
+                    {r.recommended && <span className="tag tag--flush tag--info">{t('dash.recommended')}</span>}
                     {r.supportState === 'eol' && <span className={supportTag.eol}>{t('support.state.eol')}</span>}
                   </span>
                   <span className="adoption__bar" aria-hidden="true">

@@ -38,10 +38,10 @@ Spacing 4, 8, 12, 16, 20, 24, 32, 48, 64, 96. Promienie 8/12/18/24; przyciski 10
 | Komponent | Reguła |
 |---|---|
 | Button | Primary kobaltowy (`#2968E8`, biały napis), secondary outline, tertiary tekst; destructive z tekstem i potwierdzeniem; focus, disabled, busy |
-| App shell | sidebar 224–248 px, topbar z tenantem, breadcrumb, język; responsywna szuflada lub poziomy scroll na małym ekranie |
+| App shell | sidebar 224–248 px z grupami (Produkty i flota, Bezpieczeństwo, Źródła dowodów, Organizacja), topbar z tenantem, breadcrumb, język; na telefonie menu pod przyciskiem, Escape zamyka (docs/63) |
 | Data table | filtry i wyszukiwanie, sortowanie, paginacja; status tekstowy, timestamp i źródło, jawny licznik wszystkich wyników; poziomy scroll tylko dla tabeli |
 | Detail drawer | jeden wybrany zasób, kontekst podatności, scope i czas; akcje zależne od roli; Escape i przywrócenie fokusu |
-| Status | ikona + słowo, tooltip z przyczyną; odróżnij affected, fixed verified, not affected, unknown, review/conflict, exception |
+| Status | ikona + słowo, tooltip z przyczyną; odróżnij affected, fixed verified, not affected, unknown, review/conflict, exception. Od PSCP-071 pięć tonów `.tag--verified/affected/review/unknown/info`, każdy z własną ikoną 12 px i stylem ramki; mapowanie i uzasadnienie w [docs/63](63_DESIGN_SYSTEM_UI.md) |
 | Metric card | jednostka, mianownik, czas snapshotu; brak mylącego procentu „secure” |
 | Planner | zakres, luki, koszty, ograniczenia dostępu, warianty, niepokryte luki, status solvera, akceptacja; plan nie zamyka problemu |
 | Evidence timeline | observed/received time, źródło, zakres, metoda, identyfikator, utrata ważności i sprzeczności |

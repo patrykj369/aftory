@@ -34,18 +34,18 @@ const defaultClient: LifecycleClient = { ...lifecycleApi, listInstallations: bas
 export const canApprovePolicy = (tenant: Membership) => hasAnyRole(tenant, 'administrator', 'security-manager');
 
 export const supportTag: Record<SupportState, string> = {
-  supported: 'tag tag--flush tag--strong',
-  eol: 'tag tag--flush tag--alert',
-  unknown: 'tag tag--flush',
+  supported: 'tag tag--flush tag--verified',
+  eol: 'tag tag--flush tag--affected',
+  unknown: 'tag tag--flush tag--unknown',
 };
 
 export const updateTag: Record<UpdateState, string> = {
-  current: 'tag tag--flush tag--strong',
-  allowed: 'tag tag--flush tag--strong',
+  current: 'tag tag--flush tag--verified',
+  allowed: 'tag tag--flush tag--verified',
   excepted: 'tag tag--flush tag--review',
   update_due: 'tag tag--flush tag--review',
-  overdue: 'tag tag--flush tag--alert',
-  unknown: 'tag tag--flush',
+  overdue: 'tag tag--flush tag--affected',
+  unknown: 'tag tag--flush tag--unknown',
 };
 
 // Reasons that only repeat the state in other words are left out of the cell.
@@ -247,11 +247,11 @@ export function ProductLifecyclePanel({
               <li key={r.id}>
                 <span className="mono">{t('support.revisionShort').replace('{revision}', String(r.revision))}</span>{' '}
                 {r.inEffect ? (
-                  <span className="tag tag--strong">{t('support.inEffect')}</span>
+                  <span className="tag tag--verified">{t('support.inEffect')}</span>
                 ) : inEffect !== null && r.revision < inEffect.revision ? (
                   <span className="tag">{t('support.superseded')}</span>
                 ) : (
-                  <span className="tag tag--review">{t('support.scheduled')}</span>
+                  <span className="tag tag--info">{t('support.scheduled')}</span>
                 )}
                 <span className="observation__sub">
                   {t('support.revisionFacts')

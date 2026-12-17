@@ -1,9 +1,9 @@
 <!-- SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 -->
 # 62. Synchronizacja bazy instalacji z CRM/ITSM i odkrywanie wydań (PSCP-064)
 
-[← Jira i GitHub Actions](61_JIRA_GITHUB_ACTIONS.md) · [Import bazy instalacji](22_CSV_IMPORT.md) · [Źródła](25_EVIDENCE_SOURCES.md) · [Rozpoznawanie wydań](27_RELEASE_RECOGNITION.md) · [Kontrakty](../contracts/README.md)
+[← Jira i GitHub Actions](61_JIRA_GITHUB_ACTIONS.md) · [Design system w aplikacji →](63_DESIGN_SYSTEM_UI.md) · [Import bazy instalacji](22_CSV_IMPORT.md) · [Źródła](25_EVIDENCE_SOURCES.md) · [Rozpoznawanie wydań](27_RELEASE_RECOGNITION.md) · [Kontrakty](../contracts/README.md)
 
-Status: zaimplementowane w PSCP-064, do akceptacji w PR. Kryterium: idempotentne mapowanie, bez zgadywania tożsamości.
+Status: zaimplementowane w PSCP-064, PR #65 (merge 44f7a5e, 2026-12-16). Kryterium: idempotentne mapowanie, bez zgadywania tożsamości.
 
 Właściciel wybrał wariant neutralny (2026-12-16): bez adaptera konkretnego CRM. System po stronie klienta (CRM, ITSM, CMDB, skrypt) wysyła ten sam kontrakt CSV co ręczny import, a Aftory pokazuje buildy widziane w dowodach, które nie pasują do żadnego zarejestrowanego wydania. Rejestruje je zawsze osoba.
 
