@@ -26,7 +26,7 @@ Afi Peak to:
 - brak kończyn, tekstur i zbędnych ozdobników,
 - czytelność na jasnym i ciemnym tle.
 
-Plik kanoniczny: `assets/afi.svg`.
+Plik kanoniczny: `assets/afi.svg`. Źródłem geometrii i min jest `assets/mascot/afi.json`; pliki SVG, strona i aplikacja są z niego generowane lub je czytają (PSCP-074, [docs/65](65_AFI_SOCIAL.md)).
 
 Kolor Afiego od 2026-11-30 (decyzja właściciela, PSCP-072): jasny kobalt `#80B5FF` na stronie i w renderach; oczy i miny w kolorze tła `#0B1220`. Sylwetka bez zmian.
 

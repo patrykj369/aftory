@@ -2,7 +2,7 @@
 // Site footer, shared by the landing page and the license page.
 import type { Copy, Lang } from '../i18n';
 import { socials } from '../socials';
-import { AFI_BODY } from './AfiFigure';
+import { AFI_BODY, AfiFaces } from './AfiFigure';
 import Wordmark from './Wordmark';
 import { CHANGES_URL, REPO_URL } from '../links';
 import { useInView } from '../hooks/motion';
@@ -41,6 +41,7 @@ export default function Footer({ t, lang, home = '' }: { t: Copy; lang: Lang; ho
         </nav>
         <div className="footer__meta">
           <p>{f.demo}</p>
+          <p className="footer__privacy">{f.privacy}</p>
           <p>{f.license}</p>
         </div>
       </div>
@@ -70,8 +71,9 @@ export default function Footer({ t, lang, home = '' }: { t: Copy; lang: Lang; ho
               </linearGradient>
             </defs>
             <path d={AFI_BODY} fill="url(#fafiFill)" />
-            <g className="fafi__face fafi__face--sleep" fill="none" stroke="#0b1220" strokeWidth="4.5" strokeLinecap="round"><path d="M54 80 Q62 88 70 80 M90 80 Q98 88 106 80" /></g>
-            <g className="fafi__face fafi__face--happy" fill="none" stroke="#0b1220" strokeLinecap="round"><path d="M54 80 Q62 64 70 80 M90 80 Q98 64 106 80" strokeWidth="6" /><path d="M74 90 Q80 98 86 90" strokeWidth="3.5" /></g>
+            <g transform="translate(0 -2)">
+              <AfiFaces prefix="fafi__face" only={['sleep', 'happy']} />
+            </g>
           </svg>
         </span></span>ry</p>
       </div>
