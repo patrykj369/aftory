@@ -186,7 +186,7 @@ export function FleetReports({ tenant, client = defaultClient }: { tenant: Membe
               <li key={s.id} className="catalog__item">
                 <span className="catalog__head">
                   <strong>{s.name}</strong>
-                  <span className={s.active ? 'tag tag--flush tag--strong' : 'tag tag--flush'}>{t(s.active ? 'freports.active' : 'freports.off')}</span>
+                  <span className={s.active ? 'tag tag--flush tag--info' : 'tag tag--flush'}>{t(s.active ? 'freports.active' : 'freports.off')}</span>
                 </span>
                 <span className="observation__sub">
                   {cadenceText(s)} · {scopeText(s.product, s.customer)}

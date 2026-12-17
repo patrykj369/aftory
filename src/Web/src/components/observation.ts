@@ -3,7 +3,7 @@
 import type { EvidenceQuality, Observation } from '../api/sources';
 
 export const qualityClass: Record<EvidenceQuality, string> = {
-  verified_observation: 'tag tag--flush tag--strong',
+  verified_observation: 'tag tag--flush tag--verified',
   review_required: 'tag tag--flush tag--review',
   unverified: 'tag tag--flush',
   not_evidence: 'tag tag--flush',

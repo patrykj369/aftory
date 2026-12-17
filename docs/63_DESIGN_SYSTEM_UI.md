@@ -1,0 +1,58 @@
+<!-- SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 -->
+# 63. Design system w aplikacji: stany, nawigacja, standard enterprise (PSCP-070/071)
+
+[← Synchronizacja CRM i odkrywanie wydań](62_INSTALLED_BASE_SYNC_RELEASE_DISCOVERY.md) · [Design system](11_DESIGN_SYSTEM.md) · [Marka](10_BRAND_IDENTITY.md) · [Afi](13_MASCOT_SYSTEM.md)
+
+Status: do akceptacji właściciela w PR (właściciel wybrał to zadanie 2026-12-17, a tego samego dnia poprosił o porównanie z systemami klasy enterprise i dopasowanie do nich, §4). Zmienia wspólną warstwę (tokeny, stany, powłoka aplikacji, tabele, kontrolki), nie treść ani kolejność sekcji ekranów. Sylwetka Afi, znak i paleta Cobalt Blue bez zmian (ADR-017).
+
+## 1. Audyt (lokalna instancja z zestawem demo, 11 ekranów, 1440 px i 390 px)
+
+| Problem | Gdzie | Dlaczego ważny |
+|---|---|---|
+| Stan bez ikony, odróżniany tylko kolorem i stylem ramki; tekst 11 px | wszystkie znaczniki stanów | docs/11 wymaga ikony i słowa; paleta stanów jest wąska (odcienie niebieskiego) |
+| Ten sam wygląd „mocnego” znacznika dla różnych znaczeń: fixed, otwarta kampania, unieważniony token, KEV, termin CRA | `tag--strong` w 15 miejscach | Wygląd sugerował „dobrze”, gdzie znaczenie było odwrotne (KEV, unieważnienie) |
+| `affected` przerywaną ramką, cichszy niż „nieoczekiwana różnica” na flocie | ekspozycja, kampanie, przegląd | Najważniejszy stan bezpieczeństwa był wizualnie słabszy niż stany floty |
+| Płaska lista 17 pozycji i stale wyłączona pozycja „Dowody” | menu boczne | Wyłączona pozycja wygląda jak błąd; brak struktury przy rosnącej liczbie funkcji |
+| Na telefonie poziomo przewijane menu i zawinięty pasek konta zajmują ok. 200 px nad treścią | wszystkie ekrany | Mniej niż 3/4 ekranu na treść, pozycje menu ukryte poza krawędzią |
+| Liczby jako podkreślone linki, metryki w jednej kolumnie na telefonie | przegląd, flota | Podkreślenie czyta się jak błąd pisowni; długa kolumna pojedynczych liczb |
+
+## 2. Decyzje (do akceptacji)
+
+| Temat | Decyzja |
+|---|---|
+| Tony stanów | Pięć tonów, każdy z własną ikoną liniową 12 px i stylem ramki: **verified** (okrąg z haczykiem, jasny kobalt), **affected** (trójkąt ostrzegawczy, biała wypełniona pigułka, najmocniejszy), **review** (pół koła, ramka przerywana), **unknown** (znak zapytania, ramka kropkowana), **info** (kropka: otwarte, termin, nowe, z planu). Zwykły `.tag` to neutralna etykieta bez ikony. Tekst 12 px. Ton wynika z wartości z backendu, UI go nie wylicza |
+| Mapowanie | affected, KEV, koniec wsparcia, zaległa aktualizacja, rozbieżność węzłów, konflikt dowodów floty, wycofanie, nieudane dostarczenie → affected. fixed, not affected, aktualne dowody, zgodne węzły, wspierane → verified. partial, konflikt ekspozycji, stale, pending, oczekujące oceny → review. unknown, brak dowodów, niekompletne, nieocenione → unknown. Otwarta kampania, termin CRA, „z planu”, „nowe” → info |
+| Nawigacja | Grupy: Przegląd; Produkty i flota; Bezpieczeństwo (podatności, planer, kampanie, CRA, dane o exploitach); Źródła dowodów; Organizacja. Etykieta grupy zwykłym tekstem 12 px, bez ikon i liczników. Wyłączona pozycja „Dowody” usunięta: dowody są osiągalne z instalacji, podatności i źródeł |
+| Telefon | Znak i przycisk „Menu”; po otwarciu dwie kolumny grup oraz organizacja, język i wylogowanie. Escape zamyka i wraca fokusem na przycisk, każde przejście zamyka menu |
+| Liczby | Liczba-link bez podkreślenia tekstu, z akcentową linią pod spodem; na telefonie metryki w dwóch kolumnach |
+| Tokeny | Bez zmian wartości. Nowy `--review-text` (#c5d0e0) dla czytelnego tekstu stanów review; tło kart aplikacji zostaje #111c30 (ciemniejsze niż #14243D strony, bo UI operacyjne jest gęstsze) |
+
+## 3. Weryfikacja
+
+- `designTokens.test.ts`: kontrast WCAG 2.2 AA liczony z tokenów w `styles.css` (tekst ≥ 4,5:1 na każdej powierzchni, ramki stanów i focus ≥ 3:1), każdy ton ma własną, inną ikonę, globalne wyłączenie animacji przy `prefers-reduced-motion`.
+- `AppShell.test.tsx`: grupy i kolejność, `aria-current`, ukrywanie grup bez widocznych pozycji dla roli, menu telefonu z `aria-expanded`/`aria-controls`, Escape i powrót fokusu, menu konta (język, wylogowanie, zamykanie), inicjały.
+- Afi w 16/24/32/64 px na tle aplikacji i na jasnym: w 32 px sylwetka i oczy czytelne, w 16 px oczy na granicy (favicon zostaje sylwetką z oczami, bez detali). Zrzut: `/mnt/project-files/platform/pscp-071/afi-rozmiary.png`.
+- Zrzuty przed i po (przegląd, flota, kampania, telefon, otwarte menu) w `/mnt/project-files/platform/pscp-071/`.
+
+## 4. Standard enterprise (prośba właściciela 2026-12-17)
+
+Przejrzane systemy: IBM Carbon (typografia produktowa, tabele danych), Atlassian Design System (siatka odstępów, nagłówki stron), Microsoft Fluent i GitHub Primer (menu konta, gęstość). Wzięliśmy zasady, nie wygląd żadnego produktu (ADR-020).
+
+| Zasada z systemów enterprise | Co zmieniono w Aftory |
+|---|---|
+| Jedna skala typografii produktowej, stała (Carbon: 12/16, 14/20, 16/24, 20/28 …) | Tokeny `--text-xs…2xl`: etykiety 12/16, treść 14/20, nagłówek sekcji 16/24, tytuł strony 24/32 |
+| Siatka 4/8 px i jedna wysokość kontrolek | Tokeny `--space-1…8`, `--control-h` 32 px dla pól, list wyboru i przycisków; promień przycisków 8 px jak pól (było 10) |
+| Tabele: nagłówek na osobnym tle, 12 px półgruba, wiersze ok. 40 px, wyróżnienie wiersza pod kursorem, delikatne linie | Nagłówek `--surface-2`, wiersz 40 px, `--row-hover`, linie 70% krycia; nagłówki wierszy (`th` w treści) jak zwykłe komórki |
+| Linki jednym kolorem, bez fioletu odwiedzonych, podkreślenie tylko w tekście | Akcent dla `a` i `a:visited`; w sekcjach, tabelach i faktach bez podkreślenia, podkreślenie pod kursorem |
+| Konto i ustawienia osobiste za awatarem w prawym górnym rogu | Menu konta: inicjały, imię i nazwisko, e-mail, język, wylogowanie; Escape i kliknięcie obok zamykają |
+| Środowisko jako etykieta przy organizacji, pasek górny stały | Etykieta „Środowisko lokalne” w obramowaniu; pasek przyklejony u góry (na telefonie nie) |
+| Liczniki jako pasek statystyk z podziałami | Przegląd: komórki z linią podziału, etykieta nad wartością 24 px |
+| Szerokość treści dopasowana do dużych ekranów | `main` do 1440 px (było 1120); pojedyncze pole w sekcji do 420 px |
+| Opis sekcji bezpośrednio pod tytułem | Odstęp tytuł–opis 6 px zamiast 16 px |
+| Przyciski drugorzędne neutralne, akcent tylko dla akcji głównej | `button-secondary` na powierzchni z ramką zamiast konturu w kolorze akcentu |
+
+Źródła: [Carbon: tabela danych](https://carbondesignsystem.com/components/data-table/style), [Carbon: zestawy typografii](https://carbondesignsystem.com/elements/typography/type-sets/), [Atlassian: odstępy](https://atlassian.design/foundations/spacing), [Atlassian: nagłówek strony](https://atlassian.design/components/page-header).
+
+## 5. Następny etap (po akceptacji)
+
+Ekrany po kolei: mniej zagnieżdżonych ramek (sekcja jako nagłówek i linia zamiast karty w karcie), formularze dodawania (zadania, wyjątki, komunikacja) zwinięte pod przyciskiem, jednolita karta metryki z mianownikiem i czasem (docs/11). Pliki kanoniczne w `assets/` nadal w starej palecie (decyzja właściciela z docs/10).

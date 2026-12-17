@@ -15,7 +15,7 @@ export type AssessmentsClient = Pick<typeof assessmentsApi, 'listAssessments' | 
 type Load<T> = { kind: 'loading' } | { kind: 'failed' } | { kind: 'ready'; value: T };
 
 const stateTag: Record<AssessmentOverview['state'], string> = {
-  unassessed: 'tag tag--review',
+  unassessed: 'tag tag--unknown',
   draft: 'tag tag--review',
   review_required: 'tag tag--review',
   approved: 'tag',

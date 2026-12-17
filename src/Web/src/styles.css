@@ -17,9 +17,27 @@
   --verified: #80b5ff;
   --affected: #f2f6fc;
   --review: #94a3bb;
+  --review-text: #c5d0e0;
   --unknown: #7d8ca6;
   --info: #5e92f5;
   --ink: #0b1220;
+  /* PSCP-071: one scale for the whole product (productive type, 4 px grid, one control height). */
+  --surface-2: #16243c;
+  --row-hover: #15223a;
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-md: 14px;
+  --text-lg: 16px;
+  --text-xl: 20px;
+  --text-2xl: 24px;
+  --control-h: 32px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
   --font: 'Inter Variable', Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --mono: ui-monospace, 'Cascadia Mono', 'SF Mono', Consolas, monospace;
   --radius-s: 8px;
@@ -39,8 +57,34 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font: 14px/1.5 var(--font);
+  font: 14px/20px var(--font);
   -webkit-font-smoothing: antialiased;
+  font-feature-settings:
+    'cv11',
+    'tnum' 0;
+}
+
+/* Links: the accent, no visited colour; underlined only where they sit in running text. */
+a {
+  color: var(--accent);
+  text-decoration-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  text-underline-offset: 3px;
+}
+a:visited {
+  color: var(--accent);
+}
+a:hover {
+  text-decoration-color: currentColor;
+}
+.panel a,
+.facts a,
+.observation a {
+  text-decoration: none;
+}
+.panel a:hover,
+.facts a:hover,
+.observation a:hover {
+  text-decoration: underline;
 }
 
 h1,
@@ -50,11 +94,12 @@ h2 {
   letter-spacing: -0.01em;
 }
 h1 {
-  font-size: 26px;
-  line-height: 1.2;
+  font-size: var(--text-2xl);
+  line-height: 32px;
 }
 h2 {
-  font-size: 15px;
+  font-size: var(--text-lg);
+  line-height: 24px;
 }
 p {
   margin: 0;
@@ -184,9 +229,77 @@ p {
   color: var(--text);
   box-shadow: inset 2px 0 0 var(--accent);
 }
-.nav-item.is-disabled {
+
+/* Navigation groups (PSCP-071): a quiet sentence-case label, no counters or icons. */
+.sidebar__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.sidebar__nav {
+  display: grid;
+  gap: 20px;
+}
+.nav-group {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+}
+.nav-group__label {
+  margin: 0;
+  padding: 0 10px;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
   color: var(--unknown);
-  cursor: not-allowed;
+}
+.menu-toggle {
+  display: none;
+  align-items: center;
+  gap: 8px;
+  font: inherit;
+  font-weight: 600;
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+}
+.menu-toggle__icon,
+.menu-toggle__icon::before,
+.menu-toggle__icon::after {
+  display: block;
+  width: 14px;
+  height: 2px;
+  border-radius: 1px;
+  background: currentColor;
+}
+.menu-toggle__icon {
+  position: relative;
+}
+.menu-toggle__icon::before,
+.menu-toggle__icon::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  transition: transform 160ms ease;
+}
+.menu-toggle__icon::before {
+  top: -5px;
+}
+.menu-toggle__icon::after {
+  top: 5px;
+}
+.menu-toggle[aria-expanded='true'] .menu-toggle__icon {
+  background: transparent;
+}
+.menu-toggle[aria-expanded='true'] .menu-toggle__icon::before {
+  transform: translateY(5px) rotate(45deg);
+}
+.menu-toggle[aria-expanded='true'] .menu-toggle__icon::after {
+  transform: translateY(-5px) rotate(-45deg);
 }
 
 .workspace {
@@ -200,12 +313,124 @@ p {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 12px 32px;
+  min-height: 56px;
+  padding: 8px 32px;
   border-bottom: 1px solid var(--border);
+  background: var(--bg);
+  position: sticky;
+  top: 0;
+  z-index: 5;
 }
+/* The environment is a fact about the installation, shown as a quiet outlined label next to the organisation. */
 .environment {
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--text-xs);
+  line-height: 18px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+}
+
+/* Account menu (PSCP-071): avatar with initials, name, language and sign-out in one place. */
+.account {
+  position: relative;
+}
+.account__button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font: inherit;
+  color: var(--text);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-s);
+  padding: 3px 8px 3px 4px;
+  cursor: pointer;
+}
+.account__button:hover,
+.account__button[aria-expanded='true'] {
+  background: var(--surface);
+  border-color: var(--border);
+}
+.account__avatar {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--accent-fill);
+  color: var(--on-accent);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.account__name {
+  font-size: var(--text-sm);
+  max-width: 24ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.account__chevron {
+  width: 7px;
+  height: 7px;
+  border-right: 1.5px solid var(--muted);
+  border-bottom: 1.5px solid var(--muted);
+  transform: translateY(-2px) rotate(45deg);
+}
+.account__menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 20;
+  width: 260px;
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  background: var(--elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-m);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.45);
+}
+.account__who {
+  display: grid;
+  gap: 2px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+.account__label {
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+.account__full {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.account__email {
+  font-size: var(--text-sm);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.account__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.account__signout {
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  min-height: var(--control-h);
+  padding: 5px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+}
+.account__signout:hover {
+  background: var(--surface);
 }
 
 .lang {
@@ -230,11 +455,12 @@ p {
 }
 
 .main {
-  padding: 32px;
+  padding: 24px 32px 48px;
   display: grid;
   gap: 24px;
   align-content: start;
-  max-width: 1120px;
+  width: 100%;
+  max-width: 1440px;
 }
 .main:focus {
   outline: none;
@@ -297,21 +523,14 @@ p {
   gap: 6px;
   font-weight: 600;
 }
-.status::before {
-  content: '';
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  border: 2px solid currentColor;
+.status {
+  --tag-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.6'%3E%3Ccircle cx='12' cy='12' r='8'/%3E%3C/svg%3E");
 }
 .status-ok {
   color: var(--verified);
 }
-.status-ok::before {
-  background: currentColor;
-}
 .status-review {
-  color: var(--review);
+  color: var(--review-text);
 }
 .status-unknown {
   color: var(--unknown);
@@ -320,15 +539,17 @@ p {
 .button-secondary {
   font: inherit;
   font-weight: 600;
-  padding: 7px 14px;
-  border-radius: 10px;
-  border: 1px solid var(--accent);
-  background: transparent;
-  color: var(--accent);
+  min-height: var(--control-h);
+  padding: 5px 14px;
+  border-radius: var(--radius-s);
+  border: 1px solid var(--border);
+  background: var(--elevated);
+  color: var(--text);
   cursor: pointer;
 }
 .button-secondary:hover {
-  background: var(--elevated);
+  border-color: color-mix(in srgb, var(--border) 40%, var(--muted));
+  background: color-mix(in srgb, var(--elevated) 80%, var(--border));
 }
 
 /* Empty state: quiet, Afi only here (docs/13) */
@@ -354,21 +575,32 @@ p {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto 1fr;
   }
+  /* Phone: brand and a menu button; the grouped navigation and the account controls open below them. */
   .sidebar {
     border-right: 0;
     border-bottom: 1px solid var(--border);
-    padding: 12px 16px;
-    gap: 12px;
+    padding: 10px 16px;
+    gap: 16px;
     min-width: 0;
   }
-  .nav-list {
-    display: flex;
-    overflow-x: auto;
-    scrollbar-width: thin;
-    gap: 4px;
+  .brand {
+    padding: 0;
   }
-  .nav-item {
-    white-space: nowrap;
+  .menu-toggle {
+    display: inline-flex;
+  }
+  .sidebar__nav {
+    display: none;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 16px 12px;
+    padding-bottom: 8px;
+  }
+  .is-menu-open .sidebar__nav {
+    display: grid;
+  }
+  .nav-group:first-child {
+    grid-column: 1 / -1;
   }
   .topbar,
   .main {
@@ -410,22 +642,21 @@ p {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-s);
-  padding: 6px 10px;
+  padding: 5px 10px;
+  min-height: var(--control-h);
   min-width: 0;
 }
-.user {
-  color: var(--muted);
-  font-size: 13px;
-  max-width: 24ch;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.field input:hover,
+.field select:hover,
+.field textarea:hover {
+  border-color: color-mix(in srgb, var(--border) 50%, var(--muted));
 }
 .button-primary {
   font: inherit;
   font-weight: 600;
-  padding: 8px 16px;
-  border-radius: 10px;
+  min-height: var(--control-h);
+  padding: 5px 16px;
+  border-radius: var(--radius-s);
   border: 0;
   background: var(--accent-fill);
   color: var(--on-accent);
@@ -439,7 +670,8 @@ p {
   font: inherit;
   font-size: 13px;
   font-weight: 600;
-  padding: 5px 10px;
+  min-height: 28px;
+  padding: 3px 10px;
   border-radius: var(--radius-s);
   border: 1px solid var(--border);
   background: transparent;
@@ -460,10 +692,9 @@ button:disabled {
 }
 .notice {
   padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-left: 3px solid var(--accent);
+  border: 1px solid color-mix(in srgb, var(--accent-fill) 45%, var(--border));
   border-radius: var(--radius-s);
-  background: var(--bg-deep);
+  background: color-mix(in srgb, var(--accent-fill) 8%, var(--surface));
 }
 
 /* Gate: sign-in and invitation pages */
@@ -509,16 +740,37 @@ button:disabled {
 }
 .table th {
   text-align: left;
-  font-size: 12px;
+  vertical-align: top;
+  font-size: var(--text-xs);
+  line-height: 16px;
   font-weight: 600;
   color: var(--muted);
-  padding: 0 12px 8px 0;
+  padding: 8px 12px;
   border-bottom: 1px solid var(--border);
 }
+.table thead th {
+  background: var(--surface-2);
+  white-space: nowrap;
+}
+.table thead th:first-child {
+  border-top-left-radius: var(--radius-s);
+}
+.table thead th:last-child {
+  border-top-right-radius: var(--radius-s);
+}
+.table tbody th {
+  font-size: var(--text-md);
+  color: var(--text);
+  padding: 10px 12px;
+  border-bottom-color: color-mix(in srgb, var(--border) 70%, transparent);
+}
 .table td {
-  padding: 10px 12px 10px 0;
-  border-bottom: 1px solid var(--border);
+  padding: 10px 12px;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
   vertical-align: middle;
+}
+.table tbody tr:hover td {
+  background: var(--row-hover);
 }
 .table tr:last-child td {
   border-bottom: 0;
@@ -533,13 +785,89 @@ button:disabled {
 .cell-actions button + button {
   margin-left: 6px;
 }
+/* Tags and states (PSCP-071, docs/11 "Status"). A plain .tag is a neutral label. A state always carries a tone,
+   and every tone has its own line icon and border style, so the word, the icon and the outline say it without colour:
+   verified (check), affected (warning, the loudest), review (half circle, dashed), unknown (question, dotted),
+   info (dot: open, due, new). The tone follows the backend value; the UI never decides it. */
 .tag {
+  --tag-icon: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   margin-left: 8px;
-  padding: 1px 6px;
+  padding: 1px 8px;
   border: 1px solid var(--border);
   border-radius: 999px;
-  font-size: 11px;
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 500;
   color: var(--muted);
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.tag--verified,
+.tag--affected,
+.tag--review,
+.tag--unknown,
+.tag--info {
+  padding-left: 6px;
+}
+.tag--verified::before,
+.tag--affected::before,
+.tag--review::before,
+.tag--unknown::before,
+.tag--info::before,
+.status::before {
+  content: '';
+  flex: none;
+  width: 12px;
+  height: 12px;
+  background: currentColor;
+  -webkit-mask: var(--tag-icon) center / contain no-repeat;
+  mask: var(--tag-icon) center / contain no-repeat;
+}
+.tag--verified,
+.status-ok {
+  --tag-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M8 12.4l2.8 2.8L16.2 9.8'/%3E%3C/svg%3E");
+}
+.tag--affected {
+  --tag-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3.6 2.6 19.8h18.8z'/%3E%3Cpath d='M12 9.8v4.4M12 17.1v.1'/%3E%3C/svg%3E");
+}
+.tag--review,
+.status-review {
+  --tag-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.6'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 3a9 9 0 0 1 0 18z' fill='%23000'/%3E%3C/svg%3E");
+}
+.tag--unknown,
+.status-unknown {
+  --tag-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M9.6 9.6a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.4M12 16.6v.1'/%3E%3C/svg%3E");
+}
+.tag--info {
+  --tag-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='5' fill='%23000'/%3E%3C/svg%3E");
+}
+.tag--verified {
+  color: var(--verified);
+  border-color: color-mix(in srgb, var(--verified) 55%, transparent);
+  background: color-mix(in srgb, var(--verified) 12%, transparent);
+}
+.tag--affected {
+  color: var(--ink);
+  border-color: var(--affected);
+  background: var(--affected);
+  font-weight: 600;
+}
+.tag--review {
+  color: var(--review-text);
+  border-style: dashed;
+  border-color: var(--review);
+}
+.tag--unknown {
+  color: var(--muted);
+  border-style: dotted;
+  border-color: var(--unknown);
+}
+.tag--info {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent-fill) 80%, transparent);
 }
 .form {
   display: grid;
@@ -623,8 +951,17 @@ button:disabled {
 
 @media (max-width: 760px) {
   .topbar {
-    flex-direction: column;
-    align-items: flex-start;
+    flex-wrap: nowrap;
+    min-height: 48px;
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+  .topbar {
+    position: static;
+  }
+  .account__name,
+  .account__chevron {
+    display: none;
   }
   .gate {
     padding: 16px;
@@ -958,10 +1295,6 @@ button:disabled {
 .change-list .tag {
   margin: 0 8px 0 0;
 }
-.tag--new {
-  border-color: var(--accent-fill);
-  color: var(--accent);
-}
 @media (max-width: 640px) {
   .tiles {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1055,11 +1388,6 @@ button.tile[aria-pressed='true'] {
 }
 .block {
   display: block;
-}
-.tag--review {
-  border-style: dashed;
-  border-color: var(--accent);
-  color: var(--accent);
 }
 .block-tag {
   display: inline-block;
@@ -1271,11 +1599,6 @@ tr[aria-selected='true'] {
   padding-left: 18px;
   font-size: 13px;
   color: var(--muted);
-}
-.tag--strong {
-  border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 18%, transparent);
-  color: var(--text);
 }
 .observation__sub + .tag,
 .tag + .observation__sub {
@@ -1536,13 +1859,49 @@ tr[aria-selected='true'] {
   gap: 8px;
   margin-top: 8px;
 }
-.overview-facts {
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-}
 .overview-count {
-  font-size: 1.6rem;
+  font-size: var(--text-2xl);
+  line-height: 28px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+}
+/* A count that opens a list reads as a number first; the link shows on hover and focus. */
+.overview-count a {
+  color: var(--text);
+  text-decoration: none;
+  border-bottom: 2px solid color-mix(in srgb, var(--accent) 45%, transparent);
+}
+.overview-count a:hover {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+/* Stat strip: each count in its own cell with a divider, label above, value below (PSCP-071). */
+.overview-facts {
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  overflow: hidden;
+}
+.overview-facts > div {
+  padding: 12px 16px;
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  margin: 0 -1px -1px 0;
+  display: grid;
+  align-content: space-between;
+  gap: 6px;
+}
+@media (max-width: 760px) {
+  .overview-facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* A single field standing alone in a section keeps a readable width instead of spanning the page. */
+.panel > .field,
+.panel > label.field {
+  max-width: 420px;
 }
 /* Dependency-Track: retired mappings stay listed, folded away. */
 .retired-list summary {
@@ -1616,13 +1975,6 @@ tr[aria-selected='true'] {
   margin-top: 4px;
 }
 
-/* Release lifecycle (PSCP-046): end of support and overdue updates are the strongest cue, unknown the quietest */
-.tag--alert {
-  border-color: var(--affected);
-  background: var(--affected);
-  color: var(--ink);
-  font-weight: 600;
-}
 .verdict {
   display: grid;
   gap: 4px;
@@ -1937,4 +2289,21 @@ tr[aria-selected='true'] {
 }
 .discovery-build p {
   margin: 0;
+}
+
+/* A section's description sits right under its title, not a full gap away (PSCP-071). */
+.panel > h2 + .hint,
+.panel > .panel-head + .hint {
+  margin-top: -10px;
+}
+.page-header a {
+  text-decoration: none;
+}
+.page-header a:hover {
+  text-decoration: underline;
+}
+@media (max-width: 760px) {
+  .facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }

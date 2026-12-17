@@ -34,7 +34,7 @@ export type WebhooksClient = Pick<
 type Load = { kind: 'loading' } | { kind: 'failed' } | { kind: 'ready'; value: WebhookList };
 
 const deliveryTag = (d: WebhookDelivery) =>
-  d.status === 'failed' ? 'tag tag--alert' : d.status === 'retrying' ? 'tag tag--review' : d.status === 'delivered' ? 'tag' : 'tag tag--strong';
+  d.status === 'failed' ? 'tag tag--affected' : d.status === 'retrying' ? 'tag tag--review' : d.status === 'delivered' ? 'tag tag--verified' : 'tag tag--info';
 
 const problemText = (err: unknown, fallback: string) =>
   err instanceof ApiError && err.errors ? Object.values(err.errors).flat().join(' ') : err instanceof ApiError && err.detail ? err.detail : fallback;
@@ -183,7 +183,7 @@ function WebhookRow({
       <div className="hook__head">
         <h3 id={`hook-${webhook.id}`}>{webhook.name}</h3>
         <span className={webhook.enabled ? 'tag' : 'tag tag--review'}>{t(webhook.enabled ? 'hooks.on' : 'hooks.off')}</span>
-        {!webhook.hostAllowed && <span className="tag tag--alert">{t('hooks.hostRemoved')}</span>}
+        {!webhook.hostAllowed && <span className="tag tag--affected">{t('hooks.hostRemoved')}</span>}
       </div>
       <p className="observation__sub">
         <span className="mono">{webhook.urlHint}</span> · {t(`hooks.format.${webhook.format}` as MessageKey)} ·{' '}

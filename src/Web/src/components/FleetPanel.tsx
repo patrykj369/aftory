@@ -9,18 +9,18 @@ import type { MessageKey } from '../i18n/messages';
 export type FleetClient = Pick<typeof fleetApi, 'getInstallationFleet'>;
 
 export const freshnessTag: Record<Freshness, string> = {
-  fresh: 'tag tag--flush tag--strong',
+  fresh: 'tag tag--flush tag--verified',
   stale: 'tag tag--flush tag--review',
-  conflict: 'tag tag--flush tag--alert',
+  conflict: 'tag tag--flush tag--affected',
   unverified: 'tag tag--flush tag--review',
-  missing: 'tag tag--flush',
+  missing: 'tag tag--flush tag--unknown',
 };
 
 export const consistencyTag: Record<Consistency, string> = {
-  consistent: 'tag tag--flush tag--strong',
+  consistent: 'tag tag--flush tag--verified',
   rollout: 'tag tag--flush tag--review',
-  divergent: 'tag tag--flush tag--alert',
-  incomplete: 'tag tag--flush',
+  divergent: 'tag tag--flush tag--affected',
+  incomplete: 'tag tag--flush tag--unknown',
 };
 
 // Reasons that only repeat a state in other words.
@@ -144,7 +144,9 @@ export function FleetPanel({ tenant, installationId, client = fleetApi }: { tena
               <ul className="fleet-changes">
                 {f.changes.map((c) => (
                   <li key={`${c.nodeId}-${c.at}`}>
-                    <span className={c.kind === 'rollback' ? 'tag tag--flush tag--alert' : 'tag tag--flush'}>{t(`fleet.change.${c.kind}` as MessageKey)}</span>
+                    <span className={c.kind === 'rollback' ? 'tag tag--flush tag--affected' : 'tag tag--flush'}>
+                      {t(`fleet.change.${c.kind}` as MessageKey)}
+                    </span>
                     <span>
                       <span className="mono">{c.nodeExternalId}</span>: <span className="mono">{c.from.releaseExternalId}</span> →{' '}
                       <span className="mono">{c.to.releaseExternalId}</span>

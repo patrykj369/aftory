@@ -101,11 +101,11 @@ describe('FleetPanel', () => {
       'pl',
     );
     const head = must((await screen.findByRole('heading', { name: 'Świeżość i spójność' })).parentElement);
-    expect(within(head).getByText('Nieoczekiwana różnica').className).toContain('tag--alert');
+    expect(within(head).getByText('Nieoczekiwana różnica').className).toContain('tag--affected');
     expect(screen.getByText('Różne wydania i brak polityki cyklu życia')).toBeTruthy();
     // Reasons that repeat the state are not listed.
     expect(screen.queryByText('Każdy węzeł ma aktualny dowód')).toBeNull();
-    expect(screen.getByText('Wycofanie').className).toContain('tag--alert');
+    expect(screen.getByText('Wycofanie').className).toContain('tag--affected');
     expect(screen.getByText('Zapisane oceny (1)')).toBeTruthy();
     expect(screen.getByText(/cykliczne sprawdzenie/)).toBeTruthy();
   });

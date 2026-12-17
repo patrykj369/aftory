@@ -484,7 +484,7 @@ function ConstraintItem({
   return (
     <li className="catalog__item">
       <div className="catalog__head">
-        <span className="tag tag--strong">{t(`planner.kind.${c.kind}` as MessageKey)}</span>
+        <span className="tag tag--info">{t(`planner.kind.${c.kind}` as MessageKey)}</span>
         <strong>{target}</strong>
         {action && <span>· {action}</span>}
       </div>

@@ -27,6 +27,7 @@ the application shows it as text, never as HTML. Format and rules: docs/49 §6a.
 - Jira: an administrator connects one Jira Cloud or Data Center project (Integrations → Jira; the operator allows the address in Jira:AllowedBaseUrls). On a campaign task, create a Jira issue or link an existing one by key; Aftory reads its status back and shows it next to the task. A ticket closed in Jira closes nothing in Aftory.
 - Installed base from a CRM or ITSM: give a source the kind installed-base and let your system send the same CSV files as the manual import. Each send becomes an import preview that someone commits, unless an administrator lets error-free previews apply on their own. Sending the same files again changes nothing.
 - Products show builds seen on nodes that match no registered release, with the closest release and the files that differ. Aftory never registers a release by itself.
+- Clearer states: every state carries its own icon and outline (verified, affected, needs review, unknown, information), and affected is the most visible one. The menu is grouped by the work, and on a phone it opens from a Menu button. Tables, forms and buttons share one size and spacing scale, and your name, language and sign-out are in the account menu at the top right.
 - aftory-emit deployment accepts GitHub Actions job.status (success, failure, cancelled). docs/61 describes how a GitHub Actions workflow sends releases, SBOMs and deployments to Aftory with the same contract as Azure DevOps.
 
 ### pl
@@ -47,6 +48,7 @@ the application shows it as text, never as HTML. Format and rules: docs/49 §6a.
 - Jira: administrator łączy jeden projekt Jira Cloud lub Data Center (Integracje → Jira; adres dopuszcza operator w Jira:AllowedBaseUrls). Przy zadaniu kampanii można utworzyć zgłoszenie w Jira albo powiązać istniejące po kluczu; Aftory odczytuje jego status i pokazuje go przy zadaniu. Zamknięcie ticketu w Jira niczego w Aftory nie zamyka.
 - Baza instalacji z CRM lub ITSM: nadaj źródłu rodzaj installed-base, a Twój system wyśle te same pliki CSV co import ręczny. Każde wysłanie to podgląd importu, który ktoś zatwierdza, chyba że administrator pozwoli zatwierdzać podglądy bez błędów automatycznie. Ponowne wysłanie tych samych plików niczego nie zmienia.
 - Produkty pokazują buildy widziane na węzłach, które nie pasują do żadnego zarejestrowanego wydania, z najbliższym wydaniem i plikami, które się różnią. Aftory nigdy samo nie rejestruje wydania.
+- Czytelniejsze stany: każdy stan ma własną ikonę i obramowanie (potwierdzony, dotknięty, do przeglądu, nieznany, informacja), a dotknięty jest najbardziej widoczny. Menu jest pogrupowane według pracy, a na telefonie otwiera się przyciskiem Menu. Tabele, formularze i przyciski mają jedną skalę rozmiarów i odstępów, a imię, język i wylogowanie są w menu konta w prawym górnym rogu.
 - aftory-emit deployment przyjmuje job.status z GitHub Actions (success, failure, cancelled). docs/61 opisuje, jak workflow GitHub Actions wysyła do Aftory wydania, SBOM i wdrożenia tym samym kontraktem co Azure DevOps.
 
 ## 0.1.0 (2026-12-10)

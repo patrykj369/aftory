@@ -136,8 +136,8 @@ function OrganisationTokens({ tenant, client, version, onChanged }: { tenant: Me
 }
 
 function status(token: ApiToken, now: number): { key: MessageKey; className: string } {
-  if (token.revokedAt) return { key: `tokens.revoked.${token.revokedReason ?? 'owner'}` as MessageKey, className: 'tag tag--strong' };
-  if (!token.active || new Date(token.expiresAt).getTime() <= now) return { key: 'tokens.expired', className: 'tag tag--strong' };
+  if (token.revokedAt) return { key: `tokens.revoked.${token.revokedReason ?? 'owner'}` as MessageKey, className: 'tag tag--review' };
+  if (!token.active || new Date(token.expiresAt).getTime() <= now) return { key: 'tokens.expired', className: 'tag tag--unknown' };
   return { key: 'tokens.active', className: 'tag' };
 }
 

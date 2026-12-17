@@ -118,8 +118,8 @@ describe('ProductLifecyclePanel', () => {
       </I18nProvider>,
     );
     const row = must((await screen.findByText('lab-app-b101')).closest('tr'), 'row');
-    expect(within(row).getByText('Koniec wsparcia').className).toContain('tag--alert');
-    expect(within(row).getByText('Zaległa aktualizacja').className).toContain('tag--alert');
+    expect(within(row).getByText('Koniec wsparcia').className).toContain('tag--affected');
+    expect(within(row).getByText('Zaległa aktualizacja').className).toContain('tag--affected');
     expect(within(row).getByText('Termin aktualizacji minął')).toBeTruthy();
     const current = must(screen.getByText('lab-app-b102').closest('tr'), 'row');
     expect(within(current).getByText('Wspierane')).toBeTruthy();

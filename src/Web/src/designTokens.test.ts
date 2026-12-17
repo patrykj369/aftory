@@ -1,0 +1,59 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// PSCP-070: the token pairs the interface actually uses meet WCAG 2.2 AA (4.5:1 for text, 3:1 for borders of
+// controls and states), measured from the CSS custom properties themselves, so a token change cannot drift silently.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+// Read from disk: the test runner does not process stylesheets. Tests run from src/Web.
+const css = readFileSync(join(process.cwd(), 'src', 'styles.css'), 'utf8');
+
+const root = /:root\s*{([^}]*)}/.exec(css)?.[1] ?? '';
+const token = (name: string): string => {
+  const m = new RegExp(`--${name}:\\s*(#[0-9a-f]{6})`, 'i').exec(root);
+  if (!m?.[1]) throw new Error(`no token --${name}`);
+  return m[1];
+};
+
+const channel = (hex: string, at: number) => {
+  const c = parseInt(hex.slice(at, at + 2), 16) / 255;
+  return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+};
+const luminance = (hex: string) => 0.2126 * channel(hex, 1) + 0.7152 * channel(hex, 3) + 0.0722 * channel(hex, 5);
+const contrast = (a: string, b: string) => {
+  const [x, y] = [luminance(a), luminance(b)];
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+};
+
+const backgrounds = ['bg', 'bg-deep', 'surface', 'elevated'];
+
+describe('design tokens (WCAG 2.2 AA)', () => {
+  it.each(['text', 'muted', 'accent', 'verified', 'review-text'])('text colour %s is readable on every surface', (fg) => {
+    for (const bg of backgrounds) expect(contrast(token(fg), token(bg)), `${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('keeps the words on filled controls and on the affected state readable', () => {
+    expect(contrast(token('on-accent'), token('accent-fill'))).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(token('ink'), token('affected'))).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('keeps the outlines of review and unknown states and of the focus ring visible (3:1)', () => {
+    for (const bg of ['bg', 'surface']) {
+      expect(contrast(token('accent'), token(bg))).toBeGreaterThanOrEqual(3);
+      expect(contrast(token('review'), token(bg))).toBeGreaterThanOrEqual(3);
+      expect(contrast(token('unknown'), token(bg))).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it('gives every state tone its own icon, so no state is told by colour alone', () => {
+    for (const tone of ['verified', 'affected', 'review', 'unknown', 'info']) {
+      expect(css).toMatch(new RegExp(`\\.tag--${tone}::before`));
+    }
+    const icons = [...css.matchAll(/--tag-icon:\s*(url\([^)]*\))/g)].map((m) => m[1]);
+    expect(new Set(icons).size).toBe(icons.length);
+  });
+
+  it('switches off transitions and animations for people who prefer reduced motion', () => {
+    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)\s*{\s*\*\s*{\s*transition: none !important;\s*animation: none !important;/);
+  });
+});

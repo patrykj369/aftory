@@ -25,7 +25,7 @@ type Load = { kind: 'loading' } | { kind: 'failed' } | { kind: 'ready'; items: C
 /** End of the chosen day in the viewer's time zone, as an RFC 3339 timestamp. */
 export const endOfDay = (date: string) => (date ? new Date(`${date}T23:59:59`).toISOString() : undefined);
 
-export const campaignStatusTag = (status: string) => (status === 'open' || status === 'reopened' ? 'tag tag--strong' : 'tag');
+export const campaignStatusTag = (status: string) => (status === 'open' || status === 'reopened' ? 'tag tag--info' : 'tag');
 
 /** Campaign list and the form that starts one (FR-060). */
 export function Campaigns({ tenant, client = defaultClient }: { tenant: Membership; client?: CampaignsClient }) {

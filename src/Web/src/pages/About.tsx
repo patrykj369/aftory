@@ -72,7 +72,7 @@ export function About({ client = systemApi }: { client?: Pick<typeof systemApi, 
             <section key={r.version ?? 'unreleased'} className="panel" aria-labelledby={`release-${r.version ?? 'unreleased'}`}>
               <h2 id={`release-${r.version ?? 'unreleased'}`}>
                 {r.version ?? t('about.unreleased')}
-                {r.current && <span className="tag tag--strong">{t('about.current')}</span>}
+                {r.current && <span className="tag tag--info">{t('about.current')}</span>}
                 {r.date && (
                   <span className="hint">
                     {' '}

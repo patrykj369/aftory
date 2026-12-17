@@ -241,7 +241,7 @@ export function InstallationDetail({
 }
 
 const evidenceTag: Record<NodeEvidenceState, string> = {
-  verified_observation: 'tag tag--strong',
+  verified_observation: 'tag tag--verified',
   review_required: 'tag tag--review',
   invalidated: 'tag tag--review',
   conflict: 'tag tag--review',

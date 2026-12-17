@@ -19,7 +19,7 @@ type Step =
   | { kind: 'imported'; result: VexImport }
   | { kind: 'refused'; issues: string[] };
 
-const resultTag = (r: VexItem['result']) => (r === 'draft_created' ? 'tag tag--strong' : 'tag');
+const resultTag = (r: VexItem['result']) => (r === 'draft_created' ? 'tag tag--info' : 'tag');
 
 /**
  * VEX for the release (PSCP-061, FR-035). Export carries approved decisions only. An imported statement becomes a draft
