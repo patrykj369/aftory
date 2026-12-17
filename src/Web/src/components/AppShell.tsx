@@ -65,6 +65,22 @@ const groups: Group[] = [
   },
 ];
 
+/** Up to two letters for the avatar: first letters of the first two words, or the first two characters. */
+export const initials = (name: string) => {
+  const words = name
+    .trim()
+    .split(/[\s@._-]+/)
+    .filter(Boolean);
+  const letters =
+    words.length > 1
+      ? words
+          .slice(0, 2)
+          .map((w) => w.charAt(0))
+          .join('')
+      : name.trim().slice(0, 2);
+  return letters.toUpperCase();
+};
+
 export function AppShell({
   children,
   path,
@@ -90,6 +106,28 @@ export function AppShell({
     setOpenedAt(path);
     setMenuOpen(false);
   }
+  // Account menu: name, language and sign-out behind the avatar; Escape or a click elsewhere closes it.
+  const [accountOpen, setAccountOpen] = useState(false);
+  const accountButton = useRef<HTMLButtonElement>(null);
+  const accountMenu = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!accountOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      setAccountOpen(false);
+      accountButton.current?.focus();
+    };
+    const onPointer = (e: PointerEvent) => {
+      const target = e.target as Node;
+      if (!accountMenu.current?.contains(target) && !accountButton.current?.contains(target)) setAccountOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('pointerdown', onPointer);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('pointerdown', onPointer);
+    };
+  }, [accountOpen]);
   useEffect(() => {
     if (!menuOpen) return;
     const onKey = (e: KeyboardEvent) => {
@@ -170,28 +208,53 @@ export function AppShell({
             <span className="environment">{t('topbar.environment')}</span>
           </div>
           <div className="topbar__group">
-            <span className="user" title={me.user.email ?? undefined}>
-              <span className="visually-hidden">{t('topbar.signedInAs')} </span>
-              {userLabel}
-            </span>
-            <div className="lang" role="group" aria-label={t('topbar.language')}>
-              {locales.map((l) => (
-                <button key={l} type="button" className="lang-option" aria-pressed={locale === l} onClick={() => setLocale(l)}>
-                  {l.toUpperCase()}
-                </button>
-              ))}
+            <div className="account">
+              <button
+                ref={accountButton}
+                type="button"
+                className="account__button"
+                aria-label={`${t('topbar.signedInAs')} ${userLabel}`}
+                aria-expanded={accountOpen}
+                aria-controls="account-menu"
+                onClick={() => setAccountOpen((o) => !o)}
+              >
+                <span className="account__avatar" aria-hidden="true">
+                  {initials(userLabel)}
+                </span>
+                <span className="account__name">{userLabel}</span>
+                <span className="account__chevron" aria-hidden="true" />
+              </button>
+              {accountOpen && (
+                <div id="account-menu" ref={accountMenu} className="account__menu">
+                  <p className="account__who">
+                    <span className="account__label">{t('topbar.signedInAs')}</span>
+                    <span className="account__full">{userLabel}</span>
+                    {me.user.email && <span className="account__email">{me.user.email}</span>}
+                  </p>
+                  <div className="account__row">
+                    <span className="account__label">{t('topbar.language')}</span>
+                    <div className="lang" role="group" aria-label={t('topbar.language')}>
+                      {locales.map((l) => (
+                        <button key={l} type="button" className="lang-option" aria-pressed={locale === l} onClick={() => setLocale(l)}>
+                          {l.toUpperCase()}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    className="account__signout"
+                    disabled={signingOut}
+                    onClick={() => {
+                      setSigningOut(true);
+                      onSignOut().finally(() => setSigningOut(false));
+                    }}
+                  >
+                    {t('topbar.signOut')}
+                  </button>
+                </div>
+              )}
             </div>
-            <button
-              type="button"
-              className="button-quiet"
-              disabled={signingOut}
-              onClick={() => {
-                setSigningOut(true);
-                onSignOut().finally(() => setSigningOut(false));
-              }}
-            >
-              {t('topbar.signOut')}
-            </button>
           </div>
         </header>
         <main id="main" className="main" tabIndex={-1}>

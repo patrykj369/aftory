@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Me, Membership } from '../api/identity';
 import { I18nProvider } from '../i18n/I18nProvider';
-import { AppShell } from './AppShell';
+import { AppShell, initials } from './AppShell';
 
 afterEach(cleanup);
 
@@ -45,6 +45,45 @@ describe('AppShell', () => {
     expect(within(nav).queryByRole('list', { name: 'Źródła dowodów' })).toBeNull();
     expect(within(nav).queryByRole('link', { name: 'Członkowie' })).toBeNull();
     expect(within(nav).getByRole('link', { name: 'Przegląd' }).getAttribute('aria-current')).toBe('page');
+  });
+
+  it('keeps name, language and sign-out behind the avatar, closed by Escape or a click elsewhere', async () => {
+    const t = tenant(['viewer']);
+    const signOut = vi.fn(() => Promise.resolve());
+    render(
+      <I18nProvider initialLocale="en">
+        <AppShell
+          path="/"
+          me={{ ...me(t), user: { id: 'u1', displayName: 'Alice Admin', email: 'alice@example.test' } }}
+          tenant={t}
+          onSelectTenant={vi.fn()}
+          onSignOut={signOut}
+        >
+          <p>content</p>
+        </AppShell>
+      </I18nProvider>,
+    );
+    const account = screen.getByRole('button', { name: /Signed in as\s+Alice Admin/ });
+    expect(account.textContent).toContain('AA');
+    expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull();
+    fireEvent.click(account);
+    expect(screen.getByText('alice@example.test')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'PL' }));
+    expect(await screen.findByRole('button', { name: 'Wyloguj' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Wyloguj' }));
+    expect(signOut).toHaveBeenCalled();
+    fireEvent.pointerDown(document.body);
+    expect(screen.queryByRole('button', { name: 'Wyloguj' })).toBeNull();
+    fireEvent.click(account);
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('button', { name: 'Wyloguj' })).toBeNull();
+    expect(document.activeElement).toBe(account);
+  });
+
+  it('makes avatar initials from the first two words or the first two letters', () => {
+    expect(initials('Alice Admin')).toBe('AA');
+    expect(initials('jan.kowalski@example.test')).toBe('JK');
+    expect(initials('olga')).toBe('OL');
   });
 
   it('opens the phone menu with a button and closes it with Escape, returning focus to the button', () => {

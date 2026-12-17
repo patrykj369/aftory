@@ -31,7 +31,7 @@ Nie używamy akcentu marki jako jedynego oznaczenia bezpieczeństwa. Statusy dom
 
 Typografia: systemowy sans `Inter` jeśli legalnie i lokalnie dostępny w przyszłości; w prototypie `system-ui, -apple-system, Segoe UI, sans-serif` bez sieci. Mono `ui-monospace` dla hashy, wersji i identyfikatorów. Orientacyjna skala do weryfikacji w projekcie: nagłówki marketingowe responsywne, body 16/1.6; app 13–14/1.5, nagłówek 24–28. Rozmiary nagłówków dopasować do treści, języka i ekranu, nie do referencyjnej witryny. Nie używać bardzo drobnego szarego tekstu do krytycznych informacji.
 
-Spacing 4, 8, 12, 16, 20, 24, 32, 48, 64, 96. Promienie 8/12/18/24; przyciski 10; szerokość marketingu dobrać do treści i czytelności. UI bez ciężkich cieni; rozdzielenie powierzchni tłem i bordą. Tła, efekty, format CTA i kompozycję dobierać indywidualnie, jeśli służą funkcji. Nie narzucać siatki dekoracyjnej ani liczby CTA. Ikony liniowe, 18–20 px. Bez kopiowania assetów lub wprowadzania zewnętrznych zależności bez audytu licencji.
+Spacing 4, 8, 12, 16, 20, 24, 32, 48, 64, 96. Promienie 8/12/18/24; w aplikacji przyciski i pola 8 px, wysokość kontrolek 32 px, skala tekstu 12/13/14/16/20/24 (tokeny w `src/Web/src/styles.css`, docs/63 §4); szerokość marketingu dobrać do treści i czytelności. UI bez ciężkich cieni; rozdzielenie powierzchni tłem i bordą. Tła, efekty, format CTA i kompozycję dobierać indywidualnie, jeśli służą funkcji. Nie narzucać siatki dekoracyjnej ani liczby CTA. Ikony liniowe, 18–20 px. Bez kopiowania assetów lub wprowadzania zewnętrznych zależności bez audytu licencji.
 
 ## Komponenty i zachowanie
 
