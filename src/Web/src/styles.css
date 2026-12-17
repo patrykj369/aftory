@@ -110,6 +110,13 @@ p {
   outline-offset: 2px;
   border-radius: 4px;
 }
+/* Date and time fields move focus between their own parts, where :focus-visible does not always match the field. */
+input[type='date']:focus-within,
+input[type='datetime-local']:focus-within,
+input[type='time']:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
 
 .visually-hidden {
   position: absolute;
@@ -457,6 +464,8 @@ p {
 .main {
   padding: 24px 32px 48px;
   display: grid;
+  /* One column that may shrink below its content: wide tables scroll inside their own wrapper, never the page (WCAG 1.4.10 at 320 px). */
+  grid-template-columns: minmax(0, 1fr);
   gap: 24px;
   align-content: start;
   width: 100%;
@@ -733,6 +742,8 @@ button:disabled {
 /* Members */
 .table-wrap {
   overflow-x: auto;
+  /* Keeps visually hidden labels inside the scrolling box, so they never widen the page. */
+  position: relative;
 }
 .table {
   width: 100%;
@@ -1859,31 +1870,16 @@ tr[aria-selected='true'] {
   gap: 8px;
   margin-top: 8px;
 }
-.overview-count {
-  font-size: var(--text-2xl);
-  line-height: 28px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-/* A count that opens a list reads as a number first; the link shows on hover and focus. */
-.overview-count a {
-  color: var(--text);
-  text-decoration: none;
-  border-bottom: 2px solid color-mix(in srgb, var(--accent) 45%, transparent);
-}
-.overview-count a:hover {
-  color: var(--accent);
-  border-bottom-color: var(--accent);
-}
-/* Stat strip: each count in its own cell with a divider, label above, value below (PSCP-071). */
-.overview-facts {
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 0;
+/* Metric card (docs/11, docs/63 §6): one strip of counts, each cell label above, value and denominator below. */
+.metric-strip__items {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  margin: 0;
   border: 1px solid var(--border);
   border-radius: var(--radius-s);
   overflow: hidden;
 }
-.overview-facts > div {
+.metric {
   padding: 12px 16px;
   border-right: 1px solid var(--border);
   border-bottom: 1px solid var(--border);
@@ -1892,8 +1888,54 @@ tr[aria-selected='true'] {
   align-content: space-between;
   gap: 6px;
 }
+.metric__label {
+  font-size: var(--text-sm);
+  line-height: 18px;
+  color: var(--muted);
+}
+.metric__value {
+  margin: 0;
+  font-size: var(--text-2xl);
+  line-height: 28px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+/* A count that opens a list reads as a number first; the link shows on hover and focus. */
+.metric__value a {
+  color: inherit;
+  text-decoration: none;
+  border-bottom: 2px solid color-mix(in srgb, var(--accent) 45%, transparent);
+}
+.metric__value a:hover {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+.metric__of {
+  font-size: var(--text-xs);
+  line-height: 16px;
+  font-weight: 400;
+  color: var(--muted);
+  margin-left: 6px;
+}
+/* Zero is quiet; a non-zero count that needs someone carries the state's marker on its top edge. */
+.metric--zero .metric__value {
+  color: var(--muted);
+  font-weight: 500;
+}
+.metric--affected {
+  box-shadow: inset 0 3px 0 var(--affected);
+}
+.metric--review {
+  box-shadow: inset 0 3px 0 var(--review);
+}
+.metric-strip__time {
+  margin: 8px 0 0;
+  font-size: var(--text-xs);
+  line-height: 16px;
+  color: var(--muted);
+}
 @media (max-width: 760px) {
-  .overview-facts {
+  .metric-strip__items {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
@@ -2306,4 +2348,79 @@ tr[aria-selected='true'] {
   .facts {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+
+/* Add forms folded behind one button (PSCP-071 stage 2): the summary looks like a secondary button with a plus. */
+.add-form {
+  display: grid;
+  gap: 12px;
+}
+.add-form__summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  min-height: var(--control-h);
+  padding: 5px 14px 5px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  background: var(--elevated);
+  color: var(--text);
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+.add-form__summary::-webkit-details-marker {
+  display: none;
+}
+.add-form__summary:hover {
+  border-color: color-mix(in srgb, var(--border) 40%, var(--muted));
+}
+.add-form__icon {
+  position: relative;
+  width: 12px;
+  height: 12px;
+}
+.add-form__icon::before,
+.add-form__icon::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 12px;
+  height: 2px;
+  border-radius: 1px;
+  background: currentColor;
+  transform: translate(-50%, -50%);
+  transition: transform 160ms ease;
+}
+.add-form__icon::after {
+  transform: translate(-50%, -50%) rotate(90deg);
+}
+.add-form[open] .add-form__icon::after {
+  transform: translate(-50%, -50%) rotate(0deg);
+}
+.add-form[open] > .add-form__summary {
+  background: transparent;
+}
+.add-form__body {
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  background: color-mix(in srgb, var(--bg-deep) 50%, var(--surface));
+}
+.add-form__body > .subsection {
+  padding-top: 0;
+  border-top: 0;
+}
+
+/* The form's own heading names it for screen readers; the summary above already shows it. */
+.add-form__body > form > h3:first-child {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

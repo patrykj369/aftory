@@ -8,6 +8,7 @@ import { getOverview, type Overview as OverviewData } from '../api/reports';
 import { fetchSystemInfo, type SystemInfo } from '../api/system';
 import { AfiFigure } from '../components/Brand';
 import { stateTag } from '../components/Exposure';
+import { MetricStrip } from '../components/Metric';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
 import { Link } from '../router';
@@ -76,6 +77,7 @@ export function Overview({
 
   const data = overview.kind === 'ready' ? overview.value : null;
   const sum = (totals: Record<string, number>, states: string[]) => states.reduce((n, s) => n + (totals[s] ?? 0), 0);
+  const allReleases = data ? sum(data.totals, Object.keys(data.totals)) : 0;
   const canSeeSources = tenant ? hasAnyRole(tenant, 'administrator', 'security-manager') : false;
   const empty = data !== null && data.campaigns.length === 0 && data.sources.length === 0 && data.jobs.failing + data.jobs.deadLettered === 0;
 
@@ -96,41 +98,31 @@ export function Overview({
       {data && !empty && (
         <section className="panel" aria-labelledby="overview-attention">
           <h2 id="overview-attention">{t('overview.attention')}</h2>
-          <dl className="facts overview-facts">
-            <div>
-              <dt>{t('overview.activeCampaigns')}</dt>
-              <dd className="overview-count">{data.campaigns.length}</dd>
-            </div>
-            <div>
-              <dt>{t('overview.reviewRequired')}</dt>
-              <dd className="overview-count">{data.campaigns.filter((c) => c.reviewRequired).length}</dd>
-            </div>
-            <div>
-              <dt>{t('overview.affected')}</dt>
-              <dd className="overview-count">{data.totals.affected ?? 0}</dd>
-            </div>
-            <div>
-              <dt>{t('overview.undecided')}</dt>
-              <dd className="overview-count">{sum(data.totals, undecidedStates)}</dd>
-            </div>
-            <div>
-              <dt>{t('overview.expiring')}</dt>
-              <dd className="overview-count">{data.expiring.length}</dd>
-            </div>
-            <div>
-              <dt>{t('overview.sourceIssues')}</dt>
-              <dd className="overview-count">{data.sources.length}</dd>
-            </div>
-            <div>
-              <dt>{t('overview.jobs')}</dt>
-              <dd className="overview-count">{data.jobs.failing + data.jobs.deadLettered}</dd>
-            </div>
-          </dl>
-          <p className="hint">
-            {t('overview.evaluatedAt').replace('{time}', formatDateTime(new Date(data.evaluatedAt)))}
-            {data.closedCampaigns > 0 && ` ${t('overview.closedHidden').replace('{count}', String(data.closedCampaigns))}`}
-            {data.truncated && ` ${t('overview.truncated')}`}
-          </p>
+          <MetricStrip
+            label={t('overview.attention')}
+            asOf={data.evaluatedAt}
+            items={[
+              { key: 'campaigns', label: t('overview.activeCampaigns'), value: data.campaigns.length, href: '/campaigns' },
+              {
+                key: 'review',
+                label: t('overview.reviewRequired'),
+                value: data.campaigns.filter((c) => c.reviewRequired).length,
+                of: data.campaigns.length,
+                attention: 'review',
+              },
+              { key: 'affected', label: t('overview.affected'), value: data.totals.affected ?? 0, of: allReleases, attention: 'affected' },
+              { key: 'undecided', label: t('overview.undecided'), value: sum(data.totals, undecidedStates), of: allReleases, attention: 'review' },
+              { key: 'expiring', label: t('overview.expiring'), value: data.expiring.length, attention: 'review' },
+              { key: 'sources', label: t('overview.sourceIssues'), value: data.sources.length, attention: 'review' },
+              { key: 'jobs', label: t('overview.jobs'), value: data.jobs.failing + data.jobs.deadLettered, attention: 'affected' },
+            ]}
+          />
+          {(data.closedCampaigns > 0 || data.truncated) && (
+            <p className="hint">
+              {data.closedCampaigns > 0 && t('overview.closedHidden').replace('{count}', String(data.closedCampaigns))}
+              {data.truncated && ` ${t('overview.truncated')}`}
+            </p>
+          )}
         </section>
       )}
 
@@ -141,25 +133,46 @@ export function Overview({
             <Link href="/fleet">{t('overview.fleetOpen')}</Link>
           </div>
           <p className="hint">{t('overview.fleetLead')}</p>
-          <dl className="facts overview-facts">
-            {(
-              [
-                ['overview.fleetInstallations', fleet.installations, '/fleet'],
-                ['overview.fleetOverdue', fleet.updateState.overdue, '/fleet?update=overdue'],
-                ['overview.fleetEol', fleet.supportState.eol, '/fleet?support=eol'],
-                ['overview.fleetUnknown', fleet.updateState.unknown, '/fleet?update=unknown'],
-                ['overview.fleetDivergent', fleet.consistency.divergent, '/fleet?consistency=divergent'],
-                ['overview.fleetNotFresh', fleet.installations - fleet.freshness.fresh, '/fleet'],
-              ] as [MessageKey, number, string][]
-            ).map(([key, count, href]) => (
-              <div key={key}>
-                <dt>{t(key)}</dt>
-                <dd className="overview-count">
-                  <Link href={href}>{count}</Link>
-                </dd>
-              </div>
-            ))}
-          </dl>
+          <MetricStrip
+            label={t('overview.fleet')}
+            asOf={fleet.evaluatedAt}
+            items={[
+              { key: 'installations', label: t('overview.fleetInstallations'), value: fleet.installations, href: '/fleet' },
+              {
+                key: 'overdue',
+                label: t('overview.fleetOverdue'),
+                value: fleet.updateState.overdue,
+                of: fleet.installations,
+                href: '/fleet?update=overdue',
+                attention: 'affected',
+              },
+              { key: 'eol', label: t('overview.fleetEol'), value: fleet.supportState.eol, of: fleet.installations, href: '/fleet?support=eol', attention: 'affected' },
+              {
+                key: 'unknown',
+                label: t('overview.fleetUnknown'),
+                value: fleet.updateState.unknown,
+                of: fleet.installations,
+                href: '/fleet?update=unknown',
+                attention: 'review',
+              },
+              {
+                key: 'divergent',
+                label: t('overview.fleetDivergent'),
+                value: fleet.consistency.divergent,
+                of: fleet.installations,
+                href: '/fleet?consistency=divergent',
+                attention: 'review',
+              },
+              {
+                key: 'notFresh',
+                label: t('overview.fleetNotFresh'),
+                value: fleet.installations - fleet.freshness.fresh,
+                of: fleet.installations,
+                href: '/fleet',
+                attention: 'review',
+              },
+            ]}
+          />
         </section>
       )}
 
