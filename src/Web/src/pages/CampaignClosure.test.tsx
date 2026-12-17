@@ -54,7 +54,9 @@ describe('ClosurePanel', () => {
     wrap(<ClosurePanel tenant={tenant(['security-manager'])} client={client()} detail={detail()} busy={false} run={run} />);
 
     expect(screen.getByText('Cannot close yet')).toBeTruthy();
-    expect(screen.getByText('Verified: 1 · covered by an exception: 0 · blocking: 1.')).toBeTruthy();
+    const blocking = screen.getByText('Blocking').closest('.metric');
+    expect(blocking?.textContent).toBe('Blocking1of 2');
+    expect(blocking?.classList.contains('metric--affected')).toBe(true);
     expect(screen.getByText('north-prod')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Close/ })).toBeNull();
   });

@@ -3,7 +3,7 @@
 
 [← Synchronizacja CRM i odkrywanie wydań](62_INSTALLED_BASE_SYNC_RELEASE_DISCOVERY.md) · [Design system](11_DESIGN_SYSTEM.md) · [Marka](10_BRAND_IDENTITY.md) · [Afi](13_MASCOT_SYSTEM.md)
 
-Status: etap 1 zaakceptowany i scalony (PR #66, 2026-12-17); etap 2 (§5) do akceptacji w PR. (właściciel wybrał to zadanie 2026-12-17, a tego samego dnia poprosił o porównanie z systemami klasy enterprise i dopasowanie do nich, §4). Zmienia wspólną warstwę (tokeny, stany, powłoka aplikacji, tabele, kontrolki), nie treść ani kolejność sekcji ekranów. Sylwetka Afi, znak i paleta Cobalt Blue bez zmian (ADR-017).
+Status: etap 1 zaakceptowany i scalony (PR #66, 2026-12-17); etapy 2 i 3 (§5, §6) do akceptacji w PR #67. (właściciel wybrał to zadanie 2026-12-17, a tego samego dnia poprosił o porównanie z systemami klasy enterprise i dopasowanie do nich, §4). Zmienia wspólną warstwę (tokeny, stany, powłoka aplikacji, tabele, kontrolki), nie treść ani kolejność sekcji ekranów. Sylwetka Afi, znak i paleta Cobalt Blue bez zmian (ADR-017).
 
 ## 1. Audyt (lokalna instancja z zestawem demo, 11 ekranów, 1440 px i 390 px)
 
@@ -59,9 +59,19 @@ Właściciel 2026-12-17 po scaleniu etapu 1: „przejdź do kolejnego kroku”.
 
 - Formularze dodawania są zwinięte pod przyciskiem `AddForm` (natywne `details`/`summary`, więc klawiatura i czytnik ekranu działają bez skryptu; ikona plus zmienia się w minus po otwarciu). Dotyczy: produkt, rejestracja wydania, źródło, zaproszenie członka, zadanie kampanii, wyjątek, kontakt w komunikacji, węzeł instalacji. Lista i stan są widoczne od razu, formularz na żądanie. Strona kampanii na 1440 px jest wyraźnie krótsza.
 - Zwinięty formularz nie ma już własnej ramki w ramce: treść stoi w jednym polu, powtórzony nagłówek formularza jest tylko dla czytnika ekranu (przycisk mówi to samo).
-- Liczby w przeglądzie mają mianownik („2 z 4”): dotknięte i nierozstrzygnięte wydania wobec wszystkich wydań, liczby floty wobec wszystkich instalacji. Sam mianownik jest mniejszy i wygaszony, więc liczba nadal czyta się pierwsza.
+- Liczby w przeglądzie mają mianownik („2 z 4”): dotknięte i nierozstrzygnięte instalacje wobec wszystkich instalacji w kampaniach, liczby floty wobec wszystkich instalacji. Sam mianownik jest mniejszy i wygaszony, więc liczba nadal czyta się pierwsza.
 - Filtry przy sumie wpływu w kampanii zostają przyciskami (działają, `aria-pressed`), nie są dekoracyjną ramką.
 
-## 6. Dalej
+## 6. Etap 3: jedna karta metryki (do akceptacji, ten sam PR)
 
-Jednolita karta metryki z czasem (docs/11) i przegląd pozostałych ekranów szczegółów. Pliki kanoniczne w `assets/` nadal w starej palecie (decyzja właściciela z docs/10).
+Właściciel 2026-12-17: „przejdź do kolejnego zadania w tym samym PR”. docs/11 opisuje kartę metryki jako liczbę z jednostką, mianownikiem i czasem danych, bez procentu „secure”.
+
+- Komponent `MetricStrip` (`src/Web/src/components/Metric.tsx`) to jedyne miejsce, które rysuje liczniki. Każda komórka ma etykietę, liczbę (opcjonalnie link do listy), mianownik „z N” i pod paskiem czas wyliczenia (`<time>`).
+- Zero jest wyciszone. Liczba różna od zera, która wymaga człowieka, ma u góry pasek w kolorze stanu: `affected` (dotknięte, zaległe aktualizacje, koniec wsparcia, padające zadania) albo `review` (do przeglądu, brak decyzji, wygasające wyniki, źródła, niespójności). Kolor nigdy nie jest jedynym nośnikiem: etykieta mówi to samo.
+- Użycie: przegląd (Wymaga uwagi, Flota) i zamknięcie kampanii (Zweryfikowane, Objęte wyjątkiem, Blokujące, każde „z N” instalacji w zakresie). Zamiast zdania „Zweryfikowane: 1 · objęte wyjątkiem: 0 · blokujące: 3”.
+- Siatka `auto-fit`, więc pasek wypełnia szerokość bez pustej komórki; na telefonie dwie kolumny.
+- Drobne: angielskie „1 nodes” zastąpione formą „nodes: 1”, tak jak po polsku.
+
+## 7. Dalej
+
+Panel stanu floty (`/fleet`) ma własne przyciski filtrów z licznikami i zostaje przy nich (działają jak filtry, nie jak karta metryki). Pliki kanoniczne w `assets/` nadal w starej palecie (decyzja właściciela z docs/10).

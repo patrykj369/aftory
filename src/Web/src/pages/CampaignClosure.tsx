@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 import { AddForm } from '../components/AddForm';
+import { MetricStrip } from '../components/Metric';
 import { useEffect, useState, type FormEvent } from 'react';
 import type * as campaignsApi from '../api/campaigns';
 import {
@@ -49,6 +50,7 @@ export function ClosurePanel({
   const c = detail.campaign;
   const closure = detail.closure;
   const closed = closedStatuses.includes(c.status);
+  const inScope = closure.verified + closure.excepted + closure.blocking.length;
   const [reason, setReason] = useState('');
   const [history, setHistory] = useState<StatusEvent[] | null>(null);
   const names = new Map(detail.installations.map((r) => [r.exposure.installationId, r.exposure.installationExternalId]));
@@ -90,13 +92,17 @@ export function ClosurePanel({
               <span className="status status-unknown">{t('closure.notReady')}</span>
             )}
           </p>
-          <p className="hint">
-            {t('closure.counts')
-              .replace('{verified}', String(closure.verified))
-              .replace('{excepted}', String(closure.excepted))
-              .replace('{blocking}', String(closure.blocking.length))}
-            {closure.newInstallationIds.length > 0 && ` ${t('closure.newWaiting').replace('{count}', String(closure.newInstallationIds.length))}`}
-          </p>
+          <MetricStrip
+            label={t('closure.title')}
+            items={[
+              { key: 'verified', label: t('closure.metric.verified'), value: closure.verified, of: inScope },
+              { key: 'excepted', label: t('closure.metric.excepted'), value: closure.excepted, of: inScope, attention: 'review' },
+              { key: 'blocking', label: t('closure.metric.blocking'), value: closure.blocking.length, of: inScope, attention: 'affected' },
+            ]}
+          />
+          {closure.newInstallationIds.length > 0 && (
+            <p className="hint">{t('closure.newWaiting').replace('{count}', String(closure.newInstallationIds.length))}</p>
+          )}
           {closure.blocking.length > 0 && (
             <ul className="catalog">
               {closure.blocking.map((u) => (
