@@ -33,7 +33,7 @@ Lokalny build (`npm run check`: typy, 23 testy, build z prerenderem), podgląd `
 
 ## 3. Co blokuje publikację
 
-1. Repozytorium publiczne i pierwsze wydanie (decyzja właściciela z 2026-11-29, AGENTS.md): potem `HAS_RELEASE = true`.
+1. Pierwsze wydanie na GitHub Releases (decyzja właściciela z 2026-11-29, AGENTS.md). Repozytorium jest już publiczne, a wydań na dziś jest 0. Po wydaniu ustawić `HAS_RELEASE = true`.
 2. Domena (docs/64 §3) i build z `SITE_URL` (adresy OG, `og:url`, canonical).
 3. NOTICE.md: nota praw autorskich i kontakt licencyjny (dane od właściciela).
 4. Znak: ręczne sprawdzenie WIPO i TMview, decyzja o zgłoszeniu (docs/64 §1).
