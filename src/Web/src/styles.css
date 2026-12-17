@@ -110,6 +110,13 @@ p {
   outline-offset: 2px;
   border-radius: 4px;
 }
+/* Date and time fields move focus between their own parts, where :focus-visible does not always match the field. */
+input[type='date']:focus-within,
+input[type='datetime-local']:focus-within,
+input[type='time']:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
 
 .visually-hidden {
   position: absolute;
@@ -457,6 +464,8 @@ p {
 .main {
   padding: 24px 32px 48px;
   display: grid;
+  /* One column that may shrink below its content: wide tables scroll inside their own wrapper, never the page (WCAG 1.4.10 at 320 px). */
+  grid-template-columns: minmax(0, 1fr);
   gap: 24px;
   align-content: start;
   width: 100%;
@@ -733,6 +742,8 @@ button:disabled {
 /* Members */
 .table-wrap {
   overflow-x: auto;
+  /* Keeps visually hidden labels inside the scrolling box, so they never widen the page. */
+  position: relative;
 }
 .table {
   width: 100%;

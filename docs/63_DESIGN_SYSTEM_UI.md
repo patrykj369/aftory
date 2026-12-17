@@ -3,7 +3,7 @@
 
 [← Synchronizacja CRM i odkrywanie wydań](62_INSTALLED_BASE_SYNC_RELEASE_DISCOVERY.md) · [Design system](11_DESIGN_SYSTEM.md) · [Marka](10_BRAND_IDENTITY.md) · [Afi](13_MASCOT_SYSTEM.md)
 
-Status: etap 1 zaakceptowany i scalony (PR #66, 2026-12-17); etapy 2 i 3 (§5, §6) do akceptacji w PR #67. (właściciel wybrał to zadanie 2026-12-17, a tego samego dnia poprosił o porównanie z systemami klasy enterprise i dopasowanie do nich, §4). Zmienia wspólną warstwę (tokeny, stany, powłoka aplikacji, tabele, kontrolki), nie treść ani kolejność sekcji ekranów. Sylwetka Afi, znak i paleta Cobalt Blue bez zmian (ADR-017).
+Status: etap 1 zaakceptowany i scalony (PR #66, 2026-12-17); etapy 2–4 (§5–§7) do akceptacji w PR #67; po nim zadanie zamknięte. (właściciel wybrał to zadanie 2026-12-17, a tego samego dnia poprosił o porównanie z systemami klasy enterprise i dopasowanie do nich, §4). Zmienia wspólną warstwę (tokeny, stany, powłoka aplikacji, tabele, kontrolki), nie treść ani kolejność sekcji ekranów. Sylwetka Afi, znak i paleta Cobalt Blue bez zmian (ADR-017).
 
 ## 1. Audyt (lokalna instancja z zestawem demo, 11 ekranów, 1440 px i 390 px)
 
@@ -72,6 +72,21 @@ Właściciel 2026-12-17: „przejdź do kolejnego zadania w tym samym PR”. doc
 - Siatka `auto-fit`, więc pasek wypełnia szerokość bez pustej komórki; na telefonie dwie kolumny.
 - Drobne: angielskie „1 nodes” zastąpione formą „nodes: 1”, tak jak po polsku.
 
-## 7. Dalej
+## 7. Etap 4: domknięcie PSCP-070/071 (ten sam PR)
 
-Panel stanu floty (`/fleet`) ma własne przyciski filtrów z licznikami i zostaje przy nich (działają jak filtry, nie jak karta metryki). Pliki kanoniczne w `assets/` nadal w starej palecie (decyzja właściciela z docs/10).
+Właściciel 2026-12-17: „lecisz z kolejnym zadaniem w tym samym PR”. Sprawdzone kryteria PSCP-070 (czytelność w 32 px, klawiatura, reduced motion) na lokalnej instancji demo, 18 ekranów (listy i strony szczegółów).
+
+| Kryterium | Jak sprawdzone | Wynik |
+|---|---|---|
+| Fokus z klawiatury | Tab przez każdy ekran (do 120 kroków), dla każdego elementu obwódka i położenie w oknie | Każdy element ma obwódkę 2 px w `--accent` (kontrast 7,4–8,9:1 do tła). Pola daty i czasu gubiły ją na swoich częściach: dodane `:focus-within`. Test pilnuje, że obwódkę zdejmuje tylko `.main:focus` (cel linku „przejdź do treści”, fokus tylko ze skryptu) |
+| Nazwy i etykiety | Każdy przycisk, link, pole i `summary` ma nazwę; pola mają etykietę; brak powtórzonych `id`; jeden `h1`, nagłówki bez przeskoków | Bez uwag |
+| Reduced motion | Przeglądarka z `prefers-reduced-motion: reduce`, 8 s na przeglądzie | 0 aktywnych animacji (mrugnięcie Afi wyłączone w kodzie), 0 elementów z przejściem |
+| Afi w małym rozmiarze | Favicon i znak w 16, 24, 32, 48 px na ciemnym i jasnym tle | Sylwetka i oczy czytelne od 24 px, w 16 px jako kształt; bez zmian geometrii |
+| Zawijanie (WCAG 1.4.10) | Okno 320 px, każdy element treści w szerokości strony | Dwie strony były szersze (Członkowie, Integracje): siatka `main` dostała kolumnę `minmax(0, 1fr)`, a `.table-wrap` `position: relative`, więc szerokie tabele przewijają się w swoim polu, a ukryte etykiety nie poszerzają strony |
+| Kontrast tokenów | `designTokens.test.ts` | Dodane tła nagłówka tabeli i wiersza pod kursorem: wszystkie kolory tekstu ≥ 4,5:1 |
+
+Po tym PSCP-070 i PSCP-071 są w DONE_TASKS.md.
+
+## 8. Dalej
+
+Panel stanu floty (`/fleet`) ma własne przyciski filtrów z licznikami i zostaje przy nich (działają jak filtry, nie jak karta metryki). Pliki kanoniczne w `assets/` nadal w starej palecie (decyzja właściciela z docs/10). Kolejne w strumieniu design: PSCP-072/074/073 (strona i Afi), poza aplikacją.

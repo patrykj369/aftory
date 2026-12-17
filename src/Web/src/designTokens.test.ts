@@ -25,7 +25,8 @@ const contrast = (a: string, b: string) => {
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
 };
 
-const backgrounds = ['bg', 'bg-deep', 'surface', 'elevated'];
+// surface-2 is the table header and row-hover the hovered row (PSCP-071): text sits on them too.
+const backgrounds = ['bg', 'bg-deep', 'surface', 'elevated', 'surface-2', 'row-hover'];
 
 describe('design tokens (WCAG 2.2 AA)', () => {
   it.each(['text', 'muted', 'accent', 'verified', 'review-text'])('text colour %s is readable on every surface', (fg) => {
@@ -55,5 +56,11 @@ describe('design tokens (WCAG 2.2 AA)', () => {
 
   it('switches off transitions and animations for people who prefer reduced motion', () => {
     expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)\s*{\s*\*\s*{\s*transition: none !important;\s*animation: none !important;/);
+  });
+
+  it('never hides the keyboard focus ring, except on the skip-link target that only receives focus from a script', () => {
+    expect(/:focus-visible\s*{[^}]*outline:\s*2px solid var\(--accent\)/.test(css)).toBe(true);
+    const hidden = [...css.matchAll(/([^{}]+){[^}]*outline:\s*(?:none|0)\s*;/g)].map((m) => (m[1] ?? '').trim());
+    expect(hidden).toEqual(['.main:focus']);
   });
 });

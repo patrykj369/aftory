@@ -30,6 +30,7 @@ the application shows it as text, never as HTML. Format and rules: docs/49 §6a.
 - Clearer states: every state carries its own icon and outline (verified, affected, needs review, unknown, information), and affected is the most visible one. The menu is grouped by the work, and on a phone it opens from a Menu button. Tables, forms and buttons share one size and spacing scale, and your name, language and sign-out are in the account menu at the top right.
 - Forms for adding things (products, sources, members, tasks, exceptions, contacts, nodes) stay folded behind one button until you need them, so long pages are shorter. Overview counts show what they are out of, for example "2 of 4" installations affected.
 - Counts share one look: each shows what it is out of and when it was computed, zero is quiet, and a count that needs someone is marked with its state. Campaign closure shows verified, excepted and blocking installations this way.
+- Keyboard focus is visible everywhere, date and time fields included, and pages fit a 320 px wide screen: wide tables scroll inside their own box.
 - aftory-emit deployment accepts GitHub Actions job.status (success, failure, cancelled). docs/61 describes how a GitHub Actions workflow sends releases, SBOMs and deployments to Aftory with the same contract as Azure DevOps.
 
 ### pl
@@ -53,6 +54,7 @@ the application shows it as text, never as HTML. Format and rules: docs/49 §6a.
 - Czytelniejsze stany: każdy stan ma własną ikonę i obramowanie (potwierdzony, dotknięty, do przeglądu, nieznany, informacja), a dotknięty jest najbardziej widoczny. Menu jest pogrupowane według pracy, a na telefonie otwiera się przyciskiem Menu. Tabele, formularze i przyciski mają jedną skalę rozmiarów i odstępów, a imię, język i wylogowanie są w menu konta w prawym górnym rogu.
 - Formularze dodawania (produkty, źródła, członkowie, zadania, wyjątki, kontakty, węzły) są zwinięte pod jednym przyciskiem, dopóki ich nie potrzebujesz, więc długie strony są krótsze. Liczby w przeglądzie pokazują, z ilu są, na przykład „2 z 4” dotkniętych instalacji.
 - Liczniki wyglądają jednakowo: każdy pokazuje, z ilu jest i kiedy go policzono, zero jest wyciszone, a liczba wymagająca człowieka ma znak swojego stanu. Zamknięcie kampanii pokazuje tak instalacje zweryfikowane, objęte wyjątkiem i blokujące.
+- Fokus klawiatury jest widoczny wszędzie, także w polach daty i czasu, a strony mieszczą się na ekranie szerokim na 320 px: szerokie tabele przewijają się we własnym polu.
 - aftory-emit deployment przyjmuje job.status z GitHub Actions (success, failure, cancelled). docs/61 opisuje, jak workflow GitHub Actions wysyła do Aftory wydania, SBOM i wdrożenia tym samym kontraktem co Azure DevOps.
 
 ## 0.1.0 (2026-12-10)
