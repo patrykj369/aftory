@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+import { AddForm } from '../components/AddForm';
 import { useEffect, useState, type FormEvent } from 'react';
 import { ApiError } from '../api/client';
 import type { Membership } from '../api/identity';
@@ -194,35 +195,37 @@ function CreateSource({ tenant, client }: { tenant: Membership; client: SourcesC
         <h2 id="new-source-title">{t('sources.new')}</h2>
         <p className="hint">{t('sources.newLead')}</p>
       </div>
-      <form className="form" onSubmit={(e) => void submit(e)}>
-        <div className="form-row">
-          <label className="field">
-            <span>{t('sources.name')}</span>
-            <input value={name} onChange={(e) => setName(e.target.value)} maxLength={200} required />
-          </label>
-          <label className="field">
-            <span>{t('sources.typeLabel')}</span>
-            <select value={type} onChange={(e) => setType(e.target.value as SourceType)}>
-              {sourceTypes.map((s) => (
-                <option key={s} value={s}>
-                  {t(`sources.type.${s}` as MessageKey)}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-        <KindPicker value={kinds} onChange={setKinds} />
-        {error && (
-          <p className="notice" role="alert">
-            {error}
-          </p>
-        )}
-        <div>
-          <button type="submit" className="button-primary" disabled={busy || !name.trim()}>
-            {t('sources.create')}
-          </button>
-        </div>
-      </form>
+      <AddForm label={t('sources.create')}>
+        <form className="form" onSubmit={(e) => void submit(e)}>
+          <div className="form-row">
+            <label className="field">
+              <span>{t('sources.name')}</span>
+              <input value={name} onChange={(e) => setName(e.target.value)} maxLength={200} required />
+            </label>
+            <label className="field">
+              <span>{t('sources.typeLabel')}</span>
+              <select value={type} onChange={(e) => setType(e.target.value as SourceType)}>
+                {sourceTypes.map((s) => (
+                  <option key={s} value={s}>
+                    {t(`sources.type.${s}` as MessageKey)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <KindPicker value={kinds} onChange={setKinds} />
+          {error && (
+            <p className="notice" role="alert">
+              {error}
+            </p>
+          )}
+          <div>
+            <button type="submit" className="button-primary" disabled={busy || !name.trim()}>
+              {t('sources.create')}
+            </button>
+          </div>
+        </form>
+      </AddForm>
     </section>
   );
 }

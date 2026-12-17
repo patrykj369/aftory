@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+import { AddForm } from '../components/AddForm';
 import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import { ApiError } from '../api/client';
 import type { Membership } from '../api/identity';
@@ -276,43 +277,45 @@ function RegisterRelease({
         <h2 id="register-title">{t('register.title')}</h2>
         <p className="hint">{t('register.lead')}</p>
       </div>
-      <form className="form" onSubmit={(e) => void submit(e)}>
-        <label className="field">
-          <span>{t('register.file')}</span>
-          <input type="file" accept="application/json,.json" onChange={(e) => void load(e)} />
-        </label>
-        <label className="field">
-          <span>{t('register.manifest')}</span>
-          <textarea className="mono" rows={8} value={text} onChange={(e) => setText(e.target.value)} spellCheck={false} required />
-        </label>
-        {outcome?.kind === 'error' && (
-          <div className="notice" role="alert">
-            <p>{outcome.message}</p>
-            {outcome.fields.length > 0 && (
-              <ul className="field-errors">
-                {outcome.fields.map(([field, messages]) => (
-                  <li key={field}>
-                    <span className="mono">{field}</span>: {messages.join(' ')}
-                  </li>
-                ))}
-              </ul>
-            )}
+      <AddForm label={t('register.submit')}>
+        <form className="form" onSubmit={(e) => void submit(e)}>
+          <label className="field">
+            <span>{t('register.file')}</span>
+            <input type="file" accept="application/json,.json" onChange={(e) => void load(e)} />
+          </label>
+          <label className="field">
+            <span>{t('register.manifest')}</span>
+            <textarea className="mono" rows={8} value={text} onChange={(e) => setText(e.target.value)} spellCheck={false} required />
+          </label>
+          {outcome?.kind === 'error' && (
+            <div className="notice" role="alert">
+              <p>{outcome.message}</p>
+              {outcome.fields.length > 0 && (
+                <ul className="field-errors">
+                  {outcome.fields.map(([field, messages]) => (
+                    <li key={field}>
+                      <span className="mono">{field}</span>: {messages.join(' ')}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+          {outcome && outcome.kind !== 'error' && (
+            <p className="notice" role="status">
+              {t(outcome.kind === 'created' ? 'register.created' : 'register.unchanged')}{' '}
+              <Link href={`/releases/${outcome.release.id}`} className="mono">
+                {outcome.release.releaseExternalId}
+              </Link>
+            </p>
+          )}
+          <div>
+            <button type="submit" className="button-primary" disabled={busy || text.trim() === ''}>
+              {t('register.submit')}
+            </button>
           </div>
-        )}
-        {outcome && outcome.kind !== 'error' && (
-          <p className="notice" role="status">
-            {t(outcome.kind === 'created' ? 'register.created' : 'register.unchanged')}{' '}
-            <Link href={`/releases/${outcome.release.id}`} className="mono">
-              {outcome.release.releaseExternalId}
-            </Link>
-          </p>
-        )}
-        <div>
-          <button type="submit" className="button-primary" disabled={busy || text.trim() === ''}>
-            {t('register.submit')}
-          </button>
-        </div>
-      </form>
+        </form>
+      </AddForm>
     </section>
   );
 }

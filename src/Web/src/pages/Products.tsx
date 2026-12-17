@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+import { AddForm } from '../components/AddForm';
 import { useEffect, useState, type FormEvent } from 'react';
 import { ApiError } from '../api/client';
 import type { Membership } from '../api/identity';
@@ -174,37 +175,39 @@ function CreateProduct({ tenant, client }: { tenant: Membership; client: Api }) 
         <h2 id="create-product-title">{t('products.create')}</h2>
         <p className="hint">{t('products.createLead')}</p>
       </div>
-      <form className="form" onSubmit={(e) => void submit(e)}>
-        <div className="form-row form-row--even">
-          <label className="field">
-            <span>{t('products.name')}</span>
-            <input value={name} onChange={(e) => setName(e.target.value)} maxLength={200} required />
-          </label>
-          <label className="field">
-            <span>{t('products.externalId')}</span>
-            <input
-              className="mono"
-              value={externalId}
-              onChange={(e) => setExternalId(e.target.value)}
-              maxLength={128}
-              pattern="[A-Za-z0-9][A-Za-z0-9._:/\-]*"
-              title={t('products.externalIdHint')}
-              required
-            />
-          </label>
-        </div>
-        <p className="hint">{t('products.externalIdHint')}</p>
-        {error && (
-          <p className="notice" role="alert">
-            {error}
-          </p>
-        )}
-        <div>
-          <button type="submit" className="button-primary" disabled={busy}>
-            {t('products.createSubmit')}
-          </button>
-        </div>
-      </form>
+      <AddForm label={t('products.createSubmit')}>
+        <form className="form" onSubmit={(e) => void submit(e)}>
+          <div className="form-row form-row--even">
+            <label className="field">
+              <span>{t('products.name')}</span>
+              <input value={name} onChange={(e) => setName(e.target.value)} maxLength={200} required />
+            </label>
+            <label className="field">
+              <span>{t('products.externalId')}</span>
+              <input
+                className="mono"
+                value={externalId}
+                onChange={(e) => setExternalId(e.target.value)}
+                maxLength={128}
+                pattern="[A-Za-z0-9][A-Za-z0-9._:/\-]*"
+                title={t('products.externalIdHint')}
+                required
+              />
+            </label>
+          </div>
+          <p className="hint">{t('products.externalIdHint')}</p>
+          {error && (
+            <p className="notice" role="alert">
+              {error}
+            </p>
+          )}
+          <div>
+            <button type="submit" className="button-primary" disabled={busy}>
+              {t('products.createSubmit')}
+            </button>
+          </div>
+        </form>
+      </AddForm>
     </section>
   );
 }

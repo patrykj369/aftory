@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+import { AddForm } from '../components/AddForm';
 import { useEffect, useState, type FormEvent } from 'react';
 import type * as campaignsApi from '../api/campaigns';
 import {
@@ -254,30 +255,32 @@ export function ExceptionsPanel({
         </ul>
       )}
       {decide && detail.installations.length > 0 && (
-        <form className="form-inline exceptions-form" onSubmit={grant}>
-          <label className="field field--narrow">
-            <span>{t('exceptions.installation')}</span>
-            <select value={installationId} required onChange={(e) => setInstallationId(e.target.value)}>
-              <option value="">{t('exceptions.choose')}</option>
-              {detail.installations.map((r) => (
-                <option key={r.exposure.installationId} value={r.exposure.installationId}>
-                  {r.exposure.installationExternalId}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="field">
-            <span>{t('exceptions.reason')}</span>
-            <input value={reason} required minLength={10} maxLength={2000} onChange={(e) => setReason(e.target.value)} />
-          </label>
-          <label className="field field--narrow">
-            <span>{t('exceptions.expires')}</span>
-            <input type="date" value={until} required onChange={(e) => setUntil(e.target.value)} />
-          </label>
-          <button type="submit" className="button-secondary" disabled={busy || !installationId || reason.trim().length < 10 || !until}>
-            {t('exceptions.grant')}
-          </button>
-        </form>
+        <AddForm label={t('exceptions.grant')}>
+          <form className="form-inline exceptions-form" onSubmit={grant}>
+            <label className="field field--narrow">
+              <span>{t('exceptions.installation')}</span>
+              <select value={installationId} required onChange={(e) => setInstallationId(e.target.value)}>
+                <option value="">{t('exceptions.choose')}</option>
+                {detail.installations.map((r) => (
+                  <option key={r.exposure.installationId} value={r.exposure.installationId}>
+                    {r.exposure.installationExternalId}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="field">
+              <span>{t('exceptions.reason')}</span>
+              <input value={reason} required minLength={10} maxLength={2000} onChange={(e) => setReason(e.target.value)} />
+            </label>
+            <label className="field field--narrow">
+              <span>{t('exceptions.expires')}</span>
+              <input type="date" value={until} required onChange={(e) => setUntil(e.target.value)} />
+            </label>
+            <button type="submit" className="button-secondary" disabled={busy || !installationId || reason.trim().length < 10 || !until}>
+              {t('exceptions.grant')}
+            </button>
+          </form>
+        </AddForm>
       )}
     </section>
   );
@@ -358,44 +361,46 @@ export function CommunicationsPanel({ tenant, client, detail, canEdit }: { tenan
         </p>
       )}
       {canEdit && detail.installations.length > 0 && (
-        <form className="form-inline communications-form" onSubmit={submit}>
-          <label className="field field--narrow">
-            <span>{t('exceptions.installation')}</span>
-            <select value={installationId} required onChange={(e) => setInstallationId(e.target.value)}>
-              <option value="">{t('exceptions.choose')}</option>
-              {detail.installations.map((r) => (
-                <option key={r.exposure.installationId} value={r.exposure.installationId}>
-                  {r.exposure.installationExternalId}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="field field--narrow">
-            <span>{t('communications.channel')}</span>
-            <select value={channel} onChange={(e) => setChannel(e.target.value as CommunicationChannel)}>
-              {channels.map((ch) => (
-                <option key={ch} value={ch}>
-                  {t(`communications.channel.${ch}` as MessageKey)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="field field--narrow">
-            <span>{t('communications.when')}</span>
-            <input type="datetime-local" value={when} required onChange={(e) => setWhen(e.target.value)} />
-          </label>
-          <label className="field field--narrow">
-            <span>{t('communications.recipient')}</span>
-            <input value={recipient} maxLength={200} placeholder={t('communications.recipientHint')} onChange={(e) => setRecipient(e.target.value)} />
-          </label>
-          <label className="field form-inline__full">
-            <span>{t('communications.outcome')}</span>
-            <input value={outcome} required maxLength={2000} onChange={(e) => setOutcome(e.target.value)} />
-          </label>
-          <button type="submit" className="button-secondary" disabled={busy || !installationId || !when || outcome.trim() === ''}>
-            {t('communications.record')}
-          </button>
-        </form>
+        <AddForm label={t('communications.add')}>
+          <form className="form-inline communications-form" onSubmit={submit}>
+            <label className="field field--narrow">
+              <span>{t('exceptions.installation')}</span>
+              <select value={installationId} required onChange={(e) => setInstallationId(e.target.value)}>
+                <option value="">{t('exceptions.choose')}</option>
+                {detail.installations.map((r) => (
+                  <option key={r.exposure.installationId} value={r.exposure.installationId}>
+                    {r.exposure.installationExternalId}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="field field--narrow">
+              <span>{t('communications.channel')}</span>
+              <select value={channel} onChange={(e) => setChannel(e.target.value as CommunicationChannel)}>
+                {channels.map((ch) => (
+                  <option key={ch} value={ch}>
+                    {t(`communications.channel.${ch}` as MessageKey)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="field field--narrow">
+              <span>{t('communications.when')}</span>
+              <input type="datetime-local" value={when} required onChange={(e) => setWhen(e.target.value)} />
+            </label>
+            <label className="field field--narrow">
+              <span>{t('communications.recipient')}</span>
+              <input value={recipient} maxLength={200} placeholder={t('communications.recipientHint')} onChange={(e) => setRecipient(e.target.value)} />
+            </label>
+            <label className="field form-inline__full">
+              <span>{t('communications.outcome')}</span>
+              <input value={outcome} required maxLength={2000} onChange={(e) => setOutcome(e.target.value)} />
+            </label>
+            <button type="submit" className="button-secondary" disabled={busy || !installationId || !when || outcome.trim() === ''}>
+              {t('communications.record')}
+            </button>
+          </form>
+        </AddForm>
       )}
     </section>
   );

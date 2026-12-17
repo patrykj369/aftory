@@ -2307,3 +2307,86 @@ tr[aria-selected='true'] {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* Add forms folded behind one button (PSCP-071 stage 2): the summary looks like a secondary button with a plus. */
+.add-form {
+  display: grid;
+  gap: 12px;
+}
+.add-form__summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  min-height: var(--control-h);
+  padding: 5px 14px 5px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  background: var(--elevated);
+  color: var(--text);
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+.add-form__summary::-webkit-details-marker {
+  display: none;
+}
+.add-form__summary:hover {
+  border-color: color-mix(in srgb, var(--border) 40%, var(--muted));
+}
+.add-form__icon {
+  position: relative;
+  width: 12px;
+  height: 12px;
+}
+.add-form__icon::before,
+.add-form__icon::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 12px;
+  height: 2px;
+  border-radius: 1px;
+  background: currentColor;
+  transform: translate(-50%, -50%);
+  transition: transform 160ms ease;
+}
+.add-form__icon::after {
+  transform: translate(-50%, -50%) rotate(90deg);
+}
+.add-form[open] .add-form__icon::after {
+  transform: translate(-50%, -50%) rotate(0deg);
+}
+.add-form[open] > .add-form__summary {
+  background: transparent;
+}
+.add-form__body {
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  background: color-mix(in srgb, var(--bg-deep) 50%, var(--surface));
+}
+.add-form__body > .subsection {
+  padding-top: 0;
+  border-top: 0;
+}
+
+/* Metric denominators: "of 4" under a count (docs/11 Metric card). */
+.overview-of {
+  font-size: var(--text-xs);
+  line-height: 16px;
+  font-weight: 400;
+  color: var(--muted);
+  margin-left: 6px;
+}
+/* The form's own heading names it for screen readers; the summary above already shows it. */
+.add-form__body > form > h3:first-child {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

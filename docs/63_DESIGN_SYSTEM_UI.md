@@ -3,7 +3,7 @@
 
 [← Synchronizacja CRM i odkrywanie wydań](62_INSTALLED_BASE_SYNC_RELEASE_DISCOVERY.md) · [Design system](11_DESIGN_SYSTEM.md) · [Marka](10_BRAND_IDENTITY.md) · [Afi](13_MASCOT_SYSTEM.md)
 
-Status: do akceptacji właściciela w PR (właściciel wybrał to zadanie 2026-12-17, a tego samego dnia poprosił o porównanie z systemami klasy enterprise i dopasowanie do nich, §4). Zmienia wspólną warstwę (tokeny, stany, powłoka aplikacji, tabele, kontrolki), nie treść ani kolejność sekcji ekranów. Sylwetka Afi, znak i paleta Cobalt Blue bez zmian (ADR-017).
+Status: etap 1 zaakceptowany i scalony (PR #66, 2026-12-17); etap 2 (§5) do akceptacji w PR. (właściciel wybrał to zadanie 2026-12-17, a tego samego dnia poprosił o porównanie z systemami klasy enterprise i dopasowanie do nich, §4). Zmienia wspólną warstwę (tokeny, stany, powłoka aplikacji, tabele, kontrolki), nie treść ani kolejność sekcji ekranów. Sylwetka Afi, znak i paleta Cobalt Blue bez zmian (ADR-017).
 
 ## 1. Audyt (lokalna instancja z zestawem demo, 11 ekranów, 1440 px i 390 px)
 
@@ -16,7 +16,7 @@ Status: do akceptacji właściciela w PR (właściciel wybrał to zadanie 2026-1
 | Na telefonie poziomo przewijane menu i zawinięty pasek konta zajmują ok. 200 px nad treścią | wszystkie ekrany | Mniej niż 3/4 ekranu na treść, pozycje menu ukryte poza krawędzią |
 | Liczby jako podkreślone linki, metryki w jednej kolumnie na telefonie | przegląd, flota | Podkreślenie czyta się jak błąd pisowni; długa kolumna pojedynczych liczb |
 
-## 2. Decyzje (do akceptacji)
+## 2. Decyzje (etap 1, zaakceptowane)
 
 | Temat | Decyzja |
 |---|---|
@@ -53,6 +53,15 @@ Przejrzane systemy: IBM Carbon (typografia produktowa, tabele danych), Atlassian
 
 Źródła: [Carbon: tabela danych](https://carbondesignsystem.com/components/data-table/style), [Carbon: zestawy typografii](https://carbondesignsystem.com/elements/typography/type-sets/), [Atlassian: odstępy](https://atlassian.design/foundations/spacing), [Atlassian: nagłówek strony](https://atlassian.design/components/page-header).
 
-## 5. Następny etap (po akceptacji)
+## 5. Etap 2: formularze, mianowniki, mniej ramek (do akceptacji)
 
-Ekrany po kolei: mniej zagnieżdżonych ramek (sekcja jako nagłówek i linia zamiast karty w karcie), formularze dodawania (zadania, wyjątki, komunikacja) zwinięte pod przyciskiem, jednolita karta metryki z mianownikiem i czasem (docs/11). Pliki kanoniczne w `assets/` nadal w starej palecie (decyzja właściciela z docs/10).
+Właściciel 2026-12-17 po scaleniu etapu 1: „przejdź do kolejnego kroku”.
+
+- Formularze dodawania są zwinięte pod przyciskiem `AddForm` (natywne `details`/`summary`, więc klawiatura i czytnik ekranu działają bez skryptu; ikona plus zmienia się w minus po otwarciu). Dotyczy: produkt, rejestracja wydania, źródło, zaproszenie członka, zadanie kampanii, wyjątek, kontakt w komunikacji, węzeł instalacji. Lista i stan są widoczne od razu, formularz na żądanie. Strona kampanii na 1440 px jest wyraźnie krótsza.
+- Zwinięty formularz nie ma już własnej ramki w ramce: treść stoi w jednym polu, powtórzony nagłówek formularza jest tylko dla czytnika ekranu (przycisk mówi to samo).
+- Liczby w przeglądzie mają mianownik („2 z 4”): dotknięte i nierozstrzygnięte wydania wobec wszystkich wydań, liczby floty wobec wszystkich instalacji. Sam mianownik jest mniejszy i wygaszony, więc liczba nadal czyta się pierwsza.
+- Filtry przy sumie wpływu w kampanii zostają przyciskami (działają, `aria-pressed`), nie są dekoracyjną ramką.
+
+## 6. Dalej
+
+Jednolita karta metryki z czasem (docs/11) i przegląd pozostałych ekranów szczegółów. Pliki kanoniczne w `assets/` nadal w starej palecie (decyzja właściciela z docs/10).

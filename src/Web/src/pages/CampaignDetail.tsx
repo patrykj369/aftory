@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+import { AddForm } from '../components/AddForm';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import * as campaignsApi from '../api/campaigns';
 import { finalTaskStatuses, taskTypes, type CampaignDetail as Detail, type CampaignExceptionRecord, type CampaignTask, type TaskType } from '../api/campaigns';
@@ -603,40 +604,42 @@ function NewTask({
 
   return (
     <div className="subsection">
-      <form className="form-inline" onSubmit={submit}>
-        <label className="field field--narrow">
-          <span>{t('campaign.task.type')}</span>
-          <select value={type} onChange={(e) => setType(e.target.value as TaskType)}>
-            {taskTypes.map((k) => (
-              <option key={k} value={k}>
-                {t(`campaign.task.type.${k}` as MessageKey)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="field">
-          <span>{t('campaign.task.title')}</span>
-          <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} required />
-        </label>
-        <label className="field field--narrow">
-          <span>{t('campaign.task.installation')}</span>
-          <select value={installationId} onChange={(e) => setInstallationId(e.target.value)}>
-            <option value="">{t('campaign.task.any')}</option>
-            {installations.map((i) => (
-              <option key={i.installationId} value={i.installationId}>
-                {i.installationExternalId}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="field field--narrow">
-          <span>{t('campaign.task.owner')}</span>
-          <input value={owner} onChange={(e) => setOwner(e.target.value)} maxLength={200} />
-        </label>
-        <button type="submit" className="button-secondary" disabled={busy || !title.trim()}>
-          {t('campaign.task.add')}
-        </button>
-      </form>
+      <AddForm label={t('campaign.task.add')}>
+        <form className="form-inline" onSubmit={submit}>
+          <label className="field field--narrow">
+            <span>{t('campaign.task.type')}</span>
+            <select value={type} onChange={(e) => setType(e.target.value as TaskType)}>
+              {taskTypes.map((k) => (
+                <option key={k} value={k}>
+                  {t(`campaign.task.type.${k}` as MessageKey)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            <span>{t('campaign.task.title')}</span>
+            <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} required />
+          </label>
+          <label className="field field--narrow">
+            <span>{t('campaign.task.installation')}</span>
+            <select value={installationId} onChange={(e) => setInstallationId(e.target.value)}>
+              <option value="">{t('campaign.task.any')}</option>
+              {installations.map((i) => (
+                <option key={i.installationId} value={i.installationId}>
+                  {i.installationExternalId}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field field--narrow">
+            <span>{t('campaign.task.owner')}</span>
+            <input value={owner} onChange={(e) => setOwner(e.target.value)} maxLength={200} />
+          </label>
+          <button type="submit" className="button-secondary" disabled={busy || !title.trim()}>
+            {t('campaign.task.add')}
+          </button>
+        </form>
+      </AddForm>
     </div>
   );
 }

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+import { AddForm } from '../components/AddForm';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { ApiError } from '../api/client';
 import * as identityApi from '../api/identity';
@@ -203,37 +204,39 @@ function InviteForm({ tenant, client, onCreated }: { tenant: Membership; client:
         <h2 id="invite-title">{t('invite.title')}</h2>
         <p className="hint">{t('invite.lead')}</p>
       </div>
-      <form className="form" onSubmit={(e) => void submit(e)}>
-        <fieldset className="roles">
-          <legend>{t('invite.roles')}</legend>
-          {allRoles.map((r) => (
-            <label key={r} className="check">
-              <input type="checkbox" checked={selected.includes(r)} onChange={() => toggle(r)} />
-              {t(roleKey(r))}
+      <AddForm label={t('invite.create')}>
+        <form className="form" onSubmit={(e) => void submit(e)}>
+          <fieldset className="roles">
+            <legend>{t('invite.roles')}</legend>
+            {allRoles.map((r) => (
+              <label key={r} className="check">
+                <input type="checkbox" checked={selected.includes(r)} onChange={() => toggle(r)} />
+                {t(roleKey(r))}
+              </label>
+            ))}
+          </fieldset>
+          <div className="form-row">
+            <label className="field">
+              <span>{t('invite.note')}</span>
+              <input type="text" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} />
             </label>
-          ))}
-        </fieldset>
-        <div className="form-row">
-          <label className="field">
-            <span>{t('invite.note')}</span>
-            <input type="text" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} />
-          </label>
-          <label className="field field--narrow">
-            <span>{t('invite.days')}</span>
-            <input type="number" min={1} max={30} value={days} onChange={(e) => setDays(Math.min(30, Math.max(1, Number(e.target.value) || 1)))} />
-          </label>
-        </div>
-        {error && (
-          <p className="notice" role="alert">
-            {error}
-          </p>
-        )}
-        <div>
-          <button type="submit" className="button-primary" disabled={busy}>
-            {t('invite.create')}
-          </button>
-        </div>
-      </form>
+            <label className="field field--narrow">
+              <span>{t('invite.days')}</span>
+              <input type="number" min={1} max={30} value={days} onChange={(e) => setDays(Math.min(30, Math.max(1, Number(e.target.value) || 1)))} />
+            </label>
+          </div>
+          {error && (
+            <p className="notice" role="alert">
+              {error}
+            </p>
+          )}
+          <div>
+            <button type="submit" className="button-primary" disabled={busy}>
+              {t('invite.create')}
+            </button>
+          </div>
+        </form>
+      </AddForm>
       {issued && (
         <div className="issued" role="status">
           <p>{t('invite.created')}</p>

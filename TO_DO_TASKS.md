@@ -51,7 +51,7 @@ Bez stałych cykli wydań: funkcje powstają po kolei, każda jako osobne zadani
 | ID | P | Zadanie | Zależności | AC / wymagania |
 |---|---|---|---|---|
 
-Wszystkie pozycje M6 z 2026-12-10 są w DONE_TASKS.md (ostatnia PSCP-089, 2026-12-15). Sekcja P1 funkcji jest zamknięta (PSCP-064 w DONE, 2026-12-16). 2026-12-17 właściciel wybrał PSCP-070/071 (design system w aplikacji, docs/63).
+Wszystkie pozycje M6 z 2026-12-10 są w DONE_TASKS.md (ostatnia PSCP-089, 2026-12-15). Sekcja P1 funkcji jest zamknięta (PSCP-064 w DONE, 2026-12-16). 2026-12-17 właściciel wybrał PSCP-070/071 (design system w aplikacji, docs/63); etap 1 scalony (PR #66), etap 2 w toku. Wiersze zostają do zamknięcia całego zadania.
 
 ## P1 — po pełnym pionowym przepływie i decyzji
 

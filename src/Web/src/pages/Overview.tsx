@@ -107,11 +107,17 @@ export function Overview({
             </div>
             <div>
               <dt>{t('overview.affected')}</dt>
-              <dd className="overview-count">{data.totals.affected ?? 0}</dd>
+              <dd className="overview-count">
+                {data.totals.affected ?? 0}
+                <span className="overview-of">{t('overview.of').replace('{n}', String(sum(data.totals, Object.keys(data.totals))))}</span>
+              </dd>
             </div>
             <div>
               <dt>{t('overview.undecided')}</dt>
-              <dd className="overview-count">{sum(data.totals, undecidedStates)}</dd>
+              <dd className="overview-count">
+                {sum(data.totals, undecidedStates)}
+                <span className="overview-of">{t('overview.of').replace('{n}', String(sum(data.totals, Object.keys(data.totals))))}</span>
+              </dd>
             </div>
             <div>
               <dt>{t('overview.expiring')}</dt>
@@ -156,6 +162,9 @@ export function Overview({
                 <dt>{t(key)}</dt>
                 <dd className="overview-count">
                   <Link href={href}>{count}</Link>
+                  {key !== 'overview.fleetInstallations' && (
+                    <span className="overview-of">{t('overview.of').replace('{n}', String(fleet.installations))}</span>
+                  )}
                 </dd>
               </div>
             ))}

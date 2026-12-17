@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+import { AddForm } from '../components/AddForm';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { ApiError } from '../api/client';
 import type { Membership } from '../api/identity';
@@ -398,47 +399,49 @@ function AddNode({ tenant, installationId, client, onDone }: { tenant: Membershi
   };
 
   return (
-    <form className="form subsection" onSubmit={(e) => void submit(e)} aria-labelledby="add-node-title">
-      <h3 id="add-node-title">{t('base.addNode')}</h3>
-      <div className="form-row form-row--even">
-        <label className="field">
-          <span>{t('base.nodeId')}</span>
-          <input
-            className="mono"
-            value={externalId}
-            onChange={(e) => setExternalId(e.target.value)}
-            maxLength={128}
-            pattern="[A-Za-z0-9][A-Za-z0-9._:/\-]*"
-            title={t('products.externalIdHint')}
-            required
-          />
-        </label>
-        <label className="field">
-          <span>{t('base.nodeType')}</span>
-          <select value={nodeType} onChange={(e) => setNodeType(e.target.value as NodeType)}>
-            {nodeTypes.map((type) => (
-              <option key={type} value={type}>
-                {t(`nodeType.${type}` as MessageKey)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="field">
-          <span>{t('base.role')}</span>
-          <input value={role} onChange={(e) => setRole(e.target.value)} maxLength={64} placeholder={t('base.roleExample')} />
-        </label>
-      </div>
-      {error && (
-        <p className="notice" role="alert">
-          {error}
-        </p>
-      )}
-      <div>
-        <button type="submit" className="button-secondary" disabled={busy}>
-          {t('base.addNodeSubmit')}
-        </button>
-      </div>
-    </form>
+    <AddForm label={t('base.addNode')}>
+      <form className="form subsection" onSubmit={(e) => void submit(e)} aria-labelledby="add-node-title">
+        <h3 id="add-node-title">{t('base.addNode')}</h3>
+        <div className="form-row form-row--even">
+          <label className="field">
+            <span>{t('base.nodeId')}</span>
+            <input
+              className="mono"
+              value={externalId}
+              onChange={(e) => setExternalId(e.target.value)}
+              maxLength={128}
+              pattern="[A-Za-z0-9][A-Za-z0-9._:/\-]*"
+              title={t('products.externalIdHint')}
+              required
+            />
+          </label>
+          <label className="field">
+            <span>{t('base.nodeType')}</span>
+            <select value={nodeType} onChange={(e) => setNodeType(e.target.value as NodeType)}>
+              {nodeTypes.map((type) => (
+                <option key={type} value={type}>
+                  {t(`nodeType.${type}` as MessageKey)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            <span>{t('base.role')}</span>
+            <input value={role} onChange={(e) => setRole(e.target.value)} maxLength={64} placeholder={t('base.roleExample')} />
+          </label>
+        </div>
+        {error && (
+          <p className="notice" role="alert">
+            {error}
+          </p>
+        )}
+        <div>
+          <button type="submit" className="button-secondary" disabled={busy}>
+            {t('base.addNodeSubmit')}
+          </button>
+        </div>
+      </form>
+    </AddForm>
   );
 }
 
