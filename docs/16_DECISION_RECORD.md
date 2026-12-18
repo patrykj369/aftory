@@ -113,6 +113,10 @@ Nazwa Aftory (ADR-015), znak Aftermark, kanoniczna paleta i Afi Peak (ADR-017) s
 
 Kolejność funkcji: backlog, sekcja „M6 — rozwój po MVP”.
 
+## 6b. Propozycja rozwoju 2026-12-18 (do akceptacji właściciela)
+
+W odpowiedzi na potrzebę monitorowania podatności 24/7 dla znanych SBOM i zautomatyzowanego przygotowania komunikatów klientom: ADR-027 ([docs/09](09_DECISIONS_RISKS.md)), [specyfikacja docs/64](64_CONTINUOUS_VULNERABILITY_RESPONSE.md), FR-080–087 i PSCP-090–092 w M6. Wstępny priorytet P1 po MVP, bez wypierania otwartych P0. Istniejący Dependency-Track/SCA, ekspozycja, webhooki i kampanie pozostają podstawą. Do akceptacji szczegóły progu ryzyka, interwału, bramek e-mail/SMS, uprawnień i źródeł; bez automatycznych napraw i bez wysyłki klientowi przed zatwierdzeniem rewizji i jawnym zleceniem wysyłki przez człowieka. Bez zmian w statusie implementacji, kosztach i infrastrukturze; ADR-010/FR-062 nadal obowiązują dla MVP.
+
 ## 7. Co dalej
 
 Po akceptacji: aktualizacja statusów w docs/09, wpis PSCP-001 w `DONE_TASKS.md` z odnośnikiem do PR, następnie PSCP-003 (scaffold, Compose, lokalne skrypty kontroli) i PSCP-002 (lab) równolegle, potem PSCP-004.

@@ -38,6 +38,7 @@ W tym repozytorium słowo „chroniony” zawsze dotyczy wskazanej podatności, 
 | [Kontrakty v1](contracts/README.md) | OpenAPI, JSON Schema zdarzeń i manifestów, szablony CSV, wersjonowanie i model migracji (PSCP-004) |
 | [Laboratorium](lab/README.md) | Powtarzalny lab PSCP-002: 3 buildy, SBOM/SCA, 4 instalacje, manifest runtime |
 | [Praca lokalna z platformą](DEVELOPMENT.md) | Uruchomienie stacku Compose, praca nad kodem, lokalne skrypty kontroli |
+| [Monitoring podatności i komunikacja](docs/64_CONTINUOUS_VULNERABILITY_RESPONSE.md) | Proponowane rozszerzenie po MVP: korelacja advisory/SBOM 24/7, alerty i komunikacja zatwierdzana przez człowieka (ADR-027) |
 | [TO_DO_TASKS.md](TO_DO_TASKS.md) | Backlog implementacyjny i kolejność realizacji |
 | [DONE_TASKS.md](DONE_TASKS.md) | Rejestr zakończonych prac |
 | [AGENTS.md](AGENTS.md) | Reguły pracy w repozytorium, także dla agentów AI |

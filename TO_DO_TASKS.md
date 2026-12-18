@@ -51,7 +51,13 @@ Bez stałych cykli wydań: funkcje powstają po kolei, każda jako osobne zadani
 | ID | P | Zadanie | Zależności | AC / wymagania |
 |---|---|---|---|---|
 
-Wszystkie pozycje M6 z 2026-12-10 są w DONE_TASKS.md (ostatnia PSCP-089, 2026-12-15). Sekcja P1 funkcji jest zamknięta (PSCP-064 w DONE, 2026-12-16). 2026-12-17 właściciel wybrał PSCP-070/071 (design system w aplikacji, docs/63); zamknięte w PR #66 i #67. Potem właściciel wskazał PSCP-072/074/073: 074 w DONE, 072 i 073 czekają na kroki właściciela (docs/64, docs/66).
+| PSCP-090 | P1 | Continuous Vulnerability Intelligence: 24/7 monitoring i korelacja advisory/SCA z SBOM, wydaniami i instalacjami | 011,014,015,024,040,059,083,088 | FR-080–082; źródła D-Track oraz natywne kontrolowane feeds, rewizje i aliasy, lokalne techniczne dopasowanie, unknown, świeżość i retry, opcjonalne odświeżanie KEV/EPSS, testy T-VI-01–03/07; [docs/64](docs/64_CONTINUOUS_VULNERABILITY_RESPONSE.md). |
+| PSCP-091 | P1 | Alerty bezpieczeństwa 24/7, routing, kanały i eskalacja | 090,086,006 | FR-083–084; nowe/zmienione dopasowania, CVSS/KEV/polityka, in-app + Teams/Slack/webhook + e-mail i SMS przez bramki organizacji, fallback i ack, brak wycieku i duplikatów, T-VI-04/07; docs/64. |
+| PSCP-092 | P1 | Propozycje kampanii komunikacyjnych, kontakty bezpieczeństwa, obowiązkowa akceptacja i wysyłka | 091,030,033,034,064 | FR-085–087; draft per produkt/podatność, zakres i odbiorcy z przyczyną, edycja i rewizja, zatwierdzenie człowieka + jawna akcja wysyłki konkretnego snapshotu, historia i statusy dostaw bez zmian dowodu, T-VI-05–07; docs/64. |
+
+Nowe pozycje z 2026-12-18: **proponowane do akceptacji ADR-027**, po MVP i po uwagach z pilota; nie wypierają P0, nie są ukończone. Kolejność 090 → 091 → 092; żaden adapter/usługa odpłatna nie jest automatycznie aktywowany.
+
+Wszystkie pozycje M6 z 2026-12-10 są w DONE_TASKS.md (ostatnia PSCP-089, 2026-12-15). Sekcja P1 funkcji jest zamknięta (PSCP-064 w DONE, 2026-12-16). 2026-12-17 właściciel wybrał PSCP-070/071 (design system w aplikacji, docs/63); etap 1 scalony (PR #66), etapy 2–4 w PR #67; oba wiersze są w DONE_TASKS.md.
 
 ## P1 — po pełnym pionowym przepływie i decyzji
 
@@ -80,6 +86,6 @@ Dawne prototypy landing page zostały wycofane jako wzorce; nie tworzyć kolejny
 
 **Odroczone CI/CD repozytorium:** GitHub Actions, automatyczny build/test/release/deploy, runnerzy, wymagane status checks. Brak aktywnego zadania implementacyjnego; powrót wyłącznie po decyzji właściciela i zatwierdzeniu budżetu (ADR-013).
 
-Security Time Machine z pełną rekonstrukcją historycznej wiedzy; privacy-preserving evidence exchange; rozszerzony coverage intelligence; solver z ryzykiem i prawdopodobieństwem sukcesu; portal klienta i federacja; automatyzacja wysyłki po autoryzacji; billing; szerszy ekosystem integracji; dodatkowe technologie runtime. Każdy kierunek wymaga odrębnej decyzji produktowej, specyfikacji, testów i ID przed realizacją. Roadmapa technologiczna i granice deklarowanego wsparcia: [docs/15 §2.1](docs/15_POST_RELEASE_INTELLIGENCE.md#21-zakres-wsparcia-technologicznego), ADR-026; doprecyzowanie dokumentacji w PSCP-079, bez uruchamiania implementacji P2.
+Security Time Machine z pełną rekonstrukcją historycznej wiedzy; privacy-preserving evidence exchange; rozszerzony coverage intelligence; solver z ryzykiem i prawdopodobieństwem sukcesu; portal klienta i federacja; automatyzacja bez jawnej akcji wysyłki (poza propozycją PSCP-092; nie planować takiej funkcji bez osobnej decyzji); billing; szerszy ekosystem integracji; dodatkowe technologie runtime. Każdy kierunek wymaga odrębnej decyzji produktowej, specyfikacji, testów i ID przed realizacją. Roadmapa technologiczna i granice deklarowanego wsparcia: [docs/15 §2.1](docs/15_POST_RELEASE_INTELLIGENCE.md#21-zakres-wsparcia-technologicznego), ADR-026; doprecyzowanie dokumentacji w PSCP-079, bez uruchamiania implementacji P2.
 
 SaaS jest odroczony do odrębnej decyzji właściciela po stabilizacji self-hosted, walidacji kosztów, bezpieczeństwa i popytu. Nie uruchamiać hostingu ani CI/CD w ramach tej rewizji.
