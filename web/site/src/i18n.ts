@@ -161,11 +161,11 @@ const en = {
   scope: {
     mvp: 'Integrations',
     mvpItems: ['CycloneDX JSON', 'Dependency‑Track', 'Azure DevOps events', '.NET runtime check', 'CSV import', 'Ingest API'],
-    later: 'Later',
-    laterItems: ['SPDX, VEX', 'Jira', 'Signed offline reports', 'CRM / ITSM'],
-    planned: 'planned',
+    later: 'Also',
+    laterItems: ['SPDX and CycloneDX XML', 'VEX', 'Trivy, Grype, OSV‑Scanner, SARIF', 'Java runtime check', 'Jira', 'Signed offline reports', 'CRM / ITSM', 'Webhooks'],
+    planned: '',
     orbitTitle: 'Where Aftory gets its data.',
-    orbitLead: 'There are six integrations to start with, and all of them work in the current version. The ones planned for later are listed below.',
+    orbitLead: 'Six of them are on the ring and the rest are listed below. All of them work in the current version.',
     orbitHint: 'CycloneDX JSON, Dependency‑Track, Azure DevOps events, the .NET runtime check, CSV import and the Ingest API. Pick one to read what it brings in.',
     desc: [
       'CycloneDX JSON: the SBOM of every build, so Aftory knows which components a release contains.',
@@ -204,7 +204,7 @@ const en = {
     title: 'Questions and answers.',
     items: [
       ['How much does Aftory cost?', 'Nothing for noncommercial use: learning, testing, hobby projects, and also schools, charities and public institutions. A company that uses Aftory commercially, including on its own server, needs a separate paid license. We agree the terms individually, so write to us. Hosting and infrastructure are on your side.'],
-      ['Is Aftory a vulnerability scanner?', 'No. It imports findings from your SCA tool and connects them to releases, installations and evidence. Right now that tool is Dependency‑Track.'],
+      ['Is Aftory a vulnerability scanner?', 'No. It imports findings from your SCA tool and connects them to releases, installations and evidence. That can be Dependency‑Track or a report from Trivy, Grype, OSV‑Scanner or any SARIF file.'],
       ['Do I need to install an agent at my customers?', 'No permanent agent. Data comes from your pipelines, existing monitoring, a measurement started by hand by an authorised person, or an optional library (Collector SDK) built into your app. If there is nowhere to get data from, the state stays unknown.'],
       ['What counts as proof that a fix is in place?', 'An observation of the running process with a manifest of the relevant artifacts, from an authorised source, within its validity window. Downloads, deployments, declarations and closed tickets do not count.'],
       ['Does Aftory make us CRA compliant?', 'No. It helps you organise evidence about fixes in the field, but it is not a certification and gives no legal guarantee of compliance.'],
@@ -320,8 +320,10 @@ const en = {
     tagline: 'Tracking security fixes at your customers.',
     license: 'PolyForm Noncommercial 1.0.0',
     demo: 'Product views on this page are illustrative.',
+    privacy:
+      'Privacy: this site sets no cookies, has no analytics or trackers and loads nothing from other servers. It keeps only your language choice and whether you have seen the contact hint, in this browser. The server that hosts the page may keep standard access logs.',
     top: 'Back to top',
-    platforms: 'Server: Linux + Docker · runtime check: .NET',
+    platforms: 'Server: Linux + Docker · runtime check: .NET, Java',
     made: ['Made with', 'love', 'in Poland'] as [string, string, string],
     copyright: '© 2026 Aftory',
     social: 'Aftory on social media',
@@ -491,11 +493,11 @@ const pl: Copy = {
   scope: {
     mvp: 'Integracje',
     mvpItems: ['CycloneDX JSON', 'Dependency‑Track', 'Zdarzenia Azure DevOps', 'Pomiar aplikacji .NET', 'Import CSV', 'API ingest'],
-    later: 'Później',
-    laterItems: ['SPDX, VEX', 'Jira', 'Podpisane raporty offline', 'CRM / ITSM'],
-    planned: 'planowane',
+    later: 'Także',
+    laterItems: ['SPDX i CycloneDX XML', 'VEX', 'Trivy, Grype, OSV‑Scanner, SARIF', 'Pomiar aplikacji Java', 'Jira', 'Podpisane raporty offline', 'CRM / ITSM', 'Webhooki'],
+    planned: '',
     orbitTitle: 'Skąd Aftory bierze dane.',
-    orbitLead: 'Na start jest sześć integracji i wszystkie działają w obecnej wersji. Te zaplanowane na później są wypisane niżej.',
+    orbitLead: 'Sześć z nich krąży wokół modułu, reszta jest wypisana niżej. Wszystkie działają w obecnej wersji.',
     orbitHint: 'CycloneDX JSON, Dependency‑Track, zdarzenia Azure DevOps, pomiar aplikacji .NET, import CSV i Ingest API. Wybierz jedną, żeby zobaczyć, co wnosi.',
     desc: [
       'CycloneDX JSON: SBOM każdego buildu, dzięki któremu Aftory wie, z jakich komponentów składa się wydanie.',
@@ -534,7 +536,7 @@ const pl: Copy = {
     title: 'Pytania i odpowiedzi.',
     items: [
       ['Ile kosztuje Aftory?', 'Przy użyciu niekomercyjnym nic: nauka, testy, projekty hobbystyczne, a także szkoły, fundacje i instytucje publiczne. Firma, która używa Aftory komercyjnie, także na własnym serwerze, potrzebuje osobnej, płatnej licencji. Warunki ustalamy indywidualnie, więc napisz do nas. Hosting i infrastruktura są po Twojej stronie.'],
-      ['Czy Aftory jest skanerem podatności?', 'Nie. Importuje ustalenia z Twojego narzędzia SCA i łączy je z wydaniami, instalacjami i dowodami. Na razie tym narzędziem jest Dependency‑Track.'],
+      ['Czy Aftory jest skanerem podatności?', 'Nie. Importuje ustalenia z Twojego narzędzia SCA i łączy je z wydaniami, instalacjami i dowodami. Może to być Dependency‑Track albo raport z Trivy, Grype, OSV‑Scanner lub dowolny plik SARIF.'],
       ['Czy muszę instalować agenta u klientów?', 'Nie ma stałego agenta. Dane przychodzą z Twoich pipeline’ów, z istniejącego monitoringu, z pomiaru uruchamianego ręcznie przez uprawnioną osobę albo z opcjonalnej biblioteki (Collector SDK) wbudowanej w Twoją aplikację. Jeśli nie ma skąd wziąć danych, stan zostaje nieznany.'],
       ['Co jest dowodem, że poprawka działa?', 'Obserwacja uruchomionego procesu z manifestem istotnych artefaktów, z autoryzowanego źródła i w okresie ważności. Pobrania, wdrożenia, deklaracje i zamknięte tickety się nie liczą.'],
       ['Czy Aftory zapewnia zgodność z CRA?', 'Nie. Pomaga uporządkować dowody wdrożenia poprawek u klientów, ale nie jest certyfikacją i nie daje prawnej gwarancji zgodności.'],
@@ -650,8 +652,10 @@ const pl: Copy = {
     tagline: 'Śledzenie poprawek bezpieczeństwa u klientów.',
     license: 'PolyForm Noncommercial 1.0.0',
     demo: 'Widoki produktu na tej stronie są poglądowe.',
+    privacy:
+      'Prywatność: strona nie ustawia ciasteczek, nie ma analityki ani śledzenia i nie ładuje niczego z innych serwerów. Zapamiętuje w tej przeglądarce tylko wybór języka i to, czy podpowiedź kontaktu była już pokazana. Serwer, na którym stoi strona, może prowadzić standardowe logi dostępu.',
     top: 'Na górę',
-    platforms: 'Serwer: Linux + Docker · pomiar: .NET',
+    platforms: 'Serwer: Linux + Docker · pomiar: .NET, Java',
     made: ['Tworzone z', 'miłością', 'w Polsce'] as [string, string, string],
     copyright: '© 2026 Aftory',
     social: 'Aftory w mediach społecznościowych',

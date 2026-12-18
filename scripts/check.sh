@@ -94,6 +94,9 @@ java_sdk() {
 }
 if [[ $SKIP_JAVA -eq 1 ]]; then skip "Collector SDK for the JVM (Maven)" "--skip-java"; else step "Collector SDK for the JVM (build, tests, SBOM)" java_sdk; fi
 
+# --- Brand assets -------------------------------------------------------------
+step "Afi assets match assets/mascot/afi.json (PSCP-074)" node scripts/afi.mjs --check
+
 # --- SBOM and licences --------------------------------------------------------
 step "SBOM .NET (CycloneDX)" dotnet CycloneDX Aftory.slnx --exclude-test-projects --output-format Json \
   -o "$OUT/sbom" -fn dotnet.cdx.json --set-name Aftory --set-version 0.1.0 --disable-package-restore

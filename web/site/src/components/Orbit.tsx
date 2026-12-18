@@ -152,7 +152,7 @@ export default function Orbit({ t }: { t: Copy }) {
         </ul>
       </div>
       <p className="orb__desc wrap" id="orb-desc" aria-live="polite">{desc}</p>
-      <p className="orb__later wrap"><span className="mono">{sc.later}</span> {sc.laterItems.join(' · ')} <em className="mono">{sc.planned}</em></p>
+      <p className="orb__later wrap"><span className="mono">{sc.later}</span> {sc.laterItems.join(' · ')}{sc.planned && <> <em className="mono">{sc.planned}</em></>}</p>
     </section>
   );
 }

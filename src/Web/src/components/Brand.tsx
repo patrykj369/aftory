@@ -1,12 +1,16 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Brand marks shared with the public site (web/site/src/components/Wordmark.tsx, AfiFigure.tsx):
 // the "aftory" wordmark with Afi Peak peeking over the "o", used across the whole system.
-// Afi geometry is the canonical assets/afi.svg; the idle face is the only face the product uses.
-import { useEffect, useId, useRef } from 'react';
-import afiRaw from '../../../../assets/afi.svg?raw';
+// Afi geometry comes from the one source assets/mascot/afi.json (PSCP-074, docs/65), like the site and the
+// exported SVG files; the idle face is the only face the product uses (docs/13 §7).
+import { createElement, useEffect, useId, useRef } from 'react';
+import afi from '../../../../assets/mascot/afi.json';
 
-const AFI_BODY = /<path d="([^"]+)"/.exec(afiRaw)?.[1] ?? '';
+type Shape = [string, Record<string, string>];
+export const AFI_BODY = afi.body;
 const INK = '#0b1220';
+const IDLE = afi.faces.idle as unknown as Shape[];
+const camel = (k: string) => k.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase());
 
 // Occasional blink on a timer (Web Animations API): nothing ticks between blinks,
 // and nothing moves for people who prefer reduced motion.
@@ -47,8 +51,9 @@ export function AfiFigure({ blink = false }: { blink?: boolean }) {
       <path d={AFI_BODY} fill="var(--accent)" />
       <path d={AFI_BODY} fill={`url(#${shadeId})`} />
       <g ref={eyes} className="afig__eyes" fill={INK}>
-        <rect x="57" y="73" width="11" height="19" rx="5.5" />
-        <rect x="92" y="73" width="11" height="19" rx="5.5" />
+        {IDLE.map(([tag, attrs], i) =>
+          createElement(tag, { key: i, ...Object.fromEntries(Object.entries(attrs).map(([k, v]) => [camel(k), v === 'ink' ? INK : v])) }),
+        )}
       </g>
     </svg>
   );

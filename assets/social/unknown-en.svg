@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1080" width="1080" height="1080" lang="en" role="img" aria-label="With no evidence, Aftory says unknown, not safe. Missing data is a gap to close, not good news.">
+<rect width="1080" height="1080" fill="#0B1220"/>
+<rect x="40" y="40" width="1000" height="1000" rx="36" fill="#14243D" stroke="#22355A" stroke-width="2"/>
+<text font-family="Inter, sans-serif" font-size="66" font-weight="700" letter-spacing="-2" fill="#F2F6FC"><tspan x="88" y="176">With no evidence,</tspan><tspan x="88" y="254">Aftory says unknown,</tspan><tspan x="88" y="332">not safe.</tspan></text>
+<text font-family="Inter, sans-serif" font-size="34" font-weight="400" fill="#A9B8D0"><tspan x="88" y="404">Missing data is a gap to close,</tspan><tspan x="88" y="450">not good news.</tspan></text>
+<clipPath id="card"><rect x="40" y="40" width="1000" height="1000" rx="36"/></clipPath>
+<g clip-path="url(#card)"><g transform="translate(560 700) scale(2.875)"><path d="M80 27 C102 27 134 60 136 83 C140 111 115 123 80 123 C45 123 20 111 24 83 C26 60 58 27 80 27Z" fill="#80B5FF"/><g fill="#0B1220"><path d="M52 72 L72 78 M88 78 L108 72" fill="none" stroke="#0B1220" stroke-width="4" stroke-linecap="round"/><rect x="57" y="79" width="11" height="13" rx="4"/><rect x="92" y="79" width="11" height="13" rx="4"/></g></g></g>
+<clipPath id="peek"><rect x="112.25" y="877.888" width="68.8" height="60.11199999999999"/></clipPath>
+<g clip-path="url(#peek)"><g transform="translate(129.45000000000002 912.288) scale(0.215)"><path d="M80 27 C102 27 134 60 136 83 C140 111 115 123 80 123 C45 123 20 111 24 83 C26 60 58 27 80 27Z" fill="#80B5FF"/><g fill="#0B1220"><rect x="57" y="73" width="11" height="19" rx="5.5"/><rect x="92" y="73" width="11" height="19" rx="5.5"/></g></g></g>
+<text x="88" y="960" font-family="Inter, sans-serif" font-size="40" font-weight="700" letter-spacing="-1.6" fill="#F2F6FC">aftory</text>
+</svg>

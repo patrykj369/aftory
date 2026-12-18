@@ -6,8 +6,9 @@
 // The eyes look at a target point with a small spring; faces are the official
 // set from AfiFigure. Afi reacts to time and events only, never to a state.
 import { forwardRef, useImperativeHandle, useRef } from 'react';
+import { AfiFaces } from '../components/AfiFigure';
 
-export type FaceName = 'idle' | 'sleep' | 'happy' | 'focus' | 'shock' | 'wink';
+export type FaceName = 'idle' | 'sleep' | 'happy' | 'focus' | 'shock' | 'wink' | 'sad' | 'sus';
 export interface FaceAnchors { face: number[][] }
 export interface AfiFaceApi {
   /** Place the face from normalised anchors (frame size fw x fh). */
@@ -17,7 +18,6 @@ export interface AfiFaceApi {
   look(p: [number, number] | null): void;
   blink(): void;
 }
-const INK = '#0b1220';
 
 const AfiFace = forwardRef<AfiFaceApi>(function AfiFace(_, ref) {
   const g = useRef<SVGGElement | null>(null);
@@ -74,12 +74,7 @@ const AfiFace = forwardRef<AfiFaceApi>(function AfiFace(_, ref) {
   return (
     <g ref={g} className="afi-face" data-face="sleep">
       <g ref={lid} className="afi-face__lid"><g ref={eyes}>
-        <g className="ff ff--idle" fill={INK}><rect x="57" y="73" width="11" height="19" rx="5.5" /><rect x="92" y="73" width="11" height="19" rx="5.5" /></g>
-        <g className="ff ff--sleep" fill="none" stroke={INK} strokeWidth="4" strokeLinecap="round"><path d="M54 82 Q62 90 70 82 M90 82 Q98 90 106 82" /></g>
-        <g className="ff ff--happy" fill="none" stroke={INK} strokeLinecap="round"><path d="M54 82 Q62 66 70 82 M90 82 Q98 66 106 82" strokeWidth="6" /><path d="M75 92 Q80 99 85 92" strokeWidth="3" /></g>
-        <g className="ff ff--wink" fill={INK}><rect x="57" y="73" width="11" height="19" rx="5.5" /><path d="M91 82 Q98 74 105 82" fill="none" stroke={INK} strokeWidth="5" strokeLinecap="round" /></g>
-        <g className="ff ff--focus" fill={INK}><path d="M52 72 L72 78 M88 78 L108 72" fill="none" stroke={INK} strokeWidth="4" strokeLinecap="round" /><rect x="57" y="79" width="11" height="13" rx="4" /><rect x="92" y="79" width="11" height="13" rx="4" /></g>
-        <g className="ff ff--shock" fill={INK}><ellipse cx="62" cy="81" rx="9" ry="12" /><ellipse cx="98" cy="81" rx="9" ry="12" /><circle cx="80" cy="103" r="5" /></g>
+        <AfiFaces prefix="ff" />
       </g></g>
     </g>
   );
