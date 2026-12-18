@@ -38,6 +38,8 @@ Decyzje ADR-001–012 zostały zaakceptowane przez właściciela 2026-12-01 (PSC
 
 | ADR-026 | Technology-agnostic core; rozdzielenie zgodności kontraktowej, natywnej implementacji i zwalidowanego wsparcia (kierunek wskazany przez właściciela 2026-12-06; szczegóły do akceptacji w PR) | Doprecyzowuje ADR-001/004/009/022; .NET jest pierwszym ekosystemem integracyjnym, IIS nie jest wymagany. Bez zmiany P0, kontraktów, reguł dowodów i stosu Aftory. Dalsze technologie po MVP według popytu i testów; [docs/15 §2.1](15_POST_RELEASE_INTELLIGENCE.md#21-zakres-wsparcia-technologicznego). |
 
+| ADR-027 | Continuous Vulnerability Intelligence i zatwierdzana komunikacja z klientami (PROPOSED, 2026-12-18, PSCP-090–092) | Proponowane rozszerzenie ADR-002/010 po MVP: kontrolowane, opcjonalne pobieranie advisory, lokalne dopasowanie do zarejestrowanych komponentów i routing alertów 24/7; automatyczny szkic, ale nigdy automatyczna wysyłka klientowi bez akceptacji konkretnej rewizji i oddzielnej jawnej akcji wysyłki. Bez skanowania infrastruktury, degradacji dowodów, zmiany P0, kosztów i automatycznych napraw. [docs/64](64_CONTINUOUS_VULNERABILITY_RESPONSE.md), FR-080–087. Dotychczasowy ADR-010 pozostaje wiążący dla MVP i do akceptacji tej rewizji. |
+
 ## 2. Ryzyka
 
 | ID | Ryzyko | Poziom | Odpowiedź / warunek redukcji |
@@ -59,6 +61,9 @@ Decyzje ADR-001–012 zostały zaakceptowane przez właściciela 2026-12-01 (PSC
 | R-15 | Niejasna licencja, nieuprawniony użytek komercyjny lub konflikt licencji zależności | Wysoki | Standardowa PolyForm i odrębne warunki komercyjne, przegląd prawny, audyt zależności, ręczna weryfikacja licencji w pilotażu. |
 
 | R-16 | Wtórny design, podobieństwo do konkretnej marki lub generyczny AI slop | Średni | Samodzielna koncepcja, jakościowy review oryginalności i użyteczności, zatwierdzenie właściciela; ADR-020. |
+
+| R-17 | Pominięcie/nieaktualne advisory, błędna korelacja lub lawina alertów | Wysoki | Checkpointy, zdrowie źródła, lokalna korelacja, unknown, deduplikacja, testy opóźnień i regresji, rozdzielenie ustalenia od dowodu (docs/64). |
+| R-18 | Wyciek inwentarza przez źródło publiczne albo błędna/nieautoryzowana wysyłka do klientów | Krytyczny | Lokalne dopasowanie, allow-list i minimalizacja danych, zweryfikowane kontakty, uprawnienie wysyłki, osobna akceptacja i jawne zlecenie wysyłki dokładnej rewizji, izolacja tenantów i audyt (docs/64). |
 
 ## 3. Otwarte decyzje przed implementacją
 

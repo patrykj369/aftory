@@ -60,3 +60,7 @@ Skanowanie infrastruktury klientów i własny silnik CVE/SCA/SAST/DAST; automaty
 ## 6. Rozszerzenie MUST (ADR-021–025)
 
 Nie usuwamy ani nie degradujemy żadnego istniejącego P0, także Evidence Gap Planner. P0 obejmuje dodatkowo opcjonalny Collector SDK .NET (FR-076–079), politykę wspieranych wydań, aktualizacji i stanu floty (FR-025–029), raporty cykliczne bez obowiązkowego e-maila oraz powtarzalny self-hosted deployment z aktualizacją, backup/restore i dokumentacją. SaaS, dodatkowe języki SDK oraz automatyczne naprawy są poza MVP. Nabywca może przypisać kilka ról jednej osobie; nie wymaga się odrębnego PSIRT. Użytek komercyjny może być objęty płatną umową albo wyraźnie udzielonym uprawnieniem Community; do zatwierdzenia warunków Community nie przyznaje praw. Zob. docs/15.
+
+## 7. Propozycja po MVP — monitoring podatności i komunikacja (ADR-027)
+
+PSCP-090–092 są proponowanymi P1 po MVP, bez zmiany P0 ani bramki pilota. Natywne kontrolowane pobieranie advisory i lokalna korelacja z istniejącym SBOM, alerty 24/7, automatyczny szkic komunikatu i kontrolowana wysyłka wyłącznie po akceptacji treści i odbiorców oraz jawnej akcji człowieka. To nie własny skaner SCA/SAST/DAST, skan infrastruktury, zdalna naprawa ani gwarancja monitoringu online bez działających źródeł/workera. [docs/64](64_CONTINUOUS_VULNERABILITY_RESPONSE.md) — do akceptacji, nie zaimplementowane.

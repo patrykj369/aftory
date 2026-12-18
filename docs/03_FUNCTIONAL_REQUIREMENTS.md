@@ -113,3 +113,20 @@ Każde wymaganie ma stabilne ID, priorytet i kryterium akceptacji. Szczegółowe
 Zakres technologiczny FR-072–079: referencyjne narzędzia MVP są .NET (SDK: net10.0); IIS jest scenariuszem testowym, nie wymogiem platformy ani kontraktu. Integracje własne korzystają z tych samych FR-040–046 i polityk dowodowych. Dodatkowe natywne SDK/metody/generatory wymagają oddzielnej specyfikacji i walidacji po MVP (ADR-026, [docs/15 §2.1](15_POST_RELEASE_INTELLIGENCE.md#21-zakres-wsparcia-technologicznego)).
 
 SDK to źródło obserwacji, nie niezależna attestation. Nadal obsługiwać pomiar operatorski FR-073 i import/API bez SDK.
+
+## FR-11. Continuous Vulnerability Intelligence & Customer Response (proponowane po MVP)
+
+Wymagania P1/SHOULD (ADR-027 do akceptacji), nie stan implementacji i nie nowe MUST. Szczegóły, ograniczenia i testy: [docs/64](64_CONTINUOUS_VULNERABILITY_RESPONSE.md).
+
+| ID | P | Wymaganie | Kryterium akceptacji |
+|---|---|---|---|
+| FR-080 | SHOULD | Ciągłe, opcjonalne pozyskiwanie nowych i zmienionych advisory / wyników skanera 24/7 przez worker | Checkpoint, rewizje, retry i data ostatniego sukcesu; błędy i opóźnienia jawne; offline import pozostaje; nie wycieka SBOM. |
+| FR-081 | SHOULD | Korelacja advisory z wersjami komponentów SBOM i zarejestrowanym runtime/platformą oraz instalacjami | Dopasowanie z wyjaśnieniem i źródłem, aliasy, zakresy wersji, reanaliza na zmianę danych, brak fałszywie pewnych wniosków dla niepełnych danych. |
+| FR-082 | SHOULD | Nowe/zmienione ustalenia i priorytety CVSS, KEV, EPSS, dostępność poprawki i zasięg | Historia i idempotencja; niezmienione rekordy nie generują zdarzeń, istotne zmiany ponawiają analizę; dopasowanie/priorytet nie zmienia oceny ani dowodu. |
+| FR-083 | SHOULD | Reguły powiadomień wewnętrznych per produkt/ryzyko/osoba/rola/zespół dyżurny | Krytyczne dopasowanie w nocy generuje alert zgodnie z polityką; ack, eskalacja, deduplikacja i wgląd w historię. |
+| FR-084 | SHOULD | Kanały in-app, Teams/Slack/webhook, e-mail i SMS przez opcjonalne bramki organizacji | Wybór kanału, test, retry, fallback, widoczny stan dostawy, bez wycieków prywatnych danych i obligatoryjnej usługi zewnętrznej. |
+| FR-085 | SHOULD | Automatyczny szkic propozycji kampanii komunikacyjnej na podstawie wpływu i kontaktów | Właściwi klienci/instalacje, unknown i brak kontaktu jawne, zweryfikowany szablon i źródła, brak powielonych propozycji; bez wysyłki. |
+| FR-086 | SHOULD | Human approval treści, zakresu i odbiorców oraz osobne jawne zlecenie wysyłki zatwierdzonej wersji | Podgląd, edycja, weryfikacja kontaktów, rewizja i audit; zmiana istotnych danych unieważnia approval; API/worker nie mogą ominąć bramki, tenant isolation. |
+| FR-087 | SHOULD | Kontrolowana dostawa komunikatów i rejestrowanie wyników | Idempotentna kolejka, status per odbiorca, ponowienie tylko autoryzowane, brak ujawnienia innych klientów; wpis komunikacji nie jest dowodem poprawki. |
+
+FR-062 nadal obowiązuje w MVP (rejestr bez wysyłki). Dopiero zaakceptowane rozszerzenie FR-085–087 pozwala po MVP na zleconą przez uprawnionego człowieka wysyłkę do klienta. Bez autonomicznych napraw, publikacji czy zgłoszeń do organów.

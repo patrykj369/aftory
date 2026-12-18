@@ -81,3 +81,7 @@ PolyForm Noncommercial pozostaje bez zmian. Planowana dodatkowa bezpłatna licen
 ## 7. Realizacja i bramki
 
 PSCP-045–049: SDK i Fleet Intelligence. PSCP-056–058: dystrybucja self-hosted, CRA, uprawnienia. PSCP-076–078: marketing, benchmark, roadmapa. PSCP-079: rewizja dokumentacji. Zachować G1–G5, zerową tolerancję fałszywego verified closure w uzgodnionych testach, testy T-SDK/T-FLEET/T-HOST i kontrolę kosztu integracji. Nie interpretować tych zadań jako wykonanych.
+
+## Rozszerzenie proponowane 2026-12-18 — Continuous Vulnerability Intelligence & Customer Response
+
+[docs/64](64_CONTINUOUS_VULNERABILITY_RESPONSE.md) / ADR-027 / PSCP-090–092 (FR-080–087, P1 po MVP, do akceptacji). Cel: użyć aktualnych i historycznych SBOM oraz zarejestrowanej bazy instalacji również wtedy, gdy nie ma kolejnego builda/skanu. Monitorować nowe i zmienione advisory, generować wewnętrzne alerty 24/7 i automatycznie proponować komunikację do właściwych klientów. Zatwierdzenie treści, odbiorców i jawne zlecenie wysyłki przez człowieka to obowiązkowe bramki. Ustalenie nie jest dowodem runtime, a komunikacja nie jest potwierdzeniem poprawki. Nie wprowadzać do deklarowanego wsparcia/marketingu przed implementacją i weryfikacją.
