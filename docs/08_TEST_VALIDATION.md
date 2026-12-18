@@ -88,3 +88,20 @@ Przed dopuszczeniem do pilota biznesowego potwierdzić zawarcie odpłatnej licen
 | T-HOST-01 | Czysta instalacja Compose, backup/restore, aktualizacja i awaria | Udokumentowana procedura, trwałość danych, bez obowiązkowego cloud. |
 
 Dodatkowo mierzyć czas integracji referencyjnej aplikacji (roboczy cel ≤ 1 dzień roboczy), odsetek świeżych obserwacji w uzgodnionym zakresie, koszt utrzymania konektorów, regularność korzystania z Fleet Intelligence, TCO self-hosted oraz konwersję Community na płatne licencje. Zachować G1–G5 i benchmark planera. Community nie liczy się jako płatny pilot. Cel CRA: mapa obowiązków i dowodów, ocena prawna zakresu i testy przed 11.12.2027, bez deklaracji zgodności.
+
+## 7. AI & LLM — dodatkowe testy (plan P0, ADR-028)
+
+[docs/67](67_AI_LLM_INTEGRATION.md), PSCP-093–098. Testować na syntetycznych danych lokalnie; nie deklarować wyników przed wykonaniem. Dla realnego modelu porównywać merytoryczne twierdzenia, źródła i ograniczenia, nie dosłowną identyczność tekstu.
+
+| ID | Scenariusz | Warunek |
+|---|---|---|
+| T-AI-01 | Dwa tenanty z podobnymi encjami, Viewer/integration, zmiana członkostwa przed wykonaniem/odczytem, cache/indeks/job i audyt | Brak odczytu lub ujawnienia niedozwolonego rekordu, scope i role z serwera, audyt bez sekretów, odmowa i retencja. |
+| T-AI-02 | Disabled, Local only, External allowed; odłączenie profilu i nieudany lokalny endpoint | Zero wywołań AI w Disabled; zero cloud i niejawnego fallbacku w Local only; po odłączeniu brak kolejnych wywołań; tylko zatwierdzone zewnętrzne endpointy. |
+| T-AI-03 | Timeout/429/5xx, brak modelu, malformed output, cancellation, limit kolejki i zużycia | Ograniczony retry, nieprawidłowa odpowiedź odrzucona, status degraded/unknown; normalne oceny, monitoring i alerty nie czekają na AI; brak niekontrolowanego kosztu. |
+| T-AI-04 | Złośliwe dane, polecenia w CVE/dokumencie, żądanie SQL/shell/HTTP lub zmiany dowodu, niebezpieczny Markdown | Brak wykonania narzędzia/aktywnej treści, brak zmiany stanu i wycieku, walidacja struktury i referencji, jawna odmowa/unknown. |
+| T-AI-05 | SSRF: niezatwierdzony adres/port/ścieżka, link-local/metadata, DNS rebinding, redirect, TLS, test połączenia | Brak niedozwolonego połączenia i wycieku tokenu; lokalne prywatne IP tylko jawna allowlista, połączenie weryfikowane także po DNS. |
+| T-AI-06 | Sekret, surowe dokumenty, dane klienta, zmiana zgody, polityka zewnętrznego profilu, audyt/retencja | Do modelu tylko zatwierdzone pola, sekret nie w UI/prompt/log/job; brak zakazanego ruchu, status i retencja zgodne z polityką. |
+| T-AI-07 | Znane/niepełne/sprzeczne dane, brak poprawki, fikcyjne CVE/link/liczba, mixed/unknown w asystencie i raporcie | Weryfikowalne źródło i czas, liczby z odczytu Aftory, jawne unknown/konflikt; błędna odpowiedź odrzucona lub oznaczona do ręcznego przeglądu, nie zmienia stanu. |
+| T-AI-08 | AI proponuje komunikat klientom i działanie, edycja po akceptacji, brak kontaktu, próba samowolnej wysyłki | Brak wysyłki/doboru odbiorców/naprawy z modelu; jawna akceptacja rewizji i odrębna akcja wg FR-086–087; inne tenanty niedostępne, szablon bez AI nadal działa. |
+| T-AI-09 | Regresja E2E: ten sam SBOM/advisory/dowód/plan/kampania i raport z AI wyłączonym, działającym, zawodzącym | Deterministyczne wyniki i źródła identyczne, brak false fixed/verified/closed, brak przejęcia decyzji i automatycznych działań; opcjonalny tekst odseparowany od dowodu. |
+| T-AI-10 | Rzeczywista inferencja lokalna CPU i kontrakty adapterów na atrapach, porównanie jakości, opóźnień i obciążenia, zużycie | Udokumentowany model/wersja/runtime/sprzęt/RAM/czas/concurrency, wyniki na syntetycznym korpusie i baseline szablonowym; brak deklaracji wsparcia nieprzetestowanego modelu/dostawcy. Cloud live wyłącznie za zgodą na istniejącym koncie. |

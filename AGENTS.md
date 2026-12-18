@@ -36,6 +36,13 @@ Przeczytaj README, dokumenty `docs/02_MVP_SCOPE.md`, `03_FUNCTIONAL_REQUIREMENTS
 - Pisz testy jednostkowe i negatywne razem z kodem. Testuj integrację z bazą, izolację i zachowanie przy błędach. Nie wyłączaj kontroli bezpieczeństwa w celu uzyskania pozytywnego wyniku lokalnych testów.
 - UI: spójna nawigacja, dostępność, tekstowe statusy, kontekst podatności i czas obserwacji, brak zduplikowanych procesów.
 
+## AI & LLM Integration (ADR-028, P0 / NEXT)
+
+- Po PSCP-090–092 realizuj PSCP-093–098 zgodnie z docs/67 i FR-088–100. Każde zadanie ma własny branch i PR; przed funkcjami AI na danych organizacji zakończ i uzyskaj akceptację PSCP-095.
+- AI opcjonalne, Disabled domyślnie, Local only preferowany, zewnętrzne BYOK wyłącznie po jawnym opt-in dla tenanta i funkcji; zakaz niejawnego cloud fallbacku, kupowania usług/nowych kont, wymuszania nowego sprzętu. Oddzielaj implementację adaptera od zwalidowanego wsparcia; wyniki testów na atrapach nie dowodzą live integracji.
+- LLM nie jest źródłem stanu bezpieczeństwa ani dowodu, nie dopasowuje podatności zamiast silnika, nie wybiera odbiorców, nie wykonuje narzędzi, nie akceptuje ocen, nie wysyła ani nie naprawia. Kontekst i uprawnienia z Aftory, nie z modelu; dane i output niezaufane. Brak AI nie wpływa na monitoring, dowody, planner, alerty, raporty podstawowe i autoryzowaną wysyłkę. Nie omijaj FR-086–087.
+- Izolacja tenantów i ponowna autoryzacja jobów/odczytu, allowlist egress, minimalizacja i redakcja, brak surowych promptów i odpowiedzi w logach, brak sekretów w modelu. Testy negatywne T-AI-01–10, fake provider i rzeczywisty test local CPU; dokumentuj ograniczenia, dane testowe syntetyczne. Bez zmian CI/CD i formalnych warunków pilota.
+
 ## Marka i UX Aftory (obowiązkowe przy zmianach UI)
 
 - Nazwa publiczna: Aftory; nie zmieniaj istniejących ID PSCP-xxx, FR, WF i ADR. Czytaj [docs/10](docs/10_BRAND_IDENTITY.md), [docs/11](docs/11_DESIGN_SYSTEM.md) i, przy stronie publicznej, [docs/12](docs/12_MARKETING_WEBSITE.md).

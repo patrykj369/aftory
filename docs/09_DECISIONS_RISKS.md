@@ -39,6 +39,7 @@ Decyzje ADR-001–012 zostały zaakceptowane przez właściciela 2026-12-01 (PSC
 | ADR-026 | Technology-agnostic core; rozdzielenie zgodności kontraktowej, natywnej implementacji i zwalidowanego wsparcia (kierunek wskazany przez właściciela 2026-12-06; szczegóły do akceptacji w PR) | Doprecyzowuje ADR-001/004/009/022; .NET jest pierwszym ekosystemem integracyjnym, IIS nie jest wymagany. Bez zmiany P0, kontraktów, reguł dowodów i stosu Aftory. Dalsze technologie po MVP według popytu i testów; [docs/15 §2.1](15_POST_RELEASE_INTELLIGENCE.md#21-zakres-wsparcia-technologicznego). |
 
 | ADR-027 | Continuous Vulnerability Intelligence i zatwierdzana komunikacja z klientami (ACCEPTED co do kierunku i priorytetu, 2026-12-18, PSCP-090–092) | Rozszerzenie P0 / NEXT ADR-002/010: kontrolowane, opcjonalne pobieranie advisory, lokalne dopasowanie do zarejestrowanych komponentów i routing alertów 24/7; automatyczny szkic, ale nigdy automatyczna wysyłka klientowi bez akceptacji konkretnej rewizji i oddzielnej jawnej akcji wysyłki. Bez skanowania infrastruktury, degradacji dowodów, uchylania dotychczasowych P0, nowych nieuzgodnionych kosztów i automatycznych napraw. [docs/64](64_CONTINUOUS_VULNERABILITY_RESPONSE.md), FR-080–087. Dotychczasowy ADR-010 pozostaje wiążący do czasu ukończenia i akceptacji PSCP-092 dla wysyłki, a zakaz automatycznych napraw i autonomicznej wysyłki nadal obowiązuje. |
+| ADR-028 | AI & LLM Integration: local-first, provider-agnostic, opcjonalne wsparcie człowieka (ACCEPTED co do kierunku i priorytetu, 2026-12-18, PSCP-093–098 po 090–092) | Uniwersalna warstwa AI i adaptery lokalne oraz opcjonalne zewnętrzne BYOK; Disabled domyślnie, Local only bez cloud fallbacku. LLM nie stanowi silnika dowodów, korelacji, akceptacji ani wykonania działań. Wsparcie analizy, redakcji szkiców, odczytu kontekstowego i narracji raportów; zachować ADR-005/007/008/010/013/021/027, izolację tenanta, wszystkie P0 i formalne bramki pilota. Bez obowiązkowego cloud, GPU, dodatkowego kosztu, autonomicznych agentów i automatycznej wysyłki/napraw. [docs/67](67_AI_LLM_INTEGRATION.md), FR-088–100; szczegóły do review w PR. |
 
 ## 2. Ryzyka
 
@@ -64,6 +65,9 @@ Decyzje ADR-001–012 zostały zaakceptowane przez właściciela 2026-12-01 (PSC
 
 | R-17 | Pominięcie/nieaktualne advisory, błędna korelacja lub lawina alertów | Wysoki | Checkpointy, zdrowie źródła, lokalna korelacja, unknown, deduplikacja, testy opóźnień i regresji, rozdzielenie ustalenia od dowodu (docs/64). |
 | R-18 | Wyciek inwentarza przez źródło publiczne albo błędna/nieautoryzowana wysyłka do klientów | Krytyczny | Lokalne dopasowanie, allow-list i minimalizacja danych, zweryfikowane kontakty, uprawnienie wysyłki, osobna akceptacja i jawne zlecenie wysyłki dokładnej rewizji, izolacja tenantów i audyt (docs/64). |
+| R-19 | Halucynacja LLM, prompt injection w advisory, fikcyjne dane/źródła lub nieuprawnione działanie | Krytyczny | Odrębny read-only kontekst, niezaufane dane/wyjście, walidacja, źródła i unknown, brak narzędzi wykonawczych, bez zmian deterministycznego silnika; akceptacja i jawne zlecenie wysyłki (docs/67). |
+| R-20 | Wyciek danych do dostawcy/modelu, cross-tenant lub SSRF | Krytyczny | Disabled domyślnie, Local only, jawne BYOK per funkcja, allowlist, egress, scoped read, redakcja, szyfrowane poświadczenia, retencja, audyt, testy negatywne (docs/67). |
+| R-21 | Brak/wolne LLM, niekontrolowane zużycie, licencje i uzależnienie dostawcy | Wysoki | Gateway niezależny od dostawcy, osobna bounded queue, limity i fallback do funkcji bez AI, pomiar CPU, weryfikacja warunków i licencji, rozróżnienie implementacji/zwalidowanego wsparcia (docs/67). |
 
 ## 3. Otwarte decyzje przed implementacją
 
@@ -75,6 +79,8 @@ Decyzje ADR-001–012 zostały zaakceptowane przez właściciela 2026-12-01 (PSC
 - Czy wystarczy jeden model instalacji/jeden produkt, czy rzeczywisty pilot wymaga zestawu produktów.
 - Polityka zatwierdzeń i wyjątków w małych zespołach; zakres dostępu operatorów i eksportu.
 - Wersje i zgodność licencji bibliotek, identyfikacja właściciela praw oraz uzupełnienie informacji o prawach w NOTICE.md, cennik, sposób zawarcia umowy, warunki wsparcia i ewentualne dodatkowe uprawnienia poza PolyForm. Model odpłatności został już ustalony; szczegółowe warunki wymagają przeglądu prawnego przed udostępnieniem.
+
+Dla ADR-028: wersje adapterów/SDK i licencje modeli, konkretne limity i retencja, zakres danych per funkcja i zewnętrzny profil, reguły sieci/Egress oraz progi pomiaru lokalnego do weryfikacji i review w PSCP-093–095. Żadna otwarta kwestia nie jest zgodą na nową usługę lub ujawnienie danych.
 
 ## 4. Źródła i status wiedzy
 

@@ -66,3 +66,17 @@ Przegląd threat model, testy izolacji i negatywne testy evidence, brak niezaakc
 ## 6. Collector SDK i self-hosting: dodatkowe wymagania
 
 Threat model rozszerzyć o podszywanie się pod węzeł, replay, przejęte credential, fałszywy manifest, wyciek przez logi, błędny opt-in i przeciążenie procesu klienta. Scoped token/identyfikacja źródła, rotacja i revocation, TLS, ograniczony payload, idempotencja, walidacja czasu i jawny brak niezależnej atestacji. SDK nie wykonuje poleceń, nie otwiera portu przychodzącego, nie blokuje pracy aplikacji w przypadku awarii sieci; testy przy braku backendu i z ograniczoną pamięcią. OIDC/RBAC, kontrola danych, kopie, aktualizacja, odtworzenie i izolacja obowiązują również przy self-hostingu. Nie obniżać bezpieczeństwa w edycji Community.
+
+## 7. AI & LLM Integration — dodatkowa bramka P0 (ADR-028)
+
+[docs/67 §4](67_AI_LLM_INTEGRATION.md) i FR-088–100 są rozszerzeniem, nie zastąpieniem istniejących zasad. Dodatkowe kontrole i testy:
+
+| ID | Zagrożenie / wymaganie | Kryterium / test |
+|---|---|---|
+| NFR-AI-01 | Cross-tenant/RBAC i nieautoryzowane działania | Scope przy odczycie, jobie i odpowiedzi, niezależna weryfikacja uprawnień po zmianie; model bez zapisu domeny i narzędzi wykonawczych (T-AI-01/04/09). |
+| NFR-AI-02 | Eksfiltracja, SSRF, sekrety i niejawny fallback cloud | Lokalny tryb bez cloud, Disabled bez ruchu, allowlist instancji + zgoda tenanta/celu, redakcja, brak sekretów i surowych danych w logach; test realnego celu i odrzucenia redirect/DNS rebinding (T-AI-02/05/06). |
+| NFR-AI-03 | Prompt injection, halucynacje i fałszywy dowód | Niezaufany input/output, ograniczony kontekst, bezpieczny rendering, schema i link validation, unknown, żadnego automatycznego statusu, zgody ani wysyłki, porównanie deterministycznego baseline (T-AI-04/07/08/09). |
+| NFR-AI-04 | Brak modelu, DoS lub koszt | Osobne limity puli, timeout/cancellation/retry/circuit breaker, jawne zużycie, brak wpływu na bieżącą pracę core/alertów, test obciążenia i degradacji (T-AI-03/10). |
+| NFR-AI-05 | Audyt i retencja | Metadane, model/profil/polityka i źródła, ślad użycia szkicu bez pełnego promptu/wyjścia/sekretu w logach; kontrola retencji i usuwania kopii pomocniczych bez kasowania wymaganej historii (T-AI-01/06/08/09). |
+
+Warunkiem użycia AI na danych organizacji jest akceptacja PSCP-095 z aktualizacją docs/47 (model i macierz RBAC), docs/48/49 (runbook, konfiguracja, opt-out, backup/retencja), testami lokalnymi i aktualną dokumentacją. Funkcje bez AI działają nadal. Ochrona nie jest gwarancją bezbłędności LLM ani deklaracją zgodności prawnej.
