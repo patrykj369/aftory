@@ -26,7 +26,7 @@ Rdzeń, rejestry, import CycloneDX JSON, API i reguły dowodowe nie wymagają .N
 | Exposure Engine | Import ustaleń, zaakceptowane oceny wydań, zakres wpływu | Zaawansowana automatyzacja VEX (P1) |
 | Evidence Engine | Obserwacje, pochodzenie, czas, weryfikacja tożsamości, konflikty, zmiany | Podpisane raporty offline (P1) |
 | Gap Planner | Katalog ręcznych i zbiorczych akcji, koszty, ograniczenia, plan, luki | Model prawdopodobieństwa sukcesu (P2) |
-| Kampania | Zadania, osoby, terminy, zapis komunikacji, raport, ponowne otwarcie | Jira sync (P1), wysyłka automatyczna (P2) |
+| Kampania | Zadania, osoby, terminy, zapis komunikacji, raport, ponowne otwarcie; rozszerzenie P0 wg §7 (szkice i wysyłka tylko po zatwierdzeniu i jawnej akcji człowieka) | Jira sync (P1); automatyczna wysyłka bez jawnego zlecenia poza zakresem |
 | Integracje | Importy plikowe, API push, jeden adapter SCA (Dependency-Track), referencyjny kontrakt zdarzeń Azure DevOps testowany lokalnie | Dodatkowe integracje CI/CD klientów, pozostałe SCA, ITSM (P1); CI/CD projektu odroczone (P2/decyzja) |
 | Operacje | Dashboard, eksport, kopie, logi, monitorowanie, kontrolowany onboarding | Automatyczne rozliczanie abonamentów i egzekwowanie licencji w aplikacji (P2); uprawnienia do pilota weryfikowane ręcznie |
 
@@ -61,6 +61,6 @@ Skanowanie infrastruktury klientów i własny silnik CVE/SCA/SAST/DAST; automaty
 
 Nie usuwamy ani nie degradujemy żadnego istniejącego P0, także Evidence Gap Planner. P0 obejmuje dodatkowo opcjonalny Collector SDK .NET (FR-076–079), politykę wspieranych wydań, aktualizacji i stanu floty (FR-025–029), raporty cykliczne bez obowiązkowego e-maila oraz powtarzalny self-hosted deployment z aktualizacją, backup/restore i dokumentacją. SaaS, dodatkowe języki SDK oraz automatyczne naprawy są poza MVP. Nabywca może przypisać kilka ról jednej osobie; nie wymaga się odrębnego PSIRT. Użytek komercyjny może być objęty płatną umową albo wyraźnie udzielonym uprawnieniem Community; do zatwierdzenia warunków Community nie przyznaje praw. Zob. docs/15.
 
-## 7. Propozycja po MVP — monitoring podatności i komunikacja (ADR-027)
+## 7. Najwyższy priorytet bieżącej implementacji — monitoring podatności i komunikacja (ADR-027)
 
-PSCP-090–092 są proponowanymi P1 po MVP, bez zmiany P0 ani bramki pilota. Natywne kontrolowane pobieranie advisory i lokalna korelacja z istniejącym SBOM, alerty 24/7, automatyczny szkic komunikatu i kontrolowana wysyłka wyłącznie po akceptacji treści i odbiorców oraz jawnej akcji człowieka. To nie własny skaner SCA/SAST/DAST, skan infrastruktury, zdalna naprawa ani gwarancja monitoringu online bez działających źródeł/workera. [docs/64](64_CONTINUOUS_VULNERABILITY_RESPONSE.md) — do akceptacji, nie zaimplementowane.
+PSCP-090–092 to P0/MUST dla bieżącego rozszerzenia, decyzja właściciela 2026-12-18. Sekcja NEXT w backlogu wyznacza natychmiastową kolejność 090 → 091 → 092, bez czekania na homelab/pilot. Dotychczasowy zakres MUST i formalne warunki pilota pozostają nienaruszone. Natywne kontrolowane pobieranie advisory i lokalna korelacja z istniejącym SBOM, alerty 24/7, automatyczny szkic komunikatu i kontrolowana wysyłka wyłącznie po akceptacji treści i odbiorców oraz jawnej akcji człowieka. To nie własny skaner SCA/SAST/DAST, skan infrastruktury, zdalna naprawa ani gwarancja monitoringu online bez działających źródeł/workera. [docs/64](64_CONTINUOUS_VULNERABILITY_RESPONSE.md) — kierunek zatwierdzony, nie zaimplementowane.
