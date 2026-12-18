@@ -130,3 +130,23 @@ Wymagania P0/MUST dla bieżącego rozszerzenia (decyzja właściciela 2026-12-18
 | FR-087 | MUST | Kontrolowana dostawa komunikatów i rejestrowanie wyników | Idempotentna kolejka, status per odbiorca, ponowienie tylko autoryzowane, brak ujawnienia innych klientów; wpis komunikacji nie jest dowodem poprawki. |
 
 FR-062 obowiązuje w dotychczasowej funkcjonalności (rejestr bez wysyłki). Rozszerzenie FR-085–087 pozwoli po ukończeniu i akceptacji PSCP-092 na zleconą przez uprawnionego człowieka wysyłkę do klienta. Bez autonomicznych napraw, publikacji czy zgłoszeń do organów.
+
+## FR-12. AI & LLM Integration (P0 / NEXT po PSCP-090–092)
+
+Decyzja właściciela 2026-12-18, ADR-028, PSCP-093–098. MUST oznacza implementację opcjonalnej funkcji, nie wymóg aktywacji modelu. Szczegóły i granice: [docs/67](67_AI_LLM_INTEGRATION.md).
+
+| ID | P | Wymaganie | Kryterium akceptacji |
+|---|---|---|---|
+| FR-088 | MUST | Wymienny gateway / wersjonowany kontrakt zadań AI niezależny od dostawcy | Scope i autoryzacja w Aftory, osobna pula zadań, typowany wynik, kontrolowany czas i błędy, żadnych operacji domenowych z modelu. |
+| FR-089 | MUST | Pełne działanie podstawowe bez AI, tryb Disabled domyślnie | Identyczna korelacja, oceny, alerty, dowody, planer, raporty i wysyłka autoryzowana także przy awarii/limicie; bez żadnego ruchu AI po wyłączeniu. |
+| FR-090 | MUST | Lokalna inferencja przez Ollama i kompatybilny adapter HTTP | Zwalidowany profil lokalny na CPU, limity, brak chmurowego fallbacku; udokumentowany status wsparcia wersji/modelu i wyniki testów. |
+| FR-091 | MUST | Opcjonalne adaptery do istniejących dostawców OpenAI, Azure OpenAI, Anthropic, Gemini (BYOK) | Kontrakty, auth, protokoły i błędy zweryfikowane na atrapach; rzeczywisty cloud tylko po osobnej zgodzie/koszcie; status zwalidowanego wsparcia jawny. |
+| FR-092 | MUST | Konfiguracja profili, trybów, funkcji i limitów per tenant przez administratora | Disabled, Local only, External allowed opt-in; operator allowlist, sekret zaszyfrowany/ref, test syntetyczny, odłączenie unieważnia wywołania, aktualne RBAC i scope. |
+| FR-093 | MUST | Bezpieczny dobór i minimalizacja danych do inferencji | Redakcja serwerowa, bez sekretów i nieautoryzowanych danych, polityka cloud per funkcja; prompt injection/SSRF i tenant isolation testowane; żadnego niejawnego fallbacku. |
+| FR-094 | MUST | Audyt, metryki, retencja, limity i obsługa degradacji | Bez pełnych promptów/odpowiedzi/danych klientów w logach, widoczny stan i zużycie lub unknown, kontrola jobów również przy zmianie uprawnień, audyt użycia szkicu. |
+| FR-095 | MUST | Wyjaśnienie podatności i istniejącej oceny na podstawie źródeł | Źródło i czas, jawne unknown/konflikt; brak zmiany statusu, priorytetu, dopasowania, decyzji czy dowodu. |
+| FR-096 | MUST | Opcjonalny szkic komunikatu bezpieczeństwa z AI | Treść z autoryzowanych faktów, PL/EN, brak samodzielnego doboru odbiorców, edycja i odrębna akceptacja konkretnej rewizji, jawne zlecenie wysyłki FR-086–087, szablon bez AI. |
+| FR-097 | MUST | Asystent read-only na danych Aftory z ograniczonym retrieval/RAG | Autoryzowany odczyt rekordów, deterministyczne agregacje z czasem i źródłami, brak dowolnego SQL/tool calls; nieautoryzowany zakres lub brak danych = odmowa/unknown. |
+| FR-098 | MUST | Analiza dopuszczonych raportów i dokumentów z powiązaniem do źródeł | Minimalny autoryzowany kontekst, jawne ograniczenia; niezaufana treść nie może zlecać narzędzi, wysyłki ani zmiany stanu. |
+| FR-099 | MUST | Opcjonalna narracja techniczna/zarządcza dla istniejących raportów | Liczby/mianowniki, daty i zakres z deterministycznego snapshotu, odnośniki; raport podstawowy identyczny bez AI, brak automatycznych deklaracji zgodności i zgłoszeń. |
+| FR-100 | MUST | Sugestie działań naprawczych i weryfikacyjnych z kontrolą człowieka | Wyjaśnienie źródeł i ograniczeń, brak automatycznego wykonania; istniejący planner, akceptacja i dowody pozostają niezależne. |
