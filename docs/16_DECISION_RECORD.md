@@ -113,9 +113,9 @@ Nazwa Aftory (ADR-015), znak Aftermark, kanoniczna paleta i Afi Peak (ADR-017) s
 
 Kolejność funkcji: backlog, sekcja „M6 — rozwój po MVP”.
 
-## 6b. Propozycja rozwoju 2026-12-18 (do akceptacji właściciela)
+## 6b. Decyzja właściciela 2026-12-18 — priorytet P0 / NEXT
 
-W odpowiedzi na potrzebę monitorowania podatności 24/7 dla znanych SBOM i zautomatyzowanego przygotowania komunikatów klientom: ADR-027 ([docs/09](09_DECISIONS_RISKS.md)), [specyfikacja docs/64](64_CONTINUOUS_VULNERABILITY_RESPONSE.md), FR-080–087 i PSCP-090–092 w M6. Wstępny priorytet P1 po MVP, bez wypierania otwartych P0. Istniejący Dependency-Track/SCA, ekspozycja, webhooki i kampanie pozostają podstawą. Do akceptacji szczegóły progu ryzyka, interwału, bramek e-mail/SMS, uprawnień i źródeł; bez automatycznych napraw i bez wysyłki klientowi przed zatwierdzeniem rewizji i jawnym zleceniem wysyłki przez człowieka. Bez zmian w statusie implementacji, kosztach i infrastrukturze; ADR-010/FR-062 nadal obowiązują dla MVP.
+W odpowiedzi na potrzebę monitorowania podatności 24/7 dla znanych SBOM i zautomatyzowanego przygotowania komunikatów klientom: ADR-027 ([docs/09](09_DECISIONS_RISKS.md)), [specyfikacja docs/64](64_CONTINUOUS_VULNERABILITY_RESPONSE.md), FR-080–087 i PSCP-090–092. Po pierwotnej propozycji P1 w PR #69 właściciel polecił przenieść całość na początek kolejki implementacyjnej jako najważniejszy temat teraz: P0 / NEXT, PSCP-090 → 091 → 092. Nie uzależniać rozpoczęcia prac lokalnych od pilota lub homelabu, zachować wszystkie dotychczasowe P0 i formalne warunki pilota. Istniejący Dependency-Track/SCA, ekspozycja, webhooki i kampanie pozostają podstawą. Do akceptacji szczegóły progu ryzyka, interwału, bramek e-mail/SMS, uprawnień i źródeł; bez automatycznych napraw i bez wysyłki klientowi przed zatwierdzeniem rewizji i jawnym zleceniem wysyłki przez człowieka. Bez zmian w statusie implementacji, kosztach i infrastrukturze; ADR-010/FR-062 nadal obowiązują w dotychczasowym zakresie; PSCP-092 rozszerza je tylko o wysyłkę po zatwierdzeniu i odrębnym jawnym zleceniu człowieka.
 
 ## 7. Co dalej
 

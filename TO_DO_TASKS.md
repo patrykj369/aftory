@@ -1,6 +1,18 @@
 # Backlog MVP — Aftory
 
-Status: proponowany backlog v0.7. Zadania niżej są otwarte; ukończone przeniesiono do DONE_TASKS.md. P0 = MUST, P1 = SHOULD, P2 = poza MVP. Kolejność wynika z zależności, nie z kalendarza. ID pozostają niezmienne. Na początkowym etapie obowiązuje local-first: GitHub bez CI/CD projektu, wszystkie kontrole lokalnie; wdrożenie automatyzacji dopiero po odrębnej zgodzie właściciela. Zob. ADR-013/018. `AC` = kryteria akceptacji zadania; pełne szczegóły w dokumentach.
+Status: proponowany backlog v0.7. Zadania niżej są otwarte; ukończone przeniesiono do DONE_TASKS.md. P0 = MUST, P1 = SHOULD, P2 = poza MVP. Sekcja NEXT określa bieżącą kolejność implementacji; poza nią kolejność wynika z zależności, nie z kalendarza. ID pozostają niezmienne. Na początkowym etapie obowiązuje local-first: GitHub bez CI/CD projektu, wszystkie kontrole lokalnie; wdrożenie automatyzacji dopiero po odrębnej zgodzie właściciela. Zob. ADR-013/018. `AC` = kryteria akceptacji zadania; pełne szczegóły w dokumentach.
+
+## NEXT — najwyższy priorytet implementacyjny (decyzja właściciela 2026-12-18)
+
+**Rozpocząć teraz od PSCP-090, następnie PSCP-091 i PSCP-092.** P0/MUST dla bieżącego rozszerzenia produktu — najwyższa kolejność prac programistycznych, przed pozostałymi zadaniami rozwojowymi (w tym M6, design/marketing i P1). Nie czekać na homelab, pilot ani zakończenie równoległych prac nietechnicznych; testy lokalne i osobny PR dla każdego zadania. Nie uchylać dotychczasowych warunków bezpieczeństwa, licencji, formalnych bramek pilota ani istniejących P0. Jeżeli istnieje rzeczywista zależność blokująca, udokumentować ją i rozwiązać, nie omijać kontroli. ADR-027 zatwierdzony co do kierunku i priorytetu; szczegóły w specyfikacji i implementacyjnych PR.
+
+| ID | P | Zadanie | Zależności | AC / wymagania |
+|---|---|---|---|---|
+| PSCP-090 | P0 | Continuous Vulnerability Intelligence: 24/7 monitoring i korelacja advisory/SCA z SBOM, wydaniami i instalacjami | 011,014,015,024,040,059,083,088 | FR-080–082; źródła D-Track oraz natywne kontrolowane feeds, rewizje i aliasy, lokalne techniczne dopasowanie, unknown, świeżość i retry, opcjonalne odświeżanie KEV/EPSS, testy T-VI-01–03/07; [docs/64](docs/64_CONTINUOUS_VULNERABILITY_RESPONSE.md). |
+| PSCP-091 | P0 | Alerty bezpieczeństwa 24/7, routing, kanały i eskalacja | 090,086,006 | FR-083–084; nowe/zmienione dopasowania, CVSS/KEV/polityka, in-app + Teams/Slack/webhook + e-mail i SMS przez bramki organizacji, fallback i ack, brak wycieku i duplikatów, T-VI-04/07; docs/64. |
+| PSCP-092 | P0 | Propozycje kampanii komunikacyjnych, kontakty bezpieczeństwa, obowiązkowa akceptacja i wysyłka | 091,030,033,034,064 | FR-085–087; draft per produkt/podatność, zakres i odbiorcy z przyczyną, edycja i rewizja, zatwierdzenie człowieka + jawna akcja wysyłki konkretnego snapshotu, historia i statusy dostaw bez zmian dowodu, T-VI-05–07; docs/64. |
+
+**Kolejność:** PSCP-090 → PSCP-091 → PSCP-092. Po pełnym spełnieniu kryteriów i akceptacji każdego PR przenieść wyłącznie ukończone zadanie do DONE_TASKS.md. Żadna płatna usługa nie jest automatycznie aktywowana. Automatyczny szkic kampanii nie jest zgodą na wysyłkę.
 
 ## M0 — fundament i laboratorium
 
@@ -46,16 +58,11 @@ Status: proponowany backlog v0.7. Zadania niżej są otwarte; ukończone przenie
 
 ## M6 — rozwój po MVP (decyzje właściciela 2026-12-10, docs/16 §6a)
 
-Bez stałych cykli wydań: funkcje powstają po kolei, każda jako osobne zadanie z PR, dopóki właściciel nie ma własnego środowiska (homelab) do pilota. Kolejność poniżej jest priorytetem; uwagi z pilota (PSCP-055) mają pierwszeństwo. Na pozycji VEX (po PSCP-083) wchodzi PSCP-061 (niżej w P1, eksport tylko zatwierdzonych ocen).
+Bez stałych cykli wydań: funkcje powstają po kolei, każda jako osobne zadanie z PR, dopóki właściciel nie ma własnego środowiska (homelab) do pilota. Kolejność poniżej jest priorytetem dla M6, po bieżącej sekcji NEXT; uwagi z pilota (PSCP-055) są rozpatrywane bez uchylania bramek bezpieczeństwa. Na pozycji VEX (po PSCP-083) wchodzi PSCP-061 (niżej w P1, eksport tylko zatwierdzonych ocen).
 
 | ID | P | Zadanie | Zależności | AC / wymagania |
 |---|---|---|---|---|
 
-| PSCP-090 | P1 | Continuous Vulnerability Intelligence: 24/7 monitoring i korelacja advisory/SCA z SBOM, wydaniami i instalacjami | 011,014,015,024,040,059,083,088 | FR-080–082; źródła D-Track oraz natywne kontrolowane feeds, rewizje i aliasy, lokalne techniczne dopasowanie, unknown, świeżość i retry, opcjonalne odświeżanie KEV/EPSS, testy T-VI-01–03/07; [docs/64](docs/64_CONTINUOUS_VULNERABILITY_RESPONSE.md). |
-| PSCP-091 | P1 | Alerty bezpieczeństwa 24/7, routing, kanały i eskalacja | 090,086,006 | FR-083–084; nowe/zmienione dopasowania, CVSS/KEV/polityka, in-app + Teams/Slack/webhook + e-mail i SMS przez bramki organizacji, fallback i ack, brak wycieku i duplikatów, T-VI-04/07; docs/64. |
-| PSCP-092 | P1 | Propozycje kampanii komunikacyjnych, kontakty bezpieczeństwa, obowiązkowa akceptacja i wysyłka | 091,030,033,034,064 | FR-085–087; draft per produkt/podatność, zakres i odbiorcy z przyczyną, edycja i rewizja, zatwierdzenie człowieka + jawna akcja wysyłki konkretnego snapshotu, historia i statusy dostaw bez zmian dowodu, T-VI-05–07; docs/64. |
-
-Nowe pozycje z 2026-12-18: **proponowane do akceptacji ADR-027**, po MVP i po uwagach z pilota; nie wypierają P0, nie są ukończone. Kolejność 090 → 091 → 092; żaden adapter/usługa odpłatna nie jest automatycznie aktywowany.
 
 Wszystkie pozycje M6 z 2026-12-10 są w DONE_TASKS.md (ostatnia PSCP-089, 2026-12-15). Sekcja P1 funkcji jest zamknięta (PSCP-064 w DONE, 2026-12-16). 2026-12-17 właściciel wybrał PSCP-070/071 (design system w aplikacji, docs/63); etap 1 scalony (PR #66), etapy 2–4 w PR #67; oba wiersze są w DONE_TASKS.md.
 
