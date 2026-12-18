@@ -104,6 +104,11 @@ try {
         }
     }
 
+    # --- Brand assets ----------------------------------------------------------
+    Invoke-Step 'Afi assets match assets/mascot/afi.json (PSCP-074)' {
+        node scripts/afi.mjs --check | Out-Host
+    }
+
     # --- SBOM and licences ----------------------------------------------------
     Invoke-Step 'SBOM .NET (CycloneDX)' {
         dotnet CycloneDX Aftory.slnx --exclude-test-projects --output-format Json -o (Join-Path $Out 'sbom') -fn dotnet.cdx.json --set-name Aftory --set-version 0.1.0 --disable-package-restore | Out-Host
