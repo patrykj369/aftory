@@ -18,6 +18,8 @@ artifacts/
 # local environment (never commit secrets)
 .env
 infra/compose/.env
+# advisory mirror files an operator copies in (docs/68)
+deploy/advisory-mirror/
 
 # Node
 node_modules/

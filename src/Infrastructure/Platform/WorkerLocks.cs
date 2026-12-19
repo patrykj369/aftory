@@ -69,6 +69,8 @@ public static class WorkerLocks
         DependencyTrackSchedule = 5,
         WebhookSweep = 6,
         JiraSchedule = 7,
+        AdvisorySync = 8,
+        AdvisoryCorrelation = 9,
     }
 
     /// <summary>

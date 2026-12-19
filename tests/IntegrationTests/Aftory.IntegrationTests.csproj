@@ -33,6 +33,7 @@
     <None Include="..\..\lab\fixtures\sbom-formats\*.json;..\..\lab\fixtures\sbom-formats\*.spdx;..\..\lab\fixtures\sbom-formats\*.xml" LinkBase="fixtures/sbom-formats" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\lab\fixtures\dtrack\*.json" LinkBase="fixtures/dtrack" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\lab\fixtures\scanners\*.json;..\..\lab\fixtures\scanners\*.sarif" LinkBase="fixtures/scanners" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\lab\fixtures\osv\NuGet\*.json" LinkBase="fixtures/osv" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\contracts\fixtures\valid\findings-*.json;..\..\contracts\fixtures\invalid\findings-*.json" LinkBase="fixtures/findings" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\contracts\fixtures\valid\ingest-*.json;..\..\contracts\fixtures\invalid\event-*.json" LinkBase="fixtures/events" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

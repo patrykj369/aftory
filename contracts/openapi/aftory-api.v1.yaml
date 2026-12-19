@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Aftory API
-  version: 1.0.0-draft.42
+  version: 1.0.0-draft.43
   summary: Versioned HTTP contract of the Aftory platform (PSCP-004).
   description: |
     Contract-first description of the MVP API (docs/06 §3). `x-aftory-status` says whether an
@@ -2039,6 +2039,163 @@ paths:
             application/json: { schema: { type: object } }
             application/octet-stream: { schema: { type: string, format: binary } }
         '404': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /advisory-monitoring:
+    get:
+      tags: [Findings and assessments]
+      operationId: getAdvisoryMonitoring
+      summary: >-
+        Advisory monitoring (PSCP-090, docs/68): the installation's advisory sources with their health (off, pending, ok,
+        degraded, stale, failing), last run and checkpoint times; the organisation's correlation (last run, last full run,
+        a queued job); its matches by state; and the coverage of its current SBOMs (components compared by version order,
+        compared by the advisory's version list only, or not monitored). Any role.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-090
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Monitoring status
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdvisoryMonitoring' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /advisory-monitoring/check:
+    post:
+      tags: [Findings and assessments]
+      operationId: requestAdvisoryCheck
+      summary: >-
+        "Check now": the next correlation (within about a minute) compares every release's current SBOM with the advisories
+        stored now, not only what changed. Administrator or Security Manager. Fetches nothing from outside.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-090
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '202': { description: Requested }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /advisory-matches:
+    get:
+      tags: [Findings and assessments]
+      operationId: listAdvisoryMatches
+      summary: >-
+        Matches of advisories against the components of current SBOMs, newest change first. Without `state`: matched,
+        confirmed and candidate. A match is not an assessment; matched and confirmed ones are passed to the Finding Registry
+        as scanner `aftory-advisories`. Any role.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-090
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - name: state
+          in: query
+          required: false
+          description: Comma-separated states.
+          schema: { type: string, example: 'matched,candidate' }
+        - name: releaseId
+          in: query
+          required: false
+          schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Matches
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdvisoryMatchPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /advisory-matches/{matchId}:
+    parameters:
+      - name: matchId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [Findings and assessments]
+      operationId: getAdvisoryMatch
+      summary: One match with its history (every state change with reason, advisory revision, SBOM revision, person and note) and the advisory's revisions as received.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-090
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Match
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdvisoryMatchDetail' }
+        '404': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /advisory-matches/{matchId}/revisions/{revision}:
+    parameters:
+      - name: matchId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      - name: revision
+        in: path
+        required: true
+        schema: { type: integer, minimum: 1 }
+    get:
+      tags: [Findings and assessments]
+      operationId: downloadAdvisoryRevision
+      summary: The advisory of a match in one revision, as received (OSV JSON, untrusted text, served as an attachment).
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-090
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: OSV record
+          content:
+            application/json: { schema: { type: object } }
+        '404': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /advisory-matches/{matchId}/review:
+    parameters:
+      - name: matchId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [Findings and assessments]
+      operationId: reviewAdvisoryMatch
+      summary: >-
+        A person decides a candidate (a version the rules could not decide) for the advisory revision they saw: `confirm`
+        passes it to the Finding Registry like a match, `dismiss` keeps it aside with the reason. 409 when the match is no
+        longer a candidate or the advisory has a newer revision; a newer revision later reopens the decision. Administrator
+        or Security Manager.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-090
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision, note, advisoryRevision]
+              properties:
+                decision: { type: string, enum: [confirm, dismiss] }
+                note: { type: string, minLength: 1, maxLength: 500 }
+                advisoryRevision: { type: integer }
+      responses:
+        '200':
+          description: Decided
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdvisoryMatch' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
         default: { $ref: '#/components/responses/Problem' }
 
   /cra-cases:
@@ -6959,6 +7116,149 @@ components:
       properties:
         import: { $ref: '#/components/schemas/ExploitImport' }
         matched: { type: integer }
+
+    AdvisoryMonitoring:
+      type: object
+      required: [sources, feedConfigured, mirrorConfigured, correlation, counts, coverage]
+      properties:
+        sources:
+          type: array
+          items:
+            type: object
+            required: [id, kind, health, consecutiveFailures, records]
+            properties:
+              id: { type: string, description: '"osv:<ecosystem>" or "mirror".' }
+              kind: { type: string, enum: [osv_feed, osv_mirror] }
+              ecosystem: { type: [string, 'null'] }
+              health: { type: string, enum: [off, pending, ok, degraded, stale, failing] }
+              lastAttemptAt: { type: [string, 'null'], format: date-time }
+              lastSuccessAt: { type: [string, 'null'], format: date-time }
+              nextAttemptAt: { type: [string, 'null'], format: date-time }
+              consecutiveFailures: { type: integer }
+              lastError: { type: [string, 'null'] }
+              newestModifiedAt: { type: [string, 'null'], format: date-time, description: Newest "modified" of a record this source delivered. }
+              records: { type: integer }
+              lastRun:
+                oneOf:
+                  - type: object
+                    properties:
+                      startedAt: { type: string, format: date-time }
+                      finishedAt: { type: [string, 'null'], format: date-time }
+                      outcome: { type: [string, 'null'], enum: [succeeded, partial, rate_limited, failed, null] }
+                      listed: { type: integer }
+                      new: { type: integer }
+                      revised: { type: integer }
+                      unchanged: { type: integer }
+                      withdrawn: { type: integer }
+                      rejected: { type: integer }
+                      error: { type: [string, 'null'] }
+                  - { type: 'null' }
+        feedConfigured: { type: boolean }
+        mirrorConfigured: { type: boolean }
+        correlation:
+          type: object
+          properties:
+            lastRunAt: { type: [string, 'null'], format: date-time }
+            lastFullAt: { type: [string, 'null'], format: date-time }
+            fullRequested: { type: boolean }
+            pendingJob: { type: [string, 'null'] }
+        counts:
+          type: object
+          description: Matches by state.
+          additionalProperties: { type: integer }
+        coverage:
+          type: object
+          properties:
+            releases: { type: integer }
+            releasesWithSbom: { type: integer }
+            components: { type: integer }
+            compared: { type: integer }
+            listOnly: { type: integer }
+            notMonitored: { type: integer }
+
+    AdvisoryMatch:
+      type: object
+      required: [id, state, reason, componentKey, componentName, ecosystem, advisoryRevision, advisory, release]
+      properties:
+        id: { type: string, format: uuid }
+        state: { type: string, enum: [matched, candidate, confirmed, dismissed, resolved] }
+        reason:
+          type: string
+          description: >-
+            version_listed, in_range (matched); version_missing, version_unparsed, range_unsupported, no_range (candidate);
+            sbom_changed, withdrawn (resolved).
+        componentKey: { type: string, description: The package URL as the SBOM lists it. }
+        componentName: { type: string }
+        componentVersion: { type: [string, 'null'] }
+        ecosystem: { type: string }
+        advisoryRevision: { type: integer }
+        sbomRevisionId: { type: string, format: uuid }
+        firstMatchedAt: { type: string, format: date-time }
+        changedAt: { type: string, format: date-time }
+        evaluatedAt: { type: string, format: date-time }
+        reviewedBy: { type: [string, 'null'], format: uuid }
+        reviewedAt: { type: [string, 'null'], format: date-time }
+        reviewNote: { type: [string, 'null'] }
+        advisory:
+          type: object
+          properties:
+            id: { type: string, format: uuid }
+            identifier: { type: string }
+            aliases: { type: array, items: { type: string } }
+            summary: { type: [string, 'null'], description: Untrusted text from the source, at most 300 characters. }
+            severity: { type: string, enum: [critical, high, medium, low, unknown] }
+            cvssScore: { type: [number, 'null'] }
+            cvssVector: { type: [string, 'null'] }
+            url: { type: [string, 'null'], description: https only. }
+            publishedAt: { type: [string, 'null'], format: date-time }
+            modifiedAt: { type: string, format: date-time }
+            withdrawnAt: { type: [string, 'null'], format: date-time }
+            revision: { type: integer }
+            sourceId: { type: string }
+        release:
+          type: object
+          properties:
+            id: { type: string, format: uuid }
+            externalId: { type: string }
+            versionLabel: { type: string }
+            productId: { type: string, format: uuid }
+            productName: { type: string }
+
+    AdvisoryMatchPage:
+      type: object
+      required: [items, page]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/AdvisoryMatch' } }
+        page: { $ref: '#/components/schemas/PageInfo' }
+
+    AdvisoryMatchDetail:
+      type: object
+      required: [match, events, revisions]
+      properties:
+        match: { $ref: '#/components/schemas/AdvisoryMatch' }
+        events:
+          type: array
+          items:
+            type: object
+            properties:
+              at: { type: string, format: date-time }
+              state: { type: string }
+              reason: { type: string, description: As on the match, or confirmed, dismissed, reopened. }
+              advisoryRevision: { type: integer }
+              sbomRevisionId: { type: string, format: uuid }
+              actor: { type: [string, 'null'], format: uuid }
+              note: { type: [string, 'null'] }
+        revisions:
+          type: array
+          items:
+            type: object
+            properties:
+              revision: { type: integer }
+              modifiedAt: { type: string, format: date-time }
+              withdrawnAt: { type: [string, 'null'], format: date-time }
+              documentSha256: { type: string }
+              sourceId: { type: string }
+              fetchedAt: { type: string, format: date-time }
 
     VexItem:
       type: object

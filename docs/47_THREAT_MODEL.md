@@ -91,6 +91,12 @@ Generowana z `EndpointDataSource` działającej aplikacji. „all roles” = ka�
 | GET | `/api/v1/actions/{actionId:guid}` | all roles | odczyt |
 | PATCH | `/api/v1/actions/{actionId:guid}` | administrator, security-manager, operator | — |
 | GET | `/api/v1/actions/{actionId:guid}/revisions` | all roles | odczyt |
+| GET | `/api/v1/advisory-matches` | all roles | odczyt |
+| GET | `/api/v1/advisory-matches/{matchId:guid}` | all roles | odczyt |
+| POST | `/api/v1/advisory-matches/{matchId:guid}/review` | administrator, security-manager | — |
+| GET | `/api/v1/advisory-matches/{matchId:guid}/revisions/{revision:int}` | all roles | odczyt |
+| GET | `/api/v1/advisory-monitoring` | all roles | odczyt |
+| POST | `/api/v1/advisory-monitoring/check` | administrator, security-manager | — |
 | GET | `/api/v1/api-tokens` | all roles | — |
 | POST | `/api/v1/api-tokens` | all roles | — |
 | POST | `/api/v1/api-tokens/{tokenId:guid}/revoke` | all roles | — |
@@ -295,6 +301,12 @@ Generowany z `pg_trigger` po migracjach. `reject_*` odrzuca operację w całośc
 <!-- append-only:begin -->
 | Tabela | Funkcja | Poziom | Odrzuca |
 |---|---|---|---|
+| `advisory_match_events` | `reject_registry_change` | row | UPDATE, DELETE |
+| `advisory_match_events` | `reject_registry_change` | statement | TRUNCATE |
+| `advisory_matches` | `reject_registry_change` | row | DELETE |
+| `advisory_matches` | `reject_registry_change` | statement | TRUNCATE |
+| `advisory_revisions` | `reject_registry_change` | row | UPDATE, DELETE |
+| `advisory_revisions` | `reject_registry_change` | statement | TRUNCATE |
 | `assessments` | `guard_identity_columns` | row | UPDATE |
 | `assessments` | `reject_registry_change` | statement | DELETE, TRUNCATE |
 | `audit_events` | `reject_audit_change` | row | UPDATE, DELETE |
@@ -386,5 +398,5 @@ Generowany z `pg_trigger` po migracjach. `reject_*` odrzuca operację w całośc
 | `vulnerabilities` | `reject_registry_change` | row | UPDATE, DELETE |
 | `vulnerabilities` | `reject_registry_change` | statement | TRUNCATE |
 
-47 tabel, 90 wyzwalaczy.
+50 tabel, 96 wyzwalaczy.
 <!-- append-only:end -->

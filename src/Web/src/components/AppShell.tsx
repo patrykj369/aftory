@@ -40,6 +40,7 @@ const groups: Group[] = [
     key: 'nav.group.security',
     sections: [
       { key: 'nav.vulnerabilities', href: '/vulnerabilities', prefixes: ['/evidence/'] },
+      { key: 'nav.monitoring', href: '/vulnerability-monitoring' },
       { key: 'nav.planner', href: '/planner' },
       { key: 'nav.campaigns', href: '/campaigns', prefixes: ['/campaigns/'] },
       { key: 'nav.cra', href: '/cra', prefixes: ['/cra/'] },

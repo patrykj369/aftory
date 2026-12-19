@@ -105,6 +105,17 @@ public class CrossTenantSweepTests(PostgresApiFactory factory) : IClassFixture<P
         ids["finding-imports:importId"] = Id(findings);
         await DrainAsync();
         ids["sbom-revisions:revisionId"] = Id((await Json(await admin.GetAsync(U($"/api/v1/releases/{releases["lab-app-b101"]}/sbom-revisions"))))["items"]![0]!);
+        // PSCP-090: an advisory from a mirror matches the b101 SBOM; the match and its revision are this tenant's.
+        var mirror = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), $"aftory-mirror-{Guid.NewGuid():N}")).FullName;
+        File.Copy(Path.Combine(AppContext.BaseDirectory, "fixtures", "osv", "GHSA-5crp-9r3c-p9vr.json"), Path.Combine(mirror, "GHSA-5crp-9r3c-p9vr.json"));
+        await new Aftory.Infrastructure.Advisories.AdvisorySync(factory.Services.GetRequiredService<IServiceScopeFactory>(),
+                new Aftory.Infrastructure.Advisories.AdvisoryOptions { MirrorPath = mirror }, new Aftory.Infrastructure.Advisories.AdvisoryTransport(),
+                factory.Services.GetRequiredService<Aftory.Domain.Time.IClock>(), Microsoft.Extensions.Logging.Abstractions.NullLogger<Aftory.Infrastructure.Advisories.AdvisorySync>.Instance)
+            .RunSourceAsync("mirror", CancellationToken.None);
+        await factory.Services.GetRequiredService<Aftory.Infrastructure.Advisories.AdvisoryCorrelationScheduler>().EnqueueDueAsync(CancellationToken.None);
+        await DrainAsync();
+        ids["advisory-matches:matchId"] = Id((await Json(await admin.GetAsync(U($"/api/v1/advisory-matches?releaseId={releases["lab-app-b101"]}"))))["items"]![0]!);
+        ids["revisions:revision"] = "1";
         var kev = new ByteArrayContent(Encoding.UTF8.GetBytes(
             """{"catalogVersion":"b","vulnerabilities":[{"cveID":"CVE-2024-21907","dateAdded":"2024-01-03"}]}"""));
         kev.Headers.ContentType = new MediaTypeHeaderValue("application/json");

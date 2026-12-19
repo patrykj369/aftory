@@ -78,6 +78,10 @@ services:
       Webhooks__AllowedHosts: ${AFTORY_WEBHOOK_HOSTS:-}
       Webhooks__AllowHttp: ${AFTORY_WEBHOOK_ALLOW_HTTP:-false}
       Webhooks__PublicUrl: ${AFTORY_PUBLIC_URL:-}
+      # Advisory monitoring (PSCP-090, docs/68): OSV ecosystems to fetch (empty: none), hosts allowed, and a local mirror.
+      Advisories__OsvEcosystems: ${AFTORY_ADVISORY_ECOSYSTEMS:-}
+      Advisories__AllowedHosts: ${AFTORY_ADVISORY_HOSTS:-osv-vulnerabilities.storage.googleapis.com}
+      Advisories__MirrorPath: ${AFTORY_ADVISORY_MIRROR_PATH:-}
     depends_on:
       migrate: { condition: service_completed_successfully }
     healthcheck:
@@ -103,6 +107,10 @@ services:
       Webhooks__AllowedHosts: ${AFTORY_WEBHOOK_HOSTS:-}
       Webhooks__AllowHttp: ${AFTORY_WEBHOOK_ALLOW_HTTP:-false}
       Webhooks__PublicUrl: ${AFTORY_PUBLIC_URL:-}
+      # Advisory monitoring (PSCP-090, docs/68): OSV ecosystems to fetch (empty: none), hosts allowed, and a local mirror.
+      Advisories__OsvEcosystems: ${AFTORY_ADVISORY_ECOSYSTEMS:-}
+      Advisories__AllowedHosts: ${AFTORY_ADVISORY_HOSTS:-osv-vulnerabilities.storage.googleapis.com}
+      Advisories__MirrorPath: ${AFTORY_ADVISORY_MIRROR_PATH:-}
     depends_on:
       migrate: { condition: service_completed_successfully }
     healthcheck:
@@ -114,6 +122,8 @@ services:
       start_period: 60s
     volumes:
       - raw-data:/data
+      # Advisory mirror for installations without internet (docs/68 §3): OSV files the operator copies in, read only.
+      - ${AFTORY_ADVISORY_MIRROR_DIR:-./advisory-mirror}:/advisory-mirror:ro
     <<: *hardening
 
   web:
