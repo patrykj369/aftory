@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
+using Aftory.Infrastructure.Advisories;
 using Aftory.Infrastructure.Campaigns;
 using Aftory.Infrastructure.Evidence;
 using Aftory.Infrastructure.Integrations;
@@ -16,7 +17,9 @@ namespace Aftory.Worker;
 /// Polls quickly while there is work and backs off to the idle interval when there is none. Every few minutes it also
 /// reviews closed campaigns, which catches expiries that no event announces (FR-064), and evaluates the fleet again,
 /// because observations expire and deadlines pass without an event (FR-026), and queues fleet report snapshots whose
-/// schedule is due (FR-029), and announces alerts and expiring results to the organisations' webhooks (PSCP-086).
+/// schedule is due (FR-029), announces alerts and expiring results to the organisations' webhooks (PSCP-086), and queues
+/// advisory correlation for organisations with new advisories or SBOM revisions (PSCP-090). Fetching advisories runs in
+/// <see cref="AdvisoryWorker"/>, so a long first download never holds up this loop.
 /// </summary>
 internal sealed partial class PlatformWorker(
     OutboxDispatcher outbox,
@@ -31,6 +34,8 @@ internal sealed partial class PlatformWorker(
     JiraOptions jiraOptions,
     WebhookSweep webhooks,
     WebhookOptions webhookOptions,
+    AdvisoryCorrelationScheduler advisories,
+    AdvisoryOptions advisoryOptions,
     IConfiguration configuration,
     IServiceScopeFactory scopes,
     IHostEnvironment environment,
@@ -53,6 +58,8 @@ internal sealed partial class PlatformWorker(
         var nextJira = DateTimeOffset.UtcNow + TimeSpan.FromMinutes(1);
         var webhooksEvery = TimeSpan.FromMinutes(webhookOptions.SweepMinutes);
         var nextWebhooks = DateTimeOffset.UtcNow + TimeSpan.FromMinutes(1);
+        var advisoriesEvery = TimeSpan.FromMinutes(Math.Max(0.1, advisoryOptions.CorrelationSchedulerMinutes));
+        var nextAdvisories = DateTimeOffset.UtcNow + TimeSpan.FromSeconds(30);
         LogStarted(logger, jobs.WorkerId);
 
         var alive = WorkerAlive.PathOf(configuration);
@@ -116,6 +123,13 @@ internal sealed partial class PlatformWorker(
                 {
                     nextWebhooks = DateTimeOffset.UtcNow + webhooksEvery;
                     await WorkerLocks.RunAloneAsync(scopes, WorkerLocks.Periodic.WebhookSweep, async () => worked += await webhooks.SweepAsync(stoppingToken),
+                        stoppingToken);
+                }
+
+                if (DateTimeOffset.UtcNow >= nextAdvisories)
+                {
+                    nextAdvisories = DateTimeOffset.UtcNow + advisoriesEvery;
+                    await WorkerLocks.RunAloneAsync(scopes, WorkerLocks.Periodic.AdvisoryCorrelation, async () => worked += await advisories.EnqueueDueAsync(stoppingToken),
                         stoppingToken);
                 }
             }

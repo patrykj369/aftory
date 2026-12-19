@@ -1,0 +1,174 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+
+using System.Globalization;
+
+namespace Aftory.Domain.Advisories;
+
+/// <summary>
+/// Version order per ecosystem (PSCP-090, docs/68 §3). Only orders that are written down and tested are used: SemVer 2.0
+/// (npm, Go, crates.io, Hex, Pub and OSV "SEMVER" ranges) and NuGet (up to four numbers, case-insensitive pre-release
+/// labels). Other ecosystems (Maven, PyPI, RubyGems, Packagist) are compared only through the advisory's explicit version
+/// list; versions are never compared as text.
+/// </summary>
+public static class PackageVersions
+{
+    private static readonly HashSet<string> SemVerEcosystems = new(StringComparer.Ordinal) { "npm", "Go", "crates.io", "Hex", "Pub" };
+
+    /// <summary>Whether this ecosystem's own order ("ECOSYSTEM" ranges) is implemented.</summary>
+    public static bool Supports(string ecosystem) => ecosystem == "NuGet" || SemVerEcosystems.Contains(ecosystem);
+
+    /// <summary>
+    /// Compares two versions in the order of the range type (SEMVER) or ecosystem (ECOSYSTEM). Null when the order is
+    /// not implemented or either version does not parse: the caller must then say "cannot decide", not "not affected".
+    /// </summary>
+    public static int? Compare(string rangeType, string ecosystem, string a, string b)
+    {
+        if (rangeType == "SEMVER" || (rangeType == "ECOSYSTEM" && SemVerEcosystems.Contains(ecosystem)))
+        {
+            return SemVer.TryParse(a, out var x) && SemVer.TryParse(b, out var y) ? x.CompareTo(y) : null;
+        }
+
+        if (rangeType == "ECOSYSTEM" && ecosystem == "NuGet")
+        {
+            return NuGetVersion.TryParse(a, out var x) && NuGetVersion.TryParse(b, out var y) ? x.CompareTo(y) : null;
+        }
+
+        return null;
+    }
+
+    /// <summary>Whether a listed version is the component's version: NuGet compares normalised (1.0 = 1.0.0.0), others exactly.</summary>
+    public static bool SameVersion(string ecosystem, string listed, string version)
+    {
+        if (string.Equals(listed, version, StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        return ecosystem switch
+        {
+            "NuGet" => NuGetVersion.TryParse(listed, out var x) && NuGetVersion.TryParse(version, out var y) && x.CompareTo(y) == 0,
+            "PyPI" => string.Equals(listed, version, StringComparison.OrdinalIgnoreCase),
+            _ => SemVerEcosystems.Contains(ecosystem) && SemVer.TryParse(listed, out var s) && SemVer.TryParse(version, out var t) && s.CompareTo(t) == 0,
+        };
+    }
+
+    /// <summary>Pre-release identifiers compared as SemVer §11 says; NuGet does the same with case ignored.</summary>
+    private static int ComparePre(string[] a, string[] b, bool ignoreCase)
+    {
+        if (a.Length == 0 || b.Length == 0)
+        {
+            return b.Length.CompareTo(a.Length); // no pre-release ranks above any pre-release
+        }
+
+        for (var i = 0; i < Math.Min(a.Length, b.Length); i++)
+        {
+            var an = long.TryParse(a[i], NumberStyles.None, CultureInfo.InvariantCulture, out var x);
+            var bn = long.TryParse(b[i], NumberStyles.None, CultureInfo.InvariantCulture, out var y);
+            var c = (an, bn) switch
+            {
+                (true, true) => x.CompareTo(y),
+                (true, false) => -1,
+                (false, true) => 1,
+                _ => string.Compare(a[i], b[i], ignoreCase ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal),
+            };
+            if (c != 0)
+            {
+                return Math.Sign(c);
+            }
+        }
+
+        return a.Length.CompareTo(b.Length);
+    }
+
+    private static bool Identifiers(string text, out string[] ids)
+    {
+        ids = text.Length == 0 ? [] : text.Split('.');
+        return ids.All(i => i.Length > 0 && i.All(c => char.IsAsciiLetterOrDigit(c) || c == '-'));
+    }
+
+    private readonly record struct SemVer(long Major, long Minor, long Patch, string[] Pre) : IComparable<SemVer>
+    {
+        public static bool TryParse(string text, out SemVer version)
+        {
+            version = default;
+            var t = text.Trim();
+            if (t.StartsWith('v') || t.StartsWith('V'))
+            {
+                t = t[1..];
+            }
+
+            var plus = t.IndexOf('+');
+            if (plus >= 0)
+            {
+                t = t[..plus];
+            }
+
+            var dash = t.IndexOf('-');
+            var core = dash >= 0 ? t[..dash] : t;
+            if (!Identifiers(dash >= 0 ? t[(dash + 1)..] : "", out var pre) || (dash >= 0 && pre.Length == 0))
+            {
+                return false;
+            }
+
+            var n = core.Split('.');
+            if (n.Length != 3 || !n.All(Number))
+            {
+                return false;
+            }
+
+            version = new SemVer(long.Parse(n[0], CultureInfo.InvariantCulture), long.Parse(n[1], CultureInfo.InvariantCulture),
+                long.Parse(n[2], CultureInfo.InvariantCulture), pre);
+            return true;
+        }
+
+        public int CompareTo(SemVer other)
+        {
+            var c = Major.CompareTo(other.Major);
+            c = c != 0 ? c : Minor.CompareTo(other.Minor);
+            c = c != 0 ? c : Patch.CompareTo(other.Patch);
+            return c != 0 ? Math.Sign(c) : ComparePre(Pre, other.Pre, ignoreCase: false);
+        }
+    }
+
+    private readonly record struct NuGetVersion(long A, long B, long C, long D, string[] Pre) : IComparable<NuGetVersion>
+    {
+        public static bool TryParse(string text, out NuGetVersion version)
+        {
+            version = default;
+            var t = text.Trim();
+            var plus = t.IndexOf('+');
+            if (plus >= 0)
+            {
+                t = t[..plus];
+            }
+
+            var dash = t.IndexOf('-');
+            var core = dash >= 0 ? t[..dash] : t;
+            if (!Identifiers(dash >= 0 ? t[(dash + 1)..] : "", out var pre) || (dash >= 0 && pre.Length == 0))
+            {
+                return false;
+            }
+
+            var n = core.Split('.');
+            if (n.Length is < 1 or > 4 || !n.All(Number))
+            {
+                return false;
+            }
+
+            long At(int i) => i < n.Length ? long.Parse(n[i], CultureInfo.InvariantCulture) : 0;
+            version = new NuGetVersion(At(0), At(1), At(2), At(3), pre);
+            return true;
+        }
+
+        public int CompareTo(NuGetVersion other)
+        {
+            var c = A.CompareTo(other.A);
+            c = c != 0 ? c : B.CompareTo(other.B);
+            c = c != 0 ? c : C.CompareTo(other.C);
+            c = c != 0 ? c : D.CompareTo(other.D);
+            return c != 0 ? Math.Sign(c) : ComparePre(Pre, other.Pre, ignoreCase: true);
+        }
+    }
+
+    private static bool Number(string s) => s.Length is > 0 and <= 18 && s.All(char.IsAsciiDigit);
+}

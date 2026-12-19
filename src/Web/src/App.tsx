@@ -13,6 +13,7 @@ import { JiraPanel } from './pages/Jira';
 import { Evidence } from './pages/Evidence';
 import { OfflineReports } from './pages/OfflineReports';
 import { ExploitData } from './pages/ExploitData';
+import { VulnerabilityMonitoring } from './pages/VulnerabilityMonitoring';
 import { Cra, CraCaseDetail } from './pages/Cra';
 import { Fleet } from './pages/Fleet';
 import { FleetReports } from './pages/FleetReports';
@@ -95,6 +96,7 @@ export function App() {
   else if (path === '/cra') page = <Cra key={tenant.tenantId} tenant={tenant} />;
   else if (craCaseId) page = <CraCaseDetail key={`${tenant.tenantId}:${craCaseId}`} tenant={tenant} caseId={craCaseId} />;
   else if (path === '/exploit-data') page = <ExploitData key={tenant.tenantId} tenant={tenant} />;
+  else if (path === '/vulnerability-monitoring') page = <VulnerabilityMonitoring key={tenant.tenantId} tenant={tenant} />;
   else if (path === '/offline-reports' && hasAnyRole(tenant, 'administrator', 'security-manager', 'operator'))
     page = <OfflineReports key={tenant.tenantId} tenant={tenant} />;
   else if (path === '/api-tokens') page = <ApiTokens key={tenant.tenantId} tenant={tenant} />;

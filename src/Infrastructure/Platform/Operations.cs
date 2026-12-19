@@ -190,6 +190,13 @@ public sealed class OperationsMonitor(AftoryDbContext db, Identity.TenantScope s
                     OR EXISTS (SELECT 1 FROM aftory.dependency_track_mappings m WHERE m.connection_id = c.id AND m.status = 'approved' AND m.consecutive_failures > 0))
                 """);
 
+            // Advisory sources (PSCP-090): enabled and without a success for three hours, or failing their latest runs.
+            var advisoryStale = await Scalar<int>("""
+                SELECT count(*) FROM aftory.advisory_sources
+                 WHERE enabled AND COALESCE(last_success_at, '-infinity') < @now - interval '3 hours' AND last_attempt_at IS NOT NULL
+                """);
+            var advisoryFailing = await Scalar<int>("SELECT count(*) FROM aftory.advisory_sources WHERE enabled AND consecutive_failures > 0");
+
             DateTimeOffset? seen = workerSeen is { } w ? new DateTimeOffset(DateTime.SpecifyKind(w, DateTimeKind.Utc)) : null;
             var alerts = new List<OperationsAlert>();
             if (seen is null || now - seen > options.WorkerSilentAfter)
@@ -227,6 +234,16 @@ public sealed class OperationsMonitor(AftoryDbContext db, Identity.TenantScope s
             if (failing > 0)
             {
                 alerts.Add(new("dependency_track_failing", AlertSeverity.Warning, $"{failing} Dependency-Track connections fail their check or their last sync."));
+            }
+
+            if (advisoryStale > 0)
+            {
+                alerts.Add(new("advisory_source_stale", AlertSeverity.Warning,
+                    $"{advisoryStale} advisory sources have not completed a run for three hours; correlation works with older data (docs/68 §6)."));
+            }
+            else if (advisoryFailing > 0)
+            {
+                alerts.Add(new("advisory_source_failing", AlertSeverity.Warning, $"{advisoryFailing} advisory sources failed their last run and will retry."));
             }
 
             var total = accepted + rejected;

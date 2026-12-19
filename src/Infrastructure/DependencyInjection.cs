@@ -138,6 +138,13 @@ public static class DependencyInjection
         services.AddScoped<Integrations.JiraService>();
         services.AddScoped<IJobHandler, Integrations.JiraSyncHandler>();
         services.AddSingleton<Integrations.JiraScheduler>();
+        services.AddSingleton(configuration.GetSection("Advisories").Get<Advisories.AdvisoryOptions>() ?? new Advisories.AdvisoryOptions());
+        services.AddSingleton<Advisories.AdvisoryTransport>();
+        services.AddSingleton<Advisories.AdvisorySync>();
+        services.AddScoped<Advisories.AdvisoryCorrelator>();
+        services.AddScoped<Advisories.AdvisoryMonitoring>();
+        services.AddScoped<IJobHandler, Advisories.AdvisoryCorrelationHandler>();
+        services.AddSingleton<Advisories.AdvisoryCorrelationScheduler>();
         services.AddScoped<Campaigns.Overview>();
         services.AddSingleton<Campaigns.CampaignReviewSweep>();
         foreach (var type in new[] { "node.evaluated", "assessment.approved", "assessment.review_required", "installation.scope_changed", "policy.changed",

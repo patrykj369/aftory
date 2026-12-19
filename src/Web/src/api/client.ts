@@ -70,6 +70,7 @@ export async function api<T>(path: string, { method = 'GET', body, tenantId, sig
     const code = typeof problem.code === 'string' ? problem.code : typeof problem.reason === 'string' ? problem.reason : undefined;
     throw new ApiError(response.status, problem.detail, problem.errors, code);
   }
-  if (response.status === 204) return undefined as T;
+  // 204, and a 202 that only says the request was queued, carry no body.
+  if (response.status === 204 || response.headers.get('Content-Length') === '0') return undefined as T;
   return (await response.json()) as T;
 }

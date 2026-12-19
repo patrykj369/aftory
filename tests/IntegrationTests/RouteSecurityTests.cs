@@ -42,7 +42,7 @@ public class RouteSecurityTests(PostgresApiFactory factory) : IClassFixture<Post
             System.Text.RegularExpressions.Regex.Replace(Template, @"\{(\w+)(:\w+)?\}", m =>
                 value?.Invoke(Template, m.Groups[1].Value) ?? Placeholder(m.Groups[1].Value, m.Groups[2].Value));
 
-        private static string Placeholder(string name, string constraint) => constraint == ":guid" ? Guid.NewGuid().ToString() : name switch
+        private static string Placeholder(string name, string constraint) => constraint == ":guid" ? Guid.NewGuid().ToString() : constraint == ":int" ? "1" : name switch
         {
             "file" => "installations.csv",
             "vulnerabilityId" => "CVE-2026-0001",

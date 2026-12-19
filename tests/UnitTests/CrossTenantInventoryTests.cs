@@ -16,6 +16,7 @@ public class CrossTenantInventoryTests
     private static readonly Dictionary<string, int> Reviewed = new(StringComparer.Ordinal)
     {
         ["Api/Commands/VerifyCommand.cs"] = 1,                       // operator check: counts and document hashes of all tenants
+        ["Infrastructure/Advisories/AdvisoryCorrelation.cs"] = 1,    // scheduler: which tenants have new SBOM revisions or advisories to correlate
         ["Infrastructure/Campaigns/CampaignClosure.cs"] = 1,         // sweep: which tenants have closed campaigns
         ["Infrastructure/Evidence/FleetEvaluator.cs"] = 1,           // sweep: which tenants have installations
         ["Infrastructure/Evidence/FleetReports.cs"] = 1,             // scheduler: which report schedules are due

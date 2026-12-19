@@ -105,6 +105,16 @@ public sealed class AftoryDbContext(DbContextOptions<AftoryDbContext> options, I
     public DbSet<Domain.Notifications.WebhookDelivery> WebhookDeliveries => Set<Domain.Notifications.WebhookDelivery>();
     public DbSet<Domain.Notifications.WebhookSignal> WebhookSignals => Set<Domain.Notifications.WebhookSignal>();
 
+    // PSCP-090: the public advisory cache (no tenant) and each organisation's matches.
+    public DbSet<Domain.Advisories.AdvisorySource> AdvisorySources => Set<Domain.Advisories.AdvisorySource>();
+    public DbSet<Domain.Advisories.AdvisorySyncRun> AdvisorySyncRuns => Set<Domain.Advisories.AdvisorySyncRun>();
+    public DbSet<Domain.Advisories.Advisory> Advisories => Set<Domain.Advisories.Advisory>();
+    public DbSet<Domain.Advisories.AdvisoryRevision> AdvisoryRevisions => Set<Domain.Advisories.AdvisoryRevision>();
+    public DbSet<Domain.Advisories.AdvisoryPackage> AdvisoryPackages => Set<Domain.Advisories.AdvisoryPackage>();
+    public DbSet<Domain.Advisories.AdvisoryMatch> AdvisoryMatches => Set<Domain.Advisories.AdvisoryMatch>();
+    public DbSet<Domain.Advisories.AdvisoryMatchEvent> AdvisoryMatchEvents => Set<Domain.Advisories.AdvisoryMatchEvent>();
+    public DbSet<Domain.Advisories.AdvisoryCorrelationState> AdvisoryCorrelationStates => Set<Domain.Advisories.AdvisoryCorrelationState>();
+
     /// <summary>
     /// ASP.NET Core data-protection keys (they encrypt session cookies). Kept in the database so
     /// sessions survive an API restart and every API instance can read them.
