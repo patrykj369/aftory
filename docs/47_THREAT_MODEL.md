@@ -97,6 +97,13 @@ Generowana z `EndpointDataSource` działającej aplikacji. „all roles” = ka�
 | GET | `/api/v1/advisory-matches/{matchId:guid}/revisions/{revision:int}` | all roles | odczyt |
 | GET | `/api/v1/advisory-monitoring` | all roles | odczyt |
 | POST | `/api/v1/advisory-monitoring/check` | administrator, security-manager | — |
+| GET | `/api/v1/alert-rules` | administrator, security-manager | odczyt |
+| POST | `/api/v1/alert-rules` | administrator | — |
+| DELETE | `/api/v1/alert-rules/{ruleId:guid}` | administrator | — |
+| PUT | `/api/v1/alert-rules/{ruleId:guid}` | administrator | — |
+| GET | `/api/v1/alerting` | all roles | odczyt |
+| GET | `/api/v1/alerting/preferences` | all roles | odczyt |
+| PUT | `/api/v1/alerting/preferences` | all roles | — |
 | GET | `/api/v1/api-tokens` | all roles | — |
 | POST | `/api/v1/api-tokens` | all roles | — |
 | POST | `/api/v1/api-tokens/{tokenId:guid}/revoke` | all roles | — |
@@ -214,6 +221,11 @@ Generowana z `EndpointDataSource` działającej aplikacji. „all roles” = ka�
 | GET | `/api/v1/jobs/{jobId:guid}` | all roles | odczyt |
 | POST | `/api/v1/jobs/{jobId:guid}/retry` | administrator, security-manager, operator | — |
 | GET | `/api/v1/me` | sesja, bez tenanta | — |
+| GET | `/api/v1/me/alert-contacts` | sesja, bez tenanta | — |
+| DELETE | `/api/v1/me/alert-contacts/{channel}` | sesja, bez tenanta | — |
+| PUT | `/api/v1/me/alert-contacts/{channel}` | sesja, bez tenanta | — |
+| POST | `/api/v1/me/alert-contacts/{channel}/confirm` | sesja, bez tenanta | — |
+| POST | `/api/v1/me/alert-contacts/{channel}/test` | sesja, bez tenanta | — |
 | GET | `/api/v1/nodes/{nodeId:guid}` | all roles | odczyt |
 | PATCH | `/api/v1/nodes/{nodeId:guid}` | administrator, security-manager, operator | — |
 | POST | `/api/v1/nodes/{nodeId:guid}/decommission` | administrator, security-manager, operator | — |
@@ -256,6 +268,10 @@ Generowana z `EndpointDataSource` działającej aplikacji. „all roles” = ka�
 | GET | `/api/v1/releases/{releaseId:guid}/vex/imports` | all roles | odczyt |
 | GET | `/api/v1/sbom-revisions/{revisionId:guid}/components` | all roles | odczyt |
 | GET | `/api/v1/sbom-revisions/{revisionId:guid}/document` | all roles | odczyt |
+| GET | `/api/v1/security-alerts` | all roles | odczyt |
+| GET | `/api/v1/security-alerts/{alertId:guid}` | all roles | odczyt |
+| POST | `/api/v1/security-alerts/{alertId:guid}/acknowledge` | administrator, security-manager, operator | — |
+| POST | `/api/v1/security-alerts/{alertId:guid}/resolve` | administrator, security-manager | — |
 | GET | `/api/v1/sources` | administrator, security-manager | odczyt |
 | POST | `/api/v1/sources` | administrator | — |
 | GET | `/api/v1/sources/{sourceId:guid}` | administrator, security-manager | odczyt |
@@ -383,6 +399,10 @@ Generowany z `pg_trigger` po migracjach. `reject_*` odrzuca operację w całośc
 | `sbom_imports` | `reject_registry_change` | statement | DELETE, TRUNCATE |
 | `sbom_revisions` | `reject_registry_change` | row | UPDATE, DELETE |
 | `sbom_revisions` | `reject_registry_change` | statement | TRUNCATE |
+| `security_alert_events` | `reject_registry_change` | row | UPDATE, DELETE |
+| `security_alert_events` | `reject_registry_change` | statement | TRUNCATE |
+| `security_alerts` | `reject_registry_change` | row | DELETE |
+| `security_alerts` | `reject_registry_change` | statement | TRUNCATE |
 | `source_credentials` | `guard_identity_columns` | row | UPDATE |
 | `source_credentials` | `reject_registry_change` | statement | DELETE, TRUNCATE |
 | `source_node_identities` | `guard_identity_columns` | row | UPDATE |
@@ -398,5 +418,5 @@ Generowany z `pg_trigger` po migracjach. `reject_*` odrzuca operację w całośc
 | `vulnerabilities` | `reject_registry_change` | row | UPDATE, DELETE |
 | `vulnerabilities` | `reject_registry_change` | statement | TRUNCATE |
 
-50 tabel, 96 wyzwalaczy.
+52 tabel, 100 wyzwalaczy.
 <!-- append-only:end -->

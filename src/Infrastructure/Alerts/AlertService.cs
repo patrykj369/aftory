@@ -55,6 +55,7 @@ public sealed partial class AlertService(AftoryDbContext db, ITenantScope scope,
 {
     public const int MaxRules = 50;
     private const int MaxCodeAttempts = 5;
+    private const int CodeIntervalSeconds = 60;
     private static readonly string[] PersonChannels = ["in_app", "email", "sms"];
 
     private Guid Tenant => scope.TenantId ?? throw new InvalidOperationException("Alerts used outside a tenant scope.");
@@ -508,6 +509,12 @@ public sealed partial class AlertService(AftoryDbContext db, ITenantScope scope,
 
         var channel = parsed.Value;
         var text = address?.Trim() ?? "";
+        if (channel == AlertChannel.Sms)
+        {
+            // People write numbers with spaces, dashes and brackets; the gateway gets E.164.
+            text = PhoneNoise().Replace(text, "");
+        }
+
         if (channel == AlertChannel.Email ? !EmailPattern().IsMatch(text) || text.Length > 254 : !PhonePattern().IsMatch(text))
         {
             return new(AlertOutcome.Invalid, null, "address", channel == AlertChannel.Email ? "An email address." : "A phone number in international form, for example +48600100200.");
@@ -518,8 +525,14 @@ public sealed partial class AlertService(AftoryDbContext db, ITenantScope scope,
             return new(AlertOutcome.Unavailable, null, null, $"The {channelName} channel is not set up on this installation.");
         }
 
-        var code = RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("D6", CultureInfo.InvariantCulture);
         var row = await db.AlertContacts.SingleOrDefaultAsync(c => c.UserId == user && c.Channel == channel, ct);
+        if (row?.CodeHash is not null && row.UpdatedAt > clock.UtcNow.AddSeconds(-CodeIntervalSeconds))
+        {
+            // One code a minute per person and channel: nobody turns Aftory into a way to flood a phone or a mailbox.
+            return new(AlertOutcome.Conflict, null, null, $"A code was sent less than {CodeIntervalSeconds} s ago. Wait a moment before asking for another.");
+        }
+
+        var code = RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("D6", CultureInfo.InvariantCulture);
         if (row is null)
         {
             row = new AlertContact { UserId = user, Channel = channel, AddressProtected = "", Hint = "" };
@@ -637,4 +650,7 @@ public sealed partial class AlertService(AftoryDbContext db, ITenantScope scope,
 
     [GeneratedRegex(@"^\+[1-9][0-9]{6,14}$")]
     private static partial Regex PhonePattern();
+
+    [GeneratedRegex(@"[\s\-().]")]
+    private static partial Regex PhoneNoise();
 }

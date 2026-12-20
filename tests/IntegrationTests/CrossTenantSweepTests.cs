@@ -116,6 +116,10 @@ public class CrossTenantSweepTests(PostgresApiFactory factory) : IClassFixture<P
         await DrainAsync();
         ids["advisory-matches:matchId"] = Id((await Json(await admin.GetAsync(U($"/api/v1/advisory-matches?releaseId={releases["lab-app-b101"]}"))))["items"]![0]!);
         ids["revisions:revision"] = "1";
+        // PSCP-091: the match raised a security alert; a rule routes it.
+        ids["security-alerts:alertId"] = Id((await Json(await admin.GetAsync(U("/api/v1/security-alerts"))))["items"]![0]!);
+        ids["alert-rules:ruleId"] = Id(await Json(await admin.PostAsJsonAsync(U("/api/v1/alert-rules"),
+            new { name = $"{Marker} on call", roles = new[] { "administrator" }, channels = new[] { "in_app" } }), HttpStatusCode.Created));
         var kev = new ByteArrayContent(Encoding.UTF8.GetBytes(
             """{"catalogVersion":"b","vulnerabilities":[{"cveID":"CVE-2024-21907","dateAdded":"2024-01-03"}]}"""));
         kev.Headers.ContentType = new MediaTypeHeaderValue("application/json");
@@ -387,7 +391,9 @@ public class CrossTenantSweepTests(PostgresApiFactory factory) : IClassFixture<P
 
         // Import templates are the same blank files for every organisation, so they hold nothing to isolate.
         var routes = RouteSecurityTests.Routes(factory.Services)
-            .Where(r => r.Template.Contains('{', StringComparison.Ordinal) && !r.Template.Contains("/templates/", StringComparison.Ordinal)).ToList();
+            .Where(r => r.Template.Contains('{', StringComparison.Ordinal) && !r.Template.Contains("/templates/", StringComparison.Ordinal))
+            // A person's own alert addresses (/me/alert-contacts/{channel}) belong to no organisation: nothing to cross.
+            .Where(r => r.Access != "session").ToList();
         var missing = new List<string>();
         var failures = new List<string>();
         foreach (var route in routes)

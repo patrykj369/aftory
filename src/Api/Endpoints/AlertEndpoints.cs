@@ -147,7 +147,7 @@ internal static class AlertEndpoints
             .WithName("GetAlertPreferences").WithTags("Security alerts").RequireTenant(Roles.All);
 
         app.MapPut("/api/v1/alerting/preferences", async (PreferencesBody body, MemberContext member, AlertService alerts, CancellationToken ct) =>
-                Answer(await alerts.SetPreferencesAsync(member.UserId, body.Channels, ct), v => Task.FromResult<object>(new PreferencesDto(v))))
+                await Answer(await alerts.SetPreferencesAsync(member.UserId, body.Channels, ct), v => Task.FromResult<object>(new PreferencesDto(v))))
             .WithName("SetAlertPreferences").WithTags("Security alerts").RequireTenant(Roles.All);
 
         app.MapGet("/api/v1/alert-rules", async (AlertService alerts, CancellationToken ct) =>
@@ -164,7 +164,7 @@ internal static class AlertEndpoints
             .WithName("CreateAlertRule").WithTags("Security alerts").RequireTenant(Administrators);
 
         app.MapPut("/api/v1/alert-rules/{ruleId:guid}", async (Guid ruleId, RuleBody body, MemberContext member, AlertService alerts, CancellationToken ct) =>
-                Answer(await alerts.UpdateRuleAsync(ruleId, Input(body), body.Revision, member.UserId, ct), r => Task.FromResult<object>(ToDto(r))))
+                await Answer(await alerts.UpdateRuleAsync(ruleId, Input(body), body.Revision, member.UserId, ct), r => Task.FromResult<object>(ToDto(r))))
             .WithName("UpdateAlertRule").WithTags("Security alerts").RequireTenant(Administrators);
 
         app.MapDelete("/api/v1/alert-rules/{ruleId:guid}", async (Guid ruleId, AlertService alerts, CancellationToken ct) =>
@@ -177,7 +177,7 @@ internal static class AlertEndpoints
             .WithName("ListMyAlertContacts").WithTags("Security alerts").RequireAuthorization();
 
         app.MapPut("/api/v1/me/alert-contacts/{channel}", async (string channel, ContactBody body, HttpContext http, AlertService alerts, CancellationToken ct) =>
-                Answer(await alerts.SetContactAsync(http.User.UserId()!.Value, channel, body.Address, ct), c => Task.FromResult<object>(ToDto(c))))
+                await Answer(await alerts.SetContactAsync(http.User.UserId()!.Value, channel, body.Address, ct), c => Task.FromResult<object>(ToDto(c))))
             .WithName("SetMyAlertContact").WithTags("Security alerts").RequireAuthorization();
 
         app.MapPost("/api/v1/me/alert-contacts/{channel}/confirm", async (string channel, CodeBody body, HttpContext http, AlertService alerts,
