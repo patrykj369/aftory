@@ -2427,3 +2427,48 @@ tr[aria-selected='true'] {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* Customer notices (PSCP-092): the email as the customer would read it, and the explicit send confirmation. */
+.mail-preview {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.mail-preview__subject {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--border);
+  font-weight: 600;
+}
+.mail-preview__body {
+  margin: 0;
+  padding: var(--space-4);
+  font-family: var(--mono);
+  font-size: var(--text-sm);
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 32rem;
+  overflow: auto;
+}
+.confirm {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent-fill);
+  border-radius: var(--radius-s);
+  background: var(--surface-2);
+}
+.confirm p {
+  margin: 0;
+}
+.notice--action {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+}
+.notice--action p {
+  margin: 0;
+}
