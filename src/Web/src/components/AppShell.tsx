@@ -40,6 +40,7 @@ const groups: Group[] = [
     key: 'nav.group.security',
     sections: [
       { key: 'nav.vulnerabilities', href: '/vulnerabilities', prefixes: ['/evidence/'] },
+      { key: 'nav.securityAlerts', href: '/security-alerts', prefixes: ['/security-alerts/'] },
       { key: 'nav.monitoring', href: '/vulnerability-monitoring' },
       { key: 'nav.planner', href: '/planner' },
       { key: 'nav.campaigns', href: '/campaigns', prefixes: ['/campaigns/'] },
@@ -59,8 +60,10 @@ const groups: Group[] = [
     sections: [
       { key: 'nav.members', href: '/administration/members', visible: admins },
       { key: 'nav.notifications', href: '/administration/notifications', visible: (t) => hasAnyRole(t, 'administrator') },
+      { key: 'nav.alertRules', href: '/administration/alert-rules', visible: admins },
       { key: 'nav.audit', href: '/administration/audit', visible: admins },
       { key: 'nav.apiTokens', href: '/api-tokens' },
+      { key: 'nav.myAlerts', href: '/account/alerts' },
       { key: 'nav.about', href: '/about' },
     ],
   },

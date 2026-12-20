@@ -145,6 +145,16 @@ public static class DependencyInjection
         services.AddScoped<Advisories.AdvisoryMonitoring>();
         services.AddScoped<IJobHandler, Advisories.AdvisoryCorrelationHandler>();
         services.AddSingleton<Advisories.AdvisoryCorrelationScheduler>();
+        services.AddSingleton(configuration.GetSection("Alerts").Get<Alerts.AlertOptions>() ?? new Alerts.AlertOptions());
+        services.AddSingleton<Alerts.AlertTransport>();
+        services.AddSingleton<Alerts.AlertSender>();
+        services.AddScoped<Alerts.AlertTrigger>();
+        services.AddScoped<Alerts.AlertRouter>();
+        services.AddScoped<Alerts.AlertEvaluator>();
+        services.AddScoped<Alerts.AlertService>();
+        services.AddScoped<IJobHandler, Alerts.AlertEvaluationHandler>();
+        services.AddScoped<IJobHandler, Alerts.AlertEscalationHandler>();
+        services.AddScoped<IJobHandler, Alerts.AlertDeliveryHandler>();
         services.AddScoped<Campaigns.Overview>();
         services.AddSingleton<Campaigns.CampaignReviewSweep>();
         foreach (var type in new[] { "node.evaluated", "assessment.approved", "assessment.review_required", "installation.scope_changed", "policy.changed",

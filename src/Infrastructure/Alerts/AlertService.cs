@@ -1,0 +1,640 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.RegularExpressions;
+using Aftory.Domain.Advisories;
+using Aftory.Domain.Alerts;
+using Aftory.Domain.Identity;
+using Aftory.Domain.Notifications;
+using Aftory.Domain.Time;
+using Aftory.Infrastructure.Persistence;
+using Aftory.Infrastructure.Platform;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.EntityFrameworkCore;
+
+namespace Aftory.Infrastructure.Alerts;
+
+public enum AlertOutcome
+{
+    Ok = 1,
+    NotFound = 2,
+    Invalid = 3,
+    Conflict = 4,
+    Unavailable = 5,
+}
+
+public sealed record AlertResult<T>(AlertOutcome Outcome, T? Value, string? Field = null, string? Detail = null);
+
+public sealed record AlertRuleInput(string? Name, bool? Enabled, IReadOnlyList<Guid>? ProductIds, string? MinPriority, IReadOnlyList<string>? Roles,
+    IReadOnlyList<Guid>? UserIds, IReadOnlyList<string>? Channels, string? Fallback, int? EscalateAfterMinutes, IReadOnlyList<string>? EscalationRoles,
+    IReadOnlyList<Guid>? EscalationUserIds, string? QuietFrom, string? QuietTo, string? TimeZone);
+
+public sealed record AlertView(SecurityAlert Alert, Advisory Advisory, string ProductName, string? OwnerName);
+
+public sealed record AlertScopeRow(Guid ReleaseId, string ReleaseExternalId, string ComponentName, string? ComponentVersion, AdvisoryMatchState State, Guid MatchId);
+
+public sealed record AlertDeliveryView(AlertDelivery Delivery, string? Recipient, string? WebhookName, WebhookDeliveryStatus? WebhookStatus, string? WebhookError);
+
+public sealed record AlertDetail(AlertView View, IReadOnlyList<SecurityAlertEvent> Events, IReadOnlyList<AlertDeliveryView> Deliveries, IReadOnlyList<AlertScopeRow> Scope);
+
+public sealed record ChannelStatus(string Channel, bool Available, int Sent, int Failed, int Unavailable, int Waiting);
+
+public sealed record AlertingStatus(IReadOnlyList<ChannelStatus> Channels, int Rules, int EnabledRules, int WebhookEndpoints, IReadOnlyDictionary<string, int> Open);
+
+public sealed record ContactView(string Channel, string Hint, DateTimeOffset? VerifiedAt, bool CodePending, bool Available);
+
+/// <summary>
+/// Rules, alerts, a person's channels and confirmed addresses (PSCP-091, docs/69). The organisation's administrator owns
+/// the routing; Administrator, Security Manager and Operator acknowledge and take alerts; a person manages only their own
+/// addresses and channels.
+/// </summary>
+public sealed partial class AlertService(AftoryDbContext db, ITenantScope scope, AlertOptions options, AlertSender sender, AuditLog audit,
+    IDataProtectionProvider protection, IClock clock)
+{
+    public const int MaxRules = 50;
+    private const int MaxCodeAttempts = 5;
+    private static readonly string[] PersonChannels = ["in_app", "email", "sms"];
+
+    private Guid Tenant => scope.TenantId ?? throw new InvalidOperationException("Alerts used outside a tenant scope.");
+
+    // ---- rules -------------------------------------------------------------------------------------------------------
+
+    public Task<List<AlertRule>> RulesAsync(CancellationToken ct) => db.AlertRules.AsNoTracking().OrderBy(r => r.Name).ThenBy(r => r.Id).ToListAsync(ct);
+
+    public async Task<AlertResult<AlertRule>> CreateRuleAsync(AlertRuleInput input, Guid actor, CancellationToken ct)
+    {
+        if (await db.AlertRules.CountAsync(ct) >= MaxRules)
+        {
+            return new(AlertOutcome.Invalid, null, "name", $"At most {MaxRules} rules per organisation.");
+        }
+
+        var now = clock.UtcNow;
+        var rule = new AlertRule { Id = Guid.CreateVersion7(), TenantId = Tenant, Name = "", CreatedAt = now, CreatedBy = actor, UpdatedAt = now, UpdatedBy = actor };
+        if (await ApplyAsync(rule, input, ct) is { } error)
+        {
+            return new(AlertOutcome.Invalid, null, error.Field, error.Detail);
+        }
+
+        db.AlertRules.Add(rule);
+        audit.Add("alert_rule.created", Tenant, objectType: "alert_rule", objectId: rule.Id.ToString(), details: Summary(rule));
+        await db.SaveChangesAsync(ct);
+        return new(AlertOutcome.Ok, rule);
+    }
+
+    public async Task<AlertResult<AlertRule>> UpdateRuleAsync(Guid id, AlertRuleInput input, int? expectedRevision, Guid actor, CancellationToken ct)
+    {
+        var rule = await db.AlertRules.SingleOrDefaultAsync(r => r.Id == id, ct);
+        if (rule is null)
+        {
+            return new(AlertOutcome.NotFound, null);
+        }
+
+        if (expectedRevision is { } expected && expected != rule.Revision)
+        {
+            return new(AlertOutcome.Conflict, rule, null, $"The rule changed meanwhile: revision {rule.Revision} is current.");
+        }
+
+        if (await ApplyAsync(rule, input, ct) is { } error)
+        {
+            return new(AlertOutcome.Invalid, null, error.Field, error.Detail);
+        }
+
+        rule.Revision++;
+        rule.UpdatedAt = clock.UtcNow;
+        rule.UpdatedBy = actor;
+        audit.Add("alert_rule.changed", Tenant, objectType: "alert_rule", objectId: rule.Id.ToString(), details: Summary(rule));
+        await db.SaveChangesAsync(ct);
+        return new(AlertOutcome.Ok, rule);
+    }
+
+    public async Task<bool> RemoveRuleAsync(Guid id, CancellationToken ct)
+    {
+        var rule = await db.AlertRules.SingleOrDefaultAsync(r => r.Id == id, ct);
+        if (rule is null)
+        {
+            return false;
+        }
+
+        db.AlertRules.Remove(rule);
+        audit.Add("alert_rule.removed", Tenant, objectType: "alert_rule", objectId: rule.Id.ToString(), details: new { rule.Name });
+        await db.SaveChangesAsync(ct);
+        return true;
+    }
+
+    private static object Summary(AlertRule r) => new
+    {
+        r.Name, r.Enabled, products = r.ProductIds.Length, minPriority = AlertWire.Priority(r.MinPriority), r.Roles, users = r.UserIds.Length, r.Channels, r.Fallback,
+        r.EscalateAfterMinutes, r.EscalationRoles, escalationUsers = r.EscalationUserIds.Length, r.QuietFrom, r.QuietTo, r.TimeZone, r.Revision,
+    };
+
+    /// <summary>Applies the given fields to the rule; a missing field keeps its value (on create: the default).</summary>
+    private async Task<(string Field, string Detail)?> ApplyAsync(AlertRule rule, AlertRuleInput input, CancellationToken ct)
+    {
+        if (input.Name is not null || rule.Name.Length == 0)
+        {
+            var name = input.Name?.Trim() ?? "";
+            if (name.Length is 0 or > 100)
+            {
+                return ("name", "1 to 100 characters.");
+            }
+
+            rule.Name = name;
+        }
+
+        rule.Enabled = input.Enabled ?? rule.Enabled;
+        if (input.ProductIds is { } products)
+        {
+            var ids = products.Distinct().ToArray();
+            if (ids.Length > 200 || await db.Products.CountAsync(p => ids.Contains(p.Id), ct) != ids.Length)
+            {
+                return ("productIds", "Products of this organisation (none: all products).");
+            }
+
+            rule.ProductIds = ids;
+        }
+
+        if (input.MinPriority is not null)
+        {
+            if (AlertWire.ParsePriority(input.MinPriority) is not { } priority)
+            {
+                return ("minPriority", "immediate, high or normal.");
+            }
+
+            rule.MinPriority = priority;
+        }
+
+        if (input.Roles is { } roles)
+        {
+            if (roles.Count > 0 && !Roles.TryParse(roles, out _))
+            {
+                return ("roles", "Role names: administrator, security-manager, operator, viewer.");
+            }
+
+            rule.Roles = [.. roles.Distinct()];
+        }
+
+        if (input.UserIds is { } users)
+        {
+            if (await MembersAsync(users, ct) is not { } valid)
+            {
+                return ("userIds", "Members of this organisation.");
+            }
+
+            rule.UserIds = valid;
+        }
+
+        if (input.Channels is { } channels)
+        {
+            if (channels.Count == 0 || channels.Any(c => AlertWire.ParseChannel(c) is null))
+            {
+                return ("channels", "At least one of in_app, webhook, email, sms.");
+            }
+
+            rule.Channels = [.. channels.Distinct()];
+        }
+
+        if (rule.Channels.Length == 0)
+        {
+            return ("channels", "At least one of in_app, webhook, email, sms.");
+        }
+
+        if (rule.Roles.Length == 0 && rule.UserIds.Length == 0 && !rule.Channels.SequenceEqual(["webhook"]))
+        {
+            return ("roles", "Name the people: roles, members or both (a webhook-only rule needs none).");
+        }
+
+        if (input.Fallback is not null)
+        {
+            if (input.Fallback.Length > 0 && input.Fallback is not ("in_app" or "email"))
+            {
+                return ("fallback", "in_app, email or empty (no fallback).");
+            }
+
+            rule.Fallback = input.Fallback.Length == 0 ? null : input.Fallback;
+        }
+
+        if (input.EscalationRoles is { } escalationRoles)
+        {
+            if (escalationRoles.Count > 0 && !Roles.TryParse(escalationRoles, out _))
+            {
+                return ("escalationRoles", "Role names: administrator, security-manager, operator, viewer.");
+            }
+
+            rule.EscalationRoles = [.. escalationRoles.Distinct()];
+        }
+
+        if (input.EscalationUserIds is { } escalationUsers)
+        {
+            if (await MembersAsync(escalationUsers, ct) is not { } valid)
+            {
+                return ("escalationUserIds", "Members of this organisation.");
+            }
+
+            rule.EscalationUserIds = valid;
+        }
+
+        if (input.EscalateAfterMinutes is { } minutes)
+        {
+            if (minutes != 0 && minutes is < 5 or > 1440)
+            {
+                return ("escalateAfterMinutes", "5 to 1440 minutes, or 0 for no escalation.");
+            }
+
+            rule.EscalateAfterMinutes = minutes == 0 ? null : minutes;
+        }
+
+        if (rule.EscalateAfterMinutes is not null && rule.EscalationRoles.Length == 0 && rule.EscalationUserIds.Length == 0)
+        {
+            return ("escalationRoles", "Name who gets the escalation: roles, members or both.");
+        }
+
+        if (input.QuietFrom is not null || input.QuietTo is not null)
+        {
+            var from = input.QuietFrom ?? rule.QuietFrom ?? "";
+            var to = input.QuietTo ?? rule.QuietTo ?? "";
+            if (from.Length == 0 && to.Length == 0)
+            {
+                rule.QuietFrom = rule.QuietTo = null;
+            }
+            else if (!AlertPolicy.TryTime(from, out _) || !AlertPolicy.TryTime(to, out _) || from == to)
+            {
+                return ("quietFrom", "Both times as HH:mm (for example 22:00 and 07:00), different, or both empty.");
+            }
+            else
+            {
+                rule.QuietFrom = from;
+                rule.QuietTo = to;
+            }
+        }
+
+        if (input.TimeZone is not null)
+        {
+            if (AlertPolicy.Zone(input.TimeZone) is null)
+            {
+                return ("timeZone", "An IANA time zone, for example Europe/Warsaw or UTC.");
+            }
+
+            rule.TimeZone = input.TimeZone;
+        }
+
+        return null;
+    }
+
+    private async Task<Guid[]?> MembersAsync(IReadOnlyList<Guid> ids, CancellationToken ct)
+    {
+        var distinct = ids.Distinct().ToArray();
+        var found = await db.Memberships.CountAsync(m => distinct.Contains(m.UserId) && m.Status == MembershipStatus.Active, ct);
+        return distinct.Length <= 100 && found == distinct.Length ? distinct : null;
+    }
+
+    // ---- alerts ------------------------------------------------------------------------------------------------------
+
+    public async Task<(List<AlertView> Items, int Total)> AlertsAsync(AlertState[] states, AlertPriority? priority, Guid? productId, int take, CancellationToken ct)
+    {
+        var q = db.SecurityAlerts.AsNoTracking().Where(a => states.Contains(a.State));
+        if (priority is { } p)
+        {
+            q = q.Where(a => a.Priority == p);
+        }
+
+        if (productId is { } product)
+        {
+            q = q.Where(a => a.ProductId == product);
+        }
+
+        var total = await q.CountAsync(ct);
+        var alerts = await q.OrderBy(a => a.State == AlertState.Resolved).ThenBy(a => a.Priority).ThenByDescending(a => a.RevisedAt).ThenBy(a => a.Id).Take(take).ToListAsync(ct);
+        return (await ViewsAsync(alerts, ct), total);
+    }
+
+    public async Task<AlertDetail?> AlertAsync(Guid id, CancellationToken ct)
+    {
+        var alert = await db.SecurityAlerts.AsNoTracking().SingleOrDefaultAsync(a => a.Id == id, ct);
+        if (alert is null)
+        {
+            return null;
+        }
+
+        var view = (await ViewsAsync([alert], ct))[0];
+        var events = await db.SecurityAlertEvents.AsNoTracking().Where(e => e.AlertId == id).OrderBy(e => e.At).ThenBy(e => e.Id).ToListAsync(ct);
+        var deliveries = await db.AlertDeliveries.AsNoTracking().Where(d => d.AlertId == id).OrderByDescending(d => d.Revision).ThenBy(d => d.CreatedAt).ThenBy(d => d.Id)
+            .Take(500).ToListAsync(ct);
+        var userIds = deliveries.Select(d => d.UserId).OfType<Guid>().Concat(events.Select(e => e.Actor).OfType<Guid>()).Distinct().ToList();
+        var names = await NamesAsync(userIds, ct);
+        var webhookIds = deliveries.Select(d => d.WebhookDeliveryId).OfType<Guid>().ToList();
+        var webhookDeliveries = await db.WebhookDeliveries.AsNoTracking().Where(w => webhookIds.Contains(w.Id)).ToDictionaryAsync(w => w.Id, ct);
+        var endpoints = await db.WebhookEndpoints.AsNoTracking().ToDictionaryAsync(e => e.Id, e => e.Name, ct);
+        var scopeRows = await (from m in db.AdvisoryMatches.AsNoTracking()
+                               where m.AdvisoryId == alert.AdvisoryId
+                                     && (m.State == AdvisoryMatchState.Matched || m.State == AdvisoryMatchState.Confirmed || m.State == AdvisoryMatchState.Candidate)
+                               join r in db.Releases.AsNoTracking() on m.ReleaseId equals r.Id
+                               where r.ProductId == alert.ProductId
+                               orderby r.ExternalId, m.ComponentName
+                               select new AlertScopeRow(r.Id, r.ExternalId, m.ComponentName, m.ComponentVersion, m.State, m.Id)).Take(500).ToListAsync(ct);
+        return new(view, events, [.. deliveries.Select(d =>
+        {
+            var w = d.WebhookDeliveryId is { } wid && webhookDeliveries.TryGetValue(wid, out var x) ? x : null;
+            return new AlertDeliveryView(d, d.UserId is { } u ? names.GetValueOrDefault(u) : null,
+                d.WebhookEndpointId is { } e ? endpoints.GetValueOrDefault(e) : null, w?.Status, w?.LastError);
+        })], scopeRows);
+    }
+
+    private async Task<List<AlertView>> ViewsAsync(List<SecurityAlert> alerts, CancellationToken ct)
+    {
+        var advisoryIds = alerts.Select(a => a.AdvisoryId).Distinct().ToList();
+        var productIds = alerts.Select(a => a.ProductId).Distinct().ToList();
+        var advisories = await db.Advisories.AsNoTracking().Where(a => advisoryIds.Contains(a.Id)).ToDictionaryAsync(a => a.Id, ct);
+        var products = await db.Products.AsNoTracking().Where(p => productIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id, p => p.Name, ct);
+        var names = await NamesAsync([.. alerts.Select(a => a.OwnerId).OfType<Guid>().Distinct()], ct);
+        return [.. alerts.Select(a => new AlertView(a, advisories[a.AdvisoryId], products.GetValueOrDefault(a.ProductId) ?? "", a.OwnerId is { } o ? names.GetValueOrDefault(o) : null))];
+    }
+
+    /// <summary>Display names of members of this organisation only; someone who left keeps no name here.</summary>
+    private async Task<Dictionary<Guid, string>> NamesAsync(List<Guid> ids, CancellationToken ct)
+    {
+        if (ids.Count == 0)
+        {
+            return [];
+        }
+
+        var members = await db.Memberships.AsNoTracking().Where(m => ids.Contains(m.UserId)).Select(m => m.UserId).ToListAsync(ct);
+        return await db.Users.AsNoTracking().Where(u => members.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.DisplayName ?? u.Email ?? "—", ct);
+    }
+
+    public async Task<AlertResult<SecurityAlert>> AcknowledgeAsync(Guid id, Guid actor, bool takeOwnership, CancellationToken ct)
+    {
+        var alert = await db.SecurityAlerts.SingleOrDefaultAsync(a => a.Id == id, ct);
+        if (alert is null)
+        {
+            return new(AlertOutcome.NotFound, null);
+        }
+
+        if (alert.State == AlertState.Resolved)
+        {
+            return new(AlertOutcome.Conflict, alert, null, "The alert is resolved.");
+        }
+
+        var now = clock.UtcNow;
+        if (alert.State == AlertState.New)
+        {
+            alert.State = AlertState.Acknowledged;
+            alert.AcknowledgedAt = now;
+            alert.AcknowledgedBy = actor;
+            AlertEvaluator.Record(db, alert, "acknowledged", now, actor, null);
+            audit.Add("security_alert.acknowledged", Tenant, objectType: "security_alert", objectId: id.ToString(), details: new { alert.Revision });
+        }
+
+        if (takeOwnership && alert.OwnerId != actor)
+        {
+            alert.OwnerId = actor;
+            AlertEvaluator.Record(db, alert, "owner", now, actor, null);
+            audit.Add("security_alert.owner_set", Tenant, objectType: "security_alert", objectId: id.ToString(), details: new { owner = actor });
+        }
+
+        await db.SaveChangesAsync(ct);
+        return new(AlertOutcome.Ok, alert);
+    }
+
+    public async Task<AlertResult<SecurityAlert>> ResolveAsync(Guid id, string? note, Guid actor, CancellationToken ct)
+    {
+        var text = note?.Trim() ?? "";
+        if (text.Length is 0 or > 500)
+        {
+            return new(AlertOutcome.Invalid, null, "note", "The reason, 1 to 500 characters.");
+        }
+
+        var alert = await db.SecurityAlerts.SingleOrDefaultAsync(a => a.Id == id, ct);
+        if (alert is null)
+        {
+            return new(AlertOutcome.NotFound, null);
+        }
+
+        if (alert.State == AlertState.Resolved)
+        {
+            return new(AlertOutcome.Conflict, alert, null, "The alert is already resolved.");
+        }
+
+        var now = clock.UtcNow;
+        alert.State = AlertState.Resolved;
+        alert.ResolvedAt = now;
+        alert.ResolvedBy = actor;
+        alert.ResolvedReason = "by_person";
+        alert.AcknowledgedAt ??= now;
+        alert.AcknowledgedBy ??= actor;
+        AlertEvaluator.Record(db, alert, "resolved", now, actor, text);
+        audit.Add("security_alert.resolved", Tenant, objectType: "security_alert", objectId: id.ToString(), details: new { alert.Revision });
+        await db.SaveChangesAsync(ct);
+        return new(AlertOutcome.Ok, alert);
+    }
+
+    public async Task<AlertingStatus> StatusAsync(CancellationToken ct)
+    {
+        var since = clock.UtcNow.AddDays(-7);
+        var counts = await db.AlertDeliveries.AsNoTracking().Where(d => d.CreatedAt >= since && d.Channel != AlertChannel.Webhook)
+            .GroupBy(d => new { d.Channel, d.Status }).Select(g => new { g.Key.Channel, g.Key.Status, Count = g.Count() }).ToListAsync(ct);
+        var hookIds = await db.AlertDeliveries.AsNoTracking().Where(d => d.CreatedAt >= since && d.WebhookDeliveryId != null).Select(d => d.WebhookDeliveryId!.Value).ToListAsync(ct);
+        var hooks = await db.WebhookDeliveries.AsNoTracking().Where(w => hookIds.Contains(w.Id)).GroupBy(w => w.Status).Select(g => new { g.Key, Count = g.Count() }).ToListAsync(ct);
+        int C(AlertChannel c, params AlertDeliveryStatus[] s) => counts.Where(x => x.Channel == c && s.Contains(x.Status)).Sum(x => x.Count);
+        var topic = WebhookWire.Topic(WebhookTopic.Vulnerabilities);
+        var endpoints = await db.WebhookEndpoints.CountAsync(e => e.Enabled && e.Topics.Contains(topic), ct);
+        var channels = new List<ChannelStatus>();
+        foreach (var c in new[] { AlertChannel.InApp, AlertChannel.Email, AlertChannel.Sms })
+        {
+            channels.Add(new(AlertWire.Channel(c), options.Available(c), C(c, AlertDeliveryStatus.Sent), C(c, AlertDeliveryStatus.Failed), C(c, AlertDeliveryStatus.Unavailable),
+                C(c, AlertDeliveryStatus.Queued, AlertDeliveryStatus.Retrying, AlertDeliveryStatus.Deferred)));
+        }
+
+        int H(params WebhookDeliveryStatus[] s) => hooks.Where(x => s.Contains(x.Key)).Sum(x => x.Count);
+        channels.Insert(1, new("webhook", endpoints > 0, H(WebhookDeliveryStatus.Delivered), H(WebhookDeliveryStatus.Failed), H(WebhookDeliveryStatus.Skipped),
+            H(WebhookDeliveryStatus.Queued, WebhookDeliveryStatus.Retrying)));
+        var rules = await db.AlertRules.AsNoTracking().Select(r => r.Enabled).ToListAsync(ct);
+        var open = await db.SecurityAlerts.AsNoTracking().Where(a => a.State != AlertState.Resolved).GroupBy(a => a.Priority)
+            .Select(g => new { g.Key, Count = g.Count() }).ToListAsync(ct);
+        return new(channels, rules.Count, rules.Count(e => e), endpoints,
+            Enum.GetValues<AlertPriority>().ToDictionary(AlertWire.Priority, p => open.Where(o => o.Key == p).Sum(o => o.Count)));
+    }
+
+    // ---- a person's channels in this organisation ---------------------------------------------------------------------
+
+    public async Task<string[]> PreferencesAsync(Guid user, CancellationToken ct) =>
+        await db.AlertPreferences.AsNoTracking().Where(p => p.UserId == user).Select(p => p.Channels).SingleOrDefaultAsync(ct) ?? PersonChannels;
+
+    public async Task<AlertResult<string[]>> SetPreferencesAsync(Guid user, IReadOnlyList<string>? channels, CancellationToken ct)
+    {
+        if (channels is null || channels.Any(c => !PersonChannels.Contains(c)))
+        {
+            return new(AlertOutcome.Invalid, null, "channels", "Any of in_app, email, sms (in-app always shows alerts).");
+        }
+
+        var value = PersonChannels.Where(c => c == "in_app" || channels.Contains(c)).ToArray();
+        var row = await db.AlertPreferences.SingleOrDefaultAsync(p => p.UserId == user, ct);
+        if (row is null)
+        {
+            db.AlertPreferences.Add(new AlertPreference { TenantId = Tenant, UserId = user, Channels = value, UpdatedAt = clock.UtcNow });
+        }
+        else
+        {
+            row.Channels = value;
+            row.UpdatedAt = clock.UtcNow;
+        }
+
+        await db.SaveChangesAsync(ct);
+        return new(AlertOutcome.Ok, value);
+    }
+
+    // ---- a person's own addresses (not organisation data) --------------------------------------------------------------
+
+    public async Task<List<ContactView>> ContactsAsync(Guid user, CancellationToken ct)
+    {
+        var rows = await db.AlertContacts.AsNoTracking().Where(c => c.UserId == user).ToListAsync(ct);
+        var now = clock.UtcNow;
+        return [.. new[] { AlertChannel.Email, AlertChannel.Sms }.Select(ch =>
+        {
+            var row = rows.SingleOrDefault(r => r.Channel == ch);
+            return new ContactView(AlertWire.Channel(ch), row?.Hint ?? "", row?.VerifiedAt, row?.CodeHash is not null && row.CodeExpiresAt > now, options.Available(ch));
+        })];
+    }
+
+    /// <summary>Stores a new address (unconfirmed until its code comes back) and sends the code to it.</summary>
+    public async Task<AlertResult<ContactView>> SetContactAsync(Guid user, string channelName, string? address, CancellationToken ct)
+    {
+        var parsed = AlertWire.ParseChannel(channelName);
+        if (parsed is not (AlertChannel.Email or AlertChannel.Sms))
+        {
+            return new(AlertOutcome.NotFound, null);
+        }
+
+        var channel = parsed.Value;
+        var text = address?.Trim() ?? "";
+        if (channel == AlertChannel.Email ? !EmailPattern().IsMatch(text) || text.Length > 254 : !PhonePattern().IsMatch(text))
+        {
+            return new(AlertOutcome.Invalid, null, "address", channel == AlertChannel.Email ? "An email address." : "A phone number in international form, for example +48600100200.");
+        }
+
+        if (!options.Available(channel))
+        {
+            return new(AlertOutcome.Unavailable, null, null, $"The {channelName} channel is not set up on this installation.");
+        }
+
+        var code = RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("D6", CultureInfo.InvariantCulture);
+        var row = await db.AlertContacts.SingleOrDefaultAsync(c => c.UserId == user && c.Channel == channel, ct);
+        if (row is null)
+        {
+            row = new AlertContact { UserId = user, Channel = channel, AddressProtected = "", Hint = "" };
+            db.AlertContacts.Add(row);
+        }
+
+        row.AddressProtected = Protector.Protect(text);
+        row.Hint = Hint(channel, text);
+        row.VerifiedAt = null;
+        row.CodeHash = CodeHash(user, channel, code);
+        row.CodeExpiresAt = clock.UtcNow.AddMinutes(options.CodeMinutes);
+        row.CodeAttempts = 0;
+        row.UpdatedAt = clock.UtcNow;
+        try
+        {
+            await sender.SendAsync(channel, text, AlertMessage.ForCode(options.Language, code, options.CodeMinutes), ct);
+        }
+        catch (AlertSendException ex)
+        {
+            return new(AlertOutcome.Unavailable, null, null, $"The code could not be sent: {ex.Message}");
+        }
+
+        audit.Add("alert_contact.code_sent", null, objectType: "user", objectId: user.ToString(), details: new { channel = channelName });
+        await db.SaveChangesAsync(ct);
+        return new(AlertOutcome.Ok, (await ContactsAsync(user, ct)).Single(c => c.Channel == channelName));
+    }
+
+    public async Task<AlertResult<ContactView>> ConfirmContactAsync(Guid user, string channelName, string? code, CancellationToken ct)
+    {
+        if (AlertWire.ParseChannel(channelName) is not { } channel
+            || await db.AlertContacts.SingleOrDefaultAsync(c => c.UserId == user && c.Channel == channel, ct) is not { } row)
+        {
+            return new(AlertOutcome.NotFound, null);
+        }
+
+        if (row.CodeHash is null || row.CodeExpiresAt <= clock.UtcNow || row.CodeAttempts >= MaxCodeAttempts)
+        {
+            return new(AlertOutcome.Conflict, null, null, "No valid code is waiting: request a new one.");
+        }
+
+        row.CodeAttempts++;
+        var given = CodeHash(user, channel, code?.Trim() ?? "");
+        if (!CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(given), Encoding.ASCII.GetBytes(row.CodeHash)))
+        {
+            await db.SaveChangesAsync(ct);
+            return new(AlertOutcome.Invalid, null, "code", "The code does not match.");
+        }
+
+        row.VerifiedAt = clock.UtcNow;
+        row.CodeHash = null;
+        row.CodeExpiresAt = null;
+        audit.Add("alert_contact.confirmed", null, objectType: "user", objectId: user.ToString(), details: new { channel = channelName });
+        await db.SaveChangesAsync(ct);
+        return new(AlertOutcome.Ok, (await ContactsAsync(user, ct)).Single(c => c.Channel == channelName));
+    }
+
+    public async Task<bool> RemoveContactAsync(Guid user, string channelName, CancellationToken ct)
+    {
+        if (AlertWire.ParseChannel(channelName) is not { } channel)
+        {
+            return false;
+        }
+
+        var removed = await db.AlertContacts.Where(c => c.UserId == user && c.Channel == channel).ExecuteDeleteAsync(ct);
+        if (removed > 0)
+        {
+            audit.Add("alert_contact.removed", null, objectType: "user", objectId: user.ToString(), details: new { channel = channelName });
+            await db.SaveChangesAsync(ct);
+        }
+
+        return removed > 0;
+    }
+
+    /// <summary>A test message to the person's own confirmed address: the operator's gateway works end to end.</summary>
+    public async Task<AlertResult<bool>> TestContactAsync(Guid user, string channelName, CancellationToken ct)
+    {
+        if (AlertWire.ParseChannel(channelName) is not { } channel
+            || await db.AlertContacts.AsNoTracking().SingleOrDefaultAsync(c => c.UserId == user && c.Channel == channel && c.VerifiedAt != null, ct) is not { } row)
+        {
+            return new(AlertOutcome.NotFound, false);
+        }
+
+        try
+        {
+            await sender.SendAsync(channel, Protector.Unprotect(row.AddressProtected), AlertMessage.ForTest(options.Language), ct);
+        }
+        catch (AlertSendException ex)
+        {
+            return new(AlertOutcome.Unavailable, false, null, ex.Message);
+        }
+
+        audit.Add("alert_contact.tested", null, objectType: "user", objectId: user.ToString(), details: new { channel = channelName });
+        await db.SaveChangesAsync(ct);
+        return new(AlertOutcome.Ok, true);
+    }
+
+    private IDataProtector Protector => protection.CreateProtector(AlertEvaluator.ProtectorPurpose);
+
+    private static string CodeHash(Guid user, AlertChannel channel, string code) =>
+        Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes($"{user:N}:{(int)channel}:{code}")));
+
+    internal static string Hint(AlertChannel channel, string address)
+    {
+        if (channel == AlertChannel.Sms)
+        {
+            return address.Length <= 4 ? "…" : "…" + address[^3..];
+        }
+
+        var at = address.IndexOf('@', StringComparison.Ordinal);
+        return at <= 0 ? "…" : address[0] + "…" + address[at..];
+    }
+
+    [GeneratedRegex(@"^[^@\s<>""]+@[^@\s<>""]+\.[^@\s<>""]+$")]
+    private static partial Regex EmailPattern();
+
+    [GeneratedRegex(@"^\+[1-9][0-9]{6,14}$")]
+    private static partial Regex PhonePattern();
+}

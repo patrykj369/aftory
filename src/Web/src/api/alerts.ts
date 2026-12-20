@@ -1,0 +1,171 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Security alerts (PSCP-091, docs/69): the queue of alerts from advisory matches, the routing rules of the organisation,
+// a person's channels and their own confirmed addresses. Priorities and states come from the server.
+import { api } from './client';
+
+export type AlertPriority = 'immediate' | 'high' | 'normal';
+export const alertPriorities: AlertPriority[] = ['immediate', 'high', 'normal'];
+export type AlertState = 'new' | 'acknowledged' | 'resolved';
+export type AlertChannel = 'in_app' | 'webhook' | 'email' | 'sms';
+export const alertChannels: AlertChannel[] = ['in_app', 'webhook', 'email', 'sms'];
+export type DeliveryStatus = 'queued' | 'sent' | 'retrying' | 'failed' | 'unavailable' | 'deferred' | 'cancelled';
+
+export interface SecurityAlert {
+  id: string;
+  vulnerabilityId: string;
+  priority: AlertPriority;
+  priorityReasons: string[];
+  state: AlertState;
+  revision: number;
+  releases: number;
+  matched: number;
+  candidates: number;
+  kev: boolean;
+  raisedAt: string;
+  revisedAt: string;
+  evaluatedAt: string;
+  ownerId: string | null;
+  ownerName: string | null;
+  acknowledgedAt: string | null;
+  resolvedAt: string | null;
+  resolvedReason: string | null;
+  productId: string;
+  productName: string;
+  advisory: {
+    id: string;
+    identifier: string;
+    aliases: string[];
+    summary: string | null;
+    severity: 'critical' | 'high' | 'medium' | 'low' | 'unknown';
+    cvssScore: number | null;
+    url: string | null;
+    withdrawnAt: string | null;
+  };
+}
+
+export interface AlertEvent {
+  at: string;
+  kind: string;
+  revision: number;
+  priority: AlertPriority;
+  reasons: string[];
+  releases: number;
+  actor: string | null;
+  note: string | null;
+}
+
+export interface AlertDelivery {
+  id: string;
+  revision: number;
+  stage: 'initial' | 'escalation';
+  channel: AlertChannel;
+  userId: string | null;
+  recipient: string | null;
+  webhookEndpointId: string | null;
+  webhookName: string | null;
+  status: DeliveryStatus;
+  attempts: number;
+  createdAt: string;
+  notBefore: string | null;
+  sentAt: string | null;
+  lastError: string | null;
+  fallbackFor: string | null;
+}
+
+export interface AlertScope {
+  matchId: string;
+  releaseId: string;
+  releaseExternalId: string;
+  componentName: string;
+  componentVersion: string | null;
+  state: 'matched' | 'confirmed' | 'candidate';
+}
+
+export interface AlertDetail {
+  alert: SecurityAlert;
+  events: AlertEvent[];
+  deliveries: AlertDelivery[];
+  scope: AlertScope[];
+}
+
+export interface AlertRule {
+  id: string;
+  name: string;
+  enabled: boolean;
+  productIds: string[];
+  minPriority: AlertPriority;
+  roles: string[];
+  userIds: string[];
+  channels: AlertChannel[];
+  fallback: 'in_app' | 'email' | null;
+  escalateAfterMinutes: number | null;
+  escalationRoles: string[];
+  escalationUserIds: string[];
+  quietFrom: string | null;
+  quietTo: string | null;
+  timeZone: string;
+  revision: number;
+  updatedAt: string;
+}
+
+export type AlertRuleInput = Omit<AlertRule, 'id' | 'revision' | 'updatedAt' | 'fallback' | 'escalateAfterMinutes' | 'quietFrom' | 'quietTo'> & {
+  fallback: string;
+  escalateAfterMinutes: number;
+  quietFrom: string;
+  quietTo: string;
+  revision?: number;
+};
+
+export interface AlertingStatus {
+  channels: { channel: AlertChannel; available: boolean; sent: number; failed: number; unavailable: number; waiting: number }[];
+  rules: number;
+  enabledRules: number;
+  webhookEndpoints: number;
+  open: Record<AlertPriority, number>;
+}
+
+export interface AlertContact {
+  channel: 'email' | 'sms';
+  hint: string;
+  verifiedAt: string | null;
+  codePending: boolean;
+  available: boolean;
+}
+
+export const listAlerts = (tenantId: string, states: AlertState[], signal?: AbortSignal) =>
+  api<{ items: SecurityAlert[]; total: number }>(`/security-alerts?state=${states.join(',')}&limit=200`, { tenantId, signal });
+
+export const getAlert = (tenantId: string, id: string, signal?: AbortSignal) =>
+  api<AlertDetail>(`/security-alerts/${encodeURIComponent(id)}`, { tenantId, signal });
+
+export const acknowledgeAlert = (tenantId: string, id: string, takeOwnership: boolean) =>
+  api<SecurityAlert>(`/security-alerts/${encodeURIComponent(id)}/acknowledge`, { method: 'POST', tenantId, body: { takeOwnership } });
+
+export const resolveAlert = (tenantId: string, id: string, note: string) =>
+  api<SecurityAlert>(`/security-alerts/${encodeURIComponent(id)}/resolve`, { method: 'POST', tenantId, body: { note } });
+
+export const getAlertingStatus = (tenantId: string, signal?: AbortSignal) => api<AlertingStatus>('/alerting', { tenantId, signal });
+
+export const listRules = (tenantId: string, signal?: AbortSignal) => api<{ items: AlertRule[]; maxRules: number }>('/alert-rules', { tenantId, signal });
+
+export const createRule = (tenantId: string, input: AlertRuleInput) => api<AlertRule>('/alert-rules', { method: 'POST', tenantId, body: input });
+
+export const updateRule = (tenantId: string, id: string, input: Partial<AlertRuleInput>) =>
+  api<AlertRule>(`/alert-rules/${encodeURIComponent(id)}`, { method: 'PUT', tenantId, body: input });
+
+export const removeRule = (tenantId: string, id: string) => api<undefined>(`/alert-rules/${encodeURIComponent(id)}`, { method: 'DELETE', tenantId });
+
+export const getPreferences = (tenantId: string, signal?: AbortSignal) => api<{ channels: string[] }>('/alerting/preferences', { tenantId, signal });
+
+export const setPreferences = (tenantId: string, channels: string[]) =>
+  api<{ channels: string[] }>('/alerting/preferences', { method: 'PUT', tenantId, body: { channels } });
+
+export const listContacts = (signal?: AbortSignal) => api<{ items: AlertContact[] }>('/me/alert-contacts', { signal });
+
+export const setContact = (channel: string, address: string) => api<AlertContact>(`/me/alert-contacts/${channel}`, { method: 'PUT', body: { address } });
+
+export const confirmContact = (channel: string, code: string) => api<AlertContact>(`/me/alert-contacts/${channel}/confirm`, { method: 'POST', body: { code } });
+
+export const testContact = (channel: string) => api<undefined>(`/me/alert-contacts/${channel}/test`, { method: 'POST' });
+
+export const removeContact = (channel: string) => api<undefined>(`/me/alert-contacts/${channel}`, { method: 'DELETE' });
