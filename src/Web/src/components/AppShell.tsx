@@ -61,6 +61,7 @@ const groups: Group[] = [
     sections: [
       { key: 'nav.members', href: '/administration/members', visible: admins },
       { key: 'nav.notifications', href: '/administration/notifications', visible: (t) => hasAnyRole(t, 'administrator') },
+      { key: 'nav.ai', href: '/administration/ai', visible: (t) => hasAnyRole(t, 'administrator') },
       { key: 'nav.alertRules', href: '/administration/alert-rules', visible: admins },
       { key: 'nav.audit', href: '/administration/audit', visible: admins },
       { key: 'nav.apiTokens', href: '/api-tokens' },
