@@ -3,6 +3,7 @@
 using System.Text.Json;
 using Aftory.Domain.Advisories;
 using Aftory.Domain.Alerts;
+using Aftory.Domain.Communications;
 using Aftory.Domain.Identity;
 using Aftory.Domain.Notifications;
 using Aftory.Domain.Platform;
@@ -33,7 +34,7 @@ public sealed class AlertTrigger(JobScheduler jobs, ITenantScope scope, IClock c
 /// product, with the priority the fixed policy gives. Recomputed in full on every run, so a replay or a lost run
 /// changes nothing; only a significant change (new, more urgent, newly in KEV, more releases, open again) notifies.
 /// </summary>
-public sealed class AlertEvaluator(AftoryDbContext db, ITenantScope scope, AlertRouter router, IClock clock)
+public sealed class AlertEvaluator(AftoryDbContext db, ITenantScope scope, AlertRouter router, JobScheduler jobs, IClock clock)
 {
     public const string ProtectorPurpose = "Aftory.Alerts.Contact.v1";
 
@@ -58,6 +59,7 @@ public sealed class AlertEvaluator(AftoryDbContext db, ITenantScope scope, Alert
         var kev = (await db.KevEntries.AsNoTracking().Where(k => cves.Contains(k.Cve)).Select(k => k.Cve).ToListAsync(ct)).ToHashSet(StringComparer.Ordinal);
         var epss = await db.EpssScores.AsNoTracking().Where(e => cves.Contains(e.Cve)).ToDictionaryAsync(e => e.Cve, e => e.Percentile, ct);
         var alerts = await db.SecurityAlerts.ToDictionaryAsync(a => (a.AdvisoryId, a.ProductId), ct);
+        var notices = await db.CommunicationSettings.AsNoTracking().SingleOrDefaultAsync(ct) ?? new CommunicationSettings { TenantId = Tenant };
 
         int raised = 0, revised = 0, resolved = 0;
         foreach (var g in groups)
@@ -122,6 +124,13 @@ public sealed class AlertEvaluator(AftoryDbContext db, ITenantScope scope, Alert
             {
                 Record(alert, change, now, null, null);
                 await router.RouteAsync(alert, change, AlertRouter.Initial, null, ct);
+                if (notices.AutoPropose && alert.Priority <= notices.ProposeFrom)
+                {
+                    // A draft notice to customers (PSCP-092, docs/70): a proposal only, never a send.
+                    await jobs.EnqueueAsync(Tenant, Communications.NoticeProposalHandler.JobType,
+                        new { productId = alert.ProductId, vulnerabilityId = alert.VulnerabilityId, advisoryId = alert.AdvisoryId, priority = AlertWire.Priority(alert.Priority) },
+                        $"notice:{alert.Id:N}:{alert.Revision}", null, ct);
+                }
             }
             else if (quietChange)
             {

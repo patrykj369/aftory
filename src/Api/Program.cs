@@ -122,6 +122,7 @@ app.MapFindingEndpoints();
 app.MapExploitDataEndpoints();
 app.MapAdvisoryEndpoints();
 app.MapAlertEndpoints();
+app.MapNoticeEndpoints();
 app.MapVexEndpoints();
 app.MapAssessmentEndpoints();
 app.MapSourceEndpoints();
