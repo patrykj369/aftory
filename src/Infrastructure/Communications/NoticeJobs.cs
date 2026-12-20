@@ -116,8 +116,13 @@ public sealed class NoticeDeliveryHandler(AftoryDbContext db, CommunicationServi
 
         db.CommunicationEvents.Add(new CommunicationEvent
         {
-            Id = Guid.CreateVersion7(), TenantId = notice.TenantId, CommunicationId = notice.Id, Revision = delivery.Revision, Kind = kind,
-            Note = $"delivery {delivery.Id}", At = now,
+            Id = Guid.CreateVersion7(),
+            TenantId = notice.TenantId,
+            CommunicationId = notice.Id,
+            Revision = delivery.Revision,
+            Kind = kind,
+            Note = $"delivery {delivery.Id}",
+            At = now,
         });
         if (customer is not null && notice.CampaignId is { } campaignId)
         {

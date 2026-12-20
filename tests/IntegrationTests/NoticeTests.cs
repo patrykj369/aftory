@@ -157,7 +157,11 @@ public class NoticeTests(PostgresApiFactory factory) : IClassFixture<PostgresApi
         ["metadata"] = new JsonObject { ["component"] = new JsonObject { ["type"] = "application", ["bom-ref"] = "app", ["name"] = "lab-app", ["version"] = "1.4.0" } },
         ["components"] = new JsonArray(new JsonObject
         {
-            ["type"] = "library", ["bom-ref"] = $"{package}@{version}", ["name"] = package, ["version"] = version, ["purl"] = $"pkg:nuget/{package}@{version}",
+            ["type"] = "library",
+            ["bom-ref"] = $"{package}@{version}",
+            ["name"] = package,
+            ["version"] = version,
+            ["purl"] = $"pkg:nuget/{package}@{version}",
         }),
     }.ToJsonString();
 
@@ -429,7 +433,8 @@ public class NoticeTests(PostgresApiFactory factory) : IClassFixture<PostgresApi
         Assert.Equal(revised.Current.Sha256, approved.Notice.ApprovedSha256);
         var edited = await Expect<Detail>(await lab.Security.PutAsJsonAsync(U($"/api/v1/customer-notices/{id}"), new
         {
-            revision = 2, content = new { en = revised.Content.En with { Subject = revised.Content.En.Subject + " (corrected)" }, pl = revised.Content.Pl },
+            revision = 2,
+            content = new { en = revised.Content.En with { Subject = revised.Content.En.Subject + " (corrected)" }, pl = revised.Content.Pl },
         }));
         Assert.Equal(("draft", (int?)null), (edited.Notice.State, edited.Notice.ApprovedRevision));
         Assert.Contains(edited.Events, e => e.Kind == "approval_invalidated");

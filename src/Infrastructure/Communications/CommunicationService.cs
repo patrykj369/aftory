@@ -441,8 +441,14 @@ public sealed class CommunicationService(AftoryDbContext db, ITenantScope scope,
         notice.UpdatedAt = now;
         db.CommunicationEvents.Add(new CommunicationEvent
         {
-            Id = Guid.CreateVersion7(), TenantId = Tenant, CommunicationId = id, Revision = notice.Revision, Kind = "approved", Actor = actor,
-            Sha256 = current.Sha256, At = now,
+            Id = Guid.CreateVersion7(),
+            TenantId = Tenant,
+            CommunicationId = id,
+            Revision = notice.Revision,
+            Kind = "approved",
+            Actor = actor,
+            Sha256 = current.Sha256,
+            At = now,
         });
         audit.Add("customer_notice.approved", Tenant, objectType: "customer_notice", objectId: id.ToString(),
             details: new { notice.Revision, sha256 = current.Sha256, customers = recipients.Included.Count(), contacts = recipients.Deliverable });
@@ -538,8 +544,15 @@ public sealed class CommunicationService(AftoryDbContext db, ITenantScope scope,
             {
                 var delivery = new CommunicationDelivery
                 {
-                    Id = Guid.CreateVersion7(), TenantId = Tenant, CommunicationId = id, Revision = notice.Revision, CustomerId = customer.CustomerId,
-                    ContactId = contact.ContactId, Language = contact.Language, CreatedAt = now, RequestedBy = actor,
+                    Id = Guid.CreateVersion7(),
+                    TenantId = Tenant,
+                    CommunicationId = id,
+                    Revision = notice.Revision,
+                    CustomerId = customer.CustomerId,
+                    ContactId = contact.ContactId,
+                    Language = contact.Language,
+                    CreatedAt = now,
+                    RequestedBy = actor,
                 };
                 db.CommunicationDeliveries.Add(delivery);
                 created.Add(delivery);
@@ -553,8 +566,15 @@ public sealed class CommunicationService(AftoryDbContext db, ITenantScope scope,
         notice.UpdatedAt = now;
         db.CommunicationEvents.Add(new CommunicationEvent
         {
-            Id = Guid.CreateVersion7(), TenantId = Tenant, CommunicationId = id, Revision = notice.Revision, Kind = "send_requested", Actor = actor,
-            Sha256 = current.Sha256, Note = $"{created.Count} deliveries", At = now,
+            Id = Guid.CreateVersion7(),
+            TenantId = Tenant,
+            CommunicationId = id,
+            Revision = notice.Revision,
+            Kind = "send_requested",
+            Actor = actor,
+            Sha256 = current.Sha256,
+            Note = $"{created.Count} deliveries",
+            At = now,
         });
         foreach (var delivery in created)
         {
@@ -831,8 +851,14 @@ public sealed class CommunicationService(AftoryDbContext db, ITenantScope scope,
     private void Event(CustomerCommunication notice, string kind, Guid? actor, string? note, DateTimeOffset at) =>
         db.CommunicationEvents.Add(new CommunicationEvent
         {
-            Id = Guid.CreateVersion7(), TenantId = notice.TenantId, CommunicationId = notice.Id, Revision = notice.Revision, Kind = kind, Actor = actor,
-            Note = note, At = at,
+            Id = Guid.CreateVersion7(),
+            TenantId = notice.TenantId,
+            CommunicationId = notice.Id,
+            Revision = notice.Revision,
+            Kind = kind,
+            Actor = actor,
+            Note = note,
+            At = at,
         });
 
     private async Task<Dictionary<Guid, string>> NamesAsync(IEnumerable<Guid?> ids, CancellationToken ct)
