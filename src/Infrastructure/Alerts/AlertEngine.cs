@@ -1,0 +1,462 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+
+using System.Text.Json;
+using Aftory.Domain.Advisories;
+using Aftory.Domain.Alerts;
+using Aftory.Domain.Identity;
+using Aftory.Domain.Notifications;
+using Aftory.Domain.Platform;
+using Aftory.Domain.Time;
+using Aftory.Infrastructure.Advisories;
+using Aftory.Infrastructure.Notifications;
+using Aftory.Infrastructure.Persistence;
+using Aftory.Infrastructure.Platform;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.EntityFrameworkCore;
+
+namespace Aftory.Infrastructure.Alerts;
+
+/// <summary>Queues an alert evaluation for the current organisation: after a correlation, a review or a new KEV/EPSS file.</summary>
+public sealed class AlertTrigger(JobScheduler jobs, ITenantScope scope, IClock clock)
+{
+    public async Task QueueAsync(CancellationToken ct)
+    {
+        if (scope.TenantId is { } tenant)
+        {
+            await jobs.EnqueueAsync(tenant, AlertEvaluationHandler.JobType, new { }, $"alerts:{clock.UtcNow.UtcTicks}", null, ct);
+        }
+    }
+}
+
+/// <summary>
+/// Turns the organisation's open advisory matches into security alerts (PSCP-091, docs/69 §2): one per advisory and
+/// product, with the priority the fixed policy gives. Recomputed in full on every run, so a replay or a lost run
+/// changes nothing; only a significant change (new, more urgent, newly in KEV, more releases, open again) notifies.
+/// </summary>
+public sealed class AlertEvaluator(AftoryDbContext db, ITenantScope scope, AlertRouter router, IClock clock)
+{
+    public const string ProtectorPurpose = "Aftory.Alerts.Contact.v1";
+
+    private static readonly AdvisoryMatchState[] Open = [AdvisoryMatchState.Matched, AdvisoryMatchState.Confirmed, AdvisoryMatchState.Candidate];
+
+    private Guid Tenant => scope.TenantId ?? throw new InvalidOperationException("Alert evaluation used outside a tenant scope.");
+
+    public async Task<(int Raised, int Revised, int Resolved)> RunAsync(CancellationToken ct)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended({"alerts:" + Tenant.ToString("N")}, 0))", ct);
+        var now = clock.UtcNow;
+
+        var rows = await (from m in db.AdvisoryMatches.AsNoTracking()
+                          where Open.Contains(m.State)
+                          join r in db.Releases.AsNoTracking() on m.ReleaseId equals r.Id
+                          select new { m.AdvisoryId, r.ProductId, m.ReleaseId, m.State }).ToListAsync(ct);
+        var groups = rows.GroupBy(r => (r.AdvisoryId, r.ProductId)).ToList();
+        var advisoryIds = groups.Select(g => g.Key.AdvisoryId).Distinct().ToList();
+        var advisories = await db.Advisories.AsNoTracking().Where(a => advisoryIds.Contains(a.Id)).ToDictionaryAsync(a => a.Id, ct);
+        var cves = advisories.Values.SelectMany(a => a.Aliases.Append(a.Identifier)).Where(i => i.StartsWith("CVE-", StringComparison.Ordinal)).Distinct().ToList();
+        var kev = (await db.KevEntries.AsNoTracking().Where(k => cves.Contains(k.Cve)).Select(k => k.Cve).ToListAsync(ct)).ToHashSet(StringComparer.Ordinal);
+        var epss = await db.EpssScores.AsNoTracking().Where(e => cves.Contains(e.Cve)).ToDictionaryAsync(e => e.Cve, e => e.Percentile, ct);
+        var alerts = await db.SecurityAlerts.ToDictionaryAsync(a => (a.AdvisoryId, a.ProductId), ct);
+
+        int raised = 0, revised = 0, resolved = 0;
+        foreach (var g in groups)
+        {
+            if (!advisories.TryGetValue(g.Key.AdvisoryId, out var advisory))
+            {
+                continue;
+            }
+
+            var ids = advisory.Aliases.Append(advisory.Identifier).Where(i => i.StartsWith("CVE-", StringComparison.Ordinal)).ToList();
+            var inKev = ids.Any(kev.Contains);
+            var percentile = ids.Select(i => epss.TryGetValue(i, out var p) ? p : (double?)null).Max();
+            var (priority, reasons) = AlertPolicy.Evaluate(new AlertFacts(advisory.Severity, advisory.CvssScore, inKev, percentile));
+            var releases = g.Select(r => r.ReleaseId).Distinct().Count();
+            var matched = g.Count(r => r.State != AdvisoryMatchState.Candidate);
+            var candidates = g.Count(r => r.State == AdvisoryMatchState.Candidate);
+            alerts.TryGetValue(g.Key, out var alert);
+            var change = AlertPolicy.Change(alert, priority, inKev, releases);
+
+            if (alert is null)
+            {
+                alert = new SecurityAlert
+                {
+                    Id = Guid.CreateVersion7(),
+                    TenantId = Tenant,
+                    AdvisoryId = advisory.Id,
+                    ProductId = g.Key.ProductId,
+                    VulnerabilityId = OsvRecords.FindingIdentity(advisory.Identifier, advisory.Aliases).Id,
+                    RaisedAt = now,
+                    RevisedAt = now,
+                };
+                db.SecurityAlerts.Add(alert);
+                alerts[g.Key] = alert;
+                raised++;
+            }
+            else if (change is not null)
+            {
+                alert.Revision++;
+                alert.RevisedAt = now;
+                revised++;
+                if (alert.State == AlertState.Resolved)
+                {
+                    alert.State = AlertState.New;
+                    alert.ResolvedAt = null;
+                    alert.ResolvedBy = null;
+                    alert.ResolvedReason = null;
+                    alert.AcknowledgedAt = null;
+                    alert.AcknowledgedBy = null;
+                }
+            }
+
+            var quietChange = change is null && (alert.Priority != priority || alert.Releases != releases);
+            alert.Priority = priority;
+            alert.PriorityReasons = reasons;
+            alert.Releases = releases;
+            alert.Matched = matched;
+            alert.Candidates = candidates;
+            alert.Kev = inKev;
+            alert.EvaluatedAt = now;
+
+            if (change is not null)
+            {
+                Record(alert, change, now, null, null);
+                await router.RouteAsync(alert, change, AlertRouter.Initial, null, ct);
+            }
+            else if (quietChange)
+            {
+                Record(alert, "updated", now, null, null);
+            }
+        }
+
+        var open = groups.Select(g => g.Key).ToHashSet();
+        foreach (var alert in alerts.Values.Where(a => a.State != AlertState.Resolved && !open.Contains((a.AdvisoryId, a.ProductId))))
+        {
+            alert.State = AlertState.Resolved;
+            alert.ResolvedAt = now;
+            alert.ResolvedReason = "no_open_match";
+            alert.Releases = 0;
+            alert.Matched = 0;
+            alert.Candidates = 0;
+            alert.EvaluatedAt = now;
+            Record(alert, "resolved", now, null, "no_open_match");
+            resolved++;
+        }
+
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return (raised, revised, resolved);
+    }
+
+    internal void Record(SecurityAlert alert, string kind, DateTimeOffset at, Guid? actor, string? note) => Record(db, alert, kind, at, actor, note);
+
+    internal static void Record(AftoryDbContext db, SecurityAlert alert, string kind, DateTimeOffset at, Guid? actor, string? note) =>
+        db.SecurityAlertEvents.Add(new SecurityAlertEvent
+        {
+            Id = Guid.CreateVersion7(),
+            TenantId = alert.TenantId,
+            AlertId = alert.Id,
+            At = at,
+            Kind = kind,
+            Revision = alert.Revision,
+            Priority = alert.Priority,
+            Reasons = alert.PriorityReasons,
+            Releases = alert.Releases,
+            Actor = actor,
+            Note = note,
+        });
+}
+
+/// <summary>
+/// Who gets an alert revision on which channel (FR-083/084, docs/69 §3). Every covering rule adds its people and
+/// channels; the unique key of a delivery (alert, revision, stage, channel, person or webhook) makes two rules naming the
+/// same person one message. A person's opt-out of a channel holds. A channel that cannot deliver says so and hands over
+/// to the rule's fallback; nothing is pretended sent.
+/// </summary>
+public sealed class AlertRouter(AftoryDbContext db, JobScheduler jobs, WebhookNotifier webhooks, AlertOptions options, IClock clock)
+{
+    public const string Initial = "initial";
+    public const string Escalation = "escalation";
+
+    public async Task RouteAsync(SecurityAlert alert, string change, string stage, AlertRule? only, CancellationToken ct)
+    {
+        var now = clock.UtcNow;
+        var rules = only is null
+            ? (await db.AlertRules.AsNoTracking().ToListAsync(ct)).Where(r => AlertPolicy.Covers(r, alert.ProductId, alert.Priority)).ToList()
+            : [only];
+        if (rules.Count == 0)
+        {
+            return;
+        }
+
+        var members = await db.Memberships.AsNoTracking().Where(m => m.Status == MembershipStatus.Active).ToDictionaryAsync(m => m.UserId, m => m.Roles, ct);
+        var preferences = await db.AlertPreferences.AsNoTracking().ToDictionaryAsync(p => p.UserId, p => p.Channels, ct);
+        var existing = (await db.AlertDeliveries.AsNoTracking().Where(d => d.AlertId == alert.Id && d.Revision == alert.Revision && d.Stage == stage)
+            .Select(d => new { d.Channel, d.UserId, d.WebhookEndpointId }).ToListAsync(ct)).Select(d => (d.Channel, d.UserId, d.WebhookEndpointId)).ToHashSet();
+        var queued = db.ChangeTracker.Entries<AlertDelivery>().Select(e => e.Entity)
+            .Where(d => d.AlertId == alert.Id && d.Revision == alert.Revision && d.Stage == stage).Select(d => (d.Channel, d.UserId, d.WebhookEndpointId));
+        existing.UnionWith(queued);
+
+        var webhookRules = new List<AlertRule>();
+        foreach (var rule in rules)
+        {
+            var (roles, userIds) = stage == Escalation ? (rule.EscalationRoles, rule.EscalationUserIds) : (rule.Roles, rule.UserIds);
+            var wanted = Roles.TryParse(roles, out var parsed) ? parsed : Role.None;
+            var people = members.Where(m => (m.Value & wanted) != 0 || userIds.Contains(m.Key)).Select(m => m.Key).Order().ToList();
+            foreach (var channel in rule.Channels.Select(AlertWire.ParseChannel).OfType<AlertChannel>().Distinct())
+            {
+                if (channel == AlertChannel.Webhook)
+                {
+                    webhookRules.Add(rule);
+                    continue;
+                }
+
+                foreach (var user in people)
+                {
+                    if (channel != AlertChannel.InApp && preferences.TryGetValue(user, out var allowed) && !allowed.Contains(AlertWire.Channel(channel)))
+                    {
+                        continue;
+                    }
+
+                    await AddAsync(alert, stage, channel, user, rule, null, existing, now, ct);
+                }
+            }
+        }
+
+        if (webhookRules.Count > 0)
+        {
+            var topic = WebhookWire.Topic(WebhookTopic.Vulnerabilities);
+            var endpoints = await db.WebhookEndpoints.AsNoTracking().Where(e => e.Enabled && e.Topics.Contains(topic)).ToListAsync(ct);
+            foreach (var endpoint in endpoints.Where(e => existing.Add((AlertChannel.Webhook, null, e.Id))))
+            {
+                var evt = new WebhookEvent("vulnerability.alert", now, new Dictionary<string, object?>
+                {
+                    ["alertId"] = alert.Id,
+                    ["priority"] = AlertWire.Priority(alert.Priority),
+                    ["change"] = change,
+                    ["stage"] = stage,
+                    ["revision"] = alert.Revision,
+                    ["releases"] = alert.Releases,
+                }, $"/security-alerts/{alert.Id}");
+                var sent = await webhooks.QueueToAsync(endpoint, evt, ct);
+                db.AlertDeliveries.Add(new AlertDelivery
+                {
+                    Id = Guid.CreateVersion7(),
+                    TenantId = alert.TenantId,
+                    AlertId = alert.Id,
+                    Revision = alert.Revision,
+                    Stage = stage,
+                    Channel = AlertChannel.Webhook,
+                    WebhookEndpointId = endpoint.Id,
+                    WebhookDeliveryId = sent.Id,
+                    RuleId = webhookRules[0].Id,
+                    Status = AlertDeliveryStatus.Queued,
+                    CreatedAt = now,
+                });
+            }
+        }
+
+        if (stage == Initial)
+        {
+            foreach (var rule in rules.Where(r => r.EscalateAfterMinutes is > 0 && (r.EscalationRoles.Length > 0 || r.EscalationUserIds.Length > 0)))
+            {
+                var job = await jobs.EnqueueAsync(alert.TenantId, AlertEscalationHandler.JobType, new { alertId = alert.Id, revision = alert.Revision, ruleId = rule.Id },
+                    $"escalate:{alert.Id:N}:{alert.Revision}:{rule.Id:N}", 3, ct);
+                job.RunAfter = now.AddMinutes(rule.EscalateAfterMinutes!.Value);
+            }
+        }
+    }
+
+    /// <summary>One delivery for one person, or none when that person already has this one. Email and SMS go to the queue.</summary>
+    internal async Task<AlertDelivery?> AddAsync(SecurityAlert alert, string stage, AlertChannel channel, Guid user, AlertRule rule, Guid? fallbackFor,
+        HashSet<(AlertChannel, Guid?, Guid?)> existing, DateTimeOffset now, CancellationToken ct)
+    {
+        if (!existing.Add((channel, user, null)))
+        {
+            return null;
+        }
+
+        var delivery = new AlertDelivery
+        {
+            Id = Guid.CreateVersion7(),
+            TenantId = alert.TenantId,
+            AlertId = alert.Id,
+            Revision = alert.Revision,
+            Stage = stage,
+            Channel = channel,
+            UserId = user,
+            RuleId = rule.Id,
+            FallbackFor = fallbackFor,
+            Status = AlertDeliveryStatus.Queued,
+            CreatedAt = now,
+        };
+        db.AlertDeliveries.Add(delivery);
+
+        if (channel == AlertChannel.InApp)
+        {
+            delivery.Status = AlertDeliveryStatus.Sent;
+            delivery.SentAt = now;
+            return delivery;
+        }
+
+        var unavailable = !options.Available(channel)
+            ? $"The {AlertWire.Channel(channel)} channel is not set up on this installation."
+            : !await db.AlertContacts.AnyAsync(c => c.UserId == user && c.Channel == channel && c.VerifiedAt != null, ct)
+                ? "No confirmed address for this channel."
+                : null;
+        if (unavailable is not null)
+        {
+            delivery.Status = AlertDeliveryStatus.Unavailable;
+            delivery.LastError = unavailable;
+            await FallbackAsync(alert, delivery, rule, existing, now, ct);
+            return delivery;
+        }
+
+        var quiet = alert.Priority == AlertPriority.Immediate ? null : AlertPolicy.QuietUntil(rule, now);
+        var job = await jobs.EnqueueAsync(alert.TenantId, AlertDeliveryHandler.JobType, new { deliveryId = delivery.Id }, $"alert:{delivery.Id:N}", options.MaxAttempts, ct);
+        if (quiet is { } until)
+        {
+            delivery.Status = AlertDeliveryStatus.Deferred;
+            delivery.NotBefore = until;
+            job.RunAfter = until;
+        }
+
+        return delivery;
+    }
+
+    /// <summary>The rule's fallback for a person whose email or SMS could not go out.</summary>
+    internal async Task FallbackAsync(SecurityAlert alert, AlertDelivery failed, AlertRule? rule, HashSet<(AlertChannel, Guid?, Guid?)>? existing,
+        DateTimeOffset now, CancellationToken ct)
+    {
+        if (rule?.Fallback is not { } name || AlertWire.ParseChannel(name) is not { } channel || channel == failed.Channel || failed.UserId is not { } user
+            || channel is AlertChannel.Webhook or AlertChannel.Sms)
+        {
+            return;
+        }
+
+        existing ??= (await db.AlertDeliveries.AsNoTracking().Where(d => d.AlertId == alert.Id && d.Revision == alert.Revision && d.Stage == failed.Stage)
+            .Select(d => new { d.Channel, d.UserId, d.WebhookEndpointId }).ToListAsync(ct)).Select(d => (d.Channel, d.UserId, d.WebhookEndpointId)).ToHashSet();
+        await AddAsync(alert, failed.Stage, channel, user, rule, failed.Id, existing, now, ct);
+    }
+}
+
+/// <summary>Job <c>alerts.evaluate</c>: the organisation's alerts from its open matches.</summary>
+public sealed class AlertEvaluationHandler(AlertEvaluator evaluator) : IJobHandler
+{
+    public const string JobType = "alerts.evaluate";
+
+    public string Type => JobType;
+
+    public Task HandleAsync(Job job, CancellationToken ct) => evaluator.RunAsync(ct);
+}
+
+/// <summary>
+/// Job <c>alerts.escalate</c>, due when the rule's time without acknowledgement has passed. Nothing happens when the
+/// alert was acknowledged or resolved, or has a newer revision (that one has its own escalation).
+/// </summary>
+public sealed class AlertEscalationHandler(AftoryDbContext db, AlertRouter router, IClock clock) : IJobHandler
+{
+    public const string JobType = "alerts.escalate";
+
+    public string Type => JobType;
+
+    public async Task HandleAsync(Job job, CancellationToken ct)
+    {
+        var payload = JsonDocument.Parse(job.Payload).RootElement;
+        var alertId = payload.GetProperty("alertId").GetGuid();
+        var revision = payload.GetProperty("revision").GetInt32();
+        var ruleId = payload.GetProperty("ruleId").GetGuid();
+        var alert = await db.SecurityAlerts.SingleOrDefaultAsync(a => a.Id == alertId, ct);
+        var rule = await db.AlertRules.AsNoTracking().SingleOrDefaultAsync(r => r.Id == ruleId, ct);
+        if (alert is null || rule is null || !rule.Enabled || alert.State != AlertState.New || alert.Revision != revision)
+        {
+            return;
+        }
+
+        if (await db.SecurityAlertEvents.AnyAsync(e => e.AlertId == alertId && e.Revision == revision && e.Kind == "escalated" && e.Note == rule.Id.ToString(), ct))
+        {
+            return;
+        }
+
+        AlertEvaluator.Record(db, alert, "escalated", clock.UtcNow, null, rule.Id.ToString());
+        await router.RouteAsync(alert, "escalated", AlertRouter.Escalation, rule, ct);
+        await db.SaveChangesAsync(ct);
+    }
+}
+
+/// <summary>
+/// Job <c>alert.deliver</c>: one email or SMS. Retries ride on the job's backoff; a refusal that will not change, a
+/// missing address or the last attempt fail the delivery and start the rule's fallback. A message no longer needed
+/// (alert acknowledged or resolved while it waited) is cancelled, not sent.
+/// </summary>
+public sealed class AlertDeliveryHandler(AftoryDbContext db, AlertSender sender, AlertRouter router, AlertOptions options, WebhookOptions links,
+    IDataProtectionProvider protection, IClock clock) : IJobHandler
+{
+    public const string JobType = "alert.deliver";
+
+    public string Type => JobType;
+
+    public async Task HandleAsync(Job job, CancellationToken ct)
+    {
+        var deliveryId = JsonDocument.Parse(job.Payload).RootElement.GetProperty("deliveryId").GetGuid();
+        if (await db.AlertDeliveries.SingleOrDefaultAsync(d => d.Id == deliveryId, ct) is not { } delivery
+            || delivery.Status is not (AlertDeliveryStatus.Queued or AlertDeliveryStatus.Retrying or AlertDeliveryStatus.Deferred) || delivery.UserId is not { } user)
+        {
+            return;
+        }
+
+        var alert = await db.SecurityAlerts.AsNoTracking().SingleAsync(a => a.Id == delivery.AlertId, ct);
+        var rule = delivery.RuleId is { } ruleId ? await db.AlertRules.AsNoTracking().SingleOrDefaultAsync(r => r.Id == ruleId, ct) : null;
+        var now = clock.UtcNow;
+        if (alert.Revision != delivery.Revision || alert.State == AlertState.Resolved
+            || (alert.State == AlertState.Acknowledged && (delivery.Status == AlertDeliveryStatus.Deferred || delivery.Stage == AlertRouter.Escalation)))
+        {
+            delivery.Status = AlertDeliveryStatus.Cancelled;
+            delivery.LastError = "No longer needed: the alert was acknowledged, resolved or revised before this was sent.";
+            await db.SaveChangesAsync(ct);
+            return;
+        }
+
+        var contact = await db.AlertContacts.AsNoTracking().SingleOrDefaultAsync(c => c.UserId == user && c.Channel == delivery.Channel && c.VerifiedAt != null, ct);
+        var member = await db.Memberships.AsNoTracking().AnyAsync(m => m.UserId == user && m.Status == MembershipStatus.Active, ct);
+        if (contact is null || !member || !options.Available(delivery.Channel))
+        {
+            delivery.Status = AlertDeliveryStatus.Unavailable;
+            delivery.LastError = !member ? "The person is no longer a member." : contact is null ? "No confirmed address for this channel." : "The channel is not set up on this installation.";
+            await router.FallbackAsync(alert, delivery, rule, null, now, ct);
+            await db.SaveChangesAsync(ct);
+            return;
+        }
+
+        var address = protection.CreateProtector(AlertEvaluator.ProtectorPurpose).Unprotect(contact.AddressProtected);
+        var message = AlertMessage.ForAlert(options.Language, alert.Priority, Change(alert), alert.Releases, links.Link($"/security-alerts/{alert.Id}"),
+            delivery.Stage == AlertRouter.Escalation);
+        delivery.Attempts++;
+        try
+        {
+            await sender.SendAsync(delivery.Channel, address, message, ct);
+            delivery.Status = AlertDeliveryStatus.Sent;
+            delivery.SentAt = clock.UtcNow;
+            delivery.LastError = null;
+            await db.SaveChangesAsync(CancellationToken.None);
+        }
+        catch (AlertSendException ex)
+        {
+            delivery.LastError = ex.Message;
+            if (ex.Retry && job.Attempts < job.MaxAttempts)
+            {
+                delivery.Status = AlertDeliveryStatus.Retrying;
+                await db.SaveChangesAsync(CancellationToken.None);
+                throw;
+            }
+
+            delivery.Status = AlertDeliveryStatus.Failed;
+            await router.FallbackAsync(alert, delivery, rule, null, now, ct);
+            await db.SaveChangesAsync(CancellationToken.None);
+        }
+    }
+
+    private string Change(SecurityAlert alert) =>
+        db.SecurityAlertEvents.AsNoTracking().Where(e => e.AlertId == alert.Id && e.Revision == alert.Revision && e.Kind != "updated" && e.Kind != "escalated")
+            .OrderBy(e => e.At).Select(e => e.Kind).FirstOrDefault() ?? "raised";
+}

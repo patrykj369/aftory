@@ -23,6 +23,9 @@ import { Installations } from './pages/Installations';
 import { Members } from './pages/Members';
 import { Notifications } from './pages/Notifications';
 import { ApiTokens } from './pages/ApiTokens';
+import { SecurityAlertDetail, SecurityAlerts } from './pages/SecurityAlerts';
+import { AlertRules } from './pages/AlertRules';
+import { MyAlerts } from './pages/MyAlerts';
 import { Overview } from './pages/Overview';
 import { Planner } from './pages/Planner';
 import { ProductDetail } from './pages/ProductDetail';
@@ -63,6 +66,7 @@ export function App() {
   const evidenceId = /^\/evidence\/([0-9a-f-]{36})$/i.exec(path)?.[1];
   const campaignId = /^\/campaigns\/([0-9a-f-]{36})$/i.exec(path)?.[1];
   const craCaseId = /^\/cra\/([0-9a-f-]{36})$/i.exec(path)?.[1];
+  const alertId = /^\/security-alerts\/([0-9a-f-]{36})$/i.exec(path)?.[1];
   const canSeeSources = hasAnyRole(tenant, 'administrator', 'security-manager');
   let page = <Overview key={tenant?.tenantId ?? 'none'} tenant={tenant} />;
   if (!tenant) page = <NoOrganisation />;
@@ -99,6 +103,11 @@ export function App() {
   else if (path === '/vulnerability-monitoring') page = <VulnerabilityMonitoring key={tenant.tenantId} tenant={tenant} />;
   else if (path === '/offline-reports' && hasAnyRole(tenant, 'administrator', 'security-manager', 'operator'))
     page = <OfflineReports key={tenant.tenantId} tenant={tenant} />;
+  else if (path === '/security-alerts') page = <SecurityAlerts key={tenant.tenantId} tenant={tenant} />;
+  else if (alertId) page = <SecurityAlertDetail key={`${tenant.tenantId}:${alertId}`} tenant={tenant} alertId={alertId} />;
+  else if (path === '/administration/alert-rules' && hasAnyRole(tenant, 'administrator', 'security-manager'))
+    page = <AlertRules key={tenant.tenantId} tenant={tenant} />;
+  else if (path === '/account/alerts') page = <MyAlerts key={tenant.tenantId} tenant={tenant} />;
   else if (path === '/api-tokens') page = <ApiTokens key={tenant.tenantId} tenant={tenant} />;
   else if (path === '/about') page = <About />;
 

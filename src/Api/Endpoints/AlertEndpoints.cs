@@ -1,0 +1,246 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+
+using System.Text.Json.Serialization;
+using Aftory.Api.Auth;
+using Aftory.Api.Http;
+using Aftory.Domain.Alerts;
+using Aftory.Domain.Identity;
+using Aftory.Infrastructure.Alerts;
+using Aftory.Infrastructure.Persistence.Configurations;
+
+namespace Aftory.Api.Endpoints;
+
+/// <summary>
+/// Security alerts (PSCP-091, docs/69): the alert queue, routing rules, a person's channels in the organisation and their
+/// own confirmed addresses. Every member sees the queue; Administrator, Security Manager and Operator acknowledge and take
+/// alerts; Administrator and Security Manager resolve; only the Administrator changes routing.
+/// </summary>
+internal static class AlertEndpoints
+{
+    private static readonly Role[] Administrators = [Role.Administrator];
+    private static readonly Role[] Responders = [Role.Administrator, Role.SecurityManager, Role.Operator];
+    private static readonly Role[] Managers = [Role.Administrator, Role.SecurityManager];
+
+    public sealed record AdvisoryRefDto(Guid Id, string Identifier, IReadOnlyList<string> Aliases, string? Summary, string Severity, double? CvssScore, string? Url,
+        DateTimeOffset? WithdrawnAt);
+
+    public sealed record AlertDto(Guid Id, string VulnerabilityId, string Priority, IReadOnlyList<string> PriorityReasons, string State, int Revision, int Releases,
+        int Matched, int Candidates, bool Kev, DateTimeOffset RaisedAt, DateTimeOffset RevisedAt, DateTimeOffset EvaluatedAt, Guid? OwnerId, string? OwnerName,
+        DateTimeOffset? AcknowledgedAt, DateTimeOffset? ResolvedAt, string? ResolvedReason, Guid ProductId, string ProductName, AdvisoryRefDto Advisory);
+
+    public sealed record AlertPage(IReadOnlyList<AlertDto> Items, int Total);
+
+    public sealed record AlertEventDto(DateTimeOffset At, string Kind, int Revision, string Priority, IReadOnlyList<string> Reasons, int Releases, Guid? Actor,
+        string? Note);
+
+    public sealed record AlertDeliveryDto(Guid Id, int Revision, string Stage, string Channel, Guid? UserId, string? Recipient, Guid? WebhookEndpointId,
+        string? WebhookName, string Status, int Attempts, DateTimeOffset CreatedAt, DateTimeOffset? NotBefore, DateTimeOffset? SentAt, string? LastError,
+        Guid? FallbackFor);
+
+    public sealed record AlertScopeDto(Guid MatchId, Guid ReleaseId, string ReleaseExternalId, string ComponentName, string? ComponentVersion, string State);
+
+    public sealed record AlertDetailDto(AlertDto Alert, IReadOnlyList<AlertEventDto> Events, IReadOnlyList<AlertDeliveryDto> Deliveries,
+        IReadOnlyList<AlertScopeDto> Scope);
+
+    [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+    public sealed record AcknowledgeBody(bool? TakeOwnership);
+
+    [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+    public sealed record ResolveBody(string? Note);
+
+    [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+    public sealed record RuleBody(string? Name, bool? Enabled, Guid[]? ProductIds, string? MinPriority, string[]? Roles, Guid[]? UserIds, string[]? Channels,
+        string? Fallback, int? EscalateAfterMinutes, string[]? EscalationRoles, Guid[]? EscalationUserIds, string? QuietFrom, string? QuietTo, string? TimeZone,
+        int? Revision);
+
+    public sealed record RuleDto(Guid Id, string Name, bool Enabled, IReadOnlyList<Guid> ProductIds, string MinPriority, IReadOnlyList<string> Roles,
+        IReadOnlyList<Guid> UserIds, IReadOnlyList<string> Channels, string? Fallback, int? EscalateAfterMinutes, IReadOnlyList<string> EscalationRoles,
+        IReadOnlyList<Guid> EscalationUserIds, string? QuietFrom, string? QuietTo, string TimeZone, int Revision, DateTimeOffset UpdatedAt);
+
+    public sealed record RuleListDto(IReadOnlyList<RuleDto> Items, int MaxRules);
+
+    public sealed record ChannelDto(string Channel, bool Available, int Sent, int Failed, int Unavailable, int Waiting);
+
+    public sealed record StatusDto(IReadOnlyList<ChannelDto> Channels, int Rules, int EnabledRules, int WebhookEndpoints, IReadOnlyDictionary<string, int> Open);
+
+    [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+    public sealed record PreferencesBody(string[]? Channels);
+
+    public sealed record PreferencesDto(IReadOnlyList<string> Channels);
+
+    public sealed record ContactDto(string Channel, string Hint, DateTimeOffset? VerifiedAt, bool CodePending, bool Available);
+
+    public sealed record ContactListDto(IReadOnlyList<ContactDto> Items);
+
+    [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+    public sealed record ContactBody(string? Address);
+
+    [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+    public sealed record CodeBody(string? Code);
+
+    public static IEndpointRouteBuilder MapAlertEndpoints(this IEndpointRouteBuilder app)
+    {
+        app.MapGet("/api/v1/security-alerts", async (string? state, string? priority, Guid? productId, int? limit, AlertService alerts, CancellationToken ct) =>
+            {
+                var states = new List<AlertState>();
+                foreach (var part in (state ?? "new,acknowledged").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                {
+                    if (!Enum.GetValues<AlertState>().Any(s => SnakeEnumPublic.ToWire(s) == part))
+                    {
+                        return Problems.Validation("state", "Any of new, acknowledged, resolved, separated by commas.");
+                    }
+
+                    states.Add(Enum.GetValues<AlertState>().Single(s => SnakeEnumPublic.ToWire(s) == part));
+                }
+
+                AlertPriority? p = null;
+                if (priority is not null)
+                {
+                    if (AlertWire.ParsePriority(priority) is not { } parsed)
+                    {
+                        return Problems.Validation("priority", "immediate, high or normal.");
+                    }
+
+                    p = parsed;
+                }
+
+                var take = limit ?? 100;
+                if (take is < 1 or > 500)
+                {
+                    return Problems.Validation("limit", "Between 1 and 500.");
+                }
+
+                var (items, total) = await alerts.AlertsAsync([.. states], p, productId, take, ct);
+                return TypedResults.Ok(new AlertPage([.. items.Select(ToDto)], total));
+            })
+            .WithName("ListSecurityAlerts").WithTags("Security alerts").RequireTenant(Roles.All);
+
+        app.MapGet("/api/v1/security-alerts/{alertId:guid}", async (Guid alertId, AlertService alerts, CancellationToken ct) =>
+                await alerts.AlertAsync(alertId, ct) is { } d
+                    ? TypedResults.Ok(new AlertDetailDto(ToDto(d.View),
+                        [.. d.Events.Select(e => new AlertEventDto(e.At, e.Kind, e.Revision, AlertWire.Priority(e.Priority), e.Reasons, e.Releases, e.Actor,
+                            e.Kind == "escalated" ? null : e.Note))],
+                        [.. d.Deliveries.Select(ToDto)],
+                        [.. d.Scope.Select(s => new AlertScopeDto(s.MatchId, s.ReleaseId, s.ReleaseExternalId, s.ComponentName, s.ComponentVersion,
+                            SnakeEnumPublic.ToWire(s.State)))]))
+                    : Problems.NotFound())
+            .WithName("GetSecurityAlert").WithTags("Security alerts").RequireTenant(Roles.All);
+
+        app.MapPost("/api/v1/security-alerts/{alertId:guid}/acknowledge", async (Guid alertId, AcknowledgeBody? body, MemberContext member, AlertService alerts,
+                CancellationToken ct) => await Answer(await alerts.AcknowledgeAsync(alertId, member.UserId, body?.TakeOwnership ?? false, ct), _ => Detail(alerts, alertId, ct)))
+            .WithName("AcknowledgeSecurityAlert").WithTags("Security alerts").RequireTenant(Responders);
+
+        app.MapPost("/api/v1/security-alerts/{alertId:guid}/resolve", async (Guid alertId, ResolveBody body, MemberContext member, AlertService alerts,
+                CancellationToken ct) => await Answer(await alerts.ResolveAsync(alertId, body.Note, member.UserId, ct), _ => Detail(alerts, alertId, ct)))
+            .WithName("ResolveSecurityAlert").WithTags("Security alerts").RequireTenant(Managers);
+
+        app.MapGet("/api/v1/alerting", async (AlertService alerts, CancellationToken ct) =>
+            {
+                var s = await alerts.StatusAsync(ct);
+                return TypedResults.Ok(new StatusDto([.. s.Channels.Select(c => new ChannelDto(c.Channel, c.Available, c.Sent, c.Failed, c.Unavailable, c.Waiting))],
+                    s.Rules, s.EnabledRules, s.WebhookEndpoints, s.Open));
+            })
+            .WithName("GetAlertingStatus").WithTags("Security alerts").RequireTenant(Roles.All);
+
+        app.MapGet("/api/v1/alerting/preferences", async (MemberContext member, AlertService alerts, CancellationToken ct) =>
+                TypedResults.Ok(new PreferencesDto(await alerts.PreferencesAsync(member.UserId, ct))))
+            .WithName("GetAlertPreferences").WithTags("Security alerts").RequireTenant(Roles.All);
+
+        app.MapPut("/api/v1/alerting/preferences", async (PreferencesBody body, MemberContext member, AlertService alerts, CancellationToken ct) =>
+                await Answer(await alerts.SetPreferencesAsync(member.UserId, body.Channels, ct), v => Task.FromResult<object>(new PreferencesDto(v))))
+            .WithName("SetAlertPreferences").WithTags("Security alerts").RequireTenant(Roles.All);
+
+        app.MapGet("/api/v1/alert-rules", async (AlertService alerts, CancellationToken ct) =>
+                TypedResults.Ok(new RuleListDto([.. (await alerts.RulesAsync(ct)).Select(ToDto)], AlertService.MaxRules)))
+            .WithName("ListAlertRules").WithTags("Security alerts").RequireTenant(Managers);
+
+        app.MapPost("/api/v1/alert-rules", async (RuleBody body, MemberContext member, AlertService alerts, CancellationToken ct) =>
+            {
+                var result = await alerts.CreateRuleAsync(Input(body), member.UserId, ct);
+                return result.Outcome == AlertOutcome.Ok
+                    ? TypedResults.Created($"/api/v1/alert-rules/{result.Value!.Id}", ToDto(result.Value))
+                    : await Answer(result, _ => Task.FromResult<object>(null!));
+            })
+            .WithName("CreateAlertRule").WithTags("Security alerts").RequireTenant(Administrators);
+
+        app.MapPut("/api/v1/alert-rules/{ruleId:guid}", async (Guid ruleId, RuleBody body, MemberContext member, AlertService alerts, CancellationToken ct) =>
+                await Answer(await alerts.UpdateRuleAsync(ruleId, Input(body), body.Revision, member.UserId, ct), r => Task.FromResult<object>(ToDto(r))))
+            .WithName("UpdateAlertRule").WithTags("Security alerts").RequireTenant(Administrators);
+
+        app.MapDelete("/api/v1/alert-rules/{ruleId:guid}", async (Guid ruleId, AlertService alerts, CancellationToken ct) =>
+                await alerts.RemoveRuleAsync(ruleId, ct) ? TypedResults.NoContent() : Problems.NotFound())
+            .WithName("RemoveAlertRule").WithTags("Security alerts").RequireTenant(Administrators);
+
+        // A person's own addresses: belong to the signed-in person, not to an organisation, and are never shown in full again.
+        app.MapGet("/api/v1/me/alert-contacts", async (HttpContext http, AlertService alerts, CancellationToken ct) =>
+                TypedResults.Ok(new ContactListDto([.. (await alerts.ContactsAsync(http.User.UserId()!.Value, ct)).Select(ToDto)])))
+            .WithName("ListMyAlertContacts").WithTags("Security alerts").RequireAuthorization();
+
+        app.MapPut("/api/v1/me/alert-contacts/{channel}", async (string channel, ContactBody body, HttpContext http, AlertService alerts, CancellationToken ct) =>
+                await Answer(await alerts.SetContactAsync(http.User.UserId()!.Value, channel, body.Address, ct), c => Task.FromResult<object>(ToDto(c))))
+            .WithName("SetMyAlertContact").WithTags("Security alerts").RequireAuthorization();
+
+        app.MapPost("/api/v1/me/alert-contacts/{channel}/confirm", async (string channel, CodeBody body, HttpContext http, AlertService alerts,
+                CancellationToken ct) => await Answer(await alerts.ConfirmContactAsync(http.User.UserId()!.Value, channel, body.Code, ct), c => Task.FromResult<object>(ToDto(c))))
+            .WithName("ConfirmMyAlertContact").WithTags("Security alerts").RequireAuthorization();
+
+        app.MapPost("/api/v1/me/alert-contacts/{channel}/test", async (string channel, HttpContext http, AlertService alerts, CancellationToken ct) =>
+            {
+                var result = await alerts.TestContactAsync(http.User.UserId()!.Value, channel, ct);
+                return result.Outcome == AlertOutcome.Ok ? TypedResults.NoContent() : await Answer(result, _ => Task.FromResult<object>(null!));
+            })
+            .WithName("TestMyAlertContact").WithTags("Security alerts").RequireAuthorization();
+
+        app.MapDelete("/api/v1/me/alert-contacts/{channel}", async (string channel, HttpContext http, AlertService alerts, CancellationToken ct) =>
+                await alerts.RemoveContactAsync(http.User.UserId()!.Value, channel, ct) ? TypedResults.NoContent() : Problems.NotFound())
+            .WithName("RemoveMyAlertContact").WithTags("Security alerts").RequireAuthorization();
+
+        return app;
+    }
+
+    private static async Task<object> Detail(AlertService alerts, Guid id, CancellationToken ct) => ToDto((await alerts.AlertAsync(id, ct))!.View);
+
+    private static async Task<IResult> Answer<T>(AlertResult<T> result, Func<T, Task<object>> map) => result.Outcome switch
+    {
+        AlertOutcome.Ok => TypedResults.Ok(await map(result.Value!)),
+        AlertOutcome.NotFound => Problems.NotFound(),
+        AlertOutcome.Invalid => Problems.Validation(result.Field ?? "body", result.Detail ?? "Invalid."),
+        _ => Problems.Conflict(result.Detail ?? "Conflict."),
+    };
+
+    private static AlertRuleInput Input(RuleBody b) => new(b.Name, b.Enabled, b.ProductIds, b.MinPriority, b.Roles, b.UserIds, b.Channels, b.Fallback,
+        b.EscalateAfterMinutes, b.EscalationRoles, b.EscalationUserIds, b.QuietFrom, b.QuietTo, b.TimeZone);
+
+    private static AlertDto ToDto(AlertView v)
+    {
+        var a = v.Alert;
+        var adv = v.Advisory;
+        return new AlertDto(a.Id, a.VulnerabilityId, AlertWire.Priority(a.Priority), a.PriorityReasons, SnakeEnumPublic.ToWire(a.State), a.Revision, a.Releases,
+            a.Matched, a.Candidates, a.Kev, a.RaisedAt, a.RevisedAt, a.EvaluatedAt, a.OwnerId, v.OwnerName, a.AcknowledgedAt, a.ResolvedAt, a.ResolvedReason,
+            a.ProductId, v.ProductName, new AdvisoryRefDto(adv.Id, adv.Identifier, adv.Aliases, adv.Summary, SnakeEnumPublic.ToWire(adv.Severity), adv.CvssScore,
+                adv.Url, adv.WithdrawnAt));
+    }
+
+    private static AlertDeliveryDto ToDto(AlertDeliveryView v)
+    {
+        var d = v.Delivery;
+        // A webhook's own state comes from its delivery log (docs/55 §3).
+        var status = v.WebhookStatus is { } w
+            ? w switch
+            {
+                Domain.Notifications.WebhookDeliveryStatus.Delivered => "sent",
+                Domain.Notifications.WebhookDeliveryStatus.Failed => "failed",
+                Domain.Notifications.WebhookDeliveryStatus.Skipped => "unavailable",
+                Domain.Notifications.WebhookDeliveryStatus.Retrying => "retrying",
+                _ => "queued",
+            }
+            : SnakeEnumPublic.ToWire(d.Status);
+        return new AlertDeliveryDto(d.Id, d.Revision, d.Stage, AlertWire.Channel(d.Channel), d.UserId, v.Recipient, d.WebhookEndpointId, v.WebhookName, status,
+            d.Attempts, d.CreatedAt, d.NotBefore, d.SentAt, v.WebhookError ?? d.LastError, d.FallbackFor);
+    }
+
+    private static RuleDto ToDto(AlertRule r) => new(r.Id, r.Name, r.Enabled, r.ProductIds, AlertWire.Priority(r.MinPriority), r.Roles, r.UserIds, r.Channels,
+        r.Fallback, r.EscalateAfterMinutes, r.EscalationRoles, r.EscalationUserIds, r.QuietFrom, r.QuietTo, r.TimeZone, r.Revision, r.UpdatedAt);
+
+    private static ContactDto ToDto(ContactView c) => new(c.Channel, c.Hint, c.VerifiedAt, c.CodePending, c.Available);
+}

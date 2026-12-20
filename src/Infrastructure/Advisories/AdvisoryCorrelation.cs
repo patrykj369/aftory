@@ -27,7 +27,7 @@ public sealed record CorrelationResult(int Releases, int Found, int Changed, int
 /// advisories name, records what changed as match events, and passes matched and confirmed findings to the Finding
 /// Registry as scanner "aftory-advisories". It never writes an assessment, evidence or a node state.
 /// </summary>
-public sealed class AdvisoryCorrelator(AftoryDbContext db, ITenantScope scope, FindingImports findings, AdvisoryOptions options, IClock clock)
+public sealed class AdvisoryCorrelator(AftoryDbContext db, ITenantScope scope, FindingImports findings, Alerts.AlertTrigger alerts, AdvisoryOptions options, IClock clock)
 {
     public const string Scanner = "aftory-advisories";
     public const string ImportPrefix = "aftory-advisories-";
@@ -93,6 +93,12 @@ public sealed class AdvisoryCorrelator(AftoryDbContext db, ITenantScope scope, F
             var (revisionId, _) = current.TryGetValue(release, out var c) ? c : (Guid.Empty, DateTimeOffset.MinValue);
             var r = await CorrelateReleaseAsync(release, revisionId, now, ct);
             total = new(total.Releases + 1, total.Found + r.Found, total.Changed + r.Changed, total.Resolved + r.Resolved, total.Submitted + r.Submitted);
+        }
+
+        // Alerts follow the matches (PSCP-091): every change, and every full pass (KEV/EPSS or rules may have changed).
+        if (full || total.Found + total.Changed + total.Resolved > 0)
+        {
+            await alerts.QueueAsync(ct);
         }
 
         state.AdvisoryWatermark = advisoryMax ?? state.AdvisoryWatermark;

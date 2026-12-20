@@ -47,7 +47,7 @@ public enum AdvisoryReviewOutcome
 /// What an organisation sees of advisory monitoring (PSCP-090, docs/68 §5): the health of the installation's sources, its
 /// own correlation and coverage, its matches with their history, and the review of candidates by a person.
 /// </summary>
-public sealed class AdvisoryMonitoring(AftoryDbContext db, ITenantScope scope, AdvisoryCorrelator correlator, AdvisoryOptions options, AuditLog audit,
+public sealed class AdvisoryMonitoring(AftoryDbContext db, ITenantScope scope, AdvisoryCorrelator correlator, Alerts.AlertTrigger alerts, AdvisoryOptions options, AuditLog audit,
     IClock clock)
 {
     private static readonly string[] Compared = ["nuget", "npm", "golang", "cargo", "hex", "pub"];
@@ -215,6 +215,7 @@ public sealed class AdvisoryMonitoring(AftoryDbContext db, ITenantScope scope, A
         correlator.Record(match, actor, text, decision == "confirm" ? "confirmed" : "dismissed");
         audit.Add("advisory_match.reviewed", Tenant, objectType: "advisory_match", objectId: id.ToString(),
             details: new { decision, advisoryRevision = match.AdvisoryRevision, releaseId = match.ReleaseId });
+        await alerts.QueueAsync(ct);
         await db.SaveChangesAsync(ct);
         await correlator.SubmitAsync(match.ReleaseId, match.SbomRevisionId, now, ct);
         await tx.CommitAsync(ct);

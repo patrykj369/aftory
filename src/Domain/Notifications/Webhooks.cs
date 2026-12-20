@@ -26,6 +26,9 @@ public enum WebhookTopic
 
     /// <summary>A new fleet report, campaign report or customer evidence pack.</summary>
     Reports = 3,
+
+    /// <summary>Security alerts of advisory monitoring (PSCP-091) that an alert rule sends to webhooks.</summary>
+    Vulnerabilities = 4,
 }
 
 public enum WebhookDeliveryStatus
@@ -120,6 +123,7 @@ public static class WebhookWire
         WebhookTopic.Alerts => "alerts",
         WebhookTopic.EvidenceExpiring => "evidence_expiring",
         WebhookTopic.Reports => "reports",
+        WebhookTopic.Vulnerabilities => "vulnerabilities",
         _ => throw new ArgumentOutOfRangeException(nameof(topic)),
     };
 
@@ -128,6 +132,7 @@ public static class WebhookWire
         "alerts" => WebhookTopic.Alerts,
         "evidence_expiring" => WebhookTopic.EvidenceExpiring,
         "reports" => WebhookTopic.Reports,
+        "vulnerabilities" => WebhookTopic.Vulnerabilities,
         _ => null,
     };
 
@@ -305,6 +310,7 @@ public static class WebhookTexts
                 (_, true) => "Gotowy jest nowy pakiet dowodów dla klienta.",
                 _ => "A new customer evidence pack is ready.",
             },
+            "vulnerability.alert" => VulnerabilityText(Data("priority"), Data("change"), Data("releases"), Data("stage") == "escalation", pl),
             "webhook.test" => pl ? "Wiadomość testowa z Aftory: webhook działa." : "Test message from Aftory: the webhook works.",
             _ => e.Type,
         };
@@ -315,6 +321,34 @@ public static class WebhookTexts
     private static string Date(WebhookEvent e, string key) =>
         e.Data.GetValueOrDefault(key) is DateTimeOffset d ? d.UtcDateTime.ToString("yyyy-MM-dd HH:mm 'UTC'", CultureInfo.InvariantCulture)
         : Convert.ToString(e.Data.GetValueOrDefault(key), CultureInfo.InvariantCulture) ?? "";
+
+    private static string VulnerabilityText(string priority, string change, string releases, bool escalation, bool pl)
+    {
+        var p = (priority, pl) switch
+        {
+            ("immediate", true) => "Natychmiastowy alert bezpieczeństwa",
+            ("high", true) => "Alert bezpieczeństwa o wysokim priorytecie",
+            (_, true) => "Alert bezpieczeństwa",
+            ("immediate", false) => "Immediate security alert",
+            ("high", false) => "High priority security alert",
+            _ => "Security alert",
+        };
+        var what = (change, pl) switch
+        {
+            ("priority_raised", true) => "podatność stała się pilniejsza",
+            ("kev_added", true) => "podatność trafiła do katalogu KEV",
+            ("scope_widened", true) => "podatność dotyczy kolejnych wydań",
+            ("reopened", true) => "zamknięty alert otworzył się ponownie",
+            (_, true) => "nowa podatność może dotyczyć produktu",
+            ("priority_raised", false) => "a vulnerability became more urgent",
+            ("kev_added", false) => "a vulnerability was added to the KEV catalogue",
+            ("scope_widened", false) => "a vulnerability affects more releases",
+            ("reopened", false) => "a resolved alert opened again",
+            _ => "a new vulnerability may affect a product",
+        };
+        var esc = escalation ? (pl ? " Nikt jeszcze go nie potwierdził." : " Nobody has acknowledged it yet.") : "";
+        return pl ? $"{p}: {what} (wydania: {releases}).{esc}" : $"{p}: {what} ({releases} releases).{esc}";
+    }
 
     private static string AlertText(string code, bool pl, string count, string hours) => code switch
     {

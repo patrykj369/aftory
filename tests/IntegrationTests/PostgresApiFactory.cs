@@ -174,6 +174,14 @@ public sealed class PostgresApiFactory : WebApplicationFactory<Program>, IAsyncL
         builder.UseSetting("Webhooks:AllowedHosts", $"{FakeWebhookReceiver.Host}, *.slack.receiver.test");
         builder.UseSetting("Webhooks:PublicUrl", "https://aftory.example.test/");
         builder.UseSetting("Webhooks:MaxAttempts", "3");
+        // Alerts (PSCP-091): the organisation's mail relay and SMS gateway are recording fakes; four attempts keep retries short.
+        builder.UseSetting("Alerts:Smtp:Host", "127.0.0.1");
+        builder.UseSetting("Alerts:Smtp:Port", FakeSmtpServer.Instance.Port.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        builder.UseSetting("Alerts:Smtp:StartTls", "false");
+        builder.UseSetting("Alerts:Smtp:From", "aftory@relay.test");
+        builder.UseSetting("Alerts:Sms:Url", FakeSmsGateway.Url);
+        builder.UseSetting("Alerts:Sms:Authorization", FakeSmsGateway.Authorization);
+        builder.UseSetting("Alerts:MaxAttempts", "4");
         builder.ConfigureLogging(logging => logging.AddProvider(Logs).AddFilter<LogCapture>(null, LogLevel.Trace));
         builder.ConfigureServices(services =>
         {
@@ -181,6 +189,7 @@ public sealed class PostgresApiFactory : WebApplicationFactory<Program>, IAsyncL
             services.AddSingleton(new DependencyTrackTransport(FakeDependencyTrack.Instance));
             services.AddSingleton(new JiraTransport(FakeJira.Instance));
             services.AddSingleton(new Aftory.Infrastructure.Notifications.WebhookTransport(FakeWebhookReceiver.Instance));
+            services.AddSingleton(new Aftory.Infrastructure.Alerts.AlertTransport(FakeSmsGateway.Instance));
             services.AddScoped<IJobHandler, TestHandlers.Succeed>();
             services.AddScoped<IJobHandler, TestHandlers.Fail>();
             services.AddScoped<IJobHandler, TestHandlers.Flaky>();

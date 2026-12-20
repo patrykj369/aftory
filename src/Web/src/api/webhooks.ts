@@ -6,8 +6,8 @@ import { api } from './client';
 export type WebhookFormat = 'generic' | 'slack' | 'teams';
 export const webhookFormats: WebhookFormat[] = ['generic', 'slack', 'teams'];
 
-export type WebhookTopic = 'alerts' | 'evidence_expiring' | 'reports';
-export const webhookTopics: WebhookTopic[] = ['alerts', 'evidence_expiring', 'reports'];
+export type WebhookTopic = 'alerts' | 'evidence_expiring' | 'reports' | 'vulnerabilities';
+export const webhookTopics: WebhookTopic[] = ['alerts', 'vulnerabilities', 'evidence_expiring', 'reports'];
 
 export type WebhookLanguage = 'en' | 'pl';
 

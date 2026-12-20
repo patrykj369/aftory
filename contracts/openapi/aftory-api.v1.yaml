@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Aftory API
-  version: 1.0.0-draft.43
+  version: 1.0.0-draft.44
   summary: Versioned HTTP contract of the Aftory platform (PSCP-004).
   description: |
     Contract-first description of the MVP API (docs/06 §3). `x-aftory-status` says whether an
@@ -55,6 +55,11 @@ tags:
     description: >-
       Optional outgoing webhooks (PSCP-086, docs/55), administrator only. Sent from this server to hosts the installation's
       operator allows; HMAC-signed, retried, without names, hosts or vulnerability details in the body.
+  - name: Security alerts
+    description: >-
+      Alerts from advisory matches (PSCP-091, docs/69): fixed priorities, routing rules, in-app, webhook, email through the
+      organisation's SMTP relay and SMS through its gateway, fallback, acknowledgement and escalation. Messages carry no
+      product, customer or vulnerability names.
 
 paths:
   /system/info:
@@ -2194,6 +2199,397 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/AdvisoryMatch' }
         '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /security-alerts:
+    get:
+      tags: [Security alerts]
+      operationId: listSecurityAlerts
+      summary: >-
+        Security alerts (PSCP-091, docs/69): one per advisory and product from open advisory matches, with the priority of
+        the fixed policy (immediate: CVSS 9.0+, critical severity or KEV; high: CVSS 7.0+, high severity or EPSS percentile
+        0.95+; normal otherwise), most urgent first. An alert is not an assessment. Without `state`: new and acknowledged.
+        Any role.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-091
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - name: state
+          in: query
+          required: false
+          description: Comma-separated states.
+          schema: { type: string, example: 'new,acknowledged' }
+        - name: priority
+          in: query
+          required: false
+          schema: { $ref: '#/components/schemas/AlertPriority' }
+        - name: productId
+          in: query
+          required: false
+          schema: { type: string, format: uuid }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 500, default: 100 }
+      responses:
+        '200':
+          description: Alerts
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SecurityAlertPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /security-alerts/{alertId}:
+    parameters:
+      - name: alertId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [Security alerts]
+      operationId: getSecurityAlert
+      summary: >-
+        One alert with its history (raised, reopened, priority raised, added to KEV, more releases, acknowledged, owner,
+        escalated, resolved), every notification attempt (channel, recipient, status, retries; never an address) and the
+        matched releases and components. Any role.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-091
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Alert
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SecurityAlertDetail' }
+        '404': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /security-alerts/{alertId}/acknowledge:
+    parameters:
+      - name: alertId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [Security alerts]
+      operationId: acknowledgeSecurityAlert
+      summary: >-
+        Someone is on it: stops the escalation and cancels email and SMS still waiting for quiet hours to end. With
+        `takeOwnership` the caller becomes the owner. Administrator, Security Manager or Operator. 409 for a resolved alert.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-091
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                takeOwnership: { type: boolean, default: false }
+      responses:
+        '200':
+          description: Acknowledged
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SecurityAlert' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /security-alerts/{alertId}/resolve:
+    parameters:
+      - name: alertId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [Security alerts]
+      operationId: resolveSecurityAlert
+      summary: >-
+        Closes the alert with a note. It changes no finding, assessment or evidence, and the next evaluation opens it again
+        (and tells people again) while a match is still open. Administrator or Security Manager.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-091
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [note]
+              properties:
+                note: { type: string, minLength: 1, maxLength: 500 }
+      responses:
+        '200':
+          description: Resolved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SecurityAlert' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /alerting:
+    get:
+      tags: [Security alerts]
+      operationId: getAlertingStatus
+      summary: >-
+        Which channels the installation's operator set up (email: SMTP relay, SMS: https gateway), what was sent, failed,
+        found no channel or waits in the last 7 days, the rules and open alerts per priority. Any role.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-091
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Status
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AlertingStatus' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /alerting/preferences:
+    get:
+      tags: [Security alerts]
+      operationId: getAlertPreferences
+      summary: The channels through which the caller accepts alerts in this organisation (in_app always). Any role.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-091
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Preferences
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AlertPreferences' }
+        default: { $ref: '#/components/responses/Problem' }
+    put:
+      tags: [Security alerts]
+      operationId: setAlertPreferences
+      summary: Sets the caller's own channels in this organisation; a rule never reaches a person on a channel they turned off. Any role.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-091
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AlertPreferences' }
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AlertPreferences' }
+        '400': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /alert-rules:
+    get:
+      tags: [Security alerts]
+      operationId: listAlertRules
+      summary: The organisation's routing rules (at most 50). Administrator or Security Manager.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-091
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Rules
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, maxRules]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/AlertRule' } }
+                  maxRules: { type: integer }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Security alerts]
+      operationId: createAlertRule
+      summary: >-
+        Who hears about which alerts on which channel: products (none: all), the least urgent priority, roles and members,
+        channels, a fallback for a person without a confirmed address, escalation after minutes without acknowledgement and
+        quiet hours for email and SMS of non-immediate alerts. Administrator.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-091
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AlertRuleInput' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AlertRule' }
+        '400': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /alert-rules/{ruleId}:
+    parameters:
+      - name: ruleId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    put:
+      tags: [Security alerts]
+      operationId: updateAlertRule
+      summary: Changes the given fields; with `revision`, 409 when someone changed the rule meanwhile. Administrator.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-091
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AlertRuleInput' }
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AlertRule' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+    delete:
+      tags: [Security alerts]
+      operationId: removeAlertRule
+      summary: Deletes the rule; deliveries already made keep their history. Administrator.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-091
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '204': { description: Deleted }
+        '404': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /me/alert-contacts:
+    get:
+      tags: [Security alerts]
+      operationId: listAlertContacts
+      summary: >-
+        The caller's own email address and phone number for alerts, shown only as a hint; the same in every organisation.
+        Not tenant-scoped.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-091
+      responses:
+        '200':
+          description: Contacts
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/AlertContact' } }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /me/alert-contacts/{channel}:
+    parameters:
+      - $ref: '#/components/parameters/ContactChannel'
+    put:
+      tags: [Security alerts]
+      operationId: setAlertContact
+      summary: >-
+        Sets the address (email) or number (international form; spaces and dashes are removed) and sends a 6-digit code
+        through the operator's relay or gateway, valid 15 minutes. Stored encrypted. At most one code a minute (409). 409 when
+        the installation has no such channel. Not tenant-scoped.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-091
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [address]
+              properties:
+                address: { type: string }
+      responses:
+        '200':
+          description: Code sent
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AlertContact' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+    delete:
+      tags: [Security alerts]
+      operationId: removeAlertContact
+      summary: Removes the address; rules then use their fallback for the caller. Not tenant-scoped.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-091
+      responses:
+        '204': { description: Removed }
+        '404': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /me/alert-contacts/{channel}/confirm:
+    parameters:
+      - $ref: '#/components/parameters/ContactChannel'
+    post:
+      tags: [Security alerts]
+      operationId: confirmAlertContact
+      summary: Confirms the address with the code. 400 for a wrong code; after 5 wrong codes or 15 minutes, 409 (ask for a new code). Not tenant-scoped.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-091
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [code]
+              properties:
+                code: { type: string, pattern: '^[0-9]{6}$' }
+      responses:
+        '200':
+          description: Confirmed
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AlertContact' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /me/alert-contacts/{channel}/test:
+    parameters:
+      - $ref: '#/components/parameters/ContactChannel'
+    post:
+      tags: [Security alerts]
+      operationId: testAlertContact
+      summary: Sends a test message to the caller's confirmed address. 404 without one; 409 when the relay or gateway refused it. Not tenant-scoped.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-091
+      responses:
+        '204': { description: Sent }
         '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
         default: { $ref: '#/components/responses/Problem' }
@@ -5716,6 +6112,11 @@ components:
       description: Per-source credential scoped to one tenant and its allowed nodes and kinds (FR-040, PSCP-020). Not usable for the UI.
 
   parameters:
+    ContactChannel:
+      name: channel
+      in: path
+      required: true
+      schema: { enum: [email, sms] }
     DependencyTrackMappingId:
       name: mappingId
       in: path
@@ -6958,14 +7359,14 @@ components:
       description: generic = Aftory's signed JSON (docs/55 §3); slack = incoming webhook `{text}`; teams = Adaptive Card for a Teams workflow.
 
     WebhookTopic:
-      enum: [alerts, evidence_expiring, reports]
+      enum: [alerts, vulnerabilities, evidence_expiring, reports]
 
     WebhookDelivery:
       type: object
       required: [id, eventType, status, attempts, createdAt, lastAttemptAt, lastStatusCode, lastError, deliveredAt]
       properties:
         id: { $ref: '#/components/schemas/Id' }
-        eventType: { enum: [alert.raised, alert.cleared, evidence.expiring, report.created, webhook.test] }
+        eventType: { enum: [alert.raised, alert.cleared, vulnerability.alert, evidence.expiring, report.created, webhook.test] }
         status: { enum: [queued, delivered, retrying, failed, skipped] }
         attempts: { type: integer }
         createdAt: { type: string, format: date-time }
@@ -7230,6 +7631,192 @@ components:
       properties:
         items: { type: array, items: { $ref: '#/components/schemas/AdvisoryMatch' } }
         page: { $ref: '#/components/schemas/PageInfo' }
+
+    AlertPriority:
+      enum: [immediate, high, normal]
+
+    AlertChannel:
+      enum: [in_app, webhook, email, sms]
+
+    SecurityAlert:
+      type: object
+      required: [id, vulnerabilityId, priority, priorityReasons, state, revision, releases, matched, candidates, kev, raisedAt, revisedAt, productId, productName, advisory]
+      properties:
+        id: { type: string, format: uuid }
+        vulnerabilityId: { type: string, description: The CVE when the advisory names one, otherwise its own identifier. }
+        priority: { $ref: '#/components/schemas/AlertPriority' }
+        priorityReasons:
+          type: array
+          items: { enum: [cvss_critical, severity_critical, kev, cvss_high, severity_high, epss_high, no_score] }
+        state: { enum: [new, acknowledged, resolved] }
+        revision: { type: integer, description: Grows with every change that told people again. }
+        releases: { type: integer }
+        matched: { type: integer }
+        candidates: { type: integer }
+        kev: { type: boolean }
+        raisedAt: { type: string, format: date-time }
+        revisedAt: { type: string, format: date-time }
+        evaluatedAt: { type: string, format: date-time }
+        ownerId: { type: [string, 'null'], format: uuid }
+        ownerName: { type: [string, 'null'] }
+        acknowledgedAt: { type: [string, 'null'], format: date-time }
+        resolvedAt: { type: [string, 'null'], format: date-time }
+        resolvedReason: { type: [string, 'null'], enum: [no_open_match, by_person, null] }
+        productId: { type: string, format: uuid }
+        productName: { type: string }
+        advisory:
+          type: object
+          properties:
+            id: { type: string, format: uuid }
+            identifier: { type: string }
+            aliases: { type: array, items: { type: string } }
+            summary: { type: [string, 'null'], description: Untrusted text from the source. }
+            severity: { type: string, enum: [critical, high, medium, low, unknown] }
+            cvssScore: { type: [number, 'null'] }
+            url: { type: [string, 'null'] }
+            withdrawnAt: { type: [string, 'null'], format: date-time }
+
+    SecurityAlertPage:
+      type: object
+      required: [items, total]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/SecurityAlert' } }
+        total: { type: integer }
+
+    SecurityAlertDetail:
+      type: object
+      required: [alert, events, deliveries, scope]
+      properties:
+        alert: { $ref: '#/components/schemas/SecurityAlert' }
+        events:
+          type: array
+          items:
+            type: object
+            properties:
+              at: { type: string, format: date-time }
+              kind: { enum: [raised, reopened, priority_raised, kev_added, scope_widened, updated, acknowledged, owner, escalated, resolved] }
+              revision: { type: integer }
+              priority: { $ref: '#/components/schemas/AlertPriority' }
+              reasons: { type: array, items: { type: string } }
+              releases: { type: integer }
+              actor: { type: [string, 'null'], format: uuid }
+              note: { type: [string, 'null'] }
+        deliveries:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string, format: uuid }
+              revision: { type: integer }
+              stage: { enum: [initial, escalation] }
+              channel: { $ref: '#/components/schemas/AlertChannel' }
+              userId: { type: [string, 'null'], format: uuid }
+              recipient: { type: [string, 'null'], description: The person's display name; never an address. }
+              webhookEndpointId: { type: [string, 'null'], format: uuid }
+              webhookName: { type: [string, 'null'] }
+              status: { enum: [queued, sent, retrying, failed, unavailable, deferred, cancelled] }
+              attempts: { type: integer }
+              createdAt: { type: string, format: date-time }
+              notBefore: { type: [string, 'null'], format: date-time, description: End of the quiet hours a deferred message waits for. }
+              sentAt: { type: [string, 'null'], format: date-time }
+              lastError: { type: [string, 'null'] }
+              fallbackFor: { type: [string, 'null'], format: uuid, description: The delivery this one replaces. }
+        scope:
+          type: array
+          items:
+            type: object
+            properties:
+              matchId: { type: string, format: uuid }
+              releaseId: { type: string, format: uuid }
+              releaseExternalId: { type: string }
+              componentName: { type: string }
+              componentVersion: { type: [string, 'null'] }
+              state: { enum: [matched, confirmed, candidate] }
+
+    AlertRule:
+      type: object
+      required: [id, name, enabled, productIds, minPriority, roles, userIds, channels, timeZone, revision]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        enabled: { type: boolean }
+        productIds: { type: array, items: { type: string, format: uuid } }
+        minPriority: { $ref: '#/components/schemas/AlertPriority' }
+        roles: { type: array, items: { enum: [administrator, security-manager, operator, viewer] } }
+        userIds: { type: array, items: { type: string, format: uuid } }
+        channels: { type: array, items: { $ref: '#/components/schemas/AlertChannel' } }
+        fallback: { type: [string, 'null'], enum: [in_app, email, null] }
+        escalateAfterMinutes: { type: [integer, 'null'] }
+        escalationRoles: { type: array, items: { enum: [administrator, security-manager, operator, viewer] } }
+        escalationUserIds: { type: array, items: { type: string, format: uuid } }
+        quietFrom: { type: [string, 'null'], pattern: '^[0-2][0-9]:[0-5][0-9]$' }
+        quietTo: { type: [string, 'null'], pattern: '^[0-2][0-9]:[0-5][0-9]$' }
+        timeZone: { type: string, description: IANA time zone of the quiet hours. }
+        revision: { type: integer }
+        updatedAt: { type: string, format: date-time }
+
+    AlertRuleInput:
+      type: object
+      additionalProperties: false
+      description: On create, missing fields take their defaults; on update, they keep their value.
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        enabled: { type: boolean }
+        productIds: { type: array, maxItems: 200, items: { type: string, format: uuid } }
+        minPriority: { $ref: '#/components/schemas/AlertPriority' }
+        roles: { type: array, items: { enum: [administrator, security-manager, operator, viewer] } }
+        userIds: { type: array, items: { type: string, format: uuid } }
+        channels: { type: array, minItems: 1, items: { $ref: '#/components/schemas/AlertChannel' } }
+        fallback: { type: string, enum: [in_app, email, ''] }
+        escalateAfterMinutes: { type: integer, minimum: 0, maximum: 1440, description: 0 switches escalation off. }
+        escalationRoles: { type: array, items: { enum: [administrator, security-manager, operator, viewer] } }
+        escalationUserIds: { type: array, items: { type: string, format: uuid } }
+        quietFrom: { type: string, description: 'HH:mm, or empty for none.' }
+        quietTo: { type: string, description: 'HH:mm, or empty for none.' }
+        timeZone: { type: string }
+        revision: { type: integer, description: The revision the change is based on (update only). }
+
+    AlertingStatus:
+      type: object
+      required: [channels, rules, enabledRules, webhookEndpoints, open]
+      properties:
+        channels:
+          type: array
+          items:
+            type: object
+            properties:
+              channel: { $ref: '#/components/schemas/AlertChannel' }
+              available: { type: boolean }
+              sent: { type: integer }
+              failed: { type: integer }
+              unavailable: { type: integer }
+              waiting: { type: integer }
+        rules: { type: integer }
+        enabledRules: { type: integer }
+        webhookEndpoints: { type: integer, description: Enabled endpoints with the vulnerabilities topic. }
+        open:
+          type: object
+          properties:
+            immediate: { type: integer }
+            high: { type: integer }
+            normal: { type: integer }
+
+    AlertPreferences:
+      type: object
+      required: [channels]
+      additionalProperties: false
+      properties:
+        channels: { type: array, items: { $ref: '#/components/schemas/AlertChannel' } }
+
+    AlertContact:
+      type: object
+      required: [channel, hint, verifiedAt, codePending, available]
+      properties:
+        channel: { enum: [email, sms] }
+        hint: { type: string, description: 'For example a…@example.com or …200; empty when not set.' }
+        verifiedAt: { type: [string, 'null'], format: date-time }
+        codePending: { type: boolean }
+        available: { type: boolean, description: Whether the installation's operator set this channel up. }
 
     AdvisoryMatchDetail:
       type: object
