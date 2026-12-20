@@ -38,12 +38,18 @@ public static class AiResult
 
 public sealed record AiSettingsInput(string? Mode, string? Provider, IReadOnlyList<string>? Features, int? Revision);
 
-public sealed record AiProviderInfo(string Kind, AiProviderLocation Location, bool Synthetic);
+public sealed record AiProviderInfo(string Kind, string Type, string? Model, string Support, AiProviderLocation Location, bool Synthetic);
 
 public sealed record AiFeatureInfo(string Key, int Version, Role Roles, AiDataClass DataClass, bool Enabled, string? UnavailableReason);
 
 public sealed record AiStatus(bool InstanceEnabled, AiSettings Settings, IReadOnlyList<AiProviderInfo> Providers, IReadOnlyList<AiFeatureInfo> Features,
-    DateTimeOffset? CircuitOpenUntil, int Queued, int Running, IReadOnlyDictionary<string, int> Last7Days, int? InputTokens7Days, int? OutputTokens7Days);
+    DateTimeOffset? CircuitOpenUntil, int Queued, int Running, IReadOnlyDictionary<string, int> Last7Days, int? InputTokens7Days, int? OutputTokens7Days,
+    IReadOnlyList<AiProviderProblem> ProviderProblems);
+
+public sealed record AiProviderProblem(string Name, string Problem);
+
+/// <summary>Adapter profiles the operator wrote but that cannot be offered, with the reason (no address, no key ever).</summary>
+public sealed record AiProviderProblems(IReadOnlyList<AiProviderProblem> Items);
 
 public sealed record AiSource(string Id, string Kind, string? Url);
 
@@ -56,7 +62,7 @@ public sealed record AiTaskView(AiTask Task, JsonObject? Result, bool Stale, str
 /// an adapter; <see cref="AiTaskRunner"/> does, in its own pool. Answers are read back only by their requester, under
 /// their rights at the time of reading.
 /// </summary>
-public sealed class AiGatewayService(AftoryDbContext db, ITenantScope scope, AiOptions options, IEnumerable<IAiProvider> providers,
+public sealed class AiGatewayService(AftoryDbContext db, ITenantScope scope, AiOptions options, IEnumerable<IAiProvider> providers, AiProviderProblems problems,
     IEnumerable<IAiFeature> features, AuditLog audit, AuditContext auditContext, IClock clock)
 {
     private Guid Tenant => scope.TenantId ?? throw new InvalidOperationException("AI used outside a tenant scope.");
@@ -108,10 +114,10 @@ public sealed class AiGatewayService(AftoryDbContext db, ITenantScope scope, AiO
             .Select(t => new { t.InputTokens, t.OutputTokens }).ToListAsync(ct);
         int? Sum(IEnumerable<int?> values) => values.Any() && values.All(v => v is not null) ? values.Sum() : null;
         var counts = recent.ToDictionary(r => Persistence.Configurations.SnakeEnumPublic.ToWire(r.State), r => r.Count);
-        return new AiStatus(options.Enabled, settings, [.. Providers.Select(p => new AiProviderInfo(p.Kind, p.Location, p.Synthetic))],
+        return new AiStatus(options.Enabled, settings, [.. Providers.Select(p => new AiProviderInfo(p.Kind, p.Type, p.Model, p.Support, p.Location, p.Synthetic))],
             [.. Features.Select(f => new AiFeatureInfo(f.Key, f.Version, f.Roles, f.DataClass, settings.Features.Contains(f.Key), Blocked(f, settings)))],
             await CircuitOpenUntilAsync(db, options, clock.UtcNow, ct), counts.GetValueOrDefault("queued"), counts.GetValueOrDefault("running"), counts,
-            Sum(tokens.Select(t => t.InputTokens)), Sum(tokens.Select(t => t.OutputTokens)));
+            Sum(tokens.Select(t => t.InputTokens)), Sum(tokens.Select(t => t.OutputTokens)), problems.Items);
     }
 
     /// <summary>
@@ -396,12 +402,40 @@ public static class AiRegistration
             services.AddSingleton<IAiProvider, FakeAiProvider>();
         }
 
+        // The operator's adapters (docs/72 §2). A profile with a problem is reported on the AI page and never called.
+        var policy = new AiNetworkPolicy(options.LocalNetworks);
+        var problems = policy.Problems.Select(p => new AiProviderProblem("localNetworks", p)).ToList();
+        var names = new HashSet<string>(StringComparer.Ordinal) { FakeAiProvider.KindName };
+        foreach (var profile in options.Providers.Where(p => !string.IsNullOrWhiteSpace(p.BaseUrl) || !string.IsNullOrWhiteSpace(p.Name)))
+        {
+            var problem = profile.Problem() ?? (names.Add(profile.Name) ? null : "name: used twice, or reserved");
+            if (problem is not null)
+            {
+                problems.Add(new AiProviderProblem(profile.Name, problem));
+                continue;
+            }
+
+            services.AddSingleton<IAiProvider>(sp => Create(profile, sp.GetRequiredService<AiTransport>().Create(profile, policy)));
+        }
+
+        services.AddSingleton(new AiProviderProblems(problems));
+        services.AddSingleton(new AiTransport());
+
         services.AddScoped<IAiFeature, ConnectionTestFeature>();
         services.AddScoped<IAiFeature, AlertExplainFeature>();
         services.AddScoped<AiGatewayService>();
         services.AddSingleton<AiTaskRunner>();
         return services;
     }
+
+    public static IAiProvider Create(AiProviderProfile profile, HttpMessageHandler handler) => profile.Type switch
+    {
+        AiProviderTypes.Ollama => new OllamaProvider(profile, handler),
+        AiProviderTypes.AzureOpenAi => new AzureOpenAiProvider(profile, handler),
+        AiProviderTypes.Anthropic => new AnthropicProvider(profile, handler),
+        AiProviderTypes.Gemini => new GeminiProvider(profile, handler),
+        _ => new OpenAiChatProvider(profile, handler),
+    };
 
     /// <summary>The refs JSON of a task, for display: e.g. {"alertId": "…"}.</summary>
     public static JsonObject Refs(AiTask task) => JsonNode.Parse(task.Refs) as JsonObject ?? [];

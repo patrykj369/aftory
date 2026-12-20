@@ -12,6 +12,8 @@
 #   lab/lab.sh java-build build the 3 Java lab builds and the JVM collector agent; manifests, SBOMs, SCA (PSCP-089; JDK 11+, Maven)
 #   lab/lab.sh java      run the Java builds with the JVM collector against a real Aftory: start, heartbeat, swap, restart (PSCP-089)
 #   lab/lab.sh sbom-formats SPDX JSON/tag-value and CycloneDX XML of Java build b101 from Syft and Trivy (PSCP-060; after java-build)
+#   lab/lab.sh ollama    a small local model on this CPU (Ollama in Docker) through the AI gateway and both local adapters;
+#                        writes lab/fixtures/ai/results.md (PSCP-094, T-AI-10). Models: AFTORY_LAB_OLLAMA_MODELS
 #   lab/lab.sh down      stop and remove the installations
 #   lab/lab.sh all       build, up, observe, swap, down
 set -euo pipefail
@@ -226,6 +228,27 @@ sbom_formats() {
   ls -l "$fix"
 }
 
+# PSCP-094 (docs/72 §6): Ollama in a container on 127.0.0.1:11434, the models pulled into a named volume (never into
+# the repository), then LabOllamaTests. Weights: Qwen2.5 0.5B/1.5B Instruct are Apache-2.0. AFTORY_BUILD_CA_FILE is
+# passed to the container when a proxy re-signs TLS (as in cloud sessions).
+OLLAMA_IMAGE="${AFTORY_LAB_OLLAMA_IMAGE:-ollama/ollama:0.40.25}"
+ollama_run() {
+  local models="${AFTORY_LAB_OLLAMA_MODELS:-qwen2.5:0.5b,qwen2.5:1.5b}" url="http://127.0.0.1:11434" ca=()
+  if ! docker ps --format '{{.Names}}' | grep -qx aftory-lab-ollama; then
+    docker rm -f aftory-lab-ollama >/dev/null 2>&1 || true
+    [ -n "${AFTORY_BUILD_CA_FILE:-}" ] && ca=(-e SSL_CERT_FILE=/ca.crt -v "$AFTORY_BUILD_CA_FILE:/ca.crt:ro")
+    docker run -d --name aftory-lab-ollama --network host -e OLLAMA_HOST=127.0.0.1:11434 \
+      ${HTTPS_PROXY:+-e HTTPS_PROXY="$HTTPS_PROXY"} -e NO_PROXY=localhost,127.0.0.1 "${ca[@]}" \
+      -v aftory-ollama:/root/.ollama "$OLLAMA_IMAGE" >/dev/null
+  fi
+  for _ in $(seq 1 60); do curl -sf --noproxy '*' "$url/api/version" >/dev/null && break; sleep 1; done
+  for m in ${models//,/ }; do docker exec aftory-lab-ollama ollama pull "$m" >/dev/null; done
+  mkdir -p "$FIX/ai"
+  AFTORY_LAB_OLLAMA_URL="$url" AFTORY_LAB_OLLAMA_MODELS="$models" AFTORY_LAB_OLLAMA_OUT="$FIX/ai" NO_PROXY="localhost,127.0.0.1" \
+    dotnet test "$ROOT/tests/IntegrationTests" --nologo --filter "FullyQualifiedName~LabOllamaTests" --logger "console;verbosity=normal"
+  echo "result: $FIX/ai/results.md"
+}
+
 case "${1:-}" in
   build) build ;;
   up) up ;;
@@ -237,6 +260,7 @@ case "${1:-}" in
   java-build) java_build ;;
   java) java_run ;;
   sbom-formats) sbom_formats ;;
+  ollama) ollama_run ;;
   down) down ;;
   all) build && up && observe && swap && down ;;
   *) sed -n '3,17p' "$0"; exit 2 ;;

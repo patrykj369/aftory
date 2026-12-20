@@ -49,6 +49,12 @@ public sealed class AiOptions
 
     /// <summary>Minutes the circuit stays open after the last of those failures.</summary>
     public int CircuitMinutes { get; init; } = 5;
+
+    /// <summary>The adapters this installation offers (docs/72 §2). A profile with a problem is listed with it and never called.</summary>
+    public AiProviderProfile[] Providers { get; init; } = [];
+
+    /// <summary>Networks local adapters may connect to (CIDR). Empty: this machine only (127.0.0.0/8, ::1).</summary>
+    public string[] LocalNetworks { get; init; } = [];
 }
 
 /// <summary>One item of context: data, never instructions. Its id is what an answer cites.</summary>
@@ -79,10 +85,13 @@ public enum AiFailure
     Permanent = 4,
 }
 
-public sealed class AiProviderException(string message, AiFailure failure, TimeSpan? retryAfter = null) : Exception(message)
+public sealed class AiProviderException(string message, AiFailure failure, TimeSpan? retryAfter = null, string? reason = null) : Exception(message)
 {
     public AiFailure Failure { get; } = failure;
     public TimeSpan? RetryAfter { get; } = retryAfter;
+
+    /// <summary>A more precise reason for a permanent failure (auth_failed, model_missing, egress_refused, …), kept on the task.</summary>
+    public string? Reason { get; } = reason;
 }
 
 /// <summary>
@@ -91,8 +100,19 @@ public sealed class AiProviderException(string message, AiFailure failure, TimeS
 /// </summary>
 public interface IAiProvider
 {
-    /// <summary>Stable kind an organisation selects, e.g. "fake", later "ollama".</summary>
+    /// <summary>The name an organisation selects: "fake", or the operator's profile name, e.g. "ollama-qwen".</summary>
     string Kind { get; }
+
+    /// <summary>Adapter type (<see cref="AiProviderTypes"/>).</summary>
+    string Type { get; }
+
+    string? Model { get; }
+
+    /// <summary>What has been shown for this type: validated, validated_with_ollama, contract (<see cref="AiProviderTypes.Support"/>).</summary>
+    string Support { get; }
+
+    /// <summary>The adapter's own time limit, when the operator set one.</summary>
+    TimeSpan? Timeout => null;
 
     AiProviderLocation Location { get; }
 
@@ -111,6 +131,9 @@ public sealed class FakeAiProvider : IAiProvider
     public const string KindName = "fake";
 
     public string Kind => KindName;
+    public string Type => AiProviderTypes.Synthetic;
+    public string? Model => "synthetic-rules-v1";
+    public string Support => "validated";
     public AiProviderLocation Location => AiProviderLocation.Local;
     public bool Synthetic => true;
 

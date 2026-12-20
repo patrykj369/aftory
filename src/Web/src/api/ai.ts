@@ -11,10 +11,23 @@ export type AiUnavailable = 'ai_disabled' | 'feature_disabled' | 'provider_missi
 export const aiFeatureKeys = ['connection_test', 'alert_explain'] as const;
 export type AiFeatureKey = (typeof aiFeatureKeys)[number];
 
+export const aiSupportLevels = ['validated', 'validated_with_ollama', 'contract'] as const;
+export type AiSupport = (typeof aiSupportLevels)[number];
+
+/** An adapter the operator configured (docs/72 §2): picked by its name; how far it was tested is in `support`. */
 export interface AiProvider {
   kind: string;
+  type: string;
+  model: string | null;
+  support: AiSupport | string;
   location: 'local' | 'external';
   synthetic: boolean;
+}
+
+/** An operator profile with a mistake: never offered or called. */
+export interface AiProviderProblem {
+  name: string;
+  problem: string;
 }
 
 export interface AiFeature {
@@ -34,6 +47,7 @@ export interface AiStatus {
   revision: number;
   updatedAt: string | null;
   providers: AiProvider[];
+  providerProblems: AiProviderProblem[];
   features: AiFeature[];
   circuitOpenUntil: string | null;
   queued: number;

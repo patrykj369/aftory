@@ -102,6 +102,12 @@ services:
       Ai__MaxConcurrent: ${AFTORY_AI_MAX_CONCURRENT:-2}
       Ai__MaxQueuedPerTenant: ${AFTORY_AI_MAX_QUEUED_PER_TENANT:-20}
       Ai__RetentionDays: ${AFTORY_AI_RETENTION_DAYS:-30}
+      Ai__LocalNetworks__0: ${AFTORY_AI_LOCAL_NETWORKS:-127.0.0.0/8}
+      Ai__Providers__0__Name: ${AFTORY_AI_LOCAL_NAME:-}
+      Ai__Providers__0__Type: ${AFTORY_AI_LOCAL_TYPE:-ollama}
+      Ai__Providers__0__BaseUrl: ${AFTORY_AI_LOCAL_URL:-}
+      Ai__Providers__0__Model: ${AFTORY_AI_LOCAL_MODEL:-}
+      Ai__Providers__0__ApiKey: ${AFTORY_AI_LOCAL_API_KEY:-}
     depends_on:
       migrate: { condition: service_completed_successfully }
     healthcheck:
@@ -151,6 +157,12 @@ services:
       Ai__MaxConcurrent: ${AFTORY_AI_MAX_CONCURRENT:-2}
       Ai__MaxQueuedPerTenant: ${AFTORY_AI_MAX_QUEUED_PER_TENANT:-20}
       Ai__RetentionDays: ${AFTORY_AI_RETENTION_DAYS:-30}
+      Ai__LocalNetworks__0: ${AFTORY_AI_LOCAL_NETWORKS:-127.0.0.0/8}
+      Ai__Providers__0__Name: ${AFTORY_AI_LOCAL_NAME:-}
+      Ai__Providers__0__Type: ${AFTORY_AI_LOCAL_TYPE:-ollama}
+      Ai__Providers__0__BaseUrl: ${AFTORY_AI_LOCAL_URL:-}
+      Ai__Providers__0__Model: ${AFTORY_AI_LOCAL_MODEL:-}
+      Ai__Providers__0__ApiKey: ${AFTORY_AI_LOCAL_API_KEY:-}
     depends_on:
       migrate: { condition: service_completed_successfully }
     healthcheck:

@@ -77,6 +77,14 @@ lab/lab.sh sbom-formats    # Syft i Trivy na buildzie Java b101 (po java-build):
 
 Wynik w `fixtures/sbom-formats/` (wersje narzędzi w `TOOLS.txt`, przebieg 2026-12-15: Syft 1.57.2, Trivy 0.77.0) oraz skan Trivy samego SPDX, na którym testy sprawdzają dopasowanie ustaleń do komponentów. Narzędzia skanują z wnętrza katalogu builda, więc dokumenty nie zawierają lokalnych ścieżek. Decyzje: [docs/59](../docs/59_SBOM_FORMATS.md).
 
+## Mały model lokalny na CPU (PSCP-094)
+
+```bash
+lab/lab.sh ollama          # Ollama w Dockerze na 127.0.0.1:11434, modele z AFTORY_LAB_OLLAMA_MODELS (domyślnie qwen2.5:0.5b,qwen2.5:1.5b)
+```
+
+Uruchamia kontener `aftory-lab-ollama` (`ollama/ollama:0.40.25`, modele w wolumenie `aftory-ollama`, nie w repozytorium), pobiera modele i uruchamia `LabOllamaTests`: test połączenia przez bramę AI dla adaptera Ollama i zgodnego z OpenAI oraz syntetyczny korpus `alert_explain`. Wynik w `fixtures/ai/results.md` (warunki, czasy, przyjęte/odrzucone odpowiedzi; treści odpowiedzi nie są zapisywane). Około 15 minut na 4 rdzeniach dla obu modeli; nie uruchamiaj w tym czasie innych ciężkich zadań, bo zaburzą czasy. Wagi Qwen2.5 0.5B/1.5B: Apache-2.0. Decyzje i interpretacja: [docs/72](../docs/72_AI_ADAPTERS.md).
+
 ## E2E całego workflow (PSCP-044)
 
 ```bash

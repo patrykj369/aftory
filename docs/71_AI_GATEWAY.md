@@ -97,7 +97,7 @@ Testy używają adaptera syntetycznego i adapterów skryptowanych (`AiApiFactory
 
 ## 9. Czego nie ma (kolejne zadania)
 
-- Adapterów prawdziwych modeli, pomiaru na CPU i allowlisty egress (PSCP-094).
+- Adapterów prawdziwych modeli, pomiaru na CPU i allowlisty egress: zrobione w PSCP-094 ([docs/72](72_AI_ADAPTERS.md)).
 - Dostawców zewnętrznych, profili z sekretami, klas danych i zgód per funkcja, budżetów tokenów na okres (PSCP-095). Do tego czasu `privacy_gate` trzyma dane organizacji z dala od modeli.
 - Ekranów asystentów i przycisku „Objaśnij” (PSCP-096–098).
 - Kolejka nie ma priorytetów między funkcjami; jest jedna pula na proces workera.
