@@ -26,6 +26,19 @@ const deliveryTag: Record<DeliveryStatus, string> = {
   cancelled: 'tag--unknown',
 };
 
+/** Delivery errors the server words in English; known ones are shown in the reader's language, codes from gateways as they are. */
+const knownErrors: [string, MessageKey][] = [
+  ['No confirmed address', 'alerts.error.noAddress'],
+  ['not set up on this installation', 'alerts.error.notSetUp'],
+  ['no longer a member', 'alerts.error.notMember'],
+  ['No longer needed', 'alerts.error.notNeeded'],
+];
+
+function deliveryError(text: string, t: (key: MessageKey) => string) {
+  const known = knownErrors.find(([part]) => text.includes(part));
+  return known ? t(known[1]) : text;
+}
+
 function PriorityTag({ alert }: { alert: Pick<SecurityAlert, 'priority' | 'priorityReasons'> }) {
   const { t } = useI18n();
   return (
@@ -222,7 +235,7 @@ export function SecurityAlertDetail({ tenant, alertId, client = alertApi }: { te
         <p className="hint">
           <Link href="/security-alerts">{t('alerts.title')}</Link>
         </p>
-        <h1 className="mono">{a.vulnerabilityId}</h1>
+        <h1 className="mono-title">{a.vulnerabilityId}</h1>
         {a.advisory.summary && <p className="lead">{a.advisory.summary}</p>}
       </header>
 
@@ -288,7 +301,12 @@ export function SecurityAlertDetail({ tenant, alertId, client = alertApi }: { te
                 {t('alerts.acknowledge')}
               </button>
             )}
-            <button type="button" disabled={busy} onClick={() => act(() => client.acknowledgeAlert(tenant.tenantId, a.id, true))}>
+            <button
+              type="button"
+              className={a.state === 'new' ? 'button-secondary' : 'button-primary'}
+              disabled={busy}
+              onClick={() => act(() => client.acknowledgeAlert(tenant.tenantId, a.id, true))}
+            >
               {t('alerts.take')}
             </button>
             {canResolve && !resolving && (
@@ -393,7 +411,7 @@ export function SecurityAlertDetail({ tenant, alertId, client = alertApi }: { te
                     <td data-label={t('alerts.channel')}>{t(`alerts.channel.${d.channel}` as MessageKey)}</td>
                     <td data-label={t('alerts.deliveryStatus')}>
                       <span className={`tag tag--flush ${deliveryTag[d.status]}`}>{t(`alerts.delivery.${d.status}` as MessageKey)}</span>
-                      {d.lastError && <span className="hint block">{d.lastError}</span>}
+                      {d.lastError && <span className="hint block">{deliveryError(d.lastError, t)}</span>}
                       {d.status === 'deferred' && d.notBefore && <span className="hint block">{t('alerts.until').replace('{time}', when(d.notBefore))}</span>}
                     </td>
                     <td data-label={t('alerts.when')}>{when(d.sentAt ?? d.createdAt)}</td>

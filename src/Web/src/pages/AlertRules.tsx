@@ -220,7 +220,7 @@ export function AlertRules({ tenant, client = defaultClient }: { tenant: Members
                     {load.value.rules.map((r) => (
                       <tr key={r.id}>
                         <td data-label={t('rules.name')}>
-                          {r.name}
+                          {r.name}{' '}
                           <span className={`tag tag--flush ${r.enabled ? 'tag--verified' : 'tag--unknown'}`}>{t(r.enabled ? 'rules.on' : 'rules.off')}</span>
                         </td>
                         <td data-label={t('rules.covers')}>
@@ -282,7 +282,7 @@ export function AlertRules({ tenant, client = defaultClient }: { tenant: Members
             )}
             {canEdit && !editing && load.value.rules.length < load.value.maxRules && (
               <p>
-                <button type="button" onClick={() => setEditing({ id: null, input: blank() })}>
+                <button type="button" className="button-primary" onClick={() => setEditing({ id: null, input: blank() })}>
                   {t('rules.add')}
                 </button>
               </p>

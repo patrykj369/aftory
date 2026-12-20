@@ -192,13 +192,13 @@ function ContactRow(props: {
               required
             />
           </label>
-          <button type="submit" disabled={props.busy || code.trim().length !== 6}>
+          <button type="submit" className="button-primary" disabled={props.busy || code.trim().length !== 6}>
             {t('myAlerts.confirm')}
           </button>
         </form>
       )}
       <form className="form-inline" onSubmit={submitAddress}>
-        <label className="field">
+        <label className="field field--address">
           <span>{t(channel === 'email' ? 'myAlerts.email' : 'myAlerts.phone')}</span>
           <input
             type={channel === 'email' ? 'email' : 'tel'}
@@ -209,7 +209,7 @@ function ContactRow(props: {
             required
           />
         </label>
-        <button type="submit" disabled={props.busy || address.trim() === ''}>
+        <button type="submit" className="button-secondary" disabled={props.busy || address.trim() === ''}>
           {t(contact ? 'myAlerts.change' : 'myAlerts.add')}
         </button>
       </form>
