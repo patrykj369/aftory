@@ -10,6 +10,7 @@ import * as productsApi from '../api/products';
 import * as reportsApi from '../api/reports';
 import type { Release } from '../api/products';
 import { stateTag } from '../components/Exposure';
+import { CustomerNoticeLink } from '../components/CustomerNoticeLink';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
 import { Link } from '../router';
@@ -319,6 +320,7 @@ export function CampaignDetail({
       </section>
 
       <ExceptionsPanel tenant={tenant} client={client} detail={detail} busy={busy} run={run} />
+      <CustomerNoticeLink tenant={tenant} productId={c.productId} vulnerabilityId={c.vulnerabilityId} />
       <CommunicationsPanel tenant={tenant} client={client} detail={detail} canEdit={canEdit} />
       <ReportsPanel tenant={tenant} campaignId={c.id} client={client} />
     </>

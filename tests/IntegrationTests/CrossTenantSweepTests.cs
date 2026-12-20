@@ -218,6 +218,10 @@ public class CrossTenantSweepTests(PostgresApiFactory factory) : IClassFixture<P
             new { installationId = installation, reason = $"{Marker}: accepted until the next window.", expiresAt = In(TimeSpan.FromDays(30)) }), HttpStatusCode.Created));
         await Json(await admin.PostAsJsonAsync(U($"/api/v1/campaigns/{campaign}/communications"),
             new { installationId = installation, channel = "email", occurredAt = In(-TimeSpan.FromHours(1)), outcome = $"{Marker} informed" }), HttpStatusCode.Created);
+        ids["customer-contacts:contactId"] = Id(await Json(await admin.PostAsJsonAsync(U($"/api/v1/customers/{customer}/security-contacts"),
+            new { name = $"{Marker} desk", email = "desk@iso-b.test", verified = true, verificationNote = $"{Marker} confirmed" }), HttpStatusCode.Created));
+        ids["customer-notices:noticeId"] = Id(await Json(await admin.PostAsJsonAsync(U("/api/v1/customer-notices"), new { productId = product, vulnerabilityId = Ghsa }),
+            HttpStatusCode.Created), "notice");
         ids["plans:planId"] = Id(await Json(await admin.PostAsJsonAsync(U($"/api/v1/campaigns/{campaign}/plans"), new { }), HttpStatusCode.Accepted), "plan");
         await DrainAsync();
         var report = Id(await Json(await admin.PostAsync(U($"/api/v1/campaigns/{campaign}/reports"), null), HttpStatusCode.Created));

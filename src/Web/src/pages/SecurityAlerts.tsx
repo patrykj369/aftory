@@ -4,6 +4,7 @@ import * as alertApi from '../api/alerts';
 import type { AlertDetail, AlertPriority, AlertState, DeliveryStatus, SecurityAlert } from '../api/alerts';
 import { ApiError } from '../api/client';
 import type { Membership } from '../api/identity';
+import { CustomerNoticeLink } from '../components/CustomerNoticeLink';
 import { MetricStrip } from '../components/Metric';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
@@ -339,6 +340,8 @@ export function SecurityAlertDetail({ tenant, alertId, client = alertApi }: { te
           </p>
         )}
       </section>
+
+      <CustomerNoticeLink tenant={tenant} productId={a.productId} vulnerabilityId={a.vulnerabilityId} />
 
       <section className="panel" aria-labelledby="alert-scope">
         <h2 id="alert-scope">{t('alerts.scopeTitle')}</h2>

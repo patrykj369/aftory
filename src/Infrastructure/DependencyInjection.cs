@@ -155,6 +155,12 @@ public static class DependencyInjection
         services.AddScoped<IJobHandler, Alerts.AlertEvaluationHandler>();
         services.AddScoped<IJobHandler, Alerts.AlertEscalationHandler>();
         services.AddScoped<IJobHandler, Alerts.AlertDeliveryHandler>();
+        services.AddSingleton(configuration.GetSection("Communications").Get<Communications.CommunicationOptions>() ?? new Communications.CommunicationOptions());
+        services.AddSingleton<Communications.NoticeMailer>();
+        services.AddScoped<Communications.CustomerContacts>();
+        services.AddScoped<Communications.CommunicationService>();
+        services.AddScoped<IJobHandler, Communications.NoticeProposalHandler>();
+        services.AddScoped<IJobHandler, Communications.NoticeDeliveryHandler>();
         services.AddScoped<Campaigns.Overview>();
         services.AddSingleton<Campaigns.CampaignReviewSweep>();
         foreach (var type in new[] { "node.evaluated", "assessment.approved", "assessment.review_required", "installation.scope_changed", "policy.changed",

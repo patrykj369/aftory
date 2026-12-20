@@ -92,6 +92,9 @@ services:
       Alerts__Sms__Url: ${AFTORY_ALERT_SMS_URL:-}
       Alerts__Sms__Authorization: ${AFTORY_ALERT_SMS_AUTHORIZATION:-}
       Alerts__Language: ${AFTORY_ALERT_LANGUAGE:-en}
+      Communications__From: ${AFTORY_COMMS_FROM:-}
+      Communications__ReplyTo: ${AFTORY_COMMS_REPLY_TO:-}
+      Communications__ContactValidityDays: ${AFTORY_COMMS_CONTACT_VALIDITY_DAYS:-365}
     depends_on:
       migrate: { condition: service_completed_successfully }
     healthcheck:
@@ -131,6 +134,9 @@ services:
       Alerts__Sms__Url: ${AFTORY_ALERT_SMS_URL:-}
       Alerts__Sms__Authorization: ${AFTORY_ALERT_SMS_AUTHORIZATION:-}
       Alerts__Language: ${AFTORY_ALERT_LANGUAGE:-en}
+      Communications__From: ${AFTORY_COMMS_FROM:-}
+      Communications__ReplyTo: ${AFTORY_COMMS_REPLY_TO:-}
+      Communications__ContactValidityDays: ${AFTORY_COMMS_CONTACT_VALIDITY_DAYS:-365}
     depends_on:
       migrate: { condition: service_completed_successfully }
     healthcheck:

@@ -8,6 +8,7 @@ import * as productsApi from '../api/products';
 import type { Product } from '../api/products';
 import { EvidencePackPanel } from '../components/EvidencePackPanel';
 import { HistoryList, ReasonForm } from '../components/InstalledBase';
+import { SecurityContactsPanel } from '../components/SecurityContactsPanel';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
 import { Link, navigate } from '../router';
@@ -120,6 +121,8 @@ export function CustomerDetail({ tenant, customerId, client = defaultClient }: {
         {installations !== null && installations.length === 0 && <p className="hint">{t('base.noInstallations')}</p>}
         {installations !== null && installations.length > 0 && <InstallationTable items={installations} />}
       </section>
+
+      <SecurityContactsPanel tenant={tenant} customerId={c.id} archived={archived} />
 
       <EvidencePackPanel tenant={tenant} customerId={c.id} />
 

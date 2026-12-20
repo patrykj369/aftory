@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Aftory API
-  version: 1.0.0-draft.44
+  version: 1.0.0-draft.45
   summary: Versioned HTTP contract of the Aftory platform (PSCP-004).
   description: |
     Contract-first description of the MVP API (docs/06 §3). `x-aftory-status` says whether an
@@ -55,6 +55,11 @@ tags:
     description: >-
       Optional outgoing webhooks (PSCP-086, docs/55), administrator only. Sent from this server to hosts the installation's
       operator allows; HMAC-signed, retried, without names, hosts or vulnerability details in the body.
+  - name: Customer notices
+    description: >-
+      Security notices to customers (PSCP-092, docs/70): customers' security contacts, one notice per product and
+      vulnerability with revisions, approval of one exact revision and a separate order to send it by email through the
+      organisation's SMTP relay. Nothing is sent without that order.
   - name: Security alerts
     description: >-
       Alerts from advisory matches (PSCP-091, docs/69): fixed priorities, routing rules, in-app, webhook, email through the
@@ -2591,6 +2596,576 @@ paths:
       responses:
         '204': { description: Sent }
         '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /customers/{customerId}/security-contacts:
+    parameters:
+      - name: customerId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [Customer notices]
+      operationId: listCustomerSecurityContacts
+      summary: >-
+        A customer's security contacts (PSCP-092, docs/70 §2): role, language, whether a person confirmed the contact and
+        whether that confirmation is current. The address in full only for Administrator, Security Manager and Operator;
+        others see a hint. Any role.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-092
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Contacts
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, validityDays]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/CustomerSecurityContact' } }
+                  validityDays: { type: integer, description: Days a confirmation stays current. }
+        '404': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Customer notices]
+      operationId: saveCustomerSecurityContact
+      summary: >-
+        Adds a contact, or with an `externalId` the CRM already sent updates that contact (200), so a CRM can push the same
+        list again. One contact per address and customer. `verified` with a note records that a person confirmed the
+        contact. Administrator, Security Manager or Operator.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-092
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CustomerSecurityContactInput' }
+      responses:
+        '200':
+          description: Updated (same CRM id)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CustomerSecurityContact' }
+        '201':
+          description: Added
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CustomerSecurityContact' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /customer-contacts/{contactId}:
+    parameters:
+      - name: contactId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    put:
+      tags: [Customer notices]
+      operationId: updateCustomerSecurityContact
+      summary: >-
+        Changes name, address, role or language. A new address needs a new confirmation. With `revision`, 409 when the
+        contact changed meanwhile. Administrator, Security Manager or Operator.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-092
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CustomerSecurityContactInput' }
+      responses:
+        '200':
+          description: Contact
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CustomerSecurityContact' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+    delete:
+      tags: [Customer notices]
+      operationId: removeCustomerSecurityContact
+      summary: Removes the contact from future notices; it stays in the history of what was sent. Administrator, Security Manager or Operator.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-092
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '204': { description: Removed }
+        '404': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /customer-contacts/{contactId}/verify:
+    parameters:
+      - name: contactId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [Customer notices]
+      operationId: verifyCustomerSecurityContact
+      summary: >-
+        A person confirms the contact is right, saying how. Aftory never writes to the customer to check. Administrator,
+        Security Manager or Operator.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-092
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NoteInput' }
+      responses:
+        '200':
+          description: Contact
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CustomerSecurityContact' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /customer-contacts/{contactId}/status:
+    parameters:
+      - name: contactId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [Customer notices]
+      operationId: setCustomerSecurityContactStatus
+      summary: >-
+        `do_not_contact` keeps the customer's wish with the contact; such a contact is never a recipient. `active` undoes
+        it. A note is required. Administrator, Security Manager or Operator.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-092
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [status, note]
+              properties:
+                status: { type: string, enum: [active, do_not_contact] }
+                note: { type: string, maxLength: 500 }
+      responses:
+        '200':
+          description: Contact
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CustomerSecurityContact' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /customer-notices:
+    get:
+      tags: [Customer notices]
+      operationId: listCustomerNotices
+      summary: >-
+        Security notices to customers (PSCP-092, docs/70), newest change first, at most 500. One per product and
+        vulnerability; later messages are its revisions. Any role.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-092
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - name: state
+          in: query
+          required: false
+          description: Comma-separated states.
+          schema: { type: string, example: 'in_review,approved' }
+        - name: campaignId
+          in: query
+          required: false
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Notices
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/CustomerNoticeSummary' } }
+        '400': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Customer notices]
+      operationId: createCustomerNotice
+      summary: >-
+        Starts the notice for a product and a vulnerability known to the organisation, as a draft from the template, or
+        returns the existing one (200). Nothing is sent. Administrator, Security Manager or Operator.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-092
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [productId, vulnerabilityId]
+              properties:
+                productId: { type: string, format: uuid }
+                vulnerabilityId: { type: string, example: CVE-2026-1234 }
+      responses:
+        '200':
+          description: The existing notice
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CustomerNoticeDetail' }
+        '201':
+          description: Draft created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CustomerNoticeDetail' }
+        '400': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /customer-notices/{noticeId}:
+    parameters:
+      - $ref: '#/components/parameters/NoticeId'
+    get:
+      tags: [Customer notices]
+      operationId: getCustomerNotice
+      summary: >-
+        The current revision (text in English and Polish, the person's decisions, the recipients with installations,
+        states, reasons and contacts), whether the recipients changed since, every revision, the history and every
+        delivery (contact name and hint, never an address). Any role.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-092
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Notice
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CustomerNoticeDetail' }
+        '404': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+    put:
+      tags: [Customer notices]
+      operationId: reviseCustomerNotice
+      summary: >-
+        A new revision: new text, the template again (`useTemplate`) or decisions about customers, with recipients worked
+        out again. An approval of an earlier revision no longer holds. After a send, the new revision is a follow-up. 409
+        while it is being sent or when `revision` is not the current one. Administrator, Security Manager or Operator.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-092
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [revision]
+              properties:
+                revision: { type: integer }
+                content: { $ref: '#/components/schemas/NoticeContent' }
+                overrides: { $ref: '#/components/schemas/NoticeOverrides' }
+                useTemplate: { type: boolean, default: false }
+                note: { type: string, maxLength: 500 }
+      responses:
+        '200':
+          description: Notice
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CustomerNoticeDetail' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /customer-notices/{noticeId}/preview:
+    parameters:
+      - $ref: '#/components/parameters/NoticeId'
+    get:
+      tags: [Customer notices]
+      operationId: previewCustomerNotice
+      summary: The message one customer's contacts would get from the current revision, with only that customer's installations. Any role.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-092
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - name: customerId
+          in: query
+          required: true
+          schema: { type: string, format: uuid }
+        - name: language
+          in: query
+          required: false
+          schema: { type: string, enum: [en, pl], default: en }
+      responses:
+        '200':
+          description: Text
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NoticeText' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /customer-notices/{noticeId}/submit:
+    parameters:
+      - $ref: '#/components/parameters/NoticeId'
+    post:
+      tags: [Customer notices]
+      operationId: submitCustomerNotice
+      summary: Sends the current revision of a draft to review. Administrator, Security Manager or Operator.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-092
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NoticeRevisionInput' }
+      responses:
+        '200':
+          description: Notice
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CustomerNoticeDetail' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /customer-notices/{noticeId}/approve:
+    parameters:
+      - $ref: '#/components/parameters/NoticeId'
+    post:
+      tags: [Customer notices]
+      operationId: approveCustomerNotice
+      summary: >-
+        Approves one exact revision, named by number and hash. Sends nothing. 409 when it is not the revision in review or
+        its recipients changed; 400 when no included customer has a current contact; 403 when the organisation needs a
+        second person and the caller wrote or submitted the revision. Administrator or Security Manager.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-092
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [revision, sha256]
+              properties:
+                revision: { type: integer }
+                sha256: { type: string, pattern: '^[0-9a-f]{64}$' }
+      responses:
+        '200':
+          description: Approved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CustomerNoticeDetail' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /customer-notices/{noticeId}/reject:
+    parameters:
+      - $ref: '#/components/parameters/NoticeId'
+    post:
+      tags: [Customer notices]
+      operationId: rejectCustomerNotice
+      summary: Returns the revision in review to its authors with a note. Administrator or Security Manager.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-092
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [revision, note]
+              properties:
+                revision: { type: integer }
+                note: { type: string, maxLength: 500 }
+      responses:
+        '200':
+          description: Rejected
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CustomerNoticeDetail' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /customer-notices/{noticeId}/send:
+    parameters:
+      - $ref: '#/components/parameters/NoticeId'
+    post:
+      tags: [Customer notices]
+      operationId: sendCustomerNotice
+      summary: >-
+        "Send approved notice": queues one email per contact of the approved revision, only if its recipients and contacts
+        are still what was approved (otherwise the approval no longer holds, 409). Only people on the organisation's list
+        of senders (403). A second order finds it already queued (409). Administrator or Security Manager.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-092
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NoticeRevisionInput' }
+      responses:
+        '202':
+          description: Queued
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CustomerNoticeDetail' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /customer-notices/{noticeId}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/NoticeId'
+    post:
+      tags: [Customer notices]
+      operationId: cancelCustomerNotice
+      summary: >-
+        Sets a notice aside, or stops a send before its next email. An email that already left cannot be called back.
+        Administrator or Security Manager.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-092
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NoteInput' }
+      responses:
+        '200':
+          description: Cancelled
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CustomerNoticeDetail' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /customer-notices/{noticeId}/deliveries/{deliveryId}/retry:
+    parameters:
+      - $ref: '#/components/parameters/NoticeId'
+      - name: deliveryId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [Customer notices]
+      operationId: retryCustomerNoticeDelivery
+      summary: >-
+        Sends one failed email of the last send again. One whose fate is unknown needs `confirmNotDelivered`. Senders
+        only. Administrator or Security Manager.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-092
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                confirmNotDelivered: { type: boolean, default: false }
+      responses:
+        '202':
+          description: Queued again
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CustomerNoticeDetail' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /customer-notice-settings:
+    get:
+      tags: [Customer notices]
+      operationId: getCustomerNoticeSettings
+      summary: Who may send, the two-person rule, proposals from monitoring and whether email is set up. Administrator, Security Manager or Operator.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-092
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Settings
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CustomerNoticeSettings' }
+        default: { $ref: '#/components/responses/Problem' }
+    put:
+      tags: [Customer notices]
+      operationId: setCustomerNoticeSettings
+      summary: >-
+        Senders (active Administrators or Security Managers), the two-person rule and proposals from monitoring. `revision`
+        is required; 409 when the settings changed meanwhile. Administrator.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-092
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [revision]
+              properties:
+                senderIds: { type: array, items: { type: string, format: uuid } }
+                twoPersonApproval: { type: boolean }
+                autoPropose: { type: boolean }
+                proposeFrom: { $ref: '#/components/schemas/AlertPriority' }
+                revision: { type: integer }
+      responses:
+        '200':
+          description: Settings
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CustomerNoticeSettings' }
+        '400': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
         default: { $ref: '#/components/responses/Problem' }
 
@@ -6112,6 +6687,11 @@ components:
       description: Per-source credential scoped to one tenant and its allowed nodes and kinds (FR-040, PSCP-020). Not usable for the UI.
 
   parameters:
+    NoticeId:
+      name: noticeId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
     ContactChannel:
       name: channel
       in: path
@@ -7638,6 +8218,223 @@ components:
     AlertChannel:
       enum: [in_app, webhook, email, sms]
 
+    NoteInput:
+      type: object
+      additionalProperties: false
+      required: [note]
+      properties:
+        note: { type: string, minLength: 1, maxLength: 500 }
+    NoticeRevisionInput:
+      type: object
+      additionalProperties: false
+      required: [revision]
+      properties:
+        revision: { type: integer, description: The revision the person saw. }
+    CustomerSecurityContactInput:
+      type: object
+      additionalProperties: false
+      properties:
+        name: { type: string, maxLength: 200 }
+        email: { type: string, maxLength: 254, description: One plain address; no display name or list. }
+        role: { type: string, enum: [security, technical, management, other], default: security }
+        language: { type: string, enum: [en, pl], default: en }
+        externalId: { type: string, maxLength: 200, description: The contact's id in the CRM; only when adding. }
+        verified: { type: boolean, description: A person confirmed the contact; needs verificationNote. }
+        verificationNote: { type: string, maxLength: 500 }
+        revision: { type: integer, description: On update, the contact revision the person saw. }
+    CustomerSecurityContact:
+      type: object
+      required: [id, customerId, name, role, language, hint, status, current, revision, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        customerId: { type: string, format: uuid }
+        externalId: { type: [string, 'null'] }
+        name: { type: string }
+        role: { type: string, enum: [security, technical, management, other] }
+        language: { type: string, enum: [en, pl] }
+        hint: { type: string, example: 's…@customer.example' }
+        email: { type: [string, 'null'], description: Only for Administrator, Security Manager and Operator. }
+        status: { type: string, enum: [active, do_not_contact] }
+        statusNote: { type: [string, 'null'] }
+        current: { type: boolean, description: Active and confirmed within the validity period; only current contacts are written to. }
+        verifiedAt: { type: [string, 'null'], format: date-time }
+        verifiedBy: { type: [string, 'null'], format: uuid }
+        verifiedByName: { type: [string, 'null'] }
+        verificationNote: { type: [string, 'null'] }
+        revision: { type: integer }
+        updatedAt: { type: string, format: date-time }
+    CustomerNoticeState:
+      type: string
+      enum: [draft, in_review, approved, queued, sending, sent, partial_failed, failed, rejected, cancelled, stale]
+    CustomerNotice:
+      type: object
+      required: [id, productId, productName, vulnerabilityId, state, revision, origin, createdAt, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        productId: { type: string, format: uuid }
+        productName: { type: string }
+        vulnerabilityId: { type: string }
+        advisoryId: { type: [string, 'null'], format: uuid }
+        campaignId: { type: [string, 'null'], format: uuid }
+        state: { $ref: '#/components/schemas/CustomerNoticeState' }
+        revision: { type: integer }
+        origin: { type: string, enum: [proposed, manual] }
+        priority: { oneOf: [{ $ref: '#/components/schemas/AlertPriority' }, { type: 'null' }] }
+        approvedRevision: { type: [integer, 'null'] }
+        approvedSha256: { type: [string, 'null'] }
+        approvedBy: { type: [string, 'null'], format: uuid }
+        approvedAt: { type: [string, 'null'], format: date-time }
+        sentRevision: { type: [integer, 'null'] }
+        sendRequestedAt: { type: [string, 'null'], format: date-time }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    CustomerNoticeSummary:
+      type: object
+      required: [notice, kind, customers, contacts, missingContacts]
+      properties:
+        notice: { $ref: '#/components/schemas/CustomerNotice' }
+        kind: { type: string, enum: [notice, follow_up] }
+        customers: { type: integer, description: Included customers. }
+        contacts: { type: integer, description: Contacts the revision would be sent to. }
+        missingContacts: { type: integer, description: Included customers without a current contact. }
+    NoticeText:
+      type: object
+      additionalProperties: false
+      required: [subject, body]
+      properties:
+        subject: { type: string, maxLength: 200, description: One line. }
+        body: { type: string, maxLength: 20000, description: 'Plain text. Placeholders: {{customer}} and {{installations}} (only that customer''s).' }
+    NoticeContent:
+      type: object
+      additionalProperties: false
+      required: [en, pl]
+      properties:
+        en: { $ref: '#/components/schemas/NoticeText' }
+        pl: { $ref: '#/components/schemas/NoticeText' }
+    NoticeOverride:
+      type: object
+      additionalProperties: false
+      required: [customerId, reason]
+      properties:
+        customerId: { type: string, format: uuid }
+        reason: { type: string, maxLength: 500 }
+    NoticeOverrides:
+      type: object
+      additionalProperties: false
+      required: [exclude, include]
+      properties:
+        exclude: { type: array, items: { $ref: '#/components/schemas/NoticeOverride' } }
+        include: { type: array, items: { $ref: '#/components/schemas/NoticeOverride' }, description: Customers the evidence would leave out. }
+    NoticeRecipientInstallation:
+      type: object
+      required: [installationId, externalId, environment, state, reason, versions, inclusion]
+      properties:
+        installationId: { type: string, format: uuid }
+        externalId: { type: string }
+        environment: { type: string }
+        state: { type: string, description: State from the evidence engine (docs/29). }
+        reason: { type: string }
+        versions: { type: array, items: { type: string } }
+        inclusion: { type: string, enum: [affected, potentially_affected, to_verify, evidence_fixed, evidence_not_affected, out_of_scope] }
+    NoticeRecipientCustomer:
+      type: object
+      required: [customerId, externalId, name, included, reason, installations, contacts]
+      properties:
+        customerId: { type: string, format: uuid }
+        externalId: { type: string }
+        name: { type: string }
+        included: { type: boolean }
+        reason: { type: string, enum: [affected, potentially_affected, to_verify, added_by_person, resolved_by_evidence, excluded_by_person] }
+        note: { type: [string, 'null'], description: The person's reason for a decision. }
+        installations: { type: array, items: { $ref: '#/components/schemas/NoticeRecipientInstallation' } }
+        contacts:
+          type: array
+          items:
+            type: object
+            required: [contactId, name, role, language, hint]
+            properties:
+              contactId: { type: string, format: uuid }
+              name: { type: string }
+              role: { type: string }
+              language: { type: string, enum: [en, pl] }
+              hint: { type: string }
+        contactProblem: { type: [string, 'null'], enum: [no_contact, unverified, stale, do_not_contact, null] }
+    NoticeRecipients:
+      type: object
+      required: [customers, truncated]
+      properties:
+        customers: { type: array, items: { $ref: '#/components/schemas/NoticeRecipientCustomer' } }
+        truncated: { type: boolean, description: More installations than a notice can cover; it cannot be approved. }
+    NoticeRevision:
+      type: object
+      required: [number, kind, sha256, templateText, createdAt]
+      properties:
+        number: { type: integer }
+        kind: { type: string, enum: [notice, follow_up] }
+        sha256: { type: string, description: Hash of text, decisions and recipients; an approval names it. }
+        templateText: { type: boolean }
+        author: { type: [string, 'null'], format: uuid, description: Null for a revision by monitoring. }
+        authorName: { type: [string, 'null'] }
+        createdAt: { type: string, format: date-time }
+        note: { type: [string, 'null'] }
+    CustomerNoticeDetail:
+      type: object
+      required: [notice, current, content, overrides, recipients, scopeChanged, emailAvailable, maySend, revisions, events, deliveries]
+      properties:
+        notice: { $ref: '#/components/schemas/CustomerNotice' }
+        current: { $ref: '#/components/schemas/NoticeRevision' }
+        content: { $ref: '#/components/schemas/NoticeContent' }
+        overrides: { $ref: '#/components/schemas/NoticeOverrides' }
+        recipients: { $ref: '#/components/schemas/NoticeRecipients' }
+        scopeChanged: { type: boolean, description: The recipients worked out now differ from the current revision's. }
+        approvedByName: { type: [string, 'null'] }
+        emailAvailable: { type: boolean }
+        maySend: { type: boolean, description: The caller is on the organisation's list of senders. }
+        revisions: { type: array, items: { $ref: '#/components/schemas/NoticeRevision' } }
+        events:
+          type: array
+          items:
+            type: object
+            required: [at, kind, revision]
+            properties:
+              at: { type: string, format: date-time }
+              kind: { type: string, example: send_requested }
+              revision: { type: integer }
+              actor: { type: [string, 'null'], format: uuid }
+              actorName: { type: [string, 'null'] }
+              note: { type: [string, 'null'] }
+              sha256: { type: [string, 'null'] }
+        deliveries:
+          type: array
+          items:
+            type: object
+            required: [id, revision, customerId, customerName, contactId, contactName, contactHint, language, status, attempts, round, createdAt]
+            properties:
+              id: { type: string, format: uuid }
+              revision: { type: integer }
+              customerId: { type: string, format: uuid }
+              customerName: { type: string }
+              contactId: { type: string, format: uuid }
+              contactName: { type: string }
+              contactHint: { type: string }
+              language: { type: string, enum: [en, pl] }
+              status: { type: string, enum: [queued, retrying, sent, failed, unknown, cancelled], description: sent = the relay accepted it, not read. }
+              attempts: { type: integer }
+              round: { type: integer }
+              createdAt: { type: string, format: date-time }
+              sentAt: { type: [string, 'null'], format: date-time }
+              lastError: { type: [string, 'null'], description: The SMTP code only. }
+    CustomerNoticeSettings:
+      type: object
+      required: [senderIds, twoPersonApproval, autoPropose, proposeFrom, revision, emailAvailable]
+      properties:
+        senderIds: { type: array, items: { type: string, format: uuid } }
+        twoPersonApproval: { type: boolean }
+        autoPropose: { type: boolean }
+        proposeFrom: { $ref: '#/components/schemas/AlertPriority' }
+        revision: { type: integer }
+        emailAvailable: { type: boolean }
+        sender: { type: [string, 'null'], description: The From address of notices, when email is set up. }
     SecurityAlert:
       type: object
       required: [id, vulnerabilityId, priority, priorityReasons, state, revision, releases, matched, candidates, kev, raisedAt, revisedAt, productId, productName, advisory]

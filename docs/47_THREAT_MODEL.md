@@ -142,6 +142,23 @@ Generowana z `EndpointDataSource` działającej aplikacji. „all roles” = ka�
 | POST | `/api/v1/cra-cases` | administrator, security-manager | — |
 | GET | `/api/v1/cra-cases/{caseId:guid}` | all roles | odczyt |
 | POST | `/api/v1/cra-cases/{caseId:guid}/steps` | administrator, security-manager | — |
+| DELETE | `/api/v1/customer-contacts/{contactId:guid}` | administrator, security-manager, operator | — |
+| PUT | `/api/v1/customer-contacts/{contactId:guid}` | administrator, security-manager, operator | — |
+| POST | `/api/v1/customer-contacts/{contactId:guid}/status` | administrator, security-manager, operator | — |
+| POST | `/api/v1/customer-contacts/{contactId:guid}/verify` | administrator, security-manager, operator | — |
+| GET | `/api/v1/customer-notice-settings` | administrator, security-manager, operator | odczyt |
+| PUT | `/api/v1/customer-notice-settings` | administrator | — |
+| GET | `/api/v1/customer-notices` | all roles | odczyt |
+| POST | `/api/v1/customer-notices` | administrator, security-manager, operator | — |
+| GET | `/api/v1/customer-notices/{noticeId:guid}` | all roles | odczyt |
+| PUT | `/api/v1/customer-notices/{noticeId:guid}` | administrator, security-manager, operator | — |
+| POST | `/api/v1/customer-notices/{noticeId:guid}/approve` | administrator, security-manager | — |
+| POST | `/api/v1/customer-notices/{noticeId:guid}/cancel` | administrator, security-manager | — |
+| POST | `/api/v1/customer-notices/{noticeId:guid}/deliveries/{deliveryId:guid}/retry` | administrator, security-manager | — |
+| GET | `/api/v1/customer-notices/{noticeId:guid}/preview` | all roles | odczyt |
+| POST | `/api/v1/customer-notices/{noticeId:guid}/reject` | administrator, security-manager | — |
+| POST | `/api/v1/customer-notices/{noticeId:guid}/send` | administrator, security-manager | — |
+| POST | `/api/v1/customer-notices/{noticeId:guid}/submit` | administrator, security-manager, operator | — |
 | GET | `/api/v1/customers` | all roles | odczyt |
 | POST | `/api/v1/customers` | administrator, security-manager, operator | — |
 | GET | `/api/v1/customers/{customerId:guid}` | all roles | odczyt |
@@ -151,6 +168,8 @@ Generowana z `EndpointDataSource` działającej aplikacji. „all roles” = ka�
 | POST | `/api/v1/customers/{customerId:guid}/evidence-packs` | administrator, security-manager, operator | — |
 | GET | `/api/v1/customers/{customerId:guid}/history` | all roles | odczyt |
 | POST | `/api/v1/customers/{customerId:guid}/reactivate` | administrator, security-manager, operator | — |
+| GET | `/api/v1/customers/{customerId:guid}/security-contacts` | all roles | odczyt |
+| POST | `/api/v1/customers/{customerId:guid}/security-contacts` | administrator, security-manager, operator | — |
 | POST | `/api/v1/dependency-track-mappings/{mappingId:guid}/approve` | administrator, security-manager | — |
 | POST | `/api/v1/dependency-track-mappings/{mappingId:guid}/retire` | administrator, security-manager | — |
 | POST | `/api/v1/dependency-track-mappings/{mappingId:guid}/sync` | administrator, security-manager, operator | — |
@@ -337,12 +356,22 @@ Generowany z `pg_trigger` po migracjach. `reject_*` odrzuca operację w całośc
 | `campaign_status_events` | `reject_registry_change` | statement | TRUNCATE |
 | `catalog_action_revisions` | `reject_registry_change` | row | UPDATE, DELETE |
 | `catalog_action_revisions` | `reject_registry_change` | statement | TRUNCATE |
+| `communication_deliveries` | `reject_registry_change` | row | DELETE |
+| `communication_deliveries` | `reject_registry_change` | statement | TRUNCATE |
+| `communication_events` | `reject_registry_change` | row | UPDATE, DELETE |
+| `communication_events` | `reject_registry_change` | statement | TRUNCATE |
+| `communication_revisions` | `reject_registry_change` | row | UPDATE, DELETE |
+| `communication_revisions` | `reject_registry_change` | statement | TRUNCATE |
 | `cra_cases` | `reject_registry_change` | row | UPDATE, DELETE |
 | `cra_cases` | `reject_registry_change` | statement | TRUNCATE |
 | `cra_steps` | `reject_registry_change` | row | UPDATE, DELETE |
 | `cra_steps` | `reject_registry_change` | statement | TRUNCATE |
+| `customer_communications` | `reject_registry_change` | row | DELETE |
+| `customer_communications` | `reject_registry_change` | statement | TRUNCATE |
 | `customer_evidence_packs` | `reject_registry_change` | row | UPDATE, DELETE |
 | `customer_evidence_packs` | `reject_registry_change` | statement | TRUNCATE |
+| `customer_security_contacts` | `reject_registry_change` | row | DELETE |
+| `customer_security_contacts` | `reject_registry_change` | statement | TRUNCATE |
 | `customers` | `guard_identity_columns` | row | UPDATE, DELETE |
 | `customers` | `reject_registry_change` | statement | TRUNCATE |
 | `dependency_track_syncs` | `reject_registry_change` | row | UPDATE, DELETE |
@@ -418,5 +447,5 @@ Generowany z `pg_trigger` po migracjach. `reject_*` odrzuca operację w całośc
 | `vulnerabilities` | `reject_registry_change` | row | UPDATE, DELETE |
 | `vulnerabilities` | `reject_registry_change` | statement | TRUNCATE |
 
-52 tabel, 100 wyzwalaczy.
+57 tabel, 110 wyzwalaczy.
 <!-- append-only:end -->
