@@ -4,7 +4,7 @@
 // gate, circuit); this page shows its answer and the reason for anything unavailable, and runs the connection test.
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import * as aiApi from '../api/ai';
-import { finished, type AiMode, type AiStatus, type AiTask, type AiTaskDetail } from '../api/ai';
+import { aiSupportLevels, finished, type AiMode, type AiProvider, type AiStatus, type AiTask, type AiTaskDetail } from '../api/ai';
 import { ApiError } from '../api/client';
 import type { Membership } from '../api/identity';
 import { MetricStrip } from '../components/Metric';
@@ -72,6 +72,7 @@ export function AiSettings({ tenant, client = aiApi, pollMs = 1500 }: { tenant: 
       {load.kind === 'ready' && (
         <>
           <StatusPanel status={load.value} />
+          <AdaptersPanel status={load.value} />
           <SettingsForm
             key={load.value.revision}
             tenant={tenant}
@@ -132,6 +133,75 @@ function StatusPanel({ status }: { status: AiStatus }) {
       />
       {status.inputTokens7Days !== null && status.outputTokens7Days !== null && (status.inputTokens7Days > 0 || status.outputTokens7Days > 0) && (
         <p className="hint">{t('ai.tokens').replace('{in}', String(status.inputTokens7Days)).replace('{out}', String(status.outputTokens7Days))}</p>
+      )}
+    </section>
+  );
+}
+
+const aiTypes = ['synthetic', 'ollama', 'openai_compatible', 'openai', 'azure_openai', 'anthropic', 'gemini'];
+
+const typeText = (t: (k: MessageKey) => string, type: string) => (aiTypes.includes(type) ? t(`ai.type.${type}` as MessageKey) : type);
+
+const supportTag = (p: AiProvider) =>
+  p.synthetic ? 'tag tag--info' : p.support === 'validated' ? 'tag tag--verified' : p.support === 'validated_with_ollama' ? 'tag tag--info' : 'tag tag--review';
+
+// The synthetic adapter is "validated" as code, but it is not a model: it says so instead.
+const supportText = (t: (k: MessageKey) => string, p: AiProvider) =>
+  p.synthetic ? t('ai.support.synthetic') : (aiSupportLevels as readonly string[]).includes(p.support) ? t(`ai.support.${p.support}` as MessageKey) : p.support;
+
+/** What the operator configured: each adapter's service, model, where it runs and how far it was tested (docs/72 §5). */
+function AdaptersPanel({ status }: { status: AiStatus }) {
+  const { t } = useI18n();
+  return (
+    <section className="panel" aria-labelledby="ai-adapters">
+      <h2 id="ai-adapters">{t('ai.adapters')}</h2>
+      <p className="hint">{t('ai.adapters.lead')}</p>
+      {status.providers.length === 0 ? (
+        <p className="hint">{t('ai.adapters.none')}</p>
+      ) : (
+        <div className="table-wrap">
+          <table className="table table--stack">
+            <caption className="visually-hidden">{t('ai.adapters')}</caption>
+            <thead>
+              <tr>
+                <th scope="col">{t('ai.adapters.name')}</th>
+                <th scope="col">{t('ai.adapters.type')}</th>
+                <th scope="col">{t('ai.adapters.model')}</th>
+                <th scope="col">{t('ai.adapters.where')}</th>
+                <th scope="col">{t('ai.adapters.support')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {status.providers.map((p) => (
+                <tr key={p.kind}>
+                  <td data-label={t('ai.adapters.name')} className="mono">
+                    {p.kind}
+                  </td>
+                  <td data-label={t('ai.adapters.type')}>{typeText(t, p.type)}</td>
+                  <td data-label={t('ai.adapters.model')} className="mono">
+                    {p.model ?? '—'}
+                  </td>
+                  <td data-label={t('ai.adapters.where')}>{t(p.location === 'local' ? 'ai.where.local' : 'ai.where.external')}</td>
+                  <td data-label={t('ai.adapters.support')}>
+                    <span className={supportTag(p)}>{supportText(t, p)}</span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {status.providerProblems.length > 0 && (
+        <div className="notice" role="status">
+          <p>{t('ai.adapters.problems')}</p>
+          <ul>
+            {status.providerProblems.map((p) => (
+              <li key={`${p.name}:${p.problem}`}>
+                <span className="mono">{p.name}</span>: <span className="mono">{p.problem}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </section>
   );
@@ -211,7 +281,7 @@ function SettingsForm({
               <select value={provider} onChange={(e) => setProvider(e.target.value)}>
                 {local.map((p) => (
                   <option key={p.kind} value={p.kind}>
-                    {p.kind} · {t(p.synthetic ? 'ai.provider.synthetic' : 'ai.provider.local')}
+                    {p.kind} · {p.synthetic ? t('ai.provider.synthetic') : `${p.model ?? typeText(t, p.type)} · ${supportText(t, p)}`}
                   </option>
                 ))}
               </select>
@@ -352,6 +422,11 @@ const reasonText = (t: (k: MessageKey) => string, reason: string | null) => {
     'rate_limited',
     'provider_error',
     'provider_refused',
+    'auth_failed',
+    'model_missing',
+    'redirect_refused',
+    'egress_refused',
+    'bad_response',
     'policy_changed',
     'access_revoked',
     'cancelled_by_person',

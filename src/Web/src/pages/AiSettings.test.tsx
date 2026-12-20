@@ -18,7 +18,8 @@ const status = (over: Partial<AiStatus> = {}): AiStatus => ({
   enabledFeatures: [],
   revision: 0,
   updatedAt: null,
-  providers: [{ kind: 'fake', location: 'local', synthetic: true }],
+  providers: [{ kind: 'fake', type: 'synthetic', model: 'synthetic-rules-v1', support: 'validated', location: 'local', synthetic: true }],
+  providerProblems: [],
   features: [
     { key: 'connection_test', version: 1, roles: ['administrator'], dataClass: 'synthetic', enabled: false, unavailableReason: 'feature_disabled' },
     {
@@ -139,7 +140,7 @@ describe('AiSettings', () => {
     const gated = status({
       ...enabled,
       enabledFeatures: ['connection_test', 'alert_explain'],
-      providers: [{ kind: 'ollama', location: 'local', synthetic: false }],
+      providers: [{ kind: 'ollama', type: 'ollama', model: 'qwen2.5:1.5b', support: 'validated', location: 'local', synthetic: false }],
       provider: 'ollama',
       features: [
         { key: 'connection_test', version: 1, roles: ['administrator'], dataClass: 'synthetic', enabled: true, unavailableReason: null },
@@ -148,7 +149,7 @@ describe('AiSettings', () => {
     });
     renderPage(client({ getAiStatus: vi.fn().mockResolvedValue(gated) }));
     expect(await screen.findByText(/runs only on the synthetic adapter/)).toBeTruthy();
-    expect(screen.getByText(/local model/)).toBeTruthy();
+    expect(screen.getByRole('option', { name: 'ollama · qwen2.5:1.5b · With a real model' })).toBeTruthy();
   });
 
   it('runs the connection test until the task ends and shows the outcome', async () => {
@@ -182,14 +183,56 @@ describe('AiSettings', () => {
   it('lists the person’s recent tasks with their state in words', async () => {
     const c = client({ listAiTasks: vi.fn().mockResolvedValue([task({ state: 'cancelled', reason: 'policy_changed' })]) });
     renderPage(c);
-    const table = await screen.findByRole('table');
+    const table = await screen.findByRole('table', { name: 'Your recent AI tasks' });
     expect(within(table).getByText('Stopped')).toBeTruthy();
     expect(within(table).getByText(/settings changed/)).toBeTruthy();
+  });
+
+  it('lists the operator’s adapters with how far each was tested, and profiles with a mistake without offering them', async () => {
+    const configured = status({
+      providers: [
+        { kind: 'fake', type: 'synthetic', model: 'synthetic-rules-v1', support: 'validated', location: 'local', synthetic: true },
+        { kind: 'lab-ollama', type: 'ollama', model: 'qwen2.5:1.5b', support: 'validated', location: 'local', synthetic: false },
+        { kind: 'lan-vllm', type: 'openai_compatible', model: 'lan-model', support: 'validated_with_ollama', location: 'local', synthetic: false },
+        { kind: 'cloud', type: 'anthropic', model: 'cloud-model', support: 'contract', location: 'external', synthetic: false },
+      ],
+      providerProblems: [{ name: 'broken', problem: 'baseUrl: external adapters need https' }],
+    });
+    renderPage(client({ getAiStatus: vi.fn().mockResolvedValue(configured) }));
+    const table = await screen.findByRole('table', { name: 'Adapters on this installation' });
+    const row = (name: string) => within(table).getByText(name).closest('tr') as HTMLElement;
+    expect(within(row('lab-ollama')).getByText('With a real model').className).toContain('tag--verified');
+    expect(within(row('fake')).getByText('Fixed rules, not a model')).toBeTruthy();
+    expect(within(row('lan-vllm')).getByText('Protocol tested with Ollama only')).toBeTruthy();
+    expect(within(row('lan-vllm')).getByText('OpenAI-compatible server')).toBeTruthy();
+    expect(within(row('cloud')).getByText('Against recorded answers only, not live').className).toContain('tag--review');
+    expect(within(row('cloud')).getByText('At an external service')).toBeTruthy();
+    expect(screen.getByText(/mistake in the operator’s configuration|mistake in the operator's configuration/)).toBeTruthy();
+    expect(screen.getByText('baseUrl: external adapters need https')).toBeTruthy();
+    fireEvent.click(screen.getByLabelText('Local only'));
+    const offered = within(screen.getByRole('combobox'))
+      .getAllByRole('option')
+      .map((o) => o.textContent);
+    expect(offered).toHaveLength(3);
+    expect(offered.join(' ')).not.toMatch(/broken|cloud/);
+  });
+
+  it('names the new adapter failures in words', async () => {
+    const c = client({
+      getAiStatus: vi.fn().mockResolvedValue(enabled),
+      listAiTasks: vi.fn().mockResolvedValue([task({ state: 'failed', reason: 'egress_refused' }), task({ id: 'k2', state: 'failed', reason: 'auth_failed' })]),
+    });
+    renderPage(c);
+    const table = await screen.findByRole('table', { name: 'Your recent AI tasks' });
+    expect(within(table).getByText(/outside the networks the operator allowed/)).toBeTruthy();
+    expect(within(table).getByText(/refused its credentials/)).toBeTruthy();
   });
 
   it('is translated into Polish', async () => {
     renderPage(client(), 'pl');
     expect((await screen.findAllByText('Wyłączone dla tej organizacji')).length).toBe(2);
     expect(screen.getByRole('button', { name: 'Przetestuj połączenie' })).toBeTruthy();
+    expect(screen.getByRole('table', { name: 'Adaptery w tej instalacji' })).toBeTruthy();
+    expect(screen.getByText('Stałe reguły, to nie model')).toBeTruthy();
   });
 });

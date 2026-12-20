@@ -50,6 +50,9 @@ public sealed class ScriptedAiProvider(string kind, AiProviderLocation location,
     private readonly FakeAiProvider _fallback = new();
 
     public string Kind => kind;
+    public string Type => "scripted";
+    public string? Model => "scripted-model";
+    public string Support => "test";
     public AiProviderLocation Location => location;
     public bool Synthetic => synthetic;
 

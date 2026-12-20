@@ -22,7 +22,8 @@ namespace Aftory.Infrastructure.Ai;
 /// the feature's validation and the task is still the runner's (a cancel or a policy change in between discards it).
 /// Prompts and answers are never logged.
 /// </summary>
-public sealed partial class AiTaskRunner(IServiceScopeFactory scopes, AiOptions options, IClock clock, ILogger<AiTaskRunner> logger)
+public sealed partial class AiTaskRunner(IServiceScopeFactory scopes, AiOptions options, IEnumerable<IAiProvider> providers, IClock clock,
+    ILogger<AiTaskRunner> logger)
 {
     public string WorkerId { get; init; } = NewWorkerId();
 
@@ -32,7 +33,9 @@ public sealed partial class AiTaskRunner(IServiceScopeFactory scopes, AiOptions 
         return id.Length <= 100 ? id : id[^100..];
     }
 
-    private TimeSpan Lease => TimeSpan.FromSeconds(options.TimeoutSeconds + 60);
+    // Long enough for the slowest adapter's own time limit, so a running call is never taken over by another worker.
+    private TimeSpan Lease { get; } = providers.Select(p => p.Timeout ?? TimeSpan.Zero).Append(TimeSpan.FromSeconds(options.TimeoutSeconds)).Max()
+        + TimeSpan.FromSeconds(60);
 
     /// <summary>Runs due tasks one after another, at most <paramref name="max"/>. Returns how many it took.</summary>
     public async Task<int> RunDueAsync(int max, CancellationToken ct)
@@ -161,7 +164,7 @@ public sealed partial class AiTaskRunner(IServiceScopeFactory scopes, AiOptions 
         AiResponse response;
         using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct))
         {
-            timeout.CancelAfter(TimeSpan.FromSeconds(Math.Max(1, options.TimeoutSeconds)));
+            timeout.CancelAfter(provider.Timeout ?? TimeSpan.FromSeconds(Math.Max(1, options.TimeoutSeconds)));
             try
             {
                 response = await provider.CompleteAsync(request, timeout.Token);
@@ -174,7 +177,7 @@ public sealed partial class AiTaskRunner(IServiceScopeFactory scopes, AiOptions 
             {
                 return ex.Failure switch
                 {
-                    AiFailure.Permanent => new Outcome(AiTaskState.Failed, "provider_refused"),
+                    AiFailure.Permanent => new Outcome(AiTaskState.Failed, ex.Reason ?? "provider_refused"),
                     AiFailure.RateLimited => Retry(task, "rate_limited", ex.RetryAfter),
                     AiFailure.Timeout => Retry(task, "timeout", null),
                     _ => Retry(task, "provider_error", null),

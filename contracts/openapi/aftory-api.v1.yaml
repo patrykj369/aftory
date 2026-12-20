@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Aftory API
-  version: 1.0.0-draft.46
+  version: 1.0.0-draft.47
   summary: Versioned HTTP contract of the Aftory platform (PSCP-004).
   description: |
     Contract-first description of the MVP API (docs/06 §3). `x-aftory-status` says whether an
@@ -8594,7 +8594,7 @@ components:
               lastError: { type: [string, 'null'], description: The SMTP code only. }
     AiStatus:
       type: object
-      required: [instanceEnabled, mode, enabledFeatures, revision, providers, features, queued, running, last7Days]
+      required: [instanceEnabled, mode, enabledFeatures, revision, providers, providerProblems, features, queued, running, last7Days]
       properties:
         instanceEnabled: { type: boolean, description: The operator's switch (AFTORY_AI_ENABLED). }
         mode: { enum: [disabled, local_only, external_allowed] }
@@ -8606,11 +8606,28 @@ components:
           type: array
           items:
             type: object
-            required: [kind, location, synthetic]
+            required: [kind, type, support, location, synthetic]
             properties:
-              kind: { type: string }
+              kind: { type: string, description: The operator's profile name (docs/72 §2); the organisation picks it. }
+              type: { enum: [synthetic, ollama, openai_compatible, openai, azure_openai, anthropic, gemini] }
+              model: { type: [string, 'null'] }
+              support:
+                enum: [validated, validated_with_ollama, contract]
+                description: >-
+                  validated: run against a real model in the lab (docs/72 §6); validated_with_ollama: the protocol was run
+                  against Ollama's OpenAI-compatible endpoint only; contract: tested against recorded answers only, never
+                  against the live service.
               location: { enum: [local, external] }
               synthetic: { type: boolean, description: Answers by fixed rules without a model. }
+        providerProblems:
+          type: array
+          description: Operator profiles with a mistake; never offered and never called. No address or key is shown.
+          items:
+            type: object
+            required: [name, problem]
+            properties:
+              name: { type: string }
+              problem: { type: string }
         features:
           type: array
           items:
@@ -8643,8 +8660,8 @@ components:
         reason:
           type: [string, 'null']
           description: >-
-            Why it ended or waits: timeout, rate_limited, provider_error, provider_refused, invalid_output:<check>,
-            policy_changed, access_revoked, cancelled_by_person, feature_changed, ai_disabled, circuit_open.
+            Why it ended or waits: timeout, rate_limited, provider_error, provider_refused, auth_failed, model_missing,
+            redirect_refused, egress_refused, bad_response, invalid_output:<check>, policy_changed, access_revoked, cancelled_by_person, feature_changed, ai_disabled, circuit_open.
         provider: { type: string }
         model: { type: [string, 'null'] }
         language: { enum: [en, pl] }

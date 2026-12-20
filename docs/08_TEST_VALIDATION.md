@@ -107,3 +107,5 @@ Dodatkowo mierzyć czas integracji referencyjnej aplikacji (roboczy cel ≤ 1 dz
 | T-AI-10 | Rzeczywista inferencja lokalna CPU i kontrakty adapterów na atrapach, porównanie jakości, opóźnień i obciążenia, zużycie | Udokumentowany model/wersja/runtime/sprzęt/RAM/czas/concurrency, wyniki na syntetycznym korpusie i baseline szablonowym; brak deklaracji wsparcia nieprzetestowanego modelu/dostawcy. Cloud live wyłącznie za zgodą na istniejącym koncie. |
 
 Stan 2026-12-20 (PSCP-093): T-AI-01–04 w zakresie bramy wykonane na adapterze syntetycznym i adapterach skryptowanych (`AiGatewayTests`, `AiDisabledTests`, `AiOutputTests`), szczegóły w [docs/71](71_AI_GATEWAY.md) §8. Wyniki na atrapach nie dowodzą działania z prawdziwym modelem; T-AI-05–10 należą do PSCP-094–098.
+
+Stan 2026-12-20 (PSCP-094): T-AI-02/03/05/06 dla adapterów HTTP i T-AI-10 dla małego modelu lokalnego na CPU (`UnitTests/AiAdapterTests`, `IntegrationTests/AiAdapterTests`, `IntegrationTests/LabOllamaTests` przez `lab/lab.sh ollama`), warunki i wyniki w [docs/72](72_AI_ADAPTERS.md) §6–7. OpenAI, Azure OpenAI, Anthropic i Gemini sprawdzone tylko na nagranych odpowiedziach, bez ruchu na żywo.

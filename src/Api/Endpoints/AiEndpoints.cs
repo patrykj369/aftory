@@ -22,13 +22,15 @@ internal static class AiEndpoints
     private static readonly Role[] Writers = [Role.Administrator, Role.SecurityManager, Role.Operator];
     private static readonly Role[] Administrators = [Role.Administrator];
 
-    public sealed record ProviderDto(string Kind, string Location, bool Synthetic);
+    public sealed record ProviderDto(string Kind, string Type, string? Model, string Support, string Location, bool Synthetic);
+
+    public sealed record ProviderProblemDto(string Name, string Problem);
 
     public sealed record FeatureDto(string Key, int Version, IReadOnlyList<string> Roles, string DataClass, bool Enabled, string? UnavailableReason);
 
     public sealed record StatusDto(bool InstanceEnabled, string Mode, string? Provider, IReadOnlyList<string> EnabledFeatures, int Revision,
         DateTimeOffset? UpdatedAt, IReadOnlyList<ProviderDto> Providers, IReadOnlyList<FeatureDto> Features, DateTimeOffset? CircuitOpenUntil, int Queued,
-        int Running, IReadOnlyDictionary<string, int> Last7Days, int? InputTokens7Days, int? OutputTokens7Days);
+        int Running, IReadOnlyDictionary<string, int> Last7Days, int? InputTokens7Days, int? OutputTokens7Days, IReadOnlyList<ProviderProblemDto> ProviderProblems);
 
     [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
     public sealed record SettingsBody(string? Mode, string? Provider, string[]? Features, int? Revision);
@@ -106,9 +108,10 @@ internal static class AiEndpoints
 
     private static StatusDto ToDto(AiStatus s) => new(s.InstanceEnabled, AiGatewayService.Wire(s.Settings.Mode), s.Settings.Provider, s.Settings.Features,
         s.Settings.Revision, s.Settings.Revision == 0 ? null : s.Settings.UpdatedAt,
-        [.. s.Providers.Select(p => new ProviderDto(p.Kind, Wire(p.Location), p.Synthetic))],
+        [.. s.Providers.Select(p => new ProviderDto(p.Kind, p.Type, p.Model, p.Support, Wire(p.Location), p.Synthetic))],
         [.. s.Features.Select(f => new FeatureDto(f.Key, f.Version, Roles.Names(f.Roles), SnakeEnumPublic.ToWire(f.DataClass), f.Enabled, f.UnavailableReason))],
-        s.CircuitOpenUntil, s.Queued, s.Running, s.Last7Days, s.InputTokens7Days, s.OutputTokens7Days);
+        s.CircuitOpenUntil, s.Queued, s.Running, s.Last7Days, s.InputTokens7Days, s.OutputTokens7Days,
+        [.. s.ProviderProblems.Select(p => new ProviderProblemDto(p.Name, p.Problem))]);
 
     private static TaskDto ToDto(AiTask t) => new(t.Id, t.Feature, t.FeatureVersion, AiRegistration.Refs(t), SnakeEnumPublic.ToWire(t.State), t.Reason,
         t.Provider, t.Model, t.Language, t.Attempts, t.CreatedAt, t.StartedAt, t.FinishedAt, t.DataAsOf, t.ExpiresAt, t.InputTokens, t.OutputTokens);
