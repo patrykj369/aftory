@@ -4,6 +4,7 @@ import { UpdateNotice } from './components/UpdateNotice';
 import { useI18n } from './i18n/I18nProvider';
 import { About } from './pages/About';
 import { AcceptInvitation } from './pages/AcceptInvitation';
+import { AiSettings } from './pages/AiSettings';
 import { CampaignDetail } from './pages/CampaignDetail';
 import { Campaigns } from './pages/Campaigns';
 import { Audit } from './pages/Audit';
@@ -99,6 +100,7 @@ export function App() {
     page = <Members key={tenant.tenantId} tenant={tenant} currentUserId={me.user.id} />;
   else if (path === '/administration/audit' && hasAnyRole(tenant, 'administrator', 'security-manager')) page = <Audit key={tenant.tenantId} tenant={tenant} />;
   else if (path === '/administration/notifications' && hasAnyRole(tenant, 'administrator')) page = <Notifications key={tenant.tenantId} tenant={tenant} />;
+  else if (path === '/administration/ai' && hasAnyRole(tenant, 'administrator')) page = <AiSettings key={tenant.tenantId} tenant={tenant} />;
   else if (path === '/cra') page = <Cra key={tenant.tenantId} tenant={tenant} />;
   else if (craCaseId) page = <CraCaseDetail key={`${tenant.tenantId}:${craCaseId}`} tenant={tenant} caseId={craCaseId} />;
   else if (path === '/exploit-data') page = <ExploitData key={tenant.tenantId} tenant={tenant} />;

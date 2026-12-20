@@ -126,6 +126,8 @@ public sealed class AftoryDbContext(DbContextOptions<AftoryDbContext> options, I
     public DbSet<Domain.Communications.CommunicationEvent> CommunicationEvents => Set<Domain.Communications.CommunicationEvent>();
     public DbSet<Domain.Communications.CommunicationDelivery> CommunicationDeliveries => Set<Domain.Communications.CommunicationDelivery>();
     public DbSet<Domain.Communications.CommunicationSettings> CommunicationSettings => Set<Domain.Communications.CommunicationSettings>();
+    public DbSet<Domain.Ai.AiSettings> AiSettings => Set<Domain.Ai.AiSettings>();
+    public DbSet<Domain.Ai.AiTask> AiTasks => Set<Domain.Ai.AiTask>();
 
     /// <summary>
     /// ASP.NET Core data-protection keys (they encrypt session cookies). Kept in the database so

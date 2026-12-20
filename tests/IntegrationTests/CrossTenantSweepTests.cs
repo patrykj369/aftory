@@ -268,6 +268,15 @@ public class CrossTenantSweepTests(PostgresApiFactory factory) : IClassFixture<P
 
         ids["integration-product:productExternalId"] = ProductB;
         ids["integration-release:releaseExternalId"] = "lab-app-b101";
+        // AI is off in this test host (docs/71): B's administrator's task is written as the worker would have kept it.
+        var aiTask = Guid.NewGuid();
+        await factory.ExecuteAsOwnerAsync($$"""
+            INSERT INTO aftory.ai_tasks (id, tenant_id, requested_by, feature, feature_version, refs, settings_revision, provider, language, state, attempts,
+                max_attempts, run_after, result, created_at, finished_at, expires_at)
+            VALUES ('{{aiTask}}', '{{tenant}}', '{{adminUser}}', 'connection_test', 1, '{}', 1, 'fake', 'en', 'completed', 1, 3, now(), '{"text":"{{Marker}}"}',
+                now(), now(), now() + interval '30 days')
+            """);
+        ids["tasks:taskId"] = aiTask.ToString();
         return (tenant, ids);
     }
 

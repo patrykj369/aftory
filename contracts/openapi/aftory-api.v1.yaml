@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Aftory API
-  version: 1.0.0-draft.45
+  version: 1.0.0-draft.46
   summary: Versioned HTTP contract of the Aftory platform (PSCP-004).
   description: |
     Contract-first description of the MVP API (docs/06 §3). `x-aftory-status` says whether an
@@ -60,6 +60,11 @@ tags:
       Security notices to customers (PSCP-092, docs/70): customers' security contacts, one notice per product and
       vulnerability with revisions, approval of one exact revision and a separate order to send it by email through the
       organisation's SMTP relay. Nothing is sent without that order.
+  - name: AI
+    description: >-
+      Optional AI gateway (PSCP-093, docs/71). Off unless the installation's operator switches it on and the organisation's
+      administrator chooses local only, an adapter and features. Typed, versioned tasks in their own queue; answers are
+      advisory, validated, cite their sources and never change state. Signed-in people only, never API tokens or Viewers.
   - name: Security alerts
     description: >-
       Alerts from advisory matches (PSCP-091, docs/69): fixed priorities, routing rules, in-app, webhook, email through the
@@ -3115,6 +3120,169 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/CustomerNoticeDetail' }
         '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /ai/status:
+    get:
+      tags: [AI]
+      operationId: getAiStatus
+      summary: >-
+        Whether AI is available here: the operator's switch, the organisation's mode, adapter and features, the adapters this
+        installation offers, why each feature is unavailable, the circuit, the queue and seven days of counts. Administrator,
+        Security Manager or Operator.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-093
+      security:
+        - session: []
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Status
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AiStatus' }
+        default: { $ref: '#/components/responses/Problem' }
+  /ai/settings:
+    put:
+      tags: [AI]
+      operationId: setAiSettings
+      summary: >-
+        Mode, adapter and features of the organisation. `disabled` is always allowed; `local_only` needs the operator's switch
+        (409 `ai_disabled`) and a local adapter (400 `provider_missing`, `provider_not_local`); `external_allowed` is refused
+        (400 `external_not_available`) until the privacy settings of PSCP-095. Switching off, or taking a feature or the adapter
+        away, cancels the organisation's unfinished tasks of it. 409 `changed` when the revision is stale. Administrator.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-093
+      security:
+        - session: []
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [revision]
+              properties:
+                mode: { enum: [disabled, local_only, external_allowed] }
+                provider: { type: [string, 'null'] }
+                features: { type: array, items: { enum: [connection_test, alert_explain] } }
+                revision: { type: integer }
+      responses:
+        '200':
+          description: Status after the change
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AiStatus' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+  /ai/tasks:
+    get:
+      tags: [AI]
+      operationId: listAiTasks
+      summary: The caller's own AI tasks, newest first (at most 50). Administrator, Security Manager or Operator.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-093
+      security:
+        - session: []
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Tasks
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/AiTask' } }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [AI]
+      operationId: requestAiTask
+      summary: >-
+        Queues one typed task. Each feature names its roles (403 `role`); references are checked against what the caller can
+        read (404). 409 with `code` when AI is not available (`ai_disabled`, `feature_disabled`, `provider_missing`,
+        `provider_not_local`, `privacy_gate`, `circuit_open`); 429 `queue_full`. Every refusal is audited.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-093
+      security:
+        - session: []
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [feature]
+              properties:
+                feature: { enum: [connection_test, alert_explain] }
+                refs:
+                  type: [object, 'null']
+                  description: 'connection_test takes none; alert_explain takes exactly {"alertId": "<uuid>"}.'
+                language: { enum: [en, pl] }
+      responses:
+        '202':
+          description: Queued
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AiTask' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+  /ai/tasks/{taskId}:
+    get:
+      tags: [AI]
+      operationId: getAiTask
+      summary: >-
+        One of the caller's tasks, read again under their current rights: a record they can no longer read is 404; an answer the
+        organisation's policy no longer allows is withheld (`withheld: policy_changed`); changed data marks it `stale`.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-093
+      security:
+        - session: []
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - { name: taskId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Task with its validated answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AiTaskDetail' }
+        '404': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+  /ai/tasks/{taskId}/cancel:
+    post:
+      tags: [AI]
+      operationId: cancelAiTask
+      summary: Stops one of the caller's unfinished tasks; an answer that arrives later is discarded. 409 `finished`.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-093
+      security:
+        - session: []
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - { name: taskId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Cancelled
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AiTask' }
         '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
         default: { $ref: '#/components/responses/Problem' }
@@ -8424,6 +8592,89 @@ components:
               createdAt: { type: string, format: date-time }
               sentAt: { type: [string, 'null'], format: date-time }
               lastError: { type: [string, 'null'], description: The SMTP code only. }
+    AiStatus:
+      type: object
+      required: [instanceEnabled, mode, enabledFeatures, revision, providers, features, queued, running, last7Days]
+      properties:
+        instanceEnabled: { type: boolean, description: The operator's switch (AFTORY_AI_ENABLED). }
+        mode: { enum: [disabled, local_only, external_allowed] }
+        provider: { type: [string, 'null'] }
+        enabledFeatures: { type: array, items: { type: string } }
+        revision: { type: integer, description: 0 while the organisation has never chosen anything (AI off). }
+        updatedAt: { type: [string, 'null'], format: date-time }
+        providers:
+          type: array
+          items:
+            type: object
+            required: [kind, location, synthetic]
+            properties:
+              kind: { type: string }
+              location: { enum: [local, external] }
+              synthetic: { type: boolean, description: Answers by fixed rules without a model. }
+        features:
+          type: array
+          items:
+            type: object
+            required: [key, version, roles, dataClass, enabled]
+            properties:
+              key: { type: string }
+              version: { type: integer }
+              roles: { type: array, items: { type: string } }
+              dataClass: { enum: [synthetic, organisation] }
+              enabled: { type: boolean }
+              unavailableReason:
+                type: [string, 'null']
+                enum: [ai_disabled, feature_disabled, provider_missing, provider_not_local, privacy_gate, null]
+        circuitOpenUntil: { type: [string, 'null'], format: date-time }
+        queued: { type: integer }
+        running: { type: integer }
+        last7Days: { type: object, additionalProperties: { type: integer }, description: Tasks of the last seven days by state. }
+        inputTokens7Days: { type: [integer, 'null'] }
+        outputTokens7Days: { type: [integer, 'null'] }
+    AiTask:
+      type: object
+      required: [id, feature, featureVersion, refs, state, provider, language, attempts, createdAt, expiresAt]
+      properties:
+        id: { type: string, format: uuid }
+        feature: { type: string }
+        featureVersion: { type: integer }
+        refs: { type: object }
+        state: { enum: [queued, running, completed, unavailable, failed, cancelled] }
+        reason:
+          type: [string, 'null']
+          description: >-
+            Why it ended or waits: timeout, rate_limited, provider_error, provider_refused, invalid_output:<check>,
+            policy_changed, access_revoked, cancelled_by_person, feature_changed, ai_disabled, circuit_open.
+        provider: { type: string }
+        model: { type: [string, 'null'] }
+        language: { enum: [en, pl] }
+        attempts: { type: integer }
+        createdAt: { type: string, format: date-time }
+        startedAt: { type: [string, 'null'], format: date-time }
+        finishedAt: { type: [string, 'null'], format: date-time }
+        dataAsOf: { type: [string, 'null'], format: date-time }
+        expiresAt: { type: string, format: date-time }
+        inputTokens: { type: [integer, 'null'] }
+        outputTokens: { type: [integer, 'null'] }
+    AiTaskDetail:
+      type: object
+      required: [task, stale, sources, truncated, generatedByAi]
+      properties:
+        task: { $ref: '#/components/schemas/AiTask' }
+        result: { type: [object, 'null'], description: The validated answer in the feature's shape; plain text only. }
+        stale: { type: boolean, description: The data the answer rests on changed since. }
+        withheld: { type: [string, 'null'], enum: [policy_changed, null] }
+        sources:
+          type: array
+          items:
+            type: object
+            required: [id, kind]
+            properties:
+              id: { type: string }
+              kind: { type: string }
+              url: { type: [string, 'null'] }
+        truncated: { type: array, items: { type: string } }
+        generatedByAi: { type: boolean, description: False for the synthetic adapter, which is not a model. }
     CustomerNoticeSettings:
       type: object
       required: [senderIds, twoPersonApproval, autoPropose, proposeFrom, revision, emailAvailable]

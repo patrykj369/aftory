@@ -97,6 +97,12 @@ Generowana z `EndpointDataSource` działającej aplikacji. „all roles” = ka�
 | GET | `/api/v1/advisory-matches/{matchId:guid}/revisions/{revision:int}` | all roles | odczyt |
 | GET | `/api/v1/advisory-monitoring` | all roles | odczyt |
 | POST | `/api/v1/advisory-monitoring/check` | administrator, security-manager | — |
+| PUT | `/api/v1/ai/settings` | administrator | — |
+| GET | `/api/v1/ai/status` | administrator, security-manager, operator | — |
+| GET | `/api/v1/ai/tasks` | administrator, security-manager, operator | — |
+| POST | `/api/v1/ai/tasks` | administrator, security-manager, operator | — |
+| GET | `/api/v1/ai/tasks/{taskId:guid}` | administrator, security-manager, operator | — |
+| POST | `/api/v1/ai/tasks/{taskId:guid}/cancel` | administrator, security-manager, operator | — |
 | GET | `/api/v1/alert-rules` | administrator, security-manager | odczyt |
 | POST | `/api/v1/alert-rules` | administrator | — |
 | DELETE | `/api/v1/alert-rules/{ruleId:guid}` | administrator | — |

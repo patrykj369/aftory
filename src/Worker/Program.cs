@@ -23,6 +23,7 @@ Aftory.Infrastructure.Persistence.ProductionGuards.CheckStartup(builder.Environm
 builder.Services.AddHostedService<HeartbeatService>();
 builder.Services.AddHostedService<PlatformWorker>();
 builder.Services.AddHostedService<AdvisoryWorker>();
+builder.Services.AddHostedService<AiWorker>();
 
 await builder.Build().RunAsync();
 return 0;

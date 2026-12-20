@@ -26,7 +26,15 @@ public static class AftoryMetrics
         "From the event to the end of its handling: how fresh evaluations are (NFR-06).");
     private static readonly Counter<long> IngestEvents = Meter.CreateCounter<long>("aftory.ingest.events", description: "Ingest requests by outcome.");
     private static readonly Histogram<double> PlanDuration = Meter.CreateHistogram<double>("aftory.plans.duration", "ms", "Solver time by mode.");
+    private static readonly Counter<long> AiTasks = Meter.CreateCounter<long>("aftory.ai.tasks", description: "AI tasks by feature and outcome (no content).");
+    private static readonly Histogram<double> AiDuration = Meter.CreateHistogram<double>("aftory.ai.duration", "ms", "Time one AI task attempt took.");
     private static readonly Counter<long> DependencyTrackSyncs = Meter.CreateCounter<long>("aftory.dependency_track.syncs", description: "Syncs by outcome.");
+
+    public static void Ai(string feature, string outcome, TimeSpan took)
+    {
+        AiTasks.Add(1, new("feature", feature), new("outcome", outcome));
+        AiDuration.Record(took.TotalMilliseconds, new KeyValuePair<string, object?>("feature", feature));
+    }
 
     public static void Job(string type, string outcome, TimeSpan took)
     {

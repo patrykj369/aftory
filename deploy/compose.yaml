@@ -95,6 +95,13 @@ services:
       Communications__From: ${AFTORY_COMMS_FROM:-}
       Communications__ReplyTo: ${AFTORY_COMMS_REPLY_TO:-}
       Communications__ContactValidityDays: ${AFTORY_COMMS_CONTACT_VALIDITY_DAYS:-365}
+      # AI gateway (PSCP-093, docs/71): off unless the operator switches it on; organisations then choose local only.
+      Ai__Enabled: ${AFTORY_AI_ENABLED:-false}
+      Ai__FakeProvider: ${AFTORY_AI_FAKE_PROVIDER:-false}
+      Ai__TimeoutSeconds: ${AFTORY_AI_TIMEOUT_SECONDS:-60}
+      Ai__MaxConcurrent: ${AFTORY_AI_MAX_CONCURRENT:-2}
+      Ai__MaxQueuedPerTenant: ${AFTORY_AI_MAX_QUEUED_PER_TENANT:-20}
+      Ai__RetentionDays: ${AFTORY_AI_RETENTION_DAYS:-30}
     depends_on:
       migrate: { condition: service_completed_successfully }
     healthcheck:
@@ -137,6 +144,13 @@ services:
       Communications__From: ${AFTORY_COMMS_FROM:-}
       Communications__ReplyTo: ${AFTORY_COMMS_REPLY_TO:-}
       Communications__ContactValidityDays: ${AFTORY_COMMS_CONTACT_VALIDITY_DAYS:-365}
+      # AI gateway (PSCP-093, docs/71): off unless the operator switches it on; organisations then choose local only.
+      Ai__Enabled: ${AFTORY_AI_ENABLED:-false}
+      Ai__FakeProvider: ${AFTORY_AI_FAKE_PROVIDER:-false}
+      Ai__TimeoutSeconds: ${AFTORY_AI_TIMEOUT_SECONDS:-60}
+      Ai__MaxConcurrent: ${AFTORY_AI_MAX_CONCURRENT:-2}
+      Ai__MaxQueuedPerTenant: ${AFTORY_AI_MAX_QUEUED_PER_TENANT:-20}
+      Ai__RetentionDays: ${AFTORY_AI_RETENTION_DAYS:-30}
     depends_on:
       migrate: { condition: service_completed_successfully }
     healthcheck:

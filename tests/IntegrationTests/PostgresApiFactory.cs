@@ -24,7 +24,7 @@ namespace Aftory.IntegrationTests;
 /// the OIDC callback would, so everything after login (cookie, CSRF, tenant resolution, roles) is
 /// the production code path. The endpoint exists only in this factory.
 /// </remarks>
-public sealed class PostgresApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
+public class PostgresApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
     public const string TestSignInPath = "/test/sign-in";
 
