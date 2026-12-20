@@ -47,7 +47,13 @@ public class AlertRulesTests
 
     private static SecurityAlert Alert(AlertPriority priority, bool kev, int releases, AlertState state = AlertState.New) => new()
     {
-        AdvisoryId = Guid.NewGuid(), ProductId = Guid.NewGuid(), VulnerabilityId = "CVE-2026-0001", Priority = priority, Kev = kev, Releases = releases, State = state,
+        AdvisoryId = Guid.NewGuid(),
+        ProductId = Guid.NewGuid(),
+        VulnerabilityId = "CVE-2026-0001",
+        Priority = priority,
+        Kev = kev,
+        Releases = releases,
+        State = state,
     };
 
     [Fact]

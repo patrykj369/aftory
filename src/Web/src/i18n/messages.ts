@@ -1970,7 +1970,7 @@ const en = {
   'rules.setUp.webhook': 'Add an endpoint with the Security alerts topic under Notifications.',
   'rules.setUp.email': 'The operator sets Alerts__Smtp__Host and Alerts__Smtp__From.',
   'rules.setUp.sms': 'The operator sets Alerts__Sms__Url to the organisation’s https SMS gateway.',
-  'rules.statsHint': 'Counts cover the last 30 days.',
+  'rules.statsHint': 'Counts cover the last 7 days.',
   'rules.list': 'Rules',
   'rules.policy':
     'Priority is fixed: immediate for CVSS 9.0 or more, critical severity or CISA KEV; high for CVSS 7.0 or more, high severity or EPSS in the top 5%; normal otherwise. One person gets one notification per channel even when several rules match.',
@@ -4123,7 +4123,7 @@ const pl: Record<MessageKey, string> = {
   'rules.setUp.webhook': 'Dodaj punkt końcowy z tematem „Alerty bezpieczeństwa” w Powiadomieniach.',
   'rules.setUp.email': 'Operator ustawia Alerts__Smtp__Host i Alerts__Smtp__From.',
   'rules.setUp.sms': 'Operator ustawia Alerts__Sms__Url na bramkę SMS organizacji (https).',
-  'rules.statsHint': 'Liczby obejmują ostatnie 30 dni.',
+  'rules.statsHint': 'Liczby obejmują ostatnie 7 dni.',
   'rules.list': 'Reguły',
   'rules.policy':
     'Priorytet jest stały: natychmiastowy przy CVSS 9.0 lub więcej, krytycznej wadze albo CISA KEV; wysoki przy CVSS 7.0 lub więcej, wysokiej wadze albo EPSS w górnych 5%; w pozostałych przypadkach zwykły. Jedna osoba dostaje jedno powiadomienie na kanał, nawet gdy pasuje kilka reguł.',

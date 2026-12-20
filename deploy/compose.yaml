@@ -82,6 +82,16 @@ services:
       Advisories__OsvEcosystems: ${AFTORY_ADVISORY_ECOSYSTEMS:-}
       Advisories__AllowedHosts: ${AFTORY_ADVISORY_HOSTS:-osv-vulnerabilities.storage.googleapis.com}
       Advisories__MirrorPath: ${AFTORY_ADVISORY_MIRROR_PATH:-}
+      # Security alerts (PSCP-091, docs/69): the organisation's own SMTP relay and SMS gateway (empty: channel off).
+      Alerts__Smtp__Host: ${AFTORY_ALERT_SMTP_HOST:-}
+      Alerts__Smtp__Port: ${AFTORY_ALERT_SMTP_PORT:-587}
+      Alerts__Smtp__StartTls: ${AFTORY_ALERT_SMTP_STARTTLS:-true}
+      Alerts__Smtp__UserName: ${AFTORY_ALERT_SMTP_USER:-}
+      Alerts__Smtp__Password: ${AFTORY_ALERT_SMTP_PASSWORD:-}
+      Alerts__Smtp__From: ${AFTORY_ALERT_SMTP_FROM:-}
+      Alerts__Sms__Url: ${AFTORY_ALERT_SMS_URL:-}
+      Alerts__Sms__Authorization: ${AFTORY_ALERT_SMS_AUTHORIZATION:-}
+      Alerts__Language: ${AFTORY_ALERT_LANGUAGE:-en}
     depends_on:
       migrate: { condition: service_completed_successfully }
     healthcheck:
@@ -111,6 +121,16 @@ services:
       Advisories__OsvEcosystems: ${AFTORY_ADVISORY_ECOSYSTEMS:-}
       Advisories__AllowedHosts: ${AFTORY_ADVISORY_HOSTS:-osv-vulnerabilities.storage.googleapis.com}
       Advisories__MirrorPath: ${AFTORY_ADVISORY_MIRROR_PATH:-}
+      # Security alerts (PSCP-091, docs/69): the organisation's own SMTP relay and SMS gateway (empty: channel off).
+      Alerts__Smtp__Host: ${AFTORY_ALERT_SMTP_HOST:-}
+      Alerts__Smtp__Port: ${AFTORY_ALERT_SMTP_PORT:-587}
+      Alerts__Smtp__StartTls: ${AFTORY_ALERT_SMTP_STARTTLS:-true}
+      Alerts__Smtp__UserName: ${AFTORY_ALERT_SMTP_USER:-}
+      Alerts__Smtp__Password: ${AFTORY_ALERT_SMTP_PASSWORD:-}
+      Alerts__Smtp__From: ${AFTORY_ALERT_SMTP_FROM:-}
+      Alerts__Sms__Url: ${AFTORY_ALERT_SMS_URL:-}
+      Alerts__Sms__Authorization: ${AFTORY_ALERT_SMS_AUTHORIZATION:-}
+      Alerts__Language: ${AFTORY_ALERT_LANGUAGE:-en}
     depends_on:
       migrate: { condition: service_completed_successfully }
     healthcheck:

@@ -73,7 +73,11 @@ public partial class AlertTests(PostgresApiFactory factory) : IClassFixture<Post
         ["metadata"] = new JsonObject { ["component"] = new JsonObject { ["type"] = "application", ["bom-ref"] = "app", ["name"] = "lab-app", ["version"] = "1.4.0" } },
         ["components"] = new JsonArray(new JsonObject
         {
-            ["type"] = "library", ["bom-ref"] = $"{package}@{version}", ["name"] = package, ["version"] = version, ["purl"] = $"pkg:nuget/{package}@{version}",
+            ["type"] = "library",
+            ["bom-ref"] = $"{package}@{version}",
+            ["name"] = package,
+            ["version"] = version,
+            ["purl"] = $"pkg:nuget/{package}@{version}",
         }),
     }.ToJsonString();
 
@@ -239,8 +243,14 @@ public partial class AlertTests(PostgresApiFactory factory) : IClassFixture<Post
         var from = Window(2, 2, out var to);
         await RuleAsync(a.Admin.Client, new
         {
-            name = "Night duty", minPriority = "immediate", roles = new[] { "security-manager" }, userIds = new[] { a.Admin.Id },
-            channels = new[] { "in_app", "email", "sms", "webhook" }, quietFrom = from, quietTo = to, timeZone = "UTC",
+            name = "Night duty",
+            minPriority = "immediate",
+            roles = new[] { "security-manager" },
+            userIds = new[] { a.Admin.Id },
+            channels = new[] { "in_app", "email", "sms", "webhook" },
+            quietFrom = from,
+            quietTo = to,
+            timeZone = "UTC",
         });
         // Overlaps with the first for Bob: he still gets one email.
         await RuleAsync(a.Admin.Client, new { name = "Security team mail", minPriority = "high", userIds = new[] { bob.Id }, channels = new[] { "email" } });
@@ -332,8 +342,13 @@ public partial class AlertTests(PostgresApiFactory factory) : IClassFixture<Post
         FakeSmtpServer.Instance.Refused[op.Email] = true;
         await RuleAsync(a.Admin.Client, new
         {
-            name = "On call", minPriority = "high", roles = new[] { "security-manager", "operator" }, channels = new[] { "in_app", "email", "sms" },
-            fallback = "in_app", escalateAfterMinutes = 15, escalationRoles = new[] { "administrator" },
+            name = "On call",
+            minPriority = "high",
+            roles = new[] { "security-manager", "operator" },
+            channels = new[] { "in_app", "email", "sms" },
+            fallback = "in_app",
+            escalateAfterMinutes = 15,
+            escalationRoles = new[] { "administrator" },
         });
         // High alerts wait for the morning on email and SMS.
         var from = Window(1, 3, out var to);

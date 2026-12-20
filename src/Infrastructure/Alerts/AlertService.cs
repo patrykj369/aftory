@@ -126,8 +126,21 @@ public sealed partial class AlertService(AftoryDbContext db, ITenantScope scope,
 
     private static object Summary(AlertRule r) => new
     {
-        r.Name, r.Enabled, products = r.ProductIds.Length, minPriority = AlertWire.Priority(r.MinPriority), r.Roles, users = r.UserIds.Length, r.Channels, r.Fallback,
-        r.EscalateAfterMinutes, r.EscalationRoles, escalationUsers = r.EscalationUserIds.Length, r.QuietFrom, r.QuietTo, r.TimeZone, r.Revision,
+        r.Name,
+        r.Enabled,
+        products = r.ProductIds.Length,
+        minPriority = AlertWire.Priority(r.MinPriority),
+        r.Roles,
+        users = r.UserIds.Length,
+        r.Channels,
+        r.Fallback,
+        r.EscalateAfterMinutes,
+        r.EscalationRoles,
+        escalationUsers = r.EscalationUserIds.Length,
+        r.QuietFrom,
+        r.QuietTo,
+        r.TimeZone,
+        r.Revision,
     };
 
     /// <summary>Applies the given fields to the rule; a missing field keeps its value (on create: the default).</summary>
