@@ -119,7 +119,7 @@ function StatusPanel({ status }: { status: AiStatus }) {
           {t('ai.circuit').replace('{time}', formatDateTime(new Date(status.circuitOpenUntil)))}
         </p>
       )}
-      <p className="hint">{t('ai.withoutAi')}</p>
+      {!on && <p className="hint">{t('ai.withoutAi')}</p>}
       <MetricStrip
         label={t('ai.counts')}
         items={[
@@ -381,7 +381,8 @@ function RecentTasks({ tenant, client }: { tenant: Membership; client: AiClient 
       <h2 id="ai-recent">{t('ai.recent')}</h2>
       <p className="hint">{t('ai.recent.lead')}</p>
       <div className="table-wrap">
-        <table>
+        <table className="table table--stack">
+          <caption className="visually-hidden">{t('ai.recent')}</caption>
           <thead>
             <tr>
               <th scope="col">{t('ai.recent.feature')}</th>
@@ -393,13 +394,15 @@ function RecentTasks({ tenant, client }: { tenant: Membership; client: AiClient 
           <tbody>
             {tasks.map((task) => (
               <tr key={task.id}>
-                <td>{t(`ai.feature.${task.feature}` as MessageKey)}</td>
-                <td>
+                <td data-label={t('ai.recent.feature')}>{t(`ai.feature.${task.feature}` as MessageKey)}</td>
+                <td data-label={t('ai.recent.state')}>
                   <span className={stateTag(task.state)}>{t(`ai.taskState.${task.state}` as MessageKey)}</span>
-                  {task.reason && <span className="hint"> {reasonText(t, task.reason)}</span>}
+                  {task.reason && <span className="observation__sub">{reasonText(t, task.reason)}</span>}
                 </td>
-                <td className="mono">{task.provider}</td>
-                <td>
+                <td data-label={t('ai.recent.provider')} className="mono">
+                  {task.provider}
+                </td>
+                <td data-label={t('ai.recent.asked')}>
                   <time dateTime={task.createdAt}>{formatDateTime(new Date(task.createdAt))}</time>
                 </td>
               </tr>
