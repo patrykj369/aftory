@@ -161,6 +161,7 @@ public static class DependencyInjection
         services.AddScoped<Communications.CommunicationService>();
         services.AddScoped<IJobHandler, Communications.NoticeProposalHandler>();
         services.AddScoped<IJobHandler, Communications.NoticeDeliveryHandler>();
+        Ai.AiRegistration.AddAftoryAi(services, configuration.GetSection("Ai").Get<Ai.AiOptions>() ?? new Ai.AiOptions());
         services.AddScoped<Campaigns.Overview>();
         services.AddSingleton<Campaigns.CampaignReviewSweep>();
         foreach (var type in new[] { "node.evaluated", "assessment.approved", "assessment.review_required", "installation.scope_changed", "policy.changed",

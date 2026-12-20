@@ -1,0 +1,64 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+
+using Aftory.Domain.Ai;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace Aftory.Infrastructure.Persistence.Configurations;
+
+// The AI gateway (PSCP-093, docs/71). Tasks keep references and the validated answer as text; no prompt, no raw answer.
+
+internal sealed class AiSettingsConfiguration : IEntityTypeConfiguration<AiSettings>
+{
+    public void Configure(EntityTypeBuilder<AiSettings> b)
+    {
+        b.ToTable("ai_settings");
+        b.HasKey(x => x.TenantId);
+        b.Property(x => x.TenantId).HasColumnName("tenant_id");
+        b.Property(x => x.Mode).HasColumnName("mode").HasMaxLength(20).HasConversion(SnakeEnum.Converter<AiMode>());
+        b.Property(x => x.Provider).HasColumnName("provider").HasMaxLength(40);
+        b.Property(x => x.Features).HasColumnName("features");
+        b.Property(x => x.Revision).HasColumnName("revision");
+        b.Property(x => x.UpdatedAt).HasColumnName("updated_at");
+        b.Property(x => x.UpdatedBy).HasColumnName("updated_by");
+    }
+}
+
+internal sealed class AiTaskConfiguration : IEntityTypeConfiguration<AiTask>
+{
+    public void Configure(EntityTypeBuilder<AiTask> b)
+    {
+        b.ToTable("ai_tasks");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).HasColumnName("id");
+        b.Property(x => x.TenantId).HasColumnName("tenant_id");
+        b.Property(x => x.RequestedBy).HasColumnName("requested_by");
+        b.Property(x => x.Feature).HasColumnName("feature").HasMaxLength(60);
+        b.Property(x => x.FeatureVersion).HasColumnName("feature_version");
+        b.Property(x => x.Refs).HasColumnName("refs").HasMaxLength(2000);
+        b.Property(x => x.SettingsRevision).HasColumnName("settings_revision");
+        b.Property(x => x.Provider).HasColumnName("provider").HasMaxLength(40);
+        b.Property(x => x.Language).HasColumnName("language").HasMaxLength(2);
+        b.Property(x => x.State).HasColumnName("state").HasMaxLength(20).HasConversion(SnakeEnum.Converter<AiTaskState>());
+        b.Property(x => x.Reason).HasColumnName("reason").HasMaxLength(40);
+        b.Property(x => x.Attempts).HasColumnName("attempts");
+        b.Property(x => x.MaxAttempts).HasColumnName("max_attempts");
+        b.Property(x => x.RunAfter).HasColumnName("run_after");
+        b.Property(x => x.LeaseOwner).HasColumnName("lease_owner").HasMaxLength(100);
+        b.Property(x => x.LeaseExpiresAt).HasColumnName("lease_expires_at");
+        b.Property(x => x.Result).HasColumnName("result");
+        b.Property(x => x.ContextSha256).HasColumnName("context_sha256").HasMaxLength(64);
+        b.Property(x => x.DataAsOf).HasColumnName("data_as_of");
+        b.Property(x => x.Model).HasColumnName("model").HasMaxLength(200);
+        b.Property(x => x.InputTokens).HasColumnName("input_tokens");
+        b.Property(x => x.OutputTokens).HasColumnName("output_tokens");
+        b.Property(x => x.CreatedAt).HasColumnName("created_at");
+        b.Property(x => x.StartedAt).HasColumnName("started_at");
+        b.Property(x => x.FinishedAt).HasColumnName("finished_at");
+        b.Property(x => x.ExpiresAt).HasColumnName("expires_at");
+        b.Property(x => x.CorrelationId).HasColumnName("correlation_id").HasMaxLength(100);
+        b.HasIndex(x => new { x.State, x.RunAfter });
+        b.HasIndex(x => new { x.TenantId, x.RequestedBy, x.CreatedAt });
+        b.HasIndex(x => x.ExpiresAt);
+    }
+}
