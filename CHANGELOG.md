@@ -32,6 +32,7 @@ the application shows it as text, never as HTML. Format and rules: docs/49 §6a.
 - Counts share one look: each shows what it is out of and when it was computed, zero is quiet, and a count that needs someone is marked with its state. Campaign closure shows verified, excepted and blocking installations this way.
 - Keyboard focus is visible everywhere, date and time fields included, and pages fit a 320 px wide screen: wide tables scroll inside their own box.
 - aftory-emit deployment accepts GitHub Actions job.status (success, failure, cancelled). docs/61 describes how a GitHub Actions workflow sends releases, SBOMs and deployments to Aftory with the same contract as Azure DevOps.
+- AI (optional, off by default): the operator switches it on (AFTORY_AI_ENABLED) and may add a local model server (Ollama or OpenAI-compatible) and the addresses of outside services organisations may use with their own key (AFTORY_AI_EXTERNAL_ENDPOINT_*). Administrators choose local only or local and outside services in Organisation → AI, agree per feature to the data an outside service gets, and set daily and monthly limits. Keys are never shown again; secrets, e-mail and private addresses are masked before sending. AI only explains; it never changes a state, decides or sends.
 
 ### pl
 
@@ -56,6 +57,7 @@ the application shows it as text, never as HTML. Format and rules: docs/49 §6a.
 - Liczniki wyglądają jednakowo: każdy pokazuje, z ilu jest i kiedy go policzono, zero jest wyciszone, a liczba wymagająca człowieka ma znak swojego stanu. Zamknięcie kampanii pokazuje tak instalacje zweryfikowane, objęte wyjątkiem i blokujące.
 - Fokus klawiatury jest widoczny wszędzie, także w polach daty i czasu, a strony mieszczą się na ekranie szerokim na 320 px: szerokie tabele przewijają się we własnym polu.
 - aftory-emit deployment przyjmuje job.status z GitHub Actions (success, failure, cancelled). docs/61 opisuje, jak workflow GitHub Actions wysyła do Aftory wydania, SBOM i wdrożenia tym samym kontraktem co Azure DevOps.
+- AI (opcjonalne, domyślnie wyłączone): operator włącza je (AFTORY_AI_ENABLED) i może dodać lokalny serwer modelu (Ollama albo zgodny z OpenAI) oraz adresy usług zewnętrznych, których organizacje mogą używać z własnym kluczem (AFTORY_AI_EXTERNAL_ENDPOINT_*). Administratorzy wybierają w Organizacja → AI tryb tylko lokalny albo lokalny i zewnętrzny, zgadzają się dla każdej funkcji na dane wysyłane do usługi zewnętrznej i ustawiają limity dzienne i miesięczne. Klucze nie są nigdy więcej pokazywane; sekrety, e-maile i adresy prywatne są maskowane przed wysłaniem. AI tylko objaśnia: nigdy nie zmienia stanu, nie decyduje i nie wysyła.
 
 ## 0.1.0 (2026-12-10)
 

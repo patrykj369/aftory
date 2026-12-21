@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Aftory API
-  version: 1.0.0-draft.47
+  version: 1.0.0-draft.48
   summary: Versioned HTTP contract of the Aftory platform (PSCP-004).
   description: |
     Contract-first description of the MVP API (docs/06 §3). `x-aftory-status` says whether an
@@ -3150,12 +3150,16 @@ paths:
       tags: [AI]
       operationId: setAiSettings
       summary: >-
-        Mode, adapter and features of the organisation. `disabled` is always allowed; `local_only` needs the operator's switch
-        (409 `ai_disabled`) and a local adapter (400 `provider_missing`, `provider_not_local`); `external_allowed` is refused
-        (400 `external_not_available`) until the privacy settings of PSCP-095. Switching off, or taking a feature or the adapter
-        away, cancels the organisation's unfinished tasks of it. 409 `changed` when the revision is stale. Administrator.
+        Mode, adapters, features, consents and limits of the organisation (docs/73). Fields left out keep their value.
+        `disabled` is always allowed; any other mode needs the operator's switch (409 `ai_disabled`) and adapters that exist
+        (400 `provider_missing`); `local_only` takes local adapters only (400 `provider_not_local`). With `external_allowed` an
+        outside adapter runs only with `tokensPerMonth` set and, for a feature on organisation data, a consent (`consents`
+        lists the features; the consent covers the feature's current version and outside categories). Switching off,
+        taking a feature or an adapter away, or withdrawing a consent cancels the organisation's unfinished tasks it
+        concerns. 409 `changed` when the revision is stale. Audited (`ai_settings.changed`, `ai_consent.given`,
+        `ai_consent.withdrawn`). Administrator.
       x-aftory-status: implemented
-      x-aftory-task: PSCP-093
+      x-aftory-task: PSCP-095
       security:
         - session: []
       parameters:
@@ -3173,6 +3177,22 @@ paths:
                 provider: { type: [string, 'null'] }
                 features: { type: array, items: { enum: [connection_test, alert_explain] } }
                 revision: { type: integer }
+                featureProviders:
+                  type: [object, 'null']
+                  description: An adapter per feature instead of `provider`; an empty value removes the choice.
+                  additionalProperties: { type: string }
+                consents:
+                  type: [array, 'null']
+                  description: The features on organisation data whose outside categories the Administrator agrees to send.
+                  items: { enum: [alert_explain] }
+                tasksPerDay:
+                  type: [integer, 'null']
+                  minimum: 0
+                  description: Tasks a day; 0 returns to the installation's limit (AFTORY_AI_MAX_TASKS_PER_DAY).
+                tokensPerMonth:
+                  type: [integer, 'null']
+                  minimum: 0
+                  description: Tokens a calendar month (UTC), counted or estimated; 0 removes it, which stops outside adapters.
       responses:
         '200':
           description: Status after the change
@@ -3180,6 +3200,121 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/AiStatus' }
         '400': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+  /ai/profiles:
+    get:
+      tags: [AI]
+      operationId: listAiProfiles
+      summary: The organisation's own outside AI adapters (BYOK, docs/73 §2), without keys. Administrator.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-095
+      security:
+        - session: []
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Adapters
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/AiProfile' } }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [AI]
+      operationId: createAiProfile
+      summary: >-
+        Adds an outside adapter with the organisation's own account. The address must be one the operator lists
+        (AFTORY_AI_EXTERNAL_ENDPOINTS; 400 `endpoint_not_allowed`) and use HTTPS; the key is encrypted at once and never
+        returned. At most 10 (409 `too_many`); names are unique (409 `name_taken`). The adapter is offered as `@name` and
+        runs only with `external_allowed`. Audited without the key. Administrator.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-095
+      security:
+        - session: []
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name, type, baseUrl, model, apiKey]
+              properties:
+                name: { type: string, pattern: '^[A-Za-z0-9._-]{1,30}$' }
+                type: { enum: [openai_compatible, openai, azure_openai, anthropic, gemini] }
+                baseUrl: { type: string, description: One of `externalEndpoints` in the AI status. }
+                model: { type: string, maxLength: 200, description: The model, or the deployment for Azure OpenAI. }
+                apiKey: { type: string, maxLength: 1000, writeOnly: true }
+                apiVersion: { type: [string, 'null'], maxLength: 40, description: Azure OpenAI only; empty for the v1 API. }
+      responses:
+        '201':
+          description: Added
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AiProfile' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+  /ai/profiles/{profileId}:
+    put:
+      tags: [AI]
+      operationId: updateAiProfile
+      summary: >-
+        A new model, API version or key (rotation; an empty key keeps the current one). Unfinished tasks on the adapter are
+        cancelled. 409 `changed` when the revision is stale. Administrator.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-095
+      security:
+        - session: []
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - { name: profileId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [revision]
+              properties:
+                model: { type: [string, 'null'], maxLength: 200 }
+                apiKey: { type: [string, 'null'], maxLength: 1000, writeOnly: true }
+                apiVersion: { type: [string, 'null'], maxLength: 40 }
+                revision: { type: integer }
+      responses:
+        '200':
+          description: Changed
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AiProfile' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+    delete:
+      tags: [AI]
+      operationId: deleteAiProfile
+      summary: >-
+        Removes the adapter and its encrypted key; its unfinished tasks are cancelled. 409 `in_use` while the settings still
+        use it. Administrator.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-095
+      security:
+        - session: []
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - { name: profileId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '204': { description: Removed }
+        '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
         default: { $ref: '#/components/responses/Problem' }
   /ai/tasks:
@@ -3210,7 +3345,8 @@ paths:
       summary: >-
         Queues one typed task. Each feature names its roles (403 `role`); references are checked against what the caller can
         read (404). 409 with `code` when AI is not available (`ai_disabled`, `feature_disabled`, `provider_missing`,
-        `provider_not_local`, `privacy_gate`, `circuit_open`); 429 `queue_full`. Every refusal is audited.
+        `provider_not_local`, `budget_needed`, `consent_needed`, `budget_exhausted`, `circuit_open`); 429 `queue_full`. Every
+        refusal is audited.
       x-aftory-status: implemented
       x-aftory-task: PSCP-093
       security:
@@ -8594,7 +8730,8 @@ components:
               lastError: { type: [string, 'null'], description: The SMTP code only. }
     AiStatus:
       type: object
-      required: [instanceEnabled, mode, enabledFeatures, revision, providers, providerProblems, features, queued, running, last7Days]
+      required: [instanceEnabled, mode, enabledFeatures, revision, providers, providerProblems, features, queued, running, last7Days, featureProviders,
+        externalEndpoints, usage]
       properties:
         instanceEnabled: { type: boolean, description: The operator's switch (AFTORY_AI_ENABLED). }
         mode: { enum: [disabled, local_only, external_allowed] }
@@ -8606,9 +8743,9 @@ components:
           type: array
           items:
             type: object
-            required: [kind, type, support, location, synthetic]
+            required: [kind, type, support, location, synthetic, owner]
             properties:
-              kind: { type: string, description: The operator's profile name (docs/72 §2); the organisation picks it. }
+              kind: { type: string, description: The operator's profile name (docs/72 §2), or `@name` for the organisation's own. }
               type: { enum: [synthetic, ollama, openai_compatible, openai, azure_openai, anthropic, gemini] }
               model: { type: [string, 'null'] }
               support:
@@ -8619,6 +8756,7 @@ components:
                   against the live service.
               location: { enum: [local, external] }
               synthetic: { type: boolean, description: Answers by fixed rules without a model. }
+              owner: { enum: [installation, organisation] }
         providerProblems:
           type: array
           description: Operator profiles with a mistake; never offered and never called. No address or key is shown.
@@ -8632,7 +8770,7 @@ components:
           type: array
           items:
             type: object
-            required: [key, version, roles, dataClass, enabled]
+            required: [key, version, roles, dataClass, enabled, externalCategories, localOnlyCategories]
             properties:
               key: { type: string }
               version: { type: integer }
@@ -8641,7 +8779,41 @@ components:
               enabled: { type: boolean }
               unavailableReason:
                 type: [string, 'null']
-                enum: [ai_disabled, feature_disabled, provider_missing, provider_not_local, privacy_gate, null]
+                enum: [ai_disabled, feature_disabled, provider_missing, provider_not_local, budget_needed, consent_needed, budget_exhausted, null]
+              provider: { type: [string, 'null'], description: The adapter this feature runs on. }
+              externalCategories:
+                type: array
+                items: { type: string }
+                description: The data categories an outside adapter gets for this feature; a consent covers exactly these.
+              localOnlyCategories: { type: array, items: { type: string }, description: Categories that never leave for an outside adapter. }
+              consent:
+                type: [object, 'null']
+                description: The Administrator's consent, while it still covers the feature's version and categories.
+                required: [featureVersion, categories, at]
+                properties:
+                  featureVersion: { type: integer }
+                  categories: { type: array, items: { type: string } }
+                  at: { type: string, format: date-time }
+        featureProviders: { type: object, additionalProperties: { type: string } }
+        tasksPerDay: { type: [integer, 'null'] }
+        tokensPerMonth: { type: [integer, 'null'] }
+        externalEndpoints:
+          type: array
+          items: { type: string }
+          description: Addresses the operator allows for organisations' own adapters (AFTORY_AI_EXTERNAL_ENDPOINTS).
+        usage:
+          type: object
+          required: [month, calls, inputTokens, outputTokens, estimatedTokens, tokens, tasksToday, tasksPerDay]
+          properties:
+            month: { type: string, description: yyyy-MM, UTC. }
+            calls: { type: integer }
+            inputTokens: { type: integer }
+            outputTokens: { type: integer }
+            estimatedTokens: { type: integer, description: For adapters that report no usage, about one token per four characters. }
+            tokens: { type: integer }
+            tasksToday: { type: integer }
+            tasksPerDay: { type: integer, description: The limit in force (the organisation's or the installation's, the lower). }
+            tokensPerMonth: { type: [integer, 'null'] }
         circuitOpenUntil: { type: [string, 'null'], format: date-time }
         queued: { type: integer }
         running: { type: integer }
@@ -8661,7 +8833,8 @@ components:
           type: [string, 'null']
           description: >-
             Why it ended or waits: timeout, rate_limited, provider_error, provider_refused, auth_failed, model_missing,
-            redirect_refused, egress_refused, bad_response, invalid_output:<check>, policy_changed, access_revoked, cancelled_by_person, feature_changed, ai_disabled, circuit_open.
+            redirect_refused, egress_refused, bad_response, invalid_output:<check> (state_claim among them), policy_changed, access_revoked, cancelled_by_person, feature_changed, ai_disabled,
+            circuit_open, budget_exhausted.
         provider: { type: string }
         model: { type: [string, 'null'] }
         language: { enum: [en, pl] }
@@ -8675,7 +8848,7 @@ components:
         outputTokens: { type: [integer, 'null'] }
     AiTaskDetail:
       type: object
-      required: [task, stale, sources, truncated, generatedByAi]
+      required: [task, stale, sources, truncated, generatedByAi, omitted, redactions]
       properties:
         task: { $ref: '#/components/schemas/AiTask' }
         result: { type: [object, 'null'], description: The validated answer in the feature's shape; plain text only. }
@@ -8692,6 +8865,27 @@ components:
               url: { type: [string, 'null'] }
         truncated: { type: array, items: { type: string } }
         generatedByAi: { type: boolean, description: False for the synthetic adapter, which is not a model. }
+        omitted: { type: array, items: { type: string }, description: 'Context fields not sent to this adapter (item.field).' }
+        redactions: { type: integer, description: Texts masked before sending (secrets, e-mail and private addresses). }
+    AiProfile:
+      type: object
+      required: [id, name, kind, type, baseUrl, model, keySet, keyUpdatedAt, revision, createdAt, updatedAt, endpointAllowed]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        kind: { type: string, description: '`@name`, as settings and tasks refer to it.' }
+        type: { enum: [openai_compatible, openai, azure_openai, anthropic, gemini] }
+        baseUrl: { type: string }
+        model: { type: string }
+        apiVersion: { type: [string, 'null'] }
+        keySet: { type: boolean, description: Always true; the key itself is never returned. }
+        keyUpdatedAt: { type: string, format: date-time }
+        revision: { type: integer }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        endpointAllowed:
+          type: boolean
+          description: False when the operator no longer lists the address; the adapter is then not offered or called.
     CustomerNoticeSettings:
       type: object
       required: [senderIds, twoPersonApproval, autoPropose, proposeFrom, revision, emailAvailable]

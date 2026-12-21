@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
+using System.Text.Json;
 using Aftory.Domain.Ai;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Aftory.Infrastructure.Persistence.Configurations;
@@ -18,6 +20,18 @@ internal sealed class AiSettingsConfiguration : IEntityTypeConfiguration<AiSetti
         b.Property(x => x.Mode).HasColumnName("mode").HasMaxLength(20).HasConversion(SnakeEnum.Converter<AiMode>());
         b.Property(x => x.Provider).HasColumnName("provider").HasMaxLength(40);
         b.Property(x => x.Features).HasColumnName("features");
+        b.Property(x => x.FeatureProviders).HasColumnName("feature_providers").HasColumnType("jsonb")
+            .HasConversion(v => JsonSerializer.Serialize(v, JsonSerializerOptions.Web),
+                v => JsonSerializer.Deserialize<Dictionary<string, string>>(v, JsonSerializerOptions.Web) ?? new Dictionary<string, string>(),
+                new ValueComparer<Dictionary<string, string>>((a, c) => JsonSerializer.Serialize(a, JsonSerializerOptions.Web) == JsonSerializer.Serialize(c, JsonSerializerOptions.Web),
+                    v => JsonSerializer.Serialize(v, JsonSerializerOptions.Web).GetHashCode(StringComparison.Ordinal), v => new Dictionary<string, string>(v)));
+        b.Property(x => x.Consents).HasColumnName("consents").HasColumnType("jsonb")
+            .HasConversion(v => JsonSerializer.Serialize(v, JsonSerializerOptions.Web),
+                v => JsonSerializer.Deserialize<List<AiConsent>>(v, JsonSerializerOptions.Web) ?? new List<AiConsent>(),
+                new ValueComparer<List<AiConsent>>((a, c) => JsonSerializer.Serialize(a, JsonSerializerOptions.Web) == JsonSerializer.Serialize(c, JsonSerializerOptions.Web),
+                    v => JsonSerializer.Serialize(v, JsonSerializerOptions.Web).GetHashCode(StringComparison.Ordinal), v => v.ToList()));
+        b.Property(x => x.TasksPerDay).HasColumnName("tasks_per_day");
+        b.Property(x => x.TokensPerMonth).HasColumnName("tokens_per_month");
         b.Property(x => x.Revision).HasColumnName("revision");
         b.Property(x => x.UpdatedAt).HasColumnName("updated_at");
         b.Property(x => x.UpdatedBy).HasColumnName("updated_by");
@@ -60,5 +74,45 @@ internal sealed class AiTaskConfiguration : IEntityTypeConfiguration<AiTask>
         b.HasIndex(x => new { x.State, x.RunAfter });
         b.HasIndex(x => new { x.TenantId, x.RequestedBy, x.CreatedAt });
         b.HasIndex(x => x.ExpiresAt);
+    }
+}
+
+internal sealed class AiProfileConfiguration : IEntityTypeConfiguration<AiProfile>
+{
+    public void Configure(EntityTypeBuilder<AiProfile> b)
+    {
+        b.ToTable("ai_profiles");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).HasColumnName("id");
+        b.Property(x => x.TenantId).HasColumnName("tenant_id");
+        b.Property(x => x.Name).HasColumnName("name").HasMaxLength(30);
+        b.Property(x => x.Type).HasColumnName("type").HasMaxLength(30);
+        b.Property(x => x.BaseUrl).HasColumnName("base_url").HasMaxLength(300);
+        b.Property(x => x.Model).HasColumnName("model").HasMaxLength(200);
+        b.Property(x => x.ApiVersion).HasColumnName("api_version").HasMaxLength(40);
+        b.Property(x => x.KeyProtected).HasColumnName("key_protected");
+        b.Property(x => x.KeyUpdatedAt).HasColumnName("key_updated_at");
+        b.Property(x => x.Revision).HasColumnName("revision");
+        b.Property(x => x.CreatedAt).HasColumnName("created_at");
+        b.Property(x => x.CreatedBy).HasColumnName("created_by");
+        b.Property(x => x.UpdatedAt).HasColumnName("updated_at");
+        b.Property(x => x.UpdatedBy).HasColumnName("updated_by");
+        b.HasIndex(x => new { x.TenantId, x.Name }).IsUnique();
+    }
+}
+
+internal sealed class AiUsageConfiguration : IEntityTypeConfiguration<AiUsage>
+{
+    public void Configure(EntityTypeBuilder<AiUsage> b)
+    {
+        b.ToTable("ai_usage");
+        b.HasKey(x => new { x.TenantId, x.Month, x.Provider });
+        b.Property(x => x.TenantId).HasColumnName("tenant_id");
+        b.Property(x => x.Month).HasColumnName("month");
+        b.Property(x => x.Provider).HasColumnName("provider").HasMaxLength(40);
+        b.Property(x => x.Calls).HasColumnName("calls");
+        b.Property(x => x.InputTokens).HasColumnName("input_tokens");
+        b.Property(x => x.OutputTokens).HasColumnName("output_tokens");
+        b.Property(x => x.EstimatedTokens).HasColumnName("estimated_tokens");
     }
 }

@@ -6,8 +6,8 @@ namespace Aftory.Domain.Ai;
 
 /// <summary>
 /// How an organisation uses AI (ADR-028, docs/67 §2). Disabled is the default: no AI connection at all. Local only never
-/// reaches a provider outside the organisation's infrastructure, not even as a fallback. External allowed (BYOK) needs the
-/// privacy settings of PSCP-095 and is refused until then.
+/// reaches a provider outside the organisation's infrastructure, not even as a fallback. External allowed (BYOK, PSCP-095)
+/// may use an outside service, but organisation data goes there only for features the Administrator consented to.
 /// </summary>
 public enum AiMode
 {
@@ -44,7 +44,7 @@ public enum AiDataClass
     /// <summary>Fixed synthetic text only.</summary>
     Synthetic = 1,
 
-    /// <summary>Records of the organisation (its alerts, products, counts). Only synthetic adapters until PSCP-095.</summary>
+    /// <summary>Records of the organisation (its alerts, products, counts): local models, or an outside service after consent (docs/73).</summary>
     Organisation = 2,
 }
 
@@ -59,6 +59,18 @@ public sealed class AiSettings : ITenantOwned
 
     /// <summary>Features the Administrator switched on. Nothing else runs, whatever the mode.</summary>
     public List<string> Features { get; set; } = [];
+
+    /// <summary>Per feature, an adapter other than <see cref="Provider"/> (e.g. a local model for organisation data, a service for the rest).</summary>
+    public Dictionary<string, string> FeatureProviders { get; set; } = [];
+
+    /// <summary>Features whose data the Administrator agreed to send to an outside service, with the categories shown then.</summary>
+    public List<AiConsent> Consents { get; set; } = [];
+
+    /// <summary>Tasks the organisation may ask for per UTC day; null = the operator's limit.</summary>
+    public int? TasksPerDay { get; set; }
+
+    /// <summary>Tokens per calendar month (UTC); required before an outside service is used, so the cost has a ceiling.</summary>
+    public long? TokensPerMonth { get; set; }
 
     public int Revision { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
@@ -121,4 +133,52 @@ public sealed class AiTask : ITenantOwned
     public DateTimeOffset? FinishedAt { get; set; }
     public DateTimeOffset ExpiresAt { get; init; }
     public string? CorrelationId { get; init; }
+}
+
+/// <summary>
+/// The Administrator's consent to send one feature's data to an outside service (docs/73 §3). It names the data
+/// categories shown when it was given; a new feature version or other categories make it void, so it is asked again.
+/// </summary>
+public sealed record AiConsent(string Feature, int FeatureVersion, IReadOnlyList<string> Categories, Guid By, DateTimeOffset At);
+
+/// <summary>
+/// An outside AI service the organisation brings itself (BYOK, docs/73 §2): its own account, at an address the operator
+/// allows. The key is kept encrypted, never shown or returned, and replaced by rotating it.
+/// </summary>
+public sealed class AiProfile : ITenantOwned
+{
+    public Guid Id { get; init; }
+    public Guid TenantId { get; init; }
+
+    /// <summary>Unique in the organisation; adapters of the organisation are chosen as "@name".</summary>
+    public required string Name { get; init; }
+
+    public required string Type { get; init; }
+    public required string BaseUrl { get; init; }
+    public required string Model { get; set; }
+    public string? ApiVersion { get; set; }
+    public required string KeyProtected { get; set; }
+    public DateTimeOffset KeyUpdatedAt { get; set; }
+    public int Revision { get; set; }
+    public DateTimeOffset CreatedAt { get; init; }
+    public Guid CreatedBy { get; init; }
+    public DateTimeOffset UpdatedAt { get; set; }
+    public Guid UpdatedBy { get; set; }
+}
+
+/// <summary>What an organisation used per month and adapter: tasks that reached a model and their tokens (docs/73 §4).</summary>
+public sealed class AiUsage : ITenantOwned
+{
+    public Guid TenantId { get; init; }
+
+    /// <summary>First day of the month (UTC).</summary>
+    public DateOnly Month { get; init; }
+
+    public required string Provider { get; init; }
+    public int Calls { get; set; }
+    public long InputTokens { get; set; }
+    public long OutputTokens { get; set; }
+
+    /// <summary>Tokens counted from the text length because the adapter reported none (roughly 4 characters a token).</summary>
+    public long EstimatedTokens { get; set; }
 }

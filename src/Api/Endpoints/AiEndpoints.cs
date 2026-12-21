@@ -13,7 +13,7 @@ using Aftory.Infrastructure.Persistence.Configurations;
 namespace Aftory.Api.Endpoints;
 
 /// <summary>
-/// The AI gateway (PSCP-093, docs/71). Every route needs a signed-in person (API tokens are refused) and Administrator,
+/// The AI gateway (PSCP-093, docs/71; privacy, own adapters and limits PSCP-095, docs/73). Every route needs a signed-in person (API tokens are refused) and Administrator,
 /// Security Manager or Operator; a Viewer has no AI. Only the Administrator changes the settings. Each feature names the
 /// roles that may ask; a task and its answer are visible to their requester only.
 /// </summary>
@@ -22,18 +22,36 @@ internal static class AiEndpoints
     private static readonly Role[] Writers = [Role.Administrator, Role.SecurityManager, Role.Operator];
     private static readonly Role[] Administrators = [Role.Administrator];
 
-    public sealed record ProviderDto(string Kind, string Type, string? Model, string Support, string Location, bool Synthetic);
+    public sealed record ProviderDto(string Kind, string Type, string? Model, string Support, string Location, bool Synthetic, string Owner);
 
     public sealed record ProviderProblemDto(string Name, string Problem);
 
-    public sealed record FeatureDto(string Key, int Version, IReadOnlyList<string> Roles, string DataClass, bool Enabled, string? UnavailableReason);
+    public sealed record ConsentDto(int FeatureVersion, IReadOnlyList<string> Categories, DateTimeOffset At);
+
+    public sealed record FeatureDto(string Key, int Version, IReadOnlyList<string> Roles, string DataClass, bool Enabled, string? UnavailableReason,
+        string? Provider, IReadOnlyList<string> ExternalCategories, IReadOnlyList<string> LocalOnlyCategories, ConsentDto? Consent);
+
+    public sealed record UsageDto(string Month, int Calls, long InputTokens, long OutputTokens, long EstimatedTokens, long Tokens, int TasksToday,
+        int TasksPerDay, long? TokensPerMonth);
 
     public sealed record StatusDto(bool InstanceEnabled, string Mode, string? Provider, IReadOnlyList<string> EnabledFeatures, int Revision,
         DateTimeOffset? UpdatedAt, IReadOnlyList<ProviderDto> Providers, IReadOnlyList<FeatureDto> Features, DateTimeOffset? CircuitOpenUntil, int Queued,
-        int Running, IReadOnlyDictionary<string, int> Last7Days, int? InputTokens7Days, int? OutputTokens7Days, IReadOnlyList<ProviderProblemDto> ProviderProblems);
+        int Running, IReadOnlyDictionary<string, int> Last7Days, int? InputTokens7Days, int? OutputTokens7Days, IReadOnlyList<ProviderProblemDto> ProviderProblems,
+        IReadOnlyDictionary<string, string> FeatureProviders, int? TasksPerDay, long? TokensPerMonth, IReadOnlyList<string> ExternalEndpoints, UsageDto Usage);
 
     [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-    public sealed record SettingsBody(string? Mode, string? Provider, string[]? Features, int? Revision);
+    public sealed record SettingsBody(string? Mode, string? Provider, string[]? Features, int? Revision, Dictionary<string, string>? FeatureProviders,
+        string[]? Consents, int? TasksPerDay, long? TokensPerMonth);
+
+    [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+    public sealed record ProfileBody(string? Name, string? Type, string? BaseUrl, string? Model, string? ApiKey, string? ApiVersion);
+
+    [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+    public sealed record ProfileUpdateBody(string? Model, string? ApiKey, string? ApiVersion, int? Revision);
+
+    /// <summary>An organisation's own adapter: everything but the key, which is never returned.</summary>
+    public sealed record ProfileDto(Guid Id, string Name, string Kind, string Type, string BaseUrl, string Model, string? ApiVersion, bool KeySet,
+        DateTimeOffset KeyUpdatedAt, int Revision, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, bool EndpointAllowed);
 
     [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
     public sealed record TaskBody(string? Feature, JsonElement? Refs, string? Language);
@@ -45,7 +63,7 @@ internal static class AiEndpoints
         DateTimeOffset ExpiresAt, int? InputTokens, int? OutputTokens);
 
     public sealed record TaskDetailDto(TaskDto Task, JsonObject? Result, bool Stale, string? Withheld, IReadOnlyList<SourceDto> Sources,
-        IReadOnlyList<string> Truncated, bool GeneratedByAi);
+        IReadOnlyList<string> Truncated, bool GeneratedByAi, IReadOnlyList<string> Omitted, int Redactions);
 
     public static IEndpointRouteBuilder MapAiEndpoints(this IEndpointRouteBuilder app)
     {
@@ -54,7 +72,8 @@ internal static class AiEndpoints
 
         app.MapPut("/api/v1/ai/settings", async (SettingsBody body, MemberContext member, AiGatewayService ai, CancellationToken ct) =>
             {
-                var result = await ai.SetSettingsAsync(new AiSettingsInput(body.Mode, body.Provider, body.Features, body.Revision), member.UserId, ct);
+                var result = await ai.SetSettingsAsync(new AiSettingsInput(body.Mode, body.Provider, body.Features, body.Revision, body.FeatureProviders,
+                    body.Consents, body.TasksPerDay, body.TokensPerMonth), member.UserId, ct);
                 return result.Outcome == AiOutcome.Ok ? TypedResults.Ok(ToDto(await ai.StatusAsync(ct))) : Answer(result);
             })
             .WithName("SetAiSettings").WithTags("AI").RequireTenant(Administrators).WithMetadata(new SessionRequiredMetadata());
@@ -73,11 +92,16 @@ internal static class AiEndpoints
             .WithName("ListAiTasks").WithTags("AI").RequireTenant(Writers).WithMetadata(new SessionRequiredMetadata());
 
         app.MapGet("/api/v1/ai/tasks/{taskId:guid}", async (Guid taskId, MemberContext member, AiGatewayService ai, CancellationToken ct) =>
-                await ai.GetAsync(taskId, member.UserId, member.Roles, ct) is { } view
-                    ? TypedResults.Ok(new TaskDetailDto(ToDto(view.Task), view.Result, view.Stale, view.Withheld,
-                        [.. view.Sources.Select(s => new SourceDto(s.Id, s.Kind, s.Url))], view.Truncated,
-                        ai.Providers.FirstOrDefault(p => p.Kind == view.Task.Provider)?.Synthetic != true))
-                    : Problems.NotFound())
+            {
+                if (await ai.GetAsync(taskId, member.UserId, member.Roles, ct) is not { } view)
+                {
+                    return Problems.NotFound();
+                }
+
+                var synthetic = (await ai.Catalog.ListAsync(ct)).FirstOrDefault(p => p.Kind == view.Task.Provider)?.Synthetic == true;
+                return TypedResults.Ok(new TaskDetailDto(ToDto(view.Task), view.Result, view.Stale, view.Withheld,
+                    [.. view.Sources.Select(s => new SourceDto(s.Id, s.Kind, s.Url))], view.Truncated, !synthetic, view.Omitted, view.Redactions));
+            })
             .WithName("GetAiTask").WithTags("AI").RequireTenant(Writers).WithMetadata(new SessionRequiredMetadata());
 
         app.MapPost("/api/v1/ai/tasks/{taskId:guid}/cancel", async (Guid taskId, MemberContext member, AiGatewayService ai, CancellationToken ct) =>
@@ -86,6 +110,37 @@ internal static class AiEndpoints
                 return result.Outcome == AiOutcome.Ok ? TypedResults.Ok(ToDto(result.Value!)) : Answer(result);
             })
             .WithName("CancelAiTask").WithTags("AI").RequireTenant(Writers).WithMetadata(new SessionRequiredMetadata());
+
+        // The organisation's own outside services (BYOK, PSCP-095, docs/73 §2): Administrator only, keys never returned.
+        app.MapGet("/api/v1/ai/profiles", async (AiProfileService profiles, AiOptions options, CancellationToken ct) =>
+                TypedResults.Ok(new { items = (await profiles.ListAsync(ct)).Select(p => ToDto(p, options)).ToList() }))
+            .WithName("ListAiProfiles").WithTags("AI").RequireTenant(Administrators).WithMetadata(new SessionRequiredMetadata());
+
+        app.MapPost("/api/v1/ai/profiles", async (ProfileBody body, MemberContext member, AiProfileService profiles, AiOptions options, CancellationToken ct) =>
+            {
+                var result = await profiles.CreateAsync(new AiProfileInput(body.Name, body.Type, body.BaseUrl, body.Model, body.ApiKey, body.ApiVersion, null),
+                    member.UserId, ct);
+                return result.Outcome == AiOutcome.Ok
+                    ? TypedResults.Created($"/api/v1/ai/profiles/{result.Value!.Id}", ToDto(result.Value, options))
+                    : Answer(result);
+            })
+            .WithName("CreateAiProfile").WithTags("AI").RequireTenant(Administrators).WithMetadata(new SessionRequiredMetadata());
+
+        app.MapPut("/api/v1/ai/profiles/{profileId:guid}",
+                async (Guid profileId, ProfileUpdateBody body, MemberContext member, AiProfileService profiles, AiOptions options, CancellationToken ct) =>
+                {
+                    var result = await profiles.UpdateAsync(profileId, new AiProfileInput(null, null, null, body.Model, body.ApiKey, body.ApiVersion, body.Revision),
+                        member.UserId, ct);
+                    return result.Outcome == AiOutcome.Ok ? TypedResults.Ok(ToDto(result.Value!, options)) : Answer(result);
+                })
+            .WithName("UpdateAiProfile").WithTags("AI").RequireTenant(Administrators).WithMetadata(new SessionRequiredMetadata());
+
+        app.MapDelete("/api/v1/ai/profiles/{profileId:guid}", async (Guid profileId, AiProfileService profiles, CancellationToken ct) =>
+            {
+                var result = await profiles.DeleteAsync(profileId, ct);
+                return result.Outcome == AiOutcome.Ok ? TypedResults.NoContent() : Answer(result);
+            })
+            .WithName("DeleteAiProfile").WithTags("AI").RequireTenant(Administrators).WithMetadata(new SessionRequiredMetadata());
 
         return app;
     }
@@ -108,10 +163,19 @@ internal static class AiEndpoints
 
     private static StatusDto ToDto(AiStatus s) => new(s.InstanceEnabled, AiGatewayService.Wire(s.Settings.Mode), s.Settings.Provider, s.Settings.Features,
         s.Settings.Revision, s.Settings.Revision == 0 ? null : s.Settings.UpdatedAt,
-        [.. s.Providers.Select(p => new ProviderDto(p.Kind, p.Type, p.Model, p.Support, Wire(p.Location), p.Synthetic))],
-        [.. s.Features.Select(f => new FeatureDto(f.Key, f.Version, Roles.Names(f.Roles), SnakeEnumPublic.ToWire(f.DataClass), f.Enabled, f.UnavailableReason))],
+        [.. s.Providers.Select(p => new ProviderDto(p.Kind, p.Type, p.Model, p.Support, Wire(p.Location), p.Synthetic, p.Owner))],
+        [
+            .. s.Features.Select(f => new FeatureDto(f.Key, f.Version, Roles.Names(f.Roles), SnakeEnumPublic.ToWire(f.DataClass), f.Enabled, f.UnavailableReason,
+                f.Provider, f.ExternalCategories, f.LocalOnlyCategories, f.Consent is { } c ? new ConsentDto(c.FeatureVersion, c.Categories, c.At) : null)),
+        ],
         s.CircuitOpenUntil, s.Queued, s.Running, s.Last7Days, s.InputTokens7Days, s.OutputTokens7Days,
-        [.. s.ProviderProblems.Select(p => new ProviderProblemDto(p.Name, p.Problem))]);
+        [.. s.ProviderProblems.Select(p => new ProviderProblemDto(p.Name, p.Problem))], s.Settings.FeatureProviders, s.Settings.TasksPerDay,
+        s.Settings.TokensPerMonth, s.ExternalEndpoints,
+        new UsageDto(s.Usage.Month.ToString("yyyy-MM", System.Globalization.CultureInfo.InvariantCulture), s.Usage.Calls, s.Usage.InputTokens, s.Usage.OutputTokens,
+            s.Usage.EstimatedTokens, s.Usage.Tokens, s.Usage.TasksToday, s.Usage.TasksPerDay, s.Usage.TokensPerMonth));
+
+    private static ProfileDto ToDto(AiProfile p, AiOptions options) => new(p.Id, p.Name, AiProviderCatalog.KindOf(p), p.Type, p.BaseUrl, p.Model, p.ApiVersion,
+        true, p.KeyUpdatedAt, p.Revision, p.CreatedAt, p.UpdatedAt, AiExternalEndpoints.Allowed(options, p.BaseUrl));
 
     private static TaskDto ToDto(AiTask t) => new(t.Id, t.Feature, t.FeatureVersion, AiRegistration.Refs(t), SnakeEnumPublic.ToWire(t.State), t.Reason,
         t.Provider, t.Model, t.Language, t.Attempts, t.CreatedAt, t.StartedAt, t.FinishedAt, t.DataAsOf, t.ExpiresAt, t.InputTokens, t.OutputTokens);

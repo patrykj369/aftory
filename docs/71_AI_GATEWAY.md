@@ -10,15 +10,15 @@ Brama to jedyna droga, którą Aftory rozmawia z modelem językowym. W tym zadan
 - **Domyślnie wyłączone, na dwóch poziomach.** Operator instalacji włącza AI (`AFTORY_AI_ENABLED`, domyślnie `false`). Dopiero wtedy administrator organizacji może wybrać tryb „tylko lokalnie”, adapter i funkcje. Organizacja bez zapisanych ustawień ma AI wyłączone.
 - **Bez AI nic się nie zmienia.** Monitoring, dowody, planer, alerty, raporty i wysyłka komunikatów nie wołają bramy. Zadania AI mają własną tabelę, własną kolejkę i własną pętlę w workerze (`AiWorker`); nie używają kolejki `jobs`, więc wolny lub zawieszony model nie opóźnia zadań bezpieczeństwa (test T-AI-03).
 - **Model niczego nie zmienia.** Brama ma tylko ścieżkę odczytu danych domeny. Wynik zadania to tekst pomocniczy zapisany przy zadaniu; nie zmienia statusu, oceny, alertu, dowodu ani odbiorców. Nie ma narzędzi, SQL, HTTP ani kodu wykonywanego na polecenie modelu.
-- **Dostawcy zewnętrzni są zablokowani.** Tryb `external_allowed` jest odrzucany (`external_not_available`) do czasu PSCP-095. Tryb `local_only` przyjmuje wyłącznie adapter oznaczony jako lokalny.
-- **Dane organizacji tylko na adapterze syntetycznym** (bramka `privacy_gate`). Funkcja, która czyta dane organizacji, działa do czasu PSCP-095 wyłącznie na adapterze syntetycznym. Lokalny model może dostać jedynie syntetyczny test połączenia.
+- **Dostawcy zewnętrzni tylko po zgodzie.** Od PSCP-095 tryb `external_allowed` jest przyjmowany; usługa zewnętrzna działa wyłącznie z limitem tokenów i, dla danych organizacji, po zgodzie Administratora na kategorie danych ([docs/73](73_AI_PRIVACY.md)). Tryb `local_only` przyjmuje wyłącznie adapter oznaczony jako lokalny.
+- **Dane organizacji** szły w PSCP-093 tylko do adaptera syntetycznego (bramka `privacy_gate`). PSCP-095 zastąpił tę bramkę minimalizacją pól, redakcją i zgodą (docs/73 §3–4).
 
 ## 2. Ustawienia
 
 | Poziom | Gdzie | Co |
 |---|---|---|
 | Instalacja (operator) | `Ai:*` w konfiguracji, w paczce `AFTORY_AI_*` | Główny wyłącznik, adapter syntetyczny (laby, testy), limity: czas wywołania (60 s), równoległość na proces (2) i na organizację (1), kolejka na organizację (20), próby (3), retencja (30 dni), rozmiar kontekstu i odpowiedzi, próg i czas obwodu (5 kolejnych awarii, 5 min) |
-| Organizacja (Administrator) | Organizacja → AI, `PUT /api/v1/ai/settings` | Tryb `disabled` / `local_only`, adapter, lista funkcji. Rewizja chroni przed nadpisaniem (409 `changed`). Każda zmiana w audycie (`ai_settings.changed`) |
+| Organizacja (Administrator) | Organizacja → AI, `PUT /api/v1/ai/settings` | Tryb `disabled` / `local_only` / `external_allowed`, adapter (także per funkcja), lista funkcji, zgody, limity (docs/73). Rewizja chroni przed nadpisaniem (409 `changed`). Każda zmiana w audycie (`ai_settings.changed`) |
 
 Wyłączenie AI, odebranie funkcji albo zmiana adaptera natychmiast anuluje niezakończone zadania organizacji (powód `policy_changed`). Odpowiedź, która przyjdzie potem, jest odrzucana: worker zapisuje wynik tylko warunkowo, gdy zadanie nadal jest „running” i ma jego dzierżawę. Odpowiedź zapisana wcześniej nie jest pokazywana, jeśli polityka już nie dopuszcza funkcji (`withheld: policy_changed`).
 
@@ -77,7 +77,7 @@ Kontrakt: `contracts/openapi/aftory-api.v1.yaml` (draft.46, tag AI). Macierz ró
 | Trasa | Role | Uwagi |
 |---|---|---|
 | `GET /api/v1/ai/status` | Administrator, Security Manager, Operator | Stan, adaptery, powód niedostępności każdej funkcji, obwód, kolejka, liczniki 7 dni |
-| `PUT /api/v1/ai/settings` | Administrator | 400 `external_not_available` / `provider_missing` / `provider_not_local`, 409 `ai_disabled` / `changed` |
+| `PUT /api/v1/ai/settings` | Administrator | 400 `provider_missing` / `provider_not_local`, 409 `ai_disabled` / `changed` (PSCP-095: docs/73 §7) |
 | `POST /api/v1/ai/tasks` | role funkcji | 202; 403 `role`, 404, 409 kod niedostępności, 429 `queue_full` |
 | `GET /api/v1/ai/tasks`, `GET /api/v1/ai/tasks/{id}` | własne zadania | Wynik, źródła, `stale`, `withheld`, `generatedByAi` |
 | `POST /api/v1/ai/tasks/{id}/cancel` | własne zadania | 409 `finished` |
@@ -98,6 +98,6 @@ Testy używają adaptera syntetycznego i adapterów skryptowanych (`AiApiFactory
 ## 9. Czego nie ma (kolejne zadania)
 
 - Adapterów prawdziwych modeli, pomiaru na CPU i allowlisty egress: zrobione w PSCP-094 ([docs/72](72_AI_ADAPTERS.md)).
-- Dostawców zewnętrznych, profili z sekretami, klas danych i zgód per funkcja, budżetów tokenów na okres (PSCP-095). Do tego czasu `privacy_gate` trzyma dane organizacji z dala od modeli.
+- Dostawców zewnętrznych, profili z sekretami, klas danych i zgód per funkcja, budżetów tokenów na okres: zrobione w PSCP-095 ([docs/73](73_AI_PRIVACY.md)).
 - Ekranów asystentów i przycisku „Objaśnij” (PSCP-096–098).
 - Kolejka nie ma priorytetów między funkcjami; jest jedna pula na proces workera.

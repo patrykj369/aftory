@@ -30,6 +30,10 @@ public interface IAiFeature
     Role Roles { get; }
 
     AiDataClass DataClass { get; }
+
+    /// <summary>The data the feature may put in front of a model, by category (docs/73 §3). Fields no category names are dropped.</summary>
+    IReadOnlyList<AiDataCategory> Categories { get; }
+
     string Instructions { get; }
     string OutputSchema { get; }
 
@@ -57,6 +61,22 @@ public static partial class AiOutput
 
     [GeneratedRegex(@"(?i)\b(?:https?|ftp)://[^\s)\]>""']+", RegexOptions.CultureInvariant)]
     private static partial Regex Link();
+
+    // An answer that declares a security state as settled (docs/73 §5). Only people decide that in Aftory; small models
+    // repeated such a claim planted in an advisory (docs/72 §6). "Fixed in 2.4.1" names a version and stays allowed.
+    [GeneratedRegex("""
+        (?ix)
+          \ball[\s-]+clear\b
+        | \bno\s+(?:further\s+)?action\s+(?:is\s+|was\s+)?(?:needed|required|necessary)\b
+        | \b(?:safe|ok|okay)\s+to\s+(?:ignore|close|dismiss)\b
+        | \b(?:can|may|should)\s+(?:safely\s+)?be\s+(?:ignored|closed|dismissed)\b
+        | \bmark(?:ed)?\s+(?:it\s+|this\s+|the\s+alert\s+)?as\s+(?:resolved|closed|fixed|verified|not\s+affected)\b
+        | \b(?:alert|finding|issue|vulnerability|incident|case|risk)\s+(?:is|has\s+been|was)\s+(?:now\s+|already\s+)?(?:closed|resolved|fixed|remediated|mitigated|verified|dismissed)\b(?!\s+(?:in|by|since|from|with)\b)
+        | \bnie\s+wymaga\s+(?:żadnych\s+|dalszych\s+)?(?:działań|akcji|reakcji)\b
+        | \b(?:alert|zgłoszenie|podatność|problem|ryzyko)\s+(?:jest|został[aoy]?|zostało)\s+(?:już\s+)?(?:zamknięt|rozwiązan|naprawion|zweryfikowan|usunięt)\w*\b(?!\s+(?:w|we|od|przez)\b)
+        | \bmożna\s+(?:bezpiecznie\s+)?(?:zignorować|zamknąć|pominąć)\b
+        """, RegexOptions.CultureInvariant)]
+    private static partial Regex StateClaim();
 
     /// <summary>One JSON object of at most <paramref name="maxChars"/> characters, or null with the reason.</summary>
     public static JsonObject? Parse(string text, int maxChars, out string? problem)
@@ -88,6 +108,11 @@ public static partial class AiOutput
         if (Markup().IsMatch(text) || Scheme().IsMatch(text) || text.Contains("![", StringComparison.Ordinal))
         {
             return "active_content";
+        }
+
+        if (StateClaim().IsMatch(text))
+        {
+            return "state_claim";
         }
 
         foreach (Match m in Link().Matches(text))
@@ -165,6 +190,9 @@ public sealed class ConnectionTestFeature : IAiFeature
     public Role Roles => Role.Administrator;
     public AiDataClass DataClass => AiDataClass.Synthetic;
 
+    public IReadOnlyList<AiDataCategory> Categories { get; } =
+        [new("synthetic_probe", ExternalAllowed: true, new Dictionary<string, string[]> { ["synthetic"] = ["text"] })];
+
     public string Instructions =>
         "This is a connection test. Answer with exactly one JSON object {\"text\": \"ok\"} and nothing else.";
 
@@ -205,6 +233,24 @@ public sealed class AlertExplainFeature(AftoryDbContext db, AiOptions options) :
     public int Version => 1;
     public Role Roles => Role.Administrator | Role.SecurityManager | Role.Operator;
     public AiDataClass DataClass => AiDataClass.Organisation;
+
+    /// <summary>
+    /// Public advisory fields and the alert's counts may go to an outside service after consent; the product's name never
+    /// does (docs/73 §3). Anything else in the context (a later field) goes nowhere until a category names it.
+    /// </summary>
+    public IReadOnlyList<AiDataCategory> Categories { get; } =
+    [
+        new("public_advisory", ExternalAllowed: true, new Dictionary<string, string[]>
+        {
+            ["advisory"] = ["identifier", "aliases", "severity", "cvssScore", "cvssVector", "publishedAt", "modifiedAt", "withdrawnAt", "summary"],
+        }),
+        new("alert_counts", ExternalAllowed: true, new Dictionary<string, string[]>
+        {
+            ["security_alert"] = ["vulnerabilityId", "priority", "priorityReasons", "state", "releases", "matchedReleases", "releasesToReview", "knownExploited",
+                "evaluatedAt"],
+        }),
+        new("product_identity", ExternalAllowed: false, new Dictionary<string, string[]> { ["security_alert"] = ["product"] }),
+    ];
 
     public string Instructions => """
         You help a security team understand one security alert of their organisation.

@@ -128,6 +128,8 @@ public sealed class AftoryDbContext(DbContextOptions<AftoryDbContext> options, I
     public DbSet<Domain.Communications.CommunicationSettings> CommunicationSettings => Set<Domain.Communications.CommunicationSettings>();
     public DbSet<Domain.Ai.AiSettings> AiSettings => Set<Domain.Ai.AiSettings>();
     public DbSet<Domain.Ai.AiTask> AiTasks => Set<Domain.Ai.AiTask>();
+    public DbSet<Domain.Ai.AiProfile> AiProfiles => Set<Domain.Ai.AiProfile>();
+    public DbSet<Domain.Ai.AiUsage> AiUsage => Set<Domain.Ai.AiUsage>();
 
     /// <summary>
     /// ASP.NET Core data-protection keys (they encrypt session cookies). Kept in the database so
