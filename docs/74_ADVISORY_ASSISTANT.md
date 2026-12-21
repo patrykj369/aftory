@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 -->
 # 74. Asystent podatności i advisory (PSCP-096)
 
-**Status:** PSCP-096 zaimplementowane, PR do akceptacji. Specyfikacja: [docs/67](67_AI_LLM_INTEGRATION.md) §5, FR-095–096, testy T-AI-07–10 ([docs/08](08_TEST_VALIDATION.md)). Opiera się na bramie [docs/71](71_AI_GATEWAY.md), adapterach [docs/72](72_AI_ADAPTERS.md), prywatności [docs/73](73_AI_PRIVACY.md), alertach [docs/69](69_SECURITY_ALERTS.md) i komunikatach [docs/70](70_CUSTOMER_NOTICES.md).
+**Status:** PSCP-096 scalone 2026-12-21 (PR #78). Specyfikacja: [docs/67](67_AI_LLM_INTEGRATION.md) §5, FR-095–096, testy T-AI-07–10 ([docs/08](08_TEST_VALIDATION.md)). Opiera się na bramie [docs/71](71_AI_GATEWAY.md), adapterach [docs/72](72_AI_ADAPTERS.md), prywatności [docs/73](73_AI_PRIVACY.md), alertach [docs/69](69_SECURITY_ALERTS.md) i komunikatach [docs/70](70_CUSTOMER_NOTICES.md).
 
 Asystent ma dwie części. Przy alercie objaśnia advisory: co mówi źródło, które wersje naprawiają, gdzie źródła się różnią, czego nie wiadomo i czego brakuje do oceny. Przy komunikacie dla klientów pisze opcjonalny szkic treści. Obie części stoją na faktach, które Aftory wylicza regułami i pokazuje także z AI wyłączonym. Model te fakty tylko opisuje.
 
