@@ -2511,3 +2511,41 @@ tr[aria-selected='true'] {
   max-width: 520px;
   margin-top: var(--space-2);
 }
+/* An AI answer on a record's page (PSCP-096): set apart from the record's own facts, plain text, sources by name. */
+.ai-assist__answer {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--info);
+  border-radius: var(--radius-s);
+  background: var(--surface-2);
+}
+.ai-assist__answer > * {
+  margin: 0;
+}
+.ai-assist__answer h3 {
+  margin-top: var(--space-2);
+  font-size: var(--text-sm);
+}
+.ai-assist__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.ai-assist__list {
+  margin: 0;
+  padding-left: 1.2em;
+  display: grid;
+  gap: 4px;
+}
+.ai-assist__source {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  color: var(--muted);
+  font-size: 0.75rem;
+}

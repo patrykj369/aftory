@@ -82,7 +82,7 @@ Kontrakt: `contracts/openapi/aftory-api.v1.yaml` (draft.46, tag AI). Macierz ró
 | `GET /api/v1/ai/tasks`, `GET /api/v1/ai/tasks/{id}` | własne zadania | Wynik, źródła, `stale`, `withheld`, `generatedByAi` |
 | `POST /api/v1/ai/tasks/{id}/cancel` | własne zadania | 409 `finished` |
 
-Ekran: Organizacja → AI (Administrator). Pokazuje stan (domyślnie „Wyłączone”), tryb, adapter i funkcje z powodem niedostępności, test połączenia, liczniki oraz ostatnie zadania tej osoby. Przycisk „Objaśnij” przy alercie dojdzie w PSCP-096.
+Ekran: Organizacja → AI (Administrator). Pokazuje stan (domyślnie „Wyłączone”), tryb, adapter i funkcje z powodem niedostępności, test połączenia, liczniki oraz ostatnie zadania tej osoby. Przycisk „Objaśnij” przy alercie i szkic komunikatu: PSCP-096 ([docs/74](74_ADVISORY_ASSISTANT.md)).
 
 ## 8. Testy
 
@@ -99,5 +99,5 @@ Testy używają adaptera syntetycznego i adapterów skryptowanych (`AiApiFactory
 
 - Adapterów prawdziwych modeli, pomiaru na CPU i allowlisty egress: zrobione w PSCP-094 ([docs/72](72_AI_ADAPTERS.md)).
 - Dostawców zewnętrznych, profili z sekretami, klas danych i zgód per funkcja, budżetów tokenów na okres: zrobione w PSCP-095 ([docs/73](73_AI_PRIVACY.md)).
-- Ekranów asystentów i przycisku „Objaśnij” (PSCP-096–098).
+- Ekranów asystentów (PSCP-097–098). „Objaśnij” przy alercie i szkic komunikatu: PSCP-096 ([docs/74](74_ADVISORY_ASSISTANT.md)).
 - Kolejka nie ma priorytetów między funkcjami; jest jedna pula na proces workera.

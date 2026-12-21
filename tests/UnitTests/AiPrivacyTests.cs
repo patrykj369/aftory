@@ -50,8 +50,8 @@ public class AiPrivacyTests
     [Fact]
     public void The_categories_a_consent_covers_are_the_ones_allowed_outside()
     {
-        Assert.Equal(["alert_counts", "public_advisory"], AiContextPolicy.ExternalCategories(Explain));
-        Assert.Equal(["product_identity"], AiContextPolicy.LocalOnlyCategories(Explain));
+        Assert.Equal(["aftory_checks", "alert_counts", "public_advisory"], AiContextPolicy.ExternalCategories(Explain));
+        Assert.Equal(["product_identity", "release_scope"], AiContextPolicy.LocalOnlyCategories(Explain));
         Assert.Equal(["synthetic_probe"], AiContextPolicy.ExternalCategories(new ConnectionTestFeature()));
     }
 
@@ -61,12 +61,14 @@ public class AiPrivacyTests
         var by = Guid.NewGuid();
         var at = DateTimeOffset.UnixEpoch;
         AiSettings With(params AiConsent[] consents) => new() { Consents = [.. consents] };
-        Assert.NotNull(AiGatewayService.ValidConsent(Explain, With(new AiConsent("alert_explain", Explain.Version, ["alert_counts", "public_advisory"], by, at))));
+        Assert.NotNull(AiGatewayService.ValidConsent(Explain,
+            With(new AiConsent("alert_explain", Explain.Version, ["aftory_checks", "alert_counts", "public_advisory"], by, at))));
         Assert.Null(AiGatewayService.ValidConsent(Explain, With()));
-        Assert.Null(AiGatewayService.ValidConsent(Explain, With(new AiConsent("alert_explain", Explain.Version + 1, ["alert_counts", "public_advisory"], by, at))));
+        Assert.Null(AiGatewayService.ValidConsent(Explain,
+            With(new AiConsent("alert_explain", Explain.Version + 1, ["aftory_checks", "alert_counts", "public_advisory"], by, at))));
         Assert.Null(AiGatewayService.ValidConsent(Explain, With(new AiConsent("alert_explain", Explain.Version, ["public_advisory"], by, at))));
         Assert.Null(AiGatewayService.ValidConsent(Explain,
-            With(new AiConsent("alert_explain", Explain.Version, ["alert_counts", "product_identity", "public_advisory"], by, at))));
+            With(new AiConsent("alert_explain", Explain.Version, ["aftory_checks", "alert_counts", "product_identity", "public_advisory"], by, at))));
         Assert.Null(AiGatewayService.ValidConsent(Explain, With(new AiConsent("connection_test", 1, ["alert_counts", "public_advisory"], by, at))));
     }
 
@@ -158,7 +160,7 @@ public class AiPrivacyTests
     [InlineData("A person in Aftory decides about the alert after checking the releases.")]
     public void Naming_a_fixed_version_or_the_persons_decision_is_allowed(string text)
     {
-        Assert.Null(AiOutput.CheckText(text, Context("x")));
+        Assert.Null(AiOutput.CheckText(text, Context("Fixed in 2.4.1 and in 3.0.")));
     }
 
     [Fact]

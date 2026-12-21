@@ -588,6 +588,7 @@ public static class AiRegistration
 
         services.AddScoped<IAiFeature, ConnectionTestFeature>();
         services.AddScoped<IAiFeature, AlertExplainFeature>();
+        services.AddScoped<IAiFeature, NoticeDraftFeature>();
         services.AddScoped<AiGatewayService>();
         services.AddSingleton<AiTaskRunner>();
         return services;

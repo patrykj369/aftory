@@ -37,7 +37,8 @@ public sealed record AlertScopeRow(Guid ReleaseId, string ReleaseExternalId, str
 
 public sealed record AlertDeliveryView(AlertDelivery Delivery, string? Recipient, string? WebhookName, WebhookDeliveryStatus? WebhookStatus, string? WebhookError);
 
-public sealed record AlertDetail(AlertView View, IReadOnlyList<SecurityAlertEvent> Events, IReadOnlyList<AlertDeliveryView> Deliveries, IReadOnlyList<AlertScopeRow> Scope);
+public sealed record AlertDetail(AlertView View, IReadOnlyList<SecurityAlertEvent> Events, IReadOnlyList<AlertDeliveryView> Deliveries, IReadOnlyList<AlertScopeRow> Scope,
+    AdvisoryBrief Facts);
 
 public sealed record ChannelStatus(string Channel, bool Available, int Sent, int Failed, int Unavailable, int Waiting);
 
@@ -347,12 +348,13 @@ public sealed partial class AlertService(AftoryDbContext db, ITenantScope scope,
                                where r.ProductId == alert.ProductId
                                orderby r.ExternalId, m.ComponentName
                                select new AlertScopeRow(r.Id, r.ExternalId, m.ComponentName, m.ComponentVersion, m.State, m.Id)).Take(500).ToListAsync(ct);
+        var (facts, _) = await new AlertFactsReader(db).ReadAsync(alert, view.Advisory, ct);
         return new(view, events, [.. deliveries.Select(d =>
         {
             var w = d.WebhookDeliveryId is { } wid && webhookDeliveries.TryGetValue(wid, out var x) ? x : null;
             return new AlertDeliveryView(d, d.UserId is { } u ? names.GetValueOrDefault(u) : null,
                 d.WebhookEndpointId is { } e ? endpoints.GetValueOrDefault(e) : null, w?.Status, w?.LastError);
-        })], scopeRows);
+        })], scopeRows, facts);
     }
 
     private async Task<List<AlertView>> ViewsAsync(List<SecurityAlert> alerts, CancellationToken ct)

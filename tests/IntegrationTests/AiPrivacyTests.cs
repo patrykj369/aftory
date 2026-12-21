@@ -189,8 +189,8 @@ public partial class AiGatewayTests
         Assert.Null(Reason(status, AiFeatureKeys.ConnectionTest));
         Assert.Equal("consent_needed", Reason(status, AiFeatureKeys.AlertExplain));
         var explain = Feature(status, AiFeatureKeys.AlertExplain);
-        Assert.Equal(["alert_counts", "public_advisory"], explain["externalCategories"]!.AsArray().Select(c => c!.GetValue<string>()));
-        Assert.Equal(["product_identity"], explain["localOnlyCategories"]!.AsArray().Select(c => c!.GetValue<string>()));
+        Assert.Equal(["aftory_checks", "alert_counts", "public_advisory"], explain["externalCategories"]!.AsArray().Select(c => c!.GetValue<string>()));
+        Assert.Equal(["product_identity", "release_scope"], explain["localOnlyCategories"]!.AsArray().Select(c => c!.GetValue<string>()));
         Assert.Equal("consent_needed", await Refused(await AskAsync(sm.Client, AiFeatureKeys.AlertExplain, new { alertId = alert.Id }), HttpStatusCode.Conflict));
         await QueueAsync(a.Admin.Client, AiFeatureKeys.ConnectionTest);
         Assert.Equal(1, await RunAsync());
@@ -200,7 +200,7 @@ public partial class AiGatewayTests
         // The Administrator agrees: the alert goes out without the product's name, and the answer says what stayed home.
         status = await SetAsync(a.Admin.Client, new JsonObject { ["consents"] = new JsonArray("alert_explain") });
         Assert.Null(Reason(status, AiFeatureKeys.AlertExplain));
-        Assert.Equal(["alert_counts", "public_advisory"], Feature(status, AiFeatureKeys.AlertExplain)["consent"]!["categories"]!.AsArray()
+        Assert.Equal(["aftory_checks", "alert_counts", "public_advisory"], Feature(status, AiFeatureKeys.AlertExplain)["consent"]!["categories"]!.AsArray()
             .Select(c => c!.GetValue<string>()));
         var sent = await QueueAsync(sm.Client, AiFeatureKeys.AlertExplain, new { alertId = alert.Id });
         Assert.Equal(1, await RunAsync());
@@ -210,7 +210,8 @@ public partial class AiGatewayTests
         Assert.DoesNotContain("\\u0022product\\u0022", body, StringComparison.Ordinal);
         var detail = await Expect<JsonObject>(await sm.Client.GetAsync(U($"/api/v1/ai/tasks/{sent.Id}")));
         Assert.Equal("completed", detail["task"]!["state"]!.GetValue<string>());
-        Assert.Equal(["alert.product"], detail["omitted"]!.AsArray().Select(o => o!.GetValue<string>()));
+        Assert.Equal(["alert.product", "scope.releases", "scope.total"], detail["omitted"]!.AsArray().Select(o => o!.GetValue<string>()));
+        Assert.DoesNotContain("componentVersion", body, StringComparison.Ordinal);
 
         // Withdrawing the consent stops what waits; nothing more goes out.
         var waiting = await QueueAsync(sm.Client, AiFeatureKeys.AlertExplain, new { alertId = alert.Id });

@@ -5,6 +5,7 @@ import type { AlertDetail, AlertingStatus, SecurityAlert } from '../api/alerts';
 import { ApiError } from '../api/client';
 import type { Membership, Role } from '../api/identity';
 import { I18nProvider } from '../i18n/I18nProvider';
+import { aiAnswer, aiClient, noAi } from '../testing/ai';
 import { SecurityAlertDetail, SecurityAlerts, type AlertsClient } from './SecurityAlerts';
 
 afterEach(cleanup);
@@ -97,6 +98,25 @@ const detail: AlertDetail = {
     },
   ],
   scope: [{ matchId: 'm1', releaseId: 'r1', releaseExternalId: 'billing-2.4.1', componentName: 'parser', componentVersion: '1.0.0', state: 'matched' }],
+  facts: {
+    packages: [{ ecosystem: 'npm', package: 'parser', introduced: ['0'], fixed: ['1.0.1'], lastAffected: [], listedVersions: 0 }],
+    fixInSource: true,
+    related: [
+      {
+        identifier: 'CVE-2026-0001',
+        severity: 'high',
+        cvssScore: 7.5,
+        withdrawnAt: null,
+        packages: [{ ecosystem: 'npm', package: 'parser', introduced: ['0'], fixed: ['1.1.0'], lastAffected: [], listedVersions: 0 }],
+      },
+    ],
+    conflicts: [
+      { code: 'severity_differs', advisory: 'CVE-2026-0001', package: null },
+      { code: 'fix_differs', advisory: 'CVE-2026-0001', package: 'parser' },
+    ],
+    assessments: { affected: 0, fixed: 0, notAffected: 0, unknown: 0, reviewRequired: 0, notAssessed: 1 },
+    gaps: ['versions_to_review', 'not_assessed'],
+  },
 };
 
 const client = (over: Partial<AlertsClient> = {}): AlertsClient => ({
@@ -141,7 +161,7 @@ describe('SecurityAlertDetail', () => {
     const c = client();
     render(
       <I18nProvider initialLocale="en">
-        <SecurityAlertDetail tenant={tenant(['operator'])} alertId={alert.id} client={c} />
+        <SecurityAlertDetail tenant={tenant(['operator'])} alertId={alert.id} client={c} aiClient={noAi} />
       </I18nProvider>,
     );
     expect(await screen.findByRole('heading', { name: 'CVE-2026-0001' })).toBeTruthy();
@@ -158,7 +178,7 @@ describe('SecurityAlertDetail', () => {
     const c = client({ resolveAlert: vi.fn(() => Promise.reject(new ApiError(409))) });
     render(
       <I18nProvider initialLocale="en">
-        <SecurityAlertDetail tenant={tenant(['security-manager'])} alertId={alert.id} client={c} />
+        <SecurityAlertDetail tenant={tenant(['security-manager'])} alertId={alert.id} client={c} aiClient={noAi} />
       </I18nProvider>,
     );
     fireEvent.click(await screen.findByRole('button', { name: 'Close the alert' }));
@@ -173,10 +193,74 @@ describe('SecurityAlertDetail', () => {
   it('gives a viewer no actions', async () => {
     render(
       <I18nProvider initialLocale="en">
-        <SecurityAlertDetail tenant={tenant(['viewer'])} alertId={alert.id} client={client()} />
+        <SecurityAlertDetail tenant={tenant(['viewer'])} alertId={alert.id} client={client()} aiClient={noAi} />
       </I18nProvider>,
     );
     await screen.findByRole('heading', { name: 'CVE-2026-0001' });
     expect(screen.queryByRole('button', { name: 'Acknowledge' })).toBeNull();
+  });
+
+  it('shows what the sources say by rules, with AI off, to a viewer too', async () => {
+    render(
+      <I18nProvider initialLocale="en">
+        <SecurityAlertDetail tenant={tenant(['viewer'])} alertId={alert.id} client={client()} aiClient={noAi} />
+      </I18nProvider>,
+    );
+    expect(await screen.findByRole('heading', { name: 'What the sources say' })).toBeTruthy();
+    expect(screen.getByText('parser (npm): fixed in 1.0.1')).toBeTruthy();
+    expect(screen.getByText('CVE-2026-0001 gives a different severity.')).toBeTruthy();
+    expect(screen.getByText('CVE-2026-0001 names other fixed versions for parser.')).toBeTruthy();
+    expect(screen.getByText('Some releases in scope have no approved assessment.')).toBeTruthy();
+    expect(screen.getByText(/1 not assessed/)).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Explanation' })).toBeNull();
+    expect(noAi.getAiStatus).not.toHaveBeenCalled();
+  });
+
+  it('explains the alert with AI when the organisation switched it on, citing the data', async () => {
+    const ai = aiClient(
+      'alert_explain',
+      aiAnswer({
+        summary: 'Two advisories disagree on the fixed version of parser.',
+        points: [{ text: 'GHSA-xxxx-yyyy-zzzz names 1.0.1.', sources: ['advisory'] }],
+        unknowns: [],
+        missing: ['Which fixed version the vendor ships.'],
+        limitations: ['Runtime evidence is not part of this explanation.'],
+      }),
+    );
+    render(
+      <I18nProvider initialLocale="en">
+        <SecurityAlertDetail tenant={tenant(['operator'])} alertId={alert.id} client={client()} aiClient={ai} aiPollMs={0} />
+      </I18nProvider>,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Explain this alert' }));
+    expect(await screen.findByText('Two advisories disagree on the fixed version of parser.')).toBeTruthy();
+    expect(ai.requestAiTask).toHaveBeenCalledWith('t1', 'alert_explain', { alertId: alert.id }, 'en');
+    expect(screen.getByText('Written by AI')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Still to establish before assessing' })).toBeTruthy();
+    expect(screen.getByText('Which fixed version the vendor ships.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'advisory' }).getAttribute('href')).toBe('https://osv.dev/vulnerability/GHSA-xxxx-yyyy-zzzz');
+    expect(screen.getByRole('button', { name: 'Ask again' })).toBeTruthy();
+  });
+
+  it('says why an answer was refused, and why the help is unavailable, in plain words', async () => {
+    const refused = aiClient('alert_explain', aiAnswer(null, { state: 'failed', reason: 'invalid_output:unknown_number' }));
+    render(
+      <I18nProvider initialLocale="en">
+        <SecurityAlertDetail tenant={tenant(['security-manager'])} alertId={alert.id} client={client()} aiClient={refused} aiPollMs={0} />
+      </I18nProvider>,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Explain this alert' }));
+    expect(await screen.findByText(/it named a number or version that is not in the data/)).toBeTruthy();
+    cleanup();
+
+    const blocked = aiClient('alert_explain', aiAnswer(null), 'consent_needed');
+    render(
+      <I18nProvider initialLocale="pl">
+        <SecurityAlertDetail tenant={tenant(['administrator'])} alertId={alert.id} client={client()} aiClient={blocked} />
+      </I18nProvider>,
+    );
+    expect(await screen.findByRole('heading', { name: 'Objaśnienie' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Objaśnij alert' })).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Co mówią źródła' })).toBeTruthy();
   });
 });

@@ -45,6 +45,8 @@ Każda funkcja deklaruje kategorie danych: które pola których elementów konte
 | `alert_explain` | `alert_counts` | identyfikator podatności, priorytet i powody, stan, liczby wydań i dopasowań, KEV, czas oceny | tak, po zgodzie |
 | `alert_explain` | `product_identity` | nazwa produktu | **nigdy** |
 
+Od PSCP-096 `alert_explain` ma wersję 2 z kategoriami `aftory_checks` (na zewnątrz po zgodzie) i `release_scope` (nigdy), a nowa funkcja `notice_draft` kategorie `public_advisory`, `release_versions` i `product_identity`: [docs/74](74_ADVISORY_ASSISTANT.md) §3–4.
+
 Minimalizacja (`AiContextPolicy.Apply`) działa na serwerze, przed adapterem, osobno dla każdego wywołania. Potem każdy tekst w kontekście (także w listach i zagnieżdżeniach) przechodzi redakcję:
 
 | Wzorzec | Zamiana |
@@ -133,7 +135,7 @@ Wszystkie testy działają na adapterach skryptowanych i nagrywającym transporc
 
 ## 9. Czego nie ma
 
-- Ekranów asystentów i przycisku „Objaśnij” (PSCP-096–098). Nowe funkcje muszą zadeklarować kategorie danych; funkcja bez kategorii nic nie wysyła.
+- Ekranów asystentów PSCP-097–098 („Objaśnij” i szkic komunikatu: PSCP-096, [docs/74](74_ADVISORY_ASSISTANT.md)). Nowe funkcje muszą zadeklarować kategorie danych; funkcja bez kategorii nic nie wysyła.
 - Zewnętrznego magazynu sekretów (Vault, KMS). Klucze są w bazie, zaszyfrowane kluczami Data Protection.
 - Kosztu w walucie i alertu o zbliżaniu się do limitu.
 - Redakcji IPv6, nazw hostów i danych osobowych w zwykłym tekście (poza e-mailem). Lista pól jest pierwszą linią obrony.

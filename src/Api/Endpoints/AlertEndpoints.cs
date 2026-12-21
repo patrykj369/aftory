@@ -3,6 +3,7 @@
 using System.Text.Json.Serialization;
 using Aftory.Api.Auth;
 using Aftory.Api.Http;
+using Aftory.Domain.Advisories;
 using Aftory.Domain.Alerts;
 using Aftory.Domain.Identity;
 using Aftory.Infrastructure.Alerts;
@@ -39,8 +40,21 @@ internal static class AlertEndpoints
 
     public sealed record AlertScopeDto(Guid MatchId, Guid ReleaseId, string ReleaseExternalId, string ComponentName, string? ComponentVersion, string State);
 
+    public sealed record PackageFixesDto(string Ecosystem, string Package, IReadOnlyList<string> Introduced, IReadOnlyList<string> Fixed,
+        IReadOnlyList<string> LastAffected, int ListedVersions);
+
+    public sealed record RelatedAdvisoryDto(string Identifier, string Severity, double? CvssScore, DateTimeOffset? WithdrawnAt, IReadOnlyList<PackageFixesDto> Packages);
+
+    public sealed record ConflictDto(string Code, string? Advisory, string? Package);
+
+    public sealed record AssessmentCountsDto(int Affected, int Fixed, int NotAffected, int Unknown, int ReviewRequired, int NotAssessed);
+
+    /// <summary>What the sources and the organisation's records say about the alert, by rules (PSCP-096, docs/74 §2). The same with AI off.</summary>
+    public sealed record AlertFactsDto(IReadOnlyList<PackageFixesDto> Packages, bool FixInSource, IReadOnlyList<RelatedAdvisoryDto> Related,
+        IReadOnlyList<ConflictDto> Conflicts, AssessmentCountsDto Assessments, IReadOnlyList<string> Gaps);
+
     public sealed record AlertDetailDto(AlertDto Alert, IReadOnlyList<AlertEventDto> Events, IReadOnlyList<AlertDeliveryDto> Deliveries,
-        IReadOnlyList<AlertScopeDto> Scope);
+        IReadOnlyList<AlertScopeDto> Scope, AlertFactsDto Facts);
 
     [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
     public sealed record AcknowledgeBody(bool? TakeOwnership);
@@ -122,7 +136,7 @@ internal static class AlertEndpoints
                             e.Kind == "escalated" ? null : e.Note))],
                         [.. d.Deliveries.Select(ToDto)],
                         [.. d.Scope.Select(s => new AlertScopeDto(s.MatchId, s.ReleaseId, s.ReleaseExternalId, s.ComponentName, s.ComponentVersion,
-                            SnakeEnumPublic.ToWire(s.State)))]))
+                            SnakeEnumPublic.ToWire(s.State)))], ToDto(d.Facts)))
                     : Problems.NotFound())
             .WithName("GetSecurityAlert").WithTags("Security alerts").RequireTenant(Roles.All);
 
@@ -220,6 +234,14 @@ internal static class AlertEndpoints
             a.ProductId, v.ProductName, new AdvisoryRefDto(adv.Id, adv.Identifier, adv.Aliases, adv.Summary, SnakeEnumPublic.ToWire(adv.Severity), adv.CvssScore,
                 adv.Url, adv.WithdrawnAt));
     }
+
+    private static PackageFixesDto ToDto(PackageFixes p) => new(p.Ecosystem, p.Package, p.Introduced, p.Fixed, p.LastAffected, p.ListedVersions);
+
+    private static AlertFactsDto ToDto(AdvisoryBrief f) => new([.. f.Packages.Select(ToDto)], f.FixInSource,
+        [.. f.Related.Select(r => new RelatedAdvisoryDto(r.Identifier, SnakeEnumPublic.ToWire(r.Severity), r.CvssScore, r.WithdrawnAt, [.. r.Packages.Select(ToDto)]))],
+        [.. f.Conflicts.Select(c => new ConflictDto(c.Code, c.Advisory, c.Package))],
+        new AssessmentCountsDto(f.Assessments.Affected, f.Assessments.Fixed, f.Assessments.NotAffected, f.Assessments.Unknown, f.Assessments.ReviewRequired,
+            f.Assessments.NotAssessed), f.Gaps);
 
     private static AlertDeliveryDto ToDto(AlertDeliveryView v)
     {

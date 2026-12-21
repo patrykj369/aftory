@@ -3,9 +3,11 @@
 using System.Text.Json.Serialization;
 using Aftory.Api.Auth;
 using Aftory.Api.Http;
+using Aftory.Domain.Ai;
 using Aftory.Domain.Alerts;
 using Aftory.Domain.Communications;
 using Aftory.Domain.Identity;
+using Aftory.Infrastructure.Ai;
 using Aftory.Infrastructure.Communications;
 using Aftory.Infrastructure.Persistence.Configurations;
 
@@ -67,7 +69,7 @@ internal static class NoticeEndpoints
     public sealed record CreateBody(Guid? ProductId, string? VulnerabilityId);
 
     [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-    public sealed record ReviseBody(int? Revision, NoticeContent? Content, RecipientOverrides? Overrides, bool? UseTemplate, string? Note);
+    public sealed record ReviseBody(int? Revision, NoticeContent? Content, RecipientOverrides? Overrides, bool? UseTemplate, string? Note, Guid? AiTaskId);
 
     [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
     public sealed record RevisionBody(int? Revision);
@@ -182,8 +184,20 @@ internal static class NoticeEndpoints
             .WithName("PreviewCustomerNotice").WithTags("Customer notices").RequireTenant(Roles.All);
 
         app.MapPut("/api/v1/customer-notices/{noticeId:guid}", async (Guid noticeId, ReviseBody body, MemberContext member, CommunicationService notices,
-                CancellationToken ct) => await AnswerDetail(await notices.ReviseAsync(noticeId,
-                    new ReviseInput(body.Revision, body.Content, body.Overrides, body.UseTemplate ?? false, body.Note), member.UserId, ct), notices, member, ct))
+                AiGatewayService ai, CancellationToken ct) =>
+            {
+                // A text started from an AI draft names the draft: it must be the person's own finished draft of this notice (PSCP-096).
+                if (body.AiTaskId is { } taskId && (body.Content is null || body.UseTemplate == true
+                    || await ai.GetAsync(taskId, member.UserId, member.Roles, ct) is not { Task.State: AiTaskState.Completed, Result: not null, Withheld: null } view
+                    || view.Task.Feature != AiFeatureKeys.NoticeDraft
+                    || AiRegistration.Refs(view.Task)["noticeId"]?.GetValue<string>() is not { } refId || !Guid.TryParse(refId, out var refGuid) || refGuid != noticeId))
+                {
+                    return Problems.Validation("aiTaskId", "Not a finished AI draft of this notice that you asked for, or no edited content was sent with it.");
+                }
+
+                return await AnswerDetail(await notices.ReviseAsync(noticeId,
+                    new ReviseInput(body.Revision, body.Content, body.Overrides, body.UseTemplate ?? false, body.Note, body.AiTaskId), member.UserId, ct), notices, member, ct);
+            })
             .WithName("ReviseCustomerNotice").WithTags("Customer notices").RequireTenant(Writers);
 
         app.MapPost("/api/v1/customer-notices/{noticeId:guid}/submit", async (Guid noticeId, RevisionBody body, MemberContext member, CommunicationService notices,

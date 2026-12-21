@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 import { useEffect, useState, type FormEvent } from 'react';
+import type { AiTaskDetail } from '../api/ai';
 import type { AlertPriority } from '../api/alerts';
 import { ApiError } from '../api/client';
 import * as identityApi from '../api/identity';
@@ -24,6 +25,7 @@ import {
 import * as productsApi from '../api/products';
 import type { Product } from '../api/products';
 import { AddForm } from '../components/AddForm';
+import { AiAssist, AnswerList, type AiAssistClient } from '../components/AiAssist';
 import { MetricStrip } from '../components/Metric';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
@@ -473,7 +475,19 @@ function withDecision(o: NoticeOverrides, customerId: string, decision: 'exclude
  * what each email did and the full history. Recipients and reasons are the server's; a person only leaves customers out
  * or adds them, each with a reason.
  */
-export function CustomerNoticeDetailPage({ tenant, noticeId, client = defaultClient }: { tenant: Membership; noticeId: string; client?: NoticesClient }) {
+export function CustomerNoticeDetailPage({
+  tenant,
+  noticeId,
+  client = defaultClient,
+  aiClient,
+  aiPollMs,
+}: {
+  tenant: Membership;
+  noticeId: string;
+  client?: NoticesClient;
+  aiClient?: AiAssistClient;
+  aiPollMs?: number;
+}) {
   const { t, formatDateTime } = useI18n();
   const [load, setLoad] = useState<Load<CustomerNoticeDetail>>({ kind: 'loading' });
   const [version, setVersion] = useState(0);
@@ -542,7 +556,7 @@ export function CustomerNoticeDetailPage({ tenant, noticeId, client = defaultCli
   const included = d.recipients.customers.filter((c) => c.included);
   const missing = included.filter((c) => c.contacts.length === 0).length;
   const excluded = d.recipients.customers.length - included.length;
-  const revise = (input: { content?: NoticeContent; overrides?: NoticeOverrides; useTemplate?: boolean; note?: string }) =>
+  const revise = (input: { content?: NoticeContent; overrides?: NoticeOverrides; useTemplate?: boolean; note?: string; aiTaskId?: string }) =>
     act(() => client.reviseNotice(tenant.tenantId, n.id, { revision: n.revision, ...input }), 'notices.done.revised');
 
   const submitNote = (e: FormEvent) => {
@@ -767,10 +781,14 @@ export function CustomerNoticeDetailPage({ tenant, noticeId, client = defaultCli
       <PreviewPanel tenant={tenant} client={client} detail={d} />
       <ContentPanel
         key={`${n.id}:${n.revision}`}
+        tenant={tenant}
+        noticeId={n.id}
+        aiClient={aiClient}
+        aiPollMs={aiPollMs}
         content={d.content}
         canWrite={canWrite && editable(n.state)}
         busy={busy}
-        onSave={(content, why) => revise({ content, note: why || undefined })}
+        onSave={(content, why, aiTaskId) => revise({ content, note: why || undefined, aiTaskId })}
         onTemplate={() => void revise({ useTemplate: true })}
       />
       <DeliveriesPanel
@@ -849,7 +867,7 @@ export function CustomerNoticeDetailPage({ tenant, noticeId, client = defaultCli
 function eventNote(kind: string, note: string | null, t: (key: MessageKey) => string): string | null {
   if (!note) return null;
   if (kind === 'approval_invalidated') return t(note === 'scope_changed' ? 'notices.invalidated.scope' : 'notices.invalidated.revised');
-  if (kind.startsWith('delivery_') || kind === 'retry_requested' || kind === 'finished' || kind === 'campaign_linked') return null;
+  if (kind.startsWith('delivery_') || kind === 'retry_requested' || kind === 'finished' || kind === 'campaign_linked' || kind === 'ai_draft_used') return null;
   return note;
 }
 
@@ -1105,28 +1123,44 @@ function PreviewPanel({ tenant, client, detail }: { tenant: Membership; client: 
 }
 
 function ContentPanel({
+  tenant,
+  noticeId,
+  aiClient,
+  aiPollMs,
   content,
   canWrite,
   busy,
   onSave,
   onTemplate,
 }: {
+  tenant: Membership;
+  noticeId: string;
+  aiClient?: AiAssistClient;
+  aiPollMs?: number;
   content: NoticeContent;
   canWrite: boolean;
   busy: boolean;
-  onSave: (content: NoticeContent, note: string) => Promise<boolean>;
+  onSave: (content: NoticeContent, note: string, aiTaskId?: string) => Promise<boolean>;
   onTemplate: () => void;
 }) {
   const { t } = useI18n();
   const [language, setLanguage] = useState<NoticeLanguage>('en');
   const [draft, setDraft] = useState(content);
   const [note, setNote] = useState('');
+  const [aiTaskId, setAiTaskId] = useState<string | undefined>(undefined);
   const changed = JSON.stringify(draft) !== JSON.stringify(content);
   const set = (field: keyof NoticeText, value: string) => setDraft({ ...draft, [language]: { ...draft[language], [field]: value } });
 
   const save = (e: FormEvent) => {
     e.preventDefault();
-    void onSave(draft, note.trim()).then((ok) => ok && setNote(''));
+    void onSave(draft, note.trim(), aiTaskId).then((ok) => ok && setNote(''));
+  };
+
+  const takeDraft = (detail: AiTaskDetail) => {
+    const r = detail.result ?? {};
+    if (typeof r.subject !== 'string' || typeof r.body !== 'string') return;
+    setDraft({ ...draft, [language]: { subject: r.subject, body: withPlaceholders(r.body, language) } });
+    setAiTaskId(detail.task.id);
   };
 
   return (
@@ -1153,6 +1187,7 @@ function ContentPanel({
             <textarea className="mono" rows={16} value={draft[language].body} onChange={(e) => set('body', e.target.value)} maxLength={20000} required />
           </label>
           <p className="hint">{t('notices.placeholders')}</p>
+          {aiTaskId && changed && <p className="hint">{t('notices.ai.used')}</p>}
           <label className="field">
             <span>{t('notices.changeNote')}</span>
             <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} />
@@ -1172,9 +1207,58 @@ function ContentPanel({
           <pre className="mail-preview__body">{content[language].body}</pre>
         </article>
       )}
+      {canWrite && (
+        <AiAssist
+          key={language}
+          tenant={tenant}
+          feature="notice_draft"
+          refs={{ noticeId }}
+          language={language}
+          title={t('notices.ai')}
+          lead={t('notices.ai.lead')}
+          runLabel={t('notices.ai.run')}
+          client={aiClient}
+          pollMs={aiPollMs}
+        >
+          {(detail) => (
+            <>
+              <article className="mail-preview">
+                <p className="mail-preview__subject">{String(detail.result?.subject ?? '')}</p>
+                <pre className="mail-preview__body">{withPlaceholders(String(detail.result?.body ?? ''), language)}</pre>
+              </article>
+              {withPlaceholders(String(detail.result?.body ?? ''), language) !== String(detail.result?.body ?? '') && (
+                <p className="hint">{t('notices.ai.completed')}</p>
+              )}
+              <AnswerList title={t('notices.ai.notes')} items={detail.result?.notes} />
+              <div className="actions-row">
+                <button type="button" className="button-secondary" disabled={busy} onClick={() => takeDraft(detail)}>
+                  {t('notices.ai.use')}
+                </button>
+              </div>
+            </>
+          )}
+        </AiAssist>
+      )}
     </section>
   );
 }
+
+/**
+ * The template's greeting and installations lines (Notices.Render), in the notice's language, for a draft that left the
+ * placeholders out (docs/74 §4). Notice text, not interface text: it follows the edited language, not the reader's.
+ */
+const placeholderLines: Record<NoticeLanguage, { greeting: string; installations: string }> = {
+  en: { greeting: 'Hello {{customer}},', installations: 'Your installations:\n{{installations}}' },
+  pl: { greeting: 'Dzień dobry, {{customer}},', installations: 'Państwa instalacje:\n{{installations}}' },
+};
+
+const withPlaceholders = (body: string, language: NoticeLanguage) => {
+  const lines = placeholderLines[language];
+  let text = body.trim();
+  if (!text.includes('{{customer}}')) text = `${lines.greeting}\n\n${text}`;
+  if (!text.includes('{{installations}}')) text = `${text}\n\n${lines.installations}`;
+  return text === body.trim() ? body : text;
+};
 
 function DeliveriesPanel({
   detail,

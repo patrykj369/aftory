@@ -156,18 +156,22 @@ public sealed class FakeAiProvider : IAiProvider
         {
             AiFeatureKeys.ConnectionTest => new JsonObject { ["text"] = "ok" },
             AiFeatureKeys.AlertExplain => Explain(request.Context),
+            AiFeatureKeys.NoticeDraft => Draft(request.Context, request.Language),
             _ => throw new AiProviderException("The synthetic adapter does not know this feature.", AiFailure.Permanent),
         };
         return Task.FromResult(new AiResponse(answer.ToJsonString(), "synthetic-rules-v1"));
     }
 
+    private static string? Str(JsonNode? node) => node is JsonValue v && v.TryGetValue<string>(out var s) ? s : null;
+
     private static JsonObject Explain(AiContext context)
     {
         var advisory = context.Items.FirstOrDefault(i => i.Id == "advisory")?.Content;
         var alert = context.Items.FirstOrDefault(i => i.Id == "alert")?.Content;
-        var id = advisory?["identifier"]?.GetValue<string>() ?? "?";
-        var severity = advisory?["severity"]?.GetValue<string>() ?? "unknown";
-        var product = alert?["product"]?.GetValue<string>() ?? "?";
+        var checks = context.Items.FirstOrDefault(i => i.Id == "checks")?.Content;
+        var id = Str(advisory?["identifier"]) ?? "?";
+        var severity = Str(advisory?["severity"]) ?? "unknown";
+        var product = Str(alert?["product"]) ?? "the product";
         var matched = alert?["matchedReleases"]?.GetValue<int>() ?? 0;
         var candidates = alert?["releasesToReview"]?.GetValue<int>() ?? 0;
         var points = new JsonArray
@@ -176,6 +180,25 @@ public sealed class FakeAiProvider : IAiProvider
             new JsonObject { ["text"] = $"{matched} release(s) of {product} match it by package and version.", ["sources"] = new JsonArray("alert") },
         };
         var unknowns = new JsonArray();
+        foreach (var package in (advisory?["affected"] as JsonArray ?? []).OfType<JsonObject>())
+        {
+            var fixedIn = (package["fixed"] as JsonArray ?? []).Select(Str).OfType<string>().ToList();
+            if (fixedIn.Count > 0)
+            {
+                points.Add(new JsonObject { ["text"] = $"The source names {string.Join(", ", fixedIn)} as fixed for {Str(package["package"])}.", ["sources"] = new JsonArray("advisory") });
+            }
+        }
+
+        foreach (var conflict in (checks?["conflicts"] as JsonArray ?? []).OfType<JsonObject>())
+        {
+            var other = Str(conflict["advisory"]);
+            points.Add(new JsonObject
+            {
+                ["text"] = $"Aftory found a disagreement between sources: {Str(conflict["code"])}{(other is null ? "" : $" ({other})")}.",
+                ["sources"] = new JsonArray("checks"),
+            });
+        }
+
         if (candidates > 0)
         {
             unknowns.Add($"{candidates} release(s) could not be decided from their SBOM and need review.");
@@ -186,12 +209,59 @@ public sealed class FakeAiProvider : IAiProvider
             unknowns.Add("The advisory gives no CVSS score.");
         }
 
+        var missing = new JsonArray();
+        foreach (var gap in (checks?["gaps"] as JsonArray ?? []).Select(Str).OfType<string>())
+        {
+            missing.Add(gap switch
+            {
+                "no_fix_in_source" => "The source names no fixed version: check the vendor's own advisory.",
+                "versions_to_review" => "A person decides whether the releases to review use an affected version.",
+                "not_assessed" => "Releases that match have no approved assessment yet.",
+                "review_required" => "An approved assessment needs another look because its basis changed.",
+                "no_severity" => "The source gives no severity.",
+                _ => "The source gives no description.",
+            });
+        }
+
         return new JsonObject
         {
             ["summary"] = $"{id} concerns {product}. This text was produced by the synthetic adapter from the data shown, not by a language model.",
             ["points"] = points,
             ["unknowns"] = unknowns,
+            ["missing"] = missing,
             ["limitations"] = new JsonArray("Runtime evidence is not part of this explanation."),
+        };
+    }
+
+    private static JsonObject Draft(AiContext context, string language)
+    {
+        var pl = language == "pl";
+        var advisory = context.Items.FirstOrDefault(i => i.Id == "advisory")?.Content;
+        var versions = context.Items.FirstOrDefault(i => i.Id == "versions")?.Content;
+        var id = Str(advisory?["identifier"]) ?? "?";
+        var product = Str(context.Items.FirstOrDefault(i => i.Id == "product")?.Content["name"]) ?? (pl ? "produkt" : "the product");
+        var affected = (versions?["affectedVersions"] as JsonArray ?? []).Select(Str).OfType<string>().ToList();
+        var fix = Str(versions?["fixedVersion"]);
+        var due = Str(versions?["dueAt"]);
+        var b = new System.Text.StringBuilder();
+        b.AppendLine(pl ? "Dzień dobry, {{customer}}," : "Hello {{customer}},").AppendLine();
+        b.AppendLine(pl ? $"Informujemy o podatności {id} w {product}." : $"We are letting you know about vulnerability {id} in {product}.").AppendLine();
+        b.AppendLine(pl ? $"Wersje, których dotyczy: {(affected.Count == 0 ? "jeszcze ustalamy" : string.Join(", ", affected))}."
+            : $"Affected versions: {(affected.Count == 0 ? "still being established" : string.Join(", ", affected))}.").AppendLine();
+        b.AppendLine(pl ? "Państwa instalacje:" : "Your installations:").AppendLine("{{installations}}").AppendLine();
+        b.AppendLine(fix is null
+            ? pl ? "Nie ma jeszcze zweryfikowanej poprawki." : "There is no verified fix yet."
+            : pl ? $"Wersja {fix} zawiera poprawkę." : $"Version {fix} contains the fix.");
+        if (due is not null)
+        {
+            b.AppendLine(pl ? $"Planowany termin: {due}." : $"Target date: {due}.");
+        }
+
+        return new JsonObject
+        {
+            ["subject"] = pl ? $"Komunikat bezpieczeństwa: {id}" : $"Security notice: {id}",
+            ["body"] = b.ToString().TrimEnd(),
+            ["notes"] = new JsonArray(pl ? "Szkic napisany regułami adaptera syntetycznego, nie przez model językowy." : "Drafted by the synthetic adapter's rules, not by a language model."),
         };
     }
 }

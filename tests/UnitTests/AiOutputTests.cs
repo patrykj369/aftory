@@ -78,7 +78,7 @@ public class AiOutputTests
             """, out var problem);
         Assert.Null(problem);
         Assert.NotNull(kept);
-        Assert.Equal(["summary", "points", "unknowns", "limitations"], kept.Select(p => p.Key));
+        Assert.Equal(["summary", "points", "unknowns", "missing", "limitations"], kept.Select(p => p.Key));
         Assert.Empty(kept["limitations"]!.AsArray());
     }
 

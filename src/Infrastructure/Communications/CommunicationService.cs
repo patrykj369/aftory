@@ -33,7 +33,8 @@ public sealed record NoticeDetail(CustomerCommunication Communication, string Pr
     NoticeContent Content, RecipientOverrides Overrides, RecipientList Recipients, bool ScopeChanged, string? ApprovedByName, bool EmailAvailable,
     bool MaySend, IReadOnlyList<RevisionSummary> Revisions, IReadOnlyList<NoticeEventView> Events, IReadOnlyList<NoticeDeliveryView> Deliveries);
 
-public sealed record ReviseInput(int? Revision, NoticeContent? Content, RecipientOverrides? Overrides, bool UseTemplate, string? Note);
+/// <summary>A person's edit. <paramref name="AiTaskId"/> names the AI draft (PSCP-096) the person started the text from, already checked by the caller.</summary>
+public sealed record ReviseInput(int? Revision, NoticeContent? Content, RecipientOverrides? Overrides, bool UseTemplate, string? Note, Guid? AiTaskId = null);
 
 public sealed record SettingsInput(IReadOnlyList<Guid>? SenderIds, bool? TwoPersonApproval, bool? AutoPropose, string? ProposeFrom, int? Revision);
 
@@ -144,6 +145,23 @@ public sealed class CommunicationService(AftoryDbContext db, ITenantScope scope,
         return customer is null
             ? NoticeResult.Invalid<NoticeText>("customerId", "This customer is not on the notice's list.")
             : NoticeResult.Ok<NoticeText>(Notices.Personalise(Notices.Deserialize<NoticeContent>(revision.Content).For(language), customer, language));
+    }
+
+    /// <summary>
+    /// The verified facts of a notice as its template uses them (PSCP-096: the only data an AI draft is written from), or
+    /// null when the notice is not readable in this organisation. No customer, contact or address is part of them.
+    /// </summary>
+    public async Task<NoticeFacts?> FactsAsync(Guid id, CancellationToken ct)
+    {
+        var notice = await db.CustomerCommunications.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id, ct);
+        if (notice is null)
+        {
+            return null;
+        }
+
+        var product = await db.Products.AsNoTracking().Where(p => p.Id == notice.ProductId).Select(p => p.Name).SingleAsync(ct);
+        var vulnerability = await db.Vulnerabilities.AsNoTracking().Where(v => v.Id == notice.VulnerabilityId).Select(v => v.Identifier).SingleAsync(ct);
+        return await FactsAsync(notice, product, vulnerability, notice.SentRevision is not null, ct);
     }
 
     // ---- proposals ---------------------------------------------------------------------------------------------------
@@ -346,6 +364,14 @@ public sealed class CommunicationService(AftoryDbContext db, ITenantScope scope,
         notice.State = CommunicationState.Draft;
         Event(notice, "revised", actor, input.Note?.Trim(), now);
         audit.Add("customer_notice.revised", Tenant, objectType: "customer_notice", objectId: id.ToString(), details: new { notice.Revision });
+        if (input.AiTaskId is { } aiTask)
+        {
+            // The text started from an AI draft: recorded, and the revision still needs the usual approval and send order.
+            Event(notice, "ai_draft_used", actor, aiTask.ToString(), now);
+            audit.Add("customer_notice.ai_draft_used", Tenant, objectType: "customer_notice", objectId: id.ToString(),
+                details: new { notice.Revision, aiTask });
+        }
+
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return NoticeResult.Ok<CustomerCommunication>(notice);

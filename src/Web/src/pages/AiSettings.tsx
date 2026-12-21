@@ -22,6 +22,7 @@ import {
 import { ApiError } from '../api/client';
 import type { Membership } from '../api/identity';
 import { AddForm } from '../components/AddForm';
+import { aiReasonText, aiStateTag } from '../components/AiAssist';
 import { MetricStrip } from '../components/Metric';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
@@ -64,18 +65,9 @@ const codeText = (t: (k: MessageKey) => string, err: unknown, fallback: MessageK
   return code && knownCodes.includes(code) ? t(`ai.code.${code}` as MessageKey) : t(fallback);
 };
 
-const categoryKeys = ['synthetic_probe', 'public_advisory', 'alert_counts', 'product_identity'];
+const categoryKeys = ['synthetic_probe', 'public_advisory', 'alert_counts', 'aftory_checks', 'release_scope', 'release_versions', 'product_identity'];
 
 const categoryText = (t: (k: MessageKey) => string, c: string) => (categoryKeys.includes(c) ? t(`ai.category.${c}` as MessageKey) : c);
-
-const stateTag = (state: AiTask['state']) =>
-  state === 'completed'
-    ? 'tag tag--verified'
-    : state === 'failed'
-      ? 'tag tag--affected'
-      : state === 'queued' || state === 'running'
-        ? 'tag tag--info'
-        : 'tag tag--review';
 
 /** Organisation page for administrators: AI mode, adapter, features and the connection test. */
 export function AiSettings({ tenant, client = aiApi, pollMs = 1500 }: { tenant: Membership; client?: AiClient; pollMs?: number }) {
@@ -772,42 +764,18 @@ function ConnectionTest({
       )}
       {result && (
         <p role="status">
-          <span className={stateTag(result.task.state)}>{t(`ai.taskState.${result.task.state}` as MessageKey)}</span>{' '}
+          <span className={aiStateTag(result.task.state)}>{t(`ai.taskState.${result.task.state}` as MessageKey)}</span>{' '}
           {result.task.state === 'completed'
             ? t('ai.test.ok')
                 .replace('{provider}', result.task.provider)
                 .replace('{model}', result.task.model ?? '—')
                 .replace('{s}', seconds(result.task))
-            : reasonText(t, result.task.reason)}
+            : aiReasonText(t, result.task.reason)}
         </p>
       )}
     </section>
   );
 }
-
-const reasonText = (t: (k: MessageKey) => string, reason: string | null) => {
-  if (!reason) return t('ai.reason.none');
-  if (reason.startsWith('invalid_output:')) return `${t('ai.reason.invalid_output')} (${reason.slice('invalid_output:'.length)})`;
-  const known = [
-    'timeout',
-    'rate_limited',
-    'provider_error',
-    'provider_refused',
-    'auth_failed',
-    'model_missing',
-    'redirect_refused',
-    'egress_refused',
-    'bad_response',
-    'policy_changed',
-    'access_revoked',
-    'cancelled_by_person',
-    'feature_changed',
-    'ai_disabled',
-    'circuit_open',
-    'budget_exhausted',
-  ];
-  return known.includes(reason) ? t(`ai.reason.${reason}` as MessageKey) : reason;
-};
 
 function RecentTasks({ tenant, client }: { tenant: Membership; client: AiClient }) {
   const { t, formatDateTime } = useI18n();
@@ -843,8 +811,8 @@ function RecentTasks({ tenant, client }: { tenant: Membership; client: AiClient 
               <tr key={task.id}>
                 <td data-label={t('ai.recent.feature')}>{t(`ai.feature.${task.feature}` as MessageKey)}</td>
                 <td data-label={t('ai.recent.state')}>
-                  <span className={stateTag(task.state)}>{t(`ai.taskState.${task.state}` as MessageKey)}</span>
-                  {task.reason && <span className="observation__sub">{reasonText(t, task.reason)}</span>}
+                  <span className={aiStateTag(task.state)}>{t(`ai.taskState.${task.state}` as MessageKey)}</span>
+                  {task.reason && <span className="observation__sub">{aiReasonText(t, task.reason)}</span>}
                 </td>
                 <td data-label={t('ai.recent.provider')} className="mono">
                   {task.provider}

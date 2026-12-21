@@ -16,7 +16,7 @@ export type AiUnavailable =
   | 'consent_needed'
   | 'budget_exhausted';
 
-export const aiFeatureKeys = ['connection_test', 'alert_explain'] as const;
+export const aiFeatureKeys = ['connection_test', 'alert_explain', 'notice_draft'] as const;
 export type AiFeatureKey = (typeof aiFeatureKeys)[number];
 
 export const aiSupportLevels = ['validated', 'validated_with_ollama', 'contract'] as const;
