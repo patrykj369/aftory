@@ -81,11 +81,40 @@ export interface AlertScope {
   state: 'matched' | 'confirmed' | 'candidate';
 }
 
+export interface PackageFixes {
+  ecosystem: string;
+  package: string;
+  introduced: string[];
+  fixed: string[];
+  lastAffected: string[];
+  listedVersions: number;
+}
+
+export type AlertConflictCode = 'withdrawn' | 'severity_score_mismatch' | 'severity_differs' | 'fix_differs';
+export type AlertGap = 'no_fix_in_source' | 'versions_to_review' | 'no_severity' | 'no_description' | 'not_assessed' | 'review_required';
+
+/** What the sources and the organisation's records say, by rules (PSCP-096, docs/74 §2). The same with AI off. */
+export interface AlertFacts {
+  packages: PackageFixes[];
+  fixInSource: boolean;
+  related: {
+    identifier: string;
+    severity: SecurityAlert['advisory']['severity'];
+    cvssScore: number | null;
+    withdrawnAt: string | null;
+    packages: PackageFixes[];
+  }[];
+  conflicts: { code: AlertConflictCode; advisory: string | null; package: string | null }[];
+  assessments: { affected: number; fixed: number; notAffected: number; unknown: number; reviewRequired: number; notAssessed: number };
+  gaps: AlertGap[];
+}
+
 export interface AlertDetail {
   alert: SecurityAlert;
   events: AlertEvent[];
   deliveries: AlertDelivery[];
   scope: AlertScope[];
+  facts: AlertFacts;
 }
 
 export interface AlertRule {

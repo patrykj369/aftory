@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 -->
 # 73. Ustawienia AI, prywatność, RBAC i audyt (PSCP-095)
 
-**Status:** zaimplementowane w PR PSCP-095, do akceptacji. Specyfikacja: [docs/67](67_AI_LLM_INTEGRATION.md) §2, §4 i §5, FR-092–094, testy T-AI-01–06 i T-AI-09 ([docs/08](08_TEST_VALIDATION.md)). Wcześniej: brama [docs/71](71_AI_GATEWAY.md), adaptery [docs/72](72_AI_ADAPTERS.md).
+**Status:** PSCP-095 scalone 2026-12-21 (PR #77). Specyfikacja: [docs/67](67_AI_LLM_INTEGRATION.md) §2, §4 i §5, FR-092–094, testy T-AI-01–06 i T-AI-09 ([docs/08](08_TEST_VALIDATION.md)). Wcześniej: brama [docs/71](71_AI_GATEWAY.md), adaptery [docs/72](72_AI_ADAPTERS.md).
 
 To zadanie zamyka bramkę wdrożeniową z docs/67 §4. Organizacja może teraz użyć modelu na własnych danych: lokalnie bez dodatkowych warunków, a w usłudze zewnętrznej tylko na własnym koncie, pod adresem dopuszczonym przez operatora, z limitem tokenów i po zgodzie na konkretne kategorie danych. Ekrany asystentów („Objaśnij” przy alercie) to PSCP-096. Rzeczywiste funkcje AI na danych organizacji dopiero po akceptacji tej bramki.
 
@@ -44,6 +44,8 @@ Każda funkcja deklaruje kategorie danych: które pola których elementów konte
 | `alert_explain` | `public_advisory` | identyfikator, aliasy, ważność, CVSS, daty, opis advisory | tak, po zgodzie |
 | `alert_explain` | `alert_counts` | identyfikator podatności, priorytet i powody, stan, liczby wydań i dopasowań, KEV, czas oceny | tak, po zgodzie |
 | `alert_explain` | `product_identity` | nazwa produktu | **nigdy** |
+
+Od PSCP-096 `alert_explain` ma wersję 2 z kategoriami `aftory_checks` (na zewnątrz po zgodzie) i `release_scope` (nigdy), a nowa funkcja `notice_draft` kategorie `public_advisory`, `release_versions` i `product_identity`: [docs/74](74_ADVISORY_ASSISTANT.md) §3–4.
 
 Minimalizacja (`AiContextPolicy.Apply`) działa na serwerze, przed adapterem, osobno dla każdego wywołania. Potem każdy tekst w kontekście (także w listach i zagnieżdżeniach) przechodzi redakcję:
 
@@ -133,7 +135,7 @@ Wszystkie testy działają na adapterach skryptowanych i nagrywającym transporc
 
 ## 9. Czego nie ma
 
-- Ekranów asystentów i przycisku „Objaśnij” (PSCP-096–098). Nowe funkcje muszą zadeklarować kategorie danych; funkcja bez kategorii nic nie wysyła.
+- Ekranów asystentów PSCP-097–098 („Objaśnij” i szkic komunikatu: PSCP-096, [docs/74](74_ADVISORY_ASSISTANT.md)). Nowe funkcje muszą zadeklarować kategorie danych; funkcja bez kategorii nic nie wysyła.
 - Zewnętrznego magazynu sekretów (Vault, KMS). Klucze są w bazie, zaszyfrowane kluczami Data Protection.
 - Kosztu w walucie i alertu o zbliżaniu się do limitu.
 - Redakcji IPv6, nazw hostów i danych osobowych w zwykłym tekście (poza e-mailem). Lista pól jest pierwszą linią obrony.

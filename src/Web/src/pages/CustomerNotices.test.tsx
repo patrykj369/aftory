@@ -5,6 +5,7 @@ import { ApiError } from '../api/client';
 import type { Membership, Role } from '../api/identity';
 import type { CustomerNoticeDetail, CustomerNoticeSummary, NoticeSettings } from '../api/notices';
 import { I18nProvider } from '../i18n/I18nProvider';
+import { aiAnswer, aiClient, noAi } from '../testing/ai';
 import { CustomerNoticeDetailPage, CustomerNotices, type NoticesClient } from './CustomerNotices';
 
 afterEach(cleanup);
@@ -231,7 +232,7 @@ describe('CustomerNotices', () => {
 describe('CustomerNoticeDetailPage', () => {
   it('shows why each customer is included and approves exactly the revision on screen', async () => {
     const c = client();
-    inEnglish(<CustomerNoticeDetailPage tenant={tenant(['security-manager'])} noticeId={noticeId} client={c} />);
+    inEnglish(<CustomerNoticeDetailPage tenant={tenant(['security-manager'])} noticeId={noticeId} client={c} aiClient={noAi} />);
     const northwind = (await screen.findByRole('link', { name: 'Northwind' })).closest('tr') as HTMLElement;
     expect(within(northwind).getByText('Affected')).toBeTruthy();
     expect(within(northwind).getByText('s…@northwind.example')).toBeTruthy();
@@ -251,7 +252,7 @@ describe('CustomerNoticeDetailPage', () => {
 
   it('leaves a customer out only with a reason, as a new revision', async () => {
     const c = client();
-    inEnglish(<CustomerNoticeDetailPage tenant={tenant(['operator'])} noticeId={noticeId} client={c} />);
+    inEnglish(<CustomerNoticeDetailPage tenant={tenant(['operator'])} noticeId={noticeId} client={c} aiClient={noAi} />);
     const northwind = (await screen.findByRole('link', { name: 'Northwind' })).closest('tr') as HTMLElement;
     // An operator prepares but does not approve.
     expect(screen.queryByRole('button', { name: 'Approve revision 3' })).toBeNull();
@@ -272,7 +273,7 @@ describe('CustomerNoticeDetailPage', () => {
 
   it('previews one customer in their language', async () => {
     const c = client();
-    inEnglish(<CustomerNoticeDetailPage tenant={tenant(['viewer'])} noticeId={noticeId} client={c} />);
+    inEnglish(<CustomerNoticeDetailPage tenant={tenant(['viewer'])} noticeId={noticeId} client={c} aiClient={noAi} />);
     expect(await screen.findByText(/- nw-prod \(production\)/)).toBeTruthy();
     expect(c.previewNotice).toHaveBeenCalledWith('t1', noticeId, 'c1', 'pl', expect.anything());
     fireEvent.click(within(screen.getByRole('region', { name: 'Preview' })).getByRole('button', { name: 'English' }));
@@ -284,7 +285,7 @@ describe('CustomerNoticeDetailPage', () => {
   it('sends only after a separate confirmation, and only for people on the senders list', async () => {
     const approved = detail({}, { state: 'approved', approvedRevision: 3, approvedSha256: sha, approvedBy: 'u1', approvedAt: '2026-12-20T09:30:00Z' });
     const c = client({ getNotice: vi.fn(() => Promise.resolve(approved)) });
-    inEnglish(<CustomerNoticeDetailPage tenant={tenant(['security-manager'])} noticeId={noticeId} client={c} />);
+    inEnglish(<CustomerNoticeDetailPage tenant={tenant(['security-manager'])} noticeId={noticeId} client={c} aiClient={noAi} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Send…' }));
     expect(c.sendNotice).not.toHaveBeenCalled();
     expect(screen.getByText('Send revision 3 to 1 contacts at 1 customers?')).toBeTruthy();
@@ -293,7 +294,7 @@ describe('CustomerNoticeDetailPage', () => {
     cleanup();
 
     const notSender = client({ getNotice: vi.fn(() => Promise.resolve({ ...approved, maySend: false })) });
-    inEnglish(<CustomerNoticeDetailPage tenant={tenant(['security-manager'])} noticeId={noticeId} client={notSender} />);
+    inEnglish(<CustomerNoticeDetailPage tenant={tenant(['security-manager'])} noticeId={noticeId} client={notSender} aiClient={noAi} />);
     expect(await screen.findByText('You are not on the list of people who may send. Ask an Administrator.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Send…' })).toBeNull();
   });
@@ -304,7 +305,7 @@ describe('CustomerNoticeDetailPage', () => {
         Promise.reject(new ApiError(409, 'The customers, installations or contacts changed since this revision. Refresh the recipients first.')),
       ),
     });
-    inEnglish(<CustomerNoticeDetailPage tenant={tenant(['administrator'])} noticeId={noticeId} client={c} />);
+    inEnglish(<CustomerNoticeDetailPage tenant={tenant(['administrator'])} noticeId={noticeId} client={c} aiClient={noAi} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Approve revision 3' }));
     expect(await screen.findByText('Customers, installations or contacts changed since this revision. Refresh the recipients first.')).toBeTruthy();
   });
@@ -334,7 +335,7 @@ describe('CustomerNoticeDetailPage', () => {
       { state: 'partial_failed', sentRevision: 3 },
     );
     const c = client({ getNotice: vi.fn(() => Promise.resolve(sent)) });
-    inEnglish(<CustomerNoticeDetailPage tenant={tenant(['security-manager'])} noticeId={noticeId} client={c} />);
+    inEnglish(<CustomerNoticeDetailPage tenant={tenant(['security-manager'])} noticeId={noticeId} client={c} aiClient={noAi} />);
     const retry = await screen.findByRole('button', { name: 'Send again' });
     expect((retry as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(screen.getByRole('checkbox', { name: 'Confirmed it did not arrive' }));
@@ -345,11 +346,67 @@ describe('CustomerNoticeDetailPage', () => {
   it('reads in Polish', async () => {
     render(
       <I18nProvider initialLocale="pl">
-        <CustomerNoticeDetailPage tenant={tenant(['viewer'])} noticeId={noticeId} client={client()} />
+        <CustomerNoticeDetailPage tenant={tenant(['viewer'])} noticeId={noticeId} client={client()} aiClient={noAi} />
       </I18nProvider>,
     );
     expect(await screen.findByText('Komunikat bezpieczeństwa do klientów używających Billing.')).toBeTruthy();
     expect(screen.getByText('Do weryfikacji (brak dowodów)')).toBeTruthy();
     expect(screen.getAllByText('Do akceptacji').length).toBeGreaterThan(0);
+  });
+
+  it('puts an AI draft into the editor only when a person asks, and saves it as a revision naming the draft', async () => {
+    const c = client();
+    const draft = 'Dzień dobry, {{customer}},\n\nInformujemy o CVE-2026-0001.\n\n{{installations}}';
+    const ai = aiClient(
+      'notice_draft',
+      aiAnswer({ subject: 'Komunikat: CVE-2026-0001', body: draft, notes: ['Sprawdź wersje.'] }, { id: 'draft-1', feature: 'notice_draft', language: 'pl' }),
+    );
+    inEnglish(<CustomerNoticeDetailPage tenant={tenant(['operator'])} noticeId={noticeId} client={c} aiClient={ai} aiPollMs={0} />);
+    await screen.findByRole('heading', { name: 'Draft with AI' });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Polish' }).slice(-1)[0] as HTMLElement);
+    fireEvent.click(await screen.findByRole('button', { name: 'Draft the text' }));
+    expect(await screen.findByText('Komunikat: CVE-2026-0001')).toBeTruthy();
+    expect(ai.requestAiTask).toHaveBeenCalledWith('t1', 'notice_draft', { noticeId }, 'pl');
+    expect(screen.getByText('Sprawdź wersje.')).toBeTruthy();
+    // Nothing changes until the person uses the draft; then it is an edit like any other.
+    expect(c.reviseNotice).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Use in the editor' }));
+    expect((screen.getByLabelText('Subject') as HTMLInputElement).value).toBe('Komunikat: CVE-2026-0001');
+    expect(screen.getByText(/needs approval and a send order as usual/)).toBeTruthy();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Save as new revision' }).slice(-1)[0] as HTMLElement);
+    await waitFor(() =>
+      expect(c.reviseNotice).toHaveBeenCalledWith('t1', noticeId, {
+        revision: 3,
+        content: {
+          en: { subject: 'Security notice: CVE-2026-0001 in Billing', body: 'Dear {{customer}},\n{{installations}}' },
+          pl: { subject: 'Komunikat: CVE-2026-0001', body: draft },
+        },
+        note: undefined,
+        aiTaskId: 'draft-1',
+      }),
+    );
+  });
+
+  it('adds the template lines for placeholders a draft left out, in the language being edited', async () => {
+    const c = client();
+    const ai = aiClient(
+      'notice_draft',
+      aiAnswer({ subject: 'Security notice: CVE-2026-0001', body: 'CVE-2026-0001 affects Billing.', notes: [] }, { id: 'draft-2', feature: 'notice_draft' }),
+    );
+    inEnglish(<CustomerNoticeDetailPage tenant={tenant(['operator'])} noticeId={noticeId} client={c} aiClient={ai} aiPollMs={0} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Draft the text' }));
+    expect(await screen.findByText(/Aftory added the template’s line for it/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Use in the editor' }));
+    expect((screen.getByLabelText('Body') as HTMLTextAreaElement).value).toBe(
+      'Hello {{customer}},\n\nCVE-2026-0001 affects Billing.\n\nYour installations:\n{{installations}}',
+    );
+  });
+
+  it('offers no AI draft to a viewer', async () => {
+    const ai = aiClient('notice_draft', aiAnswer({}));
+    inEnglish(<CustomerNoticeDetailPage tenant={tenant(['viewer'])} noticeId={noticeId} client={client()} aiClient={ai} />);
+    await screen.findByRole('link', { name: 'Northwind' });
+    expect(screen.queryByRole('heading', { name: 'Draft with AI' })).toBeNull();
+    expect(ai.getAiStatus).not.toHaveBeenCalled();
   });
 });

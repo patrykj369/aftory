@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Aftory API
-  version: 1.0.0-draft.48
+  version: 1.0.0-draft.49
   summary: Versioned HTTP contract of the Aftory platform (PSCP-004).
   description: |
     Contract-first description of the MVP API (docs/06 §3). `x-aftory-status` says whether an
@@ -2892,6 +2892,13 @@ paths:
                 overrides: { $ref: '#/components/schemas/NoticeOverrides' }
                 useTemplate: { type: boolean, default: false }
                 note: { type: string, maxLength: 500 }
+                aiTaskId:
+                  type: [string, 'null']
+                  format: uuid
+                  description: >-
+                    The AI draft (feature notice_draft, PSCP-096) the person started the new text from: their own completed
+                    draft of this notice, sent with the edited content. Recorded as the event ai_draft_used; the revision still
+                    needs approval and a separate send order. Anything else is a 400.
       responses:
         '200':
           description: Notice
@@ -3175,7 +3182,7 @@ paths:
               properties:
                 mode: { enum: [disabled, local_only, external_allowed] }
                 provider: { type: [string, 'null'] }
-                features: { type: array, items: { enum: [connection_test, alert_explain] } }
+                features: { type: array, items: { enum: [connection_test, alert_explain, notice_draft] } }
                 revision: { type: integer }
                 featureProviders:
                   type: [object, 'null']
@@ -3184,7 +3191,7 @@ paths:
                 consents:
                   type: [array, 'null']
                   description: The features on organisation data whose outside categories the Administrator agrees to send.
-                  items: { enum: [alert_explain] }
+                  items: { enum: [alert_explain, notice_draft] }
                 tasksPerDay:
                   type: [integer, 'null']
                   minimum: 0
@@ -3362,10 +3369,10 @@ paths:
               additionalProperties: false
               required: [feature]
               properties:
-                feature: { enum: [connection_test, alert_explain] }
+                feature: { enum: [connection_test, alert_explain, notice_draft] }
                 refs:
                   type: [object, 'null']
-                  description: 'connection_test takes none; alert_explain takes exactly {"alertId": "<uuid>"}.'
+                  description: 'connection_test takes none; alert_explain takes exactly {"alertId": "<uuid>"}; notice_draft takes exactly {"noticeId": "<uuid>"} (docs/74).'
                 language: { enum: [en, pl] }
       responses:
         '202':
@@ -8944,7 +8951,7 @@ components:
 
     SecurityAlertDetail:
       type: object
-      required: [alert, events, deliveries, scope]
+      required: [alert, events, deliveries, scope, facts]
       properties:
         alert: { $ref: '#/components/schemas/SecurityAlert' }
         events:
@@ -8991,6 +8998,64 @@ components:
               componentName: { type: string }
               componentVersion: { type: [string, 'null'] }
               state: { enum: [matched, confirmed, candidate] }
+        facts: { $ref: '#/components/schemas/AlertFacts' }
+
+    PackageFixes:
+      type: object
+      required: [ecosystem, package, introduced, fixed, lastAffected, listedVersions]
+      properties:
+        ecosystem: { type: string }
+        package: { type: string }
+        introduced: { type: array, items: { type: string } }
+        fixed: { type: array, items: { type: string }, description: The versions the source names as fixed; empty when it names none. }
+        lastAffected: { type: array, items: { type: string } }
+        listedVersions: { type: integer, description: How many affected versions the source lists one by one. }
+
+    AlertFacts:
+      type: object
+      description: >-
+        What the sources and the organisation's records say about the alert, worked out by rules (PSCP-096, docs/74 §2). The
+        same with AI off; an AI explanation only explains it.
+      required: [packages, fixInSource, related, conflicts, assessments, gaps]
+      properties:
+        packages: { type: array, maxItems: 10, items: { $ref: '#/components/schemas/PackageFixes' } }
+        fixInSource: { type: boolean }
+        related:
+          type: array
+          maxItems: 5
+          description: Other advisories naming the same vulnerability (a shared identifier or alias).
+          items:
+            type: object
+            required: [identifier, severity, packages]
+            properties:
+              identifier: { type: string }
+              severity: { enum: [critical, high, medium, low, unknown] }
+              cvssScore: { type: [number, 'null'] }
+              withdrawnAt: { type: [string, 'null'], format: date-time }
+              packages: { type: array, items: { $ref: '#/components/schemas/PackageFixes' } }
+        conflicts:
+          type: array
+          items:
+            type: object
+            required: [code]
+            properties:
+              code: { enum: [withdrawn, severity_score_mismatch, severity_differs, fix_differs] }
+              advisory: { type: [string, 'null'] }
+              package: { type: [string, 'null'] }
+        assessments:
+          type: object
+          description: Releases in scope by their latest approved assessment for the vulnerability.
+          required: [affected, fixed, notAffected, unknown, reviewRequired, notAssessed]
+          properties:
+            affected: { type: integer }
+            fixed: { type: integer }
+            notAffected: { type: integer }
+            unknown: { type: integer }
+            reviewRequired: { type: integer }
+            notAssessed: { type: integer }
+        gaps:
+          type: array
+          items: { enum: [no_fix_in_source, versions_to_review, no_severity, no_description, not_assessed, review_required] }
 
     AlertRule:
       type: object

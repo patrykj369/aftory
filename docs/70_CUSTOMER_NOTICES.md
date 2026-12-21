@@ -44,6 +44,8 @@ Gdy od bieżącej wersji zmienią się klienci, instalacje albo kontakty, szczeg
 
 Szablon EN/PL w `Notices` (Domain) wypełniany tylko zweryfikowanymi polami: identyfikator i źródło advisory, ważność i CVSS, KEV, opis, wersje, których dotyczy, wersja z poprawką (z wydania docelowego kampanii albo zatwierdzonej oceny `fixed`), termin kampanii. Brak poprawki albo terminu jest napisany wprost; nic nie jest wymyślane. Treść to zwykły tekst (bez HTML; wpisany znacznik zostaje tekstem). Znaczniki `{{customer}}` i `{{installations}}` są wypełniane osobno dla każdego klienta: klient widzi wyłącznie własne instalacje, które wymagają działania. Walidacja: temat w jednej linii do 200 znaków, treść do 20 000, tylko znane znaczniki.
 
+Szkic z AI (PSCP-096, [docs/74](74_ADVISORY_ASSISTANT.md) §4): opcjonalny, z tych samych faktów co szablon, bez klientów i kontaktów. Osoba wstawia go do edytora i zapisuje jak każdą zmianę; `PUT /customer-notices/{id}` z `aiTaskId` dopisuje do historii zdarzenie `ai_draft_used` i audyt `customer_notice.ai_draft_used`. Rewizja przechodzi zwykłą akceptację i wysyłkę.
+
 ## 5. Akceptacja i wysyłka
 
 - **Zgłoszenie** (`submit`) przez Administratora, Security Managera albo Operatora.

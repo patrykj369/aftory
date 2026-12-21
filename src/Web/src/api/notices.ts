@@ -202,7 +202,7 @@ export const getNotice = (tenantId: string, id: string, signal?: AbortSignal) =>
 export const reviseNotice = (
   tenantId: string,
   id: string,
-  input: { revision: number; content?: NoticeContent; overrides?: NoticeOverrides; useTemplate?: boolean; note?: string },
+  input: { revision: number; content?: NoticeContent; overrides?: NoticeOverrides; useTemplate?: boolean; note?: string; aiTaskId?: string },
 ) => api<CustomerNoticeDetail>(notice(id), { method: 'PUT', tenantId, body: input });
 
 export const previewNotice = (tenantId: string, id: string, customerId: string, language: NoticeLanguage, signal?: AbortSignal) =>

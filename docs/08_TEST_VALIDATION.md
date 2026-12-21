@@ -111,3 +111,5 @@ Stan 2026-12-20 (PSCP-093): T-AI-01–04 w zakresie bramy wykonane na adapterze 
 Stan 2026-12-20 (PSCP-094): T-AI-02/03/05/06 dla adapterów HTTP i T-AI-10 dla małego modelu lokalnego na CPU (`UnitTests/AiAdapterTests`, `IntegrationTests/AiAdapterTests`, `IntegrationTests/LabOllamaTests` przez `lab/lab.sh ollama`), warunki i wyniki w [docs/72](72_AI_ADAPTERS.md) §6–7. OpenAI, Azure OpenAI, Anthropic i Gemini sprawdzone tylko na nagranych odpowiedziach, bez ruchu na żywo.
 
 Stan 2026-12-21 (PSCP-095): T-AI-01/02/03/05/06/09 dla ustawień, własnych usług organizacji, zgód, limitów i redakcji (`IntegrationTests/AiPrivacyTests`, `IntegrationTests/AiGatewayTests`, `UnitTests/AiPrivacyTests`, `CrossTenantSweepTests`), szczegóły w [docs/73](73_AI_PRIVACY.md) §8. Usługi zewnętrzne zastąpione nagrywającym transportem; żadnego wywołania prawdziwej usługi.
+
+Stan 2026-12-21 (PSCP-096): T-AI-07/08 dla objaśnienia alertu i szkicu komunikatu, T-AI-09 z faktami alertu, T-AI-10 na korpusie obu funkcji (`IntegrationTests/AdvisoryAssistantTests`, `UnitTests/AdvisoryAssistantTests`, `IntegrationTests/LabOllamaTests`), szczegóły w [docs/74](74_ADVISORY_ASSISTANT.md) §6–7.

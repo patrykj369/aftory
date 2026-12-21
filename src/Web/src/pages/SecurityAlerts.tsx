@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 import { useEffect, useState, type FormEvent } from 'react';
 import * as alertApi from '../api/alerts';
-import type { AlertDetail, AlertPriority, AlertState, DeliveryStatus, SecurityAlert } from '../api/alerts';
+import type { AlertDetail, AlertFacts, AlertPriority, AlertState, DeliveryStatus, SecurityAlert } from '../api/alerts';
 import { ApiError } from '../api/client';
 import type { Membership } from '../api/identity';
+import { AiAssist, AnswerList, type AiAssistClient } from '../components/AiAssist';
 import { CustomerNoticeLink } from '../components/CustomerNoticeLink';
 import { MetricStrip } from '../components/Metric';
 import { useI18n } from '../i18n/I18nProvider';
@@ -175,8 +176,20 @@ export function SecurityAlerts({ tenant, client = alertApi }: { tenant: Membersh
 }
 
 /** One alert: why it is this urgent, which releases and components, what people did and who was told on which channel. */
-export function SecurityAlertDetail({ tenant, alertId, client = alertApi }: { tenant: Membership; alertId: string; client?: AlertsClient }) {
-  const { t, formatDateTime } = useI18n();
+export function SecurityAlertDetail({
+  tenant,
+  alertId,
+  client = alertApi,
+  aiClient,
+  aiPollMs,
+}: {
+  tenant: Membership;
+  alertId: string;
+  client?: AlertsClient;
+  aiClient?: AiAssistClient;
+  aiPollMs?: number;
+}) {
+  const { t, formatDateTime, locale } = useI18n();
   const [load, setLoad] = useState<Load<AlertDetail>>({ kind: 'loading' });
   const [version, setVersion] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -227,7 +240,7 @@ export function SecurityAlertDetail({ tenant, alertId, client = alertApi }: { te
       </p>
     );
 
-  const { alert: a, events, deliveries, scope } = load.value;
+  const { alert: a, events, deliveries, scope, facts } = load.value;
   const when = (v: string | null) => (v ? formatDateTime(new Date(v)) : '—');
 
   return (
@@ -341,6 +354,22 @@ export function SecurityAlertDetail({ tenant, alertId, client = alertApi }: { te
         )}
       </section>
 
+      <SourcesPanel facts={facts} />
+
+      <AiAssist
+        tenant={tenant}
+        feature="alert_explain"
+        refs={{ alertId: a.id }}
+        language={locale}
+        title={t('alerts.explain')}
+        lead={t('alerts.explain.lead')}
+        runLabel={t('alerts.explain.run')}
+        client={aiClient}
+        pollMs={aiPollMs}
+      >
+        {(detail) => <Explanation result={detail.result ?? {}} />}
+      </AiAssist>
+
       <CustomerNoticeLink tenant={tenant} productId={a.productId} vulnerabilityId={a.vulnerabilityId} />
 
       <section className="panel" aria-labelledby="alert-scope">
@@ -446,6 +475,124 @@ export function SecurityAlertDetail({ tenant, alertId, client = alertApi }: { te
           ))}
         </ol>
       </section>
+    </>
+  );
+}
+
+/** What the sources say, worked out by the server's rules (PSCP-096): fixes, other advisories, disagreements and gaps. */
+function SourcesPanel({ facts }: { facts: AlertFacts }) {
+  const { t } = useI18n();
+  const a = facts.assessments;
+  const versions = (list: string[]) => list.join(', ');
+  return (
+    <section className="panel" aria-labelledby="alert-sources">
+      <div>
+        <h2 id="alert-sources">{t('alerts.sources')}</h2>
+        <p className="hint">{t('alerts.sources.lead')}</p>
+      </div>
+      {facts.packages.length > 0 && (
+        <ul className="plain-list">
+          {facts.packages.map((p) => (
+            <li key={`${p.ecosystem}:${p.package}`}>
+              {`${p.package} (${p.ecosystem}): `}
+              {[
+                ...(p.introduced.some((v) => v !== '0')
+                  ? [t('alerts.sources.from').replace('{versions}', versions(p.introduced.filter((v) => v !== '0')))]
+                  : []),
+                ...(p.lastAffected.length > 0 ? [t('alerts.sources.last').replace('{versions}', versions(p.lastAffected))] : []),
+                p.fixed.length > 0 ? t('alerts.sources.fixed').replace('{versions}', versions(p.fixed)) : t('alerts.sources.noFix'),
+              ].join('; ')}
+            </li>
+          ))}
+        </ul>
+      )}
+      {facts.related.length > 0 && (
+        <>
+          <h3>{t('alerts.sources.related')}</h3>
+          <ul className="plain-list">
+            {facts.related.map((r) => {
+              const fixed = r.packages.flatMap((p) => p.fixed);
+              return (
+                <li key={r.identifier}>
+                  <span className="mono">{r.identifier}</span> · {t(`monitoring.severity.${r.severity}` as MessageKey)}
+                  {r.cvssScore !== null && ` · CVSS ${r.cvssScore.toFixed(1)}`} ·{' '}
+                  {fixed.length > 0 ? t('alerts.sources.relatedFixed').replace('{versions}', versions(fixed)) : t('alerts.sources.relatedNoFix')}
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      )}
+      {facts.conflicts.length > 0 && (
+        <>
+          <h3>{t('alerts.sources.conflicts')}</h3>
+          <ul className="plain-list">
+            {facts.conflicts.map((c, i) => (
+              <li key={`${c.code}-${i}`}>
+                <span className="tag tag--flush tag--review">
+                  {t(`alerts.conflict.${c.code}` as MessageKey)
+                    .replace('{advisory}', c.advisory ?? '')
+                    .replace('{package}', c.package ?? '')}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {facts.gaps.length > 0 && (
+        <>
+          <h3>{t('alerts.sources.gaps')}</h3>
+          <ul className="plain-list">
+            {facts.gaps.map((g) => (
+              <li key={g}>{t(`alerts.gap.${g}` as MessageKey)}</li>
+            ))}
+          </ul>
+        </>
+      )}
+      <p className="hint">
+        {t('alerts.sources.assessments')
+          .replace('{affected}', String(a.affected))
+          .replace('{fixed}', String(a.fixed))
+          .replace('{notAffected}', String(a.notAffected))
+          .replace('{unknown}', String(a.unknown))
+          .replace('{review}', String(a.reviewRequired))
+          .replace('{none}', String(a.notAssessed))}
+      </p>
+    </section>
+  );
+}
+
+/** The validated answer of alert_explain, as plain text; each point names the data it rests on. */
+function Explanation({ result }: { result: Record<string, unknown> }) {
+  const { t } = useI18n();
+  const points = Array.isArray(result.points)
+    ? result.points.filter(
+        (p): p is { text: string; sources: string[] } => typeof p === 'object' && p !== null && typeof (p as { text?: unknown }).text === 'string',
+      )
+    : [];
+  return (
+    <>
+      {typeof result.summary === 'string' && <p>{result.summary}</p>}
+      {points.length > 0 && (
+        <>
+          <h3>{t('alerts.explain.points')}</h3>
+          <ul className="ai-assist__list">
+            {points.map((p, i) => (
+              <li key={i}>
+                {p.text}{' '}
+                {(Array.isArray(p.sources) ? p.sources : []).map((s) => (
+                  <span key={s} className="ai-assist__source mono">
+                    {s}
+                  </span>
+                ))}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      <AnswerList title={t('alerts.explain.unknowns')} items={result.unknowns} />
+      <AnswerList title={t('alerts.explain.missing')} items={result.missing} />
+      <AnswerList title={t('alerts.explain.limitations')} items={result.limitations} />
     </>
   );
 }
