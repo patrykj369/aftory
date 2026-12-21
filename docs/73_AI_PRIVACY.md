@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 -->
 # 73. Ustawienia AI, prywatność, RBAC i audyt (PSCP-095)
 
-**Status:** zaimplementowane w PR PSCP-095, do akceptacji. Specyfikacja: [docs/67](67_AI_LLM_INTEGRATION.md) §2, §4 i §5, FR-092–094, testy T-AI-01–06 i T-AI-09 ([docs/08](08_TEST_VALIDATION.md)). Wcześniej: brama [docs/71](71_AI_GATEWAY.md), adaptery [docs/72](72_AI_ADAPTERS.md).
+**Status:** PSCP-095 scalone 2026-12-21 (PR #77). Specyfikacja: [docs/67](67_AI_LLM_INTEGRATION.md) §2, §4 i §5, FR-092–094, testy T-AI-01–06 i T-AI-09 ([docs/08](08_TEST_VALIDATION.md)). Wcześniej: brama [docs/71](71_AI_GATEWAY.md), adaptery [docs/72](72_AI_ADAPTERS.md).
 
 To zadanie zamyka bramkę wdrożeniową z docs/67 §4. Organizacja może teraz użyć modelu na własnych danych: lokalnie bez dodatkowych warunków, a w usłudze zewnętrznej tylko na własnym koncie, pod adresem dopuszczonym przez operatora, z limitem tokenów i po zgodzie na konkretne kategorie danych. Ekrany asystentów („Objaśnij” przy alercie) to PSCP-096. Rzeczywiste funkcje AI na danych organizacji dopiero po akceptacji tej bramki.
 
