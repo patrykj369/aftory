@@ -277,6 +277,15 @@ public class CrossTenantSweepTests(PostgresApiFactory factory) : IClassFixture<P
                 now(), now(), now() + interval '30 days')
             """);
         ids["tasks:taskId"] = aiTask.ToString();
+        // B's own outside AI adapter (PSCP-095), written as the API would have stored it (the key only encrypted).
+        var aiProfile = Guid.NewGuid();
+        await factory.ExecuteAsOwnerAsync($"""
+            INSERT INTO aftory.ai_profiles (id, tenant_id, name, type, base_url, model, key_protected, key_updated_at, revision, created_at, created_by,
+                updated_at, updated_by)
+            VALUES ('{aiProfile}', '{tenant}', 'iso-b', 'openai', 'https://llm.iso-b.test/v1', 'iso-b-model', 'not-a-key', now(), 1, now(), '{adminUser}',
+                now(), '{adminUser}')
+            """);
+        ids["profiles:profileId"] = aiProfile.ToString();
         return (tenant, ids);
     }
 

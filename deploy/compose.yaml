@@ -108,6 +108,11 @@ services:
       Ai__Providers__0__BaseUrl: ${AFTORY_AI_LOCAL_URL:-}
       Ai__Providers__0__Model: ${AFTORY_AI_LOCAL_MODEL:-}
       Ai__Providers__0__ApiKey: ${AFTORY_AI_LOCAL_API_KEY:-}
+      Ai__ExternalEndpoints__0: ${AFTORY_AI_EXTERNAL_ENDPOINT_1:-}
+      Ai__ExternalEndpoints__1: ${AFTORY_AI_EXTERNAL_ENDPOINT_2:-}
+      Ai__ExternalEndpoints__2: ${AFTORY_AI_EXTERNAL_ENDPOINT_3:-}
+      Ai__MaxTasksPerDayPerTenant: ${AFTORY_AI_MAX_TASKS_PER_DAY:-200}
+      Ai__MaxTokensPerMonthPerTenant: ${AFTORY_AI_MAX_TOKENS_PER_MONTH:-0}
     depends_on:
       migrate: { condition: service_completed_successfully }
     healthcheck:
@@ -163,6 +168,11 @@ services:
       Ai__Providers__0__BaseUrl: ${AFTORY_AI_LOCAL_URL:-}
       Ai__Providers__0__Model: ${AFTORY_AI_LOCAL_MODEL:-}
       Ai__Providers__0__ApiKey: ${AFTORY_AI_LOCAL_API_KEY:-}
+      Ai__ExternalEndpoints__0: ${AFTORY_AI_EXTERNAL_ENDPOINT_1:-}
+      Ai__ExternalEndpoints__1: ${AFTORY_AI_EXTERNAL_ENDPOINT_2:-}
+      Ai__ExternalEndpoints__2: ${AFTORY_AI_EXTERNAL_ENDPOINT_3:-}
+      Ai__MaxTasksPerDayPerTenant: ${AFTORY_AI_MAX_TASKS_PER_DAY:-200}
+      Ai__MaxTokensPerMonthPerTenant: ${AFTORY_AI_MAX_TOKENS_PER_MONTH:-0}
     depends_on:
       migrate: { condition: service_completed_successfully }
     healthcheck:

@@ -5,8 +5,8 @@ Stan 2026-12-20: zaimplementowane w PR, do akceptacji. Wymagania: FR-090–091, 
 
 ## 1. Granice
 
-- Adaptery dostarcza **operator instalacji**, nie organizacja. Organizacja wybiera jeden z nich po nazwie (Organizacja → AI). Profile per organizacja z zaszyfrowanym kluczem, zgody per funkcja i budżety należą do PSCP-095.
-- Tryb `external_allowed` nadal jest odrzucany (docs/71 §2), więc adaptery usług zewnętrznych są w tym wydaniu **widoczne, ale niewybieralne**. Dane organizacji nadal trafiają wyłącznie do adaptera syntetycznego (`privacy_gate`), więc prawdziwy model dostaje w tym wydaniu tylko test połączenia.
+- Adaptery w tym dokumencie dostarcza **operator instalacji**. Organizacja wybiera jeden z nich po nazwie (Organizacja → AI). Od PSCP-095 organizacja może też dodać własną usługę zewnętrzną z zaszyfrowanym kluczem, pod adresem z listy operatora ([docs/73](73_AI_PRIVACY.md) §2).
+- W PSCP-094 tryb `external_allowed` był odrzucany, a dane organizacji szły tylko do adaptera syntetycznego (`privacy_gate`). PSCP-095 otworzył oba, z limitem tokenów, zgodą na kategorie danych i redakcją (docs/73).
 - **Brak niejawnego fallbacku**: zadanie wykonuje się na adapterze zapisanym w zadaniu albo kończy się błędem tego adaptera. Nie ma kolejności zapasowej ani przełączania na inną usługę.
 - Aftory nie instaluje modeli, nie dołącza wag i nie zakłada kont. Serwer modelu (Ollama, vLLM, LM Studio itd.) uruchamia operator poza Aftory.
 
@@ -98,8 +98,7 @@ Wynik z 2026-12-20 (maszyna bez innych obciążeń; przebieg zapisany w `lab/fix
 
 ## 8. Czego nie ma
 
-- Wywołań usług zewnętrznych na żywo i ich wyboru przez organizację (PSCP-095 i zgoda na koszt).
-- Profili per organizacja, sekretów w bazie, budżetów tokenów, zgód per funkcja (PSCP-095).
+- Wywołań usług zewnętrznych na żywo (wymaga istniejącego konta i zgody na koszt). Wybór przez organizację, profile per organizacja, sekrety w bazie, budżety i zgody: PSCP-095 (docs/73).
 - Sprawdzenia vLLM, LM Studio i innych serwerów zgodnych z OpenAI; modeli większych niż 1.5B i GPU.
 - Strumieniowania odpowiedzi i wywołań narzędzi (nie są potrzebne: model nie wykonuje działań).
 - Mierzenia jakości wyjaśnień przez eksperta: miara „ugruntowania” w §6 sprawdza tylko, czy identyfikatory i wersje w odpowiedzi występują w danych, nie czy zdanie jest trafne ani czy cytuje właściwą pozycję.

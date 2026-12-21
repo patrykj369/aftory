@@ -132,14 +132,23 @@ public sealed partial class AiTaskRunner(IServiceScopeFactory scopes, AiOptions 
         }
 
         var settings = await gateway.SettingsAsync(ct);
-        if (settings.Provider != task.Provider)
+        if (AiGatewayService.ProviderFor(feature, settings) != task.Provider)
         {
             return new Outcome(AiTaskState.Cancelled, "policy_changed");
         }
 
-        if (gateway.Blocked(feature, settings) is { } blocked)
+        var providers = await gateway.Catalog.ListAsync(ct);
+        if (gateway.Blocked(feature, settings, providers) is { } blocked)
         {
-            return blocked is "feature_disabled" ? new Outcome(AiTaskState.Cancelled, "policy_changed") : new Outcome(AiTaskState.Unavailable, blocked);
+            return blocked is "feature_disabled" or "provider_missing" or "provider_not_local" or "consent_needed" or "budget_needed"
+                ? new Outcome(AiTaskState.Cancelled, "policy_changed")
+                : new Outcome(AiTaskState.Unavailable, blocked);
+        }
+
+        // The monthly token ceiling is checked again before every call, not only when the task was accepted (T-AI-03).
+        if (AiGatewayService.UsageBlocked(await gateway.UsageAsync(settings, ct), countingNewTask: false) is { } exhausted)
+        {
+            return new Outcome(AiTaskState.Unavailable, exhausted);
         }
 
         var member = await db.Memberships.AsNoTracking().SingleOrDefaultAsync(m => m.UserId == task.RequestedBy, ct);
@@ -148,7 +157,6 @@ public sealed partial class AiTaskRunner(IServiceScopeFactory scopes, AiOptions 
             return new Outcome(AiTaskState.Cancelled, "access_revoked");
         }
 
-        var provider = gateway.Providers.Single(p => p.Kind == task.Provider);
         if (await AiGatewayService.CircuitOpenUntilAsync(db, options, clock.UtcNow, ct) is not null)
         {
             return new Outcome(AiTaskState.Unavailable, "circuit_open");
@@ -160,7 +168,18 @@ public sealed partial class AiTaskRunner(IServiceScopeFactory scopes, AiOptions 
             return new Outcome(AiTaskState.Cancelled, "access_revoked");
         }
 
-        var request = new AiRequest(feature.Key, feature.Version, feature.Instructions, context, feature.OutputSchema, options.MaxOutputChars, task.Language);
+        var provider = await gateway.Catalog.ResolveAsync(task.Provider, ct);
+        if (provider is null)
+        {
+            return new Outcome(AiTaskState.Cancelled, "policy_changed");
+        }
+
+        // An organisation's adapter is built for this task only; its connection and decrypted key go with it.
+        using var owned = task.Provider.StartsWith(AiProviderCatalog.ProfilePrefix, StringComparison.Ordinal) ? provider as IDisposable : null;
+
+        // Only the fields the feature's categories allow for this adapter, with secrets and addresses masked (docs/73 §3).
+        var prepared = AiContextPolicy.Apply(feature, context, provider.Location).Context;
+        var request = new AiRequest(feature.Key, feature.Version, feature.Instructions, prepared, feature.OutputSchema, options.MaxOutputChars, task.Language);
         AiResponse response;
         using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct))
         {
@@ -189,14 +208,16 @@ public sealed partial class AiTaskRunner(IServiceScopeFactory scopes, AiOptions 
             }
         }
 
+        await gateway.RecordUsageAsync(task.Provider, response, AiPrompt.System(request).Length + AiPrompt.Data(request).Length, CancellationToken.None);
         var answer = AiOutput.Parse(response.Text, options.MaxOutputChars, out var problem);
-        var valid = answer is null ? null : feature.Validate(answer, context, out problem);
+        var valid = answer is null ? null : feature.Validate(answer, prepared, out problem);
         if (valid is null)
         {
             LogRefused(logger, task.Id, task.Feature, problem ?? "invalid");
             return new Outcome(AiTaskState.Failed, $"invalid_output:{problem}", Response: response);
         }
 
+        // The answer's freshness is judged on the whole context, whatever part of it this adapter saw.
         return new Outcome(AiTaskState.Completed, null, valid.ToJsonString(), context, response);
     }
 

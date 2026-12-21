@@ -2472,3 +2472,42 @@ tr[aria-selected='true'] {
 .notice--action p {
   margin: 0;
 }
+
+/* AI privacy (PSCP-095): the consent box names what leaves and what never does; key rotation folds into its row. */
+.ai-consent {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--info);
+  border-radius: var(--radius-s);
+  background: var(--surface-2);
+}
+.ai-consent p {
+  margin: 0;
+}
+.ai-rotate {
+  display: inline-block;
+  margin-right: var(--space-2);
+}
+.ai-rotate > summary {
+  list-style: none;
+  cursor: pointer;
+  display: inline-flex;
+}
+.ai-rotate > summary::-webkit-details-marker {
+  display: none;
+}
+.ai-rotate[open] {
+  display: block;
+  margin: 0 0 var(--space-2);
+}
+.ai-rotate[open] > .form {
+  margin-top: var(--space-2);
+  max-width: 420px;
+}
+.ai-feature .field {
+  max-width: 520px;
+  margin-top: var(--space-2);
+}

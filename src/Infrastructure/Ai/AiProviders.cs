@@ -55,6 +55,18 @@ public sealed class AiOptions
 
     /// <summary>Networks local adapters may connect to (CIDR). Empty: this machine only (127.0.0.0/8, ::1).</summary>
     public string[] LocalNetworks { get; init; } = [];
+
+    /// <summary>
+    /// Addresses of outside AI services organisations may bring their own account for (BYOK, docs/73 §2), e.g.
+    /// https://api.openai.com/v1. Empty: organisations cannot add one. Compared exactly, without a trailing slash.
+    /// </summary>
+    public string[] ExternalEndpoints { get; init; } = [];
+
+    /// <summary>Most tasks an organisation may ask for per UTC day, whatever it set.</summary>
+    public int MaxTasksPerDayPerTenant { get; init; } = 200;
+
+    /// <summary>Most tokens per month an organisation may set for itself; 0 = no ceiling from the operator.</summary>
+    public long MaxTokensPerMonthPerTenant { get; init; }
 }
 
 /// <summary>One item of context: data, never instructions. Its id is what an answer cites.</summary>

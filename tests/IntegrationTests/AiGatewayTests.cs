@@ -24,12 +24,11 @@ namespace Aftory.IntegrationTests;
 /// PSCP-093 acceptance (docs/67 §7, docs/71 §8). T-AI-01: only members whose role includes the feature, signed in (no API
 /// token), reach their own tasks; another organisation, another person and a revoked membership see nothing and run
 /// nothing. T-AI-02: an organisation without settings, or an installation without AI, never calls an adapter; switching
-/// off stops queued work; local only refuses an external adapter; organisation data stays on synthetic adapters until
-/// PSCP-095. T-AI-03: timeouts, 429, 5xx and malformed answers end bounded, the circuit opens, the queue is limited and
+/// off stops queued work; local only refuses an external adapter (external use: AiPrivacyTests, PSCP-095). T-AI-03: timeouts, 429, 5xx and malformed answers end bounded, the circuit opens, the queue is limited and
 /// security jobs run meanwhile. T-AI-04: instructions inside an advisory stay data; answers with extra fields, markup,
 /// unknown links or sources are refused; nothing in the domain changes; no content in logs or the audit trail.
 /// </summary>
-public class AiGatewayTests(AiApiFactory factory) : IClassFixture<AiApiFactory>, IAsyncLifetime
+public partial class AiGatewayTests(AiApiFactory factory) : IClassFixture<AiApiFactory>, IAsyncLifetime
 {
     private sealed record Created(Guid Id);
     private sealed record FeatureRow(string Key, int Version, string[] Roles, string DataClass, bool Enabled, string? UnavailableReason);
@@ -61,6 +60,8 @@ public class AiGatewayTests(AiApiFactory factory) : IClassFixture<AiApiFactory>,
         {
             provider.Reset();
         }
+
+        factory.ResetProfiles();
     }
 
     public Task DisposeAsync() => Task.CompletedTask;
@@ -333,9 +334,11 @@ public class AiGatewayTests(AiApiFactory factory) : IClassFixture<AiApiFactory>,
         Assert.Equal(0, await RunAsync());
         Assert.Equal(0, Calls);
 
-        // External adapters: not with local only, and external_allowed waits for the privacy settings (PSCP-095).
-        Assert.Equal("external_not_available", await Refused(await PutSettingsAsync(a.Admin.Client, "external_allowed", "external-test", AiFeatureKeys.ConnectionTest),
-            HttpStatusCode.BadRequest));
+        // External adapters: never with local only; external_allowed is accepted, but an outside adapter waits for a monthly
+        // token ceiling and, for organisation data, a consent (PSCP-095, AiPrivacyTests).
+        var external = await Expect<StatusDto>(await PutSettingsAsync(a.Admin.Client, "external_allowed", "external-test", AiFeatureKeys.ConnectionTest));
+        Assert.Equal("budget_needed", external.Features.Single(f => f.Key == AiFeatureKeys.ConnectionTest).UnavailableReason);
+        Assert.Equal("budget_needed", await Refused(await AskAsync(a.Admin.Client, AiFeatureKeys.ConnectionTest), HttpStatusCode.Conflict));
         Assert.Equal("provider_not_local", await Refused(await PutSettingsAsync(a.Admin.Client, "local_only", "external-test", AiFeatureKeys.ConnectionTest),
             HttpStatusCode.BadRequest));
         Assert.Equal("provider_missing", await Refused(await PutSettingsAsync(a.Admin.Client, "local_only", "openai", AiFeatureKeys.ConnectionTest),
@@ -343,14 +346,14 @@ public class AiGatewayTests(AiApiFactory factory) : IClassFixture<AiApiFactory>,
         Assert.Equal(HttpStatusCode.Conflict, (await a.Admin.Client.PutAsJsonAsync(U("/api/v1/ai/settings"), new { mode = "local_only", provider = "scripted", revision = 7 }))
             .StatusCode);
 
-        // A local model may answer the synthetic test, but not about the organisation's alert until PSCP-095.
+        // A local model may answer about the organisation's own alert (since PSCP-095); nothing reaches the external adapter.
         await EnableAsync(a.Admin.Client, "local-model");
         var explain = (await StatusAsync(sm.Client)).Features.Single(f => f.Key == AiFeatureKeys.AlertExplain);
-        Assert.Equal("privacy_gate", explain.UnavailableReason);
-        Assert.Equal("privacy_gate", await Refused(await AskAsync(sm.Client, AiFeatureKeys.AlertExplain, new { alertId = alert.Id }), HttpStatusCode.Conflict));
+        Assert.Null(explain.UnavailableReason);
+        await QueueAsync(sm.Client, AiFeatureKeys.AlertExplain, new { alertId = alert.Id });
         await QueueAsync(a.Admin.Client, AiFeatureKeys.ConnectionTest);
-        Assert.Equal(1, await RunAsync());
-        Assert.Single(factory.LocalModel.Calls);
+        Assert.Equal(2, await RunAsync());
+        Assert.Equal(2, factory.LocalModel.Calls.Count);
         Assert.Empty(factory.External.Calls);
 
         // Switching off cancels what waits; the worker then finds nothing and calls nothing.

@@ -1,17 +1,43 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// AI (PSCP-093, docs/71): the administrator chooses whether the organisation uses AI at all, with which local adapter,
-// and for which features. Off by default. The server decides what is allowed (operator switch, local only, privacy
-// gate, circuit); this page shows its answer and the reason for anything unavailable, and runs the connection test.
+// AI (PSCP-093, docs/71; privacy and limits PSCP-095, docs/73): the administrator chooses whether the organisation uses
+// AI at all, with which adapters, for which features, what data may go to an outside service and how much it may use.
+// Off by default. The server decides what is allowed (operator switch, mode, consent, limits, circuit); this page shows
+// its answer and the reason for anything unavailable, manages the organisation's own outside adapters without ever
+// showing a key, and runs the connection test.
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import * as aiApi from '../api/ai';
-import { aiSupportLevels, finished, type AiMode, type AiProvider, type AiStatus, type AiTask, type AiTaskDetail } from '../api/ai';
+import {
+  aiProfileTypes,
+  aiSupportLevels,
+  finished,
+  type AiFeature,
+  type AiMode,
+  type AiProfile,
+  type AiProvider,
+  type AiStatus,
+  type AiTask,
+  type AiTaskDetail,
+  type AiUsage,
+} from '../api/ai';
 import { ApiError } from '../api/client';
 import type { Membership } from '../api/identity';
+import { AddForm } from '../components/AddForm';
 import { MetricStrip } from '../components/Metric';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
 
-export type AiClient = Pick<typeof aiApi, 'getAiStatus' | 'saveAiSettings' | 'requestAiTask' | 'getAiTask' | 'listAiTasks'>;
+export type AiClient = Pick<
+  typeof aiApi,
+  | 'getAiStatus'
+  | 'saveAiSettings'
+  | 'requestAiTask'
+  | 'getAiTask'
+  | 'listAiTasks'
+  | 'listAiProfiles'
+  | 'createAiProfile'
+  | 'updateAiProfile'
+  | 'deleteAiProfile'
+>;
 
 type Load = { kind: 'loading' } | { kind: 'failed' } | { kind: 'ready'; value: AiStatus };
 
@@ -20,13 +46,27 @@ const knownCodes = [
   'feature_disabled',
   'provider_missing',
   'provider_not_local',
-  'privacy_gate',
+  'budget_needed',
+  'consent_needed',
+  'budget_exhausted',
   'circuit_open',
   'queue_full',
-  'external_not_available',
   'changed',
   'role',
+  'endpoint_not_allowed',
+  'too_many',
+  'name_taken',
+  'in_use',
 ];
+
+const codeText = (t: (k: MessageKey) => string, err: unknown, fallback: MessageKey) => {
+  const code = err instanceof ApiError ? err.code : undefined;
+  return code && knownCodes.includes(code) ? t(`ai.code.${code}` as MessageKey) : t(fallback);
+};
+
+const categoryKeys = ['synthetic_probe', 'public_advisory', 'alert_counts', 'product_identity'];
+
+const categoryText = (t: (k: MessageKey) => string, c: string) => (categoryKeys.includes(c) ? t(`ai.category.${c}` as MessageKey) : c);
 
 const stateTag = (state: AiTask['state']) =>
   state === 'completed'
@@ -73,6 +113,7 @@ export function AiSettings({ tenant, client = aiApi, pollMs = 1500 }: { tenant: 
         <>
           <StatusPanel status={load.value} />
           <AdaptersPanel status={load.value} />
+          <OwnAdapters key={`own-${version}`} tenant={tenant} client={client} status={load.value} onChanged={refresh} />
           <SettingsForm
             key={load.value.revision}
             tenant={tenant}
@@ -134,7 +175,29 @@ function StatusPanel({ status }: { status: AiStatus }) {
       {status.inputTokens7Days !== null && status.outputTokens7Days !== null && (status.inputTokens7Days > 0 || status.outputTokens7Days > 0) && (
         <p className="hint">{t('ai.tokens').replace('{in}', String(status.inputTokens7Days)).replace('{out}', String(status.outputTokens7Days))}</p>
       )}
+      {status.usage && <UsageLine usage={status.usage} />}
     </section>
+  );
+}
+
+/** This month's tokens and today's tasks against the organisation's limits (docs/73 §4). */
+function UsageLine({ usage: u }: { usage: AiUsage }) {
+  const { t, locale } = useI18n();
+  const formatNumber = (n: number) => n.toLocaleString(locale === 'pl' ? 'pl-PL' : 'en-GB');
+  const tokens =
+    u.tokensPerMonth !== null
+      ? t('ai.usage.tokensOf').replace('{n}', formatNumber(u.tokens)).replace('{max}', formatNumber(u.tokensPerMonth))
+      : t('ai.usage.tokens').replace('{n}', formatNumber(u.tokens));
+  return (
+    <p className="hint">
+      {t('ai.usage')
+        .replace('{month}', u.month)
+        .replace('{tokens}', tokens)
+        .replace('{calls}', formatNumber(u.calls))
+        .replace('{today}', formatNumber(u.tasksToday))
+        .replace('{perDay}', formatNumber(u.tasksPerDay))}
+      {u.estimatedTokens > 0 && ` ${t('ai.usage.estimated').replace('{n}', formatNumber(u.estimatedTokens))}`}
+    </p>
   );
 }
 
@@ -168,6 +231,7 @@ function AdaptersPanel({ status }: { status: AiStatus }) {
                 <th scope="col">{t('ai.adapters.type')}</th>
                 <th scope="col">{t('ai.adapters.model')}</th>
                 <th scope="col">{t('ai.adapters.where')}</th>
+                <th scope="col">{t('ai.adapters.owner')}</th>
                 <th scope="col">{t('ai.adapters.support')}</th>
               </tr>
             </thead>
@@ -182,6 +246,7 @@ function AdaptersPanel({ status }: { status: AiStatus }) {
                     {p.model ?? '—'}
                   </td>
                   <td data-label={t('ai.adapters.where')}>{t(p.location === 'local' ? 'ai.where.local' : 'ai.where.external')}</td>
+                  <td data-label={t('ai.adapters.owner')}>{t(p.owner === 'organisation' ? 'ai.owner.organisation' : 'ai.owner.installation')}</td>
                   <td data-label={t('ai.adapters.support')}>
                     <span className={supportTag(p)}>{supportText(t, p)}</span>
                   </td>
@@ -207,6 +272,237 @@ function AdaptersPanel({ status }: { status: AiStatus }) {
   );
 }
 
+/** The organisation's own outside adapters (BYOK, docs/73 §2): only at addresses the operator allows; the key is never shown. */
+function OwnAdapters({ tenant, client, status, onChanged }: { tenant: Membership; client: AiClient; status: AiStatus; onChanged: () => void }) {
+  const { t, formatDateTime } = useI18n();
+  const [profiles, setProfiles] = useState<AiProfile[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const endpoints = status.externalEndpoints ?? [];
+
+  useEffect(() => {
+    const controller = new AbortController();
+    client.listAiProfiles(tenant.tenantId, controller.signal).then(
+      (items) => setProfiles(items),
+      () => !controller.signal.aborted && setProfiles([]),
+    );
+    return () => controller.abort();
+  }, [client, tenant.tenantId]);
+
+  const remove = (p: AiProfile) => {
+    setError(null);
+    client.deleteAiProfile(tenant.tenantId, p.id).then(onChanged, (err: unknown) => setError(codeText(t, err, 'ai.own.failed')));
+  };
+
+  return (
+    <section className="panel" aria-labelledby="ai-own">
+      <h2 id="ai-own">{t('ai.own')}</h2>
+      <p className="hint">{t('ai.own.lead')}</p>
+      {profiles && profiles.length > 0 && (
+        <div className="table-wrap">
+          <table className="table table--stack">
+            <caption className="visually-hidden">{t('ai.own')}</caption>
+            <thead>
+              <tr>
+                <th scope="col">{t('ai.adapters.name')}</th>
+                <th scope="col">{t('ai.adapters.type')}</th>
+                <th scope="col">{t('ai.own.address')}</th>
+                <th scope="col">{t('ai.adapters.model')}</th>
+                <th scope="col">{t('ai.own.key')}</th>
+                <th scope="col">
+                  <span className="visually-hidden">{t('ai.own.actions')}</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {profiles.map((p) => (
+                <tr key={p.id}>
+                  <td data-label={t('ai.adapters.name')} className="mono">
+                    {p.kind}
+                  </td>
+                  <td data-label={t('ai.adapters.type')}>{typeText(t, p.type)}</td>
+                  <td data-label={t('ai.own.address')}>
+                    <span className="mono">{p.baseUrl}</span>
+                    {p.endpointAllowed === false && <span className="observation__sub">{t('ai.own.endpointGone')}</span>}
+                  </td>
+                  <td data-label={t('ai.adapters.model')} className="mono">
+                    {p.model}
+                  </td>
+                  <td data-label={t('ai.own.key')}>
+                    {t('ai.own.keySet')}{' '}
+                    <span className="hint">
+                      <time dateTime={p.keyUpdatedAt}>{formatDateTime(new Date(p.keyUpdatedAt))}</time>
+                    </span>
+                  </td>
+                  <td data-label={t('ai.own.actions')}>
+                    <RotateKey tenant={tenant} client={client} profile={p} onChanged={onChanged} />
+                    <button type="button" className="button-quiet" onClick={() => remove(p)} aria-label={t('ai.own.remove').replace('{name}', p.kind)}>
+                      {t('ai.own.removeShort')}
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {error && (
+        <p className="notice" role="alert">
+          {error}
+        </p>
+      )}
+      {endpoints.length === 0 ? (
+        <p className="hint">{t('ai.own.noEndpoints')}</p>
+      ) : (
+        <AddForm label={t('ai.own.add')}>
+          <AddProfile tenant={tenant} client={client} endpoints={endpoints} onAdded={onChanged} />
+        </AddForm>
+      )}
+    </section>
+  );
+}
+
+function AddProfile({ tenant, client, endpoints, onAdded }: { tenant: Membership; client: AiClient; endpoints: string[]; onAdded: () => void }) {
+  const { t } = useI18n();
+  const [name, setName] = useState('');
+  const [type, setType] = useState<string>('openai_compatible');
+  const [baseUrl, setBaseUrl] = useState(endpoints[0] ?? '');
+  const [model, setModel] = useState('');
+  const [apiKey, setApiKey] = useState('');
+  const [apiVersion, setApiVersion] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    client
+      .createAiProfile(tenant.tenantId, {
+        name: name.trim(),
+        type,
+        baseUrl,
+        model: model.trim(),
+        apiKey,
+        apiVersion: type === 'azure_openai' && apiVersion ? apiVersion : null,
+      })
+      .then(
+        () => {
+          setBusy(false);
+          setApiKey('');
+          onAdded();
+        },
+        (err: unknown) => {
+          setBusy(false);
+          setError(codeText(t, err, 'ai.own.failed'));
+        },
+      );
+  };
+
+  return (
+    <form className="form" onSubmit={submit}>
+      <div className="form-row form-row--three">
+        <label className="field">
+          <span>{t('ai.own.name')}</span>
+          <input value={name} onChange={(e) => setName(e.target.value)} required maxLength={30} pattern="[A-Za-z0-9._\-]+" className="mono" />
+        </label>
+        <label className="field">
+          <span>{t('ai.adapters.type')}</span>
+          <select value={type} onChange={(e) => setType(e.target.value)}>
+            {aiProfileTypes.map((x) => (
+              <option key={x} value={x}>
+                {typeText(t, x)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="field">
+          <span>{t('ai.own.address')}</span>
+          <select value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)}>
+            {endpoints.map((x) => (
+              <option key={x} value={x}>
+                {x}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <div className="form-row form-row--three">
+        <label className="field">
+          <span>{t(type === 'azure_openai' ? 'ai.own.deployment' : 'ai.adapters.model')}</span>
+          <input value={model} onChange={(e) => setModel(e.target.value)} required maxLength={200} className="mono" />
+        </label>
+        <label className="field">
+          <span>{t('ai.own.apiKey')}</span>
+          <input type="password" autoComplete="off" value={apiKey} onChange={(e) => setApiKey(e.target.value)} required maxLength={1000} />
+        </label>
+        {type === 'azure_openai' && (
+          <label className="field">
+            <span>{t('ai.own.apiVersion')}</span>
+            <input value={apiVersion} onChange={(e) => setApiVersion(e.target.value)} maxLength={40} className="mono" />
+          </label>
+        )}
+      </div>
+      <p className="hint">{t('ai.own.keyLead')}</p>
+      {error && (
+        <p className="notice" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="actions-row">
+        <button type="submit" className="button-primary" disabled={busy}>
+          {t('ai.own.addSubmit')}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+/** A new key (rotation) or model; tasks still waiting on the adapter stop. */
+function RotateKey({ tenant, client, profile, onChanged }: { tenant: Membership; client: AiClient; profile: AiProfile; onChanged: () => void }) {
+  const { t } = useI18n();
+  const [apiKey, setApiKey] = useState('');
+  const [model, setModel] = useState(profile.model);
+  const [error, setError] = useState<string | null>(null);
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    client
+      .updateAiProfile(tenant.tenantId, profile.id, { model: model.trim(), ...(apiKey ? { apiKey } : {}), revision: profile.revision })
+      .then(onChanged, (err: unknown) => setError(codeText(t, err, 'ai.own.failed')));
+  };
+
+  return (
+    <details className="ai-rotate">
+      <summary className="button-quiet">{t('ai.own.change')}</summary>
+      <form className="form" onSubmit={submit} aria-label={t('ai.own.changeOf').replace('{name}', profile.kind)}>
+        <label className="field">
+          <span>{t('ai.adapters.model')}</span>
+          <input value={model} onChange={(e) => setModel(e.target.value)} required maxLength={200} className="mono" />
+        </label>
+        <label className="field">
+          <span>{t('ai.own.newKey')}</span>
+          <input type="password" autoComplete="off" value={apiKey} onChange={(e) => setApiKey(e.target.value)} maxLength={1000} />
+        </label>
+        <p className="hint">{t('ai.own.changeLead')}</p>
+        {error && (
+          <p className="notice" role="alert">
+            {error}
+          </p>
+        )}
+        <button type="submit" className="button-secondary">
+          {t('ai.save')}
+        </button>
+      </form>
+    </details>
+  );
+}
+
+const providerLabel = (t: (k: MessageKey) => string, p: AiProvider) =>
+  `${p.kind} · ${p.synthetic ? t('ai.provider.synthetic') : `${p.model ?? typeText(t, p.type)} · ${t(p.location === 'local' ? 'ai.where.local' : 'ai.where.external')} · ${supportText(t, p)}`}`;
+
+const numberOrZero = (text: string) => (text.trim() === '' ? 0 : Math.max(0, Math.floor(Number(text))));
+
 function SettingsForm({
   tenant,
   client,
@@ -222,32 +518,49 @@ function SettingsForm({
   onSaving: () => void;
   onSaved: (s: AiStatus) => void;
 }) {
-  const { t } = useI18n();
+  const { t, formatDateTime } = useI18n();
   const [mode, setMode] = useState<AiMode>(status.mode);
   const [provider, setProvider] = useState<string>(status.provider ?? status.providers.find((p) => p.location === 'local')?.kind ?? '');
   const [features, setFeatures] = useState<string[]>(status.enabledFeatures);
+  const [featureProviders, setFeatureProviders] = useState<Record<string, string>>(status.featureProviders ?? {});
+  const [consents, setConsents] = useState<string[]>(status.features.filter((f) => f.consent).map((f) => f.key));
+  const [tasksPerDay, setTasksPerDay] = useState(status.tasksPerDay != null ? String(status.tasksPerDay) : '');
+  const [tokensPerMonth, setTokensPerMonth] = useState(status.tokensPerMonth != null ? String(status.tokensPerMonth) : '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const local = status.providers.filter((p) => p.location === 'local');
+  const offered = status.providers.filter((p) => mode === 'external_allowed' || p.location === 'local');
   const toggle = (key: string) => setFeatures((fs) => (fs.includes(key) ? fs.filter((f) => f !== key) : [...fs, key]));
+  const toggleConsent = (key: string) => setConsents((cs) => (cs.includes(key) ? cs.filter((c) => c !== key) : [...cs, key]));
+  const adapterOf = (f: AiFeature) => status.providers.find((p) => p.kind === (featureProviders[f.key] || provider));
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);
     setError(null);
     onSaving();
-    client.saveAiSettings(tenant.tenantId, { mode, provider: mode === 'disabled' ? null : provider || null, features, revision: status.revision }).then(
-      (value) => {
-        setBusy(false);
-        onSaved(value);
-      },
-      (err: unknown) => {
-        setBusy(false);
-        const code = err instanceof ApiError ? err.code : undefined;
-        setError(code && knownCodes.includes(code) ? t(`ai.code.${code}` as MessageKey) : t('ai.saveFailed'));
-      },
-    );
+    const on = mode !== 'disabled';
+    client
+      .saveAiSettings(tenant.tenantId, {
+        mode,
+        provider: on ? provider || null : null,
+        features,
+        revision: status.revision,
+        featureProviders: on ? Object.fromEntries(Object.entries(featureProviders).filter(([, v]) => v)) : {},
+        consents: mode === 'external_allowed' ? consents : [],
+        tasksPerDay: numberOrZero(tasksPerDay),
+        tokensPerMonth: numberOrZero(tokensPerMonth),
+      })
+      .then(
+        (value) => {
+          setBusy(false);
+          onSaved(value);
+        },
+        (err: unknown) => {
+          setBusy(false);
+          setError(codeText(t, err, 'ai.saveFailed'));
+        },
+      );
   };
 
   return (
@@ -263,25 +576,25 @@ function SettingsForm({
                 name="ai-mode"
                 value={m}
                 checked={mode === m}
-                disabled={m === 'external_allowed' || (m === 'local_only' && !status.instanceEnabled)}
+                disabled={m !== 'disabled' && !status.instanceEnabled}
                 onChange={() => setMode(m)}
               />
               {t(`ai.mode.${m}` as MessageKey)}
             </label>
           ))}
         </fieldset>
-        <p className="hint">{t('ai.externalLater')}</p>
+        <p className="hint">{t(mode === 'external_allowed' ? 'ai.externalLead' : 'ai.localLead')}</p>
 
-        {mode === 'local_only' && (
+        {mode !== 'disabled' && (
           <label className="field">
             <span>{t('ai.provider')}</span>
-            {local.length === 0 ? (
+            {offered.length === 0 ? (
               <span className="hint">{t('ai.noProviders')}</span>
             ) : (
               <select value={provider} onChange={(e) => setProvider(e.target.value)}>
-                {local.map((p) => (
+                {offered.map((p) => (
                   <option key={p.kind} value={p.kind}>
-                    {p.kind} · {p.synthetic ? t('ai.provider.synthetic') : `${p.model ?? typeText(t, p.type)} · ${supportText(t, p)}`}
+                    {providerLabel(t, p)}
                   </option>
                 ))}
               </select>
@@ -291,23 +604,82 @@ function SettingsForm({
 
         <fieldset className="roles ai-features">
           <legend>{t('ai.features')}</legend>
-          {status.features.map((f) => (
-            <div key={f.key} className="ai-feature">
-              <label className="check">
-                <input type="checkbox" checked={features.includes(f.key)} onChange={() => toggle(f.key)} />
-                {t(`ai.feature.${f.key}` as MessageKey)}
-              </label>
-              <p className="hint">
-                {t(`ai.feature.${f.key}.what` as MessageKey)} {t(f.dataClass === 'organisation' ? 'ai.data.organisation' : 'ai.data.synthetic')}
-              </p>
-              {f.enabled && f.unavailableReason && f.unavailableReason !== 'feature_disabled' && (
-                <p className="observation__sub">
-                  <span className="tag tag--review">{t('ai.unavailable')}</span> {t(`ai.code.${f.unavailableReason}` as MessageKey)}
+          {status.features.map((f) => {
+            const adapter = adapterOf(f);
+            const outside = mode === 'external_allowed' && adapter?.location === 'external';
+            return (
+              <div key={f.key} className="ai-feature">
+                <label className="check">
+                  <input type="checkbox" checked={features.includes(f.key)} onChange={() => toggle(f.key)} />
+                  {t(`ai.feature.${f.key}` as MessageKey)}
+                </label>
+                <p className="hint">
+                  {t(`ai.feature.${f.key}.what` as MessageKey)} {t(f.dataClass === 'organisation' ? 'ai.data.organisation' : 'ai.data.synthetic')}
                 </p>
-              )}
-            </div>
-          ))}
+                {mode !== 'disabled' && features.includes(f.key) && offered.length > 1 && (
+                  <label className="field field--narrow">
+                    <span>{t('ai.featureProvider')}</span>
+                    <select
+                      value={featureProviders[f.key] ?? ''}
+                      onChange={(e) => setFeatureProviders((fp) => ({ ...fp, [f.key]: e.target.value }))}
+                      aria-label={t('ai.featureProviderOf').replace('{feature}', t(`ai.feature.${f.key}` as MessageKey))}
+                    >
+                      <option value="">{t('ai.featureProvider.default')}</option>
+                      {offered.map((p) => (
+                        <option key={p.kind} value={p.kind}>
+                          {providerLabel(t, p)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                {outside && f.dataClass === 'organisation' && features.includes(f.key) && (
+                  <div className="ai-consent">
+                    <p>
+                      {t('ai.consent.sends')} <strong>{(f.externalCategories ?? []).map((c) => categoryText(t, c)).join('; ')}</strong>
+                    </p>
+                    {(f.localOnlyCategories ?? []).length > 0 && (
+                      <p>
+                        {t('ai.consent.never')} <strong>{(f.localOnlyCategories ?? []).map((c) => categoryText(t, c)).join('; ')}</strong>
+                      </p>
+                    )}
+                    <label className="check">
+                      <input type="checkbox" checked={consents.includes(f.key)} onChange={() => toggleConsent(f.key)} />
+                      {t('ai.consent.agree').replace('{adapter}', adapter?.kind ?? '')}
+                    </label>
+                    {f.consent && (
+                      <p className="hint">
+                        {t('ai.consent.given')} <time dateTime={f.consent.at}>{formatDateTime(new Date(f.consent.at))}</time>
+                      </p>
+                    )}
+                  </div>
+                )}
+                {f.enabled && f.unavailableReason && f.unavailableReason !== 'feature_disabled' && (
+                  <p className="observation__sub">
+                    <span className="tag tag--review">{t('ai.unavailable')}</span> {t(`ai.code.${f.unavailableReason}` as MessageKey)}
+                  </p>
+                )}
+              </div>
+            );
+          })}
         </fieldset>
+
+        {mode !== 'disabled' && (
+          <fieldset className="roles">
+            <legend>{t('ai.limits')}</legend>
+            <div className="form-row form-row--even">
+              <label className="field">
+                <span>{t('ai.limits.tasksPerDay').replace('{max}', String(status.usage?.tasksPerDay ?? ''))}</span>
+                <input type="number" min={0} inputMode="numeric" value={tasksPerDay} onChange={(e) => setTasksPerDay(e.target.value)} />
+              </label>
+              <label className="field">
+                <span>{t('ai.limits.tokensPerMonth')}</span>
+                <input type="number" min={0} inputMode="numeric" value={tokensPerMonth} onChange={(e) => setTokensPerMonth(e.target.value)} />
+              </label>
+            </div>
+            <p className="hint">{t('ai.limits.lead')}</p>
+          </fieldset>
+        )}
 
         {error && (
           <p className="notice" role="alert">
@@ -374,8 +746,7 @@ function ConnectionTest({
       onFinished();
     } catch (err) {
       if (!alive.current) return;
-      const code = err instanceof ApiError ? err.code : undefined;
-      setError(code && knownCodes.includes(code) ? t(`ai.code.${code}` as MessageKey) : t('ai.testFailed'));
+      setError(codeText(t, err, 'ai.testFailed'));
     } finally {
       if (alive.current) setBusy(false);
     }
@@ -433,6 +804,7 @@ const reasonText = (t: (k: MessageKey) => string, reason: string | null) => {
     'feature_changed',
     'ai_disabled',
     'circuit_open',
+    'budget_exhausted',
   ];
   return known.includes(reason) ? t(`ai.reason.${reason}` as MessageKey) : reason;
 };
