@@ -36,11 +36,11 @@ public sealed class AlertFactsReader(AftoryDbContext db)
             .Take(MaxScope).ToListAsync(ct);
         var components = await db.AdvisoryMatches.AsNoTracking()
             .Where(m => m.AdvisoryId == advisory.Id && m.State != AdvisoryMatchState.Resolved && m.State != AdvisoryMatchState.Dismissed)
-            .Select(m => new { m.Ecosystem, m.ComponentName }).Distinct().Take(50).ToListAsync(ct);
+            .Select(m => new { m.Ecosystem, m.ComponentName, m.ComponentKey }).Distinct().Take(50).ToListAsync(ct);
 
         var stored = await db.AdvisoryPackages.AsNoTracking().Where(p => p.AdvisoryId == advisory.Id).OrderBy(p => p.Ordinal).Take(1000).ToListAsync(ct);
         var mine = stored.Where(p => components.Any(c => string.Equals(c.Ecosystem, p.Ecosystem, StringComparison.OrdinalIgnoreCase)
-                && (Normalise(c.ComponentName) == Normalise(p.Name) || Normalise(c.ComponentName) == Normalise(p.DisplayName))))
+                && (Cpe.Parse(c.ComponentKey) is { } cpe ? cpe.Product == p.Name : Normalise(c.ComponentName) == Normalise(p.Name) || Normalise(c.ComponentName) == Normalise(p.DisplayName))))
             .ToList();
         var packages = (mine.Count > 0 ? mine : stored).Take(AdvisoryFacts.MaxPackages)
             .Select(p => AdvisoryFacts.Fixes(p.Ecosystem, p.DisplayName, OsvRecords.ReadRanges(p.Ranges), p.Versions.Count)).ToList();

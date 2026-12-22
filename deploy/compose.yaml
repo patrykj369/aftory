@@ -80,8 +80,12 @@ services:
       Webhooks__PublicUrl: ${AFTORY_PUBLIC_URL:-}
       # Advisory monitoring (PSCP-090, docs/68): OSV ecosystems to fetch (empty: none), hosts allowed, and a local mirror.
       Advisories__OsvEcosystems: ${AFTORY_ADVISORY_ECOSYSTEMS:-}
-      Advisories__AllowedHosts: ${AFTORY_ADVISORY_HOSTS:-osv-vulnerabilities.storage.googleapis.com}
+      Advisories__AllowedHosts: ${AFTORY_ADVISORY_HOSTS:-osv-vulnerabilities.storage.googleapis.com,nvd.nist.gov,api.msrc.microsoft.com,www.cisa.gov}
       Advisories__MirrorPath: ${AFTORY_ADVISORY_MIRROR_PATH:-}
+      Advisories__Products: ${AFTORY_ADVISORY_PRODUCTS:-}
+      Advisories__Nvd: ${AFTORY_ADVISORY_NVD:-false}
+      Advisories__Msrc: ${AFTORY_ADVISORY_MSRC:-false}
+      Advisories__Kev: ${AFTORY_ADVISORY_KEV:-false}
       # Security alerts (PSCP-091, docs/69): the organisation's own SMTP relay and SMS gateway (empty: channel off).
       Alerts__Smtp__Host: ${AFTORY_ALERT_SMTP_HOST:-}
       Alerts__Smtp__Port: ${AFTORY_ALERT_SMTP_PORT:-587}
@@ -140,8 +144,12 @@ services:
       Webhooks__PublicUrl: ${AFTORY_PUBLIC_URL:-}
       # Advisory monitoring (PSCP-090, docs/68): OSV ecosystems to fetch (empty: none), hosts allowed, and a local mirror.
       Advisories__OsvEcosystems: ${AFTORY_ADVISORY_ECOSYSTEMS:-}
-      Advisories__AllowedHosts: ${AFTORY_ADVISORY_HOSTS:-osv-vulnerabilities.storage.googleapis.com}
+      Advisories__AllowedHosts: ${AFTORY_ADVISORY_HOSTS:-osv-vulnerabilities.storage.googleapis.com,nvd.nist.gov,api.msrc.microsoft.com,www.cisa.gov}
       Advisories__MirrorPath: ${AFTORY_ADVISORY_MIRROR_PATH:-}
+      Advisories__Products: ${AFTORY_ADVISORY_PRODUCTS:-}
+      Advisories__Nvd: ${AFTORY_ADVISORY_NVD:-false}
+      Advisories__Msrc: ${AFTORY_ADVISORY_MSRC:-false}
+      Advisories__Kev: ${AFTORY_ADVISORY_KEV:-false}
       # Security alerts (PSCP-091, docs/69): the organisation's own SMTP relay and SMS gateway (empty: channel off).
       Alerts__Smtp__Host: ${AFTORY_ALERT_SMTP_HOST:-}
       Alerts__Smtp__Port: ${AFTORY_ALERT_SMTP_PORT:-587}

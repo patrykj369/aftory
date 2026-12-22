@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Aftory API
-  version: 1.0.0-draft.50
+  version: 1.0.0-draft.51
   summary: Versioned HTTP contract of the Aftory platform (PSCP-004).
   description: |
     Contract-first description of the MVP API (docs/06 §3). `x-aftory-status` says whether an
@@ -1958,7 +1958,8 @@ paths:
       summary: >-
         The KEV and EPSS files the organisation's order is based on (PSCP-083): the newest of each kind, how many of the
         organisation's vulnerabilities each matches (by CVE identifier or a scanner-reported CVE alias), and the last 20
-        imports. Aftory never downloads these files itself.
+        imports. An administrator loads the files; when the operator turned it on, the worker also refreshes KEV from CISA
+        (PSCP-090, "kevRefresh"), without replacing a newer file an administrator loaded.
       x-aftory-status: implemented
       x-aftory-task: PSCP-083
       parameters:
@@ -8444,6 +8445,16 @@ components:
         kevMatched: { type: integer }
         epssMatched: { type: integer }
         history: { type: array, items: { $ref: '#/components/schemas/ExploitImport' } }
+        kevRefresh:
+          description: The automatic refresh of KEV; null when the operator has not turned it on.
+          oneOf:
+            - type: object
+              required: [failing]
+              properties:
+                lastSuccessAt: { type: [string, 'null'], format: date-time }
+                nextAttemptAt: { type: [string, 'null'], format: date-time }
+                failing: { type: boolean }
+            - { type: 'null' }
 
     ExploitImportResult:
       type: object
@@ -8454,7 +8465,7 @@ components:
 
     AdvisoryMonitoring:
       type: object
-      required: [sources, feedConfigured, mirrorConfigured, correlation, counts, coverage]
+      required: [sources, feedConfigured, mirrorConfigured, correlation, counts, coverage, products]
       properties:
         sources:
           type: array
@@ -8462,8 +8473,8 @@ components:
             type: object
             required: [id, kind, health, consecutiveFailures, records]
             properties:
-              id: { type: string, description: '"osv:<ecosystem>" or "mirror".' }
-              kind: { type: string, enum: [osv_feed, osv_mirror] }
+              id: { type: string, description: '"osv:<ecosystem>", "mirror", "nvd", "msrc" or "kev".' }
+              kind: { type: string, enum: [osv_feed, osv_mirror, nvd_feed, msrc_api, kev_catalog] }
               ecosystem: { type: [string, 'null'] }
               health: { type: string, enum: [off, pending, ok, degraded, stale, failing] }
               lastAttemptAt: { type: [string, 'null'], format: date-time }
@@ -8508,8 +8519,13 @@ components:
             releasesWithSbom: { type: integer }
             components: { type: integer }
             compared: { type: integer }
+            products: { type: integer, description: Components without a registry package that a CPE identifies and NVD or MSRC is compared with. }
             listOnly: { type: integer }
             notMonitored: { type: integer }
+        products:
+          type: array
+          description: The products the operator follows in NVD and MSRC, as CPE names them (vendor:product).
+          items: { type: string }
 
     AdvisoryMatch:
       type: object
@@ -8520,9 +8536,9 @@ components:
         reason:
           type: string
           description: >-
-            version_listed, in_range (matched); version_missing, version_unparsed, range_unsupported, no_range (candidate);
-            sbom_changed, withdrawn (resolved).
-        componentKey: { type: string, description: The package URL as the SBOM lists it. }
+            version_listed, in_range (matched); version_missing, version_unparsed, range_unsupported, no_range,
+            platform_condition, line_not_listed, no_fixed_build (candidate); sbom_changed, withdrawn, other_source (resolved).
+        componentKey: { type: string, description: The package URL as the SBOM lists it; for a product without one, its CPE. }
         componentName: { type: string }
         componentVersion: { type: [string, 'null'] }
         ecosystem: { type: string }

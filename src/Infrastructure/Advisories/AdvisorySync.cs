@@ -33,6 +33,39 @@ public sealed class AdvisoryOptions
     /// <summary>A directory with OSV all.zip archives or single OSV JSON records (air-gapped installations). Empty: off.</summary>
     public string MirrorPath { get; init; } = "";
 
+    /// <summary>
+    /// Products to follow in NVD and MSRC by CPE vendor and product, separated by commas: <c>microsoft:windows_server_2022,
+    /// openssl:openssl</c>. Records about CVEs that another source already named are kept too (scores to compare).
+    /// </summary>
+    public string Products { get; init; } = "";
+
+    /// <summary>Read the NVD CVE feeds: the yearly files once, then the "modified" file.</summary>
+    public bool Nvd { get; init; }
+
+    public string NvdBaseUrl { get; init; } = "https://nvd.nist.gov/feeds/json/cve/2.0";
+
+    /// <summary>The first yearly NVD file to read; 2002 also holds the older ones.</summary>
+    public int NvdFromYear { get; init; } = 2002;
+
+    /// <summary>Read the Microsoft Security Updates API (one document per month).</summary>
+    public bool Msrc { get; init; }
+
+    public string MsrcBaseUrl { get; init; } = "https://api.msrc.microsoft.com/cvrf/v3.0";
+
+    /// <summary>How many months back MSRC documents are read.</summary>
+    public int MsrcMonths { get; init; } = 24;
+
+    /// <summary>Refresh the KEV catalogue of every organisation from CISA.</summary>
+    public bool Kev { get; init; }
+
+    public string KevUrl { get; init; } = "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json";
+
+    /// <summary>Minutes between two runs of NVD, MSRC and KEV (at least 30): they publish a few times a day, not every minute.</summary>
+    public double VendorIntervalMinutes { get; init; } = 60;
+
+    /// <summary>NVD and MSRC are read again from the start this often, so a record skipped earlier is picked up.</summary>
+    public double FullRefreshDays { get; init; } = 30;
+
     /// <summary>Minutes between two runs of a source after a success (at least 5).</summary>
     public double IntervalMinutes { get; init; } = 15;
 
@@ -68,7 +101,21 @@ public sealed class AdvisoryOptions
     /// <summary>The sources configured now: one per ecosystem of the online feed, and the mirror.</summary>
     public IReadOnlyList<(string Id, AdvisorySourceKind Kind, string? Ecosystem)> Sources =>
         [.. Ecosystems.Select(e => ($"osv:{e}", AdvisorySourceKind.OsvFeed, (string?)e)),
-            .. string.IsNullOrWhiteSpace(MirrorPath) ? [] : new[] { ("mirror", AdvisorySourceKind.OsvMirror, (string?)null) }];
+            .. string.IsNullOrWhiteSpace(MirrorPath) ? [] : new[] { ("mirror", AdvisorySourceKind.OsvMirror, (string?)null) },
+            .. Msrc ? new[] { ("msrc", AdvisorySourceKind.MsrcApi, (string?)null) } : [],
+            .. Nvd ? new[] { ("nvd", AdvisorySourceKind.NvdFeed, (string?)null) } : [],
+            .. Kev ? new[] { ("kev", AdvisorySourceKind.KevCatalog, (string?)null) } : []];
+
+    /// <summary>The products of <see cref="Products"/> as CPE names them, sorted; an entry that is not vendor:product is left out.</summary>
+    public IReadOnlyList<string> ProductKeys =>
+        [.. Products.Split([',', ' ', ';'], StringSplitOptions.RemoveEmptyEntries).Select(Cpe.ProductKey).OfType<string>().Distinct(StringComparer.Ordinal)
+            .Order(StringComparer.Ordinal)];
+
+    /// <summary>Whether SBOM components identified by CPE are compared with anything.</summary>
+    public bool ComparesProducts => (Nvd || Msrc) && ProductKeys.Count > 0;
+
+    public TimeSpan IntervalOf(AdvisorySourceKind kind) =>
+        (kind is AdvisorySourceKind.OsvFeed or AdvisorySourceKind.OsvMirror) ? Interval : TimeSpan.FromMinutes(Math.Max(30, VendorIntervalMinutes));
 }
 
 /// <summary>The HTTP stack for advisory feeds; a singleton so tests can put a fake feed behind it.</summary>
@@ -119,7 +166,9 @@ public sealed partial class AdvisorySync(IServiceScopeFactory scopes, AdvisoryOp
     {
         var now = clock.UtcNow;
         var rows = await RegisterAsync(ct);
-        var due = rows.Where(r => r.Enabled && (r.NextAttemptAt is null || r.NextAttemptAt <= now)).OrderBy(r => r.Id, StringComparer.Ordinal).ToList();
+        var due = rows.Where(r => r.Enabled && (r.NextAttemptAt is null || r.NextAttemptAt <= now))
+            // OSV first: NVD and MSRC also keep the records of CVEs that OSV names.
+            .OrderBy(r => (r.Kind is AdvisorySourceKind.OsvFeed or AdvisorySourceKind.OsvMirror) ? 0 : 1).ThenBy(r => r.Id, StringComparer.Ordinal).ToList();
         foreach (var source in due)
         {
             await RunSourceAsync(source.Id, ct);
@@ -186,9 +235,14 @@ public sealed partial class AdvisorySync(IServiceScopeFactory scopes, AdvisoryOp
         TimeSpan? wait = null;
         try
         {
-            (checkpoint, truncated) = source.Kind == AdvisorySourceKind.OsvFeed
-                ? await RunFeedAsync(context, source.Ecosystem!, ct)
-                : await RunMirrorAsync(context, ct);
+            (checkpoint, truncated) = source.Kind switch
+            {
+                AdvisorySourceKind.OsvFeed => await RunFeedAsync(context, source.Ecosystem!, ct),
+                AdvisorySourceKind.NvdFeed => await RunNvdAsync(context, ct),
+                AdvisorySourceKind.MsrcApi => await RunMsrcAsync(context, ct),
+                AdvisorySourceKind.KevCatalog => await RunKevAsync(context, ct),
+                _ => await RunMirrorAsync(context, ct),
+            };
             await context.FlushAsync(ct);
             run.Outcome = truncated ? AdvisorySyncOutcome.Partial : AdvisorySyncOutcome.Succeeded;
         }
@@ -224,7 +278,7 @@ public sealed partial class AdvisorySync(IServiceScopeFactory scopes, AdvisoryOp
                 row.LastSuccessAt = now;
                 row.ConsecutiveFailures = 0;
                 row.LastError = context.Rejections > 0 ? run.Error : null;
-                row.NextAttemptAt = now + (truncated ? TimeSpan.FromSeconds(30) : options.Interval);
+                row.NextAttemptAt = now + (truncated ? TimeSpan.FromSeconds(30) : options.IntervalOf(row.Kind));
             }
             else
             {
@@ -239,7 +293,7 @@ public sealed partial class AdvisorySync(IServiceScopeFactory scopes, AdvisoryOp
                 row.NewestModifiedAt = newest;
             }
 
-            row.Records = await db.Advisories.CountAsync(a => a.SourceId == sourceId, CancellationToken.None);
+            row.Records = context.Records ?? await db.Advisories.CountAsync(a => a.SourceId == sourceId, CancellationToken.None);
             run.FinishedAt = now;
             run.CheckpointAfter = row.Checkpoint;
             db.AdvisorySyncRuns.Update(run);
@@ -435,12 +489,32 @@ public sealed partial class AdvisorySync(IServiceScopeFactory scopes, AdvisoryOp
 
     // --- HTTP with the allow-list, no redirects and size limits ---
 
-    private async Task<Stream> OpenAsync(HttpClient http, string url, long limit, CancellationToken ct)
+    private async Task<Stream> OpenAsync(HttpClient http, string url, long limit, CancellationToken ct, string? accept = null) =>
+        (await SendAsync(http, url, limit, accept, null, ct)).Body!;
+
+    /// <summary>One GET; with an entity tag, the body is null when the source says nothing changed since.</summary>
+    private async Task<(Stream? Body, string? ETag)> SendAsync(HttpClient http, string url, long limit, string? accept, string? etag, CancellationToken ct)
     {
-        var uri = CheckUrl(url);
-        var response = await http.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, ct);
+        using var request = new HttpRequestMessage(HttpMethod.Get, CheckUrl(url));
+        if (accept is not null)
+        {
+            request.Headers.TryAddWithoutValidation("Accept", accept);
+        }
+
+        if (etag is not null)
+        {
+            request.Headers.TryAddWithoutValidation("If-None-Match", etag);
+        }
+
+        var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
         try
         {
+            if (etag is not null && response.StatusCode == HttpStatusCode.NotModified)
+            {
+                response.Dispose();
+                return (null, etag);
+            }
+
             if (response.StatusCode == HttpStatusCode.TooManyRequests)
             {
                 var wait = response.Headers.RetryAfter is { } retry
@@ -464,7 +538,7 @@ public sealed partial class AdvisorySync(IServiceScopeFactory scopes, AdvisoryOp
                 throw new InvalidDataException($"The answer is larger than {limit} bytes.");
             }
 
-            return new BoundedStream(await response.Content.ReadAsStreamAsync(ct), limit, response);
+            return (new BoundedStream(await response.Content.ReadAsStreamAsync(ct), limit, response), response.Headers.ETag?.ToString());
         }
         catch
         {
@@ -473,9 +547,9 @@ public sealed partial class AdvisorySync(IServiceScopeFactory scopes, AdvisoryOp
         }
     }
 
-    private async Task<byte[]> ReadAsync(HttpClient http, string url, long limit, CancellationToken ct)
+    private async Task<byte[]> ReadAsync(HttpClient http, string url, long limit, CancellationToken ct, string? accept = null)
     {
-        await using var stream = await OpenAsync(http, url, limit, ct);
+        await using var stream = await OpenAsync(http, url, limit, ct, accept);
         using var buffer = new MemoryStream();
         await stream.CopyToAsync(buffer, ct);
         return buffer.ToArray();
@@ -492,7 +566,7 @@ public sealed partial class AdvisorySync(IServiceScopeFactory scopes, AdvisoryOp
     {
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps || uri.UserInfo.Length > 0)
         {
-            throw new InvalidOperationException("Advisories:OsvBaseUrl must be an https URL without user name or password.");
+            throw new InvalidOperationException("An advisory source address must be an https URL without user name or password.");
         }
 
         if (!WebhookUrls.IsAllowed(uri.IdnHost.ToLowerInvariant(), uri.Port, uri.Scheme, options.AllowList))
@@ -524,7 +598,7 @@ public sealed partial class AdvisorySync(IServiceScopeFactory scopes, AdvisoryOp
     /// <summary>Collects records of one run and stores them in batches, each batch in a unit of work of its own.</summary>
     private sealed class RunContext(AdvisorySync owner, AdvisorySyncRun run, AdvisorySource source)
     {
-        private readonly List<byte[]> pending = [];
+        private readonly List<(byte[] Document, OsvRecord? Record)> pending = [];
 
         public AdvisorySyncRun Run => run;
 
@@ -532,7 +606,10 @@ public sealed partial class AdvisorySync(IServiceScopeFactory scopes, AdvisoryOp
 
         public int Rejections { get; private set; }
 
-        public DateTimeOffset? NewestModified { get; private set; }
+        public DateTimeOffset? NewestModified { get; set; }
+
+        /// <summary>Entries of a source that is not a set of advisories (KEV); null: count the advisories.</summary>
+        public int? Records { get; set; }
 
         public void Reject(string what, string why)
         {
@@ -549,9 +626,12 @@ public sealed partial class AdvisorySync(IServiceScopeFactory scopes, AdvisoryOp
             }
         }
 
-        public async Task AddAsync(byte[] bytes, CancellationToken ct)
+        public Task AddAsync(byte[] bytes, CancellationToken ct) => AddAsync(null, bytes, ct);
+
+        /// <summary>A record already read from another format (NVD, MSRC), with the document it is kept as.</summary>
+        public async Task AddAsync(OsvRecord? read, byte[] document, CancellationToken ct)
         {
-            pending.Add(bytes);
+            pending.Add((document, read));
             if (pending.Count >= Batch)
             {
                 await FlushAsync(ct);
@@ -569,9 +649,9 @@ public sealed partial class AdvisorySync(IServiceScopeFactory scopes, AdvisoryOp
             var db = scope.ServiceProvider.GetRequiredService<AftoryDbContext>();
             var parsed = new List<OsvRecord>();
             var originals = new Dictionary<OsvRecord, byte[]>();
-            foreach (var bytes in pending)
+            foreach (var (bytes, read) in pending)
             {
-                var (record, error) = OsvRecords.Parse(bytes);
+                var (record, error) = read is not null ? (read, null) : OsvRecords.Parse(bytes);
                 if (record is null)
                 {
                     Reject("record", error!);

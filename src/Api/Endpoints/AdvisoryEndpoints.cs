@@ -27,10 +27,10 @@ internal static class AdvisoryEndpoints
 
     public sealed record CorrelationDto(DateTimeOffset? LastRunAt, DateTimeOffset? LastFullAt, bool FullRequested, string? PendingJob);
 
-    public sealed record CoverageDto(int Releases, int ReleasesWithSbom, int Components, int Compared, int ListOnly, int NotMonitored);
+    public sealed record CoverageDto(int Releases, int ReleasesWithSbom, int Components, int Compared, int Products, int ListOnly, int NotMonitored);
 
     public sealed record MonitoringDto(IReadOnlyList<SourceDto> Sources, bool FeedConfigured, bool MirrorConfigured, CorrelationDto Correlation,
-        IReadOnlyDictionary<string, int> Counts, CoverageDto Coverage);
+        IReadOnlyDictionary<string, int> Counts, CoverageDto Coverage, IReadOnlyList<string> Products);
 
     public sealed record AdvisoryDto(Guid Id, string Identifier, IReadOnlyList<string> Aliases, string? Summary, string Severity, double? CvssScore,
         string? CvssVector, string? Url, DateTimeOffset? PublishedAt, DateTimeOffset ModifiedAt, DateTimeOffset? WithdrawnAt, int Revision, string SourceId);
@@ -65,8 +65,8 @@ internal static class AdvisoryEndpoints
                     s.FeedConfigured, s.MirrorConfigured,
                     new CorrelationDto(c?.LastRunAt, c?.LastFullAt, c?.FullRequested ?? false, s.PendingJob is { } j ? SnakeEnumPublic.ToWire(j) : null),
                     Enum.GetValues<AdvisoryMatchState>().ToDictionary(st => SnakeEnumPublic.ToWire(st), st => s.Counts.GetValueOrDefault(st)),
-                    new CoverageDto(s.Coverage.Releases, s.Coverage.ReleasesWithSbom, s.Coverage.Components, s.Coverage.Compared, s.Coverage.ListOnly,
-                        s.Coverage.NotMonitored)));
+                    new CoverageDto(s.Coverage.Releases, s.Coverage.ReleasesWithSbom, s.Coverage.Components, s.Coverage.Compared,
+                        s.Coverage.Products, s.Coverage.ListOnly, s.Coverage.NotMonitored), s.Products));
             })
             .WithName("GetAdvisoryMonitoring").WithTags("Findings and assessments").RequireTenant(Roles.All);
 

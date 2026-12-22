@@ -11,7 +11,7 @@ namespace Aftory.Infrastructure.Products;
 
 public sealed record SbomIssue(string Path, string Message);
 
-public sealed record SbomComponentInfo(string? BomRef, string Type, string? Group, string Name, string? Version, string? Purl);
+public sealed record SbomComponentInfo(string? BomRef, string Type, string? Group, string Name, string? Version, string? Purl, string? Cpe = null);
 
 public sealed record SbomAnalysis(
     IReadOnlyList<SbomIssue> Issues,
@@ -151,7 +151,8 @@ public sealed class CycloneDxValidator
                 return false;
             }
 
-            into.Add(new SbomComponentInfo(Text(c, "bom-ref"), Text(c, "type") ?? "library", Text(c, "group"), Text(c, "name") ?? "", Text(c, "version"), Text(c, "purl")));
+            into.Add(new SbomComponentInfo(Text(c, "bom-ref"), Text(c, "type") ?? "library", Text(c, "group"), Text(c, "name") ?? "", Text(c, "version"), Text(c, "purl"),
+                Text(c, "cpe")));
             if (c.TryGetProperty("components", out var nested) && !Flatten(nested, into))
             {
                 return false;

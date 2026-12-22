@@ -189,3 +189,36 @@ internal sealed class AdvisoryCorrelationStateConfiguration : IEntityTypeConfigu
         b.Property(x => x.FullRequested).HasColumnName("full_requested");
     }
 }
+
+internal sealed class SbomPlatformComponentConfiguration : IEntityTypeConfiguration<SbomPlatformComponent>
+{
+    public void Configure(EntityTypeBuilder<SbomPlatformComponent> b)
+    {
+        b.ToTable("sbom_platform_components");
+        b.HasKey(x => new { x.TenantId, x.RevisionId, x.Ordinal });
+        b.Property(x => x.TenantId).HasColumnName("tenant_id");
+        b.Property(x => x.RevisionId).HasColumnName("revision_id");
+        b.Property(x => x.Ordinal).HasColumnName("ordinal");
+        b.Property(x => x.Name).HasColumnName("name").HasMaxLength(300);
+        b.Property(x => x.Version).HasColumnName("version").HasMaxLength(100);
+        b.Property(x => x.Cpe).HasColumnName("cpe").HasMaxLength(500);
+        b.Property(x => x.Product).HasColumnName("product").HasMaxLength(500);
+        b.HasOne<Domain.Products.SbomRevision>().WithMany().HasForeignKey(x => new { x.TenantId, x.RevisionId })
+            .HasPrincipalKey(r => new { r.TenantId, r.Id }).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class SbomPlatformReadConfiguration : IEntityTypeConfiguration<SbomPlatformRead>
+{
+    public void Configure(EntityTypeBuilder<SbomPlatformRead> b)
+    {
+        b.ToTable("sbom_platform_reads");
+        b.HasKey(x => new { x.TenantId, x.RevisionId });
+        b.Property(x => x.TenantId).HasColumnName("tenant_id");
+        b.Property(x => x.RevisionId).HasColumnName("revision_id");
+        b.Property(x => x.Components).HasColumnName("components");
+        b.Property(x => x.ReadAt).HasColumnName("read_at");
+        b.HasOne<Domain.Products.SbomRevision>().WithMany().HasForeignKey(x => new { x.TenantId, x.RevisionId })
+            .HasPrincipalKey(r => new { r.TenantId, r.Id }).OnDelete(DeleteBehavior.Restrict);
+    }
+}

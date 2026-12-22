@@ -22,7 +22,7 @@ export interface SyncRun {
 
 export interface AdvisorySource {
   id: string;
-  kind: 'osv_feed' | 'osv_mirror';
+  kind: 'osv_feed' | 'osv_mirror' | 'nvd_feed' | 'msrc_api' | 'kev_catalog';
   ecosystem: string | null;
   health: SourceHealth;
   lastAttemptAt: string | null;
@@ -41,7 +41,9 @@ export interface Monitoring {
   mirrorConfigured: boolean;
   correlation: { lastRunAt: string | null; lastFullAt: string | null; fullRequested: boolean; pendingJob: string | null };
   counts: Record<MatchState, number>;
-  coverage: { releases: number; releasesWithSbom: number; components: number; compared: number; listOnly: number; notMonitored: number };
+  coverage: { releases: number; releasesWithSbom: number; components: number; compared: number; products: number; listOnly: number; notMonitored: number };
+  /** The products the operator follows in NVD and MSRC, as CPE names them: vendor:product. */
+  products: string[];
 }
 
 export interface Advisory {
