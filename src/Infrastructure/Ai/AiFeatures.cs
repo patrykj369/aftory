@@ -266,7 +266,7 @@ public static partial class AiOutput
             foreach (var s in sources)
             {
                 var id = s is JsonValue v && v.GetValueKind() == JsonValueKind.String ? v.GetValue<string>() : null;
-                if (id is null || !context.Items.Any(i => i.Evidence && i.Id == id))
+                if (id is null || !context.Items.Any(i => i.Citable && i.Id == id))
                 {
                     problem = "unknown_source";
                     return null;

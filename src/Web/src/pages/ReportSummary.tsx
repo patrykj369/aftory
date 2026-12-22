@@ -5,7 +5,7 @@ import type { Membership } from '../api/identity';
 import type { DataRecord } from '../api/questions';
 import * as reportingApi from '../api/reporting';
 import { audiences, readSummary, summaryHref, type Audience, type ReportBrief, type SummaryFact, type SummaryScope } from '../api/reporting';
-import { AiAssist, AnswerList, AnswerPoints, type AiAssistClient } from '../components/AiAssist';
+import { AiAssist, AnswerPoints, type AiAssistClient } from '../components/AiAssist';
 import { CopyText } from '../components/CopyText';
 import { DataRows, RecordLink, coded, questionColumns, recordHref, reportColumns } from '../components/DataRows';
 import { MetricStrip } from '../components/Metric';
@@ -279,8 +279,7 @@ function Narrative({
       {(detail) => {
         const r = detail.result ?? {};
         const summary = typeof r.summary === 'string' ? r.summary : '';
-        const texts = (list: unknown) =>
-          (Array.isArray(list) ? list : []).map((p: unknown) => (typeof p === 'string' ? p : ((p as { text?: string }).text ?? '')));
+        const points = (Array.isArray(r.points) ? r.points : []).map((p: { text?: string }) => p.text ?? '');
         const cited = (id: string) => {
           const source = detail.sources.find((s) => s.id === id);
           if (!source) return null;
@@ -292,12 +291,7 @@ function Narrative({
           <>
             <p>{summary}</p>
             <AnswerPoints points={r.points} cited={cited} />
-            <AnswerList title={t('questions.ai.unknowns')} items={r.unknowns} />
-            <AnswerList title={t('questions.ai.limitations')} items={r.limitations} />
-            <CopyText
-              text={[summary, ...texts(r.points), ...texts(r.unknowns), ...texts(r.limitations)].filter(Boolean).join('\n')}
-              label={t('summary.ai.copy')}
-            />
+            <CopyText text={[summary, ...points].filter(Boolean).join('\n')} label={t('summary.ai.copy')} />
           </>
         );
       }}

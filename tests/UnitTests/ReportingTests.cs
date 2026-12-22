@@ -80,6 +80,7 @@ public class ReportingTests
             new("as-of", "as_of", V(("at", "2026-12-01T10:00:00Z"))), new("matching", "found", V(("count", $"{found}"))), new("customers", "customers", V(("count", "1"))),
             new("tasks", "tasks", V(("open", "4"), ("overdue", "1"))), new("due", "due", V(("at", "2027-01-15T00:00:00Z"), ("passed", "no"))),
             new("target-release", "target_release", V(("release", "ledger 2.4.1"))),
+            new("evidence", "evidence", V(("count", "9"))),
         ];
         return ReportBriefs.Select(new(subject, audience, VulnerabilityId: "CVE-2026-1"), answer, facts);
     }
@@ -176,11 +177,18 @@ public class ReportingTests
     [InlineData("12 installations are affected.", "wrong_count")]
     [InlineData("7 installations remain undecided.", "wrong_count")]
     [InlineData("99 installations are affected.", "unknown_number")]
+    [InlineData("The CVE-2026-1 vulnerability is fixed in 12 installations.", "wrong_count")]
+    [InlineData("12 installations have been fixed.", "wrong_count")]
+    [InlineData("The vulnerability CVE-2026-1 affected some installations.", null)]
+    [InlineData("Podatność naprawiono w 12 instalacjach.", "wrong_count")]
+    [InlineData("The technical reader wants to know the state.", "no_content")]
     // What they do.
     [InlineData("2 of 12 installations are affected and 3 are undecided.", null)]
     [InlineData("3 of 12 installations are undecided.", null)]
     [InlineData("Podatne są 2 z 12 instalacji, 3 pozostają bez rozstrzygnięcia.", null)]
     [InlineData("7 installations are fixed or not affected.", null)]
+    [InlineData("The vulnerability is fixed in 2.4.1 of the ledger.", null)]
+    [InlineData("12 installations need the fixed release.", null)]
     [InlineData("The advisory should be checked before anyone updates.", null)]
     public void A_narrative_says_what_the_report_says_and_leaves_judgement_to_people(string text, string? refusal)
     {
@@ -219,7 +227,7 @@ public class ReportingTests
     [Theory]
     [InlineData("Updating the 2 affected installations comes first.", "update-installations", null)]
     [InlineData("Measure the one whose evidence is missing.", "collect-runtime-evidence", null)]
-    [InlineData("Switch the firewall off for a while.", "situation", "unknown_step")]
+    [InlineData("Switch the firewall off for a while.", "situation", "unknown_source")]
     [InlineData("Restart everything tonight.", "restart-all", "unknown_source")]
     [InlineData("I have opened a campaign for it.", "update-installations", "action_claim")]
     [InlineData("5 installations are affected.", "update-installations", "wrong_count")]

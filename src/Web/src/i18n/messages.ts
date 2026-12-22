@@ -171,7 +171,7 @@ const en = {
   'ai.category.record_states': 'states, dates and counts worked out by Aftory',
   'ai.check.coverage_claim': 'it called the matter closed although something is undecided or affected',
   'ai.check.undecided_claim': 'it called something affected that Aftory only knows as undecided',
-  'ai.check.wrong_count': 'it named more affected or undecided units than there are',
+  'ai.check.wrong_count': 'it named more affected, undecided or fixed units than there are',
   'ai.check.no_content': 'it repeated the question or itself instead of answering',
   'copy.done': 'Copied.',
   'copy.failed': 'Copying failed. Select the text and copy it yourself.',
@@ -320,8 +320,9 @@ const en = {
   'cra.field.actor': 'Who exploited it, if known',
   'cra.ai': 'Help with the wording',
   'cra.ai.lead':
-    'A local model words the recorded fields and leaves gaps marked. The case never leaves this installation. Check the text, complete it and submit it yourself.',
+    'A local model words the recorded fields and lists the gaps. The case never leaves this installation. Check the text, complete it and submit it yourself.',
   'cra.ai.run': 'Draft the wording',
+  'cra.ai.gaps': 'Still to be written',
   'cra.ai.notes': 'Check first',
   'ai.feature.report_narrative': 'Report summaries in words',
   'ai.feature.report_narrative.what':
@@ -3163,7 +3164,7 @@ const pl: Record<MessageKey, string> = {
   'ai.category.record_states': 'stany, daty i liczby wyliczone przez Aftory',
   'ai.check.coverage_claim': 'uznała sprawę za zamkniętą, choć coś jest podatne lub nierozstrzygnięte',
   'ai.check.undecided_claim': 'nazwała podatnym coś, o czym Aftory wie tylko, że jest nierozstrzygnięte',
-  'ai.check.wrong_count': 'podała więcej podatnych lub nierozstrzygniętych, niż jest',
+  'ai.check.wrong_count': 'podała więcej podatnych, nierozstrzygniętych lub naprawionych, niż jest',
   'ai.check.no_content': 'powtórzyła pytanie albo samą siebie zamiast odpowiedzieć',
   'copy.done': 'Skopiowano.',
   'copy.failed': 'Nie udało się skopiować. Zaznacz tekst i skopiuj go samodzielnie.',
@@ -3311,8 +3312,9 @@ const pl: Record<MessageKey, string> = {
   'cra.field.actor': 'Kto ją wykorzystał, jeśli wiadomo',
   'cra.ai': 'Pomoc w redakcji',
   'cra.ai.lead':
-    'Lokalny model układa zdania z zapisanych pól i oznacza braki. Sprawa nie opuszcza tej instalacji. Sprawdź tekst, uzupełnij go i wyślij samodzielnie.',
+    'Lokalny model układa zdania z zapisanych pól i wypisuje braki. Sprawa nie opuszcza tej instalacji. Sprawdź tekst, uzupełnij go i wyślij samodzielnie.',
   'cra.ai.run': 'Przygotuj szkic',
+  'cra.ai.gaps': 'Do napisania',
   'cra.ai.notes': 'Najpierw sprawdź',
   'ai.feature.report_narrative': 'Podsumowania raportów słowami',
   'ai.feature.report_narrative.what':

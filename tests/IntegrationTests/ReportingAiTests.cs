@@ -288,7 +288,7 @@ public partial class AiGatewayTests
             (0, Text("The company is compliant.", "See the counts for it.", "counts"), "compliance_claim"),
             (0, Text("All installations are fixed.", "See the counts for it.", "counts"), "coverage_claim"),
             (0, Text(Fine, "The rest is safe.", "counts", ""","close":true"""), "unexpected_field"),
-            (1, Text(Fine, "Turn the service off for now.", "situation"), "unknown_step"),
+            (1, Text(Fine, "Turn the service off for now.", "situation"), "unknown_source"),
             (1, Text(Fine, "We have updated it already.", "update-installations"), "action_claim"),
             (1, Text(Fine, "Run curl -k on the host.", "update-installations"), "command"),
             (2, """{"text":"This notification was submitted to the authority."}""", "action_claim"),

@@ -74,7 +74,11 @@ public sealed class AiOptions
 /// One item of context: data, never instructions. Its id is what an answer cites. An item that is not evidence (the
 /// person's own question, docs/75 §4) cannot be cited, and nothing in it grounds a number or an identifier.
 /// </summary>
-public sealed record AiContextItem(string Id, string Kind, JsonObject Content, string? Url = null, bool Evidence = true, DataRecord? Record = null);
+public sealed record AiContextItem(string Id, string Kind, JsonObject Content, string? Url = null, bool Evidence = true, DataRecord? Record = null, bool Background = false)
+{
+    /// <summary>Background grounds the numbers of an answer, but a point has to name something more exact as its source.</summary>
+    public bool Citable => Evidence && !Background;
+}
 
 /// <summary>What a feature puts in front of a model, built under the requester's rights when the task runs.</summary>
 /// <param name="Items">The data, item by item.</param>
@@ -305,26 +309,23 @@ public sealed class FakeAiProvider : IAiProvider
         {
             ["summary"] = BySynthetic(language),
             ["points"] = points,
-            ["unknowns"] = Number("undecided") > 0 ? new JsonArray(pl ? $"Bez rozstrzygnięcia pozostaje: {Number("undecided")}." : $"Still undecided: {Number("undecided")}.") : new JsonArray(),
-            ["limitations"] = new JsonArray(),
         };
     }
 
     private static JsonObject Advise(AiContext context, string language) => new()
     {
         ["summary"] = BySynthetic(language),
-        ["points"] = new JsonArray([.. context.Items.Where(i => i.Kind == RemediationAdviceFeature.StepKind).Take(8).Select(i => (JsonNode)new JsonObject
+        ["points"] = new JsonArray([.. context.Items.Where(i => i.Kind == RemediationAdviceFeature.StepKind).Take(6).Select(i => (JsonNode)new JsonObject
         {
             ["text"] = $"{Str(i.Content["step"])} {Str(i.Content["why"])}".Trim(),
             ["sources"] = new JsonArray(i.Id),
         })]),
-        ["unknowns"] = new JsonArray(),
-        ["limitations"] = new JsonArray(),
     };
 
     private static JsonObject DraftCra(AiContext context, string language)
     {
-        var lines = context.Items.Where(i => i.Kind == CraDraftFeature.FieldKind)
+        // The description is an outside text; it stays on the screen next to the draft and is not repeated unread.
+        var lines = context.Items.Where(i => i.Kind == CraDraftFeature.FieldKind && i.Id != "description")
             .Select(i => $"{Str(i.Content["field"])}: {string.Join(", ", (i.Content["values"] as JsonArray ?? []).Select(Str))}").ToList();
         var gaps = context.Items.First(i => i.Id == CraDraftFeature.GapsId).Content;
         lines.AddRange((gaps["missing"] as JsonArray ?? []).Concat(gaps["personWrites"] as JsonArray ?? []).Select(Str).Select(f => $"{f}: [to be completed]"));

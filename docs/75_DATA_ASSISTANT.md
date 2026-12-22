@@ -133,4 +133,4 @@ Kontrakt: `contracts/openapi/aftory-api.v1.yaml` (draft.50).
 - Dokumentów innych niż raporty Aftory i zaimportowane skany.
 - Rozumienia synonimów w wyszukiwaniu: „produkcja” nie znajdzie `production`. Model dostaje wtedy pierwsze 12 wierszy w zwykłej kolejności.
 - Sprawdzenia, czy zdanie poprawnie łączy prawdziwe liczby i nazwy (docs/74 §5): węzeł przypisany nie temu klientowi przejdzie (§6). Dlatego opis stoi pod odpowiedzią z reguł, nie zamiast niej.
-- Narracji raportów i rekomendacji: PSCP-098.
+- Narracji raportów i proponowanych kroków: PSCP-098 ([docs/76](76_AI_REPORTING.md)).

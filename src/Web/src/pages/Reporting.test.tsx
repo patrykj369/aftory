@@ -130,7 +130,6 @@ describe('Report summary', () => {
             { text: 'Five installations hold the closing up.', sources: ['closure'] },
             { text: 'There are 12 in scope.', sources: ['due'], review: 'number_source' },
           ],
-          unknowns: [],
         },
         { feature: 'report_narrative' },
         { sources: ['closure', 'due'].map((id) => ({ id, kind: 'report_fact', url: null, record: null })) },
@@ -226,7 +225,7 @@ describe('CRA material', () => {
   });
 
   it('offers wording only to the roles that record the case', async () => {
-    const answer = aiAnswer({ text: 'Vulnerability CVE-2026-0001.\nMember states: [to be completed]', notes: ['Check the dates.'] }, { feature: 'cra_draft' });
+    const answer = aiAnswer({ text: 'The case is about CVE-2026-0001.', notes: ['Check the dates.'] }, { feature: 'cra_draft' });
     show('operator', aiClient('cra_draft', answer));
     await screen.findByText('Member states');
     expect(screen.queryByText('Help with the wording')).toBeNull();
@@ -235,7 +234,8 @@ describe('CRA material', () => {
     const ai = aiClient('cra_draft', answer);
     show('security-manager', ai);
     fireEvent.click(await screen.findByRole('button', { name: 'Draft the wording' }));
-    expect(await screen.findByText(/\[to be completed\]/)).toBeTruthy();
+    const gaps = (await screen.findByText('Still to be written')).nextElementSibling;
+    expect(gaps?.textContent).toBe('Member states');
     expect(ai.requestAiTask).toHaveBeenCalledWith('t1', 'cra_draft', { caseId: 'k1', stage: 'early_warning' }, 'en');
   });
 });

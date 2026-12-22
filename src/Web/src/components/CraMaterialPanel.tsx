@@ -55,6 +55,8 @@ export function CraMaterialPanel({
     material?.fields
       .map((f) => `${coded(t, f.key, 'cra.field.')}: ${f.state === 'recorded' ? values(f).join(', ') : `[${t('cra.material.fill')}]`}`)
       .join('\n') ?? '';
+  // From the record, not from the model: a draft that leaves a gap out still shows it.
+  const gaps = material?.fields.filter((f) => f.state !== 'recorded').map((f) => coded(t, f.key, 'cra.field.')) ?? [];
   return (
     <>
       <section className="panel" aria-labelledby="cra-material" aria-busy={current === null}>
@@ -130,8 +132,9 @@ export function CraMaterialPanel({
             return (
               <>
                 <p className="draft-text">{text}</p>
+                <AnswerList title={t('cra.ai.gaps')} items={gaps} />
                 <AnswerList title={t('cra.ai.notes')} items={detail.result?.notes} />
-                <CopyText text={text} label={t('summary.ai.copy')} />
+                <CopyText text={[text, ...gaps.map((g) => `${g}: [${t('cra.material.fill')}]`)].join('\n')} label={t('summary.ai.copy')} />
               </>
             );
           }}

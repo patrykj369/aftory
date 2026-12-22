@@ -99,5 +99,5 @@ Testy używają adaptera syntetycznego i adapterów skryptowanych (`AiApiFactory
 
 - Adapterów prawdziwych modeli, pomiaru na CPU i allowlisty egress: zrobione w PSCP-094 ([docs/72](72_AI_ADAPTERS.md)).
 - Dostawców zewnętrznych, profili z sekretami, klas danych i zgód per funkcja, budżetów tokenów na okres: zrobione w PSCP-095 ([docs/73](73_AI_PRIVACY.md)).
-- Narracji raportów (PSCP-098). „Objaśnij” przy alercie i szkic komunikatu: PSCP-096 ([docs/74](74_ADVISORY_ASSISTANT.md)); pytania o dane: PSCP-097 ([docs/75](75_DATA_ASSISTANT.md)).
+- Funkcji poza listą. „Objaśnij” przy alercie i szkic komunikatu: PSCP-096 ([docs/74](74_ADVISORY_ASSISTANT.md)); pytania o dane: PSCP-097 ([docs/75](75_DATA_ASSISTANT.md)); opis raportów, proponowanych kroków i szkic do zgłoszenia CRA: PSCP-098 ([docs/76](76_AI_REPORTING.md)).
 - Kolejka nie ma priorytetów między funkcjami; jest jedna pula na proces workera.

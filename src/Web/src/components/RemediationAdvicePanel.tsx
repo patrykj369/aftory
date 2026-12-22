@@ -6,7 +6,7 @@ import type { AdviceStep, RemediationAdvice } from '../api/reporting';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
 import { Link } from '../router';
-import { AiAssist, AnswerList, AnswerPoints, type AiAssistClient } from './AiAssist';
+import { AiAssist, AnswerPoints, type AiAssistClient } from './AiAssist';
 import { RecordLink, coded } from './DataRows';
 
 export type AdviceClient = Pick<typeof reportingApi, 'getCampaignAdvice' | 'getVulnerabilityAdvice'>;
@@ -156,8 +156,6 @@ export function RemediationAdvicePanel({
                   return detail.sources.some((s) => s.id === id) ? <span>{t('advice.source.situation')}</span> : null;
                 }}
               />
-              <AnswerList title={t('questions.ai.unknowns')} items={detail.result?.unknowns} />
-              <AnswerList title={t('questions.ai.limitations')} items={detail.result?.limitations} />
             </>
           )}
         </AiAssist>

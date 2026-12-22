@@ -50,3 +50,5 @@ W aplikacji: Zgłoszenia CRA (lista otwartych spraw od najbliższego terminu, po
 - Treści zgłoszeń i formularzy platformy; Aftory trzyma czasy i numery referencyjne.
 - Poważnych incydentów (art. 14 ust. 3), które mają inny raport końcowy (miesiąc).
 - Oceny, czy produkt podlega CRA, i deklaracji zgodności; to PSCP-057 i przegląd prawny.
+
+Materiał do każdego zgłoszenia (co jest zapisane, czego brakuje) i opcjonalny lokalny szkic tekstu: PSCP-098, [docs/76](76_AI_REPORTING.md) §5. Nic się tam nie zapisuje w sprawie i nic nie jest wysyłane.
