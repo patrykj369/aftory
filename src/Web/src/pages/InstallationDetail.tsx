@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { ApiError } from '../api/client';
 import type { Membership } from '../api/identity';
 import * as baseApi from '../api/installedBase';
+import { questionHref } from '../api/questions';
 import {
   nodeTypes,
   topologySources,
@@ -152,6 +153,10 @@ export function InstallationDetail({
             <dd>{i.nodesInScope}</dd>
           </div>
         </dl>
+        <p>
+          <Link href={questionHref('installation_state', { installationId: i.id })}>{t('questions.linkInstallation')}</Link> ·{' '}
+          <Link href={questionHref('stale_evidence', { installationId: i.id })}>{t('questions.linkEvidence')}</Link>
+        </p>
       </header>
 
       {i.status === 'withdrawal_pending' && <p className="notice">{t('base.withdrawalPendingNotice')}</p>}
@@ -595,9 +600,7 @@ function Lifecycle({ tenant, installation, client, onChanged }: { tenant: Member
       {acting !== null && (
         <ReasonForm
           withEvidence={acting === 'withdraw'}
-          submitLabel={(evidence) =>
-            acting === 'reinstate' ? t('lifecycle.reinstate') : evidence ? t('lifecycle.decommission') : t('lifecycle.markPending')
-          }
+          submitLabel={(evidence) => (acting === 'reinstate' ? t('lifecycle.reinstate') : evidence ? t('lifecycle.decommission') : t('lifecycle.markPending'))}
           onCancel={() => setActing(null)}
           onSubmit={async (reason, evidence) => {
             setError(null);

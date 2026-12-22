@@ -3,8 +3,10 @@ import { useEffect, useState } from 'react';
 import type { Membership } from '../api/identity';
 import * as reportsApi from '../api/reports';
 import { reportFormats, type CampaignReport, type ReportFormat } from '../api/reports';
+import { questionHref } from '../api/questions';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
+import { Link } from '../router';
 import { hasAnyRole } from '../session/SessionProvider';
 import { campaignStatusTag } from './Campaigns';
 
@@ -84,7 +86,10 @@ export function ReportsPanel({ tenant, campaignId, client = reportsApi }: { tena
                   .replace('{scope}', String(r.scopeRevision))}
               </span>
               <span className="observation__sub">
-                SHA-256 <span className="mono" title={r.sha256}>{r.sha256.slice(0, 16)}…</span>
+                SHA-256{' '}
+                <span className="mono" title={r.sha256}>
+                  {r.sha256.slice(0, 16)}…
+                </span>
               </span>
               <span className="report-formats" role="group" aria-label={t('reports.download')}>
                 {reportFormats.map((f) => (
@@ -92,6 +97,7 @@ export function ReportsPanel({ tenant, campaignId, client = reportsApi }: { tena
                     {t(`reports.format.${f}` as MessageKey)}
                   </button>
                 ))}
+                <Link href={questionHref('report_review', { reportKind: 'campaign_report', reportId: r.id })}>{t('questions.linkReport')}</Link>
               </span>
             </li>
           ))}

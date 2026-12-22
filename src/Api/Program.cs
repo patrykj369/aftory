@@ -124,6 +124,7 @@ app.MapAdvisoryEndpoints();
 app.MapAlertEndpoints();
 app.MapNoticeEndpoints();
 app.MapAiEndpoints();
+app.MapDataQuestionEndpoints();
 app.MapVexEndpoints();
 app.MapAssessmentEndpoints();
 app.MapSourceEndpoints();

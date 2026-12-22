@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Aftory API
-  version: 1.0.0-draft.49
+  version: 1.0.0-draft.50
   summary: Versioned HTTP contract of the Aftory platform (PSCP-004).
   description: |
     Contract-first description of the MVP API (docs/06 §3). `x-aftory-status` says whether an
@@ -55,6 +55,8 @@ tags:
     description: >-
       Optional outgoing webhooks (PSCP-086, docs/55), administrator only. Sent from this server to hosts the installation's
       operator allows; HMAC-signed, retried, without names, hosts or vulnerability details in the body.
+  - name: Questions
+    description: Fixed questions Aftory answers from its own records by rules, with or without AI (PSCP-097, docs/75).
   - name: Customer notices
     description: >-
       Security notices to customers (PSCP-092, docs/70): customers' security contacts, one notice per product and
@@ -3131,6 +3133,46 @@ paths:
         '409': { $ref: '#/components/responses/Problem' }
         default: { $ref: '#/components/responses/Problem' }
 
+  /data-questions/{question}:
+    get:
+      tags: [Questions]
+      operationId: answerDataQuestion
+      summary: >-
+        Answers one question of a fixed catalogue from the organisation's own records, by rules: how many units are in scope,
+        match, are undecided and are settled, the rows with links to records, the time and policy revision, and what the
+        answer does not cover. The same with AI off. An unknown question or a record of another organisation is 404; a
+        missing field, or one the question does not take, is 400. Every member.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-097
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - name: question
+          in: path
+          required: true
+          description: >-
+            affected_customers, stale_evidence and fleet_backlog take an optional scope (productId, customerId; the first also
+            vulnerabilityId, the second also installationId); installation_state needs installationId and vulnerabilityId;
+            release_assessments needs productId and vulnerabilityId; campaign_blockers needs campaignId; report_review needs
+            reportKind and reportId.
+          schema:
+            enum: [affected_customers, installation_state, stale_evidence, fleet_backlog, release_assessments, campaign_blockers, report_review]
+        - { name: productId, in: query, schema: { type: string, format: uuid } }
+        - { name: customerId, in: query, schema: { type: string, format: uuid } }
+        - { name: installationId, in: query, schema: { type: string, format: uuid } }
+        - { name: vulnerabilityId, in: query, description: 'The identifier, such as CVE-2026-0001.', schema: { type: string } }
+        - { name: campaignId, in: query, schema: { type: string, format: uuid } }
+        - { name: reportKind, in: query, schema: { enum: [campaign_report, fleet_report, finding_import] } }
+        - { name: reportId, in: query, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DataAnswer' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
   /ai/status:
     get:
       tags: [AI]
@@ -3182,7 +3224,7 @@ paths:
               properties:
                 mode: { enum: [disabled, local_only, external_allowed] }
                 provider: { type: [string, 'null'] }
-                features: { type: array, items: { enum: [connection_test, alert_explain, notice_draft] } }
+                features: { type: array, items: { enum: [connection_test, alert_explain, notice_draft, data_answer] } }
                 revision: { type: integer }
                 featureProviders:
                   type: [object, 'null']
@@ -3352,7 +3394,8 @@ paths:
       summary: >-
         Queues one typed task. Each feature names its roles (403 `role`); references are checked against what the caller can
         read (404). 409 with `code` when AI is not available (`ai_disabled`, `feature_disabled`, `provider_missing`,
-        `provider_not_local`, `budget_needed`, `consent_needed`, `budget_exhausted`, `circuit_open`); 429 `queue_full`. Every
+        `provider_not_local`, `budget_needed`, `consent_needed`, `budget_exhausted`, `circuit_open`,
+        `local_only_feature`, or `no_data` when there is nothing in scope to describe); 429 `queue_full`. Every
         refusal is audited.
       x-aftory-status: implemented
       x-aftory-task: PSCP-093
@@ -3369,10 +3412,10 @@ paths:
               additionalProperties: false
               required: [feature]
               properties:
-                feature: { enum: [connection_test, alert_explain, notice_draft] }
+                feature: { enum: [connection_test, alert_explain, notice_draft, data_answer] }
                 refs:
                   type: [object, 'null']
-                  description: 'connection_test takes none; alert_explain takes exactly {"alertId": "<uuid>"}; notice_draft takes exactly {"noticeId": "<uuid>"} (docs/74).'
+                  description: 'connection_test takes none; alert_explain takes exactly {"alertId": "<uuid>"}; notice_draft takes exactly {"noticeId": "<uuid>"} (docs/74); data_answer takes {"question": "<key>"}, the scope fields that question takes in GET /data-questions/{question}, and at will "text", the person''s own question, at most 300 characters (docs/75).'
                 language: { enum: [en, pl] }
       responses:
         '202':
@@ -8786,7 +8829,8 @@ components:
               enabled: { type: boolean }
               unavailableReason:
                 type: [string, 'null']
-                enum: [ai_disabled, feature_disabled, provider_missing, provider_not_local, budget_needed, consent_needed, budget_exhausted, null]
+                enum: [ai_disabled, feature_disabled, provider_missing, provider_not_local, local_only_feature, budget_needed, consent_needed, budget_exhausted, null]
+                description: 'local_only_feature: the feature sends nothing outside, so an outside adapter cannot run it (docs/75 §4).'
               provider: { type: [string, 'null'], description: The adapter this feature runs on. }
               externalCategories:
                 type: array
@@ -8827,6 +8871,59 @@ components:
         last7Days: { type: object, additionalProperties: { type: integer }, description: Tasks of the last seven days by state. }
         inputTokens7Days: { type: [integer, 'null'] }
         outputTokens7Days: { type: [integer, 'null'] }
+    DataRecord:
+      type: object
+      required: [kind, id, name]
+      properties:
+        kind:
+          enum: [product, customer, installation, vulnerability, campaign, release, evidence, campaign_report, fleet_report, finding_import]
+        id: { type: string, description: 'The record''s id; for a vulnerability its identifier.' }
+        name: { type: string }
+    DataAnswer:
+      type: object
+      required: [question, outcome, unit, inScope, found, undecided, clear, breakdown, scope, facts, totalRows, rows, limits, algorithm, policyRevision, asOf]
+      properties:
+        question: { type: string }
+        outcome:
+          enum: [found, none, undecided, no_data]
+          description: >-
+            none only when every unit in scope is decided; undecided when nothing matches so far but something is still open;
+            no_data when there is nothing in scope to answer from, which says nothing about being safe.
+        unit: { enum: [installations, nodes, releases, vulnerabilities] }
+        inScope: { type: integer, description: The denominator; found, undecided and clear always add up to it. }
+        found: { type: integer }
+        undecided: { type: integer }
+        clear: { type: integer }
+        breakdown: { type: object, additionalProperties: { type: integer }, description: Units by state. }
+        scope: { type: array, items: { $ref: '#/components/schemas/DataRecord' }, description: The records the question named. }
+        facts: { type: object, additionalProperties: { type: [string, 'null'] }, description: Single values of the answer by name. }
+        totalRows: { type: integer }
+        rows:
+          type: array
+          maxItems: 100
+          description: Matches first, then undecided, then settled where the question lists them.
+          items:
+            type: object
+            required: [ref, standing, records, cells]
+            properties:
+              ref: { type: string, description: Stable id of the row, which an AI answer cites. }
+              standing: { enum: [found, undecided, clear] }
+              records: { type: array, items: { $ref: '#/components/schemas/DataRecord' }, description: The first one is what the row is about. }
+              cells: { type: object, additionalProperties: { type: [string, 'null'] } }
+        limits:
+          type: array
+          description: What the answer does not cover.
+          items:
+            type: object
+            required: [code]
+            properties:
+              code:
+                enum: [scope_truncated, vulnerabilities_truncated, no_affected_assessment, unassessed_vulnerabilities, new_installations, snapshot,
+                  integrity_failed, import_not_accepted]
+              count: { type: [integer, 'null'] }
+        algorithm: { type: string }
+        policyRevision: { type: [integer, 'null'] }
+        asOf: { type: string, format: date-time }
     AiTask:
       type: object
       required: [id, feature, featureVersion, refs, state, provider, language, attempts, createdAt, expiresAt]
@@ -8840,8 +8937,8 @@ components:
           type: [string, 'null']
           description: >-
             Why it ended or waits: timeout, rate_limited, provider_error, provider_refused, auth_failed, model_missing,
-            redirect_refused, egress_refused, bad_response, invalid_output:<check> (state_claim among them), policy_changed, access_revoked, cancelled_by_person, feature_changed, ai_disabled,
-            circuit_open, budget_exhausted.
+            redirect_refused, egress_refused, bad_response, invalid_output:<check> (state_claim, coverage_claim and undecided_claim among them), policy_changed, access_revoked, cancelled_by_person, feature_changed, ai_disabled,
+            circuit_open, budget_exhausted, no_data.
         provider: { type: string }
         model: { type: [string, 'null'] }
         language: { enum: [en, pl] }
@@ -8870,6 +8967,15 @@ components:
               id: { type: string }
               kind: { type: string }
               url: { type: [string, 'null'] }
+              record:
+                description: The organisation's own record behind the source, for a link to its page.
+                oneOf:
+                  - type: object
+                    required: [kind, id]
+                    properties:
+                      kind: { type: string }
+                      id: { type: string }
+                  - type: 'null'
         truncated: { type: array, items: { type: string } }
         generatedByAi: { type: boolean, description: False for the synthetic adapter, which is not a model. }
         omitted: { type: array, items: { type: string }, description: 'Context fields not sent to this adapter (item.field).' }

@@ -56,7 +56,10 @@ internal static class AiEndpoints
     [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
     public sealed record TaskBody(string? Feature, JsonElement? Refs, string? Language);
 
-    public sealed record SourceDto(string Id, string Kind, string? Url);
+    /// <summary>What an answer cites: an outside page (url) or a record of this organisation (record), if either.</summary>
+    public sealed record SourceDto(string Id, string Kind, string? Url, RecordDto? Record);
+
+    public sealed record RecordDto(string Kind, string Id);
 
     public sealed record TaskDto(Guid Id, string Feature, int FeatureVersion, JsonObject Refs, string State, string? Reason, string Provider, string? Model,
         string Language, int Attempts, DateTimeOffset CreatedAt, DateTimeOffset? StartedAt, DateTimeOffset? FinishedAt, DateTimeOffset? DataAsOf,
@@ -100,7 +103,8 @@ internal static class AiEndpoints
 
                 var synthetic = (await ai.Catalog.ListAsync(ct)).FirstOrDefault(p => p.Kind == view.Task.Provider)?.Synthetic == true;
                 return TypedResults.Ok(new TaskDetailDto(ToDto(view.Task), view.Result, view.Stale, view.Withheld,
-                    [.. view.Sources.Select(s => new SourceDto(s.Id, s.Kind, s.Url))], view.Truncated, !synthetic, view.Omitted, view.Redactions));
+                    [.. view.Sources.Select(s => new SourceDto(s.Id, s.Kind, s.Url,
+                        s.RecordKind is { } kind && s.RecordId is { } id ? new RecordDto(kind, id) : null))], view.Truncated, !synthetic, view.Omitted, view.Redactions));
             })
             .WithName("GetAiTask").WithTags("AI").RequireTenant(Writers).WithMetadata(new SessionRequiredMetadata());
 

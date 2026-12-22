@@ -27,7 +27,12 @@ const admins = (t: Membership | null) => hasAnyRole(t, 'administrator', 'securit
 // vulnerabilities, where the data comes from, and the organisation. Visibility is only a convenience: the API enforces
 // every role.
 const groups: Group[] = [
-  { sections: [{ key: 'nav.overview', href: '/' }] },
+  {
+    sections: [
+      { key: 'nav.overview', href: '/' },
+      { key: 'nav.questions', href: '/questions' },
+    ],
+  },
   {
     key: 'nav.group.estate',
     sections: [

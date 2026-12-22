@@ -266,6 +266,8 @@ public class CrossTenantSweepTests(PostgresApiFactory factory) : IClassFixture<P
         await Json(await (await factory.SessionAsync(await factory.UserAsync("viewer-b"))).PostAsJsonAsync(U("/api/v1/invitations/accept"),
             new { token = ids["secret:invitation-token"] }));
 
+        // PSCP-097: the record a question is about comes in the query; B's campaign must look as if it did not exist.
+        ids["data-questions:question"] = $"campaign_blockers?campaignId={campaign}";
         ids["integration-product:productExternalId"] = ProductB;
         ids["integration-release:releaseExternalId"] = "lab-app-b101";
         // AI is off in this test host (docs/71): B's administrator's task is written as the worker would have kept it.

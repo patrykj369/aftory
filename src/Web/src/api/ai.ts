@@ -12,11 +12,12 @@ export type AiUnavailable =
   | 'feature_disabled'
   | 'provider_missing'
   | 'provider_not_local'
+  | 'local_only_feature'
   | 'budget_needed'
   | 'consent_needed'
   | 'budget_exhausted';
 
-export const aiFeatureKeys = ['connection_test', 'alert_explain', 'notice_draft'] as const;
+export const aiFeatureKeys = ['connection_test', 'alert_explain', 'notice_draft', 'data_answer'] as const;
 export type AiFeatureKey = (typeof aiFeatureKeys)[number];
 
 export const aiSupportLevels = ['validated', 'validated_with_ollama', 'contract'] as const;
@@ -166,7 +167,8 @@ export interface AiTaskDetail {
   result: Record<string, unknown> | null;
   stale: boolean;
   withheld: string | null;
-  sources: { id: string; kind: string; url: string | null }[];
+  /** An outside page (url) or a record of this organisation. */
+  sources: { id: string; kind: string; url: string | null; record?: { kind: string; id: string } | null }[];
   truncated: string[];
   generatedByAi: boolean;
   omitted?: string[];

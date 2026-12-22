@@ -3,6 +3,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Aftory.Domain.Ai;
+using Aftory.Infrastructure.Questions;
 
 namespace Aftory.Infrastructure.Ai;
 
@@ -69,11 +70,18 @@ public sealed class AiOptions
     public long MaxTokensPerMonthPerTenant { get; init; }
 }
 
-/// <summary>One item of context: data, never instructions. Its id is what an answer cites.</summary>
-public sealed record AiContextItem(string Id, string Kind, JsonObject Content, string? Url = null);
+/// <summary>
+/// One item of context: data, never instructions. Its id is what an answer cites. An item that is not evidence (the
+/// person's own question, docs/75 §4) cannot be cited, and nothing in it grounds a number or an identifier.
+/// </summary>
+public sealed record AiContextItem(string Id, string Kind, JsonObject Content, string? Url = null, bool Evidence = true, DataRecord? Record = null);
 
 /// <summary>What a feature puts in front of a model, built under the requester's rights when the task runs.</summary>
-public sealed record AiContext(IReadOnlyList<AiContextItem> Items, DateTimeOffset? DataAsOf, IReadOnlyList<string> Truncated)
+/// <param name="Items">The data, item by item.</param>
+/// <param name="DataAsOf">The time the data holds for.</param>
+/// <param name="Truncated">What did not fit.</param>
+/// <param name="NoData">The records are readable but hold nothing to answer from: no model is asked (docs/75 §4).</param>
+public sealed record AiContext(IReadOnlyList<AiContextItem> Items, DateTimeOffset? DataAsOf, IReadOnlyList<string> Truncated, bool NoData = false)
 {
     public string Sha256() => Aftory.Domain.Communications.Notices.Sha256(JsonSerializer.Serialize(Items.Select(i => new { i.Id, i.Kind, i.Content, i.Url }), JsonSerializerOptions.Web));
 }
@@ -157,6 +165,7 @@ public sealed class FakeAiProvider : IAiProvider
             AiFeatureKeys.ConnectionTest => new JsonObject { ["text"] = "ok" },
             AiFeatureKeys.AlertExplain => Explain(request.Context),
             AiFeatureKeys.NoticeDraft => Draft(request.Context, request.Language),
+            AiFeatureKeys.DataAnswer => AnswerData(request.Context, request.Language),
             _ => throw new AiProviderException("The synthetic adapter does not know this feature.", AiFailure.Permanent),
         };
         return Task.FromResult(new AiResponse(answer.ToJsonString(), "synthetic-rules-v1"));
@@ -230,6 +239,39 @@ public sealed class FakeAiProvider : IAiProvider
             ["unknowns"] = unknowns,
             ["missing"] = missing,
             ["limitations"] = new JsonArray("Runtime evidence is not part of this explanation."),
+        };
+    }
+
+    private static JsonObject AnswerData(AiContext context, string language)
+    {
+        var pl = language == "pl";
+        var result = context.Items.First(i => i.Id == DataAnswerFeature.ResultId).Content;
+        int Number(string name) => result[name]?.GetValue<int>() ?? 0;
+        var (found, undecided, inScope) = (Number("found"), Number("undecided"), Number("inScope"));
+        var points = new JsonArray
+        {
+            new JsonObject
+            {
+                ["text"] = pl ? $"W zakresie: {inScope}, pasuje: {found}, bez rozstrzygnięcia: {undecided}." : $"In scope: {inScope}, matching: {found}, undecided: {undecided}.",
+                ["sources"] = new JsonArray(DataAnswerFeature.ResultId),
+            },
+        };
+        foreach (var row in context.Items.Where(i => i.Kind == DataAnswerFeature.RowKind).Take(3))
+        {
+            var c = row.Content;
+            var name = Str(c["installation"]) ?? Str(c["node"]) ?? Str(c["release"]) ?? Str(c["vulnerability"]) ?? "?";
+            var state = Str(c["state"]) ?? Str(c["evidence"]) ?? Str(c["update"]) ?? Str(c["assessment"]) ?? Str(c["reason"]) ?? "unknown";
+            points.Add(new JsonObject { ["text"] = $"{name}: {state}.", ["sources"] = new JsonArray(row.Id) });
+        }
+
+        return new JsonObject
+        {
+            ["answered"] = true,
+            ["summary"] = pl ? "Odpowiedź złożona regułami adaptera syntetycznego z pokazanych danych, nie przez model językowy."
+                : "This answer was put together by the synthetic adapter's rules from the data shown, not by a language model.",
+            ["points"] = points,
+            ["unknowns"] = undecided > 0 ? new JsonArray(pl ? $"Bez rozstrzygnięcia pozostaje: {undecided}." : $"Still undecided: {undecided}.") : new JsonArray(),
+            ["limitations"] = new JsonArray(),
         };
     }
 

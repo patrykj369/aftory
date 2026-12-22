@@ -13,6 +13,7 @@ public static class AiFeatureKeys
     public const string ConnectionTest = "connection_test";
     public const string AlertExplain = "alert_explain";
     public const string NoticeDraft = "notice_draft";
+    public const string DataAnswer = "data_answer";
 }
 
 /// <summary>
@@ -94,7 +95,7 @@ public static partial class AiOutput
     /// </summary>
     public static string? Ungrounded(string text, AiContext context)
     {
-        var data = JsonSerializer.Serialize(context.Items.Select(i => new { i.Content, i.Url }), JsonSerializerOptions.Web);
+        var data = JsonSerializer.Serialize(context.Items.Where(i => i.Evidence).Select(i => new { i.Content, i.Url }), JsonSerializerOptions.Web);
         foreach (Match m in VulnerabilityIdentifier().Matches(text))
         {
             if (!data.Contains(m.Value, StringComparison.OrdinalIgnoreCase))
@@ -255,7 +256,7 @@ public static partial class AiOutput
             foreach (var s in sources)
             {
                 var id = s is JsonValue v && v.GetValueKind() == JsonValueKind.String ? v.GetValue<string>() : null;
-                if (id is null || !context.Items.Any(i => i.Id == id))
+                if (id is null || !context.Items.Any(i => i.Evidence && i.Id == id))
                 {
                     problem = "unknown_source";
                     return null;

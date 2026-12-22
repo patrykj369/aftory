@@ -28,12 +28,16 @@ public sealed class Exposure(AftoryDbContext db, NodeEvaluator evaluator, Instal
     IClock clock)
 {
     public async Task<IReadOnlyList<InstallationExposure>> EvaluateAsync(Guid vulnerabilityId, IReadOnlyCollection<Guid> installationIds,
-        CancellationToken ct)
+        CancellationToken ct) => (await EvaluateAsync([vulnerabilityId], installationIds, ct))[vulnerabilityId];
+
+    /// <summary>The same evaluation for several vulnerabilities; the evidence of the nodes is read once (PSCP-097).</summary>
+    public async Task<IReadOnlyDictionary<Guid, IReadOnlyList<InstallationExposure>>> EvaluateAsync(IReadOnlyCollection<Guid> vulnerabilityIds,
+        IReadOnlyCollection<Guid> installationIds, CancellationToken ct)
     {
         var views = await registry.FindInstallationsAsync(installationIds, ct);
         if (views.Count == 0)
         {
-            return [];
+            return vulnerabilityIds.ToDictionary(v => v, _ => (IReadOnlyList<InstallationExposure>)[]);
         }
 
         var policy = await policies.CurrentAsync(ct);
@@ -44,17 +48,17 @@ public sealed class Exposure(AftoryDbContext db, NodeEvaluator evaluator, Instal
         var evaluatedAt = evidence.Values.Select(e => e.EvaluatedAt).DefaultIfEmpty(clock.UtcNow).First();
         var releaseIds = evidence.Values.Select(e => e.Result.ReleaseId).OfType<Guid>().Distinct().ToList();
         var approved = (await db.Assessments.AsNoTracking()
-                .Where(a => releaseIds.Contains(a.ReleaseId) && a.VulnerabilityId == vulnerabilityId && a.Status == AssessmentStatus.Approved)
+                .Where(a => releaseIds.Contains(a.ReleaseId) && vulnerabilityIds.Contains(a.VulnerabilityId) && a.Status == AssessmentStatus.Approved)
                 .ToListAsync(ct))
-            .GroupBy(a => a.ReleaseId).ToDictionary(g => g.Key, g => g.OrderByDescending(a => a.Revision).First());
+            .GroupBy(a => (a.VulnerabilityId, a.ReleaseId)).ToDictionary(g => g.Key, g => g.OrderByDescending(a => a.Revision).First());
         var byInstallation = nodes.ToLookup(n => n.InstallationId);
 
-        return [.. views.OrderBy(v => v.Installation.ExternalId, StringComparer.Ordinal).Select(view =>
+        IReadOnlyList<InstallationExposure> Evaluate(Guid vulnerabilityId) => [.. views.OrderBy(v => v.Installation.ExternalId, StringComparer.Ordinal).Select(view =>
         {
             var own = byInstallation[view.Installation.Id].Where(n => evidence.ContainsKey(n.Id)).Select(n =>
             {
                 var e = evidence[n.Id];
-                var assessment = e.Result.ReleaseId is { } release ? approved.GetValueOrDefault(release) : null;
+                var assessment = e.Result.ReleaseId is { } release ? approved.GetValueOrDefault((vulnerabilityId, release)) : null;
                 var (state, reason) = NodeEngine.Operational(e.Result, assessment?.Outcome);
                 // Only an assessment that decided the state is shown as its basis.
                 var basis = state is OperationalState.Fixed or OperationalState.NotAffected or OperationalState.Affected
@@ -66,6 +70,8 @@ public sealed class Exposure(AftoryDbContext db, NodeEvaluator evaluator, Instal
                 view.LatestTopology?.ValidUntil, [.. own.Select(n => n.Verdict)]);
             return new InstallationExposure(view, result, own, policy.Revision, own.Count > 0 ? own[0].Evidence.EvaluatedAt : evaluatedAt);
         })];
+
+        return vulnerabilityIds.Distinct().ToDictionary(v => v, Evaluate);
     }
 
     /// <summary>Installations that still count (not decommissioned), optionally of one product or customer, in external id order.</summary>

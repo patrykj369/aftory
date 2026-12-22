@@ -62,7 +62,7 @@ public sealed record AiProviderProblem(string Name, string Problem);
 /// <summary>Adapter profiles the operator wrote but that cannot be offered, with the reason (no address, no key ever).</summary>
 public sealed record AiProviderProblems(IReadOnlyList<AiProviderProblem> Items);
 
-public sealed record AiSource(string Id, string Kind, string? Url);
+public sealed record AiSource(string Id, string Kind, string? Url, string? RecordKind = null, string? RecordId = null);
 
 /// <summary>
 /// A task as its requester sees it: the answer only while the policy still allows it, marked out of date when the data
@@ -100,6 +100,9 @@ public sealed class AiGatewayService(AftoryDbContext db, ITenantScope scope, AiO
         settings.Consents.FirstOrDefault(c => c.Feature == feature.Key && c.FeatureVersion == feature.Version
             && c.Categories.SequenceEqual(AiContextPolicy.ExternalCategories(feature), StringComparer.Ordinal));
 
+    /// <summary>Works on organisation data of which nothing may leave: no consent can change that.</summary>
+    public static bool LocalOnly(IAiFeature feature) => feature.DataClass == AiDataClass.Organisation && feature.Categories.All(c => !c.ExternalAllowed);
+
     /// <summary>Why a feature cannot run for this organisation now (settings only, not usage), or null when it can.</summary>
     public string? Blocked(IAiFeature feature, AiSettings settings, IReadOnlyList<AiProviderInfo> providers)
     {
@@ -125,6 +128,12 @@ public sealed class AiGatewayService(AftoryDbContext db, ITenantScope scope, AiO
             if (settings.Mode != AiMode.ExternalAllowed)
             {
                 return "provider_not_local";
+            }
+
+            // A feature whose every category is local only has nothing it may send outside (docs/75 §4).
+            if (LocalOnly(feature))
+            {
+                return "local_only_feature";
             }
 
             // An outside service costs money: no call without a monthly ceiling (T-AI-03).
@@ -269,7 +278,7 @@ public sealed class AiGatewayService(AftoryDbContext db, ITenantScope scope, AiO
         var asked = (input.Consents ?? current.Consents.Select(c => c.Feature)).ToHashSet(StringComparer.Ordinal);
         var nextConsents = new List<AiConsent>();
         var given = new List<AiConsent>();
-        foreach (var feature in Features.Where(f => f.DataClass == AiDataClass.Organisation && asked.Contains(f.Key)))
+        foreach (var feature in Features.Where(f => f.DataClass == AiDataClass.Organisation && !LocalOnly(f) && asked.Contains(f.Key)))
         {
             var kept = ValidConsent(feature, current);
             var consent = kept ?? new AiConsent(feature.Key, feature.Version, AiContextPolicy.ExternalCategories(feature), actor, now);
@@ -384,9 +393,14 @@ public sealed class AiGatewayService(AftoryDbContext db, ITenantScope scope, AiO
             return AiResult.Fail<AiTask>(AiOutcome.Unavailable, exhausted, BlockedText(exhausted));
         }
 
-        if (await feature.BuildContextAsync(normalised, ct) is null)
+        if (await feature.BuildContextAsync(normalised, ct) is not { } asked)
         {
             return AiResult.Fail<AiTask>(AiOutcome.NotFound, "not_found", "Not found.");
+        }
+
+        if (asked.NoData)
+        {
+            return AiResult.Fail<AiTask>(AiOutcome.Conflict, "no_data", "Aftory has no records in this scope to answer from; no model was asked.");
         }
 
         var now = clock.UtcNow;
@@ -435,6 +449,7 @@ public sealed class AiGatewayService(AftoryDbContext db, ITenantScope scope, AiO
         "feature_disabled" => "This AI feature is not switched on for the organisation.",
         "provider_missing" => "The organisation's AI adapter is not available.",
         "provider_not_local" => "Local only allows a local adapter.",
+        "local_only_feature" => "This feature works only with a local adapter: none of its data may go to an outside service.",
         "budget_needed" => "An outside AI service needs a monthly token limit in the organisation's AI settings first.",
         "consent_needed" => "This feature sends the organisation's data to an outside service only after an Administrator agrees to the data it sends.",
         "budget_exhausted" => "The organisation's AI limit for today or this month is used up. Everything else works as usual.",
@@ -471,7 +486,7 @@ public sealed class AiGatewayService(AftoryDbContext db, ITenantScope scope, AiO
         var providers = await catalog.ListAsync(ct);
         var location = providers.FirstOrDefault(p => p.Kind == task.Provider)?.Location ?? AiProviderLocation.External;
         var prepared = AiContextPolicy.Apply(feature, context, location);
-        var sources = context.Items.Select(i => new AiSource(i.Id, i.Kind, i.Url)).ToList();
+        var sources = context.Items.Where(i => i.Evidence).Select(i => new AiSource(i.Id, i.Kind, i.Url, i.Record?.Kind, i.Record?.Id)).ToList();
         if (task.State != AiTaskState.Completed || task.Result is null)
         {
             return new AiTaskView(task, null, false, null, sources, context.Truncated, prepared.Omitted, prepared.Redactions);
@@ -589,6 +604,7 @@ public static class AiRegistration
         services.AddScoped<IAiFeature, ConnectionTestFeature>();
         services.AddScoped<IAiFeature, AlertExplainFeature>();
         services.AddScoped<IAiFeature, NoticeDraftFeature>();
+        services.AddScoped<IAiFeature, DataAnswerFeature>();
         services.AddScoped<AiGatewayService>();
         services.AddSingleton<AiTaskRunner>();
         return services;

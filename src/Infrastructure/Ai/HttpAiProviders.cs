@@ -21,7 +21,7 @@ public static class AiPrompt
         SCHEMA (the answer must be one JSON object valid against it):
         {Schema(request).ToJsonString()}
 
-        The ids of the DATA items are: {string.Join(", ", request.Context.Items.Select(i => i.Id))}. A "sources" list holds only these ids, never links or names.
+        The ids of the DATA items are: {string.Join(", ", request.Context.Items.Where(i => i.Evidence).Select(i => i.Id))}. A "sources" list holds only these ids, never links or names.
         Write every text in {(request.Language == "pl" ? "Polish" : "English")}. Answer with the JSON object only, without code fences.
         """;
 
@@ -37,7 +37,7 @@ public static class AiPrompt
     public static JsonNode Schema(AiRequest request)
     {
         var schema = JsonNode.Parse(request.OutputSchema) ?? new JsonObject();
-        var ids = request.Context.Items.Select(i => (JsonNode?)i.Id).ToArray();
+        var ids = request.Context.Items.Where(i => i.Evidence).Select(i => (JsonNode?)i.Id).ToArray();
         Narrow(schema, ids);
         return schema;
     }

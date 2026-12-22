@@ -42,6 +42,7 @@ const knownReasons = [
   'ai_disabled',
   'circuit_open',
   'budget_exhausted',
+  'no_data',
 ];
 
 const knownChecks = [
@@ -55,6 +56,10 @@ const knownChecks = [
   'notice_rules',
   'active_content',
   'unexpected_field',
+  'coverage_claim',
+  'undecided_claim',
+  'wrong_count',
+  'no_content',
 ];
 
 export const aiReasonText = (t: T, reason: string | null) => {
@@ -66,7 +71,18 @@ export const aiReasonText = (t: T, reason: string | null) => {
   return knownReasons.includes(reason) ? t(`ai.reason.${reason}` as MessageKey) : reason;
 };
 
-const blockedCodes = ['provider_missing', 'provider_not_local', 'budget_needed', 'consent_needed', 'budget_exhausted', 'circuit_open', 'queue_full', 'role'];
+const blockedCodes = [
+  'provider_missing',
+  'provider_not_local',
+  'local_only_feature',
+  'no_data',
+  'budget_needed',
+  'consent_needed',
+  'budget_exhausted',
+  'circuit_open',
+  'queue_full',
+  'role',
+];
 
 type Availability = { kind: 'hidden' } | { kind: 'ready' } | { kind: 'blocked'; code: string };
 
@@ -80,6 +96,7 @@ export function AiAssist({
   runLabel,
   client = aiApi,
   pollMs = 1500,
+  form,
   children,
 }: {
   tenant: Membership;
@@ -91,6 +108,8 @@ export function AiAssist({
   runLabel: string;
   client?: AiAssistClient;
   pollMs?: number;
+  /** Fields that belong to the request, above its button. */
+  form?: ReactNode;
   children: (detail: AiTaskDetail) => ReactNode;
 }) {
   const { t, formatDateTime } = useI18n();
@@ -174,16 +193,19 @@ export function AiAssist({
       {availability.kind === 'blocked' ? (
         <p className="hint">{codeText(availability.code)}</p>
       ) : (
-        <div className="actions-row">
-          <button type="button" className="button-secondary" disabled={busy} onClick={() => void run()}>
-            {busy ? t('assist.working') : detail ? t('assist.again') : runLabel}
-          </button>
-          {busy && task && (
-            <button type="button" className="button-quiet" onClick={stop}>
-              {t('assist.stop')}
+        <>
+          {form}
+          <div className="actions-row">
+            <button type="button" className="button-secondary" disabled={busy} onClick={() => void run()}>
+              {busy ? t('assist.working') : detail ? t('assist.again') : runLabel}
             </button>
-          )}
-        </div>
+            {busy && task && (
+              <button type="button" className="button-quiet" onClick={stop}>
+                {t('assist.stop')}
+              </button>
+            )}
+          </div>
+        </>
       )}
       {error && (
         <p className="notice" role="alert">

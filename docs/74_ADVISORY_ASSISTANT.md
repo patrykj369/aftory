@@ -123,7 +123,7 @@ Ekran: alert (panel „Co mówią źródła” dla wszystkich ról, panel „Obj
 
 ## 8. Czego nie ma
 
-- Objaśnienia ustalenia (findingu) poza alertem i pytań o dane Aftory: PSCP-097.
+- Objaśnienia ustalenia (findingu) poza alertem. Pytania o dane Aftory: PSCP-097 ([docs/75](75_DATA_ASSISTANT.md)).
 - Automatycznego doboru odbiorców, wysyłki i zmiany oceny przez model: z założenia nigdy (docs/67 §7).
 - Sprawdzenia, czy zdanie poprawnie łączy prawdziwe liczby i wersje (§5). Kontrola wychwytuje tylko wartości spoza danych.
 - Pomiaru na usługach zewnętrznych: brak konta i zgody na koszt (docs/72 §5).

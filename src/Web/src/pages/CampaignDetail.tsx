@@ -18,6 +18,7 @@ import { ClosurePanel, CommunicationsPanel, ExceptionsPanel, type ClosureClient 
 import { ReportsPanel, type ReportsClient } from './CampaignReports';
 import { campaignStatusTag } from './Campaigns';
 import * as jiraApi from '../api/jira';
+import { questionHref } from '../api/questions';
 import { TaskJira, useCampaignJira, type JiraClient } from './Jira';
 import { canEditRegistry } from './Products';
 
@@ -211,6 +212,9 @@ export function CampaignDetail({
           </Link>
           <Link href={`/planner?campaignId=${c.id}`} className="exposure__all campaign-plan-link">
             {t('campaign.planCoverage')}
+          </Link>
+          <Link href={questionHref('campaign_blockers', { campaignId: c.id })} className="exposure__all campaign-plan-link">
+            {t('questions.q.campaign_blockers')}
           </Link>
         </div>
         <p>

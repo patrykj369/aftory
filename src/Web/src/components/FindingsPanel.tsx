@@ -5,8 +5,10 @@ import * as findingsApi from '../api/findings';
 import { findingReportFormats } from '../api/findings';
 import type { Finding, FindingFilter, FindingImport, FindingReportFormat, FindingSummary, Severity } from '../api/findings';
 import type { Membership } from '../api/identity';
+import { questionHref } from '../api/questions';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
+import { Link } from '../router';
 
 export type FindingsClient = Pick<typeof findingsApi, 'listFindings' | 'listFindingImports' | 'importFindings' | 'downloadFindingImport'>;
 
@@ -274,6 +276,9 @@ function ImportList({ tenant, items, client }: { tenant: Membership; items: Find
             <button type="button" className="button-quiet" onClick={() => void client.downloadFindingImport(tenant.tenantId, i).catch(() => undefined)}>
               {t('sbom.download')}
             </button>
+            {i.status === 'accepted' && (
+              <Link href={questionHref('report_review', { reportKind: 'finding_import', reportId: i.id })}>{t('questions.linkReport')}</Link>
+            )}
           </div>
           {i.counts && (
             <p className="hint">

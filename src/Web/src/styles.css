@@ -1721,6 +1721,38 @@ tr[aria-selected='true'] {
   flex: 0 1 220px;
 }
 
+/* Questions about the organisation's data (PSCP-097): the question first, then its scope on the same line where it fits. */
+.question-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3, 12px);
+}
+.question-form .field {
+  flex: 1 1 220px;
+  max-width: 420px;
+}
+.question-form .question-form__question {
+  flex-basis: 360px;
+  max-width: 480px;
+}
+.question-limits > * {
+  margin-block: 0 4px;
+}
+.question-table .mono {
+  white-space: nowrap;
+}
+.cell-sentence {
+  display: inline-block;
+}
+.cell-sentence::first-letter {
+  text-transform: uppercase;
+}
+.question-form__fixed {
+  flex: 1 1 100%;
+  margin: 0;
+}
+
 /* Campaigns (PSCP-030): new installations waiting for a decision, exclusions with reasons, tasks. */
 .campaign-new {
   border-left: 3px solid var(--accent);

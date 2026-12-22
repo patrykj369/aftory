@@ -140,7 +140,7 @@ public sealed partial class AiTaskRunner(IServiceScopeFactory scopes, AiOptions 
         var providers = await gateway.Catalog.ListAsync(ct);
         if (gateway.Blocked(feature, settings, providers) is { } blocked)
         {
-            return blocked is "feature_disabled" or "provider_missing" or "provider_not_local" or "consent_needed" or "budget_needed"
+            return blocked is "feature_disabled" or "provider_missing" or "provider_not_local" or "local_only_feature" or "consent_needed" or "budget_needed"
                 ? new Outcome(AiTaskState.Cancelled, "policy_changed")
                 : new Outcome(AiTaskState.Unavailable, blocked);
         }
@@ -166,6 +166,11 @@ public sealed partial class AiTaskRunner(IServiceScopeFactory scopes, AiOptions 
         if (context is null)
         {
             return new Outcome(AiTaskState.Cancelled, "access_revoked");
+        }
+
+        if (context.NoData)
+        {
+            return new Outcome(AiTaskState.Cancelled, "no_data");
         }
 
         var provider = await gateway.Catalog.ResolveAsync(task.Provider, ct);
