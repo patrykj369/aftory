@@ -14,6 +14,9 @@ public static class AiFeatureKeys
     public const string AlertExplain = "alert_explain";
     public const string NoticeDraft = "notice_draft";
     public const string DataAnswer = "data_answer";
+    public const string ReportNarrative = "report_narrative";
+    public const string RemediationAdvice = "remediation_advice";
+    public const string CraDraft = "cra_draft";
 }
 
 /// <summary>
@@ -111,6 +114,13 @@ public static partial class AiOutput
 
         var numbers = Number().Matches(data).Select(m => Token(m.Value)).ToHashSet(StringComparer.Ordinal);
         return Number().Matches(text).Any(m => !numbers.Contains(Token(m.Value))) ? "unknown_number" : null;
+    }
+
+    /// <summary>Whether every number of a text is in the given items: the right number under the wrong source is worth a second look.</summary>
+    public static bool NumbersIn(string text, IEnumerable<AiContextItem> items)
+    {
+        var numbers = Number().Matches(JsonSerializer.Serialize(items.Select(i => i.Content), JsonSerializerOptions.Web)).Select(m => Token(m.Value)).ToHashSet(StringComparer.Ordinal);
+        return Number().Matches(text).All(m => numbers.Contains(Token(m.Value)));
     }
 
     // "01" in a date and "1" in a sentence are the same number; versions compare as written.

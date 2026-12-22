@@ -123,6 +123,9 @@ public static class DependencyInjection
         }
         services.AddScoped<Evidence.Exposure>();
         services.AddScoped<Questions.DataQuestions>();
+        services.AddScoped<Reporting.ReportBriefs>();
+        services.AddScoped<Reporting.RemediationAdvisor>();
+        services.AddScoped<Reporting.CraDrafts>();
         services.AddScoped<Campaigns.CampaignService>();
         services.AddScoped<Campaigns.CampaignClosure>();
         services.AddScoped<Campaigns.CampaignReports>();

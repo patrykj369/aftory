@@ -605,6 +605,9 @@ public static class AiRegistration
         services.AddScoped<IAiFeature, AlertExplainFeature>();
         services.AddScoped<IAiFeature, NoticeDraftFeature>();
         services.AddScoped<IAiFeature, DataAnswerFeature>();
+        services.AddScoped<IAiFeature, ReportNarrativeFeature>();
+        services.AddScoped<IAiFeature, RemediationAdviceFeature>();
+        services.AddScoped<IAiFeature, CraDraftFeature>();
         services.AddScoped<AiGatewayService>();
         services.AddSingleton<AiTaskRunner>();
         return services;

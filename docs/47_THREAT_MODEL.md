@@ -145,6 +145,7 @@ Generowana z `EndpointDataSource` działającej aplikacji. „all roles” = ka�
 | GET | `/api/v1/campaigns/{campaignId:guid}/jira-links` | all roles | odczyt |
 | GET | `/api/v1/campaigns/{campaignId:guid}/plans` | all roles | odczyt |
 | POST | `/api/v1/campaigns/{campaignId:guid}/plans` | administrator, security-manager, operator | — |
+| GET | `/api/v1/campaigns/{campaignId:guid}/remediation-advice` | all roles | odczyt |
 | POST | `/api/v1/campaigns/{campaignId:guid}/reopen` | administrator, security-manager, operator | — |
 | GET | `/api/v1/campaigns/{campaignId:guid}/reports` | all roles | odczyt |
 | POST | `/api/v1/campaigns/{campaignId:guid}/reports` | administrator, security-manager, operator | — |
@@ -157,6 +158,7 @@ Generowana z `EndpointDataSource` działającej aplikacji. „all roles” = ka�
 | GET | `/api/v1/cra-cases` | all roles | odczyt |
 | POST | `/api/v1/cra-cases` | administrator, security-manager | — |
 | GET | `/api/v1/cra-cases/{caseId:guid}` | all roles | odczyt |
+| GET | `/api/v1/cra-cases/{caseId:guid}/report-material/{stage}` | all roles | odczyt |
 | POST | `/api/v1/cra-cases/{caseId:guid}/steps` | administrator, security-manager | — |
 | DELETE | `/api/v1/customer-contacts/{contactId:guid}` | administrator, security-manager, operator | — |
 | PUT | `/api/v1/customer-contacts/{contactId:guid}` | administrator, security-manager, operator | — |
@@ -302,6 +304,8 @@ Generowana z `EndpointDataSource` działającej aplikacji. „all roles” = ka�
 | GET | `/api/v1/releases/{releaseId:guid}/vex` | all roles | odczyt |
 | POST | `/api/v1/releases/{releaseId:guid}/vex` | administrator, security-manager, operator | — |
 | GET | `/api/v1/releases/{releaseId:guid}/vex/imports` | all roles | odczyt |
+| GET | `/api/v1/remediation-advice` | all roles | odczyt |
+| GET | `/api/v1/report-briefs/{subject}` | all roles | odczyt |
 | GET | `/api/v1/sbom-revisions/{revisionId:guid}/components` | all roles | odczyt |
 | GET | `/api/v1/sbom-revisions/{revisionId:guid}/document` | all roles | odczyt |
 | GET | `/api/v1/security-alerts` | all roles | odczyt |

@@ -268,6 +268,9 @@ public class CrossTenantSweepTests(PostgresApiFactory factory) : IClassFixture<P
 
         // PSCP-097: the record a question is about comes in the query; B's campaign must look as if it did not exist.
         ids["data-questions:question"] = $"campaign_blockers?campaignId={campaign}";
+        // PSCP-098: the same for a summary's report; the stage of CRA material is a fixed word.
+        ids["report-briefs:subject"] = $"fleet_report?reportId={ids["fleet-reports:reportId"]}";
+        ids["report-material:stage"] = "early_warning";
         ids["integration-product:productExternalId"] = ProductB;
         ids["integration-release:releaseExternalId"] = "lab-app-b101";
         // AI is off in this test host (docs/71): B's administrator's task is written as the worker would have kept it.

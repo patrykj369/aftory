@@ -354,6 +354,48 @@ public sealed class NoticeDraftFeature(CommunicationService notices) : IAiFeatur
 /// <summary>References of the assistant's features: exactly one id of one record.</summary>
 public static class AiRefs
 {
+    /// <summary>Named text and id references in a fixed order, empty ones left out; null with the reason when a name is not taken or an id is not one.</summary>
+    public static SortedDictionary<string, string>? Fields(JsonElement? refs, IReadOnlyCollection<string> names, IReadOnlyCollection<string> ids, out string? problem)
+    {
+        ArgumentNullException.ThrowIfNull(names);
+        ArgumentNullException.ThrowIfNull(ids);
+        problem = null;
+        if (refs is not { ValueKind: JsonValueKind.Object } o)
+        {
+            problem = $"Takes: {string.Join(", ", names)}.";
+            return null;
+        }
+
+        var values = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        foreach (var p in o.EnumerateObject().Where(p => p.Value.ValueKind != JsonValueKind.Null))
+        {
+            if (!names.Contains(p.Name) || p.Value.ValueKind != JsonValueKind.String)
+            {
+                problem = $"{p.Name}: not taken.";
+                return null;
+            }
+
+            var value = p.Value.GetString()!.Trim();
+            if (ids.Contains(p.Name))
+            {
+                if (!Guid.TryParse(value, out var id))
+                {
+                    problem = $"{p.Name}: not an id.";
+                    return null;
+                }
+
+                value = id.ToString();
+            }
+
+            if (value.Length > 0)
+            {
+                values[p.Name] = value;
+            }
+        }
+
+        return values;
+    }
+
     public static string? SingleId(JsonElement? refs, string name, out string? problem)
     {
         problem = null;
