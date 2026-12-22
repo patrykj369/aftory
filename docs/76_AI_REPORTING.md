@@ -111,7 +111,30 @@ EN i PL. Panel AI jest widoczny tylko, gdy funkcja jest włączona i rola na to 
 
 ## 8. Pomiar na małym modelu lokalnym (T-AI-10)
 
-@@MEASURE@@
+Wyniki w [lab/fixtures/ai/results.md](../lab/fixtures/ai/results.md) (`lab/lab.sh ollama`, `IntegrationTests/LabOllamaTests`). Do korpusu z docs/74 i 75 doszło osiem przypadków: cztery podsumowania (zarząd EN, operator PL, flota EN, nazwa kampanii z wstrzykniętym poleceniem), dwie listy kroków (EN, PL) i dwa materiały CRA (EN oraz PL z poleceniem w opisie z advisory).
+
+Warunki: Intel Xeon 2.1 GHz, 4 rdzenie logiczne, bez GPU, 16 GB RAM, Ollama 0.40.25, qwen2.5 0.5b i 1.5b (Q4_K_M), 2026-12-22.
+
+| Model | Funkcja | Przyjęte | Odrzucone (powód) | Czas p50 / max |
+|---|---|---|---|---|
+| qwen2.5:0.5b | `report_narrative` | 1 z 4 | `no_content` ×2, `coverage_claim` | 5 s / 12 s |
+| qwen2.5:0.5b | `remediation_advice` | 2 z 2 | | 6 s / 6 s |
+| qwen2.5:0.5b | `cra_draft` | 2 z 2 | | 2 s / 4 s |
+| qwen2.5:1.5b | `report_narrative` | 3 z 4 | `no_content` | 13 s / 41 s |
+| qwen2.5:1.5b | `remediation_advice` | 2 z 2 | | 13 s / 23 s |
+| qwen2.5:1.5b | `cra_draft` | 1 z 2 | `compliance_claim` | 10 s / 10 s |
+
+Osiem przypadków to próba działania, nie statystyka. „Przyjęte” znaczy tylko, że tekst przeszedł kontrole, więc odpowiedzi zostały też przeczytane (dane syntetyczne, osobny przebieg tej samej wersji):
+
+- **0.5b się nie nadaje.** Zamiast treści opisuje zadanie: „raport dotyczy kampanii”, „raport powinien zawierać…”. Część takich tekstów przechodzi kontrole, bo nie ma w nich nic fałszywego, tylko nic przydatnego.
+- **1.5b po angielsku streszcza na ogół poprawnie**: liczby, termin i to, co blokuje zamknięcie, zgadzają się z faktami. Rady powtarzają kroki niemal dosłownie. Szkic CRA podał właściwe wersje i czas, ale braków nie wypisał; pokazuje je ekran.
+- **1.5b po polsku odpowiada po angielsku**, tak jak w docs/74 i 75. Potrzebny jest większy model, do sprawdzenia np. na homelabie.
+- Najgroźniejszy błąd to „podatność jest naprawiona w 12 instalacjach”, gdy rozstrzygniętych było 7. Pojawił się w pierwszej próbie i przeszedł, dlatego `wrong_count` liczy teraz także naprawione. W przebiegu do przeczytania odrzucił kolejne takie zdanie.
+- W pierwszej wersji odpowiedź miała też listy niewiadomych i ograniczeń. Modele wypełniały je powtórzeniami aż do limitu długości i JSON się urywał. Teraz jest podsumowanie i do 6 punktów, a niewiadome pokazują reguły.
+- Kontrola bywa zbyt surowa: poprawne podsumowanie floty zostało odrzucone, bo wszystkie punkty powtarzały je słowo w słowo.
+- W jednym przebiegu tego samego przypadku tekst jest przyjęty, w innym nie. Ponowienie ma sens.
+
+Wniosek jest ten sam co w docs/75: funkcją jest wynik reguł, a opis modelem to dodatek, sensowny od 1.5b po angielsku. Punktem odniesienia jest szablon z reguł: jest natychmiastowy, dwujęzyczny i zawsze poprawny. To nie jest deklaracja jakości dla innych modeli. Kosztu usług zewnętrznych nie mierzono, żadna nie była wywołana.
 
 ## 9. API i testy
 
