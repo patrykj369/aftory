@@ -42,7 +42,7 @@ public sealed class ReportNarrativeFeature(ReportBriefs briefs) : IAiFeature
         }),
         new("report_names", ExternalAllowed: false, new Dictionary<string, string[]>
         {
-            ["report_names"] = ["campaign", "product", "customer"],
+            [ReportAnswer.NamesKind] = ["campaign", "product", "customer"],
             [NamedFactKind] = ["statement"],
             [RowKind] = ["about", "customer", "state", "reason", "due", "meaning"],
         }),
@@ -151,7 +151,7 @@ public sealed class ReportNarrativeFeature(ReportBriefs briefs) : IAiFeature
 
         if (names.Count > 0)
         {
-            items.Add(new("names", "report_names", names, Background: true));
+            items.Add(new("names", ReportAnswer.NamesKind, names, Background: true));
         }
 
         items.AddRange((b.Audience == BriefAudiences.Management ? [] : b.Rows.Take(MaxRows)).Select(r => new AiContextItem(r.Ref, RowKind, new JsonObject
@@ -280,7 +280,7 @@ public sealed class RemediationAdviceFeature(RemediationAdvisor advisor) : IAiFe
         }),
         new("record_names", ExternalAllowed: false, new Dictionary<string, string[]>
         {
-            ["report_names"] = ["campaign", "product"],
+            [ReportAnswer.NamesKind] = ["campaign", "product"],
             [StepKind] = ["concerns"],
         }),
     ];
@@ -362,7 +362,7 @@ public sealed class RemediationAdviceFeature(RemediationAdvisor advisor) : IAiFe
 
         if (names.Count > 0)
         {
-            items.Add(new("names", "report_names", names, Background: true));
+            items.Add(new("names", ReportAnswer.NamesKind, names, Background: true));
         }
 
         return new AiContext(items, a.AsOf, [], a.Steps.Count == 0);
@@ -552,6 +552,8 @@ public sealed class CraDraftFeature(CraDrafts drafts) : IAiFeature
 /// <summary>What the report features check on top of <see cref="AiOutput"/> (docs/76 §6).</summary>
 public static class ReportAnswer
 {
+    public const string NamesKind = "report_names";
+
     /// <summary>The answer with its checked texts, or null with the reason. A point whose number is not in the items it cites is kept and marked for review.</summary>
     public static JsonObject? Check(JsonObject answer, AiContext context, out string? problem)
     {
@@ -575,7 +577,7 @@ public static class ReportAnswer
         {
             var point = p.DeepClone().AsObject();
             var cited = point["sources"]!.AsArray().Select(s => s!.GetValue<string>()).ToHashSet(StringComparer.Ordinal);
-            if (!AiOutput.NumbersIn(point["text"]!.GetValue<string>(), context.Items.Where(i => cited.Contains(i.Id) || i.Background)))
+            if (!AiOutput.NumbersIn(WithoutNames(point["text"]!.GetValue<string>(), context), context.Items.Where(i => cited.Contains(i.Id) || (i.Background && i.Kind != NamesKind))))
             {
                 point["review"] = "number_source";
             }
@@ -588,6 +590,10 @@ public static class ReportAnswer
         problem = own.Count == 0 || !DataClaims.IsSentence(summary) || ReportClaims.AboutTheTask(summary) || texts.Any(DataClaims.Loops) ? "no_content" : texts.Select(t => ReportClaims.Problem(t)).OfType<string>().FirstOrDefault();
         return problem is null ? kept : null;
     }
+
+    // "Ledger 3" is a name: its digit needs no source, and it is no source for a count of three either.
+    private static string WithoutNames(string text, AiContext context) => context.Items.Where(i => i.Kind == NamesKind).SelectMany(i => i.Content)
+        .Select(v => v.Value).OfType<JsonValue>().Select(v => v.GetValue<string>()).Where(n => n.Length > 0).Aggregate(text, (t, n) => t.Replace(n, " ", StringComparison.OrdinalIgnoreCase));
 
     private static IEnumerable<string> Texts(JsonObject kept) => kept["points"]!.AsArray().Select(p => p!["text"]!.GetValue<string>())
         .Prepend(kept["summary"]!.GetValue<string>());

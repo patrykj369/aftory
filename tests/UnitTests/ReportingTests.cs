@@ -217,6 +217,11 @@ public class ReportingTests
         Assert.Null(right["review"]);
         var wrong = Narrative.Validate(Worded("Two units need work.", "4 tasks are open and 1 is late.", "due"), context, out _)!["points"]![0]!;
         Assert.Equal("number_source", wrong["review"]!.GetValue<string>());
+        // A digit in a name needs no source, and is none for a count.
+        var named = ReportNarrativeFeature.Context(Brief(BriefAudiences.Operator) with { Scope = [new("product", "p", "Ledger 9")] });
+        Assert.Null(Narrative.Validate(Worded("Two units need work.", "Ledger 9 has 4 open tasks.", "tasks"), named, out _)!["points"]![0]!["review"]);
+        Assert.NotNull(Narrative.Validate(Worded("Two units need work.", "9 tasks are open.", "tasks"), named, out _)!["points"]![0]!["review"]);
+
         // A model cannot set or clear the mark itself.
         var own = Worded("Two units need work.", "4 tasks are open.", "tasks");
         own["points"]![0]!["review"] = "fine";
