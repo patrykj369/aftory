@@ -10,6 +10,7 @@ import * as productsApi from '../api/products';
 import type { Product } from '../api/products';
 import { reportFormats, type ReportFormat } from '../api/reports';
 import { questionHref } from '../api/questions';
+import { summaryHref } from '../api/reporting';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
 import { Link } from '../router';
@@ -278,6 +279,7 @@ export function FleetReports({ tenant, client = defaultClient }: { tenant: Membe
                             {f.toUpperCase()}
                           </button>
                         ))}
+                        <Link href={summaryHref({ subject: 'fleet_report', reportId: r.id })}>{t('summary.link')}</Link>
                         <Link href={questionHref('report_review', { reportKind: 'fleet_report', reportId: r.id })}>{t('questions.linkReport')}</Link>
                       </span>
                     </td>

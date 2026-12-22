@@ -10,6 +10,8 @@ import * as productsApi from '../api/products';
 import * as reportsApi from '../api/reports';
 import type { Release } from '../api/products';
 import { stateTag } from '../components/Exposure';
+import type { AiAssistClient } from '../components/AiAssist';
+import { RemediationAdvicePanel, type AdviceClient } from '../components/RemediationAdvicePanel';
 import { CustomerNoticeLink } from '../components/CustomerNoticeLink';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
@@ -44,15 +46,20 @@ export function CampaignDetail({
   campaignId,
   client = defaultClient,
   jira = jiraApi,
+  reporting,
+  aiClient,
 }: {
   tenant: Membership;
   campaignId: string;
   client?: CampaignClient;
   jira?: JiraClient;
+  reporting?: AdviceClient;
+  aiClient?: AiAssistClient;
 }) {
   const { t, formatDateTime, formatDate } = useI18n();
   const [load, setLoad] = useState<Load>({ kind: 'loading' });
   const [version, setVersion] = useState(0);
+  const [advised, setAdvised] = useState(0);
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const canEdit = canEditRegistry(tenant);
@@ -90,6 +97,7 @@ export function CampaignDetail({
     return work.then(
       (result) => {
         setBusy(false);
+        setAdvised((v) => v + 1);
         if ('campaign' in result) setLoad({ kind: 'ready', value: result });
         else setVersion((v) => v + 1);
         return true;
@@ -189,6 +197,7 @@ export function CampaignDetail({
       </section>
 
       <ClosurePanel tenant={tenant} client={client} detail={detail} busy={busy} run={run} />
+      <RemediationAdvicePanel tenant={tenant} scope={{ campaignId: c.id }} version={advised} client={reporting} aiClient={aiClient} />
 
       {detail.newInstallations.length > 0 && (
         <section className="panel campaign-new" aria-labelledby="campaign-new">

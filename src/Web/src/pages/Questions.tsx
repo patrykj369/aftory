@@ -6,7 +6,7 @@ import type { CampaignSummary } from '../api/campaigns';
 import { ApiError } from '../api/client';
 import type { Membership } from '../api/identity';
 import * as baseApi from '../api/installedBase';
-import type { Customer, InstallationState } from '../api/installedBase';
+import type { Customer } from '../api/installedBase';
 import * as productsApi from '../api/products';
 import type { Product } from '../api/products';
 import * as questionsApi from '../api/questions';
@@ -16,17 +16,16 @@ import {
   questionKeys,
   scopeFields,
   type DataAnswer,
-  type DataRecord,
   type DataRow,
   type QuestionKey,
   type QuestionScope,
   type ScopeField,
 } from '../api/questions';
-import { AiAssist, AnswerList, type AiAssistClient } from '../components/AiAssist';
-import { stateTag } from '../components/Exposure';
+import { AiAssist, AnswerList, AnswerPoints, type AiAssistClient } from '../components/AiAssist';
+import { DataRows, RecordLink, coded, questionColumns, recordHref, reportColumns } from '../components/DataRows';
 import { MetricStrip } from '../components/Metric';
 import { useI18n } from '../i18n/I18nProvider';
-import { messages, type MessageKey } from '../i18n/messages';
+import type { MessageKey } from '../i18n/messages';
 import { Link, navigate } from '../router';
 
 export type QuestionsClient = Pick<typeof questionsApi, 'answerQuestion'> &
@@ -63,56 +62,6 @@ export function readQuestion(search: string): { question: QuestionKey; scope: Qu
 
 const complete = ({ question, scope }: Asked) => questionFields[question].needs.every((f) => scope[f]);
 
-/** Where a record lives in the app; a report has no page of its own. */
-export function recordHref(r: { kind: string; id: string }): string | null {
-  const id = encodeURIComponent(r.id);
-  switch (r.kind) {
-    case 'installation':
-      return `/installations/${id}`;
-    case 'customer':
-      return `/customers/${id}`;
-    case 'product':
-      return `/products/${id}`;
-    case 'release':
-      return `/releases/${id}`;
-    case 'campaign':
-      return `/campaigns/${id}`;
-    case 'evidence':
-      return `/evidence/${id}`;
-    case 'vulnerability':
-      return `/vulnerabilities?vulnerabilityId=${id}`;
-    case 'fleet_report':
-      return '/fleet/reports';
-    default:
-      return null;
-  }
-}
-
-type T = (k: MessageKey) => string;
-
-/** The text for a code under the first prefix that has one; an unknown code is shown as it is, never hidden. */
-const coded = (t: T, value: string, ...prefixes: string[]) => {
-  const key = prefixes.map((p) => `${p}${value}`).find((k) => k in messages.en);
-  return key ? t(key as MessageKey) : value;
-};
-
-const columns: Record<QuestionKey, string[]> = {
-  affected_customers: ['customer', 'installation', 'vulnerability', 'state', 'release', 'fixedRelease'],
-  stale_evidence: ['customer', 'installation', 'node', 'evidence', 'observedAt'],
-  fleet_backlog: ['customer', 'installation', 'update', 'support', 'dueAt', 'recommendedRelease'],
-  campaign_blockers: ['customer', 'installation', 'state', 'verdict'],
-  release_assessments: ['release', 'version', 'assessment', 'reportedByScanner'],
-  installation_state: ['node', 'state', 'release', 'validUntil', 'resolution'],
-  report_review: [],
-};
-
-const reportColumns: Record<string, string[]> = {
-  campaign_report: ['customer', 'installation', 'state', 'verdict'],
-  fleet_report: ['customer', 'installation', 'update', 'support', 'dueAt', 'recommendedRelease'],
-  finding_import: ['vulnerability', 'severity', 'component', 'componentVersion', 'assessment'],
-};
-
-const standingTag = { found: 'tag tag--flush tag--affected', undecided: 'tag tag--flush tag--review', clear: 'tag tag--flush tag--verified' } as const;
 const unitKey = (a: DataAnswer) => `questions.unit.${a.unit}` as MessageKey;
 
 /**
@@ -326,7 +275,7 @@ function Answer({ answer: a }: { answer: DataAnswer }) {
   const { t, formatDateTime } = useI18n();
   const named = new Set(a.scope.map((r) => r.kind));
   // A column whose record the question already names would repeat the same value in every row.
-  const cols = (a.question === 'report_review' ? (reportColumns[a.facts.reportKind ?? ''] ?? []) : columns[a.question]).filter(
+  const cols = (a.question === 'report_review' ? (reportColumns[a.facts.reportKind ?? ''] ?? []) : questionColumns[a.question]).filter(
     (c) => !(['customer', 'installation', 'vulnerability'].includes(c) && named.has(c)),
   );
   const facts = Object.entries(a.facts).filter((f): f is [string, string] => f[1] !== null && f[0] !== 'reportKind');
@@ -398,36 +347,7 @@ function Answer({ answer: a }: { answer: DataAnswer }) {
           </ul>
         </div>
       )}
-      {a.rows.length > 0 && (
-        <div className="table-wrap">
-          <table className="table table--stack question-table">
-            <thead>
-              <tr>
-                <th scope="col">{t('questions.standing')}</th>
-                {cols.map((c) => (
-                  <th key={c} scope="col">
-                    {t(`questions.cell.${c}` as MessageKey)}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {a.rows.map((r) => (
-                <tr key={r.ref}>
-                  <td data-label={t('questions.standing')}>
-                    <span className={standingTag[r.standing]}>{t(`questions.standing.${r.standing}`)}</span>
-                  </td>
-                  {cols.map((c) => (
-                    <td key={c} data-label={t(`questions.cell.${c}` as MessageKey)}>
-                      <Cell row={r} name={c} />
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      {a.rows.length > 0 && <DataRows rows={a.rows} columns={cols} />}
       {a.totalRows > a.rows.length && (
         <p className="hint">{t('questions.moreRows').replace('{shown}', String(a.rows.length)).replace('{total}', String(a.totalRows))}</p>
       )}
@@ -438,66 +358,6 @@ function Answer({ answer: a }: { answer: DataAnswer }) {
       </p>
     </section>
   );
-}
-
-function RecordLink({ record }: { record: DataRecord }) {
-  const href = recordHref(record);
-  return href ? <Link href={href}>{record.name}</Link> : <span className="mono">{record.name}</span>;
-}
-
-/** One cell in the reader's words: a link where it names a record of the row, a code explained, otherwise the text itself. */
-function Cell({ row, name }: { row: DataRow; name: string }) {
-  const { t, formatDateTime } = useI18n();
-  const value = row.cells[name];
-  const reasons = (row.cells.reason ?? '').split(', ').filter(Boolean);
-  if (value === null || value === undefined) {
-    // A gap of the whole node list has no node or state of its own, only its reason.
-    return name === 'state' && reasons.length > 0 ? <span className="hint">{reasons.map((r) => coded(t, r, 'gap.reason.')).join(' ')}</span> : '—';
-  }
-  const record = row.records.find((r) => r.kind === name);
-  if (record && ['customer', 'installation', 'vulnerability', 'release'].includes(name)) return <RecordLink record={record} />;
-  switch (name) {
-    case 'state':
-      return (
-        <>
-          <span className={`${stateTag(value as InstallationState)} tag--flush`}>{coded(t, value, 'exposure.state.')}</span>
-          <span className="hint block">
-            {reasons.map((r) => coded(t, r, 'questions.reason.', 'exposure.reason.', 'gap.reason.', 'nodeEvidence.reason.')).join(' ')}
-          </span>
-        </>
-      );
-    case 'evidence':
-      return (
-        <>
-          {coded(t, value, 'nodeEvidence.state.')}
-          <span className="hint block">{reasons.map((r) => coded(t, r, 'nodeEvidence.reason.')).join(' ')}</span>
-        </>
-      );
-    case 'observedAt': {
-      const evidence = row.records.find((r) => r.kind === 'evidence');
-      const text = <time dateTime={value}>{formatDateTime(new Date(value))}</time>;
-      return evidence ? <Link href={`/evidence/${evidence.id}`}>{text}</Link> : text;
-    }
-    case 'validUntil':
-    case 'dueAt':
-      return <time dateTime={value}>{formatDateTime(new Date(value))}</time>;
-    case 'resolution':
-      return <span className="cell-sentence">{coded(t, value, 'gap.resolution.')}</span>;
-    case 'update':
-      return coded(t, value, 'support.update.');
-    case 'support':
-      return coded(t, value, 'support.state.');
-    case 'verdict':
-      return coded(t, value, 'questions.verdict.');
-    case 'assessment':
-      return coded(t, value, 'questions.assessment.');
-    case 'severity':
-      return <span className={`sev sev--${value}`}>{coded(t, value, 'severity.')}</span>;
-    case 'reportedByScanner':
-      return t(value === 'yes' ? 'questions.yes' : 'questions.no');
-    default:
-      return <span className="mono">{value}</span>;
-  }
 }
 
 /** The answer put into words by the local model, with a follow-up question of the person's own. */
@@ -546,7 +406,6 @@ function Words({ detail, rows }: { detail: AiTaskDetail; rows: DataRow[] }) {
   const { t } = useI18n();
   const result = detail.result ?? {};
   if (result.answered !== true) return <p>{t('questions.ai.notInData')}</p>;
-  const points = Array.isArray(result.points) ? (result.points as { text?: unknown; sources?: unknown }[]) : [];
   // Citations are checked against the answer's own source list; a row that is no longer there has no link.
   const cited = (id: string) => {
     const source = detail.sources.find((s) => s.id === id);
@@ -561,25 +420,7 @@ function Words({ detail, rows }: { detail: AiTaskDetail; rows: DataRow[] }) {
   return (
     <>
       <p>{typeof result.summary === 'string' ? result.summary : ''}</p>
-      {points.length > 0 && (
-        <ul className="ai-assist__list">
-          {points.map((p, i) => (
-            <li key={i}>
-              {typeof p.text === 'string' ? p.text : ''}{' '}
-              <span className="ai-assist__source">
-                {(Array.isArray(p.sources) ? p.sources : [])
-                  .filter((s): s is string => typeof s === 'string')
-                  .map((s, n) => (
-                    <span key={s}>
-                      {n > 0 && ', '}
-                      {cited(s)}
-                    </span>
-                  ))}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
+      <AnswerPoints points={result.points} cited={cited} />
       <AnswerList title={t('questions.ai.unknowns')} items={result.unknowns} />
       <AnswerList title={t('questions.ai.limitations')} items={result.limitations} />
       {detail.truncated.includes('rows') && <p className="hint">{t('questions.ai.partial')}</p>}

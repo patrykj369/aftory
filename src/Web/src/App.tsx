@@ -33,6 +33,7 @@ import { Planner } from './pages/Planner';
 import { ProductDetail } from './pages/ProductDetail';
 import { Products } from './pages/Products';
 import { Questions } from './pages/Questions';
+import { ReportSummary } from './pages/ReportSummary';
 import { ReleaseDetail } from './pages/ReleaseDetail';
 import { SourceDetail } from './pages/SourceDetail';
 import { Sources } from './pages/Sources';
@@ -82,6 +83,7 @@ export function App() {
   else if (customerId) page = <CustomerDetail key={`${tenant.tenantId}:${customerId}`} tenant={tenant} customerId={customerId} />;
   else if (installationId) page = <InstallationDetail key={`${tenant.tenantId}:${installationId}`} tenant={tenant} installationId={installationId} />;
   else if (path === '/questions') page = <Questions key={tenant.tenantId} tenant={tenant} />;
+  else if (path === '/report-summary') page = <ReportSummary key={tenant.tenantId} tenant={tenant} />;
   else if (path === '/fleet') page = <Fleet key={tenant.tenantId} tenant={tenant} />;
   else if (path === '/fleet/reports') page = <FleetReports key={tenant.tenantId} tenant={tenant} />;
   else if (path === '/vulnerabilities') page = <Vulnerabilities key={tenant.tenantId} tenant={tenant} />;

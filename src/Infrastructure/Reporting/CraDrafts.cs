@@ -86,8 +86,13 @@ public sealed class CraDrafts(AftoryDbContext db, CraCases cases)
             Field("versions", null, [.. affected.Select(a => a.VersionLabel).Distinct(StringComparer.Ordinal).Take(MaxVersions)]),
             Field("member_states", null, warned?.MemberStates ?? []),
             Field("aware_at", null, Time(view.Clock.AwareAt)),
-            Field("known_exploited", null, view.Exploit?.Kev is { } kev ? kev.DateAdded.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : null),
         };
+        // Not being in the catalogue is no gap in the record, so the field shows only when it is there.
+        if (view.Exploit?.Kev is { } kev)
+        {
+            fields.Add(Field("known_exploited", null, kev.DateAdded.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)));
+        }
+
         if (stage is CraDraftStages.Notification or CraDraftStages.FinalReport)
         {
             fields.Add(Field("description", source, advisory?.Summary));

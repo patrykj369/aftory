@@ -9,6 +9,7 @@ import type { Customer } from '../api/installedBase';
 import * as productsApi from '../api/products';
 import type { Product } from '../api/products';
 import { questionHref } from '../api/questions';
+import { summaryHref } from '../api/reporting';
 import { consistencyTag, freshnessTag } from '../components/FleetPanel';
 import { supportTag, updateTag } from '../components/ReleaseLifecycle';
 import { useI18n } from '../i18n/I18nProvider';
@@ -141,6 +142,9 @@ export function Fleet({ tenant, client = defaultClient }: { tenant: Membership; 
           </Link>{' '}
           <Link href={questionHref('stale_evidence')} className="button-link">
             {t('questions.q.stale_evidence')}
+          </Link>{' '}
+          <Link href={summaryHref({ subject: 'evidence_gaps', productId: filters.productId, customerId: filters.customerId })} className="button-link">
+            {t('summary.title.evidence_gaps')}
           </Link>
         </p>
       </header>

@@ -2581,3 +2581,64 @@ tr[aria-selected='true'] {
   color: var(--muted);
   font-size: 0.75rem;
 }
+
+/* Report summaries, proposed steps and CRA material (PSCP-098): the rules' facts as label and value, no cards. */
+.summary-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
+  column-gap: var(--space-5, 32px);
+  margin: 0;
+}
+.summary-facts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3, 12px);
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+}
+.summary-facts dt {
+  color: var(--muted);
+}
+.summary-facts dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.copy-text {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.advice-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.advice-steps > li {
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--border);
+}
+.advice-steps p {
+  margin: 0 0 2px;
+}
+.advice-steps__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.ai-assist__review {
+  margin-left: 6px;
+}
+.draft-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.panel-head .actions-row {
+  align-items: center;
+  column-gap: var(--space-4, 16px);
+}
+.actions-row .exposure__all {
+  margin-left: 0;
+}
