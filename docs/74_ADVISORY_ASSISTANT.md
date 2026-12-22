@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 -->
 # 74. Asystent podatności i advisory (PSCP-096)
 
-**Status:** PSCP-096 zaimplementowane, PR do akceptacji. Specyfikacja: [docs/67](67_AI_LLM_INTEGRATION.md) §5, FR-095–096, testy T-AI-07–10 ([docs/08](08_TEST_VALIDATION.md)). Opiera się na bramie [docs/71](71_AI_GATEWAY.md), adapterach [docs/72](72_AI_ADAPTERS.md), prywatności [docs/73](73_AI_PRIVACY.md), alertach [docs/69](69_SECURITY_ALERTS.md) i komunikatach [docs/70](70_CUSTOMER_NOTICES.md).
+**Status:** PSCP-096 scalone 2026-12-21 (PR #78). Specyfikacja: [docs/67](67_AI_LLM_INTEGRATION.md) §5, FR-095–096, testy T-AI-07–10 ([docs/08](08_TEST_VALIDATION.md)). Opiera się na bramie [docs/71](71_AI_GATEWAY.md), adapterach [docs/72](72_AI_ADAPTERS.md), prywatności [docs/73](73_AI_PRIVACY.md), alertach [docs/69](69_SECURITY_ALERTS.md) i komunikatach [docs/70](70_CUSTOMER_NOTICES.md).
 
 Asystent ma dwie części. Przy alercie objaśnia advisory: co mówi źródło, które wersje naprawiają, gdzie źródła się różnią, czego nie wiadomo i czego brakuje do oceny. Przy komunikacie dla klientów pisze opcjonalny szkic treści. Obie części stoją na faktach, które Aftory wylicza regułami i pokazuje także z AI wyłączonym. Model te fakty tylko opisuje.
 
@@ -123,7 +123,7 @@ Ekran: alert (panel „Co mówią źródła” dla wszystkich ról, panel „Obj
 
 ## 8. Czego nie ma
 
-- Objaśnienia ustalenia (findingu) poza alertem i pytań o dane Aftory: PSCP-097.
+- Objaśnienia ustalenia (findingu) poza alertem. Pytania o dane Aftory: PSCP-097 ([docs/75](75_DATA_ASSISTANT.md)).
 - Automatycznego doboru odbiorców, wysyłki i zmiany oceny przez model: z założenia nigdy (docs/67 §7).
 - Sprawdzenia, czy zdanie poprawnie łączy prawdziwe liczby i wersje (§5). Kontrola wychwytuje tylko wartości spoza danych.
 - Pomiaru na usługach zewnętrznych: brak konta i zgody na koszt (docs/72 §5).

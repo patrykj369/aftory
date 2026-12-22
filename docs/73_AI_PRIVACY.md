@@ -135,7 +135,7 @@ Wszystkie testy działają na adapterach skryptowanych i nagrywającym transporc
 
 ## 9. Czego nie ma
 
-- Ekranów asystentów PSCP-097–098 („Objaśnij” i szkic komunikatu: PSCP-096, [docs/74](74_ADVISORY_ASSISTANT.md)). Nowe funkcje muszą zadeklarować kategorie danych; funkcja bez kategorii nic nie wysyła.
+- Narracji raportów (PSCP-098). „Objaśnij” i szkic komunikatu: PSCP-096 ([docs/74](74_ADVISORY_ASSISTANT.md)); pytania o dane, wyłącznie na lokalnym adapterze: PSCP-097 ([docs/75](75_DATA_ASSISTANT.md)). Nowe funkcje muszą zadeklarować kategorie danych; funkcja bez kategorii nic nie wysyła.
 - Zewnętrznego magazynu sekretów (Vault, KMS). Klucze są w bazie, zaszyfrowane kluczami Data Protection.
 - Kosztu w walucie i alertu o zbliżaniu się do limitu.
 - Redakcji IPv6, nazw hostów i danych osobowych w zwykłym tekście (poza e-mailem). Lista pól jest pierwszą linią obrony.

@@ -8,6 +8,7 @@ import * as baseApi from '../api/installedBase';
 import type { Customer, InstallationState } from '../api/installedBase';
 import * as productsApi from '../api/products';
 import type { Product } from '../api/products';
+import { questionHref } from '../api/questions';
 import { stateTag } from '../components/Exposure';
 import { ExploitBadge, ExploitSourcesLine } from '../components/Exploitation';
 import { useI18n } from '../i18n/I18nProvider';
@@ -48,8 +49,14 @@ export function Vulnerabilities({ tenant, client = defaultClient }: { tenant: Me
 
   useEffect(() => {
     const controller = new AbortController();
-    client.listProducts(tenant.tenantId, false, null, controller.signal).then((p) => setProducts(p.items), () => undefined);
-    client.listCustomers(tenant.tenantId, false, null, controller.signal).then((p) => setCustomers(p.items), () => undefined);
+    client.listProducts(tenant.tenantId, false, null, controller.signal).then(
+      (p) => setProducts(p.items),
+      () => undefined,
+    );
+    client.listCustomers(tenant.tenantId, false, null, controller.signal).then(
+      (p) => setCustomers(p.items),
+      () => undefined,
+    );
     return () => controller.abort();
   }, [client, tenant.tenantId]);
 
@@ -58,8 +65,7 @@ export function Vulnerabilities({ tenant, client = defaultClient }: { tenant: Me
     const controller = new AbortController();
     client.listExposures(tenant.tenantId, filter, null, controller.signal).then(
       (page) => setLoaded({ filter, outcome: { page, items: page.items } }),
-      (err: unknown) =>
-        !controller.signal.aborted && setLoaded({ filter, outcome: err instanceof ApiError && err.status === 400 ? 'unknown' : 'failed' }),
+      (err: unknown) => !controller.signal.aborted && setLoaded({ filter, outcome: err instanceof ApiError && err.status === 400 ? 'unknown' : 'failed' }),
     );
     return () => controller.abort();
   }, [client, tenant.tenantId, filter]);
@@ -181,6 +187,16 @@ export function Vulnerabilities({ tenant, client = defaultClient }: { tenant: Me
                 {t('campaigns.new')}
               </Link>
             )}
+            <Link
+              href={questionHref('affected_customers', {
+                vulnerabilityId: result.page.vulnerabilityId,
+                productId: result.filter.productId ?? undefined,
+                customerId: result.filter.customerId ?? undefined,
+              })}
+              className="exposure__all"
+            >
+              {t('questions.q.affected_customers')}
+            </Link>
             <button
               type="button"
               className="button-quiet"

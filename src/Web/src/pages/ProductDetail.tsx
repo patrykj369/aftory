@@ -5,6 +5,7 @@ import { ApiError } from '../api/client';
 import type { Membership } from '../api/identity';
 import * as productsApi from '../api/products';
 import type { Product, Release } from '../api/products';
+import { questionHref } from '../api/questions';
 import { ProductLifecyclePanel, type LifecycleClient } from '../components/ReleaseLifecycle';
 import { useI18n } from '../i18n/I18nProvider';
 import { Link } from '../router';
@@ -133,6 +134,9 @@ export function ProductDetail({
             </dd>
           </div>
         </dl>
+        <p>
+          <Link href={questionHref('affected_customers', { productId: p.id })}>{t('questions.q.affected_customers')}</Link>
+        </p>
       </header>
 
       {p.archived && <p className="notice">{t('product.archivedNotice')}</p>}

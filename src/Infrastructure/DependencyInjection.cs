@@ -122,6 +122,7 @@ public static class DependencyInjection
                 sp.GetRequiredService<Evidence.FleetEvaluator>(), type));
         }
         services.AddScoped<Evidence.Exposure>();
+        services.AddScoped<Questions.DataQuestions>();
         services.AddScoped<Campaigns.CampaignService>();
         services.AddScoped<Campaigns.CampaignClosure>();
         services.AddScoped<Campaigns.CampaignReports>();

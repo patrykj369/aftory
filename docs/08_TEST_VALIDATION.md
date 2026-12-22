@@ -113,3 +113,5 @@ Stan 2026-12-20 (PSCP-094): T-AI-02/03/05/06 dla adapterów HTTP i T-AI-10 dla m
 Stan 2026-12-21 (PSCP-095): T-AI-01/02/03/05/06/09 dla ustawień, własnych usług organizacji, zgód, limitów i redakcji (`IntegrationTests/AiPrivacyTests`, `IntegrationTests/AiGatewayTests`, `UnitTests/AiPrivacyTests`, `CrossTenantSweepTests`), szczegóły w [docs/73](73_AI_PRIVACY.md) §8. Usługi zewnętrzne zastąpione nagrywającym transportem; żadnego wywołania prawdziwej usługi.
 
 Stan 2026-12-21 (PSCP-096): T-AI-07/08 dla objaśnienia alertu i szkicu komunikatu, T-AI-09 z faktami alertu, T-AI-10 na korpusie obu funkcji (`IntegrationTests/AdvisoryAssistantTests`, `UnitTests/AdvisoryAssistantTests`, `IntegrationTests/LabOllamaTests`), szczegóły w [docs/74](74_ADVISORY_ASSISTANT.md) §6–7.
+
+Stan 2026-12-22 (PSCP-097): T-AI-01/04/06/07/09 dla pytań o dane i ich opisu, T-AI-10 na korpusie trzech funkcji (`IntegrationTests/DataAssistantTests`, `UnitTests/DataAssistantTests`, `IntegrationTests/LabOllamaTests`), szczegóły w [docs/75](75_DATA_ASSISTANT.md) §6–7.

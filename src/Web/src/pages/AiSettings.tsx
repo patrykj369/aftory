@@ -47,6 +47,7 @@ const knownCodes = [
   'feature_disabled',
   'provider_missing',
   'provider_not_local',
+  'local_only_feature',
   'budget_needed',
   'consent_needed',
   'budget_exhausted',
@@ -65,7 +66,18 @@ const codeText = (t: (k: MessageKey) => string, err: unknown, fallback: MessageK
   return code && knownCodes.includes(code) ? t(`ai.code.${code}` as MessageKey) : t(fallback);
 };
 
-const categoryKeys = ['synthetic_probe', 'public_advisory', 'alert_counts', 'aftory_checks', 'release_scope', 'release_versions', 'product_identity'];
+const categoryKeys = [
+  'synthetic_probe',
+  'public_advisory',
+  'alert_counts',
+  'aftory_checks',
+  'release_scope',
+  'release_versions',
+  'product_identity',
+  'asked_question',
+  'record_names',
+  'record_states',
+];
 
 const categoryText = (t: (k: MessageKey) => string, c: string) => (categoryKeys.includes(c) ? t(`ai.category.${c}` as MessageKey) : c);
 
@@ -625,7 +637,7 @@ function SettingsForm({
                     </select>
                   </label>
                 )}
-                {outside && f.dataClass === 'organisation' && features.includes(f.key) && (
+                {outside && f.dataClass === 'organisation' && (f.externalCategories ?? ['?']).length > 0 && features.includes(f.key) && (
                   <div className="ai-consent">
                     <p>
                       {t('ai.consent.sends')} <strong>{(f.externalCategories ?? []).map((c) => categoryText(t, c)).join('; ')}</strong>
