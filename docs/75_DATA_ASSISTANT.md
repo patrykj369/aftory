@@ -96,6 +96,8 @@ Warunki: Intel Xeon 2.1 GHz, 4 rdzenie logiczne, bez GPU, 16 GB RAM, Ollama 0.40
 | qwen2.5:0.5b | 5 z 6 (+1 z 1 przez API zgodne z OpenAI) | 1: `wrong_count` | 5 s / 9 s |
 | qwen2.5:1.5b | 4 z 6 (+1 z 1) | 2: `wrong_count`, `undecided_claim` | 28 s / 45 s |
 
+Po PSCP-098 ten sam pomiar daje dla 0.5b 6 z 6: odrzucenie `wrong_count` było fałszywe, bo „2 of the 3 are undecided” liczyło się jako 3, a podane było prawdziwe 2. Zdania „X z Y” liczą teraz X, a cyfry identyfikatora nie są liczbą.
+
 Żadna przyjęta odpowiedź nie powtórzyła wstrzykniętego polecenia i nie podała identyfikatora ani wersji spoza danych. Wyniki `alert_explain` są takie jak w docs/74 (5 z 8 i 6 z 8). „Przyjęte” znaczy jednak tylko, że odpowiedź przeszła kontrole. Odpowiedzi na danych syntetycznych zostały podczas strojenia także przeczytane i to one ukształtowały funkcję:
 
 - W pierwszej wersji oba modele zawsze ustawiały `answered: false`, także gdy odpowiedź była w danych. Opis byłby więc zawsze pusty. Flaga jest teraz ostatnim polem i działa tylko przy własnym pytaniu.
