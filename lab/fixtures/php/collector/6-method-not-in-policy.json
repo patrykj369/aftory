@@ -1,0 +1,55 @@
+{
+  "kind": "runtime",
+  "method": "collector-sdk-php-v1",
+  "eventId": "php-p1-1798053695874-32104",
+  "runtime": "PHP 8.3.6 fpm-fcgi",
+  "artifacts": [
+    {
+      "name": "tree:app",
+      "digest": "b10396ecdf943c3a888b9625b41d9475531622f45f2698787e179ea51e9170f0",
+      "loaded": true,
+      "algorithm": "sha256",
+      "diskChangedSinceStartup": false
+    },
+    {
+      "name": "tree:symfony\u002Bdeprecation-contracts@v3.6.0",
+      "digest": "eca4443a1ad55173d31cf6372c23ef1aa0a19e68979a5817645d60c95b11e811",
+      "loaded": true,
+      "algorithm": "sha256",
+      "diskChangedSinceStartup": false
+    },
+    {
+      "name": "tree:symfony\u002Bpolyfill-ctype@v1.33.0",
+      "digest": "359ced2cc99edf9c746a40ae8db0a18cc4a8d221d013dd55883950e20b460637",
+      "loaded": true,
+      "algorithm": "sha256",
+      "diskChangedSinceStartup": false
+    },
+    {
+      "name": "tree:symfony\u002Bpolyfill-mbstring@v1.33.0",
+      "digest": "d0bba463ea45c9f7585feb5e32cd5a6643399eb3e32ddf3fde59bffd7958ebc1",
+      "loaded": true,
+      "algorithm": "sha256",
+      "diskChangedSinceStartup": false
+    },
+    {
+      "name": "tree:symfony\u002Bpolyfill-php81@v1.33.0",
+      "digest": "f8e57223a93f8d92c1097b8bc7ae96f4703f4f9c19aaf3ebe5ea85152eb865f2",
+      "loaded": true,
+      "algorithm": "sha256",
+      "diskChangedSinceStartup": false
+    },
+    {
+      "name": "tree:twig\u002Btwig@v3.32.1",
+      "digest": "3f8299ede4e83a1a117305355f2375b1a5c3abc0a8ade6012aa9b13a4b05a254",
+      "loaded": true,
+      "algorithm": "sha256",
+      "diskChangedSinceStartup": false
+    }
+  ],
+  "observedAt": "2026-12-23T19:21:35.874Z",
+  "schemaVersion": 1,
+  "nodeExternalId": "p1",
+  "processStartedAt": "2026-12-23T19:21:35.000Z",
+  "installationExternalId": "lab-php-prod"
+}

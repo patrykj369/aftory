@@ -1,0 +1,38 @@
+{
+    "schemaVersion": 1,
+    "releaseExternalId": "lab-php-b101",
+    "versionLabel": "2.0.0",
+    "identity": "tree digest of the application and of each package (ADR-033)",
+    "artifacts": [
+        {
+            "name": "tree:app",
+            "algorithm": "sha256",
+            "digest": "67c4530cafa004670eabb1a545b6d285eea278825397881d0bbac9020945dfd8"
+        },
+        {
+            "name": "tree:symfony+deprecation-contracts@v3.6.0",
+            "algorithm": "sha256",
+            "digest": "eca4443a1ad55173d31cf6372c23ef1aa0a19e68979a5817645d60c95b11e811"
+        },
+        {
+            "name": "tree:symfony+polyfill-ctype@v1.33.0",
+            "algorithm": "sha256",
+            "digest": "359ced2cc99edf9c746a40ae8db0a18cc4a8d221d013dd55883950e20b460637"
+        },
+        {
+            "name": "tree:symfony+polyfill-mbstring@v1.33.0",
+            "algorithm": "sha256",
+            "digest": "d0bba463ea45c9f7585feb5e32cd5a6643399eb3e32ddf3fde59bffd7958ebc1"
+        },
+        {
+            "name": "tree:symfony+polyfill-php81@v1.33.0",
+            "algorithm": "sha256",
+            "digest": "f8e57223a93f8d92c1097b8bc7ae96f4703f4f9c19aaf3ebe5ea85152eb865f2"
+        },
+        {
+            "name": "tree:twig+twig@v3.13.0",
+            "algorithm": "sha256",
+            "digest": "292a2b6571f56516d466350b6e5247ca0b7f6d1d392bb35ec79aaf06f2062a2e"
+        }
+    ]
+}

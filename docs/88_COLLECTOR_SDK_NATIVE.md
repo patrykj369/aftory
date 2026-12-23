@@ -1,9 +1,9 @@
 <!-- SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 -->
 # 88. Collector SDK dla C i C++ (PSCP-108)
 
-[← SDK dla Node.js](87_COLLECTOR_SDK_NODE.md) · [Specyfikacja kolektora](85_COLLECTOR_SPEC.md) · [SDK dla .NET](41_COLLECTOR_SDK.md) · [Rozpoznanie wydania](27_RELEASE_RECOGNITION.md) · [Zakres technologii](15_POST_RELEASE_INTELLIGENCE.md#21-zakres-wsparcia-technologicznego) · [Laboratorium](../lab/README.md)
+[← SDK dla Node.js](87_COLLECTOR_SDK_NODE.md) · [Specyfikacja kolektora](85_COLLECTOR_SPEC.md) · [SDK dla .NET](41_COLLECTOR_SDK.md) · [Rozpoznanie wydania](27_RELEASE_RECOGNITION.md) · [Zakres technologii](15_POST_RELEASE_INTELLIGENCE.md#21-zakres-wsparcia-technologicznego) · [Laboratorium](../lab/README.md) · [SDK dla PHP →](89_COLLECTOR_SDK_PHP.md)
 
-Status: PSCP-108, do akceptacji w PR. Według ADR-026 to **natywna implementacja sprawdzona w labie na Linuksie**, nie zwalidowane wsparcie konkretnych środowisk (§8, §9).
+Status: zaimplementowane w PSCP-108, PR #92 (merge 7063947, 2026-12-23). Według ADR-026 to **natywna implementacja sprawdzona w labie na Linuksie**, nie zwalidowane wsparcie konkretnych środowisk (§8, §9).
 
 - **AC PSCP-108:** mała biblioteka z C ABI (§1), tożsamość pliku wykonywalnego i załadowanych bibliotek (§2, §3), Linux i Windows opisane osobno (§8), linkowanie statyczne (§2).
 - **Bez zmian w regułach zaufania i kontrakcie.** Biblioteki współdzielone są plikami, więc to zwykłe artefakty z SHA-256.
@@ -96,6 +96,7 @@ Metoda `collector-sdk-native-v1` **nie jest** w domyślnej polityce. Administrat
 - **Lab z prawdziwym Aftory:** cztery buildy aplikacji w C++ z lz4 1.9.3 (CVE-2021-3520) i 1.10.0, w tym jeden linkowany statycznie, jako serwer z trzema procesami roboczymi. Oczekiwania zapisane przed przebiegiem. **20 z 20 zgodnych** w pierwszym przebiegu ([wynik](../lab/fixtures/native/collector/results.md)), w tym podmiana, restart na mieszance, wymiana procesów roboczych i powrót do starszej wersji.
 - **Zestaw zgodności:** 33 z 33, bez uzgodnionych różnic. To samo w buildach z AddressSanitizer i UndefinedBehaviorSanitizer oraz z ThreadSanitizer.
 - **Testy własne:** test jednostkowy i 18 testów na prawdziwych procesach (`ctest`), gcc 13 z ostrzeżeniami jako błędami, x86-64, glibc 2.39, libcurl 8.5.
+- **Bramka** 2026-12-23: `scripts/check.sh` 25/25 (1058 jednostkowych, 452 integracyjne, 333 web, 25 kontraktu; zestaw zgodności: .NET, JVM, Python, Node.js oraz C i C++ po 33/33).
 - **TLS, ręcznie:** nieznany certyfikat i zła nazwa odrzucone, certyfikat z magazynu systemowego przyjęty, zmienne proxy pominięte.
 
 | Narzut (Linux, 2026-12-23, pojedyncze przebiegi) | Wynik |

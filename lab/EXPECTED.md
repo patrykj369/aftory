@@ -173,3 +173,28 @@ T-REG-01 jak dla .NET: b102 i b103 mają tę samą etykietę, różne skróty `l
 8. **Powrót do starszej wersji.** Po b102 na tym samym węźle startuje b101. Oczekiwane: `verified_observation` lab-native-b101.
 9. **Linkowanie statyczne.** Start b104. Oczekiwane: `verified_observation` lab-native-b104 i jeden artefakt `shopd`; o lz4 w środku zdarzenie nie mówi.
 10. **Opt-out.** `AFTORY_COLLECTOR_DISABLED=true`: nic nie wychodzi, aplikacja działa.
+
+## Collector SDK dla PHP (PSCP-109, zapisane 2026-12-23 przed pierwszym uruchomieniem kroku `php`)
+
+Buildy aplikacji z [php/builds.json](php/builds.json): strona z szablonu Twig pod PHP-FPM z trzema procesami i proces kolejki w CLI z tego samego kodu. OPcache nie sprawdza plików (`opcache.validate_timestamps=0`), poza krokiem 7. Heartbeat co 10 s, odwiedzający co sekundę, prawdziwe Aftory (test `PhpCollectorTests`).
+
+| Build | Etykieta | Twig | Wariant | Znana podatność |
+|---|---|---|---|---|
+| lab-php-b101 | 2.0.0 | 3.13.0 | baseline | CVE-2024-45411 |
+| lab-php-b102 | 2.0.1 | 3.32.1 | baseline | poprawiona |
+| lab-php-b103 | 2.0.1 | 3.13.0 | hotfix (zmieniony kod aplikacji) | jak b101 |
+
+T-REG-01 jak dla .NET: b102 i b103 mają tę samą etykietę, różne skróty `tree:app` i inną wersję drzewa Twig.
+
+1. **Start b102.** Oczekiwane: `verified_observation` lab-php-b102; dowód węzła to samo.
+2. **Heartbeat.** Przez 25 s, przy trzech procesach i ruchu co sekundę, przychodzą dwa albo trzy zdarzenia. Ten sam `processStartedAt`, inny `eventId`.
+3. **Podmiana bez przeładowania.** Wersja 3.13.0 rozpakowana na katalog pakietu Twig. Oczekiwane: nadal lab-php-b102, `review_required` i oznaczone `tree:twig+twig@v3.32.1`. Aplikacja odpowiada dalej z Twig 3.32.1.
+   *Sprostowanie po pierwszym przebiegu (20 z 21, 2026-12-23):* pierwotnie katalog Twig był zastępowany w całości, razem z usunięciem starych plików. Obserwacja była zgodna z oczekiwaniem, ale strona przestała odpowiadać: autoloader Composera pyta dysk o plik klasy, zanim sięgnie do OPcache, a klas nowych w 3.32.1 na dysku już nie było. Błędne było założenie o PHP, nie wynik kolektora, więc zmienił się sposób podmiany; oczekiwania zostały te same.
+4. **Przeładowanie na mieszance plików.** Oczekiwane: `unverified`, nigdy b102 ani b101. Aplikacja odpowiada z Twig 3.13.0.
+5. **Start b103.** Oczekiwane: `verified_observation` lab-php-b103, nie b102 mimo etykiety 2.0.1.
+6. **Bez metody w polityce.** Zdarzenie w kwarantannie (`method_not_in_policy`), ostrzeżenie w logu PHP-FPM, aplikacja działa.
+7. **Podmiana, gdy OPcache sprawdza pliki.** Działa b102, jego pliki zostają zastąpione plikami b103, bez przeładowania. PHP wykonuje nowy kod od następnych żądań. Oczekiwane: aplikacja odpowiada jako hotfix z Twig 3.13.0, a obserwacja to `verified_observation` lab-php-b103.
+8. **Zapomniany proces kolejki.** Działa b102 z procesem kolejki. Pliki zostają zastąpione plikami b103, a PHP-FPM przeładowany; kolejka nie. Oczekiwane: PHP-FPM `verified_observation` lab-php-b103, a kolejka `review_required` lab-php-b102, bo nadal wykonuje stary kod.
+   *Drugi przebieg (20 z 21, 2026-12-23):* strony zostały przy lab-php-b102. PHP-FPM wystartował i przeładował się w tej samej sekundzie, a kolektor rozpoznawał przeładowanie tylko po czasie startu podanym w sekundach. Poprawiony został kolektor, nie oczekiwanie.
+9. **Powrót do starszej wersji.** Po b102 na tym samym węźle startuje b101. Oczekiwane: `verified_observation` lab-php-b101.
+10. **Opt-out.** `AFTORY_COLLECTOR_DISABLED=true`: nic nie wychodzi, aplikacja działa.

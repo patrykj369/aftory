@@ -131,6 +131,22 @@ test('real C++ lab output (PSCP-108) matches the schemas: release manifests and 
   assert.deepEqual(json(join(native, 'collector', '9-static.json')).artifacts.map((a) => a.name), ['shopd'], 'everything linked into one file');
 });
 
+test('real PHP lab output (PSCP-109) matches the schemas: release manifests and every event the collector sent', () => {
+  const php = join(lab, 'php');
+  for (const f of readdirSync(join(php, 'releases'))) accept('release-manifest', json(join(php, 'releases', f)), f);
+  const events = readdirSync(join(php, 'collector')).filter((f) => f.endsWith('.json'));
+  assert.ok(events.length >= 12, 'the lab run saved the events the collector sent');
+  for (const f of events) {
+    const evt = json(join(php, 'collector', f));
+    accept('ingest-event', evt, f);
+    assert.equal(evt.method, 'collector-sdk-php-v1');
+    assert.ok(evt.artifacts.every((a) => a.name.startsWith('tree:')), 'one artifact for the application and one for each package');
+  }
+  const twig = (f) => json(join(php, 'collector', f)).artifacts.find((a) => a.name === 'tree:twig+twig@v3.32.1');
+  assert.equal(twig('3-heartbeat-after-swap.json').digest, twig('1-startup.json').digest, 'the digest of what runs');
+  assert.equal(twig('8-worker-after.json').digest, twig('1-startup.json').digest, 'the forgotten worker runs the old package');
+});
+
 test('hand-written valid fixtures pass', () => {
   for (const f of readdirSync(join(root, 'fixtures', 'valid'))) {
     const name = f.startsWith('findings') ? 'findings-import' : f.startsWith('release') ? 'release-manifest' : 'ingest-event';

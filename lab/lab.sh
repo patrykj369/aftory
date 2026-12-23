@@ -17,6 +17,8 @@
 #   lab/lab.sh node      run them as a cluster with the Node.js collector against a real Aftory: start, heartbeat, swap, reload, rollback (PSCP-107)
 #   lab/lab.sh native-build build the 4 C++ lab builds, one of them static, and their manifests (PSCP-108; Linux, CMake, a C++17 compiler, libcurl headers; fetches lz4)
 #   lab/lab.sh native    run them with the collector for C and C++ against a real Aftory: start, heartbeat, swap, new workers, rollback (PSCP-108)
+#   lab/lab.sh php-build  build the 3 PHP lab builds with Composer and their manifests (PSCP-109; PHP 8.2+, Composer, Packagist)
+#   lab/lab.sh php       run them under PHP-FPM with the collector for PHP against a real Aftory: start, heartbeat, swap, reload, a forgotten worker, rollback (PSCP-109)
 #   lab/lab.sh sbom-formats SPDX JSON/tag-value and CycloneDX XML of Java build b101 from Syft and Trivy (PSCP-060; after java-build)
 #   lab/lab.sh ollama    a small local model on this CPU (Ollama in Docker) through the AI gateway and both local adapters;
 #                        writes lab/fixtures/ai/results.md (PSCP-094, T-AI-10). Models: AFTORY_LAB_OLLAMA_MODELS
@@ -299,6 +301,35 @@ native_run() {
   echo "result: $FIX/native/collector/results.md"
 }
 
+php_build() {
+  local dir="$OUT/php" fix="$FIX/php" php="${AFTORY_PHP:-php}"
+  rm -rf "$dir" && mkdir -p "$dir" "$fix/releases"
+  node -e 'for (const b of require(process.argv[1]).builds) console.log([b.id, b.label, b.twig, b.variant].join(" "))' "$LAB/php/builds.json" |
+  while read -r id label twig variant; do
+    echo "==> $id (label $label, Twig $twig, $variant)"
+    cp -r "$LAB/php/app" "$dir/$id"
+    sed "s/VARIANT = '[a-z]*'/VARIANT = '$variant'/" "$LAB/php/app/src/Shop.php" > "$dir/$id/src/Shop.php"
+    # The version keeps Composer from asking git, and its answer out of vendor/composer/installed.php.
+    node -e '
+      const [, file, collector, label, twig] = process.argv;
+      const { packages } = require(file);
+      console.log(JSON.stringify({ name: "lab/shop", version: label, autoload: { "psr-4": { "Lab\\": "src/" } }, "minimum-stability": "dev", "prefer-stable": true,
+        repositories: [{ type: "path", url: collector, options: { symlink: false, versions: { "aftory/collector": "0.1.0" } } }],
+        require: { "aftory/collector": "0.1.0", "twig/twig": twig, ...packages } }, null, 2));' \
+      "$LAB/php/builds.json" "$ROOT/src/CollectorPhp" "$label" "$twig" > "$dir/$id/composer.json"
+    COMPOSER_ALLOW_SUPERUSER=1 "$php" "$(command -v composer)" install --working-dir "$dir/$id" --no-dev --no-interaction --no-progress --prefer-dist --quiet </dev/null
+    "$php" "$ROOT/src/CollectorPhp/bin/aftory-collector" manifest --release "$id" --version "$label" --application-directory "$dir/$id" --out "$fix/releases/$id.json"
+  done
+}
+
+php_run() {
+  [ -d "$OUT/php/lab-php-b103" ] || php_build
+  rm -rf "$FIX/php/collector" && mkdir -p "$FIX/php/collector"
+  AFTORY_LAB_PHP="$LAB" dotnet test "$ROOT/tests/IntegrationTests" --nologo --filter "FullyQualifiedName~PhpCollectorTests" \
+    --logger "console;verbosity=normal"
+  echo "result: $FIX/php/collector/results.md"
+}
+
 sbom_formats() {
   local dir="$OUT/java/lab-java-b101" fix="$FIX/sbom-formats"
   [ -d "$dir" ] || java_build
@@ -354,9 +385,11 @@ case "${1:-}" in
   node) node_run ;;
   native-build) native_build ;;
   native) native_run ;;
+  php-build) php_build ;;
+  php) php_run ;;
   sbom-formats) sbom_formats ;;
   ollama) ollama_run ;;
   down) down ;;
   all) build && up && observe && swap && down ;;
-  *) sed -n '3,24p' "$0"; exit 2 ;;
+  *) sed -n '3,26p' "$0"; exit 2 ;;
 esac

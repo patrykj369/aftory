@@ -1,0 +1,16 @@
+{
+    "name": "aftory/collector",
+    "description": "Reports to the customer's Aftory which code this PHP application really runs. Off until the application switches it on.",
+    "type": "library",
+    "license": "PolyForm-Noncommercial-1.0.0",
+    "homepage": "https://github.com/patrykj369/aftory",
+    "require": {
+        "php": ">=8.2",
+        "ext-curl": "*",
+        "ext-json": "*"
+    },
+    "autoload": {
+        "psr-4": { "Aftory\\Collector\\": "src/" }
+    },
+    "bin": ["bin/aftory-collector"]
+}

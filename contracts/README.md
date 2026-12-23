@@ -10,7 +10,7 @@ Jedno źródło prawdy dla wszystkiego, co przekracza granicę systemu: API HTTP
 | [schemas/findings-import.v1.schema.json](schemas/findings-import.v1.schema.json) | Plikowy import ustaleń SCA dla jednego wydania | FR-030 |
 | [schemas/signed-report.v1.schema.json](schemas/signed-report.v1.schema.json) | Koperta podpisanego raportu offline `POST /offline-reports`: id klucza, payload, podpis ECDSA P-256 | FR-047, docs/60 |
 | [schemas/common.v1.schema.json](schemas/common.v1.schema.json) | Wspólne typy: identyfikator zewnętrzny, czas, digest, MVID, artefakt | — |
-| [collector/](collector/) | Zestaw zgodności Collector SDK (`run.mjs`, scenariusze, wpis na SDK) i skrót drzewa plików źródłowych z wartościami wzorcowymi (PSCP-105–108) | FR-076–079, ADR-033, docs/85–88 |
+| [collector/](collector/) | Zestaw zgodności Collector SDK (`run.mjs`, scenariusze, wpis na SDK) i skrót drzewa plików źródłowych z wartościami wzorcowymi (PSCP-105–109) | FR-076–079, ADR-033, docs/85–89 |
 | [csv/](csv/) | Szablony `customers`, `installations`, `nodes` i reguły kolumn (`columns.v1.json`) | FR-020–023, T-SEC-05 |
 | [fixtures/](fixtures/) | Przykłady poprawne i niepoprawne; `invalid/index.json` mówi, dlaczego każdy ma zostać odrzucony | — |
 

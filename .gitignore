@@ -4,6 +4,7 @@ __pycache__/
 
 # .NET
 bin/
+!src/CollectorPhp/bin/
 obj/
 
 # CMake (collector SDK for C and C++, PSCP-108)

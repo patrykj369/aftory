@@ -12,6 +12,7 @@ Platforma działa w całości lokalnie (ADR-013, ADR-023). Nie ma CI/CD repozyto
 | JDK i Maven | JDK 11+ (lab i testy: 21), Maven 3.9+ | Collector SDK dla JVM `src/CollectorJava` i lab Java; bez nich `--skip-java` / `-SkipJava` |
 | Python | 3.11+ (`AFTORY_PYTHON` wskazuje inny niż `python3`) | Collector SDK dla Pythona `src/CollectorPython` i lab Python; bez niego `--skip-python` / `-SkipPython` |
 | CMake, kompilator C i C++, nagłówki libcurl | CMake 3.20+, C11 i C++17; na Debianie i Ubuntu `cmake g++ libcurl4-openssl-dev` | Collector SDK dla C i C++ `src/CollectorNative` i lab C++, tylko Linux; bez nich `--skip-native` |
+| PHP | 8.2+ z curl, pcntl i posix oraz PHP-FPM (`AFTORY_PHP` i `AFTORY_PHP_FPM` wskazują inne); na Debianie i Ubuntu `php-cli php-fpm php-curl`; Composer tylko do labu | Collector SDK dla PHP `src/CollectorPhp` i lab PHP, tylko Linux; bez nich `--skip-php` |
 | gitleaks | opcjonalnie | bez lokalnej binarki skrypt uruchamia obraz `zricethezav/gitleaks:v8.28.0` |
 
 ## Uruchomienie całego stacku (Compose)
@@ -112,6 +113,7 @@ Flagi: `-SkipIntegration` / `--skip-integration` (bez Dockera), `-SkipSecrets` /
 | Collector SDK dla Pythona | `unittest` w `src/CollectorPython`; pakiet i testy używają tylko biblioteki standardowej | błędzie testu, braku Pythona 3.11+ bez `--skip-python` |
 | Collector SDK dla Node.js | `node --test` w `src/CollectorNode`; pakiet i testy nie mają zależności | błędzie testu |
 | Collector SDK dla C i C++ | CMake i `ctest` w `src/CollectorNative`: ostrzeżenia jako błędy, testy na prawdziwych procesach; tylko Linux, `check.ps1` pomija ten krok; libcurl jest z systemu i nie jest rozprowadzana | błędzie kompilacji lub testu, braku narzędzi bez `--skip-native` |
+| Collector SDK dla PHP | `node --test` w `src/CollectorPhp/tests` na prawdziwym PHP-FPM i CLI; pakiet i testy nie mają zależności; tylko Linux, `check.ps1` pomija ten krok | błędzie testu, braku PHP lub PHP-FPM bez `--skip-php` |
 | SBOM | CycloneDX: `artifacts/sbom/dotnet.cdx.json`, `artifacts/sbom/web.cdx.json` (bez zależności testowych i dev) | błędzie generowania |
 | licencje | `artifacts/licenses.md` z SBOM; licencje copyleft i niekomercyjne wymagają decyzji właściciela | licencji wymagającej decyzji |
 | sekrety | gitleaks: cała historia git oraz `src/` i `tests/` | wykryciu sekretu |
@@ -135,6 +137,7 @@ src/
   CollectorPython/ aftory-collector: pakiet dla aplikacji producenta w Pythonie i manifest wydania, bez zależności (docs/86)
   CollectorNode/   aftory-collector: to samo dla aplikacji w Node.js, bez zależności (docs/87)
   CollectorNative/ aftory_collector: biblioteka dla programów w C i C++ na Linuksie i manifest wydania, z libcurl (docs/88)
+  CollectorPhp/    aftory/collector: pakiet Composer dla PHP-FPM i procesów CLI oraz manifest wydania, bez zależności (docs/89)
   Domain/          reguły domenowe bez zależności od frameworków (IClock, role, tenanci)
   Infrastructure/  EF Core + Npgsql, migracje, filtr tenanta, usługa tożsamości, audyt, zadania,
                    outbox, idempotencja, storage dokumentów, zegar

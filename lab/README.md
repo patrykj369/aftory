@@ -96,6 +96,15 @@ lab/lab.sh native          # buildy jako serwer z trzema procesami roboczymi prz
 
 Aplikacja (`native/app`, serwer w C++ z procesami z `fork`, własna biblioteka ładowana przez `dlopen`) w buildach: b101 z lz4 1.9.3 (CVE-2021-3520), b102 z 1.10.0, b103 z 1.9.3 i tą samą etykietą 2.0.1 co b102, b104 to b102 w jednym pliku. Poza krokami znanymi z innych języków: wymiana procesów roboczych przez `HUP`, powrót do starszej wersji i linkowanie statyczne. Przebieg 2026-12-23 na Ubuntu 24.04 z gcc 13: 20 z 20 zgodnie z EXPECTED.md. Tylko Linux. Skróty zależą od kompilatora, a `shopd` zawiera kod kolektora, więc na innej maszynie i po zmianie w `src/CollectorNative` uruchom oba kroki od nowa. Decyzje: [docs/88](../docs/88_COLLECTOR_SDK_NATIVE.md).
 
+## Collector SDK dla PHP (PSCP-109)
+
+```bash
+lab/lab.sh php-build       # trzy buildy z php/builds.json i manifesty (PHP 8.2+, Composer, Packagist)
+lab/lab.sh php             # buildy pod PHP-FPM z trzema procesami przeciw prawdziwemu Aftory (Docker dla PostgreSQL, Node.js jako serwer WWW)
+```
+
+Aplikacja (`php/app`, strona z szablonu Twig i proces kolejki) w buildach: b101 z Twig 3.13.0 (CVE-2024-45411), b102 z 3.32.1, b103 z 3.13.0 i tą samą etykietą 2.0.1 co b102. Poza krokami znanymi z innych języków: aktualizacja, którą OPcache widzi bez przeładowania, i proces kolejki zapomniany przy wdrożeniu. Wynik: [fixtures/php/collector/results.md](fixtures/php/collector/results.md). Tylko Linux. `tree:app` zawiera listę pakietów Composera z odciskiem `composer.json` kolektora; po jego zmianie uruchom oba kroki od nowa. Decyzje: [docs/89](../docs/89_COLLECTOR_SDK_PHP.md).
+
 ## Formaty SBOM: SPDX i CycloneDX XML (PSCP-060)
 
 ```bash
