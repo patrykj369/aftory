@@ -52,6 +52,7 @@ W tym repozytorium słowo „chroniony” zawsze dotyczy wskazanej podatności, 
 | [Przyjmowanie zgłoszeń podatności](docs/81_VULNERABILITY_REPORTS.md) | Skrzynka zgłoszeń, terminy, `security.txt`, wzór polityki, formularz publiczny |
 | [Publiczne komunikaty w CSAF 2.0](docs/82_PUBLIC_ADVISORIES.md) | Z zatwierdzonego komunikatu, bez danych klientów, z podpisem OpenPGP; JSON i HTML do wstawienia na stronę |
 | [Dokumentacja techniczna wydania](docs/83_TECHNICAL_FILE.md) | Lista braków według załącznika VII CRA, dokumenty z wersjami i paczka ZIP z manifestem SHA-256; bez stwierdzania zgodności |
+| [Widok dla klienta](docs/84_CUSTOMER_VIEW.md) | Wygasający link dla jednego klienta: jego instalacje, wysłane komunikaty, SBOM i VEX; bez konta, domyślnie wyłączony |
 | [Mapa funkcji](docs/80_FEATURE_MAP.md) | Co Aftory już ma, a co trzeba dodać, z numerami zadań |
 | [Community i umowy komercyjne (projekty)](docs/79_COMMERCIAL_TERMS.md) | Podstawy prawne i projekty dokumentów; nic nie obowiązuje przed publikacją |
 | [LICENSE.md](LICENSE.md) | Oficjalny tekst PolyForm Noncommercial 1.0.0 |

@@ -302,6 +302,17 @@ public class CrossTenantSweepTests(PostgresApiFactory factory) : IClassFixture<P
             await Json(await reader.GetAsync(U("/api/v1/products")));
         }
 
+        // PSCP-103: a link to B's customer, used once, so that its code had every chance to reach a log line or a row.
+        var customerLink = await Json(await admin.PostAsJsonAsync(U($"/api/v1/customers/{customer}/access-links"),
+            new { label = $"{Marker} link", includeSbom = true, includeVex = true }), HttpStatusCode.Created);
+        ids["customer-access-links:linkId"] = Id(customerLink, "link");
+        ids["secret:customer-link"] = customerLink["code"]!.GetValue<string>();
+        using (var reader = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost") }))
+        {
+            reader.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", ids["secret:customer-link"]);
+            await Json(await reader.GetAsync(U("/api/v1/public/customer-view")));
+        }
+
         ids["fleet-report-schedules:scheduleId"] = Id(await Json(await admin.PostAsJsonAsync(U("/api/v1/fleet-report-schedules"),
             new { name = $"{Marker} weekly", productId = product, cadence = "weekly", timeOfDay = "07:00", dayOfWeek = 1, timeZone = "Europe/Warsaw" }),
             HttpStatusCode.Created));
@@ -399,7 +410,7 @@ public class CrossTenantSweepTests(PostgresApiFactory factory) : IClassFixture<P
         }
 
         var secrets = ids.Where(p => p.Key.StartsWith("secret:", StringComparison.Ordinal)).ToDictionary(p => p.Key, p => p.Value);
-        Assert.Equal(8, secrets.Count);
+        Assert.Equal(9, secrets.Count);
         Assert.All(secrets.Values, s => Assert.True(s.Length >= 20, "A secret this short would match by chance."));
         var logs = factory.Logs.Entries.ToList();
         Assert.True(logs.Count > 100, $"Only {logs.Count} log entries captured.");

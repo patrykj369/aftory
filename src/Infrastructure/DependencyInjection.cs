@@ -91,6 +91,9 @@ public static class DependencyInjection
         services.AddSingleton(configuration.GetSection("Intake").Get<Intake.IntakeOptions>() ?? new Intake.IntakeOptions());
         services.AddScoped<Intake.IntakeDesk>();
         services.AddScoped<Intake.VulnerabilityReports>();
+        services.AddSingleton(configuration.GetSection("CustomerView").Get<CustomerAccess.CustomerViewOptions>() ?? new CustomerAccess.CustomerViewOptions());
+        services.AddScoped<CustomerAccess.CustomerAccessService>();
+        services.AddScoped<CustomerAccess.CustomerViews>();
         services.AddSingleton(configuration.GetSection("Webhooks").Get<Notifications.WebhookOptions>() ?? new Notifications.WebhookOptions());
         services.AddSingleton<Notifications.WebhookTransport>();
         services.AddScoped<Notifications.WebhookNotifier>();

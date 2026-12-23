@@ -14,7 +14,7 @@ Status: przegląd wykonany w PSCP-050 na kodzie z `main` po PSCP-044, do akcepta
 |---|---|
 | Dane o podatnościach, SBOM, ustalenia i ekspozycja klientów | Ujawnienie mówi atakującemu, który klient ma niezałatany komponent. |
 | Dowody runtime i historia (obserwacje, oceny, audyt, raporty) | Podmiana historii daje fałszywe „naprawione” albo zaciera, kto o czym wiedział. |
-| Poświadczenia źródeł, osobiste tokeny API, klucz Dependency-Track, token Jira, zaproszenia, sesje | Pozwalają podszyć się pod integrację albo użytkownika. |
+| Poświadczenia źródeł, osobiste tokeny API, kody linków klienta, klucz Dependency-Track, token Jira, zaproszenia, sesje | Pozwalają podszyć się pod integrację albo użytkownika. |
 | Granica organizacji (tenant) | Jedna instancja obsługuje wiele organizacji. Wyciek między nimi to najpoważniejsza klasa błędu. |
 
 ## 2. Granice zaufania
@@ -26,6 +26,7 @@ Status: przegląd wykonany w PSCP-050 na kodzie z `main` po PSCP-044, do akcepta
 4. **Aplikacja → PostgreSQL i storage dokumentów.** Filtr tenanta w aplikacji (fail closed), klucze z `tenant_id`, wyzwalacze odrzucające zmianę historii, pliki adresowane SHA-256 w katalogu organizacji (docs/18). Od PSCP-059 druga bariera w bazie: RLS na każdej tabeli z `tenant_id`, API i worker na rolach `aftory_api` / `aftory_worker`, które nie omijają polityk, klucze data protection zaszyfrowane sekretem spoza bazy (docs/17 §2a).
 2a. **Członek wgrywający podpisany raport offline → API** (PSCP-062). Sesja Administratora, Security Managera lub Operatora; o tym, w imieniu którego źródła raport mówi, decyduje klucz publiczny zarejestrowany przez Administratora, a nie wgrywający. Podpis ECDSA P-256 jest sprawdzany przed parsowaniem zdarzenia; klucz prywatny nigdy nie trafia do Aftory (docs/60).
 1b. **Osoba bez konta → formularz zgłoszeń podatności** (PSCP-099). Jedyne miejsce, w którym ktoś nieuwierzytelniony zapisuje dane. Domyślnie nie istnieje: musi go dopuścić operator (`AFTORY_PUBLIC_REPORT_FORM`) i włączyć Administrator. Organizację wskazuje losowy klucz w adresie, a nie treść żądania; poza nią formularz niczego nie czyta. Bez cookie, więc bez CSRF; z limitami, bez załączników. Zgłoszenie jest niezaufanym tekstem i samo niczego nie zmienia: ustalenie powstaje dopiero po decyzji osoby (docs/81).
+1c. **Klient organizacji z linkiem → jego widok** (PSCP-103). Drugie miejsce bez konta, tylko do odczytu. Domyślnie nie istnieje: dopuszcza je operator (`AFTORY_CUSTOMER_VIEW`), a link tworzy Administrator albo Security Manager. Kod `aft_cus_…` (256 bitów) wskazuje organizację i jednego klienta, przychodzi w nagłówku `Authorization`, w bazie jest tylko jego SHA-256. RLS oddziela organizacje, ale nie klientów jednej organizacji, dlatego każde zapytanie widoku zaczyna się od klienta z linku, a wydanie w adresie pliku musi działać u tego klienta (docs/84).
 5. **Infrastruktura klienta.** Aftory nie ma do niej wejścia. Pomiar uruchamia operator klienta (docs/39), SDK tylko wysyła (docs/41).
 
 ## 3. Zagrożenia (STRIDE) i kontrole
@@ -57,6 +58,9 @@ Status: przegląd wykonany w PSCP-050 na kodzie z `main` po PSCP-044, do akcepta
 | **S/T:** podrobiony lub zmieniony komunikat publiczny (PSCP-100) | Podpis OpenPGP klucza organizacji nad dokładnymi bajtami, tylko klucz publiczny w bazie, zmianę klucza robi Administrator z wpisem w audycie; publikacja liczy dokument ponownie i podaje jego SHA-256; opublikowane wersje niezmienne w bazie | `PublicAdvisoryTests` (oba projekty), `AppendOnlyInventoryTests` |
 | **T/E:** plik dodany do dokumentacji technicznej (PSCP-102) | Lista typów bez HTML, SVG, archiwów i makr, sprawdzenie początku pliku, limit 19 MB; pobranie zawsze jako załącznik `application/octet-stream`; nazwy w ZIP budowane przez Aftory, bez ścieżek z zewnątrz; odnośniki nigdy nie są otwierane. Aftory nie skanuje na złośliwe oprogramowanie i mówi to na ekranie i w paczce | `TechnicalFileTests` (oba projekty) |
 | **T/R:** paczka dokumentacji zmieniona po utworzeniu (PSCP-102) | Manifest z SHA-256 każdego pliku, sprawdzany w całości przed wydaniem pierwszego bajtu; wersje dokumentów i paczki niezmienne w bazie; utworzenie i pobranie w audycie. Paczka nie ma podpisu, więc suma nie dowodzi autora | `TechnicalFileTests`, `AppendOnlyInventoryTests` |
+| **I:** klient z linkiem czyta dane innego klienta albo innej organizacji (PSCP-103) | Klient i organizacja tylko z wiersza linku, żądanie nie niesie identyfikatora klienta; wydanie spoza wersji potwierdzonych u klienta = 404 | `CustomerViewTests`, `CrossTenantSweepTests` |
+| **I:** klient z linkiem dowiaduje się o podatności przed komunikatem (PSCP-103) | Podatność widać dopiero po wysłanym do niego komunikacie albo opublikowanym advisory o jego produkcie; VEX poza tym mówi tylko „nie dotyczy”; uzasadnienia, dowody i szkice nie wychodzą; podgląd dla członków podaje liczbę wstrzymanych ocen | `CustomerViewTests` |
+| **S/I:** link przekazany dalej, przechwycony albo zgadywany (PSCP-103) | Kod za znakiem `#`, więc nie trafia do serwera w adresie ani do logów dostępu; ważność od 7 do 365 dni, odwołanie od następnego żądania, koniec przy archiwizacji klienta; limit żądań na adres; każde otwarcie, plik i odmowa w audycie. Kto ma działający link, ten czyta widok: strona mówi to przy tworzeniu linku, a drugiego składnika nie ma | `CustomerViewTests`, `CustomerView.test.tsx` |
 | **E:** podniesienie uprawnień przez rolę | Filtr ról na każdej ścieżce, macierz generowana z kodu | `RouteSecurityTests` (każda rola spoza zestawu ścieżki = 403) |
 | **E:** wykonanie polecenia u klienta | Brak takiej zdolności: żadnego `Process.Start`, listenera, ładowania kodu w `src` | `ProductCapabilityTests`, `CollectorTests`, `MeasureTests`, docs/40 (T-SEC-08) |
 
@@ -67,7 +71,7 @@ Status: przegląd wykonany w PSCP-050 na kodzie z `main` po PSCP-044, do akcepta
 | T-SEC-01 | Wszystkie ścieżki: organizacja B ma rekord każdego rodzaju, administrator A wywołuje każdą ścieżkę z parametrem identyfikatorami B. Żadna nie odpowiada 2xx, żadna nie zwraca identyfikatora ani nazwy B, liczba wierszy B w każdej tabeli z `tenant_id` się nie zmienia | `tests/IntegrationTests/CrossTenantSweepTests.cs`, `TenantIsolationTests.cs`, `IdempotencyAndStorageTests.cs` |
 | T-SEC-02 | Token spoza zakresu, cofnięty, nieaktywnego źródła; podmieniona tożsamość węzła; sesja na ścieżkach źródeł; osobisty token API: zapis, inna organizacja, odwołany, wygasły, na każdej ścieżce | `SourceTests.cs`, `IngestTests.cs`, `RouteSecurityTests.cs`, `ApiTokenTests.cs` |
 | T-SEC-03 | Inwentarz wyzwalaczy z bazy = §8; TRUNCATE odrzucony na każdej chronionej tabeli; UPDATE/DELETE odrzucone dla audytu i dowodów | `AppendOnlyInventoryTests.cs`, `AuditTests.cs`, testy modułów |
-| T-SEC-04 | Przejście przez cały produkt z zapisem logów na poziomie Trace: klucz DT, token Jira, token źródła, token zaproszenia, token CSRF, osobisty token API, klucz podpisu, ścieżka adresu webhooka i klucz usługi AI organizacji (`AiPrivacyTests`) nie występują w żadnym wpisie (z wyjątkami i scope’ami) ani w żadnym wierszu żadnej tabeli. Kontrola pozytywna: znacznik zapisany jawnie jest znajdowany | `CrossTenantSweepTests.cs`, `LogCapture.cs` |
+| T-SEC-04 | Przejście przez cały produkt z zapisem logów na poziomie Trace: klucz DT, token Jira, token źródła, token zaproszenia, token CSRF, osobisty token API, kod linku klienta, klucz podpisu, ścieżka adresu webhooka i klucz usługi AI organizacji (`AiPrivacyTests`) nie występują w żadnym wpisie (z wyjątkami i scope’ami) ani w żadnym wierszu żadnej tabeli. Kontrola pozytywna: znacznik zapisany jawnie jest znajdowany | `CrossTenantSweepTests.cs`, `LogCapture.cs` |
 | T-SEC-05 | Każda ścieżka zapisu: zepsuty JSON, zagnieżdżenie 5000, złe typy, formularz zamiast JSON, bajty NUL. Żadna odpowiedź 5xx. HTML w nazwach wraca jako tekst JSON z `nosniff`. CSV z formułami i HTML raportów: testy modułów | `MaliciousInputTests.cs`, `CampaignTests.cs`, `FleetTests.cs`, `InstallationImportTests.cs` |
 | T-SEC-06 | Adres spoza listy i przekierowanie w konektorze; host, port, schemat i dane logowania spoza zasad w webhooku | `DependencyTrackTests.cs`, `JiraTests.cs`, `WebhookTests.cs`, `tests/UnitTests/WebhookRulesTests.cs` |
 | T-SEC-07 | Atrybuty cookie, brak lub cudzy token CSRF, nieaktywne członkostwo, anonim na każdej ścieżce = 401 | `SessionSecurityTests.cs`, `RouteSecurityTests.cs` |
@@ -170,6 +174,7 @@ Generowana z `EndpointDataSource` działającej aplikacji. „all roles” = ka�
 | GET | `/api/v1/cra-cases/{caseId:guid}` | all roles | odczyt |
 | GET | `/api/v1/cra-cases/{caseId:guid}/report-material/{stage}` | all roles | odczyt |
 | POST | `/api/v1/cra-cases/{caseId:guid}/steps` | administrator, security-manager | — |
+| POST | `/api/v1/customer-access-links/{linkId:guid}/revoke` | administrator, security-manager | — |
 | DELETE | `/api/v1/customer-contacts/{contactId:guid}` | administrator, security-manager, operator | — |
 | PUT | `/api/v1/customer-contacts/{contactId:guid}` | administrator, security-manager, operator | — |
 | POST | `/api/v1/customer-contacts/{contactId:guid}/status` | administrator, security-manager, operator | — |
@@ -191,7 +196,10 @@ Generowana z `EndpointDataSource` działającej aplikacji. „all roles” = ka�
 | POST | `/api/v1/customers` | administrator, security-manager, operator | — |
 | GET | `/api/v1/customers/{customerId:guid}` | all roles | odczyt |
 | PATCH | `/api/v1/customers/{customerId:guid}` | administrator, security-manager, operator | — |
+| GET | `/api/v1/customers/{customerId:guid}/access-links` | all roles | odczyt |
+| POST | `/api/v1/customers/{customerId:guid}/access-links` | administrator, security-manager | — |
 | POST | `/api/v1/customers/{customerId:guid}/archive` | administrator, security-manager, operator | — |
+| GET | `/api/v1/customers/{customerId:guid}/customer-view` | all roles | odczyt |
 | GET | `/api/v1/customers/{customerId:guid}/evidence-packs` | all roles | odczyt |
 | POST | `/api/v1/customers/{customerId:guid}/evidence-packs` | administrator, security-manager, operator | — |
 | GET | `/api/v1/customers/{customerId:guid}/history` | all roles | odczyt |
@@ -312,6 +320,9 @@ Generowana z `EndpointDataSource` działającej aplikacji. „all roles” = ka�
 | GET | `/api/v1/public-advisories/{publicAdvisoryId:guid}/versions/{number:int}/{kind}` | all roles | odczyt |
 | GET | `/api/v1/public-advisory-settings` | all roles | odczyt |
 | PUT | `/api/v1/public-advisory-settings` | administrator | — |
+| GET | `/api/v1/public/customer-view` | anonimowo | — |
+| GET | `/api/v1/public/customer-view/releases/{releaseId:guid}/sbom` | anonimowo | — |
+| GET | `/api/v1/public/customer-view/releases/{releaseId:guid}/vex` | anonimowo | — |
 | GET | `/api/v1/public/vulnerability-form/{formKey}` | anonimowo | — |
 | POST | `/api/v1/public/vulnerability-form/{formKey}` | anonimowo | — |
 | GET | `/api/v1/releases/{releaseId:guid}` | all roles | odczyt |

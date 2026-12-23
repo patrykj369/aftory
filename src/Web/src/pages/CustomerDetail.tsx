@@ -6,6 +6,7 @@ import * as baseApi from '../api/installedBase';
 import { environments, type Customer, type Environment, type HistoryEvent, type Installation } from '../api/installedBase';
 import * as productsApi from '../api/products';
 import type { Product } from '../api/products';
+import { CustomerAccessPanel } from '../components/CustomerAccessPanel';
 import { EvidencePackPanel } from '../components/EvidencePackPanel';
 import { HistoryList, ReasonForm } from '../components/InstalledBase';
 import { SecurityContactsPanel } from '../components/SecurityContactsPanel';
@@ -15,10 +16,7 @@ import { Link, navigate } from '../router';
 import { InstallationTable } from './Installations';
 import { canEditRegistry } from './Products';
 
-type Api = Pick<
-  typeof baseApi,
-  'getCustomer' | 'listInstallations' | 'customerHistory' | 'updateCustomer' | 'setCustomerArchived' | 'createInstallation'
-> &
+type Api = Pick<typeof baseApi, 'getCustomer' | 'listInstallations' | 'customerHistory' | 'updateCustomer' | 'setCustomerArchived' | 'createInstallation'> &
   Pick<typeof productsApi, 'listProducts'>;
 
 const defaultClient: Api = { ...baseApi, listProducts: productsApi.listProducts };
@@ -123,6 +121,8 @@ export function CustomerDetail({ tenant, customerId, client = defaultClient }: {
       </section>
 
       <SecurityContactsPanel tenant={tenant} customerId={c.id} archived={archived} />
+
+      <CustomerAccessPanel tenant={tenant} customerId={c.id} archived={archived} />
 
       <EvidencePackPanel tenant={tenant} customerId={c.id} />
 

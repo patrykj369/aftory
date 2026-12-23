@@ -170,6 +170,7 @@ public class PostgresApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         }
         // The only Jira the tests may reach (FakeJira).
         builder.UseSetting("Jira:AllowedBaseUrls:0", FakeJira.BaseUrl);
+        builder.UseSetting("CustomerView:Enabled", "true");
         // Webhooks go only to the recording receiver (FakeWebhookReceiver); three attempts keep the failure path short.
         builder.UseSetting("Webhooks:AllowedHosts", $"{FakeWebhookReceiver.Host}, *.slack.receiver.test");
         builder.UseSetting("Webhooks:PublicUrl", "https://aftory.example.test/");

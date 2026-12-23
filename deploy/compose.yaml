@@ -82,6 +82,9 @@ services:
       Intake__PublicForm: ${AFTORY_PUBLIC_REPORT_FORM:-false}
       Intake__FormReportsPerAddressPerHour: ${AFTORY_PUBLIC_REPORTS_PER_HOUR:-5}
       Intake__FormViewsPerAddressPerMinute: ${AFTORY_PUBLIC_REPORT_VIEWS_PER_MINUTE:-60}
+      # Customer view (PSCP-103, docs/84): whether members may make links that customers open without an account.
+      CustomerView__Enabled: ${AFTORY_CUSTOMER_VIEW:-false}
+      CustomerView__RequestsPerAddressPerMinute: ${AFTORY_CUSTOMER_VIEW_PER_MINUTE:-60}
       # Advisory monitoring (PSCP-090, docs/68): OSV ecosystems to fetch (empty: none), hosts allowed, and a local mirror.
       Advisories__OsvEcosystems: ${AFTORY_ADVISORY_ECOSYSTEMS:-}
       Advisories__AllowedHosts: ${AFTORY_ADVISORY_HOSTS:-osv-vulnerabilities.storage.googleapis.com,nvd.nist.gov,api.msrc.microsoft.com,www.cisa.gov}

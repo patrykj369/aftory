@@ -9,9 +9,9 @@ Stan na 2026-12-23. „Jest” znaczy: na main, z testami w repozytorium (DONE_T
 
 | Obszar | Jest | Do dodania | Zadanie |
 |---|---|---|---|
-| Produkty i wydania | Rejestr, manifesty, rozpoznawanie wydań, koniec wsparcia, kanały i terminy; lista gotowości, dokumenty z wersjami i paczka ZIP (PSCP-102, w PR) | — | — |
+| Produkty i wydania | Rejestr, manifesty, rozpoznawanie wydań, koniec wsparcia, kanały i terminy; lista gotowości, dokumenty z wersjami i paczka ZIP (PSCP-102) | — | — |
 | SBOM i VEX | CycloneDX JSON i XML, SPDX, OpenVEX, import i eksport | — | — |
-| Klienci i instalacje | Rejestr, import CSV, synchronizacja z CRM, flota, raporty cykliczne | Widok dla klienta | PSCP-103 |
+| Klienci i instalacje | Rejestr, import CSV, synchronizacja z CRM, flota, raporty cykliczne; widok dla klienta przez wygasający link (PSCP-103, w PR) | — | — |
 | Dowód, co działa | SDK .NET i Java, pomiar przez operatora, podpisane raporty offline, planer luk | SDK dla Pythona, Node.js, C/C++, PHP, Go i Rust; pomiar potwierdzony na Windows/IIS | PSCP-105–110; pilotaż, PSCP-055 |
 | Wykrywanie podatności | Monitoring OSV, NVD, MSRC, KEV; Dependency-Track; Trivy, Grype, OSV-Scanner, SARIF; EPSS z pliku; zgłoszenia od badaczy i klientów z terminami, `security.txt` i opcjonalnym formularzem (PSCP-099) | — | — |
 | Alerty | Reguły, kanały, eskalacja, webhooki, Slack, Teams | — | — |
@@ -33,7 +33,7 @@ Stan na 2026-12-23. „Jest” znaczy: na main, z testami w repozytorium (DONE_T
 
 ## 3. Kolejność
 
-Właściciel polecił 2026-12-23 działać dalej według listy z [docs/78](78_COMPETITORS.md) §4: PSCP-101, 099 i 100 (zrobione), 102 (w PR), 103. Potem kolejne języki SDK (PSCP-105–110). PSCP-104 musi być gotowe przed pierwszym publicznym wydaniem.
+Właściciel polecił 2026-12-23 działać dalej według listy z [docs/78](78_COMPETITORS.md) §4: PSCP-101, 099, 100 i 102 (zrobione), 103 (w PR). Potem kolejne języki SDK (PSCP-105–110). PSCP-104 musi być gotowe przed pierwszym publicznym wydaniem.
 
 ## 4. Świadomie poza zakresem
 

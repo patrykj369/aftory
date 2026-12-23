@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Aftory API
-  version: 1.0.0-draft.56
+  version: 1.0.0-draft.57
   summary: Versioned HTTP contract of the Aftory platform (PSCP-004).
   description: |
     Contract-first description of the MVP API (docs/06 §3). `x-aftory-status` says whether an
@@ -64,6 +64,11 @@ tags:
       Reports of vulnerabilities from outside (PSCP-099, docs/81): the inbox with answer times, the decision that hands a
       report to the findings import, security.txt, a policy template and an optional public form that is off by default.
       Aftory writes to no reporter and publishes nothing itself.
+  - name: Customer view
+    description: >-
+      What one customer may read about itself (PSCP-103, docs/84): its installations, the notices it was sent, published
+      advisories, and SBOM and VEX files when the link allows them. The customer has no account; it reads with a link that
+      one member made, that names one customer, always expires and can be withdrawn. Off by default on an installation.
   - name: Notifications
     description: >-
       Optional outgoing webhooks (PSCP-086, docs/55), administrator only. Sent from this server to hosts the installation's
@@ -1108,6 +1113,102 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Customer' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /customers/{customerId}/access-links:
+    parameters:
+      - $ref: '#/components/parameters/CustomerId'
+    get:
+      tags: [Customer view]
+      operationId: listCustomerAccessLinks
+      summary: The customer's links, newest first, at most 100. Any role. Never contains a code.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-103
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Links and what a new one may be
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CustomerAccessLinkList' }
+        '404': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Customer view]
+      operationId: createCustomerAccessLink
+      description: >-
+        Makes a link for this customer. Administrator or Security Manager. The answer is the only place the code ever appears;
+        Aftory stores its SHA-256 and sends it to nobody. 409 when the installation has customer views off, the customer is
+        archived or already has 10 working links. Audited as customer_access.created.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-103
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CustomerAccessLinkInput' }
+      responses:
+        '201':
+          description: The link with its code
+          headers:
+            Location: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IssuedCustomerAccessLink' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /customer-access-links/{linkId}/revoke:
+    parameters:
+      - name: linkId
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/Id' }
+    post:
+      tags: [Customer view]
+      operationId: revokeCustomerAccessLink
+      description: >-
+        Withdraws a link from the next request on, for good. Administrator or Security Manager. Withdrawing it twice changes
+        nothing. Audited as customer_access.revoked.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-103
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: The withdrawn link
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CustomerAccessLink' }
+        '404': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /customers/{customerId}/customer-view:
+    parameters:
+      - $ref: '#/components/parameters/CustomerId'
+    get:
+      tags: [Customer view]
+      operationId: previewCustomerView
+      description: >-
+        The view as a link with SBOM and VEX would show it now, for members to check first. Any role. Works while customer
+        views are off. `assessmentsHeldBack` counts approved assessments the customer does not see, because it was not told
+        about those vulnerabilities.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-103
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Preview
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CustomerViewPreview' }
+        '404': { $ref: '#/components/responses/Problem' }
         default: { $ref: '#/components/responses/Problem' }
 
   /customers/{customerId}/archive:
@@ -4915,6 +5016,93 @@ paths:
         '429': { $ref: '#/components/responses/Problem' }
         default: { $ref: '#/components/responses/Problem' }
 
+  /public/customer-view:
+    get:
+      tags: [Customer view]
+      operationId: getCustomerView
+      description: >-
+        What the link's customer may read about itself, as of now. No account and no cookie; the code comes in the
+        Authorization header and names both the organisation and the customer, so the request carries no identifier. A
+        vulnerability appears only after the customer was told: a notice that was sent to it or a published advisory about a
+        product it has. 404 for an unknown code and for an installation without customer views alike, 410 for a link that
+        expired or was withdrawn. Limited per client address (429 with Retry-After). Audited as customer_view.opened.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-103
+      security:
+        - customerLink: []
+      responses:
+        '200':
+          description: The view
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CustomerView' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '410': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /public/customer-view/releases/{releaseId}/sbom:
+    parameters:
+      - name: releaseId
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/Id' }
+    get:
+      tags: [Customer view]
+      operationId: downloadCustomerViewSbom
+      description: >-
+        The newest SBOM of a version that one of the customer's machines verifiably runs, as it was imported. 404 for any
+        other version, a version without an SBOM and a link without SBOM alike. Audited as customer_view.downloaded.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-103
+      security:
+        - customerLink: []
+      responses:
+        '200':
+          description: The SBOM in the format it was imported in
+          content:
+            application/vnd.cyclonedx+json: { schema: { type: string, format: binary } }
+            application/vnd.cyclonedx+xml: { schema: { type: string, format: binary } }
+            application/spdx+json: { schema: { type: string, format: binary } }
+            text/spdx: { schema: { type: string, format: binary } }
+        '404': { $ref: '#/components/responses/Problem' }
+        '410': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /public/customer-view/releases/{releaseId}/vex:
+    parameters:
+      - name: releaseId
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/Id' }
+    get:
+      tags: [Customer view]
+      operationId: downloadCustomerViewVex
+      description: >-
+        A VEX document for a version that one of the customer's machines verifiably runs. It has only approved assessments
+        that say "not affected" or concern a vulnerability the customer was told about, with fixed neutral reasons and
+        without internal justifications or evidence references. 404 as for the SBOM. Audited as customer_view.downloaded.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-103
+      security:
+        - customerLink: []
+      parameters:
+        - name: format
+          in: query
+          schema: { enum: [openvex, cyclonedx], default: openvex }
+      responses:
+        '200':
+          description: The VEX document
+          content:
+            application/json: { schema: { type: object } }
+            application/vnd.cyclonedx+json: { schema: { type: object } }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '410': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
   /cra-candidates:
     get:
       tags: [CRA]
@@ -7989,6 +8177,12 @@ components:
       type: http
       scheme: bearer
       description: Per-source credential scoped to one tenant and its allowed nodes and kinds (FR-040, PSCP-020). Not usable for the UI.
+    customerLink:
+      type: http
+      scheme: bearer
+      description: >-
+        Code of a customer's link, `aft_cus_…` (PSCP-103, docs/84). Reads the view of one customer and nothing else, until it
+        expires (at most 365 days) or is withdrawn. Accepted only under /public/customer-view.
 
   parameters:
     NoticeId:
@@ -12089,3 +12283,139 @@ components:
           oneOf:
             - $ref: '#/components/schemas/DependencyTrackSync'
             - type: 'null'
+
+    CustomerAccessLinkInput:
+      type: object
+      additionalProperties: false
+      required: [label]
+      properties:
+        label: { type: string, minLength: 1, maxLength: 100, description: Who the link is for. The customer never sees it. }
+        lifetimeDays: { enum: [7, 30, 90, 180, 365], default: 90 }
+        includeSbom: { type: boolean, default: false }
+        includeVex: { type: boolean, default: false }
+
+    CustomerAccessLink:
+      type: object
+      required: [id, label, prefix, includeSbom, includeVex, createdAt, createdByName, expiresAt, lastUsedAt, revokedAt, revokedReason, active]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        label: { type: string }
+        prefix: { type: string, description: The first characters of the code, to tell links apart. }
+        includeSbom: { type: boolean }
+        includeVex: { type: boolean }
+        createdAt: { type: string, format: date-time }
+        createdByName: { type: [string, 'null'] }
+        expiresAt: { type: string, format: date-time }
+        lastUsedAt: { type: [string, 'null'], format: date-time, description: To the minute; the audit has every use. }
+        revokedAt: { type: [string, 'null'], format: date-time }
+        revokedReason: { enum: [person, customer_archived, null] }
+        active: { type: boolean }
+
+    CustomerAccessLinkList:
+      type: object
+      required: [enabled, items, lifetimeDays, defaultLifetimeDays, maxActive]
+      properties:
+        enabled: { type: boolean, description: Whether the operator opened customer views on this installation. }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/CustomerAccessLink' }
+        lifetimeDays: { type: array, items: { type: integer } }
+        defaultLifetimeDays: { type: integer }
+        maxActive: { type: integer }
+
+    IssuedCustomerAccessLink:
+      type: object
+      required: [link, code]
+      properties:
+        link: { $ref: '#/components/schemas/CustomerAccessLink' }
+        code: { type: string, description: Shown once. }
+
+    CustomerImpactRow:
+      type: object
+      required: [installationExternalId, impact, validUntil]
+      properties:
+        installationExternalId: { type: string }
+        impact:
+          enum: [affected, fixed, not_affected, not_confirmed]
+          description: Anything short of current evidence for the whole installation is not_confirmed, which may be affected.
+        validUntil: { type: [string, 'null'], format: date-time }
+
+    CustomerView:
+      type: object
+      required: [organisation, customer, asOf, linkExpiresAt, installationsTotal, installations, releases, notices, advisories]
+      properties:
+        organisation: { type: string }
+        customer: { type: string }
+        asOf: { type: string, format: date-time }
+        linkExpiresAt: { type: [string, 'null'], format: date-time, description: Null in the preview. }
+        installationsTotal: { type: integer, description: May exceed the number of items; at most 500 are listed. }
+        installations:
+          type: array
+          maxItems: 500
+          items:
+            type: object
+            required: [externalId, product, environment, versions, nodes, nodesNotConfirmed, support, supportUntil]
+            properties:
+              externalId: { type: string }
+              product: { type: string }
+              environment: { type: string }
+              versions: { type: array, items: { type: string }, description: Only versions that verified and current evidence names. }
+              nodes: { type: integer }
+              nodesNotConfirmed: { type: integer }
+              support: { enum: [supported, eol, unknown] }
+              supportUntil: { type: [string, 'null'], format: date-time }
+        releases:
+          type: array
+          items:
+            type: object
+            required: [id, product, version, sbomFormat, vexStatements]
+            properties:
+              id: { $ref: '#/components/schemas/Id' }
+              product: { type: string }
+              version: { type: string }
+              sbomFormat: { type: [string, 'null'], description: Null without an SBOM or when the link leaves SBOMs out. }
+              vexStatements: { type: [integer, 'null'], description: Null when the link leaves VEX out. }
+        notices:
+          type: array
+          maxItems: 50
+          items:
+            type: object
+            required: [vulnerability, product, sentAt, followUp, en, pl, installations]
+            properties:
+              vulnerability: { type: string }
+              product: { type: string }
+              sentAt: { type: string, format: date-time }
+              followUp: { type: boolean }
+              en: { $ref: '#/components/schemas/CustomerNoticeText' }
+              pl: { $ref: '#/components/schemas/CustomerNoticeText' }
+              installations: { type: array, items: { $ref: '#/components/schemas/CustomerImpactRow' } }
+        advisories:
+          type: array
+          maxItems: 50
+          items:
+            type: object
+            required: [trackingId, vulnerability, product, title, language, version, releasedAt, url, installations]
+            properties:
+              trackingId: { type: string }
+              vulnerability: { type: string }
+              product: { type: string }
+              title: { type: string }
+              language: { type: string }
+              version: { type: integer }
+              releasedAt: { type: string, format: date-time }
+              url: { type: string }
+              installations: { type: array, items: { $ref: '#/components/schemas/CustomerImpactRow' } }
+
+    CustomerNoticeText:
+      type: object
+      required: [subject, body]
+      properties:
+        subject: { type: string }
+        body: { type: string }
+
+    CustomerViewPreview:
+      type: object
+      required: [view, assessmentsHeldBack]
+      properties:
+        view: { $ref: '#/components/schemas/CustomerView' }
+        assessmentsHeldBack: { type: integer }
