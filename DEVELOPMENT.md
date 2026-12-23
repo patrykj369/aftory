@@ -7,7 +7,7 @@ Platforma działa w całości lokalnie (ADR-013, ADR-023). Nie ma CI/CD repozyto
 | Narzędzie | Wersja | Uwagi |
 |---|---|---|
 | .NET SDK | 10.0 (`global.json`, roll-forward w obrębie 10.0) | `dotnet --version` |
-| Node.js | 22 LTS lub nowszy, npm 10+ | frontend `src/Web` |
+| Node.js | 22 LTS lub nowszy, npm 10+ | frontend `src/Web`, Collector SDK dla Node.js `src/CollectorNode` i lab Node.js |
 | Docker Desktop / Docker Engine | z Docker Compose v2 | stack lokalny i testy integracyjne (Testcontainers) |
 | JDK i Maven | JDK 11+ (lab i testy: 21), Maven 3.9+ | Collector SDK dla JVM `src/CollectorJava` i lab Java; bez nich `--skip-java` / `-SkipJava` |
 | Python | 3.11+ (`AFTORY_PYTHON` wskazuje inny niż `python3`) | Collector SDK dla Pythona `src/CollectorPython` i lab Python; bez niego `--skip-python` / `-SkipPython` |
@@ -109,6 +109,7 @@ Flagi: `-SkipIntegration` / `--skip-integration` (bez Dockera), `-SkipSecrets` /
 | npm audit | podatności zależności npm | poziomie `low` i wyżej |
 | Collector SDK dla JVM | `mvn verify` w `src/CollectorJava`: kompilacja dla Javy 11 z ostrzeżeniami jako błędami, JUnit, SBOM `artifacts/sbom/java.cdx.json`; bez zależności runtime | błędzie kompilacji lub testu, braku JDK/Maven bez `--skip-java` |
 | Collector SDK dla Pythona | `unittest` w `src/CollectorPython`; pakiet i testy używają tylko biblioteki standardowej | błędzie testu, braku Pythona 3.11+ bez `--skip-python` |
+| Collector SDK dla Node.js | `node --test` w `src/CollectorNode`; pakiet i testy nie mają zależności | błędzie testu |
 | SBOM | CycloneDX: `artifacts/sbom/dotnet.cdx.json`, `artifacts/sbom/web.cdx.json` (bez zależności testowych i dev) | błędzie generowania |
 | licencje | `artifacts/licenses.md` z SBOM; licencje copyleft i niekomercyjne wymagają decyzji właściciela | licencji wymagającej decyzji |
 | sekrety | gitleaks: cała historia git oraz `src/` i `tests/` | wykryciu sekretu |
@@ -130,6 +131,7 @@ src/
   Collector/       Aftory.Collector: opcjonalny pakiet NuGet dla aplikacji producenta, start + heartbeat (docs/41)
   CollectorJava/   aftory-collector.jar: agent Java dla aplikacji JVM producenta, Maven, bez zależności (docs/58)
   CollectorPython/ aftory-collector: pakiet dla aplikacji producenta w Pythonie i manifest wydania, bez zależności (docs/86)
+  CollectorNode/   aftory-collector: to samo dla aplikacji w Node.js, bez zależności (docs/87)
   Domain/          reguły domenowe bez zależności od frameworków (IClock, role, tenanci)
   Infrastructure/  EF Core + Npgsql, migracje, filtr tenanta, usługa tożsamości, audyt, zadania,
                    outbox, idempotencja, storage dokumentów, zegar

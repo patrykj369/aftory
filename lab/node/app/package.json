@@ -1,0 +1,7 @@
+{
+  "name": "lab-node-app",
+  "version": "2.0.0",
+  "private": true,
+  "license": "SEE LICENSE IN LICENSE.md",
+  "main": "main.cjs"
+}

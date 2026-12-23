@@ -125,8 +125,15 @@ try {
         }
     }
 
+    # --- Collector SDK for Node.js (PSCP-107) ---------------------------------
+    Invoke-Step 'Collector SDK for Node.js (tests)' {
+        Push-Location (Join-Path $Root 'src/CollectorNode')
+        try { npm test --silent | Out-Host }
+        finally { Pop-Location }
+    }
+
     # --- Collector SDK conformance (PSCP-105, docs/85 section 4) ---------------
-    $sdks = @('dotnet')
+    $sdks = @('dotnet', 'node')
     if ($SkipJava) { Skip-Step 'Collector SDK conformance (JVM)' '-SkipJava' } else { $sdks += 'jvm' }
     if ($SkipPython) { Skip-Step 'Collector SDK conformance (Python)' '-SkipPython' } else { $sdks += 'python' }
     Invoke-Step "Collector SDK conformance ($($sdks -join ', '))" { node contracts/collector/run.mjs @sdks | Out-Host }
@@ -180,7 +187,7 @@ try {
         return $true
     }
     Invoke-Step 'SPDX headers' {
-        $files = git ls-files --cached --others --exclude-standard -- 'src/**/*.cs' 'src/**/*.ts' 'src/**/*.tsx' 'tests/**/*.cs' 'scripts/*' 'contracts/test/*' 'contracts/collector/*' 'contracts/openapi/*' 'lab/**/*.cs' 'src/**/*.java' 'src/**/pom.xml' 'lab/**/*.java' 'lab/**/pom.xml' 'src/**/*.py' 'src/**/pyproject.toml' 'lab/**/*.py' 'deploy/portal/*' 'src/Web/*.html' 'src/Web/*.ts' 'infra/docker/*.Dockerfile' |
+        $files = git ls-files --cached --others --exclude-standard -- 'src/**/*.cs' 'src/**/*.ts' 'src/**/*.tsx' 'tests/**/*.cs' 'scripts/*' 'contracts/test/*' 'contracts/collector/*' 'contracts/openapi/*' 'lab/**/*.cs' 'src/**/*.java' 'src/**/pom.xml' 'lab/**/*.java' 'lab/**/pom.xml' 'src/**/*.py' 'src/**/pyproject.toml' 'lab/**/*.py' 'src/**/*.js' 'src/**/*.mjs' 'lab/**/*.mjs' 'lab/**/*.cjs' 'deploy/portal/*' 'src/Web/*.html' 'src/Web/*.ts' 'infra/docker/*.Dockerfile' |
             Where-Object { $_ -notmatch '/Migrations/.*Designer\.cs$' }
         $missing = @($files | Where-Object { -not (Select-String -Path $_ -Pattern 'SPDX-License-Identifier' -Quiet) })
         if ($missing.Count -gt 0) { Write-Host 'Missing SPDX header:'; $missing | ForEach-Object { Write-Host "  $_" }; return $false }

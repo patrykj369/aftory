@@ -70,14 +70,13 @@ Uzasadnienie i kolejność: [docs/78](docs/78_COMPETITORS.md) §4, [docs/77](doc
 
 ## Kolejne języki dla SDK (decyzja właściciela 2026-12-23)
 
-Dziś dowód „co naprawdę działa” zbiera SDK dla .NET (docs/41) i JVM (docs/58). Produkty w innych językach można zarejestrować, ale trzeba samemu zbudować pomiar przez API. Uzasadnienie wyboru: [docs/15](docs/15_POST_RELEASE_INTELLIGENCE.md) §2.2. Realizacja po zadaniach CRA powyżej, chyba że właściciel zmieni kolejność.
+Dziś dowód „co naprawdę działa” zbiera SDK dla .NET (docs/41), JVM (docs/58) i Pythona (PSCP-106 w DONE, docs/86). Produkty w innych językach można zarejestrować, ale trzeba samemu zbudować pomiar przez API. Uzasadnienie wyboru: [docs/15](docs/15_POST_RELEASE_INTELLIGENCE.md) §2.2. Realizacja po zadaniach CRA powyżej, chyba że właściciel zmieni kolejność.
 
-Wspólne AC (ADR-026), dla każdego zadania 106–110: najpierw spike w labie, co w danym runtime jest dowodem załadowanego kodu, a nie pliku na dysku; trzy buildy, w tym dwa z tą samą etykietą; start, heartbeat, podmiana bez restartu, restart, rollback, opt-out; manifest przez `aftory-emit`; metoda poza domyślną polityką dowodów; bez zmian w regułach zaufania; pomiar narzutu; SBOM, licencje i skan nowego pakietu w bramce. Bez publikacji w rejestrach pakietów przed PSCP-058. „Wspierane” dopiero po testach w danym środowisku.
+Wspólne AC (ADR-026), dla każdego zadania 106–110: najpierw spike w labie, co w danym runtime jest dowodem załadowanego kodu, a nie pliku na dysku; trzy buildy, w tym dwa z tą samą etykietą; start, heartbeat, podmiana bez restartu, restart, rollback, opt-out; manifest liczy SDK danego języka, a wysyła `aftory-emit` (docs/85 §3.4); metoda poza domyślną polityką dowodów; bez zmian w regułach zaufania; pomiar narzutu; SBOM, licencje i skan nowego pakietu w bramce. Bez publikacji w rejestrach pakietów przed PSCP-058. „Wspierane” dopiero po testach w danym środowisku.
 
 | ID | P | Zadanie | Zależności | AC / wymagania |
 |---|---|---|---|---|
-| PSCP-106 | P1 | Collector SDK dla Pythona | 105 | Aplikacja webowa i worker; kilka procesów na węźle (np. Gunicorn); kod aplikacji i zależności z `site-packages`; sprawdzone, jak odróżnić plik zmieniony po imporcie. **Gotowe w PR** ([docs/86](docs/86_COLLECTOR_SDK_PYTHON.md)); do DONE po scaleniu |
-| PSCP-107 | P1 | Collector SDK dla Node.js (JavaScript i TypeScript) | 105 | CommonJS i ESM, aplikacja zwykła i w bundlu, tryb cluster; TypeScript mierzony jako wynikowy JavaScript |
+| PSCP-107 | P1 | Collector SDK dla Node.js (JavaScript i TypeScript) | 105 | CommonJS i ESM, aplikacja zwykła i w bundlu, tryb cluster; TypeScript mierzony jako wynikowy JavaScript. **Gotowe w PR** ([docs/87](docs/87_COLLECTOR_SDK_NODE.md)); do DONE po scaleniu |
 | PSCP-108 | P1 | Collector SDK dla C i C++ | 105 | Mała biblioteka z C ABI bez dużych zależności; tożsamość pliku wykonywalnego i załadowanych bibliotek współdzielonych; Linux i Windows opisane osobno; ograniczenie dla bibliotek linkowanych statycznie opisane wprost |
 | PSCP-109 | P1 | Collector SDK dla PHP | 105 | PHP-FPM i CLI; żądania żyją krótko, więc spike rozstrzyga, kto wysyła heartbeat i co z OPcache jest dowodem; pakiet Composer |
 | PSCP-110 | P2 | Collector SDK dla Go i Rust | 105, 108 | Jeden statyczny plik wykonywalny: metoda z PSCP-108 z cienkimi pakietami dla obu języków; skrót uruchomionego pliku, a nie tego, który leży teraz pod ścieżką |

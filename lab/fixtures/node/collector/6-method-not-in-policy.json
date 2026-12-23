@@ -1,0 +1,31 @@
+{
+  "kind": "runtime",
+  "method": "collector-sdk-node-v1",
+  "eventId": "node-n1-1798048295583-1798048296883-8336",
+  "runtime": "Node.js 22.23.5",
+  "artifacts": [
+    {
+      "name": "tree:app",
+      "digest": "8e5eb04a96a85566c8eb0bf6fcdf262c855d389f8c1db1f4a0d0f065b5240c08",
+      "algorithm": "sha256",
+      "diskChangedSinceStartup": false
+    },
+    {
+      "name": "tree:lodash@4.18.1",
+      "digest": "d7c547da4b59a301d8e586057ade379a6bf6b504d905a7af465ed9f94cc24b73",
+      "algorithm": "sha256",
+      "diskChangedSinceStartup": false
+    },
+    {
+      "name": "tree:nanoid@5.1.16",
+      "digest": "1ab176129b8624eb76d8de1b1471e5cc164082bd63f897837922ddb655f9962a",
+      "algorithm": "sha256",
+      "diskChangedSinceStartup": false
+    }
+  ],
+  "observedAt": "2026-12-23T17:51:36.883Z",
+  "schemaVersion": 1,
+  "nodeExternalId": "n1",
+  "processStartedAt": "2026-12-23T17:51:35.583Z",
+  "installationExternalId": "lab-node-prod"
+}

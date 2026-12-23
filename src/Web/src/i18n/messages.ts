@@ -1034,8 +1034,9 @@ const en = {
   'collector.code': 'Integration in .NET',
   'collector.codeJvm': 'Integration in the JVM (Java agent)',
   'collector.codePython': 'Integration in Python (first lines of the web or worker module)',
+  'collector.codeNode': 'Integration in Node.js (first lines of the module every process loads)',
   'collector.newMethods':
-    'For the JVM and Python, the evidence policy has to allow the method collector-sdk-jvm-v1 or collector-sdk-python-v1; until then their observations wait in quarantine.',
+    'For the JVM, Python and Node.js, the evidence policy has to allow the method collector-sdk-jvm-v1, collector-sdk-python-v1 or collector-sdk-node-v1; until then their observations wait in quarantine.',
   'collector.token': 'The credential of this source goes into the environment variable, never into a configuration file:',
   'collector.optOut': 'The operator can switch it off on any machine, whatever the configuration says:',
   'collector.never':
@@ -4522,8 +4523,9 @@ const pl: Record<MessageKey, string> = {
   'collector.code': 'Integracja w .NET',
   'collector.codeJvm': 'Integracja w JVM (agent Java)',
   'collector.codePython': 'Integracja w Pythonie (pierwsze linie modułu aplikacji webowej lub workera)',
+  'collector.codeNode': 'Integracja w Node.js (pierwsze linie modułu, który ładuje każdy proces)',
   'collector.newMethods':
-    'Dla JVM i Pythona polityka dowodów musi dopuszczać metodę collector-sdk-jvm-v1 albo collector-sdk-python-v1; do tego czasu obserwacje czekają w kwarantannie.',
+    'Dla JVM, Pythona i Node.js polityka dowodów musi dopuszczać metodę collector-sdk-jvm-v1, collector-sdk-python-v1 albo collector-sdk-node-v1; do tego czasu obserwacje czekają w kwarantannie.',
   'collector.token': 'Poświadczenie tego źródła trafia do zmiennej środowiskowej, nigdy do pliku konfiguracji:',
   'collector.optOut': 'Operator może je wyłączyć na dowolnej maszynie, niezależnie od konfiguracji:',
   'collector.never':

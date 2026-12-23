@@ -123,3 +123,27 @@ T-REG-01 jak dla .NET: b102 i b103 mają tę samą etykietę, różne skróty `t
 7. **Przeładowanie bez zatrzymania serwera.** Działa b102, na jego miejsce trafiają pliki b103 (aplikacja i Jinja2 z metadanymi), potem `HUP` do Gunicorna: serwer zostaje, procesy robocze są nowe. Oczekiwane: aplikacja odpowiada jako hotfix z Jinja2 3.1.5, a obserwacja to `verified_observation` lab-python-b103.
 8. **Stary bytecode.** Źródła Jinja2 z 3.1.6, a w `__pycache__` bytecode z 3.1.5 z tą samą datą i rozmiarem źródła; Python wykonuje 3.1.5. Oczekiwane: nie b102, wynik `unverified`.
 9. **Opt-out.** `AFTORY_COLLECTOR_DISABLED=true`: nic nie wychodzi, aplikacja działa.
+
+## Collector SDK dla Node.js (PSCP-107, zapisane 2026-12-23 przed pierwszym uruchomieniem kroku `node`)
+
+Buildy aplikacji z [node/builds.json](node/builds.json), uruchamiane jako klaster (`node:cluster`) z trzema procesami roboczymi, z heartbeat co 10 s, przeciw prawdziwemu Aftory (test `NodeCollectorTests`). Kolektor startuje w `worker.cjs`, więc w każdym procesie roboczym osobno. Aplikacja łączy CommonJS (lodash) i moduły ES (własna strona, nanoid).
+
+| Build | Etykieta | lodash | Wariant | Znana podatność |
+|---|---|---|---|---|
+| lab-node-b101 | 2.0.0 | 4.17.20 | baseline | CVE-2021-23337 |
+| lab-node-b102 | 2.0.1 | 4.18.1 | baseline | brak w `npm audit` z 2026-12-23 |
+| lab-node-b103 | 2.0.1 | 4.17.20 | hotfix (inny kod aplikacji) | CVE-2021-23337 |
+| lab-node-b104 | 2.0.1 | 4.18.1 | b102 złożony esbuildem w jeden plik | jak b102 |
+
+T-REG-01 jak dla .NET: b102 i b103 mają tę samą etykietę, różne skróty `tree:app` i lodash.
+
+1. **Start b102.** Oczekiwane: `verified_observation` lab-node-b102; dowód węzła to samo.
+2. **Heartbeat trzech procesów.** Przez 25 s przychodzą dwa albo trzy zdarzenia: raportuje jeden proces. Ten sam `processStartedAt`, inny `eventId`.
+3. **Podmiana bez restartu.** Pliki lodash 4.18.1 zastąpione plikami 4.17.20, `package.json` pakietu zostaje. Oczekiwane: nadal lab-node-b102 (skrót działającego kodu), `review_required` i oznaczony `tree:lodash@4.18.1`. Aplikacja odpowiada dalej z lodash 4.18.1.
+4. **Restart na mieszance plików.** Node.js ładuje lodash 4.17.20, a `package.json` mówi 4.18.1. Oczekiwane: `unverified`, nigdy b102 ani b101.
+5. **Start b103.** Oczekiwane: `verified_observation` lab-node-b103, nie b102 mimo etykiety 2.0.1.
+6. **Bez metody w polityce.** Zdarzenie w kwarantannie (`method_not_in_policy`), ostrzeżenie w logu aplikacji, aplikacja działa.
+7. **Wymiana procesów bez zatrzymania klastra.** Działa b102, na jego miejsce trafiają pliki b103, potem `SIGHUP`: proces główny zostaje, robocze są nowe. Oczekiwane: aplikacja odpowiada jako hotfix z lodash 4.17.20, a obserwacja to `verified_observation` lab-node-b103.
+8. **Powrót do starszej wersji.** Po b102 na tym samym węźle startuje b101. Oczekiwane: `verified_observation` lab-node-b101, czyli powrót do wersji podatnej jest widoczny.
+9. **Bundle.** Start b104. Oczekiwane: `verified_observation` lab-node-b104 i jeden artefakt `tree:app`.
+10. **Opt-out.** `AFTORY_COLLECTOR_DISABLED=true`: nic nie wychodzi, aplikacja działa.

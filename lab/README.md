@@ -78,6 +78,15 @@ lab/lab.sh python          # buildy pod Gunicornem z trzema procesami przeciw pr
 
 Aplikacja (`python/app`, strona z szablonu Jinja2) w trzech buildach: b101 z Jinja2 3.1.5 (CVE-2025-27516), b102 z 3.1.6, b103 z 3.1.5 i tą samą etykietą 2.0.1 co b102. Poza krokami znanymi z Javy: jedno zdarzenie na trzy procesy, przeładowanie serwera przez `HUP` i bytecode z innej wersji. Przebieg 2026-12-23 na Linuksie z Pythonem 3.13: 16 z 16 zgodnie z EXPECTED.md. Tylko bash, bo Gunicorn nie działa na Windows. MarkupSafe ma skompilowany plik, więc manifesty w `fixtures/python/releases` są dla Pythona 3.13 na Linuksie x86-64; na innym zbuduj je od nowa. Decyzje: [docs/86](../docs/86_COLLECTOR_SDK_PYTHON.md).
 
+## Collector SDK dla Node.js (PSCP-107)
+
+```bash
+lab/lab.sh node-build      # cztery buildy z node/builds.json, w tym jeden bundle, i manifesty (Node.js 22+, rejestr npm)
+lab/lab.sh node            # buildy jako klaster trzech procesów przeciw prawdziwemu Aftory (Docker dla PostgreSQL)
+```
+
+Aplikacja (`node/app`, klaster z `node:cluster`, CommonJS i moduły ES) w buildach: b101 z lodash 4.17.20 (CVE-2021-23337), b102 z 4.18.1, b103 z 4.17.20 i tą samą etykietą 2.0.1 co b102, b104 to b102 złożony esbuildem w jeden plik. Poza krokami znanymi z innych języków: wymiana procesów roboczych bez zatrzymania klastra, powrót do starszej wersji i bundle. Przebieg 2026-12-23 na Linuksie z Node.js 22: 20 z 20 zgodnie z EXPECTED.md. Tylko bash. b104 zawiera kod kolektora, więc jego manifest zmienia się razem z `src/CollectorNode`; wtedy uruchom `node-build` i `node` od nowa. Decyzje: [docs/87](../docs/87_COLLECTOR_SDK_NODE.md).
+
 ## Formaty SBOM: SPDX i CycloneDX XML (PSCP-060)
 
 ```bash
