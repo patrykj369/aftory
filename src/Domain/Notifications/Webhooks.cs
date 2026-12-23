@@ -279,8 +279,13 @@ public static class WebhookAlerts
     public const string CraDeadlineSoon = "cra_deadline_soon";
     public const string CraDeadlineMissed = "cra_deadline_missed";
 
+    /// <summary>A new vulnerability report waits for a decision (PSCP-099).</summary>
+    public const string ReportReceived = "vulnerability_report_received";
+    public const string ReportAnswerOverdue = "vulnerability_report_overdue";
+    public const string SecurityTxtExpiring = "security_txt_expiring";
+
     /// <summary>A reminder is told once and never "cleared": the CRA warning turns into a missed deadline or the step is done.</summary>
-    public static bool IsReminder(string code) => code == CraDeadlineSoon;
+    public static bool IsReminder(string code) => code is CraDeadlineSoon or ReportReceived or SecurityTxtExpiring;
 
     public static string Severity(string code) => code is CraDeadlineMissed or JobsDeadLettered ? "critical" : "warning";
 }
@@ -367,6 +372,15 @@ public static class WebhookTexts
         WebhookAlerts.CraDeadlineMissed => pl
             ? "Termin zgłoszenia CRA minął, a krok nie jest zapisany."
             : "A CRA reporting deadline has passed and the step is not recorded.",
+        WebhookAlerts.ReportReceived => pl
+            ? "Przyszło nowe zgłoszenie podatności i czeka na decyzję."
+            : "A new vulnerability report has arrived and waits for a decision.",
+        WebhookAlerts.ReportAnswerOverdue => pl
+            ? "Minął termin odpowiedzi na zgłoszenie podatności."
+            : "The time to answer a vulnerability report has passed.",
+        WebhookAlerts.SecurityTxtExpiring => pl
+            ? "Plik security.txt traci ważność w ciągu 30 dni albo już ją stracił. Ustaw nową datę i opublikuj plik ponownie."
+            : "The security.txt file expires within 30 days or has expired. Set a new date and publish the file again.",
         _ => code,
     };
 }

@@ -2,6 +2,7 @@
 
 using System.Globalization;
 using Aftory.Domain.Cra;
+using Aftory.Domain.Intake;
 using Aftory.Domain.Notifications;
 using Aftory.Domain.Platform;
 using Aftory.Domain.Time;
@@ -9,6 +10,7 @@ using Aftory.Infrastructure.Campaigns;
 using Aftory.Infrastructure.Cra;
 using Aftory.Infrastructure.Evidence;
 using Aftory.Infrastructure.Identity;
+using Aftory.Infrastructure.Intake;
 using Aftory.Infrastructure.Persistence;
 using Aftory.Infrastructure.Platform;
 using Microsoft.EntityFrameworkCore;
@@ -26,8 +28,8 @@ public sealed record WebhookCondition(string Key, IReadOnlyDictionary<string, ob
 /// overview's horizon. Reads the same server-side views the screens show (integration status, overview, CRA clock);
 /// computes no security state of its own.
 /// </summary>
-public sealed class WebhookSignalEvaluator(AftoryDbContext db, Overview overview, IntegrationHealth health, CraCases cra, WebhookNotifier notifier,
-    WebhookOptions options, IClock clock)
+public sealed class WebhookSignalEvaluator(AftoryDbContext db, Overview overview, IntegrationHealth health, CraCases cra,
+    VulnerabilityReports reports, IntakeDesk desk, WebhookNotifier notifier, WebhookOptions options, IClock clock)
 {
     private static readonly string AlertsTopic = WebhookWire.Topic(WebhookTopic.Alerts);
     private static readonly string ExpiringTopic = WebhookWire.Topic(WebhookTopic.EvidenceExpiring);
@@ -117,6 +119,31 @@ public sealed class WebhookSignalEvaluator(AftoryDbContext db, Overview overview
             }
         }
 
+        // Only that a report exists and which answer is late; its text and the reporter stay in Aftory (PSCP-099).
+        foreach (var view in await reports.ListAsync(true, ct))
+        {
+            var id = view.Report.Id.ToString();
+            if (!view.Clock.Decided)
+            {
+                conditions.Add(Alert(WebhookAlerts.ReportReceived, "vulnerability_report", id, null, null));
+            }
+
+            foreach (var (stage, answer) in new[] { ("acknowledgement", view.Clock.Acknowledgement), ("decision", view.Clock.Decision) })
+            {
+                if (answer.State == AnswerState.Overdue)
+                {
+                    conditions.Add(Alert(WebhookAlerts.ReportAnswerOverdue, "vulnerability_report", id, stage, new() { ["dueAt"] = answer.DueAt }));
+                }
+            }
+        }
+
+        if ((await desk.SettingsAsync(ct)).SecurityTxtExpiresAt is { } expires && expires - now <= SecurityTxt.Reminder)
+        {
+            // The date is part of the subject: a new file with a new date gets its own reminder.
+            conditions.Add(Alert(WebhookAlerts.SecurityTxtExpiring, "security_txt", expires.UtcDateTime.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), null,
+                new() { ["expiresAt"] = expires }));
+        }
+
         return conditions;
     }
 
@@ -147,6 +174,8 @@ public sealed class WebhookSignalEvaluator(AftoryDbContext db, Overview overview
         "source" => $"/integrations/sources/{subjectId}",
         "dependency_track_mapping" => "/integrations",
         "cra_case" => $"/cra/{subjectId}",
+        "vulnerability_report" => $"/vulnerability-reports/{subjectId}",
+        "security_txt" => "/vulnerability-reports/settings",
         _ => "/",
     };
 

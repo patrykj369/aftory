@@ -233,6 +233,14 @@ public class CrossTenantSweepTests(PostgresApiFactory factory) : IClassFixture<P
             new { vulnerabilityId = Ghsa, productId = product, awareAt = In(-TimeSpan.FromHours(1)), awarenessSource = "researcher", awarenessNote = $"{Marker} report" }),
             HttpStatusCode.Created));
 
+        ids["vulnerability-reports:reportId"] = Id(await Json(await admin.PostAsJsonAsync(U("/api/v1/vulnerability-reports"),
+            new { channel = "email", receivedAt = In(-TimeSpan.FromHours(1)), title = $"{Marker} report", description = $"{Marker} text", reporterContact = "b@example.test" }),
+            HttpStatusCode.Created));
+
+        // The public form's address is itself the way in, so there is no "other organisation's" one to refuse; here forms are off
+        // (VulnerabilityReportTests has them on).
+        ids["vulnerability-form:formKey"] = new string('b', 32);
+
         var (jiraToken, _) = FakeJira.Instance.NewSite(cloud: false);
         ids["secret:jira-token"] = jiraToken;
         await Json(await admin.PutAsJsonAsync(U("/api/v1/integrations/jira"),

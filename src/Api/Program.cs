@@ -27,6 +27,7 @@ builder.Logging.AddJsonConsole(options =>
 builder.Services.AddAftoryInfrastructure(builder.Configuration);
 builder.Services.AddAftoryAuthentication(builder.Configuration);
 builder.Services.AddSingleton<Aftory.Api.Endpoints.IngestRateLimiter>();
+builder.Services.AddSingleton<Aftory.Api.Endpoints.PublicFormLimiter>();
 builder.Services.AddScoped<Aftory.Api.Endpoints.CampaignDetails>();
 builder.Services.AddProblemDetails(options =>
     options.CustomizeProblemDetails = ctx => ctx.ProblemDetails.Extensions["correlationId"] = ctx.HttpContext.TraceIdentifier);
@@ -140,6 +141,8 @@ app.MapCampaignClosureEndpoints();
 app.MapReportEndpoints();
 app.MapEvidencePackEndpoints();
 app.MapCraEndpoints();
+app.MapVulnerabilityReportEndpoints();
+app.MapPublicReportFormEndpoints();
 app.MapDependencyTrackEndpoints();
 app.MapJiraEndpoints();
 app.MapWebhookEndpoints();

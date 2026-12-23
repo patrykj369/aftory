@@ -78,6 +78,10 @@ services:
       Webhooks__AllowedHosts: ${AFTORY_WEBHOOK_HOSTS:-}
       Webhooks__AllowHttp: ${AFTORY_WEBHOOK_ALLOW_HTTP:-false}
       Webhooks__PublicUrl: ${AFTORY_PUBLIC_URL:-}
+      # Public vulnerability report form (PSCP-099, docs/81 §4): whether organisations may open one.
+      Intake__PublicForm: ${AFTORY_PUBLIC_REPORT_FORM:-false}
+      Intake__FormReportsPerAddressPerHour: ${AFTORY_PUBLIC_REPORTS_PER_HOUR:-5}
+      Intake__FormViewsPerAddressPerMinute: ${AFTORY_PUBLIC_REPORT_VIEWS_PER_MINUTE:-60}
       # Advisory monitoring (PSCP-090, docs/68): OSV ecosystems to fetch (empty: none), hosts allowed, and a local mirror.
       Advisories__OsvEcosystems: ${AFTORY_ADVISORY_ECOSYSTEMS:-}
       Advisories__AllowedHosts: ${AFTORY_ADVISORY_HOSTS:-osv-vulnerabilities.storage.googleapis.com,nvd.nist.gov,api.msrc.microsoft.com,www.cisa.gov}
@@ -142,6 +146,8 @@ services:
       Webhooks__AllowedHosts: ${AFTORY_WEBHOOK_HOSTS:-}
       Webhooks__AllowHttp: ${AFTORY_WEBHOOK_ALLOW_HTTP:-false}
       Webhooks__PublicUrl: ${AFTORY_PUBLIC_URL:-}
+      # Public vulnerability report form (PSCP-099, docs/81 §4): whether organisations may open one.
+      Intake__PublicForm: ${AFTORY_PUBLIC_REPORT_FORM:-false}
       # Advisory monitoring (PSCP-090, docs/68): OSV ecosystems to fetch (empty: none), hosts allowed, and a local mirror.
       Advisories__OsvEcosystems: ${AFTORY_ADVISORY_ECOSYSTEMS:-}
       Advisories__AllowedHosts: ${AFTORY_ADVISORY_HOSTS:-osv-vulnerabilities.storage.googleapis.com,nvd.nist.gov,api.msrc.microsoft.com,www.cisa.gov}

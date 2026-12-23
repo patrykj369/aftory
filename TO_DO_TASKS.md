@@ -66,7 +66,7 @@ Uzasadnienie i kolejność: [docs/78](docs/78_COMPETITORS.md) §4, [docs/77](doc
 
 | ID | P | Zadanie | Zależności | AC / wymagania |
 |---|---|---|---|---|
-| PSCP-099 | P1 | Przyjmowanie zgłoszeń podatności (CVD) | 014 | Skrzynka zgłoszeń z triage i terminem odpowiedzi, `security.txt` i wzór polityki do publikacji; formularz publiczny opcjonalny i domyślnie wyłączony (limity, bez konta, threat model); przyjęte zgłoszenie staje się ustaleniem do oceny |
+| PSCP-099 | P1 | Przyjmowanie zgłoszeń podatności (CVD) | 014 | Skrzynka zgłoszeń z triage i terminem odpowiedzi, `security.txt` i wzór polityki do publikacji; formularz publiczny opcjonalny i domyślnie wyłączony (limity, bez konta, threat model); przyjęte zgłoszenie staje się ustaleniem do oceny. **Gotowe w PR** ([docs/81](docs/81_VULNERABILITY_REPORTS.md)) |
 | PSCP-100 | P1 | Publiczne advisory w CSAF 2.0 | 092, 061 | Z zatwierdzonej wersji komunikatu, bez danych klientów, walidacja schematem, podpis, jawna publikacja przez osobę, HTML i JSON do pobrania |
 | PSCP-102 | P1 | Dokumentacja techniczna i gotowość wydania | 011, 046, 061, 084 | Lista gotowości z brakami, miejsce na ocenę ryzyka i datę końca wsparcia, ZIP z manifestem SHA-256; mówi, czego nie zawiera |
 | PSCP-103 | P1 | Widok dla klienta: jego instalacje, advisory, SBOM i VEX | 084, 100 | Tylko odczyt, zakres jednego klienta, wygasający dostęp i odwołanie, audyt, testy izolacji; wymaga decyzji, bo portal klienta był w P2 |

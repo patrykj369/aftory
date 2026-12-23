@@ -20,8 +20,12 @@ namespace Aftory.IntegrationTests;
 /// </summary>
 public class RouteSecurityTests(PostgresApiFactory factory) : IClassFixture<PostgresApiFactory>, IAsyncLifetime
 {
-    /// <summary>Routes anyone may call: login starts the OIDC flow, logout only ends one's own session, system info is tenant-free.</summary>
-    private static readonly string[] Anonymous = ["GET /api/v1/auth/login", "POST /api/v1/auth/logout", "GET /api/v1/system/info"];
+    /// <summary>
+    /// Routes anyone may call: login starts the OIDC flow, logout only ends one's own session, system info is tenant-free.
+    /// The public report form (PSCP-099, docs/81 §4) answers 404 unless the operator and the organisation both open it.
+    /// </summary>
+    private static readonly string[] Anonymous = ["GET /api/v1/auth/login", "POST /api/v1/auth/logout", "GET /api/v1/system/info",
+        "GET /api/v1/public/vulnerability-form/{formKey}", "POST /api/v1/public/vulnerability-form/{formKey}"];
 
     /// <summary>
     /// Routes for a signed-in person before any tenant is chosen: the CSRF token, one's own memberships, accepting an

@@ -13,7 +13,7 @@ Stan na 2026-12-23. „Jest” znaczy: na main, z testami w repozytorium (DONE_T
 | SBOM i VEX | CycloneDX JSON i XML, SPDX, OpenVEX, import i eksport | — | — |
 | Klienci i instalacje | Rejestr, import CSV, synchronizacja z CRM, flota, raporty cykliczne | Widok dla klienta | PSCP-103 |
 | Dowód, co działa | SDK .NET i Java, pomiar przez operatora, podpisane raporty offline, planer luk | SDK dla Pythona, Node.js, C/C++, PHP, Go i Rust; pomiar potwierdzony na Windows/IIS | PSCP-105–110; pilotaż, PSCP-055 |
-| Wykrywanie podatności | Monitoring OSV, NVD, MSRC, KEV; Dependency-Track; Trivy, Grype, OSV-Scanner, SARIF; EPSS z pliku | Zgłoszenia od badaczy i klientów | PSCP-099 |
+| Wykrywanie podatności | Monitoring OSV, NVD, MSRC, KEV; Dependency-Track; Trivy, Grype, OSV-Scanner, SARIF; EPSS z pliku; zgłoszenia od badaczy i klientów z terminami, `security.txt` i opcjonalnym formularzem (PSCP-099, w PR) | — | — |
 | Alerty | Reguły, kanały, eskalacja, webhooki, Slack, Teams | — | — |
 | Naprawa | Kampanie, plan, zadania, wyjątki, zamknięcie z dowodem, Jira | Test z prawdziwą Jirą | pilotaż, PSCP-055 |
 | Komunikacja z klientami | Szkic z odbiorcami, akceptacja, wysyłka, historia, pakiet dowodów w PDF | Publiczne advisory w CSAF | PSCP-100 |
@@ -33,7 +33,7 @@ Stan na 2026-12-23. „Jest” znaczy: na main, z testami w repozytorium (DONE_T
 
 ## 3. Kolejność
 
-Właściciel polecił 2026-12-23 działać dalej według listy z [docs/78](78_COMPETITORS.md) §4: PSCP-101 (zrobione), 099, 100, 102, 103. Potem kolejne języki SDK (PSCP-105–110). PSCP-104 musi być gotowe przed pierwszym publicznym wydaniem.
+Właściciel polecił 2026-12-23 działać dalej według listy z [docs/78](78_COMPETITORS.md) §4: PSCP-101 (zrobione), 099 (w PR), 100, 102, 103. Potem kolejne języki SDK (PSCP-105–110). PSCP-104 musi być gotowe przed pierwszym publicznym wydaniem.
 
 ## 4. Świadomie poza zakresem
 

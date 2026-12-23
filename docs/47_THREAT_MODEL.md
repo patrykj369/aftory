@@ -25,6 +25,7 @@ Status: przegląd wykonany w PSCP-050 na kodzie z `main` po PSCP-044, do akcepta
 3. **API i worker → Dependency-Track, Jira i webhooki.** Jedyne połączenia wychodzące. Dependency-Track: adres z listy dozwolonych, bez przekierowań, klucz zaszyfrowany i nigdy nie zwracany (docs/37). Jira (PSCP-063): adres z listy operatora `Jira:AllowedBaseUrls` (domyślnie pusta), bez przekierowań, token zaszyfrowany i nigdy nie zwracany; do Jira trafia tylko to, o co poprosi osoba (utworzenie zgłoszenia: identyfikator podatności, tytuł zadania, produkt, identyfikator instalacji, bez nazwy klienta), a odpowiedź Jira jest tylko wyświetlana i nie zmienia stanu (docs/61). Webhooki (PSCP-086): tylko z workera, host i port z listy operatora (`AFTORY_WEBHOOK_HOSTS`, domyślnie pusta), https, bez przekierowań, adres i klucz podpisu zaszyfrowane, treść bez nazw i identyfikatorów podatności (docs/55). AI (PSCP-093–095): tylko z workera; adaptery operatora w sieciach z `AFTORY_AI_LOCAL_NETWORKS`, usługi organizacji tylko pod adresami z `AFTORY_AI_EXTERNAL_ENDPOINT_*`, https, adres publiczny po DNS, bez przekierowań i proxy; klucz organizacji zaszyfrowany, odszyfrowany tylko na czas zadania i nigdy nie zwracany; do usługi zewnętrznej trafiają tylko pola kategorii, na które Administrator się zgodził, po redakcji; odpowiedź walidowana i niczego nie zmienia (docs/71–73). Advisory (PSCP-090): tylko z workera, GET całych plików publicznych (OSV, NVD, MSRC, KEV) z hostów z `AFTORY_ADVISORY_HOSTS`, https, bez przekierowań i bez nazwy organizacji, produktu, składnika czy CVE w żądaniu; treść niezaufana, z limitami rozmiaru i sumą kontrolną NVD (docs/68 §4).
 4. **Aplikacja → PostgreSQL i storage dokumentów.** Filtr tenanta w aplikacji (fail closed), klucze z `tenant_id`, wyzwalacze odrzucające zmianę historii, pliki adresowane SHA-256 w katalogu organizacji (docs/18). Od PSCP-059 druga bariera w bazie: RLS na każdej tabeli z `tenant_id`, API i worker na rolach `aftory_api` / `aftory_worker`, które nie omijają polityk, klucze data protection zaszyfrowane sekretem spoza bazy (docs/17 §2a).
 2a. **Członek wgrywający podpisany raport offline → API** (PSCP-062). Sesja Administratora, Security Managera lub Operatora; o tym, w imieniu którego źródła raport mówi, decyduje klucz publiczny zarejestrowany przez Administratora, a nie wgrywający. Podpis ECDSA P-256 jest sprawdzany przed parsowaniem zdarzenia; klucz prywatny nigdy nie trafia do Aftory (docs/60).
+1b. **Osoba bez konta → formularz zgłoszeń podatności** (PSCP-099). Jedyne miejsce, w którym ktoś nieuwierzytelniony zapisuje dane. Domyślnie nie istnieje: musi go dopuścić operator (`AFTORY_PUBLIC_REPORT_FORM`) i włączyć Administrator. Organizację wskazuje losowy klucz w adresie, a nie treść żądania; poza nią formularz niczego nie czyta. Bez cookie, więc bez CSRF; z limitami, bez załączników. Zgłoszenie jest niezaufanym tekstem i samo niczego nie zmienia: ustalenie powstaje dopiero po decyzji osoby (docs/81).
 5. **Infrastruktura klienta.** Aftory nie ma do niej wejścia. Pomiar uruchamia operator klienta (docs/39), SDK tylko wysyła (docs/41).
 
 ## 3. Zagrożenia (STRIDE) i kontrole
@@ -35,7 +36,7 @@ Status: przegląd wykonany w PSCP-050 na kodzie z `main` po PSCP-044, do akcepta
 | **S/E:** osobisty token API użyty do zapisu, w innej organizacji, po odwołaniu lub wygaśnięciu | Osobny schemat uwierzytelnienia tylko dla `aft_pat_`, strażnik przed endpointem (tylko GET organizacji), organizacja z tokenu, role z członkostwa przy każdym żądaniu, odwołanie razem z członkostwem, audyt każdego użycia | `ApiTokenTests`, `RouteSecurityTests` (token na każdej ścieżce: zapis i sesja = 403, źródła = 401), `ApiTokenRulesTests` |
 | **S:** podszycie pod źródło, token cofnięty lub spoza zakresu | Token per źródło (hash), zakres, aktywacja, cofnięcie, audyt odmów | `SourceTests`, `IngestTests`, `RouteSecurityTests` (token źródła na ścieżkach ludzi = 401 i odwrotnie) |
 | **S/T:** podrobiony, zmieniony lub powtórzony raport offline; przejęty klucz | Podpis nad id klucza i bajtami zdarzenia, klucze per źródło, odmowa przed parsowaniem, idempotencja `eventId`, unieważnienie odbiera dowód wstecz, polityka domyślnie nie liczy raportów offline | `OfflineReportTests`, `OfflineSigningTests`, test kontraktowy koperty |
-| **T:** podmiana dowodów, ocen, audytu | Append-only w aplikacji i wyzwalacze w bazie na 47 tabelach (§8), także na bezpośredni SQL | `AuditTests`, `AppendOnlyInventoryTests` (§8, TRUNCATE na każdej tabeli) |
+| **T:** podmiana dowodów, ocen, audytu | Append-only w aplikacji i wyzwalacze w bazie na tabelach z §8, także na bezpośredni SQL | `AuditTests`, `AppendOnlyInventoryTests` (§8, TRUNCATE na każdej tabeli) |
 | **R:** zaprzeczenie działaniu | Audyt z aktorem, organizacją, obiektem i correlation ID, w tym odmowy CSRF i ingestu | `AuditTests`, `IngestTests` |
 | **I:** odczyt danych innej organizacji (IDOR/BOLA) | Tenant z członkostwa, filtr zapytań, 404 jak dla nieistniejącego | `TenantIsolationTests`, `CrossTenantSweepTests` (każda ścieżka z identyfikatorem) |
 | **I:** sekrety w logach, w bazie, w eksporcie | Tokeny jako hash, klucz DT i token Jira szyfrowane, brak logowania treści żądań, każde pobranie oryginału w audycie | `CrossTenantSweepTests.Secrets_…`, `DependencyTrackTests`, testy eksportów w modułach |
@@ -48,6 +49,10 @@ Status: przegląd wykonany w PSCP-050 na kodzie z `main` po PSCP-044, do akcepta
 | **T/I:** tekst AI w raportowaniu udaje fakt, zgodność z prawem albo wykonane działanie (PSCP-098) | Podsumowanie, kroki i materiał CRA liczą reguły i widać je bez AI; model dostaje gotowe zdania, cytuje tylko podane elementy, a zmyślona liczba, krok, deklaracja zgodności, bezpieczeństwa lub działania odrzuca tekst; nazwy nie wychodzą na zewnątrz, szkic CRA tylko lokalnie; tekst nie trafia do raportu ani sprawy (docs/76); zdanie z prawdziwymi liczbami może je źle łączyć, więc stoi obok faktów z reguł i przegląda je człowiek | `ReportingAiTests` (T-AI-01/06–09), `ReportingTests` |
 | **T:** odpowiedź ukrywa nierozstrzygnięte („wszystko naprawione”) | Wynik `none` tylko przy rozstrzygniętym całym zakresie; liczby zawsze z reguł, obok opisu; `coverage_claim` odrzuca takie zdanie, dopóki coś jest otwarte | `DataAssistantTests` (T-AI-07), `UnitTests/DataAssistantTests` |
 | **D:** złośliwe lub ogromne wejście | Limity rozmiaru per ścieżka importu, głębokość JSON, walidacja schematów, rate limit ingestu, joby asynchroniczne | `MaliciousInputTests` (każda ścieżka zapisu), testy importów |
+| **D:** zalanie formularza zgłoszeniami (PSCP-099) | Limit na adres (IPv6 po /64) i na organizację (dziennie i nierozstrzygnięte), 64 KiB na żądanie, `submissionId` bez duplikatów, zmiana adresu i dwa wyłączniki. Limit na adres jest w pamięci jednej instancji; atak z wielu adresów wyczerpie limit organizacji, a wtedy zostają pozostałe kontakty | `VulnerabilityReportTests` |
+| **I:** zgadywanie formularzy lub organizacji | Klucz 128 bitów, ta sama odpowiedź 404 dla złego, starego i wyłączonego, limit otwarć; po trafnym adresie widać tylko to, co organizacja i tak publikuje | `VulnerabilityReportTests`, `PublicFormOffTests` |
+| **T/E:** skrypt, ukryte znaki albo polecenie w treści zgłoszenia | Usunięte znaki sterujące i odwracające kierunek, treść wyświetlana jako tekst, CSP bez skryptów inline, uwaga przy treści; zgłoszenie nie trafia do AI | `VulnerabilityReportTests`, `IntakeTests`, `VulnerabilityReports.test.tsx` |
+| **I:** wyciek treści zgłoszenia lub danych osoby zgłaszającej | Tylko Administrator i Security Manager, bez tokenów API; kontakt w osobnej tabeli, możliwy do usunięcia; audyt, logi i webhooki bez treści i danych; adres IP nie jest zapisywany przy zgłoszeniu | `VulnerabilityReportTests`, `RouteSecurityTests` |
 | **E:** podniesienie uprawnień przez rolę | Filtr ról na każdej ścieżce, macierz generowana z kodu | `RouteSecurityTests` (każda rola spoza zestawu ścieżki = 403) |
 | **E:** wykonanie polecenia u klienta | Brak takiej zdolności: żadnego `Process.Start`, listenera, ładowania kodu w `src` | `ProductCapabilityTests`, `CollectorTests`, `MeasureTests`, docs/40 (T-SEC-08) |
 
@@ -292,6 +297,8 @@ Generowana z `EndpointDataSource` działającej aplikacji. „all roles” = ka�
 | GET | `/api/v1/products/{productId:guid}/release-discovery` | all roles | odczyt |
 | GET | `/api/v1/products/{productId:guid}/releases` | all roles | odczyt |
 | POST | `/api/v1/products/{productId:guid}/releases` | administrator, security-manager, operator | — |
+| GET | `/api/v1/public/vulnerability-form/{formKey}` | anonimowo | — |
+| POST | `/api/v1/public/vulnerability-form/{formKey}` | anonimowo | — |
 | GET | `/api/v1/releases/{releaseId:guid}` | all roles | odczyt |
 | GET | `/api/v1/releases/{releaseId:guid}/assessments` | all roles | odczyt |
 | GET | `/api/v1/releases/{releaseId:guid}/assessments/{vulnerabilityId}` | all roles | odczyt |
@@ -341,6 +348,17 @@ Generowana z `EndpointDataSource` działającej aplikacji. „all roles” = ka�
 | POST | `/api/v1/tenant/members/{userId:guid}/revoke` | administrator | — |
 | PUT | `/api/v1/tenant/members/{userId:guid}/roles` | administrator | — |
 | GET | `/api/v1/vex-imports/{importId:guid}/document` | all roles | odczyt |
+| GET | `/api/v1/vulnerability-intake` | administrator, security-manager | — |
+| PUT | `/api/v1/vulnerability-intake` | administrator | — |
+| POST | `/api/v1/vulnerability-intake/form-address` | administrator | — |
+| GET | `/api/v1/vulnerability-intake/policy` | administrator, security-manager | — |
+| GET | `/api/v1/vulnerability-intake/security-txt` | administrator, security-manager | — |
+| GET | `/api/v1/vulnerability-reports` | administrator, security-manager | — |
+| POST | `/api/v1/vulnerability-reports` | administrator, security-manager | — |
+| GET | `/api/v1/vulnerability-reports/{reportId:guid}` | administrator, security-manager | — |
+| POST | `/api/v1/vulnerability-reports/{reportId:guid}/acceptance` | administrator, security-manager | — |
+| DELETE | `/api/v1/vulnerability-reports/{reportId:guid}/reporter` | administrator, security-manager | — |
+| POST | `/api/v1/vulnerability-reports/{reportId:guid}/steps` | administrator, security-manager | — |
 | GET | `/api/v1/webhooks` | administrator | odczyt |
 | POST | `/api/v1/webhooks` | administrator | — |
 | DELETE | `/api/v1/webhooks/{webhookId:guid}` | administrator | — |
@@ -472,6 +490,10 @@ Generowany z `pg_trigger` po migracjach. `reject_*` odrzuca operację w całośc
 | `vex_imports` | `reject_registry_change` | statement | TRUNCATE |
 | `vulnerabilities` | `reject_registry_change` | row | UPDATE, DELETE |
 | `vulnerabilities` | `reject_registry_change` | statement | TRUNCATE |
+| `vulnerability_report_steps` | `reject_registry_change` | row | UPDATE, DELETE |
+| `vulnerability_report_steps` | `reject_registry_change` | statement | TRUNCATE |
+| `vulnerability_reports` | `reject_registry_change` | row | UPDATE, DELETE |
+| `vulnerability_reports` | `reject_registry_change` | statement | TRUNCATE |
 
-59 tabel, 114 wyzwalaczy.
+61 tabel, 118 wyzwalaczy.
 <!-- append-only:end -->

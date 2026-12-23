@@ -50,6 +50,7 @@ const groups: Group[] = [
       { key: 'nav.planner', href: '/planner' },
       { key: 'nav.campaigns', href: '/campaigns', prefixes: ['/campaigns/'] },
       { key: 'nav.customerNotices', href: '/customer-notices', prefixes: ['/customer-notices/'] },
+      { key: 'nav.reports', href: '/vulnerability-reports', prefixes: ['/vulnerability-reports/'], visible: admins },
       { key: 'nav.cra', href: '/cra', prefixes: ['/cra/'] },
       { key: 'nav.exploitData', href: '/exploit-data' },
     ],
