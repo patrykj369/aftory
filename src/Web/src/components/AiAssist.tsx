@@ -60,6 +60,11 @@ const knownChecks = [
   'undecided_claim',
   'wrong_count',
   'no_content',
+  'compliance_claim',
+  'safety_claim',
+  'action_claim',
+  'command',
+  'unknown_step',
 ];
 
 export const aiReasonText = (t: T, reason: string | null) => {
@@ -271,5 +276,35 @@ export function AnswerList({ title, items }: { title: string; items: unknown }) 
         ))}
       </ul>
     </>
+  );
+}
+
+/**
+ * The points of an answer with what each one cites. A point whose number is not in its own source is kept by the server
+ * and marked, so a person checks it against the record first (docs/76 §6).
+ */
+export function AnswerPoints({ points, cited }: { points: unknown; cited: (id: string) => ReactNode }) {
+  const { t } = useI18n();
+  const list = Array.isArray(points) ? (points as { text?: unknown; sources?: unknown; review?: unknown }[]).filter((p) => typeof p.text === 'string') : [];
+  if (list.length === 0) return null;
+  return (
+    <ul className="ai-assist__list">
+      {list.map((p, i) => (
+        <li key={i}>
+          {p.text as string}{' '}
+          <span className="ai-assist__source">
+            {(Array.isArray(p.sources) ? p.sources : [])
+              .filter((s): s is string => typeof s === 'string')
+              .map((s, n) => (
+                <span key={s}>
+                  {n > 0 && ', '}
+                  {cited(s)}
+                </span>
+              ))}
+          </span>
+          {p.review !== undefined && <span className="tag tag--review ai-assist__review">{t('assist.checkNumber')}</span>}
+        </li>
+      ))}
+    </ul>
   );
 }

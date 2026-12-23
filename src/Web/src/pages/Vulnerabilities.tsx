@@ -9,6 +9,9 @@ import type { Customer, InstallationState } from '../api/installedBase';
 import * as productsApi from '../api/products';
 import type { Product } from '../api/products';
 import { questionHref } from '../api/questions';
+import { summaryHref } from '../api/reporting';
+import type { AiAssistClient } from '../components/AiAssist';
+import { RemediationAdvicePanel, type AdviceClient } from '../components/RemediationAdvicePanel';
 import { stateTag } from '../components/Exposure';
 import { ExploitBadge, ExploitSourcesLine } from '../components/Exploitation';
 import { useI18n } from '../i18n/I18nProvider';
@@ -34,7 +37,17 @@ type Result =
  * Where one vulnerability stands across installations (FR-034): totals that add up to the scope, decided and
  * undecided states side by side, and every row explained in words. Nothing is computed here.
  */
-export function Vulnerabilities({ tenant, client = defaultClient }: { tenant: Membership; client?: VulnerabilitiesClient }) {
+export function Vulnerabilities({
+  tenant,
+  client = defaultClient,
+  reporting,
+  aiClient,
+}: {
+  tenant: Membership;
+  client?: VulnerabilitiesClient;
+  reporting?: AdviceClient;
+  aiClient?: AiAssistClient;
+}) {
   const { t, formatDateTime } = useI18n();
   const initial = new URLSearchParams(window.location.search).get('vulnerabilityId') ?? '';
   const [vulnerability, setVulnerability] = useState(initial);
@@ -179,34 +192,47 @@ export function Vulnerabilities({ tenant, client = defaultClient }: { tenant: Me
               </h2>
               <ExploitBadge value={result.page.exploitation} />
             </div>
-            {canEditRegistry(tenant) && (
+            <div className="actions-row">
+              {canEditRegistry(tenant) && (
+                <Link
+                  href={`/campaigns?vulnerabilityId=${encodeURIComponent(result.page.vulnerabilityId)}${result.filter.productId ? `&productId=${result.filter.productId}` : ''}`}
+                  className="exposure__all"
+                >
+                  {t('campaigns.new')}
+                </Link>
+              )}
               <Link
-                href={`/campaigns?vulnerabilityId=${encodeURIComponent(result.page.vulnerabilityId)}${result.filter.productId ? `&productId=${result.filter.productId}` : ''}`}
+                href={questionHref('affected_customers', {
+                  vulnerabilityId: result.page.vulnerabilityId,
+                  productId: result.filter.productId ?? undefined,
+                  customerId: result.filter.customerId ?? undefined,
+                })}
                 className="exposure__all"
               >
-                {t('campaigns.new')}
+                {t('questions.q.affected_customers')}
               </Link>
-            )}
-            <Link
-              href={questionHref('affected_customers', {
-                vulnerabilityId: result.page.vulnerabilityId,
-                productId: result.filter.productId ?? undefined,
-                customerId: result.filter.customerId ?? undefined,
-              })}
-              className="exposure__all"
-            >
-              {t('questions.q.affected_customers')}
-            </Link>
-            <button
-              type="button"
-              className="button-quiet"
-              onClick={() => {
-                setExportFailed(false);
-                client.downloadExposures(tenant.tenantId, result.filter).catch(() => setExportFailed(true));
-              }}
-            >
-              {t('impact.export')}
-            </button>
+              <Link
+                href={summaryHref({
+                  subject: 'vulnerability',
+                  vulnerabilityId: result.page.vulnerabilityId,
+                  productId: result.filter.productId ?? undefined,
+                  customerId: result.filter.customerId ?? undefined,
+                })}
+                className="exposure__all"
+              >
+                {t('summary.link')}
+              </Link>
+              <button
+                type="button"
+                className="button-quiet"
+                onClick={() => {
+                  setExportFailed(false);
+                  client.downloadExposures(tenant.tenantId, result.filter).catch(() => setExportFailed(true));
+                }}
+              >
+                {t('impact.export')}
+              </button>
+            </div>
           </div>
           <p>
             {t('impact.scope')
@@ -302,6 +328,15 @@ export function Vulnerabilities({ tenant, client = defaultClient }: { tenant: Me
           </p>
           {result.page.exploitation && <ExploitSourcesLine sources={result.page.exploitSources} />}
         </section>
+      )}
+      {result.kind === 'ready' && !result.filter.customerId && (
+        <RemediationAdvicePanel
+          tenant={tenant}
+          scope={{ vulnerabilityId: result.page.vulnerabilityId, productId: result.filter.productId ?? undefined }}
+          version={result.page.evaluatedAt}
+          client={reporting}
+          aiClient={aiClient}
+        />
       )}
     </>
   );

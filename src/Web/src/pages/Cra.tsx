@@ -6,6 +6,8 @@ import { awarenessSources, stepTypes, type AwarenessSource, type CraCandidates, 
 import type { Membership } from '../api/identity';
 import * as productsApi from '../api/products';
 import type { Product } from '../api/products';
+import type { AiAssistClient } from '../components/AiAssist';
+import { CraMaterialPanel, type CraMaterialClient } from '../components/CraMaterialPanel';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
 import { Link, navigate } from '../router';
@@ -277,7 +279,19 @@ function OpenCase({
 }
 
 /** One CRA case: the three clocks, what is known and the whole trail (PSCP-085). */
-export function CraCaseDetail({ tenant, caseId, client = craApi }: { tenant: Membership; caseId: string; client?: CraClient }) {
+export function CraCaseDetail({
+  tenant,
+  caseId,
+  client = craApi,
+  reporting,
+  aiClient,
+}: {
+  tenant: Membership;
+  caseId: string;
+  client?: CraClient;
+  reporting?: CraMaterialClient;
+  aiClient?: AiAssistClient;
+}) {
   const { t, formatDateTime, formatDate } = useI18n();
   const [load, setLoad] = useState<Load<CraCase>>({ kind: 'loading' });
 
@@ -397,6 +411,8 @@ export function CraCaseDetail({ tenant, caseId, client = craApi }: { tenant: Mem
         </ol>
         {(c.steps ?? []).length === 0 && <p className="hint">{t('cra.noSteps')}</p>}
       </section>
+
+      <CraMaterialPanel tenant={tenant} caseId={c.id} version={c.steps?.length ?? 0} client={reporting} aiClient={aiClient} />
 
       {canRecordCra(tenant) && c.clock.status === 'open' && (
         <RecordStep tenant={tenant} client={client} item={c} onRecorded={(value) => setLoad({ kind: 'ready', value })} />

@@ -3,7 +3,7 @@
 
 [← AI & LLM](67_AI_LLM_INTEGRATION.md) · [Specyfikacja docs/64](64_CONTINUOUS_VULNERABILITY_RESPONSE.md) · [Finding Registry](23_FINDINGS.md) · [Runbook](48_OPERATIONS_RUNBOOK.md) · [Threat model](47_THREAT_MODEL.md) · [Kontrakty](../contracts/README.md)
 
-Status: OSV scalone 2026-12-19 (PR #72); NVD, MSRC i odświeżanie KEV zaimplementowane 2026-12-22, do akceptacji w PR. Realizuje docs/64 §2 (FR-080–082). Alerty 24/7 to PSCP-091 ([docs/69](69_SECURITY_ALERTS.md)), komunikaty do klientów PSCP-092 ([docs/70](70_CUSTOMER_NOTICES.md)).
+Status: OSV scalone 2026-12-19 (PR #72); NVD, MSRC i odświeżanie KEV scalone 2026-12-23 (PR #80). Realizuje docs/64 §2 (FR-080–082). Alerty 24/7 to PSCP-091 ([docs/69](69_SECURITY_ALERTS.md)), komunikaty do klientów PSCP-092 ([docs/70](70_CUSTOMER_NOTICES.md)).
 
 Aftory pobiera publiczne advisory, zapisuje każdą ich rewizję i porównuje je u siebie z aktualnymi SBOM wszystkich wydań każdej organizacji. Działa bez nowego builda i bez nowego skanu. Dopasowanie, które reguły rozstrzygają, trafia do Finding Registry jako ustalenie skanera `aftory-advisories`. Stamtąd Assessments, NodeEngine i Impact View liczą ekspozycję jak dla każdego innego skanera. Dopasowanie, którego reguły nie rozstrzygają, czeka na człowieka. Nic z tego nie zmienia oceny ani dowodu.
 

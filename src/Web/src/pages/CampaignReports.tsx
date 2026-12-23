@@ -4,6 +4,7 @@ import type { Membership } from '../api/identity';
 import * as reportsApi from '../api/reports';
 import { reportFormats, type CampaignReport, type ReportFormat } from '../api/reports';
 import { questionHref } from '../api/questions';
+import { summaryHref } from '../api/reporting';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
 import { Link } from '../router';
@@ -97,6 +98,7 @@ export function ReportsPanel({ tenant, campaignId, client = reportsApi }: { tena
                     {t(`reports.format.${f}` as MessageKey)}
                   </button>
                 ))}
+                <Link href={summaryHref({ subject: 'campaign_report', reportId: r.id })}>{t('summary.link')}</Link>
                 <Link href={questionHref('report_review', { reportKind: 'campaign_report', reportId: r.id })}>{t('questions.linkReport')}</Link>
               </span>
             </li>

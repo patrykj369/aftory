@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Aftory API
-  version: 1.0.0-draft.51
+  version: 1.0.0-draft.52
   summary: Versioned HTTP contract of the Aftory platform (PSCP-004).
   description: |
     Contract-first description of the MVP API (docs/06 §3). `x-aftory-status` says whether an
@@ -3173,6 +3173,95 @@ paths:
         '400': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
         default: { $ref: '#/components/responses/Problem' }
+  /report-briefs/{subject}:
+    get:
+      tags: [Reports]
+      operationId: getReportBrief
+      summary: >-
+        A short summary of a stored report or a view for one reader, by rules: the counts, dates and facts that reader needs, from
+        one snapshot. The same with AI off. A stored report is read from its bytes after its SHA-256 is checked. Every member.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-098
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - { name: subject, in: path, required: true, schema: { enum: [campaign_report, fleet_report, vulnerability, evidence_gaps] } }
+        - { name: audience, in: query, schema: { enum: [management, operator, technical], default: management } }
+        - { name: reportId, in: query, description: Needed for campaign_report and fleet_report., schema: { type: string, format: uuid } }
+        - { name: vulnerabilityId, in: query, description: Needed for vulnerability., schema: { type: string, maxLength: 100 } }
+        - { name: productId, in: query, description: Narrows vulnerability and evidence_gaps., schema: { type: string, format: uuid } }
+        - { name: customerId, in: query, description: Narrows vulnerability and evidence_gaps., schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Worked out by rules
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReportBrief' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+  /remediation-advice:
+    get:
+      tags: [Vulnerabilities]
+      operationId: getRemediationAdvice
+      summary: >-
+        Proposed next steps for a vulnerability, by rules (docs/76 §4), with the reasons and the records they concern. It starts,
+        assigns and changes nothing. The same with AI off. Every member.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-098
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - { name: vulnerabilityId, in: query, required: true, description: 'The identifier, such as CVE-2026-0001.', schema: { type: string, maxLength: 100 } }
+        - { name: productId, in: query, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Worked out by rules
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RemediationAdvice' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+  /campaigns/{campaignId}/remediation-advice:
+    get:
+      tags: [Campaigns]
+      operationId: getCampaignRemediationAdvice
+      summary: >-
+        Proposed next steps for a campaign's own scope, by rules (docs/76 §4). The plan, decisions and tasks stay independent of it.
+        Every member.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-098
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - { name: campaignId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Worked out by rules
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RemediationAdvice' }
+        '404': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+  /cra-cases/{caseId}/report-material/{stage}:
+    get:
+      tags: [CRA]
+      operationId: getCraReportMaterial
+      summary: >-
+        The fields of one CRA report with what the records hold and what is missing (docs/76 §5). It does not say whether a report
+        is due, declares no compliance and sends nothing. Every member.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-098
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - { name: caseId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: stage, in: path, required: true, schema: { enum: [early_warning, notification, final_report] } }
+      responses:
+        '200':
+          description: Worked out by rules
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CraReportMaterial' }
+        '404': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
 
   /ai/status:
     get:
@@ -3225,7 +3314,7 @@ paths:
               properties:
                 mode: { enum: [disabled, local_only, external_allowed] }
                 provider: { type: [string, 'null'] }
-                features: { type: array, items: { enum: [connection_test, alert_explain, notice_draft, data_answer] } }
+                features: { type: array, items: { enum: [connection_test, alert_explain, notice_draft, data_answer, report_narrative, remediation_advice, cra_draft] } }
                 revision: { type: integer }
                 featureProviders:
                   type: [object, 'null']
@@ -3234,7 +3323,7 @@ paths:
                 consents:
                   type: [array, 'null']
                   description: The features on organisation data whose outside categories the Administrator agrees to send.
-                  items: { enum: [alert_explain, notice_draft] }
+                  items: { enum: [alert_explain, notice_draft, report_narrative, remediation_advice] }
                 tasksPerDay:
                   type: [integer, 'null']
                   minimum: 0
@@ -3413,10 +3502,10 @@ paths:
               additionalProperties: false
               required: [feature]
               properties:
-                feature: { enum: [connection_test, alert_explain, notice_draft, data_answer] }
+                feature: { enum: [connection_test, alert_explain, notice_draft, data_answer, report_narrative, remediation_advice, cra_draft] }
                 refs:
                   type: [object, 'null']
-                  description: 'connection_test takes none; alert_explain takes exactly {"alertId": "<uuid>"}; notice_draft takes exactly {"noticeId": "<uuid>"} (docs/74); data_answer takes {"question": "<key>"}, the scope fields that question takes in GET /data-questions/{question}, and at will "text", the person''s own question, at most 300 characters (docs/75).'
+                  description: 'connection_test takes none; alert_explain takes exactly {"alertId": "<uuid>"}; notice_draft takes exactly {"noticeId": "<uuid>"} (docs/74); data_answer takes {"question": "<key>"}, the scope fields that question takes in GET /data-questions/{question}, and at will "text", the person''s own question, at most 300 characters (docs/75); report_narrative takes {"subject", "audience"} and the scope fields of GET /report-briefs/{subject}; remediation_advice takes {"campaignId"}, or {"vulnerabilityId"} and at will "productId"; cra_draft takes {"caseId", "stage"} (docs/76).'
                 language: { enum: [en, pl] }
       responses:
         '202':
@@ -8892,7 +8981,7 @@ components:
       required: [kind, id, name]
       properties:
         kind:
-          enum: [product, customer, installation, vulnerability, campaign, release, evidence, campaign_report, fleet_report, finding_import]
+          enum: [product, customer, installation, vulnerability, campaign, release, evidence, campaign_report, fleet_report, finding_import, advisory]
         id: { type: string, description: 'The record''s id; for a vulnerability its identifier.' }
         name: { type: string }
     DataAnswer:
@@ -8940,6 +9029,103 @@ components:
         algorithm: { type: string }
         policyRevision: { type: [integer, 'null'] }
         asOf: { type: string, format: date-time }
+    ReportBrief:
+      type: object
+      required: [subject, audience, outcome, unit, inScope, found, undecided, settled, scope, facts, rows, totalRows, limits, algorithm, asOf, snapshot]
+      properties:
+        subject: { enum: [campaign_report, fleet_report, vulnerability, evidence_gaps] }
+        audience: { enum: [management, operator, technical] }
+        outcome: { enum: [found, none, undecided, no_data] }
+        unit: { type: string }
+        inScope: { type: integer, description: The denominator; found, undecided and settled always add up to it. }
+        found: { type: integer }
+        undecided: { type: integer }
+        settled: { type: integer }
+        scope: { type: array, items: { $ref: '#/components/schemas/DataRecord' } }
+        facts:
+          type: array
+          description: What this reader needs, in order.
+          items:
+            type: object
+            required: [id, code, values]
+            properties:
+              id: { type: string, description: What an AI narrative cites. }
+              code: { type: string }
+              values: { type: object, additionalProperties: { type: string } }
+        rows:
+          type: array
+          maxItems: 10
+          description: The first units that match or are undecided; none for management. Rows have the shape of DataAnswer.rows.
+          items: { type: object }
+        totalRows: { type: integer }
+        limits: { type: array, items: { $ref: '#/components/schemas/ReportingLimit' } }
+        algorithm: { type: string }
+        policyRevision: { type: [integer, 'null'] }
+        asOf: { type: string, format: date-time }
+        snapshot: { type: boolean, description: True for a stored report, which shows its own moment and not the state now. }
+        sha256: { type: [string, 'null'], description: Of the stored report's bytes. }
+    ReportingLimit:
+      type: object
+      required: [code]
+      properties:
+        code: { type: string, description: The codes of DataAnswer.limits. }
+        count: { type: [integer, 'null'] }
+    RemediationAdvice:
+      type: object
+      required: [scope, inScope, affected, undecided, settled, steps, limits, algorithm, asOf]
+      properties:
+        scope: { type: array, items: { $ref: '#/components/schemas/DataRecord' } }
+        inScope: { type: integer, description: Installations; affected, undecided and settled always add up to it. }
+        affected: { type: integer }
+        undecided: { type: integer }
+        settled: { type: integer }
+        steps:
+          type: array
+          description: In a fixed order. Empty when nothing follows from the records, which says nothing about being safe.
+          items:
+            type: object
+            required: [action, reasons, records, total]
+            properties:
+              action:
+                enum: [check_advisory, assess_releases, find_fixed_release, open_campaign, update_installations,
+                  decide_new_installations, collect_runtime_evidence, identify_release, confirm_topology, compute_plan,
+                  finish_overdue_tasks, contact_customers, review_exceptions, check_reporting, review_closure]
+              reasons:
+                type: array
+                items:
+                  enum: [no_advisory, no_fix_in_source, advisory_withdrawn, not_assessed, review_required, no_fixed_release,
+                    no_open_campaign, runs_affected_release, new_installations, evidence_missing, restart_needed,
+                    release_not_recognised, topology_open, no_plan, plan_out_of_date, tasks_overdue, no_contact_recorded,
+                    exceptions_ending, known_exploited, closure_holds]
+              count: { type: [integer, 'null'] }
+              unit: { enum: [installations, releases, products, tasks, exceptions, null] }
+              records: { type: array, maxItems: 5, items: { $ref: '#/components/schemas/DataRecord' } }
+              total: { type: integer, description: How many records the step concerns. }
+        limits: { type: array, items: { $ref: '#/components/schemas/ReportingLimit' } }
+        algorithm: { type: string }
+        policyRevision: { type: [integer, 'null'] }
+        asOf: { type: string, format: date-time }
+    CraReportMaterial:
+      type: object
+      required: [caseId, stage, vulnerabilityId, fields, guide, asOf]
+      properties:
+        caseId: { type: string, format: uuid }
+        stage: { enum: [early_warning, notification, final_report] }
+        vulnerabilityId: { type: string }
+        fields:
+          type: array
+          items:
+            type: object
+            required: [key, state, values]
+            properties:
+              key: { type: string }
+              state:
+                enum: [recorded, missing, by_person]
+                description: missing is empty in Aftory; by_person is something Aftory does not keep.
+              values: { type: array, items: { type: string } }
+              record: { oneOf: [{ $ref: '#/components/schemas/DataRecord' }, { type: 'null' }] }
+        guide: { type: string, description: The field guide the list follows. }
+        asOf: { type: string, format: date-time }
     AiTask:
       type: object
       required: [id, feature, featureVersion, refs, state, provider, language, attempts, createdAt, expiresAt]
@@ -8953,7 +9139,7 @@ components:
           type: [string, 'null']
           description: >-
             Why it ended or waits: timeout, rate_limited, provider_error, provider_refused, auth_failed, model_missing,
-            redirect_refused, egress_refused, bad_response, invalid_output:<check> (state_claim, coverage_claim and undecided_claim among them), policy_changed, access_revoked, cancelled_by_person, feature_changed, ai_disabled,
+            redirect_refused, egress_refused, bad_response, invalid_output:<check> (state_claim, coverage_claim, undecided_claim, wrong_count, compliance_claim, safety_claim, action_claim and command among them), policy_changed, access_revoked, cancelled_by_person, feature_changed, ai_disabled,
             circuit_open, budget_exhausted, no_data.
         provider: { type: string }
         model: { type: [string, 'null'] }
@@ -8971,7 +9157,7 @@ components:
       required: [task, stale, sources, truncated, generatedByAi, omitted, redactions]
       properties:
         task: { $ref: '#/components/schemas/AiTask' }
-        result: { type: [object, 'null'], description: The validated answer in the feature's shape; plain text only. }
+        result: { type: [object, 'null'], description: 'The validated answer in the feature''s shape; plain text only. A point of report_narrative or remediation_advice with `review: number_source` names a number that is not in the item it cites (docs/76 §6).' }
         stale: { type: boolean, description: The data the answer rests on changed since. }
         withheld: { type: [string, 'null'], enum: [policy_changed, null] }
         sources:

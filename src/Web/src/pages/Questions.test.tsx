@@ -5,10 +5,11 @@ import { ApiError } from '../api/client';
 import type { Membership } from '../api/identity';
 import { questionHref, type DataAnswer } from '../api/questions';
 import type { AiAssistClient } from '../components/AiAssist';
+import { recordHref } from '../components/DataRows';
 import { I18nProvider } from '../i18n/I18nProvider';
 import type { Locale } from '../i18n/messages';
 import { aiAnswer, aiClient, noAi } from '../testing/ai';
-import { Questions, readQuestion, recordHref, type QuestionsClient } from './Questions';
+import { Questions, readQuestion, type QuestionsClient } from './Questions';
 
 afterEach(() => {
   cleanup();

@@ -115,3 +115,5 @@ Stan 2026-12-21 (PSCP-095): T-AI-01/02/03/05/06/09 dla ustawień, własnych usł
 Stan 2026-12-21 (PSCP-096): T-AI-07/08 dla objaśnienia alertu i szkicu komunikatu, T-AI-09 z faktami alertu, T-AI-10 na korpusie obu funkcji (`IntegrationTests/AdvisoryAssistantTests`, `UnitTests/AdvisoryAssistantTests`, `IntegrationTests/LabOllamaTests`), szczegóły w [docs/74](74_ADVISORY_ASSISTANT.md) §6–7.
 
 Stan 2026-12-22 (PSCP-097): T-AI-01/04/06/07/09 dla pytań o dane i ich opisu, T-AI-10 na korpusie trzech funkcji (`IntegrationTests/DataAssistantTests`, `UnitTests/DataAssistantTests`, `IntegrationTests/LabOllamaTests`), szczegóły w [docs/75](75_DATA_ASSISTANT.md) §6–7.
+
+Stan 2026-12-22 (PSCP-098): T-AI-01/06/07/08/09 dla podsumowań raportów, proponowanych kroków i materiału CRA, T-AI-10 na korpusie sześciu funkcji (`IntegrationTests/ReportingAiTests`, `UnitTests/ReportingTests`, `IntegrationTests/LabOllamaTests`), szczegóły w [docs/76](76_AI_REPORTING.md) §8–9.

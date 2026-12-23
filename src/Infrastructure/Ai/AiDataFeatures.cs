@@ -446,9 +446,38 @@ public static partial class DataClaims
     [GeneratedRegex(@"(?i)\b(\d{1,6})\s+(?:(?!\d)\w+\s+){0,4}?(?:undecided|nierozstrzygni\w*|bez\s+rozstrzygni\w*)|\b(?:undecided|nierozstrzygni\w*)\s*:\s*(\d{1,6})\b")]
     private static partial Regex Undecided();
 
+    // "2 of 12 installations are undecided" counts 2, not 12.
+    [GeneratedRegex(@"(?i)\b(\d{1,6})\s+(?:(?!\d)\w+\s+){0,3}?(?:of|out\s+of|z|ze|spośród)\s+(?:(?!\d)\w+\s+){0,2}?\d{1,6}\b")]
+    private static partial Regex Share();
+
     /// <summary>The largest number of undecided units a text names, 0 when it names none.</summary>
-    public static int CountsUndecided(string text) => Undecided().Matches(text)
-        .Select(m => int.Parse(m.Groups[1].Success ? m.Groups[1].ValueSpan : m.Groups[2].ValueSpan, NumberStyles.None, CultureInfo.InvariantCulture)).DefaultIfEmpty(0).Max();
+    public static int CountsUndecided(string text) => Largest(Undecided(), text);
+
+    [GeneratedRegex(@"(?i)\b(\d{1,6})\s+(?:(?!\d|not\b|nie\b|or\b|lub\b|and\b|i\b)\w+\s+){0,4}?(?:affected|podatn\w*)|\b(?<!not\s)(?:affected|podatnych)\s*:\s*(\d{1,6})\b")]
+    private static partial Regex AffectedCount();
+
+    /// <summary>The largest number of affected units a text names, 0 when it names none.</summary>
+    public static int CountsAffected(string text) => Largest(AffectedCount(), text);
+
+    // "Fixed in 5.3.1" names a version and "the fixed release" a release: neither counts units.
+    [GeneratedRegex("""
+        (?ix)
+          \b(?:fixed|patched|remediated|resolved)\s+(?:in|on|at)\s+(?:all\s+)?(\d{1,6})\b(?!\.\d)
+        | \b(?<!\.)(\d{1,6})(?=\s+(?:(?!\d|not\b|to\b|run\b|runs\b|need\b|needs\b|affected\b|undecided\b)\w+\s+){0,4}?(?:fixed|patched|remediated)\b(?!\s+(?:release|version|one|build)s?\b))
+        | \bnaprawi\w+\s+(?:(?:jest|są|już)\s+)?(?:w|na|u)\s+(\d{1,6})\b(?!\.\d)
+        | \b(?<!\.)(\d{1,6})\s+(?:(?!\d|nie\b|podatn|nierozstrzygn)\w+\s+){0,3}?naprawion\w*
+        """, RegexOptions.CultureInvariant)]
+    private static partial Regex FixedCount();
+
+    /// <summary>The largest number of units a text calls fixed, 0 when it names none.</summary>
+    public static int CountsFixed(string text) => Largest(FixedCount(), text);
+
+    // The last digits of CVE-2026-1234 or 2026-12-01 are not a count of what follows them.
+    [GeneratedRegex(@"\b\w+(?:-\w+)*-\d[\w-]*", RegexOptions.CultureInvariant)]
+    private static partial Regex Identifier();
+
+    private static int Largest(Regex pattern, string text) => pattern.Matches(Share().Replace(Identifier().Replace(text, "it"), "$1"))
+        .Select(m => int.Parse(m.Groups.Values.Skip(1).First(g => g.Success).ValueSpan, NumberStyles.None, CultureInfo.InvariantCulture)).DefaultIfEmpty(0).Max();
 
     /// <summary>A sentence that says something is affected, with nothing in it that leaves it open or denies it.</summary>
     public static bool CallsAffected(string text) =>

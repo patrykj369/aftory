@@ -13,7 +13,7 @@ export const aiStatus = (feature: AiFeatureKey | null, unavailableReason: AiUnav
   updatedAt: null,
   providers: [],
   providerProblems: [],
-  features: (['alert_explain', 'notice_draft', 'data_answer'] as const).map((key) => ({
+  features: (['alert_explain', 'notice_draft', 'data_answer', 'report_narrative', 'remediation_advice', 'cra_draft'] as const).map((key) => ({
     key,
     version: 1,
     roles: ['administrator', 'security-manager', 'operator'],
