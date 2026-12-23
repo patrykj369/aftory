@@ -132,7 +132,8 @@ public sealed class CycloneDxXmlValidator
             }
 
             into.Add(new SbomComponentInfo((string?)c.Attribute("bom-ref"), (string?)c.Attribute("type") ?? "library",
-                c.Element(ns + "group")?.Value, c.Element(ns + "name")?.Value ?? "", c.Element(ns + "version")?.Value, c.Element(ns + "purl")?.Value));
+                c.Element(ns + "group")?.Value, c.Element(ns + "name")?.Value ?? "", c.Element(ns + "version")?.Value, c.Element(ns + "purl")?.Value,
+                c.Element(ns + "cpe")?.Value));
             if (!Flatten(c.Element(ns + "components"), ns, into))
             {
                 return false;

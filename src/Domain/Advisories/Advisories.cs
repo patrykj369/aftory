@@ -4,7 +4,7 @@ using Aftory.Domain.Identity;
 
 namespace Aftory.Domain.Advisories;
 
-/// <summary>Where advisories come from (PSCP-090, docs/68). Both read OSV records; neither sends anything about an organisation.</summary>
+/// <summary>Where advisories come from (PSCP-090, docs/68). All of them are whole public files; none is asked about an organisation's components.</summary>
 public enum AdvisorySourceKind
 {
     /// <summary>The public OSV export of one ecosystem over HTTPS (all.zip once, then modified_id.csv and single records).</summary>
@@ -12,6 +12,15 @@ public enum AdvisorySourceKind
 
     /// <summary>A directory the operator fills (air-gapped): OSV all.zip archives and single OSV JSON records.</summary>
     OsvMirror = 2,
+
+    /// <summary>The NVD yearly and "modified" CVE feeds: scores, and products identified by CPE.</summary>
+    NvdFeed = 3,
+
+    /// <summary>The Microsoft Security Updates API: one document per month, with the build that fixes each product.</summary>
+    MsrcApi = 4,
+
+    /// <summary>The CISA KEV catalogue, passed to each organisation's exploit data (PSCP-083); it holds no advisories.</summary>
+    KevCatalog = 5,
 }
 
 public enum AdvisorySyncOutcome
@@ -30,7 +39,7 @@ public enum AdvisorySyncOutcome
 /// </summary>
 public sealed class AdvisorySource
 {
-    /// <summary>"osv:NuGet", "osv:npm" … or "mirror".</summary>
+    /// <summary>"osv:NuGet", "osv:npm" …, "mirror", "nvd", "msrc" or "kev".</summary>
     public required string Id { get; init; }
     public AdvisorySourceKind Kind { get; init; }
     public string? Ecosystem { get; init; }
@@ -78,7 +87,7 @@ public enum AdvisorySeverity
 }
 
 /// <summary>
-/// A public advisory (OSV record) in its newest revision. The identifier is the record's own; aliases are kept as
+/// A public advisory (an OSV, NVD or MSRC record) in its newest revision. The identifier is the record's own; aliases are kept as
 /// listed and never merge two records. Public data, shared by every organisation on the installation.
 /// </summary>
 public sealed class Advisory
@@ -155,13 +164,13 @@ public sealed class AdvisoryMatch : ITenantOwned
     public Guid TenantId { get; init; }
     public Guid ReleaseId { get; init; }
     public Guid AdvisoryId { get; init; }
-    /// <summary>The component's package URL without qualifiers, the same identity the Finding Registry uses.</summary>
+    /// <summary>The component's package URL, the identity the Finding Registry uses; for a product without one, its CPE.</summary>
     public required string ComponentKey { get; init; }
     public required string ComponentName { get; set; }
     public string? ComponentVersion { get; set; }
     public required string Ecosystem { get; init; }
     public AdvisoryMatchState State { get; set; }
-    /// <summary>Why: version_listed, in_range, version_missing, version_unparsed, range_unsupported, no_range, not_affected, sbom_changed, withdrawn.</summary>
+    /// <summary>Why: version_listed, in_range, version_missing, version_unparsed, range_unsupported, no_range, platform_condition, line_not_listed, no_fixed_build, not_affected, sbom_changed, withdrawn, other_source.</summary>
     public required string Reason { get; set; }
     public int AdvisoryRevision { get; set; }
     public Guid SbomRevisionId { get; set; }
@@ -198,4 +207,30 @@ public sealed class AdvisoryCorrelationState : ITenantOwned
     public DateTimeOffset? LastFullAt { get; set; }
     /// <summary>Set by a person's "check now": the next run compares every release, not only what changed.</summary>
     public bool FullRequested { get; set; }
+}
+
+/// <summary>
+/// A component of an SBOM revision that a package registry does not name but a CPE does: an operating system, a runtime, a
+/// server (docs/68 §3a). Read from the stored SBOM document once; components with a package URL of a registry are not here,
+/// because scanners guess CPEs for them and their packages are compared already.
+/// </summary>
+public sealed class SbomPlatformComponent : ITenantOwned
+{
+    public Guid TenantId { get; init; }
+    public Guid RevisionId { get; init; }
+    public int Ordinal { get; init; }
+    public required string Name { get; init; }
+    public string? Version { get; init; }
+    public required string Cpe { get; init; }
+    /// <summary>Vendor and product of the CPE, lower case: <c>microsoft:windows_server_2022</c>.</summary>
+    public required string Product { get; init; }
+}
+
+/// <summary>Records that an SBOM revision was read for products with a CPE, also when it has none.</summary>
+public sealed class SbomPlatformRead : ITenantOwned
+{
+    public Guid TenantId { get; init; }
+    public Guid RevisionId { get; init; }
+    public int Components { get; init; }
+    public DateTimeOffset ReadAt { get; init; }
 }

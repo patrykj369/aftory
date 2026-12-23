@@ -24,10 +24,11 @@ public enum AdvisorySourceHealth
 public sealed record AdvisorySourceView(AdvisorySource Source, AdvisorySourceHealth Health, AdvisorySyncRun? LastRun);
 
 /// <summary>Components of the current SBOMs by what monitoring can do with them (docs/68 §3).</summary>
-public sealed record AdvisoryCoverage(int Releases, int ReleasesWithSbom, int Components, int Compared, int ListOnly, int NotMonitored);
+public sealed record AdvisoryCoverage(int Releases, int ReleasesWithSbom, int Components, int Compared, int Products, int ListOnly, int NotMonitored);
 
 public sealed record AdvisoryMonitoringStatus(IReadOnlyList<AdvisorySourceView> Sources, AdvisoryCorrelationState? Correlation, JobState? PendingJob,
-    IReadOnlyDictionary<AdvisoryMatchState, int> Counts, AdvisoryCoverage Coverage, bool FeedConfigured, bool MirrorConfigured);
+    IReadOnlyDictionary<AdvisoryMatchState, int> Counts, AdvisoryCoverage Coverage, bool FeedConfigured, bool MirrorConfigured,
+    IReadOnlyList<string> Products);
 
 public sealed record AdvisoryMatchView(AdvisoryMatch Match, Advisory Advisory, string ReleaseExternalId, string ReleaseVersion, Guid ProductId, string ProductName);
 
@@ -67,7 +68,7 @@ public sealed class AdvisoryMonitoring(AftoryDbContext db, ITenantScope scope, A
             return s.ConsecutiveFailures > 0 ? AdvisorySourceHealth.Failing : AdvisorySourceHealth.Pending;
         }
 
-        if (now - s.LastSuccessAt > TimeSpan.FromMinutes(Math.Max(options.Interval.TotalMinutes * 2, options.StaleAfterMinutes)))
+        if (now - s.LastSuccessAt > TimeSpan.FromMinutes(Math.Max(options.IntervalOf(s.Kind).TotalMinutes * 2, options.StaleAfterMinutes)))
         {
             return AdvisorySourceHealth.Stale;
         }
@@ -92,7 +93,8 @@ public sealed class AdvisoryMonitoring(AftoryDbContext db, ITenantScope scope, A
             .OrderByDescending(j => j.CreatedAt).Select(j => (JobState?)j.State).FirstOrDefaultAsync(ct);
         var counts = (await db.AdvisoryMatches.GroupBy(m => m.State).Select(g => new { g.Key, Count = g.Count() }).ToListAsync(ct))
             .ToDictionary(c => c.Key, c => c.Count);
-        return new AdvisoryMonitoringStatus(views, state, pending, counts, await CoverageAsync(ct), options.Ecosystems.Count > 0, !string.IsNullOrWhiteSpace(options.MirrorPath));
+        return new AdvisoryMonitoringStatus(views, state, pending, counts, await CoverageAsync(ct), options.Ecosystems.Count > 0 || options.Nvd || options.Msrc,
+            !string.IsNullOrWhiteSpace(options.MirrorPath), options.ComparesProducts ? options.ProductKeys : []);
     }
 
     private async Task<AdvisoryCoverage> CoverageAsync(CancellationToken ct)
@@ -119,7 +121,11 @@ public sealed class AdvisoryMonitoring(AftoryDbContext db, ITenantScope scope, A
             """).SingleAsync(ct);
         var compared = rows.Where(r => Compared.Contains(r.Type)).Sum(r => r.Count);
         var listOnly = rows.Where(r => ListOnly.Contains(r.Type)).Sum(r => r.Count);
-        return new AdvisoryCoverage(releases, withSbom, total, compared, listOnly, total - compared - listOnly);
+        var followed = options.ComparesProducts ? options.ProductKeys.ToArray() : [];
+        var products = followed.Length == 0 ? 0 : await db.SbomPlatformComponents.AsNoTracking()
+            .CountAsync(c => followed.Contains(c.Product) && db.SbomRevisions.Any(r => r.Id == c.RevisionId
+                && r.Revision == db.SbomRevisions.Where(x => x.ReleaseId == r.ReleaseId).Max(x => x.Revision)), ct);
+        return new AdvisoryCoverage(releases, withSbom, total, compared, products, listOnly, total - compared - listOnly - products);
     }
 
     private sealed record TypeCount(string Type, int Count);

@@ -129,7 +129,7 @@ public sealed class SpdxValidator
                     }
 
                     components.Add(new SbomComponentInfo(Text(p, "SPDXID"), Type(Text(p, "primaryPackagePurpose")), null,
-                        Text(p, "name") ?? "", Text(p, "versionInfo"), Purl(p)));
+                        Text(p, "name") ?? "", Text(p, "versionInfo"), Purl(p), Cpe(p)));
                 }
             }
 
@@ -232,6 +232,13 @@ public sealed class SpdxValidator
 
         return null;
     }
+
+    /// <summary>The first CPE external reference, 2.3 before 2.2.</summary>
+    private static string? Cpe(JsonElement package) =>
+        package.TryGetProperty("externalRefs", out var refs)
+            ? refs.EnumerateArray().Where(r => Text(r, "referenceCategory") == "SECURITY" && Text(r, "referenceType") is "cpe23Type" or "cpe22Type")
+                .OrderBy(r => Text(r, "referenceType") == "cpe23Type" ? 0 : 1).Select(r => Text(r, "referenceLocator")).FirstOrDefault()
+            : null;
 
     /// <summary>SPDX primary package purpose in the CycloneDX component type vocabulary used by the rest of Aftory.</summary>
     private static string Type(string? purpose) => purpose switch

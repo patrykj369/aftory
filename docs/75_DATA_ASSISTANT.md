@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 -->
 # 75. Pytania o dane i asystent danych (PSCP-097)
 
-**Status:** PSCP-097 zaimplementowane w PR, do akceptacji (2026-12-22). Specyfikacja: [docs/67](67_AI_LLM_INTEGRATION.md) §5, FR-097–098, testy T-AI-01/04/07/09/10 ([docs/08](08_TEST_VALIDATION.md)). Opiera się na bramie [docs/71](71_AI_GATEWAY.md), adapterach [docs/72](72_AI_ADAPTERS.md), prywatności [docs/73](73_AI_PRIVACY.md) i kontroli ugruntowania z [docs/74](74_ADVISORY_ASSISTANT.md) §5.
+**Status:** PSCP-097 scalone 2026-12-22 (PR #79). Specyfikacja: [docs/67](67_AI_LLM_INTEGRATION.md) §5, FR-097–098, testy T-AI-01/04/07/09/10 ([docs/08](08_TEST_VALIDATION.md)). Opiera się na bramie [docs/71](71_AI_GATEWAY.md), adapterach [docs/72](72_AI_ADAPTERS.md), prywatności [docs/73](73_AI_PRIVACY.md) i kontroli ugruntowania z [docs/74](74_ADVISORY_ASSISTANT.md) §5.
 
 Strona „Pytania o dane” odpowiada na siedem stałych pytań o dane organizacji. Odpowiedź liczy Aftory regułami i pokazuje ją każdemu członkowi organizacji, także z AI wyłączonym: zakres, trafienia, to, co nierozstrzygnięte, czas, ograniczenia i link do każdego rekordu. Z włączoną funkcją AI lokalny model może tę odpowiedź opisać zwykłymi słowami i odpowiedzieć na dodatkowe pytanie o te same wiersze.
 

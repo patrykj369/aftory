@@ -27,7 +27,8 @@ public sealed record CorrelationResult(int Releases, int Found, int Changed, int
 /// advisories name, records what changed as match events, and passes matched and confirmed findings to the Finding
 /// Registry as scanner "aftory-advisories". It never writes an assessment, evidence or a node state.
 /// </summary>
-public sealed class AdvisoryCorrelator(AftoryDbContext db, ITenantScope scope, FindingImports findings, Alerts.AlertTrigger alerts, AdvisoryOptions options, IClock clock)
+public sealed class AdvisoryCorrelator(AftoryDbContext db, ITenantScope scope, FindingImports findings, Alerts.AlertTrigger alerts, AdvisoryOptions options,
+    SbomPlatforms platforms, IClock clock)
 {
     public const string Scanner = "aftory-advisories";
     public const string ImportPrefix = "aftory-advisories-";
@@ -39,6 +40,11 @@ public sealed class AdvisoryCorrelator(AftoryDbContext db, ITenantScope scope, F
 
     public async Task<CorrelationResult> RunAsync(CancellationToken ct)
     {
+        if (options.ComparesProducts)
+        {
+            await platforms.ReadNewAsync(ct);
+        }
+
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         // One correlation per organisation at a time; a second job waits and then finds nothing new.
         await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended({"advisories:" + Tenant.ToString("N")}, 0))", ct);
@@ -81,6 +87,10 @@ public sealed class AdvisoryCorrelator(AftoryDbContext db, ITenantScope scope, F
                             touched.Add(releaseOf[row.RevisionId]);
                         }
                     }
+
+                    var products = await db.SbomPlatformComponents.AsNoTracking().Where(c => batch.Contains(c.RevisionId))
+                        .Select(c => new { c.RevisionId, c.Product }).ToListAsync(ct);
+                    touched.UnionWith(products.Where(p => keys.Contains((Cpe.Ecosystem, p.Product))).Select(p => releaseOf[p.RevisionId]));
                 }
 
                 touched.UnionWith(await db.AdvisoryMatches.Where(m => changed.Contains(m.AdvisoryId)).Select(m => m.ReleaseId).Distinct().ToListAsync(ct));
@@ -122,7 +132,8 @@ public sealed class AdvisoryCorrelator(AftoryDbContext db, ITenantScope scope, F
             .Select(r => new { r.ReleaseId, r.Id, r.ImportedAt }).ToListAsync(ct))
         .ToDictionary(r => r.ReleaseId, r => (r.Id, r.ImportedAt));
 
-    private sealed record Hit(Advisory Advisory, PackageCoordinates Component, string Purl, MatchVerdict Verdict);
+    // Key: what identifies the component, its package URL, or its CPE when it has none.
+    private sealed record Hit(Advisory Advisory, PackageCoordinates Component, string Key, MatchVerdict Verdict);
 
     private async Task<(int Found, int Changed, int Resolved, int Submitted)> CorrelateReleaseAsync(Guid releaseId, Guid revisionId, DateTimeOffset now,
         CancellationToken ct)
@@ -134,8 +145,12 @@ public sealed class AdvisoryCorrelator(AftoryDbContext db, ITenantScope scope, F
                 .Where(p => p.Length <= 500)
                 .Select(p => (Purl: p, Coordinates: PackageUrl.Parse(p)))
                 .Where(x => x.Coordinates is not null)
-                .Select(x => (x.Purl, Coordinates: x.Coordinates!))
+                .Select(x => (Key: x.Purl, Coordinates: x.Coordinates!, x.Coordinates!.Version))
                 .ToList();
+            components.AddRange((await db.SbomPlatformComponents.AsNoTracking().Where(c => c.RevisionId == revisionId).OrderBy(c => c.Ordinal).ToListAsync(ct))
+                .DistinctBy(c => (c.Cpe, c.Version))
+                .Select(c => (c.Cpe, new PackageCoordinates("cpe", Cpe.Ecosystem, c.Product, c.Name, c.Version ?? Cpe.Parse(c.Cpe)?.Version),
+                    SbomPlatforms.ComparedVersion(c))));
             var ecosystems = components.Select(c => c.Coordinates.Ecosystem).Distinct().ToList();
             var names = components.Select(c => c.Coordinates.Name).Distinct().ToList();
             var packages = new List<AdvisoryPackage>();
@@ -147,7 +162,7 @@ public sealed class AdvisoryCorrelator(AftoryDbContext db, ITenantScope scope, F
             var advisoryIds = packages.Select(p => p.AdvisoryId).Distinct().ToList();
             var advisories = await db.Advisories.AsNoTracking().Where(a => advisoryIds.Contains(a.Id)).ToDictionaryAsync(a => a.Id, ct);
             var byKey = packages.ToLookup(p => (p.Ecosystem, p.Name));
-            foreach (var (purl, coordinates) in components)
+            foreach (var (component, coordinates, version) in components)
             {
                 foreach (var package in byKey[(coordinates.Ecosystem, coordinates.Name)])
                 {
@@ -157,29 +172,30 @@ public sealed class AdvisoryCorrelator(AftoryDbContext db, ITenantScope scope, F
                         continue;
                     }
 
-                    var verdict = AdvisoryRules.Evaluate(coordinates.Ecosystem, OsvRecords.ReadRanges(package.Ranges), package.Versions, coordinates.Version);
+                    var verdict = AdvisoryRules.Evaluate(coordinates.Ecosystem, OsvRecords.ReadRanges(package.Ranges), package.Versions, version);
                     if (verdict.State is null)
                     {
                         continue;
                     }
 
-                    var key = (advisory.Id, purl);
+                    var key = (advisory.Id, component);
                     // One advisory can name a package twice (two ranges); a match wins over a candidate.
                     if (!hits.TryGetValue(key, out var earlier) || (earlier.Verdict.State == AdvisoryMatchState.Candidate && verdict.State == AdvisoryMatchState.Matched))
                     {
-                        hits[key] = new Hit(advisory, coordinates, purl, verdict);
+                        hits[key] = new Hit(advisory, coordinates, component, verdict);
                     }
                 }
             }
         }
 
         var existing = await db.AdvisoryMatches.Where(m => m.ReleaseId == releaseId).ToListAsync(ct);
+        var elsewhere = KeepOneSource(hits, existing);
         var withdrawn = await db.Advisories.AsNoTracking().Where(a => existing.Select(m => m.AdvisoryId).Contains(a.Id) && a.WithdrawnAt != null)
             .Select(a => a.Id).ToListAsync(ct);
         int found = 0, changed = 0, resolved = 0;
         foreach (var hit in hits.Values)
         {
-            var match = existing.SingleOrDefault(m => m.AdvisoryId == hit.Advisory.Id && m.ComponentKey == hit.Purl);
+            var match = existing.SingleOrDefault(m => m.AdvisoryId == hit.Advisory.Id && m.ComponentKey == hit.Key);
             var state = hit.Verdict.State!.Value;
             if (match is null)
             {
@@ -189,7 +205,7 @@ public sealed class AdvisoryCorrelator(AftoryDbContext db, ITenantScope scope, F
                     TenantId = Tenant,
                     ReleaseId = releaseId,
                     AdvisoryId = hit.Advisory.Id,
-                    ComponentKey = hit.Purl,
+                    ComponentKey = hit.Key,
                     ComponentName = hit.Component.DisplayName,
                     ComponentVersion = hit.Component.Version,
                     Ecosystem = hit.Component.Ecosystem,
@@ -238,7 +254,7 @@ public sealed class AdvisoryCorrelator(AftoryDbContext db, ITenantScope scope, F
         foreach (var match in existing.Where(m => m.State != AdvisoryMatchState.Resolved && !hits.ContainsKey((m.AdvisoryId, m.ComponentKey))))
         {
             match.State = AdvisoryMatchState.Resolved;
-            match.Reason = withdrawn.Contains(match.AdvisoryId) ? "withdrawn" : "sbom_changed";
+            match.Reason = withdrawn.Contains(match.AdvisoryId) ? "withdrawn" : elsewhere.Contains((match.AdvisoryId, match.ComponentKey)) ? "other_source" : "sbom_changed";
             match.ChangedAt = now;
             match.EvaluatedAt = now;
             match.SbomRevisionId = revisionId == Guid.Empty ? match.SbomRevisionId : revisionId;
@@ -249,6 +265,31 @@ public sealed class AdvisoryCorrelator(AftoryDbContext db, ITenantScope scope, F
         await db.SaveChangesAsync(ct);
         var submitted = await SubmitAsync(releaseId, revisionId, now, ct) ? 1 : 0;
         return (found, changed, resolved, submitted);
+    }
+
+    /// <summary>
+    /// NVD and MSRC both describe a Microsoft CVE; one product with one CVE is one match, one alert and one finding. A decided
+    /// match wins over a candidate, then the source that already has an open match stays, then the vendor comes first.
+    /// Returns what was left out.
+    /// </summary>
+    private static HashSet<(Guid, string)> KeepOneSource(Dictionary<(Guid Advisory, string Key), Hit> hits, List<AdvisoryMatch> existing)
+    {
+        var dropped = new HashSet<(Guid, string)>();
+        var open = existing.Where(m => m.State != AdvisoryMatchState.Resolved).Select(m => (m.AdvisoryId, m.ComponentKey)).ToHashSet();
+        foreach (var same in hits.Values.Where(h => h.Component.Ecosystem == Cpe.Ecosystem)
+                     .GroupBy(h => (h.Key, OsvRecords.FindingIdentity(h.Advisory.Identifier, h.Advisory.Aliases).Id)).Where(g => g.Count() > 1).ToList())
+        {
+            foreach (var other in same.OrderBy(h => h.Verdict.State == AdvisoryMatchState.Matched ? 0 : 1)
+                         .ThenBy(h => open.Contains((h.Advisory.Id, h.Key)) ? 0 : 1)
+                         .ThenBy(h => h.Advisory.Identifier.StartsWith(MsrcRecords.Prefix, StringComparison.Ordinal) ? 0 : 1)
+                         .ThenBy(h => h.Advisory.Identifier, StringComparer.Ordinal).Skip(1))
+            {
+                hits.Remove((other.Advisory.Id, other.Key));
+                dropped.Add((other.Advisory.Id, other.Key));
+            }
+        }
+
+        return dropped;
     }
 
     public void Record(AdvisoryMatch match, Guid? actor, string? note, string? reason = null) =>
@@ -317,14 +358,16 @@ public sealed class AdvisoryCorrelator(AftoryDbContext db, ITenantScope scope, F
             ["schemaVersion"] = 1,
             ["importId"] = $"{ImportPrefix}{digest}-{now.UtcDateTime.ToString("yyyyMMddHHmmssfff", CultureInfo.InvariantCulture)}",
             ["releaseExternalId"] = release,
-            ["scanner"] = new JsonObject { ["name"] = Scanner, ["version"] = AftoryVersion.Current, ["database"] = "osv" },
+            ["scanner"] = new JsonObject { ["name"] = Scanner, ["version"] = AftoryVersion.Current, ["database"] = entries.Any(e => !e.ComponentKey.StartsWith("pkg:", StringComparison.Ordinal)) ? "osv, nvd, msrc" : "osv" },
             ["scannedAt"] = now.UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ss.fffZ", CultureInfo.InvariantCulture),
             ["findings"] = new JsonArray([.. entries.Select(e =>
             {
                 var finding = new JsonObject
                 {
                     ["vulnerabilityId"] = e.Id,
-                    ["component"] = new JsonObject { ["purl"] = e.ComponentKey, ["name"] = e.ComponentName, ["version"] = e.Version },
+                    ["component"] = e.ComponentKey.StartsWith("pkg:", StringComparison.Ordinal)
+                        ? new JsonObject { ["purl"] = e.ComponentKey, ["name"] = e.ComponentName, ["version"] = e.Version }
+                        : new JsonObject { ["name"] = e.ComponentName, ["version"] = e.Version },
                     ["severity"] = e.Severity,
                     ["sourceFindingId"] = e.Source,
                 };

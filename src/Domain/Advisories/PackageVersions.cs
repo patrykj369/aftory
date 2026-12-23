@@ -12,6 +12,18 @@ namespace Aftory.Domain.Advisories;
 /// </summary>
 public static class PackageVersions
 {
+    /// <summary>A version range of a CPE product (NVD), in the order of dotted numbers.</summary>
+    public const string CpeRange = "CPE";
+
+    /// <summary>The same, but the source ties it to something the SBOM does not say (a platform, an edition): inside is a candidate.</summary>
+    public const string CpeConditionalRange = "CPE_CONDITIONAL";
+
+    /// <summary>The builds in which a vendor fixed a product, one per release line (MSRC); see <see cref="AdvisoryRules.FixedBuilds"/>.</summary>
+    public const string FixedBuildsRange = "FIXED_BUILDS";
+
+    /// <summary>The same, tied to a platform the SBOM does not say.</summary>
+    public const string FixedBuildsConditionalRange = "FIXED_BUILDS_CONDITIONAL";
+
     private static readonly HashSet<string> SemVerEcosystems = new(StringComparer.Ordinal) { "npm", "Go", "crates.io", "Hex", "Pub" };
 
     /// <summary>Whether this ecosystem's own order ("ECOSYSTEM" ranges) is implemented.</summary>
@@ -33,6 +45,11 @@ public static class PackageVersions
             return NuGetVersion.TryParse(a, out var x) && NuGetVersion.TryParse(b, out var y) ? x.CompareTo(y) : null;
         }
 
+        if (rangeType is CpeRange or CpeConditionalRange)
+        {
+            return Numbers(a) is { } x && Numbers(b) is { } y ? CompareNumbers(x, y) : null;
+        }
+
         return null;
     }
 
@@ -47,6 +64,8 @@ public static class PackageVersions
         return ecosystem switch
         {
             "NuGet" => NuGetVersion.TryParse(listed, out var x) && NuGetVersion.TryParse(version, out var y) && x.CompareTo(y) == 0,
+            Cpe.Ecosystem => string.Equals(listed, version, StringComparison.OrdinalIgnoreCase)
+                || (Numbers(listed) is { } p && Numbers(version) is { } q && CompareNumbers(p, q) == 0),
             "PyPI" => string.Equals(listed, version, StringComparison.OrdinalIgnoreCase),
             _ => SemVerEcosystems.Contains(ecosystem) && SemVer.TryParse(listed, out var s) && SemVer.TryParse(version, out var t) && s.CompareTo(t) == 0,
         };
@@ -168,6 +187,31 @@ public static class PackageVersions
             c = c != 0 ? c : D.CompareTo(other.D);
             return c != 0 ? Math.Sign(c) : ComparePre(Pre, other.Pre, ignoreCase: true);
         }
+    }
+
+    /// <summary>
+    /// A dotted number of one to six parts (<c>10.0.20348.2762</c>), the only version of a CPE product whose order is certain;
+    /// null for letters, updates and anything else ("1.1.1k", "11.0.0:preview1").
+    /// </summary>
+    public static long[]? Numbers(string text)
+    {
+        var parts = text.Trim().Split('.');
+        return parts.Length is >= 1 and <= 6 && parts.All(Number) ? [.. parts.Select(p => long.Parse(p, CultureInfo.InvariantCulture))] : null;
+    }
+
+    /// <summary>Part by part; a missing part counts as 0.</summary>
+    public static int CompareNumbers(long[] a, long[] b)
+    {
+        for (var i = 0; i < Math.Max(a.Length, b.Length); i++)
+        {
+            var c = (i < a.Length ? a[i] : 0).CompareTo(i < b.Length ? b[i] : 0);
+            if (c != 0)
+            {
+                return c;
+            }
+        }
+
+        return 0;
     }
 
     private static bool Number(string s) => s.Length is > 0 and <= 18 && s.All(char.IsAsciiDigit);

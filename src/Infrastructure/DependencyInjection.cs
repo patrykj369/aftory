@@ -142,6 +142,7 @@ public static class DependencyInjection
         services.AddSingleton(configuration.GetSection("Advisories").Get<Advisories.AdvisoryOptions>() ?? new Advisories.AdvisoryOptions());
         services.AddSingleton<Advisories.AdvisoryTransport>();
         services.AddSingleton<Advisories.AdvisorySync>();
+        services.AddScoped<Advisories.SbomPlatforms>();
         services.AddScoped<Advisories.AdvisoryCorrelator>();
         services.AddScoped<Advisories.AdvisoryMonitoring>();
         services.AddScoped<IJobHandler, Advisories.AdvisoryCorrelationHandler>();

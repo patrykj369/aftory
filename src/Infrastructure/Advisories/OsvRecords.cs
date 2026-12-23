@@ -61,12 +61,7 @@ public static partial class OsvRecords
         }
 
         var aliases = Strings(o["aliases"]).Where(a => a.Length is > 0 and <= 100 && a != id).Distinct(StringComparer.Ordinal).Take(50).ToList();
-        var summary = Text(o, "summary") ?? Text(o, "details");
-        if (summary is not null)
-        {
-            summary = string.Join(' ', summary.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
-            summary = summary.Length <= 300 ? summary : summary[..299] + "…";
-        }
+        var summary = Shorten(Text(o, "summary") ?? Text(o, "details"));
 
         string? vector = null;
         if (o["severity"] is JsonArray severities)
@@ -174,6 +169,18 @@ public static partial class OsvRecords
 
         var cves = aliases.Where(a => Cve().IsMatch(a)).ToList();
         return cves.Count == 1 ? (cves[0], [id, .. aliases.Where(a => a != cves[0])]) : (id, aliases);
+    }
+
+    /// <summary>One line of at most 300 characters: advisory texts are shown, never trusted as more.</summary>
+    internal static string? Shorten(string? text)
+    {
+        if (text is null)
+        {
+            return null;
+        }
+
+        var line = string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        return line.Length <= 300 ? line : line[..299] + "…";
     }
 
     private static bool SafeUrl(string? url) =>

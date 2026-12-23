@@ -111,6 +111,8 @@ public sealed class AftoryDbContext(DbContextOptions<AftoryDbContext> options, I
     public DbSet<Domain.Advisories.Advisory> Advisories => Set<Domain.Advisories.Advisory>();
     public DbSet<Domain.Advisories.AdvisoryRevision> AdvisoryRevisions => Set<Domain.Advisories.AdvisoryRevision>();
     public DbSet<Domain.Advisories.AdvisoryPackage> AdvisoryPackages => Set<Domain.Advisories.AdvisoryPackage>();
+    public DbSet<Domain.Advisories.SbomPlatformComponent> SbomPlatformComponents => Set<Domain.Advisories.SbomPlatformComponent>();
+    public DbSet<Domain.Advisories.SbomPlatformRead> SbomPlatformReads => Set<Domain.Advisories.SbomPlatformRead>();
     public DbSet<Domain.Advisories.AdvisoryMatch> AdvisoryMatches => Set<Domain.Advisories.AdvisoryMatch>();
     public DbSet<Domain.Advisories.AdvisoryMatchEvent> AdvisoryMatchEvents => Set<Domain.Advisories.AdvisoryMatchEvent>();
     public DbSet<Domain.Advisories.AdvisoryCorrelationState> AdvisoryCorrelationStates => Set<Domain.Advisories.AdvisoryCorrelationState>();
