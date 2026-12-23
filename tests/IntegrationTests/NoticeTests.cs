@@ -596,8 +596,15 @@ public class NoticeTests(PostgresApiFactory factory) : IClassFixture<PostgresApi
         await Status(await admin.PostAsJsonAsync(U($"/api/v1/customer-notices/{notice.Notice.Id}/send"), new { revision = 2 }), HttpStatusCode.Accepted);
         await Expect<Contact>(await admin.PostAsJsonAsync(U($"/api/v1/customer-contacts/{withdrawn.Id}/status"), new { status = "do_not_contact", note = "Asked to stop." }));
         var runner = factory.Services.GetRequiredService<JobRunner>();
-        await runner.RunDueAsync(50, CancellationToken.None);
+        // One job at a time until both had their first turn: the test host retries after milliseconds, so a longer run could
+        // use up every attempt of the busy one on a slow machine.
         var midway = await GetAsync(admin, notice.Notice.Id);
+        for (var i = 0; i < 50 && midway.Deliveries.Any(d => d.Status == "queued"); i++)
+        {
+            await runner.RunDueAsync(1, CancellationToken.None);
+            midway = await GetAsync(admin, notice.Notice.Id);
+        }
+
         Assert.Equal("retrying", midway.Deliveries.Single(d => d.ContactId != withdrawn.Id).Status);
         Assert.Equal(("cancelled", "The contact is no longer active and confirmed."),
             (midway.Deliveries.Single(d => d.ContactId == withdrawn.Id).Status, midway.Deliveries.Single(d => d.ContactId == withdrawn.Id).LastError));

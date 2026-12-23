@@ -30,7 +30,17 @@ describe('AppShell', () => {
       within(security)
         .getAllByRole('link')
         .map((a) => a.textContent),
-    ).toEqual(['Vulnerabilities', 'Security alerts', 'Advisory monitoring', 'Gap Planner', 'Campaigns', 'Customer notices', 'CRA reporting', 'Exploit data']);
+    ).toEqual([
+      'Vulnerabilities',
+      'Security alerts',
+      'Advisory monitoring',
+      'Gap Planner',
+      'Campaigns',
+      'Customer notices',
+      'Vulnerability reports',
+      'CRA reporting',
+      'Exploit data',
+    ]);
     expect(within(security).getByRole('link', { name: 'Campaigns' }).getAttribute('aria-current')).toBe('location');
     expect(within(nav).getByRole('list', { name: 'Products and fleet' })).toBeTruthy();
     expect(within(nav).getByRole('list', { name: 'Evidence sources' })).toBeTruthy();
