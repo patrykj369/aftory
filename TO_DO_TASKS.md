@@ -62,16 +62,30 @@ Wszystkie pozycje M6 z 2026-12-10 są w DONE_TASKS.md (ostatnia PSCP-089, 2026-1
 
 ## Propozycje po porównaniu z konkurencją i mapie CRA (2026-12-23)
 
-Uzasadnienie i kolejność: [docs/78](docs/78_COMPETITORS.md) §4, [docs/77](docs/77_CRA_SCOPE.md) §3–5. Właściciel polecił 2026-12-23 realizować je po kolei: PSCP-101, 099, 100, 102, 103; PSCP-104 przed pierwszym publicznym wydaniem. Żadna funkcja nie wysyła niczego do organów ani klientów bez jawnej akcji osoby i nie deklaruje zgodności z CRA.
+Uzasadnienie i kolejność: [docs/78](docs/78_COMPETITORS.md) §4, [docs/77](docs/77_CRA_SCOPE.md) §3–5. Właściciel polecił 2026-12-23 realizować je po kolei: PSCP-101 (w DONE, PR #83), 099, 100, 102, 103; PSCP-104 przed pierwszym publicznym wydaniem. Żadna funkcja nie wysyła niczego do organów ani klientów bez jawnej akcji osoby i nie deklaruje zgodności z CRA.
 
 | ID | P | Zadanie | Zależności | AC / wymagania |
 |---|---|---|---|---|
-| PSCP-101 | P1 | Poważne incydenty w zegarze CRA | 085, 098 | Drugi rodzaj sprawy (art. 14 ust. 3–5): 24 h, 72 h, raport do miesiąca od zgłoszenia; ślad tylko do dopisywania, materiał do zgłoszenia, bez wysyłki do SRP. Gotowe w PR, do scalenia (docs/54 §1a) |
 | PSCP-099 | P1 | Przyjmowanie zgłoszeń podatności (CVD) | 014 | Skrzynka zgłoszeń z triage i terminem odpowiedzi, `security.txt` i wzór polityki do publikacji; formularz publiczny opcjonalny i domyślnie wyłączony (limity, bez konta, threat model); przyjęte zgłoszenie staje się ustaleniem do oceny |
 | PSCP-100 | P1 | Publiczne advisory w CSAF 2.0 | 092, 061 | Z zatwierdzonej wersji komunikatu, bez danych klientów, walidacja schematem, podpis, jawna publikacja przez osobę, HTML i JSON do pobrania |
 | PSCP-102 | P1 | Dokumentacja techniczna i gotowość wydania | 011, 046, 061, 084 | Lista gotowości z brakami, miejsce na ocenę ryzyka i datę końca wsparcia, ZIP z manifestem SHA-256; mówi, czego nie zawiera |
 | PSCP-103 | P1 | Widok dla klienta: jego instalacje, advisory, SBOM i VEX | 084, 100 | Tylko odczyt, zakres jednego klienta, wygasający dostęp i odwołanie, audyt, testy izolacji; wymaga decyzji, bo portal klienta był w P2 |
 | PSCP-104 | P0 | Aftory jako produkt w rozumieniu CRA | — | Przed pierwszym publicznym wydaniem: `SECURITY.md` z kontaktem i polityką, ocena ryzyka, okres wsparcia (decyzja właściciela), procedura zgłoszeń art. 14, informacje z zał. II |
+
+## Kolejne języki dla SDK (decyzja właściciela 2026-12-23)
+
+Dziś dowód „co naprawdę działa” zbiera SDK dla .NET (docs/41) i JVM (docs/58). Produkty w innych językach można zarejestrować, ale trzeba samemu zbudować pomiar przez API. Uzasadnienie wyboru: [docs/15](docs/15_POST_RELEASE_INTELLIGENCE.md) §2.2. Realizacja po zadaniach CRA powyżej, chyba że właściciel zmieni kolejność.
+
+Wspólne AC (ADR-026), dla każdego zadania 106–110: najpierw spike w labie, co w danym runtime jest dowodem załadowanego kodu, a nie pliku na dysku; trzy buildy, w tym dwa z tą samą etykietą; start, heartbeat, podmiana bez restartu, restart, rollback, opt-out; manifest przez `aftory-emit`; metoda poza domyślną polityką dowodów; bez zmian w regułach zaufania; pomiar narzutu; SBOM, licencje i skan nowego pakietu w bramce. Bez publikacji w rejestrach pakietów przed PSCP-058. „Wspierane” dopiero po testach w danym środowisku.
+
+| ID | P | Zadanie | Zależności | AC / wymagania |
+|---|---|---|---|---|
+| PSCP-105 | P1 | Wspólna specyfikacja kolektora i zestaw testów zgodności | 044, 089 | Jeden opis zachowania (opt-in i opt-out, token, kolejka, ponowienia, limity, logi bez sekretów) i jeden zestaw scenariuszy, który musi przejść każdy SDK; .NET i JVM przechodzą go bez zmiany zachowania; rozstrzygnięte, jak zapisać wydanie złożone z tysięcy plików źródłowych w limicie zdarzenia 1 MiB |
+| PSCP-106 | P1 | Collector SDK dla Pythona | 105 | Aplikacja webowa i worker; kilka procesów na węźle (np. Gunicorn); kod aplikacji i zależności z `site-packages`; sprawdzone, jak odróżnić plik zmieniony po imporcie |
+| PSCP-107 | P1 | Collector SDK dla Node.js (JavaScript i TypeScript) | 105 | CommonJS i ESM, aplikacja zwykła i w bundlu, tryb cluster; TypeScript mierzony jako wynikowy JavaScript |
+| PSCP-108 | P1 | Collector SDK dla C i C++ | 105 | Mała biblioteka z C ABI bez dużych zależności; tożsamość pliku wykonywalnego i załadowanych bibliotek współdzielonych; Linux i Windows opisane osobno; ograniczenie dla bibliotek linkowanych statycznie opisane wprost |
+| PSCP-109 | P1 | Collector SDK dla PHP | 105 | PHP-FPM i CLI; żądania żyją krótko, więc spike rozstrzyga, kto wysyła heartbeat i co z OPcache jest dowodem; pakiet Composer |
+| PSCP-110 | P2 | Collector SDK dla Go i Rust | 105, 108 | Jeden statyczny plik wykonywalny: metoda z PSCP-108 z cienkimi pakietami dla obu języków; skrót uruchomionego pliku, a nie tego, który leży teraz pod ścieżką |
 
 ## P1 — po pełnym pionowym przepływie i decyzji
 

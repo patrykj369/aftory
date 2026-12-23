@@ -129,6 +129,7 @@ Właściciel zatwierdził kierunek opcjonalnego, niezależnego od dostawcy wspar
 | Wywiady z firmami (PSCP-053) | Usunięte z backlogu | Bramki G1 i G2 nie są prowadzone. Nie są zaliczone: popyt i gotowość firm do udostępnienia danych pozostają niezbadane, a dokumenty nie mogą twierdzić inaczej. G3, G4 i G5 bez zmian |
 | Przegląd prawny (PSCP-057, PSCP-058) | Bez prawnika; analizę i projekty umów przygotowuje Claude na podstawie tekstów aktów i wytycznych | Dokumenty mówią wprost, że nie były sprawdzone przez prawnika i nie są poradą prawną. Projekty zaczynają obowiązywać dopiero po akceptacji właściciela |
 | Kolejność dalszych prac | Realizować listę z [docs/78](78_COMPETITORS.md) §4 | PSCP-101, 099, 100, 102, 103; PSCP-104 przed pierwszym publicznym wydaniem. Mapa: [docs/80](80_FEATURE_MAP.md) |
+| Kolejne języki SDK | Rozszerzyć poza .NET i Javę o Pythona, C++, PHP i inne popularne języki | Zadania PSCP-105–110 w backlogu; dobór i kolejność: [docs/15](15_POST_RELEASE_INTELLIGENCE.md) §2.2 |
 | Właściciel praw (PSCP-001) | Patryk Jabłoński, osoba fizyczna; publiczny kontakt licencyjny | [NOTICE.md](../NOTICE.md) |
 
 ## 7. Co dalej
