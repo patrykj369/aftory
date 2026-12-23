@@ -40,6 +40,7 @@ Jak Aftory wie, kim jest użytkownik, do której organizacji należy i co wolno 
 | `IdentityService.ActiveMembershipsAsync` | Własne członkostwa zalogowanego użytkownika, zanim jest wybrany tenant |
 | `IdentityService.CreateTenantAsync` | Nowa organizacja nie ma jeszcze zakresu: jej pierwsze wiersze (zaproszenie, audyt) |
 | `IdentityService.AcceptInvitationAsync` | Tenant wynika z wiersza zaproszenia znalezionego po hashu tokenu |
+| `IntakeDesk.EnterFormAsync` | Publiczny formularz zgłoszeń: tenant wynika z losowego adresu otwartego formularza (docs/81 §4) |
 | `IdpRoleMappingService.SyncAtSignInAsync` | Logowanie (PSCP-080): mapowania grup wszystkich organizacji dla issuera użytkownika i jego własne członkostwa. Zapisuje tylko członkostwa tego użytkownika i ich audyt |
 | `SourceAuthenticator.AuthenticateAsync` | Poświadczenie integracji po hashu tokenu, zanim tenant jest znany |
 | `ApiTokenService.AuthenticateAsync` | Osobisty token API (PSCP-087) po hashu tokenu, zanim tenant jest znany. Tylko odczyt jednego wiersza; zakresem żądania zostaje organizacja tokenu |

@@ -88,6 +88,9 @@ public static class DependencyInjection
         services.AddScoped<Findings.ExploitDataService>();
         services.AddScoped<Findings.VexService>();
         services.AddScoped<Cra.CraCases>();
+        services.AddSingleton(configuration.GetSection("Intake").Get<Intake.IntakeOptions>() ?? new Intake.IntakeOptions());
+        services.AddScoped<Intake.IntakeDesk>();
+        services.AddScoped<Intake.VulnerabilityReports>();
         services.AddSingleton(configuration.GetSection("Webhooks").Get<Notifications.WebhookOptions>() ?? new Notifications.WebhookOptions());
         services.AddSingleton<Notifications.WebhookTransport>();
         services.AddScoped<Notifications.WebhookNotifier>();

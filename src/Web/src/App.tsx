@@ -34,10 +34,13 @@ import { ProductDetail } from './pages/ProductDetail';
 import { Products } from './pages/Products';
 import { Questions } from './pages/Questions';
 import { ReportSummary } from './pages/ReportSummary';
+import { PublicReportForm } from './pages/PublicReportForm';
 import { ReleaseDetail } from './pages/ReleaseDetail';
 import { SourceDetail } from './pages/SourceDetail';
 import { Sources } from './pages/Sources';
 import { Vulnerabilities } from './pages/Vulnerabilities';
+import { VulnerabilityIntake } from './pages/VulnerabilityIntake';
+import { VulnerabilityReportDetail, VulnerabilityReports } from './pages/VulnerabilityReports';
 import { NoOrganisation, SessionProblem, SignIn } from './pages/SignIn';
 import { usePath } from './router';
 import { hasAnyRole, useSession } from './session/SessionProvider';
@@ -48,6 +51,9 @@ export function App() {
   const { session, selectTenant, refresh, signIn, signOut } = useSession();
 
   if (path === '/invite') return <AcceptInvitation />;
+  // An organisation's public report form (PSCP-099): the same page for everybody, signed in or not.
+  const formKey = /^\/report\/([0-9a-z]{1,100})$/i.exec(path)?.[1];
+  if (formKey) return <PublicReportForm formKey={formKey} />;
   if (session.kind === 'loading') {
     return (
       <p className="boot" role="status">
@@ -71,6 +77,7 @@ export function App() {
   const campaignId = /^\/campaigns\/([0-9a-f-]{36})$/i.exec(path)?.[1];
   const craCaseId = /^\/cra\/([0-9a-f-]{36})$/i.exec(path)?.[1];
   const alertId = /^\/security-alerts\/([0-9a-f-]{36})$/i.exec(path)?.[1];
+  const reportId = /^\/vulnerability-reports\/([0-9a-f-]{36})$/i.exec(path)?.[1];
   const noticeId = /^\/customer-notices\/([0-9a-f-]{36})$/i.exec(path)?.[1];
   const canSeeSources = hasAnyRole(tenant, 'administrator', 'security-manager');
   let page = <Overview key={tenant?.tenantId ?? 'none'} tenant={tenant} />;
@@ -105,6 +112,9 @@ export function App() {
   else if (path === '/administration/audit' && hasAnyRole(tenant, 'administrator', 'security-manager')) page = <Audit key={tenant.tenantId} tenant={tenant} />;
   else if (path === '/administration/notifications' && hasAnyRole(tenant, 'administrator')) page = <Notifications key={tenant.tenantId} tenant={tenant} />;
   else if (path === '/administration/ai' && hasAnyRole(tenant, 'administrator')) page = <AiSettings key={tenant.tenantId} tenant={tenant} />;
+  else if (path === '/vulnerability-reports' && canSeeSources) page = <VulnerabilityReports key={tenant.tenantId} tenant={tenant} />;
+  else if (path === '/vulnerability-reports/settings' && canSeeSources) page = <VulnerabilityIntake key={tenant.tenantId} tenant={tenant} />;
+  else if (reportId && canSeeSources) page = <VulnerabilityReportDetail key={`${tenant.tenantId}:${reportId}`} tenant={tenant} reportId={reportId} />;
   else if (path === '/cra') page = <Cra key={tenant.tenantId} tenant={tenant} />;
   else if (craCaseId) page = <CraCaseDetail key={`${tenant.tenantId}:${craCaseId}`} tenant={tenant} caseId={craCaseId} />;
   else if (path === '/exploit-data') page = <ExploitData key={tenant.tenantId} tenant={tenant} />;

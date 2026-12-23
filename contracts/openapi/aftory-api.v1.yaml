@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Aftory API
-  version: 1.0.0-draft.53
+  version: 1.0.0-draft.54
   summary: Versioned HTTP contract of the Aftory platform (PSCP-004).
   description: |
     Contract-first description of the MVP API (docs/06 §3). `x-aftory-status` says whether an
@@ -51,6 +51,11 @@ tags:
   - name: Pipeline
   - name: CRA
     description: Reporting clock for actively exploited vulnerabilities and severe incidents (CRA art. 14). A trail only; Aftory sends nothing to ENISA or a CSIRT.
+  - name: Vulnerability reports
+    description: >-
+      Reports of vulnerabilities from outside (PSCP-099, docs/81): the inbox with answer times, the decision that hands a
+      report to the findings import, security.txt, a policy template and an optional public form that is off by default.
+      Aftory writes to no reporter and publishes nothing itself.
   - name: Notifications
     description: >-
       Optional outgoing webhooks (PSCP-086, docs/55), administrator only. Sent from this server to hosts the installation's
@@ -4060,6 +4065,359 @@ paths:
               schema: { $ref: '#/components/schemas/WebhookDelivery' }
         '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /vulnerability-reports:
+    get:
+      tags: [Vulnerability reports]
+      operationId: listVulnerabilityReports
+      description: >-
+        Reports without the reporter, the description and the trail: open ones by the next answer time (at most 1000), then
+        the latest closed ones (at most 200). Administrator or Security Manager, signed in; never a personal API token.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-099
+      security:
+        - session: []
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - { name: status, in: query, required: false, schema: { enum: [open, closed, all] } }
+      responses:
+        '200':
+          description: Reports
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/VulnerabilityReport' } }
+        '400': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Vulnerability reports]
+      operationId: recordVulnerabilityReport
+      description: >-
+        Writes down a report that arrived by e-mail, phone or in another way. The answer times of the settings at this moment
+        are counted from `receivedAt` and do not move later. `channel` public_form is refused: only the form sets it.
+        Administrator or Security Manager. Audited as intake.report_received without the text or the reporter.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-099
+      security:
+        - session: []
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VulnerabilityReportInput' }
+      responses:
+        '201':
+          description: Recorded
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VulnerabilityReport' }
+        '400': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /vulnerability-reports/{reportId}:
+    parameters:
+      - name: reportId
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/Id' }
+    get:
+      tags: [Vulnerability reports]
+      operationId: getVulnerabilityReport
+      description: >-
+        One report with the reporter, the releases it was accepted for and the whole trail, oldest first. Administrator or
+        Security Manager, signed in.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-099
+      security:
+        - session: []
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Report
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VulnerabilityReport' }
+        '404': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /vulnerability-reports/{reportId}/steps:
+    parameters:
+      - name: reportId
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/Id' }
+    post:
+      tags: [Vulnerability reports]
+      operationId: recordVulnerabilityReportStep
+      description: >-
+        Adds to the trail (append-only). `acknowledged`, `more_info_requested` and `reporter_informed` record what the
+        organisation told the reporter and when; they need a report with a contact, and Aftory sends nothing. `rejected` and
+        `note` need a note, `duplicate` needs `duplicateOf` (another report's reference or a vulnerability on record). A
+        rejected or duplicate report may still be accepted later; an accepted one cannot be rejected, because its findings are
+        decided in assessments. `closed` needs a decision and ends the trail (409 afterwards). Administrator or Security
+        Manager. Audited as intake.step_recorded.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-099
+      security:
+        - session: []
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VulnerabilityReportStepInput' }
+      responses:
+        '201':
+          description: Recorded
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VulnerabilityReport' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /vulnerability-reports/{reportId}/acceptance:
+    parameters:
+      - name: reportId
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/Id' }
+    post:
+      tags: [Vulnerability reports]
+      operationId: acceptVulnerabilityReport
+      description: >-
+        A person holds that the report may describe a vulnerability of these releases. Each release gets a findings import
+        (`cvd-<reference>`) with one finding under a scanner name of its own, which then waits for an assessment like any
+        other; the acceptance says nothing about affected. Without `vulnerabilityId` the report's reference is the identifier;
+        without a component the product and the release's version are. May be repeated for further releases under the same
+        identifier; 409 for a release already accepted. Administrator or Security Manager. Audited as intake.report_accepted.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-099
+      security:
+        - session: []
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VulnerabilityReportAcceptance' }
+      responses:
+        '201':
+          description: Accepted
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VulnerabilityReport' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /vulnerability-reports/{reportId}/reporter:
+    parameters:
+      - name: reportId
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/Id' }
+    delete:
+      tags: [Vulnerability reports]
+      operationId: eraseVulnerabilityReporter
+      description: >-
+        Erases the reporter's name and contact for good, also after the report is closed, and records that in the trail. The
+        report itself stays. 409 when there is nothing to erase. Administrator or Security Manager.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-099
+      security:
+        - session: []
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Erased
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VulnerabilityReport' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /vulnerability-intake:
+    get:
+      tags: [Vulnerability reports]
+      operationId: getVulnerabilityIntake
+      description: >-
+        Contacts, answer times, the fields of security.txt and the public form. Administrator or Security Manager, signed in.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-099
+      security:
+        - session: []
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Settings
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VulnerabilityIntake' }
+        default: { $ref: '#/components/responses/Problem' }
+    put:
+      tags: [Vulnerability reports]
+      operationId: setVulnerabilityIntake
+      description: >-
+        Replaces the settings. Contacts are e-mail addresses, phone numbers with a country code or https addresses, the
+        preferred one first. The public form needs the operator's switch (409) and an e-mail address or a phone number next to
+        it (400), so that it is never the only contact. 409 when the revision is stale. Administrator. Audited as
+        intake.settings_changed.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-099
+      security:
+        - session: []
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VulnerabilityIntakeInput' }
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VulnerabilityIntake' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /vulnerability-intake/form-address:
+    post:
+      tags: [Vulnerability reports]
+      operationId: changeVulnerabilityFormAddress
+      description: >-
+        Gives the public form a new random address; the old one answers 404 at once. 409 when the form has never been open.
+        Administrator. Audited as intake.form_address_changed.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-099
+      security:
+        - session: []
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: New address
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VulnerabilityIntake' }
+        '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /vulnerability-intake/security-txt:
+    get:
+      tags: [Vulnerability reports]
+      operationId: getSecurityTxt
+      description: >-
+        The security.txt text (RFC 9116) from the settings, to publish at /.well-known/security.txt of the organisation's own
+        site. Unsigned. 409 without a contact or an expiry date. Administrator or Security Manager, signed in.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-099
+      security:
+        - session: []
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: The file
+          content:
+            text/plain:
+              schema: { type: string }
+        '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /vulnerability-intake/policy:
+    get:
+      tags: [Vulnerability reports]
+      operationId: getDisclosurePolicyTemplate
+      description: >-
+        A coordinated vulnerability disclosure policy to start from, with the organisation's contacts and answer times. Square
+        brackets mark what the organisation has to decide; it is no legal advice. Administrator or Security Manager, signed
+        in.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-099
+      security:
+        - session: []
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - { name: language, in: query, required: true, schema: { enum: [pl, en] } }
+      responses:
+        '200':
+          description: Markdown
+          content:
+            text/markdown:
+              schema: { type: string }
+        '400': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /public/vulnerability-form/{formKey}:
+    parameters:
+      - name: formKey
+        in: path
+        required: true
+        description: The random part of the form's address.
+        schema: { type: string, maxLength: 100 }
+    get:
+      tags: [Vulnerability reports]
+      operationId: getPublicVulnerabilityForm
+      description: >-
+        Whose form this is and what to expect. No account. 404 for a wrong or retired address, a closed form and an
+        installation without public forms alike. Limited per client address (429 with Retry-After).
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-099
+      security: []
+      responses:
+        '200':
+          description: The form
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PublicVulnerabilityForm' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Vulnerability reports]
+      operationId: submitPublicVulnerabilityReport
+      description: >-
+        Sends a report without an account, at most 64 KiB of JSON. The form's address names the organisation; nothing in the
+        body can. Sending the same `submissionId` again returns the same reference. Limited per client address and per
+        organisation and day, and closed to more while too many form reports wait for a decision (429 with Retry-After). The
+        answer carries only the reference; the address of the client is not stored.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-099
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PublicVulnerabilityReportInput' }
+      responses:
+        '202':
+          description: Stored
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PublicVulnerabilityReceipt' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '413': { $ref: '#/components/responses/Problem' }
+        '415': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
         default: { $ref: '#/components/responses/Problem' }
 
   /cra-candidates:
@@ -8471,6 +8829,188 @@ components:
         dueAt: { type: [string, 'null'], format: date-time, description: Null while the final report waits for a corrective measure (vulnerability) or for the notification (incident). }
         doneAt: { type: [string, 'null'], format: date-time, description: The first step of this type. }
         state: { enum: [due, overdue, done_on_time, done_late, waiting_for_corrective, waiting_for_notification, not_required] }
+
+    VulnerabilityReportChannel:
+      enum: [public_form, email, phone, customer, authority, internal, other]
+
+    VulnerabilityReportInput:
+      type: object
+      required: [channel, receivedAt, title, description]
+      properties:
+        channel: { $ref: '#/components/schemas/VulnerabilityReportChannel', description: Any but public_form. }
+        receivedAt: { type: string, format: date-time, description: Not in the future. }
+        title: { type: string, minLength: 1, maxLength: 200 }
+        description: { type: string, minLength: 1, maxLength: 10000 }
+        affectedProduct: { type: [string, 'null'], maxLength: 200, description: In the reporter's words. }
+        affectedVersion: { type: [string, 'null'], maxLength: 100 }
+        exploitationClaimed: { type: [boolean, 'null'], description: The reporter says that it is being exploited. }
+        publicationPlannedOn: { type: [string, 'null'], format: date }
+        reporterName: { type: [string, 'null'], maxLength: 200 }
+        reporterContact: { type: [string, 'null'], maxLength: 320 }
+
+    PublicVulnerabilityReportInput:
+      type: object
+      required: [submissionId, title, description]
+      properties:
+        submissionId: { type: string, format: uuid, description: Random per report; the same one when sending it again. }
+        title: { type: string, minLength: 1, maxLength: 200 }
+        description: { type: string, minLength: 1, maxLength: 10000 }
+        affectedProduct: { type: [string, 'null'], maxLength: 200 }
+        affectedVersion: { type: [string, 'null'], maxLength: 100 }
+        exploitationClaimed: { type: [boolean, 'null'] }
+        publicationPlannedOn: { type: [string, 'null'], format: date }
+        reporterName: { type: [string, 'null'], maxLength: 200 }
+        reporterContact: { type: [string, 'null'], maxLength: 320 }
+
+    PublicVulnerabilityForm:
+      type: object
+      required: [organisation, contacts, policyUrl, acknowledgeDays, decisionDays]
+      properties:
+        organisation: { type: string }
+        contacts: { type: array, items: { type: string }, description: 'mailto:, tel: or https:// addresses.' }
+        policyUrl: { type: [string, 'null'] }
+        acknowledgeDays: { type: integer }
+        decisionDays: { type: integer }
+
+    PublicVulnerabilityReceipt:
+      type: object
+      required: [reference, receivedAt]
+      properties:
+        reference: { type: string }
+        receivedAt: { type: string, format: date-time }
+
+    VulnerabilityReportStepInput:
+      type: object
+      required: [type]
+      properties:
+        type: { enum: [acknowledged, more_info_requested, rejected, duplicate, reporter_informed, note, closed] }
+        occurredAt: { type: [string, 'null'], format: date-time, description: 'For what the reporter was told; now when left out. Decisions are always made now.' }
+        note: { type: [string, 'null'], maxLength: 2000 }
+        duplicateOf: { type: [string, 'null'], maxLength: 100 }
+
+    VulnerabilityReportAcceptance:
+      type: object
+      required: [releaseIds, severity]
+      properties:
+        releaseIds: { type: array, minItems: 1, maxItems: 50, items: { type: string, format: uuid } }
+        vulnerabilityId: { type: [string, 'null'], maxLength: 100 }
+        severity: { enum: [critical, high, medium, low, unknown, none] }
+        componentName: { type: [string, 'null'], maxLength: 300 }
+        componentVersion: { type: [string, 'null'], maxLength: 100 }
+        note: { type: [string, 'null'], maxLength: 2000 }
+
+    VulnerabilityReportAnswer:
+      type: object
+      required: [dueAt, doneAt, state]
+      properties:
+        dueAt: { type: string, format: date-time }
+        doneAt: { type: [string, 'null'], format: date-time }
+        state: { enum: [due, overdue, done_on_time, done_late, no_contact] }
+
+    VulnerabilityReport:
+      type: object
+      description: A report as it arrived, with its state computed from the trail. What it claims is not checked and changes no security state.
+      required: [id, reference, channel, title, affectedProduct, affectedVersion, exploitationClaimed, publicationPlannedOn, contactGiven, receivedAt, recordedAt, recordedBy, status, acknowledgement, decision, reporterInformedAt, closedAt, nextDueAt, vulnerabilityId, description, reporter, releases, steps]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        reference: { type: string, description: 'For example VR-7K2M9QXP.' }
+        channel: { $ref: '#/components/schemas/VulnerabilityReportChannel' }
+        title: { type: string }
+        affectedProduct: { type: [string, 'null'] }
+        affectedVersion: { type: [string, 'null'] }
+        exploitationClaimed: { type: boolean }
+        publicationPlannedOn: { type: [string, 'null'], format: date }
+        contactGiven: { type: boolean, description: Stays true after the contact is erased. }
+        receivedAt: { type: string, format: date-time }
+        recordedAt: { type: string, format: date-time }
+        recordedBy: { type: [string, 'null'], format: uuid, description: Null for the public form. }
+        status: { enum: [new, in_review, accepted, rejected, duplicate] }
+        acknowledgement: { $ref: '#/components/schemas/VulnerabilityReportAnswer' }
+        decision: { $ref: '#/components/schemas/VulnerabilityReportAnswer' }
+        reporterInformedAt: { type: [string, 'null'], format: date-time, description: The first message to the reporter after the latest decision. }
+        closedAt: { type: [string, 'null'], format: date-time }
+        nextDueAt: { type: [string, 'null'], format: date-time }
+        vulnerabilityId: { type: [string, 'null'], description: The identifier the report was accepted under. }
+        description: { type: [string, 'null'], description: Null in lists. }
+        reporter:
+          description: Null in lists, without a reporter and after erasure.
+          oneOf:
+            - type: object
+              required: [name, contact]
+              properties:
+                name: { type: [string, 'null'] }
+                contact: { type: [string, 'null'] }
+            - type: 'null'
+        releases:
+          description: Null in lists.
+          oneOf:
+            - type: array
+              items:
+                type: object
+                required: [releaseId, releaseExternalId, versionLabel, productName, importStatus]
+                properties:
+                  releaseId: { $ref: '#/components/schemas/Id' }
+                  releaseExternalId: { type: string }
+                  versionLabel: { type: string }
+                  productName: { type: string }
+                  importStatus: { enum: [queued, accepted, rejected] }
+            - type: 'null'
+        steps:
+          description: Oldest first; null in lists.
+          oneOf:
+            - type: array
+              items:
+                type: object
+                required: [id, type, occurredAt, note, duplicateOf, vulnerabilityId, severity, componentName, componentVersion, releaseId, recordedAt, recordedBy]
+                properties:
+                  id: { $ref: '#/components/schemas/Id' }
+                  type: { enum: [acknowledged, more_info_requested, accepted, rejected, duplicate, reporter_informed, contact_erased, note, closed] }
+                  occurredAt: { type: string, format: date-time }
+                  note: { type: [string, 'null'] }
+                  duplicateOf: { type: [string, 'null'] }
+                  vulnerabilityId: { type: [string, 'null'] }
+                  severity: { type: [string, 'null'] }
+                  componentName: { type: [string, 'null'] }
+                  componentVersion: { type: [string, 'null'] }
+                  releaseId: { type: [string, 'null'], format: uuid }
+                  recordedAt: { type: string, format: date-time }
+                  recordedBy: { type: [string, 'null'], format: uuid }
+            - type: 'null'
+
+    VulnerabilityIntakeInput:
+      type: object
+      required: [revision, contacts, languages, acknowledgeDays, decisionDays, publicForm]
+      properties:
+        revision: { type: integer, description: The revision the change starts from; 0 for the first one. }
+        contacts: { type: array, maxItems: 5, items: { type: string, maxLength: 300 } }
+        policyUrl: { type: [string, 'null'], maxLength: 300 }
+        encryptionUrl: { type: [string, 'null'], maxLength: 300 }
+        acknowledgmentsUrl: { type: [string, 'null'], maxLength: 300 }
+        canonicalUrl: { type: [string, 'null'], maxLength: 300 }
+        languages: { type: array, maxItems: 10, items: { type: string } }
+        securityTxtExpiresAt: { type: [string, 'null'], format: date-time, description: 'In the future, at most a year ahead.' }
+        acknowledgeDays: { type: integer, minimum: 1, maximum: 365 }
+        decisionDays: { type: integer, minimum: 1, maximum: 365, description: Not shorter than acknowledgeDays. }
+        publicForm: { type: boolean }
+
+    VulnerabilityIntake:
+      type: object
+      required: [revision, contacts, policyUrl, encryptionUrl, acknowledgmentsUrl, canonicalUrl, languages, securityTxtExpiresAt, acknowledgeDays, decisionDays, publicForm, publicFormAllowed, formUrl, updatedAt]
+      properties:
+        revision: { type: integer }
+        contacts: { type: array, items: { type: string } }
+        policyUrl: { type: [string, 'null'] }
+        encryptionUrl: { type: [string, 'null'] }
+        acknowledgmentsUrl: { type: [string, 'null'] }
+        canonicalUrl: { type: [string, 'null'] }
+        languages: { type: array, items: { type: string } }
+        securityTxtExpiresAt: { type: [string, 'null'], format: date-time }
+        acknowledgeDays: { type: integer }
+        decisionDays: { type: integer }
+        publicForm: { type: boolean }
+        publicFormAllowed: { type: boolean, description: The operator's switch. }
+        formUrl: { type: [string, 'null'], description: Null while the form is closed. }
+        updatedAt: { type: [string, 'null'], format: date-time }
 
     CraCase:
       type: object

@@ -731,6 +731,20 @@ button:disabled {
   border-radius: var(--radius-m);
   padding: 28px;
 }
+.gate__card--wide {
+  width: min(720px, 100%);
+  margin: 24px 0;
+}
+.gate__form {
+  width: 100%;
+}
+.gate__contacts {
+  display: grid;
+  gap: 6px;
+}
+.gate__contacts p {
+  margin: 0;
+}
 .gate__afi {
   width: 64px;
 }
@@ -883,6 +897,12 @@ button:disabled {
 .form {
   display: grid;
   gap: 16px;
+}
+.form__set {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
 }
 .roles {
   border: 0;
@@ -1992,6 +2012,13 @@ tr[aria-selected='true'] {
 }
 .dtrack-id {
   white-space: nowrap;
+}
+/* Text somebody outside wrote: its own line breaks, never wider than the page. */
+.report-text {
+  margin: 0;
+  max-width: 80ch;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 /* A command to copy: wraps instead of scrolling the page on a phone. */
 .command {

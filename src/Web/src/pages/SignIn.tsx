@@ -4,8 +4,8 @@ import { AfiFigure, Wordmark } from '../components/Brand';
 import { useI18n } from '../i18n/I18nProvider';
 import { locales } from '../i18n/messages';
 
-/** Full-page card used before there is a session: sign-in, session errors, invitation acceptance. */
-export function Gate({ title, children }: { title: string; children: ReactNode }) {
+/** Full-page card used before there is a session: sign-in, session errors, invitation acceptance; wide for a form (PSCP-099). */
+export function Gate({ title, children, wide = false }: { title: string; children: ReactNode; wide?: boolean }) {
   const { t, locale, setLocale } = useI18n();
   return (
     <div className="gate">
@@ -19,10 +19,12 @@ export function Gate({ title, children }: { title: string; children: ReactNode }
           ))}
         </div>
       </div>
-      <main id="main" className="gate__card">
-        <span className="gate__afi">
-          <AfiFigure />
-        </span>
+      <main id="main" className={wide ? 'gate__card gate__card--wide' : 'gate__card'}>
+        {!wide && (
+          <span className="gate__afi">
+            <AfiFigure />
+          </span>
+        )}
         <h1>{title}</h1>
         {children}
       </main>
