@@ -30,7 +30,7 @@ Stan na main `258c56c`, przed tą rewizją dokumentacji. Podstawa: DONE_TASKS (P
 | Aftory Measure | Pomiar działających procesów CLR przez ClrMD; lab Linux/.NET 10 | Windows/IIS i ścieżka .NET Framework przewidziane w kodzie, lecz niezwalidowane; nie mierzy Java/Node/Python itp. |
 | Aftory Emitter | Generator manifestu zestawów .NET po publikacji; wysyłka manifestu, SBOM, wdrożeń i zdarzeń | Generator pomija natywne DLL i nie obsługuje innych runtime; szablony Azure DevOps przetestowane lokalnie, nie na rzeczywistym zewnętrznym pipeline |
 | Java/JVM (PSCP-089, 2026-12-15) | Agent `aftory-collector.jar` (Java 11+): SHA-256 JAR-ów, z których JVM załadowała klasy, liczony przez uchwyt otwarty przy starcie; manifest `aftory-emit manifest --kind jvm`; lab z trzema buildami na prawdziwym Aftory 12/12 ([docs/58](58_COLLECTOR_SDK_JVM.md)) | Natywna implementacja, nie zwalidowane wsparcie: uruchomione tylko na Linuksie z OpenJDK 21, bez Tomcat/Spring Boot/Windows; metoda poza domyślną polityką dowodów |
-| Node.js, Python, PHP, Go, Rust, C/C++ i inne | Możliwość rejestracji produktu/importu i własnej integracji przez API | Brak dedykowanych kolektorów, generatorów manifestów i zwalidowanego przepływu runtime |
+| Node.js, Python, PHP, Go, Rust, C/C++ i inne (zadania PSCP-105–110) | Możliwość rejestracji produktu/importu i własnej integracji przez API | Brak dedykowanych kolektorów, generatorów manifestów i zwalidowanego przepływu runtime |
 
 #### Zakres MVP (referencyjne wsparcie)
 
@@ -53,6 +53,24 @@ Stan na main `258c56c`, przed tą rewizją dokumentacji. Podstawa: DONE_TASKS (P
 Kolejność jest propozycją do walidacji popytu, kosztu i wiarygodności pomiaru, nie zatwierdzonym harmonogramem. Każde rozszerzenie wymaga osobnego ID, specyfikacji manifestu i metody, testów pozytywnych/negatywnych (aktualizacja, rollback, podmiana bez restartu tam, gdzie dotyczy, niepełny zakres i nieaktualny dowód), autoryzacji źródła i przeglądu bezpieczeństwa. Nie zmieniamy reguł zaufania w celu łatwiejszego wsparcia kolejnego stosu. Nie rozpoczynamy implementacji przed zamknięciem bramek MVP i decyzją właściciela.
 
 Źródła: [DONE_TASKS](../DONE_TASKS.md), [rozpoznawanie](27_RELEASE_RECOGNITION.md), [emitter](38_CICD_CONTRACT.md), [Measure](39_OPERATOR_MEASUREMENT.md), [Collector](41_COLLECTOR_SDK.md), [kontrakty](../contracts/README.md).
+
+### 2.2. Kolejne języki SDK (2026-12-23)
+
+Właściciel zdecydował o rozszerzeniu SDK poza .NET i Javę. Dobór według trzech źródeł sprawdzonych 2026-12-23. Popularność języka nie jest dowodem popytu na SDK Aftory; tego nikt jeszcze nie zbadał.
+
+| Kolejność | Język | TIOBE, grudzień 2026 | Inne źródła | Zadanie |
+|---|---|---|---|---|
+| 1 | Python | 1. miejsce, 22,49% | 2. na GitHubie; 58% w Stack Overflow 2026 | PSCP-106 |
+| 2 | JavaScript i TypeScript (Node.js) | JavaScript 6., 2,72% | TypeScript 1. i JavaScript 3. na GitHubie; JavaScript 62%, TypeScript 43,8% w Stack Overflow | PSCP-107 |
+| 3 | C i C++ | C 2., 12,13%; C++ 4., 8,04% | — | PSCP-108 |
+| 4 | PHP | 10., 1,65% | 17,7% w Stack Overflow | PSCP-109 |
+| 5 | Rust i Go | Rust 9., 1,69%; Go 13., 1,40% | Rust 18%, Go 16,5% w Stack Overflow | PSCP-110 |
+
+Java (3.) i C# (5.) już mają SDK. Kotlin i Scala działają na JVM, a F# i nowy Visual Basic na .NET, więc mogą użyć istniejących SDK, ale nie było to sprawdzone. Pominięte: R, MATLAB, SQL, Scratch, Fortran i asembler, bo rzadko są językiem produktu instalowanego u klienta; Swift i Dart, bo dotyczą głównie aplikacji mobilnych, a Aftory mierzy węzły po stronie serwera. Perl i Delphi nie mają zadania; powrót, gdy zapyta o nie firma.
+
+Najpierw PSCP-105, bo bez wspólnego zestawu testów każdy SDK zachowywałby się trochę inaczej. Każdy język jest osobnym kodem do utrzymania, także w okresie wsparcia z PSCP-104.
+
+Źródła: [TIOBE](https://www.tiobe.com/tiobe-index/), [Stack Overflow 2026 (TechRepublic)](https://www.techrepublic.com/article/news-stack-overflow-2026-javascript-rust-python/), [GitHub Octoverse 2026 (TechRepublic)](https://www.techrepublic.com/article/news-github-octoverse-2026-typescript-rust/).
 
 ## 3. Bieżące działanie
 

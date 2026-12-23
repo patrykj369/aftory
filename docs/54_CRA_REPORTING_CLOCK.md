@@ -3,7 +3,7 @@
 
 [← Pakiet dowodów](53_EVIDENCE_PACK.md) · [KEV i EPSS](51_EXPLOIT_DATA.md) · [Decyzje](16_DECISION_RECORD.md) · [Model zagrożeń](47_THREAT_MODEL.md) · [Powiadomienia webhook →](55_WEBHOOKS.md)
 
-Status: podatności w PSCP-085 (PR #57), poważne incydenty w PSCP-101.
+Status: podatności w PSCP-085 (PR #57), poważne incydenty w PSCP-101 (PR #83).
 
 - **AC PSCP-085:** ślad, kiedy producent się dowiedział (§2) i co i kiedy zrobił (§3), z terminami 24 h, 72 h i 14 dni (§1); bez wysyłki do ENISA i bez deklaracji zgodności (§5).
 - **AC PSCP-101:** drugi rodzaj sprawy, 24 h, 72 h i raport do miesiąca od zgłoszenia (§1a), ten sam ślad tylko do dopisywania, materiał do zgłoszenia ([docs/76](76_AI_REPORTING.md) §5), bez wysyłki do SRP.
