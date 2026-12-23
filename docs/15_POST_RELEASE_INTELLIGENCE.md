@@ -64,6 +64,8 @@ Self-hosted-first: Docker Compose, prosty onboarding, bez obowiązkowego hosting
 
 ## 5. CRA — plan orientacyjny
 
+Aktualny zakres, mapa luk i plan: [docs/77](77_CRA_SCOPE.md) (PSCP-057, 2026-12-23). Poniżej pierwotne założenia.
+
 Źródło: [rozporządzenie (UE) 2024/2847](https://eur-lex.europa.eu/eli/reg/2024/2847/oj). Obowiązki raportowania z art. 14 stosuje się od 11.09.2026; zasadnicze wymagania od 11.12.2027. Ocenić zakres zastosowania do klientów i do samego Aftory. 
 - Q1 2027: mapa obowiązków i luk, lab oraz kontrakty, kontakt z potencjalnymi klientami.
 - Q2 2027: działający pionowy przepływ z SDK i Fleet Intelligence, benchmark oraz prototyp raportów.

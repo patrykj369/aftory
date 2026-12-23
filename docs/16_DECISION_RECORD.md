@@ -73,7 +73,7 @@ Nazwa Aftory (ADR-015), znak Aftermark, kanoniczna paleta i Afi Peak (ADR-017) s
 | Wersje i licencje bibliotek | PSCP-003 (lokalny raport licencji i SCA), każdy PR dodający zależność | każdym merge z nową zależnością | Implementacja, review w PR |
 | Właściciel praw i noty w NOTICE.md | PSCP-001 | zamknięciem PSCP-001. **Rozstrzygnięte 2026-12-23:** Patryk Jabłoński, osoba fizyczna; kontakt w [NOTICE.md](../NOTICE.md) | Właściciel |
 | Cennik, umowa, wsparcie, Community | PSCP-058 | pierwszym pilotem biznesowym | Właściciel + przegląd prawny |
-| Zakres CRA dla klientów i dla Aftory | PSCP-057 | PSCP-052 | Właściciel + przegląd prawny |
+| Zakres CRA dla klientów i dla Aftory | PSCP-057 | **Opisane 2026-12-23** w [docs/77](77_CRA_SCOPE.md), bez przeglądu prawnego (§6d) | Właściciel |
 
 ## 6. Licencje
 
