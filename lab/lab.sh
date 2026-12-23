@@ -11,6 +11,8 @@
 #   lab/lab.sh e2e       the whole workflow against a real Aftory: pipeline, Dependency-Track, runtime, update, rollback (PSCP-044)
 #   lab/lab.sh java-build build the 3 Java lab builds and the JVM collector agent; manifests, SBOMs, SCA (PSCP-089; JDK 11+, Maven)
 #   lab/lab.sh java      run the Java builds with the JVM collector against a real Aftory: start, heartbeat, swap, restart (PSCP-089)
+#   lab/lab.sh python-build build the 3 Python lab builds (a virtual environment each) and their manifests (PSCP-106; Python 3.11+, PyPI)
+#   lab/lab.sh python    run them under Gunicorn with the Python collector against a real Aftory: start, heartbeat, swap, restart, reload (PSCP-106)
 #   lab/lab.sh sbom-formats SPDX JSON/tag-value and CycloneDX XML of Java build b101 from Syft and Trivy (PSCP-060; after java-build)
 #   lab/lab.sh ollama    a small local model on this CPU (Ollama in Docker) through the AI gateway and both local adapters;
 #                        writes lab/fixtures/ai/results.md (PSCP-094, T-AI-10). Models: AFTORY_LAB_OLLAMA_MODELS
@@ -210,6 +212,30 @@ java_run() {
   echo "result: $FIX/java/collector/results.md"
 }
 
+python_build() {
+  local dir="$OUT/python" fix="$FIX/python" python="${AFTORY_PYTHON:-python3}"
+  "$python" -c 'import sys; sys.exit(sys.version_info < (3, 11))' || { echo "python-build needs Python 3.11+ (AFTORY_PYTHON names another one)" >&2; return 1; }
+  rm -rf "$dir" && mkdir -p "$dir" "$fix/releases"
+  cp -r "$ROOT/src/CollectorPython" "$dir/collector" && rm -rf "$dir/collector/build"
+  node -e 'for (const b of require(process.argv[1]).builds) console.log([b.id, b.label, b.jinja2, b.variant].join(" "))' "$LAB/python/builds.json" |
+  while read -r id label jinja2 variant; do
+    echo "==> $id (label $label, Jinja2 $jinja2, $variant)"
+    "$python" -m venv "$dir/$id/venv"
+    "$dir/$id/venv/bin/python" -m pip install -q --disable-pip-version-check "jinja2==$jinja2" markupsafe==3.0.3 gunicorn==23.0.0 packaging==25.0 "$dir/collector"
+    cp -r "$LAB/python/app" "$dir/$id/app" && find "$dir/$id/app" -name __pycache__ -prune -exec rm -r {} +
+    echo "VARIANT = \"$variant\"" > "$dir/$id/app/shop/build.py"
+    "$dir/$id/venv/bin/python" -m aftory_collector manifest --release "$id" --version "$label" --application-directory "$dir/$id/app" --out "$fix/releases/$id.json"
+  done
+}
+
+python_run() {
+  [ -d "$OUT/python/lab-python-b103/app" ] || python_build
+  rm -rf "$FIX/python/collector" && mkdir -p "$FIX/python/collector"
+  AFTORY_LAB_PYTHON="$LAB" dotnet test "$ROOT/tests/IntegrationTests" --nologo --filter "FullyQualifiedName~PythonCollectorTests" \
+    --logger "console;verbosity=normal"
+  echo "result: $FIX/python/collector/results.md"
+}
+
 sbom_formats() {
   local dir="$OUT/java/lab-java-b101" fix="$FIX/sbom-formats"
   [ -d "$dir" ] || java_build
@@ -259,6 +285,8 @@ case "${1:-}" in
   e2e) e2e ;;
   java-build) java_build ;;
   java) java_run ;;
+  python-build) python_build ;;
+  python) python_run ;;
   sbom-formats) sbom_formats ;;
   ollama) ollama_run ;;
   down) down ;;

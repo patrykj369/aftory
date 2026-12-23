@@ -76,8 +76,7 @@ Wspólne AC (ADR-026), dla każdego zadania 106–110: najpierw spike w labie, c
 
 | ID | P | Zadanie | Zależności | AC / wymagania |
 |---|---|---|---|---|
-| PSCP-105 | P1 | Wspólna specyfikacja kolektora i zestaw testów zgodności | 044, 089 | Jeden opis zachowania (opt-in i opt-out, token, kolejka, ponowienia, limity, logi bez sekretów) i jeden zestaw scenariuszy, który musi przejść każdy SDK; .NET i JVM przechodzą go bez zmiany zachowania; rozstrzygnięte, jak zapisać wydanie złożone z tysięcy plików źródłowych w limicie zdarzenia 1 MiB. **Gotowe w PR** ([docs/85](docs/85_COLLECTOR_SPEC.md), ADR-033); do DONE po scaleniu |
-| PSCP-106 | P1 | Collector SDK dla Pythona | 105 | Aplikacja webowa i worker; kilka procesów na węźle (np. Gunicorn); kod aplikacji i zależności z `site-packages`; sprawdzone, jak odróżnić plik zmieniony po imporcie |
+| PSCP-106 | P1 | Collector SDK dla Pythona | 105 | Aplikacja webowa i worker; kilka procesów na węźle (np. Gunicorn); kod aplikacji i zależności z `site-packages`; sprawdzone, jak odróżnić plik zmieniony po imporcie. **Gotowe w PR** ([docs/86](docs/86_COLLECTOR_SDK_PYTHON.md)); do DONE po scaleniu |
 | PSCP-107 | P1 | Collector SDK dla Node.js (JavaScript i TypeScript) | 105 | CommonJS i ESM, aplikacja zwykła i w bundlu, tryb cluster; TypeScript mierzony jako wynikowy JavaScript |
 | PSCP-108 | P1 | Collector SDK dla C i C++ | 105 | Mała biblioteka z C ABI bez dużych zależności; tożsamość pliku wykonywalnego i załadowanych bibliotek współdzielonych; Linux i Windows opisane osobno; ograniczenie dla bibliotek linkowanych statycznie opisane wprost |
 | PSCP-109 | P1 | Collector SDK dla PHP | 105 | PHP-FPM i CLI; żądania żyją krótko, więc spike rozstrzyga, kto wysyła heartbeat i co z OPcache jest dowodem; pakiet Composer |

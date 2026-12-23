@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 -->
 # 58. Collector SDK dla JVM (PSCP-089)
 
-[← Raporty skanerów](57_SCANNER_REPORTS.md) · [Collector SDK dla .NET](41_COLLECTOR_SDK.md) · [Rozpoznanie wydania](27_RELEASE_RECOGNITION.md) · [Zakres technologii](15_POST_RELEASE_INTELLIGENCE.md#21-zakres-wsparcia-technologicznego) · [Laboratorium](../lab/README.md) · [Wspólna specyfikacja](85_COLLECTOR_SPEC.md) · [Formaty SBOM →](59_SBOM_FORMATS.md)
+[← Raporty skanerów](57_SCANNER_REPORTS.md) · [Collector SDK dla .NET](41_COLLECTOR_SDK.md) · [Rozpoznanie wydania](27_RELEASE_RECOGNITION.md) · [Zakres technologii](15_POST_RELEASE_INTELLIGENCE.md#21-zakres-wsparcia-technologicznego) · [Laboratorium](../lab/README.md) · [Wspólna specyfikacja](85_COLLECTOR_SPEC.md) · [SDK dla Pythona](86_COLLECTOR_SDK_PYTHON.md) · [Formaty SBOM →](59_SBOM_FORMATS.md)
 
 Status: zaimplementowane w PSCP-089, PR #61 (merge f751c30, 2026-12-15). Według ADR-026 to **natywna implementacja z testami w labie na Linuksie i JDK 21**, nie jeszcze zwalidowane wsparcie konkretnych środowisk (Tomcat, Spring Boot, Windows): te wymagają osobnych przebiegów (§7).
 

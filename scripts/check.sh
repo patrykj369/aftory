@@ -3,10 +3,11 @@
 # Local quality gate for the Aftory platform (ADR-013: no CI/CD, every check runs locally).
 # Exit code is non-zero when any step fails. Paste the summary into the PR.
 #
-# Usage: scripts/check.sh [--skip-integration] [--skip-secrets] [--skip-java]
+# Usage: scripts/check.sh [--skip-integration] [--skip-secrets] [--skip-java] [--skip-python]
 #   --skip-integration  skip tests that need Docker (Testcontainers PostgreSQL)
 #   --skip-secrets      skip the gitleaks secret scan
 #   --skip-java         skip the Collector SDK for the JVM (needs a JDK 11+ and Maven)
+#   --skip-python       skip the Collector SDK for Python (needs Python 3.11+; AFTORY_PYTHON names another interpreter)
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -15,11 +16,13 @@ GITLEAKS_IMAGE="zricethezav/gitleaks:v8.28.0"
 SKIP_INTEGRATION=0
 SKIP_SECRETS=0
 SKIP_JAVA=0
+SKIP_PYTHON=0
 for arg in "$@"; do
   case "$arg" in
     --skip-integration) SKIP_INTEGRATION=1 ;;
     --skip-secrets) SKIP_SECRETS=1 ;;
     --skip-java) SKIP_JAVA=1 ;;
+    --skip-python) SKIP_PYTHON=1 ;;
     *) echo "Unknown option: $arg" >&2; exit 2 ;;
   esac
 done
@@ -94,14 +97,24 @@ java_sdk() {
 }
 if [[ $SKIP_JAVA -eq 1 ]]; then skip "Collector SDK for the JVM (Maven)" "--skip-java"; else step "Collector SDK for the JVM (build, tests, SBOM)" java_sdk; fi
 
+# --- Collector SDK for Python (PSCP-106) -----------------------------------------
+# Standard library only, tests included: nothing to install, and nothing for an SBOM, SCA or licence step to report.
+python_sdk() {
+  local python="${AFTORY_PYTHON:-python3}"
+  if ! "$python" -c 'import sys; sys.exit(sys.version_info < (3, 11))' 2>/dev/null; then
+    echo "Python 3.11 or newer is needed for src/CollectorPython; install it, name it in AFTORY_PYTHON or pass --skip-python."
+    return 1
+  fi
+  (cd "$ROOT/src/CollectorPython" && PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src "$python" -W error::DeprecationWarning -m unittest discover -t . -s tests)
+}
+if [[ $SKIP_PYTHON -eq 1 ]]; then skip "Collector SDK for Python" "--skip-python"; else step "Collector SDK for Python (tests)" python_sdk; fi
+
 # --- Collector SDK conformance (PSCP-105, docs/85 §4) ----------------------------
 # The same scenarios on a real process of every SDK; needs only Node besides the SDK's own tools.
-if [[ $SKIP_JAVA -eq 1 ]]; then
-  skip "Collector SDK conformance (JVM)" "--skip-java"
-  step "Collector SDK conformance (.NET)" node contracts/collector/run.mjs dotnet
-else
-  step "Collector SDK conformance (.NET, JVM)" node contracts/collector/run.mjs dotnet jvm
-fi
+SDKS=(dotnet)
+if [[ $SKIP_JAVA -eq 1 ]]; then skip "Collector SDK conformance (JVM)" "--skip-java"; else SDKS+=(jvm); fi
+if [[ $SKIP_PYTHON -eq 1 ]]; then skip "Collector SDK conformance (Python)" "--skip-python"; else SDKS+=(python); fi
+step "Collector SDK conformance (${SDKS[*]})" node contracts/collector/run.mjs "${SDKS[@]}"
 
 # --- Brand assets -------------------------------------------------------------
 step "Afi assets match assets/mascot/afi.json (PSCP-074)" node scripts/afi.mjs --check
@@ -138,7 +151,7 @@ step "no CI/CD workflows (ADR-013)" no_ci
 
 spdx_headers() {
   local missing
-  missing="$(git ls-files --cached --others --exclude-standard -- 'src/**/*.cs' 'src/**/*.ts' 'src/**/*.tsx' 'tests/**/*.cs' 'scripts/*' 'contracts/test/*' 'contracts/collector/*' 'contracts/openapi/*' 'lab/**/*.cs' 'src/**/*.java' 'src/**/pom.xml' 'lab/**/*.java' 'lab/**/pom.xml' 'deploy/aftoryctl' 'deploy/nginx/*' 'deploy/.env.example' 'deploy/demo/*.sh' 'deploy/portal/*' 'src/Web/*.html' 'src/Web/*.ts' 'infra/docker/*.Dockerfile' \
+  missing="$(git ls-files --cached --others --exclude-standard -- 'src/**/*.cs' 'src/**/*.ts' 'src/**/*.tsx' 'tests/**/*.cs' 'scripts/*' 'contracts/test/*' 'contracts/collector/*' 'contracts/openapi/*' 'lab/**/*.cs' 'src/**/*.java' 'src/**/pom.xml' 'lab/**/*.java' 'lab/**/pom.xml' 'src/**/*.py' 'src/**/pyproject.toml' 'lab/**/*.py' 'deploy/aftoryctl' 'deploy/nginx/*' 'deploy/.env.example' 'deploy/demo/*.sh' 'deploy/portal/*' 'src/Web/*.html' 'src/Web/*.ts' 'infra/docker/*.Dockerfile' \
     | grep -v '/Migrations/.*Designer.cs$' | while read -r f; do grep -q 'SPDX-License-Identifier' "$f" || echo "$f"; done)"
   if [[ -n "$missing" ]]; then echo "Missing SPDX header:"; echo "$missing"; return 1; fi
   echo "All source files carry the SPDX header."

@@ -101,3 +101,25 @@ T-REG-01 jak dla .NET: b102 i b103 mają tę samą etykietę, różne SHA-256 `l
 5. **Start b103.** Oczekiwane: `verified_observation` lab-java-b103, nie b102 mimo etykiety 2.0.1.
 6. **Bez metody w polityce.** Tenant bez `collector-sdk-jvm-v1` w polityce dowodów: zdarzenie w kwarantannie (`method_not_in_policy`), SDK zapisuje ostrzeżenie w logu, aplikacja działa.
 7. **Opt-out.** `AFTORY_COLLECTOR_DISABLED=true`: agent niczego nie wysyła, aplikacja startuje normalnie.
+
+## Collector SDK dla Pythona (PSCP-106, zapisane 2026-12-23 przed pierwszym uruchomieniem kroku `python`)
+
+Trzy buildy aplikacji z [python/builds.json](python/builds.json), każdy z własnym środowiskiem wirtualnym, uruchamiane Gunicornem z trzema procesami roboczymi, z heartbeat co 10 s, przeciw prawdziwemu Aftory (test `PythonCollectorTests`). Kolektor startuje w `wsgi.py`, więc w każdym procesie roboczym osobno.
+
+| Build | Etykieta | Jinja2 | Wariant | Znana podatność |
+|---|---|---|---|---|
+| lab-python-b101 | 2.0.0 | 3.1.5 | baseline | CVE-2025-27516 |
+| lab-python-b102 | 2.0.1 | 3.1.6 | baseline | brak w Jinja2 |
+| lab-python-b103 | 2.0.1 | 3.1.5 | hotfix (inny kod aplikacji) | CVE-2025-27516 |
+
+T-REG-01 jak dla .NET: b102 i b103 mają tę samą etykietę, różne skróty `tree:app` i Jinja2.
+
+1. **Start b102.** Oczekiwane: `verified_observation` lab-python-b102; dowód węzła to samo.
+2. **Heartbeat trzech procesów.** Przez 25 s przychodzą dwa albo trzy zdarzenia, nie sześć i więcej: raportuje jeden proces. Ten sam `processStartedAt`, inny `eventId`.
+3. **Podmiana bez restartu.** Pliki Jinja2 3.1.6 zastąpione plikami 3.1.5 w tym samym katalogu. Oczekiwane: nadal lab-python-b102 (skrót z chwili startu), `review_required` i oznaczony `tree:jinja2@3.1.6`. Aplikacja odpowiada dalej.
+4. **Restart na mieszance plików.** Python ładuje Jinja2 3.1.5, a metadane pakietu mówią 3.1.6. Oczekiwane: żadne wydanie nie pasuje, `unverified`, nigdy b102 ani b101.
+5. **Start b103.** Oczekiwane: `verified_observation` lab-python-b103, nie b102 mimo etykiety 2.0.1.
+6. **Bez metody w polityce.** Zdarzenie w kwarantannie (`method_not_in_policy`), ostrzeżenie w logu aplikacji, aplikacja działa.
+7. **Przeładowanie bez zatrzymania serwera.** Działa b102, na jego miejsce trafiają pliki b103 (aplikacja i Jinja2 z metadanymi), potem `HUP` do Gunicorna: serwer zostaje, procesy robocze są nowe. Oczekiwane: aplikacja odpowiada jako hotfix z Jinja2 3.1.5, a obserwacja to `verified_observation` lab-python-b103.
+8. **Stary bytecode.** Źródła Jinja2 z 3.1.6, a w `__pycache__` bytecode z 3.1.5 z tą samą datą i rozmiarem źródła; Python wykonuje 3.1.5. Oczekiwane: nie b102, wynik `unverified`.
+9. **Opt-out.** `AFTORY_COLLECTOR_DISABLED=true`: nic nie wychodzi, aplikacja działa.

@@ -1,0 +1,1 @@
+lab-python-app {{ variant }}, Jinja2 {{ jinja2 }}, process {{ pid }}

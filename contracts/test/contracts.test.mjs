@@ -82,6 +82,23 @@ test('real JVM lab output (PSCP-089) matches the schemas: release manifests and 
   assert.ok(swapped.artifacts.some((a) => a.name === 'commons-text-1.10.0.jar' && a.diskChangedSinceStartup === true));
 });
 
+test('real Python lab output (PSCP-106) matches the schemas: release manifests and every event the collector sent', () => {
+  const python = join(lab, 'python');
+  const releases = readdirSync(join(python, 'releases')).map((f) => [f, json(join(python, 'releases', f))]);
+  for (const [f, manifest] of releases) accept('release-manifest', manifest, f);
+  const events = readdirSync(join(python, 'collector')).filter((f) => f.endsWith('.json'));
+  assert.ok(events.length >= 8, 'the lab run saved the events the collector sent');
+  for (const f of events) {
+    const evt = json(join(python, 'collector', f));
+    accept('ingest-event', evt, f);
+    assert.equal(evt.method, 'collector-sdk-python-v1');
+    assert.ok(evt.artifacts.every((a) => a.name.startsWith('tree:')), 'one artifact for the application and one for each package');
+  }
+  const digest = (f, name) => json(join(python, 'collector', f)).artifacts.find((a) => a.name === name).digest;
+  assert.equal(digest('3-heartbeat-after-swap.json', 'tree:jinja2@3.1.6'), digest('1-startup.json', 'tree:jinja2@3.1.6'), 'the digest of what runs');
+  assert.equal(digest('8-bytecode.json', 'tree:jinja2@3.1.6'), null, 'bytecode of another version proves nothing');
+});
+
 test('hand-written valid fixtures pass', () => {
   for (const f of readdirSync(join(root, 'fixtures', 'valid'))) {
     const name = f.startsWith('findings') ? 'findings-import' : f.startsWith('release') ? 'release-manifest' : 'ingest-event';

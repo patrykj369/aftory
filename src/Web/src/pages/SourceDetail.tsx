@@ -1163,6 +1163,18 @@ export function CollectorUse() {
     'nodeExternalId=<node-id>',
     'heartbeatInterval=PT15M',
   ];
+  const python = [
+    'import aftory_collector',
+    '',
+    'aftory_collector.start(',
+    '    enabled=True,',
+    '    endpoint="https://<your-aftory>",',
+    '    installation_external_id="<installation-id>",',
+    '    node_external_id="<node-id>",',
+    '    application_directory="<directory-of-your-code>",',
+    '    heartbeat_interval=900,',
+    ')',
+  ];
   return (
     <section className="panel" aria-labelledby="source-collector">
       <div>
@@ -1175,6 +1187,9 @@ export function CollectorUse() {
       <pre className="command" aria-label={t('collector.codeJvm')}>
         {jvm.join('\n')}
       </pre>
+      <pre className="command" aria-label={t('collector.codePython')}>
+        {python.join('\n')}
+      </pre>
       <ul className="change-list">
         <li>
           {t('collector.token')} <span className="mono">AFTORY_COLLECTOR_TOKEN</span>
@@ -1184,7 +1199,7 @@ export function CollectorUse() {
         </li>
         <li>{t('collector.never')}</li>
         <li>{t('collector.unmapped')}</li>
-        <li>{t('collector.jvmPolicy')}</li>
+        <li>{t('collector.newMethods')}</li>
       </ul>
     </section>
   );

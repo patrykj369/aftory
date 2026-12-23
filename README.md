@@ -54,6 +54,7 @@ W tym repozytorium słowo „chroniony” zawsze dotyczy wskazanej podatności, 
 | [Dokumentacja techniczna wydania](docs/83_TECHNICAL_FILE.md) | Lista braków według załącznika VII CRA, dokumenty z wersjami i paczka ZIP z manifestem SHA-256; bez stwierdzania zgodności |
 | [Widok dla klienta](docs/84_CUSTOMER_VIEW.md) | Klient czyta swoje instalacje, komunikaty, SBOM i VEX na osobnym portalu albo z zaszyfrowanego pliku, bez konta i bez dostępu do Aftory |
 | [Specyfikacja kolektora](docs/85_COLLECTOR_SPEC.md) | Co robi każdy Collector SDK, wspólny zestaw testów zgodności i zapis wydania złożonego z tysięcy plików źródłowych |
+| [SDK dla Pythona](docs/86_COLLECTOR_SDK_PYTHON.md) | Co kolektor uznaje za wydanie aplikacji w Pythonie, kilka procesów (Gunicorn, Celery), manifest i ograniczenia |
 | [Mapa funkcji](docs/80_FEATURE_MAP.md) | Co Aftory już ma, a co trzeba dodać, z numerami zadań |
 | [Community i umowy komercyjne (projekty)](docs/79_COMMERCIAL_TERMS.md) | Podstawy prawne i projekty dokumentów; nic nie obowiązuje przed publikacją |
 | [LICENSE.md](LICENSE.md) | Oficjalny tekst PolyForm Noncommercial 1.0.0 |

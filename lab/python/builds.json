@@ -1,0 +1,8 @@
+{
+  "comment": "Three builds of the Python lab application (PSCP-106), like lab/builds.json for .NET. python-b102 and python-b103 carry the same version label on purpose (T-REG-01): only the manifest tells them apart. Jinja2 3.1.5 has CVE-2025-27516.",
+  "builds": [
+    { "id": "lab-python-b101", "label": "2.0.0", "jinja2": "3.1.5", "variant": "baseline" },
+    { "id": "lab-python-b102", "label": "2.0.1", "jinja2": "3.1.6", "variant": "baseline" },
+    { "id": "lab-python-b103", "label": "2.0.1", "jinja2": "3.1.5", "variant": "hotfix" }
+  ]
+}

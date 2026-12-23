@@ -69,6 +69,15 @@ lab/lab.sh java            # buildy jako procesy JVM z agentem przeciw prawdziwe
 
 Aplikacja Java (`java/app`, serwer HTTP z JDK i Commons Text) w trzech buildach: b101 z Commons Text 1.9 (CVE-2022-42889), b102 z 1.10.0, b103 z 1.9 i tą samą etykietą 2.0.1 co b102. Krok `java` uruchamia `JavaCollectorTests`: polityka bez metody, start b102, heartbeat, podmiana `commons-text-1.10.0.jar` bez restartu, restart na mieszance, b103, opt-out. Wynik i zdarzenia wysłane przez agenta: `fixtures/java/collector/`. Przebieg 2026-12-15 na Linuksie z OpenJDK 21: 12 z 12 zgodnie z EXPECTED.md. Decyzje: [docs/58](../docs/58_COLLECTOR_SDK_JVM.md).
 
+## Collector SDK dla Pythona (PSCP-106)
+
+```bash
+lab/lab.sh python-build    # trzy buildy z python/builds.json, każdy z własnym środowiskiem wirtualnym, i manifesty (Python 3.11+, PyPI)
+lab/lab.sh python          # buildy pod Gunicornem z trzema procesami przeciw prawdziwemu Aftory (Docker dla PostgreSQL)
+```
+
+Aplikacja (`python/app`, strona z szablonu Jinja2) w trzech buildach: b101 z Jinja2 3.1.5 (CVE-2025-27516), b102 z 3.1.6, b103 z 3.1.5 i tą samą etykietą 2.0.1 co b102. Poza krokami znanymi z Javy: jedno zdarzenie na trzy procesy, przeładowanie serwera przez `HUP` i bytecode z innej wersji. Przebieg 2026-12-23 na Linuksie z Pythonem 3.13: 16 z 16 zgodnie z EXPECTED.md. Tylko bash, bo Gunicorn nie działa na Windows. MarkupSafe ma skompilowany plik, więc manifesty w `fixtures/python/releases` są dla Pythona 3.13 na Linuksie x86-64; na innym zbuduj je od nowa. Decyzje: [docs/86](../docs/86_COLLECTOR_SDK_PYTHON.md).
+
 ## Formaty SBOM: SPDX i CycloneDX XML (PSCP-060)
 
 ```bash
