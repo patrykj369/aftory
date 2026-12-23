@@ -120,7 +120,8 @@ static const char *read_all(settings *s, const aftory_collector_options *given) 
     s->max_retry_delay = o.max_retry_delay ? o.max_retry_delay : 300;
     if (s->max_queued < 1 || s->max_queued > 1000 || s->timeout < 1 || s->timeout > 3600 || s->max_retry_delay < 2 || s->max_retry_delay > 86400) return off;
     struct stat found;
-    s->directory = o.application_directory ? strdup(o.application_directory) : NULL;
+    if (!o.application_directory) return s->url && s->origin ? NULL : off;
+    s->directory = strdup(o.application_directory);
     if (!s->directory || stat(s->directory, &found) != 0 || !S_ISDIR(found.st_mode)) return off;
     /* A relative path would mean another directory once the application changes its own. */
     char *absolute = *s->directory == '/' ? strdup(s->directory) : realpath(s->directory, NULL);

@@ -11,7 +11,36 @@
 
 #include "aftory_collector.h"
 
+/* In a static library these names meet those of the application and of its other libraries. */
+#define format_time aftory_format_time
+#define http_post aftory_http_post
+#define http_prepare aftory_http_prepare
+#define now_ms aftory_now_ms
+#define observer_look aftory_observer_look
+#define read_start_times aftory_read_start_times
+#define receipt_quarantined aftory_receipt_quarantined
+#define release_artifacts aftory_release_artifacts
+#define release_free aftory_release_free
+#define release_scan aftory_release_scan
+#define same_code aftory_same_code
+#define settings_free aftory_settings_free
+#define settings_read aftory_settings_read
+#define sha256_hex aftory_sha256_hex
+#define sha256_init aftory_sha256_init
+#define sha256_update aftory_sha256_update
+#define text_add aftory_text_add
+#define text_add_json aftory_text_add_json
+#define text_addf aftory_text_addf
+#define text_free aftory_text_free
+#define turn_give_up aftory_turn_give_up
+#define turn_take aftory_turn_take
+#define valid_artifact_name aftory_valid_artifact_name
+
 #define AFTORY_VERSION "0.1"
+/** What the event says the application is written in; the crate for Rust sets it. */
+#ifndef AFTORY_LANGUAGE
+#define AFTORY_LANGUAGE "native"
+#endif
 #define MAX_EVENT_BYTES (1024 * 1024)
 #define MAX_ARTIFACTS 5000
 #define DIGEST_SIZE 65
@@ -89,6 +118,7 @@ typedef struct release {
 } release;
 
 typedef struct observer {
+    /** NULL when the release is the running executable and nothing else. */
     const char *directory;
     /**
      * The start of this process, ms since 1970: a file written after it may not be what was loaded. A library that a worker
@@ -110,7 +140,7 @@ typedef struct artifact {
     bool loaded, changed;
 } artifact;
 
-/** Finds and reads every ELF executable and shared library under a directory. An error message, or NULL. */
+/** Finds and reads every ELF executable and shared library under a directory, or nothing yet for NULL. An error message, or NULL. */
 const char *release_scan(release *r, const char *directory, const atomic_bool *stop);
 void release_free(release *r);
 /** One artifact for each name, ordered by name; to be freed. NULL when out of memory. */

@@ -12,7 +12,7 @@ Stan na 2026-12-23. „Jest” znaczy: na main, z testami w repozytorium (DONE_T
 | Produkty i wydania | Rejestr, manifesty, rozpoznawanie wydań, koniec wsparcia, kanały i terminy; lista gotowości, dokumenty z wersjami i paczka ZIP (PSCP-102) | — | — |
 | SBOM i VEX | CycloneDX JSON i XML, SPDX, OpenVEX, import i eksport | — | — |
 | Klienci i instalacje | Rejestr, import CSV, synchronizacja z CRM, flota, raporty cykliczne; widok dla klienta na osobnym portalu albo w zaszyfrowanym pliku (PSCP-103) | — | — |
-| Dowód, co działa | SDK .NET, Java, Python (PSCP-106), Node.js (PSCP-107), C i C++ na Linuksie (PSCP-108) oraz PHP (PSCP-109, w PR), pomiar przez operatora, podpisane raporty offline, planer luk; wspólna specyfikacja i zestaw zgodności SDK (PSCP-105) | SDK dla Go i Rust oraz C i C++ na Windows; pomiar potwierdzony na Windows/IIS | PSCP-110–111; pilotaż, PSCP-055 |
+| Dowód, co działa | SDK .NET, Java, Python (PSCP-106), Node.js (PSCP-107), C i C++ na Linuksie (PSCP-108), PHP (PSCP-109) oraz Go i Rust (PSCP-110, w PR), pomiar przez operatora, podpisane raporty offline, planer luk; wspólna specyfikacja i zestaw zgodności SDK (PSCP-105) | SDK dla C i C++ na Windows; pomiar potwierdzony na Windows/IIS | PSCP-111; pilotaż, PSCP-055 |
 | Wykrywanie podatności | Monitoring OSV, NVD, MSRC, KEV; Dependency-Track; Trivy, Grype, OSV-Scanner, SARIF; EPSS z pliku; zgłoszenia od badaczy i klientów z terminami, `security.txt` i opcjonalnym formularzem (PSCP-099) | — | — |
 | Alerty | Reguły, kanały, eskalacja, webhooki, Slack, Teams | — | — |
 | Naprawa | Kampanie, plan, zadania, wyjątki, zamknięcie z dowodem, Jira | Test z prawdziwą Jirą | pilotaż, PSCP-055 |

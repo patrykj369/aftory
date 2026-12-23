@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "releaseExternalId": "lab-go-b102",
+  "versionLabel": "2.0.1",
+  "identity": "sha256 of each executable and shared library",
+  "artifacts": [
+    {
+      "name": "shopd",
+      "algorithm": "sha256",
+      "digest": "4db4c2cd55a3c200b7f49089c6dda63e5266c0d337627228ca607bc37014cf4b"
+    }
+  ]
+}

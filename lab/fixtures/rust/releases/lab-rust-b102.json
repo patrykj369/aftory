@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "releaseExternalId": "lab-rust-b102",
+  "versionLabel": "2.0.1",
+  "identity": "sha256 of each executable and shared library",
+  "artifacts": [
+    { "name": "shopd", "algorithm": "sha256", "digest": "a82ff33f54a6d779011741591d52b141fea72f1cba6b76900890c38c02c5809d" }
+  ]
+}

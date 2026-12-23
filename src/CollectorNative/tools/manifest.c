@@ -9,12 +9,18 @@
 
 #include "internal.h"
 
+/* The crate for Rust has this tool under another name. */
+#ifndef AFTORY_MANIFEST_TOOL
+#define AFTORY_MANIFEST_TOOL "aftory-native-manifest"
+#define AFTORY_MANIFEST_MAIN main
+#endif
+
 static const char USAGE[] =
-    "aftory-native-manifest --release <id> --version <label> --application-directory <dir>\n"
+    AFTORY_MANIFEST_TOOL " --release <id> --version <label> --application-directory <dir>\n"
     "                       [--exclude <file name>]... [--published-at <RFC 3339 time>] [--out <file>]\n"
     "\n"
     "Writes the manifest of a release: every executable and shared library in the directory that ships. The application\n"
-    "directory is the one the application passes to aftory_collector_start().\n";
+    "directory is the one the application gives to the collector.\n";
 
 static int usage(const char *problem) {
     if (problem) fprintf(stderr, "%s\n\n", problem);
@@ -43,7 +49,8 @@ static bool timestamp(const char *value) {
     return (*value == '+' || *value == '-') && strlen(value) == 6 && strspn(value + 1, "0123456789") == 2 && value[3] == ':' && strspn(value + 4, "0123456789") == 2;
 }
 
-int main(int argc, char **argv) {
+int AFTORY_MANIFEST_MAIN(int argc, char **argv);
+int AFTORY_MANIFEST_MAIN(int argc, char **argv) {
     static const struct option known[] = {{"release", required_argument, NULL, 'r'}, {"version", required_argument, NULL, 'v'},
         {"application-directory", required_argument, NULL, 'd'}, {"exclude", required_argument, NULL, 'x'}, {"published-at", required_argument, NULL, 'p'},
         {"out", required_argument, NULL, 'o'}, {"help", no_argument, NULL, 'h'}, {0}};

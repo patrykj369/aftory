@@ -131,6 +131,25 @@ test('real C++ lab output (PSCP-108) matches the schemas: release manifests and 
   assert.deepEqual(json(join(native, 'collector', '9-static.json')).artifacts.map((a) => a.name), ['shopd'], 'everything linked into one file');
 });
 
+test('real Go and Rust lab output (PSCP-110) matches the schemas: release manifests and every event the collectors sent', () => {
+  for (const language of ['go', 'rust']) {
+    const dir = join(lab, language);
+    const manifests = readdirSync(join(dir, 'releases')).map((f) => json(join(dir, 'releases', f)));
+    for (const m of manifests) {
+      accept('release-manifest', m, m.releaseExternalId);
+      assert.deepEqual(m.artifacts.map((a) => a.name), ['shopd'], 'the application is one file');
+    }
+    assert.equal(new Set(manifests.map((m) => m.artifacts[0].digest)).size, 3);
+    const events = readdirSync(join(dir, 'collector')).filter((f) => f.endsWith('.json'));
+    assert.ok(events.length >= 8, 'the lab run saved the events the collector sent');
+    for (const f of events) {
+      const evt = json(join(dir, 'collector', f));
+      accept('ingest-event', evt, `${language}/${f}`);
+      assert.equal(evt.method, 'collector-sdk-native-v1');
+    }
+  }
+});
+
 test('real PHP lab output (PSCP-109) matches the schemas: release manifests and every event the collector sent', () => {
   const php = join(lab, 'php');
   for (const f of readdirSync(join(php, 'releases'))) accept('release-manifest', json(join(php, 'releases', f)), f);

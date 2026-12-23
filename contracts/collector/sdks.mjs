@@ -17,10 +17,13 @@ const exec = promisify(execFile);
 /** Another build directory, for example one with sanitizers. */
 const nativeBuild = process.env.AFTORY_NATIVE_BUILD ?? join(repo, 'src/CollectorNative/build');
 
-async function tool(command, args, cwd = repo) {
+/** For example x86_64-unknown-linux-musl, for one static file. */
+const rustTarget = process.env.AFTORY_RUST_TARGET ? ['--target', process.env.AFTORY_RUST_TARGET] : [];
+
+async function tool(command, args, cwd = repo, env = {}) {
   try {
     // mvn is a script on Windows, and those start through a shell only; every argument is fixed here.
-    await exec(command, args, { cwd, shell: windows && command === 'mvn', maxBuffer: 16 * 1024 * 1024 });
+    await exec(command, args, { cwd, env: { ...process.env, ...env }, shell: windows && command === 'mvn', maxBuffer: 16 * 1024 * 1024 });
   } catch (e) {
     throw new Error(`${command} ${args.join(' ')} failed:\n${`${e.stdout ?? ''}${e.stderr ?? e.message}`.slice(-2000)}`, { cause: e });
   }
@@ -40,6 +43,41 @@ async function crowd(file, dir, extension, bytes) {
   const name = (i) => `${String(i).padStart(5, '0')}-${'x'.repeat(200)}${extension}`;
   const count = Math.ceil(bytes / 200);
   for (let i = 0; i < count; i++) await link(file, join(dir, name(i)));
+}
+
+/** The application in C, Go or Rust, with its settings as arguments. */
+async function launchProgram(dir, s) {
+  const settings = without({
+    enabled: s.enabled, endpoint: s.endpoint, installation: s.installationExternalId, node: s.nodeExternalId, claimed: s.claimedReleaseExternalId,
+    directory: join(dir, 'app'), heartbeat: s.heartbeatSeconds, queue: s.maxQueuedEvents, timeout: s.requestTimeoutSeconds, retry: s.maxRetryDelaySeconds,
+  });
+  return { command: join(dir, 'app', 'conformance-app'), args: settings.map(([k, v]) => `${k}=${v}`) };
+}
+
+/** An application that is one executable; `build` returns it and another build of it. */
+function oneFile(id, build) {
+  let built;
+  return {
+    id,
+    method: 'collector-sdk-native-v1',
+    known: (scenario, expected) => expected,
+    prepare: async () => { built = await build(); },
+    async install(dir) {
+      await mkdir(join(dir, 'app'), { recursive: true });
+      await cp(built.app, join(dir, 'app', 'conformance-app'));
+    },
+    launch: launchProgram,
+    async replaceLoadedFile(dir) {
+      const name = 'conformance-app';
+      return { name, newDigest: await replace(join(dir, 'app', name), await readFile(built.other)) };
+    },
+    async fill(dir, bytes) {
+      // The start of a shared library is enough to be taken for one.
+      const library = join(dir, 'library.so');
+      await writeFile(library, Buffer.from([0x7f, 0x45, 0x4c, 0x46, 2, 1, 1, ...Array(9).fill(0), 3, 0, 0, 0]));
+      await crowd(library, join(dir, 'app'), '.so', bytes);
+    },
+  };
 }
 
 /** A package as npm leaves it. */
@@ -178,13 +216,7 @@ export const sdks = {
       await mkdir(join(dir, 'app'), { recursive: true });
       for (const file of ['conformance-app', 'libconformance.so']) await cp(join(nativeBuild, 'conformance', file), join(dir, 'app', file));
     },
-    async launch(dir, s) {
-      const settings = without({
-        enabled: s.enabled, endpoint: s.endpoint, installation: s.installationExternalId, node: s.nodeExternalId, claimed: s.claimedReleaseExternalId,
-        directory: join(dir, 'app'), heartbeat: s.heartbeatSeconds, queue: s.maxQueuedEvents, timeout: s.requestTimeoutSeconds, retry: s.maxRetryDelaySeconds,
-      });
-      return { command: join(dir, 'app', 'conformance-app'), args: settings.map(([k, v]) => `${k}=${v}`) };
-    },
+    launch: launchProgram,
     async replaceLoadedFile(dir) {
       const name = 'libconformance.so';
       return { name, newDigest: await replace(join(dir, 'app', name), await readFile(join(nativeBuild, 'conformance/libconformance_other.so'))) };
@@ -229,6 +261,25 @@ export const sdks = {
       for (let i = 0; i < count; i++) await nodePackage(join(dir, 'app'), `p${String(i).padStart(5, '0')}-${'x'.repeat(100)}`, '');
     },
   },
+
+  go: oneFile('go', async () => {
+    const out = join(repo, 'src/CollectorGo/build');
+    const build = (name, ...flags) => tool('go', ['build', '-trimpath', ...flags, '-o', join(out, name), './conformance'], join(repo, 'src/CollectorGo'), { CGO_ENABLED: '0' });
+    await build('conformance-app');
+    await build('conformance-other', '-ldflags=-X=main.build=other');
+    return { app: join(out, 'conformance-app'), other: join(out, 'conformance-other') };
+  }),
+
+  rust: oneFile('rust', async () => {
+    const crate = join(repo, 'src/CollectorRust');
+    const out = join(crate, 'target/conformance');
+    await mkdir(out, { recursive: true });
+    for (const [name, build] of [['conformance-app', 'one'], ['conformance-other', 'other']]) {
+      await tool('cargo', ['build', '--locked', '--quiet', '--release', '--example', 'conformance', ...rustTarget], crate, { AFTORY_BUILD: build });
+      await cp(join(crate, 'target', rustTarget[1] ?? '', 'release/examples/conformance'), join(out, name));
+    }
+    return { app: join(out, 'conformance-app'), other: join(out, 'conformance-other') };
+  }),
 
   php: phpEntry('php', async (dir, settings) => ({ command: process.env.AFTORY_PHP ?? 'php', args: [join(dir, 'app', 'worker.php'), settings] })),
   // The same package where no process outlives its request. OPcache never looks at the files again, as in most production setups.

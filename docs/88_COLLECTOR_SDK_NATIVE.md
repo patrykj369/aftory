@@ -30,7 +30,7 @@ aftory_collector_start(&options);
 ```
 
 - Token tylko ze zmiennej `AFTORY_COLLECTOR_TOKEN`. Pozostałe ustawienia jak w [docs/85](85_COLLECTOR_SPEC.md) §2; czasy to liczby w sekundach, zero oznacza wartość domyślną.
-- **`application_directory` jest wymagane.** To katalog, który trafia do klienta, z plikiem wykonywalnym i bibliotekami.
+- **`application_directory`** to katalog, który trafia do klienta, z plikiem wykonywalnym i bibliotekami. Bez niego wydaniem jest sam program, bez bibliotek (PSCP-110).
 - **Wywołanie po `fork()`.** Program, który przechodzi w tło, woła `start` po przejściu, a serwer z procesami roboczymi w każdym z nich. Wątki nie przechodzą przez `fork()`.
 - Domyślnie powstaje biblioteka statyczna. `-DBUILD_SHARED_LIBS=ON` daje `libaftory_collector.so`.
 - `aftory_collector_status` podaje pola z docs/85 i dodatkowo `standby`: inny proces tej aplikacji raportuje to samo. Ostrzeżenia idą na standardowe wyjście błędów albo do funkcji z pola `log`.

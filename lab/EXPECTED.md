@@ -198,3 +198,24 @@ T-REG-01 jak dla .NET: b102 i b103 mają tę samą etykietę, różne skróty `t
    *Drugi przebieg (20 z 21, 2026-12-23):* strony zostały przy lab-php-b102. PHP-FPM wystartował i przeładował się w tej samej sekundzie, a kolektor rozpoznawał przeładowanie tylko po czasie startu podanym w sekundach. Poprawiony został kolektor, nie oczekiwanie.
 9. **Powrót do starszej wersji.** Po b102 na tym samym węźle startuje b101. Oczekiwane: `verified_observation` lab-php-b101.
 10. **Opt-out.** `AFTORY_COLLECTOR_DISABLED=true`: nic nie wychodzi, aplikacja działa.
+
+## Collector SDK dla Go i Rust (PSCP-110, zapisane 2026-12-23 przed pierwszym uruchomieniem kroków `go` i `rust`)
+
+Buildy z [go/builds.json](go/builds.json) i [rust/builds.json](rust/builds.json): serwer WWW w jednym statycznym pliku `shopd`, z biblioteką i kolektorem w środku. Oba języki przechodzą te same kroki (test `SingleFileCollectorTests`). Heartbeat co 10 s, prawdziwe Aftory. `applicationDirectory` nie jest ustawione, więc wydaniem jest sam uruchomiony plik.
+
+| Build | Etykieta | Go: golang.org/x/text | Rust: regex | Wariant | Znana podatność |
+|---|---|---|---|---|---|
+| b101 | 2.0.0 | 0.3.7 | 1.5.4 | baseline | CVE-2022-32149 (Go), CVE-2022-24713 (Rust) |
+| b102 | 2.0.1 | 0.3.8 | 1.5.5 | baseline | poprawiona |
+| b103 | 2.0.1 | 0.3.7 | 1.5.4 | hotfix | jak b101 |
+
+T-REG-01 jak dla .NET: b102 i b103 mają tę samą etykietę i różne skróty `shopd`. Mieszanka plików z dwóch wydań nie jest możliwa, bo plik jest jeden.
+
+1. **Start b102.** Oczekiwane: `verified_observation` b102 i jeden artefakt `shopd`; dowód węzła to samo.
+2. **Heartbeat.** To samo, ten sam `processStartedAt`.
+3. **Podmiana bez restartu.** `shopd` zastąpiony plikiem z b103. Oczekiwane: nadal b102, `review_required` i oznaczony `shopd`. Aplikacja odpowiada dalej jako b102.
+4. **Restart.** Oczekiwane: `verified_observation` b103, nie b102 mimo etykiety 2.0.1. Aplikacja odpowiada jako hotfix.
+5. **Podmiana przed pierwszą obserwacją.** b102 startuje, a zanim kolektor spojrzy, plik zostaje zastąpiony plikiem z b101. Oczekiwane: b102 z `review_required`, bo jądro trzyma uruchomiony plik; nigdy b101.
+6. **Bez metody w polityce.** Zdarzenie w kwarantannie (`method_not_in_policy`), ostrzeżenie w logu aplikacji, aplikacja działa.
+7. **Powrót do starszej wersji.** Po b102 na tym samym węźle startuje b101. Oczekiwane: `verified_observation` b101.
+8. **Opt-out.** `AFTORY_COLLECTOR_DISABLED=true`: nic nie wychodzi, aplikacja działa.

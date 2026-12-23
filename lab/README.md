@@ -105,6 +105,15 @@ lab/lab.sh php             # buildy pod PHP-FPM z trzema procesami przeciw prawd
 
 Aplikacja (`php/app`, strona z szablonu Twig i proces kolejki) w buildach: b101 z Twig 3.13.0 (CVE-2024-45411), b102 z 3.32.1, b103 z 3.13.0 i tą samą etykietą 2.0.1 co b102. Poza krokami znanymi z innych języków: aktualizacja, którą OPcache widzi bez przeładowania, i proces kolejki zapomniany przy wdrożeniu. Wynik: [fixtures/php/collector/results.md](fixtures/php/collector/results.md). Tylko Linux. `tree:app` zawiera listę pakietów Composera z odciskiem `composer.json` kolektora; po jego zmianie uruchom oba kroki od nowa. Decyzje: [docs/89](../docs/89_COLLECTOR_SDK_PHP.md).
 
+## Collector SDK dla Go i Rust (PSCP-110)
+
+```bash
+lab/lab.sh go-build && lab/lab.sh go         # Go 1.24+, moduły z proxy.golang.org
+lab/lab.sh rust-build && lab/lab.sh rust     # Rust 1.85+, cel x86_64-unknown-linux-musl, musl-gcc, crates.io
+```
+
+Serwer WWW w jednym statycznym pliku `shopd` (`go/app`, `rust/app`) w buildach: b101 z podatną biblioteką (golang.org/x/text 0.3.7, CVE-2022-32149; regex 1.5.4, CVE-2022-24713), b102 z poprawioną, b103 z podatną i tą samą etykietą 2.0.1 co b102. Oba języki przechodzą te same kroki. Wyniki: [Go](fixtures/go/collector/results.md), [Rust](fixtures/rust/collector/results.md). Tylko Linux. Skróty zależą od kompilatora i zawierają kod kolektora, więc na innej maszynie i po jego zmianie uruchom build i przebieg od nowa. Decyzje: [docs/90](../docs/90_COLLECTOR_SDK_GO_RUST.md).
+
 ## Formaty SBOM: SPDX i CycloneDX XML (PSCP-060)
 
 ```bash

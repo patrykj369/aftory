@@ -48,7 +48,7 @@ typedef struct aftory_collector_options {
     const char *node_external_id;
     /** Only a claim; Aftory never recognises a release by it. */
     const char *claimed_release_external_id;
-    /** Required: the directory that ships, with the executable and its libraries. */
+    /** The directory that ships, with the executable and its libraries. NULL when the release is the executable alone. */
     const char *application_directory;
     /** Seconds between observations, 10 to 86400. Default 900. */
     int heartbeat_interval;

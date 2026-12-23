@@ -147,7 +147,7 @@ static void settings_and_reasons(void) {
     WITH(o.max_queued_events = -1, "setting_invalid");
     WITH(o.request_timeout = 3601, "setting_invalid");
     WITH(o.max_retry_delay = 1, "setting_invalid");
-    WITH(o.application_directory = NULL, "setting_invalid");
+    WITH(o.application_directory = NULL, "on");
     WITH(o.application_directory = "/etc/passwd", "setting_invalid");
     setenv("AFTORY_COLLECTOR_TOKEN", "a\tb", 1);
     WITH((void)0, "token_missing");

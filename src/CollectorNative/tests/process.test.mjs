@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Real processes that look at themselves (docs/88 §3 and §4). BUILD names the CMake build directory.
+// Real processes that look at themselves (docs/88 §3 and §4). BUILD names the CMake build directory. PROBE and MANIFEST
+// name the programs of another implementation, which has to pass the same tests (docs/90 §3).
 
 import assert from 'node:assert/strict';
 import { execFile, spawn } from 'node:child_process';
@@ -14,6 +15,10 @@ import { promisify } from 'node:util';
 
 const BUILD = process.env.BUILD ?? path.join(import.meta.dirname, '..', 'build');
 const built = (name) => path.join(BUILD, name);
+const PROBE = process.env.PROBE ?? built('tests/probe');
+const MANIFEST = process.env.MANIFEST ?? built('aftory-native-manifest');
+/** What only the library in C has. */
+const onlyC = { skip: process.env.PROBE ? 'fork() and the interface of C' : false };
 const sha = (file) => createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 const ONE = sha(built('tests/libone.so'));
 const TWO = sha(built('tests/libtwo.so'));
@@ -24,7 +29,7 @@ function install(t) {
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const app = path.join(root, 'app');
   fs.mkdirSync(path.join(app, 'lib'), { recursive: true });
-  fs.copyFileSync(built('tests/probe'), path.join(app, 'shop'));
+  fs.copyFileSync(PROBE, path.join(app, 'shop'));
   fs.copyFileSync(built('tests/libone.so'), path.join(app, 'lib/libused.so.1'));
   fs.symlinkSync('libused.so.1', path.join(app, 'lib/libused.so'));
   fs.copyFileSync(built('tests/libone.so'), path.join(app, 'lib/libidle.so'));
@@ -157,10 +162,23 @@ test('an executable of that name from elsewhere is not the one of the release', 
   const other = path.join(root, 'shop');
   fs.copyFileSync(path.join(app, 'shop'), other);
   const ask = run(t, other, app);
-  assert.match((await ask('look')).problem, /nothing under applicationDirectory is loaded/);
+  assert.match((await ask('look')).problem, /nothing under .+ is loaded/);
   await ask(`load ${used}`);
   const now = await ask('look');
   assert.deepEqual([now.problem, now.shop.digest, now['libused.so.1'].loaded], ['', '', true]);
+});
+
+test('without a directory the release is the executable alone', async (t) => {
+  const { app, ask } = await started(t, { directory: () => '' });
+  const shop = sha(path.join(app, 'shop'));
+  const expected = { problem: '', notes: '', shop: entry(shop) };
+  assert.deepEqual(await ask('look'), expected);
+  assert.deepEqual(await ask('look'), expected);
+  replace(path.join(app, 'shop'), built('tests/unit'));
+  assert.deepEqual((await ask('look')).shop, entry(shop, true));
+  const late = await started(t, { directory: () => '' });
+  replace(path.join(late.app, 'shop'), built('tests/unit'));
+  assert.deepEqual((await late.ask('look')).shop, entry(shop, true), 'replaced before the first look');
 });
 
 test('two files of one name', async (t) => {
@@ -217,7 +235,7 @@ test('code in memory compared with a file, for file systems with other inode num
   assert.equal(await ask(`compare libused ${used}.missing`), false);
 });
 
-test('a worker reports the start of its server, and nothing older', async (t) => {
+test('a worker reports the start of its server, and nothing older', onlyC, async (t) => {
   const { ask } = await started(t);
   const server = await ask('started');
   assert.ok(server.application <= server.now && server.now - server.application < 5000, JSON.stringify(server));
@@ -233,7 +251,7 @@ test('a worker reports the start of its server, and nothing older', async (t) =>
   assert.ok(server.key.startsWith(`${server.pid}/`));
 });
 
-test('a worker after the files were replaced: the inherited library is unknown, one it loads itself is known', async (t) => {
+test('a worker after the files were replaced: the inherited library is unknown, one it loads itself is known', onlyC, async (t) => {
   const { app, used, idle, ask } = await started(t);
   const shop = sha(path.join(app, 'shop'));
   await sleep(1200);
@@ -253,7 +271,7 @@ test('one reporter for the same code, the next one when it ends', async (t) => {
   // A lock that a fork inherited would outlive the reporter.
   await a('give');
   assert.equal(await b(`take ${key}`), true);
-  await b('fork');
+  if (!process.env.PROBE) await b('fork');
   assert.equal(await a(`take ${key}`), false);
   // A directory somebody else may write to is not used, and then everybody reports.
   const [folder] = fs.readdirSync(root).filter((n) => n.startsWith('aftory-collector-'));
@@ -262,7 +280,7 @@ test('one reporter for the same code, the next one when it ends', async (t) => {
   assert.equal(await c(`take ${key}`), true);
 });
 
-test('from C++: log, second start, off, and a worker after fork()', async (t) => {
+test('from C++: log, second start, off, and a worker after fork()', onlyC, async (t) => {
   const { app, root } = install(t);
   fs.copyFileSync(built('tests/cpp-app'), path.join(app, 'cpp-app'));
   fs.chmodSync(path.join(app, 'cpp-app'), 0o755);
@@ -282,7 +300,7 @@ test('from C++: log, second start, off, and a worker after fork()', async (t) =>
 
 test('the manifest names what the collector reports', async (t) => {
   const { app, ask } = await started(t);
-  const tool = (...args) => promisify(execFile)(built('aftory-native-manifest'), ['--release', 'shop-1', '--version', '1.0 "x"', '--application-directory', app, ...args]);
+  const tool = (...args) => promisify(execFile)(MANIFEST, ['--release', 'shop-1', '--version', '1.0 "x"', '--application-directory', app, ...args]);
   const { stdout } = await tool('--published-at', '2026-12-23T18:00:00+01:00', '--exclude', 'LIBIDLE.so');
   const now = await ask('look');
   assert.deepEqual(JSON.parse(stdout), {

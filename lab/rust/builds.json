@@ -1,0 +1,8 @@
+{
+  "comment": "Builds of the Rust lab application (PSCP-110), like lab/builds.json for .NET. rust-b102 and rust-b103 carry the same version label on purpose (T-REG-01): only the manifest tells them apart. regex before 1.5.5 has CVE-2022-24713.",
+  "builds": [
+    { "id": "lab-rust-b101", "label": "2.0.0", "library": "1.5.4", "variant": "baseline" },
+    { "id": "lab-rust-b102", "label": "2.0.1", "library": "1.5.5", "variant": "baseline" },
+    { "id": "lab-rust-b103", "label": "2.0.1", "library": "1.5.4", "variant": "hotfix" }
+  ]
+}

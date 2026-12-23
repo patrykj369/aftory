@@ -3,13 +3,15 @@
 # Local quality gate for the Aftory platform (ADR-013: no CI/CD, every check runs locally).
 # Exit code is non-zero when any step fails. Paste the summary into the PR.
 #
-# Usage: scripts/check.sh [--skip-integration] [--skip-secrets] [--skip-java] [--skip-python] [--skip-native] [--skip-php]
+# Usage: scripts/check.sh [--skip-integration] [--skip-secrets] [--skip-java] [--skip-python] [--skip-native] [--skip-php] [--skip-go] [--skip-rust]
 #   --skip-integration  skip tests that need Docker (Testcontainers PostgreSQL)
 #   --skip-secrets      skip the gitleaks secret scan
 #   --skip-java         skip the Collector SDK for the JVM (needs a JDK 11+ and Maven)
 #   --skip-python       skip the Collector SDK for Python (needs Python 3.11+; AFTORY_PYTHON names another interpreter)
 #   --skip-native       skip the Collector SDK for C and C++ (Linux; needs CMake 3.20+, a C and C++ compiler and the headers of libcurl)
 #   --skip-php          skip the Collector SDK for PHP (Linux; needs PHP 8.2+ with curl, pcntl and posix, and PHP-FPM; AFTORY_PHP and AFTORY_PHP_FPM name others)
+#   --skip-go           skip the Collector SDK for Go (Linux; needs Go 1.24+ and a C compiler, and the step for C and C++ for the shared tests)
+#   --skip-rust         skip the Collector SDK for Rust (Linux; needs Rust 1.85+ with rustfmt and clippy, a C compiler, crates.io and api.osv.dev)
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -21,6 +23,8 @@ SKIP_JAVA=0
 SKIP_PYTHON=0
 SKIP_NATIVE=0
 SKIP_PHP=0
+SKIP_GO=0
+SKIP_RUST=0
 for arg in "$@"; do
   case "$arg" in
     --skip-integration) SKIP_INTEGRATION=1 ;;
@@ -29,6 +33,8 @@ for arg in "$@"; do
     --skip-python) SKIP_PYTHON=1 ;;
     --skip-native) SKIP_NATIVE=1 ;;
     --skip-php) SKIP_PHP=1 ;;
+    --skip-go) SKIP_GO=1 ;;
+    --skip-rust) SKIP_RUST=1 ;;
     *) echo "Unknown option: $arg" >&2; exit 2 ;;
   esac
 done
@@ -153,6 +159,42 @@ php_sdk() {
 }
 if [[ $SKIP_PHP -eq 1 ]]; then skip "Collector SDK for PHP" "--skip-php"; else step "Collector SDK for PHP (tests)" php_sdk; fi
 
+# --- Collector SDK for Go (PSCP-110) ------------------------------------------------
+# Only the standard library, which comes with the Go of whoever builds the application: nothing for an SBOM or a scan of
+# ours, and the step fails when that changes. The tests on real processes are the ones of the library in C.
+go_sdk() {
+  if ! command -v go >/dev/null 2>&1; then
+    echo "Go 1.24+ is needed for src/CollectorGo; install it or pass --skip-go."
+    return 1
+  fi
+  local native="$ROOT/src/CollectorNative/build"
+  if [[ ! -f "$native/tests/libone.so" ]]; then
+    echo "The tests use libraries that the step for C and C++ builds; run it too or pass --skip-go."
+    return 1
+  fi
+  (cd "$ROOT/src/CollectorGo" || return 1
+    local unformatted modules
+    unformatted="$(gofmt -l .)" && modules="$(go list -m all)" || return 1
+    if [[ -n "$unformatted" ]]; then echo "gofmt: $unformatted"; return 1; fi
+    if [[ "$modules" != "$(go list -m)" ]]; then echo "New dependencies need an SBOM, a licence check and a scan here: $modules"; return 1; fi
+    go vet ./... && GOOS=windows go vet . && go test -race -count=1 . &&
+      go build -o build/probe ./internal/probe && CGO_ENABLED=0 go build -trimpath -o build/aftory-go-manifest ./cmd/aftory-go-manifest &&
+      BUILD="$native" PROBE="$PWD/build/probe" MANIFEST="$PWD/build/aftory-go-manifest" node --test "$ROOT/src/CollectorNative/tests/process.test.mjs")
+}
+if [[ $SKIP_GO -eq 1 ]]; then skip "Collector SDK for Go" "--skip-go"; else step "Collector SDK for Go (vet, tests)" go_sdk; fi
+
+# --- Collector SDK for Rust (PSCP-110) ----------------------------------------------
+rust_sdk() {
+  if ! command -v cargo >/dev/null 2>&1; then
+    echo "Rust 1.85+ is needed for src/CollectorRust; install it or pass --skip-rust."
+    return 1
+  fi
+  (cd "$ROOT/src/CollectorRust" && cargo fmt --check && cargo clippy --locked --quiet --all-targets -- -D warnings && cargo test --locked --quiet) &&
+    node "$ROOT/scripts/cargo-sbom.mjs" "$ROOT/src/CollectorRust" "$OUT/sbom/rust.cdx.json" --scan
+}
+rm -f "$OUT/sbom/rust.cdx.json"
+if [[ $SKIP_RUST -eq 1 ]]; then skip "Collector SDK for Rust" "--skip-rust"; else step "Collector SDK for Rust (clippy, tests, SBOM, SCA)" rust_sdk; fi
+
 # --- Collector SDK conformance (PSCP-105, docs/85 §4) ----------------------------
 # The same scenarios on a real process of every SDK; needs only Node besides the SDK's own tools.
 SDKS=(dotnet node)
@@ -160,6 +202,8 @@ if [[ $SKIP_JAVA -eq 1 ]]; then skip "Collector SDK conformance (JVM)" "--skip-j
 if [[ $SKIP_PYTHON -eq 1 ]]; then skip "Collector SDK conformance (Python)" "--skip-python"; else SDKS+=(python); fi
 if [[ $SKIP_NATIVE -eq 1 ]]; then skip "Collector SDK conformance (C)" "--skip-native"; else SDKS+=(native); fi
 if [[ $SKIP_PHP -eq 1 ]]; then skip "Collector SDK conformance (PHP)" "--skip-php"; else SDKS+=(php php-fpm); fi
+if [[ $SKIP_GO -eq 1 ]]; then skip "Collector SDK conformance (Go)" "--skip-go"; else SDKS+=(go); fi
+if [[ $SKIP_RUST -eq 1 ]]; then skip "Collector SDK conformance (Rust)" "--skip-rust"; else SDKS+=(rust); fi
 step "Collector SDK conformance (${SDKS[*]})" node contracts/collector/run.mjs "${SDKS[@]}"
 
 # --- Brand assets -------------------------------------------------------------
@@ -169,7 +213,7 @@ step "Afi assets match assets/mascot/afi.json (PSCP-074)" node scripts/afi.mjs -
 step "SBOM .NET (CycloneDX)" dotnet CycloneDX Aftory.slnx --exclude-test-projects --output-format Json \
   -o "$OUT/sbom" -fn dotnet.cdx.json --set-name Aftory --set-version 0.1.0 --disable-package-restore
 step "SBOM web (CycloneDX)" bash -c "cd '$ROOT/src/Web' && npm sbom --sbom-format cyclonedx --omit dev > '$OUT/sbom/web.cdx.json'"
-step "third-party licence report" node scripts/license-report.mjs "$OUT/licenses.md" "$OUT/sbom/dotnet.cdx.json" "$OUT/sbom/web.cdx.json"
+step "third-party licence report" node scripts/license-report.mjs "$OUT/licenses.md" "$OUT/sbom/dotnet.cdx.json" "$OUT/sbom/web.cdx.json" $([[ -f "$OUT/sbom/rust.cdx.json" ]] && echo "$OUT/sbom/rust.cdx.json")
 
 # --- Secrets ------------------------------------------------------------------
 # Scans the committed history plus src/ and tests/ in the working tree. Git-ignored local files such
@@ -197,7 +241,7 @@ step "no CI/CD workflows (ADR-013)" no_ci
 
 spdx_headers() {
   local missing
-  missing="$(git ls-files --cached --others --exclude-standard -- 'src/**/*.cs' 'src/**/*.ts' 'src/**/*.tsx' 'tests/**/*.cs' 'scripts/*' 'contracts/test/*' 'contracts/collector/*' 'contracts/openapi/*' 'lab/**/*.cs' 'src/**/*.java' 'src/**/pom.xml' 'lab/**/*.java' 'lab/**/pom.xml' 'src/**/*.py' 'src/**/pyproject.toml' 'lab/**/*.py' 'src/**/*.js' 'src/**/*.mjs' 'lab/**/*.mjs' 'lab/**/*.cjs' 'src/**/*.php' 'src/CollectorPhp/bin/*' 'lab/**/*.php' 'src/**/*.c' 'src/**/*.h' 'src/**/*.cpp' 'src/**/CMakeLists.txt' 'lab/**/*.cpp' 'lab/**/CMakeLists.txt' 'deploy/aftoryctl' 'deploy/nginx/*' 'deploy/.env.example' 'deploy/demo/*.sh' 'deploy/portal/*' 'src/Web/*.html' 'src/Web/*.ts' 'infra/docker/*.Dockerfile' \
+  missing="$(git ls-files --cached --others --exclude-standard -- 'src/**/*.cs' 'src/**/*.ts' 'src/**/*.tsx' 'tests/**/*.cs' 'scripts/*' 'contracts/test/*' 'contracts/collector/*' 'contracts/openapi/*' 'lab/**/*.cs' 'src/**/*.java' 'src/**/pom.xml' 'lab/**/*.java' 'lab/**/pom.xml' 'src/**/*.py' 'src/**/pyproject.toml' 'lab/**/*.py' 'src/**/*.js' 'src/**/*.mjs' 'lab/**/*.mjs' 'lab/**/*.cjs' 'src/**/*.php' 'src/CollectorPhp/bin/*' 'lab/**/*.php' 'src/**/*.c' 'src/**/*.h' 'src/**/*.cpp' 'src/**/CMakeLists.txt' 'lab/**/*.cpp' 'lab/**/CMakeLists.txt' 'src/**/*.go' 'src/**/go.mod' 'lab/**/*.go' 'src/**/*.rs' 'src/**/Cargo.toml' 'lab/**/*.rs' 'deploy/aftoryctl' 'deploy/nginx/*' 'deploy/.env.example' 'deploy/demo/*.sh' 'deploy/portal/*' 'src/Web/*.html' 'src/Web/*.ts' 'infra/docker/*.Dockerfile' \
     | grep -v '/Migrations/.*Designer.cs$' | while read -r f; do grep -q 'SPDX-License-Identifier' "$f" || echo "$f"; done)"
   if [[ -n "$missing" ]]; then echo "Missing SPDX header:"; echo "$missing"; return 1; fi
   echo "All source files carry the SPDX header."

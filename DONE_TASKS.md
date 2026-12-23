@@ -81,6 +81,7 @@ Nie przenosić tutaj prac tylko dlatego, że istnieje PoC.
 | PSCP-106 | Collector SDK dla Pythona | 2026-12-23 | PR #90, merge 792948d | `scripts/check.sh` 23/23 (1058 jednostkowych, 450 integracyjnych, 333 web, 23 kontraktu, 36 testów Pythona na 3.11–3.14); zestaw zgodności 33/33; lab z Gunicornem na prawdziwym Aftory 16/16; docs/86 |
 | PSCP-107 | Collector SDK dla Node.js (JavaScript i TypeScript) | 2026-12-23 | PR #91, merge 4c7294f | `scripts/check.sh` 24/24 (1058 jednostkowych, 451 integracyjnych, 333 web, 24 kontraktu, 34 testy Node.js na 22, 24 i 26); zestaw zgodności 33/33; lab z klastrem na prawdziwym Aftory 20/20; docs/87 |
 | PSCP-108 | Collector SDK dla C i C++ (Linux) | 2026-12-23 | PR #92, merge 7063947 | `scripts/check.sh` 25/25 (1058 jednostkowych, 452 integracyjne, 333 web, 25 kontraktu, test jednostkowy i 18 testów na procesach w C); zestaw zgodności 33/33; lab w C++ na prawdziwym Aftory 20/20; docs/88. Windows: projekt w docs/88 §8, implementacja w PSCP-111 |
+| PSCP-109 | Collector SDK dla PHP (PHP-FPM i CLI) | 2026-12-23 | PR #93, merge b5f1c7a | `scripts/check.sh` 26/26 (1058 jednostkowych, 453 integracyjne, 333 web, 26 kontraktu, 25 testów na prawdziwych procesach PHP); zestaw zgodności 33/33 w CLI i 33/33 w PHP-FPM; lab na prawdziwym Aftory 21/21; docs/89 |
 
 ## Kontekst prac R&D poprzedzających MVP
 
