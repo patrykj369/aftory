@@ -103,8 +103,8 @@ describe('AppShell', () => {
       .forEach((b) => fireEvent.click(b));
     fireEvent.click(screen.getByRole('button', { name: /Signed in as/ }));
     const all = [...names(nav), ...names(screen.getByRole('list', { name: 'Your settings and version' }))];
-    expect(all).toHaveLength(25);
-    expect(new Set(all).size).toBe(25);
+    expect(all).toHaveLength(26);
+    expect(new Set(all).size).toBe(26);
   });
 
   it('keeps name, language and sign-out behind the avatar, closed by Escape or a click elsewhere', async () => {

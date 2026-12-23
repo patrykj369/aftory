@@ -4,6 +4,7 @@ using System.Text.Json;
 using Aftory.Domain.Identity;
 using Aftory.Domain.InstalledBase;
 using Aftory.Domain.Time;
+using Aftory.Infrastructure.Licensing;
 using Aftory.Infrastructure.Persistence;
 using Aftory.Infrastructure.Platform;
 using Microsoft.EntityFrameworkCore;
@@ -25,6 +26,8 @@ public enum BaseOutcome
     CustomerHasInstallations,
     /// <summary>A decommissioned installation accepts no new nodes, node changes or topology confirmations.</summary>
     InstallationDecommissioned,
+    /// <summary>Over the licence limit for more than 90 days: no further production installations (docs/91 §3).</summary>
+    LicenseLimit,
     /// <summary>The request names something that does not fit the current state; see the errors.</summary>
     Invalid,
 }
@@ -53,7 +56,7 @@ public sealed record TopologyInput(IReadOnlyList<string> NodeExternalIds, Topolo
 /// so archiving a customer cannot race a new installation, nor decommissioning an installation a
 /// new node or topology confirmation. History is append-only; nothing here deletes.
 /// </summary>
-public sealed class InstalledBaseRegistry(AftoryDbContext db, ITenantScope scope, AuditLog audit, Outbox outbox, IClock clock)
+public sealed class InstalledBaseRegistry(AftoryDbContext db, ITenantScope scope, AuditLog audit, Outbox outbox, IClock clock, Licenses licenses)
 {
     /// <summary>A confirmation stamped further in the future than this is refused as a clock error.</summary>
     public static readonly TimeSpan ClockSkew = TimeSpan.FromMinutes(5);
@@ -274,6 +277,12 @@ public sealed class InstalledBaseRegistry(AftoryDbContext db, ITenantScope scope
         if (await db.Installations.AnyAsync(i => i.ExternalId == externalId, ct))
         {
             return new(BaseOutcome.DuplicateExternalId, null);
+        }
+
+        // Changing, reinstating or measuring an installation never asks this: only adding one does (ADR-034).
+        if (environment == InstallationEnvironment.Production && !await licenses.AllowsAddingAsync(ct))
+        {
+            return new(BaseOutcome.LicenseLimit, null);
         }
 
         var now = clock.UtcNow;

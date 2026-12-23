@@ -89,6 +89,7 @@ const groups: Group[] = [
 
 const accountLinks: Section[] = [
   { key: 'nav.myAlerts', href: '/account/alerts' },
+  { key: 'nav.license', href: '/administration/license', visible: (t) => hasAnyRole(t, 'administrator') },
   { key: 'nav.about', href: '/about' },
 ];
 
@@ -300,9 +301,11 @@ export function AppShell({
                     </div>
                   </div>
                   <ul className="nav-list account__links" aria-label={t('topbar.accountLinks')}>
-                    {accountLinks.map((s) => (
-                      <NavLink key={s.key} section={s} path={path} />
-                    ))}
+                    {accountLinks
+                      .filter((s) => !s.visible || s.visible(tenant))
+                      .map((s) => (
+                        <NavLink key={s.key} section={s} path={path} />
+                      ))}
                   </ul>
                   <button
                     type="button"

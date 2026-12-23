@@ -458,6 +458,8 @@ internal static class InstalledBaseEndpoints
         BaseOutcome.CustomerArchived => Problems.Conflict("The customer is archived. Reactivate it first."),
         BaseOutcome.ProductArchived => Problems.Conflict("The product is archived. Reactivate it first."),
         BaseOutcome.InstallationDecommissioned => Problems.Conflict("The installation is decommissioned. Reinstate it before changing its nodes or topology."),
+        BaseOutcome.LicenseLimit => Problems.Conflict("license_limit",
+            "The licence limit has been exceeded for more than 90 days, so no further production installations can be added. An administrator can add a licence key. Everything else keeps working."),
         _ => throw new InvalidOperationException($"Unexpected outcome {outcome}."),
     };
 

@@ -33,3 +33,6 @@ deploy/advisory-mirror/
 node_modules/
 dist/
 dist/
+
+# The owner's licence signing key (docs/91 §6)
+*.private.pem

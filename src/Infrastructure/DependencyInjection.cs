@@ -76,6 +76,10 @@ public static class DependencyInjection
         services.AddScoped<Products.ReleaseDiscovery>();
         services.AddScoped<Products.ReleaseLifecycle>();
         services.AddScoped<Products.SbomImports>();
+        services.AddSingleton(Licensing.LicenseTrust.ThisBuild);
+        services.AddSingleton<Licensing.LicenseTransport>();
+        services.AddSingleton<Licensing.LicenseRenewal>();
+        services.AddScoped<Licensing.Licenses>();
         services.AddScoped<InstalledBase.InstalledBaseRegistry>();
         services.AddScoped<InstalledBase.InstallationImports>();
         services.AddScoped<IJobHandler, InstalledBase.InstallationImportHandler>();

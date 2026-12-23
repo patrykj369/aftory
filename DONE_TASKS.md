@@ -83,6 +83,7 @@ Nie przenosić tutaj prac tylko dlatego, że istnieje PoC.
 | PSCP-108 | Collector SDK dla C i C++ (Linux) | 2026-12-23 | PR #92, merge 7063947 | `scripts/check.sh` 25/25 (1058 jednostkowych, 452 integracyjne, 333 web, 25 kontraktu, test jednostkowy i 18 testów na procesach w C); zestaw zgodności 33/33; lab w C++ na prawdziwym Aftory 20/20; docs/88. Windows: projekt w docs/88 §8, implementacja w PSCP-111 |
 | PSCP-109 | Collector SDK dla PHP (PHP-FPM i CLI) | 2026-12-23 | PR #93, merge b5f1c7a | `scripts/check.sh` 26/26 (1058 jednostkowych, 453 integracyjne, 333 web, 26 kontraktu, 25 testów na prawdziwych procesach PHP); zestaw zgodności 33/33 w CLI i 33/33 w PHP-FPM; lab na prawdziwym Aftory 21/21; docs/89 |
 | PSCP-110 | Collector SDK dla Go i Rust | 2026-12-23 | PR #94, merge 8f33d38 | `scripts/check.sh` 28/28 (1058 jednostkowych, 455 integracyjnych, 333 web, 27 kontraktowych); zestaw zgodności 33/33 w Go i 33/33 w Rust; lab na prawdziwym Aftory: Go 16/16, Rust 16/16, C++ po zmianach w bibliotece 20/20; docs/90 |
+| PSCP-111 | Collector SDK dla C i C++ na Windows | 2026-12-23 | PR #97, merge 9b70be9 | `scripts/check.sh` 28/28 (1058 jednostkowych, 456 integracyjnych, 333 web, 27 kontraktu); na Windows 11: budowanie bez ostrzeżeń, 26 z 26 testów na procesach pięć razy z rzędu, zestaw zgodności 33/33 statycznie i jako DLL, zdarzenia nagrane tam i odtworzone w Aftory; niesprawdzone: Windows Server, usługa Windows, IIS, ARM64; docs/88 §8 |
 
 ## Kontekst prac R&D poprzedzających MVP
 

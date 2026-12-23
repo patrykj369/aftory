@@ -43,7 +43,7 @@ LICENSE.md pozostaje bez zmian. Community dodaje prawa do PolyForm i żadnych ni
 |---|---|
 | Instalacja | Środowisko produkcyjne produktu u klienta. Węzły, środowiska testowe i zapasowe się nie liczą |
 | Podmioty powiązane | Cała grupa kapitałowa ma jeden wspólny limit |
-| Przekroczenie limitu | 30 dni na informację, 90 dni na umowę albo powrót do limitu, bez kar. Potem Aftory nie pozwala dodać kolejnych instalacji (ADR-034, PSCP-113) |
+| Przekroczenie limitu | 30 dni na informację, 90 dni na umowę albo powrót do limitu, bez kar. Potem Aftory nie pozwala dodać kolejnych instalacji (ADR-034, [docs/91](91_LICENSE_KEY.md)) |
 | Odnawianie | Klucz licencji wklejany raz, przedłużenie Aftory pobiera samo; bez internetu ręcznie (ADR-035) |
 | Kontrola | Klient sam podaje liczbę instalacji, najwyżej raz w roku. Bez telemetrii |
 | Udzielenie Community | E-mail i potwierdzenie. Właściciel wie, kto używa Aftory, co jest też potrzebne do informowania o podatnościach |

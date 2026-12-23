@@ -3,7 +3,7 @@
 
 [← SDK dla Node.js](87_COLLECTOR_SDK_NODE.md) · [Specyfikacja kolektora](85_COLLECTOR_SPEC.md) · [SDK dla .NET](41_COLLECTOR_SDK.md) · [Rozpoznanie wydania](27_RELEASE_RECOGNITION.md) · [Zakres technologii](15_POST_RELEASE_INTELLIGENCE.md#21-zakres-wsparcia-technologicznego) · [Laboratorium](../lab/README.md) · [SDK dla PHP →](89_COLLECTOR_SDK_PHP.md)
 
-Status: Linux w PSCP-108, PR #92 (merge 7063947, 2026-12-23); Windows w PSCP-111. Według ADR-026 to **natywna implementacja sprawdzona w labie na Linuksie i na jednym komputerze z Windows 11**, nie zwalidowane wsparcie konkretnych środowisk (§8, §9).
+Status: Linux w PSCP-108, PR #92 (merge 7063947, 2026-12-23); Windows w PSCP-111, PR #97 (merge 9b70be9, 2026-12-23). Według ADR-026 to **natywna implementacja sprawdzona w labie na Linuksie i na jednym komputerze z Windows 11**, nie zwalidowane wsparcie konkretnych środowisk (§8, §9).
 
 - **AC PSCP-108:** mała biblioteka z C ABI (§1), tożsamość pliku wykonywalnego i załadowanych bibliotek (§2, §3), Linux i Windows opisane osobno (§8), linkowanie statyczne (§2).
 - **Bez zmian w regułach zaufania i kontrakcie.** Biblioteki współdzielone są plikami, więc to zwykłe artefakty z SHA-256.

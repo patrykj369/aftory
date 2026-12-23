@@ -5877,6 +5877,89 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Aftory.Domain.Licensing.LicenseState", b =>
+                {
+                    b.Property<short>("Id")
+                        .HasColumnType("smallint")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("NonCommercialAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("non_commercial_at");
+
+                    b.Property<Guid?>("NonCommercialBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("non_commercial_by");
+
+                    b.Property<DateTimeOffset?>("OverSince")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("over_since");
+
+                    b.Property<bool>("RenewalOn")
+                        .HasColumnType("boolean")
+                        .HasColumnName("renewal_on");
+
+                    b.Property<string>("RenewalOutcome")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("renewal_outcome");
+
+                    b.Property<DateTimeOffset?>("RenewalTriedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("renewal_tried_at");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("license_state", "aftory", t =>
+                        {
+                            t.HasCheckConstraint("CK_license_state_only_row", "id = 1");
+                        });
+                });
+
+            modelBuilder.Entity("Aftory.Domain.Licensing.StoredLicenseKey", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("AddedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("added_at");
+
+                    b.Property<Guid?>("AddedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("added_by");
+
+                    b.Property<DateTimeOffset>("IssuedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("issued_at");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(4096)
+                        .HasColumnType("character varying(4096)")
+                        .HasColumnName("key_text");
+
+                    b.Property<string>("Number")
+                        .IsRequired()
+                        .HasMaxLength(23)
+                        .HasColumnType("character varying(23)")
+                        .HasColumnName("number");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("source");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AddedAt");
+
+                    b.ToTable("license_keys", "aftory");
+                });
+
             modelBuilder.Entity("Aftory.Domain.Notifications.WebhookDelivery", b =>
                 {
                     b.Property<Guid>("Id")

@@ -61,7 +61,7 @@ public sealed record ImportPlan(IReadOnlyList<CsvError> Errors, IReadOnlyList<Cu
 /// </summary>
 public static class ImportPlanner
 {
-    public static ImportPlan Plan(IReadOnlyDictionary<string, CsvFileResult> files, ImportSnapshot db, DateTimeOffset now)
+    public static ImportPlan Plan(IReadOnlyDictionary<string, CsvFileResult> files, ImportSnapshot db, DateTimeOffset now, bool mayAdd = true)
     {
         var errors = files.Values.SelectMany(f => f.Errors).ToList();
         void Add(string file, int row, string column, string code) => errors.Add(new(file, row, column, code, CsvTemplates.Message(code)));
@@ -242,6 +242,12 @@ public static class ImportPlanner
                     topologyChanged = latest is null || latest.Source != source || latest.ConfirmedAt != confirmedAt || latest.ValidUntil is not null
                         || latest.Note is not null || !latest.NodeExternalIds.SetEquals(confirmed);
                 }
+            }
+
+            // Over the licence limit for too long: the file says so row by row, and without these rows it goes through (docs/91 §3).
+            if (existing is null && !mayAdd && env == InstallationEnvironment.Production)
+            {
+                Add("installations", r.Row, "environment", "license_limit");
             }
 
             if (errors.Count > rowErrors)

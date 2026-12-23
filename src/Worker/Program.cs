@@ -25,6 +25,7 @@ builder.Services.AddHostedService<PlatformWorker>();
 builder.Services.AddHostedService<AdvisoryWorker>();
 builder.Services.AddHostedService<AiWorker>();
 builder.Services.AddHostedService<CustomerPortalWorker>();
+builder.Services.AddHostedService<LicenseWorker>();
 
 await builder.Build().RunAsync();
 return 0;

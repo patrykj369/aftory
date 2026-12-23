@@ -6,6 +6,7 @@ using Aftory.Domain.Identity;
 using Aftory.Domain.InstalledBase;
 using Aftory.Domain.Platform;
 using Aftory.Domain.Time;
+using Aftory.Infrastructure.Licensing;
 using Aftory.Infrastructure.Persistence;
 using Aftory.Infrastructure.Platform;
 using Microsoft.EntityFrameworkCore;
@@ -33,7 +34,8 @@ public sealed record PlannedChange(string File, int Row, string ExternalId, stri
 /// record and the original files. Commit is allowed only for a preview without errors; a job then
 /// re-plans against the data as it is at that moment and applies everything in one transaction.
 /// </summary>
-public sealed class InstallationImports(AftoryDbContext db, ITenantScope scope, RawDocumentStore store, JobScheduler jobs, AuditLog audit, IClock clock)
+public sealed class InstallationImports(AftoryDbContext db, ITenantScope scope, RawDocumentStore store, JobScheduler jobs, AuditLog audit, IClock clock,
+    Licenses licenses)
 {
     public const string JobType = "installation_import.commit";
     public static readonly TimeSpan PreviewLifetime = TimeSpan.FromHours(24);
@@ -46,7 +48,7 @@ public sealed class InstallationImports(AftoryDbContext db, ITenantScope scope, 
     {
         var spec = CsvSpec.V1;
         var parsed = files.ToDictionary(f => f.Key, f => CsvTemplates.Validate(spec, f.Key, f.Value));
-        var plan = ImportPlanner.Plan(parsed, await SnapshotAsync(db, parsed, ct), clock.UtcNow);
+        var plan = ImportPlanner.Plan(parsed, await SnapshotAsync(db, parsed, ct), clock.UtcNow, await licenses.AllowsAddingAsync(ct));
 
         var hashes = new Dictionary<string, string>();
         var stored = new HashSet<string>(StringComparer.Ordinal);
@@ -202,7 +204,8 @@ public sealed class InstallationImports(AftoryDbContext db, ITenantScope scope, 
 }
 
 /// <summary>Applies a committed import: re-plans against current data, then writes everything or nothing.</summary>
-public sealed class InstallationImportHandler(AftoryDbContext db, RawDocumentStore store, AuditLog audit, Outbox outbox, IClock clock) : IJobHandler
+public sealed class InstallationImportHandler(AftoryDbContext db, RawDocumentStore store, AuditLog audit, Outbox outbox, IClock clock, Licenses licenses)
+    : IJobHandler
 {
     public string Type => InstallationImports.JobType;
 
@@ -233,7 +236,7 @@ public sealed class InstallationImportHandler(AftoryDbContext db, RawDocumentSto
         // One import at a time per tenant: two imports naming the same ids would otherwise race on the unique keys.
         await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended({"installation_import:" + import.TenantId}, 0))", ct);
         var now = clock.UtcNow;
-        var plan = ImportPlanner.Plan(files, await InstallationImports.SnapshotAsync(db, files, ct), now);
+        var plan = ImportPlanner.Plan(files, await InstallationImports.SnapshotAsync(db, files, ct), now, await licenses.AllowsAddingAsync(ct));
         if (plan.Errors.Count > 0)
         {
             import.Status = InstallationImportStatus.Failed;

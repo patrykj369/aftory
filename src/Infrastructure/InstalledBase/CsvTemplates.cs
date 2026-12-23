@@ -76,6 +76,7 @@ public static partial class CsvTemplates
         "duplicate" => "The same identifier appears twice.",
         "unknown_reference" => "Not found in the uploaded files or in Aftory.",
         "product_archived" => "The product is archived.",
+        "license_limit" => "The licence limit has been exceeded for more than 90 days, so no further production installations can be added.",
         "customer_archived" => "The customer is archived.",
         "immutable_changed" => "An existing installation cannot move to another customer or product.",
         "installation_decommissioned" => "The installation is decommissioned in Aftory. Reinstate it there first.",

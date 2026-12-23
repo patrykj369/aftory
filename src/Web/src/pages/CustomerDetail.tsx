@@ -170,7 +170,8 @@ function CreateInstallation({ tenant, customer, client }: { tenant: Membership; 
       });
       navigate(`/installations/${created.id}`);
     } catch (err) {
-      if (err instanceof ApiError && err.status === 409 && (err.detail ?? '').includes('identifier')) setError(t('base.duplicateInstallation'));
+      if (err instanceof ApiError && err.code === 'license_limit') setError(t('base.licenseLimit'));
+      else if (err instanceof ApiError && err.status === 409 && (err.detail ?? '').includes('identifier')) setError(t('base.duplicateInstallation'));
       else if (err instanceof ApiError && err.status === 409) setError(t('base.archivedParent'));
       else if (err instanceof ApiError && err.status === 400) setError(t('products.invalid'));
       else setError(t('products.actionFailed'));
