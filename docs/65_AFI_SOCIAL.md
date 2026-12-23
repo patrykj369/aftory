@@ -46,3 +46,5 @@ Pilnują tego:
 Zasady (docs/12, docs/13): jedna rzecz na kartę, prosty język, bez sloganów, etykiet nad tytułem i ozdobników; liczby przykładowe są tak oznaczone. Afi wygląda zza dolnej krawędzi i nigdy nie oznacza stanu bezpieczeństwa, tylko reaguje na temat. Znak „aftory” ma Afiego nad „o”, jak na stronie.
 
 Nic nie jest publikowane automatycznie i nie ma płatnych usług: pliki wrzuca ręcznie właściciel.
+
+Pełny zestaw na profile (logo, banery, posty, relacje, karuzela i reklamy dla siedmiu serwisów ze stopki strony) buduje `brand/social/kit.mjs`; opis w [brand/social/README.md](../brand/social/README.md) (PSCP-076).
