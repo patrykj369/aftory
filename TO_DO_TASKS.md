@@ -68,6 +68,7 @@ Uzasadnienie i kolejność: [docs/78](docs/78_COMPETITORS.md) §5, [docs/77](doc
 | ID | P | Zadanie | Zależności | AC / wymagania |
 |---|---|---|---|---|
 | PSCP-104 | P0 | Aftory jako produkt w rozumieniu CRA | — | Przygotowane i scalone 2026-12-24 (PR #99): [SECURITY.md](SECURITY.md), [docs/92](docs/92_RISK_ASSESSMENT.md), [docs/93](docs/93_REPORTING_PROCEDURE.md), [docs/94](docs/94_SECURITY_INFORMATION.md), skan i SBOM obrazów. Zostają kroki właściciela: okres wsparcia, konto EU Login, adres i strona producenta (docs/93 §6). Przed pierwszym publicznym wydaniem: `SECURITY.md` z kontaktem i polityką, ocena ryzyka, okres wsparcia (decyzja właściciela), procedura zgłoszeń art. 14, informacje z zał. II |
+| PSCP-115 | P0 | Paczka: ustawienia integracji, własny urząd certyfikatów, instrukcje PL i EN | 056, 104 | W PR. Znalezione przy przeglądzie przed wydaniem: w instalacji z paczki nie dało się podać adresu Dependency-Track ani Jiry (FR integracji działały tylko w środowisku deweloperskim), zaufać własnemu urzędowi certyfikatów ani zmienić progów i retencji; aktualizacja zostawiała stare instrukcje; instrukcje były tylko po polsku i odsyłały do plików spoza paczki. AC: ustawienia w `.env`, `tls/ca`, `advanced.env`, instrukcje w obu językach, cztery sprawdzenia w T-HOST-01 |
 
 ## Kolejne języki dla SDK (decyzja właściciela 2026-12-23)
 

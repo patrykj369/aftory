@@ -12,6 +12,12 @@ x-dotnet-env: &dotnet-env
   DOTNET_ENVIRONMENT: Production
   ASPNETCORE_ENVIRONMENT: Production
   DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  # The public certificate authorities of the image, and your own from tls/ca (INSTALL.md §3).
+  SSL_CERT_DIR: /etc/ssl/certs:/etc/aftory/ca
+
+# Settings that .env has no name for (INSTALL.md §5). The file is yours; upgrades leave it alone.
+x-advanced: &advanced
+  env_file: [{ path: ./advanced.env, required: false }]
 
 x-logging: &logging
   driver: json-file
@@ -129,6 +135,12 @@ services:
       Ai__ExternalEndpoints__2: ${AFTORY_AI_EXTERNAL_ENDPOINT_3:-}
       Ai__MaxTasksPerDayPerTenant: ${AFTORY_AI_MAX_TASKS_PER_DAY:-200}
       Ai__MaxTokensPerMonthPerTenant: ${AFTORY_AI_MAX_TOKENS_PER_MONTH:-0}
+      # Dependency-Track and Jira servers that organisations may connect to (docs/37, docs/61). Empty: none.
+      DependencyTrack__AllowedBaseUrls__0: ${AFTORY_DEPENDENCY_TRACK_URL_1:-}
+      DependencyTrack__AllowedBaseUrls__1: ${AFTORY_DEPENDENCY_TRACK_URL_2:-}
+      Jira__AllowedBaseUrls__0: ${AFTORY_JIRA_URL_1:-}
+      Jira__AllowedBaseUrls__1: ${AFTORY_JIRA_URL_2:-}
+    <<: [*hardening, *advanced]
     depends_on:
       migrate: { condition: service_completed_successfully }
     healthcheck:
@@ -140,7 +152,7 @@ services:
     volumes:
       # Original documents (SBOM, scanner reports, import files), addressed by SHA-256. Back up with the database.
       - raw-data:/data
-    <<: *hardening
+      - ${AFTORY_TLS_DIR:-./tls}/ca:/etc/aftory/ca:ro
 
   worker:
     image: ${AFTORY_IMAGE_PREFIX:-aftory}/worker:${AFTORY_VERSION:?Set AFTORY_VERSION in .env}
@@ -199,6 +211,12 @@ services:
       Ai__ExternalEndpoints__2: ${AFTORY_AI_EXTERNAL_ENDPOINT_3:-}
       Ai__MaxTasksPerDayPerTenant: ${AFTORY_AI_MAX_TASKS_PER_DAY:-200}
       Ai__MaxTokensPerMonthPerTenant: ${AFTORY_AI_MAX_TOKENS_PER_MONTH:-0}
+      # Dependency-Track and Jira servers that organisations may connect to (docs/37, docs/61). Empty: none.
+      DependencyTrack__AllowedBaseUrls__0: ${AFTORY_DEPENDENCY_TRACK_URL_1:-}
+      DependencyTrack__AllowedBaseUrls__1: ${AFTORY_DEPENDENCY_TRACK_URL_2:-}
+      Jira__AllowedBaseUrls__0: ${AFTORY_JIRA_URL_1:-}
+      Jira__AllowedBaseUrls__1: ${AFTORY_JIRA_URL_2:-}
+    <<: [*hardening, *advanced]
     depends_on:
       migrate: { condition: service_completed_successfully }
     healthcheck:
@@ -212,7 +230,7 @@ services:
       - raw-data:/data
       # Advisory mirror for installations without internet (docs/68 §3): OSV files the operator copies in, read only.
       - ${AFTORY_ADVISORY_MIRROR_DIR:-./advisory-mirror}:/advisory-mirror:ro
-    <<: *hardening
+      - ${AFTORY_TLS_DIR:-./tls}/ca:/etc/aftory/ca:ro
 
   web:
     image: ${AFTORY_IMAGE_PREFIX:-aftory}/web:${AFTORY_VERSION:?Set AFTORY_VERSION in .env}

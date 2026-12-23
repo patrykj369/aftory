@@ -61,7 +61,7 @@ Domyślnie wyłączone są: AI, webhooki, formularz publiczny, portal klienta, p
 
 ### 8. Wycofanie z użycia i usunięcie danych
 
-Jedna organizacja: `aftoryctl purge-tenant <slug>` (`INSTALL.md` §5). Cała instalacja:
+Jedna organizacja: `aftoryctl purge-tenant <slug>` (`INSTALL.md` §7). Cała instalacja:
 
 1. Pobierz to, co chcesz zachować, i odwołaj linki klientów. Poczekaj, aż portal potwierdzi.
 2. Wyłącz SDK w swoich aplikacjach (`AFTORY_COLLECTOR_DISABLED=true` albo usunięcie pakietu). Bez Aftory działają dalej, ale próbowałyby wysyłać.
@@ -134,7 +134,7 @@ Off by default: AI, webhooks, the public form, the customer portal, downloading 
 
 ### 8. Taking Aftory out of use and deleting data
 
-One organisation: `aftoryctl purge-tenant <slug>` (`INSTALL.md` §5). The whole installation:
+One organisation: `aftoryctl purge-tenant <slug>` (`INSTALL.md` §7). The whole installation:
 
 1. Download what you want to keep and revoke the customer links. Wait until the portal confirms.
 2. Turn off the SDK in your applications (`AFTORY_COLLECTOR_DISABLED=true`, or remove the package). They work without Aftory but would keep trying to send.

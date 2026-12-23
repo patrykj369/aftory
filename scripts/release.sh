@@ -48,7 +48,7 @@ if [ -z "$test_bundle" ]; then
 fi
 out="$root/dist/aftory-$version"
 rm -rf "$out" "$out.tar.gz"
-mkdir -p "$out/images" "$out/nginx" "$out/tls"
+mkdir -p "$out/images" "$out/nginx" "$out/tls/ca"
 
 # Fresh base images and package fixes every time: a cached layer would bring back old vulnerabilities.
 build=(docker buildx build --load --pull --no-cache-filter runtime
@@ -81,12 +81,13 @@ cp -r deploy/demo "$out/demo"
 cp deploy/nginx/*.conf "$out/nginx/"
 mkdir -p "$out/postgres" && cp deploy/postgres/aftory.conf "$out/postgres/"
 cp scripts/backup.sh scripts/restore.sh "$out/"
-cp docs/49_SELF_HOSTED.md "$out/INSTALL.md"
-cp docs/48_OPERATIONS_RUNBOOK.md "$out/RUNBOOK.md"
+cp deploy/guide/*.md "$out/"
 cp LICENSE.md NOTICE.md CHANGELOG.md SECURITY.md "$out/"
-cp docs/94_SECURITY_INFORMATION.md "$out/SECURITY_INFORMATION.md"
+# Without the line that leads to documents outside the bundle.
+sed '/^\[← /,+1d' docs/94_SECURITY_INFORMATION.md > "$out/SECURITY_INFORMATION.md"
 printf '%s\n' "$version" > "$out/VERSION"
 printf 'Put your certificate here as tls.crt (full chain) and its key as tls.key (mode 600). See INSTALL.md §3.\n' > "$out/tls/README.txt"
+printf 'Certificates of your own certificate authorities (PEM, *.crt) that Aftory should trust when it connects to your servers. See INSTALL.md §3.\n' > "$out/tls/ca/README.txt"
 mkdir -p "$out/sbom"
 if [ -d artifacts/sbom ]; then cp artifacts/sbom/* "$out/sbom/"; fi
 if [ -z "$test_bundle" ]; then for name in api worker web db; do cp "artifacts/image-scan/$name-$version.cdx.json" "$out/sbom/image-$name.cdx.json"; done; fi
@@ -105,7 +106,7 @@ rm -rf "$portal" "$portal.tar.gz"
 mkdir -p "$portal/images"
 docker save -o "$portal/images/aftory-portal-image-$version.tar" "aftory/portal:$version"
 cp deploy/portal/compose.yaml deploy/portal/.env.example LICENSE.md NOTICE.md SECURITY.md "$portal/"
-cp docs/84_CUSTOMER_VIEW.md "$portal/INSTALL.md"
+cp deploy/portal/INSTALL.md deploy/portal/INSTALL.pl.md "$portal/"
 if [ -z "$test_bundle" ]; then mkdir -p "$portal/sbom" && cp "artifacts/image-scan/portal-$version.cdx.json" "$portal/sbom/image-portal.cdx.json"; fi
 sed -i "s/^AFTORY_VERSION=.*/AFTORY_VERSION=$version/" "$portal/.env.example"
 (cd "$portal" && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)

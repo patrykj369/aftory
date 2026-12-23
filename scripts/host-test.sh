@@ -45,6 +45,7 @@ check() {
 }
 
 cleanup() {
+  docker rm -f aftory-hosttest-idp aftory-hosttest-squatter >/dev/null 2>&1 || true
   for dir in "$work"/install; do
     [ -f "$dir/compose.yaml" ] && (cd "$dir" && docker compose -f compose.yaml --env-file .env down -v --remove-orphans >/dev/null 2>&1 || true)
   done
@@ -64,6 +65,7 @@ docker image inspect "aftory/api:$v2" >/dev/null 2>&1 || docker load -q -i "$roo
 # A third bundle whose migration fails, to see the upgrade roll back by itself.
 cp -a "$root/dist/aftory-$v2" "$work/aftory-$broken"
 printf '%s\n' "$broken" > "$work/aftory-$broken/VERSION"
+echo "- A change of the broken version" >> "$work/aftory-$broken/CHANGELOG.md"
 rm "$work/aftory-$broken"/images/*.tar
 printf 'FROM aftory/api:%s\nENTRYPOINT ["sh", "-c", "echo simulated migration failure >&2; exit 3"]\n' "$v2" |
   docker build -q -t "aftory/api:$broken" - >/dev/null
@@ -112,6 +114,54 @@ envmode=$(docker compose -f compose.yaml --env-file .env exec -T api printenv AS
 check "1 production mode" "ASPNETCORE_ENVIRONMENT=Production (no development endpoints)" "$envmode" "$([ "$envmode" = Production ] && echo 1 || echo 0)"
 me=$(curl -sk -o /dev/null -w '%{http_code}' "$https/api/v1/me")
 check "1 API without a session" "401" "$me" "$([ "$me" = 401 ] && echo 1 || echo 0)"
+
+# PSCP-115: an identity provider whose certificate comes from the company's own authority. Signing in starts with a
+# request to it, so the redirect to its sign-in page proves that the connection was accepted.
+dc() { docker compose -f "$work/install/compose.yaml" --env-file "$work/install/.env" "$@"; }
+idp="$work/idp"; mkdir -p "$idp"
+openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj "/CN=Host Test Internal CA" -keyout "$idp/ca.key" -out "$idp/ca.crt" >/dev/null 2>&1
+openssl req -newkey rsa:2048 -nodes -subj "/CN=idp.hosttest" -keyout "$idp/idp.key" -out "$idp/idp.csr" >/dev/null 2>&1
+printf 'subjectAltName=DNS:idp.hosttest\n' > "$idp/san"
+openssl x509 -req -in "$idp/idp.csr" -CA "$idp/ca.crt" -CAkey "$idp/ca.key" -CAcreateserial -days 2 -extfile "$idp/san" -out "$idp/idp.crt" >/dev/null 2>&1
+cat > "$idp/default.conf" <<'CONF'
+server {
+  listen 8443 ssl;
+  ssl_certificate /idp/idp.crt;
+  ssl_certificate_key /idp/idp.key;
+  location = /.well-known/openid-configuration {
+    default_type application/json;
+    return 200 '{"issuer":"https://idp.hosttest:8443","authorization_endpoint":"https://idp.hosttest:8443/authorize","token_endpoint":"https://idp.hosttest:8443/token"}';
+  }
+}
+CONF
+chmod 755 "$work" "$idp"; chmod 644 "$idp"/*
+docker run -d --name aftory-hosttest-idp --network "${COMPOSE_PROJECT_NAME}_default" --network-alias idp.hosttest \
+  -v "$idp:/idp:ro" -v "$idp/default.conf:/etc/nginx/conf.d/default.conf:ro" "aftory/web:$v1" >/dev/null
+sed -i 's|^AFTORY_OIDC_AUTHORITY=.*|AFTORY_OIDC_AUTHORITY=https://idp.hosttest:8443|; s|^AFTORY_DEPENDENCY_TRACK_URL_1=.*|AFTORY_DEPENDENCY_TRACK_URL_1=https://dtrack.hosttest|; s|^AFTORY_JIRA_URL_2=.*|AFTORY_JIRA_URL_2=https://jira.hosttest|' .env
+(umask 077; echo 'Operations__OutboxLag=00:07:00' > advanced.env)
+"$ctl" up >/dev/null 2>&1
+login() { curl -sk -o /dev/null -w '%{http_code} %{redirect_url}' "$https/api/v1/auth/login" | cut -c1-60; }
+without=$(login)
+cp "$idp/ca.crt" tls/ca/company.crt
+dc restart api worker >/dev/null 2>&1
+for _ in $(seq 1 60); do [ "$(curl -sk -o /dev/null -w '%{http_code}' "$https/health/ready")" = 200 ] && break; sleep 2; done
+with=$(login)
+check "1 own certificate authority" "sign-in refused while the identity provider's authority is unknown, works with it in tls/ca" "without: $without; with: $with" \
+  "$([[ "$without" != 302* ]] && [[ "$with" == 302\ https://idp.hosttest:8443/authorize* ]] && echo 1 || echo 0)"
+# Another container takes the address of the stopped API: the web server must find the API at its new one by itself.
+address() { docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$(dc ps -q api)"; }
+was="$(address)"
+dc stop api >/dev/null 2>&1
+docker run -d --rm --name aftory-hosttest-squatter --network "${COMPOSE_PROJECT_NAME}_default" --entrypoint sleep "aftory/web:$v1" 300 >/dev/null
+dc start api >/dev/null 2>&1
+moved="$(address)"
+for _ in $(seq 1 45); do [ "$(curl -sk -o /dev/null -w '%{http_code}' "$https/health/ready")" = 200 ] && break; sleep 2; done
+code=$(curl -sk -o /dev/null -w '%{http_code}' "$https/health/ready")
+check "1 API with another address" "the web server finds it by itself" "API $was -> $moved, health $code" "$([ "$was" != "$moved" ] && [ "$code" = 200 ] && echo 1 || echo 0)"
+settings() { dc exec -T "$1" printenv DependencyTrack__AllowedBaseUrls__0 Jira__AllowedBaseUrls__1 Operations__OutboxLag | tr '\n' ' '; }
+wanted="https://dtrack.hosttest https://jira.hosttest 00:07:00 "
+check "1 integration addresses and advanced.env" "Dependency-Track, Jira and a setting from advanced.env reach the API and the worker" "api: $(settings api); worker: $(settings worker)" \
+  "$([ "$(settings api)" = "$wanted" ] && [ "$(settings worker)" = "$wanted" ] && echo 1 || echo 0)"
 
 # PSCP-059: runtime roles, row-level security, encrypted data-protection keys.
 sql() { docker compose -f "$work/install/compose.yaml" --env-file "$work/install/.env" exec -T db psql -U aftory -d aftory -tAc "$1"; }
@@ -173,6 +223,7 @@ check "3 purge-tenant" "refused without the slug typed again; then backup, organ
 
 # ---- 4. upgrade -------------------------------------------------------------------------------------------------------------
 tar -C "$work" -xzf "$root/dist/aftory-$v2.tar.gz"
+echo "an older version" | tee CHANGELOG.md > INSTALL.md
 # An older .env without the runtime role passwords: upgrade generates them and migrate gives the roles the new ones.
 sed -i 's|^AFTORY_DB_API_PASSWORD=.*|AFTORY_DB_API_PASSWORD=|; s|^AFTORY_DB_WORKER_PASSWORD=.*|AFTORY_DB_WORKER_PASSWORD=|' .env
 t0=$(date +%s)
@@ -181,6 +232,11 @@ version=$(grep '^AFTORY_VERSION=' .env | cut -d= -f2)
 image=$(docker inspect -f '{{.Config.Image}}' "$(docker compose -f compose.yaml --env-file .env ps -q api)")
 check "4 upgrade $v1 -> $v2" "missing role passwords generated, backup first, new images, healthy, verify consistent, data kept, the application reports $v2 and records the upgrade history" "$(( $(date +%s) - t0 )) s, .env $version, api $image, tenants $(tenants), $(grep -c '^consistent' "$work/upgrade.log") consistent, running $(running), history $(upgrade_history)" \
   "$([ "$ok" = 1 ] && [ "$version" = "$v2" ] && [ "$image" = "aftory/api:$v2" ] && [ "$(tenants)" = 1 ] && [ "$(running)" = "$v2" ] && [ "$(upgrade_history)" = "$v1,$v2" ] && echo 1 || echo 0)"
+
+documents() { local n=0 f; for f in INSTALL.md INSTALL.pl.md RUNBOOK.md RUNBOOK.pl.md SECURITY.md SECURITY_INFORMATION.md CHANGELOG.md LICENSE.md NOTICE.md; do
+  cmp -s "$f" "$work/aftory-$v2/$f" && n=$((n + 1)); done; echo "$n"; }
+check "4 documents and own settings" "guides and changes of $v2, advanced.env and tls/ca kept" "$(documents) of 9 documents, advanced.env $(cat advanced.env), $(ls tls/ca | tr '\n' ' ')" \
+  "$([ "$(documents)" = 9 ] && [ "$(cat advanced.env)" = Operations__OutboxLag=00:07:00 ] && [ -f tls/ca/company.crt ] && echo 1 || echo 0)"
 
 # PSCP-082: a second worker from .env (docs/48 §5), then back to one for the failure tests below.
 workers_healthy() { local n=0 id; for id in $(docker compose -f compose.yaml --env-file .env ps -q worker); do
@@ -202,8 +258,8 @@ t0=$(date +%s)
 version=$(grep '^AFTORY_VERSION=' .env | cut -d= -f2)
 image=$(docker inspect -f '{{.Config.Image}}' "$(docker compose -f compose.yaml --env-file .env ps -q api)")
 health=$(docker inspect -f '{{.State.Health.Status}}' "$(docker compose -f compose.yaml --env-file .env ps -q api)")
-check "5 failing upgrade to $broken" "refused, rolled back to $v2 with the data from just before" "$(( $(date +%s) - t0 )) s, exit $([ "$ok" = 1 ] && echo non-zero || echo 0), .env $version, api $image $health, tenants $(tenants)" \
-  "$([ "$ok" = 1 ] && [ "$version" = "$v2" ] && [ "$image" = "aftory/api:$v2" ] && [ "$health" = healthy ] && [ "$(tenants)" = 2 ] && echo 1 || echo 0)"
+check "5 failing upgrade to $broken" "refused, rolled back to $v2 with its documents and the data from just before" "$(( $(date +%s) - t0 )) s, exit $([ "$ok" = 1 ] && echo non-zero || echo 0), .env $version, api $image $health, tenants $(tenants), $(documents) of 9 documents" \
+  "$([ "$ok" = 1 ] && [ "$version" = "$v2" ] && [ "$image" = "aftory/api:$v2" ] && [ "$health" = healthy ] && [ "$(tenants)" = 2 ] && [ "$(documents)" = 9 ] && echo 1 || echo 0)"
 
 # ---- 6. failures ---------------------------------------------------------------------------------------------------------------
 # A crash, not "docker kill": Docker treats kill as a deliberate stop and does not restart.

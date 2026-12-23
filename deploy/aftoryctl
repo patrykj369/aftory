@@ -6,14 +6,14 @@
 #   aftoryctl install                 load the bundled images, write .env with generated secrets, start, wait until healthy
 #   aftoryctl status                  containers, health and the operations alarms (exit 0 ok, 1 warning, 2 critical)
 #   aftoryctl create-tenant <slug> <name>   a new organisation; prints the invitation for its first administrator
-#   aftoryctl backup                  database + documents + manifest into AFTORY_BACKUP_DIR (docs/48 §3)
+#   aftoryctl backup                  database + documents + manifest into AFTORY_BACKUP_DIR (RUNBOOK.md §3)
 #   aftoryctl restore <backup-dir> --yes    replace the current data with a backup and verify the counts
 #   aftoryctl upgrade <new-bundle-dir>      backup, new images and files, migrate, start, verify; rolls back on failure
 #   aftoryctl rollback                restore the files, version and data from before the last upgrade
-#   aftoryctl verify | operations     consistency check / alarms, as in docs/48
-#   aftoryctl smoke                   smoke test: health, sign-in required, TLS, verify, alarms, last backup (docs/50 §3)
-#   aftoryctl demo prepare <dir> | demo send   synthetic demo kit for onboarding rehearsal (docs/50 §4)
-#   aftoryctl purge-tenant <slug>     remove the organisation and ALL its data and documents (docs/50 §5)
+#   aftoryctl verify | operations     consistency check / alarms, as in RUNBOOK.md
+#   aftoryctl smoke                   smoke test: health, sign-in required, TLS, verify, alarms, last backup (INSTALL.md §7)
+#   aftoryctl demo prepare <dir> | demo send   synthetic demo kit for onboarding rehearsal (INSTALL.md §7)
+#   aftoryctl purge-tenant <slug>     remove the organisation and ALL its data and documents (INSTALL.md §7)
 #   aftoryctl up | down | logs [service]
 #
 # Needs Docker Engine with the Compose plugin (v2.24 or newer), bash, openssl and tar. No vendor service is contacted.
@@ -129,13 +129,13 @@ cmd_install() {
   fi
   ensure_secrets
   [ -n "$(env_get AFTORY_OIDC_AUTHORITY)" ] && [ -n "$(env_get AFTORY_OIDC_CLIENT_SECRET)" ] ||
-    die "Set AFTORY_OIDC_AUTHORITY, AFTORY_OIDC_CLIENT_ID and AFTORY_OIDC_CLIENT_SECRET in $env_file (docs/49 §2), then run install again."
+    die "Set AFTORY_OIDC_AUTHORITY, AFTORY_OIDC_CLIENT_ID and AFTORY_OIDC_CLIENT_SECRET in $env_file (INSTALL.md §2), then run install again."
   if [ "$(env_get AFTORY_WEB_MODE)" != http ]; then
     local tls
     tls="$(env_get AFTORY_TLS_DIR)"; tls="${tls:-./tls}"
     case "$tls" in /*) ;; *) tls="$here/$tls" ;; esac
     [ -s "$tls/tls.crt" ] && [ -s "$tls/tls.key" ] ||
-      die "Put your certificate in $tls/tls.crt (full chain) and the key in $tls/tls.key, or set AFTORY_WEB_MODE=http behind your own TLS proxy (docs/49 §3)."
+      die "Put your certificate in $tls/tls.crt (full chain) and the key in $tls/tls.key, or set AFTORY_WEB_MODE=http behind your own TLS proxy (INSTALL.md §3)."
     tls_key_owner "$tls/tls.key"
   fi
   load_images "$here"
@@ -151,7 +151,7 @@ cmd_status() {
   "${compose[@]}" exec -T api dotnet Aftory.Api.dll operations
 }
 
-# Smoke test (PSCP-052, docs/50 §3): what must hold after every installation and upgrade. Exit code = failed checks.
+# Smoke test (PSCP-052, INSTALL.md §7): what must hold after every installation and upgrade. Exit code = failed checks.
 cmd_smoke() {
   local failed=0 base code mode tls backup newest
   check() { if [ "$2" = 1 ]; then printf '  ok    %s\n' "$1"; else printf '  FAIL  %s\n' "$1"; failed=$(( failed + 1 )); fi; }
@@ -179,11 +179,11 @@ cmd_smoke() {
   return "$failed"
 }
 
-# Removing an organisation (docs/50 §5): the database part runs as the owner in the migrate container, the documents in the API.
+# Removing an organisation (INSTALL.md §7): the database part runs as the owner in the migrate container, the documents in the API.
 cmd_purge_tenant() {
   local slug="${1:?Usage: aftoryctl purge-tenant <slug>}" answer out id
   echo "This removes the organisation '$slug' and ALL its data: history, evidence, audit and stored documents."
-  echo "Backups taken before stay as they are (docs/50 §5). It cannot be undone except by restoring a backup."
+  echo "Backups taken before stay as they are (INSTALL.md §7). It cannot be undone except by restoring a backup."
   read -rp "Type the slug again to confirm: " answer
   [ "$answer" = "$slug" ] || die "Not confirmed; nothing removed."
   say "backup first"
@@ -203,6 +203,15 @@ cmd_backup() {
 cmd_restore() {
   backup_env
   "$here/restore.sh" "$@"
+}
+
+# Guides, changes, licence and SBOMs belong to a version, so they move with it. No $here/*.md: that could be your own file.
+copy_documents() {
+  local file
+  for file in INSTALL.md INSTALL.pl.md RUNBOOK.md RUNBOOK.pl.md SECURITY.md SECURITY_INFORMATION.md CHANGELOG.md LICENSE.md NOTICE.md; do
+    if [ -f "$1/$file" ]; then cp -a "$1/$file" "$2/"; fi
+  done
+  if [ -d "$1/sbom" ]; then rm -rf "$2/sbom" && cp -a "$1/sbom" "$2/sbom"; fi
 }
 
 # Upgrade: everything that could be needed to go back is kept in .previous/ before anything changes.
@@ -228,11 +237,13 @@ cmd_upgrade() {
   rm -rf "$here/.previous"
   mkdir -p "$here/.previous"
   cp -a "$here/compose.yaml" "$here/nginx" "$here/aftoryctl" "$here/backup.sh" "$here/restore.sh" "$here/VERSION" "$env_file" "$here/.previous/"
+  copy_documents "$here" "$here/.previous"
   if [ -d "$here/postgres" ]; then cp -a "$here/postgres" "$here/.previous/"; fi
   printf '%s\n' "$backup" > "$here/.previous/backup-path"
 
   say "install the files of Aftory $to"
   cp -a "$bundle/compose.yaml" "$bundle/backup.sh" "$bundle/restore.sh" "$bundle/VERSION" "$bundle/.env.example" "$here/"
+  copy_documents "$bundle" "$here"
   rm -rf "$here/nginx" && cp -a "$bundle/nginx" "$here/nginx"
   if [ -d "$bundle/demo" ]; then rm -rf "$here/demo" && cp -a "$bundle/demo" "$here/demo"; fi
   # Database settings: the release's file is replaced, your postgres/local.conf stays.
@@ -262,6 +273,7 @@ cmd_rollback() {
   "${compose[@]}" stop api worker web migrate 2>/dev/null || true
   say "restore the files of $(cat "$here/.previous/VERSION")"
   cp -a "$here/.previous/compose.yaml" "$here/.previous/backup.sh" "$here/.previous/restore.sh" "$here/.previous/VERSION" "$here/"
+  copy_documents "$here/.previous" "$here"
   cp -a "$here/.previous/.env" "$env_file"
   rm -rf "$here/nginx" && cp -a "$here/.previous/nginx" "$here/nginx"
   if [ -f "$here/.previous/postgres/aftory.conf" ]; then cp -a "$here/.previous/postgres/aftory.conf" "$here/postgres/aftory.conf"; fi
