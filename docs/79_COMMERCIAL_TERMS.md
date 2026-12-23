@@ -43,7 +43,7 @@ LICENSE.md pozostaje bez zmian. Community dodaje prawa do PolyForm i żadnych ni
 |---|---|
 | Instalacja | Środowisko produkcyjne produktu u klienta. Węzły, środowiska testowe i zapasowe się nie liczą |
 | Podmioty powiązane | Cała grupa kapitałowa ma jeden wspólny limit |
-| Przekroczenie limitu | 30 dni na informację, 90 dni na umowę albo powrót do limitu. Bez blokad i kar |
+| Przekroczenie limitu | 30 dni na informację, 90 dni na umowę albo powrót do limitu, bez kar. Potem Aftory nie pozwala dodać kolejnych instalacji (ADR-034, PSCP-113) |
 | Kontrola | Klient sam podaje liczbę instalacji, najwyżej raz w roku. Bez telemetrii |
 | Udzielenie Community | E-mail i potwierdzenie. Właściciel wie, kto używa Aftory, co jest też potrzebne do informowania o podatnościach |
 | Koniec umowy | 90 dni na eksport. Klienci końcowi zachowują przekazane egzemplarze z SDK |

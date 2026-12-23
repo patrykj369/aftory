@@ -22,7 +22,7 @@ Przeczytaj README, dokumenty `docs/02_MVP_SCOPE.md`, `03_FUNCTIONAL_REQUIREMENTS
 ## Licencjonowanie
 
 - Respektuj [LICENSE.md](LICENSE.md): oficjalny tekst PolyForm Noncommercial 1.0.0, bez modyfikacji. Nie zawężaj uprawnień do osobistego użytku ani nie pomijaj Noncommercial Organizations. Komercyjne użycie nieobjęte licencją wymaga odrębnego uprawnienia: odpłatnej umowy albo wyraźnie udzielonej bezpłatnej licencji Community/zgody. Projekt Community nie jest jeszcze obowiązującą licencją. Stosuj `SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0` dla własnego kodu objętego licencją, zachowuj notices oraz licencje komponentów zewnętrznych. Nie zmieniaj licencji bez decyzji właściciela. Zob. [zasady](docs/14_LICENSING.md).
-- Nie przedstawiaj produktu jako open source. Sprawdzaj zgodność licencji zależności i zachowuj wymagane informacje o prawach osób trzecich. Nie dodawaj billing, paywalla, serwera licencji ani mechanizmu blokowania funkcji w MVP; onboarding i uprawnienie do użycia komercyjnego są obsługiwane ręcznie.
+- Nie przedstawiaj produktu jako open source. Sprawdzaj zgodność licencji zależności i zachowuj wymagane informacje o prawach osób trzecich. Nie dodawaj billing, paywalla ani serwera licencji. Jedyny dozwolony mechanizm blokowania to podpisany plik licencji według ADR-034 (PSCP-113): sprawdzany lokalnie, blokuje tylko dodawanie kolejnych instalacji ponad limit, nigdy odczytu, oceny bezpieczeństwa, eksportu ani poprawek. Uprawnienie do użycia komercyjnego jest udzielane ręcznie.
 
 ## Zasady implementacji
 

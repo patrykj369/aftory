@@ -41,6 +41,7 @@ Zawarta [data] pomiędzy:
 1. Opłata jest płatna z góry za każdy miesiąc albo rok, w 14 dni od doręczenia rachunku lub faktury. Opłata roczna to dwanaście miesięcznych pomniejszonych o 20%.
 2. Przy opóźnieniu dłuższym niż 30 dni Licencjodawca może po wezwaniu z dodatkowym 14-dniowym terminem wstrzymać wsparcie i nowe funkcje. Nie wstrzymuje poprawek bezpieczeństwa, odczytu ani eksportu danych.
 3. Przekroczenie limitu instalacji: 90 dni na aneks albo powrót do limitu, bez kary umownej. Opłata za większy limit jest liczona od dnia aneksu.
+4. Licencjodawca przekazuje plik licencji z limitem i datą. Po upływie 90 dni od przekroczenia limitu albo od końca opłaconego okresu Aftory może uniemożliwić rejestrowanie kolejnych Instalacji. Licencjobiorca nie usuwa ani nie obchodzi tego sprawdzenia, poza przypadkami, na które pozwala prawo albo licencja PolyForm.
 
 ## 5. Prawa do Aftory
 
