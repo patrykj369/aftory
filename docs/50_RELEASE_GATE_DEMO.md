@@ -20,13 +20,14 @@ Warunek z docs/08 §5: zero fałszywych `fixed`/`verified` w uzgodnionym zestawi
 | Skala i czasy odczytu | `AFTORY_SCALE=... scripts/scale.sh` | NFR-03, p95 widoków ≤ 2 s | docs/48 §6 |
 | Zestaw demo i usunięcie organizacji | w `scripts/check.sh` (PilotTests) | zaliczone | §4, §5 |
 
-Wynik zapisuje się w tabeli poniżej (data, commit, wynik). Niezaliczony punkt zatrzymuje wydanie. Dla pierwszego publicznego wydania całość trzeba przejść od nowa: ostatni zapisany tu pełny przebieg jest z 2026-12-10.
+Wynik zapisuje się w tabeli poniżej (data, commit, wynik). Niezaliczony punkt zatrzymuje wydanie. Dla pierwszego publicznego wydania całość trzeba przejść od nowa: przebiegi poniżej dotyczą commitów sprzed wydania.
 
 ### Przebiegi
 
 | Data | Commit | Bramka | Lab E2E | T-HOST-01 | Skala | Wynik |
 |---|---|---|---|---|---|---|
 | 2026-12-10 | 37b56c9 (PSCP-052 na PSCP-065 i 059) | 19/19: 338 jednostkowych, 295 integracyjnych, 118 web | 29/29 zgodnych (nagrane odpowiedzi Dependency-Track) | 24/24 | p95 widoków floty 0,3–0,9 s (PSCP-065, docs/48 §6) | G3 technicznie spełnione |
+| 2026-12-24 | 2de2175 (PSCP-104) | 28/28: 1083 jednostkowych, 466 integracyjnych, 343 web, 27 kontraktowych, zestaw zgodności SDK | 29/29 zgodnych (nagrane odpowiedzi Dependency-Track) | 27/27 | 500 instalacji i 1500 węzłów: p95 widoków floty 0,7–1,1 s pod obciążeniem (docs/48 §6) | G3 technicznie spełnione |
 
 ## 2. Po instalacji
 

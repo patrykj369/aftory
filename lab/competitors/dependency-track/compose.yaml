@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Dependency-Track as its project publishes it (https://dependencytrack.org/docker-compose.yml, read 2026-12-23), without
+# the frontend: the comparison reads the REST API. Bound to this machine only; data goes away with "down -v".
+name: aftory-compare-dtrack
+services:
+  apiserver:
+    image: ghcr.io/dependencytrack/apiserver:5.2.1
+    depends_on:
+      postgres: { condition: service_healthy }
+    deploy: { resources: { limits: { memory: 2g } } }
+    environment:
+      DT_DATASOURCE_URL: "jdbc:postgresql://postgres:5432/dtrack"
+      DT_DATASOURCE_USERNAME: "dtrack"
+      DT_DATASOURCE_PASSWORD: "dtrack"
+    ports: ["127.0.0.1:8091:8080"]
+    volumes: ["apiserver-data:/data"]
+  postgres:
+    image: postgres:18-alpine
+    environment: { POSTGRES_DB: dtrack, POSTGRES_USER: dtrack, POSTGRES_PASSWORD: dtrack }
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dtrack -d dtrack"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    volumes: ["postgres-data:/var/lib/postgresql"]
+volumes:
+  apiserver-data: {}
+  postgres-data: {}

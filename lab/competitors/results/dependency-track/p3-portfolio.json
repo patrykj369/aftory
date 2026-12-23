@@ -1,0 +1,47 @@
+[
+  {
+    "name": "customer A node a1",
+    "version": "1.4.1",
+    "tags": [
+      "customer-a"
+    ],
+    "lastBomImport": 1798066143284,
+    "vulnerabilities": 0
+  },
+  {
+    "name": "customer B node b1",
+    "version": "1.4.1",
+    "tags": [
+      "customer-b"
+    ],
+    "lastBomImport": 1798066146305,
+    "vulnerabilities": 0
+  },
+  {
+    "name": "customer B node b2",
+    "version": "1.4.0",
+    "tags": [
+      "customer-b"
+    ],
+    "lastBomImport": 1798066149446,
+    "vulnerabilities": 1
+  },
+  {
+    "name": "customer C node c1",
+    "version": "1.4.1",
+    "tags": [
+      "customer-c"
+    ],
+    "lastBomImport": 1798066152781,
+    "vulnerabilities": 0
+  },
+  {
+    "name": "customer D node d1",
+    "version": "unknown",
+    "tags": [
+      "customer-d"
+    ],
+    "lastBomImport": null,
+    "vulnerabilities": null
+  }
+]

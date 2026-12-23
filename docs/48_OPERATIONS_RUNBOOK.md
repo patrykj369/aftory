@@ -113,8 +113,6 @@ Compose startuje bazę z `postgres/aftory.conf` jako plikiem konfiguracji: najpi
 Trwałość zapisów (`fsync`, `full_page_writes`, `synchronous_commit`) zostaje domyślna i włączona; nie wyłączać jej dla szybkości. Inna maszyna: w `postgres/local.conf` zmienić `shared_buffers` (około ćwierć RAM) i `effective_cache_size` (około połowa), potem `docker compose restart db`. Wartości w użyciu: `docker compose exec db psql -U aftory -c "SHOW shared_buffers"`. T-HOST-01 sprawdza, że ustawienia są w użyciu (docs/49 §8).
 
 **Co dał pomiar (§6, przebieg 2026-12-12):** na danych testu (baza 115 MB) brak mierzalnej różnicy w przetwarzaniu i odczytach wobec ustawień obrazu; dane i tak mieszczą się w pamięci podręcznej systemu, a ograniczeniem jest procesor wspólny dla API, workerów i bazy. Ustawienia zostają jako zapas na większą historię (checkpointy, vacuum, pamięć) i dla diagnostyki, nie jako przyspieszenie.
-- Odczyty liczą stan w chwili odczytu (FR-046), więc ich koszt rośnie z liczbą węzłów w zakresie, nie z historią: ocena bierze najwyżej 100 ostatnich obserwacji węzła (§6).
-- Limit przyjęć na źródło `Ingest:EventsPerMinute` (600) chroni przed zalewem jednego źródła; tysiące węzłów jednego kolektora przy krótkim heartbeacie mogą wymagać podniesienia.
 
 ## 6. Test skali (T-NFR-01)
 
@@ -188,6 +186,15 @@ Ta sama maszyna (4 rdzenie Xeon 2,3 GHz, 16 GB). Jedna organizacja: 500 instalac
 - **Ustawienia bazy bez mierzalnego wpływu** przy tej wielkości danych (różnice w granicach powtarzalności przebiegów). §5a.
 - Szybsze przetwarzanie zapisuje więcej ocen pośrednich (jeden worker 5900–6000 ocen węzłów, dwa 6350–6450): przy zaległości ocena jednego zdarzenia widzi już kolejne obserwacje węzła i następne zdarzenia nie mają nic nowego. To zachowanie zamierzone, nie dublowanie; dublowania pilnują testy (`NodeEvidenceTests`, dwa workery na jednej kolejce).
 - Wyniki pięciu przebiegów (`results.md`) są dołączone do PR PSCP-082.
+
+### Przebieg 2026-12-23 (przegląd przed wydaniem)
+
+Maszyna: 4 rdzenie Xeon 2,6 GHz, 16 GB, inna niż w grudniowych przebiegach wyżej. `aftory.conf`, trwałe zapisy, jeden worker. 500 instalacji, 1500 węzłów, 15 000 zdarzeń, potem 60 s: 10 użytkowników i 5 zdarzeń/s.
+
+- **NFR-04 spełnione:** p95 widoków floty pod obciążeniem: ekspozycja 0,7 s, kampania 0,8 s, pulpit floty 1,1 s, przegląd 1,1 s. Żadne żądanie nie padło.
+- **Od zdarzenia do oceny** przy 5 zdarzeniach/s: p50 6,6 s na bazie po zalewie 15 000 zdarzeń, w granicy 60 s (NFR-06).
+- **Przetwarzanie jest tu trzy razy wolniejsze niż 2026-12-12** (34 wobec 97 wiadomości/s). Powodem nie jest kod: wersja z 2026-12-12 (commit f99e822) na tej samej maszynie i mniejszych danych (4500 zdarzeń) dała 30 wiadomości/s, a bieżąca 31. Domyślny heartbeat 1500 węzłów to około 2 zdarzeń/s, więc zapas pozostaje kilkunastokrotny.
+- Kopia 1,6 s, odtworzenie 2,9 s, eksport CSV 94 ms, raport floty 386 ms, plan 500 działań 2,4 s.
 
 ## 7. Otwarte po pomiarze
 

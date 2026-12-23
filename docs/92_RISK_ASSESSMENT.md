@@ -3,7 +3,7 @@
 
 [← Klucz licencji](91_LICENSE_KEY.md) · [CRA: zakres i luki](77_CRA_SCOPE.md) · [Threat model](47_THREAT_MODEL.md) · [Polityka bezpieczeństwa](../SECURITY.md) · [Procedura zgłoszeń →](93_REPORTING_PROCEDURE.md)
 
-Status: PSCP-104, w PR. Stan na 2026-12-24, przed pierwszym wydaniem.
+Status: PSCP-104, scalone 2026-12-24. Stan na 2026-12-24, przed pierwszym wydaniem.
 
 **Czym ten dokument jest.** Ocena ryzyka w układzie art. 13 ust. 2–4 rozporządzenia (UE) 2024/2847: przeznaczenie i przewidywalne użycie, warunki pracy, zagrożenia, oraz które wymagania załącznika I dotyczą Aftory i jak są zrealizowane. Przygotował go Claude na podstawie tekstu aktu i kodu. Nie sprawdzał go prawnik, a zgodności z CRA nie stwierdza. Pełne obowiązki producenta obowiązują od 11.12.2027, ale art. 14 już dziś ([docs/77](77_CRA_SCOPE.md) §1).
 

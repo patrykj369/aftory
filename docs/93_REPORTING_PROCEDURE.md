@@ -3,7 +3,7 @@
 
 [← Ocena ryzyka](92_RISK_ASSESSMENT.md) · [Polityka bezpieczeństwa](../SECURITY.md) · [Zegar zgłoszeń](54_CRA_REPORTING_CLOCK.md) · [CRA: zakres i luki](77_CRA_SCOPE.md) · [Informacje dla użytkownika →](94_SECURITY_INFORMATION.md)
 
-Status: PSCP-104, w PR. Procedura dla opiekuna Aftory, nie dla użytkowników. Przygotował ją Claude na podstawie tekstu aktu i strony ENISA; nie jest poradą prawną.
+Status: PSCP-104, scalone 2026-12-24. Procedura dla opiekuna Aftory, nie dla użytkowników. Przygotował ją Claude na podstawie tekstu aktu i strony ENISA; nie jest poradą prawną.
 
 Obowiązuje od pierwszego publicznego wydania. Wtedy Aftory może być produktem wprowadzonym do obrotu, a art. 14 CRA stosuje się od 11.09.2026 ([docs/77](77_CRA_SCOPE.md) §2.2).
 

@@ -1,0 +1,56 @@
+[
+  {
+    "node": "a1",
+    "customer": "Customer A",
+    "agentConnected": true,
+    "deployments": [
+      {
+        "version": "1.4.1",
+        "status": "running",
+        "message": "status check results: 1 running (healthchecks missing)"
+      }
+    ]
+  },
+  {
+    "node": "b1",
+    "customer": "Customer B",
+    "agentConnected": true,
+    "deployments": [
+      {
+        "version": "1.4.1",
+        "status": "running",
+        "message": "status check results: 1 running (healthchecks missing)"
+      }
+    ]
+  },
+  {
+    "node": "b2",
+    "customer": "Customer B, node 2",
+    "agentConnected": true,
+    "deployments": [
+      {
+        "version": "1.4.0",
+        "status": "running",
+        "message": "status check results: 1 running (healthchecks missing)"
+      }
+    ]
+  },
+  {
+    "node": "c1",
+    "customer": "Customer C",
+    "agentConnected": true,
+    "deployments": [
+      {
+        "version": "1.4.1",
+        "status": "running",
+        "message": "status check results: 1 running (healthchecks missing)"
+      }
+    ]
+  },
+  {
+    "node": "d1",
+    "customer": "Customer D",
+    "agentConnected": false,
+    "deployments": []
+  }
+]
