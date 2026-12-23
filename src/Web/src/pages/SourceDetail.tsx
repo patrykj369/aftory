@@ -1199,6 +1199,27 @@ export function CollectorUse() {
     'options.heartbeat_interval = 900;',
     'aftory_collector_start(&options);',
   ];
+  const go = [
+    'import collector "github.com/patrykj369/aftory/src/CollectorGo"',
+    '',
+    'collector.Start(collector.Options{',
+    '\tEnabled:                true,',
+    '\tEndpoint:               "https://<your-aftory>",',
+    '\tInstallationExternalID: "<installation-id>",',
+    '\tNodeExternalID:         "<node-id>",',
+    '\tHeartbeatInterval:      15 * time.Minute,',
+    '})',
+  ];
+  const rust = [
+    'aftory_collector::start(aftory_collector::Options {',
+    '    enabled: true,',
+    '    endpoint: "https://<your-aftory>".into(),',
+    '    installation_external_id: "<installation-id>".into(),',
+    '    node_external_id: "<node-id>".into(),',
+    '    heartbeat_interval: Some(Duration::from_secs(900)),',
+    '    ..Default::default()',
+    '});',
+  ];
   const php = [
     'use Aftory\\Collector\\Collector;',
     '',
@@ -1232,6 +1253,12 @@ export function CollectorUse() {
       </pre>
       <pre className="command" aria-label={t('collector.codeNative')}>
         {native.join('\n')}
+      </pre>
+      <pre className="command" aria-label={t('collector.codeGo')}>
+        {go.join('\n')}
+      </pre>
+      <pre className="command" aria-label={t('collector.codeRust')}>
+        {rust.join('\n')}
       </pre>
       <pre className="command" aria-label={t('collector.codePhp')}>
         {php.join('\n')}

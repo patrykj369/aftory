@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 */
-/* A process that looks at itself when it is told to: probe <application directory>, then commands on standard input. */
+/* A process that looks at itself when it is told to: probe <application directory, or nothing for the executable alone>, then commands on standard input. */
 #define _GNU_SOURCE
 #include <dlfcn.h>
 #include <stdio.h>
@@ -53,7 +53,7 @@ int main(int argc, char **argv) {
     text notes = {0};
     start_times started;
     read_start_times(&started);
-    observer o = {.directory = argv[1], .started = started.own, .note = on_note, .note_context = &notes};
+    observer o = {.directory = *argv[1] ? argv[1] : NULL, .started = started.own, .note = on_note, .note_context = &notes};
     turn t = {.fd = -1};
     void *library = NULL;
     char line[4096];

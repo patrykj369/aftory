@@ -1,0 +1,20 @@
+{
+  "kind": "runtime",
+  "method": "collector-sdk-native-v1",
+  "eventId": "go-g1-1798056964396-1798056964417-24141",
+  "runtime": "go1.24.7 linux/amd64",
+  "artifacts": [
+    {
+      "name": "shopd",
+      "digest": "cb591bed916bfd6f814dc46749a9c0aad06ae29d3a98f9b2cec2021fc16bf899",
+      "loaded": true,
+      "algorithm": "sha256",
+      "diskChangedSinceStartup": false
+    }
+  ],
+  "observedAt": "2026-12-23T20:16:04.417Z",
+  "schemaVersion": 1,
+  "nodeExternalId": "g1",
+  "processStartedAt": "2026-12-23T20:16:04.396Z",
+  "installationExternalId": "lab-go-prod"
+}

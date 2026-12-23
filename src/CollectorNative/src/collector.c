@@ -97,7 +97,7 @@ static void digest_text(const text *t, char out[DIGEST_SIZE]) {
 static void same_view(const collector *c, const artifact *all, size_t count, char out[DIGEST_SIZE]) {
     const settings *s = &c->settings;
     text t = {0};
-    text_addf(&t, "%s\n%s\n%s\n%s\n%s\n%s\n", s->url, s->installation, s->node, s->directory, s->claimed_release ? s->claimed_release : "", c->started.key);
+    text_addf(&t, "%s\n%s\n%s\n%s\n%s\n%s\n", s->url, s->installation, s->node, s->directory ? s->directory : "", s->claimed_release ? s->claimed_release : "", c->started.key);
     for (size_t i = 0; i < count; i++) text_addf(&t, "%s\n%s\n%d\n", all[i].name, all[i].digest, all[i].changed);
     digest_text(&t, out);
     text_free(&t);
@@ -279,9 +279,9 @@ static void describe_runtime(char *out, size_t size) {
     struct utsname machine;
     const char *hardware = uname(&machine) == 0 ? machine.machine : "unknown";
 #ifdef __GLIBC__
-    snprintf(out, size, "native linux %.20s, glibc %.20s", hardware, gnu_get_libc_version());
+    snprintf(out, size, AFTORY_LANGUAGE " linux %.20s, glibc %.20s", hardware, gnu_get_libc_version());
 #else
-    snprintf(out, size, "native linux %.20s", hardware);
+    snprintf(out, size, AFTORY_LANGUAGE " linux %.20s", hardware);
 #endif
 }
 

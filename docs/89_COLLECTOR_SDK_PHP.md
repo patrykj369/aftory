@@ -1,9 +1,9 @@
 <!-- SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 -->
 # 89. Collector SDK dla PHP (PSCP-109)
 
-[← SDK dla C i C++](88_COLLECTOR_SDK_NATIVE.md) · [Specyfikacja kolektora](85_COLLECTOR_SPEC.md) · [SDK dla .NET](41_COLLECTOR_SDK.md) · [Rozpoznanie wydania](27_RELEASE_RECOGNITION.md) · [Zakres technologii](15_POST_RELEASE_INTELLIGENCE.md#21-zakres-wsparcia-technologicznego) · [Laboratorium](../lab/README.md)
+[← SDK dla C i C++](88_COLLECTOR_SDK_NATIVE.md) · [Specyfikacja kolektora](85_COLLECTOR_SPEC.md) · [SDK dla .NET](41_COLLECTOR_SDK.md) · [Rozpoznanie wydania](27_RELEASE_RECOGNITION.md) · [Zakres technologii](15_POST_RELEASE_INTELLIGENCE.md#21-zakres-wsparcia-technologicznego) · [Laboratorium](../lab/README.md) · [SDK dla Go i Rust →](90_COLLECTOR_SDK_GO_RUST.md)
 
-Status: PSCP-109, do akceptacji w PR. Według ADR-026 to **natywna implementacja sprawdzona w labie na Linuksie**, nie zwalidowane wsparcie konkretnych środowisk (§8).
+Status: zaimplementowane w PSCP-109, PR #93 (merge b5f1c7a, 2026-12-23). Według ADR-026 to **natywna implementacja sprawdzona w labie na Linuksie**, nie zwalidowane wsparcie konkretnych środowisk (§8).
 
 - **AC PSCP-109:** PHP-FPM i CLI (§1, §4), kto wysyła heartbeat (§4), co z OPcache jest dowodem (§3), pakiet Composer (§1).
 - **Bez zmian w regułach zaufania i kontrakcie.** To zwykłe zdarzenie runtime z drzewami plików (ADR-033).
@@ -111,6 +111,7 @@ Metoda `collector-sdk-php-v1` **nie jest** w domyślnej polityce. Administrator 
 - **Lab z prawdziwym Aftory:** trzy buildy, start, heartbeat z trzema procesami, podmiana bez przeładowania, przeładowanie na mieszance plików, ta sama etykieta, aktualizacja widziana przez OPcache, zapomniana kolejka, powrót do starszej wersji i opt-out: 21 z 21 ([wynik](../lab/fixtures/php/collector/results.md)). Dwa pierwsze przebiegi dały po 20 z 21. Pierwszy obalił założenie o zachowaniu PHP po usunięciu plików ([EXPECTED.md](../lab/EXPECTED.md)), drugi znalazł błąd kolektora: przeładowanie w tej samej sekundzie co start uchodziło uwadze. Błąd jest poprawiony i ma własny test.
 - **Zestaw zgodności:** 33 z 33 dla CLI i 33 z 33 dla PHP-FPM, bez uzgodnionych różnic.
 - **Testy własne:** 25 na prawdziwych procesach PHP-FPM i CLI, uruchomione na PHP 8.2, 8.3, 8.5 i 8.6.
+- **Bramka** 2026-12-23: `scripts/check.sh` 26/26 (1058 jednostkowych, 453 integracyjne, 333 web, 26 kontraktu; zestaw zgodności wszystkich SDK po 33/33).
 - **Próby z prawdziwymi aplikacjami** i podstawionym odbiorcą, PHP 8.3 z `validate_timestamps=0`: szkielet Symfony 7.4 (33 artefakty) i świeży Laravel (111 artefaktów), wszystkie skróty równe manifestowi.
 
 | Narzut (Linux, PHP 8.3, 2026-12-23, pojedyncze przebiegi) | Wynik |

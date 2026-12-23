@@ -1,0 +1,8 @@
+{
+  "comment": "Builds of the Go lab application (PSCP-110), like lab/builds.json for .NET. go-b102 and go-b103 carry the same version label on purpose (T-REG-01): only the manifest tells them apart. golang.org/x/text before 0.3.8 has CVE-2022-32149.",
+  "builds": [
+    { "id": "lab-go-b101", "label": "2.0.0", "library": "0.3.7", "variant": "baseline" },
+    { "id": "lab-go-b102", "label": "2.0.1", "library": "0.3.8", "variant": "baseline" },
+    { "id": "lab-go-b103", "label": "2.0.1", "library": "0.3.7", "variant": "hotfix" }
+  ]
+}

@@ -10,6 +10,9 @@ obj/
 # CMake (collector SDK for C and C++, PSCP-108)
 src/CollectorNative/build*/
 
+# Collector SDKs for Go and Rust (PSCP-110); Cargo's target/ is below
+src/CollectorGo/build/
+
 # Maven (Java collector SDK and Java lab app, PSCP-089)
 target/
 *.user

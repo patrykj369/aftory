@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+
+[package]
+name = "aftory-collector"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+description = "Reports to the customer's Aftory which executable and shared libraries this process runs"
+license = "PolyForm-Noncommercial-1.0.0"
+# Before the distribution terms are decided (PSCP-058).
+publish = false
+# `native` is a link to the library in C: it finds out what runs, this crate gives it an interface and the way to send.
+include = ["src/**/*", "build.rs", "native/src/*", "native/include/*", "native/tools/manifest.c"]
+
+# On other systems the crate compiles to nothing.
+[target.'cfg(target_os = "linux")'.dependencies]
+# HTTP and TLS without a library of the system, so that the application can stay one static file.
+ureq = { version = "3.6", default-features = false, features = ["rustls", "platform-verifier"] }
+
+[build-dependencies]
+cc = "1"
+
+[dev-dependencies]
+log = "0.4"

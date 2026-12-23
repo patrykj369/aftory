@@ -18,13 +18,13 @@ find_package(Threads REQUIRED)
 add_library(aftory_collector src/collector.c src/files.c src/http.c src/process.c src/settings.c src/sha256.c src/text.c)
 target_include_directories(aftory_collector PUBLIC include PRIVATE src)
 target_link_libraries(aftory_collector PRIVATE CURL::libcurl Threads::Threads)
-set_target_properties(aftory_collector PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON C_VISIBILITY_PRESET hidden POSITION_INDEPENDENT_CODE ON SOVERSION 0)
+set_target_properties(aftory_collector PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON C_EXTENSIONS ON C_VISIBILITY_PRESET hidden POSITION_INDEPENDENT_CODE ON SOVERSION 0)
 # Its thread and its exit handler live as long as the process.
 target_link_options(aftory_collector PRIVATE $<$<STREQUAL:$<TARGET_PROPERTY:TYPE>,SHARED_LIBRARY>:-Wl,-z,nodelete>)
 
 add_executable(aftory-native-manifest tools/manifest.c src/files.c src/process.c src/sha256.c src/text.c)
 target_include_directories(aftory-native-manifest PRIVATE include src)
-set_target_properties(aftory-native-manifest PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON)
+set_target_properties(aftory-native-manifest PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON C_EXTENSIONS ON)
 
 add_library(Aftory::collector ALIAS aftory_collector)
 include(GNUInstallDirs)

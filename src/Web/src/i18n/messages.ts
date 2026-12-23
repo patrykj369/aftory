@@ -1036,9 +1036,11 @@ const en = {
   'collector.codePython': 'Integration in Python (first lines of the web or worker module)',
   'collector.codeNode': 'Integration in Node.js (first lines of the module every process loads)',
   'collector.codeNative': 'Integration in C and C++ on Linux (in main, after the program has become a daemon; with worker processes, in each of them)',
+  'collector.codeGo': 'Integration in Go on Linux (at the start of main)',
+  'collector.codeRust': 'Integration in Rust on Linux (at the start of main)',
   'collector.codePhp': 'Integration in PHP (in the front controller, after the autoloader; a queue worker also calls Collector::tick() in its loop)',
   'collector.newMethods':
-    'For every language except .NET, the evidence policy has to allow the method first: collector-sdk-jvm-v1, collector-sdk-python-v1, collector-sdk-node-v1, collector-sdk-native-v1 (C and C++) or collector-sdk-php-v1; until then their observations wait in quarantine.',
+    'For every language except .NET, the evidence policy has to allow the method first: collector-sdk-jvm-v1, collector-sdk-python-v1, collector-sdk-node-v1, collector-sdk-native-v1 (C, C++, Go and Rust) or collector-sdk-php-v1; until then their observations wait in quarantine.',
   'collector.token': 'The credential of this source goes into the environment variable, never into a configuration file:',
   'collector.optOut': 'The operator can switch it off on any machine, whatever the configuration says:',
   'collector.never':
@@ -4527,9 +4529,11 @@ const pl: Record<MessageKey, string> = {
   'collector.codePython': 'Integracja w Pythonie (pierwsze linie modułu aplikacji webowej lub workera)',
   'collector.codeNode': 'Integracja w Node.js (pierwsze linie modułu, który ładuje każdy proces)',
   'collector.codeNative': 'Integracja w C i C++ na Linuksie (w main, po przejściu programu w tło; przy procesach roboczych w każdym z nich)',
+  'collector.codeGo': 'Integracja w Go na Linuksie (na początku main)',
+  'collector.codeRust': 'Integracja w Rust na Linuksie (na początku main)',
   'collector.codePhp': 'Integracja w PHP (w pliku startowym, po autoloaderze; proces kolejki woła też Collector::tick() w swojej pętli)',
   'collector.newMethods':
-    'Dla każdego języka poza .NET polityka dowodów musi najpierw dopuszczać metodę: collector-sdk-jvm-v1, collector-sdk-python-v1, collector-sdk-node-v1, collector-sdk-native-v1 (C i C++) albo collector-sdk-php-v1; do tego czasu obserwacje czekają w kwarantannie.',
+    'Dla każdego języka poza .NET polityka dowodów musi najpierw dopuszczać metodę: collector-sdk-jvm-v1, collector-sdk-python-v1, collector-sdk-node-v1, collector-sdk-native-v1 (C, C++, Go i Rust) albo collector-sdk-php-v1; do tego czasu obserwacje czekają w kwarantannie.',
   'collector.token': 'Poświadczenie tego źródła trafia do zmiennej środowiskowej, nigdy do pliku konfiguracji:',
   'collector.optOut': 'Operator może je wyłączyć na dowolnej maszynie, niezależnie od konfiguracji:',
   'collector.never':

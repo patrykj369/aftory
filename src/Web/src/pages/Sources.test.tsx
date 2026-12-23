@@ -372,7 +372,9 @@ describe('SourceDetail', () => {
     expect(within(section).getByLabelText(/Integration in Node.js/).textContent).toContain("from 'aftory-collector'");
     expect(within(section).getByLabelText(/Integration in C and C\+\+/).textContent).toContain('aftory_collector_start(&options);');
     expect(within(section).getByLabelText(/Integration in PHP/).textContent).toContain('Collector::start([');
-    expect(within(section).getByText(/collector-sdk-native-v1 \(C and C\+\+\) or collector-sdk-php-v1/)).toBeTruthy();
+    expect(within(section).getByText(/collector-sdk-native-v1 \(C, C\+\+, Go and Rust\) or collector-sdk-php-v1/)).toBeTruthy();
+    expect(within(section).getByLabelText(/Integration in Go/).textContent).toContain('collector.Start(collector.Options{');
+    expect(within(section).getByLabelText(/Integration in Rust/).textContent).toContain('aftory_collector::start(');
   });
 });
 

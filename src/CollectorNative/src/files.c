@@ -137,6 +137,7 @@ static const char *collect(release *r, const char *directory, size_t *visited, c
 
 const char *release_scan(release *r, const char *directory, const atomic_bool *stop) {
     *r = (release){0};
+    if (!directory) return NULL;
     r->root = realpath(directory, NULL);
     if (!r->root) return "applicationDirectory cannot be read";
     size_t visited = 0;
@@ -307,6 +308,7 @@ static bool is_mapped(const file *f, const mapping *m) {
 }
 
 static bool under(const char *path, const char *root) {
+    if (!root) return false;
     size_t length = strlen(root);
     return strncmp(path, root, length) == 0 && (path[length] == '/' || strcmp(root, "/") == 0);
 }
@@ -339,10 +341,15 @@ static const char *look_at_executable(observer *o, char **executable) {
     const char *problem = *executable ? NULL : OUT_OF_MEMORY;
     if (!problem && !o->looked) {
         file *f = find(&o->release, target);
-        if (!f && under(target, o->release.root)) {
+        if (!f && (!o->release.root || under(target, o->release.root))) {
             char *path = strdup(target);
             f = path ? add(&o->release, path) : NULL;
             if (!f) problem = OUT_OF_MEMORY;
+            /* Without a directory nobody has read it yet; it is still the one that runs when this handle leads to it. */
+            struct stat running;
+            if (f && stat(target, &link) == 0 && fstat(fd, &running) == 0 && link.st_dev == running.st_dev && link.st_ino == running.st_ino) {
+                read_digest(fd, &f->seen, f->digest, o->stop);
+            }
         }
         if (f) {
             stamp on_disk = f->seen;
@@ -434,9 +441,9 @@ const char *observer_look(observer *o) {
             if (!o->release.files[i].valid_name) say(o, "a file", "has a name that Aftory does not accept, and is not reported");
         }
     } else {
-        char *root = realpath(o->directory, NULL);
+        char *root = o->directory ? realpath(o->directory, NULL) : NULL;
         /* The directory now is another one: a link to the current release was switched. */
-        bool moved = !root || strcmp(root, o->release.root) != 0;
+        bool moved = o->directory && (!root || strcmp(root, o->release.root) != 0);
         free(root);
         for (size_t i = 0; i < o->release.count; i++) {
             file *f = &o->release.files[i];

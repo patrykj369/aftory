@@ -19,6 +19,9 @@
 #   lab/lab.sh native    run them with the collector for C and C++ against a real Aftory: start, heartbeat, swap, new workers, rollback (PSCP-108)
 #   lab/lab.sh php-build  build the 3 PHP lab builds with Composer and their manifests (PSCP-109; PHP 8.2+, Composer, Packagist)
 #   lab/lab.sh php       run them under PHP-FPM with the collector for PHP against a real Aftory: start, heartbeat, swap, reload, a forgotten worker, rollback (PSCP-109)
+#   lab/lab.sh go-build  build the 3 Go lab builds, one static file each, and their manifests (PSCP-110; Linux, Go 1.24+, module proxy)
+#   lab/lab.sh go        run them with the collector for Go against a real Aftory: start, heartbeat, swap, restart, rollback (PSCP-110)
+#   lab/lab.sh rust-build and rust: the same for Rust (Linux, Rust 1.85+ with the target <machine>-unknown-linux-musl, musl-gcc, crates.io)
 #   lab/lab.sh sbom-formats SPDX JSON/tag-value and CycloneDX XML of Java build b101 from Syft and Trivy (PSCP-060; after java-build)
 #   lab/lab.sh ollama    a small local model on this CPU (Ollama in Docker) through the AI gateway and both local adapters;
 #                        writes lab/fixtures/ai/results.md (PSCP-094, T-AI-10). Models: AFTORY_LAB_OLLAMA_MODELS
@@ -301,6 +304,49 @@ native_run() {
   echo "result: $FIX/native/collector/results.md"
 }
 
+# id label library variant, one build a line
+single_builds() { node -e 'for (const b of require(process.argv[1]).builds) console.log([b.id, b.label, b.library, b.variant].join(" "))' "$LAB/$1/builds.json"; }
+
+go_build() {
+  local dir="$OUT/go" fix="$FIX/go" id label library variant
+  rm -rf "$dir" && mkdir -p "$dir/work" "$fix/releases"
+  (cd "$ROOT/src/CollectorGo" && CGO_ENABLED=0 go build -trimpath -o "$dir/work/manifest" ./cmd/aftory-go-manifest)
+  single_builds go | while read -r id label library variant; do
+    echo "==> $id (label $label, golang.org/x/text $library, $variant)"
+    mkdir -p "$dir/work/$id" && cp "$LAB/go/app/main.go" "$dir/work/$id/"
+    (cd "$dir/work/$id" && export GOFLAGS=-mod=mod CGO_ENABLED=0 &&
+      go mod init aftory.lab/shopd && go mod edit -replace "github.com/patrykj369/aftory/src/CollectorGo=$ROOT/src/CollectorGo" &&
+      go get "golang.org/x/text@v$library" github.com/patrykj369/aftory/src/CollectorGo &&
+      go build -trimpath -ldflags="-X=main.label=$label -X=main.variant=$variant" -o "$dir/$id/shopd" .) </dev/null 2>"$dir/work/$id.log" || { cat "$dir/work/$id.log"; return 1; }
+    "$dir/work/manifest" --release "$id" --version "$label" --application-directory "$dir/$id" --out "$fix/releases/$id.json"
+  done
+}
+
+rust_build() {
+  local dir="$OUT/rust" fix="$FIX/rust" target id label library variant
+  target="$(uname -m)-unknown-linux-musl"
+  rm -rf "$dir" && mkdir -p "$dir/work" "$fix/releases"
+  (cd "$ROOT/src/CollectorRust" && cargo build --locked --quiet --release --bin aftory-rust-manifest --target-dir "$dir/work/tool") </dev/null
+  cp "$dir/work/tool/release/aftory-rust-manifest" "$dir/work/manifest"
+  single_builds rust | while read -r id label library variant; do
+    echo "==> $id (label $label, regex $library, $variant)"
+    mkdir -p "$dir/work/$id" "$dir/$id" && cp -r "$LAB/rust/app/src" "$dir/work/$id/"
+    printf '[package]\nname = "shopd"\nversion = "%s"\nedition = "2021"\n\n[dependencies]\naftory-collector = { path = "%s" }\nregex = "=%s"\n' \
+      "$label" "$ROOT/src/CollectorRust" "$library" > "$dir/work/$id/Cargo.toml"
+    (cd "$dir/work/$id" && LAB_LABEL="$label" LAB_VARIANT="$variant" LAB_LIBRARY="$library" cargo build --quiet --release --target "$target" --target-dir "$dir/work/target") </dev/null
+    cp "$dir/work/target/$target/release/shopd" "$dir/$id/shopd"
+    "$dir/work/manifest" --release "$id" --version "$label" --application-directory "$dir/$id" --out "$fix/releases/$id.json"
+  done
+}
+
+# single_run <directory> <name of the test class without CollectorTests>
+single_run() {
+  [ -x "$OUT/$1/lab-$1-b103/shopd" ] || { echo "run: lab/lab.sh $1-build"; exit 1; }
+  local variable="AFTORY_LAB_${1^^}"
+  env "$variable=$LAB" dotnet test "$ROOT/tests/IntegrationTests" --nologo --filter "FullyQualifiedName~$2CollectorTests" --logger "console;verbosity=normal"
+  echo "result: $FIX/$1/collector/results.md"
+}
+
 php_build() {
   local dir="$OUT/php" fix="$FIX/php" php="${AFTORY_PHP:-php}"
   rm -rf "$dir" && mkdir -p "$dir" "$fix/releases"
@@ -387,9 +433,13 @@ case "${1:-}" in
   native) native_run ;;
   php-build) php_build ;;
   php) php_run ;;
+  go-build) go_build ;;
+  go) single_run go Go ;;
+  rust-build) rust_build ;;
+  rust) single_run rust Rust ;;
   sbom-formats) sbom_formats ;;
   ollama) ollama_run ;;
   down) down ;;
   all) build && up && observe && swap && down ;;
-  *) sed -n '3,26p' "$0"; exit 2 ;;
+  *) sed -n '3,29p' "$0"; exit 2 ;;
 esac

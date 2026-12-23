@@ -138,6 +138,10 @@ try {
     # --- Collector SDK for PHP (PSCP-109) ---------------------------------------
     Skip-Step 'Collector SDK for PHP' 'Linux only'
 
+    # --- Collector SDKs for Go and Rust (PSCP-110) ------------------------------
+    Skip-Step 'Collector SDK for Go' 'Linux only'
+    Skip-Step 'Collector SDK for Rust' 'Linux only'
+
     # --- Collector SDK conformance (PSCP-105, docs/85 section 4) ---------------
     $sdks = @('dotnet', 'node')
     if ($SkipJava) { Skip-Step 'Collector SDK conformance (JVM)' '-SkipJava' } else { $sdks += 'jvm' }
@@ -193,7 +197,7 @@ try {
         return $true
     }
     Invoke-Step 'SPDX headers' {
-        $files = git ls-files --cached --others --exclude-standard -- 'src/**/*.cs' 'src/**/*.ts' 'src/**/*.tsx' 'tests/**/*.cs' 'scripts/*' 'contracts/test/*' 'contracts/collector/*' 'contracts/openapi/*' 'lab/**/*.cs' 'src/**/*.java' 'src/**/pom.xml' 'lab/**/*.java' 'lab/**/pom.xml' 'src/**/*.py' 'src/**/pyproject.toml' 'lab/**/*.py' 'src/**/*.js' 'src/**/*.mjs' 'lab/**/*.mjs' 'lab/**/*.cjs' 'src/**/*.php' 'src/CollectorPhp/bin/*' 'lab/**/*.php' 'src/**/*.c' 'src/**/*.h' 'src/**/*.cpp' 'src/**/CMakeLists.txt' 'lab/**/*.cpp' 'lab/**/CMakeLists.txt' 'deploy/portal/*' 'src/Web/*.html' 'src/Web/*.ts' 'infra/docker/*.Dockerfile' |
+        $files = git ls-files --cached --others --exclude-standard -- 'src/**/*.cs' 'src/**/*.ts' 'src/**/*.tsx' 'tests/**/*.cs' 'scripts/*' 'contracts/test/*' 'contracts/collector/*' 'contracts/openapi/*' 'lab/**/*.cs' 'src/**/*.java' 'src/**/pom.xml' 'lab/**/*.java' 'lab/**/pom.xml' 'src/**/*.py' 'src/**/pyproject.toml' 'lab/**/*.py' 'src/**/*.js' 'src/**/*.mjs' 'lab/**/*.mjs' 'lab/**/*.cjs' 'src/**/*.php' 'src/CollectorPhp/bin/*' 'lab/**/*.php' 'src/**/*.c' 'src/**/*.h' 'src/**/*.cpp' 'src/**/CMakeLists.txt' 'lab/**/*.cpp' 'lab/**/CMakeLists.txt' 'src/**/*.go' 'src/**/go.mod' 'lab/**/*.go' 'src/**/*.rs' 'src/**/Cargo.toml' 'lab/**/*.rs' 'deploy/portal/*' 'src/Web/*.html' 'src/Web/*.ts' 'infra/docker/*.Dockerfile' |
             Where-Object { $_ -notmatch '/Migrations/.*Designer\.cs$' }
         $missing = @($files | Where-Object { -not (Select-String -Path $_ -Pattern 'SPDX-License-Identifier' -Quiet) })
         if ($missing.Count -gt 0) { Write-Host 'Missing SPDX header:'; $missing | ForEach-Object { Write-Host "  $_" }; return $false }
