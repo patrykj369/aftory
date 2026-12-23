@@ -1,0 +1,44 @@
+{
+  "kind": "runtime",
+  "method": "collector-sdk-python-v1",
+  "eventId": "py-p1-1798037606290-1798037607576-23839",
+  "runtime": "CPython 3.13.18",
+  "artifacts": [
+    {
+      "name": "tree:app",
+      "digest": "8639aa8dd544799fea1a087e1fd300021ed575c658b31bef9ba3b96388aed639",
+      "algorithm": "sha256",
+      "diskChangedSinceStartup": false
+    },
+    {
+      "name": "tree:gunicorn@23.0.0",
+      "digest": "273fbfbc21d70e2ad43e0708a388ee31e2618c67d244496b93c6d4ebd484f0dd",
+      "algorithm": "sha256",
+      "diskChangedSinceStartup": false
+    },
+    {
+      "name": "tree:jinja2@3.1.5",
+      "digest": "70de247cfa7a78e8bfa3048c75e9f5d82607043c164b6739e15d9f6bec383f82",
+      "algorithm": "sha256",
+      "diskChangedSinceStartup": false
+    },
+    {
+      "name": "tree:markupsafe@3.0.3",
+      "digest": "fc6ad655c6bf3379a25fa39b6a8d8377c183bb7696c8e1f5853d0ab102e2675a",
+      "algorithm": "sha256",
+      "diskChangedSinceStartup": false
+    },
+    {
+      "name": "tree:packaging@25.0",
+      "digest": "16d66bc1bf28b6a6efddcbe392a8a282a561bcb1661a8483429ad7760e8a3931",
+      "loaded": false,
+      "algorithm": "sha256",
+      "diskChangedSinceStartup": false
+    }
+  ],
+  "observedAt": "2026-12-23T14:53:27.576Z",
+  "schemaVersion": 1,
+  "nodeExternalId": "p1",
+  "processStartedAt": "2026-12-23T14:53:26.290Z",
+  "installationExternalId": "lab-python-prod"
+}

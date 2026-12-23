@@ -3,15 +3,17 @@
 # Same steps as scripts/check.sh. Works in Windows PowerShell 5.1 and PowerShell 7.
 # Exit code is non-zero when any step fails. Paste the summary into the PR.
 #
-# Usage: powershell -ExecutionPolicy Bypass -File scripts\check.ps1 [-SkipIntegration] [-SkipSecrets] [-SkipJava]
+# Usage: powershell -ExecutionPolicy Bypass -File scripts\check.ps1 [-SkipIntegration] [-SkipSecrets] [-SkipJava] [-SkipPython]
 #   -SkipIntegration  skip tests that need Docker Desktop (Testcontainers PostgreSQL)
 #   -SkipSecrets      skip the gitleaks secret scan
 #   -SkipJava         skip the Collector SDK for the JVM (needs a JDK 11+ and Maven)
+#   -SkipPython       skip the Collector SDK for Python (needs Python 3.11+; AFTORY_PYTHON names another interpreter)
 [CmdletBinding()]
 param(
     [switch]$SkipIntegration,
     [switch]$SkipSecrets,
-    [switch]$SkipJava
+    [switch]$SkipJava,
+    [switch]$SkipPython
 )
 
 $ErrorActionPreference = 'Continue'
@@ -104,12 +106,30 @@ try {
         }
     }
 
-    # --- Collector SDK conformance (PSCP-105, docs/85 section 4) ---------------
-    if ($SkipJava) {
-        Skip-Step 'Collector SDK conformance (JVM)' '-SkipJava'
-        Invoke-Step 'Collector SDK conformance (.NET)' { node contracts/collector/run.mjs dotnet | Out-Host }
+    # --- Collector SDK for Python (PSCP-106) ----------------------------------
+    if ($SkipPython) { Skip-Step 'Collector SDK for Python' '-SkipPython' }
+    else {
+        Invoke-Step 'Collector SDK for Python (tests)' {
+            $python = if ($env:AFTORY_PYTHON) { $env:AFTORY_PYTHON } else { 'python' }
+            if (-not (Get-Command $python -ErrorAction SilentlyContinue)) {
+                Write-Host 'Python 3.11 or newer is needed for src/CollectorPython; install it, name it in AFTORY_PYTHON or pass -SkipPython.'
+                return $false
+            }
+            $before = $env:PYTHONPATH, $env:PYTHONDONTWRITEBYTECODE
+            Push-Location (Join-Path $Root 'src/CollectorPython')
+            try {
+                $env:PYTHONPATH = 'src'; $env:PYTHONDONTWRITEBYTECODE = '1'
+                & $python -W error::DeprecationWarning -m unittest discover -t . -s tests | Out-Host
+            }
+            finally { Pop-Location; $env:PYTHONPATH, $env:PYTHONDONTWRITEBYTECODE = $before }
+        }
     }
-    else { Invoke-Step 'Collector SDK conformance (.NET, JVM)' { node contracts/collector/run.mjs dotnet jvm | Out-Host } }
+
+    # --- Collector SDK conformance (PSCP-105, docs/85 section 4) ---------------
+    $sdks = @('dotnet')
+    if ($SkipJava) { Skip-Step 'Collector SDK conformance (JVM)' '-SkipJava' } else { $sdks += 'jvm' }
+    if ($SkipPython) { Skip-Step 'Collector SDK conformance (Python)' '-SkipPython' } else { $sdks += 'python' }
+    Invoke-Step "Collector SDK conformance ($($sdks -join ', '))" { node contracts/collector/run.mjs @sdks | Out-Host }
 
     # --- Brand assets ----------------------------------------------------------
     Invoke-Step 'Afi assets match assets/mascot/afi.json (PSCP-074)' {
@@ -160,7 +180,7 @@ try {
         return $true
     }
     Invoke-Step 'SPDX headers' {
-        $files = git ls-files --cached --others --exclude-standard -- 'src/**/*.cs' 'src/**/*.ts' 'src/**/*.tsx' 'tests/**/*.cs' 'scripts/*' 'contracts/test/*' 'contracts/collector/*' 'contracts/openapi/*' 'lab/**/*.cs' 'src/**/*.java' 'src/**/pom.xml' 'lab/**/*.java' 'lab/**/pom.xml' 'deploy/portal/*' 'src/Web/*.html' 'src/Web/*.ts' 'infra/docker/*.Dockerfile' |
+        $files = git ls-files --cached --others --exclude-standard -- 'src/**/*.cs' 'src/**/*.ts' 'src/**/*.tsx' 'tests/**/*.cs' 'scripts/*' 'contracts/test/*' 'contracts/collector/*' 'contracts/openapi/*' 'lab/**/*.cs' 'src/**/*.java' 'src/**/pom.xml' 'lab/**/*.java' 'lab/**/pom.xml' 'src/**/*.py' 'src/**/pyproject.toml' 'lab/**/*.py' 'deploy/portal/*' 'src/Web/*.html' 'src/Web/*.ts' 'infra/docker/*.Dockerfile' |
             Where-Object { $_ -notmatch '/Migrations/.*Designer\.cs$' }
         $missing = @($files | Where-Object { -not (Select-String -Path $_ -Pattern 'SPDX-License-Identifier' -Quiet) })
         if ($missing.Count -gt 0) { Write-Host 'Missing SPDX header:'; $missing | ForEach-Object { Write-Host "  $_" }; return $false }

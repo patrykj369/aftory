@@ -30,7 +30,8 @@ Stan na main `258c56c`, przed tą rewizją dokumentacji. Podstawa: DONE_TASKS (P
 | Aftory Measure | Pomiar działających procesów CLR przez ClrMD; lab Linux/.NET 10 | Windows/IIS i ścieżka .NET Framework przewidziane w kodzie, lecz niezwalidowane; nie mierzy Java/Node/Python itp. |
 | Aftory Emitter | Generator manifestu zestawów .NET po publikacji; wysyłka manifestu, SBOM, wdrożeń i zdarzeń | Generator pomija natywne DLL i nie obsługuje innych runtime; szablony Azure DevOps przetestowane lokalnie, nie na rzeczywistym zewnętrznym pipeline |
 | Java/JVM (PSCP-089, 2026-12-15) | Agent `aftory-collector.jar` (Java 11+): SHA-256 JAR-ów, z których JVM załadowała klasy, liczony przez uchwyt otwarty przy starcie; manifest `aftory-emit manifest --kind jvm`; lab z trzema buildami na prawdziwym Aftory 12/12 ([docs/58](58_COLLECTOR_SDK_JVM.md)) | Natywna implementacja, nie zwalidowane wsparcie: uruchomione tylko na Linuksie z OpenJDK 21, bez Tomcat/Spring Boot/Windows; metoda poza domyślną polityką dowodów |
-| Node.js, Python, PHP, Go, Rust, C/C++ i inne (zadania PSCP-105–110) | Możliwość rejestracji produktu/importu i własnej integracji przez API | Brak dedykowanych kolektorów, generatorów manifestów i zwalidowanego przepływu runtime |
+| Python (PSCP-106, 2026-12-23) | Pakiet `aftory-collector` (Python 3.11+, bez zależności): skrót drzewa kodu aplikacji i każdego zainstalowanego pakietu, porównany z załadowanymi modułami i bytecode; manifest liczy ten sam pakiet; lab z Gunicornem na prawdziwym Aftory 16/16 ([docs/86](86_COLLECTOR_SDK_PYTHON.md)) | Natywna implementacja, nie zwalidowane wsparcie: tylko Linux i CPython, bez uWSGI, ASGI i Windows; metoda poza domyślną polityką dowodów |
+| Node.js, PHP, Go, Rust, C/C++ i inne (zadania PSCP-107–110) | Możliwość rejestracji produktu/importu i własnej integracji przez API | Brak dedykowanych kolektorów, generatorów manifestów i zwalidowanego przepływu runtime |
 
 #### Zakres MVP (referencyjne wsparcie)
 

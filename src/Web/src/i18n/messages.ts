@@ -1033,8 +1033,10 @@ const en = {
     'The vendor adds the optional Aftory.Collector package to a .NET application (ASP.NET Core, also under IIS, or a worker), or starts a JVM application with the aftory-collector.jar agent. After an explicit opt-in it reports what the running process has loaded at start-up and on every heartbeat, outbound over HTTPS to this instance only.',
   'collector.code': 'Integration in .NET',
   'collector.codeJvm': 'Integration in the JVM (Java agent)',
-  'collector.jvmPolicy': 'For the JVM, the evidence policy has to allow the method collector-sdk-jvm-v1; until then its observations wait in quarantine.',
-  'collector.token': 'The credential of this source goes into the environment variable, never into appsettings.json:',
+  'collector.codePython': 'Integration in Python (first lines of the web or worker module)',
+  'collector.newMethods':
+    'For the JVM and Python, the evidence policy has to allow the method collector-sdk-jvm-v1 or collector-sdk-python-v1; until then their observations wait in quarantine.',
+  'collector.token': 'The credential of this source goes into the environment variable, never into a configuration file:',
   'collector.optOut': 'The operator can switch it off on any machine, whatever the configuration says:',
   'collector.never':
     'It opens no port, takes no commands and sends no business data, users or secrets. If Aftory is unreachable the application keeps running; the gap shows as stale evidence.',
@@ -4519,8 +4521,10 @@ const pl: Record<MessageKey, string> = {
     'Producent dodaje opcjonalny pakiet Aftory.Collector do aplikacji .NET (ASP.NET Core, także pod IIS, albo worker) albo uruchamia aplikację JVM z agentem aftory-collector.jar. Po jawnym włączeniu raportuje, co działający proces załadował, przy starcie i przy każdym heartbeat, wychodząco przez HTTPS i tylko do tej instancji.',
   'collector.code': 'Integracja w .NET',
   'collector.codeJvm': 'Integracja w JVM (agent Java)',
-  'collector.jvmPolicy': 'Dla JVM polityka dowodów musi dopuszczać metodę collector-sdk-jvm-v1; do tego czasu obserwacje czekają w kwarantannie.',
-  'collector.token': 'Poświadczenie tego źródła trafia do zmiennej środowiskowej, nigdy do appsettings.json:',
+  'collector.codePython': 'Integracja w Pythonie (pierwsze linie modułu aplikacji webowej lub workera)',
+  'collector.newMethods':
+    'Dla JVM i Pythona polityka dowodów musi dopuszczać metodę collector-sdk-jvm-v1 albo collector-sdk-python-v1; do tego czasu obserwacje czekają w kwarantannie.',
+  'collector.token': 'Poświadczenie tego źródła trafia do zmiennej środowiskowej, nigdy do pliku konfiguracji:',
   'collector.optOut': 'Operator może je wyłączyć na dowolnej maszynie, niezależnie od konfiguracji:',
   'collector.never':
     'Nie otwiera portu, nie przyjmuje poleceń i nie wysyła danych biznesowych, użytkowników ani sekretów. Gdy Aftory jest niedostępne, aplikacja działa dalej, a lukę widać po starzejących się dowodach.',

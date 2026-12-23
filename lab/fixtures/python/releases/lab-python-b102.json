@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "releaseExternalId": "lab-python-b102",
+  "versionLabel": "2.0.1",
+  "identity": "tree digest of the application and of each installed package (ADR-033)",
+  "artifacts": [
+    {
+      "name": "tree:app",
+      "algorithm": "sha256",
+      "digest": "d41e6759db4c3a79ac650c4c0d5147f763999e870edca762f8c06cab431d2145"
+    },
+    {
+      "name": "tree:gunicorn@23.0.0",
+      "algorithm": "sha256",
+      "digest": "273fbfbc21d70e2ad43e0708a388ee31e2618c67d244496b93c6d4ebd484f0dd"
+    },
+    {
+      "name": "tree:jinja2@3.1.6",
+      "algorithm": "sha256",
+      "digest": "6b03a17d0bf0cae08b32a7a1db4413fdd7d4c5742984913c05cd2a3ab85e5398"
+    },
+    {
+      "name": "tree:markupsafe@3.0.3",
+      "algorithm": "sha256",
+      "digest": "fc6ad655c6bf3379a25fa39b6a8d8377c183bb7696c8e1f5853d0ab102e2675a"
+    },
+    {
+      "name": "tree:packaging@25.0",
+      "algorithm": "sha256",
+      "digest": "16d66bc1bf28b6a6efddcbe392a8a282a561bcb1661a8483429ad7760e8a3931"
+    }
+  ]
+}

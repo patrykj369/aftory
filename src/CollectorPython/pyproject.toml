@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "aftory-collector"
+version = "0.1.0"
+description = "Reports to your customer's own Aftory which code a Python process runs (FR-076)."
+license = "LicenseRef-PolyForm-Noncommercial-1.0.0"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.scripts]
+aftory-collector = "aftory_collector.__main__:main"
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+packages = ["aftory_collector"]
+package-data = { aftory_collector = ["py.typed"] }

@@ -8,9 +8,11 @@ import { cp, link, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promis
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
+import { treeDigest } from './tree-digest.mjs';
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const windows = process.platform === 'win32';
+const python = process.env.AFTORY_PYTHON ?? (windows ? 'python' : 'python3');
 const exec = promisify(execFile);
 
 async function tool(command, args, cwd = repo) {
@@ -36,6 +38,15 @@ async function crowd(file, dir, extension, bytes) {
   const name = (i) => `${String(i).padStart(5, '0')}-${'x'.repeat(200)}${extension}`;
   const count = Math.ceil(bytes / 200);
   for (let i = 0; i < count; i++) await link(file, join(dir, name(i)));
+}
+
+/** A package as pip leaves it: its file, METADATA and RECORD. */
+async function pythonPackage(dir, name, file, source) {
+  const info = join(dir, 'packages', `${name.replaceAll('-', '_')}-1.0.dist-info`);
+  await mkdir(info, { recursive: true });
+  await writeFile(join(dir, 'packages', file), source);
+  await writeFile(join(info, 'METADATA'), `Metadata-Version: 2.1\nName: ${name}\nVersion: 1.0\n`);
+  await writeFile(join(info, 'RECORD'), `${file},sha256=${createHash('sha256').update(source).digest('base64url')},${source.length}\n`);
 }
 
 const without = (object) => Object.entries(object).filter(([, v]) => v !== undefined && v !== null);
@@ -109,5 +120,39 @@ export const sdks = {
       return { name, newDigest: await replace(join(dir, 'app', name), await readFile(join(dir, 'app', 'app.jar'))) };
     },
     fill: (dir, bytes) => crowd(join(dir, 'app', 'library.jar'), join(dir, 'app'), '.jar', bytes),
+  },
+
+  python: {
+    id: 'python',
+    method: 'collector-sdk-python-v1',
+    known: (scenario, expected) => expected,
+    // Nothing to build: the package is run from its source.
+    prepare: () => tool(python, ['-c', 'import sys; sys.exit(sys.version_info < (3, 11) and "Python 3.11 or newer is needed")']),
+    async install(dir) {
+      await mkdir(join(dir, 'app'), { recursive: true });
+      await cp(join(repo, 'src/CollectorPython/conformance/app.py'), join(dir, 'app', 'app.py'));
+      await pythonPackage(dir, 'conformance-library', 'conformance_library.py', 'def ready():\n    return True\n');
+    },
+    async launch(dir, s) {
+      const settings = Object.fromEntries(without({
+        enabled: s.enabled, endpoint: s.endpoint, installation_external_id: s.installationExternalId, node_external_id: s.nodeExternalId,
+        claimed_release_external_id: s.claimedReleaseExternalId, application_directory: join(dir, 'app'), heartbeat_interval: s.heartbeatSeconds,
+        max_queued_events: s.maxQueuedEvents, request_timeout: s.requestTimeoutSeconds, max_retry_delay: s.maxRetryDelaySeconds,
+      }));
+      await writeFile(join(dir, 'settings.json'), JSON.stringify(settings));
+      // -S: without the packages of this machine.
+      return { command: python, args: ['-S', join(dir, 'app', 'app.py'), join(dir, 'settings.json'), join(dir, 'packages'), join(repo, 'src/CollectorPython/src')] };
+    },
+    async replaceLoadedFile(dir) {
+      const file = 'conformance_library.py';
+      const sha = await replace(join(dir, 'packages', file), Buffer.from('def ready():\n    return "another"\n'));
+      return { name: 'tree:conformance-library@1.0', newDigest: treeDigest([{ path: file, sha256: sha }]) };
+    },
+    /** One artifact for each package, so it takes many packages. */
+    async fill(dir, bytes) {
+      const count = Math.ceil(bytes / 200);
+      const name = (i) => `p${String(i).padStart(5, '0')}-${'x'.repeat(100)}`;
+      for (let i = 0; i < count; i++) await pythonPackage(dir, name(i), `p${i}.py`, '');
+    },
   },
 };
