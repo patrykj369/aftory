@@ -39,6 +39,8 @@ public sealed class AftoryDbContext(DbContextOptions<AftoryDbContext> options, I
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
     public DbSet<WorkerHeartbeat> WorkerHeartbeats => Set<WorkerHeartbeat>();
     public DbSet<InstanceVersion> InstanceVersions => Set<InstanceVersion>();
+    public DbSet<Domain.Licensing.StoredLicenseKey> LicenseKeys => Set<Domain.Licensing.StoredLicenseKey>();
+    public DbSet<Domain.Licensing.LicenseState> LicenseStates => Set<Domain.Licensing.LicenseState>();
     public DbSet<IdempotencyRecord> IdempotencyRecords => Set<IdempotencyRecord>();
     public DbSet<RawDocument> RawDocuments => Set<RawDocument>();
 

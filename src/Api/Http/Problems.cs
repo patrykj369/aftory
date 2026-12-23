@@ -14,6 +14,10 @@ internal static class Problems
 
     public static IResult Conflict(string detail) => TypedResults.Problem(statusCode: 409, title: "Conflict", detail: detail);
 
+    /// <summary>A conflict with a stable code, for a client that explains it in its own words.</summary>
+    public static IResult Conflict(string code, string detail) =>
+        TypedResults.Problem(statusCode: 409, title: "Conflict", detail: detail, extensions: new Dictionary<string, object?> { ["code"] = code });
+
     public static IResult Validation(string field, string message) =>
         TypedResults.ValidationProblem(new Dictionary<string, string[]> { [field] = [message] });
 }

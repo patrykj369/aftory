@@ -95,14 +95,14 @@ Właściciel 2026-12-23: w menu jest za dużo informacji i trudno znaleźć potr
 |---|---|
 | Grupy | Produkty i flota; Podatności i alerty; Planowanie i kampanie; Komunikaty i zgłoszenia; Źródła dowodów; Organizacja. Dawne Bezpieczeństwo podzielone na trzy. Najwyżej sześć pozycji w grupie |
 | Zawsze widoczne | Przegląd i Pytania o dane |
-| Menu konta | Moje kanały alertów oraz Wersja i zmiany są pod awatarem, obok języka i wylogowania, bo dotyczą osoby i instalacji, a nie pracy |
+| Menu konta | Moje kanały alertów, Licencja (tylko administrator, PSCP-113) oraz Wersja i zmiany są pod awatarem, obok języka i wylogowania, bo dotyczą osoby i instalacji, a nie pracy |
 | Co jest otwarte | Po wejściu na stronę tylko jej grupa. Można otworzyć więcej; otwarcie jednej nie zamyka innych, więc nic nie ucieka spod kursora. Przejście na inną stronę zwija resztę. Stan nie jest zapisywany |
 | Zwinięta grupa z bieżącą stroną | Ma ten sam pasek z lewej co bieżąca pozycja i `aria-current` |
 | Jedna pozycja dla roli | Pokazana bez grupy (np. Raporty offline dla Operatora, Tokeny API dla Viewera) |
 | Długa strona | Menu zostaje w oknie i przewija się osobno, gdy okno jest niskie |
 | Telefon | Jedna kolumna, te same grupy, wyższe pozycje pod palec |
 
-Nagłówek grupy to przycisk w `h2` z `aria-expanded` i `aria-controls`; zwinięta lista ma `hidden`, więc Tab ją omija. Adresy stron, uprawnienia i nazwy pozycji bez zmian. Testy: `AppShell.test.tsx`, w tym że żadna z 25 pozycji nie zniknęła i żadna się nie powtarza. Zrzuty: `/mnt/project-files/platform/menu-boczne/`.
+Nagłówek grupy to przycisk w `h2` z `aria-expanded` i `aria-controls`; zwinięta lista ma `hidden`, więc Tab ją omija. Adresy stron, uprawnienia i nazwy pozycji bez zmian. Testy: `AppShell.test.tsx`, w tym że żadna z 26 pozycji nie zniknęła i żadna się nie powtarza. Zrzuty: `/mnt/project-files/platform/menu-boczne/`.
 
 ## 9. Dalej
 

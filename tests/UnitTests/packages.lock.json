@@ -366,6 +366,12 @@
           "xunit.extensibility.core": "[2.9.3]"
         }
       },
+      "aftory-license": {
+        "type": "Project",
+        "dependencies": {
+          "Aftory.Domain": "[0.1.0, )"
+        }
+      },
       "aftory-measure": {
         "type": "Project",
         "dependencies": {

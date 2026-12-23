@@ -31,6 +31,7 @@ public class CrossTenantInventoryTests
         ["Infrastructure/Integrations/DependencyTrackService.cs"] = 1, // scheduler: which mappings are due a sync
         ["Infrastructure/Intake/IntakeDesk.cs"] = 1,                 // public report form: whose random address it is, before the tenant is known
         ["Infrastructure/Integrations/JiraService.cs"] = 1,        // scheduler: which Jira connections are due a status read
+        ["Infrastructure/Licensing/Licenses.cs"] = 1,              // the licence covers the instance: one total of active installations
         ["Infrastructure/Notifications/WebhookSweep.cs"] = 1,      // sweep: which tenants have webhooks; old signals and deliveries
         ["Infrastructure/Platform/Jobs.cs"] = 2,                     // claiming a job, dead-lettering abandoned ones
         ["Infrastructure/Platform/Operations.cs"] = 1,               // instance-wide queue and ingest counts

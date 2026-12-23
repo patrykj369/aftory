@@ -1,0 +1,13 @@
+<!-- SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>aftory-license</AssemblyName>
+    <RootNamespace>Aftory.LicenseTool</RootNamespace>
+    <Description>The owner's tool for issuing Aftory licence keys (ADR-034). Runs on the owner's computer only; not part of a release.</Description>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Domain/Aftory.Domain.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 import { AppShell } from './components/AppShell';
+import { LicenseNotice } from './components/LicenseNotice';
 import { UpdateNotice } from './components/UpdateNotice';
 import { useI18n } from './i18n/I18nProvider';
 import { About } from './pages/About';
@@ -22,6 +23,7 @@ import { FleetReports } from './pages/FleetReports';
 import { InstallationDetail } from './pages/InstallationDetail';
 import { InstallationImport } from './pages/InstallationImport';
 import { Installations } from './pages/Installations';
+import { LicensePage } from './pages/License';
 import { Members } from './pages/Members';
 import { Notifications } from './pages/Notifications';
 import { ApiTokens } from './pages/ApiTokens';
@@ -119,6 +121,7 @@ export function App() {
     page = <Members key={tenant.tenantId} tenant={tenant} currentUserId={me.user.id} />;
   else if (path === '/administration/audit' && hasAnyRole(tenant, 'administrator', 'security-manager')) page = <Audit key={tenant.tenantId} tenant={tenant} />;
   else if (path === '/administration/notifications' && hasAnyRole(tenant, 'administrator')) page = <Notifications key={tenant.tenantId} tenant={tenant} />;
+  else if (path === '/administration/license' && hasAnyRole(tenant, 'administrator')) page = <LicensePage key={tenant.tenantId} tenant={tenant} />;
   else if (path === '/administration/ai' && hasAnyRole(tenant, 'administrator')) page = <AiSettings key={tenant.tenantId} tenant={tenant} />;
   else if (path === '/vulnerability-reports' && canSeeSources) page = <VulnerabilityReports key={tenant.tenantId} tenant={tenant} />;
   else if (path === '/vulnerability-reports/settings' && canSeeSources) page = <VulnerabilityIntake key={tenant.tenantId} tenant={tenant} />;
@@ -145,6 +148,7 @@ export function App() {
   return (
     <AppShell path={path} me={me} tenant={tenant} onSelectTenant={selectTenant} onSignOut={signOut}>
       <UpdateNotice />
+      {tenant && hasAnyRole(tenant, 'administrator') && path !== '/administration/license' && <LicenseNotice key={tenant.tenantId} tenant={tenant} />}
       {page}
     </AppShell>
   );

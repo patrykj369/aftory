@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Aftory API
-  version: 1.0.0-draft.57
+  version: 1.0.0-draft.58
   summary: Versioned HTTP contract of the Aftory platform (PSCP-004).
   description: |
     Contract-first description of the MVP API (docs/06 §3). `x-aftory-status` says whether an
@@ -148,6 +148,88 @@ paths:
       x-aftory-task: PSCP-081
       responses:
         '204': { description: Dismissed }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /license:
+    get:
+      tags: [System]
+      operationId: getLicense
+      summary: >-
+        The licence of this instance (PSCP-113, docs/91): what it covers, how many active installations there are over every
+        organisation in the instance (one total, nothing else about the others), the key in force without its text, the
+        renewal and the declaration of non-commercial use. Administrator only.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-113
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: The licence
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/License' }
+        default: { $ref: '#/components/responses/Problem' }
+    patch:
+      tags: [System]
+      operationId: updateLicense
+      summary: >-
+        Switches the daily renewal, and declares or withdraws non-commercial use. A declaration answers 409 license_active
+        while a licence is in force. Administrator only; audited.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-113
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                renewalOn: { type: [boolean, 'null'], description: Absent or null leaves it as it is. }
+                nonCommercial: { type: [boolean, 'null'], description: Absent or null leaves it as it is. }
+      responses:
+        '200':
+          description: The licence afterwards
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/License' }
+        '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /license/key:
+    put:
+      tags: [System]
+      operationId: setLicenseKey
+      summary: >-
+        Takes a licence key into force. The signature is checked here, without a network. 400 license_invalid for anything the
+        owner of Aftory did not sign; 409 license_expired, license_older (a newer key of the same licence is in force),
+        license_other (another licence, repeat with replaceOther) or license_unchecked (this build has no owner key and limits
+        nothing). The key in force again changes nothing. Administrator only; audited without the key.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-113
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [key]
+              properties:
+                key: { type: string, description: 'aftory-license-v1.<terms>.<signature>; white space from an e-mail is ignored.' }
+                replaceOther: { type: [boolean, 'null'], description: Confirms that the key replaces another licence. }
+      responses:
+        '200':
+          description: The licence afterwards
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/License' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
         default: { $ref: '#/components/responses/Problem' }
 
   /auth/login:
@@ -1359,7 +1441,9 @@ paths:
     post:
       tags: [Installed base]
       operationId: createInstallation
-      summary: One product at one customer (FR-020). Customer and product must be active and never change afterwards.
+      summary: >-
+        One product at one customer (FR-020). Customer and product must be active and never change afterwards. 409 license_limit
+        for a production installation when the instance has been over its licence limit for more than 90 days (docs/91 §3).
       x-aftory-status: implemented
       x-aftory-task: PSCP-012
       parameters:
@@ -8298,6 +8382,42 @@ components:
             invitation = accepted invitation, changed only by an administrator; idp-mapping = granted by the organisation's
             IdP group mapping, its roles follow the user's groups (PSCP-080). An administrator's revocation turns it into
             invitation, so no sign-in brings it back.
+
+    License:
+      type: object
+      required: [status, limit, activeInstallations, overSince, blocksAt, nonCommercialAt, key, renewal]
+      properties:
+        status:
+          enum: [not_checked, non_commercial, within_limit, over_limit, blocked]
+          description: >-
+            over_limit is a warning for 90 days; blocked stops adding production installations and nothing else. not_checked:
+            this build has no owner key, so it limits nothing.
+        limit: { type: [integer, 'null'], description: Active installations covered now; null when nothing limits them. }
+        activeInstallations: { type: integer, description: 'Production installations that are not decommissioned, over the whole instance.' }
+        overSince: { type: [string, 'null'], format: date-time }
+        blocksAt: { type: [string, 'null'], format: date-time }
+        nonCommercialAt: { type: [string, 'null'], format: date-time }
+        key:
+          oneOf:
+            - type: object
+              required: [number, company, installations, validUntil, expired, addedAt, source]
+              properties:
+                number: { type: string, pattern: '^AFT(-[0-9A-HJKMNP-TV-Z]{4}){4}$' }
+                company: { type: string }
+                installations: { type: integer }
+                validUntil: { type: string, format: date, description: The last day, in UTC. }
+                expired: { type: boolean }
+                addedAt: { type: string, format: date-time }
+                source: { enum: [pasted, renewed] }
+            - { type: 'null' }
+        renewal:
+          type: object
+          required: [available, on, triedAt, outcome]
+          properties:
+            available: { type: boolean, description: Whether this build knows a renewal address. }
+            on: { type: boolean }
+            triedAt: { type: [string, 'null'], format: date-time }
+            outcome: { enum: [renewed, up_to_date, unavailable, refused, null] }
 
     ReleaseNotes:
       type: object
