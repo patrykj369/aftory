@@ -99,6 +99,22 @@ test('real Python lab output (PSCP-106) matches the schemas: release manifests a
   assert.equal(digest('8-bytecode.json', 'tree:jinja2@3.1.6'), null, 'bytecode of another version proves nothing');
 });
 
+test('real Node.js lab output (PSCP-107) matches the schemas: release manifests and every event the collector sent', () => {
+  const node = join(lab, 'node');
+  for (const f of readdirSync(join(node, 'releases'))) accept('release-manifest', json(join(node, 'releases', f)), f);
+  const events = readdirSync(join(node, 'collector')).filter((f) => f.endsWith('.json'));
+  assert.ok(events.length >= 10, 'the lab run saved the events the collector sent');
+  for (const f of events) {
+    const evt = json(join(node, 'collector', f));
+    accept('ingest-event', evt, f);
+    assert.equal(evt.method, 'collector-sdk-node-v1');
+    assert.ok(evt.artifacts.every((a) => a.name.startsWith('tree:')), 'one artifact for the application and one for each package');
+  }
+  const lodash = (f) => json(join(node, 'collector', f)).artifacts.find((a) => a.name === 'tree:lodash@4.18.1');
+  assert.equal(lodash('3-heartbeat-after-swap.json').digest, lodash('1-startup.json').digest, 'the digest of what runs');
+  assert.deepEqual(json(join(node, 'collector', '9-bundle.json')).artifacts.map((a) => a.name), ['tree:app'], 'a bundle is one file');
+});
+
 test('hand-written valid fixtures pass', () => {
   for (const f of readdirSync(join(root, 'fixtures', 'valid'))) {
     const name = f.startsWith('findings') ? 'findings-import' : f.startsWith('release') ? 'release-manifest' : 'ingest-event';

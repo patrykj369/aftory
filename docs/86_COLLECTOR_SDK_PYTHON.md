@@ -1,9 +1,9 @@
 <!-- SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 -->
 # 86. Collector SDK dla Pythona (PSCP-106)
 
-[← Specyfikacja kolektora](85_COLLECTOR_SPEC.md) · [SDK dla .NET](41_COLLECTOR_SDK.md) · [SDK dla JVM](58_COLLECTOR_SDK_JVM.md) · [Rozpoznanie wydania](27_RELEASE_RECOGNITION.md) · [Zakres technologii](15_POST_RELEASE_INTELLIGENCE.md#21-zakres-wsparcia-technologicznego) · [Laboratorium](../lab/README.md)
+[← Specyfikacja kolektora](85_COLLECTOR_SPEC.md) · [SDK dla .NET](41_COLLECTOR_SDK.md) · [SDK dla JVM](58_COLLECTOR_SDK_JVM.md) · [Rozpoznanie wydania](27_RELEASE_RECOGNITION.md) · [Zakres technologii](15_POST_RELEASE_INTELLIGENCE.md#21-zakres-wsparcia-technologicznego) · [Laboratorium](../lab/README.md) · [SDK dla Node.js →](87_COLLECTOR_SDK_NODE.md)
 
-Status: PSCP-106, do akceptacji w PR. Według ADR-026 to **natywna implementacja sprawdzona w labie na Linuksie**, nie zwalidowane wsparcie konkretnych środowisk (§8).
+Status: zaimplementowane w PSCP-106, PR #90 (merge 792948d, 2026-12-23). Według ADR-026 to **natywna implementacja sprawdzona w labie na Linuksie**, nie zwalidowane wsparcie konkretnych środowisk (§8).
 
 - **AC PSCP-106:** aplikacja webowa i worker (§7), kilka procesów na węźle (§4), kod aplikacji i zależności z `site-packages` (§2), sprawdzone, jak odróżnić plik zmieniony po imporcie (§3).
 - **Bez zmian w regułach zaufania i kontrakcie.** To zwykłe zdarzenie runtime z drzewami plików (ADR-033).

@@ -40,6 +40,14 @@ async function crowd(file, dir, extension, bytes) {
   for (let i = 0; i < count; i++) await link(file, join(dir, name(i)));
 }
 
+/** A package as npm leaves it. */
+async function nodePackage(app, name, source) {
+  const folder = join(app, 'node_modules', name);
+  await mkdir(folder, { recursive: true });
+  await writeFile(join(folder, 'index.mjs'), source);
+  await writeFile(join(folder, 'package.json'), JSON.stringify({ name, version: '1.0.0', exports: './index.mjs' }));
+}
+
 /** A package as pip leaves it: its file, METADATA and RECORD. */
 async function pythonPackage(dir, name, file, source) {
   const info = join(dir, 'packages', `${name.replaceAll('-', '_')}-1.0.dist-info`);
@@ -153,6 +161,44 @@ export const sdks = {
       const count = Math.ceil(bytes / 200);
       const name = (i) => `p${String(i).padStart(5, '0')}-${'x'.repeat(100)}`;
       for (let i = 0; i < count; i++) await pythonPackage(dir, name(i), `p${i}.py`, '');
+    },
+  },
+
+  node: {
+    id: 'node',
+    method: 'collector-sdk-node-v1',
+    known: (scenario, expected) => expected,
+    // Nothing to build: the package is run from its source, copied as npm would install it.
+    prepare: async () => {},
+    async install(dir) {
+      const app = join(dir, 'app');
+      const collector = join(app, 'node_modules/aftory-collector');
+      await mkdir(collector, { recursive: true });
+      for (const part of ['package.json', 'index.js', 'lib']) await cp(join(repo, 'src/CollectorNode', part), join(collector, part), { recursive: true });
+      await cp(join(repo, 'src/CollectorNode/conformance/app.mjs'), join(app, 'app.mjs'));
+      await nodePackage(app, 'conformance-library', 'export const ready = () => true;\n');
+    },
+    async launch(dir, s) {
+      const settings = Object.fromEntries(without({
+        enabled: s.enabled, endpoint: s.endpoint, installationExternalId: s.installationExternalId, nodeExternalId: s.nodeExternalId,
+        claimedReleaseExternalId: s.claimedReleaseExternalId, applicationDirectory: join(dir, 'app'), heartbeatInterval: s.heartbeatSeconds,
+        maxQueuedEvents: s.maxQueuedEvents, requestTimeout: s.requestTimeoutSeconds, maxRetryDelay: s.maxRetryDelaySeconds,
+      }));
+      await writeFile(join(dir, 'settings.json'), JSON.stringify(settings));
+      return { command: process.env.AFTORY_NODE ?? process.execPath, args: [join(dir, 'app', 'app.mjs'), join(dir, 'settings.json')] };
+    },
+    async replaceLoadedFile(dir) {
+      const folder = join(dir, 'app/node_modules/conformance-library');
+      const code = await replace(join(folder, 'index.mjs'), Buffer.from('export const ready = () => "another";\n'));
+      const description = sha256(await readFile(join(folder, 'package.json')));
+      return {
+        name: 'tree:conformance-library@1.0.0', newDigest: treeDigest([{ path: 'index.mjs', sha256: code }, { path: 'package.json', sha256: description }]),
+      };
+    },
+    /** One artifact for each package, so it takes many packages. */
+    async fill(dir, bytes) {
+      const count = Math.ceil(bytes / 200);
+      for (let i = 0; i < count; i++) await nodePackage(join(dir, 'app'), `p${String(i).padStart(5, '0')}-${'x'.repeat(100)}`, '');
     },
   },
 };

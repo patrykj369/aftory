@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "releaseExternalId": "lab-node-b102",
+  "versionLabel": "2.0.1",
+  "identity": "tree digest of the application and of each package (ADR-033)",
+  "artifacts": [
+    {
+      "name": "tree:app",
+      "algorithm": "sha256",
+      "digest": "8e5eb04a96a85566c8eb0bf6fcdf262c855d389f8c1db1f4a0d0f065b5240c08"
+    },
+    {
+      "name": "tree:lodash@4.18.1",
+      "algorithm": "sha256",
+      "digest": "d7c547da4b59a301d8e586057ade379a6bf6b504d905a7af465ed9f94cc24b73"
+    },
+    {
+      "name": "tree:nanoid@5.1.16",
+      "algorithm": "sha256",
+      "digest": "1ab176129b8624eb76d8de1b1471e5cc164082bd63f897837922ddb655f9962a"
+    }
+  ]
+}

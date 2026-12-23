@@ -1,0 +1,30 @@
+{
+  "name": "aftory-collector",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Reports to your customer's own Aftory which code a Node.js process runs (FR-076).",
+  "license": "SEE LICENSE IN LICENSE.md",
+  "main": "index.js",
+  "types": "index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.js"
+    }
+  },
+  "bin": {
+    "aftory-collector": "bin/aftory-collector.js"
+  },
+  "files": [
+    "index.js",
+    "index.d.ts",
+    "lib",
+    "bin"
+  ],
+  "scripts": {
+    "test": "node --test \"test/*.test.js\""
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

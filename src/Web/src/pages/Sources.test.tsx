@@ -369,7 +369,8 @@ describe('SourceDetail', () => {
     expect(within(section).getByText('AFTORY_COLLECTOR_DISABLED=true')).toBeTruthy();
     expect(within(section).getByLabelText('Integration in the JVM (Java agent)').textContent).toContain('-javaagent:aftory-collector.jar');
     expect(within(section).getByLabelText(/Integration in Python/).textContent).toContain('aftory_collector.start(');
-    expect(within(section).getByText(/collector-sdk-jvm-v1 or collector-sdk-python-v1/)).toBeTruthy();
+    expect(within(section).getByLabelText(/Integration in Node.js/).textContent).toContain("from 'aftory-collector'");
+    expect(within(section).getByText(/collector-sdk-jvm-v1, collector-sdk-python-v1 or collector-sdk-node-v1/)).toBeTruthy();
   });
 });
 

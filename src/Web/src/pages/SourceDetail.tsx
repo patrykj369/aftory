@@ -1139,7 +1139,7 @@ export function MeasurementUse() {
   );
 }
 
-/** How a vendor's .NET or JVM application reports itself with the Collector SDK (FR-076–079, docs/41, docs/58). */
+/** How a vendor's application reports itself with the Collector SDK of its language (FR-076–079, docs/41, 58, 86, 87). */
 export function CollectorUse() {
   const { t } = useI18n();
   const program = 'builder.Services.AddAftoryCollector(builder.Configuration.GetSection("Aftory:Collector"));';
@@ -1175,6 +1175,18 @@ export function CollectorUse() {
     '    heartbeat_interval=900,',
     ')',
   ];
+  const node = [
+    "import { start } from 'aftory-collector';",
+    '',
+    'start({',
+    '  enabled: true,',
+    "  endpoint: 'https://<your-aftory>',",
+    "  installationExternalId: '<installation-id>',",
+    "  nodeExternalId: '<node-id>',",
+    "  applicationDirectory: '<directory-of-your-code>',",
+    '  heartbeatInterval: 900,',
+    '});',
+  ];
   return (
     <section className="panel" aria-labelledby="source-collector">
       <div>
@@ -1189,6 +1201,9 @@ export function CollectorUse() {
       </pre>
       <pre className="command" aria-label={t('collector.codePython')}>
         {python.join('\n')}
+      </pre>
+      <pre className="command" aria-label={t('collector.codeNode')}>
+        {node.join('\n')}
       </pre>
       <ul className="change-list">
         <li>

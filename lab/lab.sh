@@ -13,6 +13,8 @@
 #   lab/lab.sh java      run the Java builds with the JVM collector against a real Aftory: start, heartbeat, swap, restart (PSCP-089)
 #   lab/lab.sh python-build build the 3 Python lab builds (a virtual environment each) and their manifests (PSCP-106; Python 3.11+, PyPI)
 #   lab/lab.sh python    run them under Gunicorn with the Python collector against a real Aftory: start, heartbeat, swap, restart, reload (PSCP-106)
+#   lab/lab.sh node-build build the 4 Node.js lab builds, one of them a bundle, and their manifests (PSCP-107; Node.js 22+, npm registry)
+#   lab/lab.sh node      run them as a cluster with the Node.js collector against a real Aftory: start, heartbeat, swap, reload, rollback (PSCP-107)
 #   lab/lab.sh sbom-formats SPDX JSON/tag-value and CycloneDX XML of Java build b101 from Syft and Trivy (PSCP-060; after java-build)
 #   lab/lab.sh ollama    a small local model on this CPU (Ollama in Docker) through the AI gateway and both local adapters;
 #                        writes lab/fixtures/ai/results.md (PSCP-094, T-AI-10). Models: AFTORY_LAB_OLLAMA_MODELS
@@ -236,6 +238,36 @@ python_run() {
   echo "result: $FIX/python/collector/results.md"
 }
 
+node_build() {
+  local dir="$OUT/node" fix="$FIX/node" package
+  node -e 'process.exit(process.versions.node.split(".")[0] < 22 ? 1 : 0)' || { echo "node-build needs Node.js 22 or newer" >&2; return 1; }
+  rm -rf "$dir" && mkdir -p "$dir/tools" "$fix/releases"
+  package="$dir/tools/$(npm pack "$ROOT/src/CollectorNode" --pack-destination "$dir/tools" --silent)"
+  npm install --prefix "$dir/tools" --no-audit --no-fund --silent esbuild@0.28.2
+  node -e 'for (const b of require(process.argv[1]).builds) console.log([b.id, b.label, b.lodash, b.variant, b.layout].join(" "))' "$LAB/node/builds.json" |
+  while read -r id label lodash variant layout; do
+    echo "==> $id (label $label, lodash $lodash, $variant, $layout)"
+    cp -r "$LAB/node/app" "$dir/$id"
+    sed "s/variant: '[a-z]*'/variant: '$variant'/" "$LAB/node/app/shop/build.cjs" > "$dir/$id/shop/build.cjs"
+    (cd "$dir/$id" && npm version "$label" --no-git-tag-version --allow-same-version --silent >/dev/null </dev/null &&
+      npm install --save-exact --no-audit --no-fund --no-package-lock --silent "lodash@$lodash" nanoid@5.1.16 </dev/null &&
+      npm install --no-save --no-audit --no-fund --no-package-lock --silent "$package" </dev/null)
+    if [ "$layout" = bundle ]; then
+      mv "$dir/$id" "$dir/tools/$id"
+      "$dir/tools/node_modules/.bin/esbuild" "$dir/tools/$id/main.cjs" --bundle --platform=node --target=node22 --minify --log-level=warning --outfile="$dir/$id/main.cjs"
+    fi
+    node "$ROOT/src/CollectorNode/bin/aftory-collector.js" manifest --release "$id" --version "$label" --application-directory "$dir/$id" --out "$fix/releases/$id.json"
+  done
+}
+
+node_run() {
+  [ -d "$OUT/node/lab-node-b104" ] || node_build
+  rm -rf "$FIX/node/collector" && mkdir -p "$FIX/node/collector"
+  AFTORY_LAB_NODE="$LAB" dotnet test "$ROOT/tests/IntegrationTests" --nologo --filter "FullyQualifiedName~NodeCollectorTests" \
+    --logger "console;verbosity=normal"
+  echo "result: $FIX/node/collector/results.md"
+}
+
 sbom_formats() {
   local dir="$OUT/java/lab-java-b101" fix="$FIX/sbom-formats"
   [ -d "$dir" ] || java_build
@@ -287,9 +319,11 @@ case "${1:-}" in
   java) java_run ;;
   python-build) python_build ;;
   python) python_run ;;
+  node-build) node_build ;;
+  node) node_run ;;
   sbom-formats) sbom_formats ;;
   ollama) ollama_run ;;
   down) down ;;
   all) build && up && observe && swap && down ;;
-  *) sed -n '3,17p' "$0"; exit 2 ;;
+  *) sed -n '3,22p' "$0"; exit 2 ;;
 esac

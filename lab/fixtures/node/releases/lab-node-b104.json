@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "releaseExternalId": "lab-node-b104",
+  "versionLabel": "2.0.1",
+  "identity": "tree digest of the application and of each package (ADR-033)",
+  "artifacts": [
+    {
+      "name": "tree:app",
+      "algorithm": "sha256",
+      "digest": "abdd26929a7f21436bcdf92594bf2fb47b54fb2e90c2954a43e3c3445c06cba1"
+    }
+  ]
+}

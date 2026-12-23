@@ -1,0 +1,9 @@
+{
+  "comment": "Builds of the Node.js lab application (PSCP-107), like lab/builds.json for .NET. node-b102 and node-b103 carry the same version label on purpose (T-REG-01): only the manifest tells them apart. lodash 4.17.20 has CVE-2021-23337. node-b104 is b102 bundled into one file.",
+  "builds": [
+    { "id": "lab-node-b101", "label": "2.0.0", "lodash": "4.17.20", "variant": "baseline", "layout": "packages" },
+    { "id": "lab-node-b102", "label": "2.0.1", "lodash": "4.18.1", "variant": "baseline", "layout": "packages" },
+    { "id": "lab-node-b103", "label": "2.0.1", "lodash": "4.17.20", "variant": "hotfix", "layout": "packages" },
+    { "id": "lab-node-b104", "label": "2.0.1", "lodash": "4.18.1", "variant": "baseline", "layout": "bundle" }
+  ]
+}
