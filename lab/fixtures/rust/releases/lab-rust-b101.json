@@ -4,6 +4,6 @@
   "versionLabel": "2.0.0",
   "identity": "sha256 of each executable and shared library",
   "artifacts": [
-    { "name": "shopd", "algorithm": "sha256", "digest": "da9023522a7a4636e84f0e0f49224b3a1b7d25752231c53de4faba1387c16694" }
+    { "name": "shopd", "algorithm": "sha256", "digest": "fc26dc9cdfb8ea2705cd48a556e97e022c110d938ee259a06b0a51ea1ceba943" }
   ]
 }

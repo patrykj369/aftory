@@ -6,6 +6,6 @@
   "artifacts": [
     { "name": "liblz4.so.1", "algorithm": "sha256", "digest": "3875cefcb7705291704f111644d70d5514ffa5c6daea9a62dab5b49eb6ab25c8" },
     { "name": "libshop.so", "algorithm": "sha256", "digest": "085501dc855a3046b751a851105034f34985b24cd2c79cea9984e54be89427fc" },
-    { "name": "shopd", "algorithm": "sha256", "digest": "b619328a7b43aecd2a28afe57f6d4e06d654738d5ac436a1a96b5bba629f9977" }
+    { "name": "shopd", "algorithm": "sha256", "digest": "c010e8ff298049d16b30e2f0488091ba1a13078f50f1634520f6ee50245de056" }
   ]
 }

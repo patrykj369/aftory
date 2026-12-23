@@ -1,19 +1,19 @@
 {
   "kind": "runtime",
   "method": "collector-sdk-native-v1",
-  "eventId": "native-r1-1798057213467-1798057213588-29530",
+  "eventId": "native-r1-1798063225502-1798063225642-32686",
   "runtime": "rust linux x86_64",
   "artifacts": [
     {
       "name": "shopd",
-      "digest": "73713cc9c5b82df303dcb1965a4254d20825f7ce5e9cd490a9995167fc0960fa",
+      "digest": "52aa3f9f5bd8256e398a62d19d4847a63ac2277b0613671c4d11810f99f2d88f",
       "algorithm": "sha256",
       "diskChangedSinceStartup": false
     }
   ],
-  "observedAt": "2026-12-23T20:20:13.588Z",
+  "observedAt": "2026-12-23T22:00:25.642Z",
   "schemaVersion": 1,
   "nodeExternalId": "r1",
-  "processStartedAt": "2026-12-23T20:20:13.467Z",
+  "processStartedAt": "2026-12-23T22:00:25.502Z",
   "installationExternalId": "lab-rust-prod"
 }
