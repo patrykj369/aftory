@@ -3,7 +3,7 @@
 
 [← SDK dla Go i Rust](90_COLLECTOR_SDK_GO_RUST.md) · [Licencjonowanie](14_LICENSING.md) · [Warunki komercyjne](79_COMMERCIAL_TERMS.md) · [Decyzje ADR-034 i ADR-035](09_DECISIONS_RISKS.md)
 
-Status: PSCP-113, w PR. Kontrakt draft.58. Limit zacznie działać dopiero w wydaniu z kluczem publicznym właściciela (§6); do tego czasu Aftory niczego nie ogranicza.
+Status: PSCP-113, scalone 2026-12-23 (PR #98). Kontrakt draft.58. Limit zacznie działać dopiero w wydaniu z kluczem publicznym właściciela (§6); do tego czasu Aftory niczego nie ogranicza.
 
 - **AC PSCP-113:** narzędzie do wydawania kluczy (§6), wklejenie i podgląd (§5), sprawdzenie podpisu bez internetu (§2), odnawianie raz dziennie (§4), limit bez klucza i oświadczenie o użyciu niekomercyjnym (§3), 90 dni ostrzeżeń i blokada tylko dodawania (§3), testy (§7).
 

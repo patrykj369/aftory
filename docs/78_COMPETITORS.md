@@ -55,7 +55,7 @@ Kolejność według: czy wymaga tego CRA, czy ma to najbliższy konkurent i ile 
 | 4 | **PSCP-102** Dokumentacja techniczna i gotowość wydania | Zbiera to, co Aftory już wie, i pokazuje braki. Potrzebne przed 11.12.2027 | średnia |
 | 5 | **PSCP-103** Widok dla klienta | Mają go Distr i Replicated. Klient sam sprawdza swoje instalacje, advisory i SBOM | duża |
 
-Osobno **PSCP-104**: Aftory samo potrzebuje polityki zgłoszeń, oceny ryzyka i okresu wsparcia przed pierwszym wydaniem ([docs/77](77_CRA_SCOPE.md) §4). To nie funkcja, ale blokuje wydanie.
+Osobno **PSCP-104**: polityka zgłoszeń, ocena ryzyka i procedura dla samego Aftory są przygotowane ([docs/92](92_RISK_ASSESSMENT.md), [docs/93](93_REPORTING_PROCEDURE.md)). Okres wsparcia ustala właściciel i bez niego wydania nie będzie.
 
 **Czego nie dodawać:** własnego skanera, analizy binarnej i firmware oraz rejestru paczek. To inne produkty (ADR-002), z silną konkurencją i bez związku z dowodem wdrożenia.
 

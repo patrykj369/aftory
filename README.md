@@ -60,6 +60,10 @@ W tym repozytorium słowo „chroniony” zawsze dotyczy wskazanej podatności, 
 | [SDK dla PHP](docs/89_COLLECTOR_SDK_PHP.md) | Pakiet Composer dla PHP-FPM i procesów CLI: co z OPcache jest dowodem, kto wysyła heartbeat, manifest i ograniczenia |
 | [SDK dla Go i Rust](docs/90_COLLECTOR_SDK_GO_RUST.md) | Programy w jednym statycznym pliku na Linuksie: skrót tego, co uruchomiono, oba pakiety, manifest i ograniczenia |
 | [Klucz licencji](docs/91_LICENSE_KEY.md) | Format klucza, limit i 90 dni, co nigdy nie jest blokowane, odnawianie i wydawanie kluczy przez właściciela |
+| [Polityka bezpieczeństwa](SECURITY.md) | Jak zgłosić podatność w Aftory i czego się spodziewać (EN i PL) |
+| [Ocena ryzyka Aftory](docs/92_RISK_ASSESSMENT.md) | Przeznaczenie, przewidywane błędne użycie, wymagania załącznika I CRA i ryzyka, które zostają |
+| [Podatność lub incydent w samym Aftory](docs/93_REPORTING_PROCEDURE.md) | Procedura opiekuna: kiedy i gdzie zgłosić, terminy, naprawa, powiadomienie użytkowników |
+| [Informacje o bezpieczeństwie dla użytkownika](docs/94_SECURITY_INFORMATION.md) | Bezpieczne używanie, aktualizacje, okres wsparcia i usunięcie danych (PL i EN), trafia do paczki |
 | [Mapa funkcji](docs/80_FEATURE_MAP.md) | Co Aftory już ma, a co trzeba dodać, z numerami zadań |
 | [Community i umowy komercyjne (projekty)](docs/79_COMMERCIAL_TERMS.md) | Podstawy prawne i projekty dokumentów; nic nie obowiązuje przed publikacją |
 | [LICENSE.md](LICENSE.md) | Oficjalny tekst PolyForm Noncommercial 1.0.0 |

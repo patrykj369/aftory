@@ -27,7 +27,8 @@ x-hardening: &hardening
 
 services:
   db:
-    image: postgres:17-alpine
+    # PostgreSQL 17 with current package fixes, running as the postgres user (infra/docker/db.Dockerfile).
+    image: ${AFTORY_IMAGE_PREFIX:-aftory}/db:${AFTORY_VERSION:?Set AFTORY_VERSION in .env}
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-aftory}
       POSTGRES_USER: ${POSTGRES_USER:-aftory}
@@ -44,7 +45,10 @@ services:
       timeout: 3s
       retries: 20
     shm_size: 256m
+    read_only: true
+    tmpfs: [/tmp, "/var/run/postgresql:mode=1777"]
     security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
     logging: *logging
     restart: unless-stopped
 

@@ -15,7 +15,7 @@ Ten dokument trafia do paczki jako `INSTALL.md`, a docs/48 jako `RUNBOOK.md`.
 
 | Plik | Co to |
 |---|---|
-| `images/aftory-images-<wersja>.tar` | Obrazy `aftory/api`, `aftory/worker`, `aftory/web` tej wersji i `postgres:17-alpine`, z którym wersja była testowana. Ładowane lokalnie, bez rejestru. |
+| `images/aftory-images-<wersja>.tar` | Obrazy `aftory/api`, `aftory/worker`, `aftory/web` i `aftory/db` tej wersji. `aftory/db` to oficjalny PostgreSQL 17 z aktualnymi poprawkami pakietów, uruchamiany bez roota (`infra/docker/db.Dockerfile`). Ładowane lokalnie, bez rejestru. |
 | `compose.yaml` | Stos produkcyjny: `db`, `migrate`, `api`, `worker`, `web`. Bez budowania ze źródeł. |
 | `.env.example` | Ustawienia z opisem. `aftoryctl install` robi z niego `.env`. |
 | `nginx/` | Konfiguracja serwera WWW: `https.conf` (TLS w kontenerze), `http.conf` (za własnym proxy). |
@@ -23,8 +23,9 @@ Ten dokument trafia do paczki jako `INSTALL.md`, a docs/48 jako `RUNBOOK.md`.
 | `aftoryctl` | Narzędzie operatora (§4). |
 | `backup.sh`, `restore.sh` | Kopia i odtworzenie (docs/48 §3), wywoływane przez `aftoryctl`. |
 | `tls/` | Tu trafia certyfikat operatora. |
-| `sbom/` | SBOM CycloneDX zależności .NET i frontendu z bramki wydania. |
+| `sbom/` | SBOM CycloneDX: biblioteki .NET i frontendu z bramki oraz zawartość każdego obrazu (`image-*.cdx.json`). |
 | `INSTALL.md`, `RUNBOOK.md`, `LICENSE.md`, `NOTICE.md`, `VERSION` | Dokumentacja, licencja, wersja. |
+| `SECURITY.md`, `SECURITY_INFORMATION.md` | Jak zgłosić podatność; bezpieczne używanie, okres wsparcia, usunięcie danych ([docs/94](94_SECURITY_INFORMATION.md)). |
 | `SHA256SUMS` | Sumy wszystkich plików. `aftoryctl` sprawdza je przed załadowaniem obrazów. Obok archiwum leży `aftory-<wersja>.tar.gz.sha256`. |
 
 ## 2. Wymagania i przygotowanie
@@ -87,7 +88,7 @@ Role bazy (PSCP-059, docs/17 §2a): `POSTGRES_USER` jest właścicielem schematu
 
 **Ustawienia bazy.** `db` startuje z `postgres/aftory.conf` (pamięć, SSD, WAL, autovacuum, bez JIT, log wolnych zapytań; docs/48 §5a), dobranym do maszyny z §2. Inna ilość RAM: `shared_buffers` około ćwierć RAM, `effective_cache_size` około połowy, wpisane do `postgres/local.conf`, potem `docker compose restart db` w katalogu instalacji. Trwałość zapisów (`fsync`, `synchronous_commit`) zostaje domyślna i nie należy jej wyłączać.
 
-Zdrowie: `api` (gotowość bazy), `worker` (pętla główna dotknęła pliku w ostatnich 5 minutach, `Worker:AliveSeconds`), `web` (przez nginx do API), `db` (`pg_isready`). Docker restartuje usługę po awarii (`restart: unless-stopped`). Kontenery aplikacji mają system plików tylko do odczytu, bez uprawnień (`cap_drop: ALL`, `no-new-privileges`), port bazy nie jest publikowany.
+Zdrowie: `api` (gotowość bazy), `worker` (pętla główna dotknęła pliku w ostatnich 5 minutach, `Worker:AliveSeconds`), `web` (przez nginx do API), `db` (`pg_isready`). Docker restartuje usługę po awarii (`restart: unless-stopped`). Wszystkie kontenery, także baza, mają system plików tylko do odczytu, pracują bez roota i bez uprawnień (`cap_drop: ALL`, `no-new-privileges`). Port bazy nie jest publikowany.
 
 ## 6. Aktualizacja i cofnięcie
 
@@ -104,7 +105,7 @@ Gdy cokolwiek po kopii się nie uda, `aftoryctl` cofa sam: zatrzymuje nową wers
 
 - **Wersja z paczki.** `scripts/release.sh <wersja>` buduje obrazy z tą wersją i commitem (`AFTORY_VERSION`, `AFTORY_REVISION` w `infra/docker/dotnet.Dockerfile`). Tę wersję podaje `/api/v1/system/info` i ekran „Wersja i zmiany”. Kompilacja deweloperska pokazuje wersję z `Directory.Build.props`. Aftory nie sprawdza w internecie, czy jest nowsza wersja.
 - **Historia aktualizacji.** Pierwsze `migrate` danej wersji zapisuje ją w `instance_versions` (wersja, commit, czas). Tabela jest tylko do dopisywania; `aftoryctl rollback` odtwarza bazę sprzed aktualizacji, więc nowsza wersja znika z historii razem z danymi.
-- **Notatki.** `CHANGELOG.md` w repozytorium: sekcja `## <wersja> (<RRRR-MM-DD>)` albo `## Unreleased`, w niej `### en` i `### pl` z punktami `- `. Plik jest wkompilowany w API (notatki zawsze pasują do działającej kompilacji) i dołączony do paczki. Format sprawdza test jednostkowy; `release.sh` odmawia zbudowania paczki bez datowanej sekcji tej wersji (paczki testowe T-HOST-01: `AFTORY_RELEASE_NOTES_OPTIONAL=1`). Tekst jest pokazywany jako tekst, nigdy jako HTML.
+- **Notatki.** `CHANGELOG.md` w repozytorium: sekcja `## <wersja> (<RRRR-MM-DD>)` albo `## Unreleased`, w niej `### en` i `### pl` z punktami `- `. Plik jest wkompilowany w API (notatki zawsze pasują do działającej kompilacji) i dołączony do paczki. Format sprawdza test jednostkowy; `release.sh` odmawia zbudowania paczki bez datowanej sekcji tej wersji (paczki testowe T-HOST-01: `AFTORY_TEST_BUNDLE=1`). Tekst jest pokazywany jako tekst, nigdy jako HTML.
 - **W aplikacji.** Każdy zalogowany widzi „Wersja i zmiany” (`GET /api/v1/system/release-notes`). Po aktualizacji (więcej niż jedna wersja w historii, najnowsza to działająca) administrator dowolnej organizacji widzi nad stroną komunikat z wersją i datą, dopóki go nie zamknie (`POST /api/v1/system/release-notes/seen`, zapamiętane per użytkownik do następnej wersji). Pierwsza instalacja nie pokazuje komunikatu. `aftoryctl upgrade` na końcu wskazuje `CHANGELOG.md`.
 
 ## 7. Wydanie (opiekun projektu)
@@ -116,13 +117,17 @@ scripts/release.sh 0.1.0            # dist/aftory-0.1.0/ i dist/aftory-0.1.0.tar
 scripts/host-test.sh                # T-HOST-01 na dwóch paczkach z bieżącego drzewa (§8)
 ```
 
+**Skan obrazów.** `release.sh` za każdym razem pobiera świeże obrazy bazowe, dokłada poprawki pakietów i uruchamia `scripts/image-scan.sh` (Syft i Grype w kontenerach przypiętych sumą SHA-256). Podatność High lub Critical, dla której jest poprawka, zatrzymuje wydanie. Podatności bez poprawki są w `artifacts/image-scan/*.vulnerabilities.json`; trzeba je przeczytać przed publikacją. Pierwszy skan pobiera bazę około 4 GB.
+
+**Czego skrypt pilnuje w wersji końcowej** (bez dopisku `-rc.1` i podobnych): okres wsparcia, adres i strona producenta w [docs/94](94_SECURITY_INFORMATION.md), wspierane wersje w [SECURITY.md](../SECURITY.md) i klucz publiczny właściciela w `LicenseTrust.ThisBuild` ([docs/91](91_LICENSE_KEY.md) §6). Bez nich odmawia. Dla wersji próbnej tylko wypisuje braki. Pozostałe kroki właściciela: [docs/93](93_REPORTING_PROCEDURE.md) §6.
+
 Obrazy mają etykiety OCI z wersją i commitem. Za proxy z inspekcją TLS: `AFTORY_BUILD_CA_FILE=<CA w PEM>`; certyfikat jest używany tylko przy pobieraniu pakietów i nie trafia do obrazów. **Publikacja nie jest automatyczna** (ADR-013, AGENTS.md): dołączenie paczki do GitHub Releases albo wypchnięcie obrazów do rejestru to osobny ręczny krok opiekuna, po zgodzie właściciela. Obraz `aftory/*` z rejestru wymaga tylko zmiany `AFTORY_IMAGE_PREFIX`.
 
 ## 8. T-HOST-01: przebieg 2026-12-10 (PSCP-059, PSCP-052)
 
 `scripts/host-test.sh` buduje dwie paczki z bieżącego drzewa (`0.0.1-hosttest.1` i `.2`) i trzecią, której migracja kończy się błędem, usuwa obrazy z Dockera, żeby pochodziły z paczek, i przechodzi przez instalację jak operator, w osobnym projekcie Compose na portach 127.0.0.1:18080/18443. Wynik: `artifacts/host-test/results.md`.
 
-Maszyna: 4 rdzenie, 16 GB, Ubuntu 24.04, Docker 29.9, Compose 5.7. Paczka 241 MB. Cały przebieg 441 s (bez budowania, równolegle z bramką `check.sh`; 2026-12-09 przed PSCP-059: 366 s). Wynik: **22/22 PASS**. Ponownie z PSCP-052 (commit 37b56c9, dwa nowe kroki: smoke test i usunięcie organizacji): **24/24 PASS**. Z PSCP-082 (dwa nowe kroki: ustawienia `postgres/aftory.conf` w użyciu i drugi worker z `AFTORY_WORKERS=2`): **26/26 PASS**, 547 s.
+Maszyna: 4 rdzenie, 16 GB, Ubuntu 24.04, Docker 29.9, Compose 5.7. Paczka 241 MB. Cały przebieg 441 s (bez budowania, równolegle z bramką `check.sh`; 2026-12-09 przed PSCP-059: 366 s). Wynik: **22/22 PASS**. Ponownie z PSCP-052 (commit 37b56c9, dwa nowe kroki: smoke test i usunięcie organizacji): **24/24 PASS**. Z PSCP-082 (dwa nowe kroki: ustawienia `postgres/aftory.conf` w użyciu i drugi worker z `AFTORY_WORKERS=2`): **26/26 PASS**, 547 s. Z PSCP-104 (2026-12-24, obraz `aftory/db` bez roota na systemie plików tylko do odczytu, nginx 1.30; jeden nowy krok): **27/27 PASS**.
 
 | Krok | Oczekiwane | Wynik |
 |---|---|---|
@@ -134,6 +139,7 @@ Maszyna: 4 rdzenie, 16 GB, Ubuntu 24.04, Docker 29.9, Compose 5.7. Paczka 241 MB
 | `/health/operations` z zewnątrz | 404 | PASS |
 | Port bazy | nieopublikowany | PASS |
 | Tryb | `Production`, `/api/v1/me` bez sesji 401 | PASS |
+| Kontener bazy (PSCP-104) | użytkownik `postgres`, system plików tylko do odczytu, bez `gosu` | PASS |
 | Role bazy (PSCP-059) | API połączone jako `aftory_api`, worker jako `aftory_worker`, właściciel nie trzyma połączeń | PASS |
 | RLS (PSCP-059) | polityka na każdej tabeli z `tenant_id` | PASS, 53 polityki, 0 tabel bez |
 | Klucze data protection (PSCP-059) | w bazie tylko zaszyfrowane | PASS, 2 klucze, 0 jawnych |
@@ -157,4 +163,4 @@ Poza testem: logowanie przez prawdziwego dostawcę OIDC (sprawdzone w PSCP-005 n
 - Jeden serwer. Wysoka dostępność, replikacja bazy i drugi worker (docs/48 §5) nie są częścią dystrybucji.
 - Certyfikat dostarcza operator; Aftory nie odnawia go sam (ACME wymagałoby usługi zewnętrznej i ruchu przychodzącego z internetu).
 - Paczka nie jest podpisana kryptograficznie; integralność opiera się na sumach SHA-256 z miejsca pobrania. Podpis wydań to decyzja razem z publikacją (§7).
-- Paczka ma około 240 MB, bo zawiera obrazy na instalację offline.
+- Paczka ma około 270 MB, bo zawiera obrazy na instalację offline.

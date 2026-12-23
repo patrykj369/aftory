@@ -31,8 +31,9 @@ echo "==> database dump"
 "${compose[@]}" exec -T db pg_dump -U "$db_user" -d "$db_name" -Fc --no-owner > "$dir/db.dump"
 
 echo "==> raw documents"
-# The postgres image already on the machine has tar; no other image is pulled.
-docker run --rm --volumes-from "$api" -v "$dir:/backup" postgres:17-alpine tar -C /data -cf /backup/raw-data.tar .
+# The image of the db service has tar and is already on the machine; no other image is pulled.
+db_image="$(docker inspect -f '{{.Config.Image}}' "$("${compose[@]}" ps -q db)")"
+docker run --rm --user 0 --entrypoint tar --volumes-from "$api" -v "$dir:/backup" "$db_image" -C /data -cf /backup/raw-data.tar .
 
 if [ -n "${AFTORY_BACKUP_GPG_RECIPIENT:-}" ]; then
   for f in db.dump raw-data.tar; do

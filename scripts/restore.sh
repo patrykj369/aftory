@@ -43,8 +43,9 @@ echo "==> database"
 
 echo "==> raw documents"
 api="$("${compose[@]}" ps -aq api)"
-docker run --rm --volumes-from "$api" -v "$dir:/backup:ro" postgres:17-alpine \
-  sh -c 'find /data -mindepth 1 -delete && tar -C /data -xpf /backup/raw-data.tar'
+db_image="$(docker inspect -f '{{.Config.Image}}' "$("${compose[@]}" ps -q db)")"
+docker run --rm --user 0 --entrypoint sh --volumes-from "$api" -v "$dir:/backup:ro" "$db_image" \
+  -c 'find /data -mindepth 1 -delete && tar -C /data -xpf /backup/raw-data.tar'
 
 if [ "$start" = 0 ]; then
   echo "Data restored from $dir in $(( $(date +%s) - started )) s; services left stopped."

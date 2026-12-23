@@ -25,6 +25,8 @@ RUN --mount=type=secret,id=build_ca,required=false \
     ${AFTORY_VERSION:+/p:Version=$AFTORY_VERSION} ${AFTORY_REVISION:+/p:SourceRevisionId=$AFTORY_REVISION}
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
+# Package fixes newer than the base image (PSCP-104, docs/92 §5); scripts/image-scan.sh checks the result.
+RUN apt-get update -qq && apt-get upgrade -y -qq --no-install-recommends >/dev/null && rm -rf /var/lib/apt/lists/*
 ENV DOTNET_CLI_TELEMETRY_OPTOUT=1 \
     ASPNETCORE_HTTP_PORTS=8080
 WORKDIR /app

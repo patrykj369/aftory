@@ -88,7 +88,8 @@ Alarmy, progi, retencja i wyniki pomiarów: [docs/48](docs/48_OPERATIONS_RUNBOOK
 `infra/compose` to stos deweloperski (budowanie ze źródeł, Keycloak, port bazy na 127.0.0.1). Dystrybucja dla klientów to `deploy/` (obrazy z paczki, TLS, tryb Production, `aftoryctl`), opisana w [docs/49](docs/49_SELF_HOSTED.md).
 
 ```bash
-scripts/release.sh 0.1.0     # dist/aftory-0.1.0.tar.gz: obrazy, compose, aftoryctl, dokumentacja, SBOM, sumy; nic nie publikuje
+scripts/release.sh 0.1.0     # dist/aftory-0.1.0.tar.gz: obrazy, compose, aftoryctl, dokumentacja, SBOM, sumy; skanuje obrazy, nic nie publikuje
+scripts/image-scan.sh <katalog> aftory/api:0.1.0   # sam skan i SBOM wskazanych obrazów
 scripts/host-test.sh         # T-HOST-01: instalacja, kopia/odtworzenie, aktualizacja z cofnięciem, awarie (około 10 min)
 ```
 
