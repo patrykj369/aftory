@@ -4,7 +4,7 @@ Status: kierunek uzgodniony z właścicielem 2026-12-01, szczegóły implementac
 
 ## 1. Produkt
 
-Cztery perspektywy wspólnego modelu: Fleet (co działa i gdzie), Release (adopcja, wsparcie/EOL, zaległe aktualizacje, drift), Security (CVE, zasięg, kampanie), Evidence (źródła, świeżość, konflikty, planer). Produkt nie zastępuje SCA, CI/CD, dystrybucji, CRM lub ITSM. Nie redukować wcześniejszego MVP: jego zakres ma też wartość edukacyjną DevOps dla właściciela. Zachować bramki G1–G5, rygor dowodowy, wszystkie istniejące P0 oraz kontrolę kosztów. Role są funkcjonalne i mogą być łączone w małych zespołach.
+Cztery perspektywy wspólnego modelu: Fleet (co działa i gdzie), Release (adopcja, wsparcie/EOL, zaległe aktualizacje, drift), Security (CVE, zasięg, kampanie), Evidence (źródła, świeżość, konflikty, planer). Produkt nie zastępuje SCA, CI/CD, dystrybucji, CRM lub ITSM. Nie redukować wcześniejszego MVP: jego zakres ma też wartość edukacyjną DevOps dla właściciela. Zachować bramkę G3, rygor dowodowy, wszystkie istniejące P0 oraz kontrolę kosztów. Role są funkcjonalne i mogą być łączone w małych zespołach.
 
 ## 2. Collector SDK
 
@@ -22,7 +22,7 @@ Stan na main `258c56c`, przed tą rewizją dokumentacji. Podstawa: DONE_TASKS (P
 
 | Obszar | Stan obecny | Ograniczenie |
 |---|---|---|
-| Product/Release Registry, Installed Base, Evidence, Exposure, Planner, kampanie | Zaimplementowane, model wspólny dla różnych technologii | Wiarygodność wyniku zależy od danych i dowodów; pełny pilot jeszcze nieukończony |
+| Product/Release Registry, Installed Base, Evidence, Exposure, Planner, kampanie | Zaimplementowane, model wspólny dla różnych technologii | Wiarygodność wyniku zależy od danych i dowodów; niesprawdzone jeszcze u prawdziwego klienta |
 | Import SBOM | CycloneDX JSON 1.6/1.7; integracja Dependency-Track | Nie wymaga .NET w produkcie; nie oznacza obsługi wszystkich formatów |
 | API/CSV i manifesty | Kontrakty niezależne od języka; artefakty z SHA-256, opcjonalnym MVID | Integracja własna innego runtime wymaga generatora i wiarygodnego pomiaru |
 | Release recognition | MVID dla zestawów .NET; SHA-256 dla artefaktów bez MVID | Nie wystarcza sam hash pliku na dysku ani deklaracja wersji; brak potwierdzonego E2E dla innych runtime |
@@ -92,7 +92,7 @@ Aktualny zakres, mapa luk i plan: [docs/77](77_CRA_SCOPE.md) (PSCP-057, 2026-12-
 Źródło: [rozporządzenie (UE) 2024/2847](https://eur-lex.europa.eu/eli/reg/2024/2847/oj). Obowiązki raportowania z art. 14 stosuje się od 11.09.2026; zasadnicze wymagania od 11.12.2027. Ocenić zakres zastosowania do klientów i do samego Aftory. 
 - Q1 2027: mapa obowiązków i luk, lab oraz kontrakty, kontakt z potencjalnymi klientami.
 - Q2 2027: działający pionowy przepływ z SDK i Fleet Intelligence, benchmark oraz prototyp raportów.
-- Q3 2027: self-hosted, kontrolowane pilotaże, testy bezpieczeństwa i ciągłości.
+- Q3 2027: self-hosted, publiczne wydanie, testy bezpieczeństwa i ciągłości.
 - Q4 2027: zamknięcie zweryfikowanych luk priorytetowych przed 11.12.2027, przegląd prawny i komunikacja bez obietnic certyfikacji.
 
 To orientacyjne cele, nie terminy gwarantowane ani nowe zobowiązania prawne. Funkcje wspierają identyfikację ekspozycji, obsługę podatności i ślad dowodowy; CRA nie wymaga zakupu Aftory ani konkretnej telemetrii. Pełne raportowanie organom wymaga osobnej specyfikacji.
@@ -101,12 +101,12 @@ To orientacyjne cele, nie terminy gwarantowane ani nowe zobowiązania prawne. Fu
 
 Cel: dostępna cenowo alternatywa dla niezależnych producentów .NET/Windows/on-prem i hybrydowych, z prostą instalacją i niezależnością od dystrybucji. Weryfikować przewagę kosztową na porównywalnych planach i TCO. Własny marketing inspirowany strategią komunikacji OpenBot: Afi, wyrazista marka, realne demo, publiczna dokumentacja, transparentny changelog, materiały edukacyjne i community. Nie kopiować designu, kodu, copy ani assetów. Strona PR #3 pozostaje odrębnym strumieniem. Nie zakładać płatnych kampanii lub automatycznej publikacji bez decyzji. Mierzyć ruch, zainteresowanie demo, instalacje Community, czas onboardingu, retencję i konwersję na płatny plan, bez nieuzgodnionego trackingu.
 
-PolyForm Noncommercial pozostaje bez zmian. Planowana dodatkowa bezpłatna licencja komercyjna Community na 10 aktywnych instalacji jednej organizacji, docelowo bez limitu czasu; warunki do zatwierdzenia prawnego. Powyżej limitu licencja płatna. W pilotażu manualne udzielenie uprawnienia, bez paywalla. Szczegóły docs/14. Ceny hipotetyczne, nie publikować bez akceptacji.
+PolyForm Noncommercial pozostaje bez zmian. Planowana dodatkowa bezpłatna licencja komercyjna Community na 10 aktywnych instalacji jednej organizacji, docelowo bez limitu czasu; warunki do zatwierdzenia prawnego. Powyżej limitu licencja płatna. Uprawnienie udzielane ręcznie, bez paywalla. Szczegóły docs/14. Ceny hipotetyczne, nie publikować bez akceptacji.
 
 ## 7. Realizacja i bramki
 
-PSCP-045–049: SDK i Fleet Intelligence. PSCP-056–058: dystrybucja self-hosted, CRA, uprawnienia. PSCP-076–078: marketing, benchmark, roadmapa. PSCP-079: rewizja dokumentacji. Zachować G1–G5, zerową tolerancję fałszywego verified closure w uzgodnionych testach, testy T-SDK/T-FLEET/T-HOST i kontrolę kosztu integracji. Nie interpretować tych zadań jako wykonanych.
+PSCP-045–049: SDK i Fleet Intelligence. PSCP-056–058: dystrybucja self-hosted, CRA, uprawnienia. PSCP-076–078: marketing, benchmark, roadmapa. PSCP-079: rewizja dokumentacji. Zachować bramkę G3, zerową tolerancję fałszywego verified closure w uzgodnionych testach, testy T-SDK/T-FLEET/T-HOST i kontrolę kosztu integracji. Nie interpretować tych zadań jako wykonanych.
 
 ## Rozszerzenie P0 / NEXT 2026-12-18 — Continuous Vulnerability Intelligence & Customer Response
 
-[docs/64](64_CONTINUOUS_VULNERABILITY_RESPONSE.md) / ADR-027 / PSCP-090–092 (FR-080–087, P0/MUST, decyzja właściciela: rozpocząć teraz 090 → 091 → 092, bez czekania na pilot lub homelab). Cel: użyć aktualnych i historycznych SBOM oraz zarejestrowanej bazy instalacji również wtedy, gdy nie ma kolejnego builda/skanu. Monitorować nowe i zmienione advisory, generować wewnętrzne alerty 24/7 i automatycznie proponować komunikację do właściwych klientów. Zatwierdzenie treści, odbiorców i jawne zlecenie wysyłki przez człowieka to obowiązkowe bramki. Ustalenie nie jest dowodem runtime, a komunikacja nie jest potwierdzeniem poprawki. Nie wprowadzać do deklarowanego wsparcia/marketingu przed implementacją i weryfikacją.
+[docs/64](64_CONTINUOUS_VULNERABILITY_RESPONSE.md) / ADR-027 / PSCP-090–092 (FR-080–087, P0/MUST, decyzja właściciela: rozpocząć teraz 090 → 091 → 092, bez czekania na homelab). Cel: użyć aktualnych i historycznych SBOM oraz zarejestrowanej bazy instalacji również wtedy, gdy nie ma kolejnego builda/skanu. Monitorować nowe i zmienione advisory, generować wewnętrzne alerty 24/7 i automatycznie proponować komunikację do właściwych klientów. Zatwierdzenie treści, odbiorców i jawne zlecenie wysyłki przez człowieka to obowiązkowe bramki. Ustalenie nie jest dowodem runtime, a komunikacja nie jest potwierdzeniem poprawki. Nie wprowadzać do deklarowanego wsparcia/marketingu przed implementacją i weryfikacją.

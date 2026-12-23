@@ -4,7 +4,7 @@ Status: proponowany backlog v0.7. Zadania niżej są otwarte; ukończone przenie
 
 ## NEXT — najwyższy priorytet implementacyjny (decyzja właściciela 2026-12-18)
 
-**Stan 2026-12-23: PSCP-090–098 ukończone, wiersze w DONE_TASKS.md.** Poniższe zasady zostają jako zapis decyzji. **Rozpocząć teraz od PSCP-090, następnie PSCP-091 i PSCP-092; bezpośrednio po nich PSCP-093–098 (AI & LLM Integration).** P0/MUST dla bieżącego rozszerzenia produktu — najwyższa kolejność prac programistycznych, przed pozostałymi zadaniami rozwojowymi (w tym M6, design/marketing i P1). Nie czekać na homelab, pilot ani zakończenie równoległych prac nietechnicznych; testy lokalne i osobny PR dla każdego zadania. Nie uchylać dotychczasowych warunków bezpieczeństwa, licencji, formalnych bramek pilota ani istniejących P0. Jeżeli istnieje rzeczywista zależność blokująca, udokumentować ją i rozwiązać, nie omijać kontroli. ADR-027 i ADR-028 zatwierdzone co do kierunku i priorytetu; szczegóły w specyfikacjach i implementacyjnych PR. AI jest opcjonalnym wsparciem, z preferencją lokalnych LLM-ów, nigdy wymaganym silnikiem bezpieczeństwa. P0 oznacza dostarczenie opcjonalnych funkcji, nie obowiązek włączenia AI w pilocie.
+**Stan 2026-12-23: PSCP-090–098 ukończone, wiersze w DONE_TASKS.md.** Poniższe zasady zostają jako zapis decyzji. **Rozpocząć teraz od PSCP-090, następnie PSCP-091 i PSCP-092; bezpośrednio po nich PSCP-093–098 (AI & LLM Integration).** P0/MUST dla bieżącego rozszerzenia produktu — najwyższa kolejność prac programistycznych, przed pozostałymi zadaniami rozwojowymi (w tym M6, design/marketing i P1). Nie czekać na homelab ani zakończenie równoległych prac nietechnicznych; testy lokalne i osobny PR dla każdego zadania. Nie uchylać dotychczasowych warunków bezpieczeństwa, licencji, bramki wydania G3 ani istniejących P0. Jeżeli istnieje rzeczywista zależność blokująca, udokumentować ją i rozwiązać, nie omijać kontroli. ADR-027 i ADR-028 zatwierdzone co do kierunku i priorytetu; szczegóły w specyfikacjach i implementacyjnych PR. AI jest opcjonalnym wsparciem, z preferencją lokalnych LLM-ów, nigdy wymaganym silnikiem bezpieczeństwa. P0 oznacza dostarczenie opcjonalnych funkcji, nie obowiązek włączenia AI w pilocie.
 
 | ID | P | Zadanie | Zależności | AC / wymagania |
 |---|---|---|---|---|
@@ -41,18 +41,19 @@ Status: proponowany backlog v0.7. Zadania niżej są otwarte; ukończone przenie
 | ID | P | Zadanie | Zależności | AC / wymagania |
 |---|---|---|---|---|
 
-## M5 — wydanie pilotażowe i walidacja
+## M5 — pierwsze wydanie i wejście na rynek
 
 | ID | P | Zadanie | Zależności | AC / wymagania |
 |---|---|---|---|---|
-| PSCP-054 | P0 | Porównanie konkurencji i benchmark na tym samym scenariuszu | 002; 044 dla PSCP | Wyniki G4, dowody wersji konkurenta i czas/rygor pomiaru. Stan 2026-12-23: porównanie z publicznych źródeł i lista rzeczy do dodania w docs/78 (PR #82); zostaje benchmark na uruchomionych produktach (Distr i Dependency-Track lokalnie, ArtefactFlow wymaga konta i zgody właściciela) |
-| PSCP-055 | P0 | Pilotaże i decyzja o komercjalizacji | 052, 054 | G5, pomiar wartości, feedback, decyzja o dalszej inwestycji; nie oznaczać GO przy braku danych |
+| PSCP-054 | P0 | Porównanie konkurencji i benchmark na tym samym scenariuszu | 002; 044 dla PSCP | Wynik porównania (G4), dowody wersji konkurenta i czas/rygor pomiaru. Stan 2026-12-23: porównanie z publicznych źródeł i lista rzeczy do dodania w docs/78 (PR #82); zostaje benchmark na uruchomionych produktach Distr i Dependency-Track lokalnie. ArtefactFlow tylko z publicznych opisów, bo próba wymaga konta i karty |
+| PSCP-112 | P0 | Pierwsze publiczne wydanie i odzew rynku | 104, 058, 113, 072, 073 | Decyzja właściciela 2026-12-23 (docs/16 §6d), zastępuje pilotaże (PSCP-055, usunięte): paczka po bramce G3 (docs/50 §1) na GitHub Releases, strona i marketing (PSCP-076), potem obserwacja odzewu firm: zgłoszenia, pytania, prośby o licencję, bez śledzenia użytkowników. Wydanie i publikacja tylko po zgodzie właściciela |
+| PSCP-113 | P0 | Plik licencji i łagodna blokada | 058 | ADR-034, decyzja właściciela 2026-12-23. Narzędzie właściciela do wydawania podpisanych plików (klucz prywatny poza repozytorium), wczytanie i podgląd w ustawieniach instancji, sprawdzenie podpisu bez internetu, limit Community bez pliku, oświadczenie o użyciu niekomercyjnym, 90 dni ostrzeżeń, potem blokada tylko dodawania instalacji (także importem i integracją). Testy: podrobiony, zmieniony, przeterminowany i cudzy plik; odczyt, dowody, alarmy, eksport i kopie działają zawsze. PL i EN. Przed pierwszym wydaniem |
 
 | PSCP-058 | P0 | Model Community i umowy komercyjne, prawa SDK, warunki dystrybucji | — | docs/14, ADR-024; oddzielna licencja/zgoda, limit i definicje, bez modyfikacji PolyForm i bez billing. Stan 2026-12-23: analiza przepisów i projekty Community, umowy i warunków wkładów w docs/79 (PR #82), bez przeglądu prawnika (docs/16 §6d); zostaje akceptacja treści przez właściciela, PSCP-104 i publikacja wersji 1.0 |
 
 ## M6 — rozwój po MVP (decyzje właściciela 2026-12-10, docs/16 §6a)
 
-Bez stałych cykli wydań: funkcje powstają po kolei, każda jako osobne zadanie z PR, dopóki właściciel nie ma własnego środowiska (homelab) do pilota. Kolejność poniżej jest priorytetem dla M6, po bieżącej sekcji NEXT; uwagi z pilota (PSCP-055) są rozpatrywane bez uchylania bramek bezpieczeństwa. Na pozycji VEX (po PSCP-083) wchodzi PSCP-061 (niżej w P1, eksport tylko zatwierdzonych ocen).
+Bez stałych cykli wydań: funkcje powstają po kolei, każda jako osobne zadanie z PR, dopóki właściciel nie ma własnego środowiska (homelab). Kolejność poniżej jest priorytetem dla M6, po bieżącej sekcji NEXT; uwagi z rynku (PSCP-112) są rozpatrywane bez uchylania bramek bezpieczeństwa. Na pozycji VEX (po PSCP-083) wchodzi PSCP-061 (niżej w P1, eksport tylko zatwierdzonych ocen).
 
 | ID | P | Zadanie | Zależności | AC / wymagania |
 |---|---|---|---|---|
@@ -76,7 +77,6 @@ Wspólne AC (ADR-026), dla każdego zadania 106–110: najpierw spike w labie, c
 
 | ID | P | Zadanie | Zależności | AC / wymagania |
 |---|---|---|---|---|
-| PSCP-110 | P2 | Collector SDK dla Go i Rust | 105, 108 | Jeden statyczny plik wykonywalny: metoda z PSCP-108 z cienkimi pakietami dla obu języków; skrót uruchomionego pliku, a nie tego, który leży teraz pod ścieżką. **Gotowe w PR** ([docs/90](docs/90_COLLECTOR_SDK_GO_RUST.md)); do DONE po scaleniu |
 | PSCP-111 | P2 | Collector SDK dla C i C++ na Windows | 108 | Próba na prawdziwym Windows Server sprawdza projekt z docs/88 §8: lista modułów, tożsamość pliku po zmianie nazwy, WinHTTP; usługa Windows; ten sam interfejs C, zestaw zgodności i lab. Potrzebna maszyna z Windows |
 
 ## P1 — po pełnym pionowym przepływie i decyzji

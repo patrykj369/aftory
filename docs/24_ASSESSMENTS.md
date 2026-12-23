@@ -1,6 +1,6 @@
 # 24. Oceny wydań, akceptacja i rewizje (PSCP-015)
 
-[← Ustalenia SCA](23_FINDINGS.md) · [Model stanów](05_SECURITY_STATE_MODEL.md) · [Kontrakty](../contracts/README.md)
+[← Ustalenia SCA](23_FINDINGS.md) · [Model stanów](05_DOMAIN_MODEL.md) · [Kontrakty](../contracts/README.md)
 
 Status: zaimplementowane w PSCP-015, do akceptacji w PR. Spełnia FR-031/032, T-SCA-01 (szkic „not affected” nie zmienia wyniku) i T-SCA-02 (zmiana SBOM lub zniknięcie ustalenia wymaga przeglądu, nigdy nie daje „fixed”).
 

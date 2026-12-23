@@ -14,7 +14,7 @@ Wersja: 0.1. Uzasadnienie zapisów: [docs/79](../../docs/79_COMMERCIAL_TERMS.md)
 ## 2. Definicje
 
 1. **Aftory**: oprogramowanie z repozytorium Aftory w wersjach wydanych przez Licencjodawcę, z dokumentacją.
-2. **SDK**: biblioteki Aftory Collector dla .NET i JVM w postaci wydanej przez Licencjodawcę.
+2. **SDK**: biblioteki Aftory Collector w postaci wydanej przez Licencjodawcę, dla każdego języka programowania.
 3. **Produkt**: oprogramowanie Licencjobiorcy.
 4. **Klient**: podmiot, który używa Produktu na podstawie umowy z Licencjobiorcą lub jego dystrybutorem.
 5. **Instalacja**: odrębne środowisko, w którym działa Produkt. Kilka serwerów lub węzłów jednego środowiska to jedna Instalacja.
@@ -41,9 +41,9 @@ Wersja: 0.1. Uzasadnienie zapisów: [docs/79](../../docs/79_COMMERCIAL_TERMS.md)
 
 ## 5. Przekroczenie limitu
 
-1. Licencjobiorca sam liczy Aktywne Instalacje. Aftory nie wysyła Licencjodawcy danych i niczego nie blokuje.
+1. Licencjobiorca sam liczy Aktywne Instalacje. Aftory nie wysyła Licencjodawcy danych.
 2. Po przekroczeniu limitu Licencjobiorca w ciągu 30 dni informuje o tym Licencjodawcę. Ma **90 dni** od przekroczenia, żeby zawrzeć umowę komercyjną albo wrócić do limitu. W tym czasie licencja obejmuje wszystkie jego Instalacje.
-3. Przekroczenie limitu nie ogranicza dostępu do poprawek bezpieczeństwa, odczytu ani eksportu danych.
+3. Po upływie 90 dni Aftory może uniemożliwić rejestrowanie kolejnych Instalacji, dopóki Licencjobiorca nie wróci do limitu albo nie wczyta pliku licencji. Nie ogranicza to pracy z zarejestrowanymi Instalacjami, dostępu do poprawek bezpieczeństwa, odczytu ani eksportu danych.
 4. Na prośbę Licencjodawcy, najwyżej raz w roku, Licencjobiorca podaje liczbę Aktywnych Instalacji, bez nazw Klientów.
 
 ## 6. Poprawki i wsparcie

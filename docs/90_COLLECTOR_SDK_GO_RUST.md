@@ -3,7 +3,7 @@
 
 [← SDK dla PHP](89_COLLECTOR_SDK_PHP.md) · [Specyfikacja kolektora](85_COLLECTOR_SPEC.md) · [SDK dla C i C++](88_COLLECTOR_SDK_NATIVE.md) · [Rozpoznanie wydania](27_RELEASE_RECOGNITION.md) · [Zakres technologii](15_POST_RELEASE_INTELLIGENCE.md#21-zakres-wsparcia-technologicznego) · [Laboratorium](../lab/README.md)
 
-Status: PSCP-110, do akceptacji w PR. Według ADR-026 to **natywna implementacja sprawdzona w labie na Linuksie**, nie zwalidowane wsparcie konkretnych środowisk (§8).
+Status: PSCP-110, scalone 2026-12-23 (PR #94, merge 8f33d38), bramka 28/28. Według ADR-026 to **natywna implementacja sprawdzona w labie na Linuksie**, nie zwalidowane wsparcie konkretnych środowisk (§8).
 
 - **AC PSCP-110:** jeden statyczny plik wykonywalny (§2), metoda z PSCP-108 (§3), pakiety dla obu języków (§1), skrót uruchomionego pliku, a nie tego, który leży teraz pod ścieżką (§3).
 - **Bez zmian w regułach zaufania i kontrakcie.** Zwykłe artefakty z SHA-256, ta sama metoda dowodu co w C.

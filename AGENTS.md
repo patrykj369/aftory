@@ -22,7 +22,7 @@ Przeczytaj README, dokumenty `docs/02_MVP_SCOPE.md`, `03_FUNCTIONAL_REQUIREMENTS
 ## Licencjonowanie
 
 - Respektuj [LICENSE.md](LICENSE.md): oficjalny tekst PolyForm Noncommercial 1.0.0, bez modyfikacji. Nie zawężaj uprawnień do osobistego użytku ani nie pomijaj Noncommercial Organizations. Komercyjne użycie nieobjęte licencją wymaga odrębnego uprawnienia: odpłatnej umowy albo wyraźnie udzielonej bezpłatnej licencji Community/zgody. Projekt Community nie jest jeszcze obowiązującą licencją. Stosuj `SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0` dla własnego kodu objętego licencją, zachowuj notices oraz licencje komponentów zewnętrznych. Nie zmieniaj licencji bez decyzji właściciela. Zob. [zasady](docs/14_LICENSING.md).
-- Nie przedstawiaj produktu jako open source. Sprawdzaj zgodność licencji zależności i zachowuj wymagane informacje o prawach osób trzecich. Nie dodawaj billing, paywalla, serwera licencji ani mechanizmu blokowania funkcji w MVP; onboarding i uprawnienie do użycia komercyjnego są obsługiwane ręcznie.
+- Nie przedstawiaj produktu jako open source. Sprawdzaj zgodność licencji zależności i zachowuj wymagane informacje o prawach osób trzecich. Nie dodawaj billing, paywalla ani serwera licencji. Jedyny dozwolony mechanizm blokowania to podpisany plik licencji według ADR-034 (PSCP-113): sprawdzany lokalnie, blokuje tylko dodawanie kolejnych instalacji ponad limit, nigdy odczytu, oceny bezpieczeństwa, eksportu ani poprawek. Uprawnienie do użycia komercyjnego jest udzielane ręcznie.
 
 ## Zasady implementacji
 
@@ -41,7 +41,7 @@ Przeczytaj README, dokumenty `docs/02_MVP_SCOPE.md`, `03_FUNCTIONAL_REQUIREMENTS
 - Po PSCP-090–092 realizuj PSCP-093–098 zgodnie z docs/67 i FR-088–100. Każde zadanie ma własny branch i PR; przed funkcjami AI na danych organizacji zakończ i uzyskaj akceptację PSCP-095.
 - AI opcjonalne, Disabled domyślnie, Local only preferowany, zewnętrzne BYOK wyłącznie po jawnym opt-in dla tenanta i funkcji; zakaz niejawnego cloud fallbacku, kupowania usług/nowych kont, wymuszania nowego sprzętu. Oddzielaj implementację adaptera od zwalidowanego wsparcia; wyniki testów na atrapach nie dowodzą live integracji.
 - LLM nie jest źródłem stanu bezpieczeństwa ani dowodu, nie dopasowuje podatności zamiast silnika, nie wybiera odbiorców, nie wykonuje narzędzi, nie akceptuje ocen, nie wysyła ani nie naprawia. Kontekst i uprawnienia z Aftory, nie z modelu; dane i output niezaufane. Brak AI nie wpływa na monitoring, dowody, planner, alerty, raporty podstawowe i autoryzowaną wysyłkę. Nie omijaj FR-086–087.
-- Izolacja tenantów i ponowna autoryzacja jobów/odczytu, allowlist egress, minimalizacja i redakcja, brak surowych promptów i odpowiedzi w logach, brak sekretów w modelu. Testy negatywne T-AI-01–10, fake provider i rzeczywisty test local CPU; dokumentuj ograniczenia, dane testowe syntetyczne. Bez zmian CI/CD i formalnych warunków pilota.
+- Izolacja tenantów i ponowna autoryzacja jobów/odczytu, allowlist egress, minimalizacja i redakcja, brak surowych promptów i odpowiedzi w logach, brak sekretów w modelu. Testy negatywne T-AI-01–10, fake provider i rzeczywisty test local CPU; dokumentuj ograniczenia, dane testowe syntetyczne. Bez zmian CI/CD i bramki wydania G3 (docs/50).
 
 ## Marka i UX Aftory (obowiązkowe przy zmianach UI)
 

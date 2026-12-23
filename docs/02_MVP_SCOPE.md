@@ -4,9 +4,9 @@
 
 ## 1. Cel wydania
 
-Pierwszy produkt pilotażowy ma umożliwić producentowi przeprowadzenie jednej rzeczywistej kampanii bezpieczeństwa od importu ustalenia SCA do udokumentowanej oceny zasięgu, planu weryfikacji i kontroli wdrożenia poprawki. Ma działać bez stałego agenta PSCP i bez przekazywania haseł do serwerów klientów.
+Pierwsza wersja produktu ma umożliwić producentowi przeprowadzenie jednej rzeczywistej kampanii bezpieczeństwa od importu ustalenia SCA do udokumentowanej oceny zasięgu, planu weryfikacji i kontroli wdrożenia poprawki. Ma działać bez stałego agenta PSCP i bez przekazywania haseł do serwerów klientów.
 
-MVP jest mniejszy niż docelową platformę Aftory. W pilotażu może obsługiwać kilka organizacji producentów, ale od pierwszej wersji wymaga izolacji danych. Nie jest otwartą usługą self-service dla dowolnego użytkownika Internetu.
+MVP jest mniejszy niż docelową platformę Aftory. Może obsługiwać kilka organizacji producentów, ale od pierwszej wersji wymaga izolacji danych. Nie jest otwartą usługą self-service dla dowolnego użytkownika Internetu.
 
 ### Granica technologiczna MVP
 
@@ -14,8 +14,8 @@ Rdzeń, rejestry, import CycloneDX JSON, API i reguły dowodowe nie wymagają .N
 
 ## 2. Priorytety
 
-- **MUST / P0:** warunek wydania pilotażowego; nie wolno usuwać krytycznych kontroli bezpieczeństwa dla przyspieszenia realizacji.
-- **SHOULD / P1:** funkcja zwiększająca wartość, do realizacji po działającym pionowym przepływie; nie blokuje pilota, o ile uzgodniono obejście.
+- **MUST / P0:** warunek pierwszego wydania; nie wolno usuwać krytycznych kontroli bezpieczeństwa dla przyspieszenia realizacji.
+- **SHOULD / P1:** funkcja zwiększająca wartość, do realizacji po działającym pionowym przepływie; nie blokuje wydania, o ile uzgodniono obejście.
 - **LATER / P2:** poza MVP, bez rozpoczęcia implementacji przed ponowną oceną.
 
 | Moduł | MUST | SHOULD / później |
@@ -28,7 +28,7 @@ Rdzeń, rejestry, import CycloneDX JSON, API i reguły dowodowe nie wymagają .N
 | Gap Planner | Katalog ręcznych i zbiorczych akcji, koszty, ograniczenia, plan, luki | Model prawdopodobieństwa sukcesu (P2) |
 | Kampania | Zadania, osoby, terminy, zapis komunikacji, raport, ponowne otwarcie; rozszerzenie P0 wg §7 (szkice i wysyłka tylko po zatwierdzeniu i jawnej akcji człowieka) | Jira sync (P1); automatyczna wysyłka bez jawnego zlecenia poza zakresem |
 | Integracje | Importy plikowe, API push, jeden adapter SCA (Dependency-Track), referencyjny kontrakt zdarzeń Azure DevOps testowany lokalnie | Dodatkowe integracje CI/CD klientów, pozostałe SCA, ITSM (P1); CI/CD projektu odroczone (P2/decyzja) |
-| Operacje | Dashboard, eksport, kopie, logi, monitorowanie, kontrolowany onboarding | Automatyczne rozliczanie abonamentów i egzekwowanie licencji w aplikacji (P2); uprawnienia do pilota weryfikowane ręcznie |
+| Operacje | Dashboard, eksport, kopie, logi, monitorowanie, kontrolowany onboarding | Automatyczne rozliczanie abonamentów i egzekwowanie licencji w aplikacji (P2); uprawnienia licencyjne weryfikowane ręcznie |
 
 ## 3. Minimalny scenariusz
 
@@ -47,15 +47,15 @@ Skanowanie infrastruktury klientów i własny silnik CVE/SCA/SAST/DAST; automaty
 
 **Wyłączenie kosztowe:** CI/CD własnego repozytorium (GitHub Actions, workflow, runnery, automatyczne release/deploy, wymagane status checks zależne od CI) nie należy do początkowego MVP. Build i wszystkie kontrole jakości uruchamiane lokalnie. Integracja z istniejącym CI/CD klientów pozostaje w zakresie, lecz nie wymaga uruchomienia płatnej infrastruktury CI/CD na potrzeby projektu.
 
-**Licencja:** PolyForm Noncommercial 1.0.0, odrębne uprawnienie komercyjne (Community lub płatne) dla użytku nieobjętego PolyForm. Bez automatycznego systemu licencji, billing i paywalla. Zob. [LICENSE.md](../LICENSE.md) i [zasady](14_LICENSING.md).
+**Licencja:** PolyForm Noncommercial 1.0.0, odrębne uprawnienie komercyjne (Community lub płatne) dla użytku nieobjętego PolyForm. Bez serwera licencji (plik licencji: ADR-034, PSCP-113), billing i paywalla. Zob. [LICENSE.md](../LICENSE.md) i [zasady](14_LICENSING.md).
 
 ## 5. Warunki ukończenia
 
 - Wszystkie wymagania MUST i scenariusze krytyczne zaliczone (lokalnie, bez obowiązkowego CI/CD), brak otwartych błędów blokujących lub krytycznych luk bezpieczeństwa.
 - Działający end-to-end na rzeczywistym SBOM i kontrolowanych instalacjach laboratoryjnych; dane demo odseparowane.
 - Udokumentowane ograniczenia każdego źródła oraz brak automatycznego zamknięcia na podstawie pobrania, samego deploymentu lub deklaracji.
-- Dostępna procedura konfiguracji, onboarding, odtworzenie kopii i usunięcie danych pilota.
-- Bramka pilota technicznego i komercyjnego zgodna z [planem walidacji](08_TEST_VALIDATION.md); płatność nie zastępuje bramki bezpieczeństwa.
+- Dostępna procedura konfiguracji, onboarding, odtworzenie kopii i usunięcie danych organizacji.
+- Bramka wydania G3 zgodna z [planem walidacji](08_TEST_VALIDATION.md); płatność nie zastępuje bramki bezpieczeństwa.
 
 ## 6. Rozszerzenie MUST (ADR-021–025)
 
@@ -63,8 +63,8 @@ Nie usuwamy ani nie degradujemy żadnego istniejącego P0, także Evidence Gap P
 
 ## 7. Najwyższy priorytet bieżącej implementacji — monitoring podatności i komunikacja (ADR-027)
 
-PSCP-090–092 to P0/MUST dla bieżącego rozszerzenia, decyzja właściciela 2026-12-18. Sekcja NEXT w backlogu wyznacza natychmiastową kolejność 090 → 091 → 092, bez czekania na homelab/pilot. Dotychczasowy zakres MUST i formalne warunki pilota pozostają nienaruszone. Natywne kontrolowane pobieranie advisory i lokalna korelacja z istniejącym SBOM, alerty 24/7, automatyczny szkic komunikatu i kontrolowana wysyłka wyłącznie po akceptacji treści i odbiorców oraz jawnej akcji człowieka. To nie własny skaner SCA/SAST/DAST, skan infrastruktury, zdalna naprawa ani gwarancja monitoringu online bez działających źródeł/workera. [docs/64](64_CONTINUOUS_VULNERABILITY_RESPONSE.md) — kierunek zatwierdzony, nie zaimplementowane.
+PSCP-090–092 to P0/MUST dla bieżącego rozszerzenia, decyzja właściciela 2026-12-18. Sekcja NEXT w backlogu wyznacza natychmiastową kolejność 090 → 091 → 092, bez czekania na homelab. Dotychczasowy zakres MUST i bramka wydania G3 pozostają nienaruszone. Natywne kontrolowane pobieranie advisory i lokalna korelacja z istniejącym SBOM, alerty 24/7, automatyczny szkic komunikatu i kontrolowana wysyłka wyłącznie po akceptacji treści i odbiorców oraz jawnej akcji człowieka. To nie własny skaner SCA/SAST/DAST, skan infrastruktury, zdalna naprawa ani gwarancja monitoringu online bez działających źródeł/workera. [docs/64](64_CONTINUOUS_VULNERABILITY_RESPONSE.md) — kierunek zatwierdzony, nie zaimplementowane.
 
 ## 8. AI & LLM Integration — P0 / NEXT po PSCP-090–092 (ADR-028)
 
-Decyzja właściciela 2026-12-18: po monitoringu podatności, alertach i kampaniach wykonać PSCP-093–098 jako kolejne P0/MUST bieżącego rozszerzenia, zgodnie z kolejnością w NEXT. P0 dotyczy dostarczenia opcjonalnych funkcji integracji, nie obowiązku podłączenia lub używania LLM przez organizację/pilota. Domyślnie AI Disabled, preferowane Local only, opcjonalne zewnętrzne BYOK wyłącznie po świadomym włączeniu i kontroli danych. Uniwersalny gateway, adaptery, polityki i audyt, wyjaśnianie wyników monitoringu, redakcja szkiców komunikatów, autoryzowany asystent odczytu i raporty/rekomendacje; [docs/67](67_AI_LLM_INTEGRATION.md), FR-088–100. Dotychczasowe MUST, reguły deterministyczne oraz formalne warunki pilota pozostają nienaruszone; autonomiczni agenci, zdalne wykonywanie poleceń, automatyczna akceptacja oceny i wysyłka bez jawnego zlecenia pozostają poza zakresem. AI nie staje się źródłem dowodów. Specyfikacja i backlog to plan, nie stan implementacji.
+Decyzja właściciela 2026-12-18: po monitoringu podatności, alertach i kampaniach wykonać PSCP-093–098 jako kolejne P0/MUST bieżącego rozszerzenia, zgodnie z kolejnością w NEXT. P0 dotyczy dostarczenia opcjonalnych funkcji integracji, nie obowiązku podłączenia lub używania LLM przez organizację. Domyślnie AI Disabled, preferowane Local only, opcjonalne zewnętrzne BYOK wyłącznie po świadomym włączeniu i kontroli danych. Uniwersalny gateway, adaptery, polityki i audyt, wyjaśnianie wyników monitoringu, redakcja szkiców komunikatów, autoryzowany asystent odczytu i raporty/rekomendacje; [docs/67](67_AI_LLM_INTEGRATION.md), FR-088–100. Dotychczasowe MUST, reguły deterministyczne oraz bramka wydania G3 pozostają nienaruszone; autonomiczni agenci, zdalne wykonywanie poleceń, automatyczna akceptacja oceny i wysyłka bez jawnego zlecenia pozostają poza zakresem. AI nie staje się źródłem dowodów. Specyfikacja i backlog to plan, nie stan implementacji.

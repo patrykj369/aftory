@@ -6,7 +6,7 @@
 
 Aftory jest platformą niezależną technologicznie, przeznaczoną do zarządzania cyklem życia wydań, bezpieczeństwem oraz weryfikacją stanu oprogramowania wdrożonego w rozproszonych środowiskach klientów. Obsługa poszczególnych technologii realizowana jest poprzez rozszerzalny system kolektorów, SDK, adapterów i otwartych kontraktów integracyjnych.
 
-**Zakres wsparcia:** rdzeń i kontrakty są wielotechnologiczne; natywne narzędzia pomiarowe MVP są referencyjnie .NET. IIS nie jest wymagany. Aktualny stan implementacji, zakres pilota oraz kierunki po MVP: [macierz wsparcia technologicznego](docs/15_POST_RELEASE_INTELLIGENCE.md#21-zakres-wsparcia-technologicznego).
+**Zakres wsparcia:** rdzeń i kontrakty są wielotechnologiczne; natywne narzędzia pomiarowe MVP są referencyjnie .NET. IIS nie jest wymagany. Aktualny stan implementacji, zakres MVP oraz kierunki po MVP: [macierz wsparcia technologicznego](docs/15_POST_RELEASE_INTELLIGENCE.md#21-zakres-wsparcia-technologicznego).
 
 > Security doesn’t end at release.
 
@@ -84,7 +84,7 @@ Dotychczasowy PoC to lokalny HTML z syntetycznym rejestrem 20 instalacji, 23 wę
 
 ## Status repozytorium
 
-Repozytorium zawiera dokumentację, stronę publiczną (`web/site`) i rozwijaną implementację platformy (`src/`, `tests/`, `infra/`, `scripts/`); zob. [DEVELOPMENT.md](DEVELOPMENT.md). Aktualny stan zakończonych prac określa [DONE_TASKS.md](DONE_TASKS.md), a wymagania MUST definiują zakres MVP pilotażowego, nie gotowość całego produktu. Wsparcie technologiczne opisuje [docs/15 §2.1](docs/15_POST_RELEASE_INTELLIGENCE.md#21-zakres-wsparcia-technologicznego). Nazwa Aftory jest zaakceptowana; dostępność prawna nazwy wymaga weryfikacji. Znak Aftermark, paleta oraz sylwetka Afi Peak są zaakceptowane. OpenBot jest wyłącznie referencją jakości wykonania, nie wzorcem layoutu. Aftory wymaga niezależnego projektu strony i platformy zgodnie z docs/10–13 i ADR-020. Poprzednie prototypy strony wycofano z roli referencji; nie tworzymy kolejnych samodzielnych prototypów `aftory-home.html`. Stos technologiczny, pozostałe szczegóły UI i cele ilościowe pozostają propozycjami do zatwierdzenia. Projekt docelowej strony nie jest jeszcze zatwierdzony. Pakiet zachowuje studio maskotki i assety; nie zawiera odrzuconego prototypu strony.
+Repozytorium zawiera dokumentację, stronę publiczną (`web/site`) i rozwijaną implementację platformy (`src/`, `tests/`, `infra/`, `scripts/`); zob. [DEVELOPMENT.md](DEVELOPMENT.md). Aktualny stan zakończonych prac określa [DONE_TASKS.md](DONE_TASKS.md), a wymagania MUST definiują zakres MVP, nie gotowość całego produktu. Wsparcie technologiczne opisuje [docs/15 §2.1](docs/15_POST_RELEASE_INTELLIGENCE.md#21-zakres-wsparcia-technologicznego). Nazwa Aftory jest zaakceptowana; dostępność prawna nazwy wymaga weryfikacji. Znak Aftermark, paleta oraz sylwetka Afi Peak są zaakceptowane. OpenBot jest wyłącznie referencją jakości wykonania, nie wzorcem layoutu. Aftory wymaga niezależnego projektu strony i platformy zgodnie z docs/10–13 i ADR-020. Poprzednie prototypy strony wycofano z roli referencji; nie tworzymy kolejnych samodzielnych prototypów `aftory-home.html`. Stos technologiczny, pozostałe szczegóły UI i cele ilościowe pozostają propozycjami do zatwierdzenia. Projekt docelowej strony nie jest jeszcze zatwierdzony. Pakiet zachowuje studio maskotki i assety; nie zawiera odrzuconego prototypu strony.
 
 ## Kierunek 2026-12-01 (PSCP-079)
 

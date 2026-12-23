@@ -100,7 +100,7 @@ Krytycznych luk nie znaleziono: brak dostępu między organizacjami, brak ście�
 - **Retencja przez kompaktowanie** (decyzja właściciela, 2026-12-09, PSCP-051): `observations`, `observation_recognitions` i `node_evaluations` mają funkcję `reject_change_except_compaction`, która przepuszcza DELETE tylko w transakcji z `aftory.retention = 'compaction'`. Ustawia ją wyłącznie kompaktowanie starszych niż 90 dni powtórzeń (docs/48 §4); UPDATE i TRUNCATE są odrzucane zawsze, a każdy przebieg jest w audycie. Zmiany stanu, pierwszy i ostatni element serii oraz wszystko, na co wskazuje ocena albo raport, zostają.
 - **Niezmienność historii** to wyzwalacze bazy i brak takich ścieżek w API. Role runtime nie mają `TRUNCATE` ani prawa do DDL (PSCP-059), ale właściciel bazy może wyzwalacze zdjąć. To nie jest niezmienność kryptograficzna i Aftory jej nie obiecuje.
 - **`lab/`** (narzędzia laboratorium, w tym uruchamianie procesów aplikacji testowej) jest poza skanem T-SEC-08, bo nie jest częścią produktu.
-- **Platform operator** (dostęp serwisowy, docs/07 §1) nie istnieje w kodzie, więc nie ma czego testować. Wejdzie z wdrożeniem pilota.
+- **Platform operator** (dostęp serwisowy, docs/07 §1) nie istnieje w kodzie, więc nie ma czego testować. Wejdzie, jeśli taka rola powstanie.
 
 ## 7. Macierz dostępu do ścieżek API
 

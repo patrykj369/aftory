@@ -30,7 +30,7 @@ Ten dokument trafia do paczki jako `INSTALL.md`, a docs/48 jako `RUNBOOK.md`.
 ## 2. Wymagania i przygotowanie
 
 - Linux x86-64 z Docker Engine i wtyczką Compose v2.24 lub nowszą, `bash`, `openssl`, `tar`. Windows Server i Docker Desktop nie są testowane; na Windows uruchamiać w WSL 2.
-- Zasoby: pomiary PSCP-051 (docs/48 §6) dotyczą 4 rdzeni i 16 GB RAM przy 7500 węzłach. Dla pilota do 1500 węzłów to wystarczy; baza rośnie około 1,3 GB na 500 tys. heartbeatów przed kompaktowaniem.
+- Zasoby: pomiary PSCP-051 (docs/48 §6) dotyczą 4 rdzeni i 16 GB RAM przy 7500 węzłach. Do 1500 węzłów to wystarczy; baza rośnie około 1,3 GB na 500 tys. heartbeatów przed kompaktowaniem.
 - Dostawca tożsamości OIDC klienta (Entra ID, Keycloak, Okta i inne zgodne): klient poufny z przepływem authorization code, adres zwrotny `<AFTORY_PUBLIC_URL>/api/v1/auth/callback`. Aftory nie przechowuje haseł. Keycloak z `infra/compose` służy tylko do rozwoju.
 - Nazwa DNS i certyfikat TLS dla niej albo istniejące proxy TLS (§3).
 - Ruch wychodzący nie jest potrzebny do pracy Aftory. Potrzebny jest do dostawcy tożsamości i, jeśli używany, do serwera Dependency-Track klienta.
@@ -72,7 +72,7 @@ Role bazy (PSCP-059, docs/17 §2a): `POSTGRES_USER` jest właścicielem schematu
 | `aftoryctl verify`, `aftoryctl operations` | Spójność i alarmy (docs/48). |
 | `aftoryctl smoke` | Smoke test instalacji: zdrowie, gotowość przez nginx, 401 bez logowania, HSTS i ważność certyfikatu, verify, alarmy, wiek ostatniej kopii (docs/50 §3). |
 | `aftoryctl demo prepare <katalog>`, `aftoryctl demo send` | Syntetyczny zestaw demo do próby onboardingu (docs/50 §4). |
-| `aftoryctl purge-tenant <slug>` | Koniec pilota: kopia, potem usunięcie organizacji z całą historią i dokumentami (docs/50 §6). |
+| `aftoryctl purge-tenant <slug>` | Kopia, potem usunięcie organizacji z całą historią i dokumentami (docs/50 §5). |
 | `aftoryctl logs [usługa]`, `up`, `down` | Logi (JSON, rotacja 5 × 20 MB na usługę), start i zatrzymanie. Dane zostają w wolumenach `db-data` i `raw-data`. |
 
 **Więcej workerów.** `AFTORY_WORKERS=2` w `.env` i `aftoryctl up` uruchamia drugi kontener workera; kolejki i oceny są na to przygotowane (docs/48 §5). Pomaga tylko wtedy, gdy baza ma wolny procesor: kiedy dodać drugi, a kiedy najpierw rzadszy heartbeat albo mocniejsza maszyna, mówi pomiar w docs/48 §6. `aftoryctl status` i healthcheck obejmują każdy kontener workera.
@@ -154,7 +154,7 @@ Poza testem: logowanie przez prawdziwego dostawcę OIDC (sprawdzone w PSCP-005 n
 
 ## 9. Ograniczenia
 
-- Jeden serwer. Wysoka dostępność, replikacja bazy i drugi worker (docs/48 §5) nie są częścią dystrybucji pilota.
+- Jeden serwer. Wysoka dostępność, replikacja bazy i drugi worker (docs/48 §5) nie są częścią dystrybucji.
 - Certyfikat dostarcza operator; Aftory nie odnawia go sam (ACME wymagałoby usługi zewnętrznej i ruchu przychodzącego z internetu).
 - Paczka nie jest podpisana kryptograficznie; integralność opiera się na sumach SHA-256 z miejsca pobrania. Podpis wydań to decyzja razem z publikacją (§7).
 - Paczka ma około 240 MB, bo zawiera obrazy na instalację offline.

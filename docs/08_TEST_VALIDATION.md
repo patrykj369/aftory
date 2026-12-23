@@ -66,14 +66,14 @@ Wywiady problemowe (12 niezależnych ISV) o ostatniej rzeczywistej kampanii, kos
 | Bramka | Roboczy warunek GO |
 |---|---|
 | G1 – problem | ≥ 12 firm, ≥ 7 potwierdza powtarzalny kosztowny problem, ≥ 5 niewystarczalność obecnego procesu. **Nie prowadzona od 2026-12-23** (docs/16 §6d) |
-| G2 – dostęp do danych | ≥ 3 firmy zgadzają się na retrospekcję/pilota z uzgodnionymi danymi. **Nie prowadzona od 2026-12-23** (docs/16 §6d) |
+| G2 – dostęp do danych | ≥ 3 firmy zgadzają się na retrospekcję z uzgodnionymi danymi. **Nie prowadzona od 2026-12-23** (docs/16 §6d) |
 | G3 – poprawność | Zero fałszywych fixed/verified closure w uzgodnionym zestawie; przejście wszystkich krytycznych testów i bramki bezpieczeństwa |
-| G4 – wartość | W ≥ 2 z 3 retrospekcji co najmniej 30% mniej pracy weryfikacyjnej przy równym pokryciu i rygorze; ≥ 2 firmy potwierdzają wagę wyróżnika, porównanie z konkurentem wykonane |
-| G5 – komercjalizacja | ≥ 2 rzeczywiste zobowiązania do płatnego pilota; gotowość do abonamentu testowana osobno |
+| G4 – wartość | W ≥ 2 z 3 retrospekcji co najmniej 30% mniej pracy weryfikacyjnej przy równym pokryciu i rygorze; ≥ 2 firmy potwierdzają wagę wyróżnika, porównanie z konkurentem wykonane. **Od 2026-12-23 tylko porównanie z konkurencją** (PSCP-054); retrospekcje u firm nie są prowadzone |
+| G5 – komercjalizacja | **Nie prowadzona od 2026-12-23** (docs/16 §6d). Zamiast niej odzew firm po publicznym wydaniu i marketingu (PSCP-112) |
 
-Etap III proponował również 50% skrócenia czasu ustalenia zakresu wpływu. To oddzielna metryka eksploracyjna, nie zamiennik progu 30% dla weryfikacji z etapu V. Progi robocze zamrozić przed testami, zapisać zmiany wraz z uzasadnieniem. Cena pilota 1500–3000 PLN netto i abonamentu 499–1499 PLN netto/mies. to hipotezy z wcześniejszego raportu, nie cennik. GO techniczne pozwala na kontrolowane testy; GO komercyjne na dalsze finansowanie. Jeśli G1/G2/G4/G5 nie zachodzą, rozważyć pivot/stop; nie zwiększać funkcjonalności tylko dla ratowania hipotezy.
+Etap III proponował również 50% skrócenia czasu ustalenia zakresu wpływu. To oddzielna metryka eksploracyjna, nie zamiennik progu 30% dla weryfikacji z etapu V. Progi robocze zamrozić przed testami, zapisać zmiany wraz z uzasadnieniem. Ceny abonamentu: docs/79 §3a; gotowość firm do zapłaty pozostaje niezbadana. G3 pozwala na wydanie. Jeśli po wydaniu nie ma odzewu, rozważyć pivot/stop; nie zwiększać funkcjonalności tylko dla ratowania hipotezy.
 
-Przed dopuszczeniem do pilota biznesowego potwierdzić zawarcie odpłatnej licencji komercyjnej albo wyraźny, pisemny wyjątek udzielony przez właściciela praw (zob. [LICENSE.md](../LICENSE.md)). Bezpłatny wyjątek nie jest dowodem osiągnięcia G5. Testy osobiste i laboratoryjne nie wymagają budowy systemu rozliczeń.
+Firma, która używa Aftory poza zakresem PolyForm, potrzebuje licencji komercyjnej albo pisemnej zgody właściciela praw (zob. [LICENSE.md](../LICENSE.md)). Bezpłatne użycie nie dowodzi, że firmy zapłacą. Testy osobiste i laboratoryjne nie wymagają budowy systemu rozliczeń.
 
 ## 6. Dodatkowe testy (plan, nie wyniki)
 
@@ -87,7 +87,7 @@ Przed dopuszczeniem do pilota biznesowego potwierdzić zawarcie odpłatnej licen
 | T-SDK-03 | Integracja, aktualizacja i usunięcie SDK | Powtarzalna instrukcja, pomiar czasu i narzutu, jawny opt-out. |
 | T-HOST-01 | Czysta instalacja Compose, backup/restore, aktualizacja i awaria | Udokumentowana procedura, trwałość danych, bez obowiązkowego cloud. |
 
-Dodatkowo mierzyć czas integracji referencyjnej aplikacji (roboczy cel ≤ 1 dzień roboczy), odsetek świeżych obserwacji w uzgodnionym zakresie, koszt utrzymania konektorów, regularność korzystania z Fleet Intelligence, TCO self-hosted oraz konwersję Community na płatne licencje. Zachować G1–G5 i benchmark planera. Community nie liczy się jako płatny pilot. Cel CRA: mapa obowiązków i dowodów, ocena prawna zakresu i testy przed 11.12.2027, bez deklaracji zgodności.
+Dodatkowo mierzyć czas integracji referencyjnej aplikacji (roboczy cel ≤ 1 dzień roboczy), odsetek świeżych obserwacji w uzgodnionym zakresie, koszt utrzymania konektorów, regularność korzystania z Fleet Intelligence, TCO self-hosted oraz konwersję Community na płatne licencje. Zachować G3 i benchmark planera. Community nie liczy się jako sprzedaż. Cel CRA: mapa obowiązków i dowodów, ocena prawna zakresu i testy przed 11.12.2027, bez deklaracji zgodności.
 
 ## 7. AI & LLM — dodatkowe testy (plan P0, ADR-028)
 

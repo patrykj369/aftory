@@ -39,7 +39,7 @@ Status: zaimplementowane w PSCP-020 (PR #19). Spełnia FR-040 i T-SEC-02 (token 
 - Weryfikacja manifestu runtime i jakości dowodu z użyciem polityki: PSCP-022/023.
 - Ustawianie zakresu pojedynczych węzłów jest w API; ekran ustawia całe instalacje i pokazuje pojedyncze węzły.
 - Stan źródła (ostatni kontakt, ostatnie przyjęte zdarzenie, ostatnia kwarantanna i odmowa, kroki wdrożenia): zrobione w PSCP-043, [docs/40](40_INTEGRATION_STATUS.md).
-- Ograniczanie liczby prób z nieznanym tokenem (rate limiting): przed pilotem, razem z limitami ingestu.
+- Ograniczanie liczby prób z nieznanym tokenem (rate limiting): przed pierwszym wydaniem, razem z limitami ingestu.
 
 ## Testy
 
