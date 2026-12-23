@@ -45,9 +45,8 @@ Status: proponowany backlog v0.7. Zadania niżej są otwarte; ukończone przenie
 
 | ID | P | Zadanie | Zależności | AC / wymagania |
 |---|---|---|---|---|
-| PSCP-053 | P0 | Wywiady problemowe i rekrutacja (R&D, równolegle) | 001 | Zapis wyników G1/G2, bez fikcyjnych kontaktów, decyzja GO/PIVOT/STOP |
-| PSCP-054 | P0 | Porównanie konkurencji i benchmark na tym samym scenariuszu | 002,053 (porównanie można rozpocząć wcześniej); 044 dla PSCP | Wyniki G4, dowody wersji konkurenta i czas/rygor pomiaru |
-| PSCP-055 | P0 | Pilotaże i decyzja o komercjalizacji | 052–054 | G5, pomiar wartości, feedback, decyzja o dalszej inwestycji; nie oznaczać GO przy braku danych |
+| PSCP-054 | P0 | Porównanie konkurencji i benchmark na tym samym scenariuszu | 002; 044 dla PSCP | Wyniki G4, dowody wersji konkurenta i czas/rygor pomiaru |
+| PSCP-055 | P0 | Pilotaże i decyzja o komercjalizacji | 052, 054 | G5, pomiar wartości, feedback, decyzja o dalszej inwestycji; nie oznaczać GO przy braku danych |
 
 | PSCP-057 | P0 | CRA: analiza zakresu i mapa wymagań, dowodów, luk i odpowiedzialności | 001; równolegle | Oficjalne źródła, ocena prawna także samego Aftory, roadmapa do 11.12.2027, brak deklaracji certyfikacji |
 | PSCP-058 | P0 | Model Community i umowy komercyjne, prawa SDK, warunki dystrybucji | 001,057 | docs/14, ADR-024; oddzielna licencja/zgoda, limit i definicje, prawny review, bez modyfikacji PolyForm i bez billing |
@@ -81,7 +80,7 @@ Dawne prototypy landing page zostały wycofane jako wzorce; nie tworzyć kolejny
 | ID | P | Zadanie | Zależności | AC |
 |---|---|---|---|---|
 | PSCP-076 | P1 | Community-led/product-led marketing i aktualizacja copy PL/EN | 072,074,058 | docs/10/12/15; własne demo, changelog, treści techniczne, social Afi, transparentne statusy, bez kopiowania OpenBot ani obietnic niegotowych funkcji |
-| PSCP-077 | P1 | Benchmark TCO, konwersji Community i codziennej wartości | 053,054,058 | Rzeczywiste koszty, porównywalne zakresy ofert, częstotliwość użytkowania, brak niepotwierdzonych twierdzeń cenowych |
+| PSCP-077 | P1 | Benchmark TCO, konwersji Community i codziennej wartości | 054,058 | Rzeczywiste koszty, porównywalne zakresy ofert, częstotliwość użytkowania, brak niepotwierdzonych twierdzeń cenowych |
 | PSCP-078 | P1 | Roadmapa funkcji wspierających CRA do 11.12.2027 | 057,044 | Priorytety według zweryfikowanej mapy luk, testy, raportowanie i ślad dowodowy; bez deklaracji zgodności |
 | PSCP-079 | P0 | Uzgodnić i zrewidować dokumentację kierunku Post-Release Intelligence | 001 (decyzje właściciela; dokumentacja równolegle) | ADR-021–025, docs/15, aktualizacja FR i backlogu; PR i akceptacja właściciela; nie oznaczać implementacji jako wykonanej |
 

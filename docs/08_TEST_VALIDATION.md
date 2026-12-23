@@ -65,8 +65,8 @@ Wywiady problemowe (12 niezależnych ISV) o ostatniej rzeczywistej kampanii, kos
 
 | Bramka | Roboczy warunek GO |
 |---|---|
-| G1 – problem | ≥ 12 firm, ≥ 7 potwierdza powtarzalny kosztowny problem, ≥ 5 niewystarczalność obecnego procesu |
-| G2 – dostęp do danych | ≥ 3 firmy zgadzają się na retrospekcję/pilota z uzgodnionymi danymi |
+| G1 – problem | ≥ 12 firm, ≥ 7 potwierdza powtarzalny kosztowny problem, ≥ 5 niewystarczalność obecnego procesu. **Nie prowadzona od 2026-12-23** (docs/16 §6d) |
+| G2 – dostęp do danych | ≥ 3 firmy zgadzają się na retrospekcję/pilota z uzgodnionymi danymi. **Nie prowadzona od 2026-12-23** (docs/16 §6d) |
 | G3 – poprawność | Zero fałszywych fixed/verified closure w uzgodnionym zestawie; przejście wszystkich krytycznych testów i bramki bezpieczeństwa |
 | G4 – wartość | W ≥ 2 z 3 retrospekcji co najmniej 30% mniej pracy weryfikacyjnej przy równym pokryciu i rygorze; ≥ 2 firmy potwierdzają wagę wyróżnika, porównanie z konkurentem wykonane |
 | G5 – komercjalizacja | ≥ 2 rzeczywiste zobowiązania do płatnego pilota; gotowość do abonamentu testowana osobno |
