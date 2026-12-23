@@ -96,6 +96,7 @@ Metoda `collector-sdk-python-v1` **nie jest** w domyślnej polityce, tak jak JVM
 - **Zestaw zgodności:** 33 z 33, bez uzgodnionych różnic.
 - **Lab JVM po wydzieleniu wspólnej części testu** (`CollectorLab`): 12 z 12, jak wcześniej.
 - **Testy własne:** 36 na prawdziwych procesach, uruchomione na Pythonie 3.11, 3.12, 3.13 i 3.14.
+- **Bramka** 2026-12-23: `scripts/check.sh` 23/23 (1058 jednostkowych, 450 integracyjnych, 333 web, 23 kontraktu; zestaw zgodności: .NET, JVM i Python po 33/33).
 - **Próby ręczne:** Gunicorn 27 z `--preload` i bez, z podmianą i `HUP`; worker Celery (`prefork`, trzy procesy): raportuje proces główny, trzy pozostałe czekają, podmiana widoczna przy następnym heartbeacie.
 
 | Narzut (Linux, 2026-12-23, pojedyncze przebiegi) | Wynik |
