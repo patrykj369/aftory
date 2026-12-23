@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 -->
-# Umowa komercyjna Aftory: licencja roczna (projekt)
+# Umowa komercyjna Aftory: abonament (projekt)
 
 > **PROJEKT z 2026-12-23.** Wzór do uzupełnienia, nie oferta w rozumieniu art. 66 Kodeksu cywilnego. Nie sprawdzał go prawnik. Wypełnionych umów i danych stron nie przechowywać w repozytorium. Kwoty w nawiasach kwadratowych ustala właściciel.
 
@@ -16,14 +16,15 @@ Zawarta [data] pomiędzy:
 |---|---|
 | Limit Aktywnych Instalacji | [liczba] |
 | Produkty objęte umową | [wszystkie / lista] |
-| Okres | od [data] do [data] |
-| Opłata | [kwota] netto za [okres], plus podatek VAT, jeśli jest należny |
+| Rozliczenie | [miesięczne / roczne z rabatem 20%] |
+| Początek | [data] |
+| Opłata | [kwota] netto za [miesiąc / rok], plus podatek VAT, jeśli jest należny |
 | Wsparcie | [e-mail w dni robocze; czas pierwszej odpowiedzi: …] |
 | Kontakty stron | [adresy e-mail] |
 
 ## 2. Licencja
 
-1. Licencjodawca udziela Licencjobiorcy niewyłącznej licencji na używanie Aftory do wewnętrznych potrzeb Grupy, na całym świecie, w okresie i w limicie z karty zamówienia.
+1. Licencjodawca udziela Licencjobiorcy niewyłącznej licencji na używanie Aftory do wewnętrznych potrzeb Grupy, na całym świecie, w czasie trwania abonamentu i w limicie z karty zamówienia.
 2. Licencja obejmuje pola eksploatacji i ograniczenia z §3 ust. 3–5 oraz prawa do SDK z §4 Aftory Community, przepisane do umowy jako załącznik.
 3. Opłata obejmuje korzystanie na wszystkich tych polach.
 
@@ -37,7 +38,7 @@ Zawarta [data] pomiędzy:
 
 ## 4. Opłaty
 
-1. Licencjobiorca płaci w 14 dni od doręczenia rachunku lub faktury.
+1. Opłata jest płatna z góry za każdy miesiąc albo rok, w 14 dni od doręczenia rachunku lub faktury. Opłata roczna to dwanaście miesięcznych pomniejszonych o 20%.
 2. Przy opóźnieniu dłuższym niż 30 dni Licencjodawca może po wezwaniu z dodatkowym 14-dniowym terminem wstrzymać wsparcie i nowe funkcje. Nie wstrzymuje poprawek bezpieczeństwa, odczytu ani eksportu danych.
 3. Przekroczenie limitu instalacji: 90 dni na aneks albo powrót do limitu, bez kary umownej. Opłata za większy limit jest liczona od dnia aneksu.
 
@@ -61,10 +62,12 @@ Zawarta [data] pomiędzy:
 
 ## 8. Czas trwania i zakończenie
 
-1. Licencja roczna przedłuża się o rok tylko za zgodą obu stron wyrażoną e-mailem.
-2. Każda strona może rozwiązać umowę z 30-dniowym wypowiedzeniem, gdy druga istotnie ją narusza i nie usunie naruszenia w 30 dni od wezwania.
-3. Po zakończeniu Licencjobiorca ma 90 dni na odczyt i eksport danych. Klienci mogą nadal używać egzemplarzy Produktu z SDK przekazanych wcześniej.
-4. Po umowie Licencjobiorca może przejść na Aftory Community, jeśli spełnia jej warunki.
+1. Abonament miesięczny przedłuża się o kolejny miesiąc, dopóki jedna ze stron nie zakończy go e-mailem najpóźniej 7 dni przed końcem opłaconego miesiąca. Licencjodawca kończy go z co najmniej 3-miesięcznym wyprzedzeniem.
+2. Abonament roczny przedłuża się o rok tylko za zgodą obu stron wyrażoną e-mailem.
+3. Zmiana opłaty wymaga zgody obu stron albo działa od kolejnego okresu po e-mailu wysłanym co najmniej 60 dni wcześniej. Licencjobiorca może wtedy zakończyć umowę bez kosztów.
+4. Każda strona może rozwiązać umowę z 30-dniowym wypowiedzeniem, gdy druga istotnie ją narusza i nie usunie naruszenia w 30 dni od wezwania.
+5. Po zakończeniu Licencjobiorca ma 90 dni na odczyt i eksport danych. Klienci mogą nadal używać egzemplarzy Produktu z SDK przekazanych wcześniej.
+6. Po umowie Licencjobiorca może przejść na Aftory Community, jeśli spełnia jej warunki.
 
 ## 9. Postanowienia końcowe
 

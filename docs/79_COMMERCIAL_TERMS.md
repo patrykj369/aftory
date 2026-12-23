@@ -12,7 +12,7 @@ Dokument przygotował Claude na podstawie tekstów ustaw. Nie sprawdzał go praw
 | Dokument | Do czego |
 |---|---|
 | [Aftory Community](../legal/drafts/AFTORY_COMMUNITY.md) | Bezpłatna licencja dla firm do 10 aktywnych instalacji, z prawem do SDK w produktach |
-| [Umowa komercyjna](../legal/drafts/UMOWA_KOMERCYJNA.md) | Licencja roczna powyżej limitu Community, bez wpisanych kwot |
+| [Umowa komercyjna](../legal/drafts/UMOWA_KOMERCYJNA.md) | Abonament powyżej limitu Community: miesięczny albo roczny z rabatem 20% (właściciel, 2026-12-23), bez wpisanych kwot |
 | [Warunki wkładów](../legal/drafts/WARUNKI_WKLADOW.md) | Prawa do kodu od innych osób, potrzebne do licencjonowania komercyjnego |
 
 LICENSE.md pozostaje bez zmian. Community dodaje prawa do PolyForm i żadnych nie odbiera.
