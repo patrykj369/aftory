@@ -104,6 +104,13 @@ try {
         }
     }
 
+    # --- Collector SDK conformance (PSCP-105, docs/85 section 4) ---------------
+    if ($SkipJava) {
+        Skip-Step 'Collector SDK conformance (JVM)' '-SkipJava'
+        Invoke-Step 'Collector SDK conformance (.NET)' { node contracts/collector/run.mjs dotnet | Out-Host }
+    }
+    else { Invoke-Step 'Collector SDK conformance (.NET, JVM)' { node contracts/collector/run.mjs dotnet jvm | Out-Host } }
+
     # --- Brand assets ----------------------------------------------------------
     Invoke-Step 'Afi assets match assets/mascot/afi.json (PSCP-074)' {
         node scripts/afi.mjs --check | Out-Host
@@ -153,7 +160,7 @@ try {
         return $true
     }
     Invoke-Step 'SPDX headers' {
-        $files = git ls-files --cached --others --exclude-standard -- 'src/**/*.cs' 'src/**/*.ts' 'src/**/*.tsx' 'tests/**/*.cs' 'scripts/*' 'contracts/test/*' 'contracts/openapi/*' 'lab/**/*.cs' 'src/**/*.java' 'src/**/pom.xml' 'lab/**/*.java' 'lab/**/pom.xml' |
+        $files = git ls-files --cached --others --exclude-standard -- 'src/**/*.cs' 'src/**/*.ts' 'src/**/*.tsx' 'tests/**/*.cs' 'scripts/*' 'contracts/test/*' 'contracts/collector/*' 'contracts/openapi/*' 'lab/**/*.cs' 'src/**/*.java' 'src/**/pom.xml' 'lab/**/*.java' 'lab/**/pom.xml' 'deploy/portal/*' 'src/Web/*.html' 'src/Web/*.ts' 'infra/docker/*.Dockerfile' |
             Where-Object { $_ -notmatch '/Migrations/.*Designer\.cs$' }
         $missing = @($files | Where-Object { -not (Select-String -Path $_ -Pattern 'SPDX-License-Identifier' -Quiet) })
         if ($missing.Count -gt 0) { Write-Host 'Missing SPDX header:'; $missing | ForEach-Object { Write-Host "  $_" }; return $false }

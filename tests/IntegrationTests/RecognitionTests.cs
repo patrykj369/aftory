@@ -3,6 +3,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
 using Aftory.Infrastructure.Identity;
@@ -124,6 +125,54 @@ public class RecognitionTests(PostgresApiFactory factory) : IClassFixture<Postgr
             .Where(m => m.TenantId == lab.Tenant && m.Type == "evidence.received").Select(m => m.Payload).ToListAsync());
         Assert.Equal(4, announced.Count);
         Assert.All(announced, p => Assert.Contains("verified_observation", p, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_release_of_thousands_of_source_files_is_recognised_by_its_trees()
+    {
+        // ADR-033, docs/85 §3.4: 9,000 files, most of them with a name that repeats, as three artifacts.
+        static string Sha(string text) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
+        static string Tree(string content) => Sha("aftory-tree-v1\n" + string.Concat(Enumerable.Range(0, 3000).Select(i => $"pkg{i:D4}/__init__.py")
+            .Select(path => $"{Sha(path + content)}  {path}\n")));
+        static object Artifact(string name, string digest) => new { name, algorithm = "sha256", digest };
+        var lab = await LabAsync(registerReleases: false);
+        async Task<HttpResponseMessage> Register(string id, IEnumerable<object> artifacts) =>
+            await lab.Admin.PostAsJsonAsync(U($"/api/v1/products/{lab.Product}/releases"), new { schemaVersion = 1, releaseExternalId = id, versionLabel = "2.0.0", artifacts });
+        async Task<Recognition> Observe(string id, params object[] artifacts)
+        {
+            var now = DateTimeOffset.UtcNow;
+            await Expect<Receipt>(await lab.Collector.PostAsJsonAsync(U("/api/v1/ingest/events"), new
+            {
+                schemaVersion = 1,
+                eventId = id,
+                kind = "runtime",
+                installationExternalId = "lab-cust-a-prod",
+                nodeExternalId = "a1",
+                observedAt = now,
+                processStartedAt = now.AddMinutes(-1),
+                method = "collector-sdk-in-process-v1",
+                artifacts,
+            }), HttpStatusCode.Accepted);
+            return (await ObservationsAsync(lab))[id].Recognition!;
+        }
+
+        var files = Enumerable.Range(0, 9000).Select(i => Artifact("__init__.py", Sha($"{i}")));
+        Assert.Equal(HttpStatusCode.BadRequest, (await Register("by-file", files)).StatusCode);
+
+        var (app, requests, urllib) = (Artifact("tree:app", Tree("app")), Artifact("tree:requests@2.32.3", Tree("requests")), Artifact("tree:urllib3@2.2.3", Tree("urllib3")));
+        await Expect<Created>(await Register("by-tree", [app, requests, urllib]), HttpStatusCode.Created);
+
+        var running = await Observe("tree-1", app, requests, urllib);
+        Assert.Equal(("by-tree", "verified_observation"), (running.ReleaseExternalId, running.Quality));
+
+        // One dependency with other content under the same version is not this release.
+        var patched = await Observe("tree-2", app, Artifact("tree:requests@2.32.3", Tree("patched")), urllib);
+        Assert.Equal((null, "unverified"), (patched.ReleaseExternalId, patched.Quality));
+
+        // Replaced on disk while the process runs: still this release, for a person to look at.
+        var replaced = await Observe("tree-3", app, new { name = "tree:requests@2.32.3", algorithm = "sha256", digest = Tree("requests"), diskChangedSinceStartup = true }, urllib);
+        Assert.Equal(("by-tree", "review_required"), (replaced.ReleaseExternalId, replaced.Quality));
+        Assert.Equal(["tree:requests@2.32.3"], replaced.FlaggedArtifacts);
     }
 
     [Fact]

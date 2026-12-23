@@ -68,7 +68,7 @@ Właściciel zdecydował o rozszerzeniu SDK poza .NET i Javę. Dobór według tr
 
 Java (3.) i C# (5.) już mają SDK. Kotlin i Scala działają na JVM, a F# i nowy Visual Basic na .NET, więc mogą użyć istniejących SDK, ale nie było to sprawdzone. Pominięte: R, MATLAB, SQL, Scratch, Fortran i asembler, bo rzadko są językiem produktu instalowanego u klienta; Swift i Dart, bo dotyczą głównie aplikacji mobilnych, a Aftory mierzy węzły po stronie serwera. Perl i Delphi nie mają zadania; powrót, gdy zapyta o nie firma.
 
-Najpierw PSCP-105, bo bez wspólnego zestawu testów każdy SDK zachowywałby się trochę inaczej. Każdy język jest osobnym kodem do utrzymania, także w okresie wsparcia z PSCP-104.
+Najpierw PSCP-105 ([docs/85](85_COLLECTOR_SPEC.md)), bo bez wspólnego zestawu testów każdy SDK zachowywałby się trochę inaczej. Każdy język jest osobnym kodem do utrzymania, także w okresie wsparcia z PSCP-104.
 
 Źródła: [TIOBE](https://www.tiobe.com/tiobe-index/), [Stack Overflow 2026 (TechRepublic)](https://www.techrepublic.com/article/news-stack-overflow-2026-javascript-rust-python/), [GitHub Octoverse 2026 (TechRepublic)](https://www.techrepublic.com/article/news-github-octoverse-2026-typescript-rust/).
 

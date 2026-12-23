@@ -1,0 +1,15 @@
+<!-- SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Aftory.CollectorConformance</RootNamespace>
+    <Description>An application with the Collector SDK for the conformance kit (PSCP-105, docs/85). Not shipped.</Description>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Collector\Aftory.Collector.csproj" />
+  </ItemGroup>
+</Project>

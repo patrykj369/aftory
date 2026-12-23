@@ -1,0 +1,204 @@
+{
+  "description": "SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0. Tree digest v1 (ADR-033, docs/85 §3.4): digest = SHA-256 of \"aftory-tree-v1\\n\" followed by one line \"<sha256 of the content>  <path>\\n\" a file, ordered by the UTF-8 bytes of the path. content is UTF-8 text.",
+  "cases": [
+    {
+      "name": "one file",
+      "files": [
+        {
+          "path": "main.py",
+          "content": "print(1)\n"
+        }
+      ],
+      "digest": "053c53fc0c0c27c1b352ca7c5e528a24d7b7b11bcbe2a84304eba69b17f0f997"
+    },
+    {
+      "name": "directories, and names that differ only in case",
+      "files": [
+        {
+          "path": "app/__init__.py",
+          "content": ""
+        },
+        {
+          "path": "app/Views.py",
+          "content": "a\n"
+        },
+        {
+          "path": "app/views.py",
+          "content": "b\n"
+        },
+        {
+          "path": "main.py",
+          "content": "import app\n"
+        }
+      ],
+      "digest": "4247c5aa811cef8d648eb76bf86f368f1d10e28ffa78c619cf1a60f1a0024b97"
+    },
+    {
+      "name": "order by bytes: a dot, a dash and a slash sort before letters, upper case before lower case",
+      "files": [
+        {
+          "path": "a/b.js",
+          "content": "1"
+        },
+        {
+          "path": "a-b.js",
+          "content": "2"
+        },
+        {
+          "path": "a.js",
+          "content": "3"
+        },
+        {
+          "path": "ab.js",
+          "content": "4"
+        },
+        {
+          "path": "B.js",
+          "content": "5"
+        }
+      ],
+      "digest": "8c81623246ecbde1fb762f2eef58d55c0ca9a292e5fad6a34be08983f4c85791"
+    },
+    {
+      "name": "order by UTF-8 bytes, not by UTF-16 units: U+FF5E before U+1F600",
+      "files": [
+        {
+          "path": "😀.js",
+          "content": "emoji"
+        },
+        {
+          "path": "～.js",
+          "content": "tilde"
+        },
+        {
+          "path": "ż.js",
+          "content": "z"
+        }
+      ],
+      "digest": "540d60c81b437ba26acab056df1b55e7353e8c1d84567c4f78745d17c3161413"
+    },
+    {
+      "name": "no Unicode normalisation: composed and decomposed é are two files",
+      "files": [
+        {
+          "path": "é.js",
+          "content": "composed"
+        },
+        {
+          "path": "é.js",
+          "content": "decomposed"
+        }
+      ],
+      "digest": "32bee479b8b1567aba4c710ee999d429b0a1adb1d159b913a013865349453055"
+    },
+    {
+      "name": "spaces and other printable characters stay as they are",
+      "files": [
+        {
+          "path": "my module (1).js",
+          "content": "x"
+        },
+        {
+          "path": "a  b.js",
+          "content": "y"
+        },
+        {
+          "path": "it's.js",
+          "content": "z"
+        }
+      ],
+      "digest": "a79613d1739da8b0f5d8a7c2b6c8772965eb91694cde730169508c039c69a398"
+    }
+  ],
+  "refused": [
+    {
+      "name": "no files",
+      "files": [],
+      "error": "empty_tree"
+    },
+    {
+      "name": "absolute path",
+      "files": [
+        {
+          "path": "/etc/passwd",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      ],
+      "error": "invalid_path"
+    },
+    {
+      "name": "parent directory",
+      "files": [
+        {
+          "path": "../secret.py",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      ],
+      "error": "invalid_path"
+    },
+    {
+      "name": "current directory",
+      "files": [
+        {
+          "path": "./main.py",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      ],
+      "error": "invalid_path"
+    },
+    {
+      "name": "empty segment",
+      "files": [
+        {
+          "path": "app//main.py",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      ],
+      "error": "invalid_path"
+    },
+    {
+      "name": "backslash",
+      "files": [
+        {
+          "path": "app\\main.py",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      ],
+      "error": "invalid_path"
+    },
+    {
+      "name": "line break in a name",
+      "files": [
+        {
+          "path": "a\nb.py",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      ],
+      "error": "invalid_path"
+    },
+    {
+      "name": "same path twice",
+      "files": [
+        {
+          "path": "main.py",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "path": "main.py",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      ],
+      "error": "duplicate_path"
+    },
+    {
+      "name": "upper-case digest",
+      "files": [
+        {
+          "path": "main.py",
+          "sha256": "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+        }
+      ],
+      "error": "invalid_digest"
+    }
+  ]
+}

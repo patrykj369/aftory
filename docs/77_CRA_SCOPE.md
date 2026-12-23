@@ -88,7 +88,7 @@ Terminy orientacyjne, bez zobowiązania. Funkcje prowadzi PSCP-078.
 | Przed pierwszym wydaniem | PSCP-104: `SECURITY.md`, ocena ryzyka, okres wsparcia, procedura zgłoszeń dla samego Aftory |
 | Q1 2027 | PSCP-101 poważne incydenty (zrobione 2026-12-23), PSCP-099 przyjmowanie zgłoszeń (zrobione 2026-12-23) |
 | Q2 2027 | PSCP-100 publiczne advisory w CSAF (zrobione 2026-12-23), PSCP-102 dokumentacja wydania (zrobione 2026-12-23) |
-| Q3 2027 | PSCP-103 widok dla klienta (w PR 2026-12-23); ponowna ocena kategorii Aftory i stanu norm |
+| Q3 2027 | PSCP-103 widok dla klienta (zrobione 2026-12-23); ponowna ocena kategorii Aftory i stanu norm |
 | Q4 2027 | Dokumentacja techniczna Aftory, ocena zgodności, decyzja o deklaracji przed 11.12.2027 |
 
 ## 6. Czego nie wolno pisać

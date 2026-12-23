@@ -94,6 +94,15 @@ java_sdk() {
 }
 if [[ $SKIP_JAVA -eq 1 ]]; then skip "Collector SDK for the JVM (Maven)" "--skip-java"; else step "Collector SDK for the JVM (build, tests, SBOM)" java_sdk; fi
 
+# --- Collector SDK conformance (PSCP-105, docs/85 §4) ----------------------------
+# The same scenarios on a real process of every SDK; needs only Node besides the SDK's own tools.
+if [[ $SKIP_JAVA -eq 1 ]]; then
+  skip "Collector SDK conformance (JVM)" "--skip-java"
+  step "Collector SDK conformance (.NET)" node contracts/collector/run.mjs dotnet
+else
+  step "Collector SDK conformance (.NET, JVM)" node contracts/collector/run.mjs dotnet jvm
+fi
+
 # --- Brand assets -------------------------------------------------------------
 step "Afi assets match assets/mascot/afi.json (PSCP-074)" node scripts/afi.mjs --check
 
@@ -129,7 +138,7 @@ step "no CI/CD workflows (ADR-013)" no_ci
 
 spdx_headers() {
   local missing
-  missing="$(git ls-files --cached --others --exclude-standard -- 'src/**/*.cs' 'src/**/*.ts' 'src/**/*.tsx' 'tests/**/*.cs' 'scripts/*' 'contracts/test/*' 'contracts/openapi/*' 'lab/**/*.cs' 'src/**/*.java' 'src/**/pom.xml' 'lab/**/*.java' 'lab/**/pom.xml' 'deploy/aftoryctl' 'deploy/nginx/*' 'deploy/.env.example' 'deploy/demo/*.sh' 'deploy/portal/*' 'src/Web/*.html' 'src/Web/*.ts' 'infra/docker/*.Dockerfile' \
+  missing="$(git ls-files --cached --others --exclude-standard -- 'src/**/*.cs' 'src/**/*.ts' 'src/**/*.tsx' 'tests/**/*.cs' 'scripts/*' 'contracts/test/*' 'contracts/collector/*' 'contracts/openapi/*' 'lab/**/*.cs' 'src/**/*.java' 'src/**/pom.xml' 'lab/**/*.java' 'lab/**/pom.xml' 'deploy/aftoryctl' 'deploy/nginx/*' 'deploy/.env.example' 'deploy/demo/*.sh' 'deploy/portal/*' 'src/Web/*.html' 'src/Web/*.ts' 'infra/docker/*.Dockerfile' \
     | grep -v '/Migrations/.*Designer.cs$' | while read -r f; do grep -q 'SPDX-License-Identifier' "$f" || echo "$f"; done)"
   if [[ -n "$missing" ]]; then echo "Missing SPDX header:"; echo "$missing"; return 1; fi
   echo "All source files carry the SPDX header."
