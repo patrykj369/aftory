@@ -2,7 +2,7 @@
 
 [← Instalacja self-hosted](49_SELF_HOSTED.md) · [Runbook](48_OPERATIONS_RUNBOOK.md) · [Plan walidacji](08_TEST_VALIDATION.md) · [Licencjonowanie](14_LICENSING.md) · [Decyzje](16_DECISION_RECORD.md)
 
-Status: zaimplementowane w PSCP-052, do akceptacji w PR. Dokument jest procedurą dla właściciela i dla administratora pilota. Nie jest poradą prawną: wzory zgód i ewidencji wymagają przeglądu prawnego (PSCP-057, PSCP-058) przed pierwszym pilotem z danymi firmy.
+Status: zaimplementowane w PSCP-052, do akceptacji w PR. Dokument jest procedurą dla właściciela i dla administratora pilota. Nie jest poradą prawną, a wzorów zgód i ewidencji nie sprawdzał prawnik (docs/16 §6d).
 
 - **AC PSCP-052:** bramka techniczna G3 z dowodami (§1), smoke test (§3), demo i onboarding na danych syntetycznych (§4), zgody i procedury danych (§5), usunięcie danych po pilocie (§6), ręczna weryfikacja uprawnienia licencyjnego (§7).
 
@@ -119,5 +119,5 @@ Bez wpisu (b) albo (c) pilot biznesowy nie startuje. Bezpłatna zgoda (c) nie je
 ## 8. Ograniczenia
 
 - Logowanie przez prawdziwy IdP i pomiar na Windows/IIS sprawdza się ręcznie u firmy pilotażowej (docs/49 §9, docs/39).
-- Wzory z §5 i §7 to lista kontrolna, nie umowa; przed pierwszym pilotem z danymi firmy potrzebny przegląd prawny (PSCP-057, PSCP-058).
+- Wzory z §5 i §7 to lista kontrolna, nie umowa; projekt umowy pilotażowej jest w [docs/79](79_COMMERCIAL_TERMS.md) i wymaga akceptacji właściciela.
 - G1 i G2 są wycofane (docs/16 §6d), G4 i G5 nie są częścią tego zadania.

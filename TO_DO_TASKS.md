@@ -48,7 +48,7 @@ Status: proponowany backlog v0.7. Zadania niżej są otwarte; ukończone przenie
 | PSCP-054 | P0 | Porównanie konkurencji i benchmark na tym samym scenariuszu | 002; 044 dla PSCP | Wyniki G4, dowody wersji konkurenta i czas/rygor pomiaru. Stan 2026-12-23: porównanie z publicznych źródeł i lista rzeczy do dodania w docs/78 (PR #82); zostaje benchmark na uruchomionych produktach (Distr i Dependency-Track lokalnie, ArtefactFlow wymaga konta i zgody właściciela) |
 | PSCP-055 | P0 | Pilotaże i decyzja o komercjalizacji | 052, 054 | G5, pomiar wartości, feedback, decyzja o dalszej inwestycji; nie oznaczać GO przy braku danych |
 
-| PSCP-058 | P0 | Model Community i umowy komercyjne, prawa SDK, warunki dystrybucji | 001,057 | docs/14, ADR-024; oddzielna licencja/zgoda, limit i definicje, prawny review, bez modyfikacji PolyForm i bez billing |
+| PSCP-058 | P0 | Model Community i umowy komercyjne, prawa SDK, warunki dystrybucji | — | docs/14, ADR-024; oddzielna licencja/zgoda, limit i definicje, bez modyfikacji PolyForm i bez billing. Stan 2026-12-23: analiza przepisów i projekty Community, umowy i warunków wkładów w docs/79 (PR #82), bez przeglądu prawnika (docs/16 §6d); zostaje akceptacja treści przez właściciela, PSCP-104 i publikacja wersji 1.0 |
 
 ## M6 — rozwój po MVP (decyzje właściciela 2026-12-10, docs/16 §6a)
 

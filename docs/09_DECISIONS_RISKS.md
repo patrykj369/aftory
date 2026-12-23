@@ -59,7 +59,7 @@ Decyzje ADR-001–012 zostały zaakceptowane przez właściciela 2026-12-01 (PSC
 | R-12 | Brak komercyjnej gotowości mimo dobrych testów | Wysoki | G5, płatne piloty i kryteria stop. |
 | R-13 | Brak CI powoduje pomijanie kontroli jakości lub niepowtarzalne buildy | Wysoki | Lokalne skrypty z kodami wyjścia, udokumentowane wersje narzędzi, ręczny review dowodów przed merge. |
 | R-14 | Nieuzgodnione koszty automatyzacji | Średni | Nie konfigurować runnerów ani zewnętrznego CI/CD bez zgody właściciela i oceny kosztów. |
-| R-15 | Niejasna licencja, nieuprawniony użytek komercyjny lub konflikt licencji zależności | Wysoki | Standardowa PolyForm i odrębne warunki komercyjne, przegląd prawny, audyt zależności, ręczna weryfikacja licencji w pilotażu. |
+| R-15 | Niejasna licencja, nieuprawniony użytek komercyjny lub konflikt licencji zależności | Wysoki | Standardowa PolyForm i odrębne warunki komercyjne, analiza przepisów bez prawnika (docs/16 §6d, docs/79), audyt zależności, ręczna weryfikacja licencji w pilotażu. |
 
 | R-16 | Wtórny design, podobieństwo do konkretnej marki lub generyczny AI slop | Średni | Samodzielna koncepcja, jakościowy review oryginalności i użyteczności, zatwierdzenie właściciela; ADR-020. |
 
