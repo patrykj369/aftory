@@ -11,6 +11,7 @@ using Aftory.Domain.Time;
 using Aftory.Infrastructure.Evidence;
 using Aftory.Infrastructure.Findings;
 using Aftory.Infrastructure.Persistence;
+using Aftory.Infrastructure.Persistence.Configurations;
 using Aftory.Infrastructure.Platform;
 using Aftory.Infrastructure.Products;
 using Aftory.Infrastructure.PublicAdvisories;
@@ -40,6 +41,11 @@ public sealed record CustomerPublicAdvisory(string TrackingId, string Vulnerabil
 public sealed record CustomerView(string Organisation, string Customer, DateTimeOffset AsOf, int InstallationsTotal, IReadOnlyList<CustomerInstallation> Installations,
     IReadOnlyList<CustomerRelease> Releases, IReadOnlyList<CustomerNotice> Notices, IReadOnlyList<CustomerPublicAdvisory> Advisories);
 
+/// <summary>A file of a snapshot; <see cref="Type"/> is sbom, openvex or cyclonedx.</summary>
+public sealed record CustomerFile(Guid ReleaseId, string Type, string FileName, string MediaType, byte[] Content);
+
+public sealed record CustomerFileLeftOut(Guid ReleaseId, string Type);
+
 /// <summary>What members see before they hand out a link: the same view, and how many decisions it keeps back.</summary>
 public sealed record CustomerViewPreview(CustomerView View, int AssessmentsHeldBack);
 
@@ -54,6 +60,11 @@ public sealed class CustomerViews(AftoryDbContext db, Exposure exposure, NodeEva
     public const int MaxInstallations = 500;
     public const int MaxNotices = 50;
 
+    /// <summary>The files of one snapshot together, before compression.</summary>
+    public const long MaxFileBytes = 32 * 1024 * 1024;
+
+    private sealed record Built(CustomerView View, int HeldBack, Own Own, Dictionary<Guid, HashSet<Guid>> Disclosed);
+
     private sealed record OwnNode(Guid InstallationId, Guid? ReleaseId);
 
     private sealed record OwnRelease(Guid Id, Guid ProductId, string Product, string ProductExternalId, string ExternalId, string Version);
@@ -63,40 +74,92 @@ public sealed class CustomerViews(AftoryDbContext db, Exposure exposure, NodeEva
 
     private sealed record SentNotice(CustomerCommunication Notice, CommunicationRevision Revision, DateTimeOffset SentAt);
 
-    public async Task<CustomerView?> ViewAsync(Guid customerId, bool sbom, bool includeVex, CancellationToken ct) =>
-        await BuildAsync(customerId, sbom, includeVex, ct) is { } built ? built.View : null;
+    public async Task<CustomerViewPreview?> PreviewAsync(Guid customerId, bool sbom, bool includeVex, CancellationToken ct) =>
+        await BuildAsync(customerId, sbom, includeVex, ct) is { } built ? new(built.View, built.HeldBack) : null;
 
-    public async Task<CustomerViewPreview?> PreviewAsync(Guid customerId, bool sbom, bool includeVex, CancellationToken ct) => await BuildAsync(customerId, sbom, includeVex, ct);
-
-    /// <summary>The SBOM of a version the customer runs, as it was imported; null for any other version.</summary>
-    public async Task<(Stream Content, string MediaType, string FileName, string Sha256)?> SbomAsync(Guid customerId, Guid releaseId, CancellationToken ct)
+    /// <summary>
+    /// The view with the files themselves, as it leaves Aftory (docs/84 §4). The SBOM is the imported one, byte for byte; the
+    /// VEX document says only what the customer may know. A file that does not fit into <see cref="MaxFileBytes"/> together
+    /// with the ones before it stays out and is named instead.
+    /// </summary>
+    public async Task<(CustomerView View, IReadOnlyList<CustomerFile> Files, IReadOnlyList<CustomerFileLeftOut> LeftOut)?> SnapshotAsync(Guid customerId, bool sbom,
+        bool includeVex, CancellationToken ct)
     {
-        var own = await OwnAsync(customerId, ct);
-        if (!own.Releases.TryGetValue(releaseId, out var release)
-            || await db.SbomRevisions.AsNoTracking().Where(r => r.ReleaseId == releaseId).OrderByDescending(r => r.Revision).FirstOrDefaultAsync(ct) is not { } revision
+        if (await BuildAsync(customerId, sbom, includeVex, ct) is not { } built)
+        {
+            return null;
+        }
+
+        var files = new List<CustomerFile>();
+        var leftOut = new List<CustomerFileLeftOut>();
+        var room = MaxFileBytes;
+        void Add(CustomerFile file)
+        {
+            if (file.Content.Length > room)
+            {
+                leftOut.Add(new(file.ReleaseId, file.Type));
+                return;
+            }
+
+            room -= file.Content.Length;
+            files.Add(file);
+        }
+
+        foreach (var release in built.View.Releases)
+        {
+            if (release.VexStatements is not null)
+            {
+                var disclosed = built.Disclosed.GetValueOrDefault(built.Own.Releases[release.Id].ProductId) ?? [];
+                foreach (var format in new[] { VexFormat.Openvex, VexFormat.Cyclonedx })
+                {
+                    if (await vex.BuildForCustomerAsync(release.Id, format, disclosed, ct) is { } document)
+                    {
+                        Add(new(release.Id, SnakeEnumPublic.ToWire(format), document.FileName,
+                            format == VexFormat.Cyclonedx ? VexDocuments.CycloneDxMediaType : VexDocuments.OpenVexMediaType, document.Document));
+                    }
+                }
+            }
+        }
+
+        // After the VEX documents, which are small: a large SBOM then costs only itself.
+        foreach (var release in built.View.Releases.Where(r => r.SbomFormat is not null))
+        {
+            if (await SbomAsync(built.Own.Releases[release.Id], room, ct) is { } file)
+            {
+                Add(file);
+            }
+            else
+            {
+                leftOut.Add(new(release.Id, "sbom"));
+            }
+        }
+
+        return (built.View, files, leftOut);
+    }
+
+    private async Task<CustomerFile?> SbomAsync(OwnRelease release, long room, CancellationToken ct)
+    {
+        if (await db.SbomRevisions.AsNoTracking().Where(r => r.ReleaseId == release.Id).OrderByDescending(r => r.Revision).FirstOrDefaultAsync(ct) is not { } revision
             || await store.OpenAsync(revision.DocumentSha256, ct) is not { } stream)
         {
             return null;
         }
 
-        var name = string.Create(CultureInfo.InvariantCulture, $"{release.ProductExternalId}-{release.ExternalId}-sbom{SbomFormats.FileExtension(revision.Format)}").Replace('/', '_');
-        return (stream, SbomFormats.MediaType(revision.Format), name, revision.DocumentSha256);
-    }
-
-    /// <summary>A VEX document for a version the customer runs, limited to what the customer may know; null for any other version.</summary>
-    public async Task<(byte[] Document, string FileName, int Statements)?> VexAsync(Guid customerId, Guid releaseId, VexFormat format, CancellationToken ct)
-    {
-        var own = await OwnAsync(customerId, ct);
-        if (!own.Releases.TryGetValue(releaseId, out var release))
+        await using (stream)
         {
-            return null;
-        }
+            if (stream.Length > room)
+            {
+                return null;
+            }
 
-        var disclosed = Disclosed(await SentAsync(customerId, ct), await PublishedAsync(own, ct));
-        return await vex.BuildForCustomerAsync(releaseId, format, disclosed.GetValueOrDefault(release.ProductId) ?? [], ct);
+            using var content = new MemoryStream((int)stream.Length);
+            await stream.CopyToAsync(content, ct);
+            var name = string.Create(CultureInfo.InvariantCulture, $"{release.ProductExternalId}-{release.ExternalId}-sbom{SbomFormats.FileExtension(revision.Format)}").Replace('/', '_');
+            return new(release.Id, "sbom", name, SbomFormats.MediaType(revision.Format), content.ToArray());
+        }
     }
 
-    private async Task<CustomerViewPreview?> BuildAsync(Guid customerId, bool sbom, bool includeVex, CancellationToken ct)
+    private async Task<Built?> BuildAsync(Guid customerId, bool sbom, bool includeVex, CancellationToken ct)
     {
         if (await db.Customers.AsNoTracking().Where(c => c.Id == customerId).Select(c => c.Name).SingleOrDefaultAsync(ct) is not { } customerName)
         {
@@ -138,9 +201,10 @@ public sealed class CustomerViews(AftoryDbContext db, Exposure exposure, NodeEva
         var advisories = published.Select(p => new CustomerPublicAdvisory(p.Advisory.TrackingId, vulnerabilities[p.Advisory.VulnerabilityId],
             own.Products[p.Advisory.ProductId], p.Title, p.Advisory.Language, p.Number, p.ReleasedAt, p.Url, Impact(p.Advisory.VulnerabilityId, p.Advisory.ProductId))).ToList();
 
-        var (releases, heldBack) = await ReleasesAsync(own, Disclosed(sent, published), sbom, includeVex, ct);
+        var disclosed = Disclosed(sent, published);
+        var (releases, heldBack) = await ReleasesAsync(own, disclosed, sbom, includeVex, ct);
         var view = new CustomerView(organisation, customerName, now, own.Total, await InstallationsAsync(own, now, ct), releases, notices, advisories);
-        return new(view, heldBack);
+        return new(view, heldBack, own, disclosed);
     }
 
     private async Task<Own> OwnAsync(Guid customerId, CancellationToken ct)

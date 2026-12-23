@@ -5,7 +5,7 @@ import { acceptInvitation as acceptApi, type Membership } from '../api/identity'
 import { useI18n } from '../i18n/I18nProvider';
 import { navigate } from '../router';
 import { useSession } from '../session/SessionProvider';
-import { Gate } from './SignIn';
+import { Gate } from '../components/Gate';
 
 const PENDING_KEY = 'aftory.pendingInvitation';
 
@@ -39,10 +39,7 @@ function clearToken() {
   }
 }
 
-type State =
-  | { kind: 'working' }
-  | { kind: 'done'; membership: Membership }
-  | { kind: 'failed'; reason: 'invalid' | 'already' | 'missing' | 'other' };
+type State = { kind: 'working' } | { kind: 'done'; membership: Membership } | { kind: 'failed'; reason: 'invalid' | 'already' | 'missing' | 'other' };
 
 export function AcceptInvitation({ accept = acceptApi }: { accept?: typeof acceptApi }) {
   const { t } = useI18n();

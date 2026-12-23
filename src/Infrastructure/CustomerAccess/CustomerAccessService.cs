@@ -2,23 +2,13 @@
 
 using Aftory.Domain.CustomerAccess;
 using Aftory.Domain.InstalledBase;
-using Aftory.Domain.Platform;
 using Aftory.Domain.Time;
-using Aftory.Infrastructure.Identity;
 using Aftory.Infrastructure.Persistence;
 using Aftory.Infrastructure.Platform;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 
 namespace Aftory.Infrastructure.CustomerAccess;
-
-/// <summary>The operator's switch for customer views (docs/84 §2). Off: no link opens anything and none can be made.</summary>
-public sealed class CustomerViewOptions
-{
-    public bool Enabled { get; init; }
-
-    /// <summary>Requests one client address may make in a minute, counted in memory per API instance.</summary>
-    public int RequestsPerAddressPerMinute { get; init; } = 60;
-}
 
 public enum CustomerAccessError
 {
@@ -39,25 +29,20 @@ public sealed record CustomerAccessResult<T>(T? Value, CustomerAccessError Error
 /// <summary>A link as members see it; never the code.</summary>
 public sealed record CustomerAccessLinkView(CustomerAccessLink Link, string? CreatedByName, bool Active);
 
-/// <summary>A new link: <see cref="Code"/> is in this answer only.</summary>
-public sealed record IssuedCustomerAccessLink(CustomerAccessLinkView View, string Code);
+/// <summary>A new link: <see cref="Address"/> is in this answer only.</summary>
+public sealed record IssuedCustomerAccessLink(CustomerAccessLinkView View, string Address);
 
-public enum CustomerEntry
-{
-    Entered,
-    /// <summary>No such code. Says nothing about whose it might be.</summary>
-    Unknown,
-    /// <summary>A real code that no longer works: expired, withdrawn or its customer archived.</summary>
-    Ended,
-}
+/// <summary>An encrypted snapshot for passing on as a file, with its code, which is in this answer only.</summary>
+public sealed record CustomerSnapshotFile(SealedSnapshot Snapshot, string Code);
 
 /// <summary>
-/// Links to the customer view (PSCP-103, docs/84). Making, listing and withdrawing run in the member's organisation. The
-/// lookup of a presented code runs before the organisation is known, so it is the one cross-tenant read here, by SHA-256 only.
+/// Links to the customer view and encrypted files of it (PSCP-103, docs/84). Everything here runs in the member's
+/// organisation; what a link shows reaches the portal through <see cref="CustomerPortalSync"/>.
 /// </summary>
-public sealed class CustomerAccessService(AftoryDbContext db, TenantScope scope, AuditLog audit, IClock clock, CustomerViewOptions options)
+public sealed class CustomerAccessService(AftoryDbContext db, AuditLog audit, IClock clock, CustomerPortalOptions options,
+    IDataProtectionProvider protection, CustomerSnapshots snapshots)
 {
-    private static readonly TimeSpan TouchInterval = TimeSpan.FromMinutes(1);
+    internal const string SecretPurpose = "Aftory.CustomerAccess.Secret.v1";
 
     public async Task<IReadOnlyList<CustomerAccessLinkView>?> ListAsync(Guid customerId, CancellationToken ct)
     {
@@ -116,15 +101,15 @@ public sealed class CustomerAccessService(AftoryDbContext db, TenantScope scope,
             return Fail<IssuedCustomerAccessLink>(CustomerAccessError.TooMany);
         }
 
-        var code = CustomerAccessRules.Create();
+        var secret = SnapshotSeal.NewLinkSecret();
         var link = new CustomerAccessLink
         {
             Id = Guid.CreateVersion7(),
             TenantId = tenant,
             CustomerId = customerId,
             Label = trimmed,
-            CodeHash = CustomerAccessRules.Hash(code),
-            Prefix = CustomerAccessRules.PrefixOf(code),
+            PortalId = SnapshotSeal.NewPortalId(),
+            SecretProtected = protection.CreateProtector(SecretPurpose).Protect(secret),
             IncludeSbom = includeSbom,
             IncludeVex = includeVex,
             CreatedAt = now,
@@ -133,13 +118,16 @@ public sealed class CustomerAccessService(AftoryDbContext db, TenantScope scope,
         };
         db.CustomerAccessLinks.Add(link);
         audit.Add("customer_access.created", tenant, objectType: "customer_access_link", objectId: link.Id.ToString(),
-            details: new { customerId, prefix = link.Prefix, expiresAt = link.ExpiresAt, sbom = includeSbom, vex = includeVex });
+            details: new { customerId, portalId = link.PortalId, expiresAt = link.ExpiresAt, sbom = includeSbom, vex = includeVex });
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
-        return new(new(await ViewAsync(link, now, ct), code), CustomerAccessError.None);
+        return new(new(await ViewAsync(link, now, ct), options.LinkTo(link.PortalId, secret)), CustomerAccessError.None);
     }
 
-    /// <summary>Withdraws a link from the next request on. Withdrawing twice changes nothing.</summary>
+    /// <summary>
+    /// Ends a link: Aftory sends no other snapshot from now on and has the portal remove the last one. Until the portal
+    /// confirms it (<see cref="CustomerAccessLink.RemovedAt"/>), the link may still open. Withdrawing twice changes nothing.
+    /// </summary>
     public async Task<CustomerAccessLinkView?> RevokeAsync(Guid linkId, Guid actor, CancellationToken ct)
     {
         if (await db.CustomerAccessLinks.SingleOrDefaultAsync(l => l.Id == linkId, ct) is not { } link)
@@ -167,50 +155,21 @@ public sealed class CustomerAccessService(AftoryDbContext db, TenantScope scope,
     }
 
     /// <summary>
-    /// Checks a presented code and enters its organisation. Everything read afterwards must still be narrowed to
-    /// <see cref="CustomerAccessLink.CustomerId"/>: row-level security separates organisations, not customers.
+    /// An encrypted snapshot for passing on without a portal. It cannot be withdrawn or renewed, so it is made on request
+    /// only, recorded, and not kept.
     /// </summary>
-    public async Task<(CustomerEntry Entry, CustomerAccessLink? Link)> EnterAsync(string? code, CancellationToken ct)
+    public async Task<CustomerSnapshotFile?> ExportAsync(Guid customerId, bool includeSbom, bool includeVex, CancellationToken ct)
     {
-        if (!options.Enabled || !CustomerAccessRules.LooksValid(code))
+        var code = SnapshotSeal.NewFileCode();
+        if (await snapshots.SealAsync(customerId, includeSbom, includeVex, null, code, ct) is not { } snapshot)
         {
-            return (CustomerEntry.Unknown, null);
+            return null;
         }
 
-        var hash = CustomerAccessRules.Hash(code!);
-        CustomerAccessLink? link;
-        using (scope.CrossTenant())
-        {
-            link = await db.CustomerAccessLinks.IgnoreQueryFilters().AsNoTracking().SingleOrDefaultAsync(l => l.CodeHash == hash, ct);
-        }
-
-        if (link is null)
-        {
-            return (CustomerEntry.Unknown, null);
-        }
-
-        scope.Enter(link.TenantId);
-        var reason = link.RevokedAt is not null ? "revoked" : link.ExpiresAt <= clock.UtcNow ? "expired" : null;
-        if (reason is null)
-        {
-            return (CustomerEntry.Entered, link);
-        }
-
-        await audit.AppendAsync("customer_access.denied", link.TenantId, AuditOutcome.Denied, "customer_access_link", link.Id.ToString(),
-            new { reason, prefix = link.Prefix }, ct: ct);
-        return (CustomerEntry.Ended, null);
-    }
-
-    /// <summary>Records what a link was used for: every opening and every file.</summary>
-    public async Task RecordUseAsync(CustomerAccessLink link, string action, object? details, CancellationToken ct)
-    {
-        var now = clock.UtcNow;
-        audit.Add(action, link.TenantId, objectType: "customer_access_link", objectId: link.Id.ToString(),
-            details: new { customerId = link.CustomerId, prefix = link.Prefix, details });
+        audit.Add("customer_view.exported", db.CurrentTenantId, objectType: "customer", objectId: customerId.ToString(),
+            details: new { sbom = includeSbom, vex = includeVex, files = snapshot.Files, sha256 = snapshot.Sha256 });
         await db.SaveChangesAsync(ct);
-        // A plain UPDATE: a lost stamp is harmless, the audit row above is the record.
-        await db.CustomerAccessLinks.Where(l => l.Id == link.Id && (l.LastUsedAt == null || l.LastUsedAt < now - TouchInterval))
-            .ExecuteUpdateAsync(u => u.SetProperty(l => l.LastUsedAt, now), ct);
+        return new(snapshot, code);
     }
 
     private static void Withdraw(AuditLog audit, CustomerAccessLink link, DateTimeOffset now, Guid? actor, string reason)
@@ -218,8 +177,11 @@ public sealed class CustomerAccessService(AftoryDbContext db, TenantScope scope,
         link.RevokedAt = now;
         link.RevokedBy = actor;
         link.RevokedReason = reason;
+        // Without it nothing can be sealed for this link again.
+        link.SecretProtected = null;
+        link.RetryAt = null;
         audit.Add("customer_access.revoked", link.TenantId, objectType: "customer_access_link", objectId: link.Id.ToString(),
-            details: new { customerId = link.CustomerId, prefix = link.Prefix, reason });
+            details: new { customerId = link.CustomerId, portalId = link.PortalId, reason });
     }
 
     private async Task<CustomerAccessLinkView> ViewAsync(CustomerAccessLink link, DateTimeOffset now, CancellationToken ct) =>

@@ -32,7 +32,7 @@ internal sealed class PublicFormLimiter(IntakeOptions options) : IDisposable
         _views.Dispose();
     }
 
-    internal static PartitionedRateLimiter<string> Limiter(int permits, TimeSpan window) => PartitionedRateLimiter.Create<string, string>(key =>
+    private static PartitionedRateLimiter<string> Limiter(int permits, TimeSpan window) => PartitionedRateLimiter.Create<string, string>(key =>
         RateLimitPartition.GetSlidingWindowLimiter(key, _ => new SlidingWindowRateLimiterOptions
         {
             PermitLimit = Math.Max(1, permits),
@@ -42,7 +42,7 @@ internal sealed class PublicFormLimiter(IntakeOptions options) : IDisposable
             AutoReplenishment = true,
         }));
 
-    internal static TimeSpan? TryAcquire(PartitionedRateLimiter<string> limiter, IPAddress? address)
+    private static TimeSpan? TryAcquire(PartitionedRateLimiter<string> limiter, IPAddress? address)
     {
         using var lease = limiter.AttemptAcquire(Key(address));
         return lease.IsAcquired ? null : lease.TryGetMetadata(MetadataName.RetryAfter, out var after) ? after : TimeSpan.FromMinutes(10);

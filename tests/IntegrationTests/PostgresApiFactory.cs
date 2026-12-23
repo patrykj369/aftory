@@ -101,6 +101,10 @@ public class PostgresApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         await command.ExecuteNonQueryAsync();
     }
 
+    private readonly Lazy<TestPortal> _portal = new(() => new TestPortal());
+
+    public TestPortal Portal => _portal.Value;
+
     public string RawPath { get; } = Path.Combine(Path.GetTempPath(), $"aftory-raw-{Guid.NewGuid():N}");
 
     public async Task InitializeAsync() => await _db.StartAsync();
@@ -120,6 +124,10 @@ public class PostgresApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
         await _db.DisposeAsync();
         await base.DisposeAsync();
+        if (_portal.IsValueCreated)
+        {
+            await Portal.DisposeAsync();
+        }
     }
 
     public async Task EnsureMigratedAsync()
@@ -170,7 +178,9 @@ public class PostgresApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         }
         // The only Jira the tests may reach (FakeJira).
         builder.UseSetting("Jira:AllowedBaseUrls:0", FakeJira.BaseUrl);
-        builder.UseSetting("CustomerView:Enabled", "true");
+        // Customer snapshots go to a portal in memory (PSCP-103), when a test runs CustomerPortalSync.
+        builder.UseSetting("CustomerPortal:Url", TestPortal.Url);
+        builder.UseSetting("CustomerPortal:Token", TestPortal.Token);
         // Webhooks go only to the recording receiver (FakeWebhookReceiver); three attempts keep the failure path short.
         builder.UseSetting("Webhooks:AllowedHosts", $"{FakeWebhookReceiver.Host}, *.slack.receiver.test");
         builder.UseSetting("Webhooks:PublicUrl", "https://aftory.example.test/");
@@ -191,6 +201,7 @@ public class PostgresApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             services.AddSingleton(new JiraTransport(FakeJira.Instance));
             services.AddSingleton(new Aftory.Infrastructure.Notifications.WebhookTransport(FakeWebhookReceiver.Instance));
             services.AddSingleton(new Aftory.Infrastructure.Alerts.AlertTransport(FakeSmsGateway.Instance));
+            services.AddSingleton(_ => new Aftory.Infrastructure.CustomerAccess.CustomerPortalTransport(Portal.Line));
             services.AddScoped<IJobHandler, TestHandlers.Succeed>();
             services.AddScoped<IJobHandler, TestHandlers.Fail>();
             services.AddScoped<IJobHandler, TestHandlers.Flaky>();

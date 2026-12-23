@@ -81,7 +81,7 @@ Role bazy (PSCP-059, docs/17 §2a): `POSTGRES_USER` jest właścicielem schematu
 
 **Formularz zgłoszeń podatności.** `AFTORY_PUBLIC_REPORT_FORM=true` pozwala Administratorom organizacji włączyć formularz dla osób bez konta (docs/81 §4); domyślnie `false`. Ustaw poprawny `AFTORY_PUBLIC_URL`, bo z niego powstaje adres formularza. Jeśli aplikacja ma zostać w sieci wewnętrznej, wypuść na zewnątrz przez swoje proxy tylko `/report/*`, `/assets/*` i `/api/v1/public/*`. Limity na adres liczą się po adresie, który widzi kontener `web`. Za dodatkowym proxy albo NAT jest to jeden adres dla wszystkich, więc limit 5 zgłoszeń na godzinę staje się wspólny; wtedy ogranicz ruch na swoim proxy i podnieś `AFTORY_PUBLIC_REPORTS_PER_HOUR` i `AFTORY_PUBLIC_REPORT_VIEWS_PER_MINUTE`. Zmiana działa po `aftoryctl up`.
 
-**Widok dla klienta.** `AFTORY_CUSTOMER_VIEW=true` pozwala Administratorom i Security Managerom tworzyć linki, przez które jeden klient czyta swoje dane bez konta (docs/84); domyślnie `false`. Adres linku powstaje z adresu, pod którym osoba ma otwartą aplikację, więc klient musi móc wejść pod ten sam adres. Na zewnątrz wystarczy wypuścić `/customer-view`, `/assets/*` i `/api/v1/public/*`. Limit `AFTORY_CUSTOMER_VIEW_PER_MINUTE` (domyślnie 60) liczy się na adres, który widzi kontener `web`; za dodatkowym proxy jest wspólny. Wyłączenie zamyka wszystkie linki od razu, włączenie przywraca te, które nie wygasły ani nie zostały odwołane. Zmiana działa po `aftoryctl up`.
+**Widok dla klienta.** Klient nie łączy się z Aftory, więc niczego nie trzeba wystawiać. Linki wymagają osobnego portalu na serwerze dostępnym z internetu ([docs/84](84_CUSTOMER_VIEW.md) §6); w `.env` Aftory ustaw wtedy `AFTORY_CUSTOMER_PORTAL_URL` (https) i `AFTORY_CUSTOMER_PORTAL_TOKEN`, a workerowi pozwól na ruch wychodzący do tego jednego adresu. Puste wartości wyłączają linki; zaszyfrowane pliki działają zawsze. Zmiana działa po `aftoryctl up`.
 
 **AI (opcjonalne).** Domyślnie wyłączone (`AFTORY_AI_ENABLED=false`). Lokalny serwer modelu: `AFTORY_AI_LOCAL_*` (docs/72 §2). Usługi zewnętrzne z kontami organizacji: dokładne adresy HTTPS w `AFTORY_AI_EXTERNAL_ENDPOINT_1..3` (np. `https://api.openai.com/v1`, `https://api.anthropic.com`), domyślnie puste, czyli zablokowane; limity `AFTORY_AI_MAX_TASKS_PER_DAY` i `AFTORY_AI_MAX_TOKENS_PER_MONTH`. Organizacja i tak musi wybrać tryb z usługami zewnętrznymi, ustawić limit tokenów i zgodzić się na kategorie danych (docs/73). Aftory nie zakłada kont ani nie kupuje usług. Zmiana działa po `aftoryctl up`; ruch wychodzi z kontenera workera.
 
@@ -112,7 +112,7 @@ Gdy cokolwiek po kopii się nie uda, `aftoryctl` cofa sam: zatrzymuje nową wers
 ```bash
 scripts/check.sh                    # bramka; tworzy też SBOM w artifacts/sbom
 # CHANGELOG.md: zamień "## Unreleased" na "## 0.1.0 (RRRR-MM-DD)" (§6a), commit
-scripts/release.sh 0.1.0            # dist/aftory-0.1.0/ i dist/aftory-0.1.0.tar.gz z sumą
+scripts/release.sh 0.1.0            # dist/aftory-0.1.0/ i dist/aftory-0.1.0.tar.gz z sumą; osobno paczka portalu klienta aftory-portal-0.1.0 (docs/84 §6)
 scripts/host-test.sh                # T-HOST-01 na dwóch paczkach z bieżącego drzewa (§8)
 ```
 

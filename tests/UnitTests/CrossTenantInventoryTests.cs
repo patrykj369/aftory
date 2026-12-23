@@ -20,7 +20,7 @@ public class CrossTenantInventoryTests
         ["Infrastructure/Advisories/AdvisoryVendorSync.cs"] = 1,    // KEV refresh: which tenants have no catalogue or an older one
         ["Infrastructure/Ai/AiTaskRunner.cs"] = 3,                   // AI queue: claiming a task, ending abandoned ones, deleting expired ones
         ["Infrastructure/Campaigns/CampaignClosure.cs"] = 1,         // sweep: which tenants have closed campaigns
-        ["Infrastructure/CustomerAccess/CustomerAccessService.cs"] = 1, // customer link: whose code it is, before the tenant is known
+        ["Infrastructure/CustomerAccess/CustomerPortalSync.cs"] = 1, // worker: which customer links need the portal
         ["Infrastructure/Evidence/FleetEvaluator.cs"] = 1,           // sweep: which tenants have installations
         ["Infrastructure/Evidence/FleetReports.cs"] = 1,             // scheduler: which report schedules are due
         ["Infrastructure/Evidence/Retention.cs"] = 1,                // sweep: which tenants have node evaluations

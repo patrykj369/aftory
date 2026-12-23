@@ -9,7 +9,6 @@ import { CampaignDetail } from './pages/CampaignDetail';
 import { Campaigns } from './pages/Campaigns';
 import { Audit } from './pages/Audit';
 import { CustomerDetail } from './pages/CustomerDetail';
-import { CustomerViewPage } from './pages/CustomerViewPage';
 import { CustomerViewPreview } from './pages/CustomerViewPreview';
 import { DependencyTrackPanel } from './pages/DependencyTrack';
 import { JiraPanel } from './pages/Jira';
@@ -58,8 +57,6 @@ export function App() {
   // An organisation's public report form (PSCP-099): the same page for everybody, signed in or not.
   const formKey = /^\/report\/([0-9a-z]{1,100})$/i.exec(path)?.[1];
   if (formKey) return <PublicReportForm formKey={formKey} />;
-  // What a customer reads with its own link (PSCP-103): no account, and the same page for members.
-  if (path === '/customer-view') return <CustomerViewPage />;
   if (session.kind === 'loading') {
     return (
       <p className="boot" role="status">

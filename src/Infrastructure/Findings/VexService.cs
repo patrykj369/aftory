@@ -252,7 +252,7 @@ public sealed class VexService(AftoryDbContext db, ReleaseAssessments assessment
         BuildAsync(releaseId, format, null, ct);
 
     /// <summary>
-    /// The document a customer reads through its own view (PSCP-103, docs/84 §4). Nobody looks at it before it leaves, so it
+    /// The document a customer reads through its own view (PSCP-103, docs/84 §3). Nobody looks at it before it leaves, so it
     /// says only what the customer may already know: "not affected", and anything about a vulnerability in
     /// <paramref name="disclosed"/>. The reasons and evidence references of an assessment are internal and stay out.
     /// </summary>

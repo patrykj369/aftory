@@ -15,6 +15,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Api\Aftory.Api.csproj" />
+    <ProjectReference Include="..\..\src\Portal\Aftory.Portal.csproj" />
     <ProjectReference Include="..\..\src\Emitter\Aftory.Emitter.csproj" />
     <ProjectReference Include="..\..\src\Measure\Aftory.Measure.csproj" />
     <ProjectReference Include="..\..\src\Collector\Aftory.Collector.csproj" />

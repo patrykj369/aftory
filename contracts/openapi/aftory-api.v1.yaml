@@ -67,8 +67,9 @@ tags:
   - name: Customer view
     description: >-
       What one customer may read about itself (PSCP-103, docs/84): its installations, the notices it was sent, published
-      advisories, and SBOM and VEX files when the link allows them. The customer has no account; it reads with a link that
-      one member made, that names one customer, always expires and can be withdrawn. Off by default on an installation.
+      advisories, and SBOM and VEX files when the link allows them. The customer has no account and never calls this API:
+      Aftory encrypts a snapshot and sends it to a separate customer portal, or a member passes it on as an encrypted file.
+      Every route here is for members.
   - name: Notifications
     description: >-
       Optional outgoing webhooks (PSCP-086, docs/55), administrator only. Sent from this server to hosts the installation's
@@ -1121,7 +1122,7 @@ paths:
     get:
       tags: [Customer view]
       operationId: listCustomerAccessLinks
-      summary: The customer's links, newest first, at most 100. Any role. Never contains a code.
+      summary: The customer's links, newest first, at most 100. Any role. Never contains a key.
       x-aftory-status: implemented
       x-aftory-task: PSCP-103
       parameters:
@@ -1138,9 +1139,10 @@ paths:
       tags: [Customer view]
       operationId: createCustomerAccessLink
       description: >-
-        Makes a link for this customer. Administrator or Security Manager. The answer is the only place the code ever appears;
-        Aftory stores its SHA-256 and sends it to nobody. 409 when the installation has customer views off, the customer is
-        archived or already has 10 working links. Audited as customer_access.created.
+        Makes a link for this customer. Administrator or Security Manager. The answer is the only place the address with its
+        key ever appears; Aftory sends it to nobody. The link opens once the worker has sent the first snapshot to the portal,
+        usually within a minute. 409 when no customer portal is set up, the customer is archived or already has 10 working
+        links. Audited as customer_access.created and, with the first snapshot, customer_access.published.
       x-aftory-status: implemented
       x-aftory-task: PSCP-103
       parameters:
@@ -1152,7 +1154,7 @@ paths:
             schema: { $ref: '#/components/schemas/CustomerAccessLinkInput' }
       responses:
         '201':
-          description: The link with its code
+          description: The link with its address
           headers:
             Location: { schema: { type: string } }
           content:
@@ -1173,8 +1175,9 @@ paths:
       tags: [Customer view]
       operationId: revokeCustomerAccessLink
       description: >-
-        Withdraws a link from the next request on, for good. Administrator or Security Manager. Withdrawing it twice changes
-        nothing. Audited as customer_access.revoked.
+        Withdraws a link for good. Administrator or Security Manager. Aftory sends no other snapshot and has the portal remove
+        the last one; until the portal confirms it, `portal` says "removing" and the link may still open. Withdrawing it twice
+        changes nothing. Audited as customer_access.revoked and, once confirmed, customer_access.removed.
       x-aftory-status: implemented
       x-aftory-task: PSCP-103
       parameters:
@@ -1195,8 +1198,8 @@ paths:
       tags: [Customer view]
       operationId: previewCustomerView
       description: >-
-        The view as a link with SBOM and VEX would show it now, for members to check first. Any role. Works while customer
-        views are off. `assessmentsHeldBack` counts approved assessments the customer does not see, because it was not told
+        The view as a link with SBOM and VEX would show it now, for members to check first. Any role. Works without
+        a customer portal. `assessmentsHeldBack` counts approved assessments the customer does not see, because it was not told
         about those vulnerabilities.
       x-aftory-status: implemented
       x-aftory-task: PSCP-103
@@ -5016,91 +5019,33 @@ paths:
         '429': { $ref: '#/components/responses/Problem' }
         default: { $ref: '#/components/responses/Problem' }
 
-  /public/customer-view:
-    get:
+  /customers/{customerId}/customer-view/export:
+    parameters:
+      - $ref: '#/components/parameters/CustomerId'
+    post:
       tags: [Customer view]
-      operationId: getCustomerView
+      operationId: exportCustomerView
       description: >-
-        What the link's customer may read about itself, as of now. No account and no cookie; the code comes in the
-        Authorization header and names both the organisation and the customer, so the request carries no identifier. A
-        vulnerability appears only after the customer was told: a notice that was sent to it or a published advisory about a
-        product it has. 404 for an unknown code and for an installation without customer views alike, 410 for a link that
-        expired or was withdrawn. Limited per client address (429 with Retry-After). Audited as customer_view.opened.
+        An encrypted snapshot of the view, for passing on as a file; works without a customer portal. Administrator or
+        Security Manager. The answer is the only place its code ever appears, and Aftory keeps neither. The application puts
+        the snapshot into the customer's page (/customer-view/viewer.html) as one HTML file. A file cannot be withdrawn.
+        Audited as customer_view.exported with the SHA-256 of the plain document.
       x-aftory-status: implemented
       x-aftory-task: PSCP-103
-      security:
-        - customerLink: []
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CustomerViewExportInput' }
       responses:
         '200':
-          description: The view
+          description: The snapshot and its code; Cache-Control is no-store
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/CustomerView' }
+              schema: { $ref: '#/components/schemas/CustomerViewExport' }
         '404': { $ref: '#/components/responses/Problem' }
-        '410': { $ref: '#/components/responses/Problem' }
-        '429': { $ref: '#/components/responses/Problem' }
-        default: { $ref: '#/components/responses/Problem' }
-
-  /public/customer-view/releases/{releaseId}/sbom:
-    parameters:
-      - name: releaseId
-        in: path
-        required: true
-        schema: { $ref: '#/components/schemas/Id' }
-    get:
-      tags: [Customer view]
-      operationId: downloadCustomerViewSbom
-      description: >-
-        The newest SBOM of a version that one of the customer's machines verifiably runs, as it was imported. 404 for any
-        other version, a version without an SBOM and a link without SBOM alike. Audited as customer_view.downloaded.
-      x-aftory-status: implemented
-      x-aftory-task: PSCP-103
-      security:
-        - customerLink: []
-      responses:
-        '200':
-          description: The SBOM in the format it was imported in
-          content:
-            application/vnd.cyclonedx+json: { schema: { type: string, format: binary } }
-            application/vnd.cyclonedx+xml: { schema: { type: string, format: binary } }
-            application/spdx+json: { schema: { type: string, format: binary } }
-            text/spdx: { schema: { type: string, format: binary } }
-        '404': { $ref: '#/components/responses/Problem' }
-        '410': { $ref: '#/components/responses/Problem' }
-        '429': { $ref: '#/components/responses/Problem' }
-        default: { $ref: '#/components/responses/Problem' }
-
-  /public/customer-view/releases/{releaseId}/vex:
-    parameters:
-      - name: releaseId
-        in: path
-        required: true
-        schema: { $ref: '#/components/schemas/Id' }
-    get:
-      tags: [Customer view]
-      operationId: downloadCustomerViewVex
-      description: >-
-        A VEX document for a version that one of the customer's machines verifiably runs. It has only approved assessments
-        that say "not affected" or concern a vulnerability the customer was told about, with fixed neutral reasons and
-        without internal justifications or evidence references. 404 as for the SBOM. Audited as customer_view.downloaded.
-      x-aftory-status: implemented
-      x-aftory-task: PSCP-103
-      security:
-        - customerLink: []
-      parameters:
-        - name: format
-          in: query
-          schema: { enum: [openvex, cyclonedx], default: openvex }
-      responses:
-        '200':
-          description: The VEX document
-          content:
-            application/json: { schema: { type: object } }
-            application/vnd.cyclonedx+json: { schema: { type: object } }
-        '400': { $ref: '#/components/responses/Problem' }
-        '404': { $ref: '#/components/responses/Problem' }
-        '410': { $ref: '#/components/responses/Problem' }
-        '429': { $ref: '#/components/responses/Problem' }
         default: { $ref: '#/components/responses/Problem' }
 
   /cra-candidates:
@@ -8177,13 +8122,6 @@ components:
       type: http
       scheme: bearer
       description: Per-source credential scoped to one tenant and its allowed nodes and kinds (FR-040, PSCP-020). Not usable for the UI.
-    customerLink:
-      type: http
-      scheme: bearer
-      description: >-
-        Code of a customer's link, `aft_cus_…` (PSCP-103, docs/84). Reads the view of one customer and nothing else, until it
-        expires (at most 365 days) or is withdrawn. Accepted only under /public/customer-view.
-
   parameters:
     NoticeId:
       name: noticeId
@@ -12296,26 +12234,36 @@ components:
 
     CustomerAccessLink:
       type: object
-      required: [id, label, prefix, includeSbom, includeVex, createdAt, createdByName, expiresAt, lastUsedAt, revokedAt, revokedReason, active]
+      required: [id, label, portalId, includeSbom, includeVex, createdAt, createdByName, expiresAt, revokedAt, revokedReason, active, portal, publishedAt, lastError, opens, lastOpenedAt]
       properties:
         id: { $ref: '#/components/schemas/Id' }
         label: { type: string }
-        prefix: { type: string, description: The first characters of the code, to tell links apart. }
+        portalId: { type: string, pattern: '^[0-9a-f]{32}$', description: Where the snapshot lies on the portal; the first part of the address behind the hash. Not secret. }
         includeSbom: { type: boolean }
         includeVex: { type: boolean }
         createdAt: { type: string, format: date-time }
         createdByName: { type: [string, 'null'] }
         expiresAt: { type: string, format: date-time }
-        lastUsedAt: { type: [string, 'null'], format: date-time, description: To the minute; the audit has every use. }
         revokedAt: { type: [string, 'null'], format: date-time }
         revokedReason: { enum: [person, customer_archived, null] }
-        active: { type: boolean }
+        active: { type: boolean, description: Neither withdrawn nor expired. }
+        portal:
+          enum: [waiting, sent, failed, removing, removed]
+          description: >-
+            Where the snapshot stands. With "failed" the customer still reads the snapshot of `publishedAt`, if there is one.
+        publishedAt: { type: [string, 'null'], format: date-time, description: When the portal last took a snapshot. }
+        lastError:
+          type: [string, 'null']
+          description: 'Why the last attempt failed: unreachable, timeout, token, not_a_portal, too_large, closed, key_lost or http_ with the status.'
+        opens: { type: integer, minimum: 0, description: As reported by the portal with the last contact. }
+        lastOpenedAt: { type: [string, 'null'], format: date-time }
 
     CustomerAccessLinkList:
       type: object
-      required: [enabled, items, lifetimeDays, defaultLifetimeDays, maxActive]
+      required: [portalUrl, refreshMinutes, items, lifetimeDays, defaultLifetimeDays, maxActive]
       properties:
-        enabled: { type: boolean, description: Whether the operator opened customer views on this installation. }
+        portalUrl: { type: [string, 'null'], description: The customer portal the operator set up; null when there is none and only files can be made. }
+        refreshMinutes: { type: number, description: How old a snapshot may get before the next one is sent. }
         items:
           type: array
           items: { $ref: '#/components/schemas/CustomerAccessLink' }
@@ -12325,10 +12273,27 @@ components:
 
     IssuedCustomerAccessLink:
       type: object
-      required: [link, code]
+      required: [link, address]
       properties:
         link: { $ref: '#/components/schemas/CustomerAccessLink' }
-        code: { type: string, description: Shown once. }
+        address: { type: string, description: 'Shown once: the portal, then behind the hash the slot and the key that decrypts the snapshot.' }
+
+    CustomerViewExportInput:
+      type: object
+      additionalProperties: false
+      properties:
+        includeSbom: { type: boolean, default: false }
+        includeVex: { type: boolean, default: false }
+
+    CustomerViewExport:
+      type: object
+      required: [code, snapshot, asOf, files, sha256]
+      properties:
+        code: { type: string, description: 'Shown once: 24 characters of Crockford Base32 in groups of four.' }
+        snapshot: { type: string, description: 'JWE in compact form (dir, A256GCM, DEF); see docs/84 §4.' }
+        asOf: { type: string, format: date-time }
+        files: { type: integer, description: SBOM and VEX files inside. }
+        sha256: { type: string, description: Of the plain document; the same value as in the audit. }
 
     CustomerImpactRow:
       type: object

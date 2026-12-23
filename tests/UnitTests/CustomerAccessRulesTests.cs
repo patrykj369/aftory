@@ -2,39 +2,15 @@
 
 using Aftory.Domain.CustomerAccess;
 using Aftory.Domain.Findings;
-using Aftory.Domain.Identity;
+using Aftory.Infrastructure.CustomerAccess;
 using Aftory.Infrastructure.Findings;
 
 namespace Aftory.UnitTests;
 
-/// <summary>PSCP-103: the code of a customer's link, when a link works, and which decisions a customer may read (docs/84).</summary>
+/// <summary>PSCP-103: when a link works, and which decisions a customer may read (docs/84).</summary>
 public class CustomerAccessRulesTests
 {
     private static readonly DateTimeOffset Now = new(2026, 12, 23, 12, 0, 0, TimeSpan.Zero);
-
-    [Fact]
-    public void A_code_is_marked_random_and_only_its_hash_and_prefix_are_kept()
-    {
-        var a = CustomerAccessRules.Create();
-
-        Assert.NotEqual(a, CustomerAccessRules.Create());
-        Assert.True(CustomerAccessRules.LooksValid(a));
-        Assert.Equal(a[..12], CustomerAccessRules.PrefixOf(a));
-        Assert.Equal(64, CustomerAccessRules.Hash(a).Length);
-        Assert.DoesNotContain(a[8..], CustomerAccessRules.Hash(a), StringComparison.Ordinal);
-        Assert.False(ApiTokenRules.IsPersonalToken(a));
-        Assert.False(ApiTokenRules.LooksValid(a));
-    }
-
-    [Theory]
-    [InlineData(null)]
-    [InlineData("")]
-    [InlineData("aft_cus_")]
-    [InlineData("aft_pat_0123456789012345678901234567890123456789012")]
-    [InlineData("aft_cus_012345678901234567890123456789012345678901")]
-    [InlineData("aft_cus_01234567890123456789012345678901234567890 2")]
-    [InlineData("aft_cus_0123456789012345678901234567890123456789ąęć")]
-    public void Anything_else_is_not_a_code(string? value) => Assert.False(CustomerAccessRules.LooksValid(value));
 
     [Fact]
     public void A_link_works_until_the_moment_it_expires_or_is_withdrawn()
@@ -68,14 +44,49 @@ public class CustomerAccessRulesTests
         }
     }
 
+    [Theory]
+    [InlineData("", "", true)]
+    [InlineData("https://customers.example.test", Token, true)]
+    [InlineData("https://example.test/customers/", Token, true)]
+    [InlineData("http://customers.example.test", Token, false)]
+    [InlineData("customers.example.test", Token, false)]
+    [InlineData("https://user@customers.example.test", Token, false)]
+    [InlineData("https://customers.example.test/?a=b", Token, false)]
+    [InlineData("https://customers.example.test", "", false)]
+    [InlineData("https://customers.example.test", "short", false)]
+    public void A_half_made_portal_setting_stops_the_start(string url, string token, bool ok)
+    {
+        var options = new CustomerPortalOptions { Url = url, Token = token };
+        if (ok)
+        {
+            Assert.Equal(url.Length > 0, options.Validated().Enabled);
+        }
+        else
+        {
+            Assert.Throws<InvalidOperationException>(options.Validated);
+        }
+    }
+
+    [Fact]
+    public void A_link_keeps_its_slot_and_key_behind_the_hash()
+    {
+        var options = new CustomerPortalOptions { Url = "https://example.test/customers/", Token = Token };
+
+        var address = new Uri(options.LinkTo("0123", "key"));
+
+        Assert.Equal("/customers/", address.PathAndQuery);
+        Assert.Equal("#0123.key", address.Fragment);
+    }
+
+    private const string Token = "synthetic-synthetic-synthetic-synthetic";
+
     private static CustomerAccessLink Link() => new()
     {
         Id = Guid.NewGuid(),
         TenantId = Guid.NewGuid(),
         CustomerId = Guid.NewGuid(),
         Label = "IT",
-        CodeHash = "",
-        Prefix = "",
+        PortalId = SnapshotSeal.NewPortalId(),
         CreatedAt = Now,
         ExpiresAt = Now.AddDays(7),
     };

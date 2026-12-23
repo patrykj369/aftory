@@ -28,7 +28,7 @@ Różnica jest w dowodzie. ArtefactFlow pisze o swojej bazie instalacji: „It r
 | Publiczne advisory CSAF | Tak, podpisane (PSCP-100) | Tak, podpisane, Enterprise | Nie podano | Nie podano | Nie podano |
 | Przyjmowanie zgłoszeń podatności | Tak (PSCP-099) | Tak, każdy plan | Nie podano | Nie podano | Nie podano |
 | Dokumentacja techniczna wydania | Tak, lista braków i paczka (PSCP-102) | Tak, od Business | Nie podano | Nie podano | Nie podano |
-| Portal klienta | Widok tylko do odczytu przez wygasający link, bez kont (PSCP-103, w PR 2026-12-23) | Nie podano | Tak | Tak | Nie podano |
+| Portal klienta | Widok tylko do odczytu na osobnym portalu albo w zaszyfrowanym pliku, bez kont (PSCP-103, w PR 2026-12-23) | Nie podano | Tak | Tak | Nie podano |
 | Na własnym serwerze | Tak | Nie podano | Tak, open source | Nie sprawdzono | Tak, open source |
 | Cena publiczna | Nieustalona | 125, 750 i 2000 EUR/mies. netto, wyżej wycena | Community za darmo; Pro od 80, Business od 160 USD/mies.; Enterprise od 59 000 USD/rok | Nie sprawdzono | Za darmo |
 

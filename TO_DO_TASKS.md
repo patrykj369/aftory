@@ -66,7 +66,7 @@ Uzasadnienie i kolejność: [docs/78](docs/78_COMPETITORS.md) §4, [docs/77](doc
 
 | ID | P | Zadanie | Zależności | AC / wymagania |
 |---|---|---|---|---|
-| PSCP-103 | P1 | Widok dla klienta: jego instalacje, advisory, SBOM i VEX | 084, 100 | Tylko odczyt, zakres jednego klienta, wygasający dostęp i odwołanie, audyt, testy izolacji; sposób wejścia wybrał właściciel 2026-12-23 (link z kodem). **Gotowe w PR** ([docs/84](docs/84_CUSTOMER_VIEW.md), ADR-032); do DONE po scaleniu |
+| PSCP-103 | P1 | Widok dla klienta: jego instalacje, advisory, SBOM i VEX | 084, 100 | Tylko odczyt, zakres jednego klienta, wygasający dostęp i odwołanie, audyt, testy izolacji; sposób wejścia wybrał właściciel 2026-12-23: link z kluczem, osobny portal bez dostępu do Aftory i zaszyfrowany plik. **Gotowe w PR** ([docs/84](docs/84_CUSTOMER_VIEW.md), ADR-032); do DONE po scaleniu |
 | PSCP-104 | P0 | Aftory jako produkt w rozumieniu CRA | — | Przed pierwszym publicznym wydaniem: `SECURITY.md` z kontaktem i polityką, ocena ryzyka, okres wsparcia (decyzja właściciela), procedura zgłoszeń art. 14, informacje z zał. II |
 
 ## Kolejne języki dla SDK (decyzja właściciela 2026-12-23)

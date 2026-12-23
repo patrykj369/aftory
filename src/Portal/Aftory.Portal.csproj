@@ -1,0 +1,7 @@
+<!-- SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 -->
+<!-- Stands on a public server, apart from Aftory: no reference to its projects and no packages, on purpose (ADR-032). -->
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <ItemGroup>
+    <InternalsVisibleTo Include="Aftory.IntegrationTests" />
+  </ItemGroup>
+</Project>

@@ -5,7 +5,7 @@ import * as intakeApi from '../api/intake';
 import type { PublicForm } from '../api/intake';
 import { emptyReport, ReportFields, toReportText } from '../components/ReportFields';
 import { useI18n } from '../i18n/I18nProvider';
-import { Gate } from './SignIn';
+import { Gate } from '../components/Gate';
 
 export type PublicFormClient = Pick<typeof intakeApi, 'getPublicForm' | 'submitPublicReport'>;
 

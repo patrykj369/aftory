@@ -122,7 +122,7 @@ export function CustomerDetail({ tenant, customerId, client = defaultClient }: {
 
       <SecurityContactsPanel tenant={tenant} customerId={c.id} archived={archived} />
 
-      <CustomerAccessPanel tenant={tenant} customerId={c.id} archived={archived} />
+      <CustomerAccessPanel tenant={tenant} customerId={c.id} customerExternalId={c.externalId} archived={archived} />
 
       <EvidencePackPanel tenant={tenant} customerId={c.id} />
 

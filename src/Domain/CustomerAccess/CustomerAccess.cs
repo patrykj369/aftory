@@ -1,15 +1,14 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
-using System.Security.Cryptography;
-using System.Text;
 using Aftory.Domain.Identity;
 
 namespace Aftory.Domain.CustomerAccess;
 
 /// <summary>
-/// A link that lets one customer read its own view without an account (PSCP-103, docs/84). The customer stays data of the
-/// organisation, not an organisation or a user of Aftory. Only the SHA-256 of the code is stored; the code is shown once,
-/// to the person who made the link and passes it on. A link names one customer, only reads and always expires.
+/// A link that lets one customer read its own view without an account (PSCP-103, docs/84). The customer never reaches
+/// Aftory: Aftory encrypts a snapshot of the view with the link's own key and sends it out to a separate portal, where it
+/// lies in the slot <see cref="PortalId"/>. The key is in the link, never in what is sent. A link names one customer, only
+/// reads and always expires.
 /// </summary>
 public sealed class CustomerAccessLink : ITenantOwned
 {
@@ -19,33 +18,53 @@ public sealed class CustomerAccessLink : ITenantOwned
 
     /// <summary>Who or what the link is for, in the organisation's own words. The customer never sees it.</summary>
     public required string Label { get; init; }
-    public required string CodeHash { get; init; }
 
-    /// <summary>The first characters of the code (<c>aft_cus_</c> plus four), so people can tell links apart.</summary>
-    public required string Prefix { get; init; }
+    /// <summary>Where the snapshot lies on the portal: 128 random bits in hex. Says nothing about the customer.</summary>
+    public required string PortalId { get; init; }
 
-    /// <summary>Whether the SBOMs of the versions the customer runs can be downloaded.</summary>
+    /// <summary>The link's secret, encrypted with the platform's data-protection keys so that snapshots can be renewed. Null once the link ended.</summary>
+    public string? SecretProtected { get; set; }
+
+    /// <summary>Whether snapshots carry the SBOMs of the versions the customer runs.</summary>
     public bool IncludeSbom { get; init; }
 
-    /// <summary>Whether a VEX document for those versions can be downloaded.</summary>
+    /// <summary>Whether snapshots carry a VEX document for those versions.</summary>
     public bool IncludeVex { get; init; }
 
     public DateTimeOffset CreatedAt { get; init; }
     public Guid CreatedBy { get; init; }
     public DateTimeOffset ExpiresAt { get; init; }
-    public DateTimeOffset? LastUsedAt { get; set; }
+
+    /// <summary>When the portal last accepted a snapshot.</summary>
+    public DateTimeOffset? PublishedAt { get; set; }
+
+    /// <summary>When Aftory last began to send. Null: nothing of this link can lie on the portal.</summary>
+    public DateTimeOffset? LastAttemptAt { get; set; }
+
+    /// <summary>Why the last attempt to reach the portal failed, as a code (docs/84 §5); null after a success.</summary>
+    public string? LastError { get; set; }
+
+    /// <summary>Set with <see cref="LastError"/>: not before this time again.</summary>
+    public DateTimeOffset? RetryAt { get; set; }
+
+    /// <summary>How often the snapshot was fetched and when last, as the portal reports it. The portal is outside, so this is a hint, not evidence.</summary>
+    public int Opens { get; set; }
+    public DateTimeOffset? LastOpenedAt { get; set; }
+
     public DateTimeOffset? RevokedAt { get; set; }
     public Guid? RevokedBy { get; set; }
 
     /// <summary>person, or customer_archived.</summary>
     public string? RevokedReason { get; set; }
 
+    /// <summary>When the portal confirmed that the snapshot of an ended link is gone.</summary>
+    public DateTimeOffset? RemovedAt { get; set; }
+
     public bool IsActive(DateTimeOffset now) => RevokedAt is null && ExpiresAt > now;
 }
 
 public static class CustomerAccessRules
 {
-    public const string Marker = "aft_cus_";
     public const int MaxLabelLength = 100;
 
     /// <summary>Links of one customer that work at the same time.</summary>
@@ -55,17 +74,6 @@ public static class CustomerAccessRules
     public static readonly IReadOnlyList<int> LifetimeDays = [7, 30, 90, 180, 365];
 
     public const int DefaultLifetimeDays = 90;
-
-    public static string Create() =>
-        Marker + Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
-
-    public static string Hash(string code) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(code)));
-
-    public static string PrefixOf(string code) => code[..(Marker.Length + 4)];
-
-    public static bool LooksValid(string? code) =>
-        code is { Length: 51 } && code.StartsWith(Marker, StringComparison.Ordinal)
-        && code[Marker.Length..].All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_');
 }
 
 /// <summary>Where one installation stands for a vulnerability the customer was told about. Anything short of evidence is not confirmed.</summary>

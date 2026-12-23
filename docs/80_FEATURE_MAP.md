@@ -11,7 +11,7 @@ Stan na 2026-12-23. „Jest” znaczy: na main, z testami w repozytorium (DONE_T
 |---|---|---|---|
 | Produkty i wydania | Rejestr, manifesty, rozpoznawanie wydań, koniec wsparcia, kanały i terminy; lista gotowości, dokumenty z wersjami i paczka ZIP (PSCP-102) | — | — |
 | SBOM i VEX | CycloneDX JSON i XML, SPDX, OpenVEX, import i eksport | — | — |
-| Klienci i instalacje | Rejestr, import CSV, synchronizacja z CRM, flota, raporty cykliczne; widok dla klienta przez wygasający link (PSCP-103, w PR) | — | — |
+| Klienci i instalacje | Rejestr, import CSV, synchronizacja z CRM, flota, raporty cykliczne; widok dla klienta na osobnym portalu albo w zaszyfrowanym pliku (PSCP-103, w PR) | — | — |
 | Dowód, co działa | SDK .NET i Java, pomiar przez operatora, podpisane raporty offline, planer luk | SDK dla Pythona, Node.js, C/C++, PHP, Go i Rust; pomiar potwierdzony na Windows/IIS | PSCP-105–110; pilotaż, PSCP-055 |
 | Wykrywanie podatności | Monitoring OSV, NVD, MSRC, KEV; Dependency-Track; Trivy, Grype, OSV-Scanner, SARIF; EPSS z pliku; zgłoszenia od badaczy i klientów z terminami, `security.txt` i opcjonalnym formularzem (PSCP-099) | — | — |
 | Alerty | Reguły, kanały, eskalacja, webhooki, Slack, Teams | — | — |

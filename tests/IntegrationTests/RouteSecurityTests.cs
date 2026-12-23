@@ -23,11 +23,9 @@ public class RouteSecurityTests(PostgresApiFactory factory) : IClassFixture<Post
     /// <summary>
     /// Routes anyone may call: login starts the OIDC flow, logout only ends one's own session, system info is tenant-free.
     /// The public report form (PSCP-099, docs/81 §4) answers 404 unless the operator and the organisation both open it.
-    /// The customer view (PSCP-103, docs/84 §5) checks a link's code itself and answers 404 without one.
     /// </summary>
     private static readonly string[] Anonymous = ["GET /api/v1/auth/login", "POST /api/v1/auth/logout", "GET /api/v1/system/info",
-        "GET /api/v1/public/vulnerability-form/{formKey}", "POST /api/v1/public/vulnerability-form/{formKey}",
-        "GET /api/v1/public/customer-view", "GET /api/v1/public/customer-view/releases/{releaseId:guid}/sbom", "GET /api/v1/public/customer-view/releases/{releaseId:guid}/vex"];
+        "GET /api/v1/public/vulnerability-form/{formKey}", "POST /api/v1/public/vulnerability-form/{formKey}"];
 
     /// <summary>
     /// Routes for a signed-in person before any tenant is chosen: the CSRF token, one's own memberships, accepting an

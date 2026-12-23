@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-import { useState } from 'react';
 import type { CustomerView, Impact, ImpactRow, ViewFile, ViewRelease } from '../api/customerView';
-import { useI18n } from '../i18n/I18nProvider';
+import { useI18n } from '../i18n/core';
 import type { MessageKey } from '../i18n/messages';
 
 const impactTag: Record<Impact, string> = {
@@ -54,12 +53,19 @@ function ImpactList({ rows }: { rows: ImpactRow[] }) {
 }
 
 /**
- * What one customer sees about itself (PSCP-103, docs/84 §3): the page behind a link and the preview in the app are this
- * same content. Without `onDownload` files are only named.
+ * What one customer sees about itself (PSCP-103, docs/84 §3): the customer's page and the preview in the app are this same
+ * content. Without `onDownload` files are only named; a file that did not fit into the snapshot is named as `leftOut`.
  */
-export function CustomerViewContent({ view, onDownload }: { view: CustomerView; onDownload?: (release: ViewRelease, file: ViewFile) => Promise<void> }) {
+export function CustomerViewContent({
+  view,
+  onDownload,
+  leftOut = [],
+}: {
+  view: CustomerView;
+  onDownload?: (release: ViewRelease, file: ViewFile) => void;
+  leftOut?: { releaseId: string; type: ViewFile }[];
+}) {
   const { t, locale, formatDate } = useI18n();
-  const [failed, setFailed] = useState(false);
   const messages = [
     ...view.notices.map((n) => ({
       key: `n:${n.vulnerability}:${n.product}`,
@@ -96,13 +102,13 @@ export function CustomerViewContent({ view, onDownload }: { view: CustomerView; 
   const documents = view.releases.filter((r) => r.sbomFormat !== null || r.vexStatements !== null);
   const hasVex = documents.some((r) => r.vexStatements !== null);
 
-  const get = (release: ViewRelease, file: ViewFile) => {
-    setFailed(false);
-    onDownload?.(release, file).catch(() => setFailed(true));
-  };
   const fileButton = (release: ViewRelease, file: ViewFile, label: string) =>
-    onDownload ? (
-      <button type="button" className="link-button" onClick={() => get(release, file)} aria-label={`${label}, ${release.product} ${release.version}`}>
+    leftOut.some((x) => x.releaseId === release.id && x.type === file) ? (
+      <span className="hint">
+        {label}: {t('cview.tooLarge').replace('{organisation}', view.organisation)}
+      </span>
+    ) : onDownload ? (
+      <button type="button" className="link-button" onClick={() => onDownload(release, file)} aria-label={`${label}, ${release.product} ${release.version}`}>
         {label}
       </button>
     ) : (
@@ -203,11 +209,6 @@ export function CustomerViewContent({ view, onDownload }: { view: CustomerView; 
       {documents.length > 0 && (
         <section className="panel" aria-labelledby="cview-documents">
           <h2 id="cview-documents">{t('cview.documents')}</h2>
-          {failed && (
-            <p className="notice" role="alert">
-              {t('cview.downloadFailed')}
-            </p>
-          )}
           <div className="table-wrap">
             <table className="table table--stack">
               <caption className="visually-hidden">{t('cview.documents')}</caption>

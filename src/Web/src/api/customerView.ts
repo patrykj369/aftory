@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// The customer view (PSCP-103, docs/84). Members manage links with their session; the customer reads with the link's
-// code as a bearer value and no session at all.
+// The customer view (PSCP-103, docs/84) for members. The customer's side is src/viewer, a page of its own that never
+// calls this API.
 import { api } from './client';
-import { saveFileWith as saveFile } from './download';
+import { saveBlob } from './download';
 
 export type Impact = 'affected' | 'fixed' | 'not_affected' | 'not_confirmed';
 
@@ -70,23 +70,30 @@ export interface CustomerViewPreview {
   assessmentsHeldBack: number;
 }
 
+export type PortalState = 'waiting' | 'sent' | 'failed' | 'removing' | 'removed';
+
 export interface AccessLink {
   id: string;
   label: string;
-  prefix: string;
+  portalId: string;
   includeSbom: boolean;
   includeVex: boolean;
   createdAt: string;
   createdByName: string | null;
   expiresAt: string;
-  lastUsedAt: string | null;
   revokedAt: string | null;
   revokedReason: 'person' | 'customer_archived' | null;
   active: boolean;
+  portal: PortalState;
+  publishedAt: string | null;
+  lastError: string | null;
+  opens: number;
+  lastOpenedAt: string | null;
 }
 
 export interface AccessLinkList {
-  enabled: boolean;
+  portalUrl: string | null;
+  refreshMinutes: number;
   items: AccessLink[];
   lifetimeDays: number[];
   defaultLifetimeDays: number;
@@ -102,25 +109,45 @@ export interface AccessLinkInput {
 
 export type ViewFile = 'sbom' | 'openvex' | 'cyclonedx';
 
+/** What a snapshot holds once decrypted (docs/84 §4). */
+export interface SnapshotDocument {
+  version: number;
+  view: CustomerView;
+  files: { releaseId: string; type: ViewFile; fileName: string; mediaType: string; content: string }[];
+  leftOut: { releaseId: string; type: ViewFile }[];
+}
+
+export interface SealedView {
+  code: string;
+  snapshot: string;
+  asOf: string;
+  files: number;
+  sha256: string;
+}
+
 export const listAccessLinks = (tenantId: string, customerId: string, signal?: AbortSignal) =>
   api<AccessLinkList>(`/customers/${customerId}/access-links`, { tenantId, signal });
 
 export const createAccessLink = (tenantId: string, customerId: string, body: AccessLinkInput) =>
-  api<{ link: AccessLink; code: string }>(`/customers/${customerId}/access-links`, { method: 'POST', body, tenantId });
+  api<{ link: AccessLink; address: string }>(`/customers/${customerId}/access-links`, { method: 'POST', body, tenantId });
 
 export const revokeAccessLink = (tenantId: string, linkId: string) => api<AccessLink>(`/customer-access-links/${linkId}/revoke`, { method: 'POST', tenantId });
 
 export const previewCustomerView = (tenantId: string, customerId: string, signal?: AbortSignal) =>
   api<CustomerViewPreview>(`/customers/${customerId}/customer-view`, { tenantId, signal });
 
-const bearer = (code: string) => ({ Authorization: `Bearer ${code}` });
+/** Where a file carries its snapshot; the empty element is in the page of the viewer build (viewer.html). */
+const slot = '<script type="application/jose" id="snapshot"></script>';
 
-export const getCustomerView = (code: string, signal?: AbortSignal) => api<CustomerView>('/public/customer-view', { headers: bearer(code), signal });
-
-/** The code sits behind the #, the part of an address that browsers never send to a server. */
-export const customerViewAddress = (code: string) => `${window.location.origin}/customer-view#${code}`;
-
-export async function downloadViewFile(code: string, release: ViewRelease, file: ViewFile) {
-  const path = file === 'sbom' ? 'sbom' : `vex?format=${file}`;
-  await saveFile(`/api/v1/public/customer-view/releases/${release.id}/${path}`, bearer(code), `${file}.json`);
+/**
+ * Downloads the customer's page with an encrypted snapshot inside and returns its code. The page is fetched first: without
+ * it there would be an export on record that nobody got.
+ */
+export async function downloadSealedView(tenantId: string, customerId: string, fileName: string, body: Pick<AccessLinkInput, 'includeSbom' | 'includeVex'>) {
+  const response = await fetch('/customer-view/viewer.html', { credentials: 'same-origin' });
+  const page = response.ok ? await response.text() : '';
+  if (page.split(slot).length !== 2) throw new Error('The page for the file is missing from this build.');
+  const sealed = await api<SealedView>(`/customers/${customerId}/customer-view/export`, { method: 'POST', body, tenantId });
+  saveBlob(new Blob([page.replace(slot, slot.replace('><', `>${sealed.snapshot}<`))], { type: 'text/html' }), fileName);
+  return sealed.code;
 }
