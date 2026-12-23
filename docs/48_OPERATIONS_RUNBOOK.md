@@ -66,7 +66,7 @@ scripts/restore.sh backups/aftory-<czas> --yes          # zastępuje bieżące d
 |---|---|
 | `verify` przed kopią | `dotnet Aftory.Api.dll verify` w kontenerze `api`: brak oczekujących migracji, obecne wyzwalacze historii (co najmniej 70), liczby wierszy kluczowych tabel, SHA-256 każdego zapisanego dokumentu zgodne z bazą. |
 | Baza | `pg_dump -Fc --no-owner` (spójna migawka bez zatrzymywania aplikacji). |
-| Dokumenty | `tar` wolumenu `raw-data` obrazem `postgres:17-alpine`, który już jest na maszynie. Dokumenty są tylko dopisywane, więc plik dodany w trakcie kopii najwyżej nie ma jeszcze wiersza w bazie. |
+| Dokumenty | `tar` wolumenu `raw-data` obrazem usługi `db`, który już jest na maszynie. Dokumenty są tylko dopisywane, więc plik dodany w trakcie kopii najwyżej nie ma jeszcze wiersza w bazie. |
 | Manifest | `manifest.txt`: czas, migracja, SHA-256 obu plików, czasy kroków. Katalog `700`, pliki `600`. |
 
 Odtworzenie sprawdza manifest, zatrzymuje `api`, `worker` i `web`, tworzy bazę od nowa, `pg_restore` (bez grantów), rozpakowuje dokumenty, uruchamia `migrate` (role i granty), uruchamia usługi, czeka na healthcheck i porównuje wynik `verify` z zapisanym przy kopii. Różnica to błąd odtworzenia, nie ostrzeżenie.

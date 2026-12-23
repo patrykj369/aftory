@@ -69,12 +69,12 @@ Od kategorii zależy, czy producent może sam ocenić zgodność. Załącznik II
 | Obszar | Stan | Do zrobienia przed pierwszym wydaniem |
 |---|---|---|
 | SBOM | Powstaje w bramce i trafia do paczki | Nic |
-| Skan podatności, testy bezpieczeństwa, threat model | W bramce i docs/47 | Nic |
-| Kontakt do zgłoszeń i polityka ujawniania | Brak `SECURITY.md` | PSCP-104 |
-| Ocena ryzyka w rozumieniu art. 13 | Threat model jest dobrym początkiem, nie obejmuje całej oceny | PSCP-104 |
-| Okres wsparcia | Nieokreślony | Decyzja właściciela, PSCP-104. Pięć lat to realne zobowiązanie: poprawki bezpieczeństwa są bezpłatne także dla Community |
-| Konto w SRP i procedura na 24 h | Brak | PSCP-104. Konto EU Login z MFA zakłada właściciel |
-| Instrukcja dla użytkownika (zał. II) | Część w docs/49 | PSCP-104 |
+| Skan podatności, testy bezpieczeństwa, threat model | W bramce i docs/47; obrazy z paczki skanuje `scripts/image-scan.sh` od PSCP-104 | Nic |
+| Kontakt do zgłoszeń i polityka ujawniania | [SECURITY.md](../SECURITY.md) | Akceptacja właściciela |
+| Ocena ryzyka w rozumieniu art. 13 | [docs/92](92_RISK_ASSESSMENT.md), pięć ryzyk do prowadzenia | Decyzje właściciela z §5 tego dokumentu |
+| Okres wsparcia | Nieokreślony | Decyzja właściciela; do tego czasu `scripts/release.sh` nie zbuduje wersji końcowej. Pięć lat to realne zobowiązanie: poprawki bezpieczeństwa są bezpłatne także dla Community |
+| Procedura na 24 h i konto do zgłoszeń | [docs/93](93_REPORTING_PROCEDURE.md) | Konto EU Login z MFA zakłada właściciel. Producenta w SRP rejestruje się dopiero przy pierwszym zgłoszeniu, tak zaleca ENISA |
+| Instrukcja dla użytkownika (zał. II) | [docs/94](94_SECURITY_INFORMATION.md), po polsku i angielsku, w paczce | Adres pocztowy i strona producenta. `INSTALL.md` i `RUNBOOK.md` są tylko po polsku: tłumaczenie przed sprzedażą za granicę |
 | Ocena zgodności, deklaracja UE, znak CE | Nie dotyczy przed 11.12.2027 | Q3–Q4 2027 |
 
 Za naruszenie obowiązków z załącznika I, art. 13 i 14 grozi do 15 mln euro lub 2,5% światowego obrotu. Mikro- i małe przedsiębiorstwa nie są karane za samo niedotrzymanie terminu 24 h (art. 64 ust. 10).
@@ -85,7 +85,7 @@ Terminy orientacyjne, bez zobowiązania. Funkcje prowadzi PSCP-078.
 
 | Kiedy | Co |
 |---|---|
-| Przed pierwszym wydaniem | PSCP-104: `SECURITY.md`, ocena ryzyka, okres wsparcia, procedura zgłoszeń dla samego Aftory |
+| Przed pierwszym wydaniem | PSCP-104: `SECURITY.md`, ocena ryzyka, procedura zgłoszeń i informacje dla użytkownika (przygotowane 2026-12-24); okres wsparcia i konto EU Login czekają na właściciela |
 | Q1 2027 | PSCP-101 poważne incydenty (zrobione 2026-12-23), PSCP-099 przyjmowanie zgłoszeń (zrobione 2026-12-23) |
 | Q2 2027 | PSCP-100 publiczne advisory w CSAF (zrobione 2026-12-23), PSCP-102 dokumentacja wydania (zrobione 2026-12-23) |
 | Q3 2027 | PSCP-103 widok dla klienta (zrobione 2026-12-23); ponowna ocena kategorii Aftory i stanu norm |

@@ -53,9 +53,9 @@ cleanup() {
 trap cleanup EXIT
 
 if [ -z "${AFTORY_HOST_TEST_SKIP_BUILD:-}" ]; then
-  # Test versions have no section in CHANGELOG.md; the release-notes check is for real releases only.
-  AFTORY_RELEASE_NOTES_OPTIONAL=1 "$root/scripts/release.sh" "$v1"
-  AFTORY_RELEASE_NOTES_OPTIONAL=1 "$root/scripts/release.sh" "$v2"
+  # Test versions have no section in CHANGELOG.md; the checks and the image scan are for real releases only.
+  AFTORY_TEST_BUNDLE=1 "$root/scripts/release.sh" "$v1"
+  AFTORY_TEST_BUNDLE=1 "$root/scripts/release.sh" "$v2"
 fi
 
 # With AFTORY_HOST_TEST_SKIP_BUILD the images of an earlier run are gone from Docker; take them from the bundle.
@@ -69,11 +69,13 @@ printf 'FROM aftory/api:%s\nENTRYPOINT ["sh", "-c", "echo simulated migration fa
   docker build -q -t "aftory/api:$broken" - >/dev/null
 docker tag "aftory/worker:$v2" "aftory/worker:$broken"
 docker tag "aftory/web:$v2" "aftory/web:$broken"
-docker save -o "$work/aftory-$broken/images/aftory-images-$broken.tar" "aftory/api:$broken" "aftory/worker:$broken" "aftory/web:$broken"
+docker tag "aftory/db:$v2" "aftory/db:$broken"
+docker save -o "$work/aftory-$broken/images/aftory-images-$broken.tar" "aftory/api:$broken" "aftory/worker:$broken" "aftory/web:$broken" "aftory/db:$broken"
 (cd "$work/aftory-$broken" && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
 # The images must come from the bundles, not from the build cache of this machine.
-docker image rm "aftory/api:$broken" "aftory/worker:$broken" "aftory/web:$broken" "aftory/api:$v1" "aftory/worker:$v1" "aftory/web:$v1" \
-  "aftory/api:$v2" "aftory/worker:$v2" "aftory/web:$v2" >/dev/null 2>&1 || true
+docker image rm "aftory/api:$broken" "aftory/worker:$broken" "aftory/web:$broken" "aftory/db:$broken" \
+  "aftory/api:$v1" "aftory/worker:$v1" "aftory/web:$v1" "aftory/db:$v1" \
+  "aftory/api:$v2" "aftory/worker:$v2" "aftory/web:$v2" "aftory/db:$v2" >/dev/null 2>&1 || true
 
 # ---- 1. clean installation --------------------------------------------------------------------------------------------
 tar -C "$work" -xzf "$root/dist/aftory-$v1.tar.gz"
@@ -121,6 +123,8 @@ check "1 database roles" "API as aftory_api, worker as aftory_worker, owner only
 pgset=$(sql "SELECT current_setting('shared_buffers') || ' jit=' || current_setting('jit') || ' fsync=' || current_setting('fsync') || ' synchronous_commit=' || current_setting('synchronous_commit')")
 check "1 PostgreSQL settings" "postgres/aftory.conf applied: shared_buffers 1GB, jit off, fsync and synchronous_commit on" "$pgset" \
   "$([ "$pgset" = "1GB jit=off fsync=on synchronous_commit=on" ] && echo 1 || echo 0)"
+dbuser=$(docker compose -f compose.yaml --env-file .env exec -T db sh -c 'id -un; grep -o " / [a-z0-9]* r[ow]," /proc/mounts; command -v gosu || true' | tr '\n' ' ')
+check "1 database container" "postgres user, read-only file system, no gosu" "$dbuser" "$([[ "$dbuser" == postgres*" ro, " ]] && echo 1 || echo 0)"
 policies=$(sql "SELECT count(*) FROM pg_policies WHERE schemaname = 'aftory' AND policyname = 'tenant_isolation'")
 open_tables=$(sql "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname = 'tenant_id' WHERE n.nspname = 'aftory' AND c.relkind = 'r' AND NOT c.relrowsecurity")
 check "1 row-level security" "a policy on every table with tenant_id" "$policies policies, $open_tables tables without" "$([ "$policies" -ge 50 ] && [ "$open_tables" = 0 ] && echo 1 || echo 0)"

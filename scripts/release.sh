@@ -7,11 +7,14 @@
 #
 # Output: dist/aftory-<version>/ (the installation directory an operator unpacks) and dist/aftory-<version>.tar.gz;
 # dist/aftory-portal-<version>/ and its .tar.gz for the server of the customer portal.
-# The bundle carries the four images (api, worker, web and the postgres image it was tested with) for offline
-# installation, compose.yaml, nginx configuration, aftoryctl, backup/restore, the install guide, licence files,
-# the SBOMs from artifacts/sbom when scripts/check.sh made them, and SHA256SUMS over all of it.
+# The bundle carries the four images (api, worker, web, db) for offline installation, compose.yaml, nginx configuration,
+# aftoryctl, backup/restore, the install guide, the security policy and information for users, licence files, the SBOMs of
+# the images and those from artifacts/sbom when scripts/check.sh made them, and SHA256SUMS over all of it.
+# Every image is scanned (scripts/image-scan.sh); a High or Critical vulnerability that already has a fix stops the release.
 # Behind a TLS-inspecting proxy: AFTORY_BUILD_CA_FILE=<its CA in PEM> (used during the build only).
-# CHANGELOG.md must have a dated section for the version; AFTORY_RELEASE_NOTES_OPTIONAL=1 skips that for test bundles.
+# CHANGELOG.md must have a dated section for the version, and a final version (without -rc.1 and the like) also needs what
+# only the owner can give: the support period, the maker's address and the public licence key (docs/49 §7).
+# AFTORY_TEST_BUNDLE=1 skips these checks and the scan, for bundles that never leave this machine (scripts/host-test.sh).
 set -euo pipefail
 
 version="${1:?Usage: scripts/release.sh <version>}"
@@ -24,14 +27,31 @@ if [ -n "$(git status --porcelain 2>/dev/null)" ]; then
   revision="$revision-dirty"
 fi
 # Release notes are part of the bundle and of the application (PSCP-081): the version needs its dated section.
-[ -n "${AFTORY_RELEASE_NOTES_OPTIONAL:-}" ] || grep -qE "^## ${version//./\\.} \([0-9]{4}-[0-9]{2}-[0-9]{2}\)\$" CHANGELOG.md ||
+test_bundle="${AFTORY_TEST_BUNDLE:-}"
+[ -n "$test_bundle" ] || grep -qE "^## ${version//./\\.} \([0-9]{4}-[0-9]{2}-[0-9]{2}\)\$" CHANGELOG.md ||
   { echo "CHANGELOG.md has no section \"## $version (YYYY-MM-DD)\"; write the release notes first (docs/49 §6a)." >&2; exit 2; }
-postgres_image="postgres:17-alpine"
+# What the owner still has to decide before a final version (PSCP-104). A pre-release only gets the list.
+if [ -z "$test_bundle" ]; then
+  missing=()
+  if grep -qE "DO USTALENIA|DO UZUPEŁNIENIA|TO BE DECIDED|TO BE ADDED" docs/94_SECURITY_INFORMATION.md; then
+    missing+=("docs/94_SECURITY_INFORMATION.md: support period, postal address or website")
+  fi
+  if grep -q "There is no public release yet" SECURITY.md; then missing+=("SECURITY.md: supported versions and support period"); fi
+  if grep -q "ThisBuild = new(\[\]," src/Infrastructure/Licensing/LicenseTrust.cs; then
+    missing+=("src/Infrastructure/Licensing/LicenseTrust.cs: the owner's public licence key")
+  fi
+  if [ ${#missing[@]} -gt 0 ]; then
+    echo "Not ready for a final release:" >&2
+    printf '  %s\n' "${missing[@]}" >&2
+    [[ "$version" == *-* ]] || exit 2
+  fi
+fi
 out="$root/dist/aftory-$version"
 rm -rf "$out" "$out.tar.gz"
 mkdir -p "$out/images" "$out/nginx" "$out/tls"
 
-build=(docker buildx build --load
+# Fresh base images and package fixes every time: a cached layer would bring back old vulnerabilities.
+build=(docker buildx build --load --pull --no-cache-filter runtime
   --build-arg "AFTORY_VERSION=$version" --build-arg "AFTORY_REVISION=$revision"
   --label "org.opencontainers.image.version=$version"
   --label "org.opencontainers.image.revision=$revision"
@@ -44,10 +64,16 @@ echo "==> images $version ($revision)"
 "${build[@]}" --build-arg PROJECT=Worker -f infra/docker/dotnet.Dockerfile -t "aftory/worker:$version" .
 "${build[@]}" -f infra/docker/web.Dockerfile -t "aftory/web:$version" .
 "${build[@]}" -f infra/docker/portal.Dockerfile -t "aftory/portal:$version" .
-docker image inspect "$postgres_image" >/dev/null 2>&1 || docker pull "$postgres_image"
+"${build[@]}" -f infra/docker/db.Dockerfile -t "aftory/db:$version" .
+
+if [ -z "$test_bundle" ]; then
+  echo "==> image SBOMs and known vulnerabilities"
+  rm -rf artifacts/image-scan
+  scripts/image-scan.sh artifacts/image-scan "aftory/api:$version" "aftory/worker:$version" "aftory/web:$version" "aftory/db:$version" "aftory/portal:$version"
+fi
 
 echo "==> image archive"
-docker save -o "$out/images/aftory-images-$version.tar" "aftory/api:$version" "aftory/worker:$version" "aftory/web:$version" "$postgres_image"
+docker save -o "$out/images/aftory-images-$version.tar" "aftory/api:$version" "aftory/worker:$version" "aftory/web:$version" "aftory/db:$version"
 
 echo "==> files"
 cp deploy/compose.yaml deploy/.env.example deploy/aftoryctl "$out/"
@@ -57,10 +83,13 @@ mkdir -p "$out/postgres" && cp deploy/postgres/aftory.conf "$out/postgres/"
 cp scripts/backup.sh scripts/restore.sh "$out/"
 cp docs/49_SELF_HOSTED.md "$out/INSTALL.md"
 cp docs/48_OPERATIONS_RUNBOOK.md "$out/RUNBOOK.md"
-cp LICENSE.md NOTICE.md CHANGELOG.md "$out/"
+cp LICENSE.md NOTICE.md CHANGELOG.md SECURITY.md "$out/"
+cp docs/94_SECURITY_INFORMATION.md "$out/SECURITY_INFORMATION.md"
 printf '%s\n' "$version" > "$out/VERSION"
 printf 'Put your certificate here as tls.crt (full chain) and its key as tls.key (mode 600). See INSTALL.md §3.\n' > "$out/tls/README.txt"
-if [ -d artifacts/sbom ]; then mkdir -p "$out/sbom" && cp artifacts/sbom/* "$out/sbom/"; fi
+mkdir -p "$out/sbom"
+if [ -d artifacts/sbom ]; then cp artifacts/sbom/* "$out/sbom/"; fi
+if [ -z "$test_bundle" ]; then for name in api worker web db; do cp "artifacts/image-scan/$name-$version.cdx.json" "$out/sbom/image-$name.cdx.json"; done; fi
 chmod 755 "$out/aftoryctl" "$out/backup.sh" "$out/restore.sh"
 
 echo "==> checksums"
@@ -75,8 +104,9 @@ portal="$root/dist/aftory-portal-$version"
 rm -rf "$portal" "$portal.tar.gz"
 mkdir -p "$portal/images"
 docker save -o "$portal/images/aftory-portal-image-$version.tar" "aftory/portal:$version"
-cp deploy/portal/compose.yaml deploy/portal/.env.example LICENSE.md NOTICE.md "$portal/"
+cp deploy/portal/compose.yaml deploy/portal/.env.example LICENSE.md NOTICE.md SECURITY.md "$portal/"
 cp docs/84_CUSTOMER_VIEW.md "$portal/INSTALL.md"
+if [ -z "$test_bundle" ]; then mkdir -p "$portal/sbom" && cp "artifacts/image-scan/portal-$version.cdx.json" "$portal/sbom/image-portal.cdx.json"; fi
 sed -i "s/^AFTORY_VERSION=.*/AFTORY_VERSION=$version/" "$portal/.env.example"
 (cd "$portal" && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
 tar -C "$root/dist" -czf "$portal.tar.gz" "aftory-portal-$version"

@@ -12,10 +12,16 @@ COPY src/Web ./
 COPY assets /src/assets
 RUN npm run build
 
-FROM nginxinc/nginx-unprivileged:1.29-alpine AS runtime
+FROM nginx:1.30-alpine AS runtime
+# Package fixes newer than the base image (PSCP-104, docs/92 §5); scripts/image-scan.sh checks the result.
+RUN --mount=type=secret,id=build_ca,required=false \
+    if [ -s /run/secrets/build_ca ]; then export SSL_CERT_FILE=/run/secrets/build_ca; fi && \
+    apk upgrade --no-cache
+COPY deploy/nginx/nginx.conf /etc/nginx/nginx.conf
 COPY deploy/nginx/locations.conf /etc/nginx/aftory/locations.conf
 # Plain HTTP by default (development, or behind the operator's TLS proxy); the distribution mounts deploy/nginx/https.conf here.
 COPY deploy/nginx/http.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /src/src/Web/dist /usr/share/nginx/html
 COPY LICENSE.md NOTICE.md /usr/share/nginx/legal/
+USER 101
 EXPOSE 8080 8443
