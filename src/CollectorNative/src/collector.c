@@ -1,36 +1,20 @@
 /* SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 */
 /* Observes on a heartbeat and delivers (docs/85 §3), on one thread that the application never waits for. */
-#define _GNU_SOURCE
-#include <errno.h>
-#include <poll.h>
-#include <pthread.h>
-#include <signal.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/eventfd.h>
-#include <sys/resource.h>
-#include <sys/syscall.h>
-#include <sys/utsname.h>
-#include <time.h>
-#include <unistd.h>
-#ifdef __GLIBC__
-#include <gnu/libc-version.h>
-#endif
 
 #include "internal.h"
-
-#define STACK_SIZE (512 * 1024)
 
 typedef struct collector {
     settings settings;
     aftory_collector_log log;
     void *log_context;
-    pthread_t thread;
+    thread thread;
     bool running;
-    int wake;
-    atomic_bool stop;
+    wake_handle wake;
+    stop_flag stop;
     observer observer;
     start_times started;
     turn turn;
@@ -40,15 +24,15 @@ typedef struct collector {
 } collector;
 
 /** Guards `state` and `current`; held for moments only. */
-static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
+static mutex lock = MUTEX_INITIAL;
 /** One start or stop at a time. */
-static pthread_mutex_t changing = PTHREAD_MUTEX_INITIALIZER;
+static mutex changing = MUTEX_INITIAL;
 static aftory_collector_state state;
 static collector *current;
 
 /* --- Log and status ------------------------------------------------------------------------------------------------- */
 
-static void say(const collector *c, int level, const char *format, ...) __attribute__((format(printf, 3, 4)));
+static void say(const collector *c, int level, const char *format, ...) PRINTF_LIKE(3, 4);
 static void say(const collector *c, int level, const char *format, ...) {
     char message[512];
     va_list args;
@@ -62,11 +46,11 @@ static void say(const collector *c, int level, const char *format, ...) {
 static void on_note(void *context, const char *message) { say(context, AFTORY_COLLECTOR_LOG_WARNING, "%s", message); }
 
 static void failed(const collector *c, const char *code, int level, const char *message) {
-    pthread_mutex_lock(&lock);
+    mutex_lock(&lock);
     state.last_failure = code;
     state.last_failure_at = now_ms();
     state.consecutive_failures++;
-    pthread_mutex_unlock(&lock);
+    mutex_unlock(&lock);
     say(c, level, "%s [%s]", message, code);
 }
 
@@ -78,9 +62,9 @@ static void drop_oldest(collector *c) {
 }
 
 static int queued(void) {
-    pthread_mutex_lock(&lock);
+    mutex_lock(&lock);
     int n = state.queued;
-    pthread_mutex_unlock(&lock);
+    mutex_unlock(&lock);
     return n;
 }
 
@@ -107,7 +91,7 @@ static void write_event(const collector *c, const artifact *all, size_t count, i
     const settings *s = &c->settings;
     char id[DIGEST_SIZE], observed[32], started[32];
     text event_id = {0};
-    text_addf(&event_id, "native-%s-%lld-%lld-%d", s->node, (long long)c->started.application, (long long)now, (int)getpid());
+    text_addf(&event_id, "native-%s-%lld-%lld-%d", s->node, (long long)c->started.application, (long long)now, process_id());
     if (event_id.length > 128) {
         digest_text(&event_id, id);
         text_free(&event_id);
@@ -145,7 +129,7 @@ static void observe(collector *c) {
     const char *why = observer_look(&c->observer);
     size_t count = 0;
     artifact *all = why ? NULL : release_artifacts(&c->observer.release, &count);
-    if (atomic_load(&c->stop)) {
+    if (is_stopped(&c->stop)) {
         free(all);
         return;
     }
@@ -158,10 +142,10 @@ static void observe(collector *c) {
     int64_t now = now_ms();
     same_view(c, all, count, key);
     bool mine = turn_take(&c->turn, key);
-    pthread_mutex_lock(&lock);
+    mutex_lock(&lock);
     state.last_observed_at = now;
     state.standby = !mine;
-    pthread_mutex_unlock(&lock);
+    mutex_unlock(&lock);
     text event = {0};
     if (mine) write_event(c, all, count, now, &event);
     free(all);
@@ -172,30 +156,31 @@ static void observe(collector *c) {
         text_free(&event);
         return;
     }
-    pthread_mutex_lock(&lock);
+    mutex_lock(&lock);
     if (state.queued == c->settings.max_queued) {
         drop_oldest(c);
         state.dropped++;
     }
     c->queue[state.queued++] = event.data;
-    pthread_mutex_unlock(&lock);
+    mutex_unlock(&lock);
 }
 
 /* --- Delivery ------------------------------------------------------------------------------------------------------- */
 
 /** 2 s, 4 s, 8 s ... up to the maximum, give or take 20%. In milliseconds. */
 static int64_t backoff(collector *c) {
-    pthread_mutex_lock(&lock);
+    mutex_lock(&lock);
     int failures = state.consecutive_failures;
-    pthread_mutex_unlock(&lock);
+    mutex_unlock(&lock);
     int64_t seconds = (int64_t)1 << (failures < 1 ? 1 : failures > 20 ? 20 : failures);
     if (seconds > c->settings.max_retry_delay) seconds = c->settings.max_retry_delay;
-    return seconds * (800 + rand_r(&c->random) % 401);
+    c->random = c->random * 1103515245u + 12345u;
+    return seconds * (800 + (int64_t)(c->random >> 16) % 401);
 }
 
 /** Sends what is queued, oldest first. How long to wait before trying again (ms); -1 when there is nothing to retry. */
 static int64_t deliver(collector *c) {
-    while (queued() > 0 && !atomic_load(&c->stop)) {
+    while (queued() > 0 && !is_stopped(&c->stop)) {
         http_answer answer;
         char message[256], reasons[1100];
         int64_t retry = -1;
@@ -215,11 +200,11 @@ static int64_t deliver(collector *c) {
             retry = backoff(c);
         } else if (status == 200 || status == 201 || status == 202) {
             delivered = true;
-            pthread_mutex_lock(&lock);
+            mutex_lock(&lock);
             state.last_delivered_at = now_ms();
             state.last_failure = NULL;
             state.consecutive_failures = 0;
-            pthread_mutex_unlock(&lock);
+            mutex_unlock(&lock);
             /* Accepted, but it does not count: the log says why, so that the vendor can fix the identity. */
             if (receipt_quarantined(answer.body.data, answer.body.length, reasons, sizeof reasons)) {
                 say(c, AFTORY_COLLECTOR_LOG_WARNING, "Aftory quarantined the observation of node %s: %.300s", c->settings.node, reasons);
@@ -238,158 +223,125 @@ static int64_t deliver(collector *c) {
         }
         text_free(&answer.body);
         if (retry >= 0) return retry;
-        pthread_mutex_lock(&lock);
+        mutex_lock(&lock);
         drop_oldest(c);
         if (!delivered) state.dropped++;
-        pthread_mutex_unlock(&lock);
+        mutex_unlock(&lock);
     }
     return -1;
 }
 
-static int64_t monotonic(void) {
-    struct timespec t;
-    clock_gettime(CLOCK_MONOTONIC, &t);
-    return (int64_t)t.tv_sec * 1000 + t.tv_nsec / 1000000;
-}
-
-static void *run(void *context) {
+static void run(void *context) {
     collector *c = context;
-    pthread_setname_np(pthread_self(), "aftory");
-    /* Behind the threads of the application; for one thread, on Linux. */
-    setpriority(PRIO_PROCESS, (id_t)syscall(SYS_gettid), 10);
     say(c, AFTORY_COLLECTOR_LOG_INFO, "reports node %s of installation %s to %s every %d s", c->settings.node, c->settings.installation, c->settings.origin,
         c->settings.heartbeat);
-    int64_t next = monotonic();
-    while (!atomic_load(&c->stop)) {
-        if (monotonic() >= next) {
-            next = monotonic() + c->settings.heartbeat * 1000LL;
+    int64_t next = monotonic_ms();
+    while (!is_stopped(&c->stop)) {
+        if (monotonic_ms() >= next) {
+            next = monotonic_ms() + c->settings.heartbeat * 1000LL;
             observe(c);
         }
-        int64_t retry = deliver(c), wait = next - monotonic();
+        int64_t retry = deliver(c), wait = next - monotonic_ms();
         if (retry >= 0 && retry < wait) wait = retry;
-        struct pollfd ending = {.fd = c->wake, .events = POLLIN};
-        if (wait > 0 && !atomic_load(&c->stop)) poll(&ending, 1, (int)wait);
+        if (wait > 0 && !is_stopped(&c->stop)) wake_wait(c->wake, wait);
     }
-    return NULL;
 }
 
 /* --- Start and stop ------------------------------------------------------------------------------------------------- */
 
-static void describe_runtime(char *out, size_t size) {
-    struct utsname machine;
-    const char *hardware = uname(&machine) == 0 ? machine.machine : "unknown";
-#ifdef __GLIBC__
-    snprintf(out, size, AFTORY_LANGUAGE " linux %.20s, glibc %.20s", hardware, gnu_get_libc_version());
-#else
-    snprintf(out, size, AFTORY_LANGUAGE " linux %.20s", hardware);
-#endif
-}
-
 static void discard(collector *c) {
-    if (c->wake >= 0) close(c->wake);
+    if (c->wake != NO_WAKE) wake_close(c->wake);
     for (int i = 0; c->queue && i < c->settings.max_queued; i++) free(c->queue[i]);
     free(c->queue);
     turn_give_up(&c->turn);
     release_free(&c->observer.release);
-    if (c->settings.token) explicit_bzero(c->settings.token, strlen(c->settings.token));
+    if (c->settings.token) wipe(c->settings.token, strlen(c->settings.token));
     settings_free(&c->settings);
     free(c);
 }
 
 static void end(void) {
-    pthread_mutex_lock(&changing);
+    mutex_lock(&changing);
     collector *c = current;
     if (c && c->running) {
-        uint64_t one = 1;
-        atomic_store(&c->stop, true);
-        ssize_t written = write(c->wake, &one, sizeof one);
-        (void)written;
-        pthread_join(c->thread, NULL);
+        set_stopped(&c->stop);
+        wake_set(c->wake);
+        thread_join(c->thread);
     }
-    pthread_mutex_lock(&lock);
+    mutex_lock(&lock);
     current = NULL;
     state.enabled = 0;
     state.queued = 0;
-    pthread_mutex_unlock(&lock);
+    mutex_unlock(&lock);
     if (c) discard(c);
-    pthread_mutex_unlock(&changing);
+    mutex_unlock(&changing);
 }
 
+#ifndef _WIN32
 /** A forked child has no collector: its thread stayed with the parent. What belonged to it is left alone. */
 static void in_child(void) {
-    pthread_mutex_init(&lock, NULL);
-    pthread_mutex_init(&changing, NULL);
+    lock = (mutex)MUTEX_INITIAL;
+    changing = (mutex)MUTEX_INITIAL;
     if (current) {
-        if (current->wake >= 0) close(current->wake);
-        if (current->turn.fd >= 0) close(current->turn.fd);
+        if (current->wake != NO_WAKE) wake_close(current->wake);
+        turn_forget(&current->turn);
     }
     current = NULL;
     state = (aftory_collector_state){.disabled_reason = "not_enabled"};
 }
-
-static void once(void) {
-    pthread_atfork(NULL, NULL, in_child);
-    /* After libcurl was prepared, so it runs before what libcurl and its TLS library do at the end. */
-    atexit(end);
-}
+#else
+#define in_child NULL
+#endif
 
 static const char *launch(collector *c) {
-    static pthread_once_t prepared = PTHREAD_ONCE_INIT;
-    pthread_attr_t attributes;
-    sigset_t all, before;
     c->queue = calloc((size_t)c->settings.max_queued, sizeof *c->queue);
-    c->wake = eventfd(0, EFD_CLOEXEC | EFD_NONBLOCK);
-    if (!c->queue || c->wake < 0 || !http_prepare()) return "setting_invalid";
-    pthread_once(&prepared, once);
-    describe_runtime(c->runtime, sizeof c->runtime);
+    if (!c->queue || !wake_open(&c->wake) || !http_prepare()) return "setting_invalid";
+    /* After libcurl was prepared, so it runs before what libcurl and its TLS library do at the end. */
+    at_end(end, in_child);
+    snprintf(c->runtime, sizeof c->runtime, "%s ", AFTORY_LANGUAGE);
+    describe_system(c->runtime + strlen(c->runtime), sizeof c->runtime - strlen(c->runtime));
     read_start_times(&c->started);
-    c->random = (unsigned)now_ms() ^ (unsigned)getpid();
+    c->random = (unsigned)now_ms() ^ (unsigned)process_id();
     c->observer = (observer){.directory = c->settings.directory, .started = c->started.own, .stop = &c->stop, .note = on_note, .note_context = c};
-    if (pthread_attr_init(&attributes) != 0) return "setting_invalid";
-    pthread_attr_setstacksize(&attributes, STACK_SIZE);
-    /* Signals are for the threads of the application. */
-    sigfillset(&all);
-    pthread_sigmask(SIG_SETMASK, &all, &before);
-    c->running = pthread_create(&c->thread, &attributes, run, c) == 0;
-    pthread_sigmask(SIG_SETMASK, &before, NULL);
-    pthread_attr_destroy(&attributes);
+    c->running = thread_start(&c->thread, run, c);
     return c->running ? NULL : "setting_invalid";
 }
 
 int aftory_collector_start(const aftory_collector_options *options) {
-    pthread_mutex_lock(&changing);
+    mutex_lock(&changing);
     if (current) {
-        pthread_mutex_unlock(&changing);
+        mutex_unlock(&changing);
         return 1;
     }
     const char *reason = "setting_invalid";
     collector *c = calloc(1, sizeof *c);
     if (c) {
-        c->wake = c->turn.fd = -1;
+        c->wake = NO_WAKE;
+        c->turn = (turn)NO_TURN;
         settings_read(&c->settings, options);
         reason = c->settings.disabled_reason;
         if (options && options->size >= sizeof *options) c->log = options->log, c->log_context = options->log_context;
-        pthread_mutex_lock(&lock);
+        mutex_lock(&lock);
         state = (aftory_collector_state){.enabled = !reason, .disabled_reason = reason};
-        pthread_mutex_unlock(&lock);
+        mutex_unlock(&lock);
         if (!reason) reason = launch(c);
         /* Not asking for it, or asking it not to run, is no problem to report. */
         if (reason) say(c, strcmp(reason, "not_enabled") == 0 || strcmp(reason, "opted_out") == 0 ? AFTORY_COLLECTOR_LOG_INFO : AFTORY_COLLECTOR_LOG_WARNING, "off (%s)", reason);
     }
-    pthread_mutex_lock(&lock);
+    mutex_lock(&lock);
     if (reason) state = (aftory_collector_state){.disabled_reason = reason};
     else current = c;
-    pthread_mutex_unlock(&lock);
+    mutex_unlock(&lock);
     if (reason && c) discard(c);
-    pthread_mutex_unlock(&changing);
+    mutex_unlock(&changing);
     return !reason;
 }
 
 void aftory_collector_status(aftory_collector_state *out) {
     if (!out) return;
-    pthread_mutex_lock(&lock);
+    mutex_lock(&lock);
     *out = state;
-    pthread_mutex_unlock(&lock);
+    mutex_unlock(&lock);
     if (!out->enabled && !out->disabled_reason) out->disabled_reason = "not_enabled";
 }
 

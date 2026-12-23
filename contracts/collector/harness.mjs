@@ -164,12 +164,23 @@ export class Run {
   /** `settings` as in docs/85 §2; `before(dir)` may change the application's directory before it starts. */
   async start(settings, { env = {}, before } = {}) {
     this.dir = await mkdtemp(join(tmpdir(), 'aftory-conformance-'));
-    this.#cleanup.push(() => rm(this.dir, { recursive: true, force: true }));
+    this.#cleanup.push(() => rm(this.dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }));
     await this.sdk.install(this.dir);
     await before?.(this.dir);
     const environment = { ...baseEnv(), AFTORY_COLLECTOR_TOKEN: this.token, CONFORMANCE_CANARY: this.canary, ...env };
     for (const [name, value] of Object.entries(environment)) if (value === null) delete environment[name];
-    this.app = new App({ cwd: this.dir, env: environment, ...await this.sdk.launch(this.dir, settings) });
+    const program = { cwd: this.dir, env: environment, ...await this.sdk.launch(this.dir, settings) };
+    let app = null;
+    for (let attempt = 1; !app; attempt++) {
+      try {
+        app = new App(program);
+      } catch (e) {
+        // A process that another scenario starts at this moment holds the copy that was just written, until it runs its own program.
+        if (e.code !== 'ETXTBSY' || attempt === 20) throw e;
+        await sleep(50);
+      }
+    }
+    this.app = app;
     this.#cleanup.push(async () => { this.app.kill(); await this.app.exited; });
     await this.app.ready();
     return this.app;

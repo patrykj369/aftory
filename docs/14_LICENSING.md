@@ -28,7 +28,7 @@ Klauzula Noncommercial Organizations obejmuje organizacje charytatywne, instytuc
 - Do kopii oprogramowania dołączać tekst licencji lub jej URL i wszystkie przekazane przez licencjodawcę linie `Required Notice:` zgodnie z klauzulą Notices.
 - Przed publikacją ustalić zakres licencji własnego kodu, dokumentacji i identyfikacji wizualnej oraz zweryfikować prawa do wkładów i zależności. Nie przypisywać praw do cudzych komponentów Aftory.
 - Własny kod objęty PolyForm oznaczać `SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0` tam, gdzie format na to pozwala; w metadanych pakietów podawać identyfikator SPDX. Zewnętrzne komponenty zachowują własne licencje i noty.
-- Nie dodawać aktywacji przez internet, serwera licencyjnego, billing ani CI/CD bez odrębnej decyzji. Podpisany plik licencji z łagodną blokadą jest zaakceptowany (ADR-034, PSCP-113), jeszcze niezaimplementowany. Uprawnienia weryfikować ręcznie.
+- Nie dodawać aktywacji przez internet, serwera licencyjnego, billing ani CI/CD bez odrębnej decyzji. Zaakceptowany, jeszcze niezaimplementowany jest podpisany klucz licencji z łagodną blokadą (ADR-034, PSCP-113), który może sam pobierać przedłużenie (ADR-035). Uprawnienia weryfikować ręcznie.
 - Przed przyjmowaniem zewnętrznych wkładów uzgodnić zasady praw do wkładów pozwalające na późniejsze licencjonowanie komercyjne; nie zakładać automatycznego nabycia praw.
 
 ## Źródła

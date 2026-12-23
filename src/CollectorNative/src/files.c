@@ -26,8 +26,6 @@ static const char OUT_OF_MEMORY[] = "out of memory";
 static const char STOPPED[] = "stopped";
 static const char DELETED[] = " (deleted)";
 
-static bool stopped(const atomic_bool *stop) { return stop && atomic_load(stop); }
-
 static stamp stamp_of(const struct stat *s) {
     return (stamp){s->st_dev, s->st_ino, s->st_size, (int64_t)s->st_mtim.tv_sec * 1000000000 + s->st_mtim.tv_nsec,
                    (int64_t)s->st_ctim.tv_sec * 1000000000 + s->st_ctim.tv_nsec};
@@ -49,7 +47,7 @@ static bool is_native(int fd) {
 }
 
 /** The digest of a file that did not change while it was read; empty otherwise. */
-static void read_digest(int fd, stamp *seen, char digest[DIGEST_SIZE], const atomic_bool *stop) {
+static void read_digest(int fd, stamp *seen, char digest[DIGEST_SIZE], const stop_flag *stop) {
     struct stat before, after;
     digest[0] = '\0';
     *seen = (stamp){0};
@@ -61,7 +59,7 @@ static void read_digest(int fd, stamp *seen, char digest[DIGEST_SIZE], const ato
     sha256_init(&sha);
     off_t at = 0;
     ssize_t n;
-    while ((n = pread(fd, chunk, 65536, at)) > 0 && !stopped(stop)) {
+    while ((n = pread(fd, chunk, 65536, at)) > 0 && !is_stopped(stop)) {
         sha256_update(&sha, chunk, (size_t)n);
         at += n;
     }
@@ -100,14 +98,14 @@ static file *add(release *r, char *path) {
 static int by_path(const void *a, const void *b) { return strcmp(((const file *)a)->path, ((const file *)b)->path); }
 
 /** Every native file under a directory, by its real path. Links to directories are not followed, links to files are. */
-static const char *collect(release *r, const char *directory, size_t *visited, const atomic_bool *stop) {
+static const char *collect(release *r, const char *directory, size_t *visited, const stop_flag *stop) {
     DIR *d = opendir(directory);
     /* A directory nobody may read holds nothing this process could have loaded by itself. */
     if (!d) return strcmp(directory, r->root) == 0 ? "applicationDirectory cannot be read" : NULL;
     const char *problem = NULL;
     for (struct dirent *e; !problem && (e = readdir(d));) {
         if (strcmp(e->d_name, ".") == 0 || strcmp(e->d_name, "..") == 0) continue;
-        if (stopped(stop)) problem = STOPPED;
+        if (is_stopped(stop)) problem = STOPPED;
         else if (++*visited > MAX_FILES) problem = "too many files; is applicationDirectory the right directory?";
         if (problem) break;
         text path = {0};
@@ -135,7 +133,7 @@ static const char *collect(release *r, const char *directory, size_t *visited, c
     return problem;
 }
 
-const char *release_scan(release *r, const char *directory, const atomic_bool *stop) {
+const char *release_scan(release *r, const char *directory, const stop_flag *stop) {
     *r = (release){0};
     if (!directory) return NULL;
     r->root = realpath(directory, NULL);
@@ -153,13 +151,13 @@ const char *release_scan(release *r, const char *directory, const atomic_bool *s
     r->count = kept;
     for (size_t i = 0; i < r->count; i++) {
         file *f = &r->files[i];
-        if (stopped(stop)) return STOPPED;
+        if (is_stopped(stop)) return STOPPED;
         int fd = open_file(f->path);
         if (fd < 0) continue;
         read_digest(fd, &f->seen, f->digest, stop);
         close(fd);
     }
-    return stopped(stop) ? STOPPED : NULL;
+    return is_stopped(stop) ? STOPPED : NULL;
 }
 
 void release_free(release *r) {
@@ -167,39 +165,6 @@ void release_free(release *r) {
     free(r->files);
     free(r->root);
     *r = (release){0};
-}
-
-static int by_name(const void *a, const void *b) {
-    const artifact *x = a, *y = b;
-    int order = strcasecmp(x->name, y->name);
-    return order ? order : strcmp(x->name, y->name);
-}
-
-artifact *release_artifacts(const release *r, size_t *count) {
-    artifact *all = calloc(r->count + 1, sizeof *all);
-    size_t n = 0, kept = 0;
-    *count = 0;
-    if (!all) return NULL;
-    for (size_t i = 0; i < r->count; i++) {
-        const file *f = &r->files[i];
-        if (!f->valid_name) continue;
-        all[n].name = f->name, all[n].loaded = f->loaded, all[n].changed = f->changed;
-        memcpy(all[n++].digest, f->digest, DIGEST_SIZE);
-    }
-    qsort(all, n, sizeof *all, by_name);
-    /* Aftory matches by name: the same name in several places is one artifact, and has no digest when they differ. */
-    for (size_t i = 0; i < n; i++) {
-        if (kept > 0 && strcasecmp(all[i].name, all[kept - 1].name) == 0) {
-            artifact *known = &all[kept - 1];
-            if (strcmp(known->digest, all[i].digest) != 0) known->digest[0] = '\0';
-            known->loaded |= all[i].loaded;
-            known->changed |= all[i].changed;
-        } else {
-            all[kept++] = all[i];
-        }
-    }
-    *count = kept;
-    return all;
 }
 
 /* --- What is loaded ---------------------------------------------------------------------------------------------------- */
@@ -366,7 +331,7 @@ static const char *look_at_executable(observer *o, char **executable) {
 }
 
 /** Whether another content is there now. Touched, or copied over with the same bytes, is no change. */
-static bool differs(file *f, const atomic_bool *stop) {
+static bool differs(file *f, const stop_flag *stop) {
     struct stat found;
     if (stat(f->path, &found) != 0) return true;
     stamp now = stamp_of(&found);
@@ -376,7 +341,7 @@ static bool differs(file *f, const atomic_bool *stop) {
     if (fd < 0) return true;
     read_digest(fd, &now, digest, stop);
     close(fd);
-    if (stopped(stop)) return false;
+    if (is_stopped(stop)) return false;
     if (digest[0] == '\0' || strcmp(digest, f->digest) != 0) return true;
     f->seen = now;
     return false;
@@ -453,7 +418,7 @@ const char *observer_look(observer *o) {
     if (!problem) problem = look_at_executable(o, &executable);
     if (!problem) problem = look_at_libraries(o, executable);
     free(executable);
-    if (!problem && stopped(o->stop)) problem = STOPPED;
+    if (!problem && is_stopped(o->stop)) problem = STOPPED;
     if (problem) return problem;
     o->looked = true;
     o->last_look = now;

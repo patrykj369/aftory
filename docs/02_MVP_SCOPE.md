@@ -47,7 +47,7 @@ Skanowanie infrastruktury klientów i własny silnik CVE/SCA/SAST/DAST; automaty
 
 **Wyłączenie kosztowe:** CI/CD własnego repozytorium (GitHub Actions, workflow, runnery, automatyczne release/deploy, wymagane status checks zależne od CI) nie należy do początkowego MVP. Build i wszystkie kontrole jakości uruchamiane lokalnie. Integracja z istniejącym CI/CD klientów pozostaje w zakresie, lecz nie wymaga uruchomienia płatnej infrastruktury CI/CD na potrzeby projektu.
 
-**Licencja:** PolyForm Noncommercial 1.0.0, odrębne uprawnienie komercyjne (Community lub płatne) dla użytku nieobjętego PolyForm. Bez serwera licencji (plik licencji: ADR-034, PSCP-113), billing i paywalla. Zob. [LICENSE.md](../LICENSE.md) i [zasady](14_LICENSING.md).
+**Licencja:** PolyForm Noncommercial 1.0.0, odrębne uprawnienie komercyjne (Community lub płatne) dla użytku nieobjętego PolyForm. Bez billing i paywalla; klucz licencji: ADR-034 i ADR-035, PSCP-113. Zob. [LICENSE.md](../LICENSE.md) i [zasady](14_LICENSING.md).
 
 ## 5. Warunki ukończenia
 

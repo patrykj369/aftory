@@ -11,7 +11,7 @@ fn main() {
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("linux") {
         return;
     }
-    let parts = ["collector", "files", "process", "settings", "sha256", "text"];
+    let parts = ["artifacts", "collector", "files", "process", "settings", "sha256", "system", "text"];
     cc::Build::new()
         .std("gnu11")
         .flag("-Werror=implicit-function-declaration")

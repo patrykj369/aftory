@@ -1,6 +1,6 @@
 # Collector SDK, Rust: wynik przebiegu
 
-Przebieg 2026-12-23 20:20 UTC, Unix, rustc 1.97.0 (2d8144b78 2026-07-07). Oczekiwania zapisane przed przebiegiem: [EXPECTED.md](../../../EXPECTED.md).
+Przebieg 2026-12-23 22:00 UTC, Unix, rustc 1.97.0 (2d8144b78 2026-07-07). Oczekiwania zapisane przed przebiegiem: [EXPECTED.md](../../../EXPECTED.md).
 
 Zgodne z oczekiwaniem: 16 z 16.
 

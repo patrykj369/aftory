@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "releaseExternalId": "lab-windows-w102",
+  "versionLabel": "w102",
+  "identity": "sha256 of each executable and shared library",
+  "artifacts": [
+    {
+      "name": "conformance.dll",
+      "algorithm": "sha256",
+      "digest": "184575d566312c9a246431203800b1784862ec7ca2e1a0f9420ad720855cd55d"
+    },
+    {
+      "name": "plugin.dll",
+      "algorithm": "sha256",
+      "digest": "e6de92ae3a58da4f1cb168dbf891361be6e2755d344fcb70e25cab05887cc876"
+    },
+    {
+      "name": "shop.exe",
+      "algorithm": "sha256",
+      "digest": "f75a1bdf0ec10df7c5f57de43b312a6581ec975ca62ce5943daff040a7c361af"
+    }
+  ]
+}

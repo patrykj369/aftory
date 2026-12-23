@@ -80,7 +80,12 @@ void format_time(int64_t milliseconds, char *out) {
     time_t seconds = (time_t)(milliseconds / 1000);
     struct tm utc;
     char seconds_text[24];
-    if (!gmtime_r(&seconds, &utc) || strftime(seconds_text, sizeof seconds_text, "%Y-%m-%dT%H:%M:%S", &utc) == 0) strcpy(seconds_text, "1970-01-01T00:00:00");
+#ifdef _WIN32
+    bool valid = gmtime_s(&utc, &seconds) == 0;
+#else
+    bool valid = gmtime_r(&seconds, &utc) != NULL;
+#endif
+    if (!valid || strftime(seconds_text, sizeof seconds_text, "%Y-%m-%dT%H:%M:%S", &utc) == 0) strcpy(seconds_text, "1970-01-01T00:00:00");
     snprintf(out, 32, "%s.%03dZ", seconds_text, (int)(milliseconds % 1000));
 }
 

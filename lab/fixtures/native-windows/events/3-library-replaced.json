@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "eventId": "native-w1-1798061440200-1798061460272-31388",
+  "kind": "runtime",
+  "installationExternalId": "lab-windows-prod",
+  "nodeExternalId": "w1",
+  "observedAt": "2026-12-23T21:31:00.272Z",
+  "processStartedAt": "2026-12-23T21:30:40.200Z",
+  "method": "collector-sdk-native-v1",
+  "runtime": "native windows x86_64 10.0.26300",
+  "artifacts": [
+    {
+      "name": "conformance.dll",
+      "algorithm": "sha256",
+      "digest": "e6de92ae3a58da4f1cb168dbf891361be6e2755d344fcb70e25cab05887cc876",
+      "diskChangedSinceStartup": true
+    },
+    {
+      "name": "plugin.dll",
+      "algorithm": "sha256",
+      "digest": "e6de92ae3a58da4f1cb168dbf891361be6e2755d344fcb70e25cab05887cc876",
+      "diskChangedSinceStartup": false,
+      "loaded": false
+    },
+    {
+      "name": "shop.exe",
+      "algorithm": "sha256",
+      "digest": "f75a1bdf0ec10df7c5f57de43b312a6581ec975ca62ce5943daff040a7c361af",
+      "diskChangedSinceStartup": false
+    }
+  ]
+}

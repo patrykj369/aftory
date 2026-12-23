@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 */
 /*
- * The Aftory Collector SDK for C and C++ (PSCP-108, docs/88).
+ * The Aftory Collector SDK for C and C++, on Linux and Windows (PSCP-108, PSCP-111, docs/88).
  *
  *   aftory_collector_options options = AFTORY_COLLECTOR_OPTIONS_INIT;
  *   options.enabled = 1;
@@ -11,6 +11,8 @@
  *
  * It observes its own process at start-up and on a heartbeat and pushes each observation to the operator's Aftory. It
  * opens no port, works on one thread of its own, and nothing it does can block or fail the application.
+ *
+ * Texts are UTF-8, on Windows too. The options are copied; they need not outlive start().
  */
 #ifndef AFTORY_COLLECTOR_H
 #define AFTORY_COLLECTOR_H
@@ -18,7 +20,12 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#if defined(__GNUC__)
+#if defined(_WIN32) && defined(AFTORY_COLLECTOR_EXPORTS)
+#define AFTORY_COLLECTOR_API __declspec(dllexport)
+#elif defined(_WIN32) && defined(AFTORY_COLLECTOR_DLL)
+/* Define AFTORY_COLLECTOR_DLL when you link to the DLL without CMake. */
+#define AFTORY_COLLECTOR_API __declspec(dllimport)
+#elif defined(__GNUC__) && !defined(_WIN32)
 #define AFTORY_COLLECTOR_API __attribute__((visibility("default")))
 #else
 #define AFTORY_COLLECTOR_API

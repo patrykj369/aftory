@@ -174,6 +174,18 @@ T-REG-01 jak dla .NET: b102 i b103 mają tę samą etykietę, różne skróty `l
 9. **Linkowanie statyczne.** Start b104. Oczekiwane: `verified_observation` lab-native-b104 i jeden artefakt `shopd`; o lz4 w środku zdarzenie nie mówi.
 10. **Opt-out.** `AFTORY_COLLECTOR_DISABLED=true`: nic nie wychodzi, aplikacja działa.
 
+## Collector SDK dla C i C++ na Windows (PSCP-111, zapisane 2026-12-23 przed pierwszym nagraniem)
+
+Aplikacja zestawu zgodności (`shop.exe`, `conformance.dll`, niezaładowana `lib/plugin.dll`) działa na prawdziwym Windows 11, a [native-windows/record.mjs](native-windows/record.mjs) nagrywa manifesty i zdarzenia, które wysłał kolektor. Test `WindowsCollectorTests` podaje je prawdziwemu Aftory. Zmienia w nich tylko czas: wszystkie daty przesuwa o tyle samo, żeby nagranie nie było przeterminowane. Wydania `lab-windows-w101` i `lab-windows-w102` różnią się biblioteką `conformance.dll`.
+
+1. **Start w101.** Oczekiwane: `verified_observation` lab-windows-w101.
+2. **Heartbeat.** To samo, ten sam `processStartedAt`, inny `eventId`.
+3. **Podmiana biblioteki bez restartu**, przez zmianę nazwy starego pliku. Oczekiwane: nadal lab-windows-w101, `review_required` i oznaczona `conformance.dll`.
+4. **Restart.** Oczekiwane: `verified_observation` lab-windows-w102.
+5. **Start w101 w nowym katalogu.** Oczekiwane: `verified_observation` lab-windows-w101.
+6. **Podmiana całego katalogu bez restartu.** Pod starą ścieżką leży w102, działa w101. Oczekiwane: lab-windows-w101, `review_required`, nigdy w102.
+7. **Restart.** Oczekiwane: `verified_observation` lab-windows-w102.
+
 ## Collector SDK dla PHP (PSCP-109, zapisane 2026-12-23 przed pierwszym uruchomieniem kroku `php`)
 
 Buildy aplikacji z [php/builds.json](php/builds.json): strona z szablonu Twig pod PHP-FPM z trzema procesami i proces kolejki w CLI z tego samego kodu. OPcache nie sprawdza plików (`opcache.validate_timestamps=0`), poza krokiem 7. Heartbeat co 10 s, odwiedzający co sekundę, prawdziwe Aftory (test `PhpCollectorTests`).

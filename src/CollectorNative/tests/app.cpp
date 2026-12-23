@@ -4,8 +4,14 @@
 #include <cstdio>
 #include <cstring>
 #include <string>
+#ifdef _WIN32
+#include <windows.h>
+static void take_a_break() { Sleep(50); }
+#else
 #include <sys/wait.h>
 #include <unistd.h>
+static void take_a_break() { usleep(50000); }
+#endif
 
 static bool start(const char *directory, bool enabled, std::string &log) {
     aftory_collector_options options = AFTORY_COLLECTOR_OPTIONS_INIT;
@@ -22,7 +28,7 @@ static bool start(const char *directory, bool enabled, std::string &log) {
 
 static aftory_collector_state settled() {
     aftory_collector_state state;
-    for (int i = 0; i < 100; i++, usleep(50000)) {
+    for (int i = 0; i < 100; i++, take_a_break()) {
         aftory_collector_status(&state);
         if (!state.enabled || state.last_failure) break;
     }
@@ -36,6 +42,7 @@ int main(int argc, char **argv) {
     if (mode == "twice") on = on && start("/nowhere", true, log);
     aftory_collector_state state = settled();
     std::printf("%d %s %s\n", on, state.disabled_reason ? state.disabled_reason : "-", state.last_failure ? state.last_failure : "-");
+#ifndef _WIN32
     if (mode == "fork") {
         std::fflush(stdout);
         if (fork() == 0) {
@@ -48,6 +55,7 @@ int main(int argc, char **argv) {
         }
         wait(nullptr);
     }
+#endif
     aftory_collector_stop();
     aftory_collector_status(&state);
     std::printf("stopped %d\n%s", state.enabled, log.c_str());

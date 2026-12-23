@@ -12,13 +12,11 @@
 
 #include "internal.h"
 
-static int64_t clock_ms(clockid_t clock) {
+static int64_t since_boot_ms(void) {
     struct timespec t;
-    clock_gettime(clock, &t);
+    clock_gettime(CLOCK_BOOTTIME, &t);
     return (int64_t)t.tv_sec * 1000 + t.tv_nsec / 1000000;
 }
-
-int64_t now_ms(void) { return clock_ms(CLOCK_REALTIME); }
 
 typedef struct process {
     int pid, parent;
@@ -66,7 +64,7 @@ static int same_executable(const process *me, const process *other) {
 void read_start_times(start_times *t) {
     process me, first;
     long ticks = sysconf(_SC_CLK_TCK);
-    int64_t booted = now_ms() - clock_ms(CLOCK_BOOTTIME);
+    int64_t booted = now_ms() - since_boot_ms();
     if (!read_process(getpid(), &me) || ticks <= 0) {
         t->application = 0;
         t->own = booted;
@@ -121,6 +119,11 @@ bool turn_take(turn *t, const char *key) {
     t->fd = fd;
     snprintf(t->key, sizeof t->key, "%s", key);
     return true;
+}
+
+void turn_forget(turn *t) {
+    if (t->fd >= 0) close(t->fd);
+    t->fd = -1;
 }
 
 void turn_give_up(turn *t) {

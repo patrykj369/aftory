@@ -1,7 +1,7 @@
 {
   "kind": "runtime",
   "method": "collector-sdk-native-v1",
-  "eventId": "native-c1-1798056719216-1798056719228-18045",
+  "eventId": "native-c1-1798063142592-1798063142606-31941",
   "runtime": "native linux x86_64, glibc 2.39",
   "artifacts": [
     {
@@ -18,14 +18,14 @@
     },
     {
       "name": "shopd",
-      "digest": "b619328a7b43aecd2a28afe57f6d4e06d654738d5ac436a1a96b5bba629f9977",
+      "digest": "c010e8ff298049d16b30e2f0488091ba1a13078f50f1634520f6ee50245de056",
       "algorithm": "sha256",
       "diskChangedSinceStartup": false
     }
   ],
-  "observedAt": "2026-12-23T20:11:59.228Z",
+  "observedAt": "2026-12-23T21:59:02.606Z",
   "schemaVersion": 1,
   "nodeExternalId": "c1",
-  "processStartedAt": "2026-12-23T20:11:59.216Z",
+  "processStartedAt": "2026-12-23T21:59:02.592Z",
   "installationExternalId": "lab-native-prod"
 }

@@ -1,16 +1,29 @@
 /* SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 */
 /* Settings after opt-in, opt-out and validation (docs/85 §2): either usable, or the reason the collector stays off. */
-#include <arpa/inet.h>
+#include "internal.h"
+
 #include <stdlib.h>
 #include <string.h>
+#ifdef _WIN32
+#include <winsock2.h>
+#include <ws2tcpip.h>
+#define strcasecmp _stricmp
+#define strncasecmp _strnicmp
+#else
+#include <arpa/inet.h>
 #include <strings.h>
-#include <sys/stat.h>
-#include <unistd.h>
-
-#include "internal.h"
+#endif
 
 static bool is_space(char c) { return c == ' ' || (c >= '\t' && c <= '\r'); }
 static bool is_letter_or_digit(char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9'); }
+
+static char *copy(const char *value, size_t length) {
+    char *out = malloc(length + 1);
+    if (!out) return NULL;
+    memcpy(out, value, length);
+    out[length] = '\0';
+    return out;
+}
 
 /** A copy without the spaces around it; NULL for nothing, and when out of memory. */
 static char *trimmed(const char *value) {
@@ -18,7 +31,14 @@ static char *trimmed(const char *value) {
     while (is_space(*value)) value++;
     size_t length = strlen(value);
     while (length > 0 && is_space(value[length - 1])) length--;
-    return length > 0 ? strndup(value, length) : NULL;
+    return length > 0 ? copy(value, length) : NULL;
+}
+
+static char *trimmed_environment(const char *name) {
+    char *value = environment(name), *out = trimmed(value);
+    if (value) wipe(value, strlen(value));
+    free(value);
+    return out;
 }
 
 /** Visible ASCII only: the text goes into a header or an address. */
@@ -77,7 +97,7 @@ static bool endpoint(settings *s, const char *address) {
     text url = {0};
     text_add(&url, address, length);
     text_add(&url, "/api/v1/ingest/events", 21);
-    s->origin = strndup(address, origin);
+    s->origin = copy(address, origin);
     s->url = url.failed ? NULL : url.data;
     return true;
 }
@@ -85,7 +105,7 @@ static bool endpoint(settings *s, const char *address) {
 /** Opt-out first, then opt-in, then everything a request needs. */
 static const char *read_all(settings *s, const aftory_collector_options *given) {
     const char *off = "setting_invalid";
-    char *disabled = trimmed(getenv("AFTORY_COLLECTOR_DISABLED"));
+    char *disabled = trimmed_environment("AFTORY_COLLECTOR_DISABLED");
     bool opted_out = disabled && (strcmp(disabled, "1") == 0 || strcasecmp(disabled, "true") == 0 || strcasecmp(disabled, "yes") == 0);
     free(disabled);
     if (opted_out) return "opted_out";
@@ -100,16 +120,16 @@ static const char *read_all(settings *s, const aftory_collector_options *given) 
     bool valid = address && endpoint(s, address);
     free(address);
     if (!valid) return "endpoint_invalid";
-    s->token = trimmed(getenv("AFTORY_COLLECTOR_TOKEN"));
+    s->token = trimmed_environment("AFTORY_COLLECTOR_TOKEN");
     if (!s->token || !visible(s->token)) return "token_missing";
     s->installation = trimmed(o.installation_external_id);
     s->node = trimmed(o.node_external_id);
     s->claimed_release = trimmed(o.claimed_release_external_id);
     if (!s->node) {
         char host[256] = "";
-        gethostname(host, sizeof host - 1);
+        machine_name(host, sizeof host);
         for (char *p = host; *p; p++) if (*p >= 'A' && *p <= 'Z') *p = (char)(*p + 32);
-        s->node = strdup(host);
+        s->node = copy(host, strlen(host));
     }
     if (!external_id(s->installation) || !external_id(s->node) || (s->claimed_release && !external_id(s->claimed_release))) return "identity_invalid";
 
@@ -119,14 +139,9 @@ static const char *read_all(settings *s, const aftory_collector_options *given) 
     s->timeout = o.request_timeout ? o.request_timeout : 10;
     s->max_retry_delay = o.max_retry_delay ? o.max_retry_delay : 300;
     if (s->max_queued < 1 || s->max_queued > 1000 || s->timeout < 1 || s->timeout > 3600 || s->max_retry_delay < 2 || s->max_retry_delay > 86400) return off;
-    struct stat found;
     if (!o.application_directory) return s->url && s->origin ? NULL : off;
-    s->directory = strdup(o.application_directory);
-    if (!s->directory || stat(s->directory, &found) != 0 || !S_ISDIR(found.st_mode)) return off;
     /* A relative path would mean another directory once the application changes its own. */
-    char *absolute = *s->directory == '/' ? strdup(s->directory) : realpath(s->directory, NULL);
-    free(s->directory);
-    s->directory = absolute;
+    s->directory = directory_of(o.application_directory);
     return s->url && s->origin && s->directory ? NULL : off;
 }
 

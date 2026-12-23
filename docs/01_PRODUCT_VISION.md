@@ -58,7 +58,7 @@ Cele i metody są w [08_TEST_VALIDATION.md](08_TEST_VALIDATION.md). CRA jest kat
 
 Aftory jest produktem source-available na licencji [PolyForm Noncommercial License 1.0.0](../LICENSE.md) (`PolyForm-Noncommercial-1.0.0`). Bezpłatne są zastosowania dozwolone przez PolyForm, w tym niekomercyjne i użycie przez organizacje wskazane w klauzuli Noncommercial Organizations. Użytek komercyjny nieobjęty tą licencją (np. typowy użytek wewnętrzny przedsiębiorstwa, JDG, B2B i usługi na rzecz klientów) wymaga odrębnego uprawnienia komercyjnego: odpłatnej umowy lub wyraźnie udzielonej bezpłatnej licencji Community. Projekt Community nie przyznaje jeszcze nowych praw; zasada dotyczy także self-hostingu. Bezpłatna licencja nie obejmuje kosztów hostingu, infrastruktury ani umownego wsparcia. Nie jest to licencja open source. Szczegóły modelu i obowiązki dystrybucyjne: [zasady licencjonowania](14_LICENSING.md).
 
-Do publikacji wersji 1.0 umów licencja komercyjna i jej ewentualne wyjątki są uzgadniane indywidualnie i dokumentowane ręcznie. Ceny, okresy rozliczeniowe, limity i warianty komercyjne pozostają do walidacji; brak automatycznych płatności. Kontrola limitu przez podpisany plik licencji: ADR-034, PSCP-113.
+Do publikacji wersji 1.0 umów licencja komercyjna i jej ewentualne wyjątki są uzgadniane indywidualnie i dokumentowane ręcznie. Ceny, okresy rozliczeniowe, limity i warianty komercyjne pozostają do walidacji; brak automatycznych płatności. Kontrola limitu przez podpisany klucz licencji: ADR-034, PSCP-113.
 
 ## 7. Kierunek po MVP
 

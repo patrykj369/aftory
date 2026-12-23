@@ -110,7 +110,7 @@ Kolejne obserwacje czytają plik tylko wtedy, gdy się zmienił.
 
 ## 8. Ograniczenia
 
-- Tylko Linux. Sprawdzone na x86-64; ARM nieuruchomiony. Windows: PSCP-111 dotyczy C i C++, dla Go i Rust nie ma jeszcze projektu.
+- Tylko Linux. Sprawdzone na x86-64; ARM nieuruchomiony. Biblioteka w C działa od PSCP-111 także na Windows, ale moduł Go i crate jeszcze z tego nie korzystają.
 - Program spakowany (UPX) albo rozpakowujący się do pamięci uruchamia coś innego niż plik, który ma nazwę. Nie był sprawdzany.
 - Bez `/proc` obserwacji nie ma; `last failure` to `not_observed`.
 - Aplikacja w Rust potrzebuje kompilatora C także dla `aws-lc-sys`, który buduje `rustls`. Pierwszy build trwał w tym środowisku około minuty.

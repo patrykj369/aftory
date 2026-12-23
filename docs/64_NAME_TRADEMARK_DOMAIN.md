@@ -13,12 +13,12 @@ Status: sprawdzone 2026-12-17 (o ile nie zaznaczono inaczej, wyniki z tego dnia)
 | EUIPO eSearch plus | jw. | `aftora` | brak „Aftora”; jedno trafienie **Craftora** (019162661, kl. 14, biżuteria) |
 | UPRP e-Wyszukiwarka | znaki krajowe PL (i inne prawa) | `aftory` | brak znaku; jedyne trafienie to słowo w opisie patentowym z 1929 r. (OCR) |
 | USPTO Trademark Search | znaki USA (żywe i martwe) | `aftory` (wordmark) | brak wyników |
-| WIPO Global Brand Database | Madryt i urzędy krajowe | `aftory` | **niesprawdzone**: strona wymaga weryfikacji „I'm not a robot”, której nie obchodzę |
-| TMview (EUIPO/TMDN) | urzędy krajowe UE i świata | `aftory` | **niesprawdzone**: serwis nie odpowiadał z naszej sieci (timeout) |
+| WIPO Global Brand Database | Madryt i urzędy krajowe | `aftory`, `aftora` | brak wyników (sprawdził właściciel 2026-12-23) |
+| TMview (EUIPO/TMDN) | urzędy krajowe UE i świata | `aftory`, `aftora` | brak wyników (sprawdził właściciel 2026-12-23) |
 
 Ocena: w sprawdzonych rejestrach nie ma znaku „Aftory” ani identycznego słowa. Najbliższy znak w klasie 9 (oprogramowanie) to CRAFTORY, zarejestrowany dla wyrobów skórzanych i ich sprzedaży; różni się początkiem słowa i branżą, więc ryzyko kolizji oceniam jako niskie, ale to ocena laika. Dla Aftory właściwe klasy to 9 (oprogramowanie do pobrania) i 42 (SaaS, usługi IT).
 
-Do zrobienia przez właściciela: sprawdzić ręcznie WIPO Global Brand Database i TMview (z przeglądarki, po weryfikacji), najlepiej z rzecznikiem; potem decyzja, czy i gdzie zgłaszać (UPRP lub EUIPO, kl. 9 i 42).
+Do decyzji właściciela: czy i gdzie zgłaszać znak (UPRP lub EUIPO, kl. 9 i 42).
 
 ## 2. Nazwy podobne w użyciu (nie rejestry)
 
@@ -63,4 +63,4 @@ Do uzupełnienia przed publikacją: wiersze w `NOTICE.md` dla zależności stron
 
 ## 6. Wynik zadania
 
-PSCP-073 jest wykonane w zakresie „sprawdzenie rejestrów i zapis wyników”. Otwarte decyzje właściciela (docs/16): zgłoszenie znaku (gdzie, jakie klasy), wybór i zakup domeny, ręczne sprawdzenie WIPO i TMview.
+PSCP-073 jest wykonane w zakresie „sprawdzenie rejestrów i zapis wyników”. Otwarte decyzje właściciela (docs/16): zgłoszenie znaku (gdzie, jakie klasy), wybór i zakup domeny.

@@ -43,7 +43,7 @@ Wersja: 0.1. Uzasadnienie zapisów: [docs/79](../../docs/79_COMMERCIAL_TERMS.md)
 
 1. Licencjobiorca sam liczy Aktywne Instalacje. Aftory nie wysyła Licencjodawcy danych.
 2. Po przekroczeniu limitu Licencjobiorca w ciągu 30 dni informuje o tym Licencjodawcę. Ma **90 dni** od przekroczenia, żeby zawrzeć umowę komercyjną albo wrócić do limitu. W tym czasie licencja obejmuje wszystkie jego Instalacje.
-3. Po upływie 90 dni Aftory może uniemożliwić rejestrowanie kolejnych Instalacji, dopóki Licencjobiorca nie wróci do limitu albo nie wczyta pliku licencji. Nie ogranicza to pracy z zarejestrowanymi Instalacjami, dostępu do poprawek bezpieczeństwa, odczytu ani eksportu danych.
+3. Po upływie 90 dni Aftory może uniemożliwić rejestrowanie kolejnych Instalacji, dopóki Licencjobiorca nie wróci do limitu albo nie wczyta klucza licencji. Nie ogranicza to pracy z zarejestrowanymi Instalacjami, dostępu do poprawek bezpieczeństwa, odczytu ani eksportu danych.
 4. Na prośbę Licencjodawcy, najwyżej raz w roku, Licencjobiorca podaje liczbę Aktywnych Instalacji, bez nazw Klientów.
 
 ## 6. Poprawki i wsparcie
