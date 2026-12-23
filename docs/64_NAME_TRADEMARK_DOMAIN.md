@@ -59,8 +59,8 @@ Propozycja (do decyzji właściciela, nic nie kupione): `aftory.dev` albo `aftor
 | React, React DOM | 19.2.9 | MIT | |
 | Kolory, tokeny, teksty | własne | prawa właściciela | |
 
-Do uzupełnienia przed publikacją: `NOTICE.md` (nota praw autorskich, kontakt licencyjny; dane podaje właściciel) i wiersze dla zależności strony (GSAP, lucide, Inter na stronie).
+Do uzupełnienia przed publikacją: wiersze w `NOTICE.md` dla zależności strony (GSAP, lucide, Inter na stronie).
 
 ## 6. Wynik zadania
 
-PSCP-073 jest wykonane w zakresie „sprawdzenie rejestrów i zapis wyników”. Otwarte decyzje właściciela (docs/16): zgłoszenie znaku (gdzie, jakie klasy), wybór i zakup domeny, ręczne sprawdzenie WIPO i TMview, dane do NOTICE.md.
+PSCP-073 jest wykonane w zakresie „sprawdzenie rejestrów i zapis wyników”. Otwarte decyzje właściciela (docs/16): zgłoszenie znaku (gdzie, jakie klasy), wybór i zakup domeny, ręczne sprawdzenie WIPO i TMview.

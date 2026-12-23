@@ -7,7 +7,7 @@ Status: zaimplementowane w PSCP-085 (PR #57).
 
 - **AC PSCP-085:** ślad, kiedy producent się dowiedział (§2) i co i kiedy zrobił (§3), z terminami 24 h, 72 h i 14 dni (§1); bez wysyłki do ENISA i bez deklaracji zgodności (§5).
 
-Zależność PSCP-057 (analiza zakresu CRA z przeglądem prawnym) nie jest jeszcze zrobiona. Ta funkcja nie rozstrzyga, czy CRA dotyczy danego produktu ani czy podatność jest „aktywnie wykorzystywana” w rozumieniu rozporządzenia: tę ocenę robi człowiek, a Aftory liczy terminy od czasu, który ten człowiek podał.
+Zakres CRA i mapę luk opisuje [docs/77](77_CRA_SCOPE.md) (PSCP-057). Ta funkcja nie rozstrzyga, czy CRA dotyczy danego produktu ani czy podatność jest „aktywnie wykorzystywana” w rozumieniu rozporządzenia: tę ocenę robi człowiek, a Aftory liczy terminy od czasu, który ten człowiek podał.
 
 ## 1. Terminy
 
@@ -48,7 +48,7 @@ W aplikacji: Zgłoszenia CRA (lista otwartych spraw od najbliższego terminu, po
 
 - Wysyłki do ENISA, CSIRT ani nikogo innego, także przypomnień poza aplikacją; webhook organizacji (PSCP-086, [docs/55](55_WEBHOOKS.md)) może przypomnieć o bliskim i minionym terminie, ale niczego nie zgłasza.
 - Treści zgłoszeń i formularzy platformy; Aftory trzyma czasy i numery referencyjne.
-- Poważnych incydentów (art. 14 ust. 3), które mają inny raport końcowy (miesiąc).
-- Oceny, czy produkt podlega CRA, i deklaracji zgodności; to PSCP-057 i przegląd prawny.
+- Poważnych incydentów (art. 14 ust. 3), które mają inny raport końcowy (miesiąc); propozycja PSCP-101.
+- Oceny, czy produkt podlega CRA, i deklaracji zgodności; to decyzja producenta ([docs/77](77_CRA_SCOPE.md) §2).
 
 Materiał do każdego zgłoszenia (co jest zapisane, czego brakuje) i opcjonalny lokalny szkic tekstu: PSCP-098, [docs/76](76_AI_REPORTING.md) §5. Nic się tam nie zapisuje w sprawie i nic nie jest wysyłane.

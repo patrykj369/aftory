@@ -2,7 +2,7 @@
 
 [← Decyzje i ryzyka](09_DECISIONS_RISKS.md) · [Indeks](../README.md) · [Backlog](../TO_DO_TASKS.md)
 
-Status: **ADR-001–012 zaakceptowane przez właściciela 2026-12-01** (karta decyzji w wątku projektu). Pozostaje uzupełnienie `NOTICE.md`. Dokument zbiera decyzje potrzebne do rozpoczęcia implementacji (PSCP-001) i przypisuje każdą otwartą kwestię z [docs/09 §3](09_DECISIONS_RISKS.md) do konkretnego zadania i momentu, w którym musi zostać rozstrzygnięta. Zadanie PSCP-001 pozostaje w `TO_DO_TASKS.md`, dopóki właściciel nie zaakceptuje tego zapisu w PR i nie zostaną uzupełnione dane w `NOTICE.md`.
+Status: **ADR-001–012 zaakceptowane przez właściciela 2026-12-01** (karta decyzji w wątku projektu). Właściciel praw i kontakt licencyjny są w `NOTICE.md` od 2026-12-23, więc PSCP-001 jest zamknięte. Dokument zbiera decyzje potrzebne do rozpoczęcia implementacji (PSCP-001) i przypisuje każdą otwartą kwestię z [docs/09 §3](09_DECISIONS_RISKS.md) do konkretnego zadania i momentu, w którym musi zostać rozstrzygnięta.
 
 ## 1. Zakres
 
@@ -52,7 +52,7 @@ Nazwa Aftory (ADR-015), znak Aftermark, kanoniczna paleta i Afi Peak (ADR-017) s
 |---|---|---|
 | Model wdrożenia | Self-hosted, jeden Docker Compose (ADR-023); bez hostingu dostawcy i bez SaaS | Przyjęte |
 | Pilot | Zamknięty, wielu tenantów z izolacją od pierwszej wersji (ADR-007); bez self-service | Przyjęte 2026-12-01 |
-| Bramki | G1–G5 z docs/08 bez zmian; G3 (poprawność i bezpieczeństwo) przed jakimkolwiek pilotem z danymi firmy | Przyjęte |
+| Bramki | G1–G5 z docs/08 (G1 i G2 wycofane 2026-12-23, §6d); G3 (poprawność i bezpieczeństwo) przed jakimkolwiek pilotem z danymi firmy | Przyjęte |
 | Dane | Wyłącznie syntetyczne lub laboratoryjne do PSCP-052; żadnych danych pracodawcy ani klientów bez zgód (R-11) | Przyjęte |
 | Uprawnienie komercyjne pilota | Ręczna weryfikacja: płatna umowa albo pisemna zgoda/Community przed pilotem biznesowym (docs/14) | Przyjęte |
 | Procedura pilota (PSCP-052) | Bramka G3, smoke test, zestaw demo, zgody i ewidencja uprawnień poza repozytorium: [docs/50](50_PILOT.md). Wariant A (instalacja u firmy) domyślny, wariant B (środowisko właściciela) tylko na danych syntetycznych | Do akceptacji w PR |
@@ -68,18 +68,18 @@ Nazwa Aftory (ADR-015), znak Aftermark, kanoniczna paleta i Afi Peak (ADR-017) s
 | Mechanizm identyfikacji procesu .NET/IIS i wymagane artefakty | PSCP-002 (spike), PSCP-042 | PSCP-022. 2026-12-02: dopasowanie wydania po MVID wszystkich zestawów (SHA-256 dla plików bez MVID), algorytm `release-recognition-v1`, [docs/27](27_RELEASE_RECOGNITION.md). Pomiar na Windows/IIS: PSCP-042 | Implementacja |
 | Mapowanie Dependency-Track → wydanie, świeżość assessments | PSCP-002, PSCP-040 | PSCP-014/015 | Implementacja, akceptacja właściciela |
 | Progi zaufania, tolerancja czasu, polityka konfliktów, metoda offline | PSCP-020, PSCP-023 | PSCP-023. 2026-12-02: PSCP-020 zapisuje politykę jako rewizje z wartościami domyślnymi (24 h, 300 s, 60 min, [docs/25](25_EVIDENCE_SOURCES.md)). 2026-12-02: właściciel zaakceptował progi domyślne 24 h / 300 s / 60 min. 2026-12-02: PSCP-023 stosuje progi w silniku `node-engine-v1`; raport offline bez autoryzowanego pochodzenia pozostaje `unverified` i nigdy nie daje `fixed` ([docs/28](28_NODE_ENGINE.md)) | Właściciel (polityka) + implementacja |
-| Jeden produkt czy zestaw produktów w pilocie | PSCP-053 (wywiady) | PSCP-052 | Właściciel |
+| Jeden produkt czy zestaw produktów w pilocie | PSCP-055 | ustalane z każdą firmą przed jej pilotem (wywiady wycofane, §6d) | Właściciel |
 | Polityka zatwierdzeń i wyjątków w małych zespołach, dostęp operatorów i eksport | PSCP-005, PSCP-034 | PSCP-034. **Częściowo rozstrzygnięte 2026-12-02:** Security Manager może zatwierdzać własne oceny, bez zasady czterech oczu ([docs/24](24_ASSESSMENTS.md)). Wyjątki (PSCP-034, [docs/35](35_CAMPAIGN_CLOSURE.md)): przyznaje Security Manager albo administrator, z powodem i terminem do 365 dni, bez drugiej osoby; do potwierdzenia przez właściciela. **Eksport rozstrzygnięty 2026-12-09:** viewer eksportuje wszystko, do czego ma dostęp (CSV ekspozycji, oryginały SBOM i ustaleń, raporty kampanii i floty); tworzenie raportów zostaje przy operatorze wzwyż. Wiążąca jest macierz ról generowana z kodu ([docs/47](47_THREAT_MODEL.md) §7) | Właściciel |
 | Wersje i licencje bibliotek | PSCP-003 (lokalny raport licencji i SCA), każdy PR dodający zależność | każdym merge z nową zależnością | Implementacja, review w PR |
-| Właściciel praw i noty w NOTICE.md | PSCP-001 | zamknięciem PSCP-001 | **Właściciel — wymagane dane** |
-| Cennik, umowa, wsparcie, Community | PSCP-058 | pierwszym pilotem biznesowym | Właściciel + przegląd prawny |
-| Zakres CRA dla klientów i dla Aftory | PSCP-057 | PSCP-052 | Właściciel + przegląd prawny |
+| Właściciel praw i noty w NOTICE.md | PSCP-001 | zamknięciem PSCP-001. **Rozstrzygnięte 2026-12-23:** Patryk Jabłoński, osoba fizyczna; kontakt w [NOTICE.md](../NOTICE.md) | Właściciel |
+| Cennik, umowa, wsparcie, Community | PSCP-058 | pierwszym pilotem biznesowym. 2026-12-23: projekty w [docs/79](79_COMMERCIAL_TERMS.md), do akceptacji | Właściciel |
+| Zakres CRA dla klientów i dla Aftory | PSCP-057 | **Opisane 2026-12-23** w [docs/77](77_CRA_SCOPE.md), bez przeglądu prawnego (§6d) | Właściciel |
 
 ## 6. Licencje
 
 - `LICENSE.md` pozostaje niezmienionym tekstem PolyForm Noncommercial 1.0.0. Ta rewizja go nie dotyka.
 - Każdy nowy plik własnego kodu otrzymuje nagłówek `SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0`; metadane pakietów (.csproj, package.json) podają ten identyfikator.
-- `NOTICE.md`: linia `Required Notice: Copyright 2026 <właściciel praw>` wymaga danych podanych przez właściciela (osoba fizyczna lub podmiot) oraz kontaktu licencyjnego. Bez tych danych PSCP-001 pozostaje otwarte, ale nie blokuje lokalnego scaffoldu (PSCP-003), ponieważ repozytorium nie jest dystrybuowane.
+- `NOTICE.md`: linia `Required Notice` z właścicielem praw i kontaktem licencyjnym podanymi przez właściciela 2026-12-23.
 - Przegląd licencji zależności: lokalny skrypt kontroli z PSCP-003 generuje listę licencji pakietów NuGet i npm; zależność o licencji copyleft lub niestandardowej wymaga decyzji w PR przed merge. Warunki komercyjne i Community: PSCP-058.
 
 ## 6a. Rozwój po MVP (decyzje właściciela 2026-12-10)
@@ -121,6 +121,14 @@ W odpowiedzi na potrzebę monitorowania podatności 24/7 dla znanych SBOM i zaut
 ## 6c. Decyzja właściciela 2026-12-18 — AI & LLM Integration (P0 / NEXT)
 
 Właściciel zatwierdził kierunek opcjonalnego, niezależnego od dostawcy wsparcia AI, szczególnie lokalnych LLM-ów, oraz polecił dopisać kolejne zadania do P0. ADR-028, [docs/67](67_AI_LLM_INTEGRATION.md), FR-088–100, PSCP-093–098 bezpośrednio po 090–092. Preferencja Local only, możliwość własnych zewnętrznych dostawców (BYOK) po świadomej decyzji organizacji, Disabled domyślnie. AI ma wspierać wiele modułów, nie zastępować reguł technicznych ani człowieka: analiza opisów, szkice komunikatów, kontekstowy odczyt, raporty i sugestie. Nie uchylać żadnego istniejącego P0, reguł dowodów, bramki pilota, ADR-013 ani zatwierdzania i osobnego zlecenia wysyłki według ADR-027. Bez samodzielnej realizacji działań, obowiązkowego cloud, płatnej usługi i nowych workflow. Polityka bezpieczeństwa, wersje dostawców, limity i retencja oraz pomiar sprzętu do akceptacji w PR implementacyjnych; priorytet nie oznacza wdrożenia ani obowiązku włączenia AI w organizacji.
+
+## 6d. Decyzje właściciela 2026-12-23
+
+| Temat | Decyzja | Skutek |
+|---|---|---|
+| Wywiady z firmami (PSCP-053) | Usunięte z backlogu | Bramki G1 i G2 nie są prowadzone. Nie są zaliczone: popyt i gotowość firm do udostępnienia danych pozostają niezbadane, a dokumenty nie mogą twierdzić inaczej. G3, G4 i G5 bez zmian |
+| Przegląd prawny (PSCP-057, PSCP-058) | Bez prawnika; analizę i projekty umów przygotowuje Claude na podstawie tekstów aktów i wytycznych | Dokumenty mówią wprost, że nie były sprawdzone przez prawnika i nie są poradą prawną. Projekty zaczynają obowiązywać dopiero po akceptacji właściciela |
+| Właściciel praw (PSCP-001) | Patryk Jabłoński, osoba fizyczna; publiczny kontakt licencyjny | [NOTICE.md](../NOTICE.md) |
 
 ## 7. Co dalej
 

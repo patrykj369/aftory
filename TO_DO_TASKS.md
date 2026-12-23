@@ -15,7 +15,6 @@ Status: proponowany backlog v0.7. Zadania niżej są otwarte; ukończone przenie
 
 | ID | P | Zadanie | Zależności | AC / wymagania |
 |---|---|---|---|---|
-| PSCP-001 | P0 | Zatwierdzić scope, ADR, identyfikację marki i model pilota (2026-12-01: zakres i ADR-001–012 zaakceptowane, PR #5; brakuje danych do NOTICE.md) | — | Zapis decyzji; otwarte kwestie z docs/09 przypisane; uzupełnione dane właściciela w NOTICE.md; niezmieniony tekst PolyForm w LICENSE.md; odrębne warunki komercyjne i przegląd licencji zależności przed udostępnieniem |
 
 ## M1 — rejestry i pionowy przepływ danych
 
@@ -46,12 +45,10 @@ Status: proponowany backlog v0.7. Zadania niżej są otwarte; ukończone przenie
 
 | ID | P | Zadanie | Zależności | AC / wymagania |
 |---|---|---|---|---|
-| PSCP-053 | P0 | Wywiady problemowe i rekrutacja (R&D, równolegle) | 001 | Zapis wyników G1/G2, bez fikcyjnych kontaktów, decyzja GO/PIVOT/STOP |
-| PSCP-054 | P0 | Porównanie konkurencji i benchmark na tym samym scenariuszu | 002,053 (porównanie można rozpocząć wcześniej); 044 dla PSCP | Wyniki G4, dowody wersji konkurenta i czas/rygor pomiaru |
-| PSCP-055 | P0 | Pilotaże i decyzja o komercjalizacji | 052–054 | G5, pomiar wartości, feedback, decyzja o dalszej inwestycji; nie oznaczać GO przy braku danych |
+| PSCP-054 | P0 | Porównanie konkurencji i benchmark na tym samym scenariuszu | 002; 044 dla PSCP | Wyniki G4, dowody wersji konkurenta i czas/rygor pomiaru. Stan 2026-12-23: porównanie z publicznych źródeł i lista rzeczy do dodania w docs/78 (PR #82); zostaje benchmark na uruchomionych produktach (Distr i Dependency-Track lokalnie, ArtefactFlow wymaga konta i zgody właściciela) |
+| PSCP-055 | P0 | Pilotaże i decyzja o komercjalizacji | 052, 054 | G5, pomiar wartości, feedback, decyzja o dalszej inwestycji; nie oznaczać GO przy braku danych |
 
-| PSCP-057 | P0 | CRA: analiza zakresu i mapa wymagań, dowodów, luk i odpowiedzialności | 001; równolegle | Oficjalne źródła, ocena prawna także samego Aftory, roadmapa do 11.12.2027, brak deklaracji certyfikacji |
-| PSCP-058 | P0 | Model Community i umowy komercyjne, prawa SDK, warunki dystrybucji | 001,057 | docs/14, ADR-024; oddzielna licencja/zgoda, limit i definicje, prawny review, bez modyfikacji PolyForm i bez billing |
+| PSCP-058 | P0 | Model Community i umowy komercyjne, prawa SDK, warunki dystrybucji | — | docs/14, ADR-024; oddzielna licencja/zgoda, limit i definicje, bez modyfikacji PolyForm i bez billing. Stan 2026-12-23: analiza przepisów i projekty Community, umowy i warunków wkładów w docs/79 (PR #82), bez przeglądu prawnika (docs/16 §6d); zostaje akceptacja treści przez właściciela, PSCP-104 i publikacja wersji 1.0 |
 
 ## M6 — rozwój po MVP (decyzje właściciela 2026-12-10, docs/16 §6a)
 
@@ -63,6 +60,19 @@ Bez stałych cykli wydań: funkcje powstają po kolei, każda jako osobne zadani
 
 Wszystkie pozycje M6 z 2026-12-10 są w DONE_TASKS.md (ostatnia PSCP-089, 2026-12-15). Sekcja P1 funkcji jest zamknięta (PSCP-064 w DONE, 2026-12-16). 2026-12-17 właściciel wybrał PSCP-070/071 (design system w aplikacji, docs/63); etap 1 scalony (PR #66), etapy 2–4 w PR #67; oba wiersze są w DONE_TASKS.md.
 
+## Propozycje po porównaniu z konkurencją i mapie CRA (2026-12-23, czekają na wybór właściciela)
+
+Uzasadnienie i kolejność: [docs/78](docs/78_COMPETITORS.md) §4, [docs/77](docs/77_CRA_SCOPE.md) §3–5. Nie rozpoczynać bez wyboru właściciela. Żadna funkcja nie wysyła niczego do organów ani klientów bez jawnej akcji osoby i nie deklaruje zgodności z CRA.
+
+| ID | P | Zadanie | Zależności | AC / wymagania |
+|---|---|---|---|---|
+| PSCP-101 | P1 | Poważne incydenty w zegarze CRA | 085, 098 | Drugi rodzaj sprawy (art. 14 ust. 3–5): 24 h, 72 h, raport do miesiąca od zgłoszenia; ślad tylko do dopisywania, materiał do zgłoszenia, bez wysyłki do SRP |
+| PSCP-099 | P1 | Przyjmowanie zgłoszeń podatności (CVD) | 014 | Skrzynka zgłoszeń z triage i terminem odpowiedzi, `security.txt` i wzór polityki do publikacji; formularz publiczny opcjonalny i domyślnie wyłączony (limity, bez konta, threat model); przyjęte zgłoszenie staje się ustaleniem do oceny |
+| PSCP-100 | P1 | Publiczne advisory w CSAF 2.0 | 092, 061 | Z zatwierdzonej wersji komunikatu, bez danych klientów, walidacja schematem, podpis, jawna publikacja przez osobę, HTML i JSON do pobrania |
+| PSCP-102 | P1 | Dokumentacja techniczna i gotowość wydania | 011, 046, 061, 084 | Lista gotowości z brakami, miejsce na ocenę ryzyka i datę końca wsparcia, ZIP z manifestem SHA-256; mówi, czego nie zawiera |
+| PSCP-103 | P1 | Widok dla klienta: jego instalacje, advisory, SBOM i VEX | 084, 100 | Tylko odczyt, zakres jednego klienta, wygasający dostęp i odwołanie, audyt, testy izolacji; wymaga decyzji, bo portal klienta był w P2 |
+| PSCP-104 | P0 | Aftory jako produkt w rozumieniu CRA | — | Przed pierwszym publicznym wydaniem: `SECURITY.md` z kontaktem i polityką, ocena ryzyka, okres wsparcia (decyzja właściciela), procedura zgłoszeń art. 14, informacje z zał. II |
+
 ## P1 — po pełnym pionowym przepływie i decyzji
 
 | ID | Zadanie | Zależności | AC |
@@ -72,7 +82,7 @@ Wszystkie pozycje M6 z 2026-12-10 są w DONE_TASKS.md (ostatnia PSCP-089, 2026-1
 
 | ID | P | Zadanie | Zależności | AC |
 |---|---|---|---|---|
-| PSCP-072 | P1 | Zaprojektować niezależną stronę PL/EN i doprowadzić ją do gotowości publikacji | 070 | ADR-020, docs/10–12; uzasadniona architektura informacji, review oryginalności (kompozycja, sekcje, efekty, copy), brak generycznego AI slopu, akceptacja właściciela koncepcji przed implementacją, test tłumaczeń, dostępności i responsywności, prawdziwe CTA, zatwierdzona licencja, informacje o prywatności; bez kolejnych samodzielnych prototypów HTML; publikacja wyłącznie po zgodzie. Stan 2026-12-17: gotowa technicznie i treściowo (docs/66); czeka na pierwsze wydanie (repo już publiczne), domenę, NOTICE, pomiar GPU i zgodę właściciela |
+| PSCP-072 | P1 | Zaprojektować niezależną stronę PL/EN i doprowadzić ją do gotowości publikacji | 070 | ADR-020, docs/10–12; uzasadniona architektura informacji, review oryginalności (kompozycja, sekcje, efekty, copy), brak generycznego AI slopu, akceptacja właściciela koncepcji przed implementacją, test tłumaczeń, dostępności i responsywności, prawdziwe CTA, zatwierdzona licencja, informacje o prywatności; bez kolejnych samodzielnych prototypów HTML; publikacja wyłącznie po zgodzie. Stan 2026-12-17: gotowa technicznie i treściowo (docs/66); czeka na pierwsze wydanie (repo już publiczne), domenę, pomiar GPU i zgodę właściciela (NOTICE uzupełnione 2026-12-23) |
 | PSCP-073 | P1 | Weryfikacja nazwy, znaku, domeny i praw do assetów | 001 | sprawdzenie odpowiednich rejestrów znaków i domen, zapis wyników; przed publicznym użyciem. Stan 2026-12-17: EUIPO, UPRP, USPTO, domeny i prawa do assetów sprawdzone (docs/64); zostaje ręczne sprawdzenie WIPO i TMview (weryfikacja anty-bot) i decyzja o zgłoszeniu |
 
 Dawne prototypy landing page zostały wycofane jako wzorce; nie tworzyć kolejnych. Studio maskotki jest jedynie demonstratorem assetów. Żadne z powyższych zadań nie jest ukończone. Nie tworzyć workflow CI/CD, GitHub Pages ani płatnych usług.
@@ -82,8 +92,8 @@ Dawne prototypy landing page zostały wycofane jako wzorce; nie tworzyć kolejny
 | ID | P | Zadanie | Zależności | AC |
 |---|---|---|---|---|
 | PSCP-076 | P1 | Community-led/product-led marketing i aktualizacja copy PL/EN | 072,074,058 | docs/10/12/15; własne demo, changelog, treści techniczne, social Afi, transparentne statusy, bez kopiowania OpenBot ani obietnic niegotowych funkcji |
-| PSCP-077 | P1 | Benchmark TCO, konwersji Community i codziennej wartości | 053,054,058 | Rzeczywiste koszty, porównywalne zakresy ofert, częstotliwość użytkowania, brak niepotwierdzonych twierdzeń cenowych |
-| PSCP-078 | P1 | Roadmapa funkcji wspierających CRA do 11.12.2027 | 057,044 | Priorytety według zweryfikowanej mapy luk, testy, raportowanie i ślad dowodowy; bez deklaracji zgodności |
+| PSCP-077 | P1 | Benchmark TCO, konwersji Community i codziennej wartości | 054,058 | Rzeczywiste koszty, porównywalne zakresy ofert, częstotliwość użytkowania, brak niepotwierdzonych twierdzeń cenowych |
+| PSCP-078 | P1 | Roadmapa funkcji wspierających CRA do 11.12.2027 | 044 | Priorytety według mapy luk z docs/77, zadania PSCP-099–104, testy, raportowanie i ślad dowodowy; bez deklaracji zgodności |
 | PSCP-079 | P0 | Uzgodnić i zrewidować dokumentację kierunku Post-Release Intelligence | 001 (decyzje właściciela; dokumentacja równolegle) | ADR-021–025, docs/15, aktualizacja FR i backlogu; PR i akceptacja właściciela; nie oznaczać implementacji jako wykonanej |
 
 ## P2 — kierunki dalsze (nie są zadaniami implementacyjnymi MVP)

@@ -2,7 +2,7 @@
 
 [← Instalacja self-hosted](49_SELF_HOSTED.md) · [Runbook](48_OPERATIONS_RUNBOOK.md) · [Plan walidacji](08_TEST_VALIDATION.md) · [Licencjonowanie](14_LICENSING.md) · [Decyzje](16_DECISION_RECORD.md)
 
-Status: zaimplementowane w PSCP-052, do akceptacji w PR. Dokument jest procedurą dla właściciela i dla administratora pilota. Nie jest poradą prawną: wzory zgód i ewidencji wymagają przeglądu prawnego (PSCP-057, PSCP-058) przed pierwszym pilotem z danymi firmy.
+Status: zaimplementowane w PSCP-052, do akceptacji w PR. Dokument jest procedurą dla właściciela i dla administratora pilota. Nie jest poradą prawną, a wzorów zgód i ewidencji nie sprawdzał prawnik (docs/16 §6d).
 
 - **AC PSCP-052:** bramka techniczna G3 z dowodami (§1), smoke test (§3), demo i onboarding na danych syntetycznych (§4), zgody i procedury danych (§5), usunięcie danych po pilocie (§6), ręczna weryfikacja uprawnienia licencyjnego (§7).
 
@@ -13,7 +13,7 @@ Status: zaimplementowane w PSCP-052, do akceptacji w PR. Dokument jest procedur�
 | Gdzie działa | Self-hosted (ADR-023). **Wariant A, domyślny:** instalacja u firmy pilotażowej, na jej serwerze, z jej IdP (docs/49). Właściciel Aftory nie ma dostępu do danych: operator platformy nie jest członkiem organizacji (docs/17). **Wariant B:** zamknięte środowisko demonstracyjne właściciela, wiele organizacji (po jednej na testującego), **wyłącznie dane syntetyczne**. |
 | Kto | Zaproszone organizacje, bez rejestracji (`aftoryctl create-tenant`). Każda organizacja izolowana (RLS, PSCP-059). |
 | Dane | Do spełnienia §5: tylko syntetyczne (zestaw demo, §4) albo laboratoryjne. Żadnych danych pracodawcy ani klientów bez zgód (R-11). |
-| Bramki | G3 przed jakimkolwiek pilotem z danymi firmy (§1). G2 (≥ 3 firmy zgodne na retrospekcję lub pilota) i G1 to wywiady PSCP-053, poza tym zadaniem. |
+| Bramki | G3 przed jakimkolwiek pilotem z danymi firmy (§1). G1 i G2 (wywiady, PSCP-053) właściciel wycofał 2026-12-23; nie są zaliczone (docs/16 §6d). |
 | Uprawnienie | Pilot biznesowy poza PolyForm: płatna umowa albo pisemna zgoda właściciela, sprawdzane ręcznie (§7). Bez billingu i blokad w aplikacji. |
 
 ## 1. Bramka G3: poprawność i bezpieczeństwo
@@ -87,7 +87,7 @@ Po próbie administrator wprowadza własne dane w nowej organizacji, nie w demo.
 
 Przed pierwszym pilotem z danymi firmy (nie syntetycznymi) właściciel zbiera i przechowuje **poza repozytorium** (dokumenty z podpisami i danymi osobowymi nie trafiają do gita, plików projektu ani zrzutów ekranu):
 
-1. **Zgoda na udział i zakres:** firma, osoba kontaktowa, okres, wariant (A/B), produkty objęte pilotem (docs/16 §5: jeden produkt czy zestaw, decyzja z PSCP-053).
+1. **Zgoda na udział i zakres:** firma, osoba kontaktowa, okres, wariant (A/B), produkty objęte pilotem (jeden produkt czy zestaw: ustalić z firmą, docs/16 §5).
 2. **Jakie dane wchodzą:** metadane wydań i manifesty (nazwy i skróty zestawów), SBOM, wyniki skanerów, identyfikatory klientów, instalacji i węzłów (zalecane pseudonimy zamiast nazw klientów i hostów), zdarzenia pipeline i runtime, konta użytkowników z IdP (nazwa, e-mail). Aftory nie zbiera kodu źródłowego, danych aplikacji klienta ani poświadczeń; Collector SDK wysyła wyłącznie listę zestawów procesu (docs/41).
 3. **Gdzie i jak długo:** wariant A: na serwerze firmy, retencja wg docs/48 §4, kopie wg polityki firmy. Wariant B: dane syntetyczne, usuwane po demo.
 4. **Kto ma dostęp:** tylko członkowie organizacji z listy. W wariancie A właściciel Aftory nie ma kont; wsparcie przez opis i logi bez danych (docs/48 §1: logi nie zawierają danych tenantów ani sekretów).
@@ -119,5 +119,5 @@ Bez wpisu (b) albo (c) pilot biznesowy nie startuje. Bezpłatna zgoda (c) nie je
 ## 8. Ograniczenia
 
 - Logowanie przez prawdziwy IdP i pomiar na Windows/IIS sprawdza się ręcznie u firmy pilotażowej (docs/49 §9, docs/39).
-- Wzory z §5 i §7 to lista kontrolna, nie umowa; przed pierwszym pilotem z danymi firmy potrzebny przegląd prawny (PSCP-057, PSCP-058).
-- G1, G2, G4 i G5 nie są częścią tego zadania (PSCP-053, pilot).
+- Wzory z §5 i §7 to lista kontrolna, nie umowa; projekt umowy pilotażowej jest w [docs/79](79_COMMERCIAL_TERMS.md) i wymaga akceptacji właściciela.
+- G1 i G2 są wycofane (docs/16 §6d), G4 i G5 nie są częścią tego zadania.

@@ -16,7 +16,7 @@ Trzy pomoce przy raportowaniu, każda w dwóch warstwach. Pierwszą liczą regu�
 - **Raport się nie zmienia.** Dokument raportu, jego SHA-256, kampania, plan, oceny i dowody są takie same z AI wyłączonym, działającym i zawodzącym (T-AI-09).
 - **Liczby i daty są z reguł.** Model dostaje gotowe zdania z liczbami i może je tylko powtórzyć. Niczego nie dodaje ani nie przelicza.
 - **Propozycja to nie działanie.** Żaden odczyt ani tekst niczego nie zapisuje w kampanii, nie otwiera, nie przydziela, nie wysyła i nie zamyka. Planer, decyzje i zadania są niezależne.
-- **Bez oceny prawnej.** Aftory nie mówi, czy zgłoszenie jest wymagane, na czas albo zgodne z CRA. Zakres prawny pozostaje otwarty (PSCP-057, [docs/54](54_CRA_REPORTING_CLOCK.md)).
+- **Bez oceny prawnej.** Aftory nie mówi, czy zgłoszenie jest wymagane, na czas albo zgodne z CRA. Zakres opisuje [docs/77](77_CRA_SCOPE.md), a decyduje producent.
 - **Tekst AI jest szkicem.** Jest opisany jako tekst AI, ma źródła i nie trafia do raportu. Osoba może go skopiować.
 
 ## 2. Podsumowanie raportu z reguł

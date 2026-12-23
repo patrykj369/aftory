@@ -38,7 +38,7 @@ Gdy pojawi się podatność dotycząca produktu, chcę szybko określić, które
 
 ## 4. Pozycjonowanie i konkurencja
 
-PSCP jest warstwą koordynacji Product SecOps, a nie skanerem, systemem dystrybucji, EDR, SIEM, GRC czy certyfikatorem CRA. Wcześniejsze badanie wskazało znaczące nakładanie zakresu z Distr i ArtefactFlow oraz częściowe z Cybellum, Replicated i Dependency-Track. Niezależność od agenta czy import SBOM nie są unikatowe.
+PSCP jest warstwą koordynacji Product SecOps, a nie skanerem, systemem dystrybucji, EDR, SIEM, GRC czy certyfikatorem CRA. Wcześniejsze badanie wskazało znaczące nakładanie zakresu z Distr i ArtefactFlow oraz częściowe z Cybellum, Replicated i Dependency-Track. Niezależność od agenta czy import SBOM nie są unikatowe. Aktualne porównanie: [docs/78](78_COMPETITORS.md).
 
 **Kandydat na wyróżnik:** Evidence Gap Planner optymalizujący dobór dostępnych działań weryfikacyjnych na podstawie kosztu, pokrycia luk i ograniczeń dostępu. Różnica ma dotyczyć rzeczywistej redukcji pracy przy tym samym rygorze dowodowym. Nie ustalono wyłączności rynkowej ani ochrony patentowej. Uczciwe pozycjonowanie: „optymalizacja pozyskiwania dowodów”, bez twierdzeń „jedyny na świecie”.
 
