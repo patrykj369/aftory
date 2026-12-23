@@ -22,7 +22,7 @@ Status: **ADR-001–012 zaakceptowane przez właściciela 2026-12-01** (karta de
 | ADR-004 | Niezmienna tożsamość wydania i manifest | PROPOSED | ACCEPTED |
 | ADR-005 | Dowody append-only, wynik pochodny, polityki wersjonowane | PROPOSED | ACCEPTED |
 | ADR-006 | Modularny monolit .NET 10 / React + TS / PostgreSQL, EF Core, OIDC, Docker Compose | PROPOSED | **ACCEPTED 2026-11-28** (decyzja właściciela przed pracami nad stroną) |
-| ADR-007 | Multi-tenant od początku, zamknięty pilot | PROPOSED | ACCEPTED |
+| ADR-007 | Multi-tenant od początku, zamknięty pilot (część o pilocie wycofana 2026-12-23, §6d) | PROPOSED | ACCEPTED |
 | ADR-008 | Evidence Gap Planner jako MUST, deterministyczny | PROPOSED | ACCEPTED |
 | ADR-009 | Pierwsze integracje: lokalny kontrakt Azure DevOps, Dependency-Track, CSV/API | PROPOSED | ACCEPTED (wersje API potwierdza PSCP-002/040) |
 | ADR-010 | Brak automatycznych napraw i wysyłki do klienta | PROPOSED | ACCEPTED |
@@ -46,33 +46,32 @@ Wersje przypinane w PSCP-003 i sprawdzane pod kątem wsparcia, licencji i podatn
 
 Nazwa Aftory (ADR-015), znak Aftermark, kanoniczna paleta i Afi Peak (ADR-017) są zatwierdzone. Interfejs platformy korzysta z tokenów z docs/11 w palecie Cobalt Blue (decyzja właściciela 2026-11-30). Afi w produkcie wyłącznie jako dyskretny pusty stan lub element edukacyjny; produkt nie dekoruje incydentów. Weryfikacja znaku towarowego i domeny: PSCP-073, przed publicznym użyciem.
 
-## 4. Model pilota
+## 4. Model wdrożenia i wydania
 
 | Element | Decyzja | Status |
 |---|---|---|
 | Model wdrożenia | Self-hosted, jeden Docker Compose (ADR-023); bez hostingu dostawcy i bez SaaS | Przyjęte |
-| Pilot | Zamknięty, wielu tenantów z izolacją od pierwszej wersji (ADR-007); bez self-service | Przyjęte 2026-12-01 |
-| Bramki | G1–G5 z docs/08 (G1 i G2 wycofane 2026-12-23, §6d); G3 (poprawność i bezpieczeństwo) przed jakimkolwiek pilotem z danymi firmy | Przyjęte |
+| Dostęp | Organizacje z zaproszenia, bez publicznej samodzielnej rejestracji; izolacja tenantów od pierwszej wersji (ADR-007) | Przyjęte 2026-12-01 |
+| Bramki | G3 z docs/08 (poprawność i bezpieczeństwo) przed każdym wydaniem; G1, G2 i G5 wycofane 2026-12-23 (§6d) | Przyjęte |
 | Dane | Wyłącznie syntetyczne lub laboratoryjne do PSCP-052; żadnych danych pracodawcy ani klientów bez zgód (R-11) | Przyjęte |
-| Uprawnienie komercyjne pilota | Ręczna weryfikacja: płatna umowa albo pisemna zgoda/Community przed pilotem biznesowym (docs/14) | Przyjęte |
-| Procedura pilota (PSCP-052) | Bramka G3, smoke test, zestaw demo, zgody i ewidencja uprawnień poza repozytorium: [docs/50](50_PILOT.md). Wariant A (instalacja u firmy) domyślny, wariant B (środowisko właściciela) tylko na danych syntetycznych | Do akceptacji w PR |
-| Usunięcie danych po pilocie (PSCP-052) | `aftoryctl purge-tenant` usuwa całą organizację z historią dowodów i audytem (wymóg docs/02 §5); jedyny poza kompakcją sposób kasowania historii, tylko rolą właściciela bazy, nigdy pojedyncze zapisy; zostaje wiersz audytu platformy z liczbami | Do akceptacji w PR |
+| Uprawnienie firmy | Ręczna weryfikacja: płatna umowa albo pisemna zgoda, a po publikacji także Community (docs/14) | Przyjęte |
+| Bramka wydania i zestaw demo (PSCP-052) | Bramka G3, smoke test, zestaw demo na danych syntetycznych, usunięcie organizacji: [docs/50](50_RELEASE_GATE_DEMO.md) | Przyjęte |
+| Usunięcie danych organizacji (PSCP-052) | `aftoryctl purge-tenant` usuwa całą organizację z historią dowodów i audytem (wymóg docs/02 §5); jedyny poza kompakcją sposób kasowania historii, tylko rolą właściciela bazy, nigdy pojedyncze zapisy; zostaje wiersz audytu platformy z liczbami | Do akceptacji w PR |
 
 ## 5. Przypisanie otwartych kwestii (docs/09 §3)
 
 | Otwarta kwestia | Zadanie | Rozstrzygnąć przed | Odpowiada |
 |---|---|---|---|
 | Znak towarowy i domena Aftory | PSCP-073 | publicznym użyciem nazwy / publikacją strony | Właściciel |
-| Szczegóły self-hosted: budżet, lokalizacja danych, retencja, backupy | PSCP-051, PSCP-056 | PSCP-052 (pilot) | Właściciel + implementacja |
-| Dostawca OIDC (dev i pilot) | PSCP-005 | **Rozstrzygnięte 2026-12-01:** Keycloak dla dev; pilot z IdP klienta przez standardowy OIDC ([docs/17](17_IDENTITY_TENANCY.md)) | Właściciel |
+| Szczegóły self-hosted: budżet, lokalizacja danych, retencja, backupy | PSCP-051, PSCP-056 | PSCP-052 | Właściciel + implementacja |
+| Dostawca OIDC | PSCP-005 | **Rozstrzygnięte 2026-12-01:** Keycloak dla dev; u klienta jego IdP przez standardowy OIDC ([docs/17](17_IDENTITY_TENANCY.md)) | Właściciel |
 | Mechanizm identyfikacji procesu .NET/IIS i wymagane artefakty | PSCP-002 (spike), PSCP-042 | PSCP-022. 2026-12-02: dopasowanie wydania po MVID wszystkich zestawów (SHA-256 dla plików bez MVID), algorytm `release-recognition-v1`, [docs/27](27_RELEASE_RECOGNITION.md). Pomiar na Windows/IIS: PSCP-042 | Implementacja |
 | Mapowanie Dependency-Track → wydanie, świeżość assessments | PSCP-002, PSCP-040 | PSCP-014/015 | Implementacja, akceptacja właściciela |
 | Progi zaufania, tolerancja czasu, polityka konfliktów, metoda offline | PSCP-020, PSCP-023 | PSCP-023. 2026-12-02: PSCP-020 zapisuje politykę jako rewizje z wartościami domyślnymi (24 h, 300 s, 60 min, [docs/25](25_EVIDENCE_SOURCES.md)). 2026-12-02: właściciel zaakceptował progi domyślne 24 h / 300 s / 60 min. 2026-12-02: PSCP-023 stosuje progi w silniku `node-engine-v1`; raport offline bez autoryzowanego pochodzenia pozostaje `unverified` i nigdy nie daje `fixed` ([docs/28](28_NODE_ENGINE.md)) | Właściciel (polityka) + implementacja |
-| Jeden produkt czy zestaw produktów w pilocie | PSCP-055 | ustalane z każdą firmą przed jej pilotem (wywiady wycofane, §6d) | Właściciel |
 | Polityka zatwierdzeń i wyjątków w małych zespołach, dostęp operatorów i eksport | PSCP-005, PSCP-034 | PSCP-034. **Częściowo rozstrzygnięte 2026-12-02:** Security Manager może zatwierdzać własne oceny, bez zasady czterech oczu ([docs/24](24_ASSESSMENTS.md)). Wyjątki (PSCP-034, [docs/35](35_CAMPAIGN_CLOSURE.md)): przyznaje Security Manager albo administrator, z powodem i terminem do 365 dni, bez drugiej osoby; do potwierdzenia przez właściciela. **Eksport rozstrzygnięty 2026-12-09:** viewer eksportuje wszystko, do czego ma dostęp (CSV ekspozycji, oryginały SBOM i ustaleń, raporty kampanii i floty); tworzenie raportów zostaje przy operatorze wzwyż. Wiążąca jest macierz ról generowana z kodu ([docs/47](47_THREAT_MODEL.md) §7) | Właściciel |
 | Wersje i licencje bibliotek | PSCP-003 (lokalny raport licencji i SCA), każdy PR dodający zależność | każdym merge z nową zależnością | Implementacja, review w PR |
 | Właściciel praw i noty w NOTICE.md | PSCP-001 | zamknięciem PSCP-001. **Rozstrzygnięte 2026-12-23:** Patryk Jabłoński, osoba fizyczna; kontakt w [NOTICE.md](../NOTICE.md) | Właściciel |
-| Cennik, umowa, wsparcie, Community | PSCP-058 | pierwszym pilotem biznesowym. 2026-12-23: projekty w [docs/79](79_COMMERCIAL_TERMS.md), do akceptacji | Właściciel |
+| Cennik, umowa, wsparcie, Community | PSCP-058 | pierwszym publicznym wydaniem. 2026-12-23: projekty w [docs/79](79_COMMERCIAL_TERMS.md), do akceptacji | Właściciel |
 | Zakres CRA dla klientów i dla Aftory | PSCP-057 | **Opisane 2026-12-23** w [docs/77](77_CRA_SCOPE.md), bez przeglądu prawnego (§6d) | Właściciel |
 
 ## 6. Licencje
@@ -86,7 +85,7 @@ Nazwa Aftory (ADR-015), znak Aftermark, kanoniczna paleta i Afi Peak (ADR-017) s
 
 | Element | Decyzja |
 |---|---|
-| Sposób rozwoju | Bez stałego rytmu wydań: kolejne funkcje powstają jedna po drugiej (zadanie, PR, merge na prośbę właściciela), dopóki właściciel nie zbuduje homelaba do pilota. Paczka do instalacji przechodzi bramkę G3 z docs/50 §1. Bez CI/CD (ADR-013) |
+| Sposób rozwoju | Bez stałego rytmu wydań: kolejne funkcje powstają jedna po drugiej (zadanie, PR, merge na prośbę właściciela), dopóki właściciel nie zbuduje homelaba. Paczka do instalacji przechodzi bramkę G3 z docs/50 §1. Bez CI/CD (ADR-013) |
 | Powiadomienia wychodzące | Dopuszczone: webhook z serwera klienta (Teams, Slack, własny adres), włączany przez administratora. Zgodne z FR-029 („bez obowiązkowej wysyłki”): nadal opcjonalne, bez usługi dostawcy (PSCP-086) |
 | KEV i EPSS | Mogą ustalać kolejność podatności i kampanii; nigdy nie zmieniają stanu bezpieczeństwa ani dowodu (PSCP-083) |
 | Pakiet dowodów dla klienta | HTML, CSV i PDF (PSCP-084) |
@@ -116,17 +115,18 @@ Kolejność funkcji: backlog, sekcja „M6 — rozwój po MVP”.
 
 ## 6b. Decyzja właściciela 2026-12-18 — priorytet P0 / NEXT
 
-W odpowiedzi na potrzebę monitorowania podatności 24/7 dla znanych SBOM i zautomatyzowanego przygotowania komunikatów klientom: ADR-027 ([docs/09](09_DECISIONS_RISKS.md)), [specyfikacja docs/64](64_CONTINUOUS_VULNERABILITY_RESPONSE.md), FR-080–087 i PSCP-090–092. Po pierwotnej propozycji P1 w PR #69 właściciel polecił przenieść całość na początek kolejki implementacyjnej jako najważniejszy temat teraz: P0 / NEXT, PSCP-090 → 091 → 092. Nie uzależniać rozpoczęcia prac lokalnych od pilota lub homelabu, zachować wszystkie dotychczasowe P0 i formalne warunki pilota. Istniejący Dependency-Track/SCA, ekspozycja, webhooki i kampanie pozostają podstawą. Do akceptacji szczegóły progu ryzyka, interwału, bramek e-mail/SMS, uprawnień i źródeł; bez automatycznych napraw i bez wysyłki klientowi przed zatwierdzeniem rewizji i jawnym zleceniem wysyłki przez człowieka. Bez zmian w statusie implementacji, kosztach i infrastrukturze; ADR-010/FR-062 nadal obowiązują w dotychczasowym zakresie; PSCP-092 rozszerza je tylko o wysyłkę po zatwierdzeniu i odrębnym jawnym zleceniu człowieka.
+W odpowiedzi na potrzebę monitorowania podatności 24/7 dla znanych SBOM i zautomatyzowanego przygotowania komunikatów klientom: ADR-027 ([docs/09](09_DECISIONS_RISKS.md)), [specyfikacja docs/64](64_CONTINUOUS_VULNERABILITY_RESPONSE.md), FR-080–087 i PSCP-090–092. Po pierwotnej propozycji P1 w PR #69 właściciel polecił przenieść całość na początek kolejki implementacyjnej jako najważniejszy temat teraz: P0 / NEXT, PSCP-090 → 091 → 092. Nie uzależniać rozpoczęcia prac lokalnych od homelabu, zachować wszystkie dotychczasowe P0 i bramkę wydania G3. Istniejący Dependency-Track/SCA, ekspozycja, webhooki i kampanie pozostają podstawą. Do akceptacji szczegóły progu ryzyka, interwału, bramek e-mail/SMS, uprawnień i źródeł; bez automatycznych napraw i bez wysyłki klientowi przed zatwierdzeniem rewizji i jawnym zleceniem wysyłki przez człowieka. Bez zmian w statusie implementacji, kosztach i infrastrukturze; ADR-010/FR-062 nadal obowiązują w dotychczasowym zakresie; PSCP-092 rozszerza je tylko o wysyłkę po zatwierdzeniu i odrębnym jawnym zleceniu człowieka.
 
 ## 6c. Decyzja właściciela 2026-12-18 — AI & LLM Integration (P0 / NEXT)
 
-Właściciel zatwierdził kierunek opcjonalnego, niezależnego od dostawcy wsparcia AI, szczególnie lokalnych LLM-ów, oraz polecił dopisać kolejne zadania do P0. ADR-028, [docs/67](67_AI_LLM_INTEGRATION.md), FR-088–100, PSCP-093–098 bezpośrednio po 090–092. Preferencja Local only, możliwość własnych zewnętrznych dostawców (BYOK) po świadomej decyzji organizacji, Disabled domyślnie. AI ma wspierać wiele modułów, nie zastępować reguł technicznych ani człowieka: analiza opisów, szkice komunikatów, kontekstowy odczyt, raporty i sugestie. Nie uchylać żadnego istniejącego P0, reguł dowodów, bramki pilota, ADR-013 ani zatwierdzania i osobnego zlecenia wysyłki według ADR-027. Bez samodzielnej realizacji działań, obowiązkowego cloud, płatnej usługi i nowych workflow. Polityka bezpieczeństwa, wersje dostawców, limity i retencja oraz pomiar sprzętu do akceptacji w PR implementacyjnych; priorytet nie oznacza wdrożenia ani obowiązku włączenia AI w organizacji.
+Właściciel zatwierdził kierunek opcjonalnego, niezależnego od dostawcy wsparcia AI, szczególnie lokalnych LLM-ów, oraz polecił dopisać kolejne zadania do P0. ADR-028, [docs/67](67_AI_LLM_INTEGRATION.md), FR-088–100, PSCP-093–098 bezpośrednio po 090–092. Preferencja Local only, możliwość własnych zewnętrznych dostawców (BYOK) po świadomej decyzji organizacji, Disabled domyślnie. AI ma wspierać wiele modułów, nie zastępować reguł technicznych ani człowieka: analiza opisów, szkice komunikatów, kontekstowy odczyt, raporty i sugestie. Nie uchylać żadnego istniejącego P0, reguł dowodów, bramki wydania G3, ADR-013 ani zatwierdzania i osobnego zlecenia wysyłki według ADR-027. Bez samodzielnej realizacji działań, obowiązkowego cloud, płatnej usługi i nowych workflow. Polityka bezpieczeństwa, wersje dostawców, limity i retencja oraz pomiar sprzętu do akceptacji w PR implementacyjnych; priorytet nie oznacza wdrożenia ani obowiązku włączenia AI w organizacji.
 
 ## 6d. Decyzje właściciela 2026-12-23
 
 | Temat | Decyzja | Skutek |
 |---|---|---|
-| Wywiady z firmami (PSCP-053) | Usunięte z backlogu | Bramki G1 i G2 nie są prowadzone. Nie są zaliczone: popyt i gotowość firm do udostępnienia danych pozostają niezbadane, a dokumenty nie mogą twierdzić inaczej. G3, G4 i G5 bez zmian |
+| Wywiady z firmami (PSCP-053) | Usunięte z backlogu | Bramki G1 i G2 nie są prowadzone. Nie są zaliczone: popyt i gotowość firm do udostępnienia danych pozostają niezbadane, a dokumenty nie mogą twierdzić inaczej. G3 bez zmian; G4 i G5 zmienia następny wiersz |
+| Pilotaże u firm (PSCP-055) | Usunięte z backlogu i dokumentacji. Aftory wychodzi na rynek publicznym wydaniem, właściciel robi marketing i obserwuje, czy firmy się odzywają | Zadanie PSCP-112 zamiast PSCP-055. Bramka G5 (płatne pilotaże) i retrospekcje u firm z G4 nie są prowadzone i nie są zaliczone; z G4 zostaje porównanie z konkurencją (PSCP-054). Wariant pilotażowy znika z projektu umowy. Zostają bramka G3 przed wydaniem, zestaw demo i usuwanie organizacji ([docs/50](50_RELEASE_GATE_DEMO.md)) |
 | Przegląd prawny (PSCP-057, PSCP-058) | Bez prawnika; analizę i projekty umów przygotowuje Claude na podstawie tekstów aktów i wytycznych | Dokumenty mówią wprost, że nie były sprawdzone przez prawnika i nie są poradą prawną. Projekty zaczynają obowiązywać dopiero po akceptacji właściciela |
 | Kolejność dalszych prac | Realizować listę z [docs/78](78_COMPETITORS.md) §4 | PSCP-101, 099, 100, 102, 103; PSCP-104 przed pierwszym publicznym wydaniem. Mapa: [docs/80](80_FEATURE_MAP.md) |
 | Widok dla klienta (PSCP-103) | Klient wchodzi przez link z tajnym kodem, osobny dla każdego klienta, z datą wygaśnięcia i odwołaniem, bez konta. Klient nie ma dostępu do Aftory, które stoi lokalnie w firmie: dane idą do osobnego okienka (portalu), a dla firm bez niego jest zaszyfrowany plik | ADR-032, [docs/84](84_CUSTOMER_VIEW.md); konta klientów pozostają poza zakresem |

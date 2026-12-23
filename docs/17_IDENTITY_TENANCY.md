@@ -9,7 +9,7 @@ Jak Aftory wie, kim jest użytkownik, do której organizacji należy i co wolno 
 | Kwestia | Decyzja | Uzasadnienie |
 |---|---|---|
 | Dostawca OIDC dla dev | **Keycloak 26.8.2** (Apache-2.0), profil Compose `oidc`, realm z pliku `infra/compose/keycloak/aftory-realm.json` | Wybór właściciela 2026-12-01. Pełny OIDC (PKCE, end-session), działa offline, bez kont w chmurze |
-| Dostawca dla pilota | Dowolny zgodny z OIDC: Keycloak klienta, Entra ID, Google Workspace itd. Aftory nie zależy od produktu, tylko od `Authority`, `ClientId`, `ClientSecret` | Self-hosted u klienta (docs/16 §4); klient zwykle ma własnego IdP |
+| Dostawca u klienta | Dowolny zgodny z OIDC: Keycloak klienta, Entra ID, Google Workspace itd. Aftory nie zależy od produktu, tylko od `Authority`, `ClientId`, `ClientSecret` | Self-hosted u klienta (docs/16 §4); klient zwykle ma własnego IdP |
 | Model sesji | BFF: przeglądarka ma tylko cookie `__Host-aftory` (HttpOnly, Secure, SameSite=Lax, ścieżka `/`, bez domeny). Tokeny OIDC nie trafiają do JavaScriptu i nie są zapisywane | docs/06 §1, T-SEC-07 |
 | Czas sesji | 8 h bezczynności (przesuwane), 12 h bezwzględnie | Dzień pracy; po 12 h ponowne logowanie |
 | Tożsamość użytkownika | Para `issuer` + `subject` z tokenu ID. E-mail i nazwa tylko do wyświetlania, nigdy jako klucz | E-mail się zmienia i może się powtarzać między IdP |
@@ -51,7 +51,7 @@ Jak Aftory wie, kim jest użytkownik, do której organizacji należy i co wolno 
 | `AdvisorySync` (PSCP-090: odświeżanie KEV) | Które organizacje nie mają katalogu KEV albo mają starszy: tylko identyfikatory i data publikacji. Sam import biegnie w zakresie każdej organizacji osobno ([docs/68](68_ADVISORY_MONITORING.md) §1) |
 | Przeglądy w tle: kampanie, flota, retencja, harmonogram raportów, synchronizacja Dependency-Track i statusów Jira (PSCP-063), powiadomienia webhook (PSCP-086; także usunięcie pamięci alarmów organizacji bez webhooka i starych wysyłek), kolejkowanie korelacji podatności (PSCP-090: które organizacje mają nowe rewizje SBOM albo czekają na porównanie z nowymi advisory) | Tylko lista organizacji albo terminów; praca dalej po jednej organizacji w jej zakresie |
 | `OperationsMonitor`, `Aftory.Api verify` | Liczby dla całej instancji i sumy SHA-256 dokumentów; żadne wiersze nie wychodzą |
-| `Aftory.Api purge-tenant` (`TenantPurge`, PSCP-052) | Koniec pilota: usuwa jedną organizację. Działa połączeniem właściciela bazy z kontenera migrate (właściciel i tak omija RLS), nie przez `TenantScope`; API i worker nie mają tej ścieżki ([docs/50](50_PILOT.md) §6) |
+| `Aftory.Api purge-tenant` (`TenantPurge`, PSCP-052) | Usuwa jedną organizację. Działa połączeniem właściciela bazy z kontenera migrate (właściciel i tak omija RLS), nie przez `TenantScope`; API i worker nie mają tej ścieżki ([docs/50](50_RELEASE_GATE_DEMO.md) §5) |
 
 - **Strażnicy w Production.** Readiness (`/health/ready`, sprawdzenie `database_role`) jest niezdrowe, gdy API łączy się rolą, która omija RLS (superuser, `BYPASSRLS`, właściciel tabel); poza Production to tylko ostrzeżenie. Worker w Production w takiej sytuacji nie wykonuje pracy i przestaje odświeżać sondę kontenera. API i worker nie startują w Production bez `DataProtection:KeyEncryptionKey`.
 

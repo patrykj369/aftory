@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 -->
-# Umowa licencyjna Aftory: wariant komercyjny i pilotażowy (projekt)
+# Umowa komercyjna Aftory: licencja roczna (projekt)
 
 > **PROJEKT z 2026-12-23.** Wzór do uzupełnienia, nie oferta w rozumieniu art. 66 Kodeksu cywilnego. Nie sprawdzał go prawnik. Wypełnionych umów i danych stron nie przechowywać w repozytorium. Kwoty w nawiasach kwadratowych ustala właściciel.
 
@@ -14,13 +14,11 @@ Zawarta [data] pomiędzy:
 
 | Pole | Wartość |
 |---|---|
-| Wariant | [pilotaż / licencja roczna] |
 | Limit Aktywnych Instalacji | [liczba] |
 | Produkty objęte umową | [wszystkie / lista] |
 | Okres | od [data] do [data] |
 | Opłata | [kwota] netto za [okres], plus podatek VAT, jeśli jest należny |
 | Wsparcie | [e-mail w dni robocze; czas pierwszej odpowiedzi: …] |
-| Cel i miara pilotażu | [tylko pilotaż: co sprawdzamy i kiedy uznajemy za udane] |
 | Kontakty stron | [adresy e-mail] |
 
 ## 2. Licencja
@@ -53,7 +51,6 @@ Zawarta [data] pomiędzy:
 
 1. Strony zachowują w poufności informacje oznaczone jako poufne oraz dane o Klientach i podatnościach przez okres umowy i 3 lata po niej.
 2. Licencjodawca nie ma dostępu do serwera Licencjobiorcy. Jeśli wsparcie wymagałoby dostępu do danych osobowych, strony najpierw zawrą umowę powierzenia zgodną z art. 28 RODO.
-3. Pilotaż prowadzi się na danych syntetycznych albo na danych, na których użycie Licencjobiorca ma podstawę.
 
 ## 7. Odpowiedzialność
 
@@ -64,7 +61,7 @@ Zawarta [data] pomiędzy:
 
 ## 8. Czas trwania i zakończenie
 
-1. Licencja roczna przedłuża się o rok tylko za zgodą obu stron wyrażoną e-mailem. Pilotaż kończy się w podanej dacie bez dalszych zobowiązań.
+1. Licencja roczna przedłuża się o rok tylko za zgodą obu stron wyrażoną e-mailem.
 2. Każda strona może rozwiązać umowę z 30-dniowym wypowiedzeniem, gdy druga istotnie ją narusza i nie usunie naruszenia w 30 dni od wezwania.
 3. Po zakończeniu Licencjobiorca ma 90 dni na odczyt i eksport danych. Klienci mogą nadal używać egzemplarzy Produktu z SDK przekazanych wcześniej.
 4. Po umowie Licencjobiorca może przejść na Aftory Community, jeśli spełnia jej warunki.

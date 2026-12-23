@@ -11,9 +11,9 @@
 #   aftoryctl upgrade <new-bundle-dir>      backup, new images and files, migrate, start, verify; rolls back on failure
 #   aftoryctl rollback                restore the files, version and data from before the last upgrade
 #   aftoryctl verify | operations     consistency check / alarms, as in docs/48
-#   aftoryctl smoke                   pilot smoke test: health, sign-in required, TLS, verify, alarms, last backup (docs/50 §3)
+#   aftoryctl smoke                   smoke test: health, sign-in required, TLS, verify, alarms, last backup (docs/50 §3)
 #   aftoryctl demo prepare <dir> | demo send   synthetic demo kit for onboarding rehearsal (docs/50 §4)
-#   aftoryctl purge-tenant <slug>     end of a pilot: remove the organisation and ALL its data and documents (docs/50 §6)
+#   aftoryctl purge-tenant <slug>     remove the organisation and ALL its data and documents (docs/50 §5)
 #   aftoryctl up | down | logs [service]
 #
 # Needs Docker Engine with the Compose plugin (v2.24 or newer), bash, openssl and tar. No vendor service is contacted.
@@ -151,7 +151,7 @@ cmd_status() {
   "${compose[@]}" exec -T api dotnet Aftory.Api.dll operations
 }
 
-# Pilot smoke test (PSCP-052, docs/50 §3): what must hold before and after every pilot session. Exit code = failed checks.
+# Smoke test (PSCP-052, docs/50 §3): what must hold after every installation and upgrade. Exit code = failed checks.
 cmd_smoke() {
   local failed=0 base code mode tls backup newest
   check() { if [ "$2" = 1 ]; then printf '  ok    %s\n' "$1"; else printf '  FAIL  %s\n' "$1"; failed=$(( failed + 1 )); fi; }
@@ -179,11 +179,11 @@ cmd_smoke() {
   return "$failed"
 }
 
-# End of a pilot (docs/50 §6): the database part runs as the owner in the migrate container, the documents in the API.
+# Removing an organisation (docs/50 §5): the database part runs as the owner in the migrate container, the documents in the API.
 cmd_purge_tenant() {
   local slug="${1:?Usage: aftoryctl purge-tenant <slug>}" answer out id
   echo "This removes the organisation '$slug' and ALL its data: history, evidence, audit and stored documents."
-  echo "Backups taken before stay as they are (docs/50 §6). It cannot be undone except by restoring a backup."
+  echo "Backups taken before stay as they are (docs/50 §5). It cannot be undone except by restoring a backup."
   read -rp "Type the slug again to confirm: " answer
   [ "$answer" = "$slug" ] || die "Not confirmed; nothing removed."
   say "backup first"

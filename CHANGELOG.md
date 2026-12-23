@@ -93,12 +93,12 @@ the application shows it as text, never as HTML. Format and rules: docs/49 §6a.
 
 ### en
 
-- First self-hosted release for pilots: products, releases and SBOM import, installed base and CSV import, findings and assessments, evidence from CI/CD and the Collector SDK, exposure per installation, Gap Planner, campaigns with closure reports, fleet view and fleet reports.
+- First self-hosted release: products, releases and SBOM import, installed base and CSV import, findings and assessments, evidence from CI/CD and the Collector SDK, exposure per installation, Gap Planner, campaigns with closure reports, fleet view and fleet reports.
 - Installation and upgrades with aftoryctl from an offline bundle: backup before every upgrade, automatic rollback, smoke test.
 - Row-level security in PostgreSQL, encrypted data-protection keys, append-only evidence and audit trail.
 
 ### pl
 
-- Pierwsze wydanie self-hosted dla pilotów: produkty, wydania i import SBOM, baza instalacji i import CSV, ustalenia i oceny, dowody z CI/CD i z Collector SDK, ekspozycja per instalacja, planer luk, kampanie z raportami zamknięcia, widok floty i raporty floty.
+- Pierwsze wydanie self-hosted: produkty, wydania i import SBOM, baza instalacji i import CSV, ustalenia i oceny, dowody z CI/CD i z Collector SDK, ekspozycja per instalacja, planer luk, kampanie z raportami zamknięcia, widok floty i raporty floty.
 - Instalacja i aktualizacje przez aftoryctl z paczki offline: kopia przed każdą aktualizacją, automatyczne cofnięcie, test smoke.
 - RLS w PostgreSQL, zaszyfrowane klucze data protection, dowody i audyt tylko do dopisywania.

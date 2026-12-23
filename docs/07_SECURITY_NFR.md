@@ -39,17 +39,17 @@ Tabela opisuje zamierzenie sprzed implementacji. Wiążąca jest generowana z ko
 
 Przegląd modelu zagrożeń na kodzie, granice zaufania, mapa testów i znaleziska: [docs/47](47_THREAT_MODEL.md) (PSCP-050). Pomiary NFR-03–08, alarmy, kopie i retencja: [docs/48](48_OPERATIONS_RUNBOOK.md) (PSCP-051).
 
-## 3. Wymagania niefunkcjonalne (proponowane cele pilota, nie pomiary)
+## 3. Wymagania niefunkcjonalne (cele robocze, nie pomiary)
 
 | ID | Wymaganie | Warunek akceptacji |
 |---|---|---|
 | NFR-01 | Izolacja i najmniejsze uprawnienia | Wszystkie testy tenant isolation i RBAC; import, job, storage, eksport również objęte kontrolą. |
 | NFR-02 | Zgodność decyzji z regułami | Zero fałszywych fixed/verified closure w zatwierdzonym zestawie przypadków; brak obietnicy zerowego ryzyka poza testami. |
-| NFR-03 | Skala pilota | Test na 5 tenantach, do 500 instalacji/tenant, 1500 węzłów, 50 wydań i 100 tys. zdarzeń/tenant; cele robocze do pomiaru. |
+| NFR-03 | Skala | Test na 5 tenantach, do 500 instalacji/tenant, 1500 węzłów, 50 wydań i 100 tys. zdarzeń/tenant; cele robocze do pomiaru. |
 | NFR-04 | Responsywność | P95 typowych list i szczegółów ≤ 2 s w scenariuszu laboratoryjnym 10 równoległych użytkowników; przy dużym imporcie job asynchroniczny. Udokumentować sprzęt i dane. |
 | NFR-05 | Planner | Mały problem do 18 akcji: limit 2 s obliczeń lub jawny fallback; większy (do 1000 luk, 500 akcji): wynik heurystyczny docelowo ≤ 5 s, bez blokowania UI. |
 | NFR-06 | Aktualność | Nowe zdarzenia przeliczane docelowo ≤ 60 s w typowym obciążeniu; read-time expiry nie zależy od workera. |
-| NFR-07 | Odtwarzanie | Robocze RPO ≤ 24 h, RTO ≤ 8 h dla pilota, po pomiarze odtwarzania; nie gwarancja SLA. Szyfrowane kopie i procedura restore. |
+| NFR-07 | Odtwarzanie | Robocze RPO ≤ 24 h, RTO ≤ 8 h, po pomiarze odtwarzania; nie gwarancja SLA. Szyfrowane kopie i procedura restore. |
 | NFR-08 | Observability | Logi strukturalne, correlation ID, metryki queue lag, ingest failures, last sync, evaluation duration, planner timeout; alarm i runbook. |
 | NFR-09 | Dostępność UX | Nawigacja klawiaturą, czytelne etykiety, kontrast, brak statusów wyłącznie kolorem; test podstawowych przepływów. |
 | NFR-10 | Portability | Uruchomienie w udokumentowanym Docker Compose, brak dostawcy cloud w domenie. |
@@ -57,9 +57,9 @@ Przegląd modelu zagrożeń na kodzie, granice zaufania, mapa testów i znalezis
 
 ## 4. Minimalizacja danych i retencja
 
-Nie zbierać haseł, kluczy klientów, pełnych list procesów, adresów IP ani pełnych konfiguracji hostów, jeśli do identyfikacji wydania nie są konieczne. Pseudonimy i identyfikatory referencyjne dla klientów i węzłów. Wymagać podstawy i zgody organizacyjnej na źródło, zakres i przekazanie informacji; przed pilotem uzgodnić role stron, umowę, hosting, eksport, retencję i obsługę incydentów. Propozycja domyślna do uzgodnienia: surowe payloady 90 dni, zdarzenia i audyt 12 miesięcy, kopie 30 dni; zależności dowodowe muszą pozostać wyjaśnialne lub wynik oznaczony do review. Retencja i usunięcie danych obejmują backup zgodnie z jego cyklem. Nie używać danych pracodawcy ani jego klientów bez zgód i oceny praw IP.
+Nie zbierać haseł, kluczy klientów, pełnych list procesów, adresów IP ani pełnych konfiguracji hostów, jeśli do identyfikacji wydania nie są konieczne. Pseudonimy i identyfikatory referencyjne dla klientów i węzłów. Wymagać podstawy i zgody organizacyjnej na źródło, zakres i przekazanie informacji; przed wdrożeniem uzgodnić role stron, umowę, hosting, eksport, retencję i obsługę incydentów. Propozycja domyślna do uzgodnienia: surowe payloady 90 dni, zdarzenia i audyt 12 miesięcy, kopie 30 dni; zależności dowodowe muszą pozostać wyjaśnialne lub wynik oznaczony do review. Retencja i usunięcie danych obejmują backup zgodnie z jego cyklem. Nie używać danych pracodawcy ani jego klientów bez zgód i oceny praw IP.
 
-## 5. Warunki pilota
+## 5. Warunki pierwszego wydania
 
 Przegląd threat model, testy izolacji i negatywne testy evidence, brak niezaakceptowanych krytycznych luk, test odtworzenia, zatwierdzony zakres danych i źródeł, procedura zgłoszeń bezpieczeństwa i kontakt z operatorem. Nie deklarować certyfikacji CRA lub zgodności z normami. Wymagania regulacyjne dla PSCP jako produktu wymagają odrębnej oceny prawnej.
 

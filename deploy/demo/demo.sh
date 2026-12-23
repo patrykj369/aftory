@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-# Demo kit of the closed pilot (PSCP-052, docs/50 §4): synthetic data only, the lab application from lab/ (three builds of
+# Demo kit (PSCP-052, docs/50 §4): synthetic data only, the lab application from lab/ (three builds of
 # "Lab App", four customers, five nodes). It plays the producer's side of onboarding (WF-01) against a running Aftory;
-# everything an administrator does is done in the web interface, as in a real pilot.
+# everything an administrator does is done in the web interface, as in a real installation.
 #
 #   demo.sh prepare <dir>    writes customers.csv, installations.csv, nodes.csv into <dir> (topology confirmed an hour ago)
 #   demo.sh send             registers the three releases with their SBOMs (pipeline source), reports the deployments,

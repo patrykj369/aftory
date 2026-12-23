@@ -116,7 +116,7 @@ SDK to źródło obserwacji, nie niezależna attestation. Nadal obsługiwać pom
 
 ## FR-11. Continuous Vulnerability Intelligence & Customer Response (P0 / NEXT)
 
-Wymagania P0/MUST dla bieżącego rozszerzenia (decyzja właściciela 2026-12-18, ADR-027), nie stan implementacji. Zachować wszystkie dotychczasowe MUST i warunki pilota. Szczegóły, ograniczenia i testy: [docs/64](64_CONTINUOUS_VULNERABILITY_RESPONSE.md).
+Wymagania P0/MUST dla bieżącego rozszerzenia (decyzja właściciela 2026-12-18, ADR-027), nie stan implementacji. Zachować wszystkie dotychczasowe MUST i bramkę wydania G3. Szczegóły, ograniczenia i testy: [docs/64](64_CONTINUOUS_VULNERABILITY_RESPONSE.md).
 
 | ID | P | Wymaganie | Kryterium akceptacji |
 |---|---|---|---|

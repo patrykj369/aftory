@@ -4,7 +4,7 @@
 
 ## 1. Proponowane decyzje architektoniczne
 
-Dla małego zespołu: modularny monolit, a nie mikroserwisy. Stos roboczy, do zatwierdzenia przed implementacją: ASP.NET Core / .NET 10, React + TypeScript, PostgreSQL, EF Core, OpenAPI, Docker i Docker Compose; OIDC przez istniejącego dostawcę tożsamości. Nie zakładamy zależności od Azure w domenie. Azure jako opcjonalne środowisko pilota, nie wymóg. Wybór konkretnych wersji pakietów i dostawcy OIDC dopiero po sprawdzeniu wsparcia, licencji i aktualnych podatności.
+Dla małego zespołu: modularny monolit, a nie mikroserwisy. Stos roboczy, do zatwierdzenia przed implementacją: ASP.NET Core / .NET 10, React + TypeScript, PostgreSQL, EF Core, OpenAPI, Docker i Docker Compose; OIDC przez istniejącego dostawcę tożsamości. Nie zakładamy zależności od Azure w domenie. Azure jako opcjonalne środowisko, nie wymóg. Wybór konkretnych wersji pakietów i dostawcy OIDC dopiero po sprawdzeniu wsparcia, licencji i aktualnych podatności.
 
 ```mermaid
 flowchart LR
@@ -121,7 +121,7 @@ Przykład syntetyczny, nie dane klienta. ID źródła wynika z uwierzytelnienia;
 
 | Integracja | Kierunek i dane | Ograniczenie |
 |---|---|---|
-| Azure DevOps | Istniejący pipeline klienta lub lokalny emitter → API: release/build ID, manifest, SBOM, deployment event; runtime osobno | Nie traktować statusu deploymentu jako pomiaru runtime; preferowane krótkotrwałe poświadczenia lub ograniczony sekret pilota. Kontrakt i emitter: [docs/38](38_CICD_CONTRACT.md) |
+| Azure DevOps | Istniejący pipeline klienta lub lokalny emitter → API: release/build ID, manifest, SBOM, deployment event; runtime osobno | Nie traktować statusu deploymentu jako pomiaru runtime; preferowane krótkotrwałe poświadczenia lub ograniczony sekret. Kontrakt i emitter: [docs/38](38_CICD_CONTRACT.md) |
 | Dependency-Track | Worker → API dostawcy: kontrolowany import ustaleń i identyfikatorów projektów/SBOM | Mapowanie projektu do release ID zatwierdzane; nie wnioskować fixed z braku ustalenia; adres tylko z listy dozwolonych (SSRF). Sprawdzone na 4.14.1, [docs/37](37_DEPENDENCY_TRACK.md) |
 | Alerty: SMTP i bramka SMS organizacji | API (kod potwierdzający) i worker → serwer pocztowy organizacji (STARTTLS) i jej bramka SMS (https, `POST {to,text}`); webhooki alertów przez PSCP-086 ([docs/69](69_SECURITY_ALERTS.md)) | Opcjonalne, puste = kanał wyłączony i widoczny jako nieustawiony; adres potwierdzony kodem i zaszyfrowany; treść bez nazw i identyfikatorów podatności |
 | Portal klienta (PSCP-103) | Worker → osobny portal organizacji (https, `PUT` i `DELETE /publish/{miejsce}` z tokenem); klient łączy się tylko z portalem ([docs/84](84_CUSTOMER_VIEW.md), ADR-032) | Opcjonalny, pusty = bez linków; wychodzą tylko zaszyfrowane migawki; portal nie wywołuje Aftory i nie ma jego kodu; bez przekierowań |
@@ -142,7 +142,7 @@ Import i synchronizacja zapisują raw_ref, hash i status. Transakcyjny outbox z 
 
 ## 7. Środowiska i lokalne kontrole jakości (bez CI/CD projektu)
 
-Lokalnie Docker Compose (API/worker/DB, testowy dostawca OIDC i Dependency-Track jako opcjonalny profil), testowe dane seedowane wyłącznie w dev. Lokalne, powtarzalne skrypty/instrukcje: lint, build, testy, SCA, skan sekretów i SBOM własnego produktu; blokada akceptacji przy krytycznych błędach wg polityki, wyjątki audytowane. Testy integracyjne na prawdziwej instancji PostgreSQL, E2E przeglądarkowe, smoke po deploy. Pilotaż oddzielony od dev; infrastruktura deklaratywna, HTTPS, prywatna DB i storage, kontrolowany dostęp operatorski. Sekrety w zewnętrznym secret store. Migracje z planem rollback/forward; nie kasować tabel w automacie bez przeglądu. Azure App Service/Container Apps i zarządzany PostgreSQL są opcjami, wybór po ocenie kosztów.
+Lokalnie Docker Compose (API/worker/DB, testowy dostawca OIDC i Dependency-Track jako opcjonalny profil), testowe dane seedowane wyłącznie w dev. Lokalne, powtarzalne skrypty/instrukcje: lint, build, testy, SCA, skan sekretów i SBOM własnego produktu; blokada akceptacji przy krytycznych błędach wg polityki, wyjątki audytowane. Testy integracyjne na prawdziwej instancji PostgreSQL, E2E przeglądarkowe, smoke po deploy. Środowisko produkcyjne oddzielone od dev; infrastruktura deklaratywna, HTTPS, prywatna DB i storage, kontrolowany dostęp operatorski. Sekrety w zewnętrznym secret store. Migracje z planem rollback/forward; nie kasować tabel w automacie bez przeglądu. Azure App Service/Container Apps i zarządzany PostgreSQL są opcjami, wybór po ocenie kosztów.
 
 ### Polityka CI/CD i kosztów
 

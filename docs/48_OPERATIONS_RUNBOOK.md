@@ -4,7 +4,7 @@
 
 Status: zaimplementowane w PSCP-051, do akceptacji w PR. Spełnia:
 
-- **T-NFR-01 / NFR-03–06:** test skali pilota z rzeczywistymi pomiarami na opisanym sprzęcie (§6). Cele z docs/07 §3 są celami roboczymi do porównania, nie progami zaliczenia.
+- **T-NFR-01 / NFR-03–06:** test skali z rzeczywistymi pomiarami na opisanym sprzęcie (§6). Cele z docs/07 §3 są celami roboczymi do porównania, nie progami zaliczenia.
 - **T-NFR-02 / NFR-07:** kopia i odtworzenie z kontrolą spójności, zmierzone RPO/RTO (§3).
 - **T-NFR-03 / NFR-08:** metryki, stan kolejek, heartbeat workera, alarmy z kodami i ten runbook (§1–2).
 - **Retencja:** decyzja właściciela 2026-12-09, kompaktowanie powtórzonych heartbeatów po 90 dniach (§4).
@@ -21,7 +21,7 @@ Bez dodatkowych usług. Stan liczy się z bazy przy każdym zapytaniu, więc dzi
 | `dotnet Aftory.Api.dll operations` | To samo w konsoli kontenera `api`. Kod wyjścia 0 `ok`, 1 `warning`, 2 `critical`; nadaje się do crona albo sprawdzenia w skrypcie. |
 | Log workera | Co 5 minut (`Operations:AlertLogInterval`) każdy aktywny alarm jako `Error` (critical) albo `Warning`, z kodem. |
 | Tabela `worker_heartbeats` | Worker zapisuje się co 30 s (`Operations:HeartbeatInterval`): identyfikator, host, start, ostatni sygnał. Wpisy starsze niż doba są usuwane. |
-| Metryki .NET (`System.Diagnostics.Metrics`, meter `Aftory`) | `aftory.jobs.completed`, `aftory.jobs.duration`, `aftory.outbox.handled`, `aftory.outbox.delay` (czas od zdarzenia do oceny), `aftory.ingest.events` (wynik), `aftory.plans.duration` (tryb, powód heurystyki), `aftory.dependency_track.syncs` (wynik). Podgląd bez instalacji czegokolwiek w obrazie: `dotnet-counters monitor --counters Aftory -p <pid>` z hosta deweloperskiego; eksport do Prometheus/OTel nie jest częścią dystrybucji pilota (docs/49). |
+| Metryki .NET (`System.Diagnostics.Metrics`, meter `Aftory`) | `aftory.jobs.completed`, `aftory.jobs.duration`, `aftory.outbox.handled`, `aftory.outbox.delay` (czas od zdarzenia do oceny), `aftory.ingest.events` (wynik), `aftory.plans.duration` (tryb, powód heurystyki), `aftory.dependency_track.syncs` (wynik). Podgląd bez instalacji czegokolwiek w obrazie: `dotnet-counters monitor --counters Aftory -p <pid>` z hosta deweloperskiego; eksport do Prometheus/OTel nie jest częścią dystrybucji (docs/49). |
 
 Logi są strukturalne (JSON) z identyfikatorem korelacji (PSCP-004). Sekrety i tokeny nie trafiają do logów (T-SEC-04, docs/47).
 
@@ -73,7 +73,7 @@ Odtworzenie sprawdza manifest, zatrzymuje `api`, `worker` i `web`, tworzy bazę 
 
 Kopia zawiera (zaszyfrowane) klucze data protection i dane wszystkich organizacji: trzymać ją tak jak bazę. `.env` z `AFTORY_DATA_PROTECTION_KEY` kopiować osobno: bez niego odtworzona instancja kończy sesje i traci zapisane klucze API integracji; najlepiej szyfrowaną (`AFTORY_BACKUP_GPG_RECIPIENT`) i poza maszyną z bazą. Harmonogram (cron/systemd timer) i miejsce przechowywania: docs/49 §5. Skrypty są w bashu; na Windows uruchamiać z WSL albo Git Bash.
 
-**Pomiar (§6):** zrzut bazy pilota w skali 5 × 100 tys. zdarzeń (1,3 GB) trwa 17 s, odtworzenie 20 s, więc o RTO decyduje człowiek (decyzja, przygotowanie maszyny, `docker compose up`), nie dane. Robocze cele RPO ≤ 24 h i RTO ≤ 8 h są osiągalne przy kopii raz na dobę; RPO wyznacza częstotliwość kopii. Test `BackupRestoreTests` sprawdza przy każdej bramce: zrzut, odtworzenie do pustej bazy, te same liczby `verify`, identyczne bajty dokumentu, obecne wyzwalacze, wykrycie uszkodzonego pliku. Na stosie produkcyjnym z paczki wydania kopię, odtworzenie i cofnięcie aktualizacji sprawdza T-HOST-01 (docs/49 §8, `aftoryctl backup|restore|rollback`).
+**Pomiar (§6):** zrzut bazy w skali 5 × 100 tys. zdarzeń (1,3 GB) trwa 17 s, odtworzenie 20 s, więc o RTO decyduje człowiek (decyzja, przygotowanie maszyny, `docker compose up`), nie dane. Robocze cele RPO ≤ 24 h i RTO ≤ 8 h są osiągalne przy kopii raz na dobę; RPO wyznacza częstotliwość kopii. Test `BackupRestoreTests` sprawdza przy każdej bramce: zrzut, odtworzenie do pustej bazy, te same liczby `verify`, identyczne bajty dokumentu, obecne wyzwalacze, wykrycie uszkodzonego pliku. Na stosie produkcyjnym z paczki wydania kopię, odtworzenie i cofnięcie aktualizacji sprawdza T-HOST-01 (docs/49 §8, `aftoryctl backup|restore|rollback`).
 
 ## 4. Retencja (decyzja właściciela 2026-12-09)
 
@@ -91,7 +91,7 @@ Kolektor z domyślnym heartbeatem (15 min) dodaje 96 obserwacji na węzeł na do
   - ocena węzła i ocena floty instalacji najpierw blokują swoje węzły albo instalacje do końca transakcji (blokady doradcze PostgreSQL, 1024 sloty na rodzaj, zawsze w rosnącej kolejności). Drugi worker z tym samym węzłem czeka, potem widzi zapisaną ocenę pierwszego jako poprzednią: jedna zmiana trafia do historii raz, a najnowsza ocena jest policzona jako ostatnia;
   - zadania okresowe (przegląd floty, przegląd zamkniętych kampanii, harmonogram raportów, retencja, harmonogram Dependency-Track) robi w danej chwili jeden worker; drugi pomija swoją turę, gdy blokada jest zajęta;
   - kolejność ocen opiera się na zegarze maszyny. Workery w jednym Compose mają wspólny zegar; workery na kilku maszynach wymagają synchronizacji czasu (NTP).
-- **Kiedy drugi worker:** gdy alarm `outbox_lag` wraca przy zwykłej pracy, a nie tylko po awarii kolektorów. Pomiar w §6 (przebieg 2026-12-12): worker czeka głównie na bazę (około 16 poleceń SQL na wiadomość), więc drugi i trzeci przyspieszają przetwarzanie prawie proporcjonalnie także na tych samych 4 rdzeniach. Przy domyślnym heartbeacie (15 min) pilot do 1500 węzłów to około 2 zdarzeń/s i jeden worker wystarcza z dużym zapasem. Najpierw sprawdzić, czy kolektory nie wysyłają częściej niż trzeba.
+- **Kiedy drugi worker:** gdy alarm `outbox_lag` wraca przy zwykłej pracy, a nie tylko po awarii kolektorów. Pomiar w §6 (przebieg 2026-12-12): worker czeka głównie na bazę (około 16 poleceń SQL na wiadomość), więc drugi i trzeci przyspieszają przetwarzanie prawie proporcjonalnie także na tych samych 4 rdzeniach. Przy domyślnym heartbeacie (15 min) instalacja do 1500 węzłów to około 2 zdarzeń/s i jeden worker wystarcza z dużym zapasem. Najpierw sprawdzić, czy kolektory nie wysyłają częściej niż trzeba.
 - Odczyty liczą stan w chwili odczytu (FR-046), więc ich koszt rośnie z liczbą węzłów w zakresie, nie z historią: ocena bierze najwyżej 100 ostatnich obserwacji węzła (§6). Węzeł z czekającym zdarzeniem jest liczony od obserwacji (PSCP-065), więc szybsze workery przyspieszają też widoki floty pod obciążeniem.
 - Limit przyjęć na źródło `Ingest:EventsPerMinute` (600) chroni przed zalewem jednego źródła; tysiące węzłów jednego kolektora przy krótkim heartbeacie mogą wymagać podniesienia.
 
@@ -101,7 +101,7 @@ Compose startuje bazę z `postgres/aftory.conf` jako plikiem konfiguracji: najpi
 
 | Ustawienie | Wartość | Dlaczego |
 |---|---|---|
-| `shared_buffers` | 1GB (obraz: 128MB) | Cały zbiór roboczy pilota mieści się w pamięci bazy. Około ćwierć RAM maszyny bazy. |
+| `shared_buffers` | 1GB (obraz: 128MB) | Cały zbiór roboczy w skali NFR-03 mieści się w pamięci bazy. Około ćwierć RAM maszyny bazy. |
 | `effective_cache_size` | 6GB | Tylko podpowiedź dla planera (pamięć podręczna systemu), nic nie rezerwuje. Około połowa RAM. |
 | `work_mem`, `maintenance_work_mem` | 16MB, 256MB | Sortowania widoków floty; vacuum, indeksy i kompaktowanie (§4). |
 | `random_page_cost`, `effective_io_concurrency` | 1.1, 200 | Dysk SSD (docs/49 §2). |
@@ -112,14 +112,14 @@ Compose startuje bazę z `postgres/aftory.conf` jako plikiem konfiguracji: najpi
 
 Trwałość zapisów (`fsync`, `full_page_writes`, `synchronous_commit`) zostaje domyślna i włączona; nie wyłączać jej dla szybkości. Inna maszyna: w `postgres/local.conf` zmienić `shared_buffers` (około ćwierć RAM) i `effective_cache_size` (około połowa), potem `docker compose restart db`. Wartości w użyciu: `docker compose exec db psql -U aftory -c "SHOW shared_buffers"`. T-HOST-01 sprawdza, że ustawienia są w użyciu (docs/49 §8).
 
-**Co dał pomiar (§6, przebieg 2026-12-12):** na danych pilota (baza 115 MB) brak mierzalnej różnicy w przetwarzaniu i odczytach wobec ustawień obrazu; dane i tak mieszczą się w pamięci podręcznej systemu, a ograniczeniem jest procesor wspólny dla API, workerów i bazy. Ustawienia zostają jako zapas na większą historię (checkpointy, vacuum, pamięć) i dla diagnostyki, nie jako przyspieszenie.
+**Co dał pomiar (§6, przebieg 2026-12-12):** na danych testu (baza 115 MB) brak mierzalnej różnicy w przetwarzaniu i odczytach wobec ustawień obrazu; dane i tak mieszczą się w pamięci podręcznej systemu, a ograniczeniem jest procesor wspólny dla API, workerów i bazy. Ustawienia zostają jako zapas na większą historię (checkpointy, vacuum, pamięć) i dla diagnostyki, nie jako przyspieszenie.
 - Odczyty liczą stan w chwili odczytu (FR-046), więc ich koszt rośnie z liczbą węzłów w zakresie, nie z historią: ocena bierze najwyżej 100 ostatnich obserwacji węzła (§6).
 - Limit przyjęć na źródło `Ingest:EventsPerMinute` (600) chroni przed zalewem jednego źródła; tysiące węzłów jednego kolektora przy krótkim heartbeacie mogą wymagać podniesienia.
 
 ## 6. Test skali (T-NFR-01)
 
 ```bash
-scripts/scale.sh            # pełna skala pilota, ponad godzinę na 4 rdzeniach
+scripts/scale.sh            # pełna skala, ponad godzinę na 4 rdzeniach
 AFTORY_SCALE_TENANTS=1 AFTORY_SCALE_EVENTS=15000 scripts/scale.sh   # szybki przebieg, kilka minut
 ```
 
@@ -127,7 +127,7 @@ Test `ScaleTests` działa tylko z `AFTORY_SCALE` (katalog wyników, skrypt ustaw
 
 ### Przebieg 2026-12-09 (pełna skala NFR-03)
 
-**Sprzęt i środowisko.** Jedna maszyna wirtualna w chmurze: 4 rdzenie logiczne Intel Xeon 2,3 GHz, 16 GB RAM, Ubuntu 24.04. Na tych samych 4 rdzeniach: API (Kestrel, Debug build testów), pętla workera, PostgreSQL 17 w Dockerze (domyślna konfiguracja obrazu), 32 nadawców zdarzeń i 10 użytkowników testu. Port bazy przechodzi przez `docker-proxy` Testcontainers, który przy ingestu zużywał około pół rdzenia; w Compose baza jest w sieci wewnętrznej bez tego narzutu. Pilot na osobnej maszynie dla bazy i aplikacji będzie szybszy; to są wartości ostrożne, nie obietnica.
+**Sprzęt i środowisko.** Jedna maszyna wirtualna w chmurze: 4 rdzenie logiczne Intel Xeon 2,3 GHz, 16 GB RAM, Ubuntu 24.04. Na tych samych 4 rdzeniach: API (Kestrel, Debug build testów), pętla workera, PostgreSQL 17 w Dockerze (domyślna konfiguracja obrazu), 32 nadawców zdarzeń i 10 użytkowników testu. Port bazy przechodzi przez `docker-proxy` Testcontainers, który przy ingestu zużywał około pół rdzenia; w Compose baza jest w sieci wewnętrznej bez tego narzutu. Osobna maszyna dla bazy i aplikacji będzie szybsza; to są wartości ostrożne, nie obietnica.
 
 **Dane.** 5 organizacji, każda: 500 instalacji, 1500 węzłów (import CSV), 50 wydań z manifestami, ustalenia GHSA na co drugim wydaniu, 99 000 heartbeatów runtime (66 na węzeł, co minutę, jedna trzecia węzłów przechodzi w połowie na nowsze wydanie z restartem). Razem 495 000 zdarzeń, 30 450 ocen węzłów, baza 1,3 GB. Czas całego przebiegu: 1 h 59 min.
 
@@ -192,5 +192,5 @@ Ta sama maszyna (4 rdzenie Xeon 2,3 GHz, 16 GB). Jedna organizacja: 500 instalac
 ## 7. Otwarte po pomiarze
 
 - Widoki liczone dla całej floty były za wolne przy pełnej historii: rozwiązane w PSCP-065 (przebieg 2026-12-10 wyżej). Zostaje: przy przeciążeniu workera (zaległość dziesiątek sekund) odczyt wraca do liczenia od obserwacji i do czasów sprzed PSCP-065.
-- Kilka workerów zmierzono w PSCP-082 (przebieg 2026-12-12). Nie mierzono workerów na osobnych maszynach ani bazy na osobnej maszynie; pilot na jednej maszynie (docs/49) tego nie potrzebuje.
+- Kilka workerów zmierzono w PSCP-082 (przebieg 2026-12-12). Nie mierzono workerów na osobnych maszynach ani bazy na osobnej maszynie; instalacja na jednej maszynie (docs/49) tego nie potrzebuje.
 - Skrypty `backup.sh` i `restore.sh` przeszły na stosie produkcyjnym w T-HOST-01 (PSCP-056, docs/49 §8).

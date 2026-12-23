@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Aftory.Api.Commands;
 
 /// <summary>
-/// End of a pilot (PSCP-052, docs/50 §6). Two platform-operator commands, run by aftoryctl purge-tenant:
+/// Removes an organisation (PSCP-052, docs/50 §5). Two platform-operator commands, run by aftoryctl purge-tenant:
 /// <list type="bullet">
 /// <item>"Aftory.Api purge-tenant &lt;slug&gt; --confirm &lt;slug&gt;" in the migrate container (owner connection): removes the
 /// organisation and all its rows (<see cref="TenantPurge"/>) and prints its id.</item>

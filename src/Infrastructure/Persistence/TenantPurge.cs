@@ -9,13 +9,13 @@ namespace Aftory.Infrastructure.Persistence;
 public sealed record TenantPurgeResult(Guid TenantId, long Rows, int Tables, int Users);
 
 /// <summary>
-/// End of a pilot (PSCP-052, docs/02 §5 "usunięcie danych pilota", docs/50 §6): removes one organisation and everything it
+/// End of use (PSCP-052, docs/02 §5, docs/50 §5): removes one organisation and everything it
 /// owns, including the append-only history (observations, evaluations, audit), in one transaction. The only path that
 /// deletes history besides retention compaction, so it runs as the database owner from the migrate container, never from
 /// the API or the worker: the runtime roles cannot do it. Requires a role that may set session_replication_role
 /// (the owner from deploy/compose.yaml is one), because the history guards are row triggers that refuse every DELETE.
 /// Users left without any membership are removed too. One platform audit row (no tenant) records the purge with counts
-/// only. Backups taken earlier still hold the data; docs/50 §6 says what to do with them.
+/// only. Backups taken earlier still hold the data; docs/50 §5 says what to do with them.
 /// </summary>
 public static class TenantPurge
 {

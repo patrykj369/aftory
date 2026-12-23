@@ -153,7 +153,7 @@ after=$(tenants)
 check "3 restore" "data as at the backup (the later organisation is gone), counts match" "$(( $(date +%s) - t0 )) s, tenants $before -> $after, $(grep -c 'Counts match' "$work/restore.log") match" \
   "$([ "$ok" = 1 ] && [ "$before" = 2 ] && [ "$after" = 1 ] && echo 1 || echo 0)"
 
-# PSCP-052 (docs/50 §3, §6): the pilot smoke test, and the end-of-pilot purge on the production stack.
+# PSCP-052 (docs/50 §3, §5): the smoke test, and the purge of an organisation on the production stack.
 "$ctl" smoke > "$work/smoke.log" 2>&1 && st=0 || st=$?
 fails=$(grep -c '^  FAIL' "$work/smoke.log" || true)
 check "3 smoke" "every check passes except the 2-day test certificate (expires within 14 days)" "exit $st, $fails failed: $(grep '^  FAIL' "$work/smoke.log" | sed 's/^  FAIL  //' | tr '\n' ';')" \

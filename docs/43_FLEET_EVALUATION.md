@@ -91,4 +91,4 @@ Strona instalacji ma panel „Świeżość i spójność”. Pokazuje stan, „N
 ## Ograniczenia
 
 - Ocena instalacji sięga do 100 ostatnich obserwacji na węzeł, jak silnik węzła. Dashboard liczy do 5000 instalacji na odczyt (docs/44).
-- Przegląd ocenia wszystkie instalacje tenanta naraz. Zmierzone w PSCP-051 (docs/48 §6): 1500 węzłów jednej organizacji w 0,8 s (10 heartbeatów na węzeł). Podział na partie nie jest potrzebny w skali pilota.
+- Przegląd ocenia wszystkie instalacje tenanta naraz. Zmierzone w PSCP-051 (docs/48 §6): 1500 węzłów jednej organizacji w 0,8 s (10 heartbeatów na węzeł). Podział na partie nie jest potrzebny w skali z docs/07 (NFR-03).

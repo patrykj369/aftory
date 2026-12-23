@@ -32,7 +32,7 @@ SBOM nie ma tu własnego schematu: obowiązują oficjalne schematy CycloneDX 1.6
 - Każdy dokument JSON ma `schemaVersion` (liczba całkowita). Serwer odrzuca nieznaną wersję zamiast ją interpretować.
 - W obrębie v1 dozwolone są tylko zmiany zgodne wstecz po stronie nadawcy: nowe pole **opcjonalne** albo poluzowanie limitu. Ponieważ schematy mają `additionalProperties: false`, nowe pole oznacza nową wersję minor kontraktu i aktualizację serwera przed klientami (SDK, emitter, importy).
 - Zmiana niezgodna (usunięcie lub zmiana znaczenia pola, nowe pole wymagane, zawężenie typu) to `schemaVersion: 2` i, dla HTTP, prefiks `/api/v2`. Serwer obsługuje v1 i v2 równolegle co najmniej przez jedno wydanie Aftory, z odnotowaniem w release notes.
-- Wersja dokumentu OpenAPI (`info.version`) jest semver: `1.0.0-draft.N` do pierwszego wydania pilotażowego, potem `1.x.y`.
+- Wersja dokumentu OpenAPI (`info.version`) jest semver: `1.0.0-draft.N` do pierwszego publicznego wydania, potem `1.x.y`.
 - `$id` schematów (`https://contracts.aftory.local/schemas/...`) jest stałym identyfikatorem, nie adresem w sieci. Narzędzia rozwiązują go na pliki w `schemas/` (przykład w `test/contracts.test.mjs`).
 
 ## Model migracji bazy danych
@@ -41,7 +41,7 @@ Kontrakty są stabilniejsze niż schemat bazy: baza może się zmieniać bez zmi
 
 - Migracje EF Core w `src/Infrastructure/Persistence/Migrations`, jedna migracja na zmianę, nazwa opisuje zmianę. Tworzenie: zob. [DEVELOPMENT.md](../DEVELOPMENT.md).
 - Stosowane jawnie poleceniem `Aftory.Api migrate` (w Compose usługa `migrate`), nigdy przy starcie API. Aktualizacja self-hosted: kopia zapasowa → `migrate` → nowe API i worker.
-- **Forward-only w produkcji.** `Down` istnieje do pracy lokalnej, ale rollback wersji po migracji odbywa się przez odtworzenie kopii zapasowej albo przez kolejną migrację naprawczą, nie przez `Down` na danych pilota.
+- **Forward-only w produkcji.** `Down` istnieje do pracy lokalnej, ale rollback wersji po migracji odbywa się przez odtworzenie kopii zapasowej albo przez kolejną migrację naprawczą, nie przez `Down` na danych firmy.
 - **Zmiany w dwóch krokach (expand/contract).** Najpierw dodanie nowej kolumny lub tabeli i zapis do obu miejsc, w kolejnym wydaniu usunięcie starej struktury. Dzięki temu poprzednia wersja API działa na nowym schemacie, co umożliwia rollback aplikacji bez rollbacku bazy.
 - **Bez kasowania danych dowodowych.** Migracja nie usuwa i nie przepisuje dowodów, ocen ani audytu (append-only, ADR-005). Usunięcie tabeli wymaga przeglądu w PR i zapisu w release notes.
 - **Testy:** każda migracja przechodzi test integracyjny na prawdziwym PostgreSQL (zastosowanie od zera, idempotencja ponownego `migrate`, brak oczekujących zmian modelu). Test „brak zmian modelu bez migracji” dochodzi razem z pierwszymi tabelami (PSCP-005).

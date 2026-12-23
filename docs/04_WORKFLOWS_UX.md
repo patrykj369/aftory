@@ -4,7 +4,7 @@
 
 ## Zasady UX
 
-Interfejs desktop-first, responsywny, przewidywalny, dostępny klawiaturą. Główna nawigacja odpowiada procesom, nie podziałowi technicznemu backendu. Statusy mają tekst i ikonę niezależnie od koloru. Język interfejsu: angielski jako domyślny, polski przygotowany przez i18n; pełne tłumaczenie pilota zależne od uzgodnienia. Daty lokalne z możliwością odczytu UTC. Użytkownik zawsze widzi organizację, produkt i kontekst podatności. Nigdy nie stosować jednego zielonego wskaźnika „secure” dla całego klienta.
+Interfejs desktop-first, responsywny, przewidywalny, dostępny klawiaturą. Główna nawigacja odpowiada procesom, nie podziałowi technicznemu backendu. Statusy mają tekst i ikonę niezależnie od koloru. Język interfejsu: angielski jako domyślny, polski przez i18n. Daty lokalne z możliwością odczytu UTC. Użytkownik zawsze widzi organizację, produkt i kontekst podatności. Nigdy nie stosować jednego zielonego wskaźnika „secure” dla całego klienta.
 
 Wspólny system wizualny Aftory: [Design system](11_DESIGN_SYSTEM.md). Strona marketingowa nie jest kolejnym ekranem operacyjnym. Layout platformy wynika z przepływów i potrzeb użytkowników Aftory, nie z cudzej witryny lub aplikacji. Zasady niezależnego projektowania: ADR-020 i docs/11. Maskotka nie zastępuje statusu ani komunikatu bezpieczeństwa.
 

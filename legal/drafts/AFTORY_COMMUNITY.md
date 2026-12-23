@@ -14,7 +14,7 @@ Wersja: 0.1. Uzasadnienie zapisów: [docs/79](../../docs/79_COMMERCIAL_TERMS.md)
 ## 2. Definicje
 
 1. **Aftory**: oprogramowanie z repozytorium Aftory w wersjach wydanych przez Licencjodawcę, z dokumentacją.
-2. **SDK**: biblioteki Aftory Collector dla .NET i JVM w postaci wydanej przez Licencjodawcę.
+2. **SDK**: biblioteki Aftory Collector w postaci wydanej przez Licencjodawcę, dla każdego języka programowania.
 3. **Produkt**: oprogramowanie Licencjobiorcy.
 4. **Klient**: podmiot, który używa Produktu na podstawie umowy z Licencjobiorcą lub jego dystrybutorem.
 5. **Instalacja**: odrębne środowisko, w którym działa Produkt. Kilka serwerów lub węzłów jednego środowiska to jedna Instalacja.

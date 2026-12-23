@@ -3,7 +3,7 @@
 
 [← Community i umowy](79_COMMERCIAL_TERMS.md) · [Porównanie z konkurencją](78_COMPETITORS.md) · [CRA](77_CRA_SCOPE.md) · [Backlog](../TO_DO_TASKS.md) · [Ukończone](../DONE_TASKS.md)
 
-Stan na 2026-12-23. „Jest” znaczy: na main, z testami w repozytorium (DONE_TASKS). Nie znaczy: sprawdzone u prawdziwego klienta, bo pilotażu jeszcze nie było.
+Stan na 2026-12-23. „Jest” znaczy: na main, z testami w repozytorium (DONE_TASKS). Nie znaczy: sprawdzone u prawdziwego klienta, bo Aftory nie ma jeszcze publicznego wydania.
 
 ## 1. Funkcje
 
@@ -12,10 +12,10 @@ Stan na 2026-12-23. „Jest” znaczy: na main, z testami w repozytorium (DONE_T
 | Produkty i wydania | Rejestr, manifesty, rozpoznawanie wydań, koniec wsparcia, kanały i terminy; lista gotowości, dokumenty z wersjami i paczka ZIP (PSCP-102) | — | — |
 | SBOM i VEX | CycloneDX JSON i XML, SPDX, OpenVEX, import i eksport | — | — |
 | Klienci i instalacje | Rejestr, import CSV, synchronizacja z CRM, flota, raporty cykliczne; widok dla klienta na osobnym portalu albo w zaszyfrowanym pliku (PSCP-103) | — | — |
-| Dowód, co działa | SDK .NET, Java, Python (PSCP-106), Node.js (PSCP-107), C i C++ na Linuksie (PSCP-108), PHP (PSCP-109) oraz Go i Rust (PSCP-110, w PR), pomiar przez operatora, podpisane raporty offline, planer luk; wspólna specyfikacja i zestaw zgodności SDK (PSCP-105) | SDK dla C i C++ na Windows; pomiar potwierdzony na Windows/IIS | PSCP-111; pilotaż, PSCP-055 |
+| Dowód, co działa | SDK .NET, Java, Python (PSCP-106), Node.js (PSCP-107), C i C++ na Linuksie (PSCP-108), PHP (PSCP-109) oraz Go i Rust (PSCP-110), pomiar przez operatora, podpisane raporty offline, planer luk; wspólna specyfikacja i zestaw zgodności SDK (PSCP-105) | SDK dla C i C++ na Windows; pomiar potwierdzony na Windows/IIS | PSCP-111; po wydaniu, PSCP-112 |
 | Wykrywanie podatności | Monitoring OSV, NVD, MSRC, KEV; Dependency-Track; Trivy, Grype, OSV-Scanner, SARIF; EPSS z pliku; zgłoszenia od badaczy i klientów z terminami, `security.txt` i opcjonalnym formularzem (PSCP-099) | — | — |
 | Alerty | Reguły, kanały, eskalacja, webhooki, Slack, Teams | — | — |
-| Naprawa | Kampanie, plan, zadania, wyjątki, zamknięcie z dowodem, Jira | Test z prawdziwą Jirą | pilotaż, PSCP-055 |
+| Naprawa | Kampanie, plan, zadania, wyjątki, zamknięcie z dowodem, Jira | Test z prawdziwą Jirą | po wydaniu, PSCP-112 |
 | Komunikacja z klientami | Szkic z odbiorcami, akceptacja, wysyłka, historia, pakiet dowodów w PDF; podpisany komunikat publiczny w CSAF 2.0 i HTML (PSCP-100) | — | — |
 | Zgłoszenia CRA | Terminy dla podatności (24 h, 72 h, 14 dni) i poważnych incydentów (24 h, 72 h, miesiąc), ślad, materiał do zgłoszenia | — | — |
 | Pomoc AI | Opcjonalna, lokalna lub własny dostawca: objaśnienia, szkice, pytania o dane | — | — |
@@ -29,7 +29,7 @@ Stan na 2026-12-23. „Jest” znaczy: na main, z testami w repozytorium (DONE_T
 | Pierwsze wydanie | Skrypt budujący paczkę, SBOM, sumy kontrolne | Polityka zgłoszeń, ocena ryzyka i okres wsparcia przed publikacją | PSCP-104 |
 | Licencja dla firm | Projekty Community, umowy i warunków wkładów | Akceptacja treści, wersja 1.0 i angielska | PSCP-058 |
 | Strona | Gotowa technicznie | Domena, pierwsze wydanie, pomiar GPU, zgoda | PSCP-072, PSCP-073 |
-| Sprawdzenie wartości | Laboratorium i zestaw demo | Benchmark z konkurencją i pilotaż | PSCP-054, PSCP-055 |
+| Sprawdzenie wartości | Laboratorium i zestaw demo | Benchmark z konkurencją, pierwsze wydanie i odzew rynku | PSCP-054, PSCP-112 |
 
 ## 3. Kolejność
 

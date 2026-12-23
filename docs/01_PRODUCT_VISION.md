@@ -10,7 +10,7 @@ Konsekwencją są ręczna identyfikacja zakresu wpływu, powielanie pracy, opó�
 
 ## 2. Pierwszy segment klientów (hipoteza ICP)
 
-Niezależni producenci własnego oprogramowania biznesowego (ISV), początkowo Polska i UE, docelowo także inne rynki. Preferowany segment to 10–200 pracowników, 20–500 niezależnych instalacji, kilka utrzymywanych wydań oraz własne działy wsparcia i wdrożeń. Szczególnie interesujące: ERP, WMS, ITSM, PPM, systemy ewidencyjne i aplikacje specjalistyczne oparte o .NET, IIS i Windows Server, także hybrydowe. To kryteria rekrutacji do pilota, nie dowód wielkości rynku.
+Niezależni producenci własnego oprogramowania biznesowego (ISV), początkowo Polska i UE, docelowo także inne rynki. Preferowany segment to 10–200 pracowników, 20–500 niezależnych instalacji, kilka utrzymywanych wydań oraz własne działy wsparcia i wdrożeń. Szczególnie interesujące: ERP, WMS, ITSM, PPM, systemy ewidencyjne i aplikacje specjalistyczne oparte o .NET, IIS i Windows Server, także hybrydowe. To opis grupy docelowej, nie dowód wielkości rynku.
 
 | Osoba | Potrzeba | Obecne substytuty |
 |---|---|---|
@@ -22,7 +22,7 @@ Niezależni producenci własnego oprogramowania biznesowego (ISV), początkowo P
 
 Kupujący ekonomiczny (do weryfikacji): CTO, kierownik IT/security lub właściciel producenta. Użytkownik końcowy produktu producenta nie jest podstawowym nabywcą PSCP.
 
-Pierwszy segment .NET/Windows/IIS jest wyborem pilotażowym (ADR-001), nie ograniczeniem docelowego rynku ani wymaganiem, aby aplikacja korzystała z IIS. Aftory jest platformą niezależną technologicznie, przeznaczoną do zarządzania cyklem życia wydań, bezpieczeństwem oraz weryfikacją stanu oprogramowania wdrożonego w rozproszonych środowiskach klientów. Obsługa poszczególnych technologii realizowana jest poprzez rozszerzalny system kolektorów, SDK, adapterów i otwartych kontraktów integracyjnych. Szczegółowa [macierz wsparcia](15_POST_RELEASE_INTELLIGENCE.md#21-zakres-wsparcia-technologicznego) rozróżnia możliwości rdzenia od natywnych narzędzi.
+Pierwszy segment .NET/Windows/IIS jest wyborem na start (ADR-001), nie ograniczeniem docelowego rynku ani wymaganiem, aby aplikacja korzystała z IIS. Aftory jest platformą niezależną technologicznie, przeznaczoną do zarządzania cyklem życia wydań, bezpieczeństwem oraz weryfikacją stanu oprogramowania wdrożonego w rozproszonych środowiskach klientów. Obsługa poszczególnych technologii realizowana jest poprzez rozszerzalny system kolektorów, SDK, adapterów i otwartych kontraktów integracyjnych. Szczegółowa [macierz wsparcia](15_POST_RELEASE_INTELLIGENCE.md#21-zakres-wsparcia-technologicznego) rozróżnia możliwości rdzenia od natywnych narzędzi.
 
 ## 3. Propozycja wartości
 
@@ -50,7 +50,7 @@ PSCP jest warstwą koordynacji Product SecOps, a nie skanerem, systemem dystrybu
 | H-02 | Dane można uzyskać bez wymiany dystrybucji i stałego agenta | Retrospekcja na danych trzech firm, laboratorium |
 | H-03 | Planner ogranicza koszt ręcznych kontroli | Benchmark przy równym pokryciu i rygorze |
 | H-04 | Decyzje są bardziej wiarygodne niż samo śledzenie statusów ticketów | Testy negatywne, niezależny przegląd dowodów |
-| H-05 | Klient zapłaci za platformę | Płatne pilotaże; nie deklaracje zainteresowania |
+| H-05 | Klient zapłaci za platformę | Kupione licencje po publicznym wydaniu; nie deklaracje zainteresowania |
 
 Cele i metody są w [08_TEST_VALIDATION.md](08_TEST_VALIDATION.md). CRA jest katalizatorem, nie jedyną wartością produktu. Żadna funkcja MVP nie jest gwarancją zgodności prawnej.
 
@@ -58,7 +58,7 @@ Cele i metody są w [08_TEST_VALIDATION.md](08_TEST_VALIDATION.md). CRA jest kat
 
 Aftory jest produktem source-available na licencji [PolyForm Noncommercial License 1.0.0](../LICENSE.md) (`PolyForm-Noncommercial-1.0.0`). Bezpłatne są zastosowania dozwolone przez PolyForm, w tym niekomercyjne i użycie przez organizacje wskazane w klauzuli Noncommercial Organizations. Użytek komercyjny nieobjęty tą licencją (np. typowy użytek wewnętrzny przedsiębiorstwa, JDG, B2B i usługi na rzecz klientów) wymaga odrębnego uprawnienia komercyjnego: odpłatnej umowy lub wyraźnie udzielonej bezpłatnej licencji Community. Projekt Community nie przyznaje jeszcze nowych praw; zasada dotyczy także self-hostingu. Bezpłatna licencja nie obejmuje kosztów hostingu, infrastruktury ani umownego wsparcia. Nie jest to licencja open source. Szczegóły modelu i obowiązki dystrybucyjne: [zasady licencjonowania](14_LICENSING.md).
 
-W pilotażu licencja komercyjna i jej ewentualne wyjątki są uzgadniane indywidualnie i dokumentowane ręcznie. Ceny, okresy rozliczeniowe, limity i warianty komercyjne pozostają do walidacji; brak automatycznych płatności, kluczy licencyjnych i kontroli licencji w aplikacji MVP.
+Do publikacji wersji 1.0 umów licencja komercyjna i jej ewentualne wyjątki są uzgadniane indywidualnie i dokumentowane ręcznie. Ceny, okresy rozliczeniowe, limity i warianty komercyjne pozostają do walidacji; brak automatycznych płatności, kluczy licencyjnych i kontroli licencji w aplikacji MVP.
 
 ## 7. Kierunek po MVP
 
