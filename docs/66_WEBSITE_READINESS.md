@@ -36,7 +36,7 @@ Lokalny build (`npm run check`: typy, 23 testy, build z prerenderem), podgląd `
 1. Pierwsze wydanie na GitHub Releases (decyzja właściciela z 2026-11-29, AGENTS.md). Repozytorium jest już publiczne, a wydań na dziś jest 0. Po wydaniu ustawić `HAS_RELEASE = true`.
 2. Domena (docs/64 §3) i build z `SITE_URL` (adresy OG, `og:url`, canonical).
 3. NOTICE.md: nota praw autorskich i kontakt licencyjny. Zrobione 2026-12-23.
-4. Znak: ręczne sprawdzenie WIPO i TMview, decyzja o zgłoszeniu (docs/64 §1).
+4. Znak: WIPO i TMview sprawdzone 2026-12-23, bez wyników; zostaje decyzja o zgłoszeniu (docs/64 §1).
 5. Pomiar płynności na prawdziwym GPU (laptop właściciela): ostatni pełny pomiar dotyczył starszej wersji (audyt 2026-12-10).
 6. Zgoda właściciela na publikację.
 

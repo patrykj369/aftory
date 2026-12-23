@@ -1,18 +1,27 @@
 /* SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 */
 /* The manifest of a release (docs/88 §5), from the directory that ships. It chooses the files with the collector's code. */
 #define _GNU_SOURCE
-#include <getopt.h>
+#include "internal.h"
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
+#define strcasecmp _stricmp
+#else
 #include <strings.h>
-
-#include "internal.h"
+#endif
 
 /* The crate for Rust has this tool under another name. */
 #ifndef AFTORY_MANIFEST_TOOL
 #define AFTORY_MANIFEST_TOOL "aftory-native-manifest"
+#ifdef _WIN32
+#define AFTORY_MANIFEST_MAIN manifest_main
+#else
 #define AFTORY_MANIFEST_MAIN main
+#endif
 #endif
 
 static const char USAGE[] =
@@ -49,27 +58,47 @@ static bool timestamp(const char *value) {
     return (*value == '+' || *value == '-') && strlen(value) == 6 && strspn(value + 1, "0123456789") == 2 && value[3] == ':' && strspn(value + 4, "0123456789") == 2;
 }
 
+/** The value of `--name value` or `--name=value` at argv[*i], which then moves on; NULL when that is another option. */
+static const char *option(char **argv, int argc, int *i, const char *name) {
+    const char *given = argv[*i];
+    size_t length = strlen(name);
+    if (strncmp(given, "--", 2) != 0 || strncmp(given + 2, name, length) != 0) return NULL;
+    if (given[2 + length] == '=') return given + 3 + length;
+    return given[2 + length] == '\0' && *i + 1 < argc ? argv[++*i] : NULL;
+}
+
+static FILE *open_output(const char *path) {
+#ifdef _WIN32
+    wchar_t *wide = to_wide(path);
+    FILE *f = wide ? _wfopen(wide, L"wb") : NULL;
+    free(wide);
+    return f;
+#else
+    return fopen(path, "we");
+#endif
+}
+
 int AFTORY_MANIFEST_MAIN(int argc, char **argv);
 int AFTORY_MANIFEST_MAIN(int argc, char **argv) {
-    static const struct option known[] = {{"release", required_argument, NULL, 'r'}, {"version", required_argument, NULL, 'v'},
-        {"application-directory", required_argument, NULL, 'd'}, {"exclude", required_argument, NULL, 'x'}, {"published-at", required_argument, NULL, 'p'},
-        {"out", required_argument, NULL, 'o'}, {"help", no_argument, NULL, 'h'}, {0}};
     const char *id = NULL, *label = NULL, *directory = NULL, *published = NULL, *out = NULL;
     const char **excluded = calloc((size_t)argc, sizeof *excluded);
     size_t exclusions = 0;
     if (!excluded) return 1;
-    for (int option; (option = getopt_long(argc, argv, "", known, NULL)) != -1;) {
-        switch (option) {
-            case 'r': id = optarg; break;
-            case 'v': label = optarg; break;
-            case 'd': directory = optarg; break;
-            case 'x': excluded[exclusions++] = optarg; break;
-            case 'p': published = optarg; break;
-            case 'o': out = optarg; break;
-            default: free(excluded); return usage(NULL);
+    for (int i = 1; i < argc; i++) {
+        const char *value;
+        if ((value = option(argv, argc, &i, "release"))) id = value;
+        else if ((value = option(argv, argc, &i, "version"))) label = value;
+        else if ((value = option(argv, argc, &i, "application-directory"))) directory = value;
+        else if ((value = option(argv, argc, &i, "exclude"))) excluded[exclusions++] = value;
+        else if ((value = option(argv, argc, &i, "published-at"))) published = value;
+        else if ((value = option(argv, argc, &i, "out"))) out = value;
+        else {
+            bool help = strcmp(argv[i], "--help") == 0;
+            free(excluded);
+            return usage(help ? NULL : "An option is not known, or has no value.");
         }
     }
-    const char *wrong = optind < argc || !directory ? "--application-directory is missing, or there is an argument too many." : NULL;
+    const char *wrong = !directory ? "--application-directory is missing." : NULL;
     if (!wrong && (!id || !identifier(id) || !label || !*label || strlen(label) > 64 || strlen(label) != strcspn(label, "\n\r\t"))) wrong = "--release or --version is not valid.";
     if (!wrong && published && !timestamp(published)) wrong = "--published-at needs a time with an offset.";
     if (wrong) {
@@ -104,7 +133,7 @@ int AFTORY_MANIFEST_MAIN(int argc, char **argv) {
     if (!problem && written == 0) problem = "No executable or shared library in the application directory.";
     if (!problem && json.failed) problem = "Out of memory.";
     if (!problem) {
-        FILE *to = out ? fopen(out, "we") : stdout;
+        FILE *to = out ? open_output(out) : stdout;
         bool complete = to && fwrite(json.data, 1, json.length, to) == json.length && fflush(to) == 0;
         if (to && to != stdout && fclose(to) != 0) complete = false;
         if (!complete) problem = "The manifest cannot be written.";
@@ -117,3 +146,17 @@ int AFTORY_MANIFEST_MAIN(int argc, char **argv) {
     release_free(&r);
     return problem ? 1 : 0;
 }
+
+#ifdef _WIN32
+/* The arguments of main() lose every letter that the code page of the machine does not have. */
+int wmain(int argc, wchar_t **wide) {
+    char **argv = calloc((size_t)argc + 1, sizeof *argv);
+    bool complete = argv != NULL;
+    for (int i = 0; complete && i < argc; i++) complete = (argv[i] = to_utf8(wide[i])) != NULL;
+    _setmode(_fileno(stdout), _O_BINARY);
+    int result = complete ? manifest_main(argc, argv) : usage("An argument is not valid text.");
+    for (int i = 0; argv && i < argc; i++) free(argv[i]);
+    free(argv);
+    return result;
+}
+#endif

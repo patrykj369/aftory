@@ -79,7 +79,7 @@ static bool configure(CURL *easy, const settings *s, const char *body, size_t le
     return bad == CURLE_OK;
 }
 
-http_outcome http_post(const settings *s, const char *body, size_t length, int wake, const atomic_bool *stop, http_answer *answer) {
+http_outcome http_post(const settings *s, const char *body, size_t length, wake_handle wake, const stop_flag *stop, http_answer *answer) {
     *answer = (http_answer){.retry_after = -1, .problem = "out of memory"};
     http_outcome outcome = HTTP_UNREACHABLE;
     CURL *easy = curl_easy_init();
@@ -98,7 +98,7 @@ http_outcome http_post(const settings *s, const char *body, size_t length, int w
     if (ready && configure(easy, s, body, length, headers, answer) && curl_multi_add_handle(multi, easy) == CURLM_OK) {
         int running = 1;
         CURLMcode state = CURLM_OK;
-        while (state == CURLM_OK && !atomic_load(stop)) {
+        while (state == CURLM_OK && !is_stopped(stop)) {
             state = curl_multi_perform(multi, &running);
             if (state != CURLM_OK || running == 0) break;
             struct curl_waitfd ending = {.fd = wake, .events = CURL_WAIT_POLLIN};
@@ -116,7 +116,7 @@ http_outcome http_post(const settings *s, const char *body, size_t length, int w
             else if (result == CURLE_OPERATION_TIMEDOUT) outcome = HTTP_TIMEOUT;
             else answer->problem = curl_easy_strerror(result);
             answer->status = (int)status;
-        } else if (atomic_load(stop)) {
+        } else if (is_stopped(stop)) {
             outcome = HTTP_STOPPED;
         } else {
             answer->problem = curl_multi_strerror(state);
@@ -126,7 +126,7 @@ http_outcome http_post(const settings *s, const char *body, size_t length, int w
     curl_easy_cleanup(easy);
     curl_multi_cleanup(multi);
     curl_slist_free_all(headers);
-    if (token.data) explicit_bzero(token.data, token.length);
+    if (token.data) wipe(token.data, token.length);
     text_free(&token);
     return outcome;
 }

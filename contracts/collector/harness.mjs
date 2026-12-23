@@ -164,7 +164,7 @@ export class Run {
   /** `settings` as in docs/85 §2; `before(dir)` may change the application's directory before it starts. */
   async start(settings, { env = {}, before } = {}) {
     this.dir = await mkdtemp(join(tmpdir(), 'aftory-conformance-'));
-    this.#cleanup.push(() => rm(this.dir, { recursive: true, force: true }));
+    this.#cleanup.push(() => rm(this.dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }));
     await this.sdk.install(this.dir);
     await before?.(this.dir);
     const environment = { ...baseEnv(), AFTORY_COLLECTOR_TOKEN: this.token, CONFORMANCE_CANARY: this.canary, ...env };

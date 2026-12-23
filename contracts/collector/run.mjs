@@ -79,7 +79,7 @@ async function main(args) {
   }
   const unknown = [...names.filter((n) => !sdks[n]), ...(only ?? []).filter((id) => !scenarios[id])];
   if (unknown.length) throw new Error(`Unknown: ${unknown.join(', ')}. SDKs: ${Object.keys(sdks).join(', ')}.`);
-  const chosen = (names.length ? names : Object.keys(sdks).filter((id) => process.platform === 'linux' || !['native', 'go', 'rust', 'php', 'php-fpm'].includes(id))).map((n) => sdks[n]);
+  const chosen = (names.length ? names : Object.keys(sdks).filter((id) => process.platform === 'linux' || !['go', 'rust', 'php', 'php-fpm'].includes(id))).map((n) => sdks[n]);
   for (const sdk of chosen) await sdk.prepare();
   const results = await runAll(chosen, {
     only,

@@ -4,7 +4,7 @@
 
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { cp, link, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { copyFile, cp, link, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
@@ -16,6 +16,9 @@ const python = process.env.AFTORY_PYTHON ?? (windows ? 'python' : 'python3');
 const exec = promisify(execFile);
 /** Another build directory, for example one with sanitizers. */
 const nativeBuild = process.env.AFTORY_NATIVE_BUILD ?? join(repo, 'src/CollectorNative/build');
+
+const program = windows ? 'conformance-app.exe' : 'conformance-app';
+const library = (name) => (windows ? `${name}.dll` : `lib${name}.so`);
 
 /** For example x86_64-unknown-linux-musl, for one static file. */
 const rustTarget = process.env.AFTORY_RUST_TARGET ? ['--target', process.env.AFTORY_RUST_TARGET] : [];
@@ -33,6 +36,8 @@ const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
 /** Puts other bytes under the name of a file, the way an update does: a new file is moved over the old one. */
 async function replace(path, bytes) {
+  // Windows does not let go of a program that runs, but it can be renamed.
+  if (windows && /\.(exe|dll)$/.test(path)) await rename(path, `${path}.old`);
   await writeFile(`${path}.new`, bytes);
   await rename(`${path}.new`, path);
   return sha256(bytes);
@@ -42,7 +47,12 @@ async function replace(path, bytes) {
 async function crowd(file, dir, extension, bytes) {
   const name = (i) => `${String(i).padStart(5, '0')}-${'x'.repeat(200)}${extension}`;
   const count = Math.ceil(bytes / 200);
-  for (let i = 0; i < count; i++) await link(file, join(dir, name(i)));
+  let source = file;
+  for (let i = 0; i < count; i++) {
+    // NTFS keeps at most 1024 names of one file.
+    if (windows && i % 1000 === 0) await copyFile(file, source = join(dir, name(i)));
+    else await link(source, join(dir, name(i)));
+  }
 }
 
 /** The application in C, Go or Rust, with its settings as arguments. */
@@ -51,7 +61,7 @@ async function launchProgram(dir, s) {
     enabled: s.enabled, endpoint: s.endpoint, installation: s.installationExternalId, node: s.nodeExternalId, claimed: s.claimedReleaseExternalId,
     directory: join(dir, 'app'), heartbeat: s.heartbeatSeconds, queue: s.maxQueuedEvents, timeout: s.requestTimeoutSeconds, retry: s.maxRetryDelaySeconds,
   });
-  return { command: join(dir, 'app', 'conformance-app'), args: settings.map(([k, v]) => `${k}=${v}`) };
+  return { command: join(dir, 'app', program), args: settings.map(([k, v]) => `${k}=${v}`) };
 }
 
 /** An application that is one executable; `build` returns it and another build of it. */
@@ -210,18 +220,18 @@ export const sdks = {
     known: (scenario, expected) => expected,
     async prepare() {
       await tool('cmake', ['-S', 'src/CollectorNative', '-B', nativeBuild, '-DAFTORY_COLLECTOR_TESTS=ON']);
-      await tool('cmake', ['--build', nativeBuild, '--parallel']);
+      await tool('cmake', ['--build', nativeBuild, '--parallel', '--config', 'Release']);
     },
     async install(dir) {
       await mkdir(join(dir, 'app'), { recursive: true });
-      for (const file of ['conformance-app', 'libconformance.so']) await cp(join(nativeBuild, 'conformance', file), join(dir, 'app', file));
+      for (const file of [program, library('conformance')]) await cp(join(nativeBuild, 'conformance', file), join(dir, 'app', file));
     },
     launch: launchProgram,
     async replaceLoadedFile(dir) {
-      const name = 'libconformance.so';
-      return { name, newDigest: await replace(join(dir, 'app', name), await readFile(join(nativeBuild, 'conformance/libconformance_other.so'))) };
+      const name = library('conformance');
+      return { name, newDigest: await replace(join(dir, 'app', name), await readFile(join(nativeBuild, 'conformance', library('conformance_other')))) };
     },
-    fill: (dir, bytes) => crowd(join(dir, 'app', 'libconformance.so'), join(dir, 'app'), '.so', bytes),
+    fill: (dir, bytes) => crowd(join(dir, 'app', library('conformance')), join(dir, 'app'), windows ? '.dll' : '.so', bytes),
   },
 
   node: {

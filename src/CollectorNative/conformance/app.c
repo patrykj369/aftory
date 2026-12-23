@@ -8,6 +8,10 @@
 
 #include "aftory_collector.h"
 
+#ifdef _WIN32
+#define gmtime_r(seconds, utc) gmtime_s(utc, seconds)
+#endif
+
 int conformance_ready(void);
 
 static const char *word(const char *value) {

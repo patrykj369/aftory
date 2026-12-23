@@ -61,6 +61,19 @@ Kwoty netto. To jeszcze nie oferta: zaczną obowiązywać razem z wersją 1.0 um
 | do 1000 | 1999 zł | 19 190,40 zł |
 | powyżej 1000 | wycena | wycena |
 
+## 3b. Wnioski z modelu OpenBota (propozycje, 2026-12-23)
+
+OpenBot ma tę samą licencję publiczną (PolyForm Noncommercial) i osobną umowę dla firm. Przychodów tej firmy nie udało się potwierdzić.
+
+| Temat | OpenBot | Propozycja dla Aftory |
+|---|---|---|
+| Za co się płaci | Osoba, która się loguje | Bez zmian: aktywne instalacje (§3a) |
+| Zakup | [Stripe](https://openbot.run/terms), subskrypcja miesięczna lub roczna, bez rozmowy | Publiczne ceny i umowa, zakup online do 1000 instalacji, wyżej rozmowa. Do sprawdzenia: czy operator płatności obsłuży właściciela w jego formie prawnej |
+| Zmiana ceny | [Od następnego okresu, 30 dni uprzedzenia](https://openbot.run/commercial-license) | To samo |
+| Pilnowanie | [Serwer licencji, po 24 h bez połączenia brak nowych logowań](https://openbot.run/commercial-license) | Bez zmian: plik licencji bez internetu (ADR-034) |
+| Start | [Licencja dla firm bezpłatna do 1.12.2026](https://coldiq.com/university/openbot/is-openbot-free) (źródło wtórne) | Do decyzji właściciela |
+| Dodatkowe przychody | [Serwery i kredyty](https://openbot.run/pl/pricing) | Nie teraz: Aftory działa u klienta |
+
 ## 4. Kto może sprzedawać
 
 Licencji może udzielić osoba fizyczna, bo do niej należą prawa. Sprzedaż jest jednak działalnością zarobkową. Bez rejestracji można ją prowadzić tylko w granicach art. 5 Prawa przedsiębiorców: przychód do 225% minimalnego wynagrodzenia w każdym kwartale i brak działalności gospodarczej przez ostatnie 60 miesięcy. Powyżej potrzebny jest wpis do CEIDG albo spółka. Podatki i ewentualny VAT trzeba ustalić z księgowym przed pierwszą umową płatną; tego dokumentu nie obejmują.

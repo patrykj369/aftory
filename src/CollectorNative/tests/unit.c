@@ -1,9 +1,19 @@
 /* SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 */
+#include "internal.h"
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-#include "internal.h"
+#ifdef _WIN32
+#define DIRECTORY "C:\\Windows"
+#define NO_DIRECTORY "C:\\Windows\\System32\\kernel32.dll"
+#define setenv(name, value, overwrite) SetEnvironmentVariableA(name, value)
+#define unsetenv(name) SetEnvironmentVariableA(name, NULL)
+#else
+#define DIRECTORY "/tmp"
+#define NO_DIRECTORY "/etc/passwd"
+#endif
 
 static int failures;
 #define CHECK(condition) do { if (!(condition)) { failures++; fprintf(stderr, "%s:%d: %s\n", __FILE__, __LINE__, #condition); } } while (0)
@@ -86,7 +96,7 @@ static void receipts(void) {
 
 static aftory_collector_options valid(void) {
     aftory_collector_options o = AFTORY_COLLECTOR_OPTIONS_INIT;
-    o.enabled = 1, o.endpoint = "https://aftory.example", o.installation_external_id = "prod", o.application_directory = "/tmp";
+    o.enabled = 1, o.endpoint = "https://aftory.example", o.installation_external_id = "prod", o.application_directory = DIRECTORY;
     return o;
 }
 
@@ -148,7 +158,8 @@ static void settings_and_reasons(void) {
     WITH(o.request_timeout = 3601, "setting_invalid");
     WITH(o.max_retry_delay = 1, "setting_invalid");
     WITH(o.application_directory = NULL, "on");
-    WITH(o.application_directory = "/etc/passwd", "setting_invalid");
+    WITH(o.application_directory = NO_DIRECTORY, "setting_invalid");
+    WITH(o.application_directory = "\xff", "setting_invalid");
     setenv("AFTORY_COLLECTOR_TOKEN", "a\tb", 1);
     WITH((void)0, "token_missing");
     unsetenv("AFTORY_COLLECTOR_TOKEN");
