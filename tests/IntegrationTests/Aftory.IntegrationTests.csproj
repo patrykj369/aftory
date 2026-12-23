@@ -22,6 +22,8 @@
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />
+    <!-- The signing key a test makes for an organisation (PSCP-100). -->
+    <Compile Include="..\UnitTests\TestPgp.cs" Link="TestPgp.cs" />
   </ItemGroup>
   <ItemGroup>
     <!-- Real manifests from the lab (PSCP-002): b102 and b103 share the label 1.4.1 (T-REG-01). -->

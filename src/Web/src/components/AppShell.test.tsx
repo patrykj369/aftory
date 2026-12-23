@@ -37,6 +37,7 @@ describe('AppShell', () => {
       'Gap Planner',
       'Campaigns',
       'Customer notices',
+      'Public advisories',
       'Vulnerability reports',
       'CRA reporting',
       'Exploit data',

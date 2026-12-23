@@ -1,0 +1,196 @@
+{
+  "document": {
+    "category": "csaf_security_advisory",
+    "csaf_version": "2.0",
+    "distribution": {
+      "tlp": {
+        "label": "WHITE",
+        "url": "https://www.first.org/tlp/v1/"
+      }
+    },
+    "lang": "en",
+    "publisher": {
+      "category": "vendor",
+      "contact_details": "security@lab.example.test",
+      "name": "Lab Org",
+      "namespace": "https://lab.example.test/"
+    },
+    "references": [
+      {
+        "category": "self",
+        "summary": "This document",
+        "url": "https://lab.example.test/advisories/2026/lab-sa-2026-0001.json"
+      }
+    ],
+    "title": "Lab App: vulnerability GHSA-5crp-9r3c-p9vr",
+    "tracking": {
+      "current_release_date": "2026-12-25T09:00:00Z",
+      "generator": {
+        "date": "2026-12-25T09:00:00Z",
+        "engine": {
+          "name": "Aftory"
+        }
+      },
+      "id": "LAB-SA-2026-0001",
+      "initial_release_date": "2026-12-23T09:00:00Z",
+      "revision_history": [
+        {
+          "date": "2026-12-23T09:00:00Z",
+          "number": "1",
+          "summary": "First release."
+        },
+        {
+          "date": "2026-12-25T09:00:00Z",
+          "number": "2",
+          "summary": "Version 1.2 contains the fix."
+        }
+      ],
+      "status": "final",
+      "version": "2"
+    }
+  },
+  "product_tree": {
+    "branches": [
+      {
+        "branches": [
+          {
+            "branches": [
+              {
+                "category": "product_version",
+                "name": "1.0",
+                "product": {
+                  "name": "Lab App 1.0",
+                  "product_id": "lab-app@1.0",
+                  "product_identification_helper": {
+                    "purl": "pkg:generic/lab-app@1.0"
+                  }
+                }
+              },
+              {
+                "category": "product_version",
+                "name": "1.1",
+                "product": {
+                  "name": "Lab App 1.1",
+                  "product_id": "lab-app@1.1",
+                  "product_identification_helper": {
+                    "purl": "pkg:generic/lab-app@1.1"
+                  }
+                }
+              },
+              {
+                "category": "product_version",
+                "name": "0.9",
+                "product": {
+                  "name": "Lab App 0.9",
+                  "product_id": "lab-app@0.9",
+                  "product_identification_helper": {
+                    "purl": "pkg:generic/lab-app@0.9"
+                  }
+                }
+              },
+              {
+                "category": "product_version",
+                "name": "1.2",
+                "product": {
+                  "name": "Lab App 1.2",
+                  "product_id": "lab-app@1.2",
+                  "product_identification_helper": {
+                    "purl": "pkg:generic/lab-app@1.2"
+                  }
+                }
+              },
+              {
+                "category": "product_version",
+                "name": "2.0-beta",
+                "product": {
+                  "name": "Lab App 2.0-beta",
+                  "product_id": "lab-app@2.0-beta",
+                  "product_identification_helper": {
+                    "purl": "pkg:generic/lab-app@2.0-beta"
+                  }
+                }
+              }
+            ],
+            "category": "product_name",
+            "name": "Lab App"
+          }
+        ],
+        "category": "vendor",
+        "name": "Lab Org"
+      }
+    ]
+  },
+  "vulnerabilities": [
+    {
+      "cve": "CVE-2024-21907",
+      "ids": [
+        {
+          "system_name": "GitHub Security Advisories",
+          "text": "GHSA-5crp-9r3c-p9vr"
+        }
+      ],
+      "notes": [
+        {
+          "category": "description",
+          "text": "Deeply nested JSON uses up the stack and stops the process.",
+          "title": "Description"
+        }
+      ],
+      "product_status": {
+        "fixed": [
+          "lab-app@1.2"
+        ],
+        "known_affected": [
+          "lab-app@1.0",
+          "lab-app@1.1"
+        ],
+        "known_not_affected": [
+          "lab-app@0.9"
+        ],
+        "under_investigation": [
+          "lab-app@2.0-beta"
+        ]
+      },
+      "references": [
+        {
+          "category": "external",
+          "summary": "Source of the vulnerability description",
+          "url": "https://github.com/advisories/GHSA-5crp-9r3c-p9vr"
+        }
+      ],
+      "remediations": [
+        {
+          "category": "vendor_fix",
+          "details": "Update to version 1.2.",
+          "product_ids": [
+            "lab-app@1.0",
+            "lab-app@1.1"
+          ],
+          "url": "https://lab.example.test/downloads"
+        },
+        {
+          "category": "none_available",
+          "details": "The assessment of these versions is under way.",
+          "product_ids": [
+            "lab-app@2.0-beta"
+          ]
+        }
+      ],
+      "scores": [
+        {
+          "cvss_v3": {
+            "baseScore": 7.5,
+            "baseSeverity": "HIGH",
+            "vectorString": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+            "version": "3.1"
+          },
+          "products": [
+            "lab-app@1.0",
+            "lab-app@1.1",
+            "lab-app@2.0-beta"
+          ]
+        }
+      ]
+    }
+  ]
+}
