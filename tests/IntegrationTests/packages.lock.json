@@ -686,6 +686,9 @@
       "aftory.observation": {
         "type": "Project"
       },
+      "aftory.portal": {
+        "type": "Project"
+      },
       "BouncyCastle.Cryptography": {
         "type": "CentralTransitive",
         "requested": "[2.7.0, )",

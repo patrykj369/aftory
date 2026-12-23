@@ -248,7 +248,23 @@ public sealed class VexService(AftoryDbContext db, ReleaseAssessments assessment
     }
 
     /// <summary>The same document without an audit entry, for a technical documentation package (PSCP-102), which is audited itself.</summary>
-    internal async Task<(byte[] Document, string FileName, int Statements)?> BuildAsync(Guid releaseId, VexFormat format, CancellationToken ct)
+    internal Task<(byte[] Document, string FileName, int Statements)?> BuildAsync(Guid releaseId, VexFormat format, CancellationToken ct) =>
+        BuildAsync(releaseId, format, null, ct);
+
+    /// <summary>
+    /// The document a customer reads through its own view (PSCP-103, docs/84 §3). Nobody looks at it before it leaves, so it
+    /// says only what the customer may already know: "not affected", and anything about a vulnerability in
+    /// <paramref name="disclosed"/>. The reasons and evidence references of an assessment are internal and stay out.
+    /// </summary>
+    internal Task<(byte[] Document, string FileName, int Statements)?> BuildForCustomerAsync(Guid releaseId, VexFormat format, IReadOnlySet<Guid> disclosed,
+        CancellationToken ct) => BuildAsync(releaseId, format, disclosed, ct);
+
+    /// <summary>Whether a customer may read an approved assessment: see <see cref="BuildForCustomerAsync"/>.</summary>
+    internal static bool ForCustomer(AssessmentOutcome outcome, Guid vulnerabilityId, IReadOnlySet<Guid> disclosed) =>
+        outcome == AssessmentOutcome.NotAffected || disclosed.Contains(vulnerabilityId);
+
+    private async Task<(byte[] Document, string FileName, int Statements)?> BuildAsync(Guid releaseId, VexFormat format, IReadOnlySet<Guid>? disclosed,
+        CancellationToken ct)
     {
         var subject = await db.Releases.AsNoTracking().Where(r => r.Id == releaseId)
             .Join(db.Products, r => r.ProductId, p => p.Id, (r, p) => new { p.ExternalId, p.Name, Release = r.ExternalId, r.RegisteredAt })
@@ -262,11 +278,14 @@ public sealed class VexService(AftoryDbContext db, ReleaseAssessments assessment
         var author = await db.Tenants.AsNoTracking().Where(t => t.Id == tenant).Select(t => t.Name).SingleAsync(ct);
         var approved = await db.Assessments.AsNoTracking()
             .Where(a => a.ReleaseId == releaseId && a.Status == AssessmentStatus.Approved)
-            .Join(db.Vulnerabilities, a => a.VulnerabilityId, v => v.Id, (a, v) => new { v.Identifier, a.Outcome, a.Reason, a.EvidenceRefs, a.ApprovedAt })
+            .Join(db.Vulnerabilities, a => a.VulnerabilityId, v => v.Id, (a, v) => new { a.VulnerabilityId, v.Identifier, a.Outcome, a.Reason, a.EvidenceRefs, a.ApprovedAt })
             .ToListAsync(ct);
         var statements = approved
+            .Where(a => disclosed is null || ForCustomer(a.Outcome, a.VulnerabilityId, disclosed))
             .OrderBy(a => a.Identifier, StringComparer.Ordinal)
-            .Select(a => new VexExportStatement(a.Identifier, a.Outcome, a.Reason, a.EvidenceRefs, a.ApprovedAt!.Value))
+            .Select(a => disclosed is null
+                ? new VexExportStatement(a.Identifier, a.Outcome, a.Reason, a.EvidenceRefs, a.ApprovedAt!.Value)
+                : new VexExportStatement(a.Identifier, a.Outcome, CustomerReason(a.Outcome), [], a.ApprovedAt!.Value))
             .ToList();
         var exportSubject = new VexExportSubject(author, subject.ExternalId, subject.Name, subject.Release, subject.RegisteredAt);
         var bytes = format == VexFormat.Cyclonedx
@@ -276,6 +295,15 @@ public sealed class VexService(AftoryDbContext db, ReleaseAssessments assessment
         var name = format == VexFormat.Cyclonedx ? $"{stem}.vex.cdx.json" : $"{stem}.openvex.json";
         return (bytes, Name(name), statements.Count);
     }
+
+    /// <summary>The formats ask for a reason with some states; this one repeats the state and nothing from the assessment.</summary>
+    private static string CustomerReason(AssessmentOutcome outcome) => outcome switch
+    {
+        AssessmentOutcome.NotAffected => "The supplier assessed this release as not affected.",
+        AssessmentOutcome.Affected => "The supplier assessed this release as affected. Follow the security notice about this vulnerability.",
+        AssessmentOutcome.Fixed => "The supplier assessed this release as containing the fix.",
+        _ => "The supplier has not reached a conclusion yet.",
+    };
 
     private static string Name(string fileName)
     {

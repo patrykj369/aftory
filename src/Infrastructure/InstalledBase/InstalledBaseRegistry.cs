@@ -156,6 +156,11 @@ public sealed class InstalledBaseRegistry(AftoryDbContext db, ITenantScope scope
 
         customer.Status = target;
         customer.ArchivedAt = archived ? clock.UtcNow : null;
+        if (archived)
+        {
+            await CustomerAccess.CustomerAccessService.RevokeForArchivedAsync(db, audit, customer.Id, actor, clock.UtcNow, ct);
+        }
+
         History("customer", customer.Id, null, archived ? "archived" : "reactivated", reason, null, null, actor);
         audit.Add(archived ? "customer.archived" : "customer.reactivated", Tenant, objectType: "customer", objectId: customer.Id.ToString(), details: new { reason });
         await db.SaveChangesAsync(ct);

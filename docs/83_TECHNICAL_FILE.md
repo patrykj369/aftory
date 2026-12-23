@@ -3,7 +3,7 @@
 
 [← Komunikaty publiczne](82_PUBLIC_ADVISORIES.md) · [Cykl życia wydań](42_RELEASE_LIFECYCLE.md) · [CRA: zakres i luki](77_CRA_SCOPE.md) · [Model zagrożeń](47_THREAT_MODEL.md) · [Decyzje: ADR-031](09_DECISIONS_RISKS.md)
 
-Status: PSCP-102, do akceptacji w PR.
+Status: PSCP-102, zaakceptowane w PR #87 (2026-12-23).
 
 - **AC PSCP-102:** lista gotowości z brakami (§2), miejsce na ocenę ryzyka (§3) i datę końca wsparcia (§2), ZIP z manifestem SHA-256 (§4), który mówi, czego nie zawiera (§4).
 
@@ -92,4 +92,4 @@ Przy pobraniu serwer sprawdza manifest i każdy plik. Gdy którykolwiek nie zgad
 - Skanowania dokumentów na złośliwe oprogramowanie i podpisu paczki.
 - Przypomnienia, gdy dokument się zestarzeje albo gdy wydanie ma już datę publikacji, a lista braki.
 - Blokowania publikacji wydania. Lista informuje, decyduje osoba.
-- Udostępniania paczki na zewnątrz z Aftory; to temat widoku dla klienta (PSCP-103).
+- Udostępniania paczki na zewnątrz z Aftory. Widok dla klienta ([docs/84](84_CUSTOMER_VIEW.md)) jej nie zawiera.

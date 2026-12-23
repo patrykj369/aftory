@@ -3,9 +3,10 @@
 # Builds a self-hosted release bundle (PSCP-056, docs/49 §7) on the maintainer's machine. Nothing is published:
 # attaching the bundle to a GitHub Release, or pushing the images to a registry, is a separate manual step.
 #
-#   scripts/release.sh <version>            e.g. 0.1.0; tags aftory/{api,worker,web}:<version>
+#   scripts/release.sh <version>            e.g. 0.1.0; tags aftory/{api,worker,web,portal}:<version>
 #
-# Output: dist/aftory-<version>/ (the installation directory an operator unpacks) and dist/aftory-<version>.tar.gz.
+# Output: dist/aftory-<version>/ (the installation directory an operator unpacks) and dist/aftory-<version>.tar.gz;
+# dist/aftory-portal-<version>/ and its .tar.gz for the server of the customer portal.
 # The bundle carries the four images (api, worker, web and the postgres image it was tested with) for offline
 # installation, compose.yaml, nginx configuration, aftoryctl, backup/restore, the install guide, licence files,
 # the SBOMs from artifacts/sbom when scripts/check.sh made them, and SHA256SUMS over all of it.
@@ -42,6 +43,7 @@ echo "==> images $version ($revision)"
 "${build[@]}" --build-arg PROJECT=Api -f infra/docker/dotnet.Dockerfile -t "aftory/api:$version" .
 "${build[@]}" --build-arg PROJECT=Worker -f infra/docker/dotnet.Dockerfile -t "aftory/worker:$version" .
 "${build[@]}" -f infra/docker/web.Dockerfile -t "aftory/web:$version" .
+"${build[@]}" -f infra/docker/portal.Dockerfile -t "aftory/portal:$version" .
 docker image inspect "$postgres_image" >/dev/null 2>&1 || docker pull "$postgres_image"
 
 echo "==> image archive"
@@ -66,4 +68,17 @@ echo "==> checksums"
 tar -C "$root/dist" -czf "$out.tar.gz" "aftory-$version"
 sha256sum "$out.tar.gz" | sed "s|$root/dist/||" > "$out.tar.gz.sha256"
 du -sh "$out.tar.gz"
-echo "Bundle: $out.tar.gz (not published; see docs/49 §7)"
+
+# The customer portal (PSCP-103, docs/84 §6) goes to another server, so it is a bundle of its own.
+echo "==> customer portal"
+portal="$root/dist/aftory-portal-$version"
+rm -rf "$portal" "$portal.tar.gz"
+mkdir -p "$portal/images"
+docker save -o "$portal/images/aftory-portal-image-$version.tar" "aftory/portal:$version"
+cp deploy/portal/compose.yaml deploy/portal/.env.example LICENSE.md NOTICE.md "$portal/"
+cp docs/84_CUSTOMER_VIEW.md "$portal/INSTALL.md"
+sed -i "s/^AFTORY_VERSION=.*/AFTORY_VERSION=$version/" "$portal/.env.example"
+(cd "$portal" && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
+tar -C "$root/dist" -czf "$portal.tar.gz" "aftory-portal-$version"
+sha256sum "$portal.tar.gz" | sed "s|$root/dist/||" > "$portal.tar.gz.sha256"
+echo "Bundles: $out.tar.gz and $portal.tar.gz (not published; see docs/49 §7)"

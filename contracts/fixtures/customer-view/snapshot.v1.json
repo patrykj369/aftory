@@ -1,0 +1,109 @@
+{
+  "code": "TEST-TEST-TEST-TEST-TEST-TEST",
+  "sealed": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwiemlwIjoiREVGIn0..2_SFYwepg1O02-Bc.6XDNchnAiaMtU2iQD6O18sjj-Zimafu32cjQ3Wr_al2th79_XLnmVYnxHWO5rm8PgfcTj3sdujudqf2aAaEFQjvyBriDOD88zQoSptT39V44kEF9qCMPEZsmsxjAVHDSIAayz2vJuAEsgQnmtwL6bwZfk2h8l0_SZv5OWUHohrxhJ8GUYwSo66WJ6xBt1nbxH6Kh4aNOUzYuRqUypjtFmp1PjEB4xUYn6PjL00lbq2HkZaqUu-tNn4eUvG8Z9dHsF9mdXMOdQilw0GOevpI_rvMuxHyY71l3cyvWseqUFP3UJfzs9SjhRgAC_BlynXkP80xQ-8JtjO-FRXpLuLO7wAI8A-3M51Rtb9vMbpt_c4CY84JtuJ3QL9kGUQSHlZrnO8I6p4wwSaNLJPfyAp5JI71liYjSI94XwtqaZzIfe_utj2OAGZJighsPzdRsQC7qElnCCTfweBOuQzuu-n5RPiAEFzDRrtMiWJjbxiI1oY-mQfXCmcp6ur2zD8L3mWpluKzuF3W1b9pOtFG7VApCFCYg9jCQ5CwEQnOSnTDtBoIeFcTHhiUPdR8eV7fW3Qh10tHzX90-NaAwnZGOt-S5xy8VRBCfgN_51RuFm1Yn5bnqTix1HUmdjwYD_weYY8czZFEGSSkyz2S3VQn_2sbThJMp9etGhtLHkmqyNy1-AZMSSn3g9h3aTSxmrnb1IglgGFy0kkqnnmNGHHl6_U8Fre5ICrt-qe_OYAjlYvpw1cBgdQQrQC77PgOGM7pad9vbNOU6xO-ps1JL0WLSU7FbKUjpjksrsWOQphOQFbegMUWVogOkYAZJ2YSDmhe3oGne74772uDPbeu-BE0HqUNVjyzcKd2BnGEExe7LGai2uhAY-wMBjddf7JfyHXICvdI9IqUV2bjYo5GdJR-o59OnB25Dlkfa_O5kMkuUesMEiXaC7JEE-nvwuzuH_RZ1WQgY_mu4UQ.v9GGjB7C4WZVM30oObsdoA",
+  "document": {
+    "version": 1,
+    "view": {
+      "organisation": "Lab Org",
+      "customer": "Nordwind Żółć",
+      "asOf": "2026-12-23T10:00:00+00:00",
+      "linkExpiresAt": "2027-03-23T10:00:00+00:00",
+      "installationsTotal": 2,
+      "installations": [
+        {
+          "externalId": "nw-prod",
+          "product": "Lab App",
+          "environment": "production",
+          "versions": [
+            "1.4.0"
+          ],
+          "nodes": 3,
+          "nodesNotConfirmed": 1,
+          "support": "supported",
+          "supportUntil": "2028-01-31T00:00:00+00:00"
+        },
+        {
+          "externalId": "nw-test",
+          "product": "Lab App",
+          "environment": "test",
+          "versions": [],
+          "nodes": 0,
+          "nodesNotConfirmed": 0,
+          "support": "unknown",
+          "supportUntil": null
+        }
+      ],
+      "releases": [
+        {
+          "id": "11111111-1111-4111-8111-111111111111",
+          "product": "Lab App",
+          "version": "1.4.0",
+          "sbomFormat": "cyclonedx-json",
+          "vexStatements": 2
+        }
+      ],
+      "notices": [
+        {
+          "vulnerability": "CVE-2026-1",
+          "product": "Lab App",
+          "sentAt": "2026-12-20T10:00:00+00:00",
+          "followUp": false,
+          "en": {
+            "subject": "Update Lab App",
+            "body": "Hello Nordwind"
+          },
+          "pl": {
+            "subject": "Zaktualizuj Lab App",
+            "body": "Dzień dobry <b>Nordwind</b>"
+          },
+          "installations": [
+            {
+              "installationExternalId": "nw-prod",
+              "impact": "affected",
+              "validUntil": "2026-12-25T10:00:00+00:00"
+            },
+            {
+              "installationExternalId": "nw-test",
+              "impact": "not_confirmed",
+              "validUntil": null
+            }
+          ]
+        }
+      ],
+      "advisories": [
+        {
+          "trackingId": "LAB-SA-2026-0001",
+          "vulnerability": "CVE-2026-2",
+          "product": "Lab App",
+          "title": "Older issue",
+          "language": "en",
+          "version": 1,
+          "releasedAt": "2026-11-01T10:00:00+00:00",
+          "url": "https://lab.example.test/2026/lab-sa-2026-0001.html",
+          "installations": [
+            {
+              "installationExternalId": "nw-prod",
+              "impact": "fixed",
+              "validUntil": null
+            }
+          ]
+        }
+      ]
+    },
+    "files": [
+      {
+        "releaseId": "11111111-1111-4111-8111-111111111111",
+        "type": "openvex",
+        "fileName": "lab-app-1.4.0.openvex.json",
+        "mediaType": "application/json",
+        "content": "eyJzdGF0ZW1lbnRzIjpbXX0="
+      }
+    ],
+    "leftOut": [
+      {
+        "releaseId": "11111111-1111-4111-8111-111111111111",
+        "type": "sbom"
+      }
+    ]
+  }
+}

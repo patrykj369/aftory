@@ -24,6 +24,7 @@ builder.Services.AddHostedService<HeartbeatService>();
 builder.Services.AddHostedService<PlatformWorker>();
 builder.Services.AddHostedService<AdvisoryWorker>();
 builder.Services.AddHostedService<AiWorker>();
+builder.Services.AddHostedService<CustomerPortalWorker>();
 
 await builder.Build().RunAsync();
 return 0;

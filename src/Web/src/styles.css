@@ -2762,3 +2762,84 @@ tr[aria-selected='true'] {
   margin: 0.5rem 0 0;
   padding-left: 1.25rem;
 }
+
+/* Customer view (PSCP-103): one readable column, notices folded to a line each */
+.cview {
+  justify-self: center;
+  width: min(1040px, 100%);
+  margin: 24px 0;
+  display: grid;
+  gap: 20px;
+  align-content: start;
+}
+.cview__notice {
+  border-top: 1px solid var(--border);
+}
+.cview__notice > summary {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 16px;
+  padding: 12px 4px 12px 26px;
+  cursor: pointer;
+  list-style: none;
+}
+.cview__notice > summary::-webkit-details-marker {
+  display: none;
+}
+.cview__notice > summary::before {
+  content: '';
+  position: absolute;
+  left: 5px;
+  top: 20px;
+  width: 7px;
+  height: 7px;
+  border: solid var(--muted);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(-45deg);
+}
+.cview__notice[open] > summary::before {
+  transform: rotate(45deg);
+}
+.cview__notice > summary:hover .cview__notice-title {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.cview__notice > summary .hint {
+  grid-column: 1 / -1;
+}
+.cview__notice-title {
+  font-weight: 600;
+}
+.cview__notice-tags,
+.cview__files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.cview__notice-body {
+  display: grid;
+  gap: 16px;
+  padding: 4px 4px 20px 26px;
+}
+.cview__notice-body h4 {
+  margin: 0 0 8px;
+}
+.cview__text {
+  margin: 0;
+  max-width: 76ch;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.cview__impacts li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 4px 0;
+}
+@media (max-width: 640px) {
+  .cview__notice > summary {
+    grid-template-columns: 1fr;
+  }
+}

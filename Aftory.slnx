@@ -21,6 +21,9 @@
   <Folder Name="/src/Observation/">
     <Project Path="src/Observation/Aftory.Observation.csproj" />
   </Folder>
+  <Folder Name="/src/Portal/">
+    <Project Path="src/Portal/Aftory.Portal.csproj" />
+  </Folder>
   <Folder Name="/src/Worker/">
     <Project Path="src/Worker/Aftory.Worker.csproj" />
   </Folder>

@@ -149,6 +149,7 @@ app.MapDependencyTrackEndpoints();
 app.MapJiraEndpoints();
 app.MapWebhookEndpoints();
 app.MapApiTokenEndpoints();
+app.MapCustomerViewEndpoints();
 app.MapPipelineEndpoints();
 
 await app.RunAsync();

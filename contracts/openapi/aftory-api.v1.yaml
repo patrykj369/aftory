@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Aftory API
-  version: 1.0.0-draft.56
+  version: 1.0.0-draft.57
   summary: Versioned HTTP contract of the Aftory platform (PSCP-004).
   description: |
     Contract-first description of the MVP API (docs/06 §3). `x-aftory-status` says whether an
@@ -64,6 +64,12 @@ tags:
       Reports of vulnerabilities from outside (PSCP-099, docs/81): the inbox with answer times, the decision that hands a
       report to the findings import, security.txt, a policy template and an optional public form that is off by default.
       Aftory writes to no reporter and publishes nothing itself.
+  - name: Customer view
+    description: >-
+      What one customer may read about itself (PSCP-103, docs/84): its installations, the notices it was sent, published
+      advisories, and SBOM and VEX files when the link allows them. The customer has no account and never calls this API:
+      Aftory encrypts a snapshot and sends it to a separate customer portal, or a member passes it on as an encrypted file.
+      Every route here is for members.
   - name: Notifications
     description: >-
       Optional outgoing webhooks (PSCP-086, docs/55), administrator only. Sent from this server to hosts the installation's
@@ -1108,6 +1114,104 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Customer' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /customers/{customerId}/access-links:
+    parameters:
+      - $ref: '#/components/parameters/CustomerId'
+    get:
+      tags: [Customer view]
+      operationId: listCustomerAccessLinks
+      summary: The customer's links, newest first, at most 100. Any role. Never contains a key.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-103
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Links and what a new one may be
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CustomerAccessLinkList' }
+        '404': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Customer view]
+      operationId: createCustomerAccessLink
+      description: >-
+        Makes a link for this customer. Administrator or Security Manager. The answer is the only place the address with its
+        key ever appears; Aftory sends it to nobody. The link opens once the worker has sent the first snapshot to the portal,
+        usually within a minute. 409 when no customer portal is set up, the customer is archived or already has 10 working
+        links. Audited as customer_access.created and, with the first snapshot, customer_access.published.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-103
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CustomerAccessLinkInput' }
+      responses:
+        '201':
+          description: The link with its address
+          headers:
+            Location: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IssuedCustomerAccessLink' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /customer-access-links/{linkId}/revoke:
+    parameters:
+      - name: linkId
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/Id' }
+    post:
+      tags: [Customer view]
+      operationId: revokeCustomerAccessLink
+      description: >-
+        Withdraws a link for good. Administrator or Security Manager. Aftory sends no other snapshot and has the portal remove
+        the last one; until the portal confirms it, `portal` says "removing" and the link may still open. Withdrawing it twice
+        changes nothing. Audited as customer_access.revoked and, once confirmed, customer_access.removed.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-103
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: The withdrawn link
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CustomerAccessLink' }
+        '404': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /customers/{customerId}/customer-view:
+    parameters:
+      - $ref: '#/components/parameters/CustomerId'
+    get:
+      tags: [Customer view]
+      operationId: previewCustomerView
+      description: >-
+        The view as a link with SBOM and VEX would show it now, for members to check first. Any role. Works without
+        a customer portal. `assessmentsHeldBack` counts approved assessments the customer does not see, because it was not told
+        about those vulnerabilities.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-103
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Preview
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CustomerViewPreview' }
+        '404': { $ref: '#/components/responses/Problem' }
         default: { $ref: '#/components/responses/Problem' }
 
   /customers/{customerId}/archive:
@@ -4915,6 +5019,35 @@ paths:
         '429': { $ref: '#/components/responses/Problem' }
         default: { $ref: '#/components/responses/Problem' }
 
+  /customers/{customerId}/customer-view/export:
+    parameters:
+      - $ref: '#/components/parameters/CustomerId'
+    post:
+      tags: [Customer view]
+      operationId: exportCustomerView
+      description: >-
+        An encrypted snapshot of the view, for passing on as a file; works without a customer portal. Administrator or
+        Security Manager. The answer is the only place its code ever appears, and Aftory keeps neither. The application puts
+        the snapshot into the customer's page (/customer-view/viewer.html) as one HTML file. A file cannot be withdrawn.
+        Audited as customer_view.exported with the SHA-256 of the plain document.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-103
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CustomerViewExportInput' }
+      responses:
+        '200':
+          description: The snapshot and its code; Cache-Control is no-store
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CustomerViewExport' }
+        '404': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
   /cra-candidates:
     get:
       tags: [CRA]
@@ -7989,7 +8122,6 @@ components:
       type: http
       scheme: bearer
       description: Per-source credential scoped to one tenant and its allowed nodes and kinds (FR-040, PSCP-020). Not usable for the UI.
-
   parameters:
     NoticeId:
       name: noticeId
@@ -12089,3 +12221,166 @@ components:
           oneOf:
             - $ref: '#/components/schemas/DependencyTrackSync'
             - type: 'null'
+
+    CustomerAccessLinkInput:
+      type: object
+      additionalProperties: false
+      required: [label]
+      properties:
+        label: { type: string, minLength: 1, maxLength: 100, description: Who the link is for. The customer never sees it. }
+        lifetimeDays: { enum: [7, 30, 90, 180, 365], default: 90 }
+        includeSbom: { type: boolean, default: false }
+        includeVex: { type: boolean, default: false }
+
+    CustomerAccessLink:
+      type: object
+      required: [id, label, portalId, includeSbom, includeVex, createdAt, createdByName, expiresAt, revokedAt, revokedReason, active, portal, publishedAt, lastError, opens, lastOpenedAt]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        label: { type: string }
+        portalId: { type: string, pattern: '^[0-9a-f]{32}$', description: Where the snapshot lies on the portal; the first part of the address behind the hash. Not secret. }
+        includeSbom: { type: boolean }
+        includeVex: { type: boolean }
+        createdAt: { type: string, format: date-time }
+        createdByName: { type: [string, 'null'] }
+        expiresAt: { type: string, format: date-time }
+        revokedAt: { type: [string, 'null'], format: date-time }
+        revokedReason: { enum: [person, customer_archived, null] }
+        active: { type: boolean, description: Neither withdrawn nor expired. }
+        portal:
+          enum: [waiting, sent, failed, removing, removed]
+          description: >-
+            Where the snapshot stands. With "failed" the customer still reads the snapshot of `publishedAt`, if there is one.
+        publishedAt: { type: [string, 'null'], format: date-time, description: When the portal last took a snapshot. }
+        lastError:
+          type: [string, 'null']
+          description: 'Why the last attempt failed: unreachable, timeout, token, not_a_portal, too_large, closed, key_lost or http_ with the status.'
+        opens: { type: integer, minimum: 0, description: As reported by the portal with the last contact. }
+        lastOpenedAt: { type: [string, 'null'], format: date-time }
+
+    CustomerAccessLinkList:
+      type: object
+      required: [portalUrl, refreshMinutes, items, lifetimeDays, defaultLifetimeDays, maxActive]
+      properties:
+        portalUrl: { type: [string, 'null'], description: The customer portal the operator set up; null when there is none and only files can be made. }
+        refreshMinutes: { type: number, description: How old a snapshot may get before the next one is sent. }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/CustomerAccessLink' }
+        lifetimeDays: { type: array, items: { type: integer } }
+        defaultLifetimeDays: { type: integer }
+        maxActive: { type: integer }
+
+    IssuedCustomerAccessLink:
+      type: object
+      required: [link, address]
+      properties:
+        link: { $ref: '#/components/schemas/CustomerAccessLink' }
+        address: { type: string, description: 'Shown once: the portal, then behind the hash the slot and the key that decrypts the snapshot.' }
+
+    CustomerViewExportInput:
+      type: object
+      additionalProperties: false
+      properties:
+        includeSbom: { type: boolean, default: false }
+        includeVex: { type: boolean, default: false }
+
+    CustomerViewExport:
+      type: object
+      required: [code, snapshot, asOf, files, sha256]
+      properties:
+        code: { type: string, description: 'Shown once: 24 characters of Crockford Base32 in groups of four.' }
+        snapshot: { type: string, description: 'JWE in compact form (dir, A256GCM, DEF); see docs/84 §4.' }
+        asOf: { type: string, format: date-time }
+        files: { type: integer, description: SBOM and VEX files inside. }
+        sha256: { type: string, description: Of the plain document; the same value as in the audit. }
+
+    CustomerImpactRow:
+      type: object
+      required: [installationExternalId, impact, validUntil]
+      properties:
+        installationExternalId: { type: string }
+        impact:
+          enum: [affected, fixed, not_affected, not_confirmed]
+          description: Anything short of current evidence for the whole installation is not_confirmed, which may be affected.
+        validUntil: { type: [string, 'null'], format: date-time }
+
+    CustomerView:
+      type: object
+      required: [organisation, customer, asOf, linkExpiresAt, installationsTotal, installations, releases, notices, advisories]
+      properties:
+        organisation: { type: string }
+        customer: { type: string }
+        asOf: { type: string, format: date-time }
+        linkExpiresAt: { type: [string, 'null'], format: date-time, description: Null in the preview. }
+        installationsTotal: { type: integer, description: May exceed the number of items; at most 500 are listed. }
+        installations:
+          type: array
+          maxItems: 500
+          items:
+            type: object
+            required: [externalId, product, environment, versions, nodes, nodesNotConfirmed, support, supportUntil]
+            properties:
+              externalId: { type: string }
+              product: { type: string }
+              environment: { type: string }
+              versions: { type: array, items: { type: string }, description: Only versions that verified and current evidence names. }
+              nodes: { type: integer }
+              nodesNotConfirmed: { type: integer }
+              support: { enum: [supported, eol, unknown] }
+              supportUntil: { type: [string, 'null'], format: date-time }
+        releases:
+          type: array
+          items:
+            type: object
+            required: [id, product, version, sbomFormat, vexStatements]
+            properties:
+              id: { $ref: '#/components/schemas/Id' }
+              product: { type: string }
+              version: { type: string }
+              sbomFormat: { type: [string, 'null'], description: Null without an SBOM or when the link leaves SBOMs out. }
+              vexStatements: { type: [integer, 'null'], description: Null when the link leaves VEX out. }
+        notices:
+          type: array
+          maxItems: 50
+          items:
+            type: object
+            required: [vulnerability, product, sentAt, followUp, en, pl, installations]
+            properties:
+              vulnerability: { type: string }
+              product: { type: string }
+              sentAt: { type: string, format: date-time }
+              followUp: { type: boolean }
+              en: { $ref: '#/components/schemas/CustomerNoticeText' }
+              pl: { $ref: '#/components/schemas/CustomerNoticeText' }
+              installations: { type: array, items: { $ref: '#/components/schemas/CustomerImpactRow' } }
+        advisories:
+          type: array
+          maxItems: 50
+          items:
+            type: object
+            required: [trackingId, vulnerability, product, title, language, version, releasedAt, url, installations]
+            properties:
+              trackingId: { type: string }
+              vulnerability: { type: string }
+              product: { type: string }
+              title: { type: string }
+              language: { type: string }
+              version: { type: integer }
+              releasedAt: { type: string, format: date-time }
+              url: { type: string }
+              installations: { type: array, items: { $ref: '#/components/schemas/CustomerImpactRow' } }
+
+    CustomerNoticeText:
+      type: object
+      required: [subject, body]
+      properties:
+        subject: { type: string }
+        body: { type: string }
+
+    CustomerViewPreview:
+      type: object
+      required: [view, assessmentsHeldBack]
+      properties:
+        view: { $ref: '#/components/schemas/CustomerView' }
+        assessmentsHeldBack: { type: integer }

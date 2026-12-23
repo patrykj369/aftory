@@ -3,13 +3,9 @@
 
 Release notes shown in the application (account menu → Version and changes) and shipped in every release bundle. Each version
 has a heading `## <version> (<YYYY-MM-DD>)`, or `## Unreleased` for work not yet in a release, then the items in English
-(`### en`) and in Polish (`
-- Technical documentation: every release has a readiness list that follows annex VII of the CRA and shows what is recorded and what is missing. Add the risk assessment and other documents with their versions, for the product or one release. Take a ZIP with the documents, SBOM, VEX and a SHA-256 manifest that names what it does not contain. Aftory does not judge the documents or state compliance, and does not scan files for malware.
-
-### pl`), one `- ` line per change, written for the people who use and run Aftory.
+(`### en`) and in Polish (`### pl`), one `- ` line per change, written for the people who use and run Aftory.
 `scripts/release.sh <version>` refuses to build a bundle without a dated section for that version. Plain text only:
 the application shows it as text, never as HTML. Format and rules: docs/49 §6a.
-- Dokumentacja techniczna: każde wydanie ma listę gotowości według załącznika VII CRA, która pokazuje, co jest zapisane, a czego brakuje. Dodaj ocenę ryzyka i inne dokumenty z wersjami, dla produktu albo jednego wydania. Pobierz ZIP z dokumentami, SBOM, VEX i manifestem SHA-256, który wymienia, czego paczka nie zawiera. Aftory nie ocenia dokumentów, nie stwierdza zgodności i nie skanuje plików na złośliwe oprogramowanie.
 
 ## Unreleased
 
@@ -45,6 +41,8 @@ the application shows it as text, never as HTML. Format and rules: docs/49 §6a.
 - Vulnerability reports: an inbox for reports from researchers, customers and authorities, with your own times to acknowledge and decide. An accepted report becomes a finding of the releases you choose, for somebody to assess. Aftory prepares security.txt and a disclosure policy template for you to publish, and can take reports through a public form without an account: off by default, allowed by the operator with AFTORY_PUBLIC_REPORT_FORM. Aftory writes to no reporter and does not state compliance.
 - Public advisories: a security advisory for everybody in CSAF 2.0 and as a web page, made from an approved customer notice. A text that names a customer is stopped, the versions take their states from approved assessments, and every document is checked against the official schema. You sign it with your own OpenPGP key and an authorised person publishes it; a correction is a new version. Aftory puts nothing on the internet: you place the files on your site. The first step is Public advisories → Publisher and signing key.
 - Menu: the groups in the side menu now fold. When you open a page, only its group stays open, and Security is split into Vulnerabilities and alerts, Planning and campaigns, and Notices and reports. My alert channels and Version and changes moved to the menu under your initials.
+- Technical documentation: every release has a readiness list that follows annex VII of the CRA and shows what is recorded and what is missing. Add the risk assessment and other documents with their versions, for the product or one release. Take a ZIP with the documents, SBOM, VEX and a SHA-256 manifest that names what it does not contain. Aftory does not judge the documents or state compliance, and does not scan files for malware.
+- Customer view: customers can read their own installations, the notices they were sent, published advisories and, if you allow it, SBOM and VEX files, without an account and without ever connecting to Aftory. Aftory encrypts a copy and sends it to a separate small customer portal that you run (AFTORY_CUSTOMER_PORTAL_URL); the key is only in the link you pass on, so the portal cannot read what it keeps. Links expire and can be withdrawn. Without a portal, download the same view as one encrypted HTML file with a code. Vulnerabilities the customer was not told about are not shown. Aftory does not send links or files to customers.
 
 ### pl
 
@@ -78,6 +76,8 @@ the application shows it as text, never as HTML. Format and rules: docs/49 §6a.
 - Zgłoszenia podatności: skrzynka na zgłoszenia od badaczy, klientów i urzędów, z własnymi terminami potwierdzenia i decyzji. Przyjęte zgłoszenie staje się ustaleniem w wybranych wydaniach, które ktoś ocenia. Aftory przygotowuje security.txt i wzór polityki do publikacji, a zgłoszenia może przyjmować przez formularz publiczny bez konta: domyślnie wyłączony, dopuszcza go operator ustawieniem AFTORY_PUBLIC_REPORT_FORM. Aftory nie pisze do osób zgłaszających i nie stwierdza zgodności.
 - Komunikaty publiczne: komunikat bezpieczeństwa dla wszystkich w CSAF 2.0 i jako strona, tworzony z zatwierdzonego komunikatu do klientów. Treść, która wymienia klienta, jest zatrzymywana, stany wersji pochodzą z zatwierdzonych ocen, a każdy dokument przechodzi przez oficjalny schemat. Podpisujesz go własnym kluczem OpenPGP, a publikuje uprawniona osoba; poprawka to nowa wersja. Aftory niczego nie umieszcza w internecie: pliki wstawiasz na swoją stronę. Pierwszy krok to Komunikaty publiczne → Wydawca i klucz podpisu.
 - Menu: grupy w menu bocznym można teraz zwijać. Po wejściu na stronę otwarta zostaje tylko jej grupa, a Bezpieczeństwo jest podzielone na Podatności i alerty, Planowanie i kampanie oraz Komunikaty i zgłoszenia. Moje kanały alertów oraz Wersja i zmiany są teraz w menu pod Twoimi inicjałami.
+- Dokumentacja techniczna: każde wydanie ma listę gotowości według załącznika VII CRA, która pokazuje, co jest zapisane, a czego brakuje. Dodaj ocenę ryzyka i inne dokumenty z wersjami, dla produktu albo jednego wydania. Pobierz ZIP z dokumentami, SBOM, VEX i manifestem SHA-256, który wymienia, czego paczka nie zawiera. Aftory nie ocenia dokumentów, nie stwierdza zgodności i nie skanuje plików na złośliwe oprogramowanie.
+- Widok dla klienta: klient czyta swoje instalacje, wysłane do niego komunikaty, opublikowane advisory oraz, jeśli na to pozwolisz, pliki SBOM i VEX, bez konta i bez łączenia się z Aftory. Aftory szyfruje kopię danych i wysyła ją do osobnego, małego portalu klienta, który stawiasz u siebie (AFTORY_CUSTOMER_PORTAL_URL); klucz jest tylko w linku, więc portal nie odczyta tego, co przechowuje. Linki wygasają i można je odwołać. Bez portalu ten sam widok pobierzesz jako jeden zaszyfrowany plik HTML z kodem. Podatności, o których klient nie dostał informacji, nie są pokazywane. Aftory nie wysyła klientom linków ani plików.
 
 ## 0.1.0 (2026-12-10)
 

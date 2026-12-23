@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# The customer portal (PSCP-103, docs/84 §6) for a server that your customers can reach. It needs no connection to
+# Aftory: Aftory calls it. Put your own TLS proxy in front (the page decrypts only on https), then "docker compose up -d".
+name: aftory-portal
+
+services:
+  portal:
+    image: ${AFTORY_IMAGE_PREFIX:-aftory}/portal:${AFTORY_VERSION:?Set AFTORY_VERSION in .env}
+    environment:
+      Portal__Token: ${AFTORY_CUSTOMER_PORTAL_TOKEN:?Set AFTORY_CUSTOMER_PORTAL_TOKEN in .env (the same value as in Aftory)}
+      Portal__RequestsPerAddressPerMinute: ${PORTAL_REQUESTS_PER_MINUTE:-60}
+      # The port below is bound to this machine only, so the header can come from your proxy alone.
+      Portal__TrustForwardedHeaders: ${PORTAL_TRUST_FORWARDED_HEADERS:-true}
+    ports:
+      - "${PORTAL_BIND_ADDRESS:-127.0.0.1}:${PORTAL_HTTP_PORT:-8088}:8080"
+    volumes:
+      # Encrypted snapshots. No backup needed: Aftory sends every working link again within the hour.
+      - portal-data:/data
+    healthcheck:
+      test: ["CMD", "dotnet", "Aftory.Portal.dll", "healthcheck"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    mem_limit: 512m
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+    restart: unless-stopped
+
+volumes:
+  portal-data:

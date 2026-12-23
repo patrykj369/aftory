@@ -5,10 +5,14 @@ export async function saveFile(url: string, tenantId: string, fallback: string) 
   const response = await fetch(url, { credentials: 'same-origin', headers: { 'X-Aftory-Tenant': tenantId } });
   if (!response.ok) throw new Error(`Download failed (${response.status})`);
   const name = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(response.headers.get('Content-Disposition') ?? '')?.[1];
-  const href = URL.createObjectURL(await response.blob());
+  saveBlob(await response.blob(), decodeURIComponent(name ?? fallback));
+}
+
+export function saveBlob(blob: Blob, name: string) {
+  const href = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = href;
-  a.download = decodeURIComponent(name ?? fallback).replace(/[^A-Za-z0-9._-]/g, '_');
+  a.download = name.replace(/[^A-Za-z0-9._-]/g, '_');
   a.click();
   URL.revokeObjectURL(href);
 }

@@ -42,6 +42,14 @@ public static partial class CsafDocuments
     public static string Address(string baseUrl, int year, string trackingId) =>
         $"{baseUrl}{year.ToString(CultureInfo.InvariantCulture)}/{FileName(trackingId)}";
 
+    /// <summary>The title of a published document and the address of its page: the document's own address, as a page.</summary>
+    public static (string Title, string PageUrl) TitleAndPage(string document)
+    {
+        var root = JsonNode.Parse(document)!["document"]!;
+        var self = root["references"]!.AsArray().First(r => r!["category"]!.GetValue<string>() == "self")!["url"]!.GetValue<string>();
+        return (root["title"]!.GetValue<string>(), $"{self[..^".json".Length]}.html");
+    }
+
     /// <summary>
     /// A version name the standard does not take as one version (§6.1.31): a range, or words such as "before" and "all".
     /// </summary>
