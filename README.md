@@ -50,6 +50,7 @@ W tym repozytorium słowo „chroniony” zawsze dotyczy wskazanej podatności, 
 | [Zasady licencjonowania](docs/14_LICENSING.md) | Model komercyjny, dystrybucja, obowiązki i wyjątki PolyForm |
 | [Art direction witryny](docs/15_WEBSITE_ART_DIRECTION.md) | Paleta, materiały, światło, obiekty 3D, Afi, storyboard, system ruchu i budżet wydajności (v13) |
 | [Przyjmowanie zgłoszeń podatności](docs/81_VULNERABILITY_REPORTS.md) | Skrzynka zgłoszeń, terminy, `security.txt`, wzór polityki, formularz publiczny |
+| [Publiczne komunikaty w CSAF 2.0](docs/82_PUBLIC_ADVISORIES.md) | Z zatwierdzonego komunikatu, bez danych klientów, z podpisem OpenPGP; JSON i HTML do wstawienia na stronę |
 | [Mapa funkcji](docs/80_FEATURE_MAP.md) | Co Aftory już ma, a co trzeba dodać, z numerami zadań |
 | [Community i umowy komercyjne (projekty)](docs/79_COMMERCIAL_TERMS.md) | Podstawy prawne i projekty dokumentów; nic nie obowiązuje przed publikacją |
 | [LICENSE.md](LICENSE.md) | Oficjalny tekst PolyForm Noncommercial 1.0.0 |

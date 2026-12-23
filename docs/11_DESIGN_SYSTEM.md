@@ -38,7 +38,7 @@ Spacing 4, 8, 12, 16, 20, 24, 32, 48, 64, 96. Promienie 8/12/18/24; w aplikacji 
 | Komponent | Reguła |
 |---|---|
 | Button | Primary kobaltowy (`#2968E8`, biały napis), secondary outline, tertiary tekst; destructive z tekstem i potwierdzeniem; focus, disabled, busy |
-| App shell | sidebar 224–248 px z grupami (Produkty i flota, Bezpieczeństwo, Źródła dowodów, Organizacja), topbar z tenantem, breadcrumb, język; na telefonie menu pod przyciskiem, Escape zamyka (docs/63) |
+| App shell | sidebar 224–248 px ze zwijanymi grupami (docs/63 §8), topbar z tenantem, breadcrumb, język; na telefonie menu pod przyciskiem, Escape zamyka (docs/63) |
 | Data table | filtry i wyszukiwanie, sortowanie, paginacja; status tekstowy, timestamp i źródło, jawny licznik wszystkich wyników; poziomy scroll tylko dla tabeli |
 | Detail drawer | jeden wybrany zasób, kontekst podatności, scope i czas; akcje zależne od roli; Escape i przywrócenie fokusu |
 | Status | ikona + słowo, tooltip z przyczyną; odróżnij affected, fixed verified, not affected, unknown, review/conflict, exception. Od PSCP-071 pięć tonów `.tag--verified/affected/review/unknown/info`, każdy z własną ikoną 12 px i stylem ramki; mapowanie i uzasadnienie w [docs/63](63_DESIGN_SYSTEM_UI.md) |

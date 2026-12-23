@@ -167,6 +167,8 @@ public static class DependencyInjection
         services.AddSingleton<Communications.NoticeMailer>();
         services.AddScoped<Communications.CustomerContacts>();
         services.AddScoped<Communications.CommunicationService>();
+        services.AddSingleton(_ => new PublicAdvisories.CsafSchema());
+        services.AddScoped<PublicAdvisories.PublicAdvisoryService>();
         services.AddScoped<IJobHandler, Communications.NoticeProposalHandler>();
         services.AddScoped<IJobHandler, Communications.NoticeDeliveryHandler>();
         Ai.AiRegistration.AddAftoryAi(services, configuration.GetSection("Ai").Get<Ai.AiOptions>() ?? new Ai.AiOptions());

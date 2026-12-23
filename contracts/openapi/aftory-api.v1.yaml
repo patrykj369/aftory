@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Aftory API
-  version: 1.0.0-draft.54
+  version: 1.0.0-draft.55
   summary: Versioned HTTP contract of the Aftory platform (PSCP-004).
   description: |
     Contract-first description of the MVP API (docs/06 §3). `x-aftory-status` says whether an
@@ -51,6 +51,10 @@ tags:
   - name: Pipeline
   - name: CRA
     description: Reporting clock for actively exploited vulnerabilities and severe incidents (CRA art. 14). A trail only; Aftory sends nothing to ENISA or a CSIRT.
+  - name: Public advisories
+    description: >-
+      Public security advisories in CSAF 2.0 and HTML (PSCP-100, docs/82): made from an approved customer notice without
+      customers, signed outside Aftory with OpenPGP and published by a person. The organisation puts the files online.
   - name: Vulnerability reports
     description: >-
       Reports of vulnerabilities from outside (PSCP-099, docs/81): the inbox with answer times, the decision that hands a
@@ -4064,6 +4068,318 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/WebhookDelivery' }
         '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /public-advisories:
+    get:
+      tags: [Public advisories]
+      operationId: listPublicAdvisories
+      description: >-
+        The organisation's public security advisories, newest identifier first, at most 500. Any member. Nothing here is
+        reachable without signing in: the organisation puts the files on its own site.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-100
+      security:
+        - session: []
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Advisories
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/PublicAdvisory' } }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Public advisories]
+      operationId: createPublicAdvisory
+      description: >-
+        Starts the public advisory of a customer notice that has an approved revision, with a starting text taken from that
+        revision without the lines written to a customer. One advisory per notice: a second call answers 200 with the existing
+        one. 409 without an approved revision or without the settings. Administrator, Security Manager or Operator. Audited as
+        public_advisory.created.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-100
+      security:
+        - session: []
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PublicAdvisoryCreate' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PublicAdvisoryDetail' }
+        '200':
+          description: The notice already has one
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PublicAdvisoryDetail' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /public-advisories/{publicAdvisoryId}:
+    parameters:
+      - name: publicAdvisoryId
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/Id' }
+    get:
+      tags: [Public advisories]
+      operationId: getPublicAdvisory
+      description: >-
+        One advisory: its text, the releases as they would be published, what stands in the way of preparing it, the prepared
+        document and the published versions, newest first. Any member.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-100
+      security:
+        - session: []
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Advisory
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PublicAdvisoryDetail' }
+        '404': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+    put:
+      tags: [Public advisories]
+      operationId: editPublicAdvisory
+      description: >-
+        Replaces the text and what is left out. `revision` is the one the edit was made from (409 when it moved on). A
+        prepared document is dropped. Administrator, Security Manager or Operator. Audited as public_advisory.edited.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-100
+      security:
+        - session: []
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PublicAdvisoryText' }
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PublicAdvisoryDetail' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+    delete:
+      tags: [Public advisories]
+      operationId: discardPublicAdvisory
+      description: >-
+        Removes an advisory nothing was published from; 409 after the first publication. Administrator, Security Manager or
+        Operator. Audited as public_advisory.discarded.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-100
+      security:
+        - session: []
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '204': { description: Removed }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /public-advisories/{publicAdvisoryId}/prepare:
+    parameters:
+      - name: publicAdvisoryId
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/Id' }
+    post:
+      tags: [Public advisories]
+      operationId: preparePublicAdvisory
+      description: >-
+        Fixes the exact CSAF 2.0 document of the next version, to be read and signed. Refused with 409 while `issues` is not
+        empty, for example when a text names a customer, and when the document does not pass the official schema. `summary`
+        says what changed and is required from the second version on. Administrator, Security Manager or Operator. Audited as
+        public_advisory.prepared.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-100
+      security:
+        - session: []
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PublicAdvisoryPrepare' }
+      responses:
+        '200':
+          description: Prepared
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PublicAdvisoryDetail' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /public-advisories/{publicAdvisoryId}/prepared/{kind}:
+    parameters:
+      - name: publicAdvisoryId
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/Id' }
+    get:
+      tags: [Public advisories]
+      operationId: getPreparedPublicAdvisory
+      description: >-
+        The prepared document: json is the exact file to sign, html the page made from it. 404 when nothing is prepared. Any
+        member.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-100
+      security:
+        - session: []
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - { name: kind, in: path, required: true, schema: { enum: [json, html] } }
+      responses:
+        '200':
+          description: File
+          content:
+            application/json:
+              schema: { type: string }
+            text/html:
+              schema: { type: string }
+        '404': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /public-advisories/{publicAdvisoryId}/publish:
+    parameters:
+      - name: publicAdvisoryId
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/Id' }
+    post:
+      tags: [Public advisories]
+      operationId: publishPublicAdvisory
+      description: >-
+        Publishes the prepared document as the next version: `sha256` names it and `signature` is a detached, ASCII-armoured
+        OpenPGP signature of exactly its bytes by the key of the settings. Everything it was made from is worked out again;
+        409 when the notice's approval, the assessments, the settings or the customers changed, or when it was prepared more
+        than 7 days ago. 403 for the author of the text when the organisation asks for a second person. Administrator or
+        Security Manager. Audited as public_advisory.published.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-100
+      security:
+        - session: []
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PublicAdvisoryPublish' }
+      responses:
+        '200':
+          description: Published
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PublicAdvisoryDetail' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /public-advisories/{publicAdvisoryId}/versions/{number}/{kind}:
+    parameters:
+      - name: publicAdvisoryId
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/Id' }
+    get:
+      tags: [Public advisories]
+      operationId: getPublishedPublicAdvisory
+      description: >-
+        A file of a published version, always the same bytes: the CSAF document, its page, the detached signature or a
+        checksum file. Any member.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-100
+      security:
+        - session: []
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - { name: number, in: path, required: true, schema: { type: integer, minimum: 1 } }
+        - { name: kind, in: path, required: true, schema: { enum: [json, html, asc, sha256, sha512] } }
+      responses:
+        '200':
+          description: File
+          content:
+            application/json:
+              schema: { type: string }
+            text/html:
+              schema: { type: string }
+            text/plain:
+              schema: { type: string }
+        '404': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /public-advisory-settings:
+    get:
+      tags: [Public advisories]
+      operationId: getPublicAdvisorySettings
+      description: >-
+        Who publishes, where the files will be and the public half of the signing key. Any member.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-100
+      security:
+        - session: []
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Settings
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PublicAdvisorySettings' }
+        default: { $ref: '#/components/responses/Problem' }
+    put:
+      tags: [Public advisories]
+      operationId: setPublicAdvisorySettings
+      description: >-
+        Sets the publisher and the signing key. Only a public key is taken: anything holding a private key is refused and not
+        stored. Administrator. Audited as public_advisory.settings_changed with the key's fingerprint.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-100
+      security:
+        - session: []
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PublicAdvisorySettingsInput' }
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PublicAdvisorySettings' }
+        '400': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
         default: { $ref: '#/components/responses/Problem' }
 
@@ -8907,6 +9223,171 @@ components:
         doneAt: { type: [string, 'null'], format: date-time }
         state: { enum: [due, overdue, done_on_time, done_late, no_contact] }
 
+    PublicAdvisory:
+      type: object
+      required: [id, noticeId, productId, productName, vulnerabilityId, trackingId, language, title, state, publishedVersion, revision, createdAt, editedAt]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        noticeId: { $ref: '#/components/schemas/Id' }
+        productId: { $ref: '#/components/schemas/Id' }
+        productName: { type: string }
+        vulnerabilityId: { type: string }
+        trackingId: { type: string, description: 'The identifier readers use, the same in every version, e.g. LAB-SA-2026-0001.' }
+        language: { enum: [en, pl] }
+        title: { type: string, maxLength: 200 }
+        state: { enum: [draft, prepared, published], description: 'prepared: a document waits for its signature, also when an earlier version is published.' }
+        publishedVersion: { type: integer, minimum: 0, description: 0 before the first publication. }
+        revision: { type: integer, minimum: 1 }
+        createdAt: { type: string, format: date-time }
+        editedAt: { type: string, format: date-time }
+    PublicAdvisoryRemediation:
+      enum: [vendor_fix, mitigation, workaround, none_available, no_fix_planned]
+      description: The CSAF 2.0 category of what to do about the affected versions.
+    PublicAdvisoryDetail:
+      type: object
+      required: [advisory, text, source, releases, issues, fileName, differsFromPublished, versions]
+      properties:
+        advisory: { $ref: '#/components/schemas/PublicAdvisory' }
+        text:
+          type: object
+          required: [title, description, remediation, remediationText, leftOutReleases, allowedWords]
+          properties:
+            title: { type: string }
+            description: { type: string }
+            remediation: { $ref: '#/components/schemas/PublicAdvisoryRemediation' }
+            remediationText: { type: string }
+            remediationUrl: { type: [string, 'null'] }
+            leftOutReleases: { type: array, items: { $ref: '#/components/schemas/Id' } }
+            allowedWords: { type: array, items: { type: string } }
+            editedByName: { type: [string, 'null'] }
+        source:
+          type: object
+          description: The approved revision of the customer notice, if there is one now.
+          properties:
+            approvedRevision: { type: [integer, 'null'] }
+            approvedAt: { type: [string, 'null'], format: date-time }
+            approvedByName: { type: [string, 'null'] }
+        releases:
+          type: array
+          items:
+            type: object
+            required: [releaseId, version, outcome, basis, leftOut]
+            properties:
+              releaseId: { $ref: '#/components/schemas/Id' }
+              version: { type: string }
+              outcome: { enum: [affected, fixed, not_affected, unknown], description: unknown is published as under investigation. }
+              basis:
+                enum: [assessment, review, match]
+                description: >-
+                  assessment: approved by a person; review: the approved assessment needs a new look; match: only monitoring
+                  says so. The last two are never published as affected.
+              leftOut: { type: boolean }
+        issues:
+          type: array
+          description: Everything that stands in the way of preparing the document.
+          items:
+            type: object
+            required: [code]
+            properties:
+              code: { enum: [no_settings, notice_not_approved, no_versions, version_conflict, version_name, fix_without_version, customer_data] }
+              subject: { type: [string, 'null'], description: The version or the word it is about. }
+              kind: { type: [string, 'null'], description: 'For customer_data: placeholder, email, customer, customer_id, contact or installation.' }
+        fileName: { type: string }
+        address: { type: [string, 'null'], description: Where the document says it will be; null without settings. }
+        differsFromPublished: { type: boolean, description: The latest published version no longer says what Aftory would say now. }
+        prepared:
+          type: [object, 'null']
+          required: [version, sha256, summary, preparedAt, validUntil, noticeRevision]
+          properties:
+            version: { type: integer }
+            sha256: { type: string, pattern: '^[0-9a-f]{64}$' }
+            summary: { type: string }
+            preparedAt: { type: string, format: date-time }
+            validUntil: { type: string, format: date-time }
+            preparedByName: { type: [string, 'null'] }
+            noticeRevision: { type: integer }
+        versions:
+          type: array
+          items:
+            type: object
+            required: [number, summary, releasedAt, sha256, signingKeyFingerprint, noticeRevision, noticeSha256, publishedAt]
+            properties:
+              number: { type: integer, minimum: 1 }
+              summary: { type: string }
+              releasedAt: { type: string, format: date-time }
+              sha256: { type: string }
+              signingKeyFingerprint: { type: string }
+              noticeRevision: { type: integer }
+              noticeSha256: { type: string }
+              publishedAt: { type: string, format: date-time }
+              publishedByName: { type: [string, 'null'] }
+    PublicAdvisoryCreate:
+      type: object
+      additionalProperties: false
+      required: [noticeId, language]
+      properties:
+        noticeId: { $ref: '#/components/schemas/Id' }
+        language: { enum: [en, pl], description: The one language of the document. It does not change later. }
+    PublicAdvisoryText:
+      type: object
+      additionalProperties: false
+      required: [revision, title, description, remediation, remediationText]
+      properties:
+        revision: { type: integer }
+        title: { type: string, minLength: 1, maxLength: 200 }
+        description: { type: string, minLength: 1, maxLength: 10000 }
+        remediation: { $ref: '#/components/schemas/PublicAdvisoryRemediation' }
+        remediationText: { type: string, minLength: 1, maxLength: 4000 }
+        remediationUrl: { type: [string, 'null'], maxLength: 300, pattern: '^https://' }
+        leftOutReleases: { type: array, items: { $ref: '#/components/schemas/Id' } }
+        allowedWords:
+          type: array
+          maxItems: 20
+          items: { type: string, minLength: 1, maxLength: 200 }
+          description: Words that match a customer's, contact's or installation's name and do not mean them. Addresses and placeholders cannot be allowed.
+    PublicAdvisoryPrepare:
+      type: object
+      additionalProperties: false
+      required: [revision]
+      properties:
+        revision: { type: integer }
+        summary: { type: [string, 'null'], maxLength: 300 }
+    PublicAdvisoryPublish:
+      type: object
+      additionalProperties: false
+      required: [revision, sha256, signature]
+      properties:
+        revision: { type: integer }
+        sha256: { type: string, pattern: '^[0-9a-f]{64}$' }
+        signature: { type: string, maxLength: 16384, description: 'ASCII-armoured, e.g. from gpg --armor --detach-sign.' }
+    PublicAdvisorySettings:
+      type: object
+      required: [configured, signingKeyUserIds, revision]
+      properties:
+        configured: { type: boolean }
+        publisherName: { type: [string, 'null'] }
+        publisherNamespace: { type: [string, 'null'] }
+        baseUrl: { type: [string, 'null'] }
+        idPrefix: { type: [string, 'null'] }
+        contactDetails: { type: [string, 'null'] }
+        signingKey: { type: [string, 'null'], description: The public key. }
+        signingKeyFingerprint: { type: [string, 'null'] }
+        signingKeyUserIds: { type: array, items: { type: string } }
+        signingKeyExpiresAt: { type: [string, 'null'], format: date-time }
+        signingKeyProblem: { type: [string, 'null'], description: Why the stored key cannot be used any more. }
+        revision: { type: integer, minimum: 0 }
+    PublicAdvisorySettingsInput:
+      type: object
+      additionalProperties: false
+      required: [revision, publisherName, publisherNamespace, baseUrl, idPrefix, signingKey]
+      properties:
+        revision: { type: integer, minimum: 0 }
+        publisherName: { type: string, minLength: 1, maxLength: 200 }
+        publisherNamespace: { type: string, maxLength: 300, pattern: '^https://', description: An address the organisation controls. It should not change. }
+        baseUrl: { type: string, maxLength: 300, pattern: '^https://', description: The folder the files are put in; documents go to a folder per year below it. }
+        idPrefix: { type: string, pattern: '^[A-Za-z][A-Za-z0-9-]{0,38}[A-Za-z0-9]$' }
+        contactDetails: { type: [string, 'null'], maxLength: 500 }
+        signingKey: { type: string, maxLength: 65536, description: 'ASCII-armoured OpenPGP public key, e.g. from gpg --armor --export.' }
     VulnerabilityReport:
       type: object
       description: A report as it arrived, with its state computed from the trail. What it claims is not checked and changes no security state.

@@ -124,6 +124,7 @@ app.MapExploitDataEndpoints();
 app.MapAdvisoryEndpoints();
 app.MapAlertEndpoints();
 app.MapNoticeEndpoints();
+app.MapPublicAdvisoryEndpoints();
 app.MapAiEndpoints();
 app.MapDataQuestionEndpoints();
 app.MapReportingEndpoints();

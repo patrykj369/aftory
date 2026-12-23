@@ -22,39 +22,89 @@ const shell = (roles: Membership['roles'], path = '/campaigns/c1', locale: 'en' 
 };
 
 describe('AppShell', () => {
-  it('groups the navigation by the work and marks where you are', () => {
+  const groupButton = (name: string) => screen.getByRole('button', { name });
+  const names = (list: HTMLElement) =>
+    within(list)
+      .getAllByRole('link')
+      .map((a) => a.textContent);
+
+  it('opens only the group of the page you are on', () => {
     shell(['administrator']);
     const nav = screen.getByRole('navigation', { name: 'Main navigation' });
-    const security = within(nav).getByRole('list', { name: 'Security' });
+    expect(names(nav)).toEqual(['Overview', 'Ask about data', 'Gap Planner', 'Campaigns']);
+    expect(within(nav).getByRole('link', { name: 'Campaigns' }).getAttribute('aria-current')).toBe('location');
     expect(
-      within(security)
-        .getAllByRole('link')
-        .map((a) => a.textContent),
+      within(nav)
+        .getAllByRole('button')
+        .map((b) => [b.textContent, b.getAttribute('aria-expanded')]),
     ).toEqual([
-      'Vulnerabilities',
-      'Security alerts',
-      'Advisory monitoring',
-      'Gap Planner',
-      'Campaigns',
-      'Customer notices',
-      'Vulnerability reports',
-      'CRA reporting',
-      'Exploit data',
+      ['Products and fleet', 'false'],
+      ['Vulnerabilities and alerts', 'false'],
+      ['Planning and campaigns', 'true'],
+      ['Notices and reports', 'false'],
+      ['Evidence sources', 'false'],
+      ['Organisation', 'false'],
     ]);
-    expect(within(security).getByRole('link', { name: 'Campaigns' }).getAttribute('aria-current')).toBe('location');
-    expect(within(nav).getByRole('list', { name: 'Products and fleet' })).toBeTruthy();
-    expect(within(nav).getByRole('list', { name: 'Evidence sources' })).toBeTruthy();
-    expect(within(nav).getByRole('list', { name: 'Organisation' })).toBeTruthy();
-    // No disabled placeholders: every entry leads somewhere.
-    expect(nav.querySelector('[aria-disabled]')).toBeNull();
   });
 
-  it('leaves out a group whose entries the role does not see', () => {
+  it('opens and folds a group by its name and says when your page is inside a folded one', () => {
+    shell(['administrator']);
+    const nav = screen.getByRole('navigation', { name: 'Main navigation' });
+    fireEvent.click(groupButton('Notices and reports'));
+    expect(names(within(nav).getByRole('list', { name: 'Notices and reports' }))).toEqual([
+      'Customer notices',
+      'Public advisories',
+      'Vulnerability reports',
+      'CRA reporting',
+    ]);
+    const planning = groupButton('Planning and campaigns');
+    // Opening one leaves the other as it was, so nothing moves under the pointer.
+    expect(planning.getAttribute('aria-expanded')).toBe('true');
+    expect(planning.getAttribute('aria-current')).toBeNull();
+    fireEvent.click(planning);
+    expect(within(nav).queryByRole('link', { name: 'Campaigns' })).toBeNull();
+    expect(planning.getAttribute('aria-current')).toBe('true');
+  });
+
+  it('folds the other groups again when you go somewhere', () => {
+    const t = tenant(['administrator']);
+    const at = (path: string) => (
+      <I18nProvider initialLocale="en">
+        <AppShell path={path} me={me(t)} tenant={t} onSelectTenant={vi.fn()} onSignOut={() => Promise.resolve()}>
+          <p>content</p>
+        </AppShell>
+      </I18nProvider>
+    );
+    const { rerender } = render(at('/campaigns'));
+    fireEvent.click(groupButton('Products and fleet'));
+    rerender(at('/releases/r1'));
+    expect(groupButton('Products and fleet').getAttribute('aria-expanded')).toBe('true');
+    expect(groupButton('Planning and campaigns').getAttribute('aria-expanded')).toBe('false');
+    rerender(at('/'));
+    expect(groupButton('Products and fleet').getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('leaves out what the role does not see and shows a single entry without a group', () => {
     shell(['viewer'], '/', 'pl');
     const nav = screen.getByRole('navigation', { name: 'Nawigacja główna' });
-    expect(within(nav).queryByRole('list', { name: 'Źródła dowodów' })).toBeNull();
-    expect(within(nav).queryByRole('link', { name: 'Członkowie' })).toBeNull();
+    expect(names(nav)).toEqual(['Przegląd', 'Pytania o dane', 'Tokeny API']);
+    expect(within(nav).queryByRole('button', { name: 'Źródła dowodów' })).toBeNull();
+    expect(within(nav).queryByRole('button', { name: 'Organizacja' })).toBeNull();
+    fireEvent.click(groupButton('Komunikaty i zgłoszenia'));
+    expect(within(nav).queryByRole('link', { name: 'Zgłoszenia podatności' })).toBeNull();
     expect(within(nav).getByRole('link', { name: 'Przegląd' }).getAttribute('aria-current')).toBe('page');
+  });
+
+  it('keeps every entry within reach of an administrator, none twice', () => {
+    shell(['administrator'], '/');
+    const nav = screen.getByRole('navigation', { name: 'Main navigation' });
+    within(nav)
+      .getAllByRole('button')
+      .forEach((b) => fireEvent.click(b));
+    fireEvent.click(screen.getByRole('button', { name: /Signed in as/ }));
+    const all = [...names(nav), ...names(screen.getByRole('list', { name: 'Your settings and version' }))];
+    expect(all).toHaveLength(25);
+    expect(new Set(all).size).toBe(25);
   });
 
   it('keeps name, language and sign-out behind the avatar, closed by Escape or a click elsewhere', async () => {

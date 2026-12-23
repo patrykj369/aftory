@@ -34,6 +34,7 @@ import { ProductDetail } from './pages/ProductDetail';
 import { Products } from './pages/Products';
 import { Questions } from './pages/Questions';
 import { ReportSummary } from './pages/ReportSummary';
+import { PublicAdvisories, PublicAdvisoryPage, PublicAdvisorySettings } from './pages/PublicAdvisories';
 import { PublicReportForm } from './pages/PublicReportForm';
 import { ReleaseDetail } from './pages/ReleaseDetail';
 import { SourceDetail } from './pages/SourceDetail';
@@ -78,6 +79,7 @@ export function App() {
   const craCaseId = /^\/cra\/([0-9a-f-]{36})$/i.exec(path)?.[1];
   const alertId = /^\/security-alerts\/([0-9a-f-]{36})$/i.exec(path)?.[1];
   const reportId = /^\/vulnerability-reports\/([0-9a-f-]{36})$/i.exec(path)?.[1];
+  const publicAdvisoryId = /^\/public-advisories\/([0-9a-f-]{36})$/i.exec(path)?.[1];
   const noticeId = /^\/customer-notices\/([0-9a-f-]{36})$/i.exec(path)?.[1];
   const canSeeSources = hasAnyRole(tenant, 'administrator', 'security-manager');
   let page = <Overview key={tenant?.tenantId ?? 'none'} tenant={tenant} />;
@@ -125,6 +127,9 @@ export function App() {
   else if (alertId) page = <SecurityAlertDetail key={`${tenant.tenantId}:${alertId}`} tenant={tenant} alertId={alertId} />;
   else if (path === '/customer-notices') page = <CustomerNotices key={tenant.tenantId} tenant={tenant} />;
   else if (noticeId) page = <CustomerNoticeDetailPage key={`${tenant.tenantId}:${noticeId}`} tenant={tenant} noticeId={noticeId} />;
+  else if (path === '/public-advisories') page = <PublicAdvisories key={tenant.tenantId} tenant={tenant} />;
+  else if (path === '/public-advisories/settings') page = <PublicAdvisorySettings key={tenant.tenantId} tenant={tenant} />;
+  else if (publicAdvisoryId) page = <PublicAdvisoryPage key={`${tenant.tenantId}:${publicAdvisoryId}`} tenant={tenant} advisoryId={publicAdvisoryId} />;
   else if (path === '/administration/alert-rules' && hasAnyRole(tenant, 'administrator', 'security-manager'))
     page = <AlertRules key={tenant.tenantId} tenant={tenant} />;
   else if (path === '/account/alerts') page = <MyAlerts key={tenant.tenantId} tenant={tenant} />;

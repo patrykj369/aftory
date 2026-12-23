@@ -1,0 +1,126 @@
+{
+  "document": {
+    "category": "csaf_security_advisory",
+    "csaf_version": "2.0",
+    "distribution": {
+      "tlp": {
+        "label": "WHITE",
+        "url": "https://www.first.org/tlp/v1/"
+      }
+    },
+    "lang": "pl",
+    "publisher": {
+      "category": "vendor",
+      "contact_details": "security@lab.example.test",
+      "name": "Lab Org",
+      "namespace": "https://lab.example.test/"
+    },
+    "references": [
+      {
+        "category": "self",
+        "summary": "Ten dokument",
+        "url": "https://lab.example.test/advisories/2026/lab-sa-2026-0002.json"
+      }
+    ],
+    "title": "Lab App: podatność GHSA-5crp-9r3c-p9vr",
+    "tracking": {
+      "current_release_date": "2026-12-23T09:00:00Z",
+      "generator": {
+        "date": "2026-12-23T09:00:00Z",
+        "engine": {
+          "name": "Aftory"
+        }
+      },
+      "id": "LAB-SA-2026-0002",
+      "initial_release_date": "2026-12-23T09:00:00Z",
+      "revision_history": [
+        {
+          "date": "2026-12-23T09:00:00Z",
+          "number": "1",
+          "summary": "Pierwsze wydanie."
+        }
+      ],
+      "status": "final",
+      "version": "1"
+    }
+  },
+  "product_tree": {
+    "branches": [
+      {
+        "branches": [
+          {
+            "branches": [
+              {
+                "category": "product_version",
+                "name": "1.0",
+                "product": {
+                  "name": "Lab App 1.0",
+                  "product_id": "lab-app@1.0",
+                  "product_identification_helper": {
+                    "purl": "pkg:generic/lab-app@1.0"
+                  }
+                }
+              }
+            ],
+            "category": "product_name",
+            "name": "Lab App"
+          }
+        ],
+        "category": "vendor",
+        "name": "Lab Org"
+      }
+    ]
+  },
+  "vulnerabilities": [
+    {
+      "cve": "CVE-2024-21907",
+      "ids": [
+        {
+          "system_name": "GitHub Security Advisories",
+          "text": "GHSA-5crp-9r3c-p9vr"
+        }
+      ],
+      "notes": [
+        {
+          "category": "description",
+          "text": "Głęboko zagnieżdżony JSON wyczerpuje stos i zatrzymuje proces.",
+          "title": "Opis"
+        }
+      ],
+      "product_status": {
+        "known_affected": [
+          "lab-app@1.0"
+        ]
+      },
+      "references": [
+        {
+          "category": "external",
+          "summary": "Źródło opisu podatności",
+          "url": "https://github.com/advisories/GHSA-5crp-9r3c-p9vr"
+        }
+      ],
+      "remediations": [
+        {
+          "category": "none_available",
+          "details": "Nie ma jeszcze zweryfikowanej poprawki.",
+          "product_ids": [
+            "lab-app@1.0"
+          ]
+        }
+      ],
+      "scores": [
+        {
+          "cvss_v3": {
+            "baseScore": 7.5,
+            "baseSeverity": "HIGH",
+            "vectorString": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+            "version": "3.1"
+          },
+          "products": [
+            "lab-app@1.0"
+          ]
+        }
+      ]
+    }
+  ]
+}

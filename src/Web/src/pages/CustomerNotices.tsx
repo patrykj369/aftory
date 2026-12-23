@@ -27,6 +27,7 @@ import type { Product } from '../api/products';
 import { AddForm } from '../components/AddForm';
 import { AiAssist, AnswerList, type AiAssistClient } from '../components/AiAssist';
 import { MetricStrip } from '../components/Metric';
+import { PublicAdvisoryLink, type AdvisoryLinkClient } from '../components/PublicAdvisoryLink';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
 import { Link, navigate } from '../router';
@@ -481,12 +482,14 @@ export function CustomerNoticeDetailPage({
   client = defaultClient,
   aiClient,
   aiPollMs,
+  advisoryClient,
 }: {
   tenant: Membership;
   noticeId: string;
   client?: NoticesClient;
   aiClient?: AiAssistClient;
   aiPollMs?: number;
+  advisoryClient?: AdvisoryLinkClient;
 }) {
   const { t, formatDateTime } = useI18n();
   const [load, setLoad] = useState<Load<CustomerNoticeDetail>>({ kind: 'loading' });
@@ -797,6 +800,8 @@ export function CustomerNoticeDetailPage({
         busy={busy}
         onRetry={(id, confirm) => void act(() => client.retryDelivery(tenant.tenantId, n.id, id, confirm), 'notices.done.retried')}
       />
+
+      <PublicAdvisoryLink tenant={tenant} noticeId={n.id} approved={n.approvedRevision !== null} client={advisoryClient} />
 
       <section className="panel" aria-labelledby="notice-revisions">
         <h2 id="notice-revisions">{t('notices.revisions')}</h2>

@@ -262,3 +262,33 @@ test('exported VEX examples are valid OpenVEX 0.2.0 and CycloneDX 1.6 (PSCP-061)
   assert.ok(validateCdx(cdxDoc), JSON.stringify(validateCdx.errors?.slice(0, 3)));
   assert.equal(validateCdx({ ...cdxDoc, vulnerabilities: [{ id: 'CVE-2099-0001', analysis: { state: 'maybe' } }] }), false);
 });
+
+test('example public advisories are valid CSAF 2.0 (PSCP-100)', () => {
+  const vendor = join(root, 'schemas', 'vendor', 'csaf', '2.0');
+  const csaf = new Ajv2020({ allErrors: true, strict: false });
+  addFormats(csaf);
+  csaf.addMetaSchema(json(join(root, 'node_modules', 'ajv', 'dist', 'refs', 'json-schema-draft-07.json')));
+  // The CSAF schema names the CVSS schemas by address without the ?date their $id carries.
+  for (const v of ['2.0', '3.0', '3.1']) {
+    const { $id: _, id: __, ...cvss } = json(join(vendor, `cvss-v${v}.json`));
+    csaf.addSchema({ ...cvss, $schema: 'http://json-schema.org/draft-07/schema#' }, `https://www.first.org/cvss/cvss-v${v}.json`);
+  }
+  const validate = csaf.compile(json(join(vendor, 'csaf_json_schema.json')));
+  const dir = join(root, 'fixtures', 'csaf');
+  const files = readdirSync(dir);
+  assert.ok(files.length >= 2);
+  for (const f of files) {
+    const doc = json(join(dir, f));
+    assert.ok(validate(doc), `${f}: ${JSON.stringify(validate.errors?.slice(0, 3))}`);
+    const { tracking } = doc.document;
+    assert.equal(f, `${tracking.id.toLowerCase().replace(/[^+\-a-z0-9]+/g, '_')}.json`, 'the file name comes from the identifier');
+    assert.equal(tracking.version, tracking.revision_history.at(-1).number);
+    assert.equal(tracking.current_release_date, tracking.revision_history.at(-1).date);
+    for (const v of doc.vulnerabilities) {
+      const all = Object.values(v.product_status).flat();
+      assert.equal(new Set(all).size, all.length, 'a version has one status');
+      for (const id of v.product_status.known_affected ?? []) assert.ok(v.remediations.some((r) => r.product_ids.includes(id)), `${id} needs a remediation`);
+    }
+    assert.equal(validate({ ...doc, document: { ...doc.document, tracking: { ...tracking, status: 'done' } } }), false);
+  }
+});

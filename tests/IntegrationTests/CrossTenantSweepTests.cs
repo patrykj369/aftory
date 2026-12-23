@@ -237,6 +237,36 @@ public class CrossTenantSweepTests(PostgresApiFactory factory) : IClassFixture<P
             new { channel = "email", receivedAt = In(-TimeSpan.FromHours(1)), title = $"{Marker} report", description = $"{Marker} text", reporterContact = "b@example.test" }),
             HttpStatusCode.Created));
 
+        var noticeDetail = await Json(await admin.GetAsync(U($"/api/v1/customer-notices/{ids["customer-notices:noticeId"]}")));
+        await Json(await admin.PostAsJsonAsync(U($"/api/v1/customer-notices/{ids["customer-notices:noticeId"]}/submit"), new { revision = 1 }));
+        await Json(await admin.PostAsJsonAsync(U($"/api/v1/customer-notices/{ids["customer-notices:noticeId"]}/approve"),
+            new { revision = 1, sha256 = noticeDetail["current"]!["sha256"]!.GetValue<string>() }));
+        var signing = new Aftory.UnitTests.TestPgp();
+        await Json(await admin.PutAsJsonAsync(U("/api/v1/public-advisory-settings"), new
+        {
+            revision = 0,
+            publisherName = $"{Marker} publisher",
+            publisherNamespace = "https://iso-b.test/",
+            baseUrl = "https://iso-b.test/advisories/",
+            idPrefix = "ISO-B",
+            signingKey = signing.PublicKey,
+        }));
+        ids["public-advisories:publicAdvisoryId"] = Id(await Json(await admin.PostAsJsonAsync(U("/api/v1/public-advisories"),
+            new { noticeId = ids["customer-notices:noticeId"], language = "en" }), HttpStatusCode.Created), "advisory");
+        // One published version and a prepared one, so that every file route has something it must not show.
+        var advisory = $"/api/v1/public-advisories/{ids["public-advisories:publicAdvisoryId"]}";
+        var prepared = await Json(await admin.PostAsJsonAsync(U($"{advisory}/prepare"), new { revision = 1 }));
+        await Json(await admin.PostAsJsonAsync(U($"{advisory}/publish"), new
+        {
+            revision = 2,
+            sha256 = prepared["prepared"]!["sha256"]!.GetValue<string>(),
+            signature = signing.Sign(await admin.GetByteArrayAsync(U($"{advisory}/prepared/json"))),
+        }));
+        await Json(await admin.PostAsJsonAsync(U($"{advisory}/prepare"), new { revision = 3, summary = "Second" }));
+        ids["prepared:kind"] = "json";
+        ids["versions:number"] = "1";
+        ids["{number:int}:kind"] = "json";
+
         // The public form's address is itself the way in, so there is no "other organisation's" one to refuse; here forms are off
         // (VulnerabilityReportTests has them on).
         ids["vulnerability-form:formKey"] = new string('b', 32);

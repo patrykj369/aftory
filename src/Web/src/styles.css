@@ -155,6 +155,12 @@ input[type='time']:focus-within {
   display: flex;
   flex-direction: column;
   gap: 24px;
+  /* Stays in view beside a long page and scrolls on its own when the window is low. */
+  position: sticky;
+  top: 0;
+  align-self: start;
+  height: 100vh;
+  overflow-y: auto;
 }
 
 .brand {
@@ -231,13 +237,14 @@ input[type='time']:focus-within {
   color: var(--muted);
   text-decoration: none;
 }
-.nav-item.is-current {
+.nav-item.is-current,
+.nav-item.is-current:hover {
   background: var(--elevated);
   color: var(--text);
   box-shadow: inset 2px 0 0 var(--accent);
 }
 
-/* Navigation groups (PSCP-071): a quiet sentence-case label, no counters or icons. */
+/* Navigation groups (docs/63 §8): a name that opens its list. No counters, no icons beside the chevron. */
 .sidebar__head {
   display: flex;
   align-items: center;
@@ -246,20 +253,61 @@ input[type='time']:focus-within {
 }
 .sidebar__nav {
   display: grid;
-  gap: 20px;
+  gap: 2px;
 }
-.nav-group {
-  display: grid;
-  gap: 4px;
-  align-content: start;
-}
-.nav-group__label {
+.nav-group__head {
   margin: 0;
-  padding: 0 10px;
-  font-size: 12px;
+  font-size: inherit;
+  line-height: inherit;
+}
+.nav-group__toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
   font-weight: 500;
   letter-spacing: 0;
-  color: var(--unknown);
+  text-align: left;
+  cursor: pointer;
+}
+.nav-group__toggle:hover,
+.nav-item:hover {
+  background: var(--surface);
+  color: var(--text);
+}
+.sidebar__nav > .nav-list > li > .nav-item {
+  color: var(--text);
+  font-weight: 500;
+}
+/* Folded with your page inside: the same bar as the entry itself would have. */
+.nav-group__toggle.is-current {
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+.nav-group__chevron {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin-right: 3px;
+  border-right: 1.5px solid var(--muted);
+  border-bottom: 1.5px solid var(--muted);
+  transform: rotate(-45deg);
+  transition: transform 0.15s ease;
+}
+.nav-group__toggle[aria-expanded='true'] .nav-group__chevron {
+  transform: translateY(-2px) rotate(45deg);
+}
+.nav-list--group {
+  padding: 2px 0 8px 12px;
+}
+.nav-list[hidden] {
+  display: none;
 }
 .menu-toggle {
   display: none;
@@ -423,6 +471,9 @@ input[type='time']:focus-within {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+}
+.account__links {
+  margin: 0 -10px;
 }
 .account__signout {
   font: inherit;
@@ -591,6 +642,9 @@ input[type='time']:focus-within {
     padding: 10px 16px;
     gap: 16px;
     min-width: 0;
+    position: static;
+    height: auto;
+    overflow: visible;
   }
   .brand {
     padding: 0;
@@ -600,16 +654,15 @@ input[type='time']:focus-within {
   }
   .sidebar__nav {
     display: none;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: start;
-    gap: 16px 12px;
     padding-bottom: 8px;
   }
   .is-menu-open .sidebar__nav {
     display: grid;
   }
-  .nav-group:first-child {
-    grid-column: 1 / -1;
+  /* A finger needs more room than a pointer. */
+  .nav-item,
+  .nav-group__toggle {
+    padding-block: 11px;
   }
   .topbar,
   .main {
@@ -897,6 +950,10 @@ button:disabled {
 .form {
   display: grid;
   gap: 16px;
+}
+.form__set > h3,
+.form__set > div > h3 {
+  margin-bottom: 0;
 }
 .form__set {
   border: 0;

@@ -105,6 +105,9 @@ public sealed class AftoryDbContext(DbContextOptions<AftoryDbContext> options, I
     public DbSet<Domain.Intake.ReporterContact> ReporterContacts => Set<Domain.Intake.ReporterContact>();
     public DbSet<Domain.Intake.ReportStep> ReportSteps => Set<Domain.Intake.ReportStep>();
     public DbSet<Domain.Intake.IntakeSettings> IntakeSettings => Set<Domain.Intake.IntakeSettings>();
+    public DbSet<Domain.PublicAdvisories.PublicAdvisorySettings> PublicAdvisorySettings => Set<Domain.PublicAdvisories.PublicAdvisorySettings>();
+    public DbSet<Domain.PublicAdvisories.PublicAdvisory> PublicAdvisories => Set<Domain.PublicAdvisories.PublicAdvisory>();
+    public DbSet<Domain.PublicAdvisories.PublicAdvisoryVersion> PublicAdvisoryVersions => Set<Domain.PublicAdvisories.PublicAdvisoryVersion>();
     public DbSet<Domain.Notifications.WebhookEndpoint> WebhookEndpoints => Set<Domain.Notifications.WebhookEndpoint>();
     public DbSet<Domain.Notifications.WebhookDelivery> WebhookDeliveries => Set<Domain.Notifications.WebhookDelivery>();
     public DbSet<Domain.Notifications.WebhookSignal> WebhookSignals => Set<Domain.Notifications.WebhookSignal>();

@@ -53,6 +53,8 @@ Status: przegląd wykonany w PSCP-050 na kodzie z `main` po PSCP-044, do akcepta
 | **I:** zgadywanie formularzy lub organizacji | Klucz 128 bitów, ta sama odpowiedź 404 dla złego, starego i wyłączonego, limit otwarć; po trafnym adresie widać tylko to, co organizacja i tak publikuje | `VulnerabilityReportTests`, `PublicFormOffTests` |
 | **T/E:** skrypt, ukryte znaki albo polecenie w treści zgłoszenia | Usunięte znaki sterujące i odwracające kierunek, treść wyświetlana jako tekst, CSP bez skryptów inline, uwaga przy treści; zgłoszenie nie trafia do AI | `VulnerabilityReportTests`, `IntakeTests`, `VulnerabilityReports.test.tsx` |
 | **I:** wyciek treści zgłoszenia lub danych osoby zgłaszającej | Tylko Administrator i Security Manager, bez tokenów API; kontakt w osobnej tabeli, możliwy do usunięcia; audyt, logi i webhooki bez treści i danych; adres IP nie jest zapisywany przy zgłoszeniu | `VulnerabilityReportTests`, `RouteSecurityTests` |
+| **I:** dane klienta w publicznym komunikacie (PSCP-100) | Tekst początkowy bez zdań do klienta; nazwy klientów, kontaktów i instalacji, e-maile i pola szablonu blokują przygotowanie i publikację; uzasadnienia ocen nie wychodzą. Skrótu ani odmienionej nazwy kontrola nie znajdzie, dlatego osoba potwierdza przeczytanie | `PublicAdvisoryTests` (oba projekty) |
+| **S/T:** podrobiony lub zmieniony komunikat publiczny (PSCP-100) | Podpis OpenPGP klucza organizacji nad dokładnymi bajtami, tylko klucz publiczny w bazie, zmianę klucza robi Administrator z wpisem w audycie; publikacja liczy dokument ponownie i podaje jego SHA-256; opublikowane wersje niezmienne w bazie | `PublicAdvisoryTests` (oba projekty), `AppendOnlyInventoryTests` |
 | **E:** podniesienie uprawnień przez rolę | Filtr ról na każdej ścieżce, macierz generowana z kodu | `RouteSecurityTests` (każda rola spoza zestawu ścieżki = 403) |
 | **E:** wykonanie polecenia u klienta | Brak takiej zdolności: żadnego `Process.Start`, listenera, ładowania kodu w `src` | `ProductCapabilityTests`, `CollectorTests`, `MeasureTests`, docs/40 (T-SEC-08) |
 
@@ -297,6 +299,17 @@ Generowana z `EndpointDataSource` działającej aplikacji. „all roles” = ka�
 | GET | `/api/v1/products/{productId:guid}/release-discovery` | all roles | odczyt |
 | GET | `/api/v1/products/{productId:guid}/releases` | all roles | odczyt |
 | POST | `/api/v1/products/{productId:guid}/releases` | administrator, security-manager, operator | — |
+| GET | `/api/v1/public-advisories` | all roles | odczyt |
+| POST | `/api/v1/public-advisories` | administrator, security-manager, operator | — |
+| DELETE | `/api/v1/public-advisories/{publicAdvisoryId:guid}` | administrator, security-manager, operator | — |
+| GET | `/api/v1/public-advisories/{publicAdvisoryId:guid}` | all roles | odczyt |
+| PUT | `/api/v1/public-advisories/{publicAdvisoryId:guid}` | administrator, security-manager, operator | — |
+| POST | `/api/v1/public-advisories/{publicAdvisoryId:guid}/prepare` | administrator, security-manager, operator | — |
+| GET | `/api/v1/public-advisories/{publicAdvisoryId:guid}/prepared/{kind}` | all roles | odczyt |
+| POST | `/api/v1/public-advisories/{publicAdvisoryId:guid}/publish` | administrator, security-manager | — |
+| GET | `/api/v1/public-advisories/{publicAdvisoryId:guid}/versions/{number:int}/{kind}` | all roles | odczyt |
+| GET | `/api/v1/public-advisory-settings` | all roles | odczyt |
+| PUT | `/api/v1/public-advisory-settings` | administrator | — |
 | GET | `/api/v1/public/vulnerability-form/{formKey}` | anonimowo | — |
 | POST | `/api/v1/public/vulnerability-form/{formKey}` | anonimowo | — |
 | GET | `/api/v1/releases/{releaseId:guid}` | all roles | odczyt |
@@ -453,6 +466,8 @@ Generowany z `pg_trigger` po migracjach. `reject_*` odrzuca operację w całośc
 | `offline_report_keys` | `reject_registry_change` | row | DELETE |
 | `offline_report_keys` | `reject_registry_change` | statement | TRUNCATE |
 | `products` | `reject_registry_change` | statement | DELETE, TRUNCATE |
+| `public_advisory_versions` | `reject_registry_change` | row | UPDATE, DELETE |
+| `public_advisory_versions` | `reject_registry_change` | statement | TRUNCATE |
 | `raw_documents` | `reject_registry_change` | row | UPDATE, DELETE |
 | `raw_documents` | `reject_registry_change` | statement | TRUNCATE |
 | `release_artifacts` | `reject_registry_change` | row | UPDATE, DELETE |
@@ -495,5 +510,5 @@ Generowany z `pg_trigger` po migracjach. `reject_*` odrzuca operację w całośc
 | `vulnerability_reports` | `reject_registry_change` | row | UPDATE, DELETE |
 | `vulnerability_reports` | `reject_registry_change` | statement | TRUNCATE |
 
-61 tabel, 118 wyzwalaczy.
+62 tabel, 120 wyzwalaczy.
 <!-- append-only:end -->

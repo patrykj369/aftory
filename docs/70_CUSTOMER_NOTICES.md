@@ -104,4 +104,5 @@ Ustawienia organizacji (nadawcy, druga osoba, propozycje z monitoringu i od jaki
 - Kontakty dodaje się pojedynczo (ekran albo API z CRM); nie ma importu CSV.
 - Potwierdzenie kontaktu jest ręczne (notatka osoby); Aftory nie wysyła klientowi wiadomości weryfikacyjnej.
 - Jeden komunikat obejmuje do 2000 instalacji produktu. Większy zakres trzeba podzielić (np. osobne produkty).
+- Z zatwierdzonego komunikatu można przygotować komunikat publiczny: [docs/82](82_PUBLIC_ADVISORIES.md).
 - Jedynym kanałem do klientów jest e-mail; SMS i webhooki służą tylko alertom wewnętrznym (docs/64 §4).
