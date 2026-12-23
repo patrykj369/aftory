@@ -70,14 +70,13 @@ Uzasadnienie i kolejność: [docs/78](docs/78_COMPETITORS.md) §4, [docs/77](doc
 
 ## Kolejne języki dla SDK (decyzja właściciela 2026-12-23)
 
-Dziś dowód „co naprawdę działa” zbiera SDK dla .NET (docs/41), JVM (docs/58), Pythona (docs/86) i Node.js (docs/87); PSCP-105–107 są w DONE. Produkty w innych językach można zarejestrować, ale trzeba samemu zbudować pomiar przez API. Uzasadnienie wyboru: [docs/15](docs/15_POST_RELEASE_INTELLIGENCE.md) §2.2. Realizacja po zadaniach CRA powyżej, chyba że właściciel zmieni kolejność.
+Dziś dowód „co naprawdę działa” zbiera SDK dla .NET (docs/41), JVM (docs/58), Pythona (docs/86), Node.js (docs/87) oraz C i C++ na Linuksie (docs/88); PSCP-105–108 są w DONE. Produkty w innych językach można zarejestrować, ale trzeba samemu zbudować pomiar przez API. Uzasadnienie wyboru: [docs/15](docs/15_POST_RELEASE_INTELLIGENCE.md) §2.2. Realizacja po zadaniach CRA powyżej, chyba że właściciel zmieni kolejność.
 
 Wspólne AC (ADR-026), dla każdego zadania 106–110: najpierw spike w labie, co w danym runtime jest dowodem załadowanego kodu, a nie pliku na dysku; trzy buildy, w tym dwa z tą samą etykietą; start, heartbeat, podmiana bez restartu, restart, rollback, opt-out; manifest liczy SDK danego języka, a wysyła `aftory-emit` (docs/85 §3.4); metoda poza domyślną polityką dowodów; bez zmian w regułach zaufania; pomiar narzutu; SBOM, licencje i skan nowego pakietu w bramce. Bez publikacji w rejestrach pakietów przed PSCP-058. „Wspierane” dopiero po testach w danym środowisku.
 
 | ID | P | Zadanie | Zależności | AC / wymagania |
 |---|---|---|---|---|
-| PSCP-108 | P1 | Collector SDK dla C i C++ | 105 | Mała biblioteka z C ABI bez dużych zależności; tożsamość pliku wykonywalnego i załadowanych bibliotek współdzielonych; Linux i Windows opisane osobno; ograniczenie dla bibliotek linkowanych statycznie opisane wprost. **Gotowe w PR dla Linuksa** ([docs/88](docs/88_COLLECTOR_SDK_NATIVE.md)); do DONE po scaleniu |
-| PSCP-109 | P1 | Collector SDK dla PHP | 105 | PHP-FPM i CLI; żądania żyją krótko, więc spike rozstrzyga, kto wysyła heartbeat i co z OPcache jest dowodem; pakiet Composer |
+| PSCP-109 | P1 | Collector SDK dla PHP | 105 | PHP-FPM i CLI; żądania żyją krótko, więc spike rozstrzyga, kto wysyła heartbeat i co z OPcache jest dowodem; pakiet Composer. **Gotowe w PR** ([docs/89](docs/89_COLLECTOR_SDK_PHP.md)); do DONE po scaleniu |
 | PSCP-110 | P2 | Collector SDK dla Go i Rust | 105, 108 | Jeden statyczny plik wykonywalny: metoda z PSCP-108 z cienkimi pakietami dla obu języków; skrót uruchomionego pliku, a nie tego, który leży teraz pod ścieżką |
 | PSCP-111 | P2 | Collector SDK dla C i C++ na Windows | 108 | Próba na prawdziwym Windows Server sprawdza projekt z docs/88 §8: lista modułów, tożsamość pliku po zmianie nazwy, WinHTTP; usługa Windows; ten sam interfejs C, zestaw zgodności i lab. Potrzebna maszyna z Windows |
 

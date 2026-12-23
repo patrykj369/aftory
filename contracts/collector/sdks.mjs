@@ -229,4 +229,67 @@ export const sdks = {
       for (let i = 0; i < count; i++) await nodePackage(join(dir, 'app'), `p${String(i).padStart(5, '0')}-${'x'.repeat(100)}`, '');
     },
   },
+
+  php: phpEntry('php', async (dir, settings) => ({ command: process.env.AFTORY_PHP ?? 'php', args: [join(dir, 'app', 'worker.php'), settings] })),
+  // The same package where no process outlives its request. OPcache never looks at the files again, as in most production setups.
+  'php-fpm': phpEntry('php-fpm', async (dir, settings) => ({
+    command: process.execPath, args: [join(repo, 'src/CollectorPhp/conformance/server.mjs'), join(dir, 'app'), settings, 'opcache.validate_timestamps=0', 'opcache.file_update_protection=0'],
+  })),
 };
+
+function phpEntry(id, command) {
+  return {
+    id,
+    method: 'collector-sdk-php-v1',
+    known: (scenario, expected) => expected,
+    // Nothing to build: the package is run from its source, laid out as Composer would install it.
+    prepare: async () => {},
+    async install(dir) {
+      const app = join(dir, 'app');
+      const collector = join(app, 'vendor/aftory/collector');
+      await mkdir(collector, { recursive: true });
+      for (const part of ['composer.json', 'src']) await cp(join(repo, 'src/CollectorPhp', part), join(collector, part), { recursive: true });
+      for (const page of ['index.php', 'worker.php']) await cp(join(repo, 'src/CollectorPhp/conformance', page), join(app, page));
+      await writeFile(join(app, 'vendor/autoload.php'), PHP_AUTOLOAD);
+      await phpPackages(app, ['conformance/library']);
+    },
+    async launch(dir, s) {
+      const settings = join(dir, 'settings.json');
+      await writeFile(settings, JSON.stringify(Object.fromEntries(without({
+        enabled: s.enabled, endpoint: s.endpoint, installationExternalId: s.installationExternalId, nodeExternalId: s.nodeExternalId,
+        claimedReleaseExternalId: s.claimedReleaseExternalId, applicationDirectory: join(dir, 'app'), heartbeatInterval: s.heartbeatSeconds,
+        maxQueuedEvents: s.maxQueuedEvents, requestTimeout: s.requestTimeoutSeconds, maxRetryDelay: s.maxRetryDelaySeconds,
+      }))));
+      return command(dir, settings);
+    },
+    async replaceLoadedFile(dir) {
+      const code = await replace(join(dir, 'app/vendor/conformance/library/src/Library.php'), Buffer.from(phpLibrary("'another'")));
+      return { name: 'tree:conformance+library@1.0.0', newDigest: treeDigest([{ path: 'src/Library.php', sha256: code }]) };
+    },
+    /** One artifact for each package, so it takes many packages. */
+    fill: (dir, bytes) => phpPackages(join(dir, 'app'), ['conformance/library', ...Array.from({ length: Math.ceil(bytes / 200) }, (_, i) => `p/${String(i).padStart(5, '0')}-${'x'.repeat(100)}`)]),
+  };
+}
+
+const phpLibrary = (answer) => `<?php\nnamespace Conformance;\n\nfinal class Library\n{\n    public static function ready(): mixed\n    {\n        return ${answer};\n    }\n}\n`;
+const PHP_AUTOLOAD = `<?php
+spl_autoload_register(static function (string $class): void {
+    $places = ['Aftory\\\\Collector\\\\' => 'aftory/collector/src/', 'Conformance\\\\' => 'conformance/library/src/'];
+    foreach ($places as $prefix => $place) {
+        if (str_starts_with($class, $prefix)) {
+            require __DIR__ . '/' . $place . str_replace('\\\\', '/', substr($class, strlen($prefix))) . '.php';
+        }
+    }
+});
+`;
+
+async function phpPackages(app, names) {
+  for (const name of names) {
+    await mkdir(join(app, 'vendor', name, 'src'), { recursive: true });
+    await writeFile(join(app, 'vendor', name, 'src/Library.php'), phpLibrary('true'));
+  }
+  await mkdir(join(app, 'vendor/composer'), { recursive: true });
+  await writeFile(join(app, 'vendor/composer/installed.json'), JSON.stringify({
+    packages: ['aftory/collector', ...names].map((name) => ({ name, version: '1.0.0', 'install-path': `../${name}` })),
+  }));
+}

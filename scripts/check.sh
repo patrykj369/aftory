@@ -3,12 +3,13 @@
 # Local quality gate for the Aftory platform (ADR-013: no CI/CD, every check runs locally).
 # Exit code is non-zero when any step fails. Paste the summary into the PR.
 #
-# Usage: scripts/check.sh [--skip-integration] [--skip-secrets] [--skip-java] [--skip-python] [--skip-native]
+# Usage: scripts/check.sh [--skip-integration] [--skip-secrets] [--skip-java] [--skip-python] [--skip-native] [--skip-php]
 #   --skip-integration  skip tests that need Docker (Testcontainers PostgreSQL)
 #   --skip-secrets      skip the gitleaks secret scan
 #   --skip-java         skip the Collector SDK for the JVM (needs a JDK 11+ and Maven)
 #   --skip-python       skip the Collector SDK for Python (needs Python 3.11+; AFTORY_PYTHON names another interpreter)
 #   --skip-native       skip the Collector SDK for C and C++ (Linux; needs CMake 3.20+, a C and C++ compiler and the headers of libcurl)
+#   --skip-php          skip the Collector SDK for PHP (Linux; needs PHP 8.2+ with curl, pcntl and posix, and PHP-FPM; AFTORY_PHP and AFTORY_PHP_FPM name others)
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -19,6 +20,7 @@ SKIP_SECRETS=0
 SKIP_JAVA=0
 SKIP_PYTHON=0
 SKIP_NATIVE=0
+SKIP_PHP=0
 for arg in "$@"; do
   case "$arg" in
     --skip-integration) SKIP_INTEGRATION=1 ;;
@@ -26,6 +28,7 @@ for arg in "$@"; do
     --skip-java) SKIP_JAVA=1 ;;
     --skip-python) SKIP_PYTHON=1 ;;
     --skip-native) SKIP_NATIVE=1 ;;
+    --skip-php) SKIP_PHP=1 ;;
     *) echo "Unknown option: $arg" >&2; exit 2 ;;
   esac
 done
@@ -137,12 +140,26 @@ native_sdk() {
 }
 if [[ $SKIP_NATIVE -eq 1 ]]; then skip "Collector SDK for C and C++" "--skip-native"; else step "Collector SDK for C and C++ (build, tests)" native_sdk; fi
 
+# --- Collector SDK for PHP (PSCP-109) ---------------------------------------------
+# No packages, tests included: nothing to install, and nothing for an SBOM, SCA or licence step to report.
+php_sdk() {
+  if ! "${AFTORY_PHP:-php}" -r 'exit(PHP_VERSION_ID >= 80200 && extension_loaded("curl") && extension_loaded("pcntl") && extension_loaded("posix") ? 0 : 1);' 2>/dev/null; then
+    echo "PHP 8.2 or newer with curl, pcntl and posix, and PHP-FPM are needed for src/CollectorPhp; install them, name them in AFTORY_PHP and AFTORY_PHP_FPM or pass --skip-php."
+    return 1
+  fi
+  local file
+  while read -r file; do "${AFTORY_PHP:-php}" -l "$ROOT/$file" >/dev/null || return 1; done < <(git ls-files --cached --others --exclude-standard -- 'src/CollectorPhp/**/*.php')
+  node --test "$ROOT/src/CollectorPhp/tests/collector.test.mjs"
+}
+if [[ $SKIP_PHP -eq 1 ]]; then skip "Collector SDK for PHP" "--skip-php"; else step "Collector SDK for PHP (tests)" php_sdk; fi
+
 # --- Collector SDK conformance (PSCP-105, docs/85 §4) ----------------------------
 # The same scenarios on a real process of every SDK; needs only Node besides the SDK's own tools.
 SDKS=(dotnet node)
 if [[ $SKIP_JAVA -eq 1 ]]; then skip "Collector SDK conformance (JVM)" "--skip-java"; else SDKS+=(jvm); fi
 if [[ $SKIP_PYTHON -eq 1 ]]; then skip "Collector SDK conformance (Python)" "--skip-python"; else SDKS+=(python); fi
 if [[ $SKIP_NATIVE -eq 1 ]]; then skip "Collector SDK conformance (C)" "--skip-native"; else SDKS+=(native); fi
+if [[ $SKIP_PHP -eq 1 ]]; then skip "Collector SDK conformance (PHP)" "--skip-php"; else SDKS+=(php php-fpm); fi
 step "Collector SDK conformance (${SDKS[*]})" node contracts/collector/run.mjs "${SDKS[@]}"
 
 # --- Brand assets -------------------------------------------------------------
@@ -180,7 +197,7 @@ step "no CI/CD workflows (ADR-013)" no_ci
 
 spdx_headers() {
   local missing
-  missing="$(git ls-files --cached --others --exclude-standard -- 'src/**/*.cs' 'src/**/*.ts' 'src/**/*.tsx' 'tests/**/*.cs' 'scripts/*' 'contracts/test/*' 'contracts/collector/*' 'contracts/openapi/*' 'lab/**/*.cs' 'src/**/*.java' 'src/**/pom.xml' 'lab/**/*.java' 'lab/**/pom.xml' 'src/**/*.py' 'src/**/pyproject.toml' 'lab/**/*.py' 'src/**/*.js' 'src/**/*.mjs' 'lab/**/*.mjs' 'lab/**/*.cjs' 'src/**/*.c' 'src/**/*.h' 'src/**/*.cpp' 'src/**/CMakeLists.txt' 'lab/**/*.cpp' 'lab/**/CMakeLists.txt' 'deploy/aftoryctl' 'deploy/nginx/*' 'deploy/.env.example' 'deploy/demo/*.sh' 'deploy/portal/*' 'src/Web/*.html' 'src/Web/*.ts' 'infra/docker/*.Dockerfile' \
+  missing="$(git ls-files --cached --others --exclude-standard -- 'src/**/*.cs' 'src/**/*.ts' 'src/**/*.tsx' 'tests/**/*.cs' 'scripts/*' 'contracts/test/*' 'contracts/collector/*' 'contracts/openapi/*' 'lab/**/*.cs' 'src/**/*.java' 'src/**/pom.xml' 'lab/**/*.java' 'lab/**/pom.xml' 'src/**/*.py' 'src/**/pyproject.toml' 'lab/**/*.py' 'src/**/*.js' 'src/**/*.mjs' 'lab/**/*.mjs' 'lab/**/*.cjs' 'src/**/*.php' 'src/CollectorPhp/bin/*' 'lab/**/*.php' 'src/**/*.c' 'src/**/*.h' 'src/**/*.cpp' 'src/**/CMakeLists.txt' 'lab/**/*.cpp' 'lab/**/CMakeLists.txt' 'deploy/aftoryctl' 'deploy/nginx/*' 'deploy/.env.example' 'deploy/demo/*.sh' 'deploy/portal/*' 'src/Web/*.html' 'src/Web/*.ts' 'infra/docker/*.Dockerfile' \
     | grep -v '/Migrations/.*Designer.cs$' | while read -r f; do grep -q 'SPDX-License-Identifier' "$f" || echo "$f"; done)"
   if [[ -n "$missing" ]]; then echo "Missing SPDX header:"; echo "$missing"; return 1; fi
   echo "All source files carry the SPDX header."

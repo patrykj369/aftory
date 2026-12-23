@@ -1199,6 +1199,19 @@ export function CollectorUse() {
     'options.heartbeat_interval = 900;',
     'aftory_collector_start(&options);',
   ];
+  const php = [
+    'use Aftory\\Collector\\Collector;',
+    '',
+    'Collector::start([',
+    "    'enabled' => true,",
+    "    'endpoint' => 'https://<your-aftory>',",
+    "    'installationExternalId' => '<installation-id>',",
+    "    'nodeExternalId' => '<node-id>',",
+    "    'applicationDirectory' => '<directory-of-your-code>',",
+    "    'exclude' => ['<directory-your-application-writes-code-to>'],",
+    "    'heartbeatInterval' => 900,",
+    ']);',
+  ];
   return (
     <section className="panel" aria-labelledby="source-collector">
       <div>
@@ -1219,6 +1232,9 @@ export function CollectorUse() {
       </pre>
       <pre className="command" aria-label={t('collector.codeNative')}>
         {native.join('\n')}
+      </pre>
+      <pre className="command" aria-label={t('collector.codePhp')}>
+        {php.join('\n')}
       </pre>
       <ul className="change-list">
         <li>

@@ -1,0 +1,9 @@
+{
+  "comment": "Builds of the PHP lab application (PSCP-109), like lab/builds.json for .NET. php-b102 and php-b103 carry the same version label on purpose (T-REG-01): only the manifest tells them apart. Twig 3.13.0 has CVE-2024-45411, fixed in 3.14.0. Every package has a fixed version, so the manifests come out the same everywhere.",
+  "packages": { "symfony/deprecation-contracts": "3.6.0", "symfony/polyfill-mbstring": "1.33.0", "symfony/polyfill-ctype": "1.33.0", "symfony/polyfill-php81": "1.33.0" },
+  "builds": [
+    { "id": "lab-php-b101", "label": "2.0.0", "twig": "3.13.0", "variant": "baseline" },
+    { "id": "lab-php-b102", "label": "2.0.1", "twig": "3.32.1", "variant": "baseline" },
+    { "id": "lab-php-b103", "label": "2.0.1", "twig": "3.13.0", "variant": "hotfix" }
+  ]
+}

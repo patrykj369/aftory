@@ -1,9 +1,9 @@
 <!-- SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 -->
 # 85. Specyfikacja kolektora i zestaw zgodności (PSCP-105)
 
-[← Widok dla klienta](84_CUSTOMER_VIEW.md) · [SDK dla .NET](41_COLLECTOR_SDK.md) · [SDK dla JVM](58_COLLECTOR_SDK_JVM.md) · [Rozpoznanie wydania](27_RELEASE_RECOGNITION.md) · [Kolejne języki](15_POST_RELEASE_INTELLIGENCE.md#22-kolejne-języki-sdk-2026-12-23) · [Kontrakty](../contracts/README.md) · [SDK dla Pythona →](86_COLLECTOR_SDK_PYTHON.md) · [SDK dla Node.js →](87_COLLECTOR_SDK_NODE.md) · [SDK dla C i C++ →](88_COLLECTOR_SDK_NATIVE.md)
+[← Widok dla klienta](84_CUSTOMER_VIEW.md) · [SDK dla .NET](41_COLLECTOR_SDK.md) · [SDK dla JVM](58_COLLECTOR_SDK_JVM.md) · [Rozpoznanie wydania](27_RELEASE_RECOGNITION.md) · [Kolejne języki](15_POST_RELEASE_INTELLIGENCE.md#22-kolejne-języki-sdk-2026-12-23) · [Kontrakty](../contracts/README.md) · [SDK dla Pythona →](86_COLLECTOR_SDK_PYTHON.md) · [SDK dla Node.js →](87_COLLECTOR_SDK_NODE.md) · [SDK dla C i C++ →](88_COLLECTOR_SDK_NATIVE.md) · [SDK dla PHP →](89_COLLECTOR_SDK_PHP.md)
 
-Status: zaimplementowane w PSCP-105, PR #89 (merge 138f01c, 2026-12-23), ADR-033. Python dodany w PSCP-106, Node.js w PSCP-107, C i C++ w PSCP-108.
+Status: zaimplementowane w PSCP-105, PR #89 (merge 138f01c, 2026-12-23), ADR-033. Python dodany w PSCP-106, Node.js w PSCP-107, C i C++ w PSCP-108, PHP w PSCP-109.
 
 - **AC PSCP-105:** jeden opis zachowania (§2, §3), jeden zestaw scenariuszy dla każdego SDK (§4), .NET i JVM przechodzą go bez zmiany zachowania (§5), rozstrzygnięty zapis wydania z tysięcy plików źródłowych (§3.4).
 
@@ -109,7 +109,7 @@ aftory-tree-v1
 
 Koszt tej decyzji: Aftory wie, **który pakiet** się różni, ale nie który plik. Załadowanie jednego pliku oznacza całe drzewo, dokładnie tak jak przy JAR-ze.
 
-Manifest z drzewami liczy SDK danego języka w środowisku, które się dostarcza, a `aftory-emit` go wysyła. Tylko to środowisko wie, które pakiety do niego należą ([docs/86](86_COLLECTOR_SDK_PYTHON.md) §5, [docs/87](87_COLLECTOR_SDK_NODE.md) §5). Wartości, które każda implementacja musi dać, są w [tree-digest.v1.json](../contracts/collector/tree-digest.v1.json), a wzorzec w [tree-digest.mjs](../contracts/collector/tree-digest.mjs).
+Manifest z drzewami liczy SDK danego języka w środowisku, które się dostarcza, a `aftory-emit` go wysyła. Tylko to środowisko wie, które pakiety do niego należą ([docs/86](86_COLLECTOR_SDK_PYTHON.md) §5, [docs/87](87_COLLECTOR_SDK_NODE.md) §5, [docs/89](89_COLLECTOR_SDK_PHP.md) §5). Wartości, które każda implementacja musi dać, są w [tree-digest.v1.json](../contracts/collector/tree-digest.v1.json), a wzorzec w [tree-digest.mjs](../contracts/collector/tree-digest.mjs).
 
 ## 4. Zestaw zgodności
 
@@ -131,7 +131,7 @@ Zestaw sam też jest sprawdzany: `contracts/test/collector.test.mjs` podaje mu p
 
 ## 5. Obecne SDK
 
-Przebieg 2026-12-23, Linux: **.NET 33 z 33, JVM 33 z 33, Python 33 z 33, Node.js 33 z 33, C i C++ 33 z 33.** Kod .NET i JVM się nie zmienił. Python, Node.js oraz C i C++ nie mają uzgodnionych różnic i zachowują się jak kolumna „Nowe SDK”. Uzgodnione różnice są zapisane w `sdks.mjs`; gdyby zniknęły, test też nie przejdzie.
+Przebieg 2026-12-23, Linux: **.NET 33 z 33, JVM 33 z 33, Python 33 z 33, Node.js 33 z 33, C i C++ 33 z 33, PHP 33 z 33 w CLI i 33 z 33 w PHP-FPM.** Kod .NET i JVM się nie zmienił. Python, Node.js, C i C++ oraz PHP nie mają uzgodnionych różnic i zachowują się jak kolumna „Nowe SDK”. Uzgodnione różnice są zapisane w `sdks.mjs`; gdyby zniknęły, test też nie przejdzie.
 
 | Różnica | .NET | JVM | Nowe SDK |
 |---|---|---|---|
@@ -152,17 +152,17 @@ Różnice widoczne w kodzie, których zestaw nie sprawdza:
 - **Rozstrzygnięte w PSCP-106:** z kilku procesów z tym samym kodem wysyła jeden, a procesy z innym kodem wysyłają osobno ([docs/86](86_COLLECTOR_SDK_PYTHON.md) §4). `.pyc` jest porównywany ze źródłem (§3 tamże).
 - **Rozstrzygnięte w PSCP-107:** tryb cluster działa według tej samej zasady. Bundle nie potrzebuje osobnego zapisu: to `tree:app` z jednym plikiem ([docs/87](87_COLLECTOR_SDK_NODE.md) §2).
 - **Rozstrzygnięte w PSCP-108:** biblioteki współdzielone są plikami, więc zwykłymi artefaktami. O tym, co działa, mówi jądro (`/proc/self/maps`), a nie data pliku. Bibliotekę linkowaną statycznie widać tylko w SBOM ([docs/88](88_COLLECTOR_SDK_NATIVE.md) §2, §3).
-- **PSCP-109 PHP:** proces żyje tyle co żądanie, więc heartbeat musi wysyłać coś innego.
+- **Rozstrzygnięte w PSCP-109:** w PHP-FPM heartbeat wysyłają żądania, po oddaniu odpowiedzi; bez ruchu go nie ma. Dowodem jest data, z którą OPcache skompilował plik ([docs/89](89_COLLECTOR_SDK_PHP.md) §3, §4).
 - **PSCP-110 Go i Rust:** jeden plik wykonywalny, jeden artefakt, czytany jak w PSCP-108 przez `/proc/self/exe`.
 
 ## 7. Ograniczenia
 
-- Zestaw uruchomiono tylko na Linuksie; SDK dla C i C++ działa tylko tam i na innym systemie jest pomijany. Na Windows podmiana załadowanego pliku może się nie udać (system go blokuje) i ten scenariusz może wymagać innego zapisu.
-- Drzewa sprawdzono na wartościach wzorcowych i przez prawdziwe API na wydaniu z 9000 plików, a wysyłają je SDK dla Pythona i Node.js.
+- Zestaw uruchomiono tylko na Linuksie; SDK dla C i C++ oraz dla PHP działają tylko tam i na innym systemie są pomijane. Na Windows podmiana załadowanego pliku może się nie udać (system go blokuje) i ten scenariusz może wymagać innego zapisu.
+- Drzewa sprawdzono na wartościach wzorcowych i przez prawdziwe API na wydaniu z 9000 plików, a wysyłają je SDK dla Pythona, Node.js i PHP.
 - Zestaw nie sprawdza zużycia pamięci ani czasu. Każdy SDK mierzy je w swoim dokumencie.
 
 ## 8. Testy
 
-- `contracts/collector/run.mjs` dla .NET (`tests/CollectorConformance`), JVM (`src/CollectorJava/src/test/java/aftory/conformance`), Pythona (`src/CollectorPython/conformance`), Node.js (`src/CollectorNode/conformance`) oraz C i C++ (`src/CollectorNative/conformance`).
+- `contracts/collector/run.mjs` dla .NET (`tests/CollectorConformance`), JVM (`src/CollectorJava/src/test/java/aftory/conformance`), Pythona (`src/CollectorPython/conformance`), Node.js (`src/CollectorNode/conformance`), C i C++ (`src/CollectorNative/conformance`) oraz PHP (`src/CollectorPhp/conformance`).
 - `contracts/test/collector.test.mjs`: kolektor próbny, 16 błędów, wartości skrótu drzewa i odrzucone listy.
 - `IntegrationTests/RecognitionTests`: wydanie z 9000 plików. Lista plików jest odrzucona, drzewa są rozpoznane (`verified_observation`), inna treść jednej zależności daje `unverified`, a podmiana bez restartu `review_required` z nazwą drzewa.
