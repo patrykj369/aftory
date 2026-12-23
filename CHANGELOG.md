@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 -->
 # Aftory changelog
 
-Release notes shown in the application (Administration → What's new) and shipped in every release bundle. Each version
+Release notes shown in the application (account menu → Version and changes) and shipped in every release bundle. Each version
 has a heading `## <version> (<YYYY-MM-DD>)`, or `## Unreleased` for work not yet in a release, then the items in English
 (`### en`) and in Polish (`### pl`), one `- ` line per change, written for the people who use and run Aftory.
 `scripts/release.sh <version>` refuses to build a bundle without a dated section for that version. Plain text only:
@@ -40,6 +40,7 @@ the application shows it as text, never as HTML. Format and rules: docs/49 §6a.
 - Report summaries: a campaign or fleet report, a vulnerability and evidence gaps have a short summary for management, operators or technical staff, with the numbers of the report itself. Campaigns and vulnerabilities show proposed next steps with their reasons, and a CRA case lists what you have on record for each report and what is missing. All of it works without AI. With AI on, a model can add a plain-words version for you to review; CRA drafts are written by a local model only. Aftory sends nothing, changes nothing and does not judge compliance.
 - Vulnerability reports: an inbox for reports from researchers, customers and authorities, with your own times to acknowledge and decide. An accepted report becomes a finding of the releases you choose, for somebody to assess. Aftory prepares security.txt and a disclosure policy template for you to publish, and can take reports through a public form without an account: off by default, allowed by the operator with AFTORY_PUBLIC_REPORT_FORM. Aftory writes to no reporter and does not state compliance.
 - Public advisories: a security advisory for everybody in CSAF 2.0 and as a web page, made from an approved customer notice. A text that names a customer is stopped, the versions take their states from approved assessments, and every document is checked against the official schema. You sign it with your own OpenPGP key and an authorised person publishes it; a correction is a new version. Aftory puts nothing on the internet: you place the files on your site. The first step is Public advisories → Publisher and signing key.
+- Menu: the groups in the side menu now fold. When you open a page, only its group stays open, and Security is split into Vulnerabilities and alerts, Planning and campaigns, and Notices and reports. My alert channels and Version and changes moved to the menu under your initials.
 
 ### pl
 
@@ -72,6 +73,7 @@ the application shows it as text, never as HTML. Format and rules: docs/49 §6a.
 - Podsumowania raportów: raport kampanii lub floty, podatność i luki w dowodach mają krótkie podsumowanie dla zarządu, operatora albo osoby technicznej, z liczbami z samego raportu. Kampanie i podatności pokazują proponowane kolejne kroki z powodami, a sprawa CRA wypisuje, co do każdego zgłoszenia masz zapisane, a czego brakuje. Wszystko to działa bez AI. Z włączonym AI model może dopisać do tego wersję zwykłymi słowami do przejrzenia; szkice CRA powstają tylko na modelu lokalnym. Aftory niczego nie wysyła, nie zmienia i nie ocenia zgodności z przepisami.
 - Zgłoszenia podatności: skrzynka na zgłoszenia od badaczy, klientów i urzędów, z własnymi terminami potwierdzenia i decyzji. Przyjęte zgłoszenie staje się ustaleniem w wybranych wydaniach, które ktoś ocenia. Aftory przygotowuje security.txt i wzór polityki do publikacji, a zgłoszenia może przyjmować przez formularz publiczny bez konta: domyślnie wyłączony, dopuszcza go operator ustawieniem AFTORY_PUBLIC_REPORT_FORM. Aftory nie pisze do osób zgłaszających i nie stwierdza zgodności.
 - Komunikaty publiczne: komunikat bezpieczeństwa dla wszystkich w CSAF 2.0 i jako strona, tworzony z zatwierdzonego komunikatu do klientów. Treść, która wymienia klienta, jest zatrzymywana, stany wersji pochodzą z zatwierdzonych ocen, a każdy dokument przechodzi przez oficjalny schemat. Podpisujesz go własnym kluczem OpenPGP, a publikuje uprawniona osoba; poprawka to nowa wersja. Aftory niczego nie umieszcza w internecie: pliki wstawiasz na swoją stronę. Pierwszy krok to Komunikaty publiczne → Wydawca i klucz podpisu.
+- Menu: grupy w menu bocznym można teraz zwijać. Po wejściu na stronę otwarta zostaje tylko jej grupa, a Bezpieczeństwo jest podzielone na Podatności i alerty, Planowanie i kampanie oraz Komunikaty i zgłoszenia. Moje kanały alertów oraz Wersja i zmiany są teraz w menu pod Twoimi inicjałami.
 
 ## 0.1.0 (2026-12-10)
 

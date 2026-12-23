@@ -23,9 +23,10 @@ interface Group {
 
 const admins = (t: Membership | null) => hasAnyRole(t, 'administrator', 'security-manager');
 
-// Groups follow the work (docs/11 "Ekrany i hierarchia", PSCP-071): what is shipped and where it runs, what to do about
-// vulnerabilities, where the data comes from, and the organisation. Visibility is only a convenience: the API enforces
-// every role.
+// Groups follow the work (docs/11 "Ekrany i hierarchia", docs/63 §8): what is shipped and where it runs, what is
+// vulnerable, what to do about it, whom to tell, where the data comes from, and the organisation. At most six entries a
+// group: a longer one is as hard to search as no groups at all. What belongs to the person or the instance is in the
+// account menu. Visibility is only a convenience: the API enforces every role.
 const groups: Group[] = [
   {
     sections: [
@@ -42,18 +43,28 @@ const groups: Group[] = [
     ],
   },
   {
-    key: 'nav.group.security',
+    key: 'nav.group.vulnerabilities',
     sections: [
       { key: 'nav.vulnerabilities', href: '/vulnerabilities', prefixes: ['/evidence/'] },
       { key: 'nav.securityAlerts', href: '/security-alerts', prefixes: ['/security-alerts/'] },
       { key: 'nav.monitoring', href: '/vulnerability-monitoring' },
+      { key: 'nav.exploitData', href: '/exploit-data' },
+    ],
+  },
+  {
+    key: 'nav.group.planning',
+    sections: [
       { key: 'nav.planner', href: '/planner' },
       { key: 'nav.campaigns', href: '/campaigns', prefixes: ['/campaigns/'] },
+    ],
+  },
+  {
+    key: 'nav.group.communication',
+    sections: [
       { key: 'nav.customerNotices', href: '/customer-notices', prefixes: ['/customer-notices/'] },
       { key: 'nav.publicAdvisories', href: '/public-advisories', prefixes: ['/public-advisories/'] },
       { key: 'nav.reports', href: '/vulnerability-reports', prefixes: ['/vulnerability-reports/'], visible: admins },
       { key: 'nav.cra', href: '/cra', prefixes: ['/cra/'] },
-      { key: 'nav.exploitData', href: '/exploit-data' },
     ],
   },
   {
@@ -72,11 +83,35 @@ const groups: Group[] = [
       { key: 'nav.alertRules', href: '/administration/alert-rules', visible: admins },
       { key: 'nav.audit', href: '/administration/audit', visible: admins },
       { key: 'nav.apiTokens', href: '/api-tokens' },
-      { key: 'nav.myAlerts', href: '/account/alerts' },
-      { key: 'nav.about', href: '/about' },
     ],
   },
 ];
+
+const accountLinks: Section[] = [
+  { key: 'nav.myAlerts', href: '/account/alerts' },
+  { key: 'nav.about', href: '/about' },
+];
+
+const isAt = (path: string, { href, prefixes }: Section) => path === href || (prefixes ?? []).some((p) => path.startsWith(p));
+
+/** The group the page belongs to is the only one open when you arrive there; the rest wait behind their names. */
+const groupsAt = (path: string) => groups.flatMap((g) => (g.key && g.sections.some((s) => isAt(path, s)) ? [g.key] : []));
+
+function NavLink({ section, path }: { section: Section; path: string }) {
+  const { t } = useI18n();
+  const current = isAt(path, section);
+  return (
+    <li>
+      <Link
+        className={`nav-item${current ? ' is-current' : ''}`}
+        href={section.href}
+        aria-current={path === section.href ? 'page' : current ? 'location' : undefined}
+      >
+        {t(section.key)}
+      </Link>
+    </li>
+  );
+}
 
 /** Up to two letters for the avatar: first letters of the first two words, or the first two characters. */
 export const initials = (name: string) => {
@@ -114,13 +149,16 @@ export function AppShell({
   // On a phone the navigation and the account controls fold behind one button; any navigation closes it again.
   const [menuOpen, setMenuOpen] = useState(false);
   const [openedAt, setOpenedAt] = useState(path);
+  const [openGroups, setOpenGroups] = useState(() => groupsAt(path));
   const toggle = useRef<HTMLButtonElement>(null);
+  // Account menu: name, language and sign-out behind the avatar; Escape or a click elsewhere closes it.
+  const [accountOpen, setAccountOpen] = useState(false);
   if (openedAt !== path) {
     setOpenedAt(path);
     setMenuOpen(false);
+    setAccountOpen(false);
+    setOpenGroups(groupsAt(path));
   }
-  // Account menu: name, language and sign-out behind the avatar; Escape or a click elsewhere closes it.
-  const [accountOpen, setAccountOpen] = useState(false);
   const accountButton = useRef<HTMLButtonElement>(null);
   const accountMenu = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -170,31 +208,38 @@ export function AppShell({
         </div>
         <nav id="app-menu" className="sidebar__nav" aria-label={t('nav.label')}>
           {groups.map((g, i) => {
+            const { key } = g;
             const visible = g.sections.filter((s) => !s.visible || s.visible(tenant));
             if (visible.length === 0) return null;
-            const labelId = g.key ? `nav-group-${i}` : undefined;
+            const links = visible.map((s) => <NavLink key={s.key} section={s} path={path} />);
+            // One entry needs no group around it: a name to open would only add a click.
+            if (!key || visible.length === 1) {
+              return (
+                <ul key={key ?? 'home'} className="nav-list">
+                  {links}
+                </ul>
+              );
+            }
+            const open = openGroups.includes(key);
+            const holdsCurrent = !open && visible.some((s) => isAt(path, s));
             return (
-              <div key={g.key ?? 'home'} className="nav-group">
-                {g.key && (
-                  <h2 id={labelId} className="nav-group__label">
-                    {t(g.key)}
-                  </h2>
-                )}
-                <ul className="nav-list" aria-labelledby={labelId}>
-                  {visible.map(({ key, href, prefixes }) => {
-                    const current = path === href || (prefixes ?? []).some((p) => path.startsWith(p));
-                    return (
-                      <li key={key}>
-                        <Link
-                          className={`nav-item${current ? ' is-current' : ''}`}
-                          href={href}
-                          aria-current={path === href ? 'page' : current ? 'location' : undefined}
-                        >
-                          {t(key)}
-                        </Link>
-                      </li>
-                    );
-                  })}
+              <div key={key} className="nav-group">
+                <h2 className="nav-group__head">
+                  <button
+                    id={`nav-group-${i}`}
+                    type="button"
+                    className={`nav-group__toggle${holdsCurrent ? ' is-current' : ''}`}
+                    aria-expanded={open}
+                    aria-controls={`nav-list-${i}`}
+                    aria-current={holdsCurrent ? 'true' : undefined}
+                    onClick={() => setOpenGroups((now) => (open ? now.filter((k) => k !== key) : [...now, key]))}
+                  >
+                    {t(key)}
+                    <span className="nav-group__chevron" aria-hidden="true" />
+                  </button>
+                </h2>
+                <ul id={`nav-list-${i}`} className="nav-list nav-list--group" aria-labelledby={`nav-group-${i}`} hidden={!open}>
+                  {links}
                 </ul>
               </div>
             );
@@ -254,6 +299,11 @@ export function AppShell({
                       ))}
                     </div>
                   </div>
+                  <ul className="nav-list account__links" aria-label={t('topbar.accountLinks')}>
+                    {accountLinks.map((s) => (
+                      <NavLink key={s.key} section={s} path={path} />
+                    ))}
+                  </ul>
                   <button
                     type="button"
                     className="account__signout"

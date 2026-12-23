@@ -22,7 +22,7 @@ Status: etap 1 zaakceptowany i scalony (PR #66, 2026-12-17); etapy 2–4 (§5–
 |---|---|
 | Tony stanów | Pięć tonów, każdy z własną ikoną liniową 12 px i stylem ramki: **verified** (okrąg z haczykiem, jasny kobalt), **affected** (trójkąt ostrzegawczy, biała wypełniona pigułka, najmocniejszy), **review** (pół koła, ramka przerywana), **unknown** (znak zapytania, ramka kropkowana), **info** (kropka: otwarte, termin, nowe, z planu). Zwykły `.tag` to neutralna etykieta bez ikony. Tekst 12 px. Ton wynika z wartości z backendu, UI go nie wylicza |
 | Mapowanie | affected, KEV, koniec wsparcia, zaległa aktualizacja, rozbieżność węzłów, konflikt dowodów floty, wycofanie, nieudane dostarczenie → affected. fixed, not affected, aktualne dowody, zgodne węzły, wspierane → verified. partial, konflikt ekspozycji, stale, pending, oczekujące oceny → review. unknown, brak dowodów, niekompletne, nieocenione → unknown. Otwarta kampania, termin CRA, „z planu”, „nowe” → info |
-| Nawigacja | Grupy: Przegląd; Produkty i flota; Bezpieczeństwo (podatności, planer, kampanie, CRA, dane o exploitach); Źródła dowodów; Organizacja. Etykieta grupy zwykłym tekstem 12 px, bez ikon i liczników. Wyłączona pozycja „Dowody” usunięta: dowody są osiągalne z instalacji, podatności i źródeł |
+| Nawigacja (zmieniona w §8) | Grupy: Przegląd; Produkty i flota; Bezpieczeństwo (podatności, planer, kampanie, CRA, dane o exploitach); Źródła dowodów; Organizacja. Etykieta grupy zwykłym tekstem 12 px, bez ikon i liczników. Wyłączona pozycja „Dowody” usunięta: dowody są osiągalne z instalacji, podatności i źródeł |
 | Telefon | Znak i przycisk „Menu”; po otwarciu dwie kolumny grup oraz organizacja, język i wylogowanie. Escape zamyka i wraca fokusem na przycisk, każde przejście zamyka menu |
 | Liczby | Liczba-link bez podkreślenia tekstu, z akcentową linią pod spodem; na telefonie metryki w dwóch kolumnach |
 | Tokeny | Bez zmian wartości. Nowy `--review-text` (#c5d0e0) dla czytelnego tekstu stanów review; tło kart aplikacji zostaje #111c30 (ciemniejsze niż #14243D strony, bo UI operacyjne jest gęstsze) |
@@ -87,6 +87,23 @@ Właściciel 2026-12-17: „lecisz z kolejnym zadaniem w tym samym PR”. Sprawd
 
 Po tym PSCP-070 i PSCP-071 są w DONE_TASKS.md.
 
-## 8. Dalej
+## 8. Zwijane menu boczne (2026-12-23, do akceptacji w PR)
+
+Właściciel 2026-12-23: w menu jest za dużo informacji i trudno znaleźć potrzebną rzecz; zaproponował zwijane grupy. Administrator widział 25 pozycji naraz, w tym 10 w grupie Bezpieczeństwo. Ten rozdział zastępuje wiersz „Nawigacja” z §2.
+
+| Temat | Decyzja |
+|---|---|
+| Grupy | Produkty i flota; Podatności i alerty; Planowanie i kampanie; Komunikaty i zgłoszenia; Źródła dowodów; Organizacja. Dawne Bezpieczeństwo podzielone na trzy. Najwyżej sześć pozycji w grupie |
+| Zawsze widoczne | Przegląd i Pytania o dane |
+| Menu konta | Moje kanały alertów oraz Wersja i zmiany są pod awatarem, obok języka i wylogowania, bo dotyczą osoby i instalacji, a nie pracy |
+| Co jest otwarte | Po wejściu na stronę tylko jej grupa. Można otworzyć więcej; otwarcie jednej nie zamyka innych, więc nic nie ucieka spod kursora. Przejście na inną stronę zwija resztę. Stan nie jest zapisywany |
+| Zwinięta grupa z bieżącą stroną | Ma ten sam pasek z lewej co bieżąca pozycja i `aria-current` |
+| Jedna pozycja dla roli | Pokazana bez grupy (np. Raporty offline dla Operatora, Tokeny API dla Viewera) |
+| Długa strona | Menu zostaje w oknie i przewija się osobno, gdy okno jest niskie |
+| Telefon | Jedna kolumna, te same grupy, wyższe pozycje pod palec |
+
+Nagłówek grupy to przycisk w `h2` z `aria-expanded` i `aria-controls`; zwinięta lista ma `hidden`, więc Tab ją omija. Adresy stron, uprawnienia i nazwy pozycji bez zmian. Testy: `AppShell.test.tsx`, w tym że żadna z 25 pozycji nie zniknęła i żadna się nie powtarza. Zrzuty: `/mnt/project-files/platform/menu-boczne/`.
+
+## 9. Dalej
 
 Panel stanu floty (`/fleet`) ma własne przyciski filtrów z licznikami i zostaje przy nich (działają jak filtry, nie jak karta metryki). Pliki kanoniczne w `assets/` nadal w starej palecie (decyzja właściciela z docs/10). Kolejne w strumieniu design: PSCP-072/074/073 (strona i Afi), poza aplikacją.

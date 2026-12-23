@@ -11,7 +11,7 @@ Wspólne mechanizmy, na których stoją importy, ingest i przeliczenia z M1. Wym
 - Audytowane dziś: zalogowanie, założenie organizacji (aktor `operator`), zaproszenie, przyjęcie i odrzucenie zaproszenia, zmiana ról, odwołanie członkostwa, ręczne ponowienie zadania, odmowa dostępu (brak roli, cudza organizacja), odrzucony token CSRF.
 - **Append-only w bazie (T-SEC-03):** triggery odrzucają `UPDATE`, `DELETE` i `TRUNCATE` na `audit_events`, także z bezpośredniego SQL. Retencja, gdy dojdzie, będzie przeglądaną migracją, nie kodem aplikacji.
 - Próba wejścia do cudzej organizacji jest zapisywana bez `tenant_id` (ze wskazanym id w szczegółach): atakujący nic się nie dowiaduje, a zapis zostaje w dzienniku platformy.
-- Odczyt: `GET /api/v1/tenant/audit` (administrator, menedżer bezpieczeństwa), od najnowszych, stronicowanie kursorem po `(occurred_at, id)`. W UI: Administracja → Audyt.
+- Odczyt: `GET /api/v1/tenant/audit` (administrator, menedżer bezpieczeństwa), od najnowszych, stronicowanie kursorem po `(occurred_at, id)`. W UI: Organizacja → Audyt.
 
 ## 2. Zadania w tle (FR-074)
 
