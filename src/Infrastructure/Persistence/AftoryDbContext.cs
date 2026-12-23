@@ -108,6 +108,8 @@ public sealed class AftoryDbContext(DbContextOptions<AftoryDbContext> options, I
     public DbSet<Domain.PublicAdvisories.PublicAdvisorySettings> PublicAdvisorySettings => Set<Domain.PublicAdvisories.PublicAdvisorySettings>();
     public DbSet<Domain.PublicAdvisories.PublicAdvisory> PublicAdvisories => Set<Domain.PublicAdvisories.PublicAdvisory>();
     public DbSet<Domain.PublicAdvisories.PublicAdvisoryVersion> PublicAdvisoryVersions => Set<Domain.PublicAdvisories.PublicAdvisoryVersion>();
+    public DbSet<Domain.TechnicalFiles.TechnicalDocument> TechnicalDocuments => Set<Domain.TechnicalFiles.TechnicalDocument>();
+    public DbSet<Domain.TechnicalFiles.TechnicalFile> TechnicalFiles => Set<Domain.TechnicalFiles.TechnicalFile>();
     public DbSet<Domain.Notifications.WebhookEndpoint> WebhookEndpoints => Set<Domain.Notifications.WebhookEndpoint>();
     public DbSet<Domain.Notifications.WebhookDelivery> WebhookDeliveries => Set<Domain.Notifications.WebhookDelivery>();
     public DbSet<Domain.Notifications.WebhookSignal> WebhookSignals => Set<Domain.Notifications.WebhookSignal>();

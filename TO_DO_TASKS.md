@@ -62,12 +62,11 @@ Wszystkie pozycje M6 z 2026-12-10 są w DONE_TASKS.md (ostatnia PSCP-089, 2026-1
 
 ## Propozycje po porównaniu z konkurencją i mapie CRA (2026-12-23)
 
-Uzasadnienie i kolejność: [docs/78](docs/78_COMPETITORS.md) §4, [docs/77](docs/77_CRA_SCOPE.md) §3–5. Właściciel polecił 2026-12-23 realizować je po kolei: PSCP-101 i 099 (w DONE, PR #83 i #85), 100, 102, 103; PSCP-104 przed pierwszym publicznym wydaniem. Żadna funkcja nie wysyła niczego do organów ani klientów bez jawnej akcji osoby i nie deklaruje zgodności z CRA.
+Uzasadnienie i kolejność: [docs/78](docs/78_COMPETITORS.md) §4, [docs/77](docs/77_CRA_SCOPE.md) §3–5. Właściciel polecił 2026-12-23 realizować je po kolei: PSCP-101, 099 i 100 (w DONE, PR #83, #85 i #86), 102, 103; PSCP-104 przed pierwszym publicznym wydaniem. Żadna funkcja nie wysyła niczego do organów ani klientów bez jawnej akcji osoby i nie deklaruje zgodności z CRA.
 
 | ID | P | Zadanie | Zależności | AC / wymagania |
 |---|---|---|---|---|
-| PSCP-100 | P1 | Publiczne advisory w CSAF 2.0 | 092, 061 | Z zatwierdzonej wersji komunikatu, bez danych klientów, walidacja schematem, podpis, jawna publikacja przez osobę, HTML i JSON do pobrania. **Gotowe w PR** ([docs/82](docs/82_PUBLIC_ADVISORIES.md)) |
-| PSCP-102 | P1 | Dokumentacja techniczna i gotowość wydania | 011, 046, 061, 084 | Lista gotowości z brakami, miejsce na ocenę ryzyka i datę końca wsparcia, ZIP z manifestem SHA-256; mówi, czego nie zawiera |
+| PSCP-102 | P1 | Dokumentacja techniczna i gotowość wydania | 011, 046, 061, 084 | Lista gotowości z brakami, miejsce na ocenę ryzyka i datę końca wsparcia, ZIP z manifestem SHA-256; mówi, czego nie zawiera. **Gotowe w PR** ([docs/83](docs/83_TECHNICAL_FILE.md)); do DONE po scaleniu |
 | PSCP-103 | P1 | Widok dla klienta: jego instalacje, advisory, SBOM i VEX | 084, 100 | Tylko odczyt, zakres jednego klienta, wygasający dostęp i odwołanie, audyt, testy izolacji; wymaga decyzji, bo portal klienta był w P2 |
 | PSCP-104 | P0 | Aftory jako produkt w rozumieniu CRA | — | Przed pierwszym publicznym wydaniem: `SECURITY.md` z kontaktem i polityką, ocena ryzyka, okres wsparcia (decyzja właściciela), procedura zgłoszeń art. 14, informacje z zał. II |
 

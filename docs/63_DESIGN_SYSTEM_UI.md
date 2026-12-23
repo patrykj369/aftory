@@ -87,7 +87,7 @@ Właściciel 2026-12-17: „lecisz z kolejnym zadaniem w tym samym PR”. Sprawd
 
 Po tym PSCP-070 i PSCP-071 są w DONE_TASKS.md.
 
-## 8. Zwijane menu boczne (2026-12-23, do akceptacji w PR)
+## 8. Zwijane menu boczne (zaakceptowane 2026-12-23, PR #86)
 
 Właściciel 2026-12-23: w menu jest za dużo informacji i trudno znaleźć potrzebną rzecz; zaproponował zwijane grupy. Administrator widział 25 pozycji naraz, w tym 10 w grupie Bezpieczeństwo. Ten rozdział zastępuje wiersz „Nawigacja” z §2.
 

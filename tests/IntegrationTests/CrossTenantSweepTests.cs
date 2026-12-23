@@ -267,6 +267,13 @@ public class CrossTenantSweepTests(PostgresApiFactory factory) : IClassFixture<P
         ids["versions:number"] = "1";
         ids["{number:int}:kind"] = "json";
 
+        var technical = new MultipartFormDataContent { { new StringContent("file"), "form" }, { new StringContent("risk_assessment"), "kind" }, { new StringContent("product"), "scope" },
+            { new StringContent("Sweep risk assessment"), "title" }, { new ByteArrayContent("# Risks"u8.ToArray()), "file", "risks.md" } };
+        ids["technical-documents:technicalDocumentId"] = (await Json(await admin.PostAsync(U($"/api/v1/releases/{releases["lab-app-b101"]}/technical-documents"), technical),
+            HttpStatusCode.Created))["documents"]![0]!["current"]!["id"]!.GetValue<string>();
+        ids["technical-files:technicalFileId"] = Id(await Json(await admin.PostAsJsonAsync(U($"/api/v1/releases/{releases["lab-app-b101"]}/technical-files"), new { language = "en" }),
+            HttpStatusCode.Created));
+
         // The public form's address is itself the way in, so there is no "other organisation's" one to refuse; here forms are off
         // (VulnerabilityReportTests has them on).
         ids["vulnerability-form:formKey"] = new string('b', 32);

@@ -39,6 +39,7 @@ import { PublicReportForm } from './pages/PublicReportForm';
 import { ReleaseDetail } from './pages/ReleaseDetail';
 import { SourceDetail } from './pages/SourceDetail';
 import { Sources } from './pages/Sources';
+import { TechnicalFilePage } from './pages/TechnicalFile';
 import { Vulnerabilities } from './pages/Vulnerabilities';
 import { VulnerabilityIntake } from './pages/VulnerabilityIntake';
 import { VulnerabilityReportDetail, VulnerabilityReports } from './pages/VulnerabilityReports';
@@ -71,6 +72,7 @@ export function App() {
   const { me, tenant } = session;
   const productId = /^\/products\/([0-9a-f-]{36})$/i.exec(path)?.[1];
   const releaseId = /^\/releases\/([0-9a-f-]{36})$/i.exec(path)?.[1];
+  const technicalFileId = /^\/releases\/([0-9a-f-]{36})\/technical-file$/i.exec(path)?.[1];
   const customerId = /^\/customers\/([0-9a-f-]{36})$/i.exec(path)?.[1];
   const installationId = /^\/installations\/([0-9a-f-]{36})$/i.exec(path)?.[1];
   const sourceId = /^\/integrations\/sources\/([0-9a-f-]{36})$/i.exec(path)?.[1];
@@ -87,6 +89,7 @@ export function App() {
   else if (path === '/products') page = <Products key={tenant.tenantId} tenant={tenant} />;
   else if (productId) page = <ProductDetail key={`${tenant.tenantId}:${productId}`} tenant={tenant} productId={productId} />;
   else if (releaseId) page = <ReleaseDetail key={`${tenant.tenantId}:${releaseId}`} tenant={tenant} releaseId={releaseId} />;
+  else if (technicalFileId) page = <TechnicalFilePage key={`${tenant.tenantId}:${technicalFileId}`} tenant={tenant} releaseId={technicalFileId} />;
   else if (path === '/installations') page = <Installations key={tenant.tenantId} tenant={tenant} />;
   else if (path === '/installations/import') page = <InstallationImport key={tenant.tenantId} tenant={tenant} />;
   else if (customerId) page = <CustomerDetail key={`${tenant.tenantId}:${customerId}`} tenant={tenant} customerId={customerId} />;

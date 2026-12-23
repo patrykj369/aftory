@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Aftory API
-  version: 1.0.0-draft.55
+  version: 1.0.0-draft.56
   summary: Versioned HTTP contract of the Aftory platform (PSCP-004).
   description: |
     Contract-first description of the MVP API (docs/06 §3). `x-aftory-status` says whether an
@@ -55,6 +55,10 @@ tags:
     description: >-
       Public security advisories in CSAF 2.0 and HTML (PSCP-100, docs/82): made from an approved customer notice without
       customers, signed outside Aftory with OpenPGP and published by a person. The organisation puts the files online.
+  - name: Technical documentation
+    description: >-
+      Documents, readiness list and package of a release's technical documentation (PSCP-102, docs/83), following annex VII of
+      Regulation (EU) 2024/2847. Aftory keeps and counts; it never judges a document or says that a release complies.
   - name: Vulnerability reports
     description: >-
       Reports of vulnerabilities from outside (PSCP-099, docs/81): the inbox with answer times, the decision that hands a
@@ -4069,6 +4073,181 @@ paths:
               schema: { $ref: '#/components/schemas/WebhookDelivery' }
         '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /releases/{releaseId}/technical-file:
+    parameters:
+      - name: releaseId
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/Id' }
+    get:
+      tags: [Technical documentation]
+      operationId: getTechnicalFile
+      description: >-
+        The readiness list of the release, computed on every read, with the documents that apply to it (its own and those of the
+        whole product) and the newest 100 packages. Any member. The list says what Aftory holds and what is missing; it has no
+        overall verdict on purpose.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-102
+      security:
+        - session: []
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Readiness, documents and packages
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TechnicalFileOverview' }
+        '404': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /releases/{releaseId}/technical-documents:
+    parameters:
+      - name: releaseId
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/Id' }
+    post:
+      tags: [Technical documentation]
+      operationId: addTechnicalDocument
+      description: >-
+        Adds a document, or with documentId the next version of one. Versions are never changed or deleted. A link is stored and
+        never opened. Files are checked by extension and first bytes only; Aftory does not scan for malware. Administrator,
+        Security Manager or Operator; the forms not_applicable and withdrawn only Administrator or Security Manager.
+        risk_assessment, declaration_of_conformity and other cannot be not_applicable. Audited as technical_document.added
+        without title, note and address.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-102
+      security:
+        - session: []
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [form]
+              properties:
+                documentId: { $ref: '#/components/schemas/Id' }
+                form: { $ref: '#/components/schemas/TechnicalDocumentForm' }
+                kind: { $ref: '#/components/schemas/TechnicalDocumentKind' }
+                scope: { enum: [product, release], description: 'Required for a new document. product: every release of the product.' }
+                title: { type: string, maxLength: 200, description: Required for a new document; a next version keeps the title when left out. }
+                note: { type: string, maxLength: 2000, description: Required as the reason for not_applicable and withdrawn. }
+                date: { type: string, format: date, description: The date the organisation gives the document. }
+                url: { type: string, format: uri, pattern: '^https://', maxLength: 500, description: Only for the form link. }
+                file: { type: string, format: binary, description: 'Only for the form file, at most maxFileBytes and one of fileTypes.' }
+      responses:
+        '201':
+          description: Added; the overview after it
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TechnicalFileOverview' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '415': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /technical-documents/{technicalDocumentId}/file:
+    parameters:
+      - name: technicalDocumentId
+        in: path
+        required: true
+        description: The id of one version of a document.
+        schema: { $ref: '#/components/schemas/Id' }
+    get:
+      tags: [Technical documentation]
+      operationId: getTechnicalDocumentFile
+      description: >-
+        The file of one version exactly as it was added, always as a download of unknown type. Any member. Audited as
+        technical_document.downloaded. 500 when the stored file no longer matches its SHA-256.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-102
+      security:
+        - session: []
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: The file
+          headers:
+            X-Aftory-Document-Sha256: { schema: { type: string, pattern: '^[0-9a-f]{64}$' } }
+          content:
+            application/octet-stream: { schema: { type: string, format: binary } }
+        '404': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /releases/{releaseId}/technical-files:
+    parameters:
+      - name: releaseId
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/Id' }
+    post:
+      tags: [Technical documentation]
+      operationId: createTechnicalFile
+      description: >-
+        Freezes what is known now into a numbered package. Gaps do not stop it: the package lists them as not contained. 409 when
+        the files are larger than 200 MB together. Administrator, Security Manager or Operator. Audited as technical_file.created.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-102
+      security:
+        - session: []
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [language]
+              properties:
+                language: { enum: [en, pl], description: Language of index.html and of the texts in manifest.json. }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TechnicalFilePackage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /technical-files/{technicalFileId}/download:
+    parameters:
+      - name: technicalFileId
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/Id' }
+    get:
+      tags: [Technical documentation]
+      operationId: downloadTechnicalFile
+      description: >-
+        The package as a ZIP with index.html, manifest.json (every file with its SHA-256, and what is not contained) and
+        SHA256SUMS. The same package always holds the same files. Every file is checked first; 500 when one no longer matches.
+        Any member. Audited as technical_file.exported.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-102
+      security:
+        - session: []
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: The package
+          content:
+            application/zip: { schema: { type: string, format: binary } }
+        '404': { $ref: '#/components/responses/Problem' }
         default: { $ref: '#/components/responses/Problem' }
 
   /public-advisories:
@@ -9223,6 +9402,76 @@ components:
         doneAt: { type: [string, 'null'], format: date-time }
         state: { enum: [due, overdue, done_on_time, done_late, no_contact] }
 
+    TechnicalDocumentKind:
+      enum: [product_description, user_instructions, architecture, vulnerability_handling, production_process, risk_assessment, support_period_basis, standards, test_reports, declaration_of_conformity, other]
+      description: The point of annex VII of Regulation (EU) 2024/2847 the document belongs to.
+    TechnicalDocumentForm:
+      enum: [file, link, not_applicable, withdrawn]
+    TechnicalDocumentVersion:
+      type: object
+      required: [id, version, form, title, createdAt]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        version: { type: integer, minimum: 1 }
+        form: { $ref: '#/components/schemas/TechnicalDocumentForm' }
+        title: { type: string, maxLength: 200 }
+        fileName: { type: [string, 'null'] }
+        fileSize: { type: [integer, 'null'], minimum: 1 }
+        sha256: { type: [string, 'null'], pattern: '^[0-9a-f]{64}$' }
+        url: { type: [string, 'null'] }
+        note: { type: [string, 'null'] }
+        documentDate: { type: [string, 'null'], format: date }
+        createdAt: { type: string, format: date-time }
+        createdByName: { type: [string, 'null'] }
+    TechnicalDocument:
+      type: object
+      required: [id, kind, scope, current, versions]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        kind: { $ref: '#/components/schemas/TechnicalDocumentKind' }
+        scope: { enum: [product, release] }
+        current: { $ref: '#/components/schemas/TechnicalDocumentVersion' }
+        versions:
+          type: array
+          description: Newest first, the current one included.
+          items: { $ref: '#/components/schemas/TechnicalDocumentVersion' }
+    TechnicalFilePackage:
+      type: object
+      required: [id, number, language, files, size, missing, attention, manifestSha256, createdAt]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        number: { type: integer, minimum: 1 }
+        language: { enum: [en, pl] }
+        files: { type: integer, minimum: 1, description: Without manifest.json and SHA256SUMS. }
+        size: { type: integer, minimum: 1, description: Bytes of all files before compression. }
+        missing: { type: integer, minimum: 0, description: Points of the list that were missing when the package was created. }
+        attention: { type: integer, minimum: 0 }
+        manifestSha256: { type: string, pattern: '^[0-9a-f]{64}$' }
+        createdAt: { type: string, format: date-time }
+        createdByName: { type: [string, 'null'] }
+    ReadinessItem:
+      type: object
+      required: [code, reference, state, reason, documents]
+      properties:
+        code: { type: string, description: 'release_identity, sbom, vulnerability_check, vulnerability_decisions, known_vulnerabilities, support_period, vulnerability_contact or a TechnicalDocumentKind other than other.' }
+        reference: { type: string, description: The place in Regulation (EU) 2024/2847 the point comes from. }
+        state: { enum: [ready, attention, missing, not_applicable], description: 'ready: Aftory holds what the point asks for, not that its content is right.' }
+        reason: { type: string }
+        count: { type: [integer, 'null'] }
+        exploited: { type: [integer, 'null'], description: How many of count are known to be exploited (CISA KEV). }
+        date: { type: [string, 'null'], format: date-time }
+        documents: { type: array, items: { $ref: '#/components/schemas/Id' } }
+    TechnicalFileOverview:
+      type: object
+      required: [releaseId, evaluatedAt, items, documents, packages, maxFileBytes, fileTypes]
+      properties:
+        releaseId: { $ref: '#/components/schemas/Id' }
+        evaluatedAt: { type: string, format: date-time }
+        items: { type: array, items: { $ref: '#/components/schemas/ReadinessItem' } }
+        documents: { type: array, items: { $ref: '#/components/schemas/TechnicalDocument' } }
+        packages: { type: array, items: { $ref: '#/components/schemas/TechnicalFilePackage' } }
+        maxFileBytes: { type: integer, minimum: 1 }
+        fileTypes: { type: array, items: { type: string } }
     PublicAdvisory:
       type: object
       required: [id, noticeId, productId, productName, vulnerabilityId, trackingId, language, title, state, publishedVersion, revision, createdAt, editedAt]

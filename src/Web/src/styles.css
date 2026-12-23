@@ -2726,3 +2726,39 @@ tr[aria-selected='true'] {
 .actions-row .exposure__all {
   margin-left: 0;
 }
+
+/* Technical documentation of a release (PSCP-102, docs/83) */
+.techfile-list th:first-child {
+  width: 38%;
+}
+
+.techfile-list th:nth-child(2) {
+  width: 9.5rem;
+}
+
+.techfile-where {
+  display: block;
+  margin-top: 0.25rem;
+}
+
+.techfile-note {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.techfile-language {
+  max-width: 16rem;
+}
+
+.techfile-more > td {
+  padding-block: 0.75rem;
+}
+
+.techfile-more .form + details {
+  margin-top: 1rem;
+}
+
+.techfile-versions {
+  margin: 0.5rem 0 0;
+  padding-left: 1.25rem;
+}

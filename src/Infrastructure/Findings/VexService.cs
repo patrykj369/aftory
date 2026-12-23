@@ -235,6 +235,21 @@ public sealed class VexService(AftoryDbContext db, ReleaseAssessments assessment
     /// <summary>A VEX document with the release's approved assessments only; drafts and decisions under review are left out.</summary>
     public async Task<(byte[] Document, string FileName, int Statements)?> ExportAsync(Guid releaseId, VexFormat format, CancellationToken ct)
     {
+        if (await BuildAsync(releaseId, format, ct) is not { } export)
+        {
+            return null;
+        }
+
+        // A VEX document is what a customer is told: record that it left, and what it contained.
+        audit.Add("vex.exported", db.CurrentTenantId, objectType: "release", objectId: releaseId.ToString(),
+            details: new { format = SnakeEnumPublic.ToWire(format), statements = export.Statements, sha256 = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(export.Document)) });
+        await db.SaveChangesAsync(ct);
+        return export;
+    }
+
+    /// <summary>The same document without an audit entry, for a technical documentation package (PSCP-102), which is audited itself.</summary>
+    internal async Task<(byte[] Document, string FileName, int Statements)?> BuildAsync(Guid releaseId, VexFormat format, CancellationToken ct)
+    {
         var subject = await db.Releases.AsNoTracking().Where(r => r.Id == releaseId)
             .Join(db.Products, r => r.ProductId, p => p.Id, (r, p) => new { p.ExternalId, p.Name, Release = r.ExternalId, r.RegisteredAt })
             .SingleOrDefaultAsync(ct);
@@ -259,10 +274,6 @@ public sealed class VexService(AftoryDbContext db, ReleaseAssessments assessment
             : VexDocuments.WriteOpenVex(exportSubject, statements);
         var stem = $"{subject.ExternalId}-{subject.Release}".Replace('/', '_');
         var name = format == VexFormat.Cyclonedx ? $"{stem}.vex.cdx.json" : $"{stem}.openvex.json";
-        // A VEX document is what a customer is told: record that it left, and what it contained.
-        audit.Add("vex.exported", tenant, objectType: "release", objectId: releaseId.ToString(),
-            details: new { format = SnakeEnumPublic.ToWire(format), statements = statements.Count, sha256 = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(bytes)) });
-        await db.SaveChangesAsync(ct);
         return (bytes, Name(name), statements.Count);
     }
 

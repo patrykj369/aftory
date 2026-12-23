@@ -125,6 +125,7 @@ app.MapAdvisoryEndpoints();
 app.MapAlertEndpoints();
 app.MapNoticeEndpoints();
 app.MapPublicAdvisoryEndpoints();
+app.MapTechnicalFileEndpoints();
 app.MapAiEndpoints();
 app.MapDataQuestionEndpoints();
 app.MapReportingEndpoints();

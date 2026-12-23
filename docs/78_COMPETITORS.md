@@ -25,9 +25,9 @@ Różnica jest w dowodzie. ArtefactFlow pisze o swojej bazie instalacji: „It r
 | Plan zbierania brakujących dowodów | Tak | Nie podano | Nie podano | Nie podano | Nie podano |
 | Komunikat do klientów | Tak, po akceptacji osoby | Tak, Enterprise | Advisory w portalu klienta | Wyniki skanów w portalu klienta | Nie dotyczy |
 | Zegar zgłoszeń CRA | Podatności | Podatności i incydenty, Enterprise | Nie podano | Nie podano | Nie podano |
-| Publiczne advisory CSAF | Tak, podpisane (PSCP-100, w PR 2026-12-23) | Tak, podpisane, Enterprise | Nie podano | Nie podano | Nie podano |
+| Publiczne advisory CSAF | Tak, podpisane (PSCP-100) | Tak, podpisane, Enterprise | Nie podano | Nie podano | Nie podano |
 | Przyjmowanie zgłoszeń podatności | Tak (PSCP-099) | Tak, każdy plan | Nie podano | Nie podano | Nie podano |
-| Dokumentacja techniczna wydania | **Nie** | Tak, od Business | Nie podano | Nie podano | Nie podano |
+| Dokumentacja techniczna wydania | Tak, lista braków i paczka (PSCP-102, w PR 2026-12-23) | Tak, od Business | Nie podano | Nie podano | Nie podano |
 | Portal klienta | **Nie** | Nie podano | Tak | Tak | Nie podano |
 | Na własnym serwerze | Tak | Nie podano | Tak, open source | Nie sprawdzono | Tak, open source |
 | Cena publiczna | Nieustalona | 125, 750 i 2000 EUR/mies. netto, wyżej wycena | Community za darmo; Pro od 80, Business od 160 USD/mies.; Enterprise od 59 000 USD/rok | Nie sprawdzono | Za darmo |

@@ -3,7 +3,7 @@
 
 [← Zgłoszenia podatności](81_VULNERABILITY_REPORTS.md) · [Komunikaty do klientów](70_CUSTOMER_NOTICES.md) · [CRA: zakres i luki](77_CRA_SCOPE.md) · [Model zagrożeń](47_THREAT_MODEL.md) · [Decyzje: ADR-030](09_DECISIONS_RISKS.md)
 
-Status: PSCP-100, do akceptacji w PR.
+Status: PSCP-100, zaakceptowane i scalone 2026-12-23 (PR #86).
 
 - **AC PSCP-100:** z zatwierdzonej wersji komunikatu (§1), bez danych klientów (§3), walidacja schematem (§4), podpis (§5), jawna publikacja przez osobę (§1, §2), HTML i JSON do pobrania (§6).
 
