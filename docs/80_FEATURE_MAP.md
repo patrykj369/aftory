@@ -1,0 +1,40 @@
+<!-- SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 -->
+# 80. Mapa funkcji: co Aftory już ma, a co trzeba dodać
+
+[← Community i umowy](79_COMMERCIAL_TERMS.md) · [Porównanie z konkurencją](78_COMPETITORS.md) · [CRA](77_CRA_SCOPE.md) · [Backlog](../TO_DO_TASKS.md) · [Ukończone](../DONE_TASKS.md)
+
+Stan na 2026-12-23. „Jest” znaczy: na main, z testami w repozytorium (DONE_TASKS). Nie znaczy: sprawdzone u prawdziwego klienta, bo pilotażu jeszcze nie było.
+
+## 1. Funkcje
+
+| Obszar | Jest | Do dodania | Zadanie |
+|---|---|---|---|
+| Produkty i wydania | Rejestr, manifesty, rozpoznawanie wydań, koniec wsparcia, kanały i terminy | Dokumentacja techniczna i gotowość wydania | PSCP-102 |
+| SBOM i VEX | CycloneDX JSON i XML, SPDX, OpenVEX, import i eksport | — | — |
+| Klienci i instalacje | Rejestr, import CSV, synchronizacja z CRM, flota, raporty cykliczne | Widok dla klienta | PSCP-103 |
+| Dowód, co działa | SDK .NET i Java, pomiar przez operatora, podpisane raporty offline, planer luk | Pomiar potwierdzony na Windows/IIS | pilotaż, PSCP-055 |
+| Wykrywanie podatności | Monitoring OSV, NVD, MSRC, KEV; Dependency-Track; Trivy, Grype, OSV-Scanner, SARIF; EPSS z pliku | Zgłoszenia od badaczy i klientów | PSCP-099 |
+| Alerty | Reguły, kanały, eskalacja, webhooki, Slack, Teams | — | — |
+| Naprawa | Kampanie, plan, zadania, wyjątki, zamknięcie z dowodem, Jira | Test z prawdziwą Jirą | pilotaż, PSCP-055 |
+| Komunikacja z klientami | Szkic z odbiorcami, akceptacja, wysyłka, historia, pakiet dowodów w PDF | Publiczne advisory w CSAF | PSCP-100 |
+| Zgłoszenia CRA | Terminy 24 h, 72 h i 14 dni dla podatności, ślad, materiał do zgłoszenia | Poważne incydenty | PSCP-101 |
+| Pomoc AI | Opcjonalna, lokalna lub własny dostawca: objaśnienia, szkice, pytania o dane | — | — |
+| Dostęp i bezpieczeństwo | Role, logowanie firmowe, tokeny API, izolacja organizacji, audyt | — | — |
+| Instalacja | Docker Compose, kopie, aktualizacja, monitoring | — | — |
+
+## 2. Poza funkcjami
+
+| Obszar | Jest | Do zrobienia | Zadanie |
+|---|---|---|---|
+| Pierwsze wydanie | Skrypt budujący paczkę, SBOM, sumy kontrolne | Polityka zgłoszeń, ocena ryzyka i okres wsparcia przed publikacją | PSCP-104 |
+| Licencja dla firm | Projekty Community, umowy i warunków wkładów | Akceptacja treści, wersja 1.0 i angielska | PSCP-058 |
+| Strona | Gotowa technicznie | Domena, pierwsze wydanie, pomiar GPU, zgoda | PSCP-072, PSCP-073 |
+| Sprawdzenie wartości | Laboratorium i zestaw demo | Benchmark z konkurencją i pilotaż | PSCP-054, PSCP-055 |
+
+## 3. Kolejność
+
+Właściciel polecił 2026-12-23 działać dalej według listy z [docs/78](78_COMPETITORS.md) §4: PSCP-101, 099, 100, 102, 103. PSCP-104 musi być gotowe przed pierwszym publicznym wydaniem.
+
+## 4. Świadomie poza zakresem
+
+Własny skaner kodu, analiza binarna i firmware, rejestr paczek, dystrybucja aktualizacji (ADR-002), automatyczne naprawy, wysyłka do organów i deklarowanie zgodności z CRA.
