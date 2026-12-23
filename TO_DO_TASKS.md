@@ -62,11 +62,10 @@ Wszystkie pozycje M6 z 2026-12-10 są w DONE_TASKS.md (ostatnia PSCP-089, 2026-1
 
 ## Propozycje po porównaniu z konkurencją i mapie CRA (2026-12-23)
 
-Uzasadnienie i kolejność: [docs/78](docs/78_COMPETITORS.md) §4, [docs/77](docs/77_CRA_SCOPE.md) §3–5. Właściciel polecił 2026-12-23 realizować je po kolei: PSCP-101, 099, 100 i 102 (w DONE, PR #83, #85, #86 i #87), 103; PSCP-104 przed pierwszym publicznym wydaniem. Żadna funkcja nie wysyła niczego do organów ani klientów bez jawnej akcji osoby i nie deklaruje zgodności z CRA.
+Uzasadnienie i kolejność: [docs/78](docs/78_COMPETITORS.md) §4, [docs/77](docs/77_CRA_SCOPE.md) §3–5. Właściciel polecił 2026-12-23 realizować je po kolei: PSCP-101, 099, 100, 102 i 103 (w DONE, PR #83, #85, #86, #87 i #88); PSCP-104 przed pierwszym publicznym wydaniem. Żadna funkcja nie wysyła niczego do organów ani klientów bez jawnej akcji osoby i nie deklaruje zgodności z CRA.
 
 | ID | P | Zadanie | Zależności | AC / wymagania |
 |---|---|---|---|---|
-| PSCP-103 | P1 | Widok dla klienta: jego instalacje, advisory, SBOM i VEX | 084, 100 | Tylko odczyt, zakres jednego klienta, wygasający dostęp i odwołanie, audyt, testy izolacji; sposób wejścia wybrał właściciel 2026-12-23: link z kluczem, osobny portal bez dostępu do Aftory i zaszyfrowany plik. **Gotowe w PR** ([docs/84](docs/84_CUSTOMER_VIEW.md), ADR-032); do DONE po scaleniu |
 | PSCP-104 | P0 | Aftory jako produkt w rozumieniu CRA | — | Przed pierwszym publicznym wydaniem: `SECURITY.md` z kontaktem i polityką, ocena ryzyka, okres wsparcia (decyzja właściciela), procedura zgłoszeń art. 14, informacje z zał. II |
 
 ## Kolejne języki dla SDK (decyzja właściciela 2026-12-23)
@@ -77,7 +76,7 @@ Wspólne AC (ADR-026), dla każdego zadania 106–110: najpierw spike w labie, c
 
 | ID | P | Zadanie | Zależności | AC / wymagania |
 |---|---|---|---|---|
-| PSCP-105 | P1 | Wspólna specyfikacja kolektora i zestaw testów zgodności | 044, 089 | Jeden opis zachowania (opt-in i opt-out, token, kolejka, ponowienia, limity, logi bez sekretów) i jeden zestaw scenariuszy, który musi przejść każdy SDK; .NET i JVM przechodzą go bez zmiany zachowania; rozstrzygnięte, jak zapisać wydanie złożone z tysięcy plików źródłowych w limicie zdarzenia 1 MiB |
+| PSCP-105 | P1 | Wspólna specyfikacja kolektora i zestaw testów zgodności | 044, 089 | Jeden opis zachowania (opt-in i opt-out, token, kolejka, ponowienia, limity, logi bez sekretów) i jeden zestaw scenariuszy, który musi przejść każdy SDK; .NET i JVM przechodzą go bez zmiany zachowania; rozstrzygnięte, jak zapisać wydanie złożone z tysięcy plików źródłowych w limicie zdarzenia 1 MiB. **Gotowe w PR** ([docs/85](docs/85_COLLECTOR_SPEC.md), ADR-033); do DONE po scaleniu |
 | PSCP-106 | P1 | Collector SDK dla Pythona | 105 | Aplikacja webowa i worker; kilka procesów na węźle (np. Gunicorn); kod aplikacji i zależności z `site-packages`; sprawdzone, jak odróżnić plik zmieniony po imporcie |
 | PSCP-107 | P1 | Collector SDK dla Node.js (JavaScript i TypeScript) | 105 | CommonJS i ESM, aplikacja zwykła i w bundlu, tryb cluster; TypeScript mierzony jako wynikowy JavaScript |
 | PSCP-108 | P1 | Collector SDK dla C i C++ | 105 | Mała biblioteka z C ABI bez dużych zależności; tożsamość pliku wykonywalnego i załadowanych bibliotek współdzielonych; Linux i Windows opisane osobno; ograniczenie dla bibliotek linkowanych statycznie opisane wprost |

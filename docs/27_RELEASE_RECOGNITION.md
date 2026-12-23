@@ -13,7 +13,8 @@ Każde przyjęte zdarzenie (nie z kwarantanny) dostaje przy przyjęciu, w tej sa
 Wydanie R działa na węźle tylko wtedy, gdy **każdy** artefakt R jest załadowany ze swoją tożsamością:
 
 - zestaw .NET: ten sam MVID (lab, wniosek 1: MVID nie zmienia się po podmianie pliku pod działającym procesem);
-- plik bez MVID: ten sam SHA-256.
+- plik bez MVID: ten sam SHA-256;
+- katalog plików źródłowych (`tree:…`, ADR-033, [docs/85](85_COLLECTOR_SPEC.md) §3.4): ten sam skrót drzewa. Dla rozpoznania to zwykły artefakt bez MVID.
 
 Dodatkowe załadowane pliki nie przeszkadzają. Brak jednego artefaktu albo inna tożsamość wyklucza wydanie. Kandydatami są tylko wydania produktu tej instalacji. Etykieta wersji i `claimedReleaseExternalId` nadawcy nigdy nie decydują (T-REG-01: b102 i b103 to oba „1.4.1”). Gdy pasuje kilka wydań, a jedno zawiera wszystkie pozostałe, wygrywa ono. Gdy pasujące wydania się nie zawierają, wynik to `ambiguous` i żadne nie zostaje wybrane.
 

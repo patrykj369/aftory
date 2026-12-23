@@ -28,6 +28,9 @@
     <Project Path="src/Worker/Aftory.Worker.csproj" />
   </Folder>
   <Folder Name="/tests/" />
+  <Folder Name="/tests/CollectorConformance/">
+    <Project Path="tests/CollectorConformance/Aftory.CollectorConformance.csproj" />
+  </Folder>
   <Folder Name="/tests/IntegrationTests/">
     <Project Path="tests/IntegrationTests/Aftory.IntegrationTests.csproj" />
   </Folder>

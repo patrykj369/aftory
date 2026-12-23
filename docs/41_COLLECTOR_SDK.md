@@ -1,6 +1,6 @@
 # 41. Aftory Collector SDK dla .NET (PSCP-045)
 
-[← Status integracji](40_INTEGRATION_STATUS.md) · [Cykl życia wydań →](42_RELEASE_LIFECYCLE.md) · [Architektura i API](06_ARCHITECTURE_INTEGRATIONS.md) · [Pomiar operatora](39_OPERATOR_MEASUREMENT.md) · [Źródła dowodów](25_EVIDENCE_SOURCES.md) · [Laboratorium](../lab/README.md) · [SDK dla JVM](58_COLLECTOR_SDK_JVM.md)
+[← Status integracji](40_INTEGRATION_STATUS.md) · [Cykl życia wydań →](42_RELEASE_LIFECYCLE.md) · [Architektura i API](06_ARCHITECTURE_INTEGRATIONS.md) · [Pomiar operatora](39_OPERATOR_MEASUREMENT.md) · [Źródła dowodów](25_EVIDENCE_SOURCES.md) · [Laboratorium](../lab/README.md) · [SDK dla JVM](58_COLLECTOR_SDK_JVM.md) · [Wspólna specyfikacja](85_COLLECTOR_SPEC.md)
 
 Status: zaimplementowane w PSCP-045, do akceptacji w PR. Spełnia:
 
@@ -72,6 +72,7 @@ Stan SDK (`AftoryCollector.Status`: ostatnia obserwacja, ostatnie dostarczenie, 
 - **T-SDK-01** (`IntegrationTests/CollectorTests`): aplikacja to zestaw załadowany do procesu testu z własnego katalogu, więc SDK czyta prawdziwy moduł z pamięci. Start → `verified_observation` b1; heartbeat → nowa obserwacja; b2 podstawiony bez restartu → `review_required` z `file_changed_under_process`; restart na b2 → `verified_observation` b2.
 - **T-SDK-02** (ten sam plik): powtórka tego samego zdarzenia → 200 i jedna obserwacja; węzeł poza zakresem → 403, porzucone; zbyt duże → niewysłane; brak sieci → kolejka i zaplanowane ponowienie; odwołane poświadczenie → 401, porzucone, stan węzła bez zmian. Token nie występuje w treści zdarzenia.
 - **Jednostkowe** (`UnitTests/CollectorTests`): opt-in i opt-out, walidacja ustawień, token ze zmiennej, poprawne zdarzenie ingest v1, nagłówki, ponowienia i ich czasy, `Retry-After`, odrzucenia bez ponowień, kolejka z limitem, start i stop hosta przy wiszącym serwerze, odczyt w tym samym procesie z podmianą pliku, brak kodu serwera.
+- **Zestaw zgodności** (PSCP-105, [docs/85](85_COLLECTOR_SPEC.md) §4): 33 wspólne scenariusze na aplikacji `tests/CollectorConformance`.
 - **T-SDK-03 (lab):** `lab/lab.sh collector` i `lab\lab.ps1 collector` uruchamiają prawdziwy LabApp b102 z SDK w procesie (hook startowy, tylko w labie), z heartbeat co 10 s. Przebieg 2026-12-04 (Linux, bash i pwsh): b102; po podmianie bez restartu b102 do przeglądu; po restarcie unknown. Zgodne z EXPECTED.md.
 
 ## Narzut (pomiary 2026-12-04, Linux, .NET 10.0.15, pojedyncze przebiegi)

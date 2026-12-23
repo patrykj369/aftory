@@ -1,9 +1,9 @@
 <!-- SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 -->
 # 84. Widok dla klienta (PSCP-103)
 
-[← Dokumentacja techniczna](83_TECHNICAL_FILE.md) · [Komunikaty do klientów](70_CUSTOMER_NOTICES.md) · [Komunikaty publiczne](82_PUBLIC_ADVISORIES.md) · [VEX](52_VEX.md) · [Model zagrożeń](47_THREAT_MODEL.md) · [Decyzje: ADR-032](09_DECISIONS_RISKS.md)
+[← Dokumentacja techniczna](83_TECHNICAL_FILE.md) · [Komunikaty do klientów](70_CUSTOMER_NOTICES.md) · [Komunikaty publiczne](82_PUBLIC_ADVISORIES.md) · [VEX](52_VEX.md) · [Model zagrożeń](47_THREAT_MODEL.md) · [Decyzje: ADR-032](09_DECISIONS_RISKS.md) · [Specyfikacja kolektora →](85_COLLECTOR_SPEC.md)
 
-Status: PSCP-103, do akceptacji w PR.
+Status: PSCP-103, zaakceptowane w PR #88 (2026-12-23).
 
 - **AC PSCP-103:** tylko odczyt (§3, §6), zakres jednego klienta (§3), wygasający dostęp i odwołanie (§2, §5), audyt (§5), testy izolacji (§9). Decyzje właściciela, 2026-12-23: link z tajnym kodem bez konta; klient nie ma dostępu do Aftory, bo Aftory stoi w sieci firmy, więc dane trafiają do osobnego portalu albo do pliku.
 

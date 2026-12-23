@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://contracts.aftory.local/schemas/release-manifest.v1.schema.json",
   "title": "Release manifest v1",
-  "description": "SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0. Identity of one build (FR-011, ADR-004). A release is recognised on a node only when every listed artifact is observed with the same identity; .NET assemblies are matched by MVID, other files by digest. versionLabel is informational and never used to match. Computed from the artifacts actually shipped, never from a rebuild.",
+  "description": "SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0. Identity of one build (FR-011, ADR-004). A release is recognised on a node only when every listed artifact is observed with the same identity; .NET assemblies are matched by MVID, other files by digest. A directory of source files is one artifact named tree:<name> with the tree digest as its digest (ADR-033, docs/85 §3.4). versionLabel is informational and never used to match. Computed from the artifacts actually shipped, never from a rebuild.",
   "type": "object",
   "additionalProperties": false,
   "required": ["schemaVersion", "releaseExternalId", "versionLabel", "artifacts"],

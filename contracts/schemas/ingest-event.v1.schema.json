@@ -31,7 +31,7 @@
           "mvid": { "$ref": "common.v1.schema.json#/$defs/mvid" },
           "algorithm": { "const": "sha256" },
           "digest": {
-            "description": "Digest of the file when the process started. Null when the file could not be read.",
+            "description": "Digest of the file when the process started; for an artifact named tree:<name>, the tree digest of its files (ADR-033, docs/85 §3.4). Null when it could not be read.",
             "oneOf": [{ "$ref": "common.v1.schema.json#/$defs/sha256" }, { "type": "null" }]
           },
           "diskChangedSinceStartup": {
