@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 -->
 # 76. Podsumowania raportów, proponowane kroki i materiał do zgłoszeń CRA (PSCP-098)
 
-**Status:** PSCP-098 do akceptacji. Specyfikacja: [docs/67](67_AI_LLM_INTEGRATION.md) §5, FR-099–100, testy T-AI-01/06/07/08/09/10 ([docs/08](08_TEST_VALIDATION.md)). Opiera się na bramie [docs/71](71_AI_GATEWAY.md), prywatności [docs/73](73_AI_PRIVACY.md), kontroli z [docs/74](74_ADVISORY_ASSISTANT.md) §5 i odpowiedziach reguł z [docs/75](75_DATA_ASSISTANT.md).
+**Status:** PSCP-098 zaakceptowane 2026-12-23 (PR #81). Specyfikacja: [docs/67](67_AI_LLM_INTEGRATION.md) §5, FR-099–100, testy T-AI-01/06/07/08/09/10 ([docs/08](08_TEST_VALIDATION.md)). Opiera się na bramie [docs/71](71_AI_GATEWAY.md), prywatności [docs/73](73_AI_PRIVACY.md), kontroli z [docs/74](74_ADVISORY_ASSISTANT.md) §5 i odpowiedziach reguł z [docs/75](75_DATA_ASSISTANT.md).
 
 Trzy pomoce przy raportowaniu, każda w dwóch warstwach. Pierwszą liczą reguły i widzi ją każdy członek organizacji, także z AI wyłączonym. Druga jest opcjonalna: model ubiera wynik reguł w zdania, a człowiek je przegląda i sam kopiuje.
 
