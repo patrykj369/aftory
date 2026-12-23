@@ -44,6 +44,7 @@ LICENSE.md pozostaje bez zmian. Community dodaje prawa do PolyForm i żadnych ni
 | Instalacja | Środowisko produkcyjne produktu u klienta. Węzły, środowiska testowe i zapasowe się nie liczą |
 | Podmioty powiązane | Cała grupa kapitałowa ma jeden wspólny limit |
 | Przekroczenie limitu | 30 dni na informację, 90 dni na umowę albo powrót do limitu, bez kar. Potem Aftory nie pozwala dodać kolejnych instalacji (ADR-034, PSCP-113) |
+| Odnawianie | Klucz licencji wklejany raz, przedłużenie Aftory pobiera samo; bez internetu ręcznie (ADR-035) |
 | Kontrola | Klient sam podaje liczbę instalacji, najwyżej raz w roku. Bez telemetrii |
 | Udzielenie Community | E-mail i potwierdzenie. Właściciel wie, kto używa Aftory, co jest też potrzebne do informowania o podatnościach |
 | Koniec umowy | 90 dni na eksport. Klienci końcowi zachowują przekazane egzemplarze z SDK |
@@ -61,17 +62,19 @@ Kwoty netto. To jeszcze nie oferta: zaczną obowiązywać razem z wersją 1.0 um
 | do 1000 | 1999 zł | 19 190,40 zł |
 | powyżej 1000 | wycena | wycena |
 
-## 3b. Wnioski z modelu OpenBota (propozycje, 2026-12-23)
+## 3b. Wnioski z modelu OpenBota (2026-12-23)
+
+Właściciel zgadza się z tymi wnioskami. Zaczną obowiązywać razem z wersją 1.0 umów.
 
 OpenBot ma tę samą licencję publiczną (PolyForm Noncommercial) i osobną umowę dla firm. Przychodów tej firmy nie udało się potwierdzić.
 
-| Temat | OpenBot | Propozycja dla Aftory |
+| Temat | OpenBot | Aftory |
 |---|---|---|
 | Za co się płaci | Osoba, która się loguje | Bez zmian: aktywne instalacje (§3a) |
 | Zakup | [Stripe](https://openbot.run/terms), subskrypcja miesięczna lub roczna, bez rozmowy | Publiczne ceny i umowa, zakup online do 1000 instalacji, wyżej rozmowa. Do sprawdzenia: czy operator płatności obsłuży właściciela w jego formie prawnej |
 | Zmiana ceny | [Od następnego okresu, 30 dni uprzedzenia](https://openbot.run/commercial-license) | To samo |
-| Pilnowanie | [Serwer licencji, po 24 h bez połączenia brak nowych logowań](https://openbot.run/commercial-license) | Bez zmian: plik licencji bez internetu (ADR-034) |
-| Start | [Licencja dla firm bezpłatna do 1.12.2026](https://coldiq.com/university/openbot/is-openbot-free) (źródło wtórne) | Do decyzji właściciela |
+| Pilnowanie | [Serwer licencji, po 24 h bez połączenia brak nowych logowań](https://openbot.run/commercial-license) | Klucz, który odnawia się sam, a działa też bez internetu (ADR-035) |
+| Start | [Licencja dla firm bezpłatna do 1.12.2026](https://coldiq.com/university/openbot/is-openbot-free) (źródło wtórne) | Właściciel zgadza się na okres bez opłat, miesiąc albo kwartał (2026-12-23). Plan: kwartał dla firm, które przyjdą na start, potem 30 dni próby |
 | Dodatkowe przychody | [Serwery i kredyty](https://openbot.run/pl/pricing) | Nie teraz: Aftory działa u klienta |
 
 ## 4. Kto może sprzedawać

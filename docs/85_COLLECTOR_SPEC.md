@@ -3,7 +3,7 @@
 
 [← Widok dla klienta](84_CUSTOMER_VIEW.md) · [SDK dla .NET](41_COLLECTOR_SDK.md) · [SDK dla JVM](58_COLLECTOR_SDK_JVM.md) · [Rozpoznanie wydania](27_RELEASE_RECOGNITION.md) · [Kolejne języki](15_POST_RELEASE_INTELLIGENCE.md#22-kolejne-języki-sdk-2026-12-23) · [Kontrakty](../contracts/README.md) · [SDK dla Pythona →](86_COLLECTOR_SDK_PYTHON.md) · [SDK dla Node.js →](87_COLLECTOR_SDK_NODE.md) · [SDK dla C i C++ →](88_COLLECTOR_SDK_NATIVE.md) · [SDK dla PHP →](89_COLLECTOR_SDK_PHP.md) · [SDK dla Go i Rust →](90_COLLECTOR_SDK_GO_RUST.md)
 
-Status: zaimplementowane w PSCP-105, PR #89 (merge 138f01c, 2026-12-23), ADR-033. Python dodany w PSCP-106, Node.js w PSCP-107, C i C++ w PSCP-108, PHP w PSCP-109, Go i Rust w PSCP-110.
+Status: zaimplementowane w PSCP-105, PR #89 (merge 138f01c, 2026-12-23), ADR-033. Python dodany w PSCP-106, Node.js w PSCP-107, C i C++ w PSCP-108 (Windows: PSCP-111), PHP w PSCP-109, Go i Rust w PSCP-110.
 
 - **AC PSCP-105:** jeden opis zachowania (§2, §3), jeden zestaw scenariuszy dla każdego SDK (§4), .NET i JVM przechodzą go bez zmiany zachowania (§5), rozstrzygnięty zapis wydania z tysięcy plików źródłowych (§3.4).
 
@@ -157,7 +157,7 @@ Różnice widoczne w kodzie, których zestaw nie sprawdza:
 
 ## 7. Ograniczenia
 
-- Zestaw uruchomiono tylko na Linuksie; SDK dla C i C++, Go, Rust oraz PHP działają tylko tam i na innym systemie są pomijane. Na Windows podmiana załadowanego pliku może się nie udać (system go blokuje) i ten scenariusz może wymagać innego zapisu.
+- Na Windows uruchomiono zestaw tylko dla C i C++ (PSCP-111). Podmiana działającego pliku zaczyna się tam od zmiany jego nazwy, bo system nie pozwala go nadpisać. Pozostałe SDK sprawdzono na Linuksie; Go, Rust i PHP działają tylko tam i na innym systemie są pomijane.
 - Drzewa sprawdzono na wartościach wzorcowych i przez prawdziwe API na wydaniu z 9000 plików, a wysyłają je SDK dla Pythona, Node.js i PHP.
 - Zestaw nie sprawdza zużycia pamięci ani czasu. Każdy SDK mierzy je w swoim dokumencie.
 

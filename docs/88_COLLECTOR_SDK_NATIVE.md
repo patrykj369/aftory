@@ -1,16 +1,16 @@
 <!-- SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 -->
-# 88. Collector SDK dla C i C++ (PSCP-108)
+# 88. Collector SDK dla C i C++ (PSCP-108, PSCP-111)
 
 [← SDK dla Node.js](87_COLLECTOR_SDK_NODE.md) · [Specyfikacja kolektora](85_COLLECTOR_SPEC.md) · [SDK dla .NET](41_COLLECTOR_SDK.md) · [Rozpoznanie wydania](27_RELEASE_RECOGNITION.md) · [Zakres technologii](15_POST_RELEASE_INTELLIGENCE.md#21-zakres-wsparcia-technologicznego) · [Laboratorium](../lab/README.md) · [SDK dla PHP →](89_COLLECTOR_SDK_PHP.md)
 
-Status: zaimplementowane w PSCP-108, PR #92 (merge 7063947, 2026-12-23). Według ADR-026 to **natywna implementacja sprawdzona w labie na Linuksie**, nie zwalidowane wsparcie konkretnych środowisk (§8, §9).
+Status: Linux w PSCP-108, PR #92 (merge 7063947, 2026-12-23); Windows w PSCP-111. Według ADR-026 to **natywna implementacja sprawdzona w labie na Linuksie i na jednym komputerze z Windows 11**, nie zwalidowane wsparcie konkretnych środowisk (§8, §9).
 
 - **AC PSCP-108:** mała biblioteka z C ABI (§1), tożsamość pliku wykonywalnego i załadowanych bibliotek (§2, §3), Linux i Windows opisane osobno (§8), linkowanie statyczne (§2).
 - **Bez zmian w regułach zaufania i kontrakcie.** Biblioteki współdzielone są plikami, więc to zwykłe artefakty z SHA-256.
 
 ## 1. Integracja
 
-Biblioteka `aftory_collector` (`src/CollectorNative`): C11, jeden nagłówek, do użycia z C i C++. Jedyną zależnością jest `libcurl`, która służy do wysyłki.
+Biblioteka `aftory_collector` (`src/CollectorNative`): C11, jeden nagłówek, do użycia z C i C++, ten sam na Linuksie i Windows. Na Linuksie jedyną zależnością jest `libcurl`, która służy do wysyłki. Na Windows wystarczą biblioteki systemu. §1–§7 opisują Linuksa, różnice w Windows są w §8.
 
 ```cmake
 add_subdirectory(aftory-collector)
@@ -109,24 +109,74 @@ Metoda `collector-sdk-native-v1` **nie jest** w domyślnej polityce. Administrat
 
 Pierwszą obserwację wykonuje każdy proces roboczy, bo każdy musi sprawdzić własną pamięć. Kolejne czytają tylko pliki, które się zmieniły.
 
-## 8. Linux i Windows
+## 8. Windows
 
-**Linux** jest zaimplementowany i opisany wyżej.
+Ten sam nagłówek, te same ustawienia, metoda dowodu i manifest. Kompilator: MSVC albo MinGW-w64, Windows 10 lub Server 2016 i nowsze.
 
-**Windows nie jest zaimplementowany.** Na innym systemie CMake kończy się błędem. Projekt powstał z dokumentacji, bez próby na prawdziwej maszynie, więc jego założenia trzeba najpierw sprawdzić (PSCP-111):
+```c
+options.application_directory = "C:\\Program Files\\Shop";
+```
 
-| | Linux | Windows (projekt) |
-|---|---|---|
-| Lista załadowanych plików | `/proc/self/maps` | [`EnumProcessModulesEx`](https://learn.microsoft.com/en-us/windows/win32/api/psapi/nf-psapi-enumprocessmodulesex); lista może być niepełna, gdy w tej chwili ładuje się DLL |
-| Podmiana działającego pliku | Dozwolona; stary i-węzeł żyje do końca procesu | System [nie pozwala usunąć ani otworzyć do zapisu](https://learn.microsoft.com/en-us/windows-hardware/drivers/ifs/executable-images) pliku zmapowanego jako program. Zmiana nazwy w obrębie dysku jest możliwa, więc aktualizator może odsunąć stary plik i położyć nowy pod jego nazwą |
-| Dowód | Urządzenie i i-węzeł z jądra | Uchwyt otwarty przy pierwszej obserwacji i identyfikator pliku; do sprawdzenia, co system mówi o module po zmianie nazwy |
-| Pliki wydania | ELF | PE: `.exe` i `.dll` |
-| Wysyłka | libcurl | WinHTTP, bez dodatkowej zależności |
-| Wiele procesów | `fork()` | Brak `fork()`; osobne procesy tej samej usługi |
+- **Teksty są w UTF-8**, także ścieżki. Program, który bierze ścieżkę z `argv`, musi ją przekodować, jeśli może zawierać znaki spoza ASCII.
+- `-DBUILD_SHARED_LIBS=ON` daje `aftory_collector.dll`. Kto łączy się z nią bez CMake, definiuje `AFTORY_COLLECTOR_DLL`. DLL z kolektorem w środku zostaje w procesie do jego końca.
+- **Wydaniem są pliki PE**: `.exe`, `.dll`, a także `.node`, `.pyd` i inne o tej budowie. Decyduje nagłówek, nie rozszerzenie.
+
+### Skąd wiadomo, co działa
+
+Windows nie pozwala nadpisać ani usunąć działającego programu, ale pozwala zmienić nazwę jego pliku i całego katalogu. Tak działają aktualizatory. Próba na prawdziwym Windows 11 (NTFS, 2026-12-23) pokazała, że **sama ścieżka daje wtedy fałszywy dowód**:
+
+| Po podmianie | Co mówi system o działającym programie |
+|---|---|
+| Zmieniona nazwa pliku, nowy plik pod starą nazwą | `GetModuleFileName`: stara ścieżka, czyli nowy plik. `GetMappedFileName`: nowa nazwa starego pliku |
+| Zmieniona nazwa katalogu, nowy katalog pod starą nazwą | Każda funkcja podaje starą ścieżkę, czyli **nowy plik, który nie działa** |
+
+Dlatego ścieżka mówi kolektorowi tylko, gdzie szukać. Plik uznaje dopiero wtedy, gdy jądro potwierdzi, że to on jest w pamięci procesu (`NtAreMappedFilesTheSame`). Tej funkcji nie ma w dokumentacji Windows API; jest w nagłówkach dla sterowników i w systemie od Windows 2000. Gdyby jej zabrakło, skróty byłyby puste, a nie błędne.
+
+| Sytuacja | Wynik |
+|---|---|
+| Plik podmieniony, przed pierwszą obserwacją albo po niej | Skrót tego, co działa, i zmiana na dysku. Odsunięty plik (`shop.exe.old`) nie liczy się jako część wydania |
+| Katalog podmieniony po pierwszej obserwacji | Skrót tego, co działa, i zmiana na dysku |
+| Katalog podmieniony przed pierwszą obserwacją | Pusty skrót i zmiana na dysku. Nowy plik nie jest brany za działający |
+| Junction `current` przełączone na inny katalog | Zmiana na dysku. Przed pierwszą obserwacją: skrót działającego programu |
+| Dopisane bajty na końcu działającego pliku | Zmiana na dysku; pusty skrót, jeśli stało się to przed pierwszą obserwacją |
+
+Pozostałe wiersze tabeli z §3 obowiązują bez zmian. Kolektor nie trzyma otwartych plików, bo otwarty plik blokuje zmianę nazwy katalogu, czyli aktualizację.
+
+### Kilka procesów i zakończenie
+
+- Windows nie ma `fork()`. `start` woła każdy proces. Gdy program uruchamia procesy robocze z tego samego pliku `.exe`, liczy się start pierwszego z nich, a zdarzenie wysyła jeden.
+- Zamiast blokady pliku działa nazwany obiekt systemu, wspólny dla procesów jednej sesji. Obiektu, który utworzył inny użytkownik, kolektor nie uwzględnia.
+- Program kończy kolektor sam przy wyjściu z `main`. Gdy kolektor jest w DLL, kończy się razem z procesem, bez czekania.
+
+### Wysyłka
+
+WinHTTP, TLS 1.2 lub nowszy, certyfikat sprawdza magazyn Windows. Bez proxy, przekierowań i ciasteczek. Certyfikat firmowego CA trzeba dodać do magazynu komputera albo konta usługi.
+
+### Sprawdzone na Windows
+
+Komputer z Windows 11 Pro (kompilacja 26300, x64, NTFS), MSVC 19.51 z ostrzeżeniami jako błędami, 2026-12-23:
+
+- **Zestaw zgodności:** 33 z 33, w wersji statycznej i DLL, bez uzgodnionych różnic.
+- **Testy własne:** test jednostkowy i 26 testów na prawdziwych procesach, 5 pełnych przebiegów z rzędu. Pierwszy przebieg wykrył dwa błędy, które poprawiono: plik podany jako katalog był przyjmowany, a ścieżki z ukośnikami `/` nie działały.
+- **Prawdziwe zdarzenia w Aftory:** siedem zdarzeń nagranych na tym komputerze ([lab/native-windows](../lab/native-windows/record.mjs)) trafia do prawdziwego Aftory w teście `WindowsCollectorTests`. 7 z 7 zgodnych z oczekiwaniami zapisanymi przed nagraniem ([EXPECTED](../lab/EXPECTED.md)). Test przesuwa daty o stałą wartość. Aftory i kolektor nie działały w tej próbie jednocześnie; samą wysyłkę sprawdza zestaw zgodności.
+- **TLS, ręcznie:** certyfikat spoza magazynu odrzucony, zanim żądanie z tokenem wyszło; certyfikat publiczny przyjęty.
+
+| Narzut (Windows, pojedyncze pomiary) | Wynik |
+|---|---|
+| Pamięć programu testowego | 5,9 MiB bez kolektora, 9,4 MiB z nim (prywatna: 0,9 i 1,7 MiB) |
+| Pierwsze zdarzenie od uruchomienia programu | 76 ms |
+| Zakończenie programu, także przy wiszącym połączeniu | 2–3 ms |
+| Kod biblioteki | ok. 41 KB |
+
+Skaner antywirusowy potrafi przez kilka milisekund trzymać świeżo skopiowany plik i wtedy zmiana nazwy katalogu kończy się błędem, także bez kolektora. Aktualizator powinien ją powtórzyć.
+
+Powód błędu połączenia, na przykład niezaufany certyfikat, jest wiadomością informacyjną, a domyślnie widać tylko ostrzeżenia. Pokaże go funkcja z pola `log`. Tak samo jest na Linuksie.
 
 ## 9. Ograniczenia
 
-- Sprawdzone tylko na Linuksie x86-64 z glibc. musl (Alpine), ARM i starsze dystrybucje nieuruchomione; macOS i BSD nieobsługiwane.
+- Linux: sprawdzone na x86-64 z glibc. musl (Alpine), ARM i starsze dystrybucje nieuruchomione. macOS i BSD nieobsługiwane.
+- Windows: sprawdzone na jednym komputerze z Windows 11 (x64, NTFS, MSVC). Nieuruchomione: Windows Server, usługa Windows i IIS, ARM64, wersja 32-bitowa, ReFS i dyski sieciowe, kontenery Windows, program skompilowany MinGW.
+- Windows: przy podmianie całego katalogu, zanim program zostanie pierwszy raz sprawdzony, Aftory wie tylko, że działa co innego niż na dysku. Pomaga restart, którego aktualizacja i tak wymaga.
 - Zwykły błąd pamięci w aplikacji może uszkodzić także kolektor, bo działa w tym samym procesie. Kto kontroluje proces, kontroluje jego raport.
 - Kod zmieniony w pamięci (łatki na żywo, JIT) i kod spoza plików nie są widoczne.
 - Zapis w miejscu na załadowaną bibliotekę, bez skracania pliku, zmienia działający kod. Kolektor zgłasza zmianę na dysku, ale do restartu podaje skrót sprzed zapisu.
