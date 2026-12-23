@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 -->
 # Umowa komercyjna Aftory: abonament (projekt)
 
-> **PROJEKT z 2026-12-23.** Wzór do uzupełnienia, nie oferta w rozumieniu art. 66 Kodeksu cywilnego. Nie sprawdzał go prawnik. Wypełnionych umów i danych stron nie przechowywać w repozytorium. Kwoty w nawiasach kwadratowych ustala właściciel.
+> **PROJEKT z 2026-12-23.** Wzór do uzupełnienia, nie oferta w rozumieniu art. 66 Kodeksu cywilnego. Nie sprawdzał go prawnik. Wypełnionych umów i danych stron nie przechowywać w repozytorium. Ceny: docs/79 §3a.
 
 Uzasadnienie zapisów: [docs/79](../../docs/79_COMMERCIAL_TERMS.md). Definicje jak w §2 [Aftory Community](AFTORY_COMMUNITY.md); przy zawieraniu umowy przepisać je do jej treści.
 
@@ -14,11 +14,11 @@ Zawarta [data] pomiędzy:
 
 | Pole | Wartość |
 |---|---|
-| Limit Aktywnych Instalacji | [liczba] |
+| Limit Aktywnych Instalacji | [50 / 200 / 1000 / inny] |
 | Produkty objęte umową | [wszystkie / lista] |
 | Rozliczenie | [miesięczne / roczne z rabatem 20%] |
 | Początek | [data] |
-| Opłata | [kwota] netto za [miesiąc / rok], plus podatek VAT, jeśli jest należny |
+| Opłata | [299 / 799 / 1999 zł miesięcznie; 2870,40 / 7670,40 / 19 190,40 zł rocznie; inny limit: wycena] netto, plus podatek VAT, jeśli jest należny |
 | Wsparcie | [e-mail w dni robocze; czas pierwszej odpowiedzi: …] |
 | Kontakty stron | [adresy e-mail] |
 

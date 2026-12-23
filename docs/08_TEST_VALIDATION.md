@@ -71,7 +71,7 @@ Wywiady problemowe (12 niezależnych ISV) o ostatniej rzeczywistej kampanii, kos
 | G4 – wartość | W ≥ 2 z 3 retrospekcji co najmniej 30% mniej pracy weryfikacyjnej przy równym pokryciu i rygorze; ≥ 2 firmy potwierdzają wagę wyróżnika, porównanie z konkurentem wykonane. **Od 2026-12-23 tylko porównanie z konkurencją** (PSCP-054); retrospekcje u firm nie są prowadzone |
 | G5 – komercjalizacja | **Nie prowadzona od 2026-12-23** (docs/16 §6d). Zamiast niej odzew firm po publicznym wydaniu i marketingu (PSCP-112) |
 
-Etap III proponował również 50% skrócenia czasu ustalenia zakresu wpływu. To oddzielna metryka eksploracyjna, nie zamiennik progu 30% dla weryfikacji z etapu V. Progi robocze zamrozić przed testami, zapisać zmiany wraz z uzasadnieniem. Cena abonamentu 499–1499 PLN netto/mies. to hipoteza z wcześniejszego raportu, nie cennik. G3 pozwala na wydanie. Jeśli po wydaniu nie ma odzewu, rozważyć pivot/stop; nie zwiększać funkcjonalności tylko dla ratowania hipotezy.
+Etap III proponował również 50% skrócenia czasu ustalenia zakresu wpływu. To oddzielna metryka eksploracyjna, nie zamiennik progu 30% dla weryfikacji z etapu V. Progi robocze zamrozić przed testami, zapisać zmiany wraz z uzasadnieniem. Ceny abonamentu: docs/79 §3a; gotowość firm do zapłaty pozostaje niezbadana. G3 pozwala na wydanie. Jeśli po wydaniu nie ma odzewu, rozważyć pivot/stop; nie zwiększać funkcjonalności tylko dla ratowania hipotezy.
 
 Firma, która używa Aftory poza zakresem PolyForm, potrzebuje licencji komercyjnej albo pisemnej zgody właściciela praw (zob. [LICENSE.md](../LICENSE.md)). Bezpłatne użycie nie dowodzi, że firmy zapłacą. Testy osobiste i laboratoryjne nie wymagają budowy systemu rozliczeń.
 

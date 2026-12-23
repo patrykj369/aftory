@@ -12,7 +12,7 @@ Dokument przygotował Claude na podstawie tekstów ustaw. Nie sprawdzał go praw
 | Dokument | Do czego |
 |---|---|
 | [Aftory Community](../legal/drafts/AFTORY_COMMUNITY.md) | Bezpłatna licencja dla firm do 10 aktywnych instalacji, z prawem do SDK w produktach |
-| [Umowa komercyjna](../legal/drafts/UMOWA_KOMERCYJNA.md) | Abonament powyżej limitu Community: miesięczny albo roczny z rabatem 20% (właściciel, 2026-12-23), bez wpisanych kwot |
+| [Umowa komercyjna](../legal/drafts/UMOWA_KOMERCYJNA.md) | Abonament powyżej limitu Community: miesięczny albo roczny z rabatem 20%, ceny w §3a |
 | [Warunki wkładów](../legal/drafts/WARUNKI_WKLADOW.md) | Prawa do kodu od innych osób, potrzebne do licencjonowania komercyjnego |
 
 LICENSE.md pozostaje bez zmian. Community dodaje prawa do PolyForm i żadnych nie odbiera.
@@ -49,6 +49,18 @@ LICENSE.md pozostaje bez zmian. Community dodaje prawa do PolyForm i żadnych ni
 | Koniec umowy | 90 dni na eksport. Klienci końcowi zachowują przekazane egzemplarze z SDK |
 | Limit odpowiedzialności | Community: tylko to, czego nie wolno wyłączyć. Komercyjna: do 100% rocznych opłat |
 
+## 3a. Ceny (właściciel, 2026-12-23)
+
+Kwoty netto. To jeszcze nie oferta: zaczną obowiązywać razem z wersją 1.0 umów. Nie zbadano, ile firmy naprawdę zapłacą.
+
+| Aktywne instalacje | Miesięcznie | Rocznie (−20%) |
+|---|---|---|
+| do 10 (Community) | 0 zł | 0 zł |
+| do 50 | 299 zł | 2870,40 zł |
+| do 200 | 799 zł | 7670,40 zł |
+| do 1000 | 1999 zł | 19 190,40 zł |
+| powyżej 1000 | wycena | wycena |
+
 ## 4. Kto może sprzedawać
 
 Licencji może udzielić osoba fizyczna, bo do niej należą prawa. Sprzedaż jest jednak działalnością zarobkową. Bez rejestracji można ją prowadzić tylko w granicach art. 5 Prawa przedsiębiorców: przychód do 225% minimalnego wynagrodzenia w każdym kwartale i brak działalności gospodarczej przez ostatnie 60 miesięcy. Powyżej potrzebny jest wpis do CEIDG albo spółka. Podatki i ewentualny VAT trzeba ustalić z księgowym przed pierwszą umową płatną; tego dokumentu nie obejmują.
@@ -61,7 +73,7 @@ Osoba fizyczna odpowiada całym majątkiem. Limity z projektów zmniejszają ryz
 2. PSCP-104: polityka zgłoszeń podatności, ocena ryzyka i okres wsparcia, bo licencja Community może uruchomić obowiązki producenta z CRA ([docs/77](77_CRA_SCOPE.md) §2.2).
 3. Wersja 1.0 Community trafia do katalogu głównego i do paczki wydania; dochodzi wersja angielska.
 4. Strona i README opisują Community dopiero po publikacji. Dziś mówią, że firma potrzebuje osobnej, płatnej licencji.
-5. Ceny ustala właściciel. Kwoty z docs/14 pozostają hipotezami.
+5. Ceny są ustalone (§3a), ale obowiązują dopiero od publikacji.
 
 ## 6. Czego nie sprawdzono
 
