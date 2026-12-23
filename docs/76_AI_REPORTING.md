@@ -82,9 +82,17 @@ Każdy krok ma powody, liczbę i do 5 rekordów (`total` mówi, ilu dotyczy). Pu
 - `missing`: jest na to miejsce w Aftory, ale jest puste;
 - `by_person`: Aftory tego nie przechowuje (środki dla użytkowników, wrażliwość, skutki, sprawca) i nie zgaduje.
 
+Dla poważnego incydentu (PSCP-101, [docs/54](54_CRA_REPORTING_CLOCK.md) §1a) pola idą za treścią art. 14 ust. 4 CRA, a nie za przewodnikiem ENISA:
+
+| Etap | Z Aftory | Pisze człowiek |
+|---|---|---|
+| Wczesne ostrzeżenie | nazwa, produkt, podejrzenie działania bezprawnego (jeśli podane), państwa, czas wiedzy | podejrzenie, gdy przy otwarciu nie było wiadomo |
+| Zgłoszenie | jak wyżej, powód uznania za poważny, środek naprawczy | charakter, wstępna ocena, środki dla użytkowników, wrażliwość |
+| Raport końcowy | jak wyżej, poinformowanie użytkowników | szczegółowy opis, skutki, przyczyna, trwające środki zaradcze |
+
 Wpis w KEV pojawia się tylko, gdy istnieje, bo jego brak nie jest luką w danych.
 
-`cra_draft` v1 układa z zapisanych pól tekst. Tylko dla Administratora i Security Managera, tylko na adapterze lokalnym; adapter zewnętrzny daje `local_only_feature` i nie ma na to zgody. Listę braków pod tekstem i w skopiowanej wersji dodaje ekran z reguł, więc szkic, w którym model pominął brak, też go pokazuje. Szkic nie zapisuje się w sprawie i nigdzie nie jest wysyłany.
+`cra_draft` v2 układa z zapisanych pól tekst. Tylko dla Administratora i Security Managera, tylko na adapterze lokalnym; adapter zewnętrzny daje `local_only_feature` i nie ma na to zgody. Listę braków pod tekstem i w skopiowanej wersji dodaje ekran z reguł, więc szkic, w którym model pominął brak, też go pokazuje. Szkic nie zapisuje się w sprawie i nigdzie nie jest wysyłany.
 
 ## 6. Kontrola tekstu
 
@@ -124,6 +132,8 @@ Warunki: Intel Xeon 2.1 GHz, 4 rdzenie logiczne, bez GPU, 16 GB RAM, Ollama 0.40
 | qwen2.5:1.5b | `remediation_advice` | 2 z 2 | | 13 s / 23 s |
 | qwen2.5:1.5b | `cra_draft` | 1 z 2 | `compliance_claim` | 10 s / 10 s |
 
+`cra_draft` mierzono w wersji 1. Wersja 2 (PSCP-101) zmienia początek instrukcji i dodaje rodzaj sprawy; na modelu lokalnym jeszcze jej nie mierzono, sprawdzają ją tylko testy z adapterem syntetycznym.
+
 Osiem przypadków to próba działania, nie statystyka. „Przyjęte” znaczy tylko, że tekst przeszedł kontrole, więc odpowiedzi zostały też przeczytane (dane syntetyczne, osobny przebieg tej samej wersji):
 
 - **0.5b się nie nadaje.** Zamiast treści opisuje zadanie: „raport dotyczy kampanii”, „raport powinien zawierać…”. Część takich tekstów przechodzi kontrole, bo nie ma w nich nic fałszywego, tylko nic przydatnego.
@@ -138,7 +148,7 @@ Wniosek jest ten sam co w docs/75: funkcją jest wynik reguł, a opis modelem to
 
 ## 9. API i testy
 
-Kontrakt: `contracts/openapi/aftory-api.v1.yaml` (draft.52).
+Kontrakt: `contracts/openapi/aftory-api.v1.yaml` (draft.52, incydenty draft.53).
 
 | Zmiana | Uwagi |
 |---|---|

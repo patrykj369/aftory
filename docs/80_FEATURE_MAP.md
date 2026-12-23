@@ -17,7 +17,7 @@ Stan na 2026-12-23. „Jest” znaczy: na main, z testami w repozytorium (DONE_T
 | Alerty | Reguły, kanały, eskalacja, webhooki, Slack, Teams | — | — |
 | Naprawa | Kampanie, plan, zadania, wyjątki, zamknięcie z dowodem, Jira | Test z prawdziwą Jirą | pilotaż, PSCP-055 |
 | Komunikacja z klientami | Szkic z odbiorcami, akceptacja, wysyłka, historia, pakiet dowodów w PDF | Publiczne advisory w CSAF | PSCP-100 |
-| Zgłoszenia CRA | Terminy 24 h, 72 h i 14 dni dla podatności, ślad, materiał do zgłoszenia | Poważne incydenty | PSCP-101 |
+| Zgłoszenia CRA | Terminy dla podatności (24 h, 72 h, 14 dni) i poważnych incydentów (24 h, 72 h, miesiąc), ślad, materiał do zgłoszenia | — | — |
 | Pomoc AI | Opcjonalna, lokalna lub własny dostawca: objaśnienia, szkice, pytania o dane | — | — |
 | Dostęp i bezpieczeństwo | Role, logowanie firmowe, tokeny API, izolacja organizacji, audyt | — | — |
 | Instalacja | Docker Compose, kopie, aktualizacja, monitoring | — | — |
@@ -33,7 +33,7 @@ Stan na 2026-12-23. „Jest” znaczy: na main, z testami w repozytorium (DONE_T
 
 ## 3. Kolejność
 
-Właściciel polecił 2026-12-23 działać dalej według listy z [docs/78](78_COMPETITORS.md) §4: PSCP-101, 099, 100, 102, 103. PSCP-104 musi być gotowe przed pierwszym publicznym wydaniem.
+Właściciel polecił 2026-12-23 działać dalej według listy z [docs/78](78_COMPETITORS.md) §4: PSCP-101 (zrobione), 099, 100, 102, 103. PSCP-104 musi być gotowe przed pierwszym publicznym wydaniem.
 
 ## 4. Świadomie poza zakresem
 

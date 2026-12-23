@@ -49,7 +49,7 @@ Kolejność według: czy wymaga tego CRA, czy ma to najbliższy konkurent i ile 
 
 | Kolejność | Zadanie | Dlaczego | Wielkość |
 |---|---|---|---|
-| 1 | **PSCP-101** Poważne incydenty w zegarze CRA | Obowiązek działa od 11.09.2026, a Aftory obsługuje tylko podatności. Rozszerzenie istniejącego modułu | mała |
+| 1 | **PSCP-101** Poważne incydenty w zegarze CRA | Zrobione 2026-12-23 ([docs/54](54_CRA_REPORTING_CLOCK.md) §1a). Obowiązek działa od 11.09.2026 | mała |
 | 2 | **PSCP-099** Przyjmowanie zgłoszeń podatności | CRA wymaga polityki i kontaktu. ArtefactFlow ma to w każdym planie, CVD Portal za darmo | średnia |
 | 3 | **PSCP-100** Publiczne advisory w CSAF 2.0 | CRA wymaga publicznej informacji o naprawionej podatności. Treść już mamy w zatwierdzanych komunikatach | średnia |
 | 4 | **PSCP-102** Dokumentacja techniczna i gotowość wydania | Zbiera to, co Aftory już wie, i pokazuje braki. Potrzebne przed 11.12.2027 | średnia |

@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Aftory API
-  version: 1.0.0-draft.52
+  version: 1.0.0-draft.53
   summary: Versioned HTTP contract of the Aftory platform (PSCP-004).
   description: |
     Contract-first description of the MVP API (docs/06 §3). `x-aftory-status` says whether an
@@ -50,7 +50,7 @@ tags:
   - name: Integrations
   - name: Pipeline
   - name: CRA
-    description: Reporting clock for actively exploited vulnerabilities (CRA art. 14). A trail only; Aftory sends nothing to ENISA or a CSIRT.
+    description: Reporting clock for actively exploited vulnerabilities and severe incidents (CRA art. 14). A trail only; Aftory sends nothing to ENISA or a CSIRT.
   - name: Notifications
     description: >-
       Optional outgoing webhooks (PSCP-086, docs/55), administrator only. Sent from this server to hosts the installation's
@@ -3644,9 +3644,11 @@ paths:
       tags: [CRA]
       operationId: openCraCase
       description: >-
-        States that the manufacturer became aware of an actively exploited vulnerability at `awareAt`, which starts the
-        24-hour early warning and 72-hour notification clocks (CRA art. 14(2)). One open case per vulnerability and
-        product. Security Manager or administrator. Audited as cra.case_opened. Aftory sends nothing anywhere.
+        States that the manufacturer became aware of an actively exploited vulnerability or, with `kind` severe_incident
+        (PSCP-101), of a severe incident that affects the product's security, at `awareAt`. That starts the 24-hour early
+        warning and 72-hour notification clocks (CRA art. 14(2) and 14(4)). A vulnerability needs `vulnerabilityId`; an
+        incident needs `title` and `criterion` and takes no `vulnerabilityId`. One open case per vulnerability, or incident
+        title, and product. Security Manager or administrator. Audited as cra.case_opened. Aftory sends nothing anywhere.
       x-aftory-status: implemented
       x-aftory-task: PSCP-085
       parameters:
@@ -3657,12 +3659,16 @@ paths:
           application/json:
             schema:
               type: object
-              required: [vulnerabilityId, awareAt, awarenessSource]
+              required: [awareAt, awarenessSource]
               properties:
-                vulnerabilityId: { type: string, description: A vulnerability identifier known to the organisation. }
+                kind: { $ref: '#/components/schemas/CraCaseKind', description: vulnerability when left out. }
+                vulnerabilityId: { type: [string, 'null'], description: 'A vulnerability identifier known to the organisation; required for a vulnerability, refused for an incident.' }
+                title: { type: [string, 'null'], maxLength: 200, description: A short name for an incident; required for one. }
+                criterion: { oneOf: [{ $ref: '#/components/schemas/CraIncidentCriterion' }, { type: 'null' }], description: Required for an incident. }
+                maliciousSuspected: { type: [boolean, 'null'], description: 'For an incident: whether unlawful or malicious acts are suspected; null when not known yet.' }
                 productId: { type: [string, 'null'], format: uuid }
                 awareAt: { type: string, format: date-time, description: Not in the future. }
-                awarenessSource: { $ref: '#/components/schemas/CraAwarenessSource' }
+                awarenessSource: { $ref: '#/components/schemas/CraAwarenessSource', description: 'kev_catalogue only for a vulnerability.' }
                 awarenessNote: { type: [string, 'null'], maxLength: 2000 }
       responses:
         '201':
@@ -3708,10 +3714,11 @@ paths:
       tags: [CRA]
       operationId: recordCraStep
       description: >-
-        Records what was done and when (append-only). The first step of each report type counts for its clock; the final
-        report needs a corrective measure first, and its clock is 14 days from the first one. `awareness_corrected` and
-        `note` need a note; `closed` needs a closure (`completed` only after the final report, `not_actively_exploited`
-        with a note) and ends the trail (409 afterwards). `memberStates` only for an early warning (EU codes),
+        Records what was done and when (append-only). The first step of each report type counts for its clock. For a
+        vulnerability the final report needs a corrective measure first and is due 14 days after the first one; for a severe
+        incident it needs the notification first and is due one month after it. `awareness_corrected` and `note` need a
+        note; `closed` needs a closure (`completed` only after the final report; `not_actively_exploited` for a
+        vulnerability or `not_severe` for an incident, each with a note) and ends the trail (409 afterwards). `memberStates` only for an early warning (EU codes),
         `releaseId` only for a corrective measure. Security Manager or administrator. Audited as cra.step_recorded.
       x-aftory-status: implemented
       x-aftory-task: PSCP-085
@@ -8376,7 +8383,16 @@ components:
       enum: [early_warning_sent, notification_sent, corrective_measure_available, final_report_sent, users_informed, awareness_corrected, note, closed]
 
     CraClosure:
-      enum: [completed, not_actively_exploited]
+      enum: [completed, not_actively_exploited, not_severe]
+
+    CraCaseKind:
+      enum: [vulnerability, severe_incident]
+
+    CraIncidentCriterion:
+      enum: [data_or_functions, malicious_code]
+      description: >-
+        Why a person holds the incident to be severe (CRA art. 14(5)): it affects or can affect how the product protects
+        sensitive or important data or functions (a), or it led or can lead to malicious code in the product or a user's systems (b).
 
     WebhookFormat:
       enum: [generic, slack, teams]
@@ -8452,16 +8468,20 @@ components:
       type: object
       required: [dueAt, doneAt, state]
       properties:
-        dueAt: { type: [string, 'null'], format: date-time, description: Null while the final report waits for a corrective measure. }
+        dueAt: { type: [string, 'null'], format: date-time, description: Null while the final report waits for a corrective measure (vulnerability) or for the notification (incident). }
         doneAt: { type: [string, 'null'], format: date-time, description: The first step of this type. }
-        state: { enum: [due, overdue, done_on_time, done_late, waiting_for_corrective, not_required] }
+        state: { enum: [due, overdue, done_on_time, done_late, waiting_for_corrective, waiting_for_notification, not_required] }
 
     CraCase:
       type: object
-      required: [id, vulnerabilityId, productId, productName, awarenessSource, awarenessNote, openedAt, openedBy, exploitation, clock, steps]
+      required: [id, kind, vulnerabilityId, title, criterion, maliciousSuspected, productId, productName, awarenessSource, awarenessNote, openedAt, openedBy, exploitation, clock, steps]
       properties:
         id: { $ref: '#/components/schemas/Id' }
-        vulnerabilityId: { type: string }
+        kind: { $ref: '#/components/schemas/CraCaseKind' }
+        vulnerabilityId: { type: [string, 'null'], description: Null for an incident. }
+        title: { type: [string, 'null'], description: The name of an incident; null for a vulnerability. }
+        criterion: { oneOf: [{ $ref: '#/components/schemas/CraIncidentCriterion' }, { type: 'null' }] }
+        maliciousSuspected: { type: [boolean, 'null'], description: As known when the case was opened. }
         productId: { type: [string, 'null'], format: uuid }
         productName: { type: [string, 'null'] }
         awarenessSource: { $ref: '#/components/schemas/CraAwarenessSource' }
@@ -9107,11 +9127,12 @@ components:
         asOf: { type: string, format: date-time }
     CraReportMaterial:
       type: object
-      required: [caseId, stage, vulnerabilityId, fields, guide, asOf]
+      required: [caseId, stage, kind, vulnerabilityId, fields, guide, asOf]
       properties:
         caseId: { type: string, format: uuid }
         stage: { enum: [early_warning, notification, final_report] }
-        vulnerabilityId: { type: string }
+        kind: { $ref: '#/components/schemas/CraCaseKind' }
+        vulnerabilityId: { type: [string, 'null'], description: Null for an incident. }
         fields:
           type: array
           items:
@@ -9124,7 +9145,7 @@ components:
                 description: missing is empty in Aftory; by_person is something Aftory does not keep.
               values: { type: array, items: { type: string } }
               record: { oneOf: [{ $ref: '#/components/schemas/DataRecord' }, { type: 'null' }] }
-        guide: { type: string, description: The field guide the list follows. }
+        guide: { type: string, description: The field guide or the provision the list follows. }
         asOf: { type: string, format: date-time }
     AiTask:
       type: object

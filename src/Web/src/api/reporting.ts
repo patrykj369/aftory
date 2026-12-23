@@ -82,7 +82,8 @@ export interface CraMaterialField {
 export interface CraMaterial {
   caseId: string;
   stage: CraReportStage;
-  vulnerabilityId: string;
+  kind: 'vulnerability' | 'severe_incident';
+  vulnerabilityId: string | null;
   fields: CraMaterialField[];
   guide: string;
   asOf: string;

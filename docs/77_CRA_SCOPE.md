@@ -60,7 +60,7 @@ Od kategorii zależy, czy producent może sam ocenić zgodność. Załącznik II
 | Poprawki bezpieczeństwa bez zwłoki, bezpłatnie, z informacją dla użytkownika | zał. I cz. II pkt 8 | Komunikaty, kampania, dowód wdrożenia | Brak | Producent |
 | Okres wsparcia, co do zasady co najmniej 5 lat, z datą końca podaną przy zakupie | art. 13 ust. 8 i 19 | Koniec wsparcia per wydanie i kanał, wykrywanie EOL u klientów ([docs/42](42_RELEASE_LIFECYCLE.md)) | Data do pokazania klientom na zewnątrz (PSCP-102, PSCP-103) | Producent |
 | Zgłoszenie aktywnie wykorzystywanej podatności: 24 h, 72 h, raport do 14 dni od środka naprawczego | art. 14 ust. 1–2 | Zegar, ślad i materiał do zgłoszenia ([docs/54](54_CRA_REPORTING_CLOCK.md), [docs/76](76_AI_REPORTING.md)) | Samo złożenie w SRP zostaje przy osobie, bo SRP nie ma API | Producent |
-| Zgłoszenie poważnego incydentu: 24 h, 72 h, raport do miesiąca od zgłoszenia | art. 14 ust. 3–5 | Nic | Drugi rodzaj sprawy w zegarze (PSCP-101) | Producent |
+| Zgłoszenie poważnego incydentu: 24 h, 72 h, raport do miesiąca od zgłoszenia | art. 14 ust. 3–5 | Zegar, ślad i materiał do zgłoszenia ([docs/54](54_CRA_REPORTING_CLOCK.md) §1a) | Jak wyżej: składa osoba | Producent |
 | Poinformowanie użytkowników | art. 14 ust. 8 | Lista dotkniętych klientów z dowodem, zatwierdzany komunikat | Brak | Producent |
 | Dokumentacja techniczna, deklaracja UE, znak CE | art. 13, 28–32, zał. VII | Część danych: SBOM, oceny, raporty, pakiet dowodów | Eksport dokumentacji wydania z listą braków (PSCP-102). Deklaracji Aftory nie wystawia | Producent |
 
@@ -86,7 +86,7 @@ Terminy orientacyjne, bez zobowiązania. Funkcje prowadzi PSCP-078.
 | Kiedy | Co |
 |---|---|
 | Przed pierwszym wydaniem | PSCP-104: `SECURITY.md`, ocena ryzyka, okres wsparcia, procedura zgłoszeń dla samego Aftory |
-| Q1 2027 | PSCP-101 poważne incydenty, PSCP-099 przyjmowanie zgłoszeń |
+| Q1 2027 | PSCP-101 poważne incydenty (zrobione 2026-12-23), PSCP-099 przyjmowanie zgłoszeń |
 | Q2 2027 | PSCP-100 publiczne advisory w CSAF, PSCP-102 dokumentacja wydania |
 | Q3 2027 | PSCP-103 widok dla klienta; ponowna ocena kategorii Aftory i stanu norm |
 | Q4 2027 | Dokumentacja techniczna Aftory, ocena zgodności, decyzja o deklaracji przed 11.12.2027 |

@@ -12,7 +12,11 @@ const tenant = (roles: Role[]): Membership => ({ tenantId: 't1', slug: 'acme', n
 
 const item = (over: Partial<CraCase> = {}): CraCase => ({
   id: 'c1',
+  kind: 'vulnerability',
   vulnerabilityId: 'CVE-2099-0001',
+  title: null,
+  criterion: null,
+  maliciousSuspected: null,
   productId: 'p1',
   productName: 'Lab App',
   awarenessSource: 'customer_report',
@@ -36,9 +40,37 @@ const item = (over: Partial<CraCase> = {}): CraCase => ({
   ...over,
 });
 
+const incident = (over: Partial<CraCase> = {}): CraCase =>
+  item({
+    id: 'c3',
+    kind: 'severe_incident',
+    vulnerabilityId: null,
+    title: 'Build server access',
+    criterion: 'malicious_code',
+    maliciousSuspected: true,
+    clock: { ...item().clock, finalReport: { dueAt: null, doneAt: null, state: 'waiting_for_notification' } },
+    ...over,
+  });
+
 const candidates: CraCandidates = {
-  items: [{ vulnerabilityId: 'GHSA-xxxx-yyyy-zzzz', exploitation: { cve: 'CVE-2099-0003', viaAlias: true, kev: { dateAdded: '2026-12-10', dueDate: null, knownRansomware: false }, epss: null } }],
-  kev: { id: 'k1', kind: 'kev', fileName: 'kev.json', documentSha256: 'ab', size: 1, version: '1', publishedAt: null, entries: 1, importedAt: '2026-12-11T00:00:00Z', importedBy: null },
+  items: [
+    {
+      vulnerabilityId: 'GHSA-xxxx-yyyy-zzzz',
+      exploitation: { cve: 'CVE-2099-0003', viaAlias: true, kev: { dateAdded: '2026-12-10', dueDate: null, knownRansomware: false }, epss: null },
+    },
+  ],
+  kev: {
+    id: 'k1',
+    kind: 'kev',
+    fileName: 'kev.json',
+    documentSha256: 'ab',
+    size: 1,
+    version: '1',
+    publishedAt: null,
+    entries: 1,
+    importedAt: '2026-12-11T00:00:00Z',
+    importedBy: null,
+  },
   truncated: false,
 };
 
@@ -51,7 +83,20 @@ const client = (over: Partial<CraClient> = {}): CraClient => ({
     Promise.resolve(
       item({
         clock: { ...item().clock, earlyWarning: { dueAt: '2026-12-13T09:00:00Z', doneAt: '2026-12-13T10:00:00Z', state: 'done_late' } },
-        steps: [{ id: 's1', type: 'early_warning_sent', occurredAt: '2026-12-13T10:00:00Z', reference: 'SRP-1', memberStates: ['PL'], releaseId: null, closure: null, note: null, recordedAt: '2026-12-13T10:01:00Z', recordedBy: 'u1' }],
+        steps: [
+          {
+            id: 's1',
+            type: 'early_warning_sent',
+            occurredAt: '2026-12-13T10:00:00Z',
+            reference: 'SRP-1',
+            memberStates: ['PL'],
+            releaseId: null,
+            closure: null,
+            note: null,
+            recordedAt: '2026-12-13T10:01:00Z',
+            recordedBy: 'u1',
+          },
+        ],
       }),
     ),
   ),
@@ -84,8 +129,38 @@ describe('Cra', () => {
     expect(vi.mocked(api.openCraCase).mock.calls[0]?.[1]).toMatchObject({ vulnerabilityId: 'GHSA-xxxx-yyyy-zzzz', awarenessSource: 'kev_catalogue' });
   });
 
+  it('shows an incident by its name next to a vulnerability', async () => {
+    wrap(<Cra tenant={tenant(['viewer'])} client={client({ listCraCases: vi.fn(() => Promise.resolve([item(), incident()])) })} products={products} />);
+    expect((await screen.findByRole('link', { name: 'Build server access' })).getAttribute('href')).toBe('/cra/c3');
+    expect(screen.getByText('Severe incident')).toBeTruthy();
+    expect(screen.getByText('Waits for the notification')).toBeTruthy();
+  });
+
+  it('opens a case for a severe incident once it has a name and a reason', async () => {
+    const api = client();
+    wrap(<Cra tenant={tenant(['security-manager'])} client={api} products={products} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Severe incident' }));
+    const open = screen.getByRole('button', { name: 'Open case' }) as HTMLButtonElement;
+    fireEvent.change(screen.getByLabelText('Name of the incident'), { target: { value: ' Build server access ' } });
+    expect(open.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText('Why it is severe'), { target: { value: 'malicious_code' } });
+    expect(screen.queryByRole('option', { name: 'KEV catalogue' })).toBeNull();
+    fireEvent.click(open);
+    await vi.waitFor(() => expect(api.openCraCase).toHaveBeenCalled());
+    const sent = vi.mocked(api.openCraCase).mock.calls[0]?.[1];
+    expect(sent).toMatchObject({ kind: 'severe_incident', title: 'Build server access', criterion: 'malicious_code', maliciousSuspected: null });
+    expect(sent).not.toHaveProperty('vulnerabilityId');
+  });
+
   it('says when no KEV file is loaded, in Polish', async () => {
-    wrap(<Cra tenant={tenant(['administrator'])} client={client({ listCraCandidates: vi.fn(() => Promise.resolve({ items: [], kev: null, truncated: false })) })} products={products} />, 'pl');
+    wrap(
+      <Cra
+        tenant={tenant(['administrator'])}
+        client={client({ listCraCandidates: vi.fn(() => Promise.resolve({ items: [], kev: null, truncated: false })) })}
+        products={products}
+      />,
+      'pl',
+    );
     expect(await screen.findByText(/Nie wgrano pliku KEV/)).toBeTruthy();
     expect(await screen.findByText('Po terminie')).toBeTruthy();
   });
@@ -101,6 +176,20 @@ describe('CraCaseDetail', () => {
     expect(await screen.findByText('Done late')).toBeTruthy();
     expect(screen.getByText('SRP-1')).toBeTruthy();
     expect(vi.mocked(api.recordCraStep).mock.calls[0]?.[2]).toMatchObject({ type: 'early_warning_sent', memberStates: ['pl', 'de'] });
+  });
+
+  it('shows the rules of an incident and closes it as not severe', async () => {
+    const api = client({ getCraCase: vi.fn(() => Promise.resolve(incident())) });
+    wrap(<CraCaseDetail tenant={tenant(['security-manager'])} caseId="c3" client={api} />, 'pl');
+    expect(await screen.findByRole('heading', { name: 'Build server access' })).toBeTruthy();
+    expect(screen.getByText('miesiąc od złożenia zgłoszenia')).toBeTruthy();
+    expect(screen.getByText('Podejrzewane')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Krok'), { target: { value: 'closed' } });
+    expect(screen.queryByRole('option', { name: /nie była aktywnie wykorzystywana/ })).toBeNull();
+    fireEvent.change(screen.getByLabelText('Zamknięcie'), { target: { value: 'not_severe' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Zapisz' }));
+    await vi.waitFor(() => expect(api.recordCraStep).toHaveBeenCalled());
+    expect(vi.mocked(api.recordCraStep).mock.calls[0]?.[2]).toMatchObject({ type: 'closed', closure: 'not_severe' });
   });
 
   it('shows a closed case without the form', async () => {

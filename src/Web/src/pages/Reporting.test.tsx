@@ -77,6 +77,7 @@ const advice: RemediationAdvice = {
 const material: CraMaterial = {
   caseId: 'k1',
   stage: 'early_warning',
+  kind: 'vulnerability',
   vulnerabilityId: 'CVE-2026-0001',
   fields: [
     { key: 'vulnerability', state: 'recorded', values: ['CVE-2026-0001'], record: { kind: 'vulnerability', id: 'CVE-2026-0001', name: 'CVE-2026-0001' } },

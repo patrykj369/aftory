@@ -146,6 +146,26 @@ public class ReportingTests
             new(RemediationActions.CollectRuntimeEvidence, [RemediationReasons.EvidenceMissing], undecided, "installations", [], undecided),
         ], [], "test-v1", 1, DateTimeOffset.UnixEpoch);
 
+    [Fact]
+    public void The_model_is_told_that_the_case_is_an_incident_and_gets_codes_in_words()
+    {
+        var context = CraDraftFeature.Context(new CraDraft(Guid.Empty, CraDraftStages.Notification, null,
+        [
+            new("incident", CraFieldStates.Recorded, ["Build server access"]), new("malicious_suspected", CraFieldStates.Recorded, ["not_suspected"]),
+            new("aware_at", CraFieldStates.Recorded, ["2026-12-01T10:00:00Z"]), new("incident_criterion", CraFieldStates.Recorded, ["malicious_code"]),
+            new("incident_nature", CraFieldStates.ByPerson, []),
+        ], CraDrafts.IncidentGuide, DateTimeOffset.UnixEpoch, CraDraftKinds.SevereIncident));
+
+        Assert.Empty(AiContextPolicy.Apply(Cra, context, AiProviderLocation.Local).Omitted);
+        Assert.Equal("a severe incident", context.Items.Single(i => i.Id == CraDraftFeature.RequestId).Content["about"]!.GetValue<string>());
+        var all = string.Join(' ', context.Items.Select(i => i.Content.ToJsonString()));
+        Assert.Contains("aware of the incident", all, StringComparison.Ordinal);
+        Assert.Contains("not suspected", all, StringComparison.Ordinal);
+        Assert.Contains("incident nature", all, StringComparison.Ordinal);
+        Assert.DoesNotContain("exploit", all, StringComparison.Ordinal);
+        Assert.DoesNotContain("malicious_code", all, StringComparison.Ordinal);
+    }
+
     private static CraDraft Material(bool informed = false) => new(Guid.Empty, CraDraftStages.FinalReport, "CVE-2026-1",
     [
         new("vulnerability", CraFieldStates.Recorded, ["CVE-2026-1"]), new("aware_at", CraFieldStates.Recorded, ["2026-12-01T10:00:00Z"]),

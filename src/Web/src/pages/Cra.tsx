@@ -2,7 +2,20 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { ApiError } from '../api/client';
 import * as craApi from '../api/cra';
-import { awarenessSources, stepTypes, type AwarenessSource, type CraCandidates, type CraCase, type CraClosure, type CraStage, type CraStepType } from '../api/cra';
+import {
+  awarenessSources,
+  caseKinds,
+  incidentCriteria,
+  stepTypes,
+  type AwarenessSource,
+  type CraCandidates,
+  type CraCase,
+  type CraCaseKind,
+  type CraClosure,
+  type CraStage,
+  type CraStepType,
+  type IncidentCriterion,
+} from '../api/cra';
 import type { Membership } from '../api/identity';
 import * as productsApi from '../api/products';
 import type { Product } from '../api/products';
@@ -36,16 +49,15 @@ function StageCell({ stage }: { stage: CraStage }) {
   return (
     <>
       <span className={stageTag(stage)}>{t(`cra.state.${stage.state}` as MessageKey)}</span>
-      {when && (
-        <span className="observation__sub">
-          {t(stage.doneAt ? 'cra.doneAt' : 'cra.dueAt').replace('{time}', formatDateTime(new Date(when)))}
-        </span>
-      )}
+      {when && <span className="observation__sub">{t(stage.doneAt ? 'cra.doneAt' : 'cra.dueAt').replace('{time}', formatDateTime(new Date(when)))}</span>}
     </>
   );
 }
 
-/** CRA reporting clock for actively exploited vulnerabilities (PSCP-085): cases, KEV prompts and opening a case. */
+/** What a case is called: the vulnerability's identifier, or the name a person gave the incident. */
+const caseName = (c: CraCase) => c.vulnerabilityId ?? c.title ?? '';
+
+/** CRA reporting clock for exploited vulnerabilities (PSCP-085) and severe incidents (PSCP-101): cases, KEV prompts and opening a case. */
 export function Cra({ tenant, client = craApi, products = productsApi }: { tenant: Membership; client?: CraClient; products?: ProductsClient }) {
   const { t, formatDate } = useI18n();
   const [cases, setCases] = useState<Load<CraCase[]>>({ kind: 'loading' });
@@ -61,7 +73,11 @@ export function Cra({ tenant, client = craApi, products = productsApi }: { tenan
       () => !controller.signal.aborted && setCases({ kind: 'failed' }),
     );
     client.listCraCandidates(tenant.tenantId, controller.signal).then(setCandidates, () => undefined);
-    if (mayRecord) products.listProducts(tenant.tenantId, false, null, controller.signal).then((p) => setProductList(p.items), () => undefined);
+    if (mayRecord)
+      products.listProducts(tenant.tenantId, false, null, controller.signal).then(
+        (p) => setProductList(p.items),
+        () => undefined,
+      );
     return () => controller.abort();
   }, [client, products, tenant.tenantId, mayRecord]);
 
@@ -73,7 +89,7 @@ export function Cra({ tenant, client = craApi, products = productsApi }: { tenan
       <table className="table table--stack">
         <thead>
           <tr>
-            <th scope="col">{t('cra.vulnerability')}</th>
+            <th scope="col">{t('cra.case')}</th>
             <th scope="col">{t('cra.awareAt')}</th>
             <th scope="col">{t('cra.earlyWarning')}</th>
             <th scope="col">{t('cra.notification')}</th>
@@ -83,10 +99,11 @@ export function Cra({ tenant, client = craApi, products = productsApi }: { tenan
         <tbody>
           {items.map((c) => (
             <tr key={c.id}>
-              <td data-label={t('cra.vulnerability')}>
-                <Link href={`/cra/${c.id}`} className="mono">
-                  {c.vulnerabilityId}
+              <td data-label={t('cra.case')}>
+                <Link href={`/cra/${c.id}`} className={c.kind === 'vulnerability' ? 'mono' : undefined}>
+                  {caseName(c)}
                 </Link>
+                <span className="observation__sub">{t(`cra.kind.${c.kind}`)}</span>
                 {c.productName && <span className="observation__sub">{c.productName}</span>}
                 {c.clock.closure && <span className="observation__sub">{t(`cra.closure.${c.clock.closure}` as MessageKey)}</span>}
               </td>
@@ -161,14 +178,7 @@ export function Cra({ tenant, client = craApi, products = productsApi }: { tenan
       )}
 
       {mayRecord && (
-        <OpenCase
-          key={prefill}
-          tenant={tenant}
-          client={client}
-          products={productList}
-          vulnerabilityId={prefill}
-          onOpened={(c) => navigate(`/cra/${c.id}`)}
-        />
+        <OpenCase key={prefill} tenant={tenant} client={client} products={productList} vulnerabilityId={prefill} onOpened={(c) => navigate(`/cra/${c.id}`)} />
       )}
 
       {closed.length > 0 && (
@@ -195,13 +205,25 @@ function OpenCase({
   onOpened: (c: CraCase) => void;
 }) {
   const { t } = useI18n();
+  const [kind, setKind] = useState<CraCaseKind>('vulnerability');
   const [vulnerability, setVulnerability] = useState(vulnerabilityId);
+  const [title, setTitle] = useState('');
+  const [criterion, setCriterion] = useState<IncidentCriterion | ''>('');
+  const [malicious, setMalicious] = useState<'' | 'suspected' | 'not_suspected'>('');
   const [productId, setProductId] = useState('');
   const [awareAt, setAwareAt] = useState(localInput(new Date()));
   const [source, setSource] = useState<AwarenessSource>(vulnerabilityId ? 'kev_catalogue' : 'customer_report');
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const incident = kind === 'severe_incident';
+
+  const choose = (k: CraCaseKind) => {
+    setKind(k);
+    setError(null);
+    // The KEV catalogue lists vulnerabilities, so it is no source for an incident.
+    if (k === 'severe_incident' && source === 'kev_catalogue') setSource('internal_monitoring');
+  };
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -209,7 +231,10 @@ function OpenCase({
     setError(null);
     client
       .openCraCase(tenant.tenantId, {
-        vulnerabilityId: vulnerability.trim(),
+        kind,
+        ...(incident
+          ? { title: title.trim(), criterion: criterion || undefined, maliciousSuspected: malicious === '' ? null : malicious === 'suspected' }
+          : { vulnerabilityId: vulnerability.trim() }),
         productId: productId || null,
         awareAt: new Date(awareAt).toISOString(),
         awarenessSource: source,
@@ -219,7 +244,7 @@ function OpenCase({
         setBusy(false);
         setError(
           err instanceof ApiError && err.status === 409
-            ? t('cra.alreadyOpen')
+            ? t(incident ? 'cra.incidentAlreadyOpen' : 'cra.alreadyOpen')
             : err instanceof ApiError && err.errors
               ? Object.values(err.errors).flat().join(' ')
               : t('cra.failed'),
@@ -230,12 +255,47 @@ function OpenCase({
   return (
     <section className="panel" aria-labelledby="cra-new">
       <h2 id="cra-new">{t('cra.new')}</h2>
-      <p className="hint">{t('cra.newHint')}</p>
+      <div className="segmented" role="group" aria-label={t('cra.kind')}>
+        {caseKinds.map((k) => (
+          <button key={k} type="button" className="segmented__option" aria-pressed={kind === k} onClick={() => choose(k)}>
+            {t(`cra.kind.${k}`)}
+          </button>
+        ))}
+      </div>
+      <p className="hint">{t(incident ? 'cra.newIncidentHint' : 'cra.newHint')}</p>
       <form className="form" onSubmit={submit}>
-        <label className="field">
-          <span>{t('cra.vulnerability')}</span>
-          <input value={vulnerability} required maxLength={100} placeholder="CVE-2026-12345" onChange={(e) => setVulnerability(e.target.value)} />
-        </label>
+        {incident ? (
+          <>
+            <label className="field">
+              <span>{t('cra.incidentTitle')}</span>
+              <input value={title} required maxLength={200} placeholder={t('cra.incidentTitleHint')} onChange={(e) => setTitle(e.target.value)} />
+            </label>
+            <label className="field">
+              <span>{t('cra.criterion')}</span>
+              <select value={criterion} required onChange={(e) => setCriterion(e.target.value as IncidentCriterion | '')}>
+                <option value="">{t('cra.choose')}</option>
+                {incidentCriteria.map((c) => (
+                  <option key={c} value={c}>
+                    {t(`cra.criterion.${c}`)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="field">
+              <span>{t('cra.malicious')}</span>
+              <select value={malicious} onChange={(e) => setMalicious(e.target.value as typeof malicious)}>
+                <option value="">{t('cra.malicious.unknown')}</option>
+                <option value="suspected">{t('cra.malicious.suspected')}</option>
+                <option value="not_suspected">{t('cra.malicious.not_suspected')}</option>
+              </select>
+            </label>
+          </>
+        ) : (
+          <label className="field">
+            <span>{t('cra.vulnerability')}</span>
+            <input value={vulnerability} required maxLength={100} placeholder="CVE-2026-12345" onChange={(e) => setVulnerability(e.target.value)} />
+          </label>
+        )}
         <label className="field">
           <span>{t('cra.product')}</span>
           <select value={productId} onChange={(e) => setProductId(e.target.value)}>
@@ -254,11 +314,13 @@ function OpenCase({
         <label className="field">
           <span>{t('cra.source')}</span>
           <select value={source} onChange={(e) => setSource(e.target.value as AwarenessSource)}>
-            {awarenessSources.map((s) => (
-              <option key={s} value={s}>
-                {t(`cra.source.${s}` as MessageKey)}
-              </option>
-            ))}
+            {awarenessSources
+              .filter((s) => !incident || s !== 'kev_catalogue')
+              .map((s) => (
+                <option key={s} value={s}>
+                  {t(`cra.source.${s}` as MessageKey)}
+                </option>
+              ))}
           </select>
         </label>
         <label className="field">
@@ -270,7 +332,11 @@ function OpenCase({
             {error}
           </p>
         )}
-        <button type="submit" className="button-primary" disabled={busy || vulnerability.trim() === '' || !awareAt}>
+        <button
+          type="submit"
+          className="button-primary"
+          disabled={busy || (incident ? title.trim() === '' || !criterion : vulnerability.trim() === '') || !awareAt}
+        >
           {t('cra.openCase')}
         </button>
       </form>
@@ -313,6 +379,7 @@ export function CraCaseDetail({
     );
 
   const c = load.value;
+  const incident = c.kind === 'severe_incident';
   const time = (v: string | null) => (v ? <time dateTime={v}>{formatDateTime(new Date(v))}</time> : t('cra.notYet'));
   return (
     <>
@@ -320,9 +387,27 @@ export function CraCaseDetail({
         <nav aria-label={t('product.breadcrumb')} className="breadcrumb">
           <Link href="/cra">{t('cra.title')}</Link>
         </nav>
-        <h1 className="mono">{c.vulnerabilityId}</h1>
-        <p className="lead">{t('cra.caseLead')}</p>
+        <h1 className={incident ? undefined : 'mono'}>{caseName(c)}</h1>
+        <p className="lead">{t(incident ? 'cra.incidentLead' : 'cra.caseLead')}</p>
         <dl className="facts">
+          <div>
+            <dt>{t('cra.kind')}</dt>
+            <dd>{t(`cra.kind.${c.kind}`)}</dd>
+          </div>
+          {c.criterion && (
+            <div>
+              <dt>{t('cra.criterion')}</dt>
+              <dd>{t(`cra.criterion.${c.criterion}`)}</dd>
+            </div>
+          )}
+          {incident && (
+            <div>
+              <dt>{t('cra.malicious')}</dt>
+              <dd>
+                {t(c.maliciousSuspected === null ? 'cra.malicious.unknown' : c.maliciousSuspected ? 'cra.malicious.suspected' : 'cra.malicious.not_suspected')}
+              </dd>
+            </div>
+          )}
           <div>
             <dt>{t('cra.product')}</dt>
             <dd>{c.productName ?? t('cra.anyProduct')}</dd>
@@ -342,7 +427,11 @@ export function CraCaseDetail({
           {c.exploitation?.kev && (
             <div>
               <dt>KEV</dt>
-              <dd>{t('cra.kevAdded').replace('{cve}', c.exploitation.cve).replace('{date}', formatDate(new Date(c.exploitation.kev.dateAdded)))}</dd>
+              <dd>
+                {t('cra.kevAdded')
+                  .replace('{cve}', c.exploitation.cve)
+                  .replace('{date}', formatDate(new Date(c.exploitation.kev.dateAdded)))}
+              </dd>
             </div>
           )}
         </dl>
@@ -366,7 +455,7 @@ export function CraCaseDetail({
                 [
                   ['earlyWarning', 'cra.earlyWarningRule'],
                   ['notification', 'cra.notificationRule'],
-                  ['finalReport', 'cra.finalReportRule'],
+                  ['finalReport', incident ? 'cra.incidentFinalReportRule' : 'cra.finalReportRule'],
                 ] as const
               ).map(([key, rule]) => {
                 const s = c.clock[key];
@@ -423,8 +512,15 @@ export function CraCaseDetail({
 
 function RecordStep({ tenant, client, item, onRecorded }: { tenant: Membership; client: CraClient; item: CraCase; onRecorded: (c: CraCase) => void }) {
   const { t } = useI18n();
+  const incident = item.kind === 'severe_incident';
   const [type, setType] = useState<CraStepType>(
-    !item.clock.earlyWarning.doneAt ? 'early_warning_sent' : !item.clock.notification.doneAt ? 'notification_sent' : 'corrective_measure_available',
+    !item.clock.earlyWarning.doneAt
+      ? 'early_warning_sent'
+      : !item.clock.notification.doneAt
+        ? 'notification_sent'
+        : incident
+          ? 'final_report_sent'
+          : 'corrective_measure_available',
   );
   const [when, setWhen] = useState(localInput(new Date()));
   const [reference, setReference] = useState('');
@@ -496,7 +592,11 @@ function RecordStep({ tenant, client, item, onRecorded }: { tenant: Membership; 
             <span>{t('cra.closure')}</span>
             <select value={closure} onChange={(e) => setClosure(e.target.value as CraClosure)}>
               <option value="completed">{t('cra.closure.completed')}</option>
-              <option value="not_actively_exploited">{t('cra.closure.not_actively_exploited')}</option>
+              {incident ? (
+                <option value="not_severe">{t('cra.closure.not_severe')}</option>
+              ) : (
+                <option value="not_actively_exploited">{t('cra.closure.not_actively_exploited')}</option>
+              )}
             </select>
           </label>
         )}

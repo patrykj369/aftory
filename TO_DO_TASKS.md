@@ -60,13 +60,13 @@ Bez stałych cykli wydań: funkcje powstają po kolei, każda jako osobne zadani
 
 Wszystkie pozycje M6 z 2026-12-10 są w DONE_TASKS.md (ostatnia PSCP-089, 2026-12-15). Sekcja P1 funkcji jest zamknięta (PSCP-064 w DONE, 2026-12-16). 2026-12-17 właściciel wybrał PSCP-070/071 (design system w aplikacji, docs/63); etap 1 scalony (PR #66), etapy 2–4 w PR #67; oba wiersze są w DONE_TASKS.md.
 
-## Propozycje po porównaniu z konkurencją i mapie CRA (2026-12-23, czekają na wybór właściciela)
+## Propozycje po porównaniu z konkurencją i mapie CRA (2026-12-23)
 
-Uzasadnienie i kolejność: [docs/78](docs/78_COMPETITORS.md) §4, [docs/77](docs/77_CRA_SCOPE.md) §3–5. Nie rozpoczynać bez wyboru właściciela. Żadna funkcja nie wysyła niczego do organów ani klientów bez jawnej akcji osoby i nie deklaruje zgodności z CRA.
+Uzasadnienie i kolejność: [docs/78](docs/78_COMPETITORS.md) §4, [docs/77](docs/77_CRA_SCOPE.md) §3–5. Właściciel polecił 2026-12-23 realizować je po kolei: PSCP-101, 099, 100, 102, 103; PSCP-104 przed pierwszym publicznym wydaniem. Żadna funkcja nie wysyła niczego do organów ani klientów bez jawnej akcji osoby i nie deklaruje zgodności z CRA.
 
 | ID | P | Zadanie | Zależności | AC / wymagania |
 |---|---|---|---|---|
-| PSCP-101 | P1 | Poważne incydenty w zegarze CRA | 085, 098 | Drugi rodzaj sprawy (art. 14 ust. 3–5): 24 h, 72 h, raport do miesiąca od zgłoszenia; ślad tylko do dopisywania, materiał do zgłoszenia, bez wysyłki do SRP |
+| PSCP-101 | P1 | Poważne incydenty w zegarze CRA | 085, 098 | Drugi rodzaj sprawy (art. 14 ust. 3–5): 24 h, 72 h, raport do miesiąca od zgłoszenia; ślad tylko do dopisywania, materiał do zgłoszenia, bez wysyłki do SRP. Gotowe w PR, do scalenia (docs/54 §1a) |
 | PSCP-099 | P1 | Przyjmowanie zgłoszeń podatności (CVD) | 014 | Skrzynka zgłoszeń z triage i terminem odpowiedzi, `security.txt` i wzór polityki do publikacji; formularz publiczny opcjonalny i domyślnie wyłączony (limity, bez konta, threat model); przyjęte zgłoszenie staje się ustaleniem do oceny |
 | PSCP-100 | P1 | Publiczne advisory w CSAF 2.0 | 092, 061 | Z zatwierdzonej wersji komunikatu, bez danych klientów, walidacja schematem, podpis, jawna publikacja przez osobę, HTML i JSON do pobrania |
 | PSCP-102 | P1 | Dokumentacja techniczna i gotowość wydania | 011, 046, 061, 084 | Lista gotowości z brakami, miejsce na ocenę ryzyka i datę końca wsparcia, ZIP z manifestem SHA-256; mówi, czego nie zawiera |
