@@ -56,6 +56,7 @@ W tym repozytorium słowo „chroniony” zawsze dotyczy wskazanej podatności, 
 | [Specyfikacja kolektora](docs/85_COLLECTOR_SPEC.md) | Co robi każdy Collector SDK, wspólny zestaw testów zgodności i zapis wydania złożonego z tysięcy plików źródłowych |
 | [SDK dla Pythona](docs/86_COLLECTOR_SDK_PYTHON.md) | Co kolektor uznaje za wydanie aplikacji w Pythonie, kilka procesów (Gunicorn, Celery), manifest i ograniczenia |
 | [SDK dla Node.js](docs/87_COLLECTOR_SDK_NODE.md) | To samo dla JavaScriptu i TypeScriptu: dowód z pamięci V8, bundle, klaster, manifest i ograniczenia |
+| [SDK dla C i C++](docs/88_COLLECTOR_SDK_NATIVE.md) | Biblioteka dla programów na Linuksie: dowód z jądra, biblioteki współdzielone i linkowanie statyczne, procesy robocze, manifest, projekt dla Windows |
 | [Mapa funkcji](docs/80_FEATURE_MAP.md) | Co Aftory już ma, a co trzeba dodać, z numerami zadań |
 | [Community i umowy komercyjne (projekty)](docs/79_COMMERCIAL_TERMS.md) | Podstawy prawne i projekty dokumentów; nic nie obowiązuje przed publikacją |
 | [LICENSE.md](LICENSE.md) | Oficjalny tekst PolyForm Noncommercial 1.0.0 |

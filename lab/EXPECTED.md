@@ -147,3 +147,29 @@ T-REG-01 jak dla .NET: b102 i b103 mają tę samą etykietę, różne skróty `t
 8. **Powrót do starszej wersji.** Po b102 na tym samym węźle startuje b101. Oczekiwane: `verified_observation` lab-node-b101, czyli powrót do wersji podatnej jest widoczny.
 9. **Bundle.** Start b104. Oczekiwane: `verified_observation` lab-node-b104 i jeden artefakt `tree:app`.
 10. **Opt-out.** `AFTORY_COLLECTOR_DISABLED=true`: nic nie wychodzi, aplikacja działa.
+
+## Collector SDK dla C i C++ (PSCP-108, zapisane 2026-12-23 przed pierwszym uruchomieniem kroku `native`)
+
+Buildy aplikacji z [native/builds.json](native/builds.json): serwer w C++ (`bin/shopd`, kolektor wbudowany), który tworzy przez `fork` trzy procesy robocze. Każdy z nich ładuje `lib/libshop.so`, a ta `lib/liblz4.so.1`. Heartbeat co 10 s, prawdziwe Aftory (test `NativeCollectorTests`).
+
+Biblioteką z podatnością jest lz4, a nie zlib, jak w pierwszej wersji tej sekcji. Próba przed pierwszym uruchomieniem testu pokazała, że systemowy `libcurl`, z którego korzysta kolektor, ładuje systemowy `libz.so.1`, więc biblioteka o tej samej nazwie leżąca przy aplikacji i ładowana później przez `dlopen` nie zostaje użyta. To ograniczenie opisuje `docs/88_COLLECTOR_SDK_NATIVE.md`.
+
+| Build | Etykieta | lz4 | Wariant | Znana podatność |
+|---|---|---|---|---|
+| lab-native-b101 | 2.0.0 | 1.9.3 | baseline | CVE-2021-3520 |
+| lab-native-b102 | 2.0.1 | 1.10.0 | baseline | poprawiona |
+| lab-native-b103 | 2.0.1 | 1.9.3 | hotfix (inna biblioteka aplikacji) | jak b101 |
+| lab-native-b104 | 2.0.1 | 1.10.0 | b102 w jednym pliku, wszystko linkowane statycznie | jak b102 |
+
+T-REG-01 jak dla .NET: b102 i b103 mają tę samą etykietę, różne skróty `libshop.so` i `liblz4.so.1`. `shopd` jest w b101, b102 i b103 ten sam.
+
+1. **Start b102.** Oczekiwane: `verified_observation` lab-native-b102; dowód węzła to samo.
+2. **Heartbeat trzech procesów.** Przez 25 s przychodzą dwa albo trzy zdarzenia: raportuje jeden proces. Ten sam `processStartedAt`, inny `eventId`.
+3. **Podmiana bez restartu.** `liblz4.so.1` zastąpiona wersją 1.9.3. Oczekiwane: nadal lab-native-b102, `review_required` i oznaczona `liblz4.so.1`. Aplikacja odpowiada dalej z lz4 1.10.0.
+4. **Restart na mieszance plików.** Biblioteka aplikacji z b102, lz4 1.9.3. Oczekiwane: `unverified`, nigdy b102 ani b101.
+5. **Start b103.** Oczekiwane: `verified_observation` lab-native-b103, nie b102 mimo etykiety 2.0.1.
+6. **Bez metody w polityce.** Zdarzenie w kwarantannie (`method_not_in_policy`), ostrzeżenie w logu aplikacji, aplikacja działa.
+7. **Wymiana procesów bez zatrzymania serwera.** Działa b102, jego biblioteki zostają zastąpione bibliotekami b103, potem `SIGHUP`: serwer zostaje, procesy robocze są nowe. Oczekiwane: aplikacja odpowiada jako hotfix z lz4 1.9.3, a obserwacja to `verified_observation` lab-native-b103.
+8. **Powrót do starszej wersji.** Po b102 na tym samym węźle startuje b101. Oczekiwane: `verified_observation` lab-native-b101.
+9. **Linkowanie statyczne.** Start b104. Oczekiwane: `verified_observation` lab-native-b104 i jeden artefakt `shopd`; o lz4 w środku zdarzenie nie mówi.
+10. **Opt-out.** `AFTORY_COLLECTOR_DISABLED=true`: nic nie wychodzi, aplikacja działa.

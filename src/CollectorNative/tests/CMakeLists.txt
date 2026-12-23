@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# unit: the parts that need no process of their own. process.test.mjs: real processes, driven through `probe`.
+set(parts ../src/files.c ../src/process.c ../src/settings.c ../src/sha256.c ../src/text.c)
+add_executable(unit unit.c ${parts})
+add_executable(probe probe.c ${parts})
+add_library(one SHARED library.c)
+add_library(two SHARED library.c)
+target_compile_definitions(two PRIVATE ANSWER=2)
+add_executable(cpp-app app.cpp)
+foreach(target unit probe)
+  target_include_directories(${target} PRIVATE ../include ../src)
+  target_compile_options(${target} PRIVATE -Wall -Wextra -Werror)
+  set_target_properties(${target} PROPERTIES C_STANDARD 11)
+endforeach()
+target_link_libraries(probe PRIVATE ${CMAKE_DL_LIBS})
+target_link_libraries(cpp-app PRIVATE aftory_collector)
+target_compile_options(cpp-app PRIVATE -Wall -Wextra -Werror)
+
+add_test(NAME unit COMMAND unit)
+find_program(NODE node REQUIRED)
+add_test(NAME process COMMAND ${NODE} --test ${CMAKE_CURRENT_SOURCE_DIR}/process.test.mjs)
+set_tests_properties(process PROPERTIES ENVIRONMENT "BUILD=${CMAKE_BINARY_DIR}")

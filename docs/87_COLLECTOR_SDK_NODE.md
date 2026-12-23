@@ -1,9 +1,9 @@
 <!-- SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 -->
 # 87. Collector SDK dla Node.js (PSCP-107)
 
-[← SDK dla Pythona](86_COLLECTOR_SDK_PYTHON.md) · [Specyfikacja kolektora](85_COLLECTOR_SPEC.md) · [SDK dla .NET](41_COLLECTOR_SDK.md) · [SDK dla JVM](58_COLLECTOR_SDK_JVM.md) · [Rozpoznanie wydania](27_RELEASE_RECOGNITION.md) · [Zakres technologii](15_POST_RELEASE_INTELLIGENCE.md#21-zakres-wsparcia-technologicznego) · [Laboratorium](../lab/README.md)
+[← SDK dla Pythona](86_COLLECTOR_SDK_PYTHON.md) · [Specyfikacja kolektora](85_COLLECTOR_SPEC.md) · [SDK dla .NET](41_COLLECTOR_SDK.md) · [SDK dla JVM](58_COLLECTOR_SDK_JVM.md) · [Rozpoznanie wydania](27_RELEASE_RECOGNITION.md) · [Zakres technologii](15_POST_RELEASE_INTELLIGENCE.md#21-zakres-wsparcia-technologicznego) · [Laboratorium](../lab/README.md) · [SDK dla C i C++ →](88_COLLECTOR_SDK_NATIVE.md)
 
-Status: PSCP-107, do akceptacji w PR. Według ADR-026 to **natywna implementacja sprawdzona w labie na Linuksie**, nie zwalidowane wsparcie konkretnych środowisk (§8).
+Status: zaimplementowane w PSCP-107, PR #91 (merge 4c7294f, 2026-12-23). Według ADR-026 to **natywna implementacja sprawdzona w labie na Linuksie**, nie zwalidowane wsparcie konkretnych środowisk (§8).
 
 - **AC PSCP-107:** CommonJS i ESM (§3), aplikacja zwykła i w bundlu (§2, §7), tryb cluster (§4), TypeScript mierzony jako wynikowy JavaScript (§3).
 - **Bez zmian w regułach zaufania i kontrakcie.** To zwykłe zdarzenie runtime z drzewami plików (ADR-033).

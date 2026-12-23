@@ -15,6 +15,8 @@
 #   lab/lab.sh python    run them under Gunicorn with the Python collector against a real Aftory: start, heartbeat, swap, restart, reload (PSCP-106)
 #   lab/lab.sh node-build build the 4 Node.js lab builds, one of them a bundle, and their manifests (PSCP-107; Node.js 22+, npm registry)
 #   lab/lab.sh node      run them as a cluster with the Node.js collector against a real Aftory: start, heartbeat, swap, reload, rollback (PSCP-107)
+#   lab/lab.sh native-build build the 4 C++ lab builds, one of them static, and their manifests (PSCP-108; Linux, CMake, a C++17 compiler, libcurl headers; fetches lz4)
+#   lab/lab.sh native    run them with the collector for C and C++ against a real Aftory: start, heartbeat, swap, new workers, rollback (PSCP-108)
 #   lab/lab.sh sbom-formats SPDX JSON/tag-value and CycloneDX XML of Java build b101 from Syft and Trivy (PSCP-060; after java-build)
 #   lab/lab.sh ollama    a small local model on this CPU (Ollama in Docker) through the AI gateway and both local adapters;
 #                        writes lab/fixtures/ai/results.md (PSCP-094, T-AI-10). Models: AFTORY_LAB_OLLAMA_MODELS
@@ -268,6 +270,35 @@ node_run() {
   echo "result: $FIX/node/collector/results.md"
 }
 
+native_build() {
+  local dir="$OUT/native" fix="$FIX/native" version url sum
+  rm -rf "$dir" && mkdir -p "$dir/work" "$fix/releases"
+  node -e 'for (const [v, s] of Object.entries(require(process.argv[1]).sources)) console.log(v, s.url, s.sha256)' "$LAB/native/builds.json" |
+  while read -r version url sum; do
+    curl -fsSL "$url" -o "$dir/work/lz4-$version.tar.gz" </dev/null
+    echo "$sum  $dir/work/lz4-$version.tar.gz" | sha256sum --check --quiet
+    tar -xzf "$dir/work/lz4-$version.tar.gz" -C "$dir/work"
+  done
+  node -e 'for (const b of require(process.argv[1]).builds) console.log([b.id, b.label, b.lz4, b.variant, b.layout].join(" "))' "$LAB/native/builds.json" |
+  while read -r id label lz4 variant layout; do
+    echo "==> $id (label $label, lz4 $lz4, $variant, $layout)"
+    # Every build in a directory of the same length: the compiler may write the path into a file.
+    cmake -S "$LAB/native/app" -B "$dir/work/$id" -DCMAKE_BUILD_TYPE=Release -DCOLLECTOR="$ROOT/src/CollectorNative" -DLZ4_SOURCE="$dir/work/lz4-$lz4" \
+      -DLAB_LABEL="$label" -DLAB_VARIANT="$variant" -DLAB_LAYOUT="$layout" </dev/null >/dev/null
+    cmake --build "$dir/work/$id" --parallel --target all aftory-native-manifest </dev/null >/dev/null
+    cmake --install "$dir/work/$id" --prefix "$dir/$id" </dev/null >/dev/null
+    "$dir/work/$id/collector/aftory-native-manifest" --release "$id" --version "$label" --application-directory "$dir/$id" --out "$fix/releases/$id.json"
+  done
+}
+
+native_run() {
+  [ -d "$OUT/native/lab-native-b104" ] || native_build
+  rm -rf "$FIX/native/collector" && mkdir -p "$FIX/native/collector"
+  AFTORY_LAB_NATIVE="$LAB" dotnet test "$ROOT/tests/IntegrationTests" --nologo --filter "FullyQualifiedName~NativeCollectorTests" \
+    --logger "console;verbosity=normal"
+  echo "result: $FIX/native/collector/results.md"
+}
+
 sbom_formats() {
   local dir="$OUT/java/lab-java-b101" fix="$FIX/sbom-formats"
   [ -d "$dir" ] || java_build
@@ -321,9 +352,11 @@ case "${1:-}" in
   python) python_run ;;
   node-build) node_build ;;
   node) node_run ;;
+  native-build) native_build ;;
+  native) native_run ;;
   sbom-formats) sbom_formats ;;
   ollama) ollama_run ;;
   down) down ;;
   all) build && up && observe && swap && down ;;
-  *) sed -n '3,22p' "$0"; exit 2 ;;
+  *) sed -n '3,24p' "$0"; exit 2 ;;
 esac

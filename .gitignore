@@ -6,6 +6,9 @@ __pycache__/
 bin/
 obj/
 
+# CMake (collector SDK for C and C++, PSCP-108)
+src/CollectorNative/build*/
+
 # Maven (Java collector SDK and Java lab app, PSCP-089)
 target/
 *.user

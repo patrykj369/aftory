@@ -14,6 +14,8 @@ const repo = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const windows = process.platform === 'win32';
 const python = process.env.AFTORY_PYTHON ?? (windows ? 'python' : 'python3');
 const exec = promisify(execFile);
+/** Another build directory, for example one with sanitizers. */
+const nativeBuild = process.env.AFTORY_NATIVE_BUILD ?? join(repo, 'src/CollectorNative/build');
 
 async function tool(command, args, cwd = repo) {
   try {
@@ -162,6 +164,32 @@ export const sdks = {
       const name = (i) => `p${String(i).padStart(5, '0')}-${'x'.repeat(100)}`;
       for (let i = 0; i < count; i++) await pythonPackage(dir, name(i), `p${i}.py`, '');
     },
+  },
+
+  native: {
+    id: 'native',
+    method: 'collector-sdk-native-v1',
+    known: (scenario, expected) => expected,
+    async prepare() {
+      await tool('cmake', ['-S', 'src/CollectorNative', '-B', nativeBuild, '-DAFTORY_COLLECTOR_TESTS=ON']);
+      await tool('cmake', ['--build', nativeBuild, '--parallel']);
+    },
+    async install(dir) {
+      await mkdir(join(dir, 'app'), { recursive: true });
+      for (const file of ['conformance-app', 'libconformance.so']) await cp(join(nativeBuild, 'conformance', file), join(dir, 'app', file));
+    },
+    async launch(dir, s) {
+      const settings = without({
+        enabled: s.enabled, endpoint: s.endpoint, installation: s.installationExternalId, node: s.nodeExternalId, claimed: s.claimedReleaseExternalId,
+        directory: join(dir, 'app'), heartbeat: s.heartbeatSeconds, queue: s.maxQueuedEvents, timeout: s.requestTimeoutSeconds, retry: s.maxRetryDelaySeconds,
+      });
+      return { command: join(dir, 'app', 'conformance-app'), args: settings.map(([k, v]) => `${k}=${v}`) };
+    },
+    async replaceLoadedFile(dir) {
+      const name = 'libconformance.so';
+      return { name, newDigest: await replace(join(dir, 'app', name), await readFile(join(nativeBuild, 'conformance/libconformance_other.so'))) };
+    },
+    fill: (dir, bytes) => crowd(join(dir, 'app', 'libconformance.so'), join(dir, 'app'), '.so', bytes),
   },
 
   node: {

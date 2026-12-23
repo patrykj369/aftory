@@ -1,0 +1,31 @@
+{
+  "kind": "runtime",
+  "method": "collector-sdk-native-v1",
+  "eventId": "native-c1-1798051179487-1798051179508-1544",
+  "runtime": "native linux x86_64, glibc 2.39",
+  "artifacts": [
+    {
+      "name": "liblz4.so.1",
+      "digest": "3875cefcb7705291704f111644d70d5514ffa5c6daea9a62dab5b49eb6ab25c8",
+      "algorithm": "sha256",
+      "diskChangedSinceStartup": false
+    },
+    {
+      "name": "libshop.so",
+      "digest": "bbd9984015bb93a371d6a17a58cc12f7e968cf1aa3d3afb926068ed5e3b68ca3",
+      "algorithm": "sha256",
+      "diskChangedSinceStartup": false
+    },
+    {
+      "name": "shopd",
+      "digest": "683216f6c14009df171a489145b6289e6302aa2121dfecbf7e6cb9e8a087c030",
+      "algorithm": "sha256",
+      "diskChangedSinceStartup": false
+    }
+  ],
+  "observedAt": "2026-12-23T18:39:39.508Z",
+  "schemaVersion": 1,
+  "nodeExternalId": "c1",
+  "processStartedAt": "2026-12-23T18:39:39.487Z",
+  "installationExternalId": "lab-native-prod"
+}
