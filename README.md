@@ -49,6 +49,7 @@ W tym repozytorium słowo „chroniony” zawsze dotyczy wskazanej podatności, 
 | [Porównanie z konkurencją](docs/78_COMPETITORS.md) | Najbliżsi konkurenci, różnice i najważniejsze rzeczy do dodania |
 | [Zasady licencjonowania](docs/14_LICENSING.md) | Model komercyjny, dystrybucja, obowiązki i wyjątki PolyForm |
 | [Art direction witryny](docs/15_WEBSITE_ART_DIRECTION.md) | Paleta, materiały, światło, obiekty 3D, Afi, storyboard, system ruchu i budżet wydajności (v13) |
+| [Mapa funkcji](docs/80_FEATURE_MAP.md) | Co Aftory już ma, a co trzeba dodać, z numerami zadań |
 | [Community i umowy komercyjne (projekty)](docs/79_COMMERCIAL_TERMS.md) | Podstawy prawne i projekty dokumentów; nic nie obowiązuje przed publikacją |
 | [LICENSE.md](LICENSE.md) | Oficjalny tekst PolyForm Noncommercial 1.0.0 |
 | [NOTICE.md](NOTICE.md) | Właściciel praw, kontakt licencyjny i noty komponentów |

@@ -2483,6 +2483,21 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(30)")
                         .HasColumnName("awareness_source");
 
+                    b.Property<string>("Criterion")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("criterion");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("kind");
+
+                    b.Property<bool?>("MaliciousSuspected")
+                        .HasColumnType("boolean")
+                        .HasColumnName("malicious_suspected");
+
                     b.Property<DateTimeOffset>("OpenedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("opened_at");
@@ -2499,7 +2514,12 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
 
-                    b.Property<Guid>("VulnerabilityId")
+                    b.Property<string>("Title")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("title");
+
+                    b.Property<Guid?>("VulnerabilityId")
                         .HasColumnType("uuid")
                         .HasColumnName("vulnerability_id");
 
@@ -2509,7 +2529,10 @@ namespace Aftory.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("TenantId", "VulnerabilityId");
 
-                    b.ToTable("cra_cases", "aftory");
+                    b.ToTable("cra_cases", "aftory", t =>
+                        {
+                            t.HasCheckConstraint("CK_cra_cases_subject", "(kind = 'vulnerability' AND vulnerability_id IS NOT NULL AND title IS NULL AND criterion IS NULL AND malicious_suspected IS NULL)\nOR (kind = 'severe_incident' AND vulnerability_id IS NULL AND title IS NOT NULL AND criterion IS NOT NULL)");
+                        });
                 });
 
             modelBuilder.Entity("Aftory.Domain.Cra.CraStep", b =>
@@ -7143,8 +7166,7 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("TenantId", "VulnerabilityId")
                         .HasPrincipalKey("TenantId", "Id")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("Aftory.Domain.Cra.CraStep", b =>

@@ -13,6 +13,9 @@ export type CraMaterialClient = Pick<typeof reportingApi, 'getCraMaterial'>;
 
 const stateTag = { recorded: 'tag tag--flush tag--verified', missing: 'tag tag--flush tag--review', by_person: 'tag tag--flush tag--unknown' } as const;
 
+/** Fields whose values are codes, with the words for them. */
+const codedFields: Partial<Record<string, string>> = { severity: 'severity.', malicious_suspected: 'cra.malicious.', incident_criterion: 'cra.criterion.' };
+
 /**
  * What Aftory holds for one report of a CRA case, field by field, and what is missing (FR-099, docs/76 §5). It does not
  * say whether the report is due and sends nothing. A local model can help with the wording; a person checks, completes
@@ -49,8 +52,10 @@ export function CraMaterialPanel({
 
   const current = loaded?.stage === stage ? loaded : null;
   const material = current?.material ?? null;
-  const values = (f: CraMaterialField) =>
-    f.values.map((v) => (/^\d{4}-\d\d-\d\dT/.test(v) ? formatDateTime(new Date(v)) : f.key === 'severity' ? coded(t, v, 'severity.') : v));
+  const values = (f: CraMaterialField) => {
+    const words = codedFields[f.key];
+    return f.values.map((v) => (/^\d{4}-\d\d-\d\dT/.test(v) ? formatDateTime(new Date(v)) : words ? coded(t, v, words) : v));
+  };
   const plain =
     material?.fields
       .map((f) => `${coded(t, f.key, 'cra.field.')}: ${f.state === 'recorded' ? values(f).join(', ') : `[${t('cra.material.fill')}]`}`)

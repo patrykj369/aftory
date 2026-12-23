@@ -23,10 +23,14 @@ public sealed record CraResult<T>(CraOutcome Outcome, T? Value, string? Field = 
 
 public sealed record OpenCaseInput(string VulnerabilityId, Guid? ProductId, DateTimeOffset AwareAt, AwarenessSource Source, string? Note);
 
+public sealed record OpenIncidentInput(string Title, IncidentCriterion Criterion, bool? MaliciousSuspected, Guid? ProductId, DateTimeOffset AwareAt,
+    AwarenessSource Source, string? Note);
+
 public sealed record StepInput(CraStepType Type, DateTimeOffset OccurredAt, string? Reference, IReadOnlyList<string> MemberStates, Guid? ReleaseId,
     CraClosure? Closure, string? Note);
 
-public sealed record CraCaseView(CraCase Case, string VulnerabilityId, string? ProductName, ExploitSignal? Exploit, CraClock Clock,
+/// <summary>A case as it is now; <see cref="VulnerabilityId"/> is null for an incident.</summary>
+public sealed record CraCaseView(CraCase Case, string? VulnerabilityId, string? ProductName, ExploitSignal? Exploit, CraClock Clock,
     IReadOnlyList<CraStep> Steps);
 
 /// <summary>A vulnerability of this organisation that the loaded KEV catalogue lists and that has no CRA case yet.</summary>
@@ -35,8 +39,8 @@ public sealed record CraCandidate(string VulnerabilityId, ExploitSignal Signal);
 public sealed record CraCandidates(IReadOnlyList<CraCandidate> Items, ExploitDataImport? Kev, bool Truncated);
 
 /// <summary>
-/// CRA reporting clock for actively exploited vulnerabilities (PSCP-085, docs/54): a trail of when the manufacturer
-/// became aware and what it did when. Aftory computes the deadlines and keeps the trail; it sends nothing to ENISA or a
+/// CRA reporting clock for actively exploited vulnerabilities (PSCP-085) and severe incidents (PSCP-101, docs/54): a trail
+/// of when the manufacturer became aware and what it did when. Aftory computes the deadlines and keeps the trail; it sends nothing to ENISA or a
 /// CSIRT and states nothing about compliance.
 /// </summary>
 public sealed class CraCases(AftoryDbContext db, ExploitDataService exploits, AuditLog audit, IClock clock)
@@ -66,14 +70,9 @@ public sealed class CraCases(AftoryDbContext db, ExploitDataService exploits, Au
             return new(CraOutcome.Invalid, null, "vulnerabilityId", "Not a vulnerability known to this organisation.");
         }
 
-        if (input.ProductId is { } productId && !await db.Products.AnyAsync(p => p.Id == productId, ct))
+        if (await ProblemAsync(input.ProductId, input.AwareAt, now, ct) is { } problem)
         {
-            return new(CraOutcome.Invalid, null, "productId", "Not a product of this organisation.");
-        }
-
-        if (input.AwareAt > now + Skew)
-        {
-            return new(CraOutcome.Invalid, null, "awareAt", "When the manufacturer became aware: a time that has passed.");
+            return problem;
         }
 
         var same = await db.CraCases.AsNoTracking().Where(c => c.VulnerabilityId == vulnerability.Id && c.ProductId == input.ProductId).ToListAsync(ct);
@@ -101,6 +100,70 @@ public sealed class CraCases(AftoryDbContext db, ExploitDataService exploits, Au
         return new(CraOutcome.Ok, (await ViewsAsync([record], ct)).Single());
     }
 
+    /// <summary>A person states that a severe incident affects the product's security and since when it is known (CRA art. 14(3)).</summary>
+    public async Task<CraResult<CraCaseView>> OpenIncidentAsync(OpenIncidentInput input, Guid? actor, CancellationToken ct)
+    {
+        var now = clock.UtcNow;
+        if (input.Source == AwarenessSource.KevCatalogue)
+        {
+            return new(CraOutcome.Invalid, null, "awarenessSource", "The KEV catalogue lists vulnerabilities, not incidents.");
+        }
+
+        if (await ProblemAsync(input.ProductId, input.AwareAt, now, ct) is { } problem)
+        {
+            return problem;
+        }
+
+        var title = input.Title.Trim();
+        var same = (await db.CraCases.AsNoTracking().Where(c => c.Kind == CraCaseKind.SevereIncident && c.ProductId == input.ProductId).ToListAsync(ct))
+            .Where(c => string.Equals(c.Title, title, StringComparison.OrdinalIgnoreCase)).ToList();
+        if (same.Count > 0 && (await ViewsAsync(same, ct)).Any(v => v.Clock.IsOpen))
+        {
+            return new(CraOutcome.Conflict, null, Detail: "An open case for an incident with this name and product already exists.");
+        }
+
+        var record = new CraCase
+        {
+            Id = Guid.CreateVersion7(),
+            TenantId = Tenant,
+            Kind = CraCaseKind.SevereIncident,
+            Title = title,
+            Criterion = input.Criterion,
+            MaliciousSuspected = input.MaliciousSuspected,
+            ProductId = input.ProductId,
+            AwareAt = input.AwareAt.ToUniversalTime(),
+            AwarenessSource = input.Source,
+            AwarenessNote = Clean(input.Note),
+            OpenedAt = now,
+            OpenedBy = actor,
+        };
+        db.CraCases.Add(record);
+        // The name a person typed stays in the case; the audit log carries only the codes.
+        audit.Add("cra.case_opened", Tenant, objectType: "cra_case", objectId: record.Id.ToString(),
+            details: new
+            {
+                kind = SnakeEnumPublic.ToWire(record.Kind),
+                criterion = SnakeEnumPublic.ToWire(input.Criterion),
+                record.ProductId,
+                record.AwareAt,
+                source = SnakeEnumPublic.ToWire(record.AwarenessSource),
+            });
+        await db.SaveChangesAsync(ct);
+        return new(CraOutcome.Ok, (await ViewsAsync([record], ct)).Single());
+    }
+
+    private async Task<CraResult<CraCaseView>?> ProblemAsync(Guid? product, DateTimeOffset awareAt, DateTimeOffset now, CancellationToken ct)
+    {
+        if (product is { } productId && !await db.Products.AnyAsync(p => p.Id == productId, ct))
+        {
+            return new(CraOutcome.Invalid, null, "productId", "Not a product of this organisation.");
+        }
+
+        return awareAt > now + Skew
+            ? new(CraOutcome.Invalid, null, "awareAt", "When the manufacturer became aware: a time that has passed.")
+            : null;
+    }
+
     public async Task<CraResult<CraCaseView>> RecordAsync(Guid caseId, StepInput input, Guid? actor, CancellationToken ct)
     {
         if (await FindAsync(caseId, ct) is not { } view)
@@ -120,16 +183,22 @@ public sealed class CraCases(AftoryDbContext db, ExploitDataService exploits, Au
         }
 
         var note = Clean(input.Note);
+        var incident = view.Case.Kind == CraCaseKind.SevereIncident;
         var problem = input.Type switch
         {
-            CraStepType.FinalReportSent when view.Clock.CorrectiveAt is null =>
+            CraStepType.FinalReportSent when incident && view.Clock.Notification.DoneAt is null =>
+                ("type", "Record the incident notification first: the final report follows it."),
+            CraStepType.FinalReportSent when !incident && view.Clock.CorrectiveAt is null =>
                 ("type", "Record the corrective or mitigating measure first: the final report follows it."),
             CraStepType.AwarenessCorrected or CraStepType.Note when note is null => ("note", "Say why, 1–2000 characters."),
-            CraStepType.Closed when input.Closure is null => ("closure", "One of completed, not_actively_exploited."),
+            CraStepType.Closed when input.Closure is null || input.Closure == (incident ? CraClosure.NotActivelyExploited : CraClosure.NotSevere) =>
+                ("closure", $"One of completed, {(incident ? "not_severe" : "not_actively_exploited")}."),
             CraStepType.Closed when input.Closure == CraClosure.Completed && view.Clock.FinalReport.DoneAt is null =>
-                ("closure", "A case is completed once the final report is submitted; otherwise close it as not_actively_exploited."),
+                ("closure", $"A case is completed once the final report is submitted; otherwise close it as {(incident ? "not_severe" : "not_actively_exploited")}."),
             CraStepType.Closed when input.Closure == CraClosure.NotActivelyExploited && note is null =>
                 ("note", "Say what showed that it was not actively exploited."),
+            CraStepType.Closed when input.Closure == CraClosure.NotSevere && note is null =>
+                ("note", "Say what showed that the incident was not severe."),
             not CraStepType.Closed when input.Closure is not null => ("closure", "Only for closing the case."),
             not CraStepType.EarlyWarningSent when input.MemberStates.Count > 0 => ("memberStates", "Only for the early warning."),
             not CraStepType.CorrectiveMeasureAvailable when input.ReleaseId is not null => ("releaseId", "Only for the corrective measure."),
@@ -214,7 +283,7 @@ public sealed class CraCases(AftoryDbContext db, ExploitDataService exploits, Au
 
         var ids = cases.Select(c => c.Id).ToList();
         var steps = (await db.CraSteps.AsNoTracking().Where(s => ids.Contains(s.CaseId)).ToListAsync(ct)).ToLookup(s => s.CaseId);
-        var vulnerabilityIds = cases.Select(c => c.VulnerabilityId).Distinct().ToList();
+        var vulnerabilityIds = cases.Select(c => c.VulnerabilityId).OfType<Guid>().Distinct().ToList();
         var vulnerabilities = await db.Vulnerabilities.AsNoTracking().Where(v => vulnerabilityIds.Contains(v.Id)).ToDictionaryAsync(v => v.Id, v => v.Identifier, ct);
         var productIds = cases.Where(c => c.ProductId != null).Select(c => c.ProductId!.Value).Distinct().ToList();
         var products = await db.Products.AsNoTracking().Where(p => productIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id, p => p.Name, ct);
@@ -223,8 +292,8 @@ public sealed class CraCases(AftoryDbContext db, ExploitDataService exploits, Au
         return [.. cases.Select(c =>
         {
             var trail = steps[c.Id].OrderBy(s => s.OccurredAt).ThenBy(s => s.RecordedAt).ThenBy(s => s.Id).ToList();
-            return new CraCaseView(c, vulnerabilities[c.VulnerabilityId], c.ProductId is { } p ? products.GetValueOrDefault(p) : null,
-                signals.GetValueOrDefault(c.VulnerabilityId), CraDeadlines.Compute(c, trail, now), trail);
+            return new CraCaseView(c, c.VulnerabilityId is { } v ? vulnerabilities[v] : null, c.ProductId is { } p ? products.GetValueOrDefault(p) : null,
+                c.VulnerabilityId is { } s ? signals.GetValueOrDefault(s) : null, CraDeadlines.Compute(c, trail, now), trail);
         })];
     }
 

@@ -39,7 +39,7 @@ Alarmy są per organizacja i wynikają z tych samych widoków co ekrany (stan in
 | `source_degraded`, `source_quarantining` | warning | źródło, którego zdarzenia są odrzucane albo trafiają do kwarantanny | strona źródła |
 | `dependency_track_needs_action` | warning | synchronizacja Dependency-Track wymaga poprawki przez człowieka | Integracje |
 | `jobs_dead_lettered` | critical | zadania organizacji, które wyczerpały próby | Przegląd |
-| `cra_deadline_soon` | warning | termin CRA (24 h, 72 h, 14 dni) za mniej niż `Webhooks:CraWarningHours` (6 h); przypomnienie, bez „cleared” | sprawa CRA |
+| `cra_deadline_soon` | warning | termin CRA (24 h, 72 h, raport końcowy; podatność i incydent) za mniej niż `Webhooks:CraWarningHours` (6 h); przypomnienie, bez „cleared” | sprawa CRA |
 | `cra_deadline_missed` | critical | termin CRA minął, a krok nie jest zapisany | sprawa CRA |
 
 Alarmy instancji z docs/48 §2 (`worker_silent`, `outbox_lag` i inne) zostają przy monitoringu operatora (`/health/operations`, `aftoryctl status`): to liczby całej instancji, a webhooki należą do organizacji. Webhooki wysyła worker, więc o własnym zatrzymaniu i tak by nie powiadomił.

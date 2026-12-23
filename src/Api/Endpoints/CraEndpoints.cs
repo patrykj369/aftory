@@ -10,15 +10,16 @@ using Aftory.Infrastructure.Persistence.Configurations;
 namespace Aftory.Api.Endpoints;
 
 /// <summary>
-/// CRA reporting clock for actively exploited vulnerabilities (PSCP-085, docs/54). A trail of when the manufacturer became
-/// aware and what it did when; Aftory sends nothing to ENISA or a CSIRT and declares no compliance.
+/// CRA reporting clock for actively exploited vulnerabilities (PSCP-085) and severe incidents (PSCP-101, docs/54). A trail
+/// of when the manufacturer became aware and what it did when; Aftory sends nothing to ENISA or a CSIRT and declares no compliance.
 /// </summary>
 internal static class CraEndpoints
 {
     /// <summary>Stating awareness and recording reports is the manufacturer's regulatory decision: Security Manager or administrator.</summary>
     private static readonly Role[] Writers = [Role.Administrator, Role.SecurityManager];
 
-    public sealed record OpenCaseRequest(string? VulnerabilityId, Guid? ProductId, string? AwareAt, string? AwarenessSource, string? AwarenessNote);
+    public sealed record OpenCaseRequest(string? Kind, string? VulnerabilityId, string? Title, string? Criterion, bool? MaliciousSuspected, Guid? ProductId,
+        string? AwareAt, string? AwarenessSource, string? AwarenessNote);
 
     public sealed record StepRequest(string? Type, string? OccurredAt, string? Reference, string[]? MemberStates, Guid? ReleaseId, string? Closure,
         string? Note);
@@ -31,7 +32,7 @@ internal static class CraEndpoints
     public sealed record StepDto(Guid Id, string Type, DateTimeOffset OccurredAt, string? Reference, string[] MemberStates, Guid? ReleaseId, string? Closure,
         string? Note, DateTimeOffset RecordedAt, Guid? RecordedBy);
 
-    public sealed record CaseDto(Guid Id, string VulnerabilityId, Guid? ProductId, string? ProductName, string AwarenessSource, string? AwarenessNote,
+    public sealed record CaseDto(Guid Id, string Kind, string? VulnerabilityId, string? Title, string? Criterion, bool? MaliciousSuspected, Guid? ProductId, string? ProductName, string AwarenessSource, string? AwarenessNote,
         DateTimeOffset OpenedAt, Guid? OpenedBy, ExploitDataEndpoints.ExploitationDto? Exploitation, ClockDto Clock, IReadOnlyList<StepDto>? Steps);
 
     public sealed record CaseListDto(IReadOnlyList<CaseDto> Items);
@@ -58,9 +59,33 @@ internal static class CraEndpoints
         app.MapPost("/api/v1/cra-cases", async Task<IResult> (OpenCaseRequest input, MemberContext member, CraCases cases, CancellationToken ct) =>
             {
                 var errors = new Dictionary<string, string[]>();
-                if (string.IsNullOrWhiteSpace(input.VulnerabilityId))
+                // Clients written before incidents came send no kind.
+                var kind = string.IsNullOrEmpty(input.Kind) ? CraCaseKind.Vulnerability : CampaignEndpoints.Enum<CraCaseKind>(input.Kind, "kind", errors);
+                IncidentCriterion? criterion = null;
+                if (kind == CraCaseKind.SevereIncident)
                 {
-                    errors["vulnerabilityId"] = ["Required."];
+                    if (string.IsNullOrWhiteSpace(input.Title) || input.Title.Trim().Length > 200)
+                    {
+                        errors["title"] = ["A short name for the incident, 1–200 characters."];
+                    }
+
+                    criterion = CampaignEndpoints.Enum<IncidentCriterion>(input.Criterion, "criterion", errors);
+                    if (!string.IsNullOrEmpty(input.VulnerabilityId))
+                    {
+                        errors["vulnerabilityId"] = ["Not for an incident; open a separate case for an exploited vulnerability."];
+                    }
+                }
+                else if (kind == CraCaseKind.Vulnerability)
+                {
+                    if (string.IsNullOrWhiteSpace(input.VulnerabilityId))
+                    {
+                        errors["vulnerabilityId"] = ["Required."];
+                    }
+
+                    if (!string.IsNullOrEmpty(input.Title) || !string.IsNullOrEmpty(input.Criterion) || input.MaliciousSuspected is not null)
+                    {
+                        errors["kind"] = ["title, criterion and maliciousSuspected are only for a severe_incident."];
+                    }
                 }
 
                 var aware = CampaignEndpoints.Time(input.AwareAt, "awareAt", errors);
@@ -80,8 +105,11 @@ internal static class CraEndpoints
                     return TypedResults.ValidationProblem(errors);
                 }
 
-                var result = await cases.OpenAsync(new OpenCaseInput(input.VulnerabilityId!.Trim(), input.ProductId, aware!.Value, source!.Value,
-                    input.AwarenessNote), member.UserId, ct);
+                var result = kind == CraCaseKind.SevereIncident
+                    ? await cases.OpenIncidentAsync(new OpenIncidentInput(input.Title!, criterion!.Value, input.MaliciousSuspected, input.ProductId, aware!.Value,
+                        source!.Value, input.AwarenessNote), member.UserId, ct)
+                    : await cases.OpenAsync(new OpenCaseInput(input.VulnerabilityId!.Trim(), input.ProductId, aware!.Value, source!.Value,
+                        input.AwarenessNote), member.UserId, ct);
                 return Result(result, v => TypedResults.Created($"/api/v1/cra-cases/{v.Case.Id}", ToDto(v, withSteps: true)));
             })
             .WithName("OpenCraCase").WithTags("CRA").RequireTenant(Writers);
@@ -157,7 +185,8 @@ internal static class CraEndpoints
     private static CaseDto ToDto(CraCaseView v, bool withSteps)
     {
         var c = v.Clock;
-        return new(v.Case.Id, v.VulnerabilityId, v.Case.ProductId, v.ProductName, SnakeEnumPublic.ToWire(v.Case.AwarenessSource), v.Case.AwarenessNote,
+        return new(v.Case.Id, SnakeEnumPublic.ToWire(v.Case.Kind), v.VulnerabilityId, v.Case.Title,
+            v.Case.Criterion is { } criterion ? SnakeEnumPublic.ToWire(criterion) : null, v.Case.MaliciousSuspected, v.Case.ProductId, v.ProductName, SnakeEnumPublic.ToWire(v.Case.AwarenessSource), v.Case.AwarenessNote,
             v.Case.OpenedAt, v.Case.OpenedBy, ExploitDataEndpoints.ToDto(v.Exploit),
             new ClockDto(c.AwareAt, Stage(c.EarlyWarning), Stage(c.Notification), Stage(c.FinalReport), c.CorrectiveAt, c.UsersInformedAt,
                 c.IsOpen ? "open" : "closed", c.Closure is { } x ? SnakeEnumPublic.ToWire(x) : null, c.ClosedAt, c.NextDueAt),

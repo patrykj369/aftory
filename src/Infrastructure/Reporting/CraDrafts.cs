@@ -39,15 +39,24 @@ public sealed record CraDraftField(string Key, string State, IReadOnlyList<strin
 /// The material for one report of a CRA case (PSCP-098, FR-099, docs/76 §5): the platform's fields for that stage with what
 /// Aftory knows and what is missing. It does not say whether a report is due, sends nothing and declares no compliance.
 /// </summary>
-public sealed record CraDraft(Guid CaseId, string Stage, string VulnerabilityId, IReadOnlyList<CraDraftField> Fields, string Guide, DateTimeOffset AsOf);
+public sealed record CraDraft(Guid CaseId, string Stage, string? VulnerabilityId, IReadOnlyList<CraDraftField> Fields, string Guide, DateTimeOffset AsOf,
+    string Kind = CraDraftKinds.Vulnerability);
+
+public static class CraDraftKinds
+{
+    public const string Vulnerability = "vulnerability";
+    public const string SevereIncident = "severe_incident";
+}
 
 /// <summary>
-/// Reads the fields under the caller's tenant scope. The list follows the field guide ENISA published for its Single
-/// Reporting Platform (version 1.1, 2026-09-05); a person checks it against the platform itself.
+/// Reads the fields under the caller's tenant scope. For a vulnerability the list follows the field guide ENISA published
+/// for its Single Reporting Platform (version 1.1, 2026-09-05), for a severe incident the points of CRA art. 14(4)
+/// (PSCP-101); a person checks it against the platform itself.
 /// </summary>
 public sealed class CraDrafts(AftoryDbContext db, CraCases cases)
 {
     public const string Guide = "ENISA Single Reporting Platform field guide 1.1 (2026-09-05)";
+    public const string IncidentGuide = "Regulation (EU) 2024/2847 (CRA), art. 14(4)";
     public const int MaxVersions = 20;
 
     public async Task<CraDraft?> ReadAsync(Guid caseId, string stage, CancellationToken ct)
@@ -57,28 +66,27 @@ public sealed class CraDrafts(AftoryDbContext db, CraCases cases)
             return null;
         }
 
-        var id = view.VulnerabilityId;
+        var warned = view.Steps.Where(s => s.Type == CraStepType.EarlyWarningSent).OrderBy(s => s.RecordedAt).LastOrDefault();
+        var corrective = view.Steps.Where(s => s.Type == CraStepType.CorrectiveMeasureAvailable).OrderBy(s => s.OccurredAt).FirstOrDefault();
+        var release = corrective?.ReleaseId is { } rid
+            ? await db.Releases.AsNoTracking().Where(r => r.Id == rid).Select(r => new FixedRelease(r.Id, r.ExternalId, r.VersionLabel)).SingleOrDefaultAsync(ct)
+            : null;
+        var product = view.Case.ProductId is { } pid && view.ProductName is { } name ? new DataRecord("product", pid.ToString(), name) : null;
+        var measure = Field("corrective_measure", release is null ? null : new DataRecord("release", release.Id.ToString(), release.ExternalId),
+            corrective is null ? null : Time(corrective.OccurredAt), release?.VersionLabel);
+        var newest = view.Steps.Select(s => s.RecordedAt).Append(view.Case.OpenedAt).Max();
+        if (view.VulnerabilityId is not { } id)
+        {
+            return new(caseId, stage, null, Incident(view, stage, product, warned, measure), IncidentGuide, newest, CraDraftKinds.SevereIncident);
+        }
+
         var affected = await db.Assessments.AsNoTracking()
             .Where(a => a.VulnerabilityId == view.Case.VulnerabilityId && a.Status == AssessmentStatus.Approved && a.Outcome == AssessmentOutcome.Affected)
             .Join(db.Releases, a => a.ReleaseId, r => r.Id, (a, r) => new { r.ProductId, r.VersionLabel })
             .Where(r => view.Case.ProductId == null || r.ProductId == view.Case.ProductId).OrderBy(r => r.VersionLabel).ToListAsync(ct);
         var advisory = await db.Advisories.AsNoTracking().Where(a => (a.Identifier == id || a.Aliases.Contains(id)) && a.WithdrawnAt == null)
             .OrderByDescending(a => a.CvssScore != null).ThenBy(a => a.Identifier).FirstOrDefaultAsync(ct);
-        var warned = view.Steps.Where(s => s.Type == CraStepType.EarlyWarningSent).OrderBy(s => s.RecordedAt).LastOrDefault();
-        var corrective = view.Steps.Where(s => s.Type == CraStepType.CorrectiveMeasureAvailable).OrderBy(s => s.OccurredAt).FirstOrDefault();
-        var release = corrective?.ReleaseId is { } rid
-            ? await db.Releases.AsNoTracking().Where(r => r.Id == rid).Select(r => new { r.Id, r.ExternalId, r.VersionLabel }).SingleOrDefaultAsync(ct)
-            : null;
         var source = advisory is null ? null : new DataRecord("advisory", advisory.Identifier, advisory.Identifier);
-
-        static CraDraftField Field(string key, DataRecord? record, params string?[] values)
-        {
-            var own = values.Where(v => !string.IsNullOrWhiteSpace(v)).Select(v => v!).ToList();
-            return new(key, own.Count > 0 ? CraFieldStates.Recorded : CraFieldStates.Missing, own, own.Count > 0 ? record : null);
-        }
-
-        static CraDraftField Person(string key) => new(key, CraFieldStates.ByPerson, []);
-        var product = view.Case.ProductId is { } pid && view.ProductName is { } name ? new DataRecord("product", pid.ToString(), name) : null;
         var fields = new List<CraDraftField>
         {
             Field("vulnerability", new DataRecord("vulnerability", id, id), id),
@@ -98,8 +106,7 @@ public sealed class CraDrafts(AftoryDbContext db, CraCases cases)
             fields.Add(Field("description", source, advisory?.Summary));
             fields.Add(Field("severity", source, advisory is null ? null : SnakeEnumPublic.ToWire(advisory.Severity),
                 advisory?.CvssScore is { } score ? $"CVSS {score.ToString("0.0", CultureInfo.InvariantCulture)}" : null));
-            fields.Add(Field("corrective_measure", release is null ? null : new DataRecord("release", release.Id.ToString(), release.ExternalId),
-                corrective is null ? null : Time(corrective.OccurredAt), release?.VersionLabel));
+            fields.Add(measure);
             fields.Add(Person("user_measures"));
             fields.Add(Person("sensitivity"));
         }
@@ -111,9 +118,47 @@ public sealed class CraDrafts(AftoryDbContext db, CraCases cases)
             fields.Add(Person("actor"));
         }
 
-        var newest = view.Steps.Select(s => s.RecordedAt).Append(view.Case.OpenedAt).Max();
         return new(caseId, stage, id, fields, Guide, advisory is not null && advisory.UpdatedAt > newest ? advisory.UpdatedAt : newest);
     }
+
+    /// <summary>What art. 14(4) asks of an incident at each stage. Aftory has the case's facts; what happened and why a person writes.</summary>
+    private static List<CraDraftField> Incident(CraCaseView view, string stage, DataRecord? product, CraStep? warned, CraDraftField measure)
+    {
+        var fields = new List<CraDraftField>
+        {
+            Field("incident", null, view.Case.Title),
+            Field("product", product, view.ProductName),
+            // Not known at opening is an answer a person still has to give; the case itself cannot change.
+            view.Case.MaliciousSuspected is { } suspected ? Field("malicious_suspected", null, suspected ? "suspected" : "not_suspected") : Person("malicious_suspected"),
+            Field("member_states", null, warned?.MemberStates ?? []),
+            Field("aware_at", null, Time(view.Clock.AwareAt)),
+        };
+        if (stage == CraDraftStages.EarlyWarning)
+        {
+            return fields;
+        }
+
+        fields.Add(Field("incident_criterion", null, view.Case.Criterion is { } criterion ? SnakeEnumPublic.ToWire(criterion) : null));
+        if (stage == CraDraftStages.Notification)
+        {
+            fields.AddRange([Person("incident_nature"), Person("initial_assessment"), measure, Person("user_measures"), Person("sensitivity")]);
+            return fields;
+        }
+
+        fields.AddRange([Person("incident_description"), Person("impact"), Person("root_cause"), measure, Person("ongoing_mitigation"),
+            Field("users_informed", null, view.Clock.UsersInformedAt is { } informed ? Time(informed) : null)]);
+        return fields;
+    }
+
+    private static CraDraftField Field(string key, DataRecord? record, params string?[] values)
+    {
+        var own = values.Where(v => !string.IsNullOrWhiteSpace(v)).Select(v => v!).ToList();
+        return new(key, own.Count > 0 ? CraFieldStates.Recorded : CraFieldStates.Missing, own, own.Count > 0 ? record : null);
+    }
+
+    private static CraDraftField Person(string key) => new(key, CraFieldStates.ByPerson, []);
+
+    private sealed record FixedRelease(Guid Id, string ExternalId, string VersionLabel);
 
     private static string Time(DateTimeOffset t) => t.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
 }

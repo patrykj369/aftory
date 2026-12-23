@@ -4,7 +4,10 @@ using Aftory.Domain.Cra;
 
 namespace Aftory.UnitTests;
 
-/// <summary>CRA art. 14(2) deadlines (PSCP-085, docs/54): 24 h and 72 h from awareness, 14 days from the corrective measure.</summary>
+/// <summary>
+/// CRA art. 14(2) and 14(4) deadlines (PSCP-085, PSCP-101, docs/54): 24 h and 72 h from awareness; the final report 14 days
+/// from the corrective measure for a vulnerability, one month from the notification for a severe incident.
+/// </summary>
 public class CraDeadlinesTests
 {
     private static readonly DateTimeOffset Aware = new(2026, 12, 1, 9, 30, 0, TimeSpan.Zero);
@@ -84,6 +87,54 @@ public class CraDeadlinesTests
         Assert.Equal(StageState.DoneOnTime, clock.EarlyWarning.State);
         Assert.Equal((StageState.NotRequired, StageState.NotRequired), (clock.Notification.State, clock.FinalReport.State));
         Assert.Equal((Aware.AddHours(30), (DateTimeOffset?)null), (clock.ClosedAt!.Value, clock.NextDueAt));
+    }
+
+    private static readonly CraCase Incident = new()
+    {
+        Id = Guid.NewGuid(),
+        Kind = CraCaseKind.SevereIncident,
+        Title = "Build server access",
+        Criterion = IncidentCriterion.MaliciousCode,
+        AwareAt = Aware,
+        AwarenessSource = AwarenessSource.InternalMonitoring,
+    };
+
+    [Fact]
+    public void An_incident_final_report_waits_for_the_notification_and_not_for_a_fix()
+    {
+        var clock = CraDeadlines.Compute(Incident, [Step(CraStepType.CorrectiveMeasureAvailable, Aware.AddHours(5))], Aware.AddHours(6));
+
+        Assert.Equal((Aware.AddHours(24), Aware.AddHours(72)), (clock.EarlyWarning.DueAt!.Value, clock.Notification.DueAt!.Value));
+        Assert.Equal((null, StageState.WaitingForNotification), (clock.FinalReport.DueAt, clock.FinalReport.State));
+        Assert.Equal(Aware.AddHours(5), clock.CorrectiveAt);
+    }
+
+    [Theory]
+    [InlineData("2026-12-03T10:00:00Z", "2027-01-03T10:00:00Z")]
+    [InlineData("2027-01-31T10:00:00Z", "2027-02-28T10:00:00Z")]
+    [InlineData("2028-01-31T10:00:00Z", "2028-02-29T10:00:00Z")]
+    public void An_incident_final_report_is_due_one_calendar_month_after_the_first_notification(string notified, string due)
+    {
+        var at = DateTimeOffset.Parse(notified, System.Globalization.CultureInfo.InvariantCulture);
+        var expected = DateTimeOffset.Parse(due, System.Globalization.CultureInfo.InvariantCulture);
+        var steps = new[] { Step(CraStepType.NotificationSent, at), Step(CraStepType.NotificationSent, at.AddDays(4)) };
+
+        var clock = CraDeadlines.Compute(Incident, steps, at.AddDays(5));
+        Assert.Equal((expected, StageState.Due), (clock.FinalReport.DueAt!.Value, clock.FinalReport.State));
+        Assert.Equal(StageState.Overdue, CraDeadlines.Compute(Incident, steps, expected.AddMinutes(1)).FinalReport.State);
+        Assert.Equal(StageState.DoneOnTime, CraDeadlines.Compute(Incident, [.. steps, Step(CraStepType.FinalReportSent, expected)], expected.AddDays(9)).FinalReport.State);
+        Assert.Equal(StageState.DoneLate,
+            CraDeadlines.Compute(Incident, [.. steps, Step(CraStepType.FinalReportSent, expected.AddSeconds(1))], expected.AddDays(9)).FinalReport.State);
+    }
+
+    [Fact]
+    public void An_incident_closed_as_not_severe_needs_no_further_reports()
+    {
+        var clock = CraDeadlines.Compute(Incident, [Step(CraStepType.EarlyWarningSent, Aware.AddHours(3)),
+            Step(CraStepType.Closed, Aware.AddHours(20), CraClosure.NotSevere)], Aware.AddDays(10));
+
+        Assert.Equal((StageState.DoneOnTime, StageState.NotRequired, StageState.NotRequired), (clock.EarlyWarning.State, clock.Notification.State, clock.FinalReport.State));
+        Assert.False(clock.IsOpen);
     }
 
     [Fact]

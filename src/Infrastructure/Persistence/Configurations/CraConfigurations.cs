@@ -12,12 +12,20 @@ internal sealed class CraCaseConfiguration : IEntityTypeConfiguration<CraCase>
 {
     public void Configure(EntityTypeBuilder<CraCase> b)
     {
-        b.ToTable("cra_cases");
+        // An incident has a name and a reason why it is severe; a vulnerability has its record. Never both, never neither.
+        b.ToTable("cra_cases", t => t.HasCheckConstraint("CK_cra_cases_subject", """
+            (kind = 'vulnerability' AND vulnerability_id IS NOT NULL AND title IS NULL AND criterion IS NULL AND malicious_suspected IS NULL)
+            OR (kind = 'severe_incident' AND vulnerability_id IS NULL AND title IS NOT NULL AND criterion IS NOT NULL)
+            """));
         b.HasKey(x => x.Id);
         b.HasAlternateKey(x => new { x.TenantId, x.Id });
         b.Property(x => x.Id).HasColumnName("id");
         b.Property(x => x.TenantId).HasColumnName("tenant_id");
+        b.Property(x => x.Kind).HasColumnName("kind").HasMaxLength(30).HasConversion(SnakeEnum.Converter<CraCaseKind>());
         b.Property(x => x.VulnerabilityId).HasColumnName("vulnerability_id");
+        b.Property(x => x.Title).HasColumnName("title").HasMaxLength(200);
+        b.Property(x => x.Criterion).HasColumnName("criterion").HasMaxLength(30).HasConversion(SnakeEnum.Converter<IncidentCriterion>());
+        b.Property(x => x.MaliciousSuspected).HasColumnName("malicious_suspected");
         b.Property(x => x.ProductId).HasColumnName("product_id");
         b.Property(x => x.AwareAt).HasColumnName("aware_at");
         b.Property(x => x.AwarenessSource).HasColumnName("awareness_source").HasMaxLength(30).HasConversion(SnakeEnum.Converter<AwarenessSource>());

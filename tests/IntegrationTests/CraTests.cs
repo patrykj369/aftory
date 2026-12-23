@@ -14,8 +14,8 @@ using Npgsql;
 namespace Aftory.IntegrationTests;
 
 /// <summary>
-/// CRA reporting clock for actively exploited vulnerabilities (PSCP-085, docs/54): when the manufacturer became aware,
-/// what it did and when, against the 24 h / 72 h / 14 day deadlines. A trail only: nothing is sent anywhere.
+/// CRA reporting clock for actively exploited vulnerabilities (PSCP-085) and severe incidents (PSCP-101, docs/54): when the manufacturer became aware,
+/// what it did and when, against the 24 h / 72 h / 14 day (vulnerability) or one month (incident) deadlines. A trail only: nothing is sent anywhere.
 /// </summary>
 public class CraTests(PostgresApiFactory factory) : IClassFixture<PostgresApiFactory>, IAsyncLifetime
 {
@@ -27,8 +27,10 @@ public class CraTests(PostgresApiFactory factory) : IClassFixture<PostgresApiFac
         DateTimeOffset? UsersInformedAt, string Status, string? Closure, DateTimeOffset? ClosedAt, DateTimeOffset? NextDueAt);
     private sealed record Step(Guid Id, string Type, DateTimeOffset OccurredAt, string? Reference, string[] MemberStates, Guid? ReleaseId, string? Closure,
         string? Note);
-    private sealed record Case(Guid Id, string VulnerabilityId, Guid? ProductId, string? ProductName, string AwarenessSource, string? AwarenessNote,
+    private sealed record Case(Guid Id, string Kind, string? VulnerabilityId, string? Title, string? Criterion, bool? MaliciousSuspected, Guid? ProductId, string? ProductName, string AwarenessSource, string? AwarenessNote,
         Exploitation? Exploitation, Clock Clock, Step[]? Steps);
+    private sealed record MaterialField(string Key, string State, string[] Values);
+    private sealed record Material(string Kind, string Stage, string? VulnerabilityId, MaterialField[] Fields, string Guide);
     private sealed record CaseList(Case[] Items);
     private sealed record Candidate(string VulnerabilityId, Exploitation Exploitation);
     private sealed record KevImport(string FileName);
@@ -262,6 +264,127 @@ public class CraTests(PostgresApiFactory factory) : IClassFixture<PostgresApiFac
         Assert.Equal(("not_required", "not_required", "not_required"), (closed.Clock.EarlyWarning.State, closed.Clock.Notification.State,
             closed.Clock.FinalReport.State));
         Assert.Equal(2, closed.Steps!.Length);
+    }
+
+    private static object Incident(Lab lab, DateTimeOffset aware, string title = "Build server access", bool? malicious = null) => new
+    {
+        kind = "severe_incident",
+        title,
+        criterion = "malicious_code",
+        maliciousSuspected = malicious,
+        productId = lab.Product,
+        awareAt = At(aware),
+        awarenessSource = "internal_monitoring",
+        awarenessNote = "Unknown sign-in to the build server.",
+    };
+
+    [Fact]
+    public async Task A_severe_incident_runs_its_own_clock_one_month_from_the_notification()
+    {
+        var lab = await LabAsync();
+        var aware = Second(DateTimeOffset.UtcNow.AddHours(-30));
+        Assert.Equal(HttpStatusCode.Forbidden, (await lab.Operator.PostAsJsonAsync(U("/api/v1/cra-cases"), Incident(lab, aware))).StatusCode);
+        var opened = await Expect<Case>(await lab.Security.PostAsJsonAsync(U("/api/v1/cra-cases"), Incident(lab, aware, malicious: true)), HttpStatusCode.Created);
+        Assert.Equal(("severe_incident", null, "Build server access", "malicious_code", true),
+            (opened.Kind, opened.VulnerabilityId, opened.Title, opened.Criterion, opened.MaliciousSuspected));
+        Assert.Equal(("overdue", "due", "waiting_for_notification"), (opened.Clock.EarlyWarning.State, opened.Clock.Notification.State, opened.Clock.FinalReport.State));
+        Assert.Null(opened.Exploitation);
+        // A second click opens no second case; another name or a vulnerability is another case.
+        Assert.Equal(HttpStatusCode.Conflict, (await lab.Admin.PostAsJsonAsync(U("/api/v1/cra-cases"), Incident(lab, aware, " build SERVER access "))).StatusCode);
+        await Expect<Case>(await OpenAsync(lab.Security, "CVE-2099-0001", aware, lab.Product), HttpStatusCode.Created);
+
+        var id = opened.Id;
+        // A fix alone does not start the final report: only the notification does.
+        var measured = await Expect<Case>(await StepAsync(lab.Security, id, new { type = "corrective_measure_available", occurredAt = At(aware.AddHours(3)), releaseId = lab.Release }),
+            HttpStatusCode.Created);
+        Assert.Equal("waiting_for_notification", measured.Clock.FinalReport.State);
+        Assert.Equal(HttpStatusCode.BadRequest, (await StepAsync(lab.Security, id, new { type = "final_report_sent", occurredAt = At(aware.AddHours(4)) })).StatusCode);
+        await Expect<Case>(await StepAsync(lab.Security, id, new { type = "early_warning_sent", occurredAt = At(aware.AddHours(4)), memberStates = new[] { "PL" } }),
+            HttpStatusCode.Created);
+        var notified = await Expect<Case>(await StepAsync(lab.Security, id, new { type = "notification_sent", occurredAt = At(aware.AddHours(5)) }), HttpStatusCode.Created);
+        Assert.Equal((aware.AddHours(5).AddMonths(1), "due"), (notified.Clock.FinalReport.DueAt!.Value, notified.Clock.FinalReport.State));
+
+        // What art. 14(4) asks for, per stage: the case's facts are recorded, what happened and why a person writes.
+        async Task<Material> MaterialAsync(string stage) => await Expect<Material>(await lab.Viewer.GetAsync(U($"/api/v1/cra-cases/{id}/report-material/{stage}")));
+        var early = await MaterialAsync("early_warning");
+        Assert.Equal(("severe_incident", null), (early.Kind, early.VulnerabilityId));
+        Assert.Contains("14(4)", early.Guide, StringComparison.Ordinal);
+        Assert.Equal(["incident", "product", "malicious_suspected", "member_states", "aware_at"], early.Fields.Select(f => f.Key));
+        Assert.All(early.Fields, f => Assert.Equal("recorded", f.State));
+        Assert.Equal(["suspected"], early.Fields.Single(f => f.Key == "malicious_suspected").Values);
+        var notification = await MaterialAsync("notification");
+        Assert.Equal(["incident_nature", "initial_assessment", "user_measures", "sensitivity"], notification.Fields.Where(f => f.State == "by_person").Select(f => f.Key));
+        Assert.Equal("recorded", notification.Fields.Single(f => f.Key == "corrective_measure").State);
+        var final = await MaterialAsync("final_report");
+        Assert.Equal(["incident_description", "impact", "root_cause", "ongoing_mitigation"], final.Fields.Where(f => f.State == "by_person").Select(f => f.Key));
+        Assert.Equal("missing", final.Fields.Single(f => f.Key == "users_informed").State);
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await StepAsync(lab.Security, id,
+            new { type = "closed", occurredAt = At(aware.AddHours(6)), closure = "not_actively_exploited", note = "x" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await StepAsync(lab.Security, id, new { type = "closed", occurredAt = At(aware.AddHours(6)), closure = "completed" })).StatusCode);
+        await Expect<Case>(await StepAsync(lab.Security, id, new { type = "final_report_sent", occurredAt = At(aware.AddHours(6)) }), HttpStatusCode.Created);
+        var closed = await Expect<Case>(await StepAsync(lab.Security, id, new { type = "closed", occurredAt = At(aware.AddHours(6)), closure = "completed" }),
+            HttpStatusCode.Created);
+        Assert.Equal(("closed", "done_on_time"), (closed.Clock.Status, closed.Clock.FinalReport.State));
+
+        // Both kinds stand in one list, and the name a person typed stays out of the audit log.
+        var all = (await Expect<CaseList>(await lab.Viewer.GetAsync(U("/api/v1/cra-cases")))).Items;
+        Assert.Equal(["vulnerability", "severe_incident"], all.Select(c => c.Kind));
+        await using var connection = new NpgsqlConnection(factory.ConnectionString);
+        await connection.OpenAsync();
+        await using var audit = new NpgsqlCommand("SELECT count(*) FILTER (WHERE details::text ILIKE '%build server%'), count(*) FROM aftory.audit_events WHERE tenant_id = @t AND object_id = @id", connection);
+        audit.Parameters.AddWithValue("t", lab.Tenant);
+        audit.Parameters.AddWithValue("id", id.ToString());
+        await using (var reader = await audit.ExecuteReaderAsync())
+        {
+            Assert.True(await reader.ReadAsync());
+            Assert.Equal((0L, 6L), (reader.GetInt64(0), reader.GetInt64(1)));
+        }
+
+        // The database holds the line too: an incident never carries a vulnerability, nor lacks a name.
+        await using var broken = new NpgsqlCommand("""
+            INSERT INTO aftory.cra_cases (id, tenant_id, kind, aware_at, awareness_source, opened_at)
+            VALUES (gen_random_uuid(), @t, 'severe_incident', now(), 'other', now())
+            """, connection);
+        broken.Parameters.AddWithValue("t", lab.Tenant);
+        Assert.Equal("CK_cra_cases_subject", (await Assert.ThrowsAsync<PostgresException>(() => broken.ExecuteNonQueryAsync())).ConstraintName);
+    }
+
+    [Fact]
+    public async Task An_incident_needs_a_name_and_a_reason_and_can_end_as_not_severe()
+    {
+        var lab = await LabAsync();
+        var other = await LabAsync();
+        var aware = Second(DateTimeOffset.UtcNow.AddHours(-1));
+        async Task<HttpStatusCode> StatusAsync(object body) => (await lab.Admin.PostAsJsonAsync(U("/api/v1/cra-cases"), body)).StatusCode;
+
+        foreach (var body in new object[]
+        {
+            new { kind = "outage", title = "x", criterion = "malicious_code", awareAt = At(aware), awarenessSource = "other" },
+            new { kind = "severe_incident", title = " ", criterion = "malicious_code", awareAt = At(aware), awarenessSource = "other" },
+            new { kind = "severe_incident", title = new string('x', 201), criterion = "malicious_code", awareAt = At(aware), awarenessSource = "other" },
+            new { kind = "severe_incident", title = "x", awareAt = At(aware), awarenessSource = "other" },
+            new { kind = "severe_incident", title = "x", criterion = "malicious_code", awareAt = At(aware), awarenessSource = "kev_catalogue" },
+            new { kind = "severe_incident", title = "x", criterion = "malicious_code", vulnerabilityId = "CVE-2099-0001", awareAt = At(aware), awarenessSource = "other" },
+            new { vulnerabilityId = "CVE-2099-0001", title = "x", awareAt = At(aware), awarenessSource = "other" },
+            Incident(lab, DateTimeOffset.UtcNow.AddHours(1)),
+            Incident(other, aware),
+        })
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, await StatusAsync(body));
+        }
+
+        var opened = await Expect<Case>(await lab.Admin.PostAsJsonAsync(U("/api/v1/cra-cases"), Incident(lab, aware)), HttpStatusCode.Created);
+        var early = await Expect<Material>(await lab.Admin.GetAsync(U($"/api/v1/cra-cases/{opened.Id}/report-material/early_warning")));
+        Assert.Equal("by_person", early.Fields.Single(f => f.Key == "malicious_suspected").State);
+        Assert.Equal(HttpStatusCode.NotFound, (await other.Admin.GetAsync(U($"/api/v1/cra-cases/{opened.Id}/report-material/early_warning"))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await StepAsync(lab.Admin, opened.Id, new { type = "closed", occurredAt = At(aware), closure = "not_severe" })).StatusCode);
+        var closed = await Expect<Case>(await StepAsync(lab.Admin, opened.Id, new { type = "closed", occurredAt = At(aware), closure = "not_severe", note = "A test account of our own." }),
+            HttpStatusCode.Created);
+        Assert.Equal(("not_severe", "not_required"), (closed.Clock.Closure, closed.Clock.FinalReport.State));
+
+        var vulnerability = await Expect<Case>(await OpenAsync(lab.Admin, "CVE-2099-0002", aware), HttpStatusCode.Created);
+        Assert.Equal(HttpStatusCode.BadRequest, (await StepAsync(lab.Admin, vulnerability.Id, new { type = "closed", occurredAt = At(aware), closure = "not_severe", note = "x" })).StatusCode);
     }
 
     [Fact]

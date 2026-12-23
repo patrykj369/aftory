@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 -->
 # 79. Aftory Community i umowy komercyjne: podstawy prawne i projekty (PSCP-058)
 
-[← Porównanie z konkurencją](78_COMPETITORS.md) · [Licencjonowanie](14_LICENSING.md) · [CRA](77_CRA_SCOPE.md) · [Decyzje](16_DECISION_RECORD.md)
+[← Porównanie z konkurencją](78_COMPETITORS.md) · [Licencjonowanie](14_LICENSING.md) · [CRA](77_CRA_SCOPE.md) · [Decyzje](16_DECISION_RECORD.md) · [Mapa funkcji →](80_FEATURE_MAP.md)
 
 Status: projekty z 2026-12-23, do akceptacji właściciela. **Nic z tego nie obowiązuje**, dopóki właściciel nie opublikuje wersji 1.0.
 

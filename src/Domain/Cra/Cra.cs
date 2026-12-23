@@ -4,7 +4,27 @@ using Aftory.Domain.Identity;
 
 namespace Aftory.Domain.Cra;
 
-/// <summary>How the manufacturer learnt that a vulnerability is actively exploited (CRA art. 14; docs/54).</summary>
+/// <summary>What the case is about; the two have different final report clocks (CRA art. 14(2) and 14(4)).</summary>
+public enum CraCaseKind
+{
+    /// <summary>An actively exploited vulnerability in the product (art. 14(1)).</summary>
+    Vulnerability = 1,
+
+    /// <summary>A severe incident having an impact on the security of the product (art. 14(3)).</summary>
+    SevereIncident = 2,
+}
+
+/// <summary>Why a person holds the incident to be severe (CRA art. 14(5)). Aftory does not judge it.</summary>
+public enum IncidentCriterion
+{
+    /// <summary>It affects, or can affect, how the product protects sensitive or important data or functions (point (a)).</summary>
+    DataOrFunctions = 1,
+
+    /// <summary>It led, or can lead, to malicious code in the product or in a user's systems (point (b)).</summary>
+    MaliciousCode = 2,
+}
+
+/// <summary>How the manufacturer learnt of the exploitation or the incident (CRA art. 14; docs/54).</summary>
 public enum AwarenessSource
 {
     CustomerReport = 1,
@@ -19,16 +39,16 @@ public enum AwarenessSource
 /// <summary>A step the manufacturer took, recorded after the fact. Aftory sends nothing to ENISA or a CSIRT.</summary>
 public enum CraStepType
 {
-    /// <summary>Early warning submitted (CRA art. 14(2)(a), 24 hours from awareness).</summary>
+    /// <summary>Early warning submitted (CRA art. 14(2)(a) and 14(4)(a), 24 hours from awareness).</summary>
     EarlyWarningSent = 1,
 
-    /// <summary>Vulnerability notification submitted (art. 14(2)(b), 72 hours from awareness).</summary>
+    /// <summary>Vulnerability or incident notification submitted (art. 14(2)(b) and 14(4)(b), 72 hours from awareness).</summary>
     NotificationSent = 2,
 
-    /// <summary>A corrective or mitigating measure became available; starts the 14-day final report clock.</summary>
+    /// <summary>A corrective or mitigating measure became available; for a vulnerability it starts the final report clock.</summary>
     CorrectiveMeasureAvailable = 3,
 
-    /// <summary>Final report submitted (art. 14(2)(c), 14 days after the corrective measure).</summary>
+    /// <summary>Final report submitted (art. 14(2)(c), 14 days after the corrective measure; art. 14(4)(c), one month after the notification).</summary>
     FinalReportSent = 4,
 
     /// <summary>Impacted users were informed (art. 14(8)); no fixed deadline, recorded with its time.</summary>
@@ -50,17 +70,27 @@ public enum CraClosure
 
     /// <summary>On a closer look the vulnerability was not actively exploited; no report was due.</summary>
     NotActivelyExploited = 2,
+
+    /// <summary>On a closer look the incident was not severe or did not affect the product's security; no report was due.</summary>
+    NotSevere = 3,
 }
 
 /// <summary>
-/// One actively exploited vulnerability the manufacturer became aware of (PSCP-085, docs/54). Append-only: what was
-/// known when the case was opened never changes, corrections are steps.
+/// One actively exploited vulnerability (PSCP-085) or severe incident (PSCP-101) the manufacturer became aware of
+/// (docs/54). Append-only: what was known when the case was opened never changes, corrections are steps.
 /// </summary>
 public sealed class CraCase : ITenantOwned
 {
     public Guid Id { get; init; }
     public Guid TenantId { get; init; }
-    public Guid VulnerabilityId { get; init; }
+    public CraCaseKind Kind { get; init; } = CraCaseKind.Vulnerability;
+    /// <summary>Set for a vulnerability, never for an incident.</summary>
+    public Guid? VulnerabilityId { get; init; }
+    /// <summary>A short name a person gave the incident; null for a vulnerability.</summary>
+    public string? Title { get; init; }
+    public IncidentCriterion? Criterion { get; init; }
+    /// <summary>Whether unlawful or malicious acts are suspected, as known at opening; null when not known yet.</summary>
+    public bool? MaliciousSuspected { get; init; }
     public Guid? ProductId { get; init; }
     /// <summary>When the manufacturer became aware, as a person stated it.</summary>
     public DateTimeOffset AwareAt { get; init; }
@@ -97,11 +127,14 @@ public enum StageState
     DoneOnTime = 3,
     DoneLate = 4,
 
-    /// <summary>The final report clock starts only when a corrective measure is available.</summary>
+    /// <summary>The final report clock of a vulnerability starts only when a corrective measure is available.</summary>
     WaitingForCorrective = 5,
 
-    /// <summary>Closed as not actively exploited before the step was done.</summary>
+    /// <summary>Closed as not actively exploited or not severe before the step was done.</summary>
     NotRequired = 6,
+
+    /// <summary>The final report clock of an incident starts only when the incident notification is submitted.</summary>
+    WaitingForNotification = 7,
 }
 
 public sealed record StageClock(DateTimeOffset? DueAt, DateTimeOffset? DoneAt, StageState State);
@@ -113,16 +146,18 @@ public sealed record CraClock(DateTimeOffset AwareAt, StageClock EarlyWarning, S
 }
 
 /// <summary>
-/// The three deadlines of CRA art. 14(2) for an actively exploited vulnerability, computed the same way every time from
-/// the case, its steps and the time now: early warning 24 hours and notification 72 hours after awareness, final report
-/// 14 days after a corrective or mitigating measure is available. The first step of each type counts; later ones stay
-/// in the trail.
+/// The three deadlines of CRA art. 14(2) for an actively exploited vulnerability and art. 14(4) for a severe incident,
+/// computed the same way every time from the case, its steps and the time now: early warning 24 hours and notification
+/// 72 hours after awareness; the final report 14 days after a corrective or mitigating measure is available
+/// (vulnerability) or one month after the notification was submitted (incident). The first step of each type counts;
+/// later ones stay in the trail.
 /// </summary>
 public static class CraDeadlines
 {
     public static readonly TimeSpan EarlyWarning = TimeSpan.FromHours(24);
     public static readonly TimeSpan Notification = TimeSpan.FromHours(72);
     public static readonly TimeSpan FinalReport = TimeSpan.FromDays(14);
+    public const int IncidentFinalReportMonths = 1;
 
     public static CraClock Compute(CraCase c, IEnumerable<CraStep> steps, DateTimeOffset now)
     {
@@ -130,7 +165,8 @@ public static class CraDeadlines
         var aware = ordered.LastOrDefault(s => s.Type == CraStepType.AwarenessCorrected)?.OccurredAt ?? c.AwareAt;
         DateTimeOffset? First(CraStepType type) => ordered.Where(s => s.Type == type).Select(s => (DateTimeOffset?)s.OccurredAt).Min();
         var closed = ordered.FirstOrDefault(s => s.Type == CraStepType.Closed);
-        var notRequired = closed?.Closure == CraClosure.NotActivelyExploited;
+        var notRequired = closed?.Closure is CraClosure.NotActivelyExploited or CraClosure.NotSevere;
+        var incident = c.Kind == CraCaseKind.SevereIncident;
         var corrective = First(CraStepType.CorrectiveMeasureAvailable);
 
         StageClock Stage(DateTimeOffset? due, DateTimeOffset? done)
@@ -147,7 +183,7 @@ public static class CraDeadlines
 
             if (due is null)
             {
-                return new(null, null, StageState.WaitingForCorrective);
+                return new(null, null, incident ? StageState.WaitingForNotification : StageState.WaitingForCorrective);
             }
 
             return new(due, null, now > due ? StageState.Overdue : StageState.Due);
@@ -155,7 +191,7 @@ public static class CraDeadlines
 
         var early = Stage(aware + EarlyWarning, First(CraStepType.EarlyWarningSent));
         var notification = Stage(aware + Notification, First(CraStepType.NotificationSent));
-        var final = Stage(corrective + FinalReport, First(CraStepType.FinalReportSent));
+        var final = Stage(incident ? notification.DoneAt?.ToUniversalTime().AddMonths(IncidentFinalReportMonths) : corrective + FinalReport, First(CraStepType.FinalReportSent));
         var next = new[] { early, notification, final }.Where(s => s.State is StageState.Due or StageState.Overdue).Select(s => s.DueAt).Min();
         return new(aware, early, notification, final, corrective, First(CraStepType.UsersInformed), closed?.Closure, closed?.OccurredAt,
             closed is null ? next : null);

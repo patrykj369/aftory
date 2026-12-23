@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// CRA reporting clock for actively exploited vulnerabilities (PSCP-085, docs/54). A trail only: Aftory sends nothing to
-// ENISA or a CSIRT and states nothing about compliance.
+// CRA reporting clock for actively exploited vulnerabilities (PSCP-085) and severe incidents (PSCP-101, docs/54). A trail
+// only: Aftory sends nothing to ENISA or a CSIRT and states nothing about compliance.
 import { api } from './client';
 import type { ExploitImport, Exploitation } from './exploitData';
 
-export type AwarenessSource =
-  | 'customer_report'
-  | 'kev_catalogue'
-  | 'threat_intelligence'
-  | 'authority'
-  | 'researcher'
-  | 'internal_monitoring'
-  | 'other';
+export const caseKinds = ['vulnerability', 'severe_incident'] as const;
+export type CraCaseKind = (typeof caseKinds)[number];
+
+/** Why a person holds the incident to be severe (CRA art. 14(5)). */
+export const incidentCriteria = ['data_or_functions', 'malicious_code'] as const;
+export type IncidentCriterion = (typeof incidentCriteria)[number];
+
+export type AwarenessSource = 'customer_report' | 'kev_catalogue' | 'threat_intelligence' | 'authority' | 'researcher' | 'internal_monitoring' | 'other';
 export const awarenessSources: AwarenessSource[] = [
   'customer_report',
   'kev_catalogue',
@@ -42,8 +42,8 @@ export const stepTypes: CraStepType[] = [
   'closed',
 ];
 
-export type CraClosure = 'completed' | 'not_actively_exploited';
-export type StageState = 'due' | 'overdue' | 'done_on_time' | 'done_late' | 'waiting_for_corrective' | 'not_required';
+export type CraClosure = 'completed' | 'not_actively_exploited' | 'not_severe';
+export type StageState = 'due' | 'overdue' | 'done_on_time' | 'done_late' | 'waiting_for_corrective' | 'waiting_for_notification' | 'not_required';
 
 export interface CraStage {
   dueAt: string | null;
@@ -79,7 +79,13 @@ export interface CraStep {
 
 export interface CraCase {
   id: string;
-  vulnerabilityId: string;
+  kind: CraCaseKind;
+  /** Null for an incident, which has a title instead. */
+  vulnerabilityId: string | null;
+  title: string | null;
+  criterion: IncidentCriterion | null;
+  /** As known when the case was opened; null when not known then. */
+  maliciousSuspected: boolean | null;
   productId: string | null;
   productName: string | null;
   awarenessSource: AwarenessSource;
@@ -98,7 +104,11 @@ export interface CraCandidates {
 }
 
 export interface OpenCaseInput {
-  vulnerabilityId: string;
+  kind: CraCaseKind;
+  vulnerabilityId?: string;
+  title?: string;
+  criterion?: IncidentCriterion;
+  maliciousSuspected?: boolean | null;
   productId: string | null;
   awareAt: string;
   awarenessSource: AwarenessSource;
@@ -117,8 +127,7 @@ export interface StepInput {
 
 const enc = encodeURIComponent;
 
-export const listCraCases = (tenantId: string, signal?: AbortSignal) =>
-  api<{ items: CraCase[] }>('/cra-cases', { tenantId, signal }).then((r) => r.items);
+export const listCraCases = (tenantId: string, signal?: AbortSignal) => api<{ items: CraCase[] }>('/cra-cases', { tenantId, signal }).then((r) => r.items);
 
 export const listCraCandidates = (tenantId: string, signal?: AbortSignal) => api<CraCandidates>('/cra-candidates', { tenantId, signal });
 
