@@ -15,7 +15,6 @@ Status: proponowany backlog v0.7. Zadania niżej są otwarte; ukończone przenie
 
 | ID | P | Zadanie | Zależności | AC / wymagania |
 |---|---|---|---|---|
-| PSCP-001 | P0 | Zatwierdzić scope, ADR, identyfikację marki i model pilota (2026-12-01: zakres i ADR-001–012 zaakceptowane, PR #5; brakuje danych do NOTICE.md) | — | Zapis decyzji; otwarte kwestie z docs/09 przypisane; uzupełnione dane właściciela w NOTICE.md; niezmieniony tekst PolyForm w LICENSE.md; odrębne warunki komercyjne i przegląd licencji zależności przed udostępnieniem |
 
 ## M1 — rejestry i pionowy przepływ danych
 
@@ -72,7 +71,7 @@ Wszystkie pozycje M6 z 2026-12-10 są w DONE_TASKS.md (ostatnia PSCP-089, 2026-1
 
 | ID | P | Zadanie | Zależności | AC |
 |---|---|---|---|---|
-| PSCP-072 | P1 | Zaprojektować niezależną stronę PL/EN i doprowadzić ją do gotowości publikacji | 070 | ADR-020, docs/10–12; uzasadniona architektura informacji, review oryginalności (kompozycja, sekcje, efekty, copy), brak generycznego AI slopu, akceptacja właściciela koncepcji przed implementacją, test tłumaczeń, dostępności i responsywności, prawdziwe CTA, zatwierdzona licencja, informacje o prywatności; bez kolejnych samodzielnych prototypów HTML; publikacja wyłącznie po zgodzie. Stan 2026-12-17: gotowa technicznie i treściowo (docs/66); czeka na pierwsze wydanie (repo już publiczne), domenę, NOTICE, pomiar GPU i zgodę właściciela |
+| PSCP-072 | P1 | Zaprojektować niezależną stronę PL/EN i doprowadzić ją do gotowości publikacji | 070 | ADR-020, docs/10–12; uzasadniona architektura informacji, review oryginalności (kompozycja, sekcje, efekty, copy), brak generycznego AI slopu, akceptacja właściciela koncepcji przed implementacją, test tłumaczeń, dostępności i responsywności, prawdziwe CTA, zatwierdzona licencja, informacje o prywatności; bez kolejnych samodzielnych prototypów HTML; publikacja wyłącznie po zgodzie. Stan 2026-12-17: gotowa technicznie i treściowo (docs/66); czeka na pierwsze wydanie (repo już publiczne), domenę, pomiar GPU i zgodę właściciela (NOTICE uzupełnione 2026-12-23) |
 | PSCP-073 | P1 | Weryfikacja nazwy, znaku, domeny i praw do assetów | 001 | sprawdzenie odpowiednich rejestrów znaków i domen, zapis wyników; przed publicznym użyciem. Stan 2026-12-17: EUIPO, UPRP, USPTO, domeny i prawa do assetów sprawdzone (docs/64); zostaje ręczne sprawdzenie WIPO i TMview (weryfikacja anty-bot) i decyzja o zgłoszeniu |
 
 Dawne prototypy landing page zostały wycofane jako wzorce; nie tworzyć kolejnych. Studio maskotki jest jedynie demonstratorem assetów. Żadne z powyższych zadań nie jest ukończone. Nie tworzyć workflow CI/CD, GitHub Pages ani płatnych usług.

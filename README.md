@@ -48,7 +48,7 @@ W tym repozytorium słowo „chroniony” zawsze dotyczy wskazanej podatności, 
 | [Zasady licencjonowania](docs/14_LICENSING.md) | Model komercyjny, dystrybucja, obowiązki i wyjątki PolyForm |
 | [Art direction witryny](docs/15_WEBSITE_ART_DIRECTION.md) | Paleta, materiały, światło, obiekty 3D, Afi, storyboard, system ruchu i budżet wydajności (v13) |
 | [LICENSE.md](LICENSE.md) | Oficjalny tekst PolyForm Noncommercial 1.0.0 |
-| [NOTICE.md](NOTICE.md) | Informacje o prawach i noty do uzupełnienia przed publikacją |
+| [NOTICE.md](NOTICE.md) | Właściciel praw, kontakt licencyjny i noty komponentów |
 
 ## Zasady rozwoju i licencjonowania
 

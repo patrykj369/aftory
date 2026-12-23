@@ -1,10 +1,10 @@
 # Aftory — Notices
 
-Status: do uzupełnienia przed publiczną dystrybucją. Nie ustalono jeszcze podmiotu będącego licencjodawcą.
+Required Notice: Copyright 2026 Patryk Jabłoński (contact@patrykjablonski.cloud)
 
-Przed publikacją właściciel powinien wpisać rzeczywiste dane w wymaganej nocie praw autorskich w formacie `Required Notice: Copyright [rok] [właściciel praw]` i ustalić kontakt licencyjny. To przykład formatu, nie gotowa nota.
+Licencjodawcą i właścicielem praw do własnego kodu, dokumentacji i identyfikacji wizualnej Aftory jest Patryk Jabłoński, osoba fizyczna. Kontakt w sprawie licencji, także komercyjnej: contact@patrykjablonski.cloud.
 
-Licencja własnego oprogramowania: [PolyForm Noncommercial License 1.0.0](LICENSE.md). Komponenty osób trzecich zachowują swoje licencje i wymagane noty; ich wykaz należy uzupełniać wraz z implementacją.
+Licencja własnego oprogramowania: [PolyForm Noncommercial License 1.0.0](LICENSE.md). Kto przekazuje dalej kopię Aftory lub jej część, dołącza tekst licencji albo jej adres oraz powyższą linię `Required Notice:`. Komponenty osób trzecich zachowują swoje licencje i wymagane noty; ich wykaz należy uzupełniać wraz z implementacją.
 
 ## Komponenty osób trzecich dołączone do repozytorium
 

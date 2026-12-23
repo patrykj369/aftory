@@ -2,7 +2,7 @@
 
 [Indeks](../README.md) · [Tekst licencji](../LICENSE.md)
 
-Status: wybór właściciela zaakceptowany (ADR-018); warunki komercyjne i informacje o prawach do uzupełnienia przed publikacją.
+Status: wybór właściciela zaakceptowany (ADR-018); właściciel praw i kontakt w [NOTICE.md](../NOTICE.md) od 2026-12-23; warunki komercyjne do akceptacji przed publikacją.
 
 ## Model
 
@@ -26,7 +26,7 @@ Klauzula Noncommercial Organizations obejmuje organizacje charytatywne, instytuc
 ## Dystrybucja i repozytorium
 
 - Do kopii oprogramowania dołączać tekst licencji lub jej URL i wszystkie przekazane przez licencjodawcę linie `Required Notice:` zgodnie z klauzulą Notices.
-- Przed publikacją uzupełnić NOTICE.md danymi rzeczywistego właściciela praw, ustalić zakres licencji własnego kodu, dokumentacji i identyfikacji wizualnej oraz zweryfikować prawa do wkładów i zależności. Nie przypisywać praw do cudzych komponentów Aftory.
+- Przed publikacją ustalić zakres licencji własnego kodu, dokumentacji i identyfikacji wizualnej oraz zweryfikować prawa do wkładów i zależności. Nie przypisywać praw do cudzych komponentów Aftory.
 - Własny kod objęty PolyForm oznaczać `SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0` tam, gdzie format na to pozwala; w metadanych pakietów podawać identyfikator SPDX. Zewnętrzne komponenty zachowują własne licencje i noty.
 - Nie dodawać systemu aktywacji, kluczy, serwera licencyjnego, billing ani CI/CD bez odrębnej decyzji. W pilotażu weryfikować uprawnienia ręcznie.
 - Przed przyjmowaniem zewnętrznych wkładów uzgodnić zasady praw do wkładów pozwalające na późniejsze licencjonowanie komercyjne; nie zakładać automatycznego nabycia praw.

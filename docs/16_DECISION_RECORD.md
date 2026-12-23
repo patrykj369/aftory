@@ -2,7 +2,7 @@
 
 [← Decyzje i ryzyka](09_DECISIONS_RISKS.md) · [Indeks](../README.md) · [Backlog](../TO_DO_TASKS.md)
 
-Status: **ADR-001–012 zaakceptowane przez właściciela 2026-12-01** (karta decyzji w wątku projektu). Pozostaje uzupełnienie `NOTICE.md`. Dokument zbiera decyzje potrzebne do rozpoczęcia implementacji (PSCP-001) i przypisuje każdą otwartą kwestię z [docs/09 §3](09_DECISIONS_RISKS.md) do konkretnego zadania i momentu, w którym musi zostać rozstrzygnięta. Zadanie PSCP-001 pozostaje w `TO_DO_TASKS.md`, dopóki właściciel nie zaakceptuje tego zapisu w PR i nie zostaną uzupełnione dane w `NOTICE.md`.
+Status: **ADR-001–012 zaakceptowane przez właściciela 2026-12-01** (karta decyzji w wątku projektu). Właściciel praw i kontakt licencyjny są w `NOTICE.md` od 2026-12-23, więc PSCP-001 jest zamknięte. Dokument zbiera decyzje potrzebne do rozpoczęcia implementacji (PSCP-001) i przypisuje każdą otwartą kwestię z [docs/09 §3](09_DECISIONS_RISKS.md) do konkretnego zadania i momentu, w którym musi zostać rozstrzygnięta.
 
 ## 1. Zakres
 
@@ -71,7 +71,7 @@ Nazwa Aftory (ADR-015), znak Aftermark, kanoniczna paleta i Afi Peak (ADR-017) s
 | Jeden produkt czy zestaw produktów w pilocie | PSCP-053 (wywiady) | PSCP-052 | Właściciel |
 | Polityka zatwierdzeń i wyjątków w małych zespołach, dostęp operatorów i eksport | PSCP-005, PSCP-034 | PSCP-034. **Częściowo rozstrzygnięte 2026-12-02:** Security Manager może zatwierdzać własne oceny, bez zasady czterech oczu ([docs/24](24_ASSESSMENTS.md)). Wyjątki (PSCP-034, [docs/35](35_CAMPAIGN_CLOSURE.md)): przyznaje Security Manager albo administrator, z powodem i terminem do 365 dni, bez drugiej osoby; do potwierdzenia przez właściciela. **Eksport rozstrzygnięty 2026-12-09:** viewer eksportuje wszystko, do czego ma dostęp (CSV ekspozycji, oryginały SBOM i ustaleń, raporty kampanii i floty); tworzenie raportów zostaje przy operatorze wzwyż. Wiążąca jest macierz ról generowana z kodu ([docs/47](47_THREAT_MODEL.md) §7) | Właściciel |
 | Wersje i licencje bibliotek | PSCP-003 (lokalny raport licencji i SCA), każdy PR dodający zależność | każdym merge z nową zależnością | Implementacja, review w PR |
-| Właściciel praw i noty w NOTICE.md | PSCP-001 | zamknięciem PSCP-001 | **Właściciel — wymagane dane** |
+| Właściciel praw i noty w NOTICE.md | PSCP-001 | zamknięciem PSCP-001. **Rozstrzygnięte 2026-12-23:** Patryk Jabłoński, osoba fizyczna; kontakt w [NOTICE.md](../NOTICE.md) | Właściciel |
 | Cennik, umowa, wsparcie, Community | PSCP-058 | pierwszym pilotem biznesowym | Właściciel + przegląd prawny |
 | Zakres CRA dla klientów i dla Aftory | PSCP-057 | PSCP-052 | Właściciel + przegląd prawny |
 
@@ -79,7 +79,7 @@ Nazwa Aftory (ADR-015), znak Aftermark, kanoniczna paleta i Afi Peak (ADR-017) s
 
 - `LICENSE.md` pozostaje niezmienionym tekstem PolyForm Noncommercial 1.0.0. Ta rewizja go nie dotyka.
 - Każdy nowy plik własnego kodu otrzymuje nagłówek `SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0`; metadane pakietów (.csproj, package.json) podają ten identyfikator.
-- `NOTICE.md`: linia `Required Notice: Copyright 2026 <właściciel praw>` wymaga danych podanych przez właściciela (osoba fizyczna lub podmiot) oraz kontaktu licencyjnego. Bez tych danych PSCP-001 pozostaje otwarte, ale nie blokuje lokalnego scaffoldu (PSCP-003), ponieważ repozytorium nie jest dystrybuowane.
+- `NOTICE.md`: linia `Required Notice` z właścicielem praw i kontaktem licencyjnym podanymi przez właściciela 2026-12-23.
 - Przegląd licencji zależności: lokalny skrypt kontroli z PSCP-003 generuje listę licencji pakietów NuGet i npm; zależność o licencji copyleft lub niestandardowej wymaga decyzji w PR przed merge. Warunki komercyjne i Community: PSCP-058.
 
 ## 6a. Rozwój po MVP (decyzje właściciela 2026-12-10)
