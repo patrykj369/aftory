@@ -45,7 +45,7 @@ Decyzje ADR-001–012 zostały zaakceptowane przez właściciela 2026-12-01 (PSC
 
 | ID | Ryzyko | Poziom | Odpowiedź / warunek redukcji |
 |---|---|---|---|
-| R-01 | ArtefactFlow lub Distr ma równoważny planner lub lepszy workflow | Wysoki | Porównanie demonstracyjne na tych samych danych; pivot jeśli brak istotnej przewagi. |
+| R-01 | ArtefactFlow lub Distr ma równoważny planner lub lepszy workflow (stan 2026-12-23: [docs/78](78_COMPETITORS.md)) | Wysoki | Porównanie demonstracyjne na tych samych danych; pivot jeśli brak istotnej przewagi. |
 | R-02 | Firmy nie mają wiarygodnego rejestru i nie udostępnią danych | Wysoki | Import i retrospekcja przed rozbudową; jawny unknown, decyzja STOP przy braku dostępu. |
 | R-03 | Wysoki koszt przygotowania konektorów / mapowania | Wysoki | Jedna integracja każdego typu, kanoniczny kontrakt, pomiar całkowitego kosztu onboardingu. |
 | R-04 | Fałszywe fixed przez niepełny zakres, słabe źródło lub błędny manifest | Krytyczny | Reguły fail-closed, testy negatywne, review, ograniczenie twierdzeń. |

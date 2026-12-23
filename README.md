@@ -45,6 +45,8 @@ W tym repozytorium słowo „chroniony” zawsze dotyczy wskazanej podatności, 
 | [Post-Release Intelligence](docs/15_POST_RELEASE_INTELLIGENCE.md) | Collector SDK, ciągła kontrola instalacji, self-hosted, CRA i go-to-market |
 | [AI & LLM Integration (plan P0)](docs/67_AI_LLM_INTEGRATION.md) | Opcjonalna warstwa local-first i BYOK, analiza podatności, szkice, read-only asystent i raporty; plan, nie gotowa funkcja |
 | [Rejestr decyzji PSCP-001](docs/16_DECISION_RECORD.md) | Decyzje startowe implementacji, statusy ADR, przypisanie otwartych kwestii |
+| [CRA: zakres i luki](docs/77_CRA_SCOPE.md) | Kogo dotyczy rozporządzenie, co Aftory daje, czego brakuje, plan do 11.12.2027 |
+| [Porównanie z konkurencją](docs/78_COMPETITORS.md) | Najbliżsi konkurenci, różnice i najważniejsze rzeczy do dodania |
 | [Zasady licencjonowania](docs/14_LICENSING.md) | Model komercyjny, dystrybucja, obowiązki i wyjątki PolyForm |
 | [Art direction witryny](docs/15_WEBSITE_ART_DIRECTION.md) | Paleta, materiały, światło, obiekty 3D, Afi, storyboard, system ruchu i budżet wydajności (v13) |
 | [LICENSE.md](LICENSE.md) | Oficjalny tekst PolyForm Noncommercial 1.0.0 |
