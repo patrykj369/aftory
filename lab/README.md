@@ -87,6 +87,15 @@ lab/lab.sh node            # buildy jako klaster trzech procesów przeciw prawdz
 
 Aplikacja (`node/app`, klaster z `node:cluster`, CommonJS i moduły ES) w buildach: b101 z lodash 4.17.20 (CVE-2021-23337), b102 z 4.18.1, b103 z 4.17.20 i tą samą etykietą 2.0.1 co b102, b104 to b102 złożony esbuildem w jeden plik. Poza krokami znanymi z innych języków: wymiana procesów roboczych bez zatrzymania klastra, powrót do starszej wersji i bundle. Przebieg 2026-12-23 na Linuksie z Node.js 22: 20 z 20 zgodnie z EXPECTED.md. Tylko bash. b104 zawiera kod kolektora, więc jego manifest zmienia się razem z `src/CollectorNode`; wtedy uruchom `node-build` i `node` od nowa. Decyzje: [docs/87](../docs/87_COLLECTOR_SDK_NODE.md).
 
+## Collector SDK dla C i C++ (PSCP-108)
+
+```bash
+lab/lab.sh native-build    # cztery buildy z native/builds.json, w tym jeden linkowany statycznie, i manifesty (CMake, C++17, nagłówki libcurl; pobiera lz4)
+lab/lab.sh native          # buildy jako serwer z trzema procesami roboczymi przeciw prawdziwemu Aftory (Docker dla PostgreSQL)
+```
+
+Aplikacja (`native/app`, serwer w C++ z procesami z `fork`, własna biblioteka ładowana przez `dlopen`) w buildach: b101 z lz4 1.9.3 (CVE-2021-3520), b102 z 1.10.0, b103 z 1.9.3 i tą samą etykietą 2.0.1 co b102, b104 to b102 w jednym pliku. Poza krokami znanymi z innych języków: wymiana procesów roboczych przez `HUP`, powrót do starszej wersji i linkowanie statyczne. Przebieg 2026-12-23 na Ubuntu 24.04 z gcc 13: 20 z 20 zgodnie z EXPECTED.md. Tylko Linux. Skróty zależą od kompilatora, a `shopd` zawiera kod kolektora, więc na innej maszynie i po zmianie w `src/CollectorNative` uruchom oba kroki od nowa. Decyzje: [docs/88](../docs/88_COLLECTOR_SDK_NATIVE.md).
+
 ## Formaty SBOM: SPDX i CycloneDX XML (PSCP-060)
 
 ```bash

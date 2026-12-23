@@ -79,6 +79,7 @@ Nie przenosić tutaj prac tylko dlatego, że istnieje PoC.
 | PSCP-103 | Widok dla klienta: jego instalacje, advisory, SBOM i VEX | 2026-12-23 | PR #88, merge 044bacc | `scripts/check.sh` 21/21 (1058 jednostkowych, 448 integracyjnych, 333 web, 18 kontraktu); próba na prawdziwych kontenerach z Chromium, bez Firefoksa i Safari; klient bez dostępu do Aftory: osobny portal z zaszyfrowanymi migawkami albo zaszyfrowany plik; kontrakt draft.57; ADR-032; docs/84 |
 | PSCP-105 | Wspólna specyfikacja kolektora i zestaw testów zgodności | 2026-12-23 | PR #89, merge 138f01c | `scripts/check.sh` 22/22 (1058 jednostkowych, 449 integracyjnych, 333 web, 22 kontraktu); 33 scenariusze na prawdziwych procesach .NET i JVM, bez zmiany ich kodu; zapis wydania z tysięcy plików (`tree:…`); ADR-033; docs/85 |
 | PSCP-106 | Collector SDK dla Pythona | 2026-12-23 | PR #90, merge 792948d | `scripts/check.sh` 23/23 (1058 jednostkowych, 450 integracyjnych, 333 web, 23 kontraktu, 36 testów Pythona na 3.11–3.14); zestaw zgodności 33/33; lab z Gunicornem na prawdziwym Aftory 16/16; docs/86 |
+| PSCP-107 | Collector SDK dla Node.js (JavaScript i TypeScript) | 2026-12-23 | PR #91, merge 4c7294f | `scripts/check.sh` 24/24 (1058 jednostkowych, 451 integracyjnych, 333 web, 24 kontraktu, 34 testy Node.js na 22, 24 i 26); zestaw zgodności 33/33; lab z klastrem na prawdziwym Aftory 20/20; docs/87 |
 
 ## Kontekst prac R&D poprzedzających MVP
 

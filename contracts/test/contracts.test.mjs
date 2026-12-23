@@ -115,6 +115,22 @@ test('real Node.js lab output (PSCP-107) matches the schemas: release manifests 
   assert.deepEqual(json(join(node, 'collector', '9-bundle.json')).artifacts.map((a) => a.name), ['tree:app'], 'a bundle is one file');
 });
 
+test('real C++ lab output (PSCP-108) matches the schemas: release manifests and every event the collector sent', () => {
+  const native = join(lab, 'native');
+  for (const f of readdirSync(join(native, 'releases'))) accept('release-manifest', json(join(native, 'releases', f)), f);
+  const events = readdirSync(join(native, 'collector')).filter((f) => f.endsWith('.json'));
+  assert.ok(events.length >= 10, 'the lab run saved the events the collector sent');
+  for (const f of events) {
+    const evt = json(join(native, 'collector', f));
+    accept('ingest-event', evt, f);
+    assert.equal(evt.method, 'collector-sdk-native-v1');
+    assert.ok(evt.artifacts.every((a) => ['shopd', 'libshop.so', 'liblz4.so.1'].includes(a.name)), 'only files of the application');
+  }
+  const lz4 = (f) => json(join(native, 'collector', f)).artifacts.find((a) => a.name === 'liblz4.so.1');
+  assert.equal(lz4('3-heartbeat-after-swap.json').digest, lz4('1-startup.json').digest, 'the digest of what runs');
+  assert.deepEqual(json(join(native, 'collector', '9-static.json')).artifacts.map((a) => a.name), ['shopd'], 'everything linked into one file');
+});
+
 test('hand-written valid fixtures pass', () => {
   for (const f of readdirSync(join(root, 'fixtures', 'valid'))) {
     const name = f.startsWith('findings') ? 'findings-import' : f.startsWith('release') ? 'release-manifest' : 'ingest-event';

@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "releaseExternalId": "lab-native-b104",
+  "versionLabel": "2.0.1",
+  "identity": "sha256 of each executable and shared library",
+  "artifacts": [
+    { "name": "shopd", "algorithm": "sha256", "digest": "a25ccadbaa95cc452983d37a4b3dea4dde6d2cfabe75ce0913ca884244414e74" }
+  ]
+}
