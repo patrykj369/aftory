@@ -23,6 +23,18 @@ char *to_utf8(const wchar_t *wide) {
     return out;
 }
 
+wchar_t *long_path(const wchar_t *path) {
+    const wchar_t *prefix = L"\\\\?\\";
+    if (wcsncmp(path, L"\\\\?\\", 4) == 0 || wcsncmp(path, L"\\\\.\\", 4) == 0) prefix = L"";
+    else if (wcsncmp(path, L"\\\\", 2) == 0) prefix = L"\\\\?\\UNC\\", path += 2;
+    size_t before = wcslen(prefix), length = wcslen(path) + 1;
+    wchar_t *out = malloc((before + length) * sizeof *out);
+    if (!out) return NULL;
+    memcpy(out, prefix, before * sizeof *out);
+    memcpy(out + before, path, length * sizeof *out);
+    return out;
+}
+
 /* A read that sees what another thread wrote before; the flag only ever goes from 0 to 1. */
 bool is_stopped(const stop_flag *stop) { return stop && InterlockedCompareExchange((stop_flag *)stop, 0, 0) != 0; }
 void set_stopped(stop_flag *stop) { InterlockedExchange(stop, 1); }
@@ -117,9 +129,12 @@ char *directory_of(const char *path) {
     wchar_t *given = to_wide(path), *full = NULL;
     DWORD size = given ? GetFullPathNameW(given, 0, NULL, NULL) : 0;
     if (size > 0) full = malloc(size * sizeof *full);
-    char *out = full && GetFullPathNameW(given, size, full, NULL) < size ? to_utf8(full) : NULL;
+    wchar_t *checked = full && GetFullPathNameW(given, size, full, NULL) < size ? long_path(full) : NULL;
+    DWORD kind = checked ? GetFileAttributesW(checked) : INVALID_FILE_ATTRIBUTES;
+    char *out = kind != INVALID_FILE_ATTRIBUTES && (kind & FILE_ATTRIBUTE_DIRECTORY) ? to_utf8(full) : NULL;
     free(given);
     free(full);
+    free(checked);
     return out;
 }
 

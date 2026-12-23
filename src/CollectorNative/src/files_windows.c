@@ -71,16 +71,9 @@ static wchar_t *path_of(HANDLE h) {
     return NULL;
 }
 
-/** An ordinary path, C:\shop\shop.exe, as Windows takes it when it is longer than 260 characters. */
-static wchar_t *long_form(const wchar_t *path) {
-    if (wcsncmp(path, L"\\\\?\\", 4) == 0 || wcsncmp(path, L"\\\\.\\", 4) == 0) return joined(path, L"", L"");
-    if (wcsncmp(path, L"\\\\", 2) == 0) return joined(L"\\\\?\\UNC\\", path + 2, L"");
-    return joined(L"\\\\?\\", path, L"");
-}
-
 /** The path of the kernel for an ordinary one. When nothing is there any more, its directory tells. NULL when neither is there. */
 static wchar_t *kernel_path(const wchar_t *ordinary) {
-    wchar_t *full = long_form(ordinary), *out = NULL;
+    wchar_t *full = long_path(ordinary), *out = NULL;
     if (!full) return NULL;
     HANDLE h = CreateFileW(full, FILE_READ_ATTRIBUTES, SHARE_ALL, NULL, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, NULL);
     if (h != INVALID_HANDLE_VALUE) {
@@ -103,7 +96,9 @@ static wchar_t *kernel_path(const wchar_t *ordinary) {
 
 /** The directory of the release, now. */
 static wchar_t *real_root(const char *directory) {
-    wchar_t *wide = to_wide(directory), *full = wide ? long_form(wide) : NULL, *root = NULL;
+    /* The long form is taken as it is: slashes and dots have to go first. */
+    char *absolute = directory_of(directory);
+    wchar_t *wide = absolute ? to_wide(absolute) : NULL, *full = wide ? long_path(wide) : NULL, *root = NULL;
     HANDLE h = full ? CreateFileW(full, FILE_LIST_DIRECTORY, SHARE_ALL, NULL, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, NULL) : INVALID_HANDLE_VALUE;
     if (h != INVALID_HANDLE_VALUE) {
         root = path_of(h);
@@ -111,6 +106,7 @@ static wchar_t *real_root(const char *directory) {
     }
     free(full);
     free(wide);
+    free(absolute);
     return root;
 }
 

@@ -22,10 +22,29 @@ const ONE = sha(built('tests/one.dll'));
 const TWO = sha(built('tests/two.dll'));
 const SHOP = sha(PROBE);
 
+/** What ends the processes of a test: Windows deletes no program that runs, so they go before the files. */
+const stops = new WeakMap();
+const stopAll = async (t) => { for (const stop of stops.get(t) ?? []) await stop(); };
+
+/** A file that was just written may be open in a virus scanner for some milliseconds, and then nothing around it can be renamed. */
+function rename(from, to) {
+  for (let i = 0; ; i++) {
+    try {
+      return fs.renameSync(from, to);
+    } catch (e) {
+      if (e.code !== 'EPERM' && e.code !== 'EBUSY' || i === 40) throw e;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25);
+    }
+  }
+}
+
 /** An application of an executable and two copies of a library. */
 function install(t) {
   const root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'aftory-native-')));
-  t.after(() => fs.rmSync(root, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }));
+  t.after(async () => {
+    await stopAll(t);
+    fs.rmSync(root, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
+  });
   const app = path.join(root, 'app');
   fill(app);
   return { root, app, shop: path.join(app, 'shop.exe'), used: path.join(app, 'lib', 'used.dll'), idle: path.join(app, 'lib', 'idle.dll') };
@@ -41,16 +60,17 @@ function fill(app, probe = PROBE, library = built('tests/one.dll')) {
 let kept = 0;
 /** Puts a file in place the way an update does while it may run: the old one is renamed, a new one takes the name. */
 function replace(file, by, keep = `${file}.old${kept++}`) {
-  if (fs.existsSync(file)) fs.renameSync(file, keep);
+  if (fs.existsSync(file)) rename(file, keep);
   fs.copyFileSync(by, `${file}.new`);
-  fs.renameSync(`${file}.new`, file);
+  rename(`${file}.new`, file);
   return keep;
 }
 
 function run(t, executable, directory, options = {}) {
   const child = spawn(executable, [directory], { stdio: ['pipe', 'pipe', 'inherit'], cwd: os.tmpdir(), ...options });
   const ended = new Promise((ok) => { child.once('exit', ok); });
-  t.after(async () => { child.stdin.end(); await ended; });
+  stops.set(t, [...(stops.get(t) ?? []), async () => { child.stdin.end(); await ended; }]);
+  t.after(() => stopAll(t));
   const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
   return async (command) => {
     child.stdin.write(`${command}\n`);
@@ -74,7 +94,7 @@ test('the executable, a loaded library and an idle one; nothing of the system', 
   assert.deepEqual(await ask('look'), fresh);
 });
 
-test('the directory in other letters, with slashes, through its short name', async (t) => {
+test('the directory in other letters and with slashes', async (t) => {
   const { ask } = await started(t, { directory: ({ app }) => app.toUpperCase().replaceAll('\\', '/') });
   assert.deepEqual(await ask('look'), fresh);
 });
@@ -94,7 +114,7 @@ test('files replaced before the first look: what runs is found under its new nam
   const { shop, used, idle, ask } = await started(t);
   await sleep(1200);
   for (const file of [used, idle]) replace(file, built('tests/two.dll'));
-  fs.rmSync(replace(shop, OTHER, `${shop}.old`), { force: true });
+  replace(shop, OTHER, `${shop}.old`);
   const now = await ask('look');
   assert.deepEqual([now['shop.exe'], now['used.dll'], now['idle.dll']], [entry(SHOP, true), entry(ONE, true), entry('', true, false)]);
   assert.equal(now['shop.exe.old'], undefined, 'the renamed file is not a second part of the release');
@@ -104,14 +124,14 @@ test('files replaced before the first look: what runs is found under its new nam
 test('kept outside the release, or with nothing in its place', async (t) => {
   const { root, shop, used, ask } = await started(t);
   replace(used, built('tests/two.dll'), path.join(root, 'kept.dll'));
-  fs.renameSync(shop, path.join(root, 'kept.exe'));
+  rename(shop, path.join(root, 'kept.exe'));
   const now = await ask('look');
   assert.deepEqual([now['shop.exe'], now['used.dll']], [entry(SHOP, true), entry(ONE, true)]);
 });
 
 test('the whole directory replaced before the first look: the new files are not taken for those that run', async (t) => {
   const { root, app, ask } = await started(t);
-  fs.renameSync(app, path.join(root, 'app.old'));
+  rename(app, path.join(root, 'app.old'));
   fill(app, OTHER, built('tests/two.dll'));
   const now = await ask('look');
   assert.deepEqual([now['shop.exe'], now['used.dll']], [entry('', true), entry('', true)]);
@@ -121,7 +141,7 @@ test('the whole directory replaced before the first look: the new files are not 
 test('the whole directory replaced after the first look', async (t) => {
   const { root, app, ask } = await started(t);
   await ask('look');
-  fs.renameSync(app, path.join(root, 'app.old'));
+  rename(app, path.join(root, 'app.old'));
   assert.deepEqual((await ask('look'))['shop.exe'], entry(SHOP, true), 'gone');
   fill(app, OTHER, built('tests/two.dll'));
   const now = await ask('look');
@@ -132,7 +152,7 @@ test('a look keeps no file open that an update has to rename or delete', async (
   const { root, app, idle, ask } = await started(t);
   await ask('look');
   fs.rmSync(idle);
-  fs.renameSync(app, path.join(root, 'app.old'));
+  rename(app, path.join(root, 'app.old'));
 });
 
 test('a file with the same content is no change, an old date hides none', async (t) => {
@@ -344,7 +364,7 @@ test('the manifest names what the collector reports', async (t) => {
   const { root, app, ask } = await started(t);
   const tool = (...args) => promisify(execFile)(built('aftory-native-manifest.exe'), ['--release', 'shop-1', '--version', '1.0 "ż"', '--application-directory', app, ...args]);
   const out = path.join(root, 'manifest ż.json');
-  await tool('--published-at=2026-12-23T18:00:00+01:00', '--exclude', 'IDLE.dll', '--out', out);
+  await tool('--application-directory', app.replaceAll('\\', '/'), '--published-at=2026-12-23T18:00:00+01:00', '--exclude', 'IDLE.dll', '--out', out);
   const now = await ask('look');
   const written = fs.readFileSync(out, 'utf8');
   assert.ok(!written.includes('\r'), 'the same bytes as on Linux');

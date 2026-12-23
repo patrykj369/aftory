@@ -38,6 +38,12 @@ async function start(dir) {
 async function stop() {
   await app.stop();
 }
+/** A virus scanner may hold a new file for some milliseconds. */
+async function rename(from, to) {
+  await until(() => {
+    try { renameSync(from, to); return true; } catch { return false; }
+  }, `the new name ${to.split(/[\\/]/).pop()}`, 5000);
+}
 /** The next event that was observed after now. */
 async function next(step) {
   const from = Date.now();
@@ -59,7 +65,7 @@ try {
   await next('2-heartbeat');
 
   // An update of one library, while the application runs: the old file steps aside.
-  renameSync(join(dir, 'conformance.dll'), join(dir, 'conformance.dll.old'));
+  await rename(join(dir, 'conformance.dll'), join(dir, 'conformance.dll.old'));
   cpSync(built('conformance_other.dll'), join(dir, 'conformance.dll'));
   await next('3-library-replaced');
   await stop();
@@ -72,7 +78,7 @@ try {
   const again = install('lab-windows-w101', join(root, 'again'));
   await start(again);
   await next('5-start');
-  renameSync(again, join(root, 'again.old'));
+  await rename(again, join(root, 'again.old'));
   install('lab-windows-w102', again);
   await next('6-directory-replaced');
   await stop();

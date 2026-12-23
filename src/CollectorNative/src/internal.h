@@ -27,6 +27,7 @@
 #define http_post aftory_http_post
 #define http_prepare aftory_http_prepare
 #define is_stopped aftory_is_stopped
+#define long_path aftory_long_path
 #define machine_name aftory_machine_name
 #define monotonic_ms aftory_monotonic_ms
 #define mutex_lock aftory_mutex_lock
@@ -176,6 +177,8 @@ void describe_system(char *out, size_t size);
 /** Between UTF-8, which the collector speaks, and what Windows does. To be freed; NULL for what is not valid text. */
 wchar_t *to_wide(const char *utf8);
 char *to_utf8(const wchar_t *wide);
+/** An absolute path, C:\shop\shop.exe, as Windows takes it when it is longer than 260 characters. To be freed. */
+wchar_t *long_path(const wchar_t *path);
 #endif
 
 /* --- files.c, files_windows.c: what the release consists of, and what of it this process runs ----------------------------- */
