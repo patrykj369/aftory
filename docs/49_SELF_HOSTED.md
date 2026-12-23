@@ -127,7 +127,7 @@ Obrazy mają etykiety OCI z wersją i commitem. Za proxy z inspekcją TLS: `AFTO
 
 `scripts/host-test.sh` buduje dwie paczki z bieżącego drzewa (`0.0.1-hosttest.1` i `.2`) i trzecią, której migracja kończy się błędem, usuwa obrazy z Dockera, żeby pochodziły z paczek, i przechodzi przez instalację jak operator, w osobnym projekcie Compose na portach 127.0.0.1:18080/18443. Wynik: `artifacts/host-test/results.md`.
 
-Maszyna: 4 rdzenie, 16 GB, Ubuntu 24.04, Docker 29.9, Compose 5.7. Paczka 241 MB. Cały przebieg 441 s (bez budowania, równolegle z bramką `check.sh`; 2026-12-09 przed PSCP-059: 366 s). Wynik: **22/22 PASS**. Ponownie z PSCP-052 (commit 37b56c9, dwa nowe kroki: smoke test i usunięcie organizacji): **24/24 PASS**. Z PSCP-082 (dwa nowe kroki: ustawienia `postgres/aftory.conf` w użyciu i drugi worker z `AFTORY_WORKERS=2`): **26/26 PASS**, 547 s.
+Maszyna: 4 rdzenie, 16 GB, Ubuntu 24.04, Docker 29.9, Compose 5.7. Paczka 241 MB. Cały przebieg 441 s (bez budowania, równolegle z bramką `check.sh`; 2026-12-09 przed PSCP-059: 366 s). Wynik: **22/22 PASS**. Ponownie z PSCP-052 (commit 37b56c9, dwa nowe kroki: smoke test i usunięcie organizacji): **24/24 PASS**. Z PSCP-082 (dwa nowe kroki: ustawienia `postgres/aftory.conf` w użyciu i drugi worker z `AFTORY_WORKERS=2`): **26/26 PASS**, 547 s. Z PSCP-104 (2026-12-24, obraz `aftory/db` bez roota na systemie plików tylko do odczytu, nginx 1.30; jeden nowy krok): **27/27 PASS**.
 
 | Krok | Oczekiwane | Wynik |
 |---|---|---|
@@ -139,6 +139,7 @@ Maszyna: 4 rdzenie, 16 GB, Ubuntu 24.04, Docker 29.9, Compose 5.7. Paczka 241 MB
 | `/health/operations` z zewnątrz | 404 | PASS |
 | Port bazy | nieopublikowany | PASS |
 | Tryb | `Production`, `/api/v1/me` bez sesji 401 | PASS |
+| Kontener bazy (PSCP-104) | użytkownik `postgres`, system plików tylko do odczytu, bez `gosu` | PASS |
 | Role bazy (PSCP-059) | API połączone jako `aftory_api`, worker jako `aftory_worker`, właściciel nie trzyma połączeń | PASS |
 | RLS (PSCP-059) | polityka na każdej tabeli z `tenant_id` | PASS, 53 polityki, 0 tabel bez |
 | Klucze data protection (PSCP-059) | w bazie tylko zaszyfrowane | PASS, 2 klucze, 0 jawnych |
@@ -162,4 +163,4 @@ Poza testem: logowanie przez prawdziwego dostawcę OIDC (sprawdzone w PSCP-005 n
 - Jeden serwer. Wysoka dostępność, replikacja bazy i drugi worker (docs/48 §5) nie są częścią dystrybucji.
 - Certyfikat dostarcza operator; Aftory nie odnawia go sam (ACME wymagałoby usługi zewnętrznej i ruchu przychodzącego z internetu).
 - Paczka nie jest podpisana kryptograficznie; integralność opiera się na sumach SHA-256 z miejsca pobrania. Podpis wydań to decyzja razem z publikacją (§7).
-- Paczka ma około 240 MB, bo zawiera obrazy na instalację offline.
+- Paczka ma około 270 MB, bo zawiera obrazy na instalację offline.
