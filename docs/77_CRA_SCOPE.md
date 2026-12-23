@@ -50,19 +50,19 @@ Od kategorii zależy, czy producent może sam ocenić zgodność. Załącznik II
 
 | Wymaganie | Podstawa | Co Aftory daje dziś | Luka | Kto odpowiada |
 |---|---|---|---|---|
-| Ocena ryzyka produktu, aktualizowana w okresie wsparcia | art. 13 ust. 2–4 | Nic | Miejsce na dokument i jego wersję przy wydaniu (PSCP-102) | Producent |
+| Ocena ryzyka produktu, aktualizowana w okresie wsparcia | art. 13 ust. 2–4 | Miejsce na dokument i jego wersje przy produkcie lub wydaniu ([docs/83](83_TECHNICAL_FILE.md), PSCP-102) | Samą ocenę pisze producent | Producent |
 | SBOM w powszechnym formacie | zał. I cz. II pkt 1 | Import CycloneDX i SPDX per wydanie, rewizje, oryginał ([docs/59](59_SBOM_FORMATS.md)) | Brak: SBOM tworzy build producenta | Producent, dane w Aftory |
-| Bez znanych możliwych do wykorzystania podatności przy wprowadzeniu | zał. I cz. I pkt 2 lit. a | Ustalenia, oceny i VEX per wydanie, monitoring OSV, NVD, MSRC, KEV | Widok „czy wydanie jest gotowe” (PSCP-102) | Producent |
+| Bez znanych możliwych do wykorzystania podatności przy wprowadzeniu | zał. I cz. I pkt 2 lit. a | Ustalenia, oceny i VEX per wydanie, monitoring OSV, NVD, MSRC, KEV; lista gotowości wydania ([docs/83](83_TECHNICAL_FILE.md), PSCP-102) | Decyzja o wydaniu zostaje przy osobie | Producent |
 | Obsługa podatności bez zwłoki i ślad działań | zał. I cz. II pkt 2 | Kampanie, planer, dowód z działającego systemu, kryteria zamknięcia | Brak | Producent |
 | Publiczne ujawnienie informacji o naprawionych podatnościach | zał. I cz. II pkt 4 | Zatwierdzany komunikat do klientów ([docs/70](70_CUSTOMER_NOTICES.md)), a z niego podpisany komunikat publiczny w CSAF 2.0 i HTML ([docs/82](82_PUBLIC_ADVISORIES.md), PSCP-100) | Umieszczenie plików na stronie producenta. Komunikat publiczny wymaga komunikatu do klientów z co najmniej jednym kontaktem. CRA nie narzuca formatu; CSAF to nasz wybór | Producent |
 | Polityka skoordynowanego ujawniania i punkt kontaktowy | art. 13 ust. 8 i 17, zał. I cz. II pkt 5–6 | Skrzynka zgłoszeń z terminami, tekst `security.txt`, wzór polityki, opcjonalny formularz ([docs/81](81_VULNERABILITY_REPORTS.md)) | Publikacja polityki i kontaktu oraz odpowiedzi zostają przy osobie | Producent |
 | Bezpieczna dystrybucja aktualizacji | zał. I cz. II pkt 7 | Nic; Aftory celowo nie dystrybuuje oprogramowania (ADR-002) | Poza zakresem | Producent |
 | Poprawki bezpieczeństwa bez zwłoki, bezpłatnie, z informacją dla użytkownika | zał. I cz. II pkt 8 | Komunikaty, kampania, dowód wdrożenia | Brak | Producent |
-| Okres wsparcia, co do zasady co najmniej 5 lat, z datą końca podaną przy zakupie | art. 13 ust. 8 i 19 | Koniec wsparcia per wydanie i kanał, wykrywanie EOL u klientów ([docs/42](42_RELEASE_LIFECYCLE.md)) | Data do pokazania klientom na zewnątrz (PSCP-102, PSCP-103) | Producent |
+| Okres wsparcia, co do zasady co najmniej 5 lat, z datą końca podaną przy zakupie | art. 13 ust. 8 i 19 | Koniec wsparcia per wydanie i kanał, wykrywanie EOL u klientów ([docs/42](42_RELEASE_LIFECYCLE.md)) | Data do pokazania klientom na zewnątrz (PSCP-103) | Producent |
 | Zgłoszenie aktywnie wykorzystywanej podatności: 24 h, 72 h, raport do 14 dni od środka naprawczego | art. 14 ust. 1–2 | Zegar, ślad i materiał do zgłoszenia ([docs/54](54_CRA_REPORTING_CLOCK.md), [docs/76](76_AI_REPORTING.md)) | Samo złożenie w SRP zostaje przy osobie, bo SRP nie ma API | Producent |
 | Zgłoszenie poważnego incydentu: 24 h, 72 h, raport do miesiąca od zgłoszenia | art. 14 ust. 3–5 | Zegar, ślad i materiał do zgłoszenia ([docs/54](54_CRA_REPORTING_CLOCK.md) §1a) | Jak wyżej: składa osoba | Producent |
 | Poinformowanie użytkowników | art. 14 ust. 8 | Lista dotkniętych klientów z dowodem, zatwierdzany komunikat | Brak | Producent |
-| Dokumentacja techniczna, deklaracja UE, znak CE | art. 13, 28–32, zał. VII | Część danych: SBOM, oceny, raporty, pakiet dowodów | Eksport dokumentacji wydania z listą braków (PSCP-102). Deklaracji Aftory nie wystawia | Producent |
+| Dokumentacja techniczna, deklaracja UE, znak CE | art. 13, 28–32, zał. VII | Dokumenty z wersjami, lista braków i paczka ZIP z manifestem ([docs/83](83_TECHNICAL_FILE.md), PSCP-102) | Treść dokumentów i ocena zgodności. Deklaracji Aftory nie wystawia | Producent |
 
 ## 4. Aftory jako produkt: czego brakuje
 
@@ -87,7 +87,7 @@ Terminy orientacyjne, bez zobowiązania. Funkcje prowadzi PSCP-078.
 |---|---|
 | Przed pierwszym wydaniem | PSCP-104: `SECURITY.md`, ocena ryzyka, okres wsparcia, procedura zgłoszeń dla samego Aftory |
 | Q1 2027 | PSCP-101 poważne incydenty (zrobione 2026-12-23), PSCP-099 przyjmowanie zgłoszeń (zrobione 2026-12-23) |
-| Q2 2027 | PSCP-100 publiczne advisory w CSAF (w PR 2026-12-23), PSCP-102 dokumentacja wydania |
+| Q2 2027 | PSCP-100 publiczne advisory w CSAF (zrobione 2026-12-23), PSCP-102 dokumentacja wydania (w PR 2026-12-23) |
 | Q3 2027 | PSCP-103 widok dla klienta; ponowna ocena kategorii Aftory i stanu norm |
 | Q4 2027 | Dokumentacja techniczna Aftory, ocena zgodności, decyzja o deklaracji przed 11.12.2027 |
 

@@ -108,6 +108,15 @@ public sealed class RawDocumentStore(AftoryDbContext db, StorageOptions options,
         return new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, useAsync: true);
     }
 
+    /// <summary>An empty file next to the tenant's documents for putting a large download together; it goes away when closed.</summary>
+    public FileStream CreateTemporary(Guid tenantId)
+    {
+        var dir = TenantDir(tenantId);
+        Directory.CreateDirectory(dir);
+        return new FileStream(Path.Combine(dir, $".download-{Guid.NewGuid():N}"), FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, 81920,
+            FileOptions.Asynchronous | FileOptions.DeleteOnClose);
+    }
+
     /// <summary>
     /// Checks every stored document of every tenant against its metadata (PSCP-051, after a restore): missing files and
     /// files whose bytes no longer match their SHA-256. Platform-operator use only; returns no content.

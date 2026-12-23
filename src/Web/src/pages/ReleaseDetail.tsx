@@ -8,6 +8,7 @@ import { useI18n } from '../i18n/I18nProvider';
 import { Link } from '../router';
 import { AssessmentsPanel, type AssessmentsClient } from '../components/AssessmentsPanel';
 import { FindingsPanel, type FindingsClient } from '../components/FindingsPanel';
+import { TechnicalFileLink } from '../components/TechnicalFileLink';
 import { VexPanel } from '../components/VexPanel';
 import { hasAnyRole } from '../session/SessionProvider';
 import { SbomPanel, type SbomClient } from '../components/SbomPanel';
@@ -145,6 +146,7 @@ export function ReleaseDetail({
           </table>
         </div>
       </section>
+      <TechnicalFileLink tenant={tenant} releaseId={r.id} />
       <SbomPanel tenant={tenant} releaseId={r.id} canImport={canEditRegistry(tenant)} client={sbomClient} />
       <AssessmentsPanel
         tenant={tenant}

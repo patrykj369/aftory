@@ -55,6 +55,8 @@ Status: przegląd wykonany w PSCP-050 na kodzie z `main` po PSCP-044, do akcepta
 | **I:** wyciek treści zgłoszenia lub danych osoby zgłaszającej | Tylko Administrator i Security Manager, bez tokenów API; kontakt w osobnej tabeli, możliwy do usunięcia; audyt, logi i webhooki bez treści i danych; adres IP nie jest zapisywany przy zgłoszeniu | `VulnerabilityReportTests`, `RouteSecurityTests` |
 | **I:** dane klienta w publicznym komunikacie (PSCP-100) | Tekst początkowy bez zdań do klienta; nazwy klientów, kontaktów i instalacji, e-maile i pola szablonu blokują przygotowanie i publikację; uzasadnienia ocen nie wychodzą. Skrótu ani odmienionej nazwy kontrola nie znajdzie, dlatego osoba potwierdza przeczytanie | `PublicAdvisoryTests` (oba projekty) |
 | **S/T:** podrobiony lub zmieniony komunikat publiczny (PSCP-100) | Podpis OpenPGP klucza organizacji nad dokładnymi bajtami, tylko klucz publiczny w bazie, zmianę klucza robi Administrator z wpisem w audycie; publikacja liczy dokument ponownie i podaje jego SHA-256; opublikowane wersje niezmienne w bazie | `PublicAdvisoryTests` (oba projekty), `AppendOnlyInventoryTests` |
+| **T/E:** plik dodany do dokumentacji technicznej (PSCP-102) | Lista typów bez HTML, SVG, archiwów i makr, sprawdzenie początku pliku, limit 19 MB; pobranie zawsze jako załącznik `application/octet-stream`; nazwy w ZIP budowane przez Aftory, bez ścieżek z zewnątrz; odnośniki nigdy nie są otwierane. Aftory nie skanuje na złośliwe oprogramowanie i mówi to na ekranie i w paczce | `TechnicalFileTests` (oba projekty) |
+| **T/R:** paczka dokumentacji zmieniona po utworzeniu (PSCP-102) | Manifest z SHA-256 każdego pliku, sprawdzany w całości przed wydaniem pierwszego bajtu; wersje dokumentów i paczki niezmienne w bazie; utworzenie i pobranie w audycie. Paczka nie ma podpisu, więc suma nie dowodzi autora | `TechnicalFileTests`, `AppendOnlyInventoryTests` |
 | **E:** podniesienie uprawnień przez rolę | Filtr ról na każdej ścieżce, macierz generowana z kodu | `RouteSecurityTests` (każda rola spoza zestawu ścieżki = 403) |
 | **E:** wykonanie polecenia u klienta | Brak takiej zdolności: żadnego `Process.Start`, listenera, ładowania kodu w `src` | `ProductCapabilityTests`, `CollectorTests`, `MeasureTests`, docs/40 (T-SEC-08) |
 
@@ -322,6 +324,9 @@ Generowana z `EndpointDataSource` działającej aplikacji. „all roles” = ka�
 | GET | `/api/v1/releases/{releaseId:guid}/sbom-imports` | all roles | odczyt |
 | POST | `/api/v1/releases/{releaseId:guid}/sbom-imports` | administrator, security-manager, operator | — |
 | GET | `/api/v1/releases/{releaseId:guid}/sbom-revisions` | all roles | odczyt |
+| POST | `/api/v1/releases/{releaseId:guid}/technical-documents` | administrator, security-manager, operator | — |
+| GET | `/api/v1/releases/{releaseId:guid}/technical-file` | all roles | odczyt |
+| POST | `/api/v1/releases/{releaseId:guid}/technical-files` | administrator, security-manager, operator | — |
 | GET | `/api/v1/releases/{releaseId:guid}/vex` | all roles | odczyt |
 | POST | `/api/v1/releases/{releaseId:guid}/vex` | administrator, security-manager, operator | — |
 | GET | `/api/v1/releases/{releaseId:guid}/vex/imports` | all roles | odczyt |
@@ -352,6 +357,8 @@ Generowana z `EndpointDataSource` działającej aplikacji. „all roles” = ka�
 | GET | `/api/v1/system/info` | anonimowo | — |
 | GET | `/api/v1/system/release-notes` | sesja, bez tenanta | — |
 | POST | `/api/v1/system/release-notes/seen` | sesja, bez tenanta | — |
+| GET | `/api/v1/technical-documents/{technicalDocumentId:guid}/file` | all roles | odczyt |
+| GET | `/api/v1/technical-files/{technicalFileId:guid}/download` | all roles | odczyt |
 | GET | `/api/v1/tenant/audit` | administrator, security-manager | odczyt |
 | GET | `/api/v1/tenant/idp-role-mapping` | administrator, security-manager | odczyt |
 | PUT | `/api/v1/tenant/idp-role-mapping` | administrator | — |
@@ -497,6 +504,10 @@ Generowany z `pg_trigger` po migracjach. `reject_*` odrzuca operację w całośc
 | `source_node_identities` | `reject_registry_change` | statement | DELETE, TRUNCATE |
 | `sources` | `guard_identity_columns` | row | UPDATE |
 | `sources` | `reject_registry_change` | statement | DELETE, TRUNCATE |
+| `technical_documents` | `reject_registry_change` | row | UPDATE, DELETE |
+| `technical_documents` | `reject_registry_change` | statement | TRUNCATE |
+| `technical_files` | `reject_registry_change` | row | UPDATE, DELETE |
+| `technical_files` | `reject_registry_change` | statement | TRUNCATE |
 | `topology_observation_nodes` | `reject_registry_change` | row | UPDATE, DELETE |
 | `topology_observation_nodes` | `reject_registry_change` | statement | TRUNCATE |
 | `topology_observations` | `reject_registry_change` | row | UPDATE, DELETE |
@@ -510,5 +521,5 @@ Generowany z `pg_trigger` po migracjach. `reject_*` odrzuca operację w całośc
 | `vulnerability_reports` | `reject_registry_change` | row | UPDATE, DELETE |
 | `vulnerability_reports` | `reject_registry_change` | statement | TRUNCATE |
 
-62 tabel, 120 wyzwalaczy.
+64 tabel, 124 wyzwalaczy.
 <!-- append-only:end -->

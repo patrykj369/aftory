@@ -84,3 +84,4 @@ Strona produktu ma panel „Wsparcie i aktualizacje”: rewizja obowiązująca, 
 - Wydania w ocenie produktu: najnowsze 200 na produkt. Wyjątki: do 500 na rewizję, wydania: do 500 na kanał, kanały: do 20.
 - Mieszane wersje w czasie rolloutu, świeżość i stan całej floty liczy PSCP-047; tu instalacja to tylko zestaw ocen węzłów.
 - Import CSV instalacji nie ustawia jeszcze kanału; robi się to w API albo na stronie instalacji.
+- Koniec wsparcia z tej polityki pokazuje lista gotowości wydania i paczka dokumentacji technicznej: [docs/83](83_TECHNICAL_FILE.md).

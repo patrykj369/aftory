@@ -3,9 +3,13 @@
 
 Release notes shown in the application (account menu → Version and changes) and shipped in every release bundle. Each version
 has a heading `## <version> (<YYYY-MM-DD>)`, or `## Unreleased` for work not yet in a release, then the items in English
-(`### en`) and in Polish (`### pl`), one `- ` line per change, written for the people who use and run Aftory.
+(`### en`) and in Polish (`
+- Technical documentation: every release has a readiness list that follows annex VII of the CRA and shows what is recorded and what is missing. Add the risk assessment and other documents with their versions, for the product or one release. Take a ZIP with the documents, SBOM, VEX and a SHA-256 manifest that names what it does not contain. Aftory does not judge the documents or state compliance, and does not scan files for malware.
+
+### pl`), one `- ` line per change, written for the people who use and run Aftory.
 `scripts/release.sh <version>` refuses to build a bundle without a dated section for that version. Plain text only:
 the application shows it as text, never as HTML. Format and rules: docs/49 §6a.
+- Dokumentacja techniczna: każde wydanie ma listę gotowości według załącznika VII CRA, która pokazuje, co jest zapisane, a czego brakuje. Dodaj ocenę ryzyka i inne dokumenty z wersjami, dla produktu albo jednego wydania. Pobierz ZIP z dokumentami, SBOM, VEX i manifestem SHA-256, który wymienia, czego paczka nie zawiera. Aftory nie ocenia dokumentów, nie stwierdza zgodności i nie skanuje plików na złośliwe oprogramowanie.
 
 ## Unreleased
 
