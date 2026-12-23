@@ -1,0 +1,70 @@
+#!/usr/bin/env php
+<?php
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+
+declare(strict_types=1);
+
+use Aftory\Collector\Manifest;
+use Aftory\Collector\NotObserved;
+
+// Needs nothing but its own classes, so it also works without the autoloader of the application.
+spl_autoload_register(static function (string $class): void {
+    if (str_starts_with($class, 'Aftory\\Collector\\')) {
+        require __DIR__ . '/../src/' . substr($class, 17) . '.php';
+    }
+});
+
+const USAGE = <<<'TEXT'
+    aftory-collector manifest --release <id> --version <label> --application-directory <dir>
+                              [--exclude <directory>]... [--extension <ending>]... [--published-at <RFC 3339 time>] [--out <file>]
+
+    Writes the manifest of a release from the directory that ships, after composer install --no-dev. The application
+    directory, the excluded directories and the endings are the ones the application passes to Collector::start().
+
+    TEXT;
+
+exit((static function (array $arguments): int {
+    $usage = static function (string $problem = ''): int {
+        fwrite(STDERR, ($problem === '' ? '' : "$problem\n\n") . USAGE);
+        return 2;
+    };
+    $one = ['--release' => null, '--version' => null, '--application-directory' => null, '--published-at' => null, '--out' => null];
+    $many = ['--exclude' => [], '--extension' => []];
+    if (array_shift($arguments) !== 'manifest') {
+        return $usage();
+    }
+    while ($arguments !== []) {
+        [$name, $value] = array_pad(explode('=', array_shift($arguments), 2), 2, null);
+        $value ??= array_shift($arguments);
+        if ($value === null || (!array_key_exists($name, $one) && !isset($many[$name]))) {
+            return $usage("$name is not known or has no value.");
+        }
+        if (isset($many[$name])) {
+            $many[$name][] = $value;
+        } else {
+            $one[$name] = $value;
+        }
+    }
+    ['--release' => $release, '--version' => $version, '--application-directory' => $directory, '--published-at' => $publishedAt, '--out' => $out] = $one;
+    if ($directory === null || preg_match('~^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$~D', $release ?? '') !== 1 || preg_match('/^.{1,64}$/Dsu', $version ?? '') !== 1) {
+        return $usage('--release, --version or --application-directory is missing or not valid.');
+    }
+    if ($publishedAt !== null && (preg_match('/^\d{4}-\d\d-\d\dT.*(Z|[+-]\d\d:\d\d)$/Di', $publishedAt) !== 1 || strtotime($publishedAt) === false)) {
+        return $usage('--published-at needs a time with an offset.');
+    }
+    try {
+        $manifest = Manifest::of($release, $version, $directory, $many['--exclude'], $many['--extension'], $publishedAt);
+    } catch (NotObserved $e) {
+        fwrite(STDERR, $e->getMessage() . "\n");
+        return 1;
+    }
+    $text = json_encode($manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) . "\n";
+    if ($out === null) {
+        echo $text;
+    } elseif (file_put_contents($out, $text) === false) {
+        return 1;
+    } else {
+        echo count($manifest['artifacts']), " trees -> $out\n";
+    }
+    return 0;
+})(array_slice($argv, 1)));
