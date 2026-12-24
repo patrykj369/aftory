@@ -19,7 +19,7 @@ Aftory runs on your own server. Installing it needs no internet connection and n
 | `nginx/`, `postgres/`, `tls/` | Web server, database settings, and the place for your certificate |
 | `demo/` | A small set of synthetic data to try Aftory with (§7) |
 | `sbom/` | SBOMs of the .NET and web libraries and of every image, in CycloneDX |
-| `CHANGELOG.md`, `LICENSE.md`, `NOTICE.md`, `SECURITY.md`, `VERSION` | Changes, licence, notices, how to report a vulnerability, version |
+| `CHANGELOG.md`, `LICENSE.md`, `AFTORY_COMMUNITY.en.md`, `NOTICE.md`, `SECURITY.md`, `VERSION` | Changes, licence, notices, how to report a vulnerability, version |
 | `SHA256SUMS` | Checksums of all files. `aftoryctl` checks them before it loads the images |
 
 ## 2. Before you start
@@ -29,7 +29,7 @@ Aftory runs on your own server. Installing it needs no internet connection and n
 - **Sign-in:** your own identity provider with OpenID Connect, for example Entra ID, Keycloak or Okta. Register a confidential client with the authorization code flow and the redirect address `<AFTORY_PUBLIC_URL>/api/v1/auth/callback`. Aftory keeps no passwords.
 - **Address:** a DNS name and a TLS certificate for it, or your own reverse proxy with TLS (§3).
 - **Outgoing traffic:** only to your identity provider. Optional features need more, each listed in §5.
-- **Licence:** Aftory is not free for every company. See `LICENSE.md` and `NOTICE.md` before you use it at work.
+- **Licence:** Aftory is not free for every company. `LICENSE.md` says which use is free for everyone. Other companies need the Community licence (free, up to 10 active installations, confirmed by email: `AFTORY_COMMUNITY.en.md`) or a paid one. The contact is in `NOTICE.md`.
 
 ## 3. TLS
 

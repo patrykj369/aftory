@@ -1,9 +1,9 @@
 <!-- SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 -->
-# Aftory commercial agreement: subscription (draft)
+# Aftory commercial agreement: subscription
 
-> **DRAFT of 2026-12-24.** A template to fill in, not an offer within the meaning of Article 66 of the Polish Civil Code. No lawyer has reviewed it. Do not keep completed agreements or details of the parties in the repository. Prices: docs/79 §3a.
+Template, version 1.0 of 2026-12-24. Translation of the [Polish version](UMOWA_KOMERCYJNA.md), which is the binding one. The fields in square brackets are filled in when the agreement is made.
 
-Translation of the [Polish draft](UMOWA_KOMERCYJNA.md), which is the binding one. Reasons for the wording: [docs/79](../../docs/79_COMMERCIAL_TERMS.md) (Polish). Definitions as in §2 of [Aftory Community](AFTORY_COMMUNITY.en.md); copy them into the text when the agreement is made.
+> **About the template.** It is an invitation to make an agreement, not an offer. Agreements are made from the first public release of Aftory. The template was written from the text of the law, without a lawyer. Completed agreements and details of the parties are not kept in the repository. The definitions and the annex come from [Aftory Community](AFTORY_COMMUNITY.en.md) (§2, §3 points 3 to 5, and §4) and become part of the agreement that is made. This box is not part of the agreement.
 
 Made on [date] between:
 
@@ -31,7 +31,7 @@ Made on [date] between:
 
 ## 3. Delivery, releases and support
 
-1. The Licensor delivers the installation bundle with checksums and an SBOM within [5] working days of the agreement.
+1. The Licensor delivers the installation bundle with checksums and an SBOM within 5 working days of the agreement.
 2. During the agreement the Licensee receives all releases of Aftory.
 3. Security fixes are free of charge and do not depend on payment status or on the limit.
 4. Support covers questions about installing and configuring Aftory and about bugs in it. It does not cover the administration of the Licensee's servers or legal assessment.
@@ -58,7 +58,7 @@ Made on [date] between:
 ## 7. Liability
 
 1. The parties exclude the statutory warranty for defects (*rękojmia*) to the extent permitted by law.
-2. The Licensor's total liability is limited to [100%] of the fees due for the last 12 months and does not include lost profits.
+2. The Licensor's total liability is limited to 100% of the fees due for the last 12 months and does not include lost profits.
 3. The limits do not apply to damage caused intentionally, to personal injury, to liability for a dangerous or defective product, or to any other liability that the law does not allow to be limited.
 4. Aftory does not ensure compliance with Regulation (EU) 2024/2847. The Licensee fulfils the manufacturer's obligations for its own products.
 

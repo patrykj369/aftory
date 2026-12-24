@@ -72,7 +72,7 @@ Od kategorii zależy, czy producent może sam ocenić zgodność. Załącznik II
 | Skan podatności, testy bezpieczeństwa, threat model | W bramce i docs/47; obrazy z paczki skanuje `scripts/image-scan.sh` od PSCP-104 | Nic |
 | Kontakt do zgłoszeń i polityka ujawniania | [SECURITY.md](../SECURITY.md) | Akceptacja właściciela |
 | Ocena ryzyka w rozumieniu art. 13 | [docs/92](92_RISK_ASSESSMENT.md), pięć ryzyk do prowadzenia | Decyzje właściciela z §5 tego dokumentu |
-| Okres wsparcia | Nieokreślony | Decyzja właściciela; do tego czasu `scripts/release.sh` nie zbuduje wersji końcowej. Pięć lat to realne zobowiązanie: poprawki bezpieczeństwa są bezpłatne także dla Community |
+| Okres wsparcia | Rok od pierwszego wydania (właściciel, 2026-12-24) | Miesiąc i rok w dniu wydania; bez nich `scripts/release.sh` nie zbuduje wersji końcowej. Art. 13 stosuje się od 11.12.2027 i co do zasady wymaga co najmniej 5 lat, więc przed tą datą trzeba okres wydłużyć albo uzasadnić krótszy. Poprawki bezpieczeństwa są bezpłatne także dla Community |
 | Procedura na 24 h i konto do zgłoszeń | [docs/93](93_REPORTING_PROCEDURE.md) | Konto EU Login z MFA zakłada właściciel. Producenta w SRP rejestruje się dopiero przy pierwszym zgłoszeniu, tak zaleca ENISA |
 | Instrukcja dla użytkownika (zał. II) | [docs/94](94_SECURITY_INFORMATION.md), po polsku i angielsku, w paczce | Adres pocztowy i strona producenta. Instrukcje instalacji i prowadzenia są w paczce po polsku i angielsku od PSCP-115 |
 | Ocena zgodności, deklaracja UE, znak CE | Nie dotyczy przed 11.12.2027 | Q3–Q4 2027 |
@@ -85,7 +85,7 @@ Terminy orientacyjne, bez zobowiązania. Zadania z tej listy (PSCP-078) są scal
 
 | Kiedy | Co |
 |---|---|
-| Przed pierwszym wydaniem | PSCP-104: `SECURITY.md`, ocena ryzyka, procedura zgłoszeń i informacje dla użytkownika (przygotowane 2026-12-24); okres wsparcia i konto EU Login czekają na właściciela |
+| Przed pierwszym wydaniem | PSCP-104: `SECURITY.md`, ocena ryzyka, procedura zgłoszeń i informacje dla użytkownika (przygotowane 2026-12-24); okres wsparcia: rok; adres, strona i konto EU Login czekają na właściciela |
 | Q1 2027 | PSCP-101 poważne incydenty (zrobione 2026-12-23), PSCP-099 przyjmowanie zgłoszeń (zrobione 2026-12-23) |
 | Q2 2027 | PSCP-100 publiczne advisory w CSAF (zrobione 2026-12-23), PSCP-102 dokumentacja wydania (zrobione 2026-12-23) |
 | Q3 2027 | PSCP-103 widok dla klienta (zrobione 2026-12-23); ponowna ocena kategorii Aftory i stanu norm |

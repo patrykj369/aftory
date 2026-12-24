@@ -24,7 +24,7 @@ Ten dokument i docs/48 są dla opiekuna projektu. Do paczki trafiają krótsze i
 | `backup.sh`, `restore.sh` | Kopia i odtworzenie (docs/48 §3), wywoływane przez `aftoryctl`. |
 | `tls/` | Tu trafia certyfikat operatora, a do `tls/ca/` certyfikaty jego własnych urzędów. |
 | `sbom/` | SBOM CycloneDX: biblioteki .NET i frontendu z bramki oraz zawartość każdego obrazu (`image-*.cdx.json`). |
-| `INSTALL.md`, `RUNBOOK.md` (EN), `INSTALL.pl.md`, `RUNBOOK.pl.md`, `LICENSE.md`, `NOTICE.md`, `VERSION` | Instrukcje dla operatora, licencja, wersja. |
+| `INSTALL.md`, `RUNBOOK.md` (EN), `INSTALL.pl.md`, `RUNBOOK.pl.md`, `LICENSE.md`, `NOTICE.md`, `AFTORY_COMMUNITY.md` (PL), `AFTORY_COMMUNITY.en.md`, `VERSION` | Instrukcje dla operatora, licencja, wersja. |
 | `SECURITY.md`, `SECURITY_INFORMATION.md` | Jak zgłosić podatność; bezpieczne używanie, okres wsparcia, usunięcie danych ([docs/94](94_SECURITY_INFORMATION.md)). |
 | `SHA256SUMS` | Sumy wszystkich plików. `aftoryctl` sprawdza je przed załadowaniem obrazów. Obok archiwum leży `aftory-<wersja>.tar.gz.sha256`. |
 

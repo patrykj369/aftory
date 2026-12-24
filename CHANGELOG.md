@@ -63,6 +63,7 @@ the application shows it as text, never as HTML. Format and rules: docs/49 §6a.
 - Polish customer messages give severity and environment in Polish. A public advisory shows the identifiers of two builds that share a version label. A wrong address, or a page outside your role, now says so. A new alert rule no longer starts with e-mail when no mail server is set up.
 - The audit trail says in words what was done and to what, with a link to the object. The code, identifiers and stored details are under “Details”.
 - Links inside sentences are underlined, and the main button stays readable under the pointer.
+- Licence for companies: the bundle now holds the Aftory Community licence (AFTORY_COMMUNITY.en.md), free for up to 10 active installations once confirmed by email. SECURITY_INFORMATION.md states at least one year of support from the first public release.
 
 ### pl
 
@@ -118,6 +119,7 @@ the application shows it as text, never as HTML. Format and rules: docs/49 §6a.
 - Polskie wiadomości do klientów podają wagę i środowisko po polsku. W komunikacie publicznym przy dwóch buildach o tej samej nazwie wersji widać ich identyfikatory. Błędny adres albo strona spoza Twojej roli mówi to wprost. Nowa reguła alertów nie zaczyna się od e-maila, gdy serwer pocztowy nie jest ustawiony.
 - Dziennik audytu mówi słowami, co i na czym zrobiono, z linkiem do obiektu. Kod, identyfikatory i zapisane szczegóły są pod „Szczegóły”.
 - Linki w zdaniach są podkreślone, a napis na głównym przycisku pozostaje czytelny pod kursorem.
+- Licencja dla firm: w paczce jest licencja Aftory Community (AFTORY_COMMUNITY.md), bezpłatna do 10 aktywnych instalacji po potwierdzeniu e-mailem. SECURITY_INFORMATION.md podaje co najmniej rok wsparcia od pierwszego publicznego wydania.
 
 ## 0.1.0 (2026-12-10)
 

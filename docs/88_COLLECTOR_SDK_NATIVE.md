@@ -182,4 +182,4 @@ Powód błędu połączenia, na przykład niezaufany certyfikat, jest wiadomośc
 - Kod zmieniony w pamięci (łatki na żywo, JIT) i kod spoza plików nie są widoczne.
 - Zapis w miejscu na załadowaną bibliotekę, bez skracania pliku, zmienia działający kod. Kolektor zgłasza zmianę na dysku, ale do restartu podaje skrót sprzed zapisu.
 - Bez `/proc` (niektóre piaskownice) obserwacji nie będzie; `last_failure` to `not_observed`.
-- Biblioteka nie jest publikowana w Conan, vcpkg ani pakietach dystrybucji. Warunki osadzania u klientów: PSCP-058.
+- Biblioteka nie jest publikowana w Conan, vcpkg ani pakietach dystrybucji. Prawo do osadzania u klientów: [Community](../legal/AFTORY_COMMUNITY.md) §4 albo umowa komercyjna.

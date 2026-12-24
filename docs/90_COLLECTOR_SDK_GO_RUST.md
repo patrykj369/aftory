@@ -115,4 +115,4 @@ Kolejne obserwacje czytają plik tylko wtedy, gdy się zmienił.
 - Bez `/proc` obserwacji nie ma; `last failure` to `not_observed`.
 - Aplikacja w Rust potrzebuje kompilatora C także dla `aws-lc-sys`, który buduje `rustls`. Pierwszy build trwał w tym środowisku około minuty.
 - Crate zawiera dowiązanie `native` do `src/CollectorNative`. `cargo package` pakuje jego pliki (sprawdzona lista), ale git na Windows może nie utworzyć dowiązania.
-- Pakiety nie są publikowane na crates.io ani oznaczone wersją dla Go. Warunki osadzania u klientów: PSCP-058.
+- Pakiety nie są publikowane na crates.io ani oznaczone wersją dla Go. Prawo do osadzania u klientów: [Community](../legal/AFTORY_COMMUNITY.md) §4 albo umowa komercyjna.

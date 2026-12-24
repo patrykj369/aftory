@@ -123,4 +123,4 @@ Jednorazowa przerwa to pierwsze pytanie do V8 i rośnie z liczbą załadowanych 
 - **Model uprawnień Node.js** (`--permission`): bez `--allow-inspector` i prawa odczytu plików obserwacji nie będzie; `status.lastFailure` to `not_observed`.
 - **Natywne dodatki i WebAssembly** nie są skryptami, więc ich treść w pamięci nie jest porównywana; liczą się daty plików.
 - **Kod bez pliku** (`eval`, `vm`, `data:`) nie jest raportowany, a kod podmieniony w pamięci (monkeypatching) nie jest widoczny.
-- Pakiet nie jest publikowany w npm. Warunki osadzania u klientów: PSCP-058.
+- Pakiet nie jest publikowany w npm. Prawo do osadzania u klientów: [Community](../legal/AFTORY_COMMUNITY.md) §4 albo umowa komercyjna.

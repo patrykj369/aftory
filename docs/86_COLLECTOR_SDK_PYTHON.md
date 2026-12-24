@@ -117,4 +117,4 @@ Pierwszą obserwację wykonuje każdy proces roboczy, bo każdy musi sprawdzić 
 - **Kod podmieniony w pamięci** (monkeypatching) nie jest widoczny.
 - **Bardzo wąski przypadek:** serwer załadował pakiet, cały katalog zastąpiono przez zmianę nazwy, pliki mają stare daty, a wersje różnią się wyłącznie stałymi, nie funkcjami. Po `HUP` kolektor uzna nową wersję za działającą. Pełny restart tego nie ma.
 - **Instalacja edytowalna** (`pip install -e`) nie opisuje kodu, na który wskazuje. Tylko do pracy lokalnej.
-- Pakiet nie jest publikowany w PyPI. Warunki osadzania u klientów: PSCP-058.
+- Pakiet nie jest publikowany w PyPI. Prawo do osadzania u klientów: [Community](../legal/AFTORY_COMMUNITY.md) §4 albo umowa komercyjna.

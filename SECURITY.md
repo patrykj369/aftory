@@ -35,7 +35,7 @@ Vulnerabilities in third-party components should go to their authors. Tell us to
 
 ## Supported versions
 
-There is no public release yet. The code in `main` is work in progress and is not meant for production use. The support period and the supported versions will be stated here before the first release.
+There is no public release yet. The code in `main` is work in progress and is not meant for production use. From the first release, the newest version will get free security fixes for at least one year. The month in which support ends will be stated here on the release day.
 
 Fixed vulnerabilities will be published as [security advisories](https://github.com/patrykj369/aftory/security/advisories) of this repository and in the release notes.
 
@@ -75,6 +75,6 @@ Podatności w składnikach innych autorów należy zgłaszać ich autorom. Napis
 
 ## Wspierane wersje
 
-Nie ma jeszcze publicznego wydania. Kod w `main` jest w budowie i nie jest przeznaczony do użytku produkcyjnego. Okres wsparcia i wspierane wersje podamy tutaj przed pierwszym wydaniem.
+Nie ma jeszcze publicznego wydania. Kod w `main` jest w budowie i nie jest przeznaczony do użytku produkcyjnego. Od pierwszego wydania najnowsza wersja będzie dostawać bezpłatne poprawki bezpieczeństwa przez co najmniej rok. Miesiąc, w którym wsparcie się kończy, podamy tutaj w dniu wydania.
 
 Naprawione podatności będą publikowane jako [komunikaty bezpieczeństwa](https://github.com/patrykj369/aftory/security/advisories) tego repozytorium i w notatkach wydania.

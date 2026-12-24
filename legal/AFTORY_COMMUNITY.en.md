@@ -1,9 +1,9 @@
 <!-- SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 -->
-# Aftory Community Licence (draft)
+# Aftory Community Licence
 
-> **DRAFT of 2026-12-24. Not in force.** This document grants no licence and is not an offer within the meaning of Article 66 of the Polish Civil Code. No lawyer has reviewed it. Until version 1.0 is published, companies need individual permission ([NOTICE.md](../../NOTICE.md)).
+Version 1.0 of 2026-12-24. Translation of the Polish version (`AFTORY_COMMUNITY.md`), which is the binding one.
 
-Version: 0.1. Translation of the [Polish draft](AFTORY_COMMUNITY.md), which is the binding one. Reasons for the wording: [docs/79](../../docs/79_COMMERCIAL_TERMS.md) (Polish).
+> **Before you use it.** This document alone grants no licence. The agreement is made when the Licensor confirms your request by e-mail (§1 point 3). Requests are accepted from the first public release of Aftory. The terms were written from the text of the law, without a lawyer. This box is not part of the agreement.
 
 ## 1. Parties and how the agreement is made
 

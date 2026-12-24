@@ -1,7 +1,9 @@
 <!-- SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 -->
-# Warunki wkładów do Aftory (projekt)
+# Warunki wkładów do Aftory
 
-> **PROJEKT z 2026-12-23. Nie obowiązuje.** Nie sprawdzał go prawnik. Do czasu publikacji nie przyjmujemy zewnętrznych wkładów w kodzie.
+Wersja 1.0 z 2026-12-24.
+
+> **Zanim wyślesz kod.** Wkład przyjmujemy dopiero po akceptacji tych warunków w pull requeście (pkt 7). Powstały na podstawie przepisów, bez udziału prawnika. Ta ramka nie jest częścią warunków.
 
 1. **Wkład** to kod, dokumentacja, grafika lub inny materiał przesłany do Aftory przez osobę inną niż właściciel praw.
 2. Zachowujesz prawa autorskie do Wkładu. Udzielasz Patrykowi Jabłońskiemu bezpłatnej, niewyłącznej licencji na Wkład, na całym świecie i na czas nieoznaczony. Strony wyłączają pięcioletni termin z art. 66 ust. 1 ustawy o prawie autorskim i prawach pokrewnych.

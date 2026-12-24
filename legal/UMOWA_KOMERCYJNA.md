@@ -1,9 +1,9 @@
 <!-- SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 -->
-# Umowa komercyjna Aftory: abonament (projekt)
+# Umowa komercyjna Aftory: abonament
 
-> **PROJEKT z 2026-12-23.** Wzór do uzupełnienia, nie oferta w rozumieniu art. 66 Kodeksu cywilnego. Nie sprawdzał go prawnik. Wypełnionych umów i danych stron nie przechowywać w repozytorium. Ceny: docs/79 §3a.
+Wzór w wersji 1.0 z 2026-12-24. Pola w nawiasach kwadratowych uzupełnia się przy zawieraniu umowy.
 
-Uzasadnienie zapisów: [docs/79](../../docs/79_COMMERCIAL_TERMS.md). Definicje jak w §2 [Aftory Community](AFTORY_COMMUNITY.md); przy zawieraniu umowy przepisać je do jej treści.
+> **O wzorze.** To zaproszenie do zawarcia umowy, a nie oferta. Umowy zawieramy od pierwszego publicznego wydania Aftory. Wzór powstał na podstawie przepisów, bez udziału prawnika. Wypełnionych umów i danych stron nie przechowuje się w repozytorium. Definicje i załącznik pochodzą z [Aftory Community](AFTORY_COMMUNITY.md) (§2, §3 ust. 3–5 i §4) i wchodzą do treści zawieranej umowy. Ta ramka nie jest częścią umowy.
 
 Zawarta [data] pomiędzy:
 
@@ -31,7 +31,7 @@ Zawarta [data] pomiędzy:
 
 ## 3. Dostawa, wydania i wsparcie
 
-1. Licencjodawca przekazuje paczkę instalacyjną z sumami kontrolnymi i SBOM w ciągu [5] dni roboczych od zawarcia umowy.
+1. Licencjodawca przekazuje paczkę instalacyjną z sumami kontrolnymi i SBOM w ciągu 5 dni roboczych od zawarcia umowy.
 2. W okresie umowy Licencjobiorca dostaje wszystkie wydania Aftory.
 3. Poprawki bezpieczeństwa są bezpłatne i nie zależą od statusu płatności ani limitu.
 4. Wsparcie obejmuje pytania o instalację, konfigurację i błędy Aftory. Nie obejmuje administracji serwerami Licencjobiorcy ani oceny prawnej.
@@ -58,7 +58,7 @@ Zawarta [data] pomiędzy:
 ## 7. Odpowiedzialność
 
 1. Strony wyłączają rękojmię w zakresie dopuszczalnym przez prawo.
-2. Łączna odpowiedzialność Licencjodawcy jest ograniczona do [100%] opłat należnych za ostatnie 12 miesięcy i nie obejmuje utraconych korzyści.
+2. Łączna odpowiedzialność Licencjodawcy jest ograniczona do 100% opłat należnych za ostatnie 12 miesięcy i nie obejmuje utraconych korzyści.
 3. Ograniczenia nie dotyczą szkody wyrządzonej umyślnie, szkody na osobie, odpowiedzialności za produkt niebezpieczny lub wadliwy ani innej, której prawo nie pozwala ograniczyć.
 4. Aftory nie zapewnia zgodności z rozporządzeniem (UE) 2024/2847. Obowiązki producenta wobec swoich produktów wykonuje Licencjobiorca.
 

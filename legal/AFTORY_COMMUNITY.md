@@ -1,9 +1,9 @@
 <!-- SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 -->
-# Licencja Aftory Community (projekt)
+# Licencja Aftory Community
 
-> **PROJEKT z 2026-12-23. Nie obowiązuje.** Ten dokument nie udziela licencji i nie jest ofertą w rozumieniu art. 66 Kodeksu cywilnego. Nie sprawdzał go prawnik. Do czasu publikacji wersji 1.0 firmy potrzebują indywidualnej zgody ([NOTICE.md](../../NOTICE.md)).
+Wersja 1.0 z 2026-12-24.
 
-Wersja: 0.1. Uzasadnienie zapisów: [docs/79](../../docs/79_COMMERCIAL_TERMS.md).
+> **Zanim użyjesz.** Sam ten dokument nie udziela licencji. Umowa powstaje, gdy Licencjodawca potwierdzi Twoje zgłoszenie e-mailem (§1 ust. 3). Zgłoszenia przyjmujemy od pierwszego publicznego wydania Aftory. Warunki powstały na podstawie przepisów, bez udziału prawnika. Ta ramka nie jest częścią umowy.
 
 ## 1. Strony i zawarcie umowy
 

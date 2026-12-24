@@ -1,9 +1,9 @@
 <!-- SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 -->
-# Aftory contribution terms (draft)
+# Aftory contribution terms
 
-> **DRAFT of 2026-12-24. Not in force.** No lawyer has reviewed it. Until these terms are published, we do not accept outside contributions to the code.
+Version 1.0 of 2026-12-24. Translation of the [Polish version](WARUNKI_WKLADOW.md), which is the binding one.
 
-Translation of the [Polish draft](WARUNKI_WKLADOW.md), which is the binding one.
+> **Before you send code.** A contribution is accepted only after you agree to these terms in the pull request (point 7). They were written from the text of the law, without a lawyer. This box is not part of the terms.
 
 1. A **Contribution** is code, documentation, artwork or other material submitted to Aftory by a person other than the rights holder.
 2. You keep the copyright in your Contribution. You grant Patryk Jabłoński a free, non-exclusive, worldwide licence to the Contribution for an indefinite time. The parties exclude the five-year term in Article 66(1) of the Polish Act on Copyright and Related Rights.

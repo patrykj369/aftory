@@ -21,7 +21,7 @@ Aftory jest rejestrem wydań i instalacji Twojego oprogramowania u klientów. Sp
 
 ### 3. Okres wsparcia
 
-Koniec wsparcia: **DO USTALENIA przed pierwszym wydaniem** (miesiąc i rok).
+Wsparcie trwa co najmniej rok od pierwszego publicznego wydania Aftory. Koniec wsparcia: **DO UZUPEŁNIENIA w dniu wydania** (miesiąc i rok). Tę datę możemy przesunąć na później, nigdy na wcześniej.
 
 W okresie wsparcia dostajesz bezpłatne poprawki bezpieczeństwa, także bez płatnej licencji. Wygasły klucz licencji ich nie blokuje. Poprawki wychodzą do najnowszej wersji, a przejście na nią jest bezpłatne.
 
@@ -94,7 +94,7 @@ Aftory is a register of your releases and of the installations your customers ru
 
 ### 3. Support period
 
-End of support: **TO BE DECIDED before the first release** (month and year).
+Support lasts at least one year from the first public release of Aftory. End of support: **TO BE ADDED on the release day** (month and year). We may move this date later, never earlier.
 
 During the support period security fixes are free of charge, also without a paid licence. An expired licence key does not block them. Fixes are made for the newest version, and moving to it is free.
 
