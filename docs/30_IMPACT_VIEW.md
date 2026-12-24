@@ -8,12 +8,23 @@ Status: zaimplementowane w PSCP-025, do akceptacji w PR. Spełnia FR-034 (lista 
 
 `GET /api/v1/vulnerabilities` odpowiada na pytanie, od którego zaczyna się praca: co w ogóle zgłoszono dla naszych wydań i czego nikt jeszcze nie ocenił. Wcześniej trzeba było znać identyfikator albo otwierać wydania po kolei.
 
-- **Co trafia na listę**: każdy identyfikator zgłoszony dla wydania przez skaner lub źródło biuletynów albo oceniony przez osobę. Identyfikatory nie są łączone (FR-030): CVE i GHSA tej samej podatności to dwa wiersze.
+- **Co trafia na listę**: każdy identyfikator zgłoszony dla wydania przez skaner lub źródło biuletynów albo oceniony przez osobę. Identyfikatory nie są łączone (FR-030): CVE i GHSA tej samej podatności to dwa wiersze, a każdy wskazuje drugi (niżej).
 - **Liczniki dotyczą wydań**, nie instalacji, i sumują się do `releases`. Wydanie rozstrzyga tylko zatwierdzona ocena z określonym wynikiem. Brak oceny, wynik „nieznany” i ocena do ponownego przeglądu to „do oceny”. Ustalenie, którego nowszy skan już nie wymienia, nadal się liczy, bo jego brak niczego nie dowodzi.
 - **Czego lista nie mówi**: których klientów podatność dotyczy. To liczy tylko silnik dowodów po otwarciu wiersza.
 - **Kolejność**: najpierw podatności z wydaniem do oceny, potem znane wykorzystywanie (KEV), wynik EPSS, najwyższa zgłoszona waga i data ostatniego zgłoszenia. KEV i EPSS tylko porządkują listę.
 - Filtry: produkt, część identyfikatora, „do oceny”, „z podatnym wydaniem”. Dostęp jak do listy wpływu: wszystkie role, bez zmiany stanu, więc bez wpisu w audycie.
 - **Szybkość**: 100 000 ustaleń (5000 podatności, 100 wydań) to około 0,4 s na stronę listy, zmierzone 2026-12-24 w kontenerze testowym z PostgreSQL 17.
+
+## Ta sama podatność pod innym numerem (PSCP-120)
+
+Skaner zgłasza GHSA, a monitoring biuletynów CVE (docs/68). Zespół ocenia jeden numer i widzi, że drugi nadal jest „bez oceny”. FR-030 zabrania łączyć takie rekordy bez potwierdzonej tożsamości, więc Aftory ich nie łączy, tylko pokazuje powiązanie.
+
+- **Skąd powiązanie**: jeden identyfikator jest aliasem drugiego w ustaleniu albo w biuletynie, którego nie wycofano, i organizacja zna oba. Dwa aliasy jednego biuletynu nie są ze sobą powiązane, bo jeden biuletyn może obejmować kilka różnych CVE.
+- **Gdzie widać** (pole `linked`): lista podatności, widok wpływu, alert bezpieczeństwa (docs/69) i oceny wydania (docs/24). Obok numeru jest liczba wydań z zatwierdzoną, określoną oceną pod tym numerem. W alercie liczą się tylko wydania z zakresu alertu.
+- **Co się nie zmienia**: stany, liczniki, priorytety i oceny. Decyzja pod jednym numerem nie obowiązuje pod drugim, a ekran mówi to wprost.
+- **Przeniesienie decyzji**: w ocenach wydania osoba może wypełnić formularz według decyzji pod drugim numerem. Powstaje zwykły szkic z informacją, skąd pochodzi (`assessment:<id>/r<n>` w dowodach). Obowiązuje dopiero po zatwierdzeniu przez Security Managera.
+
+Potwierdzanie, że dwa numery to jedna podatność, i wspólne liczenie wymagają decyzji właściciela oraz ADR (PSCP-121).
 
 ## Lista wpływu
 

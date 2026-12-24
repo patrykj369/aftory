@@ -38,6 +38,8 @@ export interface AssessmentOverview {
   latest: Assessment | null;
   /** KEV and EPSS of the vulnerability; orders the list only (PSCP-083). */
   exploitation?: Exploitation | null;
+  /** Other identifiers a source links by an alias, with their approved assessment of this release (PSCP-120). */
+  linked?: { vulnerabilityId: string; approved: Assessment | null }[];
 }
 
 export interface AssessmentList {
@@ -57,8 +59,7 @@ export interface AssessmentInput {
   evidenceRefs: string[];
 }
 
-const path = (releaseId: string, vulnerabilityId: string) =>
-  `/releases/${encodeURIComponent(releaseId)}/assessments/${encodeURIComponent(vulnerabilityId)}`;
+const path = (releaseId: string, vulnerabilityId: string) => `/releases/${encodeURIComponent(releaseId)}/assessments/${encodeURIComponent(vulnerabilityId)}`;
 const tag = (revision: number) => `"${revision}"`;
 
 export const listAssessments = (tenantId: string, releaseId: string, signal?: AbortSignal) =>

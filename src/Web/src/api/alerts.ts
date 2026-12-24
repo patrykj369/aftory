@@ -2,6 +2,7 @@
 // Security alerts (PSCP-091, docs/69): the queue of alerts from advisory matches, the routing rules of the organisation,
 // a person's channels and their own confirmed addresses. Priorities and states come from the server.
 import { api } from './client';
+import type { LinkedVulnerability } from './vulnerabilities';
 
 export type AlertPriority = 'immediate' | 'high' | 'normal';
 export const alertPriorities: AlertPriority[] = ['immediate', 'high', 'normal'];
@@ -115,6 +116,7 @@ export interface AlertDetail {
   deliveries: AlertDelivery[];
   scope: AlertScope[];
   facts: AlertFacts;
+  linked?: LinkedVulnerability[];
 }
 
 export interface AlertRule {

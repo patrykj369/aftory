@@ -16,6 +16,7 @@ import { RemediationAdvicePanel, type AdviceClient } from '../components/Remedia
 import { stateTag } from '../components/Exposure';
 import { ExploitBadge, ExploitSourcesLine } from '../components/Exploitation';
 import { KnownVulnerabilitiesPanel } from '../components/KnownVulnerabilitiesPanel';
+import { LinkedIdentifiers } from '../components/LinkedIdentifiers';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
 import { Link, navigate, useSearchParam } from '../router';
@@ -264,6 +265,7 @@ export function Vulnerabilities({
               .replace('{decided}', String(decidedStates.reduce((n, s) => n + (result.page.totals[s] ?? 0), 0)))
               .replace('{undecided}', String(undecidedStates.reduce((n, s) => n + (result.page.totals[s] ?? 0), 0)))}
           </p>
+          <LinkedIdentifiers linked={result.page.linked} />
           {result.page.truncated && <p className="notice">{t('impact.truncated')}</p>}
           {exportFailed && (
             <p className="notice" role="alert">

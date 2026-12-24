@@ -6,6 +6,12 @@ import type { Severity } from './findings';
 
 export type VulnerabilityFilter = 'all' | 'to_assess' | 'affected';
 
+/** Another identifier a source links by an alias (PSCP-120). Nothing is merged: its assessments count only under its own name. */
+export interface LinkedVulnerability {
+  vulnerabilityId: string;
+  assessedReleases: number;
+}
+
 export interface KnownVulnerability {
   vulnerabilityId: string;
   /** Null when no scanner reported it and a person only assessed it. */
@@ -20,6 +26,7 @@ export interface KnownVulnerability {
   lastReportedAt: string | null;
   exploitation: Exploitation | null;
   openCampaigns: { id: string; name: string }[];
+  linked?: LinkedVulnerability[];
 }
 
 export interface KnownVulnerabilities {

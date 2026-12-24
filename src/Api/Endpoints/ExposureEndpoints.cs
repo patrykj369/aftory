@@ -43,7 +43,8 @@ internal static class ExposureEndpoints
 
     public sealed record ExposurePageDto(string VulnerabilityId, int Scope, bool Truncated, IReadOnlyDictionary<string, int> Totals,
         IReadOnlyList<ExposureRowDto> Items, PageInfo Page, string Algorithm, int PolicyRevision, DateTimeOffset EvaluatedAt,
-        ExploitDataEndpoints.ExploitationDto? Exploitation, ExploitDataEndpoints.ExploitSourcesDto ExploitSources);
+        ExploitDataEndpoints.ExploitationDto? Exploitation, ExploitDataEndpoints.ExploitSourcesDto ExploitSources,
+        IReadOnlyList<VulnerabilityListEndpoints.LinkedVulnerabilityDto> Linked);
 
     /// <summary>Installations evaluated by one impact list or export; the rest is reported as truncated.</summary>
     private const int ImpactInstallationLimit = 2000;
@@ -89,7 +90,7 @@ internal static class ExposureEndpoints
 
         app.MapGet("/api/v1/exposures", async (string? vulnerabilityId, Guid? productId, Guid? customerId, string? state, DateTimeOffset? expiresBefore,
                 string? cursor, int? limit, Exposure exposure, EvidencePolicies policies, IClock clock, AftoryDbContext db, ExploitDataService exploitData,
-                CancellationToken ct) =>
+                VulnerabilityLinks links, CancellationToken ct) =>
             {
                 var offset = 0;
                 if (cursor is not null && (Cursor.Decode(cursor, 1) is not [var o] || !int.TryParse(o, out offset) || offset < 0))
@@ -112,7 +113,8 @@ internal static class ExposureEndpoints
                 return TypedResults.Ok(new ExposurePageDto(v.Identifier, scope, truncated, ImpactView.Totals(all), [.. page.Select(Row)],
                     new PageInfo(filtered.Count, next), InstallationAggregator.Algorithm, policy.Revision, evaluatedAt,
                     ExploitDataEndpoints.ToDto((await exploitData.SignalsAsync([v.Id], ct)).GetValueOrDefault(v.Id)),
-                    await ExploitDataEndpoints.SourcesAsync(exploitData, ct)));
+                    await ExploitDataEndpoints.SourcesAsync(exploitData, ct),
+                    VulnerabilityListEndpoints.ToDto((await links.ForAsync([v.Id], null, ct))[v.Id])));
             })
             .WithName("ListExposures").WithTags("Evidence").RequireTenant(Roles.All);
 

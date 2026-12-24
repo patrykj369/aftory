@@ -9,6 +9,7 @@ import type { Membership } from '../api/identity';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
 import { ExploitBadge, ExploitSourcesLine } from './Exploitation';
+import { LinkedIdentifiers } from './LinkedIdentifiers';
 
 export type AssessmentsClient = Pick<typeof assessmentsApi, 'listAssessments' | 'getAssessmentHistory' | 'reviseAssessment' | 'approveAssessment'>;
 
@@ -63,6 +64,14 @@ export function AssessmentsPanel({
 
   const open = list.kind === 'ready' ? list.value.filter((o) => o.state !== 'approved').length : 0;
   const row = list.kind === 'ready' ? list.value.find((o) => o.vulnerabilityId === selected) : undefined;
+  // A vulnerability opened by its name has no row of its own; the row of the linked identifier knows about it.
+  const linked =
+    row?.linked ??
+    (list.kind === 'ready'
+      ? list.value
+          .filter((o) => o.linked?.some((l) => l.vulnerabilityId === selected))
+          .map((o) => ({ vulnerabilityId: o.vulnerabilityId, approved: o.current?.status === 'approved' ? o.current : null }))
+      : []);
   return (
     <section className="panel" aria-labelledby="assessments-title" aria-busy={list.kind === 'loading'}>
       <div>
@@ -107,6 +116,13 @@ export function AssessmentsPanel({
                         <span className={`sev sev--${o.highestSeverity}`}>{t(`severity.${o.highestSeverity}` as MessageKey)}</span>
                       </span>
                     )}
+                    <LinkedIdentifiers
+                      linked={o.linked?.map((l) => ({
+                        vulnerabilityId: l.vulnerabilityId,
+                        assessedReleases: l.approved && l.approved.outcome !== 'unknown' ? 1 : 0,
+                      }))}
+                      brief
+                    />
                     <ExploitBadge value={o.exploitation} />
                   </td>
                   <td data-label={t('assessments.findings')}>
@@ -148,6 +164,7 @@ export function AssessmentsPanel({
           releaseId={releaseId}
           vulnerabilityId={selected}
           overview={row}
+          linked={linked}
           canEdit={canEdit}
           canApprove={canApprove}
           client={client}
@@ -205,6 +222,7 @@ function Detail({
   releaseId,
   vulnerabilityId,
   overview,
+  linked,
   canEdit,
   canApprove,
   client,
@@ -214,6 +232,7 @@ function Detail({
   releaseId: string;
   vulnerabilityId: string;
   overview: AssessmentOverview | undefined;
+  linked: NonNullable<AssessmentOverview['linked']>;
   canEdit: boolean;
   canApprove: boolean;
   client: AssessmentsClient;
@@ -223,6 +242,7 @@ function Detail({
   const [history, setHistory] = useState<Load<AssessmentHistory>>({ kind: 'loading' });
   const [version, setVersion] = useState(0);
   const [notice, setNotice] = useState<{ error: boolean; text: string } | null>(null);
+  const [copied, setCopied] = useState<Assessment | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -234,6 +254,7 @@ function Detail({
   }, [client, tenant.tenantId, releaseId, vulnerabilityId, version]);
 
   const refresh = (message: { error: boolean; text: string } | null) => {
+    setCopied(null);
     setNotice(message);
     setVersion((v) => v + 1);
     onChanged();
@@ -285,14 +306,34 @@ function Detail({
         />
       )}
 
+      {canEdit &&
+        current?.status !== 'approved' &&
+        linked.map(
+          ({ vulnerabilityId: other, approved }) =>
+            approved &&
+            approved.outcome !== 'unknown' && (
+              <div key={other} className="pending">
+                <p>
+                  {t('linked.decided')
+                    .replace('{id}', other)
+                    .replace('{outcome}', t(`assessments.outcome.${approved.outcome}` as MessageKey))}
+                  <span className="hint block">{t('linked.decidedHint')}</span>
+                </p>
+                <button type="button" className="button-secondary" onClick={() => setCopied(carriedOver(approved, t('linked.reason')))}>
+                  {t('linked.copy')}
+                </button>
+              </div>
+            ),
+        )}
+
       {canEdit && (
         <Editor
-          key={h.latestRevision}
+          key={`${h.latestRevision}-${copied?.id ?? ''}`}
           tenant={tenant}
           releaseId={releaseId}
           vulnerabilityId={vulnerabilityId}
           basedOn={h.latestRevision}
-          start={latest}
+          start={copied ?? latest}
           client={client}
           onDone={refresh}
         />
@@ -310,6 +351,16 @@ function Detail({
       )}
     </div>
   );
+}
+
+/** A decision made under another identifier as the start of a draft: it names where it comes from and still needs approval. */
+function carriedOver(from: Assessment, note: string): Assessment {
+  const source = `assessment:${from.vulnerabilityId}/r${from.revision}`;
+  return {
+    ...from,
+    reason: `${from.reason}\n${note.replace('{id}', from.vulnerabilityId).replace('{n}', String(from.revision))}`.slice(0, 4000),
+    evidenceRefs: [...from.evidenceRefs.filter((e) => e !== source).slice(0, 19), source],
+  };
 }
 
 /** The draft waiting for approval, with what approving it changes for this release. */
@@ -356,9 +407,7 @@ function Pending({
         <strong>{t('assessments.draftWaiting').replace('{n}', String(draft.revision))}</strong>
       </p>
       <p className="impact">
-        {(from === draft.outcome ? t('assessments.impactSame') : t('assessments.impact'))
-          .replace('{from}', label(from))
-          .replace('{to}', label(draft.outcome))}
+        {(from === draft.outcome ? t('assessments.impactSame') : t('assessments.impact')).replace('{from}', label(from)).replace('{to}', label(draft.outcome))}
         {overview && overview.findings.reported + overview.findings.notReported > 0 && (
           <span className="hint block">
             {t('assessments.impactFindings')
@@ -441,7 +490,12 @@ function Editor({
       </label>
       <label className="field">
         <span>{t(needsEvidence(outcome) ? 'assessments.evidenceRequired' : 'assessments.evidence')}</span>
-        <textarea rows={Math.min(6, Math.max(2, evidence.split('\n').length))} value={evidence} onChange={(e) => setEvidence(e.target.value)} placeholder={t('assessments.evidenceHint')} />
+        <textarea
+          rows={Math.min(6, Math.max(2, evidence.split('\n').length))}
+          value={evidence}
+          onChange={(e) => setEvidence(e.target.value)}
+          placeholder={t('assessments.evidenceHint')}
+        />
       </label>
       {errors.length > 0 && (
         <ul className="field-errors" role="alert">
@@ -485,9 +539,7 @@ function Revision({ revision: r }: { revision: Assessment }) {
           ))}
         </ul>
       )}
-      {r.approvedAt && (
-        <p className="hint">{t('assessments.approvedAt').replace('{time}', formatDateTime(new Date(r.approvedAt)))}</p>
-      )}
+      {r.approvedAt && <p className="hint">{t('assessments.approvedAt').replace('{time}', formatDateTime(new Date(r.approvedAt)))}</p>}
       {r.reviewRequiredAt && r.reviewReason && (
         <p className="hint">
           {t('assessments.reviewAt').replace('{time}', formatDateTime(new Date(r.reviewRequiredAt)))} {t(`assessments.review.${r.reviewReason}` as MessageKey)}

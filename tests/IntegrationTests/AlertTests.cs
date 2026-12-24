@@ -35,7 +35,8 @@ public partial class AlertTests(PostgresApiFactory factory) : IClassFixture<Post
     private sealed record Delivery(Guid Id, int Revision, string Stage, string Channel, Guid? UserId, Guid? WebhookEndpointId, string Status, int Attempts,
         DateTimeOffset? NotBefore, string? LastError, Guid? FallbackFor);
     private sealed record Scope(string ReleaseExternalId, string ComponentName, string State);
-    private sealed record Detail(Alert Alert, Event[] Events, Delivery[] Deliveries, Scope[] Scope);
+    private sealed record Detail(Alert Alert, Event[] Events, Delivery[] Deliveries, Scope[] Scope, Linked[] Linked);
+    private sealed record Linked(string VulnerabilityId, int AssessedReleases);
     private sealed record Rule(Guid Id, string Name, int Revision);
     private sealed record Contact(string Channel, string Hint, DateTimeOffset? VerifiedAt, bool CodePending, bool Available);
     private sealed record Contacts(Contact[] Items);
@@ -514,5 +515,31 @@ public partial class AlertTests(PostgresApiFactory factory) : IClassFixture<Post
             var error = await Assert.ThrowsAsync<PostgresException>(() => command.ExecuteNonQueryAsync());
             Assert.Contains("rejected", error.MessageText, StringComparison.Ordinal);
         }
+    }
+
+    [Fact]
+    public async Task An_alert_says_that_its_releases_are_already_assessed_under_the_other_identifier()
+    {
+        var package = Unique("Acme.Linked");
+        var org = await OrgAsync(package, "1.2.0");
+        var number = Random.Shared.Next(100000, 999999);
+        var (cve, osv) = ($"CVE-2026-{number}", $"OSV-2026-{number}");
+
+        // The team assessed the release under the identifier its scanner uses, before the monitoring knew the advisory.
+        var put = new HttpRequestMessage(HttpMethod.Put, U($"/api/v1/releases/{org.Release}/assessments/{osv}"))
+        {
+            Content = JsonContent.Create(new { outcome = "affected", reason = "Shipped and reachable from the import endpoint.", evidenceRefs = Array.Empty<string>() }),
+        };
+        put.Headers.IfMatch.ParseAdd("\"0\"");
+        var draft = await Expect<Created>(await org.Admin.Client.SendAsync(put));
+        var security = await MemberAsync(org.Tenant, "security", Role.SecurityManager);
+        var approve = new HttpRequestMessage(HttpMethod.Post, U($"/api/v1/assessments/{draft.Id}/approve"));
+        approve.Headers.IfMatch.ParseAdd("\"1\"");
+        await Expect<Created>(await security.Client.SendAsync(approve));
+
+        await PublishAsync((osv, Osv(osv, package, "HIGH", $"[\"{cve}\"]")));
+        var alert = Assert.Single(await AlertsAsync(org.Admin.Client));
+        Assert.Equal(cve, alert.VulnerabilityId);
+        Assert.Equal([new Linked(osv, 1)], (await DetailAsync(org.Admin.Client, alert.Id)).Linked);
     }
 }
