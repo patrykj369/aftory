@@ -4,6 +4,17 @@
 
 Status: zaimplementowane w PSCP-025, do akceptacji w PR. Spełnia FR-034 (lista wpływu filtrowana po produkcie, podatności, kliencie, stanie i czasie; liczby sumują się do zakresu, braki danych pokazane osobno; eksport odpowiada filtrom) i FR-045 (stan z powodem, identyfikatorami wejść, wersją polityki i czasem przeliczenia).
 
+## Znane podatności (PSCP-119)
+
+`GET /api/v1/vulnerabilities` odpowiada na pytanie, od którego zaczyna się praca: co w ogóle zgłoszono dla naszych wydań i czego nikt jeszcze nie ocenił. Wcześniej trzeba było znać identyfikator albo otwierać wydania po kolei.
+
+- **Co trafia na listę**: każdy identyfikator zgłoszony dla wydania przez skaner lub źródło biuletynów albo oceniony przez osobę. Identyfikatory nie są łączone (FR-030): CVE i GHSA tej samej podatności to dwa wiersze.
+- **Liczniki dotyczą wydań**, nie instalacji, i sumują się do `releases`. Wydanie rozstrzyga tylko zatwierdzona ocena z określonym wynikiem. Brak oceny, wynik „nieznany” i ocena do ponownego przeglądu to „do oceny”. Ustalenie, którego nowszy skan już nie wymienia, nadal się liczy, bo jego brak niczego nie dowodzi.
+- **Czego lista nie mówi**: których klientów podatność dotyczy. To liczy tylko silnik dowodów po otwarciu wiersza.
+- **Kolejność**: najpierw podatności z wydaniem do oceny, potem znane wykorzystywanie (KEV), wynik EPSS, najwyższa zgłoszona waga i data ostatniego zgłoszenia. KEV i EPSS tylko porządkują listę.
+- Filtry: produkt, część identyfikatora, „do oceny”, „z podatnym wydaniem”. Dostęp jak do listy wpływu: wszystkie role, bez zmiany stanu, więc bez wpisu w audycie.
+- **Szybkość**: 100 000 ustaleń (5000 podatności, 100 wydań) to około 0,4 s na stronę listy, zmierzone 2026-12-24 w kontenerze testowym z PostgreSQL 17.
+
 ## Lista wpływu
 
 `GET /api/v1/exposures?vulnerabilityId=` liczy stan podatności dla każdej instalacji w zakresie (wycofane instalacje są poza zakresem) tym samym algorytmem co widok instalacji (docs/29). Zasady:
@@ -22,7 +33,7 @@ Status: zaimplementowane w PSCP-025, do akceptacji w PR. Spełnia FR-034 (lista 
 
 ## Interfejs
 
-- **Podatności** (`/vulnerabilities`, link `?vulnerabilityId=` otwiera listę od razu): identyfikator, produkt, klient; zdanie „N instalacji w zakresie: X rozstrzygniętych, Y z brakującymi informacjami”; liczniki w dwóch grupach (rozstrzygnięte i brakujące informacje), które filtrują listę; wiersz z klientem, produktem, środowiskiem, stanem z powodem słowami, liczbą luk i ważnością; eksport CSV.
+- **Podatności** (`/vulnerabilities`) zaczynają się od listy znanych podatności; wpisywany identyfikator od razu ją zawęża, a wiersz otwiera listę wpływu (adres z `?vulnerabilityId=`, działa też „wstecz”): identyfikator, produkt, klient; zdanie „N instalacji w zakresie: X rozstrzygniętych, Y z brakującymi informacjami”; liczniki w dwóch grupach (rozstrzygnięte i brakujące informacje), które filtrują listę; wiersz z klientem, produktem, środowiskiem, stanem z powodem słowami, liczbą luk i ważnością; eksport CSV.
 - **Dowód** (`/evidence/{id}`): co zaobserwowano, jak oceniono, z jakiego źródła; ostrzeżenie, gdy źródło nie jest już aktywne.
 - Panel „Narażenie na podatność” w instalacji prowadzi do listy wszystkich instalacji i do dowodów każdego węzła.
 

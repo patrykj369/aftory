@@ -5,6 +5,7 @@ import { ApiError } from '../api/client';
 import type { Membership } from '../api/identity';
 import type { ExposurePage, ExposureRow } from '../api/impact';
 import { I18nProvider } from '../i18n/I18nProvider';
+import type { KnownVulnerabilities, KnownVulnerability } from '../api/vulnerabilities';
 import { Vulnerabilities, type VulnerabilitiesClient } from './Vulnerabilities';
 
 afterEach(() => {
@@ -43,6 +44,30 @@ const pageOf = (items: ExposureRow[], over: Partial<ExposurePage> = {}): Exposur
   ...over,
 });
 
+const known = (vulnerabilityId: string, over: Partial<KnownVulnerability> = {}): KnownVulnerability => ({
+  vulnerabilityId,
+  severity: 'high',
+  products: [{ id: 'p1', name: 'Lab App' }],
+  releases: 3,
+  toAssess: 0,
+  affected: 2,
+  fixed: 1,
+  notAffected: 0,
+  lastReportedAt: '2026-12-02T10:00:00Z',
+  exploitation: null,
+  openCampaigns: [],
+  ...over,
+});
+
+const knownPage = (items: KnownVulnerability[], over: Partial<KnownVulnerabilities> = {}): KnownVulnerabilities => ({
+  items,
+  page: { total: items.length, nextCursor: null },
+  all: items.length,
+  toAssess: items.filter((i) => i.toAssess > 0).length,
+  exploitSources: { kev: null, epss: null },
+  ...over,
+});
+
 function client(over: Partial<VulnerabilitiesClient> = {}): VulnerabilitiesClient {
   return {
     listExposures: vi.fn(() =>
@@ -56,6 +81,7 @@ function client(over: Partial<VulnerabilitiesClient> = {}): VulnerabilitiesClien
       ),
     ),
     downloadExposures: vi.fn(() => Promise.resolve()),
+    listVulnerabilities: vi.fn(() => Promise.resolve(knownPage([]))),
     listProducts: vi.fn(() => Promise.resolve({ items: [], page: { total: 0, nextCursor: null } })),
     listCustomers: vi.fn(() => Promise.resolve({ items: [], page: { total: 0, nextCursor: null } })),
     ...over,
@@ -107,5 +133,44 @@ describe('Vulnerabilities', () => {
     renderPage(client({ listExposures: vi.fn(() => Promise.reject(new ApiError(400, 'Bad request'))) }));
 
     expect((await screen.findByRole('alert')).textContent).toMatch(/not known to your organisation/);
+  });
+});
+
+describe('Known vulnerabilities (PSCP-119)', () => {
+  it('lists what is known before anyone types, and a row opens its installations', async () => {
+    const api = client({
+      listVulnerabilities: vi.fn(() =>
+        Promise.resolve(
+          knownPage([
+            known('CVE-2026-0001', { toAssess: 2, affected: 0, fixed: 1 }),
+            known('CVE-2026-1234', { openCampaigns: [{ id: 'c9', name: 'Fix the parser' }] }),
+          ]),
+        ),
+      ),
+    });
+    renderPage(api);
+    const first = (await screen.findByRole('link', { name: 'CVE-2026-0001' })).closest('tr') as HTMLElement;
+    expect(within(first).getByText('To assess: 2 of 3')).toBeTruthy();
+    expect(within(first).getByText('fixed: 1')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'To assess (1)' })).toBeTruthy();
+    const second = screen.getByRole('link', { name: 'CVE-2026-1234' }).closest('tr') as HTMLElement;
+    expect(within(second).getByText('All assessed (3)')).toBeTruthy();
+    expect(within(second).getByRole('link', { name: 'Fix the parser' }).getAttribute('href')).toBe('/campaigns/c9');
+    expect(api.listExposures).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('link', { name: 'CVE-2026-1234' }));
+    expect(await screen.findByRole('link', { name: 'inst-1' })).toBeTruthy();
+    expect(window.location.search).toBe('?vulnerabilityId=CVE-2026-1234');
+    expect((screen.getByLabelText('Vulnerability') as HTMLInputElement).value).toBe('CVE-2026-1234');
+    expect(screen.queryByRole('heading', { name: 'Known vulnerabilities' })).toBeNull();
+  });
+
+  it('filters by what is typed and by the switch, and says when nothing is known', async () => {
+    const list = vi.fn(() => Promise.resolve(knownPage([])));
+    renderPage(client({ listVulnerabilities: list }));
+    expect(await screen.findByText(/No vulnerability is known yet/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Vulnerability'), { target: { value: 'cve-2026' } });
+    fireEvent.click(screen.getByRole('button', { name: /^To assess/ }));
+    await vi.waitFor(() => expect(list).toHaveBeenLastCalledWith('t1', { filter: 'to_assess', productId: '', q: 'cve-2026' }, null, expect.any(AbortSignal)));
   });
 });

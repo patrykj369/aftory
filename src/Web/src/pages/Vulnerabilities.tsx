@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { ApiError } from '../api/client';
 import type { Membership } from '../api/identity';
 import * as impactApi from '../api/impact';
@@ -10,20 +10,27 @@ import * as productsApi from '../api/products';
 import type { Product } from '../api/products';
 import { questionHref } from '../api/questions';
 import { summaryHref } from '../api/reporting';
+import { listVulnerabilities } from '../api/vulnerabilities';
 import type { AiAssistClient } from '../components/AiAssist';
 import { RemediationAdvicePanel, type AdviceClient } from '../components/RemediationAdvicePanel';
 import { stateTag } from '../components/Exposure';
 import { ExploitBadge, ExploitSourcesLine } from '../components/Exploitation';
+import { KnownVulnerabilitiesPanel } from '../components/KnownVulnerabilitiesPanel';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
-import { Link, navigate } from '../router';
+import { Link, navigate, useSearchParam } from '../router';
 import { canEditRegistry } from './Products';
 
 export type VulnerabilitiesClient = Pick<typeof impactApi, 'listExposures' | 'downloadExposures'> &
   Pick<typeof productsApi, 'listProducts'> &
-  Pick<typeof baseApi, 'listCustomers'>;
+  Pick<typeof baseApi, 'listCustomers'> & { listVulnerabilities: typeof listVulnerabilities };
 
-const defaultClient: VulnerabilitiesClient = { ...impactApi, listProducts: productsApi.listProducts, listCustomers: baseApi.listCustomers };
+const defaultClient: VulnerabilitiesClient = {
+  ...impactApi,
+  listProducts: productsApi.listProducts,
+  listCustomers: baseApi.listCustomers,
+  listVulnerabilities,
+};
 
 type Outcome = 'unknown' | 'failed' | { page: ExposurePage; items: ExposureRow[] };
 type Result =
@@ -34,7 +41,7 @@ type Result =
   | { kind: 'ready'; filter: ExposureFilter; page: ExposurePage; items: ExposureRow[] };
 
 /**
- * Where one vulnerability stands across installations (FR-034): totals that add up to the scope, decided and
+ * The known vulnerabilities (PSCP-119), and where one of them stands across installations (FR-034): totals that add up to the scope, decided and
  * undecided states side by side, and every row explained in words. Nothing is computed here.
  */
 export function Vulnerabilities({
@@ -49,13 +56,21 @@ export function Vulnerabilities({
   aiClient?: AiAssistClient;
 }) {
   const { t, formatDateTime } = useI18n();
-  const initial = new URLSearchParams(window.location.search).get('vulnerabilityId') ?? '';
-  const [vulnerability, setVulnerability] = useState(initial);
+  const asked = useSearchParam('vulnerabilityId') ?? '';
+  const [vulnerability, setVulnerability] = useState(asked);
+  const [followed, setFollowed] = useState(asked);
   const [productId, setProductId] = useState('');
   const [customerId, setCustomerId] = useState('');
   const [products, setProducts] = useState<Product[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
-  const [filter, setFilter] = useState<ExposureFilter | null>(initial ? { vulnerabilityId: initial } : null);
+  const [narrowed, setNarrowed] = useState<Omit<ExposureFilter, 'vulnerabilityId'>>({});
+  // The address says which vulnerability is open, so a link, the menu and the browser's back button all work.
+  const filter = useMemo<ExposureFilter | null>(() => (asked ? { ...narrowed, vulnerabilityId: asked } : null), [asked, narrowed]);
+  if (asked !== followed) {
+    setFollowed(asked);
+    setVulnerability(asked);
+    setNarrowed({ productId: productId || null, customerId: customerId || null });
+  }
   const [loaded, setLoaded] = useState<{ filter: ExposureFilter; outcome: Outcome } | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const [exportFailed, setExportFailed] = useState(false);
@@ -97,13 +112,13 @@ export function Vulnerabilities({
     e.preventDefault();
     const id = vulnerability.trim();
     if (!id) return;
-    navigate(`/vulnerabilities?vulnerabilityId=${encodeURIComponent(id)}`, { replace: true });
+    navigate(`/vulnerabilities?vulnerabilityId=${encodeURIComponent(id)}`, { replace: asked !== '' });
     setExportFailed(false);
-    setFilter({ vulnerabilityId: id, productId: productId || null, customerId: customerId || null });
+    setNarrowed({ productId: productId || null, customerId: customerId || null });
   };
 
   const filterState = (state: InstallationState | null) => {
-    if (filter) setFilter({ ...filter, state });
+    setNarrowed({ ...narrowed, state });
   };
 
   const more = () => {
@@ -183,6 +198,15 @@ export function Vulnerabilities({
         )}
       </section>
 
+      {result.kind === 'idle' && (
+        <KnownVulnerabilitiesPanel
+          tenant={tenant}
+          list={client.listVulnerabilities}
+          productId={productId}
+          search={vulnerability}
+          customerChosen={customerId !== ''}
+        />
+      )}
       {result.kind === 'ready' && (
         <section className="panel" aria-labelledby="impact-result-title">
           <div className="panel-head">

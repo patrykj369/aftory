@@ -383,6 +383,7 @@ Generowana z `EndpointDataSource` działającej aplikacji. „all roles” = ka�
 | POST | `/api/v1/tenant/members/{userId:guid}/revoke` | administrator | — |
 | PUT | `/api/v1/tenant/members/{userId:guid}/roles` | administrator | — |
 | GET | `/api/v1/vex-imports/{importId:guid}/document` | all roles | odczyt |
+| GET | `/api/v1/vulnerabilities` | all roles | odczyt |
 | GET | `/api/v1/vulnerability-intake` | administrator, security-manager | — |
 | PUT | `/api/v1/vulnerability-intake` | administrator | — |
 | POST | `/api/v1/vulnerability-intake/form-address` | administrator | — |

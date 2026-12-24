@@ -148,7 +148,9 @@ export function App() {
   return (
     <AppShell path={path} me={me} tenant={tenant} onSelectTenant={selectTenant} onSignOut={signOut}>
       <UpdateNotice />
-      {tenant && hasAnyRole(tenant, 'administrator') && path !== '/administration/license' && <LicenseNotice key={tenant.tenantId} tenant={tenant} />}
+      {tenant && hasAnyRole(tenant, 'administrator') && path !== '/administration/license' && (
+        <LicenseNotice key={`license-${tenant.tenantId}`} tenant={tenant} />
+      )}
       {page}
     </AppShell>
   );

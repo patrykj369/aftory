@@ -30,6 +30,12 @@ public class AssessmentTests(PostgresApiFactory factory) : IClassFixture<Postgre
     private sealed record ListOf<T>(T[] Items);
     private sealed record History(string VulnerabilityId, int LatestRevision, AssessmentDto[] Revisions);
 
+    private sealed record Named(Guid Id, string Name);
+    private sealed record PageOf(int Total, string? NextCursor);
+    private sealed record Known(string VulnerabilityId, string? Severity, Named[] Products, int Releases, int ToAssess, int Affected, int Fixed,
+        int NotAffected, DateTimeOffset? LastReportedAt, Named[] OpenCampaigns);
+    private sealed record KnownList(Known[] Items, PageOf Page, int All, int ToAssess);
+
     private sealed record Team(Guid Tenant, HttpClient Admin, HttpClient Operator, HttpClient Security, Guid Release);
 
     public Task InitializeAsync() => factory.EnsureMigratedAsync();
@@ -268,5 +274,50 @@ public class AssessmentTests(PostgresApiFactory factory) : IClassFixture<Postgre
         var db = scope.ServiceProvider.GetRequiredService<AftoryDbContext>();
 
         await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlRawAsync(sql));
+    }
+
+    private static async Task<KnownList> KnownAsync(HttpClient client, string query = "") =>
+        (await client.GetFromJsonAsync<KnownList>(U($"/api/v1/vulnerabilities{query}")))!;
+
+    [Fact]
+    public async Task The_list_of_vulnerabilities_counts_releases_and_only_an_approved_definite_assessment_decides_one()
+    {
+        var team = await TeamAsync();
+        Assert.Equal((0, 0), ((await KnownAsync(team.Operator)).All, (await KnownAsync(team.Operator)).ToAssess));
+        await FindingsAsync(team.Admin, team.Release, "sca-1", "2026-12-01T10:04:00Z");
+        await SbomAsync(team.Admin, team.Release, "lab-app-b101");
+        var products = (await team.Admin.GetFromJsonAsync<ListOf<Named>>(U("/api/v1/products")))!.Items;
+        var second = (await (await team.Admin.PostAsync(U($"/api/v1/products/{products[0].Id}/releases"),
+            new StringContent(Fixture("releases", "lab-app-b102.json"), Encoding.UTF8, "application/json"))).Content.ReadFromJsonAsync<Release>())!.Id;
+
+        async Task<Known> Row() => (await KnownAsync(team.Operator, $"?q={Ghsa.ToLowerInvariant()}")).Items.Single();
+        static (int, int, int, int, int) Counts(Known k) => (k.Releases, k.ToAssess, k.Affected, k.Fixed, k.NotAffected);
+
+        var reported = await Row();
+        Assert.Equal((1, 1, 0, 0, 0), Counts(reported));
+        Assert.Equal(("Lab App", true, true), (reported.Products.Single().Name, reported.Severity is not null, reported.LastReportedAt is not null));
+
+        // A draft decides nothing; its approval does. The fixed release was never reported and still counts once it is assessed.
+        var affected = await Read(await ReviseAsync(team.Security, team.Release, Ghsa, "0", "affected", "Shipped and reachable from the import endpoint."));
+        Assert.Equal((1, 1, 0, 0, 0), Counts(await Row()));
+        await Read(await ApproveAsync(team.Security, affected.Id, 1));
+        var fix = await Read(await ReviseAsync(team.Security, second, Ghsa, "0", "fixed", "13.0.3 replaces the vulnerable version.", "sbom:lab-app-b102"));
+        await Read(await ApproveAsync(team.Security, fix.Id, 1));
+        Assert.Equal((2, 0, 1, 1, 0), Counts(await Row()));
+        Assert.DoesNotContain((await KnownAsync(team.Operator, "?filter=to_assess")).Items, k => k.VulnerabilityId == Ghsa);
+        Assert.Contains((await KnownAsync(team.Operator, "?filter=affected")).Items, k => k.VulnerabilityId == Ghsa);
+
+        // A new SBOM sends the assessment of the first release back to review, so it is undecided again.
+        await SbomAsync(team.Admin, team.Release, "lab-app-b102");
+        Assert.Equal((2, 1, 0, 1, 0), Counts(await Row()));
+
+        // Another organisation sees nothing of this, and a foreign product id shows nothing either.
+        var other = await TeamAsync();
+        Assert.Equal(0, (await KnownAsync(other.Admin)).All);
+        Assert.Equal(0, (await KnownAsync(other.Admin, $"?productId={products[0].Id}")).All);
+        foreach (var bad in new[] { "?filter=open", "?cursor=nope", $"?q={new string('a', 101)}" })
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, (await team.Operator.GetAsync(U($"/api/v1/vulnerabilities{bad}"))).StatusCode);
+        }
     }
 }
