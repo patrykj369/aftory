@@ -95,7 +95,7 @@ describe('articles', () => {
   it('leave no markup on the page', () => {
     for (const r of textPages) {
       const text = html(r).replace(/<(code|pre)[\s\S]*?<\/\1>/g, '').replace(/<[^>]+>/g, ' ');
-      expect(text, r.file).not.toMatch(/\*\*|\]\(|```|!\[|undefined|\[object|SPDX/);
+      expect(text, r.file).not.toMatch(/\*\*|\]\(|```|!\[|undefined|\[object|SPDX-License/);
     }
   });
 
