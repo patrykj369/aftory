@@ -39,6 +39,9 @@
   top: var(--demo-bar-h);
   height: calc(100vh - var(--demo-bar-h));
 }
+.demo .topbar {
+  top: var(--demo-bar-h);
+}
 .demo-notice {
   position: fixed;
   inset: auto 16px 24px;

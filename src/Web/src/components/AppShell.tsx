@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Me, Membership } from '../api/identity';
+import { GuidePanel, GuideToggle } from '../guide/GuidePanel';
+import { useGuide } from '../guide/GuideProvider';
 import { useI18n } from '../i18n/I18nProvider';
 import { locales } from '../i18n/messages';
 import { inSettings, isWithin, menu, sees, settings, settingsEntry, type Entry, type MenuEntry } from '../navigation';
@@ -63,6 +65,7 @@ export function AppShell({
   onSignOut: () => Promise<void>;
 }) {
   const { t, locale, setLocale } = useI18n();
+  const guided = useGuide()?.open ?? false;
   const [signingOut, setSigningOut] = useState(false);
   // On a phone the navigation and the account controls fold behind one button; any navigation closes it again.
   const [menuOpen, setMenuOpen] = useState(false);
@@ -108,7 +111,7 @@ export function AppShell({
   const userLabel = me.user.displayName ?? me.user.email ?? me.user.id;
 
   return (
-    <div className={`shell${menuOpen ? ' is-menu-open' : ''}`}>
+    <div className={`shell${menuOpen ? ' is-menu-open' : ''}${guided ? ' is-guided' : ''}`}>
       <a className="skip-link" href="#main">
         {t('app.skip')}
       </a>
@@ -159,6 +162,7 @@ export function AppShell({
                 {t('nav.ask')}
               </Link>
             )}
+            <GuideToggle />
             <div className="account">
               <button
                 ref={accountButton}
@@ -218,6 +222,7 @@ export function AppShell({
           {children}
         </main>
       </div>
+      <GuidePanel />
     </div>
   );
 }

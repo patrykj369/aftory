@@ -609,7 +609,7 @@ function Lifecycle({ tenant, installation, client, onChanged }: { tenant: Member
   return (
     <>
       {acting === null && (
-        <div className="cell-actions">
+        <div className="cell-actions withdraw-actions">
           {s !== 'decommissioned' && (
             <button type="button" className="button-quiet" onClick={() => setActing('withdraw')}>
               {t(s === 'withdrawal_pending' ? 'lifecycle.addEvidence' : 'lifecycle.withdrawInstallation')}

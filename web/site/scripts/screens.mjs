@@ -33,7 +33,7 @@ const screens = {
   alert: `/security-alerts/${one('security-alerts?state=new,acknowledged,resolved&limit=200', (a) => a.state === 'new').id}`,
   impact: `/vulnerabilities?vulnerabilityId=${cve}`,
   installation: `/installations/${one('installations', (i) => i.externalId === 'brennik-prod').id}`,
-  planner: `/planner?campaignId=${campaign.id}`,
+  planner: `/campaigns/${campaign.id}?tab=plan`,
   notice: `/customer-notices/${one('customer-notices', (n) => n.notice.state === 'sent').notice.id}`,
   customer: `/customers/${one('customers', (c) => c.externalId === 'brennik').id}/customer-view`,
   cra: `/cra/${one('cra-cases', () => true).id}`,
@@ -49,8 +49,9 @@ await Promise.all(['en', 'pl'].flatMap((lang) => Object.entries(SHAPES).map(asyn
     await page.goto(`${server.url}?lang=${lang}#${address}`);
     await page.reload();
     await page.waitForSelector('main .panel, main table');
-    // the page around the picture says that the data are invented, so the demo's own bar is not repeated in each
-    await page.addStyleTag({ content: '.demo { --demo-bar-h: 0px !important; } .demo-bar { display: none !important; }' });
+    // the page around the picture says that the data are invented, so the demo's own bar is not repeated in each;
+    // the guide's invitation is for a first visit, not for a picture
+    await page.addStyleTag({ content: '.demo { --demo-bar-h: 0px !important; } .demo-bar, .guide-welcome { display: none !important; }' });
     await page.waitForTimeout(400);
     const png = join(tmp, `${name}-${lang}-${shape}.png`);
     await page.screenshot({ path: png });

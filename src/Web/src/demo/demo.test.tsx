@@ -15,7 +15,12 @@ import { demoTexts } from './texts';
 const text = readFileSync('src/demo/recording.json', 'utf8');
 const now = Date.parse('2027-06-01T12:00:00Z');
 let locale: Locale = 'en';
-const make = () => createServer(movedTo(now, text), () => locale, () => new Date(now));
+const make = () =>
+  createServer(
+    movedTo(now, text),
+    () => locale,
+    () => new Date(now),
+  );
 type Server = ReturnType<typeof make>;
 const get = <T,>(server: Server, address: string) => server.answer('GET', address).body as T;
 const there = <T,>(value: T | null | undefined): T => {
@@ -92,7 +97,8 @@ describe('the recorded server', () => {
     const server = make();
     const campaign = openCampaign(server);
     const compute = (minutesBudget?: number) =>
-      (server.answer('POST', `campaigns/${campaign}/plans`, { minutesBudget, allowCustomerContact: true, allowOfflineReports: false }).body as { plan: Plan }).plan;
+      (server.answer('POST', `campaigns/${campaign}/plans`, { minutesBudget, allowCustomerContact: true, allowOfflineReports: false }).body as { plan: Plan })
+        .plan;
     const whole = compute();
     expect(whole.coveredGaps).toBe(whole.totalGaps);
     for (const budget of [0, 7, 15, 29, 44]) expect(compute(budget).expectedMinutes).toBeLessThanOrEqual(budget);
@@ -143,6 +149,18 @@ describe('the page', () => {
     await screen.findByRole('heading', { name: 'Przegląd', level: 1 });
     expect(screen.getByText(demoTexts.pl.about)).toBeTruthy();
     expect(onLocale).toHaveBeenCalledWith('pl');
+    expect(stored).not.toHaveBeenCalled();
+    stored.mockRestore();
+  });
+
+  it('offers to show a visitor around, once, and stores nothing', async () => {
+    const stored = vi.spyOn(Storage.prototype, 'setItem');
+    start();
+    fireEvent.click(await screen.findByRole('button', { name: 'Show me around' }));
+    expect(await screen.findByText(/^Step 1 of/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'PL' }));
+    expect(await screen.findByText(/^Krok 1 z/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Oprowadź mnie' })).toBeNull();
     expect(stored).not.toHaveBeenCalled();
     stored.mockRestore();
   });
