@@ -2,6 +2,7 @@
 import { AppShell } from './components/AppShell';
 import { LicenseNotice } from './components/LicenseNotice';
 import { UpdateNotice } from './components/UpdateNotice';
+import { GuideProvider } from './guide/GuideProvider';
 import { useI18n } from './i18n/I18nProvider';
 import { About } from './pages/About';
 import { AcceptInvitation } from './pages/AcceptInvitation';
@@ -20,6 +21,7 @@ import { VulnerabilityMonitoring } from './pages/VulnerabilityMonitoring';
 import { Cra, CraCaseDetail } from './pages/Cra';
 import { Fleet } from './pages/Fleet';
 import { FleetReports } from './pages/FleetReports';
+import { Guide } from './pages/Guide';
 import { InstallationDetail } from './pages/InstallationDetail';
 import { InstallationImport } from './pages/InstallationImport';
 import { Installations } from './pages/Installations';
@@ -145,8 +147,9 @@ export function App() {
   else if (path === '/account/alerts') page = <MyAlerts key={tenant.tenantId} tenant={tenant} />;
   else if (path === '/api-tokens') page = <ApiTokens key={tenant.tenantId} tenant={tenant} />;
   else if (path === '/about') page = <About />;
+  else if (path === '/guide') page = <Guide />;
 
-  return (
+  const shell = (
     <AppShell path={path} me={me} tenant={tenant} onSelectTenant={selectTenant} onSignOut={signOut}>
       <UpdateNotice />
       {tenant && hasAnyRole(tenant, 'administrator') && path !== '/administration/license' && (
@@ -154,5 +157,12 @@ export function App() {
       )}
       {page}
     </AppShell>
+  );
+  // Somebody without an organisation has no screens to be led through.
+  if (!tenant) return shell;
+  return (
+    <GuideProvider key={me.user.id} path={path} roles={tenant.roles} userId={me.user.id}>
+      {shell}
+    </GuideProvider>
   );
 }

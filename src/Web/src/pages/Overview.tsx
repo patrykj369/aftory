@@ -12,6 +12,7 @@ import { AfiFigure } from '../components/Brand';
 import { stateTag } from '../components/Exposure';
 import { FirstSteps, firstStepsOpen, useFirstSteps, type FirstStepsClient } from '../components/FirstSteps';
 import { MetricStrip } from '../components/Metric';
+import { GuideWelcome } from '../guide/GuidePanel';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
 import { Link } from '../router';
@@ -98,6 +99,8 @@ export function Overview({
         <h1>{t('overview.title')}</h1>
         <p className="lead">{t('overview.lead')}</p>
       </header>
+
+      <GuideWelcome />
 
       {tenant && overview.kind === 'loading' && <p className="hint">{t('products.loading')}</p>}
       {overview.kind === 'failed' && (

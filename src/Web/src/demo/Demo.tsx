@@ -2,6 +2,7 @@
 // The browser demo (PSCP-127, docs/96): the real interface over a recording, under a bar that says so on every screen.
 import { useEffect, useState, type MouseEvent, type ReactNode } from 'react';
 import { App } from '../App';
+import { GuideMemoryContext, type GuideMemory } from '../guide/GuideProvider';
 import { I18nCore, locales, useI18n, type Locale } from '../i18n/core';
 import { messages } from '../i18n/messages';
 import { SessionProvider } from '../session/SessionProvider';
@@ -81,6 +82,15 @@ function stopInventedLinks(e: MouseEvent) {
   refuse(invented ? 'link' : 'file');
 }
 
+/** Keeps the guide's place while the language changes, in the page alone. Visitors came to look around, so nothing invites them. */
+function pageMemory(): GuideMemory {
+  const held = new Map<string, string>();
+  return {
+    read: (kind, key) => held.get(key) ?? (kind === 'kept' ? '{"done":[],"welcomed":true}' : null),
+    write: (_, key, value) => void held.set(key, value),
+  };
+}
+
 /** Starts the screens again in the other language: what the invented people typed changes with it. */
 function Screens({ leave }: { leave: (locale: Locale) => void }) {
   const { locale } = useI18n();
@@ -102,11 +112,14 @@ export function Demo({
   website: Record<Locale, string>;
   leave?: (url: string) => void;
 }): ReactNode {
+  const [memory] = useState(pageMemory);
   return (
     <I18nCore catalog={messages} initialLocale={initialLocale} onLocale={onLocale}>
       <div className="demo" onClickCapture={stopInventedLinks}>
         <Bar website={website} />
-        <Screens leave={(locale) => leave(website[locale])} />
+        <GuideMemoryContext.Provider value={memory}>
+          <Screens leave={(locale) => leave(website[locale])} />
+        </GuideMemoryContext.Provider>
         <RefusalNotice />
       </div>
     </I18nCore>

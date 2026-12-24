@@ -11,10 +11,12 @@ the application shows it as text, never as HTML. Format and rules: docs/49 §6a.
 
 ### en
 
+- Built-in guide: press Guide at the top of any screen for step-by-step instructions that lead through the real screens, in English and Polish. There are 33 of them, from adding a product to closing a campaign, and each person sees the ones their role can carry out. The guide changes no data and sends nothing.
 - Licence for companies: the bundle now holds the Aftory Community licence (AFTORY_COMMUNITY.en.md), free for up to 10 active installations once confirmed by email. SECURITY_INFORMATION.md states at least one year of support from the first public release.
 
 ### pl
 
+- Wbudowana instrukcja: przycisk Instrukcja u góry każdego ekranu otwiera instrukcje krok po kroku, które prowadzą przez prawdziwe ekrany, po polsku i angielsku. Jest ich 33, od dodania produktu po zamknięcie kampanii, a każdy widzi te, które może wykonać w swojej roli. Instrukcja nie zmienia danych i niczego nie wysyła.
 - Licencja dla firm: w paczce jest licencja Aftory Community (AFTORY_COMMUNITY.md), bezpłatna do 10 aktywnych instalacji po potwierdzeniu e-mailem. SECURITY_INFORMATION.md podaje co najmniej rok wsparcia od pierwszego publicznego wydania.
 
 ## 0.1.0-rc.1 (2026-12-24)

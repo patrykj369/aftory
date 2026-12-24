@@ -27,6 +27,8 @@ Danych nikt nie wpisał ręcznie do pliku. `tests/IntegrationTests/DemoRecording
 
 **Co gość może zmienić:** potwierdzić, przejąć i zamknąć alert, dodać i zmienić zadanie kampanii, zapisać kontakt z klientem, wybrać kanały swoich alertów, policzyć plan i go zatwierdzić. Plany policzył wcześniej prawdziwy planer dla każdego ustawienia i budżetu co 15 minut. Żadna z tych czynności nie zmienia stanu bezpieczeństwa, a demo nigdy go nie wylicza. Pozostałe czynności i pobieranie plików pokazują krótką informację, że działają w zainstalowanej Aftory.
 
+**Instrukcja:** przycisk „Instrukcja” działa jak w zainstalowanej Aftory ([docs/97](97_BUILT_IN_GUIDE.md)). Demo nie pokazuje zaproszenia na Przeglądzie, a postęp pamięta tylko do odświeżenia strony.
+
 **Prywatność:** demo nie zapisuje niczego w przeglądarce i po wczytaniu nie wysyła żadnych zapytań. Strona prywatności to mówi.
 
 ## 4. Odświeżenie po zmianach
@@ -38,6 +40,7 @@ scripts/demo-recording.sh                  # nowe nagranie, około 2 minut, wyma
 cd web/site
 node scripts/demo.mjs                      # build demo
 node scripts/crawl-demo.mjs                # przejście przez wszystkie ekrany, PL i EN, komputer i telefon
+node scripts/walk-guides.mjs                # każda instrukcja krok po kroku, wszystkie role (docs/97)
 node scripts/screens.mjs                   # nowe zrzuty i adresy ekranów
 npm run check
 ```

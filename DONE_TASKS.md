@@ -98,6 +98,7 @@ Nie przenosić tutaj prac tylko dlatego, że istnieje PoC.
 | PSCP-123 | Drobne braki w drodze do komunikatu publicznego | 2026-12-24 | PR #110, merge 0e9e3f4 | docs/69, 70, 82. `scripts/check.sh` 28/28 na f615365, wspólnie dla PR #107–#112 (1090 jednostkowych, 473 integracyjne, 368 web, 27 kontraktu) |
 | PSCP-124 | Dziennik audytu słowami | 2026-12-24 | PR #111, merge 69ce865 | docs/18. `scripts/check.sh` 28/28 na f615365, wspólnie dla PR #107–#112 (1090 jednostkowych, 473 integracyjne, 368 web, 27 kontraktu) |
 | PSCP-125 | Dostępność ekranów według WCAG 2.2 AA | 2026-12-24 | PR #112, merge 66439e9 | docs/63 §7; axe-core A i AA na 43 stronach bez naruszeń. `scripts/check.sh` 28/28 na f615365, wspólnie dla PR #107–#112 (1090 jednostkowych, 473 integracyjne, 368 web, 27 kontraktu) |
+| PSCP-127 | Demo w przeglądarce i strona Produkt | 2026-12-24 | PR #116, merge 872f266 | Dowody i ograniczenia: opis PR #116 i [docs/96](docs/96_BROWSER_DEMO.md). Akceptacja i merge: właściciel, 2026-12-24 |
 
 ## Kontekst prac R&D poprzedzających MVP
 
