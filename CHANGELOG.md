@@ -62,6 +62,7 @@ the application shows it as text, never as HTML. Format and rules: docs/49 §6a.
 - Customer notices you start yourself now quote the description, severity and source of the advisory that monitoring matched. In an older draft, choose “Use the template again”.
 - Polish customer messages give severity and environment in Polish. A public advisory shows the identifiers of two builds that share a version label. A wrong address, or a page outside your role, now says so. A new alert rule no longer starts with e-mail when no mail server is set up.
 - The audit trail says in words what was done and to what, with a link to the object. The code, identifiers and stored details are under “Details”.
+- Links inside sentences are underlined, and the main button stays readable under the pointer.
 
 ### pl
 
@@ -116,6 +117,7 @@ the application shows it as text, never as HTML. Format and rules: docs/49 §6a.
 - Komunikaty do klientów, które rozpoczynasz samodzielnie, zawierają teraz opis, wagę i źródło z biuletynu dopasowanego przez monitoring. W starszym szkicu wybierz „Wróć do szablonu”.
 - Polskie wiadomości do klientów podają wagę i środowisko po polsku. W komunikacie publicznym przy dwóch buildach o tej samej nazwie wersji widać ich identyfikatory. Błędny adres albo strona spoza Twojej roli mówi to wprost. Nowa reguła alertów nie zaczyna się od e-maila, gdy serwer pocztowy nie jest ustawiony.
 - Dziennik audytu mówi słowami, co i na czym zrobiono, z linkiem do obiektu. Kod, identyfikatory i zapisane szczegóły są pod „Szczegóły”.
+- Linki w zdaniach są podkreślone, a napis na głównym przycisku pozostaje czytelny pod kursorem.
 
 ## 0.1.0 (2026-12-10)
 

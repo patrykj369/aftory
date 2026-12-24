@@ -12,7 +12,7 @@
   --muted: #a3b1c7;
   --accent: #80b5ff;
   --accent-fill: #2968e8;
-  --accent-fill-hi: #3b78f0;
+  --accent-fill-hi: #1f5ad6;
   --on-accent: #f2f6fc;
   --verified: #80b5ff;
   --affected: #f2f6fc;
@@ -85,6 +85,13 @@ a:hover {
 .facts a:hover,
 .observation a:hover {
   text-decoration: underline;
+}
+/* Inside a sentence colour alone does not show a link (WCAG 1.4.1). In lists and tables its place does. */
+.panel p > a:not([class]),
+.page-header .hint:not(:first-child) > a:not([class]),
+.panel h3 > a:not([class]) {
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--accent) 45%, transparent);
 }
 
 h1,
@@ -1426,7 +1433,7 @@ button.tile[aria-pressed='true'] {
   box-shadow: inset 3px 0 0 var(--text);
 }
 .tile--high {
-  box-shadow: inset 3px 0 0 var(--accent-fill-hi);
+  box-shadow: inset 3px 0 0 var(--accent-fill);
 }
 .tile--medium {
   box-shadow: inset 3px 0 0 var(--accent);
