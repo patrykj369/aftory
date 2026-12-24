@@ -8,6 +8,7 @@ import * as productsApi from '../api/products';
 import type { Product, Release } from '../api/products';
 import * as sourcesApi from '../api/sources';
 import type { SyncHealth } from '../api/sources';
+import { AddForm } from '../components/AddForm';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
 import { Link } from '../router';
@@ -91,6 +92,20 @@ export function DependencyTrackPanel({ tenant, client = defaultClient }: { tenan
     await client.updateDependencyTrack(tenant.tenantId, { enabled: !connection.enabled }).then(reload, reload);
   };
 
+  const connectForm = (allowed: string[]) => (
+    <ConnectForm
+      tenant={tenant}
+      client={client}
+      allowed={allowed}
+      current={connection?.baseUrl ?? null}
+      onDone={() => {
+        setEditing(false);
+        reload();
+      }}
+      onCancel={connection ? () => setEditing(false) : undefined}
+    />
+  );
+
   return (
     <>
       <section className="panel" aria-labelledby="dtrack-title" aria-busy={status.kind === 'loading'}>
@@ -139,19 +154,15 @@ export function DependencyTrackPanel({ tenant, client = defaultClient }: { tenan
             </button>
           </div>
         )}
-        {status.kind === 'ready' && isAdmin && (!connection || editing) && (
-          <ConnectForm
-            tenant={tenant}
-            client={client}
-            allowed={status.value.allowedBaseUrls}
-            current={connection?.baseUrl ?? null}
-            onDone={() => {
-              setEditing(false);
-              reload();
-            }}
-            onCancel={connection ? () => setEditing(false) : undefined}
-          />
-        )}
+        {status.kind === 'ready' &&
+          isAdmin &&
+          !connection &&
+          (status.value.allowedBaseUrls.length > 0 ? (
+            <AddForm label={t('connect.open').replace('{name}', 'Dependency-Track')}>{connectForm(status.value.allowedBaseUrls)}</AddForm>
+          ) : (
+            connectForm([])
+          ))}
+        {status.kind === 'ready' && isAdmin && connection && editing && connectForm(status.value.allowedBaseUrls)}
         {connection && !connection.enabled && <p className="hint">{t('dtrack.pausedHint')}</p>}
         {connection?.lastCheckedAt && (
           <p className="hint">
@@ -336,7 +347,9 @@ function Mappings({ tenant, client }: { tenant: Membership; client: DependencyTr
                         {m.projectVersion && <span className="hint block mono dtrack-id">{m.projectVersion}</span>}
                       </td>
                       <td data-label={t('dtrack.release')}>
-                        <Link href={`/releases/${m.releaseId}`} className="dtrack-id">{m.releaseExternalId}</Link>
+                        <Link href={`/releases/${m.releaseId}`} className="dtrack-id">
+                          {m.releaseExternalId}
+                        </Link>
                         <span className="hint block">
                           {m.productName} · {m.releaseVersionLabel}
                         </span>
@@ -349,13 +362,21 @@ function Mappings({ tenant, client }: { tenant: Membership; client: DependencyTr
                       </td>
                       <td className="cell-actions">
                         {m.status === 'proposed' && canDecide && (
-                          <button type="button" className="button-primary" onClick={() => void act(() => client.approveDtMapping(tenant.tenantId, m.id), 'dtrack.approved')}>
+                          <button
+                            type="button"
+                            className="button-primary"
+                            onClick={() => void act(() => client.approveDtMapping(tenant.tenantId, m.id), 'dtrack.approved')}
+                          >
                             {t('dtrack.approve')}
                           </button>
                         )}
                         {m.status === 'proposed' && !canDecide && <span className="hint">{t('dtrack.awaitsApproval')}</span>}
                         {m.status === 'approved' && (
-                          <button type="button" className="button-secondary" onClick={() => void act(() => client.syncDtMapping(tenant.tenantId, m.id), 'dtrack.queued')}>
+                          <button
+                            type="button"
+                            className="button-secondary"
+                            onClick={() => void act(() => client.syncDtMapping(tenant.tenantId, m.id), 'dtrack.queued')}
+                          >
                             {t('dtrack.syncNow')}
                           </button>
                         )}

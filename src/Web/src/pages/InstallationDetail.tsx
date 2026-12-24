@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-import { AddForm } from '../components/AddForm';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { ApiError } from '../api/client';
 import type { Membership } from '../api/identity';
@@ -17,13 +16,16 @@ import {
   type TopologyObservation,
   type TopologySource,
 } from '../api/installedBase';
+import { AddForm } from '../components/AddForm';
 import { ExposurePanel } from '../components/Exposure';
 import { FleetPanel, type FleetClient } from '../components/FleetPanel';
 import { InstallationLifecyclePanel, type LifecycleClient } from '../components/ReleaseLifecycle';
 import { HistoryList, ReasonForm, TopologyBadge, UnitStatusBadge } from '../components/InstalledBase';
+import { Tabs } from '../components/Tabs';
+import { TechnicalDetails } from '../components/TechnicalDetails';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
-import { Link } from '../router';
+import { Link, useSearchParam } from '../router';
 import { canEditRegistry } from './Products';
 
 type Api = Pick<
@@ -44,13 +46,19 @@ type Api = Pick<
 
 type Load<T> = { kind: 'loading' } | { kind: 'missing' } | { kind: 'failed' } | { kind: 'ready'; value: T };
 
+const tabs = ['servers', 'updates', 'history'] as const;
+type Tab = (typeof tabs)[number];
+
 /** Value for a datetime-local input, in the browser's time zone. */
 const localInput = (d: Date) => {
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 };
 
-/** One installation: topology scope (FR-022), nodes (FR-021), withdrawal with evidence (FR-024) and history. */
+/**
+ * One installation: topology scope (FR-022), nodes (FR-021), withdrawal with evidence (FR-024) and history. The first tab
+ * says what runs on every server; whether that is up to date is the second one (docs/63 §11).
+ */
 export function InstallationDetail({
   tenant,
   installationId,
@@ -65,6 +73,8 @@ export function InstallationDetail({
   fleet?: FleetClient;
 }) {
   const { t, formatDateTime } = useI18n();
+  const asked = useSearchParam('tab');
+  const tab: Tab = tabs.find((x) => x === asked) ?? 'servers';
   const editable = canEditRegistry(tenant);
   const [installation, setInstallation] = useState<Load<Installation>>({ kind: 'loading' });
   const [nodes, setNodes] = useState<InstalledNode[] | null>(null);
@@ -157,91 +167,108 @@ export function InstallationDetail({
           <Link href={questionHref('installation_state', { installationId: i.id })}>{t('questions.linkInstallation')}</Link> ·{' '}
           <Link href={questionHref('stale_evidence', { installationId: i.id })}>{t('questions.linkEvidence')}</Link>
         </p>
+        {editable && <Lifecycle tenant={tenant} installation={i} client={client} onChanged={reload} />}
       </header>
 
       {i.status === 'withdrawal_pending' && <p className="notice">{t('base.withdrawalPendingNotice')}</p>}
       {decommissioned && <p className="notice">{t('base.decommissionedNotice')}</p>}
 
-      <section className="panel" aria-labelledby="topology-title">
-        <div className="panel-head">
-          <h2 id="topology-title">{t('base.topology')}</h2>
-          <TopologyBadge topology={i.topology} />
-        </div>
-        <p className={i.topology.blocksFixConfirmation ? 'notice' : 'hint'}>{t(`topology.${i.topology.state}Lead` as MessageKey)}</p>
-        {i.topology.revision !== null && (
-          <dl className="facts">
+      <Tabs
+        label={i.externalId}
+        items={tabs.map((x) => ({
+          href: x === 'servers' ? `/installations/${i.id}` : `/installations/${i.id}?tab=${x}`,
+          label: t(`installation.tab.${x}` as MessageKey),
+          current: x === tab,
+        }))}
+      />
+
+      {tab === 'servers' && (
+        <>
+          <section className="panel" aria-labelledby="nodes-title" aria-busy={nodes === null}>
             <div>
-              <dt>{t('topology.revision')}</dt>
-              <dd>{i.topology.revision}</dd>
+              <h2 id="nodes-title">
+                {t('base.nodes')}
+                {nodes !== null && <span className="count">{nodes.length}</span>}
+              </h2>
+              <p className="hint">{t('base.nodesLead')}</p>
             </div>
-            <div>
-              <dt>{t('topology.confirmedAt')}</dt>
-              <dd>{i.topology.confirmedAt && <time dateTime={i.topology.confirmedAt}>{formatDateTime(new Date(i.topology.confirmedAt))}</time>}</dd>
+            {nodes !== null && nodes.length === 0 && <p className="hint">{t('base.noNodes')}</p>}
+            {nodes !== null && nodes.length > 0 && (
+              <NodeTable nodes={nodes} evidence={evidence} editable={editable && !decommissioned} tenant={tenant} client={client} onChanged={reload} />
+            )}
+            {editable && !decommissioned && <AddNode tenant={tenant} installationId={i.id} client={client} onDone={reload} />}
+          </section>
+
+          <section className="panel" aria-labelledby="topology-title">
+            <div className="panel-head">
+              <h2 id="topology-title">{t('base.topology')}</h2>
+              <TopologyBadge topology={i.topology} />
             </div>
-            <div>
-              <dt>{t('topology.validUntil')}</dt>
-              <dd>
-                {i.topology.validUntil ? (
-                  <time dateTime={i.topology.validUntil}>{formatDateTime(new Date(i.topology.validUntil))}</time>
-                ) : (
-                  t('topology.noExpiry')
-                )}
-              </dd>
-            </div>
-            <div>
-              <dt>{t('topology.source')}</dt>
-              <dd>{i.topology.source && t(`source.${i.topology.source}` as MessageKey)}</dd>
-            </div>
-          </dl>
-        )}
-        {i.topology.missingNodeExternalIds.length > 0 && (
-          <p>
-            <span className="hint">{t('topology.missing')}:</span>{' '}
-            {i.topology.missingNodeExternalIds.map((id, n) => (
-              <span key={id}>
-                {n > 0 && ', '}
-                <span className="mono">{id}</span>
-              </span>
-            ))}
-          </p>
-        )}
-        {latest?.note && (
-          <p>
-            <span className="hint">{t('topology.note')}:</span> {latest.note}
-          </p>
-        )}
-        {editable && !decommissioned && nodes !== null && (
-          <ConfirmTopology tenant={tenant} installationId={i.id} nodes={nodes.filter((n) => n.inScope)} client={client} onDone={reload} />
-        )}
-      </section>
+            <p className={i.topology.blocksFixConfirmation ? 'notice' : 'hint'}>{t(`topology.${i.topology.state}Lead` as MessageKey)}</p>
+            {i.topology.revision !== null && (
+              <dl className="facts">
+                <div>
+                  <dt>{t('topology.confirmedAt')}</dt>
+                  <dd>{i.topology.confirmedAt && <time dateTime={i.topology.confirmedAt}>{formatDateTime(new Date(i.topology.confirmedAt))}</time>}</dd>
+                </div>
+                <div>
+                  <dt>{t('topology.validUntil')}</dt>
+                  <dd>
+                    {i.topology.validUntil ? (
+                      <time dateTime={i.topology.validUntil}>{formatDateTime(new Date(i.topology.validUntil))}</time>
+                    ) : (
+                      t('topology.noExpiry')
+                    )}
+                  </dd>
+                </div>
+                <div>
+                  <dt>{t('topology.source')}</dt>
+                  <dd>{i.topology.source && t(`source.${i.topology.source}` as MessageKey)}</dd>
+                </div>
+              </dl>
+            )}
+            {i.topology.missingNodeExternalIds.length > 0 && (
+              <p>
+                <span className="hint">{t('topology.missing')}:</span>{' '}
+                {i.topology.missingNodeExternalIds.map((id, n) => (
+                  <span key={id}>
+                    {n > 0 && ', '}
+                    <span className="mono">{id}</span>
+                  </span>
+                ))}
+              </p>
+            )}
+            {latest?.note && (
+              <p>
+                <span className="hint">{t('topology.note')}:</span> {latest.note}
+              </p>
+            )}
+            {i.topology.revision !== null && <TechnicalDetails items={[{ label: t('topology.revision'), value: i.topology.revision }]} />}
+            {editable && !decommissioned && nodes !== null && (
+              <ConfirmTopology tenant={tenant} installationId={i.id} nodes={nodes.filter((n) => n.inScope)} client={client} onDone={reload} />
+            )}
+          </section>
 
-      <section className="panel" aria-labelledby="nodes-title" aria-busy={nodes === null}>
-        <div>
-          <h2 id="nodes-title">
-            {t('base.nodes')}
-            {nodes !== null && <span className="count">{nodes.length}</span>}
-          </h2>
-          <p className="hint">{t('base.nodesLead')}</p>
-        </div>
-        {nodes !== null && nodes.length === 0 && <p className="hint">{t('base.noNodes')}</p>}
-        {nodes !== null && nodes.length > 0 && (
-          <NodeTable nodes={nodes} evidence={evidence} editable={editable && !decommissioned} tenant={tenant} client={client} onChanged={reload} />
-        )}
-        {editable && !decommissioned && <AddNode tenant={tenant} installationId={i.id} client={client} onDone={reload} />}
-      </section>
+          {!decommissioned && <ExposurePanel tenant={tenant} installationId={i.id} client={client} />}
+        </>
+      )}
 
-      {!decommissioned && <ExposurePanel tenant={tenant} installationId={i.id} client={client} />}
+      {tab === 'updates' &&
+        (decommissioned ? (
+          <p className="hint">{t('installation.noUpdates')}</p>
+        ) : (
+          <>
+            <InstallationLifecyclePanel tenant={tenant} installationId={i.id} editable={editable} client={lifecycle} />
+            <FleetPanel tenant={tenant} installationId={i.id} client={fleet} />
+          </>
+        ))}
 
-      {!decommissioned && <FleetPanel tenant={tenant} installationId={i.id} client={fleet} key={`fleet-${version}`} />}
-
-      {!decommissioned && <InstallationLifecyclePanel tenant={tenant} installationId={i.id} editable={editable} client={lifecycle} />}
-
-      {editable && <Lifecycle tenant={tenant} installation={i} client={client} onChanged={reload} />}
-
-      <section className="panel" aria-labelledby="installation-history-title">
-        <h2 id="installation-history-title">{t('history.title')}</h2>
-        {history !== null && <HistoryList events={history} />}
-      </section>
+      {tab === 'history' && (
+        <section className="panel" aria-labelledby="installation-history-title">
+          <h2 id="installation-history-title">{t('history.title')}</h2>
+          {history !== null && <HistoryList events={history} />}
+        </section>
+      )}
     </>
   );
 }
@@ -580,9 +607,7 @@ function Lifecycle({ tenant, installation, client, onChanged }: { tenant: Member
   const s = installation.status;
 
   return (
-    <section className="panel" aria-labelledby="lifecycle-title">
-      <h2 id="lifecycle-title">{t('lifecycle.title')}</h2>
-      <p className="hint">{t('lifecycle.lead')}</p>
+    <>
       {acting === null && (
         <div className="cell-actions">
           {s !== 'decommissioned' && (
@@ -598,29 +623,35 @@ function Lifecycle({ tenant, installation, client, onChanged }: { tenant: Member
         </div>
       )}
       {acting !== null && (
-        <ReasonForm
-          withEvidence={acting === 'withdraw'}
-          submitLabel={(evidence) => (acting === 'reinstate' ? t('lifecycle.reinstate') : evidence ? t('lifecycle.decommission') : t('lifecycle.markPending'))}
-          onCancel={() => setActing(null)}
-          onSubmit={async (reason, evidence) => {
-            setError(null);
-            try {
-              if (acting === 'withdraw') await client.decommissionInstallation(tenant.tenantId, installation.id, reason, evidence);
-              else await client.reinstateInstallation(tenant.tenantId, installation.id, reason);
-              setActing(null);
-              onChanged();
-            } catch (err) {
-              setActing(null);
-              setError(err instanceof ApiError && err.status === 409 ? t('base.archivedParent') : t('products.actionFailed'));
+        <section className="panel" aria-labelledby="lifecycle-title">
+          <h2 id="lifecycle-title">{t(acting === 'withdraw' ? 'lifecycle.withdrawInstallation' : 'lifecycle.reinstate')}</h2>
+          {acting === 'withdraw' && <p className="hint">{t('lifecycle.lead')}</p>}
+          <ReasonForm
+            withEvidence={acting === 'withdraw'}
+            submitLabel={(evidence) =>
+              acting === 'reinstate' ? t('lifecycle.reinstate') : evidence ? t('lifecycle.decommission') : t('lifecycle.markPending')
             }
-          }}
-        />
+            onCancel={() => setActing(null)}
+            onSubmit={async (reason, evidence) => {
+              setError(null);
+              try {
+                if (acting === 'withdraw') await client.decommissionInstallation(tenant.tenantId, installation.id, reason, evidence);
+                else await client.reinstateInstallation(tenant.tenantId, installation.id, reason);
+                setActing(null);
+                onChanged();
+              } catch (err) {
+                setActing(null);
+                setError(err instanceof ApiError && err.status === 409 ? t('base.archivedParent') : t('products.actionFailed'));
+              }
+            }}
+          />
+        </section>
       )}
       {error && (
         <p className="notice" role="alert">
           {error}
         </p>
       )}
-    </section>
+    </>
   );
 }

@@ -13,6 +13,7 @@ import { questionHref } from '../api/questions';
 import { summaryHref } from '../api/reporting';
 import { PrintLanguage } from '../components/PrintLanguage';
 import type { Locale } from '../i18n/core';
+import { TechnicalDetails } from '../components/TechnicalDetails';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
 import { Link } from '../router';
@@ -37,9 +38,27 @@ const browserZone = () => {
   }
 };
 
-type Draft = { name: string; productId: string; customerId: string; cadence: Cadence; timeOfDay: string; dayOfWeek: string; dayOfMonth: string; timeZone: string };
+type Draft = {
+  name: string;
+  productId: string;
+  customerId: string;
+  cadence: Cadence;
+  timeOfDay: string;
+  dayOfWeek: string;
+  dayOfMonth: string;
+  timeZone: string;
+};
 
-const emptyDraft = (): Draft => ({ name: '', productId: '', customerId: '', cadence: 'weekly', timeOfDay: '07:00', dayOfWeek: '1', dayOfMonth: '1', timeZone: browserZone() });
+const emptyDraft = (): Draft => ({
+  name: '',
+  productId: '',
+  customerId: '',
+  cadence: 'weekly',
+  timeOfDay: '07:00',
+  dayOfWeek: '1',
+  dayOfMonth: '1',
+  timeZone: browserZone(),
+});
 
 const draftOf = (s: FleetReportSchedule): Draft => ({
   name: s.name,
@@ -68,6 +87,19 @@ const inputOf = (d: Draft, active: boolean): ScheduleInput => ({
  * Periodic fleet reports (FR-029, PSCP-049, docs/45): schedules that the local worker runs, a report made now, and the
  * history of snapshots. Each snapshot keeps its time, denominator and unknown states; downloads are made from its stored bytes.
  */
+/** What the report found, without the lines that are zero: a row of zeros hides the one number that matters. */
+const findings = (r: FleetReport) =>
+  (
+    [
+      ['overview.fleetOverdue', r.updateOverdue],
+      ['support.update.update_due', r.updateDue],
+      ['overview.fleetEol', r.supportEol],
+      ['overview.fleetNotFresh', r.notFresh],
+      ['overview.fleetUnknown', r.updateUnknown],
+      ['overview.fleetDivergent', r.divergent],
+    ] satisfies [MessageKey, number][]
+  ).filter(([, n]) => n > 0) as [MessageKey, number][];
+
 export function FleetReports({ tenant, client = defaultClient }: { tenant: Membership; client?: FleetReportsClient }) {
   const { t, locale, formatDateTime } = useI18n();
   const [printed, setPrinted] = useState<Locale | null>(null);
@@ -85,10 +117,22 @@ export function FleetReports({ tenant, client = defaultClient }: { tenant: Membe
   useEffect(() => {
     const controller = new AbortController();
     const s = controller.signal;
-    client.listSchedules(tenant.tenantId, s).then((r) => setSchedules(r.items), () => !s.aborted && setSchedules([]));
-    client.listFleetReports(tenant.tenantId, s).then((r) => setReports(r.items), () => !s.aborted && setReports([]));
-    client.listProducts(tenant.tenantId, false, null, s).then((p) => setProducts(p.items), () => undefined);
-    client.listCustomers(tenant.tenantId, false, null, s).then((p) => setCustomers(p.items), () => undefined);
+    client.listSchedules(tenant.tenantId, s).then(
+      (r) => setSchedules(r.items),
+      () => !s.aborted && setSchedules([]),
+    );
+    client.listFleetReports(tenant.tenantId, s).then(
+      (r) => setReports(r.items),
+      () => !s.aborted && setReports([]),
+    );
+    client.listProducts(tenant.tenantId, false, null, s).then(
+      (p) => setProducts(p.items),
+      () => undefined,
+    );
+    client.listCustomers(tenant.tenantId, false, null, s).then(
+      (p) => setCustomers(p.items),
+      () => undefined,
+    );
     return () => controller.abort();
   }, [client, tenant.tenantId]);
 
@@ -119,9 +163,9 @@ export function FleetReports({ tenant, client = defaultClient }: { tenant: Membe
 
   const toggle = (s: FleetReportSchedule) => {
     setNotice(null);
-    client.updateSchedule(tenant.tenantId, s, inputOf(draftOf(s), !s.active)).then(saved, (err: unknown) =>
-      setNotice(err instanceof ApiError && err.status === 412 ? 'freports.conflict' : 'products.actionFailed'),
-    );
+    client
+      .updateSchedule(tenant.tenantId, s, inputOf(draftOf(s), !s.active))
+      .then(saved, (err: unknown) => setNotice(err instanceof ApiError && err.status === 412 ? 'freports.conflict' : 'products.actionFailed'));
   };
 
   const cadenceText = (s: FleetReportSchedule) =>
@@ -134,9 +178,6 @@ export function FleetReports({ tenant, client = defaultClient }: { tenant: Membe
   return (
     <>
       <header className="page-header">
-        <p>
-          <Link href="/fleet">{t('freports.back')}</Link>
-        </p>
         <h1>{t('freports.title')}</h1>
         <p className="lead">{t('freports.lead')}</p>
       </header>
@@ -151,8 +192,20 @@ export function FleetReports({ tenant, client = defaultClient }: { tenant: Membe
         <section className="panel" aria-labelledby="freports-now">
           <h2 id="freports-now">{t('freports.now')}</h2>
           <div className="form-row form-row--even">
-            <ScopeSelect label={t('base.product')} all={t('dash.allProducts')} items={products} value={scope.productId} onChange={(v) => setScope((s) => ({ ...s, productId: v }))} />
-            <ScopeSelect label={t('base.customer')} all={t('dash.allCustomers')} items={customers} value={scope.customerId} onChange={(v) => setScope((s) => ({ ...s, customerId: v }))} />
+            <ScopeSelect
+              label={t('base.product')}
+              all={t('dash.allProducts')}
+              items={products}
+              value={scope.productId}
+              onChange={(v) => setScope((s) => ({ ...s, productId: v }))}
+            />
+            <ScopeSelect
+              label={t('base.customer')}
+              all={t('dash.allCustomers')}
+              items={customers}
+              value={scope.customerId}
+              onChange={(v) => setScope((s) => ({ ...s, customerId: v }))}
+            />
           </div>
           <div className="report-actions">
             <button type="button" className="button-primary" onClick={create} disabled={busy}>
@@ -178,9 +231,7 @@ export function FleetReports({ tenant, client = defaultClient }: { tenant: Membe
             schedule={editing === 'new' ? null : editing}
             products={products}
             customers={customers}
-            onSave={(input) =>
-              editing === 'new' ? client.createSchedule(tenant.tenantId, input) : client.updateSchedule(tenant.tenantId, editing, input)
-            }
+            onSave={(input) => (editing === 'new' ? client.createSchedule(tenant.tenantId, input) : client.updateSchedule(tenant.tenantId, editing, input))}
             onSaved={saved}
             onCancel={() => setEditing(null)}
           />
@@ -231,12 +282,7 @@ export function FleetReports({ tenant, client = defaultClient }: { tenant: Membe
                 <tr>
                   <th scope="col">{t('freports.made')}</th>
                   <th scope="col">{t('freports.installations')}</th>
-                  <th scope="col">{t('overview.fleetNotFresh')}</th>
-                  <th scope="col">{t('overview.fleetOverdue')}</th>
-                  <th scope="col">{t('support.update.update_due')}</th>
-                  <th scope="col">{t('overview.fleetEol')}</th>
-                  <th scope="col">{t('overview.fleetUnknown')}</th>
-                  <th scope="col">{t('overview.fleetDivergent')}</th>
+                  <th scope="col">{t('freports.toCheck')}</th>
                   <th scope="col">{t('reports.download')}</th>
                 </tr>
               </thead>
@@ -251,12 +297,6 @@ export function FleetReports({ tenant, client = defaultClient }: { tenant: Membe
                       {r.scheduledFor && new Date(r.createdAt).getTime() - new Date(r.scheduledFor).getTime() > 15 * 60_000 && (
                         <span className="hint observation__sub">{t('freports.late').replace('{time}', formatDateTime(new Date(r.scheduledFor)))}</span>
                       )}
-                      <span className="hint observation__sub">
-                        SHA-256{' '}
-                        <span className="mono" title={r.sha256}>
-                          {r.sha256.slice(0, 12)}…
-                        </span>
-                      </span>
                     </td>
                     <td data-label={t('freports.installations')}>
                       {r.installations}
@@ -265,12 +305,16 @@ export function FleetReports({ tenant, client = defaultClient }: { tenant: Membe
                       </span>
                       {r.truncated && <span className="hint observation__sub">{t('freports.truncated')}</span>}
                     </td>
-                    <td data-label={t('overview.fleetNotFresh')}>{r.notFresh}</td>
-                    <td data-label={t('overview.fleetOverdue')}>{r.updateOverdue}</td>
-                    <td data-label={t('support.update.update_due')}>{r.updateDue}</td>
-                    <td data-label={t('overview.fleetEol')}>{r.supportEol}</td>
-                    <td data-label={t('overview.fleetUnknown')}>{r.updateUnknown}</td>
-                    <td data-label={t('overview.fleetDivergent')}>{r.divergent}</td>
+                    <td data-label={t('freports.toCheck')}>
+                      <ul className="plain-list">
+                        {findings(r).map(([key, n]) => (
+                          <li key={key}>
+                            {t(key)}: {n}
+                          </li>
+                        ))}
+                      </ul>
+                      {findings(r).length === 0 && t('freports.nothingToCheck')}
+                    </td>
                     <td data-label={t('reports.download')}>
                       <span className="report-formats" role="group" aria-label={t('reports.download')}>
                         {reportFormats.map((f) => (
@@ -287,6 +331,7 @@ export function FleetReports({ tenant, client = defaultClient }: { tenant: Membe
                         <Link href={summaryHref({ subject: 'fleet_report', reportId: r.id })}>{t('summary.link')}</Link>
                         <Link href={questionHref('report_review', { reportKind: 'fleet_report', reportId: r.id })}>{t('questions.linkReport')}</Link>
                       </span>
+                      <TechnicalDetails items={[{ label: 'SHA-256', value: <span className="mono break">{r.sha256}</span> }]} />
                     </td>
                   </tr>
                 ))}
@@ -299,7 +344,19 @@ export function FleetReports({ tenant, client = defaultClient }: { tenant: Membe
   );
 }
 
-function ScopeSelect({ label, all, items, value, onChange }: { label: string; all: string; items: { id: string; name: string }[]; value: string; onChange: (v: string) => void }) {
+function ScopeSelect({
+  label,
+  all,
+  items,
+  value,
+  onChange,
+}: {
+  label: string;
+  all: string;
+  items: { id: string; name: string }[];
+  value: string;
+  onChange: (v: string) => void;
+}) {
   return (
     <label className="field">
       <span>{label}</span>

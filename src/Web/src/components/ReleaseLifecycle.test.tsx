@@ -125,7 +125,7 @@ describe('ProductLifecyclePanel', () => {
     expect(within(current).getByText('Wspierane')).toBeTruthy();
     // Reasons that only repeat the state are not listed again.
     expect(within(current).queryByText('Koniec wsparcia nieogłoszony')).toBeNull();
-    expect(screen.getByText(/Rewizja 2 zacznie obowiązywać/)).toBeTruthy();
+    expect(screen.getByText(/Wersja 2 zacznie obowiązywać/)).toBeTruthy();
     // A viewer sees the policy but cannot change it.
     expect(screen.queryByRole('button', { name: 'Zmień politykę' })).toBeNull();
   });
@@ -145,7 +145,7 @@ describe('ProductLifecyclePanel', () => {
     const matrix: ProductLifecycle = { ...unknownMatrix, policyRevision: 1, channels: ['stable'] };
     const revise = vi
       .fn()
-      .mockRejectedValueOnce(new ApiError(400, undefined, { 'channels[0].recommendedReleaseId': ['Must be one of the channel\'s releases.'] }))
+      .mockRejectedValueOnce(new ApiError(400, undefined, { 'channels[0].recommendedReleaseId': ["Must be one of the channel's releases."] }))
       .mockResolvedValueOnce(revision({ revision: 2 }));
     const api = client(policy, matrix, { reviseLifecyclePolicy: revise });
     render(
@@ -231,7 +231,10 @@ describe('InstallationLifecyclePanel', () => {
 
   it('lets an operator move the installation to another channel', async () => {
     const setChannel = vi.fn().mockResolvedValue({ id: 'i1', channel: 'lts' });
-    const get = vi.fn().mockResolvedValueOnce(judged).mockResolvedValueOnce({ ...judged, channel: 'lts', supportState: 'unknown', updateState: 'unknown' });
+    const get = vi
+      .fn()
+      .mockResolvedValueOnce(judged)
+      .mockResolvedValueOnce({ ...judged, channel: 'lts', supportState: 'unknown', updateState: 'unknown' });
     render(
       <I18nProvider initialLocale="en">
         <InstallationLifecyclePanel

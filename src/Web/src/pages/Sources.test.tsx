@@ -9,7 +9,13 @@ import type { OfflineKey } from '../api/offlineReports';
 import { SourceDetail, type InstallationsClient, type OfflineKeysClient, type SourceDetailClient } from './SourceDetail';
 import { EvidencePolicyPage, Sources, type SourcesClient } from './Sources';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  window.history.replaceState(null, '', '/');
+});
+
+/** Opens the source page on one of its tabs. */
+const onTab = (tab: string) => window.history.replaceState(null, '', `/integrations/sources/s1?tab=${tab}`);
 
 const tenant = (roles: Membership['roles']): Membership => ({ tenantId: 't1', slug: 'acme', name: 'Acme', roles });
 
@@ -137,12 +143,10 @@ const detailClient = (d: Detail, over: Partial<SourceDetailClient> = {}): Source
   activateSource: vi.fn().mockResolvedValue(d),
   suspendSource: vi.fn().mockResolvedValue(d),
   revokeSource: vi.fn().mockResolvedValue(d),
-  issueCredential: vi
-    .fn()
-    .mockResolvedValue({
-      credential: { id: 'c1', prefix: 'aft_src_AbCd', createdAt: '', expiresAt: null, revokedAt: null, lastUsedAt: null, state: 'active' },
-      token: 'aft_src_AbCdEfGhIjKlMnOpQrStUvWxYz0123456789-_abcdefg',
-    }),
+  issueCredential: vi.fn().mockResolvedValue({
+    credential: { id: 'c1', prefix: 'aft_src_AbCd', createdAt: '', expiresAt: null, revokedAt: null, lastUsedAt: null, state: 'active' },
+    token: 'aft_src_AbCdEfGhIjKlMnOpQrStUvWxYz0123456789-_abcdefg',
+  }),
   revokeCredential: vi.fn().mockResolvedValue(undefined),
   addNodeIdentity: vi.fn().mockResolvedValue(d),
   removeNodeIdentity: vi.fn().mockResolvedValue(undefined),
@@ -153,12 +157,10 @@ const detailClient = (d: Detail, over: Partial<SourceDetailClient> = {}): Source
 });
 
 const installations: InstallationsClient = {
-  listInstallations: vi
-    .fn()
-    .mockResolvedValue({
-      items: [{ id: 'i1', externalId: 'lab-install-01', customerName: 'Hospital North', productName: 'Lab App' }],
-      page: { total: 1, nextCursor: null },
-    }),
+  listInstallations: vi.fn().mockResolvedValue({
+    items: [{ id: 'i1', externalId: 'lab-install-01', customerName: 'Hospital North', productName: 'Lab App' }],
+    page: { total: 1, nextCursor: null },
+  }),
   listNodes: vi.fn().mockResolvedValue({ items: [{ id: 'n1', externalId: 'lab-node-A', installationId: 'i1' }], page: { total: 1, nextCursor: null } }),
 };
 
@@ -172,19 +174,22 @@ describe('SourceDetail', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Activate' }));
     expect(await screen.findByText(/Give the source a scope/)).toBeTruthy();
 
+    fireEvent.click(screen.getByRole('link', { name: 'Scope' }));
     fireEvent.click(await screen.findByRole('checkbox', { name: /lab-install-01/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Save scope' }));
     await waitFor(() => expect(c.setSourceScope).toHaveBeenCalledWith('t1', 's1', ['i1'], []));
   });
 
   it('lets an administrator make a CRM source apply imports and shows how it sends the installed base', async () => {
+    onTab('setup');
     const c = detailClient(detail({ source: source({ type: 'other', allowedKinds: ['installed-base'], status: 'active' }) }));
     wrap(<SourceDetail tenant={tenant(['administrator'])} sourceId="s1" client={c} installations={installations} />);
 
     expect(await screen.findByRole('heading', { name: 'Send the installed base from a CRM, ITSM or CMDB' })).toBeTruthy();
     expect(screen.getByLabelText('Example request').textContent).toContain('/api/v1/integration/installed-base');
     expect(screen.getByText(/someone reviews and commits it/)).toBeTruthy();
-    fireEvent.click(screen.getByRole('checkbox', { name: /Apply installed-base imports without review/ }));
+    fireEvent.click(screen.getByRole('link', { name: 'Settings' }));
+    fireEvent.click(await screen.findByRole('checkbox', { name: /Apply installed-base imports without review/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
     await waitFor(() =>
       expect(c.updateSource).toHaveBeenCalledWith('t1', 's1', {
@@ -198,6 +203,7 @@ describe('SourceDetail', () => {
   });
 
   it('shows a new token once and asks for a reason before revoking', async () => {
+    onTab('setup');
     const c = detailClient(detail({ source: source({ status: 'active' }) }));
     wrap(<SourceDetail tenant={tenant(['administrator'])} sourceId="s1" client={c} installations={installations} />);
 
@@ -205,7 +211,8 @@ describe('SourceDetail', () => {
     expect(await screen.findByText('Copy this token now. It is not shown again.')).toBeTruthy();
     expect(c.issueCredential).toHaveBeenCalledWith('t1', 's1', 365);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Revoke…' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Status' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Revoke…' }));
     const confirm = screen.getByRole('button', { name: 'Revoke for good' });
     expect((confirm as HTMLButtonElement).disabled).toBe(true);
     fireEvent.change(screen.getByLabelText(/Why revoke it/), { target: { value: 'Credential leaked in a log' } });
@@ -214,6 +221,7 @@ describe('SourceDetail', () => {
   });
 
   it('is read-only for a Security Manager', async () => {
+    onTab('scope');
     const c = detailClient(
       detail({
         source: source({ status: 'active', scopeEntries: 1 }),
@@ -230,11 +238,18 @@ describe('SourceDetail', () => {
     wrap(<SourceDetail tenant={tenant(['security-manager'])} sourceId="s1" client={c} installations={installations} />);
 
     expect(await screen.findByText('lab-install-01')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Save scope' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Settings' })).toBeNull();
+    fireEvent.click(screen.getByRole('link', { name: 'Connection' }));
+    expect(await screen.findByRole('heading', { name: /^Credentials/ })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Issue credential' })).toBeNull();
+    fireEvent.click(screen.getByRole('link', { name: 'Status' }));
+    expect(await screen.findByRole('heading', { name: 'Source status' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Suspend' })).toBeNull();
   });
 
   it('lists received events and explains why one is in quarantine', async () => {
+    onTab('data');
     const observation = (over: Partial<Observation>): Observation => ({
       id: 'o1',
       eventId: 'demo-runtime-001',
@@ -319,7 +334,7 @@ describe('SourceDetail', () => {
       />,
     );
 
-    const section = (await screen.findByRole('heading', { name: 'Integration status' })).closest('section') as HTMLElement;
+    const section = (await screen.findByRole('heading', { name: 'Source status' })).closest('section') as HTMLElement;
     expect(await within(section).findByText('Not activated')).toBeTruthy();
     const steps = within(section).getByRole('list', { name: 'Onboarding' });
     expect(within(steps).getAllByText('still open:').length).toBe(4);
@@ -329,6 +344,7 @@ describe('SourceDetail', () => {
   });
 
   it('lets an administrator check a quarantined event again after fixing the configuration', async () => {
+    onTab('data');
     const quarantined: Observation = {
       id: 'o2',
       eventId: 'host-1',
@@ -363,6 +379,7 @@ describe('SourceDetail', () => {
   });
 
   it('does not offer a recheck to a Security Manager', async () => {
+    onTab('data');
     const listObservations = vi.fn().mockResolvedValue([]);
     wrap(
       <SourceDetail tenant={tenant(['security-manager'])} sourceId="s1" client={detailClient(detail(), { listObservations })} installations={installations} />,
@@ -372,6 +389,7 @@ describe('SourceDetail', () => {
   });
 
   it('shows how to integrate the Collector SDK on a collector source that sends runtime evidence', async () => {
+    onTab('setup');
     wrap(
       <SourceDetail
         tenant={tenant(['administrator'])}
@@ -437,6 +455,7 @@ describe('Offline report keys', () => {
   const offlineSource = () => detail({ source: source({ status: 'active', allowedKinds: ['offline-runtime'] }) });
 
   it('lists keys with status as text and registers a pasted public key', async () => {
+    onTab('setup');
     const keys = [
       offlineKey(),
       offlineKey({ id: 'k2', name: 'Old key', status: 'retired', acceptUntil: '2026-11-01T08:00:00Z', verifiesNow: false }),
@@ -466,6 +485,7 @@ describe('Offline report keys', () => {
   });
 
   it('retires with a grace period and revokes only with a reason, then reloads the source', async () => {
+    onTab('setup');
     const offline = offlineClient([offlineKey()]);
     const c = detailClient(offlineSource());
     wrap(<SourceDetail tenant={tenant(['administrator'])} sourceId="s1" client={c} installations={installations} offline={offline} />);
@@ -483,6 +503,7 @@ describe('Offline report keys', () => {
   });
 
   it('shows keys to a Security Manager without any way to change them', async () => {
+    onTab('setup');
     wrap(
       <SourceDetail
         tenant={tenant(['security-manager'])}

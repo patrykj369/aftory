@@ -89,7 +89,7 @@ describe('AppShell', () => {
     for (const old of [
       ...['/', '/products', '/installations', '/fleet', '/fleet/reports', '/vulnerabilities', '/vulnerability-monitoring', '/security-alerts'],
       ...['/exploit-data', '/campaigns', '/customer-notices', '/public-advisories', '/vulnerability-reports', '/cra', '/integrations'],
-      ...['/offline-reports', '/administration/members', '/administration/alert-rules', '/administration/notifications', '/administration/ai'],
+      ...['/offline-reports', '/administration/members', '/administration/alert-rules', '/administration/ai'],
       ...['/api-tokens', '/administration/audit', '/account/alerts', '/administration/license', '/about'],
     ])
       expect(all, old).toContain(old);

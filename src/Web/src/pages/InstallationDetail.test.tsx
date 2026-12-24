@@ -115,8 +115,26 @@ const exposure = (): InstallationExposure => ({
     },
   ],
   gaps: [
-    { id: 'g1', installationId: 'i1', installationExternalId: 'inst-1', nodeId: 'n-srv-03', nodeExternalId: 'srv-03', reason: 'runtime_observation_missing', resolution: 'measure_runtime', release: null },
-    { id: 'g2', installationId: 'i1', installationExternalId: 'inst-1', nodeId: 'n-srv-03', nodeExternalId: 'srv-03', reason: 'topology_incomplete', resolution: 'confirm_topology', release: null },
+    {
+      id: 'g1',
+      installationId: 'i1',
+      installationExternalId: 'inst-1',
+      nodeId: 'n-srv-03',
+      nodeExternalId: 'srv-03',
+      reason: 'runtime_observation_missing',
+      resolution: 'measure_runtime',
+      release: null,
+    },
+    {
+      id: 'g2',
+      installationId: 'i1',
+      installationExternalId: 'inst-1',
+      nodeId: 'n-srv-03',
+      nodeExternalId: 'srv-03',
+      reason: 'topology_incomplete',
+      resolution: 'confirm_topology',
+      release: null,
+    },
   ],
   inputObservationIds: ['o1'],
   algorithm: 'installation-aggregation-v1',
@@ -144,7 +162,16 @@ function client(over: Partial<Parameters<typeof InstallationDetail>[0]['client']
     decommissionNode: vi.fn(() => Promise.resolve(node('srv-01', { status: 'withdrawal_pending' }))),
     reinstateNode: vi.fn(() => Promise.resolve(node('srv-01'))),
     recordTopology: vi.fn(() =>
-      Promise.resolve({ id: 'o2', revision: 2, source: 'customer-confirmation' as const, confirmedAt: '', validUntil: null, note: null, recordedAt: '', nodeExternalIds: [] }),
+      Promise.resolve({
+        id: 'o2',
+        revision: 2,
+        source: 'customer-confirmation' as const,
+        confirmedAt: '',
+        validUntil: null,
+        note: null,
+        recordedAt: '',
+        nodeExternalIds: [],
+      }),
     ),
     decommissionInstallation: vi.fn(() => Promise.resolve(installation({ status: 'decommissioned', inScope: false }))),
     reinstateInstallation: vi.fn(() => Promise.resolve(installation())),
@@ -241,7 +268,11 @@ describe('InstallationDetail', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Record confirmation' }));
 
     await vi.waitFor(() => expect(api.recordTopology).toHaveBeenCalledTimes(1));
-    const [, , input] = vi.mocked(api.recordTopology).mock.calls[0] as unknown as [string, string, { nodeExternalIds: string[]; source: string; confirmedAt: string }];
+    const [, , input] = vi.mocked(api.recordTopology).mock.calls[0] as unknown as [
+      string,
+      string,
+      { nodeExternalIds: string[]; source: string; confirmedAt: string },
+    ];
     expect(input.nodeExternalIds).toEqual(['srv-01', 'srv-02', 'srv-03']);
     expect(input.source).toBe('customer-confirmation');
     expect(input.confirmedAt).toMatch(/Z$/);
@@ -266,5 +297,20 @@ describe('InstallationDetail', () => {
 
     expect(await screen.findByText(/stays in campaign scope/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Add evidence' })).toBeTruthy();
+  });
+
+  it('keeps updates and history in tabs of their own, each with an address', async () => {
+    renderDetail(['administrator']);
+
+    const tabs = within(await screen.findByRole('navigation', { name: 'inst-north-prod' }));
+    expect(tabs.getAllByRole('link').map((l) => l.getAttribute('href'))).toEqual([
+      '/installations/i1',
+      '/installations/i1?tab=updates',
+      '/installations/i1?tab=history',
+    ]);
+    fireEvent.click(tabs.getByRole('link', { name: 'History' }));
+    expect(await screen.findByRole('heading', { name: 'History' })).toBeTruthy();
+    expect(screen.queryByText('srv-01')).toBeNull();
+    window.history.replaceState(null, '', '/');
   });
 });

@@ -17,6 +17,8 @@ import type {
   UpdateState,
   Verdict,
 } from '../api/lifecycle';
+import { AddForm } from './AddForm';
+import { TechnicalDetails } from './TechnicalDetails';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
 import { Link } from '../router';
@@ -70,9 +72,7 @@ export function VerdictCell({ verdict }: { verdict: Verdict }) {
         <span className={supportTag[verdict.supportState]}>{t(`support.state.${verdict.supportState}` as MessageKey)}</span>
         <span className={updateTag[verdict.updateState]}>{t(`support.update.${verdict.updateState}` as MessageKey)}</span>
       </div>
-      {verdict.supportUntil && (
-        <span className="observation__sub">{t('support.until').replace('{time}', formatDateTime(new Date(verdict.supportUntil)))}</span>
-      )}
+      {verdict.supportUntil && <span className="observation__sub">{t('support.until').replace('{time}', formatDateTime(new Date(verdict.supportUntil)))}</span>}
       {verdict.exceptionUntil && (
         <span className="observation__sub">{t('support.exceptionUntil').replace('{time}', formatDateTime(new Date(verdict.exceptionUntil)))}</span>
       )}
@@ -93,15 +93,7 @@ type Load<T> = { kind: 'loading' } | { kind: 'failed' } | { kind: 'ready'; value
  * Product page panel (FR-025/027): the policy in effect, every release on every channel, the revision history and,
  * for an Administrator or Security Manager, the editor that saves (and so approves) a new revision.
  */
-export function ProductLifecyclePanel({
-  tenant,
-  productId,
-  client = defaultClient,
-}: {
-  tenant: Membership;
-  productId: string;
-  client?: LifecycleClient;
-}) {
+export function ProductLifecyclePanel({ tenant, productId, client = defaultClient }: { tenant: Membership; productId: string; client?: LifecycleClient }) {
   const { t, formatDateTime } = useI18n();
   const [policy, setPolicy] = useState<Load<PolicyView>>({ kind: 'loading' });
   const [matrix, setMatrix] = useState<Load<ProductLifecycle>>({ kind: 'loading' });
@@ -385,11 +377,7 @@ function PolicyEditor({
                 <span>{t('support.defaultChannel')}</span>
               </label>
               {draft.channels.length > 1 && (
-                <button
-                  type="button"
-                  className="button-quiet"
-                  onClick={() => setDraft((d) => ({ ...d, channels: d.channels.filter((_, n) => n !== index) }))}
-                >
+                <button type="button" className="button-quiet" onClick={() => setDraft((d) => ({ ...d, channels: d.channels.filter((_, n) => n !== index) }))}>
                   {t('support.removeChannel')}
                 </button>
               )}
@@ -673,7 +661,6 @@ export function InstallationLifecyclePanel({
           </span>
         )}
       </div>
-      <p className="hint">{t('support.installationLead')}</p>
       {state.kind === 'failed' && (
         <p className="notice" role="alert">
           {t('product.failed')}
@@ -685,10 +672,6 @@ export function InstallationLifecyclePanel({
             <div>
               <dt>{t('support.channel')}</dt>
               <dd className={state.value.channel ? 'mono' : undefined}>{state.value.channel ?? t('support.defaultChannelValue')}</dd>
-            </div>
-            <div>
-              <dt>{t('support.revision')}</dt>
-              <dd>{state.value.policyRevision ?? t('support.noRevision')}</dd>
             </div>
           </dl>
           {state.value.nodes.length === 0 ? (
@@ -726,22 +709,25 @@ export function InstallationLifecyclePanel({
             </div>
           )}
           {editable && (
-            <form className="form-inline" onSubmit={(e) => void save(e)}>
-              <label className="field">
-                <span>{t('support.channel')}</span>
-                <input
-                  className="mono"
-                  value={channel}
-                  onChange={(e) => setChannel(e.target.value)}
-                  maxLength={32}
-                  placeholder={t('support.defaultChannelValue')}
-                />
-              </label>
-              <button type="submit" className="button-secondary" disabled={busy || channel.trim() === (state.value.channel ?? '')}>
-                {t('support.setChannel')}
-              </button>
-            </form>
+            <AddForm label={t('support.changeChannel')}>
+              <form className="form-inline" onSubmit={(e) => void save(e)}>
+                <label className="field">
+                  <span>{t('support.channel')}</span>
+                  <input
+                    className="mono"
+                    value={channel}
+                    onChange={(e) => setChannel(e.target.value)}
+                    maxLength={32}
+                    placeholder={t('support.defaultChannelValue')}
+                  />
+                </label>
+                <button type="submit" className="button-secondary" disabled={busy || channel.trim() === (state.value.channel ?? '')}>
+                  {t('support.setChannel')}
+                </button>
+              </form>
+            </AddForm>
           )}
+          <TechnicalDetails items={[{ label: t('support.revision'), value: state.value.policyRevision ?? t('support.noRevision') }]} />
           {error && (
             <p className="notice" role="alert">
               {error}

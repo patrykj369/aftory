@@ -129,12 +129,8 @@ describe('Fleet', () => {
     expect(await screen.findByRole('button', { name: /Aktualizacje: Stan aktualizacji nieznany/ })).toBeTruthy();
     expect(window.location.search).toBe('?update=unknown');
     expect(c.getFleet).toHaveBeenCalledWith('t1', expect.objectContaining({ update: 'unknown' }), expect.anything());
-    // Counts with nothing behind them cannot be chosen, so an empty filter never hides a gap.
-    expect(
-      within(updates)
-        .getByRole('button', { name: /Zalecane wydanie|Recommended release/ })
-        .hasAttribute('disabled'),
-    ).toBe(true);
+    // States with nothing behind them are not listed, so an empty filter never hides a gap.
+    expect(within(updates).queryByRole('button', { name: /Zalecane wydanie|Recommended release/ })).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: /Aktualizacje: Stan aktualizacji nieznany/ }));
     expect(window.location.search).toBe('');
@@ -145,7 +141,7 @@ describe('Fleet', () => {
     const c = client(() => Promise.resolve(fleet({ matching: 0, items: [] })));
     show(c);
     expect(await screen.findByText('No installation in this state.')).toBeTruthy();
-    expect(c.getFleet).toHaveBeenCalledWith('t1', expect.objectContaining({ consistency: 'divergent', productId: 'p1', limit: 50 }), expect.anything());
+    expect(c.getFleet).toHaveBeenCalledWith('t1', expect.objectContaining({ consistency: 'divergent', productId: 'p1', limit: 20 }), expect.anything());
     expect(c.getFleet).toHaveBeenCalledWith('t1', expect.objectContaining({ backlog: true, productId: 'p1' }), expect.anything());
   });
 });

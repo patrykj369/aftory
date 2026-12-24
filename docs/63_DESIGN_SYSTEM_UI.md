@@ -133,10 +133,26 @@ Jedno miejsce z układem: `src/Web/src/navigation.ts`. `AppShell.test.tsx` spraw
 | Lista instalacji | Każda instalacja raz: stan z przyczyną, „Co dalej”, „Potwierdzone do”. Cztery liczby nad listą są filtrami |
 | Do sprawdzenia | Pięć stanów nierozstrzygniętych ma na liście kampanii jedną nazwę, zawsze z przyczyną tej instalacji. API, raporty i ekran Podatności podają stan dokładny |
 | Co dalej | Słowny odpowiednik przyczyny z API, tak jak sama przyczyna. Nie jest wyliczony stan ani decyzja |
-| Szczegóły techniczne | Rewizje i czas obliczenia zwinięte pod jedną nazwą (`TechnicalDetails`) |
+| Szczegóły techniczne | Wersje i czas obliczenia zwinięte pod jedną nazwą (`TechnicalDetails`) |
 | Czas | Dzień, godzina i minuta. Sekundy tylko w dowodach i dzienniku audytu; dokładny czas jest w atrybucie `dateTime` |
 | Wpisy z wysłanego komunikatu | Serwer zapisuje jeden wpis na instalację; ekran łączy je w jeden wiersz z listą instalacji i podaje treść w języku użytkownika |
 
-## 11. Dalej
+## 11. Pozostałe ekrany (PSCP-132)
 
-Panel stanu floty (`/fleet`) ma własne przyciski filtrów z licznikami i zostaje przy nich (działają jak filtry, nie jak karta metryki). Pliki kanoniczne w `assets/` nadal w starej palecie (decyzja właściciela z docs/10). Kolejne w strumieniu design: PSCP-072/074/073 (strona i Afi), poza aplikacją.
+| Temat | Decyzja |
+|---|---|
+| Zakładki | Długi ekran szczegółów dzieli się na zakładki z własnym adresem (`?tab=`), jedna sprawa na zakładkę. Pierwsza odpowiada na pytanie, z którym się tu przychodzi, i ma adres bez parametru |
+| Źródło | Stan, odebrane dane, zakres, podłączenie (poświadczenia, klucze, instrukcje), ustawienia (tylko administrator). Lista zdarzeń pokazuje 10 najnowszych, reszta po kliknięciu |
+| Instalacja | Serwery (z listą serwerów i sprawdzeniem podatności), wersje i wsparcie, historia. „Wycofaj instalację” jest w nagłówku, wyjaśnienie dopiero po kliknięciu |
+| Flota | Filtry i liczby w jednym panelu, potem zaległe aktualizacje, instalacje (20 na raz) i adopcja wydań. Stanów z liczbą 0 nie ma na liście; stan nieznany jest zawsze, gdy cokolwiek go ma |
+| Integracje | Lista źródeł, Dependency-Track i Jira. Formularz połączenia otwiera się po kliknięciu „Połącz” |
+| Alerty i powiadomienia | Jeden ekran `/administration/alert-rules`: kto dostaje alert, kanały, webhooki (tylko administrator). `/administration/notifications` tu prowadzi. Eskalacja, ciche godziny i sprawdzanie podpisu są zwinięte |
+| Wydanie | Podatności, SBOM, VEX, pliki |
+| Klient | Instalacje, kontakty i dokumenty, ustawienia i historia |
+| Komunikat do klientów | Stan i decyzja zawsze u góry, pod nimi treść, odbiorcy, historia. Pisana treść nie ginie przy przejściu na inną zakładkę |
+| Raporty floty | Zamiast siedmiu kolumn z liczbami jedna „Do sprawdzenia”, bez zer |
+| Rewizja | Po polsku „wersja”; numer, gdy nie jest potrzebny do decyzji, w „Szczegółach technicznych” |
+
+## 12. Dalej
+
+Pliki kanoniczne w `assets/` nadal w starej palecie (decyzja właściciela z docs/10). Kolejne w strumieniu design: PSCP-072/074/073 (strona i Afi), poza aplikacją.

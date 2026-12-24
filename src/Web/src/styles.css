@@ -535,6 +535,14 @@ input[type='time']:focus-within {
   text-underline-offset: 3px;
   cursor: pointer;
 }
+.tab-panel {
+  display: grid;
+  gap: 24px;
+  min-width: 0;
+}
+.tab-panel[hidden] {
+  display: none;
+}
 .details > summary {
   width: fit-content;
   color: var(--muted);

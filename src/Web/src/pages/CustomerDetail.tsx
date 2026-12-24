@@ -10,9 +10,11 @@ import { CustomerAccessPanel } from '../components/CustomerAccessPanel';
 import { EvidencePackPanel } from '../components/EvidencePackPanel';
 import { HistoryList, ReasonForm } from '../components/InstalledBase';
 import { SecurityContactsPanel } from '../components/SecurityContactsPanel';
+import { AddForm } from '../components/AddForm';
+import { Tabs } from '../components/Tabs';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
-import { Link, navigate } from '../router';
+import { Link, navigate, useSearchParam } from '../router';
 import { InstallationTable } from './Installations';
 import { canEditRegistry } from './Products';
 
@@ -24,8 +26,13 @@ const defaultClient: Api = { ...baseApi, listProducts: productsApi.listProducts 
 type Load<T> = { kind: 'loading' } | { kind: 'missing' } | { kind: 'failed' } | { kind: 'ready'; value: T };
 
 /** One customer: its installations (decommissioned ones included), new installations, settings and history. */
+const tabs = ['installations', 'contact', 'settings'] as const;
+type Tab = (typeof tabs)[number];
+
 export function CustomerDetail({ tenant, customerId, client = defaultClient }: { tenant: Membership; customerId: string; client?: Api }) {
   const { t, formatDateTime } = useI18n();
+  const asked = useSearchParam('tab');
+  const tab: Tab = tabs.find((x) => x === asked) ?? 'installations';
   const editable = canEditRegistry(tenant);
   const [customer, setCustomer] = useState<Load<Customer>>({ kind: 'loading' });
   const [installations, setInstallations] = useState<Installation[] | null>(null);
@@ -108,31 +115,50 @@ export function CustomerDetail({ tenant, customerId, client = defaultClient }: {
 
       {archived && <p className="notice">{t('base.customerArchivedNotice')}</p>}
 
-      <section className="panel" aria-labelledby="customer-installations-title" aria-busy={installations === null}>
-        <div>
-          <h2 id="customer-installations-title">
-            {t('base.installations')}
-            <span className="count">{c.installationsInScope}</span>
-          </h2>
-          <p className="hint">{t('base.customerInstallationsLead')}</p>
-        </div>
-        {installations !== null && installations.length === 0 && <p className="hint">{t('base.noInstallations')}</p>}
-        {installations !== null && installations.length > 0 && <InstallationTable items={installations} />}
-      </section>
+      <Tabs
+        label={c.name}
+        items={tabs.map((x) => ({
+          href: x === 'installations' ? `/customers/${c.id}` : `/customers/${c.id}?tab=${x}`,
+          label: t(`customer.tab.${x}` as MessageKey),
+          current: x === tab,
+        }))}
+      />
 
-      <SecurityContactsPanel tenant={tenant} customerId={c.id} archived={archived} />
+      {tab === 'installations' && (
+        <section className="panel" aria-labelledby="customer-installations-title" aria-busy={installations === null}>
+          <div>
+            <h2 id="customer-installations-title">
+              {t('base.installations')}
+              <span className="count">{c.installationsInScope}</span>
+            </h2>
+            <p className="hint">{t('base.customerInstallationsLead')}</p>
+          </div>
+          {installations !== null && installations.length === 0 && <p className="hint">{t('base.noInstallations')}</p>}
+          {installations !== null && installations.length > 0 && <InstallationTable items={installations} />}
+          {editable && !archived && <CreateInstallation tenant={tenant} customer={c} client={client} />}
+        </section>
+      )}
 
-      <CustomerAccessPanel tenant={tenant} customerId={c.id} customerExternalId={c.externalId} archived={archived} />
+      {tab === 'contact' && (
+        <>
+          <SecurityContactsPanel tenant={tenant} customerId={c.id} archived={archived} />
 
-      <EvidencePackPanel tenant={tenant} customerId={c.id} />
+          <CustomerAccessPanel tenant={tenant} customerId={c.id} customerExternalId={c.externalId} archived={archived} />
 
-      {editable && !archived && <CreateInstallation tenant={tenant} customer={c} client={client} />}
-      {editable && <ManageCustomer tenant={tenant} customer={c} client={client} onChanged={reload} />}
+          <EvidencePackPanel tenant={tenant} customerId={c.id} />
+        </>
+      )}
 
-      <section className="panel" aria-labelledby="customer-history-title">
-        <h2 id="customer-history-title">{t('history.title')}</h2>
-        {history !== null && <HistoryList events={history} />}
-      </section>
+      {tab === 'settings' && (
+        <>
+          {editable && <ManageCustomer tenant={tenant} customer={c} client={client} onChanged={reload} />}
+
+          <section className="panel" aria-labelledby="customer-history-title">
+            <h2 id="customer-history-title">{t('history.title')}</h2>
+            {history !== null && <HistoryList events={history} />}
+          </section>
+        </>
+      )}
     </>
   );
 }
@@ -180,11 +206,8 @@ function CreateInstallation({ tenant, customer, client }: { tenant: Membership; 
   };
 
   return (
-    <section className="panel" aria-labelledby="create-installation-title">
-      <div>
-        <h2 id="create-installation-title">{t('base.addInstallation')}</h2>
-        <p className="hint">{t('base.addInstallationLead')}</p>
-      </div>
+    <AddForm label={t('base.addInstallation')}>
+      <p className="hint">{t('base.addInstallationLead')}</p>
       {products.length === 0 ? (
         <p className="hint">
           {t('base.needProduct')} <Link href="/products">{t('products.title')}</Link>
@@ -244,7 +267,7 @@ function CreateInstallation({ tenant, customer, client }: { tenant: Membership; 
           </div>
         </form>
       )}
-    </section>
+    </AddForm>
   );
 }
 
