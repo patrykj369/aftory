@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// The browser part of T-HOST-02 (run.sh): what INSTALL.md §7 tells a new customer to do, done through the interface only.
+// The browser part of T-HOST-02 (run.sh): what INSTALL.md §7 tells a new customer to do, done through the interface only,
+// and then the work on one vulnerability up to its closure.
 const { spawnSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -168,6 +169,100 @@ async function main() {
     await page.waitForLoadState('networkidle');
     if ((await page.getByText('First steps').count()) + (await page.getByText('No data yet').count()) > 0) throw new Error('still shown');
     await shot('5-overview');
+  });
+  const campaign = async () => {
+    await open('/campaigns', 'Campaigns');
+    await main.getByRole('link', { name: `${vulnerability} in Lab App` }).click();
+    await page.getByRole('heading', { name: 'Closure' }).waitFor();
+  };
+  await step('Campaign', 'starts from the vulnerability, only the fixed release can be the target', async () => {
+    await open(`/vulnerabilities?vulnerabilityId=${vulnerability}`, 'Vulnerabilities');
+    await main.getByRole('link', { name: 'Start a campaign' }).click();
+    await main.locator('option', { hasText: 'Lab App' }).waitFor({ state: 'attached' });
+    await main.locator('select').first().selectOption({ label: 'Lab App' });
+    await page.getByLabel('Lead').fill('Alice Admin');
+    await button('Start campaign').click();
+    const target = main.locator('.campaign-target select');
+    await target.waitFor();
+    const offered = await target.locator('option').allInnerTexts();
+    if (offered.join() !== 'Not chosen yet,lab-app-b102 (1.4.1)') throw new Error(offered.join());
+    await target.selectOption({ index: 1 });
+    await button('Save target').click();
+    await main.locator('dd').getByRole('link', { name: 'lab-app-b102' }).waitFor();
+    return offered.slice(1).join();
+  });
+  await step('Gap Planner', 'one action covers the missing measurement of D, approval makes one task', async () => {
+    await main.getByRole('link', { name: 'Open planner' }).click();
+    const form = main.locator('form', { hasText: 'Minutes of work' });
+    await form.getByLabel('Name').fill('Read the collector on the server');
+    await form.getByLabel('Type').selectOption('runtime_measurement');
+    await form.getByLabel('Owner').fill('Operations');
+    await form.getByLabel('Minutes of work').fill('15');
+    await form.getByRole('button', { name: 'Add' }).click();
+    await main.getByRole('cell', { name: /Read the collector/ }).waitFor();
+    await button('Compute plan').click();
+    await button('Approve and create tasks (1)').click();
+    await main.getByRole('link', { name: 'Open the campaign tasks' }).click();
+    await main.getByText('Read the collector on the server · lab-cust-d-prod').waitFor();
+  });
+  await step('Customer notice', 'says who it cannot reach, tells the two builds of 1.4.1 apart, one person approves', async () => {
+    await button('Prepare a customer notice').click();
+    await page.getByText(/no included customer has a current contact/).waitFor();
+    const notice = page.url();
+    await main.locator('tr', { hasText: 'lab-cust-c' }).getByRole('link', { name: 'Customer contacts' }).click();
+    await main.locator('summary', { hasText: 'Add contact' }).click();
+    const form = main.locator('form', { hasText: 'Email address' });
+    await form.getByLabel('Name').fill('Security desk');
+    await form.getByLabel('Email address').fill('security@customer-c.example');
+    await form.getByRole('button', { name: 'Add contact' }).click();
+    await main.locator('tr', { hasText: 'Security desk' }).getByRole('button', { name: 'Confirm' }).click();
+    await page.getByLabel(/^How was Security desk confirmed/).fill('Phone call with the customer');
+    await main.locator('form', { hasText: 'How was Security desk confirmed' }).getByRole('button', { name: 'Confirm' }).click();
+    await main.getByText(/^Confirmed by/).waitFor();
+    await page.goto(notice);
+    await button('Refresh recipients').click();
+    const body = await main.getByLabel('Body').inputValue();
+    for (const part of ['affected: 1.4.0, 1.4.1 (lab-app-b103)', 'update to version 1.4.1 (lab-app-b102).']) {
+      if (!body.includes(part)) throw new Error(`missing in the text: ${part}`);
+    }
+    await button(/^Submit revision/).click();
+    await button(/^Approve revision/).click();
+    await main.getByText('Approved', { exact: true }).first().waitFor();
+    await shot('6-notice');
+    return '1.4.1 (lab-app-b103) affected, 1.4.1 (lab-app-b102) fixed';
+  });
+  await step('Closure', 'three dated exceptions, closed with exceptions, never as verified', async () => {
+    await campaign();
+    for (const id of ['lab-cust-b-prod', 'lab-cust-c-test', 'lab-cust-d-prod']) {
+      const form = main.locator('form', { hasText: 'Accepted risk and why' });
+      if (!(await form.isVisible())) await main.locator('summary', { hasText: 'Grant exception' }).click();
+      await form.getByLabel('Installation').selectOption({ label: id });
+      await form.getByLabel('Accepted risk and why').fill('Update window agreed with the customer');
+      await form.getByLabel('Ends on').fill(new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10));
+      await form.getByRole('button', { name: 'Grant exception' }).click();
+      await main.locator('.catalog__item', { hasText: 'Update window agreed' }).filter({ hasText: id }).waitFor();
+    }
+    await page.getByLabel('Why it can be closed').fill('The rest is covered until the update window');
+    await button('Close with exceptions').click();
+    await main.locator('dd').getByText('Closed with exceptions').waitFor();
+    await shot('7-campaign');
+  });
+  await step('Evidence pack for the customer', 'in Polish, in words, with the affected installation', async () => {
+    await open('/installations', 'Installations');
+    await main.getByRole('link', { name: 'Demo customer C' }).first().click();
+    await button('Create evidence pack').click();
+    await main.getByRole('group', { name: 'Language of the printed version' }).getByRole('button', { name: 'Polish' }).click();
+    const save = async (name) => {
+      const [download] = await Promise.all([page.waitForEvent('download'), button(name).click()]);
+      const file = path.join(out, download.suggestedFilename());
+      await download.saveAs(file);
+      return file;
+    };
+    const text = fs.readFileSync(await save('Print view (HTML)'), 'utf8');
+    if (!text.includes('<td>Podatna</td>') || /<td>[a-z]+(_[a-z]+)+<\/td>/.test(text)) throw new Error('codes or English words in the pack');
+    const pdf = await save('PDF');
+    if (!fs.readFileSync(pdf, 'latin1').startsWith('%PDF-1.7')) throw new Error('no PDF');
+    return path.basename(pdf);
   });
   await step('Sign-out', 'the session ends and data needs a new sign-in', async () => {
     await page.locator('.account__button').click();
