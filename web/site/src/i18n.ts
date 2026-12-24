@@ -206,6 +206,11 @@ const en = {
     upTo: 'up to', over: 'over', month: 'a month', year: 'a year',
     free: 'Free', freeNote: 'Community license',
     quote: 'Individual quote',
+    ask: 'How many installations do your customers run?',
+    billing: 'Billing', monthly: 'Monthly', yearly: 'Yearly', less: '20% less',
+    eachMonth: 'or {x} a month', perMonth: 'a month, net', perYear: 'a year, net',
+    band: 'One square is one installation. The outlined ones still fit in the same price.',
+    bandOver: 'One square is one installation. Above 1,000 we prepare a quote for you.',
     net: 'Net prices in Polish złoty (PLN). VAT is added where it is due.',
     facts: [
       ['Every plan is the whole Aftory', 'No functions are held back for a higher plan. Security fixes are free for everybody during the support period. Paid plans add help by email on working days.'],
@@ -559,6 +564,11 @@ const pl: Copy = {
     upTo: 'do', over: 'ponad', month: 'miesięcznie', year: 'rocznie',
     free: 'Bezpłatnie', freeNote: 'licencja Community',
     quote: 'Wycena indywidualna',
+    ask: 'Ile instalacji działa u Twoich klientów?',
+    billing: 'Rozliczenie', monthly: 'Miesięcznie', yearly: 'Rocznie', less: '20% taniej',
+    eachMonth: 'czyli {x} miesięcznie', perMonth: 'miesięcznie netto', perYear: 'rocznie netto',
+    band: 'Jeden kwadrat to jedna instalacja. Obrysowane mieszczą się jeszcze w tej samej cenie.',
+    bandOver: 'Jeden kwadrat to jedna instalacja. Powyżej 1000 przygotujemy wycenę.',
     net: 'Ceny netto. VAT doliczamy, jeśli jest należny.',
     facts: [
       ['Każdy plan to całe Aftory', 'Żadna funkcja nie czeka w wyższym planie. Poprawki bezpieczeństwa w okresie wsparcia są bezpłatne dla wszystkich. W planach płatnych dochodzi pomoc e‑mailem w dni robocze.'],

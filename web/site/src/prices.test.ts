@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { copy } from './i18n';
-import { FREE_LIMIT, money, PLANS, yearly } from './prices';
+import { countAt, FREE_LIMIT, money, planFor, PLANS, positionOf, yearly } from './prices';
 
 const read = (path: string) => readFileSync(new URL(`../../../${path}`, import.meta.url), 'utf8').replace(/\u00a0/g, ' ');
 const plain = (text: string) => text.replace(/\u00a0/g, ' ');
@@ -31,5 +31,19 @@ describe('prices', () => {
 
   it('match the lowest price named in the questions', () => {
     for (const lang of ['pl', 'en'] as const) expect(plain(copy[lang].faq.items[0]![1])).toContain(plain(money(PLANS[0].month, lang)));
+  });
+
+  it('change exactly after each limit', () => {
+    expect([1, 10, 11, 50, 51, 200, 201, 1000, 1001].map((n) => planFor(n).month)).toEqual([0, 0, 299, 299, 799, 799, 1999, 1999, null]);
+  });
+
+  it('are reachable on the slider, limits and neighbours included', () => {
+    for (const n of [1, 10, 50, 200, 1000, 1001]) expect(countAt(positionOf(n))).toBe(n);
+    let last = 0;
+    for (let p = 0; p <= 100; p += 0.5) {
+      expect(countAt(p)).toBeGreaterThanOrEqual(last);
+      last = countAt(p);
+    }
+    expect(last).toBe(1001);
   });
 });
