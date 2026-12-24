@@ -75,10 +75,21 @@ Na prośbę właściciela o mocniejsze animacje, grafikę i przejścia. Gotowe k
 
 | | Klatki z Blendera | Scena na żywo |
 |---|---|---|
-| Obrazy i kod scen | 93 MB klatek | 168 kB kodu (gzip) i 3,4 MB obrazów zapasowych |
+| Obrazy i kod scen | 93 MB klatek | 178 kB kodu (gzip) i 3,4 MB obrazów zapasowych |
 | Cała zbudowana strona | około 97 MB | 5,8 MB |
 | Kamera | jeden tor na scenę, trzy kadry | dowolny ruch, kadr liczony z okna i z tekstu |
 | Bez karty graficznej, przy ograniczonym ruchu, w bardzo niskim oknie | te same klatki | jeden obraz na scenę, historia i funkcje jako lista |
+
+**Sekcje przebudowane po uwagach właściciela z 2026-12-24:** planer luk, cztery pytania (role), opublikowana ≠ potwierdzona, instalacja i licencja, która stoi teraz zaraz po cenniku. Opis w docs/15 §8.
+
+**Płynność** zmierzona na komputerze właściciela skryptem `scripts/frames.mjs` (okno 1707×1270, ekran 120 Hz, wersja 155466a, cztery przejazdy przez całą stronę):
+
+| Karta | Odstęp między obrazami, połowa i 95 na 100 | Praca karty na obraz |
+|---|---|---|
+| NVIDIA RTX 4060 Laptop | 8,3 i 8,5 ms (120 obrazów na sekundę) | 1,4–2,0 ms |
+| Intel UHD (zintegrowana), dwa przejazdy | 16,7 i około 17 ms (60 obrazów na sekundę) | 10–15 ms |
+
+Pojedyncze dłuższe odstępy, do 175 ms, zdarzają się na obu kartach, głównie przy otwarciu i na wejściu do planera. W trzecim przejeździe na Intelu strona przeszła w połowie na obrazy zapasowe, bo jeden pomiar przekroczył 60 ms. Teraz potrzeba sześciu takich pomiarów z rzędu, czyli około czterech sekund.
 
 **Dostępność.** Podpisy wszystkich dni i rozdziałów są stale dostępne dla czytników ekranu, każda scena ma opis słowny. Klawisz Tab dochodzi do każdej integracji na orbicie i przywraca początek strony, gdy fokus wraca do jego przycisków. Stany zawsze mają ikonę i słowo.
 

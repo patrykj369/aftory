@@ -33,7 +33,7 @@ export class Show {
   private raf = 0; private last = 0; private t = 0; private intro = 0; private odd = false;
   private at = { name: '', u: 0, v: 0 };
   private ptr = { x: 0, y: 0, tx: 0, ty: 0, k: 0, on: false };
-  private times: number[] = []; private slow = 0; private rest = 0; private top = wish(); private judged = 0; private raised = -1;
+  private times: number[] = []; private slow = 0; private lost = 0; private rest = 0; private top = wish(); private judged = 0; private raised = -1;
   private beats: number[] = []; private asked = 0; private pace = 1; private turn = 0; private dt = 0;
   private closed = false; private ro: ResizeObserver; private v = new Vector3(); private hidden = false; private awaited = false; private vh = 0;
 
@@ -283,10 +283,12 @@ export class Show {
       // it was tried and it was too much: no second try
       if (this.raised === was) this.top = was - 1;
       this.slow = 0; this.quality(was - 1);
-    } else if (ms > 60) { if (this.slow > 2) { this.fail(`${Math.round(ms)} ms for one picture`); return; } }
-    else if (was < this.top && ms * (TIERS[was + 1]!.px / TIERS[was]!.px) < ROOM) this.quality(this.raised = was + 1);
+    } else if (this.hopeless(e.meter.ms > 60, 6)) { this.fail(`${Math.round(e.meter.ms)} ms for one picture`); return; }
+    else if (!this.lost && was < this.top && ms * (TIERS[was + 1]!.px / TIERS[was]!.px) < ROOM) this.quality(this.raised = was + 1);
     this.host.dataset.ms = e.meter.ms.toFixed(1); this.host.dataset.k = e.k.toFixed(2);
   }
+  /** Far too slow `times` in a row even at the plainest quality: a computer that is busy with something else for a moment is not. */
+  private hopeless(bad: boolean, times: number) { this.lost = bad && this.e.tier === 0 ? this.lost + 1 : 0; return this.lost >= times; }
   /** While the page rests: a graphics card that has woken up may manage a step more. */
   private improve(part: Part, u: number) {
     const now = this.e.tier; this.quality(now + 1); this.cost(part, u);
@@ -299,10 +301,10 @@ export class Show {
     if (this.times.length < 36) return;
     const m = this.times.sort((a, b) => a - b)[18]!; this.times = [];
     if (this.hidden) { this.hidden = false; return; }
-    this.slow = m > 21 ? this.slow + 1 : 0;
+    this.slow = m > 21 ? this.slow + 1 : 0; const over = this.hopeless(m > 70, 4);
     if (this.slow < 2) return;
     this.slow = 0;
     if (this.e.tier > 0) { this.top = this.e.tier - 1; this.quality(this.top); }
-    else if (m > 70) this.fail(`${Math.round(m)} ms from one picture to the next`);
+    else if (over) this.fail(`${Math.round(m)} ms from one picture to the next`);
   }
 }

@@ -2,7 +2,7 @@
 
 [Indeks](../README.md) · [Marketing website](12_MARKETING_WEBSITE.md) · [Brand identity](10_BRAND_IDENTITY.md) · [Mascot system](13_MASCOT_SYSTEM.md)
 
-Status: v15 z 2026-12-24, propozycja do przeglądu właściciela (PSCP-072). Narracja, kolejność sekcji i paleta zostają z v14, która jest na `main`. Zmienia się sposób powstawania obrazu: gotowe klatki z Blendera (93 MB) zastępuje jedna scena 3D rysowana na żywo w przeglądarce (§10). Prośba właściciela: mocniejsze animacje, grafika i przejścia. Dokument opisuje kierunek wizualny; nie zmienia wymagań informacyjnych z [12_MARKETING_WEBSITE.md](12_MARKETING_WEBSITE.md).
+Status: v15 z 2026-12-24, propozycja do przeglądu właściciela (PSCP-072). Narracja i paleta zostają z v14, która jest na `main`. Kolejność sekcji zmienia się w jednym miejscu: licencja stoi zaraz po cenniku, a pytania po niej. Zmienia się sposób powstawania obrazu: gotowe klatki z Blendera (93 MB) zastępuje jedna scena 3D rysowana na żywo w przeglądarce (§10). Prośba właściciela: mocniejsze animacje, grafika i przejścia. Dokument opisuje kierunek wizualny; nie zmienia wymagań informacyjnych z [12_MARKETING_WEBSITE.md](12_MARKETING_WEBSITE.md).
 
 ## 1. Idea
 
@@ -69,7 +69,8 @@ Bez neonowych obrysów, losowych cząsteczek i kolorów spoza palety.
 
 Wszystkie powstają z kodu w `src/stage/models.ts`; nic nie jest pobierane.
 
-- **Szafa serwerowa** 19″ z ramą, przełącznikami, serwerami z kieszeniami dysków i listwą światła stanu: 14 szaf klienta z przodu i kilkaset w głębi hali (instancje, trzy poziomy szczegółu).
+- **Szafa serwerowa** 19″ z ramą, przełącznikami, serwerami z kieszeniami dysków i listwą światła stanu: 14 szaf klienta z przodu i kilkaset w głębi hali (instancje, pięć poziomów szczegółu).
+- **Mała szafa z serwerem** w sekcji instalacji: pięć urządzeń, po jednym na usługę z `deploy/compose.yaml`.
 - **Duży ekran** z bazą instalacji i **stacja robocza** z monitorem i komputerem.
 - **Ścieżka w podłodze**: droga wydania wzdłuż szaf klienta, obok stacji, do alejki w chmurze; dowody wracają nią w drugą stronę.
 - **Moduł wydania** z tabliczką (wersja, build, skrót SHA-256) i czterema gniazdami, w które wchodzą pieczęcie dowodów.
@@ -87,9 +88,11 @@ Afi patrzy na to, o czym mowa: na jadące wydanie, na szafę, która wróciła d
 |---|---|---|
 | Hero | hala z rzędem szaf, Afi na pierwszej, tekst z lewej (na telefonie nad szafami) | lampy zapalają się od głębi hali, wydanie przejeżdża wzdłuż rzędu, szafy zapalają się po kolei (jedna zostaje ciemna), Afi budzi się; razem 4,2 s |
 | Historia „40 dni” | ta sama hala, bez cięcia: z podłogi wysuwa się duży ekran, wchodzi stacja robocza | dzień 0: wydanie mija trzy instalacje; dzień 2: ekran z bliska, potem lot przy podłodze za wydaniem; dzień 5: przelot alejką w chmurze, szafy zapalają się tuż przed kamerą; dzień 9: szafa z Afim wraca do 4.2.0; dzień 40: światło stacji gaśnie; na koniec wjazd w ekran do liczb 3/3 i 1/3 |
-| Liczby | dwa wiersze: opublikowana 3/3, potwierdzona 1/3 | licznik i światło zależne od przewijania |
+| Opublikowana ≠ potwierdzona | ta sama hala tuż po historii, bez cięcia; nad trzema instalacjami trzy duże światła | trzy światła zapalają się, dwa gasną, licznik schodzi z 3 na 1; dzieje się samo, gdy sekcja wejdzie na ekran |
 | Funkcje | cztery rozdziały w jednym przejeździe przez studio | dwa buildy 4.2.1 obok siebie i światło, które je porównuje; dowód wlatuje do gniazda i zapisuje rekord; trzy kolejne stany; kampania, w której czwarta instalacja nie odpowiedziała i zamknięcie jest zablokowane |
-| Planer, role, instalacja, cennik | okna produktu zbudowane w HTML | wstają w perspektywie, gdy wchodzą w ekran, światło przebiega po górnej krawędzi |
+| Planer, cennik | otwarte plansze w HTML, w planerze sprawdzenia połączone kablami ze światłem | wstają w perspektywie, gdy wchodzą w ekran |
+| Role | osiem świateł instalacji i cztery pytania | te same światła zjeżdżają do grup, a liczby odpowiadają na wybrane pytanie |
+| Instalacja | mała szafa, obok polecenia z docs/49 i nazwy usług | polecenia wpisują się same, urządzenia wsuwają się na szyny i zapalają w kolejności startu usług |
 | Flota | hala z góry | kamera wznosi się i obraca, światła instalacji zapalają się od przodu; część zostaje podatna, nieaktualna albo nieznana |
 | Integracje | moduł wydania z Afim i sześć tabliczek na orbicie | wybrana (mysz, klawiatura, dotyk) wychodzi do przodu, a jej światło wpada do modułu |
 | Licencja | metalowe zero wysokości 3,2 m | światło obiega metal, kamera przelatuje przez środek zera |
@@ -124,6 +127,8 @@ Zakazane: powtarzane fade-in + translateY jako jedyny pomysł, siatki bez znacze
 - **three.js 0.187.0 (MIT)** jako warstwa nad WebGL 2; materiały, światło, lustro podłogi i obiektyw to własne shadery (`src/stage/glsl.ts`). Bez modeli, tekstur i HDRI z zewnątrz.
 - **Pobieranie:** tekst strony jest od razu, kod sceny dochodzi po pierwszym rysowaniu, studio (sceny od „Funkcji” w dół) dopiero w pobliżu tych sekcji.
 - **Jakość:** cztery stopnie (rozdzielczość, wygładzanie krawędzi, odbicia, głębia ostrości). Przed zapaleniem świateł strona mierzy, ile trwa jedna klatka, i wybiera stopień. Gdy przewijanie zwalnia poniżej ok. 50 klatek na sekundę, schodzi o stopień; gdy strona stoi, próbuje wejść wyżej. Po 25 s bez ruchu obraz zastyga, a w ukrytej karcie nic się nie liczy.
+- **Gładkie krawędzie** powstają z kilku kolejnych klatek: każda pobiera próbki w innym miejscu piksela, a poprzednie przesuwają się razem z obrazem. Rozmycie w ruchu wynika z ruchu kamery i brył.
+- **Zintegrowana karta graficzna jest celem, nie wyjątkiem.** Gdy kamera się rusza i karta nie nadąża, strona liczy mniej punktów, a gdy kamera staje, wraca pełna rozdzielczość. Na ekranach szybszych niż 60 Hz obrazy pojawiają się wtedy w równym tempie, zwykle co drugie odświeżenie.
 - **Obrazy zapasowe** (`public/stage/`, AVIF i WebP): przy ograniczonym ruchu, oknie niższym niż 520 px, oszczędzaniu danych, braku WebGL albo zbyt wolnej karcie każda sekcja pokazuje obraz tej samej sceny, a historia i rozdziały są listą. Robi je `scripts/stills.mjs` z prawdziwej strony. Po zmianie sceny, ujęcia albo tekstu na ekranie trzeba je zrobić od nowa; test pilnuje tylko, czy są wszystkie pliki.
 - **Elementy strony** ruszają się przez CSS i Web Animations API. Biblioteka GSAP wypadła 2026-12-24, bo została jej jedna sekwencja, a miała licencję własnościową.
 
@@ -140,7 +145,7 @@ Skrypty Blendera w `web/site/render/` zostały tylko te, z których powstają ma
 | INP | ≤ 200 ms |
 | JS początkowy | ≤ 115 kB gzip |
 | Scena 3D | ≤ 180 kB gzip razem ze studiem, po pierwszym rysowaniu |
-| Klatka | ≤ 13 ms na wybranym stopniu jakości |
+| Klatka | ≤ 13 ms pracy karty graficznej na wybranym stopniu jakości, także na zintegrowanej |
 | Obrazy zapasowe | ≤ 100 kB każdy, wczytywane przy zbliżaniu się do sekcji |
 | Lighthouse | Performance ≥ 90 (cel 95+), A11y/BP/SEO 100 |
 

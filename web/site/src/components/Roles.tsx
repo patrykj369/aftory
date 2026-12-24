@@ -4,7 +4,9 @@
 // the same lights change wires and line up by what that person needs to know, by
 // state, by build, by whom to call or by what is still open. A wire carries light
 // where every installation on it is verified. On arrival the roles change once by
-// themselves and stop as soon as the reader takes one.
+// themselves, slowly enough to read each: a line under the role shows the time it has
+// left, which stands still while the reader points at the board, is in it with the
+// keyboard or has scrolled away. Taking a role ends the round.
 import { useEffect, useRef, useState } from 'react';
 import type { Copy } from '../i18n';
 import type { NodeState } from '../demo/ledger';
@@ -41,7 +43,7 @@ export function arrange(view: readonly (readonly number[])[], { cols, line, head
 }
 const SPOTS = VIEWS.map((v) => ({ wide: arrange(v, WIDE), phone: arrange(v, PHONE) }));
 const css = (o: Record<string, number>) => Object.fromEntries(Object.entries(o).map(([k, v]) => [`--${k}`, Math.round(v * 1e4) / 1e4])) as React.CSSProperties;
-const FIRST = 1700, TURN = 1300;   // milliseconds until the first change of role by itself, and between the next ones
+const STAY = 8;   // seconds a role stays when they change by themselves; the lights take the first of them to line up
 
 export default function Roles({ t }: { t: Copy }) {
   const R = t.roles;
@@ -49,22 +51,25 @@ export default function Roles({ t }: { t: Copy }) {
   const setR = (n: number) => set((s) => (s.r === n ? s : { r: n, turn: 1 - s.turn }));
   const board = useRef<HTMLDivElement | null>(null);
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
-  const run = useRef(0);   // the timer of the round on arrival, below 0 once it is over
-  const take = (n: number) => { window.clearTimeout(run.current); run.current = -1; setR(n); };
+  // the round on arrival: not begun, going on or over; whether the board is in view, and held by the reader
+  const [round, setRound] = useState<'before' | 'on' | 'over'>('before'), [seen, setSeen] = useState(false), [held, setHeld] = useState(false);
+  const take = (n: number) => { setRound('over'); setR(n); };
+  const next = () => { setR(r + 1); if (r + 2 >= VIEWS.length) setRound('over'); };
+  // a page that scrolls under a resting pointer is not a pointer that moves
+  const hold = { onPointerMove: (e: React.PointerEvent) => { if (e.movementX || e.movementY) setHeld(true); }, onPointerLeave: () => setHeld(false), onFocus: (e: React.FocusEvent) => { if (e.target.matches(':focus-visible')) setHeld(true); }, onBlur: () => setHeld(false) };
 
   useEffect(() => {
     const el = board.current;
-    if (!el || run.current < 0) return;
+    if (!el) return;
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const io = new IntersectionObserver(([e]) => {
+      setSeen(!!e?.isIntersecting);
       if (!e?.isIntersecting) return;
-      io.disconnect(); el.classList.add('is-in');
-      if (calm || run.current < 0) return;
-      const next = (n: number) => { run.current = n < VIEWS.length ? window.setTimeout(() => { setR(n); next(n + 1); }, n > 1 ? TURN : FIRST) : -1; };
-      next(1);
+      el.classList.add('is-in');
+      if (!calm) setRound((s) => (s === 'before' ? 'on' : s));
     }, { threshold: 0.45 });
     io.observe(el);
-    return () => { io.disconnect(); window.clearTimeout(run.current); };
+    return () => io.disconnect();
   }, []);
 
   const onKey = (e: React.KeyboardEvent) => {
@@ -83,8 +88,8 @@ export default function Roles({ t }: { t: Copy }) {
         <div className="roles__head">
           <SplitTitle id="roles-title" text={R.title} />
           <div data-reveal>
-            <div className="roles__tabs" role="tablist" aria-label={R.title} onKeyDown={onKey}>
-              <i aria-hidden="true" style={css({ n: r, col: r % 2, row: r >> 1 })} />
+            <div className="roles__tabs" role="tablist" aria-label={R.title} onKeyDown={onKey} {...hold}>
+              <i aria-hidden="true" style={css({ n: r, col: r % 2, row: r >> 1 })}>{round === 'on' && <b key={r} style={{ animationDuration: `${STAY}s`, animationPlayState: seen && !held ? 'running' : 'paused' }} onAnimationEnd={next} />}</i>
               {R.cards.map(({ role }, i) => (
                 <button key={role} ref={(b) => { tabs.current[i] = b; }} type="button" role="tab" id={`role-tab-${i}`} aria-controls="role-pane" aria-selected={r === i} tabIndex={r === i ? 0 : -1} onClick={() => take(i)}>{role}</button>
               ))}
@@ -93,7 +98,7 @@ export default function Roles({ t }: { t: Copy }) {
           </div>
         </div>
 
-        <div className="roles__board" ref={board} id="role-pane" role="tabpanel" tabIndex={0} aria-labelledby={`role-tab-${r}`} data-turn={turn} style={css({ h: WIDE.height, ph: PHONE.height })}>
+        <div className="roles__board" ref={board} id="role-pane" {...hold} role="tabpanel" tabIndex={0} aria-labelledby={`role-tab-${r}`} data-turn={turn} style={css({ h: WIDE.height, ph: PHONE.height })}>
           <div className="sr-only">
             <p>{R.cards[r]!.q}</p>
             <ul>{VIEWS[r]!.map((g, k) => { const [label, note] = R.cards[r]!.groups[k]!; return <li key={label}>{label}, {note}: {g.map(name).join('; ')}</li>; })}</ul>
