@@ -7,6 +7,7 @@ using Aftory.Domain.Advisories;
 using Aftory.Domain.Alerts;
 using Aftory.Domain.Identity;
 using Aftory.Infrastructure.Alerts;
+using Aftory.Infrastructure.Findings;
 using Aftory.Infrastructure.Persistence.Configurations;
 
 namespace Aftory.Api.Endpoints;
@@ -54,7 +55,7 @@ internal static class AlertEndpoints
         IReadOnlyList<ConflictDto> Conflicts, AssessmentCountsDto Assessments, IReadOnlyList<string> Gaps);
 
     public sealed record AlertDetailDto(AlertDto Alert, IReadOnlyList<AlertEventDto> Events, IReadOnlyList<AlertDeliveryDto> Deliveries,
-        IReadOnlyList<AlertScopeDto> Scope, AlertFactsDto Facts);
+        IReadOnlyList<AlertScopeDto> Scope, AlertFactsDto Facts, IReadOnlyList<VulnerabilityListEndpoints.LinkedVulnerabilityDto> Linked);
 
     [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
     public sealed record AcknowledgeBody(bool? TakeOwnership);
@@ -129,14 +130,16 @@ internal static class AlertEndpoints
             })
             .WithName("ListSecurityAlerts").WithTags("Security alerts").RequireTenant(Roles.All);
 
-        app.MapGet("/api/v1/security-alerts/{alertId:guid}", async (Guid alertId, AlertService alerts, CancellationToken ct) =>
+        app.MapGet("/api/v1/security-alerts/{alertId:guid}", async (Guid alertId, AlertService alerts, VulnerabilityLinks links, CancellationToken ct) =>
                 await alerts.AlertAsync(alertId, ct) is { } d
                     ? TypedResults.Ok(new AlertDetailDto(ToDto(d.View),
                         [.. d.Events.Select(e => new AlertEventDto(e.At, e.Kind, e.Revision, AlertWire.Priority(e.Priority), e.Reasons, e.Releases, e.Actor,
                             e.Kind == "escalated" ? null : e.Note))],
                         [.. d.Deliveries.Select(ToDto)],
                         [.. d.Scope.Select(s => new AlertScopeDto(s.MatchId, s.ReleaseId, s.ReleaseExternalId, s.ComponentName, s.ComponentVersion,
-                            SnakeEnumPublic.ToWire(s.State)))], ToDto(d.Facts)))
+                            SnakeEnumPublic.ToWire(s.State)))], ToDto(d.Facts),
+                        VulnerabilityListEndpoints.ToDto(await links.ForAsync(d.View.Alert.VulnerabilityId,
+                            [.. d.Scope.Select(s => s.ReleaseId).Distinct()], ct))))
                     : Problems.NotFound())
             .WithName("GetSecurityAlert").WithTags("Security alerts").RequireTenant(Roles.All);
 

@@ -173,4 +173,26 @@ describe('Known vulnerabilities (PSCP-119)', () => {
     fireEvent.click(screen.getByRole('button', { name: /^To assess/ }));
     await vi.waitFor(() => expect(list).toHaveBeenLastCalledWith('t1', { filter: 'to_assess', productId: '', q: 'cve-2026' }, null, expect.any(AbortSignal)));
   });
+
+  it('names the other identifier of a vulnerability in the list and above the impact', async () => {
+    const linked = [{ vulnerabilityId: 'GHSA-5crp-9r3c-p9vr', assessedReleases: 2 }];
+    const c = client({
+      listVulnerabilities: vi.fn(() => Promise.resolve(knownPage([known('CVE-2026-1234', { linked })]))),
+      listExposures: vi.fn(() => Promise.resolve(pageOf([row('inst-1')], { linked }))),
+    });
+    const view = (
+      <I18nProvider initialLocale="en">
+        <Vulnerabilities tenant={tenant} client={c} />
+      </I18nProvider>
+    );
+    render(view);
+    const link = await screen.findByRole('link', { name: 'GHSA-5crp-9r3c-p9vr' });
+    expect(link.getAttribute('href')).toBe('/vulnerabilities?vulnerabilityId=GHSA-5crp-9r3c-p9vr');
+    expect(link.parentElement?.textContent).toContain('2');
+
+    cleanup();
+    window.history.replaceState(null, '', '/vulnerabilities?vulnerabilityId=CVE-2026-1234');
+    render(view);
+    expect(await screen.findByText(/counts each identifier on its own/)).toBeTruthy();
+  });
 });

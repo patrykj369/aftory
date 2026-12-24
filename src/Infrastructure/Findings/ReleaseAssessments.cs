@@ -46,14 +46,19 @@ public sealed record AssessmentOverview(
     Severity? HighestSeverity,
     Assessment? Current,
     Assessment? Latest,
-    ExploitSignal? Exploitation = null);
+    ExploitSignal? Exploitation,
+    IReadOnlyList<LinkedAssessment> Linked);
+
+/// <summary>Another identifier a source links by an alias (PSCP-120), with its approved assessment for this release, if any.</summary>
+public sealed record LinkedAssessment(string VulnerabilityId, Assessment? Approved);
 
 /// <summary>
 /// Assessments of releases (FR-031/032, PSCP-015): revisions written by Security Managers and
 /// Operators, approved only by a Security Manager, and sent back to review when their basis changes.
 /// A missing, draft or review-required assessment counts as unknown everywhere (docs/05 §4.3).
 /// </summary>
-public sealed partial class ReleaseAssessments(AftoryDbContext db, ITenantScope scope, AuditLog audit, Outbox outbox, IClock clock, ExploitDataService exploitData)
+public sealed partial class ReleaseAssessments(AftoryDbContext db, ITenantScope scope, AuditLog audit, Outbox outbox, IClock clock, ExploitDataService exploitData,
+    VulnerabilityLinks links)
 {
     public const int MaxEvidenceRefs = 20;
 
@@ -82,6 +87,7 @@ public sealed partial class ReleaseAssessments(AftoryDbContext db, ITenantScope 
         var ids = findings.Select(f => f.VulnerabilityId).Concat(revisions.Select(a => a.VulnerabilityId)).Distinct().ToList();
         var names = await db.Vulnerabilities.AsNoTracking().Where(v => ids.Contains(v.Id)).ToDictionaryAsync(v => v.Id, v => v.Identifier, ct);
         var signals = await exploitData.SignalsAsync(ids, ct);
+        var linked = await links.ForAsync(ids, [releaseId], ct);
 
         return ids.Select(id =>
             {
@@ -89,7 +95,9 @@ public sealed partial class ReleaseAssessments(AftoryDbContext db, ITenantScope 
                 var mine = revisions.Where(a => a.VulnerabilityId == id).OrderByDescending(a => a.Revision).ToList();
                 return new AssessmentOverview(names[id], f?.Reported ?? 0, f?.NotReported ?? 0, f?.Highest,
                     mine.FirstOrDefault(a => a.Status is AssessmentStatus.Approved or AssessmentStatus.ReviewRequired), mine.FirstOrDefault(),
-                    signals.GetValueOrDefault(id));
+                    signals.GetValueOrDefault(id),
+                    [.. linked[id].Select(l => new LinkedAssessment(l.Identifier,
+                        revisions.SingleOrDefault(a => a.VulnerabilityId == l.Id && a.Status == AssessmentStatus.Approved)))]);
             })
             .OrderBy(o => Attention(o))
             // Within the same need for a decision, known exploitation and the EPSS score come before severity (PSCP-083).

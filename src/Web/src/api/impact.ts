@@ -4,6 +4,7 @@ import { api } from './client';
 import type { ExploitSources, Exploitation } from './exploitData';
 import type { InstallationState, TopologyState } from './installedBase';
 import type { Observation } from './sources';
+import type { LinkedVulnerability } from './vulnerabilities';
 
 export interface ExposureRow {
   installationId: string;
@@ -33,6 +34,7 @@ export interface ExposurePage {
   /** KEV and EPSS of the vulnerability and the files they come from (PSCP-083); never part of the state. */
   exploitation?: Exploitation | null;
   exploitSources?: ExploitSources;
+  linked?: LinkedVulnerability[];
 }
 
 export interface ExposureFilter {

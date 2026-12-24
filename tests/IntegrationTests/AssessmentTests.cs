@@ -26,14 +26,17 @@ public class AssessmentTests(PostgresApiFactory factory) : IClassFixture<Postgre
         Guid? SbomRevisionId, DateTimeOffset? ApprovedAt, string? ReviewReason);
     private sealed record Counts(int Reported, int NotReported);
     private sealed record Overview(string VulnerabilityId, string State, string EffectiveOutcome, Counts Findings, string? HighestSeverity,
-        AssessmentDto? Current, AssessmentDto? Latest);
+        AssessmentDto? Current, AssessmentDto? Latest, LinkedAssessment[] Linked);
+    private sealed record LinkedAssessment(string VulnerabilityId, AssessmentDto? Approved);
+    private sealed record Linked(string VulnerabilityId, int AssessedReleases);
+    private sealed record Exposures(Linked[] Linked);
     private sealed record ListOf<T>(T[] Items);
     private sealed record History(string VulnerabilityId, int LatestRevision, AssessmentDto[] Revisions);
 
     private sealed record Named(Guid Id, string Name);
     private sealed record PageOf(int Total, string? NextCursor);
     private sealed record Known(string VulnerabilityId, string? Severity, Named[] Products, int Releases, int ToAssess, int Affected, int Fixed,
-        int NotAffected, DateTimeOffset? LastReportedAt, Named[] OpenCampaigns);
+        int NotAffected, DateTimeOffset? LastReportedAt, Named[] OpenCampaigns, Linked[] Linked);
     private sealed record KnownList(Known[] Items, PageOf Page, int All, int ToAssess);
 
     private sealed record Team(Guid Tenant, HttpClient Admin, HttpClient Operator, HttpClient Security, Guid Release);
@@ -319,5 +322,59 @@ public class AssessmentTests(PostgresApiFactory factory) : IClassFixture<Postgre
         {
             Assert.Equal(HttpStatusCode.BadRequest, (await team.Operator.GetAsync(U($"/api/v1/vulnerabilities{bad}"))).StatusCode);
         }
+    }
+
+    [Fact]
+    public async Task Identifiers_a_source_links_are_shown_with_the_decision_under_the_other_one_and_stay_apart()
+    {
+        const string Cve = "CVE-2024-21907", Umbrella = "GHSA-aaaa-bbbb-cccc", First = "CVE-2026-700001", Second = "CVE-2026-700002";
+        var team = await TeamAsync();
+        await FindingsAsync(team.Admin, team.Release, "sca-1", "2026-12-01T10:04:00Z");
+
+        // A second scanner names the same vulnerability by its CVE; an umbrella advisory covers two different CVEs.
+        static JsonObject Entry(string id, params string[] aliases) => new()
+        {
+            ["vulnerabilityId"] = id,
+            ["component"] = new JsonObject { ["purl"] = "pkg:nuget/Newtonsoft.Json@12.0.3", ["name"] = "Newtonsoft.Json", ["version"] = "12.0.3" },
+            ["severity"] = "high",
+            ["aliases"] = new JsonArray([.. aliases.Select(a => (JsonNode)a)]),
+        };
+        var doc = JsonNode.Parse(Fixture("findings", "findings-import-b101.json"))!.AsObject();
+        doc["importId"] = "other-1";
+        doc["scanner"] = new JsonObject { ["name"] = "Other scanner", ["version"] = "1.0" };
+        doc["findings"] = new JsonArray(Entry(Cve, Ghsa, "CVE-2026-799999"), Entry(Umbrella, First, Second), Entry(First), Entry(Second));
+        Assert.Equal(HttpStatusCode.Accepted, (await team.Admin.PostAsync(U($"/api/v1/releases/{team.Release}/finding-imports"),
+            new StringContent(doc.ToJsonString(), Encoding.UTF8, "application/json"))).StatusCode);
+        await DrainAsync();
+
+        async Task<Dictionary<string, Known>> List() => (await KnownAsync(team.Operator)).Items.ToDictionary(k => k.VulnerabilityId);
+        var list = await List();
+        Assert.Equal([new Linked(Ghsa, 0)], list[Cve].Linked); // an alias nothing here is recorded under is no link
+        Assert.Equal([new Linked(Cve, 0)], list[Ghsa].Linked);
+        Assert.Equal([new Linked(First, 0), new Linked(Second, 0)], list[Umbrella].Linked);
+        Assert.Equal([new Linked(Umbrella, 0)], list[First].Linked); // two aliases of one advisory are not the same vulnerability
+
+        // A draft is no decision. Once approved it shows under the other identifier and still decides nothing there.
+        var draft = await Read(await ReviseAsync(team.Security, team.Release, Ghsa, "0", "affected", "Shipped and reachable from the import endpoint."));
+        Assert.Equal(0, (await List())[Cve].Linked.Single().AssessedReleases);
+        await Read(await ApproveAsync(team.Security, draft.Id, 1));
+        list = await List();
+        Assert.Equal((1, 1, 0), (list[Cve].Linked.Single().AssessedReleases, list[Cve].ToAssess, list[Cve].Affected));
+        Assert.Equal((0, 1), (list[Ghsa].ToAssess, list[Ghsa].Affected));
+        Assert.Equal([new Linked(Ghsa, 1)],
+            (await team.Operator.GetFromJsonAsync<Exposures>(U($"/api/v1/exposures?vulnerabilityId={Cve}")))!.Linked);
+
+        var overview = (await team.Operator.GetFromJsonAsync<ListOf<Overview>>(U($"/api/v1/releases/{team.Release}/assessments")))!.Items;
+        var row = overview.Single(o => o.VulnerabilityId == Cve);
+        Assert.Equal(("unknown", Ghsa, "affected"), (row.EffectiveOutcome, row.Linked.Single().VulnerabilityId, row.Linked.Single().Approved!.Outcome));
+        Assert.Null(overview.Single(o => o.VulnerabilityId == Ghsa).Linked.Single().Approved);
+
+        // Another organisation that knows only the CVE learns neither the link nor the decision.
+        var other = await TeamAsync();
+        doc["importId"] = "other-2";
+        doc["findings"] = new JsonArray(Entry(Cve));
+        await other.Admin.PostAsync(U($"/api/v1/releases/{other.Release}/finding-imports"), new StringContent(doc.ToJsonString(), Encoding.UTF8, "application/json"));
+        await DrainAsync();
+        Assert.Empty((await KnownAsync(other.Admin)).Items.Single().Linked);
     }
 }

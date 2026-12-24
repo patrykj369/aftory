@@ -6,6 +6,7 @@ import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
 import { Link } from '../router';
 import { ExploitBadge, ExploitSourcesLine } from './Exploitation';
+import { LinkedIdentifiers } from './LinkedIdentifiers';
 
 const filters: VulnerabilityFilter[] = ['to_assess', 'affected', 'all'];
 
@@ -101,6 +102,7 @@ export function KnownVulnerabilitiesPanel({
                       {v.vulnerabilityId}
                     </Link>
                     <span className="hint observation__sub">{v.products.map((p) => p.name).join(', ')}</span>
+                    <LinkedIdentifiers linked={v.linked} brief />
                     <ExploitBadge value={v.exploitation} />
                   </td>
                   <td data-label={t('known.severity')}>

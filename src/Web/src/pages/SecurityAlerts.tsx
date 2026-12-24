@@ -7,6 +7,7 @@ import type { Membership } from '../api/identity';
 import { AiAssist, AnswerList, type AiAssistClient } from '../components/AiAssist';
 import { CustomerNoticeLink } from '../components/CustomerNoticeLink';
 import { MetricStrip } from '../components/Metric';
+import { LinkedIdentifiers } from '../components/LinkedIdentifiers';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
 import { Link } from '../router';
@@ -240,7 +241,7 @@ export function SecurityAlertDetail({
       </p>
     );
 
-  const { alert: a, events, deliveries, scope, facts } = load.value;
+  const { alert: a, events, deliveries, scope, facts, linked } = load.value;
   const when = (v: string | null) => (v ? formatDateTime(new Date(v)) : '—');
 
   return (
@@ -354,7 +355,7 @@ export function SecurityAlertDetail({
         )}
       </section>
 
-      <SourcesPanel facts={facts} />
+      <SourcesPanel facts={facts} linked={linked} />
 
       <AiAssist
         tenant={tenant}
@@ -480,7 +481,7 @@ export function SecurityAlertDetail({
 }
 
 /** What the sources say, worked out by the server's rules (PSCP-096): fixes, other advisories, disagreements and gaps. */
-function SourcesPanel({ facts }: { facts: AlertFacts }) {
+function SourcesPanel({ facts, linked }: { facts: AlertFacts; linked: AlertDetail['linked'] }) {
   const { t } = useI18n();
   const a = facts.assessments;
   const versions = (list: string[]) => list.join(', ');
@@ -558,6 +559,7 @@ function SourcesPanel({ facts }: { facts: AlertFacts }) {
           .replace('{review}', String(a.reviewRequired))
           .replace('{none}', String(a.notAssessed))}
       </p>
+      <LinkedIdentifiers linked={linked} />
     </section>
   );
 }

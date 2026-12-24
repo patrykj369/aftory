@@ -55,7 +55,13 @@ const draftOnly: AssessmentHistory = { vulnerabilityId: ghsa, latestRevision: 1,
 const show = (roles: Membership['roles'], c: AssessmentsClient) =>
   render(
     <I18nProvider initialLocale="en">
-      <AssessmentsPanel tenant={tenant(roles)} releaseId="r1" canEdit={roles.some((r) => r !== 'viewer')} canApprove={roles.includes('security-manager')} client={c} />
+      <AssessmentsPanel
+        tenant={tenant(roles)}
+        releaseId="r1"
+        canEdit={roles.some((r) => r !== 'viewer')}
+        canApprove={roles.includes('security-manager')}
+        client={c}
+      />
     </I18nProvider>,
   );
 
@@ -120,7 +126,11 @@ describe('AssessmentsPanel', () => {
     const flagged = revision({ status: 'review_required', outcome: 'affected', reviewReason: 'sbom_changed', reviewRequiredAt: '2026-12-02T10:00:00Z' });
     const c = client(
       { vulnerabilityId: ghsa, latestRevision: 1, revisions: [flagged] },
-      { listAssessments: vi.fn().mockResolvedValue({ items: [row({ state: 'review_required', current: flagged, latest: flagged })], exploitSources: { kev: null, epss: null } }) },
+      {
+        listAssessments: vi
+          .fn()
+          .mockResolvedValue({ items: [row({ state: 'review_required', current: flagged, latest: flagged })], exploitSources: { kev: null, epss: null } }),
+      },
     );
     show(['viewer'], c);
 
@@ -128,5 +138,73 @@ describe('AssessmentsPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Details' }));
     expect(await screen.findByText(/Last approved as Affected, now waiting for review/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Save as draft/ })).toBeNull();
+  });
+
+  it('offers the decision made under the other identifier as the start of a draft', async () => {
+    const cve = 'CVE-2024-21907';
+    const approved = revision({ id: 'a9', status: 'approved', outcome: 'affected', reason: 'Shipped and reachable.', evidenceRefs: ['SEC-7'], revision: 3 });
+    const open = row({ vulnerabilityId: cve, state: 'unassessed', latest: null, linked: [{ vulnerabilityId: ghsa, approved }] });
+    const c = client(
+      { vulnerabilityId: cve, latestRevision: 0, revisions: [] },
+      { listAssessments: vi.fn().mockResolvedValue({ items: [open], exploitSources: { kev: null, epss: null } }) },
+    );
+    show(['operator'], c);
+    fireEvent.click(await screen.findByRole('button', { name: 'Decide' }));
+    expect(await screen.findByText(/For this release GHSA-5crp-9r3c-p9vr/)).toBeTruthy();
+    expect(c.reviseAssessment).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Fill in from that decision' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save as draft revision 1' }));
+
+    await waitFor(() =>
+      expect(c.reviseAssessment).toHaveBeenCalledWith('t1', 'r1', cve, 0, {
+        outcome: 'affected',
+        reason: expect.stringMatching(/^Shipped and reachable\.\n.*GHSA-5crp-9r3c-p9vr.*3/),
+        evidenceRefs: ['SEC-7', `assessment:${ghsa}/r3`],
+      }),
+    );
+  });
+
+  it('shows the link but offers nothing to a viewer or when the other identifier has no decision', async () => {
+    const list = (approved: Assessment | null) => ({
+      listAssessments: vi.fn().mockResolvedValue({
+        items: [row({ state: 'unassessed', latest: null, linked: [{ vulnerabilityId: 'CVE-2024-21907', approved }] })],
+        exploitSources: { kev: null, epss: null },
+      }),
+    });
+    const empty: AssessmentHistory = { vulnerabilityId: ghsa, latestRevision: 0, revisions: [] };
+    show(['viewer'], client(empty, list(revision({ status: 'approved' }))));
+    expect((await screen.findByRole('link', { name: 'CVE-2024-21907' })).getAttribute('href')).toBe('/vulnerabilities?vulnerabilityId=CVE-2024-21907');
+    fireEvent.click(screen.getByRole('button', { name: 'Details' }));
+    await screen.findByText(/In force/);
+    expect(screen.queryByRole('button', { name: 'Fill in from that decision' })).toBeNull();
+
+    cleanup();
+    show(['operator'], client(empty, list(null)));
+    fireEvent.click(await screen.findByRole('button', { name: 'Decide' }));
+    await screen.findByRole('button', { name: 'Save as draft revision 1' });
+    expect(screen.queryByRole('button', { name: 'Fill in from that decision' })).toBeNull();
+  });
+
+  it('offers the linked decision for an identifier the scanner did not report for this release', async () => {
+    const cve = 'CVE-2024-21907';
+    const fixed = revision({ status: 'approved', outcome: 'fixed', reason: 'Ships the fixed version.' });
+    const c = client(
+      { vulnerabilityId: cve, latestRevision: 0, revisions: [] },
+      {
+        listAssessments: vi.fn().mockResolvedValue({
+          items: [row({ state: 'approved', effectiveOutcome: 'fixed', current: fixed, latest: fixed, linked: [{ vulnerabilityId: cve, approved: null }] })],
+          exploitSources: { kev: null, epss: null },
+        }),
+      },
+    );
+    show(['operator'], c);
+    await screen.findByRole('table');
+    fireEvent.change(screen.getByPlaceholderText('CVE-2026-12345'), { target: { value: cve } });
+    fireEvent.click(screen.getByRole('button', { name: 'Open' }));
+
+    expect(await screen.findByText(/For this release GHSA-5crp-9r3c-p9vr was decided as: Fixed/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Fill in from that decision' }));
+    expect((screen.getByLabelText('Fixed') as HTMLInputElement).checked).toBe(true);
   });
 });

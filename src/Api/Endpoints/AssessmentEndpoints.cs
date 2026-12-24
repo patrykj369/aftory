@@ -22,7 +22,10 @@ internal static class AssessmentEndpoints
     public sealed record FindingCountsDto(int Reported, int NotReported);
 
     public sealed record OverviewDto(string VulnerabilityId, string State, string EffectiveOutcome, FindingCountsDto Findings, string? HighestSeverity,
-        AssessmentDto? Current, AssessmentDto? Latest, ExploitDataEndpoints.ExploitationDto? Exploitation);
+        AssessmentDto? Current, AssessmentDto? Latest, ExploitDataEndpoints.ExploitationDto? Exploitation, IReadOnlyList<LinkedAssessmentDto> Linked);
+
+    /// <summary>Another identifier a source links by an alias (PSCP-120), with its approved assessment for this release.</summary>
+    public sealed record LinkedAssessmentDto(string VulnerabilityId, AssessmentDto? Approved);
 
     public sealed record HistoryDto(string VulnerabilityId, int LatestRevision, IReadOnlyList<AssessmentDto> Revisions);
 
@@ -167,6 +170,7 @@ internal static class AssessmentEndpoints
         return new(o.VulnerabilityId, state, effective, new FindingCountsDto(o.ReportedFindings, o.NotReportedFindings),
             o.HighestSeverity is { } s ? SnakeEnumPublic.ToWire(s) : null,
             o.Current is null ? null : ToDto(o.Current, o.VulnerabilityId), o.Latest is null ? null : ToDto(o.Latest, o.VulnerabilityId),
-            ExploitDataEndpoints.ToDto(o.Exploitation));
+            ExploitDataEndpoints.ToDto(o.Exploitation),
+            [.. o.Linked.Select(l => new LinkedAssessmentDto(l.VulnerabilityId, l.Approved is null ? null : ToDto(l.Approved, l.VulnerabilityId)))]);
     }
 }

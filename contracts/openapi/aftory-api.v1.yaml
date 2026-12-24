@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Aftory API
-  version: 1.0.0-draft.61
+  version: 1.0.0-draft.62
   summary: Versioned HTTP contract of the Aftory platform (PSCP-004).
   description: |
     Contract-first description of the MVP API (docs/06 §3). `x-aftory-status` says whether an
@@ -9482,6 +9482,15 @@ components:
       type: object
       required: [vulnerabilityId, state, effectiveOutcome, findings]
       properties:
+        linked:
+          type: array
+          description: Other identifiers a source links by an alias, each with its approved assessment for this release (PSCP-120).
+          items:
+            type: object
+            required: [vulnerabilityId]
+            properties:
+              vulnerabilityId: { type: string }
+              approved: { oneOf: [{ $ref: '#/components/schemas/Assessment' }, { type: 'null' }] }
         vulnerabilityId: { type: string }
         state: { enum: [unassessed, draft, review_required, approved] }
         effectiveOutcome: { $ref: '#/components/schemas/AssessmentOutcome' }
@@ -10846,6 +10855,10 @@ components:
       type: object
       required: [alert, events, deliveries, scope, facts]
       properties:
+        linked:
+          type: array
+          description: Other identifiers the organisation knows that a source links by an alias (PSCP-120), with assessments of the releases in scope.
+          items: { $ref: '#/components/schemas/LinkedVulnerability' }
         alert: { $ref: '#/components/schemas/SecurityAlert' }
         events:
           type: array
@@ -11451,10 +11464,20 @@ components:
         all: { type: integer, description: Vulnerabilities known for the product or the organisation, whatever the filter. }
         toAssess: { type: integer, description: Those of them with at least one undecided release. }
         exploitSources: { $ref: '#/components/schemas/ExploitSources' }
+    LinkedVulnerability:
+      type: object
+      required: [vulnerabilityId, assessedReleases]
+      properties:
+        vulnerabilityId: { type: string }
+        assessedReleases: { type: integer, minimum: 0, description: Releases with an approved and definite assessment under this identifier; for an alert only those in its scope. }
     VulnerabilityListItem:
       type: object
       required: [vulnerabilityId, products, releases, toAssess, affected, fixed, notAffected, openCampaigns]
       properties:
+        linked:
+          type: array
+          description: Other identifiers the organisation knows that a source links by an alias (PSCP-120). Nothing is merged; their assessments do not count here.
+          items: { $ref: '#/components/schemas/LinkedVulnerability' }
         vulnerabilityId: { type: string }
         severity:
           description: The most urgent severity a scanner reported; null when it was only assessed.
@@ -11477,6 +11500,10 @@ components:
       type: object
       required: [vulnerabilityId, scope, truncated, totals, items, page, algorithm, policyRevision, evaluatedAt]
       properties:
+        linked:
+          type: array
+          description: Other identifiers the organisation knows that a source links by an alias (PSCP-120). Nothing is merged; their assessments do not count here.
+          items: { $ref: '#/components/schemas/LinkedVulnerability' }
         vulnerabilityId: { type: string }
         scope: { type: integer, description: Installations in scope of the product and customer filters. }
         truncated: { type: boolean }
