@@ -25,12 +25,13 @@ function watch() {
   window.requestAnimationFrame = (f) => ask((now) => { if (now !== at) { at = now; window.worked = sum; sum = 0; } const t = performance.now(); try { f(now); } finally { sum += performance.now() - t; } });
 }
 /** Runs in the page: scrolls through it at an even pace and notes how long every frame took, how long the page's
- *  scripts worked in it and, where the browser tells it, how long the graphics card did. */
+ *  scripts worked in it and, where the browser tells it, how long the graphics card did and how much of the
+ *  width and height of its picture it drew. */
 async function measure() {
   const root = document.documentElement, wait = (ms) => new Promise((r) => setTimeout(r, ms)), t0 = performance.now();
   while (root.dataset.stage === 'wait' && performance.now() - t0 < 30000) await wait(50);
   const ready = Math.round(performance.now()), gl = document.createElement('canvas').getContext('webgl2'), info = gl?.getExtension('WEBGL_debug_renderer_info');
-  const stage = () => document.querySelector('.stage'), rows = new Map(), note = (name, ms) => { if (!rows.has(name)) rows.set(name, []); rows.get(name).push([ms, window.worked, Number(stage()?.dataset.ms ?? 0), Number(stage()?.dataset.quality ?? 0)]); };
+  const stage = () => document.querySelector('.stage'), rows = new Map(), note = (name, ms) => { if (!rows.has(name)) rows.set(name, []); rows.get(name).push([ms, window.worked, Number(stage()?.dataset.ms ?? 0), Number(stage()?.dataset.quality ?? 0), 100 * Number(stage()?.dataset.k ?? 1)]); };
   const run = (each) => new Promise((done) => { let last = 0; const f = (now) => { const go = each(now, last ? now - last : 0); last = now; if (go) requestAnimationFrame(f); else done(); }; requestAnimationFrame(f); });
   let start = 0;
   await run((now, ms) => { start ||= now; if (ms) note('opening', ms); return now - start < 5000; });
@@ -69,11 +70,11 @@ try {
   if (exceptionDetails) throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text);
   const { mode, ready, card, rows } = result.value;
   console.log(`${address}  ${W}x${H} at ${scale}\n${card}\npictures: ${mode}, ready ${ready} ms after the page was asked for\n\nmilliseconds per frame`);
-  console.log('section        frames  middle  95 of 100  longest  over 20 | scripts  95 of 100  longest | card  quality');
+  console.log('section        frames  middle  95 of 100  longest  over 20 | scripts  95 of 100  longest | card  drawn  quality');
   for (const [name, all] of rows) {
     const part = (i) => { const s = all.map((x) => x[i]).sort((a, b) => a - b); return (k) => s[Math.min(s.length - 1, Math.floor(s.length * k))].toFixed(1); };
-    const [ms, js, gpu, tier] = [0, 1, 2, 3].map(part);
-    console.log(`${name.padEnd(14)}${String(all.length).padStart(7)}${ms(0.5).padStart(8)}${ms(0.95).padStart(11)}${ms(1).padStart(9)}${String(all.filter((x) => x[0] > 20).length).padStart(9)} |${js(0.5).padStart(8)}${js(0.95).padStart(11)}${js(1).padStart(9)} |${gpu(0.5).padStart(5)}  ${Math.round(tier(0))}-${Math.round(tier(1))}`);
+    const [ms, js, gpu, tier, k] = [0, 1, 2, 3, 4].map(part);
+    console.log(`${name.padEnd(14)}${String(all.length).padStart(7)}${ms(0.5).padStart(8)}${ms(0.95).padStart(11)}${ms(1).padStart(9)}${String(all.filter((x) => x[0] > 20).length).padStart(9)} |${js(0.5).padStart(8)}${js(0.95).padStart(11)}${js(1).padStart(9)} |${gpu(0.5).padStart(5)}${`${Math.round(k(0.5))}%`.padStart(7)}  ${Math.round(tier(0))}-${Math.round(tier(1))}`);
   }
   await ask('Browser.close').catch(() => {});
 } finally {
