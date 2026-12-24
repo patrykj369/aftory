@@ -3,7 +3,7 @@
 
 [← CRA: zakres i luki](77_CRA_SCOPE.md) · [Wizja produktu](01_PRODUCT_VISION.md) · [Decyzje i ryzyka](09_DECISIONS_RISKS.md) · [Walidacja](08_TEST_VALIDATION.md)
 
-Status: porównanie na podstawie publicznych stron z 2026-12-23 i **próba na żywo z 2026-12-23** na wspólnym scenariuszu z Distr i Dependency-Track (§4), PSCP-054, w PR. ArtefactFlow znamy tylko z opisów, bo próba wymaga konta (decyzja właściciela).
+Status: porównanie na podstawie publicznych stron z 2026-12-23 i **próba na żywo z 2026-12-23** na wspólnym scenariuszu z Distr i Dependency-Track (§4), PSCP-054, PR #100. ArtefactFlow znamy tylko z opisów, bo próba wymaga konta (decyzja właściciela).
 
 Zasady: źródłem są strony samych dostawców. „Nie podano” znaczy, że sprawdzone strony o tym nie mówią, a nie że funkcji nie ma. Ceny są z chwili odczytu i mogły się zmienić. Tabela w §2 mówi, co podają strony; co wyszło w próbie, mówi §4.
 

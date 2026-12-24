@@ -32,15 +32,46 @@ const ready = (over: Partial<Plan> = {}): Plan => ({
   approvedAt: null,
   snapshot: {
     gaps: [
-      { id: 'g1', installationId: 'i1', installationExternalId: 'north-prod', nodeExternalId: 'n1', reason: 'runtime_observation_missing', resolution: 'measure_runtime' },
-      { id: 'g2', installationId: 'i2', installationExternalId: 'south-prod', nodeExternalId: 'n1', reason: 'runtime_observation_missing', resolution: 'measure_runtime' },
-      { id: 'g3', installationId: 'i2', installationExternalId: 'south-prod', nodeExternalId: null, reason: 'topology_unconfirmed', resolution: 'confirm_topology' },
+      {
+        id: 'g1',
+        installationId: 'i1',
+        installationExternalId: 'north-prod',
+        nodeExternalId: 'n1',
+        reason: 'runtime_observation_missing',
+        resolution: 'measure_runtime',
+      },
+      {
+        id: 'g2',
+        installationId: 'i2',
+        installationExternalId: 'south-prod',
+        nodeExternalId: 'n1',
+        reason: 'runtime_observation_missing',
+        resolution: 'measure_runtime',
+      },
+      {
+        id: 'g3',
+        installationId: 'i2',
+        installationExternalId: 'south-prod',
+        nodeExternalId: null,
+        reason: 'topology_unconfirmed',
+        resolution: 'confirm_topology',
+      },
     ],
     candidates: [],
   },
   result: {
     steps: [
-      { order: 1, candidateId: 'a1', actionId: 'a1', actionName: 'Monitoring export', installationId: null, minutes: 30, waitHours: null, newGapIds: ['g1', 'g2'], alternativeCandidateIds: ['a2/i1'] },
+      {
+        order: 1,
+        candidateId: 'a1',
+        actionId: 'a1',
+        actionName: 'Monitoring export',
+        installationId: null,
+        minutes: 30,
+        waitHours: null,
+        newGapIds: ['g1', 'g2'],
+        alternativeCandidateIds: ['a2/i1'],
+      },
     ],
     uncovered: [{ gapId: 'g3', reason: 'over_budget', exclusionReasons: ['offline_report_not_allowed'] }],
   },
@@ -71,13 +102,13 @@ describe('PlanPanel', () => {
 
     expect(await screen.findByText('Optimal')).toBeTruthy();
     expect(screen.getByText('2 / 3')).toBeTruthy();
-    expect(screen.getByText('Covers 2 new gaps: runtime measurement.')).toBeTruthy();
-    expect(screen.getByText('1 other actions could cover them too.')).toBeTruthy();
+    expect(screen.getByText('Covers new gaps (2): runtime measurement.')).toBeTruthy();
+    expect(screen.getByText('Other actions that could cover them too: 1.')).toBeTruthy();
     expect(screen.getByText(/Does not fit into the budget together with better choices\. Offline reports are not allowed in this plan\./)).toBeTruthy();
     expect(screen.getByText(/budget 60 min · contact allowed · no offline reports/)).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Approve and create 1 tasks' }));
-    expect(await screen.findByText('Plan approved: 1 tasks created, 0 already open.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Approve and create tasks (1)' }));
+    expect(await screen.findByText('Plan approved. Tasks created: 1, already open: 0.')).toBeTruthy();
     expect(api.approvePlan).toHaveBeenCalledWith('t1', 'p1');
   });
 
@@ -123,7 +154,7 @@ describe('PlanPanel', () => {
   it('a refused approval says the plan is no longer current; a viewer only reads', async () => {
     const api = client({ approvePlan: vi.fn(() => Promise.reject(new ApiError(409, 'Conflict'))) });
     renderPanel(['operator'], api);
-    fireEvent.click(await screen.findByRole('button', { name: 'Approve and create 1 tasks' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Approve and create tasks (1)' }));
     expect((await screen.findByRole('alert')).textContent).toContain('no longer current');
     cleanup();
 

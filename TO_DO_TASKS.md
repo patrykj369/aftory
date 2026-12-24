@@ -45,11 +45,12 @@ Status: proponowany backlog v0.7. Zadania niżej są otwarte; ukończone przenie
 
 | ID | P | Zadanie | Zależności | AC / wymagania |
 |---|---|---|---|---|
-| PSCP-054 | P0 | Porównanie konkurencji i benchmark na tym samym scenariuszu | 002; 044 dla PSCP | Zrobione, w PR: próba na żywo z Distr 4.14.0 Community i Dependency-Track 5.2.1 na wspólnym scenariuszu ([docs/78](docs/78_COMPETITORS.md) §4, [lab/competitors](lab/competitors/README.md)). ArtefactFlow tylko z publicznych opisów, bo próba wymaga konta i karty (decyzja właściciela) |
 | PSCP-112 | P0 | Pierwsze publiczne wydanie i odzew rynku | 104, 058, 113, 072, 073 | Decyzja właściciela 2026-12-23 (docs/16 §6d), zastępuje pilotaże (PSCP-055, usunięte): paczka po bramce G3 (docs/50 §1) na GitHub Releases, strona i marketing (PSCP-076), potem obserwacja odzewu firm: zgłoszenia, pytania, prośby o licencję, bez śledzenia użytkowników. Wydanie i publikacja tylko po zgodzie właściciela |
+| PSCP-117 | P0 | Kampania od początku do końca oczami klienta | 116 | Przejście zainstalowanej paczki przez UI: kampania, wydanie docelowe, Planer luk, komunikat, wyjątki, zamknięcie, raport, pakiet dowodowy, także po polsku; znalezione braki poprawione z testami |
+| PSCP-118 | P0 | Dokumenty do druku po polsku i angielsku | 117 | Raport kampanii, raport floty i pakiet dowodowy (HTML, PDF) w języku odbiorcy, słowami zamiast kodów; JSON i CSV bez zmian, skrót nadal z JSON |
 | PSCP-114 | P1 | Usługa odnawiania licencji i płatność kartą | 113, 058 | ADR-035. Mała usługa właściciela poza Aftory: po opłaceniu wydaje klucz i wysyła go e-mailem, po kolejnej opłacie oddaje nowszy klucz po numerze licencji, po końcu abonamentu przestaje. Najpierw sprawdzić, czy operator płatności (np. Stripe) obsłuży właściciela w jego formie prawnej, i warunki sprzedaży przez internet. Wymaga hostingu, konta u operatora i wersji 1.0 umów; bez decyzji właściciela nie zaczynać |
 
-| PSCP-058 | P0 | Model Community i umowy komercyjne, prawa SDK, warunki dystrybucji | — | docs/14, ADR-024; oddzielna licencja/zgoda, limit i definicje, bez modyfikacji PolyForm i bez billing. Stan 2026-12-23: analiza przepisów i projekty Community, umowy i warunków wkładów w docs/79 (PR #82), bez przeglądu prawnika (docs/16 §6d); 2026-12-24 doszły wersje angielskie i przepisy o zakupie przez internet (docs/79 §3c, w PR); zostaje akceptacja treści przez właściciela, PSCP-104 i publikacja wersji 1.0 |
+| PSCP-058 | P0 | Model Community i umowy komercyjne, prawa SDK, warunki dystrybucji | — | docs/14, ADR-024; oddzielna licencja/zgoda, limit i definicje, bez modyfikacji PolyForm i bez billing. Stan 2026-12-23: analiza przepisów i projekty Community, umowy i warunków wkładów w docs/79 (PR #82), bez przeglądu prawnika (docs/16 §6d); 2026-12-24 doszły wersje angielskie i przepisy o zakupie przez internet (docs/79 §3c, PR #102); zostaje akceptacja treści przez właściciela i publikacja wersji 1.0 |
 
 ## M6 — rozwój po MVP (decyzje właściciela 2026-12-10, docs/16 §6a)
 
@@ -68,8 +69,6 @@ Uzasadnienie i kolejność: [docs/78](docs/78_COMPETITORS.md) §5, [docs/77](doc
 | ID | P | Zadanie | Zależności | AC / wymagania |
 |---|---|---|---|---|
 | PSCP-104 | P0 | Aftory jako produkt w rozumieniu CRA | — | Przygotowane i scalone 2026-12-24 (PR #99): [SECURITY.md](SECURITY.md), [docs/92](docs/92_RISK_ASSESSMENT.md), [docs/93](docs/93_REPORTING_PROCEDURE.md), [docs/94](docs/94_SECURITY_INFORMATION.md), skan i SBOM obrazów. Zostają kroki właściciela: okres wsparcia, konto EU Login, adres i strona producenta (docs/93 §6). Przed pierwszym publicznym wydaniem: `SECURITY.md` z kontaktem i polityką, ocena ryzyka, okres wsparcia (decyzja właściciela), procedura zgłoszeń art. 14, informacje z zał. II |
-| PSCP-115 | P0 | Paczka: ustawienia integracji, własny urząd certyfikatów, instrukcje PL i EN | 056, 104 | W PR. Znalezione przy przeglądzie przed wydaniem: w instalacji z paczki nie dało się podać adresu Dependency-Track ani Jiry (FR integracji działały tylko w środowisku deweloperskim), zaufać własnemu urzędowi certyfikatów ani zmienić progów i retencji; aktualizacja zostawiała stare instrukcje; instrukcje były tylko po polsku i odsyłały do plików spoza paczki. AC: ustawienia w `.env`, `tls/ca`, `advanced.env`, instrukcje w obu językach, cztery sprawdzenia w T-HOST-01 |
-| PSCP-116 | P0 | Pierwszy dzień klienta | 115 | W PR. Przejście przez instalację z paczki jak nowy klient, z prawdziwym Keycloakiem za własnym urzędem certyfikatów, według INSTALL.md §7. Znalezione i poprawione: pierwszy administrator nie mógł w UI nadać sobie roli `security-manager`, więc jednoosobowa firma nie zatwierdziłaby żadnej oceny (API już to miało); brak podpowiedzi, od czego zacząć; „Brak danych” na przeglądzie mimo danych; oceny nie odświeżały się po imporcie ustaleń; osiem przykładów SDK naraz nad zakresem i tokenem źródła; `create-tenant` wypisywał ścieżkę zamiast adresu, między liniami logów; teksty odsyłały do ustawień i dokumentów spoza paczki; etykieta „Środowisko lokalne” na każdej instalacji. AC: powtórka na nowej paczce kończy się wynikiem A naprawiony, B i C podatne, D nieznany |
 
 ## Kolejne języki dla SDK (decyzja właściciela 2026-12-23)
 
@@ -99,9 +98,8 @@ Dawne prototypy landing page zostały wycofane jako wzorce; nie tworzyć kolejny
 | ID | P | Zadanie | Zależności | AC |
 |---|---|---|---|---|
 | PSCP-076 | P1 | Community-led/product-led marketing i aktualizacja copy PL/EN | 072,074,058 | docs/10/12/15; własne demo, changelog, treści techniczne, social Afi, transparentne statusy, bez kopiowania OpenBot ani obietnic niegotowych funkcji |
-| PSCP-077 | P1 | Benchmark TCO, konwersji Community i codziennej wartości | 054,058 | Rzeczywiste koszty, porównywalne zakresy ofert, częstotliwość użytkowania, brak niepotwierdzonych twierdzeń cenowych. Stan 2026-12-24: porównanie cenników i serwerów w [docs/95](docs/95_COST_COMPARISON.md), w PR; czas wdrożenia i przejścia na wersję płatną można zmierzyć dopiero po wydaniu (PSCP-112) |
+| PSCP-077 | P1 | Benchmark TCO, konwersji Community i codziennej wartości | 054,058 | Rzeczywiste koszty, porównywalne zakresy ofert, częstotliwość użytkowania, brak niepotwierdzonych twierdzeń cenowych. Stan 2026-12-24: porównanie cenników i serwerów w [docs/95](docs/95_COST_COMPARISON.md) (PR #101); czas wdrożenia i przejścia na wersję płatną można zmierzyć dopiero po wydaniu (PSCP-112) |
 | PSCP-078 | P1 | Roadmapa funkcji wspierających CRA do 11.12.2027 | 044 | Priorytety według mapy luk z docs/77, zadania PSCP-099–104, testy, raportowanie i ślad dowodowy; bez deklaracji zgodności |
-| PSCP-079 | P0 | Uzgodnić i zrewidować dokumentację kierunku Post-Release Intelligence | 001 (decyzje właściciela; dokumentacja równolegle) | ADR-021–025, docs/15, aktualizacja FR i backlogu; PR i akceptacja właściciela; nie oznaczać implementacji jako wykonanej |
 
 ## P2 — kierunki dalsze (nie są zadaniami implementacyjnymi MVP)
 

@@ -3,7 +3,7 @@
 
 [← Porównanie z konkurencją](78_COMPETITORS.md) · [Umowy i ceny](79_COMMERCIAL_TERMS.md) · [Mapa funkcji](80_FEATURE_MAP.md) · [Plan walidacji](08_TEST_VALIDATION.md)
 
-Status: PSCP-077, w PR. Cenniki odczytane 2026-12-23. Ceny Aftory ustalił właściciel, ale nie są jeszcze ofertą ([docs/79](79_COMMERCIAL_TERMS.md) §3a). Ten dokument nie jest materiałem reklamowym: przed użyciem liczb na stronie trzeba je odczytać jeszcze raz.
+Status: PSCP-077, scalone 2026-12-24 (PR #101). Cenniki odczytane 2026-12-23. Ceny Aftory ustalił właściciel, ale nie są jeszcze ofertą ([docs/79](79_COMMERCIAL_TERMS.md) §3a). Ten dokument nie jest materiałem reklamowym: przed użyciem liczb na stronie trzeba je odczytać jeszcze raz.
 
 ## 1. Trzy wielkości firm
 

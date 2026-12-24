@@ -65,7 +65,11 @@ public sealed record NoticeFacts(
     string? FixedVersion,
     DateTimeOffset? DueAt,
     string? ReplyTo,
-    bool FollowUp);
+    bool FollowUp)
+{
+    /// <summary>Whether an advisory stands behind the notice; a vulnerability a person entered may have none.</summary>
+    public bool HasSource { get; init; } = true;
+}
 
 /// <summary>
 /// Deterministic notice text (docs/70 §3): a template in English and Polish filled with verified fields. Two placeholders
@@ -127,13 +131,17 @@ public static partial class Notices
                 : $"We are writing about vulnerability {f.VulnerabilityId}{also} in {f.ProductName}.");
         }
 
-        b.AppendLine();
-        b.Append(pl ? "Opis według źródła: " : "Description from the source: ")
-            .AppendLine(string.IsNullOrWhiteSpace(f.Summary) ? pl ? "źródło nie podaje opisu." : "the source gives no description." : f.Summary.Trim());
-        b.Append(pl ? "Waga według źródła: " : "Severity from the source: ").AppendLine(Severity(pl, f.Severity, f.CvssScore));
-        if (f.SourceUrl is { Length: > 0 } url)
+        // Without an advisory there is no source to quote, so the customer is not told what a source does not say.
+        if (f.HasSource)
         {
-            b.Append(pl ? "Źródło: " : "Source: ").AppendLine(url);
+            b.AppendLine();
+            b.Append(pl ? "Opis według źródła: " : "Description from the source: ")
+                .AppendLine(string.IsNullOrWhiteSpace(f.Summary) ? pl ? "źródło nie podaje opisu." : "the source gives no description." : f.Summary.Trim());
+            b.Append(pl ? "Waga według źródła: " : "Severity from the source: ").AppendLine(Severity(pl, f.Severity, f.CvssScore));
+            if (f.SourceUrl is { Length: > 0 } url)
+            {
+                b.Append(pl ? "Źródło: " : "Source: ").AppendLine(url);
+            }
         }
 
         b.AppendLine();

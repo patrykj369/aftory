@@ -226,9 +226,10 @@ public sealed class CustomerViews(AftoryDbContext db, Exposure exposure, NodeEva
         var releases = await db.Releases.AsNoTracking().Where(r => releaseIds.Contains(r.Id))
             .Join(db.Products, r => r.ProductId, p => p.Id, (r, p) => new OwnRelease(r.Id, p.Id, p.Name, p.ExternalId, r.ExternalId, r.VersionLabel))
             .ToListAsync(ct);
+        var labels = await ReleaseLabels.ReadAsync(db, releaseIds, ct);
         var productIds = installations.Select(i => i.ProductId).Distinct().ToList();
         var products = await db.Products.AsNoTracking().Where(p => productIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id, p => p.Name, ct);
-        return new(installations, total, own, releases.ToDictionary(r => r.Id), products);
+        return new(installations, total, own, releases.ToDictionary(r => r.Id, r => r with { Version = labels[r.Id] }), products);
     }
 
     /// <summary>The newest revision of each notice that a mail server accepted for a contact of this customer.</summary>

@@ -128,7 +128,7 @@ export function ClosurePanel({
             <input value={reason} maxLength={2000} required onChange={(e) => setReason(e.target.value)} />
           </label>
           <button type="submit" className={closed ? 'button-secondary' : 'button-primary'} disabled={busy || reason.trim() === ''}>
-            {t(closed ? 'closure.reopen' : `closure.close.${closure.result}` as MessageKey)}
+            {t(closed ? 'closure.reopen' : (`closure.close.${closure.result}` as MessageKey))}
           </button>
         </form>
       )}
@@ -263,7 +263,7 @@ export function ExceptionsPanel({
       {decide && detail.installations.length > 0 && (
         <AddForm label={t('exceptions.grant')}>
           <form className="form-inline exceptions-form" onSubmit={grant}>
-            <label className="field field--narrow">
+            <label className="field field--select">
               <span>{t('exceptions.installation')}</span>
               <select value={installationId} required onChange={(e) => setInstallationId(e.target.value)}>
                 <option value="">{t('exceptions.choose')}</option>
@@ -369,7 +369,7 @@ export function CommunicationsPanel({ tenant, client, detail, canEdit }: { tenan
       {canEdit && detail.installations.length > 0 && (
         <AddForm label={t('communications.add')}>
           <form className="form-inline communications-form" onSubmit={submit}>
-            <label className="field field--narrow">
+            <label className="field field--select">
               <span>{t('exceptions.installation')}</span>
               <select value={installationId} required onChange={(e) => setInstallationId(e.target.value)}>
                 <option value="">{t('exceptions.choose')}</option>
@@ -380,7 +380,7 @@ export function CommunicationsPanel({ tenant, client, detail, canEdit }: { tenan
                 ))}
               </select>
             </label>
-            <label className="field field--narrow">
+            <label className="field field--select">
               <span>{t('communications.channel')}</span>
               <select value={channel} onChange={(e) => setChannel(e.target.value as CommunicationChannel)}>
                 {channels.map((ch) => (

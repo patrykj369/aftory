@@ -294,9 +294,7 @@ function PlanView({
                       <td data-label={t('planner.for')}>{installation ? <span className="mono">{installation}</span> : t('planner.allMatching')}</td>
                       <td data-label={t('planner.cost')}>
                         {t('planner.minutes').replace('{minutes}', String(s.minutes))}
-                        {s.waitHours !== null && (
-                          <span className="hint observation__sub">{t('plan.wait').replace('{hours}', String(s.waitHours))}</span>
-                        )}
+                        {s.waitHours !== null && <span className="hint observation__sub">{t('plan.wait').replace('{hours}', String(s.waitHours))}</span>}
                       </td>
                       <td data-label={t('plan.why')}>
                         {t('plan.covers')
@@ -338,8 +336,7 @@ function PlanView({
                   </span>
                   <span className="observation__sub">
                     {t(`plan.uncovered.${u.reason}` as MessageKey)}
-                    {u.exclusionReasons.length > 0 &&
-                      ` ${u.exclusionReasons.map((r) => t(`planner.exclusion.${r}` as MessageKey)).join(' ')}`}
+                    {u.exclusionReasons.length > 0 && ` ${u.exclusionReasons.map((r) => t(`planner.exclusion.${r}` as MessageKey)).join(' ')}`}
                   </span>
                 </li>
               );
@@ -364,7 +361,7 @@ function PlanView({
             </button>
           )
         )}
-        <p className="hint">{t('plan.approveHint')}</p>
+        <p className="hint">{t(plan.result.steps.length > 0 ? 'plan.approveHint' : 'plan.noSteps')}</p>
       </div>
     </div>
   );

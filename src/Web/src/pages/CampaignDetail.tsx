@@ -6,9 +6,7 @@ import { finalTaskStatuses, taskTypes, type CampaignDetail as Detail, type Campa
 import { ApiError } from '../api/client';
 import type { Membership } from '../api/identity';
 import { decidedStates, undecidedStates, type ExposureRow } from '../api/impact';
-import * as productsApi from '../api/products';
 import * as reportsApi from '../api/reports';
-import type { Release } from '../api/products';
 import { stateTag } from '../components/Exposure';
 import type { AiAssistClient } from '../components/AiAssist';
 import { RemediationAdvicePanel, type AdviceClient } from '../components/RemediationAdvicePanel';
@@ -26,13 +24,11 @@ import { canEditRegistry } from './Products';
 
 export type CampaignClient = Pick<typeof campaignsApi, 'getCampaign' | 'updateCampaign' | 'changeScope' | 'createTask' | 'updateTask'> &
   ClosureClient &
-  ReportsClient &
-  Pick<typeof productsApi, 'listReleases'>;
+  ReportsClient;
 
 const defaultClient: CampaignClient = {
   ...campaignsApi,
   ...reportsApi,
-  listReleases: productsApi.listReleases,
 };
 
 type Load = { kind: 'loading' } | { kind: 'missing' } | { kind: 'failed' } | { kind: 'ready'; value: Detail };
@@ -180,10 +176,8 @@ export function CampaignDetail({
         </dl>
         {canEdit && (
           <TargetRelease
-            tenant={tenant}
-            client={client}
-            productId={c.productId}
-            current={detail.targetRelease?.id ?? ''}
+            candidates={detail.targetCandidates}
+            current={detail.targetRelease}
             busy={busy}
             onSave={(id) =>
               run(
@@ -341,53 +335,43 @@ export function CampaignDetail({
 }
 
 function TargetRelease({
-  tenant,
-  client,
-  productId,
+  candidates,
   current,
   busy,
   onSave,
 }: {
-  tenant: Membership;
-  client: CampaignClient;
-  productId: string;
-  current: string;
+  candidates: Detail['targetCandidates'];
+  current: Detail['targetRelease'];
   busy: boolean;
   onSave: (releaseId: string) => Promise<boolean>;
 }) {
   const { t } = useI18n();
-  const [releases, setReleases] = useState<Release[]>([]);
-  const [chosen, setChosen] = useState(current);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    client.listReleases(tenant.tenantId, productId, null, controller.signal).then(
-      (p) => setReleases(p.items),
-      () => undefined,
-    );
-    return () => controller.abort();
-  }, [client, tenant.tenantId, productId]);
+  const saved = current?.id ?? '';
+  const [chosen, setChosen] = useState(saved);
+  // The assessment behind a target can be withdrawn later; the current target stays visible until a person changes it.
+  const options = current && !candidates.some((r) => r.id === current.id) ? [current, ...candidates] : candidates;
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
     void onSave(chosen);
   };
 
+  if (options.length === 0) return <p className="hint campaign-target">{t('campaign.targetEmpty')}</p>;
   return (
     <form className="form-inline campaign-target" onSubmit={submit}>
-      <label className="field field--narrow">
+      <label className="field field--select">
         <span>{t('campaign.target')}</span>
         <select value={chosen} onChange={(e) => setChosen(e.target.value)}>
           <option value="">{t('campaign.targetNone')}</option>
-          {releases.map((r) => (
+          {options.map((r) => (
             <option key={r.id} value={r.id}>
-              {r.releaseExternalId} ({r.versionLabel})
+              {r.externalId} ({r.versionLabel})
             </option>
           ))}
         </select>
       </label>
-      <button type="submit" className="button-secondary" disabled={busy || chosen === current}>
-        {chosen === '' && current !== '' ? t('campaign.targetClear') : t('campaign.targetSave')}
+      <button type="submit" className="button-secondary" disabled={busy || chosen === saved}>
+        {chosen === '' && saved !== '' ? t('campaign.targetClear') : t('campaign.targetSave')}
       </button>
       <p className="hint form-inline__full">{t('campaign.targetHint')}</p>
     </form>
@@ -564,7 +548,7 @@ function TaskItem({
       )}
       {finishing && (
         <form className="form-inline" onSubmit={finish}>
-          <label className="field field--narrow">
+          <label className="field field--select">
             <span>{t('campaigns.status')}</span>
             <select value={outcome} onChange={(e) => setOutcome(e.target.value as 'done' | 'failed')}>
               <option value="done">{t('campaign.task.done')}</option>
@@ -621,7 +605,7 @@ function NewTask({
     <div className="subsection">
       <AddForm label={t('campaign.task.add')}>
         <form className="form-inline" onSubmit={submit}>
-          <label className="field field--narrow">
+          <label className="field field--select">
             <span>{t('campaign.task.type')}</span>
             <select value={type} onChange={(e) => setType(e.target.value as TaskType)}>
               {taskTypes.map((k) => (
@@ -635,7 +619,7 @@ function NewTask({
             <span>{t('campaign.task.title')}</span>
             <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} required />
           </label>
-          <label className="field field--narrow">
+          <label className="field field--select">
             <span>{t('campaign.task.installation')}</span>
             <select value={installationId} onChange={(e) => setInstallationId(e.target.value)}>
               <option value="">{t('campaign.task.any')}</option>

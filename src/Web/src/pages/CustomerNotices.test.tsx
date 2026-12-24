@@ -250,6 +250,23 @@ describe('CustomerNoticeDetailPage', () => {
     expect(c.sendNotice).not.toHaveBeenCalled();
   });
 
+  it('says why a revision that would reach nobody cannot be approved', async () => {
+    const d = detail();
+    const nobody = detail({
+      recipients: { ...d.recipients, customers: d.recipients.customers.map((c) => ({ ...c, contacts: [], contactProblem: 'no_contact' as const })) },
+    });
+    inEnglish(
+      <CustomerNoticeDetailPage
+        tenant={tenant(['security-manager'])}
+        noticeId={noticeId}
+        client={client({ getNotice: vi.fn(() => Promise.resolve(nobody)) })}
+        aiClient={noAi}
+      />,
+    );
+    expect(await screen.findByText(/no included customer has a current contact/)).toBeTruthy();
+    expect((screen.getByRole('button', { name: /Approve revision/ }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
   it('leaves a customer out only with a reason, as a new revision', async () => {
     const c = client();
     inEnglish(<CustomerNoticeDetailPage tenant={tenant(['operator'])} noticeId={noticeId} client={c} aiClient={noAi} />);

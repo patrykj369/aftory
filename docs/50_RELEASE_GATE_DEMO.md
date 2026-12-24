@@ -53,7 +53,7 @@ Instalacja jak w docs/49 (paczka, `aftoryctl install`, TLS, IdP). Potem:
 | alarmy operacyjne ok | kolejki, worker, raporty (docs/48 §2) |
 | kopia młodsza niż 26 h | kopie naprawdę się wykonują |
 
-Ręcznie, przy pierwszej instalacji: logowanie przez IdP firmy, przyjęcie zaproszenia, wylogowanie; konto bez członkostwa widzi tylko ekran braku dostępu. Tego automat nie sprawdza (wymaga prawdziwego IdP).
+Ręcznie, przy pierwszej instalacji: logowanie przez IdP firmy, przyjęcie zaproszenia, wylogowanie; konto bez członkostwa widzi tylko ekran braku dostępu. `scripts/first-day/run.sh` sprawdza to na Keycloaku (docs/49 §8a), a na IdP firmy trzeba przejść ręcznie.
 
 ## 4. Demo i onboarding (WF-01) na danych syntetycznych
 
@@ -62,7 +62,7 @@ Zestaw demo (`demo/` w paczce, `deploy/demo/` w repo) to aplikacja z laboratoriu
 | Krok | Kto | Gdzie |
 |---|---|---|
 | 1. `aftoryctl create-tenant demo-<imię> "Demo <imię>"`, zaproszenie wysłane administratorowi | właściciel / operator | serwer |
-| 2. Przyjęcie zaproszenia, zaproszenie Security Managera | administrator | Organizacja → Członkowie |
+| 2. Przyjęcie zaproszenia, rola Security Manager dla siebie („Zmień role”) albo zaproszenie innej osoby | administrator | Organizacja → Członkowie |
 | 3. Produkt o identyfikatorze `lab-app` | administrator | Produkty |
 | 4. `aftoryctl demo prepare ./demo-out`, import trzech plików CSV z podglądem błędów | administrator | serwer, potem Instalacje → Import |
 | 5. Dwa źródła: „Demo pipeline” (rodzaj pipeline) i „Demo collector” (collector, runtime), zakres: instalacje A, B, C; D celowo bez źródła. Tokeny skopiować | administrator | Integracje |
@@ -90,5 +90,5 @@ Zanim firma użyje Aftory poza zakresem PolyForm, potrzebuje płatnej umowy albo
 
 ## 7. Ograniczenia
 
-- Logowania przez prawdziwy IdP firmy ani pomiaru na Windows/IIS automat nie sprawdza (docs/49 §9, docs/39).
+- Logowanie sprawdzono na Keycloaku, nie na Entra ID ani Okcie. Pomiaru na Windows/IIS automat nie sprawdza (docs/49 §9, docs/39).
 - Aftory nie działało jeszcze na danych prawdziwej firmy.

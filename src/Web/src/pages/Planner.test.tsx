@@ -37,22 +37,67 @@ const action = (over: Partial<CatalogAction> = {}): CatalogAction => ({
   ...over,
 });
 
-const report = action({ id: 'a2', name: 'Customer report', type: 'customer_report', costMode: 'per_installation', expectedMinutes: 60, requiresCustomerContact: true });
+const report = action({
+  id: 'a2',
+  name: 'Customer report',
+  type: 'customer_report',
+  costMode: 'per_installation',
+  expectedMinutes: 60,
+  requiresCustomerContact: true,
+});
 
 const coverage: Coverage = {
   campaignId: 'c1',
   vulnerabilityId: 'GHSA-1',
   totals: { gaps: 4, coverable: 3, uncovered: 1 },
   gaps: [
-    { id: 'g1', installationId: 'i1', installationExternalId: 'north-prod', nodeId: 'n1', nodeExternalId: 'n1', reason: 'runtime_observation_missing', resolution: 'measure_runtime', coveredBy: ['a1', 'a2/i1'] },
-    { id: 'g4', installationId: 'i2', installationExternalId: 'south-prod', nodeId: null, nodeExternalId: null, reason: 'topology_unconfirmed', resolution: 'confirm_topology', coveredBy: [] },
+    {
+      id: 'g1',
+      installationId: 'i1',
+      installationExternalId: 'north-prod',
+      nodeId: 'n1',
+      nodeExternalId: 'n1',
+      reason: 'runtime_observation_missing',
+      resolution: 'measure_runtime',
+      coveredBy: ['a1', 'a2/i1'],
+    },
+    {
+      id: 'g4',
+      installationId: 'i2',
+      installationExternalId: 'south-prod',
+      nodeId: null,
+      nodeExternalId: null,
+      reason: 'topology_unconfirmed',
+      resolution: 'confirm_topology',
+      coveredBy: [],
+    },
   ],
   candidates: [
-    { id: 'a1', action: { id: 'a1', name: 'Monitoring export', type: 'monitoring_read', revision: 2, requiresCustomerContact: false, offlineReport: false }, installationId: null, installationExternalId: null, minutes: 30, gapIds: ['g1', 'g2'] },
-    { id: 'a2/i1', action: { id: 'a2', name: 'Customer report', type: 'customer_report', revision: 1, requiresCustomerContact: true, offlineReport: true }, installationId: 'i1', installationExternalId: 'north-prod', minutes: 60, gapIds: ['g1', 'g3'] },
+    {
+      id: 'a1',
+      action: { id: 'a1', name: 'Monitoring export', type: 'monitoring_read', revision: 2, requiresCustomerContact: false, offlineReport: false },
+      installationId: null,
+      installationExternalId: null,
+      minutes: 30,
+      gapIds: ['g1', 'g2'],
+    },
+    {
+      id: 'a2/i1',
+      action: { id: 'a2', name: 'Customer report', type: 'customer_report', revision: 1, requiresCustomerContact: true, offlineReport: true },
+      installationId: 'i1',
+      installationExternalId: 'north-prod',
+      minutes: 60,
+      gapIds: ['g1', 'g3'],
+    },
   ],
   exclusions: [
-    { action: { id: 'a2', name: 'Customer report', type: 'customer_report', revision: 1, requiresCustomerContact: true, offlineReport: true }, installationId: 'i2', installationExternalId: 'south-prod', reason: 'customer_contact_forbidden', gapIds: ['g2', 'g4'] },
+    {
+      action: { id: 'a2', name: 'Customer report', type: 'customer_report', revision: 1, requiresCustomerContact: true, offlineReport: true },
+      installationId: 'i2',
+      installationExternalId: 'south-prod',
+      reason: 'customer_contact_forbidden',
+      gapIds: ['g2', 'g4'],
+    },
   ],
   uncoveredGapIds: ['g4'],
   policyRevision: 1,
@@ -68,7 +113,21 @@ function client(over: Partial<PlannerClient> = {}): PlannerClient {
     updateAction: vi.fn(() => Promise.resolve(action({ expectedMinutes: 45, revision: 3 }))),
     listConstraints: vi.fn(() =>
       Promise.resolve({
-        items: [{ id: 'k1', kind: 'no_customer_contact' as const, customerId: 'cs', installationId: null, actionId: null, reason: 'Service desk only', validUntil: null, inForce: true, createdAt: '', removedAt: null, removalReason: null }],
+        items: [
+          {
+            id: 'k1',
+            kind: 'no_customer_contact' as const,
+            customerId: 'cs',
+            installationId: null,
+            actionId: null,
+            reason: 'Service desk only',
+            validUntil: null,
+            inForce: true,
+            createdAt: '',
+            removedAt: null,
+            removalReason: null,
+          },
+        ],
       }),
     ),
     createConstraint: vi.fn(() => Promise.reject(new Error('unused'))),
@@ -100,7 +159,7 @@ describe('Planner', () => {
     window.history.replaceState(null, '', '/planner?campaignId=c1');
     renderPage(['viewer']);
 
-    expect(await screen.findByText('4 gaps: 3 can be covered by an available action, 1 have none.')).toBeTruthy();
+    expect(await screen.findByText('Gaps: 4. With an available action: 3, without one: 1.')).toBeTruthy();
     const candidates = screen.getByRole('heading', { name: 'Available actions' }).parentElement as HTMLElement;
     const bulk = within(candidates).getByText('All matching installations').closest('tr') as HTMLElement;
     expect(within(bulk).getByText('30 min')).toBeTruthy();

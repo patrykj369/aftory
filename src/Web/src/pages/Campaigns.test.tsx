@@ -182,6 +182,7 @@ describe("Campaigns", () => {
       productId: "p1",
       vulnerabilityId: "GHSA-5crp-9r3c-p9vr",
       ownerRef: "security-lead",
+      title: "GHSA-5crp-9r3c-p9vr in Lab App",
     });
     expect(input?.dueAt).toMatch(/^2027-0[12]-\d\dT/);
   });

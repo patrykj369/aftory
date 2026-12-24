@@ -4,6 +4,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -81,6 +82,7 @@ const task = (over: Partial<CampaignTask> = {}): CampaignTask => ({
 const detail = (over: Partial<Detail> = {}): Detail => ({
   campaign: campaign({ scopeRevision: 2 }),
   targetRelease: null,
+  targetCandidates: [],
   totals: {
     affected: 1,
     conflict: 0,
@@ -139,9 +141,6 @@ function client(over: Partial<CampaignClient> = {}): CampaignClient {
     changeScope: vi.fn(() => Promise.resolve(detail({ newInstallations: [] }))),
     createTask: vi.fn(() => Promise.resolve(task({ id: "task-2" }))),
     updateTask: vi.fn(() => Promise.resolve(task({ status: "done" }))),
-    listReleases: vi.fn(() =>
-      Promise.resolve({ items: [], page: { total: 0, nextCursor: null } }),
-    ),
     closeCampaign: vi.fn(() => Promise.resolve(detail())),
     reopenCampaign: vi.fn(() => Promise.resolve(detail())),
     statusHistory: vi.fn(() => Promise.resolve({ items: [] })),
@@ -166,6 +165,33 @@ const renderPage = (roles: Role[], api = client()) => {
 };
 
 describe("CampaignDetail", () => {
+  it("offers only releases that may be the target and says what to do when there is none", async () => {
+    renderPage(["security-manager"]);
+    expect(await screen.findByText(/No release can be the target yet/)).toBeTruthy();
+    cleanup();
+
+    const fixed = { id: "r2", externalId: "lab-app-b102", versionLabel: "1.4.1" };
+    const api = renderPage(
+      ["security-manager"],
+      client({
+        getCampaign: vi.fn(() =>
+          Promise.resolve(detail({ targetCandidates: [fixed] })),
+        ),
+      }),
+    );
+    const select = await screen.findByLabelText("Target release");
+    expect(
+      [...select.querySelectorAll("option")].map((o) => o.textContent),
+    ).toEqual(["Not chosen yet", "lab-app-b102 (1.4.1)"]);
+    fireEvent.change(select, { target: { value: "r2" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save target" }));
+    await waitFor(() =>
+      expect(api.updateCampaign).toHaveBeenCalledWith("t1", expect.any(String), {
+        targetReleaseId: "r2",
+      }),
+    );
+  });
+
   it("shows live states, new installations, exclusions with reasons and tasks; viewers change nothing", async () => {
     renderPage(["viewer"]);
 
@@ -176,7 +202,7 @@ describe("CampaignDetail", () => {
     ).toBeTruthy();
     expect(
       screen.getByText(
-        "2 installations: 1 decided, 1 still missing information.",
+        "Installations: 2. Decided: 1, still missing information: 1.",
       ),
     ).toBeTruthy();
     expect(

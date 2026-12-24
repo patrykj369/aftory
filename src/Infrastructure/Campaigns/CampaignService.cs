@@ -47,7 +47,8 @@ public sealed record CampaignView(
     IReadOnlyList<CampaignInstallation> Scope,
     IReadOnlyList<InstallationExposure> Exposure,
     IReadOnlyList<InstallationExposure> NewInstallations,
-    IReadOnlyList<CampaignTask> Tasks);
+    IReadOnlyList<CampaignTask> Tasks,
+    IReadOnlyList<(Guid Id, string ExternalId, string VersionLabel)> TargetCandidates);
 
 public sealed record CampaignSummary(Campaign Campaign, string ProductName, string VulnerabilityIdentifier, int Included, int Excluded, int OpenTasks);
 
@@ -104,7 +105,20 @@ public sealed class CampaignService(AftoryDbContext db, Exposure exposure, Audit
         return new CampaignView(campaign, names.Products[campaign.ProductId], names.Vulnerabilities[campaign.VulnerabilityId],
             target is null ? null : (target.Id, target.ExternalId, target.VersionLabel), scope,
             ImpactView.Sort(evaluated.Where(e => includedSet.Contains(e.Installation.Installation.Id))),
-            ImpactView.Sort(evaluated.Where(e => !includedSet.Contains(e.Installation.Installation.Id))), tasks);
+            ImpactView.Sort(evaluated.Where(e => !includedSet.Contains(e.Installation.Installation.Id))), tasks,
+            await TargetCandidatesAsync(campaign, ct));
+    }
+
+    /// <summary>The releases <see cref="TargetProblemAsync"/> would accept, newest first: the page offers only these.</summary>
+    private async Task<IReadOnlyList<(Guid Id, string ExternalId, string VersionLabel)>> TargetCandidatesAsync(Campaign campaign, CancellationToken ct)
+    {
+        var approved = await (from a in db.Assessments.AsNoTracking()
+                              join r in db.Releases.AsNoTracking() on a.ReleaseId equals r.Id
+                              where a.VulnerabilityId == campaign.VulnerabilityId && a.Status == AssessmentStatus.Approved && r.ProductId == campaign.ProductId
+                              select new { a.Revision, a.Outcome, r.Id, r.ExternalId, r.VersionLabel, r.RegisteredAt }).ToListAsync(ct);
+        return [.. approved.GroupBy(a => a.Id).Select(g => g.MaxBy(a => a.Revision)!)
+            .Where(a => a.Outcome is AssessmentOutcome.Fixed or AssessmentOutcome.NotAffected)
+            .OrderByDescending(a => a.RegisteredAt).ThenBy(a => a.ExternalId, StringComparer.Ordinal).Select(a => (a.Id, a.ExternalId, a.VersionLabel))];
     }
 
     public Task<List<CampaignScopeEvent>> ScopeHistoryAsync(Guid campaignId, CancellationToken ct) =>

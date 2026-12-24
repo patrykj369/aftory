@@ -32,7 +32,7 @@ Instalacja produktu, która nie jest wycofana i nie ma decyzji w kampanii (ani d
 
 ## Szczegóły kampanii
 
-`GET /campaigns/{id}` zwraca kampanię, docelowe wydanie, liczniki stanów instalacji w zakresie (z zerami), wiersze zakresu z powodem dołączenia i rewizją, wykluczone, nowe instalacje, zadania oraz algorytm, rewizję polityki i czas obliczenia. Wszystkie role tenanta mogą czytać; zmiany wymagają roli administratora, Security Managera albo operatora. Każda zmiana trafia do audytu, a utworzenie i zmiana zakresu dodatkowo do outboxa (`campaign.created`, `campaign.scope_changed`).
+`GET /campaigns/{id}` zwraca kampanię, docelowe wydanie, wydania, które mogą być docelowe (`targetCandidates`, PSCP-117), liczniki stanów instalacji w zakresie (z zerami), wiersze zakresu z powodem dołączenia i rewizją, wykluczone, nowe instalacje, zadania oraz algorytm, rewizję polityki i czas obliczenia. Wszystkie role tenanta mogą czytać; zmiany wymagają roli administratora, Security Managera albo operatora. Każda zmiana trafia do audytu, a utworzenie i zmiana zakresu dodatkowo do outboxa (`campaign.created`, `campaign.scope_changed`).
 
 ## Zadania
 

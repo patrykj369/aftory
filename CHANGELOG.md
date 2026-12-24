@@ -3,9 +3,15 @@
 
 Release notes shown in the application (account menu → Version and changes) and shipped in every release bundle. Each version
 has a heading `## <version> (<YYYY-MM-DD>)`, or `## Unreleased` for work not yet in a release, then the items in English
-(`### en`) and in Polish (`### pl`), one `- ` line per change, written for the people who use and run Aftory.
+(`### en`) and in Polish (`
+- Customer notices, the customer view and the CRA draft name the build next to the version when two releases of a product share a version label, so a notice no longer calls the same version affected and fixed. Releases with an approved “fixed” or “not affected” assessment are not listed as affected.
+- Campaigns offer only releases that can be the target. Notices, plans and the Gap Planner say what is missing when a button cannot be used yet.
+
+### pl`), one `- ` line per change, written for the people who use and run Aftory.
 `scripts/release.sh <version>` refuses to build a bundle without a dated section for that version. Plain text only:
 the application shows it as text, never as HTML. Format and rules: docs/49 §6a.
+- Komunikaty do klientów, widok klienta i szkic zgłoszenia CRA podają przy wersji także identyfikator wydania, gdy dwa wydania produktu mają tę samą etykietę wersji. Komunikat nie nazywa już tej samej wersji podatną i naprawioną. Wydania z zatwierdzoną oceną „naprawione” albo „nie dotyczy” nie są na liście podatnych.
+- Kampania proponuje tylko wydania, które mogą być docelowe. Komunikaty, plany i Planer luk mówią, czego brakuje, gdy przycisku nie da się jeszcze użyć.
 
 ## Unreleased
 

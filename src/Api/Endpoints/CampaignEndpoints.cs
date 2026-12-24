@@ -60,7 +60,7 @@ internal static class CampaignEndpoints
     public sealed record CampaignDetailDto(CampaignDto Campaign, ReleaseRef? TargetRelease, IReadOnlyDictionary<string, int> Totals,
         IReadOnlyList<ScopeRowDto> Installations, IReadOnlyList<ExcludedDto> Excluded, IReadOnlyList<ExposureRowDto> NewInstallations,
         IReadOnlyList<TaskDto> Tasks, string Algorithm, int PolicyRevision, DateTimeOffset EvaluatedAt, ClosureDto Closure,
-        IReadOnlyList<ExceptionDto> Exceptions);
+        IReadOnlyList<ExceptionDto> Exceptions, IReadOnlyList<ReleaseRef> TargetCandidates);
 
     public sealed record ClosureUnitDto(Guid InstallationId, string InstallationExternalId, string State, string Reason, DateTimeOffset? ValidUntil,
         Guid? ExceptionId, string Verdict);
@@ -397,6 +397,7 @@ internal sealed class CampaignDetails(CampaignService campaigns, EvidencePolicie
                     s.ExcludedAt!.Value))],
             [.. view.NewInstallations.Select(ExposureEndpoints.Row)],
             [.. view.Tasks.Select(CampaignEndpoints.ToDto)],
-            InstallationAggregator.Algorithm, policy.Revision, evaluatedAt, closure, [.. exceptions.Select(e => CampaignEndpoints.ToDto(e, now))]);
+            InstallationAggregator.Algorithm, policy.Revision, evaluatedAt, closure, [.. exceptions.Select(e => CampaignEndpoints.ToDto(e, now))],
+            [.. view.TargetCandidates.Select(c => new ReleaseRef(c.Id, c.ExternalId, c.VersionLabel))]);
     }
 }

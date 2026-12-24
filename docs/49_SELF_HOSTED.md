@@ -2,7 +2,7 @@
 
 [← Runbook i skala](48_OPERATIONS_RUNBOOK.md) · [Usługi platformy](18_PLATFORM_SERVICES.md) · [Tożsamość i tenant](17_IDENTITY_TENANCY.md) · [Threat model](47_THREAT_MODEL.md) · [DEVELOPMENT.md](../DEVELOPMENT.md)
 
-Status: zaimplementowane w PSCP-056, do akceptacji w PR. Spełnia:
+Status: zaimplementowane w PSCP-056, uzupełnione w PSCP-115 i PSCP-116. Spełnia:
 
 - **T-HOST-01:** czysta instalacja z paczki wydania, kopia i odtworzenie, aktualizacja z cofnięciem i zachowanie przy awarii, sprawdzone na żywo (§8).
 - **AC PSCP-056:** bez obowiązkowej usługi w chmurze (paczka zawiera obrazy, instalacja działa offline), powtarzalny onboarding (`aftoryctl install`), runbook (tu i docs/48), rollback i migracje (§6).

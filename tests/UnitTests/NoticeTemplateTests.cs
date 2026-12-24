@@ -57,6 +57,10 @@ public class NoticeTemplateTests
         Assert.DoesNotContain("http", en.Body, StringComparison.Ordinal);
         Assert.Contains("Questions: reply to this message.", en.Body, StringComparison.Ordinal);
         Assert.Contains("nie ma jeszcze zweryfikowanej poprawki", pl.Body, StringComparison.Ordinal);
+        // No advisory at all: nothing is said about a source, and the rest of the text stays.
+        var none = Notices.Render("en", facts with { HasSource = false }).Body;
+        Assert.DoesNotContain("the source", none, StringComparison.Ordinal);
+        Assert.Contains("in Mail Gateway.", none, StringComparison.Ordinal);
         Assert.StartsWith("Security notice update:", Notices.Render("en", facts with { FollowUp = true }).Subject, StringComparison.Ordinal);
     }
 
