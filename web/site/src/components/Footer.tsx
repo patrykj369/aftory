@@ -74,7 +74,7 @@ export default function Footer({ t }: { t: Copy }) {
             </defs>
             <path d={AFI_BODY} fill="url(#fafiFill)" />
             <g transform="translate(0 -2)">
-              <AfiFaces prefix="fafi__face" only={['sleep', 'happy']} />
+              <AfiFaces only={['sleep', 'happy']} />
             </g>
           </svg>
         </span></span>ry</p>

@@ -66,11 +66,11 @@ export default function AfiFigure({ eyesRef, shadeId, blink = false, at }: { eye
 }
 
 /** The official faces as layers; the nearest [data-face] ancestor picks the one that shows. */
-export function AfiFaces({ prefix = 'afig__face', only = FACES }: { prefix?: string; only?: Face[] }) {
+export function AfiFaces({ only = FACES }: { only?: Face[] }) {
   return (
     <>
       {only.map((f) => (
-        <g key={f} className={`${prefix} ${prefix}--${f}`} fill={INK}>
+        <g key={f} className={`afig__face afig__face--${f}`} fill={INK}>
           <FaceShapes face={f} />
         </g>
       ))}

@@ -376,7 +376,6 @@ input[type='range']::-moz-range-thumb { width: 18px; height: 18px; border-radius
 .fafi { position: absolute; left: -0.125em; top: 0.109em; width: 0.851em; height: 0.851em; transform-origin: 50% 82%; transform: scaleY(0.82) scaleX(1.06); transition: transform .9s cubic-bezier(.34,1.56,.64,1) .2s; }
 .footer__home.is-in .fafi { transform: none; }
 .fafi__svg { display: block; width: 100%; height: 100%; overflow: visible; }
-.fafi__face { display: none; }
 .footer__giant { font-size: 1em; font-weight: 900; letter-spacing: -0.08em; line-height: 0.8; text-align: center; margin-top: 50px; color: transparent; background: linear-gradient(180deg, rgba(128,181,255,0.5), rgba(128,181,255,0) 85%); -webkit-background-clip: text; background-clip: text; user-select: none; margin-bottom: -0.12em; }
 @media (min-width: 900px) { .footer__inner { grid-template-columns: 0.8fr 1.6fr; gap: 64px; align-items: start; } .footer__nav { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .footer__brand { align-items: flex-start; }

@@ -24,7 +24,13 @@ uniform vec2 uSpin;     // the lights turned around the set: cosine, sine
 float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
 
+// Every surface ends here. One invalid number would be spread by the glow into a
+// black patch over half the picture, so none may leave: max() gives back the zero.
+vec4 done(vec3 c, float e) { return vec4(min(max(c, vec3(0.0)), vec3(64.0)), e); }
+float sq(float x) { return x * x; }
+
 vec3 toRoom(vec3 d, vec3 p) {
+  p = clamp(p, uBoxMin + 0.01, uBoxMax - 0.01);   // the floor goes on outside of the room
   vec3 a = (uBoxMax - p) / d, b = (uBoxMin - p) / d, m = max(a, b);
   return p + d * min(min(m.x, m.y), m.z) - uProbe;
 }
@@ -98,11 +104,11 @@ out vec4 outColor;
 float hexSheet(vec2 u, float s) {
   vec2 r = vec2(1.0, 1.7320508), h = r * 0.5, q = u / s;
   vec2 a = mod(q, r) - h, b = mod(q - h, r) - h, g = dot(a, a) < dot(b, b) ? a : b;
-  float w = length(fwidth(q)), e = smoothstep(0.36 - w, 0.36 + w, length(g));
+  float w = length(fwidth(q)) + 1e-5, e = smoothstep(0.36 - w, 0.36 + w, length(g));
   return mix(e, 0.55, smoothstep(0.35, 0.9, w));
 }
 float lines(float x, float s, float duty) {
-  float q = x / s, w = fwidth(q), t = abs(fract(q) - 0.5) * 2.0;
+  float q = x / s, w = fwidth(q) + 1e-5, t = abs(fract(q) - 0.5) * 2.0;
   return mix(smoothstep(duty - w * 2.0, duty + w * 2.0, t), 1.0 - duty, smoothstep(0.4, 1.0, w));
 }
 void main() {
@@ -138,14 +144,14 @@ void main() {
   else if (lit == 7) { vec4 s = uSock[int(vSeed.x + 0.5)]; em += s.rgb * s.a * 3.2; }
 
   vec3 f0 = mix(vec3(0.04), alb, metal), dif = alb * (1.0 - metal);
-  float nv = sat(dot(N, V)) + 1e-4;
+  float nv = clamp(dot(N, V), 1e-4, 1.0);
   vec3 R = reflect(-V, N); R = normalize(mix(R, N, pow(rough, 4.0)));
   vec2 b = dfg(rough, nv);
   if (N.y > 0.5) ao *= blob(vW);
   vec3 col = (envAt(R, vW, rough) * (f0 * b.x + b.y) + envAt(N, vW, 1.0) * dif) * ao;
   col += spotLight(vW, N, V, dif, f0, rough) * ao;
   col += uPath.rgb * uPath.a * ao * (f0 + dif * 0.5) * sat(N.z * 0.8 + 0.2 - N.y * 0.4) * 1.4 / (1.0 + vW.y * vW.y * 26.0);
-  outColor = vec4(haze(col + em, vW), extra(vW));
+  outColor = done(haze(col + em, vW), extra(vW));
 }`;
 
 export const FLAT_V = /* glsl */`
@@ -194,7 +200,7 @@ void main() {
   vec2 p = (vW.xz - uPool.xy) / uPool.z; col += vec3(0.012, 0.026, 0.066) * uPool.w * exp(-dot(p, p) * 1.8) * (0.85 + 0.3 * n);
   col *= 1.0 - 0.55 * j;
   col += spotLight(vW, vec3(0, 1, 0), V, base, vec3(0.05), 0.42) * 0.8;
-  outColor = vec4(haze(col, vW), extra(vW));
+  outColor = done(haze(col, vW), extra(vW));
 }`;
 
 export const SKY_F = /* glsl */`
@@ -202,7 +208,7 @@ in vec3 vW; out vec4 outColor;
 void main() {
   vec3 v = normalize(vW - cameraPosition);
   float g = pow(sat(dot(v, uGlowDir) * 0.5 + 0.5), 5.0), y = v.y + 0.01, h = exp((0.06 - sqrt(y * y + 0.0036)) * 9.0);
-  outColor = vec4(mix(uFog.rgb, uFogB.rgb, g) * (0.1 + 0.9 * h) * (0.35 + 0.65 * uLight), uMirror > 0.5 ? 1.0 : 60.0);
+  outColor = done(mix(uFog.rgb, uFogB.rgb, g) * (0.1 + 0.9 * h) * (0.35 + 0.65 * uLight), uMirror > 0.5 ? 1.0 : 60.0);
 }`;
 
 export const LAMP_F = /* glsl */`
@@ -210,7 +216,7 @@ in vec3 vW; in float vOn; uniform float uGain; out vec4 outColor;
 void main() {
   // luminaires end to end, with a short gap between them
   float q = vW.x / 2.42, w = fwidth(q) + 1e-4, k = smoothstep(0.03 - w, 0.03 + w, abs(fract(q) - 0.5) * -1.0 + 0.5);
-  outColor = vec4(haze(vec3(0.72, 0.85, 1.0) * uGain * vOn * mix(0.03, 1.0, k), vW), extra(vW));
+  outColor = done(haze(vec3(0.72, 0.85, 1.0) * uGain * vOn * mix(0.03, 1.0, k), vW), extra(vW));
 }`;
 // light hanging in the haze under a lamp
 export const BEAM_F = /* glsl */`
@@ -218,7 +224,7 @@ in vec3 vW; in vec2 vUv; in float vOn; uniform float uGain; out vec4 outColor;
 void main() {
   float y = vUv.y, k = y * y * y * (0.55 + 0.45 * noise(vec2(vW.x * 0.6 + uTime * 0.05, vW.y * 0.9 - uTime * 0.03)));
   k *= smoothstep(0.0, 0.12, vUv.x) * smoothstep(1.0, 0.88, vUv.x) * smoothstep(1.0, 5.0, distance(vW, cameraPosition));
-  outColor = vec4(vec3(0.16, 0.34, 0.8) * k * uGain * vOn, 0.0);
+  outColor = done(vec3(0.16, 0.34, 0.8) * k * uGain * vOn, 0.0);
 }`;
 
 // a light set into the floor: u runs along it in metres, v across (0 is its centre)
@@ -242,7 +248,7 @@ void main() {
     col += pc * p.z * tail * (core * 7.0 + glow * 3.4);
   }
   col *= 1.0 - smoothstep(0.75, 1.0, v / 0.5);
-  outColor = vec4(max(haze(col, vW) - haze(vec3(0.0), vW), 0.0), 0.0);
+  outColor = done(haze(col, vW) - haze(vec3(0.0), vW), 0.0);
 }`;
 // a soft spot of light standing in space (the head of a pulse, a spark where evidence docks)
 export const SPARK_V = /* glsl */`
@@ -255,8 +261,8 @@ export const SPARK_F = /* glsl */`
 in vec2 vUv; in vec3 vW; uniform vec4 uAt, uTint; out vec4 outColor;
 void main() {
   float d = length(vUv), k = 0.03 / (d * d + 0.012) * (1.0 - smoothstep(0.55, 1.0, d));
-  float ring = exp(-pow((d - uTint.a) * 14.0, 2.0)) * step(0.001, uTint.a) * (1.0 - uTint.a);
-  outColor = vec4(uTint.rgb * uAt.w * (k + ring * 1.4), 0.0);
+  float ring = exp(-sq((d - uTint.a) * 14.0)) * step(0.001, uTint.a) * (1.0 - uTint.a);
+  outColor = done(uTint.rgb * uAt.w * (k + ring * 1.4), 0.0);
 }`;
 
 export const AFI_V = /* glsl */`
@@ -268,7 +274,7 @@ uniform sampler2D uFace; uniform vec3 uBody; uniform float uWake;
 out vec4 outColor;
 void main() {
   vec3 N = normalize(vN), V = normalize(cameraPosition - vW);
-  float nv = sat(dot(N, V)) + 1e-4, ink = vFront > 0.05 ? texture(uFace, vUv).a : 0.0;
+  float nv = clamp(dot(N, V), 1e-4, 1.0), ink = vFront > 0.05 ? texture(uFace, vUv).a : 0.0;
   float ao = mix(0.3, 1.0, smoothstep(0.0, 0.34, vY));
   vec3 dif = uBody * (1.0 - ink) + vec3(0.004, 0.008, 0.016) * ink;
   vec3 wrap = envAt(N, vW, 1.0) * 1.15 + envAt(normalize(N + vec3(0, 0.6, 0)), vW, 1.0) * 0.45;
@@ -279,7 +285,7 @@ void main() {
   vec3 R = reflect(-V, N); float rough = 0.36; vec2 b = dfg(rough, nv);
   col += envAt(R, vW, rough) * (0.045 * b.x + b.y) * mix(1.6, 0.35, ink) * ao;
   col += spotLight(vW, N, V, dif, vec3(0.045), rough) * 1.6 * ao;
-  outColor = vec4(haze(col, vW), extra(vW));
+  outColor = done(haze(col, vW), extra(vW));
 }`;
 
 // a lit screen behind glass; uOn opens it from a bright line, uWipe lets a light run over it
@@ -293,7 +299,7 @@ out vec4 outColor;
 void main() {
   if (uMirror > 0.5 && vW.y < 0.0) discard;
   vec3 N = normalize(vN), V = normalize(cameraPosition - vW);
-  float nv = sat(dot(N, V)) + 1e-4;
+  float nv = clamp(dot(N, V), 1e-4, 1.0);
   vec4 ui = texture(uMap, uCrop.xy + vUv * uCrop.zw);
   float open = smoothstep(0.0, 0.03, uOn * 0.53 - abs(vUv.y - 0.5)), line = exp(-abs(vUv.y - 0.5) * 220.0) * smoothstep(0.0, 0.08, uOn) * (1.0 - smoothstep(0.25, 0.6, uOn));
   vec3 e = ui.rgb * (0.4 + 0.6 * ui.rgb) * uTintC * uGain * open * mix(1.0, ui.a, uMask) + vec3(0.5, 0.72, 1.0) * line * 3.0;
@@ -301,7 +307,7 @@ void main() {
   vec3 R = reflect(-V, N); vec2 b = dfg(0.14, nv);
   vec3 col = e + envAt(R, vW, 0.14) * (0.04 * b.x + b.y) * 0.8 + spotLight(vW, N, V, vec3(0.0), vec3(0.04), 0.2);
   if (uMask > 0.5 && ui.a < 0.02) discard;
-  outColor = vec4(haze(col, vW), extra(vW));
+  outColor = done(haze(col, vW), extra(vW));
 }`;
 
 // ---------------------------------------------------------------- the lens

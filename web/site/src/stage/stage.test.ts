@@ -114,3 +114,11 @@ describe('graphics card', () => {
     expect(graphics({ getContext: () => null } as unknown as HTMLCanvasElement)).toBeNull();
   });
 });
+
+describe('shaders', () => {
+  it('let no invalid number out: the glow would spread one bad pixel over half the picture', () => {
+    const glsl = read('./glsl.ts');
+    expect(glsl).toContain('min(max(c, vec3(0.0)), vec3(64.0))');
+    expect(glsl).not.toMatch(/outColor = (?!done\()/);
+  });
+});
