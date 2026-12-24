@@ -14,10 +14,10 @@ Przeczytaj README, dokumenty `docs/02_MVP_SCOPE.md`, `03_FUNCTIONAL_REQUIREMENTS
 
 ## Local-first i kontrola kosztów (obowiązkowe)
 
-- Nie twórz ani nie modyfikuj `.github/workflows/`, nie konfiguruj GitHub Actions, runnerów (również self-hosted), GitHub Pages do automatycznego deploymentu, zewnętrznego CI/CD projektu, automatycznych publikacji ani płatnych usług związanych z budowaniem i wdrażaniem na początkowym etapie. Nie uruchamiaj workflow ani nie włączaj wymaganych status checks zależnych od CI. Branch, PR i ręczny review pozostają obowiązkowe.
-- Build, lint, testy, SCA, skan sekretów, generowanie SBOM i smoke uruchamiaj lokalnie lub w lokalnych kontenerach. Przygotuj powtarzalne skrypty/instrukcje i dołącz polecenia, wyniki oraz ograniczenia do PR. Nie obniżaj jakości kontroli z powodu braku CI.
+- Jedyny workflow repozytorium to `.github/workflows/release.yml` (ADR-037, [docs/49 §7](docs/49_SELF_HOSTED.md)): na żądanie buduje, sprawdza i przygotowuje paczki jako szkic wydania na GitHub Releases. Wydanie publikuje właściciel, nigdy workflow. Zmieniaj go tylko w zadaniu, które tego dotyczy; każda akcja przypięta pełnym SHA, zwykły runner `ubuntu-24.04`, uprawnienia do zapisu tylko w zadaniu tworzącym szkic. Nie twórz innych workflow, nie konfiguruj własnych ani większych (płatnych) runnerów, GitHub Pages do automatycznego deploymentu, automatycznych publikacji ani płatnych usług związanych z budowaniem i wdrażaniem. Nie włączaj wymaganych status checks zależnych od CI. Branch, PR i ręczny review pozostają obowiązkowe.
+- Build, lint, testy, SCA, skan sekretów, generowanie SBOM i smoke uruchamiaj lokalnie lub w lokalnych kontenerach. Przygotuj powtarzalne skrypty/instrukcje i dołącz polecenia, wyniki oraz ograniczenia do PR. PR nie ma CI (poza próbnym zbudowaniem paczek, gdy zmienia pakowanie); nie obniżaj z tego powodu jakości kontroli.
 - Integracje PSCP z istniejącymi pipeline'ami klientów są częścią produktu, nie CI/CD jego repozytorium. Testuj je lokalnym emitowaniem zdarzeń, fixtures i API; rzeczywiste zewnętrzne pipeline'y wyłącznie w już dostępnych środowiskach po autoryzacji właściciela i bez nieuzgodnionych kosztów. Nie zakładaj ani nie aktywuj nowej usługi.
-- Wznowienie prac nad CI/CD repozytorium wymaga wyraźnej zgody właściciela, oszacowania kosztów i aktualizacji ADR/backlogu. Nie traktuj darmowego limitu jako zgody na uruchomienie usługi.
+- Rozszerzenie CI/CD repozytorium poza ADR-037 wymaga wyraźnej zgody właściciela, oszacowania kosztów i aktualizacji ADR/backlogu. Nie traktuj darmowego limitu jako zgody na uruchomienie usługi.
 
 ## Licencjonowanie
 

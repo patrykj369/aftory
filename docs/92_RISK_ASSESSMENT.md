@@ -77,7 +77,7 @@ Wszystkie wymagania części I dotyczą Aftory. Odstępstwem od domyślnego brzm
 | (4) Ujawnianie naprawionych podatności | Komunikaty bezpieczeństwa w repozytorium i notatki wydania | przygotowane |
 | (5) Polityka ujawniania | [SECURITY.md](../SECURITY.md) | jest |
 | (6) Adres kontaktowy | jak wyżej, czyta go człowiek | jest |
-| (7) Bezpieczna dystrybucja aktualizacji | Paczka z sumami SHA-256 przez HTTPS | częściowo, R2 |
+| (7) Bezpieczna dystrybucja aktualizacji | Paczka z sumami SHA-256 przez HTTPS i podpisem pochodzenia ([docs/49 §7](49_SELF_HOSTED.md)) | jest od pierwszego wydania, reszta w R2 |
 | (8) Poprawki bezpłatne, z informacją co zrobić | Także dla Community i użytku niekomercyjnego. Klucz licencji nigdy nie blokuje aktualizacji ([docs/91](91_LICENSE_KEY.md)) | jest |
 
 ### Ryzyka, które zostają
@@ -85,7 +85,7 @@ Wszystkie wymagania części I dotyczą Aftory. Odstępstwem od domyślnego brzm
 | Id | Ryzyko | Co dalej | Kto decyduje |
 |---|---|---|---|
 | R1 | Aftory nie mówi, że jest nowsza wersja. Użytkownik bez obserwowania repozytorium nie dowie się o poprawce | Do pierwszego wydania: instrukcja, jak obserwować komunikaty (docs/94), i e-mail do firm z licencją. Możliwa później funkcja: opcjonalne sprawdzanie wersji, bez wysyłania danych | właściciel |
-| R2 | Paczka nie jest podpisana. Kto podmieni pliki na GitHub Releases, podmieni też sumę | Podpis paczki kluczem właściciela, trzymanym poza GitHubem | właściciel, przed pierwszym wydaniem |
+| R2 | Pochodzenie paczki podpisuje GitHub (ADR-037), więc podmienione pliki wykryje `gh attestation verify`. Kto przejmie konto właściciela, zbuduje jednak i podpisze własną paczkę | MFA na koncie GitHub; opcjonalnie drugi podpis kluczem właściciela, trzymanym poza GitHubem | właściciel, przed pierwszym wydaniem |
 | R3 | Podatność w obrazie bazowym wyjdzie po wydaniu | Skan opublikowanych obrazów co tydzień i po głośnej podatności (docs/93 §1) | opiekun |
 | R4 | Brak niezależnego testu bezpieczeństwa | Test zewnętrzny, gdy będą na to środki. Do tego czasu mówimy o tym otwarcie | właściciel |
 | R5 | Jedna osoba opiekuje się produktem. Choroba lub urlop zatrzymują obsługę zgłoszeń, a termin 24 h biegnie dalej | Zastępca z dostępem do skrzynki i procedury (docs/93 §2) | właściciel |

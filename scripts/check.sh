@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-# Local quality gate for the Aftory platform (ADR-013: no CI/CD, every check runs locally).
+# Quality gate for the Aftory platform. Runs locally for every PR (ADR-013) and in the release workflow (ADR-037).
 # Exit code is non-zero when any step fails. Paste the summary into the PR.
 #
 # Usage: scripts/check.sh [--skip-integration] [--skip-secrets] [--skip-java] [--skip-python] [--skip-native] [--skip-php] [--skip-go] [--skip-rust]
@@ -233,11 +233,18 @@ secrets() {
 if [[ $SKIP_SECRETS -eq 1 ]]; then skip "secret scan (gitleaks)" "--skip-secrets"; else step "secret scan (gitleaks: history, src, tests)" secrets; fi
 
 # --- Guard rails --------------------------------------------------------------
-no_ci() {
-  if [[ -d "$ROOT/.github/workflows" ]]; then echo ".github/workflows exists: forbidden by ADR-013"; return 1; fi
-  echo "No CI/CD workflows in the repository."
+# The release workflow is the only one, on free standard runners, with every action pinned to a commit.
+only_release_workflow() {
+  local dir="$ROOT/.github/workflows" other bad
+  other="$(find "$dir" -type f ! -name release.yml 2>/dev/null)"
+  if [[ -n "$other" ]]; then echo "Only .github/workflows/release.yml is allowed (ADR-037): $other"; return 1; fi
+  bad="$(grep -nE '^[[:space:]-]*uses:' "$dir/release.yml" | grep -vE 'uses: [A-Za-z0-9_./-]+@[0-9a-f]{40} # v[0-9]')"
+  if [[ -n "$bad" ]]; then echo "Actions must be pinned to a commit:"; echo "$bad"; return 1; fi
+  bad="$(grep -nE '^[[:space:]]*runs-on:' "$dir/release.yml" | grep -vE 'runs-on: ubuntu-24\.04$')"
+  if [[ -n "$bad" ]]; then echo "Only the standard runner ubuntu-24.04 is allowed:"; echo "$bad"; return 1; fi
+  echo "Only the release workflow, standard runners, pinned actions."
 }
-step "no CI/CD workflows (ADR-013)" no_ci
+step "only the release workflow (ADR-037)" only_release_workflow
 
 spdx_headers() {
   local missing

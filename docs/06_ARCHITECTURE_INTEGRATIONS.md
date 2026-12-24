@@ -141,15 +141,15 @@ Nie pobierać dowolnych URL podanych przez użytkownika bez kontroli SSRF; konek
 
 Import i synchronizacja zapisują raw_ref, hash i status. Transakcyjny outbox z eventami ReleaseRegistered, FindingImported, AssessmentApproved, EvidenceAccepted, ScopeChanged, PolicyChanged i EvidenceExpired; worker przelicza tylko zależny zakres. Ponowienia z backoff i limitem, dead-letter/kwarantanna, lease z timeoutem; zadania idempotentne. UI wyświetla postęp i ostatni udany sync. Status każdego źródła i synchronizacji, ponowienia Dependency-Track, ponowne sprawdzenie zdarzeń z kwarantanny i próbne wysłanie (`/ingest/events/dry-run`): [docs/40](40_INTEGRATION_STATUS.md). Spóźniony worker nie powoduje pokazania wygasłego fixed: sprawdzenie ważności na odczycie.
 
-## 7. Środowiska i lokalne kontrole jakości (bez CI/CD projektu)
+## 7. Środowiska i lokalne kontrole jakości
 
 Lokalnie Docker Compose (API/worker/DB, testowy dostawca OIDC i Dependency-Track jako opcjonalny profil), testowe dane seedowane wyłącznie w dev. Lokalne, powtarzalne skrypty/instrukcje: lint, build, testy, SCA, skan sekretów i SBOM własnego produktu; blokada akceptacji przy krytycznych błędach wg polityki, wyjątki audytowane. Testy integracyjne na prawdziwej instancji PostgreSQL, E2E przeglądarkowe, smoke po deploy. Środowisko produkcyjne oddzielone od dev; infrastruktura deklaratywna, HTTPS, prywatna DB i storage, kontrolowany dostęp operatorski. Sekrety w zewnętrznym secret store. Migracje z planem rollback/forward; nie kasować tabel w automacie bez przeglądu. Azure App Service/Container Apps i zarządzany PostgreSQL są opcjami, wybór po ocenie kosztów.
 
 ### Polityka CI/CD i kosztów
 
-Repozytorium GitHub służy początkowo do kontroli wersji i PR. Nie tworzyć `.github/workflows/`, runnerów, automatycznych buildów, release'ów, deploymentów ani wymaganych checks zależnych od CI/CD. Nie przenosić tego obowiązku do płatnego Azure DevOps lub innej usługi. Lokalny skrypt kontrolny ma być powtarzalny, zwracać kod błędu i dostarczać wyniki do ręcznego review PR. Wymagania bezpieczeństwa oraz DoD pozostają bez zmian.
+Repozytorium GitHub służy do kontroli wersji, PR i pobierania wydań. Jedyny workflow przygotowuje paczki jako szkic wydania (ADR-037, [docs/49 §7](49_SELF_HOSTED.md)). Nie tworzyć innych workflow, własnych runnerów, automatycznych publikacji, deploymentów ani wymaganych checks zależnych od CI/CD. Nie przenosić tego obowiązku do płatnego Azure DevOps lub innej usługi. Lokalny skrypt kontrolny ma być powtarzalny, zwracać kod błędu i dostarczać wyniki do ręcznego review PR. Wymagania bezpieczeństwa oraz DoD pozostają bez zmian.
 
-Kontrakty dla zewnętrznych pipeline'ów są częścią produktu. W laboratorium emitować prawdziwe dane build/SBOM/manifest i zdarzenia deploymentu z lokalnych poleceń i kontrolowanych fixtures. Rzeczywista integracja z już dostępnym pipeline'em klienta/labu tylko po autoryzacji i bez nieuzgodnionych kosztów. Nie tworzyć workflow projektu pod pretekstem testu konektora. Zmiana polityki wymaga decyzji właściciela (ADR-013), oceny kosztów i odrębnych zadań.
+Kontrakty dla zewnętrznych pipeline'ów są częścią produktu. W laboratorium emitować prawdziwe dane build/SBOM/manifest i zdarzenia deploymentu z lokalnych poleceń i kontrolowanych fixtures. Rzeczywista integracja z już dostępnym pipeline'em klienta/labu tylko po autoryzacji i bez nieuzgodnionych kosztów. Nie tworzyć workflow projektu pod pretekstem testu konektora. Zmiana polityki wymaga decyzji właściciela (ADR-013, ADR-037), oceny kosztów i odrębnych zadań.
 
 ## 8. Self-hosted-first i opcjonalny Collector SDK
 
