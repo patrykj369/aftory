@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Aftory API
-  version: 1.0.0-draft.63
+  version: 1.0.0-draft.64
   summary: Versioned HTTP contract of the Aftory platform (PSCP-004).
   description: |
     Contract-first description of the MVP API (docs/06 §3). `x-aftory-status` says whether an
@@ -9823,7 +9823,7 @@ components:
           type: array
           items:
             type: object
-            required: [releaseId, version, outcome, basis, leftOut]
+            required: [releaseId, version, outcome, basis, leftOut, releaseExternalId]
             properties:
               releaseId: { $ref: '#/components/schemas/Id' }
               version: { type: string }
@@ -9834,6 +9834,7 @@ components:
                   assessment: approved by a person; review: the approved assessment needs a new look; match: only monitoring
                   says so. The last two are never published as affected.
               leftOut: { type: boolean }
+              releaseExternalId: { type: string, description: "Tells two builds with one version label apart; not part of the document." }
         issues:
           type: array
           description: Everything that stands in the way of preparing the document.

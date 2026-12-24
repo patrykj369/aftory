@@ -93,7 +93,7 @@ export function Campaigns({ tenant, client = defaultClient }: { tenant: Membersh
                       <ExploitBadge value={exploitation} />
                     </td>
                     <td data-label={t('campaigns.status')}>
-                      <span className={campaignStatusTag(c.status)}>{t(`campaign.status.${c.status}` as MessageKey)}</span>
+                      <span className={`${campaignStatusTag(c.status)} tag--flush`}>{t(`campaign.status.${c.status}` as MessageKey)}</span>
                     </td>
                     <td data-label={t('campaigns.scope')}>
                       {t('campaigns.scopeCount').replace('{included}', String(included)).replace('{excluded}', String(excluded))}

@@ -43,7 +43,7 @@ Reguły ustawia Administrator (do 50 na organizację), Security Manager je czyta
 
 - produkty (brak wyboru = wszystkie, także dodane później) i najmniej pilny priorytet, który obejmuje;
 - role i wskazanych członków (każdy aktywny członek z tą rolą);
-- kanały: `in_app`, `webhook`, `email`, `sms`;
+- kanały: `in_app`, `webhook`, `email`, `sms`; w nowej regule e-mail jest zaznaczony tylko wtedy, gdy operator ustawił serwer pocztowy, a kanał nieustawiony ma to napisane obok (PSCP-123);
 - fallback dla osoby, której e-mail albo SMS nie może wyjść: `in_app` albo `email`;
 - eskalację: po N minutach bez potwierdzenia do innych ról lub osób;
 - ciche godziny (`HH:mm`–`HH:mm`, strefa IANA, także przez północ).

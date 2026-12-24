@@ -146,7 +146,7 @@ export function CampaignDetail({
           <div>
             <dt>{t('campaigns.status')}</dt>
             <dd>
-              <span className={campaignStatusTag(c.status)}>{t(`campaign.status.${c.status}` as MessageKey)}</span>
+              <span className={`${campaignStatusTag(c.status)} tag--flush`}>{t(`campaign.status.${c.status}` as MessageKey)}</span>
             </dd>
           </div>
           <div>
@@ -237,7 +237,7 @@ export function CampaignDetail({
                 {group.states.map((s) => (
                   <span key={s} className="impact-total impact-total--static">
                     <span className="impact-total__count">{detail.totals[s] ?? 0}</span>
-                    <span className={stateTag(s)}>{t(`exposure.state.${s}` as MessageKey)}</span>
+                    <span className={`${stateTag(s)} tag--flush`}>{t(`exposure.state.${s}` as MessageKey)}</span>
                   </span>
                 ))}
               </div>
@@ -434,7 +434,7 @@ function ScopeTable({
                 {note && <span className="hint observation__sub">{note}</span>}
               </td>
               <td data-label={t('impact.state')}>
-                <span className={stateTag(r.state)}>{t(`exposure.state.${r.state}` as MessageKey)}</span>
+                <span className={`${stateTag(r.state)} tag--flush`}>{t(`exposure.state.${r.state}` as MessageKey)}</span>
                 <span className="observation__sub">{t(`exposure.reason.${r.reason}` as MessageKey)}</span>
               </td>
               <td data-label={t('exposure.gaps')}>{r.gaps}</td>

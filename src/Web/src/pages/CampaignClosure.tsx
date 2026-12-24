@@ -141,7 +141,7 @@ export function ClosurePanel({
             {history.map((e) => (
               <li key={e.id} className="catalog__item">
                 <span className="catalog__head">
-                  <span className={campaignStatusTag(e.status)}>{t(`campaign.status.${e.status}` as MessageKey)}</span>
+                  <span className={`${campaignStatusTag(e.status)} tag--flush`}>{t(`campaign.status.${e.status}` as MessageKey)}</span>
                   <time dateTime={e.occurredAt}>{formatDateTime(new Date(e.occurredAt))}</time>
                   <span className="hint">{e.actorId ? t('closure.byPerson') : t('closure.bySystem')}</span>
                 </span>

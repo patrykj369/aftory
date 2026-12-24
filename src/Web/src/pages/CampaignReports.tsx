@@ -82,7 +82,7 @@ export function ReportsPanel({ tenant, campaignId, client = reportsApi }: { tena
             <li key={r.id} className="catalog__item">
               <span className="catalog__head">
                 <time dateTime={r.createdAt}>{formatDateTime(new Date(r.createdAt))}</time>
-                <span className={campaignStatusTag(r.campaignStatus)}>{t(`campaign.status.${r.campaignStatus}` as MessageKey)}</span>
+                <span className={`${campaignStatusTag(r.campaignStatus)} tag--flush`}>{t(`campaign.status.${r.campaignStatus}` as MessageKey)}</span>
               </span>
               <span className="observation__sub">
                 {t('reports.basis')

@@ -24,7 +24,7 @@ public sealed record PublicAdvisorySummary(PublicAdvisory Advisory, string Produ
 /// person), review (an approved assessment that needs a new look) or match (only monitoring says so); the last two are
 /// published as under investigation, never as affected.
 /// </summary>
-public sealed record AdvisoryRelease(Guid ReleaseId, string Version, AssessmentOutcome Outcome, string Basis, bool LeftOut);
+public sealed record AdvisoryRelease(Guid ReleaseId, string Version, AssessmentOutcome Outcome, string Basis, bool LeftOut, string ExternalId);
 
 /// <summary>Why nothing can be prepared yet, as a code and the word it is about.</summary>
 public sealed record AdvisoryIssue(string Code, string? Subject = null, string? Kind = null);
@@ -538,11 +538,11 @@ public sealed partial class PublicAdvisoryService(AftoryDbContext db, Communicat
                               join r in db.Releases.AsNoTracking() on s.ReleaseId equals r.Id
                               where s.VulnerabilityId == notice.VulnerabilityId && r.ProductId == notice.ProductId
                                   && (s.Status == AssessmentStatus.Approved || s.Status == AssessmentStatus.ReviewRequired)
-                              select new { s.ReleaseId, s.Revision, s.Outcome, s.Status, r.VersionLabel, r.RegisteredAt }).ToListAsync(ct);
+                              select new { s.ReleaseId, s.Revision, s.Outcome, s.Status, r.VersionLabel, r.ExternalId, r.RegisteredAt }).ToListAsync(ct);
         var rows = assessed.GroupBy(x => x.ReleaseId).Select(g => g.OrderByDescending(x => x.Revision).First())
             .Select(x => (x.RegisteredAt, Release: x.Status == AssessmentStatus.Approved
-                ? new AdvisoryRelease(x.ReleaseId, x.VersionLabel, x.Outcome, "assessment", leftOut.Contains(x.ReleaseId))
-                : new AdvisoryRelease(x.ReleaseId, x.VersionLabel, AssessmentOutcome.Unknown, "review", leftOut.Contains(x.ReleaseId)))).ToList();
+                ? new AdvisoryRelease(x.ReleaseId, x.VersionLabel, x.Outcome, "assessment", leftOut.Contains(x.ReleaseId), x.ExternalId)
+                : new AdvisoryRelease(x.ReleaseId, x.VersionLabel, AssessmentOutcome.Unknown, "review", leftOut.Contains(x.ReleaseId), x.ExternalId))).ToList();
         if (notice.AdvisoryId is { } advisoryId)
         {
             var known = rows.Select(r => r.Release.ReleaseId).ToHashSet();
@@ -550,9 +550,9 @@ public sealed partial class PublicAdvisoryService(AftoryDbContext db, Communicat
                                  join r in db.Releases.AsNoTracking() on m.ReleaseId equals r.Id
                                  where m.AdvisoryId == advisoryId && r.ProductId == notice.ProductId
                                      && (m.State == AdvisoryMatchState.Matched || m.State == AdvisoryMatchState.Confirmed)
-                                 select new { r.Id, r.VersionLabel, r.RegisteredAt }).Distinct().ToListAsync(ct);
+                                 select new { r.Id, r.VersionLabel, r.ExternalId, r.RegisteredAt }).Distinct().ToListAsync(ct);
             rows.AddRange(matched.Where(m => !known.Contains(m.Id))
-                .Select(m => (m.RegisteredAt, new AdvisoryRelease(m.Id, m.VersionLabel, AssessmentOutcome.Unknown, "match", leftOut.Contains(m.Id)))));
+                .Select(m => (m.RegisteredAt, new AdvisoryRelease(m.Id, m.VersionLabel, AssessmentOutcome.Unknown, "match", leftOut.Contains(m.Id), m.ExternalId))));
         }
 
         return [.. rows.OrderBy(r => r.RegisteredAt).ThenBy(r => r.Release.ReleaseId).Select(r => r.Release)];

@@ -49,7 +49,7 @@ function StageCell({ stage }: { stage: CraStage }) {
   const when = stage.doneAt ?? stage.dueAt;
   return (
     <>
-      <span className={stageTag(stage)}>{t(`cra.state.${stage.state}` as MessageKey)}</span>
+      <span className={`${stageTag(stage)} tag--flush`}>{t(`cra.state.${stage.state}` as MessageKey)}</span>
       {when && <span className="observation__sub">{t(stage.doneAt ? 'cra.doneAt' : 'cra.dueAt').replace('{time}', formatDateTime(new Date(when)))}</span>}
     </>
   );
@@ -471,7 +471,7 @@ export function CraCaseDetail({
                     </td>
                     <td data-label={t('cra.deadline')}>{s.dueAt ? time(s.dueAt) : '—'}</td>
                     <td data-label={t('cra.state')}>
-                      <span className={stageTag(s)}>{t(`cra.state.${s.state}` as MessageKey)}</span>
+                      <span className={`${stageTag(s)} tag--flush`}>{t(`cra.state.${s.state}` as MessageKey)}</span>
                     </td>
                     <td data-label={t('cra.done')}>{time(s.doneAt)}</td>
                   </tr>

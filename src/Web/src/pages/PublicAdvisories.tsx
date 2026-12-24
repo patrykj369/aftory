@@ -8,6 +8,7 @@ import {
   remediations,
   type AdvisoryIssue,
   type AdvisoryOutcome,
+  type AdvisoryRelease,
   type AdvisorySettings,
   type AdvisoryState,
   type AdvisoryText,
@@ -43,6 +44,10 @@ const stateTag: Record<AdvisoryState, string> = {
   prepared: 'tag tag--flush tag--review',
   published: 'tag tag--flush tag--verified',
 };
+
+/** Two builds can share a version label; then the build's identifier tells which one a person includes or leaves out. */
+const buildName = (r: AdvisoryRelease, all: AdvisoryRelease[]) =>
+  all.some((o) => o.version === r.version && o.releaseId !== r.releaseId) ? `${r.version} (${r.releaseExternalId})` : r.version;
 
 const outcomeTag: Record<AdvisoryOutcome, string> = {
   affected: 'tag tag--flush tag--affected',
@@ -366,7 +371,7 @@ function TextPanel({
                   {d.releases.map((r) => (
                     <tr key={r.releaseId}>
                       <td data-label={t('pubadv.version')}>
-                        <Link href={`/releases/${r.releaseId}`}>{r.version}</Link>
+                        <Link href={`/releases/${r.releaseId}`}>{buildName(r, d.releases)}</Link>
                       </td>
                       <td data-label={t('pubadv.outcome')}>
                         <span className={outcomeTag[r.outcome]}>{t(`pubadv.outcome.${r.outcome}`)}</span>
@@ -379,7 +384,7 @@ function TextPanel({
                             checked={!text.leftOutReleases.includes(r.releaseId)}
                             onChange={(e) => toggle(r.releaseId, e.target.checked)}
                           />
-                          {t('pubadv.includeVersion').replace('{version}', r.version)}
+                          {t('pubadv.includeVersion').replace('{version}', buildName(r, d.releases))}
                         </label>
                       </td>
                     </tr>

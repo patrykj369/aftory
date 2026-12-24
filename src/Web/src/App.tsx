@@ -46,7 +46,7 @@ import { TechnicalFilePage } from './pages/TechnicalFile';
 import { Vulnerabilities } from './pages/Vulnerabilities';
 import { VulnerabilityIntake } from './pages/VulnerabilityIntake';
 import { VulnerabilityReportDetail, VulnerabilityReports } from './pages/VulnerabilityReports';
-import { NoOrganisation, SessionProblem, SignIn } from './pages/SignIn';
+import { NoOrganisation, PageMissing, SessionProblem, SignIn } from './pages/SignIn';
 import { usePath } from './router';
 import { hasAnyRole, useSession } from './session/SessionProvider';
 
@@ -88,8 +88,9 @@ export function App() {
   const publicAdvisoryId = /^\/public-advisories\/([0-9a-f-]{36})$/i.exec(path)?.[1];
   const noticeId = /^\/customer-notices\/([0-9a-f-]{36})$/i.exec(path)?.[1];
   const canSeeSources = hasAnyRole(tenant, 'administrator', 'security-manager');
-  let page = <Overview key={tenant?.tenantId ?? 'none'} tenant={tenant} />;
+  let page = <PageMissing />;
   if (!tenant) page = <NoOrganisation />;
+  else if (path === '/') page = <Overview key={tenant.tenantId} tenant={tenant} />;
   else if (path === '/products') page = <Products key={tenant.tenantId} tenant={tenant} />;
   else if (productId) page = <ProductDetail key={`${tenant.tenantId}:${productId}`} tenant={tenant} productId={productId} />;
   else if (releaseId) page = <ReleaseDetail key={`${tenant.tenantId}:${releaseId}`} tenant={tenant} releaseId={releaseId} />;

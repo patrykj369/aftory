@@ -114,6 +114,21 @@ describe('AlertRules', () => {
     expect(await screen.findByText('Rule “Weekend” saved.')).toBeTruthy();
   });
 
+  it('does not start a new rule with e-mail when no mail server is set up, and says so next to the channel', async () => {
+    const channels = status.channels.map((c) => (c.channel === 'email' ? { ...c, available: false } : c));
+    const c = client({ getAlertingStatus: vi.fn(() => Promise.resolve({ ...status, channels })) });
+    render(
+      <I18nProvider initialLocale="en">
+        <AlertRules tenant={tenant(['administrator'])} client={c} />
+      </I18nProvider>,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Add a rule' }));
+    const box = (name: RegExp) => screen.getByRole<HTMLInputElement>('checkbox', { name });
+    expect(box(/^In the app/i).checked).toBe(true);
+    expect(box(/^E-?mail.*Not set up/i).checked).toBe(false);
+    expect(screen.queryByRole('checkbox', { name: /^Webhook.*Not set up/ })).toBeNull();
+  });
+
   it('reports a rule changed by someone else', async () => {
     const c = client({ updateRule: vi.fn(() => Promise.reject(new ApiError(409))) });
     render(

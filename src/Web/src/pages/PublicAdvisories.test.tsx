@@ -45,9 +45,9 @@ const detail = (over: Partial<PublicAdvisoryDetail> = {}): PublicAdvisoryDetail 
   },
   source: { approvedRevision: 2, approvedAt: '2026-12-20T08:00:00Z', approvedByName: 'Sam' },
   releases: [
-    { releaseId: 'r1', version: '1.1', outcome: 'affected', basis: 'assessment', leftOut: false },
-    { releaseId: 'r2', version: '1.2', outcome: 'fixed', basis: 'assessment', leftOut: false },
-    { releaseId: 'r3', version: '1.0', outcome: 'unknown', basis: 'match', leftOut: false },
+    { releaseId: 'r1', releaseExternalId: 'app-r1', version: '1.1', outcome: 'affected', basis: 'assessment', leftOut: false },
+    { releaseId: 'r2', releaseExternalId: 'app-r2', version: '1.2', outcome: 'fixed', basis: 'assessment', leftOut: false },
+    { releaseId: 'r3', releaseExternalId: 'app-r3', version: '1.0', outcome: 'unknown', basis: 'match', leftOut: false },
   ],
   issues: [],
   fileName: 'lab-sa-2026-0001.json',
@@ -173,6 +173,13 @@ describe('Public advisories', () => {
     expect(await screen.findByText('The text names the customer "Nordwind".')).toBeTruthy();
     expect(screen.getByText(/Builds of version 1.2 have different states/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Prepare version 1' })).toHaveProperty('disabled', true);
+  });
+
+  it('tells two builds with one version label apart', async () => {
+    const twins = detail().releases.slice(0, 2).map((x) => ({ ...x, version: '1.4.1' }));
+    page(client({ getAdvisory: vi.fn().mockResolvedValue(detail({ releases: twins })) }));
+    expect(await screen.findByRole('link', { name: '1.4.1 (app-r1)' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: '1.4.1 (app-r2)' })).toBeTruthy();
   });
 
   it('saves the text with left out versions and allowed words, and shows why the server refused', async () => {
