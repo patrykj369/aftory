@@ -18,6 +18,7 @@ Zawarta [data] pomiędzy:
 | Produkty objęte umową | [wszystkie / lista] |
 | Rozliczenie | [miesięczne / roczne z rabatem 20%] |
 | Początek | [data] |
+| Okres bez opłat na start | [brak / 30 dni / 3 miesiące] |
 | Opłata | [299 / 799 / 1999 zł miesięcznie; 2870,40 / 7670,40 / 19 190,40 zł rocznie; inny limit: wycena] netto, plus podatek VAT, jeśli jest należny |
 | Wsparcie | [e-mail w dni robocze; czas pierwszej odpowiedzi: …] |
 | Kontakty stron | [adresy e-mail] |
@@ -38,7 +39,7 @@ Zawarta [data] pomiędzy:
 
 ## 4. Opłaty
 
-1. Opłata jest płatna z góry za każdy miesiąc albo rok, w 14 dni od doręczenia rachunku lub faktury. Opłata roczna to dwanaście miesięcznych pomniejszonych o 20%.
+1. Opłata jest płatna z góry za każdy miesiąc albo rok, w 14 dni od doręczenia rachunku lub faktury. Opłata roczna to dwanaście miesięcznych pomniejszonych o 20%. Za okres bez opłat z karty zamówienia opłata się nie należy.
 2. Przy opóźnieniu dłuższym niż 30 dni Licencjodawca może po wezwaniu z dodatkowym 14-dniowym terminem wstrzymać wsparcie i nowe funkcje. Nie wstrzymuje poprawek bezpieczeństwa, odczytu ani eksportu danych.
 3. Przekroczenie limitu instalacji: 90 dni na aneks albo powrót do limitu, bez kary umownej. Opłata za większy limit jest liczona od dnia aneksu.
 4. Licencjodawca przekazuje klucz licencji z limitem i datą. Aftory może samo pobierać przedłużenie i wysyła wtedy wyłącznie numer licencji. Licencjobiorca może to wyłączyć i wczytywać klucz ręcznie. Po upływie 90 dni od przekroczenia limitu albo od końca opłaconego okresu Aftory może uniemożliwić rejestrowanie kolejnych Instalacji. Licencjobiorca nie usuwa ani nie obchodzi tego sprawdzenia, poza przypadkami, na które pozwala prawo albo licencja PolyForm.
@@ -65,7 +66,7 @@ Zawarta [data] pomiędzy:
 
 1. Abonament miesięczny przedłuża się o kolejny miesiąc, dopóki jedna ze stron nie zakończy go e-mailem najpóźniej 7 dni przed końcem opłaconego miesiąca. Licencjodawca kończy go z co najmniej 3-miesięcznym wyprzedzeniem.
 2. Abonament roczny przedłuża się o rok tylko za zgodą obu stron wyrażoną e-mailem.
-3. Zmiana opłaty wymaga zgody obu stron albo działa od kolejnego okresu po e-mailu wysłanym co najmniej 60 dni wcześniej. Licencjobiorca może wtedy zakończyć umowę bez kosztów.
+3. Zmiana opłaty wymaga zgody obu stron albo działa od kolejnego okresu po e-mailu wysłanym co najmniej 30 dni wcześniej. Licencjobiorca może wtedy zakończyć umowę bez kosztów.
 4. Każda strona może rozwiązać umowę z 30-dniowym wypowiedzeniem, gdy druga istotnie ją narusza i nie usunie naruszenia w 30 dni od wezwania.
 5. Po zakończeniu Licencjobiorca ma 90 dni na odczyt i eksport danych. Klienci mogą nadal używać egzemplarzy Produktu z SDK przekazanych wcześniej.
 6. Po umowie Licencjobiorca może przejść na Aftory Community, jeśli spełnia jej warunki.

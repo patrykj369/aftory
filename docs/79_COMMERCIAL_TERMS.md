@@ -3,7 +3,7 @@
 
 [← Porównanie z konkurencją](78_COMPETITORS.md) · [Licencjonowanie](14_LICENSING.md) · [CRA](77_CRA_SCOPE.md) · [Decyzje](16_DECISION_RECORD.md) · [Mapa funkcji →](80_FEATURE_MAP.md)
 
-Status: projekty z 2026-12-23, do akceptacji właściciela. **Nic z tego nie obowiązuje**, dopóki właściciel nie opublikuje wersji 1.0.
+Status: projekty z 2026-12-23, wersje angielskie z 2026-12-24, do akceptacji właściciela. **Nic z tego nie obowiązuje**, dopóki właściciel nie opublikuje wersji 1.0.
 
 Dokument przygotował Claude na podstawie tekstów ustaw. Nie sprawdzał go prawnik i nie jest poradą prawną (docs/16 §6d).
 
@@ -11,9 +11,11 @@ Dokument przygotował Claude na podstawie tekstów ustaw. Nie sprawdzał go praw
 
 | Dokument | Do czego |
 |---|---|
-| [Aftory Community](../legal/drafts/AFTORY_COMMUNITY.md) | Bezpłatna licencja dla firm do 10 aktywnych instalacji, z prawem do SDK w produktach |
-| [Umowa komercyjna](../legal/drafts/UMOWA_KOMERCYJNA.md) | Abonament powyżej limitu Community: miesięczny albo roczny z rabatem 20%, ceny w §3a |
-| [Warunki wkładów](../legal/drafts/WARUNKI_WKLADOW.md) | Prawa do kodu od innych osób, potrzebne do licencjonowania komercyjnego |
+| Aftory Community ([PL](../legal/drafts/AFTORY_COMMUNITY.md), [EN](../legal/drafts/AFTORY_COMMUNITY.en.md)) | Bezpłatna licencja dla firm do 10 aktywnych instalacji, z prawem do SDK w produktach |
+| Umowa komercyjna ([PL](../legal/drafts/UMOWA_KOMERCYJNA.md), [EN](../legal/drafts/COMMERCIAL_AGREEMENT.en.md)) | Abonament powyżej limitu Community: miesięczny albo roczny z rabatem 20%, ceny w §3a |
+| Warunki wkładów ([PL](../legal/drafts/WARUNKI_WKLADOW.md), [EN](../legal/drafts/CONTRIBUTION_TERMS.en.md)) | Prawa do kodu od innych osób, potrzebne do licencjonowania komercyjnego |
+
+Wiążąca jest wersja polska; angielska jest tłumaczeniem.
 
 LICENSE.md pozostaje bez zmian. Community dodaje prawa do PolyForm i żadnych nie odbiera.
 
@@ -48,6 +50,8 @@ LICENSE.md pozostaje bez zmian. Community dodaje prawa do PolyForm i żadnych ni
 | Kontrola | Klient sam podaje liczbę instalacji, najwyżej raz w roku. Bez telemetrii |
 | Udzielenie Community | E-mail i potwierdzenie. Właściciel wie, kto używa Aftory, co jest też potrzebne do informowania o podatnościach |
 | Koniec umowy | 90 dni na eksport. Klienci końcowi zachowują przekazane egzemplarze z SDK |
+| Zmiana ceny | E-mail 30 dni wcześniej, od następnego okresu; klient może wtedy odejść bez kosztów (§3b) |
+| Okres bez opłat | Pole w karcie zamówienia: brak, 30 dni albo 3 miesiące (§3b) |
 | Limit odpowiedzialności | Community: tylko to, czego nie wolno wyłączyć. Komercyjna: do 100% rocznych opłat |
 
 ## 3a. Ceny (właściciel, 2026-12-23)
@@ -77,6 +81,22 @@ OpenBot ma tę samą licencję publiczną (PolyForm Noncommercial) i osobną umo
 | Start | [Licencja dla firm bezpłatna do 1.12.2026](https://coldiq.com/university/openbot/is-openbot-free) (źródło wtórne) | Właściciel zgadza się na okres bez opłat, miesiąc albo kwartał (2026-12-23). Plan: kwartał dla firm, które przyjdą na start, potem 30 dni próby |
 | Dodatkowe przychody | [Serwery i kredyty](https://openbot.run/pl/pricing) | Nie teraz: Aftory działa u klienta |
 
+## 3c. Zakup przez internet (przepisy, 2026-12-24)
+
+Dziś umowę zawiera się e-mailem. Zakup na stronie (PSCP-114) wymaga więcej:
+
+| Przepis | Co mówi | Co z tego wynika |
+|---|---|---|
+| Ustawa o świadczeniu usług drogą elektroniczną, art. 5 | Usługodawca podaje adres elektroniczny oraz nazwę i adres, a osoba fizyczna imię, nazwisko, miejsce zamieszkania i adres | Strona ze sprzedażą musi pokazać adres właściciela. Ten sam adres wpisuje się w [docs/94](94_SECURITY_INFORMATION.md). **Właściciel wybiera, który adres będzie publiczny** |
+| art. 8 | Regulamin udostępniony bezpłatnie przed umową, do zapisania; bez tego nie wiąże. Zawiera zakres usług, wymagania techniczne, zakaz treści bezprawnych, zawieranie i rozwiązywanie umów oraz reklamacje | Dochodzi krótki regulamin sklepu. Umowa komercyjna go nie zastępuje |
+| Kodeks cywilny, art. 384 § 4 | Wzorzec elektroniczny trzeba udostępnić przed umową tak, żeby dało się go zachować | PDF umowy przy zamówieniu i w e-mailu z potwierdzeniem |
+| art. 384¹ | Nowy wzorzec wiąże w trwającej umowie, gdy został doręczony, a druga strona nie wypowiedziała jej w najbliższym terminie | Zmiana ceny e-mailem 30 dni wcześniej z prawem odejścia mieści się w tej zasadzie |
+| art. 66¹ § 2 i 4 | Przed umową informuje się o krokach zakupu, poprawianiu błędów, językach i zapisaniu treści. Nie dotyczy umów przez e-mail; firmy mogą to wyłączyć | Zakup przez e-mail pozostaje najprostszy. Na stronie potrzebny jest ekran podsumowania z możliwością poprawek |
+| Ustawa o prawach konsumenta, art. 7aa | Jednoosobowa firma ma część praw konsumenta, w tym odstąpienie, gdy umowa nie ma dla niej charakteru zawodowego. Nie wolno uzależnić zakupu od oświadczenia o charakterze zawodowym | Umowa od początku opisuje użycie zawodowe (§2). Propozycja: uznać odstąpienie w 14 dni każdemu, kto o nie poprosi, zamiast spierać się o wyjątek |
+| art. 17 ust. 3 i 4 | Przycisk musi mówić o obowiązku zapłaty, inaczej umowa z konsumentem nie powstaje | Przycisk „Zamawiam i płacę” także przy sprzedaży dla firm |
+
+Zmiany ustaw z 2026 r. sprawdzono: nowelizacja ustawy o usługach elektronicznych (poz. 1296) dotyczy przede wszystkim aktu o usługach cyfrowych i nie zmienia art. 5 i 8, a nowelizacja praw konsumenta (poz. 1353) działa od 27 września 2027 r. Przed uruchomieniem sprzedaży trzeba sprawdzić to jeszcze raz.
+
 ## 4. Kto może sprzedawać
 
 Licencji może udzielić osoba fizyczna, bo do niej należą prawa. Sprzedaż jest jednak działalnością zarobkową. Bez rejestracji można ją prowadzić tylko w granicach art. 5 Prawa przedsiębiorców: przychód do 225% minimalnego wynagrodzenia w każdym kwartale i brak działalności gospodarczej przez ostatnie 60 miesięcy. Powyżej potrzebny jest wpis do CEIDG albo spółka. Podatki i ewentualny VAT trzeba ustalić z księgowym przed pierwszą umową płatną; tego dokumentu nie obejmują.
@@ -87,7 +107,7 @@ Osoba fizyczna odpowiada całym majątkiem. Limity z projektów zmniejszają ryz
 
 1. Właściciel akceptuje treść i wybory z §3.
 2. PSCP-104: polityka zgłoszeń podatności, ocena ryzyka i okres wsparcia, bo licencja Community może uruchomić obowiązki producenta z CRA ([docs/77](77_CRA_SCOPE.md) §2.2).
-3. Wersja 1.0 Community trafia do katalogu głównego i do paczki wydania; dochodzi wersja angielska.
+3. Wersja 1.0 Community trafia do katalogu głównego i do paczki wydania; razem z wersją angielską (projekt gotowy).
 4. Strona i README opisują Community dopiero po publikacji. Dziś mówią, że firma potrzebuje osobnej, płatnej licencji.
 5. Ceny są ustalone (§3a), ale obowiązują dopiero od publikacji.
 
@@ -95,12 +115,14 @@ Osoba fizyczna odpowiada całym majątkiem. Limity z projektów zmniejszają ryz
 
 - Prawa innych państw niż Polska, także dla klientów zagranicznych.
 - Orzecznictwa; analiza opiera się na brzmieniu przepisów.
-- Podatków i obowiązków informacyjnych sprzedaży przez internet.
+- Podatków przy sprzedaży przez internet, także klientom z innych państw. Warunków operatora płatności.
 
 ## 7. Źródła (2026-12-23)
 
 - Ustawa o prawie autorskim i prawach pokrewnych, [Dz.U. 2025 poz. 24](https://eli.gov.pl/api/acts/DU/2025/24/text/T/D20250024L.pdf)
 - Kodeks cywilny, [Dz.U. 2026 poz. 795](https://api.sejm.gov.pl/eli/acts/DU/2026/795/text/T/D20260795L.pdf)
+- Ustawa o świadczeniu usług drogą elektroniczną, [Dz.U. 2024 poz. 1513](https://api.sejm.gov.pl/eli/acts/DU/2024/1513/text.pdf), zmiana [Dz.U. 2026 poz. 1296](https://api.sejm.gov.pl/eli/acts/DU/2026/1296/text.pdf)
+- Ustawa o prawach konsumenta, [Dz.U. 2026 poz. 1244](https://api.sejm.gov.pl/eli/acts/DU/2026/1244/text.pdf), zmiana [Dz.U. 2026 poz. 1353](https://api.sejm.gov.pl/eli/acts/DU/2026/1353/text.pdf)
 - Prawo przedsiębiorców, [Dz.U. 2026 poz. 1484](https://api.sejm.gov.pl/eli/acts/DU/2026/1484/text/T/D20261484L.pdf)
 - Dyrektywa (UE) 2024/2853, [tekst urzędowy](https://eur-lex.europa.eu/eli/dir/2024/2853/oj), czytana w [wersji przyjętej przez Radę i Parlament](https://data.consilium.europa.eu/doc/document/PE-7-2024-INIT/pl/pdf); [stan projektu UC163](https://cooniknuja.pl/projekty-rzadowe/projekt-ustawy-o-zmianie-ustawy-kodeks-cywilny-oraz-ustawy-kodeks-postepowania-cywilnego/) (źródło wtórne)
 - Rozporządzenie (UE) 2024/2847: [docs/77](77_CRA_SCOPE.md) §7
