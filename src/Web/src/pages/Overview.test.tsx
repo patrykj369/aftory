@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { AlertPriority, SecurityAlert } from '../api/alerts';
 import type { Fleet } from '../api/fleet';
 import type { Overview as OverviewData } from '../api/reports';
 import { I18nProvider } from '../i18n/I18nProvider';
@@ -15,37 +16,38 @@ const renderOverview = (loadInfo: Parameters<typeof Overview>[0]['loadInfo'], lo
     </I18nProvider>,
   );
 
-describe('Overview', () => {
-  it('shows a textual connected status and the API version', async () => {
-    renderOverview(() => Promise.resolve({ product: 'Aftory', version: '0.1.0', apiVersion: 'v1' }));
+const alert = (vulnerabilityId: string, priority: AlertPriority) =>
+  ({ id: vulnerabilityId, vulnerabilityId, priority, kev: false, productName: 'Lab App', revisedAt: '2026-12-01T10:00:00Z' }) as SecurityAlert;
 
-    expect(await screen.findByText('Connected')).toBeTruthy();
-    expect(screen.getByText('0.1.0 · v1')).toBeTruthy();
+describe('Overview', () => {
+  it('says nothing about the connection while it works', async () => {
+    const load = vi.fn(() => Promise.resolve({ product: 'Aftory', version: '0.1.0', apiVersion: 'v1' }));
+    renderOverview(load);
+    await vi.waitFor(() => expect(load).toHaveBeenCalled());
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('shows unavailable as text with a retry that calls the API again', async () => {
     const load = vi.fn(() => Promise.reject(new Error('down')));
     renderOverview(load);
 
-    expect(await screen.findByText('Unavailable')).toBeTruthy();
+    expect((await screen.findByRole('alert')).textContent).toContain('Unavailable');
     fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
-    expect(await screen.findByText('Unavailable')).toBeTruthy();
+    expect((await screen.findByRole('alert')).textContent).toContain('Unavailable');
     expect(load).toHaveBeenCalledTimes(2);
   });
 
   it('says that an empty view is not the same as no impact', () => {
     renderOverview(() => new Promise(() => undefined));
     expect(screen.getByText(/does not mean that nothing is affected/)).toBeTruthy();
-    expect(screen.getByText('Checking…')).toBeTruthy();
   });
 
   it('renders in Polish', async () => {
     renderOverview(() => Promise.resolve({ product: 'Aftory', version: '0.1.0', apiVersion: 'v1' }), 'pl');
-    expect(await screen.findByText('Połączono')).toBeTruthy();
-    expect(screen.getByRole('heading', { level: 1, name: 'Przegląd' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Przegląd' })).toBeTruthy();
   });
 
-  it('lists campaigns by urgency with expiring results and source problems', async () => {
+  it('lists what waits for somebody, most urgent first, then the campaigns', async () => {
     const data: OverviewData = {
       campaigns: [
         {
@@ -89,23 +91,46 @@ describe('Overview', () => {
           loadInfo={() => new Promise(() => undefined)}
           loadOverview={() => Promise.resolve(data)}
           loadFleet={() => new Promise(() => undefined)}
+          loadAlerts={() => Promise.resolve({ items: [alert('CVE-2026-1', 'high'), alert('CVE-2026-2', 'immediate')], total: 2 })}
         />
       </I18nProvider>,
     );
     expect(await screen.findByRole('link', { name: 'Log4Shell in Lab App' })).toBeTruthy();
-    expect(screen.getByText('review needed')).toBeTruthy();
-    expect(screen.getByText('1 new waiting for a decision')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'north-prod' })).toBeTruthy();
-    expect(screen.getByText('no data for over 24 h')).toBeTruthy();
-    expect(screen.getByText('1 jobs are retrying and 0 have run out of attempts.')).toBeTruthy();
+    const todo = screen.getByRole('region', { name: 'To do' });
+    await within(todo).findByText('2 new security alerts');
+    expect([...todo.querySelectorAll('.todo__title')].map((x) => x.textContent)).toEqual([
+      '2 new security alerts',
+      'Log4Shell in Lab App: needs another look',
+      '1 installation still affected',
+      '1 installation to verify',
+      '1 new installation outside the campaign',
+      '1 confirmation expires within 7 days',
+      'Monitoring: no data for over 24 h',
+      'Failing jobs',
+    ]);
+    expect(within(todo).getByText(/^Most urgent: CVE-2026-2 in Lab App\./)).toBeTruthy();
+    expect(within(todo).getByRole('link', { name: 'Get the data' }).getAttribute('href')).toBe('/campaigns/c1?tab=plan');
+    expect(within(todo).getByRole('link', { name: 'north-prod' })).toBeTruthy();
+    expect(within(todo).getByText('1 jobs are retrying and 0 have run out of attempts.')).toBeTruthy();
+    const row = screen.getByRole('link', { name: 'Log4Shell in Lab App' }).closest('tr') as HTMLElement;
+    expect(within(row).getAllByText('1 of 3')).toHaveLength(3);
     expect(screen.getByText('Closed campaigns with no change: 4.')).toBeTruthy();
     // A viewer sees the source but not a link into the integration settings.
-    expect(screen.queryByRole('link', { name: 'Monitoring' })).toBeNull();
+    expect(within(todo).queryByRole('link', { name: 'Check integration' })).toBeNull();
     expect(screen.queryByText(/does not mean that nothing is affected/)).toBeNull();
   });
 
   it('shows an administrator of a new organisation what is still open, and no empty view over existing data', async () => {
-    const quiet = { campaigns: [], sources: [], expiring: [], totals: {}, closedCampaigns: 0, truncated: false, jobs: { failing: 0, deadLettered: 0 }, evaluatedAt: '2026-12-24T10:00:00Z' } as unknown as OverviewData;
+    const quiet = {
+      campaigns: [],
+      sources: [],
+      expiring: [],
+      totals: {},
+      closedCampaigns: 0,
+      truncated: false,
+      jobs: { failing: 0, deadLettered: 0 },
+      evaluatedAt: '2026-12-24T10:00:00Z',
+    } as unknown as OverviewData;
     const fleet = {
       installations: 4,
       nodesFresh: 0,
@@ -139,7 +164,7 @@ describe('Overview', () => {
 
     cleanup();
     show(['viewer'], 0);
-    expect(await screen.findByRole('heading', { name: 'Fleet' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Versions at customers' })).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'First steps' })).toBeNull();
     expect(screen.queryByText('No data yet')).toBeNull();
   });
@@ -162,11 +187,40 @@ describe('Overview', () => {
         />
       </I18nProvider>,
     );
-    expect(await screen.findByRole('heading', { name: 'Fleet' })).toBeTruthy();
-    expect(screen.getByText(/separate from vulnerability exposure/)).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Versions at customers' })).toBeTruthy();
     expect(screen.getByRole('link', { name: '3' }).getAttribute('href')).toBe('/fleet?update=overdue');
-    expect(screen.getByRole('link', { name: '2' }).getAttribute('href')).toBe('/fleet?consistency=divergent');
-    // Installations without current evidence: everything that is not fresh, never hidden.
-    expect(screen.getByRole('link', { name: '4' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: '2' }).getAttribute('href')).toBe('/fleet?update=current');
+    expect(screen.getByRole('link', { name: '0' }).getAttribute('href')).toBe('/fleet?update=unknown');
+  });
+
+  it('says that alerts are missing from the list instead of calling it empty', async () => {
+    const quiet = {
+      campaigns: [],
+      sources: [],
+      expiring: [],
+      totals: {},
+      closedCampaigns: 2,
+      truncated: false,
+      jobs: { failing: 0, deadLettered: 0 },
+      evaluatedAt: '2026-12-24T10:00:00Z',
+    } as unknown as OverviewData;
+    const show = (loadAlerts: Parameters<typeof Overview>[0]['loadAlerts']) =>
+      render(
+        <I18nProvider initialLocale="en">
+          <Overview
+            tenant={{ tenantId: 't1', slug: 'acme', name: 'Acme', roles: ['viewer'] }}
+            loadInfo={() => new Promise(() => undefined)}
+            loadOverview={() => Promise.resolve(quiet)}
+            loadFleet={() => new Promise(() => undefined)}
+            loadAlerts={loadAlerts}
+          />
+        </I18nProvider>,
+      );
+    show(() => Promise.reject(new Error('down')));
+    expect(await screen.findByText(/Security alerts could not be loaded/)).toBeTruthy();
+    expect(screen.queryByText(/Nothing waits/)).toBeNull();
+    cleanup();
+    show(() => Promise.resolve({ items: [], total: 0 }));
+    expect(await screen.findByText('Nothing waits in campaigns, alerts or integrations.')).toBeTruthy();
   });
 });

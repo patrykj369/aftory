@@ -17,7 +17,20 @@ export const pollMs = 1000;
  * Verification plan of a campaign (FR-052–055, WF-04 steps 3–5): settings, the computed plan with its explanation,
  * earlier plans, and approval into campaign tasks. A stale plan has to be computed again before approval.
  */
-export function PlanPanel({ tenant, client, campaignId, canEdit }: { tenant: Membership; client: PlanClient; campaignId: string; canEdit: boolean }) {
+export function PlanPanel({
+  tenant,
+  client,
+  campaignId,
+  canEdit,
+  onApproved,
+}: {
+  tenant: Membership;
+  client: PlanClient;
+  campaignId: string;
+  canEdit: boolean;
+  /** Approval made tasks in the campaign, so the page around has to read them. */
+  onApproved?: () => void;
+}) {
   const { t, formatDateTime } = useI18n();
   const [plans, setPlans] = useState<Plan[] | null>(null);
   const [listVersion, setListVersion] = useState(0);
@@ -94,6 +107,7 @@ export function PlanPanel({ tenant, client, campaignId, canEdit }: { tenant: Mem
         setBusy(false);
         setMessage({ text: t('plan.approved').replace('{created}', String(a.created)).replace('{reused}', String(a.reused)), alert: false });
         setTick((n) => n + 1);
+        onApproved?.();
       },
       (err: unknown) => {
         setBusy(false);
@@ -350,7 +364,7 @@ function PlanView({
           <p>
             <span className="status status-ok">{t('plan.approvedTag')}</span>{' '}
             {t('plan.approvedAt').replace('{time}', formatDateTime(new Date(plan.approvedAt)))}{' '}
-            <Link href={`/campaigns/${campaignId}`}>{t('plan.toTasks')}</Link>
+            <Link href={`/campaigns/${campaignId}?tab=tasks`}>{t('plan.toTasks')}</Link>
           </p>
         ) : (
           canEdit &&

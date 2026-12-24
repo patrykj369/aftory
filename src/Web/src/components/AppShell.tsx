@@ -6,6 +6,7 @@ import { locales } from '../i18n/messages';
 import { inSettings, isWithin, menu, sees, settings, settingsEntry, type Entry, type MenuEntry } from '../navigation';
 import { Link } from '../router';
 import { Wordmark } from './Brand';
+import { Tabs } from './Tabs';
 
 function NavLink({ entry, path, within }: { entry: Entry; path: string; within: boolean }) {
   const { t } = useI18n();
@@ -27,19 +28,7 @@ function SectionTabs({ entry, path, tenant }: { entry: MenuEntry | undefined; pa
   const { t } = useI18n();
   const tabs = (entry?.tabs ?? []).filter((s) => sees(tenant, s));
   if (!entry || tabs.length < 2 || !tabs.some((s) => s.href === path)) return null;
-  return (
-    <nav className="section-tabs" aria-label={t(entry.key)}>
-      <ul>
-        {tabs.map((s) => (
-          <li key={s.key}>
-            <Link href={s.href} aria-current={s.href === path ? 'page' : undefined}>
-              {t(s.key)}
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </nav>
-  );
+  return <Tabs label={t(entry.key)} items={tabs.map((s) => ({ href: s.href, label: t(s.key), current: s.href === path }))} />;
 }
 
 /** Up to two letters for the avatar: first letters of the first two words, or the first two characters. */

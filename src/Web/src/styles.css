@@ -525,6 +525,143 @@ input[type='time']:focus-within {
 .topbar__ask {
   text-decoration: none;
 }
+.text-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.details > summary {
+  width: fit-content;
+  color: var(--muted);
+  cursor: pointer;
+}
+.details > summary:hover {
+  color: var(--text);
+}
+.details[open] > summary {
+  margin-bottom: 10px;
+}
+.notice--action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* What waits for somebody (Overview): one line of what, one of why, one place to go. */
+.todo,
+.todo__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.todo__list {
+  display: grid;
+  gap: 4px;
+}
+.todo__item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px 24px;
+  align-items: center;
+  padding: 14px 0;
+  border-top: 1px solid var(--border);
+}
+.todo__item:first-child {
+  border-top: 0;
+}
+.todo__item > div {
+  display: grid;
+  gap: 2px;
+}
+.todo__title {
+  font-size: 15px;
+  font-weight: 600;
+}
+.todo__item .details {
+  margin-top: 6px;
+}
+a.button-secondary {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+/* The head of a campaign: facts on the left, closing it on the right. */
+.campaign-head {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 16px 32px;
+  align-items: start;
+}
+.campaign-head > div {
+  display: grid;
+  gap: 8px;
+}
+.campaign-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 18px;
+}
+.campaign-side {
+  justify-items: end;
+  max-width: 300px;
+  text-align: right;
+}
+.count-filters {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.count-filter {
+  display: grid;
+  gap: 2px;
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-m);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.count-filter:hover {
+  background: var(--elevated);
+}
+.count-filter[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--elevated);
+}
+.count-filter__n {
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 30px;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 760px) {
+  .todo__item,
+  .campaign-head {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .todo__item > .button-secondary {
+    justify-self: start;
+  }
+  .campaign-side {
+    justify-items: start;
+    max-width: none;
+    text-align: left;
+  }
+  .count-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 .crumb {
   margin-bottom: -12px;
 }

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+import { useEffect } from 'react';
 import { AppShell } from './components/AppShell';
 import { LicenseNotice } from './components/LicenseNotice';
 import { UpdateNotice } from './components/UpdateNotice';
@@ -33,7 +34,6 @@ import { SecurityAlertDetail, SecurityAlerts } from './pages/SecurityAlerts';
 import { AlertRules } from './pages/AlertRules';
 import { MyAlerts } from './pages/MyAlerts';
 import { Overview } from './pages/Overview';
-import { Planner } from './pages/Planner';
 import { ProductDetail } from './pages/ProductDetail';
 import { Products } from './pages/Products';
 import { Questions } from './pages/Questions';
@@ -49,8 +49,17 @@ import { Vulnerabilities } from './pages/Vulnerabilities';
 import { VulnerabilityIntake } from './pages/VulnerabilityIntake';
 import { VulnerabilityReportDetail, VulnerabilityReports } from './pages/VulnerabilityReports';
 import { NoOrganisation, PageMissing, SessionProblem, SignIn } from './pages/SignIn';
-import { currentSearch, usePath } from './router';
+import { currentSearch, navigate, usePath } from './router';
 import { hasAnyRole, useSession } from './session/SessionProvider';
+
+/** The verification plan used to have a page of its own; its address leads to the campaign it named, or to the list. */
+function PlanAddress() {
+  useEffect(() => {
+    const id = new URLSearchParams(currentSearch()).get('campaignId');
+    navigate(id ? `/campaigns/${encodeURIComponent(id)}?tab=plan` : '/campaigns', { replace: true });
+  }, []);
+  return null;
+}
 
 export function App() {
   const path = usePath();
@@ -108,7 +117,7 @@ export function App() {
   else if (path === '/fleet/reports') page = <FleetReports key={tenant.tenantId} tenant={tenant} />;
   else if (path === '/vulnerabilities') page = <Vulnerabilities key={tenant.tenantId} tenant={tenant} />;
   else if (evidenceId) page = <Evidence key={`${tenant.tenantId}:${evidenceId}`} tenant={tenant} evidenceId={evidenceId} />;
-  else if (path === '/planner') page = <Planner key={tenant.tenantId} tenant={tenant} />;
+  else if (path === '/planner') page = <PlanAddress />;
   else if (path === '/campaigns') page = <Campaigns key={tenant.tenantId} tenant={tenant} />;
   else if (campaignId) page = <CampaignDetail key={`${tenant.tenantId}:${campaignId}`} tenant={tenant} campaignId={campaignId} />;
   else if (path === '/integrations' && canSeeSources)

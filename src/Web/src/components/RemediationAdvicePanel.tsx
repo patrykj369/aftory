@@ -22,7 +22,7 @@ function stepHref(step: AdviceStep, scope: AdviceScope, vulnerabilityId: string 
     case 'open_campaign':
       return `/campaigns?vulnerabilityId=${v}${step.records[0] ? `&productId=${encodeURIComponent(step.records[0].id)}` : ''}`;
     case 'compute_plan':
-      return 'campaignId' in scope ? `/planner?campaignId=${encodeURIComponent(scope.campaignId)}` : null;
+      return 'campaignId' in scope ? `/campaigns/${encodeURIComponent(scope.campaignId)}?tab=plan` : null;
     case 'check_reporting':
       return '/cra';
     default:

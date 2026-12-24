@@ -5,7 +5,8 @@ import * as campaignsApi from '../api/campaigns';
 import { finalTaskStatuses, taskTypes, type CampaignDetail as Detail, type CampaignExceptionRecord, type CampaignTask, type TaskType } from '../api/campaigns';
 import { ApiError } from '../api/client';
 import type { Membership } from '../api/identity';
-import { decidedStates, undecidedStates, type ExposureRow } from '../api/impact';
+import { undecidedStates, type ExposureRow } from '../api/impact';
+import type { InstallationState } from '../api/installedBase';
 import * as reportsApi from '../api/reports';
 import { stateTag } from '../components/Exposure';
 import type { AiAssistClient } from '../components/AiAssist';
@@ -13,12 +14,14 @@ import { RemediationAdvicePanel, type AdviceClient } from '../components/Remedia
 import { CustomerNoticeLink } from '../components/CustomerNoticeLink';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
-import { Link } from '../router';
-import { ClosurePanel, CommunicationsPanel, ExceptionsPanel, type ClosureClient } from './CampaignClosure';
+import { Tabs } from '../components/Tabs';
+import { TechnicalDetails } from '../components/TechnicalDetails';
+import { Link, useSearchParam } from '../router';
+import { ClosureAction, ClosureForm, ClosureHistory, CommunicationsPanel, ExceptionsPanel, type ClosureClient } from './CampaignClosure';
+import { CampaignPlan, type PlannerClient } from './CampaignPlan';
 import { ReportsPanel, type ReportsClient } from './CampaignReports';
 import { campaignStatusTag } from './Campaigns';
 import * as jiraApi from '../api/jira';
-import { questionHref } from '../api/questions';
 import { TaskJira, useCampaignJira, type JiraClient } from './Jira';
 import { canEditRegistry } from './Products';
 
@@ -33,15 +36,24 @@ const defaultClient: CampaignClient = {
 
 type Load = { kind: 'loading' } | { kind: 'missing' } | { kind: 'failed' } | { kind: 'ready'; value: Detail };
 
+const tabs = ['installations', 'plan', 'tasks', 'communication', 'exceptions', 'reports'] as const;
+type Tab = (typeof tabs)[number];
+
+/** What the list shows: the five undecided states stand together, because each of them asks somebody to check. */
+type Group = 'affected' | 'undecided' | 'resolved';
+const groupOf = (state: InstallationState): Group => (state === 'affected' ? 'affected' : undecidedStates.includes(state) ? 'undecided' : 'resolved');
+const groupOrder: Group[] = ['affected', 'undecided', 'resolved'];
+
 /**
- * One campaign (FR-060/061): the live state of every installation in scope, new installations waiting for a
- * decision, excluded ones with their reasons, the target release and the tasks. The page never sets a state.
+ * One campaign (FR-060/061): how many installations are affected, need checking or are done, and what each of them needs
+ * next. Everything else about the campaign is one tab away. The states come from the server; the page never sets one.
  */
 export function CampaignDetail({
   tenant,
   campaignId,
   client = defaultClient,
   jira = jiraApi,
+  planner,
   reporting,
   aiClient,
 }: {
@@ -49,10 +61,15 @@ export function CampaignDetail({
   campaignId: string;
   client?: CampaignClient;
   jira?: JiraClient;
+  planner?: PlannerClient;
   reporting?: AdviceClient;
   aiClient?: AiAssistClient;
 }) {
   const { t, formatDateTime, formatDate } = useI18n();
+  const asked = useSearchParam('tab');
+  const tab: Tab = tabs.find((x) => x === asked) ?? 'installations';
+  const [panel, setPanel] = useState<'closure' | 'target' | null>(null);
+  const [group, setGroup] = useState<Group | 'all'>('all');
   const [load, setLoad] = useState<Load>({ kind: 'loading' });
   const [version, setVersion] = useState(0);
   const [advised, setAdvised] = useState(0);
@@ -114,22 +131,59 @@ export function CampaignDetail({
   const scope = (action: 'include' | 'exclude', ids: string[], reason?: string) =>
     run(client.changeScope(tenant.tenantId, c.id, action, c.scopeRevision, ids, reason));
 
-  const sum = (states: string[]) => states.reduce((n, s) => n + (detail.totals[s as keyof typeof detail.totals] ?? 0), 0);
   const installationNames = new Map(detail.installations.map((r) => [r.exposure.installationId, r.exposure.installationExternalId]));
+  const count = (g: Group) => detail.installations.filter((r) => groupOf(r.exposure.state) === g).length;
+  const openTasks = detail.tasks.filter((x) => !finalTaskStatuses.includes(x.status)).length;
+  const inForce = detail.exceptions.filter((x) => x.inForce);
+  const exceptionEnds = new Map(inForce.map((x) => [x.installationId, x.expiresAt]));
+  const nextOf = (r: ExposureRow) => {
+    const until = exceptionEnds.get(r.installationId);
+    if (until && groupOf(r.state) !== 'resolved') return t('campaign.next.exception').replace('{date}', formatDate(new Date(until)));
+    if (r.reason === 'node_affected' && detail.targetRelease) return t('campaign.next.install').replace('{release}', detail.targetRelease.externalId);
+    return t(`campaign.next.${r.reason}` as MessageKey);
+  };
+  const toggle = (which: 'closure' | 'target') => setPanel((p) => (p === which ? null : which));
 
   return (
     <>
-      <header className="page-header">
-        <p className="hint">
-          <Link href="/campaigns">{t('campaigns.title')}</Link>
-        </p>
-        <h1>{c.title}</h1>
-        <p className="lead">
-          <Link href={`/vulnerabilities?vulnerabilityId=${encodeURIComponent(c.vulnerabilityId)}`} className="mono">
-            {c.vulnerabilityId}
-          </Link>{' '}
-          · <Link href={`/products/${c.productId}`}>{c.productName}</Link>
-        </p>
+      <header className="page-header campaign-head">
+        <div>
+          <p className="hint">
+            <Link href="/campaigns">{t('campaigns.title')}</Link>
+          </p>
+          <h1>{c.title}</h1>
+          <p className="campaign-facts">
+            <span className={`${campaignStatusTag(c.status)} tag--flush`}>{t(`campaign.status.${c.status}` as MessageKey)}</span>
+            <span>
+              {t('campaigns.due')}: {c.dueAt ? <time dateTime={c.dueAt}>{formatDate(new Date(c.dueAt))}</time> : t('campaign.noDue')}
+            </span>
+            <span>
+              {t('campaigns.owner')}: {c.ownerRef}
+            </span>
+            <span>
+              {t('campaign.target')}:{' '}
+              {detail.targetRelease ? (
+                <Link href={`/releases/${detail.targetRelease.id}`} className="mono">
+                  {detail.targetRelease.externalId}
+                </Link>
+              ) : (
+                t('campaign.targetNone')
+              )}{' '}
+              {canEdit && (
+                <button type="button" className="text-button" aria-expanded={panel === 'target'} onClick={() => toggle('target')}>
+                  {t(detail.targetRelease ? 'campaign.targetChange' : 'campaign.targetChoose')}
+                </button>
+              )}
+            </span>
+          </p>
+          <p className="hint">
+            <Link href={`/vulnerabilities?vulnerabilityId=${encodeURIComponent(c.vulnerabilityId)}`} className="mono">
+              {c.vulnerabilityId}
+            </Link>{' '}
+            · <Link href={`/products/${c.productId}`}>{c.productName}</Link>
+          </p>
+        </div>
+        <ClosureAction tenant={tenant} detail={detail} open={panel === 'closure'} onOpen={() => toggle('closure')} />
       </header>
 
       {message && (
@@ -137,199 +191,176 @@ export function CampaignDetail({
           {message}
         </p>
       )}
-
-      <section className="panel" aria-labelledby="campaign-facts">
-        <h2 id="campaign-facts" className="visually-hidden">
-          {t('campaigns.status')}
-        </h2>
-        <dl className="facts">
-          <div>
-            <dt>{t('campaigns.status')}</dt>
-            <dd>
-              <span className={`${campaignStatusTag(c.status)} tag--flush`}>{t(`campaign.status.${c.status}` as MessageKey)}</span>
-            </dd>
-          </div>
-          <div>
-            <dt>{t('campaigns.owner')}</dt>
-            <dd>{c.ownerRef}</dd>
-          </div>
-          <div>
-            <dt>{t('campaigns.due')}</dt>
-            <dd>{c.dueAt ? <time dateTime={c.dueAt}>{formatDate(new Date(c.dueAt))}</time> : '—'}</dd>
-          </div>
-          <div>
-            <dt>{t('campaign.target')}</dt>
-            <dd>
-              {detail.targetRelease ? (
-                <Link href={`/releases/${detail.targetRelease.id}`} className="mono">
-                  {detail.targetRelease.externalId}
-                </Link>
-              ) : (
-                t('campaign.targetNone')
-              )}
-            </dd>
-          </div>
-          <div>
-            <dt>{t('campaign.revision')}</dt>
-            <dd>{c.scopeRevision}</dd>
-          </div>
-        </dl>
-        {canEdit && (
+      {detail.closure.reviewRequired && (
+        <p className="notice" role="alert">
+          {t('closure.reviewRequired')}
+        </p>
+      )}
+      {panel === 'closure' && <ClosureForm tenant={tenant} client={client} detail={detail} busy={busy} run={run} onDone={() => setPanel(null)} />}
+      {panel === 'target' && (
+        <section className="panel" aria-labelledby="campaign-target">
+          <h2 id="campaign-target">{t('campaign.target')}</h2>
           <TargetRelease
             candidates={detail.targetCandidates}
             current={detail.targetRelease}
             busy={busy}
             onSave={(id) =>
-              run(
-                client.updateCampaign(tenant.tenantId, c.id, {
-                  targetReleaseId: id,
-                }),
-              )
+              run(client.updateCampaign(tenant.tenantId, c.id, { targetReleaseId: id })).then((ok) => {
+                if (ok) setPanel(null);
+                return ok;
+              })
             }
-          />
-        )}
-      </section>
-
-      <ClosurePanel tenant={tenant} client={client} detail={detail} busy={busy} run={run} />
-      <RemediationAdvicePanel tenant={tenant} scope={{ campaignId: c.id }} version={advised} client={reporting} aiClient={aiClient} />
-
-      {detail.newInstallations.length > 0 && (
-        <section className="panel campaign-new" aria-labelledby="campaign-new">
-          <h2 id="campaign-new">{t('campaign.new.title')}</h2>
-          <p>{t('campaign.new.lead').replace('{count}', String(detail.newInstallations.length))}</p>
-          <ScopeTable
-            rows={detail.newInstallations.map((exposure) => ({ exposure }))}
-            canEdit={canEdit}
-            busy={busy}
-            onInclude={(id) => scope('include', [id])}
-            onExclude={(id, reason) => scope('exclude', [id], reason)}
           />
         </section>
       )}
 
-      <section className="panel" aria-labelledby="campaign-scope">
-        <div className="panel-head">
-          <h2 id="campaign-scope">{t('campaign.inScope')}</h2>
-          <Link href={`/vulnerabilities?vulnerabilityId=${encodeURIComponent(c.vulnerabilityId)}`} className="exposure__all">
-            {t('campaign.impact')}
-          </Link>
-          <Link href={`/planner?campaignId=${c.id}`} className="exposure__all campaign-plan-link">
-            {t('campaign.planCoverage')}
-          </Link>
-          <Link href={questionHref('campaign_blockers', { campaignId: c.id })} className="exposure__all campaign-plan-link">
-            {t('questions.q.campaign_blockers')}
-          </Link>
-        </div>
-        <p>
-          {t('campaign.inScopeLead')
-            .replace('{count}', String(detail.installations.length))
-            .replace('{decided}', String(sum(decidedStates)))
-            .replace('{undecided}', String(sum(undecidedStates)))}
-        </p>
-        <div className="impact-totals">
-          {[
-            { label: 'impact.decided', states: decidedStates },
-            { label: 'impact.undecided', states: undecidedStates },
-          ].map((group) => (
-            <div key={group.label} className="impact-totals__group" role="group" aria-label={t(group.label as MessageKey)}>
-              <span className="hint">{t(group.label as MessageKey)}</span>
-              <div className="impact-totals__row">
-                {group.states.map((s) => (
-                  <span key={s} className="impact-total impact-total--static">
-                    <span className="impact-total__count">{detail.totals[s] ?? 0}</span>
-                    <span className={`${stateTag(s)} tag--flush`}>{t(`exposure.state.${s}` as MessageKey)}</span>
-                  </span>
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
-        {detail.installations.length === 0 ? (
-          <p className="hint">{t('campaign.noScope')}</p>
-        ) : (
-          <ScopeTable
-            rows={detail.installations.map((r) => ({
-              exposure: r.exposure,
-              note: r.inclusionReason === 'added_by_user' ? t('campaign.addedIn').replace('{revision}', String(r.includedInRevision)) : null,
-            }))}
-            canEdit={canEdit}
-            busy={busy}
-            onExclude={(id, reason) => scope('exclude', [id], reason)}
-          />
-        )}
+      <Tabs
+        label={c.title}
+        items={tabs.map((x) => ({
+          href: x === 'installations' ? `/campaigns/${c.id}` : `/campaigns/${c.id}?tab=${x}`,
+          label: t(`campaign.tab.${x}` as MessageKey),
+          current: x === tab,
+          count: x === 'tasks' ? openTasks : x === 'exceptions' ? inForce.length : undefined,
+        }))}
+      />
 
-        {detail.excluded.length > 0 && (
-          <div className="subsection">
-            <h3>{t('campaign.excluded')}</h3>
-            <ul className="campaign-excluded">
-              {detail.excluded.map((x) => (
-                <li key={x.installationId}>
-                  <span>
-                    <Link href={`/installations/${x.installationId}`} className="mono">
-                      {x.installationExternalId}
-                    </Link>
-                    <span className="observation__sub">{x.reason}</span>
-                    <span className="hint observation__sub">{t('campaign.excludedOn').replace('{time}', formatDateTime(new Date(x.excludedAt)))}</span>
-                  </span>
-                  {canEdit && (
-                    <button type="button" className="button-quiet" disabled={busy} onClick={() => scope('include', [x.installationId])}>
-                      {t('campaign.restore')}
-                    </button>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-        <p className="hint exposure__basis">
-          {t('impact.basis')
-            .replace('{policy}', String(detail.policyRevision))
-            .replace('{time}', formatDateTime(new Date(detail.evaluatedAt)))}
-        </p>
-      </section>
-
-      <section className="panel" aria-labelledby="campaign-tasks">
-        <h2 id="campaign-tasks">{t('campaign.tasks')}</h2>
-        <p className="hint">{t('campaign.tasksLead')}</p>
-        {detail.tasks.length === 0 ? (
-          <p className="hint">{t('campaign.noTasks')}</p>
-        ) : (
-          <ul className="campaign-tasks">
-            {detail.tasks.map((task) => (
-              <TaskItem
-                key={task.id}
-                task={task}
-                installation={task.installationId ? (installationNames.get(task.installationId) ?? null) : null}
+      {tab === 'installations' && (
+        <>
+          {detail.newInstallations.length > 0 && (
+            <section className="panel campaign-new" aria-labelledby="campaign-new">
+              <h2 id="campaign-new">{t('campaign.new.title')}</h2>
+              <p>{t('campaign.new.lead').replace('{count}', String(detail.newInstallations.length))}</p>
+              <ScopeTable
+                rows={detail.newInstallations}
                 canEdit={canEdit}
                 busy={busy}
-                onChange={(changes) => run(client.updateTask(tenant.tenantId, task.id, changes))}
-              >
-                <TaskJira
-                  tenant={tenant}
-                  client={jira}
-                  taskId={task.id}
-                  link={jiraLinks.links.get(task.id)}
-                  canLink={jiraLinks.canLink}
-                  canEdit={canEdit}
-                  onChanged={jiraLinks.reload}
-                />
-              </TaskItem>
-            ))}
-          </ul>
-        )}
-        {canEdit && (
-          <NewTask
-            installations={detail.installations.map((r) => r.exposure)}
-            busy={busy}
-            onAdd={(input) => run(client.createTask(tenant.tenantId, c.id, input))}
-          />
-        )}
-      </section>
+                onInclude={(id) => scope('include', [id])}
+                onExclude={(id, reason) => scope('exclude', [id], reason)}
+              />
+            </section>
+          )}
 
-      <ExceptionsPanel tenant={tenant} client={client} detail={detail} busy={busy} run={run} />
-      <CustomerNoticeLink tenant={tenant} productId={c.productId} vulnerabilityId={c.vulnerabilityId} />
-      <CommunicationsPanel tenant={tenant} client={client} detail={detail} canEdit={canEdit} />
-      <ReportsPanel tenant={tenant} campaignId={c.id} client={client} />
+          <section className="panel" aria-labelledby="campaign-scope">
+            <h2 id="campaign-scope">{t('campaign.inScope')}</h2>
+            <div className="count-filters" role="group" aria-label={t('campaign.filter')}>
+              {[...groupOrder, 'all' as const].map((g) => (
+                <button key={g} type="button" className={`count-filter count-filter--${g}`} aria-pressed={group === g} onClick={() => setGroup(g)}>
+                  <span className="count-filter__n">{g === 'all' ? detail.installations.length : count(g)}</span>
+                  {t(g === 'resolved' && (detail.totals.not_affected ?? 0) > 0 ? 'campaign.group.resolvedOrNot' : (`campaign.group.${g}` as MessageKey))}
+                </button>
+              ))}
+            </div>
+            {detail.installations.length === 0 ? (
+              <p className="hint">{t('campaign.noScope')}</p>
+            ) : (
+              <ScopeTable
+                rows={groupOrder
+                  .filter((g) => group === 'all' || group === g)
+                  .flatMap((g) => detail.installations.map((r) => r.exposure).filter((r) => groupOf(r.state) === g))}
+                next={nextOf}
+                canEdit={canEdit}
+                busy={busy}
+                onExclude={(id, reason) => scope('exclude', [id], reason)}
+              />
+            )}
+
+            {detail.excluded.length > 0 && (
+              <details className="details">
+                <summary>
+                  {t('campaign.excluded')} ({detail.excluded.length})
+                </summary>
+                <ul className="campaign-excluded">
+                  {detail.excluded.map((x) => (
+                    <li key={x.installationId}>
+                      <span>
+                        <Link href={`/installations/${x.installationId}`} className="mono">
+                          {x.installationExternalId}
+                        </Link>
+                        <span className="observation__sub">{x.reason}</span>
+                        <span className="hint observation__sub">{t('campaign.excludedOn').replace('{time}', formatDateTime(new Date(x.excludedAt)))}</span>
+                      </span>
+                      {canEdit && (
+                        <button type="button" className="button-quiet" disabled={busy} onClick={() => scope('include', [x.installationId])}>
+                          {t('campaign.restore')}
+                        </button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
+            <TechnicalDetails
+              items={[
+                { label: t('details.evaluatedAt'), value: formatDateTime(new Date(detail.evaluatedAt)) },
+                { label: t('campaign.revision'), value: c.scopeRevision },
+                { label: t('details.policy'), value: detail.policyRevision },
+              ]}
+            />
+          </section>
+        </>
+      )}
+
+      {tab === 'plan' && <CampaignPlan tenant={tenant} campaignId={c.id} client={planner} onApproved={() => setVersion((v) => v + 1)} />}
+
+      {tab === 'tasks' && (
+        <>
+          <section className="panel" aria-labelledby="campaign-tasks">
+            <h2 id="campaign-tasks">{t('campaign.tasks')}</h2>
+            <p className="hint">{t('campaign.tasksLead')}</p>
+            {detail.tasks.length === 0 ? (
+              <p className="hint">{t('campaign.noTasks')}</p>
+            ) : (
+              <ul className="campaign-tasks">
+                {detail.tasks.map((task) => (
+                  <TaskItem
+                    key={task.id}
+                    task={task}
+                    installation={task.installationId ? (installationNames.get(task.installationId) ?? null) : null}
+                    canEdit={canEdit}
+                    busy={busy}
+                    onChange={(changes) => run(client.updateTask(tenant.tenantId, task.id, changes))}
+                  >
+                    <TaskJira
+                      tenant={tenant}
+                      client={jira}
+                      taskId={task.id}
+                      link={jiraLinks.links.get(task.id)}
+                      canLink={jiraLinks.canLink}
+                      canEdit={canEdit}
+                      onChanged={jiraLinks.reload}
+                    />
+                  </TaskItem>
+                ))}
+              </ul>
+            )}
+            {canEdit && (
+              <NewTask
+                installations={detail.installations.map((r) => r.exposure)}
+                busy={busy}
+                onAdd={(input) => run(client.createTask(tenant.tenantId, c.id, input))}
+              />
+            )}
+          </section>
+
+          <RemediationAdvicePanel tenant={tenant} scope={{ campaignId: c.id }} version={advised} client={reporting} aiClient={aiClient} />
+        </>
+      )}
+
+      {tab === 'communication' && (
+        <>
+          <CustomerNoticeLink tenant={tenant} productId={c.productId} vulnerabilityId={c.vulnerabilityId} />
+          <CommunicationsPanel tenant={tenant} client={client} detail={detail} canEdit={canEdit} />
+        </>
+      )}
+
+      {tab === 'exceptions' && <ExceptionsPanel tenant={tenant} client={client} detail={detail} busy={busy} run={run} />}
+
+      {tab === 'reports' && (
+        <>
+          <ReportsPanel tenant={tenant} campaignId={c.id} client={client} />
+          <ClosureHistory tenant={tenant} client={client} detail={detail} />
+        </>
+      )}
     </>
   );
 }
@@ -380,12 +411,15 @@ function TargetRelease({
 
 function ScopeTable({
   rows,
+  next,
   canEdit,
   busy,
   onInclude,
   onExclude,
 }: {
-  rows: { exposure: ExposureRow; note?: string | null }[];
+  rows: ExposureRow[];
+  /** What this installation needs; left out where the scope itself is still to be decided. */
+  next?: (row: ExposureRow) => string;
   canEdit: boolean;
   busy: boolean;
   onInclude?: (installationId: string) => void;
@@ -405,6 +439,7 @@ function ScopeTable({
     });
   };
 
+  if (rows.length === 0) return <p className="hint">{t('impact.none')}</p>;
   return (
     <div className="table-wrap">
       <table className="table table--stack">
@@ -412,8 +447,8 @@ function ScopeTable({
           <tr>
             <th scope="col">{t('base.installation')}</th>
             <th scope="col">{t('impact.state')}</th>
-            <th scope="col">{t('exposure.gaps')}</th>
-            <th scope="col">{t('topology.validUntil')}</th>
+            {next && <th scope="col">{t('campaign.next')}</th>}
+            <th scope="col">{t('campaign.confirmedUntil')}</th>
             {canEdit && (
               <th scope="col">
                 <span className="visually-hidden">{t('campaigns.scope')}</span>
@@ -422,7 +457,7 @@ function ScopeTable({
           </tr>
         </thead>
         <tbody>
-          {rows.map(({ exposure: r, note }) => (
+          {rows.map((r) => (
             <tr key={r.installationId}>
               <td data-label={t('base.installation')}>
                 <Link href={`/installations/${r.installationId}`} className="mono">
@@ -431,14 +466,17 @@ function ScopeTable({
                 <span className="hint observation__sub">
                   {r.customer.name} · {t(`environment.${r.environment}` as MessageKey)}
                 </span>
-                {note && <span className="hint observation__sub">{note}</span>}
               </td>
               <td data-label={t('impact.state')}>
-                <span className={`${stateTag(r.state)} tag--flush`}>{t(`exposure.state.${r.state}` as MessageKey)}</span>
+                {groupOf(r.state) === 'undecided' ? (
+                  <span className="tag tag--review tag--flush">{t('impact.undecided')}</span>
+                ) : (
+                  <span className={`${stateTag(r.state)} tag--flush`}>{t(`exposure.state.${r.state}` as MessageKey)}</span>
+                )}
                 <span className="observation__sub">{t(`exposure.reason.${r.reason}` as MessageKey)}</span>
               </td>
-              <td data-label={t('exposure.gaps')}>{r.gaps}</td>
-              <td data-label={t('topology.validUntil')}>
+              {next && <td data-label={t('campaign.next')}>{next(r)}</td>}
+              <td data-label={t('campaign.confirmedUntil')}>
                 {r.validUntil ? <time dateTime={r.validUntil}>{formatDateTime(new Date(r.validUntil))}</time> : '—'}
               </td>
               {canEdit && (

@@ -6,7 +6,7 @@ Status: zaimplementowane w PSCP-033, do akceptacji w PR. Spełnia FR-054 (zatwie
 
 ## Ekran
 
-Strona „Plan weryfikacji” (do PSCP-129 „Planer luk”) po wyborze kampanii ma sekcję z planem:
+Zakładka „Plan weryfikacji” w kampanii (`/campaigns/{id}?tab=plan`) ma sekcję z planem:
 
 - **Ustawienia** (operator, Security Manager, administrator): budżet minut (puste pole oznacza brak budżetu), zgoda na kontakt z klientem i zgoda na raporty offline. „Oblicz plan” zleca obliczenie w tle.
 - **Obliczanie nie blokuje strony.** Plan w trakcie liczenia jest pokazany jako stan, a strona odczytuje go co sekundę, aż będzie gotowy (T-PL-03).

@@ -21,7 +21,7 @@ export function Evidence({
   evidenceId: string;
   client?: Pick<typeof impactApi, 'getEvidence'>;
 }) {
-  const { t, formatDateTime } = useI18n();
+  const { t, formatExact } = useI18n();
   const [load, setLoad] = useState<Load>({ kind: 'loading' });
 
   useEffect(() => {
@@ -43,7 +43,7 @@ export function Evidence({
   }
 
   const { observation: o, source } = load.value;
-  const time = (value: string | null) => (value ? <time dateTime={value}>{formatDateTime(new Date(value))}</time> : '—');
+  const time = (value: string | null) => (value ? <time dateTime={value}>{formatExact(new Date(value))}</time> : '—');
   return (
     <>
       <header className="page-header">
@@ -119,7 +119,10 @@ export function Evidence({
               <li key={r}>
                 {t(`recognition.reason.${r}` as MessageKey)}
                 {flaggedBy.has(r) && o.recognition && o.recognition.flaggedArtifacts.length > 0 && (
-                  <> <span className="mono">{o.recognition.flaggedArtifacts.join(', ')}</span></>
+                  <>
+                    {' '}
+                    <span className="mono">{o.recognition.flaggedArtifacts.join(', ')}</span>
+                  </>
                 )}
               </li>
             ))}
@@ -136,8 +139,7 @@ export function Evidence({
       <section className="panel" aria-labelledby="evidence-source">
         <h2 id="evidence-source">{t('evidence.source')}</h2>
         <p>
-          <strong>{source.name}</strong> · {t(`sources.type.${source.type}` as MessageKey)} ·{' '}
-          {t(`sources.state.${source.status}` as MessageKey)}
+          <strong>{source.name}</strong> · {t(`sources.type.${source.type}` as MessageKey)} · {t(`sources.state.${source.status}` as MessageKey)}
         </p>
         {source.status !== 'active' && <p className="notice">{t('evidence.sourceNotActive')}</p>}
       </section>

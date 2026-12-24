@@ -1,16 +1,12 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { CampaignSummary } from '../api/campaigns';
 import type { Membership, Role } from '../api/identity';
 import type { Coverage } from '../api/planner';
 import { I18nProvider } from '../i18n/I18nProvider';
-import { Planner, type PlannerClient } from './Planner';
+import { CampaignPlan, type PlannerClient } from './CampaignPlan';
 
-afterEach(() => {
-  cleanup();
-  window.history.replaceState(null, '', '/');
-});
+afterEach(cleanup);
 
 const tenant = (roles: Role[]): Membership => ({ tenantId: 't1', slug: 'acme', name: 'Acme', roles });
 
@@ -72,8 +68,6 @@ const coverage: Coverage = {
   evaluatedAt: '2026-12-02T12:00:00Z',
 };
 
-const summary = { campaign: { id: 'c1', title: 'GHSA-1 in Lab App' }, included: 2, excluded: 0, openTasks: 0 } as CampaignSummary;
-
 function client(over: Partial<PlannerClient> = {}): PlannerClient {
   return {
     getCoverage: vi.fn(() => Promise.resolve(coverage)),
@@ -81,7 +75,6 @@ function client(over: Partial<PlannerClient> = {}): PlannerClient {
     getPlan: vi.fn(() => Promise.reject(new Error('unused'))),
     computePlan: vi.fn(() => Promise.reject(new Error('unused'))),
     approvePlan: vi.fn(() => Promise.reject(new Error('unused'))),
-    listCampaigns: vi.fn(() => Promise.resolve({ items: [summary], sort: 'newest' as const, exploitSources: { kev: null, epss: null } })),
     ...over,
   };
 }
@@ -89,15 +82,14 @@ function client(over: Partial<PlannerClient> = {}): PlannerClient {
 const renderPage = (roles: Role[], api = client()) => {
   render(
     <I18nProvider initialLocale="en">
-      <Planner tenant={tenant(roles)} client={api} />
+      <CampaignPlan tenant={tenant(roles)} campaignId="c1" client={api} />
     </I18nProvider>,
   );
   return api;
 };
 
-describe('Planner', () => {
-  it('shows coverage of the chosen campaign: candidates with cost, exclusions with reasons, uncovered gaps', async () => {
-    window.history.replaceState(null, '', '/planner?campaignId=c1');
+describe('CampaignPlan', () => {
+  it('shows the data a campaign lacks: candidates with cost, exclusions with reasons, uncovered gaps', async () => {
     renderPage(['viewer']);
 
     expect(await screen.findByText('Missing data: 4. With an available action: 3, without one: 1.')).toBeTruthy();

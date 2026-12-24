@@ -49,6 +49,8 @@ Przed wydaniem pliku serwer jeszcze raz liczy skrót. Jeśli bajty w bazie nie z
 - **Źródła:** nieaktywowane, zawieszone albo od 24 godzin bez zdarzenia.
 - **Zadania w tle**, które się ponawiają albo wyczerpały próby.
 
+Ekran startowy (PSCP-131) składa z tego listę **Do zrobienia**: nowe alerty bezpieczeństwa (`GET /security-alerts?state=new`), kampanie do przeglądu, instalacje podatne, do sprawdzenia i nowe w każdej kampanii, kampanie gotowe do zamknięcia, wygasające potwierdzenia, źródła i zadania w tle. Każda pozycja ma liczbę, powód i jedno miejsce, do którego prowadzi. Widać osiem pierwszych, reszta otwiera się przyciskiem. Gdy alertów nie da się wczytać, ekran to mówi, zamiast pokazać pustą listę. Interfejs tylko sumuje stany podane przez API.
+
 Wszystko jest liczone przy odczycie. Zamknięte kampanie, których zamknięcie nadal obowiązuje, są tylko policzone.
 
 Stan aktualności wydań, EOL i rozbieżności węzłów z docs/04 przychodzi z przeglądem floty (PSCP-048, [docs/44](44_FLEET_DASHBOARD.md)).

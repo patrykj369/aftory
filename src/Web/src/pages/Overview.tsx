@@ -1,15 +1,14 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { listAlerts, type AlertPriority, type SecurityAlert } from '../api/alerts';
 import { listMembers, type Membership } from '../api/identity';
-import { decidedStates, undecidedStates } from '../api/impact';
-import type { InstallationState } from '../api/installedBase';
+import { undecidedStates } from '../api/impact';
 import { getFleet, type Fleet as FleetData } from '../api/fleet';
 import { listProducts } from '../api/products';
 import { getOverview, type Overview as OverviewData } from '../api/reports';
 import { listSources } from '../api/sources';
 import { fetchSystemInfo, type SystemInfo } from '../api/system';
 import { AfiFigure } from '../components/Brand';
-import { stateTag } from '../components/Exposure';
 import { FirstSteps, firstStepsOpen, useFirstSteps, type FirstStepsClient } from '../components/FirstSteps';
 import { MetricStrip } from '../components/Metric';
 import { useI18n } from '../i18n/I18nProvider';
@@ -18,33 +17,40 @@ import { Link } from '../router';
 import { hasAnyRole } from '../session/SessionProvider';
 import { campaignStatusTag } from './Campaigns';
 
-type ApiState =
-  | { kind: 'checking' }
-  | { kind: 'connected'; info: SystemInfo; checkedAt: Date }
-  | { kind: 'unavailable'; checkedAt: Date };
+type ApiState = { kind: 'checking' } | { kind: 'connected'; info: SystemInfo; checkedAt: Date } | { kind: 'unavailable'; checkedAt: Date };
 
 type OverviewState = { kind: 'loading' } | { kind: 'failed' } | { kind: 'ready'; value: OverviewData };
+
+type NewAlerts = { items: SecurityAlert[]; total: number } | 'failed' | null;
+
+/** The answer lists at most this many expiring results (Overview.cs), so that many means at least that many. */
+const EXPIRING_LIMIT = 20;
+/** The list stays readable: the rest opens with a button. */
+const SHOWN = 8;
+const urgency: Record<AlertPriority, number> = { immediate: 0, high: 1, normal: 2 };
 
 const firstStepsApi: FirstStepsClient = { listMembers, listProducts, listSources };
 
 /**
- * The start page (docs/04): campaigns that need someone, ordered by urgency, with their live state counts; results
- * about to expire; sources that are silent or stopped; failing jobs. Every number is computed on request.
+ * The start page (docs/04): a list of what waits for somebody, most urgent first, each with one place to go; then the
+ * campaigns and the versions customers run. Every number is computed by the server on request.
  */
 export function Overview({
   tenant = null,
   loadInfo = fetchSystemInfo,
   loadOverview = getOverview,
   loadFleet = getFleet,
+  loadAlerts = listAlerts,
   firstSteps = firstStepsApi,
 }: {
   tenant?: Membership | null;
   loadInfo?: typeof fetchSystemInfo;
   loadOverview?: typeof getOverview;
   loadFleet?: typeof getFleet;
+  loadAlerts?: typeof listAlerts;
   firstSteps?: FirstStepsClient;
 }) {
-  const { t, formatDateTime } = useI18n();
+  const { t, formatDateTime, formatDate } = useI18n();
   const [state, setState] = useState<ApiState>({ kind: 'checking' });
   const [attempt, setAttempt] = useState(0);
   const [overview, setOverview] = useState<OverviewState>({ kind: 'loading' });
@@ -77,6 +83,14 @@ export function Overview({
     return () => controller.abort();
   }, [loadFleet, tenant, attempt]);
 
+  const [alerts, setAlerts] = useState<NewAlerts>(null);
+  useEffect(() => {
+    if (!tenant) return;
+    const controller = new AbortController();
+    loadAlerts(tenant.tenantId, ['new'], controller.signal).then(setAlerts, () => !controller.signal.aborted && setAlerts('failed'));
+    return () => controller.abort();
+  }, [loadAlerts, tenant, attempt]);
+
   const steps = useFirstSteps(tenant, fleet, firstSteps);
 
   const retry = useCallback(() => {
@@ -85,20 +99,32 @@ export function Overview({
   }, []);
 
   const data = overview.kind === 'ready' ? overview.value : null;
-  const sum = (totals: Record<string, number>, states: string[]) => states.reduce((n, s) => n + (totals[s] ?? 0), 0);
-  const allReleases = data ? sum(data.totals, Object.keys(data.totals)) : 0;
-  const canSeeSources = tenant ? hasAnyRole(tenant, 'administrator', 'security-manager') : false;
+  const undecided = (totals: Record<string, number>) => undecidedStates.reduce((n, x) => n + (totals[x] ?? 0), 0);
   const empty = data !== null && data.campaigns.length === 0 && data.sources.length === 0 && data.jobs.failing + data.jobs.deadLettered === 0;
   // Somebody who already ran a campaign knows the way around.
   const showSteps = data !== null && data.campaigns.length + data.closedCampaigns === 0 && firstStepsOpen(steps);
 
   return (
     <>
-      <header className="page-header">
+      <header className="page-header panel-head">
         <h1>{t('overview.title')}</h1>
-        <p className="lead">{t('overview.lead')}</p>
+        {data && (
+          <p className="hint">
+            <time dateTime={data.evaluatedAt}>{t('overview.evaluatedAt').replace('{time}', formatDateTime(new Date(data.evaluatedAt)))}</time>
+          </p>
+        )}
       </header>
 
+      {state.kind === 'unavailable' && (
+        <div className="notice notice--action" role="alert">
+          <p>
+            {t('status.unavailable')} {t('status.unavailableHint')}
+          </p>
+          <button type="button" className="button-secondary" onClick={retry}>
+            {t('status.retry')}
+          </button>
+        </div>
+      )}
       {tenant && overview.kind === 'loading' && <p className="hint">{t('products.loading')}</p>}
       {overview.kind === 'failed' && (
         <p className="notice" role="alert">
@@ -108,28 +134,45 @@ export function Overview({
 
       {showSteps && steps && <FirstSteps done={steps} />}
 
-      {data && !empty && (
-        <section className="panel" aria-labelledby="overview-attention">
-          <h2 id="overview-attention">{t('overview.attention')}</h2>
-          <MetricStrip
-            label={t('overview.attention')}
-            asOf={data.evaluatedAt}
-            items={[
-              { key: 'campaigns', label: t('overview.activeCampaigns'), value: data.campaigns.length, href: '/campaigns' },
-              {
-                key: 'review',
-                label: t('overview.reviewRequired'),
-                value: data.campaigns.filter((c) => c.reviewRequired).length,
-                of: data.campaigns.length,
-                attention: 'review',
-              },
-              { key: 'affected', label: t('overview.affected'), value: data.totals.affected ?? 0, of: allReleases, attention: 'affected' },
-              { key: 'undecided', label: t('overview.undecided'), value: sum(data.totals, undecidedStates), of: allReleases, attention: 'review' },
-              { key: 'expiring', label: t('overview.expiring'), value: data.expiring.length, attention: 'review' },
-              { key: 'sources', label: t('overview.sourceIssues'), value: data.sources.length, attention: 'review' },
-              { key: 'jobs', label: t('overview.jobs'), value: data.jobs.failing + data.jobs.deadLettered, attention: 'affected' },
-            ]}
-          />
+      {tenant && data && !showSteps && <ToDo tenant={tenant} data={data} alerts={alerts} />}
+
+      {data && data.campaigns.length > 0 && (
+        <section className="panel" aria-labelledby="overview-campaigns">
+          <h2 id="overview-campaigns">{t('overview.campaigns')}</h2>
+          <div className="table-wrap">
+            <table className="table table--stack">
+              <thead>
+                <tr>
+                  <th scope="col">{t('campaigns.campaign')}</th>
+                  <th scope="col">{t('campaign.group.affected')}</th>
+                  <th scope="col">{t('campaign.group.undecided')}</th>
+                  <th scope="col">{t('campaign.group.resolvedOrNot')}</th>
+                  <th scope="col">{t('campaigns.due')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.campaigns.map((c) => {
+                  const affected = c.totals.affected ?? 0;
+                  const open = undecided(c.totals);
+                  const of = (n: number) => t('overview.ofAll').replace('{n}', String(n)).replace('{all}', String(c.installations));
+                  return (
+                    <tr key={c.id}>
+                      <td data-label={t('campaigns.campaign')}>
+                        <Link href={`/campaigns/${c.id}`}>{c.title}</Link>
+                        {c.status !== 'open' && (
+                          <span className={`${campaignStatusTag(c.status)} tag--flush`}>{t(`campaign.status.${c.status}` as MessageKey)}</span>
+                        )}
+                      </td>
+                      <td data-label={t('campaign.group.affected')}>{of(affected)}</td>
+                      <td data-label={t('campaign.group.undecided')}>{of(open)}</td>
+                      <td data-label={t('campaign.group.resolvedOrNot')}>{of((c.totals.fixed ?? 0) + (c.totals.not_affected ?? 0))}</td>
+                      <td data-label={t('campaigns.due')}>{c.dueAt ? <time dateTime={c.dueAt}>{formatDate(new Date(c.dueAt))}</time> : '—'}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
           {(data.closedCampaigns > 0 || data.truncated) && (
             <p className="hint">
               {data.closedCampaigns > 0 && t('overview.closedHidden').replace('{count}', String(data.closedCampaigns))}
@@ -141,199 +184,19 @@ export function Overview({
 
       {fleet && fleet.installations > 0 && (
         <section className="panel" aria-labelledby="overview-fleet">
-          <div className="panel-head">
-            <h2 id="overview-fleet">{t('overview.fleet')}</h2>
-            <Link href="/fleet">{t('overview.fleetOpen')}</Link>
-          </div>
-          <p className="hint">{t('overview.fleetLead')}</p>
+          <h2 id="overview-fleet">{t('overview.fleet')}</h2>
           <MetricStrip
             label={t('overview.fleet')}
-            asOf={fleet.evaluatedAt}
             items={[
               { key: 'installations', label: t('overview.fleetInstallations'), value: fleet.installations, href: '/fleet' },
-              {
-                key: 'overdue',
-                label: t('overview.fleetOverdue'),
-                value: fleet.updateState.overdue,
-                of: fleet.installations,
-                href: '/fleet?update=overdue',
-                attention: 'affected',
-              },
-              { key: 'eol', label: t('overview.fleetEol'), value: fleet.supportState.eol, of: fleet.installations, href: '/fleet?support=eol', attention: 'affected' },
-              {
-                key: 'unknown',
-                label: t('overview.fleetUnknown'),
-                value: fleet.updateState.unknown,
-                of: fleet.installations,
-                href: '/fleet?update=unknown',
-                attention: 'review',
-              },
-              {
-                key: 'divergent',
-                label: t('overview.fleetDivergent'),
-                value: fleet.consistency.divergent,
-                of: fleet.installations,
-                href: '/fleet?consistency=divergent',
-                attention: 'review',
-              },
-              {
-                key: 'notFresh',
-                label: t('overview.fleetNotFresh'),
-                value: fleet.installations - fleet.freshness.fresh,
-                of: fleet.installations,
-                href: '/fleet',
-                attention: 'review',
-              },
+              { key: 'current', label: t('overview.fleetCurrent'), value: fleet.updateState.current, href: '/fleet?update=current' },
+              { key: 'overdue', label: t('overview.fleetOverdue'), value: fleet.updateState.overdue, href: '/fleet?update=overdue', attention: 'affected' },
+              { key: 'eol', label: t('overview.fleetEol'), value: fleet.supportState.eol, href: '/fleet?support=eol', attention: 'affected' },
+              { key: 'unknown', label: t('overview.fleetUnknown'), value: fleet.updateState.unknown, href: '/fleet?update=unknown', attention: 'review' },
             ]}
           />
         </section>
       )}
-
-      {data && data.campaigns.length > 0 && (
-        <section className="panel" aria-labelledby="overview-campaigns">
-          <h2 id="overview-campaigns">{t('overview.campaigns')}</h2>
-          <div className="table-wrap">
-            <table className="table table--stack">
-              <thead>
-                <tr>
-                  <th scope="col">{t('campaigns.campaign')}</th>
-                  <th scope="col">{t('campaigns.status')}</th>
-                  <th scope="col">{t('impact.decided')}</th>
-                  <th scope="col">{t('impact.undecided')}</th>
-                  <th scope="col">{t('overview.blocking')}</th>
-                  <th scope="col">{t('overview.nextExpiry')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.campaigns.map((c) => (
-                  <tr key={c.id}>
-                    <td data-label={t('campaigns.campaign')}>
-                      <Link href={`/campaigns/${c.id}`}>{c.title}</Link>
-                      <span className="hint observation__sub">
-                        <span className="mono">{c.vulnerabilityId}</span> · {c.productName}
-                      </span>
-                    </td>
-                    <td data-label={t('campaigns.status')}>
-                      <span className="catalog__head">
-                        <span className={campaignStatusTag(c.status)}>{t(`campaign.status.${c.status}` as MessageKey)}</span>
-                        {c.reviewRequired && <span className="status status-review">{t('overview.needsReview')}</span>}
-                      </span>
-                    </td>
-                    <td data-label={t('impact.decided')}>
-                      <StateCounts totals={c.totals} states={decidedStates} />
-                    </td>
-                    <td data-label={t('impact.undecided')}>
-                      <StateCounts totals={c.totals} states={undecidedStates} />
-                    </td>
-                    <td data-label={t('overview.blocking')}>
-                      {c.blocking}
-                      {c.newInstallations > 0 && (
-                        <span className="hint observation__sub">{t('overview.newWaiting').replace('{count}', String(c.newInstallations))}</span>
-                      )}
-                    </td>
-                    <td data-label={t('overview.nextExpiry')}>
-                      {c.nextExpiry ? <time dateTime={c.nextExpiry}>{formatDateTime(new Date(c.nextExpiry))}</time> : '—'}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      )}
-
-      {data && data.expiring.length > 0 && (
-        <section className="panel" aria-labelledby="overview-expiring">
-          <h2 id="overview-expiring">{t('overview.expiringTitle')}</h2>
-          <p className="hint">{t('overview.expiringLead')}</p>
-          <ul className="catalog">
-            {data.expiring.map((e) => (
-              <li key={`${e.campaignId}:${e.installationId}`} className="catalog__item">
-                <span className="catalog__head">
-                  <Link href={`/installations/${e.installationId}`} className="mono">
-                    {e.installationExternalId}
-                  </Link>
-                  <span className={stateTag(e.state)}>{t(`exposure.state.${e.state}` as MessageKey)}</span>
-                  <span className="mono hint">{e.vulnerabilityId}</span>
-                </span>
-                <span className="observation__sub">
-                  {e.customerName} · {t('overview.validUntil')} <time dateTime={e.validUntil}>{formatDateTime(new Date(e.validUntil))}</time>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {data && (data.sources.length > 0 || data.jobs.failing + data.jobs.deadLettered > 0) && (
-        <section className="panel" aria-labelledby="overview-sources">
-          <h2 id="overview-sources">{t('overview.integrations')}</h2>
-          {data.jobs.failing + data.jobs.deadLettered > 0 && (
-            <p className="notice">
-              {t('overview.jobsLine').replace('{failing}', String(data.jobs.failing)).replace('{dead}', String(data.jobs.deadLettered))}
-            </p>
-          )}
-          {data.sources.length > 0 && (
-            <ul className="catalog">
-              {data.sources.map((s) => (
-                <li key={s.id} className="catalog__item">
-                  <span className="catalog__head">
-                    {canSeeSources ? <Link href={`/integrations/sources/${s.id}`}>{s.name}</Link> : <span>{s.name}</span>}
-                    <span className="status status-review">{t(`overview.source.${s.issue}` as MessageKey)}</span>
-                  </span>
-                  <span className="observation__sub">
-                    {s.lastSeenAt ? (
-                      <>
-                        {t('overview.lastSeen')} <time dateTime={s.lastSeenAt}>{formatDateTime(new Date(s.lastSeenAt))}</time>
-                      </>
-                    ) : (
-                      t('overview.neverSeen')
-                    )}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      )}
-
-      <section className="panel" aria-labelledby="status-title" aria-busy={state.kind === 'checking'}>
-        <h2 id="status-title">{t('status.title')}</h2>
-        <dl className="facts">
-          <div>
-            <dt>{t('status.api')}</dt>
-            <dd>
-              {state.kind === 'checking' && <span className="status status-unknown">{t('status.checking')}</span>}
-              {state.kind === 'connected' && <span className="status status-ok">{t('status.connected')}</span>}
-              {state.kind === 'unavailable' && <span className="status status-review">{t('status.unavailable')}</span>}
-            </dd>
-          </div>
-          {state.kind === 'connected' && (
-            <div>
-              <dt>{t('status.version')}</dt>
-              <dd className="mono">
-                {state.info.version} · {state.info.apiVersion}
-              </dd>
-            </div>
-          )}
-          {state.kind !== 'checking' && (
-            <div>
-              <dt>{t('status.checkedAt')}</dt>
-              <dd>
-                <time dateTime={state.checkedAt.toISOString()}>{formatDateTime(state.checkedAt)}</time>
-              </dd>
-            </div>
-          )}
-        </dl>
-        {state.kind === 'unavailable' && (
-          <div className="panel-footer">
-            <p className="hint">{t('status.unavailableHint')}</p>
-            <button type="button" className="button-secondary" onClick={retry}>
-              {t('status.retry')}
-            </button>
-          </div>
-        )}
-      </section>
 
       {(!tenant || (empty && !showSteps && fleet?.installations === 0)) && (
         <section className="empty" aria-labelledby="empty-title">
@@ -350,17 +213,175 @@ export function Overview({
   );
 }
 
-function StateCounts({ totals, states }: { totals: Record<string, number>; states: InstallationState[] }) {
-  const { t } = useI18n();
-  const shown = states.filter((s) => (totals[s] ?? 0) > 0);
-  if (shown.length === 0) return <>0</>;
+interface Task {
+  key: string;
+  title: string;
+  why: ReactNode;
+  href?: string;
+  action?: string;
+  more?: ReactNode;
+}
+
+function ToDo({ tenant, data, alerts }: { tenant: Membership; data: OverviewData; alerts: NewAlerts }) {
+  const { t, tn, formatDate, formatDateTime } = useI18n();
+  const [all, setAll] = useState(false);
+  const canSeeSources = hasAnyRole(tenant, 'administrator', 'security-manager');
+  const at = (value: string, format = formatDateTime) => <time dateTime={value}>{format(new Date(value))}</time>;
+  const tasks: Task[] = [];
+
+  if (alerts !== null && alerts !== 'failed' && alerts.items.length > 0) {
+    const [first] = [...alerts.items].sort(
+      (a, b) => urgency[a.priority] - urgency[b.priority] || Number(b.kev) - Number(a.kev) || a.revisedAt.localeCompare(b.revisedAt),
+    );
+    if (first)
+      tasks.push({
+        key: 'alerts',
+        title: tn('todo.alerts', alerts.total),
+        why: (
+          <>
+            {t('todo.alertsWhy').replace('{vulnerability}', first.vulnerabilityId).replace('{product}', first.productName)}
+            {first.kev && ` ${t('todo.alertsKev')}`} {t('todo.since')} {at(first.revisedAt, formatDate)}
+          </>
+        ),
+        href: '/security-alerts',
+        action: t('todo.alertsOpen'),
+      });
+  }
+
+  for (const c of data.campaigns.filter((x) => x.reviewRequired))
+    tasks.push({
+      key: `review:${c.id}`,
+      title: `${c.title}: ${t('todo.review')}`,
+      why: t('todo.reviewWhy'),
+      href: `/campaigns/${c.id}`,
+      action: t('todo.campaignOpen'),
+    });
+
+  for (const c of data.campaigns.filter((x) => (x.totals.affected ?? 0) > 0))
+    tasks.push({
+      key: `affected:${c.id}`,
+      title: tn('todo.affected', c.totals.affected ?? 0),
+      why: (
+        <>
+          {c.title}. {c.dueAt && t(c.dueAt < data.evaluatedAt ? 'todo.overdue' : 'todo.due')} {c.dueAt && at(c.dueAt, formatDate)}
+        </>
+      ),
+      href: `/campaigns/${c.id}`,
+      action: t('todo.campaignOpen'),
+    });
+
+  for (const c of data.campaigns) {
+    const open = undecidedStates.reduce((n, x) => n + (c.totals[x] ?? 0), 0);
+    if (open > 0)
+      tasks.push({
+        key: `undecided:${c.id}`,
+        title: tn('todo.undecided', open),
+        why: `${c.title}. ${t('todo.undecidedWhy')}`,
+        href: `/campaigns/${c.id}?tab=plan`,
+        action: t('todo.undecidedOpen'),
+      });
+  }
+
+  for (const c of data.campaigns.filter((x) => x.newInstallations > 0))
+    tasks.push({
+      key: `new:${c.id}`,
+      title: tn('todo.new', c.newInstallations),
+      why: `${c.title}. ${t('todo.newWhy')}`,
+      href: `/campaigns/${c.id}`,
+      action: t('todo.campaignOpen'),
+    });
+
+  for (const c of data.campaigns.filter((x) => !x.reviewRequired && x.installations > 0 && x.blocking === 0 && x.newInstallations === 0))
+    tasks.push({
+      key: `close:${c.id}`,
+      title: `${c.title}: ${t('todo.close')}`,
+      why: t('todo.closeWhy'),
+      href: `/campaigns/${c.id}`,
+      action: t('todo.campaignOpen'),
+    });
+
+  const [soonest] = data.expiring;
+  if (soonest)
+    tasks.push({
+      key: 'expiring',
+      title: data.expiring.length >= EXPIRING_LIMIT ? t('todo.expiringMany').replace('{n}', String(EXPIRING_LIMIT)) : tn('todo.expiring', data.expiring.length),
+      why: (
+        <>
+          {t('todo.expiringFirst').replace('{installation}', soonest.installationExternalId)} {at(soonest.validUntil)}. {t('todo.expiringWhy')}
+        </>
+      ),
+      more: (
+        <ul className="todo__list">
+          {data.expiring.map((e) => (
+            <li key={`${e.campaignId}:${e.installationId}`}>
+              <Link href={`/installations/${e.installationId}`} className="mono">
+                {e.installationExternalId}
+              </Link>{' '}
+              <span className="hint">
+                {e.customerName}, {e.vulnerabilityId}, {t('overview.validUntil')} {at(e.validUntil)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ),
+    });
+
+  for (const s of data.sources)
+    tasks.push({
+      key: `source:${s.id}`,
+      title: `${s.name}: ${t(`overview.source.${s.issue}` as MessageKey)}`,
+      why: s.lastSeenAt ? (
+        <>
+          {t('todo.lastSeen')} {at(s.lastSeenAt)}
+        </>
+      ) : (
+        t('overview.neverSeen')
+      ),
+      ...(canSeeSources ? { href: `/integrations/sources/${s.id}`, action: t('todo.sourceOpen') } : {}),
+    });
+
+  if (data.jobs.failing + data.jobs.deadLettered > 0)
+    tasks.push({
+      key: 'jobs',
+      title: t('overview.jobs'),
+      why: t('overview.jobsLine').replace('{failing}', String(data.jobs.failing)).replace('{dead}', String(data.jobs.deadLettered)),
+    });
+
   return (
-    <span className="catalog__head">
-      {shown.map((s) => (
-        <span key={s} className={stateTag(s)}>
-          {totals[s]} {t(`exposure.state.${s}` as MessageKey)}
-        </span>
-      ))}
-    </span>
+    <section className="panel" aria-labelledby="overview-todo" aria-busy={alerts === null}>
+      <h2 id="overview-todo">{t('todo.title')}</h2>
+      {alerts === 'failed' && (
+        <p className="notice" role="alert">
+          {t('todo.alertsFailed')}
+        </p>
+      )}
+      {tasks.length === 0 && alerts !== null && alerts !== 'failed' && <p className="hint">{t('todo.none')}</p>}
+      <ul className="todo">
+        {(all ? tasks : tasks.slice(0, SHOWN)).map((x) => (
+          <li key={x.key} className="todo__item">
+            <div>
+              <p className="todo__title">{x.title}</p>
+              <p className="hint">{x.why}</p>
+              {x.more && (
+                <details className="details">
+                  <summary>{t('todo.showList')}</summary>
+                  {x.more}
+                </details>
+              )}
+            </div>
+            {x.href && (
+              <Link className="button-secondary" href={x.href}>
+                {x.action}
+              </Link>
+            )}
+          </li>
+        ))}
+      </ul>
+      {!all && tasks.length > SHOWN && (
+        <button type="button" className="button-quiet" onClick={() => setAll(true)}>
+          {t('todo.more').replace('{n}', String(tasks.length - SHOWN))}
+        </button>
+      )}
+    </section>
   );
 }
