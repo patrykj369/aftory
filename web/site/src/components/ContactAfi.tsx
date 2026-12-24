@@ -103,8 +103,11 @@ export default function ContactAfi({ t }: { t: (typeof copy)['en'] }) {
   }, []);
   useEffect(() => {
     if (!hint) return;
-    const hide = window.setTimeout(() => setHint(false), HINT_FOR);
-    return () => window.clearTimeout(hide);
+    const hide = window.setTimeout(() => setHint(false), HINT_FOR), from = window.scrollY;
+    // on a phone it stands over the text: whoever reads on has seen it
+    const on = () => { if (window.innerWidth < 900 && Math.abs(window.scrollY - from) > window.innerHeight * 0.35) setHint(false); };
+    window.addEventListener('scroll', on, { passive: true });
+    return () => { window.clearTimeout(hide); window.removeEventListener('scroll', on); };
   }, [hint]);
   const dropHint = () => { if (hint) { setHint(false); seen(); } };
   const openPanel = () => { dropHint(); setOpen(true); };

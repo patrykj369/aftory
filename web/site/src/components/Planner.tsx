@@ -19,6 +19,8 @@ const MAX = 120, STEP = 5, START = 60, STOPS = [20, 60, 120];
 const RUN_UP = 2100, HOLD = 500, RUN_BACK = 900;
 const inOut = (k: number) => (k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2);
 const step = (n: number) => Math.round(n / STEP) * STEP;
+/** A name in a narrow column: "b-app" is not cut in two and no single letter is left alone in a line. */
+const whole = (s: string) => s.replace(/ (\S{1,2})$/, '\u00a0$1').split(/(\S*-\S*)/).map((x, i) => (i % 2 ? <span className="nb" key={i}>{x}</span> : x));
 
 export default function Planner({ t }: { t: Copy }) {
   const L = t.planner;
@@ -102,7 +104,7 @@ export default function Planner({ t }: { t: Copy }) {
                 const on = r.selected.includes(a.id), out = a.needsContact && !contact;
                 return (
                   <li key={a.id} className={on ? 'is-on' : out ? 'is-out' : undefined} style={{ '--i': i } as React.CSSProperties} onPointerEnter={() => setHot(i)} onPointerLeave={() => setHot(null)}>
-                    <span className="plan__name">{L.actions[a.id]}</span>
+                    <span className="plan__name">{whole(L.actions[a.id]!)}</span>
                     <span className="plan__meta">{L.minutes(a.minutes)}{a.needsContact ? ` · ${L.needsContact}` : ''}</span>
                     <span className="sr-only">{L.covers(a.covers.length)}, {out ? L.excluded : on ? L.chosen : L.notChosen}</span>
                     <i data-plug="check" aria-hidden="true" />
@@ -120,7 +122,7 @@ export default function Planner({ t }: { t: Copy }) {
                 return (
                   <li key={g.id} className={a ? 'is-on' : undefined} style={{ '--i': i } as React.CSSProperties}>
                     <i data-plug="gap" aria-hidden="true" />
-                    <span className="plan__name">{L.gapNames[g.id]}</span>
+                    <span className="plan__name">{whole(L.gapNames[g.id]!)}</span>
                     <span className="plan__meta">{a ? `${L.planned}: ${L.short[a.id]}` : L.outside}</span>
                   </li>
                 );
