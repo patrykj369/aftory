@@ -60,6 +60,7 @@ the application shows it as text, never as HTML. Format and rules: docs/49 §6a.
 - The same vulnerability under two identifiers (CVE and GHSA): the list, the impact view, alerts and assessments name the other identifier and say whether it is already assessed. You can carry that decision over into a draft, which still needs approval. Aftory keeps counting each identifier on its own.
 - CRA cases: name the release with the fix when you record the corrective measure; the form suggests the next step, and the report material lists releases that have no decision yet.
 - Customer notices you start yourself now quote the description, severity and source of the advisory that monitoring matched. In an older draft, choose “Use the template again”.
+- Polish customer messages give severity and environment in Polish. A public advisory shows the identifiers of two builds that share a version label. A wrong address, or a page outside your role, now says so. A new alert rule no longer starts with e-mail when no mail server is set up.
 
 ### pl
 
@@ -112,6 +113,7 @@ the application shows it as text, never as HTML. Format and rules: docs/49 §6a.
 - Ta sama podatność pod dwoma numerami (CVE i GHSA): lista, widok wpływu, alerty i oceny wskazują drugi numer oraz to, czy jest już oceniony. Tę decyzję możesz przenieść do szkicu, który wymaga zatwierdzenia. Aftory nadal liczy każdy numer osobno.
 - Sprawa CRA: przy środku naprawczym wskazujesz wydanie z poprawką, formularz proponuje następny krok, a materiał do zgłoszenia wymienia wydania, które nie mają jeszcze decyzji.
 - Komunikaty do klientów, które rozpoczynasz samodzielnie, zawierają teraz opis, wagę i źródło z biuletynu dopasowanego przez monitoring. W starszym szkicu wybierz „Wróć do szablonu”.
+- Polskie wiadomości do klientów podają wagę i środowisko po polsku. W komunikacie publicznym przy dwóch buildach o tej samej nazwie wersji widać ich identyfikatory. Błędny adres albo strona spoza Twojej roli mówi to wprost. Nowa reguła alertów nie zaczyna się od e-maila, gdy serwer pocztowy nie jest ustawiony.
 
 ## 0.1.0 (2026-12-10)
 

@@ -10,6 +10,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Campaign, CampaignDetail } from "../api/campaigns";
 import { ApiError } from "../api/client";
 import type { Membership, Role } from "../api/identity";
+import { percent } from "../components/Exploitation";
 import { I18nProvider } from "../i18n/I18nProvider";
 import { Campaigns, type CampaignsClient } from "./Campaigns";
 
@@ -129,6 +130,7 @@ describe("Campaigns", () => {
     await screen.findByRole("link", { name: "CVE-2026-1000 in Lab App" });
     expect(screen.getByText(/KEV · ransomware/)).toBeTruthy();
     expect(screen.getByText("EPSS 97.43% (percentile 99.9%)")).toBeTruthy();
+    expect(percent(0.97432, "pl")).toBe("97,43%");
     expect(screen.getByText(/KEV: known_exploited_vulnerabilities\.json, published/)).toBeTruthy();
     expect(screen.getByText(/EPSS: not loaded/)).toBeTruthy();
 

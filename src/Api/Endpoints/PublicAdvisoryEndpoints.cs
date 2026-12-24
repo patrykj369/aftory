@@ -31,7 +31,7 @@ internal static class PublicAdvisoryEndpoints
     public sealed record TextDto(string Title, string Description, string Remediation, string RemediationText, string? RemediationUrl,
         IReadOnlyList<Guid> LeftOutReleases, IReadOnlyList<string> AllowedWords, string? EditedByName);
 
-    public sealed record ReleaseDto(Guid ReleaseId, string Version, string Outcome, string Basis, bool LeftOut);
+    public sealed record ReleaseDto(Guid ReleaseId, string Version, string Outcome, string Basis, bool LeftOut, string ReleaseExternalId);
 
     public sealed record IssueDto(string Code, string? Subject, string? Kind);
 
@@ -163,7 +163,7 @@ internal static class PublicAdvisoryEndpoints
         return new AdvisoryDetailDto(ToDto(a, d.ProductName, d.VulnerabilityIdentifier),
             new TextDto(a.Title, a.Description, CsafDocuments.Category(a.Remediation), a.RemediationText, a.RemediationUrl, a.LeftOutReleases, a.AllowedWords, d.EditedByName),
             new SourceDto(d.ApprovedRevision, d.ApprovedAt, d.ApprovedByName),
-            [.. d.Releases.Select(r => new ReleaseDto(r.ReleaseId, r.Version, SnakeEnumPublic.ToWire(r.Outcome), r.Basis, r.LeftOut))],
+            [.. d.Releases.Select(r => new ReleaseDto(r.ReleaseId, r.Version, SnakeEnumPublic.ToWire(r.Outcome), r.Basis, r.LeftOut, r.ExternalId))],
             [.. d.Issues.Select(i => new IssueDto(i.Code, i.Subject, i.Kind))], d.FileName, d.Address, d.DiffersFromPublished,
             a.PreparedDocument is null
                 ? null

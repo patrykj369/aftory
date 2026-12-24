@@ -2,6 +2,7 @@
 import { AfiFigure } from '../components/Brand';
 import { Gate } from '../components/Gate';
 import { useI18n } from '../i18n/I18nProvider';
+import { Link } from '../router';
 
 export function SignIn({ failed, onSignIn }: { failed: boolean; onSignIn: () => void }) {
   const { t } = useI18n();
@@ -46,6 +47,27 @@ export function NoOrganisation() {
           {t('noorg.title')}
         </h1>
         <p>{t('noorg.body')}</p>
+      </div>
+    </section>
+  );
+}
+
+/** An address that is no page, or one this person's role does not open: said plainly instead of showing the overview. */
+export function PageMissing() {
+  const { t } = useI18n();
+  return (
+    <section className="empty" aria-labelledby="missing-title">
+      <span className="empty__afi">
+        <AfiFigure />
+      </span>
+      <div>
+        <h1 id="missing-title" className="h2">
+          {t('missing.title')}
+        </h1>
+        <p>{t('missing.body')}</p>
+        <p>
+          <Link href="/">{t('missing.home')}</Link>
+        </p>
       </div>
     </section>
   );

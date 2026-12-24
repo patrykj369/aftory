@@ -561,6 +561,7 @@ input[type='time']:focus-within {
 }
 .facts dd {
   margin: 0;
+  overflow-wrap: anywhere;
 }
 .mono {
   font-family: var(--mono);
@@ -962,6 +963,10 @@ button:disabled {
   display: flex;
   flex-wrap: wrap;
   gap: 8px 16px;
+}
+.roles > .hint {
+  flex-basis: 100%;
+  margin: 0;
 }
 .roles legend {
   font-size: 12px;
@@ -1916,6 +1921,9 @@ tr[aria-selected='true'] {
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 10px;
+}
+.catalog__head > .tag {
+  margin-left: 0;
 }
 .catalog__cost .field--narrow {
   flex: 0 1 200px;

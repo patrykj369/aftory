@@ -12,17 +12,16 @@ afterEach(() => {
   window.history.replaceState(null, '', '/');
 });
 
-it('shows a page to an administrator without two parts of it sharing one React key', async () => {
-  const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+const open = (path: string, role: string) => {
   const me = {
     user: { id: 'u1', displayName: 'Alice', email: null },
-    memberships: [{ tenantId: 't1', slug: 'acme', name: 'Acme', roles: ['administrator'] }],
+    memberships: [{ tenantId: 't1', slug: 'acme', name: 'Acme', roles: [role] }],
   };
   vi.stubGlobal(
     'fetch',
     vi.fn((url: string) => Promise.resolve(url.endsWith('/me') ? Response.json(me) : Response.json({}, { status: 404 }))),
   );
-  window.history.replaceState(null, '', '/vulnerabilities');
+  window.history.replaceState(null, '', path);
   render(
     <I18nProvider initialLocale="en">
       <SessionProvider>
@@ -30,6 +29,20 @@ it('shows a page to an administrator without two parts of it sharing one React k
       </SessionProvider>
     </I18nProvider>,
   );
+};
+
+it('shows a page to an administrator without two parts of it sharing one React key', async () => {
+  const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  open('/vulnerabilities', 'administrator');
   expect(await screen.findByRole('heading', { level: 1 })).toBeTruthy();
   expect(errors.mock.calls.filter(([m]) => String(m).includes('same key'))).toEqual([]);
+});
+
+it.each([
+  ['/no-such-page', 'administrator'],
+  ['/integrations', 'viewer'],
+])('says that %s is not here for the %s instead of showing the overview', async (path, role) => {
+  open(path, role);
+  expect(await screen.findByRole('heading', { level: 1, name: 'This page is not here' })).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'Go to the overview' }).getAttribute('href')).toBe('/');
 });

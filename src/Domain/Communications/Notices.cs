@@ -186,7 +186,7 @@ public static partial class Notices
         var parts = new List<string>();
         if (severity is { Length: > 0 } s && s != "unknown")
         {
-            parts.Add(s);
+            parts.Add(pl ? SeverityPl(s) : s);
         }
 
         if (cvss is { } score)
@@ -197,6 +197,32 @@ public static partial class Notices
         return parts.Count == 0 ? pl ? "źródło nie podaje wagi." : "the source gives no severity." : string.Join(", ", parts);
     }
 
+    private static string SeverityPl(string severity) => severity switch
+    {
+        "critical" => "krytyczna",
+        "high" => "wysoka",
+        "medium" => "średnia",
+        "low" => "niska",
+        "none" => "brak",
+        _ => severity,
+    };
+
+    private static string Environment(bool pl, string environment) => (pl, environment) switch
+    {
+        (true, "production") => "produkcja",
+        (true, "staging") => "przedprodukcja",
+        (true, "other") => "inne",
+        (false, "other") => "other environment",
+        _ => environment,
+    };
+
+    private static string Versions(bool pl, IReadOnlyList<string> versions) => versions.Count switch
+    {
+        0 => pl ? "wersja nieznana" : "version not known",
+        1 => $"{(pl ? "wersja" : "version")} {versions[0]}",
+        _ => $"{(pl ? "wersje" : "versions")} {string.Join(", ", versions)}",
+    };
+
     private static string Date(DateTimeOffset at) => at.UtcDateTime.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
     /// <summary>The message one customer's contact receives: the customer's own name and installations, nothing of others.</summary>
@@ -206,7 +232,7 @@ public static partial class Notices
         ArgumentNullException.ThrowIfNull(customer);
         var pl = language == "pl";
         var lines = customer.Installations.Where(Concerns).Select(i =>
-            $"- {i.ExternalId} ({i.Environment}): {(pl ? "wersja" : "version")} {(i.Versions.Count == 0 ? pl ? "nieznana" : "not known" : string.Join(", ", i.Versions))}; {State(pl, i.Inclusion)}");
+            $"- {i.ExternalId} ({Environment(pl, i.Environment)}): {Versions(pl, i.Versions)}; {State(pl, i.Inclusion)}");
         var list = string.Join("\n", lines);
         if (list.Length == 0)
         {

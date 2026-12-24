@@ -44,6 +44,7 @@ export interface AdvisoryRelease {
   outcome: AdvisoryOutcome;
   basis: 'assessment' | 'review' | 'match';
   leftOut: boolean;
+  releaseExternalId: string;
 }
 
 export type IssueCode = 'no_settings' | 'notice_not_approved' | 'no_versions' | 'version_conflict' | 'version_name' | 'fix_without_version' | 'customer_data';

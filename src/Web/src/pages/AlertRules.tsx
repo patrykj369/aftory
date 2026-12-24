@@ -29,14 +29,15 @@ interface Context {
   products: { id: string; name: string }[];
 }
 
-const blank = (): AlertRuleInput => ({
+/** A new rule starts with e-mail only where the operator has set up a mail server. */
+const blank = (status: AlertingStatus): AlertRuleInput => ({
   name: '',
   enabled: true,
   productIds: [],
   minPriority: 'immediate',
   roles: ['security-manager'],
   userIds: [],
-  channels: ['in_app', 'email'],
+  channels: status.channels.some((c) => c.channel === 'email' && c.available) ? ['in_app', 'email'] : ['in_app'],
   fallback: 'in_app',
   escalateAfterMinutes: 0,
   escalationRoles: [],
@@ -282,7 +283,7 @@ export function AlertRules({ tenant, client = defaultClient }: { tenant: Members
             )}
             {canEdit && !editing && load.value.rules.length < load.value.maxRules && (
               <p>
-                <button type="button" className="button-primary" onClick={() => setEditing({ id: null, input: blank() })}>
+                <button type="button" className="button-primary" onClick={() => setEditing({ id: null, input: blank(load.value.status) })}>
                   {t('rules.add')}
                 </button>
               </p>
@@ -385,6 +386,7 @@ function RuleForm(props: {
               <input type="checkbox" checked={input.channels.includes(c)} onChange={() => set('channels', flip(input.channels, c) as AlertChannel[])} />
               {t(`alerts.channel.${c}` as MessageKey)}
               <span className="observation__sub">{t(`rules.channelHint.${c}` as MessageKey)}</span>
+              {context.status.channels.some((s) => s.channel === c && !s.available) && <span className="tag tag--unknown">{t('rules.notSetUp')}</span>}
             </label>
           ))}
         </fieldset>

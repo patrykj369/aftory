@@ -77,7 +77,14 @@ public class NoticeTemplateTests
         Assert.DoesNotContain("acme-dr", personal.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("{{", personal.Body, StringComparison.Ordinal);
         var pl = Notices.Personalise(Notices.Render("pl", Facts()), acme, "pl");
-        Assert.Contains("wersja 1.4.0; podatna", pl.Body, StringComparison.Ordinal);
+        Assert.Contains("- acme-prod (produkcja): wersja 1.4.0; podatna", pl.Body, StringComparison.Ordinal);
+        Assert.Contains("- acme-test (produkcja): wersja nieznana;", pl.Body, StringComparison.Ordinal);
+        // Two nodes with two builds: both are named, and the severity of a Polish text is a Polish word.
+        var mixed = Customer("Acme", true, Inst("acme-prod", "affected", "1.4.0", "1.4.1"));
+        Assert.Contains("(production): versions 1.4.0, 1.4.1; affected", Notices.Personalise(text, mixed, "en").Body, StringComparison.Ordinal);
+        Assert.Contains("(produkcja): wersje 1.4.0, 1.4.1; podatna", Notices.Personalise(Notices.Render("pl", Facts()), mixed, "pl").Body, StringComparison.Ordinal);
+        Assert.Contains("Waga według źródła: wysoka", Notices.Render("pl", Facts() with { Severity = "high" }).Body, StringComparison.Ordinal);
+        Assert.Contains("Severity from the source: high", Notices.Render("en", Facts() with { Severity = "high" }).Body, StringComparison.Ordinal);
     }
 
     [Theory]

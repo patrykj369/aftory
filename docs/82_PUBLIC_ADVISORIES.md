@@ -57,6 +57,7 @@ Uzasadnienia ocen są wewnętrzne i nigdy nie trafiają do dokumentu.
 
 - Monitoring nigdy nie tworzy stanu „podatne”.
 - Dwa buildy o tej samej nazwie wersji i różnych stanach blokują dokument. Tak samo nazwa wersji, która jest zakresem („przed 2.0”), oraz zalecenie „zainstaluj poprawkę” bez naprawionej wersji.
+- Na ekranie przy wspólnej nazwie wersji stoi identyfikator wydania, żeby było wiadomo, który build się pomija. Do dokumentu nie trafia (PSCP-123).
 - CVE jest podane tylko wtedy, gdy jest jedno. Inne identyfikatory trafiają do `ids`.
 - CVSS tylko w wersji 3.0 i 3.1, bo innych schemat CSAF 2.0 nie przyjmuje dla tego pola.
 - Oznaczenie TLP:WHITE, bo dokument jest publiczny. Dokument podaje kategorię wydawcy `vendor`.
