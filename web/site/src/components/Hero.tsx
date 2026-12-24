@@ -20,6 +20,7 @@
 // the eyes follow what happens; faces react to events and time, never to an
 // installation's state. Compact screens and reduced motion get the hero only
 // (final frame for reduced motion) and the story as the Days list.
+import { BASE_URL } from '../base';
 import { useEffect, useRef } from 'react';
 import type { Copy } from '../i18n';
 import AfiFace, { type AfiFaceApi, type FaceName } from '../cinema/AfiFace';
@@ -53,7 +54,7 @@ const hMedia = (i: number) => {
   return [lo ? `(min-aspect-ratio: ${Math.round(lo * 1000)}/1000)` : '', hi ? `(max-aspect-ratio: ${Math.round(hi * 1000) - 1}/1000)` : ''].filter(Boolean).join(' and ') || undefined;
 };
 const B0 = HT.find((t) => Math.abs(t.aspect - BASE_A) < 0.02) ?? HT[0]!;
-const BASE = `${import.meta.env.BASE_URL}cinema/`;
+const BASE = `${BASE_URL}cinema/`;
 type HFrame = { face: number[][]; cell: number[] };
 const HF = (heroAnchors as { fps: number; frames: HFrame[] }).frames;
 const FPS = (heroAnchors as { fps: number }).fps;

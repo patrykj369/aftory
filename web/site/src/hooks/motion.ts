@@ -28,6 +28,33 @@ export function useRevealAll(deps: unknown[] = []): void {
   }, deps);
 }
 
+/**
+ * Opens the page at the section named in the address. The front page is drawn by
+ * the browser, so the section does not exist yet when the browser looks for it.
+ * Heights settle once the scenes and the font are in, so it aims again until
+ * then, unless the visitor has already started to scroll.
+ */
+export function useHashOnOpen(): void {
+  useEffect(() => {
+    const id = decodeURIComponent(window.location.hash.slice(1));
+    if (!id || id === 'top') return;
+    let left = 20;
+    const stop = () => { left = 0; };
+    const mine = ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const;
+    mine.forEach((e) => window.addEventListener(e, stop, { passive: true, once: true }));
+    const aim = () => {
+      if (left-- <= 0) return;
+      const el = document.getElementById(id);
+      const off = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
+      if (el && Math.abs(el.getBoundingClientRect().top - off) > 2) el.scrollIntoView({ behavior: 'instant' });
+      timer = window.setTimeout(aim, 100);
+    };
+    let timer = 0;
+    aim();
+    return () => { window.clearTimeout(timer); mine.forEach((e) => window.removeEventListener(e, stop)); };
+  }, []);
+}
+
 /** Pauses CSS animations inside sections that are off screen (adds `is-off`). */
 export function usePauseOffscreen(): void {
   useEffect(() => {

@@ -6,13 +6,15 @@
 // purposes of PolyForm Noncommercial 1.0.0 (LICENSE.md) as a plain list, the
 // line on commercial use and the link to the full text. Not open source.
 import { Building2, Code2, FlaskConical, Heart, type LucideIcon } from 'lucide-react';
-import type { Copy, Lang } from '../i18n';
+import type { Copy } from '../i18n';
+import { usePage } from '../page';
 import Scene from '../cinema/Scene';
 import zeroData from '../cinema/zero.json';
 
 const ICONS: Record<string, LucideIcon> = { learn: FlaskConical, hobby: Heart, org: Building2, code: Code2 };
 
-export default function LicenseDoc({ t, lang }: { t: Copy; lang: Lang }) {
+export default function LicenseDoc({ t }: { t: Copy }) {
+  const { to } = usePage();
   const L = t.licDoc;
   return (
     <section id="license" className="ld3" aria-labelledby="license-title">
@@ -30,7 +32,7 @@ export default function LicenseDoc({ t, lang }: { t: Copy; lang: Lang }) {
         </ul>
         <p className="ld3__paid"><span aria-hidden="true">*</span> {L.paid} <a href="#pricing">{L.prices}</a></p>
         <div className="ld3__more">
-          <a className="btn btn--line" href={`./license.html?lang=${lang}`}>{t.zero.more} <span aria-hidden="true">→</span></a>
+          <a className="btn btn--line" href={to('license')}>{t.zero.more} <span aria-hidden="true">→</span></a>
           <p className="ld3__oss">{L.notOss}</p>
         </div>
       </div>

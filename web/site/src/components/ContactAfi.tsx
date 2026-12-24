@@ -10,8 +10,9 @@ import { AfiFaces, useBlink } from './AfiFigure';
 import { onPointer } from '../cinema/director';
 import { startTricks, type Tricks } from './afiTricks';
 import type { copy } from '../i18n';
+import { CONTACT_EMAIL } from '../links';
+import { usePage } from '../page';
 
-export const CONTACT_EMAIL = 'contact@patrykjablonski.cloud';
 /** Any "Write to us" button on the page opens this window with this event. */
 export const CONTACT_EVENT = 'aftory:contact';
 const HINT_KEY = 'aftory-contact-hint';
@@ -21,7 +22,6 @@ const HINT_IN = 1200, HINT_FOR = 12000;
 // face not rendered: the eyes are drawn live on the body. FACE is the projected
 // face centre, +x and +z points from that render, in 0..1 image coordinates;
 // they give the affine that lays the canonical face (svg units) on the body.
-const IMG = `${import.meta.env.BASE_URL}cinema/contact/`;
 const FACE = [[0.5, 0.56825], [0.6356, 0.56636], [0.5, 0.43235]] as const;
 const FACE_M = (() => {
   const [c, x, z] = FACE;
@@ -31,6 +31,7 @@ const FACE_M = (() => {
 
 export default function ContactAfi({ t }: { t: (typeof copy)['en'] }) {
   const c = t.contact;
+  const IMG = `${usePage().root}cinema/contact/`;
   const [open, setOpen] = useState(false);
   const [msg, setMsg] = useState('');
   const [copied, setCopied] = useState(false);
@@ -79,8 +80,9 @@ export default function ContactAfi({ t }: { t: (typeof copy)['en'] }) {
     return () => { window.removeEventListener('scroll', on); phone.removeEventListener('change', on); if (raf) cancelAnimationFrame(raf); };
   }, []);
 
-  // a speech bubble a few seconds after the page loads: once per visit, gone for
-  // good after a click on it, on Afi or on its close button (or after a while)
+  // a speech bubble near the end of the front page, gone after a while. Only the
+  // visitor's own click on it, on Afi or on its close button is remembered (until
+  // the tab closes), so that it does not come back
   const [hint, setHint] = useState(false);
   const seen = () => { try { sessionStorage.setItem(HINT_KEY, '1'); } catch { /* storage blocked: only this page view */ } };
   useEffect(() => {
@@ -101,7 +103,7 @@ export default function ContactAfi({ t }: { t: (typeof copy)['en'] }) {
   }, []);
   useEffect(() => {
     if (!hint) return;
-    const hide = window.setTimeout(() => { setHint(false); seen(); }, HINT_FOR);
+    const hide = window.setTimeout(() => setHint(false), HINT_FOR);
     return () => window.clearTimeout(hide);
   }, [hint]);
   const dropHint = () => { if (hint) { setHint(false); seen(); } };

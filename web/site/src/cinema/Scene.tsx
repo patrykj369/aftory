@@ -8,6 +8,7 @@
 // when the stage is narrower than the frame, and centred vertically when it is
 // wider. A label that would still touch the copy is moved to its other side.
 // Compact screens and reduced motion show the key frame with labels in place.
+import { BASE_URL } from '../base';
 import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { onPointer } from './director';
 import { useScrub, type Track, type FrameInfo } from './useScrub';
@@ -68,7 +69,7 @@ export default function Scene({ id, name, data, tracks, labels, screens = [], st
   const scr = useRef<HTMLDivElement | null>(null);
   const copy = useRef<HTMLDivElement | null>(null);
   const face = useRef<AfiFaceApi | null>(null);
-  const base = `${import.meta.env.BASE_URL}cinema/${name}`;
+  const base = `${BASE_URL}cinema/${name}`;
   const key = still ?? data.n - 1;
   const ext = useMemo(() => extent(data.frames, [...screens.map((s) => s.key), ...labels.map((l) => l.key), ...(afi ? ['face'] : [])]), [data, screens, labels, afi]);
   const ts = useMemo(() => tracks ?? tracksFor(name, data.w, data.h, data.frames), [tracks, name, data]);

@@ -6,12 +6,13 @@
 // of a wide one, so a wide track's anchors are the base anchors with
 // x' = 0.5 + (x - 0.5) * base / aspect (checked against Blender's own export).
 // A scene missing from the manifest uses its single legacy folder.
+import { BASE_URL } from '../base';
 import manifest from './tracks.json';
 import { single, type Anchors, type Track } from './useScrub';
 
 interface Entry { base: number; n: number; tracks: { aspect: number; variants: { dir: string; w: number; h: number }[] }[] }
 const M = manifest as Record<string, Entry>;
-const ROOT = `${import.meta.env.BASE_URL}cinema/`;
+const ROOT = `${BASE_URL}cinema/`;
 
 const mapX = (v: unknown, k: number): unknown => {
   if (Array.isArray(v)) {

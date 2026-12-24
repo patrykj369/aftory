@@ -1,15 +1,21 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Site footer, shared by the landing page and the license page.
-import type { Copy, Lang } from '../i18n';
+// Site footer, the same on every page.
+import type { Copy } from '../i18n';
 import { socials } from '../socials';
 import { AFI_BODY, AfiFaces } from './AfiFigure';
 import Wordmark from './Wordmark';
-import { CHANGES_URL, REPO_URL } from '../links';
+import { AGREEMENTS_URL, CHANGES_URL, CONTACT_EMAIL, INSTALL_GUIDE_URL, REPO_URL, SECURITY_URL } from '../links';
+import { usePage } from '../page';
 import { useInView } from '../hooks/motion';
 
-export default function Footer({ t, lang, home = '' }: { t: Copy; lang: Lang; home?: string }) {
+export default function Footer({ t }: { t: Copy }) {
   const f = t.footer;
-  const link = (hash: string) => `${home}${hash}`;
+  const { to, lang } = usePage();
+  const groups: [string, [string, string][]][] = [
+    [f.groups.product, [[to('home', '#story'), t.nav.story], [to('functions'), f.functions], [to('home', '#planner'), t.nav.planner], [to('home', '#pricing'), t.nav.pricing], [to('home', '#install'), t.nav.install]]],
+    [f.groups.learn, [[to('blog'), t.nav.blog], [to('home', '#faq'), f.faq], [INSTALL_GUIDE_URL[lang], f.guide], [CHANGES_URL, f.changes], [REPO_URL, f.source]]],
+    [f.groups.legal, [[`mailto:${CONTACT_EMAIL}`, f.contact], [SECURITY_URL[lang], f.report], [to('license'), f.licenseLink], [AGREEMENTS_URL, f.agreements], [to('privacy'), f.privacy]]],
+  ];
   const [homeRef, homeIn] = useInView<HTMLDivElement>('-60px');
   return (
     <footer className="footer">
@@ -29,25 +35,21 @@ export default function Footer({ t, lang, home = '' }: { t: Copy; lang: Lang; ho
             </ul>
           </div>
         </div>
-        <nav className="footer__nav" aria-label="Footer">
-          <a href={link('#story')}>{t.nav.story}</a>
-          <a href={link('#features')}>{t.nav.features}</a>
-          <a href={link('#planner')}>{t.nav.planner}</a>
-          <a href={link('#install')}>{t.nav.install}</a>
-          <a href={link('#faq')}>{t.nav.faq}</a>
-          <a href={`./license.html?lang=${lang}`}>{f.licenseLink}</a>
-          <a href={REPO_URL}>{f.source}</a>
-          <a href={CHANGES_URL}>{f.changes}</a>
+        <nav className="footer__nav" aria-label={f.label}>
+          {groups.map(([name, links]) => (
+            <div key={name}>
+              <h2>{name}</h2>
+              <ul>{links.map(([href, label]) => <li key={label}><a href={href}>{label}</a></li>)}</ul>
+            </div>
+          ))}
         </nav>
-        <div className="footer__meta">
-          <p>{f.demo}</p>
-          <p className="footer__privacy">{f.privacy}</p>
-          <p>{f.license}</p>
-        </div>
+      </div>
+      <div className="wrap footer__facts">
+        <p>{f.platforms}</p>
+        <p>{f.demo} <a href={to('privacy')}>{f.cookies}</a></p>
       </div>
       <div className="wrap footer__bar">
-        <p>{f.copyright}</p>
-        <p className="footer__platforms">{f.platforms}</p>
+        <p>{f.copyright} · {f.license}</p>
         <p className="footer__made">
           {f.made[0]}{' '}
           <svg className="heart" viewBox="0 0 24 24" width="18" height="18" role="img" aria-label={f.made[1]}>
@@ -59,7 +61,7 @@ export default function Footer({ t, lang, home = '' }: { t: Copy; lang: Lang; ho
           </svg>{' '}
           {f.made[2]}
         </p>
-        <a href={link('#top')}>{f.top} ↑</a>
+        <a href="#top">{f.top} ↑</a>
       </div>
       <div className={`footer__home${homeIn ? ' is-in' : ''}`} ref={homeRef} aria-hidden="true">
         <p className="footer__giant">aft<span className="footer__o"><span className="footer__glyph">o</span><span className="fafi" data-face={homeIn ? 'happy' : 'sleep'}>

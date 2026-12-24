@@ -11,16 +11,18 @@
 // releases it). Only the MVP integrations orbit;
 // the planned ones are listed apart and marked as planned. With reduced
 // motion the plaques stand still.
+import { BASE_URL } from '../base';
 import { useEffect, useRef, useState } from 'react';
 import { Cpu, FileJson, FileSpreadsheet, Radar, Webhook, Workflow, type LucideIcon } from 'lucide-react';
 import type { Copy } from '../i18n';
+import { usePage } from '../page';
 import coreData from '../cinema/orbit-core.json';
 import { quadMatrix, type Pt } from '../cinema/quad';
 import { ModuleLabel, MOD_SIZE } from './PanelViews';
 import AfiFace, { type AfiFaceApi } from '../cinema/AfiFace';
 
 const ICONS: LucideIcon[] = [FileJson, Radar, Workflow, Cpu, FileSpreadsheet, Webhook];
-const BASE = `${import.meta.env.BASE_URL}cinema/orbit/`;
+const BASE = `${BASE_URL}cinema/orbit/`;
 const STEPS = 36;
 // absolute, because a url() inside a custom property resolves against the stylesheet that uses it
 const SHEET = new URL(`${BASE}plaque.webp`, window.location.href).href;
@@ -28,6 +30,7 @@ const PERIOD = 48; // seconds per turn
 
 export default function Orbit({ t }: { t: Copy }) {
   const sc = t.scope;
+  const { to } = usePage();
   const box = useRef<HTMLDivElement | null>(null);
   const face = useRef<AfiFaceApi | null>(null);
   const [hover, setHover] = useState<number | null>(null);
@@ -153,6 +156,7 @@ export default function Orbit({ t }: { t: Copy }) {
       </div>
       <p className="orb__desc wrap" id="orb-desc" aria-live="polite">{desc}</p>
       <p className="orb__later wrap"><span className="mono">{sc.later}</span> {sc.laterItems.join(' · ')}{sc.planned && <> <em className="mono">{sc.planned}</em></>}</p>
+      <p className="orb__all wrap"><a href={to('functions')}>{t.footer.functions} <span aria-hidden="true">→</span></a></p>
     </section>
   );
 }

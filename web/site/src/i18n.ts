@@ -10,7 +10,7 @@ const en = {
       'Aftory is a self-hosted tool for companies whose software is installed at their customers. It shows which installations already run a security fix and which ones nobody can confirm yet.',
   },
   skip: 'Skip to content',
-  nav: { story: 'How it works', features: 'Product', planner: 'Gap Planner', install: 'Install', pricing: 'Pricing', faq: 'FAQ', license: 'License', github: 'Aftory on GitHub', label: 'Main', cta: 'Install', download: 'Download', open: 'Open menu', close: 'Close menu' },
+  nav: { story: 'How it works', features: 'Product', planner: 'Gap Planner', install: 'Install', pricing: 'Pricing', faq: 'FAQ', blog: 'Blog', license: 'License', github: 'Aftory on GitHub', label: 'Main', cta: 'Install', download: 'Download', open: 'Open menu', close: 'Close menu' },
   langSwitch: { label: 'Language', other: 'Polski', otherShort: 'PL' },
   contact: {
     open: 'Write to us',
@@ -69,7 +69,7 @@ const en = {
   features: {
     title: 'From the release to a confirmed fix at the customer.',
     chapters: [
-      { tag: 'Release registry', title: 'Two builds of 4.2.1 are two releases.', body: 'Aftory records every build with its sha256 digest and a CycloneDX SBOM. If two builds share a version number but differ inside, they don’t get mixed up.' },
+      { tag: 'Release registry', title: 'Two builds of 4.2.1 are two releases.', body: 'Aftory records every build with its sha256 digest and an SBOM in CycloneDX or SPDX. If two builds share a version number but differ inside, they don’t get mixed up.' },
       { tag: 'Evidence', title: 'Every state shows where it came from.', body: 'Each piece of evidence has a source, a method, the time it was observed, a scope and an expiry date. Nothing is overwritten or deleted, so a month later you can still see why something was green.' },
       { tag: 'Installed base', title: 'Each server is counted on its own.', body: 'A customer has installations, an installation has nodes. If one server is confirmed and another sent nothing, the other one stays unknown. No data is not treated as no problem.' },
       { tag: 'Campaigns', title: 'A campaign stays open while something is missing.', body: 'A campaign is the list of installations to update, with tasks, notes from customer calls, exceptions and a report. Closing it as verified is blocked while any node is still unknown.' },
@@ -160,26 +160,26 @@ const en = {
   },
   scope: {
     mvp: 'Integrations',
-    mvpItems: ['CycloneDX JSON', 'Dependency‑Track', 'Azure DevOps events', '.NET runtime check', 'CSV import', 'Ingest API'],
+    mvpItems: ['CycloneDX JSON', 'Dependency‑Track', 'Azure DevOps events', 'Running app check', 'CSV import', 'Ingest API'],
     later: 'Also',
-    laterItems: ['SPDX and CycloneDX XML', 'VEX', 'Trivy, Grype, OSV‑Scanner, SARIF', 'Java runtime check', 'Jira', 'Signed offline reports', 'CRM / ITSM', 'Webhooks'],
+    laterItems: ['SPDX and CycloneDX XML', 'VEX: OpenVEX and CycloneDX', 'Trivy, Grype, OSV‑Scanner, SARIF', 'OSV, NVD, MSRC, CISA KEV', 'GitHub Actions', 'Jira', 'Signed offline reports', 'CRM / ITSM', 'Slack, Teams, webhooks'],
     planned: '',
     orbitTitle: 'Where Aftory gets its data.',
     orbitLead: 'Six of them are on the ring and the rest are listed below. All of them work in the current version.',
-    orbitHint: 'CycloneDX JSON, Dependency‑Track, Azure DevOps events, the .NET runtime check, CSV import and the Ingest API. Pick one to read what it brings in.',
+    orbitHint: 'CycloneDX JSON, Dependency‑Track, Azure DevOps events, the check of the running app, CSV import and the Ingest API. Pick one to read what it brings in.',
     desc: [
       'CycloneDX JSON: the SBOM of every build, so Aftory knows which components a release contains.',
       'Dependency‑Track: findings and project IDs. If a finding disappears from an import, Aftory doesn’t treat that as a fix.',
       'Azure DevOps events: releases, builds, manifests and deployments from your pipeline. A deployment is recorded, but on its own it doesn’t confirm a fix.',
-      '.NET runtime check: reads which build is really running in a .NET process. Tested on Linux; Windows and IIS not yet.',
+      'Running app check: a library in your app reports which build really runs. For .NET, Java, Python, Node.js, PHP, Go, Rust, C and C++. Tested on Linux, C and C++ also on Windows 11; Windows Server and IIS not yet.',
       'CSV import: customers, installations and nodes, with explicit mapping and a preview before anything is saved.',
       'Ingest API: an authenticated endpoint for runtime, deployment and change events from your own tools.',
     ],
     title: 'What Aftory doesn’t do.',
-    lead: 'Aftory only takes in the data you send it: manifests, events and imports. A few things it doesn’t do at all.',
+    lead: 'Aftory works on the data you send it: manifests, events and imports. From outside it downloads only public vulnerability lists, if you turn that on. A few things it doesn’t do at all.',
     rules: [
       ['read', 'Read‑only', 'It runs no commands on your servers or at your customers.'],
-      ['keys', 'No customer passwords', 'It doesn’t store passwords or keys to anyone else’s systems.'],
+      ['keys', 'No customer passwords', 'It doesn’t store passwords or keys to your customers’ systems.'],
       ['human', 'No automatic patching', 'It shows what needs doing. Your team does the update.'],
     ] as [string, string, string][],
   },
@@ -218,10 +218,10 @@ const en = {
     title: 'Questions and answers.',
     items: [
       ['How much does Aftory cost?', 'Nothing for noncommercial use: learning, testing, hobby projects, and also schools, charities and public institutions. A company that uses Aftory commercially, including on its own server, needs a separate license: free for up to 10 active installations, then from PLN 299 net a month. Hosting and infrastructure are on your side.'],
-      ['Is Aftory a vulnerability scanner?', 'No. It imports findings from your SCA tool and connects them to releases, installations and evidence. That can be Dependency‑Track or a report from Trivy, Grype, OSV‑Scanner or any SARIF file.'],
-      ['Do I need to install an agent at my customers?', 'No permanent agent. Data comes from your pipelines, existing monitoring, a measurement started by hand by an authorised person, or an optional library (Collector SDK) built into your app. If there is nowhere to get data from, the state stays unknown.'],
+      ['Is Aftory a vulnerability scanner?', 'No, it doesn’t scan code or servers. It compares the SBOM of every release with public vulnerability databases (OSV, NVD, Microsoft) and imports findings from the tools you already have: Dependency‑Track, Trivy, Grype, OSV‑Scanner or any SARIF file. Then it connects them to releases, installations and evidence.'],
+      ['Do I need to install an agent at my customers?', 'No permanent agent. Data comes from your pipelines, existing monitoring, a measurement started by hand by an authorised person, or an optional library (Collector SDK) built into your app: .NET, Java, Python, Node.js, PHP, Go, Rust, C or C++. If there is nowhere to get data from, the state stays unknown.'],
       ['What counts as proof that a fix is in place?', 'An observation of the running process with a manifest of the relevant artifacts, from an authorised source, within its validity window. Downloads, deployments, declarations and closed tickets do not count.'],
-      ['Does Aftory make us CRA compliant?', 'No. It helps you organise evidence about fixes in the field, but it is not a certification and gives no legal guarantee of compliance.'],
+      ['Does Aftory make us CRA compliant?', 'No. It counts the reporting deadlines (24 hours, 72 hours, final report), collects material for the report and shows which documents of a release are missing. You decide and you file the report. It is not a certification and gives no legal guarantee of compliance.'],
       ['Where does Aftory run?', 'On your own server: Linux with Docker. You download a package and install it yourself, so data about releases, customers and evidence stays with you.'],
       ['Is it open source?', 'No. The source is available under the PolyForm Noncommercial License 1.0.0. Commercial use outside that license needs a separate one: Community, free for up to 10 active installations, or a paid subscription.'],
       ['Who makes Aftory?', 'Patryk Jabłoński, a systems and DevOps engineer from Poland with more than 7 years in IT. In his day job he runs business‑critical production environments on Microsoft Azure: infrastructure as code with Terraform, CI/CD pipelines, Windows and Linux servers, monitoring, security and incident response. Before that he spent years deploying and maintaining software at customers’ sites, together with their servers, networks and databases: the very work Aftory grew out of. He holds a CCNA, an engineering degree in computer science and an MBA, lectures at a university on operating systems, network infrastructure and automation, and is a doctoral candidate in management and quality. Aftory is developed in the open: the code and every change are on GitHub, and questions go straight to him.'],
@@ -317,8 +317,25 @@ const en = {
     hint: 'Pick a card to read it',
     scene: 'A monumental zero of brushed graphite metal between dark architectural planes, turning slowly while a strip of light crosses it. Afi sits at its foot.',
   },
+  blogPage: {
+    title: 'Blog',
+    description: 'Notes from building Aftory: security fixes at customers, evidence of what is really running, SBOM, VEX and the CRA.',
+    read: 'Read',
+    all: 'All articles',
+    published: 'Published',
+    updated: 'updated',
+    onPage: 'On this page',
+    next: 'Read next',
+    ask: 'Something wrong or missing here? Write to us.',
+    feed: 'RSS',
+    clock: { zero: 'you learn about it', warn: ['24 h', 'early warning'], note: ['72 h', 'notification'], fix: 'fix available', report: ['14 days', 'final report'] },
+    disk: { disk: 'File on the disk', memory: 'Running process', since: 'started 3 weeks ago', copied: 'copied today', wait: 'waiting for a restart' },
+    papers: [['SBOM', 'What is inside?', '"name": "openssl",\n"version": "3.0.13"'], ['VEX', 'Does it affect us?', '"vulnerability": "CVE-2026-1234",\n"status": "not_affected"'], ['CSAF', 'What should we do?', '"category": "vendor_fix",\n"details": "Update to 4.2.1"']],
+  } as BlogCopy,
+  privacyPage: { title: 'Privacy and cookies', description: 'This website sets no cookies and has no analytics. What the server records, what happens to a message you send us, and your rights.' },
+  missingPage: { title: 'There is no such page', text: 'The address may have a typo, or the page has moved.', home: 'Front page' },
   licensePage: {
-    back: 'Back to aftory',
+    description: 'Aftory is source-available under the PolyForm Noncommercial License 1.0.0. A short summary and the full text.',
     title: 'License',
     lead: 'Aftory is source‑available under the PolyForm Noncommercial License 1.0.0. Below is a short summary, followed by the full, unmodified license text. The license text prevails.',
     full: 'Full license text',
@@ -332,22 +349,36 @@ const en = {
     scene: 'The release module of 4.2.1: three sockets hold blue evidence seals, the fourth stays empty with a faint waiting light. Afi stands beside it, seen from a slowly turning camera.',
   },
   footer: {
+    label: 'Footer',
     tagline: 'Tracking security fixes at your customers.',
     license: 'PolyForm Noncommercial 1.0.0',
-    demo: 'Product views on this page are illustrative.',
-    privacy:
-      'Privacy: this site sets no cookies, has no analytics or trackers and loads nothing from other servers. It keeps only your language choice and whether you have seen the contact hint, in this browser. The server that hosts the page may keep standard access logs.',
+    demo: 'Product views on this site are illustrative.',
+    cookies: 'This site sets no cookies and has no analytics.',
     top: 'Back to top',
-    platforms: 'Server: Linux + Docker · runtime check: .NET, Java',
+    platforms: 'Server: Linux and Docker · SDK: .NET, Java, Python, Node.js, PHP, Go, Rust, C, C++',
     made: ['Made with', 'love', 'in Poland'] as [string, string, string],
     copyright: '© 2026 Aftory',
     social: 'Aftory on social media',
-    licenseLink: 'License',
+    groups: { product: 'Product', learn: 'Resources', legal: 'Contact and terms' },
+    functions: 'All features',
+    faq: 'Questions and answers',
+    guide: 'Install guide',
     changes: 'Changelog',
     source: 'Source code',
+    contact: 'Contact',
+    report: 'Report a vulnerability',
+    licenseLink: 'License',
+    agreements: 'Agreements for companies',
+    privacy: 'Privacy and cookies',
   },
 };
 
+type BlogCopy = {
+  title: string; description: string; read: string; all: string; published: string; updated: string; onPage: string; next: string; ask: string; feed: string;
+  clock: { zero: string; warn: [string, string]; note: [string, string]; fix: string; report: [string, string] };
+  disk: { disk: string; memory: string; since: string; copied: string; wait: string };
+  papers: [string, string, string][];
+};
 export type Copy = typeof en;
 
 const pl: Copy = {
@@ -357,7 +388,7 @@ const pl: Copy = {
       'Aftory to narzędzie instalowane u siebie, dla firm, których oprogramowanie działa u klientów. Pokazuje, które instalacje mają już poprawkę bezpieczeństwa, a których nikt jeszcze nie potwierdził.',
   },
   skip: 'Przejdź do treści',
-  nav: { story: 'Jak to działa', features: 'Produkt', planner: 'Planer luk', install: 'Instalacja', pricing: 'Cennik', faq: 'FAQ', license: 'Licencja', github: 'Aftory na GitHubie', label: 'Główna', cta: 'Zainstaluj', download: 'Pobierz', open: 'Otwórz menu', close: 'Zamknij menu' },
+  nav: { story: 'Jak to działa', features: 'Produkt', planner: 'Planer luk', install: 'Instalacja', pricing: 'Cennik', faq: 'FAQ', blog: 'Blog', license: 'Licencja', github: 'Aftory na GitHubie', label: 'Główna', cta: 'Zainstaluj', download: 'Pobierz', open: 'Otwórz menu', close: 'Zamknij menu' },
   langSwitch: { label: 'Język', other: 'English', otherShort: 'EN' },
   contact: {
     open: 'Napisz do nas',
@@ -416,7 +447,7 @@ const pl: Copy = {
   features: {
     title: 'Od wydania do potwierdzenia u klienta.',
     chapters: [
-      { tag: 'Rejestr wydań', title: 'Dwa buildy 4.2.1 to dwa różne wydania.', body: 'Aftory zapisuje każdy build z jego skrótem sha256 i SBOM-em w formacie CycloneDX. Jeśli dwa buildy mają ten sam numer wersji, ale różnią się zawartością, nie zostaną pomylone.' },
+      { tag: 'Rejestr wydań', title: 'Dwa buildy 4.2.1 to dwa różne wydania.', body: 'Aftory zapisuje każdy build z jego skrótem sha256 i SBOM-em w formacie CycloneDX albo SPDX. Jeśli dwa buildy mają ten sam numer wersji, ale różnią się zawartością, nie zostaną pomylone.' },
       { tag: 'Dowody', title: 'Przy każdym stanie widać, skąd się wziął.', body: 'Każdy dowód ma źródło, metodę, czas obserwacji, zakres i datę ważności. Nic nie jest nadpisywane ani kasowane, więc po miesiącu nadal widać, dlaczego coś było zielone.' },
       { tag: 'Baza instalacji', title: 'Każdy serwer liczy się osobno.', body: 'Klient ma instalacje, a instalacja ma węzły. Jeśli jeden serwer jest potwierdzony, a drugi nic nie przysłał, ten drugi zostaje nieznany. Brak danych nie oznacza braku problemu.' },
       { tag: 'Kampanie', title: 'Kampania czeka, dopóki czegoś brakuje.', body: 'Kampania to lista instalacji do zaktualizowania, z zadaniami, notatkami z rozmów z klientami, wyjątkami i raportem. Nie zamkniesz jej jako zweryfikowanej, dopóki choć jeden węzeł jest nieznany.' },
@@ -507,26 +538,26 @@ const pl: Copy = {
   },
   scope: {
     mvp: 'Integracje',
-    mvpItems: ['CycloneDX JSON', 'Dependency‑Track', 'Zdarzenia Azure DevOps', 'Pomiar aplikacji .NET', 'Import CSV', 'API ingest'],
+    mvpItems: ['CycloneDX JSON', 'Dependency‑Track', 'Zdarzenia Azure DevOps', 'Pomiar aplikacji', 'Import CSV', 'API ingest'],
     later: 'Także',
-    laterItems: ['SPDX i CycloneDX XML', 'VEX', 'Trivy, Grype, OSV‑Scanner, SARIF', 'Pomiar aplikacji Java', 'Jira', 'Podpisane raporty offline', 'CRM / ITSM', 'Webhooki'],
+    laterItems: ['SPDX i CycloneDX XML', 'VEX: OpenVEX i CycloneDX', 'Trivy, Grype, OSV‑Scanner, SARIF', 'OSV, NVD, MSRC, CISA KEV', 'GitHub Actions', 'Jira', 'Podpisane raporty offline', 'CRM / ITSM', 'Slack, Teams, webhooki'],
     planned: '',
     orbitTitle: 'Skąd Aftory bierze dane.',
     orbitLead: 'Sześć z nich krąży wokół modułu, reszta jest wypisana niżej. Wszystkie działają w obecnej wersji.',
-    orbitHint: 'CycloneDX JSON, Dependency‑Track, zdarzenia Azure DevOps, pomiar aplikacji .NET, import CSV i Ingest API. Wybierz jedną, żeby zobaczyć, co wnosi.',
+    orbitHint: 'CycloneDX JSON, Dependency‑Track, zdarzenia Azure DevOps, pomiar aplikacji, import CSV i API ingest. Wybierz jedną, żeby zobaczyć, co wnosi.',
     desc: [
       'CycloneDX JSON: SBOM każdego buildu, dzięki któremu Aftory wie, z jakich komponentów składa się wydanie.',
       'Dependency‑Track: ustalenia i identyfikatory projektów. Jeśli ustalenie zniknie z importu, Aftory nie uznaje tego za naprawę.',
       'Zdarzenia Azure DevOps: wydania, buildy, manifesty i wdrożenia z Twojego pipeline’u. Wdrożenie jest zapisywane, ale samo nie potwierdza poprawki.',
-      'Pomiar aplikacji .NET: odczytuje, który build naprawdę działa w procesie .NET. Sprawdzony na Linuksie; Windows i IIS jeszcze nie.',
+      'Pomiar aplikacji: biblioteka w Twojej aplikacji zgłasza, który build naprawdę działa. Dla .NET, Javy, Pythona, Node.js, PHP, Go, Rusta, C i C++. Sprawdzona na Linuksie, a C i C++ także na Windows 11; Windows Server i IIS jeszcze nie.',
       'Import CSV: klienci, instalacje i węzły, z jawnym mapowaniem i podglądem przed zapisem.',
       'API ingest: uwierzytelniony punkt dla zdarzeń runtime, wdrożeń i zmian z Twoich własnych narzędzi.',
     ] as string[],
     title: 'Czego Aftory nie robi.',
-    lead: 'Aftory tylko odbiera dane, które mu wyślesz: manifesty, zdarzenia i importy. Kilku rzeczy nie robi wcale.',
+    lead: 'Aftory pracuje na danych, które mu wyślesz: manifestach, zdarzeniach i importach. Z zewnątrz pobiera tylko publiczne listy podatności, jeśli to włączysz. Kilku rzeczy nie robi wcale.',
     rules: [
       ['read', 'Tylko odczyt', 'Nie uruchamia żadnych poleceń na Twoich serwerach ani u klientów.'],
-      ['keys', 'Bez haseł klientów', 'Nie przechowuje haseł ani kluczy do cudzych systemów.'],
+      ['keys', 'Bez haseł klientów', 'Nie przechowuje haseł ani kluczy do systemów Twoich klientów.'],
       ['human', 'Nie łata sam', 'Pokazuje, co trzeba zrobić. Aktualizację robi Twój zespół.'],
     ],
   },
@@ -565,10 +596,10 @@ const pl: Copy = {
     title: 'Pytania i odpowiedzi.',
     items: [
       ['Ile kosztuje Aftory?', 'Przy użyciu niekomercyjnym nic: nauka, testy, projekty hobbystyczne, a także szkoły, fundacje i instytucje publiczne. Firma, która używa Aftory komercyjnie, także na własnym serwerze, potrzebuje osobnej licencji: bezpłatnej do 10 aktywnych instalacji, a powyżej od 299 zł netto miesięcznie. Hosting i infrastruktura są po Twojej stronie.'],
-      ['Czy Aftory jest skanerem podatności?', 'Nie. Importuje ustalenia z Twojego narzędzia SCA i łączy je z wydaniami, instalacjami i dowodami. Może to być Dependency‑Track albo raport z Trivy, Grype, OSV‑Scanner lub dowolny plik SARIF.'],
-      ['Czy muszę instalować agenta u klientów?', 'Nie ma stałego agenta. Dane przychodzą z Twoich pipeline’ów, z istniejącego monitoringu, z pomiaru uruchamianego ręcznie przez uprawnioną osobę albo z opcjonalnej biblioteki (Collector SDK) wbudowanej w Twoją aplikację. Jeśli nie ma skąd wziąć danych, stan zostaje nieznany.'],
+      ['Czy Aftory jest skanerem podatności?', 'Nie, nie skanuje kodu ani serwerów. Porównuje SBOM każdego wydania z publicznymi bazami podatności (OSV, NVD, Microsoft) i importuje ustalenia z narzędzi, które już masz: Dependency‑Track, Trivy, Grype, OSV‑Scanner albo dowolnego pliku SARIF. Potem łączy je z wydaniami, instalacjami i dowodami.'],
+      ['Czy muszę instalować agenta u klientów?', 'Nie ma stałego agenta. Dane przychodzą z Twoich pipeline’ów, z istniejącego monitoringu, z pomiaru uruchamianego ręcznie przez uprawnioną osobę albo z opcjonalnej biblioteki (Collector SDK) wbudowanej w Twoją aplikację: .NET, Java, Python, Node.js, PHP, Go, Rust, C lub C++. Jeśli nie ma skąd wziąć danych, stan zostaje nieznany.'],
       ['Co jest dowodem, że poprawka działa?', 'Obserwacja uruchomionego procesu z manifestem istotnych artefaktów, z autoryzowanego źródła i w okresie ważności. Pobrania, wdrożenia, deklaracje i zamknięte tickety się nie liczą.'],
-      ['Czy Aftory zapewnia zgodność z CRA?', 'Nie. Pomaga uporządkować dowody wdrożenia poprawek u klientów, ale nie jest certyfikacją i nie daje prawnej gwarancji zgodności.'],
+      ['Czy Aftory zapewnia zgodność z CRA?', 'Nie. Liczy terminy zgłoszeń (24 godziny, 72 godziny, raport końcowy), zbiera materiał do zgłoszenia i pokazuje, których dokumentów wydania brakuje. Decyzję i zgłoszenie robi człowiek. To nie jest certyfikacja ani prawna gwarancja zgodności.'],
       ['Gdzie działa Aftory?', 'Na Twoim serwerze: Linux z Dockerem. Pobierasz paczkę i instalujesz ją sam, więc dane o wydaniach, klientach i dowodach zostają u Ciebie.'],
       ['Czy to open source?', 'Nie. Kod jest dostępny na licencji PolyForm Noncommercial 1.0.0. Użytek komercyjny poza tą licencją wymaga odrębnej: bezpłatnej Community do 10 aktywnych instalacji albo płatnego abonamentu.'],
       ['Kto tworzy Aftory?', 'Patryk Jabłoński, inżynier systemowy i DevOps z Polski, od ponad 7 lat w IT. Na co dzień odpowiada za krytyczne biznesowo środowiska produkcyjne w Microsoft Azure: infrastrukturę jako kod w Terraformie, potoki CI/CD, serwery Windows i Linux, monitoring, bezpieczeństwo i obsługę incydentów. Wcześniej przez lata wdrażał i utrzymywał oprogramowanie u klientów, razem z ich serwerami, sieciami i bazami danych, czyli dokładnie tę pracę, z której wyrosło Aftory. Ma certyfikat CCNA, dyplom inżyniera informatyki i MBA, jest wykładowcą akademickim (systemy operacyjne, infrastruktura sieciowa, automatyzacja) i doktorantem w dziedzinie zarządzania i jakości. Aftory rozwija jawnie: kod i każda zmiana są na GitHubie, a pytania trafiają prosto do niego.'],
@@ -664,8 +695,25 @@ const pl: Copy = {
     hint: 'Wybierz kartę, żeby ją przeczytać',
     scene: 'Monumentalne zero ze szczotkowanego grafitowego metalu między ciemnymi płaszczyznami architektury, powoli obracane, gdy przesuwa się po nim pas światła. Afi siedzi u jego podstawy.',
   },
+  blogPage: {
+    title: 'Blog',
+    description: 'Notatki z budowy Aftory: poprawki bezpieczeństwa u klientów, dowody tego, co naprawdę działa, SBOM, VEX i CRA.',
+    read: 'Czytaj',
+    all: 'Wszystkie artykuły',
+    published: 'Opublikowano',
+    updated: 'zmieniono',
+    onPage: 'Na tej stronie',
+    next: 'Czytaj dalej',
+    ask: 'Coś się nie zgadza albo czegoś brakuje? Napisz do nas.',
+    feed: 'RSS',
+    clock: { zero: 'dowiadujesz się', warn: ['24 h', 'wczesne ostrzeżenie'], note: ['72 h', 'zgłoszenie'], fix: 'poprawka dostępna', report: ['14 dni', 'raport końcowy'] },
+    disk: { disk: 'Plik na dysku', memory: 'Działający proces', since: 'start 3 tygodnie temu', copied: 'skopiowany dzisiaj', wait: 'czeka na restart' },
+    papers: [['SBOM', 'Co jest w środku?', '"name": "openssl",\n"version": "3.0.13"'], ['VEX', 'Czy to nas dotyczy?', '"vulnerability": "CVE-2026-1234",\n"status": "not_affected"'], ['CSAF', 'Co mamy zrobić?', '"category": "vendor_fix",\n"details": "Update to 4.2.1"']],
+  },
+  privacyPage: { title: 'Prywatność i cookies', description: 'Ta strona nie używa ciasteczek ani analityki. Co zapisuje serwer, co dzieje się z wiadomością wysłaną do nas i jakie masz prawa.' },
+  missingPage: { title: 'Nie ma takiej strony', text: 'W adresie może być literówka albo strona zmieniła miejsce.', home: 'Strona główna' },
   licensePage: {
-    back: 'Wróć do aftory',
+    description: 'Kod Aftory jest dostępny na licencji PolyForm Noncommercial 1.0.0. Krótkie podsumowanie i pełny tekst.',
     title: 'Licencja',
     lead: 'Kod Aftory jest dostępny na licencji PolyForm Noncommercial 1.0.0. Poniżej krótkie podsumowanie, a pod nim pełny, niezmieniony tekst licencji (po angielsku). Rozstrzyga tekst licencji.',
     full: 'Pełny tekst licencji',
@@ -679,40 +727,28 @@ const pl: Copy = {
     scene: 'Moduł wydania 4.2.1: w trzech gniazdach są niebieskie pieczęcie dowodu, czwarte zostaje puste ze słabym światłem oczekiwania. Obok stoi Afi, widziany z powoli obracającej się kamery.',
   },
   footer: {
+    label: 'Stopka',
     tagline: 'Śledzenie poprawek bezpieczeństwa u klientów.',
     license: 'PolyForm Noncommercial 1.0.0',
     demo: 'Widoki produktu na tej stronie są poglądowe.',
-    privacy:
-      'Prywatność: strona nie ustawia ciasteczek, nie ma analityki ani śledzenia i nie ładuje niczego z innych serwerów. Zapamiętuje w tej przeglądarce tylko wybór języka i to, czy podpowiedź kontaktu była już pokazana. Serwer, na którym stoi strona, może prowadzić standardowe logi dostępu.',
+    cookies: 'Ta strona nie używa ciasteczek ani analityki.',
     top: 'Na górę',
-    platforms: 'Serwer: Linux + Docker · pomiar: .NET, Java',
+    platforms: 'Serwer: Linux i Docker · SDK: .NET, Java, Python, Node.js, PHP, Go, Rust, C, C++',
     made: ['Tworzone z', 'miłością', 'w Polsce'] as [string, string, string],
     copyright: '© 2026 Aftory',
     social: 'Aftory w mediach społecznościowych',
-    licenseLink: 'Licencja',
+    groups: { product: 'Produkt', learn: 'Materiały', legal: 'Kontakt i zasady' },
+    functions: 'Wszystkie funkcje',
+    faq: 'Pytania i odpowiedzi',
+    guide: 'Instrukcja instalacji',
     changes: 'Historia zmian',
     source: 'Kod źródłowy',
+    contact: 'Kontakt',
+    report: 'Zgłoś podatność',
+    licenseLink: 'Licencja',
+    agreements: 'Umowy dla firm',
+    privacy: 'Prywatność i cookies',
   },
 };
 
 export const copy: Record<Lang, Copy> = { en, pl };
-
-export function detectLang(): Lang {
-  try {
-    const fromUrl = new URLSearchParams(window.location.search).get('lang');
-    if (fromUrl === 'pl' || fromUrl === 'en') return fromUrl;
-    const saved = window.localStorage.getItem('aftory-lang');
-    if (saved === 'pl' || saved === 'en') return saved;
-  } catch {
-    /* storage may be unavailable */
-  }
-  return navigator.language?.toLowerCase().startsWith('pl') ? 'pl' : 'en';
-}
-
-export function saveLang(lang: Lang): void {
-  try {
-    window.localStorage.setItem('aftory-lang', lang);
-  } catch {
-    /* ignore */
-  }
-}

@@ -4,6 +4,7 @@
 // Each event shows a still from the same rendered story (the frame where that
 // day's change is in view) and, under it, the three installations with their
 // state from the beats, always as icon and text. Rows reveal once in view.
+import { BASE_URL } from '../base';
 import type { Copy } from '../i18n';
 import { beats } from '../demo/story';
 import type { NodeState } from '../demo/ledger';
@@ -12,7 +13,7 @@ import SplitTitle from './SplitTitle';
 import { useMedia } from '../hooks/motion';
 import { MQ } from '../motion/mq';
 
-const BASE = `${import.meta.env.BASE_URL}cinema/story/`;
+const BASE = `${BASE_URL}cinema/story/`;
 // a story frame per day (180 frames over the pinned story; days as in Hero's DAYS)
 const STILL = [40, 81, 100, 137, 150];
 const src = (dir: string, f: number) => `${BASE}${dir}/f${String(f).padStart(3, '0')}.webp`;

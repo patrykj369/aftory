@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import { fileURLToPath } from 'node:url';
@@ -7,39 +8,36 @@ import type { Plugin } from 'vite';
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 const page = (f: string) => fileURLToPath(new URL(f, import.meta.url));
 
-// Link previews (Open Graph, X) for both pages. Crawlers need absolute URLs for
-// the image and the page, so set SITE_URL (e.g. https://aftory.example) when the
-// public address is known; without it the tags use paths relative to the page,
-// which browsers and some crawlers resolve, and no canonical link is written.
-const SITE_URL = (process.env.SITE_URL ?? '').replace(/\/+$/, '');
-function linkPreviews(): Plugin {
-  const esc = (v: string) => v.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+// The dev server answers the same addresses as the build (src/allRoutes.ts), with
+// an empty root that the browser fills.
+function devPages(): Plugin {
   return {
-    name: 'aftory-link-previews',
-    transformIndexHtml(html, ctx) {
-      const file = ctx.filename.endsWith('license.html') ? 'license.html' : '';
-      const pick = (re: RegExp) => html.match(re)?.[1] ?? '';
-      const title = pick(/<title>([^<]*)<\/title>/);
-      const desc = pick(/<meta name="description" content="([^"]*)"/);
-      const abs = (path: string) => (SITE_URL ? `${SITE_URL}/${path}` : `./${path}`);
-      const tags = [
-        ['og:type', 'website'], ['og:site_name', 'Aftory'], ['og:title', title], ['og:description', desc],
-        ['og:image', abs('og-image.png')], ['og:image:width', '1200'], ['og:image:height', '630'],
-        ['og:image:alt', 'Aftory: a row of server racks with Afi on the first one'], ['og:locale', 'en_GB'], ['og:locale:alternate', 'pl_PL'],
-      ].map(([k, v]) => `<meta property="${k}" content="${esc(v!)}" />`);
-      tags.push('<meta name="twitter:card" content="summary_large_image" />');
-      if (SITE_URL) {
-        tags.push(`<meta property="og:url" content="${esc(abs(file))}" />`, `<link rel="canonical" href="${esc(abs(file))}" />`);
-      }
-      return html.replace('</head>', `    ${tags.join('\n    ')}\n  </head>`);
+    name: 'aftory-dev-pages',
+    apply: 'serve',
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        const path = decodeURI((req.url ?? '/').split('?')[0]!).slice(1).replace(/(^|\/)index\.html$/, '$1');
+        void (async () => {
+          const { routes } = (await server.ssrLoadModule('/src/allRoutes.ts')) as typeof import('./src/allRoutes');
+          const r = routes.find((x) => x.path === path);
+          if (!r) return next();
+          const { headTags } = (await server.ssrLoadModule('/src/head.ts')) as typeof import('./src/head');
+          const html = readFileSync(page(r.page === 'home' ? './index.html' : './text.html'), 'utf8')
+            .replace('<html lang="en">', `<html lang="${r.lang}" data-page="${r.page}" data-root="${r.root}" data-other="${r.other}">`)
+            .replace('<!--head-->', () => headTags(r, ''));
+          res.setHeader('Content-Type', 'text/html');
+          res.end(await server.transformIndexHtml(req.url ?? '/', html));
+        })().catch(next);
+      });
     },
   };
 }
 
 export default defineConfig({
-  plugins: [react(), linkPreviews()],
+  plugins: [react(), devPages()],
+  // relative addresses, so the site also works in a subdirectory
   base: './',
   server: { fs: { allow: [repoRoot] } },
-  build: { outDir: 'dist', sourcemap: false, rollupOptions: { input: { main: page('./index.html'), license: page('./license.html') } } },
+  build: { outDir: 'dist', sourcemap: false, rollupOptions: { input: { main: page('./index.html'), text: page('./text.html') } } },
   test: { environment: 'node', include: ['src/**/*.test.{ts,tsx}'] },
 });

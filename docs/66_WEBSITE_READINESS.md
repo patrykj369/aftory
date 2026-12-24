@@ -3,7 +3,7 @@
 
 [← Afi: komponent i social](65_AFI_SOCIAL.md) · [Strona marketingowa](12_MARKETING_WEBSITE.md) · [Kierunek wizualny](15_WEBSITE_ART_DIRECTION.md) · [Nazwa, znak i domena](64_NAME_TRADEMARK_DOMAIN.md)
 
-Status: przegląd 2026-12-17. Strona jest gotowa technicznie i treściowo. Publikacja nadal czeka na warunki z §3, które może spełnić tylko właściciel. Nic nie zostało opublikowane.
+Status: przegląd 2026-12-17, audyt i rozbudowa 2026-12-24 (§4). Strona jest gotowa technicznie i treściowo. Publikacja nadal czeka na warunki z §3, które może spełnić tylko właściciel. Nic nie zostało opublikowane.
 
 ## 1. Kryteria PSCP-072
 
@@ -17,8 +17,8 @@ Status: przegląd 2026-12-17. Strona jest gotowa technicznie i treściowo. Publi
 | Dostępność | spełnione, z uwagą | §2: nazwy kontrolek, jeden `h1`, `lang`, obwódka fokusu na każdym elemencie z klawiatury, reduced motion |
 | Responsywność | spełnione | §2: 320, 390, 768, 1440, 1920 px w PL i EN; wcześniej 27 rozmiarów od 360 × 740 do 5120 × 1440 (audyt 2026-12-10) |
 | Prawdziwe CTA | spełnione do pierwszego wydania | `HAS_RELEASE = false`: przyciski prowadzą do sekcji instalacji z prawdziwymi poleceniami z docs/49; po wydaniu „Pobierz” → GitHub Releases |
-| Zatwierdzona licencja | spełnione | PolyForm Noncommercial 1.0.0, strona `license.html` z niezmienionym tekstem |
-| Informacje o prywatności | **dodane w tym PR** | stopka: brak ciasteczek, analityki i zasobów z innych serwerów; tylko wybór języka i stan podpowiedzi kontaktu w przeglądarce; logi dostępu serwera |
+| Zatwierdzona licencja | spełnione | PolyForm Noncommercial 1.0.0, strony `license.html` i `pl/licencja.html` z niezmienionym tekstem |
+| Informacje o prywatności | spełnione, z uwagą | osobna strona „Prywatność i cookies” w obu językach, link w stopce każdej strony (2026-12-24). Do uzupełnienia przed publikacją: §3 pkt 7 |
 | Bez kolejnych prototypów HTML | spełnione | |
 | Publikacja tylko po zgodzie | czeka | §3 |
 
@@ -39,5 +39,32 @@ Lokalny build (`npm run check`: typy, 23 testy, build z prerenderem), podgląd `
 4. Znak: WIPO i TMview sprawdzone 2026-12-23, bez wyników; zostaje decyzja o zgłoszeniu (docs/64 §1).
 5. Pomiar płynności na prawdziwym GPU (laptop właściciela): ostatni pełny pomiar dotyczył starszej wersji (audyt 2026-12-10).
 6. Zgoda właściciela na publikację.
+7. Strona prywatności: adres pocztowy administratora (jak w docs/94), sprawdzenie, że wybrany hosting trzyma logi nie dłużej niż 30 dni i ma umowę powierzenia, oraz akceptacja terminu 12 miesięcy dla korespondencji. Te dwa terminy zaproponował Claude.
+8. Akceptacja trzech pierwszych artykułów bloga (§4).
+9. Konfiguracja serwera: `404.html` jako odpowiedź na brakujący adres, HTTPS, mapa strony zgłoszona w Google Search Console i Bing Webmaster Tools (konta zakłada właściciel).
 
 Dlatego PSCP-072 zostaje w TO_DO do publikacji.
+
+## 4. Audyt i rozbudowa 2026-12-24
+
+Na prośbę właściciela: zgodność z repozytorium, stopka, cookies, blog, pozycjonowanie.
+
+**Znalezione i poprawione**
+
+| Co było | Co jest |
+|---|---|
+| Stopka i sekcja integracji wymieniały tylko .NET i Java | Wszystkie języki SDK (.NET, Java, Python, Node.js, PHP, Go, Rust, C, C++); test porównuje listę z katalogami `src/Collector*` |
+| FAQ mówiło, że Aftory tylko importuje ustalenia | Dopisane porównywanie SBOM z OSV, NVD i Microsoft; terminy CRA w odpowiedzi o zgodności |
+| Strona nie wspominała o większości funkcji z docs/80 | Osobna lista wszystkich funkcji z ograniczeniami |
+| Link do oficjalnego tekstu licencji zwracał 404 | Poprawny adres |
+| Link prosto do sekcji (`#pricing`) otwierał stronę na górze | Strona otwiera się na sekcji |
+| Ukryty tekst strony głównej pobierał obraz spod złego adresu (404) | Usunięte |
+| Obie wersje językowe pod jednym adresem, więc wyszukiwarka widziała tylko angielską | Osobne adresy, `pl/` dla polskiej, z `hreflang` i mapą strony |
+| Instrukcja i historia zmian prowadziły do długiego dokumentu po polsku i do listy commitów | Instrukcja w języku strony i `CHANGELOG.md` |
+| Język był zapisywany w przeglądarce bez działania osoby | Zapis tylko po użyciu przełącznika |
+
+**Dodane:** blog (trzy artykuły w obu językach, RSS), lista funkcji, prywatność i cookies, strona 404, `security.txt`, mapa strony, dane strukturalne, ikony.
+
+**Bez okienka cookies.** Strona nie zapisuje ciasteczek i nie ma analityki. [Art. 399 Prawa komunikacji elektronicznej](https://api.sejm.gov.pl/eli/acts/DU/2024/1221/text.html/dzial%3DVII/rozdzial%3D5/art%3D399) wymaga zgody na przechowywanie informacji w urządzeniu, poza tym, co jest konieczne do usługi, o którą prosi użytkownik. Dwa zapisy w przeglądarce powstają dopiero po kliknięciu i służą temu, co osoba właśnie wybrała. To ocena Claude, nie prawnika. Analityka albo osadzone treści z innych serwerów wymagałyby okienka ze zgodą.
+
+**Sprawdzone 2026-12-24** lokalnie, w Chromium: wyniki są w PR. Nie sprawdzono Firefoksa, Safari ani prawdziwego telefonu.
