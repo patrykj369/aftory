@@ -2878,3 +2878,39 @@ tr[aria-selected='true'] {
     grid-template-columns: 1fr;
   }
 }
+
+/* Audit trail: words in the row, codes and identifiers on demand (PSCP-124). */
+.audit-details {
+  margin-top: 4px;
+  font-size: 12px;
+}
+.audit-details > summary {
+  width: fit-content;
+  color: var(--muted);
+  cursor: pointer;
+}
+.audit-details dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 4px 12px;
+  margin: 8px 0 0;
+}
+.audit-details dt {
+  color: var(--muted);
+}
+.table tr:has(.audit-details[open]) > td {
+  vertical-align: top;
+}
+@media (max-width: 720px) {
+  .audit-details dl {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+  .audit-details dd {
+    margin-bottom: 6px;
+  }
+}
+.audit-details dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}

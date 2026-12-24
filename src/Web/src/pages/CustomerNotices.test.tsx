@@ -196,7 +196,7 @@ describe('CustomerNotices', () => {
     const c = client();
     inEnglish(<CustomerNotices tenant={tenant(['viewer'])} client={c} />);
     const row = (await screen.findByRole('link', { name: 'CVE-2026-0001' })).closest('tr') as HTMLElement;
-    expect(within(row).getByText('2 customers · 1 contacts')).toBeTruthy();
+    expect(within(row).getByText('Customers: 2 · contacts: 1')).toBeTruthy();
     expect(within(row).getByText('1 without a current contact')).toBeTruthy();
     expect(within(row).getByText('In review')).toBeTruthy();
     expect(within(row).getByText('Proposed by monitoring')).toBeTruthy();
@@ -242,7 +242,9 @@ describe('CustomerNoticeDetailPage', () => {
     const fabrikam = screen.getByRole('link', { name: 'Fabrikam' }).closest('tr') as HTMLElement;
     expect(within(fabrikam).getByText('Not affected by evidence')).toBeTruthy();
     expect(within(fabrikam).getByText('Left out')).toBeTruthy();
-    expect(screen.getByText(/You approve revision 3 \(aaaaaaaaaaaa\): this text, these decisions and 1 contacts at 1 customers/)).toBeTruthy();
+    expect(
+      screen.getByText(/You approve revision 3 \(aaaaaaaaaaaa\): this text, these decisions and the recipients \(contacts: 1, customers: 1\)/),
+    ).toBeTruthy();
     expect(screen.getByText('Recipients changed')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Approve revision 3' }));
     await waitFor(() => expect(c.approveNotice).toHaveBeenCalledWith('t1', noticeId, 3, sha));
@@ -305,7 +307,7 @@ describe('CustomerNoticeDetailPage', () => {
     inEnglish(<CustomerNoticeDetailPage tenant={tenant(['security-manager'])} noticeId={noticeId} client={c} aiClient={noAi} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Send…' }));
     expect(c.sendNotice).not.toHaveBeenCalled();
-    expect(screen.getByText('Send revision 3 to 1 contacts at 1 customers?')).toBeTruthy();
+    expect(screen.getByText('Send revision 3? Contacts: 1, customers: 1.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Send now' }));
     await waitFor(() => expect(c.sendNotice).toHaveBeenCalledWith('t1', noticeId, 3));
     cleanup();

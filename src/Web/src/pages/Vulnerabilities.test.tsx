@@ -107,7 +107,7 @@ describe('Vulnerabilities', () => {
     renderPage();
     check('CVE-2026-1234');
 
-    expect(await screen.findByText('4 installations in scope: 2 decided, 2 still missing information.')).toBeTruthy();
+    expect(await screen.findByText('Installations in scope: 4. Decided: 2. Still missing information: 2.')).toBeTruthy();
     const undecided = screen.getByRole('group', { name: 'Missing information' });
     expect(within(undecided).getByRole('button', { name: /2\s*Partial/ })).toBeTruthy();
     expect(within(screen.getByRole('group', { name: 'Decided' })).getByRole('button', { name: /1\s*Affected/ })).toBeTruthy();
