@@ -226,9 +226,9 @@ secrets() {
     run=(docker run --rm -v "$ROOT:/repo:ro" "$GITLEAKS_IMAGE")
     root=/repo
   fi
-  "${run[@]}" git --redact --no-banner "$root" &&
-    "${run[@]}" dir --redact --no-banner "$root/src" &&
-    "${run[@]}" dir --redact --no-banner "$root/tests"
+  "${run[@]}" git --config "$root/.gitleaks.toml" --redact --no-banner "$root" &&
+    "${run[@]}" dir --config "$root/.gitleaks.toml" --redact --no-banner "$root/src" &&
+    "${run[@]}" dir --config "$root/.gitleaks.toml" --redact --no-banner "$root/tests"
 }
 if [[ $SKIP_SECRETS -eq 1 ]]; then skip "secret scan (gitleaks)" "--skip-secrets"; else step "secret scan (gitleaks: history, src, tests)" secrets; fi
 

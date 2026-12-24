@@ -50,3 +50,4 @@ Nagranie ma za każdym razem nowe identyfikatory, dlatego po nim trzeba odświe�
 - Daty i ważność dowodów liczą się od chwili otwarcia; po kilku godzinach w otwartej karcie nic się nie przeterminuje.
 - Zmiana API bez nowego nagrania może zostawić w demo ekran bez danych. Wykrywa to `crawl-demo.mjs`, uruchamiany ręcznie.
 - Budowa strony wymaga teraz także `npm ci` w `src/Web`.
+- Skan sekretów (`.gitleaks.toml`) przepuszcza odcisk publicznego klucza PGP, bo nagranie zawiera klucz zmyślonej firmy. Pozostałe reguły obowiązują bez zmian.
