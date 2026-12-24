@@ -12,6 +12,8 @@ import { startTricks, type Tricks } from './afiTricks';
 import type { copy } from '../i18n';
 
 export const CONTACT_EMAIL = 'contact@patrykjablonski.cloud';
+/** Any "Write to us" button on the page opens this window with this event. */
+export const CONTACT_EVENT = 'aftory:contact';
 const HINT_KEY = 'aftory-contact-hint';
 const HINT_IN = 1200, HINT_FOR = 12000;
 
@@ -104,6 +106,11 @@ export default function ContactAfi({ t }: { t: (typeof copy)['en'] }) {
   }, [hint]);
   const dropHint = () => { if (hint) { setHint(false); seen(); } };
   const openPanel = () => { dropHint(); setOpen(true); };
+  useEffect(() => {
+    const on = () => { setHint(false); seen(); setOpen(true); };
+    window.addEventListener(CONTACT_EVENT, on);
+    return () => window.removeEventListener(CONTACT_EVENT, on);
+  }, []);
 
   useEffect(() => {
     if (!open) return;

@@ -28,7 +28,7 @@ export default function LicenseDoc({ t, lang }: { t: Copy; lang: Lang }) {
             return <li key={k}><Icon size={20} strokeWidth={1.7} aria-hidden="true" /><h3>{h}</h3><p>{b}</p></li>;
           })}
         </ul>
-        <p className="ld3__paid"><span aria-hidden="true">*</span> {L.paid}</p>
+        <p className="ld3__paid"><span aria-hidden="true">*</span> {L.paid} <a href="#pricing">{L.prices}</a></p>
         <div className="ld3__more">
           <a className="btn btn--line" href={`./license.html?lang=${lang}`}>{t.zero.more} <span aria-hidden="true">→</span></a>
           <p className="ld3__oss">{L.notOss}</p>

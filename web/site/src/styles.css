@@ -69,8 +69,9 @@ code, .mono { font-family: var(--mono); font-size: 0.9em; font-feature-settings:
 .topbar.is-scrolled { background: rgba(7,12,23, 0.86); border-color: rgba(242,246,252, 0.06); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
 .brand { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 750; font-size: 20px; letter-spacing: -0.03em; }
 .nav { display: none; gap: 2px; margin: 0 auto; }
-.nav a { position: relative; text-decoration: none; color: var(--muted); font-size: 14px; padding: 8px 14px; transition: color .16s; }
+.nav a { position: relative; text-decoration: none; color: var(--muted); font-size: 14px; padding: 8px 14px; white-space: nowrap; transition: color .16s; }
 .nav a:hover { color: var(--text); }
+@media (max-width: 1099.98px) { .nav a { padding: 8px; } }
 .topbar__end { display: flex; gap: 8px; align-items: center; margin-left: auto; }
 .lang { font: 650 13px var(--font); letter-spacing: 0.04em; color: var(--muted); background: none; border: 0; padding: 0 12px; height: 44px; cursor: pointer; transition: color .16s; }
 .lang:hover { color: var(--text); }
@@ -1030,8 +1031,8 @@ input[type='range']::-moz-range-thumb { width: 18px; height: 18px; border-radius
 @media (min-width: 2200px) and (min-height: 1250px) { :root { --z: 1.3; } }
 @media (min-width: 3000px) and (min-height: 1400px) { :root { --z: 1.5; } }
 @media (min-width: 3600px) and (min-height: 2000px) { :root { --z: 1.8; } }
-:is(.planner-sec, .roles3, #faq, #install, .ld3__facts, .fleet3__outs, .features > .wrap) { zoom: var(--z); }
-:is(.planner-sec, .roles3, #faq, #install) .wrap { max-width: calc(var(--wrap) / var(--z)); }
+:is(.planner-sec, .roles3, #faq, #install, #pricing, .ld3__facts, .fleet3__outs, .features > .wrap) { zoom: var(--z); }
+:is(.planner-sec, .roles3, #faq, #install, #pricing) .wrap { max-width: calc(var(--wrap) / var(--z)); }
 :is(.ld3__facts, .fleet3__outs, .features > .wrap).wrap { max-width: calc(var(--wrap) / var(--z)); }
 /* Lab: once the reader works in the window it stops moving (no scroll-driven tilt under the pointer) */
 .planner-sec.is-engaged .app { animation: none !important; transform: none !important; }
@@ -1391,3 +1392,44 @@ input[type='range']::-moz-range-thumb { width: 18px; height: 18px; border-radius
    so its build and digest sit next to the version, in the part that is always in view */
 .scene--evidence .ml { grid-template-columns: auto auto; justify-content: start; gap: 28px; }
 .scene--evidence .ml__id { justify-items: start; font-size: 18px; }
+
+/* ---- pricing: one list from the smallest to the largest number of installations ---- */
+.pricing { padding-top: 60px; }
+.pricing__grid { display: grid; gap: 34px; }
+.pricing .section__intro { margin-bottom: 0; }
+.pricing__lead { color: var(--muted); font-size: var(--fs-body); line-height: 1.55; margin-top: 18px; max-width: 46ch; }
+.pricing__cta { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 20px; margin-top: 26px; }
+button.btn { font-family: inherit; }
+.pricing__pending { color: var(--muted); font-size: var(--fs-small); max-width: 30ch; line-height: 1.45; }
+.prices { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.prices th, .prices td { text-align: left; vertical-align: baseline; padding: 20px 0; border-top: 1px solid rgba(242,246,252,0.12); font-weight: 400; }
+.prices thead th { border-top: 0; padding: 0 0 14px; color: var(--muted); font-size: var(--fs-small); }
+.prices tbody th { white-space: nowrap; color: var(--muted); font-size: var(--fs-small); }
+.prices tbody th b { color: var(--text); font-size: clamp(26px, 2.4vw, 34px); font-weight: 600; letter-spacing: -0.03em; margin-left: 4px; }
+.prices td { font-size: 19px; letter-spacing: -0.01em; white-space: nowrap; }
+.prices td + td { color: var(--muted); }
+.prices td small { display: block; color: var(--muted); font-size: var(--fs-small); letter-spacing: 0; margin-top: 2px; }
+.prices__free td { color: var(--accent); }
+.pricing__net { color: var(--muted); font-size: var(--fs-small); margin-top: 16px; line-height: 1.5; }
+.pricing__facts { display: grid; gap: 28px; margin-top: 56px; }
+.pricing__facts li { border-top: 1px solid rgba(242,246,252,0.12); padding-top: 18px; }
+.pricing__facts h3 { font-size: 18px; letter-spacing: -0.02em; }
+.pricing__facts p { color: var(--muted); font-size: 15px; line-height: 1.5; margin-top: 8px; max-width: 52ch; }
+.pricing__more { display: flex; flex-wrap: wrap; gap: 10px 26px; margin-top: 34px; color: var(--muted); font-size: var(--fs-small); }
+.pricing__more a, .ld3__paid a { color: var(--accent); text-underline-offset: 3px; }
+@media (max-width: 599.98px) {
+  /* phones: the count on the left, both prices under each other on the right */
+  .prices thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .prices tr { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 16px; border-top: 1px solid rgba(242,246,252,0.12); padding: 16px 0; align-items: baseline; }
+  .prices tbody th, .prices td { border: 0; padding: 0; }
+  .prices tbody th { grid-row: span 2; }
+  .prices td { text-align: right; }
+  .prices td[colspan] { white-space: normal; }
+  .prices td + td { font-size: var(--fs-small); margin-top: 4px; grid-column: 2; }
+  .prices td[data-label]::after { content: ' ' attr(data-label); color: var(--muted); font-size: var(--fs-small); letter-spacing: 0; }
+}
+@media (max-width: 359.98px) { .pricing h2 { font-size: 29px; } }
+@media (min-width: 960px) {
+  .pricing__grid { grid-template-columns: 0.8fr 1.2fr; gap: 64px; align-items: start; }
+  .pricing__facts { grid-template-columns: repeat(3, 1fr); gap: 40px; }
+}

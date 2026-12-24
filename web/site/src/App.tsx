@@ -16,6 +16,7 @@ import Orbit from './components/Orbit';
 import Planner from './components/Planner';
 import Roles from './components/Roles';
 import Install from './components/Install';
+import Pricing from './components/Pricing';
 import LicenseDoc from './components/LicenseDoc';
 import Footer from './components/Footer';
 import Wordmark from './components/Wordmark';
@@ -58,7 +59,7 @@ function MobileMenu({ t, onLang }: { t: (typeof copy)['en']; onLang: () => void 
     wide.addEventListener('change', onWide);
     return () => { document.documentElement.classList.remove('menu-open'); window.removeEventListener('keydown', key); wide.removeEventListener('change', onWide); };
   }, [open]);
-  const links: [string, string][] = [['#story', t.nav.story], ['#features', t.nav.features], ['#planner', t.nav.planner], ['#install', t.nav.install], ['#faq', t.nav.faq], ['#license', t.nav.license], [REPO_URL, 'GitHub']];
+  const links: [string, string][] = [['#story', t.nav.story], ['#features', t.nav.features], ['#planner', t.nav.planner], ['#install', t.nav.install], ['#pricing', t.nav.pricing], ['#faq', t.nav.faq], ['#license', t.nav.license], [REPO_URL, 'GitHub']];
   return (
     <>
       <button ref={btn} type="button" className={`burger${open ? ' is-open' : ''}`} aria-expanded={open} aria-controls="mnav" aria-label={open ? t.nav.close : t.nav.open} onClick={() => {
@@ -136,6 +137,7 @@ export default function App() {
             <a href="#features">{t.nav.features}</a>
             <a href="#planner">{t.nav.planner}</a>
             <a href="#install">{t.nav.install}</a>
+            <a href="#pricing">{t.nav.pricing}</a>
             <a href="#faq">{t.nav.faq}</a>
             <a href="#license">{t.nav.license}</a>
           </nav>
@@ -186,6 +188,7 @@ export default function App() {
         <Orbit t={t} />
         <Roles t={t} />
         <Install t={t} />
+        <Pricing t={t} lang={lang} />
 
         <section id="faq" className="section" aria-labelledby="faq-title">
           <div className="wrap faq-grid">
