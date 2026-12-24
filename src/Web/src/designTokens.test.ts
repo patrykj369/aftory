@@ -35,6 +35,8 @@ describe('design tokens (WCAG 2.2 AA)', () => {
 
   it('keeps the words on filled controls and on the affected state readable', () => {
     expect(contrast(token('on-accent'), token('accent-fill'))).toBeGreaterThanOrEqual(4.5);
+    // The hovered button too: the pointer is on it exactly when somebody reads it.
+    expect(contrast(token('on-accent'), token('accent-fill-hi'))).toBeGreaterThanOrEqual(4.5);
     expect(contrast(token('ink'), token('affected'))).toBeGreaterThanOrEqual(4.5);
   });
 

@@ -84,6 +84,7 @@ Właściciel 2026-12-17: „lecisz z kolejnym zadaniem w tym samym PR”. Sprawd
 | Afi w małym rozmiarze | Favicon i znak w 16, 24, 32, 48 px na ciemnym i jasnym tle | Sylwetka i oczy czytelne od 24 px, w 16 px jako kształt; bez zmian geometrii |
 | Zawijanie (WCAG 1.4.10) | Okno 320 px, każdy element treści w szerokości strony | Dwie strony były szersze (Członkowie, Integracje): siatka `main` dostała kolumnę `minmax(0, 1fr)`, a `.table-wrap` `position: relative`, więc szerokie tabele przewijają się w swoim polu, a ukryte etykiety nie poszerzają strony |
 | Kontrast tokenów | `designTokens.test.ts` | Dodane tła nagłówka tabeli i wiersza pod kursorem: wszystkie kolory tekstu ≥ 4,5:1 |
+| Reguły WCAG 2.2 A i AA (axe-core, 2026-12-24, PSCP-125) | 43 strony z danymi, także z otwartymi formularzami i szczegółami, narzędzie spoza repozytorium | Trzy uwagi, dwie poprawione: link w zdaniu odróżniał się tylko kolorem (teraz ma podkreślenie), a napis na głównym przycisku pod kursorem miał 3,8:1 (teraz ciemniejsze tło, pilnuje tego `designTokens.test.ts`). Trzecia to fałszywy alarm: inicjały awatara są ukryte przed czytnikiem, a nazwa przycisku zawiera widoczne imię i nazwisko. Automat nie zastępuje testu z osobą używającą czytnika ekranu, którego nie było |
 
 Po tym PSCP-070 i PSCP-071 są w DONE_TASKS.md.
 
