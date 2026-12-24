@@ -7,7 +7,7 @@ import type { EvidencePolicy, Observation, Source, SourceDetail as Detail, Sourc
 import { I18nProvider } from '../i18n/I18nProvider';
 import type { OfflineKey } from '../api/offlineReports';
 import { SourceDetail, type InstallationsClient, type OfflineKeysClient, type SourceDetailClient } from './SourceDetail';
-import { Sources, type SourcesClient } from './Sources';
+import { EvidencePolicyPage, Sources, type SourcesClient } from './Sources';
 
 afterEach(cleanup);
 
@@ -73,21 +73,27 @@ const listClient = (over: Partial<SourcesClient> = {}): SourcesClient => ({
 const wrap = (node: React.ReactNode) => render(<I18nProvider initialLocale="en">{node}</I18nProvider>);
 
 describe('Sources', () => {
-  it('lists sources and lets a Security Manager read the policy without editing', async () => {
+  it('lists sources with their state and lets a Security Manager only read', async () => {
     wrap(<Sources tenant={tenant(['security-manager'])} client={listClient()} />);
 
     const table = await screen.findByRole('table');
     expect(within(table).getByText('Active')).toBeTruthy();
     expect(within(table).getByText('Revoked')).toBeTruthy();
     expect(await within(table).findByText('Everything quarantined')).toBeTruthy();
-    expect(await screen.findByText('24 h')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Register source' })).toBeNull();
+  });
+});
+
+describe('EvidencePolicyPage', () => {
+  it('lets a Security Manager read the policy without editing', async () => {
+    wrap(<EvidencePolicyPage tenant={tenant(['security-manager'])} client={listClient()} />);
+    expect(await screen.findByText('24 h')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Save as revision/ })).toBeNull();
   });
 
   it('writes a new policy revision on top of the one shown and reloads when it went stale', async () => {
     const c = listClient({ reviseEvidencePolicy: vi.fn().mockRejectedValue(new ApiError(412)) });
-    wrap(<Sources tenant={tenant(['administrator'])} client={c} />);
+    wrap(<EvidencePolicyPage tenant={tenant(['administrator'])} client={c} />);
 
     fireEvent.change(await screen.findByLabelText(/Measurement valid for/), { target: { value: '12' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save as revision 1' }));
@@ -105,7 +111,7 @@ describe('Sources', () => {
 
   it('lets an administrator make signed offline reports count, and says what a signature does not prove', async () => {
     const c = listClient();
-    wrap(<Sources tenant={tenant(['administrator'])} client={c} />);
+    wrap(<EvidencePolicyPage tenant={tenant(['administrator'])} client={c} />);
 
     const toggle = await screen.findByLabelText('Signed offline reports confirm the running version');
     expect((toggle as HTMLInputElement).checked).toBe(false);
@@ -131,10 +137,12 @@ const detailClient = (d: Detail, over: Partial<SourceDetailClient> = {}): Source
   activateSource: vi.fn().mockResolvedValue(d),
   suspendSource: vi.fn().mockResolvedValue(d),
   revokeSource: vi.fn().mockResolvedValue(d),
-  issueCredential: vi.fn().mockResolvedValue({
-    credential: { id: 'c1', prefix: 'aft_src_AbCd', createdAt: '', expiresAt: null, revokedAt: null, lastUsedAt: null, state: 'active' },
-    token: 'aft_src_AbCdEfGhIjKlMnOpQrStUvWxYz0123456789-_abcdefg',
-  }),
+  issueCredential: vi
+    .fn()
+    .mockResolvedValue({
+      credential: { id: 'c1', prefix: 'aft_src_AbCd', createdAt: '', expiresAt: null, revokedAt: null, lastUsedAt: null, state: 'active' },
+      token: 'aft_src_AbCdEfGhIjKlMnOpQrStUvWxYz0123456789-_abcdefg',
+    }),
   revokeCredential: vi.fn().mockResolvedValue(undefined),
   addNodeIdentity: vi.fn().mockResolvedValue(d),
   removeNodeIdentity: vi.fn().mockResolvedValue(undefined),
@@ -145,10 +153,12 @@ const detailClient = (d: Detail, over: Partial<SourceDetailClient> = {}): Source
 });
 
 const installations: InstallationsClient = {
-  listInstallations: vi.fn().mockResolvedValue({
-    items: [{ id: 'i1', externalId: 'lab-install-01', customerName: 'Hospital North', productName: 'Lab App' }],
-    page: { total: 1, nextCursor: null },
-  }),
+  listInstallations: vi
+    .fn()
+    .mockResolvedValue({
+      items: [{ id: 'i1', externalId: 'lab-install-01', customerName: 'Hospital North', productName: 'Lab App' }],
+      page: { total: 1, nextCursor: null },
+    }),
   listNodes: vi.fn().mockResolvedValue({ items: [{ id: 'n1', externalId: 'lab-node-A', installationId: 'i1' }], page: { total: 1, nextCursor: null } }),
 };
 
@@ -207,7 +217,14 @@ describe('SourceDetail', () => {
     const c = detailClient(
       detail({
         source: source({ status: 'active', scopeEntries: 1 }),
-        scope: [{ installationId: 'i1', installationExternalId: 'lab-install-01', nodeId: null, nodeExternalId: null }],
+        scope: [
+          {
+            installationId: 'i1',
+            installationExternalId: 'lab-install-01',
+            nodeId: null,
+            nodeExternalId: null,
+          },
+        ],
       }),
     );
     wrap(<SourceDetail tenant={tenant(['security-manager'])} sourceId="s1" client={c} installations={installations} />);

@@ -30,6 +30,8 @@ Zmieniają się tylko słowa na ekranie. Kody w API, JSON i CSV, nazwy w modelu 
 | finding | Wynik skanera | Finding | Ustalenie, znalezisko |
 | advisory | Biuletyn | Advisory | Advisory, ostrzeżenie |
 | KEV, EPSS | KEV i EPSS | KEV and EPSS | Dane o exploitach |
+| dopasowanie biuletynu do składnika | Dopasowanie | Match | Monitoring podatności (nazwa ekranu) |
+| organizacja, integracje, reguły | Ustawienia | Settings | Organizacja, Źródła dowodów |
 | sprawy CRA | Raportowanie CRA | CRA reporting | Zegar zgłoszeń CRA |
 | `final_report` | Sprawozdanie końcowe | Final report | Raport końcowy |
 | przyjęcie alertu | Przypisz do mnie | Assign to me | Potwierdź i przejmij |

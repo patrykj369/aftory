@@ -11,7 +11,7 @@ Status: zaimplementowane w PSCP-087, PR #59 (merge 3884334, 2026-12-14).
 ## 1. Token
 
 - Format `aft_pat_` + 256 losowych bitów (base64url), razem 51 znaków. Pokazywany raz, w odpowiedzi, która go wydaje. W bazie (`api_tokens`, RLS jak każda tabela organizacji) tylko SHA-256 i prefiks (`aft_pat_` i cztery kolejne znaki), żeby właściciel odróżnił tokeny.
-- Wydaje go każdy członek, dla siebie, w organizacji wybranej w aplikacji (Tokeny API w menu albo `POST /api/v1/api-tokens`). Token należy do jednej organizacji, także gdy właściciel jest członkiem kilku.
+- Wydaje go każdy członek, dla siebie, w organizacji wybranej w aplikacji (Ustawienia → Tokeny API albo `POST /api/v1/api-tokens`). Token należy do jednej organizacji, także gdy właściciel jest członkiem kilku.
 - Zawsze wygasa: 7, 30, 90, 180 albo 365 dni, domyślnie 90. Tokenu bez daty ważności nie ma.
 - Do 10 aktywnych tokenów na osobę w organizacji (409 przy próbie wydania kolejnego).
 - Zarządzanie tokenami (lista, wydanie, odwołanie) wymaga zalogowanej osoby: token nie wydaje tokenów.

@@ -83,7 +83,7 @@ Powtórzone punkty i wiersze krótsze niż trzy słowa są pomijane.
 
 ## 5. Ekran
 
-„Pytania o dane” w menu, adres `/questions?question=…` z zakresem, więc odpowiedź można podać jako link. Wejścia z zakresem: produkt, flota, podatność, kampania, instalacja, raport kampanii, raport floty i zaimportowany skan. EN i PL. Nieznany kod z serwera jest pokazany dosłownie, nie ukryty.
+Przycisk „Zapytaj” na górze każdego ekranu, adres `/questions?question=…` z zakresem, więc odpowiedź można podać jako link. Wejścia z zakresem: produkt, flota, podatność, kampania, instalacja, raport kampanii, raport floty i zaimportowany skan. EN i PL. Nieznany kod z serwera jest pokazany dosłownie, nie ukryty.
 
 ## 6. Pomiar na małym modelu lokalnym (T-AI-10)
 

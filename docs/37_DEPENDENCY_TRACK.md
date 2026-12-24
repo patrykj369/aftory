@@ -41,7 +41,7 @@ Kody przyczyn: `timeout`, `unreachable`, `redirected`, `unauthorized`, `forbidde
 | Zatwierdzenie i wycofanie przypisania | Security Manager, administrator |
 | Połączenie, zmiana klucza, wstrzymanie i interwał | administrator |
 
-Ekran jest w Integracjach, które w menu widzą administrator i Security Manager.
+Ekran jest w Ustawienia → Integracje, które widzą administrator i Security Manager.
 
 ## Lab i testy
 

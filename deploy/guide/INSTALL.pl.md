@@ -101,7 +101,7 @@ cd /opt/aftory && ./aftoryctl upgrade /tmp/aftory-0.2.0
 - **Gdy coś się nie uda po zrobieniu kopii, `aftoryctl` sam wraca** do poprzedniej wersji i jej danych.
 - **Gdy problem wyjdzie później,** uruchom `./aftoryctl rollback --yes`. Wszystko, co zapisano od aktualizacji, przepada, bo starsza wersja nie działa z nowszą bazą.
 
-Aftory nie szuka nowych wersji w internecie. Obserwuj miejsce, z którego je pobrano. Po aktualizacji administratorzy widzą zmiany w menu konta, pod **Wersja i zmiany**.
+Aftory nie szuka nowych wersji w internecie. Obserwuj miejsce, z którego je pobrano. Po aktualizacji administratorzy widzą zmiany w **Ustawienia → Wersja i zmiany**.
 
 ## 7. Sprawdzenie, próba, usunięcie
 
@@ -125,7 +125,7 @@ Raz sprawdź ręcznie: logowanie przez dostawcę tożsamości, przyjęcie zapros
 
 Demo ma trzy buildy małej aplikacji, w tym dwa z podatną biblioteką, i czterech klientów z pięcioma serwerami. Użyj do niego osobnej organizacji.
 
-1. `./aftoryctl create-tenant demo "Demo"`, potem otwórz link i przyjmij zaproszenie. W **Organizacja → Członkowie** nadaj sobie przez **Zmień role** także rolę menedżera bezpieczeństwa: tylko ona zatwierdza oceny.
+1. `./aftoryctl create-tenant demo "Demo"`, potem otwórz link i przyjmij zaproszenie. W **Ustawienia → Członkowie** nadaj sobie przez **Zmień role** także rolę menedżera bezpieczeństwa: tylko ona zatwierdza oceny.
 2. **Produkty:** dodaj produkt o identyfikatorze `lab-app`.
 3. `./aftoryctl demo prepare ./demo-out`, potem zaimportuj trzy pliki CSV w **Instalacjach**.
 4. **Integracje:** dodaj dwa źródła, „Demo pipeline” (rodzaj pipeline) i „Demo collector” (rodzaj collector). Obu daj instalacje klientów A, B i C. D celowo zostaje bez źródła. Skopiuj oba tokeny.

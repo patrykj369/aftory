@@ -5,6 +5,7 @@ import { UpdateNotice } from './components/UpdateNotice';
 import { useI18n } from './i18n/I18nProvider';
 import { About } from './pages/About';
 import { AcceptInvitation } from './pages/AcceptInvitation';
+import { ActionCatalog } from './pages/ActionCatalog';
 import { AiSettings } from './pages/AiSettings';
 import { CampaignDetail } from './pages/CampaignDetail';
 import { Campaigns } from './pages/Campaigns';
@@ -16,7 +17,7 @@ import { JiraPanel } from './pages/Jira';
 import { Evidence } from './pages/Evidence';
 import { OfflineReports } from './pages/OfflineReports';
 import { ExploitData } from './pages/ExploitData';
-import { VulnerabilityMonitoring } from './pages/VulnerabilityMonitoring';
+import { VulnerabilityMonitoring, VulnerabilitySources } from './pages/VulnerabilityMonitoring';
 import { Cra, CraCaseDetail } from './pages/Cra';
 import { Fleet } from './pages/Fleet';
 import { FleetReports } from './pages/FleetReports';
@@ -40,8 +41,9 @@ import { ReportSummary } from './pages/ReportSummary';
 import { PublicAdvisories, PublicAdvisoryPage, PublicAdvisorySettings } from './pages/PublicAdvisories';
 import { PublicReportForm } from './pages/PublicReportForm';
 import { ReleaseDetail } from './pages/ReleaseDetail';
+import { Settings } from './pages/Settings';
 import { SourceDetail } from './pages/SourceDetail';
-import { Sources } from './pages/Sources';
+import { EvidencePolicyPage, Sources } from './pages/Sources';
 import { TechnicalFilePage } from './pages/TechnicalFile';
 import { Vulnerabilities } from './pages/Vulnerabilities';
 import { VulnerabilityIntake } from './pages/VulnerabilityIntake';
@@ -145,6 +147,10 @@ export function App() {
   else if (path === '/account/alerts') page = <MyAlerts key={tenant.tenantId} tenant={tenant} />;
   else if (path === '/api-tokens') page = <ApiTokens key={tenant.tenantId} tenant={tenant} />;
   else if (path === '/about') page = <About />;
+  else if (path === '/settings') page = <Settings tenant={tenant} />;
+  else if (path === '/settings/actions') page = <ActionCatalog key={tenant.tenantId} tenant={tenant} />;
+  else if (path === '/settings/vulnerability-sources') page = <VulnerabilitySources key={tenant.tenantId} tenant={tenant} />;
+  else if (path === '/settings/evidence-policy' && canSeeSources) page = <EvidencePolicyPage key={tenant.tenantId} tenant={tenant} />;
 
   return (
     <AppShell path={path} me={me} tenant={tenant} onSelectTenant={selectTenant} onSignOut={signOut}>
