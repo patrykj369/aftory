@@ -45,7 +45,7 @@ Status: proponowany backlog v0.7. Zadania niżej są otwarte; ukończone przenie
 
 | ID | P | Zadanie | Zależności | AC / wymagania |
 |---|---|---|---|---|
-| PSCP-054 | P0 | Porównanie konkurencji i benchmark na tym samym scenariuszu | 002; 044 dla PSCP | Wynik porównania (G4), dowody wersji konkurenta i czas/rygor pomiaru. Stan 2026-12-23: porównanie z publicznych źródeł i lista rzeczy do dodania w docs/78 (PR #82); zostaje benchmark na uruchomionych produktach Distr i Dependency-Track lokalnie. ArtefactFlow tylko z publicznych opisów, bo próba wymaga konta i karty |
+| PSCP-054 | P0 | Porównanie konkurencji i benchmark na tym samym scenariuszu | 002; 044 dla PSCP | Zrobione, w PR: próba na żywo z Distr 4.14.0 Community i Dependency-Track 5.2.1 na wspólnym scenariuszu ([docs/78](docs/78_COMPETITORS.md) §4, [lab/competitors](lab/competitors/README.md)). ArtefactFlow tylko z publicznych opisów, bo próba wymaga konta i karty (decyzja właściciela) |
 | PSCP-112 | P0 | Pierwsze publiczne wydanie i odzew rynku | 104, 058, 113, 072, 073 | Decyzja właściciela 2026-12-23 (docs/16 §6d), zastępuje pilotaże (PSCP-055, usunięte): paczka po bramce G3 (docs/50 §1) na GitHub Releases, strona i marketing (PSCP-076), potem obserwacja odzewu firm: zgłoszenia, pytania, prośby o licencję, bez śledzenia użytkowników. Wydanie i publikacja tylko po zgodzie właściciela |
 | PSCP-114 | P1 | Usługa odnawiania licencji i płatność kartą | 113, 058 | ADR-035. Mała usługa właściciela poza Aftory: po opłaceniu wydaje klucz i wysyła go e-mailem, po kolejnej opłacie oddaje nowszy klucz po numerze licencji, po końcu abonamentu przestaje. Najpierw sprawdzić, czy operator płatności (np. Stripe) obsłuży właściciela w jego formie prawnej, i warunki sprzedaży przez internet. Wymaga hostingu, konta u operatora i wersji 1.0 umów; bez decyzji właściciela nie zaczynać |
 
@@ -63,11 +63,11 @@ Wszystkie pozycje M6 z 2026-12-10 są w DONE_TASKS.md (ostatnia PSCP-089, 2026-1
 
 ## Propozycje po porównaniu z konkurencją i mapie CRA (2026-12-23)
 
-Uzasadnienie i kolejność: [docs/78](docs/78_COMPETITORS.md) §4, [docs/77](docs/77_CRA_SCOPE.md) §3–5. Właściciel polecił 2026-12-23 realizować je po kolei: PSCP-101, 099, 100, 102 i 103 (w DONE, PR #83, #85, #86, #87 i #88); PSCP-104 przed pierwszym publicznym wydaniem. Żadna funkcja nie wysyła niczego do organów ani klientów bez jawnej akcji osoby i nie deklaruje zgodności z CRA.
+Uzasadnienie i kolejność: [docs/78](docs/78_COMPETITORS.md) §5, [docs/77](docs/77_CRA_SCOPE.md) §3–5. Właściciel polecił 2026-12-23 realizować je po kolei: PSCP-101, 099, 100, 102 i 103 (w DONE, PR #83, #85, #86, #87 i #88); PSCP-104 przed pierwszym publicznym wydaniem. Żadna funkcja nie wysyła niczego do organów ani klientów bez jawnej akcji osoby i nie deklaruje zgodności z CRA.
 
 | ID | P | Zadanie | Zależności | AC / wymagania |
 |---|---|---|---|---|
-| PSCP-104 | P0 | Aftory jako produkt w rozumieniu CRA | — | Przygotowane 2026-12-24, w PR: [SECURITY.md](SECURITY.md), [docs/92](docs/92_RISK_ASSESSMENT.md), [docs/93](docs/93_REPORTING_PROCEDURE.md), [docs/94](docs/94_SECURITY_INFORMATION.md), skan i SBOM obrazów. Zostają kroki właściciela: okres wsparcia, konto EU Login, adres i strona producenta (docs/93 §6). Przed pierwszym publicznym wydaniem: `SECURITY.md` z kontaktem i polityką, ocena ryzyka, okres wsparcia (decyzja właściciela), procedura zgłoszeń art. 14, informacje z zał. II |
+| PSCP-104 | P0 | Aftory jako produkt w rozumieniu CRA | — | Przygotowane i scalone 2026-12-24 (PR #99): [SECURITY.md](SECURITY.md), [docs/92](docs/92_RISK_ASSESSMENT.md), [docs/93](docs/93_REPORTING_PROCEDURE.md), [docs/94](docs/94_SECURITY_INFORMATION.md), skan i SBOM obrazów. Zostają kroki właściciela: okres wsparcia, konto EU Login, adres i strona producenta (docs/93 §6). Przed pierwszym publicznym wydaniem: `SECURITY.md` z kontaktem i polityką, ocena ryzyka, okres wsparcia (decyzja właściciela), procedura zgłoszeń art. 14, informacje z zał. II |
 
 ## Kolejne języki dla SDK (decyzja właściciela 2026-12-23)
 

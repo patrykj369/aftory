@@ -3,7 +3,7 @@
 
 [← Procedura zgłoszeń](93_REPORTING_PROCEDURE.md) · [Instalacja](49_SELF_HOSTED.md) · [Runbook](48_OPERATIONS_RUNBOOK.md) · [Polityka bezpieczeństwa](../SECURITY.md) · [Ocena ryzyka](92_RISK_ASSESSMENT.md)
 
-Status: PSCP-104, w PR. W układzie załącznika II rozporządzenia (UE) 2024/2847. Ten dokument trafia do paczki jako `SECURITY_INFORMATION.md`. Nie jest deklaracją zgodności. / Follows Annex II of Regulation (EU) 2024/2847 and ships in the bundle. It is not a declaration of conformity.
+Status: PSCP-104, scalone 2026-12-24. W układzie załącznika II rozporządzenia (UE) 2024/2847. Ten dokument trafia do paczki jako `SECURITY_INFORMATION.md`. Nie jest deklaracją zgodności. / Follows Annex II of Regulation (EU) 2024/2847 and ships in the bundle. It is not a declaration of conformity.
 
 [English below](#english)
 

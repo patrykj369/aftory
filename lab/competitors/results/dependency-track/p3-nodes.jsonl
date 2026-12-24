@@ -1,0 +1,5 @@
+{"project":"customer A node a1 1.4.1","findings":[]}
+{"project":"customer B node b1 1.4.1","findings":[]}
+{"project":"customer B node b2 1.4.0","findings":[{"component":"Newtonsoft.Json 12.0.3","vulnerability":"GHSA-5crp-9r3c-p9vr","severity":"HIGH"}]}
+{"project":"customer C node c1 1.4.1","findings":[]}
+{"project":"customer D node d1 unknown","findings":[]}

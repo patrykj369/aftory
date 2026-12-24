@@ -1,6 +1,6 @@
 # Lab E2E: wynik przebiegu (PSCP-044)
 
-Przebieg 2026-12-10 10:13 UTC, .NET 10.0.15, Unix.
+Przebieg 2026-12-23 23:26 UTC, .NET 10.0.16, Unix.
 Dependency-Track: nagrane odpowiedzi lab/fixtures/dtrack (serwer 4.14.1). Oczekiwania zapisane przed przebiegiem: [EXPECTED.md](../../../EXPECTED.md).
 
 Zgodne z oczekiwaniem: 29 z 29.

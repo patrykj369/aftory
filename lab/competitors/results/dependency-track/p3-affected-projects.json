@@ -1,0 +1,18 @@
+[
+  {
+    "name": "customer B node b2",
+    "version": "1.4.0"
+  },
+  {
+    "name": "lab-app",
+    "version": "b101"
+  },
+  {
+    "name": "lab-app",
+    "version": "b103"
+  },
+  {
+    "name": "lab-app-by-label",
+    "version": "1.4.1"
+  }
+]

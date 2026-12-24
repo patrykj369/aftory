@@ -29,11 +29,11 @@ Stan na 2026-12-23. „Jest” znaczy: na main, z testami w repozytorium (DONE_T
 | Pierwsze wydanie | Skrypt budujący paczkę, skan i SBOM obrazów, sumy kontrolne, polityka zgłoszeń, ocena ryzyka, procedura 24 h ([docs/92](92_RISK_ASSESSMENT.md)) | Okres wsparcia i konto EU Login (właściciel), podpis paczki | PSCP-104 |
 | Licencja dla firm | Projekty Community, umowy i warunków wkładów; klucz licencji ([docs/91](91_LICENSE_KEY.md)) | Akceptacja treści, wersja 1.0 i angielska | PSCP-058 |
 | Strona | Gotowa technicznie | Domena, pierwsze wydanie, pomiar GPU, zgoda | PSCP-072, PSCP-073 |
-| Sprawdzenie wartości | Laboratorium i zestaw demo | Benchmark z konkurencją, pierwsze wydanie i odzew rynku | PSCP-054, PSCP-112 |
+| Sprawdzenie wartości | Laboratorium, zestaw demo, próba na żywo z Distr i Dependency-Track ([docs/78](78_COMPETITORS.md) §4) | Pierwsze wydanie i odzew rynku | PSCP-112 |
 
 ## 3. Kolejność
 
-Właściciel polecił 2026-12-23 działać dalej według listy z [docs/78](78_COMPETITORS.md) §4: PSCP-101, 099, 100, 102 i 103 (zrobione). Potem kolejne języki SDK (PSCP-105–110). PSCP-104 musi być gotowe przed pierwszym publicznym wydaniem.
+Właściciel polecił 2026-12-23 działać dalej według listy z [docs/78](78_COMPETITORS.md) §5: PSCP-101, 099, 100, 102 i 103 (zrobione). Potem kolejne języki SDK (PSCP-105–110). PSCP-104 musi być gotowe przed pierwszym publicznym wydaniem.
 
 ## 4. Świadomie poza zakresem
 

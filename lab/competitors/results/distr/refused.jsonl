@@ -1,0 +1,3 @@
+{"request":"create version 1.4.1 (b103)","status":"400","answer":"Application version cannot be created because a version with this name already exists."}
+{"request":"POST deployment-targets","status":403,"answer":"deployment target limit reached"}
+{"request":"GET advisories","status":403,"answer":"vulnerabilities not enabled for organization"}
