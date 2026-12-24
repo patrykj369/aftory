@@ -118,7 +118,7 @@ Gdy cokolwiek po kopii się nie uda, `aftoryctl` cofa sam: zatrzymuje nową wers
 
 Paczki dla klientów buduje GitHub Actions: `.github/workflows/release.yml` (PSCP-126, ADR-037). Klient pobiera je ze strony Releases repozytorium, bez konta.
 
-1. W `CHANGELOG.md` zamień `## Unreleased` na `## 0.1.0 (RRRR-MM-DD)` (§6a) i scal to do `main`.
+1. W `CHANGELOG.md` zamień `## Unreleased` na `## 0.1.0 (RRRR-MM-DD)` (§6a) i scal to do `main`. Po wersjach próbnych (`0.1.0-rc.1`) wersja końcowa przejmuje ich punkty: jedna sekcja `## 0.1.0` zamiast sekcji `-rc`.
 2. GitHub → Actions → Release → Run workflow, gałąź `main`, wersja `0.1.0` (próbna: `0.1.0-rc.1`).
 3. Po udanym przebiegu przeczytaj podatności bez poprawki (artefakt `image-scan`) i uruchom `scripts/scale.sh` (docs/50 §1).
 4. Releases → szkic „Aftory 0.1.0” → przejrzyj tekst i pliki → **Publish release**. Dopiero to pokazuje paczkę klientom i zakłada tag `v0.1.0`.
