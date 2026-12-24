@@ -154,7 +154,9 @@ const en = {
   },
   install: {
     title: 'Install it on your own server.',
-    lead: 'You need Linux with Docker and Compose, and a sign‑in provider with OIDC (Entra ID, Keycloak, Okta). The package carries its images, so the install works without internet access.',
+    scene: 'An open server cabinet. The five services of the package slide into it and light up one after another: the database, the migration, the API, the worker and the web server. Afi sleeps on top and wakes up.',
+    need: 'Linux, Docker with Compose, sign‑in over OIDC (Entra ID, Keycloak, Okta). Works without internet.',
+    services: { db: 'PostgreSQL', migrate: 'database schema', api: 'application', worker: 'background jobs', web: 'HTTPS' } as Record<string, string>,
     label: 'Install commands',
     cmds: [
       ['tar -xzf aftory-<version>.tar.gz && cd aftory-<version>', 'unpack the release package'],
@@ -162,10 +164,10 @@ const en = {
       ['sudo ./aftoryctl install', 'loads the images and starts the services'],
       ['./aftoryctl create-tenant acme "Acme Software"', 'prints the invitation for the first admin'],
     ] as [string, string][],
-    copy: 'Copy',
+    copy: 'Copy commands',
     copied: 'Copied',
-    pending: 'The first release package is being prepared. Watch the repository on GitHub (Watch → Custom → Releases) to hear when it is out.',
-    guide: 'Full install guide',
+    pending: 'The first package is being prepared. GitHub will tell you when it is out: Watch, Custom, Releases.',
+    guide: 'Install guide',
     repo: 'Source on GitHub',
   },
   pricing: {
@@ -487,7 +489,9 @@ const pl: Copy = {
   },
   install: {
     title: 'Instalacja na własnym serwerze.',
-    lead: 'Potrzebujesz Linuksa z Dockerem i Compose oraz dostawcy logowania OIDC (Entra ID, Keycloak, Okta). Paczka zawiera obrazy, więc instalacja działa bez dostępu do internetu.',
+    scene: 'Otwarta szafka serwerowa. Pięć usług z paczki wsuwa się do niej i zapala jedna po drugiej: baza danych, migracja, API, worker i serwer WWW. Na wierzchu śpi Afi i budzi się.',
+    need: 'Linux, Docker z Compose, logowanie przez OIDC (Entra ID, Keycloak, Okta). Działa bez internetu.',
+    services: { db: 'PostgreSQL', migrate: 'schemat bazy', api: 'aplikacja', worker: 'zadania w tle', web: 'HTTPS' },
     label: 'Polecenia instalacji',
     cmds: [
       ['tar -xzf aftory-<wersja>.tar.gz && cd aftory-<wersja>', 'rozpakuj paczkę wydania'],
@@ -495,10 +499,10 @@ const pl: Copy = {
       ['sudo ./aftoryctl install', 'ładuje obrazy i uruchamia usługi'],
       ['./aftoryctl create-tenant acme "Acme Software"', 'wypisuje zaproszenie dla pierwszego administratora'],
     ],
-    copy: 'Kopiuj',
+    copy: 'Kopiuj polecenia',
     copied: 'Skopiowano',
-    pending: 'Pierwsza paczka wydania jest w przygotowaniu. Obserwuj repozytorium na GitHubie (Watch → Custom → Releases), żeby dostać powiadomienie.',
-    guide: 'Pełna instrukcja instalacji',
+    pending: 'Pierwsza paczka jest w przygotowaniu. GitHub da znać, gdy się pojawi: Watch, Custom, Releases.',
+    guide: 'Instrukcja instalacji',
     repo: 'Kod na GitHubie',
   },
   pricing: {

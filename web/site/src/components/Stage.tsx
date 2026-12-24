@@ -5,6 +5,7 @@
 // the text is there at once and the lights come on when the picture is ready.
 // Where live pictures are not possible, every section shows a still one.
 import { useEffect, useLayoutEffect, useRef } from 'react';
+import { Check } from 'lucide-react';
 import type { Copy } from '../i18n';
 import type { NodeState } from '../demo/ledger';
 import type { Show } from '../stage/show';
@@ -88,6 +89,7 @@ export default function Stage({ t }: { t: Copy }) {
           const [, who, where, ver, st] = f.rows[r]!;
           return <div key={k} className="tag tag--host" data-tag={k}><b>{who}</b><span>{where}</span><span className={`tag__st is-${st}`}><StatusIcon state={st as NodeState} />{ver} · {d.stamp[st]}</span></div>;
         })}
+        {Object.entries(t.install.services).map(([k, what], i) => <p key={k} className="tag svc" data-tag={`i${i}`} data-st=""><i>{k === 'migrate' && <Check size={14} strokeWidth={3} />}</i><b>{k}</b> <span>{what}</span></p>)}
         {FINAL.map((s, i) => <p key={i} className={`tag tag--low is-${s}`} data-tag={`f${i}`}><StatusIcon state={s} />{d.stamp[s]}</p>)}
       </div>
     </div>

@@ -122,6 +122,7 @@ uniform vec4 uPath;     // light from the path in the floor: colour, level
 uniform float uGain;    // of the parts that simply glow
 uniform float uTop;     // of the state lights on top of the racks; for a running light, where it is
 uniform vec4 uSock[4];  // the sockets of a release module: colour, level
+uniform float uRun;     // 1 the machine is on: its small lights are busy
 uniform float uGhost;   // 1 solid, 0 gone (dithered, no sorting needed)
 // a perforated sheet: 0 hole, 1 metal; fades to its average before it would shimmer
 float hexSheet(vec2 u, float s, vec2 d) {
@@ -156,16 +157,16 @@ void main() {
     alb *= mix(1.0, 0.03, port); ao *= mix(1.0, 0.2, port);
     float on = step(0.3, hash(c + vSeed.y)), k = 1.0 - smoothstep(0.0, w + 0.05, max(abs(abs(f.x) - 0.22) - 0.06, abs(f.y - 0.36) - 0.05));
     float blink = 0.25 + 0.75 * step(0.45, noise(vec2(uTime * (5.0 + 9.0 * hash(c.yx + 3.1)), hash(c + 7.7) * 90.0)));
-    em += vec3(0.2, 0.46, 1.0) * k * on * blink * 1.5 * uLight * (1.0 - smoothstep(0.35, 0.95, w));
+    em += vec3(0.2, 0.46, 1.0) * k * on * blink * 1.5 * uLight * uRun * (1.0 - smoothstep(0.35, 0.95, w));
   }
   else if (pat == 4) { vec2 s = vec2(0.875, 56.25); float b = textureLod(uNoise, vUv * s, mip(fine * s)).r - 0.5; b *= 1.0 - smoothstep(0.3, 1.0, fine.y * 900.0); rough = sat(rough + b * 0.16); N = normalize(N + vec3(0.0, b * 0.05, 0.0)); }
   else if (pat == 5) { rough = sat(rough + (textureLod(uNoise, vUv * 26.0, mip(fine * 26.0)).g - 0.5) * 0.08); }
 
   if (lit == 1) { // activity: short irregular flicker
     float t = uTime * (2.4 + 5.0 * hash(vec2(id, 1.7))), on = smoothstep(0.42, 0.6, noise(vec2(t, id * 3.17)));
-    em += mix(vec3(0.6, 0.78, 1.0), vec3(0.2, 0.46, 1.0), step(0.45, hash(vec2(id, 4.2)))) * (0.1 + 1.5 * on) * vDim * uLight * 1.7;
+    em += mix(vec3(0.6, 0.78, 1.0), vec3(0.2, 0.46, 1.0), step(0.45, hash(vec2(id, 4.2)))) * (0.1 + 1.5 * on) * vDim * uLight * uRun * 1.7;
   } else if (lit == 2) em += vState.rgb * vState.a * vDim * 3.4;
-  else if (lit == 3) em += vec3(0.7, 0.84, 1.0) * vDim * uLight * 1.3;
+  else if (lit == 3) em += vec3(0.7, 0.84, 1.0) * vDim * uLight * uRun * 1.3;
   else if (lit == 4) { float k = smoothstep(vUv.y - 0.12, vUv.y + 0.02, vState.a * 2.1); em += vState.rgb * k * vDim * 4.2; }
   else if (lit == 5) em += vCol.rgb * uGain;
   else if (lit == 6) em += vState.rgb * vState.a * uTop;

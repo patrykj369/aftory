@@ -24,7 +24,7 @@ export const blend = (a: Glow, b: Glow, t: number, out: number[]) => { for (let 
 
 /** `whole`: it stands on the floor and never fades, so the graphics card may skip what it hides. */
 export const solid = (e: Engine, whole = false) => e.material(SOLID_V, SOLID_F, {
-  uState: { value: new Vector4(...GLOW.off) }, uPath: { value: new Vector4(0.2, 0.47, 1, 0) }, uGain: { value: 1 }, uTop: { value: 0 }, uGhost: { value: 1 },
+  uState: { value: new Vector4(...GLOW.off) }, uPath: { value: new Vector4(0.2, 0.47, 1, 0) }, uGain: { value: 1 }, uTop: { value: 0 }, uRun: { value: 1 }, uGhost: { value: 1 },
   uSock: { value: [0, 1, 2, 3].map(() => new Vector4(...GLOW.off)) },
 }, whole ? { defines: { WHOLE: '' } } : {});
 

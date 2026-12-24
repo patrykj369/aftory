@@ -8,7 +8,7 @@ import { usePage } from '../page';
 import { useMode } from '../stage/mode';
 
 /** The pictures without any writing on them; the others exist in both languages. */
-const WORDLESS = ['hero', 'zero'];
+const WORDLESS = ['hero', 'install', 'zero'];
 
 /** A picture made from the live stage by scripts/stills.mjs. */
 export function Still({ name, sizes = '100vw', eager = false }: { name: string; sizes?: string; eager?: boolean }) {

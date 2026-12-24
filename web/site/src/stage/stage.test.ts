@@ -11,9 +11,10 @@ import { DAYS, FLEET, LOST, STORY, VERDICT, dayNumber, installation } from './ha
 import { column, frame, isTall, room, track, type Shot } from './shots';
 import { TONE, agx, tone } from './tables';
 import { graphics } from './mode';
-import { CHAPTERS, FEATURES, FINALE, ORBIT, ZEROS } from './studio';
+import { SERVICES } from './models';
+import { CHAPTERS, FEATURES, FINALE, INSTALL, ORBIT, RUN, ZEROS } from './studio';
 
-const TRACKS: Record<string, readonly Shot[]> = { STORY, VERDICT, FLEET, FEATURES, ORBIT, ZEROS, FINALE };
+const TRACKS: Record<string, readonly Shot[]> = { STORY, VERDICT, FLEET, FEATURES, ORBIT, INSTALL, ZEROS, FINALE };
 const WINDOWS = [[1280, 720], [1366, 650], [1440, 900], [1920, 1080], [2560, 1440], [3440, 1440], [1024, 768], [1180, 820], [820, 1180], [430, 932], [390, 844], [390, 664], [360, 640]] as const;
 const read = (path: string) => readFileSync(fileURLToPath(new URL(path, import.meta.url)), 'utf8');
 
@@ -125,13 +126,44 @@ describe('the story in the picture', () => {
   });
 });
 
+describe('the server in the picture', () => {
+  it('starts the services of the package, in the order the package starts them', () => {
+    const compose = read('../../../../deploy/compose.yaml'), services = compose.slice(compose.indexOf('\nservices:')).split(/\n(?=\S)/)[1]!;
+    const names = SERVICES.map(([k]) => k);
+    expect(names).toEqual([...services.matchAll(/^ {2}([a-z]+):$/gm)].map((m) => m[1]));
+    for (const t of Object.values(copy)) expect(Object.keys(t.install.services)).toEqual(names);
+    expect(RUN.up).toHaveLength(names.length);
+    RUN.up.forEach((at, i) => { if (i) expect(at).toBeGreaterThan(RUN.up[i - 1]!); });
+  });
+
+  it('does what a command does only when the command is written', () => {
+    const typing = Number(read('../styles.css').match(/animation: typed calc\(var\(--n\) \* (\d+)ms\)/)![1]) / 1000;
+    for (const t of Object.values(copy)) {
+      expect(t.install.cmds).toHaveLength(RUN.type.length);
+      t.install.cmds.forEach(([c], i) => {
+        const written = RUN.type[i]! + c.length * typing;
+        expect(written, c).toBeLessThanOrEqual([RUN.unpack, RUN.env, RUN.load, RUN.invite][i]! + 0.05);
+        expect(written, c).toBeLessThan(RUN.type[i + 1] ?? RUN.end);
+      });
+    }
+  });
+
+  it('is installed with the commands of the install guide', () => {
+    const guide = read('../../../../deploy/guide/INSTALL.md');
+    for (const t of Object.values(copy)) for (const [c] of t.install.cmds) {
+      const plain = c.replace(/<[^>]+>/g, '0.1.0');
+      expect(guide, c).toContain(plain);
+    }
+  });
+});
+
 describe('still pictures', () => {
   it('exist for every scene, window shape, format and language, and no others do', () => {
     const files = (dir: string) => readdirSync(fileURLToPath(new URL(`../../public/stage/${dir}`, import.meta.url))).sort();
     const all = (names: string[]) => names.flatMap((n) => ['wide', 'tall'].flatMap((s) => ['avif', 'webp'].map((x) => `${n}-${s}.${x}`))).sort();
     const written = ['verdict', 'fleet', 'orbit', 'finale', ...DAYS.map((_, i) => `day${i}`), ...CHAPTERS.map((_, i) => `chapter${i}`)];
     expect(files('.')).toEqual(['any', 'en', 'pl']);
-    expect(files('any')).toEqual(all(['hero', 'zero']));
+    expect(files('any')).toEqual(all(['hero', 'install', 'zero']));
     for (const lang of ['en', 'pl']) expect(files(lang), lang).toEqual(all(written));
   });
 });

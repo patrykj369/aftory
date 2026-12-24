@@ -17,7 +17,7 @@ import { Studio } from './studio';
 
 interface Slot { el: HTMLElement; name: string; top: number; height: number; caps: HTMLElement[]; now: HTMLElement | null; key: string; told: boolean; win: Win; over: number }
 /** `own`: the element sits in its section (and moves with it), not in the layer over the picture */
-interface Mark { el: HTMLElement; own: boolean; low: boolean; w: number; h: number }
+interface Mark { el: HTMLElement; own: boolean; low: boolean; aside: number; w: number; h: number }
 const SPRING = 95;                 // how closely the camera follows the page (1/s²)
 const NAP = 25;                    // seconds without scroll or pointer after which the picture stands still
 const FULL = 13.5, ROOM = 9.5;     // milliseconds of the graphics card: too many for one picture, few enough to try a finer one
@@ -42,7 +42,7 @@ export class Show {
     this.size();
     this.hall = new Hall(this.e, copy); this.studio = new Studio(this.e, copy);
     for (const k of ['story', 'verdict', 'fleet'] as const) this.parts[k] = this.hall[k];
-    document.querySelectorAll<HTMLElement>('[data-tag]').forEach((el) => this.tags.set(el.dataset.tag!, { el, own: !host.contains(el), low: el.classList.contains('tag--low'), w: 0, h: 0 }));
+    document.querySelectorAll<HTMLElement>('[data-tag]').forEach((el) => this.tags.set(el.dataset.tag!, { el, own: !host.contains(el), low: false, aside: 0, w: 0, h: 0 }));
     this.ro = new ResizeObserver(() => { this.measure(); this.wake(); });
   }
 
@@ -91,8 +91,8 @@ export class Show {
   }
   private measure() {
     const y = window.scrollY;
-    // a label hangs below its point where the style sheet says so
-    this.tags.forEach((m) => { m.w = 0; m.low = parseFloat(getComputedStyle(m.el).translate.split(' ')[1] ?? '') > 0; });
+    // the style sheet says where a label hangs: over its point, below it, or beside it on the right
+    this.tags.forEach((m) => { const [x = '', y = ''] = getComputedStyle(m.el).translate.split(' '); m.w = 0; m.low = parseFloat(y) > 0; m.aside = x.endsWith('%') ? 0 : parseFloat(x) || 0; });
     for (const s of this.slots) {
       const r = s.el.getBoundingClientRect(), pin = s.el.firstElementChild as HTMLElement;
       s.top = r.top + y; s.height = r.height;
@@ -198,6 +198,7 @@ export class Show {
     const { e, v } = this, on = new Set<string>(), slot = this.slots.find((s) => s.name === this.at.name)!, y = window.scrollY;
     // what sits in the section has moved with it: by this much against the picture
     const off = Math.max(0, slot.top - y) + Math.min(0, slot.top + slot.height - window.innerHeight - y);
+    let floor = Infinity;  // labels beside a pile of things are listed from below: none lies on the one under it
     for (const tag of part.tags) {
       const m = this.tags.get(tag.key);
       if (!m) continue;
@@ -205,7 +206,7 @@ export class Show {
         const p = tag.at(u, c), k = e.h / (2 * Math.tan((e.cam.fov * Math.PI) / 360)); v.set(...p); const d = v.distanceTo(e.cam.position); e.project(v, v);
         if (!tag.free && !m.w) { m.w = m.el.offsetWidth; m.h = m.el.offsetHeight; }
         // a label stays inside the window and below the header, or below the text that stands over the picture
-        const w = tag.free ? 0 : m.w / 2 + 10, x = Math.min(e.w - w, Math.max(w, v.x)), top = tag.free ? v.y : Math.min(m.low ? e.h - m.h - 30 : e.h - 24, Math.max(m.low ? 96 : slot.over + 18 + m.h, v.y));
+        const w = tag.free ? 0 : m.w / 2 + 10, x = m.aside ? Math.min(e.w - m.w - m.aside - 10, v.x) : Math.min(e.w - w, Math.max(w, v.x)), top = tag.free ? v.y : m.aside ? (floor = Math.min(v.y, floor - m.h)) : Math.min(m.low ? e.h - m.h - 30 : e.h - 24, Math.max(m.low ? 96 : slot.over + 18 + m.h, v.y));
         m.el.style.transform = `translate3d(${x.toFixed(1)}px, ${(top - (m.own ? off : 0)).toFixed(1)}px, 0)`;
         if (tag.free) { m.el.style.setProperty('--m', (k / d).toFixed(1)); m.el.style.zIndex = String(100 - Math.round(d * 4)); }
         if (v.z < 1 && Math.abs(v.x - x) < 90) on.add(tag.key);

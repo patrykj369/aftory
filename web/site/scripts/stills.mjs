@@ -25,7 +25,7 @@ const site = process.env.SITE ?? 'http://localhost:5173/', out = fileURLToPath(n
 
 /** part of the stage, place on its timeline; `card`: shown beside its text, so the picture needs no room for it; `mute`: nothing is written on it */
 const SCENES = {
-  hero: { part: 'story', u: 0, mute: true }, verdict: { part: 'verdict', u: 0.5 }, fleet: { part: 'fleet', u: 0.6 }, orbit: { part: 'orbit', u: 0.4 }, zero: { part: 'zero', u: 0.45, mute: true }, finale: { part: 'finale', u: 0.6 },
+  hero: { part: 'story', u: 0, mute: true }, verdict: { part: 'verdict', u: 0.5 }, fleet: { part: 'fleet', u: 0.6 }, orbit: { part: 'orbit', u: 0.4 }, install: { part: 'install', u: 0.35, mute: true }, zero: { part: 'zero', u: 0.45, mute: true }, finale: { part: 'finale', u: 0.6 },
   ...Object.fromEntries([0.27, 0.375, 0.62, 0.775, 0.89].map((u, i) => [`day${i}`, { part: 'story', u, card: true }])),
   ...Object.fromEntries([0.2, 0.445, 0.69, 0.96].map((u, i) => [`chapter${i}`, { part: 'features', u, card: true }])),
 };
@@ -57,8 +57,8 @@ const shoot = (p, s, k) => p.evaluate(async ({ part: name, u, card, k }) => {
   e.resize(e.w, e.h, k); stage.at.name = name; stage.intro = 99; stage.t = 12.3; stage.rest = 0; stage.measure(); stage.path.clear();
   const plain = (r) => (card ? { fade: 0, shade: [0, 0, 0, 0] } : r);
   if (card) stage.path.set(name, track(part.shots.map((x) => ({ ...x, text: false })), { w: e.w, h: e.h }));
-  // Afi takes a moment to look and to feel, and the result a few seconds to be told; the flight of a seal does not
-  for (let i = 0; i < 110; i++) update(u, { t: 9.3 + i * 0.05, dt: 0.05, intro: 99, pointer: [0, 0], tall: e.h > e.w });
+  // Afi takes a moment to look and to feel, the result and the installation a few seconds to be told; the flight of a seal does not
+  for (let i = 0; i < 220; i++) update(u, { t: 9.3 + i * 0.05, dt: 0.05, intro: 99, pointer: [0, 0], tall: e.h > e.w });
   part.update = (...a) => plain(update(...a));
   // one picture is gathered from several frames, as on the page; here they all show the same moment
   e.cut(); for (let i = 0; i < 16; i++) { if (i) await new Promise((go) => setTimeout(go)); stage.draw(part, u); }

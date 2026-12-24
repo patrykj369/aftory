@@ -406,8 +406,8 @@ input[type='range']::-moz-range-thumb { width: 18px; height: 18px; border-radius
 @media (min-width: 2200px) and (min-height: 1250px) { :root { --z: 1.3; } }
 @media (min-width: 3000px) and (min-height: 1400px) { :root { --z: 1.5; } }
 @media (min-width: 3600px) and (min-height: 2000px) { :root { --z: 1.8; } }
-:is(.planner-sec, .roles, #faq, #install, #pricing, .facts, .features__rules) { zoom: var(--z); --zoomed: var(--z); }
-:is(.planner-sec, .roles, #faq, #install, #pricing, .facts, .features__rules) .wrap { max-width: calc(var(--wrap) / var(--z)); }
+:is(.planner-sec, .roles, #faq, #pricing, .facts, .features__rules) { zoom: var(--z); --zoomed: var(--z); }
+:is(.planner-sec, .roles, #faq, #pricing, .facts, .features__rules) .wrap { max-width: calc(var(--wrap) / var(--z)); }
 /* FAQ, calmer: the open state is a quiet outline, not a spinning filled disc */
 .faq details[open] .faq__icon { transform: none; background: transparent; color: var(--accent); border-color: rgba(128,181,255,0.5); }
 .faq details[open] summary { color: var(--text); }
@@ -576,35 +576,29 @@ input[type='range']::-moz-range-thumb { width: 18px; height: 18px; border-radius
 @media (prefers-reduced-motion: reduce) { .cdot__halo, .cdot__tint { animation: none; } .cdot__tint { opacity: 0.4; } }
 
 /* ---------- section titles in two-column sections stay within three lines ---------- */
-#faq h2, #install h2 { font-size: clamp(32px, 4vw, 56px); }
+#faq h2 { font-size: clamp(32px, 4vw, 56px); }
 
 /* ---------- Install: the real commands, one copy button ---------- */
-.install { padding-top: 60px; }
-.install__grid { display: grid; gap: 28px; }
-@media (min-width: 960px) { .install__grid { grid-template-columns: 0.8fr 1.2fr; gap: 64px; align-items: start; } }
-.install .section__intro { margin-bottom: 0; }
-.install__lead { color: var(--muted); font-size: var(--fs-body); line-height: 1.55; margin-top: 18px; max-width: 46ch; }
-.install__links { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 26px; }
-.term { border-radius: 16px; background: #0a111d; border: 1px solid rgba(242,246,252,0.1); overflow: hidden; }
-.term__bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px 12px 18px; border-bottom: 1px solid rgba(242,246,252,0.08); }
-.term__title { font-size: 13px; color: var(--muted); }
-.term__copy { all: unset; display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 8px; font-size: 13px; color: var(--text); border: 1px solid rgba(242,246,252,0.14); cursor: pointer; transition: border-color .2s; }
-.term__copy:hover { border-color: var(--accent); }
-.term__copy:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.term__body { margin: 0; padding: 20px 18px 22px; overflow-x: auto; font: 500 14.5px/1.7 ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace; color: var(--text); }
-.term__line { display: block; }
-.term__line + .term__line { margin-top: 10px; }
-.term__note { color: #6f84a6; }
-.term__p { color: var(--accent); user-select: none; }
-.term__pending { padding: 14px 18px 16px; border-top: 1px solid rgba(242,246,252,0.08); color: #d3ddec; font-size: 14.5px; line-height: 1.5; }
+/* the commands are there from the start, a shade darker; typing lights them up */
+.install .part__copy > p { font-size: clamp(14px, calc(var(--u) * 0.98), 21px); line-height: 1.5; max-width: 52ch; }
+.cmds { display: grid; gap: clamp(10px, 1.7vh, 22px); margin: clamp(18px, 3.4vh, 40px) 0 clamp(20px, 3.6vh, 42px); padding: 0; list-style: none; }
+.cmds li { display: grid; grid-template-columns: auto 1fr; column-gap: 0.7em; font-size: clamp(12.5px, calc(var(--u) * 0.98), 21px); line-height: 1.5; }
+.cmds li::before { content: '$'; color: var(--accent); font: 600 1em/1.5 ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace; }
+.cmds code { overflow-wrap: anywhere; padding-right: 0.7em; font: 600 1em/1.5 ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace; color: #7f93b5; box-decoration-break: slice; justify-self: start; }
+.cmds span { grid-column: 2; color: var(--muted); font-size: 0.94em; }
+.cmds .is-done code { color: var(--text); }
+.cmds .is-run code { color: transparent; background: linear-gradient(90deg, transparent calc(50% - 0.6em), var(--accent) 0 50%, transparent 0) 100% 0 / 200% 100% no-repeat border-box, linear-gradient(90deg, var(--text) 50%, #7f93b5 0) 100% 0 / 200% 100% no-repeat border-box text; animation: typed calc(var(--n) * 16ms) steps(var(--n)) both; }
+.cmds code::selection { color: #fff; background: #2968e8; }
+@keyframes typed { to { background-position: 0 0, 0 0; } }
+.install__more { display: flex; flex-wrap: wrap; gap: 10px; }
+.install__copy { display: inline-flex; align-items: center; gap: 8px; }
+.install .part__copy > .install__pending { margin-top: clamp(12px, 2vh, 24px); font-size: clamp(13px, calc(var(--u) * 0.88), 19px); }
 
 /* ---------- header: GitHub next to the language switch ---------- */
 .gh { display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; color: var(--muted); transition: color .2s; }
 .gh:hover { color: var(--text); }
 @media (max-width: 959.98px) { .topbar .gh { display: none; } }
 
-/* the install commands scroll sideways inside their box on narrow phones */
-@media (max-width: 520px) { .term__body { font-size: 13px; padding: 16px 14px 18px; } }
 
 /* contact Afi: the tricks move this wrapper (transform only), hover keeps moving .cafi__afi inside it */
 .cafi__jump { position: absolute; inset: 0; transform-origin: 50% 88%; will-change: transform; }

@@ -21,6 +21,7 @@ main, .footer { position: relative; z-index: 1; }
 .part--story { --tall: 640vh; }
 .part--verdict { --tall: 160vh; }
 .part--features { --tall: 700vh; }
+.part--install { --tall: 180vh; }
 .part--zero { --tall: 220vh; }
 .hero { position: relative; }
 /* "See how it works" lands where day 0 is told */
@@ -38,6 +39,7 @@ main, .footer { position: relative; z-index: 1; }
 :is(.part__copy, .hero__copy) .btn--lg { min-height: clamp(52px, calc(var(--u) * 3.4), 86px); font-size: clamp(16px, calc(var(--u) * 1.05), 26px); padding-inline: clamp(24px, calc(var(--u) * 1.6), 40px); border-radius: clamp(14px, calc(var(--u) * 0.9), 22px); }
 .hero__copy .hero__status { font-size: clamp(14px, calc(var(--u) * 0.92), 22px); } .hero__status svg { flex: none; }
 .finale .part__copy { max-width: min(calc(var(--u) * 40), 44vw); }
+.part--install .part__copy { max-width: min(calc(var(--u) * 40), 40vw); }
 .finale h2 { font-size: clamp(40px, calc(var(--u) * 4.2), 128px); letter-spacing: -0.05em; line-height: 1; font-weight: 820; }
 .finale h2 span { display: block; }
 .finale__accent { color: var(--accent); }
@@ -74,6 +76,16 @@ main, .footer { position: relative; z-index: 1; }
 .tag--host { display: grid; gap: 1px; justify-items: start; padding: 0.7em 1em 0.77em; }
 .is-fixed { color: var(--verified); } .is-pending { color: var(--info); } .is-unknown { color: var(--unknown); } .is-affected { color: var(--affected); } .is-stale { color: var(--review); }
 
+/* the services of the server: a line leads from each unit to its name, which lights up with it */
+.svc { translate: 40px -50%; gap: 0.5em; padding: 0; border: 0; background: none; color: #7f93b5; font-size: clamp(14px, calc(var(--u) * 1.02), 24px); font-weight: 500; line-height: 1.2; text-shadow: 0 0 3px #070c17, 0 0 9px #070c17; transition: opacity .35s linear, scale .5s var(--ease), color .5s linear; }
+.svc::after { left: auto; right: calc(100% + 8px); top: 50%; width: 28px; height: 1px; background: linear-gradient(90deg, rgba(128,181,255,0.1), currentColor); }
+.svc b { font-weight: 720; } .svc[data-st='fixed'] { color: #a9ccff; } .svc[data-st='fixed'] b { color: var(--text); }
+/* a dot that burns while the service runs; the one that has done its work has a tick */
+.svc i { position: relative; display: grid; place-items: center; width: 0.6em; height: 0.6em; border-radius: 50%; box-shadow: inset 0 0 0 1.5px currentColor; }
+.svc i::before { content: ''; position: absolute; inset: 0; border-radius: 50%; background: #80b5ff; box-shadow: 0 0 12px 2px rgba(84,148,255,0.9); opacity: 0; transition: opacity .3s linear; }
+.svc[data-st='fixed'] i::before { opacity: 1; }
+.svc i:has(svg) { width: auto; height: auto; box-shadow: none; } .svc i:has(svg)::before { content: none; } .svc i svg { width: 0.95em; height: 0.95em; margin-inline: -0.17em; opacity: 0; transition: opacity .3s linear .5s; } .svc[data-st='fixed'] i svg { opacity: 1; }
+@media (max-width: 1099.98px) { .svc span { display: none; } }
 /* the result: a big light over each installation, and two of them go out */
 .light { --ring: clamp(52px, calc(var(--u) * 6), 140px); flex-direction: column; gap: 0; padding: 0; border: 0; background: none; font-size: clamp(14px, calc(var(--u) * 1), 25px); line-height: 1.28; text-shadow: 0 0 3px #070c17, 0 0 9px #070c17, 0 0 20px #070c17; transition: opacity .4s linear, scale .8s var(--ease); }
 .light > i { position: relative; display: grid; place-items: center; width: var(--ring); height: var(--ring); margin-bottom: 0.5em; border-radius: 50%; color: #f2f6fc; background: rgba(10,17,32,0.86); box-shadow: inset 0 0 0 2px currentColor; }
@@ -116,10 +128,17 @@ main, .footer { position: relative; z-index: 1; }
 .orbit__more em { font-style: normal; color: var(--review); margin-left: 6px; }
 .orbit__more a { color: var(--text); text-underline-offset: 4px; text-decoration-thickness: 1px; } .orbit__more a:hover { color: var(--accent); }
 
+/* a low window: the commands without what they do */
+@media (max-height: 680px) and (min-aspect-ratio: 20/21) {
+  .cmds span { display: none; } .part--install .part__copy { max-width: 42vw; } .install .part__copy h2 { font-size: clamp(30px, calc(var(--u) * 2.9), 60px); }
+  .install__more .btn { padding-inline: 16px; }
+}
+@media (max-height: 600px) and (min-aspect-ratio: 20/21) and (max-width: 1099.98px) { .install .part__copy > .install__need, .install__more .btn:last-child { display: none; } }
+
 /* ---------- portrait windows: the picture above, the text below ----------
    the same condition as isTall() in src/stage/shots.ts */
 @media (max-aspect-ratio: 20/21) {
-  .part__copy, .caps, .hero__copy, .finale .part__copy, .part--right .part__copy { left: var(--gutter); right: var(--gutter); width: auto; max-width: none; }
+  .part__copy, .caps, .hero__copy, .finale .part__copy, .part--right .part__copy, .part--install .part__copy { left: var(--gutter); right: var(--gutter); width: auto; max-width: none; }
   .part__copy, .caps { top: auto; bottom: max(26px, 4svh); transform: none; }
   .caps { justify-content: flex-end; }
   .part__copy h2 { font-size: clamp(30px, 8.6vw, 60px); } .finale h2 { font-size: clamp(34px, 10vw, 72px); }
@@ -139,6 +158,11 @@ main, .footer { position: relative; z-index: 1; }
   /* from above the workstation has the big screen behind it: its light stands on the floor in front */
   .light[data-tag='v2'] { translate: -50% 14px; } .light[data-tag='v2']::after { top: auto; bottom: 100%; height: 12px; background: linear-gradient(rgba(128,181,255,0), rgba(128,181,255,0.6)); }
   .verdict__sum { --f: min(4.3vw, 44px); column-gap: 8px; }
+  /* the commands are for a computer: on a phone they are here to be read, and the units have only their names */
+  .install .install__more button { display: none; } .install__more { gap: 8px; } .install__more .btn { flex: 1; padding-inline: 8px; font-size: clamp(13.5px, 3.6vw, 18px); white-space: nowrap; }
+  .install .part__copy > p { font-size: clamp(13px, 3.4vw, 19px); margin-top: 8px; max-width: none; } .install .part__copy > .install__pending { font-size: clamp(12.5px, 3.2vw, 18px); margin-top: 10px; }
+  .cmds { gap: clamp(5px, 1vh, 14px); margin: clamp(10px, 1.6vh, 24px) 0; } .cmds li { font-size: clamp(11px, 3.1vw, 19px); line-height: 1.42; column-gap: 0.55em; } .cmds :is(code, li::before) { line-height: 1.42; }
+  .svc { translate: 24px -50%; padding: 0; font-size: clamp(11px, min(3.3vw, 1.8svh), 18px); } .svc::after { width: 14px; right: calc(100% + 6px); } .svc span { display: none; }
   .orbit__head h2 { font-size: clamp(34px, 8vw, 72px); } .orbit__head p { font-size: clamp(16px, 2.1vw, 21px); }
   .orbit__desc { font-size: clamp(16px, 2.1vw, 21px); min-height: 4.7em; bottom: max(26px, 4svh); }
 }
@@ -147,22 +171,19 @@ main, .footer { position: relative; z-index: 1; }
   .hero__copy { top: calc(var(--nav-h) + 2px); } .hero__copy::before { bottom: -34px; }
   .hero__title { font-size: clamp(32px, 9.6vw, 84px); } .hero__lead { margin-top: 12px; font-size: 15px; line-height: 1.5; }
   .hero__copy .cta { margin-top: 14px; } .hero__status { margin-top: 10px; }
+  .install .part__copy > .install__need, .cmds span { display: none; } .install h2 { font-size: clamp(26px, 8vw, 60px); }
 }
 /* on a phone there is nothing to download: the page is for reading */
 @media (max-width: 899.98px) { .hero__copy .btn--primary { display: none; } }
 
-/* ---------- windows between the pictures ----------
-   they stand up out of the dark as they come in, and a light runs along their upper edge */
-:is(.plan__board, .term, .prices__box) { --turn: -7deg; position: relative; }
-.prices__box { --turn: 8deg; }
-.plan__board { --turn: 0deg; }
+/* ---------- boards between the pictures ----------
+   they stand up out of the dark as they come in */
+.prices__box { --turn: 8deg; position: relative; }
+.plan__board { --turn: 0deg; position: relative; }
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) {
-    :is(.plan__board, .term, .prices__box) { transform-origin: 50% 100%; animation: stand linear both; animation-timeline: view(); animation-range: entry 0% cover 36%; }
-    .term::after { content: ''; position: absolute; z-index: 2; left: 18px; right: 18px; top: 0; height: 1px; pointer-events: none;
-      background: linear-gradient(90deg, rgba(128,181,255,0), #80b5ff 42%, #f2f6fc 50%, #80b5ff 58%, rgba(128,181,255,0)); animation: edge linear both; animation-timeline: view(); animation-range: entry 60% cover 62%; }
+    :is(.plan__board, .prices__box) { transform-origin: 50% 100%; animation: stand linear both; animation-timeline: view(); animation-range: entry 0% cover 36%; }
     @keyframes stand { from { opacity: 0; transform: perspective(1800px) rotateX(20deg) rotateY(var(--turn)) translateY(80px) scale(0.92); } 70% { opacity: 1; } to { opacity: 1; transform: none; } }
-    @keyframes edge { from { opacity: 0; transform: translateX(-46%) scaleX(0.25); } 35%, 70% { opacity: 1; } to { opacity: 0; transform: translateX(46%) scaleX(0.25); } }
   }
 }
 

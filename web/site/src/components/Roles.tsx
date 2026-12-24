@@ -78,7 +78,7 @@ export default function Roles({ t }: { t: Copy }) {
   const { wide, phone } = SPOTS[r]!;
 
   return (
-    <section id="roles" className="roles cover" aria-labelledby="roles-title">
+    <section id="roles" className="roles cover cover--down" aria-labelledby="roles-title">
       <div className="wrap">
         <div className="roles__head">
           <SplitTitle id="roles-title" text={R.title} />

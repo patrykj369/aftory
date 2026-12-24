@@ -157,6 +157,50 @@ export function tray() {
   return g.build();
 }
 
+// ---------------------------------------------------------------- a server of one's own
+/** The services Aftory starts, in this order (deploy/compose.yaml), and how many units each takes in the cabinet. */
+export const SERVICES = [['db', store, 4], ['migrate', slim, 1], ['api', large, 2], ['worker', small, 2], ['web', swich, 1]] as const satisfies readonly (readonly [string, Unit, number])[];
+export const CABINET = { w: 0.62, h: 0.665, d: 0.86, y0: 0.1 };
+/** The middle of each service's place, from the floor, and half its height. */
+export const PLACES = SERVICES.map(([, , u], i) => ({ y: CABINET.y0 + (SERVICES.slice(0, i).reduce((s, [, , n]) => s + n, 0) + u / 2) * U, half: (u * U) / 2 }));
+/** A low cabinet, open at the front, with a rail for every service and a state bar on its post. */
+export function cabinet() {
+  const g = new Geo(), { w, h, d, y0 } = CABINET, z = d / 2;
+  level = 4;
+  for (const s of [-1, 1]) {
+    g.box(s * (w / 2 - 0.01), (h + 0.045) / 2, 0, 0.02, h - 0.045, d - 0.05, 0.004, M.shell);
+    g.box(s * (w / 2 - 0.031), (h + 0.045) / 2, z - 0.025, 0.062, h - 0.045, 0.05, 0.008, M.frame);
+    g.box(s * (w / 2 - 0.031), (h + 0.045) / 2, 0.025 - z, 0.062, h - 0.045, 0.05, 0.008, M.frame);
+    for (const f of [-1, 1]) g.lathe(s * (w / 2 - 0.05), f * (z - 0.07), [[0.0001, 0], [0.026, 0], [0.028, 0.004], [0.028, 0.012], [0.012, 0.018], [0.012, 0.05]], M.bright, 28);
+    // rails: what an empty cabinet shows
+    PLACES.forEach(({ y, half }) => g.box(s * (IN / 2 - 0.004), y - half + 0.004, -0.02, 0.018, 0.006, d - 0.16, 0.002, M.bright));
+    for (let i = 0; i < 22; i++) g.box(s * (IN / 2 + 0.0095), y0 + (i + 0.5) * U / 2, z - 0.022, 0.011, 0.0075, 0.05, 0.0008, M.dark);
+  }
+  g.box(0, h - 0.018, 0, w, 0.036, d, 0.009, M.shell); g.box(0, 0.072, 0, w, 0.05, d, 0.009, M.shell);
+  // the lid: a sheet with holes in a shallow frame, and a line of light along its front edge
+  g.slab(0, h + 0.003, -0.02, w - 0.09, d - 0.12, 0.008, 0.03, 0.003, M.plate, { flat: true });
+  g.box(0, h - 0.018, z + 0.0015, w - 0.16, 0.005, 0.004, 0.0012, M.dark);
+  g.box(0, h - 0.018, z + 0.0032, w - 0.17, 0.0036, 0.003, 0.001, { c: [1, 1, 1], r: 0.4, m: 0, e: LIT.rim });
+  g.box(0, h / 2 + 0.02, 0.03 - z, w - 0.1, h - 0.12, 0.004, 0, { ...M.dark, ao: 0.35 });
+  // the state bar on the left post
+  g.box(-w / 2 + 0.031, y0 + 0.24, z + 0.0015, 0.016, 0.45, 0.004, 0.001, M.dark);
+  g.box(-w / 2 + 0.031, y0 + 0.24, z + 0.0032, 0.0085, 0.436, 0.003, 0.0008, M.bar, { uv: [0, 1.05] });
+  return g.build();
+}
+/** One service as the unit that slides into its place: its front at z = 0, a closed box with a perforated lid behind it. */
+export function service([, front, u]: (typeof SERVICES)[number]) {
+  const g = new Geo(), h = u * U, d = 0.66;
+  level = 4; g.seed = 1 + u * 131;
+  g.box(0, h / 2, -d / 2 - 0.004, IN - 0.036, h - 0.005, d, 0.003, M.body);
+  g.box(0, h - 0.002, -d / 2 - 0.02, IN - 0.05, 0.003, d - 0.1, 0.001, M.shell);
+  for (const x of [-0.115, 0.115]) g.box(x, h - 0.0005, -0.33, 0.19, 0.0022, 0.3, 0.0006, M.grille);
+  for (const s of [-1, 1]) g.box(s * (IN / 2 - 0.012), h / 2, -d / 2, 0.008, Math.min(0.03, h * 0.5), d - 0.02, 0.002, M.bright);
+  front(g, 0, 0);
+  // a line of light under its front: on while the service runs
+  g.box(0, 0.0042, 0.0165, IN - 0.05, 0.0046, 0.004, 0.0012, { c: [1, 1, 1], r: 0.4, m: 0, e: LIT.rim });
+  return g.build();
+}
+
 // ---------------------------------------------------------------- the workstation and the big screen
 export const DESK = { screen: { w: 0.92, h: 0.54, x: 0.06, y: 1.13, z: 0.012 }, top: 0.74 };
 /** A desk with a monitor (its picture is a separate mesh) and a computer with a state bar. */

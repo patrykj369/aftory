@@ -48,3 +48,5 @@ export interface Part {
 export const orbit: { sel: number | null } = { sel: null };
 /** On how many of the three installations the fix is confirmed right now: told by the set, shown by the page. */
 export const verdict: { tell: ((confirmed: number) => void) | null } = { tell: null };
+/** Which of the install commands is being typed (from 1), 0 before the first, one more than there are when all have run. */
+export const setup: { tell: ((command: number) => void) | null } = { tell: null };

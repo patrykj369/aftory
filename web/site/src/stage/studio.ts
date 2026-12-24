@@ -10,12 +10,12 @@ import { Afi } from './afi';
 import { ONLY, type Engine, type Look, type World } from './engine';
 import { FLAT_V, FLOOR_F, SKY_F } from './glsl';
 import { GLOW, Lit, Path, Spark, solid, type Glow } from './kit';
-import { MODULE, NODE, PLAQUE, SEAL, nodeBlock, panel, plaque, releaseModule, seal, zero } from './models';
-import { orbit, shadeFor, type Part, type Tag } from './part';
+import { CABINET, MODULE, NODE, PLACES, PLAQUE, SEAL, SERVICES, cabinet, nodeBlock, panel, plaque, releaseModule, seal, service, zero } from './models';
+import { orbit, setup, shadeFor, type Part, type Tag } from './part';
 import { CAMPAIGN, FACE, LABEL, MARK, RECORD, RELEASE, Screen, TREE, campaignView, labelView, markView, plaqueView, recordView, releaseView, treeView } from './screens';
 import { mix, seg, smooth, type Shot, type V3 } from './shots';
 
-const M = 9, K = 18.4, O = 34, Z = 50, F = 66;       // where each scene stands along the floor
+const M = 9, K = 18.4, O = 34, Z = 50, F = 66, W = 82;       // where each scene stands along the floor
 const NODES: NodeState[] = ['fixed', 'affected', 'stale', 'unknown'];
 const PW = 2.7, PH = 1.62, RH = 2.7 * (500 / 800), CW = 1.86, CH = 1.86 * (700 / 560);
 const local = (x: number, y: number, z: number, at: V3, ry: number): V3 => [at[0] + x * Math.cos(ry) + z * Math.sin(ry), at[1] + y, at[2] - x * Math.sin(ry) + z * Math.cos(ry)];
@@ -57,6 +57,15 @@ export const FINALE: readonly Shot[] = [
   { u: 1.5, at: [F, 1, 0.2], az: -30, el: 9, w: 3.6, h: 2.3, fov: 28, text: true, blur: 0.45 },
 ];
 
+export const INSTALL: readonly Shot[] = [
+  { u: -0.5, at: [W + 0.2, 0.5, 0], az: -52, el: 22, w: 2.4, h: 1.5, fov: 30, text: true, blur: 0.4, tall: { w: 2, az: -46 } },
+  { u: 0, at: [W + 0.16, 0.48, 0.08], az: -39, el: 14, w: 1.62, h: 1.26, fov: 30, text: true, blur: 0.45, tall: { at: [W + 0.19, 0.5, 0.08], w: 1.36, h: 1.16, az: -33 } },
+  { u: 1, at: [W + 0.14, 0.48, 0.08], az: -22, el: 10, w: 1.5, h: 1.2, fov: 30, text: true, blur: 0.45, tall: { at: [W + 0.17, 0.5, 0.08], w: 1.28, h: 1.14, az: -20 } },
+  { u: 1.5, at: [W + 0.14, 0.5, 0], az: -12, el: 13, w: 1.9, h: 1.3, fov: 30, text: true, blur: 0.4, tall: { w: 1.5 } },
+];
+/** What happens when, in seconds since the section came into place: each command is typed, and what it does. */
+export const RUN = { type: [0.3, 2.1, 3.1, 6.6], unpack: 1.2, env: 2.5, load: 3.6, up: [4.6, 5.0, 5.55, 5.8, 6.1], invite: 7.4, end: 8.8 } as const;
+
 interface Seal { body: Mesh; mark: Mesh; ring: Vector4; state: NodeState }
 
 export class Studio implements World {
@@ -66,7 +75,7 @@ export class Studio implements World {
     fog: [0.0003, 0.0007, 0.0019, 0.022], glow: [0.0055, 0.019, 0.066, 0.42], glowDir: [0, 0.02, -1], room: [[-11, 0, -9], [11, 7, 9], [0, 1.1, 1.2]], expo: 2.6,
   };
   readonly parts: Record<string, Part> = {};
-  private sets: Record<string, Object3D[]> = { features: [], orbit: [], zero: [], finale: [] };
+  private sets: Record<string, Object3D[]> = { features: [], orbit: [], install: [], zero: [], finale: [] };
   private floor = new Vector4(0, 0.4, 3.4, 1); private spark!: Spark; private path!: Path;
   private module!: BufferGeometry; private sealG!: BufferGeometry; private marks: Record<string, Screen> = {};
 
@@ -91,7 +100,7 @@ export class Studio implements World {
     this.path = new Path(e, [[-14, 1.55], [K + 5, 1.55], [K + 7, 0.6], [96, 0.6]], 1.2, 0.009); this.above(this.path.mesh);
     this.spark = new Spark(e, 0.62); this.above(this.spark.mesh);
     yield; this.module = releaseModule(); yield; this.sealG = seal();
-    this.parts.features = yield* this.features(); yield; this.parts.orbit = yield* this.orbit(); yield; this.parts.zero = this.zero(); yield; this.parts.finale = this.finale(); yield;
+    this.parts.features = yield* this.features(); yield; this.parts.orbit = yield* this.orbit(); yield; this.parts.install = yield* this.install(); yield; this.parts.zero = this.zero(); yield; this.parts.finale = this.finale(); yield;
     // their views are painted once, before anybody comes by
     for (const k in this.parts) { this.parts[k]!.update(0.2, { t: 0, dt: 0, intro: 99, pointer: [0, 0], tall: false }); e.light(); yield; }
   }
@@ -248,6 +257,50 @@ export class Studio implements World {
       },
       tags: all.map((q, i): Tag => ({ key: `orb${i}`, at: () => [q.at.x, q.at.y, q.at.z], show: () => true, free: true })),
     };
+  }
+
+  // ---------------------------------------------------------------- a server of one's own
+  private *install(): Generator<void, Part> {
+    const { e } = this, set = 'install', m = solid(e), box = this.add(set, new Mesh(cabinet(), m)), post = m.uniforms.uState!.value as Vector4, front = CABINET.d / 2 - 0.022; box.position.x = W;
+    yield;
+    const units: { body: Mesh; m: typeof m; state: Vector4 }[] = [];
+    for (const s of SERVICES) { const u = solid(e), body = this.add(set, new Mesh(service(s), u)); this.movers.push(body); units.push({ body, m: u, state: u.uniforms.uState!.value as Vector4 }); yield; }
+    const afi = new Afi(e, [W + 0.02, CABINET.h + 0.008, -0.02], 0.34, -0.25); this.moves(set, afi);
+    let told = 0, last = 0, said = -1;
+    const say = (n: number) => { if (n !== said && setup.tell) { said = n; setup.tell(n); } }, all = (p: number) => { told = p; };
+    const part: Part & { all: typeof all } = {
+      world: this, shots: INSTALL, busy: false, all,
+      update: (p, c) => {
+        const gone = Math.min(0.1, Math.max(0, c.t - last)); last = c.t;
+        if (p < -0.45) told = 0; else if (told || p > -0.05) told += gone;
+        const s = told; part.busy = s > 0 && s < RUN.end; say(s < RUN.end ? RUN.type.filter((x) => s >= x).length : RUN.type.length + 1);
+        const up = RUN.up.filter((x) => s >= x).length, on = RUN.up.reduce((a, x) => a + smooth(seg(s, x, x + 0.3)), 0) / RUN.up.length, set0 = smooth(seg(s, RUN.env, RUN.env + 0.5));
+        this.begin(set, W, 0.35 + 1.15 * on); e.spin(mix(0.5, -0.35, seg(p, -0.3, 1.1)) + Math.sin(c.t * 0.13) * 0.06);
+        post.set(0.2, 0.47, 1, 0.2 * set0 + (on > 0 ? 0.2 + 0.31 * on : 0)); (m.uniforms.uPath!.value as Vector4).w = 0.25 + 0.75 * on;
+        units.forEach((q, i) => {
+          const fly = seg(s, RUN.unpack + i * 0.09, RUN.unpack + i * 0.09 + 1.05), a = 1 - (1 - fly) ** 3, into = smooth(seg(s, RUN.load + i * 0.14, RUN.load + i * 0.14 + 0.62)), y = PLACES[i]!.y - PLACES[i]!.half;
+          // from behind the camera onto its rails, half way in; then home
+          q.body.visible = fly > 0;
+          const away = (1 - a) * (1 - seg(fly, 0.55, 0.95)); q.body.position.set(W + 2.4 * away, y + (0.9 + i * 0.2) * away, front + mix(mix(4.6, 0.4 + (4 - i) * 0.055, a), 0, into));
+          q.body.rotation.set(0, -0.9 * away, 0);
+          const t = s - RUN.up[i]!, k = t <= 0 ? 0 : t < 0.07 ? 0.9 : t < 0.13 ? 0.15 : t < 0.2 ? 1.2 : 1 + 0.25 * Math.exp((0.2 - t) * 5);
+          // the second one only prepares the database, then it is done
+          const level = i === 1 ? k * mix(1, 0.1, smooth(seg(t, 0.4, 0.9))) : k;
+          q.state.set(0.2, 0.47, 1, level); q.m.uniforms.uRun!.value = i === 1 ? level : Math.min(1, k); (q.m.uniforms.uPath!.value as Vector4).w = 0.25 + 0.9 * on;
+        });
+        const n = Math.max(0, up - 1), t = up ? s - RUN.up[n]! : 9;
+        if (t < 0.5) this.spark.show([W + 0.2, PLACES[n]!.y, front + 0.1], (1 - t / 0.5) ** 2 * 0.5, [0.2, 0.47, 1]);
+        // the web service answers: whoever opens the address comes along the light in the floor
+        this.path.level(0.16 + 0.5 * on); this.path.reach(-1, 999);
+        for (let i = 0; i < 4; i++) this.path.pulse(i, 14.2 + mix(W - 7, W + 0.05, (c.t * 0.22 + i / 4) % 1), 1.1, smooth(seg(s, RUN.up[4], RUN.up[4] + 0.6)) * 0.8, i % 2);
+        const mood = s < RUN.up[0] ? 'sleep' : s > RUN.invite ? 'happy' : 'idle', look = up ? PLACES[n]!.y : 0.3;
+        afi.update(c.t, c.dt, mood, s > RUN.invite ? [W - 0.6 + c.pointer[0] * 3, 1.0 + c.pointer[1], 4] : s < RUN.up[0] ? null : [W + 0.2, look, 2], mood === 'sleep' ? 0.55 : 1, Math.max(0, Math.sin(seg(s, RUN.invite, RUN.invite + 0.45) * Math.PI)) * 0.3);
+        e.shared.uBlob!.value.set(W + 0.02, CABINET.h, -0.02, 0.27);
+        return { fade: 1 - smooth(seg(p, -0.42, -0.12)) + smooth(seg(p, 1.08, 1.4)), shade: shadeFor(0.86, c.tall) };
+      },
+      tags: SERVICES.map((_, i): Tag => ({ key: `i${i}`, at: () => [W + CABINET.w / 2 + 0.012, PLACES[i]!.y, CABINET.d / 2], show: (p) => told > RUN.load + i * 0.14 + 0.45 && p < 1.25, state: () => ({ state: told >= RUN.up[i]! ? 'fixed' : 'unknown', version: '' }) })),
+    };
+    return part;
   }
 
   // ---------------------------------------------------------------- what it costs
