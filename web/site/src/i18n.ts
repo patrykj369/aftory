@@ -33,7 +33,7 @@ const en = {
     primary: 'Install',
     secondary: 'See how it works',
     selfHosted: 'You install it yourself. The data stays on your server.',
-    sceneLabel: 'A row of a customer’s server racks with Afi on the first. The release runs in along the row as a path of light; the servers light up rack by rack where evidence arrived, and one stays dark because nothing has reported from it.',
+    sceneLabel: 'A server hall. The lights come on, the release runs in along a customer’s racks as a line of light, and the racks light up one after another. One stays dark because nothing has reported from it. Afi sits on the first rack.',
   },
   states: {
     affected: 'Affected',
@@ -44,27 +44,6 @@ const en = {
     unknown: 'Unknown',
     partial: 'Partial scope',
   } satisfies Record<InstallationState, string>,
-  story: {
-    flow: {
-      title: 'Customer C · release 4.2.1',
-      claimed: 'Ticket says',
-      evidence: 'Evidence says',
-      claim: 'Fix shipped',
-      checking: 'checking evidence…',
-      stages: ['Release', 'Download', 'Deploy', 'Runtime', 'Validity'],
-      notes: ['installer downloaded', 'pipeline: deployed', 'manifest matches 4.2.1', 'rolled back to 4.2.0', 'evidence TTL passed'],
-      feed: 'Evidence stream',
-      log: [
-        ['download', 'Installer downloaded', 'customer portal · not proof'],
-        ['pipeline', 'Deployment finished', 'Azure DevOps · 3 installations'],
-        ['runtime', 'Runtime manifest received', 'sha256:3c9f…e1 · matches 4.2.1'],
-        ['change', 'Rollback to 4.2.0', 'customer server · evidence invalidated'],
-        ['expiry', 'Evidence expired', 'workstation · after 30 days'],
-      ] as [string, string, string][],
-      day: (d: number) => `day ${d}`,
-    },
-  },
-  statement: ['Published', 'fix', '≠', 'verified', 'fix.'],
   statementSub: 'The ticket says fixed on all three installations. A check of the running app exists for only one. Aftory shows both numbers and doesn’t mix them up.',
   features: {
     title: 'From the release to a confirmed fix at the customer.',
@@ -86,7 +65,6 @@ const en = {
       title: 'Evidence record',
       rows: [['Source', 'runtime manifest (authorised)'], ['Method', 'read of the running process'], ['Scope', 'Customer C · app-01'], ['Observed', '2026‑11‑05 12:04'], ['Received', '2026‑11‑05 12:06'], ['Build', '4.2.1+431 · matches release'], ['Result', 'fixed, verified']] as [string, string][],
       valid: 'valid 30 days',
-      notes: ['where it came from', 'when it was true', 'how long it counts'],
     },
     tree: {
       customer: 'Customer C', install: 'Production', scope: 'topology confirmed',
@@ -120,7 +98,6 @@ const en = {
     gaps: 'Gaps covered',
     cost: 'Planned effort',
     mode: 'Solver',
-    optimal: 'optimal',
     chosen: 'Selected checks',
     notChosen: 'Not selected',
     excluded: 'excluded: needs contact',
@@ -165,6 +142,7 @@ const en = {
     laterItems: ['SPDX and CycloneDX XML', 'VEX: OpenVEX and CycloneDX', 'Trivy, Grype, OSV‑Scanner, SARIF', 'OSV, NVD, MSRC, CISA KEV', 'GitHub Actions', 'Jira', 'Signed offline reports', 'CRM / ITSM', 'Slack, Teams, webhooks'],
     planned: '',
     orbitTitle: 'Where Aftory gets its data.',
+    orbitScene: 'The release module with Afi on top. Six plaques with the names of the integrations circle around it. The chosen one turns to the front and sends its data into the module.',
     orbitLead: 'Six of them are on the ring and the rest are listed below. All of them work in the current version.',
     orbitHint: 'CycloneDX JSON, Dependency‑Track, Azure DevOps events, the check of the running app, CSV import and the Ingest API. Pick one to read what it brings in.',
     desc: [
@@ -214,7 +192,6 @@ const en = {
     agreement: 'Agreement',
   },
   faq: {
-    eyebrow: 'Questions',
     title: 'Questions and answers.',
     items: [
       ['How much does Aftory cost?', 'Nothing for noncommercial use: learning, testing, hobby projects, and also schools, charities and public institutions. A company that uses Aftory commercially, including on its own server, needs a separate license: free for up to 10 active installations, then from PLN 299 net a month. Hosting and infrastructure are on your side.'],
@@ -228,21 +205,17 @@ const en = {
     ] as [string, string][],
   },
   license: {
-    eyebrow: 'License',
     title: 'Source‑available. Free where PolyForm allows it.',
     body: 'Aftory is licensed under PolyForm Noncommercial 1.0.0. Noncommercial use and use by the organisations named in its Noncommercial Organizations clause are free. Typical commercial use, including self‑hosting inside a company, needs a separate license, free for up to 10 active installations.',
     free: 'Free under PolyForm',
-    freeItems: ['Personal study and hobby projects', 'Noncommercial research and testing', 'Charities, education, public research, public safety and health, environmental and government institutions'],
     paid: 'Separate commercial license',
-    paidItems: ['Internal product security at a commercial vendor', 'Sole traders and contractors in commercial work', 'Services delivered to customers'],
     note: 'Hosting, infrastructure and contractual support are not included in the free license. This is a summary; the license text prevails.',
   },
   fleet: {
     title: 'All your installations in one list.',
     lead: 'Cloud, customer servers, clusters, single workstations. For each installation Aftory keeps the version, the last deployment and the last check of the running app. Reports, campaigns and the gap list are built from this list.',
-    inLabel: 'Installations',
     outLabel: 'What it’s used for',
-    scene: 'Three kinds of installation in one dark set: a cloud tenant as a row of racks in a data centre, a customer’s server rack and a workstation. Each carries its live installation card from Aftory.',
+    scene: 'The same hall from above: the rows of a data centre, a customer’s racks and a workstation. The racks light up as installations report. Three of them carry a label with the customer, the version and the state.',
     more: '+ 4 more installations',
     rows: [
       ['cloud', 'Customer A', 'cloud · eu-central', '4.2.1', 'fixed', 'runtime manifest · 2 h ago'],
@@ -251,7 +224,6 @@ const en = {
       ['desk', 'Customer C', 'workstation', '4.2.1', 'stale', 'evidence from 41 days ago'],
       ['server', 'Customer E', 'no access yet', '—', 'unknown', 'no source'],
     ] as [string, string, string, string, string, string][],
-    hub: { release: 'Release 4.2.1', total: '9 installations', last: 'last evidence 2 h ago' },
     counts: [['fixed', 4], ['pending', 2], ['affected', 1], ['stale', 1], ['unknown', 1]] as [string, number][],
     outs: [
       ['report', 'Report for a customer', 'The state of each installation, with evidence IDs and the time of each check.'],
@@ -267,13 +239,9 @@ const en = {
   journey: {
     lead: 'Aftory collects data from your releases, deployments and the apps running at your customers. For every installation it shows whether the fix really runs there, was only shipped, or hasn’t been checked by anyone yet.',
     sceneLabel: 'Release 4.2.1 travels to three installations: in the cloud, on a customer’s server and on a workstation. The cloud is confirmed by a runtime manifest, the customer server is deployed but not measured, the workstation is unknown.',
-    heroChips: ['confirmed by runtime', 'deployed, not measured', 'downloaded only'],
-    portal: 'portal',
     later: '+31 days',
     gap: 'evidence gap',
-    ledger: 'Evidence log',
     parts: ['app 4.2.1', 'runtime', 'host'],
-    ttl: 'since proof',
     claim: 'fixed',
     pub: ['Published fix', '3/3', 'the ticket says fixed'],
     conf: ['Verified fix', '1/3', 'confirmed in the running app'],
@@ -315,7 +283,7 @@ const en = {
     prices: 'See the prices',
     notOss: 'Source‑available, not an open source license. Only the full English text is binding.',
     hint: 'Pick a card to read it',
-    scene: 'A monumental zero of brushed graphite metal between dark architectural planes, turning slowly while a strip of light crosses it. Afi sits at its foot.',
+    scene: 'A large zero of brushed metal with a line of light running inside it and Afi at its foot. The camera goes through the zero.',
   },
   blogPage: {
     title: 'Blog',
@@ -340,13 +308,14 @@ const en = {
     lead: 'Aftory is source‑available under the PolyForm Noncommercial License 1.0.0. Below is a short summary, followed by the full, unmodified license text. The license text prevails.',
     full: 'Full license text',
     official: 'Official text at polyformproject.org',
+    libraries: 'Libraries used on this site and their licenses',
   },
   final: {
     title: ['Install it and try it', 'on your own releases.'],
     body: 'Aftory runs on your own server with Linux and Docker, installed from a single package. Free for noncommercial use, and for companies with up to 10 active installations.',
     primary: 'Install',
     secondary: 'Read the FAQ',
-    scene: 'The release module of 4.2.1: three sockets hold blue evidence seals, the fourth stays empty with a faint waiting light. Afi stands beside it, seen from a slowly turning camera.',
+    scene: 'The release module of 4.2.1 with Afi on top: three sockets hold blue evidence seals, the fourth is empty.',
   },
   footer: {
     label: 'Footer',
@@ -411,7 +380,7 @@ const pl: Copy = {
     primary: 'Zainstaluj',
     secondary: 'Zobacz, jak to działa',
     selfHosted: 'Instalujesz u siebie. Dane zostają na Twoim serwerze.',
-    sceneLabel: 'Rząd szaf serwerowych klienta z Afim na pierwszej. Wydanie biegnie wzdłuż rzędu jako ścieżka światła; serwery zapalają się szafa po szafie tam, gdzie dotarł dowód, a jeden zostaje ciemny, bo nic z niego nie przyszło.',
+    sceneLabel: 'Hala serwerów. Zapalają się światła, wydanie wbiega wzdłuż szaf klienta jako linia światła, a szafy rozświetlają się jedna po drugiej. Jedna zostaje ciemna, bo nic z niej nie przyszło. Na pierwszej szafie siedzi Afi.',
   },
   states: {
     affected: 'Podatna',
@@ -422,27 +391,6 @@ const pl: Copy = {
     unknown: 'Nieznana',
     partial: 'Niepełny zakres',
   },
-  story: {
-    flow: {
-      title: 'Klient C · wydanie 4.2.1',
-      claimed: 'Według ticketu',
-      evidence: 'Według dowodów',
-      claim: 'Poprawka wydana',
-      checking: 'sprawdzanie dowodów…',
-      stages: ['Wydanie', 'Pobranie', 'Wdrożenie', 'Runtime', 'Ważność'],
-      notes: ['pobrano instalator', 'pipeline: wdrożone', 'manifest zgodny z 4.2.1', 'rollback do 4.2.0', 'minął TTL dowodu'],
-      feed: 'Strumień dowodów',
-      log: [
-        ['download', 'Pobrano instalator', 'portal klienta · to nie dowód'],
-        ['pipeline', 'Wdrożenie zakończone', 'Azure DevOps · 3 instalacje'],
-        ['runtime', 'Odebrano manifest runtime', 'sha256:3c9f…e1 · zgodny z 4.2.1'],
-        ['change', 'Rollback do 4.2.0', 'serwer klienta · dowód unieważniony'],
-        ['expiry', 'Dowód stracił ważność', 'stacja robocza · po 30 dniach'],
-      ] as [string, string, string][],
-      day: (d: number) => `dzień ${d}`,
-    },
-  },
-  statement: ['Opublikowana', 'poprawka', '≠', 'potwierdzona', 'poprawka.'],
   statementSub: 'Ticket mówi „naprawione” przy trzech instalacjach. Sprawdzenie działającej aplikacji jest tylko z jednej. Aftory pokazuje obie liczby i ich nie miesza.',
   features: {
     title: 'Od wydania do potwierdzenia u klienta.',
@@ -464,7 +412,6 @@ const pl: Copy = {
       title: 'Rekord dowodu',
       rows: [['Źródło', 'manifest runtime (autoryzowany)'], ['Metoda', 'odczyt działającego procesu'], ['Zakres', 'Klient C · app-01'], ['Obserwowano', '2026‑11‑05 12:04'], ['Odebrano', '2026‑11‑05 12:06'], ['Build', '4.2.1+431 · zgodny z wydaniem'], ['Wynik', 'naprawione, potwierdzone']] as [string, string][],
       valid: 'ważny 30 dni',
-      notes: ['skąd pochodzi', 'kiedy był prawdziwy', 'jak długo się liczy'],
     },
     tree: {
       customer: 'Klient C', install: 'Produkcja', scope: 'topologia potwierdzona',
@@ -498,7 +445,6 @@ const pl: Copy = {
     gaps: 'Pokryte luki',
     cost: 'Planowany nakład',
     mode: 'Solver',
-    optimal: 'optimal',
     chosen: 'Wybrane kontrole',
     notChosen: 'Niewybrane',
     excluded: 'wykluczone: wymaga kontaktu',
@@ -543,6 +489,7 @@ const pl: Copy = {
     laterItems: ['SPDX i CycloneDX XML', 'VEX: OpenVEX i CycloneDX', 'Trivy, Grype, OSV‑Scanner, SARIF', 'OSV, NVD, MSRC, CISA KEV', 'GitHub Actions', 'Jira', 'Podpisane raporty offline', 'CRM / ITSM', 'Slack, Teams, webhooki'],
     planned: '',
     orbitTitle: 'Skąd Aftory bierze dane.',
+    orbitScene: 'Moduł wydania z Afim na wierzchu. Krąży wokół niego sześć tabliczek z nazwami integracji. Wybrana obraca się do przodu i wysyła swoje dane do modułu.',
     orbitLead: 'Sześć z nich krąży wokół modułu, reszta jest wypisana niżej. Wszystkie działają w obecnej wersji.',
     orbitHint: 'CycloneDX JSON, Dependency‑Track, zdarzenia Azure DevOps, pomiar aplikacji, import CSV i API ingest. Wybierz jedną, żeby zobaczyć, co wnosi.',
     desc: [
@@ -592,7 +539,6 @@ const pl: Copy = {
     agreement: 'Umowa',
   },
   faq: {
-    eyebrow: 'Pytania',
     title: 'Pytania i odpowiedzi.',
     items: [
       ['Ile kosztuje Aftory?', 'Przy użyciu niekomercyjnym nic: nauka, testy, projekty hobbystyczne, a także szkoły, fundacje i instytucje publiczne. Firma, która używa Aftory komercyjnie, także na własnym serwerze, potrzebuje osobnej licencji: bezpłatnej do 10 aktywnych instalacji, a powyżej od 299 zł netto miesięcznie. Hosting i infrastruktura są po Twojej stronie.'],
@@ -606,21 +552,17 @@ const pl: Copy = {
     ],
   },
   license: {
-    eyebrow: 'Licencja',
     title: 'Kod dostępny. Bezpłatnie tam, gdzie pozwala PolyForm.',
     body: 'Aftory jest objęte licencją PolyForm Noncommercial 1.0.0. Użytek niekomercyjny oraz użycie przez organizacje wymienione w klauzuli Noncommercial Organizations są bezpłatne. Typowy użytek komercyjny, także self‑hosting w firmie, wymaga odrębnej licencji, bezpłatnej do 10 aktywnych instalacji.',
     free: 'Bezpłatnie w ramach PolyForm',
-    freeItems: ['Nauka własna i projekty hobbystyczne', 'Niekomercyjne badania i testy', 'Organizacje charytatywne, edukacyjne, publiczne badawcze, bezpieczeństwa publicznego i zdrowia, ochrony środowiska oraz instytucje rządowe'],
     paid: 'Odrębna licencja komercyjna',
-    paidItems: ['Wewnętrzne bezpieczeństwo produktów w komercyjnej firmie', 'JDG i kontraktorzy w działalności komercyjnej', 'Usługi świadczone klientom'],
     note: 'Bezpłatna licencja nie obejmuje hostingu, infrastruktury ani umownego wsparcia. To skrót; rozstrzyga tekst licencji.',
   },
   fleet: {
     title: 'Wszystkie instalacje na jednej liście.',
     lead: 'Chmura, serwery u klientów, klastry, pojedyncze stacje robocze. Dla każdej instalacji Aftory trzyma wersję, ostatnie wdrożenie i ostatnie sprawdzenie działającej aplikacji. Z tej listy powstają raporty, kampanie i lista luk.',
-    inLabel: 'Instalacje',
     outLabel: 'Do czego to służy',
-    scene: 'Trzy rodzaje instalacji w jednym ciemnym planie: chmura jako rząd szaf w centrum danych, szafa serwerowa klienta i stacja robocza. Każda ma swoją żywą kartę instalacji z Aftory.',
+    scene: 'Ta sama hala z góry: rzędy szaf centrum danych, szafy klienta i stacja robocza. Szafy rozświetlają się, gdy instalacje się zgłaszają. Trzy z nich mają etykietę z klientem, wersją i stanem.',
     more: '+ 4 kolejne instalacje',
     rows: [
       ['cloud', 'Klient A', 'chmura · eu-central', '4.2.1', 'fixed', 'manifest runtime · 2 h temu'],
@@ -629,7 +571,6 @@ const pl: Copy = {
       ['desk', 'Klient C', 'stacja robocza', '4.2.1', 'stale', 'dowód sprzed 41 dni'],
       ['server', 'Klient E', 'jeszcze bez dostępu', '—', 'unknown', 'brak źródła'],
     ],
-    hub: { release: 'Wydanie 4.2.1', total: '9 instalacji', last: 'ostatni dowód 2 h temu' },
     counts: [['fixed', 4], ['pending', 2], ['affected', 1], ['stale', 1], ['unknown', 1]],
     outs: [
       ['report', 'Raport dla klienta', 'Stan każdej instalacji z numerami dowodów i czasem sprawdzenia.'],
@@ -645,13 +586,9 @@ const pl: Copy = {
   journey: {
     lead: 'Aftory zbiera dane z Twoich wydań, wdrożeń i aplikacji działających u klientów. Przy każdej instalacji pokazuje, czy poprawka naprawdę tam działa, czy tylko została wysłana, czy nikt jeszcze tego nie sprawdził.',
     sceneLabel: 'Wydanie 4.2.1 trafia do trzech instalacji: w chmurze, na serwerze klienta i na stacji roboczej. Chmurę potwierdza manifest runtime, serwer klienta jest wdrożony, ale niezmierzony, stacja robocza pozostaje nieznana.',
-    heroChips: ['potwierdzone w runtime', 'wdrożone, bez pomiaru', 'tylko pobrane'],
-    portal: 'portal',
     later: '+31 dni',
     gap: 'luka dowodowa',
-    ledger: 'Dziennik dowodów',
     parts: ['aplikacja 4.2.1', 'runtime', 'host'],
-    ttl: 'od dowodu',
     claim: 'naprawione',
     pub: ['Opublikowana poprawka', '3/3', 'według ticketu naprawione'],
     conf: ['Potwierdzona poprawka', '1/3', 'potwierdzona w działającej aplikacji'],
@@ -693,7 +630,7 @@ const pl: Copy = {
     prices: 'Zobacz cennik',
     notOss: 'Kod dostępny publicznie, ale to nie jest licencja open source. Wiążący jest tylko pełny tekst angielski.',
     hint: 'Wybierz kartę, żeby ją przeczytać',
-    scene: 'Monumentalne zero ze szczotkowanego grafitowego metalu między ciemnymi płaszczyznami architektury, powoli obracane, gdy przesuwa się po nim pas światła. Afi siedzi u jego podstawy.',
+    scene: 'Wielkie zero ze szczotkowanego metalu, w którego wnętrzu biegnie linia światła, a obok stoi Afi. Kamera przelatuje przez zero.',
   },
   blogPage: {
     title: 'Blog',
@@ -718,13 +655,14 @@ const pl: Copy = {
     lead: 'Kod Aftory jest dostępny na licencji PolyForm Noncommercial 1.0.0. Poniżej krótkie podsumowanie, a pod nim pełny, niezmieniony tekst licencji (po angielsku). Rozstrzyga tekst licencji.',
     full: 'Pełny tekst licencji',
     official: 'Oficjalny tekst na polyformproject.org',
+    libraries: 'Biblioteki użyte na tej stronie i ich licencje',
   },
   final: {
     title: ['Zainstaluj i sprawdź', 'na swoich wydaniach.'],
     body: 'Aftory działa na Twoim serwerze z Linuksem i Dockerem, instalowane z jednej paczki. Jest bezpłatne do użytku niekomercyjnego i dla firm do 10 aktywnych instalacji.',
     primary: 'Zainstaluj',
     secondary: 'Przeczytaj FAQ',
-    scene: 'Moduł wydania 4.2.1: w trzech gniazdach są niebieskie pieczęcie dowodu, czwarte zostaje puste ze słabym światłem oczekiwania. Obok stoi Afi, widziany z powoli obracającej się kamery.',
+    scene: 'Moduł wydania 4.2.1 z Afim na wierzchu: w trzech gniazdach są niebieskie pieczęcie dowodu, czwarte jest puste.',
   },
   footer: {
     label: 'Stopka',

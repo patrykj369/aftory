@@ -34,7 +34,8 @@ describe('addresses', () => {
   });
 
   it('every internal link leads to a page that is built', () => {
-    const known = new Set(routes.map((r) => r.path));
+    // third-party.txt: the libraries' licences, written by the build (vite.config.ts)
+    const known = new Set([...routes.map((r) => r.path), 'third-party.txt']);
     for (const r of textPages) {
       for (const [, href] of html(r).matchAll(/<a [^>]*href="([^"]*)"/g)) {
         if (/^(https?:|mailto:)/.test(href!)) continue;

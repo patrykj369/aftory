@@ -5,6 +5,7 @@ import App from './App';
 import { currentPage, moveToLanguage, PageProvider } from './page';
 import '@fontsource-variable/inter/index.css';
 import './styles.css';
+import './stage.css';
 
 const page = currentPage();
 if (!moveToLanguage(page)) {

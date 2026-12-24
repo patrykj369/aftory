@@ -135,7 +135,7 @@ export default function Roles({ t }: { t: Copy }) {
   const View = UI[r]!;
   const c = R.cards[r]!;
   return (
-    <section id="roles" className="roles3" aria-labelledby="roles-title">
+    <section id="roles" className="roles3 cover" aria-labelledby="roles-title">
       <div className="wrap roles3__grid">
         <div className="roles3__side">
           <SplitTitle id="roles-title" text={R.title} />

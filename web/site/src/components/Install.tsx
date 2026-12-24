@@ -17,7 +17,7 @@ export default function Install({ t, lang }: { t: Copy; lang: Lang }) {
     try { await navigator.clipboard.writeText(text); setCopied(true); window.setTimeout(() => setCopied(false), 1800); } catch { /* clipboard blocked: the commands stay selectable */ }
   };
   return (
-    <section id="install" className="section install" aria-labelledby="install-title">
+    <section id="install" className="cover section install" aria-labelledby="install-title">
       <div className="wrap install__grid">
         <div className="section__intro">
           <SplitTitle id="install-title" text={I.title} />

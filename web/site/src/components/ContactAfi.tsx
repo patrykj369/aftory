@@ -7,7 +7,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Copy, Check, Send, X } from 'lucide-react';
 import { AfiFaces, useBlink } from './AfiFigure';
-import { onPointer } from '../cinema/director';
+import { onPointer } from '../motion/pointer';
 import { startTricks, type Tricks } from './afiTricks';
 import type { copy } from '../i18n';
 import { CONTACT_EMAIL } from '../links';
@@ -31,7 +31,7 @@ const FACE_M = (() => {
 
 export default function ContactAfi({ t }: { t: (typeof copy)['en'] }) {
   const c = t.contact;
-  const IMG = `${usePage().root}cinema/contact/`;
+  const IMG = `${usePage().root}contact/`;
   const [open, setOpen] = useState(false);
   const [msg, setMsg] = useState('');
   const [copied, setCopied] = useState(false);
@@ -46,7 +46,7 @@ export default function ContactAfi({ t }: { t: (typeof copy)['en'] }) {
   const tricks = useRef<Tricks | null>(null);
   const state = useRef({ open: false, away: false });
 
-  // eyes look at the pointer (shared, smoothed pointer from the director)
+  // eyes look at the pointer
   useEffect(() => {
     const e = eyes.current, b = btn.current;
     if (!e || !b) return;
@@ -60,8 +60,8 @@ export default function ContactAfi({ t }: { t: (typeof copy)['en'] }) {
     });
   }, []);
 
-  // phones: the pinned story and scenes keep their captions at the bottom of the
-  // screen, so Afi steps aside while one of them holds the screen
+  // phones: the pinned pictures keep their text at the bottom of the screen, so Afi
+  // steps aside while one of them holds the screen
   const [away, setAway] = useState(false);
   useEffect(() => {
     const phone = window.matchMedia('(max-width: 899.98px)');
@@ -71,7 +71,7 @@ export default function ContactAfi({ t }: { t: (typeof copy)['en'] }) {
       if (!phone.matches) { setAway(false); return; }
       const h = window.innerHeight;
       const held = (el: Element) => { const r = el.getBoundingClientRect(); return r.top <= 1 && r.bottom >= h - 1; };
-      setAway([...document.querySelectorAll('.cine.is-story, .scene')].some(held));
+      setAway(document.documentElement.dataset.stage !== 'still' && [...document.querySelectorAll('.part')].some(held));
     };
     const on = () => { if (!raf) raf = requestAnimationFrame(check); };
     check();
@@ -91,7 +91,7 @@ export default function ContactAfi({ t }: { t: (typeof copy)['en'] }) {
     if (done) return;
     // not on arrival: the bubble waits until the reader reaches the questions or the end of
     // the page, where a question is likely, and then shows once
-    const spots = ['#faq', '#license', '.fn3'].map((s) => document.querySelector(s)).filter(Boolean) as Element[];
+    const spots = ['#faq', '#license', '.finale'].map((s) => document.querySelector(s)).filter(Boolean) as Element[];
     let show = 0;
     const io = new IntersectionObserver((es) => {
       if (!es.some((e) => e.isIntersecting)) return;

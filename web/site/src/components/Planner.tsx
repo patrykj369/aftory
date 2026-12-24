@@ -71,13 +71,13 @@ export default function Planner({ t }: { t: Copy }) {
 
   // One entry sequence when the window comes into view: the frame, then the rows, then the totals.
   useMotion((m) => {
-    const { gsap, ScrollTrigger, MQ, EASE } = m;
+    const { gsap, ScrollTrigger, MQ } = m;
     const el = root.current;
     if (!el) return;
     const mm = gsap.matchMedia();
     mm.add(MQ.motion, () => {
       const q = (s: string) => Array.from(el.querySelectorAll(s));
-      const tl = gsap.timeline({ paused: true, defaults: { ease: EASE.out } });
+      const tl = gsap.timeline({ paused: true, defaults: { ease: 'power3.out' } });
       tl.fromTo(q('.app'), { opacity: 0, y: 40, scale: 0.97 }, { opacity: 1, y: 0, scale: 1, duration: 0.7 }, 0)
         .fromTo(q('.app__nav li'), { opacity: 0, x: -12 }, { opacity: 1, x: 0, duration: 0.35, stagger: 0.05 }, 0.3)
         .fromTo(q('.lab-gap'), { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.35, stagger: 0.05 }, 0.45)
@@ -97,7 +97,7 @@ export default function Planner({ t }: { t: Copy }) {
   const active = SCENARIOS.find((s) => s.budget === budget && s.contact === contact)?.id;
 
   return (
-    <section id="planner" className="planner-sec" ref={root} aria-labelledby="planner-title">
+    <section id="planner" className="planner-sec cover cover--down" ref={root} aria-labelledby="planner-title">
       <div className="wrap">
         <div className="lab-head">
           <SplitTitle id="planner-title" text={L.title} />

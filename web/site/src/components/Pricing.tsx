@@ -115,7 +115,7 @@ export default function Pricing({ t, lang }: { t: Copy; lang: Lang }) {
   const shown = over ? `${count(LAST_LIMIT, lang)}+` : count(n, lang);
 
   return (
-    <section id="pricing" className="section pricing" aria-labelledby="pricing-title">
+    <section id="pricing" className="cover section pricing" aria-labelledby="pricing-title">
       <div className="wrap">
         <div className="pricing__grid">
           <div className="pricing__main">

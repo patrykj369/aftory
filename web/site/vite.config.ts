@@ -38,6 +38,8 @@ export default defineConfig({
   // relative addresses, so the site also works in a subdirectory
   base: './',
   server: { fs: { allow: [repoRoot] } },
-  build: { outDir: 'dist', sourcemap: false, rollupOptions: { input: { main: page('./index.html'), text: page('./text.html') } } },
+  // chunk size: the largest is three.js with the set, fetched after the first paint (162 kB gzip)
+  // license: the libraries' own notices, which minifying takes out of the scripts; linked on the licence page
+  build: { outDir: 'dist', sourcemap: false, chunkSizeWarningLimit: 650, license: { fileName: 'third-party.txt' }, rollupOptions: { input: { main: page('./index.html'), text: page('./text.html') } } },
   test: { environment: 'node', include: ['src/**/*.test.{ts,tsx}'] },
 });

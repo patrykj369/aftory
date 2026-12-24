@@ -64,7 +64,7 @@ export default function Statement({ t }: { t: Copy }) {
     </span>
   );
   return (
-    <section className="verdict" ref={ref} aria-labelledby="verdict-title">
+    <section className="verdict cover" ref={ref} aria-labelledby="verdict-title">
       <div className="v-stage">
         <div className="v-glow" aria-hidden="true" />
         <div className="v-grid">

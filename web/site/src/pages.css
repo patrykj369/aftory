@@ -1,11 +1,7 @@
 /* SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 */
 /* The pages with text (components/pages.tsx). The front page does not load this file. */
 
-/* Moving between two of these pages cross-fades, and the picture of an article
-   travels from the list to the article. Browsers without it just open the page. */
-@view-transition { navigation: auto; }
-::view-transition-group(*) { animation-duration: .45s; animation-timing-function: var(--ease); }
-@media (prefers-reduced-motion: reduce) { ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; } }
+/* the picture of an article travels from the list to the article (see "from page to page" in styles.css) */
 
 html { scroll-padding-top: 104px; }
 .nav a[aria-current] { color: var(--text); }

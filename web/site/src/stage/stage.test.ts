@@ -1,0 +1,99 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// What can be checked of the live pictures without a graphics card: the camera
+// shows what a shot asks for next to the text in every window, the states in
+// the picture are those of the story, and every still picture exists.
+import { readdirSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import { beats } from '../demo/story';
+import { copy } from '../i18n';
+import { DAYS, FLEET, STORY, dayNumber, installation } from './hall';
+import { column, frame, isTall, room, track, type Shot } from './shots';
+import { CHAPTERS, FEATURES, FINALE, ORBIT, ZEROS } from './studio';
+
+const TRACKS: Record<string, readonly Shot[]> = { STORY, FLEET, FEATURES, ORBIT, ZEROS, FINALE };
+const WINDOWS = [[1280, 720], [1366, 650], [1440, 900], [1920, 1080], [2560, 1440], [3440, 1440], [1024, 768], [1180, 820], [820, 1180], [430, 932], [390, 844], [390, 664], [360, 640]] as const;
+const read = (path: string) => readFileSync(fileURLToPath(new URL(path, import.meta.url)), 'utf8');
+
+describe('camera', () => {
+  it('fits what a shot asks for into the free part of every window', () => {
+    for (const [name, shots] of Object.entries(TRACKS)) for (const [w, h] of WINDOWS) for (const s of shots) {
+      const win = { w, h }, m = isTall(w, h) && s.tall ? { ...s, ...s.tall } : s, f = frame(s, win);
+      const [x0, y0, x1, y1] = m.rect ?? room(win, m.text), up = 2 * Math.tan((f.fov * Math.PI) / 360) * Math.exp(f.ld), across = (up * w) / h, where = `${name} u=${s.u} ${w}x${h}`;
+      expect(m.w / across, where).toBeLessThanOrEqual(x1 - x0 + 1e-6);
+      expect(m.h / up, where).toBeLessThanOrEqual(y1 - y0 + 1e-6);
+      expect(Math.max(m.w / across / (x1 - x0), m.h / up / (y1 - y0)), where).toBeCloseTo(1, 6);
+      expect([-f.sx, f.sy], where).toEqual([x0 + x1 - 1, y0 + y1 - 1].map((x) => expect.closeTo(x, 6)));
+    }
+  });
+
+  it('leaves the column of text free where it stands beside the picture', () => {
+    for (const [w, h] of WINDOWS.filter(([a, b]) => !isTall(a, b))) {
+      expect(room({ w, h }, true)[0] * w, `${w}x${h}`).toBeGreaterThan(Math.min(column(w, h), w * 0.5));
+      expect((1 - room({ w, h }, 'right')[2]) * w, `${w}x${h}`).toBeGreaterThan(Math.min(column(w, h), w * 0.5));
+    }
+  });
+
+  it('goes through every shot and never beyond two neighbouring ones', () => {
+    for (const [name, shots] of Object.entries(TRACKS)) for (const [w, h] of [[1440, 900], [390, 844]] as const) {
+      const at = track(shots, { w, h }), rows = shots.map((s) => at(s.u));
+      shots.forEach((s, i) => {
+        expect(rows[i]!.at[0], `${name} ${i}`).toBeCloseTo((isTall(w, h) && s.tall?.at ? s.tall.at : s.at)[0], 6);
+        const next = shots[i + 1];
+        if (!next) return;
+        expect(next.u, `${name} ${i}`).toBeGreaterThan(s.u);
+        for (let k = 1; k < 10; k++) {
+          const v = at(s.u + ((next.u - s.u) * k) / 10);
+          for (const f of ['az', 'el', 'd', 'fov', 'sx', 'sy'] as const) {
+            const [a, b] = [rows[i]![f], rows[i + 1]![f]];
+            expect(v[f], `${name} ${i} ${f}`).toBeGreaterThanOrEqual(Math.min(a, b) - 1e-6);
+            expect(v[f], `${name} ${i} ${f}`).toBeLessThanOrEqual(Math.max(a, b) + 1e-6);
+          }
+        }
+      });
+    }
+  });
+
+  it('puts the text below the picture in the same windows as the style sheet', () => {
+    const ratios = [...`${read('../stage.css')}${read('../components/Part.tsx')}`.matchAll(/(?:max|min)-aspect-ratio: ([\d/]+)/g)].map((m) => m[1]);
+    expect(new Set(ratios)).toEqual(new Set(['20/21']));
+    expect(isTall(2000, 2100)).toBe(true);
+    expect(isTall(2001, 2100)).toBe(false);
+  });
+});
+
+describe('the story in the picture', () => {
+  it('shows the states and versions of the story while each day is told', () => {
+    expect(DAYS).toHaveLength(beats.length);
+    beats.forEach((b, i) => {
+      const [from, to] = DAYS[i]!, end = to - 0.001;
+      expect([0, 1, 2].map((n) => installation(end, n).state), `day ${b.day}`).toEqual(b.nodes);
+      expect([0, 1, 2].map((n) => installation(end, n).version), `day ${b.day}`).toEqual(b.versions);
+      expect([dayNumber(from + 0.01), dayNumber(end)], `day ${b.day}`).toEqual([b.day, b.day]);
+      if (i) expect([0, 1, 2].map((n) => installation(from, n).state), `before day ${b.day}`).toEqual(beats[i - 1]!.nodes);
+    });
+  });
+
+  it('counts the days upwards', () => {
+    for (let p = 0, last = 0; p <= 1; p += 0.005) { expect(dayNumber(p)).toBeGreaterThanOrEqual(last); last = dayNumber(p); }
+  });
+
+  it('has a caption for every day and chapter in both languages', () => {
+    for (const t of Object.values(copy)) {
+      expect(t.days.steps).toHaveLength(DAYS.length);
+      expect([t.features.chapters.length, t.features.scenes.length]).toEqual([CHAPTERS.length, CHAPTERS.length]);
+    }
+    for (const spans of [DAYS, CHAPTERS]) spans.forEach(([a, b], i) => { expect(b).toBeGreaterThan(a); if (i) expect(a).toBeGreaterThan(spans[i - 1]![1]); });
+  });
+});
+
+describe('still pictures', () => {
+  it('exist for every scene, window shape, format and language, and no others do', () => {
+    const files = (dir: string) => readdirSync(fileURLToPath(new URL(`../../public/stage/${dir}`, import.meta.url))).sort();
+    const all = (names: string[]) => names.flatMap((n) => ['wide', 'tall'].flatMap((s) => ['avif', 'webp'].map((x) => `${n}-${s}.${x}`))).sort();
+    const written = ['fleet', 'orbit', 'finale', ...DAYS.map((_, i) => `day${i}`), ...CHAPTERS.map((_, i) => `chapter${i}`)];
+    expect(files('.')).toEqual(['any', 'en', 'pl']);
+    expect(files('any')).toEqual(all(['hero', 'zero']));
+    for (const lang of ['en', 'pl']) expect(files(lang), lang).toEqual(all(written));
+  });
+});

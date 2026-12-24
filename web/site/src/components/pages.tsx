@@ -136,7 +136,7 @@ export function PrivacyPage() {
 
 /** A short summary, then LICENSE.md from the repository root as it is, never edited or translated. */
 export function LicensePage() {
-  const { lang } = usePage();
+  const { lang, root } = usePage();
   const t = copy[lang];
   const lp = t.licensePage;
   return (
@@ -154,6 +154,7 @@ export function LicensePage() {
           {markdown(licenseRaw.replace(/^(#+) /gm, '#$1 '))}
         </article>
         <p className="lic__official"><a href="https://polyformproject.org/licenses/noncommercial/1.0.0" target="_blank" rel="noopener noreferrer">{lp.official} ↗</a></p>
+        <p className="lic__official"><a href={`${root}third-party.txt`}>{lp.libraries}</a></p>
       </div>
     </Shell>
   );

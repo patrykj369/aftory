@@ -1,0 +1,379 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Shaders of the stage. One surface shader draws every solid object from the
+// materials stored in its vertices; the floor, the light paths, Afi and the
+// screens have their own. Light comes from a filtered picture of the room (its
+// lamps and the glow at the far end) projected on the room's walls, so
+// reflections slide over the metal as the camera moves.
+
+export const COMMON = /* glsl */`
+precision highp float;
+#define sat(x) clamp(x, 0.0, 1.0)
+uniform float uTime;
+uniform samplerCube uEnv;
+uniform float uEnvLod;
+uniform vec3 uProbe, uBoxMin, uBoxMax;
+uniform vec4 uFog;      // colour, density
+uniform vec4 uFogB;     // colour towards the far glow, how fast the haze thins with height
+uniform vec3 uGlowDir;
+uniform float uLight;   // the room's lights, 0 off to 1 on
+uniform vec4 uSpot;     // the visitor's light: position, strength
+uniform vec4 uBlob;     // where Afi stands and how wide its shadow is
+uniform float uMirror;  // 1 while the floor's reflection is drawn
+uniform vec2 uSpin;     // the lights turned around the set: cosine, sine
+
+float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
+
+vec3 toRoom(vec3 d, vec3 p) {
+  vec3 a = (uBoxMax - p) / d, b = (uBoxMin - p) / d, m = max(a, b);
+  return p + d * min(min(m.x, m.y), m.z) - uProbe;
+}
+vec3 envAt(vec3 d, vec3 p, float rough) {
+  float r = sat(rough);
+  vec3 e = toRoom(d, p); e.xz = vec2(uSpin.x * e.x - uSpin.y * e.z, uSpin.y * e.x + uSpin.x * e.z);
+  return textureLod(uEnv, e, uEnvLod * r * (2.0 - r)).rgb * (0.07 + 0.93 * uLight);
+}
+// The fourth channel: height while the mirror is drawn (the floor softens what
+// stands higher), otherwise the distance from the lens (for its focus).
+float extra(vec3 P) { return uMirror > 0.5 ? sat(P.y / 4.0) : distance(P, cameraPosition); }
+float blob(vec3 P) { vec3 d = (P - uBlob.xyz) / uBlob.w; return 1.0 - 0.88 * exp(-dot(d.xz, d.xz) * 2.4) * (1.0 - smoothstep(0.02, 0.3, abs(d.y))); }
+vec2 dfg(float rough, float nv) {
+  vec4 r = rough * vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04);
+  float a = min(r.x * r.x, exp2(-9.28 * nv)) * r.x + r.y;
+  return vec2(-1.04, 1.04) * a + r.zw;
+}
+// a small round light near the set, held by the visitor's pointer
+vec3 spotLight(vec3 P, vec3 N, vec3 V, vec3 alb, vec3 f0, float rough) {
+  if (uSpot.w <= 0.0) return vec3(0.0);
+  vec3 L = uSpot.xyz - P; float d2 = dot(L, L); L *= inversesqrt(d2);
+  vec3 H = normalize(L + V); float nl = sat(dot(N, L)), nh = sat(dot(N, H)), a = max(0.05, rough * rough), k = nh * nh * (a * a - 1.0) + 1.0;
+  return (alb / 3.14159 + f0 * a * a / (3.14159 * k * k) * 0.25) * nl * uSpot.w * vec3(0.8, 0.9, 1.0) / (d2 + 0.4);
+}
+vec3 haze(vec3 col, vec3 P) {
+  vec3 v = P - cameraPosition; float d = length(v); v /= d;
+  float hgt = exp(-max(0.0, P.y) * uFogB.w);
+  float f = 1.0 - exp(-d * d * uFog.w * uFog.w * mix(1.0, 1.35, hgt));
+  float g = pow(sat(dot(v, uGlowDir) * 0.5 + 0.5), 5.0);
+  return mix(col, mix(uFog.rgb, uFogB.rgb, g) * (0.35 + 0.65 * uLight), sat(f));
+}
+`;
+
+export const SOLID_V = /* glsl */`
+#define sat(x) clamp(x, 0.0, 1.0)
+in vec4 aCol, aMat, aAux;
+#ifdef USE_INSTANCING
+in vec4 iState; in vec4 iSeed;
+#endif
+uniform float uPix;      // size of a pixel one metre away
+uniform vec4 uState;     // colour and level of the state light
+out vec3 vW, vN; out vec2 vUv; out vec4 vCol, vMat, vState; out vec3 vSeed; out float vDim;
+void main() {
+  vec3 p = position; mat4 M = modelMatrix;
+  vState = uState; vSeed = vec3(aAux.x, 0.0, 0.0); vDim = 1.0;
+  #ifdef USE_INSTANCING
+  M = modelMatrix * instanceMatrix; vState = iState; vSeed.yz = iSeed.xy;
+  #endif
+  int lit = int(aMat.w * 25.5 + 0.5);
+  if (lit >= 1 && lit <= 3) {
+    vec3 c = p - vec3(aAux.yz, 0.0);
+    float px = distance((M * vec4(c, 1.0)).xyz, cameraPosition) * uPix;
+    vec2 h = max(abs(aAux.yz), vec2(0.62 * px));
+    vDim = sat(abs(aAux.y * aAux.z) / (h.x * h.y) * 1.6);
+    p = c + vec3(sign(aAux.yz) * h, 0.0);
+  }
+  vec4 w = M * vec4(p, 1.0);
+  vW = w.xyz; vN = mat3(M) * normal; vUv = uv; vCol = vec4(aCol.rgb * aCol.rgb, aCol.a * aCol.a); vMat = aMat;
+  gl_Position = projectionMatrix * viewMatrix * w;
+}`;
+
+export const SOLID_F = /* glsl */`
+in vec3 vW, vN; in vec2 vUv; in vec4 vCol, vMat, vState; in vec3 vSeed; in float vDim;
+uniform vec4 uPath;     // light from the path in the floor: colour, level
+uniform float uGain;    // of the parts that simply glow
+uniform float uTop;     // of the state lights on top of the racks; for a running light, where it is
+uniform vec4 uSock[4];  // the sockets of a release module: colour, level
+uniform float uGhost;   // 1 solid, 0 gone (dithered, no sorting needed)
+out vec4 outColor;
+// a perforated sheet: 0 hole, 1 metal; fades to its average before it would shimmer
+float hexSheet(vec2 u, float s) {
+  vec2 r = vec2(1.0, 1.7320508), h = r * 0.5, q = u / s;
+  vec2 a = mod(q, r) - h, b = mod(q - h, r) - h, g = dot(a, a) < dot(b, b) ? a : b;
+  float w = length(fwidth(q)), e = smoothstep(0.36 - w, 0.36 + w, length(g));
+  return mix(e, 0.55, smoothstep(0.35, 0.9, w));
+}
+float lines(float x, float s, float duty) {
+  float q = x / s, w = fwidth(q), t = abs(fract(q) - 0.5) * 2.0;
+  return mix(smoothstep(duty - w * 2.0, duty + w * 2.0, t), 1.0 - duty, smoothstep(0.4, 1.0, w));
+}
+void main() {
+  if (uMirror > 0.5 && vW.y < 0.0) discard;
+  if (uGhost < 1.0 && hash(gl_FragCoord.xy) >= uGhost) discard;
+  vec3 N = normalize(vN), V = normalize(cameraPosition - vW), alb = vCol.rgb, em = vec3(0.0);
+  float rough = vMat.x, metal = vMat.y, ao = vCol.a, id = vSeed.x + vSeed.y * 17.0;
+  int pat = int(vMat.z * 25.5 + 0.5), lit = int(vMat.w * 25.5 + 0.5);
+  if (pat == 1) { float k = hexSheet(vUv, 0.0052); alb *= mix(0.02, 1.0, k); ao *= mix(0.12, 1.0, k); rough = mix(0.9, rough, k); }
+  else if (pat == 2) { float k = lines(vUv.y, 0.0074, 0.42); alb *= mix(0.03, 1.0, k); ao *= mix(0.15, 1.0, k); }
+  else if (pat == 3) {
+    // a switch: two rows of ports, each with a small link light
+    vec2 g = vec2(0.0158, 0.0162), q = vUv / g, c = floor(q), f = fract(q) - 0.5; float w = max(length(fwidth(q)), 0.02);
+    float port = 1.0 - smoothstep(-w, w, max(abs(f.x) - 0.36, abs(f.y + 0.06) - 0.3));
+    alb *= mix(1.0, 0.03, port); ao *= mix(1.0, 0.2, port);
+    float on = step(0.3, hash(c + vSeed.y)), k = 1.0 - smoothstep(0.0, w + 0.05, max(abs(abs(f.x) - 0.22) - 0.06, abs(f.y - 0.36) - 0.05));
+    float blink = 0.25 + 0.75 * step(0.45, noise(vec2(uTime * (5.0 + 9.0 * hash(c.yx + 3.1)), hash(c + 7.7) * 90.0)));
+    em += vec3(0.2, 0.46, 1.0) * k * on * blink * 1.5 * uLight * (1.0 - smoothstep(0.35, 0.95, w));
+  }
+  else if (pat == 4) { float b = noise(vec2(vUv.x * 14.0, vUv.y * 900.0)) - 0.5; b *= 1.0 - smoothstep(0.3, 1.0, fwidth(vUv.y * 900.0)); rough = sat(rough + b * 0.16); N = normalize(N + vec3(0.0, b * 0.05, 0.0)); }
+  else if (pat == 5) { rough = sat(rough + (noise(vUv * 420.0) - 0.5) * 0.08); }
+
+  if (lit == 1) { // activity: short irregular flicker
+    float t = uTime * (2.4 + 5.0 * hash(vec2(id, 1.7))), on = smoothstep(0.42, 0.6, noise(vec2(t, id * 3.17)));
+    em += mix(vec3(0.6, 0.78, 1.0), vec3(0.2, 0.46, 1.0), step(0.45, hash(vec2(id, 4.2)))) * (0.1 + 1.5 * on) * vDim * uLight * 1.7;
+  } else if (lit == 2) em += vState.rgb * vState.a * vDim * 3.4;
+  else if (lit == 3) em += vec3(0.7, 0.84, 1.0) * vDim * uLight * 1.3;
+  else if (lit == 4) { float k = smoothstep(vUv.y - 0.12, vUv.y + 0.02, vState.a * 2.1); em += vState.rgb * k * 4.2; }
+  else if (lit == 5) em += vCol.rgb * uGain;
+  else if (lit == 6) em += vState.rgb * vState.a * uTop;
+  else if (lit == 8) em += vState.rgb * vState.a * 3.0;
+  else if (lit == 9) { float q = fract(uTop - vUv.x); em += mix(vState.rgb, vec3(0.9, 0.96, 1.0), 0.75 * exp(-q * 26.0)) * vState.a * (1.1 + 5.0 * exp(-q * 11.0) + 5.0 * exp(-(1.0 - q) * 90.0)); }
+  else if (lit == 7) { vec4 s = uSock[int(vSeed.x + 0.5)]; em += s.rgb * s.a * 3.2; }
+
+  vec3 f0 = mix(vec3(0.04), alb, metal), dif = alb * (1.0 - metal);
+  float nv = sat(dot(N, V)) + 1e-4;
+  vec3 R = reflect(-V, N); R = normalize(mix(R, N, pow(rough, 4.0)));
+  vec2 b = dfg(rough, nv);
+  if (N.y > 0.5) ao *= blob(vW);
+  vec3 col = (envAt(R, vW, rough) * (f0 * b.x + b.y) + envAt(N, vW, 1.0) * dif) * ao;
+  col += spotLight(vW, N, V, dif, f0, rough) * ao;
+  col += uPath.rgb * uPath.a * ao * (f0 + dif * 0.5) * sat(N.z * 0.8 + 0.2 - N.y * 0.4) * 1.4 / (1.0 + vW.y * vW.y * 26.0);
+  outColor = vec4(haze(col + em, vW), extra(vW));
+}`;
+
+export const FLAT_V = /* glsl */`
+out vec3 vW; out vec2 vUv; out vec4 vS; out float vOn;
+#ifdef USE_INSTANCING
+in float iOn;
+#endif
+void main() {
+  mat4 M = modelMatrix; vOn = 1.0;
+  #ifdef USE_INSTANCING
+  M = modelMatrix * instanceMatrix; vOn = iOn;
+  #endif
+  vec4 w = M * vec4(position, 1.0); vW = w.xyz; vUv = uv; vS = projectionMatrix * viewMatrix * w; gl_Position = vS;
+}`;
+
+export const FLOOR_F = /* glsl */`
+in vec3 vW; in vec4 vS;
+uniform sampler2D uRefl; uniform vec2 uReflSize; uniform float uFloorRough, uTiles, uShine;
+uniform vec4 uPool;   // a round pool of light on the floor: x, z, radius, strength
+out vec4 outColor;
+void main() {
+  vec3 V = normalize(cameraPosition - vW);
+  vec2 s = vS.xy / vS.w * 0.5 + 0.5;
+  float d = length(cameraPosition - vW);
+  // tiles of a raised floor: hairline joints, each tile a shade different
+  vec2 q = vW.xz / 0.6, c = floor(q), f = abs(fract(q) - 0.5), w = fwidth(q);
+  float j = max(smoothstep(0.496 - w.x, 0.5, f.x), smoothstep(0.496 - w.y, 0.5, f.y)) * exp(-d * 0.05) * uTiles;
+  float tile = (hash(c) - 0.5) * uTiles;
+  float n = noise(vW.xz * 2.3) * 0.7 + noise(vW.xz * 9.0) * 0.3;
+  vec2 bump = vec2(noise(vW.xz * 1.7 + 7.0) - 0.5, noise(vW.xz * 1.7 + 31.0) - 0.5 + tile * 0.3);
+  // the higher a mirrored thing stands, the softer the floor shows it
+  vec2 u = vec2(s.x, 1.0 - s.y) + bump * 0.005;
+  float hgt = textureLod(uRefl, u, 3.0).a * 4.0;
+  float spread = 0.004 + uFloorRough * (0.9 + 0.35 * n) * hgt / max(0.6, d) * 0.9;
+  float lod = log2(max(1.0, spread * uReflSize.y * 0.3));
+  vec3 r = vec3(0.0); float wt = 0.0;
+  float jit = hash(gl_FragCoord.xy + fract(uTime) * 61.0) - 0.5;
+  for (int i = -3; i <= 3; i++) {
+    float o = (float(i) + jit) / 3.0, k = exp(-o * o * 1.6);
+    r += textureLod(uRefl, u + vec2(o * spread * 0.18, o * spread), lod).rgb * k; wt += k;
+  }
+  r /= wt;
+  float nv = sat(V.y), fr = (0.05 + 0.95 * pow(1.0 - nv, 4.2)) * uShine * (0.9 + 0.2 * n);
+  vec3 base = vec3(0.0035, 0.0052, 0.0098) * (1.0 + 0.5 * tile);
+  vec3 col = base * (envAt(vec3(0, 1, 0), vW, 1.0) * 1.2 + 0.05 * uLight) * blob(vW) + r * fr;
+  vec2 p = (vW.xz - uPool.xy) / uPool.z; col += vec3(0.012, 0.026, 0.066) * uPool.w * exp(-dot(p, p) * 1.8) * (0.85 + 0.3 * n);
+  col *= 1.0 - 0.55 * j;
+  col += spotLight(vW, vec3(0, 1, 0), V, base, vec3(0.05), 0.42) * 0.8;
+  outColor = vec4(haze(col, vW), extra(vW));
+}`;
+
+export const SKY_F = /* glsl */`
+in vec3 vW; out vec4 outColor;
+void main() {
+  vec3 v = normalize(vW - cameraPosition);
+  float g = pow(sat(dot(v, uGlowDir) * 0.5 + 0.5), 5.0), y = v.y + 0.01, h = exp((0.06 - sqrt(y * y + 0.0036)) * 9.0);
+  outColor = vec4(mix(uFog.rgb, uFogB.rgb, g) * (0.1 + 0.9 * h) * (0.35 + 0.65 * uLight), uMirror > 0.5 ? 1.0 : 60.0);
+}`;
+
+export const LAMP_F = /* glsl */`
+in vec3 vW; in float vOn; uniform float uGain; out vec4 outColor;
+void main() {
+  // luminaires end to end, with a short gap between them
+  float q = vW.x / 2.42, w = fwidth(q) + 1e-4, k = smoothstep(0.03 - w, 0.03 + w, abs(fract(q) - 0.5) * -1.0 + 0.5);
+  outColor = vec4(haze(vec3(0.72, 0.85, 1.0) * uGain * vOn * mix(0.03, 1.0, k), vW), extra(vW));
+}`;
+// light hanging in the haze under a lamp
+export const BEAM_F = /* glsl */`
+in vec3 vW; in vec2 vUv; in float vOn; uniform float uGain; out vec4 outColor;
+void main() {
+  float y = vUv.y, k = y * y * y * (0.55 + 0.45 * noise(vec2(vW.x * 0.6 + uTime * 0.05, vW.y * 0.9 - uTime * 0.03)));
+  k *= smoothstep(0.0, 0.12, vUv.x) * smoothstep(1.0, 0.88, vUv.x) * smoothstep(1.0, 5.0, distance(vW, cameraPosition));
+  outColor = vec4(vec3(0.16, 0.34, 0.8) * k * uGain * vOn, 0.0);
+}`;
+
+// a light set into the floor: u runs along it in metres, v across (0 is its centre)
+export const PATH_F = /* glsl */`
+in vec3 vW; in vec2 vUv;
+uniform vec4 uLine;      // colour, level
+uniform vec2 uReach;     // lit from, lit to (metres along the path)
+uniform vec4 uPulse[4];  // position, length, strength, white
+uniform float uW;
+out vec4 outColor;
+void main() {
+  float v = abs(vUv.y), e = max(fwidth(vUv.y), 1e-5), core = 1.0 - smoothstep(uW - e, uW + e, v);
+  core *= min(1.0, uW / e * 1.4 + 0.12);
+  float on = smoothstep(uReach.x - 0.05, uReach.x + 0.05, vUv.x) * (1.0 - smoothstep(uReach.y - 0.35, uReach.y + 0.02, vUv.x));
+  float glow = 0.05 / (1.0 + v * v * 900.0) + 0.012 / (1.0 + v * v * 90.0);
+  vec3 col = uLine.rgb * uLine.a * on * (core * 2.6 + glow);
+  for (int i = 0; i < 4; i++) {
+    vec4 p = uPulse[i]; if (p.z <= 0.0) continue;
+    float x = p.x - vUv.x, tail = x * sign(p.y) > 0.0 ? exp(-abs(x / p.y)) : exp(-abs(x) * 22.0);
+    vec3 pc = mix(vec3(0.3, 0.56, 1.0), vec3(0.95, 0.98, 1.0), p.w);
+    col += pc * p.z * tail * (core * 7.0 + glow * 3.4);
+  }
+  col *= 1.0 - smoothstep(0.75, 1.0, v / 0.5);
+  outColor = vec4(max(haze(col, vW) - haze(vec3(0.0), vW), 0.0), 0.0);
+}`;
+// a soft spot of light standing in space (the head of a pulse, a spark where evidence docks)
+export const SPARK_V = /* glsl */`
+uniform vec4 uAt; uniform float uSize; out vec2 vUv; out vec3 vW;
+void main() {
+  vec3 r = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), u = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
+  vW = uAt.xyz + (r * position.x + u * position.y) * uSize; vUv = position.xy; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0);
+}`;
+export const SPARK_F = /* glsl */`
+in vec2 vUv; in vec3 vW; uniform vec4 uAt, uTint; out vec4 outColor;
+void main() {
+  float d = length(vUv), k = 0.03 / (d * d + 0.012) * (1.0 - smoothstep(0.55, 1.0, d));
+  float ring = exp(-pow((d - uTint.a) * 14.0, 2.0)) * step(0.001, uTint.a) * (1.0 - uTint.a);
+  outColor = vec4(uTint.rgb * uAt.w * (k + ring * 1.4), 0.0);
+}`;
+
+export const AFI_V = /* glsl */`
+out vec3 vW, vN; out vec2 vUv; out float vFront, vY;
+void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vN = normalize(mat3(modelMatrix) * normal); vUv = uv; vFront = normal.z; vY = position.y; gl_Position = projectionMatrix * viewMatrix * w; }`;
+export const AFI_F = /* glsl */`
+in vec3 vW, vN; in vec2 vUv; in float vFront, vY;
+uniform sampler2D uFace; uniform vec3 uBody; uniform float uWake;
+out vec4 outColor;
+void main() {
+  vec3 N = normalize(vN), V = normalize(cameraPosition - vW);
+  float nv = sat(dot(N, V)) + 1e-4, ink = vFront > 0.05 ? texture(uFace, vUv).a : 0.0;
+  float ao = mix(0.3, 1.0, smoothstep(0.0, 0.34, vY));
+  vec3 dif = uBody * (1.0 - ink) + vec3(0.004, 0.008, 0.016) * ink;
+  vec3 wrap = envAt(N, vW, 1.0) * 1.15 + envAt(normalize(N + vec3(0, 0.6, 0)), vW, 1.0) * 0.45;
+  vec3 col = dif * (wrap + 0.05 * uLight) * ao;
+  // light passing through the thin edge of the body, and Afi's own light once awake
+  col += uBody * uBody * pow(1.0 - nv, 2.6) * (0.22 + 0.5 * sat(N.y)) * (0.2 + 0.8 * uLight) * (1.0 - ink) * ao;
+  col += uBody * uBody * 0.085 * uWake * (1.0 - ink) * mix(0.5, 1.0, ao);
+  vec3 R = reflect(-V, N); float rough = 0.36; vec2 b = dfg(rough, nv);
+  col += envAt(R, vW, rough) * (0.045 * b.x + b.y) * mix(1.6, 0.35, ink) * ao;
+  col += spotLight(vW, N, V, dif, vec3(0.045), rough) * 1.6 * ao;
+  outColor = vec4(haze(col, vW), extra(vW));
+}`;
+
+// a lit screen behind glass; uOn opens it from a bright line, uWipe lets a light run over it
+export const SCREEN_V = /* glsl */`
+out vec3 vW, vN; out vec2 vUv;
+void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vN = normalize(mat3(modelMatrix) * normal); vUv = uv; gl_Position = projectionMatrix * viewMatrix * w; }`;
+export const SCREEN_F = /* glsl */`
+in vec3 vW, vN; in vec2 vUv;
+uniform sampler2D uMap; uniform float uGain, uOn, uWipe, uMask; uniform vec4 uCrop; uniform vec3 uTintC;
+out vec4 outColor;
+void main() {
+  if (uMirror > 0.5 && vW.y < 0.0) discard;
+  vec3 N = normalize(vN), V = normalize(cameraPosition - vW);
+  float nv = sat(dot(N, V)) + 1e-4;
+  vec4 ui = texture(uMap, uCrop.xy + vUv * uCrop.zw);
+  float open = smoothstep(0.0, 0.03, uOn * 0.53 - abs(vUv.y - 0.5)), line = exp(-abs(vUv.y - 0.5) * 220.0) * smoothstep(0.0, 0.08, uOn) * (1.0 - smoothstep(0.25, 0.6, uOn));
+  vec3 e = ui.rgb * (0.4 + 0.6 * ui.rgb) * uTintC * uGain * open * mix(1.0, ui.a, uMask) + vec3(0.5, 0.72, 1.0) * line * 3.0;
+  float x = (vUv.x - uWipe) * 9.0; e += vec3(0.1, 0.24, 0.62) * exp(-x * x) * open * step(-0.4, uWipe) * step(uWipe, 1.4);
+  vec3 R = reflect(-V, N); vec2 b = dfg(0.14, nv);
+  vec3 col = e + envAt(R, vW, 0.14) * (0.04 * b.x + b.y) * 0.8 + spotLight(vW, N, V, vec3(0.0), vec3(0.04), 0.2);
+  if (uMask > 0.5 && ui.a < 0.02) discard;
+  outColor = vec4(haze(col, vW), extra(vW));
+}`;
+
+// ---------------------------------------------------------------- the lens
+export const POST_V = /* glsl */`out vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
+export const DOWN_F = /* glsl */`
+precision highp float; in vec2 vUv; uniform sampler2D uT; uniform vec2 uPx; uniform float uFirst; out vec4 o;
+void main() {
+  vec3 a = texture(uT, vUv).rgb * 4.0; vec2 h = uPx;
+  a += texture(uT, vUv + vec2(-h.x, -h.y)).rgb + texture(uT, vUv + vec2(h.x, -h.y)).rgb + texture(uT, vUv + vec2(-h.x, h.y)).rgb + texture(uT, vUv + h).rgb;
+  a /= 8.0;
+  if (uFirst > 0.5) { float l = max(a.r, max(a.g, a.b)); a *= min(1.0, 6.0 / max(l, 1e-3)); }
+  o = vec4(a, 1.0);
+}`;
+export const UP_F = /* glsl */`
+precision highp float; in vec2 vUv; uniform sampler2D uT, uB; uniform vec2 uPx; uniform float uMix; out vec4 o;
+void main() {
+  vec2 h = uPx; vec3 a = vec3(0.0);
+  a += texture(uT, vUv + vec2(-h.x * 2.0, 0)).rgb + texture(uT, vUv + vec2(h.x * 2.0, 0)).rgb + texture(uT, vUv + vec2(0, -h.y * 2.0)).rgb + texture(uT, vUv + vec2(0, h.y * 2.0)).rgb;
+  a += 2.0 * (texture(uT, vUv + vec2(-h.x, -h.y)).rgb + texture(uT, vUv + vec2(h.x, -h.y)).rgb + texture(uT, vUv + vec2(-h.x, h.y)).rgb + texture(uT, vUv + h).rgb);
+  o = vec4(mix(texture(uB, vUv).rgb, a / 12.0, uMix), 1.0);
+}`;
+// how far out of focus each point is: below 0 in front of the focus, above 0 behind it
+export const FOCUS_F = /* glsl */`
+precision highp float; in vec2 vUv; uniform sampler2D uT; uniform vec2 uPx; uniform vec4 uFocus; out vec4 o;
+float coc(float d) { return clamp((d - uFocus.x) / max(d, 0.05) * uFocus.y, -1.0, 1.0); }
+void main() {
+  vec3 c = vec3(0.0); float w = 0.0, n = 1e6;
+  for (int i = 0; i < 4; i++) {
+    vec4 a = texture(uT, vUv + (vec2(i & 1, i >> 1) - 0.5) * uPx); float k = 1.0 / (1.0 + max(a.r, max(a.g, a.b)));
+    c += a.rgb * k; w += k; n = min(n, a.a);
+  }
+  o = vec4(c / w, coc(n));
+}`;
+export const BLUR_F = /* glsl */`
+precision highp float; in vec2 vUv; uniform sampler2D uT; uniform vec2 uPx; uniform vec4 uFocus; out vec4 o;
+void main() {
+  vec4 c = texture(uT, vUv); float R = uFocus.z, own = abs(c.a) * R, near = 0.0, n = 1.0; vec3 a = c.rgb;
+  const int N = 36;
+  for (int i = 0; i < N; i++) {
+    float r = sqrt((float(i) + 0.5) / float(N)) * R, t = float(i) * 2.399963;
+    vec4 s = texture(uT, vUv + vec2(cos(t), sin(t)) * r * uPx);
+    float k = abs(s.a) * R;
+    if (s.a > c.a) k = min(k, own * 1.6);      // what lies behind never spreads over what is sharp
+    float m = smoothstep(r - 1.0, r + 1.0, k);
+    a += mix(a / n, s.rgb, m); n += 1.0; near += s.a < -0.02 ? m : 0.0;
+  }
+  o = vec4(a / n, clamp(max(smoothstep(0.35, 1.6, own), near / float(N) * 2.6), 0.0, 1.0));
+}`;
+export const GRADE_F = /* glsl */`
+precision highp float; in vec2 vUv;
+uniform sampler2D uT, uSoft, uBloom; uniform float uTime, uLens, uBloomK, uExpo, uVig, uFade, uAspect; uniform vec3 uPage; uniform vec4 uShade; uniform float uPunch, uText; out vec4 o;
+float h12(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+// AgX (Troy Sobotka), the fitted curve by Benjamin Wrensch
+vec3 agx(vec3 v) {
+  const mat3 I = mat3(0.856627153315983, 0.137318972929847, 0.11189821299995, 0.0951212405381588, 0.761241990602591, 0.0767994186031903, 0.0482516061458583, 0.101439036467562, 0.811302368396859);
+  const mat3 O = mat3(1.1271005818144368, -0.1413297634984383, -0.14132976349843826, -0.11060664309660323, 1.157823702216272, -0.11060664309660294, -0.016493938717834573, -0.016493938717834257, 1.2519364065950405);
+  v = clamp((log2(max(I * v, 1e-10)) + 12.47393) / 16.5, 0.0, 1.0);
+  vec3 a = v * v, b = a * a;
+  v = 15.5 * b * a - 40.14 * b * v + 31.96 * b - 6.868 * a * v + 0.4298 * a + 0.1191 * v - 0.00232;
+  // more contrast and colour than the neutral look
+  v = pow(max(v, 0.0), vec3(uPunch)); v = mix(vec3(dot(v, vec3(0.2126, 0.7152, 0.0722))), v, 1.32);
+  return clamp(O * v, 0.0, 1.0);
+}
+void main() {
+  vec3 c = texture(uT, vUv).rgb;
+  if (uLens > 0.5) { vec4 s = texture(uSoft, vUv); c = mix(c, s.rgb, s.a); }
+  c = mix(c, texture(uBloom, vUv).rgb, uBloomK) * uExpo;
+  vec2 q = vUv - 0.5; c *= 1.0 - uVig * dot(q, q) * 1.6;
+  // the picture gives way to the text beside it
+  c *= (1.0 - uShade.x * (1.0 - smoothstep(0.12, 0.6, vUv.x))) * (1.0 - uShade.y * smoothstep(0.4, 0.88, vUv.x)) * (1.0 - uShade.z * (1.0 - smoothstep(uText - 0.22, uText + 0.14, vUv.y))) * (1.0 - uShade.w * smoothstep(0.5, 0.86, vUv.y));
+  c = agx(c);
+  c = mix(1.0 - (1.0 - c) * (1.0 - uPage), uPage, uFade);   // its darkest tone is the page's colour
+  float n = h12(gl_FragCoord.xy + fract(uTime * 7.13) * 91.0) + h12(gl_FragCoord.xy * 1.37 + fract(uTime * 3.7) * 57.0) - 1.0;
+  o = vec4(c + n * (1.3 / 255.0), 1.0);
+}`;
