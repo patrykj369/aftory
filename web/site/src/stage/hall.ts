@@ -4,14 +4,14 @@
 // screen. The hero, the story of forty days and the view over all
 // installations take place here, so the camera can go from one to the other
 // without a cut. Every state shown comes from src/demo/story.ts.
-import { BackSide, BoxGeometry, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, PlaneGeometry, Scene, Vector3, Vector4, type Object3D } from 'three';
+import { BackSide, BoxGeometry, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, PlaneGeometry, Scene, Vector3, Vector4, type Object3D, type PerspectiveCamera } from 'three';
 import type { Copy } from '../i18n';
 import type { NodeState } from '../demo/ledger';
 import { beats } from '../demo/story';
 import { Afi, type Mood } from './afi';
-import { Engine, type Look, type World } from './engine';
+import { Engine, ONLY, type Look, type World } from './engine';
 import { BEAM_F, FLAT_V, FLOOR_F, LAMP_F, SKY_F } from './glsl';
-import { GLOW, Lit, Path, Row, Spark, blend, solid, type Glow } from './kit';
+import { GLOW, Lit, Path, Racks, Spark, blend, row, solid, type Glow } from './kit';
 import { BIG, DESK, RACK, TRAY, bigScreen, desk, rack, tray } from './models';
 import { CONSOLE, Screen, consoleView, deskView } from './screens';
 import { mix, seg, smooth, type Shot, type V3 } from './shots';
@@ -19,12 +19,13 @@ import { shadeFor, type Clock, type Part, type Tag } from './part';
 
 const W = 0.605;                          // one rack and its gap
 const AISLE = -9.4;                       // the middle of the aisle the camera flies through
-const row = (n: number, x0: number, z: number, ry = 0, gap?: (x: number) => boolean) => Array.from({ length: n }, (_, i) => [x0 + i * W, z, ry] as const).filter(([x]) => !gap?.(x));
-const FRONT = row(14, 0, 0);
+const line = (n: number, x0: number, z: number, ry = 0, gap?: (x: number) => boolean) => Array.from({ length: n }, (_, i) => [x0 + i * W, z, ry] as const).filter(([x]) => !gap?.(x));
+const FRONT = line(14, 0, 0);
 const gate = (x: number) => x > -2.3 && x < -0.7;
-const CLOUD = [...row(33, -10.6, AISLE + 1.5, Math.PI, gate), ...row(33, -10.6, AISLE - 1.5)];
-const BLOCK = [...row(28, -0.3, -2.6), ...row(28, -0.3, -5.2)];
-const REST = [0, 1, 2, 3, 4].flatMap((k) => row(62, -19, AISLE - 4.2 - k * 2.6, 0, (x) => Math.abs(((x + 19) % 8.5) - 8) < 0.5));
+const CLOUD = [...line(33, -10.6, AISLE + 1.5, Math.PI, gate), ...line(33, -10.6, AISLE - 1.5)];
+const BLOCK = [...line(28, -0.3, -2.6), ...line(28, -0.3, -5.2)];
+const REST = [0, 1, 2, 3, 4].flatMap((k) => line(62, -19, AISLE - 4.2 - k * 2.6, 0, (x) => Math.abs(((x + 19) % 8.5) - 8) < 0.5));
+const RACKS = [...FRONT, ...CLOUD, ...BLOCK, ...REST];
 const WS = { x: -2.75, z: 1.55, ry: 0.3 };
 const SCREEN = { x: -4.15, z: -3.4, ry: 0.06 };
 const DARK = 3;                           // the rack that has sent nothing
@@ -79,13 +80,12 @@ const seen: V3 = [0, 2.1, 6];
 
 export class Hall implements World {
   readonly scene = new Scene();
-  readonly env;
+  readonly env; readonly movers: Mesh[];
   readonly look: Look = {
     fog: [0.0004, 0.0009, 0.0024, 0.03], glow: [0.0075, 0.026, 0.088, 0.5], glowDir: [-0.78, 0.02, -0.62],
     room: [[-26, 0, -26], [26, 4.6, 16], [2, 1.5, 3]], expo: 2.2,
   };
-  readonly noMirror: Object3D[] = [];
-  private front: Row[] = []; private cloud: Row[] = []; private back: Row[] = [];
+  private rows: Racks;
   private lamps: InstancedBufferAttribute; private lampMesh: InstancedMesh; private lampGain; private beamGain; private solid; private deskMat; private bigMat;
   private path: Path; private branch: Path; private home: Path; private sparks: Spark[];
   private afi: Afi; private console = new Screen(CONSOLE.w, CONSOLE.h); private monitor = new Screen(512, 300, 1);
@@ -93,24 +93,20 @@ export class Hall implements World {
   private v = new Vector3();
   private fogBase: number;
 
-  constructor(private e: Engine, private t: Copy, fine: boolean) {
+  constructor(private e: Engine, private t: Copy) {
     this.env = e.room([2, 1.5, 3], [0.005, 0.008, 0.016], [52, 4.7, 42], [0, 2.3, -5], [
       ...Array.from({ length: 9 }, (_, k) => [[46, 0.05, 0.16], [0, 4.55, 6.4 - k * 2.6], [9, 10.6, 13]] as [V3, V3, V3]),
       [[0.2, 3.4, 30], [-25.6, 2.2, -8], [0.2, 0.55, 1.5]], [[30, 3.6, 0.2], [-10, 2.4, -25.6], [0.14, 0.4, 1.1]],   // the glow at the far end
       [[50, 2.4, 0.2], [0, 3.2, 15.6], [0.5, 0.62, 0.86]], [[8, 3.2, 0.2], [13, 2.6, 15.4], [2.6, 3.0, 3.6]], [[0.2, 3.0, 12], [25.6, 2.6, 6], [1.6, 1.9, 2.5]],
     ]);
     this.fogBase = this.look.fog[3];
-    const S = this.scene, add = <T extends Object3D>(o: T, mirror = true) => { S.add(o); if (!mirror) this.noMirror.push(o); return o; };
+    const S = this.scene, add = <T extends Object3D>(o: T, mirror = true) => { S.add(o); if (!mirror) o.layers.set(ONLY.picture); return o; };
     this.solid = solid(e); this.solid.uniforms.uPath!.value.w = 1;
-    // racks: close ones in full, the aisle's in the middle, the rest as rhythm and light
-    const rows = (at: readonly (readonly [number, number, number])[], detail: 0 | 1 | 2, into: Row[], mirror = true) => {
-      const kinds = detail ? 3 : 1;
-      for (let k = 0; k < kinds; k++) { const r = new Row(rack(k, detail), this.solid, at.filter((_, i) => i % kinds === k)); into.push(r); add(r.mesh, mirror); }
-    };
-    rows(FRONT, fine ? 2 : 1, this.front); rows(CLOUD, fine ? 1 : 0, this.cloud); rows(BLOCK, 0, this.back); rows(REST, 0, this.back, false);
+    this.rows = new Racks(([0, 1, 2, 3, 4] as const).map((l) => (l < 2 ? [rack(0, l)] : [0, 1, 2].map((k) => rack(k, l)))), this.solid, RACKS, RACKS.length - REST.length);
+    S.add(...this.rows.meshes);
 
     const trays = [[0.9, 0, 5], [0.7, -2.6, 7], [0.7, -5.2, 7], [-9.4, AISLE + 1.5, 9], [-9.4, AISLE - 1.5, 9], [-13, AISLE - 4.2, 11], [-13, AISLE - 6.8, 11]].flatMap(([x, z, n]) => Array.from({ length: n! }, (_, i) => [x! + i * TRAY, z!, 0] as const));
-    add(new Row(tray(), this.solid, trays, 2.86).mesh, false);
+    add(row(tray(), this.solid, trays, 2.86), false);
 
     // lamps, and the light hanging under them
     const n = 9, lg = new BoxGeometry(46, 0.03, 0.09), bg = new PlaneGeometry(46, 3.3), M = new Matrix4();
@@ -140,6 +136,7 @@ export class Hall implements World {
     this.consoleLit = new Lit(e, this.console.tex, BIG.w, BIG.h, { gain: 1.7 }).place(...at(0, BIG.y, 0.002, SCREEN), SCREEN.ry); add(this.consoleLit.mesh);
 
     this.afi = new Afi(e, [0.02, RACK.h + 0.008, 0.1], 0.56, 0.5); add(this.afi.mesh);
+    this.movers = [this.afi.mesh, this.big, this.consoleLit.mesh];
   }
 
   /** Light of the racks and the way it reaches them, for the opening and for progress p of the story. */
@@ -164,11 +161,11 @@ export class Hall implements World {
     };
     const o2 = [0, 0, 0, 0];
     const story = p > 0.001;
-    this.front.forEach((r, kind) => r.each((x, _z, i, o) => {
-      const n = i * this.front.length + kind, lit = n === DARK ? 0 : smooth(seg(on, 0.42 + (13 - n) * 0.03, 0.5 + (13 - n) * 0.03));
+    this.rows.each(0, FRONT.length, (x, _z, n, o) => {
+      const lit = n === DARK ? 0 : smooth(seg(on, 0.42 + (13 - n) * 0.03, 0.5 + (13 - n) * 0.03));
       blend(GLOW.off, GLOW.fixed, lit * (0.93 + 0.07 * breathe), o);
       if (story) { wave(1, x, o2); for (let k = 0; k < 4; k++) o[k] = mix(o[k]!, o2[k]!, out); }
-    }));
+    });
     const far = smooth(seg(on, 0.1, 0.55));
     // in the aisle the lights right beside the camera would shine through the text on the left
     const aisle = c.tall ? 0 : smooth(seg(p, 0.53, 0.56)) * (1 - smooth(seg(p, 0.65, 0.675))), eye = this.e.cam.position.x;
@@ -178,7 +175,13 @@ export class Hall implements World {
       if (story) { wave(0, x, o2); for (let k = 0; k < 4; k++) o[k] = mix(o[k]!, o2[k]!, out); }
       if (aisle && z > AISLE && z < AISLE + 2) o[3]! *= mix(1, 0.06 + 0.94 * smooth(seg(eye - x, 2.4, 5.6)), aisle);
     };
-    this.cloud.forEach((r) => r.each(cloud)); this.back.forEach((r) => r.each(cloud));
+    this.rows.each(FRONT.length, RACKS.length, cloud);
+  }
+  arrange(picture: PerspectiveCamera, pix: number, mirror: PerspectiveCamera, mirrorPix: number, tier: number) {
+    const eye = picture.position;
+    // between the two rows of the aisle nothing else can be seen, except through its gate
+    const behind = Math.abs(eye.z - AISLE) < 1.3 && eye.y < 1.9 && Math.abs(eye.x) < 9 ? (_x: number, z: number) => Math.abs(z - AISLE) > 2 : undefined;
+    this.rows.arrange(0, picture, eye, pix, tier > 1 ? 4 : 3, behind); this.rows.arrange(1, mirror, eye, mirrorPix, 2, behind);
   }
 
   /** The big screen rises out of the floor when the story starts; the workstation comes out of the dark. */
@@ -290,9 +293,9 @@ export class Hall implements World {
         const s: Glow = h < 0.7 ? GLOW.fixed : h < 0.82 ? GLOW.pending : h < 0.88 ? GLOW.affected : h < 0.94 ? GLOW.stale : GLOW.unknown;
         blend(GLOW.unknown, s, k, o); o[3]! *= 0.88 + 0.12 * Math.sin(twinkle * (1 + h) + h * 40) + (k > 0 && k < 1 ? 0.9 : 0);
       };
-      [...this.front, ...this.cloud, ...this.back].forEach((r) => r.each(each));
+      this.rows.each(0, RACKS.length, each);
       const mark = (o: number[], s: Glow) => { for (let i = 0; i < 4; i++) o[i] = s[i]!; };
-      this.front[0]!.each((x, z, i, o) => { each(x, z, i, o); if (i === 1) mark(o, GLOW.affected); });
+      this.rows.each(DARK, DARK + 1, (x, z, i, o) => { each(x, z, i, o); mark(o, GLOW.affected); });
       const st = this.deskMat.uniforms.uState!.value as Vector4; st.set(...GLOW.stale);
       deskView(this.monitor, this.t, { state: 'stale', version: '4.2.1' }); this.deskLit.u.uOn!.value = 1; this.deskLit.u.uGain!.value = 0.8;
       this.consoleLit.u.uOn!.value = 1; this.consoleLit.u.uGain!.value = 1.7; this.bigMat.uniforms.uGain!.value = 2.4; consoleView(this.console, this.t, 40, [0, 1, 2].map((i) => installation(0.92, i)), 0);

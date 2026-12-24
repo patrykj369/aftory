@@ -7,7 +7,7 @@ import { BackSide, BoxGeometry, Mesh, PlaneGeometry, Scene, Vector3, Vector4, ty
 import type { Copy } from '../i18n';
 import type { NodeState } from '../demo/ledger';
 import { Afi } from './afi';
-import type { Engine, Look, World } from './engine';
+import { ONLY, type Engine, type Look, type World } from './engine';
 import { FLAT_V, FLOOR_F, SKY_F } from './glsl';
 import { GLOW, Lit, Path, Spark, solid, type Glow } from './kit';
 import { MODULE, NODE, PLAQUE, SEAL, nodeBlock, panel, plaque, releaseModule, seal, zero } from './models';
@@ -61,11 +61,10 @@ interface Seal { body: Mesh; mark: Mesh; ring: Vector4; state: NodeState }
 
 export class Studio implements World {
   readonly scene = new Scene();
-  readonly env;
+  readonly env; readonly movers: Mesh[] = [];
   readonly look: Look = {
     fog: [0.0003, 0.0007, 0.0019, 0.022], glow: [0.0055, 0.019, 0.066, 0.42], glowDir: [0, 0.02, -1], room: [[-11, 0, -9], [11, 7, 9], [0, 1.1, 1.2]], expo: 2.6,
   };
-  readonly noMirror: Object3D[] = [];
   readonly parts: Record<string, Part>;
   private sets: Record<string, Object3D[]> = { features: [], orbit: [], zero: [], finale: [] };
   private floor: Vector4; private spark: Spark; private path: Path;
@@ -83,14 +82,17 @@ export class Studio implements World {
     ]);
     const S = this.scene, sky = new Mesh(new BoxGeometry(260, 60, 120), e.material(FLAT_V, SKY_F, {}, { side: BackSide, depthWrite: false })); sky.renderOrder = -10; sky.position.x = 30; S.add(sky);
     const fm = e.material(FLAT_V, FLOOR_F, { uFloorRough: { value: 0.085 }, uTiles: { value: 0 }, uShine: { value: 0.9 }, uPool: { value: this.floor = new Vector4(0, 0.4, 3.4, 1) } });
-    const floor = new Mesh(new PlaneGeometry(520, 400).rotateX(-Math.PI / 2), fm); floor.position.x = 30; S.add(floor); this.noMirror.push(floor);
-    this.path = new Path(e, [[-14, 1.55], [K + 5, 1.55], [K + 7, 0.6], [96, 0.6]], 1.2, 0.009); S.add(this.path.mesh); this.noMirror.push(this.path.mesh);
-    this.spark = new Spark(e, 0.62); S.add(this.spark.mesh); this.noMirror.push(this.spark.mesh);
+    const floor = new Mesh(new PlaneGeometry(520, 400).rotateX(-Math.PI / 2), fm); floor.position.x = 30; this.above(floor);
+    this.path = new Path(e, [[-14, 1.55], [K + 5, 1.55], [K + 7, 0.6], [96, 0.6]], 1.2, 0.009); this.above(this.path.mesh);
+    this.spark = new Spark(e, 0.62); this.above(this.spark.mesh);
     this.module = releaseModule(); this.sealG = seal();
     this.parts = { features: this.features(), orbit: this.orbit(), zero: this.zero(), finale: this.finale() };
   }
 
+  /** Adds what the floor does not mirror. */
+  private above(o: Object3D) { o.layers.set(ONLY.picture); this.scene.add(o); }
   private add<T extends Object3D>(set: string, o: T) { this.scene.add(o); this.sets[set]!.push(o); return o; }
+  private moves(set: string, afi: Afi) { this.add(set, afi.mesh); this.movers.push(afi.mesh); }
   private show(set: string) { for (const k in this.sets) for (const o of this.sets[k]!) o.visible = k === set; }
   /** What stands around x is lit; everything else rests. */
   private begin(set: string, x: number, pool: number) {
@@ -107,7 +109,7 @@ export class Studio implements World {
   private seal(set: string, state: NodeState): Seal {
     const { e } = this, m = solid(e), body = this.add(set, new Mesh(this.sealG, m)), g = GLOW[state]; m.uniforms.uState!.value.set(g[0], g[1], g[2], state === 'stale' ? 0.6 : 1);
     let s = this.marks[state]; if (!s) { s = this.marks[state] = new Screen(MARK, MARK, 1); markView(s, state); }
-    const mark = new Mesh(new PlaneGeometry(0.19, 0.19), new Lit(e, s.tex, 1, 1, { gain: state === 'stale' ? 1.2 : 2.2 }).mesh.material); mark.position.z = SEAL.d / 2 - 0.004; body.add(mark);
+    const mark = new Mesh(new PlaneGeometry(0.19, 0.19), new Lit(e, s.tex, 1, 1, { gain: state === 'stale' ? 1.2 : 2.2 }).mesh.material); mark.position.z = SEAL.d / 2 - 0.004; body.add(mark); this.movers.push(body, mark);
     return { body, mark, ring: m.uniforms.uState!.value as Vector4, state };
   }
   private screen(set: string, w: number, h: number, y: number, at: V3, ry: number, ...views: Screen[]) {
@@ -187,14 +189,14 @@ export class Studio implements World {
 
   // ---------------------------------------------------------------- where the data come from
   private orbit(): Part {
-    const { e, t } = this, set = 'orbit', b = this.block(set, [O, 0, 0], 0, 0), afi = new Afi(e, [O, MODULE.top + 0.02, 0], 0.62, 0); this.add(set, afi.mesh);
+    const { e, t } = this, set = 'orbit', b = this.block(set, [O, 0, 0], 0, 0), afi = new Afi(e, [O, MODULE.top + 0.02, 0], 0.62, 0); this.moves(set, afi);
     const g = plaque(), all = t.scope.mvpItems.map((name, i) => {
       const m = solid(e), body = this.add(set, new Mesh(g, m)), s = new Screen(FACE.w, FACE.h, 1); plaqueView(s, i, name);
-      const face = new Lit(e, s.tex, PLAQUE.w - 0.07, (PLAQUE.w - 0.07) * (FACE.h / FACE.w), { gain: 1.25 }); face.mesh.position.set(0, 0, PLAQUE.d / 2 + 0.0015); body.add(face.mesh);
+      const face = new Lit(e, s.tex, PLAQUE.w - 0.07, (PLAQUE.w - 0.07) * (FACE.h / FACE.w), { gain: 1.25 }); face.mesh.position.set(0, 0, PLAQUE.d / 2 + 0.0015); body.add(face.mesh); this.movers.push(body, face.mesh);
       return { body, st: m.uniforms.uState!.value as Vector4, face, k: 0, at: new Vector3() };
     });
-    const ring = new Path(e, Array.from({ length: 65 }, (_, i) => { const a = (i / 64) * Math.PI * 2; return [O + Math.sin(a) * 2.95, Math.cos(a) * 1.95] as const; }), 0, 0.007); this.add(set, ring.mesh); this.noMirror.push(ring.mesh);
-    const feed = [0, 1, 2].map(() => { const s = new Spark(e, 0.3); this.scene.add(s.mesh); this.noMirror.push(s.mesh); return s; });
+    const ring = new Path(e, Array.from({ length: 65 }, (_, i) => { const a = (i / 64) * Math.PI * 2; return [O + Math.sin(a) * 2.95, Math.cos(a) * 1.95] as const; }), 0, 0.007); this.add(set, ring.mesh).layers.set(ONLY.picture);
+    const feed = [0, 1, 2].map(() => { const s = new Spark(e, 0.3); this.above(s.mesh); return s; });
     let turn = 0.5, speed = 1;
     const place = (i: number, tall: boolean): V3 => {
       const a = turn + (i / all.length) * Math.PI * 2, rx = tall ? 1.62 : 2.95, rz = tall ? 2.15 : 1.95;
@@ -227,9 +229,9 @@ export class Studio implements World {
 
   // ---------------------------------------------------------------- what it costs
   private zero(): Part {
-    const { e } = this, set = 'zero', m = solid(e), z = this.add(set, new Mesh(zero(), m)); z.position.set(Z, 0.02, 0);
-    const afi = new Afi(e, [Z + 1.6, 0.012, 0.6], 0.56, -0.1); this.add(set, afi.mesh);
-    const halo = new Spark(e, 3.4); this.scene.add(halo.mesh); this.noMirror.push(halo.mesh);
+    const { e } = this, set = 'zero', m = solid(e), z = this.add(set, new Mesh(zero(), m)); z.position.set(Z, 0.02, 0); this.movers.push(z);
+    const afi = new Afi(e, [Z + 1.6, 0.012, 0.6], 0.56, -0.1); this.moves(set, afi);
+    const halo = new Spark(e, 3.4); this.above(halo.mesh);
     return {
       world: this, shots: ZEROS,
       update: (p, c) => {
@@ -248,7 +250,7 @@ export class Studio implements World {
   // ---------------------------------------------------------------- the last calm picture
   private finale(): Part {
     const { e } = this, set = 'finale', b = this.block(set, [F, 0, 0.2], 0, 0), seals = [0, 1, 2].map(() => this.seal(set, 'fixed')), states: NodeState[] = ['fixed', 'fixed', 'fixed', 'unknown'];
-    const afi = new Afi(e, [F + 0.72, MODULE.top + 0.02, 0.2], 0.62, 0); this.add(set, afi.mesh);
+    const afi = new Afi(e, [F + 0.72, MODULE.top + 0.02, 0.2], 0.62, 0); this.moves(set, afi);
     return {
       world: this, shots: FINALE,
       update: (p, c) => {

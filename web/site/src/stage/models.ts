@@ -29,15 +29,19 @@ export const U = 0.04445;
 export const RACK = { w: 0.6, d: 1.07, h: 2.02, y0: 0.075, zf: 0.5 };
 const IN = 0.4826; // 19 inches
 
-// how closely a rack is looked at: small parts lose their rounded edges further away
-let fine = true;
-const B = (r: number) => (fine ? r : 0);
+/** How closely a rack is looked at: 4 with rounded edges, 3 with plain ones, 2 only the fronts of its
+ *  parts, 1 the rhythm of its units and lights, 0 less of the same for the far rows. */
+export type Detail = 0 | 1 | 2 | 3 | 4;
+let level: Detail = 4;
+const B = (r: number) => (level > 3 ? r : 0), F = (r: number) => (level > 2 ? r : 0);
+/** Faces of a small part that nobody sees: its back, and from further away its sides. */
+const back = () => ({ skip: level > 2 ? 'z' : 'zxXyY' });
 type Unit = (g: Geo, y: number, z: number) => number;
 const chassis = (g: Geo, y: number, h: number, z: number, m: Mat = M.bezel) => {
-  g.box(0, y + h / 2, z - 0.2, IN, h - 0.0016, 0.4, B(0.0016), { ...m, p: PAT.none, ao: 0.75 }, { skip: 'z' });
+  g.box(0, y + h / 2, z - 0.2, IN, h - 0.0016, 0.4, B(0.0016), { ...m, p: PAT.none, ao: 0.75 }, back());
   for (const s of [-1, 1]) {
-    g.box(s * (IN / 2 - 0.0125), y + h / 2, z + 0.004, 0.023, h - 0.003, 0.012, B(0.0022), m);
-    g.box(s * (IN / 2 - 0.0125), y + h / 2, z + 0.014, 0.007, h * 0.55, 0.014, B(0.003), M.latch);
+    g.box(s * (IN / 2 - 0.0125), y + h / 2, z + 0.004, 0.023, h - 0.003, 0.012, B(0.0022), m, back());
+    g.box(s * (IN / 2 - 0.0125), y + h / 2, z + 0.014, 0.007, h * 0.55, 0.014, B(0.003), M.latch, back());
   }
   // the unit's own state light on its right ear, activity on the left
   g.led(IN / 2 - 0.0125, y + h - 0.0085, z + 0.0113, 0.012, 0.0032, LIT.state);
@@ -47,8 +51,8 @@ const small: Unit = (g, y, z) => { // 2U, 24 narrow drives
   const h = 2 * U, n = 24, p = 0.01755; chassis(g, y, h, z);
   for (let i = 0; i < n; i++) {
     const x = (i - (n - 1) / 2) * p;
-    g.box(x, y + h / 2 + 0.004, z + 0.005, p - 0.0014, h - 0.021, 0.013, B(0.0014), i % 7 === 3 ? M.caddy2 : M.caddy, { skip: 'z' });
-    g.box(x, y + 0.0085, z + 0.0075, p - 0.0014, 0.0125, 0.017, B(0.0018), M.latch, { skip: 'z' });
+    g.box(x, y + h / 2 + 0.004, z + 0.005, p - 0.0014, h - 0.021, 0.013, B(0.0014), i % 7 === 3 ? M.caddy2 : M.caddy, back());
+    g.box(x, y + 0.0085, z + 0.0075, p - 0.0014, 0.0125, 0.017, B(0.0018), M.latch, back());
     g.led(x - 0.003, y + h - 0.0095, z + 0.0117, 0.003, 0.0034, LIT.idle);
   }
   return 2;
@@ -57,8 +61,8 @@ const large: Unit = (g, y, z) => { // 2U, 12 wide drives
   const h = 2 * U, px = 0.1064, py = (h - 0.007) / 3; chassis(g, y, h, z);
   for (let r = 0; r < 3; r++) for (let i = 0; i < 4; i++) {
     const x = (i - 1.5) * px, yy = y + 0.0035 + py * (r + 0.5);
-    g.box(x, yy, z + 0.005, px - 0.0022, py - 0.002, 0.014, B(0.002), (r + i) % 5 === 1 ? M.caddy2 : M.caddy, { skip: 'z' });
-    g.box(x + px * 0.36, yy, z + 0.008, 0.016, py - 0.004, 0.017, B(0.002), M.latch, { skip: 'z' });
+    g.box(x, yy, z + 0.005, px - 0.0022, py - 0.002, 0.014, B(0.002), (r + i) % 5 === 1 ? M.caddy2 : M.caddy, back());
+    g.box(x + px * 0.36, yy, z + 0.008, 0.016, py - 0.004, 0.017, B(0.002), M.latch, back());
     g.led(x - px * 0.44, yy + 0.004, z + 0.0122, 0.004, 0.003, LIT.idle);
   }
   return 2;
@@ -67,28 +71,28 @@ const slim: Unit = (g, y, z) => { // 1U, 8 drives and a grille
   const h = U, px = 0.052; chassis(g, y, h, z);
   for (let i = 0; i < 4; i++) for (let r = 0; r < 2; r++) {
     const x = -0.19 + i * px, yy = y + 0.0128 + r * 0.0188;
-    g.box(x, yy, z + 0.005, px - 0.002, 0.0172, 0.013, B(0.0016), M.caddy, { skip: 'z' });
+    g.box(x, yy, z + 0.005, px - 0.002, 0.0172, 0.013, B(0.0016), M.caddy, back());
     g.led(x - 0.0205, yy + 0.0035, z + 0.0117, 0.0032, 0.0028, LIT.idle);
   }
-  g.box(0.114, y + h / 2, z + 0.003, 0.218, h - 0.009, 0.008, 0.0016, M.grille, { skip: 'z' });
+  g.box(0.114, y + h / 2, z + 0.003, 0.218, h - 0.009, 0.008, B(0.0016), M.grille, back());
   return 1;
 };
 const swich: Unit = (g, y, z) => { // 1U switch, 48 ports
   const h = U; chassis(g, y, h, z);
-  g.box(-0.022, y + h / 2, z + 0.004, 0.38, 0.0334, 0.01, 0.0012, M.ports, { skip: 'z', uv: [0.0079 * 24, 0.0162] });
-  for (let i = 0; i < 4; i++) g.box(0.183 + (i % 2) * 0.017, y + 0.0135 + Math.floor(i / 2) * 0.0172, z + 0.006, 0.0145, 0.0125, 0.014, B(0.0012), M.dark, { skip: 'z' });
+  g.box(-0.022, y + h / 2, z + 0.004, 0.38, 0.0334, 0.01, B(0.0012), M.ports, { ...back(), uv: [0.0079 * 24, 0.0162] });
+  for (let i = 0; i < 4; i++) g.box(0.183 + (i % 2) * 0.017, y + 0.0135 + Math.floor(i / 2) * 0.0172, z + 0.006, 0.0145, 0.0125, 0.014, B(0.0012), M.dark, back());
   return 1;
 };
 const store: Unit = (g, y, z) => { // 4U storage behind a perforated door
   const h = 4 * U; chassis(g, y, h, z);
-  g.box(0, y + h / 2, z + 0.006, 0.43, h - 0.012, 0.016, 0.004, M.grille, { skip: 'z' });
-  g.box(0, y + h / 2, z + 0.0145, 0.09, 0.03, 0.004, 0.0015, M.latch, { skip: 'z' });
+  g.box(0, y + h / 2, z + 0.006, 0.43, h - 0.012, 0.016, F(0.004), M.grille, back());
+  g.box(0, y + h / 2, z + 0.0145, 0.09, 0.03, 0.004, B(0.0015), M.latch, back());
   for (let i = 0; i < 5; i++) g.led(-0.19 + i * 0.011, y + 0.017, z + 0.0147, 0.005, 0.003, LIT.idle);
   return 4;
 };
 const blank = (u: number): Unit => (g, y, z) => {
   const h = u * U;
-  g.box(0, y + h / 2, z, IN, h - 0.0016, 0.006, 0.0016, u > 1 ? M.slots : M.shell, { skip: 'z' });
+  g.box(0, y + h / 2, z, IN, h - 0.0016, 0.006, B(0.0016), u > 1 ? M.slots : M.shell, back());
   return u;
 };
 const LAYOUT: Unit[][] = [
@@ -97,44 +101,46 @@ const LAYOUT: Unit[][] = [
   [large, large, small, store, slim, slim, small, small, blank(1), small, large, slim, slim, blank(2), small, small, large, small, large, slim, swich, blank(1), swich],
 ];
 
-/** A server rack: frame, side walls, 42 units and the state bar on its front post.
- *  `detail`: 2 for close views, 1 for passing by, 0 for the far rows. */
-export function rack(kind = 0, detail: 0 | 1 | 2 = 2) {
-  const g = new Geo(), { w, d, h, y0, zf } = RACK;
-  fine = detail === 2;
+/** A server rack: frame, side walls, 42 units and the state bar on its front post. */
+export function rack(kind = 0, detail: Detail = 4) {
+  const g = new Geo(), { w, d, h, y0, zf } = RACK, near = detail > 0;
+  level = detail;
   g.seed = 1 + kind * 977;
   const zc = zf - d / 2;
   for (const s of [-1, 1]) {
-    g.box(s * (w / 2 - 0.012), h / 2, zc, 0.024, h - 0.02, d - 0.05, 0.006, M.shell, { skip: s > 0 ? 'x' : 'X' });
-    g.box(s * (w / 2 - 0.0285), h / 2, zf, 0.057, h, 0.05, 0.007, M.frame);
-    g.box(s * (w / 2 - 0.0285), h / 2, zf - d, 0.057, h, 0.04, 0.006, M.frame);
+    g.box(s * (w / 2 - 0.012), h / 2, zc, 0.024, h - 0.02, d - 0.05, F(0.006), M.shell, { skip: s > 0 ? 'x' : 'X' });
+    g.box(s * (w / 2 - 0.0285), h / 2, zf, 0.057, h, 0.05, F(0.007), M.frame);
+    if (near) g.box(s * (w / 2 - 0.0285), h / 2, zf - d, 0.057, h, 0.04, F(0.006), M.frame);
   }
-  g.box(0, h - 0.022, zc, w, 0.044, d, 0.009, { ...M.shell, c: lin('#262c35'), r: 0.5 });
-  g.box(0, h + 0.001, zc - 0.06, w - 0.14, 0.006, d - 0.36, B(0.002), { ...M.shell, c: lin('#1c2129'), p: PAT.hex }, { skip: 'yY' });
-  for (const x of [-0.13, 0.13]) g.box(x, h + 0.004, zc - 0.08, 0.18, 0.01, 0.62, B(0.004), { ...M.plate, c: lin('#14181f') });
-  g.box(0, 0.034, zc, w, 0.068, d, 0.008, M.shell);
+  g.box(0, h - 0.022, zc, w, 0.044, d, F(0.009), { ...M.shell, c: lin('#262c35'), r: 0.5 });
+  if (near) {
+    g.box(0, h + 0.001, zc - 0.06, w - 0.14, 0.006, d - 0.36, B(0.002), { ...M.shell, c: lin('#1c2129'), p: PAT.hex }, { skip: 'yY' });
+    for (const x of [-0.13, 0.13]) g.box(x, h + 0.004, zc - 0.08, 0.18, 0.01, 0.62, B(0.004), { ...M.plate, c: lin('#14181f') }, { skip: 'y' });
+    g.box(0, 0.034, zc, w, 0.068, d, F(0.008), M.shell);
+  }
   // the same state seen from above
-  g.box(0, h + 0.002, zf - 0.03, w - 0.13, 0.008, 0.022, 0.002, M.top);
-  g.box(0, h / 2, zf - 0.09, w - 0.11, h - 0.1, 0.004, 0, M.dark);
+  g.box(0, h + 0.002, zf - 0.03, w - 0.13, 0.008, 0.022, F(0.002), M.top, { skip: 'y' });
+  g.box(0, h / 2, zf - 0.09, w - 0.11, h - 0.1, 0.004, 0, M.dark, { skip: 'zxXyY' });
   // the back: two perforated doors with their handles
   for (const s of [-1, 1]) {
     g.box(s * 0.136, h / 2, zf - d + 0.004, 0.266, h - 0.16, 0.022, B(0.005), { ...M.grille, c: lin('#59636f') }, { skip: 'Z' });
-    g.box(s * 0.03, h * 0.52, zf - d - 0.012, 0.014, 0.22, 0.014, B(0.004), M.latch);
+    if (near) g.box(s * 0.03, h * 0.52, zf - d - 0.012, 0.014, 0.22, 0.014, B(0.004), M.latch);
   }
   // the state bar: one glance says whether this machine has proved the fix
-  g.box(-w / 2 + 0.0285, h / 2, zf + 0.0245, 0.019, h - 0.155, 0.004, 0.001, M.dark);
-  g.box(-w / 2 + 0.0285, h / 2, zf + 0.0262, 0.0115, h - 0.17, 0.003, 0.0008, M.bar, { uv: [0, h / 2] });
-  if (detail) {
-    let y = y0; const top = y0 + 42 * U;
+  g.box(-w / 2 + 0.0285, h / 2, zf + 0.0245, 0.019, h - 0.155, 0.004, F(0.001), M.dark, { skip: 'z' });
+  g.box(-w / 2 + 0.0285, h / 2, zf + 0.0262, 0.0115, h - 0.17, 0.003, F(0.0008), M.bar, { skip: 'z', uv: [0, h / 2] });
+  let y = y0; const top = y0 + 42 * U;
+  if (detail > 1) {
     for (const f of LAYOUT[kind % LAYOUT.length]!) { if (y > top - U * 0.9) break; y += f(g, y, zf - 0.022) * U; }
     while (y < top - U * 0.5) y += blank(1)(g, y, zf - 0.022) * U;
   } else {
-    // far away: the rhythm of the units and their lights, without the drives
-    let y = y0;
+    // far away: the rhythm of the units and their lights, without the drives; the fewer lights, the larger
+    const k = near ? 1 : 3;
     for (let u = 0; u < 21; u++, y += 2 * U) {
-      g.box(0, y + U, zf - 0.02, IN, 2 * U - 0.004, 0.01, 0.0025, u % 5 === 2 ? M.slots : M.caddy2, { skip: 'zxXyY' });
-      g.led(IN / 2 - 0.0125, y + 2 * U - 0.01, zf - 0.013, 0.013, 0.004, LIT.state);
-      for (let i = 0; i < 3; i++) g.led(-0.19 + ((u * 7 + i * 5) % 17) * 0.021, y + 0.03 + (i % 2) * 0.03, zf - 0.013, 0.004, 0.004, LIT.idle);
+      g.box(0, y + U, zf - 0.02, IN, 2 * U - 0.004, 0.01, 0, u % 5 === 2 ? M.slots : M.caddy2, { skip: 'zxXyY' });
+      if (u % k) continue;
+      g.led(IN / 2 - 0.0125, y + 2 * U - 0.01, zf - 0.013, 0.013, 0.004 * k, LIT.state);
+      for (let i = 0; i < (near ? 3 : 1); i++) g.led(-0.19 + ((u * 7 + i * 5) % 17) * 0.021, y + 0.03 + (i % 2) * 0.03, zf - 0.013, 0.004 * k, 0.004 * k, LIT.idle);
     }
   }
   return g.build();
@@ -202,7 +208,6 @@ const socket = (g: Geo, x: number, y: number, z: number, r: number, i: number) =
 /** A release as a thing: a machined block with its label on the front and a socket for each installation's evidence. */
 export function releaseModule() {
   const g = new Geo(), { w, h, d, y } = MODULE;
-  fine = true;
   g.slab(0, y, 0, w, h, d, 0.085, 0.026, M.body, { seg: 9 });
   g.slab(0, y, d / 2 + 0.002, w - 0.14, h - 0.14, 0.02, 0.055, 0.006, M.plate, { seg: 8 });
   g.slab(0, MODULE.label.y, d / 2 + 0.013, MODULE.label.w + 0.05, MODULE.label.h + 0.05, 0.012, 0.03, 0.004, M.black, { seg: 6 });
@@ -224,7 +229,6 @@ export const NODE = { w: 0.92, h: 0.8, d: 0.5, top: 0.86, socket: { y: 0.54, r: 
 /** One installation: a small block with a single socket and its name. */
 export function nodeBlock() {
   const g = new Geo(), { w, h, d } = NODE;
-  fine = true;
   g.slab(0, 0.06 + h / 2, 0, w, h, d, 0.07, 0.022, M.body, { seg: 8 });
   g.slab(0, 0.06 + h / 2, d / 2 + 0.002, w - 0.1, h - 0.1, 0.016, 0.045, 0.005, M.plate, { seg: 7 });
   socket(g, 0, NODE.socket.y, d / 2 + 0.01, NODE.socket.r, 0);

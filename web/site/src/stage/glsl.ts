@@ -8,6 +8,13 @@
 export const COMMON = /* glsl */`
 precision highp float;
 #define sat(x) clamp(x, 0.0, 1.0)
+// how fast a value changes from one finished pixel to the next, not from one drawn pixel to the next
+#define fw(value) (fwidth(value) * uFine.x)
+layout(location = 0) out vec4 outColor;
+layout(location = 1) out vec2 outMove;   // how far this point has moved since the last picture, in parts of the window
+in vec3 vWas;
+uniform vec4 uGrid;     // size of the picture drawn in pixels, and how far its samples are shifted
+uniform vec2 uFine;     // size of a finished pixel in pixels drawn, and its logarithm (for textures)
 uniform float uTime;
 uniform samplerCube uEnv;
 uniform float uEnvLod;
@@ -26,7 +33,12 @@ float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * 
 
 // Every surface ends here. One invalid number would be spread by the glow into a
 // black patch over half the picture, so none may leave: max() gives back the zero.
-vec4 done(vec3 c, float e) { return vec4(min(max(c, vec3(0.0)), vec3(64.0)), e); }
+// Light that is only added (e = 0) leaves the movement of what lies behind it alone.
+vec2 here() { return (gl_FragCoord.xy - uGrid.zw) / uGrid.xy; }
+vec4 done(vec3 c, float e) {
+  outMove = e > 0.0 ? here() - (vWas.xy / vWas.z * 0.5 + 0.5) : vec2(0.0);
+  return vec4(min(max(c, vec3(0.0)), vec3(64.0)), e);
+}
 float sq(float x) { return x * x; }
 
 vec3 toRoom(vec3 d, vec3 p) {
@@ -64,7 +76,12 @@ vec3 haze(vec3 col, vec3 P) {
 }
 `;
 
-export const SOLID_V = /* glsl */`
+/** Where a point stood when the last picture was drawn: the camera has moved since, some things as well. */
+const WAS = /* glsl */`
+uniform mat4 uWas, uMoved; out vec3 vWas;
+void was(vec4 w) { vWas = (uWas * (uMoved * w)).xyw; }
+`;
+export const SOLID_V = /* glsl */`${WAS}
 #define sat(x) clamp(x, 0.0, 1.0)
 in vec4 aCol, aMat, aAux;
 #ifdef USE_INSTANCING
@@ -80,15 +97,16 @@ void main() {
   M = modelMatrix * instanceMatrix; vState = iState; vSeed.yz = iSeed.xy;
   #endif
   int lit = int(aMat.w * 25.5 + 0.5);
-  if (lit >= 1 && lit <= 3) {
-    vec3 c = p - vec3(aAux.yz, 0.0);
-    float px = distance((M * vec4(c, 1.0)).xyz, cameraPosition) * uPix;
-    vec2 h = max(abs(aAux.yz), vec2(0.62 * px));
-    vDim = sat(abs(aAux.y * aAux.z) / (h.x * h.y) * 1.6);
+  if (lit >= 1 && lit <= 4 && aAux.y != 0.0) {
+    // a light never gets thinner than a pixel: it gets darker instead
+    vec3 c = p - vec3(aAux.yz, 0.0), e = cameraPosition - (M * vec4(c, 1.0)).xyz;
+    float d = length(e), px = d * uPix, turn = max(0.16, abs(dot(e / d, mat3(M) * normal)));
+    vec2 h = max(abs(aAux.yz), vec2(0.6 * px / turn, lit == 4 ? 0.0 : 0.6 * px));
+    vDim = sat(abs(aAux.y * aAux.z) / (h.x * h.y) * (lit == 4 ? 1.15 : 1.6));
     p = c + vec3(sign(aAux.yz) * h, 0.0);
   }
   vec4 w = M * vec4(p, 1.0);
-  vW = w.xyz; vN = mat3(M) * normal; vUv = uv; vCol = vec4(aCol.rgb * aCol.rgb, aCol.a * aCol.a); vMat = aMat;
+  vW = w.xyz; was(w); vN = mat3(M) * normal; vUv = uv; vCol = vec4(aCol.rgb * aCol.rgb, aCol.a * aCol.a); vMat = aMat;
   gl_Position = projectionMatrix * viewMatrix * w;
 }`;
 
@@ -99,21 +117,20 @@ uniform float uGain;    // of the parts that simply glow
 uniform float uTop;     // of the state lights on top of the racks; for a running light, where it is
 uniform vec4 uSock[4];  // the sockets of a release module: colour, level
 uniform float uGhost;   // 1 solid, 0 gone (dithered, no sorting needed)
-out vec4 outColor;
 // a perforated sheet: 0 hole, 1 metal; fades to its average before it would shimmer
 float hexSheet(vec2 u, float s) {
   vec2 r = vec2(1.0, 1.7320508), h = r * 0.5, q = u / s;
   vec2 a = mod(q, r) - h, b = mod(q - h, r) - h, g = dot(a, a) < dot(b, b) ? a : b;
-  float w = length(fwidth(q)) + 1e-5, e = smoothstep(0.36 - w, 0.36 + w, length(g));
+  float w = length(fw(q)) + 1e-5, e = smoothstep(0.36 - w, 0.36 + w, length(g));
   return mix(e, 0.55, smoothstep(0.35, 0.9, w));
 }
 float lines(float x, float s, float duty) {
-  float q = x / s, w = fwidth(q) + 1e-5, t = abs(fract(q) - 0.5) * 2.0;
+  float q = x / s, w = fw(q) + 1e-5, t = abs(fract(q) - 0.5) * 2.0;
   return mix(smoothstep(duty - w * 2.0, duty + w * 2.0, t), 1.0 - duty, smoothstep(0.4, 1.0, w));
 }
 void main() {
   if (uMirror > 0.5 && vW.y < 0.0) discard;
-  if (uGhost < 1.0 && hash(gl_FragCoord.xy) >= uGhost) discard;
+  if (uGhost < 1.0 && hash(gl_FragCoord.xy + uGrid.zw * 71.0) >= uGhost) discard;
   vec3 N = normalize(vN), V = normalize(cameraPosition - vW), alb = vCol.rgb, em = vec3(0.0);
   float rough = vMat.x, metal = vMat.y, ao = vCol.a, id = vSeed.x + vSeed.y * 17.0;
   int pat = int(vMat.z * 25.5 + 0.5), lit = int(vMat.w * 25.5 + 0.5);
@@ -121,14 +138,14 @@ void main() {
   else if (pat == 2) { float k = lines(vUv.y, 0.0074, 0.42); alb *= mix(0.03, 1.0, k); ao *= mix(0.15, 1.0, k); }
   else if (pat == 3) {
     // a switch: two rows of ports, each with a small link light
-    vec2 g = vec2(0.0158, 0.0162), q = vUv / g, c = floor(q), f = fract(q) - 0.5; float w = max(length(fwidth(q)), 0.02);
+    vec2 g = vec2(0.0158, 0.0162), q = vUv / g, c = floor(q), f = fract(q) - 0.5; float w = max(length(fw(q)), 0.02);
     float port = 1.0 - smoothstep(-w, w, max(abs(f.x) - 0.36, abs(f.y + 0.06) - 0.3));
     alb *= mix(1.0, 0.03, port); ao *= mix(1.0, 0.2, port);
     float on = step(0.3, hash(c + vSeed.y)), k = 1.0 - smoothstep(0.0, w + 0.05, max(abs(abs(f.x) - 0.22) - 0.06, abs(f.y - 0.36) - 0.05));
     float blink = 0.25 + 0.75 * step(0.45, noise(vec2(uTime * (5.0 + 9.0 * hash(c.yx + 3.1)), hash(c + 7.7) * 90.0)));
     em += vec3(0.2, 0.46, 1.0) * k * on * blink * 1.5 * uLight * (1.0 - smoothstep(0.35, 0.95, w));
   }
-  else if (pat == 4) { float b = noise(vec2(vUv.x * 14.0, vUv.y * 900.0)) - 0.5; b *= 1.0 - smoothstep(0.3, 1.0, fwidth(vUv.y * 900.0)); rough = sat(rough + b * 0.16); N = normalize(N + vec3(0.0, b * 0.05, 0.0)); }
+  else if (pat == 4) { float b = noise(vec2(vUv.x * 14.0, vUv.y * 900.0)) - 0.5; b *= 1.0 - smoothstep(0.3, 1.0, fw(vUv.y * 900.0)); rough = sat(rough + b * 0.16); N = normalize(N + vec3(0.0, b * 0.05, 0.0)); }
   else if (pat == 5) { rough = sat(rough + (noise(vUv * 420.0) - 0.5) * 0.08); }
 
   if (lit == 1) { // activity: short irregular flicker
@@ -136,7 +153,7 @@ void main() {
     em += mix(vec3(0.6, 0.78, 1.0), vec3(0.2, 0.46, 1.0), step(0.45, hash(vec2(id, 4.2)))) * (0.1 + 1.5 * on) * vDim * uLight * 1.7;
   } else if (lit == 2) em += vState.rgb * vState.a * vDim * 3.4;
   else if (lit == 3) em += vec3(0.7, 0.84, 1.0) * vDim * uLight * 1.3;
-  else if (lit == 4) { float k = smoothstep(vUv.y - 0.12, vUv.y + 0.02, vState.a * 2.1); em += vState.rgb * k * 4.2; }
+  else if (lit == 4) { float k = smoothstep(vUv.y - 0.12, vUv.y + 0.02, vState.a * 2.1); em += vState.rgb * k * vDim * 4.2; }
   else if (lit == 5) em += vCol.rgb * uGain;
   else if (lit == 6) em += vState.rgb * vState.a * uTop;
   else if (lit == 8) em += vState.rgb * vState.a * 3.0;
@@ -154,8 +171,8 @@ void main() {
   outColor = done(haze(col + em, vW), extra(vW));
 }`;
 
-export const FLAT_V = /* glsl */`
-out vec3 vW; out vec2 vUv; out vec4 vS; out float vOn;
+export const FLAT_V = /* glsl */`${WAS}
+out vec3 vW; out vec2 vUv; out float vOn;
 #ifdef USE_INSTANCING
 in float iOn;
 #endif
@@ -164,33 +181,33 @@ void main() {
   #ifdef USE_INSTANCING
   M = modelMatrix * instanceMatrix; vOn = iOn;
   #endif
-  vec4 w = M * vec4(position, 1.0); vW = w.xyz; vUv = uv; vS = projectionMatrix * viewMatrix * w; gl_Position = vS;
+  vec4 w = M * vec4(position, 1.0); vW = w.xyz; was(w); vUv = uv; gl_Position = projectionMatrix * viewMatrix * w;
 }`;
 
 export const FLOOR_F = /* glsl */`
-in vec3 vW; in vec4 vS;
-uniform sampler2D uRefl; uniform vec2 uReflSize; uniform float uFloorRough, uTiles, uShine;
+in vec3 vW;
+uniform sampler2D uRefl; uniform vec4 uReflSize;   // its size in pixels, how far its samples are shifted
+uniform float uFloorRough, uTiles, uShine;
 uniform vec4 uPool;   // a round pool of light on the floor: x, z, radius, strength
-out vec4 outColor;
 void main() {
   vec3 V = normalize(cameraPosition - vW);
-  vec2 s = vS.xy / vS.w * 0.5 + 0.5;
+  vec2 s = here();
   float d = length(cameraPosition - vW);
   // tiles of a raised floor: hairline joints, each tile a shade different
-  vec2 q = vW.xz / 0.6, c = floor(q), f = abs(fract(q) - 0.5), w = fwidth(q);
+  vec2 q = vW.xz / 0.6, c = floor(q), f = abs(fract(q) - 0.5), w = fw(q);
   float j = max(smoothstep(0.496 - w.x, 0.5, f.x), smoothstep(0.496 - w.y, 0.5, f.y)) * exp(-d * 0.05) * uTiles;
   float tile = (hash(c) - 0.5) * uTiles;
   float n = noise(vW.xz * 2.3) * 0.7 + noise(vW.xz * 9.0) * 0.3;
   vec2 bump = vec2(noise(vW.xz * 1.7 + 7.0) - 0.5, noise(vW.xz * 1.7 + 31.0) - 0.5 + tile * 0.3);
   // the higher a mirrored thing stands, the softer the floor shows it
-  vec2 u = vec2(s.x, 1.0 - s.y) + bump * 0.005;
+  vec2 u = vec2(s.x, 1.0 - s.y) + uReflSize.zw / uReflSize.xy + bump * 0.005;
   float hgt = textureLod(uRefl, u, 3.0).a * 4.0;
   float spread = 0.004 + uFloorRough * (0.9 + 0.35 * n) * hgt / max(0.6, d) * 0.9;
   float lod = log2(max(1.0, spread * uReflSize.y * 0.3));
   vec3 r = vec3(0.0); float wt = 0.0;
   float jit = hash(gl_FragCoord.xy + fract(uTime) * 61.0) - 0.5;
-  for (int i = -3; i <= 3; i++) {
-    float o = (float(i) + jit) / 3.0, k = exp(-o * o * 1.6);
+  for (int i = -2; i <= 2; i++) {
+    float o = (float(i) + jit) / 2.0, k = exp(-o * o * 1.6);
     r += textureLod(uRefl, u + vec2(o * spread * 0.18, o * spread), lod).rgb * k; wt += k;
   }
   r /= wt;
@@ -204,24 +221,21 @@ void main() {
 }`;
 
 export const SKY_F = /* glsl */`
-in vec3 vW; out vec4 outColor;
-void main() {
+in vec3 vW; void main() {
   vec3 v = normalize(vW - cameraPosition);
   float g = pow(sat(dot(v, uGlowDir) * 0.5 + 0.5), 5.0), y = v.y + 0.01, h = exp((0.06 - sqrt(y * y + 0.0036)) * 9.0);
   outColor = done(mix(uFog.rgb, uFogB.rgb, g) * (0.1 + 0.9 * h) * (0.35 + 0.65 * uLight), uMirror > 0.5 ? 1.0 : 60.0);
 }`;
 
 export const LAMP_F = /* glsl */`
-in vec3 vW; in float vOn; uniform float uGain; out vec4 outColor;
-void main() {
+in vec3 vW; in float vOn; uniform float uGain; void main() {
   // luminaires end to end, with a short gap between them
-  float q = vW.x / 2.42, w = fwidth(q) + 1e-4, k = smoothstep(0.03 - w, 0.03 + w, abs(fract(q) - 0.5) * -1.0 + 0.5);
+  float q = vW.x / 2.42, w = fw(q) + 1e-4, k = smoothstep(0.03 - w, 0.03 + w, abs(fract(q) - 0.5) * -1.0 + 0.5);
   outColor = done(haze(vec3(0.72, 0.85, 1.0) * uGain * vOn * mix(0.03, 1.0, k), vW), extra(vW));
 }`;
 // light hanging in the haze under a lamp
 export const BEAM_F = /* glsl */`
-in vec3 vW; in vec2 vUv; in float vOn; uniform float uGain; out vec4 outColor;
-void main() {
+in vec3 vW; in vec2 vUv; in float vOn; uniform float uGain; void main() {
   float y = vUv.y, k = y * y * y * (0.55 + 0.45 * noise(vec2(vW.x * 0.6 + uTime * 0.05, vW.y * 0.9 - uTime * 0.03)));
   k *= smoothstep(0.0, 0.12, vUv.x) * smoothstep(1.0, 0.88, vUv.x) * smoothstep(1.0, 5.0, distance(vW, cameraPosition));
   outColor = done(vec3(0.16, 0.34, 0.8) * k * uGain * vOn, 0.0);
@@ -234,9 +248,8 @@ uniform vec4 uLine;      // colour, level
 uniform vec2 uReach;     // lit from, lit to (metres along the path)
 uniform vec4 uPulse[4];  // position, length, strength, white
 uniform float uW;
-out vec4 outColor;
 void main() {
-  float v = abs(vUv.y), e = max(fwidth(vUv.y), 1e-5), core = 1.0 - smoothstep(uW - e, uW + e, v);
+  float v = abs(vUv.y), e = max(fw(vUv.y), 1e-5), core = 1.0 - smoothstep(uW - e, uW + e, v);
   core *= min(1.0, uW / e * 1.4 + 0.12);
   float on = smoothstep(uReach.x - 0.05, uReach.x + 0.05, vUv.x) * (1.0 - smoothstep(uReach.y - 0.35, uReach.y + 0.02, vUv.x));
   float glow = 0.05 / (1.0 + v * v * 900.0) + 0.012 / (1.0 + v * v * 90.0);
@@ -251,30 +264,28 @@ void main() {
   outColor = done(haze(col, vW) - haze(vec3(0.0), vW), 0.0);
 }`;
 // a soft spot of light standing in space (the head of a pulse, a spark where evidence docks)
-export const SPARK_V = /* glsl */`
+export const SPARK_V = /* glsl */`${WAS}
 uniform vec4 uAt; uniform float uSize; out vec2 vUv; out vec3 vW;
 void main() {
   vec3 r = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), u = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
-  vW = uAt.xyz + (r * position.x + u * position.y) * uSize; vUv = position.xy; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0);
+  vW = uAt.xyz + (r * position.x + u * position.y) * uSize; was(vec4(vW, 1.0)); vUv = position.xy; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0);
 }`;
 export const SPARK_F = /* glsl */`
-in vec2 vUv; in vec3 vW; uniform vec4 uAt, uTint; out vec4 outColor;
-void main() {
+in vec2 vUv; in vec3 vW; uniform vec4 uAt, uTint; void main() {
   float d = length(vUv), k = 0.03 / (d * d + 0.012) * (1.0 - smoothstep(0.55, 1.0, d));
   float ring = exp(-sq((d - uTint.a) * 14.0)) * step(0.001, uTint.a) * (1.0 - uTint.a);
   outColor = done(uTint.rgb * uAt.w * (k + ring * 1.4), 0.0);
 }`;
 
-export const AFI_V = /* glsl */`
+export const AFI_V = /* glsl */`${WAS}
 out vec3 vW, vN; out vec2 vUv; out float vFront, vY;
-void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vN = normalize(mat3(modelMatrix) * normal); vUv = uv; vFront = normal.z; vY = position.y; gl_Position = projectionMatrix * viewMatrix * w; }`;
+void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; was(w); vN = normalize(mat3(modelMatrix) * normal); vUv = uv; vFront = normal.z; vY = position.y; gl_Position = projectionMatrix * viewMatrix * w; }`;
 export const AFI_F = /* glsl */`
 in vec3 vW, vN; in vec2 vUv; in float vFront, vY;
 uniform sampler2D uFace; uniform vec3 uBody; uniform float uWake;
-out vec4 outColor;
 void main() {
   vec3 N = normalize(vN), V = normalize(cameraPosition - vW);
-  float nv = clamp(dot(N, V), 1e-4, 1.0), ink = vFront > 0.05 ? texture(uFace, vUv).a : 0.0;
+  float nv = clamp(dot(N, V), 1e-4, 1.0), ink = vFront > 0.05 ? texture(uFace, vUv, uFine.y).a : 0.0;
   float ao = mix(0.3, 1.0, smoothstep(0.0, 0.34, vY));
   vec3 dif = uBody * (1.0 - ink) + vec3(0.004, 0.008, 0.016) * ink;
   vec3 wrap = envAt(N, vW, 1.0) * 1.15 + envAt(normalize(N + vec3(0, 0.6, 0)), vW, 1.0) * 0.45;
@@ -289,18 +300,17 @@ void main() {
 }`;
 
 // a lit screen behind glass; uOn opens it from a bright line, uWipe lets a light run over it
-export const SCREEN_V = /* glsl */`
+export const SCREEN_V = /* glsl */`${WAS}
 out vec3 vW, vN; out vec2 vUv;
-void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vN = normalize(mat3(modelMatrix) * normal); vUv = uv; gl_Position = projectionMatrix * viewMatrix * w; }`;
+void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; was(w); vN = normalize(mat3(modelMatrix) * normal); vUv = uv; gl_Position = projectionMatrix * viewMatrix * w; }`;
 export const SCREEN_F = /* glsl */`
 in vec3 vW, vN; in vec2 vUv;
 uniform sampler2D uMap; uniform float uGain, uOn, uWipe, uMask; uniform vec4 uCrop; uniform vec3 uTintC;
-out vec4 outColor;
 void main() {
   if (uMirror > 0.5 && vW.y < 0.0) discard;
   vec3 N = normalize(vN), V = normalize(cameraPosition - vW);
   float nv = clamp(dot(N, V), 1e-4, 1.0);
-  vec4 ui = texture(uMap, uCrop.xy + vUv * uCrop.zw);
+  vec4 ui = texture(uMap, uCrop.xy + vUv * uCrop.zw, uFine.y);
   float open = smoothstep(0.0, 0.03, uOn * 0.53 - abs(vUv.y - 0.5)), line = exp(-abs(vUv.y - 0.5) * 220.0) * smoothstep(0.0, 0.08, uOn) * (1.0 - smoothstep(0.25, 0.6, uOn));
   vec3 e = ui.rgb * (0.4 + 0.6 * ui.rgb) * uTintC * uGain * open * mix(1.0, ui.a, uMask) + vec3(0.5, 0.72, 1.0) * line * 3.0;
   float x = (vUv.x - uWipe) * 9.0; e += vec3(0.1, 0.24, 0.62) * exp(-x * x) * open * step(-0.4, uWipe) * step(uWipe, 1.4);
@@ -310,15 +320,62 @@ void main() {
   outColor = done(haze(col, vW), extra(vW));
 }`;
 
-// ---------------------------------------------------------------- the lens
+// ---------------------------------------------------------------- the finished picture
+// It is kept as brightness and two colour differences, with bright light pressed
+// below 1: half a lamp and half darkness then make a pixel that looks half lit.
+const KEPT = /* glsl */`
+vec3 toKept(vec3 c) { c /= 0.5 + max(c.r, max(c.g, c.b)); return vec3(dot(c, vec3(0.25, 0.5, 0.25)), 0.5 * (c.r - c.b), 0.5 * c.g - 0.25 * (c.r + c.b)); }
+vec3 toLight(vec3 k) { vec3 c = max(vec3(k.x - k.z + k.y, k.x + k.z, k.x - k.z - k.y), vec3(0.0)); return 0.5 * c / max(1.0 - max(c.r, max(c.g, c.b)), 0.004); }
+`;
 export const POST_V = /* glsl */`out vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
+// Every frame draws only some of the points of the finished picture, each time
+// others. Here they join what the frames before have gathered: that picture is
+// moved to where its things are now, and gives way where it no longer fits.
+export const KEEP_F = /* glsl */`
+precision highp float; in vec2 vUv; uniform sampler2D uT, uMove, uPast;
+uniform vec4 uIn;    // size of the new picture in pixels, how far its samples are shifted
+uniform vec4 uOut;   // size of the finished one, and of its pixels
+uniform vec3 uKeep;  // how much of the past counts where things move, where they rest; 0 starts afresh
+out vec4 o;
+${KEPT}
+// the past between its pixels, as sharp as it was (Catmull-Rom in five steps)
+vec4 past(vec2 uv) {
+  vec2 p = uv * uOut.xy, c = floor(p - 0.5) + 0.5, f = p - c, g = f * f, h = g * f;
+  vec2 a = -0.5 * h + g - 0.5 * f, b1 = 1.5 * h - 2.5 * g + 1.0, b2 = -1.5 * h + 2.0 * g + 0.5 * f, d = 0.5 * h - 0.5 * g, b = b1 + b2;
+  vec2 A = (c - 1.0) * uOut.zw, B = (c + b2 / b) * uOut.zw, D = (c + 2.0) * uOut.zw;
+  float w0 = b.x * b.y, w1 = b.x * a.y, w2 = a.x * b.y, w3 = d.x * b.y, w4 = b.x * d.y;
+  return (texture(uPast, B) * w0 + texture(uPast, vec2(B.x, A.y)) * w1 + texture(uPast, vec2(A.x, B.y)) * w2 + texture(uPast, vec2(D.x, B.y)) * w3 + texture(uPast, vec2(B.x, D.y)) * w4) / (w0 + w1 + w2 + w3 + w4);
+}
+void main() {
+  vec2 p = vUv * uIn.xy + uIn.zw; ivec2 c = ivec2(floor(p)), end = ivec2(uIn.xy) - 1, at = c;
+  vec2 f = p - vec2(c) - 0.5; float k = uOut.x / uIn.x, near = 1e9, wide = 0.0;
+  vec3 sum = vec3(0.0), m = vec3(0.0), q = vec3(0.0), lo = vec3(9.0), hi = vec3(-9.0);
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+    ivec2 i = clamp(c + ivec2(x, y), ivec2(0), end); vec4 s = texelFetch(uT, i, 0); vec3 v = toKept(s.rgb);
+    vec2 d = (vec2(x, y) - f) * k; float g = exp(-1.9 * dot(d, d));
+    sum += v * g; wide += g; m += v; q += v * v; lo = min(lo, v); hi = max(hi, v);
+    if (s.a < near) { near = s.a; at = i; }   // an edge moves with what is in front
+  }
+  vec3 now = sum / wide; m /= 9.0; q = sqrt(max(q / 9.0 - m * m, 0.0));
+  vec2 v = texelFetch(uMove, at, 0).xy, from = vUv - v; float speed = length(v * uOut.xy), still = 1.0 - smoothstep(0.1, 2.0, speed);
+  vec4 h = past(from);
+  if (uKeep.z < 0.5 || any(isnan(h)) || any(isinf(h)) || any(lessThan(from, vec2(0.0))) || any(greaterThan(from, vec2(1.0)))) { o = vec4(now, wide); return; }
+  // what the past may look like here: something its surroundings show now
+  float r = mix(1.15, 1.9, still); lo = mix(max(lo, m - r * q), min(lo, m - r * q), 0.35 * still); hi = mix(min(hi, m + r * q), max(hi, m + r * q), 0.35 * still);
+  vec3 fit = clamp(h.rgb, lo, hi); float off = length((fit - h.rgb) / (q + 0.02));
+  float n = min(max(h.a, 0.0), mix(uKeep.x, uKeep.y, still)) / (1.0 + off * 0.6);
+  o = vec4(mix(fit, now, wide / (n + wide)), n + wide);
+}`;
+
+// ---------------------------------------------------------------- the lens
 export const DOWN_F = /* glsl */`
 precision highp float; in vec2 vUv; uniform sampler2D uT; uniform vec2 uPx; uniform float uFirst; out vec4 o;
+${KEPT}
 void main() {
   vec3 a = texture(uT, vUv).rgb * 4.0; vec2 h = uPx;
   a += texture(uT, vUv + vec2(-h.x, -h.y)).rgb + texture(uT, vUv + vec2(h.x, -h.y)).rgb + texture(uT, vUv + vec2(-h.x, h.y)).rgb + texture(uT, vUv + h).rgb;
   a /= 8.0;
-  if (uFirst > 0.5) { float l = max(a.r, max(a.g, a.b)); a *= min(1.0, 6.0 / max(l, 1e-3)); }
+  if (uFirst > 0.5) { a = toLight(a); float l = max(a.r, max(a.g, a.b)); a *= min(1.0, 6.0 / max(l, 1e-3)); }
   o = vec4(a, 1.0);
 }`;
 export const UP_F = /* glsl */`
@@ -342,23 +399,27 @@ void main() {
   o = vec4(c / w, coc(n));
 }`;
 export const BLUR_F = /* glsl */`
-precision highp float; in vec2 vUv; uniform sampler2D uT; uniform vec2 uPx; uniform vec4 uFocus; out vec4 o;
+precision highp float; in vec2 vUv; uniform sampler2D uT; uniform vec2 uPx; uniform vec4 uFocus; uniform int uTaps; uniform float uTurn; out vec4 o;
 void main() {
+  // a few points of the blurred disc, turned a little every frame: the frames together have them all
   vec4 c = texture(uT, vUv); float R = uFocus.z, own = abs(c.a) * R, near = 0.0, n = 1.0; vec3 a = c.rgb;
-  const int N = 36;
-  for (int i = 0; i < N; i++) {
-    float r = sqrt((float(i) + 0.5) / float(N)) * R, t = float(i) * 2.399963;
+  for (int i = 0; i < uTaps; i++) {
+    float r = sqrt((float(i) + 0.5) / float(uTaps)) * R, t = float(i) * 2.399963 + uTurn;
     vec4 s = texture(uT, vUv + vec2(cos(t), sin(t)) * r * uPx);
     float k = abs(s.a) * R;
     if (s.a > c.a) k = min(k, own * 1.6);      // what lies behind never spreads over what is sharp
     float m = smoothstep(r - 1.0, r + 1.0, k);
     a += mix(a / n, s.rgb, m); n += 1.0; near += s.a < -0.02 ? m : 0.0;
   }
-  o = vec4(a / n, clamp(max(smoothstep(0.35, 1.6, own), near / float(N) * 2.6), 0.0, 1.0));
+  o = vec4(a / n, clamp(max(smoothstep(0.35, 1.6, own), near / float(uTaps) * 2.6), 0.0, 1.0));
 }`;
+export const LENS_F = /* glsl */`
+precision highp float; in vec2 vUv; uniform sampler2D uT, uSoft; out vec4 o;
+void main() { vec4 c = texelFetch(uT, ivec2(gl_FragCoord.xy), 0), s = texture(uSoft, vUv); o = vec4(mix(c.rgb, s.rgb, s.a), c.a); }`;
 export const GRADE_F = /* glsl */`
 precision highp float; in vec2 vUv;
-uniform sampler2D uT, uSoft, uBloom; uniform float uTime, uLens, uBloomK, uExpo, uVig, uFade, uAspect; uniform vec3 uPage; uniform vec4 uShade; uniform float uPunch, uText; out vec4 o;
+uniform sampler2D uT, uBloom; uniform vec2 uPx; uniform float uTime, uSharp, uBloomK, uExpo, uVig, uFade, uAspect; uniform vec3 uPage; uniform vec4 uShade; uniform float uPunch, uText; out vec4 o;
+${KEPT}
 float h12(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 // AgX (Troy Sobotka), the fitted curve by Benjamin Wrensch
 vec3 agx(vec3 v) {
@@ -372,8 +433,10 @@ vec3 agx(vec3 v) {
   return clamp(O * v, 0.0, 1.0);
 }
 void main() {
-  vec3 c = texture(uT, vUv).rgb;
-  if (uLens > 0.5) { vec4 s = texture(uSoft, vUv); c = mix(c, s.rgb, s.a); }
+  // edges a little crisper, never brighter or darker than what they lie between
+  vec3 k = texture(uT, vUv).rgb; vec4 b = vec4(texture(uT, vUv + vec2(uPx.x, 0)).x, texture(uT, vUv - vec2(uPx.x, 0)).x, texture(uT, vUv + vec2(0, uPx.y)).x, texture(uT, vUv - vec2(0, uPx.y)).x);
+  k.x = clamp(k.x + (k.x - dot(b, vec4(0.25))) * uSharp, min(k.x, min(min(b.x, b.y), min(b.z, b.w))), max(k.x, max(max(b.x, b.y), max(b.z, b.w))));
+  vec3 c = toLight(k);
   c = mix(c, texture(uBloom, vUv).rgb, uBloomK) * uExpo;
   vec2 q = vUv - 0.5; c *= 1.0 - uVig * dot(q, q) * 1.6;
   // the picture gives way to the text beside it

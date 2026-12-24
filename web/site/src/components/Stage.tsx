@@ -20,7 +20,8 @@ const FLEET: [string, number][] = [['f-cloud', 0], ['f-server', 1], ['f-ws', 3]]
 
 /** The names on the screens in the set are drawn with the page's font. */
 const fonts = () => Promise.race([
-  Promise.all(['400', '600', '800'].map((w) => document.fonts.load(`${w} 24px "Inter Variable"`, 'Aą0ż'))),
+  // a browser may refuse to load fonts: the screens then use the next one
+  Promise.allSettled(['400', '600', '800'].map((w) => document.fonts.load(`${w} 24px "Inter Variable"`, 'Aą0ż'))),
   new Promise((r) => setTimeout(r, 2500)),
 ]);
 

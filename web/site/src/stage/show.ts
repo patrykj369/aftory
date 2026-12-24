@@ -8,8 +8,9 @@
 // steps aside for still pictures) on a machine that cannot keep up.
 import { Vector3, type Vector4 } from 'three';
 import type { Copy } from '../i18n';
-import { Engine } from './engine';
+import { Engine, TIERS } from './engine';
 import { Hall, INTRO, dayNumber } from './hall';
+import { guess } from './mode';
 import type { Clock, Part } from './part';
 import { isTall, room, track, type View, type Win } from './shots';
 import type { Studio } from './studio';
@@ -19,6 +20,7 @@ interface Slot { el: HTMLElement; name: string; top: number; height: number; cap
 interface Mark { el: HTMLElement; own: boolean; low: boolean; w: number; h: number }
 const SPRING = 95;                 // how closely the camera follows the page (1/s²)
 const NAP = 25;                    // seconds without scroll or pointer after which the picture stands still
+const FULL = 13.5, ROOM = 9.5;     // milliseconds of the graphics card: too many for one picture, few enough to try a finer one
 
 /** The best quality worth trying here; phones keep a step in hand for their battery. */
 const wish = () => (window.matchMedia('(pointer: coarse)').matches ? 2 : 3);
@@ -31,14 +33,14 @@ export class Show {
   private raf = 0; private last = 0; private t = 0; private intro = 0; private odd = false;
   private at = { name: '', u: 0, v: 0 };
   private ptr = { x: 0, y: 0, tx: 0, ty: 0, k: 0, on: false };
-  private times: number[] = []; private slow = 0; private rest = 0; private top = wish();
+  private times: number[] = []; private slow = 0; private rest = 0; private top = wish(); private judged = 0;
   private closed = false; private ro: ResizeObserver; private v = new Vector3(); private hidden = false; private wanted = false;
 
   constructor(private host: HTMLElement, canvas: HTMLCanvasElement, gl: WebGL2RenderingContext, private copy: Copy, private onFail: () => void) {
     this.e = new Engine(canvas, gl); this.e.tier = this.top;
     canvas.addEventListener('webglcontextlost', (ev) => { ev.preventDefault(); if (!this.closed) this.fail(); });
     this.size();
-    this.hall = new Hall(this.e, copy, this.top > 2);
+    this.hall = new Hall(this.e, copy);
     this.parts.story = this.hall.story; this.parts.fleet = this.hall.fleet;
     document.querySelectorAll<HTMLElement>('[data-tag]').forEach((el) => this.tags.set(el.dataset.tag!, { el, own: !host.contains(el), low: el.classList.contains('tag--low'), w: 0, h: 0 }));
     this.ro = new ResizeObserver(() => { this.measure(); this.wake(); });
@@ -119,7 +121,7 @@ export class Show {
     if (!this.studio && this.slots.some((s) => !this.parts[s.name] && s.top - y < vh * 3 && s.top + s.height > y - vh)) void this.fetchStudio();
     if (!best || most < 2) { this.hideTags(); this.at.name = ''; return; }  // covered: the next scroll wakes it
     const goal = (y - best.top) / Math.max(1, best.height - vh), a = this.at;
-    if (a.name !== best.name) { a.name = best.name; a.u = goal; a.v = 0; } else {
+    if (a.name !== best.name) { a.name = best.name; a.u = goal; a.v = 0; this.e.cut(); } else {
       // a critically damped spring, stepped finely enough to stay smooth at any frame rate
       const n = Math.max(1, Math.ceil(dt / 0.008)), h = dt / n, c = 2 * Math.sqrt(SPRING);
       for (let i = 0; i < n; i++) { a.v += ((goal - a.u) * SPRING - a.v * c) * h; a.u += a.v * h; }
@@ -137,10 +139,10 @@ export class Show {
     // nothing moves but the small life of the set: every other frame will do
     this.odd = !this.odd;
     if (this.rest > 0.4 && this.odd) { this.raf = requestAnimationFrame(this.frame); return; }
-    if (this.rest > 1.5 && this.e.tier < this.top) this.improve(part, a.u);
+    if (this.rest > 1.5 && this.e.tier < this.top && !this.e.meter.ms) this.improve(part, a.u);
 
     this.draw(part, a.u);
-    if (moving && gap) this.govern(gap);
+    if (this.e.meter.ms) this.weigh(now); else if (moving && gap) this.govern(gap);
     if (!this.closed) this.raf = requestAnimationFrame(this.frame);
   };
 
@@ -212,19 +214,25 @@ export class Show {
     this.draw(part, u); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, new Uint8Array(4));
     return performance.now() - t;
   }
-  /** Before the lights come on: the best quality this machine draws in time, or false if even the plainest takes too long. */
+  /** Before the lights come on: a quality to begin with, or false if even the plainest picture takes too long. */
   private settle() {
     if (import.meta.env.DEV && 'stageTier' in window) { this.quality(Number(window.stageTier)); return true; }
-    const part = this.parts.story!; this.at.name = 'story';
-    const best = (tier: number) => { this.quality(tier); this.cost(part, 0); return Math.min(this.cost(part, 0), this.cost(part, 0)); };
-    const low = best(0);
-    if (low > 45) return false;
-    // each step costs about twice the one below it
-    let tier = Math.min(this.top, low < 2.5 ? 3 : low < 5 ? 2 : low < 9 ? 1 : 0);
-    while (tier > 0 && best(tier) > 13) tier--;
-    if (this.e.tier !== tier) this.quality(tier);
+    const part = this.parts.story!, first = Math.min(this.top, guess(this.e.r.getContext() as WebGL2RenderingContext)); this.at.name = 'story';
+    this.quality(0); this.cost(part, 0);
+    if (Math.min(this.cost(part, 0), this.cost(part, 0)) > 45) return false;
+    if (first) this.quality(first);
     this.at.name = '';
     return true;
+  }
+  /** Where the browser tells how long the graphics card works: as fine a picture as it draws in time. */
+  private weigh(now: number) {
+    const { e } = this, ms = e.meter.ms, was = e.tier;
+    if (now - this.judged < 700) return;
+    this.judged = now;
+    if (ms > FULL && was > 0) this.quality(was - 1);
+    else if (ms > 60) { this.fail(); return; }
+    else if (was < this.top && ms * (TIERS[was + 1]!.px / TIERS[was]!.px) < ROOM) this.quality(was + 1);
+    this.host.dataset.ms = ms.toFixed(1);
   }
   /** While the page rests: a graphics card that has woken up may manage a step more. */
   private improve(part: Part, u: number) {

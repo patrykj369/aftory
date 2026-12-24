@@ -29,13 +29,25 @@ export function giveUp() { failed = true; setMode('still'); }
 const GL: WebGLContextAttributes = { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: true };
 /** Drawn by the processor, as in a virtual machine or a remote desktop, the live picture would be a slide show. */
 const SOFT = /swiftshader|llvmpipe|softpipe|software|basic render/i;
+/** The name of the graphics card: Firefox gives it at once, the others only through the extension. */
+function cardOf(gl: WebGL2RenderingContext) {
+  const name = String(gl.getParameter(gl.RENDERER));
+  if (!/^webkit/i.test(name)) return name;
+  const x = gl.getExtension('WEBGL_debug_renderer_info');
+  return x ? String(gl.getParameter(x.UNMASKED_RENDERER_WEBGL)) : name;
+}
 /** The graphics card, or null where there is none; asked for before the 3D code is fetched. */
 export function graphics(canvas: HTMLCanvasElement) {
   const gl = canvas.getContext('webgl2', GL);
   if (!gl || (import.meta.env.DEV && 'stageTier' in globalThis)) return gl;
-  // Firefox names the card at once, the others only through the extension
-  let card = String(gl.getParameter(gl.RENDERER));
-  if (/^webkit/i.test(card)) { const x = gl.getExtension('WEBGL_debug_renderer_info'); if (x) card = String(gl.getParameter(x.UNMASKED_RENDERER_WEBGL)); }
-  return SOFT.test(card) ? null : gl;
+  return SOFT.test(cardOf(gl)) ? null : gl;
+}
+/** The quality to begin with (engine.ts, TIERS): a card that has just been woken up answers too slowly to be
+ *  measured, so its name decides, and what it then really does corrects the choice. */
+export function guess(gl: WebGL2RenderingContext) {
+  const card = cardOf(gl);
+  if (/\b(rtx|quadro|tesla|arc)\b|gtx 1[06]|radeon (rx|pro w)|apple m\d/i.test(card)) return 3;
+  if (/nvidia|geforce|radeon|apple gpu/i.test(card)) return 2;
+  return /intel|microsoft|llvm|mali-(4|t|g3|g5)|adreno \(tm\) [3-5]/i.test(card) ? 0 : 1;
 }
 export const useMode = () => useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f); }; }, () => mode, () => 'still' as Mode);

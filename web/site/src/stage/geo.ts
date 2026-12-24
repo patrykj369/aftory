@@ -35,22 +35,25 @@ export class Geo {
     return this.p.length / 3 - 1;
   }
 
+  /** One corner of a box as one of its three faces has it: the face, then the signs of the corner ('z-111'). */
+  private corner(k: string, cx: number, cy: number, cz: number, x: number, y: number, z: number, e: number, uo: number, vo: number, mt: Mat, ph: number) {
+    const [sx, sy, sz] = k.slice(1).match(/-?1/g)!.map(Number) as [number, number, number], X = cx + sx * (x - e), Y = cy + sy * (y - e), Z = cz + sz * (z - e);
+    if (k[0] === 'x') return this.v(cx + sx * x, Y, Z, sx, 0, 0, Z, Y, mt, ph, 0, 0);
+    if (k[0] === 'y') return this.v(X, cy + sy * y, Z, 0, sy, 0, X, Z, mt, ph, 0, 0);
+    return this.v(X, Y, cz + sz * z, 0, 0, sz, uo + sx * (x - e), vo + sy * (y - e), mt, ph, sx * (x - e), sy * (y - e));
+  }
+
   /** A box with chamfered edges. The normals on the chamfer blend from face to
    *  face, so an edge catches light like a machined, slightly rounded one. */
   box(cx: number, cy: number, cz: number, w: number, h: number, d: number, r: number, mt: Mat, o: { ph?: number; skip?: string; uv?: [number, number] } = {}) {
     const x = w / 2, y = h / 2, z = d / 2, e = Math.min(r, x * 0.49, y * 0.49, z * 0.49);
     const ph = o.ph ?? 0, sk = o.skip ?? '';
     const [uo, vo] = o.uv ?? [cx, cy];
+    // a corner is made when a face first asks for it: hidden faces cost nothing
     const id: Record<string, number> = {};
-    for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) {
-      const k = `${sx}${sy}${sz}`;
-      const X = cx + sx * (x - e), Y = cy + sy * (y - e), Z = cz + sz * (z - e);
-      id['x' + k] = this.v(cx + sx * x, Y, Z, sx, 0, 0, Z, Y, mt, ph, 0, 0);
-      id['y' + k] = this.v(X, cy + sy * y, Z, 0, sy, 0, X, Z, mt, ph, 0, 0);
-      id['z' + k] = this.v(X, Y, cz + sz * z, 0, 0, sz, uo + sx * (x - e), vo + sy * (y - e), mt, ph, sx * (x - e), sy * (y - e));
-    }
+    const at = (k: string) => id[k] ??= this.corner(k, cx, cy, cz, x, y, z, e, uo, vo, mt, ph);
     const q = (a: string, b: string, c: string, dd: string) => {
-      const [A, B, C, D] = [id[a]!, id[b]!, id[c]!, id[dd]!];
+      const A = at(a), B = at(b), C = at(c), D = at(dd);
       this.ix.push(A, B, C, A, C, D);
     };
     // faces
@@ -66,7 +69,7 @@ export class Geo {
       q(`x${a}-1${b}`, `x${a}1${b}`, `z${a}1${b}`, `z${a}-1${b}`);
       q(`y-1${a}${b}`, `y1${a}${b}`, `z1${a}${b}`, `z-1${a}${b}`);
       for (const c of [-1, 1]) {
-        this.ix.push(id[`x${a}${b}${c}`]!, id[`y${a}${b}${c}`]!, id[`z${a}${b}${c}`]!);
+        this.ix.push(at(`x${a}${b}${c}`), at(`y${a}${b}${c}`), at(`z${a}${b}${c}`));
       }
     }
     return this;

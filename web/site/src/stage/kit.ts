@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Parts both worlds of the stage are put together from: rows of instances with a
 // state light each, light paths in the floor, lit screens, and sparks.
-import { BufferAttribute, BufferGeometry, DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, PlaneGeometry, Quaternion, ShaderMaterial, Vector2, Vector3, Vector4, type Texture } from 'three';
-import { Engine } from './engine';
+import {
+  BufferAttribute, BufferGeometry, DynamicDrawUsage, Frustum, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, PlaneGeometry, Quaternion, ShaderMaterial, Sphere, Vector2, Vector3, Vector4,
+  type PerspectiveCamera, type Texture,
+} from 'three';
+import { Engine, ONLY } from './engine';
 import { PATH_F, FLAT_V, SCREEN_F, SCREEN_V, SOLID_F, SOLID_V, SPARK_F, SPARK_V } from './glsl';
 import type { NodeState } from '../demo/ledger';
 
@@ -24,28 +27,89 @@ export const solid = (e: Engine) => e.material(SOLID_V, SOLID_F, {
   uSock: { value: [0, 1, 2, 3].map(() => new Vector4(...GLOW.off)) },
 });
 
-/** Many copies of one object, each with its own state light. */
-export class Row {
-  readonly mesh: InstancedMesh;
-  private state: InstancedBufferAttribute;
-  constructor(geo: BufferGeometry, m: ShaderMaterial, readonly at: readonly (readonly [x: number, z: number, ry: number])[], y = 0) {
-    const g = geo.clone(), n = at.length;
-    this.mesh = new InstancedMesh(g, m, n);
-    this.state = new InstancedBufferAttribute(new Float32Array(n * 4), 4); this.state.setUsage(DynamicDrawUsage);
-    const seed = new InstancedBufferAttribute(new Float32Array(n * 4), 4), M = new Matrix4(), q = new Quaternion(), one = new Vector3(1, 1, 1), p = new Vector3(), up = new Vector3(0, 1, 0);
-    at.forEach(([x, z, ry], i) => {
-      this.mesh.setMatrixAt(i, M.compose(p.set(x, y, z), q.setFromAxisAngle(up, ry), one));
-      const h = Math.abs(Math.sin(x * 12.9 + z * 78.2) * 43758.5) % 1;
-      seed.setXYZW(i, h * 100, h, 0, 0);
-    });
-    g.setAttribute('iState', this.state); g.setAttribute('iSeed', seed);
-    this.mesh.computeBoundingSphere();
+export type Spot = readonly [x: number, z: number, ry: number];
+/** Copies of one object: a place, a state light (colour, level) and a seed each. */
+function copies(geo: BufferGeometry, m: ShaderMaterial, n: number) {
+  // the shape itself is shared, only what differs from copy to copy is new
+  const g = new BufferGeometry(), extra = () => { const a = new InstancedBufferAttribute(new Float32Array(n * 4), 4); a.setUsage(DynamicDrawUsage); return a; };
+  for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]!);
+  g.setIndex(geo.index); g.boundingSphere = geo.boundingSphere;
+  const mesh = new InstancedMesh(g, m, n), light = extra(), seed = extra();
+  g.setAttribute('iState', light); g.setAttribute('iSeed', seed);
+  return { mesh, light, seed };
+}
+const seedOf = (x: number, z: number) => Math.abs(Math.sin(x * 12.9 + z * 78.2) * 43758.5) % 1;
+const stand = (() => { const q = new Quaternion(), one = new Vector3(1, 1, 1), p = new Vector3(), up = new Vector3(0, 1, 0); return (M: Matrix4, x: number, y: number, z: number, ry: number) => M.compose(p.set(x, y, z), q.setFromAxisAngle(up, ry), one); })();
+
+/** Things in a row that never change. */
+export function row(geo: BufferGeometry, m: ShaderMaterial, at: readonly Spot[], y = 0) {
+  const c = copies(geo, m, at.length), M = new Matrix4();
+  at.forEach(([x, z, ry], i) => { c.mesh.setMatrixAt(i, stand(M, x, y, z, ry)); const h = seedOf(x, z); c.seed.setXYZW(i, h * 100, h, 0, 0); });
+  c.mesh.computeBoundingSphere();
+  return c.mesh;
+}
+
+/** From how many pixels a metre each next level of detail is worth drawing. */
+const WORTH = [36, 95, 210, 420];
+type Batch = ReturnType<typeof copies> & { n: number };
+/** The racks of the hall. Every picture shows only those inside it, the nearest
+ *  first, and each no finer than it can be seen; the floor's mirror, which is
+ *  soft anyway, never needs the finest. */
+export class Racks {
+  readonly meshes: InstancedMesh[] = [];
+  private light: Float32Array; private place: Float32Array; private seed: Float32Array;
+  /** level → kind → copies, for the picture and for the mirror */
+  private sets: Batch[][][];
+  /** the level each rack had last: near a border it keeps it, so that nothing flickers */
+  private had: Uint8Array[]; private far: Float32Array; private order: number[] = [];
+  private view = new Frustum(); private pv = new Matrix4(); private ball = new Sphere(new Vector3(), 1.22);
+
+  /** `shapes`: level → kinds of racks, plainest first; `shown`: how many of the racks the floor shows. */
+  constructor(shapes: readonly (readonly BufferGeometry[])[], m: ShaderMaterial, readonly at: readonly Spot[], private shown: number) {
+    const n = at.length, M = new Matrix4();
+    this.light = new Float32Array(n * 4); this.seed = new Float32Array(n); this.place = new Float32Array(n * 16); this.far = new Float32Array(n);
+    this.had = [new Uint8Array(n), new Uint8Array(n)];
+    at.forEach(([x, z, ry], i) => { stand(M, x, 0, z, ry).toArray(this.place, i * 16); this.seed[i] = seedOf(x, z); });
+    this.sets = [shapes, shapes.slice(0, 3)].map((levels, mirror) => levels.map((kinds, l) => kinds.map((g) => {
+      const b = { ...copies(g, m, mirror ? shown : n), n: 0 };
+      b.mesh.instanceMatrix.setUsage(DynamicDrawUsage); b.mesh.frustumCulled = false; b.mesh.layers.set(mirror ? ONLY.mirror : ONLY.picture);
+      // the finest are the nearest: drawn first, they hide what stands behind them
+      b.mesh.renderOrder = -l; this.meshes.push(b.mesh);
+      return b;
+    })));
   }
-  /** Sets the light of every copy. */
-  each(f: (x: number, z: number, i: number, out: number[]) => void) {
-    const a = this.state.array as Float32Array, o = [0, 0, 0, 0];
-    this.at.forEach(([x, z], i) => { f(x, z, i, o); a.set(o, i * 4); });
-    this.state.needsUpdate = true;
+  /** Sets the light of the racks from..to. */
+  each(from: number, to: number, f: (x: number, z: number, i: number, out: number[]) => void) {
+    const o = [0, 0, 0, 0];
+    for (let i = from; i < to; i++) { const [x, z] = this.at[i]!; f(x, z, i, o); for (let k = 0; k < 4; k++) this.light[i * 4 + k] = o[k]!; }
+  }
+  /** Chooses what one picture shows. `pix`: size of a pixel one metre away; `finest`: the level to stop at;
+   *  `behind`: racks that something hides from here, drawn as plainly as possible. */
+  arrange(mirror: 0 | 1, cam: PerspectiveCamera, eye: Vector3, pix: number, finest: number, behind?: (x: number, z: number) => boolean) {
+    const { far, had, order, ball } = this, set = this.sets[mirror]!, last = had[mirror]!, n = mirror ? this.shown : this.at.length;
+    this.view.setFromProjectionMatrix(this.pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+    order.length = 0;
+    for (let i = 0; i < n; i++) {
+      const [x, z] = this.at[i]!;
+      ball.center.set(x, 1, z);
+      if (!this.view.intersectsSphere(ball)) continue;
+      far[i] = Math.hypot(x - eye.x, 1 - eye.y, z - eye.z); order.push(i);
+    }
+    order.sort((a, b) => far[a]! - far[b]!);
+    for (const kinds of set) for (const b of kinds) b.n = 0;
+    for (const i of order) {
+      const [x, z] = this.at[i]!, seen = 1 / (Math.max(0.4, far[i]! - 0.5) * pix), was = last[i]!; let l = 0;
+      if (!behind?.(x, z)) while (l < finest && seen > WORTH[l]! * (was > l ? 0.94 : 1.06)) l++;
+      last[i] = l;
+      const kinds = set[l]!, b = kinds[i % kinds.length]!, k = b.n++, M = b.mesh.instanceMatrix.array, L = b.light.array, S = b.seed.array;
+      for (let j = 0; j < 16; j++) M[k * 16 + j] = this.place[i * 16 + j]!;
+      for (let j = 0; j < 4; j++) L[k * 4 + j] = this.light[i * 4 + j]!;
+      S[k * 4] = this.seed[i]! * 100; S[k * 4 + 1] = this.seed[i]!;
+    }
+    for (const kinds of set) for (const b of kinds) {
+      b.mesh.count = b.n; b.mesh.visible = b.n > 0;
+      if (b.n) for (const a of [b.mesh.instanceMatrix, b.light, b.seed]) { a.clearUpdateRanges(); a.addUpdateRange(0, b.n * a.itemSize); a.needsUpdate = true; }
+    }
   }
 }
 
