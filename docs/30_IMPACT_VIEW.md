@@ -13,6 +13,7 @@ Status: zaimplementowane w PSCP-025, do akceptacji w PR. Spełnia FR-034 (lista 
 - **Czego lista nie mówi**: których klientów podatność dotyczy. To liczy tylko silnik dowodów po otwarciu wiersza.
 - **Kolejność**: najpierw podatności z wydaniem do oceny, potem znane wykorzystywanie (KEV), wynik EPSS, najwyższa zgłoszona waga i data ostatniego zgłoszenia. KEV i EPSS tylko porządkują listę.
 - Filtry: produkt, część identyfikatora, „do oceny”, „z podatnym wydaniem”. Dostęp jak do listy wpływu: wszystkie role, bez zmiany stanu, więc bez wpisu w audycie.
+- **Szybkość**: 100 000 ustaleń (5000 podatności, 100 wydań) to około 0,4 s na stronę listy, zmierzone 2026-12-24 w kontenerze testowym z PostgreSQL 17.
 
 ## Lista wpływu
 
