@@ -82,14 +82,14 @@ Na prośbę właściciela o mocniejsze animacje, grafikę i przejścia. Gotowe k
 
 **Sekcje przebudowane po uwagach właściciela z 2026-12-24:** planer luk, cztery pytania (role), opublikowana ≠ potwierdzona, instalacja i licencja, która stoi teraz zaraz po cenniku. Opis w docs/15 §8.
 
-**Płynność** zmierzona na komputerze właściciela skryptem `scripts/frames.mjs` (okno 1707×1270, ekran 120 Hz, wersja 155466a, cztery przejazdy przez całą stronę):
+**Płynność** zmierzona na komputerze właściciela skryptem `scripts/frames.mjs` (okno 1707×1270, ekran 120 Hz, przejazd przez całą stronę; RTX w wersji 155466a, Intel w 155466a i fbe5ca4):
 
 | Karta | Odstęp między obrazami, połowa i 95 na 100 | Praca karty na obraz |
 |---|---|---|
 | NVIDIA RTX 4060 Laptop | 8,3 i 8,5 ms (120 obrazów na sekundę) | 1,4–2,0 ms |
-| Intel UHD (zintegrowana), dwa przejazdy | 16,7 i około 17 ms (60 obrazów na sekundę) | 10–15 ms |
+| Intel UHD (zintegrowana), cztery przejazdy | 16,7 i około 17 ms (60 obrazów na sekundę) | 10–15 ms |
 
-Pojedyncze dłuższe odstępy, do 175 ms, zdarzają się na obu kartach, głównie przy otwarciu i na wejściu do planera. W trzecim przejeździe na Intelu strona przeszła w połowie na obrazy zapasowe, bo jeden pomiar przekroczył 60 ms. Teraz potrzeba sześciu takich pomiarów z rzędu, czyli około czterech sekund.
+Pojedyncze dłuższe odstępy, do 175 ms, zdarzają się na obu kartach, głównie przy otwarciu i na wejściu do planera. W piątym przejeździe na Intelu (155466a) strona przeszła w połowie na obrazy zapasowe, bo jeden pomiar przekroczył 60 ms. Od fbe5ca4 potrzeba sześciu takich pomiarów z rzędu, czyli około czterech sekund. W dwóch przejazdach po tej zmianie karta ani razu tak nie zwolniła, więc sama reguła nie sprawdziła się jeszcze w praktyce.
 
 **Dostępność.** Podpisy wszystkich dni i rozdziałów są stale dostępne dla czytników ekranu, każda scena ma opis słowny. Klawisz Tab dochodzi do każdej integracji na orbicie i przywraca początek strony, gdy fokus wraca do jego przycisków. Stany zawsze mają ikonę i słowo.
 

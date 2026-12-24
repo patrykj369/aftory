@@ -91,7 +91,7 @@ Afi patrzy na to, o czym mowa: na jadące wydanie, na szafę, która wróciła d
 | Opublikowana ≠ potwierdzona | ta sama hala tuż po historii, bez cięcia; nad trzema instalacjami trzy duże światła | trzy światła zapalają się, dwa gasną, licznik schodzi z 3 na 1; dzieje się samo, gdy sekcja wejdzie na ekran |
 | Funkcje | cztery rozdziały w jednym przejeździe przez studio | dwa buildy 4.2.1 obok siebie i światło, które je porównuje; dowód wlatuje do gniazda i zapisuje rekord; trzy kolejne stany; kampania, w której czwarta instalacja nie odpowiedziała i zamknięcie jest zablokowane |
 | Planer, cennik | otwarte plansze w HTML, w planerze sprawdzenia połączone kablami ze światłem | wstają w perspektywie, gdy wchodzą w ekran |
-| Role | osiem świateł instalacji i cztery pytania | te same światła zjeżdżają do grup, a liczby odpowiadają na wybrane pytanie |
+| Role | dziewięć świateł instalacji i cztery pytania | te same światła zjeżdżają do grup, a liczby odpowiadają na wybrane pytanie; na wejściu pytania zmieniają się raz same, każde stoi 8 s, a wskazanie myszą zatrzymuje czas |
 | Instalacja | mała szafa, obok polecenia z docs/49 i nazwy usług | polecenia wpisują się same, urządzenia wsuwają się na szyny i zapalają w kolejności startu usług |
 | Flota | hala z góry | kamera wznosi się i obraca, światła instalacji zapalają się od przodu; część zostaje podatna, nieaktualna albo nieznana |
 | Integracje | moduł wydania z Afim i sześć tabliczek na orbicie | wybrana (mysz, klawiatura, dotyk) wychodzi do przodu, a jej światło wpada do modułu |
