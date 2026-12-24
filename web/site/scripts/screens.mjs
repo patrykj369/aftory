@@ -49,8 +49,9 @@ await Promise.all(['en', 'pl'].flatMap((lang) => Object.entries(SHAPES).map(asyn
     await page.goto(`${server.url}?lang=${lang}#${address}`);
     await page.reload();
     await page.waitForSelector('main .panel, main table');
-    // the page around the picture says that the data are invented, so the demo's own bar is not repeated in each
-    await page.addStyleTag({ content: '.demo { --demo-bar-h: 0px !important; } .demo-bar { display: none !important; }' });
+    // the page around the picture says that the data are invented, so the demo's own bar is not repeated in each;
+    // the guide's invitation is for a first visit, not for a picture
+    await page.addStyleTag({ content: '.demo { --demo-bar-h: 0px !important; } .demo-bar, .guide-welcome { display: none !important; }' });
     await page.waitForTimeout(400);
     const png = join(tmp, `${name}-${lang}-${shape}.png`);
     await page.screenshot({ path: png });

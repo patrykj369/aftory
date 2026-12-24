@@ -147,6 +147,18 @@ describe('the page', () => {
     stored.mockRestore();
   });
 
+  it('offers to show a visitor around, once, and stores nothing', async () => {
+    const stored = vi.spyOn(Storage.prototype, 'setItem');
+    start();
+    fireEvent.click(await screen.findByRole('button', { name: 'Show me around' }));
+    expect(await screen.findByText(/^Step 1 of/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'PL' }));
+    expect(await screen.findByText(/^Krok 1 z/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Oprowadź mnie' })).toBeNull();
+    expect(stored).not.toHaveBeenCalled();
+    stored.mockRestore();
+  });
+
   it('explains a refusal', async () => {
     start();
     act(() => refuse('action'));

@@ -27,7 +27,7 @@ Danych nikt nie wpisał ręcznie do pliku. `tests/IntegrationTests/DemoRecording
 
 **Co gość może zmienić:** potwierdzić, przejąć i zamknąć alert, dodać i zmienić zadanie kampanii, zapisać kontakt z klientem, wybrać kanały swoich alertów, policzyć plan i go zatwierdzić. Plany policzył wcześniej prawdziwy planer dla każdego ustawienia i budżetu co 15 minut. Żadna z tych czynności nie zmienia stanu bezpieczeństwa, a demo nigdy go nie wylicza. Pozostałe czynności i pobieranie plików pokazują krótką informację, że działają w zainstalowanej Aftory.
 
-**Instrukcja:** przycisk „Instrukcja” działa jak w zainstalowanej Aftory ([docs/97](97_BUILT_IN_GUIDE.md)). Demo nie pokazuje zaproszenia na Przeglądzie, a postęp pamięta tylko do odświeżenia strony.
+**Instrukcja:** przycisk „Instrukcja” działa jak w zainstalowanej Aftory ([docs/97](97_BUILT_IN_GUIDE.md)). Na Przeglądzie gość widzi zaproszenie do oprowadzenia po głównych ekranach. Postęp i odpowiedź na zaproszenie są pamiętane tylko do odświeżenia strony.
 
 **Prywatność:** demo nie zapisuje niczego w przeglądarce i po wczytaniu nie wysyła żadnych zapytań. Strona prywatności to mówi.
 

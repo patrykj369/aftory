@@ -82,11 +82,11 @@ function stopInventedLinks(e: MouseEvent) {
   refuse(invented ? 'link' : 'file');
 }
 
-/** Keeps the guide's place while the language changes, in the page alone. Visitors came to look around, so nothing invites them. */
+/** Keeps the guide's place and the answer to its invitation while the language changes, in the page alone. */
 function pageMemory(): GuideMemory {
   const held = new Map<string, string>();
   return {
-    read: (kind, key) => held.get(key) ?? (kind === 'kept' ? '{"done":[],"welcomed":true}' : null),
+    read: (_, key) => held.get(key) ?? null,
     write: (_, key, value) => void held.set(key, value),
   };
 }
