@@ -92,6 +92,8 @@ Dla poważnego incydentu (PSCP-101, [docs/54](54_CRA_REPORTING_CLOCK.md) §1a) p
 
 Wpis w KEV pojawia się tylko, gdy istnieje, bo jego brak nie jest luką w danych.
 
+Pole „Podatne wersje” zawiera tylko wydania z zatwierdzoną decyzją „podatne”. Obok stoi `toCheck`: wydania zgłoszone pod tym numerem lub numerem powiązanym aliasem, bez zatwierdzonej decyzji dla tej podatności. Dzięki temu niepełna lista nie wygląda na pełną. Przy środku naprawczym `toCheck` wskazuje wydanie, którego żadna zatwierdzona decyzja nie nazywa naprawionym. Oba ostrzeżenia są też w kopiowanym tekście (PSCP-122).
+
 `cra_draft` v2 układa z zapisanych pól tekst. Tylko dla Administratora i Security Managera, tylko na adapterze lokalnym; adapter zewnętrzny daje `local_only_feature` i nie ma na to zgody. Listę braków pod tekstem i w skopiowanej wersji dodaje ekran z reguł, więc szkic, w którym model pominął brak, też go pokazuje. Szkic nie zapisuje się w sprawie i nigdzie nie jest wysyłany.
 
 ## 6. Kontrola tekstu

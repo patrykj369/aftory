@@ -225,6 +225,21 @@ describe('CRA material', () => {
     await waitFor(() => expect(get).toHaveBeenLastCalledWith('t1', 'k1', 'final_report', expect.anything()));
   });
 
+  it('says which releases still need a decision and names the linked identifier', async () => {
+    const open: CraMaterial = {
+      ...material,
+      linked: [{ vulnerabilityId: 'GHSA-xxxx-yyyy-zzzz', assessedReleases: 1 }],
+      fields: [
+        { key: 'versions', state: 'recorded', values: ['1.4.0'], record: null, toCheck: ['1.4.1 (app-b103)'] },
+        { key: 'corrective_measure', state: 'recorded', values: ['1.4.1 (app-b102)'], record: null, toCheck: ['1.4.1 (app-b102)'] },
+      ],
+    };
+    inside(<CraMaterialPanel tenant={member('viewer')} caseId="k1" client={{ getCraMaterial: () => Promise.resolve(open) }} aiClient={noAi} aiPollMs={5} />);
+    expect(await screen.findByText(/No approved decision yet: 1\.4\.1 \(app-b103\)/)).toBeTruthy();
+    expect(screen.getByText('No approved decision says that 1.4.1 (app-b102) is fixed.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'GHSA-xxxx-yyyy-zzzz' })).toBeTruthy();
+  });
+
   it('offers wording only to the roles that record the case', async () => {
     const answer = aiAnswer({ text: 'The case is about CVE-2026-0001.', notes: ['Check the dates.'] }, { feature: 'cra_draft' });
     show('operator', aiClient('cra_draft', answer));

@@ -4,6 +4,7 @@ using System.Globalization;
 using Aftory.Domain.Cra;
 using Aftory.Domain.Findings;
 using Aftory.Infrastructure.Cra;
+using Aftory.Infrastructure.Findings;
 using Aftory.Infrastructure.Persistence;
 using Aftory.Infrastructure.Persistence.Configurations;
 using Aftory.Infrastructure.Products;
@@ -33,15 +34,22 @@ public static class CraFieldStates
     public const string ByPerson = "by_person";
 }
 
-/// <summary>One field of the reporting platform and what Aftory's records hold for it.</summary>
-public sealed record CraDraftField(string Key, string State, IReadOnlyList<string> Values, DataRecord? Record = null);
+/// <summary>
+/// One field of the reporting platform and what Aftory's records hold for it. <c>ToCheck</c> names releases that may belong
+/// there but have no approved decision yet, so a list is not taken for a complete one, or for the corrective measure the
+/// release no approved decision calls fixed (PSCP-122).
+/// </summary>
+public sealed record CraDraftField(string Key, string State, IReadOnlyList<string> Values, DataRecord? Record = null, IReadOnlyList<string>? ToCheck = null);
+
+/// <summary>Another identifier a source links with the case's vulnerability (PSCP-120), with the assessed releases of the case's scope.</summary>
+public sealed record CraDraftLink(string VulnerabilityId, int AssessedReleases);
 
 /// <summary>
 /// The material for one report of a CRA case (PSCP-098, FR-099, docs/76 §5): the platform's fields for that stage with what
 /// Aftory knows and what is missing. It does not say whether a report is due, sends nothing and declares no compliance.
 /// </summary>
 public sealed record CraDraft(Guid CaseId, string Stage, string? VulnerabilityId, IReadOnlyList<CraDraftField> Fields, string Guide, DateTimeOffset AsOf,
-    string Kind = CraDraftKinds.Vulnerability);
+    string Kind = CraDraftKinds.Vulnerability, IReadOnlyList<CraDraftLink>? Linked = null);
 
 public static class CraDraftKinds
 {
@@ -54,7 +62,7 @@ public static class CraDraftKinds
 /// for its Single Reporting Platform (version 1.1, 2026-09-05), for a severe incident the points of CRA art. 14(4)
 /// (PSCP-101); a person checks it against the platform itself.
 /// </summary>
-public sealed class CraDrafts(AftoryDbContext db, CraCases cases)
+public sealed class CraDrafts(AftoryDbContext db, CraCases cases, VulnerabilityLinks links)
 {
     public const string Guide = "ENISA Single Reporting Platform field guide 1.1 (2026-09-05)";
     public const string IncidentGuide = "Regulation (EU) 2024/2847 (CRA), art. 14(4)";
@@ -81,11 +89,20 @@ public sealed class CraDrafts(AftoryDbContext db, CraCases cases)
             return new(caseId, stage, null, Incident(view, stage, product, warned, measure), IncidentGuide, newest, CraDraftKinds.SevereIncident);
         }
 
-        var affected = await db.Assessments.AsNoTracking()
-            .Where(a => a.VulnerabilityId == view.Case.VulnerabilityId && a.Status == AssessmentStatus.Approved && a.Outcome == AssessmentOutcome.Affected)
-            .Join(db.Releases, a => a.ReleaseId, r => r.Id, (a, r) => new { r.Id, r.ProductId, r.VersionLabel })
-            .Where(r => view.Case.ProductId == null || r.ProductId == view.Case.ProductId).OrderBy(r => r.VersionLabel).ToListAsync(ct);
-        var labels = await ReleaseLabels.ReadAsync(db, [.. affected.Select(a => a.Id)], ct);
+        var scope = await db.Releases.AsNoTracking().Where(r => view.Case.ProductId == null || r.ProductId == view.Case.ProductId)
+            .OrderBy(r => r.VersionLabel).ThenBy(r => r.ExternalId).Select(r => r.Id).ToListAsync(ct);
+        var linked = await links.ForAsync(id, scope, ct);
+        var identities = linked.Select(l => l.Id).Append(view.Case.VulnerabilityId!.Value).ToArray();
+        var decided = await db.Assessments.AsNoTracking()
+            .Where(a => identities.Contains(a.VulnerabilityId) && a.Status == AssessmentStatus.Approved && a.Outcome != AssessmentOutcome.Unknown)
+            .Select(a => new { a.ReleaseId, a.VulnerabilityId, a.Outcome }).ToListAsync(ct);
+        var own = decided.Where(a => a.VulnerabilityId == view.Case.VulnerabilityId).ToDictionary(a => a.ReleaseId, a => a.Outcome);
+        var affected = scope.Where(r => own.GetValueOrDefault(r) == AssessmentOutcome.Affected).ToList();
+        // Reported here or under a linked identifier, or decided as affected under one, but not decided for this one.
+        var suspected = (await db.Findings.AsNoTracking().Where(f => identities.Contains(f.VulnerabilityId)).Select(f => f.ReleaseId).Distinct().ToListAsync(ct))
+            .Concat(decided.Where(a => a.Outcome == AssessmentOutcome.Affected).Select(a => a.ReleaseId)).ToHashSet();
+        var toCheck = scope.Where(r => suspected.Contains(r) && !own.ContainsKey(r)).ToList();
+        var labels = await ReleaseLabels.ReadAsync(db, [.. affected.Concat(toCheck)], ct);
         var advisory = await db.Advisories.AsNoTracking().Where(a => (a.Identifier == id || a.Aliases.Contains(id)) && a.WithdrawnAt == null)
             .OrderByDescending(a => a.CvssScore != null).ThenBy(a => a.Identifier).FirstOrDefaultAsync(ct);
         var source = advisory is null ? null : new DataRecord("advisory", advisory.Identifier, advisory.Identifier);
@@ -93,7 +110,10 @@ public sealed class CraDrafts(AftoryDbContext db, CraCases cases)
         {
             Field("vulnerability", new DataRecord("vulnerability", id, id), id),
             Field("product", product, view.ProductName),
-            Field("versions", null, [.. affected.Select(a => labels[a.Id]).Distinct(StringComparer.Ordinal).Take(MaxVersions)]),
+            Field("versions", null, [.. affected.Select(r => labels[r]).Distinct(StringComparer.Ordinal).Take(MaxVersions)]) with
+            {
+                ToCheck = [.. toCheck.Select(r => labels[r]).Distinct(StringComparer.Ordinal).Take(MaxVersions)],
+            },
             Field("member_states", null, warned?.MemberStates ?? []),
             Field("aware_at", null, Time(view.Clock.AwareAt)),
         };
@@ -108,7 +128,8 @@ public sealed class CraDrafts(AftoryDbContext db, CraCases cases)
             fields.Add(Field("description", source, advisory?.Summary));
             fields.Add(Field("severity", source, advisory is null ? null : SnakeEnumPublic.ToWire(advisory.Severity),
                 advisory?.CvssScore is { } score ? $"CVSS {score.ToString("0.0", CultureInfo.InvariantCulture)}" : null));
-            fields.Add(measure);
+            // A measure can be a release nobody approved as fixed, or a mitigation in an affected one; the reader is told.
+            fields.Add(release is null || own.GetValueOrDefault(release.Id) == AssessmentOutcome.Fixed ? measure : measure with { ToCheck = [measure.Values[^1]] });
             fields.Add(Person("user_measures"));
             fields.Add(Person("sensitivity"));
         }
@@ -120,7 +141,8 @@ public sealed class CraDrafts(AftoryDbContext db, CraCases cases)
             fields.Add(Person("actor"));
         }
 
-        return new(caseId, stage, id, fields, Guide, advisory is not null && advisory.UpdatedAt > newest ? advisory.UpdatedAt : newest);
+        return new(caseId, stage, id, fields, Guide, advisory is not null && advisory.UpdatedAt > newest ? advisory.UpdatedAt : newest,
+            Linked: [.. linked.Select(l => new CraDraftLink(l.Identifier, l.AssessedReleases))]);
     }
 
     /// <summary>What art. 14(4) asks of an incident at each stage. Aftory has the case's facts; what happened and why a person writes.</summary>

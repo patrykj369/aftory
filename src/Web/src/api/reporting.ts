@@ -3,6 +3,7 @@
 // rules on the server, so they are the same with AI off; reading them changes nothing.
 import { api } from './client';
 import type { DataRecord, DataRow } from './questions';
+import type { LinkedVulnerability } from './vulnerabilities';
 
 export const summarySubjects = ['campaign_report', 'fleet_report', 'vulnerability', 'evidence_gaps'] as const;
 export type SummarySubject = (typeof summarySubjects)[number];
@@ -77,6 +78,8 @@ export interface CraMaterialField {
   state: 'recorded' | 'missing' | 'by_person';
   values: string[];
   record: DataRecord | null;
+  /** Releases that may belong here but have no approved decision yet (PSCP-122). */
+  toCheck?: string[] | null;
 }
 
 export interface CraMaterial {
@@ -85,6 +88,8 @@ export interface CraMaterial {
   kind: 'vulnerability' | 'severe_incident';
   vulnerabilityId: string | null;
   fields: CraMaterialField[];
+  /** Other identifiers a source links by an alias (PSCP-120); null for an incident. */
+  linked?: LinkedVulnerability[] | null;
   guide: string;
   asOf: string;
 }

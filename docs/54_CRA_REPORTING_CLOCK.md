@@ -55,6 +55,8 @@ Reguły: raport końcowy podatności dopiero po środku naprawczym, incydentu do
 
 `cra_cases` i `cra_steps` są tylko do dopisywania (wyzwalacze, docs/47 §5) i objęte RLS. Każde otwarcie i krok w audycie (`cra.case_opened`, `cra.step_recorded`); nazwa incydentu do audytu nie trafia.
 
+Na ekranie sprawy przy środku naprawczym wybiera się wydanie z poprawką z listy wydań produktu (etykieta i identyfikator builda). Po zapisaniu kroku formularz proponuje następny z bieżącym czasem; każdy inny krok nadal można wybrać (PSCP-122).
+
 ## 4. Dostęp
 
 Otwiera sprawy i zapisuje kroki Security Manager albo Administrator: to decyzja regulacyjna producenta. Każda rola, w tym viewer, czyta sprawy, ślad i podpowiedzi. Trasy w macierzy docs/47 §7; sprawa innej organizacji daje 404 (`CrossTenantSweepTests`). Kontrakt draft.35, incydenty draft.53.

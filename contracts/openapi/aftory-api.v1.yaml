@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Aftory API
-  version: 1.0.0-draft.62
+  version: 1.0.0-draft.63
   summary: Versioned HTTP contract of the Aftory platform (PSCP-004).
   description: |
     Contract-first description of the MVP API (docs/06 §3). `x-aftory-status` says whether an
@@ -10431,8 +10431,12 @@ components:
         note: { type: [string, 'null'] }
     CustomerNoticeDetail:
       type: object
-      required: [notice, current, content, overrides, recipients, scopeChanged, emailAvailable, maySend, revisions, events, deliveries]
+      required: [notice, current, content, overrides, recipients, scopeChanged, emailAvailable, maySend, revisions, events, deliveries, linked]
       properties:
+        linked:
+          type: array
+          items: { $ref: '#/components/schemas/LinkedVulnerability' }
+          description: Other identifiers a source links by an alias; assessments under them are not used by the notice.
         notice: { $ref: '#/components/schemas/CustomerNotice' }
         current: { $ref: '#/components/schemas/NoticeRevision' }
         content: { $ref: '#/components/schemas/NoticeContent' }
@@ -10718,6 +10722,17 @@ components:
                 description: missing is empty in Aftory; by_person is something Aftory does not keep.
               values: { type: array, items: { type: string } }
               record: { oneOf: [{ $ref: '#/components/schemas/DataRecord' }, { type: 'null' }] }
+              toCheck:
+                type: [array, 'null']
+                items: { type: string }
+                description: >-
+                  For versions: releases reported under this vulnerability or a linked identifier without an approved
+                  decision for this vulnerability; the list of values is not complete while this is not empty. For
+                  corrective_measure: the named release, when no approved decision calls it fixed.
+        linked:
+          type: [array, 'null']
+          items: { $ref: '#/components/schemas/LinkedVulnerability' }
+          description: Other identifiers a source links by an alias; null for an incident.
         guide: { type: string, description: The field guide or the provision the list follows. }
         asOf: { type: string, format: date-time }
     AiTask:
