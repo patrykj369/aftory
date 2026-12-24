@@ -156,9 +156,15 @@ export class Path {
 export class Lit {
   readonly mesh: Mesh; readonly u: ShaderMaterial['uniforms'];
   constructor(e: Engine, tex: Texture, w: number, h: number, o: { gain?: number; mask?: boolean; crop?: readonly [number, number, number, number] } = {}) {
-    const m = e.material(SCREEN_V, SCREEN_F, { uMap: { value: tex }, uGain: { value: o.gain ?? 1.5 }, uOn: { value: 1 }, uWipe: { value: -1 }, uMask: { value: o.mask ? 1 : 0 }, uCrop: { value: new Vector4(...(o.crop ?? [0, 0, 1, 1])) }, uTintC: { value: new Vector3(1, 1, 1) } });
+    const m = e.material(SCREEN_V, SCREEN_F, { uMap: { value: tex }, uGain: { value: o.gain ?? 1.5 }, uOn: { value: 1 }, uWipe: { value: -1 }, uMask: { value: o.mask ? 1 : 0 }, uCrop: { value: new Vector4(...(o.crop ?? [0, 0, 1, 1])) }, uTintC: { value: new Vector3(1, 1, 1) },
+      uBase: { value: new Vector3(0.003, 0.007, 0.0176) }, uShake: { value: new Vector3() }, uRow: { value: [0, 1, 2, 3].map(() => new Vector4()) }, uVeil: { value: [new Vector4(), new Vector4()] }, uHide: { value: new Vector2() },
+    });
     this.u = m.uniforms; this.mesh = new Mesh(new PlaneGeometry(w, h), m);
   }
+  /** Row i lights up: its edges as parts of the picture's height from the top, how much, 0 blue to 1 pale. */
+  row(i: number, top: number, bottom: number, k: number, pale = 0) { (this.u.uRow!.value as Vector4[])[i]!.set(1 - bottom, 1 - top, k, pale); }
+  /** A part that is not written yet: its box as parts of the picture from the top left, and how much of it is hidden. */
+  veil(i: 0 | 1, x0: number, y0: number, x1: number, y1: number, k: number) { (this.u.uVeil!.value as Vector4[])[i]!.set(x0, 1 - y1, x1, 1 - y0); (this.u.uHide!.value as Vector2).setComponent(i, k); }
   place(x: number, y: number, z: number, ry = 0, rx = 0) { this.mesh.position.set(x, y, z); this.mesh.rotation.set(rx, ry, 0, 'YXZ'); return this; }
 }
 

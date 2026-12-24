@@ -63,24 +63,22 @@ function header(x: Ctx, w: number, h: number, crumb: string, right?: string, siz
   if (right) { type(x, size - 1, 500, C.muted); const m = x.measureText(right).width; box(x, w - 24 - m - 20, h / 2 - 13, m + 20, 26, 13, undefined, 'rgba(200,220,255,0.24)'); type(x, size - 1, 500, C.muted); text(x, right, w - 34 - m, h / 2 + size * 0.34); }
 }
 
-export interface ConsoleRow { state: NodeState; version: string; flash: number }
-export const CONSOLE = { w: 960, h: 540 };
+export interface ConsoleRow { state: NodeState; version: string }
+/** `row`: where its first row starts and how far the next one is */
+export const CONSOLE = { w: 960, h: 540, row: [162, 92] } as const;
 /** The installed base of release 4.2.1: the big screen over the hall. */
-export function consoleView(s: Screen, t: Copy, day: number, rows: ConsoleRow[], quiet = 0) {
-  const d = t.days, ok = rows.filter((r) => r.state === 'fixed').length, { w, h } = CONSOLE;
-  const q = Math.round(quiet * 24) / 24;
-  s.paint(`${day}|${rows.map((r) => `${r.state}${r.version}${Math.round(r.flash * 12)}`).join()}|${q}`, (x) => {
+export function consoleView(s: Screen, t: Copy, day: number, rows: ConsoleRow[]) {
+  const d = t.days, ok = rows.filter((r) => r.state === 'fixed').length, { w, h, row: [first, step] } = CONSOLE;
+  s.paint(`${day}|${rows.map((r) => `${r.state}${r.version}`).join()}`, (x) => {
     x.fillStyle = C.bg; x.fillRect(0, 0, w, h);
-    x.globalAlpha = 1 - q;
     header(x, w, 58, `${t.features.chapters[2]!.tag} / 4.2.1`, undefined, 17);
     type(x, 17, 500, C.muted); const dw = 26 + (day > 9 ? 12 : 0);
     text(x, d.day, w - 34 - dw, 35, 'right'); type(x, 23, 700); text(x, String(day), w - 32, 37, 'right');
     type(x, 16, 550, C.muted, 1.4); text(x, t.features.release.title.toUpperCase(), 34, 120); const rw = x.measureText(t.features.release.title.toUpperCase()).width;
     type(x, 64, 780, C.text, -3); text(x, '4.2.1', 34 + rw + 20, 128);
     rows.forEach((r, i) => {
-      const y = 162 + i * 92, ink = STATE_INK[r.state];
+      const y = first + i * step, ink = STATE_INK[r.state];
       rule(x, 34, y, w - 34);
-      if (r.flash > 0) { x.save(); x.globalAlpha = (1 - q) * r.flash * 0.34; x.fillStyle = r.state === 'fixed' ? '#2968e8' : '#6f86ad'; x.fillRect(18, y + 5, w - 36, 82); x.restore(); }
       type(x, 27, 640); text(x, d.nodes[i]!, 34, y + 56);
       type(x, 23, 450, C.muted); text(x, r.version, 400, y + 56);
       stateIcon(x, r.state, 588, y + 33, 28, ink);
@@ -93,12 +91,12 @@ export function consoleView(s: Screen, t: Copy, day: number, rows: ConsoleRow[],
   });
 }
 
-export const RELEASE = { w: 800, h: 480 };
-/** One build of release 4.2.1; `scan` 0..1 uncovers its digest from the left. */
-export function releaseView(s: Screen, t: Copy, i: 0 | 1, scan: number, differs: number) {
+/** `digest`: the box its digest stands in, `differs`: the box of the comparison (left, top, right, bottom) */
+export const RELEASE = { w: 800, h: 480, digest: [110, 298, 512, 334], differs: [26, 348, 774, 452] } as const;
+/** One build of release 4.2.1; `differs`: what is not the same in the other one stands out. */
+export function releaseView(s: Screen, t: Copy, i: 0 | 1, differs: boolean) {
   const r = t.features.release, [build, digest] = t.features.builds[i]!, [other, digest2] = t.features.builds[(1 - i) as 0 | 1]!, { w, h } = RELEASE;
-  const k = Math.round(scan * 40), q = Math.round(differs * 12) / 12;
-  s.paint(`${k}|${q}`, (x) => {
+  s.paint(String(differs), (x) => {
     x.fillStyle = C.bg; x.fillRect(0, 0, w, h);
     header(x, w, 56, `${r.app} / 4.2.1`, r.immutable, 17);
     type(x, 16, 550, C.muted, 1.4); text(x, r.title.toUpperCase(), 32, 102);
@@ -107,92 +105,86 @@ export function releaseView(s: Screen, t: Copy, i: 0 | 1, scan: number, differs:
     rule(x, 32, 256, w - 32);
     type(x, 17, 450, C.muted); text(x, r.digest, 32, 290); text(x, r.sbom, 520, 290);
     fit(x, r.sbomV, w - 552, 21, 550, C.text); text(x, r.sbomV, 520, 321);
-    // the digest settles character by character; where the other build differs, it stands out
-    const n = digest.length, done = (k / 40) * (n + 6), p0 = 'sha256:'.length; let px = 32;
-    for (let c = 0; c < n; c++) {
-      const known = c < done - 6 || c < p0, near = c < done, ch = known ? digest[c]! : near ? '0123456789abcdef'[(c * 7 + k * 5) % 16]! : '·';
-      const mark = q > 0 && c >= p0 && digest[c] !== digest2[c];
-      type(x, 23, mark ? 700 : 520, known ? (mark && q > 0.5 ? C.accent : C.text) : C.dim);
+    const p0 = 'sha256:'.length; let px = 32;
+    for (let c = 0; c < digest.length; c++) {
+      const mark = differs && c >= p0 && digest[c] !== digest2[c], ch = digest[c]!;
+      type(x, 23, mark ? 700 : 520, mark ? C.accent : C.text);
       text(x, ch, px + 7, 323, 'center'); px += c < p0 ? x.measureText(ch).width + 1.5 : 14.6;
     }
-    x.globalAlpha = q; x.translate(0, (1 - q) * 14);
     box(x, 32, 356, w - 64, 88, 12, '#0c1a30', 'rgba(128,181,255,0.42)');
     type(x, 42, 300, C.accent); text(x, '≠', 56, 414);
     type(x, 17, 450, C.muted); text(x, `${r.compare} ${other}`, 104, 391); type(x, 22, 640); text(x, r.differs, 104, 421);
   });
 }
 
-export const RECORD = { w: 800, h: 500 };
-/** A record of evidence; its rows are written as the evidence arrives. */
-export function recordView(s: Screen, t: Copy, shown: number) {
-  const r = t.features.record, { w, h } = RECORD, k = Math.round(shown * r.rows.length * 10) / 10;
-  s.paint(String(k), (x) => {
+/** `rows`: where they start and end */
+export const RECORD = { w: 800, h: 500, rows: [140, 472] } as const;
+/** A record of evidence. */
+export function recordView(s: Screen, t: Copy) {
+  const r = t.features.record, { w, h, rows: [top, end] } = RECORD, step = (end - top) / r.rows.length;
+  s.paint('', (x) => {
     x.fillStyle = C.bg; x.fillRect(0, 0, w, h);
     header(x, w, 56, `${t.features.chapters[1]!.tag} / EV-20931`, r.valid, 17);
     type(x, 32, 720, C.text, -0.6); text(x, r.title, 32, 112);
     r.rows.forEach(([a, b], i) => {
-      const y = 140 + i * (332 / r.rows.length), on = Math.min(1, Math.max(0, k - i)), last = i === r.rows.length - 1, mid = y + 332 / r.rows.length / 2 + 7;
-      rule(x, 32, y, w - 32);
-      x.globalAlpha = 0.35 + 0.65 * on; type(x, 19, 450, C.muted); text(x, a, 32, mid);
-      x.globalAlpha = on;
+      const y = top + i * step, last = i === r.rows.length - 1, mid = y + step / 2 + 7;
+      rule(x, 32, y, w - 32); type(x, 19, 450, C.muted); text(x, a, 32, mid);
       if (last) stateIcon(x, 'fixed', 238, mid - 18, 23);
       fit(x, b, w - 300, 21, last ? 680 : 520, last ? C.accent : C.text); text(x, b, last ? 270 : 238, mid);
-      x.globalAlpha = 1;
     });
   });
 }
 
-export const TREE = { w: 800, h: 500 };
+/** `row`: where its first row starts and how far the next one is */
+export const TREE = { w: 800, h: 500, row: [148, 84] } as const;
 /** One customer's installation, node by node; `lit` counts the nodes that have reported. */
 export function treeView(s: Screen, t: Copy, lit: number) {
-  const tr = t.features.tree, { w, h } = TREE, k = Math.round(lit * 10) / 10;
-  s.paint(String(k), (x) => {
+  const tr = t.features.tree, { w, h, row: [first, step] } = TREE;
+  s.paint(String(lit), (x) => {
     x.fillStyle = C.bg; x.fillRect(0, 0, w, h);
     header(x, w, 56, `${t.features.chapters[2]!.tag} / ${tr.customer}`, tr.scope, 17);
     type(x, 32, 720, C.text, -0.6); text(x, tr.customer, 32, 114); const m = x.measureText(tr.customer).width; type(x, 26, 450, C.muted); text(x, `/ ${tr.install}`, 32 + m + 12, 114);
     tr.nodes.forEach(([n, st, why], i) => {
-      const y = 148 + i * 84, on = Math.min(1, Math.max(0, k - i)), s0 = (on > 0.5 ? st : 'unknown') as NodeState, ink = STATE_INK[s0];
+      const y = first + i * step, on = i < lit, s0 = (on ? st : 'unknown') as NodeState, ink = STATE_INK[s0];
       rule(x, 32, y, w - 32);
-      if (on > 0 && on < 1) { x.globalAlpha = Math.sin(on * Math.PI) * 0.4; x.fillStyle = '#2968e8'; x.fillRect(20, y + 4, w - 40, 76); x.globalAlpha = 1; }
       stateIcon(x, s0, 34, y + 30, 25, ink); type(x, 25, 640); text(x, n, 74, y + 51);
       fit(x, t.days.stamp[s0]!, 180, 23, 600, ink); text(x, t.days.stamp[s0]!, 252, y + 51);
-      type(x, 19, 450, C.muted); if (on > 0.5) { const l = wrap(x, why, w - 486).slice(0, 2); l.forEach((q, j) => text(x, q, 454, y + (l.length > 1 ? 38 + j * 25 : 50))); }
+      type(x, 19, 450, C.muted); if (on) { const l = wrap(x, why, w - 486).slice(0, 2); l.forEach((q, j) => text(x, q, 454, y + (l.length > 1 ? 38 + j * 25 : 50))); }
     });
   });
 }
 
-export const CAMPAIGN = { w: 560, h: 700 };
-/** A campaign that cannot be closed while one installation is unknown. */
-export function campaignView(s: Screen, t: Copy, done: number, shake: number) {
-  const c = t.features.campaign, { w, h } = CAMPAIGN, k = Math.round(done * 20) / 20, q = Math.round(shake * 8) / 8;
-  s.paint(`${k}|${q}`, (x) => {
+/** `bar`: its box (left, top, right, bottom), `button`: where the button starts and ends */
+export const CAMPAIGN = { w: 560, h: 700, bar: [32, 164, 528, 174], button: [540, 610] } as const;
+/** A campaign that cannot be closed while one installation is unknown; `done`: how many have answered. */
+export function campaignView(s: Screen, t: Copy, done: number) {
+  const c = t.features.campaign, { w, h, bar } = CAMPAIGN;
+  s.paint(String(done), (x) => {
     x.fillStyle = C.bg; x.fillRect(0, 0, w, h);
     header(x, w, 56, c.id, undefined, 18);
     type(x, 31, 720, C.text, -0.6); wrap(x, c.title, w - 64).slice(0, 2).forEach((l, i) => text(x, l, 32, 108 + i * 38));
-    box(x, 32, 164, w - 64, 10, 5, 'rgba(200,220,255,0.12)'); box(x, 32, 164, Math.max(10, ((w - 64) * k) / c.items.length), 10, 5, '#3b78f0');
-    type(x, 19, 480, C.muted); text(x, c.progress(Math.floor(k + 0.02)), 32, 206);
+    box(x, bar[0], bar[1], bar[2] - bar[0], 10, 5, 'rgba(200,220,255,0.12)'); if (done) box(x, bar[0], bar[1], ((bar[2] - bar[0]) * done) / c.items.length, 10, 5, '#3b78f0');
+    type(x, 19, 480, C.muted); text(x, c.progress(done), 32, 206);
     c.items.forEach(([n, st, why], i) => {
-      const y = 232 + i * 74, on = k >= i + 0.98, s0 = (on ? st : 'unknown') as NodeState;
+      const y = 232 + i * 74, on = i < done, s0 = (on ? st : 'unknown') as NodeState;
       rule(x, 32, y, w - 32); stateIcon(x, s0, 34, y + 25, 25); type(x, 23, 640); text(x, n, 76, y + 34); fit(x, why, w - 120, 18, 450, C.muted); if (on || i === 3) text(x, why, 76, y + 59);
     });
-    const y = 548, sh = Math.sin(q * 25) * q * 7;
-    box(x, 32 + sh, y, w - 64, 54, 12, '#111d31', 'rgba(200,220,255,0.18)'); type(x, 20, 600, C.dim); text(x, c.close, w / 2 + sh, y + 34, 'center');
+    const y = 548;
+    box(x, 32, y, w - 64, 54, 12, '#111d31', 'rgba(200,220,255,0.18)'); type(x, 20, 600, C.dim); text(x, c.close, w / 2, y + 34, 'center');
     type(x, 19, 640, C.text); text(x, c.lock[0]!, 32, y + 88); type(x, 18, 450, C.muted); wrap(x, c.lock[1]!, w - 64).slice(0, 2).forEach((l, i) => text(x, l, 32, y + 114 + i * 23));
   });
 }
 
 export const LABEL = { w: 700, h: 200 };
-/** The plate on a release module: version, build and digest. */
-export function labelView(s: Screen, t: Copy, i: 0 | 1, shown: number, name?: string) {
-  const [build, digest] = t.features.builds[i]!, { w, h } = LABEL, k = Math.round(shown * 24) / 24;
-  s.paint(`${k}|${name ?? ''}`, (x) => {
+/** The plate on a release module: version, build and digest; or a name. */
+export function labelView(s: Screen, t: Copy, i: 0 | 1, name?: string) {
+  const [build, digest] = t.features.builds[i]!, { w, h } = LABEL;
+  s.paint(name ?? '', (x) => {
     x.fillStyle = '#04070c'; x.fillRect(0, 0, w, h);
     if (name) { type(x, 92, 760, '#e8eefa', -3); text(x, name, w / 2, 132, 'center'); return; }
     type(x, 19, 560, '#8fa2c0', 2.4); text(x, t.features.release.title.toUpperCase(), 32, 50);
     type(x, 128, 800, '#eef3fc', -7); text(x, '4.2.1', 24, 164);
-    x.globalAlpha = k; x.beginPath(); x.save(); x.rect(0, 0, w * k + 1, h); x.clip();
     type(x, 27, 560, '#dfe8f8'); text(x, build, w - 32, 98, 'right'); type(x, 25, 480, '#80b5ff'); text(x, digest, w - 32, 142, 'right');
-    x.restore();
   });
 }
 

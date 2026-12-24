@@ -249,7 +249,9 @@ export class Hall implements World {
 
       // Aftory's view of the same three
       const day = DAYS.reduce((a, [f], i) => (p >= f - 0.01 ? i : a), 0), quiet = smooth(seg(p, 0.962, 0.99));
-      consoleView(this.console, T, beats[day]!.day, [0, 1, 2].map((i) => installation(p, i)), quiet);
+      const rows = [0, 1, 2].map((i) => installation(p, i)); consoleView(this.console, T, beats[day]!.day, rows);
+      rows.forEach((r, i) => { const y = CONSOLE.row[0] + i * CONSOLE.row[1]; this.consoleLit.row(i, (y + 4) / CONSOLE.h, (y + 87) / CONSOLE.h, r.flash * 0.34, r.state === 'fixed' ? 0 : 1); });
+      this.consoleLit.veil(0, -1, -1, 2, 2, quiet);
       this.consoleLit.u.uOn!.value = seg(p, 0.115, 0.16);
       this.consoleLit.u.uGain!.value = 1.7 * back; this.bigMat.uniforms.uGain!.value = 2.4 * seg(p, 0.1, 0.13) * back;
 
@@ -298,7 +300,7 @@ export class Hall implements World {
       this.rows.each(DARK, DARK + 1, (x, z, i, o) => { each(x, z, i, o); mark(o, GLOW.affected); });
       const st = this.deskMat.uniforms.uState!.value as Vector4; st.set(...GLOW.stale);
       deskView(this.monitor, this.t, { state: 'stale', version: '4.2.1' }); this.deskLit.u.uOn!.value = 1; this.deskLit.u.uGain!.value = 0.8;
-      this.consoleLit.u.uOn!.value = 1; this.consoleLit.u.uGain!.value = 1.7; this.bigMat.uniforms.uGain!.value = 2.4; consoleView(this.console, this.t, 40, [0, 1, 2].map((i) => installation(0.92, i)), 0);
+      this.consoleLit.u.uOn!.value = 1; this.consoleLit.u.uGain!.value = 1.7; this.bigMat.uniforms.uGain!.value = 2.4; consoleView(this.console, this.t, 40, [0, 1, 2].map((i) => installation(0.92, i))); this.consoleLit.veil(0, 0, 0, 1, 1, 0); for (let i = 0; i < 3; i++) this.consoleLit.row(i, 0, 0, 0);
       const L = this.path.length;
       for (let i = 0; i < 4; i++) this.path.pulse(i, mix(L + 2, -2, ((c.t * 0.07 + i / 4) % 1)), -1.6, 0.9, i === 0 ? 1 : 0);
       this.path.level(0.5); this.branch.level(0.4); this.home.level(0.4); this.sparks.forEach((s) => s.show([0, 0, 0], 0));

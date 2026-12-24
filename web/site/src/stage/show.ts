@@ -13,7 +13,7 @@ import { Hall, INTRO, dayNumber } from './hall';
 import { guess } from './mode';
 import type { Clock, Part } from './part';
 import { isTall, room, track, type View, type Win } from './shots';
-import type { Studio } from './studio';
+import { Studio } from './studio';
 
 interface Slot { el: HTMLElement; name: string; top: number; height: number; caps: HTMLElement[]; now: HTMLElement | null; key: string; told: boolean; win: Win }
 /** `own`: the element sits in its section (and moves with it), not in the layer over the picture */
@@ -26,21 +26,21 @@ const FULL = 13.5, ROOM = 9.5;     // milliseconds of the graphics card: too man
 const wish = () => (window.matchMedia('(pointer: coarse)').matches ? 2 : 3);
 
 export class Show {
-  private e: Engine; private hall: Hall; private studio: Studio | null = null;
+  private e: Engine; private hall: Hall; private studio: Studio;
   private parts: Record<string, Part> = {};
   private slots: Slot[] = []; private tags = new Map<string, Mark>();
   private path = new Map<string, (u: number) => View>();
   private raf = 0; private last = 0; private t = 0; private intro = 0; private odd = false;
   private at = { name: '', u: 0, v: 0 };
   private ptr = { x: 0, y: 0, tx: 0, ty: 0, k: 0, on: false };
-  private times: number[] = []; private slow = 0; private rest = 0; private top = wish(); private judged = 0;
-  private closed = false; private ro: ResizeObserver; private v = new Vector3(); private hidden = false; private wanted = false;
+  private times: number[] = []; private slow = 0; private rest = 0; private top = wish(); private judged = 0; private raised = -1;
+  private closed = false; private ro: ResizeObserver; private v = new Vector3(); private hidden = false; private awaited = false;
 
-  constructor(private host: HTMLElement, canvas: HTMLCanvasElement, gl: WebGL2RenderingContext, private copy: Copy, private onFail: () => void) {
+  constructor(private host: HTMLElement, canvas: HTMLCanvasElement, gl: WebGL2RenderingContext, copy: Copy, private onFail: () => void) {
     this.e = new Engine(canvas, gl); this.e.tier = this.top;
     canvas.addEventListener('webglcontextlost', (ev) => { ev.preventDefault(); if (!this.closed) this.fail(); });
     this.size();
-    this.hall = new Hall(this.e, copy);
+    this.hall = new Hall(this.e, copy); this.studio = new Studio(this.e, copy);
     this.parts.story = this.hall.story; this.parts.fleet = this.hall.fleet;
     document.querySelectorAll<HTMLElement>('[data-tag]').forEach((el) => this.tags.set(el.dataset.tag!, { el, own: !host.contains(el), low: el.classList.contains('tag--low'), w: 0, h: 0 }));
     this.ro = new ResizeObserver(() => { this.measure(); this.wake(); });
@@ -49,6 +49,7 @@ export class Show {
   async open() {
     await this.e.prepare(this.hall);
     if (this.closed) return;
+    this.hall.scene.children.forEach((o) => this.e.warm(o)); this.e.warmTrail();
     document.querySelectorAll<HTMLElement>('[data-part]').forEach((el) => this.slots.push({ el, name: el.dataset.part!, top: 0, height: 0, caps: [...el.querySelectorAll<HTMLElement>('[data-cap]')], now: el.querySelector('[data-now]'), key: '', told: false, win: { w: 0, h: 0 } }));
     this.measure();
     if (!this.settle()) { this.fail(); return; }
@@ -60,6 +61,7 @@ export class Show {
     document.documentElement.addEventListener('pointerleave', this.offPointer);
     this.frame(performance.now());
     this.host.classList.add('is-live');
+    void this.furnish();
   }
 
   close() {
@@ -98,16 +100,15 @@ export class Show {
     }
   }
 
-  /** The studio is built once the page nears it, or when there is nothing else to do. */
-  private async fetchStudio() {
-    if (this.wanted) return;
-    this.wanted = true;
-    const { Studio } = await import('./studio');
+  /** The rest of the set is made in small steps in the pauses between the pictures, faster if somebody waits for it. */
+  private async furnish() {
+    const { studio: s, e } = this;
+    const pause = () => new Promise<void>((go) => { if (this.awaited || !window.requestIdleCallback) setTimeout(go, this.awaited ? 0 : 30); else window.requestIdleCallback(() => go(), { timeout: 200 }); });
+    for (const _ of s.build()) { await pause(); if (this.closed) return; }
+    await e.prepare(s);
+    for (const o of s.scene.children) { if (this.closed) return; e.warm(o); await pause(); }
     if (this.closed) return;
-    const s = new Studio(this.e, this.copy);
-    await this.e.prepare(s);
-    if (this.closed) return;
-    this.studio = s; Object.assign(this.parts, s.parts); this.wake();
+    Object.assign(this.parts, s.parts); this.wake();
   }
 
   private frame = (now: number) => {
@@ -118,7 +119,6 @@ export class Show {
     // the part that covers most of the window
     let best: Slot | null = null, most = 0;
     for (const s of this.slots) { const k = Math.min(s.top + s.height, y + vh) - Math.max(s.top, y); if (k > most) { most = k; best = s; } }
-    if (!this.studio && this.slots.some((s) => !this.parts[s.name] && s.top - y < vh * 3 && s.top + s.height > y - vh)) void this.fetchStudio();
     if (!best || most < 2) { this.hideTags(); this.at.name = ''; return; }  // covered: the next scroll wakes it
     const goal = (y - best.top) / Math.max(1, best.height - vh), a = this.at;
     if (a.name !== best.name) { a.name = best.name; a.u = goal; a.v = 0; this.e.cut(); } else {
@@ -127,6 +127,7 @@ export class Show {
       for (let i = 0; i < n; i++) { a.v += ((goal - a.u) * SPRING - a.v * c) * h; a.u += a.v * h; }
     }
     const part = this.parts[a.name];
+    this.awaited = !part;
     if (!part) { this.host.classList.add('is-empty'); this.raf = requestAnimationFrame(this.frame); return; }
     this.host.classList.remove('is-empty');
 
@@ -228,10 +229,13 @@ export class Show {
   private weigh(now: number) {
     const { e } = this, ms = e.meter.ms, was = e.tier;
     if (now - this.judged < 700) return;
-    this.judged = now;
-    if (ms > FULL && was > 0) this.quality(was - 1);
-    else if (ms > 60) { this.fail(); return; }
-    else if (was < this.top && ms * (TIERS[was + 1]!.px / TIERS[was]!.px) < ROOM) this.quality(was + 1);
+    this.judged = now; this.slow = ms > FULL ? this.slow + 1 : 0;
+    if (was > 0 && (this.slow > 1 || ms > FULL * 2)) {
+      // it was tried and it was too much: no second try
+      if (this.raised === was) this.top = was - 1;
+      this.slow = 0; this.quality(was - 1);
+    } else if (ms > 60) { this.fail(); return; }
+    else if (was < this.top && ms * (TIERS[was + 1]!.px / TIERS[was]!.px) < ROOM) this.quality(this.raised = was + 1);
     this.host.dataset.ms = ms.toFixed(1);
   }
   /** While the page rests: a graphics card that has woken up may manage a step more. */

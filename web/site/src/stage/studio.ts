@@ -65,11 +65,12 @@ export class Studio implements World {
   readonly look: Look = {
     fog: [0.0003, 0.0007, 0.0019, 0.022], glow: [0.0055, 0.019, 0.066, 0.42], glowDir: [0, 0.02, -1], room: [[-11, 0, -9], [11, 7, 9], [0, 1.1, 1.2]], expo: 2.6,
   };
-  readonly parts: Record<string, Part>;
+  readonly parts: Record<string, Part> = {};
   private sets: Record<string, Object3D[]> = { features: [], orbit: [], zero: [], finale: [] };
-  private floor: Vector4; private spark: Spark; private path: Path;
-  private module: BufferGeometry; private sealG: BufferGeometry; private marks: Record<string, Screen> = {};
+  private floor = new Vector4(0, 0.4, 3.4, 1); private spark!: Spark; private path!: Path;
+  private module!: BufferGeometry; private sealG!: BufferGeometry; private marks: Record<string, Screen> = {};
 
+  /** Only the light of the room; the things in it are made by build(). */
   constructor(private e: Engine, private t: Copy) {
     this.env = e.room([0, 1.1, 1.2], [0.006, 0.009, 0.018], [22, 7, 18], [0, 3.5, 0], [
       [[9, 0.1, 5.4], [0, 6.9, 0.4], [3.1, 3.7, 4.8]],                                          // the big soft light above
@@ -80,13 +81,19 @@ export class Studio implements World {
       [[1.5, 5.4, 0.1], [-6.4, 2.7, 8.9], [2.6, 3.2, 4.4]], [[0.8, 5.4, 0.1], [-2.3, 2.7, 8.9], [0.9, 1.3, 2.3]], [[1.9, 5.4, 0.1], [4.6, 2.7, 8.9], [2.2, 2.8, 4.1]], [[0.6, 5.4, 0.1], [8.4, 2.7, 8.9], [0.8, 1.4, 3]],
       [[20, 0.04, 3.4], [0, 0.03, 7.2], [0.36, 0.5, 0.84]], [[20, 1.6, 0.1], [0, 0.8, 8.95], [0.3, 0.42, 0.74]],
     ]);
-    const S = this.scene, sky = new Mesh(new BoxGeometry(260, 60, 120), e.material(FLAT_V, SKY_F, {}, { side: BackSide, depthWrite: false })); sky.renderOrder = -10; sky.position.x = 30; S.add(sky);
-    const fm = e.material(FLAT_V, FLOOR_F, { uFloorRough: { value: 0.085 }, uTiles: { value: 0 }, uShine: { value: 0.9 }, uPool: { value: this.floor = new Vector4(0, 0.4, 3.4, 1) } });
+  }
+
+  /** Makes the set in small steps, for the pauses between two pictures: all at once it would hold up the page. */
+  *build(): Generator<void> {
+    const { e } = this, S = this.scene, sky = new Mesh(new BoxGeometry(260, 60, 120), e.material(FLAT_V, SKY_F, {}, { side: BackSide, depthWrite: false })); sky.renderOrder = -10; sky.position.x = 30; S.add(sky);
+    const fm = e.material(FLAT_V, FLOOR_F, { uFloorRough: { value: 0.085 }, uTiles: { value: 0 }, uShine: { value: 0.9 }, uPool: { value: this.floor } });
     const floor = new Mesh(new PlaneGeometry(520, 400).rotateX(-Math.PI / 2), fm); floor.position.x = 30; this.above(floor);
     this.path = new Path(e, [[-14, 1.55], [K + 5, 1.55], [K + 7, 0.6], [96, 0.6]], 1.2, 0.009); this.above(this.path.mesh);
     this.spark = new Spark(e, 0.62); this.above(this.spark.mesh);
-    this.module = releaseModule(); this.sealG = seal();
-    this.parts = { features: this.features(), orbit: this.orbit(), zero: this.zero(), finale: this.finale() };
+    yield; this.module = releaseModule(); yield; this.sealG = seal();
+    this.parts.features = yield* this.features(); yield; this.parts.orbit = yield* this.orbit(); yield; this.parts.zero = this.zero(); yield; this.parts.finale = this.finale(); yield;
+    // their views are painted once, before anybody comes by
+    for (const k in this.parts) { this.parts[k]!.update(0.2, { t: 0, dt: 0, intro: 99, pointer: [0, 0], tall: false }); e.light(); yield; }
   }
 
   /** Adds what the floor does not mirror. */
@@ -104,7 +111,9 @@ export class Studio implements World {
     const { e, t } = this, m = solid(e), body = this.add(set, new Mesh(this.module, m)); body.position.set(...at); body.rotation.y = ry; m.uniforms.uGain!.value = 1.6;
     const s = new Screen(LABEL.w, LABEL.h, 1.5), L = MODULE.label, lit = new Lit(e, s.tex, L.w, L.h, { gain: 1.15 }).place(...local(0, L.y, MODULE.face + 0.004, at, ry), ry); this.add(set, lit.mesh);
     const sock = m.uniforms.uSock!.value as Vector4[];
-    return { at, ry, sock, m, lit, label: (k: number) => labelView(s, t, build, k), socket: (i: number): V3 => local(MODULE.socket.x[i]!, MODULE.socket.y, MODULE.face + 0.012, at, ry) };
+    labelView(s, t, build);
+    // version first, then the build and its digest from the left
+    return { at, ry, sock, m, lit, label: (k: number) => lit.veil(0, mix(0.4, 1.02, k), 0.3, 1.1, 0.9, k < 1 ? 1 : 0), socket: (i: number): V3 => local(MODULE.socket.x[i]!, MODULE.socket.y, MODULE.face + 0.012, at, ry) };
   }
   private seal(set: string, state: NodeState): Seal {
     const { e } = this, m = solid(e), body = this.add(set, new Mesh(this.sealG, m)), g = GLOW[state]; m.uniforms.uState!.value.set(g[0], g[1], g[2], state === 'stale' ? 0.6 : 1);
@@ -134,22 +143,26 @@ export class Studio implements World {
   }
 
   // ---------------------------------------------------------------- four chapters
-  private features(): Part {
+  private *features(): Generator<void, Part> {
     const { t } = this, set = 'features';
     const views = [0, 1].map(() => new Screen(RELEASE.w, RELEASE.h)) as [Screen, Screen];
     const ab = [this.block(set, [-1.5, 0, 0.55], 0.12, 0), this.block(set, [1.5, 0, 0.55], -0.12, 1)] as const;
+    yield;
     const pan = [this.screen(set, PW, PH, 2.12, [-1.52, 0, -0.75], 0.1, views[0]!)[0]!, this.screen(set, PW, PH, 2.12, [1.52, 0, -0.75], -0.1, views[1]!)[0]!];
+    yield;
     const mod = this.block(set, [M, 0, 0.55], 0, 0), rec = new Screen(RECORD.w, RECORD.h), tree = new Screen(TREE.w, TREE.h), [recL, treeL] = this.screen(set, PW, RH, 2.16, [M + 0.1, 0, -0.75], -0.04, rec, tree);
     const seals = NODES.slice(0, 3).map((s) => this.seal(set, s)), from: V3[] = [[M + 5.5, 2.6, 2.6], [M + 5, 1.9, 3.2], [M - 4.6, 2.4, 3]];
     const FLY: readonly (readonly [number, number])[] = [[0.29, 0.372], [0.52, 0.588], [0.548, 0.622]];
+    yield;
     // the campaign: a tall view and the four installations on its list
     const camp = new Screen(CAMPAIGN.w, CAMPAIGN.h), [campL] = this.screen(set, CW, CH, 2.02, [K, 0, -0.9], 0, camp), ng = nodeBlock();
     const four = ([[-1.68, 0.5, 0.24], [-0.56, 0.86, 0.08], [0.56, 0.86, -0.08], [1.68, 0.5, -0.24]] as V3[]).map(([x, z, ry], i) => {
       const at: V3 = [K + x, 0, z], m = solid(this.e), b = this.add(set, new Mesh(ng, m)); b.position.set(...at); b.rotation.y = ry;
-      const s = new Screen(LABEL.w, LABEL.h, 1), l = NODE.label; labelView(s, t, 0, 1, t.features.campaign.items[i]![0]);
+      const s = new Screen(LABEL.w, LABEL.h, 1), l = NODE.label; labelView(s, t, 0, t.features.campaign.items[i]![0]);
       this.add(set, new Lit(this.e, s.tex, l.w, l.h, { gain: 1 }).place(...local(0, l.y, NODE.face + 0.006, at, ry), ry).mesh);
       return { at, ry, sock: (m.uniforms.uSock!.value as Vector4[])[0]!, to: local(0, NODE.socket.y, NODE.face + 0.008, at, ry), seal: i < 3 ? this.seal(set, 'fixed') : null };
     });
+    yield;
     const NEWS = [0.5, 0.588, 0.622, 0.64], MAIL = [0.838, 0.86, 0.882, 0.905];
     const label = (i: number): V3 => { const s = mod.socket(i); return [s[0], 0.105, s[2] + 0.02]; };
     return {
@@ -164,17 +177,26 @@ export class Studio implements World {
         // 1. two blocks that look the same; the light runs over them and they are not
         const scan = seg(p, 0.1, 0.165), dif = smooth(seg(p, 0.165, 0.19));
         ab.forEach((b, i) => { b.label(smooth(seg(scan * 1.5 - i * 0.35, 0, 0.6))); b.lit.u.uWipe!.value = p > 0.1 && p < 0.18 ? scan * 2.4 - 0.4 - i * 0.6 : -1; b.sock.forEach((s) => this.ring(s, 'unknown', 0, c.t)); });
-        ([0, 1] as const).forEach((i) => { releaseView(views[i]!, t, i, seg(scan * 1.5 - i * 0.35, 0.1, 1), dif); pan[i]!.u.uOn!.value = seg(p, 0.055 + i * 0.012, 0.095 + i * 0.012); pan[i]!.u.uWipe!.value = p > 0.1 && p < 0.18 ? scan * 2.4 - 0.4 - i * 0.6 : -1; });
+        ([0, 1] as const).forEach((i) => {
+          const l = pan[i]!, k = seg(scan * 1.5 - i * 0.35, 0.1, 1), [a, b, c, d] = RELEASE.digest, [e, f, g, h] = RELEASE.differs;
+          releaseView(views[i]!, t, i, dif > 0.5); l.veil(0, mix(a, c, k) / RELEASE.w, b / RELEASE.h, (c + 6) / RELEASE.w, d / RELEASE.h, k < 1 ? 1 : 0); l.veil(1, e / RELEASE.w, f / RELEASE.h, g / RELEASE.w, h / RELEASE.h, 1 - dif);
+          pan[i]!.u.uOn!.value = seg(p, 0.055 + i * 0.012, 0.095 + i * 0.012); pan[i]!.u.uWipe!.value = p > 0.1 && p < 0.18 ? scan * 2.4 - 0.4 - i * 0.6 : -1; });
         // 2. the first proof docks and its record is written; 3. every installation counts by itself
         mod.label(1);
         const lit = seals.map((s, i) => { const [a, b] = FLY[i]!; return this.fly(s, (p - a) / (b - a), from[i]!, mod.socket(i), mod.ry); });
         mod.sock.forEach((s, i) => this.ring(s, NODES[i]!, lit[i] ?? 0, c.t));
-        recordView(rec, t, smooth(seg(p, 0.3, 0.42))); treeView(tree, t, lit[0]! * smooth(seg(p, 0.5, 0.52)) + lit[1]! + lit[2]! + seg(p, 0.62, 0.64));
+        const told = mix(RECORD.rows[0], RECORD.rows[1], smooth(seg(p, 0.3, 0.42))); recordView(rec, t); recL!.veil(0, -1, told / RECORD.h, 2, 2, told < RECORD.rows[1] ? 1 : 0);
+        const heard = lit[0]! * smooth(seg(p, 0.5, 0.52)) + lit[1]! + lit[2]! + seg(p, 0.62, 0.64); treeView(tree, t, Math.floor(heard + 0.5));
+        for (let i = 0; i < 4; i++) { const y = TREE.row[0] + i * TREE.row[1]; treeL!.row(i, (y + 4) / TREE.h, (y + 80) / TREE.h, Math.sin(Math.min(1, Math.max(0, heard - i)) * Math.PI) * 0.4); }
         const swap = seg(p, 0.482, 0.522); recL!.u.uOn!.value = Math.min(seg(p, 0.262, 0.3), 1 - seg(swap, 0, 0.5)); treeL!.u.uOn!.value = seg(swap, 0.5, 1); recL!.mesh.visible = swap < 0.5; treeL!.mesh.visible = swap >= 0.5;
         // 4. three of four have answered; the campaign stays open
         let done = 0;
         four.forEach((n, i) => { const q = (p - 0.785 - i * 0.022) / 0.05, k = n.seal ? this.fly(n.seal, q, [K - 3 + i * 3, 2.9, 4], n.to, n.ry) : 0; done += k; this.ring(n.sock, n.seal ? 'fixed' : 'unknown', k, c.t); });
-        campaignView(camp, t, done, p > 0.93 && p < 0.99 ? 1 - seg(p, 0.945, 0.975) : 0); campL!.u.uOn!.value = seg(p, 0.745, 0.785);
+        {
+          const [a, b, c1, d] = CAMPAIGN.bar, n = Math.ceil(done - 0.02), to = (k: number) => (a + ((c1 - a) * k) / four.length) / CAMPAIGN.w, sh = p > 0.93 && p < 0.99 ? 1 - seg(p, 0.945, 0.975) : 0;
+          campaignView(camp, t, n); campL!.veil(0, to(done), (b - 1) / CAMPAIGN.h, to(n), (d + 1) / CAMPAIGN.h, done < n ? 0.85 : 0);
+          (campL!.u.uShake!.value as Vector3).set(1 - CAMPAIGN.button[1] / CAMPAIGN.h, 1 - CAMPAIGN.button[0] / CAMPAIGN.h, Math.sin(sh * 25) * sh * 0.0125);
+        } campL!.u.uOn!.value = seg(p, 0.745, 0.785);
         this.e.shared.uBlob!.value.set(0, -9, 0, 1);
         const cap = CHAPTERS.reduce((a, [f, g]) => Math.max(a, smooth(seg(p, f - 0.02, f + 0.02)) * (1 - smooth(seg(p, g - 0.02, g + 0.02)))), 0.35);
         return { fade: 1 - smooth(seg(p, -0.17, -0.05)) + smooth(seg(p, 1.02, 1.13)), shade: shadeFor(cap * 0.86, c.tall) };
@@ -188,13 +210,14 @@ export class Studio implements World {
   }
 
   // ---------------------------------------------------------------- where the data come from
-  private orbit(): Part {
-    const { e, t } = this, set = 'orbit', b = this.block(set, [O, 0, 0], 0, 0), afi = new Afi(e, [O, MODULE.top + 0.02, 0], 0.62, 0); this.moves(set, afi);
+  private *orbit(): Generator<void, Part> {
+    const { e, t } = this, set = 'orbit', b = this.block(set, [O, 0, 0], 0, 0), afi = new Afi(e, [O, MODULE.top + 0.02, 0], 0.62, 0); this.moves(set, afi); yield;
     const g = plaque(), all = t.scope.mvpItems.map((name, i) => {
       const m = solid(e), body = this.add(set, new Mesh(g, m)), s = new Screen(FACE.w, FACE.h, 1); plaqueView(s, i, name);
       const face = new Lit(e, s.tex, PLAQUE.w - 0.07, (PLAQUE.w - 0.07) * (FACE.h / FACE.w), { gain: 1.25 }); face.mesh.position.set(0, 0, PLAQUE.d / 2 + 0.0015); body.add(face.mesh); this.movers.push(body, face.mesh);
       return { body, st: m.uniforms.uState!.value as Vector4, face, k: 0, at: new Vector3() };
     });
+    yield;
     const ring = new Path(e, Array.from({ length: 65 }, (_, i) => { const a = (i / 64) * Math.PI * 2; return [O + Math.sin(a) * 2.95, Math.cos(a) * 1.95] as const; }), 0, 0.007); this.add(set, ring.mesh).layers.set(ONLY.picture);
     const feed = [0, 1, 2].map(() => { const s = new Spark(e, 0.3); this.above(s.mesh); return s; });
     let turn = 0.5, speed = 1;

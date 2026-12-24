@@ -29,13 +29,13 @@ function shape() {
 export class Afi {
   readonly mesh: Mesh;
   private tex: CanvasTexture; private ctx: CanvasRenderingContext2D; private m: ShaderMaterial;
-  private key = ''; private base: number;
+  private mood: Mood | null = null; private base: number; private face: Vector3;
   private blinkAt = 2.4; private look: [number, number] = [0, 0];
   /** where Afi stands, how tall it is and which way it faces (radians) */
   constructor(e: Engine, at: readonly [number, number, number], private size: number, private ry: number) {
     const c = document.createElement('canvas'); c.width = c.height = SIZE;
     this.ctx = c.getContext('2d')!; this.tex = new CanvasTexture(c); this.tex.anisotropy = 8;
-    this.m = e.material(AFI_V, AFI_F, { uFace: { value: this.tex }, uBody: { value: new Color('#80b5ff') }, uWake: { value: 1 } });
+    this.m = e.material(AFI_V, AFI_F, { uFace: { value: this.tex }, uBody: { value: new Color('#80b5ff') }, uWake: { value: 1 }, uLook: { value: this.face = new Vector3(0, 0, 1) } });
     this.mesh = new Mesh(body ??= shape(), this.m);
     this.base = at[1]; this.mesh.position.set(...at); this.mesh.scale.setScalar(size); this.mesh.rotation.y = ry;
   }
@@ -63,19 +63,16 @@ export class Afi {
       if (x > 0.2) this.blinkAt = t + 2.4 + ((Math.sin(t * 91.7) * 43758.5) % 1 + 1) * 1.9;
       else if (x > 0) lid = Math.max(0.08, Math.abs(1 - x / 0.1));
     }
-    this.draw(mood, a * 13, -b * 9, lid);
+    this.face.set((a * 13) / 160, (b * 9) / 160, lid);
+    if (mood !== this.mood) this.draw(this.mood = mood);
   }
   /** Stand at this height from now on. */
   stand(y: number) { this.base = y; }
 
-  private draw(mood: Mood, ox: number, oy: number, lid: number) {
-    const q = (v: number, n: number) => Math.round(v * n) / n, key = `${mood}|${q(ox, 4)}|${q(oy, 4)}|${q(lid, 12)}`;
-    if (key === this.key) return;
-    this.key = key;
+  /** The face of a mood; looking around and blinking happen in the shader. */
+  private draw(mood: Mood) {
     const x = this.ctx, k = SIZE / 160;
-    x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, SIZE, SIZE); x.setTransform(k, 0, 0, k, q(ox, 4) * k, q(oy, 4) * k); x.fillStyle = x.strokeStyle = '#000';
-    // the eyes close towards their own middle
-    x.translate(0, 82); x.scale(1, lid); x.translate(0, -82);
+    x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, SIZE, SIZE); x.setTransform(k, 0, 0, k, 0, 0); x.fillStyle = x.strokeStyle = '#000';
     for (const [tag, a] of FACES[mood]) {
       if (tag === 'path') {
         const p = new Path2D(a.d!);
