@@ -101,9 +101,7 @@ describe('ProductDetail', () => {
   });
 
   it('names every field the server rejected in a manifest', async () => {
-    const registerRelease = vi
-      .fn()
-      .mockRejectedValue(new ApiError(400, undefined, { 'artifacts[0].digest': ['64 lower-case hexadecimal characters.'] }));
+    const registerRelease = vi.fn().mockRejectedValue(new ApiError(400, undefined, { 'artifacts[0].digest': ['64 lower-case hexadecimal characters.'] }));
     wrap(<ProductDetail tenant={tenant(['operator'])} productId="p1" lifecycle={lifecycle} client={detailClient({ registerRelease })} />);
 
     fireEvent.change(await screen.findByLabelText('Manifest (JSON)'), { target: { value: '{"schemaVersion":1}' } });
@@ -159,6 +157,7 @@ const noSbom = (): SbomClient => ({
 
 describe('ReleaseDetail', () => {
   it('lists every artifact with its MVID and digest', async () => {
+    window.history.replaceState(null, '', '/releases/r1?tab=files');
     const getRelease = vi.fn().mockResolvedValue(
       release('r1', 'lab-app-b102', {
         artifacts: [{ name: 'LabApp.dll', mvid: '106dae0f-c4a0-4e92-9f6c-7b3af4e92e43', algorithm: 'sha256', digest: 'b'.repeat(64) }],
@@ -177,6 +176,7 @@ describe('ReleaseDetail', () => {
     expect(await screen.findByText('LabApp.dll')).toBeTruthy();
     expect(screen.getByText('106dae0f-c4a0-4e92-9f6c-7b3af4e92e43')).toBeTruthy();
     expect(await screen.findByRole('link', { name: 'Lab App' })).toBeTruthy();
+    window.history.replaceState(null, '', '/');
   });
 
   it('treats a release of another organisation like a missing one', async () => {

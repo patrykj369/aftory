@@ -86,8 +86,13 @@ export const settings: { key: MessageKey; entries: SettingsEntry[] }[] = [
   {
     key: 'settings.group.alerts',
     entries: [
-      { key: 'nav.alertRules', hint: 'settings.hint.alertRules', href: '/administration/alert-rules', visible: admins },
-      { key: 'nav.notifications', hint: 'settings.hint.notifications', href: '/administration/notifications', visible: administrator },
+      {
+        key: 'nav.alertRules',
+        hint: 'settings.hint.alertRules',
+        href: '/administration/alert-rules',
+        prefixes: ['/administration/notifications'],
+        visible: admins,
+      },
       { key: 'nav.myAlerts', hint: 'settings.hint.myAlerts', href: '/account/alerts' },
     ],
   },

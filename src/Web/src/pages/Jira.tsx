@@ -4,6 +4,7 @@ import { ApiError } from '../api/client';
 import type { Membership } from '../api/identity';
 import * as jiraApi from '../api/jira';
 import type { JiraConnection, JiraDeployment, JiraLink, JiraStatus, JiraStatusCategory } from '../api/jira';
+import { AddForm } from '../components/AddForm';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
 import { hasAnyRole } from '../session/SessionProvider';
@@ -86,6 +87,21 @@ export function JiraPanel({ tenant, client = jiraApi }: { tenant: Membership; cl
     reload();
   };
 
+  const connectForm = (allowed: string[]) => (
+    <ConnectForm
+      tenant={tenant}
+      client={client}
+      allowed={allowed}
+      current={connection}
+      onDone={() => {
+        setEditing(false);
+        setMessage(null);
+        reload();
+      }}
+      onCancel={connection ? () => setEditing(false) : undefined}
+    />
+  );
+
   return (
     <section className="panel" aria-labelledby="jira-title" aria-busy={status.kind === 'loading'}>
       <div>
@@ -129,20 +145,15 @@ export function JiraPanel({ tenant, client = jiraApi }: { tenant: Membership; cl
           )}
         </div>
       )}
-      {status.kind === 'ready' && isAdmin && (!connection || editing) && (
-        <ConnectForm
-          tenant={tenant}
-          client={client}
-          allowed={status.value.allowedBaseUrls}
-          current={connection}
-          onDone={() => {
-            setEditing(false);
-            setMessage(null);
-            reload();
-          }}
-          onCancel={connection ? () => setEditing(false) : undefined}
-        />
-      )}
+      {status.kind === 'ready' &&
+        isAdmin &&
+        !connection &&
+        (status.value.allowedBaseUrls.length > 0 ? (
+          <AddForm label={t('connect.open').replace('{name}', 'Jira')}>{connectForm(status.value.allowedBaseUrls)}</AddForm>
+        ) : (
+          connectForm([])
+        ))}
+      {status.kind === 'ready' && isAdmin && connection && editing && connectForm(status.value.allowedBaseUrls)}
       {connection && !connection.enabled && <p className="hint">{t('jira.pausedHint')}</p>}
       {connection?.lastError && (
         <p className="notice" role="alert">

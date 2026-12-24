@@ -388,8 +388,8 @@ public sealed class FleetReports(AftoryDbContext db, FleetEvaluator fleet, Notif
             (w.T("Origin", "Pochodzenie"), d.Schedule is { } s
                 ? $"{w.Code("trigger", d.Trigger)}: {s.Name} ({w.Code("cadence", s.Cadence)}, {s.TimeZone}), {w.T("due", "termin")} {ReportWords.Time(s.ScheduledFor)}"
                 : w.Code("trigger", d.Trigger)),
-            (w.T("Evidence policy revision", "Rewizja polityki dowodów"), N(d.Basis.EvidencePolicyRevision)),
-            (w.T("Lifecycle policy revisions", "Rewizje polityki cyklu życia"), d.Basis.LifecyclePolicies.Count == 0
+            (w.T("Evidence policy revision", "Wersja polityki dowodów"), N(d.Basis.EvidencePolicyRevision)),
+            (w.T("Lifecycle policy revisions", "Wersje polityki cyklu życia"), d.Basis.LifecyclePolicies.Count == 0
                 ? "—"
                 : string.Join(", ", d.Basis.LifecyclePolicies.Select(p => $"{p.Product}: {(p.Revision is { } r ? N(r) : w.None)}"))),
             (w.T("Algorithm", "Algorytm"), d.Basis.Algorithm),

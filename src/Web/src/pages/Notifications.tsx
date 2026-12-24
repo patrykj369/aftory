@@ -16,6 +16,7 @@ import {
   type WebhookList,
   type WebhookTopic,
 } from '../api/webhooks';
+import { AddForm } from '../components/AddForm';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
 
@@ -39,8 +40,8 @@ const deliveryTag = (d: WebhookDelivery) =>
 const problemText = (err: unknown, fallback: string) =>
   err instanceof ApiError && err.errors ? Object.values(err.errors).flat().join(' ') : err instanceof ApiError && err.detail ? err.detail : fallback;
 
-/** Administrator page: webhooks of the organisation (PSCP-086). */
-export function Notifications({ tenant, client = webhooksApi }: { tenant: Membership; client?: WebhooksClient }) {
+/** Webhooks of the organisation (PSCP-086), a part of the alert settings. Only an administrator can read them. */
+export function Webhooks({ tenant, client = webhooksApi, onChanged }: { tenant: Membership; client?: WebhooksClient; onChanged?: () => void }) {
   const { t } = useI18n();
   const [load, setLoad] = useState<Load>({ kind: 'loading' });
   const [version, setVersion] = useState(0);
@@ -56,7 +57,10 @@ export function Notifications({ tenant, client = webhooksApi }: { tenant: Member
     return () => controller.abort();
   }, [client, tenant.tenantId, version]);
 
-  const refresh = () => setVersion((v) => v + 1);
+  const refresh = () => {
+    setVersion((v) => v + 1);
+    onChanged?.();
+  };
   const showSecret = (name: string, value: string) => {
     setCopied(false);
     setSecret({ name, value });
@@ -64,12 +68,11 @@ export function Notifications({ tenant, client = webhooksApi }: { tenant: Member
   };
 
   return (
-    <>
-      <header className="page-header">
-        <h1>{t('hooks.title')}</h1>
-        <p className="lead">{t('hooks.lead')}</p>
-      </header>
-
+    <section className="panel" aria-labelledby="hooks-list" aria-busy={load.kind === 'loading'}>
+      <div>
+        <h2 id="hooks-list">{t('hooks.list')}</h2>
+        <p className="hint">{t('hooks.lead')}</p>
+      </div>
       {load.kind === 'loading' && <p className="hint">{t('products.loading')}</p>}
       {load.kind === 'failed' && (
         <p className="notice" role="alert">
@@ -79,26 +82,12 @@ export function Notifications({ tenant, client = webhooksApi }: { tenant: Member
 
       {load.kind === 'ready' && (
         <>
-          <section className="panel" aria-labelledby="hooks-installation">
-            <h2 id="hooks-installation">{t('hooks.installation')}</h2>
-            {load.value.allowedHosts.length === 0 ? (
-              <p className="notice" role="status">
-                {t('hooks.noHosts')}
-              </p>
-            ) : (
-              <p className="hint">
-                {t('hooks.allowedHosts')}{' '}
-                {load.value.allowedHosts.map((h, i) => (
-                  <span key={h}>
-                    {i > 0 && ', '}
-                    <span className="mono">{h}</span>
-                  </span>
-                ))}
-              </p>
-            )}
-            {!load.value.linksConfigured && <p className="hint">{t('hooks.noLinks')}</p>}
-            <p className="hint">{t('hooks.signature')}</p>
-          </section>
+          {load.value.allowedHosts.length === 0 && (
+            <p className="notice" role="status">
+              {t('hooks.noHosts')}
+            </p>
+          )}
+          {!load.value.linksConfigured && <p className="hint">{t('hooks.noLinks')}</p>}
 
           {secret && (
             <div className="issued" role="status">
@@ -121,20 +110,29 @@ export function Notifications({ tenant, client = webhooksApi }: { tenant: Member
             </div>
           )}
 
-          <section className="panel" aria-labelledby="hooks-list">
-            <h2 id="hooks-list">{t('hooks.list')}</h2>
-            {load.value.items.length === 0 && <p className="hint">{t('hooks.none')}</p>}
-            {load.value.items.map((w) => (
-              <WebhookRow key={w.id} tenant={tenant} client={client} webhook={w} onChanged={refresh} onSecret={showSecret} />
-            ))}
-          </section>
+          {load.value.items.length === 0 && <p className="hint">{t('hooks.none')}</p>}
+          {load.value.items.map((w) => (
+            <WebhookRow key={w.id} tenant={tenant} client={client} webhook={w} onChanged={refresh} onSecret={showSecret} />
+          ))}
 
           {load.value.items.length < load.value.maxEndpoints && load.value.allowedHosts.length > 0 && (
-            <AddWebhook tenant={tenant} client={client} allowHttp={load.value.allowHttp} onCreated={(name, value) => showSecret(name, value)} />
+            <AddForm label={t('hooks.new')}>
+              <AddWebhook
+                tenant={tenant}
+                client={client}
+                allowedHosts={load.value.allowedHosts}
+                allowHttp={load.value.allowHttp}
+                onCreated={(name, value) => showSecret(name, value)}
+              />
+            </AddForm>
           )}
+          <details className="details">
+            <summary>{t('hooks.signatureTitle')}</summary>
+            <p className="hint">{t('hooks.signature')}</p>
+          </details>
         </>
       )}
-    </>
+    </section>
   );
 }
 
@@ -327,11 +325,13 @@ function WebhookRow({
 function AddWebhook({
   tenant,
   client,
+  allowedHosts,
   allowHttp,
   onCreated,
 }: {
   tenant: Membership;
   client: WebhooksClient;
+  allowedHosts: string[];
   allowHttp: boolean;
   onCreated: (name: string, secret: string) => void;
 }) {
@@ -373,64 +373,69 @@ function AddWebhook({
   };
 
   return (
-    <section className="panel" aria-labelledby="hooks-new">
-      <h2 id="hooks-new">{t('hooks.new')}</h2>
-      <p className="hint">{t(allowHttp ? 'hooks.newHintHttp' : 'hooks.newHint')}</p>
-      <form className="form" onSubmit={submit}>
+    <form className="form" onSubmit={submit}>
+      <label className="field">
+        <span>{t('hooks.name')}</span>
+        <input value={name} required maxLength={100} onChange={(e) => setName(e.target.value)} />
+      </label>
+      <label className="field">
+        <span>{t('hooks.url')}</span>
+        <input
+          value={url}
+          required
+          type="url"
+          maxLength={2000}
+          autoComplete="off"
+          placeholder="https://hooks.slack.com/services/…"
+          onChange={(e) => setUrl(e.target.value)}
+        />
+      </label>
+      <p className="hint">
+        {t(allowHttp ? 'hooks.newHintHttp' : 'hooks.newHint')} {t('hooks.allowedHosts')}{' '}
+        {allowedHosts.map((h, i) => (
+          <span key={h}>
+            {i > 0 && ', '}
+            <span className="mono">{h}</span>
+          </span>
+        ))}
+      </p>
+      <div className="form-row">
         <label className="field">
-          <span>{t('hooks.name')}</span>
-          <input value={name} required maxLength={100} onChange={(e) => setName(e.target.value)} />
+          <span>{t('hooks.formatLabel')}</span>
+          <select value={format} onChange={(e) => setFormat(e.target.value as WebhookFormat)}>
+            {webhookFormats.map((f) => (
+              <option key={f} value={f}>
+                {t(`hooks.format.${f}` as MessageKey)}
+              </option>
+            ))}
+          </select>
         </label>
         <label className="field">
-          <span>{t('hooks.url')}</span>
-          <input
-            value={url}
-            required
-            type="url"
-            maxLength={2000}
-            autoComplete="off"
-            placeholder="https://hooks.slack.com/services/…"
-            onChange={(e) => setUrl(e.target.value)}
-          />
+          <span>{t('hooks.language')}</span>
+          <select value={language} onChange={(e) => setLanguage(e.target.value as WebhookLanguage)}>
+            <option value="en">English</option>
+            <option value="pl">Polski</option>
+          </select>
         </label>
-        <div className="form-row">
-          <label className="field">
-            <span>{t('hooks.formatLabel')}</span>
-            <select value={format} onChange={(e) => setFormat(e.target.value as WebhookFormat)}>
-              {webhookFormats.map((f) => (
-                <option key={f} value={f}>
-                  {t(`hooks.format.${f}` as MessageKey)}
-                </option>
-              ))}
-            </select>
+      </div>
+      <fieldset className="roles">
+        <legend>{t('hooks.topics')}</legend>
+        {webhookTopics.map((topic) => (
+          <label key={topic} className="check">
+            <input type="checkbox" checked={topics.includes(topic)} onChange={() => toggle(topic)} />
+            {t(`hooks.topic.${topic}` as MessageKey)}
+            <span className="observation__sub">{t(`hooks.topicHint.${topic}` as MessageKey)}</span>
           </label>
-          <label className="field">
-            <span>{t('hooks.language')}</span>
-            <select value={language} onChange={(e) => setLanguage(e.target.value as WebhookLanguage)}>
-              <option value="en">English</option>
-              <option value="pl">Polski</option>
-            </select>
-          </label>
-        </div>
-        <fieldset className="roles">
-          <legend>{t('hooks.topics')}</legend>
-          {webhookTopics.map((topic) => (
-            <label key={topic} className="check">
-              <input type="checkbox" checked={topics.includes(topic)} onChange={() => toggle(topic)} />
-              {t(`hooks.topic.${topic}` as MessageKey)}
-              <span className="observation__sub">{t(`hooks.topicHint.${topic}` as MessageKey)}</span>
-            </label>
-          ))}
-        </fieldset>
-        {error && (
-          <p className="notice" role="alert">
-            {error}
-          </p>
-        )}
-        <button type="submit" className="button-primary" disabled={busy || name.trim() === '' || url.trim() === ''}>
-          {t('hooks.add')}
-        </button>
-      </form>
-    </section>
+        ))}
+      </fieldset>
+      {error && (
+        <p className="notice" role="alert">
+          {error}
+        </p>
+      )}
+      <button type="submit" className="button-primary" disabled={busy || name.trim() === '' || url.trim() === ''}>
+        {t('hooks.add')}
+      </button>
+    </form>
   );
 }

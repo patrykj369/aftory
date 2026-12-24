@@ -4,8 +4,11 @@ import { ApiError } from '../api/client';
 import type { Membership } from '../api/identity';
 import * as productsApi from '../api/products';
 import type { Product, Release } from '../api/products';
+import { Tabs } from '../components/Tabs';
+import { TechnicalDetails } from '../components/TechnicalDetails';
 import { useI18n } from '../i18n/I18nProvider';
-import { Link } from '../router';
+import type { MessageKey } from '../i18n/messages';
+import { Link, useSearchParam } from '../router';
 import { AssessmentsPanel, type AssessmentsClient } from '../components/AssessmentsPanel';
 import { FindingsPanel, type FindingsClient } from '../components/FindingsPanel';
 import { TechnicalFileLink } from '../components/TechnicalFileLink';
@@ -19,6 +22,9 @@ type Api = Pick<typeof productsApi, 'getRelease' | 'getProduct'>;
 type State = { kind: 'loading' } | { kind: 'missing' } | { kind: 'failed' } | { kind: 'ready'; release: Release; product: Product | null };
 
 /** One immutable release: identity, digest and every artifact with its MVID (FR-011). */
+const tabs = ['vulnerabilities', 'sbom', 'vex', 'files'] as const;
+type Tab = (typeof tabs)[number];
+
 export function ReleaseDetail({
   tenant,
   releaseId,
@@ -35,6 +41,8 @@ export function ReleaseDetail({
   assessmentsClient?: AssessmentsClient;
 }) {
   const { t, formatDateTime } = useI18n();
+  const asked = useSearchParam('tab');
+  const tab: Tab = tabs.find((x) => x === asked) ?? 'vulnerabilities';
   const [state, setState] = useState<State>({ kind: 'loading' });
   const [imports, setImports] = useState(0);
   const imported = useCallback(() => setImports((n) => n + 1), []);
@@ -81,11 +89,6 @@ export function ReleaseDetail({
           )}
         </nav>
         <h1 className="mono-title">{r.releaseExternalId}</h1>
-        <p className="lead">{t('release.lead')}</p>
-      </header>
-
-      <section className="panel" aria-labelledby="identity-title">
-        <h2 id="identity-title">{t('release.identity')}</h2>
         <dl className="facts">
           <div>
             <dt>{t('release.label')}</dt>
@@ -101,64 +104,82 @@ export function ReleaseDetail({
             <dt>{t('release.published')}</dt>
             <dd>{r.publishedAt ? <time dateTime={r.publishedAt}>{formatDateTime(new Date(r.publishedAt))}</time> : '—'}</dd>
           </div>
-          <div className="facts__wide">
-            <dt>{t('release.digest')}</dt>
-            <dd className="mono break">{r.manifestDigest}</dd>
-          </div>
-          {r.identity && (
-            <div className="facts__wide">
-              <dt>{t('release.identityNote')}</dt>
-              <dd>{r.identity}</dd>
-            </div>
-          )}
         </dl>
-        <p className="hint">{t('release.labelNote')}</p>
-      </section>
+      </header>
 
-      <section className="panel" aria-labelledby="artifacts-title">
-        <h2 id="artifacts-title">
-          {t('release.artifacts')}
-          <span className="count">{r.artifactCount}</span>
-        </h2>
-        <div className="table-wrap">
-          <table className="table table--stack">
-            <thead>
-              <tr>
-                <th scope="col">{t('release.file')}</th>
-                <th scope="col">MVID</th>
-                <th scope="col">SHA-256</th>
-              </tr>
-            </thead>
-            <tbody>
-              {(r.artifacts ?? []).map((a) => (
-                <tr key={a.name}>
-                  <td className="mono" data-label={t('release.file')}>
-                    {a.name}
-                  </td>
-                  <td className="mono" data-label="MVID">
-                    {a.mvid ?? '—'}
-                  </td>
-                  <td className="mono break" data-label="SHA-256">
-                    {a.digest}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
-      <TechnicalFileLink tenant={tenant} releaseId={r.id} />
-      <SbomPanel tenant={tenant} releaseId={r.id} canImport={canEditRegistry(tenant)} onImported={imported} client={sbomClient} />
-      <AssessmentsPanel
-        tenant={tenant}
-        releaseId={r.id}
-        canEdit={canEditRegistry(tenant)}
-        canApprove={hasAnyRole(tenant, 'security-manager')}
-        refresh={imports}
-        client={assessmentsClient}
+      <Tabs
+        label={r.releaseExternalId}
+        items={tabs.map((x) => ({
+          href: x === 'vulnerabilities' ? `/releases/${r.id}` : `/releases/${r.id}?tab=${x}`,
+          label: t(`release.tab.${x}` as MessageKey),
+          current: x === tab,
+        }))}
       />
-      <VexPanel tenant={tenant} releaseId={r.id} canImport={canEditRegistry(tenant)} onImported={imported} />
-      <FindingsPanel tenant={tenant} releaseId={r.id} canImport={canEditRegistry(tenant)} onImported={imported} client={findingsClient} />
+
+      {tab === 'vulnerabilities' && (
+        <>
+          <AssessmentsPanel
+            tenant={tenant}
+            releaseId={r.id}
+            canEdit={canEditRegistry(tenant)}
+            canApprove={hasAnyRole(tenant, 'security-manager')}
+            refresh={imports}
+            client={assessmentsClient}
+          />
+
+          <FindingsPanel tenant={tenant} releaseId={r.id} canImport={canEditRegistry(tenant)} onImported={imported} client={findingsClient} />
+        </>
+      )}
+
+      {tab === 'sbom' && <SbomPanel tenant={tenant} releaseId={r.id} canImport={canEditRegistry(tenant)} onImported={imported} client={sbomClient} />}
+
+      {tab === 'vex' && <VexPanel tenant={tenant} releaseId={r.id} canImport={canEditRegistry(tenant)} onImported={imported} />}
+
+      {tab === 'files' && (
+        <>
+          <TechnicalFileLink tenant={tenant} releaseId={r.id} />
+
+          <section className="panel" aria-labelledby="artifacts-title">
+            <h2 id="artifacts-title">
+              {t('release.artifacts')}
+              <span className="count">{r.artifactCount}</span>
+            </h2>
+            <div className="table-wrap">
+              <table className="table table--stack">
+                <thead>
+                  <tr>
+                    <th scope="col">{t('release.file')}</th>
+                    <th scope="col">MVID</th>
+                    <th scope="col">SHA-256</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(r.artifacts ?? []).map((a) => (
+                    <tr key={a.name}>
+                      <td className="mono" data-label={t('release.file')}>
+                        {a.name}
+                      </td>
+                      <td className="mono" data-label="MVID">
+                        {a.mvid ?? '—'}
+                      </td>
+                      <td className="mono break" data-label="SHA-256">
+                        {a.digest}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <p className="hint">{t('release.labelNote')}</p>
+            <TechnicalDetails
+              items={[
+                { label: t('release.digest'), value: <span className="mono break">{r.manifestDigest}</span> },
+                ...(r.identity ? [{ label: t('release.identityNote'), value: r.identity }] : []),
+              ]}
+            />
+          </section>
+        </>
+      )}
     </>
   );
 }

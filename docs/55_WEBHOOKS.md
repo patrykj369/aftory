@@ -10,7 +10,7 @@ Status: zaimplementowane w PSCP-086 (PR #58).
 
 ## 1. Kto i gdzie
 
-- **Administrator organizacji** dodaje, zmienia, wyłącza i usuwa webhooki (Ustawienia → Powiadomienia, /administration/notifications; `/api/v1/webhooks`). Także odczyt jest tylko dla administratora: adres webhooka Slacka czy Teams sam jest poświadczeniem. Macierz tras: docs/47 §7.
+- **Administrator organizacji** dodaje, zmienia, wyłącza i usuwa webhooki (Ustawienia → Alerty i powiadomienia, /administration/alert-rules; `/api/v1/webhooks`). Także odczyt jest tylko dla administratora: adres webhooka Slacka czy Teams sam jest poświadczeniem. Macierz tras: docs/47 §7.
 - **Operator instalacji** decyduje, dokąd serwer w ogóle może wysyłać: `AFTORY_WEBHOOK_HOSTS` w `.env` (`Webhooks:AllowedHosts`), lista po przecinku, wpis `host`, `host:port` albo `*.domena`. Wpis bez portu dopuszcza tylko port domyślny schematu. Pusta lista (domyślnie) oznacza, że żadnego webhooka nie da się dodać. Przykłady: `hooks.slack.com`, `*.webhook.office.com`, `*.logic.azure.com`, `alerts.firma.lan:8443`. To ta sama zasada co lista serwerów Dependency-Track (docs/37): administrator organizacji nie może kazać serwerowi łączyć się z bazą, adresem metadanych chmury ani inną usługą wewnętrzną.
 - Tylko https; zwykły http dopiero po `AFTORY_WEBHOOK_ALLOW_HTTP=true` (odbiorca w sieci wewnętrznej bez TLS). Adres bez nazwy użytkownika, hasła i fragmentu. Przekierowania nie są wykonywane. Host jest sprawdzany przy zapisie i przed każdą wysyłką: usunięty z listy kończy wysyłki jako nieudane, a ekran to pokazuje.
 - Do 10 webhooków na organizację (`Webhooks:MaxEndpoints`). Wiadomości linkują do `AFTORY_PUBLIC_URL`; bez niego mają tylko ścieżkę.

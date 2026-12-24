@@ -8,7 +8,10 @@ import { I18nProvider } from '../i18n/I18nProvider';
 import { aiAnswer, aiClient, noAi } from '../testing/ai';
 import { CustomerNoticeDetailPage, CustomerNotices, type NoticesClient } from './CustomerNotices';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  window.history.replaceState(null, '', '/');
+});
 
 const tenant = (roles: Role[]): Membership => ({ tenantId: 't1', slug: 'acme', name: 'Acme', roles });
 const sha = 'a'.repeat(64);
@@ -189,6 +192,9 @@ const client = (over: Partial<NoticesClient> = {}): NoticesClient => ({
   ...over,
 });
 
+/** Opens the notice on its recipients. */
+const onRecipients = () => window.history.replaceState(null, '', `/customer-notices/${noticeId}?tab=recipients`);
+
 const inEnglish = (ui: React.ReactElement) => render(<I18nProvider initialLocale="en">{ui}</I18nProvider>);
 
 describe('CustomerNotices', () => {
@@ -231,6 +237,7 @@ describe('CustomerNotices', () => {
 
 describe('CustomerNoticeDetailPage', () => {
   it('shows why each customer is included and approves exactly the revision on screen', async () => {
+    onRecipients();
     const c = client();
     inEnglish(<CustomerNoticeDetailPage tenant={tenant(['security-manager'])} noticeId={noticeId} client={c} aiClient={noAi} />);
     const northwind = (await screen.findByRole('link', { name: 'Northwind' })).closest('tr') as HTMLElement;
@@ -245,10 +252,11 @@ describe('CustomerNoticeDetailPage', () => {
     expect(
       screen.getByText(/You approve revision 3 \(aaaaaaaaaaaa\): this text, these decisions and the recipients \(contacts: 1, customers: 1\)/),
     ).toBeTruthy();
-    expect(screen.getByText('Recipients changed')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Approve revision 3' }));
     await waitFor(() => expect(c.approveNotice).toHaveBeenCalledWith('t1', noticeId, 3, sha));
     expect(await screen.findByText('Revision approved. Nothing was sent.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('link', { name: 'History' }));
+    expect(await screen.findByText('Recipients changed')).toBeTruthy();
     expect(c.sendNotice).not.toHaveBeenCalled();
   });
 
@@ -270,6 +278,7 @@ describe('CustomerNoticeDetailPage', () => {
   });
 
   it('leaves a customer out only with a reason, as a new revision', async () => {
+    onRecipients();
     const c = client();
     inEnglish(<CustomerNoticeDetailPage tenant={tenant(['operator'])} noticeId={noticeId} client={c} aiClient={noAi} />);
     const northwind = (await screen.findByRole('link', { name: 'Northwind' })).closest('tr') as HTMLElement;
@@ -330,6 +339,7 @@ describe('CustomerNoticeDetailPage', () => {
   });
 
   it('sends an email of unknown fate again only after a person confirms it did not arrive', async () => {
+    onRecipients();
     const sent = detail(
       {
         deliveries: [
@@ -363,6 +373,7 @@ describe('CustomerNoticeDetailPage', () => {
   });
 
   it('reads in Polish', async () => {
+    onRecipients();
     render(
       <I18nProvider initialLocale="pl">
         <CustomerNoticeDetailPage tenant={tenant(['viewer'])} noticeId={noticeId} client={client()} aiClient={noAi} />
@@ -382,7 +393,7 @@ describe('CustomerNoticeDetailPage', () => {
     );
     inEnglish(<CustomerNoticeDetailPage tenant={tenant(['operator'])} noticeId={noticeId} client={c} aiClient={ai} aiPollMs={0} />);
     await screen.findByRole('heading', { name: 'Draft with AI' });
-    fireEvent.click(screen.getAllByRole('button', { name: 'Polish' }).slice(-1)[0] as HTMLElement);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Polish' })[0] as HTMLElement);
     fireEvent.click(await screen.findByRole('button', { name: 'Draft the text' }));
     expect(await screen.findByText('Komunikat: CVE-2026-0001')).toBeTruthy();
     expect(ai.requestAiTask).toHaveBeenCalledWith('t1', 'notice_draft', { noticeId }, 'pl');
@@ -424,7 +435,7 @@ describe('CustomerNoticeDetailPage', () => {
   it('offers no AI draft to a viewer', async () => {
     const ai = aiClient('notice_draft', aiAnswer({}));
     inEnglish(<CustomerNoticeDetailPage tenant={tenant(['viewer'])} noticeId={noticeId} client={client()} aiClient={ai} />);
-    await screen.findByRole('link', { name: 'Northwind' });
+    await screen.findByRole('heading', { name: 'Text' });
     expect(screen.queryByRole('heading', { name: 'Draft with AI' })).toBeNull();
     expect(ai.getAiStatus).not.toHaveBeenCalled();
   });

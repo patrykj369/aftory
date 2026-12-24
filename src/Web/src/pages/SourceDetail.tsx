@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { ApiError } from '../api/client';
 import type { Membership } from '../api/identity';
 import * as installedBaseApi from '../api/installedBase';
@@ -17,10 +17,13 @@ import {
   type SourceHealth,
   type SourceType,
 } from '../api/sources';
+import { AddForm } from '../components/AddForm';
 import { explained, flaggedBy, qualityClass } from '../components/observation';
+import { Tabs } from '../components/Tabs';
+import { TechnicalDetails } from '../components/TechnicalDetails';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
-import { Link } from '../router';
+import { Link, useSearchParam } from '../router';
 import { hasAnyRole } from '../session/SessionProvider';
 import { KindPicker, Kinds, sourceStatusClass } from './Sources';
 
@@ -43,9 +46,15 @@ export type SourceDetailClient = Pick<
 export type OfflineKeysClient = Pick<typeof offlineApi, 'listOfflineKeys' | 'registerOfflineKey' | 'retireOfflineKey' | 'revokeOfflineKey'>;
 export type InstallationsClient = Pick<typeof installedBaseApi, 'listInstallations' | 'listNodes'>;
 
+const tabs = ['status', 'data', 'scope', 'setup', 'settings'] as const;
+type Tab = (typeof tabs)[number];
+
 type State = { kind: 'loading' } | { kind: 'missing' } | { kind: 'failed' } | { kind: 'ready'; detail: Detail };
 
-/** One source: what it may send, about which nodes, under which names, with which credentials (FR-040, T-SEC-02). */
+/**
+ * One source: what it may send, about which nodes, under which names, with which credentials (FR-040, T-SEC-02). One
+ * question per tab, kept in the address (docs/63 §11): does it work, what it sent, about what, how to connect it.
+ */
 export function SourceDetail({
   tenant,
   sourceId,
@@ -59,7 +68,8 @@ export function SourceDetail({
   installations?: InstallationsClient;
   offline?: OfflineKeysClient;
 }) {
-  const { t, formatDateTime } = useI18n();
+  const { t } = useI18n();
+  const asked = useSearchParam('tab');
   const isAdmin = hasAnyRole(tenant, 'administrator');
   const [state, setState] = useState<State>({ kind: 'loading' });
   const [notice, setNotice] = useState<{ error: boolean; text: string } | null>(null);
@@ -110,6 +120,8 @@ export function SourceDetail({
   const { detail } = state;
   const s = detail.source;
   const editable = isAdmin && s.status !== 'revoked';
+  const shown = tabs.filter((x) => x !== 'settings' || editable);
+  const tab: Tab = shown.find((x) => x === asked) ?? 'status';
   return (
     <>
       <header className="page-header">
@@ -128,97 +140,97 @@ export function SourceDetail({
         </p>
       )}
 
-      <section className="panel" aria-labelledby="source-facts">
-        <h2 id="source-facts">{t('sources.trust')}</h2>
-        <dl className="facts">
-          <div>
-            <dt>{t('sources.typeLabel')}</dt>
-            <dd>{t(`sources.type.${s.type}` as MessageKey)}</dd>
-          </div>
-          <div>
-            <dt>{t('sources.kinds')}</dt>
-            <dd>{s.allowedKinds.length ? <Kinds kinds={s.allowedKinds} /> : t('sources.noKinds')}</dd>
-          </div>
-          <div>
-            <dt>{t('sources.lastSeen')}</dt>
-            <dd>{s.lastSeenAt ? <time dateTime={s.lastSeenAt}>{formatDateTime(new Date(s.lastSeenAt))}</time> : t('sources.never')}</dd>
-          </div>
-          <div>
-            <dt>{t('sources.trustRevision')}</dt>
-            <dd>{s.trustRevision}</dd>
-          </div>
-          {s.statusReason && (
-            <div className="facts__wide">
-              <dt>{t('sources.reason')}</dt>
-              <dd>{s.statusReason}</dd>
-            </div>
+      <Tabs
+        label={s.name}
+        items={shown.map((x) => ({
+          href: x === 'status' ? `/integrations/sources/${s.id}` : `/integrations/sources/${s.id}?tab=${x}`,
+          label: t(`sources.tab.${x}` as MessageKey),
+          current: x === tab,
+        }))}
+      />
+
+      {tab === 'status' && (
+        <Health key={`health-${s.trustRevision}-${s.status}-${s.lastSeenAt ?? ''}`} tenant={tenant} source={s} client={client}>
+          {editable && (
+            <StatusActions
+              status={s.status}
+              onActivate={() => act(() => client.activateSource(tenant.tenantId, s.id), t('sources.activated'))}
+              onSuspend={(reason) => act(() => client.suspendSource(tenant.tenantId, s.id, reason))}
+              onRevoke={(reason) => act(() => client.revokeSource(tenant.tenantId, s.id, reason))}
+            />
           )}
-        </dl>
-        {editable && (
-          <StatusActions
-            status={s.status}
-            onActivate={() => act(() => client.activateSource(tenant.tenantId, s.id), t('sources.activated'))}
-            onSuspend={(reason) => act(() => client.suspendSource(tenant.tenantId, s.id, reason))}
-            onRevoke={(reason) => act(() => client.revokeSource(tenant.tenantId, s.id, reason))}
+        </Health>
+      )}
+
+      {tab === 'data' && <Observations tenant={tenant} sourceId={s.id} client={client} canRecheck={editable} />}
+
+      {tab === 'scope' && (
+        <>
+          <Scope
+            key={`scope-${s.trustRevision}`}
+            tenant={tenant}
+            detail={detail}
+            editable={editable}
+            installations={installations}
+            onSave={(ids, nodeIds) => act(() => client.setSourceScope(tenant.tenantId, s.id, ids, nodeIds), t('sources.saved'))}
           />
-        )}
-      </section>
 
-      <Health key={`health-${s.trustRevision}-${s.status}-${s.lastSeenAt ?? ''}`} tenant={tenant} sourceId={s.id} client={client} />
+          <Identities
+            key={`identities-${s.trustRevision}`}
+            tenant={tenant}
+            detail={detail}
+            editable={editable}
+            installations={installations}
+            onAdd={(ref, nodeId) => act(() => client.addNodeIdentity(tenant.tenantId, s.id, ref, nodeId))}
+            onRemove={(id) => act(() => client.removeNodeIdentity(tenant.tenantId, s.id, id))}
+          />
+        </>
+      )}
 
-      {editable && (
+      {tab === 'setup' && (
+        <>
+          <Credentials
+            detail={detail}
+            editable={editable}
+            onIssue={async (days) => {
+              setNotice(null);
+              try {
+                const issued = await client.issueCredential(tenant.tenantId, s.id, days);
+                await load();
+                return issued.token;
+              } catch (err) {
+                setNotice({ error: true, text: (err instanceof ApiError && err.detail) || t('products.actionFailed') });
+                return null;
+              }
+            }}
+            onRevoke={(id) => act(() => client.revokeCredential(tenant.tenantId, s.id, id))}
+          />
+
+          {s.allowedKinds.includes('offline-runtime') && (
+            <OfflineKeys
+              key={`offline-${s.trustRevision}`}
+              tenant={tenant}
+              sourceId={s.id}
+              editable={editable}
+              client={offline}
+              onRevoked={() => void load()}
+            />
+          )}
+
+          {s.allowedKinds.includes('pipeline') && <PipelineUse />}
+          {s.allowedKinds.includes('installed-base') && <InstalledBaseUse apply={s.applyInstalledBase} />}
+          {s.allowedKinds.includes('runtime') && s.type === 'collector' && <CollectorUse />}
+          {s.allowedKinds.includes('runtime') && <MeasurementUse />}
+        </>
+      )}
+
+      {tab === 'settings' && (
         <Settings
           key={`settings-${s.trustRevision}`}
           detail={detail}
           onSave={(input) => act(() => client.updateSource(tenant.tenantId, s.id, input), t('sources.saved'))}
         />
       )}
-
-      <Scope
-        key={`scope-${s.trustRevision}`}
-        tenant={tenant}
-        detail={detail}
-        editable={editable}
-        installations={installations}
-        onSave={(ids, nodeIds) => act(() => client.setSourceScope(tenant.tenantId, s.id, ids, nodeIds), t('sources.saved'))}
-      />
-
-      <Credentials
-        detail={detail}
-        editable={editable}
-        onIssue={async (days) => {
-          setNotice(null);
-          try {
-            const issued = await client.issueCredential(tenant.tenantId, s.id, days);
-            await load();
-            return issued.token;
-          } catch (err) {
-            setNotice({ error: true, text: (err instanceof ApiError && err.detail) || t('products.actionFailed') });
-            return null;
-          }
-        }}
-        onRevoke={(id) => act(() => client.revokeCredential(tenant.tenantId, s.id, id))}
-      />
-
-      <Identities
-        key={`identities-${s.trustRevision}`}
-        tenant={tenant}
-        detail={detail}
-        editable={editable}
-        installations={installations}
-        onAdd={(ref, nodeId) => act(() => client.addNodeIdentity(tenant.tenantId, s.id, ref, nodeId))}
-        onRemove={(id) => act(() => client.removeNodeIdentity(tenant.tenantId, s.id, id))}
-      />
-
-      {s.allowedKinds.includes('offline-runtime') && (
-        <OfflineKeys key={`offline-${s.trustRevision}`} tenant={tenant} sourceId={s.id} editable={editable} client={offline} onRevoked={() => void load()} />
-      )}
-
-      {s.allowedKinds.includes('pipeline') && <PipelineUse />}
-      {s.allowedKinds.includes('installed-base') && <InstalledBaseUse apply={s.applyInstalledBase} />}
-      {s.allowedKinds.includes('runtime') && s.type === 'collector' && <CollectorUse />}
-      {s.allowedKinds.includes('runtime') && <MeasurementUse />}
-      <Observations tenant={tenant} sourceId={s.id} client={client} canRecheck={editable} />
     </>
   );
 }
@@ -511,37 +523,39 @@ function Identities({
         </ul>
       )}
       {editable && (
-        <form
-          className="form-inline"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void onAdd(ref.trim(), nodeId).then((ok) => {
-              if (ok) {
-                setRef('');
-                setNodeId('');
-              }
-            });
-          }}
-        >
-          <label className="field">
-            <span>{t('sources.externalRef')}</span>
-            <input className="mono" value={ref} onChange={(e) => setRef(e.target.value)} maxLength={128} placeholder="host-7f3a" />
-          </label>
-          <label className="field">
-            <span>{t('sources.node')}</span>
-            <select value={nodeId} onChange={(e) => setNodeId(e.target.value)}>
-              <option value="">{nodes.length ? t('sources.pickNode') : t('sources.noNodes')}</option>
-              {nodes.map((n) => (
-                <option key={n.id} value={n.id}>
-                  {n.installationExternalId} / {n.externalId}
-                </option>
-              ))}
-            </select>
-          </label>
-          <button type="submit" className="button-secondary" disabled={!ref.trim() || !nodeId}>
-            {t('sources.map')}
-          </button>
-        </form>
+        <AddForm label={t('sources.addIdentity')}>
+          <form
+            className="form-inline"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void onAdd(ref.trim(), nodeId).then((ok) => {
+                if (ok) {
+                  setRef('');
+                  setNodeId('');
+                }
+              });
+            }}
+          >
+            <label className="field">
+              <span>{t('sources.externalRef')}</span>
+              <input className="mono" value={ref} onChange={(e) => setRef(e.target.value)} maxLength={128} placeholder="host-7f3a" />
+            </label>
+            <label className="field">
+              <span>{t('sources.node')}</span>
+              <select value={nodeId} onChange={(e) => setNodeId(e.target.value)}>
+                <option value="">{nodes.length ? t('sources.pickNode') : t('sources.noNodes')}</option>
+                {nodes.map((n) => (
+                  <option key={n.id} value={n.id}>
+                    {n.installationExternalId} / {n.externalId}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button type="submit" className="button-secondary" disabled={!ref.trim() || !nodeId}>
+              {t('sources.map')}
+            </button>
+          </form>
+        </AddForm>
       )}
     </section>
   );
@@ -796,36 +810,45 @@ function OfflineKeys({
         </ul>
       )}
       {editable && (
-        <form className="form" onSubmit={(e) => void register(e)}>
-          <label className="field">
-            <span>{t('offline.name')}</span>
-            <input required maxLength={100} value={name} onChange={(e) => setName(e.target.value)} />
-          </label>
-          <label className="field">
-            <span>{t('offline.publicKey')}</span>
-            <textarea
-              className="mono"
-              required
-              rows={4}
-              maxLength={4096}
-              placeholder="-----BEGIN PUBLIC KEY-----"
-              value={pem}
-              onChange={(e) => setPem(e.target.value)}
-            />
-          </label>
-          <div>
-            <button type="submit" className="button-secondary">
-              {t('offline.register')}
-            </button>
-          </div>
-        </form>
+        <AddForm label={t('offline.add')}>
+          <form className="form" onSubmit={(e) => void register(e)}>
+            <label className="field">
+              <span>{t('offline.name')}</span>
+              <input required maxLength={100} value={name} onChange={(e) => setName(e.target.value)} />
+            </label>
+            <label className="field">
+              <span>{t('offline.publicKey')}</span>
+              <textarea
+                className="mono"
+                required
+                rows={4}
+                maxLength={4096}
+                placeholder="-----BEGIN PUBLIC KEY-----"
+                value={pem}
+                onChange={(e) => setPem(e.target.value)}
+              />
+            </label>
+            <div>
+              <button type="submit" className="button-secondary">
+                {t('offline.register')}
+              </button>
+            </div>
+          </form>
+        </AddForm>
       )}
     </section>
   );
 }
 
+const reasonsOf = (o: Observation) => explained(o).filter((r) => r !== saidAbove);
+
 type ObservationFilter = Extract<ObservationValidation, 'accepted' | 'quarantined'> | null;
 const observationFilters: ObservationFilter[] = [null, 'accepted', 'quarantined'];
+
+/** How many events are listed before someone asks for the rest. */
+const firstEvents = 10;
+/** Said once above the list: it is true of every event of such a kind and explains no single one. */
+const saidAbove = 'kind_cannot_confirm_runtime';
 
 /** What the source sent and what the ingest decided (PSCP-021). Read-only: events are never edited, only resent. */
 function Observations({
@@ -862,6 +885,8 @@ function Observations({
   const [loaded, setLoaded] = useState<{ filter: ObservationFilter; items: Observation[] | 'failed' } | null>(null);
   // A result for another filter is stale: show loading until this one arrives.
   const items = loaded?.filter === filter ? loaded.items : null;
+  const [all, setAll] = useState(false);
+  const events = Array.isArray(items) ? (all ? items : items.slice(0, firstEvents)) : [];
 
   useEffect(() => {
     const controller = new AbortController();
@@ -897,7 +922,8 @@ function Observations({
         </p>
       )}
       {Array.isArray(items) && items.length === 0 && <p className="hint">{t(filter ? 'observations.noneFiltered' : 'observations.none')}</p>}
-      {Array.isArray(items) && items.length > 0 && (
+      {events.some((o) => explained(o).includes(saidAbove)) && <p className="hint">{t(`recognition.reason.${saidAbove}`)}</p>}
+      {events.length > 0 && (
         <div className="table-wrap">
           <table className="table table--stack">
             <thead>
@@ -909,7 +935,7 @@ function Observations({
               </tr>
             </thead>
             <tbody>
-              {items.map((o) => (
+              {events.map((o) => (
                 <tr key={o.id}>
                   <td data-label={t('observations.received')}>
                     <time dateTime={o.receivedAt}>{formatDateTime(new Date(o.receivedAt))}</time>
@@ -939,12 +965,12 @@ function Observations({
                           .replace('{label}', o.recognition.releaseVersionLabel ?? '')}
                       </span>
                     )}
-                    {(o.validationReasons.length > 0 || explained(o).length > 0) && (
+                    {(o.validationReasons.length > 0 || reasonsOf(o).length > 0) && (
                       <ul className="observation__reasons">
                         {o.validationReasons.map((r) => (
                           <li key={r}>{t(`observations.reason.${r}` as MessageKey)}</li>
                         ))}
-                        {explained(o).map((r) => (
+                        {reasonsOf(o).map((r) => (
                           <li key={r}>
                             {t(`recognition.reason.${r}` as MessageKey)}
                             {flaggedBy.has(r) && o.recognition && o.recognition.flaggedArtifacts.length > 0 && (
@@ -970,6 +996,13 @@ function Observations({
           </table>
         </div>
       )}
+      {Array.isArray(items) && items.length > events.length && (
+        <div>
+          <button type="button" className="button-secondary" onClick={() => setAll(true)}>
+            {t('observations.showAll').replace('{n}', String(items.length))}
+          </button>
+        </div>
+      )}
     </section>
   );
 }
@@ -978,7 +1011,18 @@ function Observations({
  * What the source last did and what it still needs (FR-074, docs/40): the state, when it last called and last delivered
  * something that counts, its last quarantine and refusal, and the onboarding steps. Computed on the server.
  */
-function Health({ tenant, sourceId, client }: { tenant: Membership; sourceId: string; client: Pick<SourceDetailClient, 'getSourceHealth'> }) {
+function Health({
+  tenant,
+  source,
+  client,
+  children,
+}: {
+  tenant: Membership;
+  source: Detail['source'];
+  client: Pick<SourceDetailClient, 'getSourceHealth'>;
+  children: ReactNode;
+}) {
+  const sourceId = source.id;
   const { t, formatDateTime } = useI18n();
   const [health, setHealth] = useState<SourceHealth | 'failed' | null>(null);
 
@@ -991,10 +1035,7 @@ function Health({ tenant, sourceId, client }: { tenant: Membership; sourceId: st
   const when = (at: string | null) => (at ? <time dateTime={at}>{formatDateTime(new Date(at))}</time> : t('sources.never'));
   return (
     <section className="panel" aria-labelledby="source-health" aria-busy={health === null}>
-      <div>
-        <h2 id="source-health">{t('health.title')}</h2>
-        <p className="hint">{t('health.lead')}</p>
-      </div>
+      <h2 id="source-health">{t('health.title')}</h2>
       {health === null && <p className="hint">{t('products.loading')}</p>}
       {health === 'failed' && (
         <p className="notice" role="alert">
@@ -1008,6 +1049,10 @@ function Health({ tenant, sourceId, client }: { tenant: Membership; sourceId: st
             <span className="hint">{t(`health.stateLead.${health.state}` as MessageKey)}</span>
           </p>
           <dl className="facts">
+            <div>
+              <dt>{t('sources.kinds')}</dt>
+              <dd>{source.allowedKinds.length ? <Kinds kinds={source.allowedKinds} /> : t('sources.noKinds')}</dd>
+            </div>
             <div>
               <dt>{t('health.lastContact')}</dt>
               <dd>{when(health.lastContactAt)}</dd>
@@ -1057,6 +1102,13 @@ function Health({ tenant, sourceId, client }: { tenant: Membership; sourceId: st
           )}
         </>
       )}
+      {source.statusReason && (
+        <p>
+          <span className="hint">{t('sources.reason')}:</span> {source.statusReason}
+        </p>
+      )}
+      {children}
+      <TechnicalDetails items={[{ label: t('sources.trustRevision'), value: source.trustRevision }]} />
     </section>
   );
 }

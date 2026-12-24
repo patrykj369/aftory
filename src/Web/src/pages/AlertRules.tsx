@@ -67,9 +67,10 @@ const toInput = (r: AlertRule): AlertRuleInput => ({
 
 /**
  * Who hears about which security alert, on which channel (PSCP-091, FR-083/084, docs/69 §3). The administrator edits;
- * the Security Manager reads. The channels' availability comes from the installation's operator.
+ * the Security Manager reads. The channels' availability comes from the installation's operator. `changed` grows when a
+ * webhook was added or removed next to this list, so the state of that channel is read again.
  */
-export function AlertRules({ tenant, client = defaultClient }: { tenant: Membership; client?: AlertRulesClient }) {
+export function AlertRules({ tenant, client = defaultClient, changed = 0 }: { tenant: Membership; client?: AlertRulesClient; changed?: number }) {
   const { t } = useI18n();
   const canEdit = hasAnyRole(tenant, 'administrator');
   const [load, setLoad] = useState<Load<Context>>({ kind: 'loading' });
@@ -102,7 +103,7 @@ export function AlertRules({ tenant, client = defaultClient }: { tenant: Members
       () => !s.aborted && setLoad({ kind: 'failed' }),
     );
     return () => controller.abort();
-  }, [client, tenant.tenantId, version]);
+  }, [client, tenant.tenantId, version, changed]);
 
   const done = (message: string) => {
     setBusy(false);
@@ -156,46 +157,8 @@ export function AlertRules({ tenant, client = defaultClient }: { tenant: Members
       )}
       {load.kind === 'ready' && (
         <>
-          <section className="panel" aria-labelledby="rules-channels">
-            <h2 id="rules-channels">{t('rules.channels')}</h2>
-            <p className="hint">{t('rules.channelsHint')}</p>
-            <div className="table-wrap">
-              <table className="table table--stack">
-                <thead>
-                  <tr>
-                    <th scope="col">{t('alerts.channel')}</th>
-                    <th scope="col">{t('rules.availability')}</th>
-                    <th scope="col">{t('alerts.delivery.sent')}</th>
-                    <th scope="col">{t('alerts.delivery.failed')}</th>
-                    <th scope="col">{t('alerts.delivery.unavailable')}</th>
-                    <th scope="col">{t('rules.waiting')}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {load.value.status.channels.map((c) => (
-                    <tr key={c.channel}>
-                      <td data-label={t('alerts.channel')}>{t(`alerts.channel.${c.channel}` as MessageKey)}</td>
-                      <td data-label={t('rules.availability')}>
-                        <span className={`tag tag--flush ${c.available ? 'tag--verified' : 'tag--unknown'}`}>
-                          {t(c.available ? 'rules.available' : 'rules.notSetUp')}
-                        </span>
-                        {!c.available && <span className="hint block">{t(`rules.setUp.${c.channel}` as MessageKey)}</span>}
-                      </td>
-                      <td data-label={t('alerts.delivery.sent')}>{c.sent}</td>
-                      <td data-label={t('alerts.delivery.failed')}>{c.failed}</td>
-                      <td data-label={t('alerts.delivery.unavailable')}>{c.unavailable}</td>
-                      <td data-label={t('rules.waiting')}>{c.waiting}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <p className="hint">{t('rules.statsHint')}</p>
-          </section>
-
           <section className="panel" aria-labelledby="rules-list">
             <h2 id="rules-list">{t('rules.list')}</h2>
-            <p className="hint">{t('rules.policy')}</p>
             {saved && (
               <p className="notice" role="status">
                 {saved}
@@ -293,6 +256,10 @@ export function AlertRules({ tenant, client = defaultClient }: { tenant: Members
                 {error}
               </p>
             )}
+            <details className="details">
+              <summary>{t('rules.priorities')}</summary>
+              <p className="hint">{t('rules.policy')}</p>
+            </details>
           </section>
 
           {editing && (
@@ -310,6 +277,42 @@ export function AlertRules({ tenant, client = defaultClient }: { tenant: Members
               }}
             />
           )}
+
+          <section className="panel" aria-labelledby="rules-channels">
+            <h2 id="rules-channels">{t('rules.channels')}</h2>
+            <div className="table-wrap">
+              <table className="table table--stack">
+                <thead>
+                  <tr>
+                    <th scope="col">{t('alerts.channel')}</th>
+                    <th scope="col">{t('rules.availability')}</th>
+                    <th scope="col">{t('rules.lastWeek')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {load.value.status.channels.map((c) => (
+                    <tr key={c.channel}>
+                      <td data-label={t('alerts.channel')}>{t(`alerts.channel.${c.channel}` as MessageKey)}</td>
+                      <td data-label={t('rules.availability')}>
+                        <span className={`tag tag--flush ${c.available ? 'tag--verified' : 'tag--unknown'}`}>
+                          {t(c.available ? 'rules.available' : 'rules.notSetUp')}
+                        </span>
+                        {!c.available && <span className="hint block">{t(`rules.setUp.${c.channel}` as MessageKey)}</span>}
+                      </td>
+                      <td data-label={t('rules.lastWeek')}>
+                        {[
+                          `${t('alerts.delivery.sent')}: ${c.sent}`,
+                          ...(c.failed > 0 ? [`${t('alerts.delivery.failed')}: ${c.failed}`] : []),
+                          ...(c.unavailable > 0 ? [`${t('alerts.delivery.unavailable')}: ${c.unavailable}`] : []),
+                          ...(c.waiting > 0 ? [`${t('rules.waiting')}: ${c.waiting}`] : []),
+                        ].join(' · ')}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
         </>
       )}
     </>
@@ -398,51 +401,54 @@ function RuleForm(props: {
             <option value="email">{t('alerts.channel.email')}</option>
           </select>
         </label>
-        <fieldset className="roles">
-          <legend>{t('rules.escalation')}</legend>
-          <label className="field field--narrow">
-            <span>{t('rules.escalateAfter')}</span>
-            <input
-              type="number"
-              min={0}
-              max={1440}
-              value={input.escalateAfterMinutes}
-              onChange={(e) => set('escalateAfterMinutes', Number(e.target.value) || 0)}
-            />
-          </label>
-          {roleNames.map((r) => (
-            <label key={r} className="check">
-              <input type="checkbox" checked={input.escalationRoles.includes(r)} onChange={() => set('escalationRoles', flip(input.escalationRoles, r))} />
-              {t(`role.${r}` as MessageKey)}
-            </label>
-          ))}
-          {context.members.map((m) => (
-            <label key={m.userId} className="check">
+        <details className="details" open={!props.isNew || undefined}>
+          <summary>{t('rules.more')}</summary>
+          <fieldset className="roles">
+            <legend>{t('rules.escalation')}</legend>
+            <label className="field field--narrow">
+              <span>{t('rules.escalateAfter')}</span>
               <input
-                type="checkbox"
-                checked={input.escalationUserIds.includes(m.userId)}
-                onChange={() => set('escalationUserIds', flip(input.escalationUserIds, m.userId))}
+                type="number"
+                min={0}
+                max={1440}
+                value={input.escalateAfterMinutes}
+                onChange={(e) => set('escalateAfterMinutes', Number(e.target.value) || 0)}
               />
-              {m.displayName ?? m.email ?? m.userId}
             </label>
-          ))}
-        </fieldset>
-        <fieldset className="roles">
-          <legend>{t('rules.quiet')}</legend>
-          <p className="hint">{t('rules.quietHint')}</p>
-          <label className="field field--narrow">
-            <span>{t('rules.quietFrom')}</span>
-            <input type="time" value={input.quietFrom} onChange={(e) => set('quietFrom', e.target.value)} />
-          </label>
-          <label className="field field--narrow">
-            <span>{t('rules.quietTo')}</span>
-            <input type="time" value={input.quietTo} onChange={(e) => set('quietTo', e.target.value)} />
-          </label>
-          <label className="field field--narrow">
-            <span>{t('rules.timeZone')}</span>
-            <input value={input.timeZone} onChange={(e) => set('timeZone', e.target.value)} />
-          </label>
-        </fieldset>
+            {roleNames.map((r) => (
+              <label key={r} className="check">
+                <input type="checkbox" checked={input.escalationRoles.includes(r)} onChange={() => set('escalationRoles', flip(input.escalationRoles, r))} />
+                {t(`role.${r}` as MessageKey)}
+              </label>
+            ))}
+            {context.members.map((m) => (
+              <label key={m.userId} className="check">
+                <input
+                  type="checkbox"
+                  checked={input.escalationUserIds.includes(m.userId)}
+                  onChange={() => set('escalationUserIds', flip(input.escalationUserIds, m.userId))}
+                />
+                {m.displayName ?? m.email ?? m.userId}
+              </label>
+            ))}
+          </fieldset>
+          <fieldset className="roles">
+            <legend>{t('rules.quiet')}</legend>
+            <p className="hint">{t('rules.quietHint')}</p>
+            <label className="field field--narrow">
+              <span>{t('rules.quietFrom')}</span>
+              <input type="time" value={input.quietFrom} onChange={(e) => set('quietFrom', e.target.value)} />
+            </label>
+            <label className="field field--narrow">
+              <span>{t('rules.quietTo')}</span>
+              <input type="time" value={input.quietTo} onChange={(e) => set('quietTo', e.target.value)} />
+            </label>
+            <label className="field field--narrow">
+              <span>{t('rules.timeZone')}</span>
+              <input value={input.timeZone} onChange={(e) => set('timeZone', e.target.value)} />
+            </label>
+          </fieldset>
+        </details>
         <div className="actions-row">
           <button type="submit" className="button-primary" disabled={props.busy || input.name.trim() === '' || input.channels.length === 0}>
             {t('rules.save')}

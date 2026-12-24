@@ -27,11 +27,10 @@ import { InstallationImport } from './pages/InstallationImport';
 import { Installations } from './pages/Installations';
 import { LicensePage } from './pages/License';
 import { Members } from './pages/Members';
-import { Notifications } from './pages/Notifications';
 import { ApiTokens } from './pages/ApiTokens';
 import { CustomerNoticeDetailPage, CustomerNotices } from './pages/CustomerNotices';
 import { SecurityAlertDetail, SecurityAlerts } from './pages/SecurityAlerts';
-import { AlertRules } from './pages/AlertRules';
+import { AlertSettings } from './pages/AlertSettings';
 import { MyAlerts } from './pages/MyAlerts';
 import { Overview } from './pages/Overview';
 import { ProductDetail } from './pages/ProductDetail';
@@ -58,6 +57,12 @@ function PlanAddress() {
     const id = new URLSearchParams(currentSearch()).get('campaignId');
     navigate(id ? `/campaigns/${encodeURIComponent(id)}?tab=plan` : '/campaigns', { replace: true });
   }, []);
+  return null;
+}
+
+/** A screen that became a part of another one keeps its address. */
+function Moved({ to }: { to: string }) {
+  useEffect(() => navigate(to, { replace: true }), [to]);
   return null;
 }
 
@@ -132,7 +137,8 @@ export function App() {
   else if (path === '/administration/members' && hasAnyRole(tenant, 'administrator', 'security-manager'))
     page = <Members key={tenant.tenantId} tenant={tenant} currentUserId={me.user.id} onOwnRolesChanged={refresh} />;
   else if (path === '/administration/audit' && hasAnyRole(tenant, 'administrator', 'security-manager')) page = <Audit key={tenant.tenantId} tenant={tenant} />;
-  else if (path === '/administration/notifications' && hasAnyRole(tenant, 'administrator')) page = <Notifications key={tenant.tenantId} tenant={tenant} />;
+  // Webhooks are a part of the alert settings since PSCP-132.
+  else if (path === '/administration/notifications') page = <Moved to="/administration/alert-rules" />;
   else if (path === '/administration/license' && hasAnyRole(tenant, 'administrator')) page = <LicensePage key={tenant.tenantId} tenant={tenant} />;
   else if (path === '/administration/ai' && hasAnyRole(tenant, 'administrator')) page = <AiSettings key={tenant.tenantId} tenant={tenant} />;
   else if (path === '/vulnerability-reports' && canSeeSources) page = <VulnerabilityReports key={tenant.tenantId} tenant={tenant} />;
@@ -152,7 +158,7 @@ export function App() {
   else if (path === '/public-advisories/settings') page = <PublicAdvisorySettings key={tenant.tenantId} tenant={tenant} />;
   else if (publicAdvisoryId) page = <PublicAdvisoryPage key={`${tenant.tenantId}:${publicAdvisoryId}`} tenant={tenant} advisoryId={publicAdvisoryId} />;
   else if (path === '/administration/alert-rules' && hasAnyRole(tenant, 'administrator', 'security-manager'))
-    page = <AlertRules key={tenant.tenantId} tenant={tenant} />;
+    page = <AlertSettings key={tenant.tenantId} tenant={tenant} />;
   else if (path === '/account/alerts') page = <MyAlerts key={tenant.tenantId} tenant={tenant} />;
   else if (path === '/api-tokens') page = <ApiTokens key={tenant.tenantId} tenant={tenant} />;
   else if (path === '/about') page = <About />;

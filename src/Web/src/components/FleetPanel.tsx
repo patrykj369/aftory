@@ -59,7 +59,6 @@ export function FleetPanel({ tenant, installationId, client = fleetApi }: { tena
           </span>
         )}
       </div>
-      <p className="hint">{t('fleet.lead')}</p>
       {state.kind === 'failed' && (
         <p className="notice" role="alert">
           {t('product.failed')}
@@ -102,39 +101,6 @@ export function FleetPanel({ tenant, installationId, client = fleetApi }: { tena
                   </li>
                 ))}
               </ul>
-            </div>
-          )}
-
-          {f.nodes.length > 0 && (
-            <div className="table-wrap">
-              <table className="table table--stack">
-                <thead>
-                  <tr>
-                    <th scope="col">{t('base.node')}</th>
-                    <th scope="col">{t('fleet.freshnessColumn')}</th>
-                    <th scope="col">{t('support.runs')}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {f.nodes.map((n) => (
-                    <tr key={n.nodeId}>
-                      <td className="mono">{n.nodeExternalId}</td>
-                      <td data-label={t('fleet.freshnessColumn')}>
-                        <span className={freshnessTag[n.freshness]}>{t(`fleet.freshness.${n.freshness}` as MessageKey)}</span>
-                      </td>
-                      <td data-label={t('support.runs')}>
-                        {n.release ? (
-                          <span className="mono">
-                            {n.release.releaseExternalId} · {n.release.versionLabel}
-                          </span>
-                        ) : (
-                          <span className="hint">{t('fleet.notKnown')}</span>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
             </div>
           )}
 

@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Membership } from '../api/identity';
 import type { Webhook, WebhookList } from '../api/webhooks';
 import { I18nProvider } from '../i18n/I18nProvider';
-import { Notifications, type WebhooksClient } from './Notifications';
+import { Webhooks, type WebhooksClient } from './Notifications';
 
 afterEach(cleanup);
 
@@ -83,11 +83,11 @@ const client = (over: Partial<WebhooksClient> = {}): WebhooksClient => ({
 const renderPage = (c: WebhooksClient) =>
   render(
     <I18nProvider>
-      <Notifications tenant={tenant} client={c} />
+      <Webhooks tenant={tenant} client={c} />
     </I18nProvider>,
   );
 
-describe('Notifications', () => {
+describe('Webhooks', () => {
   it('lists webhooks with the address hint, topics and the last delivery as text', async () => {
     renderPage(client());
     expect(await screen.findByRole('heading', { name: 'Security channel' })).toBeTruthy();
@@ -100,7 +100,7 @@ describe('Notifications', () => {
   it('adds a webhook and shows its secret once', async () => {
     const c = client();
     renderPage(c);
-    await screen.findByRole('heading', { name: 'Add a webhook' });
+    await screen.findByText('Add a webhook');
     fireEvent.change(screen.getByLabelText('Name'), {
       target: { value: 'Teams' },
     });
@@ -155,6 +155,6 @@ describe('Notifications', () => {
     );
     expect(await screen.findByText(/operator of this installation lists the hosts/)).toBeTruthy();
     expect(screen.getByText(/AFTORY_PUBLIC_URL/)).toBeTruthy();
-    expect(screen.queryByRole('heading', { name: 'Add a webhook' })).toBeNull();
+    expect(screen.queryByText('Add a webhook')).toBeNull();
   });
 });

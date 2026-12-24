@@ -100,6 +100,7 @@ Nie przenosić tutaj prac tylko dlatego, że istnieje PoC.
 | PSCP-125 | Dostępność ekranów według WCAG 2.2 AA | 2026-12-24 | PR #112, merge 66439e9 | docs/63 §7; axe-core A i AA na 43 stronach bez naruszeń. `scripts/check.sh` 28/28 na f615365, wspólnie dla PR #107–#112 (1090 jednostkowych, 473 integracyjne, 368 web, 27 kontraktu) |
 | PSCP-129 | Uproszczenie aplikacji, krok 1: słownik i krótsze teksty | 2026-12-24 | PR #118, merge 26f458b | docs/98. 381 web, 70 strona, 1094 jednostkowe, 11 wybranych integracyjnych; demo przejrzane w obu językach. Zgoda właściciela 2026-12-24. Pełny `scripts/check.sh` na końcu, z PSCP-133 |
 | PSCP-130 | Uproszczenie aplikacji, krok 2: menu i Ustawienia | 2026-12-24 | PR #119, merge 5d4d0d8 | docs/63 §9. 390 web, 70 strona; demo 221 ekranów w obu językach na komputerze i telefonie. Zgoda właściciela 2026-12-24 na scalanie kolejnych kroków. Pełny `scripts/check.sh` na końcu, z PSCP-133 |
+| PSCP-131 | Uproszczenie aplikacji, krok 3: przegląd i kampania | 2026-12-24 | PR #120, merge 8ff73cf | docs/63 §10. 398 web, 70 strona; demo 220 ekranów w obu językach na komputerze i telefonie. Pełny `scripts/check.sh` na końcu, z PSCP-133 |
 
 ## Kontekst prac R&D poprzedzających MVP
 

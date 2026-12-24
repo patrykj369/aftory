@@ -76,7 +76,6 @@ export function Sources({ tenant, client = sourcesApi }: { tenant: Membership; c
                 <tr>
                   <th scope="col">{t('sources.name')}</th>
                   <th scope="col">{t('sources.status')}</th>
-                  <th scope="col">{t('sources.kinds')}</th>
                   <th scope="col">{t('sources.scope')}</th>
                   <th scope="col">{t('sources.lastSeen')}</th>
                 </tr>
@@ -91,9 +90,6 @@ export function Sources({ tenant, client = sourcesApi }: { tenant: Membership; c
                     <td data-label={t('sources.status')}>
                       <span className={sourceStatusClass[s.status]}>{t(`sources.state.${s.status}` as MessageKey)}</span>
                       <HealthBadge state={health.get(s.id)} status={s.status} />
-                    </td>
-                    <td data-label={t('sources.kinds')}>
-                      {s.allowedKinds.length === 0 ? <span className="hint">{t('sources.noKinds')}</span> : <Kinds kinds={s.allowedKinds} />}
                     </td>
                     <td data-label={t('sources.scope')}>
                       {s.scopeEntries === 0 ? (
@@ -116,9 +112,8 @@ export function Sources({ tenant, client = sourcesApi }: { tenant: Membership; c
             </table>
           </div>
         )}
+        {isAdmin && <CreateSource tenant={tenant} client={client} />}
       </section>
-
-      {isAdmin && <CreateSource tenant={tenant} client={client} />}
     </>
   );
 }
@@ -189,43 +184,38 @@ function CreateSource({ tenant, client }: { tenant: Membership; client: SourcesC
   };
 
   return (
-    <section className="panel" aria-labelledby="new-source-title">
-      <div>
-        <h2 id="new-source-title">{t('sources.new')}</h2>
+    <AddForm label={t('sources.add')}>
+      <form className="form" onSubmit={(e) => void submit(e)}>
+        <div className="form-row">
+          <label className="field">
+            <span>{t('sources.name')}</span>
+            <input value={name} onChange={(e) => setName(e.target.value)} maxLength={200} required />
+          </label>
+          <label className="field">
+            <span>{t('sources.typeLabel')}</span>
+            <select value={type} onChange={(e) => setType(e.target.value as SourceType)}>
+              {sourceTypes.map((s) => (
+                <option key={s} value={s}>
+                  {t(`sources.type.${s}` as MessageKey)}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <KindPicker value={kinds} onChange={setKinds} />
         <p className="hint">{t('sources.newLead')}</p>
-      </div>
-      <AddForm label={t('sources.create')}>
-        <form className="form" onSubmit={(e) => void submit(e)}>
-          <div className="form-row">
-            <label className="field">
-              <span>{t('sources.name')}</span>
-              <input value={name} onChange={(e) => setName(e.target.value)} maxLength={200} required />
-            </label>
-            <label className="field">
-              <span>{t('sources.typeLabel')}</span>
-              <select value={type} onChange={(e) => setType(e.target.value as SourceType)}>
-                {sourceTypes.map((s) => (
-                  <option key={s} value={s}>
-                    {t(`sources.type.${s}` as MessageKey)}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-          <KindPicker value={kinds} onChange={setKinds} />
-          {error && (
-            <p className="notice" role="alert">
-              {error}
-            </p>
-          )}
-          <div>
-            <button type="submit" className="button-primary" disabled={busy || !name.trim()}>
-              {t('sources.create')}
-            </button>
-          </div>
-        </form>
-      </AddForm>
-    </section>
+        {error && (
+          <p className="notice" role="alert">
+            {error}
+          </p>
+        )}
+        <div>
+          <button type="submit" className="button-primary" disabled={busy || !name.trim()}>
+            {t('sources.create')}
+          </button>
+        </div>
+      </form>
+    </AddForm>
   );
 }
 

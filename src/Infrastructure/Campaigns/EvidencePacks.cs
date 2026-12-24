@@ -315,7 +315,7 @@ public sealed class EvidencePacks(AftoryDbContext db, CampaignClosure closure, C
         {
             c.Heading($"{x.Campaign.VulnerabilityId} · {x.Campaign.ProductName}");
             c.Muted(string.Join(" · ", x.Campaign.Title, w.T("campaign: ", "kampania: ") + w.Code("campaign", x.Campaign.Status),
-                w.T("policy revision ", "rewizja polityki ") + N(x.Basis.PolicyRevision), w.T("evaluated at ", "stan na ") + ReportWords.Time(x.Basis.EvaluatedAt)));
+                w.T("policy revision ", "wersja polityki ") + N(x.Basis.PolicyRevision), w.T("evaluated at ", "stan na ") + ReportWords.Time(x.Basis.EvaluatedAt)));
             c.Table([w.T("Installation", "Instalacja"), w.T("In scope since", "W zakresie od"), w.T("State", "Stan"), w.T("Reason", "Powód"),
                     w.T("Valid until", "Ważne do"), w.T("Latest evidence", "Ostatni dowód"), w.T("Closure", "Zamknięcie"), w.T("Missing data", "Brakujące dane")],
                 [2.2, 1.7, 1.6, 3.2, 1.7, 1.7, 1.8, 2.7],

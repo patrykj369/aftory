@@ -91,7 +91,7 @@ Do logów nie trafiają adresy, kody ani nagłówek bramki SMS. W historii dosta
 
 Kontrakt: `contracts/openapi/aftory-api.v1.yaml` (draft.44). Macierz ról i wyzwalaczy: docs/47 §7.
 
-Ekrany: **Alerty bezpieczeństwa** (grupa Bezpieczeństwo: liczba otwartych na priorytet, lista, szczegół z faktami, zakresem, powiadomieniami i historią), **Reguły alertów** (Organizacja: stan kanałów z liczbami z 7 dni, reguły, formularz) i **Moje kanały alertów** (adresy z kodem, kanały w organizacji). Wszystko EN/PL.
+Ekrany: **Alerty bezpieczeństwa** (grupa Bezpieczeństwo: liczba otwartych na priorytet, lista, szczegół z faktami, zakresem, powiadomieniami i historią), **Alerty i powiadomienia** (Ustawienia: stan kanałów z liczbami z 7 dni, reguły, formularz) i **Moje kanały alertów** (adresy z kodem, kanały w organizacji). Wszystko EN/PL.
 
 Gdy wydania z zakresu alertu mają ocenę pod innym numerem tej samej podatności, szczegół alertu wskazuje ten numer (`linked`, docs/30, PSCP-120). Priorytet i liczniki alertu się przez to nie zmieniają.
 

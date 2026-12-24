@@ -29,9 +29,11 @@ import { AiAssist, AnswerList, type AiAssistClient } from '../components/AiAssis
 import { LinkedIdentifiers } from '../components/LinkedIdentifiers';
 import { MetricStrip } from '../components/Metric';
 import { PublicAdvisoryLink, type AdvisoryLinkClient } from '../components/PublicAdvisoryLink';
+import { Tabs } from '../components/Tabs';
+import { TechnicalDetails } from '../components/TechnicalDetails';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
-import { Link, navigate } from '../router';
+import { Link, navigate, useSearchParam } from '../router';
 import { hasAnyRole } from '../session/SessionProvider';
 
 export type NoticesClient = Pick<
@@ -477,6 +479,9 @@ function withDecision(o: NoticeOverrides, customerId: string, decision: 'exclude
  * what each email did and the full history. Recipients and reasons are the server's; a person only leaves customers out
  * or adds them, each with a reason.
  */
+const tabs = ['content', 'recipients', 'history'] as const;
+type Tab = (typeof tabs)[number];
+
 export function CustomerNoticeDetailPage({
   tenant,
   noticeId,
@@ -493,6 +498,8 @@ export function CustomerNoticeDetailPage({
   advisoryClient?: AdvisoryLinkClient;
 }) {
   const { t, formatDateTime } = useI18n();
+  const asked = useSearchParam('tab');
+  const tab: Tab = tabs.find((x) => x === asked) ?? 'content';
   const [load, setLoad] = useState<Load<CustomerNoticeDetail>>({ kind: 'loading' });
   const [version, setVersion] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -594,15 +601,9 @@ export function CustomerNoticeDetailPage({
             </dd>
           </div>
           <div>
-            <dt>{t('notices.product')}</dt>
-            <dd>
-              <Link href={`/products/${n.productId}`}>{n.productName}</Link>
-            </dd>
-          </div>
-          <div>
             <dt>{t('notices.revision')}</dt>
             <dd>
-              {t('notices.revisionN').replace('{n}', String(n.revision))} · <span className="mono">{short(d.current.sha256)}</span>
+              {t('notices.revisionN').replace('{n}', String(n.revision))}
               <span className="hint block">
                 {d.current.authorName ?? t('notices.byMonitoring')} · {when(d.current.createdAt)}
                 {d.current.templateText && ` · ${t('notices.templateText')}`}
@@ -624,9 +625,7 @@ export function CustomerNoticeDetailPage({
                   {t('notices.approvedBy')
                     .replace('{name}', d.approvedByName ?? '—')
                     .replace('{n}', String(n.approvedRevision))}
-                  <span className="hint block">
-                    {when(n.approvedAt)} · <span className="mono">{short(n.approvedSha256 ?? '')}</span>
-                  </span>
+                  <span className="hint block">{when(n.approvedAt)}</span>
                 </>
               ) : (
                 t('notices.notApproved')
@@ -639,7 +638,6 @@ export function CustomerNoticeDetailPage({
           </div>
         </dl>
         <LinkedIdentifiers linked={d.linked} />
-        <p className="hint">{t('notices.humanOnly')}</p>
         {d.recipients.truncated && (
           <p className="notice" role="alert">
             {t('notices.truncated')}
@@ -656,6 +654,12 @@ export function CustomerNoticeDetailPage({
           </div>
         )}
         {!d.emailAvailable && <p className="hint">{t('notices.noEmail')}</p>}
+        <TechnicalDetails
+          items={[
+            { label: t('notices.hash'), value: <span className="mono break">{d.current.sha256}</span> },
+            ...(n.approvedSha256 ? [{ label: t('notices.approvedHash'), value: <span className="mono break">{n.approvedSha256}</span> }] : []),
+          ]}
+        />
       </section>
 
       <section className="panel" aria-labelledby="notice-decision">
@@ -784,91 +788,120 @@ export function CustomerNoticeDetailPage({
         )}
       </section>
 
-      <MetricsLine included={included.length} reach={reach.length} contacts={contacts} missing={missing} excluded={excluded} />
-      <RecipientsPanel detail={d} canWrite={canWrite && editable(n.state)} busy={busy} onDecision={(overrides, why) => void revise({ overrides, note: why })} />
-      <PreviewPanel tenant={tenant} client={client} detail={d} />
-      <ContentPanel
-        key={`${n.id}:${n.revision}`}
-        tenant={tenant}
-        noticeId={n.id}
-        aiClient={aiClient}
-        aiPollMs={aiPollMs}
-        content={d.content}
-        canWrite={canWrite && editable(n.state)}
-        busy={busy}
-        onSave={(content, why, aiTaskId) => revise({ content, note: why || undefined, aiTaskId })}
-        onTemplate={() => void revise({ useTemplate: true })}
-      />
-      <DeliveriesPanel
-        detail={d}
-        canRetry={canApprove && d.maySend}
-        busy={busy}
-        onRetry={(id, confirm) => void act(() => client.retryDelivery(tenant.tenantId, n.id, id, confirm), 'notices.done.retried')}
+      <Tabs
+        label={n.vulnerabilityId}
+        items={tabs.map((x) => ({
+          href: x === 'content' ? `/customer-notices/${n.id}` : `/customer-notices/${n.id}?tab=${x}`,
+          label: t(`notices.tab.${x}` as MessageKey),
+          current: x === tab,
+          count: x === 'recipients' ? included.length : undefined,
+        }))}
       />
 
-      <PublicAdvisoryLink tenant={tenant} noticeId={n.id} approved={n.approvedRevision !== null} client={advisoryClient} />
+      {/* Stays in the page behind the other tabs, so a text being written survives a look at the recipients. */}
+      <div className="tab-panel" hidden={tab !== 'content'}>
+        <ContentPanel
+          key={`${n.id}:${n.revision}`}
+          tenant={tenant}
+          noticeId={n.id}
+          aiClient={aiClient}
+          aiPollMs={aiPollMs}
+          content={d.content}
+          canWrite={canWrite && editable(n.state)}
+          busy={busy}
+          onSave={(content, why, aiTaskId) => revise({ content, note: why || undefined, aiTaskId })}
+          onTemplate={() => void revise({ useTemplate: true })}
+        />
 
-      <section className="panel" aria-labelledby="notice-revisions">
-        <h2 id="notice-revisions">{t('notices.revisions')}</h2>
-        <div className="table-wrap">
-          <table className="table table--stack">
-            <thead>
-              <tr>
-                <th scope="col">{t('notices.revision')}</th>
-                <th scope="col">{t('notices.author')}</th>
-                <th scope="col">{t('notices.hash')}</th>
-                <th scope="col">{t('notices.when')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {[...d.revisions].reverse().map((r) => (
-                <tr key={r.number}>
-                  <td data-label={t('notices.revision')}>
-                    {t('notices.revisionN').replace('{n}', String(r.number))}
-                    <span className="hint block">
-                      {t(`notices.kind.${r.kind}` as MessageKey)}
-                      {r.templateText && ` · ${t('notices.templateText')}`}
-                    </span>
-                    {r.note && <span className="hint block">{r.note}</span>}
-                  </td>
-                  <td data-label={t('notices.author')}>{r.authorName ?? t('notices.byMonitoring')}</td>
-                  <td data-label={t('notices.hash')} className="mono">
-                    {short(r.sha256)}
-                  </td>
-                  <td data-label={t('notices.when')}>{when(r.createdAt)}</td>
-                </tr>
+        <PreviewPanel tenant={tenant} client={client} detail={d} />
+
+        <PublicAdvisoryLink tenant={tenant} noticeId={n.id} approved={n.approvedRevision !== null} client={advisoryClient} />
+      </div>
+
+      {tab === 'recipients' && (
+        <>
+          <MetricsLine included={included.length} reach={reach.length} contacts={contacts} missing={missing} excluded={excluded} />
+          <RecipientsPanel
+            detail={d}
+            canWrite={canWrite && editable(n.state)}
+            busy={busy}
+            onDecision={(overrides, why) => void revise({ overrides, note: why })}
+          />
+
+          <DeliveriesPanel
+            detail={d}
+            canRetry={canApprove && d.maySend}
+            busy={busy}
+            onRetry={(id, confirm) => void act(() => client.retryDelivery(tenant.tenantId, n.id, id, confirm), 'notices.done.retried')}
+          />
+        </>
+      )}
+
+      {tab === 'history' && (
+        <>
+          <section className="panel" aria-labelledby="notice-revisions">
+            <h2 id="notice-revisions">{t('notices.revisions')}</h2>
+            <div className="table-wrap">
+              <table className="table table--stack">
+                <thead>
+                  <tr>
+                    <th scope="col">{t('notices.revision')}</th>
+                    <th scope="col">{t('notices.author')}</th>
+                    <th scope="col">{t('notices.hash')}</th>
+                    <th scope="col">{t('notices.when')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {[...d.revisions].reverse().map((r) => (
+                    <tr key={r.number}>
+                      <td data-label={t('notices.revision')}>
+                        {t('notices.revisionN').replace('{n}', String(r.number))}
+                        <span className="hint block">
+                          {t(`notices.kind.${r.kind}` as MessageKey)}
+                          {r.templateText && ` · ${t('notices.templateText')}`}
+                        </span>
+                        {r.note && <span className="hint block">{r.note}</span>}
+                      </td>
+                      <td data-label={t('notices.author')}>{r.authorName ?? t('notices.byMonitoring')}</td>
+                      <td data-label={t('notices.hash')} className="mono">
+                        {short(r.sha256)}
+                      </td>
+                      <td data-label={t('notices.when')}>{when(r.createdAt)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section className="panel" aria-labelledby="notice-history">
+            <h2 id="notice-history">{t('notices.history')}</h2>
+            <ol className="history">
+              {d.events.map((e, i) => (
+                <li key={`${e.at}-${i}`} className="history__item">
+                  <div className="history__head">
+                    <strong>{t(`notices.event.${e.kind}` as MessageKey)}</strong>
+                    <time dateTime={e.at} className="hint">
+                      {when(e.at)}
+                    </time>
+                  </div>
+                  <p className="hint">
+                    {t('notices.revisionN').replace('{n}', String(e.revision))}
+                    {e.actorName && ` · ${e.actorName}`}
+                    {e.sha256 && (
+                      <>
+                        {' · '}
+                        <span className="mono">{short(e.sha256)}</span>
+                      </>
+                    )}
+                  </p>
+                  {eventNote(e.kind, e.note, t) && <p>{eventNote(e.kind, e.note, t)}</p>}
+                </li>
               ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      <section className="panel" aria-labelledby="notice-history">
-        <h2 id="notice-history">{t('notices.history')}</h2>
-        <ol className="history">
-          {d.events.map((e, i) => (
-            <li key={`${e.at}-${i}`} className="history__item">
-              <div className="history__head">
-                <strong>{t(`notices.event.${e.kind}` as MessageKey)}</strong>
-                <time dateTime={e.at} className="hint">
-                  {when(e.at)}
-                </time>
-              </div>
-              <p className="hint">
-                {t('notices.revisionN').replace('{n}', String(e.revision))}
-                {e.actorName && ` · ${e.actorName}`}
-                {e.sha256 && (
-                  <>
-                    {' · '}
-                    <span className="mono">{short(e.sha256)}</span>
-                  </>
-                )}
-              </p>
-              {eventNote(e.kind, e.note, t) && <p>{eventNote(e.kind, e.note, t)}</p>}
-            </li>
-          ))}
-        </ol>
-      </section>
+            </ol>
+          </section>
+        </>
+      )}
     </>
   );
 }

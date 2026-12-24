@@ -67,8 +67,6 @@ describe('FleetPanel', () => {
     expect(screen.getByText('1 of 2')).toBeTruthy();
     expect(screen.getByText('Some server has no measurement')).toBeTruthy();
     expect(screen.getByText('Until new evidence arrives')).toBeTruthy();
-    const a2 = must(screen.getByText('a2').closest('tr'));
-    expect(within(a2).getByText('Not known')).toBeTruthy();
     expect(screen.getByText(/say nothing about vulnerabilities/)).toBeTruthy();
   });
 
