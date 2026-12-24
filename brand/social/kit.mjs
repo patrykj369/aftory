@@ -68,7 +68,7 @@ const VIEW = {
   builds: { A: (t, p) => views.build(t, p, 0), B: (t, p) => views.build(t, p, 1) }, nodes: { M: views.label }, module: { M: views.label },
 };
 
-// w x h element onto four points: the same homography as web/site/src/cinema/quad.ts
+// w x h element onto four points: a homography
 function matrix(w, h, [[x0, y0], [x1, y1], [x2, y2], [x3, y3]]) {
   const dx1 = x1 - x2, dx2 = x3 - x2, dy1 = y1 - y2, dy2 = y3 - y2, sx = x0 - x1 + x2 - x3, sy = y0 - y1 + y2 - y3;
   const den = dx1 * dy2 - dx2 * dy1, g = (sx * dy2 - dx2 * sy) / den, k = (dx1 * sy - sx * dy1) / den;

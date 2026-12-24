@@ -3,14 +3,14 @@
 
 [← Afi: komponent i social](65_AFI_SOCIAL.md) · [Strona marketingowa](12_MARKETING_WEBSITE.md) · [Kierunek wizualny](15_WEBSITE_ART_DIRECTION.md) · [Nazwa, znak i domena](64_NAME_TRADEMARK_DOMAIN.md)
 
-Status: przegląd 2026-12-17, audyt i rozbudowa 2026-12-24 (§4). Strona jest gotowa technicznie i treściowo. Publikacja nadal czeka na warunki z §3, które może spełnić tylko właściciel. Nic nie zostało opublikowane.
+Status: przegląd 2026-12-17, audyt i rozbudowa 2026-12-24 (§4), scena 3D na żywo 2026-12-24 (§5, czeka na ocenę właściciela). Strona jest gotowa technicznie i treściowo. Publikacja nadal czeka na warunki z §3, które może spełnić tylko właściciel. Nic nie zostało opublikowane.
 
 ## 1. Kryteria PSCP-072
 
 | Kryterium | Stan | Dowód |
 |---|---|---|
 | Uzasadniona architektura informacji | spełnione | docs/12 i docs/15 (historia „poprawka wydana ≠ poprawka działa”, potem produkt, flota, integracje, planer, role, licencja, instalacja, FAQ) |
-| Review oryginalności (kompozycja, sekcje, efekty, copy) | spełnione | review w PR #3, #49 i #50; sceny Blender z kodu, bez cudzych układów (ADR-020); copy przepisane w PR #49 na prośbę właściciela |
+| Review oryginalności (kompozycja, sekcje, efekty, copy) | spełnione | review w PR #3, #49 i #50; sceny z własnego kodu, bez cudzych układów (ADR-020); copy przepisane w PR #49 na prośbę właściciela |
 | Brak generycznego AI slopu | spełnione | zasady w pamięci projektu i docs/12: bez etykiet nad tytułami, chipów, list 01/02, sloganów w parach |
 | Akceptacja koncepcji przez właściciela | spełnione | właściciel scalił PR #3 (2026-12-01), #49 i #50 (2026-12-10, 2026-12-12) |
 | Test tłumaczeń | spełnione | `Copy` w `web/site/src/i18n.ts`: polska wersja ma typ angielskiej, więc brak klucza nie przejdzie `tsc`; przegląd PL/EN na 5 szerokościach (§2) |
@@ -37,7 +37,7 @@ Lokalny build (`npm run check`: typy, 23 testy, build z prerenderem), podgląd `
 2. Domena (docs/64 §3) i build z `SITE_URL` (adresy OG, `og:url`, canonical).
 3. NOTICE.md: nota praw autorskich i kontakt licencyjny. Zrobione 2026-12-23.
 4. Znak: WIPO i TMview sprawdzone 2026-12-23, bez wyników; zostaje decyzja o zgłoszeniu (docs/64 §1).
-5. Pomiar płynności na prawdziwym GPU (laptop właściciela): ostatni pełny pomiar dotyczył starszej wersji (audyt 2026-12-10).
+5. Pomiar płynności sceny na żywo na prawdziwej karcie graficznej i na telefonie (§5).
 6. Zgoda właściciela na publikację.
 7. Strona prywatności: adres pocztowy administratora (jak w docs/94), sprawdzenie, że wybrany hosting trzyma logi nie dłużej niż 30 dni i ma umowę powierzenia, oraz akceptacja terminu 12 miesięcy dla korespondencji. Te dwa terminy zaproponował Claude.
 8. Akceptacja trzech pierwszych artykułów bloga (§4).
@@ -68,3 +68,18 @@ Na prośbę właściciela: zgodność z repozytorium, stopka, cookies, blog, poz
 **Bez okienka cookies.** Strona nie zapisuje ciasteczek i nie ma analityki. [Art. 399 Prawa komunikacji elektronicznej](https://api.sejm.gov.pl/eli/acts/DU/2024/1221/text.html/dzial%3DVII/rozdzial%3D5/art%3D399) wymaga zgody na przechowywanie informacji w urządzeniu, poza tym, co jest konieczne do usługi, o którą prosi użytkownik. Dwa zapisy w przeglądarce powstają dopiero po kliknięciu i służą temu, co osoba właśnie wybrała. To ocena Claude, nie prawnika. Analityka albo osadzone treści z innych serwerów wymagałyby okienka ze zgodą.
 
 **Sprawdzone 2026-12-24** lokalnie, w Chromium: wyniki są w PR. Nie sprawdzono Firefoksa, Safari ani prawdziwego telefonu.
+
+## 5. Scena 3D na żywo 2026-12-24
+
+Na prośbę właściciela o mocniejsze animacje, grafikę i przejścia. Gotowe klatki zastąpiła jedna scena rysowana w przeglądarce; opis w [docs/15](15_WEBSITE_ART_DIRECTION.md) §8–§11.
+
+| | Klatki z Blendera | Scena na żywo |
+|---|---|---|
+| Obrazy i kod scen | 93 MB klatek | 168 kB kodu (gzip) i 3,4 MB obrazów zapasowych |
+| Cała zbudowana strona | około 97 MB | 5,8 MB |
+| Kamera | jeden tor na scenę, trzy kadry | dowolny ruch, kadr liczony z okna i z tekstu |
+| Bez WebGL, przy ograniczonym ruchu, w bardzo niskim oknie | te same klatki | jeden obraz na scenę, historia i funkcje jako lista |
+
+**Dostępność.** Podpisy wszystkich dni i rozdziałów są stale dostępne dla czytników ekranu, każda scena ma opis słowny. Klawisz Tab dochodzi do każdej integracji na orbicie i przywraca początek strony, gdy fokus wraca do jego przycisków. Stany zawsze mają ikonę i słowo.
+
+**Nie sprawdzono:** Firefoksa, Safari i prawdziwego telefonu.
