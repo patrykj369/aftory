@@ -390,12 +390,8 @@ input[type='range']::-moz-range-thumb { width: 18px; height: 18px; border-radius
 @media (min-width: 900px) and (max-height: 840px) { .roles__board { --unit: .84px; --ring: 48px; } }
 
 /* ---------- What the licence allows ---------- */
-.ld3__lead { font-size: clamp(18px, 1.5vw, 22px); max-width: 52ch; line-height: 1.5; }
-.ld3__paid { margin-top: 28px; color: var(--muted); }
-.ld3__paid span { color: var(--review); }
-.ld3__more { display: flex; flex-wrap: wrap; gap: 18px; align-items: center; margin-top: 22px; }
-.ld3__oss { color: var(--muted); font-size: 14px; }
-
+.ld3 .part__copy .btn { margin-top: clamp(18px, 3vh, 34px); }
+.ld3 .part__copy > .ld3__oss { margin-top: clamp(14px, 2.2vh, 26px); font-size: clamp(13px, calc(var(--u) * 0.88), 19px); line-height: 1.5; }
 
 /* ---------- Large windows: content sections scale with the stage ----------
    Sections without a picture (planner, roles, FAQ, facts) are laid out in
@@ -721,7 +717,7 @@ button.btn { font-family: inherit; }
 @media (hover: hover) and (pointer: fine) { .prices tbody tr { cursor: pointer; } .prices tbody tr:hover th b { color: var(--accent); } }
 .pricing__net { color: var(--muted); font-size: var(--fs-small); margin-top: 16px; line-height: 1.5; }
 .pricing__cta a { font-size: var(--fs-small); }
-.pricing__cta a, .ld3__paid a { color: var(--accent); text-underline-offset: 3px; }
+.pricing__cta a, .ld3 p a { color: var(--accent); text-underline-offset: 3px; }
 @media (prefers-reduced-motion: reduce) { .prices tbody tr { opacity: 1; transform: none; } }
 @media (max-width: 599.98px) {
   /* phones: the count on the left, both prices under each other on the right */

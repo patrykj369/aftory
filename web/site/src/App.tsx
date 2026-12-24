@@ -74,8 +74,9 @@ export default function App() {
         <Roles t={t} />
         <Install t={t} lang={lang} />
         <Pricing t={t} lang={lang} />
+        <LicenseDoc t={t} />
 
-        <section id="faq" className="section cover cover--down" aria-labelledby="faq-title">
+        <section id="faq" className="section cover cover--up cover--down" aria-labelledby="faq-title">
           <div className="wrap faq-grid">
             <div className="section__intro">
               <SplitTitle id="faq-title" text={t.faq.title} />
@@ -90,8 +91,6 @@ export default function App() {
             </div>
           </div>
         </section>
-
-        <LicenseDoc t={t} />
 
         <Finale t={t} />
       </main>

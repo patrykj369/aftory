@@ -108,7 +108,6 @@ main, .footer { position: relative; z-index: 1; }
 .facts h3 { font-size: 18px; letter-spacing: -0.02em; margin-top: 12px; }
 .facts li p { color: var(--muted); font-size: 15px; margin-top: 6px; line-height: 1.5; }
 @media (min-width: 900px) { .facts ul { grid-template-columns: repeat(var(--cols, 3), 1fr); gap: calc(120px / var(--cols, 3)); } }
-.ld3__facts { --cols: 4; padding-bottom: 80px; }
 
 /* ---------- integrations ---------- */
 .orbit__head { position: relative; z-index: 2; text-align: center; padding: calc(var(--nav-h) + clamp(12px, 5vh, 72px)) var(--gutter) 0; }
@@ -133,6 +132,7 @@ main, .footer { position: relative; z-index: 1; }
   .cmds span { display: none; } .part--install .part__copy { max-width: 42vw; } .install .part__copy h2 { font-size: clamp(30px, calc(var(--u) * 2.9), 60px); }
   .install__more .btn { padding-inline: 16px; }
 }
+@media (max-height: 600px) and (min-aspect-ratio: 20/21) { .ld3 .part__copy > .ld3__oss { display: none; } }
 @media (max-height: 600px) and (min-aspect-ratio: 20/21) and (max-width: 1099.98px) { .install .part__copy > .install__need, .install__more .btn:last-child { display: none; } }
 
 /* ---------- portrait windows: the picture above, the text below ----------
@@ -171,7 +171,8 @@ main, .footer { position: relative; z-index: 1; }
   .hero__copy { top: calc(var(--nav-h) + 2px); } .hero__copy::before { bottom: -34px; }
   .hero__title { font-size: clamp(32px, 9.6vw, 84px); } .hero__lead { margin-top: 12px; font-size: 15px; line-height: 1.5; }
   .hero__copy .cta { margin-top: 14px; } .hero__status { margin-top: 10px; }
-  .install .part__copy > .install__need, .cmds span { display: none; } .install h2 { font-size: clamp(26px, 8vw, 60px); }
+  .install .part__copy > .install__need, .cmds span, .ld3 .part__copy > .ld3__oss { display: none; } :is(.install, .ld3) h2 { font-size: clamp(26px, 8vw, 60px); }
+  .ld3 .part__copy > p { font-size: 15px; }
 }
 /* on a phone there is nothing to download: the page is for reading */
 @media (max-width: 899.98px) { .hero__copy .btn--primary { display: none; } }

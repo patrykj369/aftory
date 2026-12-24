@@ -28,7 +28,7 @@ function useOtherLanguage() {
 function useLinks(t: Copy): [string, string][] {
   const { to } = usePage();
   const n = t.nav;
-  return [[to('home', '#story'), n.story], [to('home', '#features'), n.features], [to('home', '#planner'), n.planner], [to('home', '#install'), n.install], [to('home', '#pricing'), n.pricing], [to('home', '#faq'), n.faq], [to('home', '#license'), n.license], [to('blog'), n.blog]];
+  return [[to('home', '#story'), n.story], [to('home', '#features'), n.features], [to('home', '#planner'), n.planner], [to('home', '#install'), n.install], [to('home', '#pricing'), n.pricing], [to('home', '#license'), n.license], [to('home', '#faq'), n.faq], [to('blog'), n.blog]];
 }
 
 /* Phones and small tablets: the links live behind a menu button in the header. */
