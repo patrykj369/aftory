@@ -39,7 +39,7 @@ describe('EvidencePackPanel', () => {
   it('lists packs with their denominator and hash, and downloads the PDF', async () => {
     const api = client();
     renderPanel(['operator'], api);
-    expect(await screen.findByText(/7 installations of the customer/)).toBeTruthy();
+    expect(await screen.findByText(/Installations of the customer: 7/)).toBeTruthy();
     expect(screen.getByText(`${'ab'.repeat(8)}…`)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'PDF' }));
     expect(api.downloadEvidencePack).toHaveBeenCalledWith('t1', pack(), 'pdf', 'en');
@@ -52,7 +52,7 @@ describe('EvidencePackPanel', () => {
   it('creates a pack and puts it first', async () => {
     const api = client();
     renderPanel(['security-manager'], api);
-    await screen.findByText(/7 installations/);
+    await screen.findByText(/Installations of the customer: 7/);
     fireEvent.click(screen.getByRole('button', { name: 'Create evidence pack' }));
     expect(await screen.findByText(`${'cd'.repeat(8)}…`)).toBeTruthy();
     expect(api.createEvidencePack).toHaveBeenCalledWith('t1', 'c1');
@@ -61,7 +61,7 @@ describe('EvidencePackPanel', () => {
   it('lets a viewer download packs but not create them (docs/47 §6)', async () => {
     const api = client();
     renderPanel(['viewer'], api);
-    await screen.findByText(/7 installations/);
+    await screen.findByText(/Installations of the customer: 7/);
     expect(screen.queryByRole('button', { name: 'Create evidence pack' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'CSV' }));
     expect(api.downloadEvidencePack).toHaveBeenCalledWith('t1', pack(), 'csv', 'en');

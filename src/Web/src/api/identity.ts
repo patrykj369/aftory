@@ -77,8 +77,7 @@ export async function logout(): Promise<string | null> {
   return result.endSessionUrl;
 }
 
-export const listMembers = (tenantId: string, signal?: AbortSignal) =>
-  api<{ items: Member[] }>('/tenant/members', { tenantId, signal }).then((r) => r.items);
+export const listMembers = (tenantId: string, signal?: AbortSignal) => api<{ items: Member[] }>('/tenant/members', { tenantId, signal }).then((r) => r.items);
 
 export const listInvitations = (tenantId: string, signal?: AbortSignal) =>
   api<{ items: PendingInvitation[] }>('/tenant/invitations', { tenantId, signal }).then((r) => r.items);
@@ -92,15 +91,13 @@ export const revokeMember = (tenantId: string, userId: string) =>
 export const changeRoles = (tenantId: string, userId: string, next: Role[]) =>
   api<Member>(`/tenant/members/${encodeURIComponent(userId)}/roles`, { method: 'PUT', tenantId, body: { roles: next } });
 
-export const getIdpMapping = (tenantId: string, signal?: AbortSignal) =>
-  api<IdpRoleMapping>('/tenant/idp-role-mapping', { tenantId, signal });
+export const getIdpMapping = (tenantId: string, signal?: AbortSignal) => api<IdpRoleMapping>('/tenant/idp-role-mapping', { tenantId, signal });
 
 /** Replaces the whole rule list; the revision it builds on travels as If-Match (412 when someone saved meanwhile). */
 export const saveIdpMapping = (tenantId: string, basedOn: number, rules: IdpRoleRule[]) =>
   api<SavedIdpRoleMapping>('/tenant/idp-role-mapping', { method: 'PUT', tenantId, body: { rules }, headers: { 'If-Match': `"${basedOn}"` } });
 
-export const acceptInvitation = (token: string) =>
-  api<Membership>('/invitations/accept', { method: 'POST', body: { token } });
+export const acceptInvitation = (token: string) => api<Membership>('/invitations/accept', { method: 'POST', body: { token } });
 
 /** Invitation link: the token travels in the fragment, which browsers never send to a server or log. */
 export function invitationLink(token: string) {
@@ -117,10 +114,16 @@ export interface AuditEvent {
   objectId: string | null;
   outcome: 'succeeded' | 'denied' | 'failed';
   correlationId: string | null;
+  details?: Record<string, unknown> | null;
+  /** The source's name when an integration acted. */
+  actorName?: string | null;
+  /** What the object is called now; null when it is gone or has no name. */
+  objectName?: string | null;
+  objectPage?: { type: string; id: string } | null;
 }
 
 export const listAudit = (tenantId: string, cursor?: string | null, signal?: AbortSignal) =>
-  api<{ items: AuditEvent[]; page: { nextCursor: string | null } }>(
-    `/tenant/audit?limit=50${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`,
-    { tenantId, signal },
-  );
+  api<{ items: AuditEvent[]; page: { nextCursor: string | null } }>(`/tenant/audit?limit=50${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`, {
+    tenantId,
+    signal,
+  });

@@ -139,7 +139,7 @@ describe('SecurityAlerts', () => {
     const row = (await screen.findByRole('link', { name: 'CVE-2026-0001' })).closest('tr') as HTMLElement;
     expect(within(row).getByText('Immediate')).toBeTruthy();
     expect(within(row).getByText('CVSS 9.0 or more, exploited (CISA KEV)')).toBeTruthy();
-    expect(within(row).getByText('3 releases · 2 matched · 1 to review')).toBeTruthy();
+    expect(within(row).getByText('Releases: 3 · matched: 2 · to review: 1')).toBeTruthy();
     expect(c.listAlerts).toHaveBeenCalledWith('t1', ['new', 'acknowledged'], expect.anything());
     fireEvent.click(screen.getByRole('button', { name: 'Resolved' }));
     await waitFor(() => expect(c.listAlerts).toHaveBeenCalledWith('t1', ['resolved'], expect.anything()));

@@ -69,6 +69,7 @@ public static class DependencyInjection
         services.AddSingleton(configuration.GetSection("Ingest").Get<Evidence.IngestOptions>() ?? new Evidence.IngestOptions());
         services.AddScoped<AuditContext>();
         services.AddScoped<AuditLog>();
+        services.AddScoped<AuditObjects>();
         services.AddScoped<Outbox>();
         services.AddScoped<JobScheduler>();
         services.AddScoped<IdempotencyService>();

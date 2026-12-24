@@ -157,7 +157,7 @@ export function ProductDetail({
         {releases.kind === 'ready' && releases.value.items.length === 0 && <p className="hint">{t('product.noReleases')}</p>}
         {releases.kind === 'ready' && releases.value.items.length > 0 && (
           <div className="table-wrap">
-            <table className="table">
+            <table className="table table--stack">
               <thead>
                 <tr>
                   <th scope="col">{t('release.id')}</th>
@@ -170,15 +170,15 @@ export function ProductDetail({
               <tbody>
                 {releases.value.items.map((r) => (
                   <tr key={r.id}>
-                    <td className="mono">
+                    <td data-label={t('release.id')} className="mono">
                       <Link href={`/releases/${r.id}`}>{r.releaseExternalId}</Link>
                     </td>
-                    <td>{r.versionLabel}</td>
-                    <td>{r.artifactCount}</td>
-                    <td>
+                    <td data-label={t('release.label')}>{r.versionLabel}</td>
+                    <td data-label={t('release.artifacts')}>{r.artifactCount}</td>
+                    <td data-label={t('release.registered')}>
                       <time dateTime={r.registeredAt}>{formatDateTime(new Date(r.registeredAt))}</time>
                     </td>
-                    <td className="mono" title={r.manifestDigest}>
+                    <td data-label={t('release.digest')} className="mono" title={r.manifestDigest}>
                       {shortDigest(r.manifestDigest)}
                     </td>
                   </tr>

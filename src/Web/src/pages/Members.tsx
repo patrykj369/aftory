@@ -101,7 +101,7 @@ export function Members({
         )}
         {members.kind === 'ready' && (
           <div className="table-wrap">
-            <table className="table">
+            <table className="table table--stack">
               <thead>
                 <tr>
                   <th scope="col">{t('members.name')}</th>
@@ -119,16 +119,18 @@ export function Members({
                 {members.value.map((m) => (
                   <Fragment key={m.userId}>
                     <tr className={m.status === 'revoked' ? 'is-muted' : undefined}>
-                      <td>
+                      <td data-label={t('members.name')}>
                         {m.displayName ?? '—'}
                         {m.userId === currentUserId && <span className="tag">{t('members.you')}</span>}
                       </td>
-                      <td className="mono">{m.email ?? '—'}</td>
-                      <td>
+                      <td data-label={t('members.email')} className="mono">
+                        {m.email ?? '—'}
+                      </td>
+                      <td data-label={t('members.roles')}>
                         {m.roles.map((r) => t(roleKey(r))).join(', ')}
                         {m.source === 'idp-mapping' && <span className="tag">{t('members.fromIdp')}</span>}
                       </td>
-                      <td>
+                      <td data-label={t('members.status')}>
                         {m.status === 'active' ? (
                           <span className="status status-ok">{t('members.active')}</span>
                         ) : (

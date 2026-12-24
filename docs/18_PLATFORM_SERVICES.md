@@ -12,6 +12,8 @@ Wspólne mechanizmy, na których stoją importy, ingest i przeliczenia z M1. Wym
 - **Append-only w bazie (T-SEC-03):** triggery odrzucają `UPDATE`, `DELETE` i `TRUNCATE` na `audit_events`, także z bezpośredniego SQL. Retencja, gdy dojdzie, będzie przeglądaną migracją, nie kodem aplikacji.
 - Próba wejścia do cudzej organizacji jest zapisywana bez `tenant_id` (ze wskazanym id w szczegółach): atakujący nic się nie dowiaduje, a zapis zostaje w dzienniku platformy.
 - Odczyt: `GET /api/v1/tenant/audit` (administrator, menedżer bezpieczeństwa), od najnowszych, stronicowanie kursorem po `(occurred_at, id)`. W UI: Organizacja → Audyt.
+- **Słowa zamiast kodów (PSCP-124):** ekran opisuje akcję i obiekt po polsku albo po angielsku i linkuje do strony obiektu. Kod akcji, identyfikator, szczegóły i correlation ID są pod „Szczegóły”. Zapis w bazie się nie zmienia: nazwa obiektu (`objectName`) jest odczytywana dopiero przy czytaniu dziennika, w organizacji czytającego (`AuditObjects`). Obiekt, którego już nie ma, zachowuje w dzienniku rodzaj i identyfikator. Przy kontakcie klienta stoi nazwa klienta, nigdy osoby.
+- Opisy są w `src/Web/src/i18n/auditWords.ts`. Test porównuje je z kodem serwera, więc nowa akcja bez opisu nie przechodzi testów.
 
 ## 2. Zadania w tle (FR-074)
 

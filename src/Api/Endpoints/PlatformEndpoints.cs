@@ -17,7 +17,10 @@ namespace Aftory.Api.Endpoints;
 internal static class PlatformEndpoints
 {
     public sealed record AuditEventDto(Guid Id, DateTimeOffset OccurredAt, string ActorType, string? ActorId, string Action,
-        string? ObjectType, string? ObjectId, string Outcome, string? CorrelationId, JsonElement? Details);
+        string? ObjectType, string? ObjectId, string Outcome, string? CorrelationId, JsonElement? Details,
+        string? ActorName, string? ObjectName, AuditPageRef? ObjectPage);
+
+    public sealed record AuditPageRef(string Type, Guid Id);
 
     public sealed record AuditPage(IReadOnlyList<AuditEventDto> Items, PageInfo Page);
 
@@ -29,7 +32,7 @@ internal static class PlatformEndpoints
     public static IEndpointRouteBuilder MapPlatformEndpoints(this IEndpointRouteBuilder app)
     {
         // Newest first, keyset-paged on (occurred_at, id): stable while new events arrive.
-        app.MapGet("/api/v1/tenant/audit", async (string? cursor, int? limit, MemberContext member, AftoryDbContext db, CancellationToken ct) =>
+        app.MapGet("/api/v1/tenant/audit", async (string? cursor, int? limit, MemberContext member, AftoryDbContext db, AuditObjects objects, CancellationToken ct) =>
             {
                 var take = limit ?? 50;
                 if (take is < 1 or > 200)
@@ -50,7 +53,11 @@ internal static class PlatformEndpoints
 
                 var rows = await query.OrderByDescending(a => a.OccurredAt).ThenByDescending(a => a.Id).Take(take + 1).ToListAsync(ct);
                 var next = rows.Count > take ? Encode(rows[take - 1]) : null;
-                return TypedResults.Ok(new AuditPage(rows.Take(take).Select(ToDto).ToList(), new PageInfo(next)));
+                var page = rows.Take(take).ToList();
+                // An integration signs with its source's identifier; the names of people come with the list of members.
+                var names = await objects.FindAsync(page.Select(a => (a.ObjectType, a.ObjectId))
+                    .Concat(page.Where(a => a.ActorType == "integration").Select(a => ((string?)"source", a.ActorId))), ct);
+                return TypedResults.Ok(new AuditPage(page.Select(a => ToDto(a, names)).ToList(), new PageInfo(next)));
             })
             .WithName("ListAuditEvents").WithTags("Audit").RequireTenant(Role.Administrator, Role.SecurityManager);
 
@@ -80,9 +87,14 @@ internal static class PlatformEndpoints
         return app;
     }
 
-    private static AuditEventDto ToDto(AuditEvent a) =>
-        new(a.Id, a.OccurredAt, a.ActorType, a.ActorId, a.Action, a.ObjectType, a.ObjectId, Wire(a.Outcome), a.CorrelationId,
-            a.Details is null ? null : JsonDocument.Parse(a.Details).RootElement.Clone());
+    private static AuditEventDto ToDto(AuditEvent a, IReadOnlyDictionary<(string Type, string Id), AuditObject> names)
+    {
+        var target = a is { ObjectType: { } type, ObjectId: { } id } ? names.GetValueOrDefault((type, id)) : null;
+        var actor = a is { ActorType: "integration", ActorId: { } source } ? names.GetValueOrDefault(("source", source)) : null;
+        return new(a.Id, a.OccurredAt, a.ActorType, a.ActorId, a.Action, a.ObjectType, a.ObjectId, Wire(a.Outcome), a.CorrelationId,
+            a.Details is null ? null : JsonDocument.Parse(a.Details).RootElement.Clone(), actor?.Name, target?.Name,
+            target is { PageType: { } pageType, PageId: { } pageId } ? new(pageType, pageId) : null);
+    }
 
     internal static JobDto ToDto(Job j) =>
         new(j.Id, j.Type, Wire(j.State), j.Attempts, j.MaxAttempts, j.CreatedAt, j.StartedAt, j.FinishedAt,

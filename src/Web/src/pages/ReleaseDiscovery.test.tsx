@@ -49,7 +49,7 @@ describe('ReleaseDiscoveryPanel', () => {
     const client = { discoverReleases: vi.fn().mockResolvedValue(result([build()])) };
     wrap(client);
     expect(await screen.findByText('Not registered')).toBeTruthy();
-    expect(screen.getByText(/On 1 nodes, still running on 1; 2 observations/)).toBeTruthy();
+    expect(screen.getByText(/Nodes: 1, still running on 1; 2 observations/)).toBeTruthy();
     expect(screen.getByText('lab-cust-c-test')).toBeTruthy();
     expect(screen.getByText(/Closest release lab-app-b102: 1 of 2 artifacts match/)).toBeTruthy();
     expect(screen.getByText(/a name the sender used is only a hint/)).toBeTruthy();

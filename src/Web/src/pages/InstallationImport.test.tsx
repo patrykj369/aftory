@@ -83,7 +83,7 @@ describe('InstallationImport', () => {
     setup(api);
     await upload();
     expect(screen.getByText('inst-a')).toBeTruthy();
-    expect(screen.getByText(/topology confirmed \(3 nodes\)/)).toBeTruthy();
+    expect(screen.getByText(/topology confirmed \(nodes: 3\)/)).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Import changes' }));
     await screen.findByRole('heading', { name: 'Import report' });

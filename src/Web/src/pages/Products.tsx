@@ -96,7 +96,7 @@ export function Products({ tenant, client = productsApi }: { tenant: Membership;
         {state.kind === 'ready' && state.items.length === 0 && <p className="hint">{t('products.empty')}</p>}
         {state.kind === 'ready' && state.items.length > 0 && (
           <div className="table-wrap">
-            <table className="table">
+            <table className="table table--stack">
               <thead>
                 <tr>
                   <th scope="col">{t('products.name')}</th>
@@ -109,15 +109,17 @@ export function Products({ tenant, client = productsApi }: { tenant: Membership;
               <tbody>
                 {state.items.map((p) => (
                   <tr key={p.id} className={p.archived ? 'is-muted' : undefined}>
-                    <td>
+                    <td data-label={t('products.name')}>
                       <Link href={`/products/${p.id}`}>{p.name}</Link>
                     </td>
-                    <td className="mono">{p.externalId}</td>
-                    <td>{p.releaseCount}</td>
-                    <td>
+                    <td data-label={t('products.externalId')} className="mono">
+                      {p.externalId}
+                    </td>
+                    <td data-label={t('products.releases')}>{p.releaseCount}</td>
+                    <td data-label={t('products.latestRelease')}>
                       {p.latestReleaseAt ? <time dateTime={p.latestReleaseAt}>{formatDateTime(new Date(p.latestReleaseAt))}</time> : '—'}
                     </td>
-                    <td>
+                    <td data-label={t('products.status')}>
                       {p.archived ? (
                         <span className="status status-unknown">{t('products.archived')}</span>
                       ) : (

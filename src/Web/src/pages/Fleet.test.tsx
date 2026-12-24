@@ -102,7 +102,7 @@ describe('Fleet', () => {
   it('counts the whole scope, keeps unknown nodes in adoption and separates the backlog from gaps', async () => {
     const c = client((_, q) => Promise.resolve(q.backlog ? fleet({ matching: 1, items: [row({})] }) : fleet({})));
     show(c);
-    expect(await screen.findByText('2 installations in scope · 2 of 4 nodes with current evidence')).toBeTruthy();
+    expect(await screen.findByText('Installations in scope: 2 · nodes with current evidence: 2 of 4')).toBeTruthy();
     expect(screen.getByText(/say nothing about vulnerabilities/)).toBeTruthy();
 
     const backlog = must(screen.getByRole('heading', { name: /Update backlog/ }).closest('section'));
@@ -114,8 +114,8 @@ describe('Fleet', () => {
     expect(within(adoption).getByText('Recommended')).toBeTruthy();
     expect(within(adoption).getByText('End of support').className).toContain('tag--affected');
     expect(within(adoption).getByText('Not known')).toBeTruthy();
-    expect(within(adoption).getAllByText('1 nodes · 25%')).toHaveLength(2);
-    expect(within(adoption).getByText('2 nodes · 50%')).toBeTruthy();
+    expect(within(adoption).getAllByText('Nodes: 1 · 25%')).toHaveLength(2);
+    expect(within(adoption).getByText('Nodes: 2 · 50%')).toBeTruthy();
 
     const list = must(screen.getByRole('heading', { name: /^Installations/ }).closest('section'));
     expect(within(list).getByRole('link', { name: 'south-prod' }).getAttribute('href')).toBe('/installations/i2');
@@ -130,7 +130,11 @@ describe('Fleet', () => {
     expect(window.location.search).toBe('?update=unknown');
     expect(c.getFleet).toHaveBeenCalledWith('t1', expect.objectContaining({ update: 'unknown' }), expect.anything());
     // Counts with nothing behind them cannot be chosen, so an empty filter never hides a gap.
-    expect(within(updates).getByRole('button', { name: /Zalecane wydanie|Recommended release/ }).hasAttribute('disabled')).toBe(true);
+    expect(
+      within(updates)
+        .getByRole('button', { name: /Zalecane wydanie|Recommended release/ })
+        .hasAttribute('disabled'),
+    ).toBe(true);
 
     fireEvent.click(screen.getByRole('button', { name: /Aktualizacje: Stan aktualizacji nieznany/ }));
     expect(window.location.search).toBe('');

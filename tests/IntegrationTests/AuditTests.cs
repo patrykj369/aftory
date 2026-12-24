@@ -4,8 +4,10 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Aftory.Domain.Identity;
+using Aftory.Domain.Platform;
 using Aftory.Infrastructure.Identity;
 using Aftory.Infrastructure.Persistence;
+using Aftory.Infrastructure.Platform;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
@@ -16,7 +18,11 @@ namespace Aftory.IntegrationTests;
 public class AuditTests(PostgresApiFactory factory) : IClassFixture<PostgresApiFactory>, IAsyncLifetime
 {
     private sealed record AuditEventDto(Guid Id, string ActorType, string? ActorId, string Action, string? ObjectType, string? ObjectId,
-        string Outcome, string? CorrelationId, JsonElement? Details);
+        string Outcome, string? CorrelationId, JsonElement? Details, string? ActorName, string? ObjectName, PageRef? ObjectPage);
+
+    private sealed record PageRef(string Type, Guid Id);
+
+    private sealed record Created(Guid Id);
 
     private sealed record PageInfo(string? NextCursor);
 
@@ -115,6 +121,51 @@ public class AuditTests(PostgresApiFactory factory) : IClassFixture<PostgresApiF
         Assert.Empty(first.Items.Select(e => e.Id).Intersect(second!.Items.Select(e => e.Id)));
         Assert.Equal(HttpStatusCode.BadRequest, (await aliceClient.GetAsync(U("/api/v1/tenant/audit?cursor=garbage!"))).StatusCode);
         _ = ta;
+    }
+
+    [Fact]
+    public async Task Objects_are_named_as_they_are_now_and_only_in_the_readers_organisation()
+    {
+        var alice = await factory.UserAsync("alice");
+        var bob = await factory.UserAsync("bob");
+        var ta = await factory.TenantAsync(alice);
+        await factory.TenantAsync(bob);
+        var client = await factory.SessionAsync(alice);
+        var bobs = await factory.SessionAsync(bob);
+        var product = await (await client.PostAsJsonAsync(U("/api/v1/products"), new { externalId = "shop", name = "Shop" })).Content.ReadFromJsonAsync<Created>();
+        var foreign = await (await bobs.PostAsJsonAsync(U("/api/v1/products"), new { externalId = "other", name = "Not yours" })).Content.ReadFromJsonAsync<Created>();
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            scope.ServiceProvider.GetRequiredService<TenantScope>().Enter(ta);
+            var audit = scope.ServiceProvider.GetRequiredService<AuditLog>();
+            await audit.AppendAsync("product.renamed", ta, AuditOutcome.Succeeded, "product", foreign!.Id.ToString());
+            await audit.AppendAsync("product.archived", ta, AuditOutcome.Succeeded, "product", "not-an-id");
+        }
+
+        var items = (await client.GetFromJsonAsync<AuditPage>(U("/api/v1/tenant/audit")))!.Items;
+
+        var created = Assert.Single(items, e => e.Action == "product.created");
+        Assert.Equal("Shop", created.ObjectName);
+        Assert.Equal(new PageRef("product", product!.Id), created.ObjectPage);
+        Assert.All(items.Where(e => e.Action is "product.renamed" or "product.archived"), e => Assert.Null(e.ObjectName));
+        Assert.DoesNotContain("Not yours", JsonSerializer.Serialize(items), StringComparison.Ordinal);
+        // The words for an invitation or the organisation come from its kind: there is no name to look up.
+        Assert.Null(Assert.Single(items, e => e.Action == "tenant.created").ObjectName);
+    }
+
+    [Fact]
+    public async Task Every_kind_of_named_object_can_be_looked_up()
+    {
+        var tenant = await factory.TenantAsync(await factory.UserAsync("admin"));
+        await using var scope = factory.Services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<TenantScope>().Enter(tenant);
+        var objects = scope.ServiceProvider.GetRequiredService<AuditObjects>();
+
+        foreach (var type in AuditObjects.NamedTypes)
+        {
+            // A lookup the database cannot run throws here instead of breaking the page for whoever meets that object first.
+            Assert.Empty(await objects.FindAsync([(type, Guid.CreateVersion7().ToString()), (type, null), (null, null)], CancellationToken.None));
+        }
     }
 
     [Theory]

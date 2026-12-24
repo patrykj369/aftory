@@ -1,80 +1,66 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import type {
-  Campaign,
-  CampaignDetail as Detail,
-  CampaignTask,
-} from "../api/campaigns";
-import { ApiError } from "../api/client";
-import type { Membership, Role } from "../api/identity";
-import type { ExposureRow } from "../api/impact";
-import { I18nProvider } from "../i18n/I18nProvider";
-import { CampaignDetail, type CampaignClient } from "./CampaignDetail";
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { Campaign, CampaignDetail as Detail, CampaignTask } from '../api/campaigns';
+import { ApiError } from '../api/client';
+import type { Membership, Role } from '../api/identity';
+import type { ExposureRow } from '../api/impact';
+import { I18nProvider } from '../i18n/I18nProvider';
+import { CampaignDetail, type CampaignClient } from './CampaignDetail';
 
 afterEach(cleanup);
 
 const tenant = (roles: Role[]): Membership => ({
-  tenantId: "t1",
-  slug: "acme",
-  name: "Acme",
+  tenantId: 't1',
+  slug: 'acme',
+  name: 'Acme',
   roles,
 });
 
 const campaign = (over: Partial<Campaign> = {}): Campaign => ({
-  id: "0b1e2c3d-0000-4000-8000-000000000001",
-  productId: "p1",
-  productName: "Lab App",
-  vulnerabilityId: "GHSA-5crp-9r3c-p9vr",
-  title: "GHSA-5crp-9r3c-p9vr in Lab App",
-  ownerRef: "security-lead",
+  id: '0b1e2c3d-0000-4000-8000-000000000001',
+  productId: 'p1',
+  productName: 'Lab App',
+  vulnerabilityId: 'GHSA-5crp-9r3c-p9vr',
+  title: 'GHSA-5crp-9r3c-p9vr in Lab App',
+  ownerRef: 'security-lead',
   targetReleaseId: null,
   dueAt: null,
-  status: "open",
+  status: 'open',
   scopeRevision: 1,
-  createdAt: "2026-12-02T10:00:00Z",
-  updatedAt: "2026-12-02T10:00:00Z",
+  createdAt: '2026-12-02T10:00:00Z',
+  updatedAt: '2026-12-02T10:00:00Z',
   ...over,
 });
 
-const row = (
-  externalId: string,
-  over: Partial<ExposureRow> = {},
-): ExposureRow => ({
+const row = (externalId: string, over: Partial<ExposureRow> = {}): ExposureRow => ({
   installationId: `i-${externalId}`,
   installationExternalId: externalId,
-  customer: { id: "c1", name: "Hospital North" },
-  product: { id: "p1", name: "Lab App" },
-  environment: "production",
-  state: "partial",
-  reason: "topology_unconfirmed",
+  customer: { id: 'c1', name: 'Hospital North' },
+  product: { id: 'p1', name: 'Lab App' },
+  environment: 'production',
+  state: 'partial',
+  reason: 'topology_unconfirmed',
   validUntil: null,
   nodesInScope: 2,
   gaps: 1,
-  topologyState: "unconfirmed",
+  topologyState: 'unconfirmed',
   inputObservationIds: [],
   ...over,
 });
 
 const task = (over: Partial<CampaignTask> = {}): CampaignTask => ({
-  id: "task-1",
-  campaignId: "c1",
-  installationId: "i-inst-1",
-  type: "update",
-  title: "Install b102",
-  ownerRef: "field-team",
+  id: 'task-1',
+  campaignId: 'c1',
+  installationId: 'i-inst-1',
+  type: 'update',
+  title: 'Install b102',
+  ownerRef: 'field-team',
   dueAt: null,
-  status: "open",
+  status: 'open',
   result: null,
-  createdAt: "2026-12-02T10:00:00Z",
-  updatedAt: "2026-12-02T10:00:00Z",
+  createdAt: '2026-12-02T10:00:00Z',
+  updatedAt: '2026-12-02T10:00:00Z',
   completedAt: null,
   ...over,
 });
@@ -95,33 +81,31 @@ const detail = (over: Partial<Detail> = {}): Detail => ({
   },
   installations: [
     {
-      exposure: row("inst-1", { state: "affected", reason: "node_affected" }),
-      inclusionReason: "initial_scope",
+      exposure: row('inst-1', { state: 'affected', reason: 'node_affected' }),
+      inclusionReason: 'initial_scope',
       includedInRevision: 1,
-      includedAt: "",
+      includedAt: '',
     },
     {
-      exposure: row("inst-2"),
-      inclusionReason: "added_by_user",
+      exposure: row('inst-2'),
+      inclusionReason: 'added_by_user',
       includedInRevision: 2,
-      includedAt: "",
+      includedAt: '',
     },
   ],
   excluded: [
     {
-      installationId: "i-old",
-      installationExternalId: "inst-old",
-      reason: "Test system",
-      excludedAt: "2026-12-02T11:00:00Z",
+      installationId: 'i-old',
+      installationExternalId: 'inst-old',
+      reason: 'Test system',
+      excludedAt: '2026-12-02T11:00:00Z',
     },
   ],
-  newInstallations: [
-    row("inst-new", { state: "unknown", reason: "no_nodes_in_scope" }),
-  ],
+  newInstallations: [row('inst-new', { state: 'unknown', reason: 'no_nodes_in_scope' })],
   tasks: [task()],
-  algorithm: "installation-aggregation-v1",
+  algorithm: 'installation-aggregation-v1',
   policyRevision: 1,
-  evaluatedAt: "2026-12-02T12:00:00Z",
+  evaluatedAt: '2026-12-02T12:00:00Z',
   closure: {
     result: null,
     reviewRequired: false,
@@ -139,18 +123,18 @@ function client(over: Partial<CampaignClient> = {}): CampaignClient {
     getCampaign: vi.fn(() => Promise.resolve(detail())),
     updateCampaign: vi.fn(() => Promise.resolve(detail())),
     changeScope: vi.fn(() => Promise.resolve(detail({ newInstallations: [] }))),
-    createTask: vi.fn(() => Promise.resolve(task({ id: "task-2" }))),
-    updateTask: vi.fn(() => Promise.resolve(task({ status: "done" }))),
+    createTask: vi.fn(() => Promise.resolve(task({ id: 'task-2' }))),
+    updateTask: vi.fn(() => Promise.resolve(task({ status: 'done' }))),
     closeCampaign: vi.fn(() => Promise.resolve(detail())),
     reopenCampaign: vi.fn(() => Promise.resolve(detail())),
     statusHistory: vi.fn(() => Promise.resolve({ items: [] })),
-    grantException: vi.fn(() => Promise.reject(new Error("unused"))),
-    revokeException: vi.fn(() => Promise.reject(new Error("unused"))),
+    grantException: vi.fn(() => Promise.reject(new Error('unused'))),
+    revokeException: vi.fn(() => Promise.reject(new Error('unused'))),
     listCommunications: vi.fn(() => Promise.resolve({ items: [] })),
     listReports: vi.fn(() => Promise.resolve({ items: [] })),
-    createReport: vi.fn(() => Promise.reject(new Error("unused"))),
+    createReport: vi.fn(() => Promise.reject(new Error('unused'))),
     downloadReport: vi.fn(() => Promise.resolve()),
-    recordCommunication: vi.fn(() => Promise.reject(new Error("unused"))),
+    recordCommunication: vi.fn(() => Promise.reject(new Error('unused'))),
     ...over,
   };
 }
@@ -164,149 +148,102 @@ const renderPage = (roles: Role[], api = client()) => {
   return api;
 };
 
-describe("CampaignDetail", () => {
-  it("offers only releases that may be the target and says what to do when there is none", async () => {
-    renderPage(["security-manager"]);
+describe('CampaignDetail', () => {
+  it('offers only releases that may be the target and says what to do when there is none', async () => {
+    renderPage(['security-manager']);
     expect(await screen.findByText(/No release can be the target yet/)).toBeTruthy();
     cleanup();
 
-    const fixed = { id: "r2", externalId: "lab-app-b102", versionLabel: "1.4.1" };
+    const fixed = { id: 'r2', externalId: 'lab-app-b102', versionLabel: '1.4.1' };
     const api = renderPage(
-      ["security-manager"],
+      ['security-manager'],
       client({
-        getCampaign: vi.fn(() =>
-          Promise.resolve(detail({ targetCandidates: [fixed] })),
-        ),
+        getCampaign: vi.fn(() => Promise.resolve(detail({ targetCandidates: [fixed] }))),
       }),
     );
-    const select = await screen.findByLabelText("Target release");
-    expect(
-      [...select.querySelectorAll("option")].map((o) => o.textContent),
-    ).toEqual(["Not chosen yet", "lab-app-b102 (1.4.1)"]);
-    fireEvent.change(select, { target: { value: "r2" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save target" }));
+    const select = await screen.findByLabelText('Target release');
+    expect([...select.querySelectorAll('option')].map((o) => o.textContent)).toEqual(['Not chosen yet', 'lab-app-b102 (1.4.1)']);
+    fireEvent.change(select, { target: { value: 'r2' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save target' }));
     await waitFor(() =>
-      expect(api.updateCampaign).toHaveBeenCalledWith("t1", expect.any(String), {
-        targetReleaseId: "r2",
+      expect(api.updateCampaign).toHaveBeenCalledWith('t1', expect.any(String), {
+        targetReleaseId: 'r2',
       }),
     );
   });
 
-  it("shows live states, new installations, exclusions with reasons and tasks; viewers change nothing", async () => {
-    renderPage(["viewer"]);
+  it('shows live states, new installations, exclusions with reasons and tasks; viewers change nothing', async () => {
+    renderPage(['viewer']);
 
     expect(
-      await screen.findByRole("heading", {
-        name: "GHSA-5crp-9r3c-p9vr in Lab App",
+      await screen.findByRole('heading', {
+        name: 'GHSA-5crp-9r3c-p9vr in Lab App',
       }),
     ).toBeTruthy();
+    expect(screen.getByText('Installations: 2. Decided: 1, still missing information: 1.')).toBeTruthy();
     expect(
-      screen.getByText(
-        "Installations: 2. Decided: 1, still missing information: 1.",
-      ),
+      screen.getByText('Installations of this product that are not yet part of the campaign: 1. Include them or exclude them with a reason.'),
     ).toBeTruthy();
-    expect(
-      screen.getByText(
-        "1 installations of this product are not yet part of the campaign. Include them or exclude them with a reason.",
-      ),
-    ).toBeTruthy();
-    expect(screen.getByText("Added in revision 2")).toBeTruthy();
-    expect(screen.getByText("Test system")).toBeTruthy();
-    const taskItem = screen
-      .getByText("Install b102")
-      .closest("li") as HTMLElement;
-    expect(within(taskItem).getByText("inst-1 · field-team")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Include" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Finish" })).toBeNull();
+    expect(screen.getByText('Added in revision 2')).toBeTruthy();
+    expect(screen.getByText('Test system')).toBeTruthy();
+    const taskItem = screen.getByText('Install b102').closest('li') as HTMLElement;
+    expect(within(taskItem).getByText('inst-1 · field-team')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Include' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Finish' })).toBeNull();
   });
 
-  it("includes a new installation at the shown revision and excludes one only with a reason", async () => {
-    const api = renderPage(["operator"]);
-    const section = (
-      await screen.findByRole("heading", { name: "New installations" })
-    ).closest("section") as HTMLElement;
+  it('includes a new installation at the shown revision and excludes one only with a reason', async () => {
+    const api = renderPage(['operator']);
+    const section = (await screen.findByRole('heading', { name: 'New installations' })).closest('section') as HTMLElement;
 
-    fireEvent.click(within(section).getByRole("button", { name: "Include" }));
-    await vi.waitFor(() =>
-      expect(api.changeScope).toHaveBeenCalledWith(
-        "t1",
-        campaign().id,
-        "include",
-        2,
-        ["i-inst-new"],
-        undefined,
-      ),
-    );
-    await vi.waitFor(() =>
-      expect(
-        screen.queryByRole("heading", { name: "New installations" }),
-      ).toBeNull(),
-    );
+    fireEvent.click(within(section).getByRole('button', { name: 'Include' }));
+    await vi.waitFor(() => expect(api.changeScope).toHaveBeenCalledWith('t1', campaign().id, 'include', 2, ['i-inst-new'], undefined));
+    await vi.waitFor(() => expect(screen.queryByRole('heading', { name: 'New installations' })).toBeNull());
 
-    const scope = screen
-      .getByRole("heading", { name: "Installations in scope" })
-      .closest("section") as HTMLElement;
-    const row2 = within(scope)
-      .getByRole("link", { name: "inst-2" })
-      .closest("tr") as HTMLElement;
-    fireEvent.click(within(row2).getByRole("button", { name: "Exclude" }));
-    const confirm = within(row2).getByRole("button", {
-      name: "Exclude",
+    const scope = screen.getByRole('heading', { name: 'Installations in scope' }).closest('section') as HTMLElement;
+    const row2 = within(scope).getByRole('link', { name: 'inst-2' }).closest('tr') as HTMLElement;
+    fireEvent.click(within(row2).getByRole('button', { name: 'Exclude' }));
+    const confirm = within(row2).getByRole('button', {
+      name: 'Exclude',
     }) as HTMLButtonElement;
     expect(confirm.disabled).toBe(true);
-    fireEvent.change(
-      within(row2).getByLabelText("Why does it leave the campaign?"),
-      { target: { value: "Rebuilt from the fixed image" } },
-    );
+    fireEvent.change(within(row2).getByLabelText('Why does it leave the campaign?'), { target: { value: 'Rebuilt from the fixed image' } });
     fireEvent.click(confirm);
-    await vi.waitFor(() =>
-      expect(api.changeScope).toHaveBeenLastCalledWith(
-        "t1",
-        campaign().id,
-        "exclude",
-        2,
-        ["i-inst-2"],
-        "Rebuilt from the fixed image",
-      ),
-    );
+    await vi.waitFor(() => expect(api.changeScope).toHaveBeenLastCalledWith('t1', campaign().id, 'exclude', 2, ['i-inst-2'], 'Rebuilt from the fixed image'));
   });
 
-  it("reloads when the scope changed meanwhile", async () => {
+  it('reloads when the scope changed meanwhile', async () => {
     const api = renderPage(
-      ["operator"],
+      ['operator'],
       client({
-        changeScope: vi.fn(() => Promise.reject(new ApiError(409, "stale"))),
+        changeScope: vi.fn(() => Promise.reject(new ApiError(409, 'stale'))),
       }),
     );
-    const section = (
-      await screen.findByRole("heading", { name: "New installations" })
-    ).closest("section") as HTMLElement;
+    const section = (await screen.findByRole('heading', { name: 'New installations' })).closest('section') as HTMLElement;
 
-    fireEvent.click(within(section).getByRole("button", { name: "Include" }));
+    fireEvent.click(within(section).getByRole('button', { name: 'Include' }));
 
-    expect((await screen.findByRole("alert")).textContent).toBe(
-      "Someone changed the scope meanwhile. The view is refreshed; try again.",
-    );
+    expect((await screen.findByRole('alert')).textContent).toBe('Someone changed the scope meanwhile. The view is refreshed; try again.');
     await vi.waitFor(() => expect(api.getCampaign).toHaveBeenCalledTimes(2));
   });
 
-  it("finishes a task only with a result", async () => {
-    const api = renderPage(["security-manager"]);
-    fireEvent.click(await screen.findByRole("button", { name: "Finish" }));
+  it('finishes a task only with a result', async () => {
+    const api = renderPage(['security-manager']);
+    fireEvent.click(await screen.findByRole('button', { name: 'Finish' }));
 
-    const save = screen.getByRole("button", {
-      name: "Save",
+    const save = screen.getByRole('button', {
+      name: 'Save',
     }) as HTMLButtonElement;
     expect(save.disabled).toBe(true);
-    fireEvent.change(screen.getByLabelText("What happened?"), {
-      target: { value: "Installed in the maintenance window." },
+    fireEvent.change(screen.getByLabelText('What happened?'), {
+      target: { value: 'Installed in the maintenance window.' },
     });
     fireEvent.click(save);
 
     await vi.waitFor(() =>
-      expect(api.updateTask).toHaveBeenCalledWith("t1", "task-1", {
-        status: "done",
-        result: "Installed in the maintenance window.",
+      expect(api.updateTask).toHaveBeenCalledWith('t1', 'task-1', {
+        status: 'done',
+        result: 'Installed in the maintenance window.',
       }),
     );
     await vi.waitFor(() => expect(api.getCampaign).toHaveBeenCalledTimes(2));

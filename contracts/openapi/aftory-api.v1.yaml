@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Aftory API
-  version: 1.0.0-draft.64
+  version: 1.0.0-draft.65
   summary: Versioned HTTP contract of the Aftory platform (PSCP-004).
   description: |
     Contract-first description of the MVP API (docs/06 §3). `x-aftory-status` says whether an
@@ -12329,6 +12329,21 @@ components:
         outcome: { enum: [succeeded, denied, failed] }
         correlationId: { type: [string, 'null'] }
         details: { type: [object, 'null'], description: Identifiers only; never tokens, secrets or payloads. }
+        actorName: { type: [string, 'null'], description: 'Name of the source when an integration acted. People are named in the list of members.' }
+        objectName:
+          type: [string, 'null']
+          description: >-
+            What the object is called now, looked up when the trail is read (PSCP-124); null when it is gone or has no name.
+            For a customer contact this is the customer, never the person.
+        objectPage:
+          description: The page that shows the object, or the one it belongs to (a task's campaign, a node's installation).
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [type, id]
+              properties:
+                type: { enum: [product, release, customer, installation, source, campaign, customer_notice, public_advisory, cra_case, security_alert, vulnerability_report] }
+                id: { $ref: '#/components/schemas/Id' }
 
     DependencyTrackConnection:
       type: object
