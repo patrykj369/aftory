@@ -3,17 +3,9 @@
 
 Release notes shown in the application (account menu → Version and changes) and shipped in every release bundle. Each version
 has a heading `## <version> (<YYYY-MM-DD>)`, or `## Unreleased` for work not yet in a release, then the items in English
-(`### en`) and in Polish (`
-- Customer notices, the customer view and the CRA draft name the build next to the version when two releases of a product share a version label, so a notice no longer calls the same version affected and fixed. Releases with an approved “fixed” or “not affected” assessment are not listed as affected.
-- Campaigns offer only releases that can be the target. Notices, plans and the Gap Planner say what is missing when a button cannot be used yet.
-- Printed campaign reports, fleet reports and evidence packs (HTML, PDF) are in English or Polish and use plain words instead of codes. Pick the language above the list. JSON and CSV files and their SHA-256 do not change.
-
-### pl`), one `- ` line per change, written for the people who use and run Aftory.
+(`### en`) and in Polish (`### pl`), one `- ` line per change, written for the people who use and run Aftory.
 `scripts/release.sh <version>` refuses to build a bundle without a dated section for that version. Plain text only:
 the application shows it as text, never as HTML. Format and rules: docs/49 §6a.
-- Komunikaty do klientów, widok klienta i szkic zgłoszenia CRA podają przy wersji także identyfikator wydania, gdy dwa wydania produktu mają tę samą etykietę wersji. Komunikat nie nazywa już tej samej wersji podatną i naprawioną. Wydania z zatwierdzoną oceną „naprawione” albo „nie dotyczy” nie są na liście podatnych.
-- Kampania proponuje tylko wydania, które mogą być docelowe. Komunikaty, plany i Planer luk mówią, czego brakuje, gdy przycisku nie da się jeszcze użyć.
-- Drukowane raporty kampanii, raporty floty i pakiety dowodowe (HTML, PDF) są po polsku albo angielsku i mówią słowami zamiast kodów. Język wybiera się nad listą. Pliki JSON i CSV oraz ich SHA-256 się nie zmieniają.
 
 ## Unreleased
 
@@ -61,6 +53,9 @@ the application shows it as text, never as HTML. Format and rules: docs/49 §6a.
 - Security of the installation itself: the database container now runs as an ordinary user on a read-only file system, all images carry the latest package fixes and are scanned before a release, and the bundle holds the list of components of every image. SECURITY.md says how to report a vulnerability in Aftory; SECURITY_INFORMATION.md covers secure use, updates and deleting all data.
 - Self-hosted installation: the addresses of Dependency-Track and Jira servers are now settings in .env, certificates from your own authority go into tls/ca, and settings without a name in .env can be written to advanced.env. The bundle has shorter guides for installing and running Aftory, in English and Polish, and an upgrade now replaces them together with the application. The web server finds the API at its new address by itself after a container restart; before, it could answer 502 until it was restarted too.
 - First day: the overview shows administrators of a new organisation what is still open, from choosing who approves assessments to the first evidence. Administrators change a member's roles under Members, also their own, so one person can be both administrator and security manager. The page of a source comes with its settings, scope and token first, and the guide for the Collector SDK shows one language at a time with the address of your Aftory filled in. Assessments appear right after a scanner report is imported, and the overview no longer says “No data yet” when there is data.
+- Customer notices, the customer view and the CRA draft name the build next to the version when two releases of a product share a version label, so a notice no longer calls the same version affected and fixed. Releases with an approved “fixed” or “not affected” assessment are not listed as affected.
+- Campaigns offer only releases that can be the target. Notices, plans and the Gap Planner say what is missing when a button cannot be used yet.
+- Printed campaign reports, fleet reports and evidence packs (HTML, PDF) are in English or Polish and use plain words instead of codes. Pick the language above the list. JSON and CSV files and their SHA-256 do not change.
 
 ### pl
 
@@ -106,6 +101,9 @@ the application shows it as text, never as HTML. Format and rules: docs/49 §6a.
 - Bezpieczeństwo samej instalacji: kontener bazy pracuje teraz jako zwykły użytkownik na systemie plików tylko do odczytu, wszystkie obrazy mają najnowsze poprawki pakietów i są skanowane przed wydaniem, a paczka zawiera listę składników każdego obrazu. SECURITY.md mówi, jak zgłosić podatność w Aftory; SECURITY_INFORMATION.md opisuje bezpieczne używanie, aktualizacje i usunięcie wszystkich danych.
 - Instalacja na własnym serwerze: adresy serwerów Dependency-Track i Jira są teraz ustawieniami w .env, certyfikaty własnego urzędu wkłada się do tls/ca, a ustawienia, których nie ma w .env, można wpisać do advanced.env. Paczka ma krótsze instrukcje instalacji i prowadzenia Aftory po polsku i angielsku, a aktualizacja wymienia je razem z aplikacją. Serwer WWW sam znajduje API pod nowym adresem po restarcie kontenera; wcześniej mógł odpowiadać błędem 502 do własnego restartu.
 - Pierwszy dzień: przegląd pokazuje administratorowi nowej organizacji, co jeszcze zostało do zrobienia, od wyboru osoby zatwierdzającej oceny po pierwszy dowód. Administrator zmienia role członków w Członkach, także swoje, więc jedna osoba może być administratorem i menedżerem bezpieczeństwa. Strona źródła zaczyna się od ustawień, zakresu i tokenu, a instrukcja Collector SDK pokazuje jeden język naraz z wpisanym adresem Twojego Aftory. Oceny pojawiają się od razu po imporcie raportu skanera, a przegląd nie pisze już „Brak danych”, gdy dane są.
+- Komunikaty do klientów, widok klienta i szkic zgłoszenia CRA podają przy wersji także identyfikator wydania, gdy dwa wydania produktu mają tę samą etykietę wersji. Komunikat nie nazywa już tej samej wersji podatną i naprawioną. Wydania z zatwierdzoną oceną „naprawione” albo „nie dotyczy” nie są na liście podatnych.
+- Kampania proponuje tylko wydania, które mogą być docelowe. Komunikaty, plany i Planer luk mówią, czego brakuje, gdy przycisku nie da się jeszcze użyć.
+- Drukowane raporty kampanii, raporty floty i pakiety dowodowe (HTML, PDF) są po polsku albo angielsku i mówią słowami zamiast kodów. Język wybiera się nad listą. Pliki JSON i CSV oraz ich SHA-256 się nie zmieniają.
 
 ## 0.1.0 (2026-12-10)
 
