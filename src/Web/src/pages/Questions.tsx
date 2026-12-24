@@ -26,7 +26,7 @@ import { DataRows, RecordLink, coded, questionColumns, recordHref, reportColumns
 import { MetricStrip } from '../components/Metric';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
-import { Link, navigate } from '../router';
+import { currentSearch, Link, navigate } from '../router';
 
 export type QuestionsClient = Pick<typeof questionsApi, 'answerQuestion'> &
   Pick<typeof productsApi, 'listProducts'> &
@@ -81,7 +81,7 @@ export function Questions({
   aiPollMs?: number;
 }) {
   const { t } = useI18n();
-  const initial = useMemo(() => readQuestion(window.location.search), []);
+  const initial = useMemo(() => readQuestion(currentSearch()), []);
   const [draft, setDraft] = useState<Asked>({ question: initial.question, scope: initial.scope });
   const [asked, setAsked] = useState<Asked | null>(initial.given && complete(initial) ? { question: initial.question, scope: initial.scope } : null);
   const [loaded, setLoaded] = useState<{ asked: Asked; outcome: DataAnswer | 'missing' | 'failed' } | null>(null);

@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# The secret scan of scripts/check.sh: every default rule, with one kind of value that is public by nature.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Fingerprint of a public PGP key, e.g. in the recording of the browser demo (PSCP-127, docs/96)"
+regexTarget = "match"
+regexes = ['''^signingKey(?:Fingerprint)?":"[0-9A-F]{40}"$''']

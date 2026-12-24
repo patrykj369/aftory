@@ -19,7 +19,7 @@ const pair = (page: PageId, paths: Record<Lang, string>): Route[] => LANGS.map((
 const fixed = (page: FixedPage) => pair(page, { en: pathOf(page, 'en'), pl: pathOf(page, 'pl') });
 
 export const routes: Route[] = [
-  ...(['home', 'functions', 'blog', 'license', 'privacy'] as const).flatMap(fixed),
+  ...(['home', 'product', 'functions', 'blog', 'license', 'privacy'] as const).flatMap(fixed),
   ...posts.flatMap((p) => pair(`post:${p.id}`, { en: postPath(p.en.slug, 'en'), pl: postPath(p.pl.slug, 'pl') })),
   fixed('missing')[0]!,
 ];

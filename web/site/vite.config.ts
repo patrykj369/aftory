@@ -4,6 +4,7 @@ import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import { fileURLToPath } from 'node:url';
 import type { Plugin } from 'vite';
+import { demoFile } from './scripts/demo.mjs';
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 const page = (f: string) => fileURLToPath(new URL(f, import.meta.url));
@@ -17,6 +18,12 @@ function devPages(): Plugin {
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
         const path = decodeURI((req.url ?? '/').split('?')[0]!).slice(1).replace(/(^|\/)index\.html$/, '$1');
+        if (path.startsWith('demo/')) {
+          const found = demoFile(path.slice('demo/'.length));
+          if (!found) return next();
+          res.setHeader('Content-Type', found.type);
+          return void res.end(found.body);
+        }
         void (async () => {
           const { routes } = (await server.ssrLoadModule('/src/allRoutes.ts')) as typeof import('./src/allRoutes');
           const r = routes.find((x) => x.path === path);

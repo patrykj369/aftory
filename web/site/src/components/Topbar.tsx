@@ -28,7 +28,7 @@ function useOtherLanguage() {
 function useLinks(t: Copy): [string, string][] {
   const { to } = usePage();
   const n = t.nav;
-  return [[to('home', '#story'), n.story], [to('home', '#features'), n.features], [to('home', '#planner'), n.planner], [to('home', '#install'), n.install], [to('home', '#pricing'), n.pricing], [to('home', '#license'), n.license], [to('home', '#faq'), n.faq], [to('blog'), n.blog]];
+  return [[to('home', '#story'), n.story], [to('product'), n.features], [to('home', '#planner'), n.planner], [to('home', '#install'), n.install], [to('home', '#pricing'), n.pricing], [to('home', '#license'), n.license], [to('home', '#faq'), n.faq], [to('blog'), n.blog]];
 }
 
 /* Phones and small tablets: the links live behind a menu button in the header. */
@@ -101,7 +101,7 @@ export default function Topbar({ t }: { t: Copy }) {
     window.addEventListener('scroll', on, { passive: true });
     return () => window.removeEventListener('scroll', on);
   }, [home]);
-  const current = page === 'blog' || page.startsWith('post:') ? to('blog') : '';
+  const current = page === 'blog' || page.startsWith('post:') ? to('blog') : page === 'product' ? to('product') : '';
   return (
     <header className={`topbar${scrolled ? ' is-scrolled' : ''}`}>
       <div className="topbar__inner">
@@ -109,7 +109,7 @@ export default function Topbar({ t }: { t: Copy }) {
           <Wordmark shadeId="brandShade" />
         </a>
         <nav aria-label={t.nav.label} className="nav">
-          {links.map(([h, l]) => <a key={h} href={h} aria-current={h === current ? (page === 'blog' ? 'page' : 'true') : undefined}>{l}</a>)}
+          {links.map(([h, l]) => <a key={h} href={h} aria-current={h === current ? (page.startsWith('post:') ? 'true' : 'page') : undefined}>{l}</a>)}
         </nav>
         <div className="topbar__end">
           <a className="lang" {...other} aria-label={`${t.langSwitch.otherShort}, ${t.langSwitch.label}: ${t.langSwitch.other}`}>{t.langSwitch.otherShort}</a>

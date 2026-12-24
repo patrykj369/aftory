@@ -12,8 +12,10 @@ import { copy, type Lang } from './i18n';
 import { markdown } from './markdown';
 import { PageProvider } from './page';
 import { redirectFor } from './routes';
+import screens from './screens.json';
 import TextPage from './TextPage';
 import { functions } from './texts/functions';
+import { product } from './texts/product';
 
 const repo = fileURLToPath(new URL('../../../', import.meta.url));
 const SITE = 'https://aftory.example';
@@ -34,8 +36,9 @@ describe('addresses', () => {
   });
 
   it('every internal link leads to a page that is built', () => {
+    // demo/: the browser demo, built from src/Web (scripts/demo.mjs)
     // third-party.txt: the libraries' licences, written by the build (vite.config.ts)
-    const known = new Set([...routes.map((r) => r.path), 'third-party.txt']);
+    const known = new Set([...routes.map((r) => r.path), 'third-party.txt', 'demo/']);
     for (const r of textPages) {
       for (const [, href] of html(r).matchAll(/<a [^>]*href="([^"]*)"/g)) {
         if (/^(https?:|mailto:)/.test(href!)) continue;
@@ -79,6 +82,19 @@ describe('what the site says about the repository', () => {
     const links = files(`${repo}web/site/src`).filter((f) => /\.(tsx?|md)$/.test(f) && !f.endsWith('.test.tsx')).flatMap((f) => [...readFileSync(f, 'utf8').matchAll(/(?:github\.com\/patrykj369\/aftory|\$\{REPO_URL\})\/(?:blob|tree)\/main\/([^`'")#\s]+)/g)].map((m) => m[1]!));
     expect(links.length).toBeGreaterThan(5);
     for (const l of links) expect(existsSync(`${repo}${l}`), l).toBe(true);
+  });
+});
+
+describe('the Product page', () => {
+  it('has a picture of every screen, and each screen is in the demo', () => {
+    const { get } = JSON.parse(readFileSync(`${repo}src/Web/src/demo/recording.json`, 'utf8')) as { get: Record<string, unknown> };
+    for (const [name, address] of Object.entries(screens)) {
+      for (const l of LANGS) for (const shape of ['wide', 'tall']) expect(existsSync(`${repo}web/site/public/product/${name}-${l}-${shape}.avif`), `${name} ${l} ${shape}`).toBe(true);
+      // after a new recording the records have new ids: scripts/screens.mjs writes the addresses again
+      const id = /[0-9a-f-]{36}/.exec(address)?.[0];
+      if (id) expect(Object.keys(get).some((k) => k.includes(id)), `${name}: ${address}`).toBe(true);
+    }
+    for (const l of LANGS) for (const s of product[l].screens) expect(screens[s.id]).toBeTruthy();
   });
 });
 

@@ -21,7 +21,7 @@ import {
 } from '../api/planner';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
-import { Link, navigate } from '../router';
+import { currentSearch, Link, navigate } from '../router';
 import { PlanPanel } from './PlanPanel';
 import { canEditRegistry } from './Products';
 
@@ -42,7 +42,7 @@ export function Planner({ tenant, client = defaultClient }: { tenant: Membership
   const canEdit = canEditRegistry(tenant);
   const [campaigns, setCampaigns] = useState<CampaignSummary[] | null>(null);
   const [customers, setCustomers] = useState<Customer[]>([]);
-  const [campaignId, setCampaignId] = useState(new URLSearchParams(window.location.search).get('campaignId') ?? '');
+  const [campaignId, setCampaignId] = useState(new URLSearchParams(currentSearch()).get('campaignId') ?? '');
   const [catalog, setCatalog] = useState<Catalog | 'failed' | null>(null);
   const [version, setVersion] = useState(0);
   const [message, setMessage] = useState<string | null>(null);

@@ -5,8 +5,8 @@
   "license": "SEE LICENSE IN ../../LICENSE.md",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "vite build && vite build --ssr src/prerender.tsx --outDir .ssr --emptyOutDir --logLevel warn && node scripts/prerender.mjs",
+    "dev": "node scripts/demo.mjs && vite",
+    "build": "vite build && vite build --ssr src/prerender.tsx --outDir .ssr --emptyOutDir --logLevel warn && node scripts/prerender.mjs && node scripts/demo.mjs dist",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",

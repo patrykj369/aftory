@@ -1,0 +1,290 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// The server of the browser demo (PSCP-127, docs/96): it answers from a recording of the real API made by
+// tests/IntegrationTests/DemoRecording.cs. Every security state in it was decided by the real engine; nothing here computes
+// one. The few things a visitor may change are notes and tasks; they live in memory and are gone after a reload.
+import type { AlertDetail, SecurityAlert } from '../api/alerts';
+import type { CampaignDetail, CampaignList, CampaignTask, Communication } from '../api/campaigns';
+import type { Me } from '../api/identity';
+import type { CatalogAction, Plan } from '../api/planner';
+import type { Overview } from '../api/reports';
+import type { Locale } from '../i18n/core';
+
+export interface Recording {
+  recordedAt: string;
+  /** What the people of the invented company typed, with its Polish version. */
+  polish: Record<string, string>;
+  /** Plans the real planner computed, by "campaign|customer contact|offline reports|minutes" (no minutes: no limit). */
+  plans: Record<string, Plan>;
+  /** Answers by address, without /api/v1/. */
+  get: Record<string, unknown>;
+}
+
+/** Why the demo refused: something it does not do, or a file it does not hold. */
+export type Refusal = 'action' | 'file';
+
+export interface Answer {
+  status: number;
+  body?: unknown;
+  refused?: Refusal;
+}
+
+type Item = Record<string, unknown>;
+
+const day = 86_400_000;
+
+/**
+ * Moves the recorded three months so that they end now. Older dates are facts about the world (when an advisory came out)
+ * and stay; so do the release notes of Aftory itself.
+ */
+export function movedTo(now: number, text: string): Recording {
+  const recordedAt = Date.parse(/"recordedAt":"([^"]+)"/.exec(text)?.[1] ?? '');
+  const shift = now - recordedAt;
+  const days = Math.round(shift / day) * day;
+  const ours = (at: number) => at > recordedAt - 200 * day;
+  const lines = text.split('\n').map((line) =>
+    line.startsWith('"system/release-notes')
+      ? line
+      : line.replace(/\b(\d{4}-\d\d-\d\d)(T\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d))?(?![\d-])/g, (whole, date: string, time?: string) => {
+          const at = Date.parse(time ? whole : date);
+          if (Number.isNaN(at) || !ours(at)) return whole;
+          return time ? new Date(at + shift).toISOString() : new Date(at + days).toISOString().slice(0, 10);
+        }),
+  );
+  return JSON.parse(lines.join('\n')) as Recording;
+}
+
+/** One name for an address, whatever the order of its parameters. */
+function nameOf(path: string, params: [string, string][]): string {
+  const query = params
+    .map(([k, v]) => `${k}=${v}`)
+    .sort()
+    .join('&');
+  return query ? `${path}?${query}` : path;
+}
+
+/** Filters that only narrow a list of the recording. Scopes (product, customer) were recorded, as totals depend on them. */
+const narrowing: { path: RegExp; fields: Record<string, (item: Item, wanted: string) => boolean> }[] = [
+  { path: /^exposures$/, fields: { state: is('state') } },
+  {
+    path: /^fleet$/,
+    fields: { freshness: is('freshness'), consistency: is('consistency'), support: is('supportState'), update: is('updateState') },
+  },
+  { path: /^security-alerts$/, fields: { state: among('state') } },
+  { path: /^advisory-matches$/, fields: { state: among('state') } },
+  { path: /^customer-notices$/, fields: { state: (n, wanted) => among('state')(n.notice as Item, wanted) } },
+  { path: /^vulnerabilities$/, fields: { q: holds } },
+  { path: /^releases\/[^/]+\/findings$/, fields: { severity: is('severity'), state: (f, wanted) => (f.notReportedSince === null) === (wanted === 'reported'), q: holds } },
+  { path: /^sbom-revisions\/[^/]+\/components$/, fields: { q: holds } },
+  { path: /^sources\/[^/]+\/observations$/, fields: { validation: is('validation') } },
+  { path: /^api-tokens$/, fields: { all: () => true } },
+];
+
+function is(field: string) {
+  return (item: Item, wanted: string) => item[field] === wanted;
+}
+
+function among(field: string) {
+  return (item: Item, wanted: string) => wanted.split(',').includes(String(item[field]));
+}
+
+function holds(item: Item, wanted: string) {
+  return JSON.stringify(item).toLowerCase().includes(wanted.toLowerCase());
+}
+
+const files = /\/(export|document|template|templates\/.*|revisions\/\d+)$/;
+
+export function createServer(recording: Recording, locale: () => Locale, now: () => Date = () => new Date()) {
+  const kept = new Map<string, unknown>();
+  // The recording asks for whole lists; how much of one a page takes at a time is decided below.
+  const paging = ['limit', 'cursor'];
+  for (const [address, answer] of Object.entries(recording.get)) {
+    const [path = '', query = ''] = address.split('?', 2);
+    const drop = [...paging, ...(/^(security-alerts|advisory-matches)$/.test(path) ? ['state'] : [])];
+    kept.set(nameOf(path, [...new URLSearchParams(query)].filter(([k]) => !drop.includes(k))), answer);
+  }
+
+  const polish = new Map(Object.entries(recording.polish));
+  const said = (text: string) => polish.get(text) ?? text.split(' · ').map((part) => polish.get(part) ?? part).join(' · ');
+  const inLanguage = (body: unknown): unknown => {
+    if (locale() !== 'pl') return body;
+    return JSON.parse(JSON.stringify(body), (_, value: unknown) => (typeof value === 'string' ? said(value) : value));
+  };
+
+  const at = <T>(address: string) => kept.get(address) as T;
+  const me = at<Me>('me').user;
+  let made = 0;
+  const newId = () => `00000000-0000-4000-8000-${String(++made).padStart(12, '0')}`;
+
+  function read(path: string, params: URLSearchParams): Answer {
+    const rule = narrowing.find((n) => n.path.test(path));
+    const narrow = [...params].filter(([k]) => rule && k in rule.fields);
+    const found = kept.get(nameOf(path, [...params].filter(([k]) => !paging.includes(k) && !(rule && k in rule.fields))));
+    if (found === undefined) return files.test(path) ? { status: 404, refused: 'file' } : { status: 404 };
+    if (narrow.length === 0 && !params.has('limit')) return { status: 200, body: found };
+
+    const list = found as { items?: Item[]; page?: object; matching?: number };
+    if (!list.items) return { status: 200, body: found };
+    const items = list.items.filter((i) => narrow.every(([k, v]) => rule?.fields[k]?.(i, v)));
+    const from = Number(params.get('cursor') ?? 0);
+    const to = from + Number(params.get('limit') ?? items.length);
+    const nextCursor = to < items.length ? String(to) : null;
+    return {
+      status: 200,
+      body: {
+        ...list,
+        items: items.slice(from, to),
+        ...(list.page && { page: { ...list.page, total: items.length, nextCursor } }),
+        ...('matching' in list && { matching: items.length, nextCursor }),
+        ...('total' in list && { total: items.length }),
+      },
+    };
+  }
+
+  // ---- What a visitor may change: who looks at an alert, tasks, contacts and an approved plan. No security state. ----
+
+  function alert(id: string, change: (a: SecurityAlert) => { kind: string; note: string | null }[]): Answer {
+    const detail = at<AlertDetail | undefined>(`security-alerts/${id}`);
+    if (!detail) return { status: 404 };
+    const time = now().toISOString();
+    const events = change(detail.alert).map((e) => ({
+      ...e,
+      at: time,
+      revision: detail.alert.revision,
+      priority: detail.alert.priority,
+      reasons: detail.alert.priorityReasons,
+      releases: detail.alert.releases,
+      actor: me.id,
+    }));
+    detail.events.push(...(events as AlertDetail['events']));
+    const list = at<{ items: SecurityAlert[] }>('security-alerts').items;
+    const row = list.find((a) => a.id === id);
+    if (row) Object.assign(row, detail.alert);
+    return { status: 200, body: detail };
+  }
+
+  function countTasks(campaignId: string) {
+    const open = at<CampaignDetail>(`campaigns/${campaignId}`).tasks.filter((t) => t.status === 'open' || t.status === 'in_progress').length;
+    for (const list of ['campaigns', 'campaigns?sort=priority'])
+      for (const c of at<CampaignList>(list).items) if (c.campaign.id === campaignId) c.openTasks = open;
+    for (const c of at<Overview>('overview').campaigns) if (c.id === campaignId) c.openTasks = open;
+  }
+
+  function addTask(campaignId: string, input: Partial<CampaignTask>): CampaignTask {
+    const time = now().toISOString();
+    const task: CampaignTask = {
+      id: newId(),
+      campaignId,
+      installationId: input.installationId ?? null,
+      type: input.type ?? 'analysis',
+      title: input.title ?? '',
+      ownerRef: input.ownerRef ?? null,
+      dueAt: input.dueAt ?? null,
+      status: 'open',
+      result: null,
+      createdAt: time,
+      updatedAt: time,
+      completedAt: null,
+      planId: input.planId ?? null,
+    };
+    at<CampaignDetail>(`campaigns/${campaignId}`).tasks.push(task);
+    countTasks(campaignId);
+    return task;
+  }
+
+  function plan(campaignId: string, settings: { minutesBudget?: number; allowCustomerContact: boolean; allowOfflineReports: boolean }): Answer {
+    const key = `${campaignId}|${settings.allowCustomerContact}|${settings.allowOfflineReports}|`;
+    const whole = recording.plans[key];
+    if (!whole) return { status: 404 };
+    // Every action takes a multiple of 15 minutes, so a limit between two of them gives the plan of the lower one.
+    const budget = settings.minutesBudget ?? null;
+    const found = budget === null || budget >= (whole.expectedMinutes ?? 0) ? whole : recording.plans[`${key}${Math.floor(budget / 15) * 15}`];
+    if (!found) return { status: 404 };
+    const time = now().toISOString();
+    const made: Plan = { ...structuredClone(found), id: newId(), minutesBudget: budget, createdAt: time, computedAt: time };
+    kept.set(`plans/${made.id}`, made);
+    at<{ items: Plan[] }>(`campaigns/${campaignId}/plans`).items.unshift({ ...made, snapshot: null, result: null });
+    return { status: 202, body: { plan: made } };
+  }
+
+  function approve(planId: string): Answer {
+    const p = at<Plan | undefined>(`plans/${planId}`);
+    if (!p?.snapshot || !p.result) return { status: 404 };
+    const actions = at<{ items: CatalogAction[] }>('actions').items;
+    const { snapshot } = p;
+    const before = at<CampaignDetail>(`campaigns/${p.campaignId}`).tasks.length;
+    const tasks = p.result.steps.map((step) => {
+      const where = snapshot.gaps.find((g) => g.installationId === step.installationId)?.installationExternalId;
+      const title = step.installationId && where ? `${step.actionName} · ${where}` : step.actionName;
+      const open = at<CampaignDetail>(`campaigns/${p.campaignId}`).tasks.find((t) => t.planId && t.title === title && (t.status === 'open' || t.status === 'in_progress'));
+      return (
+        open ??
+        addTask(p.campaignId, {
+          type: snapshot.candidates.find((c) => c.id === step.candidateId)?.requiresCustomerContact ? 'contact' : 'verification',
+          title,
+          installationId: step.installationId,
+          ownerRef: actions.find((a) => a.id === step.actionId)?.ownerRef,
+          planId: p.id,
+        })
+      );
+    });
+    const created = at<CampaignDetail>(`campaigns/${p.campaignId}`).tasks.length - before;
+    const approvedAt = now().toISOString();
+    p.approvedAt = approvedAt;
+    for (const row of at<{ items: Plan[] }>(`campaigns/${p.campaignId}/plans`).items) if (row.id === planId) row.approvedAt = approvedAt;
+    return { status: 200, body: { plan: p, tasks, created, reused: tasks.length - created } };
+  }
+
+  function write(method: string, path: string, body: Item): Answer {
+    const [, id = '', step] = /^[a-z-]+\/([^/]+)(?:\/(.+))?$/.exec(path) ?? [];
+    const time = now().toISOString();
+    if (path === 'system/release-notes/seen') return { status: 204 };
+    // Signing out leaves the demo; there is no session to end.
+    if (path === 'auth/logout') return { status: 200, body: { endSessionUrl: 'leave' } };
+    if (path === 'alerting/preferences' && method === 'PUT') {
+      kept.set(path, body);
+      return { status: 200, body };
+    }
+    if (path.startsWith('security-alerts/') && step === 'acknowledge')
+      return alert(id, (a) => {
+        Object.assign(a, { state: 'acknowledged', acknowledgedAt: time }, body.takeOwnership ? { ownerId: me.id, ownerName: me.displayName } : {});
+        return [{ kind: 'acknowledged', note: null }, ...(body.takeOwnership ? [{ kind: 'owner', note: null }] : [])];
+      });
+    if (path.startsWith('security-alerts/') && step === 'resolve')
+      return alert(id, (a) => {
+        const open = at<{ open: Record<string, number> }>('alerting').open;
+        open[a.priority] = Math.max(0, (open[a.priority] ?? 0) - 1);
+        Object.assign(a, { state: 'resolved', resolvedAt: time, resolvedReason: 'by_person', acknowledgedAt: a.acknowledgedAt ?? time });
+        return [{ kind: 'resolved', note: String(body.note) }];
+      });
+    if (kept.has(`campaigns/${id}`) && path.startsWith('campaigns/')) {
+      if (step === 'tasks') return { status: 201, body: addTask(id, body) };
+      if (step === 'plans') return plan(id, body as never);
+      if (step === 'communications') {
+        const contact = { recipientRef: null, ...body, id: newId(), recordedAt: time } as unknown as Communication;
+        at<{ items: Communication[] }>(path).items.unshift(contact);
+        return { status: 201, body: contact };
+      }
+    }
+    if (path.startsWith('campaign-tasks/') && !step) {
+      for (const [address, answer] of kept) {
+        const task = /^campaigns\/[0-9a-f-]{36}$/.test(address) ? (answer as CampaignDetail).tasks.find((t) => t.id === id) : undefined;
+        if (!task) continue;
+        const done = ['done', 'failed', 'cancelled'].includes(String(body.status));
+        Object.assign(task, body, { updatedAt: time, completedAt: done ? time : task.completedAt });
+        countTasks(task.campaignId);
+        return { status: 200, body: task };
+      }
+    }
+    if (path.startsWith('plans/') && step === 'approve') return approve(id);
+    return { status: 403, body: { detail: 'Not available in the demo.', code: 'demo' }, refused: 'action' };
+  }
+
+  return {
+    answer(method: string, address: string, body: unknown = {}): Answer {
+      const [path = '', query = ''] = address.split('?', 2);
+      if (path === 'auth/csrf') return { status: 200, body: { token: 'demo' } };
+      const result = method === 'GET' ? read(decodeURIComponent(path), new URLSearchParams(query)) : write(method, decodeURIComponent(path), (body ?? {}) as Item);
+      return result.body === undefined ? result : { ...result, body: inLanguage(result.body) };
+    },
+  };
+}

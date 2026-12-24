@@ -7,13 +7,16 @@ Marketing site for Aftory, PL/EN. React + TypeScript + Vite, no external fonts l
 Requires Node.js 22+.
 
 ```bash
+(cd src/Web && npm ci)    # the browser demo is built from the product's interface
 cd web/site
 npm ci
-npm run dev        # local dev server
+npm run dev        # local dev server, builds the demo first
 npm run check      # typecheck + unit tests + production build
 npm audit          # dependency vulnerability check (SCA)
 npm run preview    # serve the production build from dist/
 node scripts/stills.mjs   # redraw the still pictures (dev server running)
+node scripts/screens.mjs      # retake the screenshots of the Product page (docs/96)
+node scripts/crawl-demo.mjs   # walk through every screen of the demo
 ```
 
 The site has no CI/CD (ADR-013, ADR-037). Run the checks locally and paste the results into the PR.
@@ -25,6 +28,8 @@ The site has no CI/CD (ADR-013, ADR-037). Run the checks locally and paste the r
 | `src/i18n.ts` | Copy of the front page, header and footer, English and Polish. |
 | `src/routes.ts`, `src/allRoutes.ts`, `src/page.tsx` | One address per page and language: English at the root, Polish under `pl/`. The language switch is a plain link that keeps the section being read. The front page sends a visitor to Polish when they chose it before, or never chose and their browser prefers it; `?lang=` still works. |
 | `src/components/pages.tsx`, `src/TextPage.tsx`, `src/pages.css` | Pages with text: blog, articles, all features, privacy, license, missing address. They are complete HTML from the build and React only attaches to it (`src/text-main.tsx`). |
+| `src/components/ProductPage.tsx`, `src/texts/product.ts`, `src/screens.json`, `public/product/` | The Product page: screenshots of the real interface taken from the demo by `scripts/screens.mjs`, each linked to the same screen in the demo. |
+| `scripts/demo.mjs` | Builds the browser demo from `src/Web` into `dist/demo/` (docs/96). |
 | `src/blog/` | Articles, see "Adding an article" below. |
 | `src/texts/` | The list of features (docs/80; only what is on main, with its limits) and the privacy page. |
 | `src/markdown.tsx` | The small part of Markdown the texts use. It builds React elements, so HTML in a text stays text. |

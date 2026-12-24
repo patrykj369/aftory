@@ -20,6 +20,7 @@ export default function Hero({ t, children }: { t: Copy; children: ReactNode }) 
     <section id="top" className="hero" aria-labelledby="hero-title">
       <Part name="story" still="hero" scene={t.hero.sceneLabel}>
         <div className="hero__copy" onFocus={back}>{children}</div>
+        <a className="hero__down" href="#story" aria-label={t.hero.down} onFocus={back}><svg viewBox="0 0 32 12" aria-hidden="true"><path d="M1 1l15 10L31 1" /></svg></a>
         {live && (
           <div className="caps caps--days">
             <h2 className="sr-only">{d.title}</h2>

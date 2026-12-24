@@ -17,6 +17,8 @@ Obie możesz usunąć w ustawieniach przeglądarki. Strona działa bez nich.
 
 Strona główna rysuje obraz 3D na Twoim urządzeniu. Sprawdza przy tym, czy karta graficzna nadąża, a jeśli nie, pokazuje zwykłe obrazy. Wyniku nie zapisuje ani nigdzie nie wysyła.
 
+Demo Aftory działa w całości w Twojej przeglądarce. Pokazuje dane zmyślonej firmy, niczego nie zapisuje i nigdzie nie wysyła tego, co w nim wpiszesz.
+
 ## Kto odpowiada za dane
 
 Administratorem danych jest Patryk Jabłoński, twórca Aftory. W każdej sprawie dotyczącej danych napisz na [contact@patrykjablonski.cloud](mailto:contact@patrykjablonski.cloud).

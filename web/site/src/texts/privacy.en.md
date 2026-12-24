@@ -17,6 +17,8 @@ You can delete both in the settings of your browser. The website works without t
 
 The front page draws its 3D picture on your device. It checks whether the graphics card keeps up and shows ordinary pictures if it does not. The result is neither stored nor sent anywhere.
 
+The Aftory demo runs entirely in your browser. It shows the data of an invented company, stores nothing and sends what you type in it nowhere.
+
 ## Who is responsible
 
 The controller of your data is Patryk Jabłoński, the maker of Aftory. Write to [contact@patrykjablonski.cloud](mailto:contact@patrykjablonski.cloud) with any question about your data.
