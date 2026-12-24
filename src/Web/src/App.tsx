@@ -47,7 +47,7 @@ import { Vulnerabilities } from './pages/Vulnerabilities';
 import { VulnerabilityIntake } from './pages/VulnerabilityIntake';
 import { VulnerabilityReportDetail, VulnerabilityReports } from './pages/VulnerabilityReports';
 import { NoOrganisation, PageMissing, SessionProblem, SignIn } from './pages/SignIn';
-import { usePath } from './router';
+import { currentSearch, usePath } from './router';
 import { hasAnyRole, useSession } from './session/SessionProvider';
 
 export function App() {
@@ -68,7 +68,7 @@ export function App() {
   }
   if (session.kind === 'error') return <SessionProblem onRetry={refresh} />;
   if (session.kind === 'anonymous') {
-    const failed = new URLSearchParams(window.location.search).get('login') === 'failed';
+    const failed = new URLSearchParams(currentSearch()).get('login') === 'failed';
     return <SignIn failed={failed} onSignIn={() => signIn(failed ? '/' : undefined)} />;
   }
 

@@ -158,3 +158,55 @@ html { scroll-padding-top: 104px; }
 .missing { display: grid; gap: 64px; }
 .missing h1, .missing h2 { font-size: clamp(34px, 5vw, 64px); font-weight: 650; letter-spacing: -0.045em; line-height: 1.05; }
 .missing p { margin-top: 16px; color: var(--muted); } .missing__go { display: flex; flex-wrap: wrap; gap: 10px; } .missing .btn { color: var(--text); }
+
+/* ---------- Product ---------- */
+.prod__head .btn { margin-top: 32px; }
+.shot { display: block; overflow: hidden; aspect-ratio: 16 / 10; border-radius: clamp(12px, 1.4vw, 20px); background: #0b1220; box-shadow: 0 0 0 1px rgba(242,246,252,0.16), 0 40px 90px -30px rgba(2,6,16,0.9); }
+.shot img { width: 100%; height: auto; }
+.prod__hero { margin-top: clamp(48px, 6vw, 88px); perspective: 1600px; }
+.prod__hero > a { display: block; border-radius: 20px; }
+.tour { --hold: 13vh; margin-top: clamp(80px, 14vh, 180px); }
+.tour__t h2 { font-size: clamp(28px, 3vw, 48px); font-weight: 640; letter-spacing: -0.045em; line-height: 1.05; text-wrap: balance; }
+.tour__t p { margin-top: 16px; color: var(--muted); font-size: clamp(17px, 1.3vw, 20px); text-wrap: pretty; }
+.tour__t a { display: inline-block; margin-top: 20px; color: var(--accent); font-weight: 600; text-decoration: none; }
+.tour__t a span { display: inline-block; transition: transform .45s var(--ease); }
+.tour__s:hover .tour__t a span { transform: translateX(6px); }
+.prod__end { padding-top: clamp(72px, 14vh, 160px); text-align: center; }
+.prod__end h2 { font-size: clamp(38px, 6vw, 84px); font-weight: 650; letter-spacing: -0.05em; line-height: 1.02; }
+.prod__end p { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 32px; }
+
+/* wide: one column of text; the pictures share the other one and stack where they stop */
+@media (min-width: 960px) {
+  .tour { display: grid; grid-template-columns: minmax(0, 0.42fr) minmax(0, 1fr); grid-template-rows: var(--rows); column-gap: clamp(40px, 5vw, 96px); }
+  .tour__s { display: contents; }
+  .tour__t { grid-column: 1; grid-row: var(--i); padding-bottom: 9vh; }
+  .tour__t > div { position: sticky; top: 32vh; }
+  .tour__shot { grid-column: 2; grid-row: var(--i) / -1; position: sticky; top: var(--hold); align-self: start; }
+  .tour .shot { aspect-ratio: auto; --window: min(74vh, 50vw); height: var(--window); box-shadow: 0 0 0 1px rgba(242,246,252,0.16); }
+}
+@media (max-width: 959px) {
+  .tour { display: grid; gap: clamp(72px, 12vh, 120px); }
+  .tour__shot { display: block; margin-top: 28px; }
+}
+@media (max-width: 759px) { .shot { aspect-ratio: 390 / 560; border-radius: 22px; } }
+@supports (animation-timeline: view()) and (timeline-scope: --a) {
+  @media (prefers-reduced-motion: no-preference) {
+    .prod__hero > a { transform-origin: 50% 0; animation: prod-rise linear both; animation-timeline: scroll(); animation-range: 0 55vh; }
+    .prod__hero img { animation: shot-pan linear both; animation-timeline: view(); animation-range: contain 0% exit 40%; }
+    .tour__shot { view-timeline: var(--t); }
+  }
+  /* the row of the text drives its picture: it scrolls while it stays in place */
+  @media (prefers-reduced-motion: no-preference) and (min-width: 960px) {
+    .tour__s { timeline-scope: var(--t); }
+    .tour__t { view-timeline: var(--t); }
+    .tour__shot { view-timeline: none; }
+    .tour__shot img { animation: shot-to-end linear both; animation-timeline: var(--t); animation-range: cover 40% cover 62%; }
+  }
+  @media (prefers-reduced-motion: no-preference) and (max-width: 959px) {
+    .tour__shot { animation: page-in linear both; animation-timeline: view(); animation-range: entry 0% entry 55%; }
+    .tour__shot img { animation: shot-pan linear both; animation-timeline: var(--t); animation-range: cover 38% cover 78%; }
+  }
+}
+@keyframes prod-rise { from { transform: rotateX(16deg) scale(0.94); } }
+@keyframes shot-pan { to { transform: translateY(-38%); } }
+@keyframes shot-to-end { to { transform: translateY(min(0px, calc(var(--window) - 100%))); } }

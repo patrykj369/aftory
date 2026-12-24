@@ -33,6 +33,7 @@ deploy/advisory-mirror/
 # Node
 node_modules/
 dist/
+dist-demo/
 dist/
 
 # The owner's licence signing key (docs/91 §6)

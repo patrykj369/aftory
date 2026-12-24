@@ -5,11 +5,12 @@
 // page uses it too.
 import type { Lang } from './i18n';
 
-export type FixedPage = 'home' | 'functions' | 'blog' | 'license' | 'privacy' | 'missing';
+export type FixedPage = 'home' | 'product' | 'functions' | 'blog' | 'license' | 'privacy' | 'missing';
 export type PageId = FixedPage | `post:${string}`;
 
 const PATHS: Record<FixedPage, Record<Lang, string>> = {
   home: { en: '', pl: 'pl/' },
+  product: { en: 'product.html', pl: 'pl/produkt.html' },
   functions: { en: 'features.html', pl: 'pl/funkcje.html' },
   blog: { en: 'blog/', pl: 'pl/blog/' },
   license: { en: 'license.html', pl: 'pl/licencja.html' },

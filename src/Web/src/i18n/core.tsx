@@ -39,10 +39,13 @@ export function I18nCore({
   catalog,
   children,
   initialLocale,
+  onLocale,
 }: {
   catalog: Record<Locale, Partial<Record<MessageKey, string>>>;
   children: ReactNode;
   initialLocale?: Locale;
+  /** Takes the choice instead of the browser's storage: the browser demo (PSCP-127) stores nothing. */
+  onLocale?: (locale: Locale) => void;
 }) {
   const [locale, setLocaleState] = useState<Locale>(() => initialLocale ?? detectLocale());
 
@@ -52,12 +55,16 @@ export function I18nCore({
 
   const setLocale = useCallback((next: Locale) => {
     setLocaleState(next);
+    if (onLocale) {
+      onLocale(next);
+      return;
+    }
     try {
       window.localStorage.setItem(STORAGE_KEY, next);
     } catch {
       // Storage can be blocked; the choice still applies to this session.
     }
-  }, []);
+  }, [onLocale]);
 
   const value = useMemo<I18nValue>(() => {
     const dayFormat = new Intl.DateTimeFormat(locale === 'pl' ? 'pl-PL' : 'en-GB', { dateStyle: 'medium' });

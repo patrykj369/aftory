@@ -14,7 +14,7 @@ internal sealed class TestPgp
 {
     private readonly PgpSecretKeyRing _ring;
 
-    public TestPgp(DateTimeOffset? created = null, TimeSpan? validFor = null, bool secondKey = false)
+    public TestPgp(DateTimeOffset? created = null, TimeSpan? validFor = null, bool secondKey = false, string owner = "Lab Org Security <security@example.test>")
     {
         var at = (created ?? DateTimeOffset.UtcNow.AddMinutes(-5)).UtcDateTime;
         var pair = Pair(at);
@@ -25,7 +25,7 @@ internal sealed class TestPgp
             packets.SetKeyExpirationTime(false, (long)valid.TotalSeconds);
         }
 
-        var generator = new PgpKeyRingGenerator(PgpSignature.PositiveCertification, pair, "Lab Org Security <security@example.test>",
+        var generator = new PgpKeyRingGenerator(PgpSignature.PositiveCertification, pair, owner,
             SymmetricKeyAlgorithmTag.Null, Array.Empty<char>(), true, packets.Generate(), null, new SecureRandom());
         _ring = generator.GenerateSecretKeyRing();
         var publicKeys = new MemoryStream();

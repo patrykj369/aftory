@@ -56,7 +56,7 @@ Niniejszy dokument jest specyfikacją, nie makietą. Dalsze prace dopiero w uzgo
 
 Profile społecznościowe w stopce (decyzja właściciela z 2026-12-10): ikony GitHub, Discord, LinkedIn, Reddit, Instagram, Facebook i X zostają na stronie. GitHub prowadzi do repozytorium, pozostałe do strony głównej danego serwisu, dopóki Aftory nie ma tam profilu. Właściciel poda adresy profili, a każdy z nich zastąpi stronę główną przy swojej ikonie w `web/site/src/socials.ts`. Nie usuwać tych ikon bez decyzji właściciela.
 
-Podstrony (prośba właściciela z 2026-12-24): blog, lista wszystkich funkcji, licencja, prywatność i cookies oraz strona dla brakującego adresu. Każda ma osobny adres po angielsku i po polsku. Artykuły podpisuje „Aftory”; fakty spoza projektu mają link do źródła, a zdania o Aftory muszą być prawdziwe na `main`. Lista funkcji idzie za [docs/80](80_FEATURE_MAP.md) i podaje ograniczenia. Strona nie zapisuje ciasteczek, więc nie ma okienka zgody ([docs/66](66_WEBSITE_READINESS.md) §4).
+Podstrony (prośba właściciela z 2026-12-24): blog, lista wszystkich funkcji, licencja, prywatność i cookies oraz strona dla brakującego adresu. Każda ma osobny adres po angielsku i po polsku. Strona Produkt i demo w przeglądarce (decyzja właściciela z 2026-12-24): [docs/96](96_BROWSER_DEMO.md). Artykuły podpisuje „Aftory”; fakty spoza projektu mają link do źródła, a zdania o Aftory muszą być prawdziwe na `main`. Lista funkcji idzie za [docs/80](80_FEATURE_MAP.md) i podaje ograniczenia. Strona nie zapisuje ciasteczek, więc nie ma okienka zgody ([docs/66](66_WEBSITE_READINESS.md) §4).
 
 ## 7. Brief przyszłej aktualizacji treści (PSCP-076)
 

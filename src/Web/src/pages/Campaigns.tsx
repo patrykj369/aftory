@@ -10,7 +10,7 @@ import * as productsApi from '../api/products';
 import type { Product } from '../api/products';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
-import { Link, navigate } from '../router';
+import { currentSearch, Link, navigate } from '../router';
 import { canEditRegistry } from './Products';
 
 export type CampaignsClient = Pick<typeof campaignsApi, 'listCampaigns' | 'createCampaign'> & Pick<typeof productsApi, 'listProducts'>;
@@ -114,7 +114,7 @@ export function Campaigns({ tenant, client = defaultClient }: { tenant: Membersh
 
 function CreateCampaign({ tenant, client }: { tenant: Membership; client: CampaignsClient }) {
   const { t } = useI18n();
-  const params = new URLSearchParams(window.location.search);
+  const params = new URLSearchParams(currentSearch());
   const [products, setProducts] = useState<Product[]>([]);
   const [productId, setProductId] = useState(params.get('productId') ?? '');
   const [vulnerability, setVulnerability] = useState(params.get('vulnerabilityId') ?? '');

@@ -11,7 +11,7 @@ import { DataRows, RecordLink, coded, questionColumns, recordHref, reportColumns
 import { MetricStrip } from '../components/Metric';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
-import { Link, navigate } from '../router';
+import { currentSearch, Link, navigate } from '../router';
 
 export type SummaryClient = Pick<typeof reportingApi, 'getReportBrief'>;
 
@@ -87,7 +87,7 @@ export function ReportSummary({
   aiPollMs?: number;
 }) {
   const { t } = useI18n();
-  const initial = useMemo(() => readSummary(window.location.search), []);
+  const initial = useMemo(() => readSummary(currentSearch()), []);
   const [audience, setAudience] = useState<Audience>(initial?.audience ?? 'management');
   const [loaded, setLoaded] = useState<{ audience: Audience; outcome: ReportBrief | 'missing' | 'failed' } | null>(null);
   const scope = initial?.scope;

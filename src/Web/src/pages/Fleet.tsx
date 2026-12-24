@@ -14,7 +14,7 @@ import { consistencyTag, freshnessTag } from '../components/FleetPanel';
 import { supportTag, updateTag } from '../components/ReleaseLifecycle';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
-import { Link, navigate } from '../router';
+import { currentSearch, Link, navigate } from '../router';
 
 export type FleetPageClient = Pick<typeof fleetApi, 'getFleet'> &
   Pick<typeof productsApi, 'listProducts'> &
@@ -63,7 +63,7 @@ type Load<T> = { kind: 'loading' } | { kind: 'failed' } | { kind: 'ready'; value
  */
 export function Fleet({ tenant, client = defaultClient }: { tenant: Membership; client?: FleetPageClient }) {
   const { t, formatDateTime, formatDate } = useI18n();
-  const [filters, setFilters] = useState<Filters>(() => readFilters(window.location.search));
+  const [filters, setFilters] = useState<Filters>(() => readFilters(currentSearch()));
   const [data, setData] = useState<Load<FleetData>>({ kind: 'loading' });
   const [rows, setRows] = useState<FleetRow[]>([]);
   const [next, setNext] = useState<string | null>(null);

@@ -5,6 +5,7 @@
 // address is written only when the public address is known (SITE_URL).
 import { copy, type Lang } from './i18n';
 import { posts } from './blog/posts';
+import { product } from './texts/product';
 import { functions } from './texts/functions';
 import { CONTACT_EMAIL, REPO_URL, SECURITY_URL } from './links';
 import { FREE_LIMIT, PLANS } from './prices';
@@ -21,6 +22,7 @@ export function metaOf(r: Route): { title: string; description: string } {
   if (post) return { title: `${post[r.lang].title} | Aftory`, description: post[r.lang].description };
   switch (r.page) {
     case 'home': return t.meta;
+    case 'product': return { title: `${product[r.lang].title} | Aftory`, description: product[r.lang].description };
     case 'functions': return { title: `${functions[r.lang].title} | Aftory`, description: functions[r.lang].description };
     case 'blog': return { title: `${t.blogPage.title} | Aftory`, description: t.blogPage.description };
     case 'license': return { title: `${t.licensePage.title} | Aftory`, description: t.licensePage.description };

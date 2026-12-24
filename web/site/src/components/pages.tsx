@@ -21,7 +21,7 @@ import Footer from './Footer';
 import ScrollBar from './ScrollBar';
 import Topbar from './Topbar';
 
-function Shell({ children, bar = false }: { children: ReactNode; bar?: boolean }) {
+export function Shell({ children, bar = false }: { children: ReactNode; bar?: boolean }) {
   const t = copy[usePage().lang];
   return (
     <>

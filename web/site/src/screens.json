@@ -1,0 +1,10 @@
+{
+  "overview": "/",
+  "alert": "/security-alerts/01a2a992-a975-766b-a506-3d4e9eb10018",
+  "impact": "/vulnerabilities?vulnerabilityId=CVE-2024-21907",
+  "installation": "/installations/01a2a992-08db-77b1-b8e5-48ee835fe075",
+  "planner": "/planner?campaignId=01a2a992-65bf-7933-8d05-74715f01605f",
+  "notice": "/customer-notices/01a2a992-6718-7dc4-964a-233dc8faa06b",
+  "customer": "/customers/01a2a992-0895-745a-b72b-09ad27f1be8f/customer-view",
+  "cra": "/cra/01a2a992-888d-7571-bd63-9768f9b1ce08"
+}
