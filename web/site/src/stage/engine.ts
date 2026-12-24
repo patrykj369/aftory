@@ -62,8 +62,8 @@ export class Engine {
   private pDown: ShaderMaterial; private pUp: ShaderMaterial; private pFocus: ShaderMaterial; private pBlur: ShaderMaterial; private pGrade: ShaderMaterial;
   private world: World | null = null;
 
-  constructor(canvas: HTMLCanvasElement) {
-    this.r = new WebGLRenderer({ canvas, antialias: false, alpha: false, stencil: false, depth: false, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: true });
+  constructor(canvas: HTMLCanvasElement, context: WebGL2RenderingContext) {
+    this.r = new WebGLRenderer({ canvas, context, antialias: false, alpha: false, stencil: false, depth: false });
     this.r.toneMapping = NoToneMapping; this.r.autoClear = false; this.r.setPixelRatio(1); this.r.setClearColor(0x000000, 1);
     const post = (f: string, u: U) => new ShaderMaterial({ glslVersion: GLSL3, vertexShader: POST_V, fragmentShader: f, uniforms: u, depthTest: false, depthWrite: false, blending: NoBlending });
     const px = () => ({ value: new Vector2() }), tex = (): IUniform => ({ value: null });

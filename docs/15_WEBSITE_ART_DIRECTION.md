@@ -144,4 +144,4 @@ Skrypty Blendera w `web/site/render/` zostały tylko te, z których powstają ma
 | Obrazy zapasowe | ≤ 100 kB każdy, wczytywane przy zbliżaniu się do sekcji |
 | Lighthouse | Performance ≥ 90 (cel 95+), A11y/BP/SEO 100 |
 
-Przy ograniczonym ruchu, niskim oknie i oszczędzaniu danych strona w ogóle nie pobiera kodu sceny.
+Przy ograniczonym ruchu, niskim oknie, oszczędzaniu danych i na komputerze bez karty graficznej (także przez zdalny pulpit) strona w ogóle nie pobiera kodu sceny.

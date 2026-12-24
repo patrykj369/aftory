@@ -34,8 +34,8 @@ export class Show {
   private times: number[] = []; private slow = 0; private rest = 0; private top = wish();
   private closed = false; private ro: ResizeObserver; private v = new Vector3(); private hidden = false; private wanted = false;
 
-  constructor(private host: HTMLElement, canvas: HTMLCanvasElement, private copy: Copy, private onFail: () => void) {
-    this.e = new Engine(canvas); this.e.tier = this.top;
+  constructor(private host: HTMLElement, canvas: HTMLCanvasElement, gl: WebGL2RenderingContext, private copy: Copy, private onFail: () => void) {
+    this.e = new Engine(canvas, gl); this.e.tier = this.top;
     canvas.addEventListener('webglcontextlost', (ev) => { ev.preventDefault(); if (!this.closed) this.fail(); });
     this.size();
     this.hall = new Hall(this.e, copy, this.top > 2);
@@ -205,7 +205,7 @@ export class Show {
     const sp = Math.max(0, Math.min(1, (u - 0.004) * 24)).toFixed(3); if (slot.el.dataset.sp !== sp) { slot.el.dataset.sp = sp; slot.el.style.setProperty('--sp', sp); }
   }
 
-  private quality(tier: number) { this.e.tier = tier; this.e.resize(this.e.w, this.e.h, window.devicePixelRatio || 1); }
+  private quality(tier: number) { this.e.tier = tier; this.host.dataset.quality = String(tier); this.e.resize(this.e.w, this.e.h, window.devicePixelRatio || 1); }
   /** Milliseconds this machine needs for one picture, reading a pixel back so that it is really done. */
   private cost(part: Part, u: number) {
     const g = this.e.r.getContext(), t = performance.now();

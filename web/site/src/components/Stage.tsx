@@ -8,7 +8,7 @@ import { useEffect, useLayoutEffect, useRef } from 'react';
 import type { Copy } from '../i18n';
 import type { NodeState } from '../demo/ledger';
 import type { Show } from '../stage/show';
-import { giveUp, setMode, useMode } from '../stage/mode';
+import { giveUp, graphics, setMode, useMode } from '../stage/mode';
 import { StatusIcon } from './Status';
 
 const STATES = ['unknown', 'pending', 'fixed', 'affected', 'stale'] as const;
@@ -37,9 +37,11 @@ export default function Stage({ t }: { t: Copy }) {
     el.prepend(canvas);
     const start = async () => {
       try {
+        const gl = graphics(canvas);
+        if (!gl) { giveUp(); return; }
         const [{ Show: Live }] = await Promise.all([import('../stage/show'), fonts()]);
         if (dead) return;
-        show = new Live(el, canvas, t, giveUp);
+        show = new Live(el, canvas, gl, t, giveUp);
         if (import.meta.env.DEV) (window as unknown as { stage: Show }).stage = show;
         await show.open();
         if (!dead) setMode('live');

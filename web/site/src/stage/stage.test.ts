@@ -9,6 +9,7 @@ import { beats } from '../demo/story';
 import { copy } from '../i18n';
 import { DAYS, FLEET, STORY, dayNumber, installation } from './hall';
 import { column, frame, isTall, room, track, type Shot } from './shots';
+import { graphics } from './mode';
 import { CHAPTERS, FEATURES, FINALE, ORBIT, ZEROS } from './studio';
 
 const TRACKS: Record<string, readonly Shot[]> = { STORY, FLEET, FEATURES, ORBIT, ZEROS, FINALE };
@@ -95,5 +96,21 @@ describe('still pictures', () => {
     expect(files('.')).toEqual(['any', 'en', 'pl']);
     expect(files('any')).toEqual(all(['hero', 'zero']));
     for (const lang of ['en', 'pl']) expect(files(lang), lang).toEqual(all(written));
+  });
+});
+
+describe('graphics card', () => {
+  const canvas = (renderer: string, unmasked = '') => ({
+    getContext: () => ({
+      RENDERER: 1, getParameter: (k: number) => (k === 1 ? renderer : unmasked), getExtension: () => ({ UNMASKED_RENDERER_WEBGL: 2 }),
+    }),
+  }) as unknown as HTMLCanvasElement;
+  it('is asked for by name, so that a picture drawn by the processor stays a still one', () => {
+    expect(graphics(canvas('WebKit WebGL', 'ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 Direct3D11 vs_5_0 ps_5_0, D3D11)'))).not.toBeNull();
+    expect(graphics(canvas('Mali-G78'))).not.toBeNull();
+    expect(graphics(canvas('WebKit WebGL', 'ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device), SwiftShader driver)'))).toBeNull();
+    expect(graphics(canvas('WebKit WebGL', 'ANGLE (Microsoft, Microsoft Basic Render Driver Direct3D11 vs_5_0 ps_5_0, D3D11)'))).toBeNull();
+    expect(graphics(canvas('llvmpipe (LLVM 15.0.7, 256 bits)'))).toBeNull();
+    expect(graphics({ getContext: () => null } as unknown as HTMLCanvasElement)).toBeNull();
   });
 });

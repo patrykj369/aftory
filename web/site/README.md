@@ -75,7 +75,8 @@ One 3D set behind the page, drawn live while a section with a picture is on scre
 
 - First download: React and the page, about 109 kB gzip of JS. The 3D code (about 162 kB gzip) starts after the first paint, the second half of the set (6 kB) when its sections come near, GSAP (45 kB) on its own.
 - The page measures one frame before the lights come on and picks one of four quality steps; it steps down when scrolling falls below about 50 frames a second and tries a step up when the page rests. The picture stops 25 s after the last input and in hidden tabs.
-- Still pictures instead of the live ones: reduced motion, windows lower than 520 px, data saving (the 3D code is not even fetched), no WebGL 2, a software renderer, or more than 45 ms a frame at the lowest step.
+- Still pictures instead of the live ones: reduced motion, windows lower than 520 px, data saving, no WebGL 2 or no graphics card (a virtual machine, a remote desktop); the 3D code is then not even fetched. Also when a frame takes more than 45 ms at the lowest step.
+- `node scripts/frames.mjs` measures how smoothly the built page scrolls on a real computer, section by section, in its installed Chrome or Edge.
 - Portrait windows (from 20:21) have the picture above and the text below; `src/stage/shots.ts` and the media queries in `src/stage.css` share that line and a test compares them.
 - Page elements animate `transform`, `opacity` and `clip-path` only. No live `backdrop-filter`. Sections off screen pause their CSS loops.
 - In development `window.stage` is the running show, and `window.stageTier = 0..3` set before the page loads skips the measurement.

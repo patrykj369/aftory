@@ -25,4 +25,17 @@ export function setMode(m: Mode) {
 }
 /** This browser or machine cannot show the live pictures: stay with the still ones. */
 export function giveUp() { failed = true; setMode('still'); }
+/** Everything is drawn into buffers of the engine's own; the page only gets the finished picture. */
+const GL: WebGLContextAttributes = { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: true };
+/** Drawn by the processor, as in a virtual machine or a remote desktop, the live picture would be a slide show. */
+const SOFT = /swiftshader|llvmpipe|softpipe|software|basic render/i;
+/** The graphics card, or null where there is none; asked for before the 3D code is fetched. */
+export function graphics(canvas: HTMLCanvasElement) {
+  const gl = canvas.getContext('webgl2', GL);
+  if (!gl || (import.meta.env.DEV && 'stageTier' in globalThis)) return gl;
+  // Firefox names the card at once, the others only through the extension
+  let card = String(gl.getParameter(gl.RENDERER));
+  if (/^webkit/i.test(card)) { const x = gl.getExtension('WEBGL_debug_renderer_info'); if (x) card = String(gl.getParameter(x.UNMASKED_RENDERER_WEBGL)); }
+  return SOFT.test(card) ? null : gl;
+}
 export const useMode = () => useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f); }; }, () => mode, () => 'still' as Mode);

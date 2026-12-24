@@ -37,7 +37,7 @@ Lokalny build (`npm run check`: typy, 23 testy, build z prerenderem), podgląd `
 2. Domena (docs/64 §3) i build z `SITE_URL` (adresy OG, `og:url`, canonical).
 3. NOTICE.md: nota praw autorskich i kontakt licencyjny. Zrobione 2026-12-23.
 4. Znak: WIPO i TMview sprawdzone 2026-12-23, bez wyników; zostaje decyzja o zgłoszeniu (docs/64 §1).
-5. Pomiar płynności sceny na żywo na prawdziwej karcie graficznej i na telefonie (§5).
+5. Pomiar płynności sceny na żywo na prawdziwej karcie graficznej (`web/site/scripts/frames.mjs`) i na telefonie (§5).
 6. Zgoda właściciela na publikację.
 7. Strona prywatności: adres pocztowy administratora (jak w docs/94), sprawdzenie, że wybrany hosting trzyma logi nie dłużej niż 30 dni i ma umowę powierzenia, oraz akceptacja terminu 12 miesięcy dla korespondencji. Te dwa terminy zaproponował Claude.
 8. Akceptacja trzech pierwszych artykułów bloga (§4).
@@ -78,7 +78,7 @@ Na prośbę właściciela o mocniejsze animacje, grafikę i przejścia. Gotowe k
 | Obrazy i kod scen | 93 MB klatek | 168 kB kodu (gzip) i 3,4 MB obrazów zapasowych |
 | Cała zbudowana strona | około 97 MB | 5,8 MB |
 | Kamera | jeden tor na scenę, trzy kadry | dowolny ruch, kadr liczony z okna i z tekstu |
-| Bez WebGL, przy ograniczonym ruchu, w bardzo niskim oknie | te same klatki | jeden obraz na scenę, historia i funkcje jako lista |
+| Bez karty graficznej, przy ograniczonym ruchu, w bardzo niskim oknie | te same klatki | jeden obraz na scenę, historia i funkcje jako lista |
 
 **Dostępność.** Podpisy wszystkich dni i rozdziałów są stale dostępne dla czytników ekranu, każda scena ma opis słowny. Klawisz Tab dochodzi do każdej integracji na orbicie i przywraca początek strony, gdy fokus wraca do jego przycisków. Stany zawsze mają ikonę i słowo.
 

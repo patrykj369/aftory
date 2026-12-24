@@ -170,10 +170,13 @@ export class Hall implements World {
       if (story) { wave(1, x, o2); for (let k = 0; k < 4; k++) o[k] = mix(o[k]!, o2[k]!, out); }
     }));
     const far = smooth(seg(on, 0.1, 0.55));
+    // in the aisle the lights right beside the camera would shine through the text on the left
+    const aisle = c.tall ? 0 : smooth(seg(p, 0.53, 0.56)) * (1 - smooth(seg(p, 0.65, 0.675))), eye = this.e.cam.position.x;
     const cloud = (x: number, z: number, _i: number, o: number[]) => {
       const h = Math.abs(Math.sin(x * 91.3 + z * 17.7) * 43758.5) % 1;
       blend(GLOW.off, GLOW.fixed, far * (h > 0.86 ? 0.06 : 0.8), o);
       if (story) { wave(0, x, o2); for (let k = 0; k < 4; k++) o[k] = mix(o[k]!, o2[k]!, out); }
+      if (aisle && z > AISLE && z < AISLE + 2) o[3]! *= mix(1, 0.06 + 0.94 * smooth(seg(eye - x, 2.4, 5.6)), aisle);
     };
     this.cloud.forEach((r) => r.each(cloud)); this.back.forEach((r) => r.each(cloud));
   }

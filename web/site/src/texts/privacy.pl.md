@@ -15,6 +15,8 @@ W Twojej przeglądarce mogą zostać dwie małe notatki. Nie zawierają żadnego
 
 Obie możesz usunąć w ustawieniach przeglądarki. Strona działa bez nich.
 
+Strona główna rysuje obraz 3D na Twoim urządzeniu. Sprawdza przy tym, czy karta graficzna nadąża, a jeśli nie, pokazuje zwykłe obrazy. Wyniku nie zapisuje ani nigdzie nie wysyła.
+
 ## Kto odpowiada za dane
 
 Administratorem danych jest Patryk Jabłoński, twórca Aftory. W każdej sprawie dotyczącej danych napisz na [contact@patrykjablonski.cloud](mailto:contact@patrykjablonski.cloud).
