@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-# Local quality gate for the Aftory platform on Windows (ADR-013: no CI/CD, every check runs locally).
+# Local quality gate for the Aftory platform on Windows (ADR-013: every check runs locally).
 # Same steps as scripts/check.sh. Works in Windows PowerShell 5.1 and PowerShell 7.
 # Exit code is non-zero when any step fails. Paste the summary into the PR.
 #
@@ -191,9 +191,15 @@ try {
     }
 
     # --- Guard rails ----------------------------------------------------------
-    Invoke-Step 'no CI/CD workflows (ADR-013)' {
-        if (Test-Path (Join-Path $Root '.github/workflows')) { Write-Host '.github/workflows exists: forbidden by ADR-013'; return $false }
-        Write-Host 'No CI/CD workflows in the repository.'
+    Invoke-Step 'only the release workflow (ADR-037)' {
+        $dir = Join-Path $Root '.github/workflows'
+        $other = @(Get-ChildItem $dir -File -Recurse | Where-Object Name -ne 'release.yml')
+        if ($other) { Write-Host "Only .github/workflows/release.yml is allowed (ADR-037): $other"; return $false }
+        $lines = Get-Content (Join-Path $dir 'release.yml')
+        $bad = @($lines | Where-Object { $_ -match '^[\s-]*uses:' -and $_ -notmatch 'uses: [\w./-]+@[0-9a-f]{40} # v\d' }) +
+            @($lines | Where-Object { $_ -match '^\s*runs-on:' -and $_ -notmatch 'runs-on: ubuntu-24\.04$' })
+        if ($bad) { Write-Host "Actions must be pinned to a commit and run on ubuntu-24.04: $bad"; return $false }
+        Write-Host 'Only the release workflow, standard runners, pinned actions.'
         return $true
     }
     Invoke-Step 'SPDX headers' {

@@ -1,0 +1,260 @@
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Builds, tests and prepares the packages customers download from GitHub Releases (PSCP-126, ADR-037, docs/49 §7).
+#
+# Started by hand (Actions → Release → Run workflow):
+#   with a version, e.g. 0.1.0-rc.1 or 0.1.0, on main: ends in a DRAFT release that only the owner sees.
+#     Customers can download it after the owner presses "Publish release"; GitHub creates the tag v<version> then.
+#   without a version: a trial. The packages stay with the run for 7 days and nothing is released.
+# A pull request that changes the packaging gets the same trial.
+#
+# The work is done by the scripts in scripts/, which run the same way on any machine. This is the only workflow here, on
+# standard GitHub runners (free for public repositories); scripts/check.sh fails on another one, on a runner of another
+# kind and on an action not pinned to a commit.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version from CHANGELOG.md, e.g. 0.1.0-rc.1. Empty = trial build, nothing is released.
+        required: false
+        default: ""
+        type: string
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - deploy/**
+      - infra/docker/**
+      - scripts/first-day/**
+      - scripts/host-test.sh
+      - scripts/image-scan.sh
+      - scripts/release-notes.sh
+      - scripts/release.sh
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "1"
+
+jobs:
+  prepare:
+    name: Version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      release: ${{ steps.version.outputs.release }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check the version
+        id: version
+        env:
+          REQUESTED: ${{ inputs.version }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -z "$REQUESTED" ]; then
+            { echo "version=0.0.0-trial.$GITHUB_RUN_NUMBER"; echo "release=false"; } >> "$GITHUB_OUTPUT"
+            echo "Trial build 0.0.0-trial.$GITHUB_RUN_NUMBER; nothing will be released." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if [ "$GITHUB_REF" != refs/heads/main ]; then
+            echo "::error::A release is built from main only, not from $GITHUB_REF_NAME."; exit 1
+          fi
+          scripts/release.sh "$REQUESTED" --check
+          tags="$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/v$REQUESTED" --jq '.[].ref')"
+          if grep -qxF "refs/tags/v$REQUESTED" <<<"$tags"; then
+            echo "::error::Version $REQUESTED is already released. Released versions never change; take the next number."; exit 1
+          fi
+          { echo "version=$REQUESTED"; echo "release=true"; } >> "$GITHUB_OUTPUT"
+
+  gate:
+    name: Quality gate
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # the secret scan reads the whole history
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+          package-manager-cache: false
+      - name: Tools for the Collector SDKs
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends php8.3-fpm php8.3-curl libcurl4-openssl-dev >/dev/null
+          rustup component add rustfmt clippy
+      - name: scripts/check.sh
+        run: scripts/check.sh
+      - name: Whole workflow on the lab, no false "fixed" (docs/46)
+        run: lab/lab.sh build && lab/lab.sh e2e
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom
+          path: artifacts/sbom
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: gate-results
+          path: |
+            artifacts/test-results
+            artifacts/licenses.md
+          retention-days: 30
+
+  host-test:
+    name: Install, back up, upgrade, fail (T-HOST-01)
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: scripts/host-test.sh
+      - name: Result
+        if: always()
+        run: if [ -f artifacts/host-test/results.md ]; then cat artifacts/host-test/results.md >> "$GITHUB_STEP_SUMMARY"; fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: host-test-results
+          path: artifacts/host-test
+          retention-days: 30
+
+  package:
+    name: Packages
+    needs: [prepare, gate]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sbom
+          path: artifacts/sbom
+      - name: scripts/release.sh
+        env:
+          AFTORY_TRIAL_BUILD: ${{ needs.prepare.outputs.release == 'false' && '1' || '' }}
+        run: scripts/release.sh "$VERSION"
+      - name: Files of the release
+        run: |
+          mkdir release
+          mv dist/*.tar.gz dist/*.tar.gz.sha256 release/
+          (cd release && sha256sum -c ./*.sha256)
+          scripts/release-notes.sh "$VERSION" > release-notes.md
+          { ls -l release; df -h / | tail -1; } | sed 's/^/    /' >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: packages
+          path: release
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-notes
+          path: release-notes.md
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: image-scan # read what has no fix yet before publishing (docs/92 §5)
+          path: artifacts/image-scan
+          retention-days: 30
+
+  first-day:
+    name: First day of a customer with this package (T-HOST-02)
+    needs: [prepare, package]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: packages
+          path: release
+      - name: Browser
+        run: |
+          npm install --global --no-fund --no-audit playwright@1.63.0
+          playwright install --with-deps chromium
+      - name: scripts/first-day/run.sh
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: scripts/first-day/run.sh "release/aftory-$VERSION.tar.gz"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: first-day-results
+          path: artifacts/first-day
+          retention-days: 30
+
+  # The only job that may write. It runs no code of the repository, only what the jobs above handed over.
+  draft:
+    name: Draft release
+    needs: [prepare, host-test, package, first-day]
+    if: needs.prepare.outputs.release == 'true' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write # the draft release
+      id-token: write # identity of this run for the signature
+      attestations: write # the signed statement of origin
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: packages
+          path: release
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-notes
+      - name: Sign the origin of the packages
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: release/*.tar.gz
+      - name: Create the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          tag="v$VERSION"
+          # A draft from an earlier run of this version gives way; a published release is never touched.
+          state="$(gh release view "$tag" --json isDraft --jq .isDraft 2>/dev/null || echo none)"
+          case "$state" in
+            true) gh release delete "$tag" --yes ;;
+            false) echo "::error::$tag is already published."; exit 1 ;;
+          esac
+          options=(--draft --target "$GITHUB_SHA" --title "Aftory $VERSION" --notes-file release-notes.md)
+          if [[ "$VERSION" == *-* ]]; then options+=(--prerelease); fi
+          url="$(gh release create "$tag" "${options[@]}" release/*)"
+          echo "Draft ready: $url. Customers see it after you press **Publish release**." >> "$GITHUB_STEP_SUMMARY"

@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-# Builds a self-hosted release bundle (PSCP-056, docs/49 §7) on the maintainer's machine. Nothing is published:
-# attaching the bundle to a GitHub Release, or pushing the images to a registry, is a separate manual step.
+# Builds a self-hosted release bundle (PSCP-056, docs/49 §7). The workflow .github/workflows/release.yml runs it for the
+# packages on GitHub Releases (PSCP-126); it works the same on any machine. The script itself publishes nothing.
 #
 #   scripts/release.sh <version>            e.g. 0.1.0; tags aftory/{api,worker,web,portal}:<version>
+#   scripts/release.sh <version> --check    only checks that this version may be built
 #
 # Output: dist/aftory-<version>/ (the installation directory an operator unpacks) and dist/aftory-<version>.tar.gz;
 # dist/aftory-portal-<version>/ and its .tar.gz for the server of the customer portal.
@@ -14,10 +15,12 @@
 # Behind a TLS-inspecting proxy: AFTORY_BUILD_CA_FILE=<its CA in PEM> (used during the build only).
 # CHANGELOG.md must have a dated section for the version, and a final version (without -rc.1 and the like) also needs what
 # only the owner can give: the support period, the maker's address and the public licence key (docs/49 §7).
+# AFTORY_TRIAL_BUILD=1 builds a pre-release without its section in CHANGELOG.md, with everything else as in a release.
 # AFTORY_TEST_BUNDLE=1 skips these checks and the scan, for bundles that never leave this machine (scripts/host-test.sh).
 set -euo pipefail
 
-version="${1:?Usage: scripts/release.sh <version>}"
+version="${1:?Usage: scripts/release.sh <version> [--check]}"
+[ $# -eq 1 ] || { [ $# -eq 2 ] && [ "$2" = --check ]; } || { echo "Usage: scripts/release.sh <version> [--check]" >&2; exit 2; }
 [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.]+)?$ ]] || { echo "Version like 0.1.0 or 0.1.0-rc.1." >&2; exit 2; }
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
@@ -28,7 +31,9 @@ if [ -n "$(git status --porcelain 2>/dev/null)" ]; then
 fi
 # Release notes are part of the bundle and of the application (PSCP-081): the version needs its dated section.
 test_bundle="${AFTORY_TEST_BUNDLE:-}"
-[ -n "$test_bundle" ] || grep -qE "^## ${version//./\\.} \([0-9]{4}-[0-9]{2}-[0-9]{2}\)\$" CHANGELOG.md ||
+trial="${AFTORY_TRIAL_BUILD:-}"
+[ -z "$trial" ] || [[ "$version" == *-* ]] || { echo "A trial build needs a pre-release version like 0.0.0-trial.1." >&2; exit 2; }
+[ -n "$test_bundle$trial" ] || grep -qE "^## ${version//./\\.} \([0-9]{4}-[0-9]{2}-[0-9]{2}\)\$" CHANGELOG.md ||
   { echo "CHANGELOG.md has no section \"## $version (YYYY-MM-DD)\"; write the release notes first (docs/49 §6a)." >&2; exit 2; }
 # What the owner still has to decide before a final version (PSCP-104). A pre-release only gets the list.
 if [ -z "$test_bundle" ]; then
@@ -46,6 +51,7 @@ if [ -z "$test_bundle" ]; then
     [[ "$version" == *-* ]] || exit 2
   fi
 fi
+if [ "${2:-}" = --check ]; then echo "Version $version may be built from $revision."; exit 0; fi
 out="$root/dist/aftory-$version"
 rm -rf "$out" "$out.tar.gz"
 mkdir -p "$out/images" "$out/nginx" "$out/tls/ca"
