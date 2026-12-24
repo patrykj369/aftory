@@ -7,7 +7,7 @@
 // JavaScript the complete table is still there.
 import { memo, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { Copy, Lang } from '../i18n';
-import { HAS_RELEASE, LEGAL_URL } from '../links';
+import { LEGAL_URL } from '../links';
 import { count, countAt, FREE_LIMIT, LAST_LIMIT, money, planFor, PLANS, positionOf, STOPS, yearly } from '../prices';
 import { CONTACT_EVENT } from './ContactAfi';
 import PriceBand from './PriceBand';
@@ -64,7 +64,7 @@ const PriceTable = memo(function PriceTable({ t, lang, active, byYear, onPick }:
           </tr>
         </tbody>
       </table>
-      <p className="pricing__net">{P.net}</p>
+      <p className="pricing__net">{P.counts}</p>
     </div>
   );
 });
@@ -120,7 +120,6 @@ export default function Pricing({ t, lang }: { t: Copy; lang: Lang }) {
         <div className="pricing__grid">
           <div className="pricing__main">
             <SplitTitle id="pricing-title" text={P.title} />
-            <p className="pricing__lead" data-reveal>{P.lead}</p>
             <div className="pcalc" data-reveal>
               <div className="pcalc__top">
                 <label htmlFor={slider}>{P.ask}</label>
@@ -145,23 +144,15 @@ export default function Pricing({ t, lang }: { t: Copy; lang: Lang }) {
             </div>
             <div className="pricing__cta" data-reveal>
               <button type="button" className="btn btn--primary" onClick={() => window.dispatchEvent(new Event(CONTACT_EVENT))}>{P.write}</button>
-              {!HAS_RELEASE && <p className="pricing__pending">{P.pending}</p>}
+              <a href={LEGAL_URL[lang].community}>{P.community}</a>
+              <a href={LEGAL_URL[lang].agreement}>{P.agreement}</a>
             </div>
           </div>
           <div className="pricing__band" ref={band} data-reveal>
             <PriceBand n={n} limit={plan.limit} onPick={pick} />
-            <p>{over ? P.bandOver : P.band}</p>
           </div>
           <PriceTable t={t} lang={lang} active={plan.index} byYear={byYear} onPick={pick} />
         </div>
-        <ul className="pricing__facts">
-          {P.facts.map(([h, b], i) => <li key={h} data-reveal style={{ '--d': `${i * 90}ms` } as React.CSSProperties}><h3>{h}</h3><p>{b}</p></li>)}
-        </ul>
-        <p className="pricing__more">
-          <a href={LEGAL_URL[lang].community}>{P.community}</a>
-          <a href={LEGAL_URL[lang].agreement}>{P.agreement}</a>
-          <span>{P.personal} <a href="#license">{P.personalLink}</a></span>
-        </p>
       </div>
     </section>
   );

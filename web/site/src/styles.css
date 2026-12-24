@@ -1398,9 +1398,7 @@ button.btn { font-family: inherit; }
 .pricing { padding-top: 60px; }
 .pricing__grid { display: grid; gap: 40px; }
 .pricing__main, .prices__box, .pricing__band { min-width: 0; }
-.pricing__lead { color: var(--muted); font-size: var(--fs-body); line-height: 1.55; margin-top: 18px; max-width: 46ch; }
 .pricing__cta { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 20px; margin-top: 28px; }
-.pricing__pending { color: var(--muted); font-size: var(--fs-small); max-width: 30ch; line-height: 1.45; }
 
 .pcalc { margin-top: 34px; font-variant-numeric: tabular-nums; }
 .pcalc__top { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; margin-bottom: 14px; }
@@ -1430,7 +1428,6 @@ button.btn { font-family: inherit; }
 
 .pband { display: block; width: 100%; aspect-ratio: 100 / 10; }
 @media (hover: hover) and (pointer: fine) { .pband { cursor: pointer; } }
-.pricing__band p { color: var(--muted); font-size: var(--fs-small); margin-top: 14px; line-height: 1.5; }
 
 .prices__box { position: relative; }
 .prices__mark { position: absolute; z-index: 0; top: 0; left: -18px; right: -18px; border-radius: 14px; background: linear-gradient(90deg, rgba(41,104,232,0.34), rgba(41,104,232,0.08)); box-shadow: inset 0 0 0 1px rgba(128,181,255,0.22); transition: transform .6s var(--ease), height .6s var(--ease); }
@@ -1448,12 +1445,8 @@ button.btn { font-family: inherit; }
 .prices__box.is-in .prices tbody tr { opacity: 1; transform: none; }
 @media (hover: hover) and (pointer: fine) { .prices tbody tr { cursor: pointer; } .prices tbody tr:hover th b { color: var(--accent); } }
 .pricing__net { color: var(--muted); font-size: var(--fs-small); margin-top: 16px; line-height: 1.5; }
-.pricing__facts { display: grid; gap: 28px; margin-top: 56px; }
-.pricing__facts li { border-top: 1px solid rgba(242,246,252,0.12); padding-top: 18px; }
-.pricing__facts h3 { font-size: 18px; letter-spacing: -0.02em; }
-.pricing__facts p { color: var(--muted); font-size: 15px; line-height: 1.5; margin-top: 8px; max-width: 52ch; }
-.pricing__more { display: flex; flex-wrap: wrap; gap: 10px 26px; margin-top: 34px; color: var(--muted); font-size: var(--fs-small); }
-.pricing__more a, .ld3__paid a { color: var(--accent); text-underline-offset: 3px; }
+.pricing__cta a { font-size: var(--fs-small); }
+.pricing__cta a, .ld3__paid a { color: var(--accent); text-underline-offset: 3px; }
 @media (prefers-reduced-motion: reduce) { .prices tbody tr { opacity: 1; transform: none; } }
 @media (max-width: 599.98px) {
   /* phones: the count on the left, both prices under each other on the right */
@@ -1466,10 +1459,10 @@ button.btn { font-family: inherit; }
   .prices td + td { font-size: var(--fs-small); margin-top: 4px; grid-column: 2; }
   .prices td[data-label]::after { content: ' ' attr(data-label); color: var(--muted); font-size: var(--fs-small); letter-spacing: 0; }
   .prices__mark { left: -12px; right: -12px; }
+  .pricing__cta .btn { flex: 1 1 100%; justify-content: center; }
 }
-@media (max-width: 359.98px) { .pricing h2 { font-size: 29px; } .prices tr { column-gap: 8px; } .prices tbody th b { font-size: 23px; } .prices td { font-size: 17px; } }
+@media (max-width: 359.98px) { .prices tr { column-gap: 8px; } .prices tbody th b { font-size: 23px; } .prices td { font-size: 17px; } }
 @media (min-width: 960px) {
   .pricing__grid { grid-template-columns: 1fr 1.1fr; gap: 56px 72px; align-items: start; }
   .pricing__band { grid-column: 1 / -1; order: 3; }
-  .pricing__facts { grid-template-columns: repeat(3, 1fr); gap: 40px; }
 }
