@@ -53,7 +53,7 @@ const SHIFT = Array.from({ length: 16 }, (_, i) => [spread(i + 1, 2), spread(i +
 /** What a frame costs even if it draws hardly a point, as a part of a whole one: the finished picture, the mirror, the glow. */
 const FIXED = 0.56;
 /** While the camera moves a frame is to take no longer than this (ms): with the page around it that makes sixty a second. */
-const IN_TIME = 11.5;
+export const IN_TIME = 11.5;
 /** How long the graphics card works on a picture, where the browser tells it (Chrome and Edge do). The
  *  answer comes some frames later; waiting for it would cost more than the picture. */
 class Meter {
@@ -93,6 +93,8 @@ const LEVELS = 5;
 
 export class Engine {
   readonly r: WebGLRenderer; readonly meter: Meter;
+  /** how long a frame may take while the camera moves */
+  time = IN_TIME;
   readonly shared: U = {
     uTime: { value: 0 }, uEnv: { value: null }, uEnvLod: { value: 5 }, uProbe: { value: new Vector3() }, uBoxMin: { value: new Vector3() }, uBoxMax: { value: new Vector3() },
     uFog: { value: new Vector4() }, uFogB: { value: new Vector4() }, uGlowDir: { value: new Vector3(0, 0, -1) }, uLight: { value: 1 }, uSpot: { value: new Vector4() },
@@ -232,7 +234,7 @@ export class Engine {
     this.before.copy(this.now); const dt = t - this.last, moves = turn > 0.02; this.last = t;
     // while the camera moves the frames have to come in time: a slow card then draws fewer points, which nobody
     // sees in the movement; the finished picture keeps its size
-    const { full } = this.meter, most = moves && full ? Math.sqrt(Math.min(1, Math.max(0.45, (IN_TIME / full - FIXED) / (1 - FIXED)))) : 1;
+    const { full } = this.meter, most = moves && full ? Math.sqrt(Math.min(1, Math.max(0.45, (this.time / full - FIXED) / (1 - FIXED)))) : 1;
     this.k = most < this.k ? most : this.k + (most - this.k) * 0.2;
     const part = this.pLens.uniforms.uPart!.value as Vector4, focus = this.pFocus.uniforms.uFocus!.value as Vector4, [half, half2] = this.half as [WebGLRenderTarget, WebGLRenderTarget];
     const W = Math.round(half.width * this.k) * 2, H = Math.round(half.height * this.k) * 2, f = W / this.kept[0].width;
@@ -279,7 +281,7 @@ export class Engine {
     this.pass(this.pKeep, done); this.fresh = false; this.n++;
     // the glow and the grade
     const g = this.pGrade.uniforms; let from: WebGLRenderTarget = done;
-    this.crisp = moves && this.meter.full > IN_TIME ? 0 : this.crisp + (1 - this.crisp) * 0.2; g.uSharp!.value = this.sharp * this.crisp;
+    this.crisp = moves && this.meter.full > this.time ? 0 : this.crisp + (1 - this.crisp) * 0.2; g.uSharp!.value = this.sharp * this.crisp;
     this.down.forEach((d, i) => { const q = this.pDown.uniforms; q.uT!.value = from.texture; q.uPx!.value.set(1 / from.width, 1 / from.height); q.uFirst!.value = i ? 0 : 1; this.pass(this.pDown, d); from = d; });
     for (let i = LEVELS - 2; i >= 0; i--) { const q = this.pUp.uniforms; q.uT!.value = from.texture; q.uB!.value = this.down[i]!.texture; q.uPx!.value.set(1 / from.width, 1 / from.height); this.pass(this.pUp, this.up[i]!); from = this.up[i]!; }
     g.uT!.value = done.texture; g.uBloom!.value = from.texture; g.uFade!.value = fade; g.uShade!.value.set(...shade); g.uText!.value = this.text; g.uSeed!.value.set((this.n * 37) % 64, (this.n * 23) % 64);

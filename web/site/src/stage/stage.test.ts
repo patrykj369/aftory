@@ -12,11 +12,26 @@ import { column, frame, isTall, room, track, type Shot } from './shots';
 import { TONE, agx, tone } from './tables';
 import { graphics } from './mode';
 import { SERVICES } from './models';
+import { pace } from './part';
 import { CHAPTERS, FEATURES, FINALE, INSTALL, ORBIT, RUN, ZEROS } from './studio';
 
 const TRACKS: Record<string, readonly Shot[]> = { STORY, VERDICT, FLEET, FEATURES, ORBIT, INSTALL, ZEROS, FINALE };
 const WINDOWS = [[1280, 720], [1366, 650], [1440, 900], [1920, 1080], [2560, 1440], [3440, 1440], [1024, 768], [1180, 820], [820, 1180], [430, 932], [390, 844], [390, 664], [360, 640]] as const;
 const read = (path: string) => readFileSync(fileURLToPath(new URL(path, import.meta.url)), 'utf8');
+
+describe('pace of the pictures', () => {
+  it('is even on a fast screen when the graphics card cannot keep up, and never below about 55 a second', () => {
+    expect(pace(8.33, 11.5, 1)).toBe(2);
+    expect(pace(6.06, 11.5, 1)).toBe(3);
+    for (const beat of [4.17, 6.06, 6.94, 8.33, 11.1, 13.3, 16.67]) for (const ms of [1, 6, 9, 14, 40]) for (const now of [1, 2, 3, 4]) expect(pace(beat, ms, now) * beat).toBeLessThanOrEqual(18.5);
+  });
+  it('is every refresh at 60 a second, with a fast card, and where nobody knows how long it takes', () => {
+    expect(pace(16.67, 30, 1)).toBe(1); expect(pace(8.33, 3, 1)).toBe(1); expect(pace(8.33, 0, 2)).toBe(1); expect(pace(0, 9, 1)).toBe(1);
+  });
+  it('is not given up for a small change', () => {
+    expect(pace(8.33, 6.4, 2)).toBe(2); expect(pace(8.33, 4.5, 2)).toBe(1);
+  });
+});
 
 describe('film tone', () => {
   it('is the same looked up in the table as worked out', () => {

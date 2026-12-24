@@ -8,10 +8,10 @@
 // steps aside for still pictures) on a machine that cannot keep up.
 import { Vector3, type Vector4 } from 'three';
 import type { Copy } from '../i18n';
-import { Engine, TIERS } from './engine';
+import { Engine, IN_TIME, TIERS } from './engine';
 import { Hall, INTRO, dayNumber } from './hall';
 import { guess } from './mode';
-import type { Clock, Part } from './part';
+import { pace, type Clock, type Part } from './part';
 import { curve, frame, isTall, room, track, type View, type Win } from './shots';
 import { Studio } from './studio';
 
@@ -34,6 +34,7 @@ export class Show {
   private at = { name: '', u: 0, v: 0 };
   private ptr = { x: 0, y: 0, tx: 0, ty: 0, k: 0, on: false };
   private times: number[] = []; private slow = 0; private rest = 0; private top = wish(); private judged = 0; private raised = -1;
+  private beats: number[] = []; private asked = 0; private pace = 1; private turn = 0; private dt = 0;
   private closed = false; private ro: ResizeObserver; private v = new Vector3(); private hidden = false; private awaited = false; private vh = 0;
 
   constructor(private host: HTMLElement, canvas: HTMLCanvasElement, gl: WebGL2RenderingContext, copy: Copy, private onFail: (why: string) => void) {
@@ -131,6 +132,7 @@ export class Show {
   private frame = (now: number) => {
     this.raf = 0;
     if (this.closed || document.hidden) { this.hidden = true; return; }
+    if (this.skip(now)) { this.raf = requestAnimationFrame(this.frame); return; }
     const y = window.scrollY, vh = window.innerHeight, gap = this.last ? Math.max(0, now - this.last) : 0, dt = this.last ? Math.min(0.05, gap / 1000) : 1 / 60;
     this.last = now;
     // the part that covers most of the window
@@ -163,17 +165,28 @@ export class Show {
     p.x += (p.tx - p.x) * k; p.y += (p.ty - p.y) * k; p.k += ((p.on ? 1 : 0) - p.k) * (1 - Math.exp(-dt * 3));
     const moving = Math.abs(goal - a.u) * best.height > 1.5 || moved > 0.004 || this.intro < INTRO + 1.5 || part.busy === true;
     this.rest = moving ? 0 : this.rest + dt;
-    this.t += dt; if (a.name === 'story' && a.u < 0.03) this.intro += dt; else if (this.intro < INTRO) this.intro = INTRO;
+    this.t += dt; this.dt += dt; if (a.name === 'story' && a.u < 0.03) this.intro += dt; else if (this.intro < INTRO) this.intro = INTRO;
     if (this.rest > NAP) { this.rest = 0; return; }  // nobody is there: the next scroll or pointer wakes it
     // nothing moves but the small life of the set: every other frame will do
     this.odd = !this.odd;
-    if (this.rest > 0.4 && this.odd) { this.raf = requestAnimationFrame(this.frame); return; }
+    if (this.rest > 0.4 && this.odd && this.pace < 2) { this.raf = requestAnimationFrame(this.frame); return; }
     if (this.rest > 1.5 && this.e.tier < this.top && !this.e.meter.ms) this.improve(part, a.u);
 
     this.draw(part, a.u);
     if (this.e.meter.ms) this.weigh(now); else if (moving && gap) this.govern(gap);
     if (!this.closed) this.raf = requestAnimationFrame(this.frame);
   };
+
+  /** Whether this refresh of the screen passes without a picture, so that they come at an even pace. */
+  private skip(now: number) {
+    const gap = now - this.asked; this.asked = now;
+    if (gap > 2 && gap < 40) { this.beats.push(gap); if (this.beats.length > 24) this.beats.shift(); }
+    if (this.beats.length < 12) return false;
+    const was = this.pace, beat = [...this.beats].sort((a, b) => a - b)[4]!;
+    this.pace = pace(beat, this.e.meter.ms, was);
+    if (was !== this.pace) { this.e.time = this.pace > 1 ? 0.78 * this.pace * beat : IN_TIME; this.host.dataset.pace = String(this.pace); }
+    return ++this.turn % this.pace > 0;
+  }
 
   private draw(part: Part, u: number) {
     const { e, ptr, t } = this, tall = isTall(e.w, e.h), slot = this.slots.find((s) => s.name === this.at.name)!;
@@ -186,8 +199,8 @@ export class Show {
     const spot = e.shared.uSpot!.value as Vector4;
     this.v.set(ptr.x, ptr.y, 0.5).unproject(e.cam).sub(e.cam.position).normalize().multiplyScalar(view.d * 0.86).add(e.cam.position);
     spot.set(this.v.x, Math.max(0.15, this.v.y), this.v.z, ptr.k * 1.5 * (view.d / 6) ** 2);
-    const clock: Clock = { t, dt: 1 / 60, intro: this.intro, pointer: [ptr.x, ptr.y], tall };
-    clock.dt = this.rest > 0.4 ? 1 / 30 : 1 / 60;
+    const clock: Clock = { t, dt: Math.min(1 / 30, this.dt), intro: this.intro, pointer: [ptr.x, ptr.y], tall };
+    this.dt = 0;
     const { fade, shade } = part.update(u, clock);
     e.draw(part.world, t, fade, shade);
     this.label(part, u, clock, fade);

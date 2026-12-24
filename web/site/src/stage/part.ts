@@ -44,6 +44,17 @@ export interface Part {
   busy?: boolean;
 }
 
+/** On a screen faster than 60 a second, a graphics card that cannot keep up would show one picture for 8 ms and the
+ *  next for 25. Pictures at an even pace look smoother: one for every so many refreshes, and never slower than
+ *  about 55 a second. `beat`: milliseconds between two refreshes, `ms`: how long the card works on a picture,
+ *  `now`: the pace so far, which is not given up for a small change. */
+export function pace(beat: number, ms: number, now: number): number {
+  const most = Math.max(1, Math.floor(18.5 / beat));
+  if (!beat || !ms || most < 2) return 1;
+  const need = Math.min(most, Math.max(1, Math.ceil(ms / (0.8 * beat))));
+  return need < now && ms > 0.6 * (now - 1) * beat ? Math.min(now, most) : need;
+}
+
 /** What the visitor has picked among the integrations: set by the page, read by the set. */
 export const orbit: { sel: number | null } = { sel: null };
 /** On how many of the three installations the fix is confirmed right now: told by the set, shown by the page. */
