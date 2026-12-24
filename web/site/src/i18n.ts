@@ -31,7 +31,7 @@ const en = {
   hero: {
     title: ['Fix shipped.', 'Now prove\u00a0it.'],
     primary: 'Install',
-    secondary: 'See how it works',
+    demo: 'Open the demo',
     selfHosted: 'You install it yourself. The data stays on your server.',
     sceneLabel: 'A server hall. The lights come on, the release runs in along a customer’s racks as a line of light, and the racks light up one after another. One stays dark because nothing has reported from it. Afi sits on the first rack.',
   },
@@ -359,7 +359,7 @@ const pl: Copy = {
   hero: {
     title: ['Poprawka wydana.', 'Teraz to', 'udowodnij.'],
     primary: 'Zainstaluj',
-    secondary: 'Zobacz, jak to działa',
+    demo: 'Otwórz demo',
     selfHosted: 'Instalujesz u siebie. Dane zostają na Twoim serwerze.',
     sceneLabel: 'Hala serwerów. Zapalają się światła, wydanie wbiega wzdłuż szaf klienta jako linia światła, a szafy rozświetlają się jedna po drugiej. Jedna zostaje ciemna, bo nic z niej nie przyszło. Na pierwszej szafie siedzi Afi.',
   },

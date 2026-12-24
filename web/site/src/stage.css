@@ -176,6 +176,8 @@ main, .footer { position: relative; z-index: 1; }
 }
 /* on a phone there is nothing to download: the page is for reading */
 @media (max-width: 899.98px) { .hero__copy .btn--primary { display: none; } }
+/* The demo is the one button a phone keeps. */
+@media (max-width: 899.98px) { .hero__demo { background: var(--accent-fill); border-color: transparent; color: var(--on-accent); } .hero__demo:hover { background: var(--accent-fill-hi); border-color: transparent; } }
 
 /* ---------- boards between the pictures ----------
    they stand up out of the dark as they come in */
