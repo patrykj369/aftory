@@ -184,7 +184,9 @@ check "1 data-protection keys" "stored encrypted with the key from .env" "$keys 
 
 # ---- 2. organisation, status --------------------------------------------------------------------------------------------
 "$ctl" create-tenant acme "Acme Software" > "$work/tenant.txt"
-check "2 create-tenant" "organisation and a one-time invitation" "$(grep -c 'invite#token=' "$work/tenant.txt") invitation printed" "$(grep -q 'invite#token=' "$work/tenant.txt" && echo 1 || echo 0)"
+noise=$(grep -c '"LogLevel"\|^Error' "$work/tenant.txt" || true)
+check "2 create-tenant" "organisation and a one-time invitation with the whole address, nothing else on the screen" "$(grep -c 'https://.*/invite#token=' "$work/tenant.txt") invitation printed, $noise log lines" \
+  "$(grep -q 'https://.*/invite#token=' "$work/tenant.txt" && [ "$noise" = 0 ] && echo 1 || echo 0)"
 sleep 35
 "$ctl" status > "$work/status.txt" 2>&1 && st=0 || st=$?
 check "2 status" "all healthy, operations ok (exit 0)" "exit $st, $(grep -o '"status": *"[a-z]*"' "$work/status.txt" | head -1)" "$([ "$st" = 0 ] && echo 1 || echo 0)"

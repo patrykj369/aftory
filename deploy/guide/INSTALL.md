@@ -54,7 +54,7 @@ sudo ./aftoryctl install # loads the images, starts, waits until everything is h
 ./aftoryctl create-tenant acme "Acme Software"   # prints an invitation for the first administrator, valid once
 ```
 
-The administrator opens the invitation (`https://…/invite#token=…`), signs in through your identity provider and accepts it. Everybody else is invited in the application. Creating an organisation does not make you a member of it.
+The administrator opens the invitation (`https://…/invite#token=…`), signs in through your identity provider and accepts it. Everybody else is invited in the application, and roles are changed there too. An administrator does not approve assessments: that takes the role Security manager, which one person in a small team can hold as well. Creating an organisation does not make you a member of it.
 
 **Keep a copy of `.env` in a safe place, apart from the database backups.** It holds the database passwords, the OIDC client secret and `AFTORY_DATA_PROTECTION_KEY`. Without that key, a restored Aftory ends all sessions, and the API keys of integrations must be entered again. Never put `.env` in a repository or a ticket.
 
@@ -119,13 +119,14 @@ Check by hand once: signing in through your identity provider, accepting an invi
 
 The demo has three builds of a small application, two of them with a vulnerable library, and four customers with five servers. Use a separate organisation for it.
 
-1. `./aftoryctl create-tenant demo "Demo"`, then accept the invitation.
+1. `./aftoryctl create-tenant demo "Demo"`, then open the link and accept the invitation. Under **Organisation → Members**, use **Change roles** to give yourself the role Security manager as well: only this role approves assessments.
 2. **Products:** add a product with the identifier `lab-app`.
 3. `./aftoryctl demo prepare ./demo-out`, then import the three CSV files under **Installations**.
 4. **Integrations:** add two sources, “Demo pipeline” (kind pipeline) and “Demo collector” (kind collector). Give both the installations of customers A, B and C. Leave D without a source on purpose. Copy both tokens.
-5. `./aftoryctl demo send` asks for the two tokens and does not store them.
+5. `./aftoryctl demo send` asks for the two tokens and does not store them. If your certificate comes from an authority this machine does not know: `AFTORY_DEMO_CACERT=tls/ca/<file>.crt ./aftoryctl demo send`.
 6. In the releases b101 and b103, import `demo/findings/lab-app-b101.json` and `lab-app-b103.json`.
-7. Assess GHSA-5crp-9r3c-p9vr: b101 and b103 affected, b102 fixed. Approve the assessments.
+7. Assess GHSA-5crp-9r3c-p9vr and approve each assessment: b101 and b103 are affected, b102 is fixed. No scanner reports anything for b102, so type the identifier under **Assess a vulnerability not on the list**. “Fixed” needs an evidence reference, for example “SBOM revision 1, Newtonsoft.Json 13.0.1”.
+8. **Vulnerabilities:** check GHSA-5crp-9r3c-p9vr.
 
 The result: A is fixed. B is affected, because one of its two servers still runs the old build. C is affected although it reported the fixed version number, because the file that runs there is another one. D is unknown, never “not affected”, because nothing reports from there. From here you can open a campaign and see which evidence is missing.
 

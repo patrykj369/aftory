@@ -17,6 +17,7 @@ Warunek z docs/08 §5: zero fałszywych `fixed`/`verified` w uzgodnionym zestawi
 | Bezpieczeństwo: macierz tras, izolacja tenantów na wszystkich trasach, złośliwe wejścia, sekrety w logach, RLS i role bazy | w `scripts/check.sh` (RouteSecurity, CrossTenantSweep, MaliciousInput, RowLevelSecurity) | zaliczone | docs/47, docs/17 |
 | Podatności w obrazach paczki i ich SBOM | `scripts/image-scan.sh`, uruchamia go `scripts/release.sh` | brak High i Critical, dla których jest poprawka; reszta przeczytana | docs/92 §5 |
 | Instalacja, kopia, aktualizacja, awaria | `scripts/host-test.sh` | T-HOST-01 wszystkie | docs/49 §8 |
+| Pierwszy dzień klienta z prawdziwym logowaniem | `scripts/first-day/run.sh` | T-HOST-02 wszystkie | docs/49 §8a |
 | Skala i czasy odczytu | `AFTORY_SCALE=... scripts/scale.sh` | NFR-03, p95 widoków ≤ 2 s | docs/48 §6 |
 | Zestaw demo i usunięcie organizacji | w `scripts/check.sh` (PilotTests) | zaliczone | §4, §5 |
 

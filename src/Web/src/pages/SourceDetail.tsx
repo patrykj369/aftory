@@ -166,14 +166,6 @@ export function SourceDetail({
 
       <Health key={`health-${s.trustRevision}-${s.status}-${s.lastSeenAt ?? ''}`} tenant={tenant} sourceId={s.id} client={client} />
 
-      {s.allowedKinds.includes('pipeline') && <PipelineUse />}
-      {s.allowedKinds.includes('installed-base') && <InstalledBaseUse apply={s.applyInstalledBase} />}
-      {s.allowedKinds.includes('runtime') && s.type === 'collector' && <CollectorUse />}
-      {s.allowedKinds.includes('runtime') && <MeasurementUse />}
-      {s.allowedKinds.includes('offline-runtime') && (
-        <OfflineKeys key={`offline-${s.trustRevision}`} tenant={tenant} sourceId={s.id} editable={editable} client={offline} onRevoked={() => void load()} />
-      )}
-
       {editable && (
         <Settings
           key={`settings-${s.trustRevision}`}
@@ -189,16 +181,6 @@ export function SourceDetail({
         editable={editable}
         installations={installations}
         onSave={(ids, nodeIds) => act(() => client.setSourceScope(tenant.tenantId, s.id, ids, nodeIds), t('sources.saved'))}
-      />
-
-      <Identities
-        key={`identities-${s.trustRevision}`}
-        tenant={tenant}
-        detail={detail}
-        editable={editable}
-        installations={installations}
-        onAdd={(ref, nodeId) => act(() => client.addNodeIdentity(tenant.tenantId, s.id, ref, nodeId))}
-        onRemove={(id) => act(() => client.removeNodeIdentity(tenant.tenantId, s.id, id))}
       />
 
       <Credentials
@@ -218,6 +200,24 @@ export function SourceDetail({
         onRevoke={(id) => act(() => client.revokeCredential(tenant.tenantId, s.id, id))}
       />
 
+      <Identities
+        key={`identities-${s.trustRevision}`}
+        tenant={tenant}
+        detail={detail}
+        editable={editable}
+        installations={installations}
+        onAdd={(ref, nodeId) => act(() => client.addNodeIdentity(tenant.tenantId, s.id, ref, nodeId))}
+        onRemove={(id) => act(() => client.removeNodeIdentity(tenant.tenantId, s.id, id))}
+      />
+
+      {s.allowedKinds.includes('offline-runtime') && (
+        <OfflineKeys key={`offline-${s.trustRevision}`} tenant={tenant} sourceId={s.id} editable={editable} client={offline} onRevoked={() => void load()} />
+      )}
+
+      {s.allowedKinds.includes('pipeline') && <PipelineUse />}
+      {s.allowedKinds.includes('installed-base') && <InstalledBaseUse apply={s.applyInstalledBase} />}
+      {s.allowedKinds.includes('runtime') && s.type === 'collector' && <CollectorUse />}
+      {s.allowedKinds.includes('runtime') && <MeasurementUse />}
       <Observations tenant={tenant} sourceId={s.id} client={client} canRecheck={editable} />
     </>
   );
@@ -1061,7 +1061,6 @@ function Health({ tenant, sourceId, client }: { tenant: Membership; sourceId: st
   );
 }
 
-/** How a build pipeline uses this source (FR-072, docs/38): three separate inputs, none of them runtime evidence. */
 /** How a CRM, ITSM or CMDB sends the installed base (PSCP-064, docs/62). */
 export function InstalledBaseUse({ apply }: { apply: boolean }) {
   const { t } = useI18n();
@@ -1089,6 +1088,7 @@ export function InstalledBaseUse({ apply }: { apply: boolean }) {
   );
 }
 
+/** How a build pipeline uses this source (FR-072, docs/38): three separate inputs, none of them runtime evidence. */
 export function PipelineUse() {
   const { t } = useI18n();
   const commands = [
@@ -1139,15 +1139,30 @@ export function MeasurementUse() {
   );
 }
 
+/** The languages with a Collector SDK (docs/15 §2.2). .NET is the only method every evidence policy allows from the start. */
+const collectorLanguages = [
+  { key: 'dotnet', name: '.NET', method: null },
+  { key: 'jvm', name: 'Java, Kotlin, Scala (JVM)', method: 'collector-sdk-jvm-v1' },
+  { key: 'python', name: 'Python', method: 'collector-sdk-python-v1' },
+  { key: 'node', name: 'JavaScript, TypeScript (Node.js)', method: 'collector-sdk-node-v1' },
+  { key: 'native', name: 'C, C++', method: 'collector-sdk-native-v1' },
+  { key: 'go', name: 'Go', method: 'collector-sdk-native-v1' },
+  { key: 'rust', name: 'Rust', method: 'collector-sdk-native-v1' },
+  { key: 'php', name: 'PHP', method: 'collector-sdk-php-v1' },
+] as const;
+type CollectorLanguage = (typeof collectorLanguages)[number]['key'];
+
 /** How a vendor's application reports itself with the Collector SDK of its language (FR-076–079, docs/41, 58, 86, 87). */
 export function CollectorUse() {
   const { t } = useI18n();
+  const [language, setLanguage] = useState<CollectorLanguage>('dotnet');
+  const address = window.location.origin;
   const program = 'builder.Services.AddAftoryCollector(builder.Configuration.GetSection("Aftory:Collector"));';
   const settings = [
     '"Aftory": {',
     '  "Collector": {',
     '    "Enabled": true,',
-    '    "Endpoint": "https://<your-aftory>",',
+    `    "Endpoint": "${address}",`,
     '    "InstallationExternalId": "<installation-id>",',
     '    "NodeExternalId": "<node-id>",',
     '    "HeartbeatInterval": "00:15:00"',
@@ -1158,7 +1173,7 @@ export function CollectorUse() {
     'java -javaagent:aftory-collector.jar=aftory-collector.properties -jar <your-app>.jar',
     '# aftory-collector.properties',
     'enabled=true',
-    'endpoint=https://<your-aftory>',
+    `endpoint=${address}`,
     'installationExternalId=<installation-id>',
     'nodeExternalId=<node-id>',
     'heartbeatInterval=PT15M',
@@ -1168,7 +1183,7 @@ export function CollectorUse() {
     '',
     'aftory_collector.start(',
     '    enabled=True,',
-    '    endpoint="https://<your-aftory>",',
+    `    endpoint="${address}",`,
     '    installation_external_id="<installation-id>",',
     '    node_external_id="<node-id>",',
     '    application_directory="<directory-of-your-code>",',
@@ -1180,7 +1195,7 @@ export function CollectorUse() {
     '',
     'start({',
     '  enabled: true,',
-    "  endpoint: 'https://<your-aftory>',",
+    `  endpoint: '${address}',`,
     "  installationExternalId: '<installation-id>',",
     "  nodeExternalId: '<node-id>',",
     "  applicationDirectory: '<directory-of-your-code>',",
@@ -1192,7 +1207,7 @@ export function CollectorUse() {
     '',
     'aftory_collector_options options = AFTORY_COLLECTOR_OPTIONS_INIT;',
     'options.enabled = 1;',
-    'options.endpoint = "https://<your-aftory>";',
+    `options.endpoint = "${address}";`,
     'options.installation_external_id = "<installation-id>";',
     'options.node_external_id = "<node-id>";',
     'options.application_directory = "<directory-of-your-program>";',
@@ -1204,7 +1219,7 @@ export function CollectorUse() {
     '',
     'collector.Start(collector.Options{',
     '\tEnabled:                true,',
-    '\tEndpoint:               "https://<your-aftory>",',
+    `\tEndpoint:               "${address}",`,
     '\tInstallationExternalID: "<installation-id>",',
     '\tNodeExternalID:         "<node-id>",',
     '\tHeartbeatInterval:      15 * time.Minute,',
@@ -1213,7 +1228,7 @@ export function CollectorUse() {
   const rust = [
     'aftory_collector::start(aftory_collector::Options {',
     '    enabled: true,',
-    '    endpoint: "https://<your-aftory>".into(),',
+    `    endpoint: "${address}".into(),`,
     '    installation_external_id: "<installation-id>".into(),',
     '    node_external_id: "<node-id>".into(),',
     '    heartbeat_interval: Some(Duration::from_secs(900)),',
@@ -1225,7 +1240,7 @@ export function CollectorUse() {
     '',
     'Collector::start([',
     "    'enabled' => true,",
-    "    'endpoint' => 'https://<your-aftory>',",
+    `    'endpoint' => '${address}',`,
     "    'installationExternalId' => '<installation-id>',",
     "    'nodeExternalId' => '<node-id>',",
     "    'applicationDirectory' => '<directory-of-your-code>',",
@@ -1233,35 +1248,36 @@ export function CollectorUse() {
     "    'heartbeatInterval' => 900,",
     ']);',
   ];
+  const code: Record<CollectorLanguage, string[]> = {
+    dotnet: ['dotnet add package Aftory.Collector', '', program, '', ...settings],
+    jvm,
+    python,
+    node,
+    native,
+    go,
+    rust,
+    php,
+  };
+  const method = collectorLanguages.find((l) => l.key === language)?.method;
   return (
     <section className="panel" aria-labelledby="source-collector">
       <div>
         <h2 id="source-collector">{t('collector.title')}</h2>
         <p className="hint">{t('collector.lead')}</p>
       </div>
-      <pre className="command" aria-label={t('collector.code')}>
-        {['dotnet add package Aftory.Collector', program, settings.join('\n')].join('\n\n')}
-      </pre>
-      <pre className="command" aria-label={t('collector.codeJvm')}>
-        {jvm.join('\n')}
-      </pre>
-      <pre className="command" aria-label={t('collector.codePython')}>
-        {python.join('\n')}
-      </pre>
-      <pre className="command" aria-label={t('collector.codeNode')}>
-        {node.join('\n')}
-      </pre>
-      <pre className="command" aria-label={t('collector.codeNative')}>
-        {native.join('\n')}
-      </pre>
-      <pre className="command" aria-label={t('collector.codeGo')}>
-        {go.join('\n')}
-      </pre>
-      <pre className="command" aria-label={t('collector.codeRust')}>
-        {rust.join('\n')}
-      </pre>
-      <pre className="command" aria-label={t('collector.codePhp')}>
-        {php.join('\n')}
+      <label className="field field--narrow">
+        <span>{t('collector.language')}</span>
+        <select value={language} onChange={(e) => setLanguage(e.target.value as CollectorLanguage)}>
+          {collectorLanguages.map((l) => (
+            <option key={l.key} value={l.key}>
+              {l.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <p className="hint">{t(`collector.code.${language}` as MessageKey)}</p>
+      <pre className="command" aria-label={t(`collector.code.${language}` as MessageKey)}>
+        {code[language].join('\n')}
       </pre>
       <ul className="change-list">
         <li>
@@ -1272,7 +1288,11 @@ export function CollectorUse() {
         </li>
         <li>{t('collector.never')}</li>
         <li>{t('collector.unmapped')}</li>
-        <li>{t('collector.newMethods')}</li>
+        {method && (
+          <li>
+            {t('collector.newMethods')} <span className="mono">{method}</span>
+          </li>
+        )}
       </ul>
     </section>
   );

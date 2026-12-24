@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ApiError } from '../api/client';
 import type { Membership } from '../api/identity';
 import * as productsApi from '../api/products';
@@ -36,7 +36,8 @@ export function ReleaseDetail({
 }) {
   const { t, formatDateTime } = useI18n();
   const [state, setState] = useState<State>({ kind: 'loading' });
-  const [vexImports, setVexImports] = useState(0);
+  const [imports, setImports] = useState(0);
+  const imported = useCallback(() => setImports((n) => n + 1), []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -147,17 +148,17 @@ export function ReleaseDetail({
         </div>
       </section>
       <TechnicalFileLink tenant={tenant} releaseId={r.id} />
-      <SbomPanel tenant={tenant} releaseId={r.id} canImport={canEditRegistry(tenant)} client={sbomClient} />
+      <SbomPanel tenant={tenant} releaseId={r.id} canImport={canEditRegistry(tenant)} onImported={imported} client={sbomClient} />
       <AssessmentsPanel
         tenant={tenant}
         releaseId={r.id}
         canEdit={canEditRegistry(tenant)}
         canApprove={hasAnyRole(tenant, 'security-manager')}
-        refresh={vexImports}
+        refresh={imports}
         client={assessmentsClient}
       />
-      <VexPanel tenant={tenant} releaseId={r.id} canImport={canEditRegistry(tenant)} onImported={() => setVexImports((n) => n + 1)} />
-      <FindingsPanel tenant={tenant} releaseId={r.id} canImport={canEditRegistry(tenant)} client={findingsClient} />
+      <VexPanel tenant={tenant} releaseId={r.id} canImport={canEditRegistry(tenant)} onImported={imported} />
+      <FindingsPanel tenant={tenant} releaseId={r.id} canImport={canEditRegistry(tenant)} onImported={imported} client={findingsClient} />
     </>
   );
 }

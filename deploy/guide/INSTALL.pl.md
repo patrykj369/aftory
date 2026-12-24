@@ -54,7 +54,7 @@ sudo ./aftoryctl install # ładuje obrazy, uruchamia i czeka, aż wszystko będz
 ./aftoryctl create-tenant acme "Acme Software"   # wypisuje jednorazowe zaproszenie dla pierwszego administratora
 ```
 
-Administrator otwiera zaproszenie (`https://…/invite#token=…`), loguje się przez dostawcę tożsamości i je przyjmuje. Resztę osób zaprasza się w aplikacji. Założenie organizacji nie daje Ci do niej dostępu.
+Administrator otwiera zaproszenie (`https://…/invite#token=…`), loguje się przez dostawcę tożsamości i je przyjmuje. Resztę osób zaprasza się w aplikacji i tam też zmienia się role. Administrator nie zatwierdza ocen: do tego służy rola menedżera bezpieczeństwa, którą w małym zespole może mieć ta sama osoba. Założenie organizacji nie daje Ci do niej dostępu.
 
 **Kopię `.env` trzymaj w bezpiecznym miejscu, osobno od kopii bazy.** Zawiera hasła bazy, sekret klienta OIDC i `AFTORY_DATA_PROTECTION_KEY`. Bez tego klucza odtworzone Aftory kończy wszystkie sesje, a klucze API integracji trzeba wpisać od nowa. Nigdy nie wkładaj `.env` do repozytorium ani do zgłoszenia.
 
@@ -119,13 +119,14 @@ Raz sprawdź ręcznie: logowanie przez dostawcę tożsamości, przyjęcie zapros
 
 Demo ma trzy buildy małej aplikacji, w tym dwa z podatną biblioteką, i czterech klientów z pięcioma serwerami. Użyj do niego osobnej organizacji.
 
-1. `./aftoryctl create-tenant demo "Demo"`, potem przyjmij zaproszenie.
+1. `./aftoryctl create-tenant demo "Demo"`, potem otwórz link i przyjmij zaproszenie. W **Organizacja → Członkowie** nadaj sobie przez **Zmień role** także rolę menedżera bezpieczeństwa: tylko ona zatwierdza oceny.
 2. **Produkty:** dodaj produkt o identyfikatorze `lab-app`.
 3. `./aftoryctl demo prepare ./demo-out`, potem zaimportuj trzy pliki CSV w **Instalacjach**.
 4. **Integracje:** dodaj dwa źródła, „Demo pipeline” (rodzaj pipeline) i „Demo collector” (rodzaj collector). Obu daj instalacje klientów A, B i C. D celowo zostaje bez źródła. Skopiuj oba tokeny.
-5. `./aftoryctl demo send` pyta o oba tokeny i ich nie zapisuje.
+5. `./aftoryctl demo send` pyta o oba tokeny i ich nie zapisuje. Jeśli certyfikat pochodzi z urzędu, którego ten komputer nie zna: `AFTORY_DEMO_CACERT=tls/ca/<plik>.crt ./aftoryctl demo send`.
 6. W wydaniach b101 i b103 zaimportuj `demo/findings/lab-app-b101.json` i `lab-app-b103.json`.
-7. Oceń GHSA-5crp-9r3c-p9vr: b101 i b103 podatne, b102 naprawione. Zatwierdź oceny.
+7. Oceń GHSA-5crp-9r3c-p9vr i zatwierdź każdą ocenę: b101 i b103 podatne, b102 naprawione. Dla b102 żaden skaner nic nie zgłasza, więc wpisz identyfikator w **Oceń podatność spoza listy**. „Naprawione” wymaga odwołania do dowodu, np. „SBOM rewizja 1, Newtonsoft.Json 13.0.1”.
+8. **Podatności:** sprawdź GHSA-5crp-9r3c-p9vr.
 
 Wynik: A jest naprawiony. B jest podatny, bo na jednym z dwóch serwerów nadal działa stary build. C jest podatny, choć zgłosił numer naprawionej wersji, bo działa tam inny plik. D jest nieznany, nigdy „niepodatny”, bo nic stamtąd nie raportuje. Od tego miejsca można otworzyć kampanię i zobaczyć, których dowodów brakuje.
 

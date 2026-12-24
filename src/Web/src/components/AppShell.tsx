@@ -264,7 +264,6 @@ export function AppShell({
             ) : (
               tenant && <span className="tenant-name">{tenant.name}</span>
             )}
-            <span className="environment">{t('topbar.environment')}</span>
           </div>
           <div className="topbar__group">
             <div className="account">

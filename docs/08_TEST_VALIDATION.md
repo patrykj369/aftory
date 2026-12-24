@@ -86,6 +86,7 @@ Firma, która używa Aftory poza zakresem PolyForm, potrzebuje licencji komercyj
 | T-SDK-02 | Replay, obcy węzeł, revoked token, brak sieci, duży payload | Odmowa lub ograniczone retry; aplikacja działa; brak sekretów i nieautoryzowanych danych. |
 | T-SDK-03 | Integracja, aktualizacja i usunięcie SDK | Powtarzalna instrukcja, pomiar czasu i narzutu, jawny opt-out. |
 | T-HOST-01 | Czysta instalacja Compose, backup/restore, aktualizacja i awaria | Udokumentowana procedura, trwałość danych, bez obowiązkowego cloud. |
+| T-HOST-02 | Nowy klient: instalacja paczki, logowanie przez prawdziwy IdP za własnym urzędem certyfikatów, próba na danych demo tylko przez UI | Każdy krok instrukcji wykonalny dla jednej osoby, wynik zgodny z INSTALL.md §7. |
 
 Dodatkowo mierzyć czas integracji referencyjnej aplikacji (roboczy cel ≤ 1 dzień roboczy), odsetek świeżych obserwacji w uzgodnionym zakresie, koszt utrzymania konektorów, regularność korzystania z Fleet Intelligence, TCO self-hosted oraz konwersję Community na płatne licencje. Zachować G3 i benchmark planera. Community nie liczy się jako sprzedaż. Cel CRA: mapa obowiązków i dowodów, ocena prawna zakresu i testy przed 11.12.2027, bez deklaracji zgodności.
 

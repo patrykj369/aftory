@@ -123,6 +123,21 @@ describe('FindingsPanel', () => {
     expect(screen.queryByRole('button', { name: 'Import findings' })).toBeNull();
   });
 
+  it('tells the page when a report was accepted, so that the assessments next to it reload', async () => {
+    const onImported = vi.fn();
+    const listFindingImports = vi.fn().mockResolvedValueOnce([]).mockResolvedValueOnce([imported({ status: 'queued' })]).mockResolvedValue([imported({})]);
+    render(
+      <I18nProvider initialLocale="en">
+        <FindingsPanel tenant={tenant} releaseId="r1" canImport client={client({ listFindingImports })} pollMs={5} onImported={onImported} />
+      </I18nProvider>,
+    );
+    const input = await screen.findByLabelText('Report file (JSON or SARIF)');
+    expect(onImported).not.toHaveBeenCalled();
+    fireEvent.change(input, { target: { files: [new File(['{}'], 'report.json', { type: 'application/json' })] } });
+    fireEvent.click(screen.getByRole('button', { name: 'Import findings' }));
+    await waitFor(() => expect(onImported).toHaveBeenCalledOnce());
+  });
+
   it('explains a reused import id', async () => {
     const api = client({ importFindings: vi.fn().mockRejectedValue(new ApiError(409, 'conflict')) });
     setup(api);

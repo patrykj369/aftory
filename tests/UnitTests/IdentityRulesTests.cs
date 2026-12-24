@@ -8,6 +8,14 @@ namespace Aftory.UnitTests;
 
 public class IdentityRulesTests
 {
+    [Theory]
+    [InlineData("https://aftory.example.test/", "https://aftory.example.test/invite#token=abc")]
+    [InlineData(" https://aftory.example.test:8443 ", "https://aftory.example.test:8443/invite#token=abc")]
+    [InlineData("", "/invite#token=abc")]
+    [InlineData(null, "/invite#token=abc")]
+    public void The_invitation_carries_the_address_of_the_installation(string? publicUrl, string expected) =>
+        Assert.Equal(expected, Aftory.Api.Commands.CreateTenantCommand.InvitationAddress(publicUrl, "abc"));
+
     [Fact]
     public void Roles_round_trip_through_wire_names()
     {

@@ -23,6 +23,11 @@ builder.Logging.AddJsonConsole(options =>
     options.UseUtcTimestamp = true;
     options.TimestampFormat = "yyyy-MM-ddTHH:mm:ss.fffZ ";
 });
+if (args is ["create-tenant" or "purge-tenant" or "purge-tenant-files" or "verify" or "operations", ..])
+{
+    // An operator reads what these commands print; their log lines would hide it. Warnings and errors still show.
+    builder.Logging.AddFilter(level => level >= LogLevel.Warning);
+}
 
 builder.Services.AddAftoryInfrastructure(builder.Configuration);
 builder.Services.AddAftoryAuthentication(builder.Configuration);

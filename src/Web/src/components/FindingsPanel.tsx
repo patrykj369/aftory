@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { ApiError } from '../api/client';
 import * as findingsApi from '../api/findings';
 import { findingReportFormats } from '../api/findings';
@@ -34,12 +34,15 @@ export function FindingsPanel({
   tenant,
   releaseId,
   canImport,
+  onImported,
   client = findingsApi,
   pollMs = POLL_MS,
 }: {
   tenant: Membership;
   releaseId: string;
   canImport: boolean;
+  /** Called when a processed upload was accepted. Keep it stable. */
+  onImported?: () => void;
   client?: FindingsClient;
   pollMs?: number;
 }) {
@@ -50,6 +53,7 @@ export function FindingsPanel({
   const [imports, setImports] = useState<FindingImport[]>([]);
   const [version, setVersion] = useState(0);
   const [polls, setPolls] = useState(0);
+  const known = useRef<number | null>(null);
   const reload = useCallback(() => setVersion((v) => v + 1), []);
 
   useEffect(() => {
@@ -58,9 +62,18 @@ export function FindingsPanel({
       (p) => setPage({ kind: 'ready', value: { items: p.items, summary: p.summary, total: p.page.total, next: p.page.nextCursor } }),
       () => !controller.signal.aborted && setPage({ kind: 'failed' }),
     );
-    client.listFindingImports(tenant.tenantId, releaseId, controller.signal).then(setImports, () => undefined);
+    client.listFindingImports(tenant.tenantId, releaseId, controller.signal).then(
+      (list) => {
+        const accepted = list.filter((i) => i.status === 'accepted').length;
+        // What waits for an assessment changed; the panels next to this one only learn it from here.
+        if (known.current !== null && known.current !== accepted) onImported?.();
+        known.current = accepted;
+        setImports(list);
+      },
+      () => undefined,
+    );
     return () => controller.abort();
-  }, [client, tenant.tenantId, releaseId, filter, version]);
+  }, [client, tenant.tenantId, releaseId, filter, version, onImported]);
 
   // Validation runs in the worker: refresh while a report is still queued.
   const pending = imports.some((i) => i.status === 'queued' && i.jobState !== 'dead_lettered');

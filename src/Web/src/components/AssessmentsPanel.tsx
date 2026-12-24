@@ -38,7 +38,7 @@ export function AssessmentsPanel({
   releaseId: string;
   canEdit: boolean;
   canApprove: boolean;
-  /** Changes when something outside the panel wrote assessments (a VEX import). */
+  /** Changes when something outside the panel wrote assessments (an import of VEX, findings or an SBOM). */
   refresh?: number;
   client?: AssessmentsClient;
 }) {

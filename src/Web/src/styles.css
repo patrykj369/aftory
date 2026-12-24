@@ -377,15 +377,6 @@ input[type='time']:focus-within {
   z-index: 5;
 }
 /* The environment is a fact about the installation, shown as a quiet outlined label next to the organisation. */
-.environment {
-  color: var(--muted);
-  font-size: var(--text-xs);
-  line-height: 18px;
-  padding: 0 8px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-}
-
 /* Account menu (PSCP-071): avatar with initials, name, language and sign-out in one place. */
 .account {
   position: relative;
@@ -2125,6 +2116,27 @@ tr[aria-selected='true'] {
 .onboarding__step--done::before {
   border-color: var(--verified);
   background: var(--verified);
+}
+.first-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.first-steps__item {
+  display: grid;
+  grid-template-columns: 116px minmax(0, 1fr);
+  gap: 4px 12px;
+  align-items: start;
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+}
+.first-steps__item > .status {
+  justify-self: start;
+}
+@media (max-width: 480px) {
+  .first-steps__item {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .observation__recheck {
   margin-top: 8px;

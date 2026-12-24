@@ -118,7 +118,7 @@ export function App() {
     );
   else if (sourceId && canSeeSources) page = <SourceDetail key={`${tenant.tenantId}:${sourceId}`} tenant={tenant} sourceId={sourceId} />;
   else if (path === '/administration/members' && hasAnyRole(tenant, 'administrator', 'security-manager'))
-    page = <Members key={tenant.tenantId} tenant={tenant} currentUserId={me.user.id} />;
+    page = <Members key={tenant.tenantId} tenant={tenant} currentUserId={me.user.id} onOwnRolesChanged={refresh} />;
   else if (path === '/administration/audit' && hasAnyRole(tenant, 'administrator', 'security-manager')) page = <Audit key={tenant.tenantId} tenant={tenant} />;
   else if (path === '/administration/notifications' && hasAnyRole(tenant, 'administrator')) page = <Notifications key={tenant.tenantId} tenant={tenant} />;
   else if (path === '/administration/license' && hasAnyRole(tenant, 'administrator')) page = <LicensePage key={tenant.tenantId} tenant={tenant} />;

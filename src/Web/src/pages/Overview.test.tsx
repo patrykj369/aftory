@@ -104,6 +104,46 @@ describe('Overview', () => {
     expect(screen.queryByText(/not that nothing is affected/)).toBeNull();
   });
 
+  it('shows an administrator of a new organisation what is still open, and no empty view over existing data', async () => {
+    const quiet = { campaigns: [], sources: [], expiring: [], totals: {}, closedCampaigns: 0, truncated: false, jobs: { failing: 0, deadLettered: 0 }, evaluatedAt: '2026-12-24T10:00:00Z' } as unknown as OverviewData;
+    const fleet = {
+      installations: 4,
+      nodesFresh: 0,
+      freshness: { fresh: 0, stale: 0, conflict: 0, unverified: 0, missing: 4 },
+      consistency: { consistent: 0, rollout: 0, divergent: 0, incomplete: 4 },
+      supportState: { supported: 0, eol: 0, unknown: 4 },
+      updateState: { current: 0, allowed: 0, excepted: 0, update_due: 0, overdue: 0, unknown: 4 },
+    } as unknown as Fleet;
+    const show = (roles: ('administrator' | 'viewer')[], releaseCount: number) =>
+      render(
+        <I18nProvider initialLocale="en">
+          <Overview
+            tenant={{ tenantId: 't1', slug: 'acme', name: 'Acme', roles }}
+            loadInfo={() => new Promise(() => undefined)}
+            loadOverview={() => Promise.resolve(quiet)}
+            loadFleet={() => Promise.resolve(fleet)}
+            firstSteps={{
+              listMembers: () => Promise.resolve([{ status: 'active', roles: ['administrator'] }] as never),
+              listProducts: () => Promise.resolve({ items: [{ releaseCount }] } as never),
+              listSources: () => Promise.resolve([{ status: 'pending' }] as never),
+            }}
+          />
+        </I18nProvider>,
+      );
+    show(['administrator'], 0);
+    expect(await screen.findByRole('heading', { name: 'First steps' })).toBeTruthy();
+    expect(screen.getByText(/^4 of 6 still open/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Choose who approves' }).getAttribute('href')).toBe('/administration/members');
+    expect(screen.getAllByText('Done')).toHaveLength(2);
+    expect(screen.queryByText('No data yet')).toBeNull();
+
+    cleanup();
+    show(['viewer'], 0);
+    expect(await screen.findByRole('heading', { name: 'Fleet' })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'First steps' })).toBeNull();
+    expect(screen.queryByText('No data yet')).toBeNull();
+  });
+
   it('shows the fleet apart from vulnerabilities, each count linking to its filter', async () => {
     const fleet = {
       installations: 5,
