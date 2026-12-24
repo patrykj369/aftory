@@ -71,7 +71,7 @@ Nazwa Aftory (ADR-015), znak Aftermark, kanoniczna paleta i Afi Peak (ADR-017) s
 | Polityka zatwierdzeń i wyjątków w małych zespołach, dostęp operatorów i eksport | PSCP-005, PSCP-034 | PSCP-034. **Częściowo rozstrzygnięte 2026-12-02:** Security Manager może zatwierdzać własne oceny, bez zasady czterech oczu ([docs/24](24_ASSESSMENTS.md)). Wyjątki (PSCP-034, [docs/35](35_CAMPAIGN_CLOSURE.md)): przyznaje Security Manager albo administrator, z powodem i terminem do 365 dni, bez drugiej osoby; do potwierdzenia przez właściciela. **Eksport rozstrzygnięty 2026-12-09:** viewer eksportuje wszystko, do czego ma dostęp (CSV ekspozycji, oryginały SBOM i ustaleń, raporty kampanii i floty); tworzenie raportów zostaje przy operatorze wzwyż. Wiążąca jest macierz ról generowana z kodu ([docs/47](47_THREAT_MODEL.md) §7) | Właściciel |
 | Wersje i licencje bibliotek | PSCP-003 (lokalny raport licencji i SCA), każdy PR dodający zależność | każdym merge z nową zależnością | Implementacja, review w PR |
 | Właściciel praw i noty w NOTICE.md | PSCP-001 | zamknięciem PSCP-001. **Rozstrzygnięte 2026-12-23:** Patryk Jabłoński, osoba fizyczna; kontakt w [NOTICE.md](../NOTICE.md) | Właściciel |
-| Cennik, umowa, wsparcie, Community | PSCP-058 | pierwszym publicznym wydaniem. 2026-12-23: projekty w [docs/79](79_COMMERCIAL_TERMS.md), do akceptacji | Właściciel |
+| Cennik, umowa, wsparcie, Community | PSCP-058 | pierwszym publicznym wydaniem. **Rozstrzygnięte 2026-12-24:** wersja 1.0 i ceny w [docs/79](79_COMMERCIAL_TERMS.md) (§6e) | Właściciel |
 | Zakres CRA dla klientów i dla Aftory | PSCP-057 | **Opisane 2026-12-23** w [docs/77](77_CRA_SCOPE.md), bez przeglądu prawnego (§6d) | Właściciel |
 
 ## 6. Licencje
@@ -130,12 +130,21 @@ Właściciel zatwierdził kierunek opcjonalnego, niezależnego od dostawcy wspar
 | Pilnowanie płatnych licencji | Plik licencji i łagodna blokada (karta decyzji) | ADR-034, zadanie PSCP-113. Zmienia wcześniejszą zasadę „bez żadnych blokad”; nadal bez billingu w produkcie i bez telemetrii |
 | Odnawianie licencji | Klucz z automatycznym odnawianiem (karta decyzji) | ADR-035. Plik co okres uznany za trudny do automatyzacji. Aftory pyta usługę właściciela tylko numerem licencji; bez internetu klucz wkleja administrator |
 | Okres bez opłat | Miesiąc albo kwartał | Plan: kwartał dla firm na start, potem 30 dni próby ([docs/79](79_COMMERCIAL_TERMS.md) §3b) |
-| Opłaty | Abonament miesięczny albo roczny z rabatem 20% | Projekt umowy komercyjnej. Netto miesięcznie: do 50 instalacji 299 zł, do 200 799 zł, do 1000 1999 zł, do 10 bezpłatnie ([docs/79](79_COMMERCIAL_TERMS.md) §3a) |
+| Opłaty | Abonament miesięczny albo roczny z rabatem 20% | Umowa komercyjna. Netto miesięcznie: do 50 instalacji 299 zł, do 200 799 zł, do 1000 1999 zł, do 10 bezpłatnie ([docs/79](79_COMMERCIAL_TERMS.md) §3a) |
 | Przegląd prawny (PSCP-057, PSCP-058) | Bez prawnika; analizę i projekty umów przygotowuje Claude na podstawie tekstów aktów i wytycznych | Dokumenty mówią wprost, że nie były sprawdzone przez prawnika i nie są poradą prawną. Projekty zaczynają obowiązywać dopiero po akceptacji właściciela |
 | Kolejność dalszych prac | Realizować listę z [docs/78](78_COMPETITORS.md) §5 | PSCP-101, 099, 100, 102, 103; PSCP-104 przed pierwszym publicznym wydaniem. Mapa: [docs/80](80_FEATURE_MAP.md) |
 | Widok dla klienta (PSCP-103) | Klient wchodzi przez link z tajnym kodem, osobny dla każdego klienta, z datą wygaśnięcia i odwołaniem, bez konta. Klient nie ma dostępu do Aftory, które stoi lokalnie w firmie: dane idą do osobnego okienka (portalu), a dla firm bez niego jest zaszyfrowany plik | ADR-032, [docs/84](84_CUSTOMER_VIEW.md); konta klientów pozostają poza zakresem |
 | Kolejne języki SDK | Rozszerzyć poza .NET i Javę o Pythona, C++, PHP i inne popularne języki | Zadania PSCP-105–110 w backlogu; dobór i kolejność: [docs/15](15_POST_RELEASE_INTELLIGENCE.md) §2.2 |
 | Właściciel praw (PSCP-001) | Patryk Jabłoński, osoba fizyczna; publiczny kontakt licencyjny | [NOTICE.md](../NOTICE.md) |
+
+## 6e. Decyzje właściciela 2026-12-24
+
+| Temat | Decyzja | Skutek |
+|---|---|---|
+| Okres wsparcia Aftory | Rok, na razie | Liczony od pierwszego wydania; miesiąc i rok wpisuje się w dniu wydania ([docs/94](94_SECURITY_INFORMATION.md) §3). Dla wydań od 11.12.2027 CRA wymaga co do zasady co najmniej 5 lat, więc decyzja musi się zmienić przed tą datą ([docs/77](77_CRA_SCOPE.md) §4) |
+| Community, umowa komercyjna, warunki wkładów | Zaakceptowane | Wersja 1.0 w `legal/`, cennik na stronie i w [docs/79](79_COMMERCIAL_TERMS.md) §3a. Umowy od pierwszego publicznego wydania |
+| Adres zgłoszeń bezpieczeństwa | Skrzynka w domenie Aftory | Zmiana w SECURITY.md i docs/94 po zakupie domeny; do tego czasu obecny kontakt |
+| Klucz licencji (para kluczy właściciela) | Później | Przed pierwszym wydaniem; `scripts/release.sh` tego pilnuje |
 
 ## 7. Co dalej
 

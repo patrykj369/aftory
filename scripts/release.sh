@@ -88,7 +88,7 @@ cp deploy/nginx/*.conf "$out/nginx/"
 mkdir -p "$out/postgres" && cp deploy/postgres/aftory.conf "$out/postgres/"
 cp scripts/backup.sh scripts/restore.sh "$out/"
 cp deploy/guide/*.md "$out/"
-cp LICENSE.md NOTICE.md CHANGELOG.md SECURITY.md "$out/"
+cp LICENSE.md NOTICE.md CHANGELOG.md SECURITY.md legal/AFTORY_COMMUNITY.md legal/AFTORY_COMMUNITY.en.md "$out/"
 # Without the line that leads to documents outside the bundle.
 sed '/^\[← /,+1d' docs/94_SECURITY_INFORMATION.md > "$out/SECURITY_INFORMATION.md"
 printf '%s\n' "$version" > "$out/VERSION"

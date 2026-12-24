@@ -30,7 +30,7 @@ Różnica jest w dowodzie. ArtefactFlow pisze o swojej bazie instalacji: „It r
 | Dokumentacja techniczna wydania | Tak, lista braków i paczka (PSCP-102) | Tak, od Business | Nie podano | Nie podano | Nie podano |
 | Portal klienta | Widok tylko do odczytu na osobnym portalu albo w zaszyfrowanym pliku, bez kont (PSCP-103) | Nie podano | Tak | Tak | Nie podano |
 | Na własnym serwerze | Tak | Nie podano | Tak, open source | Nie sprawdzono | Tak, open source |
-| Cena publiczna | Ustalona, jeszcze nie w ofercie: 0 zł do 10 instalacji, dalej 299, 799 i 1999 zł/mies. netto ([docs/79](79_COMMERCIAL_TERMS.md) §3a) | 125, 750 i 2000 EUR/mies. netto, wyżej wycena; baza instalacji i zasięg CVE dopiero w planie z wyceną | Community za darmo; Pro 24 USD za osobę i 56 USD za klienta, Business 32 i 128 USD miesięcznie; Enterprise od 59 000 USD/rok | Nie sprawdzono | Za darmo |
+| Cena publiczna | 0 zł do 10 instalacji, dalej 299, 799 i 1999 zł/mies. netto ([docs/79](79_COMMERCIAL_TERMS.md) §3a) | 125, 750 i 2000 EUR/mies. netto, wyżej wycena; baza instalacji i zasięg CVE dopiero w planie z wyceną | Community za darmo; Pro 24 USD za osobę i 56 USD za klienta, Business 32 i 128 USD miesięcznie; Enterprise od 59 000 USD/rok | Nie sprawdzono | Za darmo |
 
 Ile to kosztuje firmę z 10, 50 i 200 klientami: [docs/95](95_COST_COMPARISON.md).
 

@@ -88,7 +88,7 @@ Usunięcie to jedyna, obok kompakcji retencji (docs/48 §4), ścieżka kasowania
 
 ## 6. Uprawnienie licencyjne
 
-Zanim firma użyje Aftory poza zakresem PolyForm, potrzebuje płatnej umowy albo pisemnej zgody właściciela praw; po publikacji wersji 1.0 wystarczy też Community (docs/14, [docs/79](79_COMMERCIAL_TERMS.md)). Właściciel sprawdza to ręcznie i zapisuje poza repozytorium. Aplikacja zna tylko klucz licencji z łagodną blokadą dodawania instalacji ([docs/91](91_LICENSE_KEY.md)).
+Zanim firma użyje Aftory poza zakresem PolyForm, potrzebuje potwierdzonej licencji Community (do 10 aktywnych instalacji) albo płatnej umowy (docs/14, [docs/79](79_COMMERCIAL_TERMS.md)). Właściciel sprawdza to ręcznie i zapisuje poza repozytorium. Aplikacja zna tylko klucz licencji z łagodną blokadą dodawania instalacji ([docs/91](91_LICENSE_KEY.md)).
 
 ## 7. Ograniczenia
 

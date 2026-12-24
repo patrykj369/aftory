@@ -52,14 +52,15 @@ Propozycja (do decyzji właściciela, nic nie kupione): `aftory.dev` albo `aftor
 | Asset | Źródło | Licencja / prawa | Uwagi |
 |---|---|---|---|
 | Nazwa, wordmark, Aftermark, Afi Peak (`assets/`) | własne, rysowane w repo | prawa właściciela (osoba fizyczna, docs/16) | sylwetka Afi własna, bez cudzych postaci (ADR-017, ADR-020) |
-| Rendery scen strony (`web/site/render/*.py`) | własne skrypty Blender | prawa właściciela | wszystko budowane z kodu: bez pobranych modeli, tekstur i HDRI (`render/lib.py`) |
+| Scena 3D strony (`web/site/src/stage/`) i obrazy zapasowe (`web/site/public/stage/`) | własne bryły, shadery i ujęcia, wszystko z kodu | prawa właściciela | bez pobranych modeli, tekstur i HDRI; formy szaf i komputerów ogólne, bez logo i wzoru producenta |
+| three.js (rysowanie sceny) | three 0.187.0 | MIT | dodane 2026-12-24; `@types/three` (MIT) tylko do budowania |
+| Rendery do mediów społecznościowych i ikona kontaktu (`web/site/render/*.py`) | własne skrypty Blender | prawa właściciela | wszystko budowane z kodu (`render/lib.py`) |
 | Inter (strona, aplikacja, PDF) | @fontsource-variable/inter 5.3.0, Inter 4.1 | SIL OFL 1.1 | w NOTICE.md dla PDF; strona hostuje sama, bez Google Fonts |
 | Ikony | lucide-react 1.72.0 | ISC | |
-| Animacje strony | GSAP 3.15.1 | Standard „No Charge” GSAP License (Webflow, 2025-04-30) | strona to dozwolone użycie; zakazane jest tylko budowanie wizualnych kreatorów animacji konkurujących z Webflow. Licencja własnościowa, nie OSS: nie wolno usuwać not GSAP |
 | React, React DOM | 19.2.9 | MIT | |
 | Kolory, tokeny, teksty | własne | prawa właściciela | |
 
-Do uzupełnienia przed publikacją: wiersze w `NOTICE.md` dla zależności strony (GSAP, lucide, Inter na stronie).
+Noty bibliotek strony (Inter, lucide, React, three.js) są w `third-party.txt`, który powstaje przy każdym buildzie strony.
 
 ## 6. Wynik zadania
 

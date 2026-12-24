@@ -92,6 +92,12 @@ Nie przenosić tutaj prac tylko dlatego, że istnieje PoC.
 | PSCP-118 | Dokumenty do druku po polsku i angielsku | 2026-12-24 | PR #106, merge 61d9f56 | ADR-036 (propozycja wdrożona, do odwołania przez właściciela), docs/36, 45, 53; `scripts/check.sh` 28/28 na 97bd35c (1090 jednostkowych, 467 integracyjnych, 351 web) |
 | PSCP-078 | Roadmapa funkcji wspierających CRA | 2026-12-24 | PR #82 (mapa luk) oraz #83, #85–#88, #99 | Priorytety w [docs/77](docs/77_CRA_SCOPE.md) §5; wszystkie zadania z niej (PSCP-099–104) scalone z testami i śladem dowodowym, bez deklaracji zgodności; kroki właściciela zostają w PSCP-104 i docs/93 §6 |
 | PSCP-079 | Uzgodnić i zrewidować dokumentację kierunku Post-Release Intelligence | 2026-12-06 | PR #38, merge 5df7a86 | ADR-021–026, docs/15, FR i backlog zrewidowane i scalone na polecenie właściciela; wpis przeniesiony 2026-12-24 (porządki) |
+| PSCP-119 | Lista podatności całej organizacji | 2026-12-24 | PR #107, merge 76b05e5 | docs/30. `scripts/check.sh` 28/28 na f615365, wspólnie dla PR #107–#112 (1090 jednostkowych, 473 integracyjne, 368 web, 27 kontraktu) |
+| PSCP-120 | Ta sama podatność pod numerem CVE i GHSA | 2026-12-24 | PR #108, merge 7913f02 | docs/30. `scripts/check.sh` 28/28 na f615365, wspólnie dla PR #107–#112 (1090 jednostkowych, 473 integracyjne, 368 web, 27 kontraktu) |
+| PSCP-122 | Sprawa CRA i komunikat do klientów oczami klienta | 2026-12-24 | PR #109, merge 7a30f15 | docs/54, 70, 76. `scripts/check.sh` 28/28 na f615365, wspólnie dla PR #107–#112 (1090 jednostkowych, 473 integracyjne, 368 web, 27 kontraktu) |
+| PSCP-123 | Drobne braki w drodze do komunikatu publicznego | 2026-12-24 | PR #110, merge 0e9e3f4 | docs/69, 70, 82. `scripts/check.sh` 28/28 na f615365, wspólnie dla PR #107–#112 (1090 jednostkowych, 473 integracyjne, 368 web, 27 kontraktu) |
+| PSCP-124 | Dziennik audytu słowami | 2026-12-24 | PR #111, merge 69ce865 | docs/18. `scripts/check.sh` 28/28 na f615365, wspólnie dla PR #107–#112 (1090 jednostkowych, 473 integracyjne, 368 web, 27 kontraktu) |
+| PSCP-125 | Dostępność ekranów według WCAG 2.2 AA | 2026-12-24 | PR #112, merge 66439e9 | docs/63 §7; axe-core A i AA na 43 stronach bez naruszeń. `scripts/check.sh` 28/28 na f615365, wspólnie dla PR #107–#112 (1090 jednostkowych, 473 integracyjne, 368 web, 27 kontraktu) |
 
 ## Kontekst prac R&D poprzedzających MVP
 

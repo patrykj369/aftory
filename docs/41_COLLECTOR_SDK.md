@@ -91,5 +91,5 @@ Stan SDK (`AftoryCollector.Status`: ostatnia obserwacja, ostatnie dostarczenie, 
 - Tylko .NET 10 (pakiet `net10.0`). .NET Framework na IIS i .NET 8 nie są obsługiwane w MVP.
 - Odczyt czasu startu procesu używa `System.Diagnostics.Process` (tylko odczyt własnego procesu); SDK nie uruchamia procesów.
 - Każdy heartbeat zapisuje nową obserwację (domyślnie 96 na węzeł na dobę). Po 90 dniach powtórzone heartbeaty są kompaktowane, zmiany zostają (docs/48 §4).
-- Pakiet nie jest jeszcze publikowany na NuGet. Prawa do osadzania SDK w aplikacjach klientów wymagają osobnych warunków przed wydaniem (docs/14, PSCP-058).
+- Pakiet nie jest jeszcze publikowany na NuGet. Prawo do osadzania SDK w aplikacjach klientów: [Community](../legal/AFTORY_COMMUNITY.md) §4 albo umowa komercyjna.
 - Rotacja poświadczenia wymaga zmiany zmiennej i restartu aplikacji; SDK nie pobiera tokenów samo.

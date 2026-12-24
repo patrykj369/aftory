@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Build-time render of both pages to static HTML (see scripts/prerender.mjs), so
-// the text is in the page for crawlers and readers without JavaScript. The
-// browser does not hydrate it: main.tsx renders afresh into the same element.
+// Build-time render of every page to HTML (scripts/prerender.mjs writes the files).
 import { renderToString } from 'react-dom/server';
 import App from './App';
-import LicensePage from './components/LicensePage';
+import TextPage from './TextPage';
+import { routes, type Route } from './allRoutes';
+import { feed, headTags, robots, securityTxt, sitemap } from './head';
+import { PageProvider } from './page';
 
-export const renderHome = () => renderToString(<App />);
-export const renderLicense = () => renderToString(<LicensePage />);
+export { feed, headTags, robots, routes, securityTxt, sitemap };
+export const render = (r: Route): string => renderToString(<PageProvider value={r}>{r.page === 'home' ? <App /> : <TextPage />}</PageProvider>);

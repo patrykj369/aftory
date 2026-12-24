@@ -208,7 +208,7 @@ cmd_restore() {
 # Guides, changes, licence and SBOMs belong to a version, so they move with it. No $here/*.md: that could be your own file.
 copy_documents() {
   local file
-  for file in INSTALL.md INSTALL.pl.md RUNBOOK.md RUNBOOK.pl.md SECURITY.md SECURITY_INFORMATION.md CHANGELOG.md LICENSE.md NOTICE.md; do
+  for file in INSTALL.md INSTALL.pl.md RUNBOOK.md RUNBOOK.pl.md SECURITY.md SECURITY_INFORMATION.md CHANGELOG.md LICENSE.md NOTICE.md AFTORY_COMMUNITY.md AFTORY_COMMUNITY.en.md; do
     if [ -f "$1/$file" ]; then cp -a "$1/$file" "$2/"; fi
   done
   if [ -d "$1/sbom" ]; then rm -rf "$2/sbom" && cp -a "$1/sbom" "$2/sbom"; fi

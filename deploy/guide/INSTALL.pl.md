@@ -19,7 +19,7 @@ Aftory działa na Twoim serwerze. Instalacja nie wymaga internetu ani konta u na
 | `nginx/`, `postgres/`, `tls/` | Serwer WWW, ustawienia bazy i miejsce na certyfikat |
 | `demo/` | Mały zestaw danych syntetycznych do próby (§7) |
 | `sbom/` | SBOM bibliotek .NET i strony oraz każdego obrazu, w formacie CycloneDX |
-| `CHANGELOG.md`, `LICENSE.md`, `NOTICE.md`, `SECURITY.md`, `VERSION` | Zmiany, licencja, noty, zgłaszanie podatności, wersja |
+| `CHANGELOG.md`, `LICENSE.md`, `AFTORY_COMMUNITY.md`, `NOTICE.md`, `SECURITY.md`, `VERSION` | Zmiany, licencja, noty, zgłaszanie podatności, wersja |
 | `SHA256SUMS` | Sumy kontrolne wszystkich plików. `aftoryctl` sprawdza je przed załadowaniem obrazów |
 
 ## 2. Zanim zaczniesz
@@ -29,7 +29,7 @@ Aftory działa na Twoim serwerze. Instalacja nie wymaga internetu ani konta u na
 - **Logowanie:** własny dostawca tożsamości z OpenID Connect, na przykład Entra ID, Keycloak albo Okta. Zarejestruj klienta poufnego z przepływem authorization code i adresem zwrotnym `<AFTORY_PUBLIC_URL>/api/v1/auth/callback`. Aftory nie przechowuje haseł.
 - **Adres:** nazwa DNS i certyfikat TLS dla niej albo własne proxy z TLS (§3).
 - **Ruch wychodzący:** tylko do dostawcy tożsamości. Funkcje opcjonalne potrzebują więcej, co podaje §5.
-- **Licencja:** Aftory nie jest bezpłatne dla każdej firmy. Przed użyciem w pracy przeczytaj `LICENSE.md` i `NOTICE.md`.
+- **Licencja:** Aftory nie jest bezpłatne dla każdej firmy. `LICENSE.md` mówi, jakie użycie jest bezpłatne dla wszystkich. Pozostałe firmy potrzebują licencji Community (bezpłatna, do 10 aktywnych instalacji, potwierdzana e-mailem: `AFTORY_COMMUNITY.md`) albo płatnej. Kontakt jest w `NOTICE.md`.
 
 ## 3. TLS
 

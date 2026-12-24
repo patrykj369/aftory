@@ -94,5 +94,5 @@ Opt-in (`enabled=true`) i opt-out operatora, błędna konfiguracja wyłącza zam
 - Manifest musi wymieniać wszystkie JAR-y wydania, a agent raportuje też JAR-y serwera aplikacji (np. `lib/` Tomcata). Dodatkowe pliki nie przeszkadzają w rozpoznaniu (docs/27), ale manifest wydania nie powinien ich zawierać.
 - Dwa JAR-y o tej samej nazwie w jednym procesie (np. w dwóch aplikacjach w jednym Tomcacie): Aftory dopasowuje po nazwie i bierze pierwszy, więc wynik może być `unverified`. Jeden węzeł Aftory na aplikację.
 - Każdy heartbeat to nowa obserwacja (domyślnie 96 na węzeł na dobę), kompaktowane po 90 dniach jak dla .NET (docs/48 §4).
-- Agent nie jest publikowany w Maven Central. Prawa do osadzania SDK w aplikacjach klientów wymagają osobnych warunków przed wydaniem (docs/14, PSCP-058).
+- Agent nie jest publikowany w Maven Central. Prawo do osadzania SDK w aplikacjach klientów: [Community](../legal/AFTORY_COMMUNITY.md) §4 albo umowa komercyjna.
 - Rotacja poświadczenia: zmiana zmiennej i restart aplikacji.

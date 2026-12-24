@@ -18,7 +18,7 @@ Szczegółowe zagrożenia, kontrole i testy opisuje [docs/47](47_THREAT_MODEL.md
 | Dla kogo | Firmy i osoby wydające oprogramowanie instalowane u klientów. Obsługuje je administrator z podstawową znajomością Linuksa i Dockera |
 | Gdzie działa | Na serwerze użytkownika, w jego sieci wewnętrznej, za jego dostawcą tożsamości. Aftory nie prowadzi własnej usługi |
 | Czego nie robi | Nie wykrywa ataków, nie wykonuje poleceń u klientów, nie instaluje poprawek, nie skanuje cudzych systemów |
-| Przewidywany czas użycia | Wiele lat: historia dowodów ma sens przez cały okres wsparcia produktów użytkownika. Dlatego krótszego okresu wsparcia niż 5 lat nie da się uzasadnić samym krótkim użyciem |
+| Przewidywany czas użycia | Wiele lat: historia dowodów ma sens przez cały okres wsparcia produktów użytkownika. Dlatego krótszego okresu wsparcia niż 5 lat nie da się uzasadnić samym krótkim użyciem. Dziś okres wynosi rok (właściciel, 2026-12-24); przed 11.12.2027, gdy zacznie się stosować art. 13, trzeba go wydłużyć |
 
 ## 2. Przewidywalne użycie inne niż zalecane
 

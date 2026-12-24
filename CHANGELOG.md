@@ -7,6 +7,16 @@ has a heading `## <version> (<YYYY-MM-DD>)`, or `## Unreleased` for work not yet
 `scripts/release.sh <version>` refuses to build a bundle without a dated section for that version. Plain text only:
 the application shows it as text, never as HTML. Format and rules: docs/49 §6a.
 
+## Unreleased
+
+### en
+
+- Licence for companies: the bundle now holds the Aftory Community licence (AFTORY_COMMUNITY.en.md), free for up to 10 active installations once confirmed by email. SECURITY_INFORMATION.md states at least one year of support from the first public release.
+
+### pl
+
+- Licencja dla firm: w paczce jest licencja Aftory Community (AFTORY_COMMUNITY.md), bezpłatna do 10 aktywnych instalacji po potwierdzeniu e-mailem. SECURITY_INFORMATION.md podaje co najmniej rok wsparcia od pierwszego publicznego wydania.
+
 ## 0.1.0-rc.1 (2026-12-24)
 
 ### en

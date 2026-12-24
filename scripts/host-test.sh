@@ -235,10 +235,10 @@ image=$(docker inspect -f '{{.Config.Image}}' "$(docker compose -f compose.yaml 
 check "4 upgrade $v1 -> $v2" "missing role passwords generated, backup first, new images, healthy, verify consistent, data kept, the application reports $v2 and records the upgrade history" "$(( $(date +%s) - t0 )) s, .env $version, api $image, tenants $(tenants), $(grep -c '^consistent' "$work/upgrade.log") consistent, running $(running), history $(upgrade_history)" \
   "$([ "$ok" = 1 ] && [ "$version" = "$v2" ] && [ "$image" = "aftory/api:$v2" ] && [ "$(tenants)" = 1 ] && [ "$(running)" = "$v2" ] && [ "$(upgrade_history)" = "$v1,$v2" ] && echo 1 || echo 0)"
 
-documents() { local n=0 f; for f in INSTALL.md INSTALL.pl.md RUNBOOK.md RUNBOOK.pl.md SECURITY.md SECURITY_INFORMATION.md CHANGELOG.md LICENSE.md NOTICE.md; do
+documents() { local n=0 f; for f in INSTALL.md INSTALL.pl.md RUNBOOK.md RUNBOOK.pl.md SECURITY.md SECURITY_INFORMATION.md CHANGELOG.md LICENSE.md NOTICE.md AFTORY_COMMUNITY.md AFTORY_COMMUNITY.en.md; do
   cmp -s "$f" "$work/aftory-$v2/$f" && n=$((n + 1)); done; echo "$n"; }
-check "4 documents and own settings" "guides and changes of $v2, advanced.env and tls/ca kept" "$(documents) of 9 documents, advanced.env $(cat advanced.env), $(ls tls/ca | tr '\n' ' ')" \
-  "$([ "$(documents)" = 9 ] && [ "$(cat advanced.env)" = Operations__OutboxLag=00:07:00 ] && [ -f tls/ca/company.crt ] && echo 1 || echo 0)"
+check "4 documents and own settings" "guides and changes of $v2, advanced.env and tls/ca kept" "$(documents) of 11 documents, advanced.env $(cat advanced.env), $(ls tls/ca | tr '\n' ' ')" \
+  "$([ "$(documents)" = 11 ] && [ "$(cat advanced.env)" = Operations__OutboxLag=00:07:00 ] && [ -f tls/ca/company.crt ] && echo 1 || echo 0)"
 
 # PSCP-082: a second worker from .env (docs/48 §5), then back to one for the failure tests below.
 workers_healthy() { local n=0 id; for id in $(docker compose -f compose.yaml --env-file .env ps -q worker); do
@@ -260,8 +260,8 @@ t0=$(date +%s)
 version=$(grep '^AFTORY_VERSION=' .env | cut -d= -f2)
 image=$(docker inspect -f '{{.Config.Image}}' "$(docker compose -f compose.yaml --env-file .env ps -q api)")
 health=$(docker inspect -f '{{.State.Health.Status}}' "$(docker compose -f compose.yaml --env-file .env ps -q api)")
-check "5 failing upgrade to $broken" "refused, rolled back to $v2 with its documents and the data from just before" "$(( $(date +%s) - t0 )) s, exit $([ "$ok" = 1 ] && echo non-zero || echo 0), .env $version, api $image $health, tenants $(tenants), $(documents) of 9 documents" \
-  "$([ "$ok" = 1 ] && [ "$version" = "$v2" ] && [ "$image" = "aftory/api:$v2" ] && [ "$health" = healthy ] && [ "$(tenants)" = 2 ] && [ "$(documents)" = 9 ] && echo 1 || echo 0)"
+check "5 failing upgrade to $broken" "refused, rolled back to $v2 with its documents and the data from just before" "$(( $(date +%s) - t0 )) s, exit $([ "$ok" = 1 ] && echo non-zero || echo 0), .env $version, api $image $health, tenants $(tenants), $(documents) of 11 documents" \
+  "$([ "$ok" = 1 ] && [ "$version" = "$v2" ] && [ "$image" = "aftory/api:$v2" ] && [ "$health" = healthy ] && [ "$(tenants)" = 2 ] && [ "$(documents)" = 11 ] && echo 1 || echo 0)"
 
 # ---- 6. failures ---------------------------------------------------------------------------------------------------------------
 # A crash, not "docker kill": Docker treats kill as a deliberate stop and does not restart.

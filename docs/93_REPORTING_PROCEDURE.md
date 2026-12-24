@@ -91,7 +91,8 @@ Wersja angielska idzie razem z polską.
 | Co | Kto | Stan |
 |---|---|---|
 | Konto EU Login z MFA | właściciel | do zrobienia |
-| Okres wsparcia w SECURITY.md i docs/94 | właściciel | do decyzji |
+| Okres wsparcia w SECURITY.md i docs/94 | właściciel | rok (2026-12-24); miesiąc i rok wpisać w dniu wydania |
+| Adres pocztowy i strona w docs/94, skrzynka zgłoszeń w domenie Aftory | właściciel | po zakupie domeny |
 | MFA na koncie GitHub i na skrzynce zgłoszeń | właściciel | do sprawdzenia |
 | Prywatne zgłoszenia na GitHubie (Settings, Advanced Security, Private vulnerability reporting) jako drugi kanał | właściciel | wyłączone 2026-12-24, do decyzji |
 | Zastępca | właściciel | do decyzji |

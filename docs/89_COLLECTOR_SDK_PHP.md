@@ -129,4 +129,4 @@ Metoda `collector-sdk-php-v1` **nie jest** w domyślnej polityce. Administrator 
 - Kto może zapisywać pliki jako użytkownik PHP-FPM, może też zmienić stan kolektora. Raport pochodzi z aplikacji i jest tak wiarygodny jak ona.
 - Gdy katalog tymczasowy jest niedostępny (`open_basedir`) albo należy do kogoś innego, kolektor nie raportuje (`state_unavailable` w statusie).
 - Zdarzenie niewysłane przed przeładowaniem serwera przepada; po nim powstaje nowa obserwacja.
-- Pakiet nie jest publikowany na Packagist. Warunki osadzania u klientów: PSCP-058.
+- Pakiet nie jest publikowany na Packagist. Prawo do osadzania u klientów: [Community](../legal/AFTORY_COMMUNITY.md) §4 albo umowa komercyjna.

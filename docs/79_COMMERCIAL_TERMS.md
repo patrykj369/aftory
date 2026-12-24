@@ -1,27 +1,27 @@
 <!-- SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 -->
-# 79. Aftory Community i umowy komercyjne: podstawy prawne i projekty (PSCP-058)
+# 79. Aftory Community i umowy komercyjne: podstawy prawne i wersja 1.0 (PSCP-058)
 
 [← Porównanie z konkurencją](78_COMPETITORS.md) · [Licencjonowanie](14_LICENSING.md) · [CRA](77_CRA_SCOPE.md) · [Decyzje](16_DECISION_RECORD.md) · [Mapa funkcji →](80_FEATURE_MAP.md)
 
-Status: projekty z 2026-12-23, wersje angielskie z 2026-12-24, do akceptacji właściciela. **Nic z tego nie obowiązuje**, dopóki właściciel nie opublikuje wersji 1.0.
+Status: **wersja 1.0, zaakceptowana przez właściciela 2026-12-24.** Umowy i zgłoszenia Community przyjmujemy od pierwszego publicznego wydania Aftory (PSCP-112), bo dopiero wtedy jest co licencjonować i działa polityka zgłoszeń z PSCP-104.
 
 Dokument przygotował Claude na podstawie tekstów ustaw. Nie sprawdzał go prawnik i nie jest poradą prawną (docs/16 §6d).
 
-## 1. Projekty
+## 1. Dokumenty
 
 | Dokument | Do czego |
 |---|---|
-| Aftory Community ([PL](../legal/drafts/AFTORY_COMMUNITY.md), [EN](../legal/drafts/AFTORY_COMMUNITY.en.md)) | Bezpłatna licencja dla firm do 10 aktywnych instalacji, z prawem do SDK w produktach |
-| Umowa komercyjna ([PL](../legal/drafts/UMOWA_KOMERCYJNA.md), [EN](../legal/drafts/COMMERCIAL_AGREEMENT.en.md)) | Abonament powyżej limitu Community: miesięczny albo roczny z rabatem 20%, ceny w §3a |
-| Warunki wkładów ([PL](../legal/drafts/WARUNKI_WKLADOW.md), [EN](../legal/drafts/CONTRIBUTION_TERMS.en.md)) | Prawa do kodu od innych osób, potrzebne do licencjonowania komercyjnego |
+| Aftory Community ([PL](../legal/AFTORY_COMMUNITY.md), [EN](../legal/AFTORY_COMMUNITY.en.md)) | Bezpłatna licencja dla firm do 10 aktywnych instalacji, z prawem do SDK w produktach |
+| Umowa komercyjna ([PL](../legal/UMOWA_KOMERCYJNA.md), [EN](../legal/COMMERCIAL_AGREEMENT.en.md)) | Abonament powyżej limitu Community: miesięczny albo roczny z rabatem 20%, ceny w §3a |
+| Warunki wkładów ([PL](../legal/WARUNKI_WKLADOW.md), [EN](../legal/CONTRIBUTION_TERMS.en.md)) | Prawa do kodu od innych osób, potrzebne do licencjonowania komercyjnego |
 
-Wiążąca jest wersja polska; angielska jest tłumaczeniem.
+Wiążąca jest wersja polska; angielska jest tłumaczeniem. Zmiana treści dostaje nowy numer wersji i datę. Kto przyjął starszą, zostaje przy niej, dopóki nie zaakceptuje nowej.
 
 LICENSE.md pozostaje bez zmian. Community dodaje prawa do PolyForm i żadnych nie odbiera.
 
 ## 2. Co mówią przepisy i co z tego wynika
 
-| Przepis | Co mówi | Zapis w projekcie |
+| Przepis | Co mówi | Zapis w umowie |
 |---|---|---|
 | Prawo autorskie, art. 66 | Bez innego zapisu licencja trwa 5 lat i działa tylko w kraju siedziby licencjobiorcy | Czas nieoznaczony i cały świat zapisane wprost |
 | art. 68 | Licencję bezterminową można wypowiedzieć na rok naprzód, na koniec roku, jeśli umowa nie stanowi inaczej. Licencja na ponad 5 lat staje się bezterminowa | „Bez limitu czasu” nie znaczy „na zawsze”. Wypowiedzenie Community: 12 miesięcy |
@@ -32,16 +32,16 @@ LICENSE.md pozostaje bez zmian. Community dodaje prawa do PolyForm i żadnych ni
 | art. 74 ust. 3 | Program stworzony przez pracownika w ramach obowiązków należy do pracodawcy, jeśli umowa nie stanowi inaczej | Oświadczenie autora wkładu o prawach i zgodzie pracodawcy |
 | art. 75 ust. 2–3, art. 76 | Kopii zapasowej, badania działania i dekompilacji dla współdziałania nie można zakazać | Wprost zachowane |
 | Kodeks cywilny, art. 353¹ | Swoboda umów w granicach ustawy | Podstawa limitu, okresu przejściowego i braku kar |
-| art. 473 § 2 | Nie można wyłączyć odpowiedzialności za szkodę umyślną | Wyjątek w obu projektach |
+| art. 473 § 2 | Nie można wyłączyć odpowiedzialności za szkodę umyślną | Wyjątek w obu umowach |
 | art. 558 | Rękojmię można wyłączyć między przedsiębiorcami, nie wobec konsumenta i nie przy podstępnym zatajeniu wady | Wyłączona „w zakresie dopuszczalnym przez prawo” |
-| art. 385¹, 385⁵, 556⁴ | Osoba prowadząca jednoosobową działalność może mieć ochronę jak konsument, gdy umowa nie ma dla niej charakteru zawodowego | Umowa dotyczy zarządzania własnym oprogramowaniem, czyli działalności zawodowej. Nie wolno uzależniać umowy od oświadczenia klienta w tej sprawie, więc projekt go nie wymaga |
-| art. 449¹ i 449⁹ | Odpowiedzialności za produkt niebezpieczny nie można wyłączyć | Wyjątek w obu projektach |
+| art. 385¹, 385⁵, 556⁴ | Osoba prowadząca jednoosobową działalność może mieć ochronę jak konsument, gdy umowa nie ma dla niej charakteru zawodowego | Umowa dotyczy zarządzania własnym oprogramowaniem, czyli działalności zawodowej. Nie wolno uzależniać umowy od oświadczenia klienta w tej sprawie, więc umowa go nie wymaga |
+| art. 449¹ i 449⁹ | Odpowiedzialności za produkt niebezpieczny nie można wyłączyć | Wyjątek w obu umowach |
 | Dyrektywa (UE) 2024/2853 | Oprogramowanie jest produktem dla produktów wprowadzonych po 9.12.2026. Nie obejmuje mienia używanego wyłącznie zawodowo. Ulga tylko dla niekomercyjnego FOSS | Ryzyko przy Aftory małe, bo używają go firmy, ale nie zerowe. Na 23.12.2026 nie znaleziono ogłoszonej polskiej ustawy wdrażającej; projekt UC163 był w toku |
 | CRA, zał. I cz. II pkt 8 | Poprawki bezpieczeństwa są bezpłatne | Nie zależą od limitu ani płatności |
 
-## 3. Wybory w projekcie
+## 3. Przyjęte rozwiązania
 
-| Kwestia otwarta w docs/14 | Propozycja |
+| Kwestia | Rozwiązanie |
 |---|---|
 | Instalacja | Środowisko produkcyjne produktu u klienta. Węzły, środowiska testowe i zapasowe się nie liczą |
 | Podmioty powiązane | Cała grupa kapitałowa ma jeden wspólny limit |
@@ -56,7 +56,7 @@ LICENSE.md pozostaje bez zmian. Community dodaje prawa do PolyForm i żadnych ni
 
 ## 3a. Ceny (właściciel, 2026-12-23)
 
-Kwoty netto. To jeszcze nie oferta: zaczną obowiązywać razem z wersją 1.0 umów. Nie zbadano, ile firmy naprawdę zapłacą.
+Kwoty netto, plus VAT, jeśli jest należny. Cennik na stronie i tutaj to zaproszenie do zawarcia umowy, a nie oferta (Kodeks cywilny, art. 71). Nie zbadano, ile firmy naprawdę zapłacą.
 
 | Aktywne instalacje | Miesięcznie | Rocznie (−20%) |
 |---|---|---|
@@ -68,7 +68,7 @@ Kwoty netto. To jeszcze nie oferta: zaczną obowiązywać razem z wersją 1.0 um
 
 ## 3b. Wnioski z modelu OpenBota (2026-12-23)
 
-Właściciel zgadza się z tymi wnioskami. Zaczną obowiązywać razem z wersją 1.0 umów.
+Właściciel zgadza się z tymi wnioskami.
 
 OpenBot ma tę samą licencję publiczną (PolyForm Noncommercial) i osobną umowę dla firm. Przychodów tej firmy nie udało się potwierdzić.
 
@@ -101,20 +101,23 @@ Zmiany ustaw z 2026 r. sprawdzono: nowelizacja ustawy o usługach elektronicznyc
 
 Licencji może udzielić osoba fizyczna, bo do niej należą prawa. Sprzedaż jest jednak działalnością zarobkową. Bez rejestracji można ją prowadzić tylko w granicach art. 5 Prawa przedsiębiorców: przychód do 225% minimalnego wynagrodzenia w każdym kwartale i brak działalności gospodarczej przez ostatnie 60 miesięcy. Powyżej potrzebny jest wpis do CEIDG albo spółka. Podatki i ewentualny VAT trzeba ustalić z księgowym przed pierwszą umową płatną; tego dokumentu nie obejmują.
 
-Osoba fizyczna odpowiada całym majątkiem. Limity z projektów zmniejszają ryzyko, ale nie działają wobec szkód, których nie wolno wyłączyć. Spółka albo ubezpieczenie OC to osobna decyzja właściciela.
+Osoba fizyczna odpowiada całym majątkiem. Limity z umów zmniejszają ryzyko, ale nie działają wobec szkód, których nie wolno wyłączyć. Spółka albo ubezpieczenie OC to osobna decyzja właściciela.
 
-## 5. Zanim cokolwiek zostanie opublikowane
+## 5. Co zostało
 
-1. Właściciel akceptuje treść i wybory z §3.
-2. PSCP-104: polityka zgłoszeń podatności, ocena ryzyka i okres wsparcia, bo licencja Community może uruchomić obowiązki producenta z CRA ([docs/77](77_CRA_SCOPE.md) §2.2).
-3. Wersja 1.0 Community trafia do katalogu głównego i do paczki wydania; razem z wersją angielską (projekt gotowy).
-4. Strona i README opisują Community dopiero po publikacji. Dziś mówią, że firma potrzebuje osobnej, płatnej licencji.
-5. Ceny są ustalone (§3a), ale obowiązują dopiero od publikacji.
+| Co | Kiedy |
+|---|---|
+| Adres i strona licencjodawcy w umowie i w [docs/94](94_SECURITY_INFORMATION.md) | Po zakupie domeny |
+| Czas pierwszej odpowiedzi i długość okresu bez opłat w karcie zamówienia | Przed pierwszą umową. Dziś uzupełnia się je osobno dla każdej firmy |
+| Para kluczy właściciela, bez niej limit nie działa ([docs/91](91_LICENSE_KEY.md) §6) | Przed pierwszym wydaniem |
+| Sprawdzenie przepisów z §3c i operatora płatności | Przed sprzedażą przez internet (PSCP-114) |
+
+Community jest w paczce wydania po polsku i angielsku. Strona i README opisują Community i ceny tak samo jak §3a.
 
 ## 6. Czego nie sprawdzono
 
 - Prawa innych państw niż Polska, także dla klientów zagranicznych.
-- Orzecznictwa; analiza opiera się na brzmieniu przepisów.
+- Orzecznictwa: analiza opiera się na brzmieniu przepisów.
 - Podatków przy sprzedaży przez internet, także klientom z innych państw. Warunków operatora płatności.
 
 ## 7. Źródła (2026-12-23)

@@ -2,7 +2,7 @@
 
 [Indeks](../README.md) · [Brand identity](10_BRAND_IDENTITY.md) · [Design system](11_DESIGN_SYSTEM.md)
 
-Status: v0.7. Wymagania jakościowe i cele strony obowiązują; układ, koncepcja wizualna i szczegółowe rozwiązania pozostają otwarte do zatwierdzenia. Poprzednie prototypy landing page zostały wycofane z roli referencji. Nie tworzyć kolejnych plików `aftory-home.html` ani zastępczych samodzielnych makiet HTML strony bez nowej decyzji właściciela.
+Status: v0.8. Wymagania jakościowe i cele strony obowiązują; układ, koncepcja wizualna i szczegółowe rozwiązania pozostają otwarte do zatwierdzenia. Poprzednie prototypy landing page zostały wycofane z roli referencji. Nie tworzyć kolejnych plików `aftory-home.html` ani zastępczych samodzielnych makiet HTML strony bez nowej decyzji właściciela.
 
 ## 1. Cel i odbiorcy
 
@@ -55,6 +55,8 @@ Zespół projektowy sam ustala architekturę informacji, kompozycję i sposób p
 Niniejszy dokument jest specyfikacją, nie makietą. Dalsze prace dopiero w uzgodnionym strumieniu implementacji strony (PSCP-072); nie wytwarzać kolejnych jednoplikowych prototypów landing page. Zachować brak CI/CD repozytorium, brak nieuzgodnionych kosztów, zewnętrznych usług i śledzenia. Nie symulować zaawansowanych efektów lub nieistniejącej funkcjonalności dla wrażenia kompletności. Ograniczenia techniczne ujawniać, a problematyczne elementy uprościć lub odroczyć. Nie rozszerza to zakresu technicznego MVP.
 
 Profile społecznościowe w stopce (decyzja właściciela z 2026-12-10): ikony GitHub, Discord, LinkedIn, Reddit, Instagram, Facebook i X zostają na stronie. GitHub prowadzi do repozytorium, pozostałe do strony głównej danego serwisu, dopóki Aftory nie ma tam profilu. Właściciel poda adresy profili, a każdy z nich zastąpi stronę główną przy swojej ikonie w `web/site/src/socials.ts`. Nie usuwać tych ikon bez decyzji właściciela.
+
+Podstrony (prośba właściciela z 2026-12-24): blog, lista wszystkich funkcji, licencja, prywatność i cookies oraz strona dla brakującego adresu. Każda ma osobny adres po angielsku i po polsku. Artykuły podpisuje „Aftory”; fakty spoza projektu mają link do źródła, a zdania o Aftory muszą być prawdziwe na `main`. Lista funkcji idzie za [docs/80](80_FEATURE_MAP.md) i podaje ograniczenia. Strona nie zapisuje ciasteczek, więc nie ma okienka zgody ([docs/66](66_WEBSITE_READINESS.md) §4).
 
 ## 7. Brief przyszłej aktualizacji treści (PSCP-076)
 

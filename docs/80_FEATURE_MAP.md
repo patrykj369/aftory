@@ -26,8 +26,8 @@ Stan na 2026-12-23. „Jest” znaczy: na main, z testami w repozytorium (DONE_T
 
 | Obszar | Jest | Do zrobienia | Zadanie |
 |---|---|---|---|
-| Pierwsze wydanie | Skrypt budujący paczkę, skan i SBOM obrazów, sumy kontrolne, polityka zgłoszeń, ocena ryzyka, procedura 24 h ([docs/92](92_RISK_ASSESSMENT.md)) | Okres wsparcia i konto EU Login (właściciel), podpis paczki | PSCP-104 |
-| Licencja dla firm | Projekty Community, umowy i warunków wkładów; klucz licencji ([docs/91](91_LICENSE_KEY.md)) | Akceptacja treści, wersja 1.0 i angielska | PSCP-058 |
+| Pierwsze wydanie | Skrypt budujący paczkę, skan i SBOM obrazów, sumy kontrolne, polityka zgłoszeń, ocena ryzyka, procedura 24 h ([docs/92](92_RISK_ASSESSMENT.md)) | Adres i strona producenta, konto EU Login (właściciel), podpis paczki | PSCP-104 |
+| Licencja dla firm | Community, umowa komercyjna, warunki wkładów i cennik w wersji 1.0, PL i EN (PSCP-058); klucz licencji ([docs/91](91_LICENSE_KEY.md)) | Para kluczy właściciela przed wydaniem | PSCP-112 |
 | Strona | Gotowa technicznie | Domena, pierwsze wydanie, pomiar GPU, zgoda | PSCP-072, PSCP-073 |
 | Sprawdzenie wartości | Laboratorium, zestaw demo, próba na żywo z Distr i Dependency-Track ([docs/78](78_COMPETITORS.md) §4) | Pierwsze wydanie i odzew rynku | PSCP-112 |
 

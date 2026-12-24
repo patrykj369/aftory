@@ -15,7 +15,7 @@ Z niego korzystają:
 |---|---|
 | `assets/afi.svg`, `assets/mascot/afi-<mina>.svg` | generowane: `node scripts/afi.mjs` (paleta kanoniczna, niezmieniona decyzją właściciela z docs/10) |
 | `assets/mascot/cobalt/afi-<mina>.svg` | generowane w palecie Cobalt Blue, do materiałów i README |
-| strona (`web/site/src/components/AfiFigure.tsx`) | `FaceShapes` i `AfiFaces` czytają JSON; tak samo scena 3D (`cinema/AfiFace.tsx`) i wielki znak w stopce, które wcześniej miały własne kopie min |
+| strona (`web/site/src/components/AfiFigure.tsx`) | `FaceShapes` i `AfiFaces` czytają JSON; tak samo scena 3D (`stage/afi.ts`: bryła z konturu, twarz z tych samych min) i wielki znak w stopce |
 | aplikacja (`src/Web/src/components/Brand.tsx`) | kontur i mina idle z JSON (produkt używa tylko idle, docs/13 §7) |
 
 Pilnują tego:
