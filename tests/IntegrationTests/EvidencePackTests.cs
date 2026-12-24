@@ -143,6 +143,13 @@ public class EvidencePackTests(PostgresApiFactory factory) : IClassFixture<Postg
         Assert.EndsWith(".pdf", pdf.Content.Headers.ContentDisposition!.FileName!.Trim('"'), StringComparison.Ordinal);
         Assert.Equal(pdfBytes, await (await lab.Admin.GetAsync(U($"/api/v1/evidence-packs/{pack.Id}/export?format=pdf"))).Content.ReadAsByteArrayAsync());
         Assert.Equal(HttpStatusCode.BadRequest, (await lab.Viewer.GetAsync(U($"/api/v1/evidence-packs/{pack.Id}/export?format=xml"))).StatusCode);
+        // The printed pack in Polish; the JSON stays the stored document whatever the language.
+        var polish = await lab.Viewer.GetAsync(U($"/api/v1/evidence-packs/{pack.Id}/export?format=html&lang=pl"));
+        Assert.Contains("<html lang=\"pl\">", await polish.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        Assert.EndsWith("-pl.html", polish.Content.Headers.ContentDisposition!.FileName!.Trim('"'), StringComparison.Ordinal);
+        Assert.Equal(await lab.Viewer.GetByteArrayAsync(U($"/api/v1/evidence-packs/{pack.Id}/export?format=json")),
+            await lab.Viewer.GetByteArrayAsync(U($"/api/v1/evidence-packs/{pack.Id}/export?format=json&lang=pl")));
+        Assert.Equal(HttpStatusCode.BadRequest, (await lab.Viewer.GetAsync(U($"/api/v1/evidence-packs/{pack.Id}/export?format=pdf&lang=de"))).StatusCode);
 
         // Later changes reach the next pack, not the one already taken.
         await InstallationAsync(lab, lab.CustomerA, "a-later");
@@ -161,7 +168,7 @@ public class EvidencePackTests(PostgresApiFactory factory) : IClassFixture<Postg
         }
 
         Assert.Equal(2, await CountAsync("SELECT count(*) FROM aftory.audit_events WHERE tenant_id = @t AND action = 'customer.evidence_pack_created'"));
-        Assert.Equal(6, await CountAsync("SELECT count(*) FROM aftory.audit_events WHERE tenant_id = @t AND action = 'customer.evidence_pack_exported'"));
+        Assert.Equal(9, await CountAsync("SELECT count(*) FROM aftory.audit_events WHERE tenant_id = @t AND action = 'customer.evidence_pack_exported'"));
         foreach (var sql in new[]
         {
             "UPDATE aftory.customer_evidence_packs SET content = '{}'",

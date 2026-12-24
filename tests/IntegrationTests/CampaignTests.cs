@@ -495,6 +495,12 @@ public class CampaignTests(PostgresApiFactory factory) : IClassFixture<PostgresA
         Assert.Contains("&lt;script&gt;", page, StringComparison.Ordinal);
         Assert.Contains("sandbox", html.Headers.GetValues("Content-Security-Policy").Single(), StringComparison.Ordinal);
         Assert.Contains(report.Sha256, page, StringComparison.Ordinal);
+        var polish = await (await lab.Viewer.GetAsync(U($"/api/v1/campaign-reports/{report.Id}/export?format=html&lang=pl"))).Content.ReadAsStringAsync();
+        Assert.Contains("<html lang=\"pl\">", polish, StringComparison.Ordinal);
+        Assert.Contains(report.Sha256, polish, StringComparison.Ordinal);
+        Assert.DoesNotContain("<script", polish, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await lab.Admin.GetAsync(U($"/api/v1/campaign-reports/{report.Id}/export?format=html&lang=de"))).StatusCode);
 
         // A later installation changes the live campaign and the overview, not the report already taken.
         await InstallationAsync(lab, "lab-a-late");
@@ -515,8 +521,8 @@ public class CampaignTests(PostgresApiFactory factory) : IClassFixture<PostgresA
             return (long)(await command.ExecuteScalarAsync())!;
         }
 
-        // Four by the administrator and one by the viewer.
-        Assert.Equal(5, await CountAsync("SELECT count(*) FROM aftory.audit_events WHERE tenant_id = @t AND action = 'campaign.report_exported'"));
+        // Four by the administrator and two by the viewer.
+        Assert.Equal(6, await CountAsync("SELECT count(*) FROM aftory.audit_events WHERE tenant_id = @t AND action = 'campaign.report_exported'"));
         Assert.Equal(2, await CountAsync("SELECT count(*) FROM aftory.audit_events WHERE tenant_id = @t AND action = 'campaign.report_created'"));
         foreach (var sql in new[]
         {

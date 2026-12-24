@@ -16,11 +16,11 @@ public partial class EvidencePackRenderingTests
 
     internal static PackDocument Sample(int rows = 3, string customer = "Szpital Południowy — Łódź")
     {
-        var evidence = new ReportEvidence(Guid.Parse("0193b7a0-0000-7000-8000-000000000001"), "installation_state", "Collector SDK", "collector_sdk",
+        var evidence = new ReportEvidence(Guid.Parse("0193b7a0-0000-7000-8000-000000000001"), "runtime", "Collector SDK", "collector_sdk",
             "b1", At.AddHours(-2), At.AddHours(-2), "runtime", "lab-app-b102", "valid", new string('a', 64));
         var results = Enumerable.Range(1, rows).Select(i => new PackResult(Guid.NewGuid(), $"=cmd|' /C calc'!A{i}", "production", At.AddDays(-3),
-            i % 3 == 0 ? "unknown" : "fixed", i % 3 == 0 ? "no_evidence" : "runtime_release_fixed", At.AddDays(1), i % 3 == 0 ? null : At.AddHours(-2),
-            i % 3 == 0 ? "blocking" : "verified", null, [new ReportNode(Guid.NewGuid(), "b1", "fixed", "runtime_release_fixed", "lab-app-b102 (1.0.2)", At.AddDays(1), null, [evidence.Id])],
+            i % 3 == 0 ? "unknown" : "fixed", i % 3 == 0 ? "node_unknown" : "all_nodes_resolved", At.AddDays(1), i % 3 == 0 ? null : At.AddHours(-2),
+            i % 3 == 0 ? "blocking" : "verified", null, [new ReportNode(Guid.NewGuid(), "b1", "fixed", "all_nodes_resolved", "lab-app-b102 (1.0.2)", At.AddDays(1), null, [evidence.Id])],
             i % 3 == 0 ? [new ReportGap(Guid.NewGuid(), "b1", "no_evidence", "Send a heartbeat.")] : [], i % 3 == 0 ? [] : [evidence.Id])).ToList();
         var campaign = new PackCampaign(
             new ReportCampaign(Guid.NewGuid(), "CVE-2099-0001 in Lab App", "open", "lab-app", "Lab App", "CVE-2099-0001", "security-lead", null, "lab-app-b102 (1.0.2)", At.AddDays(-3)),
@@ -53,6 +53,28 @@ public partial class EvidencePackRenderingTests
         Assert.Contains("=cmd|&#39; /C calc&#39;!A1", html, StringComparison.Ordinal);
         Assert.Contains("Szpital Południowy — Łódź", System.Net.WebUtility.HtmlDecode(html), StringComparison.Ordinal);
         Assert.Contains("Installations not evaluated", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_printed_pack_speaks_the_customers_language_and_shows_no_codes()
+    {
+        var sha = "f".PadLeft(64, 'f');
+        var en = System.Net.WebUtility.HtmlDecode(EvidencePacks.Html(Sample(), sha));
+        var pl = System.Net.WebUtility.HtmlDecode(EvidencePacks.Html(Sample(), sha, "pl"));
+
+        Assert.Contains("<html lang=\"pl\">", pl, StringComparison.Ordinal);
+        Assert.Contains("Pakiet dowodowy: ", pl, StringComparison.Ordinal);
+        Assert.Contains(EvidencePacks.StatementPl, pl, StringComparison.Ordinal);
+        Assert.Contains("Instalacje nieocenione", pl, StringComparison.Ordinal);
+        Assert.DoesNotContain("Installation", pl, StringComparison.Ordinal);
+        Assert.Contains(sha, pl, StringComparison.Ordinal);
+        foreach (var page in new[] { en, pl })
+        {
+            Assert.DoesNotMatch("<td>[a-z]+(_[a-z]+)+</td>", page);
+        }
+
+        var pdf = Encoding.Latin1.GetString(EvidencePacks.Pdf(Sample(), sha, "pl"));
+        Assert.Contains("/Lang (pl)", pdf, StringComparison.Ordinal);
     }
 
     [Fact]

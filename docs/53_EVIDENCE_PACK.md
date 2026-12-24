@@ -39,8 +39,9 @@ Nagłówek `X-Aftory-Report-Sha256` podaje skrót zapisanego dokumentu. Bajty ni
 
 - **JSON:** zapisany dokument bajt w bajt; jego SHA-256 to skrót pakietu.
 - **CSV:** wiersz na instalację i kampanię oraz wiersz `not_evaluated` na każdą instalację bez kampanii. Kolumny: `pack_id`, `pack_sha256`, `customer`, `vulnerability_id`, `product`, `campaign_status`, `installation_id`, `environment`, `in_scope_since`, `state`, `reason`, `valid_until`, `latest_evidence_at`, `closure_verdict`, `exception_id`, `nodes`, `gaps`, `evidence_ids`, `policy_revision`, `evaluated_at`. Każda komórka przez ochronę przed formułami (T-SEC-05).
+- **Język** HTML i PDF: `lang=pl|en`, domyślnie `en` (ADR-036, PSCP-118). W aplikacji wybiera się go nad listą pakietów, bo klient może czytać w innym języku niż osoba, która wysyła pakiet. Stany, powody i luki są słowami, tymi samymi co na ekranach (`ReportWords`); kod bez tłumaczenia jest drukowany bez zmian. JSON i CSV zostają przy kodach. HTML i PDF powstają z jednej treści.
 - **HTML:** strona do druku jak raport kampanii, wszystkie wartości escapowane, bez skryptów, z CSP `sandbox` (T-SEC-05).
-- **PDF:** A4 poziomo, PDF 1.7, nagłówek z zastrzeżeniem i mianownikiem, podsumowanie kampanii, tabela wyników per kampania (nagłówek tabeli powtarzany na każdej stronie), instalacje bez kampanii, lista dowodów; stopka z numerem strony. Ten sam pakiet daje te same bajty (bez daty w metadanych).
+- **PDF:** A4 poziomo, PDF 1.7, nagłówek z zastrzeżeniem i mianownikiem, podsumowanie kampanii, tabela wyników per kampania (nagłówek tabeli powtarzany na każdej stronie), instalacje bez kampanii, lista dowodów; stopka z numerem strony. Ten sam pakiet w tym samym języku daje te same bajty (bez daty w metadanych).
 
 ## 4. Generator PDF i licencje
 

@@ -11,6 +11,8 @@ import type { Product } from '../api/products';
 import { reportFormats, type ReportFormat } from '../api/reports';
 import { questionHref } from '../api/questions';
 import { summaryHref } from '../api/reporting';
+import { PrintLanguage } from '../components/PrintLanguage';
+import type { Locale } from '../i18n/core';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
 import { Link } from '../router';
@@ -67,7 +69,9 @@ const inputOf = (d: Draft, active: boolean): ScheduleInput => ({
  * history of snapshots. Each snapshot keeps its time, denominator and unknown states; downloads are made from its stored bytes.
  */
 export function FleetReports({ tenant, client = defaultClient }: { tenant: Membership; client?: FleetReportsClient }) {
-  const { t, formatDateTime } = useI18n();
+  const { t, locale, formatDateTime } = useI18n();
+  const [printed, setPrinted] = useState<Locale | null>(null);
+  const language = printed ?? locale;
   const [schedules, setSchedules] = useState<FleetReportSchedule[] | null>(null);
   const [reports, setReports] = useState<FleetReport[] | null>(null);
   const [products, setProducts] = useState<Product[]>([]);
@@ -102,7 +106,7 @@ export function FleetReports({ tenant, client = defaultClient }: { tenant: Membe
 
   const download = (r: FleetReport, f: ReportFormat) => {
     setNotice(null);
-    client.downloadFleetReport(tenant.tenantId, r, f).catch(() => setNotice('reports.downloadFailed'));
+    client.downloadFleetReport(tenant.tenantId, r, f, language).catch(() => setNotice('reports.downloadFailed'));
   };
 
   const saved = (s: FleetReportSchedule) => {
@@ -219,6 +223,7 @@ export function FleetReports({ tenant, client = defaultClient }: { tenant: Membe
         <p className="hint">{t('freports.historyLead')}</p>
         {!may && <p className="hint">{t('reports.viewerHint')}</p>}
         {reports && reports.length === 0 && <p className="hint">{t('reports.none')}</p>}
+        {reports && reports.length > 0 && <PrintLanguage value={language} onChange={setPrinted} />}
         {reports && reports.length > 0 && (
           <div className="table-wrap">
             <table className="table table--stack">

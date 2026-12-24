@@ -1970,6 +1970,12 @@ tr[aria-selected='true'] {
 }
 
 /* Campaign reports and the overview (PSCP-035). */
+.print-language {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
 .report-actions {
   margin: 8px 0 12px;
 }

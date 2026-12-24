@@ -5,6 +5,7 @@ using Aftory.Api.Http;
 using Aftory.Domain.Campaigns;
 using Aftory.Domain.Identity;
 using Aftory.Infrastructure.Campaigns;
+using Aftory.Infrastructure.Reports;
 
 namespace Aftory.Api.Endpoints;
 
@@ -38,7 +39,7 @@ internal static class EvidencePackEndpoints
                 await packs.FindAsync(packId, ct) is { } pack ? TypedResults.Ok(ToDto(pack)) : Problems.NotFound())
             .WithName("GetEvidencePack").WithTags("Installed base").RequireTenant(Roles.All);
 
-        app.MapGet("/api/v1/evidence-packs/{packId:guid}/export", async (Guid packId, string? format, HttpContext http, EvidencePacks packs,
+        app.MapGet("/api/v1/evidence-packs/{packId:guid}/export", async (Guid packId, string? format, string? lang, HttpContext http, EvidencePacks packs,
                 CancellationToken ct) =>
             {
                 PackFormat? parsed = format switch
@@ -54,12 +55,17 @@ internal static class EvidencePackEndpoints
                     return TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["format"] = ["One of json, csv, html, pdf."] });
                 }
 
+                if (ReportWords.Parse(lang) is not { } language)
+                {
+                    return TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["lang"] = ["One of en, pl."] });
+                }
+
                 if (await packs.FindAsync(packId, ct) is not { } pack)
                 {
                     return Problems.NotFound();
                 }
 
-                if (await packs.ExportAsync(pack, parsed.Value, ct) is not { } file)
+                if (await packs.ExportAsync(pack, parsed.Value, language, ct) is not { } file)
                 {
                     return TypedResults.Problem(statusCode: 500, title: "Evidence pack integrity check failed",
                         detail: "The stored pack no longer matches its SHA-256 and is not handed out. The attempt is audited.");

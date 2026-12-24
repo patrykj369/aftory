@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Campaign reports and the overview (PSCP-035, FR-065).
+import type { Locale } from '../i18n/core';
 import { api } from './client';
 import type { InstallationState } from './installedBase';
 
@@ -65,8 +66,8 @@ export const createReport = (tenantId: string, campaignId: string) =>
 export const getOverview = (tenantId: string, signal?: AbortSignal) => api<Overview>('/overview', { tenantId, signal });
 
 /** Saves one rendering of a stored report; the server audits every export. */
-export async function downloadReport(tenantId: string, report: CampaignReport, format: ReportFormat) {
-  const response = await fetch(`/api/v1/campaign-reports/${enc(report.id)}/export?format=${format}`, {
+export async function downloadReport(tenantId: string, report: CampaignReport, format: ReportFormat, language: Locale) {
+  const response = await fetch(`/api/v1/campaign-reports/${enc(report.id)}/export?format=${format}&lang=${language}`, {
     credentials: 'same-origin',
     headers: { 'X-Aftory-Tenant': tenantId },
   });

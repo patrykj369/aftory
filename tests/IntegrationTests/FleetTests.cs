@@ -375,6 +375,10 @@ public class FleetTests(PostgresApiFactory factory) : IClassFixture<PostgresApiF
         Assert.Contains("'=HYPERLINK(1)", csv, StringComparison.Ordinal);
         var html = await lab.Admin.GetAsync(U($"/api/v1/fleet-reports/{report.Id}/export?format=html"));
         Assert.StartsWith("sandbox", html.Headers.GetValues("Content-Security-Policy").Single(), StringComparison.Ordinal);
+        var polish = await lab.Admin.GetStringAsync(U($"/api/v1/fleet-reports/{report.Id}/export?format=html&lang=pl"));
+        Assert.Contains("Raport floty", polish, StringComparison.Ordinal);
+        Assert.DoesNotContain("no_nodes_in_scope", polish, StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.BadRequest, (await lab.Admin.GetAsync(U($"/api/v1/fleet-reports/{report.Id}/export?format=html&lang=de"))).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await lab.Admin.GetAsync(U($"/api/v1/fleet-reports/{report.Id}/export?format=pdf"))).StatusCode);
 
         // A later change makes a new snapshot; the old one stays byte for byte.
@@ -405,8 +409,8 @@ public class FleetTests(PostgresApiFactory factory) : IClassFixture<PostgresApiF
         var actions = await db.AuditEvents.IgnoreQueryFilters().Where(a => a.TenantId == lab.Tenant && a.ObjectId == report.Id.ToString())
             .Select(a => a.Action).ToListAsync();
         Assert.Contains("fleet_report.created", actions);
-        // Four by the administrator and one by the viewer.
-        Assert.Equal(5, actions.Count(a => a == "fleet_report.exported"));
+        // Five by the administrator and one by the viewer.
+        Assert.Equal(6, actions.Count(a => a == "fleet_report.exported"));
     }
 
     [Fact]

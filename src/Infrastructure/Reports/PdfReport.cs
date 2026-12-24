@@ -12,7 +12,7 @@ namespace Aftory.Infrastructure.Reports;
 /// as a subset (Type0/CIDFontType2, Identity-H) with a ToUnicode map, so any script Inter covers prints and can be
 /// copied. No third-party library, no script, no link, no external resource. The same input gives the same bytes.
 /// </summary>
-public sealed class PdfReport
+public sealed class PdfReport : IReportCanvas
 {
     private const double PageWidth = 841.89;
     private const double PageHeight = 595.28;
@@ -29,12 +29,14 @@ public sealed class PdfReport
     private readonly string title;
     private readonly FontUse regular = new(InterRegular.Value, "F1", "AFTRYA");
     private readonly FontUse bold = new(InterBold.Value, "F2", "AFTRYB");
+    private readonly string language;
     private readonly List<StringBuilder> pages = [];
     private StringBuilder page = null!;
     private double y;
 
-    public PdfReport(string title)
+    public PdfReport(string title, string language = ReportWords.DefaultLanguage)
     {
+        this.language = language;
         this.title = title;
         NewPage();
     }
@@ -126,10 +128,11 @@ public sealed class PdfReport
     public byte[] ToBytes()
     {
         // Page numbers go on last, once the number of pages is known.
+        var words = new ReportWords(language);
         for (var i = 0; i < pages.Count; i++)
         {
             page = pages[i];
-            var footer = $"{title} · page {i + 1} of {pages.Count}";
+            var footer = $"{title} · {words.PageNumber(i + 1, pages.Count)}";
             Show(footer, regular, 7, Margin, 24, MutedInk);
         }
 
@@ -174,7 +177,7 @@ public sealed class PdfReport
             throw new InvalidOperationException("PDF object numbering went wrong.");
         }
 
-        var catalog = AddText($"<< /Type /Catalog /Pages {pagesId} 0 R >>");
+        var catalog = AddText($"<< /Type /Catalog /Lang ({language}) /Pages {pagesId} 0 R >>");
         var info = AddText($"<< /Title {TextString(title)} /Producer (Aftory) >>");
 
         using var pdf = new MemoryStream();

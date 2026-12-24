@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
 using System.Globalization;
-using System.Net;
 using System.Text;
 using System.Text.Json;
 using Aftory.Domain.InstalledBase;
@@ -12,6 +11,7 @@ using Aftory.Infrastructure.Identity;
 using Aftory.Infrastructure.Persistence;
 using Aftory.Infrastructure.Persistence.Configurations;
 using Aftory.Infrastructure.Platform;
+using Aftory.Infrastructure.Reports;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -88,6 +88,12 @@ public sealed class FleetReports(AftoryDbContext db, FleetEvaluator fleet, Notif
         "This snapshot states what the runtime evidence and the release lifecycle policy showed at the evaluation time for the " +
         "listed scope only. Update state and end of support are not vulnerability statements, and nothing here says that an " +
         "installation is secure. Unknown, stale, conflicting and missing evidence is reported as such and never counted as current.";
+
+    /// <summary>The Polish wording of <see cref="Statement"/> for a printed report; the stored document keeps the English one.</summary>
+    public const string StatementPl =
+        "Ten raport mówi, co dowody z działającego oprogramowania i polityka cyklu życia wydań pokazywały w chwili oceny, tylko dla podanego " +
+        "zakresu. Stan aktualizacji i koniec wsparcia nie są informacją o podatnościach i nic tu nie mówi, że instalacja jest bezpieczna. " +
+        "Dowody nieznane, przeterminowane, sprzeczne i brakujące są pokazane jako takie i nigdy nie są liczone jako aktualne.";
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerOptions.Web) { WriteIndented = true };
 
@@ -215,7 +221,7 @@ public sealed class FleetReports(AftoryDbContext db, FleetEvaluator fleet, Notif
     public Task<FleetReport?> FindAsync(Guid id, CancellationToken ct) => db.FleetReports.AsNoTracking().SingleOrDefaultAsync(r => r.Id == id, ct);
 
     /// <summary>Renders a stored snapshot after checking its bytes against the SHA-256; every export is audited.</summary>
-    public async Task<ReportFile?> ExportAsync(FleetReport report, ReportFormat format, CancellationToken ct)
+    public async Task<ReportFile?> ExportAsync(FleetReport report, ReportFormat format, string language, CancellationToken ct)
     {
         var wire = SnakeEnumPublic.ToWire(format);
         if (!string.Equals(CampaignReports.Sha256(report.Content), report.ContentSha256, StringComparison.Ordinal))
@@ -232,10 +238,10 @@ public sealed class FleetReports(AftoryDbContext db, FleetEvaluator fleet, Notif
         {
             ReportFormat.Json => new ReportFile(Encoding.UTF8.GetBytes(report.Content), "application/json; charset=utf-8", name + ".json"),
             ReportFormat.Csv => new ReportFile(Encoding.UTF8.GetBytes(Csv(d, report.ContentSha256)), "text/csv; charset=utf-8", name + ".csv"),
-            _ => new ReportFile(Encoding.UTF8.GetBytes(Html(d, report.ContentSha256)), "text/html; charset=utf-8", name + ".html"),
+            _ => new ReportFile(Encoding.UTF8.GetBytes(Html(d, report.ContentSha256, language)), "text/html; charset=utf-8", $"{name}-{language}.html"),
         };
         audit.Add("fleet_report.exported", Tenant, objectType: "fleet_report", objectId: report.Id.ToString(),
-            details: new { format = wire, sha256 = report.ContentSha256 });
+            details: new { format = wire, language = format == ReportFormat.Html ? language : null, sha256 = report.ContentSha256 });
         await db.SaveChangesAsync(ct);
         return file;
     }
@@ -366,127 +372,109 @@ public sealed class FleetReports(AftoryDbContext db, FleetEvaluator fleet, Notif
         return csv.ToString();
     }
 
-    /// <summary>A printable page with no script, no external resource and every value HTML-encoded (T-SEC-05).</summary>
-    public static string Html(FleetReportDocument d, string sha256)
+    /// <summary>A printable page (T-SEC-05) in the reader's language.</summary>
+    public static string Html(FleetReportDocument d, string sha256, string language = ReportWords.DefaultLanguage)
     {
-        static string E(string? s) => WebUtility.HtmlEncode(s ?? "");
-        var h = new StringBuilder();
-        var scope = $"{d.Scope.Product?.Name ?? "All products"} · {d.Scope.Customer?.Name ?? "all customers"}";
-        h.Append("<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">");
-        h.Append("<title>").Append(E($"Aftory fleet report · {scope}")).Append("</title><style>");
-        h.Append(":root{color-scheme:light;--ink:#0b1a3a;--muted:#4a5878;--line:#d5ddef;--accent:#1d4ed8;--soft:#eef3ff}");
-        h.Append("body{font:14px/1.5 system-ui,-apple-system,'Segoe UI',sans-serif;color:var(--ink);margin:32px auto;max-width:1100px;padding:0 16px}");
-        h.Append("h1{font-size:22px;margin:0 0 4px}h2{font-size:16px;margin:28px 0 8px;border-bottom:2px solid var(--accent);padding-bottom:4px}");
-        h.Append("table{border-collapse:collapse;width:100%;margin:8px 0}th,td{border:1px solid var(--line);padding:4px 6px;text-align:left;vertical-align:top}");
-        h.Append("th{background:var(--soft)}.muted{color:var(--muted)}.mono{font-family:ui-monospace,Consolas,monospace;font-size:12px;word-break:break-all}");
-        h.Append(".statement{border-left:4px solid var(--accent);background:var(--soft);padding:8px 12px}dl{display:grid;grid-template-columns:max-content 1fr;gap:2px 16px}");
-        h.Append("dt{color:var(--muted)}dd{margin:0}@media print{body{margin:0}h2{break-after:avoid}tr{break-inside:avoid}}</style></head><body>");
-        h.Append("<h1>Fleet report</h1><p class=\"muted\">").Append(E(scope)).Append("</p>");
-        h.Append("<p class=\"statement\">").Append(E(d.Statement)).Append("</p><dl>");
-        void Fact(string label, string? value, bool mono = false) =>
-            h.Append("<dt>").Append(E(label)).Append("</dt><dd").Append(mono ? " class=\"mono\"" : "").Append('>').Append(E(value)).Append("</dd>");
-        Fact("Evidence evaluated at", Time(d.Basis.EvaluatedAt));
-        Fact("Report generated at", Time(d.GeneratedAt));
-        Fact("Trigger", d.Schedule is { } s ? $"schedule \"{s.Name}\" ({s.Cadence}, {s.TimeZone}), due {Time(s.ScheduledFor)}" : d.Trigger);
-        Fact("Evidence policy revision", N(d.Basis.EvidencePolicyRevision));
-        Fact("Lifecycle policy revisions", d.Basis.LifecyclePolicies.Count == 0
-            ? "—"
-            : string.Join(", ", d.Basis.LifecyclePolicies.Select(p => $"{p.Product}: {(p.Revision is { } r ? N(r) : "none")}")));
-        Fact("Algorithm", d.Basis.Algorithm);
-        Fact("Scope", d.Basis.Truncated ? $"first {N(d.Basis.MaxInstallations)} installations only (truncated)" : "complete");
-        Fact("Report id", d.ReportId.ToString(), true);
-        Fact("SHA-256 of the JSON report", sha256, true);
-        h.Append("</dl>");
+        var w = new ReportWords(language);
+        var scope = $"{d.Scope.Product?.Name ?? w.T("All products", "Wszystkie produkty")} · {d.Scope.Customer?.Name ?? w.T("all customers", "wszyscy klienci")}";
+        var c = new ReportPage(w, $"{w.T("Aftory fleet report", "Raport floty Aftory")} · {scope}");
+        c.Title(w.T("Fleet report", "Raport floty"));
+        c.Muted(scope);
+        c.Statement(w.T(d.Statement, StatementPl));
+        c.Facts(
+        [
+            (w.T("Evidence evaluated at", "Stan dowodów na"), ReportWords.Time(d.Basis.EvaluatedAt)),
+            (w.T("Report generated at", "Raport wygenerowano"), ReportWords.Time(d.GeneratedAt)),
+            (w.T("Origin", "Pochodzenie"), d.Schedule is { } s
+                ? $"{w.Code("trigger", d.Trigger)}: {s.Name} ({w.Code("cadence", s.Cadence)}, {s.TimeZone}), {w.T("due", "termin")} {ReportWords.Time(s.ScheduledFor)}"
+                : w.Code("trigger", d.Trigger)),
+            (w.T("Evidence policy revision", "Rewizja polityki dowodów"), N(d.Basis.EvidencePolicyRevision)),
+            (w.T("Lifecycle policy revisions", "Rewizje polityki cyklu życia"), d.Basis.LifecyclePolicies.Count == 0
+                ? "—"
+                : string.Join(", ", d.Basis.LifecyclePolicies.Select(p => $"{p.Product}: {(p.Revision is { } r ? N(r) : w.None)}"))),
+            (w.T("Algorithm", "Algorytm"), d.Basis.Algorithm),
+            (w.T("Scope", "Zakres"), d.Basis.Truncated
+                ? w.T($"cut to the first {N(d.Basis.MaxInstallations)} installations", $"ucięty do pierwszych {N(d.Basis.MaxInstallations)} instalacji")
+                : w.T("complete", "pełny")),
+            (w.T("Report id", "Identyfikator raportu"), d.ReportId.ToString()),
+            (w.T("SHA-256 of the JSON report", "SHA-256 raportu JSON"), sha256),
+        ]);
 
-        h.Append("<h2>Totals</h2><p>").Append(N(d.Totals.Installations)).Append(" installation(s) in scope; ").Append(N(d.Totals.NodesFresh))
-            .Append(" of ").Append(N(d.Totals.NodesInScope)).Append(" node(s) with current verified evidence.</p>");
-        foreach (var (title, counts) in new[]
+        c.Heading(w.T("Totals", "Liczby"));
+        c.Text(w.T($"Installations in scope: {N(d.Totals.Installations)}. Nodes with current verified evidence: {N(d.Totals.NodesFresh)} of {N(d.Totals.NodesInScope)}.",
+            $"Instalacje w zakresie: {N(d.Totals.Installations)}. Węzły z aktualnym zweryfikowanym dowodem: {N(d.Totals.NodesFresh)} z {N(d.Totals.NodesInScope)}."));
+        foreach (var (title, group, counts) in new[]
                  {
-                     ("Update state", d.Totals.Update), ("Support", d.Totals.Support), ("Evidence freshness", d.Totals.Freshness),
-                     ("Node consistency", d.Totals.Consistency),
+                     (w.T("Update state", "Stan aktualizacji"), "update", d.Totals.Update), (w.T("Support", "Wsparcie"), "support", d.Totals.Support),
+                     (w.T("Evidence freshness", "Aktualność dowodów"), "freshness", d.Totals.Freshness),
+                     (w.T("Node consistency", "Spójność węzłów"), "consistency", d.Totals.Consistency),
                  })
         {
-            h.Append("<table><tr><th>").Append(E(title)).Append("</th>");
-            foreach (var k in counts.Keys)
-            {
-                h.Append("<th>").Append(E(k)).Append("</th>");
-            }
-
-            h.Append("</tr><tr><td class=\"muted\">installations</td>");
-            foreach (var v in counts.Values)
-            {
-                h.Append("<td>").Append(N(v)).Append("</td>");
-            }
-
-            h.Append("</tr></table>");
+            c.Table([title, .. counts.Keys.Select(k => w.Code(group, k))], [], [[w.T("installations", "instalacje"), .. counts.Values.Select(N)]]);
         }
 
-        h.Append("<h2>Uncertainty</h2><p>").Append(N(d.Uncertainty.InstallationsWithoutCurrentEvidence))
-            .Append(" installation(s) without current evidence on every node, ").Append(N(d.Uncertainty.NodesUnknown)).Append(" node(s) unknown, ")
-            .Append(N(d.Uncertainty.UpdateUnknown)).Append(" installation(s) with unknown update state, ").Append(N(d.Uncertainty.SupportUnknown))
-            .Append(" with unknown support.</p>");
+        c.Heading(w.T("Uncertainty", "Czego nie wiadomo"));
+        c.Text(w.T($"Installations without current evidence on every node: {N(d.Uncertainty.InstallationsWithoutCurrentEvidence)}. Unknown nodes: {N(d.Uncertainty.NodesUnknown)}. " +
+                $"Installations with an unknown update state: {N(d.Uncertainty.UpdateUnknown)}, with unknown support: {N(d.Uncertainty.SupportUnknown)}.",
+            $"Instalacje bez aktualnego dowodu na każdym węźle: {N(d.Uncertainty.InstallationsWithoutCurrentEvidence)}. Nieznane węzły: {N(d.Uncertainty.NodesUnknown)}. " +
+                $"Instalacje z nieznanym stanem aktualizacji: {N(d.Uncertainty.UpdateUnknown)}, z nieznanym wsparciem: {N(d.Uncertainty.SupportUnknown)}."));
         if (d.Uncertainty.GapReasons.Count > 0)
         {
-            h.Append("<table><tr><th>Gap reason</th><th>Installations</th></tr>");
-            foreach (var (reason, count) in d.Uncertainty.GapReasons)
-            {
-                h.Append("<tr><td>").Append(E(reason)).Append("</td><td>").Append(N(count)).Append("</td></tr>");
-            }
-
-            h.Append("</table>");
+            c.Table([w.T("Gap", "Luka"), w.T("Installations", "Instalacje")], [], [.. d.Uncertainty.GapReasons.Select(g => new[] { w.Code("fleet", g.Key), N(g.Value) })]);
         }
 
-        h.Append("<h2>Release adoption</h2>");
+        c.Heading(w.T("Release adoption", "Które wydania działają"));
         if (d.Adoption.Count == 0)
         {
-            h.Append("<p class=\"muted\">No installations in scope.</p>");
+            c.Muted(w.T("No installations in scope.", "Brak instalacji w zakresie."));
         }
 
         foreach (var a in d.Adoption)
         {
-            h.Append("<p><strong>").Append(E(a.Product)).Append("</strong> · ").Append(E(a.Channel is null ? "no lifecycle policy" : "channel " + a.Channel))
-                .Append(" · ").Append(N(a.NodesKnown)).Append(" of ").Append(N(a.NodesInScope)).Append(" nodes known")
-                .Append(a.UpdateDeadline is { } dl ? " · deadline " + E(Time(dl)) : "").Append("</p>");
-            h.Append("<table><tr><th>Release</th><th>Nodes</th><th>Installations</th><th>Support</th><th>Recommended</th></tr>");
-            foreach (var r in a.Releases)
+            c.Text(string.Join(" · ", new[]
             {
-                h.Append("<tr><td>").Append(E(r.Release)).Append("</td><td>").Append(N(r.Nodes)).Append("</td><td>").Append(N(r.Installations))
-                    .Append("</td><td>").Append(E(r.Support)).Append(r.SupportUntil is { } su ? " (" + E(Time(su)) + ")" : "").Append("</td><td>")
-                    .Append(r.Recommended ? "yes" : "").Append("</td></tr>");
-            }
-
-            h.Append("<tr><td class=\"muted\">not known</td><td>").Append(N(a.NodesInScope - a.NodesKnown)).Append("</td><td></td><td></td><td></td></tr></table>");
+                a.Product, a.Channel is null ? w.T("no lifecycle policy", "bez polityki cyklu życia") : w.T("channel ", "kanał ") + a.Channel,
+                w.T($"known nodes: {N(a.NodesKnown)} of {N(a.NodesInScope)}", $"znane węzły: {N(a.NodesKnown)} z {N(a.NodesInScope)}"),
+                a.UpdateDeadline is { } deadline ? w.T("deadline ", "termin ") + ReportWords.Time(deadline) : "",
+            }.Where(x => x.Length > 0)));
+            c.Table([w.T("Release", "Wydanie"), w.T("Nodes", "Węzły"), w.T("Installations", "Instalacje"), w.T("Support", "Wsparcie"), w.T("Recommended", "Zalecane")], [],
+            [
+                .. a.Releases.Select(r => new[]
+                {
+                    r.Release, N(r.Nodes), N(r.Installations), w.Code("support", r.Support) + (r.SupportUntil is { } until ? $" ({ReportWords.Time(until)})" : ""),
+                    r.Recommended ? w.T("yes", "tak") : "",
+                }),
+                [w.T("not known", "nieznane"), N(a.NodesInScope - a.NodesKnown), "", "", ""],
+            ]);
         }
 
-        Rows(h, "Update backlog", d.Backlog, "Nothing has to move under the policy in force.");
-        Rows(h, "Evidence gaps", d.Gaps, "Every node in scope has current verified evidence.");
-        Rows(h, "All installations in scope", d.Installations, "No installations in scope.");
-        h.Append("</body></html>");
-        return h.ToString();
+        Rows(c, w, w.T("Update backlog", "Zaległe aktualizacje"), d.Backlog,
+            w.T("Nothing has to move under the policy in force.", "Według obowiązującej polityki nic nie wymaga aktualizacji."));
+        Rows(c, w, w.T("Evidence gaps", "Braki w dowodach"), d.Gaps,
+            w.T("Every node in scope has current verified evidence.", "Każdy węzeł w zakresie ma aktualny zweryfikowany dowód."));
+        Rows(c, w, w.T("All installations in scope", "Wszystkie instalacje w zakresie"), d.Installations,
+            w.T("No installations in scope.", "Brak instalacji w zakresie."));
+        c.Muted(w.Footer);
+        return c.ToHtml();
     }
 
-    private static void Rows(StringBuilder h, string title, IReadOnlyList<FleetReportRow> rows, string empty)
+    private static void Rows(ReportPage c, ReportWords w, string title, IReadOnlyList<FleetReportRow> rows, string empty)
     {
-        static string E(string? s) => WebUtility.HtmlEncode(s ?? "");
-        h.Append("<h2>").Append(E(title)).Append("</h2>");
+        c.Heading(title);
         if (rows.Count == 0)
         {
-            h.Append("<p class=\"muted\">").Append(E(empty)).Append("</p>");
+            c.Muted(empty);
             return;
         }
 
-        h.Append("<table><tr><th>Installation</th><th>Customer · product</th><th>Update</th><th>Support</th><th>Evidence</th><th>Nodes</th>")
-            .Append("<th>Deadline</th><th>Target</th><th>Reasons</th></tr>");
-        foreach (var r in rows)
-        {
-            h.Append("<tr><td>").Append(E(r.ExternalId)).Append("</td><td>").Append(E(r.Customer)).Append(" · ").Append(E(r.Product))
-                .Append(r.Channel is null ? "" : " · " + E(r.Channel)).Append("</td><td>").Append(E(r.Update)).Append("</td><td>").Append(E(r.Support))
-                .Append("</td><td>").Append(E(r.Freshness)).Append(" (").Append(N(r.NodesFresh)).Append('/').Append(N(r.NodesInScope)).Append(")</td><td>")
-                .Append(E(r.Consistency)).Append("</td><td>").Append(E(Time(r.UpdateDeadline))).Append("</td><td>").Append(E(r.RecommendedRelease ?? "—"))
-                .Append("</td><td>").Append(E(string.Join(", ", r.Reasons))).Append("</td></tr>");
-        }
-
-        h.Append("</table>");
+        c.Table([w.T("Installation", "Instalacja"), w.T("Customer · product", "Klient · produkt"), w.T("Update", "Aktualizacja"), w.T("Support", "Wsparcie"),
+                w.T("Evidence", "Dowody"), w.T("Nodes", "Węzły"), w.T("Deadline", "Termin"), w.T("Target", "Cel"), w.T("Reasons", "Powody")], [],
+            [.. rows.Select(r => new[]
+            {
+                r.ExternalId, $"{r.Customer} · {r.Product}{(r.Channel is null ? "" : " · " + r.Channel)}", w.Code("update", r.Update), w.Code("support", r.Support),
+                $"{w.Code("freshness", r.Freshness)} ({N(r.NodesFresh)}/{N(r.NodesInScope)})", w.Code("consistency", r.Consistency), ReportWords.Time(r.UpdateDeadline),
+                r.RecommendedRelease ?? "—", string.Join("\n", r.Reasons.Select(x => w.Code("fleet", x))),
+            })]);
     }
 
     private static string W<T>(T value) where T : struct, Enum => SnakeEnumPublic.ToWire(value);
