@@ -47,6 +47,7 @@ W tym repozytorium słowo „chroniony” zawsze dotyczy wskazanej podatności, 
 | [Rejestr decyzji PSCP-001](docs/16_DECISION_RECORD.md) | Decyzje startowe implementacji, statusy ADR, przypisanie otwartych kwestii |
 | [CRA: zakres i luki](docs/77_CRA_SCOPE.md) | Kogo dotyczy rozporządzenie, co Aftory daje, czego brakuje, plan do 11.12.2027 |
 | [Porównanie z konkurencją](docs/78_COMPETITORS.md) | Najbliżsi konkurenci, różnice i najważniejsze rzeczy do dodania |
+| [Koszty dla firmy](docs/95_COST_COMPARISON.md) | Cenniki dla trzech wielkości firm, serwer, praca i codzienne użycie |
 | [Zasady licencjonowania](docs/14_LICENSING.md) | Model komercyjny, dystrybucja, obowiązki i wyjątki PolyForm |
 | [Art direction witryny](docs/15_WEBSITE_ART_DIRECTION.md) | Paleta, materiały, światło, obiekty 3D, Afi, storyboard, system ruchu i budżet wydajności (v13) |
 | [Przyjmowanie zgłoszeń podatności](docs/81_VULNERABILITY_REPORTS.md) | Skrzynka zgłoszeń, terminy, `security.txt`, wzór polityki, formularz publiczny |
