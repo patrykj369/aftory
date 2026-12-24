@@ -101,7 +101,7 @@ export class Hall implements World {
     ]);
     this.fogBase = this.look.fog[3];
     const S = this.scene, add = <T extends Object3D>(o: T, mirror = true) => { S.add(o); if (!mirror) o.layers.set(ONLY.picture); return o; };
-    this.solid = solid(e); this.solid.uniforms.uPath!.value.w = 1;
+    this.solid = solid(e, true); this.solid.uniforms.uPath!.value.w = 1;
     this.rows = new Racks(([0, 1, 2, 3, 4] as const).map((l) => (l < 2 ? [rack(0, l)] : [0, 1, 2].map((k) => rack(k, l)))), this.solid, RACKS, RACKS.length - REST.length);
     S.add(...this.rows.meshes);
 
@@ -116,8 +116,8 @@ export class Hall implements World {
     for (let k = 0; k < n; k++) { const z = 6.4 - k * 2.6; lamps.setMatrixAt(k, M.makeTranslation(0, 4.55, z)); beams.setMatrixAt(k, M.makeTranslation(0, 4.55 - 1.65, z)); }
     this.lampMesh = add(lamps); add(beams, false);
 
-    const sky = new Mesh(new BoxGeometry(120, 60, 120), e.material(FLAT_V, SKY_F, {}, { side: BackSide, depthWrite: false })); sky.renderOrder = -10; add(sky);
-    const floor = new Mesh(new PlaneGeometry(480, 480).rotateX(-Math.PI / 2), e.material(FLAT_V, FLOOR_F, { uFloorRough: { value: 0.14 }, uTiles: { value: 1 }, uShine: { value: 1 }, uPool: { value: new Vector4(0, 0, 1, 0) } })); add(floor, false);
+    const sky = new Mesh(new BoxGeometry(120, 60, 120), e.material(FLAT_V, SKY_F, {}, { side: BackSide, depthWrite: false })); sky.renderOrder = 4; add(sky);   // last of the solid things: only where nothing else is
+    const floor = new Mesh(new PlaneGeometry(480, 480).rotateX(-Math.PI / 2), e.material(FLAT_V, FLOOR_F, { uFloorRough: { value: 0.14 }, uTiles: { value: 1 }, uShine: { value: 1 }, uPool: { value: new Vector4(0, 0, 1, 0) } })); floor.renderOrder = 2; add(floor, false);   // after everything that stands on it
 
     // the way of a release: along the customer's row, past the workstation, into the cloud's aisle
     this.path = new Path(e, [[13, 5.4], [8.8, 1.32], [-1.5, 1.32], [-1.5, AISLE], [10.4, AISLE]]);

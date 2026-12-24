@@ -7,11 +7,12 @@
 // the film grade come last. Everything a frame needs is allocated in resize(), so
 // drawing allocates nothing.
 import {
-  BackSide, BoxGeometry, Color, CustomBlending, HalfFloatType, GLSL3, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, MeshBasicMaterial, NoBlending, NoToneMapping,
-  OneFactor, OrthographicCamera, PerspectiveCamera, type Object3D, PlaneGeometry, PMREMGenerator, RGBAFormat, RGFormat, Scene, ShaderMaterial, Vector2, Vector3, Vector4, WebGLRenderer, WebGLRenderTarget, ZeroFactor,
+  BackSide, BoxGeometry, Color, CustomBlending, HalfFloatType, GLSL3, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, MeshBasicMaterial, NoBlending, NoToneMapping, OneFactor, OrthographicCamera, PerspectiveCamera,
+  type Object3D, PlaneGeometry, PMREMGenerator, RGBAFormat, RGBFormat, RGFormat, Scene, ShaderMaterial, UnsignedInt101111Type, Vector2, Vector3, Vector4, WebGLRenderer, WebGLRenderTarget, ZeroFactor,
   type IUniform, type ShaderMaterialParameters, type Texture,
 } from 'three';
-import { AROUND_F, BLUR_F, COMMON, DOWN_F, FOCUS_F, GRADE_F, KEEP_F, LENS_F, POST_V, TRAIL_F, UP_F } from './glsl';
+import { AROUND_F, BLUR_F, COMMON, DOWN_F, FOCUS_F, GRADE_F, GRADE_V, KEEP_F, LENS_F, POST_V, TRAIL_F, UP_F } from './glsl';
+import { TONE, grain, noiseTile, tone } from './tables';
 import type { View, V3 } from './shots';
 
 export interface Look {
@@ -86,7 +87,7 @@ export class Engine {
     uTime: { value: 0 }, uEnv: { value: null }, uEnvLod: { value: 5 }, uProbe: { value: new Vector3() }, uBoxMin: { value: new Vector3() }, uBoxMax: { value: new Vector3() },
     uFog: { value: new Vector4() }, uFogB: { value: new Vector4() }, uGlowDir: { value: new Vector3(0, 0, -1) }, uLight: { value: 1 }, uSpot: { value: new Vector4() },
     uBlob: { value: new Vector4(0, -9, 0, 1) }, uSpin: { value: new Vector2(1, 0) }, uMirror: { value: 0 }, uPix: { value: 0.001 }, uRefl: { value: null }, uReflSize: { value: new Vector4(1, 1, 0, 0) },
-    uGrid: { value: new Vector4(1, 1, 0, 0) }, uFine: { value: new Vector2(1, 0) }, uWas: { value: new Matrix4() },
+    uGrid: { value: new Vector4(1, 1, 0, 0) }, uFine: { value: new Vector2(1, 0) }, uWas: { value: new Matrix4() }, uNoise: { value: noiseTile() },
   };
   readonly cam = new PerspectiveCamera(30, 1, 0.08, 140);
   /** the size of the page area drawn, in CSS pixels */
@@ -101,7 +102,9 @@ export class Engine {
   private n = 0; private last = 0; private fresh = true; private now = new Matrix4(); private before = new Matrix4(); private m = new Matrix4();
   private down: WebGLRenderTarget[] = []; private up: WebGLRenderTarget[] = [];
   private half: WebGLRenderTarget[] = [];
-  private quad: Mesh; private qs = new Scene(); private ocam = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  /** light without a fourth channel takes half the space, where the graphics card can draw into it */
+  private light3: object;
+  private quad: Mesh; private plain = new PlaneGeometry(2, 2); private fine = new PlaneGeometry(2, 2, 24, 16); private qs = new Scene(); private ocam = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private flip = new Matrix4().makeScale(1, -1, 1);
   private pDown: ShaderMaterial; private pUp: ShaderMaterial; private pFocus: ShaderMaterial; private pBlur: ShaderMaterial; private pLens: ShaderMaterial; private pTrail: ShaderMaterial; private pAround: ShaderMaterial; private pKeep: ShaderMaterial; private pGrade: ShaderMaterial;
   private world: World | null = null;
@@ -112,18 +115,20 @@ export class Engine {
     this.meter = new Meter(context);
     this.cam.layers.enable(ONLY.picture); this.mcam.layers.enable(ONLY.mirror);
     this.r.toneMapping = NoToneMapping; this.r.autoClear = false; this.r.setPixelRatio(1); this.r.setClearColor(0x000000, 1);
-    const post = (f: string, u: U) => new ShaderMaterial({ glslVersion: GLSL3, vertexShader: POST_V, fragmentShader: f, uniforms: u, depthTest: false, depthWrite: false, blending: NoBlending });
+    this.light3 = context.getExtension('EXT_color_buffer_float') ? { type: UnsignedInt101111Type, format: RGBFormat } : {};
+    const post = (f: string, u: U, v = POST_V) => new ShaderMaterial({ glslVersion: GLSL3, vertexShader: v, fragmentShader: f, uniforms: u, depthTest: false, depthWrite: false, blending: NoBlending });
     const px = () => ({ value: new Vector2() }), tex = (): IUniform => ({ value: null });
     this.pDown = post(DOWN_F, { uT: tex(), uPx: px(), uFirst: { value: 0 } });
     this.pUp = post(UP_F, { uT: tex(), uB: tex(), uPx: px(), uMix: { value: 0.62 } });
     this.pFocus = post(FOCUS_F, { uT: tex(), uPx: px(), uFocus: { value: new Vector4(5, 0, 12, 0) } });
     this.pBlur = post(BLUR_F, { uT: tex(), uPx: px(), uFocus: this.pFocus.uniforms.uFocus!, uTaps: { value: 12 }, uTurn: { value: 0 } });
     this.pLens = post(LENS_F, { uT: tex(), uSoft: tex(), uOn: { value: 1 } });
-    this.pTrail = post(TRAIL_F, { uT: tex(), uMove: tex(), uShut: px() });
+    this.pTrail = post(TRAIL_F, { uT: tex(), uHalf: tex(), uMove: tex(), uShut: px() });
     this.pAround = post(AROUND_F, { uT: tex(), uMove: tex() });
-    this.pKeep = post(KEEP_F, { uT: tex(), uLook: tex(), uMove: tex(), uPast: tex(), uIn: this.shared.uGrid!, uOut: { value: new Vector4() }, uKeep: { value: new Vector3(9, 26, 1) }, uFast: { value: 5 } });
-    this.pGrade = post(GRADE_F, { uT: tex(), uBloom: tex(), uTime: this.shared.uTime!, uSharp: { value: 0.6 }, uBloomK: { value: 0.045 }, uExpo: { value: 1 }, uVig: { value: 0.4 }, uPunch: { value: 1.6 }, uText: { value: 0.4 }, uFade: { value: 0 }, uPage: { value: new Color('#070c17').convertLinearToSRGB() }, uShade: { value: new Vector4() }, uAspect: { value: 1 } });
-    this.quad = new Mesh(new PlaneGeometry(2, 2), this.pGrade); this.quad.frustumCulled = false; this.qs.add(this.quad);
+    this.pKeep = post(KEEP_F, { uNow: tex(), uMove: tex(), uPast: tex(), uIn: this.shared.uGrid!, uOut: { value: new Vector4() }, uKeep: { value: new Vector3(9, 26, 1) } });
+    const { size: n, floor, stops } = TONE, step = (n - 1) / n / stops;
+    this.pGrade = post(GRADE_F, { uT: tex(), uBloom: tex(), uGrain: { value: grain() }, uTone: { value: tone() }, uScale: { value: new Vector3(floor, step, 0.5 / n - Math.log2(floor) * step) }, uPx: px(), uSeed: px(), uSharp: { value: 0.6 }, uBloomK: { value: 0.045 }, uExpo: { value: 1 }, uVig: { value: 0.4 }, uText: { value: 0.4 }, uFade: { value: 0 }, uPage: { value: new Color('#070c17').convertLinearToSRGB() }, uShade: { value: new Vector4() } }, GRADE_V);
+    this.quad = new Mesh(this.plain, this.pGrade); this.quad.frustumCulled = false; this.qs.add(this.quad);
   }
 
   /** A material that shares the room, the haze and the clock with everything else. */
@@ -151,18 +156,18 @@ export class Engine {
     this.w = w; this.h = h; this.meter.forget();
     [this.main, this.refl, this.soft, this.trail, this.near, ...this.half].forEach((t) => t.dispose());
     this.main = target(A, B, { count: 2, depthBuffer: true }); this.main.textures[1]!.format = RGFormat;
-    this.soft = target(A, B); this.trail = target(A, B); this.near = target(A, B, { count: 2 }); this.half = [target(a, b), target(a, b)];
+    this.soft = target(A, B); this.trail = target(A, B); this.near = target(A, B, { count: 2 }); this.half = [target(a, b), target(a, b, { count: 2 })];
     // the mirror has no use for movement, but with the same outputs the browser need not compile every shader twice
     this.refl = target(Math.round(A * T.mirror), Math.round(B * T.mirror), { count: 2, depthBuffer: true, generateMipmaps: true, minFilter: LinearMipmapLinearFilter });
     const [, spare] = this.refl.textures; spare!.format = RGFormat; spare!.generateMipmaps = false; spare!.minFilter = LinearFilter;
     this.shared.uRefl!.value = this.refl.texture; this.pBlur.uniforms.uTaps!.value = T.taps;
-    this.pGrade.uniforms.uSharp!.value = 0.5 + 0.5 * (1 - f);
+    this.pGrade.uniforms.uSharp!.value = 0.65 + 0.65 * (1 - f);
     if (this.kept[0].width === W && this.kept[0].height === H) return;  // only the frames change: the picture goes on
     this.r.setSize(W, H, false); this.fresh = true;
     [...this.kept, ...this.down, ...this.up].forEach((t) => t.dispose());
     this.kept = [target(W, H), target(W, H)]; this.down = []; this.up = [];
-    for (let i = 0, x = W >> 1, y = H >> 1; i < LEVELS; i++) { x = Math.max(2, x >> 1); y = Math.max(2, y >> 1); this.down.push(target(x, y)); this.up.push(target(x, y)); }
-    this.pKeep.uniforms.uOut!.value.set(W, H, 1 / W, 1 / H); this.pGrade.uniforms.uAspect!.value = W / H;
+    for (let i = 0, x = W >> 1, y = H >> 1; i < LEVELS; i++) { x = Math.max(2, x >> 1); y = Math.max(2, y >> 1); this.down.push(target(x, y, this.light3)); this.up.push(target(x, y, this.light3)); }
+    this.pKeep.uniforms.uOut!.value.set(W, H, 1 / W, 1 / H); this.pGrade.uniforms.uPx!.value.set(1 / W, 1 / H);
   }
   /** The next picture has nothing to do with the last one. */
   cut() { this.fresh = true; }
@@ -230,29 +235,26 @@ export class Engine {
     r.setRenderTarget(main); r.clear(); r.render(w.scene, cam);
     shift(cam, -x, -y, main);
     // the lens
-    const src = main.textures[0]!, l = this.pLens.uniforms, blur = this.pFocus.uniforms.uFocus!.value.y > 0.01;
-    if (blur) {
-      const [a, b] = this.half as [WebGLRenderTarget, WebGLRenderTarget], q = this.pBlur.uniforms;
-      this.pFocus.uniforms.uT!.value = src; this.pFocus.uniforms.uPx!.value.set(1 / main.width, 1 / main.height); this.pass(this.pFocus, a);
-      q.uT!.value = a.texture; q.uPx!.value.set(1 / a.width, 1 / a.height); q.uTurn!.value = (this.n % 8) * 0.7854 * 1.3; this.pass(this.pBlur, b); l.uSoft!.value = b.texture;
-    }
+    const src = main.textures[0]!, l = this.pLens.uniforms, blur = this.pFocus.uniforms.uFocus!.value.y > 0.01, moves = turn > 0.02, [a, b] = this.half as [WebGLRenderTarget, WebGLRenderTarget];
+    if (blur || moves) { this.pFocus.uniforms.uT!.value = src; this.pFocus.uniforms.uPx!.value.set(1 / main.width, 1 / main.height); this.pass(this.pFocus, a); }
+    if (blur) { const q = this.pBlur.uniforms; q.uT!.value = a.texture; q.uPx!.value.set(1 / a.width, 1 / a.height); q.uTurn!.value = (this.n % 8) * 0.7854 * 1.3; this.pass(this.pBlur, b); l.uSoft!.value = b.texture; }
     l.uT!.value = src; l.uOn!.value = blur ? 1 : 0; this.pass(this.pLens, soft);
     // the camera moves: what it sees is drawn out along the way
     let seen = soft; const m = this.pTrail.uniforms;
-    if (turn > 0.02) { m.uT!.value = soft.texture; m.uMove!.value = main.textures[1]; m.uShut!.value.set(Math.min(0.8, Math.max(0.45, 0.0075 / Math.max(dt, 0.001))), (this.n % 64) * 5.588238); this.pass(this.pTrail, trail); seen = trail; }
+    if (moves) { m.uT!.value = soft.texture; m.uHalf!.value = blur ? b.textures[1] : a.texture; m.uMove!.value = main.textures[1]; m.uShut!.value.set(Math.min(0.8, Math.max(0.45, 0.0075 / Math.max(dt, 0.001))), (this.n % 64) * 5.588238); this.pass(this.pTrail, trail); seen = trail; }
     // what this frame has seen joins the picture
     this.pAround.uniforms.uT!.value = seen.texture; this.pAround.uniforms.uMove!.value = main.textures[1]; this.pass(this.pAround, near);
     const k = this.pKeep.uniforms, done = this.kept[this.n % 2]!;
-    k.uT!.value = seen.texture; k.uLook!.value = near.textures[0]; k.uMove!.value = near.textures[1]; k.uPast!.value = this.kept[(this.n + 1) % 2]!.texture; (k.uKeep!.value as Vector3).z = this.fresh ? 0 : 1;
+    k.uNow!.value = near.textures[0]; k.uMove!.value = near.textures[1]; k.uPast!.value = this.kept[(this.n + 1) % 2]!.texture; (k.uKeep!.value as Vector3).z = this.fresh ? 0 : 1;
     this.pass(this.pKeep, done); this.fresh = false; this.n++;
     // the glow and the grade
     const g = this.pGrade.uniforms; let from: WebGLRenderTarget = done;
     this.down.forEach((d, i) => { const q = this.pDown.uniforms; q.uT!.value = from.texture; q.uPx!.value.set(1 / from.width, 1 / from.height); q.uFirst!.value = i ? 0 : 1; this.pass(this.pDown, d); from = d; });
     for (let i = LEVELS - 2; i >= 0; i--) { const q = this.pUp.uniforms; q.uT!.value = from.texture; q.uB!.value = this.down[i]!.texture; q.uPx!.value.set(1 / from.width, 1 / from.height); this.pass(this.pUp, this.up[i]!); from = this.up[i]!; }
-    g.uT!.value = done.texture; g.uBloom!.value = from.texture; g.uFade!.value = fade; g.uShade!.value.set(...shade); g.uText!.value = this.text;
+    g.uT!.value = done.texture; g.uBloom!.value = from.texture; g.uFade!.value = fade; g.uShade!.value.set(...shade); g.uText!.value = this.text; g.uSeed!.value.set((this.n * 37) % 64, (this.n * 23) % 64);
     this.pass(this.pGrade, null); this.meter.stop();
   }
-  private pass(m: ShaderMaterial, to: WebGLRenderTarget | null) { this.quad.material = m; this.r.setRenderTarget(to); this.r.render(this.qs, this.ocam); }
+  private pass(m: ShaderMaterial, to: WebGLRenderTarget | null) { this.quad.material = m; this.quad.geometry = m === this.pGrade ? this.fine : this.plain; this.r.setRenderTarget(to); this.r.render(this.qs, this.ocam); }
 
   /** Where a point of the set is in the page area, in CSS pixels; `z` > 1 means behind the camera. */
   project(p: Vector3, out: Vector3) {
@@ -275,7 +277,7 @@ export class Engine {
     this.r.setRenderTarget(this.speck); this.r.render(o as Scene, this.cam); this.r.setRenderTarget(null); back.forEach((f) => f());
   }
   /** What only a moving picture needs. */
-  warmTrail() { this.pTrail.uniforms.uT!.value = this.soft.texture; this.pTrail.uniforms.uMove!.value = this.soft.texture; this.pass(this.pTrail, this.trail); }
+  warmTrail() { for (const k of ['uT', 'uHalf', 'uMove']) this.pTrail.uniforms[k]!.value = this.soft.texture; this.pass(this.pTrail, this.trail); }
 
   dispose() {
     this.filter?.dispose(); [this.speck, this.main, this.refl, this.soft, this.trail, this.near, ...this.kept, ...this.down, ...this.up, ...this.half].forEach((t) => t.dispose());

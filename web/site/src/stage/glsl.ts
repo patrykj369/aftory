@@ -16,6 +16,7 @@ in vec3 vWas;
 uniform vec4 uGrid;     // size of the picture drawn in pixels, and how far its samples are shifted
 uniform vec2 uFine;     // size of a finished pixel in pixels drawn, and its logarithm (for textures)
 uniform float uTime;
+uniform sampler2D uNoise;   // soft noise, 16 cells to a tile (tables.ts)
 uniform samplerCube uEnv;
 uniform float uEnvLod;
 uniform vec3 uProbe, uBoxMin, uBoxMax;
@@ -118,35 +119,40 @@ uniform float uTop;     // of the state lights on top of the racks; for a runnin
 uniform vec4 uSock[4];  // the sockets of a release module: colour, level
 uniform float uGhost;   // 1 solid, 0 gone (dithered, no sorting needed)
 // a perforated sheet: 0 hole, 1 metal; fades to its average before it would shimmer
-float hexSheet(vec2 u, float s) {
+float hexSheet(vec2 u, float s, vec2 d) {
   vec2 r = vec2(1.0, 1.7320508), h = r * 0.5, q = u / s;
   vec2 a = mod(q, r) - h, b = mod(q - h, r) - h, g = dot(a, a) < dot(b, b) ? a : b;
-  float w = length(fw(q)) + 1e-5, e = smoothstep(0.36 - w, 0.36 + w, length(g));
+  float w = length(d) / s + 1e-5, e = smoothstep(0.36 - w, 0.36 + w, length(g));
   return mix(e, 0.55, smoothstep(0.35, 0.9, w));
 }
-float lines(float x, float s, float duty) {
-  float q = x / s, w = fw(q) + 1e-5, t = abs(fract(q) - 0.5) * 2.0;
+float mip(vec2 d) { return log2(max(max(d.x, d.y) * 256.0, 1.0)); }   // which of its sizes the noise is read in
+float lines(float x, float s, float duty, float d) {
+  float q = x / s, w = d / s + 1e-5, t = abs(fract(q) - 0.5) * 2.0;
   return mix(smoothstep(duty - w * 2.0, duty + w * 2.0, t), 1.0 - duty, smoothstep(0.4, 1.0, w));
 }
 void main() {
+  #ifndef WHOLE
   if (uMirror > 0.5 && vW.y < 0.0) discard;
   if (uGhost < 1.0 && hash(gl_FragCoord.xy + uGrid.zw * 71.0) >= uGhost) discard;
+  #endif
+  // how fine the pattern is here, asked before any branch: the card then works out only the pattern it needs
+  vec2 fine = fw(vUv);
   vec3 N = normalize(vN), V = normalize(cameraPosition - vW), alb = vCol.rgb, em = vec3(0.0);
   float rough = vMat.x, metal = vMat.y, ao = vCol.a, id = vSeed.x + vSeed.y * 17.0;
-  int pat = int(vMat.z * 25.5 + 0.5), lit = int(vMat.w * 25.5 + 0.5);
-  if (pat == 1) { float k = hexSheet(vUv, 0.0052); alb *= mix(0.02, 1.0, k); ao *= mix(0.12, 1.0, k); rough = mix(0.9, rough, k); }
-  else if (pat == 2) { float k = lines(vUv.y, 0.0074, 0.42); alb *= mix(0.03, 1.0, k); ao *= mix(0.15, 1.0, k); }
+  int pat = uMirror > 0.5 ? 0 : int(vMat.z * 25.5 + 0.5), lit = int(vMat.w * 25.5 + 0.5);
+  if (pat == 1) { float k = hexSheet(vUv, 0.0052, fine); alb *= mix(0.02, 1.0, k); ao *= mix(0.12, 1.0, k); rough = mix(0.9, rough, k); }
+  else if (pat == 2) { float k = lines(vUv.y, 0.0074, 0.42, fine.y); alb *= mix(0.03, 1.0, k); ao *= mix(0.15, 1.0, k); }
   else if (pat == 3) {
     // a switch: two rows of ports, each with a small link light
-    vec2 g = vec2(0.0158, 0.0162), q = vUv / g, c = floor(q), f = fract(q) - 0.5; float w = max(length(fw(q)), 0.02);
+    vec2 g = vec2(0.0158, 0.0162), q = vUv / g, c = floor(q), f = fract(q) - 0.5; float w = max(length(fine / g), 0.02);
     float port = 1.0 - smoothstep(-w, w, max(abs(f.x) - 0.36, abs(f.y + 0.06) - 0.3));
     alb *= mix(1.0, 0.03, port); ao *= mix(1.0, 0.2, port);
     float on = step(0.3, hash(c + vSeed.y)), k = 1.0 - smoothstep(0.0, w + 0.05, max(abs(abs(f.x) - 0.22) - 0.06, abs(f.y - 0.36) - 0.05));
     float blink = 0.25 + 0.75 * step(0.45, noise(vec2(uTime * (5.0 + 9.0 * hash(c.yx + 3.1)), hash(c + 7.7) * 90.0)));
     em += vec3(0.2, 0.46, 1.0) * k * on * blink * 1.5 * uLight * (1.0 - smoothstep(0.35, 0.95, w));
   }
-  else if (pat == 4) { float b = noise(vec2(vUv.x * 14.0, vUv.y * 900.0)) - 0.5; b *= 1.0 - smoothstep(0.3, 1.0, fw(vUv.y * 900.0)); rough = sat(rough + b * 0.16); N = normalize(N + vec3(0.0, b * 0.05, 0.0)); }
-  else if (pat == 5) { rough = sat(rough + (noise(vUv * 420.0) - 0.5) * 0.08); }
+  else if (pat == 4) { vec2 s = vec2(0.875, 56.25); float b = textureLod(uNoise, vUv * s, mip(fine * s)).r - 0.5; b *= 1.0 - smoothstep(0.3, 1.0, fine.y * 900.0); rough = sat(rough + b * 0.16); N = normalize(N + vec3(0.0, b * 0.05, 0.0)); }
+  else if (pat == 5) { rough = sat(rough + (textureLod(uNoise, vUv * 26.0, mip(fine * 26.0)).g - 0.5) * 0.08); }
 
   if (lit == 1) { // activity: short irregular flicker
     float t = uTime * (2.4 + 5.0 * hash(vec2(id, 1.7))), on = smoothstep(0.42, 0.6, noise(vec2(t, id * 3.17)));
@@ -197,17 +203,18 @@ void main() {
   vec2 q = vW.xz / 0.6, c = floor(q), f = abs(fract(q) - 0.5), w = fw(q);
   float j = max(smoothstep(0.496 - w.x, 0.5, f.x), smoothstep(0.496 - w.y, 0.5, f.y)) * exp(-d * 0.05) * uTiles;
   float tile = (hash(c) - 0.5) * uTiles;
-  float n = noise(vW.xz * 2.3) * 0.7 + noise(vW.xz * 9.0) * 0.3;
-  vec2 bump = vec2(noise(vW.xz * 1.7 + 7.0) - 0.5, noise(vW.xz * 1.7 + 31.0) - 0.5 + tile * 0.3);
+  vec3 large = texture(uNoise, vW.xz * 0.11, uFine.y).rgb;
+  float n = large.b * 0.7 + texture(uNoise, vW.xz * 0.57, uFine.y).a * 0.3;
+  vec2 bump = vec2(large.r - 0.5, large.g - 0.5 + tile * 0.3);
   // the higher a mirrored thing stands, the softer the floor shows it
   vec2 u = vec2(s.x, 1.0 - s.y) + uReflSize.zw / uReflSize.xy + bump * 0.005;
   float hgt = textureLod(uRefl, u, 3.0).a * 4.0;
   float spread = 0.004 + uFloorRough * (0.9 + 0.35 * n) * hgt / max(0.6, d) * 0.9;
-  float lod = log2(max(1.0, spread * uReflSize.y * 0.3));
+  float lod = log2(max(1.0, spread * uReflSize.y * 0.4));
   vec3 r = vec3(0.0); float wt = 0.0;
   float jit = hash(gl_FragCoord.xy + fract(uTime) * 61.0) - 0.5;
-  for (int i = -2; i <= 2; i++) {
-    float o = (float(i) + jit) / 2.0, k = exp(-o * o * 1.6);
+  for (int i = -1; i <= 1; i++) {   // three points, other ones every frame
+    float o = (float(i) + jit) * 0.8, k = exp(-o * o * 1.6);
     r += textureLod(uRefl, u + vec2(o * spread * 0.18, o * spread), lod).rgb * k; wt += k;
   }
   r /= wt;
@@ -346,26 +353,25 @@ export const POST_V = /* glsl */`out vec2 vUv; void main() { vUv = uv; gl_Positi
 // the nearest thing there moves (an edge moves with what is in front).
 export const AROUND_F = /* glsl */`
 precision highp float; uniform sampler2D uT, uMove;
-layout(location = 0) out vec4 oLook;   // the middle of the colours around, how far their brightness spreads
-layout(location = 1) out vec4 oMove;   // the movement, how far the two colour differences spread
+layout(location = 0) out vec4 oNow;    // the new point, how far the colours around it are from its own
+layout(location = 1) out vec4 oMove;   // the movement, the middle of the brightness around it and how far it spreads
 void main() {
-  ivec2 c = ivec2(gl_FragCoord.xy), end = textureSize(uT, 0) - 1, at = c; float near = 1e9; vec3 m = vec3(0.0), q = vec3(0.0);
-  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
-    ivec2 i = clamp(c + ivec2(x, y), ivec2(0), end); vec4 s = texelFetch(uT, i, 0);
-    m += s.rgb; q += s.rgb * s.rgb; if (s.a < near) { near = s.a; at = i; }
+  ivec2 c = ivec2(gl_FragCoord.xy), end = textureSize(uT, 0) - 1, at = c; vec4 s = texelFetch(uT, c, 0); vec3 now = s.rgb, m = now, q = now * now; float near = s.a;
+  for (int k = 0; k < 4; k++) {
+    ivec2 i = clamp(c + ivec2(k < 2 ? k * 2 - 1 : 0, k < 2 ? 0 : k * 2 - 5), ivec2(0), end);
+    s = texelFetch(uT, i, 0); m += s.rgb; q += s.rgb * s.rgb; if (s.a < near) { near = s.a; at = i; }
   }
-  m /= 9.0; q = sqrt(max(q / 9.0 - m * m, 0.0));
-  oLook = vec4(m, q.x); oMove = vec4(texelFetch(uMove, at, 0).xy, q.yz);
+  m *= 0.2; q = sqrt(max(q * 0.2 - m * m, 0.0));
+  oNow = vec4(now, max(max(q.y, q.z), 0.5 * max(abs(m.y - now.y), abs(m.z - now.z)))); oMove = vec4(texelFetch(uMove, at, 0).xy, m.x, q.x);
 }`;
 // Then the new points join what the frames before have gathered: that picture is
 // moved to where its things are now, and gives way where it no longer fits. This
 // runs for every finished pixel, so it reads as little as it can.
 export const KEEP_F = /* glsl */`
-precision highp float; in vec2 vUv; uniform sampler2D uT, uLook, uMove, uPast;
+precision highp float; in vec2 vUv; uniform sampler2D uNow, uMove, uPast;
 uniform vec4 uIn;    // size of the new picture in pixels, how far its samples are shifted
 uniform vec4 uOut;   // size of the finished one, and of its pixels
 uniform vec3 uKeep;  // how much of the past counts where things move, where they rest; 0 starts afresh
-uniform float uFast; // from this movement on (pixels) nothing is sharp anyway
 out vec4 o;
 // the past between its pixels, as sharp as it was (Catmull-Rom in five steps)
 vec4 past(vec2 uv) {
@@ -373,19 +379,22 @@ vec4 past(vec2 uv) {
   vec2 a = -0.5 * h + g - 0.5 * f, b1 = 1.5 * h - 2.5 * g + 1.0, b2 = -1.5 * h + 2.0 * g + 0.5 * f, d = 0.5 * h - 0.5 * g, b = b1 + b2;
   vec2 A = (c - 1.0) * uOut.zw, B = (c + b2 / b) * uOut.zw, D = (c + 2.0) * uOut.zw;
   float w0 = b.x * b.y, w1 = b.x * a.y, w2 = a.x * b.y, w3 = d.x * b.y, w4 = b.x * d.y;
-  return (texture(uPast, B) * w0 + texture(uPast, vec2(B.x, A.y)) * w1 + texture(uPast, vec2(A.x, B.y)) * w2 + texture(uPast, vec2(D.x, B.y)) * w3 + texture(uPast, vec2(B.x, D.y)) * w4) / (w0 + w1 + w2 + w3 + w4);
+  return (textureLod(uPast, B, 0.0) * w0 + textureLod(uPast, vec2(B.x, A.y), 0.0) * w1 + textureLod(uPast, vec2(A.x, B.y), 0.0) * w2 + textureLod(uPast, vec2(D.x, B.y), 0.0) * w3 + textureLod(uPast, vec2(B.x, D.y), 0.0) * w4) / (w0 + w1 + w2 + w3 + w4);
 }
 void main() {
-  vec2 p = vUv * uIn.xy + uIn.zw, d = (fract(p) - 0.5) * (uOut.x / uIn.x), at = p / uIn.xy;
-  vec4 move = texelFetch(uMove, clamp(ivec2(p), ivec2(0), ivec2(uIn.xy) - 1), 0), look = texture(uLook, at);
-  vec3 now = texture(uT, at).rgb; float fresh = exp(-1.9 * dot(d, d));   // the closer the new point, the more it says
+  vec2 p = vUv * uIn.xy + uIn.zw, d = (fract(p) - 0.5) * (uOut.x / uIn.x);
+  vec4 move = texelFetch(uMove, clamp(ivec2(p), ivec2(0), ivec2(uIn.xy) - 1), 0), now = textureLod(uNow, p / uIn.xy, 0.0);
+  float fresh = exp(-1.9 * dot(d, d));   // the closer the new point, the more it says
   vec2 from = vUv - move.xy; float speed = length(move.xy * uOut.xy), still = 1.0 - smoothstep(0.1, 2.0, speed), fast = smoothstep(3.0, 12.0, speed);
-  vec4 h = speed < 0.004 ? texelFetch(uPast, ivec2(gl_FragCoord.xy), 0) : speed > uFast ? texture(uPast, from) : past(from);
-  if (uKeep.z < 0.5 || any(isnan(h)) || from != clamp(from, 0.0, 1.0)) { o = vec4(now, fresh); return; }
+  vec4 h;
+  if (speed < 0.004) h = texelFetch(uPast, ivec2(gl_FragCoord.xy), 0);
+  else if (speed > 3.0) h = textureLod(uPast, from, 0.0);   // what moves quickly is drawn out anyway
+  else h = past(from);
+  if (uKeep.z < 0.5 || any(isnan(h)) || from != clamp(from, 0.0, 1.0)) { o = vec4(now.rgb, fresh); return; }
   // what the past may look like here: something its surroundings show now
-  vec3 q = vec3(look.a, move.zw), r = q * mix(1.15, 2.1, still) + 0.0004 + 0.0016 * still, fit = clamp(h.rgb, look.rgb - r, look.rgb + r); float off = length((fit - h.rgb) / (q + 0.02));
-  float n = min(max(h.a, 0.0), mix(uKeep.x, uKeep.y, still) * (1.0 - 0.6 * fast)) / (1.0 + off * 0.6);
-  o = vec4(mix(fit, now, fresh / (n + fresh)), n + fresh);
+  vec3 mid = vec3(move.z, now.yz), q = vec3(move.w, now.ww), way = q * vec3(1.0, 1.5, 1.5) * mix(1.2, 2.1, still) + 0.0004 + 0.0016 * still, fit = clamp(h.rgb, mid - way, mid + way);
+  float off = length((fit - h.rgb) / (q + 0.02)), n = min(max(h.a, 0.0), mix(uKeep.x, uKeep.y, still) * (1.0 - 0.6 * fast)) / (1.0 + off * 0.6);
+  o = vec4(mix(fit, now.rgb, fresh / (n + fresh)), n + fresh);
 }`;
 
 // ---------------------------------------------------------------- the lens
@@ -419,65 +428,59 @@ void main() {
   o = vec4(c / w, coc(n));
 }`;
 export const BLUR_F = /* glsl */`
-precision highp float; in vec2 vUv; uniform sampler2D uT; uniform vec2 uPx; uniform vec4 uFocus; uniform int uTaps; uniform float uTurn; out vec4 o;
+precision highp float; in vec2 vUv; uniform sampler2D uT; uniform vec2 uPx; uniform vec4 uFocus; uniform int uTaps; uniform float uTurn;
+layout(location = 0) out vec4 o; layout(location = 1) out vec4 oAll;   // what is out of focus and how much of it shows; the whole picture
 void main() {
   // a few points of the blurred disc, turned a little every frame: the frames together have them all
   vec4 c = texture(uT, vUv); float R = uFocus.z, own = abs(c.a) * R, near = 0.0, n = 1.0; vec3 a = c.rgb;
   for (int i = 0; i < uTaps; i++) {
     float r = sqrt((float(i) + 0.5) / float(uTaps)) * R, t = float(i) * 2.399963 + uTurn;
-    vec4 s = texture(uT, vUv + vec2(cos(t), sin(t)) * r * uPx);
+    vec4 s = textureLod(uT, vUv + vec2(cos(t), sin(t)) * r * uPx, 0.0);
     float k = abs(s.a) * R;
     if (s.a > c.a) k = min(k, own * 1.6);      // what lies behind never spreads over what is sharp
     float m = smoothstep(r - 1.0, r + 1.0, k);
     a += mix(a / n, s.rgb, m); n += 1.0; near += s.a < -0.02 ? m : 0.0;
   }
-  o = vec4(a / n, clamp(max(smoothstep(0.35, 1.6, own), near / float(uTaps) * 2.6), 0.0, 1.0));
+  o = vec4(a / n, clamp(max(smoothstep(0.35, 1.6, own), near / float(uTaps) * 2.6), 0.0, 1.0)); oAll = vec4(mix(c.rgb, o.rgb, o.a), 1.0);
 }`;
 export const LENS_F = /* glsl */`
 precision highp float; in vec2 vUv; uniform sampler2D uT, uSoft; uniform float uOn; out vec4 o;
 ${KEPT}
-void main() { vec4 c = texelFetch(uT, ivec2(gl_FragCoord.xy), 0); if (uOn > 0.5) { vec4 s = texture(uSoft, vUv); c.rgb = mix(c.rgb, s.rgb, s.a); } o = vec4(toKept(c.rgb), c.a); }`;
+void main() { vec4 c = texelFetch(uT, ivec2(gl_FragCoord.xy), 0); if (uOn > 0.5) { vec4 s = textureLod(uSoft, vUv, 0.0); c.rgb = mix(c.rgb, s.rgb, s.a); } o = vec4(toKept(c.rgb), c.a); }`;
 // While the camera moves, the picture is open for a part of the time between two
 // frames, as in a film: what moves is drawn out along its way, lights leave a trace.
 export const TRAIL_F = /* glsl */`
-precision highp float; in vec2 vUv; uniform sampler2D uT, uMove; uniform vec2 uShut; out vec4 o;   // how much of the movement is seen, another start every frame
+precision highp float; in vec2 vUv; uniform sampler2D uT, uHalf, uMove; uniform vec2 uShut; out vec4 o;   // how much of the movement is seen, another start every frame
 ${KEPT}
 void main() {
   ivec2 at = ivec2(gl_FragCoord.xy); vec4 c = texelFetch(uT, at, 0); vec2 v = texelFetch(uMove, at, 0).xy * uShut.x; float way = length(v * vec2(textureSize(uT, 0)));
   if (way < 0.6) { o = c; return; }
-  v *= min(1.0, 48.0 / way);
-  float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy + uShut.y, vec2(0.06711056, 0.00583715)))); vec3 a = toLight(c.rgb);
-  for (int i = 0; i < 8; i++) a += toLight(texture(uT, vUv + v * ((float(i) + j) / 8.0 - 0.5)).rgb);
-  o = vec4(toKept(a / 9.0), c.a);
+  v *= min(1.0, 26.0 / way);
+  // from the picture of half the size, so that no gaps show between the steps
+  float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy + uShut.y, vec2(0.06711056, 0.00583715)))); vec3 a = vec3(0.0);
+  for (int i = 0; i < 8; i++) a += textureLod(uHalf, vUv + v * ((float(i) + j) / 8.0 - 0.5), 0.0).rgb;
+  o = vec4(mix(c.rgb, toKept(a / 8.0), smoothstep(0.6, 2.5, way)), c.a);
+}`;
+// The last step: a little sharper, the glow, the tone of the film, the grain. What
+// changes slowly over the picture is worked out at the corners of a coarse grid.
+export const GRADE_V = /* glsl */`
+uniform vec4 uShade; uniform float uVig, uText, uExpo; out vec2 vUv; out float vDim;
+void main() {
+  vUv = uv; vec2 q = uv - 0.5; vDim = uExpo * (1.0 - uVig * dot(q, q) * 1.6);
+  // the picture gives way to the text beside it
+  vDim *= (1.0 - uShade.x * (1.0 - smoothstep(0.12, 0.6, uv.x))) * (1.0 - uShade.y * smoothstep(0.4, 0.88, uv.x)) * (1.0 - uShade.z * (1.0 - smoothstep(uText - 0.22, uText + 0.14, uv.y))) * (1.0 - uShade.w * smoothstep(0.5, 0.86, uv.y));
+  gl_Position = vec4(position.xy, 0.0, 1.0);
 }`;
 export const GRADE_F = /* glsl */`
-precision highp float; in vec2 vUv;
-uniform sampler2D uT, uBloom; uniform float uTime, uSharp, uBloomK, uExpo, uVig, uFade, uAspect; uniform vec3 uPage; uniform vec4 uShade; uniform float uPunch, uText; out vec4 o;
+precision highp float; in vec2 vUv; in float vDim;
+uniform sampler2D uT, uBloom, uGrain; uniform highp sampler3D uTone; uniform vec2 uPx, uSeed; uniform vec3 uScale, uPage; uniform float uSharp, uBloomK, uFade; out vec4 o;
 ${KEPT}
-float h12(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
-// AgX (Troy Sobotka), the fitted curve by Benjamin Wrensch
-vec3 agx(vec3 v) {
-  const mat3 I = mat3(0.856627153315983, 0.137318972929847, 0.11189821299995, 0.0951212405381588, 0.761241990602591, 0.0767994186031903, 0.0482516061458583, 0.101439036467562, 0.811302368396859);
-  const mat3 O = mat3(1.1271005818144368, -0.1413297634984383, -0.14132976349843826, -0.11060664309660323, 1.157823702216272, -0.11060664309660294, -0.016493938717834573, -0.016493938717834257, 1.2519364065950405);
-  v = clamp((log2(max(I * v, 1e-10)) + 12.47393) / 16.5, 0.0, 1.0);
-  vec3 a = v * v, b = a * a;
-  v = 15.5 * b * a - 40.14 * b * v + 31.96 * b - 6.868 * a * v + 0.4298 * a + 0.1191 * v - 0.00232;
-  // more contrast and colour than the neutral look
-  v = pow(max(v, 0.0), vec3(uPunch)); v = mix(vec3(dot(v, vec3(0.2126, 0.7152, 0.0722))), v, 1.32);
-  return clamp(O * v, 0.0, 1.0);
-}
 void main() {
-  // edges a little crisper, never brighter or darker than what they lie between
-  ivec2 at = ivec2(gl_FragCoord.xy), end = textureSize(uT, 0) - 1; vec3 k = texelFetch(uT, at, 0).rgb;
-  vec4 b = vec4(texelFetch(uT, min(at + ivec2(1, 0), end), 0).x, texelFetch(uT, max(at - ivec2(1, 0), 0), 0).x, texelFetch(uT, min(at + ivec2(0, 1), end), 0).x, texelFetch(uT, max(at - ivec2(0, 1), 0), 0).x);
-  k.x = clamp(k.x + (k.x - dot(b, vec4(0.25))) * uSharp, min(k.x, min(min(b.x, b.y), min(b.z, b.w))), max(k.x, max(max(b.x, b.y), max(b.z, b.w))));
-  vec3 c = toLight(k);
-  c = mix(c, texture(uBloom, vUv).rgb, uBloomK) * uExpo;
-  vec2 q = vUv - 0.5; c *= 1.0 - uVig * dot(q, q) * 1.6;
-  // the picture gives way to the text beside it
-  c *= (1.0 - uShade.x * (1.0 - smoothstep(0.12, 0.6, vUv.x))) * (1.0 - uShade.y * smoothstep(0.4, 0.88, vUv.x)) * (1.0 - uShade.z * (1.0 - smoothstep(uText - 0.22, uText + 0.14, vUv.y))) * (1.0 - uShade.w * smoothstep(0.5, 0.86, vUv.y));
-  c = agx(c);
+  ivec2 at = ivec2(gl_FragCoord.xy); vec3 k = texelFetch(uT, at, 0).rgb;
+  // edges a little crisper: two looks at the surroundings, each in the middle of four pixels
+  if (uSharp > 0.01) { float d = k.x - 0.5 * (textureLod(uT, vUv + 0.5 * uPx, 0.0).x + textureLod(uT, vUv - 0.5 * uPx, 0.0).x); float most = 0.12 * max(k.x, 0.0); k.x += clamp(d * uSharp, -most, most); }
+  vec3 c = mix(toLight(k), texture(uBloom, vUv).rgb, uBloomK) * vDim;
+  c = texture(uTone, log2(c + uScale.x) * uScale.y + uScale.z).rgb;
   c = mix(1.0 - (1.0 - c) * (1.0 - uPage), uPage, uFade);   // its darkest tone is the page's colour
-  float n = h12(gl_FragCoord.xy + fract(uTime * 7.13) * 91.0) + h12(gl_FragCoord.xy * 1.37 + fract(uTime * 3.7) * 57.0) - 1.0;
-  o = vec4(c + n * (1.3 / 255.0), 1.0);
+  o = vec4(c + (texelFetch(uGrain, (at + ivec2(uSeed)) & 63, 0).r - 0.5) * (2.6 / 255.0), 1.0);
 }`;

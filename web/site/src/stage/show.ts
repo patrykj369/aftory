@@ -114,7 +114,7 @@ export class Show {
   private frame = (now: number) => {
     this.raf = 0;
     if (this.closed || document.hidden) { this.hidden = true; return; }
-    const y = window.scrollY, vh = window.innerHeight, dt = this.last ? Math.min(0.05, (now - this.last) / 1000) : 1 / 60, gap = this.last ? now - this.last : 0;
+    const y = window.scrollY, vh = window.innerHeight, gap = this.last ? Math.max(0, now - this.last) : 0, dt = this.last ? Math.min(0.05, gap / 1000) : 1 / 60;
     this.last = now;
     // the part that covers most of the window
     let best: Slot | null = null, most = 0;

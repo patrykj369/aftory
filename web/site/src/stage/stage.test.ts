@@ -9,12 +9,28 @@ import { beats } from '../demo/story';
 import { copy } from '../i18n';
 import { DAYS, FLEET, STORY, dayNumber, installation } from './hall';
 import { column, frame, isTall, room, track, type Shot } from './shots';
+import { TONE, agx, tone } from './tables';
 import { graphics } from './mode';
 import { CHAPTERS, FEATURES, FINALE, ORBIT, ZEROS } from './studio';
 
 const TRACKS: Record<string, readonly Shot[]> = { STORY, FLEET, FEATURES, ORBIT, ZEROS, FINALE };
 const WINDOWS = [[1280, 720], [1366, 650], [1440, 900], [1920, 1080], [2560, 1440], [3440, 1440], [1024, 768], [1180, 820], [820, 1180], [430, 932], [390, 844], [390, 664], [360, 640]] as const;
 const read = (path: string) => readFileSync(fileURLToPath(new URL(path, import.meta.url)), 'utf8');
+
+describe('film tone', () => {
+  it('is the same looked up in the table as worked out', () => {
+    const { size: n, floor, stops } = TONE, { data } = tone().image as { data: Uint8Array };
+    const step = (v: number) => Math.min(n - 1.001, (Math.log2(v / floor + 1) / stops) * (n - 1));
+    for (const c of [[0, 0, 0], [0.004, 0.004, 0.004], [0.002, 0.005, 0.012], [0.03, 0.09, 0.4], [0.18, 0.18, 0.18], [0.2, 0.46, 1], [0.7, 0.84, 1], [4, 4, 4], [2, 6, 16], [31, 31, 31]] as const) {
+      const at = c.map(step), seen = [0, 0, 0];
+      for (let i = 0; i < 8; i++) {
+        const near = at.map((x, k) => Math.floor(x) + ((i >> k) & 1)), k = at.reduce((w, x, j) => w * ((i >> j) & 1 ? x % 1 : 1 - (x % 1)), 1), o = ((near[2]! * n + near[1]!) * n + near[0]!) * 4;
+        for (let j = 0; j < 3; j++) seen[j]! += data[o + j]! * k;
+      }
+      agx(c[0], c[1], c[2]).forEach((v, j) => expect(Math.abs(seen[j]! - v * 255), `${c} ${j}`).toBeLessThan(1.6));
+    }
+  });
+});
 
 describe('camera', () => {
   it('fits what a shot asks for into the free part of every window', () => {

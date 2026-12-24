@@ -22,10 +22,11 @@ export const GLOW: Record<NodeState | 'off', Glow> = {
 };
 export const blend = (a: Glow, b: Glow, t: number, out: number[]) => { for (let i = 0; i < 4; i++) out[i] = a[i]! + (b[i]! - a[i]!) * t; return out; };
 
-export const solid = (e: Engine) => e.material(SOLID_V, SOLID_F, {
+/** `whole`: it stands on the floor and never fades, so the graphics card may skip what it hides. */
+export const solid = (e: Engine, whole = false) => e.material(SOLID_V, SOLID_F, {
   uState: { value: new Vector4(...GLOW.off) }, uPath: { value: new Vector4(0.2, 0.47, 1, 0) }, uGain: { value: 1 }, uTop: { value: 0 }, uGhost: { value: 1 },
   uSock: { value: [0, 1, 2, 3].map(() => new Vector4(...GLOW.off)) },
-});
+}, whole ? { defines: { WHOLE: '' } } : {});
 
 export type Spot = readonly [x: number, z: number, ry: number];
 /** Copies of one object: a place, a state light (colour, level) and a seed each. */

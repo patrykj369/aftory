@@ -85,9 +85,9 @@ export class Studio implements World {
 
   /** Makes the set in small steps, for the pauses between two pictures: all at once it would hold up the page. */
   *build(): Generator<void> {
-    const { e } = this, S = this.scene, sky = new Mesh(new BoxGeometry(260, 60, 120), e.material(FLAT_V, SKY_F, {}, { side: BackSide, depthWrite: false })); sky.renderOrder = -10; sky.position.x = 30; S.add(sky);
+    const { e } = this, S = this.scene, sky = new Mesh(new BoxGeometry(260, 60, 120), e.material(FLAT_V, SKY_F, {}, { side: BackSide, depthWrite: false })); sky.renderOrder = 4; sky.position.x = 30; S.add(sky);
     const fm = e.material(FLAT_V, FLOOR_F, { uFloorRough: { value: 0.085 }, uTiles: { value: 0 }, uShine: { value: 0.9 }, uPool: { value: this.floor } });
-    const floor = new Mesh(new PlaneGeometry(520, 400).rotateX(-Math.PI / 2), fm); floor.position.x = 30; this.above(floor);
+    const floor = new Mesh(new PlaneGeometry(520, 400).rotateX(-Math.PI / 2), fm); floor.position.x = 30; floor.renderOrder = 2; this.above(floor);
     this.path = new Path(e, [[-14, 1.55], [K + 5, 1.55], [K + 7, 0.6], [96, 0.6]], 1.2, 0.009); this.above(this.path.mesh);
     this.spark = new Spark(e, 0.62); this.above(this.spark.mesh);
     yield; this.module = releaseModule(); yield; this.sealG = seal();
