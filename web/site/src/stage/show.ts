@@ -227,7 +227,7 @@ export class Show {
   }
   /** Where the browser tells how long the graphics card works: as fine a picture as it draws in time. */
   private weigh(now: number) {
-    const { e } = this, ms = e.meter.ms, was = e.tier;
+    const { e } = this, ms = e.meter.full, was = e.tier;
     if (now - this.judged < 700) return;
     this.judged = now; this.slow = ms > FULL ? this.slow + 1 : 0;
     if (was > 0 && (this.slow > 1 || ms > FULL * 2)) {
@@ -236,7 +236,7 @@ export class Show {
       this.slow = 0; this.quality(was - 1);
     } else if (ms > 60) { this.fail(); return; }
     else if (was < this.top && ms * (TIERS[was + 1]!.px / TIERS[was]!.px) < ROOM) this.quality(this.raised = was + 1);
-    this.host.dataset.ms = ms.toFixed(1);
+    this.host.dataset.ms = e.meter.ms.toFixed(1); this.host.dataset.k = e.k.toFixed(2);
   }
   /** While the page rests: a graphics card that has woken up may manage a step more. */
   private improve(part: Part, u: number) {

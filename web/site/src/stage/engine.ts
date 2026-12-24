@@ -11,7 +11,7 @@ import {
   type Object3D, PlaneGeometry, PMREMGenerator, RGBAFormat, RGBFormat, RGFormat, Scene, ShaderMaterial, UnsignedInt101111Type, Vector2, Vector3, Vector4, WebGLRenderer, WebGLRenderTarget, ZeroFactor,
   type IUniform, type ShaderMaterialParameters, type Texture,
 } from 'three';
-import { AROUND_F, BLUR_F, COMMON, DOWN_F, FOCUS_F, GRADE_F, GRADE_V, KEEP_F, LENS_F, POST_V, TRAIL_F, UP_F } from './glsl';
+import { AROUND_F, BLUR_F, COMMON, DOWN_F, FOCUS_F, GRADE_F, GRADE_V, KEEP_F, LENS_F, PART_V, POST_V, TRAIL_F, UP_F } from './glsl';
 import { TONE, grain, noiseTile, tone } from './tables';
 import type { View, V3 } from './shots';
 
@@ -50,33 +50,41 @@ export const TIERS = [
 const spread = (n: number, b: number) => { let f = 1, r = 0; for (; n > 0; n = Math.floor(n / b)) { f /= b; r += f * (n % b); } return r - 0.5; };
 const SHIFT = Array.from({ length: 16 }, (_, i) => [spread(i + 1, 2), spread(i + 1, 3)] as const);
 
+/** What a frame costs even if it draws hardly a point, as a part of a whole one: the finished picture, the mirror, the glow. */
+const FIXED = 0.5;
+/** While the camera moves a frame is to take no longer than this (ms): with the page around it that makes sixty a second. */
+const IN_TIME = 11.5;
 /** How long the graphics card works on a picture, where the browser tells it (Chrome and Edge do). The
  *  answer comes some frames later; waiting for it would cost more than the picture. */
 class Meter {
   /** milliseconds, the middle of the last pictures; 0 while unknown */
   ms = 0;
+  /** what they would have been, had every frame filled the whole of its targets */
+  full = 0;
   private x: { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number } | null;
-  private free: WebGLQuery[] = []; private asked: WebGLQuery[] = []; private last: number[] = []; private on: WebGLQuery | null = null;
+  private free: WebGLQuery[] = []; private asked: { q: WebGLQuery; k: number }[] = []; private last: { ms: number; full: number }[] = []; private on: { q: WebGLQuery; k: number } | null = null;
   constructor(private gl: WebGL2RenderingContext) { this.x = gl.getExtension('EXT_disjoint_timer_query_webgl2'); }
-  start() {
+  /** `k`: how much of the width and height of its targets the frame fills. */
+  start(k: number) {
     const { gl, x } = this;
     if (!x || this.asked.length > 4) return;
-    this.on = this.free.pop() ?? gl.createQuery(); if (this.on) gl.beginQuery(x.TIME_ELAPSED_EXT, this.on);
+    const q = this.free.pop() ?? gl.createQuery(); if (q) { this.on = { q, k }; gl.beginQuery(x.TIME_ELAPSED_EXT, q); }
   }
   stop() {
     const { gl, x } = this;
     if (!x) return;
     if (this.on) { gl.endQuery(x.TIME_ELAPSED_EXT); this.asked.push(this.on); this.on = null; }
     const wrong = gl.getParameter(x.GPU_DISJOINT_EXT) as boolean;
-    while (this.asked.length && gl.getQueryParameter(this.asked[0]!, gl.QUERY_RESULT_AVAILABLE)) {
-      const q = this.asked.shift()!, ms = (gl.getQueryParameter(q, gl.QUERY_RESULT) as number) / 1e6; this.free.push(q);
+    while (this.asked.length && gl.getQueryParameter(this.asked[0]!.q, gl.QUERY_RESULT_AVAILABLE)) {
+      const { q, k } = this.asked.shift()!, ms = (gl.getQueryParameter(q, gl.QUERY_RESULT) as number) / 1e6; this.free.push(q);
       if (wrong || !(ms > 0)) continue;
-      this.last.push(ms); if (this.last.length > 9) this.last.shift();
-      if (this.last.length > 4) this.ms = [...this.last].sort((a, b) => a - b)[this.last.length >> 1]!;
+      this.last.push({ ms, full: ms / (FIXED + (1 - FIXED) * k * k) }); if (this.last.length > 9) this.last.shift();
+      const middle = (of: 'ms' | 'full') => this.last.map((l) => l[of]).sort((a, b) => a - b)[this.last.length >> 1]!;
+      if (this.last.length > 4) { this.ms = middle('ms'); this.full = middle('full'); }
     }
   }
   /** What was measured says nothing about what comes now. */
-  forget() { this.ms = 0; this.last = []; }
+  forget() { this.ms = this.full = 0; this.last = []; }
 }
 
 type U = Record<string, IUniform>;
@@ -88,13 +96,15 @@ export class Engine {
   readonly shared: U = {
     uTime: { value: 0 }, uEnv: { value: null }, uEnvLod: { value: 5 }, uProbe: { value: new Vector3() }, uBoxMin: { value: new Vector3() }, uBoxMax: { value: new Vector3() },
     uFog: { value: new Vector4() }, uFogB: { value: new Vector4() }, uGlowDir: { value: new Vector3(0, 0, -1) }, uLight: { value: 1 }, uSpot: { value: new Vector4() },
-    uBlob: { value: new Vector4(0, -9, 0, 1) }, uSpin: { value: new Vector2(1, 0) }, uMirror: { value: 0 }, uPix: { value: 0.001 }, uRefl: { value: null }, uReflSize: { value: new Vector4(1, 1, 0, 0) },
+    uBlob: { value: new Vector4(0, -9, 0, 1) }, uSpin: { value: new Vector2(1, 0) }, uMirror: { value: 0 }, uView: { value: new Matrix4() }, uRefl: { value: null }, uReflSize: { value: new Vector4(1, 1, 0, 0) },
     uGrid: { value: new Vector4(1, 1, 0, 0) }, uFine: { value: new Vector2(1, 0) }, uWas: { value: new Matrix4() }, uNoise: { value: noiseTile() },
   };
   readonly cam = new PerspectiveCamera(30, 1, 0.08, 140);
   /** the size of the page area drawn, in CSS pixels */
   w = 1; h = 1;
   tier = 3;
+  /** how much of the width and height of its targets a frame fills: all while the picture rests, less while it moves and the card is slow */
+  k = 1;
   /** where the text below a picture starts, from the bottom of the window (0..1) */
   text = 0.4;
   private mcam = new PerspectiveCamera();
@@ -118,17 +128,17 @@ export class Engine {
     this.cam.layers.enable(ONLY.picture); this.mcam.layers.enable(ONLY.mirror);
     this.r.toneMapping = NoToneMapping; this.r.autoClear = false; this.r.setPixelRatio(1); this.r.setClearColor(0x000000, 1);
     this.light3 = context.getExtension('EXT_color_buffer_float') ? { type: UnsignedInt101111Type, format: RGBFormat } : {};
+    const uPart = { value: new Vector4(1, 1, 1, 1) }, uIn = this.shared.uGrid!, uOut = { value: new Vector4() }, uKeep = { value: new Vector3(9, 26, 1) };
     const post = (f: string, u: U, v = POST_V) => new ShaderMaterial({ glslVersion: GLSL3, vertexShader: v, fragmentShader: f, uniforms: u, depthTest: false, depthWrite: false, blending: NoBlending });
     const px = () => ({ value: new Vector2() }), tex = (): IUniform => ({ value: null });
     this.pDown = post(DOWN_F, { uT: tex(), uPx: px(), uFirst: { value: 0 } });
     this.pUp = post(UP_F, { uT: tex(), uB: tex(), uPx: px(), uMix: { value: 0.62 } });
-    this.pFocus = post(FOCUS_F, { uT: tex(), uPx: px(), uFocus: { value: new Vector4(5, 0, 12, 0) } });
-    this.pBlur = post(BLUR_F, { uT: tex(), uPx: px(), uFocus: this.pFocus.uniforms.uFocus!, uTaps: { value: 12 }, uTurn: { value: 0 } });
-    this.pLens = post(LENS_F, { uT: tex(), uSoft: tex(), uOn: { value: 1 } });
-    this.pTrail = post(TRAIL_F, { uT: tex(), uHalf: tex(), uMove: tex(), uShut: px() });
-    const uOut = { value: new Vector4() }, uKeep = { value: new Vector3(9, 26, 1) };
-    this.pAround = post(AROUND_F, { uT: tex(), uMove: tex(), uOut, uKeep });
-    this.pKeep = post(KEEP_F, { uNow: tex(), uMove: tex(), uPast: tex(), uIn: this.shared.uGrid!, uOut, uKeep, uNear: { value: 1 } });
+    this.pFocus = post(FOCUS_F, { uPart, uT: tex(), uPx: px(), uFocus: { value: new Vector4(5, 0, 12, 0) } }, PART_V);
+    this.pBlur = post(BLUR_F, { uPart, uT: tex(), uPx: px(), uFocus: this.pFocus.uniforms.uFocus!, uTaps: { value: 12 }, uTurn: { value: 0 } }, PART_V);
+    this.pLens = post(LENS_F, { uPart, uT: tex(), uSoft: tex(), uOn: { value: 1 } }, PART_V);
+    this.pTrail = post(TRAIL_F, { uPart, uIn, uT: tex(), uHalf: tex(), uMove: tex(), uShut: px() }, PART_V);
+    this.pAround = post(AROUND_F, { uT: tex(), uMove: tex(), uIn, uOut, uKeep });
+    this.pKeep = post(KEEP_F, { uNow: tex(), uMove: tex(), uPast: tex(), uIn, uOut, uKeep, uNear: { value: new Vector3() } });
     const { size: n, floor, stops } = TONE, step = (n - 1) / n / stops;
     this.pGrade = post(GRADE_F, { uT: tex(), uBloom: tex(), uGrain: { value: grain() }, uTone: { value: tone() }, uScale: { value: new Vector3(floor, step, 0.5 / n - Math.log2(floor) * step) }, uPx: px(), uSeed: px(), uSharp: { value: 0.6 }, uBloomK: { value: 0.045 }, uExpo: { value: 1 }, uVig: { value: 0.4 }, uText: { value: 0.4 }, uFade: { value: 0 }, uPage: { value: new Color('#070c17').convertLinearToSRGB() }, uShade: { value: new Vector4() } }, GRADE_V);
     this.quad = new Mesh(this.plain, this.pGrade); this.quad.frustumCulled = false; this.qs.add(this.quad);
@@ -155,12 +165,14 @@ export class Engine {
   resize(w: number, h: number, dpr: number) {
     const T = TIERS[this.tier]!, k = Math.min(dpr, T.dpr, Math.sqrt(T.all / (w * h)));
     const W = Math.max(2, Math.round(w * k)), H = Math.max(2, Math.round(h * k)), f = Math.min(1, Math.sqrt(T.px / (W * H)));
-    const A = Math.max(2, Math.round(W * f)), B = Math.max(2, Math.round(H * f)), a = A >> 1, b = B >> 1;
+    const A = Math.max(1, Math.round((W * f) / 2)) * 2, B = Math.max(1, Math.round((H * f) / 2)) * 2, a = A / 2, b = B / 2;
     this.w = w; this.h = h; this.meter.forget();
     [this.main, this.refl, this.soft, this.trail, this.near, ...this.half].forEach((t) => t.dispose());
     this.main = target(A, B, { count: 2, depthBuffer: true }); this.main.textures[1]!.format = RGFormat;
     this.soft = target(A, B); this.trail = target(A, B); this.near = target(A, B, { count: 2 }); this.half = [target(a, b), target(a, b, { count: 2 })];
-    this.near.textures[1]!.minFilter = this.near.textures[1]!.magFilter = NearestFilter; this.pKeep.uniforms.uNear!.value = (0.73 * W * W) / (A * A);
+    this.near.textures[1]!.minFilter = this.near.textures[1]!.magFilter = NearestFilter;
+    // from here on a frame fills only a part of them
+    for (const t of [this.main, this.soft, this.trail, this.near, ...this.half]) t.scissorTest = true;
     // the mirror has no use for movement, but with the same outputs the browser need not compile every shader twice
     this.refl = target(Math.round(A * T.mirror), Math.round(B * T.mirror), { count: 2, depthBuffer: true, generateMipmaps: true, minFilter: LinearMipmapLinearFilter });
     const [, spare] = this.refl.textures; spare!.format = RGFormat; spare!.generateMipmaps = false; spare!.minFilter = LinearFilter;
@@ -204,18 +216,29 @@ export class Engine {
     c.position.set(v.at[0] + v.d * Math.cos(e) * Math.sin(a), v.at[1] + v.d * Math.sin(e), v.at[2] + v.d * Math.cos(e) * Math.cos(a));
     c.lookAt(...v.at); c.fov = v.fov; c.aspect = this.w / this.h; c.updateProjectionMatrix();
     c.projectionMatrix.elements[8] = v.sx; c.projectionMatrix.elements[9] = v.sy; c.projectionMatrixInverse.copy(c.projectionMatrix).invert(); c.updateMatrixWorld(true);
-    (this.pFocus.uniforms.uFocus!.value as Vector4).set(Math.max(0.2, v.d + v.focus), v.blur * 0.8, 0.0125 * this.main.height * 0.5, 0);
+    (this.pFocus.uniforms.uFocus!.value as Vector4).set(Math.max(0.2, v.d + v.focus), v.blur * 0.8, 0, 0);
   }
 
   /** `shade`: how much the picture falls off to the left, right, bottom, top (behind text). */
   draw(w: World, t: number, fade: number, shade: readonly [number, number, number, number]) {
     const { r, cam, mcam, shared: u, main, refl, soft, trail, near } = this;
-    this.use(w); u.uTime!.value = t; this.meter.start();
+    this.use(w); u.uTime!.value = t;
     // where the camera and the moving things were in the last picture
     w.scene.updateMatrixWorld(); this.now.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
     (u.uWas!.value as Matrix4).copy(this.fresh ? this.now : this.before);
     let turn = 0; if (!this.fresh) for (let i = 0; i < 16; i++) turn += Math.abs(this.now.elements[i]! - this.before.elements[i]!);
-    this.before.copy(this.now); const dt = t - this.last; this.last = t;
+    this.before.copy(this.now); const dt = t - this.last, moves = turn > 0.02; this.last = t;
+    // while the camera moves the frames have to come in time: a slow card then draws fewer points, which nobody
+    // sees in the movement; the finished picture keeps its size
+    const { full } = this.meter, most = moves && full ? Math.sqrt(Math.min(1, Math.max(0.45, (IN_TIME / full - FIXED) / (1 - FIXED)))) : 1;
+    this.k = most < this.k ? most : this.k + (most - this.k) * 0.2;
+    const part = this.pLens.uniforms.uPart!.value as Vector4, focus = this.pFocus.uniforms.uFocus!.value as Vector4, [half, half2] = this.half as [WebGLRenderTarget, WebGLRenderTarget];
+    const W = Math.round(half.width * this.k) * 2, H = Math.round(half.height * this.k) * 2, f = W / this.kept[0].width;
+    part.set(W / main.width, H / main.height, 0, 0); part.z = part.x - 0.5 / half.width; part.w = part.y - 0.5 / half.height; focus.z = 0.0125 * H * 0.5;
+    for (const q of [main, soft, trail, near]) { q.viewport.set(0, 0, W, H); q.scissor.set(0, 0, W, H); }
+    for (const q of [half, half2]) { q.viewport.set(0, 0, W / 2, H / 2); q.scissor.set(0, 0, W / 2, H / 2); }
+    (this.pKeep.uniforms.uNear!.value as Vector3).set(0.73 / (f * f), 1 / main.width, 1 / main.height);
+    this.meter.start(this.k);
     for (const o of w.movers) {
       const was = (o.userData.was ??= o.matrixWorld.clone()) as Matrix4, to = (o.material as ShaderMaterial).uniforms.uMoved!.value as Matrix4;
       if (this.fresh) to.identity(); else to.multiplyMatrices(was, this.m.copy(o.matrixWorld).invert());
@@ -223,34 +246,34 @@ export class Engine {
     }
     const [x, y] = SHIFT[this.n % SHIFT.length]!, [mx, my] = SHIFT[(this.n * 5 + 3) % SHIFT.length]!, grid = u.uGrid!.value as Vector4, fine = u.uFine!.value as Vector2;
     // the floor's mirror: the same camera, below the floor
-    const px = (2 * Math.tan((cam.fov * Math.PI) / 360)) / main.height;
+    const px = (2 * Math.tan((cam.fov * Math.PI) / 360)) / main.height, view = u.uView!.value as Matrix4;
     mcam.matrixAutoUpdate = false; mcam.matrixWorldAutoUpdate = false;
     mcam.matrixWorld.copy(this.flip).multiply(cam.matrixWorld).multiply(this.flip); mcam.matrixWorldInverse.copy(mcam.matrixWorld).invert(); mcam.matrix.copy(mcam.matrixWorld);
     mcam.projectionMatrix.copy(cam.projectionMatrix); mcam.projectionMatrix.elements[9]! *= -1; mcam.projectionMatrixInverse.copy(mcam.projectionMatrix).invert();
-    const mpx = (px * main.height) / refl.height, f = main.width / this.kept[0].width;
-    w.arrange?.(cam, px, px * f * TIERS[this.tier]!.fine, mcam, mpx, this.tier);
-    const shift = (c: PerspectiveCamera, dx: number, dy: number, to: WebGLRenderTarget) => { const e = c.projectionMatrix.elements; e[8]! -= (2 * dx) / to.width; e[9]! -= (2 * dy) / to.height; };
-    u.uMirror!.value = 1; u.uPix!.value = mpx; grid.set(refl.width, refl.height, mx, my); fine.set(1, 0);
-    shift(mcam, mx, my, refl); (u.uReflSize!.value as Vector4).set(refl.width, refl.height, mx, my);
+    const mpx = (px * main.height) / refl.height;
+    w.arrange?.(cam, px, ((px * main.width) / this.kept[0].width) * TIERS[this.tier]!.fine, mcam, mpx, this.tier);
+    const shift = (c: PerspectiveCamera, dx: number, dy: number, w: number, h: number) => { const e = c.projectionMatrix.elements; e[8]! -= (2 * dx) / w; e[9]! -= (2 * dy) / h; view.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); };
+    u.uMirror!.value = 1; grid.set(refl.width, refl.height, mx, my); fine.set(1, 0);
+    shift(mcam, mx, my, refl.width, refl.height); (u.uReflSize!.value as Vector4).set(refl.width, refl.height, mx, my);
     r.setRenderTarget(refl); r.clear(); r.render(w.scene, mcam);
-    u.uMirror!.value = 0; u.uPix!.value = px; grid.set(main.width, main.height, x, y); fine.set(f, Math.log2(f) - 0.25);
-    shift(cam, x, y, main);
+    u.uMirror!.value = 0; grid.set(W, H, x, y); fine.set(f, Math.log2(f) - 0.25);
+    shift(cam, x, y, W, H);
     r.setRenderTarget(main); r.clear(); r.render(w.scene, cam);
-    shift(cam, -x, -y, main);
+    shift(cam, -x, -y, W, H);
     // the lens
-    const src = main.textures[0]!, l = this.pLens.uniforms, blur = this.pFocus.uniforms.uFocus!.value.y > 0.01, moves = turn > 0.02, [a, b] = this.half as [WebGLRenderTarget, WebGLRenderTarget];
+    const src = main.textures[0]!, l = this.pLens.uniforms, blur = focus.y > 0.01;
     if (blur || moves) {
-      this.pFocus.uniforms.uT!.value = src; this.pFocus.uniforms.uPx!.value.set(1 / main.width, 1 / main.height); this.pass(this.pFocus, a);
-      const q = this.pBlur.uniforms; q.uT!.value = a.texture; q.uPx!.value.set(1 / a.width, 1 / a.height); q.uTurn!.value = (this.n % 8) * 0.7854 * 1.3; this.pass(this.pBlur, b); l.uSoft!.value = b.texture;
+      this.pFocus.uniforms.uT!.value = src; this.pFocus.uniforms.uPx!.value.set(1 / main.width, 1 / main.height); this.pass(this.pFocus, half);
+      const q = this.pBlur.uniforms; q.uT!.value = half.texture; q.uPx!.value.set(1 / half.width, 1 / half.height); q.uTurn!.value = (this.n % 8) * 0.7854 * 1.3; this.pass(this.pBlur, half2); l.uSoft!.value = half2.texture;
     }
     l.uT!.value = src; l.uOn!.value = blur ? 1 : 0; this.pass(this.pLens, soft);
     // the camera moves: what it sees is drawn out along the way
     let seen = soft; const m = this.pTrail.uniforms;
-    if (moves) { m.uT!.value = soft.texture; m.uHalf!.value = b.textures[1]; m.uMove!.value = main.textures[1]; m.uShut!.value.set(Math.min(0.6, Math.max(0.3, 0.005 / Math.max(dt, 0.001))), (this.n % 64) * 5.588238); this.pass(this.pTrail, trail); seen = trail; }
+    if (moves) { m.uT!.value = soft.texture; m.uHalf!.value = half2.textures[1]; m.uMove!.value = main.textures[1]; m.uShut!.value.set(Math.min(0.6, Math.max(0.3, 0.005 / Math.max(dt, 0.001))), (this.n % 64) * 5.588238); this.pass(this.pTrail, trail); seen = trail; }
     // what this frame has seen joins the picture
     this.pAround.uniforms.uT!.value = seen.texture; this.pAround.uniforms.uMove!.value = main.textures[1]; this.pass(this.pAround, near);
-    const k = this.pKeep.uniforms, done = this.kept[this.n % 2]!;
-    k.uNow!.value = near.textures[0]; k.uMove!.value = near.textures[1]; k.uPast!.value = this.kept[(this.n + 1) % 2]!.texture; (k.uKeep!.value as Vector3).z = this.fresh ? 0 : 1;
+    const p = this.pKeep.uniforms, done = this.kept[this.n % 2]!;
+    p.uNow!.value = near.textures[0]; p.uMove!.value = near.textures[1]; p.uPast!.value = this.kept[(this.n + 1) % 2]!.texture; (p.uKeep!.value as Vector3).z = this.fresh ? 0 : 1;
     this.pass(this.pKeep, done); this.fresh = false; this.n++;
     // the glow and the grade
     const g = this.pGrade.uniforms; let from: WebGLRenderTarget = done;
