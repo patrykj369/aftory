@@ -11,7 +11,7 @@ precision highp float;
 // how fast a value changes from one finished pixel to the next, not from one drawn pixel to the next
 #define fw(value) (fwidth(value) * uFine.x)
 layout(location = 0) out vec4 outColor;
-layout(location = 1) out vec2 outMove;   // how far this point has moved since the last picture, in parts of the window
+layout(location = 1) out vec4 outMove;   // how far this point has moved since the last picture, in parts of the window; for added light also how much of what lies behind it that replaces
 in vec3 vWas;
 uniform vec4 uGrid;     // size of the picture drawn in pixels, and how far its samples are shifted
 uniform vec2 uFine;     // size of a finished pixel in pixels drawn, and its logarithm (for textures)
@@ -35,9 +35,10 @@ float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * 
 // Every surface ends here. One invalid number would be spread by the glow into a
 // black patch over half the picture, so none may leave: max() gives back the zero.
 // Light that is only added (e = 0) leaves the movement of what lies behind it alone.
+vec2 moved() { return (gl_FragCoord.xy - uGrid.zw) / uGrid.xy - (vWas.xy / vWas.z * 0.5 + 0.5); }
 vec2 here() { return (gl_FragCoord.xy - uGrid.zw) / uGrid.xy; }
 vec4 done(vec3 c, float e) {
-  outMove = e > 0.0 ? here() - (vWas.xy / vWas.z * 0.5 + 0.5) : vec2(0.0);
+  outMove = e > 0.0 ? vec4(moved(), 0.0, 1.0) : vec4(0.0);
   return vec4(min(max(c, vec3(0.0)), vec3(64.0)), e);
 }
 float sq(float x) { return x * x; }
@@ -197,7 +198,7 @@ void main() {
 }`;
 
 export const FLOOR_F = /* glsl */`
-in vec3 vW;
+in vec3 vW; uniform mat4 uWas;
 uniform sampler2D uRefl; uniform vec4 uReflSize;   // its size in pixels, how far its samples are shifted
 uniform float uFloorRough, uTiles, uShine;
 uniform vec4 uPool;   // a round pool of light on the floor: x, z, radius, strength
@@ -231,6 +232,9 @@ void main() {
   col *= 1.0 - 0.55 * j;
   col += spotLight(vW, vec3(0, 1, 0), V, base, vec3(0.05), 0.42) * 0.8;
   outColor = done(haze(col, vW), extra(vW));
+  // where the floor shows a mirrored thing more than itself, that is what moves: it stands as deep below as it is high
+  vec3 lum = vec3(0.3, 0.6, 0.1);
+  if (uMirror < 0.5 && dot(r, lum) * fr > 0.6 * dot(col, lum)) { vec4 was = uWas * vec4(vW - V * min(hgt / max(V.y, 0.03), 60.0), 1.0); outMove.xy = s - (was.xy / was.w * 0.5 + 0.5); }
 }`;
 
 export const SKY_F = /* glsl */`
@@ -275,6 +279,8 @@ void main() {
   }
   col *= 1.0 - smoothstep(0.75, 1.0, v / 0.5);
   outColor = done(haze(col, vW) - haze(vec3(0.0), vW), 0.0);
+  // the line moves with the floor, whatever the floor mirrors there
+  if (v < uW + 1.6 * e / uFine.x && on > 0.1) outMove = vec4(moved(), 0.0, 1.0);
 }`;
 // a soft spot of light standing in space (the head of a pulse, a spark where evidence docks)
 export const SPARK_V = /* glsl */`${WAS}
@@ -409,10 +415,12 @@ void main() {
   else if (far > 9.0 || move.w < 0.5 * move.z + 0.015) h = textureLod(uPast, from, 0.0);   // what moves quickly is drawn out, what is plain stays plain
   else h = past(from);
   if (uKeep.z < 0.5 || any(isnan(h)) || from != clamp(from, 0.0, 1.0)) { o = vec4(now.rgb, fresh); return; }
+  fresh = max(fresh, 0.5 * smoothstep(1.0, 30.0, far));   // where things move there is no time to wait for a closer point
   // what the past may look like here: something its surroundings show now
   vec2 firm = clamp((vec2(h.a, now.a) - uKeep.y) / HOLD, 0.0, 1.0); vec3 mid = vec3(move.z, now.yz), most = move.w * vec3(1.0, 1.4, 1.4);
   vec3 fit = mix(clamp(h.rgb, mid - most, mid + most), h.rgb, firm.x), off = fit - h.rgb;
-  float n = min(max(h.a, 0.0), mix(min(now.a, uKeep.y), 16.0, firm.x)) / (1.0 + 1.1 * length(off) / (move.w + 0.03));
+  float wrong = length(off) / (move.w + 0.03), n = min(max(h.a, 0.0), mix(min(now.a, uKeep.y), 16.0, firm.x)) / (1.0 + 1.1 * wrong);
+  wrong = min(wrong, 1.0); fresh = max(fresh, 0.6 * wrong); fit.yz = mix(fit.yz, now.yz, 0.8 * wrong);
   float held = max(firm.x * (now.a < uKeep.y - 0.5 ? 0.5 : 0.93), firm.y * clamp(0.2 * n - 1.0, 0.0, 1.0));
   o = vec4(mix(fit, now.rgb, fresh / (n + fresh)), held > 0.04 ? uKeep.y + HOLD * held : n + fresh);
 }`;

@@ -7,7 +7,7 @@
 // the film grade come last. Everything a frame needs is allocated in resize(), so
 // drawing allocates nothing.
 import {
-  BackSide, BoxGeometry, Color, CustomBlending, HalfFloatType, GLSL3, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, MeshBasicMaterial, NearestFilter, NoBlending, NoToneMapping, OneFactor, OrthographicCamera, PerspectiveCamera,
+  BackSide, BoxGeometry, Color, CustomBlending, HalfFloatType, GLSL3, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, MeshBasicMaterial, NearestFilter, NoBlending, NoToneMapping, OneFactor, OneMinusSrcAlphaFactor, OrthographicCamera, PerspectiveCamera,
   type Object3D, PlaneGeometry, PMREMGenerator, RGBAFormat, RGBFormat, RGFormat, Scene, ShaderMaterial, UnsignedInt101111Type, Vector2, Vector3, Vector4, WebGLRenderer, WebGLRenderTarget, ZeroFactor,
   type IUniform, type ShaderMaterialParameters, type Texture,
 } from 'three';
@@ -51,7 +51,7 @@ const spread = (n: number, b: number) => { let f = 1, r = 0; for (; n > 0; n = M
 const SHIFT = Array.from({ length: 16 }, (_, i) => [spread(i + 1, 2), spread(i + 1, 3)] as const);
 
 /** What a frame costs even if it draws hardly a point, as a part of a whole one: the finished picture, the mirror, the glow. */
-const FIXED = 0.5;
+const FIXED = 0.56;
 /** While the camera moves a frame is to take no longer than this (ms): with the page around it that makes sixty a second. */
 const IN_TIME = 11.5;
 /** How long the graphics card works on a picture, where the browser tells it (Chrome and Edge do). The
@@ -105,6 +105,8 @@ export class Engine {
   tier = 3;
   /** how much of the width and height of its targets a frame fills: all while the picture rests, less while it moves and the card is slow */
   k = 1;
+  /** how much crisper edges are made: not while the picture moves, nobody would see it and it takes time */
+  private crisp = 1;
   /** where the text below a picture starts, from the bottom of the window (0..1) */
   text = 0.4;
   private mcam = new PerspectiveCamera();
@@ -149,7 +151,7 @@ export class Engine {
     return new ShaderMaterial({ glslVersion: GLSL3, vertexShader: v, fragmentShader: COMMON + f, uniforms: { ...this.shared, uMoved: { value: new Matrix4() }, ...u }, ...o });
   }
   /** Light added to the picture; the distance stored for the lens stays as it was. */
-  static readonly glowing: ShaderMaterialParameters = { transparent: true, depthWrite: false, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneFactor, blendSrcAlpha: ZeroFactor, blendDstAlpha: OneFactor };
+  static readonly glowing: ShaderMaterialParameters = { transparent: true, depthWrite: false, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor, blendSrcAlpha: ZeroFactor, blendDstAlpha: OneFactor };
 
   /** Light of a room from boxes that glow, filtered for every roughness. */
   room(probe: V3, wall: readonly [number, number, number], size: V3, centre: V3, lights: readonly (readonly [size: V3, at: V3, colour: V3])[]) {
@@ -277,6 +279,7 @@ export class Engine {
     this.pass(this.pKeep, done); this.fresh = false; this.n++;
     // the glow and the grade
     const g = this.pGrade.uniforms; let from: WebGLRenderTarget = done;
+    this.crisp = moves && this.meter.full > IN_TIME ? 0 : this.crisp + (1 - this.crisp) * 0.2; g.uSharp!.value = 0.6 * this.crisp;
     this.down.forEach((d, i) => { const q = this.pDown.uniforms; q.uT!.value = from.texture; q.uPx!.value.set(1 / from.width, 1 / from.height); q.uFirst!.value = i ? 0 : 1; this.pass(this.pDown, d); from = d; });
     for (let i = LEVELS - 2; i >= 0; i--) { const q = this.pUp.uniforms; q.uT!.value = from.texture; q.uB!.value = this.down[i]!.texture; q.uPx!.value.set(1 / from.width, 1 / from.height); this.pass(this.pUp, this.up[i]!); from = this.up[i]!; }
     g.uT!.value = done.texture; g.uBloom!.value = from.texture; g.uFade!.value = fade; g.uShade!.value.set(...shade); g.uText!.value = this.text; g.uSeed!.value.set((this.n * 37) % 64, (this.n * 23) % 64);
