@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// A thousand small squares, one for each installation the price list covers. Filled
-// squares are the chosen count, outlined ones still fit in the same price. The
-// light runs along the band when the count changes. One canvas; it draws only
-// while something moves, so it costs nothing at rest. The slider next to it is
-// the accessible control; here a pointer can only pick the same count faster.
+// A band of small squares, one for each thing that is counted: an installation in
+// the price list, a minute in the planner. Filled squares are the count, outlined
+// ones still fit (in the same price, in the time there is). The light runs along
+// the band when the count changes. One canvas; it draws only while something
+// moves, so it costs nothing at rest. The slider next to it is the accessible
+// control; here a pointer can only pick the same count faster.
 import { useEffect, useRef } from 'react';
-import { LAST_LIMIT } from '../prices';
 
 const OUT = [163, 177, 199] as const, DEEP = [41, 104, 232] as const, LIGHT = [128, 181, 255] as const, HOT = [242, 246, 252] as const;
 const mix = (a: readonly number[], b: readonly number[], k: number) => a.map((v, i) => v + (b[i]! - v) * k);
@@ -16,7 +16,8 @@ const FILL = Array.from({ length: HUES }, (_, h) => Array.from({ length: HEATS }
 
 const IDLE = rgb(OUT), EDGE = rgb(LIGHT);
 
-export default function PriceBand({ n, limit, onPick }: { n: number; limit: number; onPick: (n: number) => void }) {
+/** `cols`: columns on a phone, a tablet and a desktop */
+export default function PriceBand({ n, limit, total, cols: [narrow, middle, wide], onPick }: { n: number; limit: number; total: number; cols: readonly [number, number, number]; onPick: (n: number) => void }) {
   const ref = useRef<HTMLCanvasElement | null>(null);
   const goal = useRef({ n, limit });
   const wake = useRef<() => void>(() => {});
@@ -27,18 +28,18 @@ export default function PriceBand({ n, limit, onPick }: { n: number; limit: numb
     const g = cv?.getContext('2d');
     if (!cv || !g) return;
     const still = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const on = new Float32Array(LAST_LIMIT);   // 0..1: filled
-    const room = new Float32Array(LAST_LIMIT); // 0..1: outlined, still in the same price
-    const heat = new Float32Array(LAST_LIMIT); // 0..1: the light that has just passed
-    let cols = 100, rows = 10, w = 0, h = 0, front = Math.min(goal.current.n, LAST_LIMIT), edge = goal.current.limit;
-    const glow = new Float32Array(LAST_LIMIT); // 0..1: near the pointer, as last drawn
+    const on = new Float32Array(total);   // 0..1: filled
+    const room = new Float32Array(total); // 0..1: outlined, still in the same price
+    const heat = new Float32Array(total); // 0..1: the light that has just passed
+    let cols = wide, rows = total / wide, w = 0, h = 0, front = Math.min(goal.current.n, total), edge = goal.current.limit;
+    const glow = new Float32Array(total); // 0..1: near the pointer, as last drawn
     let raf = 0, seen = false, last = 0, px = -1, py = -1, all = true;
 
     const size = () => {
       const cw = cv.clientWidth;
       if (!cw) return;
-      cols = cw < 520 ? 40 : cw < 860 ? 50 : 100;
-      rows = LAST_LIMIT / cols;
+      cols = cw < 520 ? narrow : cw < 860 ? middle : wide;
+      rows = total / cols;
       const dpr = Math.min(2, window.devicePixelRatio || 1);
       w = cw * dpr; h = Math.round((cw / cols) * rows * dpr);
       cv.width = Math.round(w); cv.height = h;
@@ -52,7 +53,7 @@ export default function PriceBand({ n, limit, onPick }: { n: number; limit: numb
       raf = 0;
       const dt = Math.min(0.05, last ? (now - last) / 1000 : 0.016);
       last = now;
-      const target = Math.min(goal.current.n, LAST_LIMIT), to = goal.current.limit;
+      const target = Math.min(goal.current.n, total), to = goal.current.limit;
       if (still.matches) { front = target; edge = to; }
       else {
         // the front runs quickly over a long way and softly over a short one
@@ -67,7 +68,7 @@ export default function PriceBand({ n, limit, onPick }: { n: number; limit: numb
       const cell = w / cols, gap = Math.max(1, cell * 0.2), s = cell - gap, rad = s * 0.22;
       if (all) g.clearRect(0, 0, w, h);
       g.lineWidth = Math.max(1, cell * 0.07);
-      for (let i = 0; i < LAST_LIMIT; i++) {
+      for (let i = 0; i < total; i++) {
         // column by column, so the band fills from left to right
         const c = Math.floor(i / rows), r = i % rows;
         const lit = i < front ? 1 : 0, free = !lit && i < edge ? 1 : 0;
@@ -111,7 +112,7 @@ export default function PriceBand({ n, limit, onPick }: { n: number; limit: numb
       if (e.pointerType !== 'mouse' || e.button) return;
       at(e);
       const cell = w / cols;
-      onPick(Math.min(LAST_LIMIT, Math.floor(px / cell) * rows + Math.floor(py / cell) + 1));
+      onPick(Math.min(total, Math.floor(px / cell) * rows + Math.floor(py / cell) + 1));
     };
     cv.addEventListener('pointermove', move);
     cv.addEventListener('pointerleave', leave);
@@ -121,7 +122,7 @@ export default function PriceBand({ n, limit, onPick }: { n: number; limit: numb
     const io = new IntersectionObserver(([e]) => { seen = !!e?.isIntersecting; wake.current(); }, { rootMargin: '80px' });
     io.observe(cv);
     return () => { ro.disconnect(); io.disconnect(); cancelAnimationFrame(raf); wake.current = () => {}; cv.removeEventListener('pointermove', move); cv.removeEventListener('pointerleave', leave); cv.removeEventListener('pointerdown', pick); };
-  }, [onPick]);
+  }, [onPick, total, narrow, middle, wide]);
 
   useEffect(() => { wake.current(); }, [n, limit]);
 

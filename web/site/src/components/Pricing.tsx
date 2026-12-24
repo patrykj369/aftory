@@ -149,7 +149,7 @@ export default function Pricing({ t, lang }: { t: Copy; lang: Lang }) {
             </div>
           </div>
           <div className="pricing__band" ref={band} data-reveal>
-            <PriceBand n={n} limit={plan.limit} onPick={pick} />
+            <PriceBand n={n} limit={plan.limit} total={LAST_LIMIT} cols={[40, 50, 100]} onPick={pick} />
           </div>
           <PriceTable t={t} lang={lang} active={plan.index} byYear={byYear} onPick={pick} />
         </div>
