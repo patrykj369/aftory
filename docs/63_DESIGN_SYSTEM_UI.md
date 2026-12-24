@@ -105,6 +105,8 @@ Właściciel 2026-12-23: w menu jest za dużo informacji i trudno znaleźć potr
 
 Nagłówek grupy to przycisk w `h2` z `aria-expanded` i `aria-controls`; zwinięta lista ma `hidden`, więc Tab ją omija. Adresy stron, uprawnienia i nazwy pozycji bez zmian. Testy: `AppShell.test.tsx`, w tym że żadna z 26 pozycji nie zniknęła i żadna się nie powtarza. Zrzuty: `/mnt/project-files/platform/menu-boczne/`.
 
+Nazwy pozycji zmienił PSCP-129: Plan weryfikacji, KEV i EPSS oraz Raportowanie CRA ([słownik](98_GLOSSARY.md)).
+
 ## 9. Dalej
 
 Panel stanu floty (`/fleet`) ma własne przyciski filtrów z licznikami i zostaje przy nich (działają jak filtry, nie jak karta metryki). Pliki kanoniczne w `assets/` nadal w starej palecie (decyzja właściciela z docs/10). Kolejne w strumieniu design: PSCP-072/074/073 (strona i Afi), poza aplikacją.

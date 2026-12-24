@@ -35,9 +35,9 @@ describe('OfflineReports', () => {
     };
     renderPage(client);
     choose();
-    expect(await screen.findByText(/signature verified, observation stored/)).toBeTruthy();
+    expect(await screen.findByText(/signature verified, measurement stored/)).toBeTruthy();
     expect(client.submitOfflineReport).toHaveBeenCalledWith('t1', file);
-    expect(screen.getByRole('link', { name: 'Open the observation' }).getAttribute('href')).toBe('/evidence/e1');
+    expect(screen.getByRole('link', { name: 'Open the measurement' }).getAttribute('href')).toBe('/evidence/e1');
     expect(screen.getByText(/not that the measurement is true/)).toBeTruthy();
   });
 

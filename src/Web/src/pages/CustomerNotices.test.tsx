@@ -90,7 +90,7 @@ const detail = (over: Partial<CustomerNoticeDetail> = {}, n: Partial<CustomerNot
             externalId: 'co-prod',
             environment: 'production',
             state: 'unknown',
-            reason: 'No evidence',
+            reason: 'Not measured',
             versions: [],
             inclusion: 'to_verify',
           },
@@ -275,7 +275,7 @@ describe('CustomerNoticeDetailPage', () => {
     const northwind = (await screen.findByRole('link', { name: 'Northwind' })).closest('tr') as HTMLElement;
     // An operator prepares but does not approve.
     expect(screen.queryByRole('button', { name: 'Approve revision 3' })).toBeNull();
-    expect(screen.getByText('Waiting for an Administrator or Security Manager to approve.')).toBeTruthy();
+    expect(screen.getByText('Waiting for an administrator or security manager to approve.')).toBeTruthy();
     fireEvent.click(within(northwind).getByRole('button', { name: 'Leave out' }));
     const submit = screen.getAllByRole('button', { name: 'Save as new revision' })[0] as HTMLButtonElement;
     expect(submit.disabled).toBe(true);

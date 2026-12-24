@@ -151,7 +151,7 @@ const renderPage = (roles: Role[], api = client()) => {
 describe('CampaignDetail', () => {
   it('offers only releases that may be the target and says what to do when there is none', async () => {
     renderPage(['security-manager']);
-    expect(await screen.findByText(/No release can be the target yet/)).toBeTruthy();
+    expect(await screen.findByText(/First assess the release with the fix/)).toBeTruthy();
     cleanup();
 
     const fixed = { id: 'r2', externalId: 'lab-app-b102', versionLabel: '1.4.1' };
@@ -180,7 +180,7 @@ describe('CampaignDetail', () => {
         name: 'GHSA-5crp-9r3c-p9vr in Lab App',
       }),
     ).toBeTruthy();
-    expect(screen.getByText('Installations: 2. Decided: 1, still missing information: 1.')).toBeTruthy();
+    expect(screen.getByText('Installations: 2. Verified: 1, needing verification: 1.')).toBeTruthy();
     expect(
       screen.getByText('Installations of this product that are not yet part of the campaign: 1. Include them or exclude them with a reason.'),
     ).toBeTruthy();

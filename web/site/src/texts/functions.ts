@@ -36,7 +36,7 @@ export const functions: Record<Lang, FunctionsText> = {
       ] },
       { name: 'Fixing', items: [
         ['Campaigns', 'The list of installations to update, with tasks, exceptions and a report. Closed as verified only with evidence.'],
-        ['Gap planner', 'Picks the cheapest set of checks for the time you have.'],
+        ['Verification plan', 'Picks the cheapest set of checks for the time you have.'],
         ['Jira', 'Create an issue from a task and read its status. A closed ticket closes nothing in Aftory.'],
       ] },
       { name: 'Customers', items: [
@@ -89,7 +89,7 @@ export const functions: Record<Lang, FunctionsText> = {
       ] },
       { name: 'Naprawa', items: [
         ['Kampanie', 'Lista instalacji do aktualizacji, z zadaniami, wyjątkami i raportem. Zamknięcie jako potwierdzone wymaga dowodów.'],
-        ['Planer luk', 'Wybiera najtańszy zestaw sprawdzeń na czas, który masz.'],
+        ['Plan weryfikacji', 'Wybiera najtańszy zestaw sprawdzeń na czas, który masz.'],
         ['Jira', 'Zgłoszenie z zadania i odczyt jego statusu. Zamknięty ticket niczego w Aftory nie zamyka.'],
       ] },
       { name: 'Klienci', items: [

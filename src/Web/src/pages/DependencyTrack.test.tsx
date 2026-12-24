@@ -219,7 +219,7 @@ describe('DependencyTrackPanel', () => {
   it('lets only deciders approve or retire, and retiring needs a reason', async () => {
     const proposed = () => client({ listDtMappings: vi.fn(() => Promise.resolve([mapping({ status: 'proposed', lastSync: null, lastSyncAt: null })])) });
     renderPanel(['operator'], proposed());
-    expect(await screen.findByText('A Security Manager approves')).toBeTruthy();
+    expect(await screen.findByText('A security manager approves')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Retire' })).toBeNull();
     cleanup();

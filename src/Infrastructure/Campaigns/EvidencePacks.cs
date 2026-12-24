@@ -82,15 +82,15 @@ public sealed class EvidencePacks(AftoryDbContext db, CampaignClosure closure, C
 
     public const string Statement =
         "This pack states what the evidence showed at the evaluation time for the listed vulnerabilities and this customer's " +
-        "installations only. It is not a statement that any installation is secure in general. Unknown, partial, stale and " +
-        "pending results are reported as such and are not counted as verified. Installations that no campaign reached were " +
+        "installations only. It is not a statement that any installation is secure in general. Results that are unknown, out of " +
+        "date, conflicting, awaiting a measurement or without a confirmed server list are reported as such and are not counted as verified. Installations that no campaign reached were " +
         "not evaluated for any vulnerability here.";
 
     /// <summary>The Polish wording of <see cref="Statement"/> for a printed pack; the stored document keeps the English one.</summary>
     public const string StatementPl =
         "Ten pakiet mówi, co dowody pokazywały w chwili oceny dla wymienionych podatności i tylko dla instalacji tego klienta. Nie jest " +
-        "stwierdzeniem, że jakakolwiek instalacja jest ogólnie bezpieczna. Wyniki nieznane, częściowe, przeterminowane i oczekujące są " +
-        "pokazane jako takie i nie są liczone jako zweryfikowane. Instalacji, których nie objęła żadna kampania, nie oceniono tu pod " +
+        "stwierdzeniem, że jakakolwiek instalacja jest ogólnie bezpieczna. Wyniki nieznane, nieaktualne, sprzeczne, " +
+        "czekające na pomiar i bez potwierdzonej listy serwerów są pokazane jako takie i nie są liczone jako zweryfikowane. Instalacji, których nie objęła żadna kampania, nie oceniono tu pod " +
         "kątem żadnej podatności.";
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerOptions.Web) { WriteIndented = true };
@@ -317,7 +317,7 @@ public sealed class EvidencePacks(AftoryDbContext db, CampaignClosure closure, C
             c.Muted(string.Join(" · ", x.Campaign.Title, w.T("campaign: ", "kampania: ") + w.Code("campaign", x.Campaign.Status),
                 w.T("policy revision ", "rewizja polityki ") + N(x.Basis.PolicyRevision), w.T("evaluated at ", "stan na ") + ReportWords.Time(x.Basis.EvaluatedAt)));
             c.Table([w.T("Installation", "Instalacja"), w.T("In scope since", "W zakresie od"), w.T("State", "Stan"), w.T("Reason", "Powód"),
-                    w.T("Valid until", "Ważne do"), w.T("Latest evidence", "Ostatni dowód"), w.T("Closure", "Zamknięcie"), w.T("Gaps", "Luki")],
+                    w.T("Valid until", "Ważne do"), w.T("Latest evidence", "Ostatni dowód"), w.T("Closure", "Zamknięcie"), w.T("Missing data", "Brakujące dane")],
                 [2.2, 1.7, 1.6, 3.2, 1.7, 1.7, 1.8, 2.7],
                 [.. x.Results.Select(r => new[]
                 {
@@ -358,11 +358,11 @@ public sealed class EvidencePacks(AftoryDbContext db, CampaignClosure closure, C
         c.Heading(w.T("Evidence", "Dowody"));
         if (d.Evidence.Count == 0)
         {
-            c.Muted(w.T("No observation stands behind these results.", "Za tymi wynikami nie stoi żadna obserwacja."));
+            c.Muted(w.T("No measurement stands behind these results.", "Za tymi wynikami nie stoi żaden pomiar."));
         }
         else
         {
-            c.Table([w.T("Observed", "Zaobserwowano"), w.T("Kind", "Rodzaj"), w.T("Source", "Źródło"), w.T("Node", "Węzeł"),
+            c.Table([w.T("Observed", "Zaobserwowano"), w.T("Kind", "Rodzaj"), w.T("Source", "Źródło"), w.T("Server", "Serwer"),
                     w.T("Release claimed", "Zgłoszone wydanie"), w.T("Validation", "Walidacja"), w.T("Content SHA-256", "SHA-256 treści")],
                 [2.2, 1.8, 2.2, 1.6, 1.8, 1.4, 4],
                 [.. d.Evidence.Select(o => new[]

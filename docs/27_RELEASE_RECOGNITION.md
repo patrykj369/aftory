@@ -42,7 +42,7 @@ Powody (`reasons`) są jawne: `all_artifacts_match`, `no_release_matches`, `seve
 
 ## Podgląd w aplikacji
 
-W sekcji „Odebrane zdarzenia” na stronie źródła każde przyjęte zdarzenie ma znacznik jakości (Zweryfikowany runtime, Do przeglądu, Niezweryfikowane, Nie jest dowodem), rozpoznane wydanie z etykietą i opis powodów z nazwami plików. Zrzuty: `pscp-022-*.png` w plikach projektu.
+W sekcji „Odebrane zdarzenia” na stronie źródła każde przyjęte zdarzenie ma znacznik jakości (Potwierdzona wersja, Do przeglądu, Niezweryfikowane, Nie jest dowodem), rozpoznane wydanie z etykietą i opis powodów z nazwami plików. Zrzuty: `pscp-022-*.png` w plikach projektu.
 
 ## Testy
 

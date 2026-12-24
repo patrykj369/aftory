@@ -18,7 +18,7 @@ Wspólny system wizualny Aftory: [Design system](11_DESIGN_SYSTEM.md). Strona ma
 | Vulnerabilities | Ustalić wpływ | Ustalenia z SCA, oceny wydań, zatwierdzenie, lista potencjalnego wpływu |
 | Campaigns | Koordynować działania | Zakres, oś czasu, zadania, komunikacja, wyjątki, potwierdzenia, eksport |
 | Evidence | Wyjaśnić stan | Pochodzenie, czas, metoda, manifest, historia, powód odrzucenia, konflikt |
-| Gap Planner | Opracować plan | Luki, katalog akcji, ograniczenia, wariant planu, koszt, niepokryte luki, zatwierdzenie |
+| Verification plan (Evidence Gap Planner) | Opracować plan | Luki, katalog akcji, ograniczenia, wariant planu, koszt, niepokryte luki, zatwierdzenie |
 | Integrations | Kontrolować dane | Rejestr źródeł, zakres dostępu, synchronizacja, retry, kwarantanna |
 | Administration | Zarządzać organizacją | Użytkownicy, role, polityki, audyt, retencja, eksport |
 

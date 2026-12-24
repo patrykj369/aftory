@@ -94,7 +94,7 @@ describe('FindingsPanel', () => {
     expect(within(table).getByRole('link', { name: 'GHSA-5crp-9r3c-p9vr' }).getAttribute('href')).toBe('https://github.com/advisories/GHSA-5crp-9r3c-p9vr');
     expect(within(table).getByText(/review, not fixed/)).toBeTruthy();
     expect(screen.queryByText(/^not affected$/i)).toBeNull();
-    expect(screen.getByText(/no finding does not mean not affected/)).toBeTruthy();
+    expect(screen.getByText(/Whether it is affected is decided by an assessment/)).toBeTruthy();
     expect(await screen.findByText(/Property is not allowed by the schema/)).toBeTruthy();
   });
 
@@ -119,8 +119,8 @@ describe('FindingsPanel', () => {
       false,
     );
 
-    expect(await screen.findByText(/not proof the release is unaffected/)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Import findings' })).toBeNull();
+    expect(await screen.findByText(/not proof it is unaffected/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Import a scanner report' })).toBeNull();
   });
 
   it('tells the page when a report was accepted, so that the assessments next to it reload', async () => {
@@ -134,7 +134,7 @@ describe('FindingsPanel', () => {
     const input = await screen.findByLabelText('Report file (JSON or SARIF)');
     expect(onImported).not.toHaveBeenCalled();
     fireEvent.change(input, { target: { files: [new File(['{}'], 'report.json', { type: 'application/json' })] } });
-    fireEvent.click(screen.getByRole('button', { name: 'Import findings' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Import a scanner report' }));
     await waitFor(() => expect(onImported).toHaveBeenCalledOnce());
   });
 
@@ -144,7 +144,7 @@ describe('FindingsPanel', () => {
 
     const input = await screen.findByLabelText('Report file (JSON or SARIF)');
     fireEvent.change(input, { target: { files: [new File(['{}'], 'report.json', { type: 'application/json' })] } });
-    fireEvent.click(screen.getByRole('button', { name: 'Import findings' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Import a scanner report' }));
 
     expect(await screen.findByText(/already used for a different report/)).toBeTruthy();
   });
@@ -168,7 +168,7 @@ describe('FindingsPanel', () => {
     fireEvent.change(screen.getByLabelText('Format'), { target: { value: 'trivy' } });
     const file = new File(['{}'], 'trivy.json', { type: 'application/json' });
     fireEvent.change(screen.getByLabelText('Report file (JSON or SARIF)'), { target: { files: [file] } });
-    fireEvent.click(screen.getByRole('button', { name: 'Import findings' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Import a scanner report' }));
 
     await waitFor(() => expect(api.importFindings).toHaveBeenCalledWith('t1', 'r1', file, 'trivy'));
   });

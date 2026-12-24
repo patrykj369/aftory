@@ -87,13 +87,13 @@ public sealed class FleetReports(AftoryDbContext db, FleetEvaluator fleet, Notif
     public const string Statement =
         "This snapshot states what the runtime evidence and the release lifecycle policy showed at the evaluation time for the " +
         "listed scope only. Update state and end of support are not vulnerability statements, and nothing here says that an " +
-        "installation is secure. Unknown, stale, conflicting and missing evidence is reported as such and never counted as current.";
+        "installation is secure. Unknown, out of date, conflicting and missing evidence is reported as such and never counted as current.";
 
     /// <summary>The Polish wording of <see cref="Statement"/> for a printed report; the stored document keeps the English one.</summary>
     public const string StatementPl =
         "Ten raport mówi, co dowody z działającego oprogramowania i polityka cyklu życia wydań pokazywały w chwili oceny, tylko dla podanego " +
         "zakresu. Stan aktualizacji i koniec wsparcia nie są informacją o podatnościach i nic tu nie mówi, że instalacja jest bezpieczna. " +
-        "Dowody nieznane, przeterminowane, sprzeczne i brakujące są pokazane jako takie i nigdy nie są liczone jako aktualne.";
+        "Dowody nieznane, nieaktualne, sprzeczne i brakujące są pokazane jako takie i nigdy nie są liczone jako aktualne.";
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerOptions.Web) { WriteIndented = true };
 
@@ -401,26 +401,26 @@ public sealed class FleetReports(AftoryDbContext db, FleetEvaluator fleet, Notif
         ]);
 
         c.Heading(w.T("Totals", "Liczby"));
-        c.Text(w.T($"Installations in scope: {N(d.Totals.Installations)}. Nodes with current verified evidence: {N(d.Totals.NodesFresh)} of {N(d.Totals.NodesInScope)}.",
-            $"Instalacje w zakresie: {N(d.Totals.Installations)}. Węzły z aktualnym zweryfikowanym dowodem: {N(d.Totals.NodesFresh)} z {N(d.Totals.NodesInScope)}."));
+        c.Text(w.T($"Installations in scope: {N(d.Totals.Installations)}. Servers with current verified evidence: {N(d.Totals.NodesFresh)} of {N(d.Totals.NodesInScope)}.",
+            $"Instalacje w zakresie: {N(d.Totals.Installations)}. Serwery z aktualnym zweryfikowanym dowodem: {N(d.Totals.NodesFresh)} z {N(d.Totals.NodesInScope)}."));
         foreach (var (title, group, counts) in new[]
                  {
                      (w.T("Update state", "Stan aktualizacji"), "update", d.Totals.Update), (w.T("Support", "Wsparcie"), "support", d.Totals.Support),
                      (w.T("Evidence freshness", "Aktualność dowodów"), "freshness", d.Totals.Freshness),
-                     (w.T("Node consistency", "Spójność węzłów"), "consistency", d.Totals.Consistency),
+                     (w.T("Version consistency", "Spójność wersji"), "consistency", d.Totals.Consistency),
                  })
         {
             c.Table([title, .. counts.Keys.Select(k => w.Code(group, k))], [], [[w.T("installations", "instalacje"), .. counts.Values.Select(N)]]);
         }
 
         c.Heading(w.T("Uncertainty", "Czego nie wiadomo"));
-        c.Text(w.T($"Installations without current evidence on every node: {N(d.Uncertainty.InstallationsWithoutCurrentEvidence)}. Unknown nodes: {N(d.Uncertainty.NodesUnknown)}. " +
+        c.Text(w.T($"Installations without current evidence on every server: {N(d.Uncertainty.InstallationsWithoutCurrentEvidence)}. Unknown servers: {N(d.Uncertainty.NodesUnknown)}. " +
                 $"Installations with an unknown update state: {N(d.Uncertainty.UpdateUnknown)}, with unknown support: {N(d.Uncertainty.SupportUnknown)}.",
-            $"Instalacje bez aktualnego dowodu na każdym węźle: {N(d.Uncertainty.InstallationsWithoutCurrentEvidence)}. Nieznane węzły: {N(d.Uncertainty.NodesUnknown)}. " +
+            $"Instalacje bez aktualnego dowodu na każdym serwerze: {N(d.Uncertainty.InstallationsWithoutCurrentEvidence)}. Nieznane serwery: {N(d.Uncertainty.NodesUnknown)}. " +
                 $"Instalacje z nieznanym stanem aktualizacji: {N(d.Uncertainty.UpdateUnknown)}, z nieznanym wsparciem: {N(d.Uncertainty.SupportUnknown)}."));
         if (d.Uncertainty.GapReasons.Count > 0)
         {
-            c.Table([w.T("Gap", "Luka"), w.T("Installations", "Instalacje")], [], [.. d.Uncertainty.GapReasons.Select(g => new[] { w.Code("fleet", g.Key), N(g.Value) })]);
+            c.Table([w.T("Missing data", "Brakujące dane"), w.T("Installations", "Instalacje")], [], [.. d.Uncertainty.GapReasons.Select(g => new[] { w.Code("fleet", g.Key), N(g.Value) })]);
         }
 
         c.Heading(w.T("Release adoption", "Które wydania działają"));
@@ -434,10 +434,10 @@ public sealed class FleetReports(AftoryDbContext db, FleetEvaluator fleet, Notif
             c.Text(string.Join(" · ", new[]
             {
                 a.Product, a.Channel is null ? w.T("no lifecycle policy", "bez polityki cyklu życia") : w.T("channel ", "kanał ") + a.Channel,
-                w.T($"known nodes: {N(a.NodesKnown)} of {N(a.NodesInScope)}", $"znane węzły: {N(a.NodesKnown)} z {N(a.NodesInScope)}"),
+                w.T($"known servers: {N(a.NodesKnown)} of {N(a.NodesInScope)}", $"znane serwery: {N(a.NodesKnown)} z {N(a.NodesInScope)}"),
                 a.UpdateDeadline is { } deadline ? w.T("deadline ", "termin ") + ReportWords.Time(deadline) : "",
             }.Where(x => x.Length > 0)));
-            c.Table([w.T("Release", "Wydanie"), w.T("Nodes", "Węzły"), w.T("Installations", "Instalacje"), w.T("Support", "Wsparcie"), w.T("Recommended", "Zalecane")], [],
+            c.Table([w.T("Release", "Wydanie"), w.T("Servers", "Serwery"), w.T("Installations", "Instalacje"), w.T("Support", "Wsparcie"), w.T("Recommended", "Zalecane")], [],
             [
                 .. a.Releases.Select(r => new[]
                 {
@@ -450,8 +450,8 @@ public sealed class FleetReports(AftoryDbContext db, FleetEvaluator fleet, Notif
 
         Rows(c, w, w.T("Update backlog", "Zaległe aktualizacje"), d.Backlog,
             w.T("Nothing has to move under the policy in force.", "Według obowiązującej polityki nic nie wymaga aktualizacji."));
-        Rows(c, w, w.T("Evidence gaps", "Braki w dowodach"), d.Gaps,
-            w.T("Every node in scope has current verified evidence.", "Każdy węzeł w zakresie ma aktualny zweryfikowany dowód."));
+        Rows(c, w, w.T("Missing data", "Brakujące dane"), d.Gaps,
+            w.T("Every server in scope has current verified evidence.", "Każdy serwer w zakresie ma aktualny zweryfikowany dowód."));
         Rows(c, w, w.T("All installations in scope", "Wszystkie instalacje w zakresie"), d.Installations,
             w.T("No installations in scope.", "Brak instalacji w zakresie."));
         c.Muted(w.Footer);
@@ -468,7 +468,7 @@ public sealed class FleetReports(AftoryDbContext db, FleetEvaluator fleet, Notif
         }
 
         c.Table([w.T("Installation", "Instalacja"), w.T("Customer · product", "Klient · produkt"), w.T("Update", "Aktualizacja"), w.T("Support", "Wsparcie"),
-                w.T("Evidence", "Dowody"), w.T("Nodes", "Węzły"), w.T("Deadline", "Termin"), w.T("Target", "Cel"), w.T("Reasons", "Powody")], [],
+                w.T("Evidence", "Dowody"), w.T("Servers", "Serwery"), w.T("Deadline", "Termin"), w.T("Target", "Cel"), w.T("Reasons", "Powody")], [],
             [.. rows.Select(r => new[]
             {
                 r.ExternalId, $"{r.Customer} · {r.Product}{(r.Channel is null ? "" : " · " + r.Channel)}", w.Code("update", r.Update), w.Code("support", r.Support),

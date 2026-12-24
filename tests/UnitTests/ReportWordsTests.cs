@@ -58,7 +58,7 @@ public class ReportWordsTests
         var pl = new ReportWords("pl");
         Assert.Equal("Podatna", pl.Code("state", "affected"));
         Assert.Equal("brand_new_code", pl.Code("state", "brand_new_code"));
-        Assert.Equal("n1: Ostatnia obserwacja wygasła", pl.Gap("n1", "observation_stale"));
+        Assert.Equal("n1: Ostatni pomiar wygasł", pl.Gap("n1", "observation_stale"));
         Assert.Equal(("en", "en", "pl", null), (ReportWords.Parse(null), ReportWords.Parse("en"), ReportWords.Parse("pl"), ReportWords.Parse("de")));
         Assert.Equal(("page 1 of 2", "strona 1 z 2"), (new ReportWords("en").PageNumber(1, 2), pl.PageNumber(1, 2)));
         Assert.Equal("2026-12-24 01:10 UTC", ReportWords.Time(new DateTimeOffset(2026, 12, 24, 2, 10, 50, TimeSpan.FromHours(1))));

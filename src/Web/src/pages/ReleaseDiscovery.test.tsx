@@ -49,11 +49,11 @@ describe('ReleaseDiscoveryPanel', () => {
     const client = { discoverReleases: vi.fn().mockResolvedValue(result([build()])) };
     wrap(client);
     expect(await screen.findByText('Not registered')).toBeTruthy();
-    expect(screen.getByText(/Nodes: 1, still running on 1; 2 observations/)).toBeTruthy();
+    expect(screen.getByText(/Servers: 1, still running on 1\. Measurements: 2/)).toBeTruthy();
     expect(screen.getByText('lab-cust-c-test')).toBeTruthy();
     expect(screen.getByText(/Closest release lab-app-b102: 1 of 2 artifacts match/)).toBeTruthy();
     expect(screen.getByText(/a name the sender used is only a hint/)).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Open the newest observation' }).getAttribute('href')).toBe('/evidence/o1');
+    expect(screen.getByRole('link', { name: 'Open the newest measurement' }).getAttribute('href')).toBe('/evidence/o1');
     expect(client.discoverReleases).toHaveBeenCalledWith('t1', 'p1', 30, expect.anything());
   });
 
@@ -61,7 +61,7 @@ describe('ReleaseDiscoveryPanel', () => {
     const client = { discoverReleases: vi.fn().mockResolvedValue(result([build({ registeredAs: 'lab-app-b103', closest: null })])) };
     wrap(client, 'pl');
     expect(await screen.findByText('Teraz zarejestrowany jako lab-app-b103')).toBeTruthy();
-    expect(screen.getByText(/następny pomiar na tych węzłach zostanie rozpoznany/)).toBeTruthy();
+    expect(screen.getByText(/następny na tych serwerach zostanie rozpoznany/)).toBeTruthy();
     fireEvent.change(screen.getByRole('combobox'), { target: { value: '90' } });
     await waitFor(() => expect(client.discoverReleases).toHaveBeenCalledWith('t1', 'p1', 90, expect.anything()));
   });

@@ -91,14 +91,14 @@ public sealed class CampaignReports(AftoryDbContext db, CampaignClosure closure,
 
     public const string Statement =
         "This report states what the evidence showed at the evaluation time for one vulnerability and the listed installations " +
-        "only. It is not a statement that any installation is secure in general. Unknown, partial, stale and pending results " +
-        "are reported as such and are not counted as fixed.";
+        "only. It is not a statement that any installation is secure in general. Results that are unknown, out of date, " +
+        "conflicting, awaiting a measurement or without a confirmed server list are reported as such and are not counted as fixed.";
 
     /// <summary>The Polish wording of <see cref="Statement"/> for a printed report; the stored document keeps the English one.</summary>
     public const string StatementPl =
         "Ten raport mówi, co dowody pokazywały w chwili oceny dla jednej podatności i tylko dla wymienionych instalacji. Nie jest " +
-        "stwierdzeniem, że jakakolwiek instalacja jest ogólnie bezpieczna. Wyniki nieznane, częściowe, przeterminowane i oczekujące są " +
-        "pokazane jako takie i nie są liczone jako naprawione.";
+        "stwierdzeniem, że jakakolwiek instalacja jest ogólnie bezpieczna. Wyniki nieznane, nieaktualne, sprzeczne, " +
+        "czekające na pomiar i bez potwierdzonej listy serwerów są pokazane jako takie i nie są liczone jako naprawione.";
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerOptions.Web) { WriteIndented = true };
 
@@ -325,18 +325,18 @@ public sealed class CampaignReports(AftoryDbContext db, CampaignClosure closure,
         c.Table([.. d.Totals.Keys.Select(k => w.Code("state", k))], [], [[.. d.Totals.Values.Select(N)]]);
 
         c.Heading(w.T("Uncertainty", "Czego nie wiadomo"));
-        c.Text(w.T($"Installations without a fixed or not-affected result: {N(d.Uncertainty.Unresolved)}. Open gaps: {N(d.Uncertainty.Gaps)}. " +
+        c.Text(w.T($"Installations without a fixed or not-affected result: {N(d.Uncertainty.Unresolved)}. Missing data: {N(d.Uncertainty.Gaps)}. " +
                 $"New installations not yet decided for this campaign: {N(d.Uncertainty.NewInstallations)}.",
-            $"Instalacje bez wyniku „naprawiona” albo „nie dotyczy”: {N(d.Uncertainty.Unresolved)}. Otwarte luki: {N(d.Uncertainty.Gaps)}. " +
+            $"Instalacje bez wyniku „naprawiona” albo „niepodatna”: {N(d.Uncertainty.Unresolved)}. Brakujące dane: {N(d.Uncertainty.Gaps)}. " +
                 $"Nowe instalacje bez decyzji w tej kampanii: {N(d.Uncertainty.NewInstallations)}."));
         if (d.Uncertainty.GapReasons.Count > 0)
         {
-            c.Table([w.T("Gap", "Luka"), w.T("Count", "Liczba")], [], [.. d.Uncertainty.GapReasons.Select(g => new[] { w.Code("gap", g.Key), N(g.Value) })]);
+            c.Table([w.T("Missing data", "Brakujące dane"), w.T("Count", "Liczba")], [], [.. d.Uncertainty.GapReasons.Select(g => new[] { w.Code("gap", g.Key), N(g.Value) })]);
         }
 
         c.Heading(w.T("Installations in scope", "Instalacje w zakresie"));
         c.Table([w.T("Installation", "Instalacja"), w.T("Customer", "Klient"), w.T("State", "Stan"), w.T("Reason", "Powód"), w.T("Valid until", "Ważne do"),
-                w.T("Closure", "Zamknięcie"), w.T("Nodes", "Węzły"), w.T("Gaps", "Luki")], [],
+                w.T("Closure", "Zamknięcie"), w.T("Servers", "Serwery"), w.T("Missing data", "Brakujące dane")], [],
             [.. d.Installations.Select(i => new[]
             {
                 $"{i.ExternalId}\n{w.Code("environment", i.Environment)}", i.CustomerName, w.Code("state", i.State), w.Code("reason", i.Reason),
@@ -350,11 +350,11 @@ public sealed class CampaignReports(AftoryDbContext db, CampaignClosure closure,
         c.Heading(w.T("Evidence", "Dowody"));
         if (d.Evidence.Count == 0)
         {
-            c.Muted(w.T("No observation stands behind these results.", "Za tymi wynikami nie stoi żadna obserwacja."));
+            c.Muted(w.T("No measurement stands behind these results.", "Za tymi wynikami nie stoi żaden pomiar."));
         }
         else
         {
-            c.Table([w.T("Observed", "Zaobserwowano"), w.T("Kind", "Rodzaj"), w.T("Source", "Źródło"), w.T("Node", "Węzeł"),
+            c.Table([w.T("Observed", "Zaobserwowano"), w.T("Kind", "Rodzaj"), w.T("Source", "Źródło"), w.T("Server", "Serwer"),
                     w.T("Release claimed", "Zgłoszone wydanie"), w.T("Validation", "Walidacja"), w.T("Id", "Identyfikator")], [],
                 [.. d.Evidence.Select(o => new[]
                 {

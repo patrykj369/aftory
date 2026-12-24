@@ -89,7 +89,7 @@ describe('Sources', () => {
     const c = listClient({ reviseEvidencePolicy: vi.fn().mockRejectedValue(new ApiError(412)) });
     wrap(<Sources tenant={tenant(['administrator'])} client={c} />);
 
-    fireEvent.change(await screen.findByLabelText(/Runtime observation valid for/), { target: { value: '12' } });
+    fireEvent.change(await screen.findByLabelText(/Measurement valid for/), { target: { value: '12' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save as revision 1' }));
 
     await waitFor(() =>
@@ -107,7 +107,7 @@ describe('Sources', () => {
     const c = listClient();
     wrap(<Sources tenant={tenant(['administrator'])} client={c} />);
 
-    const toggle = await screen.findByLabelText('Signed offline reports count as runtime evidence');
+    const toggle = await screen.findByLabelText('Signed offline reports confirm the running version');
     expect((toggle as HTMLInputElement).checked).toBe(false);
     expect(screen.getByText(/not that the measurement is true/)).toBeTruthy();
     fireEvent.click(toggle);
@@ -272,7 +272,7 @@ describe('SourceDetail', () => {
 
     const section = (await screen.findByRole('heading', { name: 'Received events' })).closest('section') as HTMLElement;
     expect(await within(section).findByText('demo-runtime-001')).toBeTruthy();
-    expect(within(section).getByText(/Unknown node/)).toBeTruthy();
+    expect(within(section).getByText(/Unknown server/)).toBeTruthy();
     expect(within(section).getByText('Needs review')).toBeTruthy();
     expect(within(section).getByText('Release lab-app-b103 (1.4.1)')).toBeTruthy();
     expect(within(section).getByText('LabApp.dll')).toBeTruthy();

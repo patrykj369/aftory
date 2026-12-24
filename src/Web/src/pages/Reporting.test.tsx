@@ -97,7 +97,7 @@ describe('Report summary', () => {
     const get = vi.fn(() => Promise.resolve(brief));
     show(get, noAi, 'en', 'viewer');
     expect((await screen.findByText('Closing the campaign')).parentElement?.textContent).toContain('installations in the way: 5');
-    expect(screen.getByText('Evidence gap: The last observation has expired').parentElement?.textContent).toContain('4');
+    expect(screen.getByText('What is missing: The last measurement has expired').parentElement?.textContent).toContain('4');
     expect(screen.getByRole('link', { name: 'Billing fix' }).getAttribute('href')).toBe('/campaigns/c1');
     expect(screen.queryByText('Summary text')).toBeNull();
 
