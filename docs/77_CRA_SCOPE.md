@@ -3,7 +3,7 @@
 
 [← Materiał do zgłoszeń CRA](76_AI_REPORTING.md) · [Zegar zgłoszeń](54_CRA_REPORTING_CLOCK.md) · [Licencjonowanie](14_LICENSING.md) · [Porównanie z konkurencją →](78_COMPETITORS.md)
 
-Status: analiza z 2026-12-23, do akceptacji w PR.
+Status: analiza z 2026-12-23, scalona (PR #82).
 
 **Czym ten dokument jest.** Przygotował go Claude na podstawie tekstu rozporządzenia i wytycznych. Nie sprawdzał go prawnik (decyzja właściciela, [docs/16](16_DECISION_RECORD.md) §6d) i nie jest poradą prawną. Nie deklaruje zgodności ani certyfikacji Aftory ani żadnego produktu klienta. Miejsca, w których ocena jest niepewna, są oznaczone.
 

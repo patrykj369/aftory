@@ -32,7 +32,7 @@ public class CampaignTests(PostgresApiFactory factory) : IClassFixture<PostgresA
     private sealed record Closure(string? Result, bool ReviewRequired, int Verified, int Excepted, ClosureUnit[] Blocking, Guid[] NewInstallationIds);
     private sealed record ExceptionDto(Guid Id, Guid InstallationId, string Reason, DateTimeOffset ExpiresAt, bool InForce, DateTimeOffset? RevokedAt);
     private sealed record Detail(CampaignDto Campaign, ReleaseRef? TargetRelease, Dictionary<string, int> Totals, ScopeRow[] Installations,
-        Excluded[] Excluded, ExposureRow[] NewInstallations, TaskDto[] Tasks, string Algorithm, int PolicyRevision, Closure Closure, ExceptionDto[] Exceptions);
+        Excluded[] Excluded, ExposureRow[] NewInstallations, TaskDto[] Tasks, string Algorithm, int PolicyRevision, Closure Closure, ExceptionDto[] Exceptions, ReleaseRef[] TargetCandidates);
     private sealed record Communication(Guid Id, Guid InstallationId, string Channel, string? RecipientRef, DateTimeOffset OccurredAt, string Outcome);
     private sealed record CommunicationList(Communication[] Items);
     private sealed record StatusEvent(string Status, string PreviousStatus, string Reason, string[] Causes, Guid? ActorId, ClosureUnit[] Units);
@@ -188,6 +188,7 @@ public class CampaignTests(PostgresApiFactory factory) : IClassFixture<PostgresA
 
         var detail = await Expect<Detail>(await CreateAsync(lab.Admin, lab), HttpStatusCode.Created);
         Assert.Null(detail.TargetRelease);
+        Assert.Empty(detail.TargetCandidates);
         Assert.Equal(HttpStatusCode.BadRequest, (await lab.Admin.PatchAsJsonAsync(U($"/api/v1/campaigns/{detail.Campaign.Id}"),
             new { targetReleaseId = lab.Releases["lab-app-b102"].ToString() })).StatusCode);
 
@@ -195,12 +196,37 @@ public class CampaignTests(PostgresApiFactory factory) : IClassFixture<PostgresA
         var updated = await Expect<Detail>(await lab.Admin.PatchAsJsonAsync(U($"/api/v1/campaigns/{detail.Campaign.Id}"),
             new { targetReleaseId = lab.Releases["lab-app-b102"].ToString(), dueAt = "2027-01-31T00:00:00Z" }));
         Assert.Equal("lab-app-b102", updated.TargetRelease!.ExternalId);
+        // The affected release is never offered as a target.
+        Assert.Equal(["lab-app-b102"], updated.TargetCandidates.Select(c => c.ExternalId));
         Assert.Equal(new DateTimeOffset(2027, 1, 31, 0, 0, 0, TimeSpan.Zero), updated.Campaign.DueAt);
 
         var cleared = await Expect<Detail>(await lab.Admin.PatchAsJsonAsync(U($"/api/v1/campaigns/{detail.Campaign.Id}"),
             new { targetReleaseId = "", dueAt = "" }));
         Assert.Null(cleared.TargetRelease);
         Assert.Null(cleared.Campaign.DueAt);
+    }
+
+    [Fact]
+    public async Task A_notice_names_the_build_when_the_affected_and_the_fixed_one_share_a_version()
+    {
+        var lab = await LabAsync();
+        // b103 is another build with the same label 1.4.1 as b102 (T-REG-01).
+        lab.Releases["lab-app-b103"] = (await Expect<Created>(await lab.Admin.PostAsync(U($"/api/v1/products/{lab.Product}/releases"),
+            new StringContent(Fixture("releases", "lab-app-b103.json"), Encoding.UTF8, "application/json")), HttpStatusCode.Created)).Id;
+        await AssessAsync(lab, "lab-app-b102", "fixed");
+        await AssessAsync(lab, "lab-app-b103", "affected");
+
+        var notice = await Expect<JsonObject>(await lab.Security.PostAsJsonAsync(U("/api/v1/customer-notices"),
+            new { productId = lab.Product, vulnerabilityId = Ghsa }), HttpStatusCode.Created);
+
+        var en = notice["content"]!["en"]!["body"]!.GetValue<string>();
+        var pl = notice["content"]!["pl"]!["body"]!.GetValue<string>();
+        Assert.Contains("we know are affected: 1.4.0, 1.4.1 (lab-app-b103)", en, StringComparison.Ordinal);
+        Assert.Contains("update to version 1.4.1 (lab-app-b102).", en, StringComparison.Ordinal);
+        Assert.Contains("aktualizacja do wersji 1.4.1 (lab-app-b102).", pl, StringComparison.Ordinal);
+        // A person entered this vulnerability and no advisory stands behind it, so no source is quoted.
+        Assert.DoesNotContain("the source", en, StringComparison.Ordinal);
+        Assert.DoesNotContain("źródł", pl, StringComparison.Ordinal);
     }
 
     [Fact]

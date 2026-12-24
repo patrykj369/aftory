@@ -1643,6 +1643,9 @@ tr[aria-selected='true'] {
 .form-inline .field--narrow {
   flex: 0 1 160px;
 }
+.form-inline .field--select {
+  flex: 0 1 230px;
+}
 .form-inline .field--address {
   flex: 0 1 360px;
 }
@@ -1898,6 +1901,9 @@ tr[aria-selected='true'] {
 }
 .catalog__item:last-child {
   border-bottom: 0;
+}
+.catalog__item > .button-quiet {
+  justify-self: start;
 }
 .catalog__item--off {
   color: var(--muted);

@@ -6,6 +6,7 @@ using Aftory.Domain.Findings;
 using Aftory.Infrastructure.Cra;
 using Aftory.Infrastructure.Persistence;
 using Aftory.Infrastructure.Persistence.Configurations;
+using Aftory.Infrastructure.Products;
 using Aftory.Infrastructure.Questions;
 using Microsoft.EntityFrameworkCore;
 
@@ -73,7 +74,7 @@ public sealed class CraDrafts(AftoryDbContext db, CraCases cases)
             : null;
         var product = view.Case.ProductId is { } pid && view.ProductName is { } name ? new DataRecord("product", pid.ToString(), name) : null;
         var measure = Field("corrective_measure", release is null ? null : new DataRecord("release", release.Id.ToString(), release.ExternalId),
-            corrective is null ? null : Time(corrective.OccurredAt), release?.VersionLabel);
+            corrective is null ? null : Time(corrective.OccurredAt), release is null ? null : (await ReleaseLabels.ReadAsync(db, [release.Id], ct))[release.Id]);
         var newest = view.Steps.Select(s => s.RecordedAt).Append(view.Case.OpenedAt).Max();
         if (view.VulnerabilityId is not { } id)
         {
@@ -82,8 +83,9 @@ public sealed class CraDrafts(AftoryDbContext db, CraCases cases)
 
         var affected = await db.Assessments.AsNoTracking()
             .Where(a => a.VulnerabilityId == view.Case.VulnerabilityId && a.Status == AssessmentStatus.Approved && a.Outcome == AssessmentOutcome.Affected)
-            .Join(db.Releases, a => a.ReleaseId, r => r.Id, (a, r) => new { r.ProductId, r.VersionLabel })
+            .Join(db.Releases, a => a.ReleaseId, r => r.Id, (a, r) => new { r.Id, r.ProductId, r.VersionLabel })
             .Where(r => view.Case.ProductId == null || r.ProductId == view.Case.ProductId).OrderBy(r => r.VersionLabel).ToListAsync(ct);
+        var labels = await ReleaseLabels.ReadAsync(db, [.. affected.Select(a => a.Id)], ct);
         var advisory = await db.Advisories.AsNoTracking().Where(a => (a.Identifier == id || a.Aliases.Contains(id)) && a.WithdrawnAt == null)
             .OrderByDescending(a => a.CvssScore != null).ThenBy(a => a.Identifier).FirstOrDefaultAsync(ct);
         var source = advisory is null ? null : new DataRecord("advisory", advisory.Identifier, advisory.Identifier);
@@ -91,7 +93,7 @@ public sealed class CraDrafts(AftoryDbContext db, CraCases cases)
         {
             Field("vulnerability", new DataRecord("vulnerability", id, id), id),
             Field("product", product, view.ProductName),
-            Field("versions", null, [.. affected.Select(a => a.VersionLabel).Distinct(StringComparer.Ordinal).Take(MaxVersions)]),
+            Field("versions", null, [.. affected.Select(a => labels[a.Id]).Distinct(StringComparer.Ordinal).Take(MaxVersions)]),
             Field("member_states", null, warned?.MemberStates ?? []),
             Field("aware_at", null, Time(view.Clock.AwareAt)),
         };

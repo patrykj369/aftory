@@ -42,7 +42,7 @@ describe('ReportsPanel', () => {
   it('lists reports with their basis and hash, and downloads each format', async () => {
     const api = client();
     renderPanel(['operator'], api);
-    expect(await screen.findByText(/12 installations/)).toBeTruthy();
+    expect(await screen.findByText(/Installations: 12/)).toBeTruthy();
     expect(screen.getByText(/policy revision 3/)).toBeTruthy();
     expect(screen.getByText(`${'ab'.repeat(8)}…`)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'CSV' }));
@@ -52,7 +52,7 @@ describe('ReportsPanel', () => {
   it('creates a report and puts it first', async () => {
     const api = client();
     renderPanel(['security-manager'], api);
-    await screen.findByText(/12 installations/);
+    await screen.findByText(/Installations: 12/);
     fireEvent.click(screen.getByRole('button', { name: 'Create report' }));
     expect(await screen.findByText(`${'cd'.repeat(8)}…`)).toBeTruthy();
     expect(api.createReport).toHaveBeenCalledWith('t1', 'c1');
@@ -61,7 +61,7 @@ describe('ReportsPanel', () => {
   it('lets a viewer download reports but not create them (docs/47 §6)', async () => {
     const api = client();
     renderPanel(['viewer'], api);
-    expect(await screen.findByText(/12 installations/)).toBeTruthy();
+    expect(await screen.findByText(/Installations: 12/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Create report' })).toBeNull();
     expect(screen.getByText(/Everyone can download them/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'CSV' }));
@@ -70,7 +70,7 @@ describe('ReportsPanel', () => {
 
   it('says when a download fails, in Polish', async () => {
     renderPanel(['administrator'], client({ downloadReport: vi.fn(() => Promise.reject(new Error('403'))) }), 'pl');
-    await screen.findByText(/12 instalacji/);
+    await screen.findByText(/Instalacje: 12/);
     fireEvent.click(screen.getByRole('button', { name: 'JSON' }));
     expect(await screen.findByText('Pobieranie się nie udało.')).toBeTruthy();
   });

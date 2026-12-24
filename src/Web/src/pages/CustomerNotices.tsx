@@ -661,6 +661,9 @@ export function CustomerNoticeDetailPage({
           <h2 id="notice-decision">{t('notices.decision')}</h2>
           <p className="hint">{t('notices.decisionLead')}</p>
         </div>
+        {reach.length === 0 && !d.scopeChanged && ['draft', 'rejected', 'stale', 'in_review'].includes(n.state) && (
+          <p className="notice">{t('notices.approveNobody')}</p>
+        )}
         {(n.state === 'draft' || n.state === 'rejected' || n.state === 'stale') && canWrite && (
           <div className="actions-row">
             <button

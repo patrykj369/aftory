@@ -49,8 +49,14 @@ export function Planner({ tenant, client = defaultClient }: { tenant: Membership
 
   useEffect(() => {
     const controller = new AbortController();
-    client.listCampaigns(tenant.tenantId, controller.signal).then((p) => setCampaigns(p.items), () => setCampaigns([]));
-    client.listCustomers(tenant.tenantId, false, null, controller.signal).then((p) => setCustomers(p.items), () => undefined);
+    client.listCampaigns(tenant.tenantId, controller.signal).then(
+      (p) => setCampaigns(p.items),
+      () => setCampaigns([]),
+    );
+    client.listCustomers(tenant.tenantId, false, null, controller.signal).then(
+      (p) => setCustomers(p.items),
+      () => undefined,
+    );
     return () => controller.abort();
   }, [client, tenant.tenantId]);
 
@@ -173,13 +179,7 @@ export function Planner({ tenant, client = defaultClient }: { tenant: Membership
             ))}
           </ul>
         )}
-        {canEdit && (
-          <NewConstraint
-            customers={customers}
-            actions={actions}
-            onAdd={(input) => run(client.createConstraint(tenant.tenantId, input))}
-          />
-        )}
+        {canEdit && <NewConstraint customers={customers} actions={actions} onAdd={(input) => run(client.createConstraint(tenant.tenantId, input))} />}
       </section>
     </>
   );
@@ -274,6 +274,7 @@ function CoverageView({ tenant, client, campaignId }: { tenant: Membership; clie
       {uncovered.length > 0 && (
         <div className="subsection">
           <h3>{t('planner.uncovered')}</h3>
+          <p className="hint">{t('planner.uncoveredHint')}</p>
           <ul className="catalog">
             {uncovered.map((g) => (
               <li key={g.id} className="catalog__item">
@@ -294,7 +295,9 @@ function CoverageView({ tenant, client, campaignId }: { tenant: Membership; clie
       )}
       <p className="hint exposure__basis">
         {t('planner.nextStep')}{' '}
-        {t('impact.basis').replace('{policy}', String(coverage.policyRevision)).replace('{time}', formatDateTime(new Date(coverage.evaluatedAt)))}
+        {t('impact.basis')
+          .replace('{policy}', String(coverage.policyRevision))
+          .replace('{time}', formatDateTime(new Date(coverage.evaluatedAt)))}
       </p>
     </div>
   );
@@ -405,7 +408,7 @@ function NewAction({ onAdd }: { onAdd: (input: plannerApi.ActionInput) => Promis
           <span>{t('planner.name')}</span>
           <input value={name} onChange={(e) => setName(e.target.value)} maxLength={200} />
         </label>
-        <label className="field field--narrow">
+        <label className="field field--select">
           <span>{t('planner.type')}</span>
           <select value={type} onChange={(e) => pickType(e.target.value as ActionType)}>
             {actionTypes.map((k) => (
@@ -423,7 +426,7 @@ function NewAction({ onAdd }: { onAdd: (input: plannerApi.ActionInput) => Promis
           <span>{t('planner.expectedMinutes')}</span>
           <input inputMode="numeric" value={minutes} onChange={(e) => setMinutes(e.target.value.trim())} />
         </label>
-        <label className="field field--narrow">
+        <label className="field field--select">
           <span>{t('planner.costModeLabel')}</span>
           <select value={costMode} onChange={(e) => setCostMode(e.target.value as CostMode)}>
             <option value="per_installation">{t('planner.costMode.per_installation')}</option>
@@ -451,7 +454,7 @@ function NewAction({ onAdd }: { onAdd: (input: plannerApi.ActionInput) => Promis
         </label>
       </fieldset>
       <div className="actions-row">
-        <button type="submit" disabled={!valid}>
+        <button type="submit" className="button-secondary" disabled={!valid}>
           {t('planner.add')}
         </button>
       </div>
@@ -541,14 +544,14 @@ function NewConstraint({
     <form className="subsection" onSubmit={submit} aria-label={t('planner.addConstraint')}>
       <h3>{t('planner.addConstraint')}</h3>
       <div className="form-inline">
-        <label className="field field--narrow">
+        <label className="field field--select">
           <span>{t('planner.kind')}</span>
           <select value={kind} onChange={(e) => setKind(e.target.value as ConstraintKind)}>
             <option value="no_customer_contact">{t('planner.kind.no_customer_contact')}</option>
             <option value="action_unavailable">{t('planner.kind.action_unavailable')}</option>
           </select>
         </label>
-        <label className="field field--narrow">
+        <label className="field field--select">
           <span>{t('base.customer')}</span>
           <select value={customerId} onChange={(e) => setCustomerId(e.target.value)}>
             <option value="">{t('planner.chooseCustomer')}</option>
@@ -560,7 +563,7 @@ function NewConstraint({
           </select>
         </label>
         {kind === 'action_unavailable' && (
-          <label className="field field--narrow">
+          <label className="field field--select">
             <span>{t('planner.action')}</span>
             <select value={actionId} onChange={(e) => setActionId(e.target.value)}>
               <option value="">{t('planner.chooseAction')}</option>

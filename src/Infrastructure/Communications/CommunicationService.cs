@@ -14,6 +14,7 @@ using Aftory.Infrastructure.Findings;
 using Aftory.Infrastructure.Persistence;
 using Aftory.Infrastructure.Persistence.Configurations;
 using Aftory.Infrastructure.Platform;
+using Aftory.Infrastructure.Products;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
@@ -965,7 +966,7 @@ public sealed class CommunicationService(AftoryDbContext db, ITenantScope scope,
             ? (await db.AdvisoryMatches.AsNoTracking().Where(m => m.AdvisoryId == advisory && OpenMatch.Contains(m.State)).Select(m => m.ReleaseId).ToListAsync(ct)).ToHashSet()
             : [];
         var releaseIds = results.SelectMany(r => r.Nodes).Select(n => n.Evidence.Result.ReleaseId).OfType<Guid>().Distinct().ToList();
-        var versions = await db.Releases.AsNoTracking().Where(r => releaseIds.Contains(r.Id)).ToDictionaryAsync(r => r.Id, r => r.VersionLabel, ct);
+        var versions = await ReleaseLabels.ReadAsync(db, releaseIds, ct);
         var customerIds = results.Select(r => r.Installation.Installation.CustomerId).Distinct().ToList();
         var archived = (await db.Customers.AsNoTracking().Where(c => customerIds.Contains(c.Id) && c.Status == CustomerStatus.Archived).Select(c => c.Id)
             .ToListAsync(ct)).ToHashSet();
@@ -1025,28 +1026,28 @@ public sealed class CommunicationService(AftoryDbContext db, ITenantScope scope,
         var assessed = await (from s in db.Assessments.AsNoTracking()
                               join r in db.Releases.AsNoTracking() on s.ReleaseId equals r.Id
                               where s.VulnerabilityId == notice.VulnerabilityId && s.Status == AssessmentStatus.Approved && r.ProductId == notice.ProductId
-                              select new { s.ReleaseId, s.Revision, s.Outcome, r.VersionLabel, r.RegisteredAt }).ToListAsync(ct);
+                              select new { s.ReleaseId, s.Revision, s.Outcome, r.RegisteredAt }).ToListAsync(ct);
         var latest = assessed.GroupBy(x => x.ReleaseId).Select(g => g.OrderByDescending(x => x.Revision).First()).ToList();
-        var affected = latest.Where(x => x.Outcome == AssessmentOutcome.Affected).Select(x => x.VersionLabel).ToList();
+        var affected = latest.Where(x => x.Outcome == AssessmentOutcome.Affected).Select(x => x.ReleaseId).ToList();
         if (advisory is not null)
         {
+            // An approved decision about a release stands above the match that led to it.
+            var cleared = latest.Where(x => x.Outcome is AssessmentOutcome.Fixed or AssessmentOutcome.NotAffected).Select(x => x.ReleaseId).ToList();
             affected.AddRange(await (from m in db.AdvisoryMatches.AsNoTracking()
                                      join r in db.Releases.AsNoTracking() on m.ReleaseId equals r.Id
                                      where m.AdvisoryId == advisory.Id && r.ProductId == notice.ProductId
-                                         && (m.State == AdvisoryMatchState.Matched || m.State == AdvisoryMatchState.Confirmed)
-                                     select r.VersionLabel).ToListAsync(ct));
+                                         && (m.State == AdvisoryMatchState.Matched || m.State == AdvisoryMatchState.Confirmed) && !cleared.Contains(r.Id)
+                                     select r.Id).ToListAsync(ct));
         }
 
         var campaign = notice.CampaignId is { } cid ? await db.Campaigns.AsNoTracking().SingleOrDefaultAsync(c => c.Id == cid, ct) : null;
-        string? fixedVersion = null;
-        if (campaign?.TargetReleaseId is { } target)
-        {
-            fixedVersion = await db.Releases.AsNoTracking().Where(r => r.Id == target).Select(r => r.VersionLabel).SingleOrDefaultAsync(ct);
-        }
-
-        fixedVersion ??= latest.Where(x => x.Outcome == AssessmentOutcome.Fixed).OrderByDescending(x => x.RegisteredAt).Select(x => x.VersionLabel).FirstOrDefault();
+        var fix = campaign?.TargetReleaseId
+            ?? latest.Where(x => x.Outcome == AssessmentOutcome.Fixed).OrderByDescending(x => x.RegisteredAt).Select(x => (Guid?)x.ReleaseId).FirstOrDefault();
+        var names = await ReleaseLabels.ReadAsync(db, [.. affected.Concat(fix is { } f ? [f] : []).Distinct()], ct);
         return new NoticeFacts(vulnerability, advisory?.Aliases.Append(advisory.Identifier).Distinct().ToList() ?? [], productName, advisory?.Summary,
             advisory?.Url, advisory is null ? null : SnakeEnumPublic.ToWire(advisory.Severity), advisory?.CvssScore,
-            [.. affected.Distinct().Order(StringComparer.Ordinal)], fixedVersion, campaign?.DueAt, options.ReplyTo.Length > 0 ? options.ReplyTo : null, followUp);
+            [.. affected.Select(id => names[id]).Distinct().Order(StringComparer.Ordinal)], fix is { } target ? names.GetValueOrDefault(target) : null,
+            campaign?.DueAt, options.ReplyTo.Length > 0 ? options.ReplyTo : null, followUp)
+        { HasSource = advisory is not null };
     }
 }

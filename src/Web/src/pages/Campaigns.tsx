@@ -142,7 +142,11 @@ function CreateCampaign({ tenant, client }: { tenant: Membership; client: Campai
         productId,
         vulnerabilityId: vulnerability.trim(),
         ownerRef: owner.trim(),
-        ...(title.trim() ? { title: title.trim() } : {}),
+        title:
+          title.trim() ||
+          t('campaigns.defaultTitle')
+            .replace('{vulnerability}', vulnerability.trim())
+            .replace('{product}', products.find((p) => p.id === productId)?.name ?? ''),
         ...(due ? { dueAt: endOfDay(due) } : {}),
       })
       .then(

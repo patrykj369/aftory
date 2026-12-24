@@ -72,6 +72,8 @@ export interface ScopeRow {
 export interface CampaignDetail {
   campaign: Campaign;
   targetRelease: { id: string; externalId: string; versionLabel: string } | null;
+  /** The only releases the server accepts as the target: an approved fixed or not affected assessment, newest first. */
+  targetCandidates: { id: string; externalId: string; versionLabel: string }[];
   totals: Partial<Record<InstallationState, number>>;
   installations: ScopeRow[];
   excluded: { installationId: string; installationExternalId: string; reason: string | null; excludedAt: string }[];
