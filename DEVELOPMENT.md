@@ -1,6 +1,6 @@
 # Aftory — praca lokalna z platformą
 
-Platforma działa w całości lokalnie (ADR-013, ADR-023). Nie ma CI/CD repozytorium: build, testy, SCA, skan sekretów, SBOM i raport licencji uruchamiasz skryptem i wklejasz podsumowanie do PR.
+Platforma działa w całości lokalnie (ADR-013, ADR-023). PR nie ma CI: build, testy, SCA, skan sekretów, SBOM i raport licencji uruchamiasz skryptem i wklejasz podsumowanie do PR.
 
 ## Wymagania
 
@@ -122,7 +122,7 @@ Flagi: `-SkipIntegration` / `--skip-integration` (bez Dockera), `-SkipSecrets` /
 | SBOM | CycloneDX: `artifacts/sbom/dotnet.cdx.json`, `artifacts/sbom/web.cdx.json` (bez zależności testowych i dev) | błędzie generowania |
 | licencje | `artifacts/licenses.md` z SBOM; licencje copyleft i niekomercyjne wymagają decyzji właściciela | licencji wymagającej decyzji |
 | sekrety | gitleaks: cała historia git oraz `src/` i `tests/` | wykryciu sekretu |
-| ADR-013 | brak `.github/workflows` | istnieniu katalogu |
+| ADR-037 | w `.github/workflows` tylko `release.yml`, akcje przypięte SHA, runner `ubuntu-24.04` | innym workflow, nieprzypiętej akcji, innym runnerze |
 | SPDX | nagłówek `PolyForm-Noncommercial-1.0.0` w plikach źródłowych | brakującym nagłówku |
 
 Pliki ignorowane przez git (np. `infra/compose/.env`) nie są skanowane, bo z założenia zawierają lokalne hasła. Uruchom kontrolę po commicie, wtedy nowe pliki są objęte skanem historii.

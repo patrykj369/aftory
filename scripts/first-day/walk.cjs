@@ -221,6 +221,8 @@ async function main() {
     await main.getByText(/^Confirmed by/).waitFor();
     await page.goto(notice);
     await button('Refresh recipients').click();
+    // The new contact makes a new revision; until the page shows it, the server refuses to submit the old one.
+    await button(/^Submit revision 2\b/).waitFor();
     const body = await main.getByLabel('Body').inputValue();
     for (const part of ['affected: 1.4.0, 1.4.1 (lab-app-b103)', 'update to version 1.4.1 (lab-app-b102).']) {
       if (!body.includes(part)) throw new Error(`missing in the text: ${part}`);

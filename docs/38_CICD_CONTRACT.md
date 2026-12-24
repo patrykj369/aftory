@@ -5,7 +5,7 @@
 Status: zaimplementowane w PSCP-041, do akceptacji w PR. Spełnia:
 
 - **FR-072:** referencyjny kontrakt Azure DevOps. Manifest wydania, SBOM i zdarzenie wdrożenia to trzy odrębne wejścia, a obserwacja runtime jest czwartym, od innego źródła. Wdrożenie nie awansuje samo do runtime.
-- **Bez CI/CD projektu (ADR-013):** repozytorium zawiera tylko szablony kroków do użycia w pipeline klienta (`contracts/azure-devops/`). Nic w tym repozytorium ich nie uruchamia, a nic nie wymaga płatnego Azure DevOps.
+- **To nie jest CI/CD tego repozytorium (ADR-013, ADR-037):** repozytorium zawiera tylko szablony kroków do użycia w pipeline klienta (`contracts/azure-devops/`). Nic w tym repozytorium ich nie uruchamia, a nic nie wymaga płatnego Azure DevOps.
 - **Test lokalny:** emitter liczy z wyników `dotnet publish` labu manifesty identyczne z `lab/fixtures/releases`. Testy integracyjne przeprowadzają przez prawdziwe API i PostgreSQL cały przepływ z artefaktami labu.
 
 ## Przepływ

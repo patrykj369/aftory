@@ -101,6 +101,7 @@ Metoda `collector-sdk-node-v1` **nie jest** w domyślnej polityce, tak jak JVM i
 
 - **Lab z prawdziwym Aftory:** cztery buildy z lodash 4.17.20 (CVE-2021-23337) i 4.18.1, w tym jeden bundle, jako klaster trzech procesów na Node.js 22. Oczekiwania zapisane przed przebiegiem. **20 z 20 zgodnych** w pierwszym przebiegu ([wynik](../lab/fixtures/node/collector/results.md)), w tym podmiana, restart na mieszance, wymiana procesów roboczych i powrót do starszej wersji.
 - **Zestaw zgodności:** 33 z 33, bez uzgodnionych różnic.
+- **Polecenie `manifest` (2026-12-24, PSCP-126):** plik `bin/aftory-collector.js` nigdy nie trafił do repozytorium, bo pomijał go wpis `bin/` w `.gitignore`; wykryła to pierwsza bramka na czystej maszynie. Napisany ponownie według testów i tej sekcji 5. Testy własne 34/34, a manifesty czterech buildów z labu wychodzą identyczne z zapisanymi 2026-12-23; samego przebiegu labu z Aftory nie powtórzono.
 - **Testy własne:** 34 na prawdziwych procesach, uruchomione na Node.js 22.23, 24.24 i 26.15.
 - **Bramka** 2026-12-23: `scripts/check.sh` 24/24 (1058 jednostkowych, 451 integracyjnych, 333 web, 24 kontraktu, 34 Node.js; zestaw zgodności: .NET, JVM, Python i Node.js po 33/33).
 - **Próby ręczne z podstawionym odbiorcą:** Next.js 16.5 (`next start` i `output: 'standalone'`) ze skrótem aplikacji równym manifestowi; pm2 7.1 w trybie cluster z trzema procesami i `reload`; OpenTelemetry z hookiem ESM; bundle esbuilda w CommonJS i ESM.

@@ -6,7 +6,7 @@
 Status: zaimplementowane w PSCP-063, PR #64 (merge fca18e1, 2026-12-16). Spełnia:
 
 - **FR-066 (SHOULD):** synchronizacja ticketów w Jira z idempotentnym powiązaniem i statusem. Zamknięty ticket w Jira nie zamyka ustalenia, zadania ani kampanii.
-- **FR-075 (SHOULD), część GitHub Actions:** opis, jak istniejący workflow klienta wysyła do Aftory te same trzy wejścia co Azure DevOps (docs/38), tym samym narzędziem `aftory-emit` i tym samym kontraktem. Repozytorium nie zawiera żadnego pliku workflow (ADR-013). Wykonywalny przykład (plik `.yml` do skopiowania) powstanie dopiero po odrębnej zgodzie właściciela.
+- **FR-075 (SHOULD), część GitHub Actions:** opis, jak istniejący workflow klienta wysyła do Aftory te same trzy wejścia co Azure DevOps (docs/38), tym samym narzędziem `aftory-emit` i tym samym kontraktem. Repozytorium nie zawiera workflow dla klienta (ADR-013). Wykonywalny przykład (plik `.yml` do skopiowania) powstanie dopiero po odrębnej zgodzie właściciela.
 
 ## 1. Jira: co robi adapter
 

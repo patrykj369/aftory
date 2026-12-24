@@ -16,7 +16,7 @@ npm run preview    # serve the production build from dist/
 node scripts/stills.mjs   # redraw the still pictures (dev server running)
 ```
 
-There is no CI/CD for this repository (ADR-013). Run the checks locally and paste the results into the PR.
+The site has no CI/CD (ADR-013, ADR-037). Run the checks locally and paste the results into the PR.
 
 ## Structure
 

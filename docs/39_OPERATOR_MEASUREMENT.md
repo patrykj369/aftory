@@ -44,7 +44,7 @@ Jeden plik na serwer, bez instalowania .NET SDK:
 dotnet publish src/Measure -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -o out/aftory-measure
 ```
 
-Pula aplikacji 32-bitowa wymaga wersji `-r win-x86`: narzędzie musi mieć tę samą architekturę co proces. Do procesu innego użytkownika (pula IIS) potrzebne jest konto z prawem do debugowania lub administratora, czyli zwykły dostęp operatora; narzędzie nie prosi o więcej i niczego nie zmienia w systemie.
+Pula aplikacji 32-bitowa wymaga wersji `-r win-x86`: narzędzie musi mieć tę samą architekturę co proces. Do procesu innego użytkownika (pula IIS) potrzebne jest konto z prawem do debugowania lub administratora, czyli zwykły dostęp operatora; narzędzie nie prosi o więcej i niczego nie zmienia w systemie. Na Ubuntu domyślne ustawienie jądra (`kernel.yama.ptrace_scope=1`) nie pozwala czytać innego procesu nawet temu samemu użytkownikowi, więc pomiar trzeba uruchomić przez `sudo`; bez tego kod wyjścia 3.
 
 ## Ekran
 

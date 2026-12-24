@@ -21,6 +21,8 @@ Warunek z docs/08 §5: zero fałszywych `fixed`/`verified` w uzgodnionym zestawi
 | Skala i czasy odczytu | `AFTORY_SCALE=... scripts/scale.sh` | NFR-03, p95 widoków ≤ 2 s | docs/48 §6 |
 | Zestaw demo i usunięcie organizacji | w `scripts/check.sh` (PilotTests) | zaliczone | §4, §5 |
 
+Workflow `release.yml` ([docs/49 §7](49_SELF_HOSTED.md)) wykonuje na commicie wydania wszystko z tabeli poza skalą (`scripts/scale.sh`), którą trzeba uruchomić osobno, i przeczytaniem podatności bez poprawki.
+
 Wynik zapisuje się w tabeli poniżej (data, commit, wynik). Niezaliczony punkt zatrzymuje wydanie. Dla pierwszego publicznego wydania całość trzeba przejść od nowa: przebiegi poniżej dotyczą commitów sprzed wydania.
 
 ### Przebiegi

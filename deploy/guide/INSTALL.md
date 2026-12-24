@@ -56,6 +56,12 @@ sudo ./aftoryctl install # loads the images, starts, waits until everything is h
 
 The administrator opens the invitation (`https://…/invite#token=…`), signs in through your identity provider and accepts it. Everybody else is invited in the application, and roles are changed there too. An administrator does not approve assessments: that takes the role Security manager, which one person in a small team can hold as well. Creating an organisation does not make you a member of it.
 
+**Where the package comes from.** The checksum shows that the download is complete. To check also that the package was built from the Aftory repository, run this on a computer with internet access and [GitHub CLI](https://cli.github.com) before you unpack it:
+
+```bash
+gh attestation verify aftory-0.1.0.tar.gz --repo patrykj369/aftory --signer-workflow patrykj369/aftory/.github/workflows/release.yml
+```
+
 **Keep a copy of `.env` in a safe place, apart from the database backups.** It holds the database passwords, the OIDC client secret and `AFTORY_DATA_PROTECTION_KEY`. Without that key, a restored Aftory ends all sessions, and the API keys of integrations must be entered again. Never put `.env` in a repository or a ticket.
 
 The API and the worker use their own database accounts, which cannot read past the limits of an organisation. To change their passwords, put new values in `.env` (`AFTORY_DB_API_PASSWORD`, `AFTORY_DB_WORKER_PASSWORD`) and run `./aftoryctl up`.

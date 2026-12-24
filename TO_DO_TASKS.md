@@ -1,6 +1,6 @@
 # Backlog MVP — Aftory
 
-Status: proponowany backlog v0.7. Zadania niżej są otwarte; ukończone przeniesiono do DONE_TASKS.md. P0 = MUST, P1 = SHOULD, P2 = poza MVP. Sekcja NEXT określa bieżącą kolejność implementacji; poza nią kolejność wynika z zależności, nie z kalendarza. ID pozostają niezmienne. Na początkowym etapie obowiązuje local-first: GitHub bez CI/CD projektu, wszystkie kontrole lokalnie; wdrożenie automatyzacji dopiero po odrębnej zgodzie właściciela. Zob. ADR-013/018. `AC` = kryteria akceptacji zadania; pełne szczegóły w dokumentach.
+Status: proponowany backlog v0.7. Zadania niżej są otwarte; ukończone przeniesiono do DONE_TASKS.md. P0 = MUST, P1 = SHOULD, P2 = poza MVP. Sekcja NEXT określa bieżącą kolejność implementacji; poza nią kolejność wynika z zależności, nie z kalendarza. ID pozostają niezmienne. Obowiązuje local-first: kontrole lokalnie, a jedyny workflow przygotowuje paczki wydania (ADR-037); dalsza automatyzacja dopiero po odrębnej zgodzie właściciela. Zob. ADR-013/018/037. `AC` = kryteria akceptacji zadania; pełne szczegóły w dokumentach.
 
 ## NEXT — najwyższy priorytet implementacyjny (decyzja właściciela 2026-12-18)
 
@@ -45,6 +45,7 @@ Status: proponowany backlog v0.7. Zadania niżej są otwarte; ukończone przenie
 
 | ID | P | Zadanie | Zależności | AC / wymagania |
 |---|---|---|---|---|
+| PSCP-126 | P0 | Pipeline paczek dla klientów na GitHub Releases | 056, 104 | Polecenie właściciela 2026-12-24, ADR-037. Na żądanie: bramka, instalacja i aktualizacja (T-HOST-01), paczki ze skanem obrazów, pierwszy dzień klienta na tej samej paczce (T-HOST-02), podpis pochodzenia i szkic wydania; publikuje właściciel. Bez numeru wersji przebieg próbny. Bez kosztów. Zostaje po scaleniu: pierwszy szkic z prawdziwą wersją, bo tego kroku nie da się sprawdzić z PR ([docs/49 §7](docs/49_SELF_HOSTED.md)) |
 | PSCP-112 | P0 | Pierwsze publiczne wydanie i odzew rynku | 104, 058, 113, 072, 073 | Decyzja właściciela 2026-12-23 (docs/16 §6d), zastępuje pilotaże (PSCP-055, usunięte): paczka po bramce G3 (docs/50 §1) na GitHub Releases, strona i marketing (PSCP-076), potem obserwacja odzewu firm: zgłoszenia, pytania, prośby o licencję, bez śledzenia użytkowników. Wydanie i publikacja tylko po zgodzie właściciela |
 | PSCP-121 | P1 | Potwierdzona tożsamość podatności | 120 | Propozycja, czeka na decyzję właściciela i ADR: osoba potwierdza, że dwa numery to jedna podatność; od tej chwili oceny, alerty i kampanie liczą je razem, z historią i możliwością cofnięcia. Bez potwierdzenia nic się nie łączy (FR-030) |
 | PSCP-114 | P1 | Usługa odnawiania licencji i płatność kartą | 113, 058 | ADR-035. Mała usługa właściciela poza Aftory: po opłaceniu wydaje klucz i wysyła go e-mailem, po kolejnej opłacie oddaje nowszy klucz po numerze licencji, po końcu abonamentu przestaje. Najpierw sprawdzić, czy operator płatności (np. Stripe) obsłuży właściciela w jego formie prawnej, i warunki sprzedaży przez internet. Wymaga hostingu, konta u operatora i wersji 1.0 umów; bez decyzji właściciela nie zaczynać |
@@ -90,7 +91,7 @@ Wspólne AC (ADR-026), dla każdego zadania 106–110: najpierw spike w labie, c
 | PSCP-072 | P1 | Zaprojektować niezależną stronę PL/EN i doprowadzić ją do gotowości publikacji | 070 | ADR-020, docs/10–12; uzasadniona architektura informacji, review oryginalności (kompozycja, sekcje, efekty, copy), brak generycznego AI slopu, akceptacja właściciela koncepcji przed implementacją, test tłumaczeń, dostępności i responsywności, prawdziwe CTA, zatwierdzona licencja, informacje o prywatności; bez kolejnych samodzielnych prototypów HTML; publikacja wyłącznie po zgodzie. Stan 2026-12-17: gotowa technicznie i treściowo (docs/66); czeka na pierwsze wydanie (repo już publiczne), domenę, pomiar GPU i zgodę właściciela (NOTICE uzupełnione 2026-12-23). 2026-12-24: audyt treści, stopka, blog, lista funkcji, prywatność, osobne adresy PL i EN (docs/66 §4) |
 | PSCP-073 | P1 | Weryfikacja nazwy, znaku, domeny i praw do assetów | 001 | sprawdzenie odpowiednich rejestrów znaków i domen, zapis wyników; przed publicznym użyciem. Stan 2026-12-17: EUIPO, UPRP, USPTO, domeny i prawa do assetów sprawdzone (docs/64); WIPO i TMview sprawdził właściciel 2026-12-23, bez wyników. Zostaje decyzja o zgłoszeniu znaku i wybór domeny |
 
-Dawne prototypy landing page zostały wycofane jako wzorce; nie tworzyć kolejnych. Studio maskotki jest jedynie demonstratorem assetów. Żadne z powyższych zadań nie jest ukończone. Nie tworzyć workflow CI/CD, GitHub Pages ani płatnych usług.
+Dawne prototypy landing page zostały wycofane jako wzorce; nie tworzyć kolejnych. Studio maskotki jest jedynie demonstratorem assetów. Żadne z powyższych zadań nie jest ukończone. Nie tworzyć workflow poza ADR-037, GitHub Pages ani płatnych usług.
 
 ## Strategia i dokumentacja (odrębny strumień)
 
@@ -101,7 +102,7 @@ Dawne prototypy landing page zostały wycofane jako wzorce; nie tworzyć kolejny
 
 ## P2 — kierunki dalsze (nie są zadaniami implementacyjnymi MVP)
 
-**Odroczone CI/CD repozytorium:** GitHub Actions, automatyczny build/test/release/deploy, runnerzy, wymagane status checks. Brak aktywnego zadania implementacyjnego; powrót wyłącznie po decyzji właściciela i zatwierdzeniu budżetu (ADR-013).
+**Odroczone CI/CD repozytorium poza paczkami wydania (PSCP-126, ADR-037):** CI dla każdego PR, automatyczna publikacja i deployment, własne lub płatne runnery, wymagane status checks. Brak aktywnego zadania; powrót wyłącznie po decyzji właściciela i zatwierdzeniu budżetu (ADR-013).
 
 Security Time Machine z pełną rekonstrukcją historycznej wiedzy; privacy-preserving evidence exchange; rozszerzony coverage intelligence; solver z ryzykiem i prawdopodobieństwem sukcesu; portal klienta z kontami i federacja; automatyzacja bez jawnej akcji wysyłki (poza propozycją PSCP-092; nie planować takiej funkcji bez osobnej decyzji); billing; szerszy ekosystem integracji; dodatkowe technologie runtime. Każdy kierunek wymaga odrębnej decyzji produktowej, specyfikacji, testów i ID przed realizacją. Roadmapa technologiczna i granice deklarowanego wsparcia: [docs/15 §2.1](docs/15_POST_RELEASE_INTELLIGENCE.md#21-zakres-wsparcia-technologicznego), ADR-026; doprecyzowanie dokumentacji w PSCP-079, bez uruchamiania implementacji P2.
 

@@ -7,7 +7,7 @@
 #   scripts/host-test.sh               builds two bundles (two versions of this tree) and runs everything
 #   AFTORY_HOST_TEST_SKIP_BUILD=1      reuse dist/ bundles from an earlier run
 #
-# Needs Docker with Compose and buildx, openssl and curl. Uses its own Compose project (aftory-hosttest), ports
+# Run as root (sudo), as INSTALL.md §4 says. Needs Docker with Compose and buildx, openssl and curl. Uses its own Compose project (aftory-hosttest), ports
 # 127.0.0.1:18080/18443 and a scratch directory; removes its containers and volumes at the end. Writes
 # artifacts/host-test/results.md. Login through a real identity provider is not part of it (docs/49 §8).
 set -euo pipefail

@@ -4,6 +4,7 @@ __pycache__/
 
 # .NET
 bin/
+!src/CollectorNode/bin/
 !src/CollectorPhp/bin/
 !src/CollectorRust/src/bin/
 obj/

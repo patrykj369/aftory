@@ -7,7 +7,7 @@
 #
 #   scripts/first-day/run.sh [bundle.tar.gz]     without an argument it builds 0.0.1-firstday.1 first
 #
-# Needs Docker, openssl, curl and Node.js with Playwright and its Chromium (npm install --global playwright). Screenshots
+# Run as root (sudo), as INSTALL.md §4 says. Needs Docker, openssl, curl and Node.js with Playwright and its Chromium (npm install --global playwright). Screenshots
 # and the result: artifacts/first-day/. AFTORY_FIRST_DAY_KEEP=1 leaves the installation running.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."

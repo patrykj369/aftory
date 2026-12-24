@@ -116,18 +116,42 @@ Gdy cokolwiek po kopii się nie uda, `aftoryctl` cofa sam: zatrzymuje nową wers
 
 ## 7. Wydanie (opiekun projektu)
 
+Paczki dla klientów buduje GitHub Actions: `.github/workflows/release.yml` (PSCP-126, ADR-037). Klient pobiera je ze strony Releases repozytorium, bez konta.
+
+1. W `CHANGELOG.md` zamień `## Unreleased` na `## 0.1.0 (RRRR-MM-DD)` (§6a) i scal to do `main`. Po wersjach próbnych (`0.1.0-rc.1`) wersja końcowa przejmuje ich punkty: jedna sekcja `## 0.1.0` zamiast sekcji `-rc`.
+2. GitHub → Actions → Release → Run workflow, gałąź `main`, wersja `0.1.0` (próbna: `0.1.0-rc.1`).
+3. Po udanym przebiegu przeczytaj podatności bez poprawki (artefakt `image-scan`) i uruchom `scripts/scale.sh` (docs/50 §1).
+4. Releases → szkic „Aftory 0.1.0” → przejrzyj tekst i pliki → **Publish release**. Dopiero to pokazuje paczkę klientom i zakłada tag `v0.1.0`.
+
+| Zadanie w workflow | Co robi |
+|---|---|
+| Version | gałąź `main`, sekcja w `CHANGELOG.md`, braki wersji końcowej (niżej), numer jeszcze niewydany |
+| Quality gate | `scripts/check.sh` w całości i `lab/lab.sh e2e`; stąd SBOM w paczce |
+| T-HOST-01 | `scripts/host-test.sh`: instalacja, kopia, aktualizacja, awarie (§8) |
+| Packages | `scripts/release.sh`: paczka Aftory i paczka portalu klienta (docs/84 §6), sumy, skan obrazów |
+| T-HOST-02 | `scripts/first-day/run.sh` na tej samej paczce, którą dostanie klient (§8a) |
+| Draft release | podpis pochodzenia i szkic wydania z tekstem z `scripts/release-notes.sh`; wersja z dopiskiem `-rc.1` jest oznaczona jako próbna |
+
+Niepowodzenie dowolnego zadania zatrzymuje wydanie, a szkic nie powstaje. Ponowny przebieg tej samej wersji zastępuje jej szkic razem z ręcznymi zmianami w tekście; opublikowanej wersji nie rusza. **Przebieg próbny:** uruchomienie bez wersji, z dowolnej gałęzi, albo PR zmieniający pakowanie. Robi wszystko oprócz szkicu, a paczki leżą 7 dni przy przebiegu.
+
+**Podpis pochodzenia.** GitHub zapisuje w publicznym rejestrze, z którego commitu i którym workflow zbudowano paczkę. Klient sprawdza to poleceniem z INSTALL.md §4. Czego podpis nie daje: docs/92, ryzyko R2.
+
+**Koszt.** 0 zł: zwykłe runnery są bezpłatne dla publicznych repozytoriów, a GitHub Releases nie ma limitu transferu (plik do 2 GiB). Sprawdzone 2026-12-24 w [cenniku Actions](https://docs.github.com/en/billing/concepts/product-billing/github-actions) i [opisie wydań](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases).
+
+To samo bez GitHuba, na dowolnej maszynie z Linuksem:
+
 ```bash
 scripts/check.sh                    # bramka; tworzy też SBOM w artifacts/sbom
-# CHANGELOG.md: zamień "## Unreleased" na "## 0.1.0 (RRRR-MM-DD)" (§6a), commit
-scripts/release.sh 0.1.0            # dist/aftory-0.1.0/ i dist/aftory-0.1.0.tar.gz z sumą; osobno paczka portalu klienta aftory-portal-0.1.0 (docs/84 §6)
+scripts/release.sh 0.1.0            # dist/aftory-0.1.0.tar.gz i dist/aftory-portal-0.1.0.tar.gz z sumami
 scripts/host-test.sh                # T-HOST-01 na dwóch paczkach z bieżącego drzewa (§8)
+scripts/first-day/run.sh dist/aftory-0.1.0.tar.gz
 ```
 
 **Skan obrazów.** `release.sh` za każdym razem pobiera świeże obrazy bazowe, dokłada poprawki pakietów i uruchamia `scripts/image-scan.sh` (Syft i Grype w kontenerach przypiętych sumą SHA-256). Podatność High lub Critical, dla której jest poprawka, zatrzymuje wydanie. Podatności bez poprawki są w `artifacts/image-scan/*.vulnerabilities.json`; trzeba je przeczytać przed publikacją. Pierwszy skan pobiera bazę około 4 GB.
 
 **Czego skrypt pilnuje w wersji końcowej** (bez dopisku `-rc.1` i podobnych): okres wsparcia, adres i strona producenta w [docs/94](94_SECURITY_INFORMATION.md), wspierane wersje w [SECURITY.md](../SECURITY.md) i klucz publiczny właściciela w `LicenseTrust.ThisBuild` ([docs/91](91_LICENSE_KEY.md) §6). Bez nich odmawia. Dla wersji próbnej tylko wypisuje braki. Pozostałe kroki właściciela: [docs/93](93_REPORTING_PROCEDURE.md) §6.
 
-Obrazy mają etykiety OCI z wersją i commitem. Za proxy z inspekcją TLS: `AFTORY_BUILD_CA_FILE=<CA w PEM>`; certyfikat jest używany tylko przy pobieraniu pakietów i nie trafia do obrazów. **Publikacja nie jest automatyczna** (ADR-013, AGENTS.md): dołączenie paczki do GitHub Releases albo wypchnięcie obrazów do rejestru to osobny ręczny krok opiekuna, po zgodzie właściciela. Obraz `aftory/*` z rejestru wymaga tylko zmiany `AFTORY_IMAGE_PREFIX`.
+Obrazy mają etykiety OCI z wersją i commitem. Za proxy z inspekcją TLS: `AFTORY_BUILD_CA_FILE=<CA w PEM>`; certyfikat jest używany tylko przy pobieraniu pakietów i nie trafia do obrazów. Obrazy nie są wypychane do żadnego rejestru; paczka zawiera je w całości. Obraz `aftory/*` z rejestru wymaga tylko zmiany `AFTORY_IMAGE_PREFIX`.
 
 ## 8. T-HOST-01: przebieg 2026-12-10 (PSCP-059, PSCP-052)
 
@@ -199,5 +223,5 @@ Poza testem: Entra ID i Okta (przepływ OIDC jest ten sam, ale nie był na nich 
 
 - Jeden serwer. Wysoka dostępność, replikacja bazy i drugi worker (docs/48 §5) nie są częścią dystrybucji.
 - Certyfikat dostarcza operator; Aftory nie odnawia go sam (ACME wymagałoby usługi zewnętrznej i ruchu przychodzącego z internetu).
-- Paczka nie jest podpisana kryptograficznie; integralność opiera się na sumach SHA-256 z miejsca pobrania. Podpis wydań to decyzja razem z publikacją (§7).
+- Podpis pochodzenia (§7) sprawdza się przez GitHub CLI z dostępem do internetu, przed przeniesieniem paczki na serwer. `aftoryctl` sprawdza tylko sumy SHA-256.
 - Paczka ma około 270 MB, bo zawiera obrazy na instalację offline.

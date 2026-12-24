@@ -11,6 +11,19 @@ the application shows it as text, never as HTML. Format and rules: docs/49 §6a.
 
 ### en
 
+- Licence for companies: the bundle now holds the Aftory Community licence (AFTORY_COMMUNITY.en.md), free for up to 10 active installations once confirmed by email. SECURITY_INFORMATION.md states at least one year of support from the first public release.
+
+### pl
+
+- Licencja dla firm: w paczce jest licencja Aftory Community (AFTORY_COMMUNITY.md), bezpłatna do 10 aktywnych instalacji po potwierdzeniu e-mailem. SECURITY_INFORMATION.md podaje co najmniej rok wsparcia od pierwszego publicznego wydania.
+
+## 0.1.0-rc.1 (2026-12-24)
+
+### en
+
+- First self-hosted release: products, releases and SBOM import, installed base and CSV import, findings and assessments, evidence from CI/CD and the Collector SDK, exposure per installation, Gap Planner, campaigns with closure reports, fleet view and fleet reports.
+- Installation and upgrades with aftoryctl from an offline bundle: backup before every upgrade, automatic rollback, smoke test.
+- Row-level security in PostgreSQL, encrypted data-protection keys, append-only evidence and audit trail.
 - Organisations can give roles by groups from their identity provider (Members → Groups from your identity provider). Without a matching group there is no access; invited members are not affected.
 - What's new: the installed version, its upgrade history and these notes are in the application. After an upgrade, administrators see a notice until they dismiss it.
 - More than one worker can share the work: set AFTORY_WORKERS in .env (INSTALL.md, RUNBOOK.md §5). The database now starts with settings for Aftory's load from postgres/aftory.conf; put your own in postgres/local.conf, which upgrades keep.
@@ -63,10 +76,12 @@ the application shows it as text, never as HTML. Format and rules: docs/49 §6a.
 - Polish customer messages give severity and environment in Polish. A public advisory shows the identifiers of two builds that share a version label. A wrong address, or a page outside your role, now says so. A new alert rule no longer starts with e-mail when no mail server is set up.
 - The audit trail says in words what was done and to what, with a link to the object. The code, identifiers and stored details are under “Details”.
 - Links inside sentences are underlined, and the main button stays readable under the pointer.
-- Licence for companies: the bundle now holds the Aftory Community licence (AFTORY_COMMUNITY.en.md), free for up to 10 active installations once confirmed by email. SECURITY_INFORMATION.md states at least one year of support from the first public release.
 
 ### pl
 
+- Pierwsze wydanie self-hosted: produkty, wydania i import SBOM, baza instalacji i import CSV, ustalenia i oceny, dowody z CI/CD i z Collector SDK, ekspozycja per instalacja, planer luk, kampanie z raportami zamknięcia, widok floty i raporty floty.
+- Instalacja i aktualizacje przez aftoryctl z paczki offline: kopia przed każdą aktualizacją, automatyczne cofnięcie, test smoke.
+- RLS w PostgreSQL, zaszyfrowane klucze data protection, dowody i audyt tylko do dopisywania.
 - Organizacje mogą nadawać role według grup z dostawcy tożsamości (Członkowie → Grupy z dostawcy tożsamości). Bez pasującej grupy nie ma dostępu; członków z zaproszenia to nie zmienia.
 - Co nowego: zainstalowana wersja, historia aktualizacji i te notatki są w aplikacji. Po aktualizacji administratorzy widzą komunikat, dopóki go nie zamkną.
 - Pracę może dzielić więcej niż jeden worker: AFTORY_WORKERS w .env (INSTALL.md, RUNBOOK.md §5). Baza startuje teraz z ustawieniami pod obciążenie Aftory z postgres/aftory.conf; własne zmiany w postgres/local.conf, który aktualizacja zostawia.
@@ -119,18 +134,3 @@ the application shows it as text, never as HTML. Format and rules: docs/49 §6a.
 - Polskie wiadomości do klientów podają wagę i środowisko po polsku. W komunikacie publicznym przy dwóch buildach o tej samej nazwie wersji widać ich identyfikatory. Błędny adres albo strona spoza Twojej roli mówi to wprost. Nowa reguła alertów nie zaczyna się od e-maila, gdy serwer pocztowy nie jest ustawiony.
 - Dziennik audytu mówi słowami, co i na czym zrobiono, z linkiem do obiektu. Kod, identyfikatory i zapisane szczegóły są pod „Szczegóły”.
 - Linki w zdaniach są podkreślone, a napis na głównym przycisku pozostaje czytelny pod kursorem.
-- Licencja dla firm: w paczce jest licencja Aftory Community (AFTORY_COMMUNITY.md), bezpłatna do 10 aktywnych instalacji po potwierdzeniu e-mailem. SECURITY_INFORMATION.md podaje co najmniej rok wsparcia od pierwszego publicznego wydania.
-
-## 0.1.0 (2026-12-10)
-
-### en
-
-- First self-hosted release: products, releases and SBOM import, installed base and CSV import, findings and assessments, evidence from CI/CD and the Collector SDK, exposure per installation, Gap Planner, campaigns with closure reports, fleet view and fleet reports.
-- Installation and upgrades with aftoryctl from an offline bundle: backup before every upgrade, automatic rollback, smoke test.
-- Row-level security in PostgreSQL, encrypted data-protection keys, append-only evidence and audit trail.
-
-### pl
-
-- Pierwsze wydanie self-hosted: produkty, wydania i import SBOM, baza instalacji i import CSV, ustalenia i oceny, dowody z CI/CD i z Collector SDK, ekspozycja per instalacja, planer luk, kampanie z raportami zamknięcia, widok floty i raporty floty.
-- Instalacja i aktualizacje przez aftoryctl z paczki offline: kopia przed każdą aktualizacją, automatyczne cofnięcie, test smoke.
-- RLS w PostgreSQL, zaszyfrowane klucze data protection, dowody i audyt tylko do dopisywania.

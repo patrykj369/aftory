@@ -56,6 +56,12 @@ sudo ./aftoryctl install # ładuje obrazy, uruchamia i czeka, aż wszystko będz
 
 Administrator otwiera zaproszenie (`https://…/invite#token=…`), loguje się przez dostawcę tożsamości i je przyjmuje. Resztę osób zaprasza się w aplikacji i tam też zmienia się role. Administrator nie zatwierdza ocen: do tego służy rola menedżera bezpieczeństwa, którą w małym zespole może mieć ta sama osoba. Założenie organizacji nie daje Ci do niej dostępu.
 
+**Skąd pochodzi paczka.** Suma kontrolna mówi, że plik pobrał się w całości. Żeby sprawdzić też, że paczka powstała z repozytorium Aftory, przed rozpakowaniem uruchom na komputerze z internetem i [GitHub CLI](https://cli.github.com):
+
+```bash
+gh attestation verify aftory-0.1.0.tar.gz --repo patrykj369/aftory --signer-workflow patrykj369/aftory/.github/workflows/release.yml
+```
+
 **Kopię `.env` trzymaj w bezpiecznym miejscu, osobno od kopii bazy.** Zawiera hasła bazy, sekret klienta OIDC i `AFTORY_DATA_PROTECTION_KEY`. Bez tego klucza odtworzone Aftory kończy wszystkie sesje, a klucze API integracji trzeba wpisać od nowa. Nigdy nie wkładaj `.env` do repozytorium ani do zgłoszenia.
 
 API i worker łączą się z bazą na osobnych kontach, które nie czytają danych poza granicami organizacji. Żeby zmienić ich hasła, wpisz nowe w `.env` (`AFTORY_DB_API_PASSWORD`, `AFTORY_DB_WORKER_PASSWORD`) i uruchom `./aftoryctl up`.
