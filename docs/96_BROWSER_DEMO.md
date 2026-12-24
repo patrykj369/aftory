@@ -6,7 +6,7 @@ Prośba właściciela z 2026-12-24: odwiedzający stronę ma zobaczyć prawdziwy
 ## 1. Co widzi odwiedzający
 
 - Pozycja „Produkt” w menu strony prowadzi do osobnej strony (`product.html`, `pl/produkt.html`): osiem prawdziwych zrzutów ekranu, po jednym zdaniu i przycisk „Otwórz demo”. Każdy zrzut otwiera ten sam ekran w demo.
-- Pierwsza sekcja strony głównej ma przycisk „Otwórz demo” w miejscu „Zobacz, jak to działa” (ten sam cel ma „Jak to działa” w menu). Na telefonie to jedyny przycisk.
+- Pierwsza sekcja strony głównej ma przycisk „Otwórz demo” w miejscu „Zobacz, jak to działa” (ten sam cel ma „Jak to działa” w menu). Na telefonie to jedyny przycisk. Na dole sekcji animowana strzałka zachęca do przewijania i znika po jego rozpoczęciu.
 - Demo (`demo/`) to ten sam kod interfejsu co w zainstalowanej Aftory. Nad każdym ekranem jest pasek z informacją, że firma i dane są zmyślone. Nie ma logowania, a `noindex` trzyma demo poza wyszukiwarkami.
 - Wylogowanie i „Wróć na stronę” prowadzą na stronę Produkt.
 
