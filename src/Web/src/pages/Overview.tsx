@@ -11,6 +11,7 @@ import { fetchSystemInfo, type SystemInfo } from '../api/system';
 import { AfiFigure } from '../components/Brand';
 import { FirstSteps, firstStepsOpen, useFirstSteps, type FirstStepsClient } from '../components/FirstSteps';
 import { MetricStrip } from '../components/Metric';
+import { GuideWelcome } from '../guide/GuidePanel';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
 import { Link } from '../router';
@@ -114,6 +115,8 @@ export function Overview({
           </p>
         )}
       </header>
+
+      <GuideWelcome />
 
       {state.kind === 'unavailable' && (
         <div className="notice notice--action" role="alert">

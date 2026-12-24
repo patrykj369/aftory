@@ -98,9 +98,13 @@ Nie przenosić tutaj prac tylko dlatego, że istnieje PoC.
 | PSCP-123 | Drobne braki w drodze do komunikatu publicznego | 2026-12-24 | PR #110, merge 0e9e3f4 | docs/69, 70, 82. `scripts/check.sh` 28/28 na f615365, wspólnie dla PR #107–#112 (1090 jednostkowych, 473 integracyjne, 368 web, 27 kontraktu) |
 | PSCP-124 | Dziennik audytu słowami | 2026-12-24 | PR #111, merge 69ce865 | docs/18. `scripts/check.sh` 28/28 na f615365, wspólnie dla PR #107–#112 (1090 jednostkowych, 473 integracyjne, 368 web, 27 kontraktu) |
 | PSCP-125 | Dostępność ekranów według WCAG 2.2 AA | 2026-12-24 | PR #112, merge 66439e9 | docs/63 §7; axe-core A i AA na 43 stronach bez naruszeń. `scripts/check.sh` 28/28 na f615365, wspólnie dla PR #107–#112 (1090 jednostkowych, 473 integracyjne, 368 web, 27 kontraktu) |
+| PSCP-127 | Demo w przeglądarce i strona Produkt | 2026-12-24 | PR #116, merge 872f266 | Dowody i ograniczenia: opis PR #116 i [docs/96](docs/96_BROWSER_DEMO.md). Akceptacja i merge: właściciel, 2026-12-24 |
 | PSCP-129 | Uproszczenie aplikacji, krok 1: słownik i krótsze teksty | 2026-12-24 | PR #118, merge 26f458b | docs/98. 381 web, 70 strona, 1094 jednostkowe, 11 wybranych integracyjnych; demo przejrzane w obu językach. Zgoda właściciela 2026-12-24. Pełny `scripts/check.sh` na końcu, z PSCP-133 |
 | PSCP-130 | Uproszczenie aplikacji, krok 2: menu i Ustawienia | 2026-12-24 | PR #119, merge 5d4d0d8 | docs/63 §9. 390 web, 70 strona; demo 221 ekranów w obu językach na komputerze i telefonie. Zgoda właściciela 2026-12-24 na scalanie kolejnych kroków. Pełny `scripts/check.sh` na końcu, z PSCP-133 |
 | PSCP-131 | Uproszczenie aplikacji, krok 3: przegląd i kampania | 2026-12-24 | PR #120, merge 8ff73cf | docs/63 §10. 398 web, 70 strona; demo 220 ekranów w obu językach na komputerze i telefonie. Pełny `scripts/check.sh` na końcu, z PSCP-133 |
+| PSCP-132 | Uproszczenie aplikacji, krok 4: pozostałe ekrany | 2026-12-24 | PR #121, merge 3414172 | docs/63 §11. 399 web, 70 strona, 1094 jednostkowe; demo 334 ekrany w obu językach na komputerze i telefonie. Pełny `scripts/check.sh` na końcu, z PSCP-133 |
+| PSCP-128 | Interaktywna instrukcja obsługi w aplikacji | 2026-12-24 | PR #117, scalony razem z PR #122 | [docs/97](docs/97_BUILT_IN_GUIDE.md). 33 instrukcje, 135 kroków sprawdzonych automatem jako 4 role, na komputerze i telefonie |
+| PSCP-133 | Uproszczenie aplikacji, krok 5: przewodnik, nagranie demo, zrzuty | 2026-12-24 | PR #122 | docs/63 §12. Pełny `scripts/check.sh` i przejście demo: opis PR #122. Zgoda właściciela 2026-12-24 na scalanie kolejnych kroków |
 
 ## Kontekst prac R&D poprzedzających MVP
 

@@ -153,6 +153,12 @@ Jedno miejsce z układem: `src/Web/src/navigation.ts`. `AppShell.test.tsx` spraw
 | Raporty floty | Zamiast siedmiu kolumn z liczbami jedna „Do sprawdzenia”, bez zer |
 | Rewizja | Po polsku „wersja”; numer, gdy nie jest potrzebny do decyzji, w „Szczegółach technicznych” |
 
-## 12. Dalej
+## 12. Uproszczenie, krok 5: instrukcja, demo i zrzuty (PSCP-133)
+
+- Wbudowana instrukcja ([docs/97](97_BUILT_IN_GUIDE.md)) prowadzi po nowych ekranach i zna zakładki: krok może wskazać `?tab=`, a kliknięcie rekordu otwiera od razu właściwą zakładkę.
+- Przycisk „Instrukcja” stoi w górnym pasku obok „Zapytaj”. Na telefonie przyciski są w jednym rzędzie, a zawija się tylko długa nazwa organizacji.
+- Nagranie demo i zrzuty na stronie Produkt pokazują nowy interfejs. Zrzut planu weryfikacji to zakładka kampanii.
+
+## 13. Dalej
 
 Pliki kanoniczne w `assets/` nadal w starej palecie (decyzja właściciela z docs/10). Kolejne w strumieniu design: PSCP-072/074/073 (strona i Afi), poza aplikacją.

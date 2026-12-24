@@ -4,17 +4,18 @@ import type { Fleet } from '../api/fleet';
 import { listMembers, type Membership } from '../api/identity';
 import { listProducts } from '../api/products';
 import { listSources } from '../api/sources';
+import { useGuide } from '../guide/GuideProvider';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
 import { Link } from '../router';
 
 const steps = [
-  { key: 'approver', href: '/administration/members' },
-  { key: 'product', href: '/products' },
-  { key: 'installations', href: '/installations/import' },
-  { key: 'source', href: '/integrations' },
-  { key: 'release', href: '/products' },
-  { key: 'evidence', href: '/fleet' },
+  { key: 'approver', href: '/administration/members', guide: 'team' },
+  { key: 'product', href: '/products', guide: 'product' },
+  { key: 'installations', href: '/installations/import', guide: 'import' },
+  { key: 'source', href: '/integrations', guide: 'source' },
+  { key: 'release', href: '/products', guide: 'product' },
+  { key: 'evidence', href: '/fleet', guide: 'source-check' },
 ] as const;
 type StepKey = (typeof steps)[number]['key'];
 type Done = Record<StepKey, boolean>;
@@ -58,6 +59,7 @@ export const firstStepsOpen = (done: Done | null) => done !== null && steps.some
 
 export function FirstSteps({ done }: { done: Done }) {
   const { t } = useI18n();
+  const guide = useGuide();
   const left = steps.filter((s) => !done[s.key]).length;
   return (
     <section className="panel" aria-labelledby="first-steps-title">
@@ -72,6 +74,11 @@ export function FirstSteps({ done }: { done: Done }) {
             <span>
               <Link href={s.href}>{t(`steps.${s.key}` as MessageKey)}</Link>
               <span className="hint block">{t(`steps.${s.key}Lead` as MessageKey)}</span>
+              {guide && !done[s.key] && (
+                <button type="button" className="link-button" onClick={() => guide.start(s.guide)}>
+                  {t('guide.showHow')}
+                </button>
+              )}
             </span>
           </li>
         ))}
