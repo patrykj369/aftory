@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Aftory API
-  version: 1.0.0-draft.60
+  version: 1.0.0-draft.61
   summary: Versioned HTTP contract of the Aftory platform (PSCP-004).
   description: |
     Contract-first description of the MVP API (docs/06 §3). `x-aftory-status` says whether an
@@ -5163,6 +5163,40 @@ paths:
                         exploitation: { $ref: '#/components/schemas/Exploitation' }
                   kev: { oneOf: [{ $ref: '#/components/schemas/ExploitImport' }, { type: 'null' }] }
                   truncated: { type: boolean }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /vulnerabilities:
+    get:
+      tags: [Findings and assessments]
+      operationId: listVulnerabilities
+      summary: >-
+        Every vulnerability this organisation knows about (PSCP-119): reported for a release by a scanner or an advisory
+        source, or assessed by a person. Counts are releases, read from the records; `toAssess`, `affected`, `fixed` and
+        `notAffected` add up to `releases`. A release without an approved assessment, with an unknown one or with one that needs
+        review counts as `toAssess`, and a finding a newer scan no longer lists still counts. Which installations are affected
+        is answered by `GET /exposures` only. Order: undecided first, then known exploited, EPSS score, severity, last report.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-119
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - $ref: '#/components/parameters/ExposureProduct'
+        - name: filter
+          in: query
+          schema: { type: string, enum: [all, to_assess, affected], default: all }
+          description: to_assess keeps vulnerabilities with an undecided release, affected those with a release assessed as affected.
+        - name: q
+          in: query
+          schema: { type: string, maxLength: 100 }
+          description: Part of the identifier, upper or lower case.
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Page of vulnerabilities
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VulnerabilityList' }
+        '400': { $ref: '#/components/responses/Problem' }
         default: { $ref: '#/components/responses/Problem' }
 
   /exposures:
@@ -11406,6 +11440,39 @@ components:
             deadLettered: { type: integer }
         evaluatedAt: { type: string, format: date-time }
 
+    VulnerabilityList:
+      type: object
+      required: [items, page, all, toAssess, exploitSources]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/VulnerabilityListItem' }
+        page: { $ref: '#/components/schemas/PageInfo' }
+        all: { type: integer, description: Vulnerabilities known for the product or the organisation, whatever the filter. }
+        toAssess: { type: integer, description: Those of them with at least one undecided release. }
+        exploitSources: { $ref: '#/components/schemas/ExploitSources' }
+    VulnerabilityListItem:
+      type: object
+      required: [vulnerabilityId, products, releases, toAssess, affected, fixed, notAffected, openCampaigns]
+      properties:
+        vulnerabilityId: { type: string }
+        severity:
+          description: The most urgent severity a scanner reported; null when it was only assessed.
+          oneOf: [{ $ref: '#/components/schemas/Severity' }, { type: 'null' }]
+        products:
+          type: array
+          items: { type: object, required: [id, name], properties: { id: { type: string, format: uuid }, name: { type: string } } }
+        releases: { type: integer }
+        toAssess: { type: integer }
+        affected: { type: integer }
+        fixed: { type: integer }
+        notAffected: { type: integer }
+        lastReportedAt: { type: [string, 'null'], format: date-time }
+        exploitation: { oneOf: [{ $ref: '#/components/schemas/Exploitation' }, { type: 'null' }], description: Orders the list only (PSCP-083). }
+        openCampaigns:
+          type: array
+          description: Campaigns of this vulnerability that are not closed, newest first; `name` is the title.
+          items: { type: object, required: [id, name], properties: { id: { type: string, format: uuid }, name: { type: string } } }
     ExposurePage:
       type: object
       required: [vulnerabilityId, scope, truncated, totals, items, page, algorithm, policyRevision, evaluatedAt]

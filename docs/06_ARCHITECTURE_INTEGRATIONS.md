@@ -70,6 +70,7 @@ Prefix `/api/v1`. Sesja użytkownika ustala organizację przez zweryfikowane cz�
 | POST /releases/{id}/finding-imports | Import ustaleń, w tym plikowe obejście (identyfikator importu = klucz idempotencji) |
 | PUT /releases/{id}/assessments/{vulnerabilityId} | Nowa rewizja oceny, z concurrency token |
 | POST /assessments/{id}/approve | Zatwierdzenie |
+| GET /vulnerabilities?productId=...&filter=...&q=... | Lista podatności znanych organizacji z liczbą wydań do oceny; bez stanu instalacji (PSCP-119) |
 | GET /exposures?vulnerabilityId=...&productId=...&customerId=...&state=...&expiresBefore=...; GET /exposures/export | Lista wpływu z licznikami sumującymi się do zakresu i eksport CSV z tymi samymi filtrami (PSCP-025) |
 | GET /sources; POST /sources | Rejestr źródeł dowodów: zakres, rodzaje, poświadczenia, mapowania węzłów (PSCP-020) |
 | GET /evidence-policy; PUT /evidence-policy | Polityka dowodów jako rewizje |

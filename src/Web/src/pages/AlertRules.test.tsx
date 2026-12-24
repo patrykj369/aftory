@@ -86,7 +86,7 @@ describe('AlertRules', () => {
     expect(within(row).getByText('Billing')).toBeTruthy();
     expect(within(row).getByText('After 30 min without acknowledgement: Administrator')).toBeTruthy();
     expect(within(row).getByText('If a channel is missing: E-mail')).toBeTruthy();
-    expect(screen.getByText(/Alerts__Sms__Url/)).toBeTruthy();
+    expect(screen.getByText(/AFTORY_ALERT_SMS_URL/)).toBeTruthy();
     // A Security Manager reads; only an administrator edits.
     expect(screen.queryByRole('button', { name: 'Add a rule' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();

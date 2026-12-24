@@ -56,6 +56,7 @@ the application shows it as text, never as HTML. Format and rules: docs/49 §6a.
 - Customer notices, the customer view and the CRA draft name the build next to the version when two releases of a product share a version label, so a notice no longer calls the same version affected and fixed. Releases with an approved “fixed” or “not affected” assessment are not listed as affected.
 - Campaigns offer only releases that can be the target. Notices, plans and the Gap Planner say what is missing when a button cannot be used yet.
 - Printed campaign reports, fleet reports and evidence packs (HTML, PDF) are in English or Polish and use plain words instead of codes. Pick the language above the list. JSON and CSV files and their SHA-256 do not change.
+- Vulnerabilities start with a list of everything reported or assessed for your releases, with what still needs an assessment first. Typing an identifier narrows the list.
 
 ### pl
 
@@ -104,6 +105,7 @@ the application shows it as text, never as HTML. Format and rules: docs/49 §6a.
 - Komunikaty do klientów, widok klienta i szkic zgłoszenia CRA podają przy wersji także identyfikator wydania, gdy dwa wydania produktu mają tę samą etykietę wersji. Komunikat nie nazywa już tej samej wersji podatną i naprawioną. Wydania z zatwierdzoną oceną „naprawione” albo „nie dotyczy” nie są na liście podatnych.
 - Kampania proponuje tylko wydania, które mogą być docelowe. Komunikaty, plany i Planer luk mówią, czego brakuje, gdy przycisku nie da się jeszcze użyć.
 - Drukowane raporty kampanii, raporty floty i pakiety dowodowe (HTML, PDF) są po polsku albo angielsku i mówią słowami zamiast kodów. Język wybiera się nad listą. Pliki JSON i CSV oraz ich SHA-256 się nie zmieniają.
+- Podatności zaczynają się od listy wszystkiego, co zgłoszono lub oceniono dla Twoich wydań, najpierw to, co czeka na ocenę. Wpisywany identyfikator zawęża listę.
 
 ## 0.1.0 (2026-12-10)
 

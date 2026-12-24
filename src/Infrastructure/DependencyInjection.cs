@@ -90,6 +90,7 @@ public static class DependencyInjection
         services.AddScoped<IJobHandler, Products.SbomImportHandler>();
         services.AddScoped<Findings.FindingImports>();
         services.AddScoped<Findings.ExploitDataService>();
+        services.AddScoped<Findings.VulnerabilityList>();
         services.AddScoped<Findings.VexService>();
         services.AddScoped<Cra.CraCases>();
         services.AddSingleton(configuration.GetSection("Intake").Get<Intake.IntakeOptions>() ?? new Intake.IntakeOptions());
