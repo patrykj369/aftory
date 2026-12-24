@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
 using System.Globalization;
-using System.Net;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -11,6 +10,7 @@ using Aftory.Infrastructure.Evidence;
 using Aftory.Infrastructure.Persistence;
 using Aftory.Infrastructure.Persistence.Configurations;
 using Aftory.Infrastructure.Platform;
+using Aftory.Infrastructure.Reports;
 using Microsoft.EntityFrameworkCore;
 
 namespace Aftory.Infrastructure.Campaigns;
@@ -94,6 +94,12 @@ public sealed class CampaignReports(AftoryDbContext db, CampaignClosure closure,
         "only. It is not a statement that any installation is secure in general. Unknown, partial, stale and pending results " +
         "are reported as such and are not counted as fixed.";
 
+    /// <summary>The Polish wording of <see cref="Statement"/> for a printed report; the stored document keeps the English one.</summary>
+    public const string StatementPl =
+        "Ten raport mówi, co dowody pokazywały w chwili oceny dla jednej podatności i tylko dla wymienionych instalacji. Nie jest " +
+        "stwierdzeniem, że jakakolwiek instalacja jest ogólnie bezpieczna. Wyniki nieznane, częściowe, przeterminowane i oczekujące są " +
+        "pokazane jako takie i nie są liczone jako naprawione.";
+
     private static readonly JsonSerializerOptions Json = new(JsonSerializerOptions.Web) { WriteIndented = true };
 
     private Guid Tenant => db.CurrentTenantId;
@@ -172,7 +178,7 @@ public sealed class CampaignReports(AftoryDbContext db, CampaignClosure closure,
     /// Renders a stored report. The stored bytes are checked against their SHA-256 first; a report that no longer
     /// matches is never handed out. Every export is audited with its format and hash.
     /// </summary>
-    public async Task<ReportFile?> ExportAsync(CampaignReport report, ReportFormat format, CancellationToken ct)
+    public async Task<ReportFile?> ExportAsync(CampaignReport report, ReportFormat format, string language, CancellationToken ct)
     {
         if (!string.Equals(Sha256(report.Content), report.ContentSha256, StringComparison.Ordinal))
         {
@@ -189,10 +195,10 @@ public sealed class CampaignReports(AftoryDbContext db, CampaignClosure closure,
         {
             ReportFormat.Json => new ReportFile(Encoding.UTF8.GetBytes(report.Content), "application/json; charset=utf-8", name + ".json"),
             ReportFormat.Csv => new ReportFile(Encoding.UTF8.GetBytes(Csv(document, report.ContentSha256)), "text/csv; charset=utf-8", name + ".csv"),
-            _ => new ReportFile(Encoding.UTF8.GetBytes(Html(document, report.ContentSha256)), "text/html; charset=utf-8", name + ".html"),
+            _ => new ReportFile(Encoding.UTF8.GetBytes(Html(document, report.ContentSha256, language)), "text/html; charset=utf-8", $"{name}-{language}.html"),
         };
         audit.Add("campaign.report_exported", Tenant, objectType: "campaign_report", objectId: report.Id.ToString(),
-            details: new { format = SnakeEnumPublic.ToWire(format), sha256 = report.ContentSha256, report.CampaignId });
+            details: new { format = SnakeEnumPublic.ToWire(format), language = format == ReportFormat.Html ? language : null, sha256 = report.ContentSha256, report.CampaignId });
         await db.SaveChangesAsync(ct);
         return file;
     }
@@ -292,170 +298,127 @@ public sealed class CampaignReports(AftoryDbContext db, CampaignClosure closure,
         return csv.ToString();
     }
 
-    /// <summary>
-    /// A printable page with no script, no external resource and every value HTML-encoded (T-SEC-05). Served with a
-    /// sandboxing content security policy as well.
-    /// </summary>
-    public static string Html(ReportDocument d, string sha256)
+    /// <summary>A printable page (T-SEC-05) in the reader's language. Served with a sandboxing content security policy as well.</summary>
+    public static string Html(ReportDocument d, string sha256, string language = ReportWords.DefaultLanguage)
     {
-        static string E(string? s) => WebUtility.HtmlEncode(s ?? "");
-        var h = new StringBuilder();
-        h.Append("<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">");
-        h.Append("<title>").Append(E($"Aftory report {d.Campaign.VulnerabilityId} · {d.Campaign.ProductName}")).Append("</title><style>");
-        h.Append(":root{color-scheme:light;--ink:#0b1a3a;--muted:#4a5878;--line:#d5ddef;--accent:#1d4ed8;--soft:#eef3ff}");
-        h.Append("body{font:14px/1.5 system-ui,-apple-system,'Segoe UI',sans-serif;color:var(--ink);margin:32px auto;max-width:1100px;padding:0 16px}");
-        h.Append("h1{font-size:22px;margin:0 0 4px}h2{font-size:16px;margin:28px 0 8px;border-bottom:2px solid var(--accent);padding-bottom:4px}");
-        h.Append("table{border-collapse:collapse;width:100%;margin:8px 0}th,td{border:1px solid var(--line);padding:4px 6px;text-align:left;vertical-align:top}");
-        h.Append("th{background:var(--soft)}.muted{color:var(--muted)}.mono{font-family:ui-monospace,Consolas,monospace;font-size:12px;word-break:break-all}");
-        h.Append(".statement{border-left:4px solid var(--accent);background:var(--soft);padding:8px 12px}dl{display:grid;grid-template-columns:max-content 1fr;gap:2px 16px}");
-        h.Append("dt{color:var(--muted)}dd{margin:0}@media print{body{margin:0}h2{break-after:avoid}tr{break-inside:avoid}}</style></head><body>");
+        var w = new ReportWords(language);
+        var c = new ReportPage(w, $"{w.T("Aftory report", "Raport Aftory")} {d.Campaign.VulnerabilityId} · {d.Campaign.ProductName}");
+        c.Title(d.Campaign.Title);
+        c.Muted($"{d.Campaign.VulnerabilityId} · {d.Campaign.ProductName} ({d.Campaign.ProductExternalId})");
+        c.Statement(w.T(d.Statement, StatementPl));
+        c.Facts(
+        [
+            (w.T("Campaign status", "Status kampanii"), w.Code("campaign", d.Campaign.Status)),
+            (w.T("Evidence evaluated at", "Stan dowodów na"), ReportWords.Time(d.Basis.EvaluatedAt)),
+            (w.T("Report generated at", "Raport wygenerowano"), ReportWords.Time(d.GeneratedAt)),
+            (w.T("Policy revision", "Rewizja polityki"), N(d.Basis.PolicyRevision)),
+            (w.T("Scope revision", "Rewizja zakresu"), N(d.Basis.ScopeRevision)),
+            (w.T("Algorithm", "Algorytm"), d.Basis.Algorithm),
+            (w.T("Lead", "Prowadzący"), d.Campaign.OwnerRef),
+            (w.T("Target release", "Docelowe wydanie"), d.Campaign.TargetRelease ?? "—"),
+            (w.T("Can be closed now", "Można teraz zamknąć"), d.Closure.Result is { } r ? w.T("yes: ", "tak: ") + w.Code("campaign", r) : w.T("no", "nie")),
+            (w.T("Report id", "Identyfikator raportu"), d.ReportId.ToString()),
+            (w.T("SHA-256 of the JSON report", "SHA-256 raportu JSON"), sha256),
+        ]);
 
-        h.Append("<h1>").Append(E(d.Campaign.Title)).Append("</h1><p class=\"muted\">").Append(E(d.Campaign.VulnerabilityId)).Append(" · ")
-            .Append(E(d.Campaign.ProductName)).Append(" (").Append(E(d.Campaign.ProductExternalId)).Append(")</p>");
-        h.Append("<p class=\"statement\">").Append(E(d.Statement)).Append("</p><dl>");
-        void Fact(string label, string? value, bool mono = false) =>
-            h.Append("<dt>").Append(E(label)).Append("</dt><dd").Append(mono ? " class=\"mono\"" : "").Append('>').Append(E(value)).Append("</dd>");
-        Fact("Campaign status", d.Campaign.Status);
-        Fact("Evidence evaluated at", Time(d.Basis.EvaluatedAt));
-        Fact("Report generated at", Time(d.GeneratedAt));
-        Fact("Policy revision", d.Basis.PolicyRevision.ToString(CultureInfo.InvariantCulture));
-        Fact("Scope revision", d.Basis.ScopeRevision.ToString(CultureInfo.InvariantCulture));
-        Fact("Algorithm", d.Basis.Algorithm);
-        Fact("Owner", d.Campaign.OwnerRef);
-        Fact("Target release", d.Campaign.TargetRelease ?? "—");
-        Fact("Closure now", d.Closure.Result ?? "not possible");
-        Fact("Report id", d.ReportId.ToString(), true);
-        Fact("SHA-256 of the JSON report", sha256, true);
-        h.Append("</dl>");
+        c.Heading(w.T("Totals", "Liczby"));
+        c.Table([.. d.Totals.Keys.Select(k => w.Code("state", k))], [], [[.. d.Totals.Values.Select(N)]]);
 
-        h.Append("<h2>Totals</h2><table><tr>");
-        foreach (var k in d.Totals.Keys)
-        {
-            h.Append("<th>").Append(E(k)).Append("</th>");
-        }
-
-        h.Append("</tr><tr>");
-        foreach (var v in d.Totals.Values)
-        {
-            h.Append("<td>").Append(v.ToString(CultureInfo.InvariantCulture)).Append("</td>");
-        }
-
-        h.Append("</tr></table>");
-        h.Append("<h2>Uncertainty</h2><p>").Append(d.Uncertainty.Unresolved.ToString(CultureInfo.InvariantCulture))
-            .Append(" installation(s) without a fixed or not-affected result, ").Append(d.Uncertainty.Gaps.ToString(CultureInfo.InvariantCulture))
-            .Append(" open gap(s), ").Append(d.Uncertainty.NewInstallations.ToString(CultureInfo.InvariantCulture))
-            .Append(" new installation(s) not yet decided for this campaign.</p>");
+        c.Heading(w.T("Uncertainty", "Czego nie wiadomo"));
+        c.Text(w.T($"Installations without a fixed or not-affected result: {N(d.Uncertainty.Unresolved)}. Open gaps: {N(d.Uncertainty.Gaps)}. " +
+                $"New installations not yet decided for this campaign: {N(d.Uncertainty.NewInstallations)}.",
+            $"Instalacje bez wyniku „naprawiona” albo „nie dotyczy”: {N(d.Uncertainty.Unresolved)}. Otwarte luki: {N(d.Uncertainty.Gaps)}. " +
+                $"Nowe instalacje bez decyzji w tej kampanii: {N(d.Uncertainty.NewInstallations)}."));
         if (d.Uncertainty.GapReasons.Count > 0)
         {
-            h.Append("<table><tr><th>Gap reason</th><th>Count</th></tr>");
-            foreach (var (reason, count) in d.Uncertainty.GapReasons)
+            c.Table([w.T("Gap", "Luka"), w.T("Count", "Liczba")], [], [.. d.Uncertainty.GapReasons.Select(g => new[] { w.Code("gap", g.Key), N(g.Value) })]);
+        }
+
+        c.Heading(w.T("Installations in scope", "Instalacje w zakresie"));
+        c.Table([w.T("Installation", "Instalacja"), w.T("Customer", "Klient"), w.T("State", "Stan"), w.T("Reason", "Powód"), w.T("Valid until", "Ważne do"),
+                w.T("Closure", "Zamknięcie"), w.T("Nodes", "Węzły"), w.T("Gaps", "Luki")], [],
+            [.. d.Installations.Select(i => new[]
             {
-                h.Append("<tr><td>").Append(E(reason)).Append("</td><td>").Append(count.ToString(CultureInfo.InvariantCulture)).Append("</td></tr>");
-            }
+                $"{i.ExternalId}\n{w.Code("environment", i.Environment)}", i.CustomerName, w.Code("state", i.State), w.Code("reason", i.Reason),
+                ReportWords.Time(i.ValidUntil), w.Code("verdict", i.Verdict),
+                string.Join("\n", i.Nodes.Select(n => $"{n.ExternalId}: {w.Code("state", n.State)}{(n.Release is null ? "" : " · " + n.Release)}")),
+                string.Join("\n", i.Gaps.Select(g => w.Gap(g.NodeExternalId, g.Reason))),
+            })]);
+        Entries(c, w, w.T("New installations not yet decided", "Nowe instalacje bez decyzji"), d.NewInstallations);
+        Entries(c, w, w.T("Excluded from scope", "Wykluczone z zakresu"), d.Excluded);
 
-            h.Append("</table>");
-        }
-
-        h.Append("<h2>Installations in scope</h2><table><tr><th>Installation</th><th>Customer</th><th>State</th><th>Reason</th><th>Valid until</th>")
-            .Append("<th>Closure</th><th>Nodes</th><th>Gaps</th></tr>");
-        foreach (var i in d.Installations)
-        {
-            h.Append("<tr><td>").Append(E(i.ExternalId)).Append("<br><span class=\"muted\">").Append(E(i.Environment)).Append("</span></td><td>")
-                .Append(E(i.CustomerName)).Append("</td><td>").Append(E(i.State)).Append("</td><td>").Append(E(i.Reason)).Append("</td><td>")
-                .Append(E(Time(i.ValidUntil))).Append("</td><td>").Append(E(i.Verdict)).Append("</td><td>")
-                .Append(string.Join("<br>", i.Nodes.Select(n => E($"{n.ExternalId}: {n.State}{(n.Release is null ? "" : " · " + n.Release)}"))))
-                .Append("</td><td>").Append(string.Join("<br>", i.Gaps.Select(g => E(g.NodeExternalId is null ? g.Reason : $"{g.NodeExternalId}: {g.Reason}"))))
-                .Append("</td></tr>");
-        }
-
-        h.Append("</table>");
-        Entries(h, "New installations not yet decided", d.NewInstallations, "none");
-        Entries(h, "Excluded from scope", d.Excluded, "none");
-
-        h.Append("<h2>Evidence</h2>");
+        c.Heading(w.T("Evidence", "Dowody"));
         if (d.Evidence.Count == 0)
         {
-            h.Append("<p class=\"muted\">No observation stands behind these results.</p>");
+            c.Muted(w.T("No observation stands behind these results.", "Za tymi wynikami nie stoi żadna obserwacja."));
         }
         else
         {
-            h.Append("<table><tr><th>Observed</th><th>Kind</th><th>Source</th><th>Node</th><th>Release claimed</th><th>Validation</th><th>Id</th></tr>");
-            foreach (var o in d.Evidence)
-            {
-                h.Append("<tr><td>").Append(E(Time(o.ObservedAt))).Append("</td><td>").Append(E(o.Kind)).Append("</td><td>").Append(E(o.SourceName))
-                    .Append(" <span class=\"muted\">").Append(E(o.SourceType)).Append("</span></td><td>").Append(E(o.NodeExternalId)).Append("</td><td>")
-                    .Append(E(o.ClaimedRelease ?? "—")).Append("</td><td>").Append(E(o.Validation)).Append("</td><td class=\"mono\">").Append(E(o.Id.ToString()))
-                    .Append("</td></tr>");
-            }
-
-            h.Append("</table>");
+            c.Table([w.T("Observed", "Zaobserwowano"), w.T("Kind", "Rodzaj"), w.T("Source", "Źródło"), w.T("Node", "Węzeł"),
+                    w.T("Release claimed", "Zgłoszone wydanie"), w.T("Validation", "Walidacja"), w.T("Id", "Identyfikator")], [],
+                [.. d.Evidence.Select(o => new[]
+                {
+                    ReportWords.Time(o.ObservedAt), w.Code("kind", o.Kind), $"{o.SourceName}\n{w.Code("source", o.SourceType)}", o.NodeExternalId,
+                    o.ClaimedRelease ?? "—", w.Code("validation", o.Validation), o.Id.ToString(),
+                })]);
         }
 
-        h.Append("<h2>Exceptions</h2>");
+        c.Heading(w.T("Exceptions", "Wyjątki"));
         if (d.Exceptions.Count == 0)
         {
-            h.Append("<p class=\"muted\">none</p>");
+            c.Muted(w.None);
         }
         else
         {
-            h.Append("<table><tr><th>Installation</th><th>Reason</th><th>Granted</th><th>Expires</th><th>Status</th></tr>");
-            foreach (var x in d.Exceptions)
-            {
-                h.Append("<tr><td>").Append(E(x.InstallationExternalId)).Append("</td><td>").Append(E(x.Reason)).Append("</td><td>").Append(E(Time(x.GrantedAt)))
-                    .Append("</td><td>").Append(E(Time(x.ExpiresAt))).Append("</td><td>")
-                    .Append(E(x.InForce ? "in force" : x.RevokedAt is null ? "expired" : "revoked " + Time(x.RevokedAt))).Append("</td></tr>");
-            }
-
-            h.Append("</table>");
+            c.Table([w.T("Installation", "Instalacja"), w.T("Reason", "Powód"), w.T("Granted", "Przyznany"), w.T("Expires", "Wygasa"), w.T("Status", "Status")], [],
+                [.. d.Exceptions.Select(x => new[]
+                {
+                    x.InstallationExternalId, x.Reason, ReportWords.Time(x.GrantedAt), ReportWords.Time(x.ExpiresAt),
+                    x.InForce ? w.T("in force", "obowiązuje")
+                        : x.RevokedAt is null ? w.T("expired", "wygasł") : w.T("revoked ", "cofnięty ") + ReportWords.Time(x.RevokedAt),
+                })]);
         }
 
-        h.Append("<h2>Communication</h2><p class=\"muted\">A record of contact. It does not confirm any update; only evidence does.</p>");
+        c.Heading(w.T("Communication", "Komunikacja"));
+        c.Muted(w.T("A record of contact. It does not confirm any update; only evidence does.",
+            "Zapis kontaktu. Nie potwierdza żadnej aktualizacji; potwierdza ją tylko dowód."));
         if (d.Communications.Count > 0)
         {
-            h.Append("<table><tr><th>When</th><th>Installation</th><th>Channel</th><th>Outcome</th></tr>");
-            foreach (var m in d.Communications)
-            {
-                h.Append("<tr><td>").Append(E(Time(m.OccurredAt))).Append("</td><td>").Append(E(m.InstallationExternalId)).Append("</td><td>").Append(E(m.Channel))
-                    .Append("</td><td>").Append(E(m.Outcome)).Append("</td></tr>");
-            }
-
-            h.Append("</table>");
+            c.Table([w.T("When", "Kiedy"), w.T("Installation", "Instalacja"), w.T("Channel", "Kanał"), w.T("Outcome", "Wynik")], [],
+                [.. d.Communications.Select(m => new[]
+                {
+                    ReportWords.Time(m.OccurredAt), m.InstallationExternalId, w.Code("channel", m.Channel), m.Outcome,
+                })]);
         }
 
         if (d.Tasks.Count > 0)
         {
-            h.Append("<h2>Tasks</h2><table><tr><th>Task</th><th>Type</th><th>Status</th><th>Installation</th><th>Due</th></tr>");
-            foreach (var t in d.Tasks)
-            {
-                h.Append("<tr><td>").Append(E(t.Title)).Append("</td><td>").Append(E(t.Type)).Append("</td><td>").Append(E(t.Status)).Append("</td><td>")
-                    .Append(E(t.InstallationExternalId ?? "—")).Append("</td><td>").Append(E(Time(t.DueAt))).Append("</td></tr>");
-            }
-
-            h.Append("</table>");
+            c.Heading(w.T("Tasks", "Zadania"));
+            c.Table([w.T("Task", "Zadanie"), w.T("Type", "Rodzaj"), w.T("Status", "Status"), w.T("Installation", "Instalacja"), w.T("Due", "Termin")], [],
+                [.. d.Tasks.Select(t => new[]
+                {
+                    t.Title, w.Code("task", t.Type), w.Code("task_status", t.Status), t.InstallationExternalId ?? "—", ReportWords.Time(t.DueAt),
+                })]);
         }
 
-        h.Append("<p class=\"muted\">Generated by Aftory. Times are UTC.</p></body></html>");
-        return h.ToString();
+        c.Muted(w.Footer);
+        return c.ToHtml();
     }
 
-    private static void Entries(StringBuilder h, string title, IReadOnlyList<ReportScopeEntry> entries, string empty)
+    private static void Entries(ReportPage c, ReportWords w, string title, IReadOnlyList<ReportScopeEntry> entries)
     {
-        h.Append("<h2>").Append(WebUtility.HtmlEncode(title)).Append("</h2>");
+        c.Heading(title);
         if (entries.Count == 0)
         {
-            h.Append("<p class=\"muted\">").Append(WebUtility.HtmlEncode(empty)).Append("</p>");
+            c.Muted(w.None);
             return;
         }
 
-        h.Append("<table><tr><th>Installation</th><th>Customer</th><th>Reason</th></tr>");
-        foreach (var e in entries)
-        {
-            h.Append("<tr><td>").Append(WebUtility.HtmlEncode(e.ExternalId)).Append("</td><td>").Append(WebUtility.HtmlEncode(e.CustomerName))
-                .Append("</td><td>").Append(WebUtility.HtmlEncode(e.Reason ?? "—")).Append("</td></tr>");
-        }
-
-        h.Append("</table>");
+        c.Table([w.T("Installation", "Instalacja"), w.T("Customer", "Klient"), w.T("Reason", "Powód")], [],
+            [.. entries.Select(e => new[] { e.ExternalId, e.CustomerName, e.Reason ?? "—" })]);
     }
+
+    private static string N(int value) => value.ToString(CultureInfo.InvariantCulture);
 
     private static string FileSafe(string s) => new([.. s.Select(ch => char.IsAsciiLetterOrDigit(ch) || ch is '-' or '.' ? ch : '_')]);
 

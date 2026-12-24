@@ -9,6 +9,7 @@ using Aftory.Infrastructure.Campaigns;
 using Aftory.Infrastructure.Evidence;
 using Aftory.Infrastructure.Persistence;
 using Aftory.Infrastructure.Persistence.Configurations;
+using Aftory.Infrastructure.Reports;
 using Microsoft.EntityFrameworkCore;
 
 namespace Aftory.Api.Endpoints;
@@ -111,7 +112,7 @@ internal static class FleetReportEndpoints
                 await reports.FindAsync(reportId, ct) is { } report ? TypedResults.Ok((await ReportsAsync([report], db, ct))[0]) : Problems.NotFound())
             .WithName("GetFleetReport").WithTags("Fleet").RequireTenant(Roles.All);
 
-        app.MapGet("/api/v1/fleet-reports/{reportId:guid}/export", async (Guid reportId, string? format, HttpContext http, FleetReports reports,
+        app.MapGet("/api/v1/fleet-reports/{reportId:guid}/export", async (Guid reportId, string? format, string? lang, HttpContext http, FleetReports reports,
                 CancellationToken ct) =>
             {
                 ReportFormat? parsed = format switch { "json" => ReportFormat.Json, "csv" => ReportFormat.Csv, "html" => ReportFormat.Html, _ => null };
@@ -120,12 +121,17 @@ internal static class FleetReportEndpoints
                     return Problems.Validation("format", "One of json, csv, html.");
                 }
 
+                if (ReportWords.Parse(lang) is not { } language)
+                {
+                    return TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["lang"] = ["One of en, pl."] });
+                }
+
                 if (await reports.FindAsync(reportId, ct) is not { } report)
                 {
                     return Problems.NotFound();
                 }
 
-                if (await reports.ExportAsync(report, parsed.Value, ct) is not { } file)
+                if (await reports.ExportAsync(report, parsed.Value, language, ct) is not { } file)
                 {
                     return TypedResults.Problem(statusCode: 500, title: "Report integrity check failed",
                         detail: "The stored report no longer matches its SHA-256 and is not handed out. The attempt is audited.");

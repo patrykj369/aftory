@@ -32,7 +32,7 @@ Dla każdej instalacji raport zapisuje też ocenę w `report_evaluations` (tylko
 
 ## Eksport
 
-`GET /api/v1/campaign-reports/{id}/export?format=json|csv|html` tworzy każdy format z zapisanych bajtów, nigdy z bieżących danych:
+`GET /api/v1/campaign-reports/{id}/export?format=json|csv|html&lang=en|pl` tworzy każdy format z zapisanych bajtów, nigdy z bieżących danych:
 
 - **JSON** to zapisany dokument bajt w bajt. Nagłówek `X-Aftory-Report-Sha256` i skrót w metadanych raportu pozwalają sprawdzić kopię poza platformą.
 - **CSV** ma jeden wiersz na instalację w zakresie. W każdym wierszu są identyfikator i skrót raportu, rewizje oraz czas oceny.
@@ -65,4 +65,4 @@ Stan aktualności wydań, EOL i rozbieżności węzłów z docs/04 przychodzi z 
 
 - Raport obejmuje najwyżej 2000 instalacji, czyli limit zakresu kampanii.
 - Raporty cykliczne floty i harmonogram: PSCP-049, [docs/45](45_FLEET_REPORTS.md).
-- Teksty w raporcie (nagłówki HTML, zdanie o zakresie) są po angielsku, żeby plik był jednakowy dla każdego odbiorcy. Ekran jest po polsku i angielsku.
+- Strona do druku jest po polsku albo angielsku (`lang=pl|en`, domyślnie `en`), słowami zamiast kodów (ADR-036, PSCP-118). Zapisany dokument JSON, jego skrót i CSV są takie same w każdym języku.

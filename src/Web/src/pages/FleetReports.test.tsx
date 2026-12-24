@@ -129,6 +129,6 @@ describe('FleetReports', () => {
 
     const history = (await screen.findByRole('heading', { name: 'Historia' })).closest('section') as HTMLElement;
     fireEvent.click(within(within(history).getAllByRole('row')[1] as HTMLElement).getByRole('button', { name: 'CSV' }));
-    expect(c.downloadFleetReport).toHaveBeenCalledWith('t1', expect.objectContaining({ id: 'r2' }), 'csv');
+    expect(c.downloadFleetReport).toHaveBeenCalledWith('t1', expect.objectContaining({ id: 'r2' }), 'csv', 'pl');
   });
 });

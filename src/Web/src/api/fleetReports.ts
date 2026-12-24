@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Periodic fleet reports (PSCP-049, FR-029, docs/45): schedules run in the local worker; every report is a stored snapshot.
+import type { Locale } from '../i18n/core';
 import { api } from './client';
 import type { ReportFormat } from './reports';
 
@@ -87,8 +88,8 @@ export const createFleetReport = (tenantId: string, scope: { productId?: string;
   api<FleetReport>('/fleet-reports', { method: 'POST', tenantId, body: scope });
 
 /** Saves one rendering of a stored snapshot; the server audits every export. */
-export async function downloadFleetReport(tenantId: string, report: FleetReport, format: ReportFormat) {
-  const response = await fetch(`/api/v1/fleet-reports/${enc(report.id)}/export?format=${format}`, {
+export async function downloadFleetReport(tenantId: string, report: FleetReport, format: ReportFormat, language: Locale) {
+  const response = await fetch(`/api/v1/fleet-reports/${enc(report.id)}/export?format=${format}&lang=${language}`, {
     credentials: 'same-origin',
     headers: { 'X-Aftory-Tenant': tenantId },
   });

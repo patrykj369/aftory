@@ -5,6 +5,8 @@ import * as reportsApi from '../api/reports';
 import { reportFormats, type CampaignReport, type ReportFormat } from '../api/reports';
 import { questionHref } from '../api/questions';
 import { summaryHref } from '../api/reporting';
+import { PrintLanguage } from '../components/PrintLanguage';
+import type { Locale } from '../i18n/core';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
 import { Link } from '../router';
@@ -21,7 +23,9 @@ export const canCreateReports = (tenant: Membership) => hasAnyRole(tenant, 'admi
  * and a SHA-256 of the stored document. CSV, HTML and JSON of one report are rendered from the same bytes.
  */
 export function ReportsPanel({ tenant, campaignId, client = reportsApi }: { tenant: Membership; campaignId: string; client?: ReportsClient }) {
-  const { t, formatDateTime } = useI18n();
+  const { t, locale, formatDateTime } = useI18n();
+  const [printed, setPrinted] = useState<Locale | null>(null);
+  const language = printed ?? locale;
   const [items, setItems] = useState<CampaignReport[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<MessageKey | null>(null);
@@ -50,7 +54,7 @@ export function ReportsPanel({ tenant, campaignId, client = reportsApi }: { tena
 
   const download = (report: CampaignReport, format: ReportFormat) => {
     setFailed(null);
-    client.downloadReport(tenant.tenantId, report, format).catch(() => setFailed('reports.downloadFailed'));
+    client.downloadReport(tenant.tenantId, report, format, language).catch(() => setFailed('reports.downloadFailed'));
   };
 
   return (
@@ -71,6 +75,7 @@ export function ReportsPanel({ tenant, campaignId, client = reportsApi }: { tena
         </p>
       )}
       {items && items.length === 0 && <p className="hint">{t('reports.none')}</p>}
+      {items && items.length > 0 && <PrintLanguage value={language} onChange={setPrinted} />}
       {items && items.length > 0 && (
         <ul className="catalog">
           {items.map((r) => (

@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react';
 import * as packsApi from '../api/evidencePacks';
 import { packFormats, type EvidencePack, type PackFormat } from '../api/evidencePacks';
 import type { Membership } from '../api/identity';
+import { PrintLanguage } from './PrintLanguage';
+import type { Locale } from '../i18n/core';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
 import { canCreateReports } from '../pages/CampaignReports';
@@ -14,7 +16,9 @@ export type EvidencePacksClient = Pick<typeof packsApi, 'listEvidencePacks' | 'c
  * the denominator and every unknown. Creating one freezes a snapshot; every member may download it (docs/47 §6).
  */
 export function EvidencePackPanel({ tenant, customerId, client = packsApi }: { tenant: Membership; customerId: string; client?: EvidencePacksClient }) {
-  const { t, formatDateTime } = useI18n();
+  const { t, locale, formatDateTime } = useI18n();
+  const [printed, setPrinted] = useState<Locale | null>(null);
+  const language = printed ?? locale;
   const [items, setItems] = useState<EvidencePack[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<MessageKey | null>(null);
@@ -40,7 +44,7 @@ export function EvidencePackPanel({ tenant, customerId, client = packsApi }: { t
 
   const download = (pack: EvidencePack, format: PackFormat) => {
     setFailed(null);
-    client.downloadEvidencePack(tenant.tenantId, pack, format).catch(() => setFailed('reports.downloadFailed'));
+    client.downloadEvidencePack(tenant.tenantId, pack, format, language).catch(() => setFailed('reports.downloadFailed'));
   };
 
   return (
@@ -61,6 +65,7 @@ export function EvidencePackPanel({ tenant, customerId, client = packsApi }: { t
         </p>
       )}
       {items && items.length === 0 && <p className="hint">{t('packs.none')}</p>}
+      {items && items.length > 0 && <PrintLanguage value={language} onChange={setPrinted} />}
       {items && items.length > 0 && (
         <ul className="catalog">
           {items.map((p) => (

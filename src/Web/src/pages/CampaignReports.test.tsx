@@ -46,7 +46,7 @@ describe('ReportsPanel', () => {
     expect(screen.getByText(/policy revision 3/)).toBeTruthy();
     expect(screen.getByText(`${'ab'.repeat(8)}…`)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'CSV' }));
-    expect(api.downloadReport).toHaveBeenCalledWith('t1', report(), 'csv');
+    expect(api.downloadReport).toHaveBeenCalledWith('t1', report(), 'csv', 'en');
   });
 
   it('creates a report and puts it first', async () => {
@@ -65,7 +65,7 @@ describe('ReportsPanel', () => {
     expect(screen.queryByRole('button', { name: 'Create report' })).toBeNull();
     expect(screen.getByText(/Everyone can download them/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'CSV' }));
-    expect(api.downloadReport).toHaveBeenCalledWith('t1', report(), 'csv');
+    expect(api.downloadReport).toHaveBeenCalledWith('t1', report(), 'csv', 'en');
   });
 
   it('says when a download fails, in Polish', async () => {

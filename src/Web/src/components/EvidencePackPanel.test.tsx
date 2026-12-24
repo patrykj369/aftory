@@ -42,7 +42,11 @@ describe('EvidencePackPanel', () => {
     expect(await screen.findByText(/7 installations of the customer/)).toBeTruthy();
     expect(screen.getByText(`${'ab'.repeat(8)}…`)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'PDF' }));
-    expect(api.downloadEvidencePack).toHaveBeenCalledWith('t1', pack(), 'pdf');
+    expect(api.downloadEvidencePack).toHaveBeenCalledWith('t1', pack(), 'pdf', 'en');
+    // The customer may read another language than the person who sends the pack.
+    fireEvent.click(screen.getByRole('button', { name: 'Polish' }));
+    fireEvent.click(screen.getByRole('button', { name: 'PDF' }));
+    expect(api.downloadEvidencePack).toHaveBeenLastCalledWith('t1', pack(), 'pdf', 'pl');
   });
 
   it('creates a pack and puts it first', async () => {
@@ -60,7 +64,7 @@ describe('EvidencePackPanel', () => {
     await screen.findByText(/7 installations/);
     expect(screen.queryByRole('button', { name: 'Create evidence pack' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'CSV' }));
-    expect(api.downloadEvidencePack).toHaveBeenCalledWith('t1', pack(), 'csv');
+    expect(api.downloadEvidencePack).toHaveBeenCalledWith('t1', pack(), 'csv', 'en');
   });
 
   it('speaks Polish and says when creating fails', async () => {
