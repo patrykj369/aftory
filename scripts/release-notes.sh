@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 # Text of a GitHub Release (PSCP-126, docs/49 §7): how to install and check the package, the licence, and the section of
-# CHANGELOG.md for the version in English and Polish. A version without a section (a trial build) gets "## Unreleased".
+# CHANGELOG.md for the version in English and Polish. A version without a section (a trial build) gets the newest one.
 #
 #   scripts/release-notes.sh <version> > release-notes.md
 set -euo pipefail
@@ -11,8 +11,7 @@ repo="${GITHUB_REPOSITORY:-patrykj369/aftory}"
 
 changes() { # changes <en|pl>
   awk -v wanted="## $version (" -v language="### $1" '
-    /^## / { if (index($0, wanted) == 1) { inside = 1; found = 1; delete lines; n = 0 }
-             else inside = (!found && $0 == "## Unreleased"); on = 0; next }
+    /^## / { sections++; if (index($0, wanted) == 1) { inside = 1; delete lines; n = 0 } else inside = (sections == 1); on = 0; next }
     /^### / { on = ($0 == language); next }
     inside && on && NF { lines[++n] = $0 }
     END { for (i = 1; i <= n; i++) print lines[i]; exit n == 0 }' CHANGELOG.md ||

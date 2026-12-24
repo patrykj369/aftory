@@ -38,7 +38,7 @@ public class ReleaseNotesTests(PostgresApiFactory factory) : IClassFixture<Postg
 
         Assert.Equal(AftoryVersion.Current, en!.Version);
         Assert.Contains(en.Installed, i => i.Version == AftoryVersion.Current);
-        Assert.Null(en.Releases[0].Version); // Unreleased comes first in a development build.
+        Assert.All(en.Releases.Skip(1), r => Assert.NotNull(r.Version)); // Only the first may be Unreleased; a release has none.
         Assert.All(en.Releases, r => Assert.NotEmpty(r.Items));
         Assert.All(en.Releases, r => Assert.Equal("en", r.Language));
         Assert.All(pl!.Releases, r => Assert.Equal("pl", r.Language));
