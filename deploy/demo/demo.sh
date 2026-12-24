@@ -93,7 +93,7 @@ NODES
     post "$collector" /api/v1/ingest/events application/json "$tmp/$node.json" "runtime $node"
   done
 
-  echo "Done. Next in the web interface: import findings/lab-app-b101.json and lab-app-b103.json, assess GHSA-5crp-9r3c-p9vr (docs/50 §4)."
+  echo "Done. Next in the web interface: import findings/lab-app-b101.json and lab-app-b103.json, assess GHSA-5crp-9r3c-p9vr (INSTALL.md §7)."
 }
 
 case "${1:-}" in

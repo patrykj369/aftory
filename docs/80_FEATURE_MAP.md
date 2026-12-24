@@ -20,7 +20,7 @@ Stan na 2026-12-23. „Jest” znaczy: na main, z testami w repozytorium (DONE_T
 | Zgłoszenia CRA | Terminy dla podatności (24 h, 72 h, 14 dni) i poważnych incydentów (24 h, 72 h, miesiąc), ślad, materiał do zgłoszenia | — | — |
 | Pomoc AI | Opcjonalna, lokalna lub własny dostawca: objaśnienia, szkice, pytania o dane | — | — |
 | Dostęp i bezpieczeństwo | Role, logowanie firmowe, tokeny API, izolacja organizacji, audyt | — | — |
-| Instalacja | Docker Compose, kopie, aktualizacja, monitoring | — | — |
+| Instalacja | Docker Compose, kopie, aktualizacja, monitoring, własny urząd certyfikatów, instrukcje po polsku i angielsku (PSCP-115) | — | — |
 
 ## 2. Poza funkcjami
 

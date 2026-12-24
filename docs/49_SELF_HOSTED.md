@@ -7,7 +7,7 @@ Status: zaimplementowane w PSCP-056, do akceptacji w PR. Spełnia:
 - **T-HOST-01:** czysta instalacja z paczki wydania, kopia i odtworzenie, aktualizacja z cofnięciem i zachowanie przy awarii, sprawdzone na żywo (§8).
 - **AC PSCP-056:** bez obowiązkowej usługi w chmurze (paczka zawiera obrazy, instalacja działa offline), powtarzalny onboarding (`aftoryctl install`), runbook (tu i docs/48), rollback i migracje (§6).
 
-Ten dokument trafia do paczki jako `INSTALL.md`, a docs/48 jako `RUNBOOK.md`.
+Ten dokument i docs/48 są dla opiekuna projektu. Do paczki trafiają krótsze instrukcje dla operatora po angielsku i po polsku z `deploy/guide/` i `deploy/portal/` (PSCP-115). Zmiana ustawień, poleceń albo alarmów wymaga zmiany także tam.
 
 ## 1. Co jest w paczce
 
@@ -22,9 +22,9 @@ Ten dokument trafia do paczki jako `INSTALL.md`, a docs/48 jako `RUNBOOK.md`.
 | `postgres/` | `aftory.conf`: ustawienia PostgreSQL pod obciążenie Aftory (docs/48 §5a). Własne zmiany w `postgres/local.conf`, który ten plik dołącza na końcu. |
 | `aftoryctl` | Narzędzie operatora (§4). |
 | `backup.sh`, `restore.sh` | Kopia i odtworzenie (docs/48 §3), wywoływane przez `aftoryctl`. |
-| `tls/` | Tu trafia certyfikat operatora. |
+| `tls/` | Tu trafia certyfikat operatora, a do `tls/ca/` certyfikaty jego własnych urzędów. |
 | `sbom/` | SBOM CycloneDX: biblioteki .NET i frontendu z bramki oraz zawartość każdego obrazu (`image-*.cdx.json`). |
-| `INSTALL.md`, `RUNBOOK.md`, `LICENSE.md`, `NOTICE.md`, `VERSION` | Dokumentacja, licencja, wersja. |
+| `INSTALL.md`, `RUNBOOK.md` (EN), `INSTALL.pl.md`, `RUNBOOK.pl.md`, `LICENSE.md`, `NOTICE.md`, `VERSION` | Instrukcje dla operatora, licencja, wersja. |
 | `SECURITY.md`, `SECURITY_INFORMATION.md` | Jak zgłosić podatność; bezpieczne używanie, okres wsparcia, usunięcie danych ([docs/94](94_SECURITY_INFORMATION.md)). |
 | `SHA256SUMS` | Sumy wszystkich plików. `aftoryctl` sprawdza je przed załadowaniem obrazów. Obok archiwum leży `aftory-<wersja>.tar.gz.sha256`. |
 
@@ -42,6 +42,8 @@ Ten dokument trafia do paczki jako `INSTALL.md`, a docs/48 jako `RUNBOOK.md`.
 |---|---|---|
 | `https` (domyślny) | Aftory sam przyjmuje ruch | `tls/tls.crt` (pełny łańcuch, najpierw certyfikat serwera) i `tls/tls.key`. Klucz musi należeć do uid 101 (nginx w kontenerze) z trybem 600; `aftoryctl install` uruchomiony jako root ustawia to sam, inaczej podaje polecenie. Port 80 przekierowuje na 443 (308), HSTS rok, TLS 1.2 i 1.3. |
 | `http` | Za własnym proxy TLS klienta | Proxy kieruje na port `AFTORY_HTTP_PORT` i ustawia `X-Forwarded-Proto: https`. Nie wystawiać tego portu poza proxy (`AFTORY_BIND_ADDRESS=127.0.0.1`, gdy proxy jest na tej samej maszynie). |
+
+**Własny urząd certyfikatów (PSCP-115).** `api` i `worker` ufają publicznym urzędom z obrazu i plikom z `tls/ca/` (`SSL_CERT_DIR` w `deploy/compose.yaml`). Dotyczy to każdego połączenia wychodzącego: OIDC, Dependency-Track, Jira, poczta, webhooki. Zmiana działa po restarcie obu usług. Sprawdzania certyfikatu nie da się wyłączyć.
 
 Odnowienie certyfikatu: podmienić pliki w `tls/` (z tym samym właścicielem) i `docker compose restart web` w katalogu instalacji. Przekierowanie z HTTP zakłada port 443; przy innym `AFTORY_HTTPS_PORT` użytkownicy wchodzą od razu na `https://…:<port>`.
 
@@ -77,6 +79,10 @@ Role bazy (PSCP-059, docs/17 §2a): `POSTGRES_USER` jest właścicielem schematu
 | `aftoryctl logs [usługa]`, `up`, `down` | Logi (JSON, rotacja 5 × 20 MB na usługę), start i zatrzymanie. Dane zostają w wolumenach `db-data` i `raw-data`. |
 
 **Więcej workerów.** `AFTORY_WORKERS=2` w `.env` i `aftoryctl up` uruchamia drugi kontener workera; kolejki i oceny są na to przygotowane (docs/48 §5). Pomaga tylko wtedy, gdy baza ma wolny procesor: kiedy dodać drugi, a kiedy najpierw rzadszy heartbeat albo mocniejsza maszyna, mówi pomiar w docs/48 §6. `aftoryctl status` i healthcheck obejmują każdy kontener workera.
+
+**Dependency-Track i Jira (PSCP-115).** Organizacja może połączyć się tylko z adresem, który dopuści operator: `AFTORY_DEPENDENCY_TRACK_URL_1/_2` i `AFTORY_JIRA_URL_1/_2` w `.env`. Wcześniej `compose.yaml` nie przekazywał tych ustawień, więc w instalacji z paczki obu integracji nie dało się włączyć. Kolejne adresy: `DependencyTrack__AllowedBaseUrls__2` w `advanced.env`.
+
+**`advanced.env` (PSCP-115).** Opcjonalny plik operatora obok `.env`, wczytywany przez `api` i `worker`: ustawienia aplikacji bez nazwy w `.env`, na przykład `Retention__CompactAfterDays` albo `Operations__OutboxLag`. Wartość z `.env` ma pierwszeństwo. Aktualizacja go nie rusza.
 
 **Powiadomienia webhook.** Organizacje mogą wysyłać alarmy, wygasające wyniki i informację o nowych raportach na Slacka, Teams albo do własnego odbiorcy, ale tylko do hostów z `AFTORY_WEBHOOK_HOSTS` w `.env` (po przecinku: `host`, `host:port`, `*.domena`; domyślnie pusto, czyli wyłączone). Wiadomości linkują do `AFTORY_PUBLIC_URL`. Zwykły http tylko z `AFTORY_WEBHOOK_ALLOW_HTTP=true`. Zmiana działa po `aftoryctl up`. Ruch wychodzi z kontenera workera; zapora musi go przepuścić do tych samych hostów (docs/55 §4).
 
@@ -127,7 +133,7 @@ Obrazy mają etykiety OCI z wersją i commitem. Za proxy z inspekcją TLS: `AFTO
 
 `scripts/host-test.sh` buduje dwie paczki z bieżącego drzewa (`0.0.1-hosttest.1` i `.2`) i trzecią, której migracja kończy się błędem, usuwa obrazy z Dockera, żeby pochodziły z paczek, i przechodzi przez instalację jak operator, w osobnym projekcie Compose na portach 127.0.0.1:18080/18443. Wynik: `artifacts/host-test/results.md`.
 
-Maszyna: 4 rdzenie, 16 GB, Ubuntu 24.04, Docker 29.9, Compose 5.7. Paczka 241 MB. Cały przebieg 441 s (bez budowania, równolegle z bramką `check.sh`; 2026-12-09 przed PSCP-059: 366 s). Wynik: **22/22 PASS**. Ponownie z PSCP-052 (commit 37b56c9, dwa nowe kroki: smoke test i usunięcie organizacji): **24/24 PASS**. Z PSCP-082 (dwa nowe kroki: ustawienia `postgres/aftory.conf` w użyciu i drugi worker z `AFTORY_WORKERS=2`): **26/26 PASS**, 547 s. Z PSCP-104 (2026-12-24, obraz `aftory/db` bez roota na systemie plików tylko do odczytu, nginx 1.30; jeden nowy krok): **27/27 PASS**.
+Maszyna: 4 rdzenie, 16 GB, Ubuntu 24.04, Docker 29.9, Compose 5.7. Paczka 241 MB. Cały przebieg 441 s (bez budowania, równolegle z bramką `check.sh`; 2026-12-09 przed PSCP-059: 366 s). Wynik: **22/22 PASS**. Ponownie z PSCP-052 (commit 37b56c9, dwa nowe kroki: smoke test i usunięcie organizacji): **24/24 PASS**. Z PSCP-082 (dwa nowe kroki: ustawienia `postgres/aftory.conf` w użyciu i drugi worker z `AFTORY_WORKERS=2`): **26/26 PASS**, 547 s. Z PSCP-104 (2026-12-24, obraz `aftory/db` bez roota na systemie plików tylko do odczytu, nginx 1.30; jeden nowy krok): **27/27 PASS**. Z PSCP-115 (cztery nowe kroki: własny urząd certyfikatów, adresy integracji i `advanced.env`, API pod innym adresem, dokumenty przy aktualizacji): **31/31 PASS**. Pierwsze podejście do tej wersji wykryło błąd: po ponownym uruchomieniu API kontener dostał inny adres, a serwer WWW trzymał stary i odpowiadał 502 do własnego restartu. Poprawione w `nginx/nginx.conf` (`upstream` z `resolve`), krok pilnuje tego od teraz.
 
 | Krok | Oczekiwane | Wynik |
 |---|---|---|
@@ -143,6 +149,9 @@ Maszyna: 4 rdzenie, 16 GB, Ubuntu 24.04, Docker 29.9, Compose 5.7. Paczka 241 MB
 | Role bazy (PSCP-059) | API połączone jako `aftory_api`, worker jako `aftory_worker`, właściciel nie trzyma połączeń | PASS |
 | RLS (PSCP-059) | polityka na każdej tabeli z `tenant_id` | PASS, 53 polityki, 0 tabel bez |
 | Klucze data protection (PSCP-059) | w bazie tylko zaszyfrowane | PASS, 2 klucze, 0 jawnych |
+| Własny urząd certyfikatów (PSCP-115) | dostawca tożsamości z certyfikatem prywatnego urzędu: bez pliku w `tls/ca` logowanie odrzucone, z plikiem przekierowuje | PASS |
+| API pod innym adresem (PSCP-115) | po ponownym uruchomieniu API z nowym adresem serwer WWW sam je znajduje | PASS |
+| Adresy integracji i `advanced.env` (PSCP-115) | Dependency-Track, Jira i ustawienie spoza `.env` docierają do API i workera | PASS |
 | `create-tenant` | organizacja i jednorazowe zaproszenie | PASS |
 | `status` | wszystko zdrowe, alarmy `ok` | PASS |
 | Kopia | dump, dokumenty, manifest, katalog 700 | PASS, 5 s |
@@ -150,6 +159,7 @@ Maszyna: 4 rdzenie, 16 GB, Ubuntu 24.04, Docker 29.9, Compose 5.7. Paczka 241 MB
 | `aftoryctl smoke` (PSCP-052) | wszystkie punkty zaliczone poza certyfikatem testowym ważnym 2 dni (smoke wymaga 14) | PASS: kod 1, jedyny niezaliczony punkt to certyfikat |
 | `aftoryctl purge-tenant` (PSCP-052) | bez ponownie wpisanego slugu odmowa; potem kopia, organizacja usunięta, jeden wiersz audytu platformy | PASS |
 | Aktualizacja `.1` → `.2` | `.env` bez haseł ról (jak ze starszej wersji): `aftoryctl` je generuje, `migrate` ustawia rolom; kopia, nowe obrazy, zdrowie, `verify`, dane zostają | PASS, 45 s |
+| Dokumenty i własne ustawienia (PSCP-115) | aktualizacja wymienia instrukcje, a `advanced.env` i `tls/ca` zostają | PASS |
 | Aktualizacja na wersję z błędną migracją | odmowa i samoczynny powrót do `.2` z danymi sprzed próby | PASS, 54 s |
 | Awaria workera (SIGKILL) | Docker restartuje, zdrowy | PASS |
 | Worker zatrzymany 2 min | alarm `worker_silent`, `operations` kod 2 | PASS |

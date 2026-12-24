@@ -74,7 +74,7 @@ Od kategorii zależy, czy producent może sam ocenić zgodność. Załącznik II
 | Ocena ryzyka w rozumieniu art. 13 | [docs/92](92_RISK_ASSESSMENT.md), pięć ryzyk do prowadzenia | Decyzje właściciela z §5 tego dokumentu |
 | Okres wsparcia | Nieokreślony | Decyzja właściciela; do tego czasu `scripts/release.sh` nie zbuduje wersji końcowej. Pięć lat to realne zobowiązanie: poprawki bezpieczeństwa są bezpłatne także dla Community |
 | Procedura na 24 h i konto do zgłoszeń | [docs/93](93_REPORTING_PROCEDURE.md) | Konto EU Login z MFA zakłada właściciel. Producenta w SRP rejestruje się dopiero przy pierwszym zgłoszeniu, tak zaleca ENISA |
-| Instrukcja dla użytkownika (zał. II) | [docs/94](94_SECURITY_INFORMATION.md), po polsku i angielsku, w paczce | Adres pocztowy i strona producenta. `INSTALL.md` i `RUNBOOK.md` są tylko po polsku: tłumaczenie przed sprzedażą za granicę |
+| Instrukcja dla użytkownika (zał. II) | [docs/94](94_SECURITY_INFORMATION.md), po polsku i angielsku, w paczce | Adres pocztowy i strona producenta. Instrukcje instalacji i prowadzenia są w paczce po polsku i angielsku od PSCP-115 |
 | Ocena zgodności, deklaracja UE, znak CE | Nie dotyczy przed 11.12.2027 | Q3–Q4 2027 |
 
 Za naruszenie obowiązków z załącznika I, art. 13 i 14 grozi do 15 mln euro lub 2,5% światowego obrotu. Mikro- i małe przedsiębiorstwa nie są karane za samo niedotrzymanie terminu 24 h (art. 64 ust. 10).
