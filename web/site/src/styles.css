@@ -139,107 +139,6 @@ h3 { font-size: 20px; line-height: 1.25; letter-spacing: -0.02em; }
 input[type='range'] { -webkit-appearance: none; appearance: none; width: 100%; height: 6px; border-radius: 99px; background: linear-gradient(90deg, var(--accent) var(--fill), rgba(242,246,252,0.12) var(--fill)); cursor: pointer; }
 input[type='range']::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; border-radius: 50%; background: var(--text); border: 4px solid var(--accent); box-shadow: 0 2px 10px rgba(0,0,0,0.5); }
 input[type='range']::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; background: var(--text); border: 4px solid var(--accent); }
-/* the bar of a product window */
-.app__bar { display: flex; align-items: center; gap: 14px; height: 42px; padding: 0 16px; border-bottom: 1px solid rgba(242,246,252,0.08); background: #0c1320; }
-.app__dots { display: flex; gap: 7px; } .app__dots i { width: 11px; height: 11px; border-radius: 50%; background: rgba(242,246,252,0.16); }
-.app__title { flex: 1; text-align: center; color: var(--muted); font-size: 12px; padding-right: 60px; }
-
-/* ---------- Roles: one product view, four perspectives ---------- */
-/* the interface piece: everything inside plays in order when the card comes in, and again on hover or click */
-.ru { position: relative; padding: 18px; border-radius: 16px; border: 1px solid rgba(242,246,252,0.08); background: #070b13; font-size: 14px; }
-.ru .mono { font-size: 12px; }
-.ru-step { opacity: 0; transform: translateY(8px); transition: opacity .45s var(--ease), transform .45s var(--ease); transition-delay: calc(var(--t0) + var(--i, 0) * var(--gap, 300ms)); }
-.roles3__pane.is-play .ru-step { opacity: 1; transform: none; }
-.ru-pill { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 650; color: var(--verified); padding: 3px 9px; border-radius: 999px; background: rgba(128,181,255,0.12); border: 1px solid rgba(128,181,255,0.35); }
-
-/* Product Security: the impact list is assessed row by row, then the assessment is approved */
-.ru-sec { --gap: 380ms; }
-.ru-sec__head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
-.ru-sec__cve { font-size: 15px !important; font-weight: 700; color: var(--text); }
-.ru-sec__head .ru-pill { opacity: 0; transform: scale(1.35); transition: opacity .3s, transform .45s cubic-bezier(.34,1.56,.64,1); transition-delay: calc(var(--t0) + 4 * var(--gap) + 150ms); }
-.roles3__pane.is-play .ru-sec__head .ru-pill { opacity: 1; transform: none; }
-.ru-sec__scope { color: #d3ddec; margin-top: 8px; font-size: 13.5px; }
-.ru-sec__list { position: relative; display: grid; gap: 6px; margin-top: 14px; }
-.ru-sec__list::after { content: ''; position: absolute; left: -6px; right: -6px; top: 0; height: 2px; border-radius: 2px; background: var(--affected); box-shadow: 0 0 12px rgba(242,246,252,0.6); opacity: 0; }
-.roles3__pane.is-play .ru-sec__list::after { animation: secScan calc(4 * var(--gap)) linear var(--t0) both; }
-@keyframes secScan { 0% { opacity: 0; transform: translateY(0); } 8% { opacity: 1; } 92% { opacity: 1; } 100% { opacity: 0; transform: translateY(168px); } }
-.ru-sec__list li { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 10px; background: rgba(242,246,252,0.04); transition-property: opacity, transform, box-shadow; }
-.ru-sec__list li > svg, .ru-sec__list em { opacity: 0; transition: opacity .3s, transform .4s cubic-bezier(.34,1.56,.64,1); transition-delay: calc(var(--t0) + var(--i) * var(--gap) + 220ms); }
-.ru-sec__list li > svg { transform: scale(0.3); }
-.roles3__pane.is-play .ru-sec__list li > svg, .roles3__pane.is-play .ru-sec__list em { opacity: 1; transform: none; }
-.ru-sec__list span { color: var(--text); } .ru-sec__list em { margin-left: auto; font-style: normal; font-size: 12.5px; font-weight: 600; }
-.ru-sec__list .status--unknown { box-shadow: inset 0 0 0 1px rgba(125,140,166,0.35); }
-.ru-sec__foot { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 14px; color: var(--muted); }
-
-/* DevOps: the pipeline runs step by step, then runtime proof is counted apart from it */
-.ru-ops { --gap: 420ms; }
-.ru-ops__chain { position: relative; display: grid; gap: 8px; }
-.ru-ops__chain::before { content: ''; position: absolute; left: 21px; top: 18px; bottom: 18px; width: 1.5px; background: rgba(94,146,245,0.16); }
-.ru-ops__chain::after { content: ''; position: absolute; left: 21px; top: 18px; bottom: 18px; width: 1.5px; background: var(--info); transform: scaleY(0); transform-origin: 50% 0; transition: transform calc(3 * var(--gap)) linear calc(var(--t0) + 120ms); }
-.roles3__pane.is-play .ru-ops__chain::after { transform: none; }
-.ru-ops__node { position: relative; z-index: 1; display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 12px 10px 40px; border-radius: 11px; background: #0c1421; border: 1px solid rgba(94,146,245,0.14); transition-property: opacity, transform, border-color; }
-.ru-ops__node::before { content: ''; position: absolute; left: 16px; top: 50%; width: 9px; height: 9px; margin-top: -5px; border-radius: 50%; border: 2px solid rgba(94,146,245,0.5); background: #0c1421; transition: background-color .3s, border-color .3s, box-shadow .5s; transition-delay: calc(var(--t0) + var(--i) * var(--gap) + 150ms); }
-.roles3__pane.is-play .ru-ops__node { border-color: rgba(94,146,245,0.3); }
-.roles3__pane.is-play .ru-ops__node::before { background: var(--info); border-color: var(--info); box-shadow: 0 0 0 4px rgba(94,146,245,0.16); }
-.ru-ops__node span { color: var(--muted); } .ru-ops__node b { font-size: 13px; opacity: 0; transition: opacity .3s; transition-delay: calc(var(--t0) + var(--i) * var(--gap) + 200ms); }
-.roles3__pane.is-play .ru-ops__node b { opacity: 1; }
-.ru-ops__node:last-of-type { transition-delay: calc(var(--t0) + 3 * var(--gap)), calc(var(--t0) + 3 * var(--gap)), calc(var(--t0) + 3 * var(--gap) + 200ms); transition-duration: .45s, .45s, .4s; }
-.roles3__pane.is-play .ru-ops__node:last-of-type { border-color: var(--info); }
-.ru-ops__pkt { position: absolute; z-index: 2; left: 18px; width: 8px; top: 18px; bottom: 18px; opacity: 0; transform: translateY(-100%); }
-.ru-ops__pkt::after { content: ''; position: absolute; left: 0; bottom: 0; width: 8px; height: 8px; border-radius: 50%; background: #e3eefc; box-shadow: 0 0 10px var(--info); }
-.roles3__pane.is-play .ru-ops__pkt { animation: opsPkt calc(3 * var(--gap)) linear calc(var(--t0) + 120ms) both; }
-@keyframes opsPkt { 0% { opacity: 0; transform: translateY(-100%); } 6% { opacity: 1; } 94% { opacity: 1; } 100% { opacity: 0; transform: translateY(0); } }
-.ru-ops__proof { display: flex; align-items: center; gap: 12px; margin-top: 16px; padding: 10px 12px; border-radius: 11px; border: 1px dashed rgba(148,163,187,0.45); }
-.ru-ops__proof .mono { color: var(--review); } .ru-ops__proof b { margin-left: auto; color: var(--review); font-size: 13px; }
-.ru-ops__dots { display: flex; gap: 5px; } .ru-ops__dots i { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid rgba(148,163,187,0.6); transition: background-color .3s, border-color .3s, transform .4s cubic-bezier(.34,1.56,.64,1); transition-delay: calc(var(--t0) + 4 * var(--gap) + 450ms); }
-.roles3__pane.is-play .ru-ops__dots i.on { background: var(--verified); border-color: var(--verified); transform: scale(1.15); }
-.ru-ops__note { color: var(--muted); font-size: 12.5px; margin-top: 10px; }
-
-/* Support: the campaign log fills in message by message */
-.ru-sup { --gap: 650ms; }
-.ru-sup__head { display: grid; grid-template-columns: 1fr auto; gap: 8px 12px; align-items: center; }
-.ru-sup__head .mono { color: var(--muted); }
-.ru-sup__bar { grid-column: 1 / -1; height: 5px; border-radius: 3px; background: rgba(242,246,252,0.08); overflow: hidden; }
-.ru-sup__bar b { display: block; height: 100%; width: 50%; background: var(--verified); transform: scaleX(0); transform-origin: 0 50%; transition: transform .9s var(--ease) calc(var(--t0) + 2 * var(--gap) + 300ms); }
-.roles3__pane.is-play .ru-sup__bar b { transform: none; }
-.ru-sup__log { display: grid; gap: 10px; margin-top: 16px; }
-.ru-sup__log li { display: grid; grid-template-columns: 30px 1fr auto; gap: 10px; align-items: start; }
-.ru-sup__log li.ru-step { transform: translateY(10px) scale(0.97); transform-origin: 0 0; }
-.roles3__pane.is-play .ru-sup__log li.ru-step { transform: none; }
-.ru-sup__log p { padding: 8px 11px; border-radius: 4px 12px 12px 12px; background: rgba(242,246,252,0.06); font-size: 13px; line-height: 1.45; }
-.ru-sup__log time { color: var(--muted); padding-top: 8px; font-size: 11px !important; }
-.ru-av { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 750; color: var(--ink); }
-.ru-av--MK { background: #bec5d1; } .ru-av--AN { background: #b9d3f5; }
-.ru-sup__typing p { display: inline-flex; gap: 4px; justify-self: start; padding: 11px 12px; }
-.ru-sup__typing i { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); }
-.roles3__pane.is-play .ru-sup__typing i { animation: typing 1.2s ease-in-out infinite; } .ru-sup__typing i:nth-child(2) { animation-delay: .15s !important; } .ru-sup__typing i:nth-child(3) { animation-delay: .3s !important; }
-@keyframes typing { 0%, 60%, 100% { transform: none; opacity: .5; } 30% { transform: translateY(-3px); opacity: 1; } }
-.ru-sup__task { display: flex; align-items: center; gap: 6px; margin-top: 14px; color: var(--info); }
-
-/* Management: the snapshot is built row by row, cell by cell */
-.ru-mgmt { --gap: 260ms; }
-.ru-mgmt__head { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; align-items: baseline; }
-.ru-mgmt__head .mono { color: var(--muted); }
-.ru-mgmt__scope { color: var(--muted); margin-top: 4px; }
-.ru-mgmt__rows { display: grid; gap: 8px; margin-top: 16px; }
-.ru-mgmt__rows li { display: grid; grid-template-columns: 96px 1fr; gap: 12px; align-items: center; font-size: 13.5px; }
-.ru-mgmt__cells { display: flex; gap: 5px; }
-.ru-cell { height: 22px; flex: 0 0 22%; border-radius: 6px; transform: scaleX(0); transform-origin: 0 50%; transition: transform .45s var(--ease); transition-delay: calc(var(--t0) + var(--i) * var(--gap) + var(--n, 0) * 110ms + 150ms); }
-.roles3__pane.is-play .ru-cell { transform: none; }
-.ru-cell--fixed { background: var(--verified); } .ru-cell--affected { background: var(--affected); } .ru-cell--unknown { background: repeating-linear-gradient(135deg, rgba(125,140,166,0.55) 0 4px, rgba(125,140,166,0.2) 4px 8px); } .ru-cell--stale { background: var(--review); }
-.ru-mgmt__foot { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 16px; font-size: 12.5px; color: var(--muted); }
-.ru-mgmt__foot span { display: inline-flex; align-items: center; gap: 6px; opacity: 0; transition: opacity .4s; transition-delay: calc(var(--t0) + 5 * var(--gap) + 200ms); }
-.ru-mgmt__foot span + span { transition-delay: calc(var(--t0) + 5 * var(--gap) + 450ms); }
-.roles3__pane.is-play .ru-mgmt__foot span { opacity: 1; }
-.ru-mgmt__foot span:first-child svg { color: var(--verified); } .ru-mgmt__foot span:last-child svg { color: var(--review); }
-@media (max-width: 560px) {
-  .ru { padding: 14px; }
-  .ru-mgmt__rows li { grid-template-columns: 80px 1fr; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .roles3__pane .ru *, .roles3__pane .ru *::before, .roles3__pane .ru *::after { opacity: 1 !important; transform: none !important; transition: none !important; animation: none !important; }
-  .ru-ops__pkt, .ru-sec__list::after { display: none; }
-}
 
 /* ---------- FAQ ---------- */
 .faq-grid { display: grid; gap: 20px; }
@@ -445,31 +344,90 @@ input[type='range']::-moz-range-thumb { width: 18px; height: 18px; border-radius
 .fx-rules__ico { width: fit-content; height: auto; place-items: start; background: none; border-radius: 0; }
 .fx-rules__ico i { left: -3px; right: -3px; }
 
-/* ---------- Roles: one product window, the role switches the view ---------- */
-.roles3 { padding: 120px 0; }
-.roles3__grid { display: grid; gap: 36px; max-width: 1440px; }
-.roles3__tabs { display: grid; gap: 4px; margin-top: 32px; }
-.roles3__tab { all: unset; box-sizing: border-box; display: grid; grid-template-columns: 22px 1fr; gap: 14px; align-items: start; padding: 16px 0 16px 16px; border-left: 1px solid rgba(242,246,252,0.14); cursor: pointer; color: var(--muted); transition: color .2s, border-color .2s; }
-.roles3__tab b { display: block; color: var(--text); font-weight: 650; font-size: 17px; }
-.roles3__tab em { display: block; font-style: normal; font-size: var(--fs-small); margin-top: 4px; line-height: 1.45; }
-.roles3__tab:hover { color: var(--text); }
-.roles3__tab.is-on { border-color: var(--accent); color: var(--text); }
-.roles3__tab.is-on svg { color: var(--accent); }
-.roles3__tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
-.roles3__app { margin: 0; }
-.roles3__body { display: grid; grid-template-columns: 1fr; min-height: 420px; }
-.roles3__nav { display: none; }
-.roles3__pane { --t0: 260ms; padding: 26px; animation: paneIn .56s cubic-bezier(.65, 0, .15, 1) both; }
-@keyframes paneIn { from { clip-path: inset(0 0 0 100%); } to { clip-path: inset(0 0 0 0); } }
-.roles3__a { margin-top: 18px; color: var(--muted); font-size: var(--fs-body); max-width: 60ch; min-height: 3.2em; }
-@media (min-width: 1000px) {
-  .roles3__grid { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.4fr); gap: 64px; align-items: start; }
-  .roles3__body { grid-template-columns: 180px 1fr; }
-  .roles3__nav { display: grid; align-content: start; gap: 2px; padding: 18px 12px; border-right: 1px solid rgba(242,246,252,0.08); font-size: 14px; color: var(--muted); }
-  .roles3__nav li { padding: 8px 10px; border-radius: 8px; transition: background-color .45s var(--ease), color .45s var(--ease); }
-  .roles3__nav li.is-on { background: rgba(242,246,252,0.06); color: var(--text); }
+/* ---------- Roles: nine installations on wires, lined up by what each person asks ---------- */
+.roles { padding: 120px 0; }
+.roles__head { display: grid; gap: 26px; }
+.roles__head .split { font-size: clamp(36px, 5vw, 72px); }
+.roles__tabs { position: relative; display: grid; grid-template-columns: 1fr 1fr; padding: 4px; border-radius: 12px; background: rgba(242,246,252,0.06); }
+.roles__tabs i { position: absolute; left: 4px; top: 4px; width: calc(50% - 4px); height: calc(50% - 4px); border-radius: 9px; background: var(--elevated); transform: translate(calc(var(--col) * 100%), calc(var(--row) * 100%)); transition: transform .6s var(--ease); }
+.roles__tabs button { position: relative; min-height: 42px; padding: 9px 6px; background: none; border: 0; font: inherit; font-size: 14.5px; color: var(--muted); cursor: pointer; white-space: nowrap; transition: color .3s; }
+.roles__tabs button:hover, .roles__tabs button[aria-selected='true'] { color: var(--text); }
+.roles__q { display: grid; margin-top: 24px; font-size: clamp(22px, 2.2vw, 32px); font-weight: 500; letter-spacing: -0.025em; line-height: 1.22; }
+.roles__q span { grid-area: 1 / 1; opacity: 0; transform: translateY(18px); transition: opacity .3s, transform .7s var(--ease); }
+.roles__q .was-on { transform: translateY(-18px); }
+.roles__q .is-on { opacity: 1; transform: none; transition-delay: .12s; }
+
+/* across everything is counted in parts of the lane, down in units of one pixel (less in a low window) */
+.roles__board { --unit: 1px; --left: 0px; --ring: 42px; --go: 1s; --lane: calc(100cqw - var(--left)); container-type: inline-size; position: relative; height: calc(var(--ph) * var(--unit)); margin-top: 22px; border-radius: 14px; }
+.roles__group > .is-wide { display: none; }
+/* a wire: a hairline over the whole width, and light in it as far as the last installation it carries */
+.roles__group > i { position: absolute; left: 0; right: 0; top: calc(var(--ring) / 2); height: 1px; background: linear-gradient(90deg, rgba(163,177,199,0.36), rgba(163,177,199,0.13)); transform: translateY(calc(var(--y) * var(--unit))) scaleX(0); transform-origin: 0 50%; transition: transform .4s cubic-bezier(.6,0,.8,.4); }
+.is-in .is-on > i { transform: translateY(calc(var(--y) * var(--unit))); transition: transform 1s var(--ease) calc(.14s + var(--k) * 90ms); }
+.roles__group > .is-lit::before, .roles__group > .is-lit::after { content: ''; position: absolute; left: 0; top: -1px; height: 3px; width: calc(var(--left) + var(--x) * (100% - var(--left)) + var(--ring) / 2); border-radius: 2px; }
+.roles__group > .is-lit::before { background: linear-gradient(90deg, rgba(41,104,232,0), #2968e8 34%, #80b5ff); box-shadow: 0 0 20px 1px rgba(64,134,255,0.5); transform: scaleX(0); transform-origin: 0 50%; }
+.is-in .is-on > .is-lit::before { transform: none; transition: transform .9s var(--ease) .8s; }
+.roles__group > .is-lit::after { background: linear-gradient(90deg, rgba(242,246,252,0), #f2f6fc) 0 0 / 110px 100% no-repeat; opacity: 0; }
+.roles__group p { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 12px; opacity: 0; transform: translate(-16px, calc(var(--py) * var(--unit))); transition: opacity .2s, transform .3s; }
+.is-in .roles__group.is-on p { opacity: 1; transform: translate(0, calc(var(--py) * var(--unit))); transition: opacity .5s calc(.3s + var(--k) * 90ms), transform .8s var(--ease) calc(.3s + var(--k) * 90ms); }
+.roles__group b { min-width: 26px; font-size: 34px; font-weight: 650; letter-spacing: -0.045em; line-height: 1; }
+.roles__group p > span { font-size: 16px; font-weight: 550; letter-spacing: -0.01em; line-height: 1.25; }
+.roles__group small { display: block; margin-top: 1px; font-size: 13px; font-weight: 400; letter-spacing: 0; color: var(--muted); }
+
+/* a light goes sideways and up or down each at its own pace, so its way is a curve */
+.roles__light { position: absolute; left: var(--left); top: 0; pointer-events: none; opacity: 0; transform: translateX(-30px); transition: transform var(--go) cubic-bezier(.66,0,.2,1), opacity .5s; transition-delay: calc(var(--i) * 32ms + var(--late) * 42ms); }
+.roles__light > div { position: relative; width: max-content; transform: translateY(calc(var(--py) * var(--unit))); transition: transform var(--go) cubic-bezier(.3,.75,.2,1) calc(var(--i) * 32ms + var(--late) * 42ms); }
+.is-in .roles__light { opacity: 1; transform: translateX(calc(var(--px) * var(--lane))); }
+.roles__light i { position: relative; display: grid; place-items: center; width: var(--ring); height: var(--ring); margin-bottom: 9px; border-radius: 50%; color: var(--ink1); background: radial-gradient(circle at 50% 28%, var(--c2), var(--c3)); box-shadow: inset 0 0 0 1.5px var(--c1), 0 0 0 5px var(--bg-deep); }
+.roles__light svg { width: 66%; height: 66%; } .roles__light circle { display: none; }
+.roles__light b, .roles__light small, .roles__light em { display: block; white-space: nowrap; }
+.roles__light b { font-size: 14px; font-weight: 600; letter-spacing: -0.01em; line-height: 1.3; }
+.roles__light span { display: block; } .roles__light small, .roles__light em { font-size: 12px; font-style: normal; line-height: 1.35; color: var(--muted); }
+.roles__light em { color: var(--word); }
+.roles__light[data-state='fixed'] { --c1: #80b5ff; --c2: #4a88f7; --c3: #17409a; --ink1: #f2f6fc; --word: #80b5ff; --glow: 64,134,255; }
+.roles__light[data-state='pending'] { --c1: rgba(94,146,245,0.6); --c2: #14284f; --c3: #0b1630; --ink1: #8fb3f7; --word: #8fb3f7; --glow: 41,104,232; }
+.roles__light[data-state='affected'] { --c1: #f2f6fc; --c2: #ffffff; --c3: #cbd9ee; --ink1: #0b1220; --word: #f2f6fc; --glow: 200,216,242; }
+.roles__light[data-state='affected'] em { font-weight: 650; }
+.roles__light[data-state='stale'] { --c1: #94a3bb; --c2: #1c273a; --c3: #0f1726; --ink1: #a3b1c7; --word: #a3b1c7; --glow: 148,163,187; }
+.roles__light[data-state='unknown'] { --c1: rgba(0,0,0,0); --c2: #0b1220; --c3: #0a1120; --ink1: #a3b1c7; --word: #a3b1c7; --glow: 125,140,166; }
+.roles__light[data-state='unknown'] i::after { content: ''; position: absolute; inset: 0; border-radius: 50%; border: 1.5px dashed #94a3bb; }
+.roles__light i::before { content: ''; position: absolute; z-index: -1; inset: -60%; border-radius: 50%; background: radial-gradient(closest-side, rgba(var(--glow),0.62), rgba(var(--glow),0.17) 54%, rgba(var(--glow),0)); opacity: 0; }
+.roles__light[data-state='fixed'] i::before { opacity: 1; } .roles__light[data-state='affected'] i::before { opacity: .62; }
+/* what a light drags behind it hides under it as soon as it stands */
+.roles__light--trail i, .roles__light--trail[data-state='unknown'] i::after { background: none; box-shadow: none; border: 0; }
+.roles__light--trail i::before { inset: -8%; opacity: calc(.95 - var(--late) * .25) !important; }
+@media (prefers-reduced-motion: no-preference) {
+  .roles__light[data-state='pending']:not(.roles__light--trail) i::after { content: ''; position: absolute; inset: 0; border-radius: 50%; border: 2px solid transparent; border-top-color: #80b5ff; animation: waiting 2.6s linear infinite; }
+  .roles__light[data-state='affected']:not(.roles__light--trail) i::after { content: ''; position: absolute; inset: 0; border-radius: 50%; border: 1.5px solid #f2f6fc; animation: alarm 2.8s var(--ease) infinite; }
+  .is-in .is-on > .is-lit::after { animation: along 3.4s cubic-bezier(.5,.1,.6,1) 1.7s infinite; }
+  .roles__board:not(.is-in) .roles__light i::after { animation-play-state: paused; }
+  .is-in[data-turn='0'] .roles__light span { animation: words-a 1.2s linear calc(var(--i) * 32ms) both; } .is-in[data-turn='1'] .roles__light span { animation: words-b 1.2s linear calc(var(--i) * 32ms) both; }
+  @keyframes words-a { 0% { opacity: 1; } 9%, 66% { opacity: 0; } 100% { opacity: 1; } }
+  @keyframes words-b { 0% { opacity: 1; } 9%, 66% { opacity: 0; } 100% { opacity: 1; } }
+  @keyframes waiting { to { transform: rotate(1turn); } }
+  @keyframes alarm { 0% { opacity: .9; transform: none; } 70%, 100% { opacity: 0; transform: scale(1.9); } }
+  @keyframes along { 0% { opacity: 0; transform: none; } 12%, 50% { opacity: .95; } 64%, 100% { opacity: 0; transform: translateX(calc(100% - 110px)); } }
 }
-@media (prefers-reduced-motion: reduce) { .roles3__pane { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .roles :is(i, i::before, p, span, .roles__light, .roles__light > div) { transition: none !important; } .roles__light--trail { display: none; } }
+@media (max-width: 599.98px) {
+  .roles__light b { font-size: clamp(11.4px, 4.05cqw, 14px); } .roles__light small, .roles__light em { font-size: clamp(10.4px, 3.5cqw, 12px); letter-spacing: -0.01em; }
+  .roles__light small { max-width: calc(25cqw - 4px); white-space: normal; }
+}
+@media (min-width: 600px) and (max-width: 899.98px), (min-width: 1180px) {
+  .roles__tabs { grid-template-columns: repeat(4, 1fr); } .roles__tabs i { width: calc(25% - 2px); height: auto; bottom: 4px; transform: translateX(calc(var(--n) * 100%)); }
+}
+@media (min-width: 900px) {
+  .roles__head { grid-template-columns: 1fr 1.1fr; gap: 72px; align-items: end; }
+  .roles__board { --left: 236px; --ring: 60px; height: calc(var(--h) * var(--unit)); margin-top: clamp(30px, 4vw, 56px); }
+  .roles__group > .is-phone { display: none; } .roles__group > .is-wide { display: block; }
+  .roles__group p { align-items: flex-start; gap: 16px; transform: translate(-16px, calc(var(--y) * var(--unit) + var(--ring) / 2 + 20px)); }
+  .is-in .roles__group.is-on p { transform: translate(0, calc(var(--y) * var(--unit) + var(--ring) / 2 + 20px)); }
+  .roles__group b { min-width: 38px; font-size: 56px; line-height: .86; } .roles__group p > span { max-width: 164px; font-size: 17px; } .roles__group small { font-size: 14px; line-height: 1.35; margin-top: 3px; }
+  .is-in .roles__light { transform: translateX(calc(var(--x) * var(--lane))); } .roles__light > div { transform: translateY(calc(var(--y) * var(--unit))); }
+  .roles__light i { margin-bottom: 12px; } .roles__light b { font-size: 15px; } .roles__light small, .roles__light em { font-size: 13px; }
+  .roles__light small { max-width: calc(var(--lane) / 7 - 6px); white-space: normal; }
+}
+@media (min-width: 1240px) { .roles__board { --left: 330px; } .roles__group p > span { max-width: 250px; font-size: 19px; } .roles__light b { font-size: 16.5px; } .roles__light small, .roles__light em { font-size: 14px; } }
+@media (min-width: 900px) and (max-height: 840px) { .roles__board { --unit: .84px; --ring: 48px; } }
 
 /* ---------- What the licence allows ---------- */
 .ld3__lead { font-size: clamp(18px, 1.5vw, 22px); max-width: 52ch; line-height: 1.5; }
@@ -488,8 +446,8 @@ input[type='range']::-moz-range-thumb { width: 18px; height: 18px; border-radius
 @media (min-width: 2200px) and (min-height: 1250px) { :root { --z: 1.3; } }
 @media (min-width: 3000px) and (min-height: 1400px) { :root { --z: 1.5; } }
 @media (min-width: 3600px) and (min-height: 2000px) { :root { --z: 1.8; } }
-:is(.planner-sec, .roles3, #faq, #install, #pricing, .facts, .features__rules) { zoom: var(--z); --zoomed: var(--z); }
-:is(.planner-sec, .roles3, #faq, #install, #pricing, .facts, .features__rules) .wrap { max-width: calc(var(--wrap) / var(--z)); }
+:is(.planner-sec, .roles, #faq, #install, #pricing, .facts, .features__rules) { zoom: var(--z); --zoomed: var(--z); }
+:is(.planner-sec, .roles, #faq, #install, #pricing, .facts, .features__rules) .wrap { max-width: calc(var(--wrap) / var(--z)); }
 /* FAQ, calmer: the open state is a quiet outline, not a spinning filled disc */
 .faq details[open] .faq__icon { transform: none; background: transparent; color: var(--accent); border-color: rgba(128,181,255,0.5); }
 .faq details[open] summary { color: var(--text); }
@@ -668,7 +626,7 @@ input[type='range']::-moz-range-thumb { width: 18px; height: 18px; border-radius
 @media (prefers-reduced-motion: reduce) { .cdot__halo, .cdot__tint { animation: none; } .cdot__tint { opacity: 0.4; } }
 
 /* ---------- section titles in two-column sections stay within three lines ---------- */
-.roles3 h2, #faq h2, #install h2 { font-size: clamp(32px, 4vw, 56px); }
+#faq h2, #install h2 { font-size: clamp(32px, 4vw, 56px); }
 
 /* ---------- Install: the real commands, one copy button ---------- */
 .install { padding-top: 60px; }

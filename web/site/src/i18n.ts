@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-import type { InstallationState } from './demo/ledger';
+import type { InstallationState, NodeState } from './demo/ledger';
 
 export type Lang = 'en' | 'pl';
 
@@ -81,7 +81,7 @@ const en = {
   planner: {
     title: 'What to check first when time is short.',
     lead: 'The planner picks the cheapest set of checks that covers the most gaps.',
-    app: { window: 'Aftory · Campaigns', nav: ['Releases', 'Installations', 'Vulnerabilities', 'Campaigns', 'Evidence', 'Reports'], crumb: 'Campaigns / C‑0142', heading: 'Verification plan', draft: 'Draft', approve: 'Approve plan', approved: (n: number) => `${n} ${n === 1 ? 'task' : 'tasks'} created. No security state changed.`, user: 'MK' },
+    app: { approve: 'Approve plan', approved: (n: number) => `${n} ${n === 1 ? 'task' : 'tasks'} created. No security state changed.` },
     actionsTitle: 'Possible checks',
     gapsTitle: 'Open evidence gaps',
     needsContact: 'needs contact',
@@ -118,18 +118,14 @@ const en = {
   roles: {
     title: 'The same data, four different questions.',
     customer: 'Customer',
-    ui: {
-      sec: { cve: 'CVE‑2026‑1234', badge: 'assessment approved', scope: 'Affects 4.2.0 · fixed in 4.2.1', source: 'Finding from Dependency‑Track', count: '1 unknown, counted' },
-      ops: { steps: [['Build', '7f3c9e'], ['SBOM', 'CycloneDX'], ['Manifest', '14 artifacts'], ['Deployed', '3 of 4']] as [string, string][], proof: 'Runtime proof', proofV: '1 of 4', note: 'A deployment is not runtime proof.' },
-      sup: { title: 'Campaign C‑0142', progress: '2 of 4 verified', log: [['MK', 'Customer C: rollback observed. We call first.', '09:12'], ['AN', 'Customer B: no contact allowed, monitoring only.', '09:20'], ['MK', 'Customer A: runtime manifest matches 4.2.1.', '10:02']] as [string, string, string][], task: 'Verification after the update' },
-      mgmt: { title: 'Report snapshot', time: '29 Nov 2026 · 18:40 UTC', scope: '4 customers · 9 installations', rows: [['A', 'fixed fixed fixed'], ['B', 'unknown unknown'], ['C', 'affected fixed'], ['D', 'fixed fixed']] as [string, string][], exception: '1 exception · reason, approver, expiry', ids: 'Evidence ID for every installation' },
-    },
+    places: { cloud: 'cloud', server: 'server', desk: 'workstation', cluster: 'cluster', none: 'no access yet' },
+    words: { fixed: 'verified', pending: 'pending', affected: 'affected', stale: 'stale', unknown: 'unknown', conflict: 'conflict' } as Record<NodeState, string>,
     cards: [
-      { role: 'Product Security', q: 'Which releases and customers does this hit?', a: 'Approved assessments per release and an impact list that counts unknowns instead of hiding them.' },
-      { role: 'DevOps / Release', q: 'Which build has the fix, and where did it land?', a: 'Immutable release identity, manifests and deployment events, kept separate from runtime proof.' },
-      { role: 'Support', q: 'Whom do we call first?', a: 'Campaign tasks, a communication log and a verification plan that respects who may be contacted.' },
-      { role: 'Management', q: 'Where are we, really?', a: 'A report with scope, evidence IDs, exceptions and the exact time of each snapshot.' },
-    ],
+      { role: 'Product Security', q: 'Which releases and customers does this hit?', groups: [['Affected', 'release 4.2.0'], ['Not verified', '2 pending, 1 stale, 1 unknown'], ['Fixed, verified', 'release 4.2.1']] },
+      { role: 'DevOps / Release', q: 'Which build has the fix, and where did it land?', groups: [['build-431', '4.2.1, has the fix'], ['build-418', '4.2.0, without the fix'], ['Build unknown', 'no source']] },
+      { role: 'Support', q: 'Whom do we call first?', groups: [['Customer B', 'call first'], ['Customer E', 'ask for access'], ['Customers C and D', 'waiting for a check'], ['Customer A', 'no call needed']] },
+      { role: 'Management', q: 'Where are we, really?', groups: [['Verified', 'evidence from the running app'], ['Not yet', '1 affected, 4 without evidence']] },
+    ] as { role: string; q: string; groups: [string, string][] }[],
   },
   scope: {
     mvp: 'Integrations',
@@ -424,7 +420,7 @@ const pl: Copy = {
   planner: {
     title: 'Co sprawdzić najpierw, gdy brakuje czasu.',
     lead: 'Planer wybiera najtańszy zestaw sprawdzeń, który pokrywa najwięcej luk.',
-    app: { window: 'Aftory · Kampanie', nav: ['Wydania', 'Instalacje', 'Podatności', 'Kampanie', 'Dowody', 'Raporty'], crumb: 'Kampanie / C‑0142', heading: 'Plan weryfikacji', draft: 'Szkic', approve: 'Zatwierdź plan', approved: (n: number) => `Utworzono ${n} ${n === 1 ? 'zadanie' : n < 5 ? 'zadania' : 'zadań'}. Żaden stan bezpieczeństwa się nie zmienił.`, user: 'MK' },
+    app: { approve: 'Zatwierdź plan', approved: (n: number) => `Utworzono ${n} ${n === 1 ? 'zadanie' : n < 5 ? 'zadania' : 'zadań'}. Żaden stan bezpieczeństwa się nie zmienił.` },
     actionsTitle: 'Możliwe sprawdzenia',
     gapsTitle: 'Otwarte luki dowodowe',
     needsContact: 'wymaga kontaktu',
@@ -461,17 +457,13 @@ const pl: Copy = {
   roles: {
     title: 'Te same dane, cztery różne pytania.',
     customer: 'Klient',
-    ui: {
-      sec: { cve: 'CVE‑2026‑1234', badge: 'ocena zatwierdzona', scope: 'Dotyczy 4.2.0 · naprawione w 4.2.1', source: 'Ustalenie z Dependency‑Track', count: '1 nieznany, policzony' },
-      ops: { steps: [['Build', '7f3c9e'], ['SBOM', 'CycloneDX'], ['Manifest', '14 artefaktów'], ['Wdrożone', '3 z 4']], proof: 'Dowód z runtime', proofV: '1 z 4', note: 'Wdrożenie to nie dowód z runtime.' },
-      sup: { title: 'Kampania C‑0142', progress: '2 z 4 potwierdzone', log: [['MK', 'Klient C: widoczny rollback. Dzwonimy najpierw.', '09:12'], ['AN', 'Klient B: brak zgody na kontakt, tylko monitoring.', '09:20'], ['MK', 'Klient A: manifest runtime zgodny z 4.2.1.', '10:02']], task: 'Weryfikacja po aktualizacji' },
-      mgmt: { title: 'Migawka raportu', time: '29 lis 2026 · 18:40 UTC', scope: '4 klientów · 9 instalacji', rows: [['A', 'fixed fixed fixed'], ['B', 'unknown unknown'], ['C', 'affected fixed'], ['D', 'fixed fixed']], exception: '1 wyjątek · powód, akceptujący, termin', ids: 'ID dowodu dla każdej instalacji' },
-    },
+    places: { cloud: 'chmura', server: 'serwer', desk: 'stacja robocza', cluster: 'klaster', none: 'brak dostępu' },
+    words: { fixed: 'potwierdzona', pending: 'oczekuje', affected: 'podatna', stale: 'nieaktualna', unknown: 'nieznana', conflict: 'konflikt' },
     cards: [
-      { role: 'Product Security', q: 'Których wydań i klientów to dotyczy?', a: 'Zatwierdzone oceny dla wydań i lista wpływu, która liczy nieznane zamiast je ukrywać.' },
-      { role: 'DevOps / Release', q: 'Który build ma poprawkę i gdzie trafił?', a: 'Niezmienna tożsamość wydania, manifesty i zdarzenia wdrożeń oddzielone od dowodu z runtime.' },
-      { role: 'Support', q: 'Do kogo dzwonimy najpierw?', a: 'Zadania kampanii, rejestr komunikacji i plan weryfikacji, który respektuje zgody na kontakt.' },
-      { role: 'Kierownictwo', q: 'Gdzie naprawdę jesteśmy?', a: 'Raport z zakresem, ID dowodów, wyjątkami i dokładnym czasem każdej migawki.' },
+      { role: 'Product Security', q: 'Których wydań i klientów to dotyczy?', groups: [['Podatna', 'wydanie 4.2.0'], ['Bez potwierdzenia', '2 oczekują, 1 nieaktualna, 1 nieznana'], ['Naprawione, potwierdzone', 'wydanie 4.2.1']] },
+      { role: 'DevOps / Release', q: 'Który build ma poprawkę i gdzie trafił?', groups: [['build-431', '4.2.1, z poprawką'], ['build-418', '4.2.0, bez poprawki'], ['Nieznany build', 'brak źródła']] },
+      { role: 'Support', q: 'Do kogo dzwonimy najpierw?', groups: [['Klient B', 'dzwonimy najpierw'], ['Klient E', 'prosimy o dostęp'], ['Klienci C i D', 'czekamy na sprawdzenie'], ['Klient A', 'nie trzeba dzwonić']] },
+      { role: 'Kierownictwo', q: 'Gdzie naprawdę jesteśmy?', groups: [['Potwierdzone', 'dowód z działającej aplikacji'], ['Jeszcze nie', '1 podatna, 4 bez dowodu']] },
     ],
   },
   scope: {

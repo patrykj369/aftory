@@ -105,8 +105,8 @@ export class Engine {
   tier = 3;
   /** how much of the width and height of its targets a frame fills: all while the picture rests, less while it moves and the card is slow */
   k = 1;
-  /** how much crisper edges are made: not while the picture moves, nobody would see it and it takes time */
-  private crisp = 1;
+  /** how much crisper edges are made; not at all (`crisp` 0) while the picture moves, nobody would see it and it takes time */
+  private sharp = 0.65; private crisp = 1;
   /** where the text below a picture starts, from the bottom of the window (0..1) */
   text = 0.4;
   private mcam = new PerspectiveCamera();
@@ -179,7 +179,7 @@ export class Engine {
     this.refl = target(Math.round(A * T.mirror), Math.round(B * T.mirror), { count: 2, depthBuffer: true, generateMipmaps: true, minFilter: LinearMipmapLinearFilter });
     const [, spare] = this.refl.textures; spare!.format = RGFormat; spare!.generateMipmaps = false; spare!.minFilter = LinearFilter;
     this.shared.uRefl!.value = this.refl.texture; this.pBlur.uniforms.uTaps!.value = T.taps;
-    this.pGrade.uniforms.uSharp!.value = 0.65 + 0.65 * (1 - f);
+    this.sharp = 0.65 + 0.65 * (1 - f);
     if (this.kept[0].width === W && this.kept[0].height === H) return;  // only the frames change: the picture goes on
     this.r.setSize(W, H, false); this.fresh = true;
     [...this.kept, ...this.down, ...this.up].forEach((t) => t.dispose());
@@ -279,7 +279,7 @@ export class Engine {
     this.pass(this.pKeep, done); this.fresh = false; this.n++;
     // the glow and the grade
     const g = this.pGrade.uniforms; let from: WebGLRenderTarget = done;
-    this.crisp = moves && this.meter.full > IN_TIME ? 0 : this.crisp + (1 - this.crisp) * 0.2; g.uSharp!.value = 0.6 * this.crisp;
+    this.crisp = moves && this.meter.full > IN_TIME ? 0 : this.crisp + (1 - this.crisp) * 0.2; g.uSharp!.value = this.sharp * this.crisp;
     this.down.forEach((d, i) => { const q = this.pDown.uniforms; q.uT!.value = from.texture; q.uPx!.value.set(1 / from.width, 1 / from.height); q.uFirst!.value = i ? 0 : 1; this.pass(this.pDown, d); from = d; });
     for (let i = LEVELS - 2; i >= 0; i--) { const q = this.pUp.uniforms; q.uT!.value = from.texture; q.uB!.value = this.down[i]!.texture; q.uPx!.value.set(1 / from.width, 1 / from.height); this.pass(this.pUp, this.up[i]!); from = this.up[i]!; }
     g.uT!.value = done.texture; g.uBloom!.value = from.texture; g.uFade!.value = fade; g.uShade!.value.set(...shade); g.uText!.value = this.text; g.uSeed!.value.set((this.n * 37) % 64, (this.n * 23) % 64);

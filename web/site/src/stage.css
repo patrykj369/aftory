@@ -136,13 +136,13 @@ main, .footer { position: relative; z-index: 1; }
 
 /* ---------- windows between the pictures ----------
    they stand up out of the dark as they come in, and a light runs along their upper edge */
-:is(.plan__board, .roles3__win, .term, .prices__box) { --turn: -7deg; position: relative; }
-.roles3__win, .prices__box { --turn: 8deg; }
+:is(.plan__board, .term, .prices__box) { --turn: -7deg; position: relative; }
+.prices__box { --turn: 8deg; }
 .plan__board { --turn: 0deg; }
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) {
-    :is(.plan__board, .roles3__win, .term, .prices__box) { transform-origin: 50% 100%; animation: stand linear both; animation-timeline: view(); animation-range: entry 0% cover 36%; }
-    :is(.roles3__win, .term)::after { content: ''; position: absolute; z-index: 2; left: 18px; right: 18px; top: 0; height: 1px; pointer-events: none;
+    :is(.plan__board, .term, .prices__box) { transform-origin: 50% 100%; animation: stand linear both; animation-timeline: view(); animation-range: entry 0% cover 36%; }
+    .term::after { content: ''; position: absolute; z-index: 2; left: 18px; right: 18px; top: 0; height: 1px; pointer-events: none;
       background: linear-gradient(90deg, rgba(128,181,255,0), #80b5ff 42%, #f2f6fc 50%, #80b5ff 58%, rgba(128,181,255,0)); animation: edge linear both; animation-timeline: view(); animation-range: entry 60% cover 62%; }
     @keyframes stand { from { opacity: 0; transform: perspective(1800px) rotateX(20deg) rotateY(var(--turn)) translateY(80px) scale(0.92); } 70% { opacity: 1; } to { opacity: 1; transform: none; } }
     @keyframes edge { from { opacity: 0; transform: translateX(-46%) scaleX(0.25); } 35%, 70% { opacity: 1; } to { opacity: 0; transform: translateX(46%) scaleX(0.25); } }
