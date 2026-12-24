@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CraCase, CraCandidates } from '../api/cra';
 import type { Membership, Role } from '../api/identity';
+import type { Release } from '../api/products';
 import { I18nProvider } from '../i18n/I18nProvider';
 import { Cra, CraCaseDetail, type CraClient } from './Cra';
 
@@ -197,5 +198,62 @@ describe('CraCaseDetail', () => {
     wrap(<CraCaseDetail tenant={tenant(['administrator'])} caseId="c1" client={client({ getCraCase: vi.fn(() => Promise.resolve(closed)) })} />);
     expect(await screen.findByText('Closed: not actively exploited')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Record' })).toBeNull();
+  });
+
+  it('names the release with the fix, then suggests the next step and shows the release in the trail', async () => {
+    const step = {
+      reference: null,
+      memberStates: [],
+      closure: null,
+      note: null,
+      recordedAt: '2026-12-13T10:00:00Z',
+      recordedBy: 'u1',
+      occurredAt: '2026-12-13T09:30:00Z',
+    };
+    const doneAt = '2026-12-13T08:00:00Z';
+    const clock = {
+      ...item().clock,
+      earlyWarning: { ...item().clock.earlyWarning, doneAt, state: 'done_on_time' as const },
+      notification: { ...item().clock.notification, doneAt, state: 'done_on_time' as const },
+    };
+    const release = (id: string, releaseExternalId: string, registeredAt: string): Release => ({
+      id,
+      productId: 'p1',
+      releaseExternalId,
+      versionLabel: '1.4.1',
+      manifestDigest: 'ab',
+      registeredAt,
+      publishedAt: null,
+      identity: null,
+      artifactCount: 1,
+      artifacts: null,
+    });
+    const listReleases = vi.fn(() =>
+      Promise.resolve({
+        items: [release('r2', 'app-b102', '2026-12-01T00:00:00Z'), release('r3', 'app-b103', '2026-12-02T00:00:00Z')],
+        page: { total: 2, nextCursor: null },
+      }),
+    );
+    const api = client({
+      getCraCase: vi.fn(() => Promise.resolve(item({ clock }))),
+      recordCraStep: vi.fn(() =>
+        Promise.resolve(
+          item({ clock: { ...clock, correctiveAt: doneAt }, steps: [{ ...step, id: 's1', type: 'corrective_measure_available' as const, releaseId: 'r2' }] }),
+        ),
+      ),
+    });
+    wrap(<CraCaseDetail tenant={tenant(['security-manager'])} caseId="c1" client={api} releasesClient={{ listReleases }} />);
+
+    const select = (await screen.findByLabelText('Release with the fix')) as HTMLSelectElement;
+    // Two builds with one version label can be told apart; the newest comes first and none is chosen for the person.
+    expect([...select.options].map((o) => o.text).slice(1)).toEqual(['1.4.1 (app-b103)', '1.4.1 (app-b102)']);
+    expect(select.value).toBe('');
+    fireEvent.change(select, { target: { value: 'r2' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Record' }));
+
+    expect((await screen.findByRole('link', { name: '1.4.1 (app-b102)' })).getAttribute('href')).toBe('/releases/r2');
+    expect(vi.mocked(api.recordCraStep).mock.calls[0]?.[2]).toMatchObject({ type: 'corrective_measure_available', releaseId: 'r2' });
+    expect(screen.queryByLabelText('Release with the fix')).toBeNull();
+    expect((screen.getByLabelText('Step') as HTMLSelectElement).value).toBe('users_informed');
   });
 });

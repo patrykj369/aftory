@@ -18,7 +18,7 @@ import {
 } from '../api/cra';
 import type { Membership } from '../api/identity';
 import * as productsApi from '../api/products';
-import type { Product } from '../api/products';
+import type { Page, Product, Release } from '../api/products';
 import type { AiAssistClient } from '../components/AiAssist';
 import { CraMaterialPanel, type CraMaterialClient } from '../components/CraMaterialPanel';
 import { useI18n } from '../i18n/I18nProvider';
@@ -28,6 +28,7 @@ import { hasAnyRole } from '../session/SessionProvider';
 
 export type CraClient = Pick<typeof craApi, 'listCraCases' | 'listCraCandidates' | 'openCraCase' | 'getCraCase' | 'recordCraStep'>;
 type ProductsClient = Pick<typeof productsApi, 'listProducts'>;
+export type CraReleasesClient = Pick<typeof productsApi, 'listReleases'>;
 
 type Load<T> = { kind: 'loading' } | { kind: 'missing' } | { kind: 'failed' } | { kind: 'ready'; value: T };
 
@@ -349,17 +350,20 @@ export function CraCaseDetail({
   tenant,
   caseId,
   client = craApi,
+  releasesClient = productsApi,
   reporting,
   aiClient,
 }: {
   tenant: Membership;
   caseId: string;
   client?: CraClient;
+  releasesClient?: CraReleasesClient;
   reporting?: CraMaterialClient;
   aiClient?: AiAssistClient;
 }) {
   const { t, formatDateTime, formatDate } = useI18n();
   const [load, setLoad] = useState<Load<CraCase>>({ kind: 'loading' });
+  const releases = useReleases(tenant, load.kind === 'ready' ? load.value.productId : null, releasesClient);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -387,7 +391,7 @@ export function CraCaseDetail({
         <nav aria-label={t('product.breadcrumb')} className="breadcrumb">
           <Link href="/cra">{t('cra.title')}</Link>
         </nav>
-        <h1 className={incident ? undefined : 'mono'}>{caseName(c)}</h1>
+        <h1 className={incident ? undefined : 'mono-title'}>{caseName(c)}</h1>
         <p className="lead">{t(incident ? 'cra.incidentLead' : 'cra.caseLead')}</p>
         <dl className="facts">
           <div>
@@ -465,7 +469,7 @@ export function CraCaseDetail({
                       {t(`cra.${key}` as MessageKey)}
                       <span className="observation__sub">{t(rule)}</span>
                     </td>
-                    <td data-label={t('cra.deadline')}>{time(s.dueAt)}</td>
+                    <td data-label={t('cra.deadline')}>{s.dueAt ? time(s.dueAt) : '—'}</td>
                     <td data-label={t('cra.state')}>
                       <span className={stageTag(s)}>{t(`cra.state.${s.state}` as MessageKey)}</span>
                     </td>
@@ -491,6 +495,12 @@ export function CraCaseDetail({
                 <span className="tag">{t(`cra.step.${s.type}` as MessageKey)}</span>
               </span>
               {s.reference && <span className="observation__sub mono">{s.reference}</span>}
+              {s.releaseId && (
+                <span className="observation__sub">
+                  {t('cra.fixedRelease')}:{' '}
+                  <Link href={`/releases/${s.releaseId}`}>{releases.find((r) => r.id === s.releaseId)?.name ?? t('cra.openRelease')}</Link>
+                </span>
+              )}
               {s.memberStates.length > 0 && <span className="observation__sub">{s.memberStates.join(', ')}</span>}
               {s.closure && <span className="observation__sub">{t(`cra.closure.${s.closure}` as MessageKey)}</span>}
               {s.note && <span className="observation__sub">{s.note}</span>}
@@ -504,24 +514,74 @@ export function CraCaseDetail({
       <CraMaterialPanel tenant={tenant} caseId={c.id} version={c.steps?.length ?? 0} client={reporting} aiClient={aiClient} />
 
       {canRecordCra(tenant) && c.clock.status === 'open' && (
-        <RecordStep tenant={tenant} client={client} item={c} onRecorded={(value) => setLoad({ kind: 'ready', value })} />
+        <RecordStep
+          key={c.steps?.length ?? 0}
+          tenant={tenant}
+          client={client}
+          item={c}
+          releases={releases}
+          onRecorded={(value) => setLoad({ kind: 'ready', value })}
+        />
       )}
     </>
   );
 }
 
-function RecordStep({ tenant, client, item, onRecorded }: { tenant: Membership; client: CraClient; item: CraCase; onRecorded: (c: CraCase) => void }) {
+interface ReleaseName {
+  id: string;
+  name: string;
+}
+
+/** The product's releases, newest first, named so that two builds with one version label can be told apart. */
+function useReleases(tenant: Membership, productId: string | null, client: CraReleasesClient): ReleaseName[] {
+  const [releases, setReleases] = useState<ReleaseName[]>([]);
+  useEffect(() => {
+    if (!productId) return;
+    const controller = new AbortController();
+    const read = async () => {
+      const all: Release[] = [];
+      for (let cursor: string | null = null, page = 0; page < 10; page++) {
+        const next: Page<Release> = await client.listReleases(tenant.tenantId, productId, cursor, controller.signal);
+        all.push(...next.items);
+        cursor = next.page.nextCursor;
+        if (!cursor) break;
+      }
+      all.sort((a, b) => b.registeredAt.localeCompare(a.registeredAt));
+      setReleases(all.map((r) => ({ id: r.id, name: `${r.versionLabel} (${r.releaseExternalId})` })));
+    };
+    // Without the list a step can still be recorded; only the release cannot be named.
+    read().catch(() => undefined);
+    return () => controller.abort();
+  }, [client, tenant.tenantId, productId]);
+  return releases;
+}
+
+/** The step a person most likely records next; every other one stays in the list. */
+function nextStep(c: CraCase): CraStepType {
+  if (!c.clock.earlyWarning.doneAt) return 'early_warning_sent';
+  if (!c.clock.notification.doneAt) return 'notification_sent';
+  if (c.kind !== 'severe_incident' && !c.clock.correctiveAt) return 'corrective_measure_available';
+  if (!c.clock.usersInformedAt) return 'users_informed';
+  return c.clock.finalReport.doneAt ? 'closed' : 'final_report_sent';
+}
+
+function RecordStep({
+  tenant,
+  client,
+  item,
+  releases,
+  onRecorded,
+}: {
+  tenant: Membership;
+  client: CraClient;
+  item: CraCase;
+  releases: ReleaseName[];
+  onRecorded: (c: CraCase) => void;
+}) {
   const { t } = useI18n();
   const incident = item.kind === 'severe_incident';
-  const [type, setType] = useState<CraStepType>(
-    !item.clock.earlyWarning.doneAt
-      ? 'early_warning_sent'
-      : !item.clock.notification.doneAt
-        ? 'notification_sent'
-        : incident
-          ? 'final_report_sent'
-          : 'corrective_measure_available',
-  );
+  const [type, setType] = useState<CraStepType>(() => nextStep(item));
+  const [releaseId, setReleaseId] = useState('');
   const [when, setWhen] = useState(localInput(new Date()));
   const [reference, setReference] = useState('');
   const [states, setStates] = useState('');
@@ -540,15 +600,14 @@ function RecordStep({ tenant, client, item, onRecorded }: { tenant: Membership; 
         occurredAt: new Date(when).toISOString(),
         reference: reference.trim() || null,
         memberStates: type === 'early_warning_sent' ? states.split(/[\s,;]+/).filter(Boolean) : [],
+        releaseId: type === 'corrective_measure_available' && releaseId ? releaseId : null,
         closure: type === 'closed' ? closure : null,
         note: note.trim() || null,
       })
       .then(
         (value) => {
           setBusy(false);
-          setReference('');
-          setStates('');
-          setNote('');
+          // The case with its new step mounts a fresh form: the next step, the current time and empty fields.
           onRecorded(value);
         },
         (err: unknown) => {
@@ -581,6 +640,19 @@ function RecordStep({ tenant, client, item, onRecorded }: { tenant: Membership; 
           <span>{t('cra.reference')}</span>
           <input value={reference} maxLength={200} placeholder={t('cra.referenceHint')} onChange={(e) => setReference(e.target.value)} />
         </label>
+        {type === 'corrective_measure_available' && releases.length > 0 && (
+          <label className="field">
+            <span>{t('cra.fixedRelease')}</span>
+            <select value={releaseId} onChange={(e) => setReleaseId(e.target.value)}>
+              <option value="">{t('cra.fixedRelease.none')}</option>
+              {releases.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         {type === 'early_warning_sent' && (
           <label className="field">
             <span>{t('cra.memberStates')}</span>

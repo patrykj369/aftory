@@ -37,6 +37,10 @@ public partial class AlertTests(PostgresApiFactory factory) : IClassFixture<Post
     private sealed record Scope(string ReleaseExternalId, string ComponentName, string State);
     private sealed record Detail(Alert Alert, Event[] Events, Delivery[] Deliveries, Scope[] Scope, Linked[] Linked);
     private sealed record Linked(string VulnerabilityId, int AssessedReleases);
+    private sealed record NoticeRef(string Origin, Guid? AdvisoryId);
+    private sealed record NoticeText(string Subject, string Body);
+    private sealed record NoticeContent(NoticeText En, NoticeText Pl);
+    private sealed record NoticeView(NoticeRef Notice, NoticeContent Content, Linked[] Linked);
     private sealed record Rule(Guid Id, string Name, int Revision);
     private sealed record Contact(string Channel, string Hint, DateTimeOffset? VerifiedAt, bool CodePending, bool Available);
     private sealed record Contacts(Contact[] Items);
@@ -541,5 +545,13 @@ public partial class AlertTests(PostgresApiFactory factory) : IClassFixture<Post
         var alert = Assert.Single(await AlertsAsync(org.Admin.Client));
         Assert.Equal(cve, alert.VulnerabilityId);
         Assert.Equal([new Linked(osv, 1)], (await DetailAsync(org.Admin.Client, alert.Id)).Linked);
+
+        // A notice a person starts from it quotes the advisory monitoring matched, and points to the same decision (PSCP-122).
+        var notice = await Expect<NoticeView>(await org.Admin.Client.PostAsJsonAsync(U("/api/v1/customer-notices"),
+            new { productId = org.Product, vulnerabilityId = cve }), HttpStatusCode.Created);
+        Assert.Equal(("manual", true), (notice.Notice.Origin, notice.Notice.AdvisoryId is not null));
+        Assert.Contains($"Remote code execution in {package}", notice.Content.En.Body, StringComparison.Ordinal);
+        Assert.Contains($"also known as {osv}", notice.Content.En.Body, StringComparison.Ordinal);
+        Assert.Equal([new Linked(osv, 1)], notice.Linked);
     }
 }

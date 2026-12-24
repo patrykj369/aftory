@@ -4,6 +4,7 @@
 // security contacts the notices go to. Recipients, reasons and states come from the server; the screen only shows them.
 import type { AlertPriority } from './alerts';
 import { api } from './client';
+import type { LinkedVulnerability } from './vulnerabilities';
 
 export type NoticeState = 'draft' | 'in_review' | 'approved' | 'queued' | 'sending' | 'sent' | 'partial_failed' | 'failed' | 'rejected' | 'cancelled' | 'stale';
 
@@ -140,6 +141,8 @@ export interface CustomerNoticeDetail {
   approvedByName: string | null;
   emailAvailable: boolean;
   maySend: boolean;
+  /** Other identifiers a source links by an alias, with the assessed releases of the product (PSCP-120). */
+  linked?: LinkedVulnerability[];
   revisions: NoticeRevision[];
   events: NoticeEvent[];
   deliveries: NoticeDelivery[];

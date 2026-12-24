@@ -8,6 +8,7 @@ import { hasAnyRole } from '../session/SessionProvider';
 import { AiAssist, AnswerList, type AiAssistClient } from './AiAssist';
 import { CopyText } from './CopyText';
 import { RecordLink, coded } from './DataRows';
+import { LinkedIdentifiers } from './LinkedIdentifiers';
 
 export type CraMaterialClient = Pick<typeof reportingApi, 'getCraMaterial'>;
 
@@ -56,12 +57,16 @@ export function CraMaterialPanel({
     const words = codedFields[f.key];
     return f.values.map((v) => (/^\d{4}-\d\d-\d\dT/.test(v) ? formatDateTime(new Date(v)) : words ? coded(t, v, words) : v));
   };
+  const open = (f: CraMaterialField) => (f.toCheck?.length ? ` [${t('cra.material.toCheckPlain').replace('{items}', f.toCheck.join(', '))}]` : '');
   const plain =
     material?.fields
-      .map((f) => `${coded(t, f.key, 'cra.field.')}: ${f.state === 'recorded' ? values(f).join(', ') : `[${t('cra.material.fill')}]`}`)
+      .map((f) => `${coded(t, f.key, 'cra.field.')}: ${f.state === 'recorded' ? values(f).join(', ') : `[${t('cra.material.fill')}]`}${open(f)}`)
       .join('\n') ?? '';
   // From the record, not from the model: a draft that leaves a gap out still shows it.
-  const gaps = material?.fields.filter((f) => f.state !== 'recorded').map((f) => coded(t, f.key, 'cra.field.')) ?? [];
+  const gaps =
+    material?.fields
+      .filter((f) => f.state !== 'recorded' || f.toCheck?.length)
+      .map((f) => ({ name: coded(t, f.key, 'cra.field.'), mark: f.state === 'recorded' ? open(f) : ` [${t('cra.material.fill')}]${open(f)}` })) ?? [];
   return (
     <>
       <section className="panel" aria-labelledby="cra-material" aria-busy={current === null}>
@@ -82,6 +87,7 @@ export function CraMaterialPanel({
         {current && !material && <p className="hint">{t('product.failed')}</p>}
         {material && (
           <>
+            <LinkedIdentifiers linked={material.linked ?? undefined} />
             <div className="table-wrap">
               <table className="table table--stack">
                 <thead>
@@ -105,6 +111,11 @@ export function CraMaterialPanel({
                           <RecordLink record={f.record} />
                         ) : (
                           values(f).join(', ')
+                        )}
+                        {!!f.toCheck?.length && (
+                          <span className="hint observation__sub">
+                            {t(f.key === 'corrective_measure' ? 'cra.material.fixToCheck' : 'cra.material.toCheck').replace('{items}', f.toCheck.join(', '))}
+                          </span>
                         )}
                         {f.record?.kind === 'advisory' && (
                           <span className="hint observation__sub">{t('cra.material.from').replace('{source}', f.record.name)}</span>
@@ -137,9 +148,9 @@ export function CraMaterialPanel({
             return (
               <>
                 <p className="draft-text">{text}</p>
-                <AnswerList title={t('cra.ai.gaps')} items={gaps} />
+                <AnswerList title={t('cra.ai.gaps')} items={gaps.map((g) => g.name)} />
                 <AnswerList title={t('cra.ai.notes')} items={detail.result?.notes} />
-                <CopyText text={[text, ...gaps.map((g) => `${g}: [${t('cra.material.fill')}]`)].join('\n')} label={t('summary.ai.copy')} />
+                <CopyText text={[text, ...gaps.map((g) => `${g.name}:${g.mark}`)].join('\n')} label={t('summary.ai.copy')} />
               </>
             );
           }}

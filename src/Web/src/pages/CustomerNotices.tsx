@@ -26,6 +26,7 @@ import * as productsApi from '../api/products';
 import type { Product } from '../api/products';
 import { AddForm } from '../components/AddForm';
 import { AiAssist, AnswerList, type AiAssistClient } from '../components/AiAssist';
+import { LinkedIdentifiers } from '../components/LinkedIdentifiers';
 import { MetricStrip } from '../components/Metric';
 import { PublicAdvisoryLink, type AdvisoryLinkClient } from '../components/PublicAdvisoryLink';
 import { useI18n } from '../i18n/I18nProvider';
@@ -637,6 +638,7 @@ export function CustomerNoticeDetailPage({
             <dd>{n.campaignId ? <Link href={`/campaigns/${n.campaignId}`}>{t('notices.openCampaign')}</Link> : t('notices.noCampaign')}</dd>
           </div>
         </dl>
+        <LinkedIdentifiers linked={d.linked} />
         <p className="hint">{t('notices.humanOnly')}</p>
         {d.recipients.truncated && (
           <p className="notice" role="alert">

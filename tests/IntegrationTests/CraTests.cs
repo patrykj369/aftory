@@ -29,8 +29,9 @@ public class CraTests(PostgresApiFactory factory) : IClassFixture<PostgresApiFac
         string? Note);
     private sealed record Case(Guid Id, string Kind, string? VulnerabilityId, string? Title, string? Criterion, bool? MaliciousSuspected, Guid? ProductId, string? ProductName, string AwarenessSource, string? AwarenessNote,
         Exploitation? Exploitation, Clock Clock, Step[]? Steps);
-    private sealed record MaterialField(string Key, string State, string[] Values);
-    private sealed record Material(string Kind, string Stage, string? VulnerabilityId, MaterialField[] Fields, string Guide);
+    private sealed record MaterialField(string Key, string State, string[] Values, string[]? ToCheck);
+    private sealed record MaterialLink(string VulnerabilityId, int AssessedReleases);
+    private sealed record Material(string Kind, string Stage, string? VulnerabilityId, MaterialField[] Fields, string Guide, MaterialLink[]? Linked);
     private sealed record CaseList(Case[] Items);
     private sealed record Candidate(string VulnerabilityId, Exploitation Exploitation);
     private sealed record KevImport(string FileName);
@@ -420,5 +421,54 @@ public class CraTests(PostgresApiFactory factory) : IClassFixture<PostgresApiFac
         Assert.Equal(HttpStatusCode.NotFound, (await other.Admin.GetAsync(U($"/api/v1/cra-cases/{created.Id}"))).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await StepAsync(other.Admin, created.Id, new { type = "note", occurredAt = At(now), note = "x" })).StatusCode);
         Assert.Empty((await Expect<CaseList>(await other.Viewer.GetAsync(U("/api/v1/cra-cases")))).Items);
+    }
+
+    [Fact]
+    public async Task The_material_names_releases_without_a_decision_so_the_list_of_versions_is_not_taken_for_a_complete_one()
+    {
+        const string Ghsa = "GHSA-xxxx-yyyy-zzzz", Cve = "CVE-2099-0003";
+        var lab = await LabAsync();
+        var later = (await Expect<Created>(await lab.Admin.PostAsync(U($"/api/v1/products/{lab.Product}/releases"),
+            new StringContent(Fixture("releases", "lab-app-b102.json"), Encoding.UTF8, "application/json")), HttpStatusCode.Created)).Id;
+
+        async Task DecideAsync(Guid release, string vulnerability, string outcome)
+        {
+            var put = new HttpRequestMessage(HttpMethod.Put, U($"/api/v1/releases/{release}/assessments/{vulnerability}"))
+            {
+                Content = JsonContent.Create(new { outcome, reason = "Checked in the build for this test.", evidenceRefs = new[] { "SEC-1" } }),
+            };
+            put.Headers.IfMatch.ParseAdd("\"0\"");
+            var draft = await Expect<Created>(await lab.Security.SendAsync(put));
+            var approve = new HttpRequestMessage(HttpMethod.Post, U($"/api/v1/assessments/{draft.Id}/approve"));
+            approve.Headers.IfMatch.ParseAdd("\"1\"");
+            await Expect<Created>(await lab.Security.SendAsync(approve));
+        }
+
+        var aware = Second(DateTimeOffset.UtcNow.AddHours(-5));
+        var id = (await Expect<Case>(await OpenAsync(lab.Security, Ghsa, aware, lab.Product), HttpStatusCode.Created)).Id;
+        async Task<MaterialField> FieldAsync(string key) => (await Expect<Material>(await lab.Viewer.GetAsync(
+            U($"/api/v1/cra-cases/{id}/report-material/notification")))).Fields.Single(f => f.Key == key);
+
+        // The scanner reported the first release; nobody decided.
+        var versions = await FieldAsync("versions");
+        Assert.Equal(("missing", 0), (versions.State, versions.Values.Length));
+        Assert.Equal(["1.4.0"], versions.ToCheck!);
+
+        // The second one is known as affected only under the identifier the advisory gives as an alias.
+        await DecideAsync(lab.Release, Ghsa, "affected");
+        await DecideAsync(later, Cve, "affected");
+        versions = await FieldAsync("versions");
+        Assert.Equal(["1.4.0"], versions.Values);
+        Assert.Equal(["1.4.1"], versions.ToCheck!);
+        var material = await Expect<Material>(await lab.Viewer.GetAsync(U($"/api/v1/cra-cases/{id}/report-material/early_warning")));
+        Assert.Equal([new MaterialLink(Cve, 1)], material.Linked!);
+
+        // A corrective release counts as fixed only by an approved decision.
+        await Expect<Case>(await StepAsync(lab.Security, id, new { type = "corrective_measure_available", occurredAt = At(aware.AddHours(1)), releaseId = later }),
+            HttpStatusCode.Created);
+        Assert.Equal(["1.4.1"], (await FieldAsync("corrective_measure")).ToCheck!);
+        await DecideAsync(later, Ghsa, "fixed");
+        Assert.Null((await FieldAsync("corrective_measure")).ToCheck);
+        Assert.Empty((await FieldAsync("versions")).ToCheck!);
     }
 }

@@ -32,7 +32,8 @@ public sealed record NoticeDeliveryView(CommunicationDelivery Delivery, string C
 
 public sealed record NoticeDetail(CustomerCommunication Communication, string ProductName, string VulnerabilityIdentifier, CommunicationRevision Current,
     NoticeContent Content, RecipientOverrides Overrides, RecipientList Recipients, bool ScopeChanged, string? ApprovedByName, bool EmailAvailable,
-    bool MaySend, IReadOnlyList<RevisionSummary> Revisions, IReadOnlyList<NoticeEventView> Events, IReadOnlyList<NoticeDeliveryView> Deliveries);
+    bool MaySend, IReadOnlyList<RevisionSummary> Revisions, IReadOnlyList<NoticeEventView> Events, IReadOnlyList<NoticeDeliveryView> Deliveries,
+    IReadOnlyList<LinkedVulnerability> Linked);
 
 /// <summary>A person's edit. <paramref name="AiTaskId"/> names the AI draft (PSCP-096) the person started the text from, already checked by the caller.</summary>
 public sealed record ReviseInput(int? Revision, NoticeContent? Content, RecipientOverrides? Overrides, bool UseTemplate, string? Note, Guid? AiTaskId = null);
@@ -46,7 +47,7 @@ public sealed record SettingsInput(IReadOnlyList<Guid>? SenderIds, bool? TwoPers
 /// approval makes it stale. Sending creates one delivery per contact; the worker checks again before each email.
 /// </summary>
 public sealed class CommunicationService(AftoryDbContext db, ITenantScope scope, Exposure exposure, CampaignService campaigns, CustomerContacts contacts,
-    NoticeMailer mailer, JobScheduler jobs, AuditLog audit, CommunicationOptions options, IClock clock)
+    NoticeMailer mailer, JobScheduler jobs, AuditLog audit, CommunicationOptions options, VulnerabilityLinks links, IClock clock)
 {
     public const string OriginProposed = "proposed";
     public const string OriginManual = "manual";
@@ -118,13 +119,15 @@ public sealed class CommunicationService(AftoryDbContext db, ITenantScope scope,
         var customerNames = await db.Customers.AsNoTracking().Where(x => customerIds.Contains(x.Id)).ToDictionaryAsync(x => x.Id, x => x.Name, ct);
         var names = await NamesAsync([.. revisions.Select(r => r.Author), .. events.Select(e => e.Actor), c.ApprovedBy], ct);
         var settings = await SettingsAsync(ct);
+        var releases = await db.Releases.AsNoTracking().Where(r => r.ProductId == c.ProductId).Select(r => r.Id).ToListAsync(ct);
+        var linked = await links.ForAsync(vulnerability, releases, ct);
         return new NoticeDetail(c, product, vulnerability, current, Notices.Deserialize<NoticeContent>(current.Content), overrides, recipients, scopeChanged,
             c.ApprovedBy is { } a ? names.GetValueOrDefault(a) : null, mailer.Available, settings.SenderIds.Contains(viewer),
             [.. revisions.Select(r => new RevisionSummary(r.Number, r.Kind, r.Sha256, r.Author, r.Author is { } au ? names.GetValueOrDefault(au) : null, r.CreatedAt,
                 r.Note, r.TemplateText))],
             [.. events.Select(e => new NoticeEventView(e, e.Actor is { } ac ? names.GetValueOrDefault(ac) : null))],
             [.. deliveries.Select(d => new NoticeDeliveryView(d, customerNames.GetValueOrDefault(d.CustomerId) ?? "", contactRows.GetValueOrDefault(d.ContactId)?.Name ?? "",
-                contactRows.GetValueOrDefault(d.ContactId)?.Hint ?? ""))]);
+                contactRows.GetValueOrDefault(d.ContactId)?.Hint ?? ""))], linked);
     }
 
     /// <summary>The message one customer's contacts would get from the current revision, in one language.</summary>
@@ -215,7 +218,7 @@ public sealed class CommunicationService(AftoryDbContext db, ITenantScope scope,
                 TenantId = Tenant,
                 ProductId = productId,
                 VulnerabilityId = vulnerability.Id,
-                AdvisoryId = advisoryId,
+                AdvisoryId = advisoryId ?? await AdvisoryAsync(productId, vulnerabilityId, ct),
                 Origin = manual ? OriginManual : OriginProposed,
                 Priority = priority,
                 Revision = 0,
@@ -265,6 +268,7 @@ public sealed class CommunicationService(AftoryDbContext db, ITenantScope scope,
 
         var current = await db.CommunicationRevisions.AsNoTracking().SingleAsync(r => r.CommunicationId == notice.Id && r.Number == notice.Revision, ct);
         var overrides = Notices.Deserialize<RecipientOverrides>(current.Overrides);
+        notice.AdvisoryId ??= await AdvisoryAsync(notice.ProductId, vulnerability, ct);
         var recipients = await RecipientsAsync(notice, overrides, ct);
         if (Notices.Fingerprint(recipients) == current.Fingerprint)
         {
@@ -344,6 +348,11 @@ public sealed class CommunicationService(AftoryDbContext db, ITenantScope scope,
         var vulnerability = await db.Vulnerabilities.AsNoTracking().Where(v => v.Id == notice.VulnerabilityId).Select(v => v.Identifier).SingleAsync(ct);
         var followUp = notice.SentRevision is not null;
         var templateText = input.UseTemplate || (input.Content is null && current.TemplateText);
+        if (input.UseTemplate)
+        {
+            notice.AdvisoryId ??= await AdvisoryAsync(notice.ProductId, vulnerability, ct);
+        }
+
         var content = input.UseTemplate ? Notices.Render(await FactsAsync(notice, product, vulnerability, followUp, ct))
             : input.Content ?? Notices.Deserialize<NoticeContent>(current.Content);
         var overrides = input.Overrides ?? Notices.Deserialize<RecipientOverrides>(current.Overrides);
@@ -1018,6 +1027,19 @@ public sealed class CommunicationService(AftoryDbContext db, ITenantScope scope,
         // Nobody active is current: either nobody was confirmed, or every confirmation is too old.
         return active.Any(c => c.VerifiedAt is not null) ? "stale" : "unverified";
     }
+
+    /// <summary>
+    /// The advisory behind a notice a person starts: one that monitoring matched to a release of the product under this
+    /// identifier. Without it the customer would get no description, severity or source although Aftory has them.
+    /// </summary>
+    private async Task<Guid?> AdvisoryAsync(Guid productId, string vulnerability, CancellationToken ct) =>
+        await (from m in db.AdvisoryMatches.AsNoTracking()
+               join r in db.Releases.AsNoTracking() on m.ReleaseId equals r.Id
+               join a in db.Advisories.AsNoTracking() on m.AdvisoryId equals a.Id
+               where r.ProductId == productId && OpenMatch.Contains(m.State) && a.WithdrawnAt == null
+                   && (a.Identifier == vulnerability || a.Aliases.Contains(vulnerability))
+               orderby a.Identifier == vulnerability descending, a.CvssScore != null descending, a.Identifier
+               select (Guid?)a.Id).FirstOrDefaultAsync(ct);
 
     /// <summary>The verified facts a template may use: the advisory as published, assessed releases, the campaign's target and date.</summary>
     private async Task<NoticeFacts> FactsAsync(CustomerCommunication notice, string productName, string vulnerability, bool followUp, CancellationToken ct)

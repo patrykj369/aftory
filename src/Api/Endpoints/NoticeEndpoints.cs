@@ -63,7 +63,7 @@ internal static class NoticeEndpoints
 
     public sealed record NoticeDetailDto(NoticeDto Notice, RevisionDto Current, NoticeContent Content, RecipientOverrides Overrides, RecipientList Recipients,
         bool ScopeChanged, string? ApprovedByName, bool EmailAvailable, bool MaySend, IReadOnlyList<RevisionDto> Revisions, IReadOnlyList<EventDto> Events,
-        IReadOnlyList<DeliveryDto> Deliveries);
+        IReadOnlyList<DeliveryDto> Deliveries, IReadOnlyList<VulnerabilityListEndpoints.LinkedVulnerabilityDto> Linked);
 
     [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
     public sealed record CreateBody(Guid? ProductId, string? VulnerabilityId);
@@ -285,7 +285,7 @@ internal static class NoticeEndpoints
         [.. d.Events.Select(e => new EventDto(e.Event.At, e.Event.Kind, e.Event.Revision, e.Event.Actor, e.ActorName, e.Event.Note, e.Event.Sha256))],
         [.. d.Deliveries.Select(x => new DeliveryDto(x.Delivery.Id, x.Delivery.Revision, x.Delivery.CustomerId, x.CustomerName, x.Delivery.ContactId,
             x.ContactName, x.ContactHint, x.Delivery.Language, SnakeEnumPublic.ToWire(x.Delivery.Status), x.Delivery.Attempts, x.Delivery.Round,
-            x.Delivery.CreatedAt, x.Delivery.SentAt, x.Delivery.LastError))]);
+            x.Delivery.CreatedAt, x.Delivery.SentAt, x.Delivery.LastError))], VulnerabilityListEndpoints.ToDto(d.Linked));
 
     private static SettingsDto ToDto(CommunicationSettings s, NoticeMailer mailer) => new(s.SenderIds, s.TwoPersonApproval, s.AutoPropose,
         AlertWire.Priority(s.ProposeFrom), s.Revision, mailer.Available, mailer.Available ? mailer.Sender : null);
