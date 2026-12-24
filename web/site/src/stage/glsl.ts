@@ -88,8 +88,9 @@ in vec4 aCol, aMat, aAux;
 #ifdef USE_INSTANCING
 in vec4 iState; in vec4 iSeed;
 #endif
-uniform float uPix;      // size of a pixel one metre away
 uniform vec4 uState;     // colour and level of the state light
+uniform vec4 uGrid;      // size of the picture drawn in pixels
+uniform vec2 uFine;
 out vec3 vW, vN; out vec2 vUv; out vec4 vCol, vMat, vState; out vec3 vSeed; out float vDim;
 void main() {
   vec3 p = position; mat4 M = modelMatrix;
@@ -99,12 +100,15 @@ void main() {
   #endif
   int lit = int(aMat.w * 25.5 + 0.5);
   if (lit >= 1 && lit <= 4 && aAux.y != 0.0) {
-    // a light never gets thinner than a pixel: it gets darker instead
-    vec3 c = p - vec3(aAux.yz, 0.0), e = cameraPosition - (M * vec4(c, 1.0)).xyz;
-    float d = length(e), px = d * uPix, turn = max(0.16, abs(dot(e / d, mat3(M) * normal)));
-    vec2 h = max(abs(aAux.yz), vec2(0.6 * px / turn, lit == 4 ? 0.0 : 0.6 * px));
-    vDim = sat(abs(aAux.y * aAux.z) / (h.x * h.y) * (lit == 4 ? 1.15 : 1.6));
-    p = c + vec3(sign(aAux.yz) * h, 0.0);
+    // a small light covers a whole number of pixels, at least one, and gets darker instead of thinner:
+    // every frame then hits it equally often, wherever it lies between the pixels
+    vec3 c = p - vec3(aAux.yz, 0.0); mat4 T = projectionMatrix * viewMatrix * M; vec4 a = T * vec4(c, 1.0);
+    // pixels a metre of its width and of its height take
+    vec2 k = max(abs(vec2(T[0].x - a.x / a.w * T[0].w, T[1].y - a.y / a.w * T[1].w)) / max(a.w, 0.05) * uGrid.xy * 0.5, 0.01);
+    vec2 w = 2.0 * abs(aAux.yz) * k, to = mix(max(floor(w + 0.5), 1.0), w, step(4.0, w)); if (lit == 4) to.y = w.y;
+    // spread over a coarser pixel than the finished one it would look too weak
+    vDim = sat(w.x * w.y / (to.x * to.y) * (lit == 4 ? 1.15 : 1.6 / uFine.x)) * smoothstep(0.03, 0.14, abs(dot(normalize(cameraPosition - (M * vec4(c, 1.0)).xyz), mat3(M) * normal)));
+    p = c + vec3(sign(aAux.yz) * to / k * 0.5, 0.0);
   }
   vec4 w = M * vec4(p, 1.0);
   vW = w.xyz; was(w); vN = mat3(M) * normal; vUv = uv; vCol = vec4(aCol.rgb * aCol.rgb, aCol.a * aCol.a); vMat = aMat;
@@ -243,7 +247,7 @@ in vec3 vW; in float vOn; uniform float uGain; void main() {
 // light hanging in the haze under a lamp
 export const BEAM_F = /* glsl */`
 in vec3 vW; in vec2 vUv; in float vOn; uniform float uGain; void main() {
-  float y = vUv.y, k = y * y * y * (0.55 + 0.45 * noise(vec2(vW.x * 0.6 + uTime * 0.05, vW.y * 0.9 - uTime * 0.03)));
+  float y = 0.364 + 0.636 * vUv.y, k = y * y * y * sat(vUv.y * 3.0) * (0.55 + 0.45 * texture(uNoise, vec2(vW.x * 0.6 + uTime * 0.05, vW.y * 0.9 - uTime * 0.03) / 16.0).r);
   k *= smoothstep(0.0, 0.12, vUv.x) * smoothstep(1.0, 0.88, vUv.x) * smoothstep(1.0, 5.0, distance(vW, cameraPosition));
   outColor = done(vec3(0.16, 0.34, 0.8) * k * uGain * vOn, 0.0);
 }`;
@@ -349,30 +353,41 @@ vec3 toLight(vec3 k) { vec3 c = max(vec3(k.x - k.z + k.y, k.x + k.z, k.x - k.z -
 `;
 export const POST_V = /* glsl */`out vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
 // Every frame draws only some of the points of the finished picture, each time
-// others. First, for each point drawn: what its surroundings look like, and how
-// the nearest thing there moves (an edge moves with what is in front).
-export const AROUND_F = /* glsl */`
+// others. First, for each point drawn: how the nearest thing there moves (an edge
+// moves with what is in front), what the past may look like there, and how much
+// of it still counts. What is thinner than the points are apart is hit only now
+// and then; while the camera rests it is held on to for some frames, or it would
+// be lost in between.
+const HOLD = '#define HOLD 32.0\n';
+export const AROUND_F = /* glsl */`${HOLD}
 precision highp float; uniform sampler2D uT, uMove;
-layout(location = 0) out vec4 oNow;    // the new point, how far the colours around it are from its own
-layout(location = 1) out vec4 oMove;   // the movement, the middle of the brightness around it and how far it spreads
+uniform vec4 uOut;   // size of the finished picture
+uniform vec3 uKeep;  // how many frames count where things move, where they rest; 0 starts afresh
+layout(location = 0) out vec4 oNow;    // the new point; how many frames before it count, above uKeep.y how firmly they are held
+layout(location = 1) out vec4 oMove;   // the movement, the middle of the brightness around it and how far the past may be from that
 void main() {
-  ivec2 c = ivec2(gl_FragCoord.xy), end = textureSize(uT, 0) - 1, at = c; vec4 s = texelFetch(uT, c, 0); vec3 now = s.rgb, m = now, q = now * now; float near = s.a;
+  ivec2 c = ivec2(gl_FragCoord.xy), end = textureSize(uT, 0) - 1, at = c; vec4 s = texelFetch(uT, c, 0), now = s, b;
   for (int k = 0; k < 4; k++) {
     ivec2 i = clamp(c + ivec2(k < 2 ? k * 2 - 1 : 0, k < 2 ? 0 : k * 2 - 5), ivec2(0), end);
-    s = texelFetch(uT, i, 0); m += s.rgb; q += s.rgb * s.rgb; if (s.a < near) { near = s.a; at = i; }
+    s = texelFetch(uT, i, 0); b[k] = s.x; if (s.a < now.a) { now.a = s.a; at = i; }
   }
-  m *= 0.2; q = sqrt(max(q * 0.2 - m * m, 0.0));
-  oNow = vec4(now, max(max(q.y, q.z), 0.5 * max(abs(m.y - now.y), abs(m.z - now.z)))); oMove = vec4(texelFetch(uMove, at, 0).xy, m.x, q.x);
+  float x = now.x, m = 0.2 * (x + dot(b, vec4(1.0))), q = 0.2 * (x * x + dot(b, b)) - m * m;
+  // brighter than what lies on both sides of it, or darker: a small light, an edge
+  float thin = max(x - min(max(b.x, b.y), max(b.z, b.w)), max(min(b.x, b.y), min(b.z, b.w)) - x);
+  vec2 v = texelFetch(uMove, at, 0).xy; float speed = length(v * uOut.xy), still = 1.0 - smoothstep(0.1, 2.0, speed);
+  oNow = vec4(now.rgb, mix(uKeep.x, uKeep.y, still) * (1.0 - 0.6 * smoothstep(3.0, 12.0, speed)) + HOLD * still * smoothstep(0.15, 0.5, thin / (0.04 + max(x, m))));
+  oMove = vec4(v, m, sqrt(max(q, 0.0)) * mix(1.2, 2.1, still) + 0.0004 + (0.004 + 0.4 * m) * still);
 }`;
 // Then the new points join what the frames before have gathered: that picture is
 // moved to where its things are now, and gives way where it no longer fits. This
-// runs for every finished pixel, so it reads as little as it can.
-export const KEEP_F = /* glsl */`
+// runs for every finished pixel, so it reads and reckons as little as it can.
+export const KEEP_F = /* glsl */`${HOLD}
 precision highp float; in vec2 vUv; uniform sampler2D uNow, uMove, uPast;
 uniform vec4 uIn;    // size of the new picture in pixels, how far its samples are shifted
 uniform vec4 uOut;   // size of the finished one, and of its pixels
-uniform vec3 uKeep;  // how much of the past counts where things move, where they rest; 0 starts afresh
-out vec4 o;
+uniform vec3 uKeep;
+uniform float uNear; // how quickly a new point says less with the distance from it
+out vec4 o;          // the picture; how much was gathered here, above uKeep.y how firmly it is held
 // the past between its pixels, as sharp as it was (Catmull-Rom in five steps)
 vec4 past(vec2 uv) {
   vec2 p = uv * uOut.xy, c = floor(p - 0.5) + 0.5, f = p - c, g = f * f, h = g * f;
@@ -382,19 +397,20 @@ vec4 past(vec2 uv) {
   return (textureLod(uPast, B, 0.0) * w0 + textureLod(uPast, vec2(B.x, A.y), 0.0) * w1 + textureLod(uPast, vec2(A.x, B.y), 0.0) * w2 + textureLod(uPast, vec2(D.x, B.y), 0.0) * w3 + textureLod(uPast, vec2(B.x, D.y), 0.0) * w4) / (w0 + w1 + w2 + w3 + w4);
 }
 void main() {
-  vec2 p = vUv * uIn.xy + uIn.zw, d = (fract(p) - 0.5) * (uOut.x / uIn.x);
-  vec4 move = texelFetch(uMove, clamp(ivec2(p), ivec2(0), ivec2(uIn.xy) - 1), 0), now = textureLod(uNow, p / uIn.xy, 0.0);
-  float fresh = exp(-1.9 * dot(d, d));   // the closer the new point, the more it says
-  vec2 from = vUv - move.xy; float speed = length(move.xy * uOut.xy), still = 1.0 - smoothstep(0.1, 2.0, speed), fast = smoothstep(3.0, 12.0, speed);
-  vec4 h;
-  if (speed < 0.004) h = texelFetch(uPast, ivec2(gl_FragCoord.xy), 0);
-  else if (speed > 3.0) h = textureLod(uPast, from, 0.0);   // what moves quickly is drawn out anyway
+  vec2 p = vUv * uIn.xy + uIn.zw, d = fract(p) - 0.5, at = p / uIn.xy;
+  vec4 move = textureLod(uMove, at, 0.0), now = textureLod(uNow, at, 0.0), h;
+  float fresh = max(1.0 - uNear * dot(d, d), 0.0); fresh = fresh * fresh + 0.01;   // the closer the new point, the more it says
+  vec2 from = vUv - move.xy, way = move.xy * uOut.xy; float far = dot(way, way);
+  if (far < 1.6e-5) h = texelFetch(uPast, ivec2(gl_FragCoord.xy), 0);
+  else if (far > 9.0 || move.w < 0.4 * move.z + 0.007) h = textureLod(uPast, from, 0.0);   // what moves quickly is drawn out, what is plain stays plain
   else h = past(from);
   if (uKeep.z < 0.5 || any(isnan(h)) || from != clamp(from, 0.0, 1.0)) { o = vec4(now.rgb, fresh); return; }
   // what the past may look like here: something its surroundings show now
-  vec3 mid = vec3(move.z, now.yz), q = vec3(move.w, now.ww), way = q * vec3(1.0, 1.5, 1.5) * mix(1.2, 2.1, still) + 0.0004 + 0.0016 * still, fit = clamp(h.rgb, mid - way, mid + way);
-  float off = length((fit - h.rgb) / (q + 0.02)), n = min(max(h.a, 0.0), mix(uKeep.x, uKeep.y, still) * (1.0 - 0.6 * fast)) / (1.0 + off * 0.6);
-  o = vec4(mix(fit, now.rgb, fresh / (n + fresh)), n + fresh);
+  vec2 firm = clamp((vec2(h.a, now.a) - uKeep.y) / HOLD, 0.0, 1.0); vec3 mid = vec3(move.z, now.yz), most = move.w * vec3(1.0, 1.4, 1.4);
+  vec3 fit = mix(clamp(h.rgb, mid - most, mid + most), h.rgb, firm.x), off = fit - h.rgb;
+  float n = min(max(h.a, 0.0), mix(min(now.a, uKeep.y), 16.0, firm.x)) / (1.0 + 1.1 * length(off) / (move.w + 0.03));
+  float held = max(firm.x * (now.a < uKeep.y - 0.5 ? 0.5 : 0.93), firm.y * clamp(0.2 * n - 1.0, 0.0, 1.0));
+  o = vec4(mix(fit, now.rgb, fresh / (n + fresh)), held > 0.04 ? uKeep.y + HOLD * held : n + fresh);
 }`;
 
 // ---------------------------------------------------------------- the lens
@@ -429,7 +445,8 @@ void main() {
 }`;
 export const BLUR_F = /* glsl */`
 precision highp float; in vec2 vUv; uniform sampler2D uT; uniform vec2 uPx; uniform vec4 uFocus; uniform int uTaps; uniform float uTurn;
-layout(location = 0) out vec4 o; layout(location = 1) out vec4 oAll;   // what is out of focus and how much of it shows; the whole picture
+layout(location = 0) out vec4 o; layout(location = 1) out vec4 oAll;   // what is out of focus and how much of it shows; the whole picture, as it is kept
+${KEPT}
 void main() {
   // a few points of the blurred disc, turned a little every frame: the frames together have them all
   vec4 c = texture(uT, vUv); float R = uFocus.z, own = abs(c.a) * R, near = 0.0, n = 1.0; vec3 a = c.rgb;
@@ -441,7 +458,7 @@ void main() {
     float m = smoothstep(r - 1.0, r + 1.0, k);
     a += mix(a / n, s.rgb, m); n += 1.0; near += s.a < -0.02 ? m : 0.0;
   }
-  o = vec4(a / n, clamp(max(smoothstep(0.35, 1.6, own), near / float(uTaps) * 2.6), 0.0, 1.0)); oAll = vec4(mix(c.rgb, o.rgb, o.a), 1.0);
+  o = vec4(a / n, clamp(max(smoothstep(0.35, 1.6, own), near / float(uTaps) * 2.6), 0.0, 1.0)); oAll = vec4(toKept(mix(c.rgb, o.rgb, o.a)), 1.0);
 }`;
 export const LENS_F = /* glsl */`
 precision highp float; in vec2 vUv; uniform sampler2D uT, uSoft; uniform float uOn; out vec4 o;
@@ -451,15 +468,15 @@ void main() { vec4 c = texelFetch(uT, ivec2(gl_FragCoord.xy), 0); if (uOn > 0.5)
 // frames, as in a film: what moves is drawn out along its way, lights leave a trace.
 export const TRAIL_F = /* glsl */`
 precision highp float; in vec2 vUv; uniform sampler2D uT, uHalf, uMove; uniform vec2 uShut; out vec4 o;   // how much of the movement is seen, another start every frame
-${KEPT}
 void main() {
   ivec2 at = ivec2(gl_FragCoord.xy); vec4 c = texelFetch(uT, at, 0); vec2 v = texelFetch(uMove, at, 0).xy * uShut.x; float way = length(v * vec2(textureSize(uT, 0)));
   if (way < 0.6) { o = c; return; }
   v *= min(1.0, 26.0 / way);
-  // from the picture of half the size, so that no gaps show between the steps
-  float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy + uShut.y, vec2(0.06711056, 0.00583715)))); vec3 a = vec3(0.0);
-  for (int i = 0; i < 8; i++) a += textureLod(uHalf, vUv + v * ((float(i) + j) / 8.0 - 0.5), 0.0).rgb;
-  o = vec4(mix(c.rgb, toKept(a / 8.0), smoothstep(0.6, 2.5, way)), c.a);
+  // from the picture of half the size, so that no gaps show between the steps; it opens and closes softly.
+  // Mixed as it is kept, not as light: a lamp then leaves a soft trace instead of a bright block
+  float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy + uShut.y, vec2(0.06711056, 0.00583715)))); vec4 a = vec4(0.0);
+  for (int i = 0; i < 8; i++) { float s = (float(i) + j) / 4.0 - 1.0; a += vec4(textureLod(uHalf, vUv + v * s * 0.5, 0.0).rgb, 1.0) * (1.05 - s * s); }
+  o = vec4(mix(c.rgb, a.rgb / a.w, smoothstep(0.6, 2.5, way)), c.a);
 }`;
 // The last step: a little sharper, the glow, the tone of the film, the grain. What
 // changes slowly over the picture is worked out at the corners of a coarse grid.

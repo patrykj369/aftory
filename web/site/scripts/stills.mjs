@@ -46,24 +46,26 @@ async function open(lang, w, h) {
     HTMLCanvasElement.prototype.getContext = function (type, o) { return get.call(this, type, o?.failIfMajorPerformanceCaveat ? { ...o, failIfMajorPerformanceCaveat: false } : o); };
   });
   await p.goto(site + (lang === 'pl' ? 'pl/' : ''));
-  await p.waitForFunction(() => window.stage?.slots.length, null, { timeout: 60000 });
-  await p.evaluate(async () => { cancelAnimationFrame(window.stage.raf); window.stage.wake = () => {}; window.stage.frame = () => {}; await window.stage.fetchStudio(); await document.fonts.ready; });
-  await p.waitForFunction(() => window.stage.studio, null, { timeout: 60000 });
+  await p.waitForFunction(() => window.stage?.slots.length, null, { timeout: 120000 });
+  await p.evaluate(async () => { cancelAnimationFrame(window.stage.raf); window.stage.wake = () => {}; window.stage.frame = () => {}; window.stage.awaited = true; await document.fonts.ready; });
+  await p.waitForFunction(() => window.stage.parts.finale, null, { timeout: 120000 });
   return p;
 }
-const shoot = (p, s) => p.evaluate(async ({ part: name, u, card }) => {
+/** `k`: pixels of the file for one of the window */
+const shoot = (p, s, k) => p.evaluate(async ({ part: name, u, card, k }) => {
   const stage = window.stage, { track } = await import('/src/stage/shots.ts'), { e } = stage, part = stage.parts[name], update = part.update;
-  e.resize(e.w, e.h, 2); stage.at.name = name; stage.intro = 99; stage.t = 12.3; stage.rest = 0; stage.measure(); stage.path.delete(name);
+  e.resize(e.w, e.h, k); stage.at.name = name; stage.intro = 99; stage.t = 12.3; stage.rest = 0; stage.measure(); stage.path.delete(name);
   const plain = (r) => (card ? { fade: 0, shade: [0, 0, 0, 0] } : r);
   if (card) stage.path.set(name, track(part.shots.map((x) => ({ ...x, text: false })), { w: e.w, h: e.h }));
   // Afi takes a moment to look and to feel; the flight of a seal does not
   for (let i = 0; i < 60; i++) update(u, { t: 9.3 + i * 0.05, dt: 0.05, intro: 99, pointer: [0, 0], tall: e.h > e.w });
   part.update = (...a) => plain(update(...a));
-  stage.draw(part, u);
+  // one picture is gathered from several frames, as on the page; here they all show the same moment
+  e.cut(); for (let i = 0; i < 16; i++) { if (i) await new Promise((go) => setTimeout(go)); stage.draw(part, u); }
   const url = stage.e.r.domElement.toDataURL('image/png');
   part.update = update; stage.path.delete(name);
   return url;
-}, s);
+}, { ...s, k });
 
 async function encode(png, file, w, h) {
   mkdirSync(join(out, file, '..'), { recursive: true });
@@ -79,7 +81,7 @@ const jobs = langs.flatMap((lang) => shapes.flatMap((shape) => ['page', 'card'].
 async function share() {
   const p = await open('en', 1200, 630);
   await p.addStyleTag({ content: '.topbar { background: none !important; border: 0 !important } .topbar :is(nav, .topbar__end), .hero__lead, .cta, .hero__status, .cafi, .stage__tags, .cdot { display: none !important } .hero__title { font-size: 70px !important } * { animation: none !important; transition: none !important } .stage { opacity: 1 !important }' });
-  const url = await shoot(p, SCENES.hero);
+  const url = await shoot(p, SCENES.hero, 1);
   await p.evaluate(async (src) => { const i = new Image(); i.src = src; i.style.cssText = 'position:absolute;inset:0;width:100%;height:100%'; await i.decode(); document.querySelector('.stage canvas').replaceWith(i); }, url);
   const png = join(tmp, 'share.png');
   await p.screenshot({ path: png });
@@ -95,7 +97,7 @@ await Promise.all([0, 1, 2].map(async () => {
     const [w, h, width] = SHAPES[j.kind][j.shape], p = await open(j.lang, w, h);
     for (const n of j.list) {
       const s = SCENES[n], file = `${s.mute ? 'any' : j.lang}/${n}-${j.shape}`, png = join(tmp, `${file.replace('/', '-')}.png`);
-      writeFileSync(png, Buffer.from((await shoot(p, s)).split(',')[1], 'base64'));
+      writeFileSync(png, Buffer.from((await shoot(p, s, width / w)).split(',')[1], 'base64'));
       files.push(encode(png, file, width, Math.round((width * h) / w)));
     }
     await p.close();

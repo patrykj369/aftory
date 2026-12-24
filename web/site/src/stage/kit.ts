@@ -50,7 +50,8 @@ export function row(geo: BufferGeometry, m: ShaderMaterial, at: readonly Spot[],
   return c.mesh;
 }
 
-/** From how many pixels a metre each next level of detail is worth drawing. */
+/** From how many pixels a metre each next level of detail is worth drawing; the last two have edges that catch
+ *  the light, finer than a frame draws them: the frames together show them. */
 const WORTH = [36, 95, 210, 420];
 type Batch = ReturnType<typeof copies> & { n: number };
 /** The racks of the hall. Every picture shows only those inside it, the nearest
@@ -84,9 +85,9 @@ export class Racks {
     const o = [0, 0, 0, 0];
     for (let i = from; i < to; i++) { const [x, z] = this.at[i]!; f(x, z, i, o); for (let k = 0; k < 4; k++) this.light[i * 4 + k] = o[k]!; }
   }
-  /** Chooses what one picture shows. `pix`: size of a pixel one metre away; `finest`: the level to stop at;
-   *  `behind`: racks that something hides from here, drawn as plainly as possible. */
-  arrange(mirror: 0 | 1, cam: PerspectiveCamera, eye: Vector3, pix: number, finest: number, behind?: (x: number, z: number) => boolean) {
+  /** Chooses what one picture shows. `pix`: size of a pixel one metre away, `fine`: of the finest detail;
+   *  `finest`: the level to stop at; `behind`: racks that something hides from here, drawn as plainly as possible. */
+  arrange(mirror: 0 | 1, cam: PerspectiveCamera, eye: Vector3, pix: number, fine: number, finest: number, behind?: (x: number, z: number) => boolean) {
     const { far, had, order, ball } = this, set = this.sets[mirror]!, last = had[mirror]!, n = mirror ? this.shown : this.at.length;
     this.view.setFromProjectionMatrix(this.pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
     order.length = 0;
@@ -99,8 +100,8 @@ export class Racks {
     order.sort((a, b) => far[a]! - far[b]!);
     for (const kinds of set) for (const b of kinds) b.n = 0;
     for (const i of order) {
-      const [x, z] = this.at[i]!, seen = 1 / (Math.max(0.4, far[i]! - 0.5) * pix), was = last[i]!; let l = 0;
-      if (!behind?.(x, z)) while (l < finest && seen > WORTH[l]! * (was > l ? 0.94 : 1.06)) l++;
+      const [x, z] = this.at[i]!, near = 1 / Math.max(0.4, far[i]! - 0.5), was = last[i]!; let l = 0;
+      if (!behind?.(x, z)) while (l < finest && near / (l < 2 ? pix : fine) > WORTH[l]! * (was > l ? 0.94 : 1.06)) l++;
       last[i] = l;
       const kinds = set[l]!, b = kinds[i % kinds.length]!, k = b.n++, M = b.mesh.instanceMatrix.array, L = b.light.array, S = b.seed.array;
       for (let j = 0; j < 16; j++) M[k * 16 + j] = this.place[i * 16 + j]!;

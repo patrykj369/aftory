@@ -109,11 +109,11 @@ export class Hall implements World {
     add(row(tray(), this.solid, trays, 2.86), false);
 
     // lamps, and the light hanging under them
-    const n = 9, lg = new BoxGeometry(46, 0.03, 0.09), bg = new PlaneGeometry(46, 3.3), M = new Matrix4();
+    const n = 9, lg = new BoxGeometry(46, 0.03, 0.09), bg = new PlaneGeometry(46, 2.1), M = new Matrix4();
     this.lamps = new InstancedBufferAttribute(new Float32Array(n).fill(1), 1); lg.setAttribute('iOn', this.lamps); bg.setAttribute('iOn', this.lamps);
     const lm = e.material(FLAT_V, LAMP_F, { uGain: this.lampGain = { value: 3 } }), bm = e.material(FLAT_V, BEAM_F, { uGain: this.beamGain = { value: 0.03 } }, { ...Engine.glowing, side: 2 });
     const lamps = new InstancedMesh(lg, lm, n), beams = new InstancedMesh(bg, bm, n); beams.renderOrder = 6;
-    for (let k = 0; k < n; k++) { const z = 6.4 - k * 2.6; lamps.setMatrixAt(k, M.makeTranslation(0, 4.55, z)); beams.setMatrixAt(k, M.makeTranslation(0, 4.55 - 1.65, z)); }
+    for (let k = 0; k < n; k++) { const z = 6.4 - k * 2.6; lamps.setMatrixAt(k, M.makeTranslation(0, 4.55, z)); beams.setMatrixAt(k, M.makeTranslation(0, 4.55 - 1.05, z)); }
     this.lampMesh = add(lamps); add(beams, false);
 
     const sky = new Mesh(new BoxGeometry(120, 60, 120), e.material(FLAT_V, SKY_F, {}, { side: BackSide, depthWrite: false })); sky.renderOrder = 4; add(sky);   // last of the solid things: only where nothing else is
@@ -177,11 +177,11 @@ export class Hall implements World {
     };
     this.rows.each(FRONT.length, RACKS.length, cloud);
   }
-  arrange(picture: PerspectiveCamera, pix: number, mirror: PerspectiveCamera, mirrorPix: number, tier: number) {
+  arrange(picture: PerspectiveCamera, pix: number, fine: number, mirror: PerspectiveCamera, mirrorPix: number, tier: number) {
     const eye = picture.position;
     // between the two rows of the aisle nothing else can be seen, except through its gate
     const behind = Math.abs(eye.z - AISLE) < 1.3 && eye.y < 1.9 && Math.abs(eye.x) < 9 ? (_x: number, z: number) => Math.abs(z - AISLE) > 2 : undefined;
-    this.rows.arrange(0, picture, eye, pix, tier > 1 ? 4 : 3, behind); this.rows.arrange(1, mirror, eye, mirrorPix, 2, behind);
+    this.rows.arrange(0, picture, eye, pix, fine, tier > 1 ? 4 : 3, behind); this.rows.arrange(1, mirror, eye, mirrorPix, mirrorPix, 2, behind);
   }
 
   /** The big screen rises out of the floor when the story starts; the workstation comes out of the dark. */

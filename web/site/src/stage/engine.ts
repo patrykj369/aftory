@@ -7,7 +7,7 @@
 // the film grade come last. Everything a frame needs is allocated in resize(), so
 // drawing allocates nothing.
 import {
-  BackSide, BoxGeometry, Color, CustomBlending, HalfFloatType, GLSL3, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, MeshBasicMaterial, NoBlending, NoToneMapping, OneFactor, OrthographicCamera, PerspectiveCamera,
+  BackSide, BoxGeometry, Color, CustomBlending, HalfFloatType, GLSL3, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, MeshBasicMaterial, NearestFilter, NoBlending, NoToneMapping, OneFactor, OrthographicCamera, PerspectiveCamera,
   type Object3D, PlaneGeometry, PMREMGenerator, RGBAFormat, RGBFormat, RGFormat, Scene, ShaderMaterial, UnsignedInt101111Type, Vector2, Vector3, Vector4, WebGLRenderer, WebGLRenderTarget, ZeroFactor,
   type IUniform, type ShaderMaterialParameters, type Texture,
 } from 'three';
@@ -31,18 +31,20 @@ export interface World {
   readonly env: { tex: Texture; lod: number };
   /** things that move by themselves, each with a material of its own */
   readonly movers: readonly Mesh[];
-  /** Called once the cameras of a picture stand: what each of them sees, and the size of a pixel one metre away. */
-  arrange?(picture: PerspectiveCamera, pix: number, mirror: PerspectiveCamera, mirrorPix: number, tier: number): void;
+  /** Called once the cameras of a picture stand: what each of them sees, and the size of a pixel one metre away;
+   *  `fine`: of the finest detail that the frames together can show. */
+  arrange?(picture: PerspectiveCamera, pix: number, fine: number, mirror: PerspectiveCamera, mirrorPix: number, tier: number): void;
 }
 /** Layers for things that only the picture shows, or only the floor's mirror. */
 export const ONLY = { picture: 1, mirror: 2 } as const;
 /** What a drawing may cost, from a weak graphics card (0) to a strong one (3): the most pixels of the finished
- *  picture and of one frame, finished pixels for one of the page, size of the floor's mirror, points of the lens. */
+ *  picture and of one frame, finished pixels for one of the page, size of the floor's mirror, points of the lens,
+ *  the finest detail worth drawing in finished pixels. */
 export const TIERS = [
-  { all: 2.3e6, px: 0.8e6, dpr: 1.25, mirror: 0.4, taps: 10 },
-  { all: 3.4e6, px: 1.3e6, dpr: 1.5, mirror: 0.42, taps: 12 },
-  { all: 4.4e6, px: 2.2e6, dpr: 2, mirror: 0.45, taps: 16 },
-  { all: 5.6e6, px: 4.4e6, dpr: 2, mirror: 0.5, taps: 24 },
+  { all: 2.3e6, px: 0.8e6, dpr: 1.25, mirror: 0.4, taps: 10, fine: 0.85 },
+  { all: 3.4e6, px: 1.3e6, dpr: 1.5, mirror: 0.42, taps: 12, fine: 0.75 },
+  { all: 4.4e6, px: 2.2e6, dpr: 2, mirror: 0.45, taps: 16, fine: 0.62 },
+  { all: 5.6e6, px: 4.4e6, dpr: 2, mirror: 0.5, taps: 24, fine: 0.62 },
 ] as const;
 /** Where frame n takes its samples inside a pixel: evenly spread however many frames there are (Halton 2 and 3). */
 const spread = (n: number, b: number) => { let f = 1, r = 0; for (; n > 0; n = Math.floor(n / b)) { f /= b; r += f * (n % b); } return r - 0.5; };
@@ -124,8 +126,9 @@ export class Engine {
     this.pBlur = post(BLUR_F, { uT: tex(), uPx: px(), uFocus: this.pFocus.uniforms.uFocus!, uTaps: { value: 12 }, uTurn: { value: 0 } });
     this.pLens = post(LENS_F, { uT: tex(), uSoft: tex(), uOn: { value: 1 } });
     this.pTrail = post(TRAIL_F, { uT: tex(), uHalf: tex(), uMove: tex(), uShut: px() });
-    this.pAround = post(AROUND_F, { uT: tex(), uMove: tex() });
-    this.pKeep = post(KEEP_F, { uNow: tex(), uMove: tex(), uPast: tex(), uIn: this.shared.uGrid!, uOut: { value: new Vector4() }, uKeep: { value: new Vector3(9, 26, 1) } });
+    const uOut = { value: new Vector4() }, uKeep = { value: new Vector3(9, 26, 1) };
+    this.pAround = post(AROUND_F, { uT: tex(), uMove: tex(), uOut, uKeep });
+    this.pKeep = post(KEEP_F, { uNow: tex(), uMove: tex(), uPast: tex(), uIn: this.shared.uGrid!, uOut, uKeep, uNear: { value: 1 } });
     const { size: n, floor, stops } = TONE, step = (n - 1) / n / stops;
     this.pGrade = post(GRADE_F, { uT: tex(), uBloom: tex(), uGrain: { value: grain() }, uTone: { value: tone() }, uScale: { value: new Vector3(floor, step, 0.5 / n - Math.log2(floor) * step) }, uPx: px(), uSeed: px(), uSharp: { value: 0.6 }, uBloomK: { value: 0.045 }, uExpo: { value: 1 }, uVig: { value: 0.4 }, uText: { value: 0.4 }, uFade: { value: 0 }, uPage: { value: new Color('#070c17').convertLinearToSRGB() }, uShade: { value: new Vector4() } }, GRADE_V);
     this.quad = new Mesh(this.plain, this.pGrade); this.quad.frustumCulled = false; this.qs.add(this.quad);
@@ -157,6 +160,7 @@ export class Engine {
     [this.main, this.refl, this.soft, this.trail, this.near, ...this.half].forEach((t) => t.dispose());
     this.main = target(A, B, { count: 2, depthBuffer: true }); this.main.textures[1]!.format = RGFormat;
     this.soft = target(A, B); this.trail = target(A, B); this.near = target(A, B, { count: 2 }); this.half = [target(a, b), target(a, b, { count: 2 })];
+    this.near.textures[1]!.minFilter = this.near.textures[1]!.magFilter = NearestFilter; this.pKeep.uniforms.uNear!.value = (0.73 * W * W) / (A * A);
     // the mirror has no use for movement, but with the same outputs the browser need not compile every shader twice
     this.refl = target(Math.round(A * T.mirror), Math.round(B * T.mirror), { count: 2, depthBuffer: true, generateMipmaps: true, minFilter: LinearMipmapLinearFilter });
     const [, spare] = this.refl.textures; spare!.format = RGFormat; spare!.generateMipmaps = false; spare!.minFilter = LinearFilter;
@@ -223,25 +227,26 @@ export class Engine {
     mcam.matrixAutoUpdate = false; mcam.matrixWorldAutoUpdate = false;
     mcam.matrixWorld.copy(this.flip).multiply(cam.matrixWorld).multiply(this.flip); mcam.matrixWorldInverse.copy(mcam.matrixWorld).invert(); mcam.matrix.copy(mcam.matrixWorld);
     mcam.projectionMatrix.copy(cam.projectionMatrix); mcam.projectionMatrix.elements[9]! *= -1; mcam.projectionMatrixInverse.copy(mcam.projectionMatrix).invert();
-    const mpx = (px * main.height) / refl.height;
-    w.arrange?.(cam, px, mcam, mpx, this.tier);
+    const mpx = (px * main.height) / refl.height, f = main.width / this.kept[0].width;
+    w.arrange?.(cam, px, px * f * TIERS[this.tier]!.fine, mcam, mpx, this.tier);
     const shift = (c: PerspectiveCamera, dx: number, dy: number, to: WebGLRenderTarget) => { const e = c.projectionMatrix.elements; e[8]! -= (2 * dx) / to.width; e[9]! -= (2 * dy) / to.height; };
     u.uMirror!.value = 1; u.uPix!.value = mpx; grid.set(refl.width, refl.height, mx, my); fine.set(1, 0);
     shift(mcam, mx, my, refl); (u.uReflSize!.value as Vector4).set(refl.width, refl.height, mx, my);
     r.setRenderTarget(refl); r.clear(); r.render(w.scene, mcam);
-    const f = main.width / this.kept[0].width;
     u.uMirror!.value = 0; u.uPix!.value = px; grid.set(main.width, main.height, x, y); fine.set(f, Math.log2(f) - 0.25);
     shift(cam, x, y, main);
     r.setRenderTarget(main); r.clear(); r.render(w.scene, cam);
     shift(cam, -x, -y, main);
     // the lens
     const src = main.textures[0]!, l = this.pLens.uniforms, blur = this.pFocus.uniforms.uFocus!.value.y > 0.01, moves = turn > 0.02, [a, b] = this.half as [WebGLRenderTarget, WebGLRenderTarget];
-    if (blur || moves) { this.pFocus.uniforms.uT!.value = src; this.pFocus.uniforms.uPx!.value.set(1 / main.width, 1 / main.height); this.pass(this.pFocus, a); }
-    if (blur) { const q = this.pBlur.uniforms; q.uT!.value = a.texture; q.uPx!.value.set(1 / a.width, 1 / a.height); q.uTurn!.value = (this.n % 8) * 0.7854 * 1.3; this.pass(this.pBlur, b); l.uSoft!.value = b.texture; }
+    if (blur || moves) {
+      this.pFocus.uniforms.uT!.value = src; this.pFocus.uniforms.uPx!.value.set(1 / main.width, 1 / main.height); this.pass(this.pFocus, a);
+      const q = this.pBlur.uniforms; q.uT!.value = a.texture; q.uPx!.value.set(1 / a.width, 1 / a.height); q.uTurn!.value = (this.n % 8) * 0.7854 * 1.3; this.pass(this.pBlur, b); l.uSoft!.value = b.texture;
+    }
     l.uT!.value = src; l.uOn!.value = blur ? 1 : 0; this.pass(this.pLens, soft);
     // the camera moves: what it sees is drawn out along the way
     let seen = soft; const m = this.pTrail.uniforms;
-    if (moves) { m.uT!.value = soft.texture; m.uHalf!.value = blur ? b.textures[1] : a.texture; m.uMove!.value = main.textures[1]; m.uShut!.value.set(Math.min(0.8, Math.max(0.45, 0.0075 / Math.max(dt, 0.001))), (this.n % 64) * 5.588238); this.pass(this.pTrail, trail); seen = trail; }
+    if (moves) { m.uT!.value = soft.texture; m.uHalf!.value = b.textures[1]; m.uMove!.value = main.textures[1]; m.uShut!.value.set(Math.min(0.6, Math.max(0.3, 0.005 / Math.max(dt, 0.001))), (this.n % 64) * 5.588238); this.pass(this.pTrail, trail); seen = trail; }
     // what this frame has seen joins the picture
     this.pAround.uniforms.uT!.value = seen.texture; this.pAround.uniforms.uMove!.value = main.textures[1]; this.pass(this.pAround, near);
     const k = this.pKeep.uniforms, done = this.kept[this.n % 2]!;
