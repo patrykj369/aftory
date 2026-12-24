@@ -65,11 +65,11 @@ describe('FleetPanel', () => {
     expect(within(head).getByText('Missing')).toBeTruthy();
     expect(within(head).getByText('Incomplete')).toBeTruthy();
     expect(screen.getByText('1 of 2')).toBeTruthy();
-    expect(screen.getByText('Some node has no evidence')).toBeTruthy();
+    expect(screen.getByText('Some server has no measurement')).toBeTruthy();
     expect(screen.getByText('Until new evidence arrives')).toBeTruthy();
     const a2 = must(screen.getByText('a2').closest('tr'));
     expect(within(a2).getByText('Not known')).toBeTruthy();
-    expect(screen.getByText(/never counts as fixed or up to date/)).toBeTruthy();
+    expect(screen.getByText(/say nothing about vulnerabilities/)).toBeTruthy();
   });
 
   it('marks an unexpected difference and a rollback as the strongest cue', async () => {
@@ -101,7 +101,7 @@ describe('FleetPanel', () => {
       'pl',
     );
     const head = must((await screen.findByRole('heading', { name: 'Świeżość i spójność' })).parentElement);
-    expect(within(head).getByText('Nieoczekiwana różnica').className).toContain('tag--affected');
+    expect(within(head).getByText('Różne wersje na serwerach').className).toContain('tag--affected');
     expect(screen.getByText('Różne wydania i brak polityki cyklu życia')).toBeTruthy();
     // Reasons that repeat the state are not listed.
     expect(screen.queryByText('Każdy węzeł ma aktualny dowód')).toBeNull();

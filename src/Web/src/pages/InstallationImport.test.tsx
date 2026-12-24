@@ -83,7 +83,7 @@ describe('InstallationImport', () => {
     setup(api);
     await upload();
     expect(screen.getByText('inst-a')).toBeTruthy();
-    expect(screen.getByText(/topology confirmed \(nodes: 3\)/)).toBeTruthy();
+    expect(screen.getByText(/server list confirmed \(3\)/)).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Import changes' }));
     await screen.findByRole('heading', { name: 'Import report' });
@@ -102,7 +102,7 @@ describe('InstallationImport', () => {
   it('downloads a template per file', () => {
     const api = client(preview());
     setup(api);
-    fireEvent.click(screen.getByRole('button', { name: /Download template\s*Nodes/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Download template\s*Servers/ }));
     expect(api.downloadTemplate).toHaveBeenCalledWith('t1', 'nodes');
   });
 });

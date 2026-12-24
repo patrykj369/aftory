@@ -177,24 +177,24 @@ describe('InstallationDetail', () => {
     renderDetail(['viewer']);
 
     expect(await screen.findByText('Incomplete')).toBeTruthy();
-    expect(screen.getByText(/A fix cannot be confirmed for this installation until they are confirmed/)).toBeTruthy();
+    expect(screen.getByText(/Confirm them so that a fix can be confirmed/)).toBeTruthy();
     expect(within(paragraphOf(screen.getByText(/Not confirmed/))).getByText('srv-03')).toBeTruthy();
   });
 
   it('shows per node what the evidence says runs and why, in words', async () => {
     renderDetail(['viewer']);
 
-    const verified = rowOf(await screen.findByText('Verified runtime'));
+    const verified = rowOf(await screen.findByText('Confirmed version'));
     expect(within(verified).getByText('srv-01')).toBeTruthy();
     expect(within(verified).getByText('b101 · 4.2.1')).toBeTruthy();
     expect(within(verified).getByText(/Valid until/)).toBeTruthy();
-    expect(within(verified).queryByText(/A current, trusted runtime observation/)).toBeNull();
+    expect(within(verified).queryByText(/A current measurement from a trusted source/)).toBeNull();
 
     const invalidated = rowOf(screen.getByText('Invalidated by a change'));
     expect(within(invalidated).getByText('srv-02')).toBeTruthy();
-    expect(within(invalidated).getByText('A deployment or change came after the last observation.')).toBeTruthy();
+    expect(within(invalidated).getByText('A deployment or change came after the last measurement.')).toBeTruthy();
 
-    const missing = rowOf(screen.getByText('No evidence'));
+    const missing = rowOf(screen.getByText('Not measured'));
     expect(within(missing).getByText('srv-03')).toBeTruthy();
     expect(within(rowOf(screen.getByText('srv-old'))).getByText('—')).toBeTruthy();
   });
@@ -205,13 +205,13 @@ describe('InstallationDetail', () => {
     fireEvent.change(await screen.findByLabelText('Vulnerability'), { target: { value: ' CVE-2026-1234 ' } });
     fireEvent.click(screen.getByRole('button', { name: 'Check' }));
 
-    expect(await screen.findByText('At least one node runs a release assessed as affected.')).toBeTruthy();
+    expect(await screen.findByText('It runs an affected version.')).toBeTruthy();
     expect(api.getInstallationExposure).toHaveBeenCalledWith('t1', 'i1', 'CVE-2026-1234');
-    const exposurePanel = within(screen.getByRole('region', { name: 'Exposure to a vulnerability' }));
-    expect(exposurePanel.getByText('No trusted runtime observation.')).toBeTruthy();
-    expect(exposurePanel.getByText('Not in the scope confirmation.')).toBeTruthy();
+    const exposurePanel = within(screen.getByRole('region', { name: 'Is it affected?' }));
+    expect(exposurePanel.getByText('No measurement from a trusted source.')).toBeTruthy();
+    expect(exposurePanel.getByText('The server is not on the confirmed list.')).toBeTruthy();
     expect(exposurePanel.getAllByText(/Next:/)).toHaveLength(2);
-    expect(exposurePanel.getByText('Based on 1 observations and policy revision 2, computed', { exact: false })).toBeTruthy();
+    expect(exposurePanel.getByText('Measurements: 1, policy revision: 2, computed', { exact: false })).toBeTruthy();
   });
 
   it('says plainly when the vulnerability is not known yet', async () => {
@@ -220,23 +220,23 @@ describe('InstallationDetail', () => {
     fireEvent.change(await screen.findByLabelText('Vulnerability'), { target: { value: 'CVE-2099-0001' } });
     fireEvent.click(screen.getByRole('button', { name: 'Check' }));
 
-    expect((await screen.findByRole('alert')).textContent).toMatch(/not known to your organisation/);
+    expect((await screen.findByRole('alert')).textContent).toMatch(/not in Aftory yet/);
   });
 
   it('shows no editing controls to a viewer', async () => {
     renderDetail(['viewer']);
 
     await screen.findByText('srv-01');
-    expect(screen.queryByRole('button', { name: 'Confirm scope' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Confirm server list' })).toBeNull();
     expect(screen.queryByRole('button', { name: /Withdraw/ })).toBeNull();
-    expect(screen.queryByRole('heading', { name: 'Add a node' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Add a server' })).toBeNull();
   });
 
   it('confirms the scope with every node in scope preselected, decommissioned ones left out', async () => {
     const api = renderDetail(['operator']);
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Confirm scope' }));
-    const picks = screen.getByRole('group', { name: 'Nodes confirmed' });
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm server list' }));
+    const picks = screen.getByRole('group', { name: 'Servers confirmed' });
     expect(within(picks).queryByText('srv-old')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Record confirmation' }));
 

@@ -16,7 +16,7 @@ describe('PipelineUse', () => {
     const commands = screen.getByLabelText('Polecenia aftory-emit').textContent ?? '';
     expect(commands.split('\n').filter(Boolean).map((l) => l.split(' ')[1])).toEqual(['manifest', 'release', 'sbom', 'deployment']);
     expect(commands).not.toMatch(/token/i);
-    expect(screen.getByText(/Nie pokazuje, co działa/)).toBeTruthy();
+    expect(screen.getByText(/Potwierdza je dopiero pomiar działającej wersji/)).toBeTruthy();
   });
 });
 

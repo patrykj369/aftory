@@ -91,7 +91,7 @@ describe('ProductLifecyclePanel', () => {
     expect(await screen.findByText(/no lifecycle policy yet/)).toBeTruthy();
     expect(screen.getAllByText('Support unknown')).toHaveLength(2);
     expect(screen.getAllByText('No lifecycle policy for this product')).toHaveLength(2);
-    expect(screen.getByText(/not a vulnerability/)).toBeTruthy();
+    expect(screen.getByText(/does not mean that a release is affected/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Create policy' })).toBeTruthy();
   });
 
@@ -220,7 +220,7 @@ describe('InstallationLifecyclePanel', () => {
       </I18nProvider>,
     );
     const a2 = must((await screen.findByText('a2')).closest('tr'), 'row');
-    expect(within(a2).getByText('No evidence')).toBeTruthy();
+    expect(within(a2).getByText('Not measured')).toBeTruthy();
     expect(within(a2).getByText('The running release is not verified')).toBeTruthy();
     const heading = must(screen.getByRole('heading', { name: 'Support and updates' }).parentElement, 'header');
     expect(within(heading).getByText('End of support')).toBeTruthy();

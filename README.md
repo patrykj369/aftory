@@ -49,6 +49,7 @@ W tym repozytorium słowo „chroniony” zawsze dotyczy wskazanej podatności, 
 | [Porównanie z konkurencją](docs/78_COMPETITORS.md) | Najbliżsi konkurenci, różnice i najważniejsze rzeczy do dodania |
 | [Koszty dla firmy](docs/95_COST_COMPARISON.md) | Cenniki dla trzech wielkości firm, serwer, praca i codzienne użycie |
 | [Demo w przeglądarce](docs/96_BROWSER_DEMO.md) | Zmyślona firma na prawdziwym interfejsie, nagranie danych, odświeżanie |
+| [Słownik i teksty aplikacji](docs/98_GLOSSARY.md) | Jedna nazwa na jedno pojęcie, PL i EN, oraz zasady pisania tekstów |
 | [Zasady licencjonowania](docs/14_LICENSING.md) | Model komercyjny, dystrybucja, obowiązki i wyjątki PolyForm |
 | [Art direction witryny](docs/15_WEBSITE_ART_DIRECTION.md) | Paleta, materiały, światło, obiekty 3D, Afi, storyboard, system ruchu i budżet wydajności (v13) |
 | [Przyjmowanie zgłoszeń podatności](docs/81_VULNERABILITY_REPORTS.md) | Skrzynka zgłoszeń, terminy, `security.txt`, wzór polityki, formularz publiczny |

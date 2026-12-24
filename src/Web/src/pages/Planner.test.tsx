@@ -155,17 +155,17 @@ const renderPage = (roles: Role[], api = client()) => {
 };
 
 describe('Planner', () => {
-  it('shows coverage of the chosen campaign: candidates with cost, exclusions with reasons, uncovered gaps', async () => {
+  it('shows coverage of the chosen campaign: candidates with cost, exclusions with reasons, uncovered missing', async () => {
     window.history.replaceState(null, '', '/planner?campaignId=c1');
     renderPage(['viewer']);
 
-    expect(await screen.findByText('Gaps: 4. With an available action: 3, without one: 1.')).toBeTruthy();
+    expect(await screen.findByText('Missing data: 4. With an available action: 3, without one: 1.')).toBeTruthy();
     const candidates = screen.getByRole('heading', { name: 'Available actions' }).parentElement as HTMLElement;
     const bulk = within(candidates).getByText('All matching installations').closest('tr') as HTMLElement;
     expect(within(bulk).getByText('30 min')).toBeTruthy();
     const excluded = screen.getByRole('heading', { name: 'Excluded' }).parentElement as HTMLElement;
     expect(within(excluded).getByText(/The customer must not be contacted\./)).toBeTruthy();
-    const uncovered = screen.getByRole('heading', { name: 'Gaps without an available action' }).parentElement as HTMLElement;
+    const uncovered = screen.getByRole('heading', { name: 'Missing data without an available action' }).parentElement as HTMLElement;
     expect(within(uncovered).getByRole('link', { name: 'south-prod' })).toBeTruthy();
     expect(await screen.findByText('Hospital South')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();

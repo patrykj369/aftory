@@ -77,7 +77,7 @@ describe('VexPanel', () => {
     expect(c.importVex).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole('button', { name: 'Import 1 drafts' }));
-    expect(await screen.findByText(/Imported: 1 drafts are waiting for a Security Manager/)).toBeTruthy();
+    expect(await screen.findByText(/Imported: 1 drafts are waiting for a security manager/)).toBeTruthy();
     expect(c.importVex).toHaveBeenCalledWith('t1', 'r1', file);
     expect(onImported).toHaveBeenCalled();
     await vi.waitFor(() => expect(c.listVexImports).toHaveBeenCalledTimes(2));

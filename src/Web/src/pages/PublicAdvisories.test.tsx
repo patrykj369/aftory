@@ -201,7 +201,7 @@ describe('Public advisories', () => {
 
   it('lets a viewer read and an operator prepare, but neither publish', async () => {
     page(client({ getAdvisory: vi.fn().mockResolvedValue(prepared()) }), ['operator']);
-    expect(await screen.findByText('An Administrator or Security Manager signs and publishes this version.')).toBeTruthy();
+    expect(await screen.findByText('An administrator or security manager signs and publishes this version.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Publish version 1' })).toBeNull();
     cleanup();
     page(client(), ['viewer']);

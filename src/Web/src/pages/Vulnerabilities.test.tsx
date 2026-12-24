@@ -107,12 +107,12 @@ describe('Vulnerabilities', () => {
     renderPage();
     check('CVE-2026-1234');
 
-    expect(await screen.findByText('Installations in scope: 4. Decided: 2. Still missing information: 2.')).toBeTruthy();
-    const undecided = screen.getByRole('group', { name: 'Missing information' });
-    expect(within(undecided).getByRole('button', { name: /2\s*Partial/ })).toBeTruthy();
-    expect(within(screen.getByRole('group', { name: 'Decided' })).getByRole('button', { name: /1\s*Affected/ })).toBeTruthy();
+    expect(await screen.findByText('Installations in scope: 4. Verified: 2, needing verification: 2.')).toBeTruthy();
+    const undecided = screen.getByRole('group', { name: 'Needs verification' });
+    expect(within(undecided).getByRole('button', { name: /2\s*Server list not confirmed/ })).toBeTruthy();
+    expect(within(screen.getByRole('group', { name: 'Verified' })).getByRole('button', { name: /1\s*Affected/ })).toBeTruthy();
     const row2 = screen.getByText('inst-2').closest('tr');
-    expect(row2 && within(row2).getByText('The node scope was never confirmed, so nothing can be confirmed for the whole installation.')).toBeTruthy();
+    expect(row2 && within(row2).getByText('Nobody has confirmed the server list.')).toBeTruthy();
     expect(window.location.search).toBe('?vulnerabilityId=CVE-2026-1234');
   });
 
@@ -120,7 +120,7 @@ describe('Vulnerabilities', () => {
     const api = renderPage();
     check('CVE-2026-1234');
 
-    fireEvent.click(await screen.findByRole('button', { name: /2\s*Partial/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /2\s*Server list not confirmed/ }));
     await vi.waitFor(() => expect(api.listExposures).toHaveBeenCalledTimes(2));
     expect(vi.mocked(api.listExposures).mock.calls.at(1)?.[1]).toMatchObject({ vulnerabilityId: 'CVE-2026-1234', state: 'partial' });
     fireEvent.click(await screen.findByRole('button', { name: 'Export CSV' }));
@@ -132,7 +132,7 @@ describe('Vulnerabilities', () => {
     window.history.replaceState(null, '', '/vulnerabilities?vulnerabilityId=CVE-2099-0001');
     renderPage(client({ listExposures: vi.fn(() => Promise.reject(new ApiError(400, 'Bad request'))) }));
 
-    expect((await screen.findByRole('alert')).textContent).toMatch(/not known to your organisation/);
+    expect((await screen.findByRole('alert')).textContent).toMatch(/not in Aftory yet/);
   });
 });
 

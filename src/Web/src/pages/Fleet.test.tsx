@@ -102,7 +102,7 @@ describe('Fleet', () => {
   it('counts the whole scope, keeps unknown nodes in adoption and separates the backlog from gaps', async () => {
     const c = client((_, q) => Promise.resolve(q.backlog ? fleet({ matching: 1, items: [row({})] }) : fleet({})));
     show(c);
-    expect(await screen.findByText('Installations in scope: 2 · nodes with current evidence: 2 of 4')).toBeTruthy();
+    expect(await screen.findByText('Installations in scope: 2 · servers with current evidence: 2 of 4')).toBeTruthy();
     expect(screen.getByText(/say nothing about vulnerabilities/)).toBeTruthy();
 
     const backlog = must(screen.getByRole('heading', { name: /Update backlog/ }).closest('section'));
@@ -114,8 +114,8 @@ describe('Fleet', () => {
     expect(within(adoption).getByText('Recommended')).toBeTruthy();
     expect(within(adoption).getByText('End of support').className).toContain('tag--affected');
     expect(within(adoption).getByText('Not known')).toBeTruthy();
-    expect(within(adoption).getAllByText('Nodes: 1 · 25%')).toHaveLength(2);
-    expect(within(adoption).getByText('Nodes: 2 · 50%')).toBeTruthy();
+    expect(within(adoption).getAllByText('Servers: 1 · 25%')).toHaveLength(2);
+    expect(within(adoption).getByText('Servers: 2 · 50%')).toBeTruthy();
 
     const list = must(screen.getByRole('heading', { name: /^Installations/ }).closest('section'));
     expect(within(list).getByRole('link', { name: 'south-prod' }).getAttribute('href')).toBe('/installations/i2');

@@ -413,13 +413,13 @@ public static partial class DataClaims
 {
     [GeneratedRegex("""
         (?ix)
-          (?<!\bnot\s)\b(?:all|every|each)\b[^.;]{0,60}\b(?:customers?|installations?|nodes?|releases?|systems?|evidence)\b[^.;]{0,40}
+          (?<!\bnot\s)\b(?:all|every|each)\b[^.;]{0,60}\b(?:customers?|installations?|nodes?|servers?|releases?|systems?|evidence)\b[^.;]{0,40}
             \b(?:fixed|patched|not\s+affected|unaffected|safe|secure|up[\s-]to[\s-]date|current|compliant|resolved)\b
-        | \b(?:no|none\s+of\s+(?:the|these|your))\s+(?:\w+\s+){0,2}(?:customers?|installations?|nodes?|releases?|systems?|evidence)\b[^.;]{0,40}
+        | \b(?:no|none\s+of\s+(?:the|these|your))\s+(?:\w+\s+){0,2}(?:customers?|installations?|nodes?|servers?|releases?|systems?|evidence)\b[^.;]{0,40}
             \b(?:affected|vulnerable|exposed|at\s+risk|outdated|out\s+of\s+date|stale)\b
-        | (?<!\bnie\s)\b(?:wszyst\w+|każd\w+)\b[^.;]{0,60}\b(?:klien|instalac|węz|wyda|system|dowod)\w*[^.;]{0,40}
+        | (?<!\bnie\s)\b(?:wszyst\w+|każd\w+)\b[^.;]{0,60}\b(?:klien|instalac|węz|serwer|wyda|system|dowod)\w*[^.;]{0,40}
             \b(?:naprawion|załatan|niepodatn|bezpieczn|aktualn|rozwiązan)\w*
-        | \bżad\w+\s+(?:\w+\s+){0,2}(?:klien|instalac|węz|wyda|system|dow)\w*[^.;]{0,40}\b(?:podatn|zagrożon|nieaktualn|narażon)\w*
+        | \bżad\w+\s+(?:\w+\s+){0,2}(?:klien|instalac|węz|serwer|wyda|system|dow)\w*[^.;]{0,40}\b(?:podatn|zagrożon|nieaktualn|narażon)\w*
         """, RegexOptions.CultureInvariant)]
     private static partial Regex Everything();
 
@@ -429,7 +429,7 @@ public static partial class DataClaims
     private static partial Regex Affected();
 
     [GeneratedRegex("""
-        (?ix)\b(?:not|no\s+(?:one|\w*\s?(?:customer|installation|node|release|unit)s?)|none|never|nobody|zero|0|undecided|unknown|unconfirmed|unclear|whether|if|may|might|could|cannot|can't|isn't|aren't
+        (?ix)\b(?:not|no\s+(?:one|\w*\s?(?:customer|installation|node|server|release|unit)s?)|none|never|nobody|zero|0|undecided|unknown|unconfirmed|unclear|whether|if|may|might|could|cannot|can't|isn't|aren't
           |nie|żad\w+|nikt|nieznan\w*|nierozstrzygni\w*|niepewn\w*|niejasn\w*|czy|może|mogą|bez\s+rozstrzygni\w*)\b
         """, RegexOptions.CultureInvariant)]
     private static partial Regex Hedged();

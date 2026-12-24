@@ -102,7 +102,7 @@ describe('PlanPanel', () => {
 
     expect(await screen.findByText('Optimal')).toBeTruthy();
     expect(screen.getByText('2 / 3')).toBeTruthy();
-    expect(screen.getByText('Covers new gaps (2): runtime measurement.')).toBeTruthy();
+    expect(screen.getByText('Obtains (2): running version measured.')).toBeTruthy();
     expect(screen.getByText('Other actions that could cover them too: 1.')).toBeTruthy();
     expect(screen.getByText(/Does not fit into the budget together with better choices\. Offline reports are not allowed in this plan\./)).toBeTruthy();
     expect(screen.getByText(/budget 60 min · contact allowed · no offline reports/)).toBeTruthy();
@@ -145,14 +145,14 @@ describe('PlanPanel', () => {
     const api = client({ getPlan: vi.fn(() => Promise.resolve(ready({ stale: true }))) });
     renderPanel(['security-manager'], api);
 
-    expect((await screen.findByRole('alert')).textContent).toContain('This plan is stale');
+    expect((await screen.findByRole('alert')).textContent).toContain('changed since this plan was computed');
     expect(screen.queryByRole('button', { name: /Approve/ })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Compute again with the same settings' }));
     expect(api.computePlan).toHaveBeenCalledWith('t1', 'c1', { minutesBudget: 60, allowCustomerContact: true, allowOfflineReports: false });
   });
 
   it('a refused approval says the plan is no longer current; a viewer only reads', async () => {
-    const api = client({ approvePlan: vi.fn(() => Promise.reject(new ApiError(409, 'Conflict'))) });
+    const api = client({ approvePlan: vi.fn(() => Promise.reject(new ApiError(409, 'Conflicting data'))) });
     renderPanel(['operator'], api);
     fireEvent.click(await screen.findByRole('button', { name: 'Approve and create tasks (1)' }));
     expect((await screen.findByRole('alert')).textContent).toContain('no longer current');

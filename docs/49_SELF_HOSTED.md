@@ -211,7 +211,7 @@ Przebieg 2026-12-24: **20/20 PASS**.
 | Wynik | A naprawiony, B i C podatne, D nieznany |
 | Przegląd po wszystkim | bez listy kroków i bez „Brak danych” |
 | Kampania | założona z listy podatności; wydanie docelowe tylko spośród wydań z zatwierdzoną oceną |
-| Planer luk | czynność z katalogu, plan policzony i zatwierdzony, zadanie trafia do kampanii |
+| Plan weryfikacji | czynność z katalogu, plan policzony i zatwierdzony, zadanie trafia do kampanii |
 | Komunikat dla klienta | kontakt sprawdzony, wersja zatwierdzona; ta sama wersja nie jest naraz podatna i naprawiona |
 | Zamknięcie | trzy wyjątki z powodem i terminem, status „zamknięta z wyjątkami” |
 | Pakiet dowodowy | po polsku, HTML i PDF, słowami zamiast kodów |

@@ -35,7 +35,7 @@ describe('Overview', () => {
 
   it('says that an empty view is not the same as no impact', () => {
     renderOverview(() => new Promise(() => undefined));
-    expect(screen.getByText(/not that nothing is affected/)).toBeTruthy();
+    expect(screen.getByText(/does not mean that nothing is affected/)).toBeTruthy();
     expect(screen.getByText('Checking…')).toBeTruthy();
   });
 
@@ -96,12 +96,12 @@ describe('Overview', () => {
     expect(screen.getByText('review needed')).toBeTruthy();
     expect(screen.getByText('1 new waiting for a decision')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'north-prod' })).toBeTruthy();
-    expect(screen.getByText('silent for over 24 h')).toBeTruthy();
+    expect(screen.getByText('no data for over 24 h')).toBeTruthy();
     expect(screen.getByText('1 jobs are retrying and 0 have run out of attempts.')).toBeTruthy();
-    expect(screen.getByText(/4 closed campaigns still hold/)).toBeTruthy();
+    expect(screen.getByText('Closed campaigns with no change: 4.')).toBeTruthy();
     // A viewer sees the source but not a link into the integration settings.
     expect(screen.queryByRole('link', { name: 'Monitoring' })).toBeNull();
-    expect(screen.queryByText(/not that nothing is affected/)).toBeNull();
+    expect(screen.queryByText(/does not mean that nothing is affected/)).toBeNull();
   });
 
   it('shows an administrator of a new organisation what is still open, and no empty view over existing data', async () => {

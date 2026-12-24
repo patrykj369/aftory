@@ -39,7 +39,7 @@ Pokrycie to oczekiwanie, że informację da się pozyskać, a nie wynik. Stan in
 
 ## Interfejs
 
-Strona **Planer luk** (`/planner`, link „Luki i dostępne działania” z kampanii) ma trzy części:
+Strona **Plan weryfikacji** (`/planner`, link o tej samej nazwie z kampanii; do PSCP-129 „Planer luk”) ma trzy części:
 
 - **Pokrycie kampanii** z wyborem kampanii: zdanie „N luk: X może pokryć dostępne działanie, Y nie ma żadnego”, tabela dostępnych działań z kosztem i liczbą luk, wykluczenia z powodem słowami oraz luki bez działania z powodem i potrzebnym rozwiązaniem.
 - **Katalog działań** z rodzajem, rozwiązaniami, właścicielem, rewizją i flagami kontaktu i raportu offline. Role z prawem zapisu zmieniają koszt w miejscu (bez wartości ujemnych) i włączają albo wyłączają działanie. Formularz nowego działania podpowiada rozwiązania i kontakt na podstawie rodzaju.

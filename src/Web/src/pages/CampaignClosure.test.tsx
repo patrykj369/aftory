@@ -105,7 +105,7 @@ describe('ClosurePanel', () => {
     expect(screen.getByRole('button', { name: 'Reopen' })).toBeTruthy();
     expect(await screen.findByText('by the system')).toBeTruthy();
     expect(screen.getByText('An installation is no longer fixed or not affected.')).toBeTruthy();
-    expect(screen.getByText('north-prod: pending')).toBeTruthy();
+    expect(screen.getByText('north-prod: awaiting measurement')).toBeTruthy();
   });
 });
 

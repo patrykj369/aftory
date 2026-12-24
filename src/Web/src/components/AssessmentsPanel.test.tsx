@@ -86,7 +86,7 @@ describe('AssessmentsPanel', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'Decide' }));
 
-    expect(await screen.findByText('Only a Security Manager can approve it.')).toBeTruthy();
+    expect(await screen.findByText('Only a security manager can approve it.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Approve/ })).toBeNull();
   });
 

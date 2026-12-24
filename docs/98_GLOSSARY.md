@@ -1,0 +1,50 @@
+<!-- SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 -->
+# 98. Słownik i zasady tekstów w aplikacji (PSCP-129)
+
+[← Demo w przeglądarce](96_BROWSER_DEMO.md) · [Design system UI](63_DESIGN_SYSTEM_UI.md) · [Przepływy UX](04_WORKFLOWS_UX.md) · [Model domenowy](05_DOMAIN_MODEL.md)
+
+Decyzja właściciela z 2026-12-24: teksty aplikacji są niejasne, za długie i nie używają słów z branży. Ten dokument ustala jedną nazwę na jedno pojęcie, po polsku i angielsku. Obowiązuje w aplikacji (`src/Web/src/i18n`), w raportach HTML i PDF (`ReportWords.cs`) i na stronie publicznej.
+
+Zmieniają się tylko słowa na ekranie. Kody w API, JSON i CSV, nazwy w modelu domenowym i reguły liczenia stanów zostają bez zmian. Dokumenty techniczne mogą dalej używać pojęć domenowych, takich jak węzeł, topologia, luka dowodowa i Evidence Gap Planner.
+
+## 1. Słownik
+
+| Kod lub pojęcie domenowe | Po polsku | Po angielsku | Dawniej |
+|---|---|---|---|
+| Evidence Gap Planner | Plan weryfikacji | Verification plan | Planer luk, Gap Planner |
+| gap | Brakujące dane | Missing data | Luki, Gaps |
+| node | Serwer | Server | Węzeł, Node |
+| topology | Lista serwerów | Server list | Topologia, zakres węzłów |
+| runtime observation | Pomiar | Measurement | Obserwacja runtime |
+| `verified_observation` | Potwierdzona wersja | Confirmed version | Zweryfikowany runtime |
+| grupa stanów nierozstrzygniętych | Do sprawdzenia | Needs verification | Brakuje informacji |
+| `not_affected` | Niepodatna | Not affected | Nie dotyczy |
+| `partial` | Lista serwerów niepotwierdzona | Server list not confirmed | Częściowo |
+| `unknown` | Nieznana | Unknown | Nieznany |
+| `stale` | Dane nieaktualne | Out of date | Przeterminowane |
+| `pending` | Czeka na pomiar | Awaiting measurement | Oczekuje |
+| `conflict` | Sprzeczne dane | Conflicting data | Konflikt |
+| `divergent` | Różne wersje na serwerach | Version mismatch | Nieoczekiwana różnica |
+| `rollout` | Wdrażanie w toku | Rollout in progress | Rollout w toku |
+| źródło bez kontaktu | Brak danych | No data | Milczy, Silent |
+| finding | Wynik skanera | Finding | Ustalenie, znalezisko |
+| advisory | Biuletyn | Advisory | Advisory, ostrzeżenie |
+| KEV, EPSS | KEV i EPSS | KEV and EPSS | Dane o exploitach |
+| sprawy CRA | Raportowanie CRA | CRA reporting | Zegar zgłoszeń CRA |
+| `final_report` | Sprawozdanie końcowe | Final report | Raport końcowy |
+| przyjęcie alertu | Przypisz do mnie | Assign to me | Potwierdź i przejmij |
+| `security-manager` | Menedżer bezpieczeństwa | Security manager | Security Manager, kierownik bezpieczeństwa |
+| `viewer` | Tylko odczyt | Viewer | Odczyt |
+
+Stan `partial` powstaje tylko wtedy, gdy lista serwerów jest niepotwierdzona, wygasła albo niepełna ([docs/29](29_INSTALLATION_EXPOSURE.md)), dlatego jego nazwa mówi o liście. Serwer jest nazwą ogólną; typ (maszyna wirtualna, kontener, stacja robocza) jest podany obok.
+
+Zostają: kampania, wyjątek, wydanie, SBOM, VEX, CVE oraz dowód, gdy mowa o samym dowodzie. „Nie dotyczy” zostaje w dokumentacji technicznej wydania, bo tam znaczy „punkt nie ma zastosowania”.
+
+## 2. Zasady tekstów
+
+1. Pod tytułem najwyżej jedno krótkie zdanie. Gdy tytuł wystarcza, bez zdania.
+2. Zastrzeżenie raz, w miejscu decyzji, a nie na każdym ekranie.
+3. Tekst mówi, co jest i co zrobić. Bez opisu działania silnika.
+4. Skrócenie nie może usunąć informacji, że czegoś nie wiadomo. Brak danych nigdy nie brzmi jak dobry wynik.
+5. Ta sama rzecz ma tę samą nazwę w menu, na ekranie, w raporcie i na stronie publicznej.
+6. Nowe pojęcie najpierw trafia do tabeli w §1.

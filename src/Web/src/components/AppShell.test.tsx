@@ -31,7 +31,7 @@ describe('AppShell', () => {
   it('opens only the group of the page you are on', () => {
     shell(['administrator']);
     const nav = screen.getByRole('navigation', { name: 'Main navigation' });
-    expect(names(nav)).toEqual(['Overview', 'Ask about data', 'Gap Planner', 'Campaigns']);
+    expect(names(nav)).toEqual(['Overview', 'Ask about data', 'Verification plan', 'Campaigns']);
     expect(within(nav).getByRole('link', { name: 'Campaigns' }).getAttribute('aria-current')).toBe('location');
     expect(
       within(nav)
