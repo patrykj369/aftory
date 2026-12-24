@@ -53,7 +53,7 @@ services:
     command: ["migrate"]
     environment:
       <<: *dotnet-env
-      ConnectionStrings__AftoryMigrations: Host=db;Port=5432;Database=${POSTGRES_DB:-aftory};Username=${POSTGRES_USER:-aftory};Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in infra/compose/.env}
+      ConnectionStrings__AftoryMigrations: Host=db;Port=5432;Gss Encryption Mode=Disable;Database=${POSTGRES_DB:-aftory};Username=${POSTGRES_USER:-aftory};Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in infra/compose/.env}
       Database__ApiRolePassword: ${AFTORY_DB_API_PASSWORD:?Set AFTORY_DB_API_PASSWORD in infra/compose/.env}
       Database__WorkerRolePassword: ${AFTORY_DB_WORKER_PASSWORD:?Set AFTORY_DB_WORKER_PASSWORD in infra/compose/.env}
     depends_on:
@@ -64,7 +64,7 @@ services:
     image: aftory/api:local
     environment:
       <<: [*dotnet-env, *oidc-env]
-      ConnectionStrings__Aftory: Host=db;Port=5432;Database=${POSTGRES_DB:-aftory};Username=aftory_api;Password=${AFTORY_DB_API_PASSWORD:?Set AFTORY_DB_API_PASSWORD in infra/compose/.env}
+      ConnectionStrings__Aftory: Host=db;Port=5432;Gss Encryption Mode=Disable;Database=${POSTGRES_DB:-aftory};Username=aftory_api;Password=${AFTORY_DB_API_PASSWORD:?Set AFTORY_DB_API_PASSWORD in infra/compose/.env}
     depends_on:
       migrate: { condition: service_completed_successfully }
     healthcheck:
@@ -89,7 +89,7 @@ services:
     image: aftory/worker:local
     environment:
       <<: *dotnet-env
-      ConnectionStrings__Aftory: Host=db;Port=5432;Database=${POSTGRES_DB:-aftory};Username=aftory_worker;Password=${AFTORY_DB_WORKER_PASSWORD:?Set AFTORY_DB_WORKER_PASSWORD in infra/compose/.env}
+      ConnectionStrings__Aftory: Host=db;Port=5432;Gss Encryption Mode=Disable;Database=${POSTGRES_DB:-aftory};Username=aftory_worker;Password=${AFTORY_DB_WORKER_PASSWORD:?Set AFTORY_DB_WORKER_PASSWORD in infra/compose/.env}
     depends_on:
       migrate: { condition: service_completed_successfully }
     read_only: true

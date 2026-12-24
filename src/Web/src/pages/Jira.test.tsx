@@ -115,7 +115,7 @@ describe('JiraPanel', () => {
     wrap(
       <JiraPanel tenant={tenant(['administrator'])} client={client({ getJira: vi.fn(() => Promise.resolve({ connection: null, allowedBaseUrls: [] })) })} />,
     );
-    expect(await screen.findByText(/Jira:AllowedBaseUrls/)).toBeTruthy();
+    expect(await screen.findByText(/AFTORY_JIRA_URL_1/)).toBeTruthy();
   });
 
   it('shows the connection without the token and lets a Security Manager read statuses but not change the connection', async () => {

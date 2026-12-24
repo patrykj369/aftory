@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { I18nProvider } from '../i18n/I18nProvider';
-import { MeasurementUse, PipelineUse } from './SourceDetail';
+import { CollectorUse, MeasurementUse, PipelineUse } from './SourceDetail';
 
 afterEach(cleanup);
 
@@ -32,5 +32,21 @@ describe('MeasurementUse', () => {
     expect(commands).not.toMatch(/token/i);
     expect(screen.getByText(/no event is written/)).toBeTruthy();
     expect(screen.getByText(/needs review/)).toBeTruthy();
+  });
+});
+describe('CollectorUse', () => {
+  it('shows one language at a time with the address of this Aftory and the method to allow first', () => {
+    render(
+      <I18nProvider initialLocale="en">
+        <CollectorUse />
+      </I18nProvider>,
+    );
+    expect(screen.getByLabelText('Integration in .NET').textContent).toContain(`"Endpoint": "${window.location.origin}"`);
+    expect(screen.queryByText(/evidence policy first/)).toBeNull();
+
+    fireEvent.change(screen.getByLabelText('Language of the application'), { target: { value: 'php' } });
+    expect(screen.queryByLabelText('Integration in .NET')).toBeNull();
+    expect(screen.getByLabelText(/^Integration in PHP/).textContent).toContain(`'endpoint' => '${window.location.origin}'`);
+    expect(screen.getByText('collector-sdk-php-v1')).toBeTruthy();
   });
 });

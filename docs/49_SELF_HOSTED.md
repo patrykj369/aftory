@@ -166,7 +166,29 @@ Maszyna: 4 rdzenie, 16 GB, Ubuntu 24.04, Docker 29.9, Compose 5.7. Paczka 241 MB
 | Restart bazy | API znów gotowe bez restartu | PASS |
 | Pełne zatrzymanie i start | dane w wolumenach zostają | PASS |
 
-Poza testem: logowanie przez prawdziwego dostawcę OIDC (sprawdzone w PSCP-005 na Keycloaku; w teście adres dostawcy jest fikcyjny, więc sprawdzone jest tylko, że API wymaga sesji) i aktualizacja przez migrację schematu (obie wersje testowe mają ten sam schemat; migracje każdej wersji sprawdza bramka na czystej bazie, a niepowodzenie migracji i cofnięcie sprawdza krok z błędną migracją).
+Logowanie przez prawdziwego dostawcę OIDC sprawdza T-HOST-02 (§8a). Poza testem: aktualizacja przez migrację schematu (obie wersje testowe mają ten sam schemat; migracje każdej wersji sprawdza bramka na czystej bazie, a niepowodzenie migracji i cofnięcie sprawdza krok z błędną migracją).
+
+## 8a. T-HOST-02: pierwszy dzień klienta (PSCP-116)
+
+`scripts/first-day/run.sh` instaluje paczkę według [INSTALL.md](../deploy/guide/INSTALL.md) obok prawdziwego Keycloaka, którego certyfikat pochodzi z prywatnego urzędu, i przechodzi w przeglądarce przez §7 tej instrukcji. Wszystko, co robi administrator, dzieje się przez interfejs. Dane syntetyczne, osobny projekt Compose, porty 127.0.0.1:28080/28443/28444; na końcu wszystko jest usuwane. Wynik i zrzuty ekranu: `artifacts/first-day/`. Potrzebuje Playwrighta z Chromium, dlatego nie należy do `check.sh`; uruchamia się go przed wydaniem.
+
+Przebieg 2026-12-24: **15/15 PASS**.
+
+| Krok | Oczekiwane |
+|---|---|
+| Zaproszenie | `create-tenant` wypisuje cały adres, bez linii logów |
+| Logowanie | Keycloak za prywatnym urzędem certyfikatów (`tls/ca`), zaproszona osoba zostaje administratorem |
+| Pierwsze kroki | przegląd wymienia sześć otwartych kroków |
+| Role | administrator nadaje sobie rolę menedżera bezpieczeństwa, sesja od razu o niej wie |
+| Produkt, baza instalacji | `lab-app`, 13 nowych pozycji z trzech plików CSV |
+| Dwa źródła | zakres, aktywacja i token na stronie źródła |
+| Dane demo | 14 przyjętych wysyłek (wydania, SBOM, wdrożenia, obserwacje) |
+| Oceny | ustalenie pojawia się bez odświeżania strony; jedna osoba tworzy i zatwierdza ocenę; „naprawione” z odwołaniem do dowodu |
+| Wynik | A naprawiony, B i C podatne, D nieznany |
+| Przegląd po wszystkim | bez listy kroków i bez „Brak danych” |
+| Wylogowanie | API odpowiada 401 |
+
+Poza testem: Entra ID i Okta (przepływ OIDC jest ten sam, ale nie był na nich uruchomiony) oraz prawdziwe dane firmy.
 
 ## 9. Ograniczenia
 

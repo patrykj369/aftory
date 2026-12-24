@@ -12,6 +12,9 @@ namespace Aftory.Api.Commands;
 /// </summary>
 internal static class CreateTenantCommand
 {
+    /// <summary>The whole link when the installation knows its address (AFTORY_PUBLIC_URL), otherwise only its path.</summary>
+    internal static string InvitationAddress(string? publicUrl, string token) => $"{publicUrl?.Trim().TrimEnd('/')}/invite#token={token}";
+
     public static async Task<int> RunAsync(IServiceProvider services, string[] args, TextWriter output)
     {
         if (args.Length != 3)
@@ -30,8 +33,8 @@ internal static class CreateTenantCommand
                 var issued = result.Value!;
                 await output.WriteLineAsync($"Tenant created: {issued.TenantId}");
                 await output.WriteLineAsync($"Administrator invitation (single use, expires {issued.ExpiresAt:u}):");
-                await output.WriteLineAsync($"  /invite#token={issued.Token}");
-                await output.WriteLineAsync("Open it on the Aftory web address, sign in, and accept. The token is not stored and cannot be shown again.");
+                await output.WriteLineAsync($"  {InvitationAddress(scope.ServiceProvider.GetRequiredService<IConfiguration>()["Webhooks:PublicUrl"], issued.Token)}");
+                await output.WriteLineAsync("Open it, sign in and accept. The link is not stored and cannot be shown again.");
                 return 0;
             case IdentityError.Conflict:
                 await output.WriteLineAsync($"A tenant with slug '{args[1]}' already exists.");

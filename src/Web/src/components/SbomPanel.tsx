@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { ApiError } from '../api/client';
 import type { Membership } from '../api/identity';
 import * as sbomApi from '../api/sbom';
@@ -29,11 +29,14 @@ export function SbomPanel({
   tenant,
   releaseId,
   canImport,
+  onImported,
   client = sbomApi,
 }: {
   tenant: Membership;
   releaseId: string;
   canImport: boolean;
+  /** Called when a processed upload was accepted. Keep it stable. */
+  onImported?: () => void;
   client?: SbomClient;
 }) {
   const { t, formatDateTime } = useI18n();
@@ -41,6 +44,7 @@ export function SbomPanel({
   const [imports, setImports] = useState<SbomImport[]>([]);
   const [version, setVersion] = useState(0);
   const [polls, setPolls] = useState(0);
+  const known = useRef<number | null>(null);
   const reload = useCallback(() => setVersion((v) => v + 1), []);
 
   useEffect(() => {
@@ -49,9 +53,18 @@ export function SbomPanel({
       (value) => setRevisions({ kind: 'ready', value }),
       () => !controller.signal.aborted && setRevisions({ kind: 'failed' }),
     );
-    client.listSbomImports(tenant.tenantId, releaseId, controller.signal).then(setImports, () => undefined);
+    client.listSbomImports(tenant.tenantId, releaseId, controller.signal).then(
+      (list) => {
+        const accepted = list.filter((i) => i.status === 'accepted').length;
+        // What waits for an assessment changed; the panels next to this one only learn it from here.
+        if (known.current !== null && known.current !== accepted) onImported?.();
+        known.current = accepted;
+        setImports(list);
+      },
+      () => undefined,
+    );
     return () => controller.abort();
-  }, [client, tenant.tenantId, releaseId, version]);
+  }, [client, tenant.tenantId, releaseId, version, onImported]);
 
   // Validation runs in the worker: refresh while an upload is still queued.
   const pending = imports.some((i) => i.status === 'queued' && i.jobState !== 'dead_lettered');

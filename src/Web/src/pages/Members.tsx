@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 import { AddForm } from '../components/AddForm';
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { Fragment, useCallback, useEffect, useState, type FormEvent } from 'react';
 import { ApiError } from '../api/client';
 import * as identityApi from '../api/identity';
 import { roles as allRoles, type IssuedInvitation, type Member, type Membership, type PendingInvitation, type Role } from '../api/identity';
@@ -9,19 +9,32 @@ import type { MessageKey } from '../i18n/messages';
 import { hasAnyRole } from '../session/SessionProvider';
 import { IdpMapping, type IdpMappingApi } from './IdpMapping';
 
-type Api = Pick<typeof identityApi, 'listMembers' | 'listInvitations' | 'createInvitation' | 'revokeMember' | 'invitationLink'> & IdpMappingApi;
+type Api = Pick<typeof identityApi, 'listMembers' | 'listInvitations' | 'createInvitation' | 'revokeMember' | 'changeRoles' | 'invitationLink'> & IdpMappingApi;
 
 type Load<T> = { kind: 'loading' } | { kind: 'ready'; value: T } | { kind: 'failed' };
 
 const roleKey = (r: Role) => `role.${r}` as MessageKey;
 
-export function Members({ tenant, currentUserId, client = identityApi }: { tenant: Membership; currentUserId: string; client?: Api }) {
+export function Members({
+  tenant,
+  currentUserId,
+  onOwnRolesChanged,
+  client = identityApi,
+}: {
+  tenant: Membership;
+  currentUserId: string;
+  /** The rest of the page shows what the signed-in person may do, so it has to learn about new roles. */
+  onOwnRolesChanged?: () => void;
+  client?: Api;
+}) {
   const { t, formatDateTime } = useI18n();
   const isAdmin = hasAnyRole(tenant, 'administrator');
   const [members, setMembers] = useState<Load<Member[]>>({ kind: 'loading' });
   const [pending, setPending] = useState<Load<PendingInvitation[]>>({ kind: 'loading' });
   const [version, setVersion] = useState(0);
   const [confirming, setConfirming] = useState<string | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const reload = useCallback(() => setVersion((v) => v + 1), []);
 
@@ -41,6 +54,19 @@ export function Members({ tenant, currentUserId, client = identityApi }: { tenan
       await client.revokeMember(tenant.tenantId, userId);
       setConfirming(null);
       reload();
+    } catch (e) {
+      setActionError(e instanceof ApiError && e.status === 409 ? t('members.lastAdmin') : t('members.actionFailed'));
+    }
+  };
+
+  const changeRoles = async (userId: string, next: Role[]) => {
+    setActionError(null);
+    try {
+      await client.changeRoles(tenant.tenantId, userId, next);
+      setEditing(null);
+      setSaved(true);
+      reload();
+      if (userId === currentUserId) onOwnRolesChanged?.();
     } catch (e) {
       setActionError(e instanceof ApiError && e.status === 409 ? t('members.lastAdmin') : t('members.actionFailed'));
     }
@@ -68,6 +94,11 @@ export function Members({ tenant, currentUserId, client = identityApi }: { tenan
             {actionError}
           </p>
         )}
+        {saved && !actionError && (
+          <p className="hint" role="status">
+            {t('members.rolesSaved')}
+          </p>
+        )}
         {members.kind === 'ready' && (
           <div className="table-wrap">
             <table className="table">
@@ -86,51 +117,74 @@ export function Members({ tenant, currentUserId, client = identityApi }: { tenan
               </thead>
               <tbody>
                 {members.value.map((m) => (
-                  <tr key={m.userId} className={m.status === 'revoked' ? 'is-muted' : undefined}>
-                    <td>
-                      {m.displayName ?? '—'}
-                      {m.userId === currentUserId && <span className="tag">{t('members.you')}</span>}
-                    </td>
-                    <td className="mono">{m.email ?? '—'}</td>
-                    <td>
-                      {m.roles.map((r) => t(roleKey(r))).join(', ')}
-                      {m.source === 'idp-mapping' && <span className="tag">{t('members.fromIdp')}</span>}
-                    </td>
-                    <td>
-                      {m.status === 'active' ? (
-                        <span className="status status-ok">{t('members.active')}</span>
-                      ) : (
-                        <span className="status status-unknown">
-                          {t('members.revoked')}
-                          {m.revokedAt && (
-                            <time className="hint" dateTime={m.revokedAt}>
-                              {' '}
-                              {formatDateTime(new Date(m.revokedAt))}
-                            </time>
-                          )}
-                        </span>
-                      )}
-                    </td>
-                    {isAdmin && (
-                      <td className="cell-actions">
-                        {m.status === 'active' &&
-                          (confirming === m.userId ? (
-                            <>
-                              <button type="button" className="button-danger" onClick={() => void revoke(m.userId)}>
-                                {t('members.revokeConfirm')}
-                              </button>
-                              <button type="button" className="button-quiet" onClick={() => setConfirming(null)}>
-                                {t('members.cancel')}
-                              </button>
-                            </>
-                          ) : (
-                            <button type="button" className="button-quiet" onClick={() => setConfirming(m.userId)}>
-                              {t('members.revoke')}
-                            </button>
-                          ))}
+                  <Fragment key={m.userId}>
+                    <tr className={m.status === 'revoked' ? 'is-muted' : undefined}>
+                      <td>
+                        {m.displayName ?? '—'}
+                        {m.userId === currentUserId && <span className="tag">{t('members.you')}</span>}
                       </td>
+                      <td className="mono">{m.email ?? '—'}</td>
+                      <td>
+                        {m.roles.map((r) => t(roleKey(r))).join(', ')}
+                        {m.source === 'idp-mapping' && <span className="tag">{t('members.fromIdp')}</span>}
+                      </td>
+                      <td>
+                        {m.status === 'active' ? (
+                          <span className="status status-ok">{t('members.active')}</span>
+                        ) : (
+                          <span className="status status-unknown">
+                            {t('members.revoked')}
+                            {m.revokedAt && (
+                              <time className="hint" dateTime={m.revokedAt}>
+                                {' '}
+                                {formatDateTime(new Date(m.revokedAt))}
+                              </time>
+                            )}
+                          </span>
+                        )}
+                      </td>
+                      {isAdmin && (
+                        <td className="cell-actions">
+                          {m.status === 'active' &&
+                            (confirming === m.userId ? (
+                              <>
+                                <button type="button" className="button-danger" onClick={() => void revoke(m.userId)}>
+                                  {t('members.revokeConfirm')}
+                                </button>
+                                <button type="button" className="button-quiet" onClick={() => setConfirming(null)}>
+                                  {t('members.cancel')}
+                                </button>
+                              </>
+                            ) : (
+                              <>
+                                <button
+                                  type="button"
+                                  className="button-quiet"
+                                  aria-expanded={editing === m.userId}
+                                  onClick={() => {
+                                    setSaved(false);
+                                    setActionError(null);
+                                    setEditing(editing === m.userId ? null : m.userId);
+                                  }}
+                                >
+                                  {t('members.changeRoles')}
+                                </button>
+                                <button type="button" className="button-quiet" onClick={() => setConfirming(m.userId)}>
+                                  {t('members.revoke')}
+                                </button>
+                              </>
+                            ))}
+                        </td>
+                      )}
+                    </tr>
+                    {editing === m.userId && (
+                      <tr>
+                        <td colSpan={5}>
+                          <RolesForm member={m} onSave={(next) => changeRoles(m.userId, next)} onCancel={() => setEditing(null)} />
+                        </td>
+                      </tr>
                     )}
-                  </tr>
+                  </Fragment>
                 ))}
               </tbody>
             </table>
@@ -161,6 +215,46 @@ export function Members({ tenant, currentUserId, client = identityApi }: { tenan
         )}
       </section>
     </>
+  );
+}
+
+function RolesForm({ member, onSave, onCancel }: { member: Member; onSave: (next: Role[]) => Promise<void>; onCancel: () => void }) {
+  const { t } = useI18n();
+  const [selected, setSelected] = useState<Role[]>(member.roles);
+  const [busy, setBusy] = useState(false);
+  if (member.source === 'idp-mapping') return <p className="hint">{t('members.managedByIdp')}</p>;
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    await onSave(allRoles.filter((r) => selected.includes(r)));
+    setBusy(false);
+  };
+  return (
+    <form className="form" onSubmit={(e) => void submit(e)}>
+      <fieldset className="roles">
+        <legend>{t('members.rolesFor').replace('{name}', member.displayName ?? member.email ?? '—')}</legend>
+        {allRoles.map((r) => (
+          <label key={r} className="check">
+            <input
+              type="checkbox"
+              checked={selected.includes(r)}
+              onChange={(e) => setSelected((s) => (e.target.checked ? [...s, r] : s.filter((x) => x !== r)))}
+            />
+            {t(roleKey(r))}
+          </label>
+        ))}
+      </fieldset>
+      <p className="hint">{t('members.rolesHint')}</p>
+      {selected.length === 0 && <p className="hint">{t('invite.pickRole')}</p>}
+      <div className="actions-row">
+        <button type="submit" className="button-primary" disabled={busy || selected.length === 0}>
+          {t('members.saveRoles')}
+        </button>
+        <button type="button" className="button-quiet" onClick={onCancel}>
+          {t('members.cancel')}
+        </button>
+      </div>
+    </form>
   );
 }
 
@@ -246,7 +340,10 @@ function InviteForm({ tenant, client, onCreated }: { tenant: Membership; client:
               type="button"
               className="button-secondary"
               onClick={() => {
-                navigator.clipboard?.writeText(link).then(() => setCopied(true), () => setCopied(false));
+                navigator.clipboard?.writeText(link).then(
+                  () => setCopied(true),
+                  () => setCopied(false),
+                );
               }}
             >
               {copied ? t('invite.copied') : t('invite.copy')}

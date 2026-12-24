@@ -56,7 +56,9 @@ internal sealed class MembershipConfiguration : IEntityTypeConfiguration<Members
         b.Property(x => x.CreatedAt).HasColumnName("created_at");
         b.Property(x => x.RevokedAt).HasColumnName("revoked_at");
         b.Property(x => x.RevokedBy).HasColumnName("revoked_by");
-        b.Property(x => x.Source).HasColumnName("source").HasDefaultValue(MembershipSource.Invitation);
+        b.Property(x => x.Source).HasColumnName("source").HasDefaultValue(MembershipSource.Invitation)
+            // The default only filled old rows; every insert writes the value, so EF must not guess (and warn) about 0.
+            .HasSentinel((MembershipSource)(-1));
         b.HasIndex(x => x.UserId);
         b.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);

@@ -367,14 +367,20 @@ describe('SourceDetail', () => {
     expect(within(section).getByText(/AddAftoryCollector/)).toBeTruthy();
     expect(within(section).getByText('AFTORY_COLLECTOR_TOKEN')).toBeTruthy();
     expect(within(section).getByText('AFTORY_COLLECTOR_DISABLED=true')).toBeTruthy();
-    expect(within(section).getByLabelText('Integration in the JVM (Java agent)').textContent).toContain('-javaagent:aftory-collector.jar');
-    expect(within(section).getByLabelText(/Integration in Python/).textContent).toContain('aftory_collector.start(');
-    expect(within(section).getByLabelText(/Integration in Node.js/).textContent).toContain("from 'aftory-collector'");
-    expect(within(section).getByLabelText(/Integration in C and C\+\+/).textContent).toContain('aftory_collector_start(&options);');
-    expect(within(section).getByLabelText(/Integration in PHP/).textContent).toContain('Collector::start([');
-    expect(within(section).getByText(/collector-sdk-native-v1 \(C, C\+\+, Go and Rust\) or collector-sdk-php-v1/)).toBeTruthy();
-    expect(within(section).getByLabelText(/Integration in Go/).textContent).toContain('collector.Start(collector.Options{');
-    expect(within(section).getByLabelText(/Integration in Rust/).textContent).toContain('aftory_collector::start(');
+    const languages: [string, RegExp, string, string][] = [
+      ['jvm', /Integration in the JVM/, '-javaagent:aftory-collector.jar', 'collector-sdk-jvm-v1'],
+      ['python', /Integration in Python/, 'aftory_collector.start(', 'collector-sdk-python-v1'],
+      ['node', /Integration in Node.js/, "from 'aftory-collector'", 'collector-sdk-node-v1'],
+      ['native', /Integration in C and C\+\+/, 'aftory_collector_start(&options);', 'collector-sdk-native-v1'],
+      ['php', /Integration in PHP/, 'Collector::start([', 'collector-sdk-php-v1'],
+      ['go', /Integration in Go/, 'collector.Start(collector.Options{', 'collector-sdk-native-v1'],
+      ['rust', /Integration in Rust/, 'aftory_collector::start(', 'collector-sdk-native-v1'],
+    ];
+    for (const [value, label, start, method] of languages) {
+      fireEvent.change(within(section).getByLabelText('Language of the application'), { target: { value } });
+      expect(within(section).getByLabelText(label).textContent).toContain(start);
+      expect(within(section).getByText(method)).toBeTruthy();
+    }
   });
 });
 

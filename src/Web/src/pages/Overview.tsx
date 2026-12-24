@@ -1,13 +1,16 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 import { useCallback, useEffect, useState } from 'react';
-import type { Membership } from '../api/identity';
+import { listMembers, type Membership } from '../api/identity';
 import { decidedStates, undecidedStates } from '../api/impact';
 import type { InstallationState } from '../api/installedBase';
 import { getFleet, type Fleet as FleetData } from '../api/fleet';
+import { listProducts } from '../api/products';
 import { getOverview, type Overview as OverviewData } from '../api/reports';
+import { listSources } from '../api/sources';
 import { fetchSystemInfo, type SystemInfo } from '../api/system';
 import { AfiFigure } from '../components/Brand';
 import { stateTag } from '../components/Exposure';
+import { FirstSteps, firstStepsOpen, useFirstSteps, type FirstStepsClient } from '../components/FirstSteps';
 import { MetricStrip } from '../components/Metric';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
@@ -22,6 +25,8 @@ type ApiState =
 
 type OverviewState = { kind: 'loading' } | { kind: 'failed' } | { kind: 'ready'; value: OverviewData };
 
+const firstStepsApi: FirstStepsClient = { listMembers, listProducts, listSources };
+
 /**
  * The start page (docs/04): campaigns that need someone, ordered by urgency, with their live state counts; results
  * about to expire; sources that are silent or stopped; failing jobs. Every number is computed on request.
@@ -31,11 +36,13 @@ export function Overview({
   loadInfo = fetchSystemInfo,
   loadOverview = getOverview,
   loadFleet = getFleet,
+  firstSteps = firstStepsApi,
 }: {
   tenant?: Membership | null;
   loadInfo?: typeof fetchSystemInfo;
   loadOverview?: typeof getOverview;
   loadFleet?: typeof getFleet;
+  firstSteps?: FirstStepsClient;
 }) {
   const { t, formatDateTime } = useI18n();
   const [state, setState] = useState<ApiState>({ kind: 'checking' });
@@ -70,6 +77,8 @@ export function Overview({
     return () => controller.abort();
   }, [loadFleet, tenant, attempt]);
 
+  const steps = useFirstSteps(tenant, fleet, firstSteps);
+
   const retry = useCallback(() => {
     setState({ kind: 'checking' });
     setAttempt((n) => n + 1);
@@ -80,6 +89,8 @@ export function Overview({
   const allReleases = data ? sum(data.totals, Object.keys(data.totals)) : 0;
   const canSeeSources = tenant ? hasAnyRole(tenant, 'administrator', 'security-manager') : false;
   const empty = data !== null && data.campaigns.length === 0 && data.sources.length === 0 && data.jobs.failing + data.jobs.deadLettered === 0;
+  // Somebody who already ran a campaign knows the way around.
+  const showSteps = data !== null && data.campaigns.length + data.closedCampaigns === 0 && firstStepsOpen(steps);
 
   return (
     <>
@@ -94,6 +105,8 @@ export function Overview({
           {t('overview.failed')}
         </p>
       )}
+
+      {showSteps && steps && <FirstSteps done={steps} />}
 
       {data && !empty && (
         <section className="panel" aria-labelledby="overview-attention">
@@ -322,7 +335,7 @@ export function Overview({
         )}
       </section>
 
-      {(!tenant || empty) && (
+      {(!tenant || (empty && !showSteps && fleet?.installations === 0)) && (
         <section className="empty" aria-labelledby="empty-title">
           <span className="empty__afi">
             <AfiFigure />

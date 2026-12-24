@@ -25,6 +25,7 @@ function client(overrides: Partial<Parameters<typeof Members>[0]['client']> = {}
     listMembers: vi.fn(() => Promise.resolve([alice, olga])),
     listInvitations: vi.fn(() => Promise.resolve([])),
     createInvitation: vi.fn(() => Promise.resolve({ id: 'i1', token: 'T'.repeat(43), roles: ['viewer' as const], expiresAt: '2026-12-08T10:00:00Z' })),
+    changeRoles: vi.fn(() => Promise.resolve(olga)),
     revokeMember: vi.fn(() => Promise.resolve({ ...olga, status: 'revoked' as const })),
     invitationLink: (token: string) => `https://aftory.test/invite#token=${token}`,
     getIdpMapping: vi.fn(() => Promise.resolve(noMapping)),
@@ -33,10 +34,10 @@ function client(overrides: Partial<Parameters<typeof Members>[0]['client']> = {}
   };
 }
 
-const renderMembers = (roles: Membership['roles'], api = client()) => {
+const renderMembers = (roles: Membership['roles'], api = client(), onOwnRolesChanged?: () => void) => {
   render(
     <I18nProvider initialLocale="en">
-      <Members tenant={tenant(roles)} currentUserId="u1" client={api} />
+      <Members tenant={tenant(roles)} currentUserId="u1" client={api} onOwnRolesChanged={onOwnRolesChanged} />
     </I18nProvider>,
   );
   return api;
@@ -52,12 +53,51 @@ describe('Members', () => {
     expect(within(rowOf(screen.getByText('Alice'))).getByText('you')).toBeTruthy();
   });
 
+  it('lets the first administrator take the security manager role too, and tells the session', async () => {
+    const own = vi.fn();
+    const api = renderMembers(['administrator'], client(), own);
+
+    fireEvent.click(within(rowOf(await screen.findByText('Alice'))).getByRole('button', { name: 'Change roles' }));
+    const form = screen.getByRole('group', { name: 'Roles of Alice' });
+    expect((within(form).getByLabelText('Administrator') as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(within(form).getByLabelText('Security manager'));
+    fireEvent.click(screen.getByRole('button', { name: 'Save roles' }));
+
+    expect(await screen.findByText(/Roles saved/)).toBeTruthy();
+    expect(api.changeRoles).toHaveBeenCalledWith('t1', 'u1', ['administrator', 'security-manager']);
+    expect(own).toHaveBeenCalledOnce();
+    expect(screen.queryByRole('group', { name: 'Roles of Alice' })).toBeNull();
+  });
+
+  it('does not save an empty set of roles and explains a refused change', async () => {
+    const api = renderMembers(['administrator'], client({ changeRoles: vi.fn(() => Promise.reject(new ApiError(409, 'x'))) }));
+
+    fireEvent.click(within(rowOf(await screen.findByText('Alice'))).getByRole('button', { name: 'Change roles' }));
+    const form = screen.getByRole('group', { name: 'Roles of Alice' });
+    fireEvent.click(within(form).getByLabelText('Administrator'));
+    const save = screen.getByRole('button', { name: 'Save roles' }) as HTMLButtonElement;
+    expect(save.disabled).toBe(true);
+    fireEvent.click(within(form).getByLabelText('Viewer'));
+    fireEvent.click(save);
+    expect(await screen.findByText('An organisation must keep at least one active administrator.')).toBeTruthy();
+    expect(api.changeRoles).toHaveBeenCalledOnce();
+  });
+
+  it('sends administrators to the identity provider for roles that come from its groups', async () => {
+    renderMembers(['administrator'], client({ listMembers: vi.fn(() => Promise.resolve([alice, { ...olga, source: 'idp-mapping' as const }])) }));
+
+    fireEvent.click(within(rowOf(await screen.findByText('Olga'))).getByRole('button', { name: 'Change roles' }));
+    expect(screen.getByText(/come from the groups in your identity provider/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Save roles' })).toBeNull();
+  });
+
   it('shows no invite form or revoke buttons to a security manager', async () => {
     renderMembers(['security-manager']);
 
     await screen.findByText('Olga');
     expect(screen.queryByRole('heading', { name: 'Invite a member' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Revoke access' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Change roles' })).toBeNull();
   });
 
   it('asks for confirmation before revoking, then reloads', async () => {

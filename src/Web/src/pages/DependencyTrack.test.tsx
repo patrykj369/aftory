@@ -159,7 +159,7 @@ describe('DependencyTrackPanel', () => {
   it('tells administrators when no server is allowed and others that nothing is connected', async () => {
     const none = () => client({ getDependencyTrack: vi.fn(() => Promise.resolve({ connection: null, allowedBaseUrls: [] })) });
     renderPanel(['administrator'], none());
-    expect(await screen.findByText(/DependencyTrack:AllowedBaseUrls/)).toBeTruthy();
+    expect(await screen.findByText(/AFTORY_DEPENDENCY_TRACK_URL_1/)).toBeTruthy();
     cleanup();
     renderPanel(['security-manager'], none());
     expect(await screen.findByText('Not connected. An administrator connects the server.')).toBeTruthy();

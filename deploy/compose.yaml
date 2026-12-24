@@ -63,7 +63,7 @@ services:
     command: ["migrate"]
     environment:
       <<: *dotnet-env
-      ConnectionStrings__AftoryMigrations: Host=db;Port=5432;Database=${POSTGRES_DB:-aftory};Username=${POSTGRES_USER:-aftory};Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      ConnectionStrings__AftoryMigrations: Host=db;Port=5432;Gss Encryption Mode=Disable;Database=${POSTGRES_DB:-aftory};Username=${POSTGRES_USER:-aftory};Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       # Creates or updates the runtime roles with these passwords on every start.
       Database__ApiRolePassword: ${AFTORY_DB_API_PASSWORD:?Set AFTORY_DB_API_PASSWORD in .env (aftoryctl generates it)}
       Database__WorkerRolePassword: ${AFTORY_DB_WORKER_PASSWORD:?Set AFTORY_DB_WORKER_PASSWORD in .env (aftoryctl generates it)}
@@ -76,7 +76,7 @@ services:
     image: ${AFTORY_IMAGE_PREFIX:-aftory}/api:${AFTORY_VERSION:?Set AFTORY_VERSION in .env}
     environment:
       <<: *dotnet-env
-      ConnectionStrings__Aftory: Host=db;Port=5432;Database=${POSTGRES_DB:-aftory};Username=aftory_api;Password=${AFTORY_DB_API_PASSWORD:?Set AFTORY_DB_API_PASSWORD in .env}
+      ConnectionStrings__Aftory: Host=db;Port=5432;Gss Encryption Mode=Disable;Database=${POSTGRES_DB:-aftory};Username=aftory_api;Password=${AFTORY_DB_API_PASSWORD:?Set AFTORY_DB_API_PASSWORD in .env}
       Authentication__Oidc__Authority: ${AFTORY_OIDC_AUTHORITY:?Set AFTORY_OIDC_AUTHORITY in .env (your identity provider)}
       Authentication__Oidc__ClientId: ${AFTORY_OIDC_CLIENT_ID:?Set AFTORY_OIDC_CLIENT_ID in .env}
       Authentication__Oidc__ClientSecret: ${AFTORY_OIDC_CLIENT_SECRET:?Set AFTORY_OIDC_CLIENT_SECRET in .env}
@@ -161,7 +161,7 @@ services:
       replicas: ${AFTORY_WORKERS:-1}
     environment:
       <<: *dotnet-env
-      ConnectionStrings__Aftory: Host=db;Port=5432;Database=${POSTGRES_DB:-aftory};Username=aftory_worker;Password=${AFTORY_DB_WORKER_PASSWORD:?Set AFTORY_DB_WORKER_PASSWORD in .env}
+      ConnectionStrings__Aftory: Host=db;Port=5432;Gss Encryption Mode=Disable;Database=${POSTGRES_DB:-aftory};Username=aftory_worker;Password=${AFTORY_DB_WORKER_PASSWORD:?Set AFTORY_DB_WORKER_PASSWORD in .env}
       # Outgoing webhooks (PSCP-086, docs/55): hosts organisations may send to, and the address messages link to.
       Webhooks__AllowedHosts: ${AFTORY_WEBHOOK_HOSTS:-}
       Webhooks__AllowHttp: ${AFTORY_WEBHOOK_ALLOW_HTTP:-false}
