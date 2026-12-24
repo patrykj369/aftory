@@ -57,7 +57,7 @@ Limit pilnują dwa miejsca: `InstalledBaseRegistry.CreateInstallationAsync` i `I
 
 ## 5. W aplikacji
 
-Menu konta → **Licencja**, tylko administrator organizacji. Strona pokazuje, co obejmuje licencja, dla kogo jest wystawiona i do kiedy, przyjmuje klucz, przełącza odnawianie i przyjmuje oświadczenie. Klucz innej licencji zastępuje obecny dopiero po potwierdzeniu.
+**Ustawienia → Licencja**, tylko administrator organizacji. Strona pokazuje, co obejmuje licencja, dla kogo jest wystawiona i do kiedy, przyjmuje klucz, przełącza odnawianie i przyjmuje oświadczenie. Klucz innej licencji zastępuje obecny dopiero po potwierdzeniu.
 
 Licencja dotyczy serwera, nie organizacji. Przy kilku organizacjach na jednym serwerze każdy ich administrator widzi łączną liczbę aktywnych instalacji i może dodać klucz. Nie widzi, ile ma która organizacja. Zmiany są w audycie organizacji, której administrator je zrobił.
 

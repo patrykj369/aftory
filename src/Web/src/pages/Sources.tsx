@@ -30,7 +30,7 @@ export const sourceStatusClass: Record<Source['status'], string> = {
   revoked: 'status status-unknown',
 };
 
-/** Evidence sources and the evidence policy (FR-040). Administrators manage them, Security Managers read. */
+/** Evidence sources (FR-040). Administrators manage them, Security Managers read. */
 export function Sources({ tenant, client = sourcesApi }: { tenant: Membership; client?: SourcesClient }) {
   const { t, formatDateTime } = useI18n();
   const isAdmin = hasAnyRole(tenant, 'administrator');
@@ -119,7 +119,6 @@ export function Sources({ tenant, client = sourcesApi }: { tenant: Membership; c
       </section>
 
       {isAdmin && <CreateSource tenant={tenant} client={client} />}
-      <PolicyPanel tenant={tenant} client={client} canEdit={isAdmin} />
     </>
   );
 }
@@ -230,8 +229,10 @@ function CreateSource({ tenant, client }: { tenant: Membership; client: SourcesC
   );
 }
 
-function PolicyPanel({ tenant, client, canEdit }: { tenant: Membership; client: SourcesClient; canEdit: boolean }) {
+/** How long a measurement stays valid and which methods count. Administrators change it, security managers read. */
+export function EvidencePolicyPage({ tenant, client = sourcesApi }: { tenant: Membership; client?: SourcesClient }) {
   const { t, formatDateTime } = useI18n();
+  const canEdit = hasAnyRole(tenant, 'administrator');
   const [policy, setPolicy] = useState<Load<EvidencePolicy>>({ kind: 'loading' });
   const [version, setVersion] = useState(0);
   const [form, setForm] = useState<{ hours: string; tolerance: string; window: string; methods: string; note: string; signedOffline: boolean } | null>(null);
@@ -286,99 +287,101 @@ function PolicyPanel({ tenant, client, canEdit }: { tenant: Membership; client: 
 
   const p = policy.kind === 'ready' ? policy.value : null;
   return (
-    <section className="panel" aria-labelledby="policy-title">
-      <div>
-        <h2 id="policy-title">{t('policy.title')}</h2>
-        <p className="hint">{t('policy.lead')}</p>
-      </div>
-      {policy.kind === 'failed' && (
-        <p className="notice" role="alert">
-          {t('product.failed')}
-        </p>
-      )}
-      {p && (
-        <p className="hint">
-          {p.isDefault
-            ? t('policy.default')
-            : t('policy.revision')
-                .replace('{n}', String(p.revision))
-                .replace('{time}', p.createdAt ? formatDateTime(new Date(p.createdAt)) : '')}
-        </p>
-      )}
-      {p && !canEdit && (
-        <dl className="facts">
-          <div>
-            <dt>{t('policy.validity')}</dt>
-            <dd>{t('policy.hours').replace('{n}', String(p.runtimeValidityHours))}</dd>
-          </div>
-          <div>
-            <dt>{t('policy.tolerance')}</dt>
-            <dd>{t('policy.seconds').replace('{n}', String(p.futureToleranceSeconds))}</dd>
-          </div>
-          <div>
-            <dt>{t('policy.window')}</dt>
-            <dd>{t('policy.minutes').replace('{n}', String(p.conflictWindowMinutes))}</dd>
-          </div>
-          <div className="facts__wide">
-            <dt>{t('policy.methods')}</dt>
-            <dd className="mono">{p.runtimeMethods.join(', ')}</dd>
-          </div>
-          <div className="facts__wide">
-            <dt>{t('policy.signedOffline')}</dt>
-            <dd>{t(p.signedOfflineReports ? 'policy.signedOffline.on' : 'policy.signedOffline.off')}</dd>
-          </div>
-        </dl>
-      )}
-      {p && canEdit && form && (
-        <form className="form" onSubmit={(e) => void save(e)}>
-          <div className="form-row form-row--three">
-            <label className="field">
-              <span>{t('policy.validity')}</span>
-              <input type="number" min={1} max={720} value={form.hours} onChange={(e) => setForm({ ...form, hours: e.target.value })} />
-            </label>
-            <label className="field">
-              <span>{t('policy.tolerance')}</span>
-              <input type="number" min={0} max={3600} value={form.tolerance} onChange={(e) => setForm({ ...form, tolerance: e.target.value })} />
-            </label>
-            <label className="field">
-              <span>{t('policy.window')}</span>
-              <input type="number" min={1} max={1440} value={form.window} onChange={(e) => setForm({ ...form, window: e.target.value })} />
-            </label>
-          </div>
-          <label className="field">
-            <span>{t('policy.methods')}</span>
-            <textarea rows={2} value={form.methods} onChange={(e) => setForm({ ...form, methods: e.target.value })} />
-          </label>
-          <label className="check">
-            <input type="checkbox" checked={form.signedOffline} onChange={(e) => setForm({ ...form, signedOffline: e.target.checked })} />
-            {t('policy.signedOffline')}
-          </label>
-          <p className="hint">{t('policy.signedOfflineHint')}</p>
-          <label className="field">
-            <span>{t('policy.note')}</span>
-            <input value={form.note} maxLength={1000} onChange={(e) => setForm({ ...form, note: e.target.value })} />
-          </label>
-          {message && (
-            <div className={message.error ? 'notice' : 'hint'} role={message.error ? 'alert' : 'status'}>
-              <p>{message.text}</p>
-              {message.fields && message.fields.length > 0 && (
-                <ul className="field-errors">
-                  {message.fields.map(([f, m]) => (
-                    <li key={f}>
-                      <span className="mono">{f}</span>: {m.join(' ')}
-                    </li>
-                  ))}
-                </ul>
-              )}
+    <>
+      <header className="page-header">
+        <h1 id="policy-title">{t('policy.title')}</h1>
+        <p className="lead">{t('policy.lead')}</p>
+      </header>
+      <section className="panel" aria-labelledby="policy-title">
+        {policy.kind === 'failed' && (
+          <p className="notice" role="alert">
+            {t('product.failed')}
+          </p>
+        )}
+        {p && (
+          <p className="hint">
+            {p.isDefault
+              ? t('policy.default')
+              : t('policy.revision')
+                  .replace('{n}', String(p.revision))
+                  .replace('{time}', p.createdAt ? formatDateTime(new Date(p.createdAt)) : '')}
+          </p>
+        )}
+        {p && !canEdit && (
+          <dl className="facts">
+            <div>
+              <dt>{t('policy.validity')}</dt>
+              <dd>{t('policy.hours').replace('{n}', String(p.runtimeValidityHours))}</dd>
             </div>
-          )}
-          <div>
-            <button type="submit" className="button-secondary">
-              {t('policy.save').replace('{n}', String(p.revision + 1))}
-            </button>
-          </div>
-        </form>
-      )}
-    </section>
+            <div>
+              <dt>{t('policy.tolerance')}</dt>
+              <dd>{t('policy.seconds').replace('{n}', String(p.futureToleranceSeconds))}</dd>
+            </div>
+            <div>
+              <dt>{t('policy.window')}</dt>
+              <dd>{t('policy.minutes').replace('{n}', String(p.conflictWindowMinutes))}</dd>
+            </div>
+            <div className="facts__wide">
+              <dt>{t('policy.methods')}</dt>
+              <dd className="mono">{p.runtimeMethods.join(', ')}</dd>
+            </div>
+            <div className="facts__wide">
+              <dt>{t('policy.signedOffline')}</dt>
+              <dd>{t(p.signedOfflineReports ? 'policy.signedOffline.on' : 'policy.signedOffline.off')}</dd>
+            </div>
+          </dl>
+        )}
+        {p && canEdit && form && (
+          <form className="form" onSubmit={(e) => void save(e)}>
+            <div className="form-row form-row--three">
+              <label className="field">
+                <span>{t('policy.validity')}</span>
+                <input type="number" min={1} max={720} value={form.hours} onChange={(e) => setForm({ ...form, hours: e.target.value })} />
+              </label>
+              <label className="field">
+                <span>{t('policy.tolerance')}</span>
+                <input type="number" min={0} max={3600} value={form.tolerance} onChange={(e) => setForm({ ...form, tolerance: e.target.value })} />
+              </label>
+              <label className="field">
+                <span>{t('policy.window')}</span>
+                <input type="number" min={1} max={1440} value={form.window} onChange={(e) => setForm({ ...form, window: e.target.value })} />
+              </label>
+            </div>
+            <label className="field">
+              <span>{t('policy.methods')}</span>
+              <textarea rows={2} value={form.methods} onChange={(e) => setForm({ ...form, methods: e.target.value })} />
+            </label>
+            <label className="check">
+              <input type="checkbox" checked={form.signedOffline} onChange={(e) => setForm({ ...form, signedOffline: e.target.checked })} />
+              {t('policy.signedOffline')}
+            </label>
+            <p className="hint">{t('policy.signedOfflineHint')}</p>
+            <label className="field">
+              <span>{t('policy.note')}</span>
+              <input value={form.note} maxLength={1000} onChange={(e) => setForm({ ...form, note: e.target.value })} />
+            </label>
+            {message && (
+              <div className={message.error ? 'notice' : 'hint'} role={message.error ? 'alert' : 'status'}>
+                <p>{message.text}</p>
+                {message.fields && message.fields.length > 0 && (
+                  <ul className="field-errors">
+                    {message.fields.map(([f, m]) => (
+                      <li key={f}>
+                        <span className="mono">{f}</span>: {m.join(' ')}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+            <div>
+              <button type="submit" className="button-secondary">
+                {t('policy.save').replace('{n}', String(p.revision + 1))}
+              </button>
+            </div>
+          </form>
+        )}
+      </section>
+    </>
   );
 }

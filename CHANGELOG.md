@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 -->
 # Aftory changelog
 
-Release notes shown in the application (account menu → Version and changes) and shipped in every release bundle. Each version
+Release notes shown in the application (Settings → Version and changes) and shipped in every release bundle. Each version
 has a heading `## <version> (<YYYY-MM-DD>)`, or `## Unreleased` for work not yet in a release, then the items in English
 (`### en`) and in Polish (`### pl`), one `- ` line per change, written for the people who use and run Aftory.
 `scripts/release.sh <version>` refuses to build a bundle without a dated section for that version. Plain text only:
@@ -11,10 +11,14 @@ the application shows it as text, never as HTML. Format and rules: docs/49 §6a.
 
 ### en
 
+- A shorter menu: daily work in eight entries, everything that is set up once under Settings, screens of one subject side by side at the top. Every address works as before. Questions about data are behind the Ask button at the top right.
+- Clearer words: one name for one thing across screens and reports, for example verification plan instead of Gap Planner and measurement instead of runtime observation.
 - Licence for companies: the bundle now holds the Aftory Community licence (AFTORY_COMMUNITY.en.md), free for up to 10 active installations once confirmed by email. SECURITY_INFORMATION.md states at least one year of support from the first public release.
 
 ### pl
 
+- Krótsze menu: codzienna praca w ośmiu pozycjach, wszystko, co ustawia się raz, w Ustawieniach, a ekrany jednego tematu obok siebie na górze strony. Wszystkie adresy działają jak dotąd. Pytania o dane są pod przyciskiem Zapytaj u góry po prawej.
+- Jaśniejsze słowa: jedna nazwa na jedną rzecz na ekranach i w raportach, na przykład plan weryfikacji zamiast planera luk i pomiar zamiast obserwacji runtime.
 - Licencja dla firm: w paczce jest licencja Aftory Community (AFTORY_COMMUNITY.md), bezpłatna do 10 aktywnych instalacji po potwierdzeniu e-mailem. SECURITY_INFORMATION.md podaje co najmniej rok wsparcia od pierwszego publicznego wydania.
 
 ## 0.1.0-rc.1 (2026-12-24)

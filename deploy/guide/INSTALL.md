@@ -101,7 +101,7 @@ cd /opt/aftory && ./aftoryctl upgrade /tmp/aftory-0.2.0
 - **If anything fails after the backup, `aftoryctl` goes back by itself** to the previous version and its data.
 - **If you find a problem later,** run `./aftoryctl rollback --yes`. Everything written since the upgrade is lost, because an older version cannot work with a newer database.
 
-Aftory does not look for new versions on the internet. Follow the place you downloaded it from. After an upgrade, administrators see what changed under **Version and changes** in the account menu.
+Aftory does not look for new versions on the internet. Follow the place you downloaded it from. After an upgrade, administrators see what changed under **Settings → Version and changes**.
 
 ## 7. Checking, trying out, removing
 

@@ -5,7 +5,7 @@ Stan 2026-12-20: zaimplementowane w PR, do akceptacji. Wymagania: FR-090–091, 
 
 ## 1. Granice
 
-- Adaptery w tym dokumencie dostarcza **operator instalacji**. Organizacja wybiera jeden z nich po nazwie (Organizacja → AI). Od PSCP-095 organizacja może też dodać własną usługę zewnętrzną z zaszyfrowanym kluczem, pod adresem z listy operatora ([docs/73](73_AI_PRIVACY.md) §2).
+- Adaptery w tym dokumencie dostarcza **operator instalacji**. Organizacja wybiera jeden z nich po nazwie (Ustawienia → AI). Od PSCP-095 organizacja może też dodać własną usługę zewnętrzną z zaszyfrowanym kluczem, pod adresem z listy operatora ([docs/73](73_AI_PRIVACY.md) §2).
 - W PSCP-094 tryb `external_allowed` był odrzucany, a dane organizacji szły tylko do adaptera syntetycznego (`privacy_gate`). PSCP-095 otworzył oba, z limitem tokenów, zgodą na kategorie danych i redakcją (docs/73).
 - **Brak niejawnego fallbacku**: zadanie wykonuje się na adapterze zapisanym w zadaniu albo kończy się błędem tego adaptera. Nie ma kolejności zapasowej ani przełączania na inną usługę.
 - Aftory nie instaluje modeli, nie dołącza wag i nie zakłada kont. Serwer modelu (Ollama, vLLM, LM Studio itd.) uruchamia operator poza Aftory.

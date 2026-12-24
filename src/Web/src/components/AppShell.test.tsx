@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Me, Membership } from '../api/identity';
 import { I18nProvider } from '../i18n/I18nProvider';
+import { inSettings, isWithin, menu, settings } from '../navigation';
 import { AppShell, initials } from './AppShell';
 
 afterEach(cleanup);
@@ -22,89 +23,77 @@ const shell = (roles: Membership['roles'], path = '/campaigns/c1', locale: 'en' 
 };
 
 describe('AppShell', () => {
-  const groupButton = (name: string) => screen.getByRole('button', { name });
   const names = (list: HTMLElement) =>
     within(list)
       .getAllByRole('link')
       .map((a) => a.textContent);
+  const main = () => screen.getByRole('main');
 
-  it('opens only the group of the page you are on', () => {
+  it('shows daily work in the menu, with the settings last, and marks where you are', () => {
     shell(['administrator']);
     const nav = screen.getByRole('navigation', { name: 'Main navigation' });
-    expect(names(nav)).toEqual(['Overview', 'Ask about data', 'Verification plan', 'Campaigns']);
-    expect(within(nav).getByRole('link', { name: 'Campaigns' }).getAttribute('aria-current')).toBe('location');
-    expect(
-      within(nav)
-        .getAllByRole('button')
-        .map((b) => [b.textContent, b.getAttribute('aria-expanded')]),
-    ).toEqual([
-      ['Products and fleet', 'false'],
-      ['Vulnerabilities and alerts', 'false'],
-      ['Planning and campaigns', 'true'],
-      ['Notices and reports', 'false'],
-      ['Evidence sources', 'false'],
-      ['Organisation', 'false'],
-    ]);
-  });
-
-  it('opens and folds a group by its name and says when your page is inside a folded one', () => {
-    shell(['administrator']);
-    const nav = screen.getByRole('navigation', { name: 'Main navigation' });
-    fireEvent.click(groupButton('Notices and reports'));
-    expect(names(within(nav).getByRole('list', { name: 'Notices and reports' }))).toEqual([
-      'Customer notices',
-      'Public advisories',
-      'Vulnerability reports',
+    expect(names(nav)).toEqual([
+      'Overview',
+      'Vulnerabilities',
+      'Campaigns',
+      'Customers',
+      'Products',
+      'Advisories',
+      'Reported vulnerabilities',
       'CRA reporting',
+      'Settings',
     ]);
-    const planning = groupButton('Planning and campaigns');
-    // Opening one leaves the other as it was, so nothing moves under the pointer.
-    expect(planning.getAttribute('aria-expanded')).toBe('true');
-    expect(planning.getAttribute('aria-current')).toBeNull();
-    fireEvent.click(planning);
-    expect(within(nav).queryByRole('link', { name: 'Campaigns' })).toBeNull();
-    expect(planning.getAttribute('aria-current')).toBe('true');
+    expect(within(nav).getByRole('link', { name: 'Campaigns' }).getAttribute('aria-current')).toBe('location');
+    expect(within(nav).getByRole('link', { name: 'Overview' }).getAttribute('aria-current')).toBeNull();
   });
 
-  it('folds the other groups again when you go somewhere', () => {
-    const t = tenant(['administrator']);
-    const at = (path: string) => (
-      <I18nProvider initialLocale="en">
-        <AppShell path={path} me={me(t)} tenant={t} onSelectTenant={vi.fn()} onSignOut={() => Promise.resolve()}>
-          <p>content</p>
-        </AppShell>
-      </I18nProvider>
-    );
-    const { rerender } = render(at('/campaigns'));
-    fireEvent.click(groupButton('Products and fleet'));
-    rerender(at('/releases/r1'));
-    expect(groupButton('Products and fleet').getAttribute('aria-expanded')).toBe('true');
-    expect(groupButton('Planning and campaigns').getAttribute('aria-expanded')).toBe('false');
-    rerender(at('/'));
-    expect(groupButton('Products and fleet').getAttribute('aria-expanded')).toBe('false');
-  });
-
-  it('leaves out what the role does not see and shows a single entry without a group', () => {
-    shell(['viewer'], '/', 'pl');
-    const nav = screen.getByRole('navigation', { name: 'Nawigacja główna' });
-    expect(names(nav)).toEqual(['Przegląd', 'Pytania o dane', 'Tokeny API']);
-    expect(within(nav).queryByRole('button', { name: 'Źródła dowodów' })).toBeNull();
-    expect(within(nav).queryByRole('button', { name: 'Organizacja' })).toBeNull();
-    fireEvent.click(groupButton('Komunikaty i zgłoszenia'));
-    expect(within(nav).queryByRole('link', { name: 'Zgłoszenia podatności' })).toBeNull();
-    expect(within(nav).getByRole('link', { name: 'Przegląd' }).getAttribute('aria-current')).toBe('page');
-  });
-
-  it('keeps every entry within reach of an administrator, none twice', () => {
-    shell(['administrator'], '/');
+  it('puts the screens of one subject side by side and keeps the menu entry marked', () => {
+    shell(['administrator'], '/fleet/reports');
+    const tabs = screen.getByRole('navigation', { name: 'Customers' });
+    expect(names(tabs)).toEqual(['Installations', 'Fleet', 'Fleet reports', 'Offline reports']);
+    expect(within(tabs).getByRole('link', { name: 'Fleet reports' }).getAttribute('aria-current')).toBe('page');
+    expect(within(tabs).getByRole('link', { name: 'Fleet' }).getAttribute('aria-current')).toBeNull();
     const nav = screen.getByRole('navigation', { name: 'Main navigation' });
-    within(nav)
-      .getAllByRole('button')
-      .forEach((b) => fireEvent.click(b));
-    fireEvent.click(screen.getByRole('button', { name: /Signed in as/ }));
-    const all = [...names(nav), ...names(screen.getByRole('list', { name: 'Your settings and version' }))];
-    expect(all).toHaveLength(26);
-    expect(new Set(all).size).toBe(26);
+    expect(within(nav).getByRole('link', { name: 'Customers' }).getAttribute('aria-current')).toBe('location');
+  });
+
+  it('leaves the row out on a deeper page, which has its own way back', () => {
+    shell(['administrator'], '/installations/i1');
+    expect(screen.queryByRole('navigation', { name: 'Customers' })).toBeNull();
+  });
+
+  it('leaves out what the role does not see', () => {
+    shell(['viewer'], '/installations', 'pl');
+    const nav = screen.getByRole('navigation', { name: 'Nawigacja główna' });
+    expect(within(nav).queryByRole('link', { name: 'Zgłoszenia podatności' })).toBeNull();
+    expect(within(nav).getByRole('link', { name: 'Ustawienia' })).toBeTruthy();
+    expect(names(screen.getByRole('navigation', { name: 'Klienci i instalacje' }))).toEqual(['Instalacje', 'Flota', 'Raporty floty']);
+  });
+
+  it('leads back to the settings from a page that belongs there', () => {
+    shell(['administrator'], '/administration/audit');
+    expect(within(main()).getByRole('link', { name: 'Settings' }).getAttribute('href')).toBe('/settings');
+    const nav = screen.getByRole('navigation', { name: 'Main navigation' });
+    expect(within(nav).getByRole('link', { name: 'Settings' }).getAttribute('aria-current')).toBe('location');
+  });
+
+  it('keeps questions about data one click away on every page', () => {
+    shell(['viewer']);
+    expect(screen.getByRole('link', { name: 'Ask' }).getAttribute('href')).toBe('/questions');
+  });
+
+  it('keeps every screen of the old menu within reach, each in one place', () => {
+    const tabs = menu.flatMap((e) => e.tabs ?? [e]).map((e) => e.href);
+    const all = [...tabs, ...settings.flatMap((g) => g.entries.map((e) => e.href))];
+    expect(new Set(all).size).toBe(all.length);
+    for (const old of [
+      ...['/', '/products', '/installations', '/fleet', '/fleet/reports', '/vulnerabilities', '/vulnerability-monitoring', '/security-alerts'],
+      ...['/exploit-data', '/planner', '/campaigns', '/customer-notices', '/public-advisories', '/vulnerability-reports', '/cra', '/integrations'],
+      ...['/offline-reports', '/administration/members', '/administration/alert-rules', '/administration/notifications', '/administration/ai'],
+      ...['/api-tokens', '/administration/audit', '/account/alerts', '/administration/license', '/about'],
+    ])
+      expect(all, old).toContain(old);
+    for (const href of all) expect(Number(inSettings(href)) + menu.filter((e) => isWithin(href, e)).length, href).toBe(1);
   });
 
   it('keeps name, language and sign-out behind the avatar, closed by Escape or a click elsewhere', async () => {

@@ -98,7 +98,7 @@ To samo CVE z NVD i MSRC dla tego samego składnika to jedno dopasowanie, jeden 
 
 Kontrakt: `contracts/openapi/aftory-api.v1.yaml` (draft.43, NVD/MSRC/KEV draft.51). Macierz ról i wyzwalaczy: docs/47 §7.
 
-Ekran **Podatności i alerty → Monitoring podatności** (`/vulnerability-monitoring`): źródła ze stanem tekstowym, pokrycie z mianownikami („wydania z SBOM 4 z 5”, składniki porównywane po wersji i tylko z listą, liczba niemonitorowanych z dopiskiem, że to nie brak podatności), kolejka do przeglądu z formularzem, lista dopasowań z filtrem stanu i pobraniem oryginału.
+Ekran **Ustawienia → Źródła podatności** (`/settings/vulnerability-sources`): źródła ze stanem tekstowym, pokrycie z mianownikami („wydania z SBOM 4 z 5”, składniki porównywane po wersji i tylko z listą, liczba niemonitorowanych z dopiskiem, że to nie brak podatności). Ekran **Podatności → Dopasowania** (`/vulnerability-monitoring`): informacja, gdy monitoring jest wyłączony albo któreś źródło nie jest aktualne, kolejka do przeglądu z formularzem, lista dopasowań z filtrem stanu i pobraniem oryginału.
 
 ## 6. Konfiguracja (Compose)
 

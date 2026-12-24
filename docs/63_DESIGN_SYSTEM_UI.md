@@ -88,7 +88,7 @@ Właściciel 2026-12-17: „lecisz z kolejnym zadaniem w tym samym PR”. Sprawd
 
 Po tym PSCP-070 i PSCP-071 są w DONE_TASKS.md.
 
-## 8. Zwijane menu boczne (zaakceptowane 2026-12-23, PR #86)
+## 8. Zwijane menu boczne (zaakceptowane 2026-12-23, PR #86; zastąpione przez §9)
 
 Właściciel 2026-12-23: w menu jest za dużo informacji i trudno znaleźć potrzebną rzecz; zaproponował zwijane grupy. Administrator widział 25 pozycji naraz, w tym 10 w grupie Bezpieczeństwo. Ten rozdział zastępuje wiersz „Nawigacja” z §2.
 
@@ -107,6 +107,23 @@ Nagłówek grupy to przycisk w `h2` z `aria-expanded` i `aria-controls`; zwinię
 
 Nazwy pozycji zmienił PSCP-129: Plan weryfikacji, KEV i EPSS oraz Raportowanie CRA ([słownik](98_GLOSSARY.md)).
 
-## 9. Dalej
+## 9. Krótkie menu i Ustawienia (PSCP-130)
+
+Właściciel 2026-12-24 uznał aplikację za zagmatwaną i zatwierdził uproszczenie w pięciu krokach; menu to krok drugi. Zwijane grupy z §8 ukrywały 26 pozycji, ale nadal trzeba było wiedzieć, w której grupie szukać.
+
+| Temat | Decyzja |
+|---|---|
+| Menu | Tylko codzienna praca, bez grup: Przegląd, Podatności, Kampanie, Klienci i instalacje, Produkty, Komunikaty, Zgłoszenia podatności (administrator i menedżer bezpieczeństwa), Raportowanie CRA. Osobno na dole Ustawienia |
+| Ekrany jednego tematu | Rząd zakładek nad tytułem: Podatności (wszystkie, alerty, dopasowania), Kampanie (kampanie, plan weryfikacji), Klienci i instalacje (instalacje, flota, raporty floty, raporty offline), Komunikaty (do klientów, publiczne). To linki, nie `tablist`: każda zakładka ma swój adres. Na stronie szczegółów rzędu nie ma, bo strona ma własną drogę powrotną |
+| Ustawienia | `/settings`: to, co ustawia się raz. Źródła danych, weryfikacja, alerty i powiadomienia, organizacja, ta instalacja Aftory. Każda pozycja ma jedno zdanie, a rola widzi tylko swoje. Strona z Ustawień ma nad tytułem link „Ustawienia” |
+| Zapytaj | Pytania o dane to przycisk na górze każdego ekranu |
+| Menu konta | Tylko osoba, język i wylogowanie |
+| Adresy | Wszystkie dotychczasowe działają. Nowe: `/settings`, `/settings/vulnerability-sources`, `/settings/actions`, `/settings/evidence-policy` |
+| Podzielone ekrany | Źródła biuletynów osobno od dopasowań, katalog działań osobno od planu weryfikacji, polityka dowodów osobno od integracji. Ekran dopasowań mówi, gdy monitoring jest wyłączony, jego stan jest nieznany albo źródło nie jest aktualne |
+| Bez liczników | Menu nie pokazuje liczb: wymagałyby dodatkowych zapytań na każdym ekranie. Liczby są na Przeglądzie |
+
+Jedno miejsce z układem: `src/Web/src/navigation.ts`. `AppShell.test.tsx` sprawdza, że każdy ekran dawnego menu jest osiągalny i należy do dokładnie jednego miejsca.
+
+## 10. Dalej
 
 Panel stanu floty (`/fleet`) ma własne przyciski filtrów z licznikami i zostaje przy nich (działają jak filtry, nie jak karta metryki). Pliki kanoniczne w `assets/` nadal w starej palecie (decyzja właściciela z docs/10). Kolejne w strumieniu design: PSCP-072/074/073 (strona i Afi), poza aplikacją.

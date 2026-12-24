@@ -64,7 +64,7 @@ Zestaw demo (`demo/` w paczce, `deploy/demo/` w repo) to aplikacja z laboratoriu
 | Krok | Kto | Gdzie |
 |---|---|---|
 | 1. `aftoryctl create-tenant demo-<imię> "Demo <imię>"`, zaproszenie wysłane administratorowi | właściciel / operator | serwer |
-| 2. Przyjęcie zaproszenia, rola Security Manager dla siebie („Zmień role”) albo zaproszenie innej osoby | administrator | Organizacja → Członkowie |
+| 2. Przyjęcie zaproszenia, rola Security Manager dla siebie („Zmień role”) albo zaproszenie innej osoby | administrator | Ustawienia → Członkowie |
 | 3. Produkt o identyfikatorze `lab-app` | administrator | Produkty |
 | 4. `aftoryctl demo prepare ./demo-out`, import trzech plików CSV z podglądem błędów | administrator | serwer, potem Instalacje → Import |
 | 5. Dwa źródła: „Demo pipeline” (rodzaj pipeline) i „Demo collector” (collector, runtime), zakres: instalacje A, B, C; D celowo bez źródła. Tokeny skopiować | administrator | Integracje |

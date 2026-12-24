@@ -251,7 +251,6 @@ input[type='time']:focus-within {
   box-shadow: inset 2px 0 0 var(--accent);
 }
 
-/* Navigation groups (docs/63 §8): a name that opens its list. No counters, no icons beside the chevron. */
 .sidebar__head {
   display: flex;
   align-items: center;
@@ -262,29 +261,6 @@ input[type='time']:focus-within {
   display: grid;
   gap: 2px;
 }
-.nav-group__head {
-  margin: 0;
-  font-size: inherit;
-  line-height: inherit;
-}
-.nav-group__toggle {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  width: 100%;
-  padding: 7px 10px;
-  border: 0;
-  border-radius: var(--radius-s);
-  background: transparent;
-  color: var(--text);
-  font: inherit;
-  font-weight: 500;
-  letter-spacing: 0;
-  text-align: left;
-  cursor: pointer;
-}
-.nav-group__toggle:hover,
 .nav-item:hover {
   background: var(--surface);
   color: var(--text);
@@ -293,28 +269,10 @@ input[type='time']:focus-within {
   color: var(--text);
   font-weight: 500;
 }
-/* Folded with your page inside: the same bar as the entry itself would have. */
-.nav-group__toggle.is-current {
-  box-shadow: inset 2px 0 0 var(--accent);
-}
-.nav-group__chevron {
-  flex: none;
-  width: 7px;
-  height: 7px;
-  margin-right: 3px;
-  border-right: 1.5px solid var(--muted);
-  border-bottom: 1.5px solid var(--muted);
-  transform: rotate(-45deg);
-  transition: transform 0.15s ease;
-}
-.nav-group__toggle[aria-expanded='true'] .nav-group__chevron {
-  transform: translateY(-2px) rotate(45deg);
-}
-.nav-list--group {
-  padding: 2px 0 8px 12px;
-}
-.nav-list[hidden] {
-  display: none;
+.nav-list--settings {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
 }
 .menu-toggle {
   display: none;
@@ -533,6 +491,65 @@ input[type='time']:focus-within {
   max-width: 60ch;
 }
 
+/* Screens of one subject, side by side (docs/63 §9). Scrolls sideways where the row does not fit. */
+.section-tabs {
+  border-bottom: 1px solid var(--border);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.section-tabs ul {
+  display: flex;
+  gap: 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.section-tabs a {
+  display: block;
+  padding: 8px 0 10px;
+  color: var(--muted);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.section-tabs a:hover {
+  color: var(--text);
+}
+.section-tabs a[aria-current] {
+  color: var(--text);
+  font-weight: 600;
+  box-shadow: inset 0 -2px var(--accent);
+}
+.section-tabs a:focus-visible {
+  outline-offset: -2px;
+}
+.topbar__ask {
+  text-decoration: none;
+}
+.crumb {
+  margin-bottom: -12px;
+}
+.settings-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.settings-list li {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) 3fr;
+  gap: 2px 24px;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+.settings-list li:first-child {
+  border-top: 0;
+}
+@media (max-width: 760px) {
+  .settings-list li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 /* Panels */
 .panel {
   background: var(--surface);
@@ -659,8 +676,7 @@ input[type='time']:focus-within {
     display: grid;
   }
   /* A finger needs more room than a pointer. */
-  .nav-item,
-  .nav-group__toggle {
+  .nav-item {
     padding-block: 11px;
   }
   .topbar,

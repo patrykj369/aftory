@@ -110,7 +110,7 @@ Kontrakt: `contracts/openapi/aftory-api.v1.yaml` (draft.49). Nie ma nowych tras.
 | `PUT /api/v1/ai/settings`, `GET /api/v1/ai/status` | `notice_draft` na listach funkcji i zgód |
 | `PUT /api/v1/customer-notices/{id}` | Opcjonalne `aiTaskId` (§4) |
 
-Ekran: alert (panel „Co mówią źródła” dla wszystkich ról, panel „Objaśnienie” dla ról funkcji), komunikat (panel „Szkic z AI” obok edytora, „Wstaw do edytora”, zdarzenie w historii), Organizacja → AI (nowa funkcja i kategorie `aftory_checks`, `release_scope`, `release_versions`). EN i PL. Wspólny komponent `AiAssist` obsługuje zlecenie, czekanie, anulowanie, odrzucenie z powodem i blokady.
+Ekran: alert (panel „Co mówią źródła” dla wszystkich ról, panel „Objaśnienie” dla ról funkcji), komunikat (panel „Szkic z AI” obok edytora, „Wstaw do edytora”, zdarzenie w historii), Ustawienia → AI (nowa funkcja i kategorie `aftory_checks`, `release_scope`, `release_versions`). EN i PL. Wspólny komponent `AiAssist` obsługuje zlecenie, czekanie, anulowanie, odrzucenie z powodem i blokady.
 
 | Test | Gdzie | Co sprawdza |
 |---|---|---|
