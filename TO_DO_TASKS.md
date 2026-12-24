@@ -99,7 +99,6 @@ Dawne prototypy landing page zostały wycofane jako wzorce; nie tworzyć kolejny
 |---|---|---|---|---|
 | PSCP-076 | P1 | Community-led/product-led marketing i aktualizacja copy PL/EN | 072,074,058 | docs/10/12/15; własne demo, changelog, treści techniczne, social Afi, transparentne statusy, bez kopiowania OpenBot ani obietnic niegotowych funkcji |
 | PSCP-077 | P1 | Benchmark TCO, konwersji Community i codziennej wartości | 054,058 | Rzeczywiste koszty, porównywalne zakresy ofert, częstotliwość użytkowania, brak niepotwierdzonych twierdzeń cenowych. Stan 2026-12-24: porównanie cenników i serwerów w [docs/95](docs/95_COST_COMPARISON.md) (PR #101); czas wdrożenia i przejścia na wersję płatną można zmierzyć dopiero po wydaniu (PSCP-112) |
-| PSCP-078 | P1 | Roadmapa funkcji wspierających CRA do 11.12.2027 | 044 | Priorytety według mapy luk z docs/77, zadania PSCP-099–104, testy, raportowanie i ślad dowodowy; bez deklaracji zgodności |
 
 ## P2 — kierunki dalsze (nie są zadaniami implementacyjnymi MVP)
 

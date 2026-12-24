@@ -201,7 +201,7 @@ function CreateCampaign({ tenant, client }: { tenant: Membership; client: Campai
           <span>{t('campaigns.titleOptional')}</span>
           <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} />
         </label>
-        <button type="submit" disabled={busy || !productId || !vulnerability.trim() || !owner.trim()}>
+        <button type="submit" className="button-primary" disabled={busy || !productId || !vulnerability.trim() || !owner.trim()}>
           {t('campaigns.create')}
         </button>
       </form>

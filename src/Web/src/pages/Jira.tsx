@@ -435,7 +435,7 @@ export function TaskJira({
               className={mode === 'link' ? 'mono' : undefined}
             />
           </label>
-          <button type="submit" disabled={busy || !value.trim()}>
+          <button type="submit" className="button-primary" disabled={busy || !value.trim()}>
             {t(mode === 'link' ? 'jira.linkSubmit' : 'jira.unlinkSubmit')}
           </button>
           <button

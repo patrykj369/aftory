@@ -88,6 +88,7 @@ Nie przenosić tutaj prac tylko dlatego, że istnieje PoC.
 | PSCP-054 | Porównanie konkurencji i benchmark na tym samym scenariuszu | 2026-12-24 | PR #100, merge 59bb6b9 | Próba na żywo z Distr 4.14.0 Community i Dependency-Track 5.2.1 ([docs/78](docs/78_COMPETITORS.md) §4, [lab/competitors](lab/competitors/README.md)); ten sam scenariusz w Aftory 29/29. ArtefactFlow tylko z publicznych opisów (decyzja właściciela) |
 | PSCP-115 | Paczka: ustawienia integracji, własny urząd certyfikatów, instrukcje PL i EN | 2026-12-24 | PR #103, merge 6372876 | T-HOST-01 31/31 (docs/49 §8), `scripts/check.sh` 28/28 na d6f4c18 |
 | PSCP-116 | Pierwszy dzień klienta | 2026-12-24 | PR #104, merge d1b51e1 | T-HOST-02 15/15 z Keycloakiem 26.8.2 (docs/49 §8a), `scripts/check.sh` 28/28 na d6f4c18 (1087 jednostkowych, 466 integracyjnych, 349 web) |
+| PSCP-078 | Roadmapa funkcji wspierających CRA | 2026-12-24 | PR #82 (mapa luk) oraz #83, #85–#88, #99 | Priorytety w [docs/77](docs/77_CRA_SCOPE.md) §5; wszystkie zadania z niej (PSCP-099–104) scalone z testami i śladem dowodowym, bez deklaracji zgodności; kroki właściciela zostają w PSCP-104 i docs/93 §6 |
 | PSCP-079 | Uzgodnić i zrewidować dokumentację kierunku Post-Release Intelligence | 2026-12-06 | PR #38, merge 5df7a86 | ADR-021–026, docs/15, FR i backlog zrewidowane i scalone na polecenie właściciela; wpis przeniesiony 2026-12-24 (porządki) |
 
 ## Kontekst prac R&D poprzedzających MVP

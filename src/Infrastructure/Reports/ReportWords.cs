@@ -41,6 +41,8 @@ public sealed class ReportWords
 
     public string None => T("none", "brak");
 
+    public string PageNumber(int number, int count) => T($"page {number} of {count}", $"strona {number} z {count}");
+
     public static readonly IReadOnlyDictionary<string, (string En, string Pl)> Codes = new Dictionary<string, (string En, string Pl)>(StringComparer.Ordinal)
     {
         ["state.affected"] = ("Affected", "Podatna"),

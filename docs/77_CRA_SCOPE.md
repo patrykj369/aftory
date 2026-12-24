@@ -81,7 +81,7 @@ Za naruszenie obowiązków z załącznika I, art. 13 i 14 grozi do 15 mln euro l
 
 ## 5. Plan do 11.12.2027
 
-Terminy orientacyjne, bez zobowiązania. Funkcje prowadzi PSCP-078.
+Terminy orientacyjne, bez zobowiązania. Zadania z tej listy (PSCP-078) są scalone; w PSCP-104 zostały kroki właściciela.
 
 | Kiedy | Co |
 |---|---|

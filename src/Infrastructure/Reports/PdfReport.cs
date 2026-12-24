@@ -128,10 +128,11 @@ public sealed class PdfReport : IReportCanvas
     public byte[] ToBytes()
     {
         // Page numbers go on last, once the number of pages is known.
+        var words = new ReportWords(language);
         for (var i = 0; i < pages.Count; i++)
         {
             page = pages[i];
-            var footer = $"{title} · page {i + 1} of {pages.Count}";
+            var footer = $"{title} · {words.PageNumber(i + 1, pages.Count)}";
             Show(footer, regular, 7, Margin, 24, MutedInk);
         }
 

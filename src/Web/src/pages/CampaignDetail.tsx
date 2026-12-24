@@ -559,7 +559,7 @@ function TaskItem({
             <span>{t('campaign.task.result')}</span>
             <input value={result} onChange={(e) => setResult(e.target.value)} maxLength={2000} required />
           </label>
-          <button type="submit" disabled={busy || !result.trim()}>
+          <button type="submit" className="button-primary" disabled={busy || !result.trim()}>
             {t('campaign.task.save')}
           </button>
           <button type="button" className="button-quiet" onClick={() => setFinishing(false)}>

@@ -245,6 +245,8 @@ async function main() {
     await page.getByLabel('Why it can be closed').fill('The rest is covered until the update window');
     await button('Close with exceptions').click();
     await main.locator('dd').getByText('Closed with exceptions').waitFor();
+    // The proposed steps are read again after the closure.
+    await main.getByText('Review the campaign for closing').waitFor({ state: 'detached' });
     await shot('7-campaign');
   });
   await step('Evidence pack for the customer', 'in Polish, in words, with the affected installation', async () => {
