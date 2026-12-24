@@ -125,7 +125,7 @@ Zakazane: powtarzane fade-in + translateY jako jedyny pomysł, siatki bez znacze
 - **Pobieranie:** tekst strony jest od razu, kod sceny dochodzi po pierwszym rysowaniu, studio (sceny od „Funkcji” w dół) dopiero w pobliżu tych sekcji.
 - **Jakość:** cztery stopnie (rozdzielczość, wygładzanie krawędzi, odbicia, głębia ostrości). Przed zapaleniem świateł strona mierzy, ile trwa jedna klatka, i wybiera stopień. Gdy przewijanie zwalnia poniżej ok. 50 klatek na sekundę, schodzi o stopień; gdy strona stoi, próbuje wejść wyżej. Po 25 s bez ruchu obraz zastyga, a w ukrytej karcie nic się nie liczy.
 - **Obrazy zapasowe** (`public/stage/`, AVIF i WebP): przy ograniczonym ruchu, oknie niższym niż 520 px, oszczędzaniu danych, braku WebGL albo zbyt wolnej karcie każda sekcja pokazuje obraz tej samej sceny, a historia i rozdziały są listą. Robi je `scripts/stills.mjs` z prawdziwej strony. Po zmianie sceny, ujęcia albo tekstu na ekranie trzeba je zrobić od nowa; test pilnuje tylko, czy są wszystkie pliki.
-- **GSAP** zostaje dla dwóch sekwencji z elementów strony (liczby i okno planera).
+- **Elementy strony** ruszają się przez CSS i Web Animations API. Biblioteka GSAP wypadła 2026-12-24, bo została jej jedna sekwencja, a miała licencję własnościową.
 
 **Jak dodać scenę:** dopisać część (`Part`: ujęcia, `update(p, zegar)`, etykiety) w `hall.ts` albo `studio.ts`, wstawić na stronie `<Part name="…">` z tekstem, dodać pozycję w `scripts/stills.mjs` i w teście `stage.test.ts`.
 

@@ -7,13 +7,13 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { beats } from '../demo/story';
 import { copy } from '../i18n';
-import { DAYS, FLEET, STORY, dayNumber, installation } from './hall';
+import { DAYS, FLEET, LOST, STORY, VERDICT, dayNumber, installation } from './hall';
 import { column, frame, isTall, room, track, type Shot } from './shots';
 import { TONE, agx, tone } from './tables';
 import { graphics } from './mode';
 import { CHAPTERS, FEATURES, FINALE, ORBIT, ZEROS } from './studio';
 
-const TRACKS: Record<string, readonly Shot[]> = { STORY, FLEET, FEATURES, ORBIT, ZEROS, FINALE };
+const TRACKS: Record<string, readonly Shot[]> = { STORY, VERDICT, FLEET, FEATURES, ORBIT, ZEROS, FINALE };
 const WINDOWS = [[1280, 720], [1366, 650], [1440, 900], [1920, 1080], [2560, 1440], [3440, 1440], [1024, 768], [1180, 820], [820, 1180], [430, 932], [390, 844], [390, 664], [360, 640]] as const;
 const read = (path: string) => readFileSync(fileURLToPath(new URL(path, import.meta.url)), 'utf8');
 
@@ -71,6 +71,15 @@ describe('camera', () => {
     }
   });
 
+  it('goes from the last day into the result in one take', () => {
+    // where a shot is on the page, in hundredths of the window's height, by the heights the sections have
+    const css = read('../stage.css'), tall = (part: string) => Number(css.match(new RegExp(`\\.part--${part} \\{ --tall: (\\d+)vh`))![1]), story = tall('story');
+    const last = STORY[STORY.length - 1]!.u * (story - 100), first = story + VERDICT[0]!.u * (tall('verdict') - 100);
+    expect(last).toBeGreaterThan(DAYS[DAYS.length - 1]![0] * (story - 100));
+    expect(first).toBeGreaterThan(last + 50);
+    expect(VERDICT[1]!.u).toBe(0);
+  });
+
   it('puts the text below the picture in the same windows as the style sheet', () => {
     const ratios = [...`${read('../stage.css')}${read('../components/Part.tsx')}`.matchAll(/(?:max|min)-aspect-ratio: ([\d/]+)/g)].map((m) => m[1]);
     expect(new Set(ratios)).toEqual(new Set(['20/21']));
@@ -91,6 +100,18 @@ describe('the story in the picture', () => {
     });
   });
 
+  it('comes to one installation of three, with the names and reasons the page gives', () => {
+    const last = beats[beats.length - 1]!, day5 = beats.length - LOST.length - 1;
+    expect(beats[day5]!.nodes).toEqual(['fixed', 'fixed', 'fixed']);
+    LOST.forEach((_, i) => expect(beats[day5 + 1 + i]!.nodes.filter((s) => s === 'fixed')).toHaveLength(2 - i));
+    for (const t of Object.values(copy)) {
+      expect(t.verdict.of).toBe(last.nodes.length);
+      expect(t.verdict.proof.map(([s]) => s)).toEqual(last.nodes);
+      expect(t.verdict.proof.map(([, name]) => name)).toEqual(t.days.nodes);
+      expect(t.verdict.proof[1]![2]).toContain(last.versions[1]);
+    }
+  });
+
   it('counts the days upwards', () => {
     for (let p = 0, last = 0; p <= 1; p += 0.005) { expect(dayNumber(p)).toBeGreaterThanOrEqual(last); last = dayNumber(p); }
   });
@@ -108,7 +129,7 @@ describe('still pictures', () => {
   it('exist for every scene, window shape, format and language, and no others do', () => {
     const files = (dir: string) => readdirSync(fileURLToPath(new URL(`../../public/stage/${dir}`, import.meta.url))).sort();
     const all = (names: string[]) => names.flatMap((n) => ['wide', 'tall'].flatMap((s) => ['avif', 'webp'].map((x) => `${n}-${s}.${x}`))).sort();
-    const written = ['fleet', 'orbit', 'finale', ...DAYS.map((_, i) => `day${i}`), ...CHAPTERS.map((_, i) => `chapter${i}`)];
+    const written = ['verdict', 'fleet', 'orbit', 'finale', ...DAYS.map((_, i) => `day${i}`), ...CHAPTERS.map((_, i) => `chapter${i}`)];
     expect(files('.')).toEqual(['any', 'en', 'pl']);
     expect(files('any')).toEqual(all(['hero', 'zero']));
     for (const lang of ['en', 'pl']) expect(files(lang), lang).toEqual(all(written));

@@ -23,8 +23,9 @@ export function setMode(m: Mode) {
   mode = m; if (page) page.dataset.stage = m;
   subs.forEach((f) => f());
 }
-/** This browser or machine cannot show the live pictures: stay with the still ones. */
-export function giveUp() { failed = true; setMode('still'); }
+/** This browser or machine cannot show the live pictures: stay with the still ones. The reason stays readable in
+ *  the page (html[data-why]), so that it can be asked for where it happened. */
+export function giveUp(why: string) { failed = true; if (page) page.dataset.why = why; setMode('still'); }
 /** Everything is drawn into buffers of the engine's own; the page only gets the finished picture. */
 const GL: WebGLContextAttributes = { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: true };
 /** Drawn by the processor, as in a virtual machine or a remote desktop, the live picture would be a slide show. */

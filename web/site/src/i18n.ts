@@ -44,7 +44,6 @@ const en = {
     unknown: 'Unknown',
     partial: 'Partial scope',
   } satisfies Record<InstallationState, string>,
-  statementSub: 'The ticket says fixed on all three installations. A check of the running app exists for only one. Aftory shows both numbers and doesn’t mix them up.',
   features: {
     title: 'From the release to a confirmed fix at the customer.',
     chapters: [
@@ -224,19 +223,14 @@ const en = {
     ] as [string, string, string][],
   },
   verdict: {
-    claim: ['Ticket #4821 · day 2', 'Fixed', 'release 4.2.1 shipped'] as [string, string, string],
-    proofTitle: 'Checks of the running app · day 40',
+    pub: 'Published fix',
+    conf: 'Verified fix',
+    of: 3,
     proof: [['fixed', 'Cloud', 'confirmed'], ['affected', 'Customer server', 'rolled back to 4.2.0'], ['stale', 'Workstation', 'proof expired']] as [string, string, string][],
   },
   journey: {
     lead: 'Aftory collects data from your releases, deployments and the apps running at your customers. For every installation it shows whether the fix really runs there, was only shipped, or hasn’t been checked by anyone yet.',
     sceneLabel: 'Release 4.2.1 travels to three installations: in the cloud, on a customer’s server and on a workstation. The cloud is confirmed by a runtime manifest, the customer server is deployed but not measured, the workstation is unknown.',
-    later: '+31 days',
-    gap: 'evidence gap',
-    parts: ['app 4.2.1', 'runtime', 'host'],
-    claim: 'fixed',
-    pub: ['Published fix', '3/3', 'the ticket says fixed'],
-    conf: ['Verified fix', '1/3', 'confirmed in the running app'],
   },
   days: {
     title: 'One fix, forty days.',
@@ -383,7 +377,6 @@ const pl: Copy = {
     unknown: 'Nieznana',
     partial: 'Niepełny zakres',
   },
-  statementSub: 'Ticket mówi „naprawione” przy trzech instalacjach. Sprawdzenie działającej aplikacji jest tylko z jednej. Aftory pokazuje obie liczby i ich nie miesza.',
   features: {
     title: 'Od wydania do potwierdzenia u klienta.',
     chapters: [
@@ -563,19 +556,14 @@ const pl: Copy = {
     ],
   },
   verdict: {
-    claim: ['Ticket #4821 · dzień 2', 'Naprawione', 'wydanie 4.2.1 wysłane'] as [string, string, string],
-    proofTitle: 'Sprawdzenia działającej aplikacji · dzień 40',
+    pub: 'Opublikowana poprawka',
+    conf: 'Potwierdzona poprawka',
+    of: 3,
     proof: [['fixed', 'Chmura', 'potwierdzone'], ['affected', 'Serwer klienta', 'rollback do 4.2.0'], ['stale', 'Stacja robocza', 'dowód wygasł']] as [string, string, string][],
   },
   journey: {
     lead: 'Aftory zbiera dane z Twoich wydań, wdrożeń i aplikacji działających u klientów. Przy każdej instalacji pokazuje, czy poprawka naprawdę tam działa, czy tylko została wysłana, czy nikt jeszcze tego nie sprawdził.',
     sceneLabel: 'Wydanie 4.2.1 trafia do trzech instalacji: w chmurze, na serwerze klienta i na stacji roboczej. Chmurę potwierdza manifest runtime, serwer klienta jest wdrożony, ale niezmierzony, stacja robocza pozostaje nieznana.',
-    later: '+31 dni',
-    gap: 'luka dowodowa',
-    parts: ['aplikacja 4.2.1', 'runtime', 'host'],
-    claim: 'naprawione',
-    pub: ['Opublikowana poprawka', '3/3', 'według ticketu naprawione'],
-    conf: ['Potwierdzona poprawka', '1/3', 'potwierdzona w działającej aplikacji'],
   },
   days: {
     title: 'Jedna poprawka, czterdzieści dni.',

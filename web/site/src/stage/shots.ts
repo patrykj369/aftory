@@ -17,8 +17,8 @@ export interface Shot {
   w: number; h: number;
   fov?: number;
   /** where the text is: a column on the left (or 'right'), which in a portrait window goes below the picture
-   *  or above it ('top'); or both above and below in every window ('between') */
-  text?: boolean | 'right' | 'top' | 'between';
+   *  or above it ('top'); or in every window above it ('over') or both above and below ('between') */
+  text?: boolean | 'right' | 'top' | 'over' | 'between';
   /** the part of the window to use instead of the usual one */
   rect?: Rect;
   /** depth of field, 0 sharp everywhere to 1 shallow */
@@ -59,6 +59,7 @@ const within = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
 /** The free part of the window for a shot. */
 export function room({ w, h, seen = h, high, low, beside = column(w, h) }: Win, text: Shot['text']): Rect {
   if (text === 'between') return [0.04, within((high ?? h * 0.27) / h + 0.02, 0.2, 0.5), 0.96, within((low ?? h * 0.87) / h - 0.02, 0.6, 0.95)];
+  if (text === 'over') return [0.03, within((high ?? h * 0.36) / h + 0.02, 0.2, 0.6), 0.97, (seen / h) * 0.96];
   if (isTall(w, h)) {
     if (text === 'top') return [0.02, within(((high ?? 490) + 10) / h, 0.4, 0.8), 0.98, (seen / h) * 0.97];
     return [0.03, 84 / h, 0.97, text ? within(((low ?? seen - 318) - 26) / h, 0.34, 0.7) : (seen / h) * 0.95];

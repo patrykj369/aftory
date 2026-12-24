@@ -38,7 +38,13 @@ export interface Part {
   update(p: number, c: Clock): { fade: number; shade: Shade };
   /** how much the camera follows the pointer, 1 by default */
   sway?: number;
+  /** the part that runs into this one in the same world: one take, the camera goes on without a cut */
+  after?: string;
+  /** something is happening by itself: every frame is drawn although nobody scrolls */
+  busy?: boolean;
 }
 
 /** What the visitor has picked among the integrations: set by the page, read by the set. */
 export const orbit: { sel: number | null } = { sel: null };
+/** On how many of the three installations the fix is confirmed right now: told by the set, shown by the page. */
+export const verdict: { tell: ((confirmed: number) => void) | null } = { tell: null };

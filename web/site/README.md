@@ -43,8 +43,8 @@ There is no CI/CD for this repository (ADR-013). Run the checks locally and past
 | `vite.config.ts` | Two templates (`index.html`, `text.html`) and a dev server that answers the same addresses as the build. |
 | `src/components/` (shared) | `AfiFigure` (canonical Peak with all eight faces, read from `assets/mascot/afi.json`, the one source shared with the app and the exported SVG files; docs/65), `Wordmark` ("aftory" with Afi peeking over the "o", used as the logo in the header, the app window and the footer), `Status`, `Footer` (social icons, copyright, a white‑and‑red heart, and the giant wordmark where Afi is the "o"), `Topbar`. |
 | `src/socials.ts` | Footer social icons. Paths from Simple Icons (CC0; LinkedIn from v10.4.0). The marks are trademarks of their owners; links point to each service's home page until Aftory has real profiles. |
-| `src/motion/` | `gsap.ts` (GSAP for the statement and the planner's window), `useMotion.ts` (loads it as a separate chunk after the first render), `mq.ts` (media conditions), `pointer.ts` (the pointer for the contact Afi). |
-| `src/hooks/motion.ts` | Small DOM helpers without GSAP: reveal on enter, opening at the section named in the address, pausing CSS loops off screen, in-view flag. |
+| `src/motion/` | `mq.ts` (media conditions), `pointer.ts` (the pointer for the contact Afi). |
+| `src/hooks/motion.ts` | Small DOM helpers: reveal on enter, opening at the section named in the address, pausing CSS loops off screen, in-view flag. |
 | `src/styles.css`, `src/stage.css` | Canonical tokens from docs/11, dark-first; the sections in front of the pictures. |
 
 Brand assets are imported from the repository root `assets/` (Aftermark, Afi Peak), not copied.
@@ -73,15 +73,13 @@ The site sets no cookies and loads nothing from other servers, so it needs no co
 
 One 3D set behind the page, drawn live while a section with a picture is on screen (docs/15 §9–§11). Scrolling is the browser's own; the camera follows it on a short spring, so the same place on the page always shows the same picture, in both directions.
 
-- First download: React and the page, about 109 kB gzip of JS. The 3D code (about 162 kB gzip) starts after the first paint, the second half of the set (6 kB) when its sections come near, GSAP (45 kB) on its own.
+- First download: React and the page, about 109 kB gzip of JS. The 3D code (about 162 kB gzip) starts after the first paint, the second half of the set (6 kB) when its sections come near.
 - The page measures one frame before the lights come on and picks one of four quality steps; it steps down when scrolling falls below about 50 frames a second and tries a step up when the page rests. The picture stops 25 s after the last input and in hidden tabs.
 - Still pictures instead of the live ones: reduced motion, windows lower than 520 px, data saving, no WebGL 2 or no graphics card (a virtual machine, a remote desktop); the 3D code is then not even fetched. Also when a frame takes more than 45 ms at the lowest step.
 - `node scripts/frames.mjs` measures how smoothly the built page scrolls on a real computer, section by section, in its installed Chrome or Edge.
 - Portrait windows (from 20:21) have the picture above and the text below; `src/stage/shots.ts` and the media queries in `src/stage.css` share that line and a test compares them.
 - Page elements animate `transform`, `opacity` and `clip-path` only. No live `backdrop-filter`. Sections off screen pause their CSS loops.
 - In development `window.stage` is the running show, and `window.stageTier = 0..3` set before the page loads skips the measurement.
-
-**GSAP licence (needs owner approval).** GSAP is not open source. It is distributed under the "Standard 'no charge' license" (https://gsap.com/standard-license), free also for commercial use, with one restriction relevant to us: it may not be used in a product that competes with Webflow (a visual site builder). Aftory does not, but the owner should confirm this before publication.
 
 ## Libraries
 

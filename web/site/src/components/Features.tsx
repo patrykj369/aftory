@@ -32,7 +32,7 @@ export default function Features({ t }: { t: Copy }) {
   ));
   return (
     <section id="features" className="features" aria-labelledby="features-title">
-      <div className="features__intro cover cover--down">
+      <div className="features__intro cover cover--up cover--down">
         <div className="wrap"><SplitTitle id="features-title" text={f.title} /></div>
       </div>
       {live

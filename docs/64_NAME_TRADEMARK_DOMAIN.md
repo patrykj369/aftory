@@ -57,11 +57,10 @@ Propozycja (do decyzji właściciela, nic nie kupione): `aftory.dev` albo `aftor
 | Rendery do mediów społecznościowych i ikona kontaktu (`web/site/render/*.py`) | własne skrypty Blender | prawa właściciela | wszystko budowane z kodu (`render/lib.py`) |
 | Inter (strona, aplikacja, PDF) | @fontsource-variable/inter 5.3.0, Inter 4.1 | SIL OFL 1.1 | w NOTICE.md dla PDF; strona hostuje sama, bez Google Fonts |
 | Ikony | lucide-react 1.72.0 | ISC | |
-| Animacje strony | GSAP 3.15.1 | Standard „No Charge” GSAP License (Webflow, 2025-04-30) | strona to dozwolone użycie; zakazane jest tylko budowanie wizualnych kreatorów animacji konkurujących z Webflow. Licencja własnościowa, nie OSS: nie wolno usuwać not GSAP. Minifikacja je usuwała; od 2026-12-24 build zapisuje noty wszystkich bibliotek w `third-party.txt`, z linkiem na stronie licencji |
 | React, React DOM | 19.2.9 | MIT | |
 | Kolory, tokeny, teksty | własne | prawa właściciela | |
 
-Noty bibliotek strony (Inter, GSAP, lucide, React, three.js) są w `third-party.txt`, który powstaje przy każdym buildzie strony.
+Noty bibliotek strony (Inter, lucide, React, three.js) są w `third-party.txt`, który powstaje przy każdym buildzie strony.
 
 ## 6. Wynik zadania
 

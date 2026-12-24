@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Small DOM helpers that do not need GSAP: reveal-on-enter, pausing CSS
+// Small DOM helpers: reveal-on-enter, pausing CSS
 // loops off screen, and an in-view flag for the footer.
 import { useEffect, useRef, useState, type RefObject } from 'react';
 

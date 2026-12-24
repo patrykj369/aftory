@@ -86,8 +86,8 @@ export function consoleView(s: Screen, t: Copy, day: number, rows: ConsoleRow[])
     });
     rule(x, 0, 446, w); x.fillStyle = C.head; x.fillRect(0, 447, w, h - 447);
     const foot = (a: string, b: string, px: number) => { type(x, 21, 450, C.muted); text(x, a, px, 503); const m = x.measureText(a).width; type(x, 31, 720); text(x, b, px + m + 16, 506); return px + m + 16 + x.measureText(b).width; };
-    const e = foot(t.journey.pub[0]!, day >= 2 ? '3/3' : '0/3', 34);
-    foot(t.journey.conf[0]!, `${ok}/3`, e + 56);
+    const e = foot(t.verdict.pub, day >= 2 ? '3/3' : '0/3', 34);
+    foot(t.verdict.conf, `${ok}/3`, e + 56);
   });
 }
 

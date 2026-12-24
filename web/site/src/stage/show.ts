@@ -12,10 +12,10 @@ import { Engine, TIERS } from './engine';
 import { Hall, INTRO, dayNumber } from './hall';
 import { guess } from './mode';
 import type { Clock, Part } from './part';
-import { isTall, room, track, type View, type Win } from './shots';
+import { curve, frame, isTall, room, track, type View, type Win } from './shots';
 import { Studio } from './studio';
 
-interface Slot { el: HTMLElement; name: string; top: number; height: number; caps: HTMLElement[]; now: HTMLElement | null; key: string; told: boolean; win: Win }
+interface Slot { el: HTMLElement; name: string; top: number; height: number; caps: HTMLElement[]; now: HTMLElement | null; key: string; told: boolean; win: Win; over: number }
 /** `own`: the element sits in its section (and moves with it), not in the layer over the picture */
 interface Mark { el: HTMLElement; own: boolean; low: boolean; w: number; h: number }
 const SPRING = 95;                 // how closely the camera follows the page (1/s²)
@@ -34,14 +34,14 @@ export class Show {
   private at = { name: '', u: 0, v: 0 };
   private ptr = { x: 0, y: 0, tx: 0, ty: 0, k: 0, on: false };
   private times: number[] = []; private slow = 0; private rest = 0; private top = wish(); private judged = 0; private raised = -1;
-  private closed = false; private ro: ResizeObserver; private v = new Vector3(); private hidden = false; private awaited = false;
+  private closed = false; private ro: ResizeObserver; private v = new Vector3(); private hidden = false; private awaited = false; private vh = 0;
 
-  constructor(private host: HTMLElement, canvas: HTMLCanvasElement, gl: WebGL2RenderingContext, copy: Copy, private onFail: () => void) {
+  constructor(private host: HTMLElement, canvas: HTMLCanvasElement, gl: WebGL2RenderingContext, copy: Copy, private onFail: (why: string) => void) {
     this.e = new Engine(canvas, gl); this.e.tier = this.top;
-    canvas.addEventListener('webglcontextlost', (ev) => { ev.preventDefault(); if (!this.closed) this.fail(); });
+    canvas.addEventListener('webglcontextlost', (ev) => { ev.preventDefault(); if (!this.closed) this.fail('the graphics card was taken away'); });
     this.size();
     this.hall = new Hall(this.e, copy); this.studio = new Studio(this.e, copy);
-    this.parts.story = this.hall.story; this.parts.fleet = this.hall.fleet;
+    for (const k of ['story', 'verdict', 'fleet'] as const) this.parts[k] = this.hall[k];
     document.querySelectorAll<HTMLElement>('[data-tag]').forEach((el) => this.tags.set(el.dataset.tag!, { el, own: !host.contains(el), low: el.classList.contains('tag--low'), w: 0, h: 0 }));
     this.ro = new ResizeObserver(() => { this.measure(); this.wake(); });
   }
@@ -50,9 +50,11 @@ export class Show {
     await this.e.prepare(this.hall);
     if (this.closed) return;
     this.hall.scene.children.forEach((o) => this.e.warm(o)); this.e.warmTrail();
-    document.querySelectorAll<HTMLElement>('[data-part]').forEach((el) => this.slots.push({ el, name: el.dataset.part!, top: 0, height: 0, caps: [...el.querySelectorAll<HTMLElement>('[data-cap]')], now: el.querySelector('[data-now]'), key: '', told: false, win: { w: 0, h: 0 } }));
+    document.querySelectorAll<HTMLElement>('[data-part]').forEach((el) => this.slots.push({ el, name: el.dataset.part!, top: 0, height: 0, caps: [...el.querySelectorAll<HTMLElement>('[data-cap]')], now: el.querySelector('[data-now]'), key: '', told: false, win: { w: 0, h: 0 }, over: 0 }));
     this.measure();
-    if (!this.settle()) { this.fail(); return; }
+    const slow = await this.settle();
+    if (this.closed) return;
+    if (slow) { this.fail(`${Math.round(slow)} ms for the plainest picture`); return; }
     this.ro.observe(document.body);
     // opened in the middle of the page: the lights are already on
     if (window.scrollY > window.innerHeight * 0.4) this.intro = INTRO + 9;
@@ -71,7 +73,7 @@ export class Show {
     document.removeEventListener('visibilitychange', this.wake); document.documentElement.removeEventListener('pointerleave', this.offPointer);
     this.e.dispose();
   }
-  private fail() { this.close(); this.onFail(); }
+  private fail(why: string) { this.close(); this.onFail(why); }
 
   private wake = () => { if (!this.raf && !this.closed) { this.last = 0; this.raf = requestAnimationFrame(this.frame); } };
   private onResize = () => { this.size(); this.measure(); this.wake(); };
@@ -89,15 +91,30 @@ export class Show {
   }
   private measure() {
     const y = window.scrollY;
-    this.tags.forEach((m) => { m.w = 0; });
+    // a label hangs below its point where the style sheet says so
+    this.tags.forEach((m) => { m.w = 0; m.low = parseFloat(getComputedStyle(m.el).translate.split(' ')[1] ?? '') > 0; });
     for (const s of this.slots) {
-      const r = s.el.getBoundingClientRect(), pin = s.el.firstElementChild!, p = pin.getBoundingClientRect();
+      const r = s.el.getBoundingClientRect(), pin = s.el.firstElementChild as HTMLElement;
       s.top = r.top + y; s.height = r.height;
-      const edge = (q: string, side: 'top' | 'bottom') => { const n = pin.querySelector(q); return n ? Math.round(n.getBoundingClientRect()[side] - p.top) : undefined; };
-      const text = pin.querySelector('.part__copy, .caps')?.getBoundingClientRect(), right = s.el.classList.contains('part--right');
-      const win: Win = { w: this.e.w, h: this.e.h, seen: p.height, high: edge('.hero__copy, .orbit__head', 'bottom'), low: edge('.part__copy, .caps, .orbit__desc', 'top'), beside: text && Math.round(right ? this.e.w - text.left : text.right) };
-      if (JSON.stringify(win) !== JSON.stringify(s.win)) { s.win = win; this.path.delete(s.name); }
+      // where a text stands when its entrance is over, whatever moment of it this is
+      const box = (q: string) => { const n = pin.querySelector<HTMLElement>(q); if (!n) return undefined; let top = 0, left = 0; for (let k: HTMLElement | null = n; k && k !== pin; k = k.offsetParent as HTMLElement | null) { top += k.offsetTop; left += k.offsetLeft; } return { top, left, bottom: top + n.offsetHeight, right: left + n.offsetWidth }; };
+      const text = box('.part__copy, .caps'), right = s.el.classList.contains('part--right');
+      // the lights of the result stand over their installations and under the counts: they need room too
+      s.over = box('.verdict__sum')?.bottom ?? 84;
+      const lights = s.name === 'verdict' ? Math.round((this.tags.get('v0')?.el.offsetHeight ?? 0) * 0.6) : 0;
+      const win: Win = { w: this.e.w, h: this.e.h, seen: pin.offsetHeight, high: (box('.hero__copy, .orbit__head, .verdict__sum')?.bottom ?? NaN) + lights || undefined, low: box('.part__copy, .caps, .orbit__desc')?.top, beside: text && (right ? this.e.w - text.left : text.right) };
+      if (JSON.stringify(win) !== JSON.stringify(s.win)) { s.win = win; this.path.clear(); }
     }
+  }
+  /** The camera's way through a part. Parts that run into each other share one, along the page. */
+  private way({ name }: Slot): (u: number) => View {
+    const known = this.path.get(name);
+    if (known) return known;
+    const take = this.slots.filter((s) => s.name === name || this.parts[s.name]?.after === name || this.parts[name]!.after === s.name), long = (s: Slot) => Math.max(1, s.height - this.vh);
+    if (take.length < 2) { const w = track(this.parts[name]!.shots, take[0]!.win); this.path.set(name, w); return w; }
+    const all = take.flatMap((s) => this.parts[s.name]!.shots.map((x) => [s.top + x.u * long(s), frame(x, s.win)] as const)), whole = curve(all.map(([y]) => y), all.map(([, f]) => f));
+    for (const s of take) this.path.set(s.name, (u) => whole(s.top + u * long(s)));
+    return this.path.get(name)!;
   }
 
   /** The rest of the set is made in small steps in the pauses between the pictures, faster if somebody waits for it. */
@@ -121,7 +138,18 @@ export class Show {
     for (const s of this.slots) { const k = Math.min(s.top + s.height, y + vh) - Math.max(s.top, y); if (k > most) { most = k; best = s; } }
     if (!best || most < 2) { this.hideTags(); this.at.name = ''; return; }  // covered: the next scroll wakes it
     const goal = (y - best.top) / Math.max(1, best.height - vh), a = this.at;
-    if (a.name !== best.name) { a.name = best.name; a.u = goal; a.v = 0; this.e.cut(); } else {
+    if (this.vh !== vh) { this.vh = vh; this.path.clear(); }
+    const was = this.slots.find((s) => s.name === a.name);
+    if (was && was !== best && (this.parts[best.name]?.after === was.name || this.parts[was.name]?.after === best.name)) {
+      // one take: the camera is as far behind the page, and as fast, as it was
+      const r = Math.max(1, was.height - vh), k = r / Math.max(1, best.height - vh);
+      a.name = best.name; a.u = goal + (a.u - (y - was.top) / r) * k; a.v *= k;
+    }
+    if (a.name !== best.name) {
+      a.name = best.name; a.u = goal; a.v = 0; this.e.cut();
+      // somebody jumped here past the story: its opening is over
+      const s = this.slots[0]!; if (best !== s && best.top > s.top) this.wipe(s, 1);
+    } else {
       // a critically damped spring, stepped finely enough to stay smooth at any frame rate
       const n = Math.max(1, Math.ceil(dt / 0.008)), h = dt / n, c = 2 * Math.sqrt(SPRING);
       for (let i = 0; i < n; i++) { a.v += ((goal - a.u) * SPRING - a.v * c) * h; a.u += a.v * h; }
@@ -133,7 +161,7 @@ export class Show {
 
     const p = this.ptr, k = 1 - Math.exp(-dt * 6), moved = Math.abs(p.tx - p.x) + Math.abs(p.ty - p.y);
     p.x += (p.tx - p.x) * k; p.y += (p.ty - p.y) * k; p.k += ((p.on ? 1 : 0) - p.k) * (1 - Math.exp(-dt * 3));
-    const moving = Math.abs(goal - a.u) * best.height > 1.5 || moved > 0.004 || this.intro < INTRO + 1.5;
+    const moving = Math.abs(goal - a.u) * best.height > 1.5 || moved > 0.004 || this.intro < INTRO + 1.5 || part.busy === true;
     this.rest = moving ? 0 : this.rest + dt;
     this.t += dt; if (a.name === 'story' && a.u < 0.03) this.intro += dt; else if (this.intro < INTRO) this.intro = INTRO;
     if (this.rest > NAP) { this.rest = 0; return; }  // nobody is there: the next scroll or pointer wakes it
@@ -148,12 +176,9 @@ export class Show {
   };
 
   private draw(part: Part, u: number) {
-    const { e, ptr, t } = this, tall = isTall(e.w, e.h);
-    let path = this.path.get(this.at.name);
-    const win = this.slots.find((s) => s.name === this.at.name)!.win;
-    if (!path) { path = track(part.shots, win); this.path.set(this.at.name, path); }
-    e.text = 1 - room(win, true)[3];
-    const view = path(u), sway = part.sway ?? 1;
+    const { e, ptr, t } = this, tall = isTall(e.w, e.h), slot = this.slots.find((s) => s.name === this.at.name)!;
+    e.text = 1 - room(slot.win, true)[3];
+    const view = this.way(slot)(u), sway = part.sway ?? 1;
     // the set breathes a little, and leans towards the pointer
     view.az += (Math.sin(t * 0.21) * 0.5 - ptr.x * 2.4) * sway; view.el += (Math.sin(t * 0.17 + 1) * 0.25 + ptr.y * -1.1) * sway;
     view.el = Math.max(0.4, view.el);
@@ -179,8 +204,8 @@ export class Show {
       if (fade < 0.6 && tag.show(u, c)) {
         const p = tag.at(u, c), k = e.h / (2 * Math.tan((e.cam.fov * Math.PI) / 360)); v.set(...p); const d = v.distanceTo(e.cam.position); e.project(v, v);
         if (!tag.free && !m.w) { m.w = m.el.offsetWidth; m.h = m.el.offsetHeight; }
-        // a label stays inside the window and below the header
-        const w = tag.free ? 0 : m.w / 2 + 10, x = Math.min(e.w - w, Math.max(w, v.x)), top = tag.free ? v.y : Math.min(e.h - 24, Math.max(m.low ? 96 : 102 + m.h, v.y));
+        // a label stays inside the window and below the header, or below the text that stands over the picture
+        const w = tag.free ? 0 : m.w / 2 + 10, x = Math.min(e.w - w, Math.max(w, v.x)), top = tag.free ? v.y : Math.min(m.low ? e.h - m.h - 30 : e.h - 24, Math.max(m.low ? 96 : slot.over + 18 + m.h, v.y));
         m.el.style.transform = `translate3d(${x.toFixed(1)}px, ${(top - (m.own ? off : 0)).toFixed(1)}px, 0)`;
         if (tag.free) { m.el.style.setProperty('--m', (k / d).toFixed(1)); m.el.style.zIndex = String(100 - Math.round(d * 4)); }
         if (v.z < 1 && Math.abs(v.x - x) < 90) on.add(tag.key);
@@ -205,8 +230,10 @@ export class Show {
     }
     if (slot.name !== 'story') return;
     const now = String(dayNumber(u)); if (slot.now && slot.now.textContent !== now) slot.now.textContent = now;
-    const sp = Math.max(0, Math.min(1, (u - 0.004) * 24)).toFixed(3); if (slot.el.dataset.sp !== sp) { slot.el.dataset.sp = sp; slot.el.style.setProperty('--sp', sp); }
+    this.wipe(slot, (u - 0.004) * 24);
   }
+  /** How much of the opening's text is wiped away. */
+  private wipe({ el }: Slot, k: number) { const sp = Math.max(0, Math.min(1, k)).toFixed(3); if (el.dataset.sp !== sp) { el.dataset.sp = sp; el.style.setProperty('--sp', sp); } }
 
   private quality(tier: number) { this.e.tier = tier; this.host.dataset.quality = String(tier); this.e.resize(this.e.w, this.e.h, window.devicePixelRatio || 1); }
   /** Milliseconds this machine needs for one picture, reading a pixel back so that it is really done. */
@@ -215,15 +242,23 @@ export class Show {
     this.draw(part, u); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, new Uint8Array(4));
     return performance.now() - t;
   }
-  /** Before the lights come on: a quality to begin with, or false if even the plainest picture takes too long. */
-  private settle() {
-    if (import.meta.env.DEV && 'stageTier' in window) { this.quality(Number(window.stageTier)); return true; }
+  /** Before the lights come on: a quality to begin with. Returns the milliseconds the plainest picture takes if that is
+   *  too long, 0 otherwise. A card that has only just been given its programs, or a computer busy with something else,
+   *  is slow at first: it is asked again a few times before the page does without it. */
+  private async settle() {
+    if (import.meta.env.DEV && 'stageTier' in window) { this.quality(Number(window.stageTier)); return 0; }
     const part = this.parts.story!, first = Math.min(this.top, guess(this.e.r.getContext() as WebGL2RenderingContext)); this.at.name = 'story';
     this.quality(0); this.cost(part, 0);
-    if (Math.min(this.cost(part, 0), this.cost(part, 0)) > 45) return false;
+    for (let i = 0; ; i++) {
+      const ms = Math.min(this.cost(part, 0), this.cost(part, 0));
+      if (ms <= 45) break;
+      if (i > 4) return ms;
+      await new Promise((go) => setTimeout(go, 400));
+      if (this.closed) return 0;
+    }
     if (first) this.quality(first);
     this.at.name = '';
-    return true;
+    return 0;
   }
   /** Where the browser tells how long the graphics card works: as fine a picture as it draws in time. */
   private weigh(now: number) {
@@ -234,7 +269,7 @@ export class Show {
       // it was tried and it was too much: no second try
       if (this.raised === was) this.top = was - 1;
       this.slow = 0; this.quality(was - 1);
-    } else if (ms > 60) { this.fail(); return; }
+    } else if (ms > 60) { if (this.slow > 2) { this.fail(`${Math.round(ms)} ms for one picture`); return; } }
     else if (was < this.top && ms * (TIERS[was + 1]!.px / TIERS[was]!.px) < ROOM) this.quality(this.raised = was + 1);
     this.host.dataset.ms = e.meter.ms.toFixed(1); this.host.dataset.k = e.k.toFixed(2);
   }
@@ -254,6 +289,6 @@ export class Show {
     if (this.slow < 2) return;
     this.slow = 0;
     if (this.e.tier > 0) { this.top = this.e.tier - 1; this.quality(this.top); }
-    else if (m > 70) this.fail();
+    else if (m > 70) this.fail(`${Math.round(m)} ms from one picture to the next`);
   }
 }

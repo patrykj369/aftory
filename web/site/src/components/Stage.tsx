@@ -39,14 +39,14 @@ export default function Stage({ t }: { t: Copy }) {
     const start = async () => {
       try {
         const gl = graphics(canvas);
-        if (!gl) { giveUp(); return; }
+        if (!gl) { giveUp('no graphics card'); return; }
         const [{ Show: Live }] = await Promise.all([import('../stage/show'), fonts()]);
         if (dead) return;
         show = new Live(el, canvas, gl, t, giveUp);
         if (import.meta.env.DEV) (window as unknown as { stage: Show }).stage = show;
         await show.open();
         if (!dead) setMode('live');
-      } catch { show?.close(); if (!dead) giveUp(); }
+      } catch (e) { show?.close(); if (!dead) giveUp(e instanceof Error ? e.message : 'the 3D code did not start'); }
     };
     // after the first paint
     const raf = requestAnimationFrame(() => setTimeout(() => { if (!dead) void start(); }, 0));
@@ -77,6 +77,13 @@ export default function Stage({ t }: { t: Copy }) {
         ))}
         {SOCKETS.map((s, i) => <p key={i} className={`tag tag--low is-${s}`} data-tag={`n${i}`}><StatusIcon state={s} />{d.stamp[s]}</p>)}
         {t.features.campaign.items.map(([, s], i) => <p key={i} className={`tag is-${s}`} data-tag={`s${i}`}><StatusIcon state={s as NodeState} />{d.stamp[s]}</p>)}
+        {t.verdict.proof.map(([s, name, word], i) => (
+          <div key={i} className="tag light" data-tag={`v${i}`} data-st="" style={{ '--i': i } as React.CSSProperties}>
+            <i>{[...new Set(['fixed', s])].map((x) => <span key={x} data-s={x} hidden><StatusIcon state={x as NodeState} size={48} /></span>)}</i>
+            <b>{name}</b>
+            {[...new Set([['fixed', t.verdict.proof[0]![2]], [s, word]].map((x) => x.join('|')))].map((x) => { const [st = '', w] = x.split('|'); return <em key={st} data-s={st} className={`is-${st}`} hidden>{w}</em>; })}
+          </div>
+        ))}
         {FLEET.map(([k, r]) => {
           const [, who, where, ver, st] = f.rows[r]!;
           return <div key={k} className="tag tag--host" data-tag={k}><b>{who}</b><span>{where}</span><span className={`tag__st is-${st}`}><StatusIcon state={st as NodeState} />{ver} · {d.stamp[st]}</span></div>;

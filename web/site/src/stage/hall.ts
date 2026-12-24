@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // The hall: a customer's row of racks in front, a workstation beside it and the
 // rows of a data centre behind (the cloud), with Aftory's own view on a big
-// screen. The hero, the story of forty days and the view over all
+// screen. The hero, the story of forty days, its result and the view over all
 // installations take place here, so the camera can go from one to the other
 // without a cut. Every state shown comes from src/demo/story.ts.
 import { BackSide, BoxGeometry, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, PlaneGeometry, Scene, Vector3, Vector4, type Object3D, type PerspectiveCamera } from 'three';
@@ -15,7 +15,7 @@ import { GLOW, Lit, Path, Racks, Spark, blend, row, solid, type Glow } from './k
 import { BIG, DESK, RACK, TRAY, bigScreen, desk, rack, tray } from './models';
 import { CONSOLE, Screen, consoleView, deskView } from './screens';
 import { mix, seg, smooth, type Shot, type V3 } from './shots';
-import { shadeFor, type Clock, type Part, type Tag } from './part';
+import { shadeFor, verdict, type Clock, type Part, type Tag } from './part';
 
 const W = 0.605;                          // one rack and its gap
 const AISLE = -9.4;                       // the middle of the aisle the camera flies through
@@ -62,11 +62,19 @@ export const STORY: readonly Shot[] = [
   { u: 0.705, at: [1.55, 1.55, 0.2], az: 34, el: 7, w: 4.2, h: 2.4, fov: 30, text: true, blur: 0.5, tall: { at: [0.95, 1.5, 0.2], w: 2.7 } },
   { u: 0.785, at: [1.2, 1.62, 0.2], az: 24, el: 5, w: 3.7, h: 2.2, fov: 30, text: true, blur: 0.5, tall: { at: [0.7, 1.6, 0.2], w: 2.4 } },
   { u: 0.835, at: [WS.x, 0.98, WS.z], az: 44, el: 10, w: 2.7, h: 1.75, fov: 30, text: true, blur: 0.6, tall: { w: 2.3 } },
-  { u: 0.905, at: [WS.x, 1, WS.z], az: 30, el: 6, w: 2.5, h: 1.6, fov: 30, text: true, blur: 0.6, tall: { w: 2.2 } },
-  { u: 0.95, at: C, az: NEAR - 4, el: 1, w: 4.9, h: 2.8, fov: 30, blur: 0.3 },
-  { u: 0.985, at: [C[0], C[1] - 0.1, C[2]], az: NEAR, el: 0, w: 2.4, h: 1.2, fov: 30, blur: 0 },
-  { u: 1.03, at: [C[0], C[1], C[2]], az: NEAR, el: 0, w: 0.5, h: 0.3, fov: 30, blur: 0 },
+  { u: 0.915, at: [WS.x, 1, WS.z], az: 30, el: 6, w: 2.5, h: 1.6, fov: 30, text: true, blur: 0.6, tall: { w: 2.2 } },
 ];
+/** What the forty days come to. The camera leaves the workstation and goes back until all three are in the picture. */
+export const VERDICT: readonly Shot[] = [
+  { u: -0.62, at: [0.1, 1.3, -1.2], az: 32, el: 9, w: 9.6, h: 4.2, fov: 38, text: 'over', blur: 0.12, tall: { at: [-0.9, 1.2, -1], w: 5.8, h: 5, el: 14 } },
+  { u: 0, at: [0.95, 1.2, -2.2], az: 24, el: 13, w: 13.4, h: 4.7, fov: 40, text: 'over', blur: 0.06, tall: { at: [-0.75, 0.6, -1.7], w: 6.7, h: 6.4, el: 31 } },
+  { u: 1, at: [0.95, 1.2, -2.6], az: 21, el: 15.5, w: 14.2, h: 4.95, fov: 40, text: 'over', blur: 0.06, tall: { at: [-0.75, 0.6, -2.1], w: 7.1, h: 6.8, el: 35 } },
+  { u: 1.9, at: [0.95, 1.2, -3], az: 17, el: 20, w: 15.6, h: 5.7, fov: 40, text: 'over', blur: 0.06, tall: { at: [-0.75, 0.6, -2.6], w: 7.8, h: 7.2, el: 40 } },
+];
+/** seconds after which the customer's server and the workstation lose their confirmation */
+export const LOST = [1.5, 2.9] as const;
+/** a lamp that goes out: it falters, flares up once more and fades; `q`: seconds since it began */
+const falter = (q: number) => (q <= 0 ? 1 : q < 0.05 ? 0.25 : q < 0.11 ? 1.15 : q < 0.17 ? 0.1 : q < 0.23 ? 0.8 : 0.45 * Math.exp((0.23 - q) * 9));
 export const FLEET: readonly Shot[] = [
   { u: -0.35, at: [0.3, 0, -2.6], az: 40, el: 15, w: 11, h: 6, fov: 36, text: true, blur: 0.12, tall: { at: [-1.1, 0.4, -2], w: 6.8, h: 5.4, fov: 44, el: 22 } },
   { u: 0.15, at: [0.1, 0, -3.8], az: 27, el: 23, w: 12.8, h: 7, fov: 36, text: true, blur: 0.12, tall: { at: [-1.5, 0.4, -1.8], w: 7.6, h: 6.2, fov: 44, el: 30 } },
@@ -92,6 +100,8 @@ export class Hall implements World {
   private consoleLit: Lit; private deskLit: Lit; private desk: Mesh; private big: Mesh;
   private v = new Vector3();
   private fogBase: number;
+  /** seconds into the result, and what the page was told of it last */
+  private told = 0; private last = 0; private said = 0;
 
   constructor(private e: Engine, private t: Copy) {
     this.env = e.room([2, 1.5, 3], [0.005, 0.008, 0.016], [52, 4.7, 42], [0, 2.3, -5], [
@@ -191,7 +201,7 @@ export class Hall implements World {
     const g = smooth(k * 1.6); this.deskMat.uniforms.uGhost!.value = g; this.desk.visible = g > 0.01; this.deskLit.mesh.visible = g > 0.5;
   }
   /** Lamps come on one by one from the far end; seen from above they are left out. */
-  private light(c: Clock, dim: number) {
+  private light(c: Clock, dim: number, lamps = dim) {
     const a = this.lamps.array as Float32Array, s = c.intro;
     for (let k = 0; k < a.length; k++) {
       const t = s - (0.25 + (a.length - 1 - k) * 0.12);
@@ -200,7 +210,7 @@ export class Hall implements World {
     this.lamps.needsUpdate = true;
     const above = 1 - smooth(seg(this.e.cam.position.y, 3.7, 4.45));
     this.lampMesh.visible = above > 0.01;
-    this.lampGain.value = 3 * above * dim; this.beamGain.value = 0.034 * above * dim;
+    this.lampGain.value = 3 * above * lamps; this.beamGain.value = 0.034 * above * lamps;
     this.e.shared.uLight!.value = mix(0.1, 1, smooth(seg(s, 0.3, 1.9))) * dim;
   }
   private haze() { const v = this.e.cam.position.distanceTo(this.v.set(0, 1, -3)); this.e.shared.uFog!.value.w = this.fogBase * Math.min(1, 15 / v); }
@@ -211,7 +221,7 @@ export class Hall implements World {
     update: (p, c) => {
       const { t: T } = this;
       this.racks(p, c); this.light(c, 1); this.haze(); this.furnish(smooth(seg(p, 0.03, 0.135)));
-      this.solid.uniforms.uTop!.value = 1.2;
+      this.solid.uniforms.uTop!.value = 1.2; this.solid.uniforms.uPath!.value.w = 1;
       const L = this.path.length, run = (a: number, b: number) => seg(p, a, b);
       // the opening: one release runs along the row; later one now and then
       const hero = 1 - smooth(seg(p, 0.015, 0.06)), idle = Math.max(0, c.intro - INTRO), loop = (c.t % 7) / 7;
@@ -248,10 +258,10 @@ export class Hall implements World {
       this.deskLit.u.uGain!.value = (ws.state === 'stale' ? mix(1.3, 0.5, smooth(seg(p, 0.86, 0.9))) : 1.3) * back;
 
       // Aftory's view of the same three
-      const day = DAYS.reduce((a, [f], i) => (p >= f - 0.01 ? i : a), 0), quiet = smooth(seg(p, 0.962, 0.99));
+      const day = DAYS.reduce((a, [f], i) => (p >= f - 0.01 ? i : a), 0);
       const rows = [0, 1, 2].map((i) => installation(p, i)); consoleView(this.console, T, beats[day]!.day, rows);
       rows.forEach((r, i) => { const y = CONSOLE.row[0] + i * CONSOLE.row[1]; this.consoleLit.row(i, (y + 4) / CONSOLE.h, (y + 87) / CONSOLE.h, r.flash * 0.34, r.state === 'fixed' ? 0 : 1); });
-      this.consoleLit.veil(0, -1, -1, 2, 2, quiet);
+      this.consoleLit.veil(0, 0, 0, 1, 1, 0);
       this.consoleLit.u.uOn!.value = seg(p, 0.115, 0.16);
       this.consoleLit.u.uGain!.value = 1.7 * back; this.bigMat.uniforms.uGain!.value = 2.4 * seg(p, 0.1, 0.13) * back;
 
@@ -270,7 +280,8 @@ export class Hall implements World {
       this.afi.update(c.t, c.dt, mood, at, wake, hop);
       this.e.shared.uBlob!.value.set(0.02, RACK.h, 0.1, 0.42);
       const cap = smooth(seg(p, 0.13, 0.18)) * (1 - smooth(seg(p, 0.925, 0.945)));
-      return { fade: smooth(seg(p, 0.972, 1)), shade: c.tall ? [0, 0, cap * 0.97, hero * 0.3] : shadeFor(Math.max(hero * 0.84, cap * 0.93), false) };
+      this.told = 0; if (p > 0.9) this.say(3);
+      return { fade: 0, shade: c.tall ? [0, 0, cap * 0.97, hero * 0.3] : shadeFor(Math.max(hero * 0.84, cap * 0.93), false) };
     },
     tags: [
       // the workstation stands in front of the big screen, so on day 0 its name is below it
@@ -282,12 +293,64 @@ export class Hall implements World {
     ],
   };
 
+  // ---------------------------------------------------------------- published is not confirmed
+  private say(confirmed: number) { if (this.said !== confirmed) { this.said = confirmed; verdict.tell?.(confirmed); } }
+  readonly verdict: Part = {
+    world: this, shots: VERDICT, after: 'story', busy: false,
+    update: (p, c) => {
+      const { t: T } = this, breathe = 0.5 + 0.5 * Math.sin(c.t * 1.7);
+      // the days are told once more, by the clock: it starts when the section is in place and is over in a few seconds
+      const gone = Math.min(0.1, Math.max(0, c.t - this.last)); this.last = c.t;
+      if (p < -0.4) this.told = 0; else if (this.told || p > -0.05) this.told += gone;
+      const s = this.told, [srv, ws] = LOST, lost = Number(s > srv) + Number(s > ws), out = [0, seg(s, srv, srv + 1.1), seg(s, ws, ws + 0.5)] as const;
+      this.verdict.busy = s > 0 && s < ws + 1.2; this.say(3 - lost);
+      // day 40 is still in the picture when the camera leaves it; then the lights of day 5 come back, from the front to the far end
+      const on = seg(p, -0.8, -0.16), beat = on < 0.3 && !s ? 4 : 2 + lost, dim = 1 + 0.25 * smooth(on) - 0.56 * smooth(out[1]) - 0.37 * smooth(out[2]);
+      // the lamps above give way to the counts, and with every confirmation that is lost the hall gets darker
+      this.light({ ...c, intro: 99 }, dim, (1 - 0.8 * smooth(on)) * dim); this.haze();
+      const far = this.e.shared.uFogB!.value as Vector4, near = this.e.shared.uFog!.value as Vector4, w = Math.min(1, 0.4 + 0.6 * dim); far.set(far.x * w, far.y * w, far.z * w, far.w); near.set(near.x * w, near.y * w, near.z * w, near.w);
+      this.furnish(1); this.solid.uniforms.uTop!.value = mix(1.2, 5, on); this.solid.uniforms.uPath!.value.w = 1 - 0.8 * smooth(out[1]);
+      this.rows.each(0, FRONT.length, (x, _z, n, o) => {
+        blend(GLOW.affected, GLOW.fixed, smooth(seg(on * 1.5 - x / 16, 0, 0.3)), o);
+        const q = s - srv - (13 - n) * 0.055;
+        if (q > 0) { const k = falter(q); blend([...o] as unknown as Glow, GLOW.affected, smooth(seg(q, 0.25, 0.6)), o); o[3] = Math.max(k, 0.012 + 0.012 * breathe); }
+      });
+      this.rows.each(FRONT.length, RACKS.length, (x, z, _i, o) => {
+        const h = Math.abs(Math.sin(x * 91.3 + z * 17.7) * 43758.5) % 1;
+        blend(GLOW.off, GLOW.fixed, h > 0.93 ? 0.1 : 0.86 + 0.06 * Math.sin(c.t * (0.6 + h) + h * 40), o);
+        // the one that is left shines through the dark
+        o[3]! *= 1 + 0.55 * out[1] + 0.75 * out[2];
+      });
+      const st = this.deskMat.uniforms.uState!.value as Vector4, o = [0, 0, 0, 0], q = s - ws, back = smooth(seg(on, 0.25, 0.5));
+      blend(GLOW.stale, GLOW.fixed, back, o); if (q > 0) { blend(o as unknown as Glow, GLOW.stale, smooth(seg(q, 0.25, 0.6)), o); o[3] = Math.max(falter(q), 0.16); } st.set(o[0]!, o[1]!, o[2]!, o[3]!);
+      const b = beats[beat]!, rows = b.nodes.map((state, i) => ({ state, version: b.versions[i]!, flash: 0 }));
+      deskView(this.monitor, T, rows[2]!); this.deskLit.u.uOn!.value = 1; this.deskLit.u.uGain!.value = mix(0.5, 1.3, back) * (q > 0 ? Math.max(falter(q), 0.34) : 1);
+      consoleView(this.console, T, b.day, rows); this.consoleLit.veil(0, 0, 0, 1, 1, 0); this.consoleLit.u.uOn!.value = 1; this.consoleLit.u.uGain!.value = 1.7; this.bigMat.uniforms.uGain!.value = 2.4;
+      [0, srv, ws].forEach((at, i) => { const y = CONSOLE.row[0] + i * CONSOLE.row[1]; this.consoleLit.row(i, (y + 4) / CONSOLE.h, (y + 87) / CONSOLE.h, i && s > at ? (1 - seg(s, at, at + 0.7)) * 0.5 : 0, 1); });
+      // what the running applications say travels to Aftory for as long as they say it
+      const L = this.path.length;
+      this.path.level(0.5); this.branch.level(0.45 * (1 - 0.8 * out[2])); this.home.level(0.45);
+      for (let i = 0; i < 4; i++) this.path.pulse(i, mix(L - 1, 13, (c.t * 0.09 + i / 4) % 1), -1.8, on, 0);
+      this.branch.pulse(0, mix(this.branch.length, 0, (c.t * 0.5) % 1), -0.7, on * (1 - seg(s, ws, ws + 0.2)), 0); this.branch.pulse(1, 0, 1, 0, 0);
+      const h = (c.t * 0.35) % 1; this.home.pulse(0, mix(0, this.home.length, h), 0.6, on, 0); this.home.pulse(1, mix(0, this.home.length, (h + 0.5) % 1), 0.6, on, 0);
+      this.sparks.forEach((x) => x.show([0, 0, 0], 0));
+      const mood: Mood = s > srv && s < srv + 1 ? 'shock' : on > 0.6 && s < srv ? 'happy' : 'idle';
+      this.afi.update(c.t, c.dt, mood, s > ws - 0.1 ? [WS.x, 1, WS.z] : s > srv ? [2.4, 1.2, 1.4] : [1.4 + c.pointer[0] * 5, 1.9 + c.pointer[1] * 2, 7], 1, Math.max(0, Math.sin(seg(s, srv, srv + 0.42) * Math.PI)) * 0.42);
+      this.e.shared.uBlob!.value.set(0.02, RACK.h, 0.1, 0.42);
+      return { fade: 0, shade: [0, 0, 0, 0.9 * smooth(seg(p, -0.8, -0.1))] };
+    },
+    tags: ([[[-0.4, 2.1, AISLE + 1.5], [0.4, 2.3, AISLE + 1.5]], [[4.9, 2.1, 0.3], [2.6, 2.1, 0.3]], [[WS.x - 0.1, 1.46, WS.z], [WS.x + 0.42, 0.02, WS.z + 0.6]]] as [V3, V3][]).map(([wide, tall], i): Tag => ({
+      key: `v${i}`, at: (_, c) => (c.tall ? tall : wide), show: (p) => p > -0.08 && p < 1.3,
+      state: () => { const b = beats[2 + (i && this.told > LOST[i - 1]! ? i : 0)]!; return { state: b.nodes[i]!, version: b.versions[i]! }; },
+    })),
+  };
+
   // ---------------------------------------------------------------- all installations from above
   readonly fleet: Part = {
     world: this, shots: FLEET,
     update: (p, c) => {
       const calm = { ...c, intro: 99 }; this.light(calm, 1); this.haze(); this.furnish(1);
-      this.solid.uniforms.uTop!.value = 5; this.e.shared.uLight!.value = 1;
+      this.solid.uniforms.uTop!.value = 5; this.solid.uniforms.uPath!.value.w = 1; this.e.shared.uLight!.value = 1;
       const grow = seg(p, -0.25, 0.75), twinkle = c.t * 0.8;
       const each = (x: number, z: number, _i: number, o: number[]) => {
         // the picture fills in from the front as installations report; some never do

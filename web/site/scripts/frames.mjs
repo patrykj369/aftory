@@ -43,7 +43,7 @@ async function measure() {
     if (ms) note(s?.id || s?.className.split(' ')[0] || 'footer', ms);
     return y < end;
   });
-  return { mode: root.dataset.stage, ready, card: info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : 'no WebGL', rows: [...rows] };
+  return { mode: root.dataset.stage + (root.dataset.why ? ` (${root.dataset.why})` : ''), ready, card: info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : 'no WebGL', rows: [...rows] };
 }
 
 const profile = mkdtempSync(join(tmpdir(), 'aftory-frames-'));

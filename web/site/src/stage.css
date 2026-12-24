@@ -19,6 +19,7 @@ main, .footer { position: relative; z-index: 1; }
 :root:not([data-stage='still']) .part { height: var(--tall, 190vh); }
 :root:not([data-stage='still']) .part__pin { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: clip; }
 .part--story { --tall: 640vh; }
+.part--verdict { --tall: 160vh; }
 .part--features { --tall: 700vh; }
 .part--zero { --tall: 220vh; }
 .hero { position: relative; }
@@ -73,6 +74,19 @@ main, .footer { position: relative; z-index: 1; }
 .tag--host { display: grid; gap: 1px; justify-items: start; padding: 0.7em 1em 0.77em; }
 .is-fixed { color: var(--verified); } .is-pending { color: var(--info); } .is-unknown { color: var(--unknown); } .is-affected { color: var(--affected); } .is-stale { color: var(--review); }
 
+/* the result: a big light over each installation, and two of them go out */
+.light { --ring: clamp(52px, calc(var(--u) * 6), 140px); flex-direction: column; gap: 0; padding: 0; border: 0; background: none; font-size: clamp(14px, calc(var(--u) * 1), 25px); line-height: 1.28; text-shadow: 0 0 3px #070c17, 0 0 9px #070c17, 0 0 20px #070c17; transition: opacity .4s linear, scale .8s var(--ease); }
+.light > i { position: relative; display: grid; place-items: center; width: var(--ring); height: var(--ring); margin-bottom: 0.5em; border-radius: 50%; color: #f2f6fc; background: rgba(10,17,32,0.86); box-shadow: inset 0 0 0 2px currentColor; }
+.light > i::before, .light > i::after { content: ''; position: absolute; border-radius: 50%; }
+.light > i::before { inset: 0; background: radial-gradient(circle at 50% 26%, #5c97ff, #1746ab); box-shadow: inset 0 0 0 2px #a9ccff; }
+.light > i::after { z-index: -1; inset: -75%; background: radial-gradient(closest-side, rgba(84,148,255,0.72), rgba(41,104,232,0.24) 48%, rgba(41,104,232,0)); }
+.light[data-tag='v1'] { transition-delay: .14s; } .light[data-tag='v2'] { transition-delay: .28s; }
+.light svg { position: relative; z-index: 1; width: calc(var(--ring) * 0.58); height: calc(var(--ring) * 0.58); } .light circle { display: none; }
+.light b { font-weight: 680; } .light em { font-style: normal; font-weight: 550; } .light [hidden] { display: none; }
+.light:is([data-st='affected'], [data-st='stale']) > i::before, .light:is([data-st='affected'], [data-st='stale']) > i::after { opacity: 0; animation: falter .62s linear; }
+.light[data-st='stale'] > i { color: var(--review); }
+@keyframes falter { 0% { opacity: 1; } 7% { opacity: 0.2; } 17% { opacity: 1; } 26% { opacity: 0.08; } 36% { opacity: 0.8; } 100% { opacity: 0; } }
+
 /* ---------- lists of facts under a picture ---------- */
 .facts { padding: 40px 0; }
 .facts__label { font-size: clamp(20px, calc(var(--u) * 1.6), 34px); font-weight: 700; letter-spacing: -0.025em; }
@@ -120,8 +134,11 @@ main, .footer { position: relative; z-index: 1; }
   .hero__title { font-size: clamp(34px, 10.3vw, 84px); }
   .hero__lead { font-size: clamp(16px, 2.1vw, 21px); margin-top: 18px; }
   .hero__copy .cta { margin-top: 20px; } .hero__status { margin-top: 16px; }
-  .tag { font-size: 12px; padding: 5px 9px; gap: 5px; }
+  .tag { font-size: 12px; padding: 5px 9px; gap: 5px; } .light { padding: 0; gap: 0; font-size: clamp(13px, 3.4vw, 22px); }
   .tag--host > span:not(.tag__st) { display: none; }
+  /* from above the workstation has the big screen behind it: its light stands on the floor in front */
+  .light[data-tag='v2'] { translate: -50% 14px; } .light[data-tag='v2']::after { top: auto; bottom: 100%; height: 12px; background: linear-gradient(rgba(128,181,255,0), rgba(128,181,255,0.6)); }
+  .verdict__sum { --f: min(4.3vw, 44px); column-gap: 8px; }
   .orbit__head h2 { font-size: clamp(34px, 8vw, 72px); } .orbit__head p { font-size: clamp(16px, 2.1vw, 21px); }
   .orbit__desc { font-size: clamp(16px, 2.1vw, 21px); min-height: 4.7em; bottom: max(26px, 4svh); }
 }
@@ -152,7 +169,7 @@ main, .footer { position: relative; z-index: 1; }
 /* the text beside a picture comes and goes with it */
 @supports (animation-timeline: view()) {
   :root:not([data-stage='still']) .part { view-timeline: --part block; }
-  :root:not([data-stage='still']) :is(.part__copy, .orbit__head, .orbit__desc) { animation: part-in linear backwards, part-out linear forwards; animation-timeline: --part; animation-range: entry 45% entry 96%, exit 4% exit 60%; }
+  :root:not([data-stage='still']) :is(.part__copy, .orbit__head, .orbit__desc, .verdict__sum) { animation: part-in linear backwards, part-out linear forwards; animation-timeline: --part; animation-range: entry 45% entry 96%, exit 4% exit 60%; }
   /* the camera goes through the zero: the text is gone before that */
   :root:not([data-stage='still']) .part--zero .part__copy { animation-range: entry 45% entry 96%, contain 74% contain 92%; }
   @keyframes part-in { from { opacity: 0; } }
@@ -173,6 +190,10 @@ main, .footer { position: relative; z-index: 1; }
 @media (min-aspect-ratio: 20/21) { [data-stage='still'] .part--finale .still::after { background: linear-gradient(var(--bg-deep), rgba(7,12,23,0) 18% 78%, var(--bg-deep)), linear-gradient(90deg, rgba(7,12,23,0.86) 34%, rgba(7,12,23,0) 56%); } }
 [data-stage='still'] :is(.part__copy, .hero__copy) { position: relative; top: auto; bottom: auto; transform: none; margin: 0 var(--edge); left: auto; right: auto; padding: calc(var(--nav-h) + 24px) 0 40px; }
 [data-stage='still'] .part--right .part__copy { justify-self: end; }
+/* the counts above, the hall in the middle and the three installations below it */
+[data-stage='still'] .part--verdict .part__pin { align-items: end; } [data-stage='still'] .part.part--verdict .still img { object-position: 50% 50%; }
+[data-stage='still'] .part--verdict .still::after { background: linear-gradient(rgba(7,12,23,0) 56%, rgba(7,12,23,0.86) 82%, var(--bg-deep)); }
+[data-stage='still'] .verdict__list { padding-bottom: clamp(32px, 7vh, 80px); }
 /* the ring in the picture ends above the names */
 [data-stage='still'] .part--orbit .still { bottom: auto; height: max(100vh, 620px); height: max(100svh, 620px); }
 [data-stage='still'] .orbit__head { min-height: max(88vh, 546px); min-height: max(88svh, 546px); }
