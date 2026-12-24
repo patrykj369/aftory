@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 import { AddForm } from '../components/AddForm';
-import { MetricStrip } from '../components/Metric';
 import { useEffect, useState, type FormEvent } from 'react';
 import type * as campaignsApi from '../api/campaigns';
 import {
@@ -12,10 +11,8 @@ import {
   type StatusEvent,
 } from '../api/campaigns';
 import type { Membership } from '../api/identity';
-import { stateTag } from '../components/Exposure';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
-import { Link } from '../router';
 import { hasAnyRole } from '../session/SessionProvider';
 import { campaignStatusTag } from './Campaigns';
 
@@ -29,135 +26,140 @@ export const canDecide = (tenant: Membership) => hasAnyRole(tenant, 'administrat
 
 const closedStatuses = ['verified_closed', 'closed_with_exceptions'];
 
+export const isClosed = (detail: Detail) => closedStatuses.includes(detail.campaign.status);
+
 /**
- * Closure of a campaign (FR-063/064): what it could close as right now and what blocks it, the close and reopen
- * actions with a reason, and the history of every close and reopen with the units as they were then.
+ * Closing or reopening a campaign (FR-063/064), beside its title: the button, and what is missing before it works. The
+ * server decides whether and as what the campaign can close; it reopens it by itself when that changes.
  */
-export function ClosurePanel({
+export function ClosureAction({ tenant, detail, open, onOpen }: { tenant: Membership; detail: Detail; open: boolean; onOpen: () => void }) {
+  const { t, tn } = useI18n();
+  const closure = detail.closure;
+  const closed = isClosed(detail);
+  const all = closure.verified + closure.excepted + closure.blocking.length;
+  const mayAct = closed ? hasAnyRole(tenant, 'administrator', 'security-manager', 'operator') : canDecide(tenant);
+  const waiting = closure.newInstallationIds.length;
+  return (
+    <div className="campaign-side">
+      {mayAct && (
+        <button
+          type="button"
+          className={closed || !closure.result ? 'button-secondary' : 'button-primary'}
+          disabled={!closed && !closure.result}
+          aria-expanded={open}
+          onClick={onOpen}
+        >
+          {t(closed ? 'closure.reopen' : 'closure.close')}
+        </button>
+      )}
+      {!closed && (
+        <p className="hint">
+          {closure.result
+            ? t(`closure.ready.${closure.result}` as MessageKey)
+            : closure.blocking.length > 0
+              ? tn('closure.missing', closure.blocking.length).replace('{all}', String(all))
+              : waiting === 0 && t('closure.notReady')}
+          {waiting > 0 && ` ${t('closure.newWaiting').replace('{count}', String(waiting))}`}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** The reason for closing or reopening; nothing happens without one. */
+export function ClosureForm({
   tenant,
   client,
   detail,
   busy,
   run,
+  onDone,
 }: {
   tenant: Membership;
   client: ClosureClient;
   detail: Detail;
   busy: boolean;
   run: (work: Promise<Detail>) => Promise<boolean>;
+  onDone: () => void;
 }) {
+  const { t } = useI18n();
+  const closed = isClosed(detail);
+  const id = detail.campaign.id;
+  const [reason, setReason] = useState('');
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    const work = closed ? client.reopenCampaign(tenant.tenantId, id, reason.trim()) : client.closeCampaign(tenant.tenantId, id, reason.trim());
+    void run(work).then((ok) => ok && onDone());
+  };
+
+  return (
+    <section className="panel" aria-labelledby="campaign-closure">
+      <h2 id="campaign-closure">{t(closed ? 'closure.reopen' : 'closure.title')}</h2>
+      <form className="form-inline closure-form" onSubmit={submit}>
+        <label className="field">
+          <span>{t(closed ? 'closure.reopenReason' : 'closure.closeReason')}</span>
+          <input value={reason} maxLength={2000} required autoFocus onChange={(e) => setReason(e.target.value)} />
+        </label>
+        <button type="submit" className="button-primary" disabled={busy || reason.trim() === ''}>
+          {t(closed ? 'closure.reopen' : (`closure.close.${detail.closure.result}` as MessageKey))}
+        </button>
+        <button type="button" className="button-quiet" onClick={onDone}>
+          {t('campaign.cancel')}
+        </button>
+      </form>
+      {!closed && <p className="hint">{t('closure.lead')}</p>}
+    </section>
+  );
+}
+
+/** Every close and reopen, with the installations as they were then. Nothing is shown while there was none. */
+export function ClosureHistory({ tenant, client, detail }: { tenant: Membership; client: ClosureClient; detail: Detail }) {
   const { t, formatDateTime } = useI18n();
   const c = detail.campaign;
-  const closure = detail.closure;
-  const closed = closedStatuses.includes(c.status);
-  const inScope = closure.verified + closure.excepted + closure.blocking.length;
-  const [reason, setReason] = useState('');
-  const [history, setHistory] = useState<StatusEvent[] | null>(null);
+  const [history, setHistory] = useState<StatusEvent[] | 'failed' | null>(null);
   const names = new Map(detail.installations.map((r) => [r.exposure.installationId, r.exposure.installationExternalId]));
 
   useEffect(() => {
     const controller = new AbortController();
     client.statusHistory(tenant.tenantId, c.id, controller.signal).then(
       (h) => setHistory(h.items),
-      () => !controller.signal.aborted && setHistory([]),
+      () => !controller.signal.aborted && setHistory('failed'),
     );
     return () => controller.abort();
   }, [client, tenant.tenantId, c.id, c.status]);
 
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    const work = closed ? client.reopenCampaign(tenant.tenantId, c.id, reason.trim()) : client.closeCampaign(tenant.tenantId, c.id, reason.trim());
-    void run(work).then((ok) => ok && setReason(''));
-  };
-
-  const mayAct = closed ? hasAnyRole(tenant, 'administrator', 'security-manager', 'operator') : canDecide(tenant);
-
+  if (history === null || history.length === 0) return null;
   return (
-    <section className="panel" aria-labelledby="campaign-closure">
-      <h2 id="campaign-closure">{t('closure.title')}</h2>
-      {closure.reviewRequired && (
+    <section className="panel" aria-labelledby="campaign-history">
+      <h2 id="campaign-history">{t('closure.history')}</h2>
+      {history === 'failed' ? (
         <p className="notice" role="alert">
-          {t('closure.reviewRequired')}
+          {t('product.failed')}
         </p>
-      )}
-
-      {!closed && (
-        <>
-          <p className="closure-verdict">
-            {closure.result ? (
-              <span className={closure.result === 'verified_closed' ? 'status status-ok' : 'status status-review'}>
-                {t(`closure.ready.${closure.result}` as MessageKey)}
+      ) : (
+        <ul className="catalog">
+          {history.map((e) => (
+            <li key={e.id} className="catalog__item">
+              <span className="catalog__head">
+                <span className={`${campaignStatusTag(e.status)} tag--flush`}>{t(`campaign.status.${e.status}` as MessageKey)}</span>
+                <time dateTime={e.occurredAt}>{formatDateTime(new Date(e.occurredAt))}</time>
+                <span className="hint">{e.actorId ? t('closure.byPerson') : t('closure.bySystem')}</span>
               </span>
-            ) : (
-              <span className="status status-unknown">{t('closure.notReady')}</span>
-            )}
-          </p>
-          <MetricStrip
-            label={t('closure.title')}
-            items={[
-              { key: 'verified', label: t('closure.metric.verified'), value: closure.verified, of: inScope },
-              { key: 'excepted', label: t('closure.metric.excepted'), value: closure.excepted, of: inScope, attention: 'review' },
-              { key: 'blocking', label: t('closure.metric.blocking'), value: closure.blocking.length, of: inScope, attention: 'affected' },
-            ]}
-          />
-          {closure.newInstallationIds.length > 0 && (
-            <p className="hint">{t('closure.newWaiting').replace('{count}', String(closure.newInstallationIds.length))}</p>
-          )}
-          {closure.blocking.length > 0 && (
-            <ul className="catalog">
-              {closure.blocking.map((u) => (
-                <li key={u.installationId} className="catalog__item">
-                  <span>
-                    <Link href={`/installations/${u.installationId}`} className="mono">
-                      {u.installationExternalId}
-                    </Link>{' '}
-                    <span className={stateTag(u.state)}>{t(`exposure.state.${u.state}` as MessageKey)}</span>
-                  </span>
-                  <span className="observation__sub">{t(`exposure.reason.${u.reason}` as MessageKey)}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </>
-      )}
-
-      {mayAct && (closed || closure.result) && (
-        <form className="form-inline closure-form" onSubmit={submit}>
-          <label className="field">
-            <span>{t(closed ? 'closure.reopenReason' : 'closure.closeReason')}</span>
-            <input value={reason} maxLength={2000} required onChange={(e) => setReason(e.target.value)} />
-          </label>
-          <button type="submit" className={closed ? 'button-secondary' : 'button-primary'} disabled={busy || reason.trim() === ''}>
-            {t(closed ? 'closure.reopen' : (`closure.close.${closure.result}` as MessageKey))}
-          </button>
-        </form>
-      )}
-      <p className="hint">{t('closure.lead')}</p>
-
-      {history && history.length > 0 && (
-        <div className="subsection">
-          <h3>{t('closure.history')}</h3>
-          <ul className="catalog">
-            {history.map((e) => (
-              <li key={e.id} className="catalog__item">
-                <span className="catalog__head">
-                  <span className={`${campaignStatusTag(e.status)} tag--flush`}>{t(`campaign.status.${e.status}` as MessageKey)}</span>
-                  <time dateTime={e.occurredAt}>{formatDateTime(new Date(e.occurredAt))}</time>
-                  <span className="hint">{e.actorId ? t('closure.byPerson') : t('closure.bySystem')}</span>
-                </span>
-                <span>{e.reason}</span>
-                {e.causes.length > 0 && (
-                  <span className="observation__sub">{e.causes.map((cause) => t(`closure.cause.${cause}` as MessageKey)).join(' ')}</span>
-                )}
+              {/* The system words its own reason in English; the causes say the same in the reader's language. */}
+              {(e.actorId || e.causes.length === 0) && <span>{e.reason}</span>}
+              {e.causes.length > 0 && <span>{e.causes.map((cause) => t(`closure.cause.${cause}` as MessageKey)).join(' ')}</span>}
+              <details>
+                <summary>{t('closure.unitsThen').replace('{count}', String(e.units.length))}</summary>
                 <span className="observation__sub">
                   {e.units
                     .map((u) => `${names.get(u.installationId) ?? u.installationExternalId}: ${t(`exposure.state.${u.state}` as MessageKey).toLowerCase()}`)
                     .join(' · ')}
                 </span>
-              </li>
-            ))}
-          </ul>
-        </div>
+              </details>
+            </li>
+          ))}
+        </ul>
       )}
     </section>
   );
@@ -292,6 +294,38 @@ export function ExceptionsPanel({
   );
 }
 
+/** What the server writes into the log when a customer notice goes out (NoticeJobs.cs), always in English. */
+const noticeWords: [RegExp, MessageKey][] = [
+  [/^Security notice revision (\d+) accepted by the mail server/, 'communications.notice.sent'],
+  [/^Security notice revision (\d+): not known whether the email left/, 'communications.notice.unknown'],
+  [/^Security notice revision (\d+) not delivered \((.*)\)\.$/, 'communications.notice.failed'],
+];
+
+function noticeOutcome(outcome: string, t: (key: MessageKey) => string): string | null {
+  for (const [pattern, key] of noticeWords) {
+    const found = pattern.exec(outcome);
+    if (found)
+      return t(key)
+        .replace('{n}', found[1] ?? '')
+        .replace('{error}', found[2] ?? '');
+  }
+  return null;
+}
+
+/** One notice writes an entry per installation: the same thing said the same way in the same minute is one line with their names. */
+function grouped(items: Communication[]): [Communication, ...Communication[]][] {
+  const groups = new Map<string, [Communication, ...Communication[]]>();
+  for (const m of items) {
+    const said = m.outcome.replace(/ for a \w+ contact/, '');
+    const recipient = m.recipientRef?.startsWith('contact:') ? '' : m.recipientRef;
+    const key = [m.occurredAt.slice(0, 16), m.channel, recipient, said].join('|');
+    const found = groups.get(key);
+    if (found) found.push(m);
+    else groups.set(key, [m]);
+  }
+  return [...groups.values()];
+}
+
 /** Communication log (FR-062): who was told what and when; nothing is sent from here and nothing is confirmed by it. */
 export function CommunicationsPanel({ tenant, client, detail, canEdit }: { tenant: Membership; client: ClosureClient; detail: Detail; canEdit: boolean }) {
   const { t, formatDateTime } = useI18n();
@@ -348,15 +382,15 @@ export function CommunicationsPanel({ tenant, client, detail, canEdit }: { tenan
       {items !== null && items.length === 0 && <p className="hint">{t('communications.none')}</p>}
       {items && items.length > 0 && (
         <ul className="catalog">
-          {items.map((m) => (
-            <li key={m.id} className="catalog__item">
+          {grouped(items).map((g) => (
+            <li key={g[0].id} className="catalog__item">
               <span className="catalog__head">
-                <span className="mono">{names.get(m.installationId) ?? m.installationId}</span>
-                <span className="tag tag--flush">{t(`communications.channel.${m.channel}` as MessageKey)}</span>
-                <time dateTime={m.occurredAt}>{formatDateTime(new Date(m.occurredAt))}</time>
-                {m.recipientRef && <span className="hint mono">{m.recipientRef}</span>}
+                <time dateTime={g[0].occurredAt}>{formatDateTime(new Date(g[0].occurredAt))}</time>
+                <span className="tag tag--flush">{t(`communications.channel.${g[0].channel}` as MessageKey)}</span>
+                {g[0].recipientRef && !g[0].recipientRef.startsWith('contact:') && <span className="hint mono">{g[0].recipientRef}</span>}
               </span>
-              <span>{m.outcome}</span>
+              <span>{noticeOutcome(g[0].outcome, t) ?? g[0].outcome}</span>
+              <span className="observation__sub mono">{[...new Set(g.map((m) => names.get(m.installationId) ?? m.installationId))].join(', ')}</span>
             </li>
           ))}
         </ul>

@@ -36,7 +36,7 @@ export function Audit({
   listAudit?: typeof listAuditApi;
   listMembers?: typeof listMembersApi;
 }) {
-  const { t, locale, formatDateTime } = useI18n();
+  const { t, locale, formatExact } = useI18n();
   const [state, setState] = useState<State>({ kind: 'loading' });
   const [names, setNames] = useState<Map<string, string>>(new Map());
 
@@ -117,7 +117,7 @@ export function Audit({
                 {state.items.map((e) => (
                   <tr key={e.id}>
                     <td data-label={t('audit.when')}>
-                      <time dateTime={e.occurredAt}>{formatDateTime(new Date(e.occurredAt))}</time>
+                      <time dateTime={e.occurredAt}>{formatExact(new Date(e.occurredAt))}</time>
                     </td>
                     <td data-label={t('audit.who')}>{actor(e)}</td>
                     <td data-label={t('audit.action')}>

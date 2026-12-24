@@ -114,7 +114,7 @@ Właściciel 2026-12-24 uznał aplikację za zagmatwaną i zatwierdził uproszcz
 | Temat | Decyzja |
 |---|---|
 | Menu | Tylko codzienna praca, bez grup: Przegląd, Podatności, Kampanie, Klienci i instalacje, Produkty, Komunikaty, Zgłoszenia podatności (administrator i menedżer bezpieczeństwa), Raportowanie CRA. Osobno na dole Ustawienia |
-| Ekrany jednego tematu | Rząd zakładek nad tytułem: Podatności (wszystkie, alerty, dopasowania), Kampanie (kampanie, plan weryfikacji), Klienci i instalacje (instalacje, flota, raporty floty, raporty offline), Komunikaty (do klientów, publiczne). To linki, nie `tablist`: każda zakładka ma swój adres. Na stronie szczegółów rzędu nie ma, bo strona ma własną drogę powrotną |
+| Ekrany jednego tematu | Rząd zakładek nad tytułem: Podatności (wszystkie, alerty, dopasowania), Klienci i instalacje (instalacje, flota, raporty floty, raporty offline), Komunikaty (do klientów, publiczne). To linki, nie `tablist`: każda zakładka ma swój adres. Na stronie szczegółów rzędu nie ma, bo strona ma własną drogę powrotną |
 | Ustawienia | `/settings`: to, co ustawia się raz. Źródła danych, weryfikacja, alerty i powiadomienia, organizacja, ta instalacja Aftory. Każda pozycja ma jedno zdanie, a rola widzi tylko swoje. Strona z Ustawień ma nad tytułem link „Ustawienia” |
 | Zapytaj | Pytania o dane to przycisk na górze każdego ekranu |
 | Menu konta | Tylko osoba, język i wylogowanie |
@@ -124,6 +124,19 @@ Właściciel 2026-12-24 uznał aplikację za zagmatwaną i zatwierdził uproszcz
 
 Jedno miejsce z układem: `src/Web/src/navigation.ts`. `AppShell.test.tsx` sprawdza, że każdy ekran dawnego menu jest osiągalny i należy do dokładnie jednego miejsca.
 
-## 10. Dalej
+## 10. Przegląd i kampania (PSCP-131)
+
+| Temat | Decyzja |
+|---|---|
+| Przegląd | Jedno pytanie: co mam dziś zrobić. Lista „Do zrobienia” (co, dlaczego, jeden przycisk), pod nią kampanie w toku i wersje u klientów. Połączenie z API widać tylko wtedy, gdy nie działa |
+| Kampania | Nagłówek ze statusem, terminem, prowadzącym i wydaniem z poprawką; po prawej „Zamknij kampanię” i to, czego brakuje. Zakładki z własnym adresem (`?tab=`): instalacje, plan weryfikacji, zadania, komunikacja, wyjątki, raporty |
+| Lista instalacji | Każda instalacja raz: stan z przyczyną, „Co dalej”, „Potwierdzone do”. Cztery liczby nad listą są filtrami |
+| Do sprawdzenia | Pięć stanów nierozstrzygniętych ma na liście kampanii jedną nazwę, zawsze z przyczyną tej instalacji. API, raporty i ekran Podatności podają stan dokładny |
+| Co dalej | Słowny odpowiednik przyczyny z API, tak jak sama przyczyna. Nie jest wyliczony stan ani decyzja |
+| Szczegóły techniczne | Rewizje i czas obliczenia zwinięte pod jedną nazwą (`TechnicalDetails`) |
+| Czas | Dzień, godzina i minuta. Sekundy tylko w dowodach i dzienniku audytu; dokładny czas jest w atrybucie `dateTime` |
+| Wpisy z wysłanego komunikatu | Serwer zapisuje jeden wpis na instalację; ekran łączy je w jeden wiersz z listą instalacji i podaje treść w języku użytkownika |
+
+## 11. Dalej
 
 Panel stanu floty (`/fleet`) ma własne przyciski filtrów z licznikami i zostaje przy nich (działają jak filtry, nie jak karta metryki). Pliki kanoniczne w `assets/` nadal w starej palecie (decyzja właściciela z docs/10). Kolejne w strumieniu design: PSCP-072/074/073 (strona i Afi), poza aplikacją.

@@ -40,15 +40,8 @@ export const menu: MenuEntry[] = [
       { key: 'nav.monitoring', href: '/vulnerability-monitoring' },
     ],
   },
-  {
-    key: 'nav.campaigns',
-    href: '/campaigns',
-    prefixes: ['/campaigns/'],
-    tabs: [
-      { key: 'nav.campaigns', href: '/campaigns' },
-      { key: 'nav.planner', href: '/planner' },
-    ],
-  },
+  // The verification plan is a tab of its campaign (PSCP-131); /planner leads there.
+  { key: 'nav.campaigns', href: '/campaigns', prefixes: ['/campaigns/', '/planner'] },
   {
     key: 'nav.customers',
     href: '/installations',

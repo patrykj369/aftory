@@ -88,7 +88,7 @@ describe('AppShell', () => {
     expect(new Set(all).size).toBe(all.length);
     for (const old of [
       ...['/', '/products', '/installations', '/fleet', '/fleet/reports', '/vulnerabilities', '/vulnerability-monitoring', '/security-alerts'],
-      ...['/exploit-data', '/planner', '/campaigns', '/customer-notices', '/public-advisories', '/vulnerability-reports', '/cra', '/integrations'],
+      ...['/exploit-data', '/campaigns', '/customer-notices', '/public-advisories', '/vulnerability-reports', '/cra', '/integrations'],
       ...['/offline-reports', '/administration/members', '/administration/alert-rules', '/administration/notifications', '/administration/ai'],
       ...['/api-tokens', '/administration/audit', '/account/alerts', '/administration/license', '/about'],
     ])
