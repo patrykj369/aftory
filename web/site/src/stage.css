@@ -46,16 +46,14 @@ main, .footer { position: relative; z-index: 1; }
 /* the opening's title is wiped away as the camera starts to move */
 .part--story .hero__copy { clip-path: inset(-0.4em -30vw calc(var(--sp, 0) * 108%) -2vw); }
 .part--story[data-sp='1.000'] .hero__copy { pointer-events: none; }
-/* there is more below: an arrow falls through the ring until the page is scrolled */
-.hero__down { --d: clamp(56px, calc(var(--u) * 4.6), 100px); --slot: 1s; position: absolute; z-index: 2; left: 0; right: 0; top: calc(100svh - var(--d) - clamp(18px, 4svh, 54px)); display: grid; place-items: center; width: var(--d); height: var(--d); margin-inline: auto; border: 2px solid rgba(128,181,255,0.9); border-radius: 50%; background: rgba(7,12,23,0.72); box-shadow: 0 0 34px rgba(41,104,232,0.55); color: var(--text); overflow: clip; opacity: calc(1 - var(--sp, 0) * 4); transition: border-color .2s, background-color .2s; animation: slotUp 0.7s cubic-bezier(0.2, 0.7, 0, 1) var(--slot) backwards; }
-.hero__down:hover { border-color: var(--text); background: var(--accent-fill); }
-.hero__down svg { width: 46%; height: 46%; }
+/* there is more below: a thin arrow that sinks and fades until the page is scrolled */
+.hero__down { --d: 56px; position: absolute; z-index: 2; left: 0; right: 0; top: calc(100svh - var(--d) - clamp(8px, 2svh, 28px)); display: grid; place-items: center; width: var(--d); height: var(--d); margin-inline: auto; color: var(--text); opacity: calc(1 - var(--sp, 0) * 4); }
+.hero__down svg { width: clamp(26px, calc(var(--u) * 1.7), 38px); overflow: visible; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; opacity: 0.6; }
 .part--story[data-sp='1.000'] .hero__down { visibility: hidden; }
 @media (prefers-reduced-motion: no-preference) {
-  .hero__down svg { animation: fall 2.2s 1.7s infinite; }
-  @keyframes fall { 0%, 38% { transform: none; animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.4); } 62% { transform: translateY(170%); animation-timing-function: step-end; } 62.01% { transform: translateY(-170%); animation-timing-function: cubic-bezier(0.1, 0.7, 0.2, 1); } 100% { transform: none; } }
+  .hero__down svg { animation: sink 3.2s 1.4s ease-in-out infinite backwards; }
+  @keyframes sink { from { opacity: 0; transform: translateY(-7px); } 45% { opacity: 0.7; } to { opacity: 0; transform: translateY(9px); } }
 }
-@media (prefers-reduced-motion: reduce) { .hero__down { animation: none; } }
 
 /* captions that change with the picture; one that is not shown stays there for screen readers */
 .caps { top: var(--nav-h); bottom: 0; display: flex; flex-direction: column; justify-content: center; pointer-events: none; }
