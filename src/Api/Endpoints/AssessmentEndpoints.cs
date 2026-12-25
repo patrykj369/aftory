@@ -159,13 +159,16 @@ internal static class AssessmentEndpoints
             a.SbomRevisionId, a.CreatedAt, a.ApprovedAt, a.ApprovedBy, a.ReviewReason is { } r ? SnakeEnumPublic.ToWire(r) : null, a.ReviewRequiredAt,
             a.SupersededAt);
 
+    /// <summary>The state of an assessment on the wire, from what counts for the release and whether a draft waits.</summary>
+    internal static string StateOf(bool draftWaiting, EffectiveAssessment current) =>
+        StateOf(draftWaiting, current.Disagree, current.ReviewRequired, current.Outcome is not null);
+
+    private static string StateOf(bool draftWaiting, bool disagree, bool reviewRequired, bool approved) =>
+        draftWaiting ? "draft" : disagree ? "disagree" : reviewRequired ? "review_required" : approved ? "approved" : "unassessed";
+
     private static OverviewDto ToDto(AssessmentOverview o)
     {
-        var state = o.Latest?.Status == AssessmentStatus.Draft ? "draft"
-            : o.Disagree ? "disagree"
-            : o.Current?.Status == AssessmentStatus.ReviewRequired ? "review_required"
-            : o.Current is not null ? "approved"
-            : "unassessed";
+        var state = StateOf(o.Latest?.Status == AssessmentStatus.Draft, o.Disagree, o.Current?.Status == AssessmentStatus.ReviewRequired, o.Current is not null);
         // Only an approved assessment counts; a draft, a review or no assessment at all is unknown (docs/05 §4.3).
         var effective = o.Current?.Status == AssessmentStatus.Approved ? SnakeEnumPublic.ToWire(o.Current.Outcome) : "unknown";
         return new(o.VulnerabilityId, state, effective, new FindingCountsDto(o.ReportedFindings, o.NotReportedFindings),

@@ -35,13 +35,14 @@ const defaultClient: VulnerabilitiesClient = {
   ...vulnerabilitiesApi,
 };
 
-type Outcome = 'unknown' | 'failed' | { page: ExposurePage; items: ExposureRow[] };
+/** `concerned` says which part of the scope the rows are from; null when nothing is recorded and all of it is shown. */
+type Outcome = 'unknown' | 'failed' | { page: ExposurePage; items: ExposureRow[]; concerned: boolean | null };
 type Result =
   | { kind: 'idle' }
   | { kind: 'loading' }
   | { kind: 'unknown' }
   | { kind: 'failed' }
-  | { kind: 'ready'; filter: ExposureFilter; page: ExposurePage; items: ExposureRow[] };
+  | { kind: 'ready'; filter: ExposureFilter; page: ExposurePage; items: ExposureRow[]; concerned: boolean | null };
 
 /**
  * The known vulnerabilities (PSCP-119), and where one of them stands across installations (FR-034): totals that add up to the scope, decided and
@@ -70,7 +71,7 @@ export function Vulnerabilities({
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [narrowed, setNarrowed] = useState<Omit<ExposureFilter, 'vulnerabilityId'>>({});
   // The address says which vulnerability is open, so a link, the menu and the browser's back button all work.
-  const filter = useMemo<ExposureFilter | null>(() => (asked ? { ...narrowed, vulnerabilityId: asked } : null), [asked, narrowed]);
+  const filter = useMemo<ExposureFilter | null>(() => (asked ? { concerned: true, ...narrowed, vulnerabilityId: asked } : null), [asked, narrowed]);
   if (asked !== followed) {
     setFollowed(asked);
     setVulnerability(asked || wanted);
@@ -96,8 +97,15 @@ export function Vulnerabilities({
   useEffect(() => {
     if (!filter) return;
     const controller = new AbortController();
-    client.listExposures(tenant.tenantId, filter, null, controller.signal).then(
-      (page) => setLoaded({ filter, outcome: { page, items: page.items } }),
+    const read = async () => {
+      const page = await client.listExposures(tenant.tenantId, filter, null, controller.signal);
+      if (page.concerned.scope > 0 || !filter.concerned) return { page, items: page.items, concerned: filter.concerned ?? null };
+      // Nothing is recorded for any product, so there is no part to put first: every installation is shown.
+      const all = await client.listExposures(tenant.tenantId, { ...filter, concerned: null }, null, controller.signal);
+      return { page: all, items: all.items, concerned: null };
+    };
+    read().then(
+      (outcome) => setLoaded({ filter, outcome }),
       (err: unknown) => !controller.signal.aborted && setLoaded({ filter, outcome: err instanceof ApiError && err.status === 400 ? 'unknown' : 'failed' }),
     );
     return () => controller.abort();
@@ -129,16 +137,19 @@ export function Vulnerabilities({
   const more = () => {
     if (result.kind !== 'ready' || !result.page.page.nextCursor || !loaded) return;
     const current = loaded;
-    const { page, items } = result;
+    const { page, items, concerned } = result;
     setLoadingMore(true);
-    client.listExposures(tenant.tenantId, current.filter, page.page.nextCursor).then(
+    client.listExposures(tenant.tenantId, { ...current.filter, concerned }, page.page.nextCursor).then(
       (next) => {
-        setLoaded({ filter: current.filter, outcome: { page: next, items: [...items, ...next.items] } });
+        setLoaded({ filter: current.filter, outcome: { page: next, items: [...items, ...next.items], concerned } });
         setLoadingMore(false);
       },
       () => setLoadingMore(false),
     );
   };
+
+  const part = result.kind !== 'ready' ? null : result.concerned === null ? result.page : result.concerned ? result.page.concerned : result.page.others;
+  const count = (states: InstallationState[]) => String(states.reduce((n, s) => n + (part?.totals[s] ?? 0), 0));
 
   return (
     <>
@@ -264,11 +275,19 @@ export function Vulnerabilities({
             </div>
           </div>
           <p>
-            {t('impact.scope')
-              .replace('{scope}', String(result.page.scope))
-              .replace('{decided}', String(decidedStates.reduce((n, s) => n + (result.page.totals[s] ?? 0), 0)))
-              .replace('{undecided}', String(undecidedStates.reduce((n, s) => n + (result.page.totals[s] ?? 0), 0)))}
+            {(result.concerned ? t('impact.concerned').replace('{products}', result.page.concerned.products.map((p) => p.name).join(', ')) : t('impact.scope'))
+              .replace('{scope}', String(part?.scope ?? 0))
+              .replace('{decided}', count(decidedStates))
+              .replace('{undecided}', count(undecidedStates))}
           </p>
+          {result.concerned === null && result.page.scope > 0 && <p className="hint">{t('impact.noRecord')}</p>}
+          {result.concerned === false && (
+            <p>
+              <button type="button" className="text-button" onClick={() => setNarrowed({ ...narrowed, concerned: true, state: null })}>
+                {t('impact.showConcerned')}
+              </button>
+            </p>
+          )}
           <IdentityPanel
             key={result.page.vulnerabilityId}
             tenant={tenant}
@@ -291,18 +310,21 @@ export function Vulnerabilities({
               <div key={group.label} className="impact-totals__group" role="group" aria-label={t(group.label as MessageKey)}>
                 <span className="hint">{t(group.label as MessageKey)}</span>
                 <div className="impact-totals__row">
-                  {group.states.map((s) => (
-                    <button
-                      key={s}
-                      type="button"
-                      className="impact-total"
-                      aria-pressed={result.filter.state === s}
-                      onClick={() => filterState(result.filter.state === s ? null : s)}
-                    >
-                      <span className="impact-total__count">{result.page.totals[s] ?? 0}</span>
-                      <span className={stateTag(s)}>{t(`exposure.state.${s}` as MessageKey)}</span>
-                    </button>
-                  ))}
+                  {/* Affected is said even when it is none; any other state only when some installation is in it. */}
+                  {group.states
+                    .filter((s) => s === 'affected' || (part?.totals[s] ?? 0) > 0 || result.filter.state === s)
+                    .map((s) => (
+                      <button
+                        key={s}
+                        type="button"
+                        className="impact-total"
+                        aria-pressed={result.filter.state === s}
+                        onClick={() => filterState(result.filter.state === s ? null : s)}
+                      >
+                        <span className="impact-total__count">{part?.totals[s] ?? 0}</span>
+                        <span className={part?.totals[s] ? stateTag(s) : 'tag'}>{t(`exposure.state.${s}` as MessageKey)}</span>
+                      </button>
+                    ))}
                 </div>
               </div>
             ))}
@@ -344,7 +366,7 @@ export function Vulnerabilities({
                         <span className="observation__sub">{t(`exposure.reason.${r.reason}` as MessageKey)}</span>
                       </td>
                       <td data-label={t('exposure.gaps')}>{r.gaps}</td>
-                      <td data-label={t('topology.validUntil')}>
+                      <td data-label={t('topology.validUntil')} className={r.validUntil ? undefined : 'cell-none'}>
                         {r.validUntil ? <time dateTime={r.validUntil}>{formatDateTime(new Date(r.validUntil))}</time> : '—'}
                       </td>
                     </tr>
@@ -357,6 +379,14 @@ export function Vulnerabilities({
             <button type="button" className="button-secondary" onClick={more} disabled={loadingMore}>
               {t('impact.more')}
             </button>
+          )}
+          {result.concerned && result.page.others.scope > 0 && (
+            <p className="hint">
+              {t('impact.others').replace('{n}', String(result.page.others.scope))}{' '}
+              <button type="button" className="text-button" onClick={() => setNarrowed({ ...narrowed, concerned: false, state: null })}>
+                {t('impact.showOthers')}
+              </button>
+            </p>
           )}
           <p className="hint exposure__basis">
             {t('impact.basis')

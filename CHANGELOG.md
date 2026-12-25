@@ -12,6 +12,7 @@ the application shows it as text, never as HTML. Format and rules: docs/49 §6a.
 ### en
 
 - A light theme next to the dark one: the sun or moon button at the top switches it, the account menu can hand the choice back to the system. States have colours of their own: red for affected and overdue, amber for what needs checking, green for confirmed.
+- From an alert to a decision: an alert lists the matched releases with what was decided about each and a Decide button that opens the assessment form for it. A vulnerability shows the installations of the products it was found in first and counts the rest in one line that opens on a click.
 - Search from every screen: press Ctrl+K or the Search button to find a vulnerability, component, customer, installation, server, product, version or campaign. Lists have search, filters and sorting, and the address of the page keeps them, so a view can be shared.
 - Installations are one list: it replaces the separate Fleet and Installations screens, starts with the most urgent and shows the version, update deadline, support and evidence of each installation. Customers and versions in use are tabs next to it, and fleet reports are now called installation reports. Old addresses still work.
 - Searching for text with _ or % now finds it.
@@ -29,6 +30,7 @@ the application shows it as text, never as HTML. Format and rules: docs/49 §6a.
 ### pl
 
 - Jasny motyw obok ciemnego: przełącza go przycisk ze słońcem albo księżycem u góry, a w menu konta można wrócić do ustawienia systemu. Stany mają własne kolory: czerwony dla podatnych i po terminie, bursztynowy dla tego, co trzeba sprawdzić, zielony dla potwierdzonych.
+- Od alertu do decyzji: alert ma listę dopasowanych wydań z tym, co o każdym zdecydowano, i przyciskiem „Oceń”, który otwiera gotowy formularz oceny. Podatność pokazuje najpierw instalacje produktów, w których ją znaleziono, a resztę liczy w jednej linii, którą można rozwinąć.
 - Wyszukiwarka z każdego ekranu: Ctrl+K albo przycisk Szukaj znajduje podatność, składnik, klienta, instalację, serwer, produkt, wersję i kampanię. Listy mają szukanie, filtry i sortowanie, a adres strony je zachowuje, więc widok można komuś wysłać.
 - Instalacje to jedna lista: zastępuje osobne ekrany Flota i Instalacje, zaczyna od najpilniejszych i pokazuje wersję, termin aktualizacji, wsparcie i dowody każdej instalacji. Obok są zakładki Klienci i Wersje w użyciu, a raporty floty nazywają się teraz raporty o instalacjach. Dawne adresy działają.
 - Szukanie tekstu ze znakiem _ albo % teraz go znajduje.

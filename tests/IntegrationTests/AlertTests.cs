@@ -34,7 +34,7 @@ public partial class AlertTests(PostgresApiFactory factory) : IClassFixture<Post
     private sealed record Event(string Kind, int Revision, string Priority, Guid? Actor, string? Note);
     private sealed record Delivery(Guid Id, int Revision, string Stage, string Channel, Guid? UserId, Guid? WebhookEndpointId, string Status, int Attempts,
         DateTimeOffset? NotBefore, string? LastError, Guid? FallbackFor);
-    private sealed record Scope(string ReleaseExternalId, string ComponentName, string State);
+    private sealed record Scope(string ReleaseExternalId, string ComponentName, string State, string Assessment, string Outcome);
     private sealed record Detail(Alert Alert, Event[] Events, Delivery[] Deliveries, Scope[] Scope, Linked[] Linked);
     private sealed record Linked(string VulnerabilityId, int AssessedReleases);
     private sealed record NoticeRef(string Origin, Guid? AdvisoryId);
@@ -545,7 +545,25 @@ public partial class AlertTests(PostgresApiFactory factory) : IClassFixture<Post
         await PublishAsync((osv, Osv(osv, package, "HIGH", $"[\"{cve}\"]")));
         var alert = Assert.Single(await AlertsAsync(org.Admin.Client));
         Assert.Equal(cve, alert.VulnerabilityId);
-        Assert.Equal([new Linked(osv, 1)], (await DetailAsync(org.Admin.Client, alert.Id)).Linked);
+        var before = await DetailAsync(org.Admin.Client, alert.Id);
+        Assert.Equal([new Linked(osv, 1)], before.Linked);
+        // Nobody confirmed the two as one vulnerability, so under the alert's own identifier the release is still to assess.
+        Assert.Equal(("unassessed", "unknown"), (before.Scope.Single().Assessment, before.Scope.Single().Outcome));
+
+        // A draft changes what waits, an approval what counts (PSCP-140).
+        var own = new HttpRequestMessage(HttpMethod.Put, U($"/api/v1/releases/{org.Release}/assessments/{cve}"))
+        {
+            Content = JsonContent.Create(new { outcome = "affected", reason = "The same decision as for the other identifier.", evidenceRefs = Array.Empty<string>() }),
+        };
+        own.Headers.IfMatch.ParseAdd("\"0\"");
+        var waiting = await Expect<Created>(await org.Admin.Client.SendAsync(own));
+        var drafted = (await DetailAsync(org.Admin.Client, alert.Id)).Scope.Single();
+        Assert.Equal(("draft", "unknown"), (drafted.Assessment, drafted.Outcome));
+        var decide = new HttpRequestMessage(HttpMethod.Post, U($"/api/v1/assessments/{waiting.Id}/approve"));
+        decide.Headers.IfMatch.ParseAdd("\"1\"");
+        await Expect<Created>(await security.Client.SendAsync(decide));
+        var decided = (await DetailAsync(org.Admin.Client, alert.Id)).Scope.Single();
+        Assert.Equal(("approved", "affected"), (decided.Assessment, decided.Outcome));
 
         // A notice a person starts from it quotes the advisory monitoring matched, and points to the same decision (PSCP-122).
         var notice = await Expect<NoticeView>(await org.Admin.Client.PostAsJsonAsync(U("/api/v1/customer-notices"),

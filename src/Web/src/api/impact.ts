@@ -21,11 +21,21 @@ export interface ExposureRow {
   inputObservationIds: string[];
 }
 
+/** A part of the scope: installations of products with any record of the vulnerability, or the rest. */
+export interface ExposurePart {
+  scope: number;
+  totals: Partial<Record<InstallationState, number>>;
+  products: { id: string; name: string }[];
+}
+
 export interface ExposurePage {
   vulnerabilityId: string;
   scope: number;
   truncated: boolean;
   totals: Partial<Record<InstallationState, number>>;
+  concerned: ExposurePart;
+  /** Nothing is recorded for their products, which does not mean they are safe. */
+  others: ExposurePart;
   items: ExposureRow[];
   page: { total: number; nextCursor: string | null };
   algorithm: string;
@@ -42,6 +52,8 @@ export interface ExposureFilter {
   productId?: string | null;
   customerId?: string | null;
   state?: InstallationState | null;
+  /** Only installations of products with a record of the vulnerability, or only the others; without it, all. */
+  concerned?: boolean | null;
 }
 
 /** Decided states and states that still lack information; the impact view keeps both in sight (FR-034). */
@@ -50,16 +62,16 @@ export const undecidedStates: InstallationState[] = ['conflict', 'partial', 'unk
 
 const query = (filter: ExposureFilter, extra: Record<string, string | null> = {}) => {
   const q = new URLSearchParams();
-  for (const [k, v] of Object.entries({ ...filter, ...extra })) if (v) q.set(k, String(v));
+  for (const [k, v] of Object.entries({ ...filter, ...extra })) if (v || v === false) q.set(k, String(v));
   return `?${q.toString()}`;
 };
 
 export const listExposures = (tenantId: string, filter: ExposureFilter, cursor: string | null, signal?: AbortSignal) =>
   api<ExposurePage>(`/exposures${query(filter, { cursor, limit: '50' })}`, { tenantId, signal });
 
-/** Saves the CSV with exactly the rows of the current filter. */
+/** Saves the CSV with the rows of the scope and state filter; it always holds the products without a record too. */
 export async function downloadExposures(tenantId: string, filter: ExposureFilter) {
-  const response = await fetch(`/api/v1/exposures/export${query(filter)}`, {
+  const response = await fetch(`/api/v1/exposures/export${query({ ...filter, concerned: null })}`, {
     credentials: 'same-origin',
     headers: { 'X-Aftory-Tenant': tenantId },
   });

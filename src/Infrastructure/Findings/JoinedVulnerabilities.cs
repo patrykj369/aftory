@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
+using Aftory.Domain.Advisories;
 using Aftory.Domain.Findings;
 using Aftory.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -61,6 +62,26 @@ public sealed class JoinedVulnerabilities(AftoryDbContext db)
 
         var group = await GroupAsync(own.Id, ct);
         return group.PrimaryId == own.Id ? own : await db.Vulnerabilities.AsNoTracking().SingleAsync(v => v.Id == group.PrimaryId, ct);
+    }
+
+    /// <summary>
+    /// Products with any record of the vulnerability, joined identifiers included: a finding, an assessment in any state, a
+    /// match of an advisory that nobody dismissed, or a campaign. For any other product the organisation knows nothing about
+    /// it, which is not the same as being safe.
+    /// </summary>
+    public async Task<IReadOnlySet<Guid>> ProductsAsync(Guid vulnerabilityId, CancellationToken ct)
+    {
+        var ids = (await GroupAsync(vulnerabilityId, ct)).Ids;
+        var names = await db.Vulnerabilities.AsNoTracking().Where(v => ids.Contains(v.Id)).Select(v => v.Identifier).ToListAsync(ct);
+        var releases = db.Findings.Where(f => ids.Contains(f.VulnerabilityId)).Select(f => f.ReleaseId)
+            .Union(db.Assessments.Where(a => ids.Contains(a.VulnerabilityId)).Select(a => a.ReleaseId))
+            .Union(from m in db.AdvisoryMatches
+                   where m.State != AdvisoryMatchState.Dismissed
+                   join a in db.Advisories on m.AdvisoryId equals a.Id
+                   where names.Contains(a.Identifier) || a.Aliases.Any(x => names.Contains(x))
+                   select m.ReleaseId);
+        return (await db.Releases.AsNoTracking().Where(r => releases.Contains(r.Id)).Select(r => r.ProductId)
+            .Union(db.Campaigns.Where(c => ids.Contains(c.VulnerabilityId)).Select(c => c.ProductId)).ToListAsync(ct)).ToHashSet();
     }
 
     /// <summary>

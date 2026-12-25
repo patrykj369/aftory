@@ -1130,6 +1130,9 @@ button:disabled {
   white-space: nowrap;
   vertical-align: middle;
 }
+td > .tag:first-child {
+  margin-left: 0;
+}
 .tag--verified,
 .tag--affected,
 .tag--review,
@@ -1444,6 +1447,10 @@ button:disabled {
     padding: 0;
     border: 0;
     overflow-wrap: anywhere;
+  }
+  /* A cell that only says there is nothing to say. */
+  .table--stack td.cell-none {
+    display: none;
   }
   /* A long state breaks inside its own column instead of covering the next one. */
   .table--stack .tag {

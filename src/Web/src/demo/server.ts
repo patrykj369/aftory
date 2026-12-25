@@ -65,7 +65,7 @@ function nameOf(path: string, params: [string, string][]): string {
 
 /** Filters that only narrow a list of the recording. Scopes (product, customer) were recorded, as totals depend on them. */
 const narrowing: { path: RegExp; fields: Record<string, (item: Item, wanted: string) => boolean> }[] = [
-  { path: /^exposures$/, fields: { state: is('state') } },
+  { path: /^exposures$/, fields: { state: is('state'), concerned: () => true } },
   {
     path: /^fleet$/,
     fields: {
@@ -233,8 +233,12 @@ export function createServer(recording: Recording, locale: () => Locale, now: ()
     if (!list.items) return { status: 200, body: found };
     const inComponent = (i: Item, [k, v]: [string, string]) =>
       k === 'q' && path === 'vulnerabilities' && says(v, ...(components.get(String(i.vulnerabilityId)) ?? []));
+    // Which products hold a record of the vulnerability is in the recorded page itself.
+    const recorded = (found as { concerned?: { products: { id: string }[] } }).concerned?.products.map((p) => p.id);
+    const inPart = (i: Item) =>
+      path !== 'exposures' || !params.has('concerned') || recorded?.includes((i.product as { id: string }).id) === (params.get('concerned') === 'true');
     const items = sorted(
-      list.items.filter((i) => narrow.every((f) => rule?.fields[f[0]]?.(i, f[1]) || inComponent(i, f))),
+      list.items.filter((i) => inPart(i) && narrow.every((f) => rule?.fields[f[0]]?.(i, f[1]) || inComponent(i, f))),
       order,
       reverse,
     );

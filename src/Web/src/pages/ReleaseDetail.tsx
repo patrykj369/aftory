@@ -42,6 +42,8 @@ export function ReleaseDetail({
 }) {
   const { t, formatDateTime } = useI18n();
   const asked = useSearchParam('tab');
+  const assess = useSearchParam('assess');
+  const alertId = useSearchParam('alert');
   const tab: Tab = tabs.find((x) => x === asked) ?? 'vulnerabilities';
   const [state, setState] = useState<State>({ kind: 'loading' });
   const [imports, setImports] = useState(0);
@@ -119,7 +121,10 @@ export function ReleaseDetail({
       {tab === 'vulnerabilities' && (
         <>
           <AssessmentsPanel
+            key={assess}
             tenant={tenant}
+            asked={assess}
+            alertId={alertId}
             releaseId={r.id}
             canEdit={canEditRegistry(tenant)}
             canApprove={hasAnyRole(tenant, 'security-manager')}

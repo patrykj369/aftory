@@ -800,8 +800,14 @@ export const guides: readonly Guide[] = [
       step(
         '/security-alerts/:id',
         'alert-scope',
-        ['Go to the matched release', 'An alert is not a verdict. Open each release listed here and assess whether the vulnerability really concerns it.'],
-        ['Przejdź do dopasowanego wydania', 'Alert to nie wyrok. Otwórz każde wymienione tu wydanie i oceń, czy podatność naprawdę go dotyczy.'],
+        [
+          'Assess the releases',
+          'An alert is not a verdict. Press [assessments.decide] next to each release and say whether the vulnerability really concerns it. A link there leads back to this alert.',
+        ],
+        [
+          'Oceń wydania',
+          'Alert to nie wyrok. Naciśnij [assessments.decide] przy każdym wydaniu i napisz, czy podatność naprawdę go dotyczy. Stamtąd link prowadzi z powrotem do alertu.',
+        ],
       ),
     ],
   },
@@ -881,11 +887,11 @@ export const guides: readonly Guide[] = [
         'impact-result-title, impact-filter-title',
         [
           'Read the result',
-          'The states always add up to the whole scope. Click a state to filter the list. Unknown and out of date do not mean safe: somebody has to measure those installations.',
+          'Installations of the products it was found in come first; the rest is counted in one line below the list. Click a state to filter. Unknown and out of date do not mean safe: somebody has to measure those installations.',
         ],
         [
           'Odczytaj wynik',
-          'Stany zawsze sumują się do całego zakresu. Kliknij stan, aby przefiltrować listę. „Nieznana” i „dane nieaktualne” nie znaczą „bezpieczna”: te instalacje trzeba zmierzyć.',
+          'Najpierw są instalacje produktów, w których ją znaleziono, a reszta to jedna linia pod listą. Kliknij stan, aby przefiltrować. „Nieznana” i „dane nieaktualne” nie znaczą „bezpieczna”: te instalacje trzeba zmierzyć.',
         ],
       ),
       step(
