@@ -53,7 +53,7 @@ Identyfikacja z purl składnika: `nuget`, `npm`, `pypi` (nazwa wg PEP 503), `mav
 | 6 | Advisory bez zakresów i bez wersji | czeka na przegląd | `no_range` |
 | 7 | Inaczej | brak dopasowania | — |
 
-Porządek wersji: SemVer dla npm, Go, crates.io, Hex, Pub i zakresów typu `SEMVER`, porządek NuGet dla NuGet. PyPI, Maven, RubyGems i Packagist porównywane są tylko z listą wersji advisory (OSV ją podaje), a zakres bez listy idzie do przeglądu. Wersje nigdy nie są porównywane jako tekst. Waga pochodzi z `database_specific.severity`, a bez niej z wyniku bazowego CVSS v3.x wyliczonego z wektora.
+Porządek wersji: SemVer dla npm, Go, crates.io, Hex, Pub i zakresów typu `SEMVER`, porządek NuGet dla NuGet, porządek Maven (`ComparableVersion`) dla Maven i PEP 440 dla PyPI (PSCP-152; oba sprawdzone z narzędziami tych ekosystemów, `lab/fixtures/versions`). Po aktualizacji Aftory stare dopasowania ocenia najbliższe pełne porównanie. RubyGems i Packagist porównywane są tylko z listą wersji advisory (OSV ją podaje), a zakres bez listy idzie do przeglądu. Wersje nigdy nie są porównywane jako tekst. Waga pochodzi z `database_specific.severity`, a bez niej z wyniku bazowego CVSS v3.x wyliczonego z wektora.
 
 **Przegląd** (Administrator, Security Manager): potwierdzenie albo odrzucenie, zawsze z uzasadnieniem (1–500 znaków) i dla konkretnej rewizji advisory (409 przy innej). Decyzja trwa, dopóki advisory się nie zmieni. Nowa rewizja otwiera ją ponownie (zdarzenie `reopened`). Odrzucenie nie jest oceną `not_affected`: ocena dalej należy do Assessments.
 
@@ -161,7 +161,7 @@ Dopasowania były zgodne z oczekiwaniem: OpenSSL 3.0.13 38 w zakresie, 1.1.1k 65
 - Wersje produktów z literami (np. OpenSSL 1.1.1k) nie są porządkowane i idą do przeglądu. Przy starych wersjach może to być długa lista.
 - Informacja MSRC „Exploited: Yes” jest w zapisanym wyciągu, ale nie podnosi pilności alertu. Robi to KEV.
 - `Advisories:MirrorPath` czyta tylko OSV. NVD, MSRC i KEV bez internetu wymagają lokalnego serwera https (§6).
-- Ekosystemy bez porządku wersji (PyPI, Maven, RubyGems, Packagist) są porównywane tylko z listą wersji advisory. Zakres bez listy trafia do przeglądu, nie jest pomijany.
+- Ekosystemy bez porządku wersji (RubyGems, Packagist) są porównywane tylko z listą wersji advisory. Zakres bez listy trafia do przeglądu, nie jest pomijany.
 - Aftory nie zna pojęcia „wycofane wydanie”, więc porównywane są wszystkie wydania z SBOM.
 - Brak komponentu w niepełnym SBOM nie dowodzi jego nieobecności. Pokrycie pokazuje, ile składników nie jest monitorowanych.
 - Alerty o nowych dopasowaniach (kanały, dyżury, eskalacja) to PSCP-091.

@@ -64,7 +64,7 @@ Właściciel uznał, że planer luk zniknął z widoku, menu wygląda biednie, a
 
 | ID | P | Zadanie | Zależności | AC / wymagania |
 |---|---|---|---|---|
-| PSCP-149 | P1 | Uprawnienia ograniczone do produktów | 146 | Członek widzi i zmienia tylko wybrane produkty, sprawdzane na serwerze |
+| PSCP-149 | P1 | Uprawnienia ograniczone do produktów | 146 | Projekt i pytania do właściciela: [docs/104](docs/104_PRODUCT_PERMISSIONS.md). Członek widzi i zmienia tylko wybrane produkty, sprawdzane na serwerze i w bazie, także w wyszukiwarce, raportach i eksportach |
 
 ## Propozycje po porównaniu z konkurencją i mapie CRA (2026-12-23)
 

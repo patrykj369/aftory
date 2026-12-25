@@ -11,6 +11,7 @@ the application shows it as text, never as HTML. Format and rules: docs/49 §6a.
 
 ### en
 
+- Java and Python libraries are now compared by version range, in the order Maven and pip use. Advisories that only name a range no longer wait for a person to decide, and the drill can ask about chosen versions of these libraries.
 - Flows: decide what Aftory does on its own when something happens to an alert, such as a missed deadline or a vulnerability that is now exploited in attacks. It can tell people, hand the alert to another team, call a webhook or prepare a notice to customers, which a person still approves. The form says how often it would have run in the last 30 days, and the history says what it did.
 - Deadlines for alerts: set how long you give yourselves to acknowledge, assess and close an alert of each priority. Aftory warns whoever answers for it before the time runs out, tells the leader of the team when it has, and shows what is overdue in the list and on the overview.
 - Teams and on call: a team answers for products and its members take turns, with stand-ins for holidays. An alert goes to whoever is on call. If nobody acknowledges, it goes on in up to five steps, and the alert shows who hears about it next and when. It can be handed over to another team with a reason.
@@ -36,6 +37,7 @@ the application shows it as text, never as HTML. Format and rules: docs/49 §6a.
 
 ### pl
 
+- Biblioteki Java i Python są teraz porównywane z zakresem wersji, w takiej kolejności, jakiej używają Maven i pip. Biuletyny, które podają tylko zakres, nie czekają już na decyzję człowieka, a próba alarmowa pozwala pytać o wybrane wersje tych bibliotek.
 - Przepływy: ustal, co Aftory robi samo, gdy z alertem coś się dzieje, na przykład mija termin albo podatność zaczyna być wykorzystywana w atakach. Może powiadomić ludzi, przekazać alert innemu zespołowi, wywołać webhook albo przygotować komunikat do klientów, który i tak zatwierdza człowiek. Formularz mówi, ile razy przepływ uruchomiłby się w ostatnich 30 dniach, a historia pokazuje, co zrobił.
 - Terminy alertów: ustaw, ile czasu dajecie sobie na potwierdzenie, ocenę i zamknięcie alertu o danym priorytecie. Aftory ostrzega odpowiedzialną osobę przed terminem, po terminie mówi też prowadzącemu zespół, a spóźnione alerty widać na liście i w przeglądzie.
 - Zespoły i dyżury: zespół odpowiada za produkty, a jego członkowie dyżurują na zmianę, z zastępstwami na urlop. Alert trafia do osoby na dyżurze. Gdy nikt nie potwierdzi, idzie dalej w najwyżej pięciu stopniach, a na alercie widać, kto i kiedy dowie się następny. Można go przekazać innemu zespołowi z podaniem powodu.

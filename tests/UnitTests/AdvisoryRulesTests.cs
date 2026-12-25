@@ -50,16 +50,40 @@ public class AdvisoryRulesTests
     [InlineData("ECOSYSTEM", "NuGet", "1.7.1.1", "1.7.1", 1)]
     [InlineData("ECOSYSTEM", "NuGet", "8.0.0-RC.1", "8.0.0-rc.1", 0)]
     [InlineData("ECOSYSTEM", "NuGet", "8.0.0-preview.7", "8.0.0", -1)]
+    [InlineData("ECOSYSTEM", "Maven", "2.17.1", "2.3.1", 1)]
+    [InlineData("ECOSYSTEM", "Maven", "2.0-rc1", "2.0", -1)]
+    [InlineData("ECOSYSTEM", "Maven", "4.1.94.Final", "4.1.94", 0)]
+    [InlineData("ECOSYSTEM", "Maven", "31.1-jre", "32.0.0-android", -1)]
+    [InlineData("ECOSYSTEM", "Maven", "2.9.10.redhat-1", "2.9.10", 1)]
+    [InlineData("ECOSYSTEM", "PyPI", "2.0.0b1", "2.0", -1)]
+    [InlineData("ECOSYSTEM", "PyPI", "1.0.post1", "1.0", 1)]
+    [InlineData("ECOSYSTEM", "PyPI", "1.0.dev1", "1.0a1", -1)]
     public void Versions_compare_in_the_order_of_their_ecosystem(string type, string ecosystem, string a, string b, int expected) =>
         Assert.Equal(expected, PackageVersions.Compare(type, ecosystem, a, b));
 
     [Theory]
-    [InlineData("ECOSYSTEM", "PyPI", "1.0", "2.0")] // PEP 440 is not implemented: no guess from text
-    [InlineData("ECOSYSTEM", "Maven", "1.0", "2.0")]
+    [InlineData("ECOSYSTEM", "Packagist", "1.0", "2.0")] // no guess from text
+    [InlineData("ECOSYSTEM", "RubyGems", "1.0", "2.0")]
+    [InlineData("ECOSYSTEM", "Maven", "RELEASE", "2.0")]
+    [InlineData("ECOSYSTEM", "Maven", "${revision}", "2.0")]
+    [InlineData("ECOSYSTEM", "Maven", "1.0_1", "2.0")]
+    [InlineData("ECOSYSTEM", "PyPI", "1.0-custom", "2.0")]
     [InlineData("ECOSYSTEM", "NuGet", "1.0.0.0.0", "1.0")]
     [InlineData("SEMVER", "npm", "1.2", "1.2.0")]
     public void Versions_without_an_implemented_order_do_not_compare(string type, string ecosystem, string a, string b) =>
         Assert.Null(PackageVersions.Compare(type, ecosystem, a, b));
+
+    /// <summary>Answers of Maven and of the "packaging" library, recorded by lab/fixtures/versions/README.md.</summary>
+    [Theory]
+    [InlineData("Maven", "maven.tsv")]
+    [InlineData("PyPI", "pypi.tsv")]
+    public void Versions_compare_as_the_tools_of_their_ecosystem_do(string ecosystem, string file)
+    {
+        var wrong = File.ReadLines(Path.Combine(AppContext.BaseDirectory, "fixtures", "versions", file)).Select(l => l.Split('\t'))
+            .Select(p => (Pair: $"{p[0]} ? {p[1]} = {p[2]}", Expected: int.Parse(p[2], System.Globalization.CultureInfo.InvariantCulture), Actual: PackageVersions.Compare("ECOSYSTEM", ecosystem, p[0], p[1])))
+            .Where(x => x.Actual != x.Expected).ToList();
+        Assert.True(wrong.Count == 0, $"{wrong.Count}: {string.Join("; ", wrong.Take(20).Select(x => $"{x.Pair}, here {x.Actual?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "none"}"))}");
+    }
 
     [Theory]
     [InlineData("12.0.3", AdvisoryMatchState.Matched, "in_range")]
@@ -90,12 +114,12 @@ public class AdvisoryRulesTests
     public void Ecosystems_without_an_order_use_the_explicit_list_and_an_open_range_stays_a_candidate()
     {
         var closed = new[] { Range("ECOSYSTEM", ("introduced", "0"), ("fixed", "2.2")) };
-        Assert.Equal((AdvisoryMatchState.Matched, "version_listed"), Verdict(AdvisoryRules.Evaluate("PyPI", closed, ["1.0", "2.1"], "2.1")));
-        Assert.Null(AdvisoryRules.Evaluate("PyPI", closed, ["1.0", "2.1"], "2.2").State); // closed range, enumerated: not listed
+        Assert.Equal((AdvisoryMatchState.Matched, "version_listed"), Verdict(AdvisoryRules.Evaluate("Packagist", closed, ["1.0", "2.1"], "2.1")));
+        Assert.Null(AdvisoryRules.Evaluate("Packagist", closed, ["1.0", "2.1"], "2.2").State); // closed range, enumerated: not listed
 
         var open = new[] { Range("ECOSYSTEM", ("introduced", "1.0")) };
-        Assert.Equal((AdvisoryMatchState.Candidate, "range_unsupported"), Verdict(AdvisoryRules.Evaluate("PyPI", open, ["1.0"], "3.0")));
-        Assert.Equal((AdvisoryMatchState.Candidate, "range_unsupported"), Verdict(AdvisoryRules.Evaluate("Maven", closed, [], "2.0")));
+        Assert.Equal((AdvisoryMatchState.Candidate, "range_unsupported"), Verdict(AdvisoryRules.Evaluate("Packagist", open, ["1.0"], "3.0")));
+        Assert.Equal((AdvisoryMatchState.Candidate, "range_unsupported"), Verdict(AdvisoryRules.Evaluate("RubyGems", closed, [], "2.0")));
         Assert.Equal((AdvisoryMatchState.Candidate, "no_range"), Verdict(AdvisoryRules.Evaluate("NuGet", [], [], "1.0")));
         Assert.Null(AdvisoryRules.Evaluate("NuGet", [], ["1.0.0"], "1.0.1").State);
         // NuGet compares listed versions normalised.
