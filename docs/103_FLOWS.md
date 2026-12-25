@@ -24,7 +24,7 @@ Przepływ nigdy nie wysyła niczego do klientów ani do urzędów, nie zmienia o
 
 ## 2. Kiedy rusza
 
-Zadanie `flows.run` powstaje w tej samej transakcji co zdarzenie, więc zdarzenie bez zadania nie istnieje. Klucz przepływu i zdarzenia jest unikalny: powtórzone zadanie niczego nie robi drugi raz. Przepływ reaguje na zdarzenia, które nastąpią po jego zapisaniu.
+Zadanie `flows.run` powstaje w tej samej transakcji co zdarzenie, więc zdarzenie bez zadania nie istnieje. Organizacja bez włączonego przepływu nie dostaje takich zadań. Klucz przepływu i zdarzenia jest unikalny: powtórzone zadanie niczego nie robi drugi raz. Przepływ reaguje na zdarzenia, które nastąpią po jego zapisaniu.
 
 Przekazanie alertu nie jest zdarzeniem, na które przepływ może czekać. Dzięki temu dwa przepływy nie będą odsyłać sobie alertu bez końca.
 

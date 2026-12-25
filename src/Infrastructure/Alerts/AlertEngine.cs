@@ -192,7 +192,8 @@ public sealed class AlertEvaluator(AftoryDbContext db, ITenantScope scope, Alert
             Note = note,
         };
         db.SecurityAlertEvents.Add(what);
-        if (FlowRules.Triggers.Contains(kind))
+        // An organisation without a flow switched on gets no job; a flow saved later does not look back (docs/103 §2).
+        if (FlowRules.Triggers.Contains(kind) && db.AlertFlows.Any(f => f.Enabled))
         {
             // In the same unit of work as the event, so no event is without its flows and no flow without its event.
             db.Jobs.Add(new Job
