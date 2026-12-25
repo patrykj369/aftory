@@ -182,7 +182,7 @@ export function CustomerNotices({ tenant, client = defaultClient }: { tenant: Me
               { key: 'open', label: t('notices.metric.open'), value: items.length },
               { key: 'review', label: t('notices.metric.review'), value: waiting, attention: 'review' },
               { key: 'approved', label: t('notices.metric.approved'), value: approved, attention: 'review' },
-              { key: 'missing', label: t('notices.metric.missing'), value: missing, attention: 'affected' },
+              { key: 'missing', label: t('notices.metric.missing'), value: missing, attention: 'review' },
             ]}
           />
         </section>
@@ -927,7 +927,7 @@ function MetricsLine(props: { included: number; reach: number; contacts: number;
           { key: 'included', label: t('notices.metric.included'), value: props.included },
           { key: 'reach', label: t('notices.metric.reach'), value: props.reach, of: props.included },
           { key: 'contacts', label: t('notices.metric.contacts'), value: props.contacts },
-          { key: 'missing', label: t('notices.metric.noContact'), value: props.missing, attention: 'affected' },
+          { key: 'missing', label: t('notices.metric.noContact'), value: props.missing, attention: 'review' },
           { key: 'excluded', label: t('notices.metric.excluded'), value: props.excluded },
         ]}
       />
@@ -1026,7 +1026,7 @@ function RecipientsPanel({
                       </span>
                     ))}
                     {c.contactProblem && (
-                      <span className={`tag tag--flush ${c.included ? 'tag--affected' : 'tag--unknown'}`}>
+                      <span className={`tag tag--flush ${c.included ? 'tag--info' : 'tag--unknown'}`}>
                         {t(`notices.contactProblem.${c.contactProblem}` as MessageKey)}
                       </span>
                     )}

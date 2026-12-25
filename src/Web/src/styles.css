@@ -1,29 +1,38 @@
 /* SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 */
 /* Product UI tokens: Cobalt Blue palette shared with the public site (owner decision 2026-11-30).
-   Dark-first, compact operational density (docs/11). Status is always text, never colour alone. */
+   Light and dark (PSCP-138), compact operational density (docs/11). Status is always text, never colour alone. */
 
 :root {
-  --bg: #0b1220;
-  --bg-deep: #070c17;
-  --surface: #111c30;
-  --elevated: #1b2e4d;
-  --border: #2a3e61;
-  --text: #f2f6fc;
-  --muted: #a3b1c7;
-  --accent: #80b5ff;
+  --bg: light-dark(#f6f8fd, #0b1220);
+  --bg-deep: light-dark(#ebf0f9, #070c17);
+  --surface: light-dark(#ffffff, #111c30);
+  --elevated: light-dark(#dfe9fb, #1b2e4d);
+  --border: light-dark(#c6d2e6, #2a3e61);
+  --text: light-dark(#101c32, #f2f6fc);
+  --muted: light-dark(#4a5b78, #a3b1c7);
+  --accent: light-dark(#1d56c9, #80b5ff);
   --accent-fill: #2968e8;
   --accent-fill-hi: #1f5ad6;
-  --on-accent: #f2f6fc;
-  --verified: #80b5ff;
-  --affected: #f2f6fc;
-  --review: #94a3bb;
-  --review-text: #c5d0e0;
-  --unknown: #7d8ca6;
-  --info: #5e92f5;
+  --on-accent: #ffffff;
+  /* States (owner decision 2026-12-25): red for affected, critical and overdue, amber for what a person has to check,
+     green for confirmed. Blue is left for links, controls and plain information. */
+  --verified: light-dark(#0a6b4a, #5fd3a2);
+  --critical: light-dark(#c62430, #d9303e);
+  --critical-text: light-dark(#b01c28, #ff6b70);
+  --on-critical: #ffffff;
+  --review: light-dark(#b06a00, #c0903a);
+  --review-text: light-dark(#7d4a00, #f2bd5c);
+  --unknown: light-dark(#66758f, #7d8ca6);
+  --info: light-dark(#2968e8, #5e92f5);
+  /* Afi and his eyes keep the brand's colours in both themes. */
+  --afi-color: light-dark(#5b9bff, #80b5ff);
   --ink: #0b1220;
+  /* Under text a person types or reads as code. */
+  --field: light-dark(#ffffff, #070c17);
+  --shadow: light-dark(rgb(16 28 50 / 0.16), rgb(0 0 0 / 0.45));
   /* PSCP-071: one scale for the whole product (productive type, 4 px grid, one control height). */
-  --surface-2: #16243c;
-  --row-hover: #15223a;
+  --surface-2: light-dark(#f0f4fb, #16243c);
+  --row-hover: light-dark(#f3f7fe, #15223a);
   --text-xs: 12px;
   --text-sm: 13px;
   --text-md: 14px;
@@ -43,6 +52,12 @@
   --radius-s: 8px;
   --radius-m: 12px;
   --sidebar-w: 232px;
+  color-scheme: light dark;
+}
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+:root[data-theme='dark'] {
   color-scheme: dark;
 }
 
@@ -401,7 +416,7 @@ input[type='time']:focus-within {
   background: var(--elevated);
   border: 1px solid var(--border);
   border-radius: var(--radius-m);
-  box-shadow: 0 12px 32px rgb(0 0 0 / 0.45);
+  box-shadow: 0 12px 32px var(--shadow);
 }
 .account__who {
   display: grid;
@@ -522,6 +537,22 @@ input[type='time']:focus-within {
 .section-tabs a:focus-visible {
   outline-offset: -2px;
 }
+.theme-button {
+  display: inline-grid;
+  place-items: center;
+  width: var(--control-h);
+  height: var(--control-h);
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: var(--accent);
+  cursor: pointer;
+}
+.theme-button:hover {
+  background: var(--surface);
+  border-color: var(--border);
+}
 .topbar__ask {
   text-decoration: none;
 }
@@ -604,6 +635,27 @@ input[type='time']:focus-within {
 .todo__item > div {
   display: grid;
   gap: 2px;
+}
+/* What cannot wait has a red bar, what somebody has to check an amber one; the words say the same. */
+.todo__item--critical,
+.todo__item--review {
+  position: relative;
+  padding-left: 16px;
+}
+.todo__item--critical::before,
+.todo__item--review::before {
+  content: '';
+  position: absolute;
+  inset: 14px auto 14px 0;
+  width: 4px;
+  border-radius: 2px;
+  background: var(--review);
+}
+.todo__item--critical::before {
+  background: var(--critical);
+}
+.todo__item--critical .todo__title {
+  color: var(--critical-text);
 }
 .todo__title {
   font-size: 15px;
@@ -752,6 +804,24 @@ a.button-secondary {
 .mono {
   font-family: var(--mono);
   font-size: 13px;
+}
+
+/* A count that needs someone takes the colour of its state; zero stays quiet. */
+.metric--affected .metric__value,
+.metric--affected .metric__value a,
+.count-filter--affected:not(.is-zero) .count-filter__n {
+  color: var(--critical-text);
+}
+.metric--review .metric__value,
+.metric--review .metric__value a,
+.count-filter--undecided:not(.is-zero) .count-filter__n {
+  color: var(--review-text);
+}
+.count-filter--resolved:not(.is-zero) .count-filter__n {
+  color: var(--verified);
+}
+.count-filter.is-zero .count-filter__n {
+  color: var(--muted);
 }
 
 /* Status: word first, colour as a secondary cue */
@@ -1104,10 +1174,12 @@ button:disabled {
   border-color: color-mix(in srgb, var(--verified) 55%, transparent);
   background: color-mix(in srgb, var(--verified) 12%, transparent);
 }
-.tag--affected {
-  color: var(--ink);
-  border-color: var(--affected);
-  background: var(--affected);
+.tag--affected,
+.sev--critical {
+  color: var(--on-critical);
+  border-color: var(--critical);
+  background: var(--critical);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--critical) 24%, transparent);
   font-weight: 600;
 }
 .tag--review {
@@ -1199,7 +1271,7 @@ button:disabled {
   overflow-x: auto;
   font: 13px/1.6 var(--mono);
   color: var(--text);
-  background: var(--bg-deep);
+  background: var(--field);
   border: 1px solid var(--border);
   border-radius: var(--radius-s);
 }
@@ -1240,6 +1312,10 @@ button:disabled {
   }
   .topbar .guide-toggle {
     padding-inline: 8px;
+  }
+  /* On a phone the theme is in the account menu. */
+  .theme-button {
+    display: none;
   }
   .account__name,
   .account__chevron {
@@ -1312,7 +1388,7 @@ button:disabled {
 .field textarea {
   font: 13px/1.45 var(--mono);
   color: var(--text);
-  background: var(--bg-deep);
+  background: var(--field);
   border: 1px solid var(--border);
   border-radius: var(--radius-s);
   padding: 8px 10px;
@@ -1321,11 +1397,9 @@ button:disabled {
 }
 .field select {
   padding: 6px 8px;
-  color-scheme: dark;
 }
 .field input[type='date'],
 .field input[type='datetime-local'] {
-  color-scheme: dark;
 }
 .field input[type='file'] {
   padding: 4px;
@@ -1557,8 +1631,8 @@ button:disabled {
   font-variant-numeric: tabular-nums;
 }
 .tile--alert {
-  border-color: var(--accent-fill);
-  background: color-mix(in srgb, var(--accent-fill) 14%, var(--bg-deep));
+  border-color: var(--review);
+  background: color-mix(in srgb, var(--review) 12%, var(--bg-deep));
 }
 .change-list {
   margin: 0;
@@ -1642,17 +1716,13 @@ button.tile[aria-pressed='true'] {
   font-weight: 600;
   white-space: nowrap;
 }
-.sev--critical {
-  background: var(--text);
-  color: var(--ink);
-}
 .sev--high {
-  background: var(--accent-fill);
-  color: var(--on-accent);
+  border-color: var(--critical);
+  color: var(--critical-text);
 }
 .sev--medium {
-  border-color: var(--accent);
-  color: var(--accent);
+  border-color: var(--review);
+  color: var(--review-text);
 }
 .sev--low {
   border-color: var(--border);
@@ -1689,11 +1759,11 @@ button.tile[aria-pressed='true'] {
   font-weight: 600;
 }
 .outcome--affected {
-  color: var(--affected);
+  color: var(--critical-text);
 }
 .outcome--not_affected,
 .outcome--fixed {
-  color: var(--accent);
+  color: var(--verified);
 }
 .outcome--unknown {
   color: var(--muted);
@@ -2267,7 +2337,7 @@ tr[aria-selected='true'] {
   font-weight: 500;
 }
 .metric--affected {
-  box-shadow: inset 0 3px 0 var(--affected);
+  box-shadow: inset 0 3px 0 var(--critical);
 }
 .metric--review {
   box-shadow: inset 0 3px 0 var(--review);
@@ -3239,7 +3309,7 @@ tr[aria-selected='true'] {
   padding: 10px 12px;
   border-radius: var(--radius-s);
   background: var(--surface);
-  color: var(--review-text);
+  color: var(--muted);
 }
 .guide__actions {
   display: flex;
@@ -3379,7 +3449,7 @@ tr[aria-selected='true'] {
   max-width: 76ch;
 }
 .guide-list__steps li p {
-  color: var(--review-text);
+  color: var(--muted);
 }
 @media (max-width: 1279px) {
   .shell.is-guided {
@@ -3396,7 +3466,7 @@ tr[aria-selected='true'] {
     max-height: min(56vh, 460px);
     border: 1px solid var(--border);
     border-radius: var(--radius-m);
-    box-shadow: 0 16px 40px rgb(0 0 0 / 50%);
+    box-shadow: 0 16px 40px var(--shadow);
   }
   .guide__steps {
     display: none;

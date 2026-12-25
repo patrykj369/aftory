@@ -275,7 +275,13 @@ export function CampaignDetail({
             <h2 id="campaign-scope">{t('campaign.inScope')}</h2>
             <div className="count-filters" role="group" aria-label={t('campaign.filter')}>
               {[...groupOrder, 'all' as const].map((g) => (
-                <button key={g} type="button" className={`count-filter count-filter--${g}`} aria-pressed={group === g} onClick={() => setGroup(g)}>
+                <button
+                  key={g}
+                  type="button"
+                  className={`count-filter count-filter--${g}${(g === 'all' ? detail.installations.length : count(g)) === 0 ? ' is-zero' : ''}`}
+                  aria-pressed={group === g}
+                  onClick={() => setGroup(g)}
+                >
                   <span className="count-filter__n">{g === 'all' ? detail.installations.length : count(g)}</span>
                   {t(g === 'resolved' && (detail.totals.not_affected ?? 0) > 0 ? 'campaign.group.resolvedOrNot' : (`campaign.group.${g}` as MessageKey))}
                 </button>

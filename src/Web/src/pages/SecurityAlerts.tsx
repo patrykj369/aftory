@@ -18,7 +18,7 @@ export type AlertsClient = Pick<typeof alertApi, 'listAlerts' | 'getAlert' | 'ac
 type Load<T> = { kind: 'loading' } | { kind: 'failed' } | { kind: 'ready'; value: T };
 
 const priorityTag: Record<AlertPriority, string> = { immediate: 'tag--affected', high: 'tag--review', normal: 'tag--info' };
-const stateTag: Record<AlertState, string> = { new: 'tag--affected', acknowledged: 'tag--review', resolved: 'tag--verified' };
+const stateTag: Record<AlertState, string> = { new: 'tag--info', acknowledged: 'tag--review', resolved: 'tag--verified' };
 const deliveryTag: Record<DeliveryStatus, string> = {
   queued: 'tag--info',
   sent: 'tag--verified',

@@ -22,14 +22,17 @@ function useBlink(on: boolean) {
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
     let timer = 0;
     const next = () => {
-      timer = window.setTimeout(() => {
-        if (!document.hidden) {
-          eyes.animate([{ transform: 'scaleY(1)' }, { transform: 'scaleY(0.1)', offset: 0.5 }, { transform: 'scaleY(1)' }], {
-            duration: 170,
-          });
-        }
-        next();
-      }, 2600 + Math.random() * 3400);
+      timer = window.setTimeout(
+        () => {
+          if (!document.hidden) {
+            eyes.animate([{ transform: 'scaleY(1)' }, { transform: 'scaleY(0.1)', offset: 0.5 }, { transform: 'scaleY(1)' }], {
+              duration: 170,
+            });
+          }
+          next();
+        },
+        2600 + Math.random() * 3400,
+      );
     };
     next();
     return () => window.clearTimeout(timer);
@@ -48,7 +51,7 @@ export function AfiFigure({ blink = false }: { blink?: boolean }) {
           <stop offset="1" stopColor="#000000" stopOpacity="0.18" />
         </linearGradient>
       </defs>
-      <path d={AFI_BODY} fill="var(--accent)" />
+      <path d={AFI_BODY} fill="var(--afi-color)" />
       <path d={AFI_BODY} fill={`url(#${shadeId})`} />
       <g ref={eyes} className="afig__eyes" fill={INK}>
         {IDLE.map(([tag, attrs], i) =>

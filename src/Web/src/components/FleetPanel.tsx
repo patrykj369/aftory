@@ -11,7 +11,7 @@ export type FleetClient = Pick<typeof fleetApi, 'getInstallationFleet'>;
 export const freshnessTag: Record<Freshness, string> = {
   fresh: 'tag tag--flush tag--verified',
   stale: 'tag tag--flush tag--review',
-  conflict: 'tag tag--flush tag--affected',
+  conflict: 'tag tag--flush tag--review',
   unverified: 'tag tag--flush tag--review',
   missing: 'tag tag--flush tag--unknown',
 };
@@ -19,7 +19,7 @@ export const freshnessTag: Record<Freshness, string> = {
 export const consistencyTag: Record<Consistency, string> = {
   consistent: 'tag tag--flush tag--verified',
   rollout: 'tag tag--flush tag--review',
-  divergent: 'tag tag--flush tag--affected',
+  divergent: 'tag tag--flush tag--review',
   incomplete: 'tag tag--flush tag--unknown',
 };
 
@@ -110,9 +110,7 @@ export function FleetPanel({ tenant, installationId, client = fleetApi }: { tena
               <ul className="fleet-changes">
                 {f.changes.map((c) => (
                   <li key={`${c.nodeId}-${c.at}`}>
-                    <span className={c.kind === 'rollback' ? 'tag tag--flush tag--affected' : 'tag tag--flush'}>
-                      {t(`fleet.change.${c.kind}` as MessageKey)}
-                    </span>
+                    <span className={c.kind === 'rollback' ? 'tag tag--flush tag--review' : 'tag tag--flush'}>{t(`fleet.change.${c.kind}` as MessageKey)}</span>
                     <span>
                       <span className="mono">{c.nodeExternalId}</span>: <span className="mono">{c.from.releaseExternalId}</span> →{' '}
                       <span className="mono">{c.to.releaseExternalId}</span>

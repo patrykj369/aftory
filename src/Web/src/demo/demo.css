@@ -21,7 +21,7 @@
   display: flex;
   gap: 12px;
   margin: 0;
-  color: var(--review-text);
+  color: var(--muted);
 }
 .demo-bar strong {
   color: var(--text);

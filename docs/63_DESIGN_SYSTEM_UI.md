@@ -18,6 +18,8 @@ Status: etap 1 zaakceptowany i scalony (PR #66, 2026-12-17); etapy 2–4 (§5–
 
 ## 2. Decyzje (etap 1, zaakceptowane)
 
+Kolory tonów i część mapowania zmienił §13.
+
 | Temat | Decyzja |
 |---|---|
 | Tony stanów | Pięć tonów, każdy z własną ikoną liniową 12 px i stylem ramki: **verified** (okrąg z haczykiem, jasny kobalt), **affected** (trójkąt ostrzegawczy, biała wypełniona pigułka, najmocniejszy), **review** (pół koła, ramka przerywana), **unknown** (znak zapytania, ramka kropkowana), **info** (kropka: otwarte, termin, nowe, z planu). Zwykły `.tag` to neutralna etykieta bez ikony. Tekst 12 px. Ton wynika z wartości z backendu, UI go nie wylicza |
@@ -159,6 +161,26 @@ Jedno miejsce z układem: `src/Web/src/navigation.ts`. `AppShell.test.tsx` spraw
 - Przycisk „Instrukcja” stoi w górnym pasku obok „Zapytaj”. Na telefonie przyciski są w jednym rzędzie, a zawija się tylko długa nazwa organizacji.
 - Nagranie demo i zrzuty na stronie Produkt pokazują nowy interfejs. Zrzut planu weryfikacji to zakładka kampanii.
 
-## 13. Dalej
+## 13. Kolory stanów i jasny motyw (PSCP-138)
+
+Decyzja właściciela z 2026-12-25: krytyczne ma być widać z daleka na czerwono, a obok ciemnego motywu jest jasny, z przełącznikiem, tak samo w aplikacji, demo i na stronie. Zastępuje to zasadę „stany tylko w odcieniach kobaltu” z 2026-11-30. Marka, przyciski, odnośniki i Afi zostają kobaltowe.
+
+| Ton | Kolor | Kiedy |
+|---|---|---|
+| affected, waga krytyczna | czerwona wypełniona etykieta z poświatą | Podatna, KEV, krytyczna, po terminie aktualizacji, koniec wsparcia, nieudane dostarczenie |
+| waga wysoka | czerwona ramka i napis | Wysoka waga CVE |
+| review, waga średnia | bursztynowy, ramka przerywana | Do sprawdzenia, nieaktualne dowody, sprzeczność, różne wersje na serwerach, wycofanie wersji, brak kontaktu |
+| verified | zielony | Naprawiona, niepodatna, aktualne dowody, wspierane |
+| unknown | szary, ramka kropkowana | Brak danych |
+| info | kobalt | Nowe, otwarte, termin, dopasowane, wyjątek |
+
+- Czerwony znaczy: ktoś jest podatny albo termin minął. Niczego innego nie barwimy na czerwono, bo przestałby działać. Zero przy liczniku zostaje szare.
+- Kolor nigdy nie jest jedyną informacją: ikona, słowo i styl ramki zostają.
+- Kolory są w jednym miejscu, w `src/Web/src/styles.css`, zapisane jako `light-dark(jasny, ciemny)`. Nowy element bierze token, nie wartość.
+- Motyw: Systemowy (domyślny), Jasny, Ciemny. Przełącznik (słońce albo księżyc) stoi w górnym pasku, trzy opcje są w menu konta; na telefonie tylko w menu konta. Wybór zostaje w przeglądarce (`aftory.theme`), nie na koncie. Demo niczego nie zapisuje i zaczyna od motywu strony, z której je otwarto (`?theme=`).
+- Strona dla klienta z linku (`viewer.html`) idzie za ustawieniem systemu.
+- Kontrast tekstu co najmniej 4,5:1 w obu motywach: tokeny sprawdza `designTokens.test.ts`, a ekrany sprawdzono przeglądarką.
+
+## 14. Dalej
 
 Pliki kanoniczne w `assets/` nadal w starej palecie (decyzja właściciela z docs/10). Kolejne w strumieniu design: PSCP-072/074/073 (strona i Afi), poza aplikacją.
