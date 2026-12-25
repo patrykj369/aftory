@@ -1720,6 +1720,29 @@ tr[aria-selected='true'] {
 .assessment-form textarea {
   font-family: var(--font);
 }
+/* Several identifiers of one vulnerability (PSCP-121) */
+.identity {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.identity > p {
+  margin: 0;
+}
+.identity .pending {
+  justify-items: stretch;
+}
+.identity .field {
+  max-width: 640px;
+}
+.identity .field textarea {
+  width: 100%;
+  font-family: var(--font);
+}
+.identity__history {
+  margin: 8px 0 0;
+  padding-left: 18px;
+}
 .revisions {
   list-style: none;
   margin: 0;
