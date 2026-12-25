@@ -77,7 +77,8 @@ public sealed class DemoRecording(DemoRecordingFactory factory) : IClassFixture<
     private readonly Dictionary<string, Guid> _customers = [];
     private readonly Dictionary<string, Guid> _installations = [];
     private HttpClient _admin = null!, _security = null!, _operator = null!;
-    private Guid _tenant, _adminId, _securityId, _operatorId;
+    private readonly List<Guid> _teams = [];
+    private Guid _tenant, _adminId, _securityId, _operatorId, _developerId, _supportId;
     private string _collector = "", _pipeline = "";
     private readonly List<string> _refused = [];
     private int _event;
@@ -262,6 +263,8 @@ public sealed class DemoRecording(DemoRecordingFactory factory) : IClassFixture<
         _adminId = await PersonAsync("Nina Falk", "nina.falk");
         _securityId = await PersonAsync("Oskar Wendt", "oskar.wendt");
         _operatorId = await PersonAsync("Lena Brandt", "lena.brandt");
+        _developerId = await PersonAsync("Jonas Reuter", "jonas.reuter");
+        _supportId = await PersonAsync("Ines Carvalho", "ines.carvalho");
         var viewer = await PersonAsync("Tomas Rehn", "tomas.rehn");
         await using (var scope = factory.Services.CreateAsyncScope())
         {
@@ -274,6 +277,8 @@ public sealed class DemoRecording(DemoRecordingFactory factory) : IClassFixture<
 
         await factory.AddMemberAsync(_tenant, _securityId, Role.SecurityManager);
         await factory.AddMemberAsync(_tenant, _operatorId, Role.Operator);
+        await factory.AddMemberAsync(_tenant, _developerId, Role.Operator);
+        await factory.AddMemberAsync(_tenant, _supportId, Role.Operator);
         await factory.AddMemberAsync(_tenant, viewer, Role.Viewer);
         _admin = await factory.SessionAsync(_adminId, _tenant);
         _security = await factory.SessionAsync(_securityId, _tenant);
@@ -451,15 +456,44 @@ public sealed class DemoRecording(DemoRecordingFactory factory) : IClassFixture<
             });
         }
 
+        var since = DateOnly.FromDateTime(Now.UtcDateTime).AddDays(-3).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        foreach (var (name, description, lead, members, products) in new[]
+        {
+            (T("Product security", "Bezpieczeństwo produktu"), T("Assesses vulnerabilities and runs campaigns", "Ocenia podatności i prowadzi kampanie"), _securityId, new[] { _securityId, _operatorId }, new[] { "desk", "gateway" }),
+            (T("Connect development", "Rozwój Connect"), T("Builds and fixes Halvorn Connect", "Rozwija i naprawia Halvorn Connect"), _developerId, [_developerId, _securityId], ["connect"]),
+            (T("Customer support", "Wsparcie klientów"), T("Talks to customers and plans maintenance windows", "Rozmawia z klientami i umawia okna serwisowe"), _supportId, [_supportId, _operatorId], []),
+        })
+        {
+            _teams.Add(G((await Post(_admin, "teams", new
+            {
+                name,
+                description,
+                leadId = lead,
+                memberIds = members,
+                productIds = products.Select(p => _products[p]),
+                rotation = members,
+                shiftDays = 7,
+                rotationStart = since,
+                handoverTime = "09:00",
+                timeZone = "Europe/Warsaw",
+            }))["id"]));
+        }
+
         await Post(_admin, "fleet-report-schedules", new { name = T("Weekly installation report", "Cotygodniowy raport o instalacjach"), cadence = "weekly", timeOfDay = "07:00", dayOfWeek = 1, timeZone = "Europe/Warsaw", active = true });
         foreach (var (name, priority, channels) in new[] { ("Security team, everything new", "normal", new[] { "in_app" }), ("On call, urgent only", "immediate", ["in_app", "email"]) })
         {
+            var urgent = priority == "immediate";
             await Post(_admin, "alert-rules", new
             {
-                name = T(name, priority == "normal" ? "Zespół bezpieczeństwa, wszystko nowe" : "Dyżur, tylko pilne"),
+                name = T(name, urgent ? "Dyżur, tylko pilne" : "Zespół bezpieczeństwa, wszystko nowe"),
                 minPriority = priority,
-                roles = new[] { "administrator", "security-manager" },
+                roles = urgent ? [] : new[] { "administrator", "security-manager" },
+                responsibleTeam = urgent,
+                reach = "on_call",
                 channels,
+                escalation = urgent
+                    ? new object[] { new { afterMinutes = 30, responsibleTeam = true, reach = "lead" }, new { afterMinutes = 120, roles = new[] { "administrator" } } }
+                    : [new { afterMinutes = 480, responsibleTeam = true, reach = "lead" }, new { afterMinutes = 1440, roles = new[] { "administrator" } }],
             });
         }
     }
@@ -686,7 +720,8 @@ public sealed class DemoRecording(DemoRecordingFactory factory) : IClassFixture<
         // vulnerable libraries, and Gateway has a fix that one customer already installed.
         At(-13);
         await AdvisoryAsync("GHSA-98g6-xh36-x2p7", Nuget("GHSA-98g6-xh36-x2p7", SqlClient, "Microsoft.Data.SqlClient and System.Data.SqlClient vulnerable to SQL Data Provider Security Feature Bypass", "Microsoft.Data.SqlClient", "2024-01-09T18:30:27Z", "5.0.0", "5.1.3", "5.1.1", "5.1.2"));
-        await Post(_security, $"security-alerts/{await AlertAsync(SqlClient)}/acknowledge", new { takeOwnership = true });
+        await Post(_security, $"security-alerts/{await AlertAsync(SqlClient)}/hand-over", new { teamId = _teams[2], note = T("Six customers have to plan a maintenance window for 4.2.1. Please arrange the dates.", "Sześciu klientów musi zaplanować okno serwisowe dla 4.2.1. Umówcie proszę terminy.") });
+        await Post(_operator, $"security-alerts/{await AlertAsync(SqlClient)}/acknowledge", new { takeOwnership = true });
         foreach (var version in new[] { "4.1.0", "4.2.0" })
         {
             await AssessAsync($"desk-{version}", SqlClient, "affected", T("Customers connect to their own SQL Server over the network with this library.", "Klienci łączą się tą biblioteką przez sieć z własnym SQL Serverem."), "HAL-415");
@@ -891,7 +926,7 @@ public sealed class DemoRecording(DemoRecordingFactory factory) : IClassFixture<
             "me", "system/info", "system/release-notes?lang=en", "system/release-notes?lang=pl", "overview", "waiting", "products", "products?includeArchived=true", "customers", "customers?includeArchived=true",
             "installations", "installations?includeDecommissioned=true", "installation-imports", "campaigns", "campaigns?sort=priority",
             "actions", "planning-constraints", "sources", "integrations/status", "integrations/dependency-track", "integrations/dependency-track/mappings", "integrations/jira",
-            "evidence-policy", "advisory-monitoring", "exploit-data", "alerting", "alert-rules", "alerting/preferences", "me/alert-contacts", "webhooks", "api-tokens", "license",
+            "evidence-policy", "advisory-monitoring", "exploit-data", "alerting", "alert-rules", "teams", "alerting/preferences", "me/alert-contacts", "webhooks", "api-tokens", "license",
             "ai/status", "ai/profiles", "ai/tasks", "tenant/members", "tenant/invitations", "tenant/audit", "tenant/idp-role-mapping", "cra-cases", "cra-candidates",
             "vulnerability-reports", "vulnerability-intake", "vulnerability-intake/security-txt", "vulnerability-intake/policy?language=en", "vulnerability-intake/policy?language=pl", "customer-notices", "customer-notice-settings", "public-advisories", "public-advisory-settings",
             "fleet-report-schedules", "fleet-reports",

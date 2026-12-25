@@ -10,6 +10,9 @@ internal static class SqlPattern
 {
     public const string Escape = "\\";
 
+    /// <summary>The whole text, whatever its case.</summary>
+    public static string Exactly(string text) => Holding(text)[1..^1];
+
     public static string Holding(string text) => $"%{Starting(text)}";
 
     public static string Starting(string text) => $"{text.Trim().Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_")}%";

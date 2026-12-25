@@ -59,6 +59,8 @@ public sealed class AlertEvaluator(AftoryDbContext db, ITenantScope scope, Alert
         var kev = (await db.KevEntries.AsNoTracking().Where(k => cves.Contains(k.Cve)).Select(k => k.Cve).ToListAsync(ct)).ToHashSet(StringComparer.Ordinal);
         var epss = await db.EpssScores.AsNoTracking().Where(e => cves.Contains(e.Cve)).ToDictionaryAsync(e => e.Cve, e => e.Percentile, ct);
         var alerts = await db.SecurityAlerts.ToDictionaryAsync(a => (a.AdvisoryId, a.ProductId), ct);
+        var owners = (await db.Teams.AsNoTracking().ToListAsync(ct)).SelectMany(t => t.ProductIds.Select(p => (Product: p, t.Id)))
+            .GroupBy(x => x.Product).ToDictionary(g => g.Key, g => (Guid?)g.First().Id);
         var notices = await db.CommunicationSettings.AsNoTracking().SingleOrDefaultAsync(ct) ?? new CommunicationSettings { TenantId = Tenant };
 
         int raised = 0, revised = 0, resolved = 0;
@@ -90,6 +92,7 @@ public sealed class AlertEvaluator(AftoryDbContext db, ITenantScope scope, Alert
                     VulnerabilityId = OsvRecords.FindingIdentity(advisory.Identifier, advisory.Aliases).Id,
                     RaisedAt = now,
                     RevisedAt = now,
+                    TeamId = owners.GetValueOrDefault(g.Key.ProductId),
                 };
                 db.SecurityAlerts.Add(alert);
                 alerts[g.Key] = alert;
@@ -109,6 +112,9 @@ public sealed class AlertEvaluator(AftoryDbContext db, ITenantScope scope, Alert
                     alert.AcknowledgedAt = null;
                     alert.AcknowledgedBy = null;
                 }
+
+                // An alert from before the product had a team gets it with the next change; a handed over one stays where it is.
+                alert.TeamId ??= owners.GetValueOrDefault(g.Key.ProductId);
             }
 
             var quietChange = change is null && (alert.Priority != priority || alert.Releases != releases);
@@ -172,8 +178,36 @@ public sealed class AlertEvaluator(AftoryDbContext db, ITenantScope scope, Alert
             Reasons = alert.PriorityReasons,
             Releases = alert.Releases,
             Actor = actor,
+            TeamId = alert.TeamId,
             Note = note,
         });
+}
+
+/// <summary>The people behind roles, names and teams at a moment (docs/101 §3): the router and the screen ask the same question.</summary>
+public sealed class AlertAudience
+{
+    private readonly Dictionary<Guid, Role> _members;
+    private readonly HashSet<Guid> _active;
+    private readonly Dictionary<Guid, Team> _teams;
+    private readonly ILookup<Guid, TeamSubstitute> _standIns;
+
+    private AlertAudience(Dictionary<Guid, Role> members, Dictionary<Guid, Team> teams, ILookup<Guid, TeamSubstitute> standIns) =>
+        (_members, _active, _teams, _standIns) = (members, [.. members.Keys], teams, standIns);
+
+    public static async Task<AlertAudience> LoadAsync(AftoryDbContext db, DateTimeOffset now, CancellationToken ct) => new(
+        await db.Memberships.AsNoTracking().Where(m => m.Status == MembershipStatus.Active).ToDictionaryAsync(m => m.UserId, m => m.Roles, ct),
+        await db.Teams.AsNoTracking().ToDictionaryAsync(t => t.Id, ct),
+        (await db.TeamSubstitutes.AsNoTracking().Where(s => s.To > now).ToListAsync(ct)).ToLookup(s => s.TeamId));
+
+    public IReadOnlyList<Guid> Of(Guid team, TeamReach reach, DateTimeOffset at) =>
+        _teams.TryGetValue(team, out var t) ? OnCall.People(t, reach, [.. _standIns[team]], _active, at) : [];
+
+    public IReadOnlyList<Guid> People(EscalationStep to, Guid? responsible, DateTimeOffset at)
+    {
+        var wanted = Roles.TryParse(to.Roles, out var parsed) ? parsed : Role.None;
+        var teams = to.TeamIds.Concat(to.ResponsibleTeam && responsible is { } own ? [own] : []).Distinct().SelectMany(t => Of(t, to.Reach, at));
+        return [.. _members.Where(m => (m.Value & wanted) != 0 || to.UserIds.Contains(m.Key)).Select(m => m.Key).Concat(teams).Distinct().Order()];
+    }
 }
 
 /// <summary>
@@ -185,20 +219,29 @@ public sealed class AlertEvaluator(AftoryDbContext db, ITenantScope scope, Alert
 public sealed class AlertRouter(AftoryDbContext db, JobScheduler jobs, WebhookNotifier webhooks, AlertOptions options, IClock clock)
 {
     public const string Initial = "initial";
-    public const string Escalation = "escalation";
+    private const string Escalation = "escalation";
 
-    public async Task RouteAsync(SecurityAlert alert, string change, string stage, AlertRule? only, CancellationToken ct)
+    /// <summary>The name of an escalation step, counted from 0.</summary>
+    public static string StepStage(int step) => step == 0 ? Escalation : $"{Escalation}_{step + 1}";
+
+    public static bool IsEscalation(string stage) => stage.StartsWith(Escalation, StringComparison.Ordinal);
+
+    /// <summary>
+    /// Tells people about a revision. <paramref name="only"/> and <paramref name="step"/>: one step of that rule's escalation.
+    /// <paramref name="team"/>: the alert was handed over, so only the person of that team hears about it now, on the channels
+    /// of the covering rules; the escalations start again.
+    /// </summary>
+    public async Task RouteAsync(SecurityAlert alert, string change, string stage, AlertRule? only, CancellationToken ct, EscalationStep? step = null, Guid? team = null)
     {
         var now = clock.UtcNow;
         var rules = only is null
             ? (await db.AlertRules.AsNoTracking().ToListAsync(ct)).Where(r => AlertPolicy.Covers(r, alert.ProductId, alert.Priority)).ToList()
             : [only];
-        if (rules.Count == 0)
+        if (rules.Count == 0 && team is null)
         {
             return;
         }
 
-        var members = await db.Memberships.AsNoTracking().Where(m => m.Status == MembershipStatus.Active).ToDictionaryAsync(m => m.UserId, m => m.Roles, ct);
         var preferences = await db.AlertPreferences.AsNoTracking().ToDictionaryAsync(p => p.UserId, p => p.Channels, ct);
         var existing = (await db.AlertDeliveries.AsNoTracking().Where(d => d.AlertId == alert.Id && d.Revision == alert.Revision && d.Stage == stage)
             .Select(d => new { d.Channel, d.UserId, d.WebhookEndpointId }).ToListAsync(ct)).Select(d => (d.Channel, d.UserId, d.WebhookEndpointId)).ToHashSet();
@@ -206,12 +249,21 @@ public sealed class AlertRouter(AftoryDbContext db, JobScheduler jobs, WebhookNo
             .Where(d => d.AlertId == alert.Id && d.Revision == alert.Revision && d.Stage == stage).Select(d => (d.Channel, d.UserId, d.WebhookEndpointId));
         existing.UnionWith(queued);
 
+        var audience = await AlertAudience.LoadAsync(db, now, ct);
+        if (team is { } receiver)
+        {
+            // Whatever the rules say, the receiving team sees it in the application.
+            foreach (var user in audience.Of(receiver, TeamReach.OnCall, now))
+            {
+                await AddAsync(alert, stage, AlertChannel.InApp, user, null, null, existing, now, ct);
+            }
+        }
+
         var webhookRules = new List<AlertRule>();
         foreach (var rule in rules)
         {
-            var (roles, userIds) = stage == Escalation ? (rule.EscalationRoles, rule.EscalationUserIds) : (rule.Roles, rule.UserIds);
-            var wanted = Roles.TryParse(roles, out var parsed) ? parsed : Role.None;
-            var people = members.Where(m => (m.Value & wanted) != 0 || userIds.Contains(m.Key)).Select(m => m.Key).Order().ToList();
+            var to = step ?? new EscalationStep(0, rule.Roles, rule.UserIds, rule.TeamIds, rule.ResponsibleTeam, rule.Reach);
+            var people = team is { } next ? audience.Of(next, TeamReach.OnCall, now) : audience.People(to, alert.TeamId, now);
             foreach (var channel in rule.Channels.Select(AlertWire.ParseChannel).OfType<AlertChannel>().Distinct())
             {
                 if (channel == AlertChannel.Webhook)
@@ -267,17 +319,18 @@ public sealed class AlertRouter(AftoryDbContext db, JobScheduler jobs, WebhookNo
 
         if (stage == Initial)
         {
-            foreach (var rule in rules.Where(r => r.EscalateAfterMinutes is > 0 && (r.EscalationRoles.Length > 0 || r.EscalationUserIds.Length > 0)))
+            foreach (var (rule, index) in rules.SelectMany(r => r.Escalation.Select((_, i) => (r, i))))
             {
-                var job = await jobs.EnqueueAsync(alert.TenantId, AlertEscalationHandler.JobType, new { alertId = alert.Id, revision = alert.Revision, ruleId = rule.Id },
-                    $"escalate:{alert.Id:N}:{alert.Revision}:{rule.Id:N}", 3, ct);
-                job.RunAfter = now.AddMinutes(rule.EscalateAfterMinutes!.Value);
+                var job = await jobs.EnqueueAsync(alert.TenantId, AlertEscalationHandler.JobType,
+                    new { alertId = alert.Id, revision = alert.Revision, ruleId = rule.Id, step = index },
+                    $"escalate:{alert.Id:N}:{alert.Revision}:{rule.Id:N}:{index}", 3, ct);
+                job.RunAfter = now.AddMinutes(rule.Escalation[index].AfterMinutes);
             }
         }
     }
 
     /// <summary>One delivery for one person, or none when that person already has this one. Email and SMS go to the queue.</summary>
-    internal async Task<AlertDelivery?> AddAsync(SecurityAlert alert, string stage, AlertChannel channel, Guid user, AlertRule rule, Guid? fallbackFor,
+    internal async Task<AlertDelivery?> AddAsync(SecurityAlert alert, string stage, AlertChannel channel, Guid user, AlertRule? rule, Guid? fallbackFor,
         HashSet<(AlertChannel, Guid?, Guid?)> existing, DateTimeOffset now, CancellationToken ct)
     {
         if (!existing.Add((channel, user, null)))
@@ -294,7 +347,7 @@ public sealed class AlertRouter(AftoryDbContext db, JobScheduler jobs, WebhookNo
             Stage = stage,
             Channel = channel,
             UserId = user,
-            RuleId = rule.Id,
+            RuleId = rule?.Id,
             FallbackFor = fallbackFor,
             Status = AlertDeliveryStatus.Queued,
             CreatedAt = now,
@@ -321,7 +374,7 @@ public sealed class AlertRouter(AftoryDbContext db, JobScheduler jobs, WebhookNo
             return delivery;
         }
 
-        var quiet = alert.Priority == AlertPriority.Immediate ? null : AlertPolicy.QuietUntil(rule, now);
+        var quiet = alert.Priority == AlertPriority.Immediate || rule is null ? null : AlertPolicy.QuietUntil(rule, now);
         var job = await jobs.EnqueueAsync(alert.TenantId, AlertDeliveryHandler.JobType, new { deliveryId = delivery.Id }, $"alert:{delivery.Id:N}", options.MaxAttempts, ct);
         if (quiet is { } until)
         {
@@ -360,7 +413,7 @@ public sealed class AlertEvaluationHandler(AlertEvaluator evaluator) : IJobHandl
 }
 
 /// <summary>
-/// Job <c>alerts.escalate</c>, due when the rule's time without acknowledgement has passed. Nothing happens when the
+/// Job <c>alerts.escalate</c>, due when the time of one step of the rule has passed without acknowledgement. Nothing happens when the
 /// alert was acknowledged or resolved, or has a newer revision (that one has its own escalation).
 /// </summary>
 public sealed class AlertEscalationHandler(AftoryDbContext db, AlertRouter router, IClock clock) : IJobHandler
@@ -375,20 +428,23 @@ public sealed class AlertEscalationHandler(AftoryDbContext db, AlertRouter route
         var alertId = payload.GetProperty("alertId").GetGuid();
         var revision = payload.GetProperty("revision").GetInt32();
         var ruleId = payload.GetProperty("ruleId").GetGuid();
+        // Jobs queued before an escalation could have several steps name none.
+        var index = payload.TryGetProperty("step", out var given) ? given.GetInt32() : 0;
         var alert = await db.SecurityAlerts.SingleOrDefaultAsync(a => a.Id == alertId, ct);
         var rule = await db.AlertRules.AsNoTracking().SingleOrDefaultAsync(r => r.Id == ruleId, ct);
-        if (alert is null || rule is null || !rule.Enabled || alert.State != AlertState.New || alert.Revision != revision)
+        if (alert is null || rule is null || !rule.Enabled || index >= rule.Escalation.Count || alert.State != AlertState.New || alert.Revision != revision)
         {
             return;
         }
 
-        if (await db.SecurityAlertEvents.AnyAsync(e => e.AlertId == alertId && e.Revision == revision && e.Kind == "escalated" && e.Note == rule.Id.ToString(), ct))
+        var mark = $"{rule.Id}:{index}";
+        if (await db.SecurityAlertEvents.AnyAsync(e => e.AlertId == alertId && e.Revision == revision && e.Kind == "escalated" && e.Note == mark, ct))
         {
             return;
         }
 
-        AlertEvaluator.Record(db, alert, "escalated", clock.UtcNow, null, rule.Id.ToString());
-        await router.RouteAsync(alert, "escalated", AlertRouter.Escalation, rule, ct);
+        AlertEvaluator.Record(db, alert, "escalated", clock.UtcNow, null, mark);
+        await router.RouteAsync(alert, "escalated", AlertRouter.StepStage(index), rule, ct, rule.Escalation[index]);
         await db.SaveChangesAsync(ct);
     }
 }
@@ -418,7 +474,7 @@ public sealed class AlertDeliveryHandler(AftoryDbContext db, AlertSender sender,
         var rule = delivery.RuleId is { } ruleId ? await db.AlertRules.AsNoTracking().SingleOrDefaultAsync(r => r.Id == ruleId, ct) : null;
         var now = clock.UtcNow;
         if (alert.Revision != delivery.Revision || alert.State == AlertState.Resolved
-            || (alert.State == AlertState.Acknowledged && (delivery.Status == AlertDeliveryStatus.Deferred || delivery.Stage == AlertRouter.Escalation)))
+            || (alert.State == AlertState.Acknowledged && (delivery.Status == AlertDeliveryStatus.Deferred || AlertRouter.IsEscalation(delivery.Stage))))
         {
             delivery.Status = AlertDeliveryStatus.Cancelled;
             delivery.LastError = "No longer needed: the alert was acknowledged, resolved or revised before this was sent.";
@@ -439,7 +495,7 @@ public sealed class AlertDeliveryHandler(AftoryDbContext db, AlertSender sender,
 
         var address = protection.CreateProtector(AlertEvaluator.ProtectorPurpose).Unprotect(contact.AddressProtected);
         var message = AlertMessage.ForAlert(options.Language, alert.Priority, Change(alert), alert.Releases, links.Link($"/security-alerts/{alert.Id}"),
-            delivery.Stage == AlertRouter.Escalation);
+            AlertRouter.IsEscalation(delivery.Stage));
         delivery.Attempts++;
         try
         {

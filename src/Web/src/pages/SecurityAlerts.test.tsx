@@ -5,9 +5,10 @@ import * as alertApi from '../api/alerts';
 import type { AlertDetail, AlertingStatus, SecurityAlert } from '../api/alerts';
 import { ApiError } from '../api/client';
 import type { Membership, Role } from '../api/identity';
+import type { Team } from '../api/teams';
 import { I18nProvider } from '../i18n/I18nProvider';
 import { aiAnswer, aiClient, noAi } from '../testing/ai';
-import { SecurityAlertDetail, SecurityAlerts, type AlertsClient } from './SecurityAlerts';
+import { SecurityAlertDetail, SecurityAlerts, type AlertsClient, type HandOverClient } from './SecurityAlerts';
 
 afterEach(cleanup);
 
@@ -29,6 +30,8 @@ const alert: SecurityAlert = {
   evaluatedAt: '2026-12-19T03:00:00Z',
   ownerId: null,
   ownerName: null,
+  teamId: 't-a',
+  teamName: 'PSIRT',
   acknowledgedAt: null,
   resolvedAt: null,
   resolvedReason: null,
@@ -211,6 +214,41 @@ describe('SecurityAlertDetail', () => {
     expect(screen.queryByRole('button', { name: 'Close the alert' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Acknowledge' }));
     await waitFor(() => expect(c.acknowledgeAlert).toHaveBeenCalledWith('t1', alert.id, false));
+  });
+
+  it('says who hears about it next, and hands the alert over to another team with a reason', async () => {
+    const team = (id: string, name: string, person: string) => ({ id, name, shifts: [{ person: { id: person, name: person } }] }) as unknown as Team;
+    const handOver: HandOverClient = {
+      listTeams: vi.fn(() => Promise.resolve({ items: [team('t-a', 'PSIRT', 'Ann'), team('t-b', 'Support', 'Bob')], productsWithoutTeam: [], maxTeams: 100 })),
+      handOverAlert: vi.fn(() => Promise.resolve(alert)),
+    };
+    const upcoming = [
+      { rule: 'Urgent', step: 1, at: '2026-12-09T09:00:00Z', people: ['Carol'] },
+      { rule: 'Urgent', step: 2, at: '2026-12-09T11:00:00Z', people: [] },
+    ];
+    render(
+      <I18nProvider initialLocale="en">
+        <SecurityAlertDetail
+          tenant={tenant(['operator'])}
+          alertId={alert.id}
+          client={client({ getAlert: () => Promise.resolve({ ...detail, upcoming }) })}
+          aiClient={noAi}
+          handOverClient={handOver}
+        />
+      </I18nProvider>,
+    );
+    expect(await screen.findByText(/Carol/)).toBeTruthy();
+    expect(screen.getByText(/this step reaches no one/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Hand over' }));
+    const choice = await screen.findByRole('combobox', { name: 'To which team' });
+    // The team that has it is not on offer.
+    await waitFor(() => expect(within(choice).queryByRole('option', { name: /Support/ })).toBeTruthy());
+    expect(within(choice).queryByRole('option', { name: /PSIRT/ })).toBeNull();
+    fireEvent.change(choice, { target: { value: 't-b' } });
+    expect(screen.getByText(/On call there now: Bob/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Why they should take it'), { target: { value: 'Dates to agree' } });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Hand over' }).at(-1) as HTMLElement);
+    await waitFor(() => expect(handOver.handOverAlert).toHaveBeenCalledWith('t1', alert.id, 't-b', 'Dates to agree'));
   });
 
   it('closes only with a note and reports a conflict', async () => {

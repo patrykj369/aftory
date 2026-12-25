@@ -4287,3 +4287,130 @@ th:is([aria-sort='ascending'], [aria-sort='descending']) .sort-th {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* Teams (PSCP-146): the person to call first, then the turns to come, each about as wide as it is long. */
+.team__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+}
+.team__call {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+.team__call p {
+  display: grid;
+  margin: 0;
+}
+.team__call strong {
+  font-size: 24px;
+  line-height: 30px;
+  letter-spacing: -0.02em;
+}
+.team__face {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--accent-fill);
+  color: var(--on-accent);
+  font-size: 18px;
+  font-weight: 650;
+}
+.team__turns {
+  display: flex;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.team__turns li {
+  display: grid;
+  flex: var(--w) 1 0;
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-s);
+  background: var(--elevated);
+  overflow-wrap: anywhere;
+}
+.team__turns li.is-now {
+  box-shadow: inset 0 3px 0 var(--accent);
+}
+.team__turns li.is-standin {
+  outline: 1px dashed var(--accent);
+  outline-offset: -1px;
+}
+.team__turns span {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.team__standins,
+.team__order {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.team__order li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+.team__order li > span {
+  min-width: 160px;
+}
+.steps {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+}
+.steps h3,
+.steps p {
+  margin: 0;
+}
+.steps fieldset {
+  width: 100%;
+}
+/* What comes next while nobody acknowledges: a line with a stop for every step. */
+.ladder {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ladder li {
+  position: relative;
+  display: grid;
+  gap: 1px;
+  padding: 0 0 var(--space-4) var(--space-6);
+}
+.ladder li::before {
+  content: '';
+  position: absolute;
+  top: 6px;
+  left: 0;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--review);
+  border-radius: 50%;
+}
+.ladder li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: 20px;
+  bottom: -4px;
+  left: 6px;
+  width: 1px;
+  background: var(--border);
+}
+@media (max-width: 640px) {
+  .team__turns {
+    display: grid;
+  }
+}

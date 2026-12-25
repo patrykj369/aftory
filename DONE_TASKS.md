@@ -119,6 +119,8 @@ Nie przenosić tutaj prac tylko dlatego, że istnieje PoC.
 | PSCP-143 | Planer luk dla całej firmy: jeden plan dla wszystkich otwartych kampanii, suwak czasu, zatwierdzenie w zadania | 2026-12-25 | PR #135 | Decyzja właściciela 2026-12-25. Sprawdzenie, które odpowiada kilku kampaniom, liczone raz. [docs/99](docs/99_GAP_PLANNER.md). Dowody: opis PR #135 |
 | PSCP-144 | Menu boczne: grupy, ikony, liczniki | 2026-12-25 | PR #135 | Uwaga właściciela 2026-12-25. Liczniki z serwera (`GET /waiting`). [docs/63](docs/63_DESIGN_SYSTEM_UI.md) §9. Dowody: opis PR #135 |
 | PSCP-145 | Próba alarmowa: skutki założonej podatności w składniku | 2026-12-25 | PR #136 | Decyzja właściciela 2026-12-25. Ten sam silnik i planer, niczego nie zapisuje. [docs/100](docs/100_DRILL.md). Dowody: opis PR #136 |
+| PSCP-146 | Zespoły i dyżury | 2026-12-25 | PR #137 | Decyzja właściciela 2026-12-25. [docs/101](docs/101_TEAMS_ESCALATION.md). Dowody: opis PR #137 |
+| PSCP-147 | Eskalacja wielostopniowa i przekazanie między działami | 2026-12-25 | PR #137 | Razem z PSCP-146, wspólny model odbiorców. [docs/101](docs/101_TEAMS_ESCALATION.md) §3–4. Dowody: opis PR #137 |
 
 ## Kontekst prac R&D poprzedzających MVP
 

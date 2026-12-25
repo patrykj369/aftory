@@ -35,7 +35,14 @@ describe('AppShell', () => {
   it('shows daily work in named groups, with the settings last, and marks where you are', () => {
     shell(['administrator']);
     const nav = screen.getByRole('navigation', { name: 'Main navigation' });
-    expect(names(within(nav).getByRole('list', { name: 'Response' }))).toEqual(['Alerts', 'Vulnerabilities', 'Campaigns', 'Gap planner', 'Drill']);
+    expect(names(within(nav).getByRole('list', { name: 'Response' }))).toEqual([
+      'Alerts',
+      'Teams and on call',
+      'Vulnerabilities',
+      'Campaigns',
+      'Gap planner',
+      'Drill',
+    ]);
     expect(names(within(nav).getByRole('list', { name: 'Products and customers' }))).toEqual([
       'Products',
       'Customers',

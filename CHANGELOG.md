@@ -11,7 +11,9 @@ the application shows it as text, never as HTML. Format and rules: docs/49 §6a.
 
 ### en
 
+- Teams and on call: a team answers for products and its members take turns, with stand-ins for holidays. An alert goes to whoever is on call. If nobody acknowledges, it goes on in up to five steps, and the alert shows who hears about it next and when. It can be handed over to another team with a reason.
 - Drill: suppose a vulnerability in a component you ship and see at once which customers it would touch, what nobody knows yet and how long finding out would take. It uses the real data and saves nothing.
+- Gap planner for the whole company, back in the menu: say how much time the team has and see which checks close the most gaps across all open campaigns. A check that answers several campaigns counts once, and approving turns the plan into tasks.
 - A light theme next to the dark one: the sun or moon button at the top switches it, the account menu can hand the choice back to the system. States have colours of their own: red for affected and overdue, amber for what needs checking, green for confirmed.
 - The light theme is easier to read: stronger text and outlines, a darker page behind the cards. The smallest text is larger in both themes.
 - From an alert to a decision: an alert lists the matched releases with what was decided about each and a Decide button that opens the assessment form for it. A vulnerability shows the installations of the products it was found in first and counts the rest in one line that opens on a click.
@@ -32,6 +34,7 @@ the application shows it as text, never as HTML. Format and rules: docs/49 §6a.
 
 ### pl
 
+- Zespoły i dyżury: zespół odpowiada za produkty, a jego członkowie dyżurują na zmianę, z zastępstwami na urlop. Alert trafia do osoby na dyżurze. Gdy nikt nie potwierdzi, idzie dalej w najwyżej pięciu stopniach, a na alercie widać, kto i kiedy dowie się następny. Można go przekazać innemu zespołowi z podaniem powodu.
 - Próba alarmowa: załóż podatność w składniku, którego używasz, i od razu zobacz, których klientów by dotknęła, czego jeszcze nikt nie wie i ile zajęłoby ustalenie tego. Korzysta z prawdziwych danych i niczego nie zapisuje.
 - Jasny motyw obok ciemnego: przełącza go przycisk ze słońcem albo księżycem u góry, a w menu konta można wrócić do ustawienia systemu. Stany mają własne kolory: czerwony dla podatnych i po terminie, bursztynowy dla tego, co trzeba sprawdzić, zielony dla potwierdzonych.
 - Planer luk dla całej firmy, znów w menu: powiedz, ile czasu ma zespół, a zobaczysz, które sprawdzenia zamkną najwięcej luk we wszystkich otwartych kampaniach. Sprawdzenie, które odpowiada kilku kampaniom, liczy się raz, a zatwierdzenie zamienia plan w zadania.

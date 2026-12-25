@@ -1683,6 +1683,39 @@ export const guides: readonly Guide[] = [
     ],
   },
   {
+    id: 'teams',
+    topic: 'organisation',
+    title: { en: 'See and set who is on call', pl: 'Sprawdź i ustaw, kto ma dyżur' },
+    lead: { en: 'Departments, their products, turns and stand-ins.', pl: 'Działy, ich produkty, dyżury i zastępstwa.' },
+    then: 'alert-rules',
+    steps: [
+      step(
+        '/teams',
+        'main',
+        ['Find whom to call', 'Every team shows who is on call now and who comes next. The label on the right says how many of its alerts wait for somebody.'],
+        ['Znajdź, do kogo dzwonić', 'Każdy zespół pokazuje, kto ma teraz dyżur i kto jest następny. Etykieta po prawej mówi, ile jego alertów czeka na kogoś.'],
+      ),
+      step(
+        '/teams',
+        'main',
+        [
+          'Set up a team',
+          'An administrator presses [teams.add], chooses members, products and the order of turns. From then on alerts of these products belong to this team.',
+        ],
+        [
+          'Utwórz zespół',
+          'Administrator naciska [teams.add], wybiera członków, produkty i kolejność dyżurów. Od tej chwili alerty tych produktów należą do tego zespołu.',
+        ],
+      ),
+      step(
+        '/teams',
+        'main',
+        ['Plan a stand-in', 'Members of a team press [teams.standIn] when somebody is ill or away. The turn comes back by itself afterwards.'],
+        ['Zaplanuj zastępstwo', 'Członkowie zespołu naciskają [teams.standIn], gdy ktoś choruje albo wyjeżdża. Potem dyżur wraca sam.'],
+      ),
+    ],
+  },
+  {
     id: 'alert-rules',
     topic: 'organisation',
     roles: admin,

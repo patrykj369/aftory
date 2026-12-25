@@ -28,6 +28,9 @@ export interface SecurityAlert {
   evaluatedAt: string;
   ownerId: string | null;
   ownerName: string | null;
+  /** The team that answers for it: the owner of the product, or the one it was handed over to (PSCP-147). */
+  teamId: string | null;
+  teamName: string | null;
   acknowledgedAt: string | null;
   resolvedAt: string | null;
   resolvedReason: string | null;
@@ -53,13 +56,18 @@ export interface AlertEvent {
   reasons: string[];
   releases: number;
   actor: string | null;
+  teamId?: string | null;
+  teamName?: string | null;
+  /** Of an escalation: which step, from 1. */
+  step?: number | null;
   note: string | null;
 }
 
 export interface AlertDelivery {
   id: string;
   revision: number;
-  stage: 'initial' | 'escalation';
+  /** initial, escalation, escalation_2 and on. */
+  stage: string;
   channel: AlertChannel;
   userId: string | null;
   recipient: string | null;
@@ -121,21 +129,36 @@ export interface AlertDetail {
   scope: AlertScope[];
   facts: AlertFacts;
   linked?: LinkedVulnerability[];
+  /** What happens while nobody acknowledges, the soonest first. */
+  upcoming?: { rule: string; step: number; at: string; people: string[] }[];
 }
 
-export interface AlertRule {
+export type TeamReach = 'on_call' | 'lead' | 'everyone';
+export const teamReaches: TeamReach[] = ['on_call', 'lead', 'everyone'];
+
+/** Whom a rule or a step of its escalation tells. */
+export interface AlertAudience {
+  roles: string[];
+  userIds: string[];
+  teamIds: string[];
+  /** The team that answers for the alert. */
+  responsibleTeam: boolean;
+  reach: TeamReach;
+}
+
+export interface EscalationStep extends AlertAudience {
+  afterMinutes: number;
+}
+
+export interface AlertRule extends AlertAudience {
   id: string;
   name: string;
   enabled: boolean;
   productIds: string[];
   minPriority: AlertPriority;
-  roles: string[];
-  userIds: string[];
   channels: AlertChannel[];
   fallback: 'in_app' | 'email' | null;
-  escalateAfterMinutes: number | null;
-  escalationRoles: string[];
-  escalationUserIds: string[];
+  escalation: EscalationStep[];
   quietFrom: string | null;
   quietTo: string | null;
   timeZone: string;
@@ -143,9 +166,8 @@ export interface AlertRule {
   updatedAt: string;
 }
 
-export type AlertRuleInput = Omit<AlertRule, 'id' | 'revision' | 'updatedAt' | 'fallback' | 'escalateAfterMinutes' | 'quietFrom' | 'quietTo'> & {
+export type AlertRuleInput = Omit<AlertRule, 'id' | 'revision' | 'updatedAt' | 'fallback' | 'quietFrom' | 'quietTo'> & {
   fallback: string;
-  escalateAfterMinutes: number;
   quietFrom: string;
   quietTo: string;
   revision?: number;
@@ -175,6 +197,9 @@ export const getAlert = (tenantId: string, id: string, signal?: AbortSignal) =>
 
 export const acknowledgeAlert = (tenantId: string, id: string, takeOwnership: boolean) =>
   api<SecurityAlert>(`/security-alerts/${encodeURIComponent(id)}/acknowledge`, { method: 'POST', tenantId, body: { takeOwnership } });
+
+export const handOverAlert = (tenantId: string, id: string, teamId: string, note: string) =>
+  api<SecurityAlert>(`/security-alerts/${encodeURIComponent(id)}/hand-over`, { method: 'POST', tenantId, body: { teamId, note } });
 
 export const resolveAlert = (tenantId: string, id: string, note: string) =>
   api<SecurityAlert>(`/security-alerts/${encodeURIComponent(id)}/resolve`, { method: 'POST', tenantId, body: { note } });

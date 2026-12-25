@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Aftory API
-  version: 1.0.0-draft.69
+  version: 1.0.0-draft.70
   summary: Versioned HTTP contract of the Aftory platform (PSCP-004).
   description: |
     Contract-first description of the MVP API (docs/06 §3). `x-aftory-status` says whether an
@@ -46,6 +46,7 @@ tags:
   - name: Evidence
   - name: Campaigns
   - name: Planner
+  - name: Teams
   - name: Jobs
   - name: Audit
   - name: Integrations
@@ -2447,6 +2448,11 @@ paths:
           in: query
           required: false
           schema: { type: string, format: uuid }
+        - name: teamId
+          in: query
+          required: false
+          description: Alerts this team answers for (PSCP-146).
+          schema: { type: string, format: uuid }
         - name: limit
           in: query
           required: false
@@ -2519,6 +2525,164 @@ paths:
               schema: { $ref: '#/components/schemas/SecurityAlert' }
         '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /security-alerts/{alertId}/hand-over:
+    parameters:
+      - name: alertId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [Security alerts]
+      operationId: handOverSecurityAlert
+      summary: >-
+        Gives the alert to another team with the reason (docs/101 §4). The alert is a new revision, new again and without an
+        owner: the person on call in that team hears about it and the escalations start over. Administrator, Security Manager
+        or Operator. 409 for a resolved alert and for the team that has it already.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-147
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [teamId, note]
+              properties:
+                teamId: { type: string, format: uuid }
+                note: { type: string, minLength: 1, maxLength: 500 }
+      responses:
+        '200':
+          description: Handed over
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SecurityAlert' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /teams:
+    get:
+      tags: [Teams]
+      operationId: listTeams
+      summary: Teams with their products, who is on call now and next, stand-ins and open alerts (docs/101). Any role.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-146
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Teams
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TeamList' }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Teams]
+      operationId: createTeam
+      summary: Adds a team; open alerts of its products that no team answers for become its own. Administrator.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-146
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TeamInput' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Team' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /teams/{teamId}:
+    parameters:
+      - { name: teamId, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      tags: [Teams]
+      operationId: updateTeam
+      summary: Changes a team; a missing lead means none, other missing fields keep their value. 409 when it changed meanwhile. Administrator.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-146
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TeamInput' }
+      responses:
+        '200':
+          description: Changed
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Team' }
+        default: { $ref: '#/components/responses/Problem' }
+    delete:
+      tags: [Teams]
+      operationId: removeTeam
+      summary: Removes a team. 409 while an alert rule tells it or it answers for an open alert. Administrator.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-146
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '204': { description: Removed }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /teams/{teamId}/substitutes:
+    parameters:
+      - { name: teamId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [Teams]
+      operationId: addTeamSubstitute
+      summary: Says who stands in for the person on call, at most for 90 days. An administrator or a member of the team.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-146
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [userId, from, to]
+              properties:
+                userId: { type: string, format: uuid }
+                from: { type: string, format: date-time }
+                to: { type: string, format: date-time }
+      responses:
+        '200':
+          description: The team
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Team' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /teams/{teamId}/substitutes/{substituteId}:
+    parameters:
+      - { name: teamId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: substituteId, in: path, required: true, schema: { type: string, format: uuid } }
+    delete:
+      tags: [Teams]
+      operationId: removeTeamSubstitute
+      summary: Takes a stand-in back. An administrator or a member of the team.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-146
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '204': { description: Taken back }
         default: { $ref: '#/components/responses/Problem' }
 
   /security-alerts/{alertId}/resolve:
@@ -11219,6 +11383,8 @@ components:
         evaluatedAt: { type: string, format: date-time }
         ownerId: { type: [string, 'null'], format: uuid }
         ownerName: { type: [string, 'null'] }
+        teamId: { type: [string, 'null'], format: uuid, description: The team that answers for the alert. }
+        teamName: { type: [string, 'null'] }
         acknowledgedAt: { type: [string, 'null'], format: date-time }
         resolvedAt: { type: [string, 'null'], format: date-time }
         resolvedReason: { type: [string, 'null'], enum: [no_open_match, by_person, null] }
@@ -11245,8 +11411,18 @@ components:
 
     SecurityAlertDetail:
       type: object
-      required: [alert, events, deliveries, scope, facts]
+      required: [alert, events, deliveries, scope, facts, upcoming]
       properties:
+        upcoming:
+          type: array
+          description: Steps of the escalation still to come while nobody acknowledges, and whom each reaches as things stand now.
+          items:
+            type: object
+            properties:
+              rule: { type: string }
+              step: { type: integer, minimum: 1 }
+              at: { type: string, format: date-time }
+              people: { type: array, items: { type: string } }
         linked:
           type: array
           description: Other identifiers the organisation knows that a source links by an alias (PSCP-120), with assessments of the releases in scope.
@@ -11258,12 +11434,15 @@ components:
             type: object
             properties:
               at: { type: string, format: date-time }
-              kind: { enum: [raised, reopened, priority_raised, kev_added, scope_widened, updated, acknowledged, owner, escalated, resolved] }
+              kind: { enum: [raised, reopened, priority_raised, kev_added, scope_widened, updated, acknowledged, owner, handed_over, escalated, resolved] }
               revision: { type: integer }
               priority: { $ref: '#/components/schemas/AlertPriority' }
               reasons: { type: array, items: { type: string } }
               releases: { type: integer }
               actor: { type: [string, 'null'], format: uuid }
+              teamId: { type: [string, 'null'], format: uuid, description: The team that answered for it from this event on. }
+              teamName: { type: [string, 'null'], description: Null when the team was removed since. }
+              step: { type: [integer, 'null'], description: 'Of an escalation: which step, from 1.' }
               note: { type: [string, 'null'] }
         deliveries:
           type: array
@@ -11272,7 +11451,7 @@ components:
             properties:
               id: { type: string, format: uuid }
               revision: { type: integer }
-              stage: { enum: [initial, escalation] }
+              stage: { type: string, pattern: '^(initial|escalation(_[2-5])?)$', description: 'initial, or a step of the escalation: escalation, escalation_2 and on.' }
               channel: { $ref: '#/components/schemas/AlertChannel' }
               userId: { type: [string, 'null'], format: uuid }
               recipient: { type: [string, 'null'], description: The person's display name; never an address. }
@@ -11361,6 +11540,101 @@ components:
           type: array
           items: { enum: [no_fix_in_source, versions_to_review, no_severity, no_description, not_assessed, review_required] }
 
+    TeamReach:
+      type: string
+      enum: [on_call, lead, everyone]
+      description: Whom of a team a message is for. Nobody on call falls back to the lead, and no lead to every member.
+
+    EscalationStep:
+      type: object
+      additionalProperties: false
+      required: [afterMinutes]
+      properties:
+        afterMinutes: { type: integer, minimum: 5, maximum: 10080, description: Minutes after the alert without acknowledgement. }
+        roles: { type: array, items: { enum: [administrator, security-manager, operator, viewer] } }
+        userIds: { type: array, items: { type: string, format: uuid } }
+        teamIds: { type: array, items: { type: string, format: uuid } }
+        responsibleTeam: { type: boolean }
+        reach: { $ref: '#/components/schemas/TeamReach' }
+
+    TeamPerson:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: [string, 'null'] }
+
+    TeamInput:
+      type: object
+      additionalProperties: false
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        description: { type: string, maxLength: 500 }
+        leadId: { type: [string, 'null'], format: uuid, description: A member; missing or null means none. }
+        memberIds: { type: array, maxItems: 200, items: { type: string, format: uuid } }
+        productIds: { type: array, description: Products it answers for; a product has at most one team., items: { type: string, format: uuid } }
+        rotation: { type: array, description: 'Members who take turns on call, in order.', items: { type: string, format: uuid } }
+        shiftDays: { type: integer, minimum: 1, maximum: 28 }
+        rotationStart: { type: string, format: date }
+        handoverTime: { type: string, pattern: '^[0-2][0-9]:[0-5][0-9]$' }
+        timeZone: { type: string }
+        revision: { type: integer, description: The revision the change is based on (update only). }
+
+    Team:
+      type: object
+      required: [id, name, members, products, rotation, shiftDays, rotationStart, handoverTime, timeZone, shifts, substitutes, openAlerts, unacknowledged, revision, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        description: { type: [string, 'null'] }
+        lead:
+          oneOf:
+            - $ref: '#/components/schemas/TeamPerson'
+            - type: 'null'
+        members: { type: array, items: { $ref: '#/components/schemas/TeamPerson' } }
+        products:
+          type: array
+          items: { type: object, properties: { id: { type: string, format: uuid }, name: { type: string } } }
+        rotation: { type: array, items: { type: string, format: uuid } }
+        shiftDays: { type: integer }
+        rotationStart: { type: string, format: date }
+        handoverTime: { type: string }
+        timeZone: { type: string }
+        shifts:
+          type: array
+          description: Who is on call now and next, the current one first; at most 6.
+          items:
+            type: object
+            required: [person, from, to, substitute]
+            properties:
+              person: { $ref: '#/components/schemas/TeamPerson' }
+              from: { type: string, format: date-time }
+              to: { type: [string, 'null'], format: date-time }
+              substitute: { type: boolean }
+        substitutes:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string, format: uuid }
+              person: { $ref: '#/components/schemas/TeamPerson' }
+              from: { type: string, format: date-time }
+              to: { type: string, format: date-time }
+        openAlerts: { type: integer }
+        unacknowledged: { type: integer }
+        revision: { type: integer }
+        updatedAt: { type: string, format: date-time }
+
+    TeamList:
+      type: object
+      required: [items, productsWithoutTeam, maxTeams]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/Team' } }
+        productsWithoutTeam:
+          type: array
+          items: { type: object, properties: { id: { type: string, format: uuid }, name: { type: string } } }
+        maxTeams: { type: integer }
+
     AlertRule:
       type: object
       required: [id, name, enabled, productIds, minPriority, roles, userIds, channels, timeZone, revision]
@@ -11374,9 +11648,10 @@ components:
         userIds: { type: array, items: { type: string, format: uuid } }
         channels: { type: array, items: { $ref: '#/components/schemas/AlertChannel' } }
         fallback: { type: [string, 'null'], enum: [in_app, email, null] }
-        escalateAfterMinutes: { type: [integer, 'null'] }
-        escalationRoles: { type: array, items: { enum: [administrator, security-manager, operator, viewer] } }
-        escalationUserIds: { type: array, items: { type: string, format: uuid } }
+        teamIds: { type: array, items: { type: string, format: uuid } }
+        responsibleTeam: { type: boolean, description: 'Also the team that answers for the alert.' }
+        reach: { $ref: '#/components/schemas/TeamReach' }
+        escalation: { type: array, items: { $ref: '#/components/schemas/EscalationStep' } }
         quietFrom: { type: [string, 'null'], pattern: '^[0-2][0-9]:[0-5][0-9]$' }
         quietTo: { type: [string, 'null'], pattern: '^[0-2][0-9]:[0-5][0-9]$' }
         timeZone: { type: string, description: IANA time zone of the quiet hours. }
@@ -11396,9 +11671,14 @@ components:
         userIds: { type: array, items: { type: string, format: uuid } }
         channels: { type: array, minItems: 1, items: { $ref: '#/components/schemas/AlertChannel' } }
         fallback: { type: string, enum: [in_app, email, ''] }
-        escalateAfterMinutes: { type: integer, minimum: 0, maximum: 1440, description: 0 switches escalation off. }
-        escalationRoles: { type: array, items: { enum: [administrator, security-manager, operator, viewer] } }
-        escalationUserIds: { type: array, items: { type: string, format: uuid } }
+        teamIds: { type: array, items: { type: string, format: uuid } }
+        responsibleTeam: { type: boolean }
+        reach: { $ref: '#/components/schemas/TeamReach' }
+        escalation:
+          type: array
+          maxItems: 5
+          description: The steps while nobody acknowledges, each later than the one before; empty switches escalation off.
+          items: { $ref: '#/components/schemas/EscalationStep' }
         quietFrom: { type: string, description: 'HH:mm, or empty for none.' }
         quietTo: { type: string, description: 'HH:mm, or empty for none.' }
         timeZone: { type: string }

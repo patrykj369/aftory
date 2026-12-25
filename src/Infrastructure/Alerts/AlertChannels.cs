@@ -212,11 +212,13 @@ public sealed record AlertMessage(string Subject, string Body, string Text)
             ("priority_raised", true) => "Podatność stała się pilniejsza",
             ("kev_added", true) => "Podatność trafiła do katalogu KEV",
             ("scope_widened", true) => "Podatność dotyczy kolejnych wydań",
+            ("handed_over", true) => "Zespół przekazał Ci alert",
             ("reopened", true) => "Zamknięty alert otworzył się ponownie",
             (_, true) => "Nowa podatność może dotyczyć produktu",
             ("priority_raised", false) => "A vulnerability became more urgent",
             ("kev_added", false) => "A vulnerability was added to the KEV catalogue",
             ("scope_widened", false) => "A vulnerability affects more releases",
+            ("handed_over", false) => "A team handed an alert over to you",
             ("reopened", false) => "A resolved alert opened again",
             _ => "A new vulnerability may affect a product",
         };

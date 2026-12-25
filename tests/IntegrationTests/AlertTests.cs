@@ -219,6 +219,125 @@ public partial class AlertTests(PostgresApiFactory factory) : IClassFixture<Post
         return now.AddHours(-hoursBefore).ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture);
     }
 
+    private sealed record Named(Guid Id, string? Name);
+    private sealed record ShiftRow(Named Person, DateTimeOffset From, DateTimeOffset? To, bool Substitute);
+    private sealed record TeamRow(Guid Id, string Name, Named? Lead, Named[] Members, Named[] Products, ShiftRow[] Shifts, Named[] Substitutes, int OpenAlerts, int Unacknowledged, int Revision);
+    private sealed record TeamList(TeamRow[] Items, Named[] ProductsWithoutTeam);
+    private sealed record TeamAlert(Guid Id, string State, int Revision, Guid? OwnerId, Guid? TeamId, string? TeamName);
+    private sealed record TeamEvent(string Kind, int Revision, Guid? Actor, Guid? TeamId, int? Step, string? Note);
+    private sealed record Coming(int Step, DateTimeOffset At, string[] People);
+    private sealed record TeamAlertDetail(TeamAlert Alert, TeamEvent[] Events, Delivery[] Deliveries, Coming[] Upcoming);
+
+    /// <summary>
+    /// PSCP-146 and 147 (docs/101): the alert goes to the person on call of the team that owns the product, climbs step by step
+    /// while nobody takes it, and starts again with the team it is handed over to, with the reason in the history.
+    /// </summary>
+    [Fact]
+    public async Task An_alert_reaches_the_team_on_call_escalates_in_steps_and_can_be_handed_over_to_another_team()
+    {
+        var package = Unique("Acme.Team");
+        var a = await OrgAsync(package, "1.2.0");
+        var lead = await MemberAsync(a.Tenant, "lena", Role.SecurityManager);
+        var first = await MemberAsync(a.Tenant, "bob", Role.Operator);
+        var second = await MemberAsync(a.Tenant, "sue", Role.Operator);
+        var dev = await MemberAsync(a.Tenant, "dan", Role.Operator);
+        var viewer = await MemberAsync(a.Tenant, "vic", Role.Viewer);
+        var admin = a.Admin.Client;
+        Task<HttpResponseMessage> Create(object body, HttpClient? by = null) => (by ?? admin).PostAsJsonAsync(U("/api/v1/teams"), body);
+        var today = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-2)).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        object Psirt() => new
+        {
+            name = "PSIRT",
+            leadId = lead.Id,
+            memberIds = new[] { lead.Id, first.Id, second.Id },
+            productIds = new[] { a.Product },
+            rotation = new[] { first.Id, second.Id },
+            shiftDays = 7,
+            rotationStart = today,
+            timeZone = "Europe/Warsaw",
+        };
+        var psirt = await Expect<TeamRow>(await Create(Psirt()), HttpStatusCode.Created);
+        Assert.Equal((first.Id, second.Id), (psirt.Shifts[0].Person.Id, psirt.Shifts[1].Person.Id));
+        var devs = await Expect<TeamRow>(await Create(new { name = "Development", memberIds = new[] { dev.Id }, rotation = new[] { dev.Id }, rotationStart = today }), HttpStatusCode.Created);
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await Create(Psirt(), lead.Client)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Create(Psirt())).StatusCode); // the name is taken
+        Assert.Equal(HttpStatusCode.BadRequest, (await Create(new { name = "Other", memberIds = new[] { dev.Id }, productIds = new[] { a.Product } })).StatusCode); // one team per product
+        Assert.Equal(HttpStatusCode.BadRequest, (await Create(new { name = "Other", memberIds = new[] { dev.Id }, rotation = new[] { first.Id } })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Create(new { name = "Other", memberIds = new[] { Guid.NewGuid() } })).StatusCode);
+
+        var step = new { afterMinutes = 15, responsibleTeam = true, reach = "lead" };
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync(U("/api/v1/alert-rules"),
+            new { name = "Wrong", responsibleTeam = true, channels = new[] { "in_app" }, escalation = new object[] { step, step } })).StatusCode);
+        await RuleAsync(admin, new
+        {
+            name = "The team",
+            minPriority = "normal",
+            responsibleTeam = true,
+            channels = new[] { "in_app" },
+            escalation = new object[] { step, new { afterMinutes = 60, roles = new[] { "administrator" } } },
+        });
+
+        var osv = Unique("OSV-TEAM-");
+        await PublishAsync((osv, Osv(osv, package, "CRITICAL")));
+        var id = Assert.Single(await AlertsAsync(admin)).Id;
+        async Task<TeamAlertDetail> Get(HttpClient? by = null) => (await (by ?? admin).GetFromJsonAsync<TeamAlertDetail>(U($"/api/v1/security-alerts/{id}")))!;
+        var raised = await Get();
+        Assert.Equal((psirt.Id, "PSIRT", "new"), (raised.Alert.TeamId!.Value, raised.Alert.TeamName, raised.Alert.State));
+        Assert.Equal([(first.Id, "initial")], raised.Deliveries.Select(d => (d.UserId!.Value, d.Stage)));
+
+        Assert.Equal([(1, 1), (2, 1)], raised.Upcoming.Select(u => (u.Step, u.People.Length)));
+        Assert.Equal(45, Math.Round((raised.Upcoming[1].At - raised.Upcoming[0].At).TotalMinutes));
+
+        // Nobody takes it: the lead hears first, then the administrators.
+        await DueNowAsync(a.Tenant, "alerts.escalate");
+        var climbed = await Get();
+        Assert.Equal([1, 2], climbed.Events.Where(e => e.Kind == "escalated").Select(e => e.Step!.Value).Order());
+        Assert.Contains(climbed.Deliveries, d => d.UserId == lead.Id && d.Stage == "escalation");
+        Assert.Contains(climbed.Deliveries, d => d.UserId == a.Admin.Id && d.Stage == "escalation_2");
+        Assert.Equal(3, climbed.Deliveries.Length);
+
+        // Handing over: with a reason, to another team, by somebody who answers for alerts.
+        Task<HttpResponseMessage> HandOver(HttpClient by, Guid team, string? note) => by.PostAsJsonAsync(U($"/api/v1/security-alerts/{id}/hand-over"), new { teamId = team, note });
+        await Expect<Alert>(await first.Client.PostAsJsonAsync(U($"/api/v1/security-alerts/{id}/acknowledge"), new { takeOwnership = true }));
+        Assert.Equal(HttpStatusCode.Forbidden, (await HandOver(viewer.Client, devs.Id, "x")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await HandOver(first.Client, devs.Id, " ")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await HandOver(first.Client, Guid.NewGuid(), "x")).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await HandOver(first.Client, psirt.Id, "x")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await HandOver(first.Client, devs.Id, "The parser is theirs.")).StatusCode);
+        var handed = await Get();
+        Assert.Equal((devs.Id, "new", 2, (Guid?)null), (handed.Alert.TeamId!.Value, handed.Alert.State, handed.Alert.Revision, handed.Alert.OwnerId));
+        var over = Assert.Single(handed.Events, e => e.Kind == "handed_over");
+        Assert.Equal((first.Id, devs.Id, "The parser is theirs."), (over.Actor!.Value, over.TeamId!.Value, over.Note));
+        Assert.Equal([dev.Id], handed.Deliveries.Where(d => d.Revision == 2).Select(d => d.UserId!.Value));
+
+        // The new team has no lead, so its step reaches every member; the same evaluation again changes nothing.
+        await DueNowAsync(a.Tenant, "alerts.escalate");
+        Assert.Equal([(dev.Id, "escalation"), (dev.Id, "initial"), (a.Admin.Id, "escalation_2")],
+            (await Get()).Deliveries.Where(d => d.Revision == 2).Select(d => (d.UserId!.Value, d.Stage)).OrderBy(d => d.Item1 == a.Admin.Id).ThenBy(d => d.Item2));
+        var listed = (await admin.GetFromJsonAsync<TeamList>(U("/api/v1/teams")))!;
+        Assert.Equal([("Development", 1, 1), ("PSIRT", 0, 0)], listed.Items.Select(t => (t.Name, t.OpenAlerts, t.Unacknowledged)));
+        Assert.Empty(listed.ProductsWithoutTeam);
+        Assert.Equal(id, Assert.Single((await admin.GetFromJsonAsync<AlertPage>(U($"/api/v1/security-alerts?teamId={devs.Id}")))!.Items).Id);
+        Assert.Empty((await admin.GetFromJsonAsync<AlertPage>(U($"/api/v1/security-alerts?teamId={psirt.Id}")))!.Items);
+        Assert.Equal(HttpStatusCode.Conflict, (await admin.DeleteAsync(U($"/api/v1/teams/{devs.Id}"))).StatusCode);
+
+        // A member of the team says who stands in; somebody outside it cannot.
+        var standIn = new { userId = lead.Id, from = DateTimeOffset.UtcNow.AddMinutes(-1), to = DateTimeOffset.UtcNow.AddDays(1) };
+        Assert.Equal(HttpStatusCode.BadRequest, (await dev.Client.PostAsJsonAsync(U($"/api/v1/teams/{psirt.Id}/substitutes"), standIn)).StatusCode);
+        var replaced = await Expect<TeamRow>(await second.Client.PostAsJsonAsync(U($"/api/v1/teams/{psirt.Id}/substitutes"), standIn));
+        Assert.Equal((lead.Id, true), (replaced.Shifts[0].Person.Id, replaced.Shifts[0].Substitute));
+        Assert.Equal(HttpStatusCode.NoContent, (await second.Client.DeleteAsync(U($"/api/v1/teams/{psirt.Id}/substitutes/{Assert.Single(replaced.Substitutes).Id}"))).StatusCode);
+        Assert.Equal(first.Id, (await viewer.Client.GetFromJsonAsync<TeamList>(U("/api/v1/teams")))!.Items.Single(t => t.Id == psirt.Id).Shifts[0].Person.Id);
+
+        // Another organisation sees none of it and cannot name these teams.
+        var b = await OrgAsync(Unique("Acme.Else"), "1.0.0");
+        Assert.Empty((await b.Admin.Client.GetFromJsonAsync<TeamList>(U("/api/v1/teams")))!.Items);
+        Assert.Equal(HttpStatusCode.NotFound, (await b.Admin.Client.PutAsJsonAsync(U($"/api/v1/teams/{psirt.Id}"), new { name = "Mine" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await b.Admin.Client.PostAsJsonAsync(U("/api/v1/alert-rules"),
+            new { name = "Theirs", teamIds = new[] { psirt.Id }, channels = new[] { "in_app" } })).StatusCode);
+    }
+
     [Fact]
     public async Task T_VI_04_a_critical_advisory_at_night_reaches_the_chosen_people_on_their_channels_once_and_nobody_else()
     {
@@ -352,8 +471,7 @@ public partial class AlertTests(PostgresApiFactory factory) : IClassFixture<Post
             roles = new[] { "security-manager", "operator" },
             channels = new[] { "in_app", "email", "sms" },
             fallback = "in_app",
-            escalateAfterMinutes = 15,
-            escalationRoles = new[] { "administrator" },
+            escalation = new[] { new { afterMinutes = 15, roles = new[] { "administrator" } } },
         });
         // High alerts wait for the morning on email and SMS.
         var from = Window(1, 3, out var to);

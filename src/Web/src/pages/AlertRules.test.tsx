@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AlertingStatus, AlertRule, AlertRuleInput } from '../api/alerts';
 import { ApiError } from '../api/client';
 import type { Membership, Role } from '../api/identity';
+import type { TeamList } from '../api/teams';
 import { I18nProvider } from '../i18n/I18nProvider';
 import { AlertRules, type AlertRulesClient } from './AlertRules';
 
@@ -21,9 +22,10 @@ const rule: AlertRule = {
   userIds: [],
   channels: ['in_app', 'sms'],
   fallback: 'email',
-  escalateAfterMinutes: 30,
-  escalationRoles: ['administrator'],
-  escalationUserIds: [],
+  teamIds: [],
+  responsibleTeam: false,
+  reach: 'on_call',
+  escalation: [{ afterMinutes: 30, roles: ['administrator'], userIds: [], teamIds: [], responsibleTeam: false, reach: 'lead' }],
   quietFrom: null,
   quietTo: null,
   timeZone: 'Europe/Warsaw',
@@ -46,12 +48,11 @@ const status: AlertingStatus = {
 
 const client = (over: Partial<AlertRulesClient> = {}): AlertRulesClient => ({
   listRules: vi.fn(() => Promise.resolve({ items: [rule], maxRules: 50 })),
-  createRule: vi.fn((_t, input) =>
-    Promise.resolve({ ...rule, ...input, id: 'r2', fallback: null, quietFrom: null, quietTo: null, escalateAfterMinutes: null }),
-  ),
+  createRule: vi.fn((_t, input) => Promise.resolve({ ...rule, ...input, id: 'r2', fallback: null, quietFrom: null, quietTo: null })),
   updateRule: vi.fn((_t, _id, input) => Promise.resolve({ ...rule, ...input } as AlertRule)),
   removeRule: vi.fn(() => Promise.resolve(undefined)),
   getAlertingStatus: vi.fn(() => Promise.resolve(status)),
+  listTeams: vi.fn(() => Promise.resolve({ items: [], productsWithoutTeam: [], maxTeams: 100 })),
   listMembers: vi.fn(() =>
     Promise.resolve([
       {
@@ -104,14 +105,37 @@ describe('AlertRules', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Add a rule' }));
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Weekend' } });
     fireEvent.click(screen.getByRole('checkbox', { name: /^SMS/ }));
-    fireEvent.change(screen.getByLabelText('Minutes without acknowledgement (0 = never)'), { target: { value: '15' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add a step' }));
+    fireEvent.change(screen.getByLabelText('Minutes without acknowledgement'), { target: { value: '15' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add a step' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save rule' }));
     await waitFor(() => expect(c.createRule).toHaveBeenCalled());
     const input = vi.mocked(c.createRule).mock.calls[0]?.[1] as AlertRuleInput;
     expect(input.name).toBe('Weekend');
     expect(input.channels).toEqual(['in_app', 'email', 'sms']);
-    expect(input.escalateAfterMinutes).toBe(15);
+    expect(input.escalation.map((s) => [s.afterMinutes, s.roles])).toEqual([
+      [15, ['administrator']],
+      [30, ['administrator']],
+    ]);
     expect(await screen.findByText('Rule “Weekend” saved.')).toBeTruthy();
+  });
+
+  it('tells the team on call first once there are teams, and its leader when nobody acknowledges', async () => {
+    const team = { id: 'x1', name: 'PSIRT' } as TeamList['items'][number];
+    const c = client({ listTeams: vi.fn(() => Promise.resolve({ items: [team], productsWithoutTeam: [], maxTeams: 100 })) });
+    render(
+      <I18nProvider initialLocale="en">
+        <AlertRules tenant={tenant(['administrator'])} client={c} />
+      </I18nProvider>,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Add a rule' }));
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Team' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add a step' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save rule' }));
+    await waitFor(() => expect(c.createRule).toHaveBeenCalled());
+    const input = vi.mocked(c.createRule).mock.calls[0]?.[1] as AlertRuleInput;
+    expect(input).toMatchObject({ roles: [], responsibleTeam: true, reach: 'on_call' });
+    expect(input.escalation).toMatchObject([{ afterMinutes: 30, responsibleTeam: true, reach: 'lead', roles: [] }]);
   });
 
   it('does not start a new rule with e-mail when no mail server is set up, and says so next to the channel', async () => {
