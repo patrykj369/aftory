@@ -20,9 +20,10 @@ import {
 import { CopyText } from '../components/CopyText';
 import { ShortListSearch } from '../components/ListTools';
 import { holds } from '../components/listOrder';
+import { Tabs } from '../components/Tabs';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
-import { Link, navigate, useFilters } from '../router';
+import { Link, navigate, useFilters, useSearchParam } from '../router';
 import { hasAnyRole } from '../session/SessionProvider';
 
 export type AdvisoriesClient = Pick<
@@ -149,9 +150,12 @@ export function PublicAdvisories({ tenant, client = advisoryApi }: { tenant: Mem
   );
 }
 
+const advisoryTabs = ['text', 'publish', 'versions'] as const;
+
 /** One public advisory: the text, the versions it speaks about, preparing, signing and what was published. */
 export function PublicAdvisoryPage({ tenant, advisoryId, client = advisoryApi }: { tenant: Membership; advisoryId: string; client?: AdvisoriesClient }) {
   const { t } = useI18n();
+  const asked = useSearchParam('tab');
   const [load, setLoad] = useState<Load<PublicAdvisoryDetail>>({ kind: 'loading' });
   const [done, setDone] = useState<MessageKey | null>(null);
 
@@ -183,8 +187,14 @@ export function PublicAdvisoryPage({ tenant, advisoryId, client = advisoryApi }:
   const changed = (value: PublicAdvisoryDetail, message: MessageKey) => {
     setLoad({ kind: 'ready', value });
     setDone(message);
+    // The files to put on the website are what comes next.
+    if (message === 'pubadv.done.published') navigate(`/public-advisories/${advisoryId}?tab=versions`);
   };
   const shared = { tenant, client, detail: d, onChanged: changed };
+  // Somebody who only reads has nothing to do about publishing until a document waits.
+  const mayPublish = d.prepared !== null || hasAnyRole(tenant, 'administrator', 'security-manager', 'operator');
+  const tabs = advisoryTabs.filter((x) => x !== 'publish' || mayPublish);
+  const tab = tabs.find((x) => x === asked) ?? 'text';
   return (
     <>
       <header className="page-header">
@@ -200,9 +210,34 @@ export function PublicAdvisoryPage({ tenant, advisoryId, client = advisoryApi }:
         </p>
       )}
       <Facts detail={d} />
-      <TextPanel key={`text:${d.advisory.revision}`} {...shared} />
-      <PublishPanel key={`publish:${d.advisory.revision}`} {...shared} />
-      {d.versions.length > 0 && <Versions tenant={tenant} client={client} detail={d} />}
+      {/* Above the tabs: it stops the publication and is mended in the text. */}
+      {mayPublish && d.issues.length > 0 && (
+        <div className="notice">
+          <p>{t('pubadv.issues')}</p>
+          <ul>
+            {d.issues.map((i) => (
+              <li key={`${i.code}:${i.subject ?? ''}`}>{issueText(i, t)}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <Tabs
+        label={d.advisory.trackingId}
+        items={tabs.map((x) => ({
+          href: x === 'text' ? `/public-advisories/${d.advisory.id}` : `/public-advisories/${d.advisory.id}?tab=${x}`,
+          label: t(`pubadv.tab.${x}`),
+          current: x === tab,
+          count: x === 'versions' ? d.versions.length : undefined,
+        }))}
+      />
+      {/* Both stay in the page behind the other tabs, so what is being written there is not lost. */}
+      <div className="tab-panel" hidden={tab !== 'text'}>
+        <TextPanel key={`text:${d.advisory.revision}`} {...shared} />
+      </div>
+      <div className="tab-panel" hidden={tab !== 'publish'}>
+        <PublishPanel key={`publish:${d.advisory.revision}`} {...shared} />
+      </div>
+      {tab === 'versions' && <Versions tenant={tenant} client={client} detail={d} />}
     </>
   );
 }
@@ -496,16 +531,6 @@ function PublishPanel({
     <section className="panel" aria-labelledby="pubadv-publish">
       <h2 id="pubadv-publish">{t('pubadv.publish.title')}</h2>
       <p className="hint">{t('pubadv.publish.lead')}</p>
-      {d.issues.length > 0 && (
-        <div className="notice">
-          <p>{t('pubadv.issues')}</p>
-          <ul>
-            {d.issues.map((i) => (
-              <li key={`${i.code}:${i.subject ?? ''}`}>{issueText(i, t)}</li>
-            ))}
-          </ul>
-        </div>
-      )}
 
       {!p && canWrite && (
         <form className="form" onSubmit={prepare}>
@@ -643,53 +668,55 @@ function Versions({ tenant, client, detail: d }: { tenant: Membership; client: A
   return (
     <section className="panel" aria-labelledby="pubadv-versions">
       <h2 id="pubadv-versions">{t('pubadv.publishedVersions')}</h2>
-      <p className="hint">{t('pubadv.publishedLead')}</p>
-      <div className="table-wrap">
-        <table className="table table--stack">
-          <thead>
-            <tr>
-              <th scope="col">{t('pubadv.version')}</th>
-              <th scope="col">{t('pubadv.publishedAt')}</th>
-              <th scope="col">{t('pubadv.signedWith')}</th>
-              <th scope="col">{t('pubadv.files')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {d.versions.map((v) => (
-              <tr key={v.number}>
-                <td data-label={t('pubadv.version')}>
-                  {v.number}
-                  <span className="observation__sub">{v.summary}</span>
-                </td>
-                <td data-label={t('pubadv.publishedAt')}>
-                  <time dateTime={v.publishedAt}>{formatDateTime(new Date(v.publishedAt))}</time>
-                  <span className="observation__sub">
-                    {v.publishedByName ?? '—'} · {t('pubadv.approvedRevision').replace('{n}', String(v.noticeRevision))}
-                  </span>
-                </td>
-                <td data-label={t('pubadv.signedWith')}>
-                  <span className="mono break">{grouped(v.signingKeyFingerprint)}</span>
-                </td>
-                <td data-label={t('pubadv.files')}>
-                  <span className="actions-row">
-                    {publishedFiles.map((kind) => (
-                      <button
-                        key={kind}
-                        type="button"
-                        className="button-quiet"
-                        aria-label={t('pubadv.getFile').replace('{file}', fileNames[kind]).replace('{n}', String(v.number))}
-                        onClick={() => save(v.number, kind)}
-                      >
-                        {fileNames[kind]}
-                      </button>
-                    ))}
-                  </span>
-                </td>
+      <p className="hint">{t(d.versions.length > 0 ? 'pubadv.publishedLead' : 'pubadv.noVersions')}</p>
+      {d.versions.length > 0 && (
+        <div className="table-wrap">
+          <table className="table table--stack">
+            <thead>
+              <tr>
+                <th scope="col">{t('pubadv.version')}</th>
+                <th scope="col">{t('pubadv.publishedAt')}</th>
+                <th scope="col">{t('pubadv.signedWith')}</th>
+                <th scope="col">{t('pubadv.files')}</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              {d.versions.map((v) => (
+                <tr key={v.number}>
+                  <td data-label={t('pubadv.version')}>
+                    {v.number}
+                    <span className="observation__sub">{v.summary}</span>
+                  </td>
+                  <td data-label={t('pubadv.publishedAt')}>
+                    <time dateTime={v.publishedAt}>{formatDateTime(new Date(v.publishedAt))}</time>
+                    <span className="observation__sub">
+                      {v.publishedByName ?? '—'} · {t('pubadv.approvedRevision').replace('{n}', String(v.noticeRevision))}
+                    </span>
+                  </td>
+                  <td data-label={t('pubadv.signedWith')}>
+                    <span className="mono break">{grouped(v.signingKeyFingerprint)}</span>
+                  </td>
+                  <td data-label={t('pubadv.files')}>
+                    <span className="actions-row">
+                      {publishedFiles.map((kind) => (
+                        <button
+                          key={kind}
+                          type="button"
+                          className="button-quiet"
+                          aria-label={t('pubadv.getFile').replace('{file}', fileNames[kind]).replace('{n}', String(v.number))}
+                          onClick={() => save(v.number, kind)}
+                        >
+                          {fileNames[kind]}
+                        </button>
+                      ))}
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
       {failed && (
         <p className="notice" role="alert">
           {t('pubadv.failed')}

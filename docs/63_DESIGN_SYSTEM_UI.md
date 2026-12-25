@@ -116,7 +116,7 @@ Właściciel 2026-12-24 uznał aplikację za zagmatwaną i zatwierdził uproszcz
 | Temat | Decyzja |
 |---|---|
 | Menu | Tylko codzienna praca, bez grup: Przegląd, Podatności, Kampanie, Klienci i instalacje, Produkty, Komunikaty, Zgłoszenia podatności (administrator i menedżer bezpieczeństwa), Raportowanie CRA. Osobno na dole Ustawienia |
-| Ekrany jednego tematu | Rząd zakładek nad tytułem: Podatności (wszystkie, alerty, dopasowania), Klienci i instalacje (instalacje, flota, raporty floty, raporty offline), Komunikaty (do klientów, publiczne). To linki, nie `tablist`: każda zakładka ma swój adres. Na stronie szczegółów rzędu nie ma, bo strona ma własną drogę powrotną |
+| Ekrany jednego tematu | Rząd zakładek nad tytułem: Podatności (wszystkie, alerty, dopasowania), Klienci i instalacje (instalacje, klienci, wersje w użyciu, raporty, raporty offline), Komunikaty (do klientów, publiczne). To linki, nie `tablist`: każda zakładka ma swój adres. Na stronie szczegółów rzędu nie ma, bo strona ma własną drogę powrotną |
 | Ustawienia | `/settings`: to, co ustawia się raz. Źródła danych, weryfikacja, alerty i powiadomienia, organizacja, ta instalacja Aftory. Każda pozycja ma jedno zdanie, a rola widzi tylko swoje. Strona z Ustawień ma nad tytułem link „Ustawienia” |
 | Zapytaj | Pytania o dane to przycisk na górze każdego ekranu |
 | Menu konta | Tylko osoba, język i wylogowanie |
@@ -195,6 +195,17 @@ Decyzja właściciela z 2026-12-25: najważniejsze rzeczy mają być do sprawdze
 | Gdzie się filtruje | Długie listy na serwerze. Krótkie (komunikaty, zgłoszenia, biuletyny publiczne, sprawy CRA) w przeglądarce, i tylko wtedy, gdy wczytano je w całości |
 | Telefon | Wiersz listy to karta: nazwa na całą szerokość, fakty po dwa w linii |
 
-## 15. Dalej
+## 15. Zakładki długich stron i zwinięte formularze (PSCP-141)
+
+| Temat | Decyzja |
+|---|---|
+| Sprawa CRA | Terminy i zapisanie kroku, materiał do zgłoszenia, historia |
+| Zgłoszenie podatności | Zgłoszenie, odpowiedź i decyzja, osoba zgłaszająca, historia. Zamknięte zgłoszenie nie ma zakładki decyzji |
+| Komunikat publiczny | Treść i wersje, publikacja, opublikowane. To, co blokuje publikację, stoi nad zakładkami, bo poprawia się to w treści. Po publikacji otwiera się lista plików do umieszczenia na stronie |
+| Pisany tekst | Formularz zostaje na stronie pod innymi zakładkami, więc zaczęty tekst nie ginie |
+| Nowa sprawa CRA | Formularz jest zwinięty nad kandydatami z KEV. „Otwórz sprawę” przy kandydacie otwiera go wypełnionego |
+| Telefon | Stan z uzasadnieniem zajmuje całą linię karty; pole „Naprawione w” bez wartości nie jest pokazywane |
+
+## 16. Dalej
 
 Pliki kanoniczne w `assets/` nadal w starej palecie (decyzja właściciela z docs/10). Kolejne w strumieniu design: PSCP-072/074/073 (strona i Afi), poza aplikacją.

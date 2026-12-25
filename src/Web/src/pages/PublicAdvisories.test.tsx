@@ -9,7 +9,10 @@ import { PublicAdvisoryLink } from '../components/PublicAdvisoryLink';
 import { I18nProvider } from '../i18n/I18nProvider';
 import { PublicAdvisories, PublicAdvisoryPage, PublicAdvisorySettings, type AdvisoriesClient } from './PublicAdvisories';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  window.history.replaceState(null, '', '/');
+});
 
 const tenant = (roles: Role[] = ['security-manager']): Membership => ({ tenantId: 't1', slug: 'acme', name: 'Acme', roles });
 const show = (node: ReactNode, locale: 'en' | 'pl' = 'en') => render(<I18nProvider initialLocale={locale}>{node}</I18nProvider>);
@@ -120,6 +123,8 @@ const client = (over: Partial<AdvisoriesClient> = {}): AdvisoriesClient => ({
   ...over,
 });
 
+const at = (tab: string) => window.history.replaceState(null, '', tab ? `/public-advisories/a1?tab=${tab}` : '/public-advisories/a1');
+
 const page = (c: AdvisoriesClient, roles?: Role[]) => show(<PublicAdvisoryPage tenant={tenant(roles)} advisoryId="a1" client={c} />);
 
 describe('Public advisories', () => {
@@ -133,6 +138,7 @@ describe('Public advisories', () => {
 
   it('prepares, then publishes only with a signature and a person who has read it', async () => {
     const c = client();
+    at('publish');
     page(c);
     fireEvent.click(await screen.findByRole('button', { name: 'Prepare version 1' }));
     await waitFor(() => expect(c.prepareAdvisory).toHaveBeenCalledWith('t1', 'a1', 3, null));
@@ -148,12 +154,15 @@ describe('Public advisories', () => {
     await waitFor(() => expect(publish).toHaveProperty('disabled', false));
     fireEvent.click(publish);
     await waitFor(() => expect(c.publishAdvisory).toHaveBeenCalledWith('t1', 'a1', { revision: 4, sha256: 'c'.repeat(64), signature: 'signature text' }));
+    // The files to put on the website come into view by themselves.
     const versions = await screen.findByRole('region', { name: 'Published versions' });
+    expect(window.location.search).toBe('?tab=versions');
     expect(within(versions).getByText(/ABCD 1234 ABCD/)).toBeTruthy();
     fireEvent.click(within(versions).getByRole('button', { name: 'Download ASC of version 1' }));
     expect(c.downloadPublished).toHaveBeenCalledWith('t1', 'a1', 1, 'asc');
     // Once published there is nothing to discard, and the next version needs a reason.
     expect(screen.queryByRole('button', { name: 'Discard this draft' })).toBeNull();
+    fireEvent.click(screen.getByRole('link', { name: 'Publication' }));
     expect(screen.getByLabelText('What changed since the last version')).toHaveProperty('required', true);
   });
 
@@ -172,11 +181,16 @@ describe('Public advisories', () => {
     );
     expect(await screen.findByText('The text names the customer "Nordwind".')).toBeTruthy();
     expect(screen.getByText(/Builds of version 1.2 have different states/)).toBeTruthy();
+    // The same notice stands above the text, where it is mended, and above the publication it stops.
+    fireEvent.click(screen.getByRole('link', { name: 'Publication' }));
+    expect(screen.getByText('The text names the customer "Nordwind".')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Prepare version 1' })).toHaveProperty('disabled', true);
   });
 
   it('tells two builds with one version label apart', async () => {
-    const twins = detail().releases.slice(0, 2).map((x) => ({ ...x, version: '1.4.1' }));
+    const twins = detail()
+      .releases.slice(0, 2)
+      .map((x) => ({ ...x, version: '1.4.1' }));
     page(client({ getAdvisory: vi.fn().mockResolvedValue(detail({ releases: twins })) }));
     expect(await screen.findByRole('link', { name: '1.4.1 (app-r1)' })).toBeTruthy();
     expect(screen.getByRole('link', { name: '1.4.1 (app-r2)' })).toBeTruthy();
@@ -199,7 +213,17 @@ describe('Public advisories', () => {
     expect(await screen.findByRole('alert')).toBeTruthy();
   });
 
+  it('keeps a text being written while the person looks at another tab', async () => {
+    page(client());
+    fireEvent.change(await screen.findByLabelText('Description of the vulnerability'), { target: { value: 'Half a sentence' } });
+    fireEvent.click(screen.getByRole('link', { name: /^Published/ }));
+    expect(screen.getByText('Nothing has been published yet.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('link', { name: 'Text and versions' }));
+    expect(screen.getByLabelText('Description of the vulnerability')).toHaveProperty('value', 'Half a sentence');
+  });
+
   it('lets a viewer read and an operator prepare, but neither publish', async () => {
+    at('publish');
     page(client({ getAdvisory: vi.fn().mockResolvedValue(prepared()) }), ['operator']);
     expect(await screen.findByText('An administrator or security manager signs and publishes this version.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Publish version 1' })).toBeNull();

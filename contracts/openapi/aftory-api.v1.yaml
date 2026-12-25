@@ -1434,7 +1434,7 @@ paths:
         - name: includeDecommissioned
           in: query
           schema: { type: boolean, default: false }
-        - { name: status, in: query, schema: { enum: [active, withdrawal_pending, decommissioned] }, description: Only installations in this status, whatever includeDecommissioned says. }
+        - { name: status, in: query, schema: { enum: [active, withdrawal_pending, decommissioned] }, description: 'Only installations in this status, whatever includeDecommissioned says.' }
       responses:
         '200':
           description: Page of installations

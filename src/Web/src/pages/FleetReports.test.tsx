@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../api/client';
 import type { FleetReport, FleetReportSchedule } from '../api/fleetReports';
@@ -111,7 +111,7 @@ describe('FleetReports', () => {
     fireEvent.change(within(form).getByLabelText('Time zone'), { target: { value: 'Europe/Warsaw' } });
     fireEvent.click(within(form).getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('Monthly')).toBeTruthy();
-    expect(screen.queryByRole('form', { name: 'New schedule' })).toBeNull();
+    await waitFor(() => expect(screen.queryByRole('form', { name: 'New schedule' })).toBeNull());
   });
 
   it('switches a schedule off with its revision, makes a report now and downloads from history', async () => {

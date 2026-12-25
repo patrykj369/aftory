@@ -6,4 +6,4 @@ useDefault = true
 [[allowlists]]
 description = "Fingerprint of a public PGP key, e.g. in the recording of the browser demo (PSCP-127, docs/96)"
 regexTarget = "match"
-regexes = ['''^signingKey(?:Fingerprint)?":"[0-9A-F]{40}"$''']
+regexes = ['''^signingKey(?:Fingerprint)?": ?"[0-9A-F]{40}"$''']
