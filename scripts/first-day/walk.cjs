@@ -24,6 +24,12 @@ async function main() {
   const main = page.locator('main');
   const button = (name) => page.getByRole('button', { name, exact: typeof name === 'string' });
   const shot = (name) => page.screenshot({ path: path.join(out, `${name}.png`), fullPage: true });
+  // The parts of a record are tabs, each a link with its own address.
+  const tab = async (name) => {
+    const link = main.locator('.section-tabs').getByRole('link', { name });
+    await link.click();
+    await main.locator('.section-tabs a[aria-current="page"]', { hasText: name }).waitFor();
+  };
   const open = async (where, heading) => {
     await page.goto(site + where);
     await page.getByRole('heading', { level: 1, name: heading }).waitFor();
@@ -87,11 +93,11 @@ async function main() {
   const tokens = {};
   for (const [name, type, kind] of [
     ['Demo pipeline', 'Pipeline', 'Pipeline'],
-    ['Demo collector', 'Collector', 'Runtime'],
+    ['Demo collector', 'Collector', 'Running version'],
   ]) {
     await step(`Source ${name}`, 'scope of three installations, active, token shown once', async () => {
-      await open('/integrations', 'Integrations and evidence sources');
-      await main.locator('summary').getByText('Register source').click();
+      await open('/integrations', 'Integrations');
+      await main.locator('summary').getByText('Add a source').click();
       const form = main.locator('form').first();
       await form.getByLabel('Name').fill(name);
       await form.getByLabel('Type').selectOption({ label: type });
@@ -100,11 +106,14 @@ async function main() {
       await form.locator('button[type=submit]').click();
       await page.getByRole('heading', { level: 1, name }).waitFor();
       if (type === 'Collector') await shot('3-source');
+      await tab('Scope');
       for (const id of ['lab-cust-a-prod', 'lab-cust-b-prod', 'lab-cust-c-test']) await main.getByLabel(new RegExp(id)).check();
       await button('Save scope').click();
-      await page.getByText('3 nodes').or(page.getByText('Saved')).first().waitFor();
+      await page.getByText('Saved.').waitFor();
+      await tab('Status');
       await button('Activate').click();
       await button('Suspend').waitFor();
+      await tab('Connection');
       await button('Issue credential').click();
       await page.waitForFunction(() => [...document.querySelectorAll('input[readonly]')].some((i) => i.value.length > 30));
       tokens[type] = await page.evaluate(() => [...document.querySelectorAll('input[readonly]')].map((i) => i.value).find((v) => v.length > 30));
@@ -139,7 +148,7 @@ async function main() {
     await step(`Assessment of ${build}`, 'the finding appears without a reload, one person drafts and approves "affected"', async () => {
       await release(build);
       await page.getByLabel(/^Report file/).setInputFiles(path.join(install, 'demo', 'findings', `${build}.json`));
-      await button('Import findings').click();
+      await button('Import a scanner report').click();
       await button('Decide').click();
       await decide('Affected', 'Ships Newtonsoft.Json 12.0.3, below the fixed 13.0.1');
     });
@@ -165,7 +174,7 @@ async function main() {
   });
   await step('Overview afterwards', 'no first steps, no "No data yet", the fleet is there', async () => {
     await open('/', 'Overview');
-    await page.getByRole('heading', { name: 'Fleet' }).waitFor();
+    await page.getByRole('heading', { name: 'Versions at customers' }).waitFor();
     await page.waitForLoadState('networkidle');
     if ((await page.getByText('First steps').count()) + (await page.getByText('No data yet').count()) > 0) throw new Error('still shown');
     await shot('5-overview');
@@ -173,7 +182,7 @@ async function main() {
   const campaign = async () => {
     await open('/campaigns', 'Campaigns');
     await main.getByRole('link', { name: `${vulnerability} in Lab App` }).click();
-    await page.getByRole('heading', { name: 'Closure' }).waitFor();
+    await page.getByRole('heading', { level: 1, name: `${vulnerability} in Lab App` }).waitFor();
   };
   await step('Campaign', 'starts from the vulnerability, only the fixed release can be the target', async () => {
     await open(`/vulnerabilities?vulnerabilityId=${vulnerability}`, 'Vulnerabilities');
@@ -182,33 +191,40 @@ async function main() {
     await main.locator('select').first().selectOption({ label: 'Lab App' });
     await page.getByLabel('Lead').fill('Alice Admin');
     await button('Start campaign').click();
+    await button('Choose').click();
     const target = main.locator('.campaign-target select');
     await target.waitFor();
     const offered = await target.locator('option').allInnerTexts();
     if (offered.join() !== 'Not chosen yet,lab-app-b102 (1.4.1)') throw new Error(offered.join());
     await target.selectOption({ index: 1 });
     await button('Save target').click();
-    await main.locator('dd').getByRole('link', { name: 'lab-app-b102' }).waitFor();
+    await main.locator('.campaign-facts').getByRole('link', { name: 'lab-app-b102' }).waitFor();
     return offered.slice(1).join();
   });
-  await step('Gap Planner', 'one action covers the missing measurement of D, approval makes one task', async () => {
-    await main.getByRole('link', { name: 'Open planner' }).click();
+  await step('Verification plan', 'one action covers the missing measurement of D, approval makes one task', async () => {
+    await open('/settings/actions', 'Action catalogue');
+    await main.locator('summary', { hasText: 'Add action' }).click();
     const form = main.locator('form', { hasText: 'Minutes of work' });
     await form.getByLabel('Name').fill('Read the collector on the server');
     await form.getByLabel('Type').selectOption('runtime_measurement');
     await form.getByLabel('Owner').fill('Operations');
     await form.getByLabel('Minutes of work').fill('15');
     await form.getByRole('button', { name: 'Add' }).click();
-    await main.getByRole('cell', { name: /Read the collector/ }).waitFor();
+    await main.locator('.catalog__item', { hasText: 'Read the collector' }).waitFor();
+    await campaign();
+    await tab('Verification plan');
     await button('Compute plan').click();
+    await main.locator('.plan').getByRole('cell', { name: 'Read the collector on the server' }).waitFor();
     await button('Approve and create tasks (1)').click();
     await main.getByRole('link', { name: 'Open the campaign tasks' }).click();
     await main.getByText('Read the collector on the server · lab-cust-d-prod').waitFor();
   });
   await step('Customer notice', 'says who it cannot reach, tells the two builds of 1.4.1 apart, one person approves', async () => {
+    await tab('Communication');
     await button('Prepare a customer notice').click();
     await page.getByText(/no included customer has a current contact/).waitFor();
     const notice = page.url();
+    await tab('Recipients');
     await main.locator('tr', { hasText: 'lab-cust-c' }).getByRole('link', { name: 'Customer contacts' }).click();
     await main.locator('summary', { hasText: 'Add contact' }).click();
     const form = main.locator('form', { hasText: 'Email address' });
@@ -235,6 +251,7 @@ async function main() {
   });
   await step('Closure', 'three dated exceptions, closed with exceptions, never as verified', async () => {
     await campaign();
+    await tab('Exceptions');
     for (const id of ['lab-cust-b-prod', 'lab-cust-c-test', 'lab-cust-d-prod']) {
       const form = main.locator('form', { hasText: 'Accepted risk and why' });
       if (!(await form.isVisible())) await main.locator('summary', { hasText: 'Grant exception' }).click();
@@ -244,16 +261,19 @@ async function main() {
       await form.getByRole('button', { name: 'Grant exception' }).click();
       await main.locator('.catalog__item', { hasText: 'Update window agreed' }).filter({ hasText: id }).waitFor();
     }
+    await button('Close campaign').click();
     await page.getByLabel('Why it can be closed').fill('The rest is covered until the update window');
     await button('Close with exceptions').click();
-    await main.locator('dd').getByText('Closed with exceptions').waitFor();
+    await main.locator('.campaign-facts').getByText('Closed with exceptions').waitFor();
     // The proposed steps are read again after the closure.
+    await tab('Tasks');
     await main.getByText('Review the campaign for closing').waitFor({ state: 'detached' });
     await shot('7-campaign');
   });
   await step('Evidence pack for the customer', 'in Polish, in words, with the affected installation', async () => {
     await open('/installations', 'Installations');
     await main.getByRole('link', { name: 'Demo customer C' }).first().click();
+    await tab('Contacts and documents');
     await button('Create evidence pack').click();
     await main.getByRole('group', { name: 'Language of the printed version' }).getByRole('button', { name: 'Polish' }).click();
     const save = async (name) => {

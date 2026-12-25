@@ -43,7 +43,7 @@ export function CustomerViewPreview({
         <nav aria-label={t('product.breadcrumb')} className="breadcrumb">
           <Link href="/installations">{t('base.title')}</Link>
           <span aria-hidden="true"> / </span>
-          <Link href={`/customers/${customerId}`}>{state.view.customer}</Link>
+          <Link href={`/customers/${customerId}?tab=contact`}>{state.view.customer}</Link>
         </nav>
         <h1>{t('cview.previewTitle')}</h1>
         <p className="lead">{t('cview.previewLead')}</p>

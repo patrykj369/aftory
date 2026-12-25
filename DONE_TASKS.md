@@ -105,6 +105,9 @@ Nie przenosić tutaj prac tylko dlatego, że istnieje PoC.
 | PSCP-132 | Uproszczenie aplikacji, krok 4: pozostałe ekrany | 2026-12-24 | PR #121, merge 3414172 | docs/63 §11. 399 web, 70 strona, 1094 jednostkowe; demo 334 ekrany w obu językach na komputerze i telefonie. Pełny `scripts/check.sh` na końcu, z PSCP-133 |
 | PSCP-128 | Interaktywna instrukcja obsługi w aplikacji | 2026-12-24 | PR #117, scalony razem z PR #122 | [docs/97](docs/97_BUILT_IN_GUIDE.md). 33 instrukcje, 135 kroków sprawdzonych automatem jako 4 role, na komputerze i telefonie |
 | PSCP-133 | Uproszczenie aplikacji, krok 5: przewodnik, nagranie demo, zrzuty | 2026-12-24 | PR #122 | docs/63 §12. Pełny `scripts/check.sh` i przejście demo: opis PR #122. Zgoda właściciela 2026-12-24 na scalanie kolejnych kroków |
+| PSCP-058 | Model Community i umowy komercyjne, prawa SDK, warunki dystrybucji | 2026-12-24 | PR #82, #102, #113, merge e71c523 | [docs/79](docs/79_COMMERCIAL_TERMS.md), wersja 1.0 w [legal/](legal/AFTORY_COMMUNITY.md), cennik na stronie; test porównuje ceny strony, docs/79 i umów. Treść zaakceptował właściciel 2026-12-24. Bez przeglądu prawnika (docs/16 §6d) |
+| PSCP-126 | Pipeline paczek dla klientów na GitHub Releases | 2026-12-24 | PR #114, merge 09963af; PR #115, merge 85833fc | ADR-037, [docs/49 §7](docs/49_SELF_HOSTED.md). Przebieg 51648331295 z numerem wersji: bramka, T-HOST-01, paczki, T-HOST-02, podpis i szkic `0.1.0-rc.1`; sumy i podpis sprawdzone na pobranych plikach. Szkic publikuje właściciel (PSCP-112) |
+| PSCP-134 | T-HOST-02 i instrukcje operatora po uproszczeniu ekranów | 2026-12-25 | PR #123 | Próbny przebieg wydania na PR #118 zatrzymał się na T-HOST-02, bo test szukał dawnych nazw. Test i instrukcje idą po nowych ekranach, link „Kontakty klienta” otwiera zakładkę z kontaktami; `screenNames.test.ts` pilnuje nazw przy każdej zmianie tekstów. Wyniki: opis PR |
 
 ## Kontekst prac R&D poprzedzających MVP
 
