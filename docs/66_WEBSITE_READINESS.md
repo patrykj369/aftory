@@ -67,7 +67,7 @@ Na prośbę właściciela: zgodność z repozytorium, stopka, cookies, blog, poz
 
 **Bez okienka cookies.** Strona nie zapisuje ciasteczek i nie ma analityki. [Art. 399 Prawa komunikacji elektronicznej](https://api.sejm.gov.pl/eli/acts/DU/2024/1221/text.html/dzial%3DVII/rozdzial%3D5/art%3D399) wymaga zgody na przechowywanie informacji w urządzeniu, poza tym, co jest konieczne do usługi, o którą prosi użytkownik. Dwa zapisy w przeglądarce powstają dopiero po kliknięciu i służą temu, co osoba właśnie wybrała. To ocena Claude, nie prawnika. Analityka albo osadzone treści z innych serwerów wymagałyby okienka ze zgodą.
 
-**Sprawdzone 2026-12-24** lokalnie, w Chromium: wyniki są w PR. Nie sprawdzono Firefoksa, Safari ani prawdziwego telefonu.
+**Sprawdzone 2026-12-24** lokalnie, w Chromium: wyniki są w PR. Firefox i silnik Safari sprawdzone 2026-12-25 (niżej).
 
 ## 5. Scena 3D na żywo 2026-12-24
 
@@ -93,4 +93,6 @@ Pojedyncze dłuższe odstępy, do 175 ms, zdarzają się na obu kartach, główn
 
 **Dostępność.** Podpisy wszystkich dni i rozdziałów są stale dostępne dla czytników ekranu, każda scena ma opis słowny. Klawisz Tab dochodzi do każdej integracji na orbicie i przywraca początek strony, gdy fokus wraca do jego przycisków. Stany zawsze mają ikonę i słowo.
 
-**Nie sprawdzono:** Firefoksa, Safari i prawdziwego telefonu.
+**Inne przeglądarki, 2026-12-25:** Firefox 162 i WebKitGTK 2.52 (silnik Safari na Linuksie) przeszły automatem przez 19 stron i 129 ekranów demo, po polsku i angielsku, w oknie 1440 i 500 px. Bez błędów JavaScript, bez pustych ekranów i bez poziomego przewijania; wybrane ekrany obejrzano.
+
+**Nie sprawdzono:** Safari na Macu i iPhonie, prawdziwego telefonu ani płynności scen 3D na karcie graficznej w tych przeglądarkach.
