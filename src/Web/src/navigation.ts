@@ -48,7 +48,8 @@ export const menu: MenuEntry[] = [
     prefixes: ['/installations/', '/customers/'],
     tabs: [
       { key: 'nav.installations', href: '/installations' },
-      { key: 'nav.fleet', href: '/fleet' },
+      { key: 'nav.customerList', href: '/customers', prefixes: ['/customers/'] },
+      { key: 'nav.versions', href: '/installations/versions' },
       { key: 'nav.fleetReports', href: '/fleet/reports' },
       { key: 'nav.offlineReports', href: '/offline-reports', visible: writers },
     ],

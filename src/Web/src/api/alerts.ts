@@ -164,7 +164,7 @@ export interface AlertContact {
 }
 
 export const listAlerts = (tenantId: string, states: AlertState[], signal?: AbortSignal) =>
-  api<{ items: SecurityAlert[]; total: number }>(`/security-alerts?state=${states.join(',')}&limit=200`, { tenantId, signal });
+  api<{ items: SecurityAlert[]; total: number }>(`/security-alerts?state=${states.join(',')}&limit=500`, { tenantId, signal });
 
 export const getAlert = (tenantId: string, id: string, signal?: AbortSignal) =>
   api<AlertDetail>(`/security-alerts/${encodeURIComponent(id)}`, { tenantId, signal });

@@ -15,7 +15,7 @@ import { Tabs } from '../components/Tabs';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
 import { Link, navigate, useSearchParam } from '../router';
-import { InstallationTable } from './Installations';
+import { InstallationTable } from '../components/InstallationTable';
 import { canEditRegistry } from './Products';
 
 type Api = Pick<typeof baseApi, 'getCustomer' | 'listInstallations' | 'customerHistory' | 'updateCustomer' | 'setCustomerArchived' | 'createInstallation'> &

@@ -24,6 +24,9 @@ Zmieniają się tylko słowa na ekranie. Kody w API, JSON i CSV, nazwy w modelu 
 | `stale` | Dane nieaktualne | Out of date | Przeterminowane |
 | `pending` | Czeka na pomiar | Awaiting measurement | Oczekuje |
 | `conflict` | Sprzeczne dane | Conflicting data | Konflikt |
+| fleet, lista wszystkich instalacji | Instalacje | Installations | Flota, Fleet |
+| `fleet_report` | Raport o instalacjach | Installation report | Raport floty, Fleet report |
+| adopcja wydań | Wersje w użyciu | Versions in use | Adopcja, Adoption |
 | `divergent` | Różne wersje na serwerach | Version mismatch | Nieoczekiwana różnica |
 | `rollout` | Wdrażanie w toku | Rollout in progress | Rollout w toku |
 | źródło bez kontaktu | Brak danych | No data | Milczy, Silent |

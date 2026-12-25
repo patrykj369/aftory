@@ -235,7 +235,7 @@ describe('the guide', () => {
     begin('product');
     press('Next');
     press('Next');
-    window.history.pushState(null, '', '/fleet');
+    window.history.pushState(null, '', '/campaigns');
     fireEvent(window, new PopStateEvent('popstate'));
     expect(screen.getByText('This step is on another screen.')).toBeTruthy();
     press('Go back to it');

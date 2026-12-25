@@ -15,7 +15,7 @@ const steps = [
   { key: 'installations', href: '/installations/import', guide: 'import' },
   { key: 'source', href: '/integrations', guide: 'source' },
   { key: 'release', href: '/products', guide: 'product' },
-  { key: 'evidence', href: '/fleet', guide: 'source-check' },
+  { key: 'evidence', href: '/installations', guide: 'source-check' },
 ] as const;
 type StepKey = (typeof steps)[number]['key'];
 type Done = Record<StepKey, boolean>;

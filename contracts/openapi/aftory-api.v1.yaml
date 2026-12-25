@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Aftory API
-  version: 1.0.0-draft.65
+  version: 1.0.0-draft.66
   summary: Versioned HTTP contract of the Aftory platform (PSCP-004).
   description: |
     Contract-first description of the MVP API (docs/06 §3). `x-aftory-status` says whether an
@@ -40,6 +40,7 @@ tags:
   - name: Installed base
   - name: Release lifecycle
   - name: Fleet
+  - name: Search
   - name: Findings and assessments
   - name: Evidence sources
   - name: Evidence
@@ -547,6 +548,7 @@ paths:
         - $ref: '#/components/parameters/Tenant'
         - $ref: '#/components/parameters/Cursor'
         - $ref: '#/components/parameters/Limit'
+        - { name: q, in: query, schema: { type: string, maxLength: 100 }, description: Part of the name or of the identifier. }
         - name: includeArchived
           in: query
           schema: { type: boolean, default: false }
@@ -1127,6 +1129,7 @@ paths:
         - $ref: '#/components/parameters/Tenant'
         - $ref: '#/components/parameters/Cursor'
         - $ref: '#/components/parameters/Limit'
+        - { name: q, in: query, schema: { type: string, maxLength: 100 }, description: Part of the name or of the identifier. }
         - name: includeArchived
           in: query
           schema: { type: boolean, default: false }
@@ -1431,6 +1434,7 @@ paths:
         - name: includeDecommissioned
           in: query
           schema: { type: boolean, default: false }
+        - { name: status, in: query, schema: { enum: [active, withdrawal_pending, decommissioned] }, description: Only installations in this status, whatever includeDecommissioned says. }
       responses:
         '200':
           description: Page of installations
@@ -5187,7 +5191,14 @@ paths:
         - name: q
           in: query
           schema: { type: string, maxLength: 100 }
-          description: Part of the identifier, upper or lower case.
+          description: Part of the identifier, or of the name of a component it was found in, upper or lower case.
+        - { name: severity, in: query, schema: { enum: [critical, high, medium, low, unknown, none] }, description: Highest severity a report gave it. }
+        - { name: exploited, in: query, schema: { type: boolean, default: false }, description: Only those the loaded CISA KEV file lists. }
+        - name: sort
+          in: query
+          description: Any order but `work` keeps equal rows in the order of work, which is the default.
+          schema: { enum: [work, severity, identifier, last_reported], default: work }
+        - { name: desc, in: query, schema: { type: boolean, default: false }, description: The same order from the end. }
         - $ref: '#/components/parameters/Cursor'
         - $ref: '#/components/parameters/Limit'
       responses:
@@ -6223,6 +6234,29 @@ paths:
         '404': { $ref: '#/components/responses/Problem' }
         default: { $ref: '#/components/responses/Problem' }
 
+  /search:
+    get:
+      tags: [Search]
+      operationId: search
+      summary: >-
+        Finds records of the organisation by name (PSCP-139): vulnerabilities, installations, customers, products, releases and
+        campaigns, at most six of a kind with the total of all. An installation is also found by its server or customer and a
+        vulnerability by the component it was found in. Archived and decommissioned records are found too. The answer holds no
+        security state. Any member.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-139
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - { name: q, in: query, required: true, schema: { type: string, minLength: 2, maxLength: 100 } }
+      responses:
+        '200':
+          description: Kinds with at least one match, in a fixed order; what starts with the text comes first
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SearchResult' }
+        '400': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
   /fleet:
     get:
       tags: [Fleet]
@@ -6230,7 +6264,7 @@ paths:
       summary: >-
         Fleet dashboard (PSCP-048, docs/44). Totals, node counts and release adoption always cover every installation in the
         product/customer scope (up to 5000; `truncated` says when more exist), so each count shares one denominator. The state
-        filters and `backlog` only narrow `items`; `matching` is their count. Computed at read time. Any member.
+        filters, `environment`, `q` and `backlog` only narrow `items`; `matching` is their count. Computed at read time. Any member.
       x-aftory-status: implemented
       x-aftory-task: PSCP-048
       parameters:
@@ -6246,6 +6280,20 @@ paths:
           required: false
           description: Only installations that have to move (overdue, due, or end of support), most urgent first. Unknown is a gap, not backlog.
           schema: { type: boolean }
+        - { name: environment, in: query, required: false, schema: { enum: [production, staging, test, other] } }
+        - name: q
+          in: query
+          required: false
+          description: Part of the identifier of the installation, or of the name or identifier of its customer, or of the name of its product (PSCP-139).
+          schema: { type: string, maxLength: 100 }
+        - name: sort
+          in: query
+          required: false
+          description: >-
+            `urgency` puts first what is overdue, then past its end of support, then due by deadline, then unknown or without
+            current evidence. Equal rows stay in the order of their identifiers. Default `name`, and `urgency` with `backlog`.
+          schema: { enum: [urgency, name, customer, product] }
+        - { name: desc, in: query, required: false, schema: { type: boolean, default: false }, description: The same order from the end. }
         - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
         - { name: cursor, in: query, required: false, schema: { type: string } }
       responses:
@@ -9246,9 +9294,32 @@ components:
         lifecyclePolicyRevision: { type: [integer, 'null'] }
         evaluatedAt: { type: string, format: date-time }
 
+    SearchResult:
+      type: object
+      required: [query, groups]
+      properties:
+        query: { type: string }
+        groups:
+          type: array
+          items:
+            type: object
+            required: [kind, total, items]
+            properties:
+              kind: { enum: [vulnerability, installation, customer, product, release, campaign] }
+              total: { type: integer, minimum: 1, description: All matches of the kind, also those not in `items`. }
+              items:
+                type: array
+                maxItems: 6
+                items:
+                  type: object
+                  required: [id, title, context]
+                  properties:
+                    id: { type: string, description: Identifier of the record; of a vulnerability the CVE or other identifier itself. }
+                    title: { type: string }
+                    context: { type: array, items: { type: string }, description: Where it belongs, such as the customer and the product of an installation. }
     Fleet:
       type: object
-      required: [installations, truncated, nodesInScope, nodesFresh, freshness, consistency, supportState, updateState, adoption, matching, items,
+      required: [installations, truncated, nodesInScope, nodesFresh, freshness, consistency, supportState, updateState, adoption, backlog, matching, items,
         nextCursor, algorithm, evidencePolicyRevision, evaluatedAt]
       properties:
         installations: { type: integer, minimum: 0, description: The denominator of every count below. }
@@ -9286,12 +9357,13 @@ components:
                     supportState: { enum: [supported, eol, unknown] }
                     supportUntil: { type: [string, 'null'], format: date-time }
                     recommended: { type: boolean }
-        matching: { type: integer, minimum: 0, description: Installations that pass the state filters. }
+        backlog: { type: integer, minimum: 0, description: 'Installations of the scope that have to move, whatever the filters.' }
+        matching: { type: integer, minimum: 0, description: Installations that pass the filters. }
         items:
           type: array
           items:
             type: object
-            required: [installationId, installationExternalId, customer, product, freshness, consistency, supportState, updateState, reasons, nodesInScope, nodesFresh]
+            required: [installationId, installationExternalId, customer, product, freshness, consistency, supportState, updateState, reasons, nodesInScope, nodesFresh, environment, releases]
             properties:
               installationId: { $ref: '#/components/schemas/Id' }
               installationExternalId: { type: string }
@@ -9307,6 +9379,14 @@ components:
               nodesFresh: { type: integer }
               validUntil: { type: [string, 'null'], format: date-time }
               lifecyclePolicyRevision: { type: [integer, 'null'] }
+              environment: { enum: [production, staging, test, other] }
+              releases:
+                type: array
+                description: What the nodes verifiably run, most nodes first; empty when nothing is known.
+                items:
+                  type: object
+                  required: [release, nodes]
+                  properties: { release: { $ref: '#/components/schemas/LifecycleReleaseRef' }, nodes: { type: integer } }
               updateDeadline: { type: [string, 'null'], format: date-time, description: Earliest deadline among nodes that still have to move. }
               supportUntil: { type: [string, 'null'], format: date-time, description: Earliest end of support among verified releases. }
               recommendedRelease: { oneOf: [{ $ref: '#/components/schemas/LifecycleReleaseRef' }, { type: 'null' }] }

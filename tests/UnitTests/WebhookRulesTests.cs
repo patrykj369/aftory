@@ -115,7 +115,7 @@ public class WebhookRulesTests
         Assert.Equal("demo", body["organization"]!.GetValue<string>());
         Assert.Equal("fleet_report", body["data"]!["kind"]!.GetValue<string>());
         Assert.Equal("https://aftory.example.com/fleet/reports", body["link"]!.GetValue<string>());
-        Assert.Equal("A new scheduled fleet report is ready.", body["text"]!.GetValue<string>());
+        Assert.Equal("A new scheduled installation report is ready.", body["text"]!.GetValue<string>());
     }
 
     [Fact]

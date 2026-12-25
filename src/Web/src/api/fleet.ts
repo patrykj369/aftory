@@ -2,6 +2,7 @@
 // Continuous fleet evaluation (PSCP-047, docs/43): freshness, consistency, rollout and rollback. Computed by the server at read
 // time; the UI only shows its states and reasons.
 import { api } from './client';
+import type { Environment } from './installedBase';
 import type { SupportState, UpdateState } from './lifecycle';
 
 export type Freshness = 'fresh' | 'stale' | 'conflict' | 'unverified' | 'missing';
@@ -39,7 +40,14 @@ export interface InstallationFleet {
   nodesFresh: number;
   releases: { release: FleetReleaseRef; nodes: number }[];
   validUntil: string | null;
-  nodes: { nodeId: string; nodeExternalId: string; freshness: Freshness; release: FleetReleaseRef | null; supportState: SupportState; updateState: UpdateState }[];
+  nodes: {
+    nodeId: string;
+    nodeExternalId: string;
+    freshness: Freshness;
+    release: FleetReleaseRef | null;
+    supportState: SupportState;
+    updateState: UpdateState;
+  }[];
   changes: { nodeId: string; nodeExternalId: string; from: FleetReleaseRef; to: FleetReleaseRef; kind: 'update' | 'rollback'; at: string }[];
   history: {
     id: string;
@@ -63,7 +71,10 @@ export interface InstallationFleet {
 export const getInstallationFleet = (tenantId: string, installationId: string, signal?: AbortSignal) =>
   api<InstallationFleet>(`/installations/${encodeURIComponent(installationId)}/fleet`, { tenantId, signal });
 
-/** Scope and list filters of the fleet dashboard (PSCP-048, docs/44). Totals always cover the whole scope. */
+export const installationSorts = ['urgency', 'name', 'customer', 'product'] as const;
+export type InstallationSort = (typeof installationSorts)[number];
+
+/** Scope and filters of the list of installations (PSCP-048, PSCP-139, docs/44). Totals always cover the whole scope. */
 export interface FleetQuery {
   productId?: string;
   customerId?: string;
@@ -71,7 +82,12 @@ export interface FleetQuery {
   consistency?: Consistency;
   support?: SupportState;
   update?: UpdateState;
+  environment?: Environment;
   backlog?: boolean;
+  /** A part of the installation's identifier, its customer or its product. */
+  q?: string;
+  sort?: InstallationSort;
+  desc?: boolean;
   limit?: number;
   cursor?: string | null;
 }
@@ -94,6 +110,9 @@ export interface FleetRow {
   updateDeadline: string | null;
   supportUntil: string | null;
   recommendedRelease: FleetReleaseRef | null;
+  environment: Environment;
+  /** What the servers verifiably run; empty when nothing is known. */
+  releases: { release: FleetReleaseRef; nodes: number }[];
 }
 
 export interface AdoptionGroup {
@@ -118,6 +137,8 @@ export interface Fleet {
   supportState: Record<SupportState, number>;
   updateState: Record<UpdateState, number>;
   adoption: AdoptionGroup[];
+  /** Installations of the scope that have to move, whatever the filters. */
+  backlog: number;
   matching: number;
   items: FleetRow[];
   nextCursor: string | null;

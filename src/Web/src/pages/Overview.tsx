@@ -191,11 +191,23 @@ export function Overview({
           <MetricStrip
             label={t('overview.fleet')}
             items={[
-              { key: 'installations', label: t('overview.fleetInstallations'), value: fleet.installations, href: '/fleet' },
-              { key: 'current', label: t('overview.fleetCurrent'), value: fleet.updateState.current, href: '/fleet?update=current' },
-              { key: 'overdue', label: t('overview.fleetOverdue'), value: fleet.updateState.overdue, href: '/fleet?update=overdue', attention: 'affected' },
-              { key: 'eol', label: t('overview.fleetEol'), value: fleet.supportState.eol, href: '/fleet?support=eol', attention: 'affected' },
-              { key: 'unknown', label: t('overview.fleetUnknown'), value: fleet.updateState.unknown, href: '/fleet?update=unknown', attention: 'review' },
+              { key: 'installations', label: t('overview.fleetInstallations'), value: fleet.installations, href: '/installations' },
+              { key: 'current', label: t('overview.fleetCurrent'), value: fleet.updateState.current, href: '/installations?update=current' },
+              {
+                key: 'overdue',
+                label: t('overview.fleetOverdue'),
+                value: fleet.updateState.overdue,
+                href: '/installations?update=overdue',
+                attention: 'affected',
+              },
+              { key: 'eol', label: t('overview.fleetEol'), value: fleet.supportState.eol, href: '/installations?support=eol', attention: 'affected' },
+              {
+                key: 'unknown',
+                label: t('overview.fleetUnknown'),
+                value: fleet.updateState.unknown,
+                href: '/installations?update=unknown',
+                attention: 'review',
+              },
             ]}
           />
         </section>

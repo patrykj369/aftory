@@ -21,9 +21,11 @@ import * as productsApi from '../api/products';
 import type { Page, Product, Release } from '../api/products';
 import type { AiAssistClient } from '../components/AiAssist';
 import { CraMaterialPanel, type CraMaterialClient } from '../components/CraMaterialPanel';
+import { ShortListSearch } from '../components/ListTools';
+import { holds } from '../components/listOrder';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
-import { Link, navigate } from '../router';
+import { Link, navigate, useFilters } from '../router';
 import { hasAnyRole } from '../session/SessionProvider';
 
 export type CraClient = Pick<typeof craApi, 'listCraCases' | 'listCraCandidates' | 'openCraCase' | 'getCraCase' | 'recordCraStep'>;
@@ -82,8 +84,11 @@ export function Cra({ tenant, client = craApi, products = productsApi }: { tenan
     return () => controller.abort();
   }, [client, products, tenant.tenantId, mayRecord]);
 
-  const open = cases.kind === 'ready' ? cases.value.filter((c) => c.clock.status === 'open') : [];
-  const closed = cases.kind === 'ready' ? cases.value.filter((c) => c.clock.status === 'closed') : [];
+  const [{ q = '' }, setFilters] = useFilters(['q'] as const);
+  const all = cases.kind === 'ready' ? cases.value : [];
+  const found = all.filter((c) => holds(q, caseName(c), c.productName));
+  const open = found.filter((c) => c.clock.status === 'open');
+  const closed = found.filter((c) => c.clock.status === 'closed');
 
   const table = (items: CraCase[]) => (
     <div className="table-wrap">
@@ -133,6 +138,8 @@ export function Cra({ tenant, client = craApi, products = productsApi }: { tenan
         <h1>{t('cra.title')}</h1>
         <p className="lead">{t('cra.lead')}</p>
       </header>
+
+      <ShortListSearch label={t('cra.search')} value={q} rows={all.length} onChange={(value) => setFilters({ q: value })} />
 
       <section className="panel" aria-labelledby="cra-open" aria-busy={cases.kind === 'loading'}>
         <h2 id="cra-open">{t('cra.openCases')}</h2>

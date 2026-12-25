@@ -43,12 +43,12 @@ public class FleetTests(PostgresApiFactory factory) : IClassFixture<PostgresApiF
 
     private sealed record Named(Guid Id, string Name);
     private sealed record DashRow(Guid InstallationId, string InstallationExternalId, Named Customer, Named Product, string? Channel, string UpdateState,
-        string SupportState, DateTimeOffset? UpdateDeadline, ReleaseRef? RecommendedRelease);
+        string SupportState, DateTimeOffset? UpdateDeadline, ReleaseRef? RecommendedRelease, string Environment, ReleaseCount[] Releases);
     private sealed record AdoptionRelease(ReleaseRef Release, int Nodes, int Installations, string SupportState, bool Recommended);
     private sealed record Adoption(Named Product, string? Channel, int Installations, int NodesInScope, int NodesKnown, ReleaseRef? RecommendedRelease,
         DateTimeOffset? UpdateDeadline, AdoptionRelease[] Releases);
     private sealed record Dashboard(int Installations, int NodesInScope, int NodesFresh, Dictionary<string, int> UpdateState,
-        Dictionary<string, int> SupportState, Adoption[] Adoption, int Matching, DashRow[] Items, string? NextCursor);
+        Dictionary<string, int> SupportState, Adoption[] Adoption, int Backlog, int Matching, DashRow[] Items, string? NextCursor);
 
     private sealed record SnapshotDto(Guid Id, string Trigger, Guid? ScheduleId, DateTimeOffset? ScheduledFor, int Installations, int NodesInScope,
         int NodesFresh, int NotFresh, int UpdateDue, int UpdateUnknown, string Sha256, DateTimeOffset CreatedAt, DateTimeOffset EvaluatedAt);
@@ -318,6 +318,23 @@ public class FleetTests(PostgresApiFactory factory) : IClassFixture<PostgresApiF
         var unknown = await Expect<Dashboard>(await lab.Admin.GetAsync(U("/api/v1/fleet?update=unknown")));
         Assert.Equal(("lab-cust-b-prod", 1, 2), (Assert.Single(unknown.Items).InstallationExternalId, unknown.Matching, unknown.Installations));
 
+        // The row says what really runs there; what has to move is counted over the whole scope (PSCP-139).
+        Assert.Equal((1, 1), (unknown.Backlog, backlog.Backlog));
+        Assert.Equal([("lab-app-b101", 1), ("lab-app-b102", 1)], row.Releases.Select(r => (r.Release.ReleaseExternalId, r.Nodes)).OrderBy(r => r.Item1));
+        Assert.Empty(Assert.Single(unknown.Items).Releases);
+
+        // The search and the environment narrow the list, never the totals; an order holds over pages.
+        async Task<Dashboard> Ask(string query) => await Expect<Dashboard>(await lab.Admin.GetAsync(U($"/api/v1/fleet?{query}")));
+        foreach (var (query, found) in new[] { ("q=customer%20B", 1), ("q=CUST-B", 1), ("q=lab%20app", 2), ("q=%25", 0), ("environment=production", 2), ("environment=test", 0) })
+        {
+            var narrowed = await Ask(query);
+            Assert.Equal((query, found, 2), (query, narrowed.Matching, narrowed.Installations));
+        }
+
+        Assert.Equal(["Customer A", "Customer B"], (await Ask("sort=customer")).Items.Select(i => i.Customer.Name));
+        Assert.Equal(["Customer B", "Customer A"], (await Ask("sort=customer&desc=true")).Items.Select(i => i.Customer.Name));
+        Assert.Equal(["update_due", "unknown"], (await Ask("sort=urgency")).Items.Select(i => i.UpdateState));
+
         // Paging walks every installation once.
         var first = await Expect<Dashboard>(await lab.Admin.GetAsync(U("/api/v1/fleet?limit=1")));
         Assert.NotNull(first.NextCursor);
@@ -326,7 +343,7 @@ public class FleetTests(PostgresApiFactory factory) : IClassFixture<PostgresApiF
         Assert.NotEqual(first.Items.Single().InstallationId, second.Items.Single().InstallationId);
 
         // Bad input is refused, and nothing in the answer is about vulnerabilities.
-        foreach (var bad in new[] { "update=bogus", "freshness=ok", "limit=0", "limit=201", "cursor=xyz" })
+        foreach (var bad in new[] { "update=bogus", "freshness=ok", "limit=0", "limit=201", "cursor=xyz", "sort=risk", "environment=moon", $"q={new string('a', 101)}" })
         {
             Assert.Equal(HttpStatusCode.BadRequest, (await lab.Admin.GetAsync(U($"/api/v1/fleet?{bad}"))).StatusCode);
         }
@@ -376,7 +393,7 @@ public class FleetTests(PostgresApiFactory factory) : IClassFixture<PostgresApiF
         var html = await lab.Admin.GetAsync(U($"/api/v1/fleet-reports/{report.Id}/export?format=html"));
         Assert.StartsWith("sandbox", html.Headers.GetValues("Content-Security-Policy").Single(), StringComparison.Ordinal);
         var polish = await lab.Admin.GetStringAsync(U($"/api/v1/fleet-reports/{report.Id}/export?format=html&lang=pl"));
-        Assert.Contains("Raport floty", polish, StringComparison.Ordinal);
+        Assert.Contains("Raport o instalacjach", polish, StringComparison.Ordinal);
         Assert.DoesNotContain("no_nodes_in_scope", polish, StringComparison.Ordinal);
         Assert.Equal(HttpStatusCode.BadRequest, (await lab.Admin.GetAsync(U($"/api/v1/fleet-reports/{report.Id}/export?format=html&lang=de"))).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await lab.Admin.GetAsync(U($"/api/v1/fleet-reports/{report.Id}/export?format=pdf"))).StatusCode);

@@ -60,9 +60,19 @@ public static class FleetRollup
     public static bool InBacklog(FleetResult result) =>
         result.Update is UpdateState.Overdue or UpdateState.UpdateDue || result.Support == SupportState.Eol;
 
-    /// <summary>Order of the backlog: overdue first, then end of support, then due by deadline (none last).</summary>
+    /// <summary>
+    /// Order of work: overdue first, then end of support, then due by deadline (none last). Outside the backlog an unknown
+    /// state comes before the ones that are in order, because nobody knows whether that installation has to move.
+    /// </summary>
     public static (int Rank, DateTimeOffset Deadline) Urgency(FleetResult result) =>
-        (result.Update == UpdateState.Overdue ? 0 : result.Support == SupportState.Eol ? 1 : 2, UpdateDeadline(result) ?? DateTimeOffset.MaxValue);
+        (result switch
+        {
+            { Update: UpdateState.Overdue } => 0,
+            { Support: SupportState.Eol } => 1,
+            { Update: UpdateState.UpdateDue } => 2,
+            { Update: UpdateState.Unknown } or { Freshness: not Freshness.Fresh } => 3,
+            _ => 4,
+        }, UpdateDeadline(result) ?? DateTimeOffset.MaxValue);
 
     /// <summary>The earliest deadline among nodes that still have to move, if any.</summary>
     public static DateTimeOffset? UpdateDeadline(FleetResult result) =>

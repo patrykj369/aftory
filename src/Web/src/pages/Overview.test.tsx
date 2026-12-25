@@ -188,9 +188,9 @@ describe('Overview', () => {
       </I18nProvider>,
     );
     expect(await screen.findByRole('heading', { name: 'Versions at customers' })).toBeTruthy();
-    expect(screen.getByRole('link', { name: '3' }).getAttribute('href')).toBe('/fleet?update=overdue');
-    expect(screen.getByRole('link', { name: '2' }).getAttribute('href')).toBe('/fleet?update=current');
-    expect(screen.getByRole('link', { name: '0' }).getAttribute('href')).toBe('/fleet?update=unknown');
+    expect(screen.getByRole('link', { name: '3' }).getAttribute('href')).toBe('/installations?update=overdue');
+    expect(screen.getByRole('link', { name: '2' }).getAttribute('href')).toBe('/installations?update=current');
+    expect(screen.getByRole('link', { name: '0' }).getAttribute('href')).toBe('/installations?update=unknown');
   });
 
   it('says that alerts are missing from the list instead of calling it empty', async () => {

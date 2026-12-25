@@ -146,13 +146,13 @@ Jedno miejsce z układem: `src/Web/src/navigation.ts`. `AppShell.test.tsx` spraw
 | Zakładki | Długi ekran szczegółów dzieli się na zakładki z własnym adresem (`?tab=`), jedna sprawa na zakładkę. Pierwsza odpowiada na pytanie, z którym się tu przychodzi, i ma adres bez parametru |
 | Źródło | Stan, odebrane dane, zakres, podłączenie (poświadczenia, klucze, instrukcje), ustawienia (tylko administrator). Lista zdarzeń pokazuje 10 najnowszych, reszta po kliknięciu |
 | Instalacja | Serwery (z listą serwerów i sprawdzeniem podatności), wersje i wsparcie, historia. „Wycofaj instalację” jest w nagłówku, wyjaśnienie dopiero po kliknięciu |
-| Flota | Filtry i liczby w jednym panelu, potem zaległe aktualizacje, instalacje (20 na raz) i adopcja wydań. Stanów z liczbą 0 nie ma na liście; stan nieznany jest zawsze, gdy cokolwiek go ma |
+| Instalacje | Dawna Flota i Instalacje to od PSCP-139 jedna lista ([docs/44](44_FLEET_DASHBOARD.md)). Stanów z liczbą 0 nie ma na liście; stan nieznany jest zawsze, gdy cokolwiek go ma |
 | Integracje | Lista źródeł, Dependency-Track i Jira. Formularz połączenia otwiera się po kliknięciu „Połącz” |
 | Alerty i powiadomienia | Jeden ekran `/administration/alert-rules`: kto dostaje alert, kanały, webhooki (tylko administrator). `/administration/notifications` tu prowadzi. Eskalacja, ciche godziny i sprawdzanie podpisu są zwinięte |
 | Wydanie | Podatności, SBOM, VEX, pliki |
 | Klient | Instalacje, kontakty i dokumenty, ustawienia i historia |
 | Komunikat do klientów | Stan i decyzja zawsze u góry, pod nimi treść, odbiorcy, historia. Pisana treść nie ginie przy przejściu na inną zakładkę |
-| Raporty floty | Zamiast siedmiu kolumn z liczbami jedna „Do sprawdzenia”, bez zer |
+| Raporty o instalacjach | Zamiast siedmiu kolumn z liczbami jedna „Do sprawdzenia”, bez zer |
 | Rewizja | Po polsku „wersja”; numer, gdy nie jest potrzebny do decyzji, w „Szczegółach technicznych” |
 
 ## 12. Uproszczenie, krok 5: instrukcja, demo i zrzuty (PSCP-133)
@@ -181,6 +181,20 @@ Decyzja właściciela z 2026-12-25: krytyczne ma być widać z daleka na czerwon
 - Strona dla klienta z linku (`viewer.html`) idzie za ustawieniem systemu.
 - Kontrast tekstu co najmniej 4,5:1 w obu motywach: tokeny sprawdza `designTokens.test.ts`, a ekrany sprawdzono przeglądarką.
 
-## 14. Dalej
+## 14. Wyszukiwarka, filtry i kolejność (PSCP-139)
+
+Decyzja właściciela z 2026-12-25: najważniejsze rzeczy mają być do sprawdzenia bardzo szybko.
+
+| Temat | Decyzja |
+|---|---|
+| Wyszukiwarka | Jedna, w górnym pasku każdego ekranu, także `Ctrl+K` i `/`. Szuka podatności (też po składniku), klientów, instalacji, serwerów, produktów, wydań i kampanii, a w interfejsie także ekranów. Pusta pokazuje „Sprawdź najpierw”: skróty do przefiltrowanych list. Pokazuje tylko to, do czego osoba ma dostęp |
+| Pasek nad listą | Zawsze w tej samej kolejności: szukanie, filtry, kolejność. Części są w `components/ListTools.tsx` |
+| Adres | Filtry i kolejność są w adresie (`useFilters` w `router.tsx`), więc widok można odświeżyć, wysłać i do niego wrócić |
+| Domyślna kolejność | Od najpilniejszego. Nieznane stoi przed załatwionym |
+| Ukryte | Domyślnie żaden filtr nie jest włączony. Gdy filtr coś ukrywa, lista mówi, ile z ilu pokazuje, i daje przycisk czyszczenia |
+| Gdzie się filtruje | Długie listy na serwerze. Krótkie (komunikaty, zgłoszenia, biuletyny publiczne, sprawy CRA) w przeglądarce, i tylko wtedy, gdy wczytano je w całości |
+| Telefon | Wiersz listy to karta: nazwa na całą szerokość, fakty po dwa w linii |
+
+## 15. Dalej
 
 Pliki kanoniczne w `assets/` nadal w starej palecie (decyzja właściciela z docs/10). Kolejne w strumieniu design: PSCP-072/074/073 (strona i Afi), poza aplikacją.

@@ -42,9 +42,15 @@ public sealed class ProductRegistry(AftoryDbContext db, ITenantScope scope, Audi
 {
     private Guid Tenant => scope.TenantId ?? throw new InvalidOperationException("Product registry used outside a tenant scope.");
 
-    public async Task<Page<ProductView>> ListAsync(bool includeArchived, (string Name, Guid Id)? after, int take, CancellationToken ct)
+    public async Task<Page<ProductView>> ListAsync(bool includeArchived, string? search, (string Name, Guid Id)? after, int take, CancellationToken ct)
     {
         var all = db.Products.AsNoTracking().Where(p => includeArchived || p.Status == ProductStatus.Active);
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var pattern = SqlPattern.Holding(search);
+            all = all.Where(p => EF.Functions.ILike(p.Name, pattern, SqlPattern.Escape) || EF.Functions.ILike(p.ExternalId, pattern, SqlPattern.Escape));
+        }
+
         var query = all;
         if (after is { } a)
         {

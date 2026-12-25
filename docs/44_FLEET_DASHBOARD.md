@@ -1,8 +1,8 @@
-# 44. Dashboard floty: stan, adopcja wydań, zaległości i drill-down (PSCP-048)
+# 44. Instalacje: stan, wersje w użyciu, zaległości i drill-down (PSCP-048, PSCP-139)
 
 [← Ocena floty](43_FLEET_EVALUATION.md) · [Raporty cykliczne →](45_FLEET_REPORTS.md) · [Cykl życia wydań](42_RELEASE_LIFECYCLE.md) · [Workflow WF-07](04_WORKFLOWS_UX.md) · [Testy](08_TEST_VALIDATION.md)
 
-Status: zaimplementowane w PSCP-048, do akceptacji w PR. Spełnia:
+Status: zaimplementowane w PSCP-048. Od PSCP-139 (decyzja właściciela z 2026-12-25) dawne ekrany „Flota” i „Instalacje” to jedna lista „Instalacje”, bo pokazywały to samo. Słowo „fleet” zostaje w kodzie i API. Spełnia:
 
 - **WF-07** (codzienna kontrola floty): przegląd aktualnych, zaległych, EOL i unknown oraz rozbieżności węzłów i świeżości, osobno od ekspozycji na CVE. Drill-down prowadzi do instalacji (ocena węzłów, przyczyny, historia z docs/43) i do wydania (manifest).
 - **FR-025–028** w widoku floty: stan aktualizacji i wsparcia według polityki (docs/42), świeżość i spójność (docs/43). Ekran tylko pokazuje stany policzone przez serwer.
@@ -10,19 +10,20 @@ Status: zaimplementowane w PSCP-048, do akceptacji w PR. Spełnia:
 
 Raporty cykliczne i snapshoty to PSCP-049 ([docs/45](45_FLEET_REPORTS.md)).
 
-## Co pokazuje ekran „Flota”
+## Co pokazują ekrany
 
-| Część | Treść |
+| Ekran | Treść |
 |---|---|
-| Zakres | Produkt i klient. Pusty wybór oznacza całą organizację |
-| Stan floty | Liczba instalacji w zakresie, węzły z aktualnym dowodem „N z M” oraz cztery grupy liczników: aktualizacje (`current`, `allowed`, `excepted`, `update_due`, `overdue`, `unknown`), wsparcie (`supported`, `eol`, `unknown`), dowody (`fresh` … `missing`) i węzły (`consistent`, `rollout`, `divergent`, `incomplete`). Każdy licznik jest przełącznikiem filtra listy. Licznik równy zero jest nieaktywny |
-| Zaległe aktualizacje | Instalacje, które muszą się zaktualizować: najpierw po terminie, potem z wydaniem po końcu wsparcia, potem do aktualizacji według terminu. Kolumny: powód, termin albo data końca wsparcia, wydanie docelowe z polityki |
-| Adopcja wydań | Dla każdego produktu i kanału: wydania z liczbą węzłów i procentem, oznaczenie wydania zalecanego i EOL oraz osobny pasek „Nieznane” dla węzłów bez aktualnego zweryfikowanego dowodu |
-| Instalacje | Lista z aktywnymi filtrami (usuwalnymi), stanami i „N z M węzłów”, stronicowana; nazwa prowadzi do strony instalacji |
+| Instalacje (`/installations`) | **Stan instalacji:** liczba w zakresie, serwery z aktualnym dowodem „N z M” i cztery grupy liczników: aktualizacje, wsparcie, dowody, serwery. Każdy licznik filtruje listę. **Lista:** każda instalacja raz, z klientem, wersją, terminem aktualizacji, wsparciem, dowodami i zgodnością serwerów. Na starcie od najpilniejszej |
+| Klienci (`/customers`) | Lista klientów z wyszukiwaniem i liczbą instalacji, formularz dodania zwinięty |
+| Wersje w użyciu (`/installations/versions`) | Dla każdego produktu i kanału: wydania z liczbą serwerów i procentem, oznaczenie wydania zalecanego i EOL oraz osobny pasek „Nieznane” dla serwerów bez aktualnego zweryfikowanego dowodu |
+| Raporty (`/fleet/reports`) | [docs/45](45_FLEET_REPORTS.md) |
 
-Filtry są w adresie strony (`/fleet?update=overdue&productId=…`), więc widok można odświeżyć albo przesłać dalej bez utraty kontekstu.
+Listę zawężają: szukanie po nazwie instalacji, kliencie i produkcie, produkt, klient, środowisko, „Do aktualizacji” (`backlog`) i liczniki. Sortuje się według pilności, nazwy, klienta albo produktu. Wycofane instalacje są zwinięte pod listą, bo nie należą do zakresu.
 
-Strona główna ma panel „Flota” obok panelu kampanii, a nie w nim: instalacje, po terminie, koniec wsparcia, nieznany stan aktualizacji, nieoczekiwana różnica, bez aktualnego dowodu. Każda liczba prowadzi do przefiltrowanej floty.
+Filtry i kolejność są w adresie strony (`/installations?update=overdue&productId=…`), więc widok można odświeżyć albo przesłać dalej. Dawny adres `/fleet` prowadzi do `/installations` z tymi samymi filtrami.
+
+Przegląd ma panel „Wersje u klientów”; każda liczba prowadzi do przefiltrowanej listy.
 
 ## Reguły
 
@@ -42,17 +43,21 @@ Logika jest w `Domain/InstalledBase/FleetRollup` (czyste funkcje nad wynikami `F
 |---|---|
 | `productId`, `customerId` | Zakres. Wpływa na sumy, adopcję i listę |
 | `freshness`, `consistency`, `support`, `update` | Filtr listy; nieznana wartość daje 400 |
+| `environment` | Filtr listy: środowisko |
+| `q` | Filtr listy: część nazwy instalacji, klienta albo produktu |
 | `backlog=true` | Lista tylko z zaległościami, od najpilniejszej |
+| `sort` | `name` (domyślnie), `urgency`, `customer`, `product` |
+| `desc=true` | Odwrotna kolejność |
 | `limit` (1–200, domyślnie 50), `cursor` | Strona listy; `nextCursor` w odpowiedzi |
 
-Odpowiedź: `installations`, `truncated`, `nodesInScope`, `nodesFresh`, cztery słowniki liczników, `adoption[]`, `matching` (liczba instalacji po filtrach), `items[]`, `nextCursor`, `algorithm`, `evidencePolicyRevision`, `evaluatedAt`. Wiersz ma dodatkowo `updateDeadline`, `supportUntil` i `recommendedRelease`.
+Odpowiedź: `installations`, `truncated`, `nodesInScope`, `nodesFresh`, cztery słowniki liczników, `adoption[]`, `matching` (liczba instalacji po filtrach), `backlog` (liczba zaległości w zakresie), `items[]`, `nextCursor`, `algorithm`, `evidencePolicyRevision`, `evaluatedAt`. Wiersz ma dodatkowo `environment`, `releases[]` (potwierdzone wydania), `updateDeadline`, `supportUntil` i `recommendedRelease`.
 
 Stan liczy się na odczycie dla wszystkich instalacji w zakresie, maksymalnie 5000 (`truncated`, gdy jest ich więcej). Kursor to przesunięcie w tej samej deterministycznej kolejności (identyfikator instalacji albo pilność).
 
 ## Decyzje
 
 - **Liczniki są filtrami, a sumy się nie zmieniają.** Kliknięcie „Po terminie: 3” pokazuje te 3 instalacje, a stan floty dalej mówi o wszystkich. Dzięki temu nie da się przypadkiem pokazać „100% aktualnych” w zawężonym widoku.
-- **Zaległości osobno od listy.** Panel zaległości ma własną kolejność według pilności i pokazuje najpilniejsze 10; resztę daje filtr listy.
+- **Najpilniejsze na górze listy, bez osobnego panelu** (PSCP-139). Kolejność: po terminie, koniec wsparcia, do aktualizacji według terminu, potem stan nieznany i nieaktualne dowody, na końcu reszta. Nieznane stoi przed aktualnym, więc luka nie ginie na dole.
 - **Kanał domyślny jest nazwany.** Wiersz i grupa adopcji pokazują kanał, w którym obowiązuje polityka, a nie puste pole, bo od niego zależy termin i wydanie zalecane.
 - **Bez startu kampanii z dashboardu.** Zdanie WF-07 o rozpoczęciu kampanii z listy luk dotyczy luk dowodowych i kampanii podatności (planer i kampanie, docs/31–34). Dashboard floty celowo nie dotyczy podatności, więc nie ma tu przycisku kampanii.
 
@@ -60,7 +65,7 @@ Stan liczy się na odczycie dla wszystkich instalacji w zakresie, maksymalnie 50
 
 - **Jednostkowe** (`UnitTests/FleetRollupTests`, 5): adopcja tylko z potwierdzonych węzłów i luka w mianowniku; grupy per kanał z nazwą kanału domyślnego; adopcja bez polityki; zaległości (po terminie, do aktualizacji, bez terminu, EOL, ale nie unknown) i kolejność pilności; koniec wsparcia i wydanie zalecane.
 - **Integracyjne** (`IntegrationTests/FleetTests.The_dashboard_…`, na prawdziwych zdarzeniach runtime i polityce): sumy i węzły po całym zakresie; adopcja z kanałem domyślnym, wydaniem zalecanym, terminem i nieznanym węzłem; zaległości z terminem i celem bez instalacji unknown; filtr stanu zawęża tylko listę; stronicowanie; 400 dla złych parametrów; brak pól o podatnościach. Izolację tenantów sprawdza test sum z docs/43.
-- **Web** (`pages/Fleet.test.tsx`, 3; `pages/Overview.test.tsx`, 1 nowy): mianownik, zaległości bez luk, adopcja z paskiem nieznanych, drill-down; filtr z licznika, zapis w adresie i usunięcie; odczyt filtrów z adresu; panel floty na stronie głównej oddzielony od podatności i linki do filtrów.
+- **Web** (`pages/Installations.test.tsx`; `pages/Overview.test.tsx`, 1 nowy): mianownik, zaległości bez luk, adopcja z paskiem nieznanych, drill-down; filtr z licznika, zapis w adresie i usunięcie; odczyt filtrów z adresu; panel floty na stronie głównej oddzielony od podatności i linki do filtrów.
 
 ## Ograniczenia
 

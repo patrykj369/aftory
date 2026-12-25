@@ -6,6 +6,7 @@ import { useGuide } from '../guide/GuideProvider';
 import { useI18n } from '../i18n/I18nProvider';
 import { locales } from '../i18n/messages';
 import { inSettings, isWithin, menu, sees, settings, settingsEntry, type Entry, type MenuEntry } from '../navigation';
+import { Search } from './Search';
 import { ThemeButton, ThemeChoice } from './ThemeSwitch';
 import { Link } from '../router';
 import { Wordmark } from './Brand';
@@ -158,6 +159,7 @@ export function AppShell({
             )}
           </div>
           <div className="topbar__group">
+            {tenant && <Search key={tenant.tenantId} tenant={tenant} />}
             {tenant && (
               <Link className="button-secondary topbar__ask" href="/questions" aria-current={path === '/questions' ? 'page' : undefined}>
                 {t('nav.ask')}

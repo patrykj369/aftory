@@ -31,9 +31,11 @@ import { MetricStrip } from '../components/Metric';
 import { PublicAdvisoryLink, type AdvisoryLinkClient } from '../components/PublicAdvisoryLink';
 import { Tabs } from '../components/Tabs';
 import { TechnicalDetails } from '../components/TechnicalDetails';
+import { ShortListSearch } from '../components/ListTools';
+import { holds } from '../components/listOrder';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
-import { Link, navigate, useSearchParam } from '../router';
+import { Link, navigate, useFilters, useSearchParam } from '../router';
 import { hasAnyRole } from '../session/SessionProvider';
 
 export type NoticesClient = Pick<
@@ -153,7 +155,9 @@ export function CustomerNotices({ tenant, client = defaultClient }: { tenant: Me
     return () => controller.abort();
   }, [client, tenant.tenantId, canWrite, version]);
 
+  const [{ q = '' }, setFilters] = useFilters(['q'] as const);
   const items = load.kind === 'ready' ? load.value : [];
+  const found = items.filter((i) => holds(q, i.notice.vulnerabilityId, i.notice.productName));
   const waiting = items.filter((i) => i.notice.state === 'in_review').length;
   const approved = items.filter((i) => i.notice.state === 'approved').length;
   const missing = items.reduce((n, i) => n + (i.missingContacts > 0 ? 1 : 0), 0);
@@ -204,8 +208,10 @@ export function CustomerNotices({ tenant, client = defaultClient }: { tenant: Me
             {t('product.failed')}
           </p>
         )}
+        <ShortListSearch label={t('notices.search')} value={q} rows={items.length} onChange={(value) => setFilters({ q: value })} />
         {load.kind === 'ready' && items.length === 0 && <p className="hint">{t(view === 'open' ? 'notices.noneOpen' : 'notices.noneClosed')}</p>}
-        {load.kind === 'ready' && items.length > 0 && (
+        {items.length > 0 && found.length === 0 && <p className="hint">{t('list.none')}</p>}
+        {found.length > 0 && (
           <div className="table-wrap">
             <table className="table table--stack">
               <thead>
@@ -218,7 +224,7 @@ export function CustomerNotices({ tenant, client = defaultClient }: { tenant: Me
                 </tr>
               </thead>
               <tbody>
-                {items.map(({ notice: n, kind, customers, contacts, missingContacts }) => (
+                {found.map(({ notice: n, kind, customers, contacts, missingContacts }) => (
                   <tr key={n.id}>
                     <td data-label={t('notices.vulnerability')}>
                       <Link href={`/customer-notices/${n.id}`} className="mono">

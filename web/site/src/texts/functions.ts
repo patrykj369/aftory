@@ -19,7 +19,7 @@ export const functions: Record<Lang, FunctionsText> = {
       ] },
       { name: 'Installations', items: [
         ['Installed base', 'Customers, installations and servers, each counted on its own. Import from CSV, a CRM or ITSM.'],
-        ['Fleet reports', 'State of all installations on one page, also on a schedule.'],
+        ['Installation reports', 'State of all installations on one page, also on a schedule.'],
         ['Unknown builds', 'Builds seen at customers that match no release, with the files that differ.'],
       ] },
       { name: 'Evidence', items: [
@@ -72,7 +72,7 @@ export const functions: Record<Lang, FunctionsText> = {
       ] },
       { name: 'Instalacje', items: [
         ['Baza instalacji', 'Klienci, instalacje i serwery, każdy liczony osobno. Import z CSV, CRM albo ITSM.'],
-        ['Raporty floty', 'Stan wszystkich instalacji na jednej stronie, także według harmonogramu.'],
+        ['Raporty o instalacjach', 'Stan wszystkich instalacji na jednej stronie, także według harmonogramu.'],
         ['Nieznane buildy', 'Buildy widziane u klientów, które nie pasują do żadnego wydania, z listą różnych plików.'],
       ] },
       { name: 'Dowody', items: [

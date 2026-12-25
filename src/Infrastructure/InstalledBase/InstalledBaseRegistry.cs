@@ -46,7 +46,7 @@ public sealed record TopologyObservationView(TopologyObservation Observation, IR
 
 public sealed record BasePage<T>(IReadOnlyList<T> Items, int Total, bool HasMore);
 
-public sealed record InstallationFilter(Guid? CustomerId, Guid? ProductId, bool IncludeDecommissioned);
+public sealed record InstallationFilter(Guid? CustomerId, Guid? ProductId, bool IncludeDecommissioned, UnitStatus? Status = null);
 
 public sealed record TopologyInput(IReadOnlyList<string> NodeExternalIds, TopologySource Source, DateTimeOffset ConfirmedAt, DateTimeOffset? ValidUntil, string? Note);
 
@@ -67,9 +67,15 @@ public sealed class InstalledBaseRegistry(AftoryDbContext db, ITenantScope scope
 
     // ---------------------------------------------------------------- customers
 
-    public async Task<BasePage<CustomerView>> ListCustomersAsync(bool includeArchived, (string Name, Guid Id)? after, int take, CancellationToken ct)
+    public async Task<BasePage<CustomerView>> ListCustomersAsync(bool includeArchived, string? search, (string Name, Guid Id)? after, int take, CancellationToken ct)
     {
         var all = db.Customers.AsNoTracking().Where(c => includeArchived || c.Status == CustomerStatus.Active);
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var pattern = SqlPattern.Holding(search);
+            all = all.Where(c => EF.Functions.ILike(c.Name, pattern, SqlPattern.Escape) || EF.Functions.ILike(c.ExternalId, pattern, SqlPattern.Escape));
+        }
+
         var query = all;
         if (after is { } a)
         {
@@ -176,7 +182,7 @@ public sealed class InstalledBaseRegistry(AftoryDbContext db, ITenantScope scope
     public async Task<BasePage<InstallationView>> ListInstallationsAsync(InstallationFilter filter, (string ExternalId, Guid Id)? after, int take, CancellationToken ct)
     {
         var all = db.Installations.AsNoTracking()
-            .Where(i => filter.IncludeDecommissioned || i.Status != UnitStatus.Decommissioned)
+            .Where(i => filter.Status == null ? filter.IncludeDecommissioned || i.Status != UnitStatus.Decommissioned : i.Status == filter.Status)
             .Where(i => filter.CustomerId == null || i.CustomerId == filter.CustomerId)
             .Where(i => filter.ProductId == null || i.ProductId == filter.ProductId);
         var query = all;

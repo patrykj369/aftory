@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Minimal client-side routing: a handful of screens does not justify a router dependency.
-import { useEffect, useState, type AnchorHTMLAttributes, type MouseEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState, type AnchorHTMLAttributes, type MouseEvent } from 'react';
 
 const listeners = new Set<() => void>();
 
@@ -63,6 +63,39 @@ export function useSearchParam(name: string): string | null {
     };
   }, [name]);
   return value;
+}
+
+/**
+ * Filters of a list, kept in the address and nowhere else: a link, the menu, a reload and the back button all give the same
+ * list. A change replaces the entry in the history, so "back" leaves the list instead of undoing filters one by one.
+ */
+export function useFilters<K extends string>(keys: readonly K[]): [Partial<Record<K, string>>, (change: Partial<Record<K, string>>) => void] {
+  const [search, setSearch] = useState(currentSearch);
+  useEffect(() => {
+    const update = () => setSearch(currentSearch());
+    listeners.add(update);
+    window.addEventListener('popstate', update);
+    return () => {
+      listeners.delete(update);
+      window.removeEventListener('popstate', update);
+    };
+  }, []);
+  const names = keys.join(' ');
+  const values = useMemo(() => {
+    const query = new URLSearchParams(search);
+    return Object.fromEntries(names.split(' ').flatMap((k) => (query.get(k) ? [[k, query.get(k)]] : []))) as Partial<Record<K, string>>;
+  }, [names, search]);
+  const change = useCallback((next: Partial<Record<K, string>>) => {
+    const { pathname, search: now } = here();
+    const query = new URLSearchParams(now);
+    for (const [k, v] of Object.entries<string | undefined>(next)) {
+      if (v) query.set(k, v);
+      else query.delete(k);
+    }
+    const text = query.toString();
+    navigate(text ? `${pathname}?${text}` : pathname, { replace: true });
+  }, []);
+  return [values, change];
 }
 
 export function Link({ href, onClick, ...rest }: AnchorHTMLAttributes<HTMLAnchorElement> & { href: string }) {

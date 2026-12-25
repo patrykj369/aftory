@@ -1,279 +1,388 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-import { useEffect, useState, type FormEvent } from 'react';
-import { ApiError } from '../api/client';
+import { useEffect, useState } from 'react';
+import * as fleetApi from '../api/fleet';
+import { consistencyStates, freshnessStates, installationSorts, supportStates, updateStates } from '../api/fleet';
+import type { Fleet, FleetQuery, FleetRow } from '../api/fleet';
 import type { Membership } from '../api/identity';
 import * as baseApi from '../api/installedBase';
 import type { Customer, Installation } from '../api/installedBase';
-import { TopologyBadge, UnitStatusBadge } from '../components/InstalledBase';
+import * as productsApi from '../api/products';
+import type { Product } from '../api/products';
+import { questionHref } from '../api/questions';
+import { summaryHref } from '../api/reporting';
+import { consistencyTag, freshnessTag } from '../components/FleetPanel';
+import { InstallationTable } from '../components/InstallationTable';
+import { FilterNote, FilterSelect, FilterToggle, ListTools, SearchField, SortSelect, SortTh } from '../components/ListTools';
+import { supportTag, updateTag } from '../components/ReleaseLifecycle';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
-import { Link, navigate } from '../router';
+import { Link, useFilters } from '../router';
 import { canEditRegistry } from './Products';
 
-type Api = Pick<typeof baseApi, 'listCustomers' | 'listInstallations' | 'createCustomer'>;
+export type InstallationsClient = Pick<typeof fleetApi, 'getFleet'> &
+  Pick<typeof productsApi, 'listProducts'> &
+  Pick<typeof baseApi, 'listCustomers' | 'listInstallations'>;
 
-type List<T> = { kind: 'loading' } | { kind: 'failed' } | { kind: 'ready'; items: T[]; total: number; next: string | null };
+const defaultClient: InstallationsClient = {
+  getFleet: fleetApi.getFleet,
+  listProducts: productsApi.listProducts,
+  listCustomers: baseApi.listCustomers,
+  listInstallations: baseApi.listInstallations,
+};
 
-/** Installed base overview: every installation with its topology state, and the customers they belong to (FR-020/022). */
-export function Installations({ tenant, client = baseApi }: { tenant: Membership; client?: Api }) {
-  const { t } = useI18n();
-  const [showDecommissioned, setShowDecommissioned] = useState(false);
-  const [installations, setInstallations] = useState<List<Installation>>({ kind: 'loading' });
-  const [customers, setCustomers] = useState<List<Customer>>({ kind: 'loading' });
+/** One count group: its query key, the totals field, the states in order, their tags and label prefix. */
+const groups: {
+  key: 'update' | 'support' | 'freshness' | 'consistency';
+  field: 'updateState' | 'supportState' | 'freshness' | 'consistency';
+  states: string[];
+  tag: Record<string, string>;
+  label: string;
+}[] = [
+  { key: 'update', field: 'updateState', states: updateStates, tag: updateTag, label: 'support.update' },
+  { key: 'support', field: 'supportState', states: supportStates, tag: supportTag, label: 'support.state' },
+  { key: 'freshness', field: 'freshness', states: freshnessStates, tag: freshnessTag, label: 'fleet.freshness' },
+  { key: 'consistency', field: 'consistency', states: consistencyStates, tag: consistencyTag, label: 'fleet.consistency' },
+];
+
+const environments = ['production', 'staging', 'test', 'other'] as const;
+
+/** Everything the address may say about the list; the first two are its scope, which the counts follow. */
+const keys = ['productId', 'customerId', 'update', 'support', 'freshness', 'consistency', 'environment', 'backlog', 'q', 'sort', 'desc'] as const;
+type Filters = Partial<Record<(typeof keys)[number], string>>;
+
+const pageSize = 20;
+
+const asked = (f: Filters): FleetQuery =>
+  ({
+    ...f,
+    backlog: f.backlog === 'true' || undefined,
+    desc: f.desc === 'true' || undefined,
+    sort: f.sort ?? 'urgency',
+    limit: pageSize,
+  }) as FleetQuery;
+
+type Load<T> = { kind: 'loading' } | { kind: 'failed' } | { kind: 'ready'; value: T };
+
+/**
+ * The one list of installations (WF-07, FR-020–028, PSCP-139, docs/44): what runs where, whether it is up to date by the
+ * release policy, how fresh the evidence is and whether servers agree. Every count is over the whole scope; the filters only
+ * narrow the list. Nothing here is about vulnerabilities, which have their own view.
+ */
+export function Installations({ tenant, client = defaultClient }: { tenant: Membership; client?: InstallationsClient }) {
+  const { t, formatDateTime } = useI18n();
+  const [filters, setFilters] = useFilters(keys);
+  const [data, setData] = useState<Load<Fleet>>({ kind: 'loading' });
+  const [rows, setRows] = useState<FleetRow[]>([]);
+  const [next, setNext] = useState<string | null>(null);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [customers, setCustomers] = useState<Customer[]>([]);
 
   useEffect(() => {
     const controller = new AbortController();
-    client.listInstallations(tenant.tenantId, { includeDecommissioned: showDecommissioned }, null, controller.signal).then(
-      (p) => setInstallations({ kind: 'ready', items: p.items, total: p.page.total, next: p.page.nextCursor }),
-      () => !controller.signal.aborted && setInstallations({ kind: 'failed' }),
+    client.listProducts(tenant.tenantId, false, null, controller.signal).then(
+      (p) => setProducts(p.items),
+      () => undefined,
     );
-    return () => controller.abort();
-  }, [client, tenant.tenantId, showDecommissioned]);
-
-  useEffect(() => {
-    const controller = new AbortController();
     client.listCustomers(tenant.tenantId, false, null, controller.signal).then(
-      (p) => setCustomers({ kind: 'ready', items: p.items, total: p.page.total, next: p.page.nextCursor }),
-      () => !controller.signal.aborted && setCustomers({ kind: 'failed' }),
+      (p) => setCustomers(p.items),
+      () => undefined,
     );
     return () => controller.abort();
   }, [client, tenant.tenantId]);
 
-  const moreInstallations = () => {
-    if (installations.kind !== 'ready' || !installations.next) return;
-    const current = installations;
-    client.listInstallations(tenant.tenantId, { includeDecommissioned: showDecommissioned }, current.next).then(
-      (p) => setInstallations({ kind: 'ready', items: [...current.items, ...p.items], total: p.page.total, next: p.page.nextCursor }),
+  useEffect(() => {
+    const controller = new AbortController();
+    client.getFleet(tenant.tenantId, asked(filters), controller.signal).then(
+      (value) => {
+        setData({ kind: 'ready', value });
+        setRows(value.items);
+        setNext(value.nextCursor);
+      },
+      () => !controller.signal.aborted && setData({ kind: 'failed' }),
+    );
+    return () => controller.abort();
+  }, [client, tenant.tenantId, filters]);
+
+  const more = () => {
+    if (!next || data.kind !== 'ready') return;
+    const { value: shown } = data;
+    client.getFleet(tenant.tenantId, { ...asked(filters), cursor: next }).then(
+      (value) =>
+        // A filter changed meanwhile: the newer list stays.
+        setData((now) => {
+          if (now.kind !== 'ready' || now.value !== shown) return now;
+          setRows((r) => [...r, ...value.items]);
+          setNext(value.nextCursor);
+          return now;
+        }),
       () => undefined,
     );
   };
 
-  const moreCustomers = () => {
-    if (customers.kind !== 'ready' || !customers.next) return;
-    const current = customers;
-    client.listCustomers(tenant.tenantId, false, current.next).then(
-      (p) => setCustomers({ kind: 'ready', items: [...current.items, ...p.items], total: p.page.total, next: p.page.nextCursor }),
-      () => undefined,
-    );
-  };
+  const f = data.kind === 'ready' ? data.value : null;
+  const sort = filters.sort ?? 'urgency';
+  const desc = filters.desc === 'true';
+  const order = (by: string, reverse: boolean) => setFilters({ sort: by === 'urgency' ? undefined : by, desc: reverse ? 'true' : undefined });
+  const narrowed = Boolean(filters.q || filters.backlog || filters.environment || groups.some((g) => filters[g.key]));
+  const clear = () => setFilters({ q: '', backlog: '', environment: '', update: '', support: '', freshness: '', consistency: '' });
+  const label = (g: (typeof groups)[number], state: string) => t(`${g.label}.${state}` as MessageKey);
 
   return (
     <>
       <header className="page-header">
-        <h1>{t('base.title')}</h1>
-        <p className="lead">{t('base.lead')}</p>
-        {canEditRegistry(tenant) && (
-          <p>
+        <h1>{t('dash.title')}</h1>
+        <p className="lead">{t('dash.lead')}</p>
+        <p className="actions-row">
+          {canEditRegistry(tenant) && (
             <Link href="/installations/import" className="button-link">
               {t('base.import')}
             </Link>
-          </p>
-        )}
+          )}
+          <Link href={questionHref('stale_evidence')}>{t('questions.q.stale_evidence')}</Link>
+          <Link href={summaryHref({ subject: 'evidence_gaps', productId: filters.productId, customerId: filters.customerId })}>
+            {t('summary.title.evidence_gaps')}
+          </Link>
+        </p>
       </header>
 
-      <section className="panel" aria-labelledby="installations-title" aria-busy={installations.kind === 'loading'}>
-        <div className="panel-head">
-          <h2 id="installations-title">
-            {t('base.installations')}
-            {installations.kind === 'ready' && <span className="count">{installations.total}</span>}
-          </h2>
-          <label className="check">
-            <input
-              type="checkbox"
-              checked={showDecommissioned}
-              onChange={(e) => {
-                setInstallations({ kind: 'loading' });
-                setShowDecommissioned(e.target.checked);
-              }}
-            />
-            {t('base.showDecommissioned')}
-          </label>
-        </div>
-        {installations.kind === 'loading' && <p className="hint">{t('products.loading')}</p>}
-        {installations.kind === 'failed' && (
-          <p className="notice" role="alert">
-            {t('product.failed')}
+      {data.kind === 'failed' && (
+        <p className="notice" role="alert">
+          {t('product.failed')}
+        </p>
+      )}
+
+      <section className="panel" aria-labelledby="dash-state" aria-busy={data.kind === 'loading'}>
+        <h2 id="dash-state">{t('dash.state')}</h2>
+        {f && (
+          <>
+            <p className="dash-denominator">
+              {t('dash.denominator')
+                .replace('{installations}', String(f.installations))
+                .replace('{fresh}', String(f.nodesFresh))
+                .replace('{nodes}', String(f.nodesInScope))}
+            </p>
+            <div className="dash-groups">
+              {groups.map((g) => (
+                <div key={g.key} className="dash-group" role="group" aria-labelledby={`dash-${g.key}`}>
+                  <h3 id={`dash-${g.key}`} className="subhead">
+                    {t(`dash.group.${g.key}` as MessageKey)}
+                  </h3>
+                  <ul>
+                    {g.states.map((s) => {
+                      const count = (f[g.field] as Record<string, number>)[s] ?? 0;
+                      const pressed = filters[g.key] === s;
+                      if (count === 0 && !pressed) return null;
+                      return (
+                        <li key={s}>
+                          <button type="button" className="dash-count" aria-pressed={pressed} onClick={() => setFilters({ [g.key]: pressed ? '' : s })}>
+                            <span className={g.tag[s]}>{label(g, s)}</span>
+                            <span className="dash-count__n">{count}</span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              ))}
+            </div>
+            <p className="hint">
+              {t('overview.evaluatedAt').replace('{time}', formatDateTime(new Date(f.evaluatedAt)))}
+              {f.truncated && ` ${t('dash.truncated')}`} {t('dash.notCve')}
+            </p>
+          </>
+        )}
+      </section>
+
+      <section className="panel" aria-labelledby="dash-list" aria-busy={data.kind === 'loading'}>
+        <h2 id="dash-list">
+          {t('base.installations')}
+          {f && <span className="count">{f.matching}</span>}
+        </h2>
+        <ListTools>
+          <SearchField label={t('dash.search')} value={filters.q ?? ''} onChange={(q) => setFilters({ q })} />
+          <FilterSelect
+            label={t('base.product')}
+            all={t('dash.allProducts')}
+            value={filters.productId ?? ''}
+            options={products.map((p) => ({ value: p.id, label: p.name }))}
+            onChange={(productId) => setFilters({ productId })}
+          />
+          <FilterSelect
+            label={t('base.customer')}
+            all={t('dash.allCustomers')}
+            value={filters.customerId ?? ''}
+            options={customers.map((c) => ({ value: c.id, label: c.name }))}
+            onChange={(customerId) => setFilters({ customerId })}
+          />
+          <FilterSelect
+            label={t('base.environment')}
+            all={t('dash.allEnvironments')}
+            value={filters.environment ?? ''}
+            options={environments.map((e) => ({ value: e, label: t(`environment.${e}` as MessageKey) }))}
+            onChange={(environment) => setFilters({ environment })}
+          />
+          <FilterToggle
+            label={t('dash.toMove')}
+            count={f?.backlog}
+            pressed={filters.backlog === 'true'}
+            onChange={(pressed) => setFilters({ backlog: pressed ? 'true' : '' })}
+          />
+          <SortSelect
+            value={sort}
+            desc={desc}
+            options={installationSorts.map((s) => ({ value: s, label: t(`dash.sort.${s}` as MessageKey) }))}
+            onChange={order}
+          />
+        </ListTools>
+        {groups.some((g) => filters[g.key]) && (
+          <p className="tag-row">
+            {groups
+              .filter((g) => filters[g.key])
+              .map((g) => (
+                <button key={g.key} type="button" className="dash-chip" onClick={() => setFilters({ [g.key]: '' })}>
+                  {t(`dash.group.${g.key}` as MessageKey)}: {label(g, String(filters[g.key]))}
+                  <span aria-hidden="true"> ×</span>
+                  <span className="visually-hidden">, {t('dash.removeFilter')}</span>
+                </button>
+              ))}
           </p>
         )}
-        {installations.kind === 'ready' && installations.items.length === 0 && <p className="hint">{t('base.noInstallations')}</p>}
-        {installations.kind === 'ready' && installations.items.length > 0 && <InstallationTable items={installations.items} showCustomer />}
-        {installations.kind === 'ready' && installations.next && (
+        {f && <FilterNote shown={f.matching} all={f.installations} active={narrowed} onClear={clear} />}
+        {data.kind === 'loading' && <p className="hint">{t('products.loading')}</p>}
+        {f && rows.length === 0 && <p className="hint">{t(narrowed ? 'dash.noMatch' : 'base.noInstallations')}</p>}
+        {rows.length > 0 && <StateTable rows={rows} sort={sort} desc={desc} onSort={order} />}
+        {next && (
           <div>
-            <button type="button" className="button-secondary" onClick={moreInstallations}>
-              {t('products.more')}
+            <button type="button" className="button-secondary" onClick={more}>
+              {t('dash.more')}
             </button>
           </div>
         )}
       </section>
 
-      <section className="panel" aria-labelledby="customers-title" aria-busy={customers.kind === 'loading'}>
-        <div>
-          <h2 id="customers-title">
-            {t('base.customers')}
-            {customers.kind === 'ready' && <span className="count">{customers.total}</span>}
-          </h2>
-          <p className="hint">{t('base.customersLead')}</p>
-        </div>
-        {customers.kind === 'failed' && (
-          <p className="notice" role="alert">
-            {t('product.failed')}
-          </p>
-        )}
-        {customers.kind === 'ready' && customers.items.length === 0 && <p className="hint">{t('base.noCustomers')}</p>}
-        {customers.kind === 'ready' && customers.items.length > 0 && (
-          <div className="table-wrap">
-            <table className="table table--stack">
-              <thead>
-                <tr>
-                  <th scope="col">{t('base.customer')}</th>
-                  <th scope="col">{t('products.externalId')}</th>
-                  <th scope="col">{t('base.installationsInScope')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {customers.items.map((c) => (
-                  <tr key={c.id}>
-                    <td data-label={t('base.customer')}>
-                      <Link href={`/customers/${c.id}`}>{c.name}</Link>
-                    </td>
-                    <td data-label={t('products.externalId')} className="mono">
-                      {c.externalId}
-                    </td>
-                    <td data-label={t('base.installationsInScope')}>{c.installationsInScope}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-        {customers.kind === 'ready' && customers.next && (
-          <div>
-            <button type="button" className="button-secondary" onClick={moreCustomers}>
-              {t('products.more')}
-            </button>
-          </div>
-        )}
-      </section>
-
-      {canEditRegistry(tenant) && <CreateCustomer tenant={tenant} client={client} />}
+      <Withdrawn tenant={tenant} client={client} />
     </>
   );
 }
 
-/** Installations with the facts that decide scope: status, nodes in scope and topology state. */
-export function InstallationTable({ items, showCustomer }: { items: Installation[]; showCustomer?: boolean }) {
-  const { t } = useI18n();
+function StateTable({ rows, sort, desc, onSort }: { rows: FleetRow[]; sort: string; desc: boolean; onSort: (sort: string, desc: boolean) => void }) {
+  const { t, formatDate } = useI18n();
+  const heading = { sort, desc, onSort };
   return (
     <div className="table-wrap">
       <table className="table table--stack">
         <thead>
           <tr>
-            <th scope="col">{t('base.installation')}</th>
-            {showCustomer && <th scope="col">{t('base.customer')}</th>}
-            <th scope="col">{t('base.product')}</th>
-            <th scope="col">{t('base.environment')}</th>
-            <th scope="col">{t('base.nodesInScope')}</th>
-            <th scope="col">{t('base.topology')}</th>
-            <th scope="col">{t('products.status')}</th>
+            <SortTh by="name" {...heading}>
+              {t('base.installation')}
+            </SortTh>
+            <SortTh by="customer" {...heading}>
+              {t('base.customer')}
+            </SortTh>
+            <th scope="col">{t('dash.version')}</th>
+            <SortTh by="urgency" {...heading}>
+              {t('dash.group.update')}
+            </SortTh>
+            <th scope="col">{t('dash.group.support')}</th>
+            <th scope="col">{t('dash.group.freshness')}</th>
+            <th scope="col">{t('dash.group.consistency')}</th>
           </tr>
         </thead>
         <tbody>
-          {items.map((i) => (
-            <tr key={i.id} className={i.inScope ? undefined : 'is-muted'}>
-              <td data-label={t('base.installation')} className="mono">
-                <Link href={`/installations/${i.id}`}>{i.externalId}</Link>
-              </td>
-              {showCustomer && (
-                <td data-label={t('base.customer')}>
-                  <Link href={`/customers/${i.customerId}`}>{i.customerName}</Link>
+          {rows.map((r) => {
+            const toMove = r.updateState === 'overdue' || r.updateState === 'update_due' || r.supportState === 'eol';
+            const more = r.releases.length - 2;
+            return (
+              <tr key={r.installationId}>
+                <td>
+                  <Link href={`/installations/${r.installationId}`} className="mono">
+                    {r.installationExternalId}
+                  </Link>
+                  <span className="hint observation__sub">{t(`environment.${r.environment}` as MessageKey)}</span>
                 </td>
-              )}
-              <td data-label={t('base.product')}>
-                <Link href={`/products/${i.productId}`}>{i.productName}</Link>
-              </td>
-              <td data-label={t('base.environment')}>{t(`environment.${i.environment}` as MessageKey)}</td>
-              <td data-label={t('base.nodesInScope')}>{i.nodesInScope}</td>
-              <td data-label={t('base.topology')}>
-                <TopologyBadge topology={i.topology} />
-              </td>
-              <td data-label={t('products.status')}>
-                <UnitStatusBadge status={i.status} />
-              </td>
-            </tr>
-          ))}
+                <td data-label={t('base.customer')}>
+                  <Link href={`/customers/${r.customer.id}`}>{r.customer.name}</Link>
+                  <span className="hint observation__sub">
+                    {r.product.name}
+                    {r.channel && ` · ${r.channel}`}
+                  </span>
+                </td>
+                <td data-label={t('dash.version')}>
+                  {r.releases.length === 0 && <span className="hint">{t('dash.versionUnknown')}</span>}
+                  {r.releases.slice(0, 2).map((x) => (
+                    <Link key={x.release.id} href={`/releases/${x.release.id}`} className="mono block" title={x.release.releaseExternalId}>
+                      {x.release.versionLabel}
+                    </Link>
+                  ))}
+                  {more > 0 && <span className="hint observation__sub">{t('dash.moreVersions').replace('{count}', String(more))}</span>}
+                  {toMove && r.recommendedRelease && (
+                    <span className="hint observation__sub">{t('dash.recommendedIs').replace('{version}', r.recommendedRelease.versionLabel)}</span>
+                  )}
+                </td>
+                <td data-label={t('dash.group.update')}>
+                  <span className={updateTag[r.updateState]}>{t(`support.update.${r.updateState}` as MessageKey)}</span>
+                  {r.updateDeadline && (
+                    <span className="hint observation__sub">{t('dash.deadline').replace('{date}', formatDate(new Date(r.updateDeadline)))}</span>
+                  )}
+                </td>
+                <td data-label={t('dash.group.support')}>
+                  <span className={supportTag[r.supportState]}>{t(`support.state.${r.supportState}` as MessageKey)}</span>
+                  {r.supportState === 'eol' && r.supportUntil && (
+                    <span className="hint observation__sub">{t('dash.supportEnded').replace('{date}', formatDate(new Date(r.supportUntil)))}</span>
+                  )}
+                </td>
+                <td data-label={t('dash.group.freshness')}>
+                  <span className={freshnessTag[r.freshness]}>{t(`fleet.freshness.${r.freshness}` as MessageKey)}</span>
+                  <span className="hint observation__sub">
+                    {t('fleet.coverageValue').replace('{fresh}', String(r.nodesFresh)).replace('{total}', String(r.nodesInScope))}
+                  </span>
+                </td>
+                <td data-label={t('dash.group.consistency')}>
+                  <span className={consistencyTag[r.consistency]}>{t(`fleet.consistency.${r.consistency}` as MessageKey)}</span>
+                </td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </div>
   );
 }
 
-function CreateCustomer({ tenant, client }: { tenant: Membership; client: Api }) {
+/** Installations out of scope for good. Their history stays, so they can be found, but they count nowhere. */
+function Withdrawn({ tenant, client }: { tenant: Membership; client: InstallationsClient }) {
   const { t } = useI18n();
-  const [externalId, setExternalId] = useState('');
-  const [name, setName] = useState('');
-  const [crmRef, setCrmRef] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    setBusy(true);
-    try {
-      const created = await client.createCustomer(tenant.tenantId, {
-        externalId: externalId.trim(),
-        name: name.trim(),
-        crmRef: crmRef.trim() || undefined,
-      });
-      navigate(`/customers/${created.id}`);
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 409) setError(t('base.duplicateCustomer'));
-      else if (err instanceof ApiError && err.status === 400) setError(t('products.invalid'));
-      else setError(t('products.actionFailed'));
-      setBusy(false);
-    }
-  };
-
+  const [items, setItems] = useState<Installation[] | 'failed' | null>(null);
+  const [next, setNext] = useState<string | null>(null);
+  const load = (cursor: string | null) =>
+    client.listInstallations(tenant.tenantId, { status: 'decommissioned' }, cursor).then(
+      (p) => {
+        setItems((now) => [...(Array.isArray(now) ? now : []), ...p.items]);
+        setNext(p.page.nextCursor);
+      },
+      () => setItems('failed'),
+    );
   return (
-    <section className="panel" aria-labelledby="create-customer-title">
-      <div>
-        <h2 id="create-customer-title">{t('base.addCustomer')}</h2>
-        <p className="hint">{t('base.addCustomerLead')}</p>
-      </div>
-      <form className="form" onSubmit={(e) => void submit(e)}>
-        <div className="form-row form-row--even">
-          <label className="field">
-            <span>{t('base.customerName')}</span>
-            <input value={name} onChange={(e) => setName(e.target.value)} maxLength={200} required />
-          </label>
-          <label className="field">
-            <span>{t('products.externalId')}</span>
-            <input
-              className="mono"
-              value={externalId}
-              onChange={(e) => setExternalId(e.target.value)}
-              maxLength={128}
-              pattern="[A-Za-z0-9][A-Za-z0-9._:/\-]*"
-              title={t('products.externalIdHint')}
-              required
-            />
-          </label>
-          <label className="field">
-            <span>{t('base.crmRef')}</span>
-            <input value={crmRef} onChange={(e) => setCrmRef(e.target.value)} maxLength={128} />
-          </label>
-        </div>
-        {error && (
+    <details className="add-form" onToggle={(e) => e.currentTarget.open && items === null && void load(null)}>
+      <summary className="add-form__summary">
+        <span className="add-form__icon" aria-hidden="true" />
+        {t('dash.withdrawn')}
+      </summary>
+      <div className="add-form__body">
+        {items === null && <p className="hint">{t('products.loading')}</p>}
+        {items === 'failed' && (
           <p className="notice" role="alert">
-            {error}
+            {t('product.failed')}
           </p>
         )}
-        <div>
-          <button type="submit" className="button-primary" disabled={busy}>
-            {t('base.addCustomerSubmit')}
+        {Array.isArray(items) && items.length === 0 && <p className="hint">{t('dash.withdrawnNone')}</p>}
+        {Array.isArray(items) && items.length > 0 && <InstallationTable items={items} showCustomer />}
+        {next && (
+          <button type="button" className="button-secondary" onClick={() => void load(next)}>
+            {t('dash.more')}
           </button>
-        </div>
-      </form>
-    </section>
+        )}
+      </div>
+    </details>
   );
 }

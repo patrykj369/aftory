@@ -6,11 +6,13 @@ import { ApiError } from '../api/client';
 import type { Membership } from '../api/identity';
 import { AiAssist, AnswerList, type AiAssistClient } from '../components/AiAssist';
 import { CustomerNoticeLink } from '../components/CustomerNoticeLink';
-import { MetricStrip } from '../components/Metric';
 import { LinkedIdentifiers } from '../components/LinkedIdentifiers';
+import { FilterNote, FilterSelect, ListTools, SearchField, SortSelect } from '../components/ListTools';
+import { holds, sorted } from '../components/listOrder';
+import { MetricStrip } from '../components/Metric';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
-import { Link } from '../router';
+import { Link, useFilters } from '../router';
 import { hasAnyRole } from '../session/SessionProvider';
 
 export type AlertsClient = Pick<typeof alertApi, 'listAlerts' | 'getAlert' | 'acknowledgeAlert' | 'resolveAlert' | 'getAlertingStatus'>;
@@ -60,7 +62,10 @@ function PriorityTag({ alert }: { alert: Pick<SecurityAlert, 'priority' | 'prior
  */
 export function SecurityAlerts({ tenant, client = alertApi }: { tenant: Membership; client?: AlertsClient }) {
   const { t, formatDateTime } = useI18n();
-  const [view, setView] = useState<'open' | 'resolved'>('open');
+  const [filters, setFilters] = useFilters(['view', 'priority', 'productId', 'owner', 'q', 'sort', 'desc'] as const);
+  const view = filters.view === 'resolved' ? 'resolved' : 'open';
+  const { priority, productId, owner, q = '' } = filters;
+  const desc = filters.desc === 'true';
   const [load, setLoad] = useState<Load<{ items: SecurityAlert[]; total: number }>>({ kind: 'loading' });
   const [status, setStatus] = useState<alertApi.AlertingStatus | null>(null);
 
@@ -79,6 +84,23 @@ export function SecurityAlerts({ tenant, client = alertApi }: { tenant: Membersh
     return () => controller.abort();
   }, [client, tenant.tenantId]);
 
+  const all = load.kind === 'ready' ? load.value.items : [];
+  const items = sorted(
+    all.filter(
+      (a) =>
+        holds(q, a.vulnerabilityId, ...a.advisory.aliases, a.advisory.summary, a.productName, a.ownerName) &&
+        (!priority || a.priority === priority) &&
+        (!productId || a.productId === productId) &&
+        (!owner || (owner === 'none' ? !a.ownerId : a.ownerId === owner)),
+    ),
+    {
+      changed: (a: SecurityAlert) => -new Date(a.revisedAt).getTime(),
+      vulnerability: (a: SecurityAlert) => a.vulnerabilityId,
+      product: (a: SecurityAlert) => a.productName,
+    }[filters.sort ?? ''],
+    desc,
+  );
+
   return (
     <>
       <header className="page-header">
@@ -94,9 +116,15 @@ export function SecurityAlerts({ tenant, client = alertApi }: { tenant: Membersh
           <MetricStrip
             label={t('alerts.open')}
             items={[
-              { key: 'immediate', label: t('alerts.metric.immediate'), value: status.open.immediate, attention: 'affected' },
-              { key: 'high', label: t('alerts.metric.high'), value: status.open.high, attention: 'review' },
-              { key: 'normal', label: t('alerts.metric.normal'), value: status.open.normal },
+              {
+                key: 'immediate',
+                label: t('alerts.metric.immediate'),
+                value: status.open.immediate,
+                attention: 'affected',
+                href: '/security-alerts?priority=immediate',
+              },
+              { key: 'high', label: t('alerts.metric.high'), value: status.open.high, attention: 'review', href: '/security-alerts?priority=high' },
+              { key: 'normal', label: t('alerts.metric.normal'), value: status.open.normal, href: '/security-alerts?priority=normal' },
             ]}
           />
           {status.enabledRules === 0 && (
@@ -111,10 +139,10 @@ export function SecurityAlerts({ tenant, client = alertApi }: { tenant: Membersh
       <section className="panel" aria-labelledby="alerts-list" aria-busy={load.kind === 'loading'}>
         <h2 id="alerts-list">{t(view === 'open' ? 'alerts.open' : 'alerts.resolved')}</h2>
         <div className="segmented" role="group" aria-label={t('alerts.show')}>
-          <button type="button" className="segmented__option" aria-pressed={view === 'open'} onClick={() => setView('open')}>
+          <button type="button" className="segmented__option" aria-pressed={view === 'open'} onClick={() => setFilters({ view: '' })}>
             {t('alerts.open')}
           </button>
-          <button type="button" className="segmented__option" aria-pressed={view === 'resolved'} onClick={() => setView('resolved')}>
+          <button type="button" className="segmented__option" aria-pressed={view === 'resolved'} onClick={() => setFilters({ view: 'resolved' })}>
             {t('alerts.resolved')}
           </button>
         </div>
@@ -123,8 +151,55 @@ export function SecurityAlerts({ tenant, client = alertApi }: { tenant: Membersh
             {t('product.failed')}
           </p>
         )}
-        {load.kind === 'ready' && load.value.items.length === 0 && <p className="hint">{t(view === 'open' ? 'alerts.noneOpen' : 'alerts.noneResolved')}</p>}
-        {load.kind === 'ready' && load.value.items.length > 0 && (
+        {all.length > 0 && (
+          <ListTools>
+            <SearchField label={t('alerts.search')} value={q} onChange={(value) => setFilters({ q: value })} />
+            <FilterSelect
+              label={t('alerts.priority')}
+              all={t('alerts.allPriorities')}
+              value={priority ?? ''}
+              options={(['immediate', 'high', 'normal'] as const).map((p) => ({ value: p, label: t(`alerts.priority.${p}` as MessageKey) }))}
+              onChange={(value) => setFilters({ priority: value })}
+            />
+            <FilterSelect
+              label={t('alerts.product')}
+              all={t('dash.allProducts')}
+              value={productId ?? ''}
+              options={[...new Map(all.map((a) => [a.productId, a.productName]))].map(([value, label]) => ({ value, label }))}
+              onChange={(value) => setFilters({ productId: value })}
+            />
+            <FilterSelect
+              label={t('alerts.owner')}
+              all={t('alerts.allOwners')}
+              value={owner ?? ''}
+              options={[
+                { value: 'none', label: t('alerts.withoutOwner') },
+                ...[...new Map(all.flatMap((a) => (a.ownerId && a.ownerName ? [[a.ownerId, a.ownerName] as const] : [])))].map(([value, label]) => ({
+                  value,
+                  label,
+                })),
+              ]}
+              onChange={(value) => setFilters({ owner: value })}
+            />
+            <SortSelect
+              value={filters.sort ?? 'priority'}
+              desc={desc}
+              options={(['priority', 'changed', 'vulnerability', 'product'] as const).map((s) => ({ value: s, label: t(`alerts.sort.${s}` as MessageKey) }))}
+              onChange={(sort, reverse) => setFilters({ sort: sort === 'priority' ? '' : sort, desc: reverse ? 'true' : '' })}
+            />
+          </ListTools>
+        )}
+        <FilterNote
+          shown={items.length}
+          all={all.length}
+          active={Boolean(q || priority || productId || owner)}
+          onClear={() => setFilters({ q: '', priority: '', productId: '', owner: '' })}
+        />
+        {load.kind === 'ready' && load.value.total > all.length && <p className="notice">{t('alerts.cut').replace('{count}', String(all.length))}</p>}
+        {load.kind === 'ready' && items.length === 0 && (
+          <p className="hint">{t(all.length > 0 ? 'list.none' : view === 'open' ? 'alerts.noneOpen' : 'alerts.noneResolved')}</p>
+        )}
+        {items.length > 0 && (
           <div className="table-wrap">
             <table className="table table--stack">
               <thead>
@@ -138,7 +213,7 @@ export function SecurityAlerts({ tenant, client = alertApi }: { tenant: Membersh
                 </tr>
               </thead>
               <tbody>
-                {load.value.items.map((a) => (
+                {items.map((a) => (
                   <tr key={a.id}>
                     <td data-label={t('alerts.priority')}>
                       <PriorityTag alert={a} />

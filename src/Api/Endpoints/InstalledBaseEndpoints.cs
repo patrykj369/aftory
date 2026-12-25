@@ -86,8 +86,13 @@ internal static class InstalledBaseEndpoints
 
     private static void MapCustomers(IEndpointRouteBuilder app)
     {
-        app.MapGet("/api/v1/customers", async (bool? includeArchived, string? cursor, int? limit, InstalledBaseRegistry registry, CancellationToken ct) =>
+        app.MapGet("/api/v1/customers", async (bool? includeArchived, string? q, string? cursor, int? limit, InstalledBaseRegistry registry, CancellationToken ct) =>
             {
+                if (q is { Length: > 100 })
+                {
+                    return Problems.Validation("q", "At most 100 characters.");
+                }
+
                 if (Limit(limit) is not { } take)
                 {
                     return Problems.Validation("limit", "Between 1 and 200.");
@@ -98,7 +103,7 @@ internal static class InstalledBaseEndpoints
                     return Problems.Validation("cursor", "Invalid cursor.");
                 }
 
-                var page = await registry.ListCustomersAsync(includeArchived ?? false, after, take, ct);
+                var page = await registry.ListCustomersAsync(includeArchived ?? false, q, after, take, ct);
                 var last = page.Items.Count > 0 ? page.Items[^1].Customer : null;
                 var next = page.HasMore && last is not null ? Cursor.Encode(last.Name, last.Id.ToString()) : null;
                 return TypedResults.Ok(new CustomerPage(page.Items.Select(ToDto).ToList(), new PageInfo(page.Total, next)));
@@ -176,9 +181,20 @@ internal static class InstalledBaseEndpoints
 
     private static void MapInstallations(IEndpointRouteBuilder app)
     {
-        app.MapGet("/api/v1/installations", async (Guid? customerId, Guid? productId, bool? includeDecommissioned, string? cursor, int? limit,
-                InstalledBaseRegistry registry, CancellationToken ct) =>
+        app.MapGet("/api/v1/installations", async (Guid? customerId, Guid? productId, bool? includeDecommissioned, string? status, string? cursor,
+                int? limit, InstalledBaseRegistry registry, CancellationToken ct) =>
             {
+                UnitStatus? only = null;
+                if (status is not null)
+                {
+                    if (!System.Enum.GetValues<UnitStatus>().Any(s => SnakeEnumPublic.ToWire(s) == status))
+                    {
+                        return Problems.Validation("status", "One of active, withdrawal_pending, decommissioned.");
+                    }
+
+                    only = System.Enum.GetValues<UnitStatus>().Single(s => SnakeEnumPublic.ToWire(s) == status);
+                }
+
                 if (Limit(limit) is not { } take)
                 {
                     return Problems.Validation("limit", "Between 1 and 200.");
@@ -189,7 +205,7 @@ internal static class InstalledBaseEndpoints
                     return Problems.Validation("cursor", "Invalid cursor.");
                 }
 
-                var page = await registry.ListInstallationsAsync(new InstallationFilter(customerId, productId, includeDecommissioned ?? false), after, take, ct);
+                var page = await registry.ListInstallationsAsync(new InstallationFilter(customerId, productId, includeDecommissioned ?? false, only), after, take, ct);
                 var last = page.Items.Count > 0 ? page.Items[^1].Installation : null;
                 var next = page.HasMore && last is not null ? Cursor.Encode(last.ExternalId, last.Id.ToString()) : null;
                 return TypedResults.Ok(new InstallationPage(page.Items.Select(ToDto).ToList(), new PageInfo(page.Total, next)));

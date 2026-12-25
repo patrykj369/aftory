@@ -37,7 +37,7 @@ internal static class FleetEndpoints
     public sealed record FleetRowDto(Guid InstallationId, string InstallationExternalId, NamedRef Customer, NamedRef Product, string? Channel,
         string Freshness, string Consistency, string SupportState, string UpdateState, IReadOnlyList<string> Reasons, int NodesInScope, int NodesFresh,
         DateTimeOffset? ValidUntil, int? LifecyclePolicyRevision, DateTimeOffset? UpdateDeadline, DateTimeOffset? SupportUntil,
-        ReleaseRefDto? RecommendedRelease);
+        ReleaseRefDto? RecommendedRelease, string Environment, IReadOnlyList<ReleaseCountDto> Releases);
 
     public sealed record AdoptionReleaseDto(ReleaseRefDto Release, int Nodes, int Installations, string SupportState, DateTimeOffset? SupportUntil,
         bool Recommended);
@@ -47,7 +47,7 @@ internal static class FleetEndpoints
 
     public sealed record FleetDto(int Installations, bool Truncated, int NodesInScope, int NodesFresh, IReadOnlyDictionary<string, int> Freshness,
         IReadOnlyDictionary<string, int> Consistency, IReadOnlyDictionary<string, int> SupportState, IReadOnlyDictionary<string, int> UpdateState,
-        IReadOnlyList<AdoptionDto> Adoption, int Matching, IReadOnlyList<FleetRowDto> Items, string? NextCursor, string Algorithm,
+        IReadOnlyList<AdoptionDto> Adoption, int Backlog, int Matching, IReadOnlyList<FleetRowDto> Items, string? NextCursor, string Algorithm,
         int EvidencePolicyRevision, DateTimeOffset EvaluatedAt);
 
     public static IEndpointRouteBuilder MapFleetEndpoints(this IEndpointRouteBuilder app)
@@ -83,13 +83,24 @@ internal static class FleetEndpoints
             .WithName("GetInstallationFleet").WithTags("Fleet").RequireTenant(Roles.All);
 
         app.MapGet("/api/v1/fleet", async (Guid? productId, Guid? customerId, string? freshness, string? consistency, string? support, string? update,
-                bool? backlog, string? cursor, int? limit, FleetEvaluator fleet, AftoryDbContext db, CancellationToken ct) =>
+                string? environment, bool? backlog, string? q, string? sort, bool? desc, string? cursor, int? limit, FleetEvaluator fleet, AftoryDbContext db,
+                CancellationToken ct) =>
             {
                 var bad = Invalid<Freshness>(freshness) ?? Invalid<Consistency>(consistency) ?? Invalid<SupportState>(support)
-                    ?? Invalid<UpdateState>(update);
+                    ?? Invalid<UpdateState>(update) ?? Invalid<InstallationEnvironment>(environment);
                 if (bad is not null)
                 {
                     return Problems.BadRequest($"Unknown state '{bad}'.");
+                }
+
+                if (q is { Length: > 100 })
+                {
+                    return Problems.Validation("q", "At most 100 characters.");
+                }
+
+                if (sort is not (null or "urgency" or "name" or "customer" or "product"))
+                {
+                    return Problems.Validation("sort", "One of urgency, name, customer, product.");
                 }
 
                 var take = limit ?? 50;
@@ -106,25 +117,42 @@ internal static class FleetEndpoints
 
                 var summary = await fleet.SummaryAsync(new FleetFilter(productId, customerId), ct);
 
-                // Totals always cover the whole scope; the state filters only narrow the list (docs/04: a gap never hides in a filter).
+                var scope = summary.Items.Select(i => i.InstallationId).ToList();
+                var names = await db.Installations.AsNoTracking().Where(i => scope.Contains(i.Id))
+                    .Join(db.Customers, i => i.CustomerId, c => c.Id, (i, c) => new { i.Id, i.ExternalId, i.Environment, i.CustomerId, CustomerName = c.Name, CustomerExternalId = c.ExternalId })
+                    .ToDictionaryAsync(x => x.Id, ct);
+                var productIds = summary.Items.Select(i => i.ProductId).Distinct().ToList();
+                var products = await db.Products.AsNoTracking().Where(p => productIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id, p => p.Name, ct);
+                var wanted = q?.Trim() ?? "";
+                bool Holds(string text) => text.Contains(wanted, StringComparison.OrdinalIgnoreCase);
+
+                // Totals always cover the whole scope; the filters only narrow the list (docs/04: a gap never hides in a filter).
                 var matching = summary.Items.Where(i =>
                     (freshness is null || W(i.Result.Freshness) == freshness) && (consistency is null || W(i.Result.Consistency) == consistency)
                     && (support is null || W(i.Result.Support) == support) && (update is null || W(i.Result.Update) == update)
-                    && (backlog is not true || FleetRollup.InBacklog(i.Result))).ToList();
-                if (backlog is true)
+                    && (environment is null || W(names[i.InstallationId].Environment) == environment)
+                    && (backlog is not true || FleetRollup.InBacklog(i.Result))
+                    && (wanted.Length == 0 || Holds(names[i.InstallationId].ExternalId) || Holds(names[i.InstallationId].CustomerName)
+                        || Holds(names[i.InstallationId].CustomerExternalId) || Holds(products[i.ProductId]))).ToList();
+
+                // The items come by identifier and the sort is stable, so equal rows keep that order and pages never overlap.
+                var text = StringComparer.InvariantCultureIgnoreCase;
+                matching = (sort ?? (backlog is true ? "urgency" : "name"), desc is true) switch
                 {
-                    matching = [.. matching.OrderBy(i => FleetRollup.Urgency(i.Result))];
-                }
+                    ("urgency", false) => [.. matching.OrderBy(i => FleetRollup.Urgency(i.Result))],
+                    ("urgency", true) => [.. matching.OrderByDescending(i => FleetRollup.Urgency(i.Result))],
+                    ("customer", false) => [.. matching.OrderBy(i => names[i.InstallationId].CustomerName, text)],
+                    ("customer", true) => [.. matching.OrderByDescending(i => names[i.InstallationId].CustomerName, text)],
+                    ("product", false) => [.. matching.OrderBy(i => products[i.ProductId], text)],
+                    ("product", true) => [.. matching.OrderByDescending(i => products[i.ProductId], text)],
+                    (_, true) => [.. Enumerable.Reverse(matching)],
+                    _ => matching,
+                };
 
                 var page = matching.Skip(offset).Take(take).ToList();
-                var ids = page.Select(i => i.InstallationId).ToList();
-                var names = await db.Installations.AsNoTracking().Where(i => ids.Contains(i.Id))
-                    .Join(db.Customers, i => i.CustomerId, c => c.Id, (i, c) => new { i.Id, i.ExternalId, i.CustomerId, CustomerName = c.Name })
-                    .ToDictionaryAsync(x => x.Id, ct);
-                var productIds = page.Select(i => i.ProductId).Concat(summary.Adoption.Select(a => a.ProductId)).Distinct().ToList();
-                var products = await db.Products.AsNoTracking().Where(p => productIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id, p => p.Name, ct);
                 var releaseIds = summary.Adoption.SelectMany(a => a.Releases.Select(r => (Guid?)r.ReleaseId).Append(a.RecommendedReleaseId))
-                    .Concat(page.Select(i => FleetRollup.RecommendedRelease(i.Result))).OfType<Guid>().Distinct().ToList();
+                    .Concat(page.Select(i => FleetRollup.RecommendedRelease(i.Result)))
+                    .Concat(page.SelectMany(i => i.Result.Releases.Keys.Select(r => (Guid?)r))).OfType<Guid>().Distinct().ToList();
                 var releases = await db.Releases.AsNoTracking().Where(x => releaseIds.Contains(x.Id))
                     .ToDictionaryAsync(x => x.Id, x => new ReleaseRefDto(x.Id, x.ExternalId, x.VersionLabel), ct);
                 ReleaseRefDto? Ref(Guid? id) => id is { } v ? releases.GetValueOrDefault(v) : null;
@@ -136,7 +164,7 @@ internal static class FleetEndpoints
                             [.. a.Releases.Select(r => new AdoptionReleaseDto(releases[r.ReleaseId], r.Nodes, r.Installations, W(r.Support), r.SupportUntil,
                                 r.Recommended))]))
                         .OrderBy(a => a.Product.Name, StringComparer.Ordinal).ThenBy(a => a.Channel, StringComparer.Ordinal)],
-                    matching.Count,
+                    summary.Items.Count(i => FleetRollup.InBacklog(i.Result)), matching.Count,
                     [.. page.Select(i =>
                     {
                         var n = names[i.InstallationId];
@@ -144,7 +172,8 @@ internal static class FleetEndpoints
                         return new FleetRowDto(i.InstallationId, n.ExternalId, new NamedRef(n.CustomerId, n.CustomerName),
                             new NamedRef(i.ProductId, products.GetValueOrDefault(i.ProductId, "")), i.Channel, W(r.Freshness), W(r.Consistency),
                             W(r.Support), W(r.Update), r.Reasons, r.NodesInScope, r.NodesFresh, r.ValidUntil, i.LifecyclePolicyRevision,
-                            FleetRollup.UpdateDeadline(r), FleetRollup.SupportUntil(r), Ref(FleetRollup.RecommendedRelease(r)));
+                            FleetRollup.UpdateDeadline(r), FleetRollup.SupportUntil(r), Ref(FleetRollup.RecommendedRelease(r)),
+                            W(n.Environment), [.. r.Releases.OrderByDescending(x => x.Value).Select(x => new ReleaseCountDto(releases[x.Key], x.Value))]);
                     })],
                     offset + take < matching.Count ? Cursor.Encode((offset + take).ToString(CultureInfo.InvariantCulture)) : null,
                     FleetRules.Algorithm, summary.EvidencePolicyRevision, summary.EvaluatedAt));

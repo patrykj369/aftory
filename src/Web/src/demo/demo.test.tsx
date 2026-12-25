@@ -45,7 +45,8 @@ describe('the recording', () => {
   it('ends now, while facts about the world keep their dates', () => {
     const moved = movedTo(now, text);
     expect(Date.parse(moved.recordedAt)).toBe(now);
-    expect(Date.parse(newAlert(make()).raisedAt)).toBeGreaterThan(now - 86_400_000);
+    const raised = get<{ items: SecurityAlert[] }>(make(), 'security-alerts?state=new&limit=200').items.map((a) => Date.parse(a.raisedAt));
+    expect(Math.max(...raised)).toBeGreaterThan(now - 86_400_000);
     expect(JSON.stringify(moved.get['cra-candidates'])).toContain('2021-12-10');
     expect(moved.get['system/release-notes?lang=en']).toEqual((JSON.parse(text) as { get: Record<string, unknown> }).get['system/release-notes?lang=en']);
   });

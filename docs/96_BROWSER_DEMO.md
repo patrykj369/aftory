@@ -51,6 +51,7 @@ Nagranie ma za każdym razem nowe identyfikatory, dlatego po nim trzeba odświe�
 
 ## 5. Ograniczenia
 
+- Wyszukiwarka, filtry i kolejność działają w demo na nagranych rekordach, według tych samych parametrów co API (`demo/server.ts`).
 - Demo pokazuje administratora. Widoków innych ról nie ma.
 - AI jest w demo wyłączone, jak w świeżej instalacji.
 - Daty i ważność dowodów liczą się od chwili otwarcia; po kilku godzinach w otwartej karcie nic się nie przeterminuje.

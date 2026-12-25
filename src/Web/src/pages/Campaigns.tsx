@@ -5,12 +5,15 @@ import type { CampaignSort, CampaignSummary } from '../api/campaigns';
 import { ApiError } from '../api/client';
 import type { ExploitSources } from '../api/exploitData';
 import type { Membership } from '../api/identity';
+import { AddForm } from '../components/AddForm';
 import { ExploitBadge, ExploitSourcesLine } from '../components/Exploitation';
+import { FilterNote, FilterSelect, ListTools, SearchField, SortSelect, SortTh } from '../components/ListTools';
+import { holds, sorted } from '../components/listOrder';
 import * as productsApi from '../api/products';
 import type { Product } from '../api/products';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
-import { currentSearch, Link, navigate } from '../router';
+import { currentSearch, Link, navigate, useFilters } from '../router';
 import { canEditRegistry } from './Products';
 
 export type CampaignsClient = Pick<typeof campaignsApi, 'listCampaigns' | 'createCampaign'> & Pick<typeof productsApi, 'listProducts'>;
@@ -31,16 +34,40 @@ export const campaignStatusTag = (status: string) => (status === 'open' || statu
 export function Campaigns({ tenant, client = defaultClient }: { tenant: Membership; client?: CampaignsClient }) {
   const { t, formatDate } = useI18n();
   const [load, setLoad] = useState<Load>({ kind: 'loading' });
-  const [sort, setSort] = useState<CampaignSort>('newest');
+  const [filters, setFilters] = useFilters(['status', 'productId', 'q', 'sort', 'desc'] as const);
+  const { status, productId, q = '' } = filters;
+  const sort = filters.sort ?? 'newest';
+  const desc = filters.desc === 'true';
+  // The server knows what is exploited; every other order needs only what the list already holds.
+  const asked: CampaignSort = sort === 'priority' ? 'priority' : 'newest';
 
   useEffect(() => {
     const controller = new AbortController();
-    client.listCampaigns(tenant.tenantId, controller.signal, sort).then(
+    client.listCampaigns(tenant.tenantId, controller.signal, asked).then(
       (page) => setLoad({ kind: 'ready', items: page.items, sources: page.exploitSources ?? null }),
       () => !controller.signal.aborted && setLoad({ kind: 'failed' }),
     );
     return () => controller.abort();
-  }, [client, tenant.tenantId, sort]);
+  }, [client, tenant.tenantId, asked]);
+
+  const all = load.kind === 'ready' ? load.items : [];
+  const isOpen = (c: CampaignSummary) => c.campaign.status === 'open' || c.campaign.status === 'reopened';
+  const items = sorted(
+    all.filter(
+      (c) =>
+        holds(q, c.campaign.title, c.campaign.vulnerabilityId, c.campaign.productName, c.campaign.ownerRef) &&
+        (!status || isOpen(c) === (status === 'open')) &&
+        (!productId || c.campaign.productId === productId),
+    ),
+    {
+      due: (c: CampaignSummary) => (c.campaign.dueAt ? new Date(c.campaign.dueAt).getTime() : null),
+      tasks: (c: CampaignSummary) => -c.openTasks,
+      name: (c: CampaignSummary) => c.campaign.title,
+    }[sort],
+    desc,
+  );
+  const order = (by: string, reverse: boolean) => setFilters({ sort: by === 'newest' ? '' : by, desc: reverse ? 'true' : '' });
+  const heading = { sort, desc, onSort: order };
 
   return (
     <>
@@ -55,35 +82,65 @@ export function Campaigns({ tenant, client = defaultClient }: { tenant: Membersh
         <h2 id="campaigns-list" className="visually-hidden">
           {t('campaigns.title')}
         </h2>
-        <div className="sort-toggle" role="group" aria-label={t('campaigns.sort')}>
-          <span className="hint">{t('campaigns.sort')}</span>
-          {(['newest', 'priority'] as const).map((s) => (
-            <button key={s} type="button" className={s === sort ? 'button-secondary' : 'button-quiet'} aria-pressed={s === sort} onClick={() => setSort(s)}>
-              {t(s === 'newest' ? 'campaigns.sort.newest' : 'campaigns.sort.priority')}
-            </button>
-          ))}
-        </div>
+        <ListTools>
+          <SearchField label={t('campaigns.search')} value={q} onChange={(value) => setFilters({ q: value })} />
+          <FilterSelect
+            label={t('campaigns.status')}
+            all={t('campaigns.allStatuses')}
+            value={status ?? ''}
+            options={[
+              { value: 'open', label: t('campaigns.onlyOpen') },
+              { value: 'closed', label: t('campaigns.onlyClosed') },
+            ]}
+            onChange={(value) => setFilters({ status: value })}
+          />
+          <FilterSelect
+            label={t('base.product')}
+            all={t('dash.allProducts')}
+            value={productId ?? ''}
+            options={[...new Map(all.map((c) => [c.campaign.productId, c.campaign.productName]))].map(([value, label]) => ({ value, label }))}
+            onChange={(value) => setFilters({ productId: value })}
+          />
+          <SortSelect
+            value={sort}
+            desc={desc}
+            options={(['newest', 'priority', 'due', 'tasks', 'name'] as const).map((s) => ({ value: s, label: t(`campaigns.sort.${s}` as MessageKey) }))}
+            onChange={order}
+          />
+        </ListTools>
+        <FilterNote
+          shown={items.length}
+          all={all.length}
+          active={Boolean(q || status || productId)}
+          onClear={() => setFilters({ q: '', status: '', productId: '' })}
+        />
         {load.kind === 'loading' && <p className="hint">{t('products.loading')}</p>}
         {load.kind === 'failed' && (
           <p className="notice" role="alert">
             {t('product.failed')}
           </p>
         )}
-        {load.kind === 'ready' && load.items.length === 0 && <p className="hint">{t('campaigns.none')}</p>}
-        {load.kind === 'ready' && load.items.length > 0 && (
+        {load.kind === 'ready' && items.length === 0 && <p className="hint">{t(all.length > 0 ? 'list.none' : 'campaigns.none')}</p>}
+        {items.length > 0 && (
           <div className="table-wrap">
             <table className="table table--stack">
               <thead>
                 <tr>
-                  <th scope="col">{t('campaigns.campaign')}</th>
+                  <SortTh by="name" {...heading}>
+                    {t('campaigns.campaign')}
+                  </SortTh>
                   <th scope="col">{t('campaigns.status')}</th>
                   <th scope="col">{t('campaigns.scope')}</th>
-                  <th scope="col">{t('campaigns.openTasks')}</th>
-                  <th scope="col">{t('campaigns.due')}</th>
+                  <SortTh by="tasks" {...heading}>
+                    {t('campaigns.openTasks')}
+                  </SortTh>
+                  <SortTh by="due" {...heading}>
+                    {t('campaigns.due')}
+                  </SortTh>
                 </tr>
               </thead>
               <tbody>
-                {load.items.map(({ campaign: c, included, excluded, openTasks, exploitation }) => (
+                {items.map(({ campaign: c, included, excluded, openTasks, exploitation }) => (
                   <tr key={c.id}>
                     <td data-label={t('campaigns.campaign')}>
                       <Link href={`/campaigns/${c.id}`}>{c.title}</Link>
@@ -162,54 +219,58 @@ function CreateCampaign({ tenant, client }: { tenant: Membership; client: Campai
 
   return (
     <section className="panel" aria-labelledby="campaigns-new">
-      <h2 id="campaigns-new">{t('campaigns.new')}</h2>
-      <p className="hint">{t('campaigns.scopeHint')}</p>
-      <form className="form-inline" onSubmit={submit}>
-        <label className="field field--narrow">
-          <span>{t('base.product')}</span>
-          <select value={productId} onChange={(e) => setProductId(e.target.value)} required>
-            <option value="">{t('campaigns.choose')}</option>
-            {products.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="field">
-          <span>{t('campaigns.vulnerability')}</span>
-          <input
-            className="mono"
-            value={vulnerability}
-            onChange={(e) => setVulnerability(e.target.value)}
-            placeholder="CVE-2026-12345"
-            maxLength={100}
-            spellCheck={false}
-            autoComplete="off"
-            required
-          />
-        </label>
-        <label className="field field--narrow">
-          <span>{t('campaigns.owner')}</span>
-          <input value={owner} onChange={(e) => setOwner(e.target.value)} placeholder={t('campaigns.ownerPlaceholder')} maxLength={200} required />
-        </label>
-        <label className="field field--narrow">
-          <span>{t('campaigns.due')}</span>
-          <input type="date" value={due} onChange={(e) => setDue(e.target.value)} />
-        </label>
-        <label className="field form-inline__full">
-          <span>{t('campaigns.titleOptional')}</span>
-          <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} />
-        </label>
-        <button type="submit" className="button-primary" disabled={busy || !productId || !vulnerability.trim() || !owner.trim()}>
-          {t('campaigns.create')}
-        </button>
-      </form>
-      {error && (
-        <p className="notice" role="alert">
-          {error}
-        </p>
-      )}
+      <h2 id="campaigns-new" className="visually-hidden">
+        {t('campaigns.new')}
+      </h2>
+      <AddForm label={t('campaigns.new')} defaultOpen={params.has('vulnerabilityId')}>
+        <p className="hint">{t('campaigns.scopeHint')}</p>
+        <form className="form-inline" onSubmit={submit}>
+          <label className="field field--narrow">
+            <span>{t('base.product')}</span>
+            <select value={productId} onChange={(e) => setProductId(e.target.value)} required>
+              <option value="">{t('campaigns.choose')}</option>
+              {products.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            <span>{t('campaigns.vulnerability')}</span>
+            <input
+              className="mono"
+              value={vulnerability}
+              onChange={(e) => setVulnerability(e.target.value)}
+              placeholder="CVE-2026-12345"
+              maxLength={100}
+              spellCheck={false}
+              autoComplete="off"
+              required
+            />
+          </label>
+          <label className="field field--narrow">
+            <span>{t('campaigns.owner')}</span>
+            <input value={owner} onChange={(e) => setOwner(e.target.value)} placeholder={t('campaigns.ownerPlaceholder')} maxLength={200} required />
+          </label>
+          <label className="field field--narrow">
+            <span>{t('campaigns.due')}</span>
+            <input type="date" value={due} onChange={(e) => setDue(e.target.value)} />
+          </label>
+          <label className="field form-inline__full">
+            <span>{t('campaigns.titleOptional')}</span>
+            <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} />
+          </label>
+          <button type="submit" className="button-primary" disabled={busy || !productId || !vulnerability.trim() || !owner.trim()}>
+            {t('campaigns.create')}
+          </button>
+        </form>
+        {error && (
+          <p className="notice" role="alert">
+            {error}
+          </p>
+        )}
+      </AddForm>
     </section>
   );
 }
