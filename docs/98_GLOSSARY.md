@@ -18,6 +18,7 @@ Zmieniają się tylko słowa na ekranie. Kody w API, JSON i CSV, nazwy w modelu 
 | `substitute` | Zastępstwo | Stand-in | |
 | `escalation` (element listy) | Stopień eskalacji | Step | poziom |
 | `response target`, `deadline` | Termin | Deadline | SLA |
+| `flow` | Przepływ | Flow | automatyzacja, workflow |
 | `hand-over` | Przekazanie | Hand over | delegowanie |
 | wynik planera, `plan` | Plan weryfikacji | Verification plan | |
 | gap | Luka (w planerze luk), brakujące dane (wszędzie indziej) | Gap, missing data | |

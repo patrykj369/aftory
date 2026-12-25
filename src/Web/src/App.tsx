@@ -47,6 +47,7 @@ import { Settings } from './pages/Settings';
 import { SourceDetail } from './pages/SourceDetail';
 import { EvidencePolicyPage, Sources } from './pages/Sources';
 import { Drill } from './pages/Drill';
+import { Flows } from './pages/Flows';
 import { GapPlanner } from './pages/GapPlanner';
 import { Teams } from './pages/Teams';
 import { TechnicalFilePage } from './pages/TechnicalFile';
@@ -131,6 +132,7 @@ export function App() {
   else if (evidenceId) page = <Evidence key={`${tenant.tenantId}:${evidenceId}`} tenant={tenant} evidenceId={evidenceId} />;
   else if (path === '/planner') page = <GapPlannerPage key={tenant.tenantId} tenant={tenant} />;
   else if (path === '/teams') page = <Teams key={tenant.tenantId} tenant={tenant} userId={me.user.id} />;
+  else if (path === '/flows' && hasAnyRole(tenant, 'administrator', 'security-manager')) page = <Flows key={tenant.tenantId} tenant={tenant} />;
   else if (path === '/drill') page = <Drill key={tenant.tenantId} tenant={tenant} />;
   else if (path === '/campaigns') page = <Campaigns key={tenant.tenantId} tenant={tenant} />;
   else if (campaignId) page = <CampaignDetail key={`${tenant.tenantId}:${campaignId}`} tenant={tenant} campaignId={campaignId} />;

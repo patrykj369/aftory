@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 -->
 # 102. Terminy reakcji na alerty (PSCP-148)
 
-[← Zespoły i eskalacja](101_TEAMS_ESCALATION.md) · [Alerty bezpieczeństwa](69_SECURITY_ALERTS.md) · [Słownik](98_GLOSSARY.md)
+[← Zespoły i eskalacja](101_TEAMS_ESCALATION.md) · [Przepływy](103_FLOWS.md) · [Alerty bezpieczeństwa](69_SECURITY_ALERTS.md) · [Słownik](98_GLOSSARY.md)
 
 Decyzja właściciela z 2026-12-25. Eskalacja pilnuje, żeby ktoś zobaczył alert. Terminy pilnują, żeby sprawa została też oceniona i zamknięta.
 

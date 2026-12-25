@@ -130,6 +130,12 @@ Generowana z `EndpointDataSource` działającej aplikacji. „all roles” = ka�
 | POST | `/api/v1/ai/tasks` | administrator, security-manager, operator | — |
 | GET | `/api/v1/ai/tasks/{taskId:guid}` | administrator, security-manager, operator | — |
 | POST | `/api/v1/ai/tasks/{taskId:guid}/cancel` | administrator, security-manager, operator | — |
+| GET | `/api/v1/alert-flows` | administrator, security-manager | odczyt |
+| POST | `/api/v1/alert-flows` | administrator | — |
+| POST | `/api/v1/alert-flows/preview` | administrator | — |
+| DELETE | `/api/v1/alert-flows/{flowId:guid}` | administrator | — |
+| PUT | `/api/v1/alert-flows/{flowId:guid}` | administrator | — |
+| GET | `/api/v1/alert-flows/{flowId:guid}/runs` | administrator, security-manager | odczyt |
 | GET | `/api/v1/alert-rules` | administrator, security-manager | odczyt |
 | POST | `/api/v1/alert-rules` | administrator | — |
 | DELETE | `/api/v1/alert-rules/{ruleId:guid}` | administrator | — |
@@ -436,6 +442,8 @@ Generowany z `pg_trigger` po migracjach. `reject_*` odrzuca operację w całośc
 | `advisory_matches` | `reject_registry_change` | statement | TRUNCATE |
 | `advisory_revisions` | `reject_registry_change` | row | UPDATE, DELETE |
 | `advisory_revisions` | `reject_registry_change` | statement | TRUNCATE |
+| `alert_flow_runs` | `reject_registry_change` | row | UPDATE, DELETE |
+| `alert_flow_runs` | `reject_registry_change` | statement | TRUNCATE |
 | `assessments` | `guard_identity_columns` | row | UPDATE |
 | `assessments` | `reject_registry_change` | statement | DELETE, TRUNCATE |
 | `audit_events` | `reject_audit_change` | row | UPDATE, DELETE |
@@ -562,5 +570,5 @@ Generowany z `pg_trigger` po migracjach. `reject_*` odrzuca operację w całośc
 | `vulnerability_reports` | `reject_registry_change` | row | UPDATE, DELETE |
 | `vulnerability_reports` | `reject_registry_change` | statement | TRUNCATE |
 
-67 tabel, 131 wyzwalaczy.
+68 tabel, 133 wyzwalaczy.
 <!-- append-only:end -->

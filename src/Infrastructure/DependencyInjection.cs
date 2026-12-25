@@ -177,6 +177,9 @@ public static class DependencyInjection
         services.AddScoped<Alerts.AlertRouter>();
         services.AddScoped<Alerts.TeamService>();
         services.AddScoped<Alerts.AlertEvaluator>();
+        services.AddScoped<Alerts.AlertHandOver>();
+        services.AddScoped<Alerts.FlowService>();
+        services.AddScoped<IJobHandler, Alerts.FlowRunHandler>();
         services.AddScoped<Alerts.AlertDeadlineService>();
         services.AddScoped<Alerts.AlertDeadlineMonitor>();
         services.AddSingleton<Alerts.AlertDeadlineSweep>();

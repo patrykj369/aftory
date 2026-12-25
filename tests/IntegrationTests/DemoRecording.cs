@@ -481,6 +481,25 @@ public sealed class DemoRecording(DemoRecordingFactory factory) : IClassFixture<
             }))["id"]));
         }
 
+        // The first tells the leader of every deadline that was missed; the second acts when an attack is known.
+        await Post(_admin, "alert-flows", new
+        {
+            name = T("Deadline missed: the leader hears of it", "Minął termin: wie o tym prowadzący"),
+            triggers = new[] { "deadline_missed" },
+            actions = new object[] { new { kind = "notify", responsibleTeam = true, reach = "lead" } },
+        });
+        await Post(_admin, "alert-flows", new
+        {
+            name = T("Exploited in attacks: support and a notice", "Wykorzystywana w atakach: wsparcie i komunikat"),
+            triggers = new[] { "raised", "kev_added" },
+            onlyKev = true,
+            actions = new object[]
+            {
+                new { kind = "notify", responsibleTeam = true, reach = "everyone", teamIds = new[] { _teams[2] } },
+                new { kind = "propose_notice" },
+            },
+        });
+
         await Post(_admin, "fleet-report-schedules", new { name = T("Weekly installation report", "Cotygodniowy raport o instalacjach"), cadence = "weekly", timeOfDay = "07:00", dayOfWeek = 1, timeZone = "Europe/Warsaw", active = true });
         await Put(_admin, "response-targets", new
         {
@@ -938,13 +957,18 @@ public sealed class DemoRecording(DemoRecordingFactory factory) : IClassFixture<
             "me", "system/info", "system/release-notes?lang=en", "system/release-notes?lang=pl", "overview", "waiting", "products", "products?includeArchived=true", "customers", "customers?includeArchived=true",
             "installations", "installations?includeDecommissioned=true", "installation-imports", "campaigns", "campaigns?sort=priority",
             "actions", "planning-constraints", "sources", "integrations/status", "integrations/dependency-track", "integrations/dependency-track/mappings", "integrations/jira",
-            "evidence-policy", "advisory-monitoring", "exploit-data", "alerting", "alert-rules", "response-targets", "teams", "alerting/preferences", "me/alert-contacts", "webhooks", "api-tokens", "license",
+            "evidence-policy", "advisory-monitoring", "exploit-data", "alerting", "alert-rules", "response-targets", "teams", "alert-flows", "alerting/preferences", "me/alert-contacts", "webhooks", "api-tokens", "license",
             "ai/status", "ai/profiles", "ai/tasks", "tenant/members", "tenant/invitations", "tenant/audit", "tenant/idp-role-mapping", "cra-cases", "cra-candidates",
             "vulnerability-reports", "vulnerability-intake", "vulnerability-intake/security-txt", "vulnerability-intake/policy?language=en", "vulnerability-intake/policy?language=pl", "customer-notices", "customer-notice-settings", "public-advisories", "public-advisory-settings",
             "fleet-report-schedules", "fleet-reports",
         })
         {
             await KeepAsync(path);
+        }
+
+        foreach (var flow in await IdsAsync("alert-flows"))
+        {
+            await KeepAsync($"alert-flows/{flow}/runs");
         }
 
         foreach (var contact in new[] { "false", "true" })

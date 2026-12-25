@@ -38,6 +38,7 @@ describe('AppShell', () => {
     expect(names(within(nav).getByRole('list', { name: 'Response' }))).toEqual([
       'Alerts',
       'Teams and on call',
+      'Flows',
       'Vulnerabilities',
       'Campaigns',
       'Gap planner',

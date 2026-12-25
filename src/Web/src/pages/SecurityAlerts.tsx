@@ -606,7 +606,7 @@ export function SecurityAlertDetail({
                 {e.deadline ? ` · ${t(`deadlines.${e.deadline}`)}` : ''}
                 {e.step ? ` · ${t('alerts.step').replace('{n}', String(e.step))}` : ''}
               </p>
-              {e.note && <p>{e.note}</p>}
+              {e.note && <p>{e.kind === 'handed_over' && !e.actor ? t('alerts.byFlow').replace('{name}', e.note) : e.note}</p>}
             </li>
           ))}
         </ol>
@@ -619,6 +619,7 @@ export function SecurityAlertDetail({
 function stageText(stage: string, t: (key: MessageKey) => string): string {
   const [kind, detail] = stage.split('_');
   if (kind === 'escalation') return ` · ${t('alerts.escalation')}, ${t('alerts.step').replace('{n}', detail ?? '1')}`;
+  if (kind === 'flow') return ` · ${t('alerts.flow')}`;
   if (kind === 'near' || kind === 'missed') return ` · ${t(`alerts.event.deadline_${kind}`)}, ${t(`deadlines.${detail}` as MessageKey)}`;
   return '';
 }

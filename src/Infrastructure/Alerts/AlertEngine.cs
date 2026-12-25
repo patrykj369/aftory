@@ -174,8 +174,9 @@ public sealed class AlertEvaluator(AftoryDbContext db, ITenantScope scope, Alert
 
     internal void Record(SecurityAlert alert, string kind, DateTimeOffset at, Guid? actor, string? note) => Record(db, alert, kind, at, actor, note);
 
-    internal static void Record(AftoryDbContext db, SecurityAlert alert, string kind, DateTimeOffset at, Guid? actor, string? note) =>
-        db.SecurityAlertEvents.Add(new SecurityAlertEvent
+    internal static void Record(AftoryDbContext db, SecurityAlert alert, string kind, DateTimeOffset at, Guid? actor, string? note)
+    {
+        var what = new SecurityAlertEvent
         {
             Id = Guid.CreateVersion7(),
             TenantId = alert.TenantId,
@@ -189,7 +190,25 @@ public sealed class AlertEvaluator(AftoryDbContext db, ITenantScope scope, Alert
             Actor = actor,
             TeamId = alert.TeamId,
             Note = note,
-        });
+        };
+        db.SecurityAlertEvents.Add(what);
+        if (FlowRules.Triggers.Contains(kind))
+        {
+            // In the same unit of work as the event, so no event is without its flows and no flow without its event.
+            db.Jobs.Add(new Job
+            {
+                Id = Guid.CreateVersion7(),
+                TenantId = alert.TenantId,
+                Type = FlowRunHandler.JobType,
+                Payload = JsonSerializer.Serialize(new { eventId = what.Id }, JsonSerializerOptions.Web),
+                IdempotencyKey = $"flow:{what.Id:N}",
+                State = JobState.Queued,
+                MaxAttempts = 5,
+                RunAfter = at,
+                CreatedAt = at,
+            });
+        }
+    }
 }
 
 /// <summary>The people behind roles, names and teams at a moment (docs/101 §3): the router and the screen ask the same question.</summary>
@@ -231,6 +250,7 @@ public sealed class AlertRouter(AftoryDbContext db, JobScheduler jobs, WebhookNo
 {
     public const string Initial = "initial";
     private const string Escalation = "escalation";
+    private const string Flow = "flow_";
 
     /// <summary>The name of an escalation step, counted from 0.</summary>
     public static string StepStage(int step) => step == 0 ? Escalation : $"{Escalation}_{step + 1}";
@@ -240,12 +260,16 @@ public sealed class AlertRouter(AftoryDbContext db, JobScheduler jobs, WebhookNo
     /// <summary>The name of a message about a deadline: "near_assess", "missed_close".</summary>
     public static string DeadlineStage(DeadlineStep step, bool missed) => (missed ? "missed_" : "near_") + SnakeEnumPublic.ToWire(step);
 
+    /// <summary>The name of a message that a flow sends because of this event; the end of the identifier is its random part.</summary>
+    public static string FlowStage(Guid eventId) => $"{Flow}{eventId.ToString("N")[^12..]}";
+
     /// <summary>What a message about a deadline says, as an event kind; null for other messages.</summary>
     public static string? DeadlineKind(string stage) => stage.StartsWith("near_", StringComparison.Ordinal) ? "deadline_near"
         : stage.StartsWith("missed_", StringComparison.Ordinal) ? "deadline_missed" : null;
 
     /// <summary>Whether acknowledging the alert makes a message of this stage pointless.</summary>
-    public static bool EndsWithAcknowledgement(string stage) => DeadlineKind(stage) is null || stage.EndsWith("_acknowledge", StringComparison.Ordinal);
+    public static bool EndsWithAcknowledgement(string stage) =>
+        (DeadlineKind(stage) is null && !stage.StartsWith(Flow, StringComparison.Ordinal)) || stage.EndsWith("_acknowledge", StringComparison.Ordinal);
 
     /// <summary>
     /// Tells people about a revision. <paramref name="only"/> and <paramref name="step"/>: one step of that rule's escalation.

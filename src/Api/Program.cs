@@ -131,6 +131,7 @@ app.MapExploitDataEndpoints();
 app.MapAdvisoryEndpoints();
 app.MapAlertEndpoints();
 app.MapTeamEndpoints();
+app.MapFlowEndpoints();
 app.MapNoticeEndpoints();
 app.MapPublicAdvisoryEndpoints();
 app.MapTechnicalFileEndpoints();

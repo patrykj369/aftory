@@ -4409,6 +4409,70 @@ th:is([aria-sort='ascending'], [aria-sort='descending']) .sort-th {
   width: 1px;
   background: var(--border);
 }
+/* A flow read from left to right (PSCP-150): when, if, then, joined by an arrow. On a phone from top to bottom. */
+.flow__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.flow__head .tag {
+  margin: 0;
+}
+.flow__line {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.4fr;
+  gap: 40px;
+}
+.flow__part {
+  position: relative;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  background: var(--surface-2);
+}
+.flow__part:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: -25px;
+  width: 9px;
+  height: 9px;
+  border-top: 2px solid var(--info);
+  border-right: 2px solid var(--info);
+  transform: translateY(-50%) rotate(45deg);
+}
+.flow__part ul {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-1) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.flow--off .flow__part {
+  border-style: dashed;
+  background: none;
+}
+.flow__templates {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+@media (max-width: 820px) {
+  .flow__line {
+    grid-template-columns: 1fr;
+    gap: 28px;
+  }
+  .flow__part:not(:last-child)::after {
+    top: auto;
+    bottom: -18px;
+    right: 50%;
+    transform: rotate(135deg);
+  }
+}
 /* Deadlines of an alert (PSCP-148): three steps in a row, the colour of the edge says how each one stands. */
 .deadlines {
   display: grid;

@@ -117,6 +117,12 @@ public sealed class TeamService(AftoryDbContext db, ITenantScope scope, AuditLog
             return new(AlertOutcome.Conflict, false, null, $"The alert rule \"{rule.Name}\" tells this team. Change the rule first.");
         }
 
+        if ((await db.AlertFlows.AsNoTracking().ToListAsync(ct)).FirstOrDefault(f => f.TeamIds.Contains(id)
+                || f.Actions.Any(a => a.TeamId == id || a.To?.TeamIds.Contains(id) == true)) is { } flow)
+        {
+            return new(AlertOutcome.Conflict, false, null, $"The flow \"{flow.Name}\" uses this team. Change the flow first.");
+        }
+
         if (await db.SecurityAlerts.AnyAsync(a => a.TeamId == id && a.State != AlertState.Resolved, ct))
         {
             return new(AlertOutcome.Conflict, false, null, "The team answers for open alerts. Hand them over first.");
