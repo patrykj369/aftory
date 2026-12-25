@@ -10,7 +10,7 @@ import { argv } from 'node:process';
 import { fileURLToPath } from 'node:url';
 
 const web = fileURLToPath(new URL('../../../src/Web/', import.meta.url));
-const built = `${web}dist-demo/`;
+const built = join(web, 'dist-demo/'); // join, so that Windows gets the same separators as in demoFile
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
 
 /** A file of the built demo for an address below /demo/, or null. */
