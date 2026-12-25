@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Aftory API
-  version: 1.0.0-draft.67
+  version: 1.0.0-draft.68
   summary: Versioned HTTP contract of the Aftory platform (PSCP-004).
   description: |
     Contract-first description of the MVP API (docs/06 §3). `x-aftory-status` says whether an
@@ -6616,6 +6616,34 @@ paths:
         '404': { $ref: '#/components/responses/Problem' }
         default: { $ref: '#/components/responses/Problem' }
 
+  /waiting:
+    get:
+      tags: [Campaigns]
+      operationId: getWaiting
+      summary: >-
+        How much waits in each part of the menu and how much of it is urgent or late (PSCP-144). Plain counts of open
+        records and passed deadlines; the state of evidence is not evaluated.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-144
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Counts per part of the menu
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [alerts, campaigns, reports, cra]
+                properties:
+                  alerts: { $ref: '#/components/schemas/Waiting' }
+                  campaigns: { $ref: '#/components/schemas/Waiting' }
+                  reports:
+                    description: Null for a role that may not see vulnerability reports.
+                    oneOf: [{ $ref: '#/components/schemas/Waiting' }, { type: 'null' }]
+                  cra: { $ref: '#/components/schemas/Waiting' }
+        default: { $ref: '#/components/responses/Problem' }
+
   /overview:
     get:
       tags: [Campaigns]
@@ -7249,6 +7277,68 @@ paths:
                 required: [plan, tasks, created, reused]
                 properties:
                   plan: { $ref: '#/components/schemas/Plan' }
+                  tasks: { type: array, items: { $ref: '#/components/schemas/CampaignTask' } }
+                  created: { type: integer, minimum: 0 }
+                  reused: { type: integer, minimum: 0 }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /planner:
+    get:
+      tags: [Planner]
+      operationId: getCompanyPlanner
+      summary: >-
+        The gap planner across every running campaign (docs/99): gaps, the checks that can close them, and the best
+        selection for a whole range of time budgets. A check that answers several campaigns is counted once. Reads
+        only; computed from the same facts, catalogue and constraints as the plan of one campaign.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-143
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - { name: allowCustomerContact, in: query, required: false, schema: { type: boolean, default: false } }
+        - { name: allowOfflineReports, in: query, required: false, schema: { type: boolean, default: false } }
+      responses:
+        '200':
+          description: Gaps, checks and one selection per time budget
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CompanyPlanner' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /planner/approve:
+    post:
+      tags: [Planner]
+      operationId: approveCompanyPlan
+      summary: >-
+        Create one task per check of the selection for this budget, each in the campaign it answers that is due first.
+        A check with an open task reuses it. 409 when anything that decides the selection changed since the digest was
+        read, or when no check fits the budget. Tasks never change any evidence state.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-143
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [minutesBudget, inputDigest]
+              properties:
+                minutesBudget: { type: integer, minimum: 0 }
+                allowCustomerContact: { type: boolean, default: false }
+                allowOfflineReports: { type: boolean, default: false }
+                inputDigest: { type: string }
+      responses:
+        '200':
+          description: Tasks created or already present
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [planId, tasks, created, reused]
+                properties:
+                  planId: { $ref: '#/components/schemas/Id' }
                   tasks: { type: array, items: { $ref: '#/components/schemas/CampaignTask' } }
                   created: { type: integer, minimum: 0 }
                   reused: { type: integer, minimum: 0 }
@@ -12417,6 +12507,80 @@ components:
         removedAt: { type: [string, 'null'], format: date-time }
         removalReason: { type: [string, 'null'] }
 
+    Waiting:
+      type: object
+      required: [count, urgent]
+      properties:
+        count: { type: integer, minimum: 0 }
+        urgent: { type: integer, minimum: 0, description: 'Immediate alerts, or records past their deadline.' }
+    CompanyPlanner:
+      type: object
+      required: [campaigns, gaps, checks, points, stepMinutes, inputDigest, moreCampaigns, evaluatedAt]
+      properties:
+        campaigns:
+          type: array
+          items:
+            type: object
+            required: [id, title, vulnerabilityIdentifier, productId, productName, dueAt, gaps]
+            properties:
+              id: { $ref: '#/components/schemas/Id' }
+              title: { type: string }
+              vulnerabilityIdentifier: { type: string }
+              productId: { $ref: '#/components/schemas/Id' }
+              productName: { type: string }
+              dueAt: { type: [string, 'null'], format: date-time }
+              gaps: { type: integer, minimum: 0 }
+        gaps:
+          type: array
+          items:
+            type: object
+            required: [id, campaignId, installationId, installationExternalId, nodeExternalId, reason, resolution, coverable, exclusionReasons]
+            properties:
+              id: { $ref: '#/components/schemas/Id' }
+              campaignId: { $ref: '#/components/schemas/Id' }
+              installationId: { $ref: '#/components/schemas/Id' }
+              installationExternalId: { type: string }
+              nodeExternalId: { type: [string, 'null'] }
+              reason: { type: string }
+              resolution: { type: string }
+              coverable: { type: boolean }
+              exclusionReasons: { type: array, items: { type: string } }
+        checks:
+          type: array
+          items:
+            type: object
+            required: [id, taskKey, actionId, actionName, actionRevision, actionType, ownerRef, installationId, campaignId, minutes, requiresCustomerContact, gapIds]
+            properties:
+              id: { type: string }
+              taskKey: { type: string }
+              actionId: { $ref: '#/components/schemas/Id' }
+              actionName: { type: string }
+              actionRevision: { type: integer, minimum: 1 }
+              actionType: { type: string }
+              ownerRef: { type: string }
+              installationId: { type: [string, 'null'], format: uuid }
+              installationExternalId: { type: [string, 'null'] }
+              campaignId: { type: [string, 'null'], format: uuid }
+              minutes: { type: integer, minimum: 0 }
+              waitHours: { type: [integer, 'null'], minimum: 0 }
+              requiresCustomerContact: { type: boolean }
+              gapIds: { type: array, items: { $ref: '#/components/schemas/Id' } }
+        points:
+          type: array
+          description: One selection per time budget. More time never covers less.
+          items:
+            type: object
+            required: [budgetMinutes, minutes, covered, mode, checkIds]
+            properties:
+              budgetMinutes: { type: integer, minimum: 0 }
+              minutes: { type: integer, minimum: 0 }
+              covered: { type: integer, minimum: 0 }
+              mode: { type: string, enum: [optimal, heuristic] }
+              checkIds: { type: array, items: { type: string } }
+        stepMinutes: { type: integer, minimum: 1 }
+        inputDigest: { type: string }
+        moreCampaigns: { type: integer, minimum: 0, description: Running campaigns left out because only the 50 due first are taken. }
+        evaluatedAt: { type: string, format: date-time }
     Plan:
       type: object
       required: [id, campaignId, status, allowCustomerContact, allowOfflineReports, createdAt]

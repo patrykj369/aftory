@@ -51,6 +51,7 @@ W tym repozytorium słowo „chroniony” zawsze dotyczy wskazanej podatności, 
 | [Demo w przeglądarce](docs/96_BROWSER_DEMO.md) | Zmyślona firma na prawdziwym interfejsie, nagranie danych, odświeżanie |
 | [Wbudowana instrukcja](docs/97_BUILT_IN_GUIDE.md) | Instrukcje krok po kroku w aplikacji, role, jak dopisać kolejną |
 | [Słownik i teksty aplikacji](docs/98_GLOSSARY.md) | Jedna nazwa na jedno pojęcie, PL i EN, oraz zasady pisania tekstów |
+| [Planer luk całej firmy](docs/99_GAP_PLANNER.md) | Jeden plan dla wszystkich kampanii: co liczy, jak zatwierdzić, granice |
 | [Zasady licencjonowania](docs/14_LICENSING.md) | Model komercyjny, dystrybucja, obowiązki i wyjątki PolyForm |
 | [Art direction witryny](docs/15_WEBSITE_ART_DIRECTION.md) | Paleta, materiały, światło, obiekty 3D, Afi, storyboard, system ruchu i budżet wydajności (v13) |
 | [Przyjmowanie zgłoszeń podatności](docs/81_VULNERABILITY_REPORTS.md) | Skrzynka zgłoszeń, terminy, `security.txt`, wzór polityki, formularz publiczny |

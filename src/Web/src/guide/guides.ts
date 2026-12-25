@@ -1110,6 +1110,54 @@ export const guides: readonly Guide[] = [
     ],
   },
   {
+    id: 'gap-planner',
+    topic: 'planning',
+    title: { en: 'Close the most gaps in the time you have', pl: 'Zamknij najwięcej luk w czasie, jaki masz' },
+    lead: {
+      en: 'Set the time and see which checks answer all open campaigns at once.',
+      pl: 'Ustaw czas i zobacz, które sprawdzenia odpowiedzą na wszystkie kampanie naraz.',
+    },
+    then: 'planner',
+    steps: [
+      step(
+        '/planner',
+        'gaps-time',
+        [
+          'Set the time',
+          'Move the slider to the time your team has. The curve above it shows how many gaps each extra hour closes, so you see where more time stops paying off.',
+        ],
+        [
+          'Ustaw czas',
+          'Przesuń suwak na czas, jaki ma Twój zespół. Krzywa nad nim pokazuje, ile luk zamyka każda kolejna godzina, więc widać, kiedy więcej czasu przestaje się opłacać.',
+        ],
+      ),
+      step(
+        '/planner',
+        '.gapplan__board',
+        [
+          'See what goes where',
+          'On the left is what to do, on the right the installations that lack data. A lit cable means the plan sends this action there.',
+        ],
+        [
+          'Zobacz, co gdzie trafia',
+          'Po lewej jest to, co zrobić, po prawej instalacje, którym brakuje danych. Świecący kabel znaczy, że plan kieruje tam to działanie.',
+        ],
+      ),
+      step(
+        '/planner',
+        'gaps-steps',
+        [
+          'Turn it into tasks',
+          'This is the plan step by step, with the vulnerabilities each check answers. [plan.approve] above creates the tasks and hands them to their owners.',
+        ],
+        [
+          'Zamień to w zadania',
+          'To plan krok po kroku, razem z podatnościami, na które odpowiada każde sprawdzenie. Przycisk [plan.approve] powyżej tworzy zadania i przydziela je opiekunom.',
+        ],
+      ),
+    ],
+  },
+  {
     id: 'planner',
     topic: 'planning',
     roles: editors,

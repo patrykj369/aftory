@@ -32,6 +32,9 @@ export function CampaignPlan({
     <>
       <section className="panel" aria-labelledby="planner-plan">
         <h2 id="planner-plan">{t('plan.title')}</h2>
+        <p>
+          <Link href="/planner">{t('gaps.company')}</Link>
+        </p>
         <PlanPanel tenant={tenant} client={client} campaignId={campaignId} canEdit={canEditRegistry(tenant)} onApproved={onApproved} />
       </section>
       <section className="panel" aria-labelledby="planner-coverage">

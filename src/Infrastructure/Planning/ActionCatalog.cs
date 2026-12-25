@@ -6,6 +6,7 @@ using Aftory.Domain.InstalledBase;
 using Aftory.Domain.Planning;
 using Aftory.Domain.Time;
 using Aftory.Infrastructure.Campaigns;
+using Aftory.Infrastructure.Evidence;
 using Aftory.Infrastructure.Persistence;
 using Aftory.Infrastructure.Persistence.Configurations;
 using Aftory.Infrastructure.Platform;
@@ -256,21 +257,32 @@ public sealed class ActionCatalog(AftoryDbContext db, CampaignService campaigns,
             return null;
         }
 
-        var sites = view.Exposure.SelectMany(e =>
-        {
-            var i = e.Installation.Installation;
-            var nodes = e.Nodes.ToDictionary(n => n.NodeId, n => n.ExternalId);
-            return e.Result.Gaps.Select(g => new GapSite(g, i.Id, i.ExternalId, i.CustomerId, i.ProductId, i.Environment,
-                g.NodeId is { } n ? nodes.GetValueOrDefault(n) : null));
-        }).ToList();
+        var inputs = await InputsAsync(ct);
+        var result = CoverageBuilder.Build([.. Sites(view)], inputs.Actions, inputs.Constraints, inputs.ActiveSources);
+        var first = view.Exposure.Count > 0 ? view.Exposure[0] : null;
+        return new CampaignCoverage(campaignId, view.VulnerabilityIdentifier, result, inputs.Actions.ToDictionary(a => a.Id),
+            first?.PolicyRevision ?? 0, first?.EvaluatedAt ?? clock.UtcNow);
+    }
+
+    /// <summary>Every gap in the scope of a campaign with the installation it sits in.</summary>
+    internal static IEnumerable<GapSite> Sites(CampaignView view) => Sites(view.Exposure);
+
+    internal static IEnumerable<GapSite> Sites(IEnumerable<InstallationExposure> exposure) => exposure.SelectMany(e =>
+    {
+        var i = e.Installation.Installation;
+        var nodes = e.Nodes.ToDictionary(n => n.NodeId, n => n.ExternalId);
+        return e.Result.Gaps.Select(g => new GapSite(g, i.Id, i.ExternalId, i.CustomerId, i.ProductId, i.Environment,
+            g.NodeId is { } n ? nodes.GetValueOrDefault(n) : null));
+    });
+
+    /// <summary>What decides which action can cover which gap, whatever the campaign.</summary>
+    internal async Task<(List<CatalogAction> Actions, List<PlanningConstraint> Constraints, HashSet<Guid> ActiveSources)> InputsAsync(CancellationToken ct)
+    {
         var actions = await db.CatalogActions.AsNoTracking().ToListAsync(ct);
         var now = clock.UtcNow;
         var constraints = (await db.PlanningConstraints.AsNoTracking().Where(c => c.RemovedAt == null).ToListAsync(ct)).Where(c => c.InForceAt(now)).ToList();
         var sources = (await db.Sources.AsNoTracking().Where(s => s.Status == SourceStatus.Active).Select(s => s.Id).ToListAsync(ct)).ToHashSet();
-        var result = CoverageBuilder.Build(sites, actions, constraints, sources);
-        var first = view.Exposure.Count > 0 ? view.Exposure[0] : null;
-        return new CampaignCoverage(campaignId, view.VulnerabilityIdentifier, result, actions.ToDictionary(a => a.Id),
-            first?.PolicyRevision ?? 0, first?.EvaluatedAt ?? now);
+        return (actions, constraints, sources);
     }
 
     private async Task<CatalogResult<CatalogAction>?> ReferenceProblemAsync(CatalogAction action, CancellationToken ct)

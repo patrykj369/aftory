@@ -247,4 +247,24 @@ public class PlanSolverTests
 
         return steps;
     }
+
+    [Fact]
+    public void Company_plan_gives_one_selection_per_budget_and_more_time_never_covers_less()
+    {
+        var g = Gaps(6);
+        CompanyCheck Check(string id, int minutes, params Guid[] gaps) =>
+            new(id, id, Guid.Empty, id, 1, "runtime_measurement", "ops", null, null, null, minutes, null, false, gaps);
+        // "shared" answers two campaigns at once, so it is bought before the two single visits.
+        var checks = new[] { Check("shared", 30, g[0], g[1], g[2]), Check("a", 20, g[0]), Check("b", 20, g[1], g[3]), Check("c", 45, g[4]) };
+
+        var (points, step) = CompanyPlanner.Solve(checks, g);
+
+        Assert.Equal(5, step);
+        Assert.Equal((0, 0), (points[0].Covered, points[0].CheckIds.Count));
+        Assert.Equal(["shared"], points.Single(p => p.BudgetMinutes == 30).CheckIds);
+        Assert.All(points, p => Assert.True(p.Minutes <= p.BudgetMinutes));
+        Assert.All(points.Zip(points.Skip(1)), p => Assert.True(p.First.Covered <= p.Second.Covered && p.First.BudgetMinutes < p.Second.BudgetMinutes));
+        Assert.Equal((5, 95, "optimal"), (points[^1].Covered, points[^1].Minutes, points[^1].Mode));
+        Assert.Equal(new CompanyPoint(0, 0, 0, "optimal", []).CheckIds, Assert.Single(CompanyPlanner.Solve([], g).Points).CheckIds);
+    }
 }

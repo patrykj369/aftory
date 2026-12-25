@@ -102,6 +102,7 @@ public sealed class AftoryDbContext(DbContextOptions<AftoryDbContext> options, I
     public DbSet<Domain.Planning.CatalogActionRevision> CatalogActionRevisions => Set<Domain.Planning.CatalogActionRevision>();
     public DbSet<Domain.Planning.PlanningConstraint> PlanningConstraints => Set<Domain.Planning.PlanningConstraint>();
     public DbSet<Domain.Planning.CampaignPlan> CampaignPlans => Set<Domain.Planning.CampaignPlan>();
+    public DbSet<Domain.Planning.CompanyPlan> CompanyPlans => Set<Domain.Planning.CompanyPlan>();
     public DbSet<Domain.Cra.CraCase> CraCases => Set<Domain.Cra.CraCase>();
     public DbSet<Domain.Cra.CraStep> CraSteps => Set<Domain.Cra.CraStep>();
     public DbSet<Domain.Intake.VulnerabilityReport> VulnerabilityReports => Set<Domain.Intake.VulnerabilityReport>();

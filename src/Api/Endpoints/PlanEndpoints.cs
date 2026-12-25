@@ -30,6 +30,11 @@ internal static class PlanEndpoints
 
     public sealed record PlanListDto(IReadOnlyList<PlanDto> Items);
 
+    [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+    public sealed record CompanyApprovalRequest(int? MinutesBudget, bool? AllowCustomerContact, bool? AllowOfflineReports, string? InputDigest);
+
+    public sealed record CompanyApprovalDto(Guid PlanId, IReadOnlyList<CampaignEndpoints.TaskDto> Tasks, int Created, int Reused);
+
     public static IEndpointRouteBuilder MapPlanEndpoints(this IEndpointRouteBuilder app)
     {
         app.MapPost("/api/v1/campaigns/{campaignId:guid}/plans", async (Guid campaignId, PlanRequestDto input, MemberContext member, PlanService plans,
@@ -72,6 +77,29 @@ internal static class PlanEndpoints
                 };
             })
             .WithName("ApprovePlan").WithTags("Planner").RequireTenant(Writers);
+
+        app.MapGet("/api/v1/planner", async (bool? allowCustomerContact, bool? allowOfflineReports, CompanyPlanner planner, CancellationToken ct) =>
+                TypedResults.Ok(await planner.FindAsync(allowCustomerContact ?? false, allowOfflineReports ?? false, ct)))
+            .WithName("GetCompanyPlanner").WithTags("Planner").RequireTenant(Roles.All);
+
+        app.MapPost("/api/v1/planner/approve", async (CompanyApprovalRequest input, MemberContext member, CompanyPlanner planner, CancellationToken ct) =>
+            {
+                if (input.MinutesBudget is not (>= 0 and <= PlanService.MaxBudgetMinutes) || input.InputDigest is null)
+                {
+                    return Problems.Validation(input.InputDigest is null ? "inputDigest" : "minutesBudget",
+                        input.InputDigest is null ? "The digest of the plan you looked at." : $"Between 0 and {PlanService.MaxBudgetMinutes}.");
+                }
+
+                var (outcome, approval) = await planner.ApproveAsync(input.MinutesBudget.Value, input.AllowCustomerContact ?? false,
+                    input.AllowOfflineReports ?? false, input.InputDigest, member.UserId, ct);
+                return outcome switch
+                {
+                    PlanOutcome.Stale => Problems.Conflict("Gaps, actions or constraints changed since you looked. Look at the plan again."),
+                    PlanOutcome.NotReady => Problems.Conflict("No check fits this time budget."),
+                    _ => TypedResults.Ok(new CompanyApprovalDto(approval!.Plan.Id, [.. approval.Tasks.Select(CampaignEndpoints.ToDto)], approval.Created, approval.Reused)),
+                };
+            })
+            .WithName("ApproveCompanyPlan").WithTags("Planner").RequireTenant(Writers);
 
         return app;
     }

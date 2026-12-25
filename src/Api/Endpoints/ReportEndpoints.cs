@@ -7,6 +7,7 @@ using Aftory.Domain.Identity;
 using Aftory.Infrastructure.Campaigns;
 using Aftory.Infrastructure.Persistence;
 using Aftory.Infrastructure.Persistence.Configurations;
+using Aftory.Infrastructure.Reporting;
 using Aftory.Infrastructure.Reports;
 using Microsoft.EntityFrameworkCore;
 
@@ -21,6 +22,8 @@ internal static class ReportEndpoints
     /// 2026-12-09, docs/47 §6). Every export is audited (T-SEC-04).
     /// </summary>
     private static readonly Role[] Exporters = [Role.Administrator, Role.SecurityManager, Role.Operator];
+
+    private const Role ReportHandlers = Role.Administrator | Role.SecurityManager;
 
     /// <summary>Sandboxed: no script, no request, no form, no navigation; only the inline print stylesheet.</summary>
     internal const string HtmlPolicy = "sandbox; default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; form-action 'none'";
@@ -38,6 +41,9 @@ internal static class ReportEndpoints
 
     public sealed record EvaluationDto(Guid Id, EvaluationScopeDto Scope, string State, IReadOnlyList<EvaluationReasonDto> Reasons,
         EvaluationInputsDto Inputs, int PolicyRevision, DateTimeOffset EvaluatedAt, DateTimeOffset? ValidUntil, Guid ReportId, Guid CampaignId);
+
+    /// <summary>What waits beside each menu entry; null when the person may not see that part.</summary>
+    public sealed record WaitingDto(Waiting Alerts, Waiting Campaigns, Waiting? Reports, Waiting Cra);
 
     public sealed record OverviewDto(IReadOnlyList<OverviewCampaign> Campaigns, bool Truncated, int ClosedCampaigns, IReadOnlyDictionary<string, int> Totals,
         IReadOnlyList<ExpiringResult> Expiring, IReadOnlyList<SourceAttention> Sources, OverviewJobsDto Jobs, DateTimeOffset EvaluatedAt);
@@ -120,6 +126,14 @@ internal static class ReportEndpoints
                     new OverviewJobsDto(o.FailingJobs, o.DeadLetteredJobs), o.EvaluatedAt));
             })
             .WithName("GetOverview").WithTags("Campaigns").RequireTenant(Roles.All);
+
+        // Reports of vulnerabilities belong to those who handle them (docs/47), so the others get no number for them.
+        app.MapGet("/api/v1/waiting", async (WaitingCounts counts, MemberContext member, CancellationToken ct) =>
+            {
+                var w = await counts.GetAsync(ct);
+                return TypedResults.Ok(new WaitingDto(w.Alerts, w.Campaigns, (member.Roles & ReportHandlers) != 0 ? w.Reports : null, w.Cra));
+            })
+            .WithName("GetWaiting").WithTags("Campaigns").RequireTenant(Roles.All);
 
         return app;
     }

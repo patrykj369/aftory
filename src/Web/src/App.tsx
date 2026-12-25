@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+import type { Membership } from './api/identity';
 import { useEffect } from 'react';
 import { AppShell } from './components/AppShell';
 import { LicenseNotice } from './components/LicenseNotice';
@@ -45,6 +46,7 @@ import { ReleaseDetail } from './pages/ReleaseDetail';
 import { Settings } from './pages/Settings';
 import { SourceDetail } from './pages/SourceDetail';
 import { EvidencePolicyPage, Sources } from './pages/Sources';
+import { GapPlanner } from './pages/GapPlanner';
 import { TechnicalFilePage } from './pages/TechnicalFile';
 import { Versions } from './pages/Versions';
 import { Vulnerabilities } from './pages/Vulnerabilities';
@@ -54,13 +56,10 @@ import { NoOrganisation, PageMissing, SessionProblem, SignIn } from './pages/Sig
 import { currentSearch, navigate, usePath } from './router';
 import { hasAnyRole, useSession } from './session/SessionProvider';
 
-/** The verification plan used to have a page of its own; its address leads to the campaign it named, or to the list. */
-function PlanAddress() {
-  useEffect(() => {
-    const id = new URLSearchParams(currentSearch()).get('campaignId');
-    navigate(id ? `/campaigns/${encodeURIComponent(id)}?tab=plan` : '/campaigns', { replace: true });
-  }, []);
-  return null;
+/** The planner of the whole organisation; an old address that names a campaign leads to the plan of that campaign. */
+function GapPlannerPage({ tenant }: { tenant: Membership }) {
+  const id = new URLSearchParams(currentSearch()).get('campaignId');
+  return id ? <Moved to={`/campaigns/${encodeURIComponent(id)}?tab=plan`} /> : <GapPlanner tenant={tenant} />;
 }
 
 /** A screen that became a part of another one keeps its address. */
@@ -128,7 +127,7 @@ export function App() {
   else if (path === '/fleet/reports') page = <FleetReports key={tenant.tenantId} tenant={tenant} />;
   else if (path === '/vulnerabilities') page = <Vulnerabilities key={tenant.tenantId} tenant={tenant} />;
   else if (evidenceId) page = <Evidence key={`${tenant.tenantId}:${evidenceId}`} tenant={tenant} evidenceId={evidenceId} />;
-  else if (path === '/planner') page = <PlanAddress />;
+  else if (path === '/planner') page = <GapPlannerPage key={tenant.tenantId} tenant={tenant} />;
   else if (path === '/campaigns') page = <Campaigns key={tenant.tenantId} tenant={tenant} />;
   else if (campaignId) page = <CampaignDetail key={`${tenant.tenantId}:${campaignId}`} tenant={tenant} campaignId={campaignId} />;
   else if (path === '/integrations' && canSeeSources)

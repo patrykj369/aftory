@@ -6,7 +6,10 @@ import { I18nProvider } from '../i18n/I18nProvider';
 import { inSettings, isWithin, menu, settings } from '../navigation';
 import { AppShell, initials } from './AppShell';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 const tenant = (roles: Membership['roles']): Membership => ({ tenantId: 't1', slug: 'acme', name: 'Acme', roles });
 const me = (m: Membership): Me => ({ user: { id: 'u1', displayName: 'Alice', email: null }, memberships: [m] });
@@ -26,40 +29,57 @@ describe('AppShell', () => {
   const names = (list: HTMLElement) =>
     within(list)
       .getAllByRole('link')
-      .map((a) => a.textContent);
+      .map((a) => a.textContent?.trim());
   const main = () => screen.getByRole('main');
 
-  it('shows daily work in the menu, with the settings last, and marks where you are', () => {
+  it('shows daily work in named groups, with the settings last, and marks where you are', () => {
     shell(['administrator']);
     const nav = screen.getByRole('navigation', { name: 'Main navigation' });
-    expect(names(nav)).toEqual([
-      'Overview',
-      'Vulnerabilities',
-      'Campaigns',
-      'Customers',
+    expect(names(within(nav).getByRole('list', { name: 'Response' }))).toEqual(['Alerts', 'Vulnerabilities', 'Campaigns', 'Gap planner']);
+    expect(names(within(nav).getByRole('list', { name: 'Products and customers' }))).toEqual([
       'Products',
-      'Advisories',
+      'Customers',
+      'Installations',
+      'Installation reports',
+    ]);
+    expect(names(within(nav).getByRole('list', { name: 'Reporting duties' }))).toEqual([
+      'Customer notices',
+      'Public advisories',
       'Reported vulnerabilities',
       'CRA reporting',
-      'Settings',
     ]);
+    expect([names(nav)[0], names(nav).at(-1)]).toEqual(['Overview', 'Settings']);
     expect(within(nav).getByRole('link', { name: 'Campaigns' }).getAttribute('aria-current')).toBe('location');
     expect(within(nav).getByRole('link', { name: 'Overview' }).getAttribute('aria-current')).toBeNull();
   });
 
-  it('puts the screens of one subject side by side and keeps the menu entry marked', () => {
-    shell(['administrator'], '/fleet/reports');
-    const tabs = screen.getByRole('navigation', { name: 'Customers' });
-    expect(names(tabs)).toEqual(['Installations', 'Customers', 'Versions in use', 'Reports', 'Offline reports']);
-    expect(within(tabs).getByRole('link', { name: 'Reports' }).getAttribute('aria-current')).toBe('page');
-    expect(within(tabs).getByRole('link', { name: 'Installations' }).getAttribute('aria-current')).toBeNull();
+  it('says beside an entry how much waits there, and marks what is urgent or late', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ alerts: { count: 120, urgent: 2 }, campaigns: { count: 3, urgent: 0 }, reports: null, cra: { count: 0, urgent: 0 } }), {
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+    shell(['administrator']);
     const nav = screen.getByRole('navigation', { name: 'Main navigation' });
-    expect(within(nav).getByRole('link', { name: 'Customers' }).getAttribute('aria-current')).toBe('location');
+    const alerts = await within(nav).findByRole('link', { name: 'Alerts Waiting: 120, urgent or late: 2' });
+    expect(alerts.querySelector('.nav-count--urgent')?.textContent).toContain('99+');
+    expect(within(nav).getByRole('link', { name: 'Campaigns Waiting: 3' }).querySelector('.nav-count--urgent')).toBeNull();
+    expect(within(nav).getByRole('link', { name: 'CRA reporting' })).toBeTruthy();
+  });
+
+  it('puts the screens of one subject side by side and keeps the menu entry marked', () => {
+    shell(['administrator'], '/installations/versions');
+    const tabs = screen.getByRole('navigation', { name: 'Installations' });
+    expect(names(tabs)).toEqual(['All installations', 'Versions in use', 'Offline reports']);
+    expect(within(tabs).getByRole('link', { name: 'Versions in use' }).getAttribute('aria-current')).toBe('page');
+    expect(within(tabs).getByRole('link', { name: 'All installations' }).getAttribute('aria-current')).toBeNull();
+    const nav = screen.getByRole('navigation', { name: 'Main navigation' });
+    expect(within(nav).getByRole('link', { name: 'Installations' }).getAttribute('aria-current')).toBe('location');
   });
 
   it('leaves the row out on a deeper page, which has its own way back', () => {
     shell(['administrator'], '/installations/i1');
-    expect(screen.queryByRole('navigation', { name: 'Customers' })).toBeNull();
+    expect(screen.queryByRole('navigation', { name: 'Installations' })).toBeNull();
   });
 
   it('leaves out what the role does not see', () => {
@@ -67,7 +87,7 @@ describe('AppShell', () => {
     const nav = screen.getByRole('navigation', { name: 'Nawigacja główna' });
     expect(within(nav).queryByRole('link', { name: 'Zgłoszenia podatności' })).toBeNull();
     expect(within(nav).getByRole('link', { name: 'Ustawienia' })).toBeTruthy();
-    expect(names(screen.getByRole('navigation', { name: 'Klienci i instalacje' }))).toEqual(['Instalacje', 'Klienci', 'Wersje w użyciu', 'Raporty']);
+    expect(names(screen.getByRole('navigation', { name: 'Instalacje' }))).toEqual(['Wszystkie instalacje', 'Wersje w użyciu']);
   });
 
   it('leads back to the settings from a page that belongs there', () => {

@@ -67,6 +67,7 @@ Każde wymaganie ma stabilne ID, priorytet i kryterium akceptacji. Szczegółowe
 | FR-053 | MUST | Plan z uzasadnieniem, szacunkami, niepokrytymi lukami i statusem optimal/heuristic | Czas obliczeń ograniczony; wynik heurystyczny nie jest opisywany jako optimum. |
 | FR-054 | MUST | Zatwierdzenie planu przez operatora i utworzenie zadań | Wygenerowanie/wykonanie zadania samo nie zmienia stanu instalacji; ponowna akceptacja identycznego planu nie duplikuje zadań. |
 | FR-055 | MUST | Plan przelicza się przy zmianie luk, akcji lub ograniczeń; stare plany zachowane | Nieaktualny plan wymaga ponownego przeglądu; nie wykonuje zewnętrznych czynności samodzielnie. |
+| FR-057 | SHOULD | Jeden plan dla wszystkich trwających kampanii, z wynikiem dla całego zakresu budżetów czasu | Sprawdzenie odpowiadające kilku kampaniom liczone raz; większy budżet nigdy nie daje mniej; zatwierdzenie tylko tego, co osoba widziała (docs/99). |
 
 ## FR-07. Kampanie, komunikacja i raportowanie
 

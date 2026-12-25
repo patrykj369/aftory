@@ -64,9 +64,12 @@ Właściciel uznał, że planer luk zniknął z widoku, menu wygląda biednie, a
 
 | ID | P | Zadanie | Zależności | AC / wymagania |
 |---|---|---|---|---|
-| PSCP-143 | P1 | Planer luk dla całej firmy | 032, 033 | Osobny ekran: braki danych ze wszystkich otwartych kampanii razem, suwak czasu, kontakt i raporty offline, najtańszy zestaw sprawdzeń, zatwierdzenie tworzy zadania w kampaniach. Jedno sprawdzenie liczy się raz, choć uzupełnia dane kilku kampanii. Reguły planu bez zmian (docs/05 §5) |
-| PSCP-144 | P1 | Menu boczne: grupy, ikony, liczniki | 143 | Grupy zamiast jednej krótkiej listy, Planer luk i alerty jako osobne pozycje, liczniki z serwera, instrukcje dla nowych pozycji |
 | PSCP-145 | P1 | Próba alarmowa | 143 | Osoba wybiera składnik i zakres wersji i widzi, co by było, gdyby wyszła w nim podatność: wydania, klienci, braki, plan w minutach. Niczego nie zapisuje jako podatność i jest wyraźnie oznaczona jako próba |
+| PSCP-146 | P1 | Zespoły i dyżury | 091 | Zespoły (działy) z członkami, prowadzącym i dyżurem na zmianę; produkt ma zespół właściciela; reguła alertu może wskazać zespół, a alert trafia do osoby na dyżurze |
+| PSCP-147 | P1 | Eskalacja wielostopniowa i przekazanie między działami | 146 | Kolejne stopnie z czasem, bo dziś eskalacja jest jednostopniowa; przekazanie alertu innemu zespołowi z powodem i historią |
+| PSCP-148 | P1 | Terminy reakcji | 146 | Dla każdej pilności czas na przyjęcie, ocenę i naprawę; ostrzeżenie przed terminem i oznaczenie po terminie |
+| PSCP-149 | P1 | Uprawnienia ograniczone do produktów | 146 | Członek widzi i zmienia tylko wybrane produkty, sprawdzane na serwerze |
+| PSCP-150 | P2 | Przepływy „gdy… to…” | 146, 148 | Reguła łączy zdarzenie z działaniem: powiadomienie, przekazanie zespołowi, kampania; historia wykonań |
 
 ## Propozycje po porównaniu z konkurencją i mapie CRA (2026-12-23)
 
