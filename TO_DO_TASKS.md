@@ -65,6 +65,7 @@ Uzasadnienie i kolejność: [docs/78](docs/78_COMPETITORS.md) §5, [docs/77](doc
 | ID | P | Zadanie | Zależności | AC / wymagania |
 |---|---|---|---|---|
 | PSCP-104 | P0 | Aftory jako produkt w rozumieniu CRA | — | Przygotowane i scalone 2026-12-24 (PR #99): [SECURITY.md](SECURITY.md), [docs/92](docs/92_RISK_ASSESSMENT.md), [docs/93](docs/93_REPORTING_PROCEDURE.md), [docs/94](docs/94_SECURITY_INFORMATION.md), skan i SBOM obrazów. Okres wsparcia: rok (właściciel, 2026-12-24). Zostają kroki właściciela: konto EU Login, adres i strona producenta (docs/93 §6). Przed pierwszym publicznym wydaniem: `SECURITY.md` z kontaktem i polityką, ocena ryzyka, okres wsparcia (decyzja właściciela), procedura zgłoszeń art. 14, informacje z zał. II |
+| PSCP-135 | P1 | Poprawka bezpieczeństwa wydana bez nowych funkcji | 126, 104 | Wniosek z próby (docs/93 §6a). Workflow Release buduje tylko z `main`, więc po pierwszym wydaniu poprawka ciągnie za sobą wszystko, co scalono później. Propozycja: zezwolić też na gałęzie `release/x.y` zakładane od tagu, z tymi samymi kontrolami i szkicem. Zmiana ADR-037, decyzja właściciela; potrzebne po pierwszym wydaniu |
 
 ## Kolejne języki dla SDK (decyzja właściciela 2026-12-23)
 
