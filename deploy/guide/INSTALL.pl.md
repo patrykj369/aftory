@@ -74,7 +74,7 @@ Wszystkie są wyłączone, dopóki nie ustawisz ich w `.env`. Każde ustawienie 
 
 | Funkcja | Ustawienia | Ruch do przepuszczenia |
 |---|---|---|
-| Dependency-Track i Jira | Adresy w `AFTORY_DEPENDENCY_TRACK_URL_1` i `_2` oraz `AFTORY_JIRA_URL_1` i `_2`. Potem administrator organizacji łączy się w **Integracjach** | `api` i worker do tych serwerów |
+| Dependency-Track i Jira | Adresy w `AFTORY_DEPENDENCY_TRACK_URL_1` i `_2` oraz `AFTORY_JIRA_URL_1` i `_2`. Potem administrator organizacji łączy się w **Ustawienia → Integracje** | `api` i worker do tych serwerów |
 | Śledzenie publicznych advisory (OSV, NVD, Microsoft, CISA KEV) | `AFTORY_ADVISORY_*` | Worker do hostów z `AFTORY_ADVISORY_HOSTS`. Nic o Twoich produktach nie wychodzi. Bez internetu użyj lokalnej kopii plików |
 | Alerty bezpieczeństwa e-mailem i SMS-em | `AFTORY_ALERT_SMTP_*`, `AFTORY_ALERT_SMS_*` | `api` i worker do serwera poczty i bramki SMS |
 | Komunikaty do klientów | `AFTORY_COMMS_*`, ten sam serwer poczty | Jak wyżej. Nic nie wychodzi bez akceptacji osoby |
@@ -127,8 +127,8 @@ Demo ma trzy buildy małej aplikacji, w tym dwa z podatną biblioteką, i cztere
 
 1. `./aftoryctl create-tenant demo "Demo"`, potem otwórz link i przyjmij zaproszenie. W **Ustawienia → Członkowie** nadaj sobie przez **Zmień role** także rolę menedżera bezpieczeństwa: tylko ona zatwierdza oceny.
 2. **Produkty:** dodaj produkt o identyfikatorze `lab-app`.
-3. `./aftoryctl demo prepare ./demo-out`, potem zaimportuj trzy pliki CSV w **Instalacjach**.
-4. **Integracje:** dodaj dwa źródła, „Demo pipeline” (rodzaj pipeline) i „Demo collector” (rodzaj collector). Obu daj instalacje klientów A, B i C. D celowo zostaje bez źródła. Skopiuj oba tokeny.
+3. `./aftoryctl demo prepare ./demo-out`, potem zaimportuj trzy pliki CSV w **Klienci i instalacje → Instalacje**.
+4. **Ustawienia → Integracje:** dodaj dwa źródła: „Demo pipeline” (typ Pipeline, dane Pipeline) i „Demo collector” (typ Kolektor, dane Pomiar działającej wersji). Na stronie każdego zaznacz w Zakresie instalacje klientów A, B i C, w Stanie naciśnij Aktywuj, a w Podłączeniu wydaj poświadczenie. D celowo zostaje bez źródła. Skopiuj oba tokeny.
 5. `./aftoryctl demo send` pyta o oba tokeny i ich nie zapisuje. Jeśli certyfikat pochodzi z urzędu, którego ten komputer nie zna: `AFTORY_DEMO_CACERT=tls/ca/<plik>.crt ./aftoryctl demo send`.
 6. W wydaniach b101 i b103 zaimportuj `demo/findings/lab-app-b101.json` i `lab-app-b103.json`.
 7. Oceń GHSA-5crp-9r3c-p9vr i zatwierdź każdą ocenę: b101 i b103 podatne, b102 naprawione. Dla b102 żaden skaner nic nie zgłasza, więc wpisz identyfikator w **Oceń podatność spoza listy**. „Naprawione” wymaga odwołania do dowodu, np. „SBOM rewizja 1, Newtonsoft.Json 13.0.1”.

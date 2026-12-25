@@ -24,9 +24,9 @@ Docker uruchamia ponownie usługę, która padła. Dla własnego monitoringu w s
 | `jobs_dead_lettered` | Zadanie wyczerpało wszystkie próby. Nic nie jest ponawiane po cichu | Przyczyna jest w logu workera. Usuń ją, potem powtórz zadanie |
 | `outbox_lag` | Zdarzenie czeka na ocenę ponad 2 minuty | Normalne po awarii, gdy wszystkie kolektory zgłaszają się naraz. Jeśli zostaje: wysyłaj heartbeat rzadziej albo dodaj workera (§5) |
 | `outbox_quarantined` | Zdarzenie nie udało się w żadnej próbie | Zgłoś to jako błąd, z numerem wiadomości z logu workera. Może brakować oceny |
-| `dependency_track_stale`, `dependency_track_failing` | Nie było udanej synchronizacji albo ostatnia się nie udała | Zobacz błąd w **Integracjach**. Zwykle serwer jest nieosiągalny albo klucz wygasł. Wcześniejsze znaleziska zostają |
-| `ingest_rejections` | Odrzucono ponad 20% zdarzeń z ostatniej godziny | Zobacz źródło w **Integracjach**: za wąski zakres, odwołany token albo zły zegar na serwerze, który raportuje |
-| `advisory_source_stale`, `advisory_source_failing` | Publiczne advisory nie dotarły od 3 godzin albo ostatnie pobranie się nie udało | Zobacz błąd w **Monitoringu podatności**. Zwykle to zapora albo brak hosta w `AFTORY_ADVISORY_HOSTS`. Aftory próbuje ponownie samo i niczego nie gubi |
+| `dependency_track_stale`, `dependency_track_failing` | Nie było udanej synchronizacji albo ostatnia się nie udała | Zobacz błąd w **Ustawienia → Integracje**. Zwykle serwer jest nieosiągalny albo klucz wygasł. Wcześniejsze znaleziska zostają |
+| `ingest_rejections` | Odrzucono ponad 20% zdarzeń z ostatniej godziny | Zobacz źródło w **Ustawienia → Integracje**: za wąski zakres, odwołany token albo zły zegar na serwerze, który raportuje |
+| `advisory_source_stale`, `advisory_source_failing` | Publiczne advisory nie dotarły od 3 godzin albo ostatnie pobranie się nie udało | Zobacz błąd w **Ustawienia → Źródła podatności**. Zwykle to zapora albo brak hosta w `AFTORY_ADVISORY_HOSTS`. Aftory próbuje ponownie samo i niczego nie gubi |
 
 Te alarmy są dla Ciebie. Organizacje ustawiają własne alerty w aplikacji. Nie powiedzą one, że worker stanął, bo wysyła je właśnie worker.
 
@@ -71,11 +71,11 @@ Retention__CompactAfterDays=180
 
 | Co | Gdzie patrzeć |
 |---|---|
-| Alerty e-mailem lub SMS-em | **Reguły alertów** pokazują, które kanały są ustawione i ile wiadomości z 7 dni się nie udało. Każdy alert podaje przyczynę. Wiadomość próbna w **Moich kanałach alertów** sprawdza całą drogę |
+| Alerty e-mailem lub SMS-em | **Ustawienia → Alerty i powiadomienia** pokazują, które kanały są ustawione i ile wiadomości z 7 dni się nie udało. Każdy alert podaje przyczynę. Wiadomość próbna w **Ustawienia → Moje kanały alertów** sprawdza całą drogę |
 | Komunikaty do klientów | Wiadomości w komunikacie pokazują stan każdej. `unknown` znaczy, że połączenie zerwało się w trakcie wysyłania: zapytaj odbiorcę, zanim wyślesz ponownie |
-| Wiadomości na Slacka, Teams albo do własnego odbiorcy | **Powiadomienia** pokazują nieudane. Potem sprawdź zaporę kontenera `worker` i `AFTORY_WEBHOOK_HOSTS` |
+| Wiadomości na Slacka, Teams albo do własnego odbiorcy | Webhooki w **Ustawienia → Alerty i powiadomienia** pokazują nieudane. Potem sprawdź zaporę kontenera `worker` i `AFTORY_WEBHOOK_HOSTS` |
 | Strona klienta | Przyczyna jest przy każdym linku, na przykład `unreachable` albo `token`. Aftory wysyła dane ponownie samo |
 | Integracje, logowanie albo poczta z błędem certyfikatu | Serwer ma certyfikat z Twojego własnego urzędu: zobacz [INSTALL.pl.md](INSTALL.pl.md) §3 |
-| AI | Strona AI podaje przyczynę dla każdej funkcji: brak adaptera, brak zgody, wyczerpany limit. `egress_refused` to adres poza dozwolonymi sieciami, a `model_missing` to model, którego nie ma na serwerze. Po 5 błędach z rzędu Aftory czeka 5 minut. Promptów i odpowiedzi nigdy nie ma w logach |
+| AI | **Ustawienia → AI** podaje przyczynę dla każdej funkcji: brak adaptera, brak zgody, wyczerpany limit. `egress_refused` to adres poza dozwolonymi sieciami, a `model_missing` to model, którego nie ma na serwerze. Po 5 błędach z rzędu Aftory czeka 5 minut. Promptów i odpowiedzi nigdy nie ma w logach |
 
 Gdy potrzebujesz pomocy, wyślij wersję, wynik `./aftoryctl status` i wiersze logu wokół problemu. Nigdy nie wysyłaj `.env`, kopii ani nazw swoich klientów.

@@ -1032,7 +1032,7 @@ function RecipientsPanel({
                     )}
                     {c.included && c.contactProblem && (
                       <span className="hint block">
-                        <Link href={`/customers/${c.customerId}`}>{t('notices.fixContacts')}</Link>
+                        <Link href={`/customers/${c.customerId}?tab=contact`}>{t('notices.fixContacts')}</Link>
                       </span>
                     )}
                   </td>

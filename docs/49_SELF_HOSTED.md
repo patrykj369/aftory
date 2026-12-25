@@ -196,7 +196,9 @@ Logowanie przez prawdziwego dostawcę OIDC sprawdza T-HOST-02 (§8a). Poza teste
 
 `scripts/first-day/run.sh` instaluje paczkę według [INSTALL.md](../deploy/guide/INSTALL.md) obok prawdziwego Keycloaka, którego certyfikat pochodzi z prywatnego urzędu, i przechodzi w przeglądarce przez §7 tej instrukcji, a potem przez całą kampanię aż do pakietu dowodowego dla klienta. Wszystko, co robi administrator, dzieje się przez interfejs. Dane syntetyczne, osobny projekt Compose, porty 127.0.0.1:28080/28443/28444; na końcu wszystko jest usuwane. Wynik i zrzuty ekranu: `artifacts/first-day/`. Potrzebuje Playwrighta z Chromium, dlatego nie należy do `check.sh`; uruchamia się go przed wydaniem.
 
-Przebieg 2026-12-24: **20/20 PASS**.
+Nazwy przycisków, zakładek i ekranów, których używa test, oraz ścieżki w instrukcjach operatora porównuje z tekstami aplikacji `src/Web/src/i18n/screenNames.test.ts`, w zwykłej bramce. Po zmianie nazwy ekranu trzeba więc poprawić też te miejsca, a nie dopiero przed wydaniem.
+
+Przebieg 2026-12-25, po uproszczeniu ekranów (PSCP-129–134): **20/20 PASS**.
 
 | Krok | Oczekiwane |
 |---|---|

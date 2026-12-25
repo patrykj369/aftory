@@ -45,12 +45,9 @@ Status: proponowany backlog v0.7. Zadania niżej są otwarte; ukończone przenie
 
 | ID | P | Zadanie | Zależności | AC / wymagania |
 |---|---|---|---|---|
-| PSCP-126 | P0 | Pipeline paczek dla klientów na GitHub Releases | 056, 104 | Polecenie właściciela 2026-12-24, ADR-037. Na żądanie: bramka, instalacja i aktualizacja (T-HOST-01), paczki ze skanem obrazów, pierwszy dzień klienta na tej samej paczce (T-HOST-02), podpis pochodzenia i szkic wydania; publikuje właściciel. Bez numeru wersji przebieg próbny. Bez kosztów. Zostaje po scaleniu: pierwszy szkic z prawdziwą wersją, bo tego kroku nie da się sprawdzić z PR ([docs/49 §7](docs/49_SELF_HOSTED.md)) |
 | PSCP-112 | P0 | Pierwsze publiczne wydanie i odzew rynku | 104, 058, 113, 072, 073 | Decyzja właściciela 2026-12-23 (docs/16 §6d), zastępuje pilotaże (PSCP-055, usunięte): paczka po bramce G3 (docs/50 §1) na GitHub Releases, strona i marketing (PSCP-076), potem obserwacja odzewu firm: zgłoszenia, pytania, prośby o licencję, bez śledzenia użytkowników. Wydanie i publikacja tylko po zgodzie właściciela |
 | PSCP-121 | P1 | Potwierdzona tożsamość podatności | 120 | Propozycja, czeka na decyzję właściciela i ADR: osoba potwierdza, że dwa numery to jedna podatność; od tej chwili oceny, alerty i kampanie liczą je razem, z historią i możliwością cofnięcia. Bez potwierdzenia nic się nie łączy (FR-030) |
 | PSCP-114 | P1 | Usługa odnawiania licencji i płatność kartą | 113, 058 | ADR-035. Mała usługa właściciela poza Aftory: po opłaceniu wydaje klucz i wysyła go e-mailem, po kolejnej opłacie oddaje nowszy klucz po numerze licencji, po końcu abonamentu przestaje. Najpierw sprawdzić, czy operator płatności (np. Stripe) obsłuży właściciela w jego formie prawnej, i warunki sprzedaży przez internet. Wymaga hostingu, konta u operatora i wersji 1.0 umów; bez decyzji właściciela nie zaczynać |
-
-| PSCP-058 | P0 | Model Community i umowy komercyjne, prawa SDK, warunki dystrybucji | — | docs/14, ADR-024; oddzielna licencja/zgoda, limit i definicje, bez modyfikacji PolyForm i bez billing. Stan 2026-12-23: analiza przepisów i projekty Community, umowy i warunków wkładów w docs/79 (PR #82), bez przeglądu prawnika (docs/16 §6d); 2026-12-24 doszły wersje angielskie i przepisy o zakupie przez internet (docs/79 §3c, PR #102); właściciel zaakceptował treść 2026-12-24: wersja 1.0 w `legal/`, w paczce i cennik na stronie, w PR |
 
 ## M6 — rozwój po MVP (decyzje właściciela 2026-12-10, docs/16 §6a)
 

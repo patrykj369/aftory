@@ -74,7 +74,7 @@ All of them are off until you set them in `.env`. The file explains every settin
 
 | Feature | Settings | Traffic to allow |
 |---|---|---|
-| Dependency-Track and Jira | The addresses in `AFTORY_DEPENDENCY_TRACK_URL_1` and `_2`, `AFTORY_JIRA_URL_1` and `_2`. An administrator of the organisation then connects under **Integrations** | `api` and worker to these servers |
+| Dependency-Track and Jira | The addresses in `AFTORY_DEPENDENCY_TRACK_URL_1` and `_2`, `AFTORY_JIRA_URL_1` and `_2`. An administrator of the organisation then connects under **Settings → Integrations** | `api` and worker to these servers |
 | Following public advisories (OSV, NVD, Microsoft, CISA KEV) | `AFTORY_ADVISORY_*` | Worker to the hosts in `AFTORY_ADVISORY_HOSTS`. Nothing about your products is sent. Without internet, use a local copy of the files |
 | Security alerts by e-mail and SMS | `AFTORY_ALERT_SMTP_*`, `AFTORY_ALERT_SMS_*` | `api` and `worker` to your mail relay and SMS gateway |
 | Notices to customers | `AFTORY_COMMS_*`, with the same mail relay | As above. Nothing is sent without a person's approval |
@@ -125,10 +125,10 @@ Check by hand once: signing in through your identity provider, accepting an invi
 
 The demo has three builds of a small application, two of them with a vulnerable library, and four customers with five servers. Use a separate organisation for it.
 
-1. `./aftoryctl create-tenant demo "Demo"`, then open the link and accept the invitation. Under **Organisation → Members**, use **Change roles** to give yourself the role Security manager as well: only this role approves assessments.
+1. `./aftoryctl create-tenant demo "Demo"`, then open the link and accept the invitation. Under **Settings → Members**, use **Change roles** to give yourself the role Security manager as well: only this role approves assessments.
 2. **Products:** add a product with the identifier `lab-app`.
-3. `./aftoryctl demo prepare ./demo-out`, then import the three CSV files under **Installations**.
-4. **Integrations:** add two sources, “Demo pipeline” (kind pipeline) and “Demo collector” (kind collector). Give both the installations of customers A, B and C. Leave D without a source on purpose. Copy both tokens.
+3. `./aftoryctl demo prepare ./demo-out`, then import the three CSV files under **Customers → Installations**.
+4. **Settings → Integrations:** add two sources: “Demo pipeline” (type Pipeline, data Pipeline) and “Demo collector” (type Collector, data Running version). On the page of each, select the installations of customers A, B and C under Scope, press Activate under Status, and issue a credential under Connection. Leave D without a source on purpose. Copy both tokens.
 5. `./aftoryctl demo send` asks for the two tokens and does not store them. If your certificate comes from an authority this machine does not know: `AFTORY_DEMO_CACERT=tls/ca/<file>.crt ./aftoryctl demo send`.
 6. In the releases b101 and b103, import `demo/findings/lab-app-b101.json` and `lab-app-b103.json`.
 7. Assess GHSA-5crp-9r3c-p9vr and approve each assessment: b101 and b103 are affected, b102 is fixed. No scanner reports anything for b102, so type the identifier under **Assess a vulnerability not on the list**. “Fixed” needs an evidence reference, for example “SBOM revision 1, Newtonsoft.Json 13.0.1”.

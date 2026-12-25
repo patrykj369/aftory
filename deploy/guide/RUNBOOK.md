@@ -24,9 +24,9 @@ Docker restarts a service that crashes. For your own monitoring inside the netwo
 | `jobs_dead_lettered` | A task used up all its attempts. Nothing is retried silently | The reason is in the worker's log. Remove the cause, then repeat the task |
 | `outbox_lag` | An event has waited over 2 minutes to be assessed | Normal after an outage, when all collectors report at once. If it stays: send heartbeats less often, or add a worker (§5) |
 | `outbox_quarantined` | An event failed on every attempt | Report it as a bug, with the message number from the worker's log. An assessment may be missing |
-| `dependency_track_stale`, `dependency_track_failing` | No successful synchronisation, or the last one failed | See the error under **Integrations**. Usually the server is unreachable or the key has expired. Earlier findings stay |
-| `ingest_rejections` | Over 20% of the events in the last hour were refused | See the source under **Integrations**: a scope that is too narrow, a revoked token, or a wrong clock on the reporting server |
-| `advisory_source_stale`, `advisory_source_failing` | Public advisories have not arrived for 3 hours, or the last download failed | See the error under **Advisory monitoring**. Usually your firewall, or a host missing in `AFTORY_ADVISORY_HOSTS`. Aftory tries again by itself and loses nothing |
+| `dependency_track_stale`, `dependency_track_failing` | No successful synchronisation, or the last one failed | See the error under **Settings → Integrations**. Usually the server is unreachable or the key has expired. Earlier findings stay |
+| `ingest_rejections` | Over 20% of the events in the last hour were refused | See the source under **Settings → Integrations**: a scope that is too narrow, a revoked token, or a wrong clock on the reporting server |
+| `advisory_source_stale`, `advisory_source_failing` | Public advisories have not arrived for 3 hours, or the last download failed | See the error under **Settings → Vulnerability sources**. Usually your firewall, or a host missing in `AFTORY_ADVISORY_HOSTS`. Aftory tries again by itself and loses nothing |
 
 These alarms are for you. Organisations set up their own alerts in the application. They cannot tell you that the worker has stopped, because the worker sends them.
 
@@ -71,11 +71,11 @@ Retention__CompactAfterDays=180
 
 | What | Where to look |
 |---|---|
-| Alerts by e-mail or SMS | **Alert rules** shows which channels are set up and how many messages failed in the last 7 days. Each alert shows the reason. The test message in **My alert channels** checks the whole way |
+| Alerts by e-mail or SMS | **Settings → Alerts and notifications** shows which channels are set up and how many messages failed in the last 7 days. Each alert shows the reason. The test message in **Settings → My alert channels** checks the whole way |
 | Notices to customers | The messages of the notice show the state of each one. `unknown` means that the connection broke during sending: ask the recipient before you send it again |
-| Messages to Slack, Teams or your own receiver | **Notifications** shows failed ones. Then check the firewall of the `worker` container and `AFTORY_WEBHOOK_HOSTS` |
+| Messages to Slack, Teams or your own receiver | The webhooks in **Settings → Alerts and notifications** show failed ones. Then check the firewall of the `worker` container and `AFTORY_WEBHOOK_HOSTS` |
 | The customer's page | The reason is next to each link, for example `unreachable` or `token`. Aftory sends the data again by itself |
 | Integrations, sign-in or mail with a certificate error | The server uses a certificate from your own authority: see [INSTALL.md](INSTALL.md) §3 |
-| AI | The AI page gives the reason for each feature: no adapter, no consent, a used-up limit. `egress_refused` means an address outside the networks you allowed, `model_missing` a model that is not on the server. After 5 failures in a row, Aftory waits 5 minutes. Prompts and answers are never in the logs |
+| AI | **Settings → AI** gives the reason for each feature: no adapter, no consent, a used-up limit. `egress_refused` means an address outside the networks you allowed, `model_missing` a model that is not on the server. After 5 failures in a row, Aftory waits 5 minutes. Prompts and answers are never in the logs |
 
 If you need help, send the version, the output of `./aftoryctl status` and the log lines around the problem. Never send `.env`, a backup, or the names of your customers.
