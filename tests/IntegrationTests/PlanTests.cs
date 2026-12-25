@@ -213,4 +213,82 @@ public class PlanTests(PostgresApiFactory factory) : IClassFixture<PostgresApiFa
         Assert.Equal(nextApproval.Tasks.Length, nextApproval.Created + nextApproval.Reused);
         Assert.DoesNotContain(nextApproval.Tasks, t => t.Id == task.Id);
     }
+
+    private sealed record CompanyGapDto(Guid Id, Guid CampaignId, string Resolution, bool Coverable, string[] ExclusionReasons);
+    private sealed record CompanyCheckDto(string Id, Guid ActionId, Guid? InstallationId, Guid? CampaignId, int Minutes, Guid[] GapIds);
+    private sealed record CompanyPointDto(int BudgetMinutes, int Minutes, int Covered, string Mode, string[] CheckIds);
+    private sealed record CompanyDto(CampaignRef[] Campaigns, CompanyGapDto[] Gaps, CompanyCheckDto[] Checks, CompanyPointDto[] Points, string InputDigest,
+        int MoreCampaigns);
+    private sealed record CompanyApprovalDto(Guid PlanId, TaskDto[] Tasks, int Created, int Reused);
+
+    [Fact]
+    public async Task Company_planner_pays_once_for_a_check_that_answers_two_campaigns_and_approves_only_what_was_seen()
+    {
+        const string other = "CVE-2021-44228";
+        var lab = await LabAsync();
+        var release = (await lab.Admin.GetFromJsonAsync<System.Text.Json.Nodes.JsonNode>(U($"/api/v1/products/{lab.Product}/releases")))!["items"]![0]!["id"]!.GetValue<Guid>();
+        var put = new HttpRequestMessage(HttpMethod.Put, U($"/api/v1/releases/{release}/assessments/{other}"))
+        {
+            Content = JsonContent.Create(new { outcome = "affected", reason = "The logger is loaded.", evidenceRefs = new[] { "SEC-2" } }),
+        };
+        put.Headers.IfMatch.Add(new System.Net.Http.Headers.EntityTagHeaderValue("\"0\""));
+        Assert.Equal(HttpStatusCode.OK, (await lab.Admin.SendAsync(put)).StatusCode);
+
+        var empty = await Expect<CompanyDto>(await lab.Viewer.GetAsync(U("/api/v1/planner")));
+        Assert.Empty(empty.Campaigns);
+        Assert.Empty(Assert.Single(empty.Points).CheckIds);
+
+        var ids = new List<Guid>();
+        foreach (var (vulnerability, due) in new[] { (Ghsa, 30), (other, 5) })
+        {
+            ids.Add((await Expect<CampaignDetail>(await lab.Admin.PostAsJsonAsync(U("/api/v1/campaigns"),
+                new { productId = lab.Product, vulnerabilityId = vulnerability, ownerRef = "security-lead", dueAt = DateTimeOffset.UtcNow.AddDays(due) }),
+                HttpStatusCode.Created)).Campaign.Id);
+        }
+
+        var monitoring = await Expect<ActionDto>(await lab.Admin.PostAsJsonAsync(U("/api/v1/actions"),
+            new { name = "Monitoring export", type = "monitoring_read", ownerRef = "ops", costMode = "once", expectedMinutes = 30 }), HttpStatusCode.Created);
+        await Expect<ActionDto>(await lab.Admin.PostAsJsonAsync(U("/api/v1/actions"),
+            new { name = "Customer report", type = "customer_report", ownerRef = "account-team", expectedMinutes = 60 }), HttpStatusCode.Created);
+
+        // The campaign due first stands first; the bulk read answers both campaigns for 30 minutes, not 60.
+        var view = await Expect<CompanyDto>(await lab.Viewer.GetAsync(U("/api/v1/planner")));
+        Assert.Equal([ids[1], ids[0]], view.Campaigns.Select(c => c.Id));
+        Assert.Equal((8, 0), (view.Gaps.Length, view.MoreCampaigns));
+        var read = Assert.Single(view.Checks);
+        Assert.Equal((monitoring.Id, 30, 4), (read.ActionId, read.Minutes, read.GapIds.Length));
+        Assert.Equal(2, view.Gaps.Where(g => read.GapIds.Contains(g.Id)).Select(g => g.CampaignId).Distinct().Count());
+        Assert.All(view.Gaps.Where(g => !g.Coverable), g => Assert.Contains("customer_contact_not_allowed", g.ExclusionReasons));
+        Assert.Equal((30, 4, "optimal"), (view.Points[^1].Minutes, view.Points[^1].Covered, view.Points[^1].Mode));
+
+        var all = await Expect<CompanyDto>(await lab.Viewer.GetAsync(U("/api/v1/planner?allowCustomerContact=true&allowOfflineReports=true")));
+        Assert.Equal((8, 120), (all.Points[^1].Covered, all.Points[^1].Minutes));
+        Assert.NotEqual(view.InputDigest, all.InputDigest);
+
+        Task<HttpResponseMessage> Approve(HttpClient who, int minutes, string digest) => who.PostAsJsonAsync(U("/api/v1/planner/approve"),
+            new { minutesBudget = minutes, allowCustomerContact = false, allowOfflineReports = false, inputDigest = digest });
+        Assert.Equal(HttpStatusCode.Forbidden, (await Approve(lab.Viewer, 30, view.InputDigest)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Approve(lab.Admin, -1, view.InputDigest)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await Approve(lab.Admin, 10, view.InputDigest)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await Approve(lab.Admin, 30, all.InputDigest)).StatusCode);
+
+        // The menu counts running campaigns for everybody, and reports of vulnerabilities only for those who handle them.
+        var waiting = (await lab.Viewer.GetFromJsonAsync<System.Text.Json.Nodes.JsonNode>(U("/api/v1/waiting")))!;
+        Assert.Equal((2, 0), (waiting["campaigns"]!["count"]!.GetValue<int>(), waiting["campaigns"]!["urgent"]!.GetValue<int>()));
+        Assert.Null(waiting["reports"]);
+        Assert.Equal(0, (await lab.Admin.GetFromJsonAsync<System.Text.Json.Nodes.JsonNode>(U("/api/v1/waiting")))!["reports"]!["count"]!.GetValue<int>());
+
+        // One piece of work is one task, in the campaign due first; approving again creates nothing.
+        var approved = await Expect<CompanyApprovalDto>(await Approve(lab.Admin, 30, view.InputDigest));
+        Assert.Equal((1, 0), (approved.Created, approved.Reused));
+        Assert.Equal(("Monitoring export", "ops"), (approved.Tasks[0].Title, approved.Tasks[0].OwnerRef));
+        Assert.Single((await Expect<CampaignDetail>(await lab.Viewer.GetAsync(U($"/api/v1/campaigns/{ids[1]}")))).Tasks);
+        Assert.Empty((await Expect<CampaignDetail>(await lab.Viewer.GetAsync(U($"/api/v1/campaigns/{ids[0]}")))).Tasks);
+        var again = await Expect<CompanyApprovalDto>(await Approve(lab.Admin, 30, view.InputDigest));
+        Assert.Equal((0, 1), (again.Created, again.Reused));
+
+        // A changed price means a different plan than the one on the screen.
+        await Expect<ActionDto>(await lab.Admin.PatchAsJsonAsync(U($"/api/v1/actions/{monitoring.Id}"), new { revision = 1, expectedMinutes = 45 }));
+        Assert.Equal(HttpStatusCode.Conflict, (await Approve(lab.Admin, 30, view.InputDigest)).StatusCode);
+    }
 }

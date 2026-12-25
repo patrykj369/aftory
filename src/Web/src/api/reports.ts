@@ -50,7 +50,13 @@ export interface Overview {
     state: InstallationState;
     validUntil: string;
   }[];
-  sources: { id: string; name: string; status: string; issue: 'not_activated' | 'suspended' | 'never_seen' | 'silent' | 'quarantining' | 'degraded'; lastSeenAt: string | null }[];
+  sources: {
+    id: string;
+    name: string;
+    status: string;
+    issue: 'not_activated' | 'suspended' | 'never_seen' | 'silent' | 'quarantining' | 'degraded';
+    lastSeenAt: string | null;
+  }[];
   jobs: { failing: number; deadLettered: number };
   evaluatedAt: string;
 }
@@ -81,3 +87,19 @@ export async function downloadReport(tenantId: string, report: CampaignReport, f
   a.click();
   URL.revokeObjectURL(url);
 }
+
+/** What waits in one part of the menu, and how much of it is urgent or late. */
+export interface Waiting {
+  count: number;
+  urgent: number;
+}
+
+export interface WaitingCounts {
+  alerts: Waiting;
+  campaigns: Waiting;
+  /** Null for a role that may not see vulnerability reports. */
+  reports: Waiting | null;
+  cra: Waiting;
+}
+
+export const getWaiting = (tenantId: string, signal?: AbortSignal) => api<WaitingCounts>('/waiting', { tenantId, signal });

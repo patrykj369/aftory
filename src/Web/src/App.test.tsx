@@ -47,10 +47,7 @@ it.each([
   expect(screen.getByRole('link', { name: 'Go to the overview' }).getAttribute('href')).toBe('/');
 });
 
-it.each([
-  ['/planner?campaignId=c1', '/campaigns/c1?tab=plan'],
-  ['/planner', '/campaigns'],
-])('leads the old address %s to %s', async (from, to) => {
+it.each([['/planner?campaignId=c1', '/campaigns/c1?tab=plan']])('leads the old address %s to %s', async (from, to) => {
   open(from, 'operator');
   await vi.waitFor(() => expect(window.location.pathname + window.location.search).toBe(to));
 });

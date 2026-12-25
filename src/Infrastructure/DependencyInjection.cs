@@ -191,6 +191,7 @@ public static class DependencyInjection
         services.AddScoped<IJobHandler, Communications.NoticeDeliveryHandler>();
         Ai.AiRegistration.AddAftoryAi(services, configuration.GetSection("Ai").Get<Ai.AiOptions>() ?? new Ai.AiOptions());
         services.AddScoped<Campaigns.Overview>();
+        services.AddScoped<Reporting.WaitingCounts>();
         services.AddSingleton<Campaigns.CampaignReviewSweep>();
         foreach (var type in new[] { "node.evaluated", "assessment.approved", "assessment.review_required", "installation.scope_changed", "policy.changed",
             "source.trust_changed", "campaign.exception_revoked", "vulnerability.identity_changed" })
@@ -200,6 +201,7 @@ public static class DependencyInjection
         }
         services.AddScoped<Planning.ActionCatalog>();
         services.AddScoped<Planning.PlanService>();
+        services.AddScoped<Planning.CompanyPlanner>();
         services.AddScoped<IJobHandler, Planning.PlanComputeHandler>();
         foreach (var type in new[] { "evidence.received", "source.trust_changed", "installation.scope_changed", "policy.changed" })
         {

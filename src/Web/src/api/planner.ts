@@ -3,20 +3,9 @@
 import { api } from './client';
 
 export type ActionType =
-  | 'monitoring_read'
-  | 'api_bulk_read'
-  | 'runtime_measurement'
-  | 'identity_verification'
-  | 'customer_report'
-  | 'topology_confirmation'
-  | 'assessment_review';
+  'monitoring_read' | 'api_bulk_read' | 'runtime_measurement' | 'identity_verification' | 'customer_report' | 'topology_confirmation' | 'assessment_review';
 export type GapResolution =
-  | 'measure_runtime'
-  | 'restart_and_measure'
-  | 'register_or_identify_release'
-  | 'approve_assessment'
-  | 'revise_assessment'
-  | 'confirm_topology';
+  'measure_runtime' | 'restart_and_measure' | 'register_or_identify_release' | 'approve_assessment' | 'revise_assessment' | 'confirm_topology';
 export type CostMode = 'once' | 'per_installation';
 export type ConstraintKind = 'no_customer_contact' | 'action_unavailable';
 
@@ -136,13 +125,10 @@ export const createAction = (tenantId: string, input: ActionInput) => api<Catalo
 export const updateAction = (tenantId: string, actionId: string, revision: number, changes: { expectedMinutes?: number; active?: boolean }) =>
   api<CatalogAction>(`/actions/${enc(actionId)}`, { method: 'PATCH', tenantId, body: { revision, ...changes } });
 
-export const listConstraints = (tenantId: string, signal?: AbortSignal) =>
-  api<{ items: PlanningConstraint[] }>('/planning-constraints', { tenantId, signal });
+export const listConstraints = (tenantId: string, signal?: AbortSignal) => api<{ items: PlanningConstraint[] }>('/planning-constraints', { tenantId, signal });
 
-export const createConstraint = (
-  tenantId: string,
-  input: { kind: ConstraintKind; customerId: string; actionId?: string; reason: string },
-) => api<PlanningConstraint>('/planning-constraints', { method: 'POST', tenantId, body: input });
+export const createConstraint = (tenantId: string, input: { kind: ConstraintKind; customerId: string; actionId?: string; reason: string }) =>
+  api<PlanningConstraint>('/planning-constraints', { method: 'POST', tenantId, body: input });
 
 export const removeConstraint = (tenantId: string, constraintId: string, reason: string) =>
   api<PlanningConstraint>(`/planning-constraints/${enc(constraintId)}/remove`, { method: 'POST', tenantId, body: { reason } });
@@ -210,3 +196,69 @@ export const getPlan = (tenantId: string, planId: string, signal?: AbortSignal) 
 
 export const approvePlan = (tenantId: string, planId: string) =>
   api<{ plan: Plan; tasks: { id: string }[]; created: number; reused: number }>(`/plans/${enc(planId)}/approve`, { method: 'POST', tenantId });
+
+// The gap planner across every running campaign (PSCP-143): one read answers for a whole range of time budgets.
+export interface CompanyGap {
+  id: string;
+  campaignId: string;
+  installationId: string;
+  installationExternalId: string;
+  nodeExternalId: string | null;
+  reason: string;
+  resolution: GapResolution;
+  coverable: boolean;
+  exclusionReasons: string[];
+}
+
+export interface CompanyCheck {
+  id: string;
+  actionId: string;
+  actionName: string;
+  actionType: ActionType;
+  ownerRef: string;
+  installationId: string | null;
+  installationExternalId: string | null;
+  /** Set only for reviewing assessments, which answers one vulnerability. */
+  campaignId: string | null;
+  minutes: number;
+  waitHours: number | null;
+  requiresCustomerContact: boolean;
+  gapIds: string[];
+}
+
+export interface CompanyPoint {
+  budgetMinutes: number;
+  minutes: number;
+  covered: number;
+  mode: 'optimal' | 'heuristic';
+  checkIds: string[];
+}
+
+export interface CompanyPlanner {
+  campaigns: { id: string; title: string; vulnerabilityIdentifier: string; productId: string; productName: string; dueAt: string | null; gaps: number }[];
+  gaps: CompanyGap[];
+  checks: CompanyCheck[];
+  points: CompanyPoint[];
+  stepMinutes: number;
+  inputDigest: string;
+  moreCampaigns: number;
+  evaluatedAt: string;
+}
+
+export interface CompanySettings {
+  allowCustomerContact: boolean;
+  allowOfflineReports: boolean;
+}
+
+export const getCompanyPlanner = (tenantId: string, settings: CompanySettings, signal?: AbortSignal) =>
+  api<CompanyPlanner>(`/planner?allowCustomerContact=${settings.allowCustomerContact}&allowOfflineReports=${settings.allowOfflineReports}`, {
+    tenantId,
+    signal,
+  });
+
+export const approveCompanyPlan = (tenantId: string, input: CompanySettings & { minutesBudget: number; inputDigest: string }) =>
+  api<{ planId: string; tasks: { id: string; campaignId: string }[]; created: number; reused: number }>('/planner/approve', {
+    method: 'POST',
+    tenantId,
+    body: input,
+  });

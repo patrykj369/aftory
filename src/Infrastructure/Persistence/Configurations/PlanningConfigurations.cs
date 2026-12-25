@@ -139,3 +139,29 @@ internal sealed class CampaignPlanConfiguration : IEntityTypeConfiguration<Campa
             .HasPrincipalKey(c => new { c.TenantId, c.Id }).OnDelete(DeleteBehavior.Restrict);
     }
 }
+
+internal sealed class CompanyPlanConfiguration : IEntityTypeConfiguration<CompanyPlan>
+{
+    public void Configure(EntityTypeBuilder<CompanyPlan> b)
+    {
+        b.ToTable("company_plans", t => t.HasCheckConstraint("ck_company_plans_budget", "budget_minutes >= 0"));
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).HasColumnName("id");
+        b.Property(x => x.TenantId).HasColumnName("tenant_id");
+        b.Property(x => x.BudgetMinutes).HasColumnName("budget_minutes");
+        b.Property(x => x.AllowCustomerContact).HasColumnName("allow_customer_contact");
+        b.Property(x => x.AllowOfflineReports).HasColumnName("allow_offline_reports");
+        b.Property(x => x.Algorithm).HasColumnName("algorithm").HasMaxLength(40);
+        b.Property(x => x.Mode).HasColumnName("mode").HasMaxLength(20);
+        b.Property(x => x.ExpectedMinutes).HasColumnName("expected_minutes");
+        b.Property(x => x.CoveredGaps).HasColumnName("covered_gaps");
+        b.Property(x => x.TotalGaps).HasColumnName("total_gaps");
+        b.Property(x => x.InputDigest).HasColumnName("input_digest").HasMaxLength(64);
+        b.Property(x => x.Snapshot).HasColumnName("snapshot").HasColumnType("jsonb");
+        b.Property(x => x.Result).HasColumnName("result").HasColumnType("jsonb");
+        b.Property(x => x.ApprovedAt).HasColumnName("approved_at");
+        b.Property(x => x.ApprovedBy).HasColumnName("approved_by");
+        b.HasIndex(x => new { x.TenantId, x.ApprovedAt });
+        b.HasOne<Aftory.Domain.Identity.Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
+    }
+}

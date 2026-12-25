@@ -5,14 +5,15 @@
 
 Decyzja właściciela z 2026-12-24: teksty aplikacji są niejasne, za długie i nie używają słów z branży. Ten dokument ustala jedną nazwę na jedno pojęcie, po polsku i angielsku. Obowiązuje w aplikacji (`src/Web/src/i18n`), w raportach HTML i PDF (`ReportWords.cs`) i na stronie publicznej.
 
-Zmieniają się tylko słowa na ekranie. Kody w API, JSON i CSV, nazwy w modelu domenowym i reguły liczenia stanów zostają bez zmian. Dokumenty techniczne mogą dalej używać pojęć domenowych, takich jak węzeł, topologia, luka dowodowa i Evidence Gap Planner.
+Zmieniają się tylko słowa na ekranie. Kody w API, JSON i CSV, nazwy w modelu domenowym i reguły liczenia stanów zostają bez zmian. Dokumenty techniczne mogą dalej używać pojęć domenowych, takich jak węzeł, topologia i luka dowodowa.
 
 ## 1. Słownik
 
 | Kod lub pojęcie domenowe | Po polsku | Po angielsku | Dawniej |
 |---|---|---|---|
-| Evidence Gap Planner | Plan weryfikacji | Verification plan | Planer luk, Gap Planner |
-| gap | Brakujące dane | Missing data | Luki, Gaps |
+| Evidence Gap Planner | Planer luk | Gap planner | Plan weryfikacji (2026-12-24, cofnięte przez właściciela 2026-12-25) |
+| wynik planera, `plan` | Plan weryfikacji | Verification plan | |
+| gap | Luka (w planerze luk), brakujące dane (wszędzie indziej) | Gap, missing data | |
 | node | Serwer | Server | Węzeł, Node |
 | topology | Lista serwerów | Server list | Topologia, zakres węzłów |
 | runtime observation | Pomiar | Measurement | Obserwacja runtime |

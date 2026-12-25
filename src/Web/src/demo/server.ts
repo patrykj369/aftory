@@ -5,7 +5,7 @@
 import type { AlertDetail, SecurityAlert } from '../api/alerts';
 import type { CampaignDetail, CampaignList, CampaignTask, Communication } from '../api/campaigns';
 import type { Me } from '../api/identity';
-import type { CatalogAction, Plan } from '../api/planner';
+import type { CatalogAction, CompanyPlanner, Plan } from '../api/planner';
 import type { Overview } from '../api/reports';
 import { sorted } from '../components/listOrder';
 import type { Locale } from '../i18n/core';
@@ -353,6 +353,37 @@ export function createServer(recording: Recording, locale: () => Locale, now: ()
     return { status: 200, body: { plan: p, tasks, created, reused: tasks.length - created } };
   }
 
+  /** One task per check of the chosen selection, in the campaign it answers that is due first (docs/99). */
+  function approveCompany(input: { minutesBudget: number; allowCustomerContact: boolean; allowOfflineReports: boolean }): Answer {
+    const view = at<CompanyPlanner>(`planner?allowCustomerContact=${input.allowCustomerContact}&allowOfflineReports=${input.allowOfflineReports}`);
+    const point = view.points.reduce((a, b) => (b.budgetMinutes <= input.minutesBudget ? b : a));
+    const campaignOf = new Map(view.gaps.map((g) => [g.id, g.campaignId]));
+    const planId = newId();
+    let created = 0;
+    const tasks = point.checkIds.flatMap((id) => {
+      const check = view.checks.find((c) => c.id === id);
+      const answers = new Set(check?.gapIds.map((g) => campaignOf.get(g)));
+      const campaign = view.campaigns.find((c) => answers.has(c.id));
+      if (!check || !campaign) return [];
+      const title = check.installationExternalId ? `${check.actionName} · ${check.installationExternalId}` : check.actionName;
+      const open = view.campaigns
+        .filter((c) => answers.has(c.id))
+        .flatMap((c) => at<CampaignDetail>(`campaigns/${c.id}`).tasks)
+        .find((x) => x.title === title && (x.status === 'open' || x.status === 'in_progress'));
+      if (open) return [open];
+      created++;
+      return [
+        addTask(campaign.id, {
+          type: check.requiresCustomerContact ? 'contact' : 'verification',
+          title,
+          installationId: check.installationId,
+          ownerRef: check.ownerRef,
+        }),
+      ];
+    });
+    return { status: 200, body: { planId, tasks, created, reused: tasks.length - created } };
+  }
+
   function write(method: string, path: string, body: Item): Answer {
     const [, id = '', step] = /^[a-z-]+\/([^/]+)(?:\/(.+))?$/.exec(path) ?? [];
     const time = now().toISOString();
@@ -395,6 +426,7 @@ export function createServer(recording: Recording, locale: () => Locale, now: ()
       }
     }
     if (path.startsWith('plans/') && step === 'approve') return approve(id);
+    if (path === 'planner/approve') return approveCompany(body as never);
     return { status: 403, body: { detail: 'Not available in the demo.', code: 'demo' }, refused: 'action' };
   }
 

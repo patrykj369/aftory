@@ -11,7 +11,7 @@ Prośba właściciela z 2026-12-24: klient ma bez problemu wiedzieć, krok po kr
 - Po wybraniu instrukcji panel otwiera właściwy ekran, obrysowuje sekcję, o której mówi, i rozwija jej formularz. Osoba pracuje na prawdziwych danych, a panel stoi obok.
 - Gdy ktoś sam kliknie rekord, o który prosi krok, instrukcja idzie dalej za nim. „Dalej” otwiera pierwszy rekord z listy. Gdy lista jest pusta, panel to mówi i pozwala pominąć kroki, które potrzebują rekordu.
 - Kto odejdzie na inny ekran, wraca jednym kliknięciem. Odświeżenie strony nie przerywa instrukcji.
-- Strona **Wszystkie instrukcje** (`/guide`) ma 33 instrukcje w siedmiu grupach, wyszukiwarkę i kroki do przeczytania bez uruchamiania.
+- Strona **Wszystkie instrukcje** (`/guide`) ma ponad 30 instrukcji w siedmiu grupach, wyszukiwarkę i kroki do przeczytania bez uruchamiania.
 - Nowa osoba widzi na Przeglądzie jedno zaproszenie do krótkiego oprowadzenia. Odpowiedź „Nie teraz” usuwa je na stałe w tej przeglądarce. „Pierwsze kroki” administratora mają przy każdym punkcie „Pokaż, jak to zrobić”.
 
 ## 2. Zasady

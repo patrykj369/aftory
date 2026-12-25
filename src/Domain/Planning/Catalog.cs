@@ -146,3 +146,27 @@ public sealed class CampaignPlan : ITenantOwned
     public DateTimeOffset? ApprovedAt { get; set; }
     public Guid? ApprovedBy { get; set; }
 }
+
+/// <summary>
+/// An approved plan across all running campaigns (PSCP-143): what was asked, what the solver saw and which tasks it became.
+/// Written once, at approval; append-only. It changes no state of evidence.
+/// </summary>
+public sealed class CompanyPlan : ITenantOwned
+{
+    public Guid Id { get; init; }
+    public Guid TenantId { get; init; }
+    public int BudgetMinutes { get; init; }
+    public bool AllowCustomerContact { get; init; }
+    public bool AllowOfflineReports { get; init; }
+    public required string Algorithm { get; init; }
+    /// <summary>optimal or heuristic; never optimal without a finished exact search.</summary>
+    public required string Mode { get; init; }
+    public int ExpectedMinutes { get; init; }
+    public int CoveredGaps { get; init; }
+    public int TotalGaps { get; init; }
+    public required string InputDigest { get; init; }
+    public required string Snapshot { get; init; }
+    public required string Result { get; init; }
+    public DateTimeOffset ApprovedAt { get; init; }
+    public Guid? ApprovedBy { get; init; }
+}

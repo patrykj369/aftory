@@ -62,6 +62,8 @@ public sealed class DemoRecording(DemoRecordingFactory factory) : IClassFixture<
     // Real advisories about real libraries; only the company, its products and its customers are invented.
     private const string Newtonsoft = "CVE-2024-21907";
     private const string SystemTextJson = "CVE-2024-30105";
+    private const string SqlClient = "CVE-2024-0056";
+    private const string JsonParser = "CVE-2024-43485";
     private const string Log4Shell = "CVE-2021-44228";
     private const string CommonsText = "CVE-2022-42889";
     private static readonly string? Out = Environment.GetEnvironmentVariable("AFTORY_DEMO_OUT");
@@ -123,7 +125,7 @@ public sealed class DemoRecording(DemoRecordingFactory factory) : IClassFixture<
         new("keldor", "prod", "desk", "production", "4.2.0", "4.2.1", 21, "ok", "core-1", "core-2"),
         new("keldor", "dr", "desk", "other", "4.2.0", "4.2.0", 0, "stale", "dr-1"),
         new("lumbria", "prod", "desk", "production", "4.1.0", "4.2.1", 14, "ok", "lx-01", "lx-02"),
-        new("alder", "gw", "gateway", "production", "1.6.0", "1.6.0", 0, "ok", "gw-1", "gw-2"),
+        new("alder", "gw", "gateway", "production", "1.6.0", "1.6.1", 5, "ok", "gw-1", "gw-2"),
         new("brennik", "gw", "gateway", "production", "1.6.0", "1.6.0", 0, "ok", "gw-1"),
         new("estrel", "gw", "gateway", "production", "1.6.0", "1.6.0", 0, "ok", "gw-1", "gw-2"),
         new("hestmark", "gw", "gateway", "production", "1.5.2", "1.5.2", 0, "stale", "gw-1"),
@@ -297,8 +299,8 @@ public sealed class DemoRecording(DemoRecordingFactory factory) : IClassFixture<
             _products[id] = G((await Post(_admin, "products", new { externalId = id, name }))["id"]);
         }
 
-        await ReleaseAsync(NetRelease("desk", "4.1.0", "Halvorn.Desk", ("Newtonsoft.Json", "12.0.3"), ("Dapper", "2.1.35"), ("Serilog", "3.1.1")));
-        await ReleaseAsync(NetRelease("desk", "4.2.0", "Halvorn.Desk", ("Newtonsoft.Json", "12.0.3"), ("Dapper", "2.1.66"), ("Serilog", "4.2.0")));
+        await ReleaseAsync(NetRelease("desk", "4.1.0", "Halvorn.Desk", ("Newtonsoft.Json", "12.0.3"), ("Microsoft.Data.SqlClient", "5.1.1"), ("Dapper", "2.1.35"), ("Serilog", "3.1.1")));
+        await ReleaseAsync(NetRelease("desk", "4.2.0", "Halvorn.Desk", ("Newtonsoft.Json", "12.0.3"), ("Microsoft.Data.SqlClient", "5.1.2"), ("Dapper", "2.1.66"), ("Serilog", "4.2.0")));
         await ReleaseAsync(NetRelease("gateway", "1.5.2", "Halvorn.Gateway", ("System.Text.Json", "8.0.0"), ("Polly", "8.2.0")));
         await ReleaseAsync(NetRelease("gateway", "1.6.0", "Halvorn.Gateway", ("System.Text.Json", "8.0.3"), ("Polly", "8.5.0")));
         await ReleaseAsync(JavaRelease("connect", "2.8.0", ("org.apache.logging.log4j/log4j-core", "2.14.1"), ("org.apache.commons/commons-text", "1.9")));
@@ -424,7 +426,7 @@ public sealed class DemoRecording(DemoRecordingFactory factory) : IClassFixture<
         _pipeline = await SourceAsync("Azure DevOps", "pipeline", ["pipeline"], _installations.Values);
         foreach (var (name, type, minutes, mode, contact) in new[]
         {
-            ("Read the monitoring export", "monitoring_read", 30, "once", false),
+            ("Read the monitoring export", "monitoring_read", 45, "once", false),
             ("Measure on the server", "runtime_measurement", 45, "per_installation", false),
             ("Ask the customer for a report", "customer_report", 60, "per_installation", true),
             ("Confirm the list of servers", "topology_confirmation", 15, "per_installation", true),
@@ -444,6 +446,8 @@ public sealed class DemoRecording(DemoRecordingFactory factory) : IClassFixture<
                 costMode = mode,
                 expectedMinutes = minutes,
                 requiresCustomerContact = contact,
+                // Only Gateway sends what it runs to the monitoring.
+                productId = type == "monitoring_read" ? _products["gateway"] : (Guid?)null,
             });
         }
 
@@ -517,8 +521,14 @@ public sealed class DemoRecording(DemoRecordingFactory factory) : IClassFixture<
         await WorkAsync();
     }
 
-    /// <summary>The published facts of a Maven advisory (GitHub Advisory Database), without its long text.</summary>
-    private static string Maven(string id, string cve, string summary, string package, string published, string introduced, string last, string listed) => new JsonObject
+    private static string Maven(string id, string cve, string summary, string package, string published, string introduced, string last, string listed) =>
+        Advisory("Maven", "CRITICAL", id, cve, summary, package, published, introduced, last, listed);
+
+    private static string Nuget(string id, string cve, string summary, string package, string published, string introduced, string last, params string[] listed) =>
+        Advisory("NuGet", "HIGH", id, cve, summary, package, published, introduced, last, listed);
+
+    /// <summary>The published facts of an advisory (GitHub Advisory Database), without its long text.</summary>
+    private static string Advisory(string ecosystem, string severity, string id, string cve, string summary, string package, string published, string introduced, string last, params string[] listed) => new JsonObject
     {
         ["id"] = id,
         ["published"] = published,
@@ -527,16 +537,16 @@ public sealed class DemoRecording(DemoRecordingFactory factory) : IClassFixture<
         ["summary"] = summary,
         ["affected"] = new JsonArray(new JsonObject
         {
-            ["package"] = new JsonObject { ["ecosystem"] = "Maven", ["name"] = package },
+            ["package"] = new JsonObject { ["ecosystem"] = ecosystem, ["name"] = package },
             ["ranges"] = new JsonArray(new JsonObject
             {
                 ["type"] = "ECOSYSTEM",
                 ["events"] = new JsonArray(new JsonObject { ["introduced"] = introduced }, new JsonObject { ["fixed"] = last }),
             }),
-            ["versions"] = new JsonArray(listed),
+            ["versions"] = new JsonArray([.. listed.Select(v => (JsonNode)v)]),
         }),
         ["references"] = new JsonArray(new JsonObject { ["type"] = "ADVISORY", ["url"] = $"https://github.com/advisories/{id}" }),
-        ["database_specific"] = new JsonObject { ["severity"] = "CRITICAL" },
+        ["database_specific"] = new JsonObject { ["severity"] = severity },
     }.ToJsonString();
 
     private async Task AssessAsync(string release, string vulnerability, string outcome, string reason, string evidence)
@@ -657,7 +667,7 @@ public sealed class DemoRecording(DemoRecordingFactory factory) : IClassFixture<
         }
 
         At(-24);
-        await ReleaseAsync(NetRelease("desk", "4.2.1", "Halvorn.Desk", ("Newtonsoft.Json", "13.0.3"), ("Dapper", "2.1.66"), ("Serilog", "4.2.0")));
+        await ReleaseAsync(NetRelease("desk", "4.2.1", "Halvorn.Desk", ("Newtonsoft.Json", "13.0.3"), ("Microsoft.Data.SqlClient", "5.2.2"), ("Dapper", "2.1.66"), ("Serilog", "4.2.0")));
         await AssessAsync("desk-4.2.1", Newtonsoft, "fixed", T("Updated to Newtonsoft.Json 13.0.3; the import test with deep nesting passes.", "Aktualizacja do Newtonsoft.Json 13.0.3; test importu z głębokim zagnieżdżeniem przechodzi."), "HAL-407");
         var campaign = await CampaignAsync("desk", Newtonsoft, "desk-4.2.1", 31);
         await PolicyAsync("desk", 1, "4.2.1", 21, ("4.1.0", 30), ("4.2.0", 90), ("4.2.1", null));
@@ -671,6 +681,30 @@ public sealed class DemoRecording(DemoRecordingFactory factory) : IClassFixture<
                 await DeployedAsync(site, node, site.To);
             }
         }
+
+        // Two more running campaigns, so that one check can answer several of them: the same servers run Desk with both
+        // vulnerable libraries, and Gateway has a fix that one customer already installed.
+        At(-13);
+        await AdvisoryAsync("GHSA-98g6-xh36-x2p7", Nuget("GHSA-98g6-xh36-x2p7", SqlClient, "Microsoft.Data.SqlClient and System.Data.SqlClient vulnerable to SQL Data Provider Security Feature Bypass", "Microsoft.Data.SqlClient", "2024-01-09T18:30:27Z", "5.0.0", "5.1.3", "5.1.1", "5.1.2"));
+        await Post(_security, $"security-alerts/{await AlertAsync(SqlClient)}/acknowledge", new { takeOwnership = true });
+        foreach (var version in new[] { "4.1.0", "4.2.0" })
+        {
+            await AssessAsync($"desk-{version}", SqlClient, "affected", T("Customers connect to their own SQL Server over the network with this library.", "Klienci łączą się tą biblioteką przez sieć z własnym SQL Serverem."), "HAL-415");
+        }
+
+        await AssessAsync("desk-4.2.1", SqlClient, "fixed", T("Ships Microsoft.Data.SqlClient 5.2.2, checked in the release build.", "Zawiera Microsoft.Data.SqlClient 5.2.2, sprawdzone w zbudowanym wydaniu."), "HAL-416");
+        await CampaignAsync("desk", SqlClient, "desk-4.2.1", 26);
+        await AdvisoryAsync("GHSA-8g4q-xg66-9fp4", Nuget("GHSA-8g4q-xg66-9fp4", JsonParser, "Microsoft Security Advisory CVE-2024-43485 | .NET Denial of Service Vulnerability", "System.Text.Json", "2024-10-08T20:25:19Z", "8.0.0", "8.0.5", "8.0.0", "8.0.3"));
+        await Post(_security, $"security-alerts/{await AlertAsync(JsonParser)}/acknowledge", new { takeOwnership = true });
+        foreach (var version in new[] { "1.5.2", "1.6.0" })
+        {
+            await AssessAsync($"gateway-{version}", JsonParser, "affected", T("Partner messages are read with System.Text.Json into types with extension data.", "Wiadomości partnerów czyta System.Text.Json do typów z danymi rozszerzonymi."), "HAL-421");
+        }
+
+        await ReleaseAsync(NetRelease("gateway", "1.6.1", "Halvorn.Gateway", ("System.Text.Json", "8.0.5"), ("Polly", "8.5.0")));
+        await AssessAsync("gateway-1.6.1", JsonParser, "fixed", T("Updated to System.Text.Json 8.0.5, checked in the release build.", "Aktualizacja do System.Text.Json 8.0.5, sprawdzona w zbudowanym wydaniu."), "HAL-423");
+        await CampaignAsync("gateway", JsonParser, "gateway-1.6.1", 33);
+        await PolicyAsync("gateway", 1, "1.6.1", 40, ("1.5.2", 57), ("1.6.0", 120), ("1.6.1", null));
 
         At(-10);
         await Post(_operator, $"campaigns/{campaign}/communications", new
@@ -694,6 +728,15 @@ public sealed class DemoRecording(DemoRecordingFactory factory) : IClassFixture<
 
         await BeatsAsync(-8);
         await IntakeAsync();
+        foreach (var site in Sites.Where(s => s.Product == "gateway" && s.UpdatedDaysAgo > 0))
+        {
+            At(-site.UpdatedDaysAgo);
+            foreach (var node in site.Nodes)
+            {
+                await DeployedAsync(site, node, site.To);
+            }
+        }
+
         await BeatsAsync(-3);
         await Post(_operator, $"campaigns/{campaign}/tasks", new { type = "verification", title = T("Find out why app-02 at Brennik runs 4.2.0 again", "Wyjaśnić, dlaczego app-02 u Brennika znów działa na 4.2.0"), installationId = _installations["brennik-prod"], ownerRef = "field-team", dueAt = Utc(Now.AddDays(5)) });
         await BeatsAsync(-1);
@@ -842,10 +885,10 @@ public sealed class DemoRecording(DemoRecordingFactory factory) : IClassFixture<
     {
         At(0);
         await Post(_admin, "system/release-notes/seen");
-        string[] vulnerabilities = [Newtonsoft, SystemTextJson, Log4Shell, CommonsText];
+        string[] vulnerabilities = [Newtonsoft, SystemTextJson, SqlClient, JsonParser, Log4Shell, CommonsText];
         foreach (var path in new[]
         {
-            "me", "system/info", "system/release-notes?lang=en", "system/release-notes?lang=pl", "overview", "products", "products?includeArchived=true", "customers", "customers?includeArchived=true",
+            "me", "system/info", "system/release-notes?lang=en", "system/release-notes?lang=pl", "overview", "waiting", "products", "products?includeArchived=true", "customers", "customers?includeArchived=true",
             "installations", "installations?includeDecommissioned=true", "installation-imports", "campaigns", "campaigns?sort=priority",
             "actions", "planning-constraints", "sources", "integrations/status", "integrations/dependency-track", "integrations/dependency-track/mappings", "integrations/jira",
             "evidence-policy", "advisory-monitoring", "exploit-data", "alerting", "alert-rules", "alerting/preferences", "me/alert-contacts", "webhooks", "api-tokens", "license",
@@ -855,6 +898,14 @@ public sealed class DemoRecording(DemoRecordingFactory factory) : IClassFixture<
         })
         {
             await KeepAsync(path);
+        }
+
+        foreach (var contact in new[] { "false", "true" })
+        {
+            foreach (var offline in new[] { "false", "true" })
+            {
+                await KeepAsync($"planner?allowCustomerContact={contact}&allowOfflineReports={offline}");
+            }
         }
 
         foreach (var p in _products.Values)

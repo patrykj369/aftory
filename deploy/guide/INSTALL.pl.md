@@ -127,7 +127,7 @@ Demo ma trzy buildy małej aplikacji, w tym dwa z podatną biblioteką, i cztere
 
 1. `./aftoryctl create-tenant demo "Demo"`, potem otwórz link i przyjmij zaproszenie. W **Ustawienia → Członkowie** nadaj sobie przez **Zmień role** także rolę menedżera bezpieczeństwa: tylko ona zatwierdza oceny.
 2. **Produkty:** dodaj produkt o identyfikatorze `lab-app`.
-3. `./aftoryctl demo prepare ./demo-out`, potem zaimportuj trzy pliki CSV w **Klienci i instalacje → Instalacje**.
+3. `./aftoryctl demo prepare ./demo-out`, potem zaimportuj trzy pliki CSV w **Instalacje**.
 4. **Ustawienia → Integracje:** dodaj dwa źródła: „Demo pipeline” (typ Pipeline, dane Pipeline) i „Demo collector” (typ Kolektor, dane Pomiar działającej wersji). Na stronie każdego zaznacz w Zakresie instalacje klientów A, B i C, w Stanie naciśnij Aktywuj, a w Podłączeniu wydaj poświadczenie. D celowo zostaje bez źródła. Skopiuj oba tokeny.
 5. `./aftoryctl demo send` pyta o oba tokeny i ich nie zapisuje. Jeśli certyfikat pochodzi z urzędu, którego ten komputer nie zna: `AFTORY_DEMO_CACERT=tls/ca/<plik>.crt ./aftoryctl demo send`.
 6. W wydaniach b101 i b103 zaimportuj `demo/findings/lab-app-b101.json` i `lab-app-b103.json`.

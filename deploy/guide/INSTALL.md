@@ -127,7 +127,7 @@ The demo has three builds of a small application, two of them with a vulnerable 
 
 1. `./aftoryctl create-tenant demo "Demo"`, then open the link and accept the invitation. Under **Settings → Members**, use **Change roles** to give yourself the role Security manager as well: only this role approves assessments.
 2. **Products:** add a product with the identifier `lab-app`.
-3. `./aftoryctl demo prepare ./demo-out`, then import the three CSV files under **Customers → Installations**.
+3. `./aftoryctl demo prepare ./demo-out`, then import the three CSV files under **Installations**.
 4. **Settings → Integrations:** add two sources: “Demo pipeline” (type Pipeline, data Pipeline) and “Demo collector” (type Collector, data Running version). On the page of each, select the installations of customers A, B and C under Scope, press Activate under Status, and issue a credential under Connection. Leave D without a source on purpose. Copy both tokens.
 5. `./aftoryctl demo send` asks for the two tokens and does not store them. If your certificate comes from an authority this machine does not know: `AFTORY_DEMO_CACERT=tls/ca/<file>.crt ./aftoryctl demo send`.
 6. In the releases b101 and b103, import `demo/findings/lab-app-b101.json` and `lab-app-b103.json`.

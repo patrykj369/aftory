@@ -115,14 +115,15 @@ Właściciel 2026-12-24 uznał aplikację za zagmatwaną i zatwierdził uproszcz
 
 | Temat | Decyzja |
 |---|---|
-| Menu | Tylko codzienna praca, bez grup: Przegląd, Podatności, Kampanie, Klienci i instalacje, Produkty, Komunikaty, Zgłoszenia podatności (administrator i menedżer bezpieczeństwa), Raportowanie CRA. Osobno na dole Ustawienia |
-| Ekrany jednego tematu | Rząd zakładek nad tytułem: Podatności (wszystkie, alerty, dopasowania), Klienci i instalacje (instalacje, klienci, wersje w użyciu, raporty, raporty offline), Komunikaty (do klientów, publiczne). To linki, nie `tablist`: każda zakładka ma swój adres. Na stronie szczegółów rzędu nie ma, bo strona ma własną drogę powrotną |
+| Menu | Od PSCP-144 (uwaga właściciela 2026-12-25: „wygląda biednie”) cztery stale otwarte grupy: Przegląd bez nazwy grupy; Reagowanie (Alerty, Podatności, Kampanie, Planer luk); Produkty i klienci (Produkty, Klienci, Instalacje, Raporty o instalacjach); Informowanie i zgłoszenia (Komunikaty do klientów, Komunikaty publiczne, Zgłoszenia podatności dla administratora i menedżera bezpieczeństwa, Raportowanie CRA). Osobno na dole Ustawienia. Grupy się nie zwijają, bo zwijane z §8 ukrywały drogę |
+| Ikony | Jeden rysunek liniowy przy każdej pozycji (`NavIcon.tsx`), 18 px, w kolorze tekstu. Znaczenie niesie słowo |
+| Ekrany jednego tematu | Rząd zakładek nad tytułem, tylko tam, gdzie ekran nie ma własnej pozycji w menu: Podatności (wszystkie, dopasowania), Instalacje (wszystkie, wersje w użyciu, raporty offline). To linki, nie `tablist`: każda zakładka ma swój adres. Na stronie szczegółów rzędu nie ma, bo strona ma własną drogę powrotną |
 | Ustawienia | `/settings`: to, co ustawia się raz. Źródła danych, weryfikacja, alerty i powiadomienia, organizacja, ta instalacja Aftory. Każda pozycja ma jedno zdanie, a rola widzi tylko swoje. Strona z Ustawień ma nad tytułem link „Ustawienia” |
 | Zapytaj | Pytania o dane to przycisk na górze każdego ekranu |
 | Menu konta | Tylko osoba, język i wylogowanie |
 | Adresy | Wszystkie dotychczasowe działają. Nowe: `/settings`, `/settings/vulnerability-sources`, `/settings/actions`, `/settings/evidence-policy` |
 | Podzielone ekrany | Źródła biuletynów osobno od dopasowań, katalog działań osobno od planu weryfikacji, polityka dowodów osobno od integracji. Ekran dopasowań mówi, gdy monitoring jest wyłączony, jego stan jest nieznany albo źródło nie jest aktualne |
-| Bez liczników | Menu nie pokazuje liczb: wymagałyby dodatkowych zapytań na każdym ekranie. Liczby są na Przeglądzie |
+| Liczniki | Alerty (nowe), Kampanie (otwarte), Zgłoszenia i Raportowanie CRA (otwarte). Czerwony licznik znaczy, że wśród nich jest alert natychmiastowy albo sprawa po terminie, i mówi to też tekst dla czytnika ekranu. Jedno zapytanie `GET /waiting`, które tylko liczy wiersze i terminy, bez obliczania stanów; odświeżane przy przejściu na inny ekran, nie częściej niż co 20 s. Gdy odczyt się nie uda, licznika nie ma, zamiast starego |
 
 Jedno miejsce z układem: `src/Web/src/navigation.ts`. `AppShell.test.tsx` sprawdza, że każdy ekran dawnego menu jest osiągalny i należy do dokładnie jednego miejsca.
 

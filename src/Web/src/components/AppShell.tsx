@@ -5,14 +5,17 @@ import { GuidePanel, GuideToggle } from '../guide/GuidePanel';
 import { useGuide } from '../guide/GuideProvider';
 import { useI18n } from '../i18n/I18nProvider';
 import { locales } from '../i18n/messages';
-import { inSettings, isWithin, menu, sees, settings, settingsEntry, type Entry, type MenuEntry } from '../navigation';
+import type { Waiting } from '../api/reports';
+import { inSettings, isWithin, menu, menuGroups, sees, settings, settingsEntry, type MenuEntry } from '../navigation';
+import { NavIcon } from './NavIcon';
+import { useWaiting } from './useWaiting';
 import { Search } from './Search';
 import { ThemeButton, ThemeChoice } from './ThemeSwitch';
 import { Link } from '../router';
 import { Wordmark } from './Brand';
 import { Tabs } from './Tabs';
 
-function NavLink({ entry, path, within }: { entry: Entry; path: string; within: boolean }) {
+function NavLink({ entry, path, within, waiting }: { entry: MenuEntry; path: string; within: boolean; waiting?: Waiting | null }) {
   const { t } = useI18n();
   return (
     <li>
@@ -21,7 +24,18 @@ function NavLink({ entry, path, within }: { entry: Entry; path: string; within: 
         href={entry.href}
         aria-current={path === entry.href ? 'page' : within ? 'location' : undefined}
       >
-        {t(entry.key)}
+        <NavIcon name={entry.icon} />
+        <span className="nav-item__name">{t(entry.key)}</span>{' '}
+        {waiting && waiting.count > 0 && (
+          <span className={`nav-count${waiting.urgent > 0 ? ' nav-count--urgent' : ''}`}>
+            <span aria-hidden="true">{waiting.count > 99 ? '99+' : waiting.count}</span>
+            <span className="visually-hidden">
+              {t(waiting.urgent > 0 ? 'nav.waitingUrgent' : 'nav.waiting')
+                .replace('{n}', String(waiting.count))
+                .replace('{urgent}', String(waiting.urgent))}
+            </span>
+          </span>
+        )}
       </Link>
     </li>
   );
@@ -110,6 +124,7 @@ export function AppShell({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [menuOpen]);
+  const waiting = useWaiting(tenant?.tenantId, path);
   const userLabel = me.user.displayName ?? me.user.email ?? me.user.id;
 
   return (
@@ -128,13 +143,22 @@ export function AppShell({
           </button>
         </div>
         <nav id="app-menu" className="sidebar__nav" aria-label={t('nav.label')}>
-          <ul className="nav-list">
-            {menu
-              .filter((e) => sees(tenant, e))
-              .map((e) => (
-                <NavLink key={e.key} entry={e} path={path} within={isWithin(path, e)} />
-              ))}
-          </ul>
+          {menuGroups.map((g) => (
+            <div key={g.key ?? 'first'} className="nav-group">
+              {g.key && (
+                <p id={g.key} className="nav-group__name">
+                  {t(g.key)}
+                </p>
+              )}
+              <ul className="nav-list" aria-labelledby={g.key}>
+                {g.entries
+                  .filter((e) => sees(tenant, e))
+                  .map((e) => (
+                    <NavLink key={e.key} entry={e} path={path} within={isWithin(path, e)} waiting={e.waiting && waiting?.[e.waiting]} />
+                  ))}
+              </ul>
+            </div>
+          ))}
           <ul className="nav-list nav-list--settings">
             <NavLink entry={settingsEntry} path={path} within={inSettings(path)} />
           </ul>

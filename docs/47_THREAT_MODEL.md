@@ -299,6 +299,8 @@ Generowana z `EndpointDataSource` działającej aplikacji. „all roles” = ka�
 | POST | `/api/v1/offline-keys/{keyId:guid}/revoke` | administrator | — |
 | POST | `/api/v1/offline-reports` | administrator, security-manager, operator | — |
 | GET | `/api/v1/overview` | all roles | odczyt |
+| GET | `/api/v1/planner` | all roles | odczyt |
+| POST | `/api/v1/planner/approve` | administrator, security-manager, operator | — |
 | GET | `/api/v1/planning-constraints` | all roles | odczyt |
 | POST | `/api/v1/planning-constraints` | administrator, security-manager, operator | — |
 | POST | `/api/v1/planning-constraints/{constraintId:guid}/remove` | administrator, security-manager, operator | — |
@@ -399,6 +401,7 @@ Generowana z `EndpointDataSource` działającej aplikacji. „all roles” = ka�
 | POST | `/api/v1/vulnerability-reports/{reportId:guid}/acceptance` | administrator, security-manager | — |
 | DELETE | `/api/v1/vulnerability-reports/{reportId:guid}/reporter` | administrator, security-manager | — |
 | POST | `/api/v1/vulnerability-reports/{reportId:guid}/steps` | administrator, security-manager | — |
+| GET | `/api/v1/waiting` | all roles | odczyt |
 | GET | `/api/v1/webhooks` | administrator | odczyt |
 | POST | `/api/v1/webhooks` | administrator | — |
 | DELETE | `/api/v1/webhooks/{webhookId:guid}` | administrator | — |
@@ -442,6 +445,8 @@ Generowany z `pg_trigger` po migracjach. `reject_*` odrzuca operację w całośc
 | `communication_events` | `reject_registry_change` | statement | TRUNCATE |
 | `communication_revisions` | `reject_registry_change` | row | UPDATE, DELETE |
 | `communication_revisions` | `reject_registry_change` | statement | TRUNCATE |
+| `company_plans` | `reject_registry_change` | row | UPDATE, DELETE |
+| `company_plans` | `reject_registry_change` | statement | TRUNCATE |
 | `cra_cases` | `reject_registry_change` | row | UPDATE, DELETE |
 | `cra_cases` | `reject_registry_change` | statement | TRUNCATE |
 | `cra_steps` | `reject_registry_change` | row | UPDATE, DELETE |
@@ -546,5 +551,5 @@ Generowany z `pg_trigger` po migracjach. `reject_*` odrzuca operację w całośc
 | `vulnerability_reports` | `reject_registry_change` | row | UPDATE, DELETE |
 | `vulnerability_reports` | `reject_registry_change` | statement | TRUNCATE |
 
-66 tabel, 129 wyzwalaczy.
+67 tabel, 131 wyzwalaczy.
 <!-- append-only:end -->

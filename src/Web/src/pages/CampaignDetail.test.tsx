@@ -265,7 +265,7 @@ describe('CampaignDetail', () => {
         .map((a) => [a.textContent, a.getAttribute('href')?.split('?')[1]]),
     ).toEqual([
       ['Installations', undefined],
-      ['Verification plan', 'tab=plan'],
+      ['Gap planner', 'tab=plan'],
       ['Tasks (1)', 'tab=tasks'],
       ['Communication', 'tab=communication'],
       ['Exceptions', 'tab=exceptions'],
