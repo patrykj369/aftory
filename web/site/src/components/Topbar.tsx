@@ -4,11 +4,12 @@
 // the front page the section links lead back to it.
 import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { Download, Terminal } from 'lucide-react';
+import { Download, Moon, Sun, Terminal } from 'lucide-react';
 import type { Copy, Lang } from '../i18n';
 import { HAS_RELEASE, RELEASES_URL, REPO_URL } from '../links';
 import { saveLang, usePage } from '../page';
 import { socials } from '../socials';
+import { switchTheme, useLight } from '../theme';
 import Wordmark from './Wordmark';
 
 const GH_PATH = socials.find((s) => s.id === 'github')!.path;
@@ -23,6 +24,12 @@ function useOtherLanguage() {
     if (here && window.scrollY > 200) e.currentTarget.href = `${root}${other}#${here.id}`;
   };
   return { href: `${root}${other}`, hrefLang: code, lang: code, onClick };
+}
+
+/** Sun or moon: one press between the light and the dark theme. The label says what it will do. */
+function ThemeButton({ t }: { t: Copy }) {
+  const light = useLight(), label = light ? t.nav.toDark : t.nav.toLight;
+  return <button type="button" className="theme" aria-label={label} title={label} onClick={switchTheme}>{light ? <Moon size={18} aria-hidden="true" /> : <Sun size={18} aria-hidden="true" />}</button>;
 }
 
 function useLinks(t: Copy): [string, string][] {
@@ -113,6 +120,7 @@ export default function Topbar({ t }: { t: Copy }) {
         </nav>
         <div className="topbar__end">
           <a className="lang" {...other} aria-label={`${t.langSwitch.otherShort}, ${t.langSwitch.label}: ${t.langSwitch.other}`}>{t.langSwitch.otherShort}</a>
+          <ThemeButton t={t} />
           <a className="gh" href={REPO_URL} aria-label={t.nav.github} title={t.nav.github}>
             <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d={GH_PATH} fill="currentColor" /></svg>
           </a>

@@ -6,14 +6,15 @@ This page says what happens to your data when you visit this website or write to
 
 This website sets no cookies. It has no analytics, no advertising and no tracking, and it loads fonts, pictures and scripts only from its own server. That is why you see no cookie banner: there is nothing to agree to.
 
-Two small notes can be kept in your browser. They hold no identifier, and they are never sent to us:
+Three small notes can be kept in your browser. They hold no identifier, and they are never sent to us:
 
 | Name | What it holds | When it is written | How long it stays |
 |---|---|---|---|
 | `aftory-lang` | The language you picked | When you use the language switch | Until you clear the data of this website |
+| `aftory.theme` | The theme you picked, light or dark | When you use the switch to pick another theme than your system's | Until you go back to the system's theme or clear the data of this website |
 | `aftory-contact-hint` | That you closed the contact bubble | When you close it or open the contact window | Until you close the tab |
 
-You can delete both in the settings of your browser. The website works without them.
+You can delete all of them in the settings of your browser. The website works without them.
 
 The front page draws its 3D picture on your device. It checks whether the graphics card keeps up and shows ordinary pictures if it does not. The result is neither stored nor sent anywhere.
 
@@ -47,4 +48,4 @@ We make no automated decisions about you, and we do not sell or share your data 
 
 ## Changes
 
-This page describes the website as of 24 December 2026. When something changes, we update the text and this date.
+This page describes the website as of 25 December 2026. When something changes, we update the text and this date.

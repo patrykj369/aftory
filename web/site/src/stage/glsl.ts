@@ -74,7 +74,11 @@ vec3 haze(vec3 col, vec3 P) {
   float hgt = exp(-max(0.0, P.y) * uFogB.w);
   float f = 1.0 - exp(-d * d * uFog.w * uFog.w * mix(1.0, 1.35, hgt));
   float g = pow(sat(dot(v, uGlowDir) * 0.5 + 0.5), 5.0);
+  #ifdef DAY
+  return mix(col, mix(uFog.rgb, uFogB.rgb, g), sat(f));
+  #else
   return mix(col, mix(uFog.rgb, uFogB.rgb, g) * (0.35 + 0.65 * uLight), sat(f));
+  #endif
 }
 `;
 
@@ -174,6 +178,9 @@ void main() {
   else if (lit == 9) { float q = fract(uTop - vUv.x); em += mix(vState.rgb, vec3(0.9, 0.96, 1.0), 0.75 * exp(-q * 26.0)) * vState.a * (1.1 + 5.0 * exp(-q * 11.0) + 5.0 * exp(-(1.0 - q) * 90.0)); }
   else if (lit == 7) { vec4 s = uSock[int(vSeed.x + 0.5)]; em += s.rgb * s.a * 3.2; }
 
+  #ifdef DAY
+  em *= 0.5;
+  #endif
   vec3 f0 = mix(vec3(0.04), alb, metal), dif = alb * (1.0 - metal);
   float nv = clamp(dot(N, V), 1e-4, 1.0);
   vec3 R = reflect(-V, N); R = normalize(mix(R, N, pow(rough, 4.0)));
@@ -229,9 +236,14 @@ void main() {
   float nv = sat(V.y), fr = (0.05 + 0.95 * pow(1.0 - nv, 4.2)) * uShine * (0.9 + 0.2 * n);
   vec3 base = vec3(0.0035, 0.0052, 0.0098) * (1.0 + 0.5 * tile);
   vec3 col = base * (envAt(vec3(0, 1, 0), vW, 1.0) * 1.2 + 0.05 * uLight) * blob(vW) + r * fr;
+  #ifdef DAY
+  // by day the floor is as light as the room and shows what stands on it softly, joints and shadows as a shade
+  col = mix(uFog.rgb * (0.86 + 0.04 * tile) * blob(vW), r, sat(fr * 0.9 + 0.16)) * (1.0 - 0.3 * j);
+  #else
   vec2 p = (vW.xz - uPool.xy) / uPool.z; col += vec3(0.012, 0.026, 0.066) * uPool.w * exp(-dot(p, p) * 1.8) * (0.85 + 0.3 * n);
   col *= 1.0 - 0.55 * j;
   col += spotLight(vW, vec3(0, 1, 0), V, base, vec3(0.05), 0.42) * 0.8;
+  #endif
   outColor = done(haze(col, vW), extra(vW));
   // where the floor shows a mirrored thing more than itself, that is what moves: it stands as deep below as it is high
   vec3 lum = vec3(0.3, 0.6, 0.1);
@@ -242,7 +254,11 @@ export const SKY_F = /* glsl */`
 in vec3 vW; void main() {
   vec3 v = normalize(vW - cameraPosition);
   float g = pow(sat(dot(v, uGlowDir) * 0.5 + 0.5), 5.0), y = v.y + 0.01, h = exp((0.06 - sqrt(y * y + 0.0036)) * 9.0);
+  #ifdef DAY
+  outColor = done(mix(uFog.rgb, uFogB.rgb, g), uMirror > 0.5 ? 1.0 : 60.0);
+  #else
   outColor = done(mix(uFog.rgb, uFogB.rgb, g) * (0.1 + 0.9 * h) * (0.35 + 0.65 * uLight), uMirror > 0.5 ? 1.0 : 60.0);
+  #endif
 }`;
 
 export const LAMP_F = /* glsl */`
@@ -256,6 +272,9 @@ export const BEAM_F = /* glsl */`
 in vec3 vW; in vec2 vUv; in float vOn; uniform float uGain; void main() {
   float y = 0.364 + 0.636 * vUv.y, k = y * y * y * sat(vUv.y * 3.0) * (0.55 + 0.45 * texture(uNoise, vec2(vW.x * 0.6 + uTime * 0.05, vW.y * 0.9 - uTime * 0.03) / 16.0).r);
   k *= smoothstep(0.0, 0.12, vUv.x) * smoothstep(1.0, 0.88, vUv.x) * smoothstep(1.0, 5.0, distance(vW, cameraPosition));
+  #ifdef DAY
+  k = 0.0;
+  #endif
   outColor = done(vec3(0.16, 0.34, 0.8) * k * uGain * vOn, 0.0);
 }`;
 
@@ -279,7 +298,13 @@ void main() {
     col += pc * p.z * tail * (core * 7.0 + glow * 3.4);
   }
   col *= 1.0 - smoothstep(0.75, 1.0, v / 0.5);
+  #ifdef DAY
+  // light would not show on a light floor: the line covers it like ink
+  float ink = sat(max(col.b, max(col.r, col.g)) * 1.5) * exp(-sq(distance(vW, cameraPosition) * uFog.w));
+  outColor = done(uLine.rgb * ink, 0.0); outColor.a = ink;
+  #else
   outColor = done(haze(col, vW) - haze(vec3(0.0), vW), 0.0);
+  #endif
   // the line moves with the floor, whatever the floor mirrors there
   if (v < uW + 1.6 * e / uFine.x && on > 0.1) outMove = vec4(moved(), 0.0, 1.0);
 }`;
@@ -295,6 +320,9 @@ in vec2 vUv; in vec3 vW; uniform vec4 uAt, uTint; void main() {
   float d = length(vUv), k = 0.03 / (d * d + 0.012) * (1.0 - smoothstep(0.55, 1.0, d));
   float ring = exp(-sq((d - uTint.a) * 14.0)) * step(0.001, uTint.a) * (1.0 - uTint.a);
   outColor = done(uTint.rgb * uAt.w * (k + ring * 1.4), 0.0);
+  #ifdef DAY
+  outColor.a = sat(uAt.w * (k + ring * 1.4) * 0.5); outColor.rgb = uTint.rgb * uTint.rgb * outColor.a;
+  #endif
 }`;
 
 export const AFI_V = /* glsl */`${WAS}
@@ -346,6 +374,9 @@ void main() {
     ui.rgb = mix(ui.rgb, max(ui.rgb, mix(vec3(0.022, 0.138, 0.807), vec3(0.159, 0.238, 0.418), uRow[i].w)), uRow[i].z);
   float open = smoothstep(0.0, 0.03, uOn * 0.53 - abs(vUv.y - 0.5)), line = exp(-abs(vUv.y - 0.5) * 220.0) * smoothstep(0.0, 0.08, uOn) * (1.0 - smoothstep(0.25, 0.6, uOn));
   vec3 e = ui.rgb * (0.4 + 0.6 * ui.rgb) * uTintC * uGain * open * mix(1.0, ui.a, uMask) + vec3(0.5, 0.72, 1.0) * line * 3.0;
+  #ifdef DAY
+  e *= 2.4;
+  #endif
   float x = (vUv.x - uWipe) * 9.0; e += vec3(0.1, 0.24, 0.62) * exp(-x * x) * open * step(-0.4, uWipe) * step(uWipe, 1.4);
   vec3 R = reflect(-V, N); vec2 b = dfg(0.14, nv);
   vec3 col = e + envAt(R, vW, 0.14) * (0.04 * b.x + b.y) * 0.8 + spotLight(vW, N, V, vec3(0.0), vec3(0.04), 0.2);
@@ -494,15 +525,20 @@ void main() {
 // The last step: a little sharper, the glow, the tone of the film, the grain. What
 // changes slowly over the picture is worked out at the corners of a coarse grid.
 export const GRADE_V = /* glsl */`
-uniform vec4 uShade; uniform float uVig, uText, uExpo; out vec2 vUv; out float vDim;
+uniform vec4 uShade; uniform float uVig, uText, uExpo; out vec2 vUv; out float vDim, vText;
 void main() {
-  vUv = uv; vec2 q = uv - 0.5; vDim = uExpo * (1.0 - uVig * dot(q, q) * 1.6);
+  vUv = uv; vec2 q = uv - 0.5; vDim = 1.0 - uVig * dot(q, q) * 1.6;
   // the picture gives way to the text beside it
   vDim *= (1.0 - uShade.x * (1.0 - smoothstep(0.12, 0.6, uv.x))) * (1.0 - uShade.y * smoothstep(0.4, 0.88, uv.x)) * (1.0 - uShade.z * (1.0 - smoothstep(uText - 0.22, uText + 0.14, uv.y))) * (1.0 - uShade.w * smoothstep(0.5, 0.86, uv.y));
+  #ifdef DAY
+  vText = 1.0 - vDim; vDim = uExpo;
+  #else
+  vText = 0.0; vDim *= uExpo;
+  #endif
   gl_Position = vec4(position.xy, 0.0, 1.0);
 }`;
 export const GRADE_F = /* glsl */`
-precision highp float; in vec2 vUv; in float vDim;
+precision highp float; in vec2 vUv; in float vDim, vText;
 uniform sampler2D uT, uBloom, uGrain; uniform highp sampler3D uTone; uniform vec2 uPx, uSeed; uniform vec3 uScale, uPage; uniform float uSharp, uBloomK, uFade; out vec4 o;
 ${KEPT}
 void main() {
@@ -511,6 +547,10 @@ void main() {
   if (uSharp > 0.01) { float d = k.x - 0.5 * (textureLod(uT, vUv + 0.5 * uPx, 0.0).x + textureLod(uT, vUv - 0.5 * uPx, 0.0).x); float most = 0.12 * max(k.x, 0.0); k.x += clamp(d * uSharp, -most, most); }
   vec3 c = mix(toLight(k), texture(uBloom, vUv).rgb, uBloomK) * vDim;
   c = texture(uTone, log2(c + uScale.x) * uScale.y + uScale.z).rgb;
+  #ifdef DAY
+  c = mix(c * uPage, uPage, max(uFade, vText));   // its lightest tone is the page's colour, and what gives way to text gives way to it
+  #else
   c = mix(1.0 - (1.0 - c) * (1.0 - uPage), uPage, uFade);   // its darkest tone is the page's colour
+  #endif
   o = vec4(c + (texelFetch(uGrain, (at + ivec2(uSeed)) & 63, 0).r - 0.5) * (2.6 / 255.0), 1.0);
 }`;

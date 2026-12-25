@@ -26,7 +26,7 @@ import ContactAfi from './components/ContactAfi';
 import CursorDot from './components/CursorDot';
 
 export default function App() {
-  const { lang, root } = usePage();
+  const { lang, demo } = usePage();
   const t = copy[lang];
   const still = useMode() === 'still';
   useRevealAll([lang, still]);
@@ -61,7 +61,7 @@ export default function App() {
           <p className="hero__lead">{t.journey.lead}</p>
           <div className="cta">
             <a className="btn btn--primary btn--lg" href={INSTALL_URL}>{HAS_RELEASE ? <Download size={18} aria-hidden="true" /> : <Terminal size={18} aria-hidden="true" />} {HAS_RELEASE ? t.nav.download : t.hero.primary}</a>
-            <a className="btn btn--line btn--lg hero__demo" href={`${root}demo/?lang=${lang}#/`}>{t.hero.demo}</a>
+            <a className="btn btn--line btn--lg hero__demo" href={demo()}>{t.hero.demo}</a>
           </div>
           <p className="hero__status"><Server size={15} aria-hidden="true" /> {t.hero.selfHosted}</p>
         </Hero>

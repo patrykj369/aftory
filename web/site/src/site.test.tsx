@@ -165,7 +165,7 @@ describe('privacy', () => {
   const source = files(`${repo}web/site/src`).filter((f) => /\.tsx?$/.test(f) && !/\.test\./.test(f)).map((f) => readFileSync(f, 'utf8')).join('\n');
   it('the site sets no cookies, and the page names everything kept in the browser', () => {
     expect(source).not.toContain('document.cookie');
-    const keys = new Set([...source.matchAll(/_KEY = '(aftory-[a-z-]+)'/g)].map((m) => m[1]!));
+    const keys = new Set([...source.matchAll(/_KEY = '(aftory[-.][a-z-]+)'/g)].map((m) => m[1]!));
     expect(keys.size).toBe([...source.matchAll(/Storage\.setItem\(/g)].length);
     for (const l of LANGS) {
       const text = readFileSync(`${repo}web/site/src/texts/privacy.${l}.md`, 'utf8');

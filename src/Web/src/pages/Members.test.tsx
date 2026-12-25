@@ -15,8 +15,26 @@ function rowOf(el: HTMLElement): HTMLElement {
 }
 
 const tenant = (roles: Membership['roles']): Membership => ({ tenantId: 't1', slug: 'acme', name: 'Acme', roles });
-const alice: Member = { userId: 'u1', displayName: 'Alice', email: 'alice@example.test', roles: ['administrator'], status: 'active', joinedAt: '2026-12-01T10:00:00Z', revokedAt: null, source: 'invitation' };
-const olga: Member = { userId: 'u2', displayName: 'Olga', email: 'olga@example.test', roles: ['operator', 'viewer'], status: 'active', joinedAt: '2026-12-01T10:00:00Z', revokedAt: null, source: 'invitation' };
+const alice: Member = {
+  userId: 'u1',
+  displayName: 'Alice',
+  email: 'alice@example.test',
+  roles: ['administrator'],
+  status: 'active',
+  joinedAt: '2026-12-01T10:00:00Z',
+  revokedAt: null,
+  source: 'invitation',
+};
+const olga: Member = {
+  userId: 'u2',
+  displayName: 'Olga',
+  email: 'olga@example.test',
+  roles: ['operator', 'viewer'],
+  status: 'active',
+  joinedAt: '2026-12-01T10:00:00Z',
+  revokedAt: null,
+  source: 'invitation',
+};
 
 const noMapping: IdpRoleMapping = { revision: 0, issuer: null, groupsClaim: 'groups', rules: [], updatedAt: null, updatedBy: null, updatedByName: null };
 
@@ -129,9 +147,7 @@ describe('Members', () => {
     fireEvent.click(screen.getByLabelText('Operator'));
     fireEvent.click(screen.getByRole('button', { name: 'Create invitation link' }));
 
-    await vi.waitFor(() =>
-      expect(api.createInvitation).toHaveBeenCalledWith('t1', { roles: ['viewer', 'operator'], note: undefined, expiresInDays: 7 }),
-    );
+    await vi.waitFor(() => expect(api.createInvitation).toHaveBeenCalledWith('t1', { roles: ['viewer', 'operator'], note: undefined, expiresInDays: 7 }));
     expect(((await screen.findByLabelText(/shown only now/)) as HTMLInputElement).value).toBe(`https://aftory.test/invite#token=${'T'.repeat(43)}`);
   });
 

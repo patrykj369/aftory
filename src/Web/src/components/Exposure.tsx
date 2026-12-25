@@ -101,9 +101,7 @@ function ExposureResult({ exposure, formatDateTime }: { exposure: InstallationEx
         </Link>
       </div>
       <p>{t(`exposure.reason.${exposure.reason}` as MessageKey)}</p>
-      {exposure.validUntil && (
-        <p className="hint">{t('nodeEvidence.validUntil').replace('{time}', formatDateTime(new Date(exposure.validUntil)))}</p>
-      )}
+      {exposure.validUntil && <p className="hint">{t('nodeEvidence.validUntil').replace('{time}', formatDateTime(new Date(exposure.validUntil)))}</p>}
 
       <h3>
         {t('exposure.gaps')}

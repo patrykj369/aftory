@@ -7,19 +7,9 @@ import {
 } from 'three';
 import { Engine, ONLY } from './engine';
 import { PATH_F, FLAT_V, SCREEN_F, SCREEN_V, SOLID_F, SOLID_V, SPARK_F, SPARK_V } from './glsl';
-import type { NodeState } from '../demo/ledger';
+import { BLANK, GLOW, type Glow } from './paint';
 
-/** Light of a state: colour (linear) and level. Always shown with an icon and a word beside it. */
-export type Glow = readonly [r: number, g: number, b: number, level: number];
-export const GLOW: Record<NodeState | 'off', Glow> = {
-  off: [0.2, 0.42, 1, 0],
-  unknown: [0.2, 0.26, 0.38, 0.05],
-  pending: [0.07, 0.2, 1, 0.46],
-  fixed: [0.2, 0.47, 1, 1],
-  affected: [1, 1, 1, 1],
-  stale: [0.3, 0.36, 0.47, 0.42],
-  conflict: [0.3, 0.36, 0.47, 0.42],
-};
+export { GLOW, type Glow } from './paint';
 export const blend = (a: Glow, b: Glow, t: number, out: number[]) => { for (let i = 0; i < 4; i++) out[i] = a[i]! + (b[i]! - a[i]!) * t; return out; };
 
 /** `whole`: it stands on the floor and never fades, so the graphics card may skip what it hides. */
@@ -159,7 +149,7 @@ export class Lit {
   readonly mesh: Mesh; readonly u: ShaderMaterial['uniforms'];
   constructor(e: Engine, tex: Texture, w: number, h: number, o: { gain?: number; mask?: boolean; crop?: readonly [number, number, number, number] } = {}) {
     const m = e.material(SCREEN_V, SCREEN_F, { uMap: { value: tex }, uGain: { value: o.gain ?? 1.5 }, uOn: { value: 1 }, uWipe: { value: -1 }, uMask: { value: o.mask ? 1 : 0 }, uCrop: { value: new Vector4(...(o.crop ?? [0, 0, 1, 1])) }, uTintC: { value: new Vector3(1, 1, 1) },
-      uBase: { value: new Vector3(0.003, 0.007, 0.0176) }, uShake: { value: new Vector3() }, uRow: { value: [0, 1, 2, 3].map(() => new Vector4()) }, uVeil: { value: [new Vector4(), new Vector4()] }, uHide: { value: new Vector2() },
+      uBase: { value: new Vector3(...BLANK) }, uShake: { value: new Vector3() }, uRow: { value: [0, 1, 2, 3].map(() => new Vector4()) }, uVeil: { value: [new Vector4(), new Vector4()] }, uHide: { value: new Vector2() },
     });
     this.u = m.uniforms; this.mesh = new Mesh(new PlaneGeometry(w, h), m);
   }

@@ -6,14 +6,15 @@ Tu piszemy, co dzieje się z Twoimi danymi, gdy wchodzisz na tę stronę albo do
 
 Ta strona nie zapisuje ciasteczek. Nie ma analityki, reklam ani śledzenia, a czcionki, obrazy i skrypty ładuje tylko z własnego serwera. Dlatego nie widzisz okienka z prośbą o zgodę: nie ma na co się zgadzać.
 
-W Twojej przeglądarce mogą zostać dwie małe notatki. Nie zawierają żadnego identyfikatora i nigdy nie są do nas wysyłane:
+W Twojej przeglądarce mogą zostać trzy małe notatki. Nie zawierają żadnego identyfikatora i nigdy nie są do nas wysyłane:
 
 | Nazwa | Co zawiera | Kiedy powstaje | Jak długo zostaje |
 |---|---|---|---|
 | `aftory-lang` | Wybrany język | Gdy użyjesz przełącznika języka | Dopóki nie wyczyścisz danych tej strony |
+| `aftory.theme` | Wybrany motyw, jasny albo ciemny | Gdy przełącznikiem wybierzesz inny motyw niż w systemie | Dopóki nie wrócisz do motywu systemu albo nie wyczyścisz danych tej strony |
 | `aftory-contact-hint` | Informację, że dymek kontaktu jest zamknięty | Gdy go zamkniesz albo otworzysz okno kontaktu | Do zamknięcia karty |
 
-Obie możesz usunąć w ustawieniach przeglądarki. Strona działa bez nich.
+Wszystkie możesz usunąć w ustawieniach przeglądarki. Strona działa bez nich.
 
 Strona główna rysuje obraz 3D na Twoim urządzeniu. Sprawdza przy tym, czy karta graficzna nadąża, a jeśli nie, pokazuje zwykłe obrazy. Wyniku nie zapisuje ani nigdzie nie wysyła.
 
@@ -47,4 +48,4 @@ Nie podejmujemy wobec Ciebie zautomatyzowanych decyzji, nie sprzedajemy danych i
 
 ## Zmiany
 
-Ten tekst opisuje stronę na dzień 24 grudnia 2026. Gdy coś się zmieni, poprawimy tekst i tę datę.
+Ten tekst opisuje stronę na dzień 25 grudnia 2026. Gdy coś się zmieni, poprawimy tekst i tę datę.

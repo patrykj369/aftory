@@ -5,11 +5,7 @@ import { fetchMe, loginUrl, logout, type Me, type Membership } from '../api/iden
 
 const TENANT_KEY = 'aftory.tenant';
 
-export type Session =
-  | { kind: 'loading' }
-  | { kind: 'anonymous' }
-  | { kind: 'error' }
-  | { kind: 'ready'; me: Me; tenant: Membership | null };
+export type Session = { kind: 'loading' } | { kind: 'anonymous' } | { kind: 'error' } | { kind: 'ready'; me: Me; tenant: Membership | null };
 
 interface SessionValue {
   session: Session;
@@ -77,10 +73,7 @@ export function SessionProvider({
 
   const refresh = useCallback(() => setAttempt((n) => n + 1), []);
 
-  const signIn = useCallback(
-    (returnUrl = window.location.pathname + window.location.search) => redirect(loginUrl(returnUrl)),
-    [redirect],
-  );
+  const signIn = useCallback((returnUrl = window.location.pathname + window.location.search) => redirect(loginUrl(returnUrl)), [redirect]);
 
   const signOut = useCallback(async () => {
     // The local view signs out even if the request fails; the cookie then expires on its own.

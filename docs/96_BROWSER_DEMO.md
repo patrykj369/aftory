@@ -31,6 +31,8 @@ Danych nikt nie wpisał ręcznie do pliku. `tests/IntegrationTests/DemoRecording
 
 **Prywatność:** demo nie zapisuje niczego w przeglądarce i po wczytaniu nie wysyła żadnych zapytań. Strona prywatności to mówi.
 
+**Motyw:** strona otwiera demo z `?theme=`, więc demo ma ten sam motyw. Zrzuty na stronie Produkt są w obu motywach (`public/product/` i `public/product/light/`).
+
 ## 4. Odświeżenie po zmianach
 
 Po zmianie API, silnika albo wyglądu ekranów:

@@ -124,16 +124,18 @@ export class Engine {
   private flip = new Matrix4().makeScale(1, -1, 1);
   private pDown: ShaderMaterial; private pUp: ShaderMaterial; private pFocus: ShaderMaterial; private pBlur: ShaderMaterial; private pLens: ShaderMaterial; private pTrail: ShaderMaterial; private pAround: ShaderMaterial; private pKeep: ShaderMaterial; private pGrade: ShaderMaterial;
   private world: World | null = null;
+  private get defines(): Record<string, string> { return this.day ? { DAY: '' } : {}; }
   private filter: PMREMGenerator | null = null; private speck = target(1, 1, { count: 2, depthBuffer: true });
 
-  constructor(canvas: HTMLCanvasElement, context: WebGL2RenderingContext) {
+  /** `day`: the set stands in a light room, for the light theme of the page. */
+  constructor(canvas: HTMLCanvasElement, context: WebGL2RenderingContext, readonly day = false) {
     this.r = new WebGLRenderer({ canvas, context, antialias: false, alpha: false, stencil: false, depth: false });
     this.meter = new Meter(context);
     this.cam.layers.enable(ONLY.picture); this.mcam.layers.enable(ONLY.mirror);
     this.r.toneMapping = NoToneMapping; this.r.autoClear = false; this.r.setPixelRatio(1); this.r.setClearColor(0x000000, 1);
     this.light3 = context.getExtension('EXT_color_buffer_float') ? { type: UnsignedInt101111Type, format: RGBFormat } : {};
     const uPart = { value: new Vector4(1, 1, 1, 1) }, uIn = this.shared.uGrid!, uOut = { value: new Vector4() }, uKeep = { value: new Vector3(9, 26, 1) };
-    const post = (f: string, u: U, v = POST_V) => new ShaderMaterial({ glslVersion: GLSL3, vertexShader: v, fragmentShader: f, uniforms: u, depthTest: false, depthWrite: false, blending: NoBlending });
+    const post = (f: string, u: U, v = POST_V) => new ShaderMaterial({ glslVersion: GLSL3, vertexShader: v, fragmentShader: f, uniforms: u, defines: this.defines, depthTest: false, depthWrite: false, blending: NoBlending });
     const px = () => ({ value: new Vector2() }), tex = (): IUniform => ({ value: null });
     this.pDown = post(DOWN_F, { uT: tex(), uPx: px(), uFirst: { value: 0 } });
     this.pUp = post(UP_F, { uT: tex(), uB: tex(), uPx: px(), uMix: { value: 0.62 } });
@@ -144,13 +146,13 @@ export class Engine {
     this.pAround = post(AROUND_F, { uT: tex(), uMove: tex(), uIn, uOut, uKeep });
     this.pKeep = post(KEEP_F, { uNow: tex(), uMove: tex(), uPast: tex(), uIn, uOut, uKeep, uNear: { value: new Vector3() } });
     const { size: n, floor, stops } = TONE, step = (n - 1) / n / stops;
-    this.pGrade = post(GRADE_F, { uT: tex(), uBloom: tex(), uGrain: { value: grain() }, uTone: { value: tone() }, uScale: { value: new Vector3(floor, step, 0.5 / n - Math.log2(floor) * step) }, uPx: px(), uSeed: px(), uSharp: { value: 0.6 }, uBloomK: { value: 0.045 }, uExpo: { value: 1 }, uVig: { value: 0.4 }, uText: { value: 0.4 }, uFade: { value: 0 }, uPage: { value: new Color('#070c17').convertLinearToSRGB() }, uShade: { value: new Vector4() } }, GRADE_V);
+    this.pGrade = post(GRADE_F, { uT: tex(), uBloom: tex(), uGrain: { value: grain() }, uTone: { value: tone(day) }, uScale: { value: new Vector3(floor, step, 0.5 / n - Math.log2(floor) * step) }, uPx: px(), uSeed: px(), uSharp: { value: 0.6 }, uBloomK: { value: day ? 0.012 : 0.045 }, uExpo: { value: 1 }, uVig: { value: day ? 0 : 0.4 }, uText: { value: 0.4 }, uFade: { value: 0 }, uPage: { value: new Color(day ? '#f7f9fd' : '#070c17').convertLinearToSRGB() }, uShade: { value: new Vector4() } }, GRADE_V);
     this.quad = new Mesh(this.plain, this.pGrade); this.quad.frustumCulled = false; this.qs.add(this.quad);
   }
 
   /** A material that shares the room, the haze and the clock with everything else. */
   material(v: string, f: string, u: U = {}, o: ShaderMaterialParameters = {}) {
-    return new ShaderMaterial({ glslVersion: GLSL3, vertexShader: v, fragmentShader: COMMON + f, uniforms: { ...this.shared, uMoved: { value: new Matrix4() }, ...u }, ...o });
+    return new ShaderMaterial({ glslVersion: GLSL3, vertexShader: v, fragmentShader: COMMON + f, uniforms: { ...this.shared, uMoved: { value: new Matrix4() }, ...u }, ...o, defines: { ...this.defines, ...o.defines } });
   }
   /** Light added to the picture; the distance stored for the lens stays as it was. */
   static readonly glowing: ShaderMaterialParameters = { transparent: true, depthWrite: false, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor, blendSrcAlpha: ZeroFactor, blendDstAlpha: OneFactor };

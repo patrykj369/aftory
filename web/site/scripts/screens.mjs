@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Takes the screenshots of the Product page from the browser demo, so they always show the real interface: one per
-// screen, language and shape (a wide window and a phone), in public/product/, and the addresses of the screens in the
+// screen, theme, language and shape (a wide window and a phone), in public/product/, and the addresses of the screens in the
 // demo, in src/screens.json. Run it again after a new recording (scripts/demo-recording.sh) or a change of the interface.
 //
 // Usage: node scripts/demo.mjs, then node scripts/screens.mjs
@@ -42,20 +42,20 @@ writeFileSync(at('../src/screens.json'), `${JSON.stringify(screens, null, 2)}\n`
 
 const SHAPES = { wide: { width: 1200, height: 1500, scale: 1.6 }, tall: { width: 390, height: 1240, scale: 2 } };
 const server = await serveDemo(), browser = await chromium.launch();
-mkdirSync(out, { recursive: true });
-await Promise.all(['en', 'pl'].flatMap((lang) => Object.entries(SHAPES).map(async ([shape, s]) => {
+mkdirSync(join(out, 'light'), { recursive: true });
+for (const theme of ['dark', 'light']) await Promise.all(['en', 'pl'].flatMap((lang) => Object.entries(SHAPES).map(async ([shape, s]) => {
   const page = await browser.newPage({ viewport: { width: s.width, height: s.height }, deviceScaleFactor: s.scale, locale: lang });
   for (const [name, address] of Object.entries(screens)) {
-    await page.goto(`${server.url}?lang=${lang}#${address}`);
+    await page.goto(`${server.url}?lang=${lang}&theme=${theme}#${address}`);
     await page.reload();
     await page.waitForSelector('main .panel, main table');
     // the page around the picture says that the data are invented, so the demo's own bar is not repeated in each;
     // the guide's invitation is for a first visit, not for a picture
     await page.addStyleTag({ content: '.demo { --demo-bar-h: 0px !important; } .demo-bar, .guide-welcome { display: none !important; }' });
     await page.waitForTimeout(400);
-    const png = join(tmp, `${name}-${lang}-${shape}.png`);
+    const png = join(tmp, `${theme}-${name}-${lang}-${shape}.png`);
     await page.screenshot({ path: png });
-    await run('ffmpeg', ['-v', 'error', '-y', '-i', png, '-c:v', 'libaom-av1', '-still-picture', '1', '-crf', '30', '-cpu-used', '6', '-pix_fmt', 'yuv444p', join(out, `${name}-${lang}-${shape}.avif`)]);
+    await run('ffmpeg', ['-v', 'error', '-y', '-i', png, '-c:v', 'libaom-av1', '-still-picture', '1', '-crf', '30', '-cpu-used', '6', '-pix_fmt', 'yuv444p', join(out, theme === 'light' ? 'light' : '', `${name}-${lang}-${shape}.avif`)]);
   }
   await page.close();
 })));

@@ -173,13 +173,16 @@ describe('the server in the picture', () => {
 });
 
 describe('still pictures', () => {
-  it('exist for every scene, window shape, format and language, and no others do', () => {
+  it('exist for every scene, theme, window shape, format and language, and no others do', () => {
     const files = (dir: string) => readdirSync(fileURLToPath(new URL(`../../public/stage/${dir}`, import.meta.url))).sort();
     const all = (names: string[]) => names.flatMap((n) => ['wide', 'tall'].flatMap((s) => ['avif', 'webp'].map((x) => `${n}-${s}.${x}`))).sort();
     const written = ['verdict', 'fleet', 'orbit', 'finale', ...DAYS.map((_, i) => `day${i}`), ...CHAPTERS.map((_, i) => `chapter${i}`)];
-    expect(files('.')).toEqual(['any', 'en', 'pl']);
-    expect(files('any')).toEqual(all(['hero', 'install', 'zero']));
-    for (const lang of ['en', 'pl']) expect(files(lang), lang).toEqual(all(written));
+    expect(files('.')).toEqual(['any', 'en', 'light', 'pl']);
+    expect(files('light')).toEqual(['any', 'en', 'pl']);
+    for (const theme of ['.', 'light']) {
+      expect(files(`${theme}/any`)).toEqual(all(['hero', 'install', 'zero']));
+      for (const lang of ['en', 'pl']) expect(files(`${theme}/${lang}`), `${theme} ${lang}`).toEqual(all(written));
+    }
   });
 });
 

@@ -39,7 +39,14 @@ export interface InstallationFleet {
   nodesFresh: number;
   releases: { release: FleetReleaseRef; nodes: number }[];
   validUntil: string | null;
-  nodes: { nodeId: string; nodeExternalId: string; freshness: Freshness; release: FleetReleaseRef | null; supportState: SupportState; updateState: UpdateState }[];
+  nodes: {
+    nodeId: string;
+    nodeExternalId: string;
+    freshness: Freshness;
+    release: FleetReleaseRef | null;
+    supportState: SupportState;
+    updateState: UpdateState;
+  }[];
   changes: { nodeId: string; nodeExternalId: string; from: FleetReleaseRef; to: FleetReleaseRef; kind: 'update' | 'rollback'; at: string }[];
   history: {
     id: string;

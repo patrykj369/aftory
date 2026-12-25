@@ -31,6 +31,7 @@ function devPages(): Plugin {
           const { headTags } = (await server.ssrLoadModule('/src/head.ts')) as typeof import('./src/head');
           const html = readFileSync(page(r.page === 'home' ? './index.html' : './text.html'), 'utf8')
             .replace('<html lang="en">', `<html lang="${r.lang}" data-page="${r.page}" data-root="${r.root}" data-other="${r.other}">`)
+            .replace('src="./theme.js"', `src="${r.root}theme.js"`)
             .replace('<!--head-->', () => headTags(r, ''));
           res.setHeader('Content-Type', 'text/html');
           res.end(await server.transformIndexHtml(req.url ?? '/', html));

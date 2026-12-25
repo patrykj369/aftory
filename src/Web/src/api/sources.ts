@@ -108,12 +108,7 @@ export const reviseEvidencePolicy = (tenantId: string, basedOn: number, input: E
 // Observations a source sent (PSCP-021): stored append-only, accepted or quarantined with reasons.
 export type ObservationValidation = 'pending' | 'accepted' | 'quarantined' | 'rejected';
 export type QuarantineReason =
-  | 'node_unknown'
-  | 'identity_mismatch'
-  | 'node_decommissioned'
-  | 'observed_in_future'
-  | 'process_start_after_observation'
-  | 'method_not_in_policy';
+  'node_unknown' | 'identity_mismatch' | 'node_decommissioned' | 'observed_in_future' | 'process_start_after_observation' | 'method_not_in_policy';
 
 export interface Observation {
   id: string;
@@ -173,15 +168,7 @@ export const listObservations = (tenantId: string, id: string, validation: Obser
 
 // Integration status (PSCP-043, FR-074, docs/40): computed on the server from stored facts.
 export type SourceHealthState =
-  | 'not_activated'
-  | 'suspended'
-  | 'revoked'
-  | 'awaiting_first_contact'
-  | 'awaiting_first_event'
-  | 'quarantining'
-  | 'silent'
-  | 'degraded'
-  | 'healthy';
+  'not_activated' | 'suspended' | 'revoked' | 'awaiting_first_contact' | 'awaiting_first_event' | 'quarantining' | 'silent' | 'degraded' | 'healthy';
 export type OnboardingStepName = 'kinds' | 'scope' | 'activated' | 'credential' | 'first_contact' | 'first_event' | 'first_accepted';
 
 export interface SourceHealth {
