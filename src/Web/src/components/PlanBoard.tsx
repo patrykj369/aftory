@@ -40,11 +40,12 @@ export function PlanBoard({
 }: {
   view: Planned;
   minutes: number;
-  contact: boolean;
-  offline: boolean;
+  /** What the plan may use; without them the board does not ask. */
+  contact?: boolean;
+  offline?: boolean;
   onMinutes: (n: number) => void;
-  onContact: (on: boolean) => void;
-  onOffline: (on: boolean) => void;
+  onContact?: (on: boolean) => void;
+  onOffline?: (on: boolean) => void;
   /** Stands under the board, inside its panel. */
   footer: (point: CompanyPoint, steps: CompanyCheck[]) => ReactNode;
   /** Panels between the board and what the plan leaves out. */
@@ -142,16 +143,18 @@ export function PlanBoard({
                 <dd>{point.checkIds.length}</dd>
               </div>
             </dl>
-            <div className="check-row">
-              <label className="check">
-                <input type="checkbox" checked={contact} onChange={(e) => onContact(e.target.checked)} />
-                {t('plan.allowContact')}
-              </label>
-              <label className="check">
-                <input type="checkbox" checked={offline} onChange={(e) => onOffline(e.target.checked)} />
-                {t('plan.allowOffline')}
-              </label>
-            </div>
+            {onContact && onOffline && (
+              <div className="check-row">
+                <label className="check">
+                  <input type="checkbox" checked={contact} onChange={(e) => onContact(e.target.checked)} />
+                  {t('plan.allowContact')}
+                </label>
+                <label className="check">
+                  <input type="checkbox" checked={offline} onChange={(e) => onOffline(e.target.checked)} />
+                  {t('plan.allowOffline')}
+                </label>
+              </div>
+            )}
           </div>
         </div>
 

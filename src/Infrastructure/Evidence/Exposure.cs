@@ -32,8 +32,22 @@ public sealed class Exposure(AftoryDbContext db, NodeEvaluator evaluator, Instal
         CancellationToken ct) => (await EvaluateAsync([vulnerabilityId], installationIds, ct))[vulnerabilityId];
 
     /// <summary>The same evaluation for several vulnerabilities; the evidence of the nodes is read once (PSCP-097).</summary>
-    public async Task<IReadOnlyDictionary<Guid, IReadOnlyList<InstallationExposure>>> EvaluateAsync(IReadOnlyCollection<Guid> vulnerabilityIds,
-        IReadOnlyCollection<Guid> installationIds, CancellationToken ct)
+    public Task<IReadOnlyDictionary<Guid, IReadOnlyList<InstallationExposure>>> EvaluateAsync(IReadOnlyCollection<Guid> vulnerabilityIds,
+        IReadOnlyCollection<Guid> installationIds, CancellationToken ct) =>
+        EvaluateAsync(vulnerabilityIds, installationIds, releases => joined.AssessmentsAsync(vulnerabilityIds, releases, ct), ct);
+
+    /// <summary>
+    /// The same evaluation for a vulnerability that does not exist (a drill, PSCP-145): the evidence is real, only what is
+    /// said about each release is supposed. Nothing is stored.
+    /// </summary>
+    public async Task<IReadOnlyList<InstallationExposure>> EvaluateSupposedAsync(Guid supposedId, IReadOnlyDictionary<Guid, EffectiveAssessment> supposed,
+        IReadOnlyCollection<Guid> installationIds, CancellationToken ct) =>
+        (await EvaluateAsync([supposedId], installationIds, _ => Task.FromResult<IReadOnlyDictionary<(Guid VulnerabilityId, Guid ReleaseId), EffectiveAssessment>>(
+            supposed.ToDictionary(p => (supposedId, p.Key), p => p.Value)), ct))[supposedId];
+
+    private async Task<IReadOnlyDictionary<Guid, IReadOnlyList<InstallationExposure>>> EvaluateAsync(IReadOnlyCollection<Guid> vulnerabilityIds,
+        IReadOnlyCollection<Guid> installationIds,
+        Func<IReadOnlyCollection<Guid>, Task<IReadOnlyDictionary<(Guid VulnerabilityId, Guid ReleaseId), EffectiveAssessment>>> assessments, CancellationToken ct)
     {
         var views = await registry.FindInstallationsAsync(installationIds, ct);
         if (views.Count == 0)
@@ -48,7 +62,7 @@ public sealed class Exposure(AftoryDbContext db, NodeEvaluator evaluator, Instal
         var evidence = await evaluator.CurrentAsync([.. nodes.Select(n => n.Id)], ct);
         var evaluatedAt = evidence.Values.Select(e => e.EvaluatedAt).DefaultIfEmpty(clock.UtcNow).First();
         var releaseIds = evidence.Values.Select(e => e.Result.ReleaseId).OfType<Guid>().Distinct().ToList();
-        var counting = await joined.AssessmentsAsync(vulnerabilityIds, releaseIds, ct);
+        var counting = await assessments(releaseIds);
         var byInstallation = nodes.ToLookup(n => n.InstallationId);
 
         IReadOnlyList<InstallationExposure> Evaluate(Guid vulnerabilityId) => [.. views.OrderBy(v => v.Installation.ExternalId, StringComparer.Ordinal).Select(view =>

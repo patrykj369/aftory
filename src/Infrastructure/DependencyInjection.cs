@@ -202,6 +202,7 @@ public static class DependencyInjection
         services.AddScoped<Planning.ActionCatalog>();
         services.AddScoped<Planning.PlanService>();
         services.AddScoped<Planning.CompanyPlanner>();
+        services.AddScoped<Planning.Drills>();
         services.AddScoped<IJobHandler, Planning.PlanComputeHandler>();
         foreach (var type in new[] { "evidence.received", "source.trust_changed", "installation.scope_changed", "policy.changed" })
         {

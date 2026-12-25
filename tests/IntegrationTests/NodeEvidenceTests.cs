@@ -484,6 +484,61 @@ public class NodeEvidenceTests(PostgresApiFactory factory) : IClassFixture<Postg
         Assert.All(gaps.Items, g => Assert.Equal("lab-cust-a-prod", g.InstallationExternalId));
     }
 
+    /// <summary>
+    /// A drill (PSCP-145, docs/100) says for a supposed vulnerability what the engine says once the same one is real, keeps the
+    /// releases nobody can judge, and leaves nothing behind.
+    /// </summary>
+    [Fact]
+    public async Task A_drill_answers_as_the_engine_would_for_a_real_vulnerability_and_stores_nothing()
+    {
+        var lab = await LabAsync();
+        const string sbom = """
+            {"bomFormat":"CycloneDX","specVersion":"1.6","version":1,"serialNumber":"urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79",
+             "metadata":{"component":{"type":"application","bom-ref":"app","name":"lab-app","version":"1.4.0"}},
+             "components":[{"type":"library","bom-ref":"n","name":"Newtonsoft.Json","version":"12.0.3","purl":"pkg:nuget/Newtonsoft.Json@12.0.3"}]}
+            """;
+        Assert.Equal(HttpStatusCode.Accepted, (await lab.Admin.PostAsync(U($"/api/v1/releases/{lab.Releases["lab-app-b101"]}/sbom-imports"),
+            new StringContent(sbom, Encoding.UTF8, "application/vnd.cyclonedx+json"))).StatusCode);
+        await DrainAsync();
+        await SendAsync(lab, Measurement("b2", Guid.NewGuid().ToString(), TimeSpan.FromMinutes(1)));
+        await DrainAsync();
+
+        var component = Assert.Single((await Expect<JsonObject>(await lab.Security.GetAsync(U("/api/v1/drill/components?search=newton"))))["items"]!.AsArray())!;
+        Assert.Equal(("Newtonsoft.Json", 1), ((string)component["name"]!, (int)component["releases"]!));
+
+        Task<JsonObject> DrillAsync(HttpClient client, string rest = "") => Run(client, $"ecosystem=NuGet&name=newtonsoft.json&allowCustomerContact=true{rest}");
+        async Task<JsonObject> Run(HttpClient client, string query) => await Expect<JsonObject>(await client.GetAsync(U($"/api/v1/drill?{query}")));
+        var before = await InDbAsync(async db => (await db.Vulnerabilities.IgnoreQueryFilters().CountAsync(), await db.Assessments.IgnoreQueryFilters().CountAsync()));
+        var drill = await DrillAsync(lab.Admin, "&fixedIn=13.0.1");
+        var releases = drill["releases"]!.AsArray().ToDictionary(r => (string)r!["externalId"]!, r => r!);
+        Assert.Equal(["hit", "no_sbom"], releases.Values.Select(r => (string)r["verdict"]!));
+        var hit = releases.Values.First();
+        Assert.Equal((1, "12.0.3"), ((int)hit["installations"]!, (string)hit["componentVersions"]![0]!));
+        var installation = Assert.Single(drill["installations"]!.AsArray())!;
+        Assert.Equal(("affected", 1), ((string)installation["state"]!, (int)drill["affectedCustomers"]!));
+        Assert.NotEmpty(drill["gaps"]!.AsArray());
+        Assert.Equal(before, await InDbAsync(async db => (await db.Vulnerabilities.IgnoreQueryFilters().CountAsync(), await db.Assessments.IgnoreQueryFilters().CountAsync())));
+
+        // The real one, assessed as affected in the same release, gives the same state, reason and number of gaps.
+        await AffectedB101Async(lab);
+        var real = await ExposureAsync(lab.Admin, lab.Installation);
+        Assert.Equal((real.State, real.Reason), ((string)installation["state"]!, (string)installation["reason"]!));
+        Assert.Equal(real.Gaps.Select(g => g.Reason).Order(), drill["gaps"]!.AsArray().Select(g => (string)g!["reason"]!).Order());
+
+        // A version already fixed is not affected; the node without evidence keeps the installation open, not safe.
+        var older = await DrillAsync(lab.Admin, "&introduced=12.0.4");
+        Assert.DoesNotContain(older["releases"]!.AsArray(), r => (string)r!["verdict"]! == "hit");
+        Assert.DoesNotContain(older["installations"]!.AsArray(), i => (string)i!["state"]! is "affected" or "not_affected" or "fixed");
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await lab.Admin.GetAsync(U("/api/v1/drill?ecosystem=NuGet&name=x&fixedIn=not%20a%20version"))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await lab.Admin.GetAsync(U("/api/v1/drill?ecosystem=Nothing&name=x"))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await lab.Admin.GetAsync(U("/api/v1/drill?ecosystem=NuGet"))).StatusCode);
+
+        var other = await LabAsync();
+        Assert.Empty((await Expect<JsonObject>(await other.Admin.GetAsync(U("/api/v1/drill/components"))))["items"]!.AsArray());
+        Assert.DoesNotContain((await DrillAsync(other.Admin))["installations"]!.AsArray(), i => (string)i!["state"]! == "affected");
+    }
+
     [Fact]
     public async Task A_node_without_an_approved_assessment_leaves_an_assessment_gap_naming_its_release()
     {

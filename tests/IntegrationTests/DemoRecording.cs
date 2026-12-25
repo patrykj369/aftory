@@ -908,6 +908,15 @@ public sealed class DemoRecording(DemoRecordingFactory factory) : IClassFixture<
             }
         }
 
+        // Every component with every version it could be fixed in: the choices the drill offers a visitor.
+        foreach (var c in (await KeepAsync("drill/components"))!["items"]!.AsArray())
+        {
+            foreach (var to in ((bool)c!["ranges"]! ? c["versions"]!.AsArray().Select(v => S(v)) : []).Prepend(""))
+            {
+                await KeepAsync($"drill?ecosystem={Uri.EscapeDataString(S(c["ecosystem"]))}&name={Uri.EscapeDataString(S(c["name"]))}{(to.Length == 0 ? "" : $"&fixedIn={Uri.EscapeDataString(to)}")}&allowCustomerContact=true&allowOfflineReports=true");
+            }
+        }
+
         foreach (var p in _products.Values)
         {
             foreach (var tail in new[] { "", "/releases", "/lifecycle", "/lifecycle-policy", "/release-discovery?days=30", "/release-discovery?days=90" })

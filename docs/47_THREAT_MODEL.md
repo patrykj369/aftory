@@ -215,6 +215,8 @@ Generowana z `EndpointDataSource` działającej aplikacji. „all roles” = ka�
 | POST | `/api/v1/dependency-track-mappings/{mappingId:guid}/retire` | administrator, security-manager | — |
 | POST | `/api/v1/dependency-track-mappings/{mappingId:guid}/sync` | administrator, security-manager, operator | — |
 | GET | `/api/v1/dependency-track-mappings/{mappingId:guid}/syncs` | administrator, security-manager, operator | odczyt |
+| GET | `/api/v1/drill` | all roles | odczyt |
+| GET | `/api/v1/drill/components` | all roles | odczyt |
 | GET | `/api/v1/evaluations/{evaluationId:guid}` | all roles | odczyt |
 | GET | `/api/v1/evidence-packs/{packId:guid}` | all roles | odczyt |
 | GET | `/api/v1/evidence-packs/{packId:guid}/export` | all roles | odczyt |

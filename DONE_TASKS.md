@@ -118,6 +118,7 @@ Nie przenosić tutaj prac tylko dlatego, że istnieje PoC.
 | PSCP-142 | Czytelniejszy jasny motyw w aplikacji, demo i na stronie | 2026-12-25 | PR #134 | Uwaga właściciela 2026-12-25. Mocniejszy tekst i obramowania, ciemniejsze tło pod kartami, najmniejszy tekst 13 px. [docs/63](docs/63_DESIGN_SYSTEM_UI.md) §13. Dowody: opis PR #134 |
 | PSCP-143 | Planer luk dla całej firmy: jeden plan dla wszystkich otwartych kampanii, suwak czasu, zatwierdzenie w zadania | 2026-12-25 | PR #135 | Decyzja właściciela 2026-12-25. Sprawdzenie, które odpowiada kilku kampaniom, liczone raz. [docs/99](docs/99_GAP_PLANNER.md). Dowody: opis PR #135 |
 | PSCP-144 | Menu boczne: grupy, ikony, liczniki | 2026-12-25 | PR #135 | Uwaga właściciela 2026-12-25. Liczniki z serwera (`GET /waiting`). [docs/63](docs/63_DESIGN_SYSTEM_UI.md) §9. Dowody: opis PR #135 |
+| PSCP-145 | Próba alarmowa: skutki założonej podatności w składniku | 2026-12-25 | PR #136 | Decyzja właściciela 2026-12-25. Ten sam silnik i planer, niczego nie zapisuje. [docs/100](docs/100_DRILL.md). Dowody: opis PR #136 |
 
 ## Kontekst prac R&D poprzedzających MVP
 

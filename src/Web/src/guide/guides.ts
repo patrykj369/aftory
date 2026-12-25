@@ -1158,6 +1158,42 @@ export const guides: readonly Guide[] = [
     ],
   },
   {
+    id: 'drill',
+    topic: 'planning',
+    title: { en: 'Run a drill before it happens', pl: 'Zrób próbę, zanim to się stanie' },
+    lead: {
+      en: 'Suppose a vulnerability in one of your components and see whom it would touch.',
+      pl: 'Załóż podatność w jednym ze składników i zobacz, kogo by dotknęła.',
+    },
+    then: 'gap-planner',
+    steps: [
+      step(
+        '/drill',
+        'drill-question',
+        [
+          'Choose a component',
+          'Pick one your releases ship, or search for it. If you like, say from which version it is affected and where it is fixed, then press the button that runs the drill.',
+        ],
+        [
+          'Wybierz składnik',
+          'Wskaż składnik z Twoich wydań albo go wyszukaj. Możesz podać, od której wersji jest podatny i gdzie jest naprawiony, a potem naciśnij przycisk, który uruchamia próbę.',
+        ],
+      ),
+      step(
+        '/drill',
+        'drill-question',
+        [
+          'Read the answer',
+          'Red installations would be affected, amber ones nobody can be sure about, and below is how long it would take to find out. Nothing is saved, so repeat it as often as you like.',
+        ],
+        [
+          'Przeczytaj odpowiedź',
+          'Czerwone instalacje byłyby podatne, o bursztynowych nikt nie ma pewności, a niżej widać, ile zajęłoby ustalenie tego. Nic nie jest zapisywane, więc próbę możesz powtarzać do woli.',
+        ],
+      ),
+    ],
+  },
+  {
     id: 'planner',
     topic: 'planning',
     roles: editors,
