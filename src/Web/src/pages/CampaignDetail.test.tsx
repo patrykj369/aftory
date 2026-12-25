@@ -239,6 +239,23 @@ describe('CampaignDetail', () => {
     expect(screen.getByText('Nothing, exception until 12 Feb 2027')).toBeTruthy();
   });
 
+  it('starts the next step from the row: a task filled in for the installation, or the place where the data come from', async () => {
+    const target = { id: 'r2', externalId: 'lab-app-b102', versionLabel: '1.4.1' };
+    const api = client({ getCampaign: vi.fn(() => Promise.resolve(detail({ targetRelease: target, tasks: [] }))) });
+    renderPage(['operator'], api);
+    expect(await screen.findByRole('link', { name: 'Open the server list: inst-2' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('link', { name: 'Add a task: inst-1' }));
+    expect(await screen.findByDisplayValue('Install lab-app-b102')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Add task' }));
+    await vi.waitFor(() =>
+      expect(api.createTask).toHaveBeenCalledWith('t1', campaign().id, { type: 'update', title: 'Install lab-app-b102', installationId: 'i-inst-1' }),
+    );
+    cleanup();
+    renderPage(['viewer'], api);
+    await screen.findByText('Install lab-app-b102');
+    expect(screen.queryByRole('link', { name: /Add a task/ })).toBeNull();
+  });
+
   it('gives every part of the campaign its own address and counts what is open', async () => {
     renderPage(['viewer']);
     const nav = await screen.findByRole('navigation', { name: campaign().title });

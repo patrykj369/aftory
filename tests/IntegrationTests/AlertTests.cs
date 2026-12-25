@@ -366,8 +366,9 @@ public partial class AlertTests(PostgresApiFactory factory) : IClassFixture<Post
         await PublishAsync((immediate, Osv(immediate, package, "CRITICAL")), (high, Osv(high, package2, "HIGH")));
 
         var alerts = await AlertsAsync(a.Admin.Client);
-        var crit = Assert.Single(alerts, x => x.Priority == "immediate");
-        var hi = Assert.Single(alerts, x => x.Priority == "high");
+        Assert.Equal(["immediate", "high"], alerts.Select(x => x.Priority).ToArray());
+        var crit = alerts[0];
+        var hi = alerts[1];
         Assert.Equal(product2, hi.ProductId);
 
         var critDetail = await DetailAsync(a.Admin.Client, crit.Id);

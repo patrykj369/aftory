@@ -40,6 +40,7 @@ export function PlanPanel({
   const [budget, setBudget] = useState('');
   const [contact, setContact] = useState(false);
   const [offline, setOffline] = useState(false);
+  const [shown, setShown] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ text: string; alert: boolean } | null>(null);
 
@@ -118,6 +119,13 @@ export function PlanPanel({
   };
 
   const current = plan && plan !== 'failed' && plan.id === selected ? plan : null;
+  // The form starts from the settings of the plan below it, so the two never say different things.
+  if (current && current.id !== shown) {
+    setShown(current.id);
+    setBudget(current.minutesBudget === null ? '' : String(current.minutesBudget));
+    setContact(current.allowCustomerContact);
+    setOffline(current.allowOfflineReports);
+  }
 
   return (
     <>

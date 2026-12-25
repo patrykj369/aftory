@@ -110,11 +110,11 @@ export function SecurityAlerts({ tenant, client = alertApi }: { tenant: Membersh
 
       <section className="panel" aria-labelledby="alerts-list" aria-busy={load.kind === 'loading'}>
         <h2 id="alerts-list">{t(view === 'open' ? 'alerts.open' : 'alerts.resolved')}</h2>
-        <div className="actions-row" role="group" aria-label={t('alerts.show')}>
-          <button type="button" className="button-quiet" aria-pressed={view === 'open'} onClick={() => setView('open')}>
+        <div className="segmented" role="group" aria-label={t('alerts.show')}>
+          <button type="button" className="segmented__option" aria-pressed={view === 'open'} onClick={() => setView('open')}>
             {t('alerts.open')}
           </button>
-          <button type="button" className="button-quiet" aria-pressed={view === 'resolved'} onClick={() => setView('resolved')}>
+          <button type="button" className="segmented__option" aria-pressed={view === 'resolved'} onClick={() => setView('resolved')}>
             {t('alerts.resolved')}
           </button>
         </div>
