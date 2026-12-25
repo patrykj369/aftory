@@ -35,6 +35,8 @@ internal static class PlanEndpoints
 
     public sealed record CompanyApprovalDto(Guid PlanId, IReadOnlyList<CampaignEndpoints.TaskDto> Tasks, int Created, int Reused);
 
+    public sealed record DrillComponentsDto(IReadOnlyList<DrillComponent> Items);
+
     public static IEndpointRouteBuilder MapPlanEndpoints(this IEndpointRouteBuilder app)
     {
         app.MapPost("/api/v1/campaigns/{campaignId:guid}/plans", async (Guid campaignId, PlanRequestDto input, MemberContext member, PlanService plans,
@@ -101,8 +103,47 @@ internal static class PlanEndpoints
             })
             .WithName("ApproveCompanyPlan").WithTags("Planner").RequireTenant(Writers);
 
+        app.MapGet("/api/v1/drill/components", async (string? search, Drills drills, CancellationToken ct) =>
+                search is { Length: > 200 } ? Problems.Validation("search", "At most 200 characters.")
+                    : TypedResults.Ok(new DrillComponentsDto(await drills.ComponentsAsync(search, 50, ct))))
+            .WithName("ListDrillComponents").WithTags("Planner").RequireTenant(Roles.All);
+
+        app.MapGet("/api/v1/drill", async (string? ecosystem, string? name, string? introduced, string? fixedIn, bool? allowCustomerContact,
+                bool? allowOfflineReports, Drills drills, CancellationToken ct) =>
+            {
+                var question = new DrillQuestion(ecosystem?.Trim() ?? "", name?.Trim() ?? "", Text(introduced), Text(fixedIn));
+                if (!Aftory.Domain.Advisories.PackageUrl.KnownEcosystems.Contains(question.Ecosystem))
+                {
+                    return Problems.Validation("ecosystem", $"One of {string.Join(", ", Aftory.Domain.Advisories.PackageUrl.KnownEcosystems.Order())}.");
+                }
+
+                if (question.Name.Length is 0 or > 200)
+                {
+                    return Problems.Validation("name", "The name of a component, up to 200 characters.");
+                }
+
+                foreach (var (field, version) in new[] { ("introduced", question.Introduced), ("fixedIn", question.Fixed) })
+                {
+                    if (version is null)
+                    {
+                        continue;
+                    }
+
+                    // Ecosystems without an implemented order cannot take a range (docs/68 §3); the whole component can still be drilled.
+                    if (version.Length > 100 || Aftory.Domain.Advisories.PackageVersions.Compare("ECOSYSTEM", question.Ecosystem, version, version) is null)
+                    {
+                        return Problems.Validation(field, "Not a version this ecosystem can compare. Leave it empty to take every version.");
+                    }
+                }
+
+                return TypedResults.Ok(await drills.RunAsync(question, allowCustomerContact ?? false, allowOfflineReports ?? false, ct));
+            })
+            .WithName("RunDrill").WithTags("Planner").RequireTenant(Roles.All);
+
         return app;
     }
+
+    private static string? Text(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     private static PlanDto ToDto(CampaignPlan p, bool? stale, bool full) =>
         new(p.Id, p.CampaignId, SnakeEnumPublic.ToWire(p.Status), p.BudgetMinutes, p.AllowCustomerContact, p.AllowOfflineReports, p.JobId, p.Algorithm,

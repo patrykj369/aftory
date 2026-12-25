@@ -262,3 +262,58 @@ export const approveCompanyPlan = (tenantId: string, input: CompanySettings & { 
     tenantId,
     body: input,
   });
+
+// A drill (PSCP-145): the same engine and planner for a vulnerability that does not exist. Reads only.
+export interface DrillComponent {
+  ecosystem: string;
+  name: string;
+  versions: string[];
+  releases: number;
+  products: number;
+  /** The versions of the ecosystem can be compared, so a drill may take a range. */
+  ranges: boolean;
+}
+
+export interface DrillQuestion {
+  ecosystem: string;
+  name: string;
+  introduced?: string;
+  fixedIn?: string;
+}
+
+export type DrillVerdict = 'hit' | 'clear' | 'undecided' | 'no_sbom';
+
+export interface Drill extends Pick<CompanyPlanner, 'gaps' | 'checks' | 'points' | 'stepMinutes' | 'evaluatedAt'> {
+  releases: {
+    id: string;
+    externalId: string;
+    versionLabel: string;
+    productId: string;
+    productName: string;
+    componentVersions: string[];
+    verdict: DrillVerdict;
+    installations: number;
+  }[];
+  installations: {
+    id: string;
+    externalId: string;
+    customerId: string;
+    customerName: string;
+    productName: string;
+    state: string;
+    reason: string;
+  }[];
+  totals: Record<string, number>;
+  affectedCustomers: number;
+  truncated: boolean;
+  elapsedMs: number;
+}
+
+export const listDrillComponents = (tenantId: string, search: string, signal?: AbortSignal) =>
+  api<{ items: DrillComponent[] }>(`/drill/components${search ? `?search=${enc(search)}` : ''}`, { tenantId, signal });
+
+export const runDrill = (tenantId: string, q: DrillQuestion, signal?: AbortSignal) =>
+  api<Drill>(
+    `/drill?ecosystem=${enc(q.ecosystem)}&name=${enc(q.name)}${q.introduced ? `&introduced=${enc(q.introduced)}` : ''}${q.fixedIn ? `&fixedIn=${enc(q.fixedIn)}` : ''}&allowCustomerContact=true&allowOfflineReports=true`,
+    { tenantId, signal },
+  );

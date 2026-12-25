@@ -93,6 +93,7 @@ const narrowing: { path: RegExp; fields: Record<string, (item: Item, wanted: str
   { path: /^sbom-revisions\/[^/]+\/components$/, fields: { q: holds } },
   { path: /^sources\/[^/]+\/observations$/, fields: { validation: is('validation') } },
   { path: /^api-tokens$/, fields: { all: () => true } },
+  { path: /^drill\/components$/, fields: { search: (c, wanted) => says(wanted, c.name) } },
 ];
 
 /** Orders worked out here; the order of work (urgency) needs the engine, so it was recorded. */
@@ -226,6 +227,11 @@ export function createServer(recording: Recording, locale: () => Locale, now: ()
         [...params].filter(([k]) => !paging.includes(k) && !(rule && k in rule.fields)),
       ),
     );
+    // A drill needs the engine: those without a range and with a fix in a version somebody ships were recorded.
+    if (found === undefined && path === 'drill') {
+      const field = params.has('introduced') ? 'introduced' : 'fixedIn';
+      return { status: 400, body: { title: 'Not recorded', errors: { [field]: ['Not recorded'] } }, refused: 'action' };
+    }
     if (found === undefined) return files.test(path) ? { status: 404, refused: 'file' } : { status: 404 };
     if (narrow.length === 0 && !params.has('limit') && !order && !reverse) return { status: 200, body: found };
 

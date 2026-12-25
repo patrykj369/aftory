@@ -57,6 +57,7 @@ export const menuGroups: MenuGroup[] = [
       },
       { key: 'nav.campaigns', href: '/campaigns', prefixes: ['/campaigns/'], icon: 'campaigns', waiting: 'campaigns' },
       { key: 'nav.planner', href: '/planner', icon: 'planner' },
+      { key: 'nav.drill', href: '/drill', icon: 'drill' },
     ],
   },
   {

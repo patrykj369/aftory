@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Aftory API
-  version: 1.0.0-draft.68
+  version: 1.0.0-draft.69
   summary: Versioned HTTP contract of the Aftory platform (PSCP-004).
   description: |
     Contract-first description of the MVP API (docs/06 §3). `x-aftory-status` says whether an
@@ -7342,6 +7342,113 @@ paths:
                   tasks: { type: array, items: { $ref: '#/components/schemas/CampaignTask' } }
                   created: { type: integer, minimum: 0 }
                   reused: { type: integer, minimum: 0 }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /drill/components:
+    get:
+      tags: [Planner]
+      operationId: listDrillComponents
+      summary: Components of the newest SBOMs of all releases, the most used first (at most 50), to choose one for a drill.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-145
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - { name: search, in: query, required: false, schema: { type: string, maxLength: 200 } }
+      responses:
+        '200':
+          description: Components with their versions
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [ecosystem, name, versions, releases, products, ranges]
+                      properties:
+                        ecosystem: { type: string }
+                        name: { type: string }
+                        versions: { type: array, items: { type: string } }
+                        releases: { type: integer, minimum: 1 }
+                        products: { type: integer, minimum: 1 }
+                        ranges: { type: boolean, description: Whether the versions of this ecosystem can be compared, so a drill may take a range. }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /drill:
+    get:
+      tags: [Planner]
+      operationId: runDrill
+      summary: >-
+        What would happen if a vulnerability came out in this component today (docs/100). The SBOMs, the evidence, the
+        engine and the planner are real; only the vulnerability is supposed, and every release with the component in the
+        range counts as affected. Reads only and stores nothing.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-145
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - { name: ecosystem, in: query, required: true, schema: { type: string } }
+        - { name: name, in: query, required: true, schema: { type: string, maxLength: 200 } }
+        - { name: introduced, in: query, required: false, schema: { type: string, maxLength: 100 } }
+        - { name: fixedIn, in: query, required: false, schema: { type: string, maxLength: 100 } }
+        - { name: allowCustomerContact, in: query, required: false, schema: { type: boolean, default: false } }
+        - { name: allowOfflineReports, in: query, required: false, schema: { type: boolean, default: false } }
+      responses:
+        '200':
+          description: Releases, installations and the plan of a supposed vulnerability
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [question, releases, installations, totals, affectedCustomers, gaps, checks, points, stepMinutes, truncated, elapsedMs, evaluatedAt]
+                properties:
+                  question:
+                    type: object
+                    properties:
+                      ecosystem: { type: string }
+                      name: { type: string }
+                      introduced: { type: [string, 'null'] }
+                      fixed: { type: [string, 'null'] }
+                  releases:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, externalId, versionLabel, productId, productName, componentVersions, verdict, installations]
+                      properties:
+                        id: { $ref: '#/components/schemas/Id' }
+                        externalId: { type: string }
+                        versionLabel: { type: string }
+                        productId: { $ref: '#/components/schemas/Id' }
+                        productName: { type: string }
+                        componentVersions: { type: array, items: { type: string } }
+                        verdict: { type: string, enum: [hit, clear, undecided, no_sbom] }
+                        installations: { type: integer, minimum: 0 }
+                  installations:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, externalId, environment, customerId, customerName, productId, productName, state, reason]
+                      properties:
+                        id: { $ref: '#/components/schemas/Id' }
+                        externalId: { type: string }
+                        environment: { type: string }
+                        customerId: { $ref: '#/components/schemas/Id' }
+                        customerName: { type: string }
+                        productId: { $ref: '#/components/schemas/Id' }
+                        productName: { type: string }
+                        state: { type: string }
+                        reason: { type: string }
+                  totals: { type: object, additionalProperties: { type: integer } }
+                  affectedCustomers: { type: integer, minimum: 0 }
+                  gaps: { $ref: '#/components/schemas/CompanyPlanner/properties/gaps' }
+                  checks: { $ref: '#/components/schemas/CompanyPlanner/properties/checks' }
+                  points: { $ref: '#/components/schemas/CompanyPlanner/properties/points' }
+                  stepMinutes: { type: integer, minimum: 1 }
+                  truncated: { type: boolean }
+                  elapsedMs: { type: integer, minimum: 0 }
+                  evaluatedAt: { type: string, format: date-time }
         default: { $ref: '#/components/responses/Problem' }
 
   /campaigns/{campaignId}/communications:
