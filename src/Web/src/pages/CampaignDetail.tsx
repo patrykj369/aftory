@@ -67,6 +67,7 @@ export function CampaignDetail({
 }) {
   const { t, formatDateTime, formatDate } = useI18n();
   const asked = useSearchParam('tab');
+  const askedInstallation = useSearchParam('installation');
   const tab: Tab = tabs.find((x) => x === asked) ?? 'installations';
   const [panel, setPanel] = useState<'closure' | 'target' | null>(null);
   const [group, setGroup] = useState<Group | 'all'>('all');
@@ -141,6 +142,36 @@ export function CampaignDetail({
     if (until && groupOf(r.state) !== 'resolved') return t('campaign.next.exception').replace('{date}', formatDate(new Date(until)));
     if (r.reason === 'node_affected' && detail.targetRelease) return t('campaign.next.install').replace('{release}', detail.targetRelease.externalId);
     return t(`campaign.next.${r.reason}` as MessageKey);
+  };
+  /** The control that starts what comes next; the words beside it say why. */
+  const startOf = (r: ExposureRow) => {
+    if (groupOf(r.state) === 'resolved' || exceptionEnds.has(r.installationId)) return null;
+    const link = (href: string, label: MessageKey) => (
+      <Link href={href} className="button-secondary" aria-label={`${t(label)}: ${r.installationExternalId}`}>
+        {t(label)}
+      </Link>
+    );
+    if (r.reason === 'node_affected') {
+      if (!detail.targetRelease)
+        return (
+          <button
+            type="button"
+            className="button-secondary"
+            aria-label={`${t('campaign.start.target')}: ${r.installationExternalId}`}
+            onClick={() => setPanel('target')}
+          >
+            {t('campaign.start.target')}
+          </button>
+        );
+      const planned = detail.tasks.some((x) => x.installationId === r.installationId && x.type === 'update' && !finalTaskStatuses.includes(x.status));
+      return planned
+        ? link(`/campaigns/${c.id}?tab=tasks`, 'campaign.start.openTask')
+        : link(`/campaigns/${c.id}?tab=tasks&installation=${r.installationId}`, 'campaign.start.task');
+    }
+    if (r.reason.startsWith('node_')) return link(`/campaigns/${c.id}?tab=plan`, 'campaign.start.plan');
+    if (r.reason.startsWith('topology_')) return link(`/installations/${r.installationId}`, 'campaign.start.servers');
+    if (r.reason === 'no_nodes_in_scope') return link(`/installations/${r.installationId}`, 'campaign.start.addServers');
+    return null;
   };
   const toggle = (which: 'closure' | 'target') => setPanel((p) => (p === which ? null : which));
 
@@ -258,6 +289,8 @@ export function CampaignDetail({
                   .filter((g) => group === 'all' || group === g)
                   .flatMap((g) => detail.installations.map((r) => r.exposure).filter((r) => groupOf(r.state) === g))}
                 next={nextOf}
+                start={canEdit ? startOf : undefined}
+                excepted={exceptionEnds}
                 canEdit={canEdit}
                 busy={busy}
                 onExclude={(id, reason) => scope('exclude', [id], reason)}
@@ -335,7 +368,10 @@ export function CampaignDetail({
             )}
             {canEdit && (
               <NewTask
+                key={askedInstallation ?? 'any'}
                 installations={detail.installations.map((r) => r.exposure)}
+                forInstallation={askedInstallation}
+                suggestedTitle={detail.targetRelease ? t('campaign.next.install').replace('{release}', detail.targetRelease.externalId) : ''}
                 busy={busy}
                 onAdd={(input) => run(client.createTask(tenant.tenantId, c.id, input))}
               />
@@ -412,6 +448,8 @@ function TargetRelease({
 function ScopeTable({
   rows,
   next,
+  start,
+  excepted,
   canEdit,
   busy,
   onInclude,
@@ -420,6 +458,10 @@ function ScopeTable({
   rows: ExposureRow[];
   /** What this installation needs; left out where the scope itself is still to be decided. */
   next?: (row: ExposureRow) => string;
+  /** The button that starts it, for people who may. */
+  start?: (row: ExposureRow) => ReactNode;
+  /** Installations with an accepted risk in force: they do not hold the closing. */
+  excepted?: ReadonlyMap<string, string>;
   canEdit: boolean;
   busy: boolean;
   onInclude?: (installationId: string) => void;
@@ -473,9 +515,17 @@ function ScopeTable({
                 ) : (
                   <span className={`${stateTag(r.state)} tag--flush`}>{t(`exposure.state.${r.state}` as MessageKey)}</span>
                 )}
+                {excepted?.has(r.installationId) && groupOf(r.state) !== 'resolved' && <span className="tag tag--info">{t('campaign.excepted')}</span>}
                 <span className="observation__sub">{t(`exposure.reason.${r.reason}` as MessageKey)}</span>
               </td>
-              {next && <td data-label={t('campaign.next')}>{next(r)}</td>}
+              {next && (
+                <td data-label={t('campaign.next')}>
+                  <div className="next-step">
+                    <span>{next(r)}</span>
+                    {start?.(r)}
+                  </div>
+                </td>
+              )}
               <td data-label={t('campaign.confirmedUntil')}>
                 {r.validUntil ? <time dateTime={r.validUntil}>{formatDateTime(new Date(r.validUntil))}</time> : '—'}
               </td>
@@ -505,7 +555,7 @@ function ScopeTable({
                       )}
                       <button
                         type="button"
-                        className="button-quiet"
+                        className={onInclude ? 'button-quiet' : 'text-button text-button--quiet'}
                         disabled={busy}
                         onClick={() => {
                           setExcluding(r.installationId);
@@ -611,17 +661,23 @@ function TaskItem({
 
 function NewTask({
   installations,
+  forInstallation,
+  suggestedTitle,
   busy,
   onAdd,
 }: {
   installations: ExposureRow[];
+  /** Set when the person came from the row of one installation: the form is open and filled in for it. */
+  forInstallation: string | null;
+  suggestedTitle: string;
   busy: boolean;
   onAdd: (input: { type: TaskType; title: string; installationId?: string; ownerRef?: string }) => Promise<boolean>;
 }) {
   const { t } = useI18n();
   const [type, setType] = useState<TaskType>('update');
-  const [title, setTitle] = useState('');
-  const [installationId, setInstallationId] = useState('');
+  const chosen = installations.find((i) => i.installationId === forInstallation);
+  const [title, setTitle] = useState(chosen ? suggestedTitle : '');
+  const [installationId, setInstallationId] = useState(chosen?.installationId ?? '');
   const [owner, setOwner] = useState('');
 
   const submit = (e: FormEvent) => {
@@ -641,7 +697,7 @@ function NewTask({
 
   return (
     <div className="subsection">
-      <AddForm label={t('campaign.task.add')}>
+      <AddForm label={t('campaign.task.add')} defaultOpen={chosen !== undefined}>
         <form className="form-inline" onSubmit={submit}>
           <label className="field field--select">
             <span>{t('campaign.task.type')}</span>

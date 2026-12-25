@@ -11,6 +11,8 @@ the application shows it as text, never as HTML. Format and rules: docs/49 §6a.
 
 ### en
 
+- Alerts: the most urgent come first, and the switch shows whether you see open or closed ones.
+- Campaign: each installation has a button that starts its next step, such as adding a task filled in for it. An installation with an exception says so and is counted apart. The form of the verification plan shows the settings of the plan below it.
 - Built-in guide: press Guide at the top of any screen for step-by-step instructions that lead through the real screens, in English and Polish. There are 33 of them, from adding a product to closing a campaign, and each person sees the ones their role can carry out. The guide changes no data and sends nothing.
 - A shorter menu: daily work in eight entries, everything that is set up once under Settings, screens of one subject side by side at the top. Every address works as before. Questions about data are behind the Ask button at the top right.
 - The overview is a list of what to do, security alerts included. A campaign shows each installation once, with its state, the reason and what comes next; the verification plan, tasks, communication, exceptions and reports are tabs of the campaign.
@@ -22,6 +24,8 @@ the application shows it as text, never as HTML. Format and rules: docs/49 §6a.
 
 ### pl
 
+- Alerty: najpilniejsze są na górze, a przełącznik pokazuje, czy widzisz otwarte, czy zamknięte.
+- Kampania: przy każdej instalacji jest przycisk, który zaczyna jej następny krok, na przykład dodaje wypełnione zadanie. Instalacja z wyjątkiem ma etykietę i jest liczona osobno. Formularz planu weryfikacji pokazuje ustawienia planu pod nim.
 - Wbudowana instrukcja: przycisk Instrukcja u góry każdego ekranu otwiera instrukcje krok po kroku, które prowadzą przez prawdziwe ekrany, po polsku i angielsku. Jest ich 33, od dodania produktu po zamknięcie kampanii, a każdy widzi te, które może wykonać w swojej roli. Instrukcja nie zmienia danych i niczego nie wysyła.
 - Krótsze menu: codzienna praca w ośmiu pozycjach, wszystko, co ustawia się raz, w Ustawieniach, a ekrany jednego tematu obok siebie na górze strony. Wszystkie adresy działają jak dotąd. Pytania o dane są pod przyciskiem Zapytaj u góry po prawej.
 - Przegląd to lista rzeczy do zrobienia, razem z alertami bezpieczeństwa. Kampania pokazuje każdą instalację raz, ze stanem, przyczyną i tym, co dalej; plan weryfikacji, zadania, komunikacja, wyjątki i raporty są jej zakładkami.

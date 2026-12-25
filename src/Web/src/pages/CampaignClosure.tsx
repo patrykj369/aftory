@@ -59,6 +59,7 @@ export function ClosureAction({ tenant, detail, open, onOpen }: { tenant: Member
             : closure.blocking.length > 0
               ? tn('closure.missing', closure.blocking.length).replace('{all}', String(all))
               : waiting === 0 && t('closure.notReady')}
+          {closure.excepted > 0 && ` ${tn('closure.excepted', closure.excepted)}`}
           {waiting > 0 && ` ${t('closure.newWaiting').replace('{count}', String(waiting))}`}
         </p>
       )}

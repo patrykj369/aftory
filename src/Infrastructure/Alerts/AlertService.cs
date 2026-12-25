@@ -321,7 +321,10 @@ public sealed partial class AlertService(AftoryDbContext db, ITenantScope scope,
         }
 
         var total = await q.CountAsync(ct);
-        var alerts = await q.OrderBy(a => a.State == AlertState.Resolved).ThenBy(a => a.Priority).ThenByDescending(a => a.RevisedAt).ThenBy(a => a.Id).Take(take).ToListAsync(ct);
+        // The column holds words, whose alphabet would put "high" before "immediate".
+        var alerts = await q.OrderBy(a => a.State == AlertState.Resolved)
+            .ThenBy(a => a.Priority == AlertPriority.Immediate ? 0 : a.Priority == AlertPriority.High ? 1 : 2)
+            .ThenByDescending(a => a.RevisedAt).ThenBy(a => a.Id).Take(take).ToListAsync(ct);
         return (await ViewsAsync(alerts, ct), total);
     }
 

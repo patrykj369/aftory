@@ -141,6 +141,12 @@ describe('PlanPanel', () => {
     expect(screen.getByText(/without proof that none is better/)).toBeTruthy();
   });
 
+  it('starts the form from the settings of the plan it shows', async () => {
+    renderPanel(['operator'], client());
+    expect(await screen.findByDisplayValue('60')).toBeTruthy();
+    expect(screen.getByRole<HTMLInputElement>('checkbox', { name: /Customer contact/i }).checked).toBe(true);
+  });
+
   it('a stale plan cannot be approved and is computed again with the same settings', async () => {
     const api = client({ getPlan: vi.fn(() => Promise.resolve(ready({ stale: true }))) });
     renderPanel(['security-manager'], api);
