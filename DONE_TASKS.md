@@ -115,6 +115,7 @@ Nie przenosić tutaj prac tylko dlatego, że istnieje PoC.
 | PSCP-139 | Wyszukiwarka, filtry i jedna lista instalacji | 2026-12-25 | PR #131 | Decyzja właściciela 2026-12-25. Wyszukiwarka z każdego ekranu, filtry i kolejność w adresie, Flota i Instalacje jako jedna lista. [docs/63 §14](docs/63_DESIGN_SYSTEM_UI.md), [docs/44](docs/44_FLEET_DASHBOARD.md). Dowody: opis PR #131 |
 | PSCP-140 | Od alertu do decyzji | 2026-12-25 | PR #132 | Decyzja właściciela 2026-12-25. Alert z listą wydań i przyciskiem „Oceń”, podatność z instalacjami, których dotyczy, na górze. [docs/69](docs/69_SECURITY_ALERTS.md), [docs/30](docs/30_IMPACT_VIEW.md). Dowody: opis PR #132 |
 | PSCP-141 | Zakładki długich stron, krótsze listy na telefonie, demo i zrzuty | 2026-12-25 | PR #133 | Decyzja właściciela 2026-12-25. Sprawa CRA, zgłoszenie i komunikat publiczny w zakładkach, formularz nowej sprawy zwinięty. [docs/63](docs/63_DESIGN_SYSTEM_UI.md) §15. Dowody: opis PR #133 |
+| PSCP-142 | Czytelniejszy jasny motyw w aplikacji, demo i na stronie | 2026-12-25 | PR #134 | Uwaga właściciela 2026-12-25. Mocniejszy tekst i obramowania, ciemniejsze tło pod kartami, najmniejszy tekst 13 px. [docs/63](docs/63_DESIGN_SYSTEM_UI.md) §13. Dowody: opis PR #134 |
 
 ## Kontekst prac R&D poprzedzających MVP
 

@@ -58,6 +58,16 @@ Bez stałych cykli wydań: funkcje powstają po kolei, każda jako osobne zadani
 
 Wszystkie pozycje M6 z 2026-12-10 są w DONE_TASKS.md (ostatnia PSCP-089, 2026-12-15). Sekcja P1 funkcji jest zamknięta (PSCP-064 w DONE, 2026-12-16). 2026-12-17 właściciel wybrał PSCP-070/071 (design system w aplikacji, docs/63); etap 1 scalony (PR #66), etapy 2–4 w PR #67; oba wiersze są w DONE_TASKS.md.
 
+## Planer luk dla całej firmy i próba alarmowa (decyzje właściciela 2026-12-25)
+
+Właściciel uznał, że planer luk zniknął z widoku, menu wygląda biednie, a funkcjom brakuje czegoś, co robi wrażenie. Na karcie wybrał planer dla całej firmy i próbę alarmową.
+
+| ID | P | Zadanie | Zależności | AC / wymagania |
+|---|---|---|---|---|
+| PSCP-143 | P1 | Planer luk dla całej firmy | 032, 033 | Osobny ekran: braki danych ze wszystkich otwartych kampanii razem, suwak czasu, kontakt i raporty offline, najtańszy zestaw sprawdzeń, zatwierdzenie tworzy zadania w kampaniach. Jedno sprawdzenie liczy się raz, choć uzupełnia dane kilku kampanii. Reguły planu bez zmian (docs/05 §5) |
+| PSCP-144 | P1 | Menu boczne: grupy, ikony, liczniki | 143 | Grupy zamiast jednej krótkiej listy, Planer luk i alerty jako osobne pozycje, liczniki z serwera, instrukcje dla nowych pozycji |
+| PSCP-145 | P1 | Próba alarmowa | 143 | Osoba wybiera składnik i zakres wersji i widzi, co by było, gdyby wyszła w nim podatność: wydania, klienci, braki, plan w minutach. Niczego nie zapisuje jako podatność i jest wyraźnie oznaczona jako próba |
+
 ## Propozycje po porównaniu z konkurencją i mapie CRA (2026-12-23)
 
 Uzasadnienie i kolejność: [docs/78](docs/78_COMPETITORS.md) §5, [docs/77](docs/77_CRA_SCOPE.md) §3–5. Właściciel polecił 2026-12-23 realizować je po kolei: PSCP-101, 099, 100, 102 i 103 (w DONE, PR #83, #85, #86, #87 i #88); PSCP-104 przed pierwszym publicznym wydaniem. Żadna funkcja nie wysyła niczego do organów ani klientów bez jawnej akcji osoby i nie deklaruje zgodności z CRA.

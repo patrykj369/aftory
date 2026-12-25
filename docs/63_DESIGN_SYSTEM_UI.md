@@ -178,6 +178,7 @@ Decyzja właściciela z 2026-12-25: krytyczne ma być widać z daleka na czerwon
 - Kolor nigdy nie jest jedyną informacją: ikona, słowo i styl ramki zostają.
 - Kolory są w jednym miejscu, w `src/Web/src/styles.css`, zapisane jako `light-dark(jasny, ciemny)`. Nowy element bierze token, nie wartość.
 - Motyw: Systemowy (domyślny), Jasny, Ciemny. Przełącznik (słońce albo księżyc) stoi w górnym pasku, trzy opcje są w menu konta; na telefonie tylko w menu konta. Wybór zostaje w przeglądarce (`aftory.theme`), nie na koncie. Demo niczego nie zapisuje i zaczyna od motywu strony, z której je otwarto (`?theme=`).
+- Jasny motyw po uwadze właściciela z 2026-12-25 (PSCP-142): ciemniejszy tekst i obramowania, wyraźnie ciemniejsze tło pod białymi kartami, karty z lekkim cieniem, etykiety „Do sprawdzenia” i „Nieznana” z wypełnieniem. Najmniejszy tekst w obu motywach ma 13 px. Te same wartości ma strona.
 - Strona dla klienta z linku (`viewer.html`) idzie za ustawieniem systemu.
 - Kontrast tekstu co najmniej 4,5:1 w obu motywach: tokeny sprawdza `designTokens.test.ts`, a ekrany sprawdzono przeglądarką.
 

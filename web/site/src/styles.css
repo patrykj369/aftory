@@ -50,23 +50,23 @@
 /* The light theme: public/theme.js names it before the first paint (PSCP-138). */
 :root[data-theme='light'] {
   --bg: #ffffff;
-  --bg-deep: #f7f9fd;
+  --bg-deep: #f1f5fb;
   --surface: #ffffff;
-  --elevated: #dfe9fb;
+  --elevated: #d5e2fa;
   --card: #ffffff;
   --field: #ffffff;
-  --border: #c6d2e6;
-  --text: #101c32;
-  --prose: #2b3a55;
-  --muted: #4a5b78;
-  --faint: #5b6c89;
-  --accent: #1d56c9;
-  --verified: #0a6b4a;
-  --affected: #b01c28;
-  --review: #7d4a00;
-  --unknown: #5b6a84;
-  --info: #1d56c9;
-  --spark: #1d56c9;
+  --border: #a9b8d2;
+  --text: #0a1426;
+  --prose: #1d2a42;
+  --muted: #36455f;
+  --faint: #4a5a76;
+  --accent: #1749b0;
+  --verified: #075a3e;
+  --affected: #b0121f;
+  --review: #754300;
+  --unknown: #4a5872;
+  --info: #1749b0;
+  --spark: #1749b0;
   --shadow: rgba(16, 28, 50, 0.22);
   --wave: #80b5ff;
   --lit: rgba(41, 104, 232, 0.16);
