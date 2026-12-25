@@ -13,6 +13,11 @@ Zmieniają się tylko słowa na ekranie. Kody w API, JSON i CSV, nazwy w modelu 
 |---|---|---|---|
 | Evidence Gap Planner | Planer luk | Gap planner | Plan weryfikacji (2026-12-24, cofnięte przez właściciela 2026-12-25) |
 | Drill | Próba alarmowa | Drill | symulacja, test |
+| `team` | Zespół | Team | grupa alertowa, dział |
+| `rotation`, `shift` | Dyżur | On call | grafik, rotacja |
+| `substitute` | Zastępstwo | Stand-in | |
+| `escalation` (element listy) | Stopień eskalacji | Step | poziom |
+| `hand-over` | Przekazanie | Hand over | delegowanie |
 | wynik planera, `plan` | Plan weryfikacji | Verification plan | |
 | gap | Luka (w planerze luk), brakujące dane (wszędzie indziej) | Gap, missing data | |
 | node | Serwer | Server | Węzeł, Node |

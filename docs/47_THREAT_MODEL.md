@@ -357,6 +357,7 @@ Generowana z `EndpointDataSource` działającej aplikacji. „all roles” = ka�
 | GET | `/api/v1/security-alerts` | all roles | odczyt |
 | GET | `/api/v1/security-alerts/{alertId:guid}` | all roles | odczyt |
 | POST | `/api/v1/security-alerts/{alertId:guid}/acknowledge` | administrator, security-manager, operator | — |
+| POST | `/api/v1/security-alerts/{alertId:guid}/hand-over` | administrator, security-manager, operator | — |
 | POST | `/api/v1/security-alerts/{alertId:guid}/resolve` | administrator, security-manager | — |
 | GET | `/api/v1/sources` | administrator, security-manager | odczyt |
 | POST | `/api/v1/sources` | administrator | — |
@@ -377,6 +378,12 @@ Generowana z `EndpointDataSource` działającej aplikacji. „all roles” = ka�
 | GET | `/api/v1/system/info` | anonimowo | — |
 | GET | `/api/v1/system/release-notes` | sesja, bez tenanta | — |
 | POST | `/api/v1/system/release-notes/seen` | sesja, bez tenanta | — |
+| GET | `/api/v1/teams` | all roles | odczyt |
+| POST | `/api/v1/teams` | administrator | — |
+| DELETE | `/api/v1/teams/{teamId:guid}` | administrator | — |
+| PUT | `/api/v1/teams/{teamId:guid}` | administrator | — |
+| POST | `/api/v1/teams/{teamId:guid}/substitutes` | administrator, security-manager, operator | — |
+| DELETE | `/api/v1/teams/{teamId:guid}/substitutes/{substituteId:guid}` | administrator, security-manager, operator | — |
 | GET | `/api/v1/technical-documents/{technicalDocumentId:guid}/file` | all roles | odczyt |
 | GET | `/api/v1/technical-files/{technicalFileId:guid}/download` | all roles | odczyt |
 | GET | `/api/v1/tenant/audit` | administrator, security-manager | odczyt |

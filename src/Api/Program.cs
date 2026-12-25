@@ -130,6 +130,7 @@ app.MapFindingEndpoints();
 app.MapExploitDataEndpoints();
 app.MapAdvisoryEndpoints();
 app.MapAlertEndpoints();
+app.MapTeamEndpoints();
 app.MapNoticeEndpoints();
 app.MapPublicAdvisoryEndpoints();
 app.MapTechnicalFileEndpoints();

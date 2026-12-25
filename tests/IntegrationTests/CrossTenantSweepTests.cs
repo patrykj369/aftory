@@ -121,6 +121,11 @@ public class CrossTenantSweepTests(PostgresApiFactory factory) : IClassFixture<P
         ids["security-alerts:alertId"] = Id((await Json(await admin.GetAsync(U("/api/v1/security-alerts"))))["items"]![0]!);
         ids["alert-rules:ruleId"] = Id(await Json(await admin.PostAsJsonAsync(U("/api/v1/alert-rules"),
             new { name = $"{Marker} on call", roles = new[] { "administrator" }, channels = new[] { "in_app" } }), HttpStatusCode.Created));
+        // PSCP-146: a team, and who stands in for its person on call.
+        var me = (string)(await Json(await admin.GetAsync(U("/api/v1/me"))))["user"]!["id"]!;
+        ids["teams:teamId"] = Id(await Json(await admin.PostAsJsonAsync(U("/api/v1/teams"), new { name = $"{Marker} team", memberIds = new[] { me } }), HttpStatusCode.Created));
+        ids["substitutes:substituteId"] = (string)(await Json(await admin.PostAsJsonAsync(U($"/api/v1/teams/{ids["teams:teamId"]}/substitutes"),
+            new { userId = me, from = DateTimeOffset.UtcNow, to = DateTimeOffset.UtcNow.AddDays(1) })))["substitutes"]![0]!["id"]!;
         var kev = new ByteArrayContent(Encoding.UTF8.GetBytes(
             """{"catalogVersion":"b","vulnerabilities":[{"cveID":"CVE-2024-21907","dateAdded":"2024-01-03"}]}"""));
         kev.Headers.ContentType = new MediaTypeHeaderValue("application/json");

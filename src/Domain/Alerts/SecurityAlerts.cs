@@ -84,9 +84,16 @@ public sealed class AlertRule : ITenantOwned
     /// <summary>Where a person's message goes when an email or SMS cannot be sent (in_app or email); null: nowhere else.</summary>
     public string? Fallback { get; set; }
 
-    public int? EscalateAfterMinutes { get; set; }
-    public string[] EscalationRoles { get; set; } = [];
-    public Guid[] EscalationUserIds { get; set; } = [];
+    /// <summary>Teams it tells, next to roles and named people (PSCP-146).</summary>
+    public Guid[] TeamIds { get; set; } = [];
+
+    /// <summary>Also the team that answers for the alert: the owner of its product, or the one it was handed over to.</summary>
+    public bool ResponsibleTeam { get; set; }
+
+    public TeamReach Reach { get; set; } = TeamReach.OnCall;
+
+    /// <summary>What happens while nobody acknowledges, step by step (PSCP-147), the soonest first.</summary>
+    public IReadOnlyList<EscalationStep> Escalation { get; set; } = [];
 
     /// <summary>Quiet hours ("22:00", "07:00") in <see cref="TimeZone"/>; email and SMS of non-immediate alerts wait.</summary>
     public string? QuietFrom { get; set; }
@@ -99,6 +106,12 @@ public sealed class AlertRule : ITenantOwned
     public DateTimeOffset UpdatedAt { get; set; }
     public Guid? UpdatedBy { get; set; }
 }
+
+/// <summary>
+/// One step of an escalation: after so many minutes without acknowledgement, counted from the alert, these people hear
+/// about it on the channels of the rule.
+/// </summary>
+public sealed record EscalationStep(int AfterMinutes, string[] Roles, Guid[] UserIds, Guid[] TeamIds, bool ResponsibleTeam, TeamReach Reach);
 
 /// <summary>
 /// One vulnerability in one product of one organisation: the advisory matches behind it, how urgent it is and who took
@@ -133,6 +146,10 @@ public sealed class SecurityAlert : ITenantOwned
 
     public DateTimeOffset EvaluatedAt { get; set; }
     public Guid? OwnerId { get; set; }
+
+    /// <summary>The team that answers for it: the owner of the product when it was raised, until somebody hands it over.</summary>
+    public Guid? TeamId { get; set; }
+
     public DateTimeOffset? AcknowledgedAt { get; set; }
     public Guid? AcknowledgedBy { get; set; }
     public DateTimeOffset? ResolvedAt { get; set; }
@@ -140,7 +157,7 @@ public sealed class SecurityAlert : ITenantOwned
     public string? ResolvedReason { get; set; }
 }
 
-/// <summary>The alert's history, append-only: raised, revised, acknowledged, owner, escalated, resolved, reopened.</summary>
+/// <summary>The alert's history, append-only: raised, revised, acknowledged, owner, handed_over, escalated, resolved, reopened.</summary>
 public sealed class SecurityAlertEvent : ITenantOwned
 {
     public Guid Id { get; init; }
@@ -153,6 +170,10 @@ public sealed class SecurityAlertEvent : ITenantOwned
     public string[] Reasons { get; init; } = [];
     public int Releases { get; init; }
     public Guid? Actor { get; init; }
+
+    /// <summary>The team that answered for the alert from this event on.</summary>
+    public Guid? TeamId { get; init; }
+
     public string? Note { get; init; }
 }
 
@@ -168,7 +189,7 @@ public sealed class AlertDelivery : ITenantOwned
     public Guid AlertId { get; init; }
     public int Revision { get; init; }
 
-    /// <summary>"initial" or "escalation".</summary>
+    /// <summary>"initial", "escalation" (its first step) or "escalation_2" and on.</summary>
     public required string Stage { get; init; }
 
     public AlertChannel Channel { get; init; }

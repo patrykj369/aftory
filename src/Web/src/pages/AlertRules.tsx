@@ -2,20 +2,28 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import * as alertApi from '../api/alerts';
 import type { AlertChannel, AlertingStatus, AlertPriority, AlertRule, AlertRuleInput } from '../api/alerts';
-import { alertChannels, alertPriorities } from '../api/alerts';
+import { alertChannels, alertPriorities, teamReaches, type AlertAudience, type EscalationStep, type TeamReach } from '../api/alerts';
 import { ApiError } from '../api/client';
 import * as identityApi from '../api/identity';
 import type { Member, Membership, Role } from '../api/identity';
 import * as productApi from '../api/products';
+import * as teamsApi from '../api/teams';
+import { duration } from '../components/PlanBoard';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
 import { hasAnyRole } from '../session/SessionProvider';
 
 export type AlertRulesClient = Pick<typeof alertApi, 'listRules' | 'createRule' | 'updateRule' | 'removeRule' | 'getAlertingStatus'> &
   Pick<typeof identityApi, 'listMembers'> &
-  Pick<typeof productApi, 'listProducts'>;
+  Pick<typeof productApi, 'listProducts'> &
+  Pick<typeof teamsApi, 'listTeams'>;
 
-const defaultClient: AlertRulesClient = { ...alertApi, listMembers: identityApi.listMembers, listProducts: productApi.listProducts };
+const defaultClient: AlertRulesClient = {
+  ...alertApi,
+  listMembers: identityApi.listMembers,
+  listProducts: productApi.listProducts,
+  listTeams: teamsApi.listTeams,
+};
 
 const roleNames: Role[] = ['administrator', 'security-manager', 'operator', 'viewer'];
 
@@ -27,21 +35,28 @@ interface Context {
   status: AlertingStatus;
   members: Member[];
   products: { id: string; name: string }[];
+  teams: { id: string; name: string }[];
 }
 
-/** A new rule starts with e-mail only where the operator has set up a mail server. */
-const blank = (status: AlertingStatus): AlertRuleInput => ({
+const maxSteps = 5;
+
+/**
+ * A new rule tells whoever is on call in the team that owns the product, once there are teams, else the security managers. It
+ * starts with e-mail only where the operator has set up a mail server.
+ */
+const blank = (status: AlertingStatus, teams: boolean): AlertRuleInput => ({
   name: '',
   enabled: true,
   productIds: [],
   minPriority: 'immediate',
-  roles: ['security-manager'],
+  roles: teams ? [] : ['security-manager'],
   userIds: [],
+  teamIds: [],
+  responsibleTeam: teams,
+  reach: 'on_call',
   channels: status.channels.some((c) => c.channel === 'email' && c.available) ? ['in_app', 'email'] : ['in_app'],
   fallback: 'in_app',
-  escalateAfterMinutes: 0,
-  escalationRoles: [],
-  escalationUserIds: [],
+  escalation: [],
   quietFrom: '',
   quietTo: '',
   timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
@@ -56,9 +71,10 @@ const toInput = (r: AlertRule): AlertRuleInput => ({
   userIds: r.userIds,
   channels: r.channels,
   fallback: r.fallback ?? '',
-  escalateAfterMinutes: r.escalateAfterMinutes ?? 0,
-  escalationRoles: r.escalationRoles,
-  escalationUserIds: r.escalationUserIds,
+  teamIds: r.teamIds,
+  responsibleTeam: r.responsibleTeam,
+  reach: r.reach,
+  escalation: r.escalation,
   quietFrom: r.quietFrom ?? '',
   quietTo: r.quietTo ?? '',
   timeZone: r.timeZone,
@@ -88,8 +104,9 @@ export function AlertRules({ tenant, client = defaultClient, changed = 0 }: { te
       client.getAlertingStatus(tenant.tenantId, s),
       client.listMembers(tenant.tenantId, s),
       client.listProducts(tenant.tenantId, false, null, s),
+      client.listTeams(tenant.tenantId, s),
     ]).then(
-      ([rules, status, members, products]) =>
+      ([rules, status, members, products, teams]) =>
         setLoad({
           kind: 'ready',
           value: {
@@ -98,6 +115,7 @@ export function AlertRules({ tenant, client = defaultClient, changed = 0 }: { te
             status,
             members: members.filter((m) => m.status === 'active'),
             products: products.items.map((p) => ({ id: p.id, name: p.name })),
+            teams: teams.items.map((x) => ({ id: x.id, name: x.name })),
           },
         }),
       () => !s.aborted && setLoad({ kind: 'failed' }),
@@ -196,21 +214,14 @@ export function AlertRules({ tenant, client = defaultClient, changed = 0 }: { te
                           </span>
                         </td>
                         <td data-label={t('rules.who')}>
-                          {[...r.roles.map((x) => t(`role.${x}` as MessageKey)), ...r.userIds.map((id) => memberName(load.value.members, id))].join(', ') ||
-                            '—'}
-                          {(r.escalateAfterMinutes ?? 0) > 0 && (
-                            <span className="hint block">
+                          {audience(r, load.value, t) || '—'}
+                          {r.escalation.map((step) => (
+                            <span key={step.afterMinutes} className="hint block">
                               {t('rules.escalatesAfter')
-                                .replace('{n}', String(r.escalateAfterMinutes))
-                                .replace(
-                                  '{who}',
-                                  [
-                                    ...r.escalationRoles.map((x) => t(`role.${x}` as MessageKey)),
-                                    ...r.escalationUserIds.map((id) => memberName(load.value.members, id)),
-                                  ].join(', '),
-                                )}
+                                .replace('{time}', duration(step.afterMinutes))
+                                .replace('{who}', audience(step, load.value, t))}
                             </span>
-                          )}
+                          ))}
                         </td>
                         <td data-label={t('rules.channelsCol')}>
                           {r.channels.map((c) => t(`alerts.channel.${c}` as MessageKey)).join(', ')}
@@ -246,7 +257,11 @@ export function AlertRules({ tenant, client = defaultClient, changed = 0 }: { te
             )}
             {canEdit && !editing && load.value.rules.length < load.value.maxRules && (
               <p>
-                <button type="button" className="button-primary" onClick={() => setEditing({ id: null, input: blank(load.value.status) })}>
+                <button
+                  type="button"
+                  className="button-primary"
+                  onClick={() => setEditing({ id: null, input: blank(load.value.status, load.value.teams.length > 0) })}
+                >
                   {t('rules.add')}
                 </button>
               </p>
@@ -324,6 +339,78 @@ function memberName(members: Member[], id: string) {
   return m?.displayName ?? m?.email ?? '—';
 }
 
+/** Whom a rule or a step tells, in words. */
+function audience(to: AlertAudience, context: Context, t: (key: MessageKey) => string) {
+  const teams = [...(to.responsibleTeam ? [t('rules.responsibleTeam')] : []), ...to.teamIds.map((id) => context.teams.find((x) => x.id === id)?.name ?? '—')];
+  return [
+    ...teams.map((name) => `${name} (${t(`rules.reach.${to.reach}`)})`),
+    ...to.roles.map((x) => t(`role.${x}` as MessageKey)),
+    ...to.userIds.map((id) => memberName(context.members, id)),
+  ].join(', ');
+}
+
+/** The first step goes to the leader of the team, the next ones to the administrators, each twice as late as the one before. */
+const nextStep = (steps: EscalationStep[], context: Context): EscalationStep => {
+  const team = steps.length === 0 && context.teams.length > 0;
+  return {
+    afterMinutes: Math.min(10080, (steps.at(-1)?.afterMinutes ?? 15) * 2),
+    roles: team ? [] : ['administrator'],
+    userIds: [],
+    teamIds: [],
+    responsibleTeam: team,
+    reach: 'lead',
+  };
+};
+
+/** Teams first, then roles and single people: a team knows who is on call tonight, a list of names does not. */
+function AudienceFields<T extends AlertAudience>({ value, context, onChange }: { value: T; context: Context; onChange: (value: T) => void }) {
+  const { t } = useI18n();
+  const flip = (list: string[], id: string) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
+  return (
+    <>
+      {context.teams.length > 0 && (
+        <>
+          <label className="check">
+            <input type="checkbox" checked={value.responsibleTeam} onChange={() => onChange({ ...value, responsibleTeam: !value.responsibleTeam })} />
+            {t('rules.responsibleTeam')}
+            <span className="observation__sub">{t('rules.responsibleTeamHint')}</span>
+          </label>
+          {context.teams.map((x) => (
+            <label key={x.id} className="check">
+              <input type="checkbox" checked={value.teamIds.includes(x.id)} onChange={() => onChange({ ...value, teamIds: flip(value.teamIds, x.id) })} />
+              {t('rules.team').replace('{name}', x.name)}
+            </label>
+          ))}
+          {(value.responsibleTeam || value.teamIds.length > 0) && (
+            <label className="field field--narrow">
+              <span>{t('rules.reach')}</span>
+              <select value={value.reach} onChange={(e) => onChange({ ...value, reach: e.target.value as TeamReach })}>
+                {teamReaches.map((x) => (
+                  <option key={x} value={x}>
+                    {t(`rules.reach.${x}`)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+        </>
+      )}
+      {roleNames.map((x) => (
+        <label key={x} className="check">
+          <input type="checkbox" checked={value.roles.includes(x)} onChange={() => onChange({ ...value, roles: flip(value.roles, x) })} />
+          {t(`role.${x}` as MessageKey)}
+        </label>
+      ))}
+      {context.members.map((m) => (
+        <label key={m.userId} className="check">
+          <input type="checkbox" checked={value.userIds.includes(m.userId)} onChange={() => onChange({ ...value, userIds: flip(value.userIds, m.userId) })} />
+          {m.displayName ?? m.email ?? m.userId}
+        </label>
+      ))}
+    </>
+  );
+}
+
 function RuleForm(props: {
   context: Context;
   input: AlertRuleInput;
@@ -338,6 +425,11 @@ function RuleForm(props: {
   const { context, input, onChange } = props;
   const set = <K extends keyof AlertRuleInput>(key: K, value: AlertRuleInput[K]) => onChange({ ...input, [key]: value });
   const flip = <T,>(list: T[], value: T) => (list.includes(value) ? list.filter((x) => x !== value) : [...list, value]);
+  const setStep = (index: number, step: EscalationStep) =>
+    set(
+      'escalation',
+      input.escalation.map((x, i) => (i === index ? step : x)),
+    );
 
   return (
     <section className="panel" aria-labelledby="rule-form">
@@ -369,18 +461,7 @@ function RuleForm(props: {
         </fieldset>
         <fieldset className="roles">
           <legend>{t('rules.people')}</legend>
-          {roleNames.map((r) => (
-            <label key={r} className="check">
-              <input type="checkbox" checked={input.roles.includes(r)} onChange={() => set('roles', flip(input.roles, r))} />
-              {t(`role.${r}` as MessageKey)}
-            </label>
-          ))}
-          {context.members.map((m) => (
-            <label key={m.userId} className="check">
-              <input type="checkbox" checked={input.userIds.includes(m.userId)} onChange={() => set('userIds', flip(input.userIds, m.userId))} />
-              {m.displayName ?? m.email ?? m.userId}
-            </label>
-          ))}
+          <AudienceFields value={input} context={context} onChange={onChange} />
         </fieldset>
         <fieldset className="roles">
           <legend>{t('rules.channelsCol')}</legend>
@@ -401,37 +482,45 @@ function RuleForm(props: {
             <option value="email">{t('alerts.channel.email')}</option>
           </select>
         </label>
-        <details className="details" open={!props.isNew || undefined}>
-          <summary>{t('rules.more')}</summary>
-          <fieldset className="roles">
-            <legend>{t('rules.escalation')}</legend>
-            <label className="field field--narrow">
-              <span>{t('rules.escalateAfter')}</span>
-              <input
-                type="number"
-                min={0}
-                max={1440}
-                value={input.escalateAfterMinutes}
-                onChange={(e) => set('escalateAfterMinutes', Number(e.target.value) || 0)}
-              />
-            </label>
-            {roleNames.map((r) => (
-              <label key={r} className="check">
-                <input type="checkbox" checked={input.escalationRoles.includes(r)} onChange={() => set('escalationRoles', flip(input.escalationRoles, r))} />
-                {t(`role.${r}` as MessageKey)}
-              </label>
-            ))}
-            {context.members.map((m) => (
-              <label key={m.userId} className="check">
+        <div className="steps">
+          <h3>{t('rules.escalation')}</h3>
+          <p className="hint">{t('rules.escalationHint')}</p>
+          {input.escalation.map((step, i) => (
+            <fieldset key={i} className="roles">
+              <legend>{t('rules.step').replace('{n}', String(i + 1))}</legend>
+              <label className="field field--narrow">
+                <span>{t('rules.escalateAfter')}</span>
                 <input
-                  type="checkbox"
-                  checked={input.escalationUserIds.includes(m.userId)}
-                  onChange={() => set('escalationUserIds', flip(input.escalationUserIds, m.userId))}
+                  type="number"
+                  min={5}
+                  max={10080}
+                  value={step.afterMinutes}
+                  onChange={(e) => setStep(i, { ...step, afterMinutes: Number(e.target.value) || 5 })}
                 />
-                {m.displayName ?? m.email ?? m.userId}
               </label>
-            ))}
-          </fieldset>
+              <AudienceFields value={step} context={context} onChange={(value) => setStep(i, value)} />
+              <button
+                type="button"
+                className="button-quiet"
+                onClick={() =>
+                  set(
+                    'escalation',
+                    input.escalation.filter((_, x) => x !== i),
+                  )
+                }
+              >
+                {t('rules.removeStep').replace('{n}', String(i + 1))}
+              </button>
+            </fieldset>
+          ))}
+          {input.escalation.length < maxSteps && (
+            <button type="button" className="button-secondary" onClick={() => set('escalation', [...input.escalation, nextStep(input.escalation, context)])}>
+              {t('rules.addStep')}
+            </button>
+          )}
+        </div>
+        <details className="details" open={Boolean(input.quietFrom) || undefined}>
+          <summary>{t('rules.more')}</summary>
           <fieldset className="roles">
             <legend>{t('rules.quiet')}</legend>
             <p className="hint">{t('rules.quietHint')}</p>

@@ -1079,19 +1079,12 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("enabled");
 
-                    b.Property<int?>("EscalateAfterMinutes")
-                        .HasColumnType("integer")
-                        .HasColumnName("escalate_after_minutes");
-
-                    b.PrimitiveCollection<string[]>("EscalationRoles")
+                    b.Property<string>("Escalation")
                         .IsRequired()
-                        .HasColumnType("text[]")
-                        .HasColumnName("escalation_roles");
-
-                    b.PrimitiveCollection<Guid[]>("EscalationUserIds")
-                        .IsRequired()
-                        .HasColumnType("uuid[]")
-                        .HasColumnName("escalation_user_ids");
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("escalation")
+                        .HasDefaultValueSql("'[]'::jsonb");
 
                     b.Property<string>("Fallback")
                         .HasMaxLength(20)
@@ -1125,6 +1118,20 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(5)")
                         .HasColumnName("quiet_to");
 
+                    b.Property<string>("Reach")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("on_call")
+                        .HasColumnName("reach");
+
+                    b.Property<bool>("ResponsibleTeam")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("responsible_team");
+
                     b.Property<int>("Revision")
                         .HasColumnType("integer")
                         .HasColumnName("revision");
@@ -1133,6 +1140,13 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("text[]")
                         .HasColumnName("roles");
+
+                    b.PrimitiveCollection<Guid[]>("TeamIds")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid[]")
+                        .HasColumnName("team_ids")
+                        .HasDefaultValueSql("'{}'::uuid[]");
 
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid")
@@ -1255,6 +1269,10 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(20)")
                         .HasColumnName("state");
 
+                    b.Property<Guid?>("TeamId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("team_id");
+
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
@@ -1328,6 +1346,10 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("revision");
 
+                    b.Property<Guid?>("TeamId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("team_id");
+
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
@@ -1337,6 +1359,143 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                     b.HasIndex("TenantId", "AlertId", "At");
 
                     b.ToTable("security_alert_events", "aftory");
+                });
+
+            modelBuilder.Entity("Aftory.Domain.Alerts.Team", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("description");
+
+                    b.Property<string>("HandoverTime")
+                        .IsRequired()
+                        .HasMaxLength(5)
+                        .HasColumnType("character varying(5)")
+                        .HasColumnName("handover_time");
+
+                    b.Property<Guid?>("LeadId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("lead_id");
+
+                    b.PrimitiveCollection<Guid[]>("MemberIds")
+                        .IsRequired()
+                        .HasColumnType("uuid[]")
+                        .HasColumnName("member_ids");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.PrimitiveCollection<Guid[]>("ProductIds")
+                        .IsRequired()
+                        .HasColumnType("uuid[]")
+                        .HasColumnName("product_ids");
+
+                    b.Property<int>("Revision")
+                        .HasColumnType("integer")
+                        .HasColumnName("revision");
+
+                    b.PrimitiveCollection<Guid[]>("Rotation")
+                        .IsRequired()
+                        .HasColumnType("uuid[]")
+                        .HasColumnName("rotation");
+
+                    b.Property<DateOnly>("RotationStart")
+                        .HasColumnType("date")
+                        .HasColumnName("rotation_start");
+
+                    b.Property<int>("ShiftDays")
+                        .HasColumnType("integer")
+                        .HasColumnName("shift_days");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("TimeZone")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("time_zone");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "Name")
+                        .IsUnique();
+
+                    b.ToTable("teams", "aftory", t =>
+                        {
+                            t.HasCheckConstraint("ck_teams_shift", "shift_days BETWEEN 1 AND 28");
+                        });
+                });
+
+            modelBuilder.Entity("Aftory.Domain.Alerts.TeamSubstitute", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTimeOffset>("From")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("from");
+
+                    b.Property<Guid>("TeamId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("team_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset>("To")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("to");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "TeamId", "To");
+
+                    b.ToTable("team_substitutes", "aftory", t =>
+                        {
+                            t.HasCheckConstraint("ck_team_substitutes_time", "\"from\" < \"to\"");
+                        });
                 });
 
             modelBuilder.Entity("Aftory.Domain.Campaigns.Campaign", b =>
@@ -8038,6 +8197,16 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .HasForeignKey("TenantId", "AlertId")
                         .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Aftory.Domain.Alerts.TeamSubstitute", b =>
+                {
+                    b.HasOne("Aftory.Domain.Alerts.Team", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "TeamId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 

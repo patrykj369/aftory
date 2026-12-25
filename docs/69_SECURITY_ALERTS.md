@@ -42,17 +42,17 @@ Niższy priorytet albo mniej wydań zmienia alert po cichu (zdarzenie `updated`)
 Reguły ustawia Administrator (do 50 na organizację), Security Manager je czyta. Reguła ma:
 
 - produkty (brak wyboru = wszystkie, także dodane później) i najmniej pilny priorytet, który obejmuje;
-- role i wskazanych członków (każdy aktywny członek z tą rolą);
+- role, wskazanych członków i zespoły, także „zespół odpowiedzialny za alert” (docs/101);
 - kanały: `in_app`, `webhook`, `email`, `sms`; w nowej regule e-mail jest zaznaczony tylko wtedy, gdy operator ustawił serwer pocztowy, a kanał nieustawiony ma to napisane obok (PSCP-123);
 - fallback dla osoby, której e-mail albo SMS nie może wyjść: `in_app` albo `email`;
-- eskalację: po N minutach bez potwierdzenia do innych ról lub osób;
+- do 5 stopni eskalacji: po N minutach bez potwierdzenia do innych ról, osób lub zespołów (docs/101 §3);
 - ciche godziny (`HH:mm`–`HH:mm`, strefa IANA, także przez północ).
 
 Każda pasująca reguła dodaje swoje osoby i kanały. Unikalny klucz dostarczenia (alert, rewizja, etap, kanał, osoba albo webhook) sprawia, że dwie reguły z tą samą osobą dają jedną wiadomość na kanał. Osoba może w „Moich kanałach alertów” wyłączyć e-mail, SMS albo webhook w danej organizacji. Kanał w aplikacji jest zawsze włączony. Reguła nigdy nie dociera do osoby kanałem, który ta wyłączyła.
 
 **Ciche godziny** wstrzymują tylko e-mail i SMS alertów wysokich i zwykłych, do końca okna (`deferred`, z czasem). Alert natychmiastowy nigdy nie czeka. W aplikacji i przez webhook wszystko idzie od razu: to kanały zespołu, nie telefon jednej osoby.
 
-**Eskalacja** to zadanie `alerts.escalate` zaplanowane na czas z reguły. Gdy przyjdzie, a alert ma nadal stan `new` i tę samą rewizję, powiadamia osoby eskalacji tymi samymi kanałami (etap `escalation`) i zapisuje zdarzenie `escalated`. Potwierdzenie albo nowsza rewizja (która ma własną eskalację) ją zatrzymuje. Drugi przebieg tego samego zadania nie eskaluje drugi raz.
+**Eskalacja** to zadanie `alerts.escalate` dla każdego stopnia reguły, zaplanowane na jego czas. Gdy przyjdzie, a alert ma nadal stan `new` i tę samą rewizję, powiadamia osoby tego stopnia tymi samymi kanałami (etap `escalation`, `escalation_2` i dalej) i zapisuje zdarzenie `escalated`. Potwierdzenie albo nowsza rewizja (która ma własną eskalację) ją zatrzymuje. Drugi przebieg tego samego zadania nie eskaluje drugi raz.
 
 **Potwierdzenie** (Administrator, Security Manager, Operator) to osobny krok od dostarczenia. Przyjęcie wiadomości przez serwer SMTP, bramkę SMS albo webhook nie znaczy, że ktoś ją przeczytał. Potwierdzenie zatrzymuje eskalację i anuluje e-maile i SMS-y, które czekały na koniec cichych godzin. „Potwierdź i przejmij” ustawia właściciela. Zamknąć alert może Administrator albo Security Manager, zawsze z notatką. Zamknięcie nie ukrywa żywego dopasowania: kolejne przeliczenie otwiera alert ponownie i znowu mówi ludziom.
 
@@ -83,6 +83,7 @@ Do logów nie trafiają adresy, kody ani nagłówek bramki SMS. W historii dosta
 |---|---|
 | `GET /security-alerts`, `GET /security-alerts/{id}` | każda rola |
 | `POST /security-alerts/{id}/acknowledge` (`takeOwnership`) | Administrator, Security Manager, Operator |
+| `POST /security-alerts/{id}/hand-over` (`teamId`, `note`; docs/101 §4) | Administrator, Security Manager, Operator |
 | `POST /security-alerts/{id}/resolve` (`note`) | Administrator, Security Manager |
 | `GET /alerting`, `GET/PUT /alerting/preferences` | każda rola (preferencje tylko własne) |
 | `GET /alert-rules` | Administrator, Security Manager |
@@ -125,7 +126,7 @@ Webhooki alertów wymagają hostów w `AFTORY_WEBHOOK_HOSTS` jak dotąd.
 ## 9. Ograniczenia i to, co zostaje
 
 - Prawdziwe serwery SMTP, bramki SMS, Teams i Slack nie były użyte. Testy idą przez atrapy, więc to implementacja adapterów, a nie zwalidowane wsparcie konkretnej bramki. Potwierdzić na środowisku organizacji: „Wyślij test” w Moich kanałach i wiadomość testowa webhooka.
-- Polityka priorytetu nie uwzględnia jeszcze dostępności poprawki ani krytyczności produktu lub instalacji (docs/64 §3 wymienia je jako możliwe kryteria). Nie ma grafiku dyżurów: „zespół dyżurny” to rola albo lista osób w regule.
-- Przypomnień bez końca nie ma: eskalacja jest jednostopniowa na regułę.
+- Polityka priorytetu nie uwzględnia jeszcze dostępności poprawki ani krytyczności produktu lub instalacji (docs/64 §3 wymienia je jako możliwe kryteria).
+- Przypomnień bez końca nie ma: eskalacja kończy się na ostatnim stopniu reguły.
 - Kod potwierdzający idzie z procesu API, więc API musi mieć dostęp do serwera pocztowego i bramki, nie tylko worker.
 - Stan workera monitoruje operator (docs/48): Aftory nie ogłosi przez ten sam proces, że jego worker stoi.

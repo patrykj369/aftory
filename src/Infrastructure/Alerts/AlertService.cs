@@ -12,6 +12,7 @@ using Aftory.Domain.Notifications;
 using Aftory.Domain.Time;
 using Aftory.Infrastructure.Findings;
 using Aftory.Infrastructure.Persistence;
+using Aftory.Infrastructure.Persistence.Configurations;
 using Aftory.Infrastructure.Platform;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
@@ -30,10 +31,13 @@ public enum AlertOutcome
 public sealed record AlertResult<T>(AlertOutcome Outcome, T? Value, string? Field = null, string? Detail = null);
 
 public sealed record AlertRuleInput(string? Name, bool? Enabled, IReadOnlyList<Guid>? ProductIds, string? MinPriority, IReadOnlyList<string>? Roles,
-    IReadOnlyList<Guid>? UserIds, IReadOnlyList<string>? Channels, string? Fallback, int? EscalateAfterMinutes, IReadOnlyList<string>? EscalationRoles,
-    IReadOnlyList<Guid>? EscalationUserIds, string? QuietFrom, string? QuietTo, string? TimeZone);
+    IReadOnlyList<Guid>? UserIds, IReadOnlyList<string>? Channels, string? Fallback, IReadOnlyList<Guid>? TeamIds, bool? ResponsibleTeam,
+    string? Reach, IReadOnlyList<EscalationStepInput>? Escalation, string? QuietFrom, string? QuietTo, string? TimeZone);
 
-public sealed record AlertView(SecurityAlert Alert, Advisory Advisory, string ProductName, string? OwnerName);
+public sealed record EscalationStepInput(int? AfterMinutes, IReadOnlyList<string>? Roles, IReadOnlyList<Guid>? UserIds, IReadOnlyList<Guid>? TeamIds,
+    bool? ResponsibleTeam, string? Reach);
+
+public sealed record AlertView(SecurityAlert Alert, Advisory Advisory, string ProductName, string? OwnerName, string? TeamName);
 
 public sealed record AlertScopeRow(Guid ReleaseId, string ReleaseExternalId, string ComponentName, string? ComponentVersion, AdvisoryMatchState State, Guid MatchId)
 {
@@ -46,8 +50,11 @@ public sealed record AlertScopeRow(Guid ReleaseId, string ReleaseExternalId, str
 
 public sealed record AlertDeliveryView(AlertDelivery Delivery, string? Recipient, string? WebhookName, WebhookDeliveryStatus? WebhookStatus, string? WebhookError);
 
+/// <summary>A step of an escalation that has not come yet: when, and whom it reaches as things stand now.</summary>
+public sealed record UpcomingStep(string Rule, int Step, DateTimeOffset At, IReadOnlyList<string> People);
+
 public sealed record AlertDetail(AlertView View, IReadOnlyList<SecurityAlertEvent> Events, IReadOnlyList<AlertDeliveryView> Deliveries, IReadOnlyList<AlertScopeRow> Scope,
-    AdvisoryBrief Facts);
+    AdvisoryBrief Facts, IReadOnlyList<UpcomingStep> Upcoming, IReadOnlyDictionary<Guid, string> Teams);
 
 public sealed record ChannelStatus(string Channel, bool Available, int Sent, int Failed, int Unavailable, int Waiting);
 
@@ -60,10 +67,11 @@ public sealed record ContactView(string Channel, string Hint, DateTimeOffset? Ve
 /// the routing; Administrator, Security Manager and Operator acknowledge and take alerts; a person manages only their own
 /// addresses and channels.
 /// </summary>
-public sealed partial class AlertService(AftoryDbContext db, ITenantScope scope, AlertOptions options, AlertSender sender, AuditLog audit,
+public sealed partial class AlertService(AftoryDbContext db, ITenantScope scope, AlertOptions options, AlertSender sender, AlertRouter router, AuditLog audit,
     IDataProtectionProvider protection, IClock clock)
 {
     public const int MaxRules = 50;
+    public const int MaxSteps = 5;
     private const int MaxCodeAttempts = 5;
     private const int CodeIntervalSeconds = 60;
     private static readonly string[] PersonChannels = ["in_app", "email", "sms"];
@@ -144,9 +152,9 @@ public sealed partial class AlertService(AftoryDbContext db, ITenantScope scope,
         users = r.UserIds.Length,
         r.Channels,
         r.Fallback,
-        r.EscalateAfterMinutes,
-        r.EscalationRoles,
-        escalationUsers = r.EscalationUserIds.Length,
+        teams = r.TeamIds.Length,
+        r.ResponsibleTeam,
+        escalation = r.Escalation.Select(s => s.AfterMinutes).ToArray(),
         r.QuietFrom,
         r.QuietTo,
         r.TimeZone,
@@ -224,9 +232,30 @@ public sealed partial class AlertService(AftoryDbContext db, ITenantScope scope,
             return ("channels", "At least one of in_app, webhook, email, sms.");
         }
 
-        if (rule.Roles.Length == 0 && rule.UserIds.Length == 0 && !rule.Channels.SequenceEqual(["webhook"]))
+        if (input.TeamIds is { } teamIds)
         {
-            return ("roles", "Name the people: roles, members or both (a webhook-only rule needs none).");
+            if (await TeamsAsync(teamIds, ct) is not { } valid)
+            {
+                return ("teamIds", "Teams of this organisation.");
+            }
+
+            rule.TeamIds = valid;
+        }
+
+        rule.ResponsibleTeam = input.ResponsibleTeam ?? rule.ResponsibleTeam;
+        if (input.Reach is not null)
+        {
+            if (!TryReach(input.Reach, TeamReach.OnCall, out var reach))
+            {
+                return ("reach", ReachHelp);
+            }
+
+            rule.Reach = reach;
+        }
+
+        if (rule.Roles.Length == 0 && rule.UserIds.Length == 0 && rule.TeamIds.Length == 0 && !rule.ResponsibleTeam && !rule.Channels.SequenceEqual(["webhook"]))
+        {
+            return ("roles", "Name the people: a team, roles or members (a webhook-only rule needs none).");
         }
 
         if (input.Fallback is not null)
@@ -239,39 +268,51 @@ public sealed partial class AlertService(AftoryDbContext db, ITenantScope scope,
             rule.Fallback = input.Fallback.Length == 0 ? null : input.Fallback;
         }
 
-        if (input.EscalationRoles is { } escalationRoles)
+        if (input.Escalation is { } steps)
         {
-            if (escalationRoles.Count > 0 && !Roles.TryParse(escalationRoles, out _))
+            if (steps.Count > MaxSteps)
             {
-                return ("escalationRoles", "Role names: administrator, security-manager, operator, viewer.");
+                return ("escalation", $"At most {MaxSteps} steps.");
             }
 
-            rule.EscalationRoles = [.. escalationRoles.Distinct()];
-        }
-
-        if (input.EscalationUserIds is { } escalationUsers)
-        {
-            if (await MembersAsync(escalationUsers, ct) is not { } valid)
+            var parsed = new List<EscalationStep>();
+            foreach (var (step, i) in steps.Select((s, i) => (s, i)))
             {
-                return ("escalationUserIds", "Members of this organisation.");
+                var field = $"escalation[{i}]";
+                if (step.AfterMinutes is not (>= 5 and <= 10_080) || (parsed.Count > 0 && step.AfterMinutes <= parsed[^1].AfterMinutes))
+                {
+                    return ($"{field}.afterMinutes", "5 to 10080 minutes after the alert, each step later than the one before.");
+                }
+
+                if (step.Roles is { Count: > 0 } && !Roles.TryParse(step.Roles, out _))
+                {
+                    return ($"{field}.roles", "Role names: administrator, security-manager, operator, viewer.");
+                }
+
+                if (await MembersAsync(step.UserIds ?? [], ct) is not { } people)
+                {
+                    return ($"{field}.userIds", "Members of this organisation.");
+                }
+
+                if (await TeamsAsync(step.TeamIds ?? [], ct) is not { } teams)
+                {
+                    return ($"{field}.teamIds", "Teams of this organisation.");
+                }
+
+                if (!TryReach(step.Reach, TeamReach.Lead, out var reach))
+                {
+                    return ($"{field}.reach", ReachHelp);
+                }
+
+                if (step.Roles is not { Count: > 0 } && people.Length == 0 && teams.Length == 0 && step.ResponsibleTeam != true)
+                {
+                    return (field, "Name who gets the escalation: a team, roles or members.");
+                }
+
+                parsed.Add(new(step.AfterMinutes!.Value, [.. (step.Roles ?? []).Distinct()], people, teams, step.ResponsibleTeam == true, reach));
             }
 
-            rule.EscalationUserIds = valid;
-        }
-
-        if (input.EscalateAfterMinutes is { } minutes)
-        {
-            if (minutes != 0 && minutes is < 5 or > 1440)
-            {
-                return ("escalateAfterMinutes", "5 to 1440 minutes, or 0 for no escalation.");
-            }
-
-            rule.EscalateAfterMinutes = minutes == 0 ? null : minutes;
-        }
-
-        if (rule.EscalateAfterMinutes is not null && rule.EscalationRoles.Length == 0 && rule.EscalationUserIds.Length == 0)
-        {
-            return ("escalationRoles", "Name who gets the escalation: roles, members or both.");
+            rule.Escalation = parsed;
         }
 
         if (input.QuietFrom is not null || input.QuietTo is not null)
@@ -313,9 +354,29 @@ public sealed partial class AlertService(AftoryDbContext db, ITenantScope scope,
         return distinct.Length <= 100 && found == distinct.Length ? distinct : null;
     }
 
+    private const string ReachHelp = "on_call, lead or everyone.";
+
+    private static bool TryReach(string? value, TeamReach whenMissing, out TeamReach reach)
+    {
+        reach = Enum.GetValues<TeamReach>().FirstOrDefault(r => SnakeEnumPublic.ToWire(r) == value);
+        if (value is null)
+        {
+            reach = whenMissing;
+        }
+
+        return reach != default;
+    }
+
+    private async Task<Guid[]?> TeamsAsync(IReadOnlyList<Guid> ids, CancellationToken ct)
+    {
+        var distinct = ids.Distinct().ToArray();
+        return await db.Teams.CountAsync(t => distinct.Contains(t.Id), ct) == distinct.Length ? distinct : null;
+    }
+
     // ---- alerts ------------------------------------------------------------------------------------------------------
 
-    public async Task<(List<AlertView> Items, int Total)> AlertsAsync(AlertState[] states, AlertPriority? priority, Guid? productId, int take, CancellationToken ct)
+    public async Task<(List<AlertView> Items, int Total)> AlertsAsync(AlertState[] states, AlertPriority? priority, Guid? productId, Guid? teamId, int take,
+        CancellationToken ct)
     {
         var q = db.SecurityAlerts.AsNoTracking().Where(a => states.Contains(a.State));
         if (priority is { } p)
@@ -326,6 +387,11 @@ public sealed partial class AlertService(AftoryDbContext db, ITenantScope scope,
         if (productId is { } product)
         {
             q = q.Where(a => a.ProductId == product);
+        }
+
+        if (teamId is { } team)
+        {
+            q = q.Where(a => a.TeamId == team);
         }
 
         var total = await q.CountAsync(ct);
@@ -368,7 +434,30 @@ public sealed partial class AlertService(AftoryDbContext db, ITenantScope scope,
             var w = d.WebhookDeliveryId is { } wid && webhookDeliveries.TryGetValue(wid, out var x) ? x : null;
             return new AlertDeliveryView(d, d.UserId is { } u ? names.GetValueOrDefault(u) : null,
                 d.WebhookEndpointId is { } e ? endpoints.GetValueOrDefault(e) : null, w?.Status, w?.LastError);
-        })], scopeRows, facts);
+        })], scopeRows, facts, await UpcomingAsync(alert, ct), await db.Teams.AsNoTracking().ToDictionaryAsync(t => t.Id, t => t.Name, ct));
+    }
+
+    /// <summary>What will happen while nobody acknowledges; nothing once somebody did.</summary>
+    private async Task<List<UpcomingStep>> UpcomingAsync(SecurityAlert alert, CancellationToken ct)
+    {
+        var now = clock.UtcNow;
+        if (alert.State != AlertState.New)
+        {
+            return [];
+        }
+
+        var steps = (await db.AlertRules.AsNoTracking().ToListAsync(ct)).Where(r => AlertPolicy.Covers(r, alert.ProductId, alert.Priority))
+            .SelectMany(r => r.Escalation.Select((s, i) => (Rule: r.Name, Index: i, Step: s, At: alert.RevisedAt.AddMinutes(s.AfterMinutes)))).Where(s => s.At > now)
+            .OrderBy(s => s.At).ThenBy(s => s.Rule, StringComparer.Ordinal).ToList();
+        if (steps.Count == 0)
+        {
+            return [];
+        }
+
+        var audience = await AlertAudience.LoadAsync(db, now, ct);
+        var people = steps.ConvertAll(s => audience.People(s.Step, alert.TeamId, s.At));
+        var names = await NamesAsync([.. people.SelectMany(p => p).Distinct()], ct);
+        return [.. steps.Select((s, i) => new UpcomingStep(s.Rule, s.Index + 1, s.At, [.. people[i].Select(p => names.GetValueOrDefault(p) ?? "—")]))];
     }
 
     /// <summary>Adds to each release what a person has decided about the alert's vulnerability, by the rule that counts everywhere.</summary>
@@ -400,7 +489,9 @@ public sealed partial class AlertService(AftoryDbContext db, ITenantScope scope,
         var advisories = await db.Advisories.AsNoTracking().Where(a => advisoryIds.Contains(a.Id)).ToDictionaryAsync(a => a.Id, ct);
         var products = await db.Products.AsNoTracking().Where(p => productIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id, p => p.Name, ct);
         var names = await NamesAsync([.. alerts.Select(a => a.OwnerId).OfType<Guid>().Distinct()], ct);
-        return [.. alerts.Select(a => new AlertView(a, advisories[a.AdvisoryId], products.GetValueOrDefault(a.ProductId) ?? "", a.OwnerId is { } o ? names.GetValueOrDefault(o) : null))];
+        var teams = await db.Teams.AsNoTracking().ToDictionaryAsync(t => t.Id, t => t.Name, ct);
+        return [.. alerts.Select(a => new AlertView(a, advisories[a.AdvisoryId], products.GetValueOrDefault(a.ProductId) ?? "",
+            a.OwnerId is { } o ? names.GetValueOrDefault(o) : null, a.TeamId is { } t ? teams.GetValueOrDefault(t) : null))];
     }
 
     /// <summary>Display names of members of this organisation only; someone who left keeps no name here.</summary>
@@ -446,6 +537,54 @@ public sealed partial class AlertService(AftoryDbContext db, ITenantScope scope,
         }
 
         await db.SaveChangesAsync(ct);
+        return new(AlertOutcome.Ok, alert);
+    }
+
+    /// <summary>
+    /// Gives the alert to another team, with the reason (PSCP-147, docs/101 §4). It is new again: the team's person on call
+    /// hears about it, nobody owns it and the escalations start from the beginning. The history keeps who, when and why.
+    /// </summary>
+    public async Task<AlertResult<SecurityAlert>> HandOverAsync(Guid id, Guid? teamId, string? note, Guid actor, CancellationToken ct)
+    {
+        var text = note?.Trim() ?? "";
+        if (text.Length is 0 or > 500)
+        {
+            return new(AlertOutcome.Invalid, null, "note", "The reason, 1 to 500 characters.");
+        }
+
+        if (teamId is not { } team || !await db.Teams.AnyAsync(t => t.Id == team, ct))
+        {
+            return new(AlertOutcome.Invalid, null, "teamId", "A team of this organisation.");
+        }
+
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        // The evaluation takes the same lock, so a revision it raises meanwhile is not lost.
+        await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended({"alerts:" + Tenant.ToString("N")}, 0))", ct);
+        var alert = await db.SecurityAlerts.SingleOrDefaultAsync(a => a.Id == id, ct);
+        if (alert is null)
+        {
+            return new(AlertOutcome.NotFound, null);
+        }
+
+        if (alert.State == AlertState.Resolved || alert.TeamId == team)
+        {
+            return new(AlertOutcome.Conflict, alert, null, alert.TeamId == team ? "This team has the alert already." : "The alert is resolved.");
+        }
+
+        var now = clock.UtcNow;
+        var from = alert.TeamId;
+        alert.TeamId = team;
+        alert.OwnerId = null;
+        alert.State = AlertState.New;
+        alert.AcknowledgedAt = null;
+        alert.AcknowledgedBy = null;
+        alert.Revision++;
+        alert.RevisedAt = now;
+        AlertEvaluator.Record(db, alert, "handed_over", now, actor, text);
+        audit.Add("security_alert.handed_over", Tenant, objectType: "security_alert", objectId: id.ToString(), details: new { from, to = team, alert.Revision });
+        await router.RouteAsync(alert, "handed_over", AlertRouter.Initial, null, ct, team: team);
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
         return new(AlertOutcome.Ok, alert);
     }
 

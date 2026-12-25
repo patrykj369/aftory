@@ -315,7 +315,7 @@ public static class WebhookTexts
                 (_, true) => "Gotowy jest nowy pakiet dowodów dla klienta.",
                 _ => "A new customer evidence pack is ready.",
             },
-            "vulnerability.alert" => VulnerabilityText(Data("priority"), Data("change"), Data("releases"), Data("stage") == "escalation", pl),
+            "vulnerability.alert" => VulnerabilityText(Data("priority"), Data("change"), Data("releases"), Data("stage").StartsWith("escalation", StringComparison.Ordinal), pl),
             "webhook.test" => pl ? "Wiadomość testowa z Aftory: webhook działa." : "Test message from Aftory: the webhook works.",
             _ => e.Type,
         };
@@ -343,11 +343,13 @@ public static class WebhookTexts
             ("priority_raised", true) => "podatność stała się pilniejsza",
             ("kev_added", true) => "podatność trafiła do katalogu KEV",
             ("scope_widened", true) => "podatność dotyczy kolejnych wydań",
+            ("handed_over", true) => "alert przekazano innemu zespołowi",
             ("reopened", true) => "zamknięty alert otworzył się ponownie",
             (_, true) => "nowa podatność może dotyczyć produktu",
             ("priority_raised", false) => "a vulnerability became more urgent",
             ("kev_added", false) => "a vulnerability was added to the KEV catalogue",
             ("scope_widened", false) => "a vulnerability affects more releases",
+            ("handed_over", false) => "an alert was handed over to another team",
             ("reopened", false) => "a resolved alert opened again",
             _ => "a new vulnerability may affect a product",
         };

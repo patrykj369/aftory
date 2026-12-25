@@ -4,6 +4,8 @@ import * as alertApi from '../api/alerts';
 import type { AlertDetail, AlertFacts, AlertPriority, AlertState, DeliveryStatus, SecurityAlert } from '../api/alerts';
 import { ApiError } from '../api/client';
 import type { Membership } from '../api/identity';
+import * as teamsApi from '../api/teams';
+import type { Team } from '../api/teams';
 import { assessmentTag } from '../components/AssessmentsPanel';
 import { AiAssist, AnswerList, type AiAssistClient } from '../components/AiAssist';
 import { CustomerNoticeLink } from '../components/CustomerNoticeLink';
@@ -64,9 +66,9 @@ function PriorityTag({ alert }: { alert: Pick<SecurityAlert, 'priority' | 'prior
  */
 export function SecurityAlerts({ tenant, client = alertApi }: { tenant: Membership; client?: AlertsClient }) {
   const { t, formatDateTime } = useI18n();
-  const [filters, setFilters] = useFilters(['view', 'priority', 'productId', 'owner', 'q', 'sort', 'desc'] as const);
+  const [filters, setFilters] = useFilters(['view', 'priority', 'productId', 'team', 'owner', 'q', 'sort', 'desc'] as const);
   const view = filters.view === 'resolved' ? 'resolved' : 'open';
-  const { priority, productId, owner, q = '' } = filters;
+  const { priority, productId, team, owner, q = '' } = filters;
   const desc = filters.desc === 'true';
   const [load, setLoad] = useState<Load<{ items: SecurityAlert[]; total: number }>>({ kind: 'loading' });
   const [status, setStatus] = useState<alertApi.AlertingStatus | null>(null);
@@ -90,9 +92,10 @@ export function SecurityAlerts({ tenant, client = alertApi }: { tenant: Membersh
   const items = sorted(
     all.filter(
       (a) =>
-        holds(q, a.vulnerabilityId, ...a.advisory.aliases, a.advisory.summary, a.productName, a.ownerName) &&
+        holds(q, a.vulnerabilityId, ...a.advisory.aliases, a.advisory.summary, a.productName, a.ownerName, a.teamName) &&
         (!priority || a.priority === priority) &&
         (!productId || a.productId === productId) &&
+        (!team || a.teamId === team) &&
         (!owner || (owner === 'none' ? !a.ownerId : a.ownerId === owner)),
     ),
     {
@@ -170,6 +173,18 @@ export function SecurityAlerts({ tenant, client = alertApi }: { tenant: Membersh
               options={[...new Map(all.map((a) => [a.productId, a.productName]))].map(([value, label]) => ({ value, label }))}
               onChange={(value) => setFilters({ productId: value })}
             />
+            {all.some((a) => a.teamId) && (
+              <FilterSelect
+                label={t('alerts.team')}
+                all={t('alerts.allTeams')}
+                value={team ?? ''}
+                options={[...new Map(all.flatMap((a) => (a.teamId ? [[a.teamId, a.teamName ?? '—'] as const] : [])))].map(([value, label]) => ({
+                  value,
+                  label,
+                }))}
+                onChange={(value) => setFilters({ team: value })}
+              />
+            )}
             <FilterSelect
               label={t('alerts.owner')}
               all={t('alerts.allOwners')}
@@ -194,8 +209,8 @@ export function SecurityAlerts({ tenant, client = alertApi }: { tenant: Membersh
         <FilterNote
           shown={items.length}
           all={all.length}
-          active={Boolean(q || priority || productId || owner)}
-          onClear={() => setFilters({ q: '', priority: '', productId: '', owner: '' })}
+          active={Boolean(q || priority || productId || team || owner)}
+          onClear={() => setFilters({ q: '', priority: '', productId: '', team: '', owner: '' })}
         />
         {load.kind === 'ready' && load.value.total > all.length && <p className="notice">{t('alerts.cut').replace('{count}', String(all.length))}</p>}
         {load.kind === 'ready' && items.length === 0 && (
@@ -237,6 +252,7 @@ export function SecurityAlerts({ tenant, client = alertApi }: { tenant: Membersh
                     </td>
                     <td data-label={t('alerts.state')}>
                       <span className={`tag tag--flush ${stateTag[a.state]}`}>{t(`alerts.state.${a.state}` as MessageKey)}</span>
+                      {a.teamName && <span className="hint block">{a.teamName}</span>}
                       {a.ownerName && <span className="hint block">{t('alerts.ownerIs').replace('{name}', a.ownerName)}</span>}
                     </td>
                     <td data-label={t('alerts.changed')}>
@@ -258,12 +274,14 @@ export function SecurityAlertDetail({
   tenant,
   alertId,
   client = alertApi,
+  handOverClient,
   aiClient,
   aiPollMs,
 }: {
   tenant: Membership;
   alertId: string;
   client?: AlertsClient;
+  handOverClient?: HandOverClient;
   aiClient?: AiAssistClient;
   aiPollMs?: number;
 }) {
@@ -274,6 +292,7 @@ export function SecurityAlertDetail({
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState('');
   const [resolving, setResolving] = useState(false);
+  const [handing, setHanding] = useState(false);
   const canRespond = hasAnyRole(tenant, 'administrator', 'security-manager', 'operator');
   const canResolve = hasAnyRole(tenant, 'administrator', 'security-manager');
 
@@ -318,7 +337,7 @@ export function SecurityAlertDetail({
       </p>
     );
 
-  const { alert: a, events, deliveries, scope, facts, linked } = load.value;
+  const { alert: a, events, deliveries, scope, facts, linked, upcoming = [] } = load.value;
   const when = (v: string | null) => (v ? formatDateTime(new Date(v)) : '—');
 
   return (
@@ -372,6 +391,17 @@ export function SecurityAlertDetail({
             </dd>
           </div>
           <div>
+            <dt>{t('alerts.team')}</dt>
+            <dd>
+              {a.teamName ?? t('alerts.noTeam')}
+              {!a.teamName && (
+                <span className="hint block">
+                  <Link href="/teams">{t('nav.teams')}</Link>
+                </span>
+              )}
+            </dd>
+          </div>
+          <div>
             <dt>{t('alerts.raised')}</dt>
             <dd>{when(a.raisedAt)}</dd>
           </div>
@@ -400,12 +430,29 @@ export function SecurityAlertDetail({
             >
               {t('alerts.take')}
             </button>
+            {!handing && (
+              <button type="button" className="button-quiet" disabled={busy} onClick={() => setHanding(true)}>
+                {t('alerts.handOver')}
+              </button>
+            )}
             {canResolve && !resolving && (
               <button type="button" className="button-quiet" disabled={busy} onClick={() => setResolving(true)}>
                 {t('alerts.resolve')}
               </button>
             )}
           </div>
+        )}
+        {handing && (
+          <HandOver
+            tenant={tenant}
+            alert={a}
+            client={handOverClient}
+            onCancel={() => setHanding(false)}
+            onDone={() => {
+              setHanding(false);
+              setVersion((v) => v + 1);
+            }}
+          />
         )}
         {resolving && (
           <form className="form" onSubmit={resolve}>
@@ -430,6 +477,23 @@ export function SecurityAlertDetail({
           </p>
         )}
       </section>
+
+      {upcoming.length > 0 && (
+        <section className="panel" aria-labelledby="alert-upcoming">
+          <h2 id="alert-upcoming">{t('alerts.upcoming')}</h2>
+          <ol className="ladder">
+            {upcoming.map((u) => (
+              <li key={`${u.rule}-${u.step}`}>
+                <time dateTime={u.at}>{when(u.at)}</time>
+                <strong>{u.people.join(', ') || t('alerts.upcomingNobody')}</strong>
+                <span className="hint">
+                  {u.rule} · {t('alerts.step').replace('{n}', String(u.step))}
+                </span>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
 
       <ReleasesPanel alert={a} scope={scope} canAssess={canEditRegistry(tenant)} />
 
@@ -474,7 +538,7 @@ export function SecurityAlertDetail({
                       {d.webhookName ?? d.recipient ?? '—'}
                       <span className="hint block">
                         {t('alerts.revision').replace('{n}', String(d.revision))}
-                        {d.stage === 'escalation' && ` · ${t('alerts.escalation')}`}
+                        {d.stage !== 'initial' && ` · ${t('alerts.escalation')}, ${t('alerts.step').replace('{n}', d.stage.split('_')[1] ?? '1')}`}
                         {d.fallbackFor &&
                           ` · ${t('alerts.fallback').replace(
                             '{c}',
@@ -511,6 +575,8 @@ export function SecurityAlertDetail({
               <p className="hint">
                 {t(`alerts.priority.${e.priority}` as MessageKey)} · {t('alerts.releasesN').replace('{n}', String(e.releases))} ·{' '}
                 {t('alerts.revision').replace('{n}', String(e.revision))}
+                {e.kind === 'handed_over' && e.teamName ? ` · ${e.teamName}` : ''}
+                {e.step ? ` · ${t('alerts.step').replace('{n}', String(e.step))}` : ''}
               </p>
               {e.note && <p>{e.note}</p>}
             </li>
@@ -518,6 +584,95 @@ export function SecurityAlertDetail({
         </ol>
       </section>
     </>
+  );
+}
+
+export type HandOverClient = Pick<typeof teamsApi, 'listTeams'> & Pick<typeof alertApi, 'handOverAlert'>;
+const defaultHandOver: HandOverClient = { listTeams: teamsApi.listTeams, handOverAlert: alertApi.handOverAlert };
+
+/** Gives the alert to another team with the reason; their person on call hears about it (PSCP-147, docs/101 §4). */
+function HandOver({
+  tenant,
+  alert,
+  client = defaultHandOver,
+  onDone,
+  onCancel,
+}: {
+  tenant: Membership;
+  alert: SecurityAlert;
+  client?: HandOverClient;
+  onDone: () => void;
+  onCancel: () => void;
+}) {
+  const { t } = useI18n();
+  const [teams, setTeams] = useState<Team[] | null>(null);
+  const [teamId, setTeamId] = useState('');
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState<MessageKey | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    client.listTeams(tenant.tenantId, controller.signal).then(
+      (list) => setTeams(list.items.filter((x) => x.id !== alert.teamId)),
+      () => !controller.signal.aborted && setFailed('product.failed'),
+    );
+    return () => controller.abort();
+  }, [client, tenant.tenantId, alert.teamId]);
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setFailed(null);
+    client.handOverAlert(tenant.tenantId, alert.id, teamId, note.trim()).then(onDone, (err: unknown) => {
+      setBusy(false);
+      setFailed(err instanceof ApiError && err.status === 409 ? 'alerts.conflict' : 'alerts.actionFailed');
+    });
+  };
+  const next = teams?.find((x) => x.id === teamId);
+
+  if (teams?.length === 0)
+    return (
+      <p className="hint">
+        {t('alerts.noOtherTeam')} <Link href="/teams">{t('nav.teams')}</Link>
+      </p>
+    );
+  return (
+    <form className="form" onSubmit={submit}>
+      <label className="field field--narrow">
+        <span>{t('alerts.handOverTo')}</span>
+        <select value={teamId} onChange={(e) => setTeamId(e.target.value)} required>
+          <option value="">{t('teams.choose')}</option>
+          {(teams ?? []).map((x) => (
+            <option key={x.id} value={x.id}>
+              {x.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      {next && (
+        <p className="hint">
+          {next.shifts[0] ? t('alerts.handOverReaches').replace('{name}', next.shifts[0].person.name ?? '—') : t('alerts.handOverReachesTeam')}
+        </p>
+      )}
+      <label className="field">
+        <span>{t('alerts.handOverNote')}</span>
+        <textarea rows={3} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} required />
+      </label>
+      <div className="actions-row">
+        <button type="submit" className="button-primary" disabled={busy || !teamId || note.trim() === ''}>
+          {t('alerts.handOver')}
+        </button>
+        <button type="button" className="button-quiet" onClick={onCancel}>
+          {t('monitoring.cancel')}
+        </button>
+      </div>
+      {failed && (
+        <p className="notice" role="alert">
+          {t(failed)}
+        </p>
+      )}
+    </form>
   );
 }
 

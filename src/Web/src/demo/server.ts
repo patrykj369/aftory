@@ -3,6 +3,7 @@
 // tests/IntegrationTests/DemoRecording.cs. Every security state in it was decided by the real engine; nothing here computes
 // one. The few things a visitor may change are notes and tasks; they live in memory and are gone after a reload.
 import type { AlertDetail, SecurityAlert } from '../api/alerts';
+import type { TeamList } from '../api/teams';
 import type { CampaignDetail, CampaignList, CampaignTask, Communication } from '../api/campaigns';
 import type { Me } from '../api/identity';
 import type { CatalogAction, CompanyPlanner, Plan } from '../api/planner';
@@ -32,6 +33,7 @@ export interface Answer {
 type Item = Record<string, unknown>;
 
 const day = 86_400_000;
+const hour = 3_600_000;
 
 /**
  * Moves the recorded three months so that they end now. Older dates are facts about the world (when an advisory came out)
@@ -48,7 +50,10 @@ export function movedTo(now: number, text: string): Recording {
       : line.replace(/\b(\d{4}-\d\d-\d\d)(T\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d))?(?![\d-])/g, (whole, date: string, time?: string) => {
           const at = Date.parse(time ? whole : date);
           if (Number.isNaN(at) || !ours(at)) return whole;
-          return time ? new Date(at + shift).toISOString() : new Date(at + days).toISOString().slice(0, 10);
+          // A turn on call changes at a full hour, whatever minute the recording is watched at.
+          return time
+            ? new Date(line.startsWith('"teams"') ? Math.round((at + shift) / hour) * hour : at + shift).toISOString()
+            : new Date(at + days).toISOString().slice(0, 10);
         }),
   );
   return JSON.parse(lines.join('\n')) as Recording;
@@ -265,7 +270,7 @@ export function createServer(recording: Recording, locale: () => Locale, now: ()
 
   // ---- What a visitor may change: who looks at an alert, tasks, contacts and an approved plan. No security state. ----
 
-  function alert(id: string, change: (a: SecurityAlert) => { kind: string; note: string | null }[]): Answer {
+  function alert(id: string, change: (a: SecurityAlert) => { kind: string; note: string | null; teamName?: string }[]): Answer {
     const detail = at<AlertDetail | undefined>(`security-alerts/${id}`);
     if (!detail) return { status: 404 };
     const time = now().toISOString();
@@ -405,6 +410,30 @@ export function createServer(recording: Recording, locale: () => Locale, now: ()
         Object.assign(a, { state: 'acknowledged', acknowledgedAt: time }, body.takeOwnership ? { ownerId: me.id, ownerName: me.displayName } : {});
         return [{ kind: 'acknowledged', note: null }, ...(body.takeOwnership ? [{ kind: 'owner', note: null }] : [])];
       });
+    if (path.startsWith('security-alerts/') && step === 'hand-over') {
+      const team = at<TeamList>('teams').items.find((x) => x.id === body.teamId);
+      if (!team) return { status: 400 };
+      return alert(id, (a) => {
+        const count = (teamId: string | null, by: number) => {
+          for (const x of at<TeamList>('teams').items)
+            if (x.id === teamId)
+              Object.assign(x, { openAlerts: x.openAlerts + by, unacknowledged: Math.max(0, x.unacknowledged + (by > 0 || a.state === 'new' ? by : 0)) });
+        };
+        count(a.teamId, -1);
+        count(team.id, 1);
+        Object.assign(a, {
+          teamId: team.id,
+          teamName: team.name,
+          state: 'new',
+          ownerId: null,
+          ownerName: null,
+          acknowledgedAt: null,
+          revision: a.revision + 1,
+          revisedAt: time,
+        });
+        return [{ kind: 'handed_over', note: String(body.note), teamName: team.name }];
+      });
+    }
     if (path.startsWith('security-alerts/') && step === 'resolve')
       return alert(id, (a) => {
         const open = at<{ open: Record<string, number> }>('alerting').open;

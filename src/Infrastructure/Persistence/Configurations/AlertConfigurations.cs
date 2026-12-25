@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
+using System.Text.Json;
 using Aftory.Domain.Alerts;
 using Aftory.Domain.Identity;
 using Aftory.Domain.Products;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Aftory.Infrastructure.Persistence.Configurations;
@@ -28,9 +30,13 @@ internal sealed class AlertRuleConfiguration : IEntityTypeConfiguration<AlertRul
         b.Property(x => x.UserIds).HasColumnName("user_ids");
         b.Property(x => x.Channels).HasColumnName("channels");
         b.Property(x => x.Fallback).HasColumnName("fallback").HasMaxLength(20);
-        b.Property(x => x.EscalateAfterMinutes).HasColumnName("escalate_after_minutes");
-        b.Property(x => x.EscalationRoles).HasColumnName("escalation_roles");
-        b.Property(x => x.EscalationUserIds).HasColumnName("escalation_user_ids");
+        b.Property(x => x.TeamIds).HasColumnName("team_ids").HasDefaultValueSql("'{}'::uuid[]");
+        b.Property(x => x.ResponsibleTeam).HasColumnName("responsible_team").HasDefaultValue(false);
+        b.Property(x => x.Reach).HasColumnName("reach").HasMaxLength(20).HasConversion(SnakeEnum.Converter<TeamReach>()).HasDefaultValue(TeamReach.OnCall);
+        b.Property(x => x.Escalation).HasColumnName("escalation").HasColumnType("jsonb").HasDefaultValueSql("'[]'::jsonb").HasConversion(
+            v => JsonSerializer.Serialize(v, JsonSerializerOptions.Web),
+            v => JsonSerializer.Deserialize<List<EscalationStep>>(v, JsonSerializerOptions.Web) ?? new List<EscalationStep>(),
+            new ValueComparer<IReadOnlyList<EscalationStep>>((x, y) => ReferenceEquals(x, y), v => v.Count, v => v));
         b.Property(x => x.QuietFrom).HasColumnName("quiet_from").HasMaxLength(5);
         b.Property(x => x.QuietTo).HasColumnName("quiet_to").HasMaxLength(5);
         b.Property(x => x.TimeZone).HasColumnName("time_zone").HasMaxLength(60);
@@ -67,6 +73,7 @@ internal sealed class SecurityAlertConfiguration : IEntityTypeConfiguration<Secu
         b.Property(x => x.RevisedAt).HasColumnName("revised_at");
         b.Property(x => x.EvaluatedAt).HasColumnName("evaluated_at");
         b.Property(x => x.OwnerId).HasColumnName("owner_id");
+        b.Property(x => x.TeamId).HasColumnName("team_id");
         b.Property(x => x.AcknowledgedAt).HasColumnName("acknowledged_at");
         b.Property(x => x.AcknowledgedBy).HasColumnName("acknowledged_by");
         b.Property(x => x.ResolvedAt).HasColumnName("resolved_at");
@@ -96,6 +103,7 @@ internal sealed class SecurityAlertEventConfiguration : IEntityTypeConfiguration
         b.Property(x => x.Reasons).HasColumnName("reasons");
         b.Property(x => x.Releases).HasColumnName("releases");
         b.Property(x => x.Actor).HasColumnName("actor");
+        b.Property(x => x.TeamId).HasColumnName("team_id");
         b.Property(x => x.Note).HasColumnName("note").HasMaxLength(500);
         b.HasIndex(x => new { x.TenantId, x.AlertId, x.At });
         b.HasOne<SecurityAlert>().WithMany().HasForeignKey(x => new { x.TenantId, x.AlertId })
@@ -163,5 +171,52 @@ internal sealed class AlertContactConfiguration : IEntityTypeConfiguration<Alert
         b.Property(x => x.CodeAttempts).HasColumnName("code_attempts");
         b.Property(x => x.UpdatedAt).HasColumnName("updated_at");
         b.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal sealed class TeamConfiguration : IEntityTypeConfiguration<Team>
+{
+    public void Configure(EntityTypeBuilder<Team> b)
+    {
+        b.ToTable("teams", t => t.HasCheckConstraint("ck_teams_shift", "shift_days BETWEEN 1 AND 28"));
+        b.HasKey(x => x.Id);
+        b.HasAlternateKey(x => new { x.TenantId, x.Id });
+        b.Property(x => x.Id).HasColumnName("id");
+        b.Property(x => x.TenantId).HasColumnName("tenant_id");
+        b.Property(x => x.Name).HasColumnName("name").HasMaxLength(100);
+        b.Property(x => x.Description).HasColumnName("description").HasMaxLength(500);
+        b.Property(x => x.LeadId).HasColumnName("lead_id");
+        b.Property(x => x.MemberIds).HasColumnName("member_ids");
+        b.Property(x => x.ProductIds).HasColumnName("product_ids");
+        b.Property(x => x.Rotation).HasColumnName("rotation");
+        b.Property(x => x.ShiftDays).HasColumnName("shift_days");
+        b.Property(x => x.RotationStart).HasColumnName("rotation_start");
+        b.Property(x => x.HandoverTime).HasColumnName("handover_time").HasMaxLength(5);
+        b.Property(x => x.TimeZone).HasColumnName("time_zone").HasMaxLength(60);
+        b.Property(x => x.Revision).HasColumnName("revision");
+        b.Property(x => x.CreatedAt).HasColumnName("created_at");
+        b.Property(x => x.CreatedBy).HasColumnName("created_by");
+        b.Property(x => x.UpdatedAt).HasColumnName("updated_at");
+        b.Property(x => x.UpdatedBy).HasColumnName("updated_by");
+        b.HasIndex(x => new { x.TenantId, x.Name }).IsUnique();
+    }
+}
+
+internal sealed class TeamSubstituteConfiguration : IEntityTypeConfiguration<TeamSubstitute>
+{
+    public void Configure(EntityTypeBuilder<TeamSubstitute> b)
+    {
+        b.ToTable("team_substitutes", t => t.HasCheckConstraint("ck_team_substitutes_time", "\"from\" < \"to\""));
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).HasColumnName("id");
+        b.Property(x => x.TenantId).HasColumnName("tenant_id");
+        b.Property(x => x.TeamId).HasColumnName("team_id");
+        b.Property(x => x.UserId).HasColumnName("user_id");
+        b.Property(x => x.From).HasColumnName("from");
+        b.Property(x => x.To).HasColumnName("to");
+        b.Property(x => x.CreatedAt).HasColumnName("created_at");
+        b.Property(x => x.CreatedBy).HasColumnName("created_by");
+        b.HasIndex(x => new { x.TenantId, x.TeamId, x.To });
+        b.HasOne<Team>().WithMany().HasForeignKey(x => new { x.TenantId, x.TeamId }).HasPrincipalKey(t => new { t.TenantId, t.Id }).OnDelete(DeleteBehavior.Cascade);
     }
 }
