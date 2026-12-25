@@ -32,11 +32,18 @@ export const functions: Record<Lang, FunctionsText> = {
         ['Monitoring', 'OSV, NVD and Microsoft updates compared with every SBOM on your own server, with CISA KEV and EPSS for order.'],
         ['Import from scanners', 'Dependency‑Track, Trivy, Grype, OSV‑Scanner and SARIF.'],
         ['Reports from outside', 'An inbox for researchers and customers, with your own deadlines and a ready security.txt.'],
-        ['Alerts', 'In the app, by email, SMS, Slack, Teams or webhook, with escalation when nobody answers.'],
+        ['Drill', 'Suppose a component has a vulnerability today: which customers it would touch and what nobody knows yet.'],
+      ] },
+      { name: 'Alerting', items: [
+        ['Channels', 'In the app, by email, SMS, Slack, Teams or webhook, with quiet hours for each person.'],
+        ['Teams and on call', 'A team answers for its products and its members take turns, with stand‑ins for holidays.'],
+        ['Escalation', 'Up to five steps when nobody answers. An alert can be handed over to another department with a reason.'],
+        ['Deadlines', 'Your own times to acknowledge, assess and close, with a warning before each runs out.'],
+        ['Flows', 'When this happens to an alert, do that: tell people, hand over, call a webhook, prepare a notice.'],
       ] },
       { name: 'Fixing', items: [
         ['Campaigns', 'The list of installations to update, with tasks, exceptions and a report. Closed as verified only with evidence.'],
-        ['Verification plan', 'Picks the cheapest set of checks for the time you have.'],
+        ['Gap planner', 'Picks the cheapest set of checks for the time you have, for one campaign or for the whole company.'],
         ['Jira', 'Create an issue from a task and read its status. A closed ticket closes nothing in Aftory.'],
       ] },
       { name: 'Customers', items: [
@@ -85,11 +92,18 @@ export const functions: Record<Lang, FunctionsText> = {
         ['Monitoring', 'OSV, NVD i aktualizacje Microsoft porównywane z każdym SBOM na Twoim serwerze, a kolejność według CISA KEV i EPSS.'],
         ['Import ze skanerów', 'Dependency‑Track, Trivy, Grype, OSV‑Scanner i SARIF.'],
         ['Zgłoszenia z zewnątrz', 'Skrzynka dla badaczy i klientów, z własnymi terminami i gotowym plikiem security.txt.'],
-        ['Alerty', 'W aplikacji, e-mailem, SMS-em, przez Slacka, Teams albo webhook, z eskalacją, gdy nikt nie odpowiada.'],
+        ['Próba alarmowa', 'Gdyby dziś wyszła podatność w składniku: których klientów by dotknęła i czego jeszcze nikt nie wie.'],
+      ] },
+      { name: 'Alertowanie', items: [
+        ['Kanały', 'W aplikacji, e-mailem, SMS-em, przez Slacka, Teams albo webhook, z cichymi godzinami dla każdej osoby.'],
+        ['Zespoły i dyżury', 'Zespół odpowiada za swoje produkty, a jego członkowie dyżurują na zmianę, z zastępstwami na urlop.'],
+        ['Eskalacja', 'Do pięciu stopni, gdy nikt nie odpowiada. Alert można przekazać innemu działowi z powodem.'],
+        ['Terminy', 'Własny czas na przyjęcie, ocenę i zamknięcie, z ostrzeżeniem, zanim minie.'],
+        ['Przepływy', 'Gdy z alertem dzieje się to, zrób tamto: powiadom, przekaż, wywołaj webhook, przygotuj komunikat.'],
       ] },
       { name: 'Naprawa', items: [
         ['Kampanie', 'Lista instalacji do aktualizacji, z zadaniami, wyjątkami i raportem. Zamknięcie jako potwierdzone wymaga dowodów.'],
-        ['Plan weryfikacji', 'Wybiera najtańszy zestaw sprawdzeń na czas, który masz.'],
+        ['Planer luk', 'Wybiera najtańszy zestaw sprawdzeń na czas, który masz, dla jednej kampanii albo dla całej firmy.'],
         ['Jira', 'Zgłoszenie z zadania i odczyt jego statusu. Zamknięty ticket niczego w Aftory nie zamyka.'],
       ] },
       { name: 'Klienci', items: [

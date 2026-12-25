@@ -2,7 +2,8 @@
 // The server of the browser demo (PSCP-127, docs/96): it answers from a recording of the real API made by
 // tests/IntegrationTests/DemoRecording.cs. Every security state in it was decided by the real engine; nothing here computes
 // one. The few things a visitor may change are notes and tasks; they live in memory and are gone after a reload.
-import type { AlertDetail, SecurityAlert } from '../api/alerts';
+import { alertPriorities, type AlertDetail, type AlertEvent, type SecurityAlert } from '../api/alerts';
+import type { FlowInput, FlowList } from '../api/flows';
 import type { TeamList } from '../api/teams';
 import type { CampaignDetail, CampaignList, CampaignTask, Communication } from '../api/campaigns';
 import type { Me } from '../api/identity';
@@ -398,6 +399,45 @@ export function createServer(recording: Recording, locale: () => Locale, now: ()
     return { status: 200, body: { planId, tasks, created, reused: tasks.length - created } };
   }
 
+  /** Events of the recorded alerts that a flow like this one waits for, from the last 30 days. */
+  function wouldRun(asked: Partial<FlowInput>): number {
+    const urgent: string[] = alertPriorities;
+    const since = now().getTime() - 30 * 24 * 3_600_000;
+    let count = 0;
+    for (const [address, answer] of kept) {
+      if (!/^security-alerts\/[0-9a-f-]{36}$/.test(address)) continue;
+      const { alert: a, events } = answer as { alert: { productId: string }; events: AlertEvent[] };
+      count += events.filter(
+        (e) =>
+          Date.parse(e.at) >= since &&
+          asked.triggers?.includes(e.kind) &&
+          urgent.indexOf(e.priority) <= urgent.indexOf(asked.minPriority ?? 'normal') &&
+          (!asked.onlyKev || e.reasons.includes('kev')) &&
+          (!asked.productIds?.length || asked.productIds.includes(a.productId)) &&
+          (!asked.teamIds?.length || (e.teamId && asked.teamIds.includes(e.teamId))),
+      ).length;
+    }
+    return count;
+  }
+
+  function flow(method: string, id: string, body: Item): Answer {
+    const flows = at<FlowList>('alert-flows').items;
+    const time = now().toISOString();
+    const found = flows.find((x) => x.id === id);
+    if (method === 'POST') {
+      const made = { ...(body as unknown as FlowInput), id: newId(), revision: 1, updatedAt: time, runsIn30Days: 0, lastRunAt: null };
+      flows.push(made);
+      return { status: 201, body: made };
+    }
+    if (!found) return { status: 404 };
+    if (method === 'DELETE') {
+      flows.splice(flows.indexOf(found), 1);
+      return { status: 204 };
+    }
+    Object.assign(found, body, { revision: found.revision + 1, updatedAt: time });
+    return { status: 200, body: found };
+  }
+
   function write(method: string, path: string, body: Item): Answer {
     const [, id = '', step] = /^[a-z-]+\/([^/]+)(?:\/(.+))?$/.exec(path) ?? [];
     const time = now().toISOString();
@@ -408,6 +448,8 @@ export function createServer(recording: Recording, locale: () => Locale, now: ()
       kept.set(path, body);
       return { status: 200, body };
     }
+    if (path === 'alert-flows/preview') return { status: 200, body: { eventsIn30Days: wouldRun(body as unknown as FlowInput) } };
+    if (path.startsWith('alert-flows')) return flow(method, id, body);
     if (path === 'response-targets' && method === 'PUT') {
       const view = { ...body, revision: Number(body.revision) + 1, updatedAt: time };
       kept.set(path, view);

@@ -46,6 +46,7 @@ export const menuGroups: MenuGroup[] = [
     entries: [
       { key: 'nav.securityAlerts', href: '/security-alerts', prefixes: ['/security-alerts/'], icon: 'alerts', waiting: 'alerts' },
       { key: 'nav.teams', href: '/teams', icon: 'teams' },
+      { key: 'nav.flows', href: '/flows', icon: 'flows', visible: admins },
       {
         key: 'nav.vulnerabilities',
         href: '/vulnerabilities',

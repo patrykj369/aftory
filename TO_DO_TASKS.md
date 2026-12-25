@@ -65,7 +65,6 @@ Właściciel uznał, że planer luk zniknął z widoku, menu wygląda biednie, a
 | ID | P | Zadanie | Zależności | AC / wymagania |
 |---|---|---|---|---|
 | PSCP-149 | P1 | Uprawnienia ograniczone do produktów | 146 | Członek widzi i zmienia tylko wybrane produkty, sprawdzane na serwerze |
-| PSCP-150 | P2 | Przepływy „gdy… to…” | 146, 148 | Reguła łączy zdarzenie z działaniem: powiadomienie, przekazanie zespołowi, kampania; historia wykonań |
 
 ## Propozycje po porównaniu z konkurencją i mapie CRA (2026-12-23)
 

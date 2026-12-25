@@ -341,6 +341,89 @@ public partial class AlertTests(PostgresApiFactory factory) : IClassFixture<Post
             new { name = "Theirs", teamIds = new[] { psirt.Id }, channels = new[] { "in_app" } })).StatusCode);
     }
 
+    private sealed record FlowRow(Guid Id, string Name, bool Enabled, int Revision, int RunsIn30Days);
+    private sealed record FlowPage(FlowRow[] Items);
+    private sealed record FlowOutcome(string Kind, string Outcome, int People, string? Reason);
+    private sealed record FlowRunRow(string Trigger, Guid AlertId, FlowOutcome[] Results);
+    private sealed record FlowRuns(FlowRunRow[] Items);
+    private sealed record FlowPreview(int EventsIn30Days);
+
+    [Fact]
+    public async Task A_flow_does_its_actions_once_per_event_in_order_and_keeps_what_came_of_them()
+    {
+        var package = Unique("Acme.Flow");
+        var a = await OrgAsync(package, "1.2.0");
+        var manager = await MemberAsync(a.Tenant, "lena", Role.SecurityManager);
+        var dev = await MemberAsync(a.Tenant, "dan", Role.Operator);
+        var admin = a.Admin.Client;
+        var team = await Expect<TeamRow>(await admin.PostAsJsonAsync(U("/api/v1/teams"), new { name = "Development", memberIds = new[] { dev.Id }, rotation = new[] { dev.Id } }), HttpStatusCode.Created);
+        var hookPath = FakeWebhookReceiver.NewPath();
+        var hook = (await Expect<Hook>(await admin.PostAsJsonAsync(U("/api/v1/webhooks"),
+            new { name = "Build system", url = $"https://{FakeWebhookReceiver.Host}{hookPath}", format = "generic", topics = new[] { "reports" } }), HttpStatusCode.Created)).Webhook;
+        var body = new
+        {
+            name = "Urgent goes to development",
+            triggers = new[] { "raised" },
+            minPriority = "immediate",
+            actions = new object[]
+            {
+                new { kind = "notify", userIds = new[] { manager.Id } },
+                new { kind = "hand_over", teamId = team.Id },
+                new { kind = "webhook", webhookId = hook.Id },
+                new { kind = "propose_notice" },
+            },
+        };
+        Assert.Equal(HttpStatusCode.Forbidden, (await manager.Client.PostAsJsonAsync(U("/api/v1/alert-flows"), body)).StatusCode);
+        foreach (var wrong in new object[]
+        {
+            new { name = "x", triggers = new[] { "handed_over" }, actions = new[] { new { kind = "propose_notice" } } },
+            new { name = "x", triggers = new[] { "raised" }, actions = Array.Empty<object>() },
+            new { name = "x", triggers = new[] { "raised" }, actions = new[] { new { kind = "reboot" } } },
+            new { name = "x", triggers = new[] { "raised" }, actions = new[] { new { kind = "notify" } } },
+            new { name = "x", triggers = new[] { "raised" }, actions = new[] { new { kind = "hand_over", teamId = Guid.NewGuid() } } },
+        })
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync(U("/api/v1/alert-flows"), wrong)).StatusCode);
+        }
+
+        var flow = await Expect<FlowRow>(await admin.PostAsJsonAsync(U("/api/v1/alert-flows"), body), HttpStatusCode.Created);
+        var osv = Unique("OSV-FLOW-");
+        await PublishAsync((osv, Osv(osv, package, "CRITICAL")));
+        await DrainAsync();
+        var id = Assert.Single(await AlertsAsync(admin)).Id;
+        async Task<TeamAlertDetail> Get() => (await admin.GetFromJsonAsync<TeamAlertDetail>(U($"/api/v1/security-alerts/{id}")))!;
+
+        var alert = await Get();
+        Assert.Equal((team.Id, 2), (alert.Alert.TeamId!.Value, alert.Alert.Revision));
+        Assert.Equal("Urgent goes to development", Assert.Single(alert.Events, e => e.Kind == "handed_over" && e.Actor is null).Note);
+        Assert.Contains(alert.Deliveries, d => d.UserId == manager.Id && d.Stage.StartsWith("flow_", StringComparison.Ordinal));
+        Assert.Contains(alert.Deliveries, d => d.UserId == dev.Id && d.Stage == "initial");
+        var run = Assert.Single((await manager.Client.GetFromJsonAsync<FlowRuns>(U($"/api/v1/alert-flows/{flow.Id}/runs")))!.Items);
+        Assert.Equal((id, "raised"), (run.AlertId, run.Trigger));
+        Assert.Equal([("notify", "done", 1), ("hand_over", "done", 1), ("webhook", "done", 0), ("propose_notice", "done", 0)], run.Results.Select(r => (r.Kind, r.Outcome, r.People)));
+        // The webhook listens to reports only, and still gets what the flow sends it, without names or identifiers.
+        var sent = Assert.Single(FakeWebhookReceiver.Instance.For(hookPath));
+        Assert.DoesNotContain(package, sent.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain(osv, sent.Body, StringComparison.Ordinal);
+
+        // The same job again does nothing; a team a flow uses stays; a preview counts what already happened.
+        await factory.ExecuteAsOwnerAsync($"UPDATE aftory.jobs SET state = 'queued', attempts = 0, run_after = now() - interval '1 second' WHERE tenant_id = '{a.Tenant}' AND type = 'flows.run'");
+        await DrainAsync();
+        Assert.Equal(1, Assert.Single((await admin.GetFromJsonAsync<FlowPage>(U("/api/v1/alert-flows")))!.Items).RunsIn30Days);
+        Assert.Equal(HttpStatusCode.Conflict, (await admin.DeleteAsync(U($"/api/v1/teams/{team.Id}"))).StatusCode);
+        Assert.Equal(1, (await Expect<FlowPreview>(await admin.PostAsJsonAsync(U("/api/v1/alert-flows/preview"), new { triggers = new[] { "raised", "resolved" } }))).EventsIn30Days);
+        Assert.Equal(0, (await Expect<FlowPreview>(await admin.PostAsJsonAsync(U("/api/v1/alert-flows/preview"), new { triggers = new[] { "raised" }, onlyKev = true }))).EventsIn30Days);
+
+        // Switched off, it does nothing more.
+        Assert.Equal(HttpStatusCode.OK, (await admin.PutAsJsonAsync(U($"/api/v1/alert-flows/{flow.Id}"), new { enabled = false, revision = flow.Revision })).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await admin.PutAsJsonAsync(U($"/api/v1/alert-flows/{flow.Id}"), new { enabled = true, revision = flow.Revision })).StatusCode);
+        var second = Unique("OSV-FLOW-");
+        await PublishAsync((second, Osv(second, package, "CRITICAL")));
+        await DrainAsync();
+        Assert.Single((await admin.GetFromJsonAsync<FlowRuns>(U($"/api/v1/alert-flows/{flow.Id}/runs")))!.Items);
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync(U($"/api/v1/alert-flows/{flow.Id}"))).StatusCode);
+    }
+
     [Fact]
     public async Task Response_times_warn_whoever_answers_before_and_after_a_deadline_once_and_stop_when_the_step_is_done()
     {

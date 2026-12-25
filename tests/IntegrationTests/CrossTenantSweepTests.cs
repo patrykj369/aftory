@@ -126,6 +126,13 @@ public class CrossTenantSweepTests(PostgresApiFactory factory) : IClassFixture<P
         ids["teams:teamId"] = Id(await Json(await admin.PostAsJsonAsync(U("/api/v1/teams"), new { name = $"{Marker} team", memberIds = new[] { me } }), HttpStatusCode.Created));
         ids["substitutes:substituteId"] = (string)(await Json(await admin.PostAsJsonAsync(U($"/api/v1/teams/{ids["teams:teamId"]}/substitutes"),
             new { userId = me, from = DateTimeOffset.UtcNow, to = DateTimeOffset.UtcNow.AddDays(1) })))["substitutes"]![0]!["id"]!;
+        // PSCP-150: a flow that notifies.
+        ids["alert-flows:flowId"] = Id(await Json(await admin.PostAsJsonAsync(U("/api/v1/alert-flows"), new
+        {
+            name = $"{Marker} flow",
+            triggers = new[] { "raised" },
+            actions = new[] { new { kind = "notify", roles = new[] { "administrator" } } },
+        }), HttpStatusCode.Created));
         var kev = new ByteArrayContent(Encoding.UTF8.GetBytes(
             """{"catalogVersion":"b","vulnerabilities":[{"cveID":"CVE-2024-21907","dateAdded":"2024-01-03"}]}"""));
         kev.Headers.ContentType = new MediaTypeHeaderValue("application/json");

@@ -68,8 +68,8 @@ public sealed record ContactView(string Channel, string Hint, DateTimeOffset? Ve
 /// the routing; Administrator, Security Manager and Operator acknowledge and take alerts; a person manages only their own
 /// addresses and channels.
 /// </summary>
-public sealed partial class AlertService(AftoryDbContext db, ITenantScope scope, AlertOptions options, AlertSender sender, AlertRouter router, AuditLog audit,
-    AlertDeadlineService deadlines, IDataProtectionProvider protection, IClock clock)
+public sealed partial class AlertService(AftoryDbContext db, ITenantScope scope, AlertOptions options, AlertSender sender, AuditLog audit,
+    AlertDeadlineService deadlines, AlertHandOver handOver, IDataProtectionProvider protection, IClock clock)
 {
     public const int MaxRules = 50;
     public const int MaxSteps = 5;
@@ -574,20 +574,7 @@ public sealed partial class AlertService(AftoryDbContext db, ITenantScope scope,
             return new(AlertOutcome.Conflict, alert, null, alert.TeamId == team ? "This team has the alert already." : "The alert is resolved.");
         }
 
-        var now = clock.UtcNow;
-        var from = alert.TeamId;
-        alert.TeamId = team;
-        alert.OwnerId = null;
-        alert.State = AlertState.New;
-        alert.AcknowledgedAt = null;
-        alert.AcknowledgedBy = null;
-        alert.Revision++;
-        alert.RevisedAt = now;
-        alert.WaitingSince = now;
-        AlertEvaluator.Record(db, alert, "handed_over", now, actor, text);
-        audit.Add("security_alert.handed_over", Tenant, objectType: "security_alert", objectId: id.ToString(), details: new { from, to = team, alert.Revision });
-        await router.RouteAsync(alert, "handed_over", AlertRouter.Initial, null, ct,
-            chosen: (await AlertAudience.LoadAsync(db, now, ct)).Of(team, TeamReach.OnCall, now));
+        await handOver.ApplyAsync(alert, team, actor, text, ct);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return new(AlertOutcome.Ok, alert);

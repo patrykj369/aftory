@@ -1724,7 +1724,7 @@ export const guides: readonly Guide[] = [
       en: 'Rules for people, and webhooks for Slack, Teams or your own system.',
       pl: 'Reguły dla ludzi oraz webhooki dla Slacka, Teams albo własnego systemu.',
     },
-    then: 'my-alerts',
+    then: 'flows',
     steps: [
       step(
         '/administration/alert-rules',
@@ -1771,6 +1771,46 @@ export const guides: readonly Guide[] = [
         'hooks-list',
         ['Send a test', 'Press [hooks.test] next to the webhook and look for the message on the other side.'],
         ['Wyślij próbę', 'Naciśnij [hooks.test] przy webhooku i sprawdź, czy wiadomość dotarła.'],
+      ),
+    ],
+  },
+  {
+    id: 'flows',
+    topic: 'organisation',
+    roles: admin,
+    title: { en: 'Let Aftory act on its own', pl: 'Niech Aftory działa samo' },
+    lead: { en: 'When this happens to an alert, do that.', pl: 'Gdy z alertem dzieje się to, zrób tamto.' },
+    then: 'my-alerts',
+    steps: [
+      step(
+        '/flows',
+        'main',
+        [
+          'Read a flow',
+          'Read it from left to right: when, if, then. A flow reacts only to what happens after it was saved. It never sends anything to customers.',
+        ],
+        [
+          'Przeczytaj przepływ',
+          'Czytaj od lewej do prawej: gdy, jeśli, to. Przepływ reaguje tylko na to, co wydarzy się po zapisaniu. Nigdy nie wysyła niczego do klientów.',
+        ],
+      ),
+      step(
+        '/flows',
+        'main',
+        [
+          'Add your own',
+          'An administrator presses [flows.add] and starts from an example or an empty form. The form says how often the flow would have run in the last 30 days, so you can see whether it is too chatty.',
+        ],
+        [
+          'Dodaj własny',
+          'Administrator naciska [flows.add] i zaczyna od przykładu albo od pustego formularza. Formularz mówi, ile razy przepływ uruchomiłby się w ostatnich 30 dniach, więc widać, czy nie będzie zbyt częsty.',
+        ],
+      ),
+      step(
+        '/flows',
+        'main',
+        ['Check what it did', 'Press [flows.history]. Every action says whether it was done, and if it was skipped, why.'],
+        ['Sprawdź, co zrobił', 'Naciśnij [flows.history]. Przy każdym działaniu widać, czy zostało zrobione, a jeśli je pominięto, to dlaczego.'],
       ),
     ],
   },

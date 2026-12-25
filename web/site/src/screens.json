@@ -1,10 +1,13 @@
 {
   "overview": "/",
-  "alert": "/security-alerts/01a2ad9d-2862-71b0-8900-3c6bf2524732",
-  "impact": "/vulnerabilities?vulnerabilityId=CVE-2024-21907",
-  "installation": "/installations/01a2ad9d-0508-7883-812e-58008c8d4873",
-  "planner": "/campaigns/01a2ad9d-482f-7a8b-98b0-ffe24b5e46d8?tab=plan",
-  "notice": "/customer-notices/01a2ad9d-48f8-7105-961c-9a94ea2759f0",
-  "customer": "/customers/01a2ad9d-04de-7903-902e-830415d21b94/customer-view",
-  "cra": "/cra/01a2ad9d-5e94-72ff-924b-9832b2cec00d"
+  "alert": "/security-alerts/01a2aee9-4011-78f1-be39-0a135bb9d492",
+  "impact": "/vulnerabilities?vulnerabilityId=CVE-2024-0056",
+  "installation": "/installations/01a2aee9-0489-7e53-9c1c-f77d1703a0b2",
+  "planner": "/planner",
+  "teams": "/teams",
+  "flows": "/flows",
+  "drill": "/drill?ecosystem=Maven&name=org.apache.logging.log4j:log4j-core",
+  "notice": "/customer-notices/01a2aee9-8649-7db5-910e-a231b943cc03",
+  "customer": "/customers/01a2aee9-0455-70ee-8d84-66d802c9837c/customer-view",
+  "cra": "/cra/01a2aee9-d078-7baa-bc6e-409362648017"
 }

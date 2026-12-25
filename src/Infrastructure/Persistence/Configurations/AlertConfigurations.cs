@@ -176,6 +176,61 @@ internal sealed class AlertContactConfiguration : IEntityTypeConfiguration<Alert
     }
 }
 
+internal sealed class AlertFlowConfiguration : IEntityTypeConfiguration<AlertFlow>
+{
+    public void Configure(EntityTypeBuilder<AlertFlow> b)
+    {
+        b.ToTable("alert_flows");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).HasColumnName("id");
+        b.Property(x => x.TenantId).HasColumnName("tenant_id");
+        b.Property(x => x.Name).HasColumnName("name").HasMaxLength(100);
+        b.Property(x => x.Enabled).HasColumnName("enabled");
+        b.Property(x => x.Triggers).HasColumnName("triggers");
+        b.Property(x => x.MinPriority).HasColumnName("min_priority").HasMaxLength(20).HasConversion(SnakeEnum.Converter<AlertPriority>());
+        b.Property(x => x.ProductIds).HasColumnName("product_ids");
+        b.Property(x => x.TeamIds).HasColumnName("team_ids");
+        b.Property(x => x.OnlyKev).HasColumnName("only_kev");
+        b.Property(x => x.Actions).HasColumnName("actions").HasColumnType("jsonb").HasConversion(
+            v => JsonSerializer.Serialize(v, JsonSerializerOptions.Web),
+            v => JsonSerializer.Deserialize<List<FlowAction>>(v, JsonSerializerOptions.Web) ?? new List<FlowAction>(),
+            new ValueComparer<IReadOnlyList<FlowAction>>((x, y) => ReferenceEquals(x, y), v => v.Count, v => v));
+        b.Property(x => x.Revision).HasColumnName("revision");
+        b.Property(x => x.CreatedAt).HasColumnName("created_at");
+        b.Property(x => x.CreatedBy).HasColumnName("created_by");
+        b.Property(x => x.UpdatedAt).HasColumnName("updated_at");
+        b.Property(x => x.UpdatedBy).HasColumnName("updated_by");
+        b.HasIndex(x => x.TenantId);
+        b.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class FlowRunConfiguration : IEntityTypeConfiguration<FlowRun>
+{
+    public void Configure(EntityTypeBuilder<FlowRun> b)
+    {
+        b.ToTable("alert_flow_runs");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).HasColumnName("id");
+        b.Property(x => x.TenantId).HasColumnName("tenant_id");
+        // The history stays when the flow is removed, so there is no foreign key.
+        b.Property(x => x.FlowId).HasColumnName("flow_id");
+        b.Property(x => x.FlowName).HasColumnName("flow_name").HasMaxLength(100);
+        b.Property(x => x.EventId).HasColumnName("event_id");
+        b.Property(x => x.AlertId).HasColumnName("alert_id");
+        b.Property(x => x.Trigger).HasColumnName("trigger").HasMaxLength(30);
+        b.Property(x => x.At).HasColumnName("at");
+        b.Property(x => x.Results).HasColumnName("results").HasColumnType("jsonb").HasConversion(
+            v => JsonSerializer.Serialize(v, JsonSerializerOptions.Web),
+            v => JsonSerializer.Deserialize<List<FlowResult>>(v, JsonSerializerOptions.Web) ?? new List<FlowResult>(),
+            new ValueComparer<IReadOnlyList<FlowResult>>((x, y) => ReferenceEquals(x, y), v => v.Count, v => v));
+        b.HasIndex(x => new { x.TenantId, x.EventId, x.FlowId }).IsUnique();
+        b.HasIndex(x => new { x.TenantId, x.FlowId, x.At });
+        b.HasOne<SecurityAlert>().WithMany().HasForeignKey(x => new { x.TenantId, x.AlertId })
+            .HasPrincipalKey(a => new { a.TenantId, a.Id }).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
 internal sealed class ResponseTargetsConfiguration : IEntityTypeConfiguration<ResponseTargets>
 {
     public void Configure(EntityTypeBuilder<ResponseTargets> b)
