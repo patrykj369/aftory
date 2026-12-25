@@ -86,7 +86,7 @@ export function DataRows({ rows, columns }: { rows: DataRow[]; columns: string[]
                 <span className={standingTag[r.standing]}>{t(`questions.standing.${r.standing}`)}</span>
               </td>
               {columns.map((c) => (
-                <td key={c} data-label={t(`questions.cell.${c}` as MessageKey)}>
+                <td key={c} data-label={t(`questions.cell.${c}` as MessageKey)} className={c === 'fixedRelease' && !r.cells[c] ? 'cell-none' : undefined}>
                   <Cell row={r} name={c} />
                 </td>
               ))}

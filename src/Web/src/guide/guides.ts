@@ -1379,7 +1379,7 @@ export const guides: readonly Guide[] = [
         ['Sprawdź treść i wersje', 'To będzie mógł przeczytać każdy. Aftory zatrzyma tekst z nazwą klienta. Potem naciśnij [pubadv.save].'],
       ),
       step(
-        '/public-advisories/:id',
+        '/public-advisories/:id?tab=publish',
         'pubadv-publish',
         [
           'Sign and publish',
@@ -1391,8 +1391,8 @@ export const guides: readonly Guide[] = [
         ],
       ),
       step(
-        '/public-advisories/:id',
-        'pubadv-versions, pubadv-publish',
+        '/public-advisories/:id?tab=versions',
+        'pubadv-versions',
         [
           'Put the files on your website',
           'Aftory puts nothing on the internet. Download the files of the newest version and place them at the address given in the advisory.',
@@ -1492,7 +1492,7 @@ export const guides: readonly Guide[] = [
         ],
       ),
       step(
-        '/vulnerability-reports/:id',
+        '/vulnerability-reports/:id?tab=decision',
         'intake-step',
         [
           'Record your answer',
@@ -1504,7 +1504,7 @@ export const guides: readonly Guide[] = [
         ],
       ),
       step(
-        '/vulnerability-reports/:id',
+        '/vulnerability-reports/:id?tab=decision',
         'intake-accept',
         [
           'Pass it on for assessment',
@@ -1558,7 +1558,7 @@ export const guides: readonly Guide[] = [
         ],
       ),
       step(
-        '/cra/:id',
+        '/cra/:id?tab=material',
         'cra-material',
         [
           'Take the ready material',

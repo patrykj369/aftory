@@ -7,7 +7,10 @@ import type { Release } from '../api/products';
 import { I18nProvider } from '../i18n/I18nProvider';
 import { Cra, CraCaseDetail, type CraClient } from './Cra';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  window.history.replaceState(null, '', '/');
+});
 
 const tenant = (roles: Role[]): Membership => ({ tenantId: 't1', slug: 'acme', name: 'Acme', roles });
 
@@ -123,7 +126,10 @@ describe('Cra', () => {
   it('opens a case for a KEV-listed vulnerability', async () => {
     const api = client();
     wrap(<Cra tenant={tenant(['security-manager'])} client={api} products={products} />);
+    // The form is folded until somebody wants it.
+    expect(document.querySelector('details')).toHaveProperty('open', false);
     fireEvent.click(await screen.findByRole('button', { name: 'Open a case' }));
+    expect(document.querySelector('details')).toHaveProperty('open', true);
     expect((screen.getByPlaceholderText('CVE-2026-12345') as HTMLInputElement).value).toBe('GHSA-xxxx-yyyy-zzzz');
     fireEvent.click(screen.getByRole('button', { name: 'Open case' }));
     await vi.waitFor(() => expect(api.openCraCase).toHaveBeenCalled());
@@ -175,6 +181,7 @@ describe('CraCaseDetail', () => {
     fireEvent.change(screen.getByPlaceholderText('PL, DE'), { target: { value: 'pl, de' } });
     fireEvent.click(screen.getByRole('button', { name: 'Record' }));
     expect(await screen.findByText('Done late')).toBeTruthy();
+    fireEvent.click(screen.getByRole('link', { name: 'History' }));
     expect(screen.getByText('SRP-1')).toBeTruthy();
     expect(vi.mocked(api.recordCraStep).mock.calls[0]?.[2]).toMatchObject({ type: 'early_warning_sent', memberStates: ['pl', 'de'] });
   });
@@ -251,9 +258,11 @@ describe('CraCaseDetail', () => {
     fireEvent.change(select, { target: { value: 'r2' } });
     fireEvent.click(screen.getByRole('button', { name: 'Record' }));
 
-    expect((await screen.findByRole('link', { name: '1.4.1 (app-b102)' })).getAttribute('href')).toBe('/releases/r2');
+    await vi.waitFor(() => expect(api.recordCraStep).toHaveBeenCalled());
     expect(vi.mocked(api.recordCraStep).mock.calls[0]?.[2]).toMatchObject({ type: 'corrective_measure_available', releaseId: 'r2' });
-    expect(screen.queryByLabelText('Release with the fix')).toBeNull();
+    await vi.waitFor(() => expect(screen.queryByLabelText('Release with the fix')).toBeNull());
     expect((screen.getByLabelText('Step') as HTMLSelectElement).value).toBe('users_informed');
+    fireEvent.click(screen.getByRole('link', { name: 'History' }));
+    expect(screen.getByRole('link', { name: '1.4.1 (app-b102)' }).getAttribute('href')).toBe('/releases/r2');
   });
 });
