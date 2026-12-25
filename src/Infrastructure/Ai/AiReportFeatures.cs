@@ -199,6 +199,7 @@ public sealed class ReportNarrativeFeature(ReportBriefs briefs) : IAiFeature
         "evidence_needs_review" => "a file changed under the running process",
         "assessment_missing" => "the running release has no approved assessment",
         "assessment_unknown" => "the assessment of the running release says unknown",
+        "assessments_disagree" => "the assessments of the running release under the identifiers of this vulnerability differ",
         "topology_unconfirmed" => "the list of servers was never confirmed",
         "topology_expired" => "the confirmation of the server list has expired",
         "topology_incomplete" => "a server is missing from the confirmed list",

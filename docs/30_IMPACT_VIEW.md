@@ -24,7 +24,17 @@ Skaner zgłasza GHSA, a monitoring biuletynów CVE (docs/68). Zespół ocenia je
 - **Co się nie zmienia**: stany, liczniki, priorytety i oceny. Decyzja pod jednym numerem nie obowiązuje pod drugim, a ekran mówi to wprost.
 - **Przeniesienie decyzji**: w ocenach wydania osoba może wypełnić formularz według decyzji pod drugim numerem. Powstaje zwykły szkic z informacją, skąd pochodzi (`assessment:<id>/r<n>` w dowodach). Obowiązuje dopiero po zatwierdzeniu przez Security Managera.
 
-Potwierdzanie, że dwa numery to jedna podatność, i wspólne liczenie wymagają decyzji właściciela oraz ADR (PSCP-121).
+## Potwierdzona tożsamość (PSCP-121, ADR-038)
+
+W widoku wpływu Security Manager albo Administrator może potwierdzić, że powiązany numer to ta sama podatność. Podaje uzasadnienie (10–2000 znaków). Aftory podpowiada tylko pary, które łączy źródło, i samo niczego nie potwierdza.
+
+- **Numer główny**: ten, który ma już istniejąca grupa, w przeciwnym razie CVE, a bez CVE pierwszy alfabetycznie. Nowe oceny, kampanie, komunikaty i sprawy CRA zapisuje się pod nim. Próba oceny pod innym numerem grupy kończy się odmową ze wskazaniem głównego. Dwóch istniejących grup nie da się połączyć (409): trzeba najpierw rozdzielić jedną z nich.
+- **Która ocena obowiązuje**: ocena pod numerem głównym rozstrzyga za każdy numer dołączony przed jej zatwierdzeniem. Pozostałe oceny muszą być zgodne. Różne dają „nieznane” z powodem `assessments_disagree`, aż ktoś zatwierdzi nową ocenę. Ocena do przeglądu nie pozwala uznać wydania za naprawione ani niepodatne, ale nie zasłania oceny „podatna”. Przed potwierdzeniem ekran podaje, ile wydań stanie się przez to nieznanych.
+- **Co liczy się razem**: stan serwerów i instalacji, lista podatności, oceny wydania, liczniki alertów, kampanie, komunikaty, VEX (jeden wpis na grupę), widok dla klienta, dokumentacja techniczna. Alerty nadal powstają osobno dla każdego biuletynu i produktu.
+- **Co się nie zmienia**: zapisane oceny, ustalenia, kampanie i dowody zostają pod swoimi numerami. Zamknięte kampanie są sprawdzane ponownie (docs/35).
+- **Cofnięcie**: ta sama rola, też z uzasadnieniem. Każdy numer liczy się znów tylko według własnych ocen, a wpis zostaje w historii i w dzienniku audytu.
+
+API: `GET` i `POST /api/v1/vulnerabilities/{vulnerabilityId}/identity`, `POST /api/v1/vulnerability-identities/{identityId}/revoke`.
 
 ## Lista wpływu
 

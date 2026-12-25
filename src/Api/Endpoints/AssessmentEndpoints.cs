@@ -25,7 +25,7 @@ internal static class AssessmentEndpoints
         AssessmentDto? Current, AssessmentDto? Latest, ExploitDataEndpoints.ExploitationDto? Exploitation, IReadOnlyList<LinkedAssessmentDto> Linked);
 
     /// <summary>Another identifier a source links by an alias (PSCP-120), with its approved assessment for this release.</summary>
-    public sealed record LinkedAssessmentDto(string VulnerabilityId, AssessmentDto? Approved);
+    public sealed record LinkedAssessmentDto(string VulnerabilityId, AssessmentDto? Approved, bool Confirmed);
 
     public sealed record HistoryDto(string VulnerabilityId, int LatestRevision, IReadOnlyList<AssessmentDto> Revisions);
 
@@ -162,6 +162,7 @@ internal static class AssessmentEndpoints
     private static OverviewDto ToDto(AssessmentOverview o)
     {
         var state = o.Latest?.Status == AssessmentStatus.Draft ? "draft"
+            : o.Disagree ? "disagree"
             : o.Current?.Status == AssessmentStatus.ReviewRequired ? "review_required"
             : o.Current is not null ? "approved"
             : "unassessed";
@@ -169,8 +170,8 @@ internal static class AssessmentEndpoints
         var effective = o.Current?.Status == AssessmentStatus.Approved ? SnakeEnumPublic.ToWire(o.Current.Outcome) : "unknown";
         return new(o.VulnerabilityId, state, effective, new FindingCountsDto(o.ReportedFindings, o.NotReportedFindings),
             o.HighestSeverity is { } s ? SnakeEnumPublic.ToWire(s) : null,
-            o.Current is null ? null : ToDto(o.Current, o.VulnerabilityId), o.Latest is null ? null : ToDto(o.Latest, o.VulnerabilityId),
+            o.Current is null ? null : ToDto(o.Current, o.CurrentVulnerabilityId ?? o.VulnerabilityId), o.Latest is null ? null : ToDto(o.Latest, o.VulnerabilityId),
             ExploitDataEndpoints.ToDto(o.Exploitation),
-            [.. o.Linked.Select(l => new LinkedAssessmentDto(l.VulnerabilityId, l.Approved is null ? null : ToDto(l.Approved, l.VulnerabilityId)))]);
+            [.. o.Linked.Select(l => new LinkedAssessmentDto(l.VulnerabilityId, l.Approved is null ? null : ToDto(l.Approved, l.VulnerabilityId), l.Confirmed))]);
     }
 }

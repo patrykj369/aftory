@@ -149,6 +149,7 @@ public class InstallationAggregatorTests
     [InlineData(OperationalState.Pending, "evidence_needs_review", GapReasons.EvidenceNeedsReview, GapResolutions.RestartAndMeasure)]
     [InlineData(OperationalState.Unknown, "no_approved_assessment", GapReasons.AssessmentMissing, GapResolutions.ApproveAssessment)]
     [InlineData(OperationalState.Unknown, "assessment_unknown", GapReasons.AssessmentUnknown, GapResolutions.ReviseAssessment)]
+    [InlineData(OperationalState.Unknown, "assessments_disagree", GapReasons.AssessmentsDisagree, GapResolutions.ReviseAssessment)]
     public void Each_unresolved_node_reason_gives_one_gap_with_a_resolution(OperationalState state, string reason, string gapReason, string resolution)
     {
         var gap = InstallationAggregator.NodeGap(Vulnerability, Installation, Node(state, reason));
@@ -156,7 +157,7 @@ public class InstallationAggregatorTests
         Assert.NotNull(gap);
         Assert.Equal((gapReason, resolution), (gap.Reason, gap.Resolution));
         // The release is named only where the gap is about its assessment.
-        Assert.Equal(gapReason is GapReasons.AssessmentMissing or GapReasons.AssessmentUnknown, gap.ReleaseId == Release);
+        Assert.Equal(gapReason is GapReasons.AssessmentMissing or GapReasons.AssessmentUnknown or GapReasons.AssessmentsDisagree, gap.ReleaseId == Release);
     }
 
     [Theory]

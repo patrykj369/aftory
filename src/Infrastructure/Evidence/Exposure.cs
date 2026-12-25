@@ -3,6 +3,7 @@
 using Aftory.Domain.Findings;
 using Aftory.Domain.InstalledBase;
 using Aftory.Domain.Time;
+using Aftory.Infrastructure.Findings;
 using Aftory.Infrastructure.InstalledBase;
 using Aftory.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -25,7 +26,7 @@ public sealed record InstallationExposure(
 /// the result is derived (ADR-005), so a lapsed observation, scope or assessment shows at once.
 /// </summary>
 public sealed class Exposure(AftoryDbContext db, NodeEvaluator evaluator, InstalledBaseRegistry registry, EvidencePolicies policies,
-    IClock clock)
+    JoinedVulnerabilities joined, IClock clock)
 {
     public async Task<IReadOnlyList<InstallationExposure>> EvaluateAsync(Guid vulnerabilityId, IReadOnlyCollection<Guid> installationIds,
         CancellationToken ct) => (await EvaluateAsync([vulnerabilityId], installationIds, ct))[vulnerabilityId];
@@ -47,10 +48,7 @@ public sealed class Exposure(AftoryDbContext db, NodeEvaluator evaluator, Instal
         var evidence = await evaluator.CurrentAsync([.. nodes.Select(n => n.Id)], ct);
         var evaluatedAt = evidence.Values.Select(e => e.EvaluatedAt).DefaultIfEmpty(clock.UtcNow).First();
         var releaseIds = evidence.Values.Select(e => e.Result.ReleaseId).OfType<Guid>().Distinct().ToList();
-        var approved = (await db.Assessments.AsNoTracking()
-                .Where(a => releaseIds.Contains(a.ReleaseId) && vulnerabilityIds.Contains(a.VulnerabilityId) && a.Status == AssessmentStatus.Approved)
-                .ToListAsync(ct))
-            .GroupBy(a => (a.VulnerabilityId, a.ReleaseId)).ToDictionary(g => g.Key, g => g.OrderByDescending(a => a.Revision).First());
+        var counting = await joined.AssessmentsAsync(vulnerabilityIds, releaseIds, ct);
         var byInstallation = nodes.ToLookup(n => n.InstallationId);
 
         IReadOnlyList<InstallationExposure> Evaluate(Guid vulnerabilityId) => [.. views.OrderBy(v => v.Installation.ExternalId, StringComparer.Ordinal).Select(view =>
@@ -58,11 +56,11 @@ public sealed class Exposure(AftoryDbContext db, NodeEvaluator evaluator, Instal
             var own = byInstallation[view.Installation.Id].Where(n => evidence.ContainsKey(n.Id)).Select(n =>
             {
                 var e = evidence[n.Id];
-                var assessment = e.Result.ReleaseId is { } release ? approved.GetValueOrDefault((vulnerabilityId, release)) : null;
-                var (state, reason) = NodeEngine.Operational(e.Result, assessment?.Outcome);
+                var effective = e.Result.ReleaseId is { } release ? counting.GetValueOrDefault((vulnerabilityId, release)) : null;
+                var (state, reason) = NodeEngine.Operational(e.Result, effective);
                 // Only an assessment that decided the state is shown as its basis.
                 var basis = state is OperationalState.Fixed or OperationalState.NotAffected or OperationalState.Affected
-                    || reason == "assessment_unknown" ? assessment : null;
+                    || reason == "assessment_unknown" ? effective?.Basis : null;
                 return new NodeExposure(n.Id, n.ExternalId, e, new NodeVerdict(n.Id, e.Result, state, reason, basis?.Id), basis);
             }).OrderBy(n => n.ExternalId, StringComparer.Ordinal).ToList();
 

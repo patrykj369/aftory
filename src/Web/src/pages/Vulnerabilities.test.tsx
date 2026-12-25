@@ -70,6 +70,9 @@ const knownPage = (items: KnownVulnerability[], over: Partial<KnownVulnerabiliti
 
 function client(over: Partial<VulnerabilitiesClient> = {}): VulnerabilitiesClient {
   return {
+    getVulnerabilityIdentity: vi.fn(() => Promise.reject(new Error('not asked for'))),
+    confirmVulnerabilityIdentity: vi.fn(),
+    revokeVulnerabilityIdentity: vi.fn(),
     listExposures: vi.fn(() =>
       Promise.resolve(
         pageOf([

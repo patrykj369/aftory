@@ -143,6 +143,7 @@ app.MapOfflineReportEndpoints();
 app.MapNodeEvidenceEndpoints();
 app.MapExposureEndpoints();
 app.MapVulnerabilityListEndpoints();
+app.MapVulnerabilityIdentityEndpoints();
 app.MapCampaignEndpoints();
 app.MapPlanningEndpoints();
 app.MapPlanEndpoints();

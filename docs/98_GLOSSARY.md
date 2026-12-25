@@ -35,6 +35,7 @@ Zmieniają się tylko słowa na ekranie. Kody w API, JSON i CSV, nazwy w modelu 
 | sprawy CRA | Raportowanie CRA | CRA reporting | Zegar zgłoszeń CRA |
 | `final_report` | Sprawozdanie końcowe | Final report | Raport końcowy |
 | przyjęcie alertu | Przypisz do mnie | Assign to me | Potwierdź i przejmij |
+| potwierdzona tożsamość podatności | Ta sama podatność, liczone razem | Same vulnerability, counted together | (nowe) |
 | `security-manager` | Menedżer bezpieczeństwa | Security manager | Security Manager, kierownik bezpieczeństwa |
 | `viewer` | Tylko odczyt | Viewer | Odczyt |
 | revision | Wersja (polityki, listy, komunikatu) | Revision | Rewizja |

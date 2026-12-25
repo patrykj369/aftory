@@ -8,6 +8,7 @@ using Aftory.Domain.Time;
 using Aftory.Infrastructure.Advisories;
 using Aftory.Infrastructure.Campaigns;
 using Aftory.Infrastructure.Evidence;
+using Aftory.Infrastructure.Findings;
 using Aftory.Infrastructure.Persistence;
 using Aftory.Infrastructure.Planning;
 using Aftory.Infrastructure.Questions;
@@ -31,7 +32,8 @@ public sealed record RemediationAdvice(IReadOnlyList<DataRecord> Scope, int InSc
 /// <see cref="RemediationRules"/>. It writes nothing and starts nothing; the planner, assessments and closing a campaign
 /// stay independent of it. The same with AI off.
 /// </summary>
-public sealed class RemediationAdvisor(AftoryDbContext db, Exposure exposure, CampaignClosure closure, PlanService plans, IClock clock)
+public sealed class RemediationAdvisor(AftoryDbContext db, Exposure exposure, CampaignClosure closure, PlanService plans, JoinedVulnerabilities joined,
+    IClock clock)
 {
     public const int MaxInstallations = 2000;
     public const int MaxRecords = 5;
@@ -111,16 +113,17 @@ public sealed class RemediationAdvisor(AftoryDbContext db, Exposure exposure, Ca
 
         // Without a product only the products someone assessed or a scanner reported count: the rest of the fleet has no
         // stake in this vulnerability, and "undecided" for all of it would say nothing.
+        var same = (await joined.GroupAsync(vulnerability.Id, ct)).Ids;
         var concerned = await db.Releases.AsNoTracking()
             .Where(r => (productId == null || r.ProductId == productId)
-                && (db.Assessments.Any(a => a.ReleaseId == r.Id && a.VulnerabilityId == vulnerability.Id)
-                    || db.Findings.Any(f => f.ReleaseId == r.Id && f.VulnerabilityId == vulnerability.Id)))
+                && (db.Assessments.Any(a => a.ReleaseId == r.Id && same.Contains(a.VulnerabilityId))
+                    || db.Findings.Any(f => f.ReleaseId == r.Id && same.Contains(f.VulnerabilityId))))
             .Select(r => r.ProductId).Distinct().ToListAsync(ct);
         var units = (await exposure.EvaluateAsync(vulnerability.Id, ids, ct))
             .Where(e => productId is not null || concerned.Contains(e.Installation.Installation.ProductId)).ToList();
         var affectedProducts = units.Where(Affected).Select(e => e.Installation.Installation.ProductId).Distinct().ToList();
         var running = await db.Campaigns.AsNoTracking()
-            .Where(x => x.VulnerabilityId == vulnerability.Id && affectedProducts.Contains(x.ProductId)
+            .Where(x => same.Contains(x.VulnerabilityId) && affectedProducts.Contains(x.ProductId)
                 && x.Status != CampaignStatus.VerifiedClosed && x.Status != CampaignStatus.ClosedWithExceptions)
             .Select(x => x.ProductId).ToListAsync(ct);
         var without = units.Where(e => affectedProducts.Contains(e.Installation.Installation.ProductId) && !running.Contains(e.Installation.Installation.ProductId))
@@ -143,28 +146,27 @@ public sealed class RemediationAdvisor(AftoryDbContext db, Exposure exposure, Ca
 
         // Releases to assess: the ones seen running, and the ones a scanner reported, in the products in scope.
         var seen = units.SelectMany(e => e.Nodes).Select(n => n.Evidence.Result.ReleaseId).OfType<Guid>().ToHashSet();
-        var reported = await db.Findings.AsNoTracking().Where(f => f.VulnerabilityId == vulnerabilityId).Select(f => f.ReleaseId).Distinct().ToListAsync(ct);
+        var same = (await joined.GroupAsync(vulnerabilityId, ct)).Ids;
+        var reported = await db.Findings.AsNoTracking().Where(f => same.Contains(f.VulnerabilityId)).Select(f => f.ReleaseId).Distinct().ToListAsync(ct);
         seen.UnionWith(reported);
-        var assessed = (await db.Assessments.AsNoTracking()
-                .Where(a => a.VulnerabilityId == vulnerabilityId && (a.Status == AssessmentStatus.Approved || a.Status == AssessmentStatus.ReviewRequired))
-                .Select(a => new { a.ReleaseId, a.Revision, a.Status, a.Outcome }).ToListAsync(ct))
-            .GroupBy(a => a.ReleaseId).ToDictionary(g => g.Key, g => g.OrderByDescending(a => a.Revision).First());
+        var assessed = await joined.AssessmentsAsync(vulnerabilityId, null, ct);
         seen.UnionWith(assessed.Keys);
         var releases = await db.Releases.AsNoTracking().Where(r => seen.Contains(r.Id) && productIds.Contains(r.ProductId))
             .OrderBy(r => r.ExternalId).Select(r => new { r.Id, r.ExternalId }).ToListAsync(ct);
         var notAssessed = releases.Where(r => !assessed.ContainsKey(r.Id)).ToList();
-        var toReview = releases.Where(r => assessed.TryGetValue(r.Id, out var a) && (a.Status == AssessmentStatus.ReviewRequired || a.Outcome == AssessmentOutcome.Unknown)).ToList();
-        var fixedKnown = releases.Any(r => assessed.TryGetValue(r.Id, out var a) && a.Status == AssessmentStatus.Approved && a.Outcome == AssessmentOutcome.Fixed);
+        var toReview = releases.Where(r => assessed.TryGetValue(r.Id, out var a) && !a.Decided).ToList();
+        var fixedKnown = releases.Any(r => assessed.TryGetValue(r.Id, out var a) && a.Outcome == AssessmentOutcome.Fixed);
 
         // What the public sources say about it, by identifier or alias.
-        var advisories = await db.Advisories.AsNoTracking().Where(a => a.Identifier == identifier || a.Aliases.Contains(identifier))
+        var identifiers = await db.Vulnerabilities.AsNoTracking().Where(v => same.Contains(v.Id)).Select(v => v.Identifier).ToListAsync(ct);
+        var advisories = await db.Advisories.AsNoTracking().Where(a => identifiers.Contains(a.Identifier) || a.Aliases.Any(x => identifiers.Contains(x)))
             .Select(a => new { a.Id, a.WithdrawnAt }).Take(20).ToListAsync(ct);
         var live = advisories.Where(a => a.WithdrawnAt is null).Select(a => a.Id).ToList();
         var ranges = live.Count == 0 ? []
             : await db.AdvisoryPackages.AsNoTracking().Where(p => live.Contains(p.AdvisoryId)).OrderBy(p => p.AdvisoryId).ThenBy(p => p.Ordinal)
                 .Select(p => p.Ranges).Take(1000).ToListAsync(ct);
-        var names = await db.Findings.AsNoTracking().Where(f => f.VulnerabilityId == vulnerabilityId).Select(f => f.Aliases).Take(200).ToListAsync(ct);
-        var cves = names.SelectMany(a => a).Append(identifier).Where(a => a.StartsWith("CVE-", StringComparison.OrdinalIgnoreCase)).Distinct(StringComparer.Ordinal).ToList();
+        var names = await db.Findings.AsNoTracking().Where(f => same.Contains(f.VulnerabilityId)).Select(f => f.Aliases).Take(200).ToListAsync(ct);
+        var cves = names.SelectMany(a => a).Concat(identifiers).Where(a => a.StartsWith("CVE-", StringComparison.OrdinalIgnoreCase)).Distinct(StringComparer.Ordinal).ToList();
 
         situation = situation with
         {
@@ -181,7 +183,7 @@ public sealed class RemediationAdvisor(AftoryDbContext db, Exposure exposure, Ca
             NeedRelease = release.Count,
             NeedTopology = topology.Count,
             KnownExploited = await db.KevEntries.AsNoTracking().AnyAsync(k => cves.Contains(k.Cve), ct),
-            ReportingCaseExists = await db.CraCases.AsNoTracking().AnyAsync(x => x.VulnerabilityId == vulnerabilityId, ct),
+            ReportingCaseExists = await db.CraCases.AsNoTracking().AnyAsync(x => x.VulnerabilityId != null && same.Contains(x.VulnerabilityId.Value), ct),
         };
         records[RemediationActions.AssessReleases] = [.. notAssessed.Concat(toReview).Select(r => Record("release", r.Id, r.ExternalId))];
         records[RemediationActions.UpdateInstallations] = [.. affected.Select(Named)];

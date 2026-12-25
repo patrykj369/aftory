@@ -5,6 +5,7 @@ using Aftory.Domain.Findings;
 using Aftory.Domain.InstalledBase;
 using Aftory.Domain.Time;
 using Aftory.Infrastructure.Evidence;
+using Aftory.Infrastructure.Findings;
 using Aftory.Infrastructure.Persistence;
 using Aftory.Infrastructure.Platform;
 using Microsoft.EntityFrameworkCore;
@@ -57,7 +58,7 @@ public sealed record CampaignSummary(Campaign Campaign, string ProductName, stri
 /// installations of the product that are in neither list are signalled as new until someone includes or excludes them.
 /// Nothing here sets a security state: that is always the evidence engine's (PSCP-023/024).
 /// </summary>
-public sealed class CampaignService(AftoryDbContext db, Exposure exposure, AuditLog audit, Outbox outbox, IClock clock)
+public sealed class CampaignService(AftoryDbContext db, Exposure exposure, JoinedVulnerabilities joined, AuditLog audit, Outbox outbox, IClock clock)
 {
     public const int MaxScope = 2000;
 
@@ -112,13 +113,11 @@ public sealed class CampaignService(AftoryDbContext db, Exposure exposure, Audit
     /// <summary>The releases <see cref="TargetProblemAsync"/> would accept, newest first: the page offers only these.</summary>
     private async Task<IReadOnlyList<(Guid Id, string ExternalId, string VersionLabel)>> TargetCandidatesAsync(Campaign campaign, CancellationToken ct)
     {
-        var approved = await (from a in db.Assessments.AsNoTracking()
-                              join r in db.Releases.AsNoTracking() on a.ReleaseId equals r.Id
-                              where a.VulnerabilityId == campaign.VulnerabilityId && a.Status == AssessmentStatus.Approved && r.ProductId == campaign.ProductId
-                              select new { a.Revision, a.Outcome, r.Id, r.ExternalId, r.VersionLabel, r.RegisteredAt }).ToListAsync(ct);
-        return [.. approved.GroupBy(a => a.Id).Select(g => g.MaxBy(a => a.Revision)!)
-            .Where(a => a.Outcome is AssessmentOutcome.Fixed or AssessmentOutcome.NotAffected)
-            .OrderByDescending(a => a.RegisteredAt).ThenBy(a => a.ExternalId, StringComparer.Ordinal).Select(a => (a.Id, a.ExternalId, a.VersionLabel))];
+        var releases = await db.Releases.AsNoTracking().Where(r => r.ProductId == campaign.ProductId)
+            .Select(r => new { r.Id, r.ExternalId, r.VersionLabel, r.RegisteredAt }).ToListAsync(ct);
+        var counting = await joined.AssessmentsAsync(campaign.VulnerabilityId, [.. releases.Select(r => r.Id)], ct);
+        return [.. releases.Where(r => counting.GetValueOrDefault(r.Id)?.Outcome is AssessmentOutcome.Fixed or AssessmentOutcome.NotAffected)
+            .OrderByDescending(r => r.RegisteredAt).ThenBy(r => r.ExternalId, StringComparer.Ordinal).Select(r => (r.Id, r.ExternalId, r.VersionLabel))];
     }
 
     public Task<List<CampaignScopeEvent>> ScopeHistoryAsync(Guid campaignId, CancellationToken ct) =>
@@ -133,10 +132,18 @@ public sealed class CampaignService(AftoryDbContext db, Exposure exposure, Audit
             return CampaignResult.Invalid<Campaign>("productId", "Not a product of this organisation.");
         }
 
-        var vulnerability = await db.Vulnerabilities.AsNoTracking().SingleOrDefaultAsync(v => v.Identifier == input.VulnerabilityId, ct);
+        // Identifiers a person joined as one vulnerability have one campaign, under the primary one (ADR-038).
+        var vulnerability = await joined.PrimaryAsync(input.VulnerabilityId, ct);
         if (vulnerability is null)
         {
             return CampaignResult.Invalid<Campaign>("vulnerabilityId", "Not a vulnerability known to this organisation. Import findings or write an assessment first.");
+        }
+
+        var same = await joined.GroupAsync(vulnerability.Id, ct);
+        if (same.IsJoined && await db.Campaigns.AnyAsync(c => c.ProductId == product.Id && same.Ids.Contains(c.VulnerabilityId)
+                && (c.Status == CampaignStatus.Open || c.Status == CampaignStatus.Reopened), ct))
+        {
+            return new(CampaignOutcome.Conflict, null, Detail: "A running campaign for this product and vulnerability already exists.");
         }
 
         if (input.TargetReleaseId is { } target && await TargetProblemAsync(product.Id, vulnerability.Id, target, ct) is { } problem)
@@ -468,9 +475,7 @@ public sealed class CampaignService(AftoryDbContext db, Exposure exposure, Audit
             return "Not a release of this product.";
         }
 
-        var outcome = await db.Assessments.AsNoTracking()
-            .Where(a => a.ReleaseId == releaseId && a.VulnerabilityId == vulnerabilityId && a.Status == AssessmentStatus.Approved)
-            .OrderByDescending(a => a.Revision).Select(a => (AssessmentOutcome?)a.Outcome).FirstOrDefaultAsync(ct);
+        var outcome = (await joined.AssessmentsAsync(vulnerabilityId, [releaseId], ct)).GetValueOrDefault(releaseId)?.Outcome;
         return outcome is AssessmentOutcome.Fixed or AssessmentOutcome.NotAffected
             ? null
             : "The target release needs an approved fixed or not affected assessment for this vulnerability.";

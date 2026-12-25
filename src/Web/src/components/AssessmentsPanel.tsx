@@ -20,6 +20,7 @@ const stateTag: Record<AssessmentOverview['state'], string> = {
   draft: 'tag tag--review',
   review_required: 'tag tag--review',
   approved: 'tag',
+  disagree: 'tag tag--review',
 };
 
 /**
@@ -120,6 +121,7 @@ export function AssessmentsPanel({
                       linked={o.linked?.map((l) => ({
                         vulnerabilityId: l.vulnerabilityId,
                         assessedReleases: l.approved && l.approved.outcome !== 'unknown' ? 1 : 0,
+                        confirmed: l.confirmed,
                       }))}
                       brief
                     />
@@ -134,6 +136,10 @@ export function AssessmentsPanel({
                     <span className={`${stateTag[o.state]} tag--flush`}>{t(`assessments.state.${o.state}` as MessageKey)}</span>
                     {o.state === 'review_required' && o.current?.reviewReason && (
                       <span className="hint block">{t(`assessments.review.${o.current.reviewReason}` as MessageKey)}</span>
+                    )}
+                    {o.state === 'disagree' && <span className="hint block">{t('identity.disagree')}</span>}
+                    {o.current && o.current.vulnerabilityId !== o.vulnerabilityId && (
+                      <span className="hint block">{t('identity.basis').replace('{id}', o.current.vulnerabilityId)}</span>
                     )}
                   </td>
                   <td data-label={t('assessments.effective')}>
@@ -273,13 +279,16 @@ function Detail({
   const latest = h.revisions[0];
   const current = h.revisions.find((r) => r.status === 'approved' || r.status === 'review_required');
   const draft = latest?.status === 'draft' ? latest : undefined;
+  // What counts is the server's answer: a decision under a confirmed identifier counts here too (PSCP-121).
+  const inForce = overview?.effectiveOutcome ?? (current?.status === 'approved' ? current.outcome : 'unknown');
   return (
     <div className="assessment" aria-labelledby="assessment-title">
       <h3 id="assessment-title" className="mono">
         {vulnerabilityId}
       </h3>
       <p>
-        {t('assessments.inForce')} <Effective outcome={current?.status === 'approved' ? current.outcome : 'unknown'} />
+        {t('assessments.inForce')} <Effective outcome={inForce} />
+        {overview?.state === 'disagree' && <span className="hint block">{t('identity.disagree')}</span>}
         {current?.status === 'review_required' && (
           <span className="tag tag--review block-tag">
             {t('assessments.wasDecided').replace('{outcome}', t(`assessments.outcome.${current.outcome}` as MessageKey))}{' '}
@@ -294,22 +303,12 @@ function Detail({
         </p>
       )}
 
-      {draft && (
-        <Pending
-          tenant={tenant}
-          draft={draft}
-          from={current?.status === 'approved' ? current.outcome : 'unknown'}
-          overview={overview}
-          canApprove={canApprove}
-          client={client}
-          onDone={refresh}
-        />
-      )}
+      {draft && <Pending tenant={tenant} draft={draft} from={inForce} overview={overview} canApprove={canApprove} client={client} onDone={refresh} />}
 
       {canEdit &&
-        current?.status !== 'approved' &&
+        (current?.status !== 'approved' || overview?.state === 'disagree') &&
         linked.map(
-          ({ vulnerabilityId: other, approved }) =>
+          ({ vulnerabilityId: other, approved, confirmed }) =>
             approved &&
             approved.outcome !== 'unknown' && (
               <div key={other} className="pending">
@@ -317,7 +316,9 @@ function Detail({
                   {t('linked.decided')
                     .replace('{id}', other)
                     .replace('{outcome}', t(`assessments.outcome.${approved.outcome}` as MessageKey))}
-                  <span className="hint block">{t('linked.decidedHint')}</span>
+                  <span className="hint block">
+                    {t(!confirmed ? 'linked.decidedHint' : overview?.state === 'disagree' ? 'identity.disagree' : 'identity.counts')}
+                  </span>
                 </p>
                 <button type="button" className="button-secondary" onClick={() => setCopied(carriedOver(approved, t('linked.reason')))}>
                   {t('linked.copy')}

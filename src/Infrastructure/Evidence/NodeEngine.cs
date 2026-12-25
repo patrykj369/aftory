@@ -117,6 +117,12 @@ public static class NodeEngine
     /// Only a verified observation with an approved assessment gives fixed or not affected; a vulnerable release
     /// recognised by its artifacts is affected even when a file changed under the process.
     /// </summary>
+    public static (OperationalState State, string Reason) Operational(NodeEngineResult node, EffectiveAssessment? assessment) =>
+        node.State == NodeEvidenceState.VerifiedObservation && assessment is { Disagree: true }
+            ? (OperationalState.Unknown, "assessments_disagree")
+            : Operational(node, assessment?.Outcome);
+
+    /// <summary>The same for the outcome that counts, whatever the number of identifiers behind it.</summary>
     public static (OperationalState State, string Reason) Operational(NodeEngineResult node, AssessmentOutcome? approvedOutcome) => node.State switch
     {
         NodeEvidenceState.VerifiedObservation => approvedOutcome switch

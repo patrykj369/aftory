@@ -11,6 +11,7 @@ using Aftory.Domain.Intake;
 using Aftory.Domain.PublicAdvisories;
 using Aftory.Domain.Time;
 using Aftory.Infrastructure.Communications;
+using Aftory.Infrastructure.Findings;
 using Aftory.Infrastructure.Persistence;
 using Aftory.Infrastructure.Platform;
 using Microsoft.EntityFrameworkCore;
@@ -49,7 +50,7 @@ public sealed record AdvisoryFile(byte[] Content, string ContentType, string Nam
 /// against the official schema, signed outside Aftory and published by a person. A published version never changes; a
 /// correction is the next version. Aftory does not put anything on the internet: the organisation does.
 /// </summary>
-public sealed partial class PublicAdvisoryService(AftoryDbContext db, CommunicationService notices, CsafSchema schema, AuditLog audit, IClock clock)
+public sealed partial class PublicAdvisoryService(AftoryDbContext db, CommunicationService notices, JoinedVulnerabilities joined, CsafSchema schema, AuditLog audit, IClock clock)
 {
     /// <summary>The document carries the date it was prepared; a signature that comes much later needs a new one.</summary>
     public static readonly TimeSpan PreparedFor = TimeSpan.FromDays(7);
@@ -534,15 +535,12 @@ public sealed partial class PublicAdvisoryService(AftoryDbContext db, Communicat
     /// <summary>Releases with something to say about this vulnerability, oldest first.</summary>
     private async Task<IReadOnlyList<AdvisoryRelease>> ReleasesAsync(CustomerCommunication notice, IReadOnlyCollection<Guid> leftOut, CancellationToken ct)
     {
-        var assessed = await (from s in db.Assessments.AsNoTracking()
-                              join r in db.Releases.AsNoTracking() on s.ReleaseId equals r.Id
-                              where s.VulnerabilityId == notice.VulnerabilityId && r.ProductId == notice.ProductId
-                                  && (s.Status == AssessmentStatus.Approved || s.Status == AssessmentStatus.ReviewRequired)
-                              select new { s.ReleaseId, s.Revision, s.Outcome, s.Status, r.VersionLabel, r.ExternalId, r.RegisteredAt }).ToListAsync(ct);
-        var rows = assessed.GroupBy(x => x.ReleaseId).Select(g => g.OrderByDescending(x => x.Revision).First())
-            .Select(x => (x.RegisteredAt, Release: x.Status == AssessmentStatus.Approved
-                ? new AdvisoryRelease(x.ReleaseId, x.VersionLabel, x.Outcome, "assessment", leftOut.Contains(x.ReleaseId), x.ExternalId)
-                : new AdvisoryRelease(x.ReleaseId, x.VersionLabel, AssessmentOutcome.Unknown, "review", leftOut.Contains(x.ReleaseId), x.ExternalId))).ToList();
+        var releases = await db.Releases.AsNoTracking().Where(r => r.ProductId == notice.ProductId)
+            .Select(r => new { r.Id, r.VersionLabel, r.ExternalId, r.RegisteredAt }).ToListAsync(ct);
+        var counting = await joined.AssessmentsAsync(notice.VulnerabilityId, [.. releases.Select(r => r.Id)], ct);
+        var rows = releases.Where(r => counting.ContainsKey(r.Id)).Select(r => (r.RegisteredAt, Release: counting[r.Id] is { Outcome: { } outcome, Disagree: false }
+            ? new AdvisoryRelease(r.Id, r.VersionLabel, outcome, "assessment", leftOut.Contains(r.Id), r.ExternalId)
+            : new AdvisoryRelease(r.Id, r.VersionLabel, AssessmentOutcome.Unknown, "review", leftOut.Contains(r.Id), r.ExternalId))).ToList();
         if (notice.AdvisoryId is { } advisoryId)
         {
             var known = rows.Select(r => r.Release.ReleaseId).ToHashSet();

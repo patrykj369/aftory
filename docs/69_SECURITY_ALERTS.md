@@ -93,7 +93,7 @@ Kontrakt: `contracts/openapi/aftory-api.v1.yaml` (draft.44). Macierz ról i wyzw
 
 Ekrany: **Alerty bezpieczeństwa** (grupa Bezpieczeństwo: liczba otwartych na priorytet, lista, szczegół z faktami, zakresem, powiadomieniami i historią), **Alerty i powiadomienia** (Ustawienia: stan kanałów z liczbami z 7 dni, reguły, formularz) i **Moje kanały alertów** (adresy z kodem, kanały w organizacji). Wszystko EN/PL.
 
-Gdy wydania z zakresu alertu mają ocenę pod innym numerem tej samej podatności, szczegół alertu wskazuje ten numer (`linked`, docs/30, PSCP-120). Priorytet i liczniki alertu się przez to nie zmieniają.
+Gdy wydania z zakresu alertu mają ocenę pod innym numerem tej samej podatności, szczegół alertu wskazuje ten numer (`linked`, docs/30, PSCP-120). Priorytet i liczniki alertu się przez to nie zmieniają. Gdy osoba potwierdzi, że numery to jedna podatność, ocena pod dowolnym z nich liczy się w alercie. Alerty nadal powstają osobno dla każdego biuletynu i produktu (PSCP-121).
 
 Historia jest append-only: `security_alert_events` odrzuca UPDATE, DELETE i TRUNCATE, `security_alerts` odrzuca DELETE i TRUNCATE (wyzwalacze `reject_registry_change`). Wszystkie tabele organizacji mają RLS. Audyt: `alert_rule.created/changed/removed`, `security_alert.acknowledged/owner_set/resolved`, `alert_contact.code_sent/confirmed/removed/tested`.
 

@@ -55,7 +55,8 @@ public sealed record CustomerViewPreview(CustomerView View, int AssessmentsHeldB
 /// kind from the caller without finding it among the customer's own. A vulnerability appears only after a person told the
 /// customer about it: a notice that was sent to it, or a published public advisory about a product it has.
 /// </summary>
-public sealed class CustomerViews(AftoryDbContext db, Exposure exposure, NodeEvaluator evaluator, VexService vex, RawDocumentStore store, IClock clock)
+public sealed class CustomerViews(AftoryDbContext db, Exposure exposure, NodeEvaluator evaluator, VexService vex, JoinedVulnerabilities joined, RawDocumentStore store,
+    IClock clock)
 {
     public const int MaxInstallations = 500;
     public const int MaxNotices = 50;
@@ -201,7 +202,7 @@ public sealed class CustomerViews(AftoryDbContext db, Exposure exposure, NodeEva
         var advisories = published.Select(p => new CustomerPublicAdvisory(p.Advisory.TrackingId, vulnerabilities[p.Advisory.VulnerabilityId],
             own.Products[p.Advisory.ProductId], p.Title, p.Advisory.Language, p.Number, p.ReleasedAt, p.Url, Impact(p.Advisory.VulnerabilityId, p.Advisory.ProductId))).ToList();
 
-        var disclosed = Disclosed(sent, published);
+        var disclosed = await DisclosedAsync(sent, published, ct);
         var (releases, heldBack) = await ReleasesAsync(own, disclosed, sbom, includeVex, ct);
         var view = new CustomerView(organisation, customerName, now, own.Total, await InstallationsAsync(own, now, ct), releases, notices, advisories);
         return new(view, heldBack, own, disclosed);
@@ -269,9 +270,14 @@ public sealed class CustomerViews(AftoryDbContext db, Exposure exposure, NodeEva
     }
 
     /// <summary>Per product, the vulnerabilities this customer was told about.</summary>
-    private static Dictionary<Guid, HashSet<Guid>> Disclosed(List<SentNotice> sent, List<Published> published) =>
-        sent.Select(s => (s.Notice.ProductId, s.Notice.VulnerabilityId)).Concat(published.Select(p => (p.Advisory.ProductId, p.Advisory.VulnerabilityId)))
-            .GroupBy(x => x.ProductId).ToDictionary(g => g.Key, g => g.Select(x => x.VulnerabilityId).ToHashSet());
+    private async Task<Dictionary<Guid, HashSet<Guid>>> DisclosedAsync(List<SentNotice> sent, List<Published> published, CancellationToken ct)
+    {
+        var told = sent.Select(s => (s.Notice.ProductId, s.Notice.VulnerabilityId))
+            .Concat(published.Select(p => (p.Advisory.ProductId, p.Advisory.VulnerabilityId))).ToList();
+        // Told about one identifier of a joined vulnerability is told about the vulnerability (ADR-038).
+        var groups = await joined.GroupsAsync([.. told.Select(x => x.VulnerabilityId)], ct);
+        return told.GroupBy(x => x.ProductId).ToDictionary(g => g.Key, g => g.SelectMany(x => groups[x.VulnerabilityId].Ids).ToHashSet());
+    }
 
     private async Task<List<CustomerInstallation>> InstallationsAsync(Own own, DateTimeOffset now, CancellationToken ct)
     {
@@ -297,8 +303,7 @@ public sealed class CustomerViews(AftoryDbContext db, Exposure exposure, NodeEva
         var ids = own.Releases.Keys.ToList();
         var formats = !sbom ? [] : (await db.SbomRevisions.AsNoTracking().Where(r => ids.Contains(r.ReleaseId)).Select(r => new { r.ReleaseId, r.Revision, r.Format }).ToListAsync(ct))
             .GroupBy(r => r.ReleaseId).ToDictionary(g => g.Key, g => g.MaxBy(r => r.Revision)!.Format);
-        var approved = !includeVex ? null : (await db.Assessments.AsNoTracking().Where(a => ids.Contains(a.ReleaseId) && a.Status == AssessmentStatus.Approved)
-            .Select(a => new { a.ReleaseId, a.VulnerabilityId, a.Outcome }).ToListAsync(ct)).ToLookup(a => a.ReleaseId);
+        var approved = !includeVex ? null : await vex.CountingAsync(ids, ct);
         var heldBack = 0;
         var rows = new List<CustomerRelease>();
         foreach (var r in own.Releases.Values.OrderBy(r => r.Product, StringComparer.Ordinal).ThenBy(r => r.Version, StringComparer.Ordinal).ThenBy(r => r.Id))

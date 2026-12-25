@@ -31,7 +31,8 @@ public sealed record VexImportResult(VexImportOutcome Outcome, VexDocument? Docu
 /// writes at most a draft assessment revision per vulnerability, which counts only after a Security Manager approves
 /// it (FR-031/032), and it never overwrites an open draft. Export contains approved assessments only.
 /// </summary>
-public sealed class VexService(AftoryDbContext db, ReleaseAssessments assessments, RawDocumentStore store, AuditLog audit, IClock clock)
+public sealed class VexService(AftoryDbContext db, ReleaseAssessments assessments, JoinedVulnerabilities joined, RawDocumentStore store, AuditLog audit,
+    IClock clock)
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -276,16 +277,12 @@ public sealed class VexService(AftoryDbContext db, ReleaseAssessments assessment
 
         var tenant = db.CurrentTenantId;
         var author = await db.Tenants.AsNoTracking().Where(t => t.Id == tenant).Select(t => t.Name).SingleAsync(ct);
-        var approved = await db.Assessments.AsNoTracking()
-            .Where(a => a.ReleaseId == releaseId && a.Status == AssessmentStatus.Approved)
-            .Join(db.Vulnerabilities, a => a.VulnerabilityId, v => v.Id, (a, v) => new { a.VulnerabilityId, v.Identifier, a.Outcome, a.Reason, a.EvidenceRefs, a.ApprovedAt })
-            .ToListAsync(ct);
-        var statements = approved
+        var statements = (await CountingAsync([releaseId], ct))[releaseId]
             .Where(a => disclosed is null || ForCustomer(a.Outcome, a.VulnerabilityId, disclosed))
             .OrderBy(a => a.Identifier, StringComparer.Ordinal)
             .Select(a => disclosed is null
-                ? new VexExportStatement(a.Identifier, a.Outcome, a.Reason, a.EvidenceRefs, a.ApprovedAt!.Value)
-                : new VexExportStatement(a.Identifier, a.Outcome, CustomerReason(a.Outcome), [], a.ApprovedAt!.Value))
+                ? new VexExportStatement(a.Identifier, a.Outcome, a.Reason, a.EvidenceRefs, a.ApprovedAt)
+                : new VexExportStatement(a.Identifier, a.Outcome, CustomerReason(a.Outcome), [], a.ApprovedAt))
             .ToList();
         var exportSubject = new VexExportSubject(author, subject.ExternalId, subject.Name, subject.Release, subject.RegisteredAt);
         var bytes = format == VexFormat.Cyclonedx
@@ -294,6 +291,27 @@ public sealed class VexService(AftoryDbContext db, ReleaseAssessments assessment
         var stem = $"{subject.ExternalId}-{subject.Release}".Replace('/', '_');
         var name = format == VexFormat.Cyclonedx ? $"{stem}.vex.cdx.json" : $"{stem}.openvex.json";
         return (bytes, Name(name), statements.Count);
+    }
+
+    internal sealed record Counting(Guid ReleaseId, Guid VulnerabilityId, string Identifier, AssessmentOutcome Outcome, string Reason, IReadOnlyList<string> EvidenceRefs,
+        DateTimeOffset ApprovedAt);
+
+    /// <summary>
+    /// The approved decisions that count, per release: one per vulnerability. Identifiers a person joined (ADR-038) give one
+    /// statement under the primary one, and "under investigation" while their decisions differ, so a document never says two
+    /// things about the same vulnerability.
+    /// </summary>
+    internal async Task<ILookup<Guid, Counting>> CountingAsync(IReadOnlyCollection<Guid> releaseIds, CancellationToken ct)
+    {
+        var approved = await db.Assessments.AsNoTracking().Where(a => releaseIds.Contains(a.ReleaseId) && a.Status == AssessmentStatus.Approved).ToListAsync(ct);
+        var primaries = (await joined.GroupsAsync([.. approved.Select(a => a.VulnerabilityId)], ct)).Values.DistinctBy(g => g.PrimaryId).ToDictionary(g => g.PrimaryId);
+        var ids = primaries.Keys.ToList();
+        var names = await db.Vulnerabilities.AsNoTracking().Where(v => ids.Contains(v.Id)).ToDictionaryAsync(v => v.Id, v => v.Identifier, ct);
+        return (await joined.AssessmentsAsync(ids, releaseIds, ct)).Where(e => e.Value.Outcome is not null)
+            .Select(e => new Counting(e.Key.ReleaseId, e.Key.VulnerabilityId, names[e.Key.VulnerabilityId], e.Value.Outcome!.Value,
+                e.Value.Basis?.Reason ?? "The assessments of the identifiers of this vulnerability differ; a new decision is needed.", e.Value.Basis?.EvidenceRefs ?? [],
+                e.Value.Basis?.ApprovedAt ?? approved.Where(a => a.ReleaseId == e.Key.ReleaseId && primaries[e.Key.VulnerabilityId].Ids.Contains(a.VulnerabilityId)).Max(a => a.ApprovedAt)!.Value))
+            .ToLookup(c => c.ReleaseId);
     }
 
     /// <summary>The formats ask for a reason with some states; this one repeats the state and nothing from the assessment.</summary>

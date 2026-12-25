@@ -384,6 +384,9 @@ Generowana z `EndpointDataSource` działającej aplikacji. „all roles” = ka�
 | PUT | `/api/v1/tenant/members/{userId:guid}/roles` | administrator | — |
 | GET | `/api/v1/vex-imports/{importId:guid}/document` | all roles | odczyt |
 | GET | `/api/v1/vulnerabilities` | all roles | odczyt |
+| GET | `/api/v1/vulnerabilities/{vulnerabilityId}/identity` | all roles | odczyt |
+| POST | `/api/v1/vulnerabilities/{vulnerabilityId}/identity` | administrator, security-manager | — |
+| POST | `/api/v1/vulnerability-identities/{identityId:guid}/revoke` | administrator, security-manager | — |
 | GET | `/api/v1/vulnerability-intake` | administrator, security-manager | — |
 | PUT | `/api/v1/vulnerability-intake` | administrator | — |
 | POST | `/api/v1/vulnerability-intake/form-address` | administrator | — |
@@ -534,10 +537,13 @@ Generowany z `pg_trigger` po migracjach. `reject_*` odrzuca operację w całośc
 | `vex_imports` | `reject_registry_change` | statement | TRUNCATE |
 | `vulnerabilities` | `reject_registry_change` | row | UPDATE, DELETE |
 | `vulnerabilities` | `reject_registry_change` | statement | TRUNCATE |
+| `vulnerability_identities` | `guard_identity_columns` | row | UPDATE |
+| `vulnerability_identities` | `reject_registry_change` | row | UPDATE |
+| `vulnerability_identities` | `reject_registry_change` | statement | DELETE, TRUNCATE |
 | `vulnerability_report_steps` | `reject_registry_change` | row | UPDATE, DELETE |
 | `vulnerability_report_steps` | `reject_registry_change` | statement | TRUNCATE |
 | `vulnerability_reports` | `reject_registry_change` | row | UPDATE, DELETE |
 | `vulnerability_reports` | `reject_registry_change` | statement | TRUNCATE |
 
-65 tabel, 126 wyzwalaczy.
+66 tabel, 129 wyzwalaczy.
 <!-- append-only:end -->

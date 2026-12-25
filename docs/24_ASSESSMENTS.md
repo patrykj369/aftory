@@ -36,6 +36,7 @@ Status: zaimplementowane w PSCP-015, do akceptacji w PR. Spełnia FR-031/032, T-
 | Brak w nowym skanie | Outbox `findings.imported` niesie listę podatności, których ustalenia nowy skan już nie zgłasza; ich zatwierdzone oceny idą do przeglądu. Nic nie staje się `fixed` samo | T-SCA-02: brak zgłoszenia to nie dowód naprawy |
 | Podatność bez ustalenia | Można ocenić podatność, której żaden skaner nie zgłosił (np. pytanie klienta). Identyfikator musi pasować do wzorca kontraktu | Oceny nie zależą od jednego skanera |
 | Inny numer tej samej podatności | Lista zwraca `linked`: identyfikatory powiązane aliasem i ich zatwierdzoną ocenę tego wydania. Osoba może wypełnić nią formularz; powstaje szkic, który wymaga zatwierdzenia (docs/30, PSCP-120) | FR-030: numery nie są scalane, ale nikt nie musi oceniać dwa razy od zera |
+| Potwierdzona tożsamość | Gdy osoba potwierdziła, że numery to jedna podatność, lista ma jeden wiersz pod numerem głównym, a nową ocenę zapisuje się pod nim. Pod innym numerem grupy API odmawia (400 lub 409) i wskazuje główny. Różne oceny → stan `disagree`, wynik „nieznane” | ADR-038, reguły w docs/30 (PSCP-121) |
 | Ślad | Audyt `assessment.revised`, `assessment.approved`, `assessment.review_required`. Outbox `assessment.approved` (z poprzednim wynikiem) i `assessment.review_required` dla obliczeń ekspozycji (PSCP-025) | Ekspozycja liczy się z ocen |
 | Kolory | Wynik obowiązujący wyróżnia waga i kolor z palety Cobalt, „nieznane” jest wyciszone. Stany wymagające decyzji mają przerywaną ramkę | Zasada palety projektu |
 

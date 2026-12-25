@@ -69,6 +69,7 @@ public sealed class AftoryDbContext(DbContextOptions<AftoryDbContext> options, I
     public DbSet<KevEntry> KevEntries => Set<KevEntry>();
     public DbSet<EpssScore> EpssScores => Set<EpssScore>();
     public DbSet<Assessment> Assessments => Set<Assessment>();
+    public DbSet<VulnerabilityIdentity> VulnerabilityIdentities => Set<VulnerabilityIdentity>();
     public DbSet<Source> Sources => Set<Source>();
     public DbSet<SourceScopeEntry> SourceScope => Set<SourceScopeEntry>();
     public DbSet<SourceNodeIdentity> SourceNodeIdentities => Set<SourceNodeIdentity>();

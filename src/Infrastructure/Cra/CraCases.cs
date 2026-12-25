@@ -43,7 +43,7 @@ public sealed record CraCandidates(IReadOnlyList<CraCandidate> Items, ExploitDat
 /// of when the manufacturer became aware and what it did when. Aftory computes the deadlines and keeps the trail; it sends nothing to ENISA or a
 /// CSIRT and states nothing about compliance.
 /// </summary>
-public sealed class CraCases(AftoryDbContext db, ExploitDataService exploits, AuditLog audit, IClock clock)
+public sealed class CraCases(AftoryDbContext db, ExploitDataService exploits, JoinedVulnerabilities joined, AuditLog audit, IClock clock)
 {
     public const int MaxCandidates = 200;
     private static readonly TimeSpan Skew = TimeSpan.FromMinutes(5);
@@ -75,7 +75,10 @@ public sealed class CraCases(AftoryDbContext db, ExploitDataService exploits, Au
             return problem;
         }
 
-        var same = await db.CraCases.AsNoTracking().Where(c => c.VulnerabilityId == vulnerability.Id && c.ProductId == input.ProductId).ToListAsync(ct);
+        // One reporting clock per vulnerability, whatever identifier it was opened under (ADR-038).
+        var identifiers = (await joined.GroupAsync(vulnerability.Id, ct)).Ids;
+        var same = await db.CraCases.AsNoTracking()
+            .Where(c => c.VulnerabilityId != null && identifiers.Contains(c.VulnerabilityId.Value) && c.ProductId == input.ProductId).ToListAsync(ct);
         if (same.Count > 0 && (await ViewsAsync(same, ct)).Any(v => v.Clock.IsOpen))
         {
             return new(CraOutcome.Conflict, null, Detail: "An open case for this vulnerability and product already exists.");
@@ -259,6 +262,10 @@ public sealed class CraCases(AftoryDbContext db, ExploitDataService exploits, Au
             SELECT v.id AS "Value" FROM aftory.vulnerabilities v
              WHERE v.tenant_id = {tenant}
                AND NOT EXISTS (SELECT 1 FROM aftory.cra_cases c WHERE c.tenant_id = v.tenant_id AND c.vulnerability_id = v.id)
+               AND NOT EXISTS (SELECT 1 FROM aftory.vulnerability_identities i WHERE i.tenant_id = v.tenant_id AND i.vulnerability_id = v.id AND i.revoked_at IS NULL)
+               AND NOT EXISTS (SELECT 1 FROM aftory.vulnerability_identities i
+                                 JOIN aftory.cra_cases c ON c.tenant_id = i.tenant_id AND c.vulnerability_id = i.vulnerability_id
+                                WHERE i.tenant_id = v.tenant_id AND i.primary_id = v.id AND i.revoked_at IS NULL)
                AND (EXISTS (SELECT 1 FROM aftory.kev_entries x WHERE x.tenant_id = v.tenant_id AND x.cve = v.identifier)
                  OR EXISTS (SELECT 1 FROM aftory.findings f CROSS JOIN LATERAL unnest(f.aliases) AS a(alias)
                              JOIN aftory.kev_entries x ON x.tenant_id = f.tenant_id AND x.cve = a.alias

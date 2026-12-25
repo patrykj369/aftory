@@ -47,7 +47,7 @@ public sealed record SettingsInput(IReadOnlyList<Guid>? SenderIds, bool? TwoPers
 /// approval makes it stale. Sending creates one delivery per contact; the worker checks again before each email.
 /// </summary>
 public sealed class CommunicationService(AftoryDbContext db, ITenantScope scope, Exposure exposure, CampaignService campaigns, CustomerContacts contacts,
-    NoticeMailer mailer, JobScheduler jobs, AuditLog audit, CommunicationOptions options, VulnerabilityLinks links, IClock clock)
+    NoticeMailer mailer, JobScheduler jobs, AuditLog audit, CommunicationOptions options, VulnerabilityLinks links, JoinedVulnerabilities joined, IClock clock)
 {
     public const string OriginProposed = "proposed";
     public const string OriginManual = "manual";
@@ -186,8 +186,11 @@ public sealed class CommunicationService(AftoryDbContext db, ITenantScope scope,
 
         var manual = actor is not null;
         await using var tx = await db.Database.BeginTransactionAsync(ct);
+        // Identifiers a person joined as one vulnerability have one notice per product, new ones under the primary one (ADR-038).
+        var vulnerability = await joined.PrimaryAsync(vulnerabilityId, ct);
+        vulnerabilityId = vulnerability?.Identifier ?? vulnerabilityId;
         await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended({$"notice:{Tenant:N}:{productId:N}:{vulnerabilityId}"}, 0))", ct);
-        var vulnerability = await db.Vulnerabilities.SingleOrDefaultAsync(v => v.Identifier == vulnerabilityId, ct);
+        vulnerability ??= await db.Vulnerabilities.SingleOrDefaultAsync(v => v.Identifier == vulnerabilityId, ct);
         if (vulnerability is null)
         {
             if (manual)
@@ -209,7 +212,9 @@ public sealed class CommunicationService(AftoryDbContext db, ITenantScope scope,
         }
 
         var now = clock.UtcNow;
-        var notice = await db.CustomerCommunications.SingleOrDefaultAsync(c => c.ProductId == productId && c.VulnerabilityId == vulnerability.Id, ct);
+        var same = (await joined.GroupAsync(vulnerability.Id, ct)).Ids;
+        var notice = await db.CustomerCommunications.Where(c => c.ProductId == productId && same.Contains(c.VulnerabilityId))
+            .OrderByDescending(c => c.VulnerabilityId == vulnerability.Id).ThenBy(c => c.Id).FirstOrDefaultAsync(ct);
         if (notice is null)
         {
             notice = new CustomerCommunication
@@ -237,6 +242,12 @@ public sealed class CommunicationService(AftoryDbContext db, ITenantScope scope,
             await db.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);
             return NoticeResult.Ok<(CustomerCommunication, bool)>((notice, true));
+        }
+
+        if (notice.VulnerabilityId != vulnerability.Id)
+        {
+            // Written before the identifiers were joined: it goes on under its own.
+            vulnerability = await db.Vulnerabilities.AsNoTracking().SingleAsync(v => v.Id == notice.VulnerabilityId, ct);
         }
 
         if (manual)
@@ -925,11 +936,15 @@ public sealed class CommunicationService(AftoryDbContext db, ITenantScope scope,
         return await db.Customers.AsNoTracking().CountAsync(c => ids.Contains(c.Id), ct) == ids.Count ? null : "Not a customer of this organisation.";
     }
 
-    private async Task<Guid?> OpenCampaignAsync(CustomerCommunication notice, CancellationToken ct) =>
-        await db.Campaigns.AsNoTracking()
-            .Where(c => c.ProductId == notice.ProductId && c.VulnerabilityId == notice.VulnerabilityId
+    private async Task<Guid?> OpenCampaignAsync(CustomerCommunication notice, CancellationToken ct)
+    {
+        var same = (await joined.GroupAsync(notice.VulnerabilityId, ct)).Ids;
+        return await db.Campaigns.AsNoTracking()
+            .Where(c => c.ProductId == notice.ProductId && same.Contains(c.VulnerabilityId)
                 && (c.Status == CampaignStatus.Open || c.Status == CampaignStatus.Reopened))
+            .OrderByDescending(c => c.VulnerabilityId == notice.VulnerabilityId).ThenBy(c => c.Id)
             .Select(c => (Guid?)c.Id).FirstOrDefaultAsync(ct);
+    }
 
     /// <summary>After an approval without a campaign: the running campaign of the product and vulnerability, or a new one owned by the approver.</summary>
     private async Task LinkCampaignAsync(CustomerCommunication notice, Guid actor, CancellationToken ct)
@@ -1045,11 +1060,10 @@ public sealed class CommunicationService(AftoryDbContext db, ITenantScope scope,
     private async Task<NoticeFacts> FactsAsync(CustomerCommunication notice, string productName, string vulnerability, bool followUp, CancellationToken ct)
     {
         var advisory = notice.AdvisoryId is { } a ? await db.Advisories.AsNoTracking().SingleOrDefaultAsync(x => x.Id == a, ct) : null;
-        var assessed = await (from s in db.Assessments.AsNoTracking()
-                              join r in db.Releases.AsNoTracking() on s.ReleaseId equals r.Id
-                              where s.VulnerabilityId == notice.VulnerabilityId && s.Status == AssessmentStatus.Approved && r.ProductId == notice.ProductId
-                              select new { s.ReleaseId, s.Revision, s.Outcome, r.RegisteredAt }).ToListAsync(ct);
-        var latest = assessed.GroupBy(x => x.ReleaseId).Select(g => g.OrderByDescending(x => x.Revision).First()).ToList();
+        var releases = await db.Releases.AsNoTracking().Where(r => r.ProductId == notice.ProductId).Select(r => new { r.Id, r.RegisteredAt }).ToListAsync(ct);
+        var counting = await joined.AssessmentsAsync(notice.VulnerabilityId, [.. releases.Select(r => r.Id)], ct);
+        var latest = releases.Where(r => counting.GetValueOrDefault(r.Id)?.Outcome is not null)
+            .Select(r => new { ReleaseId = r.Id, counting[r.Id].Outcome, r.RegisteredAt }).ToList();
         var affected = latest.Where(x => x.Outcome == AssessmentOutcome.Affected).Select(x => x.ReleaseId).ToList();
         if (advisory is not null)
         {

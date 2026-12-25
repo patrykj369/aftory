@@ -4018,6 +4018,69 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                     b.ToTable("vulnerabilities", "aftory");
                 });
 
+            modelBuilder.Entity("Aftory.Domain.Findings.VulnerabilityIdentity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("ConfirmedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("confirmed_at");
+
+                    b.Property<Guid?>("ConfirmedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("confirmed_by");
+
+                    b.Property<Guid>("PrimaryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("primary_id");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("reason");
+
+                    b.Property<string>("RevocationReason")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("revocation_reason");
+
+                    b.Property<DateTimeOffset?>("RevokedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("revoked_at");
+
+                    b.Property<Guid?>("RevokedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("revoked_by");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("VulnerabilityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("vulnerability_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "PrimaryId");
+
+                    b.HasIndex("TenantId", "VulnerabilityId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_vulnerability_identities_current")
+                        .HasFilter("revoked_at IS NULL");
+
+                    b.ToTable("vulnerability_identities", "aftory", t =>
+                        {
+                            t.HasCheckConstraint("ck_vulnerability_identities_revocation", "(revoked_at IS NULL) = (revocation_reason IS NULL)");
+
+                            t.HasCheckConstraint("ck_vulnerability_identities_two_records", "vulnerability_id <> primary_id");
+                        });
+                });
+
             modelBuilder.Entity("Aftory.Domain.Identity.ApiToken", b =>
                 {
                     b.Property<Guid>("Id")
@@ -8412,6 +8475,23 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                     b.HasOne("Aftory.Domain.Products.Release", null)
                         .WithMany()
                         .HasForeignKey("TenantId", "ReleaseId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Aftory.Domain.Findings.VulnerabilityIdentity", b =>
+                {
+                    b.HasOne("Aftory.Domain.Findings.Vulnerability", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "PrimaryId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Aftory.Domain.Findings.Vulnerability", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "VulnerabilityId")
                         .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();

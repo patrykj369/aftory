@@ -37,7 +37,7 @@ Każde wymaganie ma stabilne ID, priorytet i kryterium akceptacji. Szczegółowe
 
 | ID | Priorytet | Wymaganie | Kryterium akceptacji |
 |---|---|---|---|
-| FR-030 | MUST | Import ustaleń SCA z zachowaniem źródła, identyfikatorów, komponentu, severity, czasu i surowego odnośnika | Powtórne pobranie nie mnoży ustaleń; aliasy CVE/GHSA nie są automatycznie scalane bez rozpoznanej tożsamości. |
+| FR-030 | MUST | Import ustaleń SCA z zachowaniem źródła, identyfikatorów, komponentu, severity, czasu i surowego odnośnika | Powtórne pobranie nie mnoży ustaleń; aliasy CVE/GHSA nie są automatycznie scalane bez rozpoznanej tożsamości. Tożsamość potwierdza tylko osoba, z uzasadnieniem i możliwością cofnięcia (ADR-038). |
 | FR-031 | MUST | Ocena wpływu podatności na wydanie: affected/fixed/not_affected/unknown oraz uzasadnienie i dowód | Sama obecność komponentu nie potwierdza exploitable; brak ustalenia nie oznacza not_affected. |
 | FR-032 | MUST | Zatwierdzanie i rewizje ocen przez Security Manager | Zmiana oceny uruchamia przeliczenie zależnych instalacji i kampanii, a decyzje pozostają audytowalne. |
 | FR-033 | MUST | Obliczanie stanu węzła i agregacja instalacji w kontekście jednej podatności | Przypadki wielowęzłowe, brak oceny, konflikt, niepełna topologia i przeterminowanie zachowują reguły FR-040–046. |

@@ -80,7 +80,7 @@ public sealed partial class TechnicalFileService(AftoryDbContext db, ReleaseAsse
     }
 
     /// <summary>Reported now or sent back to review, without an approved decision; an approved "unknown" is still no decision.</summary>
-    private static bool IsUndecided(AssessmentOverview o) => o.Current switch
+    private static bool IsUndecided(AssessmentOverview o) => o.Disagree || o.Current switch
     {
         { Status: AssessmentStatus.Approved, Outcome: not AssessmentOutcome.Unknown } => false,
         null when o.Latest is null => o.ReportedFindings > 0,

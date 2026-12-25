@@ -166,6 +166,34 @@ internal sealed class AssessmentConfiguration : IEntityTypeConfiguration<Assessm
     }
 }
 
+internal sealed class VulnerabilityIdentityConfiguration : IEntityTypeConfiguration<VulnerabilityIdentity>
+{
+    public void Configure(EntityTypeBuilder<VulnerabilityIdentity> b)
+    {
+        b.ToTable("vulnerability_identities");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).HasColumnName("id");
+        b.Property(x => x.TenantId).HasColumnName("tenant_id");
+        b.Property(x => x.VulnerabilityId).HasColumnName("vulnerability_id");
+        b.Property(x => x.PrimaryId).HasColumnName("primary_id");
+        b.Property(x => x.Reason).HasColumnName("reason").HasMaxLength(2000);
+        b.Property(x => x.ConfirmedAt).HasColumnName("confirmed_at");
+        b.Property(x => x.ConfirmedBy).HasColumnName("confirmed_by");
+        b.Property(x => x.RevokedAt).HasColumnName("revoked_at");
+        b.Property(x => x.RevokedBy).HasColumnName("revoked_by");
+        b.Property(x => x.RevocationReason).HasColumnName("revocation_reason").HasMaxLength(2000);
+        // A record is counted under at most one other at a time.
+        b.HasIndex(x => new { x.TenantId, x.VulnerabilityId }).IsUnique().HasFilter("revoked_at IS NULL").HasDatabaseName("ux_vulnerability_identities_current");
+        b.HasIndex(x => new { x.TenantId, x.PrimaryId });
+        b.HasOne<Vulnerability>().WithMany().HasForeignKey(x => new { x.TenantId, x.VulnerabilityId })
+            .HasPrincipalKey(v => new { v.TenantId, v.Id }).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Vulnerability>().WithMany().HasForeignKey(x => new { x.TenantId, x.PrimaryId })
+            .HasPrincipalKey(v => new { v.TenantId, v.Id }).OnDelete(DeleteBehavior.Restrict);
+        b.ToTable(t => t.HasCheckConstraint("ck_vulnerability_identities_two_records", "vulnerability_id <> primary_id"));
+        b.ToTable(t => t.HasCheckConstraint("ck_vulnerability_identities_revocation", "(revoked_at IS NULL) = (revocation_reason IS NULL)"));
+    }
+}
+
 internal sealed class ExploitDataImportConfiguration : IEntityTypeConfiguration<ExploitDataImport>
 {
     public void Configure(EntityTypeBuilder<ExploitDataImport> b)
