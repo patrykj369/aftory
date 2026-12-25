@@ -250,6 +250,7 @@ function ToDo({ tenant, data, alerts }: { tenant: Membership; data: OverviewData
     const [first] = [...alerts.items].sort(
       (a, b) => urgency[a.priority] - urgency[b.priority] || Number(b.kev) - Number(a.kev) || a.revisedAt.localeCompare(b.revisedAt),
     );
+    const late = alerts.items.filter((a) => a.deadlines.some((d) => d.state === 'missed')).length;
     if (first)
       tasks.push({
         key: 'alerts',
@@ -258,7 +259,8 @@ function ToDo({ tenant, data, alerts }: { tenant: Membership; data: OverviewData
         why: (
           <>
             {t('todo.alertsWhy').replace('{vulnerability}', first.vulnerabilityId).replace('{product}', first.productName)}
-            {first.kev && ` ${t('todo.alertsKev')}`} {t('todo.since')} {at(first.revisedAt, formatDate)}
+            {first.kev && ` ${t('todo.alertsKev')}`}
+            {late > 0 && ` ${t('todo.alertsLate').replace('{n}', String(late))}`} {t('todo.since')} {at(first.revisedAt, formatDate)}
           </>
         ),
         href: '/security-alerts',

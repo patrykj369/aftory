@@ -17,6 +17,7 @@ Zmieniają się tylko słowa na ekranie. Kody w API, JSON i CSV, nazwy w modelu 
 | `rotation`, `shift` | Dyżur | On call | grafik, rotacja |
 | `substitute` | Zastępstwo | Stand-in | |
 | `escalation` (element listy) | Stopień eskalacji | Step | poziom |
+| `response target`, `deadline` | Termin | Deadline | SLA |
 | `hand-over` | Przekazanie | Hand over | delegowanie |
 | wynik planera, `plan` | Plan weryfikacji | Verification plan | |
 | gap | Luka (w planerze luk), brakujące dane (wszędzie indziej) | Gap, missing data | |

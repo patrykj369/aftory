@@ -284,6 +284,9 @@ export function createServer(recording: Recording, locale: () => Locale, now: ()
       actor: me.id,
     }));
     detail.events.push(...(events as AlertDetail['events']));
+    const { state } = detail.alert;
+    detail.alert.deadlines =
+      state === 'resolved' ? [] : detail.alert.deadlines.map((d) => (d.step === 'acknowledge' && state === 'acknowledged' ? { ...d, state: 'done' } : d));
     const list = at<{ items: SecurityAlert[] }>('security-alerts').items;
     const row = list.find((a) => a.id === id);
     if (row) Object.assign(row, detail.alert);
@@ -404,6 +407,11 @@ export function createServer(recording: Recording, locale: () => Locale, now: ()
     if (path === 'alerting/preferences' && method === 'PUT') {
       kept.set(path, body);
       return { status: 200, body };
+    }
+    if (path === 'response-targets' && method === 'PUT') {
+      const view = { ...body, revision: Number(body.revision) + 1, updatedAt: time };
+      kept.set(path, view);
+      return { status: 200, body: view };
     }
     if (path.startsWith('security-alerts/') && step === 'acknowledge')
       return alert(id, (a) => {

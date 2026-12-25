@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Aftory API
-  version: 1.0.0-draft.70
+  version: 1.0.0-draft.71
   summary: Versioned HTTP contract of the Aftory platform (PSCP-004).
   description: |
     Contract-first description of the MVP API (docs/06 §3). `x-aftory-status` says whether an
@@ -2777,6 +2777,49 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/AlertPreferences' }
         '400': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /response-targets:
+    get:
+      tags: [Security alerts]
+      operationId: getResponseTargets
+      summary: Hours the organisation gives itself to acknowledge, assess and close an alert (docs/102). Any role. Revision 0 means none were set.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-148
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Response times
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ResponseTargets' }
+        default: { $ref: '#/components/responses/Problem' }
+    put:
+      tags: [Security alerts]
+      operationId: setResponseTargets
+      summary: Replaces the response times; an empty list switches them off. Counts for open alerts at once. Administrator. 409 when they changed meanwhile.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-148
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [items, revision]
+              properties:
+                items: { type: array, maxItems: 3, items: { $ref: '#/components/schemas/ResponseTarget' } }
+                revision: { type: integer, minimum: 0 }
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ResponseTargets' }
         default: { $ref: '#/components/responses/Problem' }
 
   /alert-rules:
@@ -11364,8 +11407,18 @@ components:
         sender: { type: [string, 'null'], description: The From address of notices, when email is set up. }
     SecurityAlert:
       type: object
-      required: [id, vulnerabilityId, priority, priorityReasons, state, revision, releases, matched, candidates, kev, raisedAt, revisedAt, productId, productName, advisory]
+      required: [id, vulnerabilityId, priority, priorityReasons, state, revision, releases, matched, candidates, kev, raisedAt, revisedAt, productId, productName, advisory, deadlines]
       properties:
+        deadlines:
+          type: array
+          description: What is due when (PSCP-148). Empty for a resolved alert and when no response times are set.
+          items:
+            type: object
+            required: [step, dueAt, state]
+            properties:
+              step: { enum: [acknowledge, assess, close] }
+              dueAt: { type: string, format: date-time }
+              state: { enum: [on_time, near, missed, done], description: 'near: a quarter of the time or less is left.' }
         id: { type: string, format: uuid }
         vulnerabilityId: { type: string, description: The CVE when the advisory names one, otherwise its own identifier. }
         priority: { $ref: '#/components/schemas/AlertPriority' }
@@ -11402,6 +11455,25 @@ components:
             url: { type: [string, 'null'] }
             withdrawnAt: { type: [string, 'null'], format: date-time }
 
+    ResponseTarget:
+      type: object
+      additionalProperties: false
+      required: [priority]
+      description: A missing or null step has no deadline. A later step is never due before an earlier one.
+      properties:
+        priority: { $ref: '#/components/schemas/AlertPriority' }
+        acknowledgeHours: { type: [integer, 'null'], minimum: 1, maximum: 8760 }
+        assessHours: { type: [integer, 'null'], minimum: 1, maximum: 8760 }
+        closeHours: { type: [integer, 'null'], minimum: 1, maximum: 8760 }
+
+    ResponseTargets:
+      type: object
+      required: [items, revision, updatedAt]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/ResponseTarget' } }
+        revision: { type: integer, minimum: 0 }
+        updatedAt: { type: [string, 'null'], format: date-time }
+
     SecurityAlertPage:
       type: object
       required: [items, total]
@@ -11434,7 +11506,7 @@ components:
             type: object
             properties:
               at: { type: string, format: date-time }
-              kind: { enum: [raised, reopened, priority_raised, kev_added, scope_widened, updated, acknowledged, owner, handed_over, escalated, resolved] }
+              kind: { enum: [raised, reopened, priority_raised, kev_added, scope_widened, updated, acknowledged, owner, handed_over, escalated, deadline_near, deadline_missed, resolved] }
               revision: { type: integer }
               priority: { $ref: '#/components/schemas/AlertPriority' }
               reasons: { type: array, items: { type: string } }
@@ -11443,6 +11515,7 @@ components:
               teamId: { type: [string, 'null'], format: uuid, description: The team that answered for it from this event on. }
               teamName: { type: [string, 'null'], description: Null when the team was removed since. }
               step: { type: [integer, 'null'], description: 'Of an escalation: which step, from 1.' }
+              deadline: { type: [string, 'null'], enum: [acknowledge, assess, close, null] }
               note: { type: [string, 'null'] }
         deliveries:
           type: array
@@ -11451,7 +11524,7 @@ components:
             properties:
               id: { type: string, format: uuid }
               revision: { type: integer }
-              stage: { type: string, pattern: '^(initial|escalation(_[2-5])?)$', description: 'initial, or a step of the escalation: escalation, escalation_2 and on.' }
+              stage: { type: string, pattern: '^(initial|escalation(_[2-5])?|(near|missed)_(acknowledge|assess|close))$', description: 'initial, a step of the escalation (escalation, escalation_2 and on) or a deadline.' }
               channel: { $ref: '#/components/schemas/AlertChannel' }
               userId: { type: [string, 'null'], format: uuid }
               recipient: { type: [string, 'null'], description: The person's display name; never an address. }

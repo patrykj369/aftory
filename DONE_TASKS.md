@@ -121,6 +121,7 @@ Nie przenosić tutaj prac tylko dlatego, że istnieje PoC.
 | PSCP-145 | Próba alarmowa: skutki założonej podatności w składniku | 2026-12-25 | PR #136 | Decyzja właściciela 2026-12-25. Ten sam silnik i planer, niczego nie zapisuje. [docs/100](docs/100_DRILL.md). Dowody: opis PR #136 |
 | PSCP-146 | Zespoły i dyżury | 2026-12-25 | PR #137 | Decyzja właściciela 2026-12-25. [docs/101](docs/101_TEAMS_ESCALATION.md). Dowody: opis PR #137 |
 | PSCP-147 | Eskalacja wielostopniowa i przekazanie między działami | 2026-12-25 | PR #137 | Razem z PSCP-146, wspólny model odbiorców. [docs/101](docs/101_TEAMS_ESCALATION.md) §3–4. Dowody: opis PR #137 |
+| PSCP-148 | Terminy reakcji na alerty | 2026-12-25 | PR #138 | Decyzja właściciela 2026-12-25. „Naprawa” z planu to zamknięcie alertu; wdrożenia u klientów pilnuje kampania. [docs/102](docs/102_RESPONSE_TIMES.md). Dowody: opis PR #138 |
 
 ## Kontekst prac R&D poprzedzających MVP
 

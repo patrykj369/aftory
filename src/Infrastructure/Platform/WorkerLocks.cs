@@ -73,6 +73,7 @@ public static class WorkerLocks
         AdvisoryCorrelation = 9,
         CustomerPortal = 10,
         License = 11,
+        AlertDeadlines = 12,
     }
 
     /// <summary>

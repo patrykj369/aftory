@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
 using Aftory.Infrastructure.Advisories;
+using Aftory.Infrastructure.Alerts;
 using Aftory.Infrastructure.Campaigns;
 using Aftory.Infrastructure.Evidence;
 using Aftory.Infrastructure.Integrations;
@@ -36,6 +37,7 @@ internal sealed partial class PlatformWorker(
     WebhookOptions webhookOptions,
     AdvisoryCorrelationScheduler advisories,
     AdvisoryOptions advisoryOptions,
+    AlertDeadlineSweep deadlines,
     IConfiguration configuration,
     IServiceScopeFactory scopes,
     IHostEnvironment environment,
@@ -60,6 +62,8 @@ internal sealed partial class PlatformWorker(
         var nextWebhooks = DateTimeOffset.UtcNow + TimeSpan.FromMinutes(1);
         var advisoriesEvery = TimeSpan.FromMinutes(Math.Max(0.1, advisoryOptions.CorrelationSchedulerMinutes));
         var nextAdvisories = DateTimeOffset.UtcNow + TimeSpan.FromSeconds(30);
+        var deadlinesEvery = TimeSpan.FromMinutes(configuration.GetValue("Worker:AlertDeadlineMinutes", 5.0));
+        var nextDeadlines = DateTimeOffset.UtcNow + TimeSpan.FromSeconds(45);
         LogStarted(logger, jobs.WorkerId);
 
         var alive = WorkerAlive.PathOf(configuration);
@@ -131,6 +135,12 @@ internal sealed partial class PlatformWorker(
                     nextAdvisories = DateTimeOffset.UtcNow + advisoriesEvery;
                     await WorkerLocks.RunAloneAsync(scopes, WorkerLocks.Periodic.AdvisoryCorrelation, async () => worked += await advisories.EnqueueDueAsync(stoppingToken),
                         stoppingToken);
+                }
+
+                if (DateTimeOffset.UtcNow >= nextDeadlines)
+                {
+                    nextDeadlines = DateTimeOffset.UtcNow + deadlinesEvery;
+                    await WorkerLocks.RunAloneAsync(scopes, WorkerLocks.Periodic.AlertDeadlines, async () => worked += await deadlines.SweepAsync(stoppingToken), stoppingToken);
                 }
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)

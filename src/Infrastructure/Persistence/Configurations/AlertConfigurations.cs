@@ -71,6 +71,8 @@ internal sealed class SecurityAlertConfiguration : IEntityTypeConfiguration<Secu
         b.Property(x => x.Kev).HasColumnName("kev");
         b.Property(x => x.RaisedAt).HasColumnName("raised_at");
         b.Property(x => x.RevisedAt).HasColumnName("revised_at");
+        b.Property(x => x.ClockFrom).HasColumnName("clock_from");
+        b.Property(x => x.WaitingSince).HasColumnName("waiting_since");
         b.Property(x => x.EvaluatedAt).HasColumnName("evaluated_at");
         b.Property(x => x.OwnerId).HasColumnName("owner_id");
         b.Property(x => x.TeamId).HasColumnName("team_id");
@@ -171,6 +173,24 @@ internal sealed class AlertContactConfiguration : IEntityTypeConfiguration<Alert
         b.Property(x => x.CodeAttempts).HasColumnName("code_attempts");
         b.Property(x => x.UpdatedAt).HasColumnName("updated_at");
         b.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal sealed class ResponseTargetsConfiguration : IEntityTypeConfiguration<ResponseTargets>
+{
+    public void Configure(EntityTypeBuilder<ResponseTargets> b)
+    {
+        b.ToTable("response_targets");
+        b.HasKey(x => x.TenantId);
+        b.Property(x => x.TenantId).HasColumnName("tenant_id").ValueGeneratedNever();
+        b.Property(x => x.Targets).HasColumnName("targets").HasColumnType("jsonb").HasConversion(
+            v => JsonSerializer.Serialize(v, JsonSerializerOptions.Web),
+            v => JsonSerializer.Deserialize<List<ResponseTarget>>(v, JsonSerializerOptions.Web) ?? new List<ResponseTarget>(),
+            new ValueComparer<IReadOnlyList<ResponseTarget>>((x, y) => ReferenceEquals(x, y), v => v.Count, v => v));
+        b.Property(x => x.Revision).HasColumnName("revision");
+        b.Property(x => x.UpdatedAt).HasColumnName("updated_at");
+        b.Property(x => x.UpdatedBy).HasColumnName("updated_by");
+        b.HasOne<Tenant>().WithOne().HasForeignKey<ResponseTargets>(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
     }
 }
 

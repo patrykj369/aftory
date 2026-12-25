@@ -7,6 +7,7 @@ import type { Membership } from '../api/identity';
 import * as teamsApi from '../api/teams';
 import type { Team } from '../api/teams';
 import { assessmentTag } from '../components/AssessmentsPanel';
+import { DeadlineNote, DeadlineTrack, nextDeadline } from '../components/AlertDeadlines';
 import { AiAssist, AnswerList, type AiAssistClient } from '../components/AiAssist';
 import { CustomerNoticeLink } from '../components/CustomerNoticeLink';
 import { LinkedIdentifiers } from '../components/LinkedIdentifiers';
@@ -66,9 +67,9 @@ function PriorityTag({ alert }: { alert: Pick<SecurityAlert, 'priority' | 'prior
  */
 export function SecurityAlerts({ tenant, client = alertApi }: { tenant: Membership; client?: AlertsClient }) {
   const { t, formatDateTime } = useI18n();
-  const [filters, setFilters] = useFilters(['view', 'priority', 'productId', 'team', 'owner', 'q', 'sort', 'desc'] as const);
+  const [filters, setFilters] = useFilters(['view', 'priority', 'productId', 'team', 'owner', 'due', 'q', 'sort', 'desc'] as const);
   const view = filters.view === 'resolved' ? 'resolved' : 'open';
-  const { priority, productId, team, owner, q = '' } = filters;
+  const { priority, productId, team, owner, due, q = '' } = filters;
   const desc = filters.desc === 'true';
   const [load, setLoad] = useState<Load<{ items: SecurityAlert[]; total: number }>>({ kind: 'loading' });
   const [status, setStatus] = useState<alertApi.AlertingStatus | null>(null);
@@ -89,6 +90,8 @@ export function SecurityAlerts({ tenant, client = alertApi }: { tenant: Membersh
   }, [client, tenant.tenantId]);
 
   const all = load.kind === 'ready' ? load.value.items : [];
+  const measured = all.some((a) => a.deadlines.length > 0);
+  const late = all.filter((a) => nextDeadline(a)?.state === 'missed').length;
   const items = sorted(
     all.filter(
       (a) =>
@@ -96,9 +99,11 @@ export function SecurityAlerts({ tenant, client = alertApi }: { tenant: Membersh
         (!priority || a.priority === priority) &&
         (!productId || a.productId === productId) &&
         (!team || a.teamId === team) &&
+        (!due || nextDeadline(a)?.state === due) &&
         (!owner || (owner === 'none' ? !a.ownerId : a.ownerId === owner)),
     ),
     {
+      due: (a: SecurityAlert) => nextDeadline(a)?.dueAt ?? '9999',
       changed: (a: SecurityAlert) => -new Date(a.revisedAt).getTime(),
       vulnerability: (a: SecurityAlert) => a.vulnerabilityId,
       product: (a: SecurityAlert) => a.productName,
@@ -130,6 +135,9 @@ export function SecurityAlerts({ tenant, client = alertApi }: { tenant: Membersh
               },
               { key: 'high', label: t('alerts.metric.high'), value: status.open.high, attention: 'review', href: '/security-alerts?priority=high' },
               { key: 'normal', label: t('alerts.metric.normal'), value: status.open.normal, href: '/security-alerts?priority=normal' },
+              ...(measured && view === 'open'
+                ? [{ key: 'late', label: t('deadlines.state.missed'), value: late, attention: 'affected' as const, href: '/security-alerts?due=missed' }]
+                : []),
             ]}
           />
           {status.enabledRules === 0 && (
@@ -198,10 +206,22 @@ export function SecurityAlerts({ tenant, client = alertApi }: { tenant: Membersh
               ]}
               onChange={(value) => setFilters({ owner: value })}
             />
+            {measured && (
+              <FilterSelect
+                label={t('deadlines.filter')}
+                all={t('deadlines.all')}
+                value={due ?? ''}
+                options={(['missed', 'near', 'on_time'] as const).map((s) => ({ value: s, label: t(`deadlines.state.${s}`) }))}
+                onChange={(value) => setFilters({ due: value })}
+              />
+            )}
             <SortSelect
               value={filters.sort ?? 'priority'}
               desc={desc}
-              options={(['priority', 'changed', 'vulnerability', 'product'] as const).map((s) => ({ value: s, label: t(`alerts.sort.${s}` as MessageKey) }))}
+              options={(['priority', ...(measured ? (['due'] as const) : []), 'changed', 'vulnerability', 'product'] as const).map((s) => ({
+                value: s,
+                label: t(`alerts.sort.${s}` as MessageKey),
+              }))}
               onChange={(sort, reverse) => setFilters({ sort: sort === 'priority' ? '' : sort, desc: reverse ? 'true' : '' })}
             />
           </ListTools>
@@ -209,8 +229,8 @@ export function SecurityAlerts({ tenant, client = alertApi }: { tenant: Membersh
         <FilterNote
           shown={items.length}
           all={all.length}
-          active={Boolean(q || priority || productId || team || owner)}
-          onClear={() => setFilters({ q: '', priority: '', productId: '', team: '', owner: '' })}
+          active={Boolean(q || priority || productId || team || owner || due)}
+          onClear={() => setFilters({ q: '', priority: '', productId: '', team: '', owner: '', due: '' })}
         />
         {load.kind === 'ready' && load.value.total > all.length && <p className="notice">{t('alerts.cut').replace('{count}', String(all.length))}</p>}
         {load.kind === 'ready' && items.length === 0 && (
@@ -226,6 +246,7 @@ export function SecurityAlerts({ tenant, client = alertApi }: { tenant: Membersh
                   <th scope="col">{t('alerts.product')}</th>
                   <th scope="col">{t('alerts.scope')}</th>
                   <th scope="col">{t('alerts.state')}</th>
+                  {measured && <th scope="col">{t('deadlines.filter')}</th>}
                   <th scope="col">{t('alerts.changed')}</th>
                 </tr>
               </thead>
@@ -255,6 +276,11 @@ export function SecurityAlerts({ tenant, client = alertApi }: { tenant: Membersh
                       {a.teamName && <span className="hint block">{a.teamName}</span>}
                       {a.ownerName && <span className="hint block">{t('alerts.ownerIs').replace('{name}', a.ownerName)}</span>}
                     </td>
+                    {measured && (
+                      <td data-label={t('deadlines.filter')}>
+                        <DeadlineNote alert={a} />
+                      </td>
+                    )}
                     <td data-label={t('alerts.changed')}>
                       <time dateTime={a.revisedAt}>{formatDateTime(new Date(a.revisedAt))}</time>
                     </td>
@@ -412,6 +438,7 @@ export function SecurityAlertDetail({
             </dd>
           </div>
         </dl>
+        {a.deadlines.length > 0 && <DeadlineTrack deadlines={a.deadlines} />}
         <p>
           <Link href={`/vulnerabilities?vulnerabilityId=${encodeURIComponent(a.vulnerabilityId)}`}>{t('alerts.impact')}</Link>
         </p>
@@ -538,7 +565,7 @@ export function SecurityAlertDetail({
                       {d.webhookName ?? d.recipient ?? '—'}
                       <span className="hint block">
                         {t('alerts.revision').replace('{n}', String(d.revision))}
-                        {d.stage !== 'initial' && ` · ${t('alerts.escalation')}, ${t('alerts.step').replace('{n}', d.stage.split('_')[1] ?? '1')}`}
+                        {stageText(d.stage, t)}
                         {d.fallbackFor &&
                           ` · ${t('alerts.fallback').replace(
                             '{c}',
@@ -576,6 +603,7 @@ export function SecurityAlertDetail({
                 {t(`alerts.priority.${e.priority}` as MessageKey)} · {t('alerts.releasesN').replace('{n}', String(e.releases))} ·{' '}
                 {t('alerts.revision').replace('{n}', String(e.revision))}
                 {e.kind === 'handed_over' && e.teamName ? ` · ${e.teamName}` : ''}
+                {e.deadline ? ` · ${t(`deadlines.${e.deadline}`)}` : ''}
                 {e.step ? ` · ${t('alerts.step').replace('{n}', String(e.step))}` : ''}
               </p>
               {e.note && <p>{e.note}</p>}
@@ -585,6 +613,14 @@ export function SecurityAlertDetail({
       </section>
     </>
   );
+}
+
+/** Why somebody was told again: a step of the escalation, or a deadline. */
+function stageText(stage: string, t: (key: MessageKey) => string): string {
+  const [kind, detail] = stage.split('_');
+  if (kind === 'escalation') return ` · ${t('alerts.escalation')}, ${t('alerts.step').replace('{n}', detail ?? '1')}`;
+  if (kind === 'near' || kind === 'missed') return ` · ${t(`alerts.event.deadline_${kind}`)}, ${t(`deadlines.${detail}` as MessageKey)}`;
+  return '';
 }
 
 export type HandOverClient = Pick<typeof teamsApi, 'listTeams'> & Pick<typeof alertApi, 'handOverAlert'>;

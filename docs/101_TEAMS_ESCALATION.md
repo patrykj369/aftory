@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 -->
 # 101. Zespoły, dyżury, eskalacja i przekazywanie alertów (PSCP-146, PSCP-147)
 
-[← Alerty bezpieczeństwa](69_SECURITY_ALERTS.md) · [Threat model](47_THREAT_MODEL.md) · [Słownik](98_GLOSSARY.md) · [Kontrakty](../contracts/README.md)
+[← Alerty bezpieczeństwa](69_SECURITY_ALERTS.md) · [Terminy reakcji](102_RESPONSE_TIMES.md) · [Threat model](47_THREAT_MODEL.md) · [Słownik](98_GLOSSARY.md) · [Kontrakty](../contracts/README.md)
 
 Status: zaimplementowane. Decyzja właściciela 2026-12-25: alertowanie klasy enterprise z grupami, dyżurami i eskalacją między działami.
 

@@ -1180,6 +1180,34 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                     b.ToTable("alert_rules", "aftory");
                 });
 
+            modelBuilder.Entity("Aftory.Domain.Alerts.ResponseTargets", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<int>("Revision")
+                        .HasColumnType("integer")
+                        .HasColumnName("revision");
+
+                    b.Property<string>("Targets")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("targets");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("TenantId");
+
+                    b.ToTable("response_targets", "aftory");
+                });
+
             modelBuilder.Entity("Aftory.Domain.Alerts.SecurityAlert", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1202,6 +1230,10 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                     b.Property<int>("Candidates")
                         .HasColumnType("integer")
                         .HasColumnName("candidates");
+
+                    b.Property<DateTimeOffset>("ClockFrom")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("clock_from");
 
                     b.Property<DateTimeOffset>("EvaluatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -1282,6 +1314,10 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
                         .HasColumnName("vulnerability_id");
+
+                    b.Property<DateTimeOffset>("WaitingSince")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("waiting_since");
 
                     b.HasKey("Id");
 
@@ -8170,6 +8206,15 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("TenantId", "AlertId")
                         .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Aftory.Domain.Alerts.ResponseTargets", b =>
+                {
+                    b.HasOne("Aftory.Domain.Identity.Tenant", null)
+                        .WithOne()
+                        .HasForeignKey("Aftory.Domain.Alerts.ResponseTargets", "TenantId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

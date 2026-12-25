@@ -4409,6 +4409,46 @@ th:is([aria-sort='ascending'], [aria-sort='descending']) .sort-th {
   width: 1px;
   background: var(--border);
 }
+/* Deadlines of an alert (PSCP-148): three steps in a row, the colour of the edge says how each one stands. */
+.deadlines {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.deadlines__step {
+  display: grid;
+  gap: 2px;
+  justify-items: start;
+  padding: var(--space-3) var(--space-4);
+  border-left: 3px solid var(--border);
+  border-radius: var(--radius-s);
+  background: var(--surface-2);
+}
+.deadlines__step--near {
+  border-left-color: var(--review);
+}
+.deadlines__step--missed {
+  border-left-color: var(--critical);
+}
+.deadlines__step--done {
+  border-left-color: var(--verified);
+}
+.deadlines__form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--space-3);
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.deadlines__form legend {
+  padding: 0;
+  margin-bottom: var(--space-2);
+  font-weight: 600;
+}
 @media (max-width: 640px) {
   .team__turns {
     display: grid;

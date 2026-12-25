@@ -64,7 +64,6 @@ Właściciel uznał, że planer luk zniknął z widoku, menu wygląda biednie, a
 
 | ID | P | Zadanie | Zależności | AC / wymagania |
 |---|---|---|---|---|
-| PSCP-148 | P1 | Terminy reakcji | 146 | Dla każdej pilności czas na przyjęcie, ocenę i naprawę; ostrzeżenie przed terminem i oznaczenie po terminie |
 | PSCP-149 | P1 | Uprawnienia ograniczone do produktów | 146 | Członek widzi i zmienia tylko wybrane produkty, sprawdzane na serwerze |
 | PSCP-150 | P2 | Przepływy „gdy… to…” | 146, 148 | Reguła łączy zdarzenie z działaniem: powiadomienie, przekazanie zespołowi, kampania; historia wykonań |
 
