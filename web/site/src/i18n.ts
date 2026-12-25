@@ -10,7 +10,7 @@ const en = {
       'Aftory is a self-hosted tool for companies whose software is installed at their customers. It shows which installations already run a security fix and which ones nobody can confirm yet.',
   },
   skip: 'Skip to content',
-  nav: { story: 'How it works', features: 'Product', planner: 'Verification plan', install: 'Install', pricing: 'Pricing', faq: 'FAQ', blog: 'Blog', license: 'License', github: 'Aftory on GitHub', label: 'Main', cta: 'Install', download: 'Download', open: 'Open menu', close: 'Close menu' },
+  nav: { story: 'How it works', features: 'Product', planner: 'Verification plan', install: 'Install', pricing: 'Pricing', faq: 'FAQ', blog: 'Blog', license: 'License', github: 'Aftory on GitHub', label: 'Main', cta: 'Install', download: 'Download', open: 'Open menu', close: 'Close menu', toLight: 'Switch to the light theme', toDark: 'Switch to the dark theme' },
   langSwitch: { label: 'Language', other: 'Polski', otherShort: 'PL' },
   contact: {
     open: 'Write to us',
@@ -339,7 +339,7 @@ const pl: Copy = {
       'Aftory to narzędzie instalowane u siebie, dla firm, których oprogramowanie działa u klientów. Pokazuje, które instalacje mają już poprawkę bezpieczeństwa, a których nikt jeszcze nie potwierdził.',
   },
   skip: 'Przejdź do treści',
-  nav: { story: 'Jak to działa', features: 'Produkt', planner: 'Plan weryfikacji', install: 'Instalacja', pricing: 'Cennik', faq: 'FAQ', blog: 'Blog', license: 'Licencja', github: 'Aftory na GitHubie', label: 'Główna', cta: 'Zainstaluj', download: 'Pobierz', open: 'Otwórz menu', close: 'Zamknij menu' },
+  nav: { story: 'Jak to działa', features: 'Produkt', planner: 'Plan weryfikacji', install: 'Instalacja', pricing: 'Cennik', faq: 'FAQ', blog: 'Blog', license: 'Licencja', github: 'Aftory na GitHubie', label: 'Główna', cta: 'Zainstaluj', download: 'Pobierz', open: 'Otwórz menu', close: 'Zamknij menu', toLight: 'Włącz jasny motyw', toDark: 'Włącz ciemny motyw' },
   langSwitch: { label: 'Język', other: 'English', otherShort: 'EN' },
   contact: {
     open: 'Napisz do nas',

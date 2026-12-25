@@ -16,6 +16,10 @@ Referencje (nagrania dostarczone przez właściciela) wyznaczają poziom realiza
 
 ## 2. Paleta
 
+**Od 2026-12-25 (PSCP-138, decyzja właściciela):** strona ma dwa motywy, ciemny i jasny, z przełącznikiem w górnym pasku. Bez wyboru idzie za systemem. Stany mają własne kolory, te same co w aplikacji ([docs/63 §13](63_DESIGN_SYSTEM_UI.md)): podatna jest czerwona, naprawiona zielona, nieaktualna bursztynowa. Marka i Afi zostają kobaltowe, a potwierdzone lampki na szafach też, żeby z daleka odróżniały się tylko te czerwone.
+
+Jasna scena 3D to ta sama hala w dzień: `src/stage/paint.ts` podaje kolory stanów i ekranów dla obu motywów, a zmiana motywu nie wczytuje strony od nowa. Obrazy zapasowe i zrzuty aplikacji są w dwóch kompletach.
+
 Decyzja właściciela z 2026-11-30: „Tylko Cobalt Blue”, potem „Afiego i kolory stanów też zmień w kolorystyce Cobalt Blue” i „wszystko tworzymy w tejże kolorystyce”. Limonka z v13 nie występuje już na stronie, w renderach ani na Afim.
 
 | Rola | Token | Wartość | Użycie |
@@ -129,7 +133,7 @@ Zakazane: powtarzane fade-in + translateY jako jedyny pomysł, siatki bez znacze
 - **Jakość:** cztery stopnie (rozdzielczość, wygładzanie krawędzi, odbicia, głębia ostrości). Przed zapaleniem świateł strona mierzy, ile trwa jedna klatka, i wybiera stopień. Gdy przewijanie zwalnia poniżej ok. 50 klatek na sekundę, schodzi o stopień; gdy strona stoi, próbuje wejść wyżej. Po 25 s bez ruchu obraz zastyga, a w ukrytej karcie nic się nie liczy.
 - **Gładkie krawędzie** powstają z kilku kolejnych klatek: każda pobiera próbki w innym miejscu piksela, a poprzednie przesuwają się razem z obrazem. Rozmycie w ruchu wynika z ruchu kamery i brył.
 - **Zintegrowana karta graficzna jest celem, nie wyjątkiem.** Gdy kamera się rusza i karta nie nadąża, strona liczy mniej punktów, a gdy kamera staje, wraca pełna rozdzielczość. Na ekranach szybszych niż 60 Hz obrazy pojawiają się wtedy w równym tempie, zwykle co drugie odświeżenie.
-- **Obrazy zapasowe** (`public/stage/`, AVIF i WebP): przy ograniczonym ruchu, oknie niższym niż 520 px, oszczędzaniu danych, braku WebGL albo zbyt wolnej karcie każda sekcja pokazuje obraz tej samej sceny, a historia i rozdziały są listą. Robi je `scripts/stills.mjs` z prawdziwej strony. Po zmianie sceny, ujęcia albo tekstu na ekranie trzeba je zrobić od nowa; test pilnuje tylko, czy są wszystkie pliki.
+- **Obrazy zapasowe** (`public/stage/`, jasne w `public/stage/light/`, AVIF i WebP): przy ograniczonym ruchu, oknie niższym niż 520 px, oszczędzaniu danych, braku WebGL albo zbyt wolnej karcie każda sekcja pokazuje obraz tej samej sceny, a historia i rozdziały są listą. Robi je `scripts/stills.mjs` z prawdziwej strony. Po zmianie sceny, ujęcia albo tekstu na ekranie trzeba je zrobić od nowa; test pilnuje tylko, czy są wszystkie pliki.
 - **Elementy strony** ruszają się przez CSS i Web Animations API. Biblioteka GSAP wypadła 2026-12-24, bo została jej jedna sekwencja, a miała licencję własnościową.
 
 **Jak dodać scenę:** dopisać część (`Part`: ujęcia, `update(p, zegar)`, etykiety) w `hall.ts` albo `studio.ts`, wstawić na stronie `<Part name="…">` z tekstem, dodać pozycję w `scripts/stills.mjs` i w teście `stage.test.ts`.

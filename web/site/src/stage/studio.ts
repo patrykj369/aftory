@@ -71,9 +71,7 @@ interface Seal { body: Mesh; mark: Mesh; ring: Vector4; state: NodeState }
 export class Studio implements World {
   readonly scene = new Scene();
   readonly env; readonly movers: Mesh[] = [];
-  readonly look: Look = {
-    fog: [0.0003, 0.0007, 0.0019, 0.022], glow: [0.0055, 0.019, 0.066, 0.42], glowDir: [0, 0.02, -1], room: [[-11, 0, -9], [11, 7, 9], [0, 1.1, 1.2]], expo: 2.6,
-  };
+  readonly look: Look;
   readonly parts: Record<string, Part> = {};
   private sets: Record<string, Object3D[]> = { features: [], orbit: [], install: [], zero: [], finale: [] };
   private floor = new Vector4(0, 0.4, 3.4, 1); private spark!: Spark; private path!: Path;
@@ -81,7 +79,10 @@ export class Studio implements World {
 
   /** Only the light of the room; the things in it are made by build(). */
   constructor(private e: Engine, private t: Copy) {
-    this.env = e.room([0, 1.1, 1.2], [0.006, 0.009, 0.018], [22, 7, 18], [0, 3.5, 0], [
+    const room = [[-11, 0, -9], [11, 7, 9], [0, 1.1, 1.2]] as const;
+    this.look = e.day ? { fog: [10.2, 11, 12, 0.0065], glow: [11.4, 11.8, 12.4, 0.42], glowDir: [0, 0.02, -1], room, expo: 2 }
+      : { fog: [0.0003, 0.0007, 0.0019, 0.022], glow: [0.0055, 0.019, 0.066, 0.42], glowDir: [0, 0.02, -1], room, expo: 2.6 };
+    this.env = e.room([0, 1.1, 1.2], e.day ? [0.9, 1.02, 1.24] : [0.006, 0.009, 0.018], [22, 7, 18], [0, 3.5, 0], [
       [[9, 0.1, 5.4], [0, 6.9, 0.4], [3.1, 3.7, 4.8]],                                          // the big soft light above
       [[0.1, 4.6, 1.1], [-10.9, 2.9, 2.4], [7, 9, 13]], [[0.1, 4.6, 1.1], [10.9, 2.9, 2.4], [8, 9.4, 12]],  // two upright ones at the sides
       [[0.1, 5.4, 0.35], [-10.9, 2.9, -4.6], [3, 7, 20]], [[0.1, 5.4, 0.35], [10.9, 2.9, -4.6], [3, 7, 20]],  // blue rims from behind

@@ -6,10 +6,9 @@
 import { CanvasTexture, LinearFilter, LinearMipmapLinearFilter, SRGBColorSpace } from 'three';
 import type { Copy } from '../i18n';
 import type { NodeState } from '../demo/ledger';
+import { INK as STATE_INK, VIEW as C } from './paint';
 
 const FONT = "'Inter Variable', Inter, system-ui, sans-serif";
-const C = { bg: '#0a1424', head: '#0c1729', line: 'rgba(200,220,255,0.12)', text: '#f2f6fc', muted: '#9fb0ca', accent: '#80b5ff', dim: '#6f819e' };
-export const STATE_INK: Record<NodeState, string> = { fixed: '#80b5ff', pending: '#b9cdf0', affected: '#ffffff', stale: '#8c9ab2', unknown: '#7d8ca6', conflict: '#8c9ab2' };
 type Ctx = CanvasRenderingContext2D;
 
 export class Screen {
@@ -60,7 +59,7 @@ function header(x: Ctx, w: number, h: number, crumb: string, right?: string, siz
   x.fillStyle = C.head; x.fillRect(0, 0, w, h); rule(x, 0, h - 1, w);
   x.fillStyle = C.accent; x.beginPath(); x.arc(28, h / 2, 4.5, 0, 7); x.fill();
   type(x, size, 500, C.muted); text(x, crumb, 44, h / 2 + size * 0.36);
-  if (right) { type(x, size - 1, 500, C.muted); const m = x.measureText(right).width; box(x, w - 24 - m - 20, h / 2 - 13, m + 20, 26, 13, undefined, 'rgba(200,220,255,0.24)'); type(x, size - 1, 500, C.muted); text(x, right, w - 34 - m, h / 2 + size * 0.34); }
+  if (right) { type(x, size - 1, 500, C.muted); const m = x.measureText(right).width; box(x, w - 24 - m - 20, h / 2 - 13, m + 20, 26, 13, undefined, C.frame); type(x, size - 1, 500, C.muted); text(x, right, w - 34 - m, h / 2 + size * 0.34); }
 }
 
 export interface ConsoleRow { state: NodeState; version: string }
@@ -111,7 +110,7 @@ export function releaseView(s: Screen, t: Copy, i: 0 | 1, differs: boolean) {
       type(x, 23, mark ? 700 : 520, mark ? C.accent : C.text);
       text(x, ch, px + 7, 323, 'center'); px += c < p0 ? x.measureText(ch).width + 1.5 : 14.6;
     }
-    box(x, 32, 356, w - 64, 88, 12, '#0c1a30', 'rgba(128,181,255,0.42)');
+    box(x, 32, 356, w - 64, 88, 12, C.note, C.noteLine);
     type(x, 42, 300, C.accent); text(x, '≠', 56, 414);
     type(x, 17, 450, C.muted); text(x, `${r.compare} ${other}`, 104, 391); type(x, 22, 640); text(x, r.differs, 104, 421);
   });
@@ -163,14 +162,14 @@ export function campaignView(s: Screen, t: Copy, done: number) {
     x.fillStyle = C.bg; x.fillRect(0, 0, w, h);
     header(x, w, 56, c.id, undefined, 18);
     type(x, 31, 720, C.text, -0.6); wrap(x, c.title, w - 64).slice(0, 2).forEach((l, i) => text(x, l, 32, 108 + i * 38));
-    box(x, bar[0], bar[1], bar[2] - bar[0], 10, 5, 'rgba(200,220,255,0.12)'); if (done) box(x, bar[0], bar[1], ((bar[2] - bar[0]) * done) / c.items.length, 10, 5, '#3b78f0');
+    box(x, bar[0], bar[1], bar[2] - bar[0], 10, 5, C.line); if (done) box(x, bar[0], bar[1], ((bar[2] - bar[0]) * done) / c.items.length, 10, 5, C.bar);
     type(x, 19, 480, C.muted); text(x, c.progress(done), 32, 206);
     c.items.forEach(([n, st, why], i) => {
       const y = 232 + i * 74, on = i < done, s0 = (on ? st : 'unknown') as NodeState;
       rule(x, 32, y, w - 32); stateIcon(x, s0, 34, y + 25, 25); type(x, 23, 640); text(x, n, 76, y + 34); fit(x, why, w - 120, 18, 450, C.muted); if (on || i === 3) text(x, why, 76, y + 59);
     });
     const y = 548;
-    box(x, 32, y, w - 64, 54, 12, '#111d31', 'rgba(200,220,255,0.18)'); type(x, 20, 600, C.dim); text(x, c.close, w / 2, y + 34, 'center');
+    box(x, 32, y, w - 64, 54, 12, C.off, C.frame); type(x, 20, 600, C.dim); text(x, c.close, w / 2, y + 34, 'center');
     type(x, 19, 640, C.text); text(x, c.lock[0]!, 32, y + 88); type(x, 18, 450, C.muted); wrap(x, c.lock[1]!, w - 64).slice(0, 2).forEach((l, i) => text(x, l, 32, y + 114 + i * 23));
   });
 }
@@ -180,11 +179,11 @@ export const LABEL = { w: 700, h: 200 };
 export function labelView(s: Screen, t: Copy, i: 0 | 1, name?: string) {
   const [build, digest] = t.features.builds[i]!, { w, h } = LABEL;
   s.paint(name ?? '', (x) => {
-    x.fillStyle = '#04070c'; x.fillRect(0, 0, w, h);
-    if (name) { type(x, 92, 760, '#e8eefa', -3); text(x, name, w / 2, 132, 'center'); return; }
-    type(x, 19, 560, '#8fa2c0', 2.4); text(x, t.features.release.title.toUpperCase(), 32, 50);
-    type(x, 128, 800, '#eef3fc', -7); text(x, '4.2.1', 24, 164);
-    type(x, 27, 560, '#dfe8f8'); text(x, build, w - 32, 98, 'right'); type(x, 25, 480, '#80b5ff'); text(x, digest, w - 32, 142, 'right');
+    x.fillStyle = C.plate; x.fillRect(0, 0, w, h);
+    if (name) { type(x, 92, 760, C.plateText, -3); text(x, name, w / 2, 132, 'center'); return; }
+    type(x, 19, 560, C.plateDim, 2.4); text(x, t.features.release.title.toUpperCase(), 32, 50);
+    type(x, 128, 800, C.plateText, -7); text(x, '4.2.1', 24, 164);
+    type(x, 27, 560, C.plateText); text(x, build, w - 32, 98, 'right'); type(x, 25, 480, C.accent); text(x, digest, w - 32, 142, 'right');
   });
 }
 
@@ -212,7 +211,7 @@ const ICONS = [
 export function plaqueView(s: Screen, i: number, name: string) {
   s.paint(name, (x) => {
     const { w, h } = FACE;
-    x.fillStyle = '#060a12'; x.fillRect(0, 0, w, h);
+    x.fillStyle = C.face; x.fillRect(0, 0, w, h);
     x.save(); x.translate(w / 2 - 62, 74); x.scale(124 / 24, 124 / 24); x.strokeStyle = C.accent; x.lineWidth = 1.5; x.lineCap = 'round'; x.lineJoin = 'round'; x.stroke(new Path2D(ICONS[i % ICONS.length]!)); x.restore();
     type(x, 54, 650, C.text, -1); let l = wrap(x, name, w - 70); if (l.length > 2) { type(x, 46, 650, C.text, -1); l = wrap(x, name, w - 50); }
     l.forEach((q, j) => text(x, q, w / 2, (l.length > 1 ? 282 : 306) + j * 60, 'center'));
@@ -221,5 +220,5 @@ export function plaqueView(s: Screen, i: number, name: string) {
 export const MARK = 256;
 /** The sign on a seal: its state. */
 export function markView(s: Screen, state: NodeState) {
-  s.paint(state, (x) => { x.clearRect(0, 0, MARK, MARK); x.fillStyle = 'rgba(8,14,26,1)'; x.fillRect(0, 0, MARK, MARK); stateIcon(x, state, 48, 48, 160, state === 'fixed' ? '#9cc6ff' : state === 'stale' ? '#a9b7cf' : '#ffffff'); });
+  s.paint(state, (x) => { x.clearRect(0, 0, MARK, MARK); x.fillStyle = C.seal; x.fillRect(0, 0, MARK, MARK); stateIcon(x, state, 48, 48, 160); });
 }

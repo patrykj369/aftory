@@ -3,6 +3,7 @@
 // root. The build writes it into <html lang data-page data-root data-other>.
 import { createContext, useContext } from 'react';
 import type { Lang } from './i18n';
+import { useLight } from './theme';
 import { pathOf, redirectFor, type FixedPage, type Page, type PageId } from './routes';
 
 const Ctx = createContext<Page>({ page: 'home', lang: 'en', root: './', other: 'pl/' });
@@ -10,8 +11,11 @@ export const PageProvider = Ctx.Provider;
 
 export function usePage() {
   const p = useContext(Ctx);
+  const light = useLight();
   return {
     ...p,
+    /** The browser demo at one of its screens, in the language and theme of this page. */
+    demo: (address = '/') => `${p.root}demo/?lang=${p.lang}&theme=${light ? 'light' : 'dark'}#${address}`,
     /** Link to a page in the current language; a section of the same page stays a plain #hash. */
     to: (page: FixedPage, hash = '') => (page === p.page && hash ? hash : `${p.root}${pathOf(page, p.lang)}${hash}`),
   };

@@ -61,18 +61,16 @@ const client = (over: Partial<FindingsClient> = {}): FindingsClient => ({
     .mockResolvedValue(
       page([finding({}), finding({ id: 'f2', vulnerabilityId: 'CVE-2025-0001', severity: 'critical', notReportedSince: '2026-12-01T11:00:00Z' })]),
     ),
-  listFindingImports: vi
-    .fn()
-    .mockResolvedValue([
-      imported({}),
-      imported({
-        id: 'i2',
-        sourceImportId: 'sca-bad',
-        status: 'rejected',
-        counts: null,
-        errors: [{ path: 'findings.0.status', message: 'Property is not allowed by the schema.' }],
-      }),
-    ]),
+  listFindingImports: vi.fn().mockResolvedValue([
+    imported({}),
+    imported({
+      id: 'i2',
+      sourceImportId: 'sca-bad',
+      status: 'rejected',
+      counts: null,
+      errors: [{ path: 'findings.0.status', message: 'Property is not allowed by the schema.' }],
+    }),
+  ]),
   importFindings: vi.fn().mockResolvedValue(imported({ status: 'queued' })),
   downloadFindingImport: vi.fn().mockResolvedValue(undefined),
   ...over,
@@ -125,7 +123,11 @@ describe('FindingsPanel', () => {
 
   it('tells the page when a report was accepted, so that the assessments next to it reload', async () => {
     const onImported = vi.fn();
-    const listFindingImports = vi.fn().mockResolvedValueOnce([]).mockResolvedValueOnce([imported({ status: 'queued' })]).mockResolvedValue([imported({})]);
+    const listFindingImports = vi
+      .fn()
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([imported({ status: 'queued' })])
+      .mockResolvedValue([imported({})]);
     render(
       <I18nProvider initialLocale="en">
         <FindingsPanel tenant={tenant} releaseId="r1" canImport client={client({ listFindingImports })} pollMs={5} onImported={onImported} />
@@ -151,16 +153,14 @@ describe('FindingsPanel', () => {
 
   it('sends a scanner report in the chosen format and shows what SARIF skipped', async () => {
     const api = client({
-      listFindingImports: vi
-        .fn()
-        .mockResolvedValue([
-          imported({
-            sourceImportId: 'sarif-0123456789abcdef',
-            format: 'sarif',
-            scanner: { name: 'Trivy', version: '0.77.0', database: null },
-            counts: { reported: 1, new: 1, seenAgain: 0, noLongerReported: 0, ignored: 2 },
-          }),
-        ]),
+      listFindingImports: vi.fn().mockResolvedValue([
+        imported({
+          sourceImportId: 'sarif-0123456789abcdef',
+          format: 'sarif',
+          scanner: { name: 'Trivy', version: '0.77.0', database: null },
+          counts: { reported: 1, new: 1, seenAgain: 0, noLongerReported: 0, ignored: 2 },
+        }),
+      ]),
     });
     setup(api);
 

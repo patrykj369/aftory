@@ -11,6 +11,7 @@ import type { Copy } from '../i18n';
 import { Engine, IN_TIME, TIERS } from './engine';
 import { Hall, INTRO, dayNumber } from './hall';
 import { guess } from './mode';
+import { paint } from './paint';
 import { pace, type Clock, type Part } from './part';
 import { curve, frame, isTall, room, track, type View, type Win } from './shots';
 import { Studio } from './studio';
@@ -37,8 +38,8 @@ export class Show {
   private beats: number[] = []; private asked = 0; private pace = 1; private turn = 0; private dt = 0;
   private closed = false; private ro: ResizeObserver; private v = new Vector3(); private hidden = false; private awaited = false; private vh = 0;
 
-  constructor(private host: HTMLElement, canvas: HTMLCanvasElement, gl: WebGL2RenderingContext, copy: Copy, private onFail: (why: string) => void) {
-    this.e = new Engine(canvas, gl); this.e.tier = this.top;
+  constructor(private host: HTMLElement, canvas: HTMLCanvasElement, gl: WebGL2RenderingContext, copy: Copy, private onFail: (why: string) => void, day = false) {
+    paint(day); this.e = new Engine(canvas, gl, day); this.e.tier = this.top;
     canvas.addEventListener('webglcontextlost', (ev) => { ev.preventDefault(); if (!this.closed) this.fail('the graphics card was taken away'); });
     this.size();
     this.hall = new Hall(this.e, copy); this.studio = new Studio(this.e, copy);

@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Makes the pictures that stand in for the live 3D stage (reduced motion, no
 // graphics card, saved data): the same scenes, drawn by the same code in the
-// real page, one file per scene, window shape and language, in public/stage/;
+// real page, one file per scene, theme, window shape and language, in public/stage/;
 // and the picture shown where the address is shared, public/og-image.png.
 // Run it again after a change to a scene, its camera or a text on a screen.
 //
 // Usage: npm run dev, then in another terminal
 //   node scripts/stills.mjs                    every picture
 //   node scripts/stills.mjs hero day2 share    only these
-//   LANGS=pl SHAPES=wide node scripts/stills.mjs
+//   LANGS=pl SHAPES=wide THEMES=light node scripts/stills.mjs
 // Needs Playwright with Chromium and ffmpeg with libaom and libwebp on this
 // computer; the site itself does not depend on them. SITE is the dev server's address.
 import { mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -33,11 +33,11 @@ const SCENES = {
 const SHAPES = { page: { wide: [1600, 900, 1920], tall: [390, 844, 780] }, card: { wide: [1280, 720, 1440], tall: [800, 600, 960] } };
 const want = process.argv.slice(2), names = Object.keys(SCENES).filter((n) => !want.length || want.includes(n));
 // a picture without writing serves both languages: it leaves room for the longer, Polish text
-const langs = (process.env.LANGS ?? 'pl,en').split(','), shapes = (process.env.SHAPES ?? 'wide,tall').split(',');
+const themes = (process.env.THEMES ?? 'dark,light').split(','), langs = (process.env.LANGS ?? 'pl,en').split(','), shapes = (process.env.SHAPES ?? 'wide,tall').split(',');
 
 const browser = await chromium.launch();
-async function open(lang, w, h) {
-  const p = await browser.newPage({ viewport: { width: w, height: h }, hasTouch: w < 500, isMobile: w < 500 });
+async function open(lang, w, h, theme = 'dark') {
+  const p = await browser.newPage({ colorScheme: theme, viewport: { width: w, height: h }, hasTouch: w < 500, isMobile: w < 500 });
   p.on('pageerror', (e) => console.error(e.message));
   // a browser without a window draws in software: the page would show the stills we are about to make
   await p.addInitScript(() => {
@@ -76,7 +76,7 @@ async function encode(png, file, w, h) {
   console.log(file, `${w}x${h}`, ['avif', 'webp'].map((x) => `${x} ${(statSync(`${out}${file}.${x}`).size / 1024).toFixed(0)} kB`).join(', '));
 }
 
-const jobs = langs.flatMap((lang) => shapes.flatMap((shape) => ['page', 'card'].map((kind) => ({ lang, shape, kind, list: names.filter((n) => !SCENES[n].card === (kind === 'page') && !(SCENES[n].mute && lang !== langs[0])) })))).filter((j) => j.list.length);
+const jobs = themes.flatMap((theme) => langs.flatMap((lang) => shapes.flatMap((shape) => ['page', 'card'].map((kind) => ({ theme, lang, shape, kind, list: names.filter((n) => !SCENES[n].card === (kind === 'page') && !(SCENES[n].mute && lang !== langs[0])) }))))).filter((j) => j.list.length);
 /** the opening of the English page with its title and nothing else */
 async function share() {
   const p = await open('en', 1200, 630);
@@ -94,9 +94,9 @@ async function share() {
 const files = !want.length || want.includes('share') ? [share()] : [];
 await Promise.all([0, 1, 2].map(async () => {
   for (let j; (j = jobs.shift());) {
-    const [w, h, width] = SHAPES[j.kind][j.shape], p = await open(j.lang, w, h);
+    const [w, h, width] = SHAPES[j.kind][j.shape], p = await open(j.lang, w, h, j.theme);
     for (const n of j.list) {
-      const s = SCENES[n], file = `${s.mute ? 'any' : j.lang}/${n}-${j.shape}`, png = join(tmp, `${file.replace('/', '-')}.png`);
+      const s = SCENES[n], file = `${j.theme === 'light' ? 'light/' : ''}${s.mute ? 'any' : j.lang}/${n}-${j.shape}`, png = join(tmp, `${file.replaceAll('/', '-')}.png`);
       writeFileSync(png, Buffer.from((await shoot(p, s, width / w)).split(',')[1], 'base64'));
       files.push(encode(png, file, width, Math.round((width * h) / w)));
     }

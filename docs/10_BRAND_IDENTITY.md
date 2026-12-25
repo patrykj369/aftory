@@ -4,7 +4,7 @@
 
 Status: nazwa Aftory, znak Aftermark, paleta oraz maskotka Afi Peak zaakceptowane. Wersja dokumentu: v0.7.
 
-Zmiana z 2026-11-30 (decyzja właściciela w PSCP-072): kolorystyka strony, Afiego i stanów to **Cobalt Blue** (tło `#0B1220`, powierzchnie `#14243D`, akcent `#2968E8`, jasny akcent `#80B5FF`, tekst `#F2F6FC`); szczegóły w [11_DESIGN_SYSTEM.md](11_DESIGN_SYSTEM.md) i [15_WEBSITE_ART_DIRECTION.md](15_WEBSITE_ART_DIRECTION.md). Do decyzji: czy przekolorować też pliki kanoniczne w `assets/` (znak, Afi).
+Zmiana z 2026-11-30 (decyzja właściciela w PSCP-072): kolorystyka strony, Afiego i stanów to **Cobalt Blue** (tło `#0B1220`, powierzchnie `#14243D`, akcent `#2968E8`, jasny akcent `#80B5FF`, tekst `#F2F6FC`); szczegóły w [11_DESIGN_SYSTEM.md](11_DESIGN_SYSTEM.md) i [15_WEBSITE_ART_DIRECTION.md](15_WEBSITE_ART_DIRECTION.md). Od 2026-12-25 (PSCP-138) stany mają własne kolory (czerwony, bursztynowy, zielony), a obok ciemnego motywu jest jasny; marka i Afi bez zmian. Do decyzji: czy przekolorować też pliki kanoniczne w `assets/` (znak, Afi).
 
 ## 1. Marka
 

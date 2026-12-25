@@ -10,21 +10,26 @@ import { Shell } from './pages';
 
 function Shot({ id, alt, first = false }: { id: Screen | 'overview'; alt: string; first?: boolean }) {
   const { lang, root } = usePage();
-  const file = (shape: string) => `${root}product/${id}-${lang}-${shape}.avif`;
+  // the page is built before anybody's theme is known: both pictures are in it, the style sheet shows one and the browser
+  // does not fetch the other
   return (
     <span className="shot">
-      <picture>
-        <source media="(max-width: 759px)" srcSet={file('tall')} width={780} height={2480} />
-        <img src={file('wide')} width={1920} height={2400} alt={alt} loading={first ? 'eager' : 'lazy'} fetchPriority={first ? 'high' : 'auto'} decoding="async" />
-      </picture>
+      {['dark', 'light'].map((theme) => {
+        const file = (shape: string) => `${root}product/${theme === 'light' ? 'light/' : ''}${id}-${lang}-${shape}.avif`;
+        return (
+          <picture key={theme} className={`on-${theme}`}>
+            <source media="(max-width: 759px)" srcSet={file('tall')} width={780} height={2480} />
+            <img src={file('wide')} width={1920} height={2400} alt={alt} loading="lazy" fetchPriority={first ? 'high' : 'auto'} decoding="async" />
+          </picture>
+        );
+      })}
     </span>
   );
 }
 
 export default function ProductPage() {
-  const { lang, root, to } = usePage();
+  const { lang, to, demo } = usePage();
   const p = product[lang];
-  const demo = (address: string) => `${root}demo/?lang=${lang}#${address}`;
   return (
     <Shell>
       <div className="wrap prod__head">

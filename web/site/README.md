@@ -15,7 +15,7 @@ npm run check      # typecheck + unit tests + production build
 npm audit          # dependency vulnerability check (SCA)
 npm run preview    # serve the production build from dist/
 node scripts/stills.mjs   # redraw the still pictures (dev server running)
-node scripts/screens.mjs      # retake the screenshots of the Product page (docs/96)
+node scripts/screens.mjs      # retake the screenshots of the Product page in both themes (docs/96)
 node scripts/crawl-demo.mjs   # walk through every screen of the demo
 ```
 
@@ -41,7 +41,8 @@ The site has no CI/CD (ADR-013, ADR-037). Run the checks locally and paste the r
 | `src/demo/demo.test.tsx` | Tests that the demo never shows a forbidden state and that the planner is optimal on small inputs. |
 | `src/components/` | Sections of the front page. `Stage` (the layer the live 3D is drawn on, with the labels over things in it), `Part` (a section pinned in front of a picture; `Still` is the picture used where the live one is not shown), `Hero` (opening and the forty-day story), `Days` (the same story as a list, only without the live picture), `Statement` (published ≠ verified: three lights in the hall, two of them go out), `Features` (four chapters, then what Aftory never does), `Planner` (the real solver in a product window), `Fleet`, `Orbit` (integrations as real buttons laid over the plaques), `Roles` (the same eight installations sorted by four questions), `Install` (the real commands from docs/49 typed next to a small server whose five units are the services of `deploy/compose.yaml`; a test compares both), `Pricing`, `LicenseDoc`, `Finale`, `SplitTitle`. |
 | `src/stage/` | The live 3D (docs/15 §4–§10), three.js with its own shaders, everything built from code. `show` (which part is on, the camera's spring, labels, quality by measured frame time), `engine` (floor mirror, HDR picture gathered from several frames, motion trail, depth of field, glow, film grade; four quality steps and fewer points while a slow card is moving the camera), `shots` (camera: a shot says what must be seen, the window and the measured text decide the rest), `hall` (opening, story, published ≠ verified, all installations; states come from `src/demo/story.ts`), `studio` (features, integrations, installation, license, finale), `models` + `geo` (racks, workstation, screens, release module, Afi's body), `kit` (rows of racks, light paths, screens), `screens` (Aftory's views drawn from `i18n.ts`), `afi` (Afi's face from `assets/mascot/afi.json`), `glsl` (shaders), `mode` (live, or still pictures), `stage.test.ts`. |
-| `public/stage/` | Still pictures of every scene, wide and tall, per language where something is written on them. Made by `scripts/stills.mjs` from the real page; run it again after changing a scene, a shot or a text on a screen (`npm run dev`, then `node scripts/stills.mjs [names]`). It also makes `public/og-image.png` (`share`). Needs Playwright and ffmpeg on the computer. |
+| `public/theme.js`, `src/theme.ts` | Light and dark theme. The script runs before the first paint: a stored choice, else the system. `theme.ts` is the switch in the top bar; only a choice that differs from the system is stored. |
+| `public/stage/` | Still pictures of every scene, wide and tall, in the dark theme and in the light one (`light/`), per language where something is written on them. Made by `scripts/stills.mjs` from the real page; run it again after changing a scene, a shot or a text on a screen (`npm run dev`, then `node scripts/stills.mjs [names]`, with `THEMES=light` for one theme). It also makes `public/og-image.png` (`share`). Needs Playwright and ffmpeg on the computer. |
 | `render/` | Blender scenes for the social media kit and the contact Afi, built only from code: `lib`, `base`, `infra`, `module`, `panels`, `afi`, `hero`, `social`, `contact_afi`. Not used by the page's own pictures any more. Needs Blender 5.x as the `bpy` Python module (`pip install bpy==5.3.0`, Python 3.13). |
 | `src/links.ts` | Public links (repository, install guide, changelog). `HAS_RELEASE = false` makes every install button lead to the install section; set it to `true` with the first release and the buttons become "Download" to GitHub Releases. |
 | `src/prerender.tsx`, `scripts/prerender.mjs` | `npm run build` writes one HTML file per page and language. On the front page the text stays invisible in the browser until `main.tsx` draws the live page over it; the other pages show it at once. |
@@ -50,7 +51,7 @@ The site has no CI/CD (ADR-013, ADR-037). Run the checks locally and paste the r
 | `src/socials.ts` | Footer social icons. Paths from Simple Icons (CC0; LinkedIn from v10.4.0). The marks are trademarks of their owners; links point to each service's home page until Aftory has real profiles. |
 | `src/motion/` | `mq.ts` (media conditions), `pointer.ts` (the pointer for the contact Afi). |
 | `src/hooks/motion.ts` | Small DOM helpers: reveal on enter, opening at the section named in the address, pausing CSS loops off screen, in-view flag. |
-| `src/styles.css`, `src/stage.css` | Canonical tokens from docs/11, dark-first; the sections in front of the pictures. |
+| `src/styles.css`, `src/stage.css` | Canonical tokens from docs/11, both themes; the sections in front of the pictures. |
 
 Brand assets are imported from the repository root `assets/` (Aftermark, Afi Peak), not copied.
 

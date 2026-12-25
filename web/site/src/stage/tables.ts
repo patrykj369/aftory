@@ -35,20 +35,21 @@ export function grain() {
 /** The scale the tone is looked up on: 32 steps over 14 stops, dark first (GRADE_F does the reverse). */
 export const TONE = { size: 32, floor: 0.002, stops: 13.9657843 } as const;
 const PUNCH = 1.6, COLOUR = 1.32;   // more contrast and colour than the neutral look
+const DAY_PUNCH = 2.25;             // in a light room dark things have to stay dark
 /** AgX (Troy Sobotka), the fitted curve by Benjamin Wrensch: light in, colours of the screen out. */
-export function agx(r: number, g: number, b: number): [number, number, number] {
+export function agx(r: number, g: number, b: number, punch = PUNCH): [number, number, number] {
   const f = (v: number) => {
     const x = Math.min(1, Math.max(0, (Math.log2(Math.max(v, 1e-10)) + 12.47393) / 16.5)), a = x * x, q = a * a;
-    return Math.max(0, 15.5 * q * a - 40.14 * q * x + 31.96 * q - 6.868 * a * x + 0.4298 * a + 0.1191 * x - 0.00232) ** PUNCH;
+    return Math.max(0, 15.5 * q * a - 40.14 * q * x + 31.96 * q - 6.868 * a * x + 0.4298 * a + 0.1191 * x - 0.00232) ** punch;
   };
   const x = f(0.856627153315983 * r + 0.0951212405381588 * g + 0.0482516061458583 * b), y = f(0.137318972929847 * r + 0.761241990602591 * g + 0.101439036467562 * b), z = f(0.11189821299995 * r + 0.0767994186031903 * g + 0.811302368396859 * b);
   const l = 0.2126 * x + 0.7152 * y + 0.0722 * z, X = l + (x - l) * COLOUR, Y = l + (y - l) * COLOUR, Z = l + (z - l) * COLOUR, one = (v: number) => Math.min(1, Math.max(0, v));
   return [one(1.1271005818144368 * X - 0.11060664309660323 * Y - 0.016493938717834573 * Z), one(-0.1413297634984383 * X + 1.157823702216272 * Y - 0.016493938717834257 * Z), one(-0.14132976349843826 * X - 0.11060664309660294 * Y + 1.2519364065950405 * Z)];
 }
-export function tone() {
+export function tone(day = false) {
   const n = TONE.size, out = new Uint8Array(n * n * n * 4), light = Array.from({ length: n }, (_, i) => Math.max(0, 2 ** ((i / (n - 1)) * TONE.stops + Math.log2(TONE.floor)) - TONE.floor));
   let o = 0;
-  for (const b of light) for (const g of light) for (const r of light) { const c = agx(r, g, b); for (let k = 0; k < 3; k++) out[o++] = Math.round(c[k]! * 255); out[o++] = 255; }
+  for (const b of light) for (const g of light) for (const r of light) { const c = agx(r, g, b, day ? DAY_PUNCH : PUNCH); for (let k = 0; k < 3; k++) out[o++] = Math.round(c[k]! * 255); out[o++] = 255; }
   const tex = new Data3DTexture(out, n, n, n);
   tex.format = RGBAFormat; tex.type = UnsignedByteType; tex.minFilter = tex.magFilter = LinearFilter; tex.wrapS = tex.wrapT = tex.wrapR = ClampToEdgeWrapping; tex.needsUpdate = true;
   return tex;

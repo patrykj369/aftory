@@ -91,7 +91,9 @@ const client = (over: Partial<DependencyTrackClient> = {}): DependencyTrackClien
   getIntegrationStatus: vi.fn(() => Promise.reject(new ApiError(403))),
   listProducts: vi.fn(() =>
     Promise.resolve({
-      items: [{ id: 'prod1', externalId: 'lab-app', name: 'Lab App', archived: false, createdAt: '', archivedAt: null, releaseCount: 2, latestReleaseAt: null }],
+      items: [
+        { id: 'prod1', externalId: 'lab-app', name: 'Lab App', archived: false, createdAt: '', archivedAt: null, releaseCount: 2, latestReleaseAt: null },
+      ],
       page: { total: 1, nextCursor: null },
     }),
   ),
@@ -201,11 +203,24 @@ describe('DependencyTrackPanel', () => {
         enabled: true,
         baseUrl: connection.baseUrl,
         syncIntervalMinutes: 60,
-        mappings: [{ mappingId: 'm1', releaseId: 'r101', projectName: 'lab-app', state, lastSyncAt: '2026-12-03T11:00:01Z', lastSuccessAt: '2026-12-03T10:00:01Z',
-          lastError: 'server_error', consecutiveFailures: n, nextAttemptAt: '2026-12-03T11:10:01Z' }],
+        mappings: [
+          {
+            mappingId: 'm1',
+            releaseId: 'r101',
+            projectName: 'lab-app',
+            state,
+            lastSyncAt: '2026-12-03T11:00:01Z',
+            lastSuccessAt: '2026-12-03T10:00:01Z',
+            lastError: 'server_error',
+            consecutiveFailures: n,
+            nextAttemptAt: '2026-12-03T11:10:01Z',
+          },
+        ],
       },
     });
-    const failing = vi.fn(() => Promise.resolve([mapping({ lastError: 'server_error', lastSync: sync({ outcome: 'failed', error: 'server_error', findings: 0 }) })]));
+    const failing = vi.fn(() =>
+      Promise.resolve([mapping({ lastError: 'server_error', lastSync: sync({ outcome: 'failed', error: 'server_error', findings: 0 }) })]),
+    );
     renderPanel(['administrator'], client({ listDtMappings: failing, getIntegrationStatus: vi.fn(() => Promise.resolve(health('retrying', 2))) }));
     expect(await screen.findByText('Retrying by itself')).toBeTruthy();
     expect(screen.getByText(/Failed 2 times in a row; next attempt/)).toBeTruthy();
@@ -255,11 +270,7 @@ describe('DependencyTrackPanel', () => {
   });
 
   it('shows why the project list is missing instead of an empty list', async () => {
-    renderPanel(
-      ['security-manager'],
-      client({ listDtProjects: vi.fn(() => Promise.reject(new ApiError(502, 'HTTP 503.', undefined, 'server_error'))) }),
-      'pl',
-    );
+    renderPanel(['security-manager'], client({ listDtProjects: vi.fn(() => Promise.reject(new ApiError(502, 'HTTP 503.', undefined, 'server_error'))) }), 'pl');
     expect(await screen.findByText(/Nie udało się odczytać listy projektów. Serwer zgłosił błąd./)).toBeTruthy();
   });
 });

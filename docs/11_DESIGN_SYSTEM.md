@@ -2,30 +2,30 @@
 
 [Indeks](../README.md) · [Marka](10_BRAND_IDENTITY.md) · [UX](04_WORKFLOWS_UX.md)
 
-Status: znak, kanoniczna paleta i Afi Peak zaakceptowane; pozostałe szczegóły proponowanego systemu do akceptacji. Przywrócono wcześniejsze tokeny v0.5; dodatkowe kolory i efekty z odrzuconej strony v0.6 nie stanowią wymagań. Jeden język wizualny dla marketingu i produktu; marketing jest bardziej przestrzenny, UI operacyjne bardziej zwarte. Dark-first, bez obowiązkowego trybu jasnego w MVP; jasny motyw dopiero po zweryfikowaniu kontrastów i decyzji.
+Status: znak, kanoniczna paleta i Afi Peak zaakceptowane; pozostałe szczegóły proponowanego systemu do akceptacji. Przywrócono wcześniejsze tokeny v0.5; dodatkowe kolory i efekty z odrzuconej strony v0.6 nie stanowią wymagań. Jeden język wizualny dla marketingu i produktu; marketing jest bardziej przestrzenny, UI operacyjne bardziej zwarte. Dwa równorzędne motywy, ciemny i jasny, z przełącznikiem w aplikacji, demo i na stronie (decyzja właściciela z 2026-12-25, PSCP-138).
 
 ## Tokeny
 
-Decyzja właściciela z 2026-11-30 (PSCP-072, PR #3): strona, Afi i kolory stanów przechodzą na paletę **Cobalt Blue** („wszystko tworzymy w tejże kolorystyce”). Tabela pokazuje tokeny obowiązujące na stronie (`web/site/src/styles.css`); poprzednie wartości v0.7 w ostatniej kolumnie. Pliki kanoniczne w `assets/` nie zostały jeszcze przekolorowane (decyzja właściciela).
+Decyzja właściciela z 2026-11-30 (PSCP-072, PR #3): strona, Afi i kolory stanów przechodzą na paletę **Cobalt Blue** („wszystko tworzymy w tejże kolorystyce”). Od 2026-12-25 (PSCP-138) stany mają własne kolory: czerwony, bursztynowy, zielony; marka, przyciski i Afi zostają kobaltowe. Reguły stanów w [docs/63 §13](63_DESIGN_SYSTEM_UI.md). Tabela pokazuje tokeny strony (`web/site/src/styles.css`); aplikacja ma te same role w `src/Web/src/styles.css`, z ciemniejszymi kartami. Wartości v0.7 w ostatniej kolumnie. Pliki kanoniczne w `assets/` nie zostały jeszcze przekolorowane (decyzja właściciela).
 
-| Token | Wartość | Rola | Było (v0.7) |
-|---|---|---|---|
-| bg | #0B1220 | główne tło | #111210 |
-| surface | #14243D | karty i sidebar | #181A17 |
-| elevated | #1B2E4D | menu i szczegóły | #20231E |
-| border | #2A3E61 | delikatne obramowania | #33372E |
-| text | #F2F6FC | tekst | #F2F4ED |
-| muted | #A3B1C7 | tekst drugorzędny | #B0B8AA |
-| accent | #80B5FF | tekst i linie akcentu, focus, Afi | #D1EE91 |
-| accent-fill | #2968E8 | wypełnienie przycisku głównego | (accent) |
-| on-accent | #F2F6FC | napis na wypełnieniu akcentu | #151910 |
-| verified | #80B5FF | potwierdzone (z ikoną i słowem) | #9DDBB4 |
-| affected | #F2F6FC | dotknięte (biel z ikoną ostrzeżenia) | #FFAAA3 |
-| review | #94A3BB | niezweryfikowane / konflikt / nieaktualne | #E9C583 |
-| unknown | #7D8CA6 | stan nieznany | #B0B8C4 |
-| info | #5E92F5 | informacje | #A9C6EF |
+| Token | Ciemny | Jasny | Rola | Było (v0.7) |
+|---|---|---|---|---|
+| bg | #0B1220 | #FFFFFF | główne tło | #111210 |
+| surface | #14243D | #FFFFFF | karty i sidebar | #181A17 |
+| elevated | #1B2E4D | #DFE9FB | menu i szczegóły | #20231E |
+| border | #2A3E61 | #C6D2E6 | delikatne obramowania | #33372E |
+| text | #F2F6FC | #101C32 | tekst | #F2F4ED |
+| muted | #A3B1C7 | #4A5B78 | tekst drugorzędny | #B0B8AA |
+| accent | #80B5FF | #1D56C9 | tekst i linie akcentu, focus, Afi | #D1EE91 |
+| accent-fill | #2968E8 | #2968E8 | wypełnienie przycisku głównego | (accent) |
+| on-accent | #F2F6FC | #F2F6FC | napis na wypełnieniu akcentu | #151910 |
+| verified | #5FD3A2 | #0A6B4A | potwierdzone (z ikoną i słowem) | #9DDBB4 |
+| affected | #FF6B70 | #B01C28 | podatne, krytyczne, po terminie | #FFAAA3 |
+| review | #F2BD5C | #7D4A00 | niezweryfikowane / konflikt / nieaktualne | #E9C583 |
+| unknown | #8896B0 | #5B6A84 | stan nieznany | #B0B8C4 |
+| info | #7BA9F8 | #1D56C9 | informacje | #A9C6EF |
 
-Ponieważ paleta stanów jest wąska (odcienie niebieskiego i szarości), stan nigdy nie jest przekazywany samym kolorem: ikona i słowo są obowiązkowe wszędzie, gdzie pojawia się stan.
+Stan nigdy nie jest przekazywany samym kolorem: ikona i słowo są obowiązkowe wszędzie, gdzie pojawia się stan.
 
 Nie używamy akcentu marki jako jedynego oznaczenia bezpieczeństwa. Statusy domenowe mapować do wartości backendu, nie wyliczać w UI. Tekst i ikona zawsze niezależne od koloru. Nie nazywać całego klienta „secure”.
 

@@ -111,6 +111,7 @@ Nie przenosić tutaj prac tylko dlatego, że istnieje PoC.
 | PSCP-121 | Potwierdzona tożsamość podatności | 2026-12-25 | PR #125 (scalony 9e937ff) | Osoba potwierdza, że kilka numerów to jedna podatność; oceny, wpływ, kampanie, komunikaty i VEX liczą je razem, z historią i cofnięciem. ADR-038 (PROPOSED) jest otwarty na sprzeciw właściciela. Reguły: docs/30. Wyniki: opis PR |
 | PSCP-136 | Demo w `npm run dev` na Windows | 2026-12-25 | PR #127, merge 2f10fe3 | 70 strona; ścieżka sprawdzona regułami Windows i uruchomieniem na Linuksie |
 | PSCP-137 | Małe poprawki pracy z alertami i kampanią | 2026-12-25 | PR #128 | Prośba właściciela 2026-12-25. Dowody: opis PR #128 |
+| PSCP-138 | Kolory stanów, jasny motyw i przełącznik | 2026-12-25 | PR #129 (aplikacja i demo), PR #130 (strona) | Decyzja właściciela 2026-12-25: krytyczne na czerwono, dwa motywy, wszystko spójne. [docs/63 §13](docs/63_DESIGN_SYSTEM_UI.md), [docs/15 §2](docs/15_WEBSITE_ART_DIRECTION.md). Kontrast 4,5:1 sprawdzony w obu motywach; nie sprawdzono Firefoksa i Safari |
 
 ## Kontekst prac R&D poprzedzających MVP
 

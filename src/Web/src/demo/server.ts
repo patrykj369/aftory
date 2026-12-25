@@ -73,7 +73,10 @@ const narrowing: { path: RegExp; fields: Record<string, (item: Item, wanted: str
   { path: /^advisory-matches$/, fields: { state: among('state') } },
   { path: /^customer-notices$/, fields: { state: (n, wanted) => among('state')(n.notice as Item, wanted) } },
   { path: /^vulnerabilities$/, fields: { q: holds } },
-  { path: /^releases\/[^/]+\/findings$/, fields: { severity: is('severity'), state: (f, wanted) => (f.notReportedSince === null) === (wanted === 'reported'), q: holds } },
+  {
+    path: /^releases\/[^/]+\/findings$/,
+    fields: { severity: is('severity'), state: (f, wanted) => (f.notReportedSince === null) === (wanted === 'reported'), q: holds },
+  },
   { path: /^sbom-revisions\/[^/]+\/components$/, fields: { q: holds } },
   { path: /^sources\/[^/]+\/observations$/, fields: { validation: is('validation') } },
   { path: /^api-tokens$/, fields: { all: () => true } },
@@ -100,11 +103,22 @@ export function createServer(recording: Recording, locale: () => Locale, now: ()
   for (const [address, answer] of Object.entries(recording.get)) {
     const [path = '', query = ''] = address.split('?', 2);
     const drop = [...paging, ...(/^(security-alerts|advisory-matches)$/.test(path) ? ['state'] : [])];
-    kept.set(nameOf(path, [...new URLSearchParams(query)].filter(([k]) => !drop.includes(k))), answer);
+    kept.set(
+      nameOf(
+        path,
+        [...new URLSearchParams(query)].filter(([k]) => !drop.includes(k)),
+      ),
+      answer,
+    );
   }
 
   const polish = new Map(Object.entries(recording.polish));
-  const said = (text: string) => polish.get(text) ?? text.split(' · ').map((part) => polish.get(part) ?? part).join(' · ');
+  const said = (text: string) =>
+    polish.get(text) ??
+    text
+      .split(' · ')
+      .map((part) => polish.get(part) ?? part)
+      .join(' · ');
   const inLanguage = (body: unknown): unknown => {
     if (locale() !== 'pl') return body;
     return JSON.parse(JSON.stringify(body), (_, value: unknown) => (typeof value === 'string' ? said(value) : value));
@@ -118,7 +132,12 @@ export function createServer(recording: Recording, locale: () => Locale, now: ()
   function read(path: string, params: URLSearchParams): Answer {
     const rule = narrowing.find((n) => n.path.test(path));
     const narrow = [...params].filter(([k]) => rule && k in rule.fields);
-    const found = kept.get(nameOf(path, [...params].filter(([k]) => !paging.includes(k) && !(rule && k in rule.fields))));
+    const found = kept.get(
+      nameOf(
+        path,
+        [...params].filter(([k]) => !paging.includes(k) && !(rule && k in rule.fields)),
+      ),
+    );
     if (found === undefined) return files.test(path) ? { status: 404, refused: 'file' } : { status: 404 };
     if (narrow.length === 0 && !params.has('limit')) return { status: 200, body: found };
 
@@ -215,7 +234,9 @@ export function createServer(recording: Recording, locale: () => Locale, now: ()
     const tasks = p.result.steps.map((step) => {
       const where = snapshot.gaps.find((g) => g.installationId === step.installationId)?.installationExternalId;
       const title = step.installationId && where ? `${step.actionName} · ${where}` : step.actionName;
-      const open = at<CampaignDetail>(`campaigns/${p.campaignId}`).tasks.find((t) => t.planId && t.title === title && (t.status === 'open' || t.status === 'in_progress'));
+      const open = at<CampaignDetail>(`campaigns/${p.campaignId}`).tasks.find(
+        (t) => t.planId && t.title === title && (t.status === 'open' || t.status === 'in_progress'),
+      );
       return (
         open ??
         addTask(p.campaignId, {
@@ -283,7 +304,8 @@ export function createServer(recording: Recording, locale: () => Locale, now: ()
     answer(method: string, address: string, body: unknown = {}): Answer {
       const [path = '', query = ''] = address.split('?', 2);
       if (path === 'auth/csrf') return { status: 200, body: { token: 'demo' } };
-      const result = method === 'GET' ? read(decodeURIComponent(path), new URLSearchParams(query)) : write(method, decodeURIComponent(path), (body ?? {}) as Item);
+      const result =
+        method === 'GET' ? read(decodeURIComponent(path), new URLSearchParams(query)) : write(method, decodeURIComponent(path), (body ?? {}) as Item);
       return result.body === undefined ? result : { ...result, body: inLanguage(result.body) };
     },
   };

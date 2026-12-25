@@ -9,6 +9,7 @@ import { Check } from 'lucide-react';
 import type { Copy } from '../i18n';
 import type { NodeState } from '../demo/ledger';
 import type { Show } from '../stage/show';
+import { useLight } from '../theme';
 import { giveUp, graphics, setMode, useMode } from '../stage/mode';
 import { StatusIcon } from './Status';
 
@@ -28,7 +29,7 @@ const fonts = () => Promise.race([
 
 export default function Stage({ t }: { t: Copy }) {
   const host = useRef<HTMLDivElement | null>(null);
-  const mode = useMode(), on = mode !== 'still';
+  const mode = useMode(), on = mode !== 'still', light = useLight();
   const d = t.days, f = t.fleet;
 
   useEffect(() => {
@@ -43,7 +44,7 @@ export default function Stage({ t }: { t: Copy }) {
         if (!gl) { giveUp('no graphics card'); return; }
         const [{ Show: Live }] = await Promise.all([import('../stage/show'), fonts()]);
         if (dead) return;
-        show = new Live(el, canvas, gl, t, giveUp);
+        show = new Live(el, canvas, gl, t, giveUp, light);
         if (import.meta.env.DEV) (window as unknown as { stage: Show }).stage = show;
         await show.open();
         if (!dead) setMode('live');
@@ -52,7 +53,7 @@ export default function Stage({ t }: { t: Copy }) {
     // after the first paint
     const raf = requestAnimationFrame(() => setTimeout(() => { if (!dead) void start(); }, 0));
     return () => { dead = true; cancelAnimationFrame(raf); show?.close(); canvas.remove(); el.classList.remove('is-live'); };
-  }, [on, t]);
+  }, [on, t, light]);
 
   // the sections change their height with the mode: stay at the one being read
   const place = useRef<{ el: Element; mode: boolean } | null>(null);

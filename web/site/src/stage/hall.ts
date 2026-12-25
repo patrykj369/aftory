@@ -89,10 +89,7 @@ const seen: V3 = [0, 2.1, 6];
 export class Hall implements World {
   readonly scene = new Scene();
   readonly env; readonly movers: Mesh[];
-  readonly look: Look = {
-    fog: [0.0004, 0.0009, 0.0024, 0.03], glow: [0.0075, 0.026, 0.088, 0.5], glowDir: [-0.78, 0.02, -0.62],
-    room: [[-26, 0, -26], [26, 4.6, 16], [2, 1.5, 3]], expo: 2.2,
-  };
+  readonly look: Look;
   private rows: Racks;
   private lamps: InstancedBufferAttribute; private lampMesh: InstancedMesh; private lampGain; private beamGain; private solid; private deskMat; private bigMat;
   private path: Path; private branch: Path; private home: Path; private sparks: Spark[];
@@ -104,7 +101,10 @@ export class Hall implements World {
   private told = 0; private last = 0; private said = 0;
 
   constructor(private e: Engine, private t: Copy) {
-    this.env = e.room([2, 1.5, 3], [0.005, 0.008, 0.016], [52, 4.7, 42], [0, 2.3, -5], [
+    const room = [[-26, 0, -26], [26, 4.6, 16], [2, 1.5, 3]] as const;
+    this.look = e.day ? { fog: [10.5, 11.2, 12.2, 0.0095], glow: [11.6, 12, 12.6, 0.5], glowDir: [-0.78, 0.02, -0.62], room, expo: 2 }
+      : { fog: [0.0004, 0.0009, 0.0024, 0.03], glow: [0.0075, 0.026, 0.088, 0.5], glowDir: [-0.78, 0.02, -0.62], room, expo: 2.2 };
+    this.env = e.room([2, 1.5, 3], e.day ? [0.95, 1.08, 1.3] : [0.005, 0.008, 0.016], [52, 4.7, 42], [0, 2.3, -5], [
       ...Array.from({ length: 9 }, (_, k) => [[46, 0.05, 0.16], [0, 4.55, 6.4 - k * 2.6], [9, 10.6, 13]] as [V3, V3, V3]),
       [[0.2, 3.4, 30], [-25.6, 2.2, -8], [0.2, 0.55, 1.5]], [[30, 3.6, 0.2], [-10, 2.4, -25.6], [0.14, 0.4, 1.1]],   // the glow at the far end
       [[50, 2.4, 0.2], [0, 3.2, 15.6], [0.5, 0.62, 0.86]], [[8, 3.2, 0.2], [13, 2.6, 15.4], [2.6, 3.0, 3.6]], [[0.2, 3.0, 12], [25.6, 2.6, 6], [1.6, 1.9, 2.5]],
@@ -308,7 +308,7 @@ export class Hall implements World {
       const on = seg(p, -0.8, -0.16), beat = on < 0.3 && !s ? 4 : 2 + lost, dim = 1 + 0.25 * smooth(on) - 0.56 * smooth(out[1]) - 0.37 * smooth(out[2]);
       // the lamps above give way to the counts, and with every confirmation that is lost the hall gets darker
       this.light({ ...c, intro: 99 }, dim, (1 - 0.8 * smooth(on)) * dim); this.haze();
-      const far = this.e.shared.uFogB!.value as Vector4, near = this.e.shared.uFog!.value as Vector4, w = Math.min(1, 0.4 + 0.6 * dim); far.set(far.x * w, far.y * w, far.z * w, far.w); near.set(near.x * w, near.y * w, near.z * w, near.w);
+      const far = this.e.shared.uFogB!.value as Vector4, near = this.e.shared.uFog!.value as Vector4, w = this.e.day ? 1 : Math.min(1, 0.4 + 0.6 * dim); far.set(far.x * w, far.y * w, far.z * w, far.w); near.set(near.x * w, near.y * w, near.z * w, near.w);
       this.furnish(1); this.solid.uniforms.uTop!.value = mix(1.2, 5, on); this.solid.uniforms.uPath!.value.w = 1 - 0.8 * smooth(out[1]);
       this.rows.each(0, FRONT.length, (x, _z, n, o) => {
         blend(GLOW.affected, GLOW.fixed, smooth(seg(on * 1.5 - x / 16, 0, 0.3)), o);
