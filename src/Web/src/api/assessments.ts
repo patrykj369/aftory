@@ -30,7 +30,8 @@ export interface Assessment {
 
 export interface AssessmentOverview {
   vulnerabilityId: string;
-  state: 'unassessed' | 'draft' | 'review_required' | 'approved';
+  /** `disagree`: confirmed identifiers carry different approved assessments, so nothing counts until a new one (PSCP-121). */
+  state: 'unassessed' | 'draft' | 'review_required' | 'approved' | 'disagree';
   effectiveOutcome: Outcome;
   findings: { reported: number; notReported: number };
   highestSeverity: Severity | null;
@@ -39,7 +40,7 @@ export interface AssessmentOverview {
   /** KEV and EPSS of the vulnerability; orders the list only (PSCP-083). */
   exploitation?: Exploitation | null;
   /** Other identifiers a source links by an alias, with their approved assessment of this release (PSCP-120). */
-  linked?: { vulnerabilityId: string; approved: Assessment | null }[];
+  linked?: { vulnerabilityId: string; approved: Assessment | null; confirmed?: boolean }[];
 }
 
 export interface AssessmentList {

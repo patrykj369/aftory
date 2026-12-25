@@ -9,6 +9,7 @@ using Aftory.Domain.Products;
 using Aftory.Domain.Time;
 using Aftory.Infrastructure.Campaigns;
 using Aftory.Infrastructure.Evidence;
+using Aftory.Infrastructure.Findings;
 using Aftory.Infrastructure.Persistence;
 using Aftory.Infrastructure.Persistence.Configurations;
 using Microsoft.EntityFrameworkCore;
@@ -21,7 +22,8 @@ namespace Aftory.Infrastructure.Questions;
 /// scope, writes nothing, and never takes SQL, a filter expression or free text. A unit without a decided state is
 /// counted as undecided and shown first after the matches, never dropped (docs/05). Works the same with AI off.
 /// </summary>
-public sealed class DataQuestions(AftoryDbContext db, Exposure exposure, FleetEvaluator fleet, NodeEvaluator nodes, CampaignClosure closure, IClock clock)
+public sealed class DataQuestions(AftoryDbContext db, Exposure exposure, FleetEvaluator fleet, NodeEvaluator nodes, CampaignClosure closure,
+    JoinedVulnerabilities joined, IClock clock)
 {
     public const int MaxInstallations = 2000;
     public const int MaxVulnerabilities = 20;
@@ -170,13 +172,15 @@ public sealed class DataQuestions(AftoryDbContext db, Exposure exposure, FleetEv
         }
         else
         {
-            var affected = await db.Assessments.AsNoTracking()
+            // Identifiers a person joined count once, under the primary one.
+            var candidates = await db.Assessments.AsNoTracking()
                 .Where(a => a.Status == AssessmentStatus.Approved && a.Outcome == AssessmentOutcome.Affected
                     && db.Releases.Any(r => r.Id == a.ReleaseId && (scope.ProductId == null || r.ProductId == scope.ProductId)
                         && db.Installations.Any(i => i.ProductId == r.ProductId && (scope.CustomerId == null || i.CustomerId == scope.CustomerId))))
-                .Select(a => a.VulnerabilityId).Distinct()
-                .Join(db.Vulnerabilities, a => a, v => v.Id, (_, v) => new { v.Id, v.Identifier })
-                .OrderByDescending(v => v.Identifier).ToListAsync(ct);
+                .Select(a => a.VulnerabilityId).Distinct().ToListAsync(ct);
+            var primaries = (await joined.GroupsAsync(candidates, ct)).Values.Select(g => g.PrimaryId).Distinct().ToList();
+            var affected = await db.Vulnerabilities.AsNoTracking().Where(v => primaries.Contains(v.Id))
+                .Select(v => new { v.Id, v.Identifier }).OrderByDescending(v => v.Identifier).ToListAsync(ct);
             if (affected.Count > MaxVulnerabilities)
             {
                 limits.Add(new(DataLimits.VulnerabilitiesTruncated, affected.Count - MaxVulnerabilities));
@@ -201,19 +205,22 @@ public sealed class DataQuestions(AftoryDbContext db, Exposure exposure, FleetEv
         var labels = await LabelsAsync(running, ct);
         var vulnerabilityIds = vulnerabilities.Keys.ToList();
         // A release a person assessed as fixed is named as the way out; it says nothing about what runs anywhere.
-        var fixes = (await db.Assessments.AsNoTracking()
-                .Where(a => a.Status == AssessmentStatus.Approved && a.Outcome == AssessmentOutcome.Fixed && vulnerabilityIds.Contains(a.VulnerabilityId))
-                .Join(db.Releases.Where(r => productIds.Contains(r.ProductId)), a => a.ReleaseId, r => r.Id,
-                    (a, r) => new { a.VulnerabilityId, r.ProductId, r.ExternalId, r.VersionLabel, r.RegisteredAt }).ToListAsync(ct))
-            .GroupBy(x => (x.VulnerabilityId, x.ProductId)).ToDictionary(g => g.Key, g => g.OrderByDescending(x => x.RegisteredAt).First());
+        var candidateReleases = await db.Releases.AsNoTracking().Where(r => productIds.Contains(r.ProductId))
+            .Select(r => new { r.Id, r.ProductId, r.ExternalId, r.VersionLabel, r.RegisteredAt }).ToDictionaryAsync(r => r.Id, ct);
+        var fixes = (await joined.AssessmentsAsync(vulnerabilityIds, null, ct))
+            .Where(a => a.Value.Outcome == AssessmentOutcome.Fixed && candidateReleases.ContainsKey(a.Key.ReleaseId))
+            .Select(a => (a.Key.VulnerabilityId, Release: candidateReleases[a.Key.ReleaseId]))
+            .GroupBy(x => (x.VulnerabilityId, x.Release.ProductId)).ToDictionary(g => g.Key, g => g.Select(x => x.Release).OrderByDescending(r => r.RegisteredAt).First());
 
         // Reported by a scanner for a release that runs somewhere, but no person has assessed it yet: outside this answer.
         if (vulnerability is null)
         {
-            var open = await db.Findings.AsNoTracking()
-                .Where(f => running.Contains(f.ReleaseId) && f.NotReportedSince == null
-                    && !db.Assessments.Any(a => a.ReleaseId == f.ReleaseId && a.VulnerabilityId == f.VulnerabilityId && a.Status == AssessmentStatus.Approved))
-                .Select(f => f.VulnerabilityId).Distinct().CountAsync(ct);
+            var reported = await db.Findings.AsNoTracking().Where(f => running.Contains(f.ReleaseId) && f.NotReportedSince == null)
+                .Select(f => new { f.VulnerabilityId, f.ReleaseId }).Distinct().ToListAsync(ct);
+            var groups = await joined.GroupsAsync([.. reported.Select(f => f.VulnerabilityId)], ct);
+            var decided = await joined.AssessmentsAsync([.. groups.Keys], running, ct);
+            var open = reported.Where(f => decided.GetValueOrDefault((f.VulnerabilityId, f.ReleaseId))?.Outcome is null)
+                .Select(f => groups[f.VulnerabilityId].PrimaryId).Distinct().Count();
             if (open > 0)
             {
                 limits.Add(new(DataLimits.UnassessedVulnerabilities, open));
@@ -501,16 +508,18 @@ public sealed class DataQuestions(AftoryDbContext db, Exposure exposure, FleetEv
         }
 
         var ids = releases.Select(r => r.Id).ToList();
-        var assessments = (await db.Assessments.AsNoTracking().Where(a => ids.Contains(a.ReleaseId) && a.VulnerabilityId == vulnerability.Id
-                && a.Status != AssessmentStatus.Superseded).ToListAsync(ct)).ToLookup(a => a.ReleaseId);
-        var reported = (await db.Findings.AsNoTracking().Where(f => ids.Contains(f.ReleaseId) && f.VulnerabilityId == vulnerability.Id && f.NotReportedSince == null)
+        var same = (await joined.GroupAsync(vulnerability.Id, ct)).Ids;
+        var counting = await joined.AssessmentsAsync(vulnerability.Id, ids, ct);
+        var drafts = (await db.Assessments.AsNoTracking().Where(a => ids.Contains(a.ReleaseId) && same.Contains(a.VulnerabilityId) && a.Status == AssessmentStatus.Draft)
+            .Select(a => a.ReleaseId).Distinct().ToListAsync(ct)).ToHashSet();
+        var reported = (await db.Findings.AsNoTracking().Where(f => ids.Contains(f.ReleaseId) && same.Contains(f.VulnerabilityId) && f.NotReportedSince == null)
             .Select(f => f.ReleaseId).Distinct().ToListAsync(ct)).ToHashSet();
         int found = 0, undecided = 0, clear = 0;
         var breakdown = new Dictionary<string, int>();
         var rows = new List<DataRow>();
         foreach (var r in releases)
         {
-            var (assessment, standing) = Assessed(assessments[r.Id]);
+            var (assessment, standing) = Assessed(counting.GetValueOrDefault(r.Id), drafts.Contains(r.Id));
             found += standing == DataStandings.Found ? 1 : 0;
             undecided += standing == DataStandings.Undecided ? 1 : 0;
             clear += standing == DataStandings.Clear ? 1 : 0;
@@ -530,21 +539,17 @@ public sealed class DataQuestions(AftoryDbContext db, Exposure exposure, FleetEv
     }
 
     /// <summary>What the assessments of one release say: only an approved one decides (docs/05 §4.3).</summary>
-    private static (string Assessment, string Standing) Assessed(IEnumerable<Assessment> assessments)
+    private static (string Assessment, string Standing) Assessed(EffectiveAssessment? assessment, bool draft) => assessment switch
     {
-        var all = assessments.OrderByDescending(a => a.Revision).ToList();
-        if (all.FirstOrDefault(a => a.Status == AssessmentStatus.Approved) is { } approved)
+        { Outcome: { } outcome } => (W(outcome), outcome switch
         {
-            return (W(approved.Outcome), approved.Outcome switch
-            {
-                AssessmentOutcome.Affected => DataStandings.Found,
-                AssessmentOutcome.Fixed or AssessmentOutcome.NotAffected => DataStandings.Clear,
-                _ => DataStandings.Undecided,
-            });
-        }
-
-        return (all.Any(a => a.Status == AssessmentStatus.ReviewRequired) ? "review_required" : all.Count > 0 ? "draft" : "not_assessed", DataStandings.Undecided);
-    }
+            AssessmentOutcome.Affected => DataStandings.Found,
+            AssessmentOutcome.Fixed or AssessmentOutcome.NotAffected => DataStandings.Clear,
+            _ => DataStandings.Undecided,
+        }),
+        { ReviewRequired: true } => ("review_required", DataStandings.Undecided),
+        _ => (draft ? "draft" : "not_assessed", DataStandings.Undecided),
+    };
 
     // ---------------------------------------------------------------- what blocks closing a campaign
 
@@ -754,15 +759,16 @@ public sealed class DataQuestions(AftoryDbContext db, Exposure exposure, FleetEv
         }
 
         var ids = reported.Select(r => r.Id).Distinct().ToList();
-        var assessments = (await db.Assessments.AsNoTracking().Where(a => a.ReleaseId == import.ReleaseId && ids.Contains(a.VulnerabilityId)
-                && a.Status != AssessmentStatus.Superseded).ToListAsync(ct)).ToLookup(a => a.VulnerabilityId);
+        var counting = await joined.AssessmentsAsync(ids, [import.ReleaseId], ct);
+        var drafts = (await db.Assessments.AsNoTracking().Where(a => a.ReleaseId == import.ReleaseId && ids.Contains(a.VulnerabilityId) && a.Status == AssessmentStatus.Draft)
+            .Select(a => a.VulnerabilityId).Distinct().ToListAsync(ct)).ToHashSet();
         int found = 0, undecided = 0, clear = 0;
         var breakdown = new Dictionary<string, int>();
         var rows = new List<DataRow>();
         foreach (var g in reported.GroupBy(r => r.Id).OrderBy(g => g.Min(x => x.Severity)).ThenBy(g => g.First().Identifier, StringComparer.Ordinal))
         {
             var first = g.OrderBy(x => x.Severity).First();
-            var (assessment, standing) = Assessed(assessments[g.Key]);
+            var (assessment, standing) = Assessed(counting.GetValueOrDefault((g.Key, import.ReleaseId)), drafts.Contains(g.Key));
             found += standing == DataStandings.Found ? 1 : 0;
             undecided += standing == DataStandings.Undecided ? 1 : 0;
             clear += standing == DataStandings.Clear ? 1 : 0;

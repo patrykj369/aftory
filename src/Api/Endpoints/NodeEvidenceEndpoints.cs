@@ -4,6 +4,7 @@ using Aftory.Api.Auth;
 using Aftory.Api.Http;
 using Aftory.Domain.Identity;
 using Aftory.Infrastructure.Evidence;
+using Aftory.Infrastructure.Findings;
 using Aftory.Infrastructure.Persistence;
 using Aftory.Infrastructure.Persistence.Configurations;
 using Microsoft.EntityFrameworkCore;
@@ -29,7 +30,7 @@ internal static class NodeEvidenceEndpoints
 
     public static IEndpointRouteBuilder MapNodeEvidenceEndpoints(this IEndpointRouteBuilder app)
     {
-        app.MapGet("/api/v1/nodes/{nodeId:guid}/evidence-state", async (Guid nodeId, string? vulnerabilityId, NodeEvaluator evaluator, AftoryDbContext db,
+        app.MapGet("/api/v1/nodes/{nodeId:guid}/evidence-state", async (Guid nodeId, string? vulnerabilityId, NodeEvaluator evaluator, JoinedVulnerabilities joined, AftoryDbContext db,
                 CancellationToken ct) =>
             {
                 var current = await evaluator.CurrentAsync([nodeId], ct);
@@ -48,10 +49,11 @@ internal static class NodeEvidenceEndpoints
                         return Problems.Validation("vulnerabilityId", "Not a vulnerability known to this organisation.");
                     }
 
-                    var (assessment, outcome) = evidence.Result.ReleaseId is { } release
-                        ? await evaluator.ApprovedAsync(release, v.Id, ct)
-                        : (null, null);
-                    var (state, reason) = NodeEngine.Operational(evidence.Result, outcome);
+                    var effective = evidence.Result.ReleaseId is { } release
+                        ? (await joined.AssessmentsAsync(v.Id, [release], ct)).GetValueOrDefault(release)
+                        : null;
+                    var assessment = effective?.Outcome is null ? null : effective.Basis;
+                    var (state, reason) = NodeEngine.Operational(evidence.Result, effective);
                     vulnerability = new VulnerabilityStateDto(v.Identifier, SnakeEnumPublic.ToWire(state), reason,
                         assessment is null ? null : new AssessmentRef(assessment.Id, assessment.Revision, SnakeEnumPublic.ToWire(assessment.Outcome)));
                 }

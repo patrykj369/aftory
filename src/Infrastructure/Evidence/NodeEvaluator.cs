@@ -2,7 +2,6 @@
 
 using System.Text.Json;
 using Aftory.Domain.Evidence;
-using Aftory.Domain.Findings;
 using Aftory.Domain.InstalledBase;
 using Aftory.Domain.Platform;
 using Aftory.Domain.Time;
@@ -227,15 +226,6 @@ public sealed class NodeEvaluator(AftoryDbContext db, EvidencePolicies policies,
     public Task<List<NodeEvaluation>> HistoryAsync(Guid nodeId, int limit, CancellationToken ct) =>
         db.NodeEvaluations.AsNoTracking().Where(e => e.NodeId == nodeId).OrderByDescending(e => e.EvaluatedAt).ThenByDescending(e => e.Id)
             .Take(Math.Clamp(limit, 1, 100)).ToListAsync(ct);
-
-    /// <summary>The approved assessment outcome of a vulnerability for a release; null when none is approved (review required counts as none).</summary>
-    public async Task<(Assessment? Assessment, AssessmentOutcome? Outcome)> ApprovedAsync(Guid releaseId, Guid vulnerabilityId, CancellationToken ct)
-    {
-        var assessment = await db.Assessments.AsNoTracking()
-            .Where(a => a.ReleaseId == releaseId && a.VulnerabilityId == vulnerabilityId && a.Status == AssessmentStatus.Approved)
-            .OrderByDescending(a => a.Revision).FirstOrDefaultAsync(ct);
-        return (assessment, assessment?.Outcome);
-    }
 
     private async Task<Dictionary<Guid, List<EngineObservation>>> InputsAsync(Dictionary<Guid, (Guid Installation, Guid Tenant)> nodes,
         bool signedOfflineReports, CancellationToken ct)

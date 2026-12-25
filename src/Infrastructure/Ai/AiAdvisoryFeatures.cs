@@ -8,6 +8,7 @@ using Aftory.Domain.Communications;
 using Aftory.Domain.Identity;
 using Aftory.Infrastructure.Alerts;
 using Aftory.Infrastructure.Communications;
+using Aftory.Infrastructure.Findings;
 using Aftory.Infrastructure.Persistence;
 using Aftory.Infrastructure.Persistence.Configurations;
 using Microsoft.EntityFrameworkCore;
@@ -90,7 +91,7 @@ public sealed class AlertExplainFeature(AftoryDbContext db, AiOptions options) :
 
         var advisory = await db.Advisories.AsNoTracking().SingleAsync(a => a.Id == alert.AdvisoryId, ct);
         var product = await db.Products.AsNoTracking().Where(p => p.Id == alert.ProductId).Select(p => p.Name).SingleAsync(ct);
-        var (facts, scope) = await new AlertFactsReader(db).ReadAsync(alert, advisory, ct);
+        var (facts, scope) = await new AlertFactsReader(db, new JoinedVulnerabilities(db)).ReadAsync(alert, advisory, ct);
         var truncated = new List<string>();
         var summary = advisory.Summary;
         var budget = Math.Max(500, options.MaxContextChars - 4000);

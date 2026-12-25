@@ -9,6 +9,7 @@ using Aftory.Domain.Alerts;
 using Aftory.Domain.Identity;
 using Aftory.Domain.Notifications;
 using Aftory.Domain.Time;
+using Aftory.Infrastructure.Findings;
 using Aftory.Infrastructure.Persistence;
 using Aftory.Infrastructure.Platform;
 using Microsoft.AspNetCore.DataProtection;
@@ -348,7 +349,7 @@ public sealed partial class AlertService(AftoryDbContext db, ITenantScope scope,
                                where r.ProductId == alert.ProductId
                                orderby r.ExternalId, m.ComponentName
                                select new AlertScopeRow(r.Id, r.ExternalId, m.ComponentName, m.ComponentVersion, m.State, m.Id)).Take(500).ToListAsync(ct);
-        var (facts, _) = await new AlertFactsReader(db).ReadAsync(alert, view.Advisory, ct);
+        var (facts, _) = await new AlertFactsReader(db, new JoinedVulnerabilities(db)).ReadAsync(alert, view.Advisory, ct);
         return new(view, events, [.. deliveries.Select(d =>
         {
             var w = d.WebhookDeliveryId is { } wid && webhookDeliveries.TryGetValue(wid, out var x) ? x : null;

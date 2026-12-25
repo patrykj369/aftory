@@ -53,7 +53,7 @@ Każde zamknięcie i ponowne otwarcie dopisuje wpis do `campaign_status_events` 
 ## Ponowne otwarcie
 
 - **Ręcznie:** `POST /api/v1/campaigns/{id}/reopen` z powodem (operator, Security Manager, administrator). Działa tylko dla zamkniętej kampanii. 409, gdy dla tego produktu i podatności trwa już inna kampania.
-- **Automatycznie (FR-064):** zamknięta kampania jest sprawdzana ponownie po zdarzeniach `node.evaluated`, `assessment.approved`, `assessment.review_required`, `installation.scope_changed`, `policy.changed`, `source.trust_changed` i `campaign.exception_revoked`, ograniczonych do produktu, gdy zdarzenie go wskazuje. Dodatkowo worker co 5 minut (`Worker:CampaignReviewMinutes`) przegląda zamknięte kampanie wszystkich organizacji. Wyłapuje to wygaśnięcia, których nie ogłasza żadne zdarzenie: ważność dowodu i termin wyjątku.
+- **Automatycznie (FR-064):** zamknięta kampania jest sprawdzana ponownie po zdarzeniach `node.evaluated`, `assessment.approved`, `assessment.review_required`, `installation.scope_changed`, `policy.changed`, `source.trust_changed`, `vulnerability.identity_changed` i `campaign.exception_revoked`, ograniczonych do produktu, gdy zdarzenie go wskazuje. Dodatkowo worker co 5 minut (`Worker:CampaignReviewMinutes`) przegląda zamknięte kampanie wszystkich organizacji. Wyłapuje to wygaśnięcia, których nie ogłasza żadne zdarzenie: ważność dowodu i termin wyjątku.
 
 Kampania wraca do stanu `reopened`, gdy:
 

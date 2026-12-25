@@ -27,7 +27,7 @@ public class AssessmentTests(PostgresApiFactory factory) : IClassFixture<Postgre
     private sealed record Counts(int Reported, int NotReported);
     private sealed record Overview(string VulnerabilityId, string State, string EffectiveOutcome, Counts Findings, string? HighestSeverity,
         AssessmentDto? Current, AssessmentDto? Latest, LinkedAssessment[] Linked);
-    private sealed record LinkedAssessment(string VulnerabilityId, AssessmentDto? Approved);
+    private sealed record LinkedAssessment(string VulnerabilityId, AssessmentDto? Approved, bool Confirmed);
     private sealed record Linked(string VulnerabilityId, int AssessedReleases);
     private sealed record Exposures(Linked[] Linked);
     private sealed record ListOf<T>(T[] Items);

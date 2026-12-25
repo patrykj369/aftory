@@ -346,6 +346,16 @@ public class CrossTenantSweepTests(PostgresApiFactory factory) : IClassFixture<P
                 now(), '{adminUser}')
             """);
         ids["profiles:profileId"] = aiProfile.ToString();
+        // PSCP-121: two of B's records a person confirmed as one vulnerability.
+        ids["vulnerability-identities:identityId"] = Guid.NewGuid().ToString();
+        await factory.ExecuteAsOwnerAsync($"""
+            INSERT INTO aftory.vulnerabilities (id, tenant_id, identifier, namespace, first_seen_at)
+            SELECT gen_random_uuid(), '{tenant}', x, 'OTHER', now() FROM unnest(ARRAY['ISOB-1', 'ISOB-2']) AS x;
+            INSERT INTO aftory.vulnerability_identities (id, tenant_id, vulnerability_id, primary_id, reason, confirmed_at)
+            SELECT '{ids["vulnerability-identities:identityId"]}', '{tenant}', a.id, b.id, '{Marker} same', now()
+              FROM aftory.vulnerabilities a JOIN aftory.vulnerabilities b ON b.tenant_id = a.tenant_id AND b.identifier = 'ISOB-1'
+             WHERE a.tenant_id = '{tenant}' AND a.identifier = 'ISOB-2';
+            """);
         return (tenant, ids);
     }
 

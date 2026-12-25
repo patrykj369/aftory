@@ -18,6 +18,7 @@ the application shows it as text, never as HTML. Format and rules: docs/49 §6a.
 - Clearer words: one name for one thing across screens and reports, for example verification plan instead of Gap Planner and measurement instead of runtime observation.
 - A customer notice that cannot reach a customer links straight to that customer's contacts. INSTALL.md and RUNBOOK.md name the screens as they are called now.
 - Licence for companies: the bundle now holds the Aftory Community licence (AFTORY_COMMUNITY.en.md), free for up to 10 active installations once confirmed by email. SECURITY_INFORMATION.md states at least one year of support from the first public release.
+- One vulnerability under several identifiers: a security manager or administrator can confirm, with a reason, that for example a CVE and a GHSA are the same vulnerability. Assessments, impact, campaigns, notices and VEX then count them together. If their assessments differ, the state is unknown until a new one is approved. Nothing recorded changes, and the confirmation can be taken back.
 
 ### pl
 
@@ -28,6 +29,7 @@ the application shows it as text, never as HTML. Format and rules: docs/49 §6a.
 - Jaśniejsze słowa: jedna nazwa na jedną rzecz na ekranach i w raportach, na przykład plan weryfikacji zamiast planera luk i pomiar zamiast obserwacji runtime.
 - Komunikat, który nie dotrze do klienta, prowadzi prosto do kontaktów tego klienta. INSTALL.pl.md i RUNBOOK.pl.md nazywają ekrany tak, jak nazywają się teraz.
 - Licencja dla firm: w paczce jest licencja Aftory Community (AFTORY_COMMUNITY.md), bezpłatna do 10 aktywnych instalacji po potwierdzeniu e-mailem. SECURITY_INFORMATION.md podaje co najmniej rok wsparcia od pierwszego publicznego wydania.
+- Jedna podatność pod kilkoma numerami: menedżer bezpieczeństwa albo administrator może potwierdzić, z uzasadnieniem, że na przykład CVE i GHSA to ta sama podatność. Oceny, wpływ, kampanie, komunikaty i VEX liczą je wtedy razem. Gdy ich oceny się różnią, stan jest nieznany do czasu zatwierdzenia nowej. Zapisane dane się nie zmieniają, a potwierdzenie można cofnąć.
 
 ## 0.1.0-rc.1 (2026-12-24)
 

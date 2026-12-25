@@ -95,7 +95,7 @@ Hash pliku na dysku sam w sobie nie potwierdza aktywnej wersji, szczególnie po 
 3. Wybierz dopuszczalne obserwacje, nieprzeterminowane i obejmujące wymaganą metodę, tożsamość i manifest. Brak → pending/stale/unknown z przyczyną. Valid_until = minimum ważności źródła, obserwacji, polityki i innych zależności.
 4. Rozstrzygnij sprzeczności na podstawie udokumentowanej kolejności i zakresu. Współistniejące sprzeczne wiarygodne obserwacje bez potwierdzonej zmiany → conflict. Nie rozstrzygać wyłącznie przez last-write-wins. PoC używał okna 1 h; w MVP to parametr roboczy, nie jedyne kryterium konfliktu.
 5. Zidentyfikuj release na podstawie manifestu i tożsamości aktywnych artefaktów; numer wersji to wskazówka. Niezgodny lub niepełny manifest → unknown.
-6. Pobierz aktualną zaakceptowaną ocenę podatności dla release. Jeśli jej brak, jest przeterminowana lub wymaga review → unknown. W przeciwnym razie mapuj `fixed`, `not_affected`, `affected`.
+6. Pobierz aktualną zaakceptowaną ocenę podatności dla release. Jeśli jej brak, jest przeterminowana lub wymaga review → unknown. W przeciwnym razie mapuj `fixed`, `not_affected`, `affected`. Gdy osoba potwierdziła, że kilka identyfikatorów to jedna podatność (ADR-038), liczą się ich oceny razem: ocena pod numerem głównym zatwierdzona po połączeniu rozstrzyga, a różne pozostałe oceny → unknown z powodem `assessments_disagree` ([docs/30](30_IMPACT_VIEW.md)).
 7. Zapisz wynik pochodny z identyfikatorami wejść, wersją algorytmu/polityki, powodem i ważnością; obliczanie jest deterministyczne dla tych samych danych, czasu i polityki.
 
 ### 4.4 Agregacja instalacji

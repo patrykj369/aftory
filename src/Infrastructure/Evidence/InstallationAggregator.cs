@@ -31,6 +31,8 @@ public static class GapReasons
     public const string EvidenceNeedsReview = "evidence_needs_review";
     public const string AssessmentMissing = "assessment_missing";
     public const string AssessmentUnknown = "assessment_unknown";
+    /// <summary>Identifiers confirmed as one vulnerability carry different approved assessments of the release (ADR-038).</summary>
+    public const string AssessmentsDisagree = "assessments_disagree";
     public const string TopologyUnconfirmed = "topology_unconfirmed";
     public const string TopologyExpired = "topology_expired";
     public const string TopologyIncomplete = "topology_incomplete";
@@ -139,6 +141,7 @@ public static class InstallationAggregator
             "evidence_needs_review" => (GapReasons.EvidenceNeedsReview, GapResolutions.RestartAndMeasure),
             "no_approved_assessment" => (GapReasons.AssessmentMissing, GapResolutions.ApproveAssessment),
             "assessment_unknown" => (GapReasons.AssessmentUnknown, GapResolutions.ReviseAssessment),
+            "assessments_disagree" => (GapReasons.AssessmentsDisagree, GapResolutions.ReviseAssessment),
             _ => null,
         };
         if (gap is null)
@@ -146,7 +149,7 @@ public static class InstallationAggregator
             throw new InvalidOperationException($"No gap is defined for node reason '{node.Reason}'.");
         }
 
-        var release = gap.Value.Reason is GapReasons.AssessmentMissing or GapReasons.AssessmentUnknown ? node.Evidence.ReleaseId : null;
+        var release = gap.Value.Reason is GapReasons.AssessmentMissing or GapReasons.AssessmentUnknown or GapReasons.AssessmentsDisagree ? node.Evidence.ReleaseId : null;
         return new Gap(GapId(vulnerabilityId, installationId, node.NodeId, gap.Value.Reason), installationId, node.NodeId, gap.Value.Reason,
             gap.Value.Resolution, release);
     }

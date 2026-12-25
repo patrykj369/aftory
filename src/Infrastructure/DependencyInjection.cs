@@ -115,6 +115,8 @@ public static class DependencyInjection
         services.AddSingleton<Findings.FindingReportValidator>();
         services.AddScoped<IJobHandler, Findings.FindingImportHandler>();
         services.AddScoped<Findings.ReleaseAssessments>();
+        services.AddScoped<Findings.JoinedVulnerabilities>();
+        services.AddScoped<Findings.VulnerabilityIdentities>();
         services.AddScoped<IOutboxHandler, Findings.ReviewOnSbomRevision>();
         services.AddScoped<IOutboxHandler, Findings.ReviewOnFindingNotReported>();
         services.AddScoped<Evidence.SourceRegistry>();
@@ -190,7 +192,7 @@ public static class DependencyInjection
         services.AddScoped<Campaigns.Overview>();
         services.AddSingleton<Campaigns.CampaignReviewSweep>();
         foreach (var type in new[] { "node.evaluated", "assessment.approved", "assessment.review_required", "installation.scope_changed", "policy.changed",
-            "source.trust_changed", "campaign.exception_revoked" })
+            "source.trust_changed", "campaign.exception_revoked", "vulnerability.identity_changed" })
         {
             services.AddScoped<IOutboxHandler>(sp => new Campaigns.ReviewClosedCampaigns(sp.GetRequiredService<AftoryDbContext>(),
                 sp.GetRequiredService<Campaigns.CampaignClosure>(), type));

@@ -281,6 +281,7 @@ export type GapReason =
   | 'evidence_needs_review'
   | 'assessment_missing'
   | 'assessment_unknown'
+  | 'assessments_disagree'
   | 'topology_unconfirmed'
   | 'topology_expired'
   | 'topology_incomplete';

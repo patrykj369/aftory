@@ -211,6 +211,14 @@ export const auditActions: Record<string, Words> = {
   'vex.refused': w('Refused a VEX document', 'Odrzucono dokument VEX'),
   'webhook.changed': w('Changed a webhook', 'Zmieniono webhook'),
   'webhook.created': w('Added a webhook', 'Dodano webhook'),
+  'vulnerability.identity_confirmed': w(
+    'Confirmed that two identifiers are the same vulnerability',
+    'Potwierdzono, że dwa identyfikatory to ta sama podatność',
+  ),
+  'vulnerability.identity_revoked': w(
+    'Took back that two identifiers are the same vulnerability',
+    'Cofnięto potwierdzenie, że dwa identyfikatory to ta sama podatność',
+  ),
   'webhook.delivery_retried': w('Asked to send a webhook message again', 'Zlecono ponowną wysyłkę wiadomości webhooka'),
   'webhook.removed': w('Removed a webhook', 'Usunięto webhook'),
   'webhook.secret_rotated': w('Replaced a webhook’s secret', 'Wymieniono sekret webhooka'),
@@ -270,6 +278,7 @@ export const auditObjects: Record<string, Words> = {
   technical_file: w('Technical documentation', 'Dokumentacja techniczna'),
   tenant: w('Organisation', 'Organizacja'),
   user: w('User', 'Użytkownik'),
+  vulnerability: w('Vulnerability', 'Podatność'),
   vulnerability_report: w('Vulnerability report', 'Zgłoszenie podatności'),
   webhook: w('Webhook', 'Webhook'),
 };

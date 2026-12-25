@@ -67,6 +67,8 @@ public sealed class AuditObjects(AftoryDbContext db)
         ["public_advisory"] = new("public_advisory", (db, ids) => db.Set<PublicAdvisory>().Where(x => ids.Contains(x.Id)).Select(x => new Row(x.Id, x.TrackingId, x.Id))),
         ["cra_case"] = new("cra_case", (db, ids) => db.Set<CraCase>().Where(x => ids.Contains(x.Id))
             .Select(x => new Row(x.Id, x.Title ?? db.Vulnerabilities.Where(v => v.Id == x.VulnerabilityId).Select(v => v.Identifier).FirstOrDefault(), x.Id))),
+        // Its page is found by the identifier, not by a record id, so the name carries no link.
+        ["vulnerability"] = new(null, (db, ids) => db.Vulnerabilities.Where(x => ids.Contains(x.Id)).Select(x => new Row(x.Id, x.Identifier, null))),
         ["security_alert"] = new("security_alert", (db, ids) => db.Set<SecurityAlert>().Where(x => ids.Contains(x.Id))
             .Join(db.Products, x => x.ProductId, p => p.Id, (x, p) => new Row(x.Id, x.VulnerabilityId + ", " + p.Name, x.Id))),
         ["vulnerability_report"] = new("vulnerability_report", (db, ids) => db.Set<VulnerabilityReport>().Where(x => ids.Contains(x.Id)).Select(x => new Row(x.Id, x.Reference, x.Id))),

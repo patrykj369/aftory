@@ -38,7 +38,12 @@ public enum ApproveOutcome
 
 public sealed record ApproveResult(ApproveOutcome Outcome, Assessment? Assessment = null, string? Problem = null);
 
-/// <summary>One vulnerability of a release with what is known about it: findings and the assessment state.</summary>
+/// <summary>
+/// One vulnerability of a release with what is known about it: findings and the assessment state. Identifiers a person
+/// joined (ADR-038) are one row under the primary one; <c>Current</c> may then stand under another of them, named by
+/// <c>CurrentVulnerabilityId</c>, and is null while their approved decisions <c>Disagree</c>. <c>Latest</c> is the newest
+/// revision under the primary identifier, the one a new decision builds on.
+/// </summary>
 public sealed record AssessmentOverview(
     string VulnerabilityId,
     int ReportedFindings,
@@ -47,10 +52,15 @@ public sealed record AssessmentOverview(
     Assessment? Current,
     Assessment? Latest,
     ExploitSignal? Exploitation,
-    IReadOnlyList<LinkedAssessment> Linked);
+    IReadOnlyList<LinkedAssessment> Linked,
+    string? CurrentVulnerabilityId = null,
+    bool Disagree = false);
 
-/// <summary>Another identifier a source links by an alias (PSCP-120), with its approved assessment for this release, if any.</summary>
-public sealed record LinkedAssessment(string VulnerabilityId, Assessment? Approved);
+/// <summary>
+/// Another identifier a source links by an alias (PSCP-120), with its approved assessment for this release, if any;
+/// <c>Confirmed</c> when a person joined the two as one vulnerability.
+/// </summary>
+public sealed record LinkedAssessment(string VulnerabilityId, Assessment? Approved, bool Confirmed);
 
 /// <summary>
 /// Assessments of releases (FR-031/032, PSCP-015): revisions written by Security Managers and
@@ -58,7 +68,7 @@ public sealed record LinkedAssessment(string VulnerabilityId, Assessment? Approv
 /// A missing, draft or review-required assessment counts as unknown everywhere (docs/05 §4.3).
 /// </summary>
 public sealed partial class ReleaseAssessments(AftoryDbContext db, ITenantScope scope, AuditLog audit, Outbox outbox, IClock clock, ExploitDataService exploitData,
-    VulnerabilityLinks links)
+    VulnerabilityLinks links, JoinedVulnerabilities joined)
 {
     public const int MaxEvidenceRefs = 20;
 
@@ -84,20 +94,25 @@ public sealed partial class ReleaseAssessments(AftoryDbContext db, ITenantScope 
             })
             .ToListAsync(ct);
         var revisions = await db.Assessments.AsNoTracking().Where(a => a.ReleaseId == releaseId).ToListAsync(ct);
-        var ids = findings.Select(f => f.VulnerabilityId).Concat(revisions.Select(a => a.VulnerabilityId)).Distinct().ToList();
+        var groups = await joined.GroupsAsync([.. findings.Select(f => f.VulnerabilityId).Concat(revisions.Select(a => a.VulnerabilityId))], ct);
+        var rows = groups.Values.DistinctBy(g => g.PrimaryId).ToList();
+        var ids = rows.SelectMany(g => g.Ids).ToList();
         var names = await db.Vulnerabilities.AsNoTracking().Where(v => ids.Contains(v.Id)).ToDictionaryAsync(v => v.Id, v => v.Identifier, ct);
         var signals = await exploitData.SignalsAsync(ids, ct);
         var linked = await links.ForAsync(ids, [releaseId], ct);
 
-        return ids.Select(id =>
+        return rows.Select(group =>
             {
-                var f = findings.SingleOrDefault(x => x.VulnerabilityId == id);
-                var mine = revisions.Where(a => a.VulnerabilityId == id).OrderByDescending(a => a.Revision).ToList();
-                return new AssessmentOverview(names[id], f?.Reported ?? 0, f?.NotReported ?? 0, f?.Highest,
-                    mine.FirstOrDefault(a => a.Status is AssessmentStatus.Approved or AssessmentStatus.ReviewRequired), mine.FirstOrDefault(),
-                    signals.GetValueOrDefault(id),
-                    [.. linked[id].Select(l => new LinkedAssessment(l.Identifier,
-                        revisions.SingleOrDefault(a => a.VulnerabilityId == l.Id && a.Status == AssessmentStatus.Approved)))]);
+                var f = findings.Where(x => group.Ids.Contains(x.VulnerabilityId)).ToList();
+                var effective = AssessmentRules.Effective(revisions.Where(a => group.Ids.Contains(a.VulnerabilityId)), group.PrimaryId, group.ConfirmedAt);
+                return new AssessmentOverview(names[group.PrimaryId], f.Sum(x => x.Reported), f.Sum(x => x.NotReported), f.Min(x => x.Highest),
+                    effective.Basis, revisions.Where(a => a.VulnerabilityId == group.PrimaryId).MaxBy(a => a.Revision),
+                    ExploitPriority.Strongest(group.Ids.Select(id => signals.GetValueOrDefault(id)).OfType<ExploitSignal>()),
+                    [.. group.Ids.SelectMany(id => linked[id]).Where(l => l.Id != group.PrimaryId)
+                        .GroupBy(l => l.Id).Select(g => new LinkedAssessment(g.First().Identifier,
+                            revisions.SingleOrDefault(a => a.VulnerabilityId == g.Key && a.Status == AssessmentStatus.Approved), group.Ids.Contains(g.Key)))
+                        .OrderBy(l => l.VulnerabilityId, StringComparer.Ordinal)],
+                    effective.Basis is { } basis ? names[basis.VulnerabilityId] : null, effective.Disagree);
             })
             .OrderBy(o => Attention(o))
             // Within the same need for a decision, known exploitation and the EPSS score come before severity (PSCP-083).
@@ -108,7 +123,7 @@ public sealed partial class ReleaseAssessments(AftoryDbContext db, ITenantScope 
     }
 
     /// <summary>0 = needs a decision now (review required, or reported with no approved assessment), 1 = draft waiting, 2 = settled.</summary>
-    private static int Attention(AssessmentOverview o) => o.Current?.Status == AssessmentStatus.ReviewRequired || (o.Current is null && o.Latest is null) ? 0
+    private static int Attention(AssessmentOverview o) => o.Disagree || o.Current?.Status == AssessmentStatus.ReviewRequired || (o.Current is null && o.Latest is null) ? 0
         : o.Latest?.Status == AssessmentStatus.Draft ? 1
         : o.Current is null ? 0
         : 2;
@@ -144,6 +159,11 @@ public sealed partial class ReleaseAssessments(AftoryDbContext db, ITenantScope 
         if (errors.Count > 0)
         {
             return new(ReviseOutcome.Invalid, Errors: errors);
+        }
+
+        if (await CountedElsewhereAsync(vulnerabilityId, ct) is { } primary)
+        {
+            return new(ReviseOutcome.Invalid, Errors: new Dictionary<string, string> { ["vulnerabilityId"] = $"Confirmed as the same vulnerability as {primary}. Assess it there." });
         }
 
         for (var attempt = 0; ; attempt++)
@@ -231,6 +251,8 @@ public sealed partial class ReleaseAssessments(AftoryDbContext db, ITenantScope 
             return new(ApproveOutcome.NotFound);
         }
 
+        // A confirmation or its revocation waits for this decision, or this decision for it (ADR-038).
+        await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock_shared(hashtextextended({VulnerabilityIdentities.LockKey(assessment.TenantId)}, 0))", ct);
         // One decision at a time per release and vulnerability.
         await db.Database.ExecuteSqlAsync(
             $"SELECT pg_advisory_xact_lock(hashtextextended({$"assessment:{assessment.TenantId:N}:{assessment.ReleaseId:N}:{assessment.VulnerabilityId:N}"}, 0))", ct);
@@ -245,6 +267,12 @@ public sealed partial class ReleaseAssessments(AftoryDbContext db, ITenantScope 
         if (assessment.Status != AssessmentStatus.Draft || siblings.Any(a => a.Revision > assessment.Revision))
         {
             return new(ApproveOutcome.Conflict, assessment, "Only the latest revision can be approved, and only while it is a draft.");
+        }
+
+        var own = await db.Vulnerabilities.Where(v => v.Id == assessment.VulnerabilityId).Select(v => v.Identifier).SingleAsync(ct);
+        if (await CountedElsewhereAsync(own, ct) is { } primary)
+        {
+            return new(ApproveOutcome.Conflict, assessment, $"Confirmed as the same vulnerability as {primary}. Assess it there.");
         }
 
         if (await CurrentSbomRevisionAsync(assessment.ReleaseId, ct) != assessment.SbomRevisionId)
@@ -266,15 +294,14 @@ public sealed partial class ReleaseAssessments(AftoryDbContext db, ITenantScope 
         assessment.Status = AssessmentStatus.Approved;
         assessment.ApprovedAt = now;
         assessment.ApprovedBy = actor;
-        var identifier = await db.Vulnerabilities.Where(v => v.Id == assessment.VulnerabilityId).Select(v => v.Identifier).SingleAsync(ct);
         var before = previous.OrderByDescending(a => a.Revision).FirstOrDefault();
         audit.Add("assessment.approved", assessment.TenantId, objectType: "release", objectId: assessment.ReleaseId.ToString(),
-            details: new { assessmentId, vulnerabilityId = identifier, assessment.Revision, outcome = Wire(assessment.Outcome), previousOutcome = before is null ? null : Wire(before.Outcome) });
+            details: new { assessmentId, vulnerabilityId = own, assessment.Revision, outcome = Wire(assessment.Outcome), previousOutcome = before is null ? null : Wire(before.Outcome) });
         // Node and installation evaluations (PSCP-023/024) and campaigns (PSCP-030) are recomputed from this event (FR-032).
         outbox.Add("assessment.approved", assessment.TenantId, new
         {
             releaseId = assessment.ReleaseId,
-            vulnerabilityId = identifier,
+            vulnerabilityId = own,
             assessmentId,
             assessment.Revision,
             outcome = Wire(assessment.Outcome),
@@ -295,6 +322,8 @@ public sealed partial class ReleaseAssessments(AftoryDbContext db, ITenantScope 
         var approved = db.Assessments.Where(a => a.ReleaseId == releaseId && a.Status == AssessmentStatus.Approved);
         if (vulnerabilityIds is not null)
         {
+            // What a scanner says under one identifier of a joined vulnerability concerns the decision under the others.
+            vulnerabilityIds = [.. (await joined.GroupsAsync(vulnerabilityIds, ct)).Values.SelectMany(g => g.Ids).Distinct()];
             approved = approved.Where(a => vulnerabilityIds.Contains(a.VulnerabilityId));
         }
 
@@ -317,6 +346,10 @@ public sealed partial class ReleaseAssessments(AftoryDbContext db, ITenantScope 
 
         return flagged.Count;
     }
+
+    /// <summary>The primary identifier when a person joined this one with it: new decisions belong there. Null otherwise.</summary>
+    private async Task<string?> CountedElsewhereAsync(string vulnerabilityId, CancellationToken ct) =>
+        await joined.PrimaryAsync(vulnerabilityId, ct) is { } primary && primary.Identifier != vulnerabilityId ? primary.Identifier : null;
 
     private async Task<int> LatestRevisionAsync(Guid releaseId, string vulnerabilityId, CancellationToken ct) =>
         await db.Assessments.Where(a => a.ReleaseId == releaseId && db.Vulnerabilities.Any(v => v.Id == a.VulnerabilityId && v.Identifier == vulnerabilityId))

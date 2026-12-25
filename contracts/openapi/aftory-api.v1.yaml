@@ -5199,6 +5199,96 @@ paths:
         '400': { $ref: '#/components/responses/Problem' }
         default: { $ref: '#/components/responses/Problem' }
 
+  /vulnerabilities/{vulnerabilityId}/identity:
+    parameters:
+      - $ref: '#/components/parameters/Tenant'
+      - { name: vulnerabilityId, in: path, required: true, schema: { type: string, maxLength: 100 }, description: 'An identifier known to the organisation, such as CVE-2026-0001.' }
+    get:
+      tags: [Findings and assessments]
+      operationId: getVulnerabilityIdentity
+      summary: >-
+        Which identifiers a person confirmed as this vulnerability, which others a source links with it, and every confirmation,
+        revoked ones included (PSCP-121, ADR-038). Any member.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-121
+      responses:
+        '200':
+          description: The identity
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VulnerabilityIdentity' }
+        '404': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Findings and assessments]
+      operationId: confirmVulnerabilityIdentity
+      summary: >-
+        States that this identifier and `sameAs` are one vulnerability. Only for records a scanner or an advisory of the
+        organisation links (400 otherwise). From then on assessments, exposure, campaigns, notices, CRA cases and VEX exports
+        count them together under the primary identifier, that of the group one of them is already in, else the CVE. New
+        assessments are written under the primary identifier only. Different approved assessments give unknown until a new one
+        is approved. Nothing recorded is rewritten. 409 when they are already confirmed or both belong to other groups.
+        Administrator or Security Manager. Audited as vulnerability.identity_confirmed.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-121
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [sameAs, reason]
+              properties:
+                sameAs: { type: string, maxLength: 100 }
+                reason: { type: string, minLength: 10, maxLength: 2000 }
+      responses:
+        '200':
+          description: The identity after the confirmation
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VulnerabilityIdentity' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /vulnerability-identities/{identityId}/revoke:
+    post:
+      tags: [Findings and assessments]
+      operationId: revokeVulnerabilityIdentity
+      summary: >-
+        Takes one identifier out of the group again, with a reason. Each record counts by its own assessments from then on; the
+        confirmation stays in the history as revoked. 409 when it was revoked before. Administrator or Security Manager. Audited
+        as vulnerability.identity_revoked.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-121
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - { name: identityId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 10, maxLength: 2000 }
+      responses:
+        '200':
+          description: The identity of the primary identifier after the revocation
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VulnerabilityIdentity' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
   /exposures:
     get:
       tags: [Evidence]
@@ -9487,12 +9577,15 @@ components:
           description: Other identifiers a source links by an alias, each with its approved assessment for this release (PSCP-120).
           items:
             type: object
-            required: [vulnerabilityId]
+            required: [vulnerabilityId, confirmed]
             properties:
               vulnerabilityId: { type: string }
               approved: { oneOf: [{ $ref: '#/components/schemas/Assessment' }, { type: 'null' }] }
+              confirmed: { type: boolean, description: A person confirmed that both are one vulnerability (PSCP-121). }
         vulnerabilityId: { type: string }
-        state: { enum: [unassessed, draft, review_required, approved] }
+        state:
+          enum: [unassessed, draft, review_required, approved, disagree]
+          description: disagree when identifiers confirmed as one vulnerability have different approved assessments; the outcome is unknown until a new one is approved here.
         effectiveOutcome: { $ref: '#/components/schemas/AssessmentOutcome' }
         findings:
           type: object
@@ -9501,7 +9594,7 @@ components:
             reported: { type: integer, minimum: 0 }
             notReported: { type: integer, minimum: 0 }
         highestSeverity: { oneOf: [{ $ref: '#/components/schemas/Severity' }, { type: 'null' }] }
-        current: { oneOf: [{ $ref: '#/components/schemas/Assessment' }, { type: 'null' }], description: 'Approved or review_required revision.' }
+        current: { oneOf: [{ $ref: '#/components/schemas/Assessment' }, { type: 'null' }], description: 'The approved or review_required revision that counts. Its vulnerabilityId may be another confirmed identifier. Null while the state is disagree.' }
         latest: { oneOf: [{ $ref: '#/components/schemas/Assessment' }, { type: 'null' }] }
         exploitation: { oneOf: [{ $ref: '#/components/schemas/Exploitation' }, { type: 'null' }] }
 
@@ -11480,11 +11573,44 @@ components:
         all: { type: integer, description: Vulnerabilities known for the product or the organisation, whatever the filter. }
         toAssess: { type: integer, description: Those of them with at least one undecided release. }
         exploitSources: { $ref: '#/components/schemas/ExploitSources' }
-    LinkedVulnerability:
+    VulnerabilityIdentity:
       type: object
-      required: [vulnerabilityId, assessedReleases]
+      required: [vulnerabilityId, primaryId, identifiers, candidates, confirmations]
       properties:
         vulnerabilityId: { type: string }
+        primaryId: { type: string, description: The identifier the vulnerability is counted under. }
+        identifiers: { type: array, items: { type: string }, description: 'Every confirmed identifier, the primary one first; only the one asked about when nothing is confirmed.' }
+        candidates:
+          type: array
+          description: Other records a source links by an alias and nobody confirmed.
+          items:
+            type: object
+            required: [vulnerabilityId, differingReleases]
+            properties:
+              vulnerabilityId: { type: string }
+              differingReleases: { type: integer, minimum: 0, description: Releases with different approved assessments under the two; these would become unknown until a new decision. }
+        confirmations:
+          type: array
+          description: Newest first, at most 100, revoked ones included.
+          items:
+            type: object
+            required: [id, vulnerabilityId, primaryId, reason, confirmedAt]
+            properties:
+              id: { $ref: '#/components/schemas/Id' }
+              vulnerabilityId: { type: string }
+              primaryId: { type: string }
+              reason: { type: string }
+              confirmedAt: { type: string, format: date-time }
+              confirmedBy: { type: [string, 'null'], description: Name of the person. }
+              revokedAt: { type: [string, 'null'], format: date-time }
+              revokedBy: { type: [string, 'null'] }
+              revocationReason: { type: [string, 'null'] }
+    LinkedVulnerability:
+      type: object
+      required: [vulnerabilityId, assessedReleases, confirmed]
+      properties:
+        vulnerabilityId: { type: string }
+        confirmed: { type: boolean, description: A person confirmed that both are one vulnerability (PSCP-121); they are counted together. }
         assessedReleases: { type: integer, minimum: 0, description: Releases with an approved and definite assessment under this identifier; for an alert only those in its scope. }
     VulnerabilityListItem:
       type: object
@@ -11492,7 +11618,7 @@ components:
       properties:
         linked:
           type: array
-          description: Other identifiers the organisation knows that a source links by an alias (PSCP-120). Nothing is merged; their assessments do not count here.
+          description: Other identifiers the organisation knows that a source links by an alias (PSCP-120). A link alone merges nothing; assessments count here only for a confirmed one (PSCP-121).
           items: { $ref: '#/components/schemas/LinkedVulnerability' }
         vulnerabilityId: { type: string }
         severity:
@@ -11518,7 +11644,7 @@ components:
       properties:
         linked:
           type: array
-          description: Other identifiers the organisation knows that a source links by an alias (PSCP-120). Nothing is merged; their assessments do not count here.
+          description: Other identifiers the organisation knows that a source links by an alias (PSCP-120). A link alone merges nothing; assessments count here only for a confirmed one (PSCP-121).
           items: { $ref: '#/components/schemas/LinkedVulnerability' }
         vulnerabilityId: { type: string }
         scope: { type: integer, description: Installations in scope of the product and customer filters. }
@@ -11839,11 +11965,12 @@ components:
         nodeExternalId: { type: [string, 'null'] }
         reason:
           enum: [runtime_observation_missing, release_not_recognised, observation_stale, observation_invalidated, evidence_conflict,
-            evidence_needs_review, assessment_missing, assessment_unknown, topology_unconfirmed, topology_expired, topology_incomplete]
+            evidence_needs_review, assessment_missing, assessment_unknown, assessments_disagree, topology_unconfirmed, topology_expired,
+            topology_incomplete]
         resolution:
           enum: [measure_runtime, restart_and_measure, register_or_identify_release, approve_assessment, revise_assessment, confirm_topology]
         release:
-          description: The release whose assessment is missing or unknown; null for other gaps.
+          description: The release whose assessment is missing, unknown or not agreed between confirmed identifiers; null for other gaps.
           oneOf:
             - type: object
               required: [id, externalId, versionLabel]

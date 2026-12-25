@@ -10,13 +10,13 @@ import * as productsApi from '../api/products';
 import type { Product } from '../api/products';
 import { questionHref } from '../api/questions';
 import { summaryHref } from '../api/reporting';
-import { listVulnerabilities } from '../api/vulnerabilities';
+import * as vulnerabilitiesApi from '../api/vulnerabilities';
 import type { AiAssistClient } from '../components/AiAssist';
 import { RemediationAdvicePanel, type AdviceClient } from '../components/RemediationAdvicePanel';
 import { stateTag } from '../components/Exposure';
 import { ExploitBadge, ExploitSourcesLine } from '../components/Exploitation';
 import { KnownVulnerabilitiesPanel } from '../components/KnownVulnerabilitiesPanel';
-import { LinkedIdentifiers } from '../components/LinkedIdentifiers';
+import { IdentityPanel, type IdentityClient } from '../components/IdentityPanel';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
 import { Link, navigate, useSearchParam } from '../router';
@@ -24,13 +24,15 @@ import { canEditRegistry } from './Products';
 
 export type VulnerabilitiesClient = Pick<typeof impactApi, 'listExposures' | 'downloadExposures'> &
   Pick<typeof productsApi, 'listProducts'> &
-  Pick<typeof baseApi, 'listCustomers'> & { listVulnerabilities: typeof listVulnerabilities };
+  Pick<typeof baseApi, 'listCustomers'> &
+  Pick<typeof vulnerabilitiesApi, 'listVulnerabilities'> &
+  IdentityClient;
 
 const defaultClient: VulnerabilitiesClient = {
   ...impactApi,
   listProducts: productsApi.listProducts,
   listCustomers: baseApi.listCustomers,
-  listVulnerabilities,
+  ...vulnerabilitiesApi,
 };
 
 type Outcome = 'unknown' | 'failed' | { page: ExposurePage; items: ExposureRow[] };
@@ -265,7 +267,14 @@ export function Vulnerabilities({
               .replace('{decided}', String(decidedStates.reduce((n, s) => n + (result.page.totals[s] ?? 0), 0)))
               .replace('{undecided}', String(undecidedStates.reduce((n, s) => n + (result.page.totals[s] ?? 0), 0)))}
           </p>
-          <LinkedIdentifiers linked={result.page.linked} />
+          <IdentityPanel
+            key={result.page.vulnerabilityId}
+            tenant={tenant}
+            vulnerabilityId={result.page.vulnerabilityId}
+            linked={result.page.linked}
+            client={client}
+            onChanged={() => setNarrowed({ ...narrowed })}
+          />
           {result.page.truncated && <p className="notice">{t('impact.truncated')}</p>}
           {exportFailed && (
             <p className="notice" role="alert">

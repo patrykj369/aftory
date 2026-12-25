@@ -5,6 +5,7 @@ using Aftory.Domain.Campaigns;
 using Aftory.Domain.Platform;
 using Aftory.Domain.Time;
 using Aftory.Infrastructure.Evidence;
+using Aftory.Infrastructure.Findings;
 using Aftory.Infrastructure.Identity;
 using Aftory.Infrastructure.Persistence;
 using Aftory.Infrastructure.Persistence.Configurations;
@@ -67,7 +68,7 @@ public sealed record ExceptionInput(Guid InstallationId, string Reason, DateTime
 /// campaign is reviewed again on every evidence, assessment, scope or policy change and by a periodic sweep (expiry), and
 /// reopened with its causes when the closure no longer holds. Nothing here changes an evidence state.
 /// </summary>
-public sealed class CampaignClosure(AftoryDbContext db, CampaignService campaigns, AuditLog audit, Outbox outbox, IClock clock)
+public sealed class CampaignClosure(AftoryDbContext db, CampaignService campaigns, JoinedVulnerabilities joined, AuditLog audit, Outbox outbox, IClock clock)
 {
     public const int MaxExceptionDays = 365;
 
@@ -432,9 +433,12 @@ public sealed class CampaignClosure(AftoryDbContext db, CampaignService campaign
         return campaign;
     }
 
-    private Task<bool> OtherRunningAsync(Campaign campaign, CancellationToken ct) =>
-        db.Campaigns.AnyAsync(c => c.Id != campaign.Id && c.ProductId == campaign.ProductId && c.VulnerabilityId == campaign.VulnerabilityId
+    private async Task<bool> OtherRunningAsync(Campaign campaign, CancellationToken ct)
+    {
+        var same = (await joined.GroupAsync(campaign.VulnerabilityId, ct)).Ids;
+        return await db.Campaigns.AnyAsync(c => c.Id != campaign.Id && c.ProductId == campaign.ProductId && same.Contains(c.VulnerabilityId)
             && (c.Status == CampaignStatus.Open || c.Status == CampaignStatus.Reopened), ct);
+    }
 
     private Task<bool> InScopeAsync(Guid campaignId, Guid installationId, CancellationToken ct) =>
         db.CampaignInstallations.AnyAsync(s => s.CampaignId == campaignId && s.InstallationId == installationId

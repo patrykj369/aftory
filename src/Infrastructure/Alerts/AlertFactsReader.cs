@@ -4,6 +4,7 @@ using Aftory.Domain.Advisories;
 using Aftory.Domain.Alerts;
 using Aftory.Domain.Findings;
 using Aftory.Infrastructure.Advisories;
+using Aftory.Infrastructure.Findings;
 using Aftory.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -18,7 +19,7 @@ public sealed record AlertReleaseMatch(Guid ReleaseId, string Release, string Ve
 /// the advisory's affected packages (those the alert's components match, else the first ones), other advisories of the
 /// same vulnerability, the releases in scope and their approved assessments. It only reads.
 /// </summary>
-public sealed class AlertFactsReader(AftoryDbContext db)
+public sealed class AlertFactsReader(AftoryDbContext db, JoinedVulnerabilities joined)
 {
     public const int MaxScope = 500;
 
@@ -60,20 +61,15 @@ public sealed class AlertFactsReader(AftoryDbContext db)
             ])).ToList();
 
         var releases = scope.Select(s => s.ReleaseId).Distinct().ToList();
-        var vulnerabilities = await db.Vulnerabilities.AsNoTracking().Where(v => v.Identifier == alert.VulnerabilityId).Select(v => v.Id).ToListAsync(ct);
-        var assessed = await db.Assessments.AsNoTracking()
-            .Where(a => vulnerabilities.Contains(a.VulnerabilityId) && releases.Contains(a.ReleaseId)
-                && (a.Status == AssessmentStatus.Approved || a.Status == AssessmentStatus.ReviewRequired))
-            .Select(a => new { a.ReleaseId, a.Revision, a.Status, a.Outcome }).ToListAsync(ct);
-        var latest = assessed.GroupBy(a => a.ReleaseId).Select(g => g.OrderByDescending(a => a.Revision).First()).ToList();
-        var approved = latest.Where(a => a.Status == AssessmentStatus.Approved).ToList();
+        var vulnerability = await db.Vulnerabilities.AsNoTracking().Where(v => v.Identifier == alert.VulnerabilityId).Select(v => (Guid?)v.Id).SingleOrDefaultAsync(ct);
+        var assessed = vulnerability is { } known ? (await joined.AssessmentsAsync(known, releases, ct)).Values.ToList() : [];
         var counts = new AssessmentCounts(
-            approved.Count(a => a.Outcome == AssessmentOutcome.Affected),
-            approved.Count(a => a.Outcome == AssessmentOutcome.Fixed),
-            approved.Count(a => a.Outcome == AssessmentOutcome.NotAffected),
-            approved.Count(a => a.Outcome == AssessmentOutcome.Unknown),
-            latest.Count(a => a.Status == AssessmentStatus.ReviewRequired),
-            releases.Count - latest.Count);
+            assessed.Count(a => a.Outcome == AssessmentOutcome.Affected),
+            assessed.Count(a => a.Outcome == AssessmentOutcome.Fixed),
+            assessed.Count(a => a.Outcome == AssessmentOutcome.NotAffected),
+            assessed.Count(a => a.Outcome == AssessmentOutcome.Unknown),
+            assessed.Count(a => a.ReviewRequired),
+            releases.Count - assessed.Count);
 
         var facts = AdvisoryFacts.Compute(advisory.Severity, advisory.CvssScore, advisory.Summary, advisory.WithdrawnAt, packages, related, alert.Candidates, counts);
         return (facts, scope);

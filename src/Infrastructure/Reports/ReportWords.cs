@@ -73,6 +73,7 @@ public sealed class ReportWords
         ["gap.evidence_needs_review"] = ("A file changed under the running process", "Plik zmienił się pod działającym procesem"),
         ["gap.assessment_missing"] = ("No approved assessment for the running release", "Brak zatwierdzonej oceny dla działającego wydania"),
         ["gap.assessment_unknown"] = ("The approved assessment says unknown for the running release", "Zatwierdzona ocena mówi „nieznane” dla działającego wydania"),
+        ["gap.assessments_disagree"] = ("Assessments under the joined identifiers differ for the running release", "Oceny pod połączonymi identyfikatorami różnią się dla działającego wydania"),
         ["gap.topology_unconfirmed"] = ("Nobody has confirmed the server list", "Nikt nie potwierdził listy serwerów"),
         ["gap.topology_expired"] = ("The confirmation of the server list has expired", "Potwierdzenie listy serwerów wygasło"),
         ["gap.topology_incomplete"] = ("The server is not on the confirmed list", "Serwera nie ma na potwierdzonej liście"),

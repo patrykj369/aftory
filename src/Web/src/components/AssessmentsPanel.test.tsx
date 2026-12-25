@@ -207,4 +207,48 @@ describe('AssessmentsPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Fill in from that decision' }));
     expect((screen.getByLabelText('Fixed') as HTMLInputElement).checked).toBe(true);
   });
+
+  it('says that a decision under a confirmed identifier counts here too', async () => {
+    const cve = 'CVE-2024-21907';
+    const approved = revision({ vulnerabilityId: ghsa, status: 'approved', outcome: 'affected' });
+    const shown = row({
+      vulnerabilityId: cve,
+      state: 'approved',
+      effectiveOutcome: 'affected',
+      current: approved,
+      latest: null,
+      linked: [{ vulnerabilityId: ghsa, approved, confirmed: true }],
+    });
+    const c = client(
+      { vulnerabilityId: cve, latestRevision: 0, revisions: [] },
+      { listAssessments: vi.fn().mockResolvedValue({ items: [shown], exploitSources: { kev: null, epss: null } }) },
+    );
+    show(['operator'], c);
+    expect(await screen.findByText(`Decided under ${ghsa}.`)).toBeTruthy();
+    expect(screen.getByText(/Counted together with/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Details' }));
+    expect(await screen.findByText('It counts for this identifier too.')).toBeTruthy();
+  });
+
+  it('shows differing decisions of confirmed identifiers as unknown and asks for a new one', async () => {
+    const own = revision({ status: 'approved', outcome: 'fixed' });
+    const other = revision({ id: 'a9', vulnerabilityId: 'CVE-2024-21907', status: 'approved', outcome: 'affected' });
+    const shown = row({
+      state: 'disagree',
+      effectiveOutcome: 'unknown',
+      current: null,
+      latest: own,
+      linked: [{ vulnerabilityId: 'CVE-2024-21907', approved: other, confirmed: true }],
+    });
+    const c = client(
+      { vulnerabilityId: ghsa, latestRevision: 1, revisions: [own] },
+      { listAssessments: vi.fn().mockResolvedValue({ items: [shown], exploitSources: { kev: null, epss: null } }) },
+    );
+    show(['operator'], c);
+    expect(await screen.findByText('Assessments differ')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Decide|Details/ }));
+    const inForce = await screen.findByText(/In force/);
+    expect(inForce.parentElement?.textContent).toContain('Unknown');
+    expect(screen.getAllByText('The joined identifiers have different assessments. Approve a new one here.').length).toBeGreaterThan(1);
+  });
 });

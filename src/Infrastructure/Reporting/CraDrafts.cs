@@ -62,7 +62,7 @@ public static class CraDraftKinds
 /// for its Single Reporting Platform (version 1.1, 2026-09-05), for a severe incident the points of CRA art. 14(4)
 /// (PSCP-101); a person checks it against the platform itself.
 /// </summary>
-public sealed class CraDrafts(AftoryDbContext db, CraCases cases, VulnerabilityLinks links)
+public sealed class CraDrafts(AftoryDbContext db, CraCases cases, VulnerabilityLinks links, JoinedVulnerabilities joined)
 {
     public const string Guide = "ENISA Single Reporting Platform field guide 1.1 (2026-09-05)";
     public const string IncidentGuide = "Regulation (EU) 2024/2847 (CRA), art. 14(4)";
@@ -95,8 +95,9 @@ public sealed class CraDrafts(AftoryDbContext db, CraCases cases, VulnerabilityL
         var identities = linked.Select(l => l.Id).Append(view.Case.VulnerabilityId!.Value).ToArray();
         var decided = await db.Assessments.AsNoTracking()
             .Where(a => identities.Contains(a.VulnerabilityId) && a.Status == AssessmentStatus.Approved && a.Outcome != AssessmentOutcome.Unknown)
-            .Select(a => new { a.ReleaseId, a.VulnerabilityId, a.Outcome }).ToListAsync(ct);
-        var own = decided.Where(a => a.VulnerabilityId == view.Case.VulnerabilityId).ToDictionary(a => a.ReleaseId, a => a.Outcome);
+            .Select(a => new { a.ReleaseId, a.Outcome }).ToListAsync(ct);
+        var own = (await joined.AssessmentsAsync(view.Case.VulnerabilityId.Value, scope, ct)).Where(a => a.Value.Decided)
+            .ToDictionary(a => a.Key, a => a.Value.Outcome!.Value);
         var affected = scope.Where(r => own.GetValueOrDefault(r) == AssessmentOutcome.Affected).ToList();
         // Reported here or under a linked identifier, or decided as affected under one, but not decided for this one.
         var suspected = (await db.Findings.AsNoTracking().Where(f => identities.Contains(f.VulnerabilityId)).Select(f => f.ReleaseId).Distinct().ToListAsync(ct))
