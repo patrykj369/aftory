@@ -25,8 +25,8 @@ const day: typeof night = {
     affected: [1, 0.01, 0.02, 1], stale: [1, 0.3, 0.01, 0.8], conflict: [1, 0.3, 0.01, 0.8],
   },
   view: {
-    bg: '#ffffff', head: '#edf2fb', line: 'rgba(16,28,50,0.14)', frame: 'rgba(16,28,50,0.26)', text: '#101c32', muted: '#4c5d7a', accent: '#1d55c9', dim: '#66758f', bar: '#2968e8',
-    note: '#edf3ff', noteLine: 'rgba(41,104,232,0.5)', off: '#edf2fb', plate: '#f4f7fd', plateText: '#101c32', plateDim: '#4c5d7a', face: '#fbfcff', seal: '#ffffff',
+    bg: '#ffffff', head: '#edf2fb', line: 'rgba(16,28,50,0.14)', frame: 'rgba(16,28,50,0.26)', text: '#0a1426', muted: '#36455f', accent: '#1d55c9', dim: '#66758f', bar: '#2968e8',
+    note: '#edf3ff', noteLine: 'rgba(41,104,232,0.5)', off: '#edf2fb', plate: '#f4f7fd', plateText: '#0a1426', plateDim: '#36455f', face: '#fbfcff', seal: '#ffffff',
   },
   ink: { fixed: '#0b6b45', pending: '#1d55c9', affected: '#c4161f', stale: '#8a5200', unknown: '#66758f', conflict: '#8a5200' },
   blank: [1, 1, 1],

@@ -146,7 +146,7 @@ export class Engine {
     this.pAround = post(AROUND_F, { uT: tex(), uMove: tex(), uIn, uOut, uKeep });
     this.pKeep = post(KEEP_F, { uNow: tex(), uMove: tex(), uPast: tex(), uIn, uOut, uKeep, uNear: { value: new Vector3() } });
     const { size: n, floor, stops } = TONE, step = (n - 1) / n / stops;
-    this.pGrade = post(GRADE_F, { uT: tex(), uBloom: tex(), uGrain: { value: grain() }, uTone: { value: tone(day) }, uScale: { value: new Vector3(floor, step, 0.5 / n - Math.log2(floor) * step) }, uPx: px(), uSeed: px(), uSharp: { value: 0.6 }, uBloomK: { value: day ? 0.012 : 0.045 }, uExpo: { value: 1 }, uVig: { value: day ? 0 : 0.4 }, uText: { value: 0.4 }, uFade: { value: 0 }, uPage: { value: new Color(day ? '#f7f9fd' : '#070c17').convertLinearToSRGB() }, uShade: { value: new Vector4() } }, GRADE_V);
+    this.pGrade = post(GRADE_F, { uT: tex(), uBloom: tex(), uGrain: { value: grain() }, uTone: { value: tone(day) }, uScale: { value: new Vector3(floor, step, 0.5 / n - Math.log2(floor) * step) }, uPx: px(), uSeed: px(), uSharp: { value: 0.6 }, uBloomK: { value: day ? 0.012 : 0.045 }, uExpo: { value: 1 }, uVig: { value: day ? 0 : 0.4 }, uText: { value: 0.4 }, uFade: { value: 0 }, uPage: { value: new Color(day ? '#f1f5fb' : '#070c17').convertLinearToSRGB() }, uShade: { value: new Vector4() } }, GRADE_V);
     this.quad = new Mesh(this.plain, this.pGrade); this.quad.frustumCulled = false; this.qs.add(this.quad);
   }
 

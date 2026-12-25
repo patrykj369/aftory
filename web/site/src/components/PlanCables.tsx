@@ -32,7 +32,7 @@ export default function PlanCables({ links, hot }: { links: readonly Link[]; hot
       const dpr = Math.min(2, window.devicePixelRatio || 1), at = (el: HTMLElement) => { let x = el.offsetWidth / 2, y = el.offsetHeight / 2; for (let n: HTMLElement | null = el; n && n !== board; n = n.offsetParent as HTMLElement | null) { x += n.offsetLeft; y += n.offsetTop; } return [(x - cv.offsetLeft) * dpr, (y - cv.offsetTop) * dpr] as const; };
       const ends = (name: string) => Array.from(board.querySelectorAll<HTMLElement>(`[data-plug='${name}']`), at), from = ends('check'), to = ends('gap');
       w = cv.width = Math.round(cv.clientWidth * dpr); h = cv.height = Math.round(cv.clientHeight * dpr); k = dpr;
-      const c = g.createLinearGradient(0, 0, w, 0); c.addColorStop(0, light ? '#1d56c9' : '#3b78f0'); c.addColorStop(1, light ? '#4a88f7' : '#9cc6ff'); core = c;
+      const c = g.createLinearGradient(0, 0, w, 0); c.addColorStop(0, light ? '#1749b0' : '#3b78f0'); c.addColorStop(1, light ? '#4a88f7' : '#9cc6ff'); core = c;
       cables = now.current.links.map((l, i) => {
         const [x0, y0] = from[l.from] ?? [0, 0], [x1, y1] = to[l.to] ?? [0, 0], x = new Float32Array(STEPS + 1), y = new Float32Array(STEPS + 1), bend = (x1 - x0) * 0.52;
         for (let s = 0; s <= STEPS; s++) { const u = s / STEPS, v = 1 - u, a = v * v * v, b = 3 * v * v * u, d = 3 * v * u * u, e = u * u * u; x[s] = a * x0 + b * (x0 + bend) + d * (x1 - bend) + e * x1; y[s] = a * y0 + b * y0 + d * y1 + e * y1; }
@@ -49,7 +49,7 @@ export default function PlanCables({ links, hot }: { links: readonly Link[]; hot
       const dt = Math.min(0.05, last ? (ms - last) / 1000 : 0.016), calm = still.matches, { links: L, hot: over } = now.current; last = ms; t += dt;
       g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.clearRect(0, 0, w, h); g.lineCap = 'round'; g.lineJoin = 'round';
       let busy = false;
-      g.lineWidth = k; g.strokeStyle = light ? '#4a5b78' : '#a3b1c7';
+      g.lineWidth = k; g.strokeStyle = light ? '#36455f' : '#a3b1c7';
       cables.forEach((c, i) => { const l = L[i]!; g.globalAlpha = l.out ? 0.05 : over === l.from ? 0.5 : 0.15; line(c, 0, 1); g.stroke(); });
       g.globalCompositeOperation = light ? 'source-over' : 'lighter';
       cables.forEach((c, i) => {

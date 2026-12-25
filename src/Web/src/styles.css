@@ -3,26 +3,26 @@
    Light and dark (PSCP-138), compact operational density (docs/11). Status is always text, never colour alone. */
 
 :root {
-  --bg: light-dark(#f6f8fd, #0b1220);
-  --bg-deep: light-dark(#ebf0f9, #070c17);
+  --bg: light-dark(#edf1f8, #0b1220);
+  --bg-deep: light-dark(#e1e8f4, #070c17);
   --surface: light-dark(#ffffff, #111c30);
-  --elevated: light-dark(#dfe9fb, #1b2e4d);
-  --border: light-dark(#c6d2e6, #2a3e61);
-  --text: light-dark(#101c32, #f2f6fc);
-  --muted: light-dark(#4a5b78, #a3b1c7);
-  --accent: light-dark(#1d56c9, #80b5ff);
+  --elevated: light-dark(#d5e2fa, #1b2e4d);
+  --border: light-dark(#a9b8d2, #2a3e61);
+  --text: light-dark(#0a1426, #f2f6fc);
+  --muted: light-dark(#36455f, #a3b1c7);
+  --accent: light-dark(#1749b0, #80b5ff);
   --accent-fill: #2968e8;
   --accent-fill-hi: #1f5ad6;
   --on-accent: #ffffff;
   /* States (owner decision 2026-12-25): red for affected, critical and overdue, amber for what a person has to check,
      green for confirmed. Blue is left for links, controls and plain information. */
-  --verified: light-dark(#0a6b4a, #5fd3a2);
-  --critical: light-dark(#c62430, #d9303e);
-  --critical-text: light-dark(#b01c28, #ff6b70);
+  --verified: light-dark(#075a3e, #5fd3a2);
+  --critical: light-dark(#cb1f2d, #d9303e);
+  --critical-text: light-dark(#b0121f, #ff6b70);
   --on-critical: #ffffff;
-  --review: light-dark(#b06a00, #c0903a);
-  --review-text: light-dark(#7d4a00, #f2bd5c);
-  --unknown: light-dark(#66758f, #7d8ca6);
+  --review: light-dark(#a86200, #c0903a);
+  --review-text: light-dark(#754300, #f2bd5c);
+  --unknown: light-dark(#55637c, #7d8ca6);
   --info: light-dark(#2968e8, #5e92f5);
   /* Afi and his eyes keep the brand's colours in both themes. */
   --afi-color: light-dark(#5b9bff, #80b5ff);
@@ -30,10 +30,12 @@
   /* Under text a person types or reads as code. */
   --field: light-dark(#ffffff, #070c17);
   --shadow: light-dark(rgb(16 28 50 / 0.16), rgb(0 0 0 / 0.45));
+  /* Lifts a card off the tinted page of the light theme; the dark one tells them apart by the fill. */
+  --lift: light-dark(rgb(16 28 50 / 0.1), transparent);
   /* PSCP-071: one scale for the whole product (productive type, 4 px grid, one control height). */
-  --surface-2: light-dark(#f0f4fb, #16243c);
-  --row-hover: light-dark(#f3f7fe, #15223a);
-  --text-xs: 12px;
+  --surface-2: light-dark(#e4ebf7, #16243c);
+  --row-hover: light-dark(#eef3fc, #15223a);
+  --text-xs: 13px;
   --text-sm: 13px;
   --text-md: 14px;
   --text-lg: 16px;
@@ -470,7 +472,7 @@ input[type='time']:focus-within {
 }
 .lang-option {
   font: inherit;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   padding: 4px 10px;
   border: 0;
@@ -768,6 +770,7 @@ a.button-secondary {
 .panel {
   background: var(--surface);
   border: 1px solid var(--border);
+  box-shadow: 0 1px 3px var(--lift);
   border-radius: var(--radius-m);
   padding: 20px;
   display: grid;
@@ -794,7 +797,7 @@ a.button-secondary {
 }
 .facts dt {
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
   margin-bottom: 2px;
 }
 .facts dd {
@@ -1123,7 +1126,7 @@ button:disabled {
   padding: 1px 8px;
   border: 1px solid var(--border);
   border-radius: 999px;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 18px;
   font-weight: 500;
   color: var(--muted);
@@ -1189,11 +1192,13 @@ td > .tag:first-child {
   color: var(--review-text);
   border-style: dashed;
   border-color: var(--review);
+  background: color-mix(in srgb, var(--review) 12%, transparent);
 }
 .tag--unknown {
   color: var(--muted);
   border-style: dotted;
   border-color: var(--unknown);
+  background: color-mix(in srgb, var(--unknown) 10%, transparent);
 }
 .tag--info {
   color: var(--accent);
@@ -1229,7 +1234,7 @@ td > .tag:first-child {
   margin: 0;
 }
 .roles legend {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted);
   margin-bottom: 6px;
   padding: 0;
@@ -1253,7 +1258,7 @@ td > .tag:first-child {
   gap: 4px;
 }
 .field span {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted);
 }
 .issued {
@@ -1349,7 +1354,7 @@ td > .tag:first-child {
   border-radius: 999px;
   background: var(--elevated);
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
 }
 .breadcrumb {
@@ -1649,7 +1654,7 @@ td > .tag:first-child {
   background: var(--bg-deep);
 }
 .tile dt {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted);
 }
 .tile dd {
@@ -1708,7 +1713,7 @@ button.tile[aria-pressed='true'] {
   background: color-mix(in srgb, var(--accent-fill) 22%, var(--bg-deep));
 }
 .tile__label {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted);
 }
 .tile__value {
@@ -1740,7 +1745,7 @@ button.tile[aria-pressed='true'] {
   padding: 2px 8px;
   border-radius: 999px;
   border: 1px solid transparent;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   white-space: nowrap;
 }
@@ -1883,7 +1888,7 @@ tr[aria-selected='true'] {
 .evidence {
   margin: 0;
   padding-left: 18px;
-  font-size: 12px;
+  font-size: 13px;
 }
 /* Evidence sources (PSCP-020) */
 .kind-list {
@@ -2001,7 +2006,7 @@ tr[aria-selected='true'] {
 }
 .observation__sub {
   display: block;
-  font-size: 12px;
+  font-size: 13px;
 }
 .observation__reasons {
   margin: 6px 0 0;
@@ -2063,7 +2068,7 @@ tr[aria-selected='true'] {
 }
 .exposure__basis {
   margin-top: 12px;
-  font-size: 12px;
+  font-size: 13px;
 }
 
 /* Impact list of one vulnerability (PSCP-025): totals by state, decided and undecided side by side. */
@@ -2106,7 +2111,7 @@ tr[aria-selected='true'] {
 .exposure-inputs {
   display: block;
   margin-top: 4px;
-  font-size: 12px;
+  font-size: 13px;
 }
 .exposure__all {
   margin-left: auto;
@@ -2715,7 +2720,7 @@ tr[aria-selected='true'] {
   margin-left: 0;
 }
 .exploit__detail {
-  font-size: 12px;
+  font-size: 13px;
 }
 .exploit__sources {
   margin-top: 12px;
@@ -3169,7 +3174,7 @@ tr[aria-selected='true'] {
 /* Audit trail: words in the row, codes and identifiers on demand (PSCP-124). */
 .audit-details {
   margin-top: 4px;
-  font-size: 12px;
+  font-size: 13px;
 }
 .audit-details > summary {
   width: fit-content;
