@@ -37,6 +37,7 @@ const alert: SecurityAlert = {
   resolvedReason: null,
   productId: 'p1',
   productName: 'Billing',
+  deadlines: [],
   advisory: {
     id: 'adv1',
     identifier: 'GHSA-xxxx-yyyy-zzzz',
@@ -185,6 +186,31 @@ describe('SecurityAlerts', () => {
     expect(c.listAlerts).toHaveBeenCalledWith('t1', ['new', 'acknowledged'], expect.anything());
     fireEvent.click(screen.getByRole('button', { name: 'Resolved' }));
     await waitFor(() => expect(c.listAlerts).toHaveBeenCalledWith('t1', ['resolved'], expect.anything()));
+  });
+
+  it('shows what is overdue first, counts it and filters by it', async () => {
+    const late = { ...alert, deadlines: [{ step: 'acknowledge' as const, dueAt: '2026-12-01T08:00:00Z', state: 'missed' as const }] };
+    const fine = {
+      ...alert,
+      id: 'a0000000-0000-0000-0000-000000000003',
+      vulnerabilityId: 'CVE-2026-0003',
+      deadlines: [
+        { step: 'acknowledge' as const, dueAt: '2026-12-01T08:00:00Z', state: 'done' as const },
+        { step: 'assess' as const, dueAt: '2026-12-31T08:00:00Z', state: 'on_time' as const },
+      ],
+    };
+    window.history.replaceState(null, '', '/security-alerts');
+    render(
+      <I18nProvider initialLocale="en">
+        <SecurityAlerts tenant={tenant(['viewer'])} client={client({ listAlerts: () => Promise.resolve({ items: [late, fine], total: 2 }) })} />
+      </I18nProvider>,
+    );
+    const row = (await screen.findByRole('link', { name: 'CVE-2026-0001' })).closest('tr') as HTMLElement;
+    expect(within(row).getByText('Overdue')).toBeTruthy();
+    expect(within((await screen.findByRole('link', { name: 'CVE-2026-0003' })).closest('tr') as HTMLElement).getByText('Assess the releases')).toBeTruthy();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Deadline' }), { target: { value: 'missed' } });
+    expect(screen.queryByRole('link', { name: 'CVE-2026-0003' })).toBeNull();
+    window.history.replaceState(null, '', '/');
   });
 
   it('says plainly when no rule sends alerts anywhere, in Polish too', async () => {

@@ -12,6 +12,30 @@ export type AlertChannel = 'in_app' | 'webhook' | 'email' | 'sms';
 export const alertChannels: AlertChannel[] = ['in_app', 'webhook', 'email', 'sms'];
 export type DeliveryStatus = 'queued' | 'sent' | 'retrying' | 'failed' | 'unavailable' | 'deferred' | 'cancelled';
 
+export type DeadlineStep = 'acknowledge' | 'assess' | 'close';
+export const deadlineSteps: DeadlineStep[] = ['acknowledge', 'assess', 'close'];
+
+export interface AlertDeadline {
+  step: DeadlineStep;
+  dueAt: string;
+  state: 'on_time' | 'near' | 'missed' | 'done';
+}
+
+/** Hours per step; null: no deadline (PSCP-148). */
+export interface ResponseTarget {
+  priority: AlertPriority;
+  acknowledgeHours: number | null;
+  assessHours: number | null;
+  closeHours: number | null;
+}
+
+export interface ResponseTargetsView {
+  items: ResponseTarget[];
+  /** 0 until the organisation sets any. */
+  revision: number;
+  updatedAt: string | null;
+}
+
 export interface SecurityAlert {
   id: string;
   vulnerabilityId: string;
@@ -36,6 +60,8 @@ export interface SecurityAlert {
   resolvedReason: string | null;
   productId: string;
   productName: string;
+  /** Empty for a closed alert and when the organisation set no response times. */
+  deadlines: AlertDeadline[];
   advisory: {
     id: string;
     identifier: string;
@@ -60,6 +86,8 @@ export interface AlertEvent {
   teamName?: string | null;
   /** Of an escalation: which step, from 1. */
   step?: number | null;
+  /** Of a deadline that is near or missed. */
+  deadline?: DeadlineStep | null;
   note: string | null;
 }
 
@@ -214,6 +242,11 @@ export const updateRule = (tenantId: string, id: string, input: Partial<AlertRul
   api<AlertRule>(`/alert-rules/${encodeURIComponent(id)}`, { method: 'PUT', tenantId, body: input });
 
 export const removeRule = (tenantId: string, id: string) => api<undefined>(`/alert-rules/${encodeURIComponent(id)}`, { method: 'DELETE', tenantId });
+
+export const getResponseTargets = (tenantId: string, signal?: AbortSignal) => api<ResponseTargetsView>('/response-targets', { tenantId, signal });
+
+export const setResponseTargets = (tenantId: string, input: { items: ResponseTarget[]; revision: number }) =>
+  api<ResponseTargetsView>('/response-targets', { method: 'PUT', tenantId, body: input });
 
 export const getPreferences = (tenantId: string, signal?: AbortSignal) => api<{ channels: string[] }>('/alerting/preferences', { tenantId, signal });
 

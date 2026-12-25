@@ -53,6 +53,7 @@ W tym repozytorium słowo „chroniony” zawsze dotyczy wskazanej podatności, 
 | [Słownik i teksty aplikacji](docs/98_GLOSSARY.md) | Jedna nazwa na jedno pojęcie, PL i EN, oraz zasady pisania tekstów |
 | [Planer luk całej firmy](docs/99_GAP_PLANNER.md) | Jeden plan dla wszystkich kampanii: co liczy, jak zatwierdzić, granice |
 | [Zespoły, dyżury i eskalacja](docs/101_TEAMS_ESCALATION.md) | Kto dowiaduje się o alercie, co się dzieje, gdy nikt nie odpowie, i jak przekazać go innemu działowi |
+| [Terminy reakcji](docs/102_RESPONSE_TIMES.md) | Ile czasu firma daje sobie na przyjęcie, ocenę i zamknięcie alertu i kto słyszy o spóźnieniu |
 | [Próba alarmowa](docs/100_DRILL.md) | Co by było, gdyby dziś wyszła podatność w składniku: reguły i granice |
 | [Zasady licencjonowania](docs/14_LICENSING.md) | Model komercyjny, dystrybucja, obowiązki i wyjątki PolyForm |
 | [Art direction witryny](docs/15_WEBSITE_ART_DIRECTION.md) | Paleta, materiały, światło, obiekty 3D, Afi, storyboard, system ruchu i budżet wydajności (v13) |

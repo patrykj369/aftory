@@ -144,6 +144,12 @@ public sealed class SecurityAlert : ITenantOwned
     /// <summary>When the current revision was raised.</summary>
     public DateTimeOffset RevisedAt { get; set; }
 
+    /// <summary>The response times count from here: raised, opened again or made more urgent (PSCP-148).</summary>
+    public DateTimeOffset ClockFrom { get; set; }
+
+    /// <summary>The time to acknowledge counts from here: the same, or the last handover.</summary>
+    public DateTimeOffset WaitingSince { get; set; }
+
     public DateTimeOffset EvaluatedAt { get; set; }
     public Guid? OwnerId { get; set; }
 
@@ -157,7 +163,7 @@ public sealed class SecurityAlert : ITenantOwned
     public string? ResolvedReason { get; set; }
 }
 
-/// <summary>The alert's history, append-only: raised, revised, acknowledged, owner, handed_over, escalated, resolved, reopened.</summary>
+/// <summary>The alert's history, append-only: raised, revised, acknowledged, owner, handed_over, escalated, deadline_near, deadline_missed, resolved, reopened.</summary>
 public sealed class SecurityAlertEvent : ITenantOwned
 {
     public Guid Id { get; init; }
@@ -189,7 +195,7 @@ public sealed class AlertDelivery : ITenantOwned
     public Guid AlertId { get; init; }
     public int Revision { get; init; }
 
-    /// <summary>"initial", "escalation" (its first step) or "escalation_2" and on.</summary>
+    /// <summary>"initial", "escalation" (its first step) or "escalation_2" and on, "near_…" or "missed_…" with the step of a deadline.</summary>
     public required string Stage { get; init; }
 
     public AlertChannel Channel { get; init; }

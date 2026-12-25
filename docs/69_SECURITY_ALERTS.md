@@ -127,6 +127,6 @@ Webhooki alertów wymagają hostów w `AFTORY_WEBHOOK_HOSTS` jak dotąd.
 
 - Prawdziwe serwery SMTP, bramki SMS, Teams i Slack nie były użyte. Testy idą przez atrapy, więc to implementacja adapterów, a nie zwalidowane wsparcie konkretnej bramki. Potwierdzić na środowisku organizacji: „Wyślij test” w Moich kanałach i wiadomość testowa webhooka.
 - Polityka priorytetu nie uwzględnia jeszcze dostępności poprawki ani krytyczności produktu lub instalacji (docs/64 §3 wymienia je jako możliwe kryteria).
-- Przypomnień bez końca nie ma: eskalacja kończy się na ostatnim stopniu reguły.
+- Przypomnień bez końca nie ma: eskalacja kończy się na ostatnim stopniu reguły, a o każdym terminie (docs/102) mowa jest najwyżej dwa razy.
 - Kod potwierdzający idzie z procesu API, więc API musi mieć dostęp do serwera pocztowego i bramki, nie tylko worker.
 - Stan workera monitoruje operator (docs/48): Aftory nie ogłosi przez ten sam proces, że jego worker stoi.

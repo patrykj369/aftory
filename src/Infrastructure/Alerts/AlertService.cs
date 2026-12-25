@@ -37,7 +37,8 @@ public sealed record AlertRuleInput(string? Name, bool? Enabled, IReadOnlyList<G
 public sealed record EscalationStepInput(int? AfterMinutes, IReadOnlyList<string>? Roles, IReadOnlyList<Guid>? UserIds, IReadOnlyList<Guid>? TeamIds,
     bool? ResponsibleTeam, string? Reach);
 
-public sealed record AlertView(SecurityAlert Alert, Advisory Advisory, string ProductName, string? OwnerName, string? TeamName);
+public sealed record AlertView(SecurityAlert Alert, Advisory Advisory, string ProductName, string? OwnerName, string? TeamName,
+    IReadOnlyList<AlertDeadline> Deadlines);
 
 public sealed record AlertScopeRow(Guid ReleaseId, string ReleaseExternalId, string ComponentName, string? ComponentVersion, AdvisoryMatchState State, Guid MatchId)
 {
@@ -68,7 +69,7 @@ public sealed record ContactView(string Channel, string Hint, DateTimeOffset? Ve
 /// addresses and channels.
 /// </summary>
 public sealed partial class AlertService(AftoryDbContext db, ITenantScope scope, AlertOptions options, AlertSender sender, AlertRouter router, AuditLog audit,
-    IDataProtectionProvider protection, IClock clock)
+    AlertDeadlineService deadlines, IDataProtectionProvider protection, IClock clock)
 {
     public const int MaxRules = 50;
     public const int MaxSteps = 5;
@@ -490,8 +491,10 @@ public sealed partial class AlertService(AftoryDbContext db, ITenantScope scope,
         var products = await db.Products.AsNoTracking().Where(p => productIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id, p => p.Name, ct);
         var names = await NamesAsync([.. alerts.Select(a => a.OwnerId).OfType<Guid>().Distinct()], ct);
         var teams = await db.Teams.AsNoTracking().ToDictionaryAsync(t => t.Id, t => t.Name, ct);
+        var due = await deadlines.OfAsync(alerts, ct);
         return [.. alerts.Select(a => new AlertView(a, advisories[a.AdvisoryId], products.GetValueOrDefault(a.ProductId) ?? "",
-            a.OwnerId is { } o ? names.GetValueOrDefault(o) : null, a.TeamId is { } t ? teams.GetValueOrDefault(t) : null))];
+            a.OwnerId is { } o ? names.GetValueOrDefault(o) : null, a.TeamId is { } t ? teams.GetValueOrDefault(t) : null,
+            due.GetValueOrDefault(a.Id) ?? []))];
     }
 
     /// <summary>Display names of members of this organisation only; someone who left keeps no name here.</summary>
@@ -580,9 +583,11 @@ public sealed partial class AlertService(AftoryDbContext db, ITenantScope scope,
         alert.AcknowledgedBy = null;
         alert.Revision++;
         alert.RevisedAt = now;
+        alert.WaitingSince = now;
         AlertEvaluator.Record(db, alert, "handed_over", now, actor, text);
         audit.Add("security_alert.handed_over", Tenant, objectType: "security_alert", objectId: id.ToString(), details: new { from, to = team, alert.Revision });
-        await router.RouteAsync(alert, "handed_over", AlertRouter.Initial, null, ct, team: team);
+        await router.RouteAsync(alert, "handed_over", AlertRouter.Initial, null, ct,
+            chosen: (await AlertAudience.LoadAsync(db, now, ct)).Of(team, TeamReach.OnCall, now));
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return new(AlertOutcome.Ok, alert);

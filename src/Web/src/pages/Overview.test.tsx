@@ -17,7 +17,15 @@ const renderOverview = (loadInfo: Parameters<typeof Overview>[0]['loadInfo'], lo
   );
 
 const alert = (vulnerabilityId: string, priority: AlertPriority) =>
-  ({ id: vulnerabilityId, vulnerabilityId, priority, kev: false, productName: 'Lab App', revisedAt: '2026-12-01T10:00:00Z' }) as SecurityAlert;
+  ({
+    id: vulnerabilityId,
+    vulnerabilityId,
+    priority,
+    kev: false,
+    productName: 'Lab App',
+    revisedAt: '2026-12-01T10:00:00Z',
+    deadlines: [] as SecurityAlert['deadlines'],
+  }) as SecurityAlert;
 
 describe('Overview', () => {
   it('says nothing about the connection while it works', async () => {

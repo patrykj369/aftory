@@ -130,6 +130,7 @@ public sealed class AftoryDbContext(DbContextOptions<AftoryDbContext> options, I
     public DbSet<Domain.Advisories.AdvisoryMatch> AdvisoryMatches => Set<Domain.Advisories.AdvisoryMatch>();
     public DbSet<Domain.Advisories.AdvisoryMatchEvent> AdvisoryMatchEvents => Set<Domain.Advisories.AdvisoryMatchEvent>();
     public DbSet<Domain.Advisories.AdvisoryCorrelationState> AdvisoryCorrelationStates => Set<Domain.Advisories.AdvisoryCorrelationState>();
+    public DbSet<Domain.Alerts.ResponseTargets> ResponseTargets => Set<Domain.Alerts.ResponseTargets>();
     public DbSet<Domain.Alerts.AlertRule> AlertRules => Set<Domain.Alerts.AlertRule>();
     public DbSet<Domain.Alerts.Team> Teams => Set<Domain.Alerts.Team>();
     public DbSet<Domain.Alerts.TeamSubstitute> TeamSubstitutes => Set<Domain.Alerts.TeamSubstitute>();

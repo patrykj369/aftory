@@ -12,6 +12,7 @@ using Aftory.Domain.Advisories;
 using Aftory.Domain.Identity;
 using Aftory.Domain.Time;
 using Aftory.Infrastructure.Advisories;
+using Aftory.Infrastructure.Alerts;
 using Aftory.Infrastructure.Campaigns;
 using Aftory.Infrastructure.Evidence;
 using Aftory.Infrastructure.Identity;
@@ -245,6 +246,7 @@ public sealed class DemoRecording(DemoRecordingFactory factory) : IClassFixture<
         await DrainAsync();
         await factory.Services.GetRequiredService<FleetSweep>().SweepAsync(CancellationToken.None);
         await factory.Services.GetRequiredService<CampaignReviewSweep>().SweepAsync(CancellationToken.None);
+        await factory.Services.GetRequiredService<AlertDeadlineSweep>().SweepAsync(CancellationToken.None);
         await factory.Services.GetRequiredService<FleetReportScheduler>().EnqueueDueAsync(CancellationToken.None);
         await DrainAsync();
     }
@@ -480,6 +482,16 @@ public sealed class DemoRecording(DemoRecordingFactory factory) : IClassFixture<
         }
 
         await Post(_admin, "fleet-report-schedules", new { name = T("Weekly installation report", "Cotygodniowy raport o instalacjach"), cadence = "weekly", timeOfDay = "07:00", dayOfWeek = 1, timeZone = "Europe/Warsaw", active = true });
+        await Put(_admin, "response-targets", new
+        {
+            items = new object[]
+            {
+                new { priority = "immediate", acknowledgeHours = 4, assessHours = 24, closeHours = 168 },
+                new { priority = "high", acknowledgeHours = 24, assessHours = 72, closeHours = 720 },
+                new { priority = "normal", acknowledgeHours = 72, assessHours = 336 },
+            },
+            revision = 0,
+        });
         foreach (var (name, priority, channels) in new[] { ("Security team, everything new", "normal", new[] { "in_app" }), ("On call, urgent only", "immediate", ["in_app", "email"]) })
         {
             var urgent = priority == "immediate";
@@ -926,7 +938,7 @@ public sealed class DemoRecording(DemoRecordingFactory factory) : IClassFixture<
             "me", "system/info", "system/release-notes?lang=en", "system/release-notes?lang=pl", "overview", "waiting", "products", "products?includeArchived=true", "customers", "customers?includeArchived=true",
             "installations", "installations?includeDecommissioned=true", "installation-imports", "campaigns", "campaigns?sort=priority",
             "actions", "planning-constraints", "sources", "integrations/status", "integrations/dependency-track", "integrations/dependency-track/mappings", "integrations/jira",
-            "evidence-policy", "advisory-monitoring", "exploit-data", "alerting", "alert-rules", "teams", "alerting/preferences", "me/alert-contacts", "webhooks", "api-tokens", "license",
+            "evidence-policy", "advisory-monitoring", "exploit-data", "alerting", "alert-rules", "response-targets", "teams", "alerting/preferences", "me/alert-contacts", "webhooks", "api-tokens", "license",
             "ai/status", "ai/profiles", "ai/tasks", "tenant/members", "tenant/invitations", "tenant/audit", "tenant/idp-role-mapping", "cra-cases", "cra-candidates",
             "vulnerability-reports", "vulnerability-intake", "vulnerability-intake/security-txt", "vulnerability-intake/policy?language=en", "vulnerability-intake/policy?language=pl", "customer-notices", "customer-notice-settings", "public-advisories", "public-advisory-settings",
             "fleet-report-schedules", "fleet-reports",

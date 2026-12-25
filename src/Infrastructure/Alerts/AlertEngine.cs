@@ -11,6 +11,7 @@ using Aftory.Domain.Time;
 using Aftory.Infrastructure.Advisories;
 using Aftory.Infrastructure.Notifications;
 using Aftory.Infrastructure.Persistence;
+using Aftory.Infrastructure.Persistence.Configurations;
 using Aftory.Infrastructure.Platform;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
@@ -92,6 +93,8 @@ public sealed class AlertEvaluator(AftoryDbContext db, ITenantScope scope, Alert
                     VulnerabilityId = OsvRecords.FindingIdentity(advisory.Identifier, advisory.Aliases).Id,
                     RaisedAt = now,
                     RevisedAt = now,
+                    ClockFrom = now,
+                    WaitingSince = now,
                     TeamId = owners.GetValueOrDefault(g.Key.ProductId),
                 };
                 db.SecurityAlerts.Add(alert);
@@ -103,6 +106,12 @@ public sealed class AlertEvaluator(AftoryDbContext db, ITenantScope scope, Alert
                 alert.Revision++;
                 alert.RevisedAt = now;
                 revised++;
+                if (change is "reopened" or "priority_raised")
+                {
+                    alert.ClockFrom = now;
+                    alert.WaitingSince = now;
+                }
+
                 if (alert.State == AlertState.Resolved)
                 {
                     alert.State = AlertState.New;
@@ -199,6 +208,8 @@ public sealed class AlertAudience
         await db.Teams.AsNoTracking().ToDictionaryAsync(t => t.Id, ct),
         (await db.TeamSubstitutes.AsNoTracking().Where(s => s.To > now).ToListAsync(ct)).ToLookup(s => s.TeamId));
 
+    public bool IsActive(Guid user) => _active.Contains(user);
+
     public IReadOnlyList<Guid> Of(Guid team, TeamReach reach, DateTimeOffset at) =>
         _teams.TryGetValue(team, out var t) ? OnCall.People(t, reach, [.. _standIns[team]], _active, at) : [];
 
@@ -226,18 +237,28 @@ public sealed class AlertRouter(AftoryDbContext db, JobScheduler jobs, WebhookNo
 
     public static bool IsEscalation(string stage) => stage.StartsWith(Escalation, StringComparison.Ordinal);
 
+    /// <summary>The name of a message about a deadline: "near_assess", "missed_close".</summary>
+    public static string DeadlineStage(DeadlineStep step, bool missed) => (missed ? "missed_" : "near_") + SnakeEnumPublic.ToWire(step);
+
+    /// <summary>What a message about a deadline says, as an event kind; null for other messages.</summary>
+    public static string? DeadlineKind(string stage) => stage.StartsWith("near_", StringComparison.Ordinal) ? "deadline_near"
+        : stage.StartsWith("missed_", StringComparison.Ordinal) ? "deadline_missed" : null;
+
+    /// <summary>Whether acknowledging the alert makes a message of this stage pointless.</summary>
+    public static bool EndsWithAcknowledgement(string stage) => DeadlineKind(stage) is null || stage.EndsWith("_acknowledge", StringComparison.Ordinal);
+
     /// <summary>
     /// Tells people about a revision. <paramref name="only"/> and <paramref name="step"/>: one step of that rule's escalation.
-    /// <paramref name="team"/>: the alert was handed over, so only the person of that team hears about it now, on the channels
-    /// of the covering rules; the escalations start again.
+    /// <paramref name="chosen"/>: these people and nobody else hear about it now, in the application and on the channels of the
+    /// covering rules: the person on call in the team it was handed over to, or whoever answers for a deadline.
     /// </summary>
-    public async Task RouteAsync(SecurityAlert alert, string change, string stage, AlertRule? only, CancellationToken ct, EscalationStep? step = null, Guid? team = null)
+    public async Task RouteAsync(SecurityAlert alert, string change, string stage, AlertRule? only, CancellationToken ct, EscalationStep? step = null, IReadOnlyList<Guid>? chosen = null)
     {
         var now = clock.UtcNow;
         var rules = only is null
             ? (await db.AlertRules.AsNoTracking().ToListAsync(ct)).Where(r => AlertPolicy.Covers(r, alert.ProductId, alert.Priority)).ToList()
             : [only];
-        if (rules.Count == 0 && team is null)
+        if (rules.Count == 0 && chosen is null)
         {
             return;
         }
@@ -250,20 +271,17 @@ public sealed class AlertRouter(AftoryDbContext db, JobScheduler jobs, WebhookNo
         existing.UnionWith(queued);
 
         var audience = await AlertAudience.LoadAsync(db, now, ct);
-        if (team is { } receiver)
+        foreach (var user in chosen ?? [])
         {
-            // Whatever the rules say, the receiving team sees it in the application.
-            foreach (var user in audience.Of(receiver, TeamReach.OnCall, now))
-            {
-                await AddAsync(alert, stage, AlertChannel.InApp, user, null, null, existing, now, ct);
-            }
+            // Whatever the rules say, these people see it in the application.
+            await AddAsync(alert, stage, AlertChannel.InApp, user, null, null, existing, now, ct);
         }
 
         var webhookRules = new List<AlertRule>();
         foreach (var rule in rules)
         {
             var to = step ?? new EscalationStep(0, rule.Roles, rule.UserIds, rule.TeamIds, rule.ResponsibleTeam, rule.Reach);
-            var people = team is { } next ? audience.Of(next, TeamReach.OnCall, now) : audience.People(to, alert.TeamId, now);
+            var people = chosen ?? audience.People(to, alert.TeamId, now);
             foreach (var channel in rule.Channels.Select(AlertWire.ParseChannel).OfType<AlertChannel>().Distinct())
             {
                 if (channel == AlertChannel.Webhook)
@@ -474,7 +492,8 @@ public sealed class AlertDeliveryHandler(AftoryDbContext db, AlertSender sender,
         var rule = delivery.RuleId is { } ruleId ? await db.AlertRules.AsNoTracking().SingleOrDefaultAsync(r => r.Id == ruleId, ct) : null;
         var now = clock.UtcNow;
         if (alert.Revision != delivery.Revision || alert.State == AlertState.Resolved
-            || (alert.State == AlertState.Acknowledged && (delivery.Status == AlertDeliveryStatus.Deferred || AlertRouter.IsEscalation(delivery.Stage))))
+            || (alert.State == AlertState.Acknowledged && AlertRouter.EndsWithAcknowledgement(delivery.Stage)
+                && (delivery.Status == AlertDeliveryStatus.Deferred || delivery.Stage != AlertRouter.Initial)))
         {
             delivery.Status = AlertDeliveryStatus.Cancelled;
             delivery.LastError = "No longer needed: the alert was acknowledged, resolved or revised before this was sent.";
@@ -494,7 +513,7 @@ public sealed class AlertDeliveryHandler(AftoryDbContext db, AlertSender sender,
         }
 
         var address = protection.CreateProtector(AlertEvaluator.ProtectorPurpose).Unprotect(contact.AddressProtected);
-        var message = AlertMessage.ForAlert(options.Language, alert.Priority, Change(alert), alert.Releases, links.Link($"/security-alerts/{alert.Id}"),
+        var message = AlertMessage.ForAlert(options.Language, alert.Priority, AlertRouter.DeadlineKind(delivery.Stage) ?? Change(alert), alert.Releases, links.Link($"/security-alerts/{alert.Id}"),
             AlertRouter.IsEscalation(delivery.Stage));
         delivery.Attempts++;
         try
@@ -522,6 +541,7 @@ public sealed class AlertDeliveryHandler(AftoryDbContext db, AlertSender sender,
     }
 
     private string Change(SecurityAlert alert) =>
-        db.SecurityAlertEvents.AsNoTracking().Where(e => e.AlertId == alert.Id && e.Revision == alert.Revision && e.Kind != "updated" && e.Kind != "escalated")
+        db.SecurityAlertEvents.AsNoTracking().Where(e => e.AlertId == alert.Id && e.Revision == alert.Revision && e.Kind != "updated" && e.Kind != "escalated"
+                && e.Kind != "deadline_near" && e.Kind != "deadline_missed")
             .OrderBy(e => e.At).Select(e => e.Kind).FirstOrDefault() ?? "raised";
 }

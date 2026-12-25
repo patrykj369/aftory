@@ -351,6 +351,8 @@ Generowana z `EndpointDataSource` działającej aplikacji. „all roles” = ka�
 | GET | `/api/v1/releases/{releaseId:guid}/vex/imports` | all roles | odczyt |
 | GET | `/api/v1/remediation-advice` | all roles | odczyt |
 | GET | `/api/v1/report-briefs/{subject}` | all roles | odczyt |
+| GET | `/api/v1/response-targets` | all roles | odczyt |
+| PUT | `/api/v1/response-targets` | administrator | — |
 | GET | `/api/v1/sbom-revisions/{revisionId:guid}/components` | all roles | odczyt |
 | GET | `/api/v1/sbom-revisions/{revisionId:guid}/document` | all roles | odczyt |
 | GET | `/api/v1/search` | all roles | odczyt |

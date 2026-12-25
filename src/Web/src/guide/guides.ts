@@ -1746,6 +1746,18 @@ export const guides: readonly Guide[] = [
       ),
       step(
         '/administration/alert-rules',
+        'deadlines',
+        [
+          'Set deadlines',
+          'Say how long you give yourselves to acknowledge, assess and close an alert of each priority. Whoever answers for it is warned before the time runs out.',
+        ],
+        [
+          'Ustal terminy',
+          'Określ, ile czasu dajecie sobie na potwierdzenie, ocenę i zamknięcie alertu o danym priorytecie. Odpowiedzialna osoba dostanie ostrzeżenie przed terminem.',
+        ],
+      ),
+      step(
+        '/administration/alert-rules',
         'hooks-list',
         [
           'Connect Slack or Teams',

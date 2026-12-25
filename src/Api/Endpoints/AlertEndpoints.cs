@@ -29,12 +29,15 @@ internal static class AlertEndpoints
 
     public sealed record AlertDto(Guid Id, string VulnerabilityId, string Priority, IReadOnlyList<string> PriorityReasons, string State, int Revision, int Releases,
         int Matched, int Candidates, bool Kev, DateTimeOffset RaisedAt, DateTimeOffset RevisedAt, DateTimeOffset EvaluatedAt, Guid? OwnerId, string? OwnerName, Guid? TeamId, string? TeamName,
-        DateTimeOffset? AcknowledgedAt, DateTimeOffset? ResolvedAt, string? ResolvedReason, Guid ProductId, string ProductName, AdvisoryRefDto Advisory);
+        DateTimeOffset? AcknowledgedAt, DateTimeOffset? ResolvedAt, string? ResolvedReason, Guid ProductId, string ProductName, AdvisoryRefDto Advisory,
+        IReadOnlyList<DeadlineDto> Deadlines);
+
+    public sealed record DeadlineDto(string Step, DateTimeOffset DueAt, string State);
 
     public sealed record AlertPage(IReadOnlyList<AlertDto> Items, int Total);
 
     public sealed record AlertEventDto(DateTimeOffset At, string Kind, int Revision, string Priority, IReadOnlyList<string> Reasons, int Releases, Guid? Actor,
-        Guid? TeamId, string? TeamName, int? Step, string? Note);
+        Guid? TeamId, string? TeamName, int? Step, string? Deadline, string? Note);
 
     public sealed record AlertDeliveryDto(Guid Id, int Revision, string Stage, string Channel, Guid? UserId, string? Recipient, Guid? WebhookEndpointId,
         string? WebhookName, string Status, int Attempts, DateTimeOffset CreatedAt, DateTimeOffset? NotBefore, DateTimeOffset? SentAt, string? LastError,
@@ -87,6 +90,14 @@ internal static class AlertEndpoints
         bool ResponsibleTeam, string Reach, IReadOnlyList<EscalationStepDto> Escalation, string? QuietFrom, string? QuietTo, string TimeZone, int Revision, DateTimeOffset UpdatedAt);
 
     public sealed record RuleListDto(IReadOnlyList<RuleDto> Items, int MaxRules);
+
+    [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+    public sealed record ResponseTargetDto(string? Priority, int? AcknowledgeHours, int? AssessHours, int? CloseHours);
+
+    [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+    public sealed record ResponseTargetsBody(IReadOnlyList<ResponseTargetDto>? Items, int? Revision);
+
+    public sealed record ResponseTargetsDto(IReadOnlyList<ResponseTargetDto> Items, int Revision, DateTimeOffset? UpdatedAt);
 
     public sealed record ChannelDto(string Channel, bool Available, int Sent, int Failed, int Unavailable, int Waiting);
 
@@ -148,7 +159,7 @@ internal static class AlertEndpoints
                 await alerts.AlertAsync(alertId, ct) is { } d
                     ? TypedResults.Ok(new AlertDetailDto(ToDto(d.View),
                         [.. d.Events.Select(e => new AlertEventDto(e.At, e.Kind, e.Revision, AlertWire.Priority(e.Priority), e.Reasons, e.Releases, e.Actor,
-                            e.TeamId, e.TeamId is { } team ? d.Teams.GetValueOrDefault(team) : null, StepOf(e), e.Kind == "escalated" ? null : e.Note))],
+                            e.TeamId, e.TeamId is { } team ? d.Teams.GetValueOrDefault(team) : null, StepOf(e), IsDeadline(e) ? e.Note : null, e.Kind == "escalated" || IsDeadline(e) ? null : e.Note))],
                         [.. d.Deliveries.Select(ToDto)],
                         [.. d.Scope.Select(s => new AlertScopeDto(s.MatchId, s.ReleaseId, s.ReleaseExternalId, s.ComponentName, s.ComponentVersion,
                             SnakeEnumPublic.ToWire(s.State), AssessmentEndpoints.StateOf(s.DraftWaiting, s.Assessment),
@@ -186,6 +197,26 @@ internal static class AlertEndpoints
         app.MapPut("/api/v1/alerting/preferences", async (PreferencesBody body, MemberContext member, AlertService alerts, CancellationToken ct) =>
                 await Answer(await alerts.SetPreferencesAsync(member.UserId, body.Channels, ct), v => Task.FromResult<object>(new PreferencesDto(v))))
             .WithName("SetAlertPreferences").WithTags("Security alerts").RequireTenant(Roles.All);
+
+        app.MapGet("/api/v1/response-targets", async (AlertDeadlineService deadlines, CancellationToken ct) => TypedResults.Ok(ToDto(await deadlines.TargetsAsync(ct))))
+            .WithName("GetResponseTargets").WithTags("Security alerts").RequireTenant(Roles.All);
+
+        app.MapPut("/api/v1/response-targets", async (ResponseTargetsBody body, MemberContext member, AlertDeadlineService deadlines, CancellationToken ct) =>
+            {
+                var targets = new List<ResponseTarget>();
+                foreach (var t in body.Items ?? [])
+                {
+                    if (AlertWire.ParsePriority(t.Priority) is not { } priority)
+                    {
+                        return Problems.Validation("items", "priority: immediate, high or normal.");
+                    }
+
+                    targets.Add(new(priority, t.AcknowledgeHours, t.AssessHours, t.CloseHours));
+                }
+
+                return await Answer(await deadlines.SetTargetsAsync(body.Items is null ? null : targets, body.Revision, member.UserId, ct), t => Task.FromResult<object>(ToDto(t)));
+            })
+            .WithName("SetResponseTargets").WithTags("Security alerts").RequireTenant(Administrators);
 
         app.MapGet("/api/v1/alert-rules", async (AlertService alerts, CancellationToken ct) =>
                 TypedResults.Ok(new RuleListDto([.. (await alerts.RulesAsync(ct)).Select(ToDto)], AlertService.MaxRules)))
@@ -245,6 +276,8 @@ internal static class AlertEndpoints
         _ => Problems.Conflict(result.Detail ?? "Conflict."),
     };
 
+    private static bool IsDeadline(SecurityAlertEvent e) => e.Kind is "deadline_near" or "deadline_missed";
+
     /// <summary>Which step of the escalation, counted from 1; the note of the event holds the rule and the step.</summary>
     private static int? StepOf(SecurityAlertEvent e) =>
         e.Kind != "escalated" ? null : e.Note?.Split(':') is [_, var index] && int.TryParse(index, System.Globalization.CultureInfo.InvariantCulture, out var step) ? step + 1 : 1;
@@ -254,6 +287,9 @@ internal static class AlertEndpoints
         b.Escalation is null ? null : [.. b.Escalation.Select(s => new EscalationStepInput(s.AfterMinutes, s.Roles, s.UserIds, s.TeamIds, s.ResponsibleTeam, s.Reach))],
         b.QuietFrom, b.QuietTo, b.TimeZone);
 
+    private static ResponseTargetsDto ToDto(ResponseTargets? t) => new(
+        [.. (t?.Targets ?? []).Select(x => new ResponseTargetDto(AlertWire.Priority(x.Priority), x.AcknowledgeHours, x.AssessHours, x.CloseHours))], t?.Revision ?? 0, t?.UpdatedAt);
+
     private static AlertDto ToDto(AlertView v)
     {
         var a = v.Alert;
@@ -261,7 +297,8 @@ internal static class AlertEndpoints
         return new AlertDto(a.Id, a.VulnerabilityId, AlertWire.Priority(a.Priority), a.PriorityReasons, SnakeEnumPublic.ToWire(a.State), a.Revision, a.Releases,
             a.Matched, a.Candidates, a.Kev, a.RaisedAt, a.RevisedAt, a.EvaluatedAt, a.OwnerId, v.OwnerName, a.TeamId, v.TeamName, a.AcknowledgedAt, a.ResolvedAt, a.ResolvedReason,
             a.ProductId, v.ProductName, new AdvisoryRefDto(adv.Id, adv.Identifier, adv.Aliases, adv.Summary, SnakeEnumPublic.ToWire(adv.Severity), adv.CvssScore,
-                adv.Url, adv.WithdrawnAt));
+                adv.Url, adv.WithdrawnAt),
+            [.. v.Deadlines.Select(d => new DeadlineDto(SnakeEnumPublic.ToWire(d.Step), d.DueAt, SnakeEnumPublic.ToWire(d.State)))]);
     }
 
     private static PackageFixesDto ToDto(PackageFixes p) => new(p.Ecosystem, p.Package, p.Introduced, p.Fixed, p.LastAffected, p.ListedVersions);

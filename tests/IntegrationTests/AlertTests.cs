@@ -9,6 +9,8 @@ using Aftory.Domain.Advisories;
 using Aftory.Domain.Identity;
 using Aftory.Domain.Time;
 using Aftory.Infrastructure.Advisories;
+using Aftory.Infrastructure.Alerts;
+using Aftory.Infrastructure.Identity;
 using Aftory.Infrastructure.Platform;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -223,8 +225,9 @@ public partial class AlertTests(PostgresApiFactory factory) : IClassFixture<Post
     private sealed record ShiftRow(Named Person, DateTimeOffset From, DateTimeOffset? To, bool Substitute);
     private sealed record TeamRow(Guid Id, string Name, Named? Lead, Named[] Members, Named[] Products, ShiftRow[] Shifts, Named[] Substitutes, int OpenAlerts, int Unacknowledged, int Revision);
     private sealed record TeamList(TeamRow[] Items, Named[] ProductsWithoutTeam);
-    private sealed record TeamAlert(Guid Id, string State, int Revision, Guid? OwnerId, Guid? TeamId, string? TeamName);
-    private sealed record TeamEvent(string Kind, int Revision, Guid? Actor, Guid? TeamId, int? Step, string? Note);
+    private sealed record TeamAlert(Guid Id, string State, int Revision, Guid? OwnerId, Guid? TeamId, string? TeamName, Due[] Deadlines);
+    private sealed record Due(string Step, DateTimeOffset DueAt, string State);
+    private sealed record TeamEvent(string Kind, int Revision, Guid? Actor, Guid? TeamId, int? Step, string? Deadline, string? Note);
     private sealed record Coming(int Step, DateTimeOffset At, string[] People);
     private sealed record TeamAlertDetail(TeamAlert Alert, TeamEvent[] Events, Delivery[] Deliveries, Coming[] Upcoming);
 
@@ -337,6 +340,84 @@ public partial class AlertTests(PostgresApiFactory factory) : IClassFixture<Post
         Assert.Equal(HttpStatusCode.BadRequest, (await b.Admin.Client.PostAsJsonAsync(U("/api/v1/alert-rules"),
             new { name = "Theirs", teamIds = new[] { psirt.Id }, channels = new[] { "in_app" } })).StatusCode);
     }
+
+    [Fact]
+    public async Task Response_times_warn_whoever_answers_before_and_after_a_deadline_once_and_stop_when_the_step_is_done()
+    {
+        var package = Unique("Acme.Due");
+        var a = await OrgAsync(package, "1.2.0");
+        var lead = await MemberAsync(a.Tenant, "lena", Role.SecurityManager);
+        var first = await MemberAsync(a.Tenant, "bob", Role.Operator);
+        var admin = a.Admin.Client;
+        await Expect<TeamRow>(await admin.PostAsJsonAsync(U("/api/v1/teams"), new
+        {
+            name = "PSIRT",
+            leadId = lead.Id,
+            memberIds = new[] { lead.Id, first.Id },
+            productIds = new[] { a.Product },
+            rotation = new[] { first.Id },
+            rotationStart = "2026-01-01",
+        }), HttpStatusCode.Created);
+        var osv = Unique("OSV-DUE-");
+        await PublishAsync((osv, Osv(osv, package, "CRITICAL")));
+        var id = Assert.Single(await AlertsAsync(admin)).Id;
+        async Task<TeamAlertDetail> Get() => (await admin.GetFromJsonAsync<TeamAlertDetail>(U($"/api/v1/security-alerts/{id}")))!;
+        Task<HttpResponseMessage> Set(HttpClient by, int revision, params object[] items) => by.PutAsJsonAsync(U("/api/v1/response-targets"), new { items, revision });
+
+        // Nothing is measured until the organisation says so.
+        Assert.Empty((await Get()).Alert.Deadlines);
+        await SweepAsync(a.Tenant);
+        Assert.Empty((await Get()).Deliveries);
+        var immediate = new { priority = "immediate", acknowledgeHours = 4, assessHours = 24, closeHours = 168 };
+        Assert.Equal(HttpStatusCode.Forbidden, (await Set(lead.Client, 0, immediate)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Set(admin, 0, new { priority = "immediate", acknowledgeHours = 24, assessHours = 4 })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Set(admin, 0, immediate, immediate)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Set(admin, 0, immediate)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await Set(admin, 0, immediate)).StatusCode);
+        Assert.Equal([("acknowledge", "on_time"), ("assess", "on_time"), ("close", "on_time")], (await Get()).Alert.Deadlines.Select(d => (d.Step, d.State)));
+
+        // The clock runs on: three and a half of the four hours are gone. The person on call hears it once.
+        await AgeAsync(a.Tenant, 3.5);
+        await SweepAsync(a.Tenant);
+        await SweepAsync(a.Tenant);
+        var near = await Get();
+        Assert.Equal((first.Id, "near_acknowledge", "in_app"), Assert.Single(near.Deliveries.Select(d => (d.UserId!.Value, d.Stage, d.Channel))));
+        Assert.Equal("acknowledge", Assert.Single(near.Events, e => e.Kind == "deadline_near").Deadline);
+
+        // Missed: the lead hears it. Acknowledging in the end stops that deadline, not the next ones.
+        await AgeAsync(a.Tenant, 1);
+        await SweepAsync(a.Tenant);
+        Assert.Contains((await Get()).Deliveries, d => d.UserId == lead.Id && d.Stage == "missed_acknowledge");
+        await Expect<Alert>(await first.Client.PostAsJsonAsync(U($"/api/v1/security-alerts/{id}/acknowledge"), new { takeOwnership = true }));
+        Assert.Equal(["done", "on_time", "on_time"], (await Get()).Alert.Deadlines.Select(d => d.State));
+        await AgeAsync(a.Tenant, 30);
+        await SweepAsync(a.Tenant);
+        var late = await Get();
+        Assert.Equal([first.Id, lead.Id], late.Deliveries.Where(d => d.Stage == "missed_assess").Select(d => d.UserId!.Value).OrderBy(u => u == lead.Id));
+        Assert.Equal(["missed", "on_time"], late.Alert.Deadlines.Skip(1).Select(d => d.State));
+
+        // An organisation that only now sets its times: what had passed before is marked, nobody gets a message about it.
+        var before = late.Deliveries.Length;
+        await AgeAsync(a.Tenant, 200);
+        Assert.Equal(HttpStatusCode.OK, (await Set(admin, 1, immediate)).StatusCode);
+        await SweepAsync(a.Tenant);
+        var marked = await Get();
+        Assert.Contains(marked.Events, e => e.Kind == "deadline_missed" && e.Deadline == "close");
+        Assert.Equal(before, marked.Deliveries.Length);
+        Assert.Equal(HttpStatusCode.OK, (await Set(admin, 2)).StatusCode);
+        Assert.Empty((await Get()).Alert.Deadlines);
+    }
+
+    private async Task SweepAsync(Guid tenant)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<TenantScope>().Enter(tenant);
+        await scope.ServiceProvider.GetRequiredService<AlertDeadlineMonitor>().RunAsync(CancellationToken.None);
+    }
+
+    /// <summary>Lets the alerts of the organisation, and its response times, be older by so many hours.</summary>
+    private Task AgeAsync(Guid tenant, double hours) => factory.ExecuteAsOwnerAsync(FormattableString.Invariant(
+        $"UPDATE aftory.security_alerts SET clock_from = clock_from - interval '{hours} hours', waiting_since = waiting_since - interval '{hours} hours' WHERE tenant_id = '{tenant}'; UPDATE aftory.response_targets SET updated_at = updated_at - interval '{hours} hours' WHERE tenant_id = '{tenant}'"));
 
     [Fact]
     public async Task T_VI_04_a_critical_advisory_at_night_reaches_the_chosen_people_on_their_channels_once_and_nobody_else()
