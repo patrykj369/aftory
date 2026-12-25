@@ -7,6 +7,7 @@ import type { CampaignDetail, CampaignList, CampaignTask, Communication } from '
 import type { Me } from '../api/identity';
 import type { CatalogAction, Plan } from '../api/planner';
 import type { Overview } from '../api/reports';
+import { sorted } from '../components/listOrder';
 import type { Locale } from '../i18n/core';
 
 export interface Recording {
@@ -67,12 +68,24 @@ const narrowing: { path: RegExp; fields: Record<string, (item: Item, wanted: str
   { path: /^exposures$/, fields: { state: is('state') } },
   {
     path: /^fleet$/,
-    fields: { freshness: is('freshness'), consistency: is('consistency'), support: is('supportState'), update: is('updateState') },
+    fields: {
+      freshness: is('freshness'),
+      consistency: is('consistency'),
+      support: is('supportState'),
+      update: is('updateState'),
+      environment: is('environment'),
+      q: (i, wanted) => says(wanted, i.installationExternalId, nameIn(i.customer), nameIn(i.product)),
+    },
   },
   { path: /^security-alerts$/, fields: { state: among('state') } },
   { path: /^advisory-matches$/, fields: { state: among('state') } },
   { path: /^customer-notices$/, fields: { state: (n, wanted) => among('state')(n.notice as Item, wanted) } },
-  { path: /^vulnerabilities$/, fields: { q: holds } },
+  {
+    path: /^vulnerabilities$/,
+    fields: { q: holds, severity: (v, wanted) => (v.severity ?? 'unknown') === wanted, exploited: (v) => Boolean((v.exploitation as Item | null)?.kev) },
+  },
+  { path: /^(customers|products)$/, fields: { q: (i, wanted) => says(wanted, i.name, i.externalId) } },
+  { path: /^installations$/, fields: { status: is('status') } },
   {
     path: /^releases\/[^/]+\/findings$/,
     fields: { severity: is('severity'), state: (f, wanted) => (f.notReportedSince === null) === (wanted === 'reported'), q: holds },
@@ -81,6 +94,24 @@ const narrowing: { path: RegExp; fields: Record<string, (item: Item, wanted: str
   { path: /^sources\/[^/]+\/observations$/, fields: { validation: is('validation') } },
   { path: /^api-tokens$/, fields: { all: () => true } },
 ];
+
+/** Orders worked out here; the order of work (urgency) needs the engine, so it was recorded. */
+const orders: Record<string, Record<string, (item: Item) => string | number | null>> = {
+  fleet: {
+    name: (i) => String(i.installationExternalId),
+    customer: (i) => nameIn(i.customer),
+    product: (i) => nameIn(i.product),
+  },
+  vulnerabilities: {
+    severity: (v) => ['critical', 'high', 'medium', 'low', 'unknown', 'none'].indexOf(String(v.severity ?? 'unknown')),
+    identifier: (v) => String(v.vulnerabilityId),
+    last_reported: (v) => (v.lastReportedAt ? -Date.parse(String(v.lastReportedAt)) : null),
+  },
+};
+
+const nameIn = (ref: unknown) => String((ref as { name?: string } | null)?.name ?? '');
+
+const says = (wanted: string, ...texts: unknown[]) => texts.some((text) => String(text).toLowerCase().includes(wanted.toLowerCase()));
 
 function is(field: string) {
   return (item: Item, wanted: string) => item[field] === wanted;
@@ -129,7 +160,64 @@ export function createServer(recording: Recording, locale: () => Locale, now: ()
   let made = 0;
   const newId = () => `00000000-0000-4000-8000-${String(++made).padStart(12, '0')}`;
 
+  /** The components each vulnerability was found in, read from the recorded reports. */
+  const components = new Map<string, Set<string>>();
+  for (const [address, answer] of kept)
+    if (/^releases\/[^/]+\/findings$/.test(address))
+      for (const f of (answer as { items: { vulnerabilityId: string; component: { name: string } }[] }).items)
+        components.set(f.vulnerabilityId, (components.get(f.vulnerabilityId) ?? new Set()).add(f.component.name));
+
+  /** The search over all records, from the lists of the recording: it finds names and says nothing of anybody's state. */
+  function search(q: string): Answer {
+    const all = (address: string) => at<{ items: Item[] } | undefined>(address)?.items ?? [];
+    const releases = [...kept].flatMap(([address, answer]) => (/^releases\/[^/]+$/.test(address) ? [answer as Item] : []));
+    const productOf = new Map(all('products?includeArchived=true').map((p) => [p.id, String(p.name)]));
+    const servers = (installation: string) => all(`installations/${installation}/nodes`).map((n) => n.externalId);
+    const kinds: [kind: string, records: { id: unknown; title: unknown; context: unknown[]; by?: unknown[] }[]][] = [
+      [
+        'vulnerability',
+        all('vulnerabilities?filter=all').map((v) => ({
+          id: v.vulnerabilityId,
+          title: v.vulnerabilityId,
+          context: [...(components.get(String(v.vulnerabilityId)) ?? [])].slice(0, 1),
+          by: [...(components.get(String(v.vulnerabilityId)) ?? [])],
+        })),
+      ],
+      [
+        'installation',
+        all('installations?includeDecommissioned=true').map((i) => ({
+          id: i.id,
+          title: i.externalId,
+          context: [i.customerName, i.productName],
+          by: [i.customerName, ...servers(String(i.id))],
+        })),
+      ],
+      ['customer', all('customers?includeArchived=true').map((c) => ({ id: c.id, title: c.name, context: [c.externalId], by: [c.externalId] }))],
+      ['product', all('products?includeArchived=true').map((p) => ({ id: p.id, title: p.name, context: [p.externalId], by: [p.externalId] }))],
+      ['release', releases.map((r) => ({ id: r.id, title: r.releaseExternalId, context: [productOf.get(r.productId), r.versionLabel], by: [r.versionLabel] }))],
+      [
+        'campaign',
+        all('campaigns')
+          .map((c) => c.campaign as Item)
+          .map((c) => ({ id: c.id, title: c.title, context: [c.vulnerabilityId, c.productName], by: [c.vulnerabilityId] })),
+      ],
+    ];
+    const groups = kinds.flatMap(([kind, records]) => {
+      const found = records.filter((r) => says(q, r.title, said(String(r.title)), ...(r.by ?? [])));
+      const items = found.slice(0, 6).map(({ id, title, context }) => ({ id, title, context: context.filter(Boolean) }));
+      return items.length > 0 ? [{ kind, total: found.length, items }] : [];
+    });
+    return { status: 200, body: { query: q, groups } };
+  }
+
   function read(path: string, params: URLSearchParams): Answer {
+    if (path === 'search') return search((params.get('q') ?? '').trim());
+    const order = orders[path]?.[params.get('sort') ?? ''];
+    const reverse = params.get('desc') === 'true';
+    // What was not recorded in an order of its own is sorted below; a backlog always comes by urgency.
+    if (order || params.get('backlog') === 'true' || params.get('sort') === 'work') params.delete('sort');
+    params.delete('desc');
+    if (path === 'installations' && params.has('status')) params.set('includeDecommissioned', 'true');
     const rule = narrowing.find((n) => n.path.test(path));
     const narrow = [...params].filter(([k]) => rule && k in rule.fields);
     const found = kept.get(
@@ -139,11 +227,17 @@ export function createServer(recording: Recording, locale: () => Locale, now: ()
       ),
     );
     if (found === undefined) return files.test(path) ? { status: 404, refused: 'file' } : { status: 404 };
-    if (narrow.length === 0 && !params.has('limit')) return { status: 200, body: found };
+    if (narrow.length === 0 && !params.has('limit') && !order && !reverse) return { status: 200, body: found };
 
     const list = found as { items?: Item[]; page?: object; matching?: number };
     if (!list.items) return { status: 200, body: found };
-    const items = list.items.filter((i) => narrow.every(([k, v]) => rule?.fields[k]?.(i, v)));
+    const inComponent = (i: Item, [k, v]: [string, string]) =>
+      k === 'q' && path === 'vulnerabilities' && says(v, ...(components.get(String(i.vulnerabilityId)) ?? []));
+    const items = sorted(
+      list.items.filter((i) => narrow.every((f) => rule?.fields[f[0]]?.(i, f[1]) || inComponent(i, f))),
+      order,
+      reverse,
+    );
     const from = Number(params.get('cursor') ?? 0);
     const to = from + Number(params.get('limit') ?? items.length);
     const nextCursor = to < items.length ? String(to) : null;

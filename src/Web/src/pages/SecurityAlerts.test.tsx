@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import * as alertApi from '../api/alerts';
 import type { AlertDetail, AlertingStatus, SecurityAlert } from '../api/alerts';
 import { ApiError } from '../api/client';
 import type { Membership, Role } from '../api/identity';
@@ -129,6 +130,33 @@ const client = (over: Partial<AlertsClient> = {}): AlertsClient => ({
 });
 
 describe('SecurityAlerts', () => {
+  it('keeps its filters in the address, so a search result or a link opens exactly the alerts it names', async () => {
+    const other = {
+      ...alert,
+      id: 'a0000000-0000-0000-0000-000000000002',
+      vulnerabilityId: 'CVE-2026-0002',
+      priority: 'high' as const,
+      ownerId: 'u1',
+      ownerName: 'Alice',
+    };
+    window.history.replaceState(null, '', '/security-alerts?priority=immediate');
+    render(
+      <I18nProvider initialLocale="en">
+        <SecurityAlerts
+          tenant={tenant(['viewer'])}
+          client={{ ...alertApi, listAlerts: () => Promise.resolve({ items: [alert, other], total: 2 }), getAlertingStatus: () => Promise.resolve(status()) }}
+        />
+      </I18nProvider>,
+    );
+    expect(await screen.findByRole('link', { name: 'CVE-2026-0001' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'CVE-2026-0002' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Show all' }));
+    expect(window.location.search).toBe('');
+    fireEvent.change(screen.getByRole('combobox', { name: 'Owner' }), { target: { value: 'none' } });
+    expect(screen.queryByRole('link', { name: 'CVE-2026-0002' })).toBeNull();
+    window.history.replaceState(null, '', '/');
+  });
+
   it('lists open alerts with priority, reasons and scope, and switches to resolved ones', async () => {
     const c = client();
     render(

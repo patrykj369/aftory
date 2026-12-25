@@ -30,7 +30,10 @@ import { hasAnyRole } from '../session/SessionProvider';
 export type TechnicalFileClient = Pick<typeof technicalApi, 'getTechnicalFile' | 'addDocument' | 'downloadDocument' | 'createPackage' | 'downloadPackage'>;
 
 type Load =
-  { kind: 'loading' } | { kind: 'missing' } | { kind: 'failed' } | { kind: 'ready'; value: TechnicalFileOverview; release: Release; product: Product | null };
+  | { kind: 'loading' }
+  | { kind: 'missing' }
+  | { kind: 'failed' }
+  | { kind: 'ready'; value: TechnicalFileOverview; release: Release; product: Product | null };
 
 const stateTag: Record<ReadinessState, string> = {
   ready: 'tag tag--flush tag--verified',

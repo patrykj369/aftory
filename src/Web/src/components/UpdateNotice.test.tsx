@@ -71,7 +71,8 @@ describe('About', () => {
     ui(
       <About
         client={{
-          fetchReleaseNotes: () => Promise.resolve(notes({ releases: [{ version: null, date: null, language: 'en', items: ['Coming.'], current: false }] })),
+          fetchReleaseNotes: () =>
+            Promise.resolve(notes({ releases: [{ version: null, date: null, language: 'en', items: ['Coming.'], current: false }] })),
         }}
       />,
     );

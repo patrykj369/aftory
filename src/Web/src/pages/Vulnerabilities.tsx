@@ -60,7 +60,9 @@ export function Vulnerabilities({
 }) {
   const { t, formatDateTime } = useI18n();
   const asked = useSearchParam('vulnerabilityId') ?? '';
-  const [vulnerability, setVulnerability] = useState(asked);
+  // The search over the whole application may lead here with a text instead of one identifier.
+  const wanted = useSearchParam('q') ?? '';
+  const [vulnerability, setVulnerability] = useState(asked || wanted);
   const [followed, setFollowed] = useState(asked);
   const [productId, setProductId] = useState('');
   const [customerId, setCustomerId] = useState('');
@@ -71,7 +73,7 @@ export function Vulnerabilities({
   const filter = useMemo<ExposureFilter | null>(() => (asked ? { ...narrowed, vulnerabilityId: asked } : null), [asked, narrowed]);
   if (asked !== followed) {
     setFollowed(asked);
-    setVulnerability(asked);
+    setVulnerability(asked || wanted);
     setNarrowed({ productId: productId || null, customerId: customerId || null });
   }
   const [loaded, setLoaded] = useState<{ filter: ExposureFilter; outcome: Outcome } | null>(null);

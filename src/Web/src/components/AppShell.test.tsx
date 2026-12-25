@@ -50,9 +50,9 @@ describe('AppShell', () => {
   it('puts the screens of one subject side by side and keeps the menu entry marked', () => {
     shell(['administrator'], '/fleet/reports');
     const tabs = screen.getByRole('navigation', { name: 'Customers' });
-    expect(names(tabs)).toEqual(['Installations', 'Fleet', 'Fleet reports', 'Offline reports']);
-    expect(within(tabs).getByRole('link', { name: 'Fleet reports' }).getAttribute('aria-current')).toBe('page');
-    expect(within(tabs).getByRole('link', { name: 'Fleet' }).getAttribute('aria-current')).toBeNull();
+    expect(names(tabs)).toEqual(['Installations', 'Customers', 'Versions in use', 'Reports', 'Offline reports']);
+    expect(within(tabs).getByRole('link', { name: 'Reports' }).getAttribute('aria-current')).toBe('page');
+    expect(within(tabs).getByRole('link', { name: 'Installations' }).getAttribute('aria-current')).toBeNull();
     const nav = screen.getByRole('navigation', { name: 'Main navigation' });
     expect(within(nav).getByRole('link', { name: 'Customers' }).getAttribute('aria-current')).toBe('location');
   });
@@ -67,7 +67,7 @@ describe('AppShell', () => {
     const nav = screen.getByRole('navigation', { name: 'Nawigacja główna' });
     expect(within(nav).queryByRole('link', { name: 'Zgłoszenia podatności' })).toBeNull();
     expect(within(nav).getByRole('link', { name: 'Ustawienia' })).toBeTruthy();
-    expect(names(screen.getByRole('navigation', { name: 'Klienci i instalacje' }))).toEqual(['Instalacje', 'Flota', 'Raporty floty']);
+    expect(names(screen.getByRole('navigation', { name: 'Klienci i instalacje' }))).toEqual(['Instalacje', 'Klienci', 'Wersje w użyciu', 'Raporty']);
   });
 
   it('leads back to the settings from a page that belongs there', () => {
@@ -87,7 +87,7 @@ describe('AppShell', () => {
     const all = [...tabs, ...settings.flatMap((g) => g.entries.map((e) => e.href))];
     expect(new Set(all).size).toBe(all.length);
     for (const old of [
-      ...['/', '/products', '/installations', '/fleet', '/fleet/reports', '/vulnerabilities', '/vulnerability-monitoring', '/security-alerts'],
+      ...['/', '/products', '/installations', '/customers', '/fleet/reports', '/vulnerabilities', '/vulnerability-monitoring', '/security-alerts'],
       ...['/exploit-data', '/campaigns', '/customer-notices', '/public-advisories', '/vulnerability-reports', '/cra', '/integrations'],
       ...['/offline-reports', '/administration/members', '/administration/alert-rules', '/administration/ai'],
       ...['/api-tokens', '/administration/audit', '/account/alerts', '/administration/license', '/about'],

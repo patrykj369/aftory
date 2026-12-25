@@ -447,7 +447,7 @@ public sealed class DemoRecording(DemoRecordingFactory factory) : IClassFixture<
             });
         }
 
-        await Post(_admin, "fleet-report-schedules", new { name = T("Weekly fleet report", "Cotygodniowy raport floty"), cadence = "weekly", timeOfDay = "07:00", dayOfWeek = 1, timeZone = "Europe/Warsaw", active = true });
+        await Post(_admin, "fleet-report-schedules", new { name = T("Weekly installation report", "Cotygodniowy raport o instalacjach"), cadence = "weekly", timeOfDay = "07:00", dayOfWeek = 1, timeZone = "Europe/Warsaw", active = true });
         foreach (var (name, priority, channels) in new[] { ("Security team, everything new", "normal", new[] { "in_app" }), ("On call, urgent only", "immediate", ["in_app", "email"]) })
         {
             await Post(_admin, "alert-rules", new
@@ -557,7 +557,7 @@ public sealed class DemoRecording(DemoRecordingFactory factory) : IClassFixture<
             productId = _products[product],
             vulnerabilityId = vulnerability,
             title = T($"{vulnerability} in Halvorn {CultureInfo.InvariantCulture.TextInfo.ToTitleCase(product)}", $"{vulnerability} w Halvorn {CultureInfo.InvariantCulture.TextInfo.ToTitleCase(product)}"),
-            ownerRef = "oskar.wendt",
+            ownerRef = "Oskar Wendt",
             targetReleaseId = _releases[target].Id,
             dueAt = Utc(Now.AddDays(dueInDays)),
         }))["campaign"]!["id"]);
@@ -921,6 +921,7 @@ public sealed class DemoRecording(DemoRecordingFactory factory) : IClassFixture<
             foreach (var c in customers)
             {
                 await KeepAsync($"fleet{Q(("productId", p), ("customerId", c))}");
+                await KeepAsync($"fleet{Q(("productId", p), ("customerId", c), ("sort", "urgency"))}");
                 await KeepAsync($"fleet{Q(("productId", p), ("customerId", c), ("backlog", "true"))}");
                 foreach (var question in new[] { "affected_customers", "stale_evidence", "fleet_backlog" })
                 {

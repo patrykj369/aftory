@@ -77,10 +77,7 @@ export function EvidencePackPanel({ tenant, customerId, client = packsApi }: { t
                 {t('packs.basis').replace('{installations}', String(p.installations)).replace('{campaigns}', String(p.campaigns))}
               </span>
               <span className="observation__sub">
-                SHA-256{' '}
-                <span className="mono" title={p.sha256}>
-                  {p.sha256.slice(0, 16)}…
-                </span>
+                SHA-256 <span className="mono" title={p.sha256}>{p.sha256.slice(0, 16)}…</span>
               </span>
               <span className="report-formats" role="group" aria-label={t('reports.download')}>
                 {packFormats.map((f) => (

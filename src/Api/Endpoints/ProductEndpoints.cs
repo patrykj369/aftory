@@ -45,8 +45,13 @@ internal static class ProductEndpoints
 
     public static IEndpointRouteBuilder MapProductEndpoints(this IEndpointRouteBuilder app)
     {
-        app.MapGet("/api/v1/products", async (bool? includeArchived, string? cursor, int? limit, ProductRegistry registry, CancellationToken ct) =>
+        app.MapGet("/api/v1/products", async (bool? includeArchived, string? q, string? cursor, int? limit, ProductRegistry registry, CancellationToken ct) =>
             {
+                if (q is { Length: > 100 })
+                {
+                    return Problems.Validation("q", "At most 100 characters.");
+                }
+
                 if (Limit(limit) is not { } take)
                 {
                     return Problems.Validation("limit", "Between 1 and 200.");
@@ -63,7 +68,7 @@ internal static class ProductEndpoints
                     after = (name, guid);
                 }
 
-                var page = await registry.ListAsync(includeArchived ?? false, after, take, ct);
+                var page = await registry.ListAsync(includeArchived ?? false, q, after, take, ct);
                 var last = page.Items.Count > 0 ? page.Items[^1] : null;
                 var next = page.HasMore && last is not null ? Cursor.Encode(last.Product.Name, last.Product.Id.ToString()) : null;
                 return TypedResults.Ok(new ProductPage(page.Items.Select(ToDto).ToList(), new PageInfo(page.Total, next)));

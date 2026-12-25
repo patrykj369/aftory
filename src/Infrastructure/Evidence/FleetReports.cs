@@ -377,8 +377,8 @@ public sealed class FleetReports(AftoryDbContext db, FleetEvaluator fleet, Notif
     {
         var w = new ReportWords(language);
         var scope = $"{d.Scope.Product?.Name ?? w.T("All products", "Wszystkie produkty")} · {d.Scope.Customer?.Name ?? w.T("all customers", "wszyscy klienci")}";
-        var c = new ReportPage(w, $"{w.T("Aftory fleet report", "Raport floty Aftory")} · {scope}");
-        c.Title(w.T("Fleet report", "Raport floty"));
+        var c = new ReportPage(w, $"{w.T("Aftory installation report", "Raport Aftory o instalacjach")} · {scope}");
+        c.Title(w.T("Installation report", "Raport o instalacjach"));
         c.Muted(scope);
         c.Statement(w.T(d.Statement, StatementPl));
         c.Facts(

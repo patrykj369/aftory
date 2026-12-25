@@ -12,6 +12,9 @@ the application shows it as text, never as HTML. Format and rules: docs/49 §6a.
 ### en
 
 - A light theme next to the dark one: the sun or moon button at the top switches it, the account menu can hand the choice back to the system. States have colours of their own: red for affected and overdue, amber for what needs checking, green for confirmed.
+- Search from every screen: press Ctrl+K or the Search button to find a vulnerability, component, customer, installation, server, product, version or campaign. Lists have search, filters and sorting, and the address of the page keeps them, so a view can be shared.
+- Installations are one list: it replaces the separate Fleet and Installations screens, starts with the most urgent and shows the version, update deadline, support and evidence of each installation. Customers and versions in use are tabs next to it, and fleet reports are now called installation reports. Old addresses still work.
+- Searching for text with _ or % now finds it.
 - Alerts: the most urgent come first, and the switch shows whether you see open or closed ones.
 - Campaign: each installation has a button that starts its next step, such as adding a task filled in for it. An installation with an exception says so and is counted apart. The form of the verification plan shows the settings of the plan below it.
 - Built-in guide: press Guide at the top of any screen for step-by-step instructions that lead through the real screens, in English and Polish. There are 33 of them, from adding a product to closing a campaign, and each person sees the ones their role can carry out. The guide changes no data and sends nothing.
@@ -26,6 +29,9 @@ the application shows it as text, never as HTML. Format and rules: docs/49 §6a.
 ### pl
 
 - Jasny motyw obok ciemnego: przełącza go przycisk ze słońcem albo księżycem u góry, a w menu konta można wrócić do ustawienia systemu. Stany mają własne kolory: czerwony dla podatnych i po terminie, bursztynowy dla tego, co trzeba sprawdzić, zielony dla potwierdzonych.
+- Wyszukiwarka z każdego ekranu: Ctrl+K albo przycisk Szukaj znajduje podatność, składnik, klienta, instalację, serwer, produkt, wersję i kampanię. Listy mają szukanie, filtry i sortowanie, a adres strony je zachowuje, więc widok można komuś wysłać.
+- Instalacje to jedna lista: zastępuje osobne ekrany Flota i Instalacje, zaczyna od najpilniejszych i pokazuje wersję, termin aktualizacji, wsparcie i dowody każdej instalacji. Obok są zakładki Klienci i Wersje w użyciu, a raporty floty nazywają się teraz raporty o instalacjach. Dawne adresy działają.
+- Szukanie tekstu ze znakiem _ albo % teraz go znajduje.
 - Alerty: najpilniejsze są na górze, a przełącznik pokazuje, czy widzisz otwarte, czy zamknięte.
 - Kampania: przy każdej instalacji jest przycisk, który zaczyna jej następny krok, na przykład dodaje wypełnione zadanie. Instalacja z wyjątkiem ma etykietę i jest liczona osobno. Formularz planu weryfikacji pokazuje ustawienia planu pod nim.
 - Wbudowana instrukcja: przycisk Instrukcja u góry każdego ekranu otwiera instrukcje krok po kroku, które prowadzą przez prawdziwe ekrany, po polsku i angielsku. Jest ich 33, od dodania produktu po zamknięcie kampanii, a każdy widzi te, które może wykonać w swojej roli. Instrukcja nie zmienia danych i niczego nie wysyła.

@@ -158,7 +158,8 @@ const enc = encodeURIComponent;
 export const listCampaigns = (tenantId: string, signal?: AbortSignal, sort: CampaignSort = 'newest') =>
   api<CampaignList>(sort === 'newest' ? '/campaigns' : `/campaigns?sort=${sort}`, { tenantId, signal });
 
-export const createCampaign = (tenantId: string, input: CampaignInput) => api<CampaignDetail>('/campaigns', { method: 'POST', tenantId, body: input });
+export const createCampaign = (tenantId: string, input: CampaignInput) =>
+  api<CampaignDetail>('/campaigns', { method: 'POST', tenantId, body: input });
 
 export const getCampaign = (tenantId: string, campaignId: string, signal?: AbortSignal) =>
   api<CampaignDetail>(`/campaigns/${enc(campaignId)}`, { tenantId, signal });
@@ -181,8 +182,11 @@ export const changeScope = (
     body: { scopeRevision, installationIds, ...(reason ? { reason } : {}) },
   });
 
-export const createTask = (tenantId: string, campaignId: string, input: { type: TaskType; title: string; installationId?: string; ownerRef?: string }) =>
-  api<CampaignTask>(`/campaigns/${enc(campaignId)}/tasks`, { method: 'POST', tenantId, body: input });
+export const createTask = (
+  tenantId: string,
+  campaignId: string,
+  input: { type: TaskType; title: string; installationId?: string; ownerRef?: string },
+) => api<CampaignTask>(`/campaigns/${enc(campaignId)}/tasks`, { method: 'POST', tenantId, body: input });
 
 export const updateTask = (tenantId: string, taskId: string, changes: { status?: TaskStatus; result?: string }) =>
   api<CampaignTask>(`/campaign-tasks/${enc(taskId)}`, { method: 'PATCH', tenantId, body: changes });

@@ -308,8 +308,8 @@ public static class WebhookTexts
                 : $"Fixed or not-affected results expiring within 7 days: {Data("expiring")} ({Data("new")} new), the first on {Date(e, "earliestValidUntil")}.",
             "report.created" => (Data("kind"), pl) switch
             {
-                ("fleet_report", true) => Data("trigger") == "scheduled" ? "Gotowy jest nowy cykliczny raport floty." : "Gotowy jest nowy raport floty.",
-                ("fleet_report", false) => Data("trigger") == "scheduled" ? "A new scheduled fleet report is ready." : "A new fleet report is ready.",
+                ("fleet_report", true) => Data("trigger") == "scheduled" ? "Gotowy jest nowy cykliczny raport o instalacjach." : "Gotowy jest nowy raport o instalacjach.",
+                ("fleet_report", false) => Data("trigger") == "scheduled" ? "A new scheduled installation report is ready." : "A new installation report is ready.",
                 ("campaign_report", true) => "Gotowy jest nowy raport kampanii.",
                 ("campaign_report", false) => "A new campaign report is ready.",
                 (_, true) => "Gotowy jest nowy pakiet dowodów dla klienta.",

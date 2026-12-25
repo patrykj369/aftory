@@ -1,10 +1,10 @@
 {
   "overview": "/",
-  "alert": "/security-alerts/01a2aa35-ffde-7bde-8022-c2e7d0491f10",
+  "alert": "/security-alerts/01a2ad8c-94c2-781d-9316-693c4aea6c76",
   "impact": "/vulnerabilities?vulnerabilityId=CVE-2024-21907",
-  "installation": "/installations/01a2aa35-88ef-78ca-88b8-7f67ccda8ce4",
-  "planner": "/campaigns/01a2aa35-cbe9-7ebb-9011-dac1ff7ed101?tab=plan",
-  "notice": "/customer-notices/01a2aa35-ce7c-75e8-a433-6bdf0f9226ef",
-  "customer": "/customers/01a2aa35-88cc-79dd-8598-9e8e3e0d0e07/customer-view",
-  "cra": "/cra/01a2aa35-e739-78ba-9baa-99ec0aac6c56"
+  "installation": "/installations/01a2ad8c-6687-7765-ac4c-97946798b74e",
+  "planner": "/campaigns/01a2ad8c-b6af-7769-9aa6-9b1a35e4017d?tab=plan",
+  "notice": "/customer-notices/01a2ad8c-b78a-74b6-9c1a-34845e839797",
+  "customer": "/customers/01a2ad8c-6660-7cf3-8e3c-754f027d2739/customer-view",
+  "cra": "/cra/01a2ad8c-cfc1-7583-b973-1dd6c1829628"
 }

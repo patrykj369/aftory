@@ -18,9 +18,11 @@ import {
   type Remediation,
 } from '../api/publicAdvisories';
 import { CopyText } from '../components/CopyText';
+import { ShortListSearch } from '../components/ListTools';
+import { holds } from '../components/listOrder';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
-import { Link, navigate } from '../router';
+import { Link, navigate, useFilters } from '../router';
 import { hasAnyRole } from '../session/SessionProvider';
 
 export type AdvisoriesClient = Pick<
@@ -79,7 +81,9 @@ export function PublicAdvisories({ tenant, client = advisoryApi }: { tenant: Mem
     return () => controller.abort();
   }, [client, tenant.tenantId]);
 
+  const [{ q = '' }, setFilters] = useFilters(['q'] as const);
   const items = load.kind === 'ready' ? load.value.items : [];
+  const found = items.filter((a) => holds(q, a.title, a.trackingId, a.vulnerabilityId, a.productName));
   return (
     <>
       <header className="page-header">
@@ -102,7 +106,9 @@ export function PublicAdvisories({ tenant, client = advisoryApi }: { tenant: Mem
             {t('pubadv.none')} <Link href="/customer-notices">{t('notices.title')}</Link>
           </p>
         )}
-        {items.length > 0 && (
+        <ShortListSearch label={t('pubadv.search')} value={q} rows={items.length} onChange={(value) => setFilters({ q: value })} />
+        {items.length > 0 && found.length === 0 && <p className="hint">{t('list.none')}</p>}
+        {found.length > 0 && (
           <div className="table-wrap">
             <table className="table table--stack">
               <thead>
@@ -115,7 +121,7 @@ export function PublicAdvisories({ tenant, client = advisoryApi }: { tenant: Mem
                 </tr>
               </thead>
               <tbody>
-                {items.map((a) => (
+                {found.map((a) => (
                   <tr key={a.id}>
                     <td data-label={t('pubadv.advisory')}>
                       <Link href={`/public-advisories/${a.id}`}>{a.title}</Link>

@@ -53,7 +53,7 @@ describe('Products', () => {
     expect(screen.queryByRole('heading', { name: 'Add a product' })).toBeNull();
     fireEvent.click(screen.getByLabelText('Show archived'));
     expect(await screen.findByText('Archived')).toBeTruthy();
-    expect(listProducts).toHaveBeenLastCalledWith('t1', true, null, expect.anything());
+    expect(listProducts).toHaveBeenLastCalledWith('t1', true, null, expect.anything(), '');
   });
 
   it('explains a duplicate identifier', async () => {

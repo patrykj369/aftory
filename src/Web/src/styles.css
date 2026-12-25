@@ -1420,22 +1420,39 @@ button:disabled {
     overflow: hidden;
     clip: rect(0 0 0 0);
   }
+  /* What a row is about takes the whole width, its facts stand two in a line: a list is half as long to scroll. */
   .table--stack tr {
     display: grid;
-    gap: 6px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 12px;
     padding: 12px 0;
     border-bottom: 1px solid var(--border);
+  }
+  .table--stack :is(td, th):first-child,
+  .table--stack td:last-child:nth-child(even),
+  .table--stack td[colspan] {
+    grid-column: 1 / -1;
   }
   .table--stack tr:last-child {
     border-bottom: 0;
   }
-  .table--stack td {
+  .table--stack :is(td, th) {
     display: grid;
-    gap: 2px;
+    align-content: start;
+    justify-items: start;
+    gap: 4px;
     padding: 0;
     border: 0;
+    overflow-wrap: anywhere;
   }
-  .table--stack td::before {
+  /* A long state breaks inside its own column instead of covering the next one. */
+  .table--stack .tag {
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: normal;
+    border-radius: 12px;
+  }
+  .table--stack td[data-label]::before {
     content: attr(data-label);
     font: 600 12px var(--font);
     color: var(--muted);
@@ -2464,36 +2481,7 @@ tr[aria-selected='true'] {
   gap: 4px;
   min-width: 0;
 }
-/* On a phone each row becomes a card: release or node first, then every verdict with its column name. */
-@media (max-width: 640px) {
-  .table--stack thead {
-    display: none;
-  }
-  .table--stack,
-  .table--stack tbody,
-  .table--stack tr,
-  .table--stack th,
-  .table--stack td {
-    display: block;
-    width: 100%;
-  }
-  .table--stack tr {
-    padding: 10px 0;
-    border-bottom: 1px solid var(--border);
-  }
-  .table--stack th,
-  .table--stack td {
-    border: 0;
-    padding: 4px 0;
-  }
-  .table--stack td[data-label]::before {
-    content: attr(data-label);
-    display: block;
-    font-size: 12px;
-    color: var(--muted);
-    font-family: var(--mono);
-  }
-}
+
 .policy-editor {
   border-top: 1px solid var(--border);
   padding-top: 16px;
@@ -3504,5 +3492,279 @@ tr[aria-selected='true'] {
   .guide,
   .guide-toggle {
     display: none;
+  }
+}
+
+/* Tools above a list (PSCP-139): one search field, selects that say what they show, an order. */
+.list-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.list-tools .field span {
+  font-size: inherit;
+}
+.list-tools__search {
+  flex: 1 1 260px;
+  max-width: 420px;
+}
+.list-tools__search input {
+  width: 100%;
+  padding-left: 32px;
+  background: var(--surface)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cg fill='none' stroke='%237b8aa6' stroke-width='1.6' stroke-linecap='round'%3E%3Ccircle cx='7' cy='7' r='4.6'/%3E%3Cpath d='m10.5 10.5 3.6 3.6'/%3E%3C/g%3E%3C/svg%3E")
+    10px 50% / 15px no-repeat;
+}
+.list-tools__filter select {
+  max-width: 220px;
+}
+.list-tools__filter.is-set select,
+.list-tools__toggle[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--elevated);
+}
+.list-tools__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--control-h);
+  padding: 5px 12px;
+  font: inherit;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+.list-tools__toggle:hover,
+.list-tools__direction:hover {
+  border-color: color-mix(in srgb, var(--border) 50%, var(--muted));
+}
+.list-tools__count {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.list-tools__sort {
+  display: inline-flex;
+  margin-left: auto;
+}
+.list-tools__sort select {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.list-tools__direction {
+  min-width: var(--control-h);
+  min-height: var(--control-h);
+  margin-left: -1px;
+  font: inherit;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 0 var(--radius-s) var(--radius-s) 0;
+  cursor: pointer;
+}
+.sort-th {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.sort-th:hover,
+th:is([aria-sort='ascending'], [aria-sort='descending']) .sort-th {
+  color: var(--text);
+}
+.sort-th__mark {
+  width: 10px;
+}
+
+/* Search over the whole application (PSCP-139). */
+.search-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 190px;
+  min-height: var(--control-h);
+  padding: 5px 8px 5px 10px;
+  font: inherit;
+  color: var(--muted);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+.search-open:hover {
+  color: var(--text);
+  border-color: color-mix(in srgb, var(--border) 50%, var(--muted));
+}
+.search-open kbd {
+  margin-left: auto;
+  padding: 0 5px;
+  font: 11px/16px var(--font);
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+.search {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  justify-items: center;
+  align-items: start;
+  padding: min(12vh, 110px) 16px 16px;
+  background: light-dark(rgb(16 28 50 / 0.35), rgb(4 8 16 / 0.6));
+}
+.search__box {
+  display: flex;
+  flex-direction: column;
+  width: min(680px, 100%);
+  max-height: min(640px, 76vh);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 24px 60px var(--shadow);
+  overflow: hidden;
+}
+.search__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px 8px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.search__head input {
+  flex: 1;
+  min-width: 0;
+  min-height: 40px;
+  font: inherit;
+  font-size: var(--text-lg);
+  color: var(--text);
+  background: none;
+  border: 0;
+}
+.search__head input::-webkit-search-cancel-button {
+  display: none;
+}
+.search__close {
+  padding: 4px 8px;
+  font: inherit;
+  font-size: var(--text-xs);
+  color: var(--muted);
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+.search__results {
+  padding: 4px 8px 8px;
+  overflow-y: auto;
+}
+.search__kind {
+  padding: 10px 8px 4px;
+  font-size: var(--text-xs);
+  line-height: 16px;
+  color: var(--muted);
+}
+.search__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 16px;
+  padding: 8px;
+  color: var(--text);
+  text-decoration: none;
+  border-radius: var(--radius-s);
+  overflow-wrap: anywhere;
+}
+.search__row:visited {
+  color: var(--text);
+}
+.search__row[aria-selected='true'] {
+  background: var(--elevated);
+}
+.search__row--more {
+  color: var(--accent);
+}
+.search__context {
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+.search__say:not(:empty) {
+  padding: 4px 16px 14px;
+}
+.search__keys {
+  padding: 8px 16px;
+  font-size: var(--text-xs);
+  color: var(--muted);
+  border-top: 1px solid var(--border);
+}
+@media (max-width: 1100px) {
+  .search-open {
+    min-width: 0;
+  }
+  .search-open kbd {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  .search {
+    padding: 8px;
+  }
+  .search__box {
+    max-height: calc(100dvh - 16px);
+  }
+  .search__keys {
+    display: none;
+  }
+  .search__row {
+    padding-block: 10px;
+  }
+  .search-open__text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .search-open {
+    padding-inline: 9px;
+  }
+  .list-tools__search {
+    flex-basis: 100%;
+    max-width: none;
+  }
+  .list-tools__filter {
+    flex: 1 1 40%;
+  }
+  .list-tools__filter select,
+  .list-tools__sort,
+  .list-tools__sort .field,
+  .list-tools__sort select {
+    width: 100%;
+    max-width: none;
+  }
+  .list-tools__sort .field {
+    flex: 1;
+  }
+  /* The counts of a list stand side by side instead of one under another. */
+  .dash-groups {
+    gap: 12px;
+  }
+  .dash-group ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .dash-count {
+    width: auto;
+    padding: 5px 8px;
+    border-color: var(--border);
   }
 }

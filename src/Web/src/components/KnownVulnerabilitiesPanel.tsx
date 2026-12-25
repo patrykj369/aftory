@@ -1,12 +1,20 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 import { useEffect, useState } from 'react';
 import type { Membership } from '../api/identity';
-import type { KnownVulnerabilities, VulnerabilityFilter, listVulnerabilities } from '../api/vulnerabilities';
+import { severities } from '../api/findings';
+import {
+  vulnerabilitySorts,
+  type KnownVulnerabilities,
+  type VulnerabilityFilter,
+  type VulnerabilitySort,
+  type listVulnerabilities,
+} from '../api/vulnerabilities';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
-import { Link } from '../router';
+import { Link, useFilters } from '../router';
 import { ExploitBadge, ExploitSourcesLine } from './Exploitation';
 import { LinkedIdentifiers } from './LinkedIdentifiers';
+import { FilterNote, FilterSelect, FilterToggle, ListTools, SortSelect, SortTh } from './ListTools';
 
 const filters: VulnerabilityFilter[] = ['to_assess', 'affected', 'all'];
 
@@ -30,7 +38,12 @@ export function KnownVulnerabilitiesPanel({
   searchDelayMs?: number;
 }) {
   const { t, formatDate } = useI18n();
-  const [filter, setFilter] = useState<VulnerabilityFilter>('all');
+  const [asked, setFilters] = useFilters(['filter', 'severity', 'exploited', 'sort', 'desc'] as const);
+  const filter = filters.find((f) => f === asked.filter) ?? 'all';
+  const sort = vulnerabilitySorts.find((s) => s === asked.sort) ?? 'work';
+  const desc = asked.desc === 'true';
+  const { severity } = asked;
+  const exploited = asked.exploited === 'true';
   const [q, setQ] = useState(search);
   const [loaded, setLoaded] = useState<KnownVulnerabilities | 'failed' | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -42,15 +55,20 @@ export function KnownVulnerabilitiesPanel({
 
   useEffect(() => {
     const controller = new AbortController();
-    list(tenant.tenantId, { filter, productId, q }, null, controller.signal).then(setLoaded, () => !controller.signal.aborted && setLoaded('failed'));
+    list(tenant.tenantId, { filter, productId, q, severity, exploited, sort, desc }, null, controller.signal).then(
+      setLoaded,
+      () => !controller.signal.aborted && setLoaded('failed'),
+    );
     return () => controller.abort();
-  }, [list, tenant.tenantId, filter, productId, q]);
+  }, [list, tenant.tenantId, filter, productId, q, severity, exploited, sort, desc]);
 
   const page = loaded === 'failed' ? null : loaded;
+  const order = (by: string, reverse: boolean) => setFilters({ sort: by === 'work' ? '' : (by as VulnerabilitySort), desc: reverse ? 'true' : '' });
+  const heading = { sort, desc, onSort: order };
   const more = () => {
     if (!page?.page.nextCursor) return;
     setLoadingMore(true);
-    list(tenant.tenantId, { filter, productId, q }, page.page.nextCursor).then(
+    list(tenant.tenantId, { filter, productId, q, severity, exploited, sort, desc }, page.page.nextCursor).then(
       (next) => {
         // A filter changed meanwhile: the newer list stays.
         setLoaded((now) => (now === page ? { ...next, items: [...page.items, ...next.items] } : now));
@@ -68,12 +86,36 @@ export function KnownVulnerabilitiesPanel({
       </div>
       <div className="segmented" role="group" aria-label={t('known.show')}>
         {filters.map((f) => (
-          <button key={f} type="button" className="segmented__option" aria-pressed={filter === f} onClick={() => setFilter(f)}>
+          <button key={f} type="button" className="segmented__option" aria-pressed={filter === f} onClick={() => setFilters({ filter: f === 'all' ? '' : f })}>
             {t(`known.filter.${f}` as MessageKey)}
             {page && f !== 'affected' && ` (${f === 'all' ? page.all : page.toAssess})`}
           </button>
         ))}
       </div>
+      <ListTools>
+        <FilterSelect
+          label={t('known.severity')}
+          all={t('known.allSeverities')}
+          value={severity ?? ''}
+          options={severities.map((s) => ({ value: s, label: t(`severity.${s}` as MessageKey) }))}
+          onChange={(value) => setFilters({ severity: value })}
+        />
+        <FilterToggle label={t('known.exploited')} pressed={exploited} onChange={(pressed) => setFilters({ exploited: pressed ? 'true' : '' })} />
+        <SortSelect
+          value={sort}
+          desc={desc}
+          options={vulnerabilitySorts.map((s) => ({ value: s, label: t(`known.sort.${s}` as MessageKey) }))}
+          onChange={order}
+        />
+      </ListTools>
+      {page && (
+        <FilterNote
+          shown={page.page.total}
+          all={page.all}
+          active={Boolean(severity || exploited)}
+          onClear={() => setFilters({ severity: '', exploited: '' })}
+        />
+      )}
       {customerChosen && <p className="hint">{t('known.customerHint')}</p>}
       {loaded === null && <p className="hint">{t('products.loading')}</p>}
       {loaded === 'failed' && (
@@ -87,11 +129,17 @@ export function KnownVulnerabilitiesPanel({
           <table className="table table--stack">
             <thead>
               <tr>
-                <th scope="col">{t('exposure.vulnerability')}</th>
-                <th scope="col">{t('known.severity')}</th>
+                <SortTh by="identifier" {...heading}>
+                  {t('exposure.vulnerability')}
+                </SortTh>
+                <SortTh by="severity" {...heading}>
+                  {t('known.severity')}
+                </SortTh>
                 <th scope="col">{t('known.releases')}</th>
                 <th scope="col">{t('known.campaign')}</th>
-                <th scope="col">{t('known.lastReported')}</th>
+                <SortTh by="last_reported" {...heading}>
+                  {t('known.lastReported')}
+                </SortTh>
               </tr>
             </thead>
             <tbody>

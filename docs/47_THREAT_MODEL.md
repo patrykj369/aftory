@@ -349,6 +349,7 @@ Generowana z `EndpointDataSource` działającej aplikacji. „all roles” = ka�
 | GET | `/api/v1/report-briefs/{subject}` | all roles | odczyt |
 | GET | `/api/v1/sbom-revisions/{revisionId:guid}/components` | all roles | odczyt |
 | GET | `/api/v1/sbom-revisions/{revisionId:guid}/document` | all roles | odczyt |
+| GET | `/api/v1/search` | all roles | odczyt |
 | GET | `/api/v1/security-alerts` | all roles | odczyt |
 | GET | `/api/v1/security-alerts/{alertId:guid}` | all roles | odczyt |
 | POST | `/api/v1/security-alerts/{alertId:guid}/acknowledge` | administrator, security-manager, operator | — |

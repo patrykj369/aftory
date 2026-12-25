@@ -46,8 +46,8 @@ const query = (params: Record<string, string | boolean | null | undefined>) => {
   return s ? `?${s}` : '';
 };
 
-export const listProducts = (tenantId: string, includeArchived: boolean, cursor: string | null, signal?: AbortSignal) =>
-  api<Page<Product>>(`/products${query({ includeArchived, cursor })}`, {
+export const listProducts = (tenantId: string, includeArchived: boolean, cursor: string | null, signal?: AbortSignal, q?: string) =>
+  api<Page<Product>>(`/products${query({ includeArchived, cursor, q: q || null })}`, {
     tenantId,
     signal,
   });

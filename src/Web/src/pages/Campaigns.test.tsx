@@ -9,6 +9,7 @@ import { I18nProvider } from '../i18n/I18nProvider';
 import { Campaigns, type CampaignsClient } from './Campaigns';
 
 afterEach(() => {
+  window.history.replaceState(null, '', '/campaigns');
   cleanup();
   window.history.replaceState(null, '', '/');
 });
@@ -124,9 +125,33 @@ describe('Campaigns', () => {
     expect(screen.getByText(/KEV: known_exploited_vulnerabilities\.json, published/)).toBeTruthy();
     expect(screen.getByText(/EPSS: not loaded/)).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Known exploited first' }));
+    fireEvent.change(screen.getByRole('combobox', { name: 'Order' }), { target: { value: 'priority' } });
     await vi.waitFor(() => expect(listCampaigns).toHaveBeenLastCalledWith('t1', expect.anything(), 'priority'));
-    expect(screen.getByRole('button', { name: 'Known exploited first' }).getAttribute('aria-pressed')).toBe('true');
+    expect(window.location.search).toBe('?sort=priority');
+  });
+
+  it('searches, narrows to open ones and puts the nearest deadline first, those without one last', async () => {
+    const one = (id: string, over: Partial<Campaign>) => ({ campaign: campaign({ id, ...over }), included: 1, excluded: 0, openTasks: 0, exploitation: null });
+    const items = [
+      one('1', { title: 'Without a deadline', dueAt: null }),
+      one('2', { title: 'Later', dueAt: '2027-02-01T00:00:00Z' }),
+      one('3', { title: 'Sooner', dueAt: '2027-01-01T00:00:00Z' }),
+      one('4', { title: 'Done', dueAt: '2026-01-01T00:00:00Z', status: 'verified_closed' }),
+    ];
+    window.history.replaceState(null, '', '/campaigns?status=open&sort=due');
+    renderPage(['viewer'], client({ listCampaigns: vi.fn().mockResolvedValue({ items, sort: 'newest', exploitSources: null }) }));
+    await screen.findByRole('link', { name: 'Sooner' });
+    const names = () =>
+      screen
+        .getAllByRole('row')
+        .slice(1)
+        .map((r) => r.querySelector('a')?.textContent);
+    expect(names()).toEqual(['Sooner', 'Later', 'Without a deadline']);
+    fireEvent.click(screen.getByRole('button', { name: /^Due/ }));
+    expect(names()).toEqual(['Later', 'Sooner', 'Without a deadline']);
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'soon' } });
+    await vi.waitFor(() => expect(names()).toEqual(['Sooner']));
+    expect(screen.getByText(/Shown 1 of 4/)).toBeTruthy();
   });
 
   it('lists campaigns with status, scope and open tasks; viewers get no form', async () => {
@@ -145,7 +170,7 @@ describe('Campaigns', () => {
   it('starts a campaign prefilled from the vulnerability view and opens it', async () => {
     window.history.replaceState(null, '', '/campaigns?vulnerabilityId=GHSA-5crp-9r3c-p9vr&productId=p1');
     const api = renderPage(['operator']);
-    await screen.findByRole('option', { name: 'Lab App' });
+    await screen.findAllByRole('option', { name: 'Lab App' });
 
     expect((screen.getByLabelText('Vulnerability') as HTMLInputElement).value).toBe('GHSA-5crp-9r3c-p9vr');
     fireEvent.change(screen.getByLabelText('Lead'), {
@@ -175,7 +200,7 @@ describe('Campaigns', () => {
         createCampaign: vi.fn(() => Promise.reject(new ApiError(409, 'running'))),
       }),
     );
-    await screen.findByRole('option', { name: 'Lab App' });
+    await screen.findAllByRole('option', { name: 'Lab App' });
     fireEvent.change(screen.getByLabelText('Lead'), {
       target: { value: 'me' },
     });

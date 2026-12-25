@@ -5,8 +5,9 @@ import { ApiError } from '../api/client';
 import type { Membership } from '../api/identity';
 import * as productsApi from '../api/products';
 import type { Product } from '../api/products';
+import { ListTools, SearchField } from '../components/ListTools';
 import { useI18n } from '../i18n/I18nProvider';
-import { Link, navigate } from '../router';
+import { Link, navigate, useFilters } from '../router';
 import { hasAnyRole } from '../session/SessionProvider';
 
 type Api = Pick<typeof productsApi, 'listProducts' | 'createProduct'>;
@@ -28,11 +29,12 @@ export const canEditRegistry = (tenant: Membership) => hasAnyRole(tenant, 'admin
 export function Products({ tenant, client = productsApi }: { tenant: Membership; client?: Api }) {
   const { t, formatDateTime } = useI18n();
   const [includeArchived, setIncludeArchived] = useState(false);
+  const [{ q = '' }, setFilters] = useFilters(['q'] as const);
   const [state, setState] = useState<State>({ kind: 'loading' });
 
   useEffect(() => {
     const controller = new AbortController();
-    client.listProducts(tenant.tenantId, includeArchived, null, controller.signal).then(
+    client.listProducts(tenant.tenantId, includeArchived, null, controller.signal, q).then(
       (p) =>
         setState({
           kind: 'ready',
@@ -44,12 +46,12 @@ export function Products({ tenant, client = productsApi }: { tenant: Membership;
       () => !controller.signal.aborted && setState({ kind: 'failed' }),
     );
     return () => controller.abort();
-  }, [client, tenant.tenantId, includeArchived]);
+  }, [client, tenant.tenantId, includeArchived, q]);
 
   const more = () => {
     if (state.kind !== 'ready' || !state.next) return;
     setState({ ...state, loadingMore: true });
-    client.listProducts(tenant.tenantId, includeArchived, state.next).then(
+    client.listProducts(tenant.tenantId, includeArchived, state.next, undefined, q).then(
       (p) =>
         setState({
           kind: 'ready',
@@ -87,13 +89,16 @@ export function Products({ tenant, client = productsApi }: { tenant: Membership;
             {t('products.showArchived')}
           </label>
         </div>
+        <ListTools>
+          <SearchField label={t('products.search')} value={q} onChange={(value) => setFilters({ q: value })} />
+        </ListTools>
         {state.kind === 'loading' && <p className="hint">{t('products.loading')}</p>}
         {state.kind === 'failed' && (
           <p className="notice" role="alert">
             {t('products.failed')}
           </p>
         )}
-        {state.kind === 'ready' && state.items.length === 0 && <p className="hint">{t('products.empty')}</p>}
+        {state.kind === 'ready' && state.items.length === 0 && <p className="hint">{t(q ? 'list.none' : 'products.empty')}</p>}
         {state.kind === 'ready' && state.items.length > 0 && (
           <div className="table-wrap">
             <table className="table table--stack">

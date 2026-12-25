@@ -174,7 +174,36 @@ describe('Known vulnerabilities (PSCP-119)', () => {
     expect(await screen.findByText(/No vulnerability is known yet/)).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Vulnerability'), { target: { value: 'cve-2026' } });
     fireEvent.click(screen.getByRole('button', { name: /^To assess/ }));
-    await vi.waitFor(() => expect(list).toHaveBeenLastCalledWith('t1', { filter: 'to_assess', productId: '', q: 'cve-2026' }, null, expect.any(AbortSignal)));
+    await vi.waitFor(() =>
+      expect(list).toHaveBeenLastCalledWith(
+        't1',
+        expect.objectContaining({ filter: 'to_assess', productId: '', q: 'cve-2026' }),
+        null,
+        expect.any(AbortSignal),
+      ),
+    );
+  });
+
+  it('narrows by severity and by known exploitation and sorts by a heading, all in the address', async () => {
+    const list = vi.fn(() => Promise.resolve(knownPage([known('CVE-2026-1234', {})])));
+    window.history.replaceState(null, '', '/vulnerabilities?exploited=true&q=log4j');
+    renderPage(client({ listVulnerabilities: list }));
+    await screen.findByRole('link', { name: 'CVE-2026-1234' });
+    expect(list).toHaveBeenLastCalledWith('t1', expect.objectContaining({ filter: 'all', exploited: true, q: 'log4j' }), null, expect.any(AbortSignal));
+    fireEvent.change(screen.getByRole('combobox', { name: 'Severity' }), { target: { value: 'critical' } });
+    fireEvent.click(screen.getByRole('button', { name: /^Last reported/ }));
+    await vi.waitFor(() =>
+      expect(list).toHaveBeenLastCalledWith(
+        't1',
+        expect.objectContaining({ severity: 'critical', sort: 'last_reported', desc: false }),
+        null,
+        expect.any(AbortSignal),
+      ),
+    );
+    expect(window.location.search).toBe('?exploited=true&q=log4j&severity=critical&sort=last_reported');
+    fireEvent.click(screen.getByRole('button', { name: 'Show all' }));
+    expect(window.location.search).toBe('?q=log4j&sort=last_reported');
+    window.history.replaceState(null, '', '/vulnerabilities');
   });
 
   it('names the other identifier of a vulnerability in the list and above the impact', async () => {

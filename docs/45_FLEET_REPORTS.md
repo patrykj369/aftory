@@ -1,6 +1,6 @@
-# 45. Raporty cykliczne floty: harmonogram, migawki, historia, eksport (PSCP-049)
+# 45. Raporty o instalacjach: harmonogram, migawki, historia, eksport (PSCP-049)
 
-[← Dashboard floty](44_FLEET_DASHBOARD.md) · [Ocena floty](43_FLEET_EVALUATION.md) · [Raport kampanii](36_CAMPAIGN_REPORTS.md) · [Model domeny §8](05_DOMAIN_MODEL.md) · [Testy](08_TEST_VALIDATION.md) · [E2E na labie →](46_LAB_E2E.md)
+[← Instalacje](44_FLEET_DASHBOARD.md) · [Ocena floty](43_FLEET_EVALUATION.md) · [Raport kampanii](36_CAMPAIGN_REPORTS.md) · [Model domeny §8](05_DOMAIN_MODEL.md) · [Testy](08_TEST_VALIDATION.md) · [E2E na labie →](46_LAB_E2E.md)
 
 Status: zaimplementowane w PSCP-049, do akceptacji w PR. Spełnia:
 
@@ -57,7 +57,7 @@ Eksport działa jak w docs/36: JSON to zapisany dokument bajt w bajt, CSV ma jed
 
 ## Interfejs
 
-Strona „Raporty floty” (`/fleet/reports`, link z dashboardu floty) ma trzy części: raport teraz z wyborem zakresu, harmonogramy (opis rytmu słowami, następny termin, ostatni raport, edycja, wyłączenie) i historię (czas, pochodzenie, zakres, liczby nagłówkowe, „N z M” węzłów, oznaczenie spóźnienia, skrót, pobieranie HTML/CSV/JSON). Viewer widzi harmonogramy i historię i pobiera raporty, ale ich nie tworzy (od PSCP-050).
+Strona „Raporty o instalacjach” (`/fleet/reports`, zakładka „Raporty” przy instalacjach; do PSCP-139 „Raporty floty”) ma trzy części: raport teraz z wyborem zakresu, harmonogramy (opis rytmu słowami, następny termin, ostatni raport, edycja, wyłączenie) i historię (czas, pochodzenie, zakres, liczby nagłówkowe, „N z M” węzłów, oznaczenie spóźnienia, skrót, pobieranie HTML/CSV/JSON). Viewer widzi harmonogramy i historię i pobiera raporty, ale ich nie tworzy (od PSCP-050).
 
 ## Decyzje
 

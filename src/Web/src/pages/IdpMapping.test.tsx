@@ -56,12 +56,7 @@ describe('IdpMapping', () => {
 
   it('saves the whole rule list on the revision it was loaded from and reports what changed', async () => {
     const saveIdpMapping = vi.fn(() =>
-      Promise.resolve({
-        mapping: { ...mapping, revision: 4, rules: [...mapping.rules, { group: 'aftory-sec', roles: ['security-manager' as const] }] },
-        granted: 2,
-        changed: 0,
-        revoked: 1,
-      }),
+      Promise.resolve({ mapping: { ...mapping, revision: 4, rules: [...mapping.rules, { group: 'aftory-sec', roles: ['security-manager' as const] }] }, granted: 2, changed: 0, revoked: 1 }),
     );
     const onSaved = renderPanel(['administrator'], { getIdpMapping: vi.fn(() => Promise.resolve(mapping)), saveIdpMapping });
 

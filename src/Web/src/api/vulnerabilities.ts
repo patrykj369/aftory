@@ -61,15 +61,29 @@ export interface KnownVulnerabilities {
   exploitSources: ExploitSources;
 }
 
-export function listVulnerabilities(
-  tenantId: string,
-  ask: { filter: VulnerabilityFilter; productId?: string; q?: string },
-  cursor: string | null,
-  signal?: AbortSignal,
-) {
+export const vulnerabilitySorts = ['work', 'severity', 'identifier', 'last_reported'] as const;
+export type VulnerabilitySort = (typeof vulnerabilitySorts)[number];
+
+export interface VulnerabilityQuery {
+  filter: VulnerabilityFilter;
+  productId?: string;
+  /** A part of an identifier or of the name of a component. */
+  q?: string;
+  severity?: string;
+  /** Only those CISA lists as known to be exploited. */
+  exploited?: boolean;
+  sort?: VulnerabilitySort;
+  desc?: boolean;
+}
+
+export function listVulnerabilities(tenantId: string, ask: VulnerabilityQuery, cursor: string | null, signal?: AbortSignal) {
   const query = new URLSearchParams({ filter: ask.filter, limit: '50' });
   if (ask.productId) query.set('productId', ask.productId);
   if (ask.q) query.set('q', ask.q);
+  if (ask.severity) query.set('severity', ask.severity);
+  if (ask.exploited) query.set('exploited', 'true');
+  if (ask.sort && ask.sort !== 'work') query.set('sort', ask.sort);
+  if (ask.desc) query.set('desc', 'true');
   if (cursor) query.set('cursor', cursor);
   return api<KnownVulnerabilities>(`/vulnerabilities?${query.toString()}`, { tenantId, signal });
 }

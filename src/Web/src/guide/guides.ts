@@ -73,6 +73,18 @@ export const guides: readonly Guide[] = [
       ),
       step(
         '/',
+        '.search-open',
+        [
+          'Find anything at once',
+          'Press Ctrl+K on any screen, or this button, and type a CVE number, a component, a customer, an installation or the name of a screen. Before you type, the most important lists are one click away.',
+        ],
+        [
+          'Znajdź wszystko od razu',
+          'Naciśnij Ctrl+K na dowolnym ekranie albo ten przycisk i wpisz numer CVE, składnik, klienta, instalację albo nazwę ekranu. Zanim zaczniesz pisać, najważniejsze listy są o jedno kliknięcie.',
+        ],
+      ),
+      step(
+        '/',
         'overview-todo, first-steps-title, empty-title',
         ['Start the day here', 'The list says what to do now and why, the most urgent first. Each row has one button that leads to the right place.'],
         [
@@ -81,15 +93,15 @@ export const guides: readonly Guide[] = [
         ],
       ),
       step(
-        '/fleet',
+        '/installations',
         'dash-state',
         [
           'What really runs at customers',
-          'The fleet compares measured versions with your release policy. An installation without current evidence is shown as unknown, never as up to date.',
+          'Aftory compares measured versions with your release policy. An installation without current evidence is shown as unknown, never as up to date.',
         ],
         [
           'Co naprawdę działa u klientów',
-          'Flota porównuje zmierzone wersje z Twoją polityką wydań. Instalacja bez aktualnego dowodu jest nieznana, a nigdy „aktualna”.',
+          'Aftory porównuje zmierzone wersje z Twoją polityką wydań. Instalacja bez aktualnego dowodu jest nieznana, a nigdy „aktualna”.',
         ],
       ),
       step(
@@ -310,14 +322,14 @@ export const guides: readonly Guide[] = [
       ),
       step(
         '/installations',
-        'installations-title',
+        'dash-list',
         [
           'See the result',
-          'Your installations are listed here. The server list column says whether somebody confirmed the list of servers. Without that confirmation Aftory never calls an installation fixed.',
+          'Your installations are listed here. Until something measures them, their version is not known. On the page of an installation confirm its list of servers: without that Aftory never calls it fixed.',
         ],
         [
           'Zobacz wynik',
-          'Tu są Twoje instalacje. Kolumna „Lista serwerów” mówi, czy ktoś potwierdził listę serwerów. Bez tego potwierdzenia Aftory nigdy nie uzna instalacji za naprawioną.',
+          'Tu są Twoje instalacje. Dopóki nic ich nie zmierzy, ich wersja jest nieznana. Na stronie instalacji potwierdź listę serwerów: bez tego Aftory nigdy nie uzna jej za naprawioną.',
         ],
       ),
     ],
@@ -334,8 +346,8 @@ export const guides: readonly Guide[] = [
     then: 'source',
     steps: [
       step(
-        '/installations',
-        'create-customer-title',
+        '/customers',
+        'customers-title',
         [
           'Add the customer',
           'Enter a name or a pseudonym and an identifier, then press [base.addCustomerSubmit]. Aftory matches customers by identifier only.',
@@ -346,7 +358,7 @@ export const guides: readonly Guide[] = [
         ],
         { unfold: true },
       ),
-      step('/installations', 'customers-title', ['Open the customer', 'Click a customer in the list.'], ['Otwórz klienta', 'Kliknij klienta na liście.']),
+      step('/customers', 'customers-title', ['Open the customer', 'Click a customer in the list.'], ['Otwórz klienta', 'Kliknij klienta na liście.']),
       step(
         '/customers/:id',
         'customer-installations-title',
@@ -404,8 +416,8 @@ export const guides: readonly Guide[] = [
     roles: managers,
     title: { en: 'Set support periods and update deadlines', pl: 'Ustaw okresy wsparcia i terminy aktualizacji' },
     lead: {
-      en: 'Say which releases you support, so the fleet can show who has to update.',
-      pl: 'Określ, które wydania wspierasz, a flota pokaże, kto musi się zaktualizować.',
+      en: 'Say which releases you support, so the list of installations can show who has to update.',
+      pl: 'Określ, które wydania wspierasz, a lista instalacji pokaże, kto musi się zaktualizować.',
     },
     then: 'fleet',
     steps: [
@@ -444,7 +456,7 @@ export const guides: readonly Guide[] = [
   {
     id: 'fleet',
     topic: 'estate',
-    title: { en: 'Read the state of the fleet', pl: 'Odczytaj stan floty' },
+    title: { en: 'Read the state of your installations', pl: 'Odczytaj stan instalacji' },
     lead: {
       en: 'See who runs what, who is late with an update and where evidence is missing.',
       pl: 'Zobacz, u kogo co działa, kto spóźnia się z aktualizacją i gdzie brakuje dowodów.',
@@ -452,27 +464,39 @@ export const guides: readonly Guide[] = [
     then: 'impact',
     steps: [
       step(
-        '/fleet',
+        '/installations',
         'dash-state',
         [
-          'Filter by state',
-          'Choose a product or a customer to narrow the numbers. Each state is a button: click one and the list below shows only those installations. Click it again to see all.',
+          'See the whole at once',
+          'Every number covers all installations of the chosen product and customer. Each state is a button: click one and the list below shows only those installations.',
         ],
         [
-          'Filtruj po stanie',
-          'Wybierz produkt albo klienta, aby zawęzić liczby. Każdy stan jest przyciskiem: kliknij go, a lista poniżej pokaże tylko te instalacje. Kliknij ponownie, aby zobaczyć wszystkie.',
+          'Zobacz całość naraz',
+          'Każda liczba obejmuje wszystkie instalacje wybranego produktu i klienta. Każdy stan jest przyciskiem: kliknij go, a lista poniżej pokaże tylko te instalacje.',
         ],
       ),
       step(
-        '/fleet',
-        'dash-backlog',
+        '/installations',
+        'dash-list',
         [
-          'Start with the overdue ones',
-          'First come the installations past their deadline, then those on a release you no longer support, then those that are due. The table names the release each of them should move to.',
+          'Search, filter and sort',
+          'The most urgent come first: past their deadline, then on a release you no longer support, then due. [dash.toMove] leaves only those. Type a name in the search field, or click a heading to sort by it.',
         ],
         [
-          'Zacznij od zaległych',
-          'Najpierw są instalacje po terminie, potem te na wydaniu, którego już nie wspierasz, a na końcu te, które mają się zaktualizować. Tabela podaje wydanie, na które każda powinna przejść.',
+          'Szukaj, filtruj i sortuj',
+          'Najpierw są najpilniejsze: po terminie, potem na wydaniu bez wsparcia, potem do aktualizacji. [dash.toMove] zostawia tylko te. Wpisz nazwę w polu wyszukiwania albo kliknij nagłówek, aby według niego posortować.',
+        ],
+      ),
+      step(
+        '/installations/versions',
+        'dash-adoption',
+        [
+          'See which versions are in use',
+          'Each bar is the share of servers that really run a release. Servers without a current measurement stay in the picture as not known.',
+        ],
+        [
+          'Zobacz, które wersje są w użyciu',
+          'Każdy pasek to udział serwerów, na których naprawdę działa dane wydanie. Serwery bez aktualnego pomiaru zostają na obrazie jako nieznane.',
         ],
       ),
       step(
@@ -866,7 +890,7 @@ export const guides: readonly Guide[] = [
       ),
       step(
         '/installations',
-        'installations-title',
+        'dash-list',
         ['Look at one installation', 'Click an installation to see what its state is based on.'],
         ['Zajrzyj do jednej instalacji', 'Kliknij instalację, aby zobaczyć, na czym opiera się jej stan.'],
       ),
@@ -1238,7 +1262,7 @@ export const guides: readonly Guide[] = [
     then: 'public-advisory',
     steps: [
       step(
-        '/installations',
+        '/customers',
         'customers-title',
         ['Open the customer', 'A notice goes only to confirmed contacts, so start with them. Click a customer.'],
         ['Otwórz klienta', 'Komunikat trafia tylko do potwierdzonych kontaktów, więc zacznij od nich. Kliknij klienta.'],
@@ -1382,7 +1406,7 @@ export const guides: readonly Guide[] = [
     lead: { en: 'A private link, an encrypted file or a printed evidence pack.', pl: 'Prywatny link, zaszyfrowany plik albo pakiet dowodów do druku.' },
     steps: [
       step(
-        '/installations',
+        '/customers',
         'customers-title',
         ['Open the customer', 'Click the customer you want to give the data to.'],
         ['Otwórz klienta', 'Kliknij klienta, któremu chcesz przekazać dane.'],

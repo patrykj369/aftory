@@ -16,10 +16,7 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-function renderPage(
-  loadMe: () => Promise<Me>,
-  accept = vi.fn(() => Promise.resolve({ tenantId: 't1', slug: 'acme', name: 'Acme', roles: ['operator' as const] })),
-) {
+function renderPage(loadMe: () => Promise<Me>, accept = vi.fn(() => Promise.resolve({ tenantId: 't1', slug: 'acme', name: 'Acme', roles: ['operator' as const] }))) {
   const redirect = vi.fn();
   render(
     <I18nProvider initialLocale="en">
@@ -53,10 +50,7 @@ describe('AcceptInvitation', () => {
   });
 
   it('says plainly when the invitation is invalid or used', async () => {
-    renderPage(
-      () => Promise.resolve(me),
-      vi.fn(() => Promise.reject(new ApiError(400))),
-    );
+    renderPage(() => Promise.resolve(me), vi.fn(() => Promise.reject(new ApiError(400))));
 
     expect(await screen.findByText(/invalid, already used or expired/)).toBeTruthy();
   });

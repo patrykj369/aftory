@@ -102,8 +102,8 @@ const query = (params: Record<string, string | boolean | null | undefined>) => {
   return s ? `?${s}` : '';
 };
 
-export const listCustomers = (tenantId: string, includeArchived: boolean, cursor: string | null, signal?: AbortSignal) =>
-  api<Page<Customer>>(`/customers${query({ includeArchived, cursor })}`, { tenantId, signal });
+export const listCustomers = (tenantId: string, includeArchived: boolean, cursor: string | null, signal?: AbortSignal, q?: string) =>
+  api<Page<Customer>>(`/customers${query({ includeArchived, cursor, q: q || null })}`, { tenantId, signal });
 
 export const getCustomer = (tenantId: string, customerId: string, signal?: AbortSignal) => api<Customer>(`/customers/${enc(customerId)}`, { tenantId, signal });
 
@@ -123,6 +123,7 @@ export interface InstallationFilter {
   customerId?: string;
   productId?: string;
   includeDecommissioned?: boolean;
+  status?: UnitStatus;
 }
 
 export const listInstallations = (tenantId: string, filter: InstallationFilter, cursor: string | null, signal?: AbortSignal) =>
