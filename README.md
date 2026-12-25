@@ -55,6 +55,7 @@ W tym repozytorium słowo „chroniony” zawsze dotyczy wskazanej podatności, 
 | [Zespoły, dyżury i eskalacja](docs/101_TEAMS_ESCALATION.md) | Kto dowiaduje się o alercie, co się dzieje, gdy nikt nie odpowie, i jak przekazać go innemu działowi |
 | [Terminy reakcji](docs/102_RESPONSE_TIMES.md) | Ile czasu firma daje sobie na przyjęcie, ocenę i zamknięcie alertu i kto słyszy o spóźnieniu |
 | [Przepływy „gdy… to…”](docs/103_FLOWS.md) | Co Aftory robi samo, gdy z alertem coś się dzieje, i czego nigdy nie zrobi bez człowieka |
+| [Uprawnienia do produktów (projekt)](docs/104_PRODUCT_PERMISSIONS.md) | Jak ograniczyć osobę do wybranych produktów, skala zmian i pytania do decyzji |
 | [Próba alarmowa](docs/100_DRILL.md) | Co by było, gdyby dziś wyszła podatność w składniku: reguły i granice |
 | [Zasady licencjonowania](docs/14_LICENSING.md) | Model komercyjny, dystrybucja, obowiązki i wyjątki PolyForm |
 | [Art direction witryny](docs/15_WEBSITE_ART_DIRECTION.md) | Paleta, materiały, światło, obiekty 3D, Afi, storyboard, system ruchu i budżet wydajności (v13) |

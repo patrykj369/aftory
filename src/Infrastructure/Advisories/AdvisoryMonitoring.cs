@@ -51,8 +51,8 @@ public enum AdvisoryReviewOutcome
 public sealed class AdvisoryMonitoring(AftoryDbContext db, ITenantScope scope, AdvisoryCorrelator correlator, Alerts.AlertTrigger alerts, AdvisoryOptions options, AuditLog audit,
     IClock clock)
 {
-    private static readonly string[] Compared = ["nuget", "npm", "golang", "cargo", "hex", "pub"];
-    private static readonly string[] ListOnly = ["pypi", "maven", "gem", "composer"];
+    private static readonly string[] Compared = ["nuget", "npm", "maven", "pypi", "golang", "cargo", "hex", "pub"];
+    private static readonly string[] ListOnly = ["gem", "composer"];
 
     private Guid Tenant => scope.TenantId ?? throw new InvalidOperationException("Advisory monitoring used outside a tenant scope.");
 

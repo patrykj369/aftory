@@ -6,9 +6,9 @@ namespace Aftory.Domain.Advisories;
 
 /// <summary>
 /// Version order per ecosystem (PSCP-090, docs/68 §3). Only orders that are written down and tested are used: SemVer 2.0
-/// (npm, Go, crates.io, Hex, Pub and OSV "SEMVER" ranges) and NuGet (up to four numbers, case-insensitive pre-release
-/// labels). Other ecosystems (Maven, PyPI, RubyGems, Packagist) are compared only through the advisory's explicit version
-/// list; versions are never compared as text.
+/// (npm, Go, crates.io, Hex, Pub and OSV "SEMVER" ranges), NuGet (up to four numbers, case-insensitive pre-release
+/// labels), Maven and PyPI. Other ecosystems (RubyGems, Packagist) are compared only through the advisory's explicit
+/// version list; versions are never compared as text.
 /// </summary>
 public static class PackageVersions
 {
@@ -27,7 +27,7 @@ public static class PackageVersions
     private static readonly HashSet<string> SemVerEcosystems = new(StringComparer.Ordinal) { "npm", "Go", "crates.io", "Hex", "Pub" };
 
     /// <summary>Whether this ecosystem's own order ("ECOSYSTEM" ranges) is implemented.</summary>
-    public static bool Supports(string ecosystem) => ecosystem == "NuGet" || SemVerEcosystems.Contains(ecosystem);
+    public static bool Supports(string ecosystem) => ecosystem is "NuGet" or "Maven" or "PyPI" || SemVerEcosystems.Contains(ecosystem);
 
     /// <summary>
     /// Compares two versions in the order of the range type (SEMVER) or ecosystem (ECOSYSTEM). Null when the order is
@@ -43,6 +43,16 @@ public static class PackageVersions
         if (rangeType == "ECOSYSTEM" && ecosystem == "NuGet")
         {
             return NuGetVersion.TryParse(a, out var x) && NuGetVersion.TryParse(b, out var y) ? x.CompareTo(y) : null;
+        }
+
+        if (rangeType == "ECOSYSTEM" && ecosystem == "Maven")
+        {
+            return MavenVersion.Parse(a) is { } x && MavenVersion.Parse(b) is { } y ? x.CompareTo(y) : null;
+        }
+
+        if (rangeType == "ECOSYSTEM" && ecosystem == "PyPI")
+        {
+            return PythonVersion.Parse(a) is { } x && PythonVersion.Parse(b) is { } y ? x.CompareTo(y) : null;
         }
 
         if (rangeType is CpeRange or CpeConditionalRange)
@@ -66,7 +76,7 @@ public static class PackageVersions
             "NuGet" => NuGetVersion.TryParse(listed, out var x) && NuGetVersion.TryParse(version, out var y) && x.CompareTo(y) == 0,
             Cpe.Ecosystem => string.Equals(listed, version, StringComparison.OrdinalIgnoreCase)
                 || (Numbers(listed) is { } p && Numbers(version) is { } q && CompareNumbers(p, q) == 0),
-            "PyPI" => string.Equals(listed, version, StringComparison.OrdinalIgnoreCase),
+            "PyPI" or "Maven" => string.Equals(listed, version, StringComparison.OrdinalIgnoreCase) || Compare("ECOSYSTEM", ecosystem, listed, version) == 0,
             _ => SemVerEcosystems.Contains(ecosystem) && SemVer.TryParse(listed, out var s) && SemVer.TryParse(version, out var t) && s.CompareTo(t) == 0,
         };
     }
