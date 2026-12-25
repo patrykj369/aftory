@@ -9,19 +9,19 @@ export const ui = {
     st: { unknown: 'nieznane', pending: 'oczekuje', fixed: 'potwierdzone', affected: 'podatne', stale: 'nieaktualne' },
     node: { unknown: 'nieznany', fixed: 'potwierdzony', affected: 'podatny', stale: 'nieaktualny' },
     nodes: ['Chmura', 'Serwer klienta', 'Stacja robocza'], published: 'Opublikowana poprawka', verified: 'Potwierdzona poprawka',
-    record: { title: 'Rekord dowodu', valid: 'ważny 30 dni', rows: [['Źródło', 'manifest runtime'], ['Metoda', 'odczyt procesu'], ['Zakres', 'Klient C · app-01'], ['Zaobserwowano', '2026-11-05 12:04'], ['Build', '4.2.1+431'], ['Wynik', 'potwierdzona']] },
+    record: { title: 'Rekord dowodu', valid: 'ważny 30 dni', rows: [['Źródło', 'pomiar'], ['Metoda', 'odczyt procesu'], ['Zakres', 'Klient C · app-01'], ['Zaobserwowano', '2026-11-05 12:04'], ['Build', '4.2.1+431'], ['Wynik', 'potwierdzona']] },
     build: { digest: 'Skrót artefaktu', sbom: 'SBOM', differs: 'Inny skrót, osobny build' },
-    camp: { id: 'Kampania C-0142', title: 'Weryfikacja poprawki 4.2.1', done: '3 z 4 potwierdzone', close: 'Zamknij jako zweryfikowaną', lock: 'Zablokowane: 1 węzeł nieznany', why: ['manifest runtime', 'manifest runtime', 'manifest runtime', 'tylko „zaktualizowaliśmy”'] },
+    camp: { id: 'Kampania C-0142', title: 'Weryfikacja poprawki 4.2.1', done: '3 z 4 potwierdzone', close: 'Zamknij jako zweryfikowaną', lock: 'Zablokowane: 1 serwer nieznany', why: ['pomiar', 'pomiar', 'pomiar', 'tylko „zaktualizowaliśmy”'] },
     fleet: [['Klient A', '4.2.1', 'fixed'], ['Klient B', '4.2.0', 'affected'], ['Klient C', '4.2.1', 'stale']],
   },
   en: {
     example: 'Example data', cta: 'See it on GitHub', release: 'Release', base: 'Installed base', day: 'Day', evidence: 'Evidence',
-    st: { unknown: 'unknown', pending: 'pending', fixed: 'verified', affected: 'affected', stale: 'stale' },
-    node: { unknown: 'unknown', fixed: 'verified', affected: 'affected', stale: 'stale' },
+    st: { unknown: 'unknown', pending: 'pending', fixed: 'verified', affected: 'affected', stale: 'out of date' },
+    node: { unknown: 'unknown', fixed: 'verified', affected: 'affected', stale: 'out of date' },
     nodes: ['Cloud', 'Customer server', 'Workstation'], published: 'Published fix', verified: 'Verified fix',
-    record: { title: 'Evidence record', valid: 'valid 30 days', rows: [['Source', 'runtime manifest'], ['Method', 'read of the process'], ['Scope', 'Customer C · app-01'], ['Observed', '2026-11-05 12:04'], ['Build', '4.2.1+431'], ['Result', 'verified']] },
+    record: { title: 'Evidence record', valid: 'valid 30 days', rows: [['Source', 'measurement'], ['Method', 'read of the process'], ['Scope', 'Customer C · app-01'], ['Observed', '2026-11-05 12:04'], ['Build', '4.2.1+431'], ['Result', 'verified']] },
     build: { digest: 'Artifact digest', sbom: 'SBOM', differs: 'Different digest, separate build' },
-    camp: { id: 'Campaign C-0142', title: 'Verify fix 4.2.1', done: '3 of 4 confirmed', close: 'Close as verified', lock: 'Blocked: 1 node unknown', why: ['runtime manifest', 'runtime manifest', 'runtime manifest', 'only “we updated”'] },
+    camp: { id: 'Campaign C-0142', title: 'Verify fix 4.2.1', done: '3 of 4 confirmed', close: 'Close as verified', lock: 'Blocked: 1 server unknown', why: ['measurement', 'measurement', 'measurement', 'only “we updated”'] },
     fleet: [['Customer A', '4.2.1', 'fixed'], ['Customer B', '4.2.0', 'affected'], ['Customer C', '4.2.1', 'stale']],
   },
 };
@@ -60,8 +60,8 @@ export const posts = [
   },
   {
     id: 'kampania-czeka', scene: 'campaign', view: 'campaign', example: true,
-    pl: { title: 'Kampania czeka, dopóki czegoś brakuje.', body: 'Nie zamkniesz jej jako zweryfikowanej, jeśli choć jeden węzeł jest nieznany.' },
-    en: { title: 'A campaign stays open while something is missing.', body: 'You can’t close it as verified while any node is still unknown.' },
+    pl: { title: 'Kampania czeka, dopóki czegoś brakuje.', body: 'Nie zamkniesz jej jako zweryfikowanej, jeśli choć jeden serwer jest nieznany.' },
+    en: { title: 'A campaign stays open while something is missing.', body: 'You can’t close it as verified while any server is still unknown.' },
   },
   {
     id: 'wszystkie-instalacje', scene: 'fleet', view: 'fleet', face: 'idle', example: true,
@@ -74,9 +74,9 @@ export const posts = [
     en: { title: 'What Aftory doesn’t do.', rules: [['Read-only', 'It runs no commands on your servers or at your customers.'], ['No customer passwords', 'It doesn’t store passwords or keys to anyone else’s systems.'], ['No automatic patching', 'It shows what needs doing. Your team does the update.']] },
   },
   {
-    id: 'za-darmo-niekomercyjnie', scene: 'zero', face: 'happy',
-    pl: { title: 'Za darmo do każdego niekomercyjnego celu.', body: 'Nauka, testy, projekty prywatne, szkoły, fundacje. Użycie w firmie wymaga osobnej licencji.' },
-    en: { title: 'Free for any noncommercial purpose.', body: 'Learning, testing, hobby projects, schools, charities. Use in a company needs a separate license.' },
+    id: 'za-darmo-do-10', scene: 'zero', face: 'happy',
+    pl: { title: 'Za darmo w firmie do 10 instalacji.', body: 'Wystarczy e-mail i potwierdzenie. Nauka, testy, szkoły i fundacje: bez limitu.' },
+    en: { title: 'Free in a company for up to 10 installations.', body: 'One email and a confirmation. Learning, testing, schools and charities: no limit.' },
   },
 ];
 

@@ -31,6 +31,7 @@ Zmiana napisu nie wymaga ponownego renderowania: ekrany i napisy są nakładane 
 
 ## Zasady
 
+- Stany i pojęcia nazywaj jak w aplikacji: [docs/98](../../docs/98_GLOSSARY.md). O koszcie: licencja Community do 10 aktywnych instalacji i link do cennika, bez kwot na grafikach.
 - Bez cen, obietnic zgodności z CRA, fikcyjnych klientów i określenia „open source”.
 - Liczby w widokach produktu są przykładowe i tak oznaczone na grafice („Dane przykładowe”).
 - Reklamy kierują na GitHuba i mają sens dopiero po pierwszym wydaniu z paczką do pobrania.
