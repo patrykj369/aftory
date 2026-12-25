@@ -3,16 +3,18 @@
 // controls and states), measured from the CSS custom properties themselves, so a token change cannot drift silently.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 
 // Read from disk: the test runner does not process stylesheets. Tests run from src/Web.
 const css = readFileSync(join(process.cwd(), 'src', 'styles.css'), 'utf8');
 
 const root = /:root\s*{([^}]*)}/.exec(css)?.[1] ?? '';
+let theme: 'light' | 'dark' = 'dark';
 const token = (name: string): string => {
-  const m = new RegExp(`--${name}:\\s*(#[0-9a-f]{6})`, 'i').exec(root);
-  if (!m?.[1]) throw new Error(`no token --${name}`);
-  return m[1];
+  const m = new RegExp(`--${name}:\\s*(?:light-dark\\((#[0-9a-f]{6}),\\s*(#[0-9a-f]{6})\\)|(#[0-9a-f]{6}))`, 'i').exec(root);
+  const value = m?.[3] ?? m?.[theme === 'light' ? 1 : 2];
+  if (!value) throw new Error(`no token --${name}`);
+  return value;
 };
 
 const channel = (hex: string, at: number) => {
@@ -28,8 +30,12 @@ const contrast = (a: string, b: string) => {
 // surface-2 is the table header and row-hover the hovered row (PSCP-071): text sits on them too.
 const backgrounds = ['bg', 'bg-deep', 'surface', 'elevated', 'surface-2', 'row-hover'];
 
-describe('design tokens (WCAG 2.2 AA)', () => {
-  it.each(['text', 'muted', 'accent', 'verified', 'review-text'])('text colour %s is readable on every surface', (fg) => {
+describe.each(['light', 'dark'] as const)('design tokens, %s theme (WCAG 2.2 AA)', (shown) => {
+  beforeEach(() => {
+    theme = shown;
+  });
+
+  it.each(['text', 'muted', 'accent', 'verified', 'review-text', 'critical-text'])('text colour %s is readable on every surface', (fg) => {
     for (const bg of backgrounds) expect(contrast(token(fg), token(bg)), `${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5);
   });
 
@@ -37,7 +43,7 @@ describe('design tokens (WCAG 2.2 AA)', () => {
     expect(contrast(token('on-accent'), token('accent-fill'))).toBeGreaterThanOrEqual(4.5);
     // The hovered button too: the pointer is on it exactly when somebody reads it.
     expect(contrast(token('on-accent'), token('accent-fill-hi'))).toBeGreaterThanOrEqual(4.5);
-    expect(contrast(token('ink'), token('affected'))).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(token('on-critical'), token('critical'))).toBeGreaterThanOrEqual(4.5);
   });
 
   it('keeps the outlines of review and unknown states and of the focus ring visible (3:1)', () => {
@@ -45,9 +51,12 @@ describe('design tokens (WCAG 2.2 AA)', () => {
       expect(contrast(token('accent'), token(bg))).toBeGreaterThanOrEqual(3);
       expect(contrast(token('review'), token(bg))).toBeGreaterThanOrEqual(3);
       expect(contrast(token('unknown'), token(bg))).toBeGreaterThanOrEqual(3);
+      expect(contrast(token('critical'), token(bg))).toBeGreaterThanOrEqual(3);
     }
   });
+});
 
+describe('states and motion', () => {
   it('gives every state tone its own icon, so no state is told by colour alone', () => {
     for (const tone of ['verified', 'affected', 'review', 'unknown', 'info']) {
       expect(css).toMatch(new RegExp(`\\.tag--${tone}::before`));

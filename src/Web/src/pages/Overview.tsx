@@ -223,6 +223,8 @@ interface Task {
   href?: string;
   action?: string;
   more?: ReactNode;
+  /** Red for what is dangerous or late, amber for what somebody has to check. */
+  tone?: 'critical' | 'review';
 }
 
 function ToDo({ tenant, data, alerts }: { tenant: Membership; data: OverviewData; alerts: NewAlerts }) {
@@ -239,6 +241,7 @@ function ToDo({ tenant, data, alerts }: { tenant: Membership; data: OverviewData
     if (first)
       tasks.push({
         key: 'alerts',
+        tone: first.priority === 'immediate' ? 'critical' : 'review',
         title: tn('todo.alerts', alerts.total),
         why: (
           <>
@@ -254,6 +257,7 @@ function ToDo({ tenant, data, alerts }: { tenant: Membership; data: OverviewData
   for (const c of data.campaigns.filter((x) => x.reviewRequired))
     tasks.push({
       key: `review:${c.id}`,
+      tone: 'review',
       title: `${c.title}: ${t('todo.review')}`,
       why: t('todo.reviewWhy'),
       href: `/campaigns/${c.id}`,
@@ -263,6 +267,7 @@ function ToDo({ tenant, data, alerts }: { tenant: Membership; data: OverviewData
   for (const c of data.campaigns.filter((x) => (x.totals.affected ?? 0) > 0))
     tasks.push({
       key: `affected:${c.id}`,
+      tone: 'critical',
       title: tn('todo.affected', c.totals.affected ?? 0),
       why: (
         <>
@@ -278,6 +283,7 @@ function ToDo({ tenant, data, alerts }: { tenant: Membership; data: OverviewData
     if (open > 0)
       tasks.push({
         key: `undecided:${c.id}`,
+        tone: 'review',
         title: tn('todo.undecided', open),
         why: `${c.title}. ${t('todo.undecidedWhy')}`,
         href: `/campaigns/${c.id}?tab=plan`,
@@ -332,6 +338,7 @@ function ToDo({ tenant, data, alerts }: { tenant: Membership; data: OverviewData
   for (const s of data.sources)
     tasks.push({
       key: `source:${s.id}`,
+      tone: 'review',
       title: `${s.name}: ${t(`overview.source.${s.issue}` as MessageKey)}`,
       why: s.lastSeenAt ? (
         <>
@@ -346,6 +353,7 @@ function ToDo({ tenant, data, alerts }: { tenant: Membership; data: OverviewData
   if (data.jobs.failing + data.jobs.deadLettered > 0)
     tasks.push({
       key: 'jobs',
+      tone: 'review',
       title: t('overview.jobs'),
       why: t('overview.jobsLine').replace('{failing}', String(data.jobs.failing)).replace('{dead}', String(data.jobs.deadLettered)),
     });
@@ -361,7 +369,7 @@ function ToDo({ tenant, data, alerts }: { tenant: Membership; data: OverviewData
       {tasks.length === 0 && alerts !== null && alerts !== 'failed' && <p className="hint">{t('todo.none')}</p>}
       <ul className="todo">
         {(all ? tasks : tasks.slice(0, SHOWN)).map((x) => (
-          <li key={x.key} className="todo__item">
+          <li key={x.key} className={x.tone ? `todo__item todo__item--${x.tone}` : 'todo__item'}>
             <div>
               <p className="todo__title">{x.title}</p>
               <p className="hint">{x.why}</p>

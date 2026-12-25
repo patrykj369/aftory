@@ -12,10 +12,13 @@ import { Demo, refuse } from './Demo';
 import recordingUrl from './recording.json?url';
 import { createServer, movedTo } from './server';
 import { demoTexts } from './texts';
+import { startThemeInPage } from '../theme';
 
 const website: Record<Locale, string> = { en: '../product.html', pl: '../pl/produkt.html' };
 
-const asked = new URLSearchParams(window.location.search).get('lang');
+const address = new URLSearchParams(window.location.search);
+startThemeInPage(address.get('theme'));
+const asked = address.get('lang');
 let locale: Locale = locales.find((l) => l === asked) ?? (navigator.language.toLowerCase().startsWith('pl') ? 'pl' : 'en');
 document.documentElement.lang = locale;
 document.title = demoTexts[locale].title;

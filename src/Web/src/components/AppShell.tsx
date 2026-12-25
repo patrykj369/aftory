@@ -6,6 +6,7 @@ import { useGuide } from '../guide/GuideProvider';
 import { useI18n } from '../i18n/I18nProvider';
 import { locales } from '../i18n/messages';
 import { inSettings, isWithin, menu, sees, settings, settingsEntry, type Entry, type MenuEntry } from '../navigation';
+import { ThemeButton, ThemeChoice } from './ThemeSwitch';
 import { Link } from '../router';
 import { Wordmark } from './Brand';
 import { Tabs } from './Tabs';
@@ -163,6 +164,7 @@ export function AppShell({
               </Link>
             )}
             <GuideToggle />
+            <ThemeButton />
             <div className="account">
               <button
                 ref={accountButton}
@@ -195,6 +197,10 @@ export function AppShell({
                         </button>
                       ))}
                     </div>
+                  </div>
+                  <div className="account__row">
+                    <span className="account__label">{t('theme.title')}</span>
+                    <ThemeChoice />
                   </div>
                   <button
                     type="button"

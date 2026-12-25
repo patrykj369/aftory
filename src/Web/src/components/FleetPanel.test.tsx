@@ -70,7 +70,7 @@ describe('FleetPanel', () => {
     expect(screen.getByText(/say nothing about vulnerabilities/)).toBeTruthy();
   });
 
-  it('marks an unexpected difference and a rollback as the strongest cue', async () => {
+  it('marks an unexpected difference and a rollback as something to check', async () => {
     show(
       fleet({
         consistency: 'divergent',
@@ -99,11 +99,11 @@ describe('FleetPanel', () => {
       'pl',
     );
     const head = must((await screen.findByRole('heading', { name: 'Świeżość i spójność' })).parentElement);
-    expect(within(head).getByText('Różne wersje na serwerach').className).toContain('tag--affected');
+    expect(within(head).getByText('Różne wersje na serwerach').className).toContain('tag--review');
     expect(screen.getByText('Różne wydania i brak polityki cyklu życia')).toBeTruthy();
     // Reasons that repeat the state are not listed.
     expect(screen.queryByText('Każdy węzeł ma aktualny dowód')).toBeNull();
-    expect(screen.getByText('Wycofanie').className).toContain('tag--affected');
+    expect(screen.getByText('Wycofanie').className).toContain('tag--review');
     expect(screen.getByText('Zapisane oceny (1)')).toBeTruthy();
     expect(screen.getByText(/cykliczne sprawdzenie/)).toBeTruthy();
   });
