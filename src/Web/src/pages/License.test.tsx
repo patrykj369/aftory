@@ -63,7 +63,7 @@ describe('LicensePage', () => {
     expect(await screen.findByText('Example Ltd')).toBeTruthy();
     expect(screen.getByText('7 (limit 50)')).toBeTruthy();
     expect(client.setLicenseKey).toHaveBeenCalledWith('t1', 'test key', false);
-    expect(screen.getByRole<HTMLTextAreaElement>('textbox').value).toBe('');
+    expect((screen.getByRole<HTMLTextAreaElement>('textbox')).value).toBe('');
     expect(screen.queryByRole('heading', { name: 'Non-commercial use' })).toBeNull();
   });
 
@@ -87,7 +87,7 @@ describe('LicensePage', () => {
     show(license(), { setLicenseKey: () => Promise.reject(new ApiError(409, undefined, undefined, code)) });
     await paste('some key');
     expect((await screen.findByRole('alert')).textContent).toContain(words);
-    expect(screen.getByRole<HTMLTextAreaElement>('textbox').value).toBe('some key');
+    expect((screen.getByRole<HTMLTextAreaElement>('textbox')).value).toBe('some key');
   });
 
   it('switches the renewal off and says when there was no answer', async () => {

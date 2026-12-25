@@ -113,7 +113,12 @@ export function VexPanel({
         <div className="vex-import">
           <label className="field">
             <span>{t('vex.import')}</span>
-            <input type="file" accept="application/json,.json" disabled={step.kind === 'reading' || step.kind === 'importing'} onChange={choose} />
+            <input
+              type="file"
+              accept="application/json,.json"
+              disabled={step.kind === 'reading' || step.kind === 'importing'}
+              onChange={choose}
+            />
           </label>
           <p className="hint">{t('vex.importHint')}</p>
         </div>
@@ -135,7 +140,9 @@ export function VexPanel({
           <p role="status">
             {step.kind === 'imported'
               ? t('vex.imported').replace('{drafts}', String(drafts))
-              : t('vex.previewSummary').replace('{statements}', String(shown.statements)).replace('{drafts}', String(drafts))}
+              : t('vex.previewSummary')
+                  .replace('{statements}', String(shown.statements))
+                  .replace('{drafts}', String(drafts))}
             {shown.author && <> · {t('vex.author').replace('{author}', shown.author)}</>}
           </p>
           <div className="table-wrap">

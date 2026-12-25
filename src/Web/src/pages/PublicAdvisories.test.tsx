@@ -176,9 +176,7 @@ describe('Public advisories', () => {
   });
 
   it('tells two builds with one version label apart', async () => {
-    const twins = detail()
-      .releases.slice(0, 2)
-      .map((x) => ({ ...x, version: '1.4.1' }));
+    const twins = detail().releases.slice(0, 2).map((x) => ({ ...x, version: '1.4.1' }));
     page(client({ getAdvisory: vi.fn().mockResolvedValue(detail({ releases: twins })) }));
     expect(await screen.findByRole('link', { name: '1.4.1 (app-r1)' })).toBeTruthy();
     expect(screen.getByRole('link', { name: '1.4.1 (app-r2)' })).toBeTruthy();

@@ -1,38 +1,44 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { Campaign, CampaignDetail } from '../api/campaigns';
-import { ApiError } from '../api/client';
-import type { Membership, Role } from '../api/identity';
-import { percent } from '../components/Exploitation';
-import { I18nProvider } from '../i18n/I18nProvider';
-import { Campaigns, type CampaignsClient } from './Campaigns';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { Campaign, CampaignDetail } from "../api/campaigns";
+import { ApiError } from "../api/client";
+import type { Membership, Role } from "../api/identity";
+import { percent } from "../components/Exploitation";
+import { I18nProvider } from "../i18n/I18nProvider";
+import { Campaigns, type CampaignsClient } from "./Campaigns";
 
 afterEach(() => {
   cleanup();
-  window.history.replaceState(null, '', '/');
+  window.history.replaceState(null, "", "/");
 });
 
 const tenant = (roles: Role[]): Membership => ({
-  tenantId: 't1',
-  slug: 'acme',
-  name: 'Acme',
+  tenantId: "t1",
+  slug: "acme",
+  name: "Acme",
   roles,
 });
 
 const campaign = (over: Partial<Campaign> = {}): Campaign => ({
-  id: '0b1e2c3d-0000-4000-8000-000000000001',
-  productId: 'p1',
-  productName: 'Lab App',
-  vulnerabilityId: 'GHSA-5crp-9r3c-p9vr',
-  title: 'GHSA-5crp-9r3c-p9vr in Lab App',
-  ownerRef: 'security-lead',
+  id: "0b1e2c3d-0000-4000-8000-000000000001",
+  productId: "p1",
+  productName: "Lab App",
+  vulnerabilityId: "GHSA-5crp-9r3c-p9vr",
+  title: "GHSA-5crp-9r3c-p9vr in Lab App",
+  ownerRef: "security-lead",
   targetReleaseId: null,
   dueAt: null,
-  status: 'open',
+  status: "open",
   scopeRevision: 1,
-  createdAt: '2026-12-02T10:00:00Z',
-  updatedAt: '2026-12-02T10:00:00Z',
+  createdAt: "2026-12-02T10:00:00Z",
+  updatedAt: "2026-12-02T10:00:00Z",
   ...over,
 });
 
@@ -40,28 +46,32 @@ function client(over: Partial<CampaignsClient> = {}): CampaignsClient {
   return {
     listCampaigns: vi.fn(() =>
       Promise.resolve({
-        items: [{ campaign: campaign(), included: 3, excluded: 1, openTasks: 2 }],
-        sort: 'newest' as const,
+        items: [
+          { campaign: campaign(), included: 3, excluded: 1, openTasks: 2 },
+        ],
+        sort: "newest" as const,
         exploitSources: { kev: null, epss: null },
       }),
     ),
-    createCampaign: vi.fn(() => Promise.resolve({ campaign: campaign() } as CampaignDetail)),
+    createCampaign: vi.fn(() =>
+      Promise.resolve({ campaign: campaign() } as CampaignDetail),
+    ),
     listProducts: vi.fn(() =>
       Promise.resolve({
         items: [
           {
-            id: 'p1',
-            externalId: 'lab-app',
-            name: 'Lab App',
-            status: 'active',
-            createdAt: '',
+            id: "p1",
+            externalId: "lab-app",
+            name: "Lab App",
+            status: "active",
+            createdAt: "",
             archivedAt: null,
             releaseCount: 2,
           },
         ],
         page: { total: 1, nextCursor: null },
       }),
-    ) as unknown as CampaignsClient['listProducts'],
+    ) as unknown as CampaignsClient["listProducts"],
     ...over,
   };
 }
@@ -76,26 +86,26 @@ const renderPage = (roles: Role[], api = client()) => {
 };
 
 const kevImport = {
-  id: 'i1',
-  kind: 'kev' as const,
-  fileName: 'known_exploited_vulnerabilities.json',
-  documentSha256: 'ab'.repeat(32),
+  id: "i1",
+  kind: "kev" as const,
+  fileName: "known_exploited_vulnerabilities.json",
+  documentSha256: "ab".repeat(32),
   size: 100,
-  version: '2026.12.11',
-  publishedAt: '2026-12-11T00:00:00Z',
+  version: "2026.12.11",
+  publishedAt: "2026-12-11T00:00:00Z",
   entries: 1400,
-  importedAt: '2026-12-12T09:00:00Z',
+  importedAt: "2026-12-12T09:00:00Z",
   importedBy: null,
 };
 
-describe('Campaigns', () => {
-  it('orders known exploited first on request and names the KEV file behind the order', async () => {
+describe("Campaigns", () => {
+  it("orders known exploited first on request and names the KEV file behind the order", async () => {
     const exploited = campaign({
-      id: '0b1e2c3d-0000-4000-8000-000000000002',
-      vulnerabilityId: 'CVE-2026-1000',
-      title: 'CVE-2026-1000 in Lab App',
+      id: "0b1e2c3d-0000-4000-8000-000000000002",
+      vulnerabilityId: "CVE-2026-1000",
+      title: "CVE-2026-1000 in Lab App",
     });
-    const listCampaigns = vi.fn((_t: string, _s?: AbortSignal, sort: 'newest' | 'priority' = 'newest') =>
+    const listCampaigns = vi.fn((_t: string, _s?: AbortSignal, sort: "newest" | "priority" = "newest") =>
       Promise.resolve({
         items: [
           {
@@ -104,9 +114,9 @@ describe('Campaigns', () => {
             excluded: 0,
             openTasks: 1,
             exploitation: {
-              cve: 'CVE-2026-1000',
+              cve: "CVE-2026-1000",
               viaAlias: false,
-              kev: { dateAdded: '2026-12-01', dueDate: null, knownRansomware: true },
+              kev: { dateAdded: "2026-12-01", dueDate: null, knownRansomware: true },
               epss: { score: 0.97432, percentile: 0.999 },
             },
           },
@@ -115,72 +125,92 @@ describe('Campaigns', () => {
         exploitSources: { kev: kevImport, epss: null },
       }),
     );
-    renderPage(['viewer'], client({ listCampaigns }));
+    renderPage(["viewer"], client({ listCampaigns }));
 
-    await screen.findByRole('link', { name: 'CVE-2026-1000 in Lab App' });
+    await screen.findByRole("link", { name: "CVE-2026-1000 in Lab App" });
     expect(screen.getByText(/KEV · ransomware/)).toBeTruthy();
-    expect(screen.getByText('EPSS 97.43% (percentile 99.9%)')).toBeTruthy();
-    expect(percent(0.97432, 'pl')).toBe('97,43%');
+    expect(screen.getByText("EPSS 97.43% (percentile 99.9%)")).toBeTruthy();
+    expect(percent(0.97432, "pl")).toBe("97,43%");
     expect(screen.getByText(/KEV: known_exploited_vulnerabilities\.json, published/)).toBeTruthy();
     expect(screen.getByText(/EPSS: not loaded/)).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Known exploited first' }));
-    await vi.waitFor(() => expect(listCampaigns).toHaveBeenLastCalledWith('t1', expect.anything(), 'priority'));
-    expect(screen.getByRole('button', { name: 'Known exploited first' }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(screen.getByRole("button", { name: "Known exploited first" }));
+    await vi.waitFor(() => expect(listCampaigns).toHaveBeenLastCalledWith("t1", expect.anything(), "priority"));
+    expect(screen.getByRole("button", { name: "Known exploited first" }).getAttribute("aria-pressed")).toBe("true");
   });
 
-  it('lists campaigns with status, scope and open tasks; viewers get no form', async () => {
-    renderPage(['viewer']);
+  it("lists campaigns with status, scope and open tasks; viewers get no form", async () => {
+    renderPage(["viewer"]);
 
-    const link = await screen.findByRole('link', {
-      name: 'GHSA-5crp-9r3c-p9vr in Lab App',
+    const link = await screen.findByRole("link", {
+      name: "GHSA-5crp-9r3c-p9vr in Lab App",
     });
-    const row = link.closest('tr') as HTMLElement;
-    expect(within(row).getByText('Open')).toBeTruthy();
-    expect(within(row).getByText('3 in scope, 1 excluded')).toBeTruthy();
-    expect(within(row).getByText('2')).toBeTruthy();
-    expect(screen.queryByRole('heading', { name: 'Start a campaign' })).toBeNull();
+    const row = link.closest("tr") as HTMLElement;
+    expect(within(row).getByText("Open")).toBeTruthy();
+    expect(within(row).getByText("3 in scope, 1 excluded")).toBeTruthy();
+    expect(within(row).getByText("2")).toBeTruthy();
+    expect(
+      screen.queryByRole("heading", { name: "Start a campaign" }),
+    ).toBeNull();
   });
 
-  it('starts a campaign prefilled from the vulnerability view and opens it', async () => {
-    window.history.replaceState(null, '', '/campaigns?vulnerabilityId=GHSA-5crp-9r3c-p9vr&productId=p1');
-    const api = renderPage(['operator']);
-    await screen.findByRole('option', { name: 'Lab App' });
+  it("starts a campaign prefilled from the vulnerability view and opens it", async () => {
+    window.history.replaceState(
+      null,
+      "",
+      "/campaigns?vulnerabilityId=GHSA-5crp-9r3c-p9vr&productId=p1",
+    );
+    const api = renderPage(["operator"]);
+    await screen.findByRole("option", { name: "Lab App" });
 
-    expect((screen.getByLabelText('Vulnerability') as HTMLInputElement).value).toBe('GHSA-5crp-9r3c-p9vr');
-    fireEvent.change(screen.getByLabelText('Lead'), {
-      target: { value: 'security-lead' },
+    expect(
+      (screen.getByLabelText("Vulnerability") as HTMLInputElement).value,
+    ).toBe("GHSA-5crp-9r3c-p9vr");
+    fireEvent.change(screen.getByLabelText("Lead"), {
+      target: { value: "security-lead" },
     });
-    fireEvent.change(screen.getByLabelText('Due date'), {
-      target: { value: '2027-01-31' },
+    fireEvent.change(screen.getByLabelText("Due date"), {
+      target: { value: "2027-01-31" },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Start campaign' }));
+    fireEvent.click(screen.getByRole("button", { name: "Start campaign" }));
 
-    await vi.waitFor(() => expect(window.location.pathname).toBe('/campaigns/0b1e2c3d-0000-4000-8000-000000000001'));
+    await vi.waitFor(() =>
+      expect(window.location.pathname).toBe(
+        "/campaigns/0b1e2c3d-0000-4000-8000-000000000001",
+      ),
+    );
     const input = vi.mocked(api.createCampaign).mock.calls.at(0)?.[1];
     expect(input).toMatchObject({
-      productId: 'p1',
-      vulnerabilityId: 'GHSA-5crp-9r3c-p9vr',
-      ownerRef: 'security-lead',
-      title: 'GHSA-5crp-9r3c-p9vr in Lab App',
+      productId: "p1",
+      vulnerabilityId: "GHSA-5crp-9r3c-p9vr",
+      ownerRef: "security-lead",
+      title: "GHSA-5crp-9r3c-p9vr in Lab App",
     });
     expect(input?.dueAt).toMatch(/^2027-0[12]-\d\dT/);
   });
 
-  it('says when a campaign is already running', async () => {
-    window.history.replaceState(null, '', '/campaigns?vulnerabilityId=CVE-2026-1&productId=p1');
+  it("says when a campaign is already running", async () => {
+    window.history.replaceState(
+      null,
+      "",
+      "/campaigns?vulnerabilityId=CVE-2026-1&productId=p1",
+    );
     renderPage(
-      ['administrator'],
+      ["administrator"],
       client({
-        createCampaign: vi.fn(() => Promise.reject(new ApiError(409, 'running'))),
+        createCampaign: vi.fn(() =>
+          Promise.reject(new ApiError(409, "running")),
+        ),
       }),
     );
-    await screen.findByRole('option', { name: 'Lab App' });
-    fireEvent.change(screen.getByLabelText('Lead'), {
-      target: { value: 'me' },
+    await screen.findByRole("option", { name: "Lab App" });
+    fireEvent.change(screen.getByLabelText("Lead"), {
+      target: { value: "me" },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Start campaign' }));
+    fireEvent.click(screen.getByRole("button", { name: "Start campaign" }));
 
-    expect((await screen.findByRole('alert')).textContent).toBe('A campaign for this product and vulnerability is already running.');
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "A campaign for this product and vulnerability is already running.",
+    );
   });
 });

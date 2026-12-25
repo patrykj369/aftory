@@ -68,7 +68,8 @@ export function IdpMapping({ tenant, client, onSaved }: { tenant: Membership; cl
 
   const mapping = state.value;
   const update = (key: number, change: Partial<IdpRoleRule>) => setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...change } : r)));
-  const toggle = (row: Row, role: Role) => update(row.key, { roles: row.roles.includes(role) ? row.roles.filter((x) => x !== role) : [...row.roles, role] });
+  const toggle = (row: Row, role: Role) =>
+    update(row.key, { roles: row.roles.includes(role) ? row.roles.filter((x) => x !== role) : [...row.roles, role] });
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -178,12 +179,7 @@ export function IdpMapping({ tenant, client, onSaved }: { tenant: Membership; cl
             </p>
           )}
           <div className="actions-row">
-            <button
-              type="button"
-              className="button-secondary"
-              disabled={rows.length >= 100}
-              onClick={() => setRows((rs) => [...rs, ...toRows([{ group: '', roles: ['viewer'] }])])}
-            >
+            <button type="button" className="button-secondary" disabled={rows.length >= 100} onClick={() => setRows((rs) => [...rs, ...toRows([{ group: '', roles: ['viewer'] }])])}>
               {t('idp.add')}
             </button>
             <button type="submit" className="button-primary" disabled={busy}>

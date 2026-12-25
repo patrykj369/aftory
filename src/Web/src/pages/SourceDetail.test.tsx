@@ -14,12 +14,7 @@ describe('PipelineUse', () => {
       </I18nProvider>,
     );
     const commands = screen.getByLabelText('Polecenia aftory-emit').textContent ?? '';
-    expect(
-      commands
-        .split('\n')
-        .filter(Boolean)
-        .map((l) => l.split(' ')[1]),
-    ).toEqual(['manifest', 'release', 'sbom', 'deployment']);
+    expect(commands.split('\n').filter(Boolean).map((l) => l.split(' ')[1])).toEqual(['manifest', 'release', 'sbom', 'deployment']);
     expect(commands).not.toMatch(/token/i);
     expect(screen.getByText(/Potwierdza je dopiero pomiar działającej wersji/)).toBeTruthy();
   });
@@ -33,12 +28,7 @@ describe('MeasurementUse', () => {
       </I18nProvider>,
     );
     const commands = screen.getByLabelText('aftory-measure and aftory-emit commands').textContent ?? '';
-    expect(
-      commands
-        .split('\n')
-        .filter(Boolean)
-        .map((l) => l.split(' ').slice(0, 2).join(' ')),
-    ).toEqual(['aftory-measure --installation', 'aftory-emit event']);
+    expect(commands.split('\n').filter(Boolean).map((l) => l.split(' ').slice(0, 2).join(' '))).toEqual(['aftory-measure --installation', 'aftory-emit event']);
     expect(commands).not.toMatch(/token/i);
     expect(screen.getByText(/no event is written/)).toBeTruthy();
     expect(screen.getByText(/needs review/)).toBeTruthy();

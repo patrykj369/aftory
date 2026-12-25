@@ -286,7 +286,12 @@ export type GapReason =
   | 'topology_expired'
   | 'topology_incomplete';
 export type GapResolution =
-  'measure_runtime' | 'restart_and_measure' | 'register_or_identify_release' | 'approve_assessment' | 'revise_assessment' | 'confirm_topology';
+  | 'measure_runtime'
+  | 'restart_and_measure'
+  | 'register_or_identify_release'
+  | 'approve_assessment'
+  | 'revise_assessment'
+  | 'confirm_topology';
 
 type ReleaseRef = { id: string; externalId: string; versionLabel: string };
 

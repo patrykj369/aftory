@@ -3,9 +3,20 @@
 import { api } from './client';
 
 export type ActionType =
-  'monitoring_read' | 'api_bulk_read' | 'runtime_measurement' | 'identity_verification' | 'customer_report' | 'topology_confirmation' | 'assessment_review';
+  | 'monitoring_read'
+  | 'api_bulk_read'
+  | 'runtime_measurement'
+  | 'identity_verification'
+  | 'customer_report'
+  | 'topology_confirmation'
+  | 'assessment_review';
 export type GapResolution =
-  'measure_runtime' | 'restart_and_measure' | 'register_or_identify_release' | 'approve_assessment' | 'revise_assessment' | 'confirm_topology';
+  | 'measure_runtime'
+  | 'restart_and_measure'
+  | 'register_or_identify_release'
+  | 'approve_assessment'
+  | 'revise_assessment'
+  | 'confirm_topology';
 export type CostMode = 'once' | 'per_installation';
 export type ConstraintKind = 'no_customer_contact' | 'action_unavailable';
 
@@ -125,10 +136,13 @@ export const createAction = (tenantId: string, input: ActionInput) => api<Catalo
 export const updateAction = (tenantId: string, actionId: string, revision: number, changes: { expectedMinutes?: number; active?: boolean }) =>
   api<CatalogAction>(`/actions/${enc(actionId)}`, { method: 'PATCH', tenantId, body: { revision, ...changes } });
 
-export const listConstraints = (tenantId: string, signal?: AbortSignal) => api<{ items: PlanningConstraint[] }>('/planning-constraints', { tenantId, signal });
+export const listConstraints = (tenantId: string, signal?: AbortSignal) =>
+  api<{ items: PlanningConstraint[] }>('/planning-constraints', { tenantId, signal });
 
-export const createConstraint = (tenantId: string, input: { kind: ConstraintKind; customerId: string; actionId?: string; reason: string }) =>
-  api<PlanningConstraint>('/planning-constraints', { method: 'POST', tenantId, body: input });
+export const createConstraint = (
+  tenantId: string,
+  input: { kind: ConstraintKind; customerId: string; actionId?: string; reason: string },
+) => api<PlanningConstraint>('/planning-constraints', { method: 'POST', tenantId, body: input });
 
 export const removeConstraint = (tenantId: string, constraintId: string, reason: string) =>
   api<PlanningConstraint>(`/planning-constraints/${enc(constraintId)}/remove`, { method: 'POST', tenantId, body: { reason } });

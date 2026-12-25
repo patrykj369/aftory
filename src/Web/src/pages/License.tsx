@@ -85,11 +85,7 @@ function Standing({ license }: { license: License }) {
       <dl className="facts">
         <div>
           <dt>{t('license.active')}</dt>
-          <dd>
-            {limit === null
-              ? license.activeInstallations
-              : t('license.ofLimit').replace('{active}', String(license.activeInstallations)).replace('{limit}', String(limit))}
-          </dd>
+          <dd>{limit === null ? license.activeInstallations : t('license.ofLimit').replace('{active}', String(license.activeInstallations)).replace('{limit}', String(limit))}</dd>
         </div>
         {key && (
           <>
