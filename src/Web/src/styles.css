@@ -3905,10 +3905,10 @@ th:is([aria-sort='ascending'], [aria-sort='descending']) .sort-th {
   gap: var(--space-5);
 }
 .gapplan__sums {
-  display: grid;
-  grid-template-columns: repeat(3, auto);
+  display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
-  gap: var(--space-4);
+  gap: var(--space-4) var(--space-5);
   margin: 0;
 }
 .gapplan__sums dt {
@@ -4082,7 +4082,7 @@ th:is([aria-sort='ascending'], [aria-sort='descending']) .sort-th {
   background: var(--accent-fill);
   transition: width 0.4s;
 }
-@media (max-width: 960px) {
+@media (max-width: 1240px) {
   .gapplan__top {
     grid-template-columns: minmax(0, 1fr);
   }
