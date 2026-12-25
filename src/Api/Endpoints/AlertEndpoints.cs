@@ -5,6 +5,7 @@ using Aftory.Api.Auth;
 using Aftory.Api.Http;
 using Aftory.Domain.Advisories;
 using Aftory.Domain.Alerts;
+using Aftory.Domain.Findings;
 using Aftory.Domain.Identity;
 using Aftory.Infrastructure.Alerts;
 using Aftory.Infrastructure.Findings;
@@ -39,7 +40,8 @@ internal static class AlertEndpoints
         string? WebhookName, string Status, int Attempts, DateTimeOffset CreatedAt, DateTimeOffset? NotBefore, DateTimeOffset? SentAt, string? LastError,
         Guid? FallbackFor);
 
-    public sealed record AlertScopeDto(Guid MatchId, Guid ReleaseId, string ReleaseExternalId, string ComponentName, string? ComponentVersion, string State);
+    public sealed record AlertScopeDto(Guid MatchId, Guid ReleaseId, string ReleaseExternalId, string ComponentName, string? ComponentVersion, string State,
+        string Assessment, string Outcome);
 
     public sealed record PackageFixesDto(string Ecosystem, string Package, IReadOnlyList<string> Introduced, IReadOnlyList<string> Fixed,
         IReadOnlyList<string> LastAffected, int ListedVersions);
@@ -137,7 +139,8 @@ internal static class AlertEndpoints
                             e.Kind == "escalated" ? null : e.Note))],
                         [.. d.Deliveries.Select(ToDto)],
                         [.. d.Scope.Select(s => new AlertScopeDto(s.MatchId, s.ReleaseId, s.ReleaseExternalId, s.ComponentName, s.ComponentVersion,
-                            SnakeEnumPublic.ToWire(s.State)))], ToDto(d.Facts),
+                            SnakeEnumPublic.ToWire(s.State), AssessmentEndpoints.StateOf(s.DraftWaiting, s.Assessment),
+                            SnakeEnumPublic.ToWire(s.Assessment.Outcome ?? AssessmentOutcome.Unknown)))], ToDto(d.Facts),
                         VulnerabilityListEndpoints.ToDto(await links.ForAsync(d.View.Alert.VulnerabilityId,
                             [.. d.Scope.Select(s => s.ReleaseId).Distinct()], ct))))
                     : Problems.NotFound())

@@ -4,6 +4,7 @@ import * as alertApi from '../api/alerts';
 import type { AlertDetail, AlertFacts, AlertPriority, AlertState, DeliveryStatus, SecurityAlert } from '../api/alerts';
 import { ApiError } from '../api/client';
 import type { Membership } from '../api/identity';
+import { assessmentTag } from '../components/AssessmentsPanel';
 import { AiAssist, AnswerList, type AiAssistClient } from '../components/AiAssist';
 import { CustomerNoticeLink } from '../components/CustomerNoticeLink';
 import { LinkedIdentifiers } from '../components/LinkedIdentifiers';
@@ -14,6 +15,7 @@ import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
 import { Link, useFilters } from '../router';
 import { hasAnyRole } from '../session/SessionProvider';
+import { canEditRegistry } from './Products';
 
 export type AlertsClient = Pick<typeof alertApi, 'listAlerts' | 'getAlert' | 'acknowledgeAlert' | 'resolveAlert' | 'getAlertingStatus'>;
 
@@ -383,7 +385,6 @@ export function SecurityAlertDetail({
         <p>
           <Link href={`/vulnerabilities?vulnerabilityId=${encodeURIComponent(a.vulnerabilityId)}`}>{t('alerts.impact')}</Link>
         </p>
-        <p className="hint">{t('alerts.notAssessment')}</p>
         {a.state !== 'resolved' && canRespond && (
           <div className="actions-row">
             {a.state === 'new' && (
@@ -430,6 +431,8 @@ export function SecurityAlertDetail({
         )}
       </section>
 
+      <ReleasesPanel alert={a} scope={scope} canAssess={canEditRegistry(tenant)} />
+
       <SourcesPanel facts={facts} linked={linked} />
 
       <AiAssist
@@ -447,43 +450,6 @@ export function SecurityAlertDetail({
       </AiAssist>
 
       <CustomerNoticeLink tenant={tenant} productId={a.productId} vulnerabilityId={a.vulnerabilityId} />
-
-      <section className="panel" aria-labelledby="alert-scope">
-        <h2 id="alert-scope">{t('alerts.scopeTitle')}</h2>
-        {scope.length === 0 ? (
-          <p className="hint">{t('alerts.noScope')}</p>
-        ) : (
-          <div className="table-wrap">
-            <table className="table table--stack">
-              <thead>
-                <tr>
-                  <th scope="col">{t('monitoring.release')}</th>
-                  <th scope="col">{t('monitoring.component')}</th>
-                  <th scope="col">{t('monitoring.state')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {scope.map((s) => (
-                  <tr key={s.matchId}>
-                    <td data-label={t('monitoring.release')}>
-                      <Link href={`/releases/${s.releaseId}`} className="mono">
-                        {s.releaseExternalId}
-                      </Link>
-                    </td>
-                    <td data-label={t('monitoring.component')}>
-                      <span className="mono">
-                        {s.componentName}
-                        {s.componentVersion ? `@${s.componentVersion}` : ''}
-                      </span>
-                    </td>
-                    <td data-label={t('monitoring.state')}>{t(`monitoring.state.${s.state}` as MessageKey)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
 
       <section className="panel" aria-labelledby="alert-deliveries">
         <h2 id="alert-deliveries">{t('alerts.deliveries')}</h2>
@@ -555,10 +521,88 @@ export function SecurityAlertDetail({
   );
 }
 
+/** The matched releases with what a person decided about each: this is where the alert's work is done, one release at a time. */
+function ReleasesPanel({ alert, scope, canAssess }: { alert: AlertDetail['alert']; scope: AlertDetail['scope']; canAssess: boolean }) {
+  const { t } = useI18n();
+  const releases = [...new Map(scope.map((s) => [s.releaseId, s])).values()];
+  const left = releases.filter((r) => r.outcome === 'unknown').length;
+  const affected = releases.some((r) => r.outcome === 'affected');
+  return (
+    <section className="panel" aria-labelledby="alert-scope">
+      <div>
+        <h2 id="alert-scope">
+          {t('alerts.scopeTitle')}
+          {left > 0 && <span className="count">{left}</span>}
+        </h2>
+        <p className="hint">
+          {releases.length === 0 ? t('alerts.noScope') : left > 0 ? t('alerts.notAssessment') : t(affected ? 'alerts.assessedAffected' : 'alerts.assessedAll')}{' '}
+          {releases.length > 0 && left === 0 && affected && (
+            <Link href={`/vulnerabilities?vulnerabilityId=${encodeURIComponent(alert.vulnerabilityId)}`}>{t('alerts.seeInstallations')}</Link>
+          )}
+        </p>
+      </div>
+      {releases.length > 0 && (
+        <div className="table-wrap">
+          <table className="table table--stack">
+            <thead>
+              <tr>
+                <th scope="col">{t('monitoring.release')}</th>
+                <th scope="col">{t('monitoring.component')}</th>
+                <th scope="col">{t('assessments.decision')}</th>
+                <th scope="col">
+                  <span className="visually-hidden">{t('assessments.actions')}</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {releases.map((r) => (
+                <tr key={r.releaseId}>
+                  <td data-label={t('monitoring.release')}>
+                    <Link href={`/releases/${r.releaseId}`} className="mono">
+                      {r.releaseExternalId}
+                    </Link>
+                  </td>
+                  <td data-label={t('monitoring.component')}>
+                    {scope
+                      .filter((s) => s.releaseId === r.releaseId)
+                      .map((s) => (
+                        <span key={s.matchId} className="block">
+                          <span className="mono">
+                            {s.componentName}
+                            {s.componentVersion ? `@${s.componentVersion}` : ''}
+                          </span>
+                          {s.state === 'candidate' && <span className="hint block">{t('alerts.candidate')}</span>}
+                        </span>
+                      ))}
+                  </td>
+                  <td data-label={t('assessments.decision')}>
+                    {r.outcome === 'unknown' ? (
+                      <span className={`${assessmentTag[r.assessment]} tag--flush`}>{t(`assessments.state.${r.assessment}` as MessageKey)}</span>
+                    ) : (
+                      <span className={`outcome outcome--${r.outcome}`}>{t(`assessments.outcome.${r.outcome}` as MessageKey)}</span>
+                    )}
+                    {r.outcome !== 'unknown' && r.assessment !== 'approved' && (
+                      <span className="hint block">{t(`assessments.state.${r.assessment}` as MessageKey)}</span>
+                    )}
+                  </td>
+                  <td className="cell-actions">
+                    <Link href={`/releases/${r.releaseId}?assess=${encodeURIComponent(alert.vulnerabilityId)}&alert=${alert.id}`} className="button-link">
+                      {t(canAssess && r.outcome === 'unknown' ? 'assessments.decide' : 'assessments.open')}
+                    </Link>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}
+
 /** What the sources say, worked out by the server's rules (PSCP-096): fixes, other advisories, disagreements and gaps. */
 function SourcesPanel({ facts, linked }: { facts: AlertFacts; linked: AlertDetail['linked'] }) {
   const { t } = useI18n();
-  const a = facts.assessments;
   const versions = (list: string[]) => list.join(', ');
   return (
     <section className="panel" aria-labelledby="alert-sources">
@@ -625,15 +669,6 @@ function SourcesPanel({ facts, linked }: { facts: AlertFacts; linked: AlertDetai
           </ul>
         </>
       )}
-      <p className="hint">
-        {t('alerts.sources.assessments')
-          .replace('{affected}', String(a.affected))
-          .replace('{fixed}', String(a.fixed))
-          .replace('{notAffected}', String(a.notAffected))
-          .replace('{unknown}', String(a.unknown))
-          .replace('{review}', String(a.reviewRequired))
-          .replace('{none}', String(a.notAssessed))}
-      </p>
       <LinkedIdentifiers linked={linked} />
     </section>
   );

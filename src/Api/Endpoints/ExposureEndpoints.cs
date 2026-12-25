@@ -41,8 +41,11 @@ internal static class ExposureEndpoints
 
     public sealed record PageInfo(int Total, string? NextCursor);
 
+    /// <summary>A part of the scope with its own totals, and the products its installations are of.</summary>
+    public sealed record ExposurePartDto(int Scope, IReadOnlyDictionary<string, int> Totals, IReadOnlyList<NamedRef> Products);
+
     public sealed record ExposurePageDto(string VulnerabilityId, int Scope, bool Truncated, IReadOnlyDictionary<string, int> Totals,
-        IReadOnlyList<ExposureRowDto> Items, PageInfo Page, string Algorithm, int PolicyRevision, DateTimeOffset EvaluatedAt,
+        ExposurePartDto Concerned, ExposurePartDto Others, IReadOnlyList<ExposureRowDto> Items, PageInfo Page, string Algorithm, int PolicyRevision, DateTimeOffset EvaluatedAt,
         ExploitDataEndpoints.ExploitationDto? Exploitation, ExploitDataEndpoints.ExploitSourcesDto ExploitSources,
         IReadOnlyList<VulnerabilityListEndpoints.LinkedVulnerabilityDto> Linked);
 
@@ -89,8 +92,8 @@ internal static class ExposureEndpoints
             .WithName("ListGaps").WithTags("Evidence").RequireTenant(Roles.All);
 
         app.MapGet("/api/v1/exposures", async (string? vulnerabilityId, Guid? productId, Guid? customerId, string? state, DateTimeOffset? expiresBefore,
-                string? cursor, int? limit, Exposure exposure, EvidencePolicies policies, IClock clock, AftoryDbContext db, ExploitDataService exploitData,
-                VulnerabilityLinks links, CancellationToken ct) =>
+                bool? concerned, string? cursor, int? limit, Exposure exposure, EvidencePolicies policies, IClock clock, AftoryDbContext db, ExploitDataService exploitData,
+                VulnerabilityLinks links, JoinedVulnerabilities joined, CancellationToken ct) =>
             {
                 var offset = 0;
                 if (cursor is not null && (Cursor.Decode(cursor, 1) is not [var o] || !int.TryParse(o, out offset) || offset < 0))
@@ -105,12 +108,22 @@ internal static class ExposureEndpoints
                 }
 
                 var (v, scope, truncated, all, filtered) = impact.Value;
+                var products = await joined.ProductsAsync(v.Id, ct);
+                bool Concerned(InstallationExposure r) => products.Contains(r.Installation.Installation.ProductId);
+                ExposurePartDto Part(IReadOnlyCollection<InstallationExposure> rows) => new(rows.Count, ImpactView.Totals(rows),
+                    [.. rows.Select(r => new NamedRef(r.Installation.Installation.ProductId, r.Installation.ProductName)).Distinct().OrderBy(p => p.Name, StringComparer.Ordinal)]);
+                if (concerned is { } part)
+                {
+                    filtered = [.. filtered.Where(r => Concerned(r) == part)];
+                }
+
                 var take = Math.Clamp(limit ?? 50, 1, 200);
                 var page = filtered.Skip(offset).Take(take).ToList();
                 var next = offset + take < filtered.Count ? Cursor.Encode((offset + take).ToString(System.Globalization.CultureInfo.InvariantCulture)) : null;
                 var policy = await policies.CurrentAsync(ct);
                 var evaluatedAt = all.Count > 0 ? all[0].EvaluatedAt : clock.UtcNow;
-                return TypedResults.Ok(new ExposurePageDto(v.Identifier, scope, truncated, ImpactView.Totals(all), [.. page.Select(Row)],
+                return TypedResults.Ok(new ExposurePageDto(v.Identifier, scope, truncated, ImpactView.Totals(all),
+                    Part([.. all.Where(Concerned)]), Part([.. all.Where(r => !Concerned(r))]), [.. page.Select(Row)],
                     new PageInfo(filtered.Count, next), InstallationAggregator.Algorithm, policy.Revision, evaluatedAt,
                     ExploitDataEndpoints.ToDto((await exploitData.SignalsAsync([v.Id], ct)).GetValueOrDefault(v.Id)),
                     await ExploitDataEndpoints.SourcesAsync(exploitData, ct),

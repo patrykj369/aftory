@@ -53,7 +53,8 @@ public class NodeEvidenceTests(PostgresApiFactory factory) : IClassFixture<Postg
         DateTimeOffset? ValidUntil, int NodesInScope, int Gaps, string TopologyState, Guid[] InputObservationIds);
     private sealed record PageInfo(int Total, string? NextCursor);
     private sealed record ExposurePage(string VulnerabilityId, int Scope, bool Truncated, Dictionary<string, int> Totals, ExposureRow[] Items, PageInfo Page,
-        string Algorithm, int PolicyRevision);
+        string Algorithm, int PolicyRevision, ExposurePart Concerned, ExposurePart Others);
+    private sealed record ExposurePart(int Scope, Dictionary<string, int> Totals, NamedRef[] Products);
     private sealed record RecognitionDto(string Status, string? ReleaseExternalId, string Quality, string[] Reasons);
     private sealed record ObservationDto(Guid Id, string EventId, string Kind, Guid? NodeId, string Validation, RecognitionDto? Recognition);
     private sealed record SourceDto(Guid Id, string Name, string Type, string Status);
@@ -576,6 +577,36 @@ public class NodeEvidenceTests(PostgresApiFactory factory) : IClassFixture<Postg
         Assert.StartsWith("vulnerability_id,installation_external_id,customer,product", lines[0], StringComparison.Ordinal);
         Assert.Equal(["lab-cust-a-dr", "lab-cust-a-test"], lines.Skip(1).Select(l => l.Split(',')[1]));
         Assert.All(lines.Skip(1), l => Assert.Equal("partial", l.Split(',')[5]));
+    }
+
+    [Fact]
+    public async Task The_impact_list_tells_apart_installations_of_products_with_a_record_of_the_vulnerability_and_hides_none()
+    {
+        var lab = await ThreeInstallationsAsync();
+        var known = await Expect<JsonObject>(await lab.Admin.GetAsync(U($"/api/v1/installations/{lab.Installation}")));
+        var product = await Expect<Created>(await lab.Admin.PostAsJsonAsync(U("/api/v1/products"), new { externalId = "other-app", name = "Other App" }), HttpStatusCode.Created);
+        await Expect<Created>(await lab.Admin.PostAsJsonAsync(U("/api/v1/installations"), new
+        {
+            externalId = "lab-cust-a-other",
+            customerId = known["customerId"]!.GetValue<Guid>(),
+            productId = product.Id,
+            environment = "test",
+        }), HttpStatusCode.Created);
+
+        var all = await Expect<ExposurePage>(await lab.Admin.GetAsync(U($"/api/v1/exposures?vulnerabilityId={Ghsa}")));
+        var concerned = await Expect<ExposurePage>(await lab.Admin.GetAsync(U($"/api/v1/exposures?vulnerabilityId={Ghsa}&concerned=true")));
+        var others = await Expect<ExposurePage>(await lab.Admin.GetAsync(U($"/api/v1/exposures?vulnerabilityId={Ghsa}&concerned=false")));
+
+        // Without the filter every installation is listed, and both parts are counted on every page.
+        Assert.Equal((4, 4), (all.Scope, all.Items.Length));
+        Assert.All([all, concerned, others], p => Assert.Equal((4, 3, 1), (p.Scope, p.Concerned.Scope, p.Others.Scope)));
+        Assert.Equal(3, concerned.Items.Length);
+        Assert.Equal(3, all.Concerned.Totals.Values.Sum());
+        Assert.Equal(known["productId"]!.GetValue<Guid>(), Assert.Single(all.Concerned.Products).Id);
+        // Nothing recorded is not "not affected": the other installation keeps the engine's undecided state.
+        var other = Assert.Single(others.Items);
+        Assert.Equal(("lab-cust-a-other", product.Id), (other.InstallationExternalId, other.Product.Id));
+        Assert.DoesNotContain(other.State, new[] { "affected", "fixed", "not_affected" });
     }
 
     [Fact]

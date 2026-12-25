@@ -81,6 +81,17 @@ describe('AssessmentsPanel', () => {
     expect(await screen.findByText('Approved. The decision is in force.')).toBeTruthy();
   });
 
+  it('opens the vulnerability the address asks for, with the way back to the alert', async () => {
+    render(
+      <I18nProvider initialLocale="en">
+        <AssessmentsPanel tenant={tenant(['security-manager'])} releaseId="r1" canEdit canApprove asked={ghsa} alertId="a1" client={client(draftOnly)} />
+      </I18nProvider>,
+    );
+    const heading = await screen.findByRole('heading', { name: ghsa });
+    await waitFor(() => expect(document.activeElement).toBe(heading));
+    expect(screen.getByRole('link', { name: 'Back to the alert' }).getAttribute('href')).toBe('/security-alerts/a1');
+  });
+
   it('tells an operator who approves instead of offering the button', async () => {
     show(['operator'], client(draftOnly));
 

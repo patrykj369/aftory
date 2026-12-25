@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Aftory API
-  version: 1.0.0-draft.66
+  version: 1.0.0-draft.67
   summary: Versioned HTTP contract of the Aftory platform (PSCP-004).
   description: |
     Contract-first description of the MVP API (docs/06 §3). `x-aftory-status` says whether an
@@ -5318,6 +5318,12 @@ paths:
         - $ref: '#/components/parameters/ExposureCustomer'
         - $ref: '#/components/parameters/ExposureState'
         - $ref: '#/components/parameters/ExposureExpiresBefore'
+        - name: concerned
+          in: query
+          schema: { type: boolean }
+          description: >-
+            true keeps installations of products with any record of the vulnerability (a finding, an assessment, an advisory match nobody
+            dismissed or a campaign), false the others. Without it every installation is listed. Totals never change (PSCP-140).
         - $ref: '#/components/parameters/Cursor'
         - $ref: '#/components/parameters/Limit'
       responses:
@@ -11093,6 +11099,12 @@ components:
               componentName: { type: string }
               componentVersion: { type: [string, 'null'] }
               state: { enum: [matched, confirmed, candidate] }
+              assessment:
+                enum: [unassessed, draft, review_required, approved, disagree]
+                description: What a person decided for this release about the alert's vulnerability, joined identifiers included (PSCP-140).
+              outcome:
+                enum: [affected, fixed, not_affected, unknown]
+                description: What counts for the release now; unknown until an assessment with a definite outcome is approved.
         facts: { $ref: '#/components/schemas/AlertFacts' }
 
     PackageFixes:
@@ -11720,7 +11732,7 @@ components:
           items: { type: object, required: [id, name], properties: { id: { type: string, format: uuid }, name: { type: string } } }
     ExposurePage:
       type: object
-      required: [vulnerabilityId, scope, truncated, totals, items, page, algorithm, policyRevision, evaluatedAt]
+      required: [vulnerabilityId, scope, truncated, totals, concerned, others, items, page, algorithm, policyRevision, evaluatedAt]
       properties:
         linked:
           type: array
@@ -11733,6 +11745,12 @@ components:
           type: object
           description: Count per installation state over the whole scope, zeros included; the sum equals scope (FR-034).
           additionalProperties: { type: integer, minimum: 0 }
+        concerned:
+          allOf: [{ $ref: '#/components/schemas/ExposurePart' }]
+          description: Installations of products with any record of the vulnerability.
+        others:
+          allOf: [{ $ref: '#/components/schemas/ExposurePart' }]
+          description: The rest of the scope. Nothing is recorded for their products, which does not mean they are safe.
         items:
           type: array
           items: { $ref: '#/components/schemas/ExposureRow' }
@@ -11747,6 +11765,20 @@ components:
         algorithm: { type: string }
         policyRevision: { type: integer }
         evaluatedAt: { type: string, format: date-time }
+
+    ExposurePart:
+      type: object
+      required: [scope, totals, products]
+      properties:
+        scope: { type: integer }
+        totals:
+          type: object
+          description: Count per installation state, zeros included; the sum equals scope.
+          additionalProperties: { type: integer, minimum: 0 }
+        products:
+          type: array
+          description: Products of these installations.
+          items: { type: object, required: [id, name], properties: { id: { $ref: '#/components/schemas/Id' }, name: { type: string } } }
 
     ExposureRow:
       type: object

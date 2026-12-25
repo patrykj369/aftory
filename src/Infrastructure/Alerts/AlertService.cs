@@ -6,6 +6,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using Aftory.Domain.Advisories;
 using Aftory.Domain.Alerts;
+using Aftory.Domain.Findings;
 using Aftory.Domain.Identity;
 using Aftory.Domain.Notifications;
 using Aftory.Domain.Time;
@@ -34,7 +35,14 @@ public sealed record AlertRuleInput(string? Name, bool? Enabled, IReadOnlyList<G
 
 public sealed record AlertView(SecurityAlert Alert, Advisory Advisory, string ProductName, string? OwnerName);
 
-public sealed record AlertScopeRow(Guid ReleaseId, string ReleaseExternalId, string ComponentName, string? ComponentVersion, AdvisoryMatchState State, Guid MatchId);
+public sealed record AlertScopeRow(Guid ReleaseId, string ReleaseExternalId, string ComponentName, string? ComponentVersion, AdvisoryMatchState State, Guid MatchId)
+{
+    /// <summary>The assessment that counts for the release; none when nobody decided or approved one.</summary>
+    public EffectiveAssessment Assessment { get; init; } = EffectiveAssessment.None;
+
+    /// <summary>A newer revision waits for approval.</summary>
+    public bool DraftWaiting { get; init; }
+}
 
 public sealed record AlertDeliveryView(AlertDelivery Delivery, string? Recipient, string? WebhookName, WebhookDeliveryStatus? WebhookStatus, string? WebhookError);
 
@@ -352,13 +360,37 @@ public sealed partial class AlertService(AftoryDbContext db, ITenantScope scope,
                                where r.ProductId == alert.ProductId
                                orderby r.ExternalId, m.ComponentName
                                select new AlertScopeRow(r.Id, r.ExternalId, m.ComponentName, m.ComponentVersion, m.State, m.Id)).Take(500).ToListAsync(ct);
-        var (facts, _) = await new AlertFactsReader(db, new JoinedVulnerabilities(db)).ReadAsync(alert, view.Advisory, ct);
+        var joined = new JoinedVulnerabilities(db);
+        scopeRows = await AssessedAsync(scopeRows, alert.VulnerabilityId, joined, ct);
+        var (facts, _) = await new AlertFactsReader(db, joined).ReadAsync(alert, view.Advisory, ct);
         return new(view, events, [.. deliveries.Select(d =>
         {
             var w = d.WebhookDeliveryId is { } wid && webhookDeliveries.TryGetValue(wid, out var x) ? x : null;
             return new AlertDeliveryView(d, d.UserId is { } u ? names.GetValueOrDefault(u) : null,
                 d.WebhookEndpointId is { } e ? endpoints.GetValueOrDefault(e) : null, w?.Status, w?.LastError);
         })], scopeRows, facts);
+    }
+
+    /// <summary>Adds to each release what a person has decided about the alert's vulnerability, by the rule that counts everywhere.</summary>
+    private async Task<List<AlertScopeRow>> AssessedAsync(List<AlertScopeRow> rows, string identifier, JoinedVulnerabilities joined, CancellationToken ct)
+    {
+        var known = await db.Vulnerabilities.AsNoTracking().Where(v => v.Identifier == identifier).Select(v => (Guid?)v.Id).SingleOrDefaultAsync(ct);
+        if (known is not { } id || rows.Count == 0)
+        {
+            return rows;
+        }
+
+        var releases = rows.Select(r => r.ReleaseId).Distinct().ToList();
+        var assessments = await joined.AssessmentsAsync([id], releases, ct);
+        var members = (await joined.GroupAsync(id, ct)).Ids;
+        var drafts = await db.Assessments.AsNoTracking()
+            .Where(a => members.Contains(a.VulnerabilityId) && releases.Contains(a.ReleaseId) && a.Status == AssessmentStatus.Draft)
+            .Select(a => a.ReleaseId).Distinct().ToListAsync(ct);
+        return [.. rows.Select(r => r with
+        {
+            Assessment = assessments.GetValueOrDefault((id, r.ReleaseId)) ?? EffectiveAssessment.None,
+            DraftWaiting = drafts.Contains(r.ReleaseId),
+        })];
     }
 
     private async Task<List<AlertView>> ViewsAsync(List<SecurityAlert> alerts, CancellationToken ct)

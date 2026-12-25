@@ -113,6 +113,7 @@ Nie przenosić tutaj prac tylko dlatego, że istnieje PoC.
 | PSCP-137 | Małe poprawki pracy z alertami i kampanią | 2026-12-25 | PR #128 | Prośba właściciela 2026-12-25. Dowody: opis PR #128 |
 | PSCP-138 | Kolory stanów, jasny motyw i przełącznik | 2026-12-25 | PR #129 (aplikacja i demo), PR #130 (strona) | Decyzja właściciela 2026-12-25: krytyczne na czerwono, dwa motywy, wszystko spójne. [docs/63 §13](docs/63_DESIGN_SYSTEM_UI.md), [docs/15 §2](docs/15_WEBSITE_ART_DIRECTION.md). Kontrast 4,5:1 sprawdzony w obu motywach; nie sprawdzono Firefoksa i Safari |
 | PSCP-139 | Wyszukiwarka, filtry i jedna lista instalacji | 2026-12-25 | PR #131 | Decyzja właściciela 2026-12-25. Wyszukiwarka z każdego ekranu, filtry i kolejność w adresie, Flota i Instalacje jako jedna lista. [docs/63 §14](docs/63_DESIGN_SYSTEM_UI.md), [docs/44](docs/44_FLEET_DASHBOARD.md). Dowody: opis PR #131 |
+| PSCP-140 | Od alertu do decyzji | 2026-12-25 | PR #132 | Decyzja właściciela 2026-12-25. Alert z listą wydań i przyciskiem „Oceń”, podatność z instalacjami, których dotyczy, na górze. [docs/69](docs/69_SECURITY_ALERTS.md), [docs/30](docs/30_IMPACT_VIEW.md). Dowody: opis PR #132 |
 
 ## Kontekst prac R&D poprzedzających MVP
 

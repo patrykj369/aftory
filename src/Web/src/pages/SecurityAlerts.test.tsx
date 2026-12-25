@@ -98,7 +98,18 @@ const detail: AlertDetail = {
       fallbackFor: 'd1',
     },
   ],
-  scope: [{ matchId: 'm1', releaseId: 'r1', releaseExternalId: 'billing-2.4.1', componentName: 'parser', componentVersion: '1.0.0', state: 'matched' }],
+  scope: [
+    {
+      matchId: 'm1',
+      releaseId: 'r1',
+      releaseExternalId: 'billing-2.4.1',
+      componentName: 'parser',
+      componentVersion: '1.0.0',
+      state: 'matched',
+      assessment: 'unassessed',
+      outcome: 'unknown',
+    },
+  ],
   facts: {
     packages: [{ ecosystem: 'npm', package: 'parser', introduced: ['0'], fixed: ['1.0.1'], lastAffected: [], listedVersions: 0 }],
     fixInSource: true,
@@ -228,6 +239,32 @@ describe('SecurityAlertDetail', () => {
     expect(screen.queryByRole('button', { name: 'Acknowledge' })).toBeNull();
   });
 
+  it('leads from each matched release to its assessment', async () => {
+    const show = (over: object, roles: Membership['roles'] = ['security-manager']) => {
+      const c = client({ getAlert: vi.fn(() => Promise.resolve({ ...detail, scope: detail.scope.map((s) => ({ ...s, ...over })) })) });
+      render(
+        <I18nProvider initialLocale="en">
+          <SecurityAlertDetail tenant={tenant(roles)} alertId={alert.id} client={c} aiClient={noAi} />
+        </I18nProvider>,
+      );
+    };
+    show({});
+    const decide = await screen.findByRole('link', { name: 'Decide' });
+    expect(decide.getAttribute('href')).toBe(`/releases/r1?assess=${alert.vulnerabilityId}&alert=${alert.id}`);
+    expect(screen.getByText('Not assessed')).toBeTruthy();
+    cleanup();
+
+    show({ assessment: 'approved', outcome: 'affected' });
+    expect(await screen.findByText(/Every matched release is assessed, and some are affected/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'See which installations run them' }).getAttribute('href')).toContain('/vulnerabilities?vulnerabilityId=');
+    expect(screen.queryByRole('link', { name: 'Decide' })).toBeNull();
+    cleanup();
+
+    show({}, ['viewer']);
+    await screen.findByText('Not assessed');
+    expect(screen.queryByRole('link', { name: 'Decide' })).toBeNull();
+  });
+
   it('shows what the sources say by rules, with AI off, to a viewer too', async () => {
     render(
       <I18nProvider initialLocale="en">
@@ -239,7 +276,6 @@ describe('SecurityAlertDetail', () => {
     expect(screen.getByText('CVE-2026-0001 gives a different severity.')).toBeTruthy();
     expect(screen.getByText('CVE-2026-0001 names other fixed versions for parser.')).toBeTruthy();
     expect(screen.getByText('Some releases in scope have no approved assessment.')).toBeTruthy();
-    expect(screen.getByText(/1 not assessed/)).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Explanation' })).toBeNull();
     expect(noAi.getAiStatus).not.toHaveBeenCalled();
   });

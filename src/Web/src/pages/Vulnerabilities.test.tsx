@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../api/client';
 import type { Membership } from '../api/identity';
-import type { ExposurePage, ExposureRow } from '../api/impact';
+import type { ExposureFilter, ExposurePage, ExposureRow } from '../api/impact';
 import { I18nProvider } from '../i18n/I18nProvider';
 import type { KnownVulnerabilities, KnownVulnerability } from '../api/vulnerabilities';
 import { Vulnerabilities, type VulnerabilitiesClient } from './Vulnerabilities';
@@ -36,6 +36,12 @@ const pageOf = (items: ExposureRow[], over: Partial<ExposurePage> = {}): Exposur
   scope: 4,
   truncated: false,
   totals: { affected: 1, conflict: 0, partial: 2, unknown: 0, stale: 0, pending: 0, fixed: 1, not_affected: 0 },
+  concerned: {
+    scope: 4,
+    totals: { affected: 1, conflict: 0, partial: 2, unknown: 0, stale: 0, pending: 0, fixed: 1, not_affected: 0 },
+    products: [{ id: 'p1', name: 'Billing' }],
+  },
+  others: { scope: 0, totals: {}, products: [] },
   items,
   page: { total: items.length, nextCursor: null },
   algorithm: 'installation-aggregation-v1',
@@ -110,13 +116,40 @@ describe('Vulnerabilities', () => {
     renderPage();
     check('CVE-2026-1234');
 
-    expect(await screen.findByText('Installations in scope: 4. Verified: 2, needing verification: 2.')).toBeTruthy();
+    expect(await screen.findByText('Installations of Billing: 4. Verified: 2, needing verification: 2.')).toBeTruthy();
     const undecided = screen.getByRole('group', { name: 'Needs verification' });
     expect(within(undecided).getByRole('button', { name: /2\s*Server list not confirmed/ })).toBeTruthy();
     expect(within(screen.getByRole('group', { name: 'Verified' })).getByRole('button', { name: /1\s*Affected/ })).toBeTruthy();
     const row2 = screen.getByText('inst-2').closest('tr');
     expect(row2 && within(row2).getByText('Nobody has confirmed the server list.')).toBeTruthy();
     expect(window.location.search).toBe('?vulnerabilityId=CVE-2026-1234');
+  });
+
+  it('puts installations of the products concerned first and counts the rest in one line, a click away', async () => {
+    const others = { scope: 21, totals: { unknown: 21 }, products: [{ id: 'p2', name: 'Desk' }] };
+    const listExposures = vi.fn((_: string, f: ExposureFilter) =>
+      Promise.resolve(pageOf([row(f.concerned ? 'inst-1' : 'inst-9', f.concerned ? {} : { state: 'unknown' })], { scope: 25, others })),
+    );
+    renderPage(client({ listExposures }));
+    check('CVE-2026-1234');
+    expect(await screen.findByText(/Other installations: 21\. Nothing is recorded .* does not mean they are safe/)).toBeTruthy();
+    expect(screen.getByText('inst-1')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Show them' }));
+    expect(await screen.findByText('inst-9')).toBeTruthy();
+    expect(screen.getByText('Installations in scope: 21. Verified: 0, needing verification: 21.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Back to the installations it concerns' }));
+    expect(await screen.findByText('inst-1')).toBeTruthy();
+  });
+
+  it('shows every installation when nothing is recorded for any product', async () => {
+    const none = { scope: 0, totals: {}, products: [] };
+    const listExposures = vi.fn((_: string, f: ExposureFilter) =>
+      Promise.resolve(pageOf(f.concerned ? [] : [row('inst-9', { state: 'unknown' })], { scope: 1, totals: { unknown: 1 }, concerned: none })),
+    );
+    renderPage(client({ listExposures }));
+    check('CVE-2026-1234');
+    expect(await screen.findByText('inst-9')).toBeTruthy();
+    expect(screen.getByText(/Nothing is recorded about this vulnerability for any/)).toBeTruthy();
   });
 
   it('filters by state through the totals and exports exactly that filter', async () => {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { ApiError } from '../api/client';
 import * as assessmentsApi from '../api/assessments';
 import type { Assessment, AssessmentHistory, AssessmentOverview, Outcome } from '../api/assessments';
@@ -8,6 +8,7 @@ import type { ExploitSources } from '../api/exploitData';
 import type { Membership } from '../api/identity';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
+import { Link } from '../router';
 import { ExploitBadge, ExploitSourcesLine } from './Exploitation';
 import { LinkedIdentifiers } from './LinkedIdentifiers';
 
@@ -15,7 +16,7 @@ export type AssessmentsClient = Pick<typeof assessmentsApi, 'listAssessments' | 
 
 type Load<T> = { kind: 'loading' } | { kind: 'failed' } | { kind: 'ready'; value: T };
 
-const stateTag: Record<AssessmentOverview['state'], string> = {
+export const assessmentTag: Record<AssessmentOverview['state'], string> = {
   unassessed: 'tag tag--unknown',
   draft: 'tag tag--review',
   review_required: 'tag tag--review',
@@ -34,6 +35,8 @@ export function AssessmentsPanel({
   canEdit,
   canApprove,
   refresh = 0,
+  asked = null,
+  alertId = null,
   client = assessmentsApi,
 }: {
   tenant: Membership;
@@ -42,12 +45,16 @@ export function AssessmentsPanel({
   canApprove: boolean;
   /** Changes when something outside the panel wrote assessments (an import of VEX, findings or an SBOM). */
   refresh?: number;
+  /** The vulnerability the address asks to decide on: it is open from the start. */
+  asked?: string | null;
+  /** The alert the person came from, so they can go back to its other releases. */
+  alertId?: string | null;
   client?: AssessmentsClient;
 }) {
   const { t } = useI18n();
   const [list, setList] = useState<Load<AssessmentOverview[]>>({ kind: 'loading' });
   const [sources, setSources] = useState<ExploitSources | null>(null);
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | null>(asked);
   const [version, setVersion] = useState(0);
   const reload = useCallback(() => setVersion((v) => v + 1), []);
 
@@ -133,7 +140,7 @@ export function AssessmentsPanel({
                       : t('assessments.findingCounts').replace('{reported}', String(o.findings.reported)).replace('{missing}', String(o.findings.notReported))}
                   </td>
                   <td data-label={t('assessments.decision')}>
-                    <span className={`${stateTag[o.state]} tag--flush`}>{t(`assessments.state.${o.state}` as MessageKey)}</span>
+                    <span className={`${assessmentTag[o.state]} tag--flush`}>{t(`assessments.state.${o.state}` as MessageKey)}</span>
                     {o.state === 'review_required' && o.current?.reviewReason && (
                       <span className="hint block">{t(`assessments.review.${o.current.reviewReason}` as MessageKey)}</span>
                     )}
@@ -163,9 +170,15 @@ export function AssessmentsPanel({
         </div>
       )}
 
-      {selected && (
+      {selected && alertId && selected === asked && (
+        <p>
+          <Link href={`/security-alerts/${alertId}`}>{t('assessments.backToAlert')}</Link>
+        </p>
+      )}
+      {selected && list.kind !== 'loading' && (
         <Detail
           key={selected}
+          arrive={selected === asked}
           tenant={tenant}
           releaseId={releaseId}
           vulnerabilityId={selected}
@@ -224,6 +237,7 @@ function Other({ known, onPick }: { known: AssessmentOverview[]; onPick: (id: st
 }
 
 function Detail({
+  arrive,
   tenant,
   releaseId,
   vulnerabilityId,
@@ -234,6 +248,8 @@ function Detail({
   client,
   onChanged,
 }: {
+  /** The address led here, so the form comes into view by itself. */
+  arrive: boolean;
   tenant: Membership;
   releaseId: string;
   vulnerabilityId: string;
@@ -259,6 +275,12 @@ function Detail({
     return () => controller.abort();
   }, [client, tenant.tenantId, releaseId, vulnerabilityId, version]);
 
+  const heading = useRef<HTMLHeadingElement>(null);
+  const ready = history.kind === 'ready';
+  useEffect(() => {
+    if (arrive && ready) heading.current?.focus();
+  }, [arrive, ready]);
+
   const refresh = (message: { error: boolean; text: string } | null) => {
     setCopied(null);
     setNotice(message);
@@ -283,7 +305,7 @@ function Detail({
   const inForce = overview?.effectiveOutcome ?? (current?.status === 'approved' ? current.outcome : 'unknown');
   return (
     <div className="assessment" aria-labelledby="assessment-title">
-      <h3 id="assessment-title" className="mono">
+      <h3 id="assessment-title" className="mono" ref={heading} tabIndex={-1}>
         {vulnerabilityId}
       </h3>
       <p>
