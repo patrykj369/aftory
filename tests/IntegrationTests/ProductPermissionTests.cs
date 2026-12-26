@@ -202,7 +202,7 @@ public class ProductPermissionTests(PostgresApiFactory factory) : IClassFixture<
         await Expect<Member>(await LimitAsync(lab.Admin, id, lab.One));
         Assert.Equal(HttpStatusCode.OK, (await lab.Admin.PostAsync(U($"tenant/members/{id}/revoke"), null)).StatusCode);
 
-        Task<HttpResponseMessage> Invite(string role, params Guid[]? products) => lab.Admin.PostAsJsonAsync(U("tenant/invitations"), 
+        Task<HttpResponseMessage> Invite(string role, params Guid[]? products) => lab.Admin.PostAsJsonAsync(U("tenant/invitations"),
             new { firstName = "Ida", lastName = "Nowak", email = $"ida-{lab.Tenant:N}@halvorn.example", roles = new[] { role }, productIds = products });
         Assert.Equal(HttpStatusCode.BadRequest, (await Invite("operator")).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await Invite("operator", Guid.NewGuid())).StatusCode);
@@ -270,8 +270,22 @@ public class ProductPermissionTests(PostgresApiFactory factory) : IClassFixture<
             var now = DateTimeOffset.UtcNow;
             var task = new AiTask
             {
-                Id = Guid.NewGuid(), TenantId = lab.Tenant, RequestedBy = id, Feature = "data_question", FeatureVersion = 1, Refs = "{}", SettingsRevision = 1, ProductIds = products,
-                Provider = "scripted", Language = "en", State = AiTaskState.Completed, MaxAttempts = 1, RunAfter = now, CreatedAt = now, FinishedAt = now, ExpiresAt = now.AddDays(1),
+                Id = Guid.NewGuid(),
+                TenantId = lab.Tenant,
+                RequestedBy = id,
+                Feature = "data_question",
+                FeatureVersion = 1,
+                Refs = "{}",
+                SettingsRevision = 1,
+                ProductIds = products,
+                Provider = "scripted",
+                Language = "en",
+                State = AiTaskState.Completed,
+                MaxAttempts = 1,
+                RunAfter = now,
+                CreatedAt = now,
+                FinishedAt = now,
+                ExpiresAt = now.AddDays(1),
             };
             db.Add(task);
             await db.SaveChangesAsync();

@@ -81,6 +81,7 @@ Każda tabela organizacji ma opis w `ProductScopes`. Test porównuje opis ze sch
 | Co | Plik |
 |---|---|
 | Osoba z jednym produktem pyta każdą ścieżkę API o każdy rekord pozostałych produktów. Odpowiedź musi być taka jak dla losowego identyfikatora, a w żadnej treści nie może paść ukryta nazwa ani identyfikator. Ścieżki pochodzą z działającej aplikacji, więc nowa jest sprawdzana od razu, a nieopisany parametr przerywa test | `tests/IntegrationTests/ProductPermissionLeakTests.cs` |
+| Aktualizacja działającej bazy: po cofnięciu i ponownym wykonaniu migracji każdy wiersz ma ten sam produkt, a reszta wiersza się nie zmienia | `tests/IntegrationTests/ProductPermissionLeakTests.cs` |
 | Opis tabel kontra schemat, polityki i wyzwalacze; sama baza bez filtra EF; token API; reguły administratora; zaproszenia; grupy z IdP; odpowiedzi AI | `tests/IntegrationTests/ProductPermissionTests.cs` |
 | Alert pomija osobę spoza produktu i mówi o tym w historii | `tests/IntegrationTests/AlertTests.cs` |
 | Kolumna „Ograniczony do produktów” w macierzy zgodna z aplikacją | `tests/IntegrationTests/RouteSecurityTests.cs` |
