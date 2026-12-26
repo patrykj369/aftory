@@ -19,6 +19,7 @@ import {
 import { AddForm } from '../components/AddForm';
 import { ExposurePanel } from '../components/Exposure';
 import { FleetPanel, type FleetClient } from '../components/FleetPanel';
+import { MeasureVersion, type MeasurementClient } from '../components/MeasureVersion';
 import { InstallationLifecyclePanel, type LifecycleClient } from '../components/ReleaseLifecycle';
 import { HistoryList, ReasonForm, TopologyBadge, UnitStatusBadge } from '../components/InstalledBase';
 import { Tabs } from '../components/Tabs';
@@ -65,12 +66,14 @@ export function InstallationDetail({
   client = baseApi,
   lifecycle,
   fleet,
+  measurement,
 }: {
   tenant: Membership;
   installationId: string;
   client?: Api;
   lifecycle?: LifecycleClient;
   fleet?: FleetClient;
+  measurement?: MeasurementClient;
 }) {
   const { t, formatDateTime } = useI18n();
   const asked = useSearchParam('tab');
@@ -194,7 +197,16 @@ export function InstallationDetail({
             </div>
             {nodes !== null && nodes.length === 0 && <p className="hint">{t('base.noNodes')}</p>}
             {nodes !== null && nodes.length > 0 && (
-              <NodeTable nodes={nodes} evidence={evidence} editable={editable && !decommissioned} tenant={tenant} client={client} onChanged={reload} />
+              <NodeTable
+                nodes={nodes}
+                evidence={evidence}
+                editable={editable && !decommissioned}
+                tenant={tenant}
+                installationExternalId={i.externalId}
+                client={client}
+                measurement={measurement}
+                onChanged={reload}
+              />
             )}
             {editable && !decommissioned && <AddNode tenant={tenant} installationId={i.id} client={client} onDone={reload} />}
           </section>
@@ -316,18 +328,22 @@ function NodeTable({
   evidence,
   editable,
   tenant,
+  installationExternalId,
   client,
+  measurement,
   onChanged,
 }: {
   nodes: InstalledNode[];
   evidence: Map<string, NodeEvidence> | null;
   editable: boolean;
   tenant: Membership;
+  installationExternalId: string;
   client: Api;
+  measurement?: MeasurementClient;
   onChanged: () => void;
 }) {
   const { t } = useI18n();
-  const [acting, setActing] = useState<{ node: InstalledNode; action: 'withdraw' | 'reinstate' } | null>(null);
+  const [acting, setActing] = useState<{ node: InstalledNode; action: 'measure' | 'withdraw' | 'reinstate' } | null>(null);
   return (
     <>
       <div className="table-wrap">
@@ -363,6 +379,12 @@ function NodeTable({
                 {editable && (
                   <td className="cell-actions">
                     {n.status !== 'decommissioned' && (
+                      <button type="button" className="button-quiet" onClick={() => setActing({ node: n, action: 'measure' })}>
+                        {t('measureServer.open')}
+                        <span className="visually-hidden"> {n.externalId}</span>
+                      </button>
+                    )}
+                    {n.status !== 'decommissioned' && (
                       <button type="button" className="button-quiet" onClick={() => setActing({ node: n, action: 'withdraw' })}>
                         {t(n.status === 'withdrawal_pending' ? 'lifecycle.addEvidence' : 'lifecycle.withdraw')}
                         <span className="visually-hidden"> {n.externalId}</span>
@@ -381,7 +403,20 @@ function NodeTable({
           </tbody>
         </table>
       </div>
-      {acting && (
+      {acting?.action === 'measure' && (
+        <div className="subsection">
+          <MeasureVersion
+            key={acting.node.id}
+            tenant={tenant}
+            installationExternalId={installationExternalId}
+            nodeExternalId={acting.node.externalId}
+            client={measurement}
+            onSent={onChanged}
+            onClose={() => setActing(null)}
+          />
+        </div>
+      )}
+      {acting && acting.action !== 'measure' && (
         <div className="subsection">
           <h3>
             {t(acting.action === 'withdraw' ? 'lifecycle.withdrawNode' : 'lifecycle.reinstateNode')} <span className="mono">{acting.node.externalId}</span>

@@ -606,6 +606,49 @@ export const guides: readonly Guide[] = [
     ],
   },
   {
+    id: 'measure',
+    topic: 'evidence',
+    roles: editors,
+    title: { en: 'Measure the version on a server', pl: 'Zmierz wersję na serwerze' },
+    lead: {
+      en: 'Find out once what a .NET application really runs, without a collector.',
+      pl: 'Sprawdź jednorazowo, co naprawdę działa w aplikacji .NET, bez kolektora.',
+    },
+    then: 'source-check',
+    steps: [
+      step(
+        '/installations',
+        'dash-list',
+        ['Open the installation', 'Click the installation the server belongs to.'],
+        ['Otwórz instalację', 'Kliknij instalację, do której należy serwer.'],
+      ),
+      step(
+        '/installations/:id',
+        'nodes-title',
+        [
+          'Take the file and the command',
+          'Press [measureServer.open] next to the server. Download the file, copy it to that server and run the command from the screen while the application is running. Only the process number is missing in it.',
+        ],
+        [
+          'Weź plik i polecenie',
+          'Naciśnij [measureServer.open] przy serwerze. Pobierz plik, skopiuj go na ten serwer i uruchom polecenie z ekranu, gdy aplikacja działa. Brakuje w nim tylko numeru procesu.',
+        ],
+      ),
+      step(
+        '/installations/:id',
+        'nodes-title',
+        [
+          'Send the result',
+          'Bring measurement.json back, choose it in the same place, paste the token of the source and press [measureServer.submit]. The version appears next to the server. After an update of the application, measure again.',
+        ],
+        [
+          'Wyślij wynik',
+          'Przynieś plik measurement.json, wybierz go w tym samym miejscu, wklej token źródła i naciśnij [measureServer.submit]. Wersja pojawi się przy serwerze. Po aktualizacji aplikacji zmierz ponownie.',
+        ],
+      ),
+    ],
+  },
+  {
     id: 'source-check',
     topic: 'evidence',
     roles: managers,

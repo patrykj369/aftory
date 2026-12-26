@@ -11,6 +11,7 @@ the application shows it as text, never as HTML. Format and rules: docs/49 §6a.
 
 ### en
 
+- Measure version next to every server of an installation: download the measuring tool, copy a command that already names the installation and the server, and send the result from the same place. The tool now also reads applications that bring their own .NET, and .NET Framework applications without extra options. If the application is 32-bit, it says which file to take.
 - Import templates are Excel files now: every piece of information has a column of its own, allowed values come from a list, and a second sheet explains each column. Fill one in and upload it as it is. CSV files still work, also those that Excel saves with semicolons.
 - Invitations for a named person: an administrator gives the first name, last name, e-mail address and login, and the invited person only sets a password. Waiting invitations show whom they are for, and you can create a new link or withdraw one. People sign in with their login or their e-mail address.
 - A mailbox of the organisation under Settings → Mail: invitations and links for a new password then also go out by e-mail, and alerts and customer notices use it too. The settings are saved only when the mail server takes a test message. AFTORY_MAIL_ALLOWED_HOSTS limits which servers may be entered.
@@ -43,6 +44,7 @@ the application shows it as text, never as HTML. Format and rules: docs/49 §6a.
 
 ### pl
 
+- „Zmierz wersję” przy każdym serwerze instalacji: pobierasz narzędzie do pomiaru, kopiujesz polecenie z wpisaną już instalacją i serwerem i w tym samym miejscu wysyłasz wynik. Narzędzie czyta teraz także aplikacje z własnym .NET oraz aplikacje .NET Framework bez dodatkowych opcji. Gdy aplikacja jest 32-bitowa, mówi, który plik wziąć.
 - Szablony importu to teraz pliki Excel: każda informacja ma własną kolumnę, dozwolone wartości wybiera się z listy, a drugi arkusz opisuje kolumny. Wypełniony plik wgrywasz bez zmian. Pliki CSV nadal działają, także te, które Excel zapisuje ze średnikami.
 - Zaproszenia dla konkretnej osoby: administrator podaje imię, nazwisko, e-mail i login, a zaproszona osoba ustawia tylko hasło. Oczekujące zaproszenia pokazują, dla kogo są, i można utworzyć nowy link albo wycofać zaproszenie. Logować się można loginem albo adresem e-mail.
 - Skrzynka organizacji w Ustawienia → Poczta: zaproszenia i linki do nowego hasła idą wtedy także e-mailem, a korzystają z niej też alerty i komunikaty do klientów. Ustawienia zapisują się tylko wtedy, gdy serwer pocztowy przyjmie wiadomość próbną. AFTORY_MAIL_ALLOWED_HOSTS ogranicza, jakie serwery można wpisać.

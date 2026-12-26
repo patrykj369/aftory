@@ -34,7 +34,8 @@ public static class RuntimeObservation
         var artifacts = new List<MeasuredArtifact>();
         foreach (var assembly in snapshot.Assemblies.DistinctBy(a => a.Path, StringComparer.OrdinalIgnoreCase))
         {
-            if (snapshot.RuntimeDirectories.Any(d => Under(assembly.Path, d)) || !InApplication(assembly.Path, appDirs))
+            // A shadow copy is the application's although on IIS it lies under the framework's own directory.
+            if (!IsShadowCopy(assembly.Path) && (snapshot.RuntimeDirectories.Any(d => Under(assembly.Path, d)) || !appDirs.Any(d => Under(assembly.Path, d))))
             {
                 // The shared runtime and the GAC are not the vendor's release (lab/README.md, conclusion 7).
                 continue;
@@ -58,7 +59,8 @@ public static class RuntimeObservation
             }
         }
 
-        return [.. artifacts.OrderBy(a => a.Name, StringComparer.Ordinal).ThenBy(a => a.Mvid)];
+        // ASP.NET loads one assembly in several application domains, from the original and from its copy: that is one fact.
+        return [.. artifacts.Distinct().OrderBy(a => a.Name, StringComparer.Ordinal).ThenBy(a => a.Mvid)];
     }
 
     public static JsonObject Event(ProcessSnapshot snapshot, MeasurementTarget target, IReadOnlyList<MeasuredArtifact> artifacts, DateTimeOffset observedAt,
@@ -184,9 +186,8 @@ public static class RuntimeObservation
         }
     }
 
-    /// <summary>Under an application directory, or an ASP.NET shadow copy of one (.NET Framework on IIS).</summary>
-    private static bool InApplication(string path, IReadOnlyList<string> appDirs) =>
-        appDirs.Any(d => Under(path, d)) || path.Contains("Temporary ASP.NET Files", StringComparison.OrdinalIgnoreCase);
+    /// <summary>An ASP.NET copy of a file from the application's bin directory (.NET Framework on IIS); the process runs the copy.</summary>
+    private static bool IsShadowCopy(string path) => path.Contains("Temporary ASP.NET Files", StringComparison.OrdinalIgnoreCase);
 
     private static bool Under(string path, string directory)
     {
@@ -195,7 +196,12 @@ public static class RuntimeObservation
             return false;
         }
 
-        var dir = Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory)) + Path.DirectorySeparatorChar;
+        var dir = Path.GetFullPath(directory);
+        if (!Path.EndsInDirectorySeparator(dir))
+        {
+            dir += Path.DirectorySeparatorChar;
+        }
+
         return Path.GetFullPath(path).StartsWith(dir, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
     }
 

@@ -107,6 +107,9 @@ public class PostgresApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
     public string RawPath { get; } = Path.Combine(Path.GetTempPath(), $"aftory-raw-{Guid.NewGuid():N}");
 
+    /// <summary>Where the API looks for the measuring tool it offers for download (PSCP-164); empty unless a test fills it.</summary>
+    public string ToolPath { get; } = Path.Combine(Path.GetTempPath(), $"aftory-tools-{Guid.NewGuid():N}");
+
     public async Task InitializeAsync() => await _db.StartAsync();
 
     async Task IAsyncLifetime.DisposeAsync()
@@ -164,6 +167,7 @@ public class PostgresApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("DataProtection:KeyEncryptionKey", KeyEncryptionKey);
         builder.UseSetting("Storage:RawPath", RawPath);
         builder.UseSetting("Storage:MaxDocumentBytes", "1048576");
+        builder.UseSetting("MeasurementTools:Directory", ToolPath);
         // Retries in milliseconds instead of minutes, so retry and dead-letter paths run in a test.
         builder.UseSetting("Jobs:BaseDelay", "00:00:00.001");
         builder.UseSetting("Jobs:MaxDelay", "00:00:00.005");

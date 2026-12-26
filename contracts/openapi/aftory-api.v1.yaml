@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Aftory API
-  version: 1.0.0-draft.76
+  version: 1.0.0-draft.78
   summary: Versioned HTTP contract of the Aftory platform (PSCP-004).
   description: |
     Contract-first description of the MVP API (docs/06 §3). `x-aftory-status` says whether an
@@ -150,6 +150,42 @@ paths:
       x-aftory-task: PSCP-081
       responses:
         '204': { description: Dismissed }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /measurement-tools:
+    get:
+      tags: [Evidence sources]
+      operationId: listMeasurementTools
+      summary: >-
+        The aftory-measure files that come with this build (PSCP-164, docs/39), with size and SHA-256. A build from source
+        has none and the list is empty. Any signed-in user; no tenant data.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-164
+      responses:
+        '200':
+          description: Files for download
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MeasurementTools' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /measurement-tools/{platform}:
+    get:
+      tags: [Evidence sources]
+      operationId: downloadMeasurementTool
+      summary: One aftory-measure file, to be copied to the server and run there by a person. Any signed-in user.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-164
+      parameters:
+        - name: platform
+          in: path
+          required: true
+          schema: { enum: [win-x64, win-x86, linux-x64] }
+      responses:
+        '200':
+          description: The file
+          content:
+            application/octet-stream: { schema: { type: string, format: binary } }
         default: { $ref: '#/components/responses/Problem' }
 
   /license:
@@ -9578,6 +9614,20 @@ components:
             triedAt: { type: [string, 'null'], format: date-time }
             outcome: { enum: [renewed, up_to_date, unavailable, refused, null] }
 
+    MeasurementTools:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [platform, fileName, size, sha256]
+            properties:
+              platform: { enum: [win-x64, win-x86, linux-x64], description: win-x86 reads 32-bit processes on Windows. }
+              fileName: { type: string }
+              size: { type: integer, description: Bytes. }
+              sha256: { type: string, pattern: '^[0-9a-f]{64}$' }
     ReleaseNotes:
       type: object
       required: [version, revision, installed, releases, seenVersion, notice]

@@ -1,8 +1,8 @@
-# 39. Pomiar runtime Windows/.NET bez stałego agenta (PSCP-042)
+# 39. Pomiar runtime Windows/.NET bez stałego agenta (PSCP-042, PSCP-164)
 
 [← Kontrakt CI/CD](38_CICD_CONTRACT.md) · [Architektura i API](06_ARCHITECTURE_INTEGRATIONS.md) · [Rozpoznanie wydania](27_RELEASE_RECOGNITION.md) · [Laboratorium](../lab/README.md)
 
-Status: zaimplementowane w PSCP-042, do akceptacji w PR. Spełnia:
+Status: pomiar zaimplementowany w PSCP-042; pobieranie narzędzia, ekran i sprawdzenie na Windowsie w PSCP-164, do akceptacji w PR. Spełnia:
 
 - **FR-073:** referencyjna metoda pomiaru Windows/.NET bez stałego agenta. Uruchamia ją uprawniony operator, raz, na serwerze aplikacji. Brak dostępu do procesu nie daje zdarzenia, więc stan nie jest zgadywany.
 - **Realny pomiar procesu:** MVID każdego zestawu jest czytany z pamięci działającego procesu, nie z pliku. Test na prawdziwym procesie .NET i krok `measure` w labie.
@@ -36,26 +36,52 @@ Na IIS `appcmd list wp` podaje PID procesu każdej puli aplikacji. `--process <n
 - **Pomiar i wysyłka to dwa narzędzia.** `aftory-measure` nie ma kodu sieciowego, więc łatwiej je dopuścić na serwer klienta i da się go użyć na maszynie bez dostępu do sieci. Wysyłka to nowe polecenie `aftory-emit event` (te same zasady: token tylko z `AFTORY_TOKEN`, https, ponowienia).
 - **Polityka dowodów:** domyślna rewizja 0 dopuszcza teraz obie metody runtime. Tenant, który zapisał własną politykę, musi dopisać `operator-process-memory-v1`; inaczej zdarzenie trafia do kwarantanny z powodem `method_not_in_policy`.
 
-## Dystrybucja
+## Dystrybucja (PSCP-164)
 
-Jeden plik na serwer, bez instalowania .NET SDK:
+Obraz API niesie gotowe pliki, zbudowane razem z wydaniem (`infra/docker/dotnet.Dockerfile`, etap `tools`):
 
-```powershell
-dotnet publish src/Measure -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -o out/aftory-measure
-```
+| Plik | Kiedy |
+|---|---|
+| `aftory-measure.exe` (win-x64) | Zwykła aplikacja na Windowsie |
+| `aftory-measure-x86.exe` (win-x86) | Aplikacja 32-bitowa, na przykład pula IIS z włączonymi aplikacjami 32-bitowymi |
+| `aftory-measure` (linux-x64) | Linux |
 
-Pula aplikacji 32-bitowa wymaga wersji `-r win-x86`: narzędzie musi mieć tę samą architekturę co proces. Do procesu innego użytkownika (pula IIS) potrzebne jest konto z prawem do debugowania lub administratora, czyli zwykły dostęp operatora; narzędzie nie prosi o więcej i niczego nie zmienia w systemie. Na Ubuntu domyślne ustawienie jądra (`kernel.yama.ptrace_scope=1`) nie pozwala czytać innego procesu nawet temu samemu użytkownikowi, więc pomiar trzeba uruchomić przez `sudo`; bez tego kod wyjścia 3.
+- **Pobieranie:** `GET /api/v1/measurement-tools` podaje listę z rozmiarem i SHA-256, `GET /api/v1/measurement-tools/{platform}` plik. Wystarczy sesja: pliki są takie same dla wszystkich i nie zawierają adresu, tokenu ani identyfikatorów.
+- **Jeden plik, około 38 MB,** z własnym .NET, więc na serwerze niczego się nie instaluje. Narzędzie musi mieć tę samą architekturę co proces. Gdy jest inna, odmawia i mówi, którego pliku użyć.
+- **Z kodu:** `dotnet publish src/Measure -c Release -r win-x64` (albo `win-x86`, `linux-x64`). Aplikacja uruchomiona z kodu nie ma plików; ustawienie `MeasurementTools:Directory` wskazuje katalog z nimi.
+- **Bez podpisu Authenticode.** Plik otwarty dwukrotnym kliknięciem po pobraniu z sieci może wywołać ostrzeżenie Windows. Uruchamia się go z PowerShella, a SHA-256 do porównania jest na ekranie. Certyfikat do podpisywania kosztuje i wymaga decyzji właściciela.
+
+Do procesu innego użytkownika (pula IIS) potrzebne jest konto administratora albo z prawem do debugowania, czyli zwykły dostęp operatora; narzędzie niczego nie zmienia w systemie. Na Ubuntu domyślne ustawienie jądra (`kernel.yama.ptrace_scope=1`) nie pozwala czytać innego procesu nawet temu samemu użytkownikowi, więc pomiar trzeba uruchomić przez `sudo`; bez tego kod wyjścia 3.
 
 ## Ekran
 
-Szczegóły źródła z rodzajem `runtime` pokazują polecenia pomiaru i wysyłki, wskazówkę dla IIS i przypomnienie o polityce.
+**Zmierz wersję** przy serwerze na stronie instalacji prowadzi przez trzy kroki:
+
+1. Wybór miejsca (Windows, Windows 32-bitowy, Linux) i pobranie pliku.
+2. Polecenie z wpisaną instalacją i serwerem. Zostaje numer procesu, a obok stoi polecenie, które go pokaże.
+3. Wysłanie `measurement.json` z przeglądarki, z tokenem źródła. Plik innego serwera ekran zatrzymuje przed wysłaniem.
+
+Wysyłka to zwykłe `POST /ingest/events` z tokenem źródła, bez ciasteczka sesji, tak samo jak z `aftory-emit`. Reguły dowodów się nie zmieniają: o zaufaniu decydują źródło, jego zakres i polityka, a nie osoba przy ekranie. Token nie jest nigdzie zapisywany i znika z pola po wysłaniu.
+
+Szczegóły źródła z rodzajem `runtime` nadal pokazują oba polecenia dla tych, którzy wolą wiersz poleceń.
 
 ## Lab
 
 `lab/lab.sh measure` (Windows: `lab\lab.ps1 measure`) uruchamia b102 bezpośrednio na maszynie, mierzy proces, podmienia `LabApp.dll` z b101 bez restartu, mierzy ponownie, restartuje i mierzy trzeci raz. Wynik w `lab/fixtures/measure/`. Przebieg 2026-12-04 na Linuksie (.NET 10.0.15): b102; b102 do przeglądu z `LabApp.dll`, ten sam proces i ten sam czas startu, proces odpowiada; po restarcie unknown. Zgodne z EXPECTED.md, a MVID są te same co w zdarzeniach z kontenerów (PSCP-002).
 
+## Windows
+
+`lab/measure-windows.ps1` uruchamia na zwykłym Windowsie te same pliki, które pobiera klient, na prawdziwych procesach: .NET 10 z własnym i ze wspólnym runtime, 32- i 64-bitowe, .NET Framework oraz stronę ASP.NET. Nie wymaga administratora i niczego nie instaluje. Przebieg 2026-12-26 na Windows 11 Pro (10.0.26300, PowerShell 5.1, konto bez uprawnień administratora, bez IIS): 27 z 27 sprawdzeń, strona ASP.NET zmierzona z kopii w `Temporary ASP.NET Files`. Prawdziwego `w3wp` na IIS nikt jeszcze nie mierzył.
+
+Pierwszy przebieg wykazał błędy, których nie było widać na Linuksie:
+
+- .NET Framework podaje katalog aplikacji jako adres `file:///C:/…`. Narzędzie nie rozpoznawało go i odmawiało pomiaru bez `--app-dir`.
+- Na IIS kopie plików strony leżą w katalogu samego frameworku (`Temporary ASP.NET Files`), więc były pomijane razem z nim (znalezione w kodzie, pilnuje tego test jednostkowy i część ASP.NET skryptu).
+- Aplikacja opublikowana z własnym .NET ma runtime w swoim katalogu, więc pomijane było wszystko. Teraz jej pliki liczą się jak w manifeście, tak samo jak w Collector SDK.
+
 ## Ograniczenia
 
-- **Nie uruchomiono na Windows ani na IIS.** Środowisko chmurowe projektu to Linux. Ten sam kod czyta procesy przez ClrMD na obu systemach, a wersja `win-x64` buduje się jako jeden plik, ale realny przebieg na Windows wymaga uruchomienia `lab\lab.ps1 measure` na maszynie z Windows.
-- .NET Framework na IIS (shadow copy, kilka domen aplikacji) obsłużony według dokumentacji ClrMD i ASP.NET, bez testu na prawdziwym IIS.
+- **Nie sprawdzono na prawdziwym IIS.** Stronę ASP.NET mierzono w procesie, który uruchamia ją tak jak IIS (osobna domena aplikacji, kopie plików), ale nie w `w3wp`.
+- Kilka aplikacji w jednej puli IIS trafia do jednego pomiaru; `--app-dir` ogranicza go do jednej, ale nie dotyczy to kopii w `Temporary ASP.NET Files`.
+- Aplikacji .NET opublikowanej jako jeden plik nie da się zmierzyć z zewnątrz, bo nie ma plików zestawów do porównania. Narzędzie mówi to wprost.
 - Plik pomiaru wysyłany `aftory-emit` nie jest podpisany: pochodzenie potwierdza poświadczenie źródła przy wysyłce. Dla serwerów bez połączenia z Aftory `--sign-key` zapisuje podpisany raport offline (PSCP-062, [docs/60](60_SIGNED_OFFLINE_REPORTS.md)).

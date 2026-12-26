@@ -218,6 +218,8 @@ export function createServer(recording: Recording, locale: () => Locale, now: ()
   }
 
   function read(path: string, params: URLSearchParams): Answer {
+    // A website holds no files of a release.
+    if (path === 'measurement-tools') return { status: 200, body: { items: [] } };
     if (path === 'search') return search((params.get('q') ?? '').trim());
     const order = orders[path]?.[params.get('sort') ?? ''];
     const reverse = params.get('desc') === 'true';
