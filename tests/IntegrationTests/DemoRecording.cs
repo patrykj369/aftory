@@ -951,6 +951,8 @@ public sealed class DemoRecording(DemoRecordingFactory factory) : IClassFixture<
     {
         At(0);
         await Post(_admin, "system/release-notes/seen");
+        // Somebody who has not opened the invitation yet.
+        await Post(_admin, "tenant/invitations", new { firstName = "Lena", lastName = "Brandt", email = "lena.brandt@halvorn.example", login = "lbrandt", roles = new[] { "operator" }, language = "en" });
         string[] vulnerabilities = [Newtonsoft, SystemTextJson, SqlClient, JsonParser, Log4Shell, CommonsText];
         foreach (var path in new[]
         {
@@ -958,7 +960,7 @@ public sealed class DemoRecording(DemoRecordingFactory factory) : IClassFixture<
             "installations", "installations?includeDecommissioned=true", "installation-imports", "campaigns", "campaigns?sort=priority",
             "actions", "planning-constraints", "sources", "integrations/status", "integrations/dependency-track", "integrations/dependency-track/mappings", "integrations/jira",
             "evidence-policy", "advisory-monitoring", "exploit-data", "alerting", "alert-rules", "response-targets", "teams", "alert-flows", "alerting/preferences", "me/alert-contacts", "webhooks", "api-tokens", "license",
-            "ai/status", "ai/profiles", "ai/tasks", "tenant/members", "tenant/invitations", "tenant/audit", "tenant/idp-role-mapping", "cra-cases", "cra-candidates",
+            "ai/status", "ai/profiles", "ai/tasks", "tenant/members", "tenant/invitations", "tenant/mailbox", "tenant/audit", "tenant/idp-role-mapping", "cra-cases", "cra-candidates",
             "vulnerability-reports", "vulnerability-intake", "vulnerability-intake/security-txt", "vulnerability-intake/policy?language=en", "vulnerability-intake/policy?language=pl", "customer-notices", "customer-notice-settings", "public-advisories", "public-advisory-settings",
             "fleet-report-schedules", "fleet-reports",
         })

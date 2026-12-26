@@ -129,9 +129,9 @@ Nie przenosić tutaj prac tylko dlatego, że istnieje PoC.
 | PSCP-154 | Menu konta mieści się w swoim panelu | 2026-12-26 | PR #141 | Zgłoszenie właściciela 2026-12-26: po polsku wybór motywu i „Wyloguj” wystawały poza panel. Dowody: opis PR #141 |
 | PSCP-155 | Konta w Aftory: logowanie hasłem bez dostawcy tożsamości | 2026-12-26 | PR #141 | Decyzja właściciela 2026-12-26, ADR-039. [docs/105](docs/105_LOCAL_ACCOUNTS.md). Dowody: opis PR #141 |
 | PSCP-156 | Domena Windows: logowanie kontem Active Directory i łączenie z nim konta w Aftory | 2026-12-26 | PR #141 | Decyzja właściciela 2026-12-26, ADR-040. [docs/105](docs/105_LOCAL_ACCOUNTS.md) §6. Dowody: opis PR #141 |
+| PSCP-157 | Raport o instalacjach w HTML jako dokument firmowy; ten sam wygląd raportu kampanii i pakietu dowodowego | 2026-12-26 | PR #142 | Uwaga właściciela 2026-12-26. [docs/45](docs/45_FLEET_REPORTS.md). Dowody: opis PR #142 |
 | PSCP-158 | Skrzynka SMTP organizacji i linki wysyłane e-mailem | 2026-12-26 | PR #143 | Decyzja właściciela 2026-12-26, ADR-041. [docs/106](docs/106_MAIL.md). Dowody: opis PR #143 |
 | PSCP-159 | Zaproszenie dla konkretnej osoby: administrator podaje dane, z linku ustawia się tylko hasło | 2026-12-26 | PR #143 | Decyzja właściciela 2026-12-26, ADR-041. [docs/105](docs/105_LOCAL_ACCOUNTS.md) §2. Dowody: opis PR #143 |
-| PSCP-157 | Raport o instalacjach w HTML jako dokument firmowy; ten sam wygląd raportu kampanii i pakietu dowodowego | 2026-12-26 | PR #142 | Uwaga właściciela 2026-12-26. [docs/45](docs/45_FLEET_REPORTS.md). Dowody: opis PR #142 |
 
 ## Kontekst prac R&D poprzedzających MVP
 
