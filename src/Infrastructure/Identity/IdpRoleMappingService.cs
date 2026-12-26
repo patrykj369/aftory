@@ -16,9 +16,13 @@ public enum IdpMappingOutcome
     Invalid,
     Conflict,
     LastAdministrator,
+
+    /// <summary>The administrator has a password in Aftory, and nothing here knows groups.</summary>
+    NoProvider,
 }
 
-public sealed record IdpMappingView(IdpRoleMapping? Current, string? UpdatedByName);
+/// <summary>TargetIssuer: whose groups a mapping saved by this administrator would be about; null when nothing knows groups for them.</summary>
+public sealed record IdpMappingView(IdpRoleMapping? Current, string? UpdatedByName, string? TargetIssuer);
 
 public sealed record IdpMappingResult(IdpMappingOutcome Outcome, int LatestRevision, IdpRoleMapping? Mapping = null,
     IReadOnlyDictionary<string, string>? Errors = null, int Granted = 0, int Changed = 0, int Revoked = 0);
@@ -28,7 +32,7 @@ public sealed record IdpMappingResult(IdpMappingOutcome Outcome, int LatestRevis
 /// groups claim to Aftory roles. A mapped membership follows the user's groups: it is granted, changed or revoked at
 /// each sign-in and at once when the mapping changes. Invited members are never touched. No mapping, no access.
 /// </summary>
-public sealed partial class IdpRoleMappingService(AftoryDbContext db, TenantScope scope, IClock clock, AuditLog audit, ILogger<IdpRoleMappingService> logger)
+public sealed partial class IdpRoleMappingService(AftoryDbContext db, TenantScope scope, IClock clock, AuditLog audit, DomainOptions domain, ILogger<IdpRoleMappingService> logger)
 {
     private enum Change
     {
@@ -39,7 +43,7 @@ public sealed partial class IdpRoleMappingService(AftoryDbContext db, TenantScop
     }
 
     /// <summary>The mapping in force in the request's organisation; null Current when none was ever saved.</summary>
-    public async Task<IdpMappingView> CurrentAsync(CancellationToken ct)
+    public async Task<IdpMappingView> CurrentAsync(Guid reader, CancellationToken ct)
     {
         var current = await LatestAsync(ct);
         string? by = null;
@@ -48,7 +52,18 @@ public sealed partial class IdpRoleMappingService(AftoryDbContext db, TenantScop
             by = await db.Users.AsNoTracking().Where(u => u.Id == current.CreatedBy).Select(u => u.DisplayName ?? u.Email).SingleOrDefaultAsync(ct);
         }
 
-        return new IdpMappingView(current, by);
+        return new IdpMappingView(current, by, await TargetIssuerAsync(reader, current, ct));
+    }
+
+    /// <summary>
+    /// The mapping trusts the identity provider the administrator signed in with: a group of the same name from another
+    /// issuer gives nothing. An administrator with a password in Aftory has none: the mapping keeps the provider it had,
+    /// or follows the Windows domain that the operator set up (PSCP-156).
+    /// </summary>
+    private async Task<string?> TargetIssuerAsync(Guid actor, IdpRoleMapping? latest, CancellationToken ct)
+    {
+        var own = await db.Users.Where(u => u.Id == actor).Select(u => u.Issuer).SingleAsync(ct);
+        return own != LocalAccount.Issuer ? own : latest?.Issuer ?? (domain.Enabled ? LocalAccount.DomainIssuer : null);
     }
 
     /// <summary>
@@ -72,9 +87,11 @@ public sealed partial class IdpRoleMappingService(AftoryDbContext db, TenantScop
             return new IdpMappingResult(IdpMappingOutcome.Conflict, latestRevision);
         }
 
-        // The mapping trusts the identity provider the administrator signed in with: a group of the same name from
-        // another issuer gives nothing.
-        var issuer = await db.Users.Where(u => u.Id == actor).Select(u => u.Issuer).SingleAsync(ct);
+        if (await TargetIssuerAsync(actor, latest, ct) is not { } issuer)
+        {
+            return new IdpMappingResult(IdpMappingOutcome.NoProvider, latestRevision);
+        }
+
         var mapping = new IdpRoleMapping
         {
             TenantId = tenantId,

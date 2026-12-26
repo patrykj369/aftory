@@ -170,6 +170,8 @@ public class PostgresApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Outbox:BaseDelay", "00:00:00.001");
         builder.UseSetting("Outbox:MaxDelay", "00:00:00.005");
         builder.UseSetting("Outbox:MaxAttempts", "2");
+        // All test clients share one address; the limit itself has a test of its own (LocalAccountTests).
+        builder.UseSetting("Authentication:Local:AttemptsPerAddressPerMinute", "10000");
         // The only Dependency-Track server the tests may reach: the recorded lab answers (FakeDependencyTrack).
         builder.UseSetting("DependencyTrack:AllowedBaseUrls:0", FakeDependencyTrack.BaseUrl);
         if (FakeDependencyTrack.LiveBaseUrl is { } live)

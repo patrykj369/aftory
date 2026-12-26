@@ -36,7 +36,7 @@ public static class Result
 public sealed record MembershipView(Guid TenantId, string TenantSlug, string TenantName, Role Roles);
 
 public sealed record MemberView(Guid UserId, string? DisplayName, string? Email, Role Roles, MembershipStatus Status,
-    DateTimeOffset CreatedAt, DateTimeOffset? RevokedAt, MembershipSource Source);
+    DateTimeOffset CreatedAt, DateTimeOffset? RevokedAt, MembershipSource Source, string Issuer, DateTimeOffset? LockedUntil);
 
 public sealed record IssuedInvitation(Guid Id, Guid TenantId, string Token, Role Roles, DateTimeOffset ExpiresAt);
 
@@ -112,11 +112,24 @@ public sealed partial class IdentityService(AftoryDbContext db, TenantScope scop
             .ToListAsync(ct);
     }
 
+    /// <summary>Whether the person belongs, or ever belonged, to any organisation. Deliberately cross-tenant; the answer is only yes or no.</summary>
+    internal async Task<bool> WasEverMemberAsync(Guid userId, CancellationToken ct)
+    {
+        using var crossTenant = scope.CrossTenant();
+        return await db.Memberships.IgnoreQueryFilters().AnyAsync(m => m.UserId == userId, ct);
+    }
+
+    /// <summary>The domain account a person's own account is linked to (PSCP-156); null when it is not.</summary>
+    public Task<string?> DomainAccountAsync(Guid userId, CancellationToken ct) =>
+        db.LocalAccounts.Where(a => a.UserId == userId).Select(a => a.DomainAccount).SingleOrDefaultAsync(ct);
+
     public async Task<IReadOnlyList<MemberView>> MembersAsync(CancellationToken ct) =>
         await db.Memberships.AsNoTracking()
             .Join(db.Users, m => m.UserId, u => u.Id, (m, u) => new { m, u })
             .OrderBy(x => x.m.Status).ThenBy(x => x.u.DisplayName).ThenBy(x => x.u.Id)
-            .Select(x => new MemberView(x.u.Id, x.u.DisplayName, x.u.Email, x.m.Roles, x.m.Status, x.m.CreatedAt, x.m.RevokedAt, x.m.Source))
+            .GroupJoin(db.LocalAccounts, x => x.u.Id, a => a.UserId, (x, a) => new { x.m, x.u, a })
+            .SelectMany(x => x.a.DefaultIfEmpty(), (x, a) => new MemberView(x.u.Id, x.u.DisplayName, x.u.Email, x.m.Roles, x.m.Status, x.m.CreatedAt, x.m.RevokedAt,
+                x.m.Source, x.u.Issuer, a == null ? null : a.LockedUntil))
             .ToListAsync(ct);
 
     public async Task<IReadOnlyList<InvitationView>> PendingInvitationsAsync(CancellationToken ct)
@@ -170,12 +183,39 @@ public sealed partial class IdentityService(AftoryDbContext db, TenantScope scop
         return Result.Success<IssuedInvitation>(issued);
     }
 
+    /// <summary>Whether a token opens an invitation right now. Changes nothing; the answer is the same for unknown, used and expired ones.</summary>
+    public async Task<bool> InvitationIsOpenAsync(string token, CancellationToken ct)
+    {
+        if (!InvitationTokens.LooksValid(token))
+        {
+            return false;
+        }
+
+        var hash = InvitationTokens.Hash(token);
+        var now = clock.UtcNow;
+        using var crossTenant = scope.CrossTenant();
+        return await db.Invitations.IgnoreQueryFilters().AnyAsync(i => i.TokenHash == hash && i.AcceptedAt == null && i.ExpiresAt > now, ct);
+    }
+
     /// <summary>
     /// Accepts an invitation for the signed-in user. Single use: the invitation is claimed with a
     /// conditional update, so two concurrent accepts cannot both succeed. Unknown, used and
     /// expired tokens give the same answer.
     /// </summary>
     public async Task<Result<MembershipView>> AcceptInvitationAsync(Guid userId, string token, CancellationToken ct)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var result = await ClaimInvitationAsync(userId, token, ct);
+        if (result.Ok)
+        {
+            await tx.CommitAsync(ct);
+        }
+
+        return result;
+    }
+
+    /// <summary>The same inside the caller's transaction, which the caller commits only when this succeeded (a new local account, PSCP-155).</summary>
+    internal async Task<Result<MembershipView>> ClaimInvitationAsync(Guid userId, string token, CancellationToken ct)
     {
         if (!InvitationTokens.LooksValid(token))
         {
@@ -186,7 +226,6 @@ public sealed partial class IdentityService(AftoryDbContext db, TenantScope scop
         var now = clock.UtcNow;
         // The tenant is learned from the invitation row itself, so this flow cannot start inside a tenant scope.
         using var crossTenant = scope.CrossTenant();
-        await using var tx = await db.Database.BeginTransactionAsync(ct);
 
         // Lookup by token hash is the one place a tenant is learned from the request; the token
         // itself is the server-issued proof, and the tenant comes from the stored row.
@@ -236,7 +275,9 @@ public sealed partial class IdentityService(AftoryDbContext db, TenantScope scop
         audit.Add("invitation.accepted", invitation.TenantId, objectType: "membership", objectId: userId.ToString(),
             details: new { invitationId = invitation.Id, roles = Roles.Names(invitation.Roles), rejoined = existing is not null });
         await db.SaveChangesAsync(ct);
-        await tx.CommitAsync(ct);
+        // A password link from the person's previous organisation must not open the one they are joining (PSCP-155).
+        await db.LocalAccounts.Where(a => a.UserId == userId && a.ResetTokenHash != null)
+            .ExecuteUpdateAsync(s => s.SetProperty(a => a.ResetTokenHash, (string?)null).SetProperty(a => a.ResetExpiresAt, (DateTimeOffset?)null), ct);
         LogAccepted(logger, invitation.TenantId, invitation.Id, userId);
 
         var tenant = await db.Tenants.AsNoTracking().SingleAsync(t => t.Id == invitation.TenantId, ct);

@@ -25,6 +25,8 @@ public class RouteSecurityTests(PostgresApiFactory factory) : IClassFixture<Post
     /// The public report form (PSCP-099, docs/81 §4) answers 404 unless the operator and the organisation both open it.
     /// </summary>
     private static readonly string[] Anonymous = ["GET /api/v1/auth/login", "POST /api/v1/auth/logout", "GET /api/v1/system/info",
+        // Local accounts (PSCP-155): what the sign-in page offers, and proving who one is with a password, invitation or one-time link.
+        "GET /api/v1/auth/methods", "POST /api/v1/auth/password/sign-in", "POST /api/v1/auth/password/register", "POST /api/v1/auth/password/reset",
         "GET /api/v1/public/vulnerability-form/{formKey}", "POST /api/v1/public/vulnerability-form/{formKey}"];
 
     /// <summary>
@@ -32,7 +34,7 @@ public class RouteSecurityTests(PostgresApiFactory factory) : IClassFixture<Post
     /// invitation, and the instance's version and release notes (PSCP-081, no tenant data).
     /// </summary>
     private static readonly string[] SessionOnly = ["GET /api/v1/auth/csrf", "GET /api/v1/me", "GET /api/v1/system/release-notes",
-        "POST /api/v1/invitations/accept", "POST /api/v1/system/release-notes/seen",
+        "POST /api/v1/invitations/accept", "POST /api/v1/me/domain", "POST /api/v1/me/password", "POST /api/v1/system/release-notes/seen",
         // A person's own alert addresses (PSCP-091), the same in every organisation they belong to.
         "GET /api/v1/me/alert-contacts", "PUT /api/v1/me/alert-contacts/{channel}", "POST /api/v1/me/alert-contacts/{channel}/confirm",
         "POST /api/v1/me/alert-contacts/{channel}/test", "DELETE /api/v1/me/alert-contacts/{channel}"];

@@ -13,14 +13,16 @@ namespace Aftory.Api.Endpoints;
 /// <summary>Current user, tenant members and invitations (FR-001–003, docs/07 §1).</summary>
 internal static class MembershipEndpoints
 {
-    public sealed record UserDto(Guid Id, string? DisplayName, string? Email);
+    /// <summary>SignedInWith: "provider", "password" (an account in Aftory, PSCP-155) or "domain" (PSCP-156), so the page can offer to
+    /// change the password or to link the domain. DomainAccount: the domain account an account in Aftory is linked to.</summary>
+    public sealed record UserDto(Guid Id, string? DisplayName, string? Email, string SignedInWith, string? DomainAccount);
 
     public sealed record MembershipDto(Guid TenantId, string Slug, string Name, IReadOnlyList<string> Roles);
 
     public sealed record MeDto(UserDto User, IReadOnlyList<MembershipDto> Memberships);
 
     public sealed record MemberDto(Guid UserId, string? DisplayName, string? Email, IReadOnlyList<string> Roles, string Status,
-        DateTimeOffset JoinedAt, DateTimeOffset? RevokedAt, string Source);
+        DateTimeOffset JoinedAt, DateTimeOffset? RevokedAt, string Source, string SignsInWith, DateTimeOffset? LockedUntil);
 
     public sealed record MemberPage(IReadOnlyList<MemberDto> Items);
 
@@ -36,6 +38,13 @@ internal static class MembershipEndpoints
 
     public sealed record AcceptInput(string? Token);
 
+    private static string SignsInWith(string issuer) => issuer switch
+    {
+        LocalAccount.Issuer => "password",
+        LocalAccount.DomainIssuer => "domain",
+        _ => "provider",
+    };
+
     public static IEndpointRouteBuilder MapMembershipEndpoints(this IEndpointRouteBuilder app)
     {
         app.MapGet("/api/v1/me", async (HttpContext http, IdentityService identity, CancellationToken ct) =>
@@ -49,7 +58,8 @@ internal static class MembershipEndpoints
                 }
 
                 var memberships = await identity.ActiveMembershipsAsync(userId, ct);
-                return TypedResults.Ok(new MeDto(new UserDto(user.Id, user.DisplayName, user.Email),
+                return TypedResults.Ok(new MeDto(new UserDto(user.Id, user.DisplayName, user.Email,
+                        SignsInWith(user.Issuer), user.Issuer == LocalAccount.DomainIssuer ? await identity.DomainAccountAsync(userId, ct) : null),
                     memberships.Select(m => new MembershipDto(m.TenantId, m.TenantSlug, m.TenantName, Roles.Names(m.Roles))).ToList()));
             })
             .WithName("GetMe").WithTags("Identity").RequireAuthorization();
@@ -136,7 +146,8 @@ internal static class MembershipEndpoints
 
     private static MemberDto ToDto(MemberView m) =>
         new(m.UserId, m.DisplayName, m.Email, Roles.Names(m.Roles), m.Status == MembershipStatus.Active ? "active" : "revoked", m.CreatedAt, m.RevokedAt,
-            m.Source == MembershipSource.IdpMapping ? "idp-mapping" : "invitation");
+            m.Source == MembershipSource.IdpMapping ? "idp-mapping" : "invitation", SignsInWith(m.Issuer),
+            m.LockedUntil > DateTimeOffset.UtcNow ? m.LockedUntil : null);
 
     private static MembershipDto ToDto(MembershipView m) => new(m.TenantId, m.TenantSlug, m.TenantName, Roles.Names(m.Roles));
 }

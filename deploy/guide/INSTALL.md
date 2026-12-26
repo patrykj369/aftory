@@ -26,9 +26,12 @@ Aftory runs on your own server. Installing it needs no internet connection and n
 
 - **Server:** Linux on x86-64 with Docker Engine, the Compose plugin v2.24 or newer, `bash`, `curl`, `openssl` and `tar`. Docker Desktop and Windows Server are not tested.
 - **Size:** 4 cores and 16 GB RAM were measured with 1500 nodes at the default heartbeat, with room to spare. The database grows by about 1.3 GB for every 500,000 heartbeats before old ones are compacted. Use an SSD.
-- **Sign-in:** your own identity provider with OpenID Connect, for example Entra ID, Keycloak or Okta. Register a confidential client with the authorization code flow and the redirect address `<AFTORY_PUBLIC_URL>/api/v1/auth/callback`. Aftory keeps no passwords.
+- **Sign-in:** one of these ways, or several.
+  - *Accounts in Aftory*, when the company has no identity provider. Nothing to set: an invited person chooses a password of at least 15 characters.
+  - *An identity provider* with OpenID Connect, for example Entra ID, Keycloak or Okta. Register a confidential client with the authorization code flow and the redirect address `<AFTORY_PUBLIC_URL>/api/v1/auth/callback`, and fill in `AFTORY_OIDC_*`. There are no accounts with a password then, unless you set `AFTORY_LOCAL_ACCOUNTS=true`.
+  - *A Windows domain* (Active Directory). Set `AFTORY_DOMAIN` to its DNS name, for example `firma.local`. People sign in with their Windows login, and somebody with an account in Aftory can link it to theirs under **Password and sign-in** in the account menu. Aftory needs no service account in the domain. A domain controller must accept LDAPS (port 636) with a certificate for its name; put your own authority's certificate in `tls/ca/` (§3).
 - **Address:** a DNS name and a TLS certificate for it, or your own reverse proxy with TLS (§3).
-- **Outgoing traffic:** only to your identity provider. Optional features need more, each listed in §5.
+- **Outgoing traffic:** only to your identity provider or domain controllers, if you use them. Optional features need more, each listed in §5.
 - **Licence:** Aftory is not free for every company. `LICENSE.md` says which use is free for everyone. Other companies need the Community licence (free, up to 10 active installations, confirmed by email: `AFTORY_COMMUNITY.en.md`) or a paid one. The contact is in `NOTICE.md`.
 
 ## 3. TLS
@@ -48,13 +51,17 @@ To renew the certificate, replace both files in `tls/`, keep their owner, and ru
 sha256sum -c aftory-0.1.0.tar.gz.sha256          # the checksum comes from the download page
 tar -xzf aftory-0.1.0.tar.gz && cd aftory-0.1.0  # this becomes the installation directory, e.g. /opt/aftory
 ./aftoryctl install      # writes .env with generated passwords, then lists what is still missing
-vi .env                  # AFTORY_PUBLIC_URL, AFTORY_OIDC_AUTHORITY, AFTORY_OIDC_CLIENT_ID, AFTORY_OIDC_CLIENT_SECRET
+vi .env                  # AFTORY_PUBLIC_URL; with an identity provider also AFTORY_OIDC_AUTHORITY, _CLIENT_ID and _CLIENT_SECRET
 cp /path/cert.pem tls/tls.crt && cp /path/key.pem tls/tls.key
 sudo ./aftoryctl install # loads the images, starts, waits until everything is healthy
 ./aftoryctl create-tenant acme "Acme Software"   # prints an invitation for the first administrator, valid once
 ```
 
-The administrator opens the invitation (`https://…/invite#token=…`), signs in through your identity provider and accepts it. Everybody else is invited in the application, and roles are changed there too. An administrator does not approve assessments: that takes the role Security manager, which one person in a small team can hold as well. Creating an organisation does not make you a member of it.
+The administrator opens the invitation (`https://…/invite#token=…`), creates an account or signs in through your identity provider, and joins. Everybody else is invited in the application, and roles are changed there too. An administrator does not approve assessments: that takes the role Security manager, which one person in a small team can hold as well. Creating an organisation does not make you a member of it.
+
+**A lost password.** An administrator gives the person a one-time link under **Settings → Members** with the button "Link for a new password". If the only administrator lost theirs, or the person belongs to several organisations, `./aftoryctl password-link <e-mail>` prints the link. After five wrong attempts in a row the account waits 1 to 15 minutes; after a hundred it needs a new password.
+
+**A Windows domain.** After setting `AFTORY_DOMAIN`, run `./aftoryctl up` and `./aftoryctl domain-check`. It tries each controller without anybody's password and says what is wrong: the name, the connection or the certificate. When the certificate is for the server's name only, list the servers in `AFTORY_DOMAIN_CONTROLLERS`. A Windows login alone gives no access: a person joins with an invitation, or gets roles from a domain group under **Settings → Members**. Keep one administrator with a password in Aftory, for the day the domain does not answer.
 
 **Where the package comes from.** The checksum shows that the download is complete. To check also that the package was built from the Aftory repository, run this on a computer with internet access and [GitHub CLI](https://cli.github.com) before you unpack it:
 
@@ -62,7 +69,7 @@ The administrator opens the invitation (`https://…/invite#token=…`), signs i
 gh attestation verify aftory-0.1.0.tar.gz --repo patrykj369/aftory --signer-workflow patrykj369/aftory/.github/workflows/release.yml
 ```
 
-**Keep a copy of `.env` in a safe place, apart from the database backups.** It holds the database passwords, the OIDC client secret and `AFTORY_DATA_PROTECTION_KEY`. Without that key, a restored Aftory ends all sessions, and the API keys of integrations must be entered again. Never put `.env` in a repository or a ticket.
+**Keep a copy of `.env` in a safe place, apart from the database backups.** It holds the database passwords, the OIDC client secret and `AFTORY_DATA_PROTECTION_KEY`. Without that key, a restored Aftory ends all sessions, the passwords of accounts in Aftory stop working (a link as above sets new ones), and the API keys of integrations must be entered again. Never put `.env` in a repository or a ticket.
 
 The API and the worker use their own database accounts, which cannot read past the limits of an organisation. To change their passwords, put new values in `.env` (`AFTORY_DB_API_PASSWORD`, `AFTORY_DB_WORKER_PASSWORD`) and run `./aftoryctl up`.
 
@@ -119,7 +126,7 @@ Aftory does not look for new versions on the internet. Follow the place you down
 | Alarms | Nothing in [RUNBOOK.md](RUNBOOK.md) §2 needs attention |
 | Backup younger than 26 hours | Backups really run |
 
-Check by hand once: signing in through your identity provider, accepting an invitation, signing out, and that an account without an invitation sees no data.
+Check by hand once: signing in, accepting an invitation, signing out, and that an account without an invitation sees no data.
 
 ### Trying it with synthetic data
 

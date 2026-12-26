@@ -202,11 +202,11 @@ export const guides: readonly Guide[] = [
         'invite-title',
         [
           'Invite one person',
-          'Tick the roles and press [invite.create]. [role.operator] works on data, [role.viewer] only reads. Copy the link at once, because it is shown one time only, and send it to that one person.',
+          'Tick the roles and press [invite.create]. [role.operator] works on data, [role.viewer] only reads. Copy the link at once, because it is shown one time only, and send it to that one person. Without a company sign-in the person sets a password of their own; if they lose it, [members.passwordLink] next to them gives a new link. Where the server is connected to a Windows domain, people can use their Windows login instead.',
         ],
         [
           'Zaproś jedną osobę',
-          'Zaznacz role i naciśnij [invite.create]. Rola [role.operator] pozwala pracować na danych, a [role.viewer] tylko je czytać. Skopiuj link od razu, bo widać go tylko raz, i wyślij go tej jednej osobie.',
+          'Zaznacz role i naciśnij [invite.create]. Rola [role.operator] pozwala pracować na danych, a [role.viewer] tylko je czytać. Skopiuj link od razu, bo widać go tylko raz, i wyślij go tej jednej osobie. Gdy firma nie ma własnego logowania, osoba ustawia swoje hasło, a jeśli je zgubi, wydasz jej przy nazwisku [members.passwordLink]. Gdy serwer jest połączony z domeną Windows, można zamiast tego użyć loginu do Windows.',
         ],
         { unfold: true },
       ),

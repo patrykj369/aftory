@@ -76,6 +76,7 @@ Retention__CompactAfterDays=180
 | Wiadomości na Slacka, Teams albo do własnego odbiorcy | Webhooki w **Ustawienia → Alerty i powiadomienia** pokazują nieudane. Potem sprawdź zaporę kontenera `worker` i `AFTORY_WEBHOOK_HOSTS` |
 | Strona klienta | Przyczyna jest przy każdym linku, na przykład `unreachable` albo `token`. Aftory wysyła dane ponownie samo |
 | Integracje, logowanie albo poczta z błędem certyfikatu | Serwer ma certyfikat z Twojego własnego urzędu: zobacz [INSTALL.pl.md](INSTALL.pl.md) §3 |
+| Logowanie loginem do Windows | `./aftoryctl domain-check` mówi, czy kontroler jest osiągalny i ma zaufany certyfikat. Gdy domena nie działa, administrator z hasłem w Aftory loguje się dalej, a osobie z połączonym kontem hasło wraca przez `./aftoryctl password-link <e-mail>` |
 | AI | **Ustawienia → AI** podaje przyczynę dla każdej funkcji: brak adaptera, brak zgody, wyczerpany limit. `egress_refused` to adres poza dozwolonymi sieciami, a `model_missing` to model, którego nie ma na serwerze. Po 5 błędach z rzędu Aftory czeka 5 minut. Promptów i odpowiedzi nigdy nie ma w logach |
 
 Gdy potrzebujesz pomocy, wyślij wersję, wynik `./aftoryctl status` i wiersze logu wokół problemu. Nigdy nie wysyłaj `.env`, kopii ani nazw swoich klientów.

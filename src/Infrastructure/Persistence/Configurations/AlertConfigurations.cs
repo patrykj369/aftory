@@ -32,7 +32,8 @@ internal sealed class AlertRuleConfiguration : IEntityTypeConfiguration<AlertRul
         b.Property(x => x.Fallback).HasColumnName("fallback").HasMaxLength(20);
         b.Property(x => x.TeamIds).HasColumnName("team_ids").HasDefaultValueSql("'{}'::uuid[]");
         b.Property(x => x.ResponsibleTeam).HasColumnName("responsible_team").HasDefaultValue(false);
-        b.Property(x => x.Reach).HasColumnName("reach").HasMaxLength(20).HasConversion(SnakeEnum.Converter<TeamReach>()).HasDefaultValue(TeamReach.OnCall);
+        b.Property(x => x.Reach).HasColumnName("reach").HasMaxLength(20).HasConversion(SnakeEnum.Converter<TeamReach>()).HasDefaultValue(TeamReach.OnCall)
+            .HasSentinel((TeamReach)(-1));
         b.Property(x => x.Escalation).HasColumnName("escalation").HasColumnType("jsonb").HasDefaultValueSql("'[]'::jsonb").HasConversion(
             v => JsonSerializer.Serialize(v, JsonSerializerOptions.Web),
             v => JsonSerializer.Deserialize<List<EscalationStep>>(v, JsonSerializerOptions.Web) ?? new List<EscalationStep>(),

@@ -77,11 +77,17 @@ services:
     environment:
       <<: *dotnet-env
       ConnectionStrings__Aftory: Host=db;Port=5432;Gss Encryption Mode=Disable;Database=${POSTGRES_DB:-aftory};Username=aftory_api;Password=${AFTORY_DB_API_PASSWORD:?Set AFTORY_DB_API_PASSWORD in .env}
-      Authentication__Oidc__Authority: ${AFTORY_OIDC_AUTHORITY:?Set AFTORY_OIDC_AUTHORITY in .env (your identity provider)}
-      Authentication__Oidc__ClientId: ${AFTORY_OIDC_CLIENT_ID:?Set AFTORY_OIDC_CLIENT_ID in .env}
-      Authentication__Oidc__ClientSecret: ${AFTORY_OIDC_CLIENT_SECRET:?Set AFTORY_OIDC_CLIENT_SECRET in .env}
+      Authentication__Oidc__Authority: ${AFTORY_OIDC_AUTHORITY:-}
+      Authentication__Oidc__ClientId: ${AFTORY_OIDC_CLIENT_ID:-}
+      Authentication__Oidc__ClientSecret: ${AFTORY_OIDC_CLIENT_SECRET:-}
       Authentication__Oidc__RequireHttpsMetadata: "true"
       Authentication__Oidc__GroupsClaim: ${AFTORY_OIDC_GROUPS_CLAIM:-groups}
+      # Accounts with a password in Aftory (PSCP-155, docs/105). Empty: only when no identity provider is set above.
+      Authentication__Local__Enabled: ${AFTORY_LOCAL_ACCOUNTS:-}
+      Authentication__Local__AttemptsPerAddressPerMinute: ${AFTORY_PASSWORD_ATTEMPTS_PER_MINUTE:-30}
+      # Accounts of a Windows domain, Active Directory (PSCP-156, docs/105 §6). Only over LDAPS.
+      Authentication__Domain__Name: ${AFTORY_DOMAIN:-}
+      Authentication__Domain__Controllers: ${AFTORY_DOMAIN_CONTROLLERS:-}
       # Only nginx in the web container reaches the API, and it sets X-Forwarded-Proto.
       Aftory__TrustForwardedHeaders: "true"
       # Outgoing webhooks (PSCP-086, docs/55): hosts organisations may send to, and the address messages link to.
@@ -227,7 +233,9 @@ services:
       retries: 3
       start_period: 60s
     volumes:
-      - raw-data:/data
+      # Docker fills a new volume from the image when it creates a container. Compose creates api and worker at once, and
+      # two of them filling it together can fail ("mkdir … file exists"), so only api does.
+      - { type: volume, source: raw-data, target: /data, volume: { nocopy: true } }
       # Advisory mirror for installations without internet (docs/68 §3): OSV files the operator copies in, read only.
       - ${AFTORY_ADVISORY_MIRROR_DIR:-./advisory-mirror}:/advisory-mirror:ro
       - ${AFTORY_TLS_DIR:-./tls}/ca:/etc/aftory/ca:ro

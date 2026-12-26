@@ -76,6 +76,7 @@ Retention__CompactAfterDays=180
 | Messages to Slack, Teams or your own receiver | The webhooks in **Settings → Alerts and notifications** show failed ones. Then check the firewall of the `worker` container and `AFTORY_WEBHOOK_HOSTS` |
 | The customer's page | The reason is next to each link, for example `unreachable` or `token`. Aftory sends the data again by itself |
 | Integrations, sign-in or mail with a certificate error | The server uses a certificate from your own authority: see [INSTALL.md](INSTALL.md) §3 |
+| Signing in with a Windows login | `./aftoryctl domain-check` says whether a controller is reachable and its certificate trusted. While the domain is down, an administrator with a password in Aftory still signs in, and `./aftoryctl password-link <e-mail>` gives somebody with a linked account a password again |
 | AI | **Settings → AI** gives the reason for each feature: no adapter, no consent, a used-up limit. `egress_refused` means an address outside the networks you allowed, `model_missing` a model that is not on the server. After 5 failures in a row, Aftory waits 5 minutes. Prompts and answers are never in the logs |
 
 If you need help, send the version, the output of `./aftoryctl status` and the log lines around the problem. Never send `.env`, a backup, or the names of your customers.

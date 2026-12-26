@@ -23,7 +23,7 @@ builder.Logging.AddJsonConsole(options =>
     options.UseUtcTimestamp = true;
     options.TimestampFormat = "yyyy-MM-ddTHH:mm:ss.fffZ ";
 });
-if (args is ["create-tenant" or "purge-tenant" or "purge-tenant-files" or "verify" or "operations", ..])
+if (args is ["create-tenant" or "password-link" or "domain-check" or "purge-tenant" or "purge-tenant-files" or "verify" or "operations", ..])
 {
     // An operator reads what these commands print; their log lines would hide it. Warnings and errors still show.
     builder.Logging.AddFilter(level => level >= LogLevel.Warning);
@@ -33,6 +33,7 @@ builder.Services.AddAftoryInfrastructure(builder.Configuration);
 builder.Services.AddAftoryAuthentication(builder.Configuration);
 builder.Services.AddSingleton<Aftory.Api.Endpoints.IngestRateLimiter>();
 builder.Services.AddSingleton<Aftory.Api.Endpoints.PublicFormLimiter>();
+builder.Services.AddSingleton<Aftory.Api.Endpoints.PasswordAttemptLimiter>();
 builder.Services.AddScoped<Aftory.Api.Endpoints.CampaignDetails>();
 builder.Services.AddProblemDetails(options =>
     options.CustomizeProblemDetails = ctx => ctx.ProblemDetails.Extensions["correlationId"] = ctx.HttpContext.TraceIdentifier);
@@ -62,6 +63,16 @@ if (args.Length > 0 && args[0] == "operations")
 if (args.Length > 0 && args[0] == "create-tenant")
 {
     return await CreateTenantCommand.RunAsync(app.Services, args, Console.Out);
+}
+
+if (args.Length > 0 && args[0] == "password-link")
+{
+    return await PasswordLinkCommand.RunAsync(app.Services, args, Console.Out);
+}
+
+if (args.Length > 0 && args[0] == "domain-check")
+{
+    return await DomainCheckCommand.RunAsync(app.Services, Console.Out);
 }
 
 if (args.Length > 0 && args[0] == "purge-tenant")
@@ -115,6 +126,7 @@ app.MapSystemEndpoints();
 app.MapReleaseNotesEndpoints();
 app.MapLicenseEndpoints();
 app.MapAuthEndpoints();
+app.MapLocalAccountEndpoints();
 app.MapMembershipEndpoints();
 app.MapIdpMappingEndpoints();
 app.MapPlatformEndpoints();

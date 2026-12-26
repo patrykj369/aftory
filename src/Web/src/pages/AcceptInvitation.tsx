@@ -6,6 +6,8 @@ import { useI18n } from '../i18n/I18nProvider';
 import { navigate } from '../router';
 import { useSession } from '../session/SessionProvider';
 import { Gate } from '../components/Gate';
+import { PasswordSignIn, RegisterForm, useSignInMethods, type PasswordClient } from '../components/PasswordForms';
+import { ProviderSignIn } from './SignIn';
 
 const PENDING_KEY = 'aftory.pendingInvitation';
 
@@ -41,9 +43,40 @@ function clearToken() {
 
 type State = { kind: 'working' } | { kind: 'done'; membership: Membership } | { kind: 'failed'; reason: 'invalid' | 'already' | 'missing' | 'other' };
 
-export function AcceptInvitation({ accept = acceptApi }: { accept?: typeof acceptApi }) {
+/** Someone who is not signed in yet: a new account, the one they have, or the company's identity provider. */
+function Join({ token, onJoined, client }: { token: string; onJoined: () => void; client?: PasswordClient }) {
   const { t } = useI18n();
-  const { session, signIn, refresh } = useSession();
+  const { signIn, refresh } = useSession();
+  const methods = useSignInMethods(client);
+  const form = methods !== null && (methods.password || methods.domain === true);
+  const [known, setKnown] = useState(false);
+  return (
+    <Gate title={t('accept.title')}>
+      <p className="lead">{t(!methods?.password ? 'accept.signIn' : methods.domain ? 'domain.join' : 'accept.create')}</p>
+      {methods && form && (
+        <>
+          {known || !methods.password ? (
+            // Signed in, the page accepts the invitation by itself.
+            <PasswordSignIn methods={methods} client={client} onSignedIn={refresh} />
+          ) : (
+            <RegisterForm client={client} token={token} min={methods.passwordMinLength} onSignedIn={onJoined} />
+          )}
+          {methods.password && (
+            <button type="button" className="button-quiet" onClick={() => setKnown(!known)}>
+              {t(known ? 'password.newAccount' : methods.domain ? 'domain.haveAccount' : 'password.haveAccount')}
+            </button>
+          )}
+        </>
+      )}
+      {methods?.provider && <ProviderSignIn alone={!form} onSignIn={() => signIn('/invite')} />}
+      {methods && !form && !methods.provider && <p className="notice">{t('signin.none')}</p>}
+    </Gate>
+  );
+}
+
+export function AcceptInvitation({ accept = acceptApi, client }: { accept?: typeof acceptApi; client?: PasswordClient }) {
+  const { t } = useI18n();
+  const { session, refresh } = useSession();
   const [token] = useState(takeToken);
   const [state, setState] = useState<State>(token ? { kind: 'working' } : { kind: 'failed', reason: 'missing' });
   const started = useRef(false);
@@ -65,12 +98,17 @@ export function AcceptInvitation({ accept = acceptApi }: { accept?: typeof accep
 
   if (token && session.kind === 'anonymous') {
     return (
-      <Gate title={t('accept.title')}>
-        <p className="lead">{t('accept.signIn')}</p>
-        <button type="button" className="button-primary" onClick={() => signIn('/invite')}>
-          {t('signin.button')}
-        </button>
-      </Gate>
+      <Join
+        token={token}
+        client={client}
+        onJoined={() => {
+          // The invitation is used and the person is a member already: nothing left to accept.
+          started.current = true;
+          clearToken();
+          refresh();
+          navigate('/', { replace: true });
+        }}
+      />
     );
   }
 

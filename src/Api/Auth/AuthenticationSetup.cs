@@ -46,6 +46,9 @@ internal static class AuthenticationSetup
     private const string SelectorScheme = "aftory-select";
     public const string SessionCookieName = "__Host-aftory";
     public const string CsrfItem = "aftory.csrf";
+
+    /// <summary>Only in sessions of a local account (PSCP-155): the account's stamp, which a new password changes.</summary>
+    public const string StampClaim = "aftory.stamp";
     public const string CsrfHeaderName = "X-CSRF-TOKEN";
     public const string CallbackPath = "/api/v1/auth/callback";
     public static readonly TimeSpan IdleTimeout = TimeSpan.FromHours(8);
@@ -92,15 +95,22 @@ internal static class AuthenticationSetup
                 // An API never redirects to a login page; the SPA decides what to show.
                 OnRedirectToLogin = ctx => { ctx.Response.StatusCode = StatusCodes.Status401Unauthorized; return Task.CompletedTask; },
                 OnRedirectToAccessDenied = ctx => { ctx.Response.StatusCode = StatusCodes.Status403Forbidden; return Task.CompletedTask; },
-                OnValidatePrincipal = ctx =>
+                OnValidatePrincipal = async ctx =>
                 {
                     // Sliding expiry must not keep a session alive forever.
                     if (ctx.Properties.IssuedUtc is { } issued && DateTimeOffset.UtcNow - issued > AbsoluteTimeout)
                     {
                         ctx.RejectPrincipal();
+                        return;
                     }
 
-                    return Task.CompletedTask;
+                    // A new password ends the sessions that began with the old one.
+                    if (ctx.Principal?.FindFirstValue(StampClaim) is { } stamp
+                        && !(Guid.TryParse(stamp, out var value) && ctx.Principal.UserId() is { } userId
+                            && await ctx.HttpContext.RequestServices.GetRequiredService<LocalAccountService>().SessionHoldsAsync(userId, value, ctx.HttpContext.RequestAborted)))
+                    {
+                        ctx.RejectPrincipal();
+                    }
                 },
             };
         });
@@ -209,12 +219,17 @@ internal static class AuthenticationSetup
         properties.Items[CsrfItem] = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
     }
 
-    public static ClaimsPrincipal CreatePrincipal(Guid userId, string? displayName)
+    public static ClaimsPrincipal CreatePrincipal(Guid userId, string? displayName, Guid? stamp = null)
     {
         var claims = new List<Claim> { new(ClaimTypes.NameIdentifier, userId.ToString()) };
         if (!string.IsNullOrEmpty(displayName))
         {
             claims.Add(new Claim(ClaimTypes.Name, displayName));
+        }
+
+        if (stamp is { } value)
+        {
+            claims.Add(new Claim(StampClaim, value.ToString()));
         }
 
         return new ClaimsPrincipal(new ClaimsIdentity(claims, CookieScheme, ClaimTypes.Name, ClaimTypes.Role));
