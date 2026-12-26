@@ -90,8 +90,11 @@ public static class Smtp
             return new("tls", "The mail server's certificate was not accepted.", SendFailure.Permanent);
         }
 
-        if (Find<SocketException>(ex) is { SocketErrorCode: SocketError.ConnectionRefused or SocketError.HostNotFound or SocketError.NoData or SocketError.HostUnreachable
-            or SocketError.NetworkUnreachable or SocketError.TryAgain or SocketError.TimedOut })
+        if (Find<SocketException>(ex) is
+            {
+                SocketErrorCode: SocketError.ConnectionRefused or SocketError.HostNotFound or SocketError.NoData or SocketError.HostUnreachable
+            or SocketError.NetworkUnreachable or SocketError.TryAgain or SocketError.TimedOut
+            })
         {
             // Not reached the server at all: safe to try again.
             return new("unreachable", "SMTP relay not reachable.", SendFailure.Retry);
