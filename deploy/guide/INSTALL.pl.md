@@ -54,10 +54,12 @@ tar -xzf aftory-0.1.0.tar.gz && cd aftory-0.1.0  # to będzie katalog instalacji
 vi .env                  # AFTORY_PUBLIC_URL, a z dostawcą tożsamości także AFTORY_OIDC_AUTHORITY, _CLIENT_ID i _CLIENT_SECRET
 cp /ścieżka/cert.pem tls/tls.crt && cp /ścieżka/klucz.pem tls/tls.key
 sudo ./aftoryctl install # ładuje obrazy, uruchamia i czeka, aż wszystko będzie zdrowe
-./aftoryctl create-tenant acme "Acme Software"   # wypisuje jednorazowe zaproszenie dla pierwszego administratora
+./aftoryctl create-tenant acme "Acme Software" Anna Nowak anna.nowak@acme.example   # wypisuje jednorazowe zaproszenie dla tej osoby, pierwszego administratora
 ```
 
-Administrator otwiera zaproszenie (`https://…/invite#token=…`), zakłada konto albo loguje się przez dostawcę tożsamości i dołącza. Resztę osób zaprasza się w aplikacji i tam też zmienia się role. Administrator nie zatwierdza ocen: do tego służy rola menedżera bezpieczeństwa, którą w małym zespole może mieć ta sama osoba. Założenie organizacji nie daje Ci do niej dostępu.
+Administrator otwiera zaproszenie (`https://…/invite#token=…`), ustawia hasło albo loguje się przez dostawcę tożsamości i dołącza. Login inny niż adres e-mail podaje się na końcu polecenia. Resztę osób zaprasza się tak samo w aplikacji: administrator podaje imię, nazwisko, adres i login, a osoba ustawia tylko hasło. Tam też zmienia się role. Administrator nie zatwierdza ocen: do tego służy rola menedżera bezpieczeństwa, którą w małym zespole może mieć ta sama osoba. Założenie organizacji nie daje Ci do niej dostępu.
+
+**Poczta.** Aftory pokazuje każde zaproszenie i każdy link na ekranie. Żeby szły też e-mailem, administrator ustawia skrzynkę w **Ustawienia → Poczta**; zapisze się ona, gdy serwer pocztowy przyjmie wiadomość próbną. Można też ustawić jeden serwer pocztowy dla całej instalacji, `AFTORY_ALERT_SMTP_*` w `.env`. Musi oferować STARTTLS na porcie 587, 25 albo 2525. Microsoft 365 wyłącza logowanie hasłem przez SMTP, więc użyj tam przekaźnika.
 
 **Zgubione hasło.** Administrator wydaje osobie jednorazowy link w **Ustawienia → Członkowie** przyciskiem „Link do nowego hasła”. Gdy hasło zgubi jedyny administrator albo osoba należy do kilku organizacji, link wypisuje `./aftoryctl password-link <e-mail>`. Po pięciu błędnych próbach z rzędu konto czeka od 1 do 15 minut, a po stu trzeba nowego hasła.
 
@@ -83,7 +85,7 @@ Wszystkie są wyłączone, dopóki nie ustawisz ich w `.env`. Każde ustawienie 
 |---|---|---|
 | Dependency-Track i Jira | Adresy w `AFTORY_DEPENDENCY_TRACK_URL_1` i `_2` oraz `AFTORY_JIRA_URL_1` i `_2`. Potem administrator organizacji łączy się w **Ustawienia → Integracje** | `api` i worker do tych serwerów |
 | Śledzenie publicznych advisory (OSV, NVD, Microsoft, CISA KEV) | `AFTORY_ADVISORY_*` | Worker do hostów z `AFTORY_ADVISORY_HOSTS`. Nic o Twoich produktach nie wychodzi. Bez internetu użyj lokalnej kopii plików |
-| Alerty bezpieczeństwa e-mailem i SMS-em | `AFTORY_ALERT_SMTP_*`, `AFTORY_ALERT_SMS_*` | `api` i worker do serwera poczty i bramki SMS |
+| Poczta całej instalacji i alerty SMS-em | `AFTORY_ALERT_SMTP_*`, `AFTORY_MAIL_ALLOWED_HOSTS`, `AFTORY_ALERT_SMS_*` | `api` i worker do serwera poczty i bramki SMS |
 | Komunikaty do klientów | `AFTORY_COMMS_*`, ten sam serwer poczty | Jak wyżej. Nic nie wychodzi bez akceptacji osoby |
 | Wiadomości na Slacka, Teams albo do własnego odbiorcy | `AFTORY_WEBHOOK_HOSTS` | Worker do tych hostów |
 | Publiczny formularz zgłoszeń podatności | `AFTORY_PUBLIC_REPORT_FORM=true` | Osoby z zewnątrz muszą dojść do `/report/*`, `/assets/*` i `/api/v1/public/*`, i do niczego więcej |
@@ -132,7 +134,7 @@ Raz sprawdź ręcznie: logowanie, przyjęcie zaproszenia, wylogowanie oraz to, �
 
 Demo ma trzy buildy małej aplikacji, w tym dwa z podatną biblioteką, i czterech klientów z pięcioma serwerami. Użyj do niego osobnej organizacji.
 
-1. `./aftoryctl create-tenant demo "Demo"`, potem otwórz link i przyjmij zaproszenie. W **Ustawienia → Członkowie** nadaj sobie przez **Zmień role** także rolę menedżera bezpieczeństwa: tylko ona zatwierdza oceny.
+1. `./aftoryctl create-tenant demo "Demo" <imię> <nazwisko> <e-mail>` ze swoimi danymi, potem otwórz link i przyjmij zaproszenie. W **Ustawienia → Członkowie** nadaj sobie przez **Zmień role** także rolę menedżera bezpieczeństwa: tylko ona zatwierdza oceny.
 2. **Produkty:** dodaj produkt o identyfikatorze `lab-app`.
 3. `./aftoryctl demo prepare ./demo-out`, potem zaimportuj trzy pliki CSV w **Instalacje**.
 4. **Ustawienia → Integracje:** dodaj dwa źródła: „Demo pipeline” (typ Pipeline, dane Pipeline) i „Demo collector” (typ Kolektor, dane Pomiar działającej wersji). Na stronie każdego zaznacz w Zakresie instalacje klientów A, B i C, w Stanie naciśnij Aktywuj, a w Podłączeniu wydaj poświadczenie. D celowo zostaje bez źródła. Skopiuj oba tokeny.

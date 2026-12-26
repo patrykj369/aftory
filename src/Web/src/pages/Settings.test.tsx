@@ -25,7 +25,7 @@ describe('Settings', () => {
       'Organisation',
       'This installation',
     ]);
-    expect(links()).toHaveLength(13);
+    expect(links()).toHaveLength(14);
     const sources = screen.getByRole('region', { name: 'Data sources' });
     expect(within(sources).getByRole('link', { name: 'Vulnerability sources' }).getAttribute('href')).toBe('/settings/vulnerability-sources');
   });

@@ -1329,6 +1329,7 @@ td > .tag:first-child {
 }
 .field {
   display: grid;
+  align-content: start;
   gap: 4px;
 }
 .field span {
@@ -2039,6 +2040,7 @@ tr[aria-selected='true'] {
   margin-left: auto;
 }
 @media (max-width: 640px) {
+  .form-row--even,
   .form-row--three {
     grid-template-columns: minmax(0, 1fr);
   }

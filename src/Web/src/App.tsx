@@ -29,6 +29,7 @@ import { InstallationDetail } from './pages/InstallationDetail';
 import { InstallationImport } from './pages/InstallationImport';
 import { Installations } from './pages/Installations';
 import { LicensePage } from './pages/License';
+import { MailSettings } from './pages/MailSettings';
 import { Members } from './pages/Members';
 import { ApiTokens } from './pages/ApiTokens';
 import { CustomerNoticeDetailPage, CustomerNotices } from './pages/CustomerNotices';
@@ -149,6 +150,8 @@ export function App() {
   else if (sourceId && canSeeSources) page = <SourceDetail key={`${tenant.tenantId}:${sourceId}`} tenant={tenant} sourceId={sourceId} />;
   else if (path === '/administration/members' && hasAnyRole(tenant, 'administrator', 'security-manager'))
     page = <Members key={tenant.tenantId} tenant={tenant} currentUserId={me.user.id} onOwnRolesChanged={refresh} />;
+  else if (path === '/administration/mail' && hasAnyRole(tenant, 'administrator'))
+    page = <MailSettings key={tenant.tenantId} tenant={tenant} email={me.user.email} />;
   else if (path === '/administration/audit' && hasAnyRole(tenant, 'administrator', 'security-manager')) page = <Audit key={tenant.tenantId} tenant={tenant} />;
   // Webhooks are a part of the alert settings since PSCP-132.
   else if (path === '/administration/notifications') page = <Moved to="/administration/alert-rules" />;

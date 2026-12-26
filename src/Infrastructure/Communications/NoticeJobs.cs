@@ -7,6 +7,7 @@ using Aftory.Domain.Communications;
 using Aftory.Domain.InstalledBase;
 using Aftory.Domain.Platform;
 using Aftory.Domain.Time;
+using Aftory.Infrastructure.Notifications;
 using Aftory.Infrastructure.Persistence;
 using Aftory.Infrastructure.Platform;
 using Microsoft.EntityFrameworkCore;
@@ -86,7 +87,7 @@ public sealed class NoticeDeliveryHandler(AftoryDbContext db, CommunicationServi
             delivery.LastError = null;
             await CloseAsync(delivery, "delivery_sent", customer, CancellationToken.None);
         }
-        catch (NoticeSendException ex)
+        catch (MailSendException ex)
         {
             delivery.LastError = ex.Message;
             if (ex.Failure == SendFailure.Retry && job.Attempts < job.MaxAttempts)

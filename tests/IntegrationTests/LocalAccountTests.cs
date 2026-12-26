@@ -36,7 +36,7 @@ public class LocalAccountTests(PostgresApiFactory factory) : IClassFixture<Postg
     private static string NewLogin(string name) => $"{name}-{Guid.NewGuid():N}@halvorn.example";
 
     private async Task<string> InvitationAsync(Guid tenant, Role roles = Role.Viewer) =>
-        (await factory.InTenantAsync(tenant, s => s.GetRequiredService<IdentityService>().InviteAsync(tenant, Guid.Empty, roles, null, null, CancellationToken.None))).Value!.Token;
+        (await factory.InTenantAsync(tenant, s => s.GetRequiredService<IdentityService>().InviteAsync(tenant, Guid.Empty, null, roles, null, null, CancellationToken.None))).Value!.Token;
 
     private static Task<HttpResponseMessage> RegisterAsync(HttpClient client, string token, string login, string password = Password, string name = "Anna Nowak") =>
         client.PostAsJsonAsync(U("/api/v1/auth/password/register"), new { token, displayName = name, login, password });

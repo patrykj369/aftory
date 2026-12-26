@@ -18,7 +18,13 @@ export interface Me {
    * signedInWith: password for an account kept in Aftory (PSCP-155), domain for a Windows domain account (PSCP-156).
    * domainAccount: the domain account an account in Aftory is linked to, which can go back to a password of its own.
    */
-  user: { id: string; displayName: string | null; email: string | null; signedInWith?: SignInWay; domainAccount?: string | null };
+  user: {
+    id: string;
+    displayName: string | null;
+    email: string | null;
+    signedInWith?: SignInWay;
+    domainAccount?: string | null;
+  };
   memberships: Membership[];
 }
 
@@ -35,6 +41,30 @@ export interface Member {
   signsInWith?: SignInWay;
   /** Set while the account waits after too many wrong passwords. */
   lockedUntil?: string | null;
+  /** What a person with an account in Aftory types to sign in, besides the e-mail address. */
+  login?: string | null;
+}
+
+/** Who an invitation is for: the administrator says it once, the person only sets a password (PSCP-159). */
+export interface InvitedPerson {
+  firstName: string;
+  lastName: string;
+  email: string;
+  login: string;
+}
+
+/** What became of the e-mail with a one-time link. "sent" means that the mail server took it. */
+export interface LinkMail {
+  status: 'sent' | 'failed' | 'off';
+  address: string | null;
+  reason: string | null;
+}
+
+/** What an invitation link shows to whoever holds it. */
+export interface OpenInvitation {
+  organisation: string;
+  person: InvitedPerson | null;
+  hasAccount: boolean;
 }
 
 /** What the sign-in page offers. */
@@ -50,6 +80,7 @@ export interface PasswordLink {
   userId: string;
   token: string;
   expiresAt: string;
+  mail?: LinkMail;
 }
 
 export interface IdpRoleRule {
@@ -78,6 +109,8 @@ export interface SavedIdpRoleMapping {
 
 export interface PendingInvitation {
   id: string;
+  person?: InvitedPerson | null;
+  expired?: boolean;
   roles: Role[];
   note: string | null;
   createdAt: string;
@@ -87,8 +120,12 @@ export interface PendingInvitation {
 export interface IssuedInvitation {
   id: string;
   token: string;
+  person?: InvitedPerson | null;
   roles: Role[];
   expiresAt: string;
+  /** Somebody already signs in with this login; the invited person joins with that account. */
+  hasAccount?: boolean;
+  mail?: LinkMail;
 }
 
 export const fetchMe = (signal?: AbortSignal) => api<Me>('/me', { signal });
@@ -112,7 +149,16 @@ const newSession = async (path: string, body: object, anonymous = true) => {
 export const signInWithPassword = (login: string, password: string) =>
   newSession('/auth/password/sign-in', { login, password: typed(password), passwordAsTyped: password });
 
-export const registerWithInvitation = (input: { token: string; displayName: string; login: string; password: string }) =>
+export const openInvitation = (token: string, signal?: AbortSignal) =>
+  api<OpenInvitation>('/auth/invitation', {
+    method: 'POST',
+    body: { token },
+    anonymous: true,
+    signal,
+  });
+
+/** The name and address count only when the invitation names nobody. */
+export const registerWithInvitation = (input: { token: string; displayName?: string; login?: string; password: string }) =>
   newSession('/auth/password/register', { ...input, password: typed(input.password) });
 
 export const resetPassword = (token: string, newPassword: string) => newSession('/auth/password/reset', { token, newPassword: typed(newPassword) });
@@ -128,8 +174,8 @@ export const linkDomain = (currentPassword: string, login: string, password: str
 export const leaveDomain = (domainPassword: string, newPassword: string) =>
   newSession('/me/password', { currentPassword: domainPassword, newPassword: typed(newPassword) }, false);
 
-export const issuePasswordLink = (tenantId: string, userId: string) =>
-  api<PasswordLink>(`/tenant/members/${encodeURIComponent(userId)}/password-link`, { method: 'POST', tenantId });
+export const issuePasswordLink = (tenantId: string, userId: string, language: string) =>
+  api<PasswordLink>(`/tenant/members/${encodeURIComponent(userId)}/password-link`, { method: 'POST', tenantId, body: { language } });
 
 export async function logout(): Promise<string | null> {
   const result = await api<{ endSessionUrl: string | null }>('/auth/logout', { method: 'POST' });
@@ -142,8 +188,35 @@ export const listMembers = (tenantId: string, signal?: AbortSignal) => api<{ ite
 export const listInvitations = (tenantId: string, signal?: AbortSignal) =>
   api<{ items: PendingInvitation[] }>('/tenant/invitations', { tenantId, signal }).then((r) => r.items);
 
-export const createInvitation = (tenantId: string, input: { roles: Role[]; note?: string; expiresInDays?: number }) =>
+export interface InvitationInput {
+  firstName: string;
+  lastName: string;
+  email: string;
+  /** Left out, the e-mail address is the login. */
+  login?: string;
+  roles: Role[];
+  note?: string;
+  expiresInDays?: number;
+  /** Of the e-mail. */
+  language: string;
+}
+
+export const createInvitation = (tenantId: string, input: InvitationInput) =>
   api<IssuedInvitation>('/tenant/invitations', { method: 'POST', tenantId, body: input });
+
+/** A new link; the old one stops working. */
+export const renewInvitation = (tenantId: string, id: string, language: string) =>
+  api<IssuedInvitation>(`/tenant/invitations/${encodeURIComponent(id)}/renew`, {
+    method: 'POST',
+    tenantId,
+    body: { language },
+  });
+
+export const withdrawInvitation = (tenantId: string, id: string) =>
+  api<undefined>(`/tenant/invitations/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+    tenantId,
+  });
 
 export const revokeMember = (tenantId: string, userId: string) =>
   api<Member>(`/tenant/members/${encodeURIComponent(userId)}/revoke`, { method: 'POST', tenantId });

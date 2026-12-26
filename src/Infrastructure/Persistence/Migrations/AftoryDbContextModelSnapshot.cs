@@ -4549,9 +4549,29 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("created_by");
 
+                    b.Property<string>("Email")
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)")
+                        .HasColumnName("email");
+
                     b.Property<DateTimeOffset>("ExpiresAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("expires_at");
+
+                    b.Property<string>("FirstName")
+                        .HasMaxLength(99)
+                        .HasColumnType("character varying(99)")
+                        .HasColumnName("first_name");
+
+                    b.Property<string>("LastName")
+                        .HasMaxLength(99)
+                        .HasColumnType("character varying(99)")
+                        .HasColumnName("last_name");
+
+                    b.Property<string>("Login")
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)")
+                        .HasColumnName("login");
 
                     b.Property<string>("Note")
                         .HasMaxLength(200)
@@ -4581,6 +4601,8 @@ namespace Aftory.Infrastructure.Persistence.Migrations
 
                     b.ToTable("invitations", "aftory", t =>
                         {
+                            t.HasCheckConstraint("ck_invitations_person", "num_nonnulls(first_name, last_name, email, login) IN (0, 4)");
+
                             t.HasCheckConstraint("ck_invitations_roles", "roles > 0 AND roles < 16");
                         });
                 });
@@ -6418,6 +6440,70 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                     b.HasIndex("AddedAt");
 
                     b.ToTable("license_keys", "aftory");
+                });
+
+            modelBuilder.Entity("Aftory.Domain.Notifications.OrganisationMailbox", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("FromAddress")
+                        .IsRequired()
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)")
+                        .HasColumnName("from_address");
+
+                    b.Property<string>("FromName")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("from_name");
+
+                    b.Property<string>("Host")
+                        .IsRequired()
+                        .HasMaxLength(253)
+                        .HasColumnType("character varying(253)")
+                        .HasColumnName("host");
+
+                    b.Property<string>("PasswordProtected")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("password_protected");
+
+                    b.Property<int>("Port")
+                        .HasColumnType("integer")
+                        .HasColumnName("port");
+
+                    b.Property<string>("ReplyTo")
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)")
+                        .HasColumnName("reply_to");
+
+                    b.Property<bool>("StartTls")
+                        .HasColumnType("boolean")
+                        .HasColumnName("start_tls");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<string>("UserName")
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)")
+                        .HasColumnName("user_name");
+
+                    b.HasKey("TenantId");
+
+                    b.ToTable("organisation_mailboxes", "aftory", t =>
+                        {
+                            t.HasCheckConstraint("ck_organisation_mailboxes_password", "password_protected IS NULL OR (start_tls AND user_name IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_organisation_mailboxes_port", "port BETWEEN 1 AND 65535");
+                        });
                 });
 
             modelBuilder.Entity("Aftory.Domain.Notifications.WebhookDelivery", b =>
@@ -9291,6 +9377,15 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("TenantId", "TaskId")
                         .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Aftory.Domain.Notifications.OrganisationMailbox", b =>
+                {
+                    b.HasOne("Aftory.Domain.Identity.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

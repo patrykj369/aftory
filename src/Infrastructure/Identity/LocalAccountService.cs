@@ -86,8 +86,7 @@ public sealed partial class LocalAccountService(AftoryDbContext db, IClock clock
             return null;
         }
 
-        var name = LocalAccount.NormaliseLogin(login);
-        var account = name is null ? null : await db.LocalAccounts.AsNoTracking().SingleOrDefaultAsync(a => a.Login == name, ct);
+        var account = await FindAccountAsync(login, ct);
         // The attempt is counted before the password is looked at, so attempts sent at once cannot slip past the lock.
         var admitted = account is not null && await CountAttemptAsync(account.UserId, ct);
         var (matches, outdated) = await hashing.VerifyAsync(admitted ? account!.PasswordHash : null, password, ct);
@@ -105,38 +104,62 @@ public sealed partial class LocalAccountService(AftoryDbContext db, IClock clock
         return await SignedInAsync(account.UserId, account.Stamp, ct);
     }
 
-    /// <summary>A new person: the invitation, the account and the membership are one change, or nothing is.</summary>
-    public async Task<LocalResult<LocalSignIn>> RegisterAsync(string? token, string? displayName, string? login, string? password, CancellationToken ct)
+    /// <summary>The account a login names. An e-mail address also finds the account it belongs to, when it is the only one.</summary>
+    private async Task<LocalAccount?> FindAccountAsync(string? login, CancellationToken ct)
+    {
+        if (LocalAccount.NormaliseLogin(login) is not { } name)
+        {
+            return null;
+        }
+
+        if (await db.LocalAccounts.AsNoTracking().SingleOrDefaultAsync(a => a.Login == name, ct) is { } account)
+        {
+            return account;
+        }
+
+        var byAddress = name.Contains('@', StringComparison.Ordinal)
+            ? await db.LocalAccounts.AsNoTracking().Where(a => db.Users.Any(u => u.Id == a.UserId && u.Email == name)).Take(2).ToListAsync(ct)
+            : [];
+        return byAddress is [var only] ? only : null;
+    }
+
+    /// <summary>
+    /// A new person: the invitation, the account and the membership are one change, or nothing is. An invitation that names a
+    /// person decides who they are here (PSCP-159); what the form says about it does not count. Only the first administrator
+    /// of an organisation, whom the operator did not name, gives <paramref name="displayName"/> and <paramref name="address"/>.
+    /// </summary>
+    public async Task<LocalResult<LocalSignIn>> RegisterAsync(string? token, string? displayName, string? address, string? password, CancellationToken ct)
     {
         if (!options.Enabled)
         {
             return Fail<LocalSignIn>(LocalAccountError.Disabled);
         }
 
-        var name = displayName?.Trim();
-        if (name is not { Length: > 0 and <= 200 } || name.Any(char.IsControl))
-        {
-            return Fail<LocalSignIn>(LocalAccountError.InvalidName);
-        }
-
-        if (LocalAccount.NormaliseLogin(login) is not { } email)
-        {
-            return Fail<LocalSignIn>(LocalAccountError.InvalidLogin);
-        }
-
-        if (Problem(password, email, name) is { } problem)
-        {
-            return Fail<LocalSignIn>(problem);
-        }
-
-        // The invitation comes first: without a valid one nobody learns which logins exist.
-        if (!await identity.InvitationIsOpenAsync(token ?? "", ct))
+        // The invitation comes first: without a valid one nobody learns anything about people here.
+        if (await identity.OpenInvitationAsync(token, ct) is not { } invitation)
         {
             await audit.AppendAsync("invitation.rejected", null, AuditOutcome.Denied, details: new { reason = nameof(LocalAccountError.InvalidInvitation) }, ct: ct);
             return Fail<LocalSignIn>(LocalAccountError.InvalidInvitation);
         }
 
-        if (await db.LocalAccounts.AnyAsync(a => a.Login == email, ct))
+        var name = invitation.Person?.DisplayName ?? displayName?.Trim();
+        if (name is not { Length: > 0 and <= 200 } || name.Any(char.IsControl))
+        {
+            return Fail<LocalSignIn>(LocalAccountError.InvalidName);
+        }
+
+        if ((invitation.Person?.Email ?? LocalAccount.NormaliseEmail(address)) is not { } email)
+        {
+            return Fail<LocalSignIn>(LocalAccountError.InvalidLogin);
+        }
+
+        var login = invitation.Person?.Login ?? email;
+        if (Problem(password, login, email, name) is { } problem)
+        {
+            return Fail<LocalSignIn>(problem);
+        }
+
+        if (await db.LocalAccounts.AnyAsync(a => a.Login == login, ct))
         {
             return Fail<LocalSignIn>(LocalAccountError.LoginTaken);
         }
@@ -144,7 +167,7 @@ public sealed partial class LocalAccountService(AftoryDbContext db, IClock clock
         var hash = await hashing.HashAsync(password!, ct);
         var now = clock.UtcNow;
         var id = Guid.CreateVersion7();
-        var account = new LocalAccount { UserId = id, Login = email, PasswordHash = hash, Stamp = Guid.NewGuid(), CreatedAt = now, PasswordChangedAt = now };
+        var account = new LocalAccount { UserId = id, Login = login, PasswordHash = hash, Stamp = Guid.NewGuid(), CreatedAt = now, PasswordChangedAt = now };
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         db.Users.Add(new User { Id = id, Issuer = LocalAccount.Issuer, Subject = id.ToString(), Email = email, DisplayName = name, CreatedAt = now, LastSeenAt = now });
         db.LocalAccounts.Add(account);
@@ -229,9 +252,7 @@ public sealed partial class LocalAccountService(AftoryDbContext db, IClock clock
     /// </summary>
     public async Task<LocalResult<IssuedPasswordReset>> IssueResetAsync(string? login, CancellationToken ct)
     {
-        var name = LocalAccount.NormaliseLogin(login);
-        var id = name is null ? Guid.Empty : await db.LocalAccounts.Where(a => a.Login == name).Select(a => a.UserId).SingleOrDefaultAsync(ct);
-        return id == Guid.Empty ? Fail<IssuedPasswordReset>(LocalAccountError.NotFound) : Done(await IssueAsync(id, null, ct));
+        return await FindAccountAsync(login, ct) is { } account ? Done(await IssueAsync(account.UserId, null, ct)) : Fail<IssuedPasswordReset>(LocalAccountError.NotFound);
     }
 
     /// <summary>Sets a password through a one-time link, unlocks the account and signs the person in.</summary>

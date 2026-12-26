@@ -85,6 +85,9 @@ public class CrossTenantSweepTests(PostgresApiFactory factory) : IClassFixture<P
         await factory.AddMemberAsync(tenant, smUser, Role.SecurityManager);
         ids["members:userId"] = smUser.ToString();
         var admin = await factory.SessionAsync(adminUser);
+        // PSCP-159: an invitation for a named person, still open.
+        ids["invitations:invitationId"] = Id(await Json(await admin.PostAsJsonAsync(U("/api/v1/tenant/invitations"),
+            new { firstName = Marker, lastName = "Invited", email = $"{Guid.NewGuid():N}@mail.test", roles = new[] { "viewer" } }), HttpStatusCode.Created));
         var sm = await factory.SessionAsync(smUser);
         ids["secret:csrf-token"] = admin.DefaultRequestHeaders.GetValues("X-CSRF-TOKEN").Single();
 
@@ -328,7 +331,7 @@ public class CrossTenantSweepTests(PostgresApiFactory factory) : IClassFixture<P
             new { name = $"{Marker} weekly", productId = product, cadence = "weekly", timeOfDay = "07:00", dayOfWeek = 1, timeZone = "Europe/Warsaw" }),
             HttpStatusCode.Created));
         ids["fleet-reports:reportId"] = Id(await Json(await admin.PostAsJsonAsync(U("/api/v1/fleet-reports"), new { productId = product }), HttpStatusCode.Created));
-        var invitation = await Json(await admin.PostAsJsonAsync(U("/api/v1/tenant/invitations"), new { roles = new[] { "viewer" } }), HttpStatusCode.Created);
+        var invitation = await Json(await admin.PostAsJsonAsync(U("/api/v1/tenant/invitations"), IdentityFixture.Invitation("viewer")), HttpStatusCode.Created);
         ids["secret:invitation-token"] = invitation["token"]!.GetValue<string>();
         await Json(await (await factory.SessionAsync(await factory.UserAsync("viewer-b"))).PostAsJsonAsync(U("/api/v1/invitations/accept"),
             new { token = ids["secret:invitation-token"] }));

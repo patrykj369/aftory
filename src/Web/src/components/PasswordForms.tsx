@@ -4,13 +4,13 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { ApiError } from '../api/client';
 import * as identityApi from '../api/identity';
-import type { SignInMethods } from '../api/identity';
+import type { InvitedPerson, SignInMethods } from '../api/identity';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
 
 export type PasswordClient = Pick<
   typeof identityApi,
-  'fetchSignInMethods' | 'signInWithPassword' | 'registerWithInvitation' | 'resetPassword' | 'changePassword' | 'linkDomain' | 'leaveDomain'
+  'fetchSignInMethods' | 'openInvitation' | 'signInWithPassword' | 'registerWithInvitation' | 'resetPassword' | 'changePassword' | 'linkDomain' | 'leaveDomain'
 >;
 
 /** Null until known. When the question fails, the page offers what it always did: the identity provider. */
@@ -110,15 +110,17 @@ export function Refusal({ text, min }: { text: MessageKey | null; min?: number }
 export function PasswordSignIn({
   methods,
   onSignedIn,
+  initialLogin = '',
   client = identityApi,
 }: {
   methods: SignInMethods;
+  initialLogin?: string;
   onSignedIn: () => void;
   client?: Pick<PasswordClient, 'signInWithPassword'>;
 }) {
   const { t } = useI18n();
-  const loginLabel = !methods.domain ? 'password.login' : methods.password ? 'domain.eitherLogin' : 'domain.login';
-  const [login, setLogin] = useState('');
+  const loginLabel = !methods.domain ? 'password.eitherLogin' : methods.password ? 'domain.eitherLogin' : 'domain.login';
+  const [login, setLogin] = useState(initialLogin);
   const [password, setPassword] = useState('');
   const { busy, refused, send } = useSending();
   return (
@@ -126,7 +128,7 @@ export function PasswordSignIn({
       <label className="field">
         <span>{t(loginLabel)}</span>
         <input
-          type={methods.domain ? 'text' : 'email'}
+          type="text"
           required
           maxLength={254}
           autoComplete="username"
@@ -146,7 +148,46 @@ export function PasswordSignIn({
   );
 }
 
-/** Creates an account from an invitation: the person is a member and signed in at once. */
+/** The invitation says who the person is, so all that is left is a password (PSCP-159). */
+export function SetPasswordForm({
+  token,
+  person,
+  min,
+  onSignedIn,
+  client = identityApi,
+}: {
+  token: string;
+  person: InvitedPerson;
+  min: number;
+  onSignedIn: () => void;
+  client?: Pick<PasswordClient, 'registerWithInvitation'>;
+}) {
+  const { t } = useI18n();
+  const [password, setPassword] = useState('');
+  const { busy, refused, send } = useSending((e) => (passwordProblem(e) === 'password.linkInvalid' ? 'accept.invalid' : passwordProblem(e)));
+  return (
+    <form className="form gate__form" onSubmit={send(() => client.registerWithInvitation({ token, password }).then(onSignedIn))}>
+      <label className="field">
+        <span>{t('invite.login')}</span>
+        {/* Read only, and there for the password manager: it saves the password under this login. */}
+        <input type="text" readOnly autoComplete="username" value={person.login} />
+      </label>
+      <PasswordField
+        label={t('password.new')}
+        value={password}
+        onChange={setPassword}
+        autoComplete="new-password"
+        hint={t('password.rule').replace('{min}', String(min))}
+      />
+      <Refusal text={refused === 'password.loginTaken' ? 'invite.loginTakenMeanwhile' : refused} min={min} />
+      <button type="submit" className="button-primary" disabled={busy}>
+        {t('password.setAndJoin')}
+      </button>
+    </form>
+  );
+}
+
+/** Creates an account from an invitation that names nobody (the first administrator): the person is a member and signed in at once. */
 export function RegisterForm({
   token,
   min,

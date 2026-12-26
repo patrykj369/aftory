@@ -134,6 +134,12 @@ export const settings: { key: MessageKey; entries: SettingsEntry[] }[] = [
     key: 'settings.group.organisation',
     entries: [
       { key: 'nav.members', hint: 'settings.hint.members', href: '/administration/members', visible: admins },
+      {
+        key: 'nav.mail',
+        hint: 'settings.hint.mail',
+        href: '/administration/mail',
+        visible: administrator,
+      },
       { key: 'nav.apiTokens', hint: 'settings.hint.apiTokens', href: '/api-tokens' },
       { key: 'nav.ai', hint: 'settings.hint.ai', href: '/administration/ai', visible: administrator },
       { key: 'nav.audit', hint: 'settings.hint.audit', href: '/administration/audit', visible: admins },

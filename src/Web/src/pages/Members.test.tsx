@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../api/client';
-import type { IdpRoleMapping, Member, Membership } from '../api/identity';
+import type { IdpRoleMapping, IssuedInvitation, LinkMail, Member, Membership } from '../api/identity';
 import { I18nProvider } from '../i18n/I18nProvider';
 import { Members } from './Members';
 
@@ -38,11 +38,38 @@ const olga: Member = {
 
 const noMapping: IdpRoleMapping = { revision: 0, issuer: null, groupsClaim: 'groups', rules: [], updatedAt: null, updatedBy: null, updatedByName: null };
 
+const jan = {
+  firstName: 'Jan',
+  lastName: 'Kowalski',
+  email: 'jan@acme.example',
+  login: 'jkowalski',
+};
+const issued = (mail: LinkMail = { status: 'sent', address: jan.email, reason: null }, hasAccount = false): IssuedInvitation => ({
+  id: 'i1',
+  token: 'T'.repeat(43),
+  person: jan,
+  roles: ['viewer'],
+  expiresAt: '2026-12-08T10:00:00Z',
+  hasAccount,
+  mail,
+});
+const waiting = {
+  id: 'i1',
+  person: jan,
+  expired: true,
+  roles: ['viewer' as const],
+  note: null,
+  createdAt: '2026-12-01T10:00:00Z',
+  expiresAt: '2026-12-08T10:00:00Z',
+};
+
 function client(overrides: Partial<Parameters<typeof Members>[0]['client']> = {}) {
   return {
     listMembers: vi.fn(() => Promise.resolve([alice, olga])),
     listInvitations: vi.fn(() => Promise.resolve([])),
-    createInvitation: vi.fn(() => Promise.resolve({ id: 'i1', token: 'T'.repeat(43), roles: ['viewer' as const], expiresAt: '2026-12-08T10:00:00Z' })),
+    createInvitation: vi.fn(() => Promise.resolve(issued())),
+    renewInvitation: vi.fn(() => Promise.resolve(issued())),
+    withdrawInvitation: vi.fn(() => Promise.resolve(undefined)),
     changeRoles: vi.fn(() => Promise.resolve(olga)),
     revokeMember: vi.fn(() => Promise.resolve({ ...olga, status: 'revoked' as const })),
     invitationLink: (token: string) => `https://aftory.test/invite#token=${token}`,
@@ -132,7 +159,7 @@ describe('Members', () => {
     expect(((await screen.findByLabelText(/Link for a new password for Olga/)) as HTMLInputElement).value).toBe(
       `https://aftory.test/new-password#token=${'P'.repeat(43)}`,
     );
-    expect(api.issuePasswordLink).toHaveBeenCalledWith('t1', 'u2');
+    expect(api.issuePasswordLink).toHaveBeenCalledWith('t1', 'u2', 'en');
   });
 
   it('says who can help when the person belongs to another organisation too', async () => {
@@ -171,21 +198,127 @@ describe('Members', () => {
     expect(await screen.findByText(/at least one active administrator/)).toBeTruthy();
   });
 
-  it('creates an invitation and shows the one-time link', async () => {
+  const fill = (values: Record<string, string>) => {
+    for (const [label, value] of Object.entries(values)) fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  };
+  const person = {
+    'First name': 'Jan',
+    'Last name': 'Kowalski',
+    'E-mail': 'jan@acme.example',
+  };
+
+  it('invites a named person, shows the one-time link and says that it was also e-mailed', async () => {
     const api = renderMembers(['administrator']);
     await screen.findByText('Olga');
 
+    fill(person);
+    expect(screen.getByLabelText<HTMLInputElement>(/^Login/).value).toBe('jan@acme.example');
+    fireEvent.change(screen.getByLabelText(/^Login/), {
+      target: { value: 'jkowalski' },
+    });
     fireEvent.click(screen.getByLabelText('Operator'));
     fireEvent.click(screen.getByRole('button', { name: 'Create invitation link' }));
 
-    await vi.waitFor(() => expect(api.createInvitation).toHaveBeenCalledWith('t1', { roles: ['viewer', 'operator'], note: undefined, expiresInDays: 7 }));
-    expect(((await screen.findByLabelText(/shown only now/)) as HTMLInputElement).value).toBe(`https://aftory.test/invite#token=${'T'.repeat(43)}`);
+    await vi.waitFor(() =>
+      expect(api.createInvitation).toHaveBeenCalledWith('t1', {
+        ...jan,
+        roles: ['viewer', 'operator'],
+        note: undefined,
+        expiresInDays: 7,
+        language: 'en',
+      }),
+    );
+    expect((await screen.findByLabelText<HTMLInputElement>('Invitation link for Jan Kowalski. It is shown only now and cannot be recovered.')).value).toBe(
+      `https://aftory.test/invite#token=${'T'.repeat(43)}`,
+    );
+    expect(screen.getByText('Also sent to jan@acme.example.')).toBeTruthy();
+    expect(screen.getByLabelText<HTMLInputElement>('First name').value).toBe('');
+  });
+
+  it('says why the e-mail did not go out, and that the link has to be passed on', async () => {
+    const answers = [
+      issued({
+        status: 'failed',
+        address: jan.email,
+        reason: 'recipient_refused',
+      }),
+      issued({ status: 'off', address: jan.email, reason: 'no_mailbox' }, true),
+      issued({ status: 'off', address: jan.email, reason: 'no_public_url' }),
+    ];
+    renderMembers(
+      ['administrator'],
+      client({
+        createInvitation: vi.fn(() => Promise.resolve(answers.shift() ?? issued())),
+      }),
+    );
+    await screen.findByText('Olga');
+    const create = () => {
+      fill(person);
+      fireEvent.click(screen.getByRole('button', { name: 'Create invitation link' }));
+    };
+
+    create();
+    expect(await screen.findByText(/did not go out, so pass the link on yourself\. The mail server does not accept this recipient/)).toBeTruthy();
+    create();
+    expect((await screen.findByRole('link', { name: 'Set up mail' })).getAttribute('href')).toBe('/administration/mail');
+    expect(screen.getByText(/already has an account in Aftory/)).toBeTruthy();
+    create();
+    expect(await screen.findByText(/AFTORY_PUBLIC_URL/)).toBeTruthy();
+  });
+
+  it('explains a login that is taken, already invited or malformed', async () => {
+    const refusals = [
+      new ApiError(409, undefined, undefined, 'login_taken'),
+      new ApiError(409, undefined, undefined, 'already_invited'),
+      new ApiError(400, undefined, { login: ['no'] }),
+    ];
+    renderMembers(
+      ['administrator'],
+      client({
+        createInvitation: vi.fn(() => Promise.reject(refusals.shift())),
+      }),
+    );
+    await screen.findByText('Olga');
+    fill(person);
+
+    for (const text of [/already has this login/, /already waiting below/, /A login is an e-mail address, or/]) {
+      fireEvent.click(screen.getByRole('button', { name: 'Create invitation link' }));
+      expect(await screen.findByText(text)).toBeTruthy();
+    }
+    expect(screen.getByLabelText<HTMLInputElement>('First name').value).toBe('Jan');
+  });
+
+  it('shows whom an invitation waits for, makes a new link and withdraws it after a confirmation', async () => {
+    const api = renderMembers(['administrator'], client({ listInvitations: vi.fn(() => Promise.resolve([waiting])) }));
+
+    expect(await screen.findByText('Jan Kowalski')).toBeTruthy();
+    expect(screen.getByText('jkowalski · jan@acme.example')).toBeTruthy();
+    expect(screen.getByText(/Expired/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'New link' }));
+    expect(await screen.findByText('Also sent to jan@acme.example.')).toBeTruthy();
+    expect(api.renewInvitation).toHaveBeenCalledWith('t1', 'i1', 'en');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Withdraw' }));
+    expect(api.withdrawInvitation).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm withdrawing' }));
+    await vi.waitFor(() => expect(api.withdrawInvitation).toHaveBeenCalledWith('t1', 'i1'));
+    await vi.waitFor(() => expect(api.listInvitations).toHaveBeenCalledTimes(3));
+    expect(screen.queryByText('Also sent to jan@acme.example.')).toBeNull();
+  });
+
+  it('gives a security manager the pending list without its actions', async () => {
+    renderMembers(['security-manager'], client({ listInvitations: vi.fn(() => Promise.resolve([waiting])) }));
+
+    expect(await screen.findByText('Jan Kowalski')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'New link' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Withdraw' })).toBeNull();
   });
 
   it('refuses an invitation without roles before calling the API', async () => {
     const api = renderMembers(['administrator']);
     await screen.findByText('Olga');
 
+    fill(person);
     fireEvent.click(screen.getByLabelText('Viewer'));
     fireEvent.click(screen.getByRole('button', { name: 'Create invitation link' }));
 

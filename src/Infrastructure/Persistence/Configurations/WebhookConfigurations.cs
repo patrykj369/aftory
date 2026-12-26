@@ -75,3 +75,29 @@ internal sealed class WebhookSignalConfiguration : IEntityTypeConfiguration<Webh
         b.HasIndex(x => new { x.TenantId, x.Key }).IsUnique().HasFilter("cleared_at IS NULL");
     }
 }
+
+internal sealed class OrganisationMailboxConfiguration : IEntityTypeConfiguration<OrganisationMailbox>
+{
+    public void Configure(EntityTypeBuilder<OrganisationMailbox> b)
+    {
+        b.ToTable("organisation_mailboxes", t =>
+        {
+            t.HasCheckConstraint("ck_organisation_mailboxes_port", "port BETWEEN 1 AND 65535");
+            // A password never travels unencrypted (PSCP-158).
+            t.HasCheckConstraint("ck_organisation_mailboxes_password", "password_protected IS NULL OR (start_tls AND user_name IS NOT NULL)");
+        });
+        b.HasKey(x => x.TenantId);
+        b.Property(x => x.TenantId).HasColumnName("tenant_id").ValueGeneratedNever();
+        b.Property(x => x.Host).HasColumnName("host").HasMaxLength(253);
+        b.Property(x => x.Port).HasColumnName("port");
+        b.Property(x => x.StartTls).HasColumnName("start_tls");
+        b.Property(x => x.UserName).HasColumnName("user_name").HasMaxLength(254);
+        b.Property(x => x.PasswordProtected).HasColumnName("password_protected").HasMaxLength(4000);
+        b.Property(x => x.FromAddress).HasColumnName("from_address").HasMaxLength(254);
+        b.Property(x => x.FromName).HasColumnName("from_name").HasMaxLength(100);
+        b.Property(x => x.ReplyTo).HasColumnName("reply_to").HasMaxLength(254);
+        b.Property(x => x.UpdatedAt).HasColumnName("updated_at");
+        b.Property(x => x.UpdatedBy).HasColumnName("updated_by");
+        b.HasOne<Domain.Identity.Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
+    }
+}

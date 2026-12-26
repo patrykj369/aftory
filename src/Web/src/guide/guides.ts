@@ -202,11 +202,11 @@ export const guides: readonly Guide[] = [
         'invite-title',
         [
           'Invite one person',
-          'Tick the roles and press [invite.create]. [role.operator] works on data, [role.viewer] only reads. Copy the link at once, because it is shown one time only, and send it to that one person. Without a company sign-in the person sets a password of their own; if they lose it, [members.passwordLink] next to them gives a new link. Where the server is connected to a Windows domain, people can use their Windows login instead.',
+          'Give the first name, last name, e-mail address and login, tick the roles and press [invite.create]. [role.operator] works on data, [role.viewer] only reads. The person opens the link and only sets a password. With a mailbox set up the link goes to their address by itself; otherwise copy it at once, because it is shown one time only. If they lose the password, [members.passwordLink] next to them gives a new link. Where the server is connected to a Windows domain, people can use their Windows login instead.',
         ],
         [
           'Zaproś jedną osobę',
-          'Zaznacz role i naciśnij [invite.create]. Rola [role.operator] pozwala pracować na danych, a [role.viewer] tylko je czytać. Skopiuj link od razu, bo widać go tylko raz, i wyślij go tej jednej osobie. Gdy firma nie ma własnego logowania, osoba ustawia swoje hasło, a jeśli je zgubi, wydasz jej przy nazwisku [members.passwordLink]. Gdy serwer jest połączony z domeną Windows, można zamiast tego użyć loginu do Windows.',
+          'Podaj imię, nazwisko, e-mail i login, zaznacz role i naciśnij [invite.create]. Rola [role.operator] pozwala pracować na danych, a [role.viewer] tylko je czytać. Zaproszona osoba otwiera link i tylko ustawia hasło. Gdy skrzynka jest ustawiona, link sam idzie na jej adres; bez niej skopiuj go od razu, bo widać go tylko raz. Jeśli ta osoba zgubi hasło, wydasz jej przy nazwisku [members.passwordLink]. Gdy serwer jest połączony z domeną Windows, można zamiast tego użyć loginu do Windows.',
         ],
         { unfold: true },
       ),
@@ -1815,6 +1815,43 @@ export const guides: readonly Guide[] = [
     ],
   },
   {
+    id: 'mail',
+    topic: 'organisation',
+    roles: ['administrator'],
+    title: { en: 'Set up the mailbox', pl: 'Ustaw skrzynkę pocztową' },
+    lead: {
+      en: 'Let Aftory e-mail invitations, links for a new password, alerts and customer notices.',
+      pl: 'Pozwól Aftory wysyłać e-mailem zaproszenia, linki do nowego hasła, alerty i komunikaty do klientów.',
+    },
+    steps: [
+      step(
+        '/administration/mail',
+        'mail-title',
+        [
+          'Give the mail server and the sender',
+          'Your mail provider or IT department knows the server name, the user name and the password. [mail.fromAddress] is what recipients see. The password is stored encrypted and never shown again.',
+        ],
+        [
+          'Podaj serwer pocztowy i nadawcę',
+          'Nazwę serwera, użytkownika i hasło zna dostawca poczty albo dział IT. [mail.fromAddress] widzą odbiorcy. Hasło jest przechowywane w postaci zaszyfrowanej i nigdy więcej nie jest pokazywane.',
+        ],
+      ),
+      step(
+        '/administration/mail',
+        'mail-title',
+        [
+          'Check with a test message',
+          'Type your own address in [mail.testTo] and press [mail.save]. Aftory saves the settings only when the server takes the message, and otherwise says what was wrong. See whether it arrived, also among the spam.',
+        ],
+        [
+          'Sprawdź wiadomością próbną',
+          'Wpisz swój adres w polu [mail.testTo] i naciśnij [mail.save]. Aftory zapisze ustawienia tylko wtedy, gdy serwer przyjmie wiadomość, a w przeciwnym razie powie, co jest nie tak. Sprawdź, czy dotarła, także w spamie.',
+        ],
+      ),
+    ],
+  },
+
+  {
     id: 'api-token',
     topic: 'organisation',
     title: { en: 'Read data with a script', pl: 'Czytaj dane ze skryptu' },
@@ -1939,7 +1976,12 @@ const holds = (roles: readonly Role[], wanted?: readonly Role[]) => !wanted || w
 
 /** The guides somebody with these roles can carry out, each with the steps that are theirs. */
 export const guidesFor = (roles: readonly Role[]): Guide[] =>
-  guides.filter((g) => holds(roles, g.roles)).map((g) => ({ ...g, steps: g.steps.filter((s) => holds(roles, s.roles)) }));
+  guides
+    .filter((g) => holds(roles, g.roles))
+    .map((g) => ({
+      ...g,
+      steps: g.steps.filter((s) => holds(roles, s.roles)),
+    }));
 
 const patterns = new Map<string, RegExp>();
 const pathOf = (address: string) => address.split('?')[0] ?? '';

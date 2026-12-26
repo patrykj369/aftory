@@ -46,7 +46,7 @@ public class SessionSecurityTests(PostgresApiFactory factory) : IClassFixture<Po
         var client = factory.CreateBrowserClient();
         await client.GetAsync(U($"{PostgresApiFactory.TestSignInPath}?userId={admin}"));
 
-        var response = await client.PostAsJsonAsync(U("/api/v1/tenant/invitations"), new { roles = new[] { "viewer" } });
+        var response = await client.PostAsJsonAsync(U("/api/v1/tenant/invitations"), IdentityFixture.Invitation("viewer"));
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
         Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
@@ -64,7 +64,7 @@ public class SessionSecurityTests(PostgresApiFactory factory) : IClassFixture<Po
         await client.GetAsync(U($"{PostgresApiFactory.TestSignInPath}?userId={admin}"));
         client.DefaultRequestHeaders.Add("X-CSRF-TOKEN", stolen);
 
-        var response = await client.PostAsJsonAsync(U("/api/v1/tenant/invitations"), new { roles = new[] { "viewer" } });
+        var response = await client.PostAsJsonAsync(U("/api/v1/tenant/invitations"), IdentityFixture.Invitation("viewer"));
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }
@@ -121,7 +121,7 @@ public class SessionSecurityTests(PostgresApiFactory factory) : IClassFixture<Po
         var tenant = await factory.TenantAsync(admin);
         var adminClient = await factory.SessionAsync(admin);
 
-        var created = await adminClient.PostAsJsonAsync(U("/api/v1/tenant/invitations"), new { roles = new[] { "operator", "viewer" }, note = "QA" });
+        var created = await adminClient.PostAsJsonAsync(U("/api/v1/tenant/invitations"), IdentityFixture.Invitation("operator", "viewer"));
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
         var issued = (await created.Content.ReadFromJsonAsync<Issued>())!;
 
@@ -147,7 +147,7 @@ public class SessionSecurityTests(PostgresApiFactory factory) : IClassFixture<Po
         var admin = await factory.UserAsync("admin");
         var joiner = await factory.UserAsync("joiner");
         await factory.TenantAsync(admin);
-        var created = await (await factory.SessionAsync(admin)).PostAsJsonAsync(U("/api/v1/tenant/invitations"), new { roles = new[] { "viewer" } });
+        var created = await (await factory.SessionAsync(admin)).PostAsJsonAsync(U("/api/v1/tenant/invitations"), IdentityFixture.Invitation("viewer"));
         var issued = (await created.Content.ReadFromJsonAsync<Issued>())!;
         await using (var scope = factory.Services.CreateCrossTenantScope())
         {
@@ -174,7 +174,7 @@ public class SessionSecurityTests(PostgresApiFactory factory) : IClassFixture<Po
         var adminClient = await factory.SessionAsync(admin);
         var memberClient = await factory.SessionAsync(member);
 
-        var again = (await (await adminClient.PostAsJsonAsync(U("/api/v1/tenant/invitations"), new { roles = new[] { "operator" } })).Content.ReadFromJsonAsync<Issued>())!;
+        var again = (await (await adminClient.PostAsJsonAsync(U("/api/v1/tenant/invitations"), IdentityFixture.Invitation("operator"))).Content.ReadFromJsonAsync<Issued>())!;
         Assert.Equal(HttpStatusCode.Conflict, (await memberClient.PostAsJsonAsync(U("/api/v1/invitations/accept"), new { token = again.Token })).StatusCode);
 
         await adminClient.PostAsync(U($"/api/v1/tenant/members/{member}/revoke"), null);

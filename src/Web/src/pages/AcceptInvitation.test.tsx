@@ -2,13 +2,33 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../api/client';
-import type { Me, SignInMethods } from '../api/identity';
+import type { Me, OpenInvitation, SignInMethods } from '../api/identity';
 import { I18nProvider } from '../i18n/I18nProvider';
 import { SessionProvider } from '../session/SessionProvider';
 import { AcceptInvitation } from './AcceptInvitation';
 
 const provider: SignInMethods = { provider: true, password: false, passwordMinLength: 15 };
 const token = 'a'.repeat(43);
+const nobody: OpenInvitation = {
+  organisation: 'Acme',
+  person: null,
+  hasAccount: false,
+};
+const jan: OpenInvitation = {
+  organisation: 'Acme',
+  person: {
+    firstName: 'Jan',
+    lastName: 'Kowalski',
+    email: 'jan@acme.example',
+    login: 'jkowalski',
+  },
+  hasAccount: false,
+};
+const local: SignInMethods = {
+  provider: false,
+  password: true,
+  passwordMinLength: 15,
+};
 const me: Me = { user: { id: 'u1', displayName: 'Olga', email: null }, memberships: [] };
 
 beforeEach(() => {
@@ -17,8 +37,9 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-const passwords = (methods = provider) => ({
+const passwords = (methods = provider, invitation: OpenInvitation = nobody) => ({
   fetchSignInMethods: vi.fn(() => Promise.resolve(methods)),
+  openInvitation: vi.fn(() => Promise.resolve(invitation)),
   signInWithPassword: vi.fn(() => Promise.resolve()),
   registerWithInvitation: vi.fn(() => Promise.resolve()),
   resetPassword: vi.fn(() => Promise.resolve()),
@@ -109,7 +130,9 @@ describe('AcceptInvitation', () => {
     const { accept } = renderPage(() => (signedIn ? Promise.resolve(me) : Promise.reject(new ApiError(401))), undefined, client);
 
     fireEvent.click(await screen.findByRole('button', { name: 'I already have an account' }));
-    fireEvent.change(screen.getByLabelText('E-mail'), { target: { value: 'anna@halvorn.example' } });
+    fireEvent.change(screen.getByLabelText('E-mail or login'), {
+      target: { value: 'anna@halvorn.example' },
+    });
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'trzy koty i jedna drabina' } });
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
 
@@ -133,5 +156,79 @@ describe('AcceptInvitation', () => {
 
     expect(await screen.findByText('Acme')).toBeTruthy();
     expect(accept).toHaveBeenCalledWith(token);
+  });
+
+  it('asks a named person for a password and nothing else', async () => {
+    const client = passwords(local, jan);
+    let signedIn = false;
+    client.registerWithInvitation.mockImplementation(() => {
+      signedIn = true;
+      return Promise.resolve();
+    });
+    renderPage(() => (signedIn ? Promise.resolve(me) : Promise.reject(new ApiError(401))), undefined, client);
+
+    expect(await screen.findByRole('heading', { name: 'Join Acme' })).toBeTruthy();
+    expect(screen.getByText('Hello Jan Kowalski!')).toBeTruthy();
+    const login = await screen.findByLabelText<HTMLInputElement>('Login');
+    expect([login.value, login.readOnly]).toEqual(['jkowalski', true]);
+    expect(screen.queryByLabelText('Name')).toBeNull();
+    expect(screen.queryByLabelText('E-mail')).toBeNull();
+    fireEvent.change(screen.getByLabelText('New password'), {
+      target: { value: 'trzy koty i jedna drabina' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Set the password and join' }));
+
+    await waitFor(() => expect(window.location.pathname).toBe('/'));
+    expect(client.registerWithInvitation).toHaveBeenCalledWith({
+      token,
+      password: 'trzy koty i jedna drabina',
+    });
+  });
+
+  it('sends a person who already has an account to sign in with it', async () => {
+    renderPage(() => Promise.reject(new ApiError(401)), undefined, passwords(local, { ...jan, hasAccount: true }));
+
+    expect((await screen.findByLabelText<HTMLInputElement>('E-mail or login')).value).toBe('jkowalski');
+    expect(screen.getByText(/already have an account in Aftory/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Set the password and join' })).toBeNull();
+  });
+
+  it('does not use up an invitation for somebody else when its author opens it', async () => {
+    const { accept } = renderPage(() => Promise.resolve(me), undefined, passwords(local, jan));
+
+    expect(await screen.findByText('This invitation is for Jan Kowalski, and you are signed in as Olga.')).toBeTruthy();
+    expect(accept).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Join as Olga' }));
+
+    expect(await screen.findByText('Acme')).toBeTruthy();
+    expect(accept).toHaveBeenCalledWith(token);
+  });
+
+  it('accepts at once for the invited person, and after coming back from signing in', async () => {
+    const first = renderPage(
+      () =>
+        Promise.resolve({
+          ...me,
+          user: { ...me.user, email: 'Jan@acme.example' },
+        }),
+      undefined,
+      passwords(local, jan),
+    );
+    await waitFor(() => expect(first.accept).toHaveBeenCalledTimes(1));
+    cleanup();
+
+    window.history.replaceState(null, '', '/invite');
+    window.sessionStorage.setItem('aftory.pendingInvitation', token);
+    const second = renderPage(() => Promise.resolve(me), undefined, passwords(provider, jan));
+    await waitFor(() => expect(second.accept).toHaveBeenCalledTimes(1));
+  });
+
+  it('does not offer a password for an invitation that no longer works', async () => {
+    const client = passwords(local);
+    client.openInvitation.mockImplementation(() => Promise.reject(new ApiError(400)));
+    renderPage(() => Promise.reject(new ApiError(401)), undefined, client);
+
+    expect(await screen.findByText(/invalid, already used or expired/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Create the account and join' })).toBeNull();
   });
 });

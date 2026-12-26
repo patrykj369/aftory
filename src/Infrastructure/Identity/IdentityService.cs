@@ -20,6 +20,8 @@ public enum IdentityError
     InvalidRoles,
     Conflict,
     ManagedByIdpMapping,
+    LoginTaken,
+    AlreadyInvited,
 }
 
 public sealed record Result<T>(T? Value, IdentityError Error)
@@ -36,12 +38,15 @@ public static class Result
 public sealed record MembershipView(Guid TenantId, string TenantSlug, string TenantName, Role Roles);
 
 public sealed record MemberView(Guid UserId, string? DisplayName, string? Email, Role Roles, MembershipStatus Status,
-    DateTimeOffset CreatedAt, DateTimeOffset? RevokedAt, MembershipSource Source, string Issuer, DateTimeOffset? LockedUntil);
+    DateTimeOffset CreatedAt, DateTimeOffset? RevokedAt, MembershipSource Source, string Issuer, DateTimeOffset? LockedUntil, string? Login);
 
-public sealed record IssuedInvitation(Guid Id, Guid TenantId, string Token, Role Roles, DateTimeOffset ExpiresAt);
+/// <summary>HasAccount: somebody already signs in with this login, so the invited person joins with the password they have.</summary>
+public sealed record IssuedInvitation(Guid Id, Guid TenantId, string Token, InvitedPerson? Person, Role Roles, DateTimeOffset ExpiresAt, bool HasAccount);
 
-public sealed record InvitationView(Guid Id, Role Roles, string? Note, DateTimeOffset CreatedAt, DateTimeOffset ExpiresAt,
-    DateTimeOffset? AcceptedAt);
+public sealed record InvitationView(Guid Id, InvitedPerson? Person, Role Roles, string? Note, DateTimeOffset CreatedAt, DateTimeOffset ExpiresAt, bool Expired);
+
+/// <summary>What the page behind an invitation link shows to whoever holds the link.</summary>
+public sealed record OpenInvitation(string Organisation, InvitedPerson? Person, bool HasAccount);
 
 /// <summary>
 /// Users, memberships and invitations (FR-001–003). Tenant-scoped operations run inside the
@@ -129,23 +134,26 @@ public sealed partial class IdentityService(AftoryDbContext db, TenantScope scop
             .OrderBy(x => x.m.Status).ThenBy(x => x.u.DisplayName).ThenBy(x => x.u.Id)
             .GroupJoin(db.LocalAccounts, x => x.u.Id, a => a.UserId, (x, a) => new { x.m, x.u, a })
             .SelectMany(x => x.a.DefaultIfEmpty(), (x, a) => new MemberView(x.u.Id, x.u.DisplayName, x.u.Email, x.m.Roles, x.m.Status, x.m.CreatedAt, x.m.RevokedAt,
-                x.m.Source, x.u.Issuer, a == null ? null : a.LockedUntil))
+                x.m.Source, x.u.Issuer, a == null ? null : a.LockedUntil, a == null ? null : a.Login))
             .ToListAsync(ct);
 
+    /// <summary>Invitations nobody has accepted. Expired ones stay on the list while they name a person: somebody still waits for a link.</summary>
     public async Task<IReadOnlyList<InvitationView>> PendingInvitationsAsync(CancellationToken ct)
     {
         var now = clock.UtcNow;
-        return await db.Invitations.AsNoTracking()
-            .Where(i => i.AcceptedAt == null && i.ExpiresAt > now)
-            .OrderByDescending(i => i.CreatedAt)
-            .Select(i => new InvitationView(i.Id, i.Roles, i.Note, i.CreatedAt, i.ExpiresAt, i.AcceptedAt))
-            .ToListAsync(ct);
+        var open = await db.Invitations.AsNoTracking()
+            .Where(i => i.AcceptedAt == null && (i.ExpiresAt > now || i.Email != null))
+            .OrderByDescending(i => i.CreatedAt).ToListAsync(ct);
+        return [.. open.Select(i => new InvitationView(i.Id, i.Person, i.Roles, i.Note, i.CreatedAt, i.ExpiresAt, i.ExpiresAt <= now))];
     }
 
-    /// <summary>Platform-operator command: a new tenant with a single administrator invitation, no data access for the operator.</summary>
-    public async Task<Result<IssuedInvitation>> CreateTenantAsync(string slug, string name, CancellationToken ct)
+    /// <summary>
+    /// Platform-operator command: a new tenant with a single administrator invitation, no data access for the operator. Without
+    /// <paramref name="administrator"/> whoever opens the link introduces themselves.
+    /// </summary>
+    public async Task<Result<IssuedInvitation>> CreateTenantAsync(string slug, string name, InvitedPerson? administrator, CancellationToken ct)
     {
-        if (!SlugPattern().IsMatch(slug) || string.IsNullOrWhiteSpace(name) || name.Length > 200)
+        if (!SlugPattern().IsMatch(slug) || string.IsNullOrWhiteSpace(name) || name.Length > 200 || name.Any(char.IsControl))
         {
             return Result.Fail<IssuedInvitation>(IdentityError.InvalidRoles);
         }
@@ -159,7 +167,7 @@ public sealed partial class IdentityService(AftoryDbContext db, TenantScope scop
         using var crossTenant = scope.CrossTenant();
         var tenant = new Tenant { Id = Guid.CreateVersion7(), Slug = slug, Name = name.Trim(), CreatedAt = clock.UtcNow };
         db.Tenants.Add(tenant);
-        var issued = AddInvitation(tenant.Id, Role.Administrator, "Initial administrator", null, DefaultInvitationLifetime);
+        var issued = AddInvitation(tenant.Id, administrator, Role.Administrator, "Initial administrator", null, DefaultInvitationLifetime, await HasAccountAsync(administrator, ct));
         audit.Add("tenant.created", tenant.Id, objectType: "tenant", objectId: tenant.Id.ToString(), details: new { slug });
         audit.Add("invitation.created", tenant.Id, objectType: "invitation", objectId: issued.Id.ToString(), details: new { roles = Roles.Names(Role.Administrator) });
         await db.SaveChangesAsync(ct);
@@ -167,7 +175,7 @@ public sealed partial class IdentityService(AftoryDbContext db, TenantScope scop
         return Result.Success<IssuedInvitation>(issued);
     }
 
-    public async Task<Result<IssuedInvitation>> InviteAsync(Guid tenantId, Guid invitedBy, Role roles, string? note, TimeSpan? lifetime, CancellationToken ct)
+    public async Task<Result<IssuedInvitation>> InviteAsync(Guid tenantId, Guid invitedBy, InvitedPerson? person, Role roles, string? note, TimeSpan? lifetime, CancellationToken ct)
     {
         var life = lifetime ?? DefaultInvitationLifetime;
         if (!Roles.IsValid(roles) || life <= TimeSpan.Zero || life > MaxInvitationLifetime || note is { Length: > 200 })
@@ -175,7 +183,22 @@ public sealed partial class IdentityService(AftoryDbContext db, TenantScope scop
             return Result.Fail<IssuedInvitation>(IdentityError.InvalidRoles);
         }
 
-        var issued = AddInvitation(tenantId, roles, note, invitedBy, life);
+        if (person is not null)
+        {
+            // A login names one person. Somebody who has an account elsewhere on this installation, or belonged here before,
+            // may be invited and joins with it; somebody who is a member already may not.
+            if (await db.Memberships.Where(m => m.Status == MembershipStatus.Active).AnyAsync(m => db.LocalAccounts.Any(a => a.UserId == m.UserId && a.Login == person.Login), ct))
+            {
+                return Result.Fail<IssuedInvitation>(IdentityError.LoginTaken);
+            }
+
+            if (await db.Invitations.AnyAsync(i => i.AcceptedAt == null && i.Login == person.Login, ct))
+            {
+                return Result.Fail<IssuedInvitation>(IdentityError.AlreadyInvited);
+            }
+        }
+
+        var issued = AddInvitation(tenantId, person, roles, note, invitedBy, life, await HasAccountAsync(person, ct));
         audit.Add("invitation.created", tenantId, objectType: "invitation", objectId: issued.Id.ToString(),
             details: new { roles = Roles.Names(roles), expiresAt = issued.ExpiresAt });
         await db.SaveChangesAsync(ct);
@@ -183,19 +206,66 @@ public sealed partial class IdentityService(AftoryDbContext db, TenantScope scop
         return Result.Success<IssuedInvitation>(issued);
     }
 
-    /// <summary>Whether a token opens an invitation right now. Changes nothing; the answer is the same for unknown, used and expired ones.</summary>
-    public async Task<bool> InvitationIsOpenAsync(string token, CancellationToken ct)
+    /// <summary>A new link for an invitation nobody has accepted, valid as long as the first one was; the old link stops working.</summary>
+    public async Task<Result<IssuedInvitation>> RenewInvitationAsync(Guid tenantId, Guid id, CancellationToken ct)
     {
-        if (!InvitationTokens.LooksValid(token))
+        var token = InvitationTokens.Create();
+        var hash = InvitationTokens.Hash(token);
+        if (await db.Invitations.AsNoTracking().SingleOrDefaultAsync(i => i.Id == id && i.AcceptedAt == null, ct) is not { } invitation)
+        {
+            return Result.Fail<IssuedInvitation>(IdentityError.NotFound);
+        }
+
+        var lifetime = invitation.ExpiresAt - invitation.CreatedAt;
+        var now = clock.UtcNow;
+        var expires = now + (lifetime < MaxInvitationLifetime ? lifetime : MaxInvitationLifetime);
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        // Conditional: an invitation accepted at this very moment stays accepted.
+        if (await db.Invitations.Where(i => i.Id == id && i.AcceptedAt == null)
+            .ExecuteUpdateAsync(s => s.SetProperty(i => i.TokenHash, hash).SetProperty(i => i.CreatedAt, now).SetProperty(i => i.ExpiresAt, expires), ct) != 1)
+        {
+            return Result.Fail<IssuedInvitation>(IdentityError.NotFound);
+        }
+
+        audit.Add("invitation.renewed", tenantId, objectType: "invitation", objectId: id.ToString(), details: new { expiresAt = expires });
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return Result.Success<IssuedInvitation>(new IssuedInvitation(id, tenantId, token, invitation.Person, invitation.Roles, expires, await HasAccountAsync(invitation.Person, ct)));
+    }
+
+    /// <summary>Takes an invitation back: its link stops working and the invited person's data is removed. The audit log keeps that it was there.</summary>
+    public async Task<bool> WithdrawInvitationAsync(Guid tenantId, Guid id, CancellationToken ct)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        if (await db.Invitations.Where(i => i.Id == id && i.AcceptedAt == null).ExecuteDeleteAsync(ct) != 1)
         {
             return false;
         }
 
-        var hash = InvitationTokens.Hash(token);
+        audit.Add("invitation.withdrawn", tenantId, objectType: "invitation", objectId: id.ToString());
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return true;
+    }
+
+    /// <summary>What a token opens right now, or null. Changes nothing; the answer is the same for unknown, used and expired ones.</summary>
+    public async Task<OpenInvitation?> OpenInvitationAsync(string? token, CancellationToken ct)
+    {
+        if (!InvitationTokens.LooksValid(token))
+        {
+            return null;
+        }
+
+        var hash = InvitationTokens.Hash(token!);
         var now = clock.UtcNow;
         using var crossTenant = scope.CrossTenant();
-        return await db.Invitations.IgnoreQueryFilters().AnyAsync(i => i.TokenHash == hash && i.AcceptedAt == null && i.ExpiresAt > now, ct);
+        var found = await db.Invitations.IgnoreQueryFilters().AsNoTracking().Where(i => i.TokenHash == hash && i.AcceptedAt == null && i.ExpiresAt > now)
+            .Join(db.Tenants, i => i.TenantId, t => t.Id, (i, t) => new { Invitation = i, t.Name }).SingleOrDefaultAsync(ct);
+        return found is null ? null : new OpenInvitation(found.Name, found.Invitation.Person, await HasAccountAsync(found.Invitation.Person, ct));
     }
+
+    private async Task<bool> HasAccountAsync(InvitedPerson? person, CancellationToken ct) =>
+        person is not null && await db.LocalAccounts.AnyAsync(a => a.Login == person.Login, ct);
 
     /// <summary>
     /// Accepts an invitation for the signed-in user. Single use: the invitation is claimed with a
@@ -245,7 +315,10 @@ public sealed partial class IdentityService(AftoryDbContext db, TenantScope scop
 
         var claimed = await db.Invitations.IgnoreQueryFilters()
             .Where(i => i.Id == invitation.Id && i.AcceptedAt == null)
-            .ExecuteUpdateAsync(s => s.SetProperty(i => i.AcceptedAt, now).SetProperty(i => i.AcceptedBy, userId), ct);
+            .ExecuteUpdateAsync(s => s.SetProperty(i => i.AcceptedAt, now).SetProperty(i => i.AcceptedBy, userId)
+                // Their account holds these from now on.
+                .SetProperty(i => i.FirstName, (string?)null).SetProperty(i => i.LastName, (string?)null)
+                .SetProperty(i => i.Email, (string?)null).SetProperty(i => i.Login, (string?)null), ct);
         if (claimed != 1)
         {
             return Result.Fail<MembershipView>(IdentityError.InvalidInvitation);
@@ -359,7 +432,7 @@ public sealed partial class IdentityService(AftoryDbContext db, TenantScope scop
     private async Task<MemberView> MemberAsync(Guid userId, CancellationToken ct) =>
         (await MembersAsync(ct)).Single(m => m.UserId == userId);
 
-    private IssuedInvitation AddInvitation(Guid tenantId, Role roles, string? note, Guid? createdBy, TimeSpan lifetime)
+    private IssuedInvitation AddInvitation(Guid tenantId, InvitedPerson? person, Role roles, string? note, Guid? createdBy, TimeSpan lifetime, bool hasAccount)
     {
         var token = InvitationTokens.Create();
         var now = clock.UtcNow;
@@ -370,12 +443,16 @@ public sealed partial class IdentityService(AftoryDbContext db, TenantScope scop
             TokenHash = InvitationTokens.Hash(token),
             Roles = roles,
             Note = string.IsNullOrWhiteSpace(note) ? null : note.Trim(),
+            FirstName = person?.FirstName,
+            LastName = person?.LastName,
+            Email = person?.Email,
+            Login = person?.Login,
             CreatedBy = createdBy,
             CreatedAt = now,
             ExpiresAt = now + lifetime,
         };
         db.Invitations.Add(invitation);
-        return new IssuedInvitation(invitation.Id, tenantId, token, roles, invitation.ExpiresAt);
+        return new IssuedInvitation(invitation.Id, tenantId, token, person, roles, invitation.ExpiresAt, hasAccount);
     }
 
     private static string? Truncate(string? value, int max) =>

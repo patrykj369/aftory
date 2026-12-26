@@ -227,12 +227,16 @@ internal static class NoticeEndpoints
             .WithName("RetryCustomerNoticeDelivery").WithTags("Customer notices").RequireTenant(Managers);
 
         app.MapGet("/api/v1/customer-notice-settings", async (CommunicationService notices, NoticeMailer mailer, CancellationToken ct) =>
-                TypedResults.Ok(ToDto(await notices.SettingsAsync(ct), mailer)))
+                TypedResults.Ok(ToDto(await notices.SettingsAsync(ct), await mailer.SenderAsync(ct))))
             .WithName("GetCustomerNoticeSettings").WithTags("Customer notices").RequireTenant(Writers);
 
         app.MapPut("/api/v1/customer-notice-settings", async (SettingsBody body, MemberContext member, CommunicationService notices, NoticeMailer mailer,
-                CancellationToken ct) => Answer(await notices.SetSettingsAsync(new SettingsInput(body.SenderIds, body.TwoPersonApproval, body.AutoPropose,
-                body.ProposeFrom, body.Revision), member.UserId, ct), s => ToDto(s, mailer)))
+                CancellationToken ct) =>
+            {
+                var sender = await mailer.SenderAsync(ct);
+                return Answer(await notices.SetSettingsAsync(new SettingsInput(body.SenderIds, body.TwoPersonApproval, body.AutoPropose,
+                    body.ProposeFrom, body.Revision), member.UserId, ct), s => ToDto(s, sender));
+            })
             .WithName("SetCustomerNoticeSettings").WithTags("Customer notices").RequireTenant(Administrators);
 
         return app;
@@ -287,6 +291,6 @@ internal static class NoticeEndpoints
             x.ContactName, x.ContactHint, x.Delivery.Language, SnakeEnumPublic.ToWire(x.Delivery.Status), x.Delivery.Attempts, x.Delivery.Round,
             x.Delivery.CreatedAt, x.Delivery.SentAt, x.Delivery.LastError))], VulnerabilityListEndpoints.ToDto(d.Linked));
 
-    private static SettingsDto ToDto(CommunicationSettings s, NoticeMailer mailer) => new(s.SenderIds, s.TwoPersonApproval, s.AutoPropose,
-        AlertWire.Priority(s.ProposeFrom), s.Revision, mailer.Available, mailer.Available ? mailer.Sender : null);
+    private static SettingsDto ToDto(CommunicationSettings s, string? sender) => new(s.SenderIds, s.TwoPersonApproval, s.AutoPropose,
+        AlertWire.Priority(s.ProposeFrom), s.Revision, sender is not null, sender);
 }

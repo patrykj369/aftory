@@ -23,8 +23,7 @@ public sealed partial class LocalAccountService
     {
         if (domain.Enabled)
         {
-            var name = LocalAccount.NormaliseLogin(login);
-            var account = name is null ? null : await db.LocalAccounts.AsNoTracking().SingleOrDefaultAsync(a => a.Login == name, ct);
+            var account = await FindAccountAsync(login, ct);
             if (account?.PasswordHash is null || !options.Enabled)
             {
                 var linked = account?.DomainAccount is null ? null : account;
@@ -99,7 +98,9 @@ public sealed partial class LocalAccountService
         {
             var known = account ?? await db.Users.Where(u => u.Issuer == LocalAccount.DomainIssuer && u.Subject == person.Id.ToString())
                 .Join(db.LocalAccounts, u => u.Id, a => a.UserId, (_, a) => a).AsNoTracking().SingleOrDefaultAsync(ct);
-            var user = await identity.SignInAsync(LocalAccount.DomainIssuer, person.Id.ToString(), person.Email ?? known?.Login, person.DisplayName ?? person.Account, person.Groups, ct);
+            // A domain without an address for the person must not take away the one the invitation gave.
+            var address = person.Email ?? (known is null ? null : await db.Users.Where(u => u.Id == known.UserId).Select(u => u.Email).SingleAsync(ct));
+            var user = await identity.SignInAsync(LocalAccount.DomainIssuer, person.Id.ToString(), address, person.DisplayName ?? person.Account, person.Groups, ct);
             if (known is not null && known.DomainAccount != person.Account)
             {
                 // Renamed in the domain: signing in with the e-mail address has to send the new name.

@@ -625,7 +625,7 @@ public sealed partial class AlertService(AftoryDbContext db, ITenantScope scope,
         var channels = new List<ChannelStatus>();
         foreach (var c in new[] { AlertChannel.InApp, AlertChannel.Email, AlertChannel.Sms })
         {
-            channels.Add(new(AlertWire.Channel(c), options.Available(c), C(c, AlertDeliveryStatus.Sent), C(c, AlertDeliveryStatus.Failed), C(c, AlertDeliveryStatus.Unavailable),
+            channels.Add(new(AlertWire.Channel(c), await sender.AvailableAsync(c, ct), C(c, AlertDeliveryStatus.Sent), C(c, AlertDeliveryStatus.Failed), C(c, AlertDeliveryStatus.Unavailable),
                 C(c, AlertDeliveryStatus.Queued, AlertDeliveryStatus.Retrying, AlertDeliveryStatus.Deferred)));
         }
 
@@ -673,11 +673,14 @@ public sealed partial class AlertService(AftoryDbContext db, ITenantScope scope,
     {
         var rows = await db.AlertContacts.AsNoTracking().Where(c => c.UserId == user).ToListAsync(ct);
         var now = clock.UtcNow;
-        return [.. new[] { AlertChannel.Email, AlertChannel.Sms }.Select(ch =>
+        var views = new List<ContactView>();
+        foreach (var ch in new[] { AlertChannel.Email, AlertChannel.Sms })
         {
             var row = rows.SingleOrDefault(r => r.Channel == ch);
-            return new ContactView(AlertWire.Channel(ch), row?.Hint ?? "", row?.VerifiedAt, row?.CodeHash is not null && row.CodeExpiresAt > now, options.Available(ch));
-        })];
+            views.Add(new(AlertWire.Channel(ch), row?.Hint ?? "", row?.VerifiedAt, row?.CodeHash is not null && row.CodeExpiresAt > now, await sender.AvailableAsync(ch, ct, user)));
+        }
+
+        return views;
     }
 
     /// <summary>Stores a new address (unconfirmed until its code comes back) and sends the code to it.</summary>
@@ -702,7 +705,7 @@ public sealed partial class AlertService(AftoryDbContext db, ITenantScope scope,
             return new(AlertOutcome.Invalid, null, "address", channel == AlertChannel.Email ? "An email address." : "A phone number in international form, for example +48600100200.");
         }
 
-        if (!options.Available(channel))
+        if (!await sender.AvailableAsync(channel, ct, user))
         {
             return new(AlertOutcome.Unavailable, null, null, $"The {channelName} channel is not set up on this installation.");
         }
@@ -730,7 +733,7 @@ public sealed partial class AlertService(AftoryDbContext db, ITenantScope scope,
         row.UpdatedAt = clock.UtcNow;
         try
         {
-            await sender.SendAsync(channel, text, AlertMessage.ForCode(options.Language, code, options.CodeMinutes), ct);
+            await sender.SendAsync(channel, text, AlertMessage.ForCode(options.Language, code, options.CodeMinutes), ct, user);
         }
         catch (AlertSendException ex)
         {
@@ -788,7 +791,7 @@ public sealed partial class AlertService(AftoryDbContext db, ITenantScope scope,
         return removed > 0;
     }
 
-    /// <summary>A test message to the person's own confirmed address: the operator's gateway works end to end.</summary>
+    /// <summary>A test message to the person's own confirmed address: the gateway works end to end.</summary>
     public async Task<AlertResult<bool>> TestContactAsync(Guid user, string channelName, CancellationToken ct)
     {
         if (AlertWire.ParseChannel(channelName) is not { } channel
@@ -799,7 +802,7 @@ public sealed partial class AlertService(AftoryDbContext db, ITenantScope scope,
 
         try
         {
-            await sender.SendAsync(channel, Protector.Unprotect(row.AddressProtected), AlertMessage.ForTest(options.Language), ct);
+            await sender.SendAsync(channel, Protector.Unprotect(row.AddressProtected), AlertMessage.ForTest(options.Language), ct, user);
         }
         catch (AlertSendException ex)
         {

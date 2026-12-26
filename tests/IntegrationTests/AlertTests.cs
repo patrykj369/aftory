@@ -547,7 +547,10 @@ public partial class AlertTests(PostgresApiFactory factory) : IClassFixture<Post
         // Erin follows another product only.
         await RuleAsync(a.Admin.Client, new { name = "Other product", productIds = new[] { otherProduct }, userIds = new[] { erin.Id }, channels = new[] { "email" } });
 
-        var smtpBefore = FakeSmtpServer.Instance.Received.Count;
+        // The mail server is shared with tests that run at the same time: only what went to the people of this test counts.
+        var people = new[] { a.Admin, b.Admin, bob, carol, erin };
+        List<string> Mails() => [.. people.SelectMany(p => FakeSmtpServer.Instance.To(p.Email)).Select(FakeSmtpServer.Text)];
+        var before = people.ToDictionary(p => p.Email, p => FakeSmtpServer.Instance.To(p.Email).Count);
         var id = Unique("OSV-ALERT-");
         await PublishAsync((id, Osv(id, package, "CRITICAL")));
 
@@ -585,7 +588,7 @@ public partial class AlertTests(PostgresApiFactory factory) : IClassFixture<Post
         Assert.Equal(FakeSmsGateway.Authorization, FakeSmsGateway.Instance.To(bob.Phone)[^1].Authorization);
 
         // Nothing about the product, release, component, vulnerability or organisation in what left; the link needs a sign-in.
-        var sent = FakeSmtpServer.Instance.Received.Skip(smtpBefore).Select(FakeSmtpServer.Text)
+        var sent = people.SelectMany(p => FakeSmtpServer.Instance.To(p.Email).Skip(before[p.Email])).Select(FakeSmtpServer.Text)
             .Concat([FakeSmsGateway.Instance.To(bob.Phone)[^1].Text])
             .Concat(FakeWebhookReceiver.Instance.For(hookPath).Select(r => r.Body)).ToList();
         Assert.True(sent.Count >= 4);
@@ -600,7 +603,7 @@ public partial class AlertTests(PostgresApiFactory factory) : IClassFixture<Post
 
         // Replaying everything (a full correlation, a second evaluation) tells nobody again.
         var deliveries = await CountAsync("SELECT count(*) FROM aftory.alert_deliveries WHERE tenant_id = @t", a.Tenant);
-        var mails = FakeSmtpServer.Instance.Received.Count;
+        var mails = Mails().Count;
         await factory.InTenantAsync(a.Tenant, async sp =>
         {
             await sp.GetRequiredService<AdvisoryMonitoring>().RequestFullAsync(CancellationToken.None);
@@ -609,7 +612,7 @@ public partial class AlertTests(PostgresApiFactory factory) : IClassFixture<Post
         await factory.Services.GetRequiredService<AdvisoryCorrelationScheduler>().EnqueueDueAsync(CancellationToken.None);
         await DrainAsync();
         Assert.Equal(deliveries, await CountAsync("SELECT count(*) FROM aftory.alert_deliveries WHERE tenant_id = @t", a.Tenant));
-        Assert.Equal(mails, FakeSmtpServer.Instance.Received.Count);
+        Assert.Equal(mails, Mails().Count);
         Assert.Equal(1, (await DetailAsync(a.Admin.Client, alert.Id)).Alert.Revision);
     }
 

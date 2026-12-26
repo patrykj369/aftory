@@ -5,7 +5,8 @@
 #
 #   aftoryctl install                 load the bundled images, write .env with generated secrets, start, wait until healthy
 #   aftoryctl status                  containers, health and the operations alarms (exit 0 ok, 1 warning, 2 critical)
-#   aftoryctl create-tenant <slug> <name>   a new organisation; prints the invitation for its first administrator
+#   aftoryctl create-tenant <slug> <name> <first name> <last name> <e-mail> [login]   a new organisation; prints the
+#                                     invitation for its first administrator, who only sets a password
 #   aftoryctl password-link <e-mail>  a one-time link for a new password, when no administrator can give one
 #   aftoryctl domain-check            whether the Windows domain set in .env can be reached and trusted
 #   aftoryctl backup                  database + documents + manifest into AFTORY_BACKUP_DIR (RUNBOOK.md §3)
@@ -147,7 +148,7 @@ cmd_install() {
   say "start Aftory $(env_get AFTORY_VERSION)"
   "${compose[@]}" up -d
   wait_healthy || die "Not healthy after 3 minutes; see 'aftoryctl logs'."
-  say "running. Next: aftoryctl create-tenant <slug> \"<name>\" and send the invitation to the first administrator."
+  say "running. Next: aftoryctl create-tenant <slug> \"<name>\" <first name> <last name> <e-mail> and send the invitation to the first administrator."
 }
 
 cmd_status() {
@@ -313,5 +314,5 @@ case "${1:-}" in
   password-link) shift; "${compose[@]}" exec -T api dotnet Aftory.Api.dll password-link "$@" ;;
   domain-check) "${compose[@]}" exec -T api dotnet Aftory.Api.dll domain-check ;;
   load) shift; load_images "${1:?Usage: aftoryctl load <bundle directory>}" ;;
-  *) sed -n '4,18p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+  *) sed -n '4,19p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac

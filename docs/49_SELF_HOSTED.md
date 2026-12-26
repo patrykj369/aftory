@@ -56,10 +56,10 @@ tar -xzf aftory-0.1.0.tar.gz && cd aftory-0.1.0  # katalog instalacji, np. /opt/
 vi .env                      # AFTORY_PUBLIC_URL, a z dostawcą tożsamości także AFTORY_OIDC_AUTHORITY, _CLIENT_ID i _CLIENT_SECRET
 cp /ścieżka/cert.pem tls/tls.crt && cp /ścieżka/klucz.pem tls/tls.key
 sudo ./aftoryctl install     # ładuje obrazy, startuje, czeka na zdrowie wszystkich usług
-./aftoryctl create-tenant acme "Acme Software"       # wypisuje jednorazowe zaproszenie pierwszego administratora
+./aftoryctl create-tenant acme "Acme Software" Anna Nowak anna.nowak@acme.example       # wypisuje jednorazowe zaproszenie pierwszego administratora
 ```
 
-Zaproszenie otwiera się pod adresem Aftory (`https://…/invite#token=…`), administrator zakłada konto z hasłem albo loguje się przez OIDC i dołącza. Operator platformy nie staje się członkiem organizacji (docs/17). Dalsze osoby zaprasza administrator w UI.
+Zaproszenie otwiera się pod adresem Aftory (`https://…/invite#token=…`), administrator ustawia hasło albo loguje się przez OIDC i dołącza. Operator platformy nie staje się członkiem organizacji (docs/17). Dalsze osoby zaprasza administrator w UI.
 
 `.env` zawiera hasła bazy, sekret szyfrujący klucze data protection i sekret klienta OIDC: tryb 600, nie do repozytorium ani zgłoszeń. **Skopiuj `.env` w bezpieczne miejsce osobno od kopii bazy.** Kopia bazy zawiera klucze data protection tylko zaszyfrowane (`AFTORY_DATA_PROTECTION_KEY`), więc sama nie wystarcza do podrobienia sesji; bez `.env` odtworzona instancja kończy sesje, hasła kont w Aftory przestają działać (nowe ustawia się linkiem z `aftoryctl password-link`), a klucze API integracji trzeba wpisać od nowa.
 

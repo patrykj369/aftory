@@ -141,6 +141,11 @@ internal sealed class InvitationConfiguration : IEntityTypeConfiguration<Invitat
         b.Property(x => x.TokenHash).HasColumnName("token_hash").HasMaxLength(64);
         b.Property(x => x.Roles).HasColumnName("roles");
         b.Property(x => x.Note).HasColumnName("note").HasMaxLength(200);
+        b.Property(x => x.FirstName).HasColumnName("first_name").HasMaxLength(InvitedPerson.MaxNameLength);
+        b.Property(x => x.LastName).HasColumnName("last_name").HasMaxLength(InvitedPerson.MaxNameLength);
+        b.Property(x => x.Email).HasColumnName("email").HasMaxLength(254);
+        b.Property(x => x.Login).HasColumnName("login").HasMaxLength(254);
+        b.Ignore(x => x.Person);
         b.Property(x => x.CreatedBy).HasColumnName("created_by");
         b.Property(x => x.CreatedAt).HasColumnName("created_at");
         b.Property(x => x.ExpiresAt).HasColumnName("expires_at");
@@ -149,7 +154,11 @@ internal sealed class InvitationConfiguration : IEntityTypeConfiguration<Invitat
         b.HasIndex(x => x.TokenHash).IsUnique();
         b.HasIndex(x => new { x.TenantId, x.CreatedAt });
         b.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
-        b.ToTable(t => t.HasCheckConstraint("ck_invitations_roles", "roles > 0 AND roles < 16"));
+        b.ToTable(t =>
+        {
+            t.HasCheckConstraint("ck_invitations_roles", "roles > 0 AND roles < 16");
+            t.HasCheckConstraint("ck_invitations_person", "num_nonnulls(first_name, last_name, email, login) IN (0, 4)");
+        });
     }
 }
 

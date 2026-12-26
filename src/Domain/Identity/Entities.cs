@@ -64,12 +64,24 @@ public sealed class Invitation : ITenantOwned
 {
     public Guid Id { get; init; }
     public Guid TenantId { get; init; }
-    public required string TokenHash { get; init; }
+    public required string TokenHash { get; set; }
     public Role Roles { get; init; }
     public string? Note { get; init; }
+
+    /// <summary>
+    /// Who it is for (PSCP-159), until it is accepted: from then on the person's account holds their data and these are
+    /// empty. Also empty when the operator named nobody; that person introduces themselves.
+    /// </summary>
+    public string? FirstName { get; set; }
+    public string? LastName { get; set; }
+    public string? Email { get; set; }
+    public string? Login { get; set; }
+
+    public InvitedPerson? Person => FirstName is { } first && LastName is { } last && Email is { } email && Login is { } login ? new(first, last, email, login) : null;
+
     public Guid? CreatedBy { get; init; }
     public DateTimeOffset CreatedAt { get; init; }
-    public DateTimeOffset ExpiresAt { get; init; }
+    public DateTimeOffset ExpiresAt { get; set; }
     public DateTimeOffset? AcceptedAt { get; set; }
     public Guid? AcceptedBy { get; set; }
 }

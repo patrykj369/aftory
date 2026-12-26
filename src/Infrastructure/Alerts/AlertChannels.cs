@@ -2,17 +2,17 @@
 
 using System.Globalization;
 using System.Net;
-using System.Net.Mail;
 using System.Text;
 using System.Text.Json.Nodes;
 using Aftory.Domain.Alerts;
+using Aftory.Infrastructure.Notifications;
 
 namespace Aftory.Infrastructure.Alerts;
 
 /// <summary>
 /// Email and SMS for security alerts (PSCP-091, docs/69 §4). Both go through gateways the installation's operator sets
-/// up (an SMTP relay, an organisation's SMS gateway over HTTPS); Aftory brings no provider and opens no account. Without
-/// a gateway the channel is unavailable and says so.
+/// up (an SMTP relay, an organisation's SMS gateway over HTTPS); an organisation may use a mailbox of its own instead of the
+/// relay (PSCP-158). Aftory brings no provider and opens no account. Without a gateway the channel is unavailable and says so.
 /// </summary>
 public sealed class AlertOptions
 {
@@ -33,13 +33,6 @@ public sealed class AlertOptions
     public bool EmailAvailable => !string.IsNullOrWhiteSpace(Smtp.Host) && !string.IsNullOrWhiteSpace(Smtp.From);
 
     public bool SmsAvailable => Uri.TryCreate(Sms.Url, UriKind.Absolute, out var u) && u.Scheme == Uri.UriSchemeHttps;
-
-    public bool Available(AlertChannel channel) => channel switch
-    {
-        AlertChannel.Email => EmailAvailable,
-        AlertChannel.Sms => SmsAvailable,
-        _ => true,
-    };
 }
 
 public sealed class SmtpOptions
@@ -85,14 +78,22 @@ public sealed class AlertSendException(string message, bool retry) : Exception(m
 }
 
 /// <summary>Sends one email or SMS. Only the gateway's status is kept, never what it answered.</summary>
-public sealed class AlertSender(AlertOptions options, AlertTransport transport)
+public sealed class AlertSender(AlertOptions options, AlertTransport transport, OrganisationMail mail)
 {
-    public async Task SendAsync(AlertChannel channel, string address, AlertMessage message, CancellationToken ct)
+    /// <summary>Whether a channel can deliver. <paramref name="person"/>: outside any organisation, for messages about their own address.</summary>
+    public async Task<bool> AvailableAsync(AlertChannel channel, CancellationToken ct, Guid? person = null) => channel switch
+    {
+        AlertChannel.Email => await MailboxAsync(person, ct) is not null,
+        AlertChannel.Sms => options.SmsAvailable,
+        _ => true,
+    };
+
+    public async Task SendAsync(AlertChannel channel, string address, AlertMessage message, CancellationToken ct, Guid? person = null)
     {
         switch (channel)
         {
             case AlertChannel.Email:
-                await EmailAsync(address, message, ct);
+                await EmailAsync(address, message, person, ct);
                 break;
             case AlertChannel.Sms:
                 await SmsAsync(address, message.Text, ct);
@@ -102,53 +103,25 @@ public sealed class AlertSender(AlertOptions options, AlertTransport transport)
         }
     }
 
-    private async Task EmailAsync(string address, AlertMessage message, CancellationToken ct)
-    {
-        if (!options.EmailAvailable)
-        {
-            throw new AlertSendException("No SMTP relay is set up on this installation (Alerts:Smtp).", false);
-        }
+    private Task<Mailbox?> MailboxAsync(Guid? person, CancellationToken ct) => person is { } id ? mail.ForPersonAsync(id, ct) : mail.CurrentAsync(ct);
 
-        var smtp = options.Smtp;
-        using var mail = new MailMessage(smtp.From, address)
+    private async Task EmailAsync(string address, AlertMessage message, Guid? person, CancellationToken ct)
+    {
+        if (await MailboxAsync(person, ct) is not { } mailbox)
         {
-            Subject = message.Subject,
-            Body = message.Body,
-            BodyEncoding = Encoding.UTF8,
-            SubjectEncoding = Encoding.UTF8,
-            IsBodyHtml = false,
-        };
-        using var client = new SmtpClient(smtp.Host, smtp.Port)
-        {
-            EnableSsl = smtp.StartTls,
-            DeliveryMethod = SmtpDeliveryMethod.Network,
-            Timeout = options.TimeoutSeconds * 1000,
-        };
-        if (smtp.UserName.Length > 0)
-        {
-            client.Credentials = new NetworkCredential(smtp.UserName, smtp.Password);
+            throw new AlertSendException("No mailbox is set up, neither for the organisation nor for this installation.", false);
         }
 
         try
         {
-            await client.SendMailAsync(mail, ct);
+            await Smtp.SendAsync(mailbox, address, message.Subject, message.Body, options.TimeoutSeconds, null, ct);
         }
-        catch (SmtpFailedRecipientException ex)
+        catch (MailSendException ex)
         {
-            // A refused mailbox stays refused; a busy relay or a full mailbox may accept later.
-            throw new AlertSendException($"SMTP {(int)ex.StatusCode}: the relay refused the recipient.", Transient(ex.StatusCode));
-        }
-        catch (SmtpException ex)
-        {
-            throw new AlertSendException($"SMTP {(int)ex.StatusCode}: {Short(ex.Message)}", Transient(ex.StatusCode));
-        }
-        catch (Exception ex) when (ex is IOException or InvalidOperationException or System.Net.Sockets.SocketException)
-        {
-            throw new AlertSendException($"SMTP relay not reachable: {Short(ex.Message)}", true);
+            // An alert that may have left is sent again: twice is better than not at all.
+            throw new AlertSendException(ex.Message, ex.Failure != SendFailure.Permanent);
         }
     }
-
-    private static bool Transient(SmtpStatusCode code) => (int)code is >= 400 and < 500 || code is SmtpStatusCode.GeneralFailure;
 
     private async Task SmsAsync(string number, string text, CancellationToken ct)
     {

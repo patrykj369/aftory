@@ -117,6 +117,8 @@ services:
       Alerts__Smtp__UserName: ${AFTORY_ALERT_SMTP_USER:-}
       Alerts__Smtp__Password: ${AFTORY_ALERT_SMTP_PASSWORD:-}
       Alerts__Smtp__From: ${AFTORY_ALERT_SMTP_FROM:-}
+      # Mail servers organisations may set as their own mailbox (PSCP-158, docs/106). Empty: any.
+      Mail__AllowedHosts: ${AFTORY_MAIL_ALLOWED_HOSTS:-}
       Alerts__Sms__Url: ${AFTORY_ALERT_SMS_URL:-}
       Alerts__Sms__Authorization: ${AFTORY_ALERT_SMS_AUTHORIZATION:-}
       Alerts__Language: ${AFTORY_ALERT_LANGUAGE:-en}
@@ -193,6 +195,8 @@ services:
       Alerts__Smtp__UserName: ${AFTORY_ALERT_SMTP_USER:-}
       Alerts__Smtp__Password: ${AFTORY_ALERT_SMTP_PASSWORD:-}
       Alerts__Smtp__From: ${AFTORY_ALERT_SMTP_FROM:-}
+      # Mail servers organisations may set as their own mailbox (PSCP-158, docs/106). Empty: any.
+      Mail__AllowedHosts: ${AFTORY_MAIL_ALLOWED_HOSTS:-}
       Alerts__Sms__Url: ${AFTORY_ALERT_SMS_URL:-}
       Alerts__Sms__Authorization: ${AFTORY_ALERT_SMS_AUTHORIZATION:-}
       Alerts__Language: ${AFTORY_ALERT_LANGUAGE:-en}

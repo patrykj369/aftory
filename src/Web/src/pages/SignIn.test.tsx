@@ -11,6 +11,7 @@ import { SignIn } from './SignIn';
 afterEach(cleanup);
 
 const clientWith = (methods: Partial<SignInMethods>) => ({
+  openInvitation: vi.fn(() => Promise.resolve({ organisation: '', person: null, hasAccount: false })),
   fetchSignInMethods: vi.fn(() => Promise.resolve({ provider: false, password: false, passwordMinLength: 15, ...methods })),
   signInWithPassword: vi.fn(() => Promise.resolve()),
   registerWithInvitation: vi.fn(() => Promise.resolve()),
@@ -47,8 +48,8 @@ describe('SignIn', () => {
     const client = clientWith({ password: true });
     const { onSignedIn } = renderSignIn(client);
 
-    await screen.findByLabelText('E-mail');
-    type('E-mail', 'anna@halvorn.example');
+    await screen.findByLabelText('E-mail or login');
+    type('E-mail or login', 'anna@halvorn.example');
     type('Password', 'trzy koty i jedna drabina');
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
 
@@ -62,8 +63,8 @@ describe('SignIn', () => {
     client.signInWithPassword.mockRejectedValueOnce(new ApiError(401)).mockRejectedValueOnce(new ApiError(429));
     const { onSignedIn } = renderSignIn(client);
 
-    await screen.findByLabelText('E-mail');
-    type('E-mail', 'anna@halvorn.example');
+    await screen.findByLabelText('E-mail or login');
+    type('E-mail or login', 'anna@halvorn.example');
     type('Password', 'wrong');
     expect(screen.getByLabelText('Password').getAttribute('type')).toBe('password');
     fireEvent.click(screen.getByLabelText('Show the password'));

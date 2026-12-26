@@ -13,11 +13,12 @@ const source = ['Api', 'Infrastructure', 'Worker'].flatMap((p) => files(join(pro
 /** The arguments of every audit call, cut at the end of the statement. */
 const calls = source.flatMap((text) => [...text.matchAll(/(?:audit|AuditLog>\(\))\s*\.(?:Add|AppendAsync)\(([^;]*);/g)].map((m) => m[1] ?? ''));
 
-/** Codes put together from parts: units of the installed base, states of a source, Jira links, ends of an AI task. */
+/** Codes put together from parts: units of the installed base, states of a source, Jira links, ends of an AI task, e-mailed links. */
 const composed = [
   ...['installation', 'node'].flatMap((u) => ['decommissioned', 'withdrawal_requested', 'reinstated'].map((k) => `${u}.${k}`)),
   ...['source.activated', 'source.suspended', 'source.revoked', 'jira.issue_created', 'jira.issue_linked'],
   ...['ai_task.completed', 'ai_task.failed', 'ai_task.unavailable'],
+  ...['invitation.mailed', 'account.password_link_mailed'],
 ];
 
 describe('audit words', () => {

@@ -72,6 +72,7 @@ Retention__CompactAfterDays=180
 | What | Where to look |
 |---|---|
 | Alerts by e-mail or SMS | **Settings → Alerts and notifications** shows which channels are set up and how many messages failed in the last 7 days. Each alert shows the reason. The test message in **Settings → My alert channels** checks the whole way |
+| Invitations and links by e-mail | The screen says why a message did not go out. An administrator checks the mailbox under **Settings → Mail** with a test message. `AFTORY_PUBLIC_URL` must be set, or links stay on the screen |
 | Notices to customers | The messages of the notice show the state of each one. `unknown` means that the connection broke during sending: ask the recipient before you send it again |
 | Messages to Slack, Teams or your own receiver | The webhooks in **Settings → Alerts and notifications** show failed ones. Then check the firewall of the `worker` container and `AFTORY_WEBHOOK_HOSTS` |
 | The customer's page | The reason is next to each link, for example `unreachable` or `token`. Aftory sends the data again by itself |

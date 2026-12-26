@@ -12,7 +12,16 @@ import { IdpMapping, type IdpMappingApi } from './IdpMapping';
 
 type Api = Pick<
   typeof identityApi,
-  'listMembers' | 'listInvitations' | 'createInvitation' | 'revokeMember' | 'changeRoles' | 'invitationLink' | 'issuePasswordLink' | 'passwordLink'
+  | 'listMembers'
+  | 'listInvitations'
+  | 'createInvitation'
+  | 'revokeMember'
+  | 'changeRoles'
+  | 'renewInvitation'
+  | 'withdrawInvitation'
+  | 'invitationLink'
+  | 'issuePasswordLink'
+  | 'passwordLink'
 > &
   IdpMappingApi;
 
@@ -32,7 +41,7 @@ export function Members({
   onOwnRolesChanged?: () => void;
   client?: Api;
 }) {
-  const { t, formatDateTime } = useI18n();
+  const { t, formatDateTime, locale } = useI18n();
   const isAdmin = hasAnyRole(tenant, 'administrator');
   const [members, setMembers] = useState<Load<Member[]>>({ kind: 'loading' });
   const [pending, setPending] = useState<Load<PendingInvitation[]>>({ kind: 'loading' });
@@ -41,6 +50,8 @@ export function Members({
   const [editing, setEditing] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [link, setLink] = useState<PasswordLink | null>(null);
+  const [renewed, setRenewed] = useState<IssuedInvitation | null>(null);
+  const [pendingError, setPendingError] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const reload = useCallback(() => setVersion((v) => v + 1), []);
 
@@ -69,7 +80,7 @@ export function Members({
     setActionError(null);
     setLink(null);
     try {
-      setLink(await client.issuePasswordLink(tenant.tenantId, userId));
+      setLink(await client.issuePasswordLink(tenant.tenantId, userId, locale));
     } catch (e) {
       setActionError(t(e instanceof ApiError && e.code === 'other_organisation' ? 'members.otherOrganisation' : 'members.actionFailed'));
     }
@@ -86,6 +97,18 @@ export function Members({
     } catch (e) {
       setActionError(e instanceof ApiError && e.status === 409 ? t('members.lastAdmin') : t('members.actionFailed'));
     }
+  };
+
+  const onPending = async (work: () => Promise<IssuedInvitation | undefined>) => {
+    setPendingError(false);
+    setRenewed(null);
+    setConfirming(null);
+    try {
+      setRenewed((await work()) ?? null);
+    } catch {
+      setPendingError(true);
+    }
+    reload();
   };
 
   const linkOwner = members.kind === 'ready' ? members.value.find((m) => m.userId === link?.userId) : undefined;
@@ -143,6 +166,11 @@ export function Members({
                       </td>
                       <td data-label={t('members.email')} className="mono">
                         {m.email ?? '—'}
+                        {m.login && m.login !== m.email && (
+                          <div className="hint">
+                            {t('invite.login')}: {m.login}
+                          </div>
+                        )}
                         {m.signsInWith === 'password' && <span className="tag">{t('members.ownPassword')}</span>}
                         {m.signsInWith === 'domain' && <span className="tag">{t('members.domainAccount')}</span>}
                       </td>
@@ -229,6 +257,7 @@ export function Members({
           <OneTimeLink
             label={t('members.passwordLinkFor').replace('{name}', linkOwner.displayName ?? linkOwner.email ?? '—')}
             link={client.passwordLink(link.token)}
+            mail={link.mail}
           />
         )}
       </section>
@@ -244,16 +273,56 @@ export function Members({
           <ul className="plain-list">
             {pending.value.map((i) => (
               <li key={i.id}>
+                {i.person && (
+                  <span>
+                    <strong>{`${i.person.firstName} ${i.person.lastName}`}</strong>{' '}
+                    <span className="mono">{i.person.login === i.person.email ? i.person.email : `${i.person.login} · ${i.person.email}`}</span>
+                    {' · '}
+                  </span>
+                )}
                 <span>{i.roles.map((r) => t(roleKey(r))).join(', ')}</span>
                 {i.note && <span className="hint"> · {i.note}</span>}
                 <span className="hint">
                   {' '}
-                  · {t('invite.expires')} <time dateTime={i.expiresAt}>{formatDateTime(new Date(i.expiresAt))}</time>
+                  · {t(i.expired ? 'invite.expired' : 'invite.expires')} <time dateTime={i.expiresAt}>{formatDateTime(new Date(i.expiresAt))}</time>
                 </span>
+                {isAdmin && (
+                  <div className="actions-row">
+                    {confirming === i.id ? (
+                      <>
+                        <button type="button" className="button-danger" onClick={() => void onPending(() => client.withdrawInvitation(tenant.tenantId, i.id))}>
+                          {t('invite.withdrawConfirm')}
+                        </button>
+                        <button type="button" className="button-quiet" onClick={() => setConfirming(null)}>
+                          {t('members.cancel')}
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          className="button-quiet"
+                          onClick={() => void onPending(() => client.renewInvitation(tenant.tenantId, i.id, locale))}
+                        >
+                          {t('invite.renew')}
+                        </button>
+                        <button type="button" className="button-quiet" onClick={() => setConfirming(i.id)}>
+                          {t('invite.withdraw')}
+                        </button>
+                      </>
+                    )}
+                  </div>
+                )}
               </li>
             ))}
           </ul>
         )}
+        {pendingError && (
+          <p className="notice" role="alert">
+            {t('members.actionFailed')}
+          </p>
+        )}
+        {renewed && <IssuedLink issued={renewed} link={client.invitationLink(renewed.token)} />}
       </section>
     </>
   );
@@ -299,8 +368,41 @@ function RolesForm({ member, onSave, onCancel }: { member: Member; onSave: (next
   );
 }
 
-function InviteForm({ tenant, client, onCreated }: { tenant: Membership; client: Api; onCreated: () => void }) {
+/** The link of an invitation, whom it is for and whether it also went out by e-mail. */
+function IssuedLink({ issued, link }: { issued: IssuedInvitation; link: string }) {
   const { t, formatDateTime } = useI18n();
+  const { person } = issued;
+  return (
+    <OneTimeLink
+      label={person ? t('invite.createdFor').replace('{name}', `${person.firstName} ${person.lastName}`) : t('invite.created')}
+      link={link}
+      mail={issued.mail}
+    >
+      {issued.roles.map((r) => t(roleKey(r))).join(', ')} · {t('invite.expires')}{' '}
+      <time dateTime={issued.expiresAt}>{formatDateTime(new Date(issued.expiresAt))}</time>
+      {issued.hasAccount && ` · ${t('invite.hasAccount')}`}
+    </OneTimeLink>
+  );
+}
+
+const nobody = { firstName: '', lastName: '', email: '' };
+
+function inviteProblem(e: unknown): MessageKey {
+  if (e instanceof ApiError) {
+    if (e.code === 'login_taken') return 'invite.loginTaken';
+    if (e.code === 'already_invited') return 'invite.alreadyInvited';
+    if (e.errors?.email) return 'password.loginInvalid';
+    if (e.errors?.login) return 'invite.loginInvalid';
+    if (e.errors?.firstName || e.errors?.lastName) return 'password.nameInvalid';
+  }
+  return 'members.actionFailed';
+}
+
+function InviteForm({ tenant, client, onCreated }: { tenant: Membership; client: Api; onCreated: () => void }) {
+  const { t, locale } = useI18n();
+  const [person, setPerson] = useState(nobody);
+  // Until somebody types a login, it is the e-mail address.
+  const [ownLogin, setOwnLogin] = useState<string | null>(null);
   const [selected, setSelected] = useState<Role[]>(['viewer']);
   const [note, setNote] = useState('');
   const [days, setDays] = useState(7);
@@ -319,11 +421,25 @@ function InviteForm({ tenant, client, onCreated }: { tenant: Membership; client:
     }
     setBusy(true);
     try {
-      setIssued(await client.createInvitation(tenant.tenantId, { roles: selected, note: note.trim() || undefined, expiresInDays: days }));
+      setIssued(
+        await client.createInvitation(tenant.tenantId, {
+          firstName: person.firstName.trim(),
+          lastName: person.lastName.trim(),
+          email: person.email.trim(),
+          login: ownLogin?.trim() || undefined,
+          roles: selected,
+          note: note.trim() || undefined,
+          expiresInDays: days,
+          language: locale,
+        }),
+      );
+      setPerson(nobody);
+      setOwnLogin(null);
       setNote('');
       onCreated();
-    } catch {
-      setError(t('members.actionFailed'));
+    } catch (e) {
+      setIssued(null);
+      setError(t(inviteProblem(e)));
     } finally {
       setBusy(false);
     }
@@ -337,6 +453,57 @@ function InviteForm({ tenant, client, onCreated }: { tenant: Membership; client:
       </div>
       <AddForm label={t('invite.create')}>
         <form className="form" onSubmit={(e) => void submit(e)}>
+          <div className="form-row form-row--even">
+            <label className="field">
+              <span>{t('invite.firstName')}</span>
+              <input
+                type="text"
+                required
+                maxLength={99}
+                autoComplete="off"
+                value={person.firstName}
+                onChange={(e) => setPerson({ ...person, firstName: e.target.value })}
+              />
+            </label>
+            <label className="field">
+              <span>{t('invite.lastName')}</span>
+              <input
+                type="text"
+                required
+                maxLength={99}
+                autoComplete="off"
+                value={person.lastName}
+                onChange={(e) => setPerson({ ...person, lastName: e.target.value })}
+              />
+            </label>
+          </div>
+          <div className="form-row form-row--even">
+            <label className="field">
+              <span>{t('password.login')}</span>
+              <input
+                type="email"
+                required
+                maxLength={254}
+                autoComplete="off"
+                value={person.email}
+                onChange={(e) => setPerson({ ...person, email: e.target.value })}
+              />
+            </label>
+            <label className="field">
+              <span>{t('invite.login')}</span>
+              <input
+                type="text"
+                required
+                maxLength={254}
+                autoComplete="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                value={ownLogin ?? person.email}
+                onChange={(e) => setOwnLogin(e.target.value)}
+              />
+              <span className="hint">{t('invite.loginHint')}</span>
+            </label>
+          </div>
           <fieldset className="roles">
             <legend>{t('invite.roles')}</legend>
             {allRoles.map((r) => (
@@ -368,12 +535,7 @@ function InviteForm({ tenant, client, onCreated }: { tenant: Membership; client:
           </div>
         </form>
       </AddForm>
-      {issued && (
-        <OneTimeLink label={t('invite.created')} link={client.invitationLink(issued.token)}>
-          {issued.roles.map((r) => t(roleKey(r))).join(', ')} · {t('invite.expires')}{' '}
-          <time dateTime={issued.expiresAt}>{formatDateTime(new Date(issued.expiresAt))}</time>
-        </OneTimeLink>
-      )}
+      {issued && <IssuedLink issued={issued} link={client.invitationLink(issued.token)} />}
     </section>
   );
 }

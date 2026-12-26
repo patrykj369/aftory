@@ -11,6 +11,9 @@ name: aftory
 # aftory_worker, which row-level security binds, so local runs meet the same database rules.
 x-dotnet-env: &dotnet-env
   DataProtection__KeyEncryptionKey: ${AFTORY_DATA_PROTECTION_KEY:-}
+  # Links in e-mails and webhooks lead here. Without it no invitation is e-mailed.
+  Webhooks__PublicUrl: ${AFTORY_PUBLIC_URL:-http://localhost:${AFTORY_HTTP_PORT:-8080}}
+  Mail__AllowedHosts: ${AFTORY_MAIL_ALLOWED_HOSTS:-}
   DOTNET_ENVIRONMENT: ${AFTORY_ENVIRONMENT:-Development}
   ASPNETCORE_ENVIRONMENT: ${AFTORY_ENVIRONMENT:-Development}
 
