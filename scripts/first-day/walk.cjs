@@ -70,7 +70,7 @@ async function main() {
     await page.getByRole('group', { name: 'Roles of Alice Admin' }).getByLabel('Security manager').check();
     await shot('2-roles');
     await button('Save access').click();
-    await page.getByText(/Roles saved/).waitFor();
+    await page.getByText(/Access saved/).waitFor();
   });
   await step('Product', 'lab-app registered', async () => {
     await open('/products', 'Products');
