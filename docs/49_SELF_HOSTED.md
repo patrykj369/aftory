@@ -198,7 +198,7 @@ Logowanie przez prawdziwego dostawcę OIDC sprawdza T-HOST-02 (§8a). Poza teste
 
 Nazwy przycisków, zakładek i ekranów, których używa test, oraz ścieżki w instrukcjach operatora porównuje z tekstami aplikacji `src/Web/src/i18n/screenNames.test.ts`, w zwykłej bramce. Po zmianie nazwy ekranu trzeba więc poprawić też te miejsca, a nie dopiero przed wydaniem.
 
-Przebieg 2026-12-25, po uproszczeniu ekranów (PSCP-129–134): **20/20 PASS**.
+Przebieg 2026-12-26, po wyszukiwarkach list, nowym planerze i raportach (PSCP-139–159): **20/20 PASS**.
 
 | Krok | Oczekiwane |
 |---|---|
@@ -213,7 +213,7 @@ Przebieg 2026-12-25, po uproszczeniu ekranów (PSCP-129–134): **20/20 PASS**.
 | Wynik | A naprawiony, B i C podatne, D nieznany |
 | Przegląd po wszystkim | bez listy kroków i bez „Brak danych” |
 | Kampania | założona z listy podatności; wydanie docelowe tylko spośród wydań z zatwierdzoną oceną |
-| Plan weryfikacji | czynność z katalogu, plan policzony i zatwierdzony, zadanie trafia do kampanii |
+| Planer luk w kampanii | czynność z katalogu, plan policzony i zatwierdzony, zadanie trafia do kampanii |
 | Komunikat dla klienta | kontakt sprawdzony, wersja zatwierdzona; ta sama wersja nie jest naraz podatna i naprawiona |
 | Zamknięcie | trzy wyjątki z powodem i terminem, status „zamknięta z wyjątkami” |
 | Pakiet dowodowy | po polsku, HTML i PDF, słowami zamiast kodów |

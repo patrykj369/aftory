@@ -75,9 +75,11 @@ async function main() {
   await step('Product', 'lab-app registered', async () => {
     await open('/products', 'Products');
     await main.locator('summary').getByText('Add product').click();
-    await page.getByLabel('Name').fill('Lab App');
-    await page.getByLabel('Identifier').fill('lab-app');
-    await main.locator('form button[type=submit]').click();
+    // Within the form: the search field above the list is called "Name or identifier".
+    const form = main.locator('form', { hasText: 'Identifier' });
+    await form.getByLabel('Name').fill('Lab App');
+    await form.getByLabel('Identifier').fill('lab-app');
+    await form.locator('button[type=submit]').click();
     await page.getByRole('heading', { level: 1, name: 'Lab App' }).waitFor();
   });
   await step('Installed base', '13 new records from three CSV files', async () => {
@@ -201,7 +203,7 @@ async function main() {
     await main.locator('.campaign-facts').getByRole('link', { name: 'lab-app-b102' }).waitFor();
     return offered.slice(1).join();
   });
-  await step('Verification plan', 'one action covers the missing measurement of D, approval makes one task', async () => {
+  await step('Gap planner', 'one action covers the missing measurement of D, approval makes one task', async () => {
     await open('/settings/actions', 'Action catalogue');
     await main.locator('summary', { hasText: 'Add action' }).click();
     const form = main.locator('form', { hasText: 'Minutes of work' });
@@ -212,7 +214,7 @@ async function main() {
     await form.getByRole('button', { name: 'Add' }).click();
     await main.locator('.catalog__item', { hasText: 'Read the collector' }).waitFor();
     await campaign();
-    await tab('Verification plan');
+    await tab('Gap planner');
     await button('Compute plan').click();
     await main.locator('.plan').getByRole('cell', { name: 'Read the collector on the server' }).waitFor();
     await button('Approve and create tasks (1)').click();
@@ -283,7 +285,7 @@ async function main() {
       return file;
     };
     const text = fs.readFileSync(await save('Print view (HTML)'), 'utf8');
-    if (!text.includes('<td>Podatna</td>') || /<td>[a-z]+(_[a-z]+)+<\/td>/.test(text)) throw new Error('codes or English words in the pack');
+    if (!/<td data-label="Stan"><div>Podatna</.test(text) || />\s*[a-z]+(_[a-z]+)+\s*</.test(text)) throw new Error('codes or English words in the pack');
     const pdf = await save('PDF');
     if (!fs.readFileSync(pdf, 'latin1').startsWith('%PDF-1.7')) throw new Error('no PDF');
     return path.basename(pdf);

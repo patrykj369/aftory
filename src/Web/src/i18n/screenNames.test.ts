@@ -42,5 +42,10 @@ describe('names of screens outside the application', () => {
     const data = ['lab-app-b102', 'Lab App', 'Demo customer C'];
     expect(pressed.length).toBeGreaterThan(30);
     expect([...new Set(pressed)].filter((p) => !words.has(p) && !data.includes(p))).toEqual([]);
+    // A tab can be renamed while its old name lives on as a heading elsewhere.
+    const tabs = new Set(Object.entries(messages.en).flatMap(([key, text]) => (key.includes('.tab.') ? [text as string] : [])));
+    const opened = [...walk.matchAll(/\btab\('([^']+)'\)/g)].map((m) => m[1] as string);
+    expect(opened.length).toBeGreaterThan(5);
+    expect(opened.filter((name) => !tabs.has(name))).toEqual([]);
   });
 });
