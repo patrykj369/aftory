@@ -11,6 +11,9 @@ using Aftory.Api.Auth;
 using Aftory.Domain.Identity;
 using Aftory.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 
@@ -22,6 +25,9 @@ namespace Aftory.IntegrationTests;
 /// </summary>
 public sealed class LimitedMemberWorld : IAsyncLifetime
 {
+    /// <summary>A copy of the database as the story left it, for the upgrade test.</summary>
+    public const string UpgradeDatabase = "aftory_upgrade";
+
     public DemoRecordingFactory Factory { get; } = new();
 
     public HttpClient Administrator { get; private set; } = null!;
@@ -59,6 +65,7 @@ public sealed class LimitedMemberWorld : IAsyncLifetime
         }
 
         await story.CatchUpAsync();
+        await Factory.ExecInDatabaseAsync("sh", "-c", $"createdb -U postgres {UpgradeDatabase} && pg_dump -U postgres aftory_test | psql -q -v ON_ERROR_STOP=1 -U postgres {UpgradeDatabase}");
         await FillHiddenAsync();
         LimitedId = await Factory.UserAsync("Marta Limited");
         await Factory.AddMemberAsync(Tenant, LimitedId, Role.SecurityManager | Role.Operator | Role.Viewer);
@@ -522,6 +529,15 @@ public class ProductPermissionLeakTests(LimitedMemberWorld world) : IClassFixtur
         Assert.NotNull((await Get(world.Administrator, "overview"))["sources"]);
         Assert.Null((await Get(world.Limited, "waiting"))["reports"]);
 
+        // Work within the limit: an installation of their product, whose history starts with its creation.
+        var customer = (await world.SqlAsync($"SELECT customer_id FROM aftory.installations WHERE product_id = '{world.Desk}' LIMIT 1")).Single();
+        var added = await SendAsync(world.Limited, "POST", "/api/v1/installations", new { externalId = "marta-desk", customerId = customer, productId = world.Desk, environment = "production" });
+        Assert.True(added.Status == HttpStatusCode.Created, added.Body);
+        var installation = JsonNode.Parse(added.Body)!["id"]!.GetValue<string>();
+        var node = await SendAsync(world.Limited, "POST", $"/api/v1/installations/{installation}/nodes", new { externalId = "marta-desk-1", nodeType = "server" });
+        Assert.True(node.Status == HttpStatusCode.Created, node.Body);
+        Assert.Equal([$"{world.Desk}"], await world.SqlAsync($"SELECT DISTINCT product_id FROM aftory.installed_base_events WHERE installation_id = '{installation}'"));
+
         // A vulnerability that so far only another product had may be assessed for theirs, and is then theirs to see.
         var release = (await world.SqlAsync($"SELECT id FROM aftory.releases WHERE external_id = 'desk-4.2.1' AND tenant_id = '{world.Tenant}'")).Single();
         Assert.Equal(HttpStatusCode.NotFound, (await SendAsync(world.Limited, "GET", "/api/v1/vulnerabilities/CVE-2022-42889/identity")).Status);
@@ -530,5 +546,34 @@ public class ProductPermissionLeakTests(LimitedMemberWorld world) : IClassFixtur
         Assert.True((int)assessed.Status is 200 or 201, assessed.Body);
         Assert.Equal(HttpStatusCode.OK, (await SendAsync(world.Limited, "GET", "/api/v1/vulnerabilities/CVE-2022-42889/identity")).Status);
         Assert.Equal(["1"], await world.SqlAsync($"SELECT count(*) FROM aftory.vulnerabilities WHERE tenant_id = '{world.Tenant}' AND identifier = 'CVE-2022-42889'"));
+    }
+
+    [Fact]
+    public async Task Upgrading_a_database_in_use_gives_every_row_its_product()
+    {
+        var owner = new NpgsqlConnectionStringBuilder(world.Factory.ConnectionString) { Database = LimitedMemberWorld.UpgradeDatabase }.ConnectionString;
+        await using var db = new AftoryDbContext(new DbContextOptionsBuilder<AftoryDbContext>().UseNpgsql(owner, n => n.MigrationsHistoryTable("__ef_migrations_history", AftoryDbContext.Schema)).Options);
+        async Task<List<string>> Products()
+        {
+            var rows = new List<string>();
+            foreach (var t in ProductScopes.Tables.Where(t => t.Kind == ProductScopeKind.Inherited))
+            {
+                // The row without the product, so that a row changed on the way shows too.
+                var sql = $"SELECT '{t.Table} ' || coalesce(product_id::text, 'none') || ' ' || md5((to_jsonb(t) - 'product_id')::text) AS \"Value\" FROM aftory.{t.Table} t";
+                rows.AddRange(await db.Database.SqlQueryRaw<string>(sql).ToListAsync());
+            }
+
+            rows.Sort(StringComparer.Ordinal);
+            return rows;
+        }
+
+        var before = await Products();
+        Assert.True(before.Select(r => r.Split(' ')[0]).Distinct().Count() > 25, "the story fills too few tables to prove anything");
+        Assert.Contains(before, r => r.Contains(world.Gateway.ToString(), StringComparison.Ordinal));
+        var migrator = db.GetService<IMigrator>();
+        await migrator.MigrateAsync("20261226130327_InvitedPeopleAndMailboxes");
+        Assert.Empty(await db.Database.SqlQueryRaw<string>("SELECT policyname::text AS \"Value\" FROM pg_policies WHERE policyname = 'product_scope'").ToListAsync());
+        await migrator.MigrateAsync();
+        Assert.Equal(before, await Products());
     }
 }

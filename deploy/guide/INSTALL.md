@@ -134,7 +134,7 @@ Check by hand once: signing in, accepting an invitation, signing out, and that a
 
 The demo has three builds of a small application, two of them with a vulnerable library, and four customers with five servers. Use a separate organisation for it.
 
-1. `./aftoryctl create-tenant demo "Demo" <first name> <last name> <e-mail>` with your own data, then open the link and accept the invitation. Under **Settings → Members**, use **Change roles** to give yourself the role Security manager as well: only this role approves assessments.
+1. `./aftoryctl create-tenant demo "Demo" <first name> <last name> <e-mail>` with your own data, then open the link and accept the invitation. Under **Settings → Members**, use **Change access** to give yourself the role Security manager as well: only this role approves assessments.
 2. **Products:** add a product with the identifier `lab-app`.
 3. `./aftoryctl demo prepare ./demo-out`, then import the three CSV files under **Installations**.
 4. **Settings → Integrations:** add two sources: “Demo pipeline” (type Pipeline, data Pipeline) and “Demo collector” (type Collector, data Running version). On the page of each, select the installations of customers A, B and C under Scope, press Activate under Status, and issue a credential under Connection. Leave D without a source on purpose. Copy both tokens.

@@ -80,3 +80,4 @@ Tabele `teams` i `team_substitutes` mają RLS. Audyt: `team.created/changed/remo
 - Nie ma importu grafiku z PagerDuty, Opsgenie ani kalendarza.
 - Zespół nie ogranicza widoczności danych: każdy członek organizacji widzi to, na co pozwala jego rola.
 - Zespół jest przypisany do całego produktu, nie do składnika ani klienta.
+- Zespół nie daje dostępu. Członek zespołu ograniczony do innych produktów jest pomijany przy powiadomieniach (PSCP-149, [docs/104](104_PRODUCT_PERMISSIONS.md)).

@@ -146,6 +146,9 @@ internal sealed class InstalledBaseEventConfiguration : IEntityTypeConfiguration
         b.HasIndex(x => new { x.TenantId, x.SubjectId, x.OccurredAt });
         b.HasIndex(x => new { x.TenantId, x.InstallationId, x.OccurredAt });
         b.HasOne<Domain.Identity.Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
+        // Also the order of the inserts: the database copies the product from the installation, which has to be there first.
+        b.HasOne<Installation>().WithMany().HasForeignKey(x => new { x.TenantId, x.InstallationId })
+            .HasPrincipalKey(i => new { i.TenantId, i.Id }).OnDelete(DeleteBehavior.Restrict);
         b.ToTable(t => t.HasCheckConstraint("ck_installed_base_events_subject", "subject_type IN ('customer', 'installation', 'node')"));
     }
 }

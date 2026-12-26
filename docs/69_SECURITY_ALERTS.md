@@ -126,6 +126,7 @@ Webhooki alertów wymagają hostów w `AFTORY_WEBHOOK_HOSTS` jak dotąd.
 
 ## 9. Ograniczenia i to, co zostaje
 
+- Osoba ograniczona do innych produktów nie dostaje wiadomości o alercie, a historia pokazuje stan `outside_products` (PSCP-149, [docs/104](104_PRODUCT_PERMISSIONS.md) §1).
 - Prawdziwe serwery SMTP, bramki SMS, Teams i Slack nie były użyte. Testy idą przez atrapy, więc to implementacja adapterów, a nie zwalidowane wsparcie konkretnej bramki. Potwierdzić na środowisku organizacji: „Wyślij test” w Moich kanałach i wiadomość testowa webhooka.
 - Polityka priorytetu nie uwzględnia jeszcze dostępności poprawki ani krytyczności produktu lub instalacji (docs/64 §3 wymienia je jako możliwe kryteria).
 - Przypomnień bez końca nie ma: eskalacja kończy się na ostatnim stopniu reguły, a o każdym terminie (docs/102) mowa jest najwyżej dwa razy.

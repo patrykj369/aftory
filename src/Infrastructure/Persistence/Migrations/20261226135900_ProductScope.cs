@@ -464,6 +464,17 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                 table: "member_products",
                 columns: new[] { "tenant_id", "product_id" });
 
+            // A history entry goes in after its installation, whose product it takes over.
+            migrationBuilder.AddForeignKey(
+                name: "FK_installed_base_events_installations_tenant_id_installation_~",
+                schema: "aftory",
+                table: "installed_base_events",
+                columns: new[] { "tenant_id", "installation_id" },
+                principalSchema: "aftory",
+                principalTable: "installations",
+                principalColumns: new[] { "tenant_id", "id" },
+                onDelete: ReferentialAction.Restrict);
+
             // The product limit of a member (PSCP-149, docs/104). TenantSession sets aftory.products to 'all' or to the ids;
             // a session that set nothing sees no product at all.
             migrationBuilder.Sql("""
@@ -601,6 +612,11 @@ namespace Aftory.Infrastructure.Persistence.Migrations
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.DropForeignKey(
+                name: "FK_installed_base_events_installations_tenant_id_installation_~",
+                schema: "aftory",
+                table: "installed_base_events");
+
             foreach (var table in Own.Concat(Unrestricted).Concat(Inherited.Select(t => t.Table)).Concat(Related))
             {
                 migrationBuilder.Sql($"DROP POLICY product_scope ON aftory.{table};");

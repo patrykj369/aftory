@@ -1649,6 +1649,7 @@ td > .tag:first-child {
 @media (max-width: 720px) {
   .table--stack td.cell-actions {
     display: flex;
+    grid-column: 1 / -1;
     flex-wrap: wrap;
     gap: 8px;
     text-align: left;
