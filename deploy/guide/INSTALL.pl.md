@@ -26,11 +26,12 @@ Aftory działa na Twoim serwerze. Instalacja nie wymaga internetu ani konta u na
 
 - **Serwer:** Linux na x86-64 z Docker Engine, wtyczką Compose v2.24 lub nowszą, `bash`, `curl`, `openssl` i `tar`. Docker Desktop i Windows Server nie były sprawdzane.
 - **Wielkość:** 4 rdzenie i 16 GB RAM zmierzono przy 1500 węzłach i domyślnym heartbeacie, z zapasem. Baza rośnie o około 1,3 GB na każde 500 tysięcy heartbeatów, zanim stare zostaną skrócone. Użyj dysku SSD.
-- **Logowanie:** do wyboru.
+- **Logowanie:** jeden z tych sposobów albo kilka naraz.
   - *Konta w Aftory*, gdy firma nie ma dostawcy tożsamości. Nic nie trzeba ustawiać: zaproszona osoba sama ustawia hasło, co najmniej 15 znaków.
   - *Dostawca tożsamości* z OpenID Connect, na przykład Entra ID, Keycloak albo Okta. Zarejestruj klienta poufnego z przepływem authorization code i adresem zwrotnym `<AFTORY_PUBLIC_URL>/api/v1/auth/callback`, a dane wpisz w `AFTORY_OIDC_*`. Kont z hasłem wtedy nie ma, chyba że ustawisz `AFTORY_LOCAL_ACCOUNTS=true`.
+  - *Domena Windows* (Active Directory). Wpisz w `AFTORY_DOMAIN` jej nazwę DNS, na przykład `firma.local`. Ludzie logują się loginem do Windows, a osoba z kontem w Aftory może je połączyć ze swoim w menu konta, **Hasło i logowanie**. Aftory nie potrzebuje konta technicznego w domenie. Kontroler domeny musi przyjmować LDAPS (port 636) z certyfikatem na swoją nazwę; certyfikat własnego urzędu wgraj do `tls/ca/` (§3).
 - **Adres:** nazwa DNS i certyfikat TLS dla niej albo własne proxy z TLS (§3).
-- **Ruch wychodzący:** tylko do dostawcy tożsamości, jeśli go używasz. Funkcje opcjonalne potrzebują więcej, co podaje §5.
+- **Ruch wychodzący:** tylko do dostawcy tożsamości albo kontrolerów domeny, jeśli ich używasz. Funkcje opcjonalne potrzebują więcej, co podaje §5.
 - **Licencja:** Aftory nie jest bezpłatne dla każdej firmy. `LICENSE.md` mówi, jakie użycie jest bezpłatne dla wszystkich. Pozostałe firmy potrzebują licencji Community (bezpłatna, do 10 aktywnych instalacji, potwierdzana e-mailem: `AFTORY_COMMUNITY.md`) albo płatnej. Kontakt jest w `NOTICE.md`.
 
 ## 3. TLS
@@ -59,6 +60,8 @@ sudo ./aftoryctl install # ładuje obrazy, uruchamia i czeka, aż wszystko będz
 Administrator otwiera zaproszenie (`https://…/invite#token=…`), zakłada konto albo loguje się przez dostawcę tożsamości i dołącza. Resztę osób zaprasza się w aplikacji i tam też zmienia się role. Administrator nie zatwierdza ocen: do tego służy rola menedżera bezpieczeństwa, którą w małym zespole może mieć ta sama osoba. Założenie organizacji nie daje Ci do niej dostępu.
 
 **Zgubione hasło.** Administrator wydaje osobie jednorazowy link w **Ustawienia → Członkowie** przyciskiem „Link do nowego hasła”. Gdy hasło zgubi jedyny administrator albo osoba należy do kilku organizacji, link wypisuje `./aftoryctl password-link <e-mail>`. Po pięciu błędnych próbach z rzędu konto czeka od 1 do 15 minut, a po stu trzeba nowego hasła.
+
+**Domena Windows.** Po ustawieniu `AFTORY_DOMAIN` uruchom `./aftoryctl up` i `./aftoryctl domain-check`. Polecenie sprawdza każdy kontroler bez niczyjego hasła i mówi, co jest nie tak: nazwa, połączenie czy certyfikat. Gdy certyfikat jest tylko na nazwę serwera, wypisz serwery w `AFTORY_DOMAIN_CONTROLLERS`. Sam login do Windows nie daje dostępu: osoba dołącza zaproszeniem albo dostaje role z grupy domenowej w **Ustawienia → Członkowie**. Zostaw jednego administratora z hasłem w Aftory na dzień, w którym domena nie odpowie.
 
 **Skąd pochodzi paczka.** Suma kontrolna mówi, że plik pobrał się w całości. Żeby sprawdzić też, że paczka powstała z repozytorium Aftory, przed rozpakowaniem uruchom na komputerze z internetem i [GitHub CLI](https://cli.github.com):
 

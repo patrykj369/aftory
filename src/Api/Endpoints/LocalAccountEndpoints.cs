@@ -40,9 +40,11 @@ internal sealed class PasswordAttemptLimiter(LocalAccountOptions options) : IDis
 internal static class LocalAccountEndpoints
 {
     /// <summary>Which ways to sign in the page offers. Says nothing about people.</summary>
-    public sealed record SignInMethodsDto(bool Provider, bool Password, int PasswordMinLength);
+    public sealed record SignInMethodsDto(bool Provider, bool Password, bool Domain, int PasswordMinLength);
 
-    public sealed record SignInInput(string? Login, string? Password);
+    public sealed record SignInInput(string? Login, string? Password, string? PasswordAsTyped);
+
+    public sealed record LinkDomainInput(string? CurrentPassword, string? Login, string? Password);
 
     public sealed record RegisterInput(string? Token, string? DisplayName, string? Login, string? Password);
 
@@ -54,21 +56,20 @@ internal static class LocalAccountEndpoints
 
     public static IEndpointRouteBuilder MapLocalAccountEndpoints(this IEndpointRouteBuilder app)
     {
-        app.MapGet("/api/v1/auth/methods", (OidcSettings oidc, LocalAccountOptions local) =>
-                TypedResults.Ok(new SignInMethodsDto(oidc.IsConfigured, local.Enabled, PasswordRules.MinLength)))
+        app.MapGet("/api/v1/auth/methods", (OidcSettings oidc, LocalAccountOptions local, DomainOptions domain) =>
+                TypedResults.Ok(new SignInMethodsDto(oidc.IsConfigured, local.Enabled, domain.Enabled, PasswordRules.MinLength)))
             .WithName("ListSignInMethods").WithTags("Auth").AllowAnonymous();
 
         app.MapPost("/api/v1/auth/password/sign-in", async (SignInInput input, HttpContext http, LocalAccountService accounts, CancellationToken ct) =>
             {
-                var signIn = await accounts.SignInAsync(input.Login, input.Password, ct);
-                if (signIn is null)
+                var signIn = await accounts.SignInAsync(input.Login, input.Password, input.PasswordAsTyped, ct);
+                if (signIn.Error == LocalAccountError.WrongPassword)
                 {
                     // One answer for a wrong password, an unknown login and a locked account.
                     return TypedResults.Problem(statusCode: 401, title: "Sign-in failed", detail: "The login or password is wrong, or the account is locked for a while.");
                 }
 
-                await StartSessionAsync(http, signIn);
-                return Results.NoContent();
+                return await StartedAsync(http, signIn);
             })
             .WithName("SignInWithPassword").WithTags("Auth").AllowAnonymous().LimitPasswordAttempts();
 
@@ -83,6 +84,10 @@ internal static class LocalAccountEndpoints
         app.MapPost("/api/v1/me/password", async (ChangePasswordInput input, HttpContext http, LocalAccountService accounts, CancellationToken ct) =>
                 await StartedAsync(http, await accounts.ChangePasswordAsync(http.User.UserId()!.Value, input.CurrentPassword, input.NewPassword, ct)))
             .WithName("ChangePassword").WithTags("Identity").RequireAuthorization().LimitPasswordAttempts();
+
+        app.MapPost("/api/v1/me/domain", async (LinkDomainInput input, HttpContext http, LocalAccountService accounts, CancellationToken ct) =>
+                await StartedAsync(http, await accounts.LinkDomainAsync(http.User.UserId()!.Value, input.CurrentPassword, input.Login, input.Password, ct)))
+            .WithName("LinkDomainAccount").WithTags("Identity").RequireAuthorization().LimitPasswordAttempts();
 
         app.MapPost("/api/v1/tenant/members/{userId:guid}/password-link", async (Guid userId, MemberContext member, LocalAccountService accounts, CancellationToken ct) =>
             {
@@ -126,6 +131,9 @@ internal static class LocalAccountEndpoints
         LocalAccountError.LoginTaken => Problems.Conflict("login_taken", "There is already an account with this address. Sign in to accept the invitation."),
         LocalAccountError.WrongPassword => Problems.Conflict("wrong_password", "The current password is wrong, or the account is locked for a while."),
         LocalAccountError.OtherOrganisation => Problems.Conflict("other_organisation", "This person also belongs to another organisation, so only whoever runs the server can issue the link."),
+        LocalAccountError.DomainRefused => Problems.Conflict("domain_refused", "The domain does not accept this login and password, or it was tried too often lately."),
+        LocalAccountError.DomainAccountTaken => Problems.Conflict("domain_taken", "Another account in Aftory already uses this domain account."),
+        LocalAccountError.DomainUnavailable => TypedResults.Problem(statusCode: 503, title: "Domain unavailable", detail: "No domain controller answered. The password was not checked."),
         LocalAccountError.Disabled => Problems.Conflict("disabled", "This installation signs people in through an identity provider only."),
         _ => Problems.NotFound(),
     };

@@ -36,7 +36,7 @@ public static class Result
 public sealed record MembershipView(Guid TenantId, string TenantSlug, string TenantName, Role Roles);
 
 public sealed record MemberView(Guid UserId, string? DisplayName, string? Email, Role Roles, MembershipStatus Status,
-    DateTimeOffset CreatedAt, DateTimeOffset? RevokedAt, MembershipSource Source, bool HasPassword, DateTimeOffset? LockedUntil);
+    DateTimeOffset CreatedAt, DateTimeOffset? RevokedAt, MembershipSource Source, string Issuer, DateTimeOffset? LockedUntil);
 
 public sealed record IssuedInvitation(Guid Id, Guid TenantId, string Token, Role Roles, DateTimeOffset ExpiresAt);
 
@@ -112,13 +112,24 @@ public sealed partial class IdentityService(AftoryDbContext db, TenantScope scop
             .ToListAsync(ct);
     }
 
+    /// <summary>Whether the person belongs, or ever belonged, to any organisation. Deliberately cross-tenant; the answer is only yes or no.</summary>
+    internal async Task<bool> WasEverMemberAsync(Guid userId, CancellationToken ct)
+    {
+        using var crossTenant = scope.CrossTenant();
+        return await db.Memberships.IgnoreQueryFilters().AnyAsync(m => m.UserId == userId, ct);
+    }
+
+    /// <summary>The domain account a person's own account is linked to (PSCP-156); null when it is not.</summary>
+    public Task<string?> DomainAccountAsync(Guid userId, CancellationToken ct) =>
+        db.LocalAccounts.Where(a => a.UserId == userId).Select(a => a.DomainAccount).SingleOrDefaultAsync(ct);
+
     public async Task<IReadOnlyList<MemberView>> MembersAsync(CancellationToken ct) =>
         await db.Memberships.AsNoTracking()
             .Join(db.Users, m => m.UserId, u => u.Id, (m, u) => new { m, u })
             .OrderBy(x => x.m.Status).ThenBy(x => x.u.DisplayName).ThenBy(x => x.u.Id)
             .GroupJoin(db.LocalAccounts, x => x.u.Id, a => a.UserId, (x, a) => new { x.m, x.u, a })
             .SelectMany(x => x.a.DefaultIfEmpty(), (x, a) => new MemberView(x.u.Id, x.u.DisplayName, x.u.Email, x.m.Roles, x.m.Status, x.m.CreatedAt, x.m.RevokedAt,
-                x.m.Source, a != null, a == null ? null : a.LockedUntil))
+                x.m.Source, x.u.Issuer, a == null ? null : a.LockedUntil))
             .ToListAsync(ct);
 
     public async Task<IReadOnlyList<InvitationView>> PendingInvitationsAsync(CancellationToken ct)

@@ -34,7 +34,7 @@ public class RouteSecurityTests(PostgresApiFactory factory) : IClassFixture<Post
     /// invitation, and the instance's version and release notes (PSCP-081, no tenant data).
     /// </summary>
     private static readonly string[] SessionOnly = ["GET /api/v1/auth/csrf", "GET /api/v1/me", "GET /api/v1/system/release-notes",
-        "POST /api/v1/invitations/accept", "POST /api/v1/me/password", "POST /api/v1/system/release-notes/seen",
+        "POST /api/v1/invitations/accept", "POST /api/v1/me/domain", "POST /api/v1/me/password", "POST /api/v1/system/release-notes/seen",
         // A person's own alert addresses (PSCP-091), the same in every organisation they belong to.
         "GET /api/v1/me/alert-contacts", "PUT /api/v1/me/alert-contacts/{channel}", "POST /api/v1/me/alert-contacts/{channel}/confirm",
         "POST /api/v1/me/alert-contacts/{channel}/test", "DELETE /api/v1/me/alert-contacts/{channel}"];

@@ -2,12 +2,12 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../api/client';
-import type { Me } from '../api/identity';
+import type { Me, SignInMethods } from '../api/identity';
 import { I18nProvider } from '../i18n/I18nProvider';
 import { SessionProvider } from '../session/SessionProvider';
 import { AcceptInvitation } from './AcceptInvitation';
 
-const provider = { provider: true, password: false, passwordMinLength: 15 };
+const provider: SignInMethods = { provider: true, password: false, passwordMinLength: 15 };
 const token = 'a'.repeat(43);
 const me: Me = { user: { id: 'u1', displayName: 'Olga', email: null }, memberships: [] };
 
@@ -23,6 +23,8 @@ const passwords = (methods = provider) => ({
   registerWithInvitation: vi.fn(() => Promise.resolve()),
   resetPassword: vi.fn(() => Promise.resolve()),
   changePassword: vi.fn(() => Promise.resolve()),
+  linkDomain: vi.fn(() => Promise.resolve()),
+  leaveDomain: vi.fn(() => Promise.resolve()),
 });
 
 function renderPage(
@@ -113,5 +115,23 @@ describe('AcceptInvitation', () => {
 
     expect(await screen.findByText('Acme')).toBeTruthy();
     expect(accept).toHaveBeenCalledTimes(1);
+  });
+
+  it('lets a person of the Windows domain join with the login they have', async () => {
+    const client = passwords({ provider: false, password: true, domain: true, passwordMinLength: 15 });
+    let signedIn = false;
+    client.signInWithPassword.mockImplementation(() => {
+      signedIn = true;
+      return Promise.resolve();
+    });
+    const { accept } = renderPage(() => (signedIn ? Promise.resolve(me) : Promise.reject(new ApiError(401))), undefined, client);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'I have an Aftory account or a Windows login' }));
+    fireEvent.change(screen.getByLabelText('E-mail or Windows login'), { target: { value: 'olga' } });
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'Wiosna2026!' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+
+    expect(await screen.findByText('Acme')).toBeTruthy();
+    expect(accept).toHaveBeenCalledWith(token);
   });
 });

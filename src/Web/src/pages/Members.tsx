@@ -144,6 +144,7 @@ export function Members({
                       <td data-label={t('members.email')} className="mono">
                         {m.email ?? '—'}
                         {m.signsInWith === 'password' && <span className="tag">{t('members.ownPassword')}</span>}
+                        {m.signsInWith === 'domain' && <span className="tag">{t('members.domainAccount')}</span>}
                       </td>
                       <td data-label={t('members.roles')}>
                         {m.roles.map((r) => t(roleKey(r))).join(', ')}

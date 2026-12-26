@@ -173,7 +173,7 @@ export function App() {
   else if (path === '/administration/alert-rules' && hasAnyRole(tenant, 'administrator', 'security-manager'))
     page = <AlertSettings key={tenant.tenantId} tenant={tenant} />;
   else if (path === '/account/alerts') page = <MyAlerts key={tenant.tenantId} tenant={tenant} />;
-  else if (path === '/account/password' && me.user.signedInWith === 'password') page = <MyPassword />;
+  else if (path === '/account/password' && (me.user.signedInWith === 'password' || me.user.domainAccount)) page = <MyPassword user={me.user} />;
   else if (path === '/api-tokens') page = <ApiTokens key={tenant.tenantId} tenant={tenant} />;
   else if (path === '/about') page = <About />;
   else if (path === '/settings') page = <Settings tenant={tenant} />;

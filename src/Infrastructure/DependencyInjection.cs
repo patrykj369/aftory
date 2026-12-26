@@ -61,6 +61,8 @@ public static class DependencyInjection
         services.AddScoped<IdpRoleMappingService>();
         services.AddSingleton(LocalAccountOptions.From(configuration));
         services.AddSingleton<PasswordHashing>();
+        services.AddSingleton(DomainOptions.From(configuration));
+        services.AddSingleton<DomainDirectory>();
         services.AddScoped<LocalAccountService>();
         services.AddScoped<ApiTokenService>();
 

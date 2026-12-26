@@ -23,6 +23,8 @@ x-oidc-env: &oidc-env
   Authentication__Oidc__RequireHttpsMetadata: ${AFTORY_OIDC_REQUIRE_HTTPS_METADATA:-true}
   Authentication__Oidc__GroupsClaim: ${AFTORY_OIDC_GROUPS_CLAIM:-groups}
   Authentication__Local__Enabled: ${AFTORY_LOCAL_ACCOUNTS:-}
+  Authentication__Domain__Name: ${AFTORY_DOMAIN:-}
+  Authentication__Domain__Controllers: ${AFTORY_DOMAIN_CONTROLLERS:-}
   # nginx in front of the API sets X-Forwarded-Proto; the API is not reachable any other way.
   Aftory__TrustForwardedHeaders: "true"
 

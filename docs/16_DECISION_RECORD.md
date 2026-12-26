@@ -151,7 +151,7 @@ Właściciel zatwierdził kierunek opcjonalnego, niezależnego od dostawcy wspar
 | Temat | Decyzja | Skutek |
 |---|---|---|
 | Logowanie bez dostawcy tożsamości | Mniejsze firmy mają mieć konta lokalne obok Keycloak, Entra i Okta | Zmienia „brak lokalnych haseł” z FR-002 i docs/17. Konta z hasłem w Aftory: PSCP-155, ADR-039, [docs/105](105_LOCAL_ACCOUNTS.md) |
-| Domena Windows | Konto lokalne ma dać się połączyć z kontem domenowym i tak używać | PSCP-156, [docs/105](105_LOCAL_ACCOUNTS.md) |
+| Domena Windows | Konto lokalne ma dać się połączyć z kontem domenowym i tak używać | PSCP-156, ADR-040, [docs/105](105_LOCAL_ACCOUNTS.md) |
 
 ## 7. Co dalej
 

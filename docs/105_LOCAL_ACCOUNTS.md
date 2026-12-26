@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 -->
-# 105. Konta w Aftory (PSCP-155)
+# 105. Konta w Aftory i domena Windows (PSCP-155, PSCP-156)
 
 [← Uprawnienia do produktów](104_PRODUCT_PERMISSIONS.md) · [Tożsamość i organizacje](17_IDENTITY_TENANCY.md) · [Model zagrożeń](47_THREAT_MODEL.md) · [Decyzje, ADR-039](09_DECISIONS_RISKS.md)
 
@@ -49,4 +49,40 @@ Według [NIST SP 800-63B-4](https://pages.nist.gov/800-63-4/sp800-63b.html), bo 
 - Nie ma drugiego składnika (kodu z aplikacji ani klucza). Firma, która go wymaga, loguje się przez swojego dostawcę.
 - Utrata `AFTORY_DATA_PROTECTION_KEY` unieważnia hasła. Pierwszy administrator dostaje wtedy link od operatora.
 - Ktoś, kto zna e-mail osoby, może ją celowo blokować na najwyżej 15 minut naraz. Po 100 błędach z rzędu potrzebny jest link do nowego hasła.
+- Czas odpowiedzi przy włączonej domenie może zdradzić, czy e-mail ma hasło w Aftory: jedno sprawdza Aftory, drugie kontroler domeny.
 - Konto z hasłem i konto tej samej osoby u dostawcy OIDC to dwie osobne osoby w Aftory.
+
+## 6. Domena Windows (PSCP-156)
+
+Decyzja właściciela z 2026-12-26: konto lokalne ma dać się połączyć z kontem domenowym. Operator wpisuje `AFTORY_DOMAIN` (na przykład `firma.local`), opcjonalnie `AFTORY_DOMAIN_CONTROLLERS`.
+
+| Kto | Co się dzieje |
+|---|---|
+| Osoba z kontem w Aftory | W menu konta, **Hasło i logowanie**, podaje login i hasło do Windows oraz obecne hasło do Aftory. Hasło w Aftory znika, e-mail dalej działa jako login, role i historia zostają |
+| Osoba z zaproszeniem | Wybiera „Mam konto w Aftory albo login do Windows” i dołącza kontem domenowym, bez nowego hasła |
+| Osoba z grupy domenowej | Dostaje role z reguły w **Ustawienia → Członkowie**, tak jak przy dostawcy OIDC (docs/17 §2b). Liczą się też grupy w grupach |
+| Osoba bez zaproszenia i grupy | Loguje się, ale nie widzi żadnej organizacji |
+
+**Jak Aftory sprawdza hasło.** Łączy się z kontrolerem przez LDAPS, loguje się jako ta osoba, pyta kontroler, kto jest zalogowany, czyta jej wpis i grupy, rozłącza się i zapomina hasło. Nie ma konta technicznego ani zapisanego hasła do domeny. Połączenia bez TLS nie da się ustawić.
+
+| Kwestia | Rozwiązanie |
+|---|---|
+| Tożsamość | `objectGUID`, a nie nazwa. Nowa osoba z nazwą po kimś innym nie wejdzie na cudze konto; zmiana nazwiska niczego nie psuje |
+| Który z dwóch systemów | Login z hasłem w Aftory jest sprawdzany tylko w Aftory i nigdy nie idzie do domeny. Każdy inny idzie do domeny |
+| Blokady w Windows | Najwyżej 5 prób na osobę w 15 minut, mniej niż typowe 10 w zasadach domeny. Zgadywanie przez Aftory nie zablokuje więc komuś Windows |
+| Zaufana domena | Konto z innej domeny o tej samej krótkiej nazwie jest odrzucane |
+| Odejście z firmy | Wyłączone konto domenowe nie zaloguje się. Otwarta sesja trwa najwyżej 12 godzin; natychmiast kończy dostęp „Odbierz dostęp” |
+| Kontroler nie odpowiada | Aftory próbuje następnego. Gdy nie odpowie żaden, mówi to wprost i nie liczy tego jako złego hasła |
+| Powrót do hasła w Aftory | Osoba sama, hasłem do Windows, albo operator: `aftoryctl password-link <e-mail>`. Role z grup wtedy znikają |
+
+## 7. Ograniczenia domeny
+
+- Jedna domena na instalację. Zaufane domeny i cały las nie działają.
+- Bez logowania jednym kliknięciem (Kerberos): login i hasło trzeba wpisać.
+- Grupa podstawowa, zwykle „Domain Users”, się nie liczy. Nazwa grupy to `sAMAccountName`, z rozróżnieniem wielkości liter.
+- Hasło wygasłe albo „do zmiany przy następnym logowaniu” trzeba najpierw zmienić w Windows.
+- Samo wejście tylko Microsoft Entra ID (bez własnych kontrolerów) idzie przez OIDC, nie tędy.
+
+## 8. Jak sprawdzone
+
+Testy (`DomainAccountTests`, `DomainRulesTests`) używają zastępczego kontrolera, który mówi LDAP przez TLS. Osobno, 2026-12-26, całą drogę (sprawdzenie certyfikatu, logowanie trzema postaciami loginu, grupa w grupie, połączenie konta, reguła grup, rozłączenie) wykonano w przeglądarce na Sambie 4.19 jako kontrolerze domeny zgodnym z Active Directory. **Na Windows Server nie sprawdzono.**

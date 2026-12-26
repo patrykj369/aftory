@@ -58,7 +58,7 @@ export const functions: Record<Lang, FunctionsText> = {
       ] },
       { name: 'Running it', items: [
         ['Your server', 'Linux with Docker. Installs without internet access; backups and upgrades with one tool.'],
-        ['Sign‑in and roles', 'Accounts in Aftory or your OpenID Connect provider, roles from its groups, separate organisations, a log of every action.'],
+        ['Sign‑in and roles', 'Accounts in Aftory, your Windows domain or OpenID Connect provider, roles from its groups, separate organisations, a log of every action.'],
         ['Pipelines', 'Azure DevOps and GitHub Actions through one API, and read‑only tokens for your scripts.'],
         ['AI', 'Off by default. Local or from your own provider: explains alerts and drafts notices, decides nothing.'],
       ] },
@@ -118,7 +118,7 @@ export const functions: Record<Lang, FunctionsText> = {
       ] },
       { name: 'Utrzymanie', items: [
         ['Twój serwer', 'Linux z Dockerem. Instalacja bez internetu, kopie i aktualizacje jednym narzędziem.'],
-        ['Logowanie i role', 'Konta w Aftory albo Twój dostawca OpenID Connect, role z jego grup, osobne organizacje, dziennik każdej operacji.'],
+        ['Logowanie i role', 'Konta w Aftory, domena Windows albo Twój dostawca OpenID Connect, role z jego grup, osobne organizacje, dziennik każdej operacji.'],
         ['Pipeline’y', 'Azure DevOps i GitHub Actions przez jedno API oraz tokeny tylko do odczytu dla skryptów.'],
         ['AI', 'Domyślnie wyłączone. Lokalne albo od Twojego dostawcy: objaśnia alerty i pisze szkice, o niczym nie decyduje.'],
       ] },

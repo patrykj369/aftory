@@ -48,25 +48,28 @@ function Join({ token, onJoined, client }: { token: string; onJoined: () => void
   const { t } = useI18n();
   const { signIn, refresh } = useSession();
   const methods = useSignInMethods(client);
+  const form = methods !== null && (methods.password || methods.domain === true);
   const [known, setKnown] = useState(false);
   return (
     <Gate title={t('accept.title')}>
-      <p className="lead">{t(methods?.password ? 'accept.create' : 'accept.signIn')}</p>
-      {methods?.password && (
+      <p className="lead">{t(!methods?.password ? 'accept.signIn' : methods.domain ? 'domain.join' : 'accept.create')}</p>
+      {methods && form && (
         <>
-          {known ? (
+          {known || !methods.password ? (
             // Signed in, the page accepts the invitation by itself.
-            <PasswordSignIn client={client} onSignedIn={refresh} />
+            <PasswordSignIn methods={methods} client={client} onSignedIn={refresh} />
           ) : (
             <RegisterForm client={client} token={token} min={methods.passwordMinLength} onSignedIn={onJoined} />
           )}
-          <button type="button" className="button-quiet" onClick={() => setKnown(!known)}>
-            {t(known ? 'password.newAccount' : 'password.haveAccount')}
-          </button>
+          {methods.password && (
+            <button type="button" className="button-quiet" onClick={() => setKnown(!known)}>
+              {t(known ? 'password.newAccount' : methods.domain ? 'domain.haveAccount' : 'password.haveAccount')}
+            </button>
+          )}
         </>
       )}
-      {methods?.provider && <ProviderSignIn alone={!methods.password} onSignIn={() => signIn('/invite')} />}
-      {methods && !methods.password && !methods.provider && <p className="notice">{t('signin.none')}</p>}
+      {methods?.provider && <ProviderSignIn alone={!form} onSignIn={() => signIn('/invite')} />}
+      {methods && !form && !methods.provider && <p className="notice">{t('signin.none')}</p>}
     </Gate>
   );
 }

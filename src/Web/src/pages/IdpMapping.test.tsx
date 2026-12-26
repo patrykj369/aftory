@@ -54,9 +54,35 @@ describe('IdpMapping', () => {
     expect(screen.getByText('No rules. Add a group to switch the mapping on.')).toBeTruthy();
   });
 
+  it('asks for groups of the Windows domain in its own words, without the ID token', async () => {
+    renderPanel(['administrator'], {
+      getIdpMapping: vi.fn(() => Promise.resolve({ ...mapping, issuer: 'aftory:domain', source: 'domain' as const })),
+      saveIdpMapping: vi.fn(),
+    });
+
+    expect(await screen.findByLabelText(/name in the domain/)).toBeTruthy();
+    expect(screen.queryByText('Groups claim in the ID token')).toBeNull();
+    expect(screen.queryByText('aftory:domain')).toBeNull();
+  });
+
+  it('offers no rules where nothing knows groups', async () => {
+    renderPanel(['administrator'], {
+      getIdpMapping: vi.fn(() => Promise.resolve({ ...mapping, revision: 0, issuer: null, rules: [], updatedAt: null, source: 'none' as const })),
+      saveIdpMapping: vi.fn(),
+    });
+
+    expect(await screen.findByText(/This server has neither for your account/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Save mapping' })).toBeNull();
+  });
+
   it('saves the whole rule list on the revision it was loaded from and reports what changed', async () => {
     const saveIdpMapping = vi.fn(() =>
-      Promise.resolve({ mapping: { ...mapping, revision: 4, rules: [...mapping.rules, { group: 'aftory-sec', roles: ['security-manager' as const] }] }, granted: 2, changed: 0, revoked: 1 }),
+      Promise.resolve({
+        mapping: { ...mapping, revision: 4, rules: [...mapping.rules, { group: 'aftory-sec', roles: ['security-manager' as const] }] },
+        granted: 2,
+        changed: 0,
+        revoked: 1,
+      }),
     );
     const onSaved = renderPanel(['administrator'], { getIdpMapping: vi.fn(() => Promise.resolve(mapping)), saveIdpMapping });
 

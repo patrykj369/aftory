@@ -4595,6 +4595,11 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<string>("DomainAccount")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("domain_account");
+
                     b.Property<int>("FailedAttempts")
                         .HasColumnType("integer")
                         .HasColumnName("failed_attempts");
@@ -4642,6 +4647,8 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                     b.ToTable("local_accounts", "aftory", t =>
                         {
                             t.HasCheckConstraint("ck_local_accounts_login", "login = lower(login)");
+
+                            t.HasCheckConstraint("ck_local_accounts_one_way", "password_hash IS NULL OR domain_account IS NULL");
                         });
                 });
 

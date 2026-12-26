@@ -11,9 +11,14 @@ export interface Membership {
   roles: Role[];
 }
 
+export type SignInWay = 'provider' | 'password' | 'domain';
+
 export interface Me {
-  /** signedInWith: password for an account kept in Aftory (PSCP-155), which can change its password here. */
-  user: { id: string; displayName: string | null; email: string | null; signedInWith?: 'provider' | 'password' };
+  /**
+   * signedInWith: password for an account kept in Aftory (PSCP-155), domain for a Windows domain account (PSCP-156).
+   * domainAccount: the domain account an account in Aftory is linked to, which can go back to a password of its own.
+   */
+  user: { id: string; displayName: string | null; email: string | null; signedInWith?: SignInWay; domainAccount?: string | null };
   memberships: Membership[];
 }
 
@@ -27,7 +32,7 @@ export interface Member {
   revokedAt: string | null;
   /** invitation: changed by administrators; idp-mapping: roles follow the IdP groups (PSCP-080). */
   source: 'invitation' | 'idp-mapping';
-  signsInWith?: 'provider' | 'password';
+  signsInWith?: SignInWay;
   /** Set while the account waits after too many wrong passwords. */
   lockedUntil?: string | null;
 }
@@ -36,6 +41,8 @@ export interface Member {
 export interface SignInMethods {
   provider: boolean;
   password: boolean;
+  /** Windows domain accounts sign in through the same form. */
+  domain?: boolean;
   passwordMinLength: number;
 }
 
@@ -53,6 +60,8 @@ export interface IdpRoleRule {
 export interface IdpRoleMapping {
   revision: number;
   issuer: string | null;
+  /** Whose groups the rules name; none when nothing knows groups for this administrator. */
+  source?: 'provider' | 'domain' | 'none';
   groupsClaim: string;
   rules: IdpRoleRule[];
   updatedAt: string | null;
@@ -99,7 +108,9 @@ const newSession = async (path: string, body: object, anonymous = true) => {
   resetCsrf();
 };
 
-export const signInWithPassword = (login: string, password: string) => newSession('/auth/password/sign-in', { login, password: typed(password) });
+/** The form serves both kinds of account. A domain compares the characters as they were typed, so it gets them like that. */
+export const signInWithPassword = (login: string, password: string) =>
+  newSession('/auth/password/sign-in', { login, password: typed(password), passwordAsTyped: password });
 
 export const registerWithInvitation = (input: { token: string; displayName: string; login: string; password: string }) =>
   newSession('/auth/password/register', { ...input, password: typed(input.password) });
@@ -108,6 +119,14 @@ export const resetPassword = (token: string, newPassword: string) => newSession(
 
 export const changePassword = (currentPassword: string, newPassword: string) =>
   newSession('/me/password', { currentPassword: typed(currentPassword), newPassword: typed(newPassword) }, false);
+
+/** From now on the account signs in with the Windows domain; its password here is removed. */
+export const linkDomain = (currentPassword: string, login: string, password: string) =>
+  newSession('/me/domain', { currentPassword: typed(currentPassword), login, password }, false);
+
+/** The way back: the domain's password confirms it, a password of its own replaces it. */
+export const leaveDomain = (domainPassword: string, newPassword: string) =>
+  newSession('/me/password', { currentPassword: domainPassword, newPassword: typed(newPassword) }, false);
 
 export const issuePasswordLink = (tenantId: string, userId: string) =>
   api<PasswordLink>(`/tenant/members/${encodeURIComponent(userId)}/password-link`, { method: 'POST', tenantId });

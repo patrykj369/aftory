@@ -128,6 +128,7 @@ Nie przenosić tutaj prac tylko dlatego, że istnieje PoC.
 | PSCP-153 | Lokalny stos: port logowania w jednym miejscu i stałe konta | 2026-12-26 | PR #141 | Zgłoszenie właściciela 2026-12-26: port 8081 należał do innej aplikacji. Dowody: opis PR #141 |
 | PSCP-154 | Menu konta mieści się w swoim panelu | 2026-12-26 | PR #141 | Zgłoszenie właściciela 2026-12-26: po polsku wybór motywu i „Wyloguj” wystawały poza panel. Dowody: opis PR #141 |
 | PSCP-155 | Konta w Aftory: logowanie hasłem bez dostawcy tożsamości | 2026-12-26 | PR #141 | Decyzja właściciela 2026-12-26, ADR-039. [docs/105](docs/105_LOCAL_ACCOUNTS.md). Dowody: opis PR #141 |
+| PSCP-156 | Domena Windows: logowanie kontem Active Directory i łączenie z nim konta w Aftory | 2026-12-26 | PR #141 | Decyzja właściciela 2026-12-26, ADR-040. [docs/105](docs/105_LOCAL_ACCOUNTS.md) §6. Dowody: opis PR #141 |
 
 ## Kontekst prac R&D poprzedzających MVP
 

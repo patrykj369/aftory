@@ -9,6 +9,7 @@ import { Link } from '../router';
 export function SignIn({ failed, onSignIn, onSignedIn, client }: { failed: boolean; onSignIn: () => void; onSignedIn: () => void; client?: PasswordClient }) {
   const { t } = useI18n();
   const methods = useSignInMethods(client);
+  const form = methods !== null && (methods.password || methods.domain === true);
   return (
     <Gate title={t('signin.title')}>
       {failed && (
@@ -16,10 +17,10 @@ export function SignIn({ failed, onSignIn, onSignedIn, client }: { failed: boole
           {t('signin.failed')}
         </p>
       )}
-      {methods && !methods.password && methods.provider && <p className="lead">{t('signin.body')}</p>}
-      {methods?.password && <PasswordSignIn client={client} onSignedIn={onSignedIn} />}
-      {methods?.provider && <ProviderSignIn alone={!methods.password} onSignIn={onSignIn} />}
-      {methods && !methods.password && !methods.provider && <p className="notice">{t('signin.none')}</p>}
+      {methods && !form && methods.provider && <p className="lead">{t('signin.body')}</p>}
+      {methods && form && <PasswordSignIn methods={methods} client={client} onSignedIn={onSignedIn} />}
+      {methods?.provider && <ProviderSignIn alone={!form} onSignIn={onSignIn} />}
+      {methods && !form && !methods.provider && <p className="notice">{t('signin.none')}</p>}
     </Gate>
   );
 }

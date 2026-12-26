@@ -13,6 +13,9 @@ public sealed class LocalAccount
     /// <summary>The issuer of users who sign in here; the subject is the user's own id.</summary>
     public const string Issuer = "aftory:local";
 
+    /// <summary>The issuer of users who sign in with the Windows domain (PSCP-156); the subject is the account's objectGUID.</summary>
+    public const string DomainIssuer = "aftory:domain";
+
     /// <summary>From this many wrong passwords in a row, each further one makes the next attempt wait.</summary>
     public const int FailuresBeforeWaiting = 5;
 
@@ -28,6 +31,9 @@ public sealed class LocalAccount
 
     /// <summary>Salted hash, encrypted with a key that is not in the database. Never leaves the identity code.</summary>
     public string? PasswordHash { get; set; }
+
+    /// <summary>The linked domain account as the domain writes it, "FIRMA\jan"; then there is no password here (PSCP-156).</summary>
+    public string? DomainAccount { get; set; }
 
     /// <summary>Goes into the session and changes with the password, so a new password ends every older session.</summary>
     public Guid Stamp { get; set; }

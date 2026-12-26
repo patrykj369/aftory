@@ -23,7 +23,7 @@ builder.Logging.AddJsonConsole(options =>
     options.UseUtcTimestamp = true;
     options.TimestampFormat = "yyyy-MM-ddTHH:mm:ss.fffZ ";
 });
-if (args is ["create-tenant" or "password-link" or "purge-tenant" or "purge-tenant-files" or "verify" or "operations", ..])
+if (args is ["create-tenant" or "password-link" or "domain-check" or "purge-tenant" or "purge-tenant-files" or "verify" or "operations", ..])
 {
     // An operator reads what these commands print; their log lines would hide it. Warnings and errors still show.
     builder.Logging.AddFilter(level => level >= LogLevel.Warning);
@@ -68,6 +68,11 @@ if (args.Length > 0 && args[0] == "create-tenant")
 if (args.Length > 0 && args[0] == "password-link")
 {
     return await PasswordLinkCommand.RunAsync(app.Services, args, Console.Out);
+}
+
+if (args.Length > 0 && args[0] == "domain-check")
+{
+    return await DomainCheckCommand.RunAsync(app.Services, Console.Out);
 }
 
 if (args.Length > 0 && args[0] == "purge-tenant")

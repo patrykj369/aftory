@@ -85,6 +85,9 @@ services:
       # Accounts with a password in Aftory (PSCP-155, docs/105). Empty: only when no identity provider is set above.
       Authentication__Local__Enabled: ${AFTORY_LOCAL_ACCOUNTS:-}
       Authentication__Local__AttemptsPerAddressPerMinute: ${AFTORY_PASSWORD_ATTEMPTS_PER_MINUTE:-30}
+      # Accounts of a Windows domain, Active Directory (PSCP-156, docs/105 §6). Only over LDAPS.
+      Authentication__Domain__Name: ${AFTORY_DOMAIN:-}
+      Authentication__Domain__Controllers: ${AFTORY_DOMAIN_CONTROLLERS:-}
       # Only nginx in the web container reaches the API, and it sets X-Forwarded-Proto.
       Aftory__TrustForwardedHeaders: "true"
       # Outgoing webhooks (PSCP-086, docs/55): hosts organisations may send to, and the address messages link to.

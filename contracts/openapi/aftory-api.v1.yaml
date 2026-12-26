@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Aftory API
-  version: 1.0.0-draft.73
+  version: 1.0.0-draft.74
   summary: Versioned HTTP contract of the Aftory platform (PSCP-004).
   description: |
     Contract-first description of the MVP API (docs/06 §3). `x-aftory-status` says whether an
@@ -266,10 +266,11 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [provider, password, passwordMinLength]
+                required: [provider, password, domain, passwordMinLength]
                 properties:
                   provider: { type: boolean, description: An OIDC identity provider is configured (`GET /auth/login`). }
                   password: { type: boolean, description: Accounts with a password kept in Aftory are allowed. }
+                  domain: { type: boolean, description: 'Windows domain accounts sign in through `POST /auth/password/sign-in` too (PSCP-156).' }
                   passwordMinLength: { type: integer }
 
   /auth/password/sign-in:
@@ -278,7 +279,9 @@ paths:
       operationId: signInWithPassword
       summary: >-
         Signs in with a local account and sets the session cookie. A wrong password, an unknown login and a locked account
-        give the same 401. From the fifth wrong password in a row the account waits, 1 to 15 minutes.
+        give the same 401. From the fifth wrong password in a row the account waits, 1 to 15 minutes. With a Windows domain
+        set up (PSCP-156), a login that has no password in Aftory is asked of the domain: `jan`, `jan@firma.local` or
+        `FIRMA\jan`. 503 when no domain controller answers.
       security: []
       x-aftory-status: implemented
       x-aftory-task: PSCP-155
@@ -293,9 +296,15 @@ paths:
               properties:
                 login: { type: string, maxLength: 254 }
                 password: { type: string, minLength: 1, maxLength: 512, writeOnly: true }
+                passwordAsTyped:
+                  type: [string, 'null']
+                  maxLength: 512
+                  writeOnly: true
+                  description: The password before Unicode normalisation (NFKC), which only a domain needs. Left out, `password` is used.
       responses:
         '204': { description: Signed in }
         '401': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
         '429': { $ref: '#/components/responses/Problem' }
 
   /auth/password/register:
@@ -412,7 +421,8 @@ paths:
                       id: { $ref: '#/components/schemas/Id' }
                       displayName: { type: [string, 'null'] }
                       email: { type: [string, 'null'] }
-                      signedInWith: { enum: [provider, password], description: password = a local account (PSCP-155). }
+                      signedInWith: { enum: [provider, password, domain], description: password = a local account (PSCP-155), domain = a Windows domain account (PSCP-156). }
+                      domainAccount: { type: [string, 'null'], description: 'The domain account a local account is linked to, `FIRMA\jan`.' }
                   memberships:
                     type: array
                     items: { $ref: '#/components/schemas/TenantMembership' }
@@ -425,6 +435,7 @@ paths:
       summary: >-
         The signed-in person changes the password of their local account. Every other session ends; this one goes on with a new
         CSRF token. 404 for someone who signs in through an identity provider, code `wrong_password` for a wrong current one.
+        For an account linked to a domain account the current password is the domain's, and the link ends (PSCP-156).
       x-aftory-status: implemented
       x-aftory-task: PSCP-155
       requestBody:
@@ -442,6 +453,35 @@ paths:
         '204': { description: Password changed }
         '409': { $ref: '#/components/responses/Problem' }
         '429': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /me/domain:
+    post:
+      tags: [Identity]
+      operationId: linkDomainAccount
+      summary: >-
+        Links the signed-in person's local account to their Windows domain account. The password kept in Aftory is removed,
+        every other session ends and this one goes on with a new CSRF token. Codes: `wrong_password` for the current Aftory
+        password, `domain_refused`, `domain_taken`. 404 without a domain or a password here, 503 when the domain is silent.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-156
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [currentPassword, login, password]
+              properties:
+                currentPassword: { type: string, minLength: 1, maxLength: 512, writeOnly: true }
+                login: { type: string, maxLength: 256, description: 'The domain login: `jan`, `jan@firma.local` or `FIRMA\jan`.' }
+                password: { type: string, minLength: 1, maxLength: 512, writeOnly: true, description: The domain password. It is not stored. }
+      responses:
+        '204': { description: Linked }
+        '409': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
         default: { $ref: '#/components/responses/Problem' }
 
   /invitations/accept:
@@ -9251,7 +9291,7 @@ components:
             invitation = accepted invitation, changed only by an administrator; idp-mapping = granted by the organisation's
             IdP group mapping, its roles follow the user's groups (PSCP-080). An administrator's revocation turns it into
             invitation, so no sign-in brings it back.
-        signsInWith: { enum: [provider, password], description: password = a local account (PSCP-155). }
+        signsInWith: { enum: [provider, password, domain], description: password = a local account (PSCP-155), domain = a Windows domain account (PSCP-156). }
         lockedUntil:
           type: [string, 'null']
           format: date-time
@@ -9337,12 +9377,15 @@ components:
 
     IdpRoleMapping:
       type: object
-      required: [revision, issuer, groupsClaim, rules, updatedAt, updatedBy]
+      required: [revision, issuer, source, groupsClaim, rules, updatedAt, updatedBy]
       properties:
         revision: { type: integer, minimum: 0, description: 0 when no mapping was ever saved. }
         issuer:
           type: [string, 'null']
-          description: The mapping applies only to users of this OIDC issuer, the one of the administrator who saved it.
+          description: The mapping applies only to users of this issuer, the one of the administrator who saved it.
+        source:
+          enum: [provider, domain, none]
+          description: Whose groups the rules name. none = nothing knows groups for this administrator, and saving is refused (code `no_provider`).
         groupsClaim: { type: string, description: 'ID token claim read at sign-in (instance setting Authentication:Oidc:GroupsClaim).' }
         rules: { type: array, items: { $ref: '#/components/schemas/IdpRoleRule' } }
         updatedAt: { type: [string, 'null'], format: date-time }

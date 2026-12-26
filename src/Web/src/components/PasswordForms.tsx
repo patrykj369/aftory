@@ -10,7 +10,7 @@ import type { MessageKey } from '../i18n/messages';
 
 export type PasswordClient = Pick<
   typeof identityApi,
-  'fetchSignInMethods' | 'signInWithPassword' | 'registerWithInvitation' | 'resetPassword' | 'changePassword'
+  'fetchSignInMethods' | 'signInWithPassword' | 'registerWithInvitation' | 'resetPassword' | 'changePassword' | 'linkDomain' | 'leaveDomain'
 >;
 
 /** Null until known. When the question fails, the page offers what it always did: the identity provider. */
@@ -31,6 +31,9 @@ export function passwordProblem(e: unknown): MessageKey {
   if (!(e instanceof ApiError)) return 'session.error';
   if (e.status === 429) return 'password.tooOften';
   if (e.status === 401) return 'password.refused';
+  if (e.status === 503) return 'domain.away';
+  if (e.code === 'domain_refused') return 'domain.refused';
+  if (e.code === 'domain_taken') return 'domain.taken';
   if (e.code === 'login_taken') return 'password.loginTaken';
   if (e.code === 'wrong_password') return 'password.currentWrong';
   if (e.errors?.login) return 'password.loginInvalid';
@@ -103,23 +106,42 @@ export function Refusal({ text, min }: { text: MessageKey | null; min?: number }
   ) : null;
 }
 
-export function PasswordSignIn({ onSignedIn, client = identityApi }: { onSignedIn: () => void; client?: Pick<PasswordClient, 'signInWithPassword'> }) {
+/** One form for an account in Aftory and for a Windows domain account: the server knows which one a login is. */
+export function PasswordSignIn({
+  methods,
+  onSignedIn,
+  client = identityApi,
+}: {
+  methods: SignInMethods;
+  onSignedIn: () => void;
+  client?: Pick<PasswordClient, 'signInWithPassword'>;
+}) {
   const { t } = useI18n();
+  const loginLabel = !methods.domain ? 'password.login' : methods.password ? 'domain.eitherLogin' : 'domain.login';
   const [login, setLogin] = useState('');
   const [password, setPassword] = useState('');
   const { busy, refused, send } = useSending();
   return (
     <form className="form gate__form" onSubmit={send(() => client.signInWithPassword(login, password).then(onSignedIn))}>
       <label className="field">
-        <span>{t('password.login')}</span>
-        <input type="email" required maxLength={254} autoComplete="username" value={login} onChange={(e) => setLogin(e.target.value)} />
+        <span>{t(loginLabel)}</span>
+        <input
+          type={methods.domain ? 'text' : 'email'}
+          required
+          maxLength={254}
+          autoComplete="username"
+          autoCapitalize="none"
+          spellCheck={false}
+          value={login}
+          onChange={(e) => setLogin(e.target.value)}
+        />
       </label>
       <PasswordField label={t('password.password')} value={password} onChange={setPassword} autoComplete="current-password" />
-      <Refusal text={refused} />
+      <Refusal text={refused === 'password.refused' && methods.domain ? 'domain.signInRefused' : refused} />
       <button type="submit" className="button-primary" disabled={busy}>
         {t('signin.button')}
       </button>
-      <p className="hint">{t('password.lost')}</p>
+      <p className="hint">{t(!methods.domain ? 'password.lost' : methods.password ? 'domain.lostEither' : 'domain.lost')}</p>
     </form>
   );
 }

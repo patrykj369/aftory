@@ -13,7 +13,8 @@ internal static class IdpMappingEndpoints
 {
     public sealed record RuleDto(string Group, IReadOnlyList<string> Roles);
 
-    public sealed record MappingDto(int Revision, string? Issuer, string GroupsClaim, IReadOnlyList<RuleDto> Rules,
+    /// <summary>Source: whose groups the rules name: "provider", "domain" (Windows, PSCP-156) or "none".</summary>
+    public sealed record MappingDto(int Revision, string? Issuer, string Source, string GroupsClaim, IReadOnlyList<RuleDto> Rules,
         DateTimeOffset? UpdatedAt, Guid? UpdatedBy, string? UpdatedByName);
 
     public sealed record RuleInput(string? Group, IReadOnlyList<string>? Roles);
@@ -24,11 +25,11 @@ internal static class IdpMappingEndpoints
 
     public static IEndpointRouteBuilder MapIdpMappingEndpoints(this IEndpointRouteBuilder app)
     {
-        app.MapGet("/api/v1/tenant/idp-role-mapping", async (HttpResponse response, IdpRoleMappingService mappings, OidcSettings oidc, CancellationToken ct) =>
+        app.MapGet("/api/v1/tenant/idp-role-mapping", async (HttpResponse response, MemberContext member, IdpRoleMappingService mappings, OidcSettings oidc, CancellationToken ct) =>
             {
-                var view = await mappings.CurrentAsync(ct);
+                var view = await mappings.CurrentAsync(member.UserId, ct);
                 response.Headers.ETag = Tag(view.Current?.Revision ?? 0);
-                return TypedResults.Ok(ToDto(view.Current, view.UpdatedByName, oidc));
+                return TypedResults.Ok(ToDto(view.Current, view.TargetIssuer, view.UpdatedByName, oidc));
             })
             .WithName("GetIdpRoleMapping").WithTags("Identity").RequireTenant(Role.Administrator, Role.SecurityManager);
 
@@ -65,8 +66,9 @@ internal static class IdpMappingEndpoints
                     IdpMappingOutcome.Invalid => TypedResults.ValidationProblem(result.Errors!.ToDictionary(e => e.Key, e => new[] { e.Value })),
                     IdpMappingOutcome.Conflict => TypedResults.Problem(statusCode: 412, title: "Precondition failed",
                         detail: $"The mapping changed meanwhile; the latest revision is {result.LatestRevision.ToString(CultureInfo.InvariantCulture)}."),
+                    IdpMappingOutcome.NoProvider => Problems.Conflict("no_provider", "Nothing here knows groups: sign in through the identity provider, or have the operator set up the Windows domain."),
                     IdpMappingOutcome.LastAdministrator => Problems.Conflict("This mapping would leave the organisation without an active administrator."),
-                    _ => (IResult)TypedResults.Ok(new SavedDto(ToDto(result.Mapping, null, oidc), result.Granted, result.Changed, result.Revoked)),
+                    _ => (IResult)TypedResults.Ok(new SavedDto(ToDto(result.Mapping, result.Mapping!.Issuer, null, oidc), result.Granted, result.Changed, result.Revoked)),
                 };
             })
             .WithName("ReviseIdpRoleMapping").WithTags("Identity").RequireTenant(Role.Administrator);
@@ -74,8 +76,8 @@ internal static class IdpMappingEndpoints
         return app;
     }
 
-    private static MappingDto ToDto(IdpRoleMapping? m, string? byName, OidcSettings oidc) =>
-        new(m?.Revision ?? 0, m?.Issuer, oidc.GroupsClaim, m?.Rules.Select(r => new RuleDto(r.Group, Roles.Names(r.Roles))).ToList() ?? [],
+    private static MappingDto ToDto(IdpRoleMapping? m, string? target, string? byName, OidcSettings oidc) =>
+        new(m?.Revision ?? 0, m?.Issuer, target switch { null => "none", LocalAccount.DomainIssuer => "domain", _ => "provider" }, oidc.GroupsClaim, m?.Rules.Select(r => new RuleDto(r.Group, Roles.Names(r.Roles))).ToList() ?? [],
             m?.CreatedAt, m?.CreatedBy, byName);
 
     private static string Tag(int revision) => $"\"{revision.ToString(CultureInfo.InvariantCulture)}\"";

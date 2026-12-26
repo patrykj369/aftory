@@ -32,7 +32,7 @@ Ten dokument i docs/48 są dla opiekuna projektu. Do paczki trafiają krótsze i
 
 - Linux x86-64 z Docker Engine i wtyczką Compose v2.24 lub nowszą, `bash`, `openssl`, `tar`. Windows Server i Docker Desktop nie są testowane; na Windows uruchamiać w WSL 2.
 - Zasoby: pomiary PSCP-051 (docs/48 §6) dotyczą 4 rdzeni i 16 GB RAM przy 7500 węzłach. Do 1500 węzłów to wystarczy; baza rośnie około 1,3 GB na 500 tys. heartbeatów przed kompaktowaniem.
-- Logowanie: konta z hasłem w Aftory (nic do ustawienia, [docs/105](105_LOCAL_ACCOUNTS.md)) albo dostawca tożsamości OIDC klienta (Entra ID, Keycloak, Okta i inne zgodne): klient poufny z przepływem authorization code, adres zwrotny `<AFTORY_PUBLIC_URL>/api/v1/auth/callback`. Z dostawcą kont z hasłem nie ma, chyba że `AFTORY_LOCAL_ACCOUNTS=true`. Keycloak z `infra/compose` służy tylko do rozwoju.
+- Logowanie: konta z hasłem w Aftory (nic do ustawienia, [docs/105](105_LOCAL_ACCOUNTS.md)), domena Windows (`AFTORY_DOMAIN`, `aftoryctl domain-check`) albo dostawca tożsamości OIDC klienta (Entra ID, Keycloak, Okta i inne zgodne): klient poufny z przepływem authorization code, adres zwrotny `<AFTORY_PUBLIC_URL>/api/v1/auth/callback`. Z dostawcą kont z hasłem nie ma, chyba że `AFTORY_LOCAL_ACCOUNTS=true`. Keycloak z `infra/compose` służy tylko do rozwoju.
 - Nazwa DNS i certyfikat TLS dla niej albo istniejące proxy TLS (§3).
 - Ruch wychodzący nie jest potrzebny do pracy Aftory. Potrzebny jest do dostawcy tożsamości i, jeśli używany, do serwera Dependency-Track klienta.
 

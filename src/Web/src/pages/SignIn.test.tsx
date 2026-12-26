@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../api/client';
-import type { SignInMethods } from '../api/identity';
+import type { Me, SignInMethods } from '../api/identity';
 import { I18nProvider } from '../i18n/I18nProvider';
 import { SessionProvider } from '../session/SessionProvider';
 import { MyPassword, NewPassword } from './Password';
@@ -16,6 +16,8 @@ const clientWith = (methods: Partial<SignInMethods>) => ({
   registerWithInvitation: vi.fn(() => Promise.resolve()),
   resetPassword: vi.fn(() => Promise.resolve()),
   changePassword: vi.fn(() => Promise.resolve()),
+  linkDomain: vi.fn(() => Promise.resolve()),
+  leaveDomain: vi.fn(() => Promise.resolve()),
 });
 
 function renderSignIn(client: ReturnType<typeof clientWith>) {
@@ -75,6 +77,22 @@ describe('SignIn', () => {
     expect(screen.getByRole('button', { name: 'Sign in with your company account' })).toBeTruthy();
   });
 
+  it('takes a Windows login in the same form, and says when the domain does not answer', async () => {
+    const client = clientWith({ password: true, domain: true });
+    client.signInWithPassword.mockRejectedValueOnce(new ApiError(503));
+    const { onSignedIn } = renderSignIn(client);
+
+    expect((await screen.findByLabelText('E-mail or Windows login')).getAttribute('type')).toBe('text');
+    type('E-mail or Windows login', 'FIRMA\\anna');
+    type('Password', 'Wiosna2026!');
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    expect((await screen.findByRole('alert')).textContent).toMatch(/domain does not answer/);
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+
+    await waitFor(() => expect(onSignedIn).toHaveBeenCalledTimes(1));
+    expect(client.signInWithPassword).toHaveBeenLastCalledWith('FIRMA\\anna', 'Wiosna2026!');
+  });
+
   it('says so when nothing is set up', async () => {
     renderSignIn(clientWith({}));
 
@@ -106,14 +124,23 @@ describe('new password', () => {
     expect(client.resetPassword).toHaveBeenLastCalledWith('b'.repeat(43), 'trzy koty i jedna drabina');
   });
 
+  const me = { id: 'u1', displayName: 'Anna', email: 'anna@halvorn.example', signedInWith: 'password' as const, domainAccount: null };
+  const renderMine = (client: ReturnType<typeof clientWith>, user: Me['user']) => {
+    const loadMe = vi.fn(() => Promise.resolve({ user, memberships: [] }));
+    render(
+      <I18nProvider initialLocale="en">
+        <SessionProvider loadMe={loadMe} redirect={vi.fn()}>
+          <MyPassword user={user} client={client} />
+        </SessionProvider>
+      </I18nProvider>,
+    );
+    return loadMe;
+  };
+
   it('changes one’s own password and says the other sessions ended', async () => {
     const client = clientWith({ password: true });
     client.changePassword.mockRejectedValueOnce(new ApiError(409, undefined, undefined, 'wrong_password'));
-    render(
-      <I18nProvider initialLocale="en">
-        <MyPassword client={client} />
-      </I18nProvider>,
-    );
+    renderMine(client, me);
 
     type('Current password', 'old');
     type('New password', 'trzy koty i jedna drabina');
@@ -123,5 +150,43 @@ describe('new password', () => {
 
     expect(await screen.findByText(/Other sessions have ended/)).toBeTruthy();
     expect((screen.getByLabelText('New password') as HTMLInputElement).value).toBe('');
+    expect(screen.queryByText('Link to your Windows account')).toBeNull();
+  });
+
+  it('links the account to a Windows account with both passwords, and says why the domain refused', async () => {
+    const client = clientWith({ password: true, domain: true });
+    client.linkDomain.mockRejectedValueOnce(new ApiError(409, undefined, undefined, 'domain_refused')).mockRejectedValueOnce(new ApiError(503));
+    const loadMe = renderMine(client, me);
+
+    const link = within(await screen.findByRole('region', { name: 'Link to your Windows account' }));
+    fireEvent.change(link.getByLabelText('Windows login'), { target: { value: 'anna' } });
+    fireEvent.change(link.getByLabelText('Windows password'), { target: { value: 'Wiosna2026!' } });
+    fireEvent.change(link.getByLabelText('Your current Aftory password'), { target: { value: 'trzy koty i jedna drabina' } });
+    const press = () => fireEvent.click(link.getByRole('button', { name: 'Link the accounts' }));
+    press();
+    expect((await link.findByRole('alert')).textContent).toMatch(/does not accept/);
+    press();
+    await waitFor(() => expect(link.getByRole('alert').textContent).toMatch(/does not answer/));
+    const asked = loadMe.mock.calls.length;
+    press();
+
+    expect(await screen.findByText(/From now on use your Windows password/)).toBeTruthy();
+    expect(client.linkDomain).toHaveBeenLastCalledWith('trzy koty i jedna drabina', 'anna', 'Wiosna2026!');
+    expect(loadMe.mock.calls.length).toBe(asked + 1);
+  });
+
+  it('shows the linked Windows account and the way back to a password in Aftory', async () => {
+    const client = clientWith({ password: true, domain: true });
+    client.leaveDomain.mockRejectedValueOnce(new ApiError(409, undefined, undefined, 'wrong_password'));
+    renderMine(client, { ...me, signedInWith: 'domain', domainAccount: 'FIRMA\\anna' });
+
+    expect(screen.getByText(/FIRMA\\anna/)).toBeTruthy();
+    fireEvent.change(await screen.findByLabelText('Windows password'), { target: { value: 'Wiosna2026!' } });
+    type('New password', 'trzy koty i jedna drabina');
+    fireEvent.click(screen.getByRole('button', { name: 'Set the password and unlink' }));
+    expect((await screen.findByRole('alert')).textContent).toMatch(/domain does not accept/);
+    fireEvent.click(screen.getByRole('button', { name: 'Set the password and unlink' }));
+
+    expect(await screen.findByText(/^Unlinked/)).toBeTruthy();
   });
 });

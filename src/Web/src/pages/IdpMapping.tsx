@@ -67,9 +67,9 @@ export function IdpMapping({ tenant, client, onSaved }: { tenant: Membership; cl
   }
 
   const mapping = state.value;
+  const domain = mapping.source === 'domain';
   const update = (key: number, change: Partial<IdpRoleRule>) => setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...change } : r)));
-  const toggle = (row: Row, role: Role) =>
-    update(row.key, { roles: row.roles.includes(role) ? row.roles.filter((x) => x !== role) : [...row.roles, role] });
+  const toggle = (row: Row, role: Role) => update(row.key, { roles: row.roles.includes(role) ? row.roles.filter((x) => x !== role) : [...row.roles, role] });
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -102,8 +102,8 @@ export function IdpMapping({ tenant, client, onSaved }: { tenant: Membership; cl
   return (
     <section className="panel" aria-labelledby="idp-title">
       <div>
-        <h2 id="idp-title">{t('idp.title')}</h2>
-        <p className="hint">{t('idp.lead')}</p>
+        <h2 id="idp-title">{t(domain ? 'idp.titleDomain' : 'idp.title')}</h2>
+        <p className="hint">{t(domain ? 'idp.leadDomain' : 'idp.lead')}</p>
       </div>
       <p>
         {mapping.revision === 0 || mapping.rules.length === 0 ? (
@@ -119,18 +119,21 @@ export function IdpMapping({ tenant, client, onSaved }: { tenant: Membership; cl
           </span>
         )}
       </p>
-      <dl className="facts">
-        <div>
-          <dt>{t('idp.claim')}</dt>
-          <dd className="mono">{mapping.groupsClaim}</dd>
-        </div>
-        {mapping.issuer && (
+      {mapping.source === 'none' && <p className="hint">{t('idp.none')}</p>}
+      {!domain && mapping.source !== 'none' && (
+        <dl className="facts">
           <div>
-            <dt>{t('idp.issuer')}</dt>
-            <dd className="mono idp-issuer">{mapping.issuer}</dd>
+            <dt>{t('idp.claim')}</dt>
+            <dd className="mono">{mapping.groupsClaim}</dd>
           </div>
-        )}
-      </dl>
+          {mapping.issuer && (
+            <div>
+              <dt>{t('idp.issuer')}</dt>
+              <dd className="mono idp-issuer">{mapping.issuer}</dd>
+            </div>
+          )}
+        </dl>
+      )}
 
       {!isAdmin && rows.length > 0 && (
         <ul className="plain-list">
@@ -142,7 +145,7 @@ export function IdpMapping({ tenant, client, onSaved }: { tenant: Membership; cl
         </ul>
       )}
 
-      {isAdmin && (
+      {isAdmin && mapping.source !== 'none' && (
         <form className="form" onSubmit={(e) => void submit(e)}>
           {rows.length === 0 && <p className="hint">{t('idp.noRules')}</p>}
           {rows.map((r, i) => (
@@ -151,7 +154,7 @@ export function IdpMapping({ tenant, client, onSaved }: { tenant: Membership; cl
                 {t('idp.rule')} {i + 1}
               </legend>
               <label className="field">
-                <span>{t('idp.group')}</span>
+                <span>{t(domain ? 'idp.groupDomain' : 'idp.group')}</span>
                 <input type="text" className="mono" maxLength={256} value={r.group} onChange={(e) => update(r.key, { group: e.target.value })} />
               </label>
               {allRoles.map((role) => (
@@ -179,7 +182,12 @@ export function IdpMapping({ tenant, client, onSaved }: { tenant: Membership; cl
             </p>
           )}
           <div className="actions-row">
-            <button type="button" className="button-secondary" disabled={rows.length >= 100} onClick={() => setRows((rs) => [...rs, ...toRows([{ group: '', roles: ['viewer'] }])])}>
+            <button
+              type="button"
+              className="button-secondary"
+              disabled={rows.length >= 100}
+              onClick={() => setRows((rs) => [...rs, ...toRows([{ group: '', roles: ['viewer'] }])])}
+            >
               {t('idp.add')}
             </button>
             <button type="submit" className="button-primary" disabled={busy}>

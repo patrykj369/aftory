@@ -55,6 +55,7 @@ internal sealed class LocalAccountConfiguration : IEntityTypeConfiguration<Local
         b.Property(x => x.UserId).HasColumnName("user_id").ValueGeneratedNever();
         b.Property(x => x.Login).HasColumnName("login").HasMaxLength(254);
         b.Property(x => x.PasswordHash).HasColumnName("password_hash").HasMaxLength(2000);
+        b.Property(x => x.DomainAccount).HasColumnName("domain_account").HasMaxLength(300);
         b.Property(x => x.Stamp).HasColumnName("stamp");
         b.Property(x => x.FailedAttempts).HasColumnName("failed_attempts");
         b.Property(x => x.LockedUntil).HasColumnName("locked_until");
@@ -67,6 +68,8 @@ internal sealed class LocalAccountConfiguration : IEntityTypeConfiguration<Local
         // The account has no life of its own: removing the person (purge-tenant) removes it.
         b.HasOne<User>().WithOne().HasForeignKey<LocalAccount>(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
         b.ToTable(t => t.HasCheckConstraint("ck_local_accounts_login", "login = lower(login)"));
+        // One way to sign in at a time: a linked account keeps no password (PSCP-156).
+        b.ToTable(t => t.HasCheckConstraint("ck_local_accounts_one_way", "password_hash IS NULL OR domain_account IS NULL"));
     }
 }
 

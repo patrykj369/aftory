@@ -51,6 +51,9 @@ public enum LocalAccountError
     InvalidLink,
     NotFound,
     OtherOrganisation,
+    DomainRefused,
+    DomainUnavailable,
+    DomainAccountTaken,
 }
 
 /// <summary>Someone who has just proved who they are, for a new session.</summary>
@@ -69,14 +72,14 @@ public sealed record IssuedPasswordReset(Guid UserId, string Token, DateTimeOffs
 /// sign-in never says whether the login exists or is locked.
 /// </summary>
 public sealed partial class LocalAccountService(AftoryDbContext db, IClock clock, AuditLog audit, AuditContext auditContext,
-    IdentityService identity, PasswordHashing hashing, LocalAccountOptions options, ILogger<LocalAccountService> logger)
+    IdentityService identity, IdpRoleMappingService mapping, PasswordHashing hashing, LocalAccountOptions options, DomainDirectory domain, ILogger<LocalAccountService> logger)
 {
     public static readonly TimeSpan ResetLifetime = TimeSpan.FromHours(24);
 
     public bool Enabled => options.Enabled;
 
-    /// <summary>Checks a login and password. Null for every kind of failure.</summary>
-    public async Task<LocalSignIn?> SignInAsync(string? login, string? password, CancellationToken ct)
+    /// <summary>Checks a login and a password kept here. Null for every kind of failure.</summary>
+    private async Task<LocalSignIn?> SignInAsync(string? login, string? password, CancellationToken ct)
     {
         if (!options.Enabled || password is not { Length: > 0 and <= PasswordRules.MaxLength * 2 })
         {
@@ -172,11 +175,14 @@ public sealed partial class LocalAccountService(AftoryDbContext db, IClock clock
         return Done(await SignedInAsync(id, account.Stamp, ct));
     }
 
-    /// <summary>The signed-in person sets a new password. Every other session of theirs ends.</summary>
+    /// <summary>
+    /// The signed-in person sets a new password. Every other session of theirs ends. For an account linked to the domain
+    /// this is the way back: the current password is the domain's, and the link ends.
+    /// </summary>
     public async Task<LocalResult<LocalSignIn>> ChangePasswordAsync(Guid userId, string? current, string? password, CancellationToken ct)
     {
         var account = options.Enabled ? await db.LocalAccounts.AsNoTracking().SingleOrDefaultAsync(a => a.UserId == userId, ct) : null;
-        if (account?.PasswordHash is null)
+        if (account is null || (account.PasswordHash is null && account.DomainAccount is null))
         {
             return Fail<LocalSignIn>(LocalAccountError.NotFound);
         }
@@ -187,10 +193,7 @@ public sealed partial class LocalAccountService(AftoryDbContext db, IClock clock
             return Fail<LocalSignIn>(problem);
         }
 
-        // Guessing the current password through a borrowed session counts like guessing it at the door.
-        var admitted = await CountAttemptAsync(userId, ct);
-        var (matches, _) = await hashing.VerifyAsync(admitted ? account.PasswordHash : null, current ?? "", ct);
-        if (!admitted || !matches)
+        if (!await ConfirmCurrentAsync(account, current, ct))
         {
             await audit.AppendAsync("account.password_change_refused", null, AuditOutcome.Denied, objectType: "user", objectId: userId.ToString(), ct: ct);
             return Fail<LocalSignIn>(LocalAccountError.WrongPassword);
@@ -207,7 +210,7 @@ public sealed partial class LocalAccountService(AftoryDbContext db, IClock clock
     public async Task<LocalResult<IssuedPasswordReset>> IssueResetAsync(Guid tenantId, Guid userId, CancellationToken ct)
     {
         if (!options.Enabled || !await db.Memberships.AnyAsync(m => m.UserId == userId && m.Status == MembershipStatus.Active, ct)
-            || !await db.LocalAccounts.AnyAsync(a => a.UserId == userId, ct))
+            || !await db.LocalAccounts.AnyAsync(a => a.UserId == userId && a.PasswordHash != null, ct))
         {
             return Fail<IssuedPasswordReset>(LocalAccountError.NotFound);
         }
@@ -220,7 +223,10 @@ public sealed partial class LocalAccountService(AftoryDbContext db, IClock clock
         return Done(await IssueAsync(userId, tenantId, ct));
     }
 
-    /// <summary>The same for the platform operator, who runs the server: for a lost last administrator, or a person in several organisations.</summary>
+    /// <summary>
+    /// The same for the platform operator, who runs the server: for a lost last administrator, a person in several
+    /// organisations, or an account whose domain is gone. Using the link ends the link to the domain.
+    /// </summary>
     public async Task<LocalResult<IssuedPasswordReset>> IssueResetAsync(string? login, CancellationToken ct)
     {
         var name = LocalAccount.NormaliseLogin(login);
@@ -264,9 +270,14 @@ public sealed partial class LocalAccountService(AftoryDbContext db, IClock clock
         return Done(await SignedInAsync(account.UserId, stamp, ct));
     }
 
-    /// <summary>Whether a session that began with this stamp still holds: same password since, and local accounts still allowed.</summary>
-    public async Task<bool> SessionHoldsAsync(Guid userId, Guid stamp, CancellationToken ct) =>
-        options.Enabled && await db.LocalAccounts.AnyAsync(a => a.UserId == userId && a.Stamp == stamp, ct);
+    /// <summary>Whether a session that began with this stamp still holds: same password or link since, and this way to sign in still allowed.</summary>
+    public Task<bool> SessionHoldsAsync(Guid userId, Guid stamp, CancellationToken ct)
+    {
+        var (local, windows) = (options.Enabled, domain.Enabled);
+        return stamp == DomainOnly
+            ? db.Users.AnyAsync(u => windows && u.Id == userId && u.Issuer == LocalAccount.DomainIssuer, ct)
+            : db.LocalAccounts.AnyAsync(a => a.UserId == userId && a.Stamp == stamp && (a.PasswordHash != null ? local : windows), ct);
+    }
 
     private async Task<Guid> SetPasswordAsync(Guid userId, string password, bool byLink, CancellationToken ct)
     {
@@ -275,11 +286,12 @@ public sealed partial class LocalAccountService(AftoryDbContext db, IClock clock
         var now = clock.UtcNow;
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await db.LocalAccounts.Where(a => a.UserId == userId).ExecuteUpdateAsync(s => s
-            .SetProperty(a => a.PasswordHash, hash).SetProperty(a => a.Stamp, stamp).SetProperty(a => a.PasswordChangedAt, now)
+            .SetProperty(a => a.PasswordHash, hash).SetProperty(a => a.DomainAccount, (string?)null).SetProperty(a => a.Stamp, stamp).SetProperty(a => a.PasswordChangedAt, now)
             .SetProperty(a => a.FailedAttempts, 0).SetProperty(a => a.LockedUntil, (DateTimeOffset?)null)
             .SetProperty(a => a.ResetTokenHash, (string?)null).SetProperty(a => a.ResetExpiresAt, (DateTimeOffset?)null), ct);
         audit.Add(byLink ? "account.password_reset" : "account.password_changed", null, objectType: "user", objectId: userId.ToString());
         await db.SaveChangesAsync(ct);
+        await UnlinkDomainAsync(userId, ct);
         await tx.CommitAsync(ct);
         LogPassword(logger, userId, byLink);
         return stamp;
