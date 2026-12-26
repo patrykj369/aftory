@@ -16,7 +16,8 @@ import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
 import { Link, navigate, useSearchParam } from '../router';
 import { InstallationTable } from '../components/InstallationTable';
-import { canEditRegistry } from './Products';
+import { isLimited } from '../session/SessionProvider';
+import { canEditOrganisation, canEditRegistry } from './Products';
 
 type Api = Pick<typeof baseApi, 'getCustomer' | 'listInstallations' | 'customerHistory' | 'updateCustomer' | 'setCustomerArchived' | 'createInstallation'> &
   Pick<typeof productsApi, 'listProducts'>;
@@ -143,15 +144,20 @@ export function CustomerDetail({ tenant, customerId, client = defaultClient }: {
         <>
           <SecurityContactsPanel tenant={tenant} customerId={c.id} archived={archived} />
 
-          <CustomerAccessPanel tenant={tenant} customerId={c.id} customerExternalId={c.externalId} archived={archived} />
+          {/* Both speak to the customer about every product they have. */}
+          {!isLimited(tenant) && (
+            <>
+              <CustomerAccessPanel tenant={tenant} customerId={c.id} customerExternalId={c.externalId} archived={archived} />
 
-          <EvidencePackPanel tenant={tenant} customerId={c.id} />
+              <EvidencePackPanel tenant={tenant} customerId={c.id} />
+            </>
+          )}
         </>
       )}
 
       {tab === 'settings' && (
         <>
-          {editable && <ManageCustomer tenant={tenant} customer={c} client={client} onChanged={reload} />}
+          {canEditOrganisation(tenant) && <ManageCustomer tenant={tenant} customer={c} client={client} onChanged={reload} />}
 
           <section className="panel" aria-labelledby="customer-history-title">
             <h2 id="customer-history-title">{t('history.title')}</h2>

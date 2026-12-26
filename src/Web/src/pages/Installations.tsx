@@ -17,7 +17,7 @@ import { supportTag, updateTag } from '../components/ReleaseLifecycle';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
 import { Link, useFilters } from '../router';
-import { canEditRegistry } from './Products';
+import { canEditOrganisation } from './Products';
 
 export type InstallationsClient = Pick<typeof fleetApi, 'getFleet'> &
   Pick<typeof productsApi, 'listProducts'> &
@@ -133,7 +133,7 @@ export function Installations({ tenant, client = defaultClient }: { tenant: Memb
         <h1>{t('dash.title')}</h1>
         <p className="lead">{t('dash.lead')}</p>
         <p className="actions-row">
-          {canEditRegistry(tenant) && (
+          {canEditOrganisation(tenant) && (
             <Link href="/installations/import" className="button-link">
               {t('base.import')}
             </Link>

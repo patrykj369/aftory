@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../api/client';
 import type { IdpRoleMapping, IssuedInvitation, LinkMail, Member, Membership } from '../api/identity';
+import type { Product } from '../api/products';
 import { I18nProvider } from '../i18n/I18nProvider';
 import { Members } from './Members';
 
@@ -63,6 +64,9 @@ const waiting = {
   expiresAt: '2026-12-08T10:00:00Z',
 };
 
+const product = (id: string, name: string): Product => ({ id, name, externalId: name.toLowerCase(), createdAt: '2026-12-01T10:00:00Z', releaseCount: 0, archived: false, archivedAt: null, latestReleaseAt: null });
+const products = { items: [product('p1', 'Desk'), product('p2', 'Gateway')], page: { total: 2, nextCursor: null } };
+
 function client(overrides: Partial<Parameters<typeof Members>[0]['client']> = {}) {
   return {
     listMembers: vi.fn(() => Promise.resolve([alice, olga])),
@@ -71,6 +75,8 @@ function client(overrides: Partial<Parameters<typeof Members>[0]['client']> = {}
     renewInvitation: vi.fn(() => Promise.resolve(issued())),
     withdrawInvitation: vi.fn(() => Promise.resolve(undefined)),
     changeRoles: vi.fn(() => Promise.resolve(olga)),
+    changeProducts: vi.fn(() => Promise.resolve(olga)),
+    listProducts: vi.fn(() => Promise.resolve(products)),
     revokeMember: vi.fn(() => Promise.resolve({ ...olga, status: 'revoked' as const })),
     invitationLink: (token: string) => `https://aftory.test/invite#token=${token}`,
     issuePasswordLink: vi.fn(() => Promise.resolve({ userId: 'u2', token: 'P'.repeat(43), expiresAt: '2026-12-08T10:00:00Z' })),
@@ -104,13 +110,13 @@ describe('Members', () => {
     const own = vi.fn();
     const api = renderMembers(['administrator'], client(), own);
 
-    fireEvent.click(within(rowOf(await screen.findByText('Alice'))).getByRole('button', { name: 'Change roles' }));
+    fireEvent.click(within(rowOf(await screen.findByText('Alice'))).getByRole('button', { name: 'Change access' }));
     const form = screen.getByRole('group', { name: 'Roles of Alice' });
     expect((within(form).getByLabelText('Administrator') as HTMLInputElement).checked).toBe(true);
     fireEvent.click(within(form).getByLabelText('Security manager'));
-    fireEvent.click(screen.getByRole('button', { name: 'Save roles' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save access' }));
 
-    expect(await screen.findByText(/Roles saved/)).toBeTruthy();
+    expect(await screen.findByText(/Access saved/)).toBeTruthy();
     expect(api.changeRoles).toHaveBeenCalledWith('t1', 'u1', ['administrator', 'security-manager']);
     expect(own).toHaveBeenCalledOnce();
     expect(screen.queryByRole('group', { name: 'Roles of Alice' })).toBeNull();
@@ -119,10 +125,10 @@ describe('Members', () => {
   it('does not save an empty set of roles and explains a refused change', async () => {
     const api = renderMembers(['administrator'], client({ changeRoles: vi.fn(() => Promise.reject(new ApiError(409, 'x'))) }));
 
-    fireEvent.click(within(rowOf(await screen.findByText('Alice'))).getByRole('button', { name: 'Change roles' }));
+    fireEvent.click(within(rowOf(await screen.findByText('Alice'))).getByRole('button', { name: 'Change access' }));
     const form = screen.getByRole('group', { name: 'Roles of Alice' });
     fireEvent.click(within(form).getByLabelText('Administrator'));
-    const save = screen.getByRole('button', { name: 'Save roles' }) as HTMLButtonElement;
+    const save = screen.getByRole('button', { name: 'Save access' }) as HTMLButtonElement;
     expect(save.disabled).toBe(true);
     fireEvent.click(within(form).getByLabelText('Viewer'));
     fireEvent.click(save);
@@ -133,9 +139,50 @@ describe('Members', () => {
   it('sends administrators to the identity provider for roles that come from its groups', async () => {
     renderMembers(['administrator'], client({ listMembers: vi.fn(() => Promise.resolve([alice, { ...olga, source: 'idp-mapping' as const }])) }));
 
-    fireEvent.click(within(rowOf(await screen.findByText('Olga'))).getByRole('button', { name: 'Change roles' }));
+    fireEvent.click(within(rowOf(await screen.findByText('Olga'))).getByRole('button', { name: 'Change access' }));
     expect(screen.getByText(/come from the groups in your identity provider/)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Save roles' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Save access' })).toBeNull();
+  });
+
+  it('limits a member to chosen products before the new roles hold, and lifts the limit', async () => {
+    const calls: string[] = [];
+    const api = renderMembers(
+      ['administrator'],
+      client({
+        listMembers: vi.fn(() => Promise.resolve([alice, { ...olga, productIds: ['p2'] }])),
+        changeProducts: vi.fn(() => Promise.resolve(olga).finally(() => calls.push('products'))),
+        changeRoles: vi.fn(() => Promise.resolve(olga).finally(() => calls.push('roles'))),
+      }),
+    );
+
+    const row = rowOf(await screen.findByText('Olga'));
+    expect(await within(row).findByText('Only: Gateway')).toBeTruthy();
+    fireEvent.click(within(row).getByRole('button', { name: 'Change access' }));
+    const form = screen.getByRole('button', { name: 'Save access' }).closest('form') as HTMLElement;
+    const save = screen.getByRole('button', { name: 'Save access' }) as HTMLButtonElement;
+    fireEvent.click(within(form).getByLabelText('Gateway'));
+    expect(save.disabled).toBe(true);
+    fireEvent.click(within(form).getByLabelText('Desk'));
+    fireEvent.click(within(screen.getByRole('group', { name: 'Roles of Olga' })).getByLabelText('Security manager'));
+    fireEvent.click(save);
+    expect(await screen.findByText(/Access saved/)).toBeTruthy();
+    expect(api.changeProducts).toHaveBeenCalledWith('t1', 'u2', ['p1']);
+    expect(calls).toEqual(['products', 'roles']);
+
+    fireEvent.click(within(rowOf(await screen.findByText('Olga'))).getByRole('button', { name: 'Change access' }));
+    const again = screen.getByRole('button', { name: 'Save access' });
+    fireEvent.click(within(again.closest('form') as HTMLElement).getByLabelText('All products'));
+    fireEvent.click(again);
+    await vi.waitFor(() => expect(api.changeProducts).toHaveBeenLastCalledWith('t1', 'u2', null));
+    expect(api.changeRoles).toHaveBeenCalledOnce();
+  });
+
+  it('offers no limit for an administrator, whom none can hold', async () => {
+    renderMembers(['administrator']);
+    fireEvent.click(within(rowOf(await screen.findByText('Alice'))).getByRole('button', { name: 'Change access' }));
+    const form = screen.getByRole('button', { name: 'Save access' }).closest('form') as HTMLElement;
+    expect(within(form).getByText('An administrator always sees every product.')).toBeTruthy();
+    expect(within(form).queryByLabelText('Only chosen products')).toBeNull();
   });
 
   it('shows no invite form or revoke buttons to a security manager', async () => {
@@ -144,7 +191,7 @@ describe('Members', () => {
     await screen.findByText('Olga');
     expect(screen.queryByRole('heading', { name: 'Invite a member' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Revoke access' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Change roles' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Change access' })).toBeNull();
   });
 
   it('gives a link for a new password to people with an account in Aftory only, and shows a lock', async () => {

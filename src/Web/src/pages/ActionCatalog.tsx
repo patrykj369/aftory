@@ -19,7 +19,7 @@ import {
 import { AddForm } from '../components/AddForm';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
-import { canEditRegistry } from './Products';
+import { canEditOrganisation } from './Products';
 
 export type ActionCatalogClient = Pick<
   typeof plannerApi,
@@ -34,7 +34,7 @@ type Catalog = { actions: CatalogAction[]; constraints: PlanningConstraint[] };
 /** What the team can do to obtain missing data and how long it takes, with the customers it does not apply to (FR-051, FR-052). */
 export function ActionCatalog({ tenant, client = defaultClient }: { tenant: Membership; client?: ActionCatalogClient }) {
   const { t } = useI18n();
-  const canEdit = canEditRegistry(tenant);
+  const canEdit = canEditOrganisation(tenant);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [catalog, setCatalog] = useState<Catalog | 'failed' | null>(null);
   const [version, setVersion] = useState(0);

@@ -7,7 +7,7 @@ import type { CompanyCheck, CompanyPlanner, CompanyPoint } from '../api/planner'
 import { PlanBoard, duration, ROWS } from '../components/PlanBoard';
 import { useI18n } from '../i18n/I18nProvider';
 import { Link, useFilters } from '../router';
-import { canEditRegistry } from './Products';
+import { canEditOrganisation } from './Products';
 
 export type CompanyClient = Pick<typeof plannerApi, 'getCompanyPlanner' | 'approveCompanyPlan'>;
 
@@ -59,7 +59,7 @@ export function GapPlanner({ tenant, client = plannerApi }: { tenant: Membership
           minutes={Number(filters.minutes) || 0}
           contact={contact}
           offline={offline}
-          canEdit={canEditRegistry(tenant)}
+          canEdit={canEditOrganisation(tenant)}
           message={message}
           onMinutes={(n) => setFilters({ minutes: String(n) })}
           onContact={(on) => setFilters({ contact: on ? undefined : 'no' })}

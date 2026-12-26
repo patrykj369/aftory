@@ -17,7 +17,7 @@ import { MetricStrip } from '../components/Metric';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
 import { Link, useFilters } from '../router';
-import { hasAnyRole } from '../session/SessionProvider';
+import { hasAnyRole, isLimited } from '../session/SessionProvider';
 import { canEditRegistry } from './Products';
 
 export type AlertsClient = Pick<typeof alertApi, 'listAlerts' | 'getAlert' | 'acknowledgeAlert' | 'resolveAlert' | 'getAlertingStatus'>;
@@ -27,6 +27,7 @@ type Load<T> = { kind: 'loading' } | { kind: 'failed' } | { kind: 'ready'; value
 const priorityTag: Record<AlertPriority, string> = { immediate: 'tag--affected', high: 'tag--review', normal: 'tag--info' };
 const stateTag: Record<AlertState, string> = { new: 'tag--info', acknowledged: 'tag--review', resolved: 'tag--verified' };
 const deliveryTag: Record<DeliveryStatus, string> = {
+  outside_products: '',
   queued: 'tag--info',
   sent: 'tag--verified',
   retrying: 'tag--review',
@@ -143,7 +144,7 @@ export function SecurityAlerts({ tenant, client = alertApi }: { tenant: Membersh
           {status.enabledRules === 0 && (
             <p className="hint">
               {t('alerts.noRules')}{' '}
-              {hasAnyRole(tenant, 'administrator', 'security-manager') && <Link href="/administration/alert-rules">{t('alerts.rulesLink')}</Link>}
+              {hasAnyRole(tenant, 'administrator', 'security-manager') && !isLimited(tenant) && <Link href="/administration/alert-rules">{t('alerts.rulesLink')}</Link>}
             </p>
           )}
         </section>

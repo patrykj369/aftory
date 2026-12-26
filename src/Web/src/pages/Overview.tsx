@@ -15,7 +15,7 @@ import { GuideWelcome } from '../guide/GuidePanel';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
 import { Link } from '../router';
-import { hasAnyRole } from '../session/SessionProvider';
+import { hasAnyRole, isLimited } from '../session/SessionProvider';
 import { campaignStatusTag } from './Campaigns';
 
 type ApiState = { kind: 'checking' } | { kind: 'connected'; info: SystemInfo; checkedAt: Date } | { kind: 'unavailable'; checkedAt: Date };
@@ -101,7 +101,7 @@ export function Overview({
 
   const data = overview.kind === 'ready' ? overview.value : null;
   const undecided = (totals: Record<string, number>) => undecidedStates.reduce((n, x) => n + (totals[x] ?? 0), 0);
-  const empty = data !== null && data.campaigns.length === 0 && data.sources.length === 0 && data.jobs.failing + data.jobs.deadLettered === 0;
+  const empty = data !== null && data.campaigns.length === 0 && !data.sources?.length && !failedJobs(data);
   // Somebody who already ran a campaign knows the way around.
   const showSteps = data !== null && data.campaigns.length + data.closedCampaigns === 0 && firstStepsOpen(steps);
 
@@ -228,6 +228,8 @@ export function Overview({
   );
 }
 
+const failedJobs = ({ jobs }: OverviewData) => !!jobs && jobs.failing + jobs.deadLettered > 0;
+
 interface Task {
   key: string;
   title: string;
@@ -349,7 +351,7 @@ function ToDo({ tenant, data, alerts }: { tenant: Membership; data: OverviewData
       ),
     });
 
-  for (const s of data.sources)
+  for (const s of data.sources ?? [])
     tasks.push({
       key: `source:${s.id}`,
       tone: 'review',
@@ -364,7 +366,7 @@ function ToDo({ tenant, data, alerts }: { tenant: Membership; data: OverviewData
       ...(canSeeSources ? { href: `/integrations/sources/${s.id}`, action: t('todo.sourceOpen') } : {}),
     });
 
-  if (data.jobs.failing + data.jobs.deadLettered > 0)
+  if (data.jobs && failedJobs(data))
     tasks.push({
       key: 'jobs',
       tone: 'review',
@@ -380,7 +382,7 @@ function ToDo({ tenant, data, alerts }: { tenant: Membership; data: OverviewData
           {t('todo.alertsFailed')}
         </p>
       )}
-      {tasks.length === 0 && alerts !== null && alerts !== 'failed' && <p className="hint">{t('todo.none')}</p>}
+      {tasks.length === 0 && alerts !== null && alerts !== 'failed' && <p className="hint">{t(isLimited(tenant) ? 'todo.noneInYours' : 'todo.none')}</p>}
       <ul className="todo">
         {(all ? tasks : tasks.slice(0, SHOWN)).map((x) => (
           <li key={x.key} className={x.tone ? `todo__item todo__item--${x.tone}` : 'todo__item'}>
