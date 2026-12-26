@@ -226,14 +226,13 @@ public sealed class MeasureTests : IDisposable
     {
         // The layout of "dotnet publish --self-contained": the host and the whole runtime next to the application.
         var shared = Path.GetDirectoryName(typeof(object).Assembly.Location)!;
-        var hostfxr = Directory.EnumerateFiles(Path.Combine(shared, "..", "..", "..", "host", "fxr"), "*hostfxr*", SearchOption.AllDirectories)
-            .Single(f => f.Contains(Path.GetFileName(shared), StringComparison.Ordinal));
+        var version = Path.GetFileName(shared);
+        var hostfxr = Directory.EnumerateFiles(Path.Combine(shared, "..", "..", "..", "host", "fxr", version), "*hostfxr*").Single();
         foreach (var file in Directory.EnumerateFiles(shared).Append(hostfxr))
         {
             File.Copy(file, Path.Combine(_app.FullName, Path.GetFileName(file)), overwrite: true);
         }
 
-        var version = Path.GetFileName(shared);
         await File.WriteAllTextAsync(Path.Combine(_app.FullName, "Aftory.MeasureTarget.runtimeconfig.json"),
             $$$"""{"runtimeOptions":{"tfm":"net10.0","includedFrameworks":[{"name":"Microsoft.NETCore.App","version":"{{{version}}}"}]}}""");
         // The runtime's own list of files says where the host finds it; the application itself needs no entry.
