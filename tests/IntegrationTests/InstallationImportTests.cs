@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
+using System.IO.Compression;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text;
@@ -244,6 +245,42 @@ public class InstallationImportTests(PostgresApiFactory factory) : IClassFixture
         Assert.Equal(canWrite ? HttpStatusCode.Created : HttpStatusCode.Forbidden, upload.StatusCode);
         Assert.Equal(canWrite ? HttpStatusCode.Accepted : HttpStatusCode.Forbidden, commit.StatusCode);
         Assert.Equal("node_external_id,installation_external_id,node_type,role,status\r\n", await template.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task A_filled_in_Excel_template_is_previewed_and_imported()
+    {
+        var (_, admin) = await TenantAsync();
+        var response = await admin.GetAsync(U("/api/v1/installation-imports/templates/customers.xlsx?lang=pl"));
+        Assert.Equal("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", response.Content.Headers.ContentType!.MediaType);
+        Assert.Equal("customers.xlsx", response.Content.Headers.ContentDisposition!.FileName);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.GetAsync(U("/api/v1/installation-imports/templates/customers.xlsx?lang=de"))).StatusCode);
+
+        using var workbook = new MemoryStream();
+        await response.Content.CopyToAsync(workbook);
+        using (var zip = new ZipArchive(workbook, ZipArchiveMode.Update, leaveOpen: true))
+        {
+            var sheet = zip.GetEntry("xl/worksheets/sheet1.xml")!;
+            string xml;
+            using (var reader = new StreamReader(sheet.Open()))
+            {
+                xml = await reader.ReadToEndAsync();
+            }
+
+            sheet.Delete();
+            using var writer = new StreamWriter(zip.CreateEntry("xl/worksheets/sheet1.xml").Open());
+            await writer.WriteAsync(xml.Replace("</sheetData>",
+                "<row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>c1</t></is></c><c r=\"B2\" t=\"inlineStr\"><is><t>Szpital Łódź, oddział 2</t></is></c></row></sheetData>",
+                StringComparison.Ordinal));
+        }
+
+        var preview = await PreviewAsync(admin, new MultipartFormDataContent { { new ByteArrayContent(workbook.ToArray()), "customers", "customers.xlsx" } });
+        Assert.Empty(preview.Errors);
+        var done = await CommitAndRunAsync(admin, preview.Id);
+
+        Assert.Equal("committed", done.Status);
+        var customers = await admin.GetStringAsync(U("/api/v1/customers"));
+        Assert.Contains("oddzia", customers, StringComparison.Ordinal);
     }
 
     [Fact]

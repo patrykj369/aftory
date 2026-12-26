@@ -81,7 +81,7 @@ async function main() {
     await page.getByRole('heading', { level: 1, name: 'Lab App' }).waitFor();
   });
   await step('Installed base', '13 new records from three CSV files', async () => {
-    await open('/installations/import', 'Import from CSV');
+    await open('/installations/import', 'Import from a file');
     const files = page.locator('input[type=file]');
     for (const [i, name] of ['customers', 'installations', 'nodes'].entries()) await files.nth(i).setInputFiles(path.join(work, 'demo-out', `${name}.csv`));
     await button('Check files').click();

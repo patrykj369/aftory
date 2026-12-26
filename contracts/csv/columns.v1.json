@@ -2,7 +2,8 @@
   "$comment": "SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0. Machine-readable column rules for the CSV templates (FR-023). Used by contract tests and, later, by the import preview (PSCP-013).",
   "format": {
     "encoding": "UTF-8 (BOM allowed)",
-    "delimiter": ",",
+    "delimiter": ", (a file whose header is separated by ; is read with ;, as Excel saves CSV in many European regions)",
+    "workbook": "The same columns as the first sheet of an .xlsx file are accepted wherever a CSV file is. Same column rules, limits and error codes; a formula cell is formula_prefix, a file that cannot be read is invalid_workbook.",
     "header": "required, exact column names, any order not allowed",
     "maxBytes": 5242880,
     "maxRows": 10000,
@@ -12,29 +13,44 @@
   "files": {
     "customers": {
       "columns": [
-        { "name": "customer_external_id", "required": true, "type": "externalId", "unique": true },
-        { "name": "customer_name", "required": true, "type": "text", "maxLength": 200 },
-        { "name": "crm_ref", "required": false, "type": "text", "maxLength": 128 }
+        { "name": "customer_external_id", "required": true, "type": "externalId", "unique": true,
+          "about": { "en": "Your own identifier of the customer, for example its number in your CRM. The installations file refers to it.", "pl": "Własny identyfikator klienta, na przykład numer z CRM. Odwołuje się do niego plik z instalacjami." }, "example": "customer-001" },
+        { "name": "customer_name", "required": true, "type": "text", "maxLength": 200,
+          "about": { "en": "Name of the customer as people should see it.", "pl": "Nazwa klienta, jaką mają widzieć ludzie." }, "example": "City Hospital" },
+        { "name": "crm_ref", "required": false, "type": "text", "maxLength": 128,
+          "about": { "en": "Reference in your CRM, if you want to keep one.", "pl": "Odnośnik do CRM, jeśli chcesz go przechowywać." }, "example": "CRM-0002" }
       ]
     },
     "installations": {
       "columns": [
-        { "name": "installation_external_id", "required": true, "type": "externalId", "unique": true },
-        { "name": "customer_external_id", "required": true, "type": "externalId", "references": "customers.customer_external_id" },
-        { "name": "product_external_id", "required": true, "type": "externalId" },
-        { "name": "environment", "required": true, "type": "enum", "values": ["production", "staging", "test", "other"] },
-        { "name": "process_owner_ref", "required": false, "type": "text", "maxLength": 128 },
-        { "name": "topology_confirmed_at", "required": false, "type": "timestamp" },
-        { "name": "topology_source", "required": false, "type": "enum", "values": ["customer-confirmation", "operator-inventory", "integration"], "requiredWith": "topology_confirmed_at" }
+        { "name": "installation_external_id", "required": true, "type": "externalId", "unique": true,
+          "about": { "en": "Your own identifier of the installation. The servers file refers to it.", "pl": "Własny identyfikator instalacji. Odwołuje się do niego plik z serwerami." }, "example": "customer-001-prod" },
+        { "name": "customer_external_id", "required": true, "type": "externalId", "references": "customers.customer_external_id",
+          "about": { "en": "Your own identifier of the customer, for example its number in your CRM. The installations file refers to it.", "pl": "Własny identyfikator klienta, na przykład numer z CRM. Odwołuje się do niego plik z instalacjami." }, "example": "customer-001" },
+        { "name": "product_external_id", "required": true, "type": "externalId",
+          "about": { "en": "Identifier of a product that is already in Aftory.", "pl": "Identyfikator produktu, który jest już w Aftory." }, "example": "my-product" },
+        { "name": "environment", "required": true, "type": "enum", "values": ["production", "staging", "test", "other"],
+          "about": { "en": "What the installation is used for.", "pl": "Do czego służy ta instalacja." }, "example": "production" },
+        { "name": "process_owner_ref", "required": false, "type": "text", "maxLength": 128,
+          "about": { "en": "Team or role that answers for this installation, not a person's name.", "pl": "Zespół lub rola odpowiedzialna za tę instalację, nie nazwisko." }, "example": "hospital-it-ops" },
+        { "name": "topology_confirmed_at", "required": false, "type": "timestamp",
+          "about": { "en": "When someone confirmed that the list of servers is complete. Date and time with an offset; Z means UTC.", "pl": "Kiedy ktoś potwierdził, że lista serwerów jest pełna. Data i godzina z przesunięciem, Z oznacza UTC." }, "example": "2026-12-01T09:00:00Z" },
+        { "name": "topology_source", "required": false, "type": "enum", "values": ["customer-confirmation", "operator-inventory", "integration"], "requiredWith": "topology_confirmed_at",
+          "about": { "en": "Who or what confirmed the list of servers. Needed when topology_confirmed_at is filled in.", "pl": "Kto lub co potwierdziło listę serwerów. Potrzebne, gdy wypełniono topology_confirmed_at." }, "example": "customer-confirmation" }
       ]
     },
     "nodes": {
       "columns": [
-        { "name": "node_external_id", "required": true, "type": "externalId", "uniqueWithin": "installation_external_id" },
-        { "name": "installation_external_id", "required": true, "type": "externalId", "references": "installations.installation_external_id" },
-        { "name": "node_type", "required": true, "type": "enum", "values": ["server", "vm", "container", "workstation", "other"] },
-        { "name": "role", "required": false, "type": "text", "maxLength": 64 },
-        { "name": "status", "required": true, "type": "enum", "values": ["active", "decommissioned"] }
+        { "name": "node_external_id", "required": true, "type": "externalId", "uniqueWithin": "installation_external_id",
+          "about": { "en": "Your own identifier of the server, unique within its installation.", "pl": "Własny identyfikator serwera, niepowtarzalny w obrębie instalacji." }, "example": "server-01" },
+        { "name": "installation_external_id", "required": true, "type": "externalId", "references": "installations.installation_external_id",
+          "about": { "en": "Your own identifier of the installation. The servers file refers to it.", "pl": "Własny identyfikator instalacji. Odwołuje się do niego plik z serwerami." }, "example": "customer-001-prod" },
+        { "name": "node_type", "required": true, "type": "enum", "values": ["server", "vm", "container", "workstation", "other"],
+          "about": { "en": "Kind of server.", "pl": "Rodzaj serwera." }, "example": "vm" },
+        { "name": "role", "required": false, "type": "text", "maxLength": 64,
+          "about": { "en": "What the server does.", "pl": "Do czego służy ten serwer." }, "example": "web" },
+        { "name": "status", "required": true, "type": "enum", "values": ["active", "decommissioned"],
+          "about": { "en": "active is in use, decommissioned asks for the server to be withdrawn in Aftory.", "pl": "active to serwer w użyciu, decommissioned zgłasza jego wycofanie w Aftory." }, "example": "active" }
       ]
     }
   },

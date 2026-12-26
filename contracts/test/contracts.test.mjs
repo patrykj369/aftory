@@ -13,7 +13,7 @@ import Ajv2020 from 'ajv/dist/2020.js';
 import AjvDraft7 from 'ajv';
 import addFormats from 'ajv-formats';
 import SwaggerParser from '@apidevtools/swagger-parser';
-import { validateCsv, idsOf } from './csv.mjs';
+import { validateCsv, idsOf, parseCsv } from './csv.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const lab = join(root, '..', 'lab', 'fixtures');
@@ -226,6 +226,11 @@ test('CSV templates are valid against their column spec', () => {
   assert.deepEqual(validateCsv(spec, 'customers', customers, known), []);
   assert.deepEqual(validateCsv(spec, 'installations', installations, known), []);
   assert.deepEqual(validateCsv(spec, 'nodes', nodes, known), []);
+});
+
+test('a CSV file separated by semicolons, as Excel saves it in Poland, reads the same', () => {
+  const text = read(join(root, 'csv', 'installations.v1.csv'));
+  assert.deepEqual(parseCsv(text.replaceAll(',', ';')), parseCsv(text));
 });
 
 test('invalid CSV files are rejected with row-level codes', () => {

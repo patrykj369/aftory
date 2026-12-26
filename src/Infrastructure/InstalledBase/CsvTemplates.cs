@@ -38,7 +38,12 @@ public sealed record CsvColumn(
     string? UniqueWithin,
     string? References,
     string? RequiredWith,
-    bool AllowLeadingDash);
+    bool AllowLeadingDash,
+    CsvAbout About,
+    string Example);
+
+/// <summary>What a column holds, in words, for the Excel template.</summary>
+public sealed record CsvAbout(string En, string Pl);
 
 /// <summary>One problem in one cell. Row 1 is the header; column "*" is the whole row or file.</summary>
 public sealed record CsvError(string File, int Row, string Column, string Code, string Message);
@@ -53,7 +58,7 @@ public sealed record CsvRecord(int Row, IReadOnlyDictionary<string, string> Valu
 public sealed record CsvFileResult(IReadOnlyList<CsvRecord> Records, IReadOnlyList<CsvError> Errors);
 
 /// <summary>
-/// Format-level checks of one template file, identical to the reference validator in
+/// Format-level checks of one template file, CSV or the first sheet of an .xlsx workbook, identical to the reference validator in
 /// contracts/test/csv.mjs (the contract tests pin the same fixtures for both). References to
 /// records outside the file are checked later, against the files together and the database.
 /// </summary>
@@ -61,7 +66,8 @@ public static partial class CsvTemplates
 {
     public static string Message(string code) => code switch
     {
-        "encoding" => "The file is not valid UTF-8.",
+        "encoding" => "The file is not valid UTF-8. In Excel, save it as an Excel workbook (.xlsx) or as CSV UTF-8.",
+        "invalid_workbook" => "The Excel file cannot be read. Save it as an Excel workbook (.xlsx) without a password.",
         "too_large" => "The file exceeds the size limit.",
         "header_mismatch" => "The header must list exactly the template columns, in the template order.",
         "too_many_rows" => "The file has more rows than allowed.",
@@ -97,20 +103,27 @@ public static partial class CsvTemplates
             return new([], errors);
         }
 
-        string text;
+        var columns = spec.Files[file].Columns;
+        List<(int Number, List<string> Cells)> rows;
         try
         {
-            text = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true).GetString(content);
+            rows = Workbooks.IsWorkbook(content)
+                ? Workbooks.Read(content, columns.Count, spec.Format.MaxRows)
+                : [.. Parse(new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true).GetString(content))
+                    .Select((cells, index) => (index + 1, cells))];
         }
         catch (DecoderFallbackException)
         {
             Add(0, "*", "encoding");
             return new([], errors);
         }
+        catch (InvalidWorkbookException)
+        {
+            Add(0, "*", "invalid_workbook");
+            return new([], errors);
+        }
 
-        var columns = spec.Files[file].Columns;
-        var rows = Parse(text);
-        var header = rows.Count > 0 ? rows[0] : [];
+        var header = rows.Count > 0 ? rows[0].Cells : [];
         if (!header.SequenceEqual(columns.Select(c => c.Name)))
         {
             Add(1, "*", "header_mismatch");
@@ -124,11 +137,9 @@ public static partial class CsvTemplates
         }
 
         var records = new List<CsvRecord>();
-        var seen = new HashSet<string>(StringComparer.Ordinal);
-        for (var index = 1; index < rows.Count; index++)
+        var seen = new HashSet<(string Column, string Within, string Value)>();
+        foreach (var (rowNo, cells) in rows.Skip(1))
         {
-            var cells = rows[index];
-            var rowNo = index + 1;
             if (cells.Count == 1 && cells[0].Length == 0)
             {
                 continue; // empty line
@@ -191,8 +202,7 @@ public static partial class CsvTemplates
 
                 if (col.Unique || col.UniqueWithin is not null)
                 {
-                    var key = col.UniqueWithin is { } within ? $"{col.Name}|{record[within]}|{record[col.Name]}" : $"{col.Name}|{record[col.Name]}";
-                    if (!seen.Add(key))
+                    if (!seen.Add((col.Name, col.UniqueWithin is { } within ? record[within] : "", record[col.Name])))
                     {
                         Add(rowNo, col.Name, "duplicate");
                     }
@@ -212,6 +222,7 @@ public static partial class CsvTemplates
             : null;
 
     /// <summary>RFC 4180: quoted fields, doubled quotes, CRLF or LF; a leading BOM is ignored. Never evaluates content.</summary>
+    /// <remarks>Excel separates CSV with ; where the comma is the decimal sign (Poland, Germany), so a header with ; and no comma is read that way.</remarks>
     public static List<List<string>> Parse(string text)
     {
         var rows = new List<List<string>>();
@@ -219,6 +230,8 @@ public static partial class CsvTemplates
         var field = new StringBuilder();
         var quoted = false;
         var src = text.StartsWith('﻿') ? text[1..] : text;
+        var firstLine = src.AsSpan(0, src.AsSpan().IndexOfAny('\r', '\n') is var end and >= 0 ? end : src.Length);
+        var separator = firstLine.Contains(';') && !firstLine.Contains(',') ? ';' : ',';
         for (var i = 0; i < src.Length; i++)
         {
             var c = src[i];
@@ -242,7 +255,7 @@ public static partial class CsvTemplates
             {
                 quoted = true;
             }
-            else if (c == ',')
+            else if (c == separator)
             {
                 row.Add(field.ToString());
                 field.Clear();

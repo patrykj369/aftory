@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Aftory API
-  version: 1.0.0-draft.75
+  version: 1.0.0-draft.76
   summary: Versioned HTTP contract of the Aftory platform (PSCP-004).
   description: |
     Contract-first description of the MVP API (docs/06 §3). `x-aftory-status` says whether an
@@ -1391,7 +1391,7 @@ paths:
     post:
       tags: [Installed base]
       operationId: previewInstallationImport
-      summary: Upload customers/installations/nodes CSV and get a preview with per-row errors (FR-023). Nothing is written to the installed base.
+      summary: Upload customers/installations/nodes as CSV or Excel (.xlsx) and get a preview with per-row errors (FR-023). Nothing is written to the installed base.
       x-aftory-status: implemented
       x-aftory-task: PSCP-013
       parameters:
@@ -1405,9 +1405,9 @@ paths:
               additionalProperties: false
               minProperties: 1
               properties:
-                customers: { type: string, contentMediaType: text/csv }
-                installations: { type: string, contentMediaType: text/csv }
-                nodes: { type: string, contentMediaType: text/csv }
+                customers: { type: string, contentMediaType: 'text/csv, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }
+                installations: { type: string, contentMediaType: 'text/csv, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }
+                nodes: { type: string, contentMediaType: 'text/csv, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }
       responses:
         '201':
           description: Preview created; nothing is written yet
@@ -1421,19 +1421,27 @@ paths:
       - name: file
         in: path
         required: true
-        schema: { enum: [customers.csv, installations.csv, nodes.csv] }
+        schema: { enum: [customers.xlsx, installations.xlsx, nodes.xlsx, customers.csv, installations.csv, nodes.csv] }
     get:
       tags: [Installed base]
       operationId: getCsvTemplate
-      summary: Header-only CSV template built from csv/columns.v1.json.
+      summary: >-
+        Empty template built from csv/columns.v1.json. As .xlsx, one column per field with lists of the allowed values and a second
+        sheet that describes the columns; as .csv, only the header.
       x-aftory-status: implemented
       x-aftory-task: PSCP-013
       parameters:
         - $ref: '#/components/parameters/Tenant'
+        - name: lang
+          in: query
+          description: Language of the descriptions in the .xlsx template; en when left out.
+          schema: { enum: [en, pl] }
       responses:
         '200':
           description: Template
           content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: { type: string, contentEncoding: binary }
             text/csv:
               schema: { type: string }
         default: { $ref: '#/components/responses/Problem' }
@@ -6603,9 +6611,9 @@ paths:
               additionalProperties: false
               minProperties: 1
               properties:
-                customers: { type: string, contentMediaType: text/csv }
-                installations: { type: string, contentMediaType: text/csv }
-                nodes: { type: string, contentMediaType: text/csv }
+                customers: { type: string, contentMediaType: 'text/csv, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }
+                installations: { type: string, contentMediaType: 'text/csv, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }
+                nodes: { type: string, contentMediaType: 'text/csv, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }
       responses:
         '200':
           description: The same files as the source's current import; nothing new was created
