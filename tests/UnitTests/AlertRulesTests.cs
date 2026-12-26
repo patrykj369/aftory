@@ -159,15 +159,13 @@ public class AlertRulesTests
     public void A_channel_is_available_only_when_the_operator_set_it_up()
     {
         var none = new AlertOptions();
-        Assert.True(none.Available(AlertChannel.InApp));
-        Assert.True(none.Available(AlertChannel.Webhook));
-        Assert.False(none.Available(AlertChannel.Email));
-        Assert.False(none.Available(AlertChannel.Sms));
+        Assert.False(none.EmailAvailable);
+        Assert.False(none.SmsAvailable);
         var set = new AlertOptions { Smtp = new SmtpOptions { Host = "relay.lan", From = "aftory@lan" }, Sms = new SmsOptions { Url = "https://sms.lan/send" } };
-        Assert.True(set.Available(AlertChannel.Email));
-        Assert.True(set.Available(AlertChannel.Sms));
+        Assert.True(set.EmailAvailable);
+        Assert.True(set.SmsAvailable);
         // A gateway over plain http is not used: the message and its link would travel in clear text.
-        Assert.False(new AlertOptions { Sms = new SmsOptions { Url = "http://sms.lan/send" } }.Available(AlertChannel.Sms));
+        Assert.False(new AlertOptions { Sms = new SmsOptions { Url = "http://sms.lan/send" } }.SmsAvailable);
     }
 
     [Theory]

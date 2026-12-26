@@ -22,17 +22,27 @@ internal static class MembershipEndpoints
     public sealed record MeDto(UserDto User, IReadOnlyList<MembershipDto> Memberships);
 
     public sealed record MemberDto(Guid UserId, string? DisplayName, string? Email, IReadOnlyList<string> Roles, string Status,
-        DateTimeOffset JoinedAt, DateTimeOffset? RevokedAt, string Source, string SignsInWith, DateTimeOffset? LockedUntil);
+        DateTimeOffset JoinedAt, DateTimeOffset? RevokedAt, string Source, string SignsInWith, DateTimeOffset? LockedUntil, string? Login);
 
     public sealed record MemberPage(IReadOnlyList<MemberDto> Items);
 
     public sealed record RolesInput(IReadOnlyList<string>? Roles);
 
-    public sealed record InvitationInput(IReadOnlyList<string>? Roles, string? Note, int? ExpiresInDays);
+    /// <summary>Login: left out, the e-mail address is the login. Language: of the e-mail, "pl" or "en".</summary>
+    public sealed record InvitationInput(string? FirstName, string? LastName, string? Email, string? Login, IReadOnlyList<string>? Roles, string? Note, int? ExpiresInDays, string? Language);
 
-    public sealed record IssuedInvitationDto(Guid Id, string Token, IReadOnlyList<string> Roles, DateTimeOffset ExpiresAt);
+    public sealed record LinkInput(string? Language);
 
-    public sealed record InvitationDto(Guid Id, IReadOnlyList<string> Roles, string? Note, DateTimeOffset CreatedAt, DateTimeOffset ExpiresAt);
+    public sealed record InvitedPersonDto(string FirstName, string LastName, string Email, string Login);
+
+    /// <summary>What became of the e-mail with the link: sent (taken by the mail server), failed or off, and why.</summary>
+    public sealed record MailDto(string Status, string? Address, string? Reason);
+
+    public sealed record IssuedInvitationDto(Guid Id, string Token, InvitedPersonDto? Person, IReadOnlyList<string> Roles, DateTimeOffset ExpiresAt, bool HasAccount, MailDto Mail);
+
+    public sealed record InvitationDto(Guid Id, InvitedPersonDto? Person, IReadOnlyList<string> Roles, string? Note, DateTimeOffset CreatedAt, DateTimeOffset ExpiresAt, bool Expired);
+
+    public sealed record OpenInvitationDto(string Organisation, InvitedPersonDto? Person, bool HasAccount);
 
     public sealed record InvitationPage(IReadOnlyList<InvitationDto> Items);
 
@@ -103,11 +113,22 @@ internal static class MembershipEndpoints
 
         app.MapGet("/api/v1/tenant/invitations", async (IdentityService identity, CancellationToken ct) =>
                 TypedResults.Ok(new InvitationPage((await identity.PendingInvitationsAsync(ct))
-                    .Select(i => new InvitationDto(i.Id, Roles.Names(i.Roles), i.Note, i.CreatedAt, i.ExpiresAt)).ToList())))
+                    .Select(i => new InvitationDto(i.Id, ToDto(i.Person), Roles.Names(i.Roles), i.Note, i.CreatedAt, i.ExpiresAt, i.Expired)).ToList())))
             .WithName("ListInvitations").WithTags("Identity").RequireTenant(Role.Administrator, Role.SecurityManager);
 
-        app.MapPost("/api/v1/tenant/invitations", async (InvitationInput input, MemberContext member, IdentityService identity, CancellationToken ct) =>
+        app.MapPost("/api/v1/tenant/invitations", async (InvitationInput input, MemberContext member, IdentityService identity, AccountMail mail, CancellationToken ct) =>
             {
+                var (person, wrong) = InvitedPerson.From(input.FirstName, input.LastName, input.Email, input.Login);
+                if (person is null)
+                {
+                    return Problems.Validation(wrong!, wrong switch
+                    {
+                        "email" => "An e-mail address.",
+                        "login" => "An e-mail address, or 2 to 64 letters without accents, digits, dots, hyphens and underscores, starting with a letter or digit.",
+                        _ => $"Between 1 and {InvitedPerson.MaxNameLength} characters.",
+                    });
+                }
+
                 if (!Roles.TryParse(input.Roles, out var roles))
                 {
                     return Problems.Validation("roles", "Give at least one of: administrator, security-manager, operator, viewer.");
@@ -124,16 +145,47 @@ internal static class MembershipEndpoints
                 }
 
                 var lifetime = input.ExpiresInDays is { } days ? TimeSpan.FromDays(days) : (TimeSpan?)null;
-                var result = await identity.InviteAsync(member.TenantId, member.UserId, roles, input.Note, lifetime, ct);
-                var issued = result.Value!;
-                // The token is returned once and never stored in clear.
-                return TypedResults.Created($"/api/v1/tenant/invitations/{issued.Id}",
-                    new IssuedInvitationDto(issued.Id, issued.Token, Roles.Names(issued.Roles), issued.ExpiresAt));
+                var result = await identity.InviteAsync(member.TenantId, member.UserId, person, roles, input.Note, lifetime, ct);
+                return result.Ok
+                    ? TypedResults.Created($"/api/v1/tenant/invitations/{result.Value!.Id}", await IssuedAsync(result.Value, member, input.Language, identity, mail, ct))
+                    : ToProblem(result.Error);
             })
             .WithName("CreateInvitation").WithTags("Identity").RequireTenant(Role.Administrator);
 
+        app.MapPost("/api/v1/tenant/invitations/{invitationId:guid}/renew", async (Guid invitationId, LinkInput input, MemberContext member, IdentityService identity, AccountMail mail,
+                CancellationToken ct) =>
+            {
+                var result = await identity.RenewInvitationAsync(member.TenantId, invitationId, ct);
+                return result.Ok ? TypedResults.Ok(await IssuedAsync(result.Value!, member, input.Language, identity, mail, ct)) : ToProblem(result.Error);
+            })
+            .WithName("RenewInvitation").WithTags("Identity").RequireTenant(Role.Administrator);
+
+        app.MapDelete("/api/v1/tenant/invitations/{invitationId:guid}", async (Guid invitationId, MemberContext member, IdentityService identity, CancellationToken ct) =>
+                await identity.WithdrawInvitationAsync(member.TenantId, invitationId, ct) ? Results.NoContent() : Problems.NotFound())
+            .WithName("WithdrawInvitation").WithTags("Identity").RequireTenant(Role.Administrator);
+
         return app;
     }
+
+    /// <summary>The token is returned once and never stored in clear; the e-mail with it goes out in the same request.</summary>
+    private static async Task<IssuedInvitationDto> IssuedAsync(IssuedInvitation issued, MemberContext member, string? language, IdentityService identity, AccountMail mail, CancellationToken ct)
+    {
+        var inviter = await identity.FindUserAsync(member.UserId, ct);
+        var sent = await mail.InviteAsync(issued, inviter?.DisplayName, language, ct);
+        return new(issued.Id, issued.Token, ToDto(issued.Person), Roles.Names(issued.Roles), issued.ExpiresAt, issued.HasAccount, ToDto(sent));
+    }
+
+    private static IResult ToProblem(IdentityError error) => error switch
+    {
+        IdentityError.LoginTaken => Problems.Conflict("login_taken", "A member of this organisation already uses this login."),
+        IdentityError.AlreadyInvited => Problems.Conflict("already_invited", "An invitation with this login is already waiting."),
+        IdentityError.NotFound => Problems.NotFound(),
+        _ => Problems.BadRequest("The request is invalid."),
+    };
+
+    internal static MailDto ToDto(AccountMailResult r) => new(r.Status, r.Address, r.Reason);
+
+    internal static InvitedPersonDto? ToDto(InvitedPerson? p) => p is null ? null : new(p.FirstName, p.LastName, p.Email, p.Login);
 
     private static IResult ToResponse(Result<MemberView> result) => result.Error switch
     {
@@ -147,7 +199,7 @@ internal static class MembershipEndpoints
     private static MemberDto ToDto(MemberView m) =>
         new(m.UserId, m.DisplayName, m.Email, Roles.Names(m.Roles), m.Status == MembershipStatus.Active ? "active" : "revoked", m.CreatedAt, m.RevokedAt,
             m.Source == MembershipSource.IdpMapping ? "idp-mapping" : "invitation", SignsInWith(m.Issuer),
-            m.LockedUntil > DateTimeOffset.UtcNow ? m.LockedUntil : null);
+            m.LockedUntil > DateTimeOffset.UtcNow ? m.LockedUntil : null, m.Login);
 
     private static MembershipDto ToDto(MembershipView m) => new(m.TenantId, m.TenantSlug, m.TenantName, Roles.Names(m.Roles));
 }

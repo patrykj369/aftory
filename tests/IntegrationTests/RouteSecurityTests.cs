@@ -26,7 +26,7 @@ public class RouteSecurityTests(PostgresApiFactory factory) : IClassFixture<Post
     /// </summary>
     private static readonly string[] Anonymous = ["GET /api/v1/auth/login", "POST /api/v1/auth/logout", "GET /api/v1/system/info",
         // Local accounts (PSCP-155): what the sign-in page offers, and proving who one is with a password, invitation or one-time link.
-        "GET /api/v1/auth/methods", "POST /api/v1/auth/password/sign-in", "POST /api/v1/auth/password/register", "POST /api/v1/auth/password/reset",
+        "GET /api/v1/auth/methods", "POST /api/v1/auth/password/sign-in", "POST /api/v1/auth/invitation", "POST /api/v1/auth/password/register", "POST /api/v1/auth/password/reset",
         "GET /api/v1/public/vulnerability-form/{formKey}", "POST /api/v1/public/vulnerability-form/{formKey}"];
 
     /// <summary>

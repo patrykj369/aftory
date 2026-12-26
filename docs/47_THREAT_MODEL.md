@@ -42,6 +42,10 @@ Status: przegląd wykonany w PSCP-050 na kodzie z `main` po PSCP-044, do akcepta
 | **S:** logowanie domenowe: puste hasło jako anonimowe, podstawiony kontroler, znaki zmieniające zapytanie LDAP (PSCP-156) | Puste hasło odrzucane przed wysłaniem; tylko LDAPS ze sprawdzonym certyfikatem; filtry pisane binarnie, bez tekstu do wstrzyknięcia; kto się zalogował, mówi kontroler, a nie wpisany login | `DomainAccountTests` |
 | **D:** blokowanie kont Windows przez zgadywanie w Aftory (PSCP-156) | Najwyżej 5 prób na osobę w 15 minut, wspólnie dla każdej postaci loginu; potem domena nie jest pytana | `DomainAccountTests`, `DomainRulesTests` |
 | **E:** przejęcie konta przez połączenie z cudzym kontem domenowym albo przekazaną nazwę (PSCP-156) | Połączenie wymaga obu haseł; tożsamością jest `objectGUID`; bez łączenia po adresie e-mail; konto domenowe z członkostwem nie da się przejąć | `DomainAccountTests` |
+| **I/S:** link z zaproszeniem albo do hasła w cudzej skrzynce (PSCP-158) | Jeden link, jedno użycie, termin; nowy link unieważnia poprzedni, wycofanie kończy zaproszenie; token tylko w odpowiedzi i w wiadomości, w bazie SHA-256; wysyłka w audycie. **Zostaje:** kto czyta skrzynkę osoby przed nią, ten może użyć linku | `InvitedPeopleTests` |
+| **I:** dane zaproszonej osoby (PSCP-159) | `/auth/invitation` pokazuje je tylko posiadaczowi tokenu (256 bitów), z limitem na adres i jedną odpowiedzią na każdy zły token; po przyjęciu i wycofaniu znikają z zaproszenia | `InvitedPeopleTests`, `RouteSecurityTests` |
+| **I:** hasło skrzynki (PSCP-158) | Zaszyfrowane kluczem data protection, nigdy w odpowiedzi ani w audycie; idzie tylko przez STARTTLS ze sprawdzonym certyfikatem; zmiana serwera, portu albo użytkownika wymaga wpisania go ponownie, więc nie da się go wyprowadzić na inny serwer | `InvitedPeopleTests`, `MailRulesTests` |
+| **I:** badanie sieci serwera adresem skrzynki (PSCP-158) | Tylko administrator, tylko porty 587, 25 i 2525, lista `AFTORY_MAIL_ALLOWED_HOSTS`, próby w audycie. **Zostaje:** przy pustej liście widać, które adresy odpowiadają na tych portach | `MailRulesTests` |
 | **S/E:** osobisty token API użyty do zapisu, w innej organizacji, po odwołaniu lub wygaśnięciu | Osobny schemat uwierzytelnienia tylko dla `aft_pat_`, strażnik przed endpointem (tylko GET organizacji), organizacja z tokenu, role z członkostwa przy każdym żądaniu, odwołanie razem z członkostwem, audyt każdego użycia | `ApiTokenTests`, `RouteSecurityTests` (token na każdej ścieżce: zapis i sesja = 403, źródła = 401), `ApiTokenRulesTests` |
 | **S:** podszycie pod źródło, token cofnięty lub spoza zakresu | Token per źródło (hash), zakres, aktywacja, cofnięcie, audyt odmów | `SourceTests`, `IngestTests`, `RouteSecurityTests` (token źródła na ścieżkach ludzi = 401 i odwrotnie) |
 | **S/T:** podrobiony, zmieniony lub powtórzony raport offline; przejęty klucz | Podpis nad id klucza i bajtami zdarzenia, klucze per źródło, odmowa przed parsowaniem, idempotencja `eventId`, unieważnienie odbiera dowód wstecz, polityka domyślnie nie liczy raportów offline | `OfflineReportTests`, `OfflineSigningTests`, test kontraktowy koperty |
@@ -156,6 +160,7 @@ Generowana z `EndpointDataSource` działającej aplikacji. „all roles” = ka�
 | POST | `/api/v1/api-tokens/{tokenId:guid}/revoke` | all roles | — |
 | POST | `/api/v1/assessments/{assessmentId:guid}/approve` | security-manager | — |
 | GET | `/api/v1/auth/csrf` | sesja, bez tenanta | — |
+| POST | `/api/v1/auth/invitation` | anonimowo | — |
 | GET | `/api/v1/auth/login` | anonimowo | — |
 | POST | `/api/v1/auth/logout` | anonimowo | — |
 | GET | `/api/v1/auth/methods` | anonimowo | — |
@@ -413,6 +418,11 @@ Generowana z `EndpointDataSource` działającej aplikacji. „all roles” = ka�
 | PUT | `/api/v1/tenant/idp-role-mapping` | administrator | — |
 | GET | `/api/v1/tenant/invitations` | administrator, security-manager | odczyt |
 | POST | `/api/v1/tenant/invitations` | administrator | — |
+| DELETE | `/api/v1/tenant/invitations/{invitationId:guid}` | administrator | — |
+| POST | `/api/v1/tenant/invitations/{invitationId:guid}/renew` | administrator | — |
+| DELETE | `/api/v1/tenant/mailbox` | administrator | — |
+| GET | `/api/v1/tenant/mailbox` | administrator | odczyt |
+| PUT | `/api/v1/tenant/mailbox` | administrator | — |
 | GET | `/api/v1/tenant/members` | administrator, security-manager | odczyt |
 | POST | `/api/v1/tenant/members/{userId:guid}/password-link` | administrator | — |
 | POST | `/api/v1/tenant/members/{userId:guid}/revoke` | administrator | — |

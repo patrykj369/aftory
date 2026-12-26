@@ -1,9 +1,9 @@
 <!-- SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 -->
-# 105. Konta w Aftory i domena Windows (PSCP-155, PSCP-156)
+# 105. Konta w Aftory i domena Windows (PSCP-155, PSCP-156, PSCP-159)
 
 [← Uprawnienia do produktów](104_PRODUCT_PERMISSIONS.md) · [Tożsamość i organizacje](17_IDENTITY_TENANCY.md) · [Model zagrożeń](47_THREAT_MODEL.md) · [Decyzje, ADR-039](09_DECISIONS_RISKS.md)
 
-Decyzja właściciela z 2026-12-26: mniejsze firmy nie mają dostawcy tożsamości, więc potrzebują kont lokalnych. Konto w Aftory to e-mail i hasło trzymane w bazie tej instalacji. Nie trzeba do niego drugiego serwera.
+Decyzja właściciela z 2026-12-26: mniejsze firmy nie mają dostawcy tożsamości, więc potrzebują kont lokalnych. Konto w Aftory to login i hasło trzymane w bazie tej instalacji. Nie trzeba do niego drugiego serwera.
 
 ## 1. Kiedy działają
 
@@ -18,12 +18,25 @@ Dodanie dostawcy wyłącza więc hasła samo, żeby nie zostało drugie, słabie
 
 ## 2. Co robi człowiek
 
-1. **Pierwszy administrator.** Operator serwera uruchamia `aftoryctl create-tenant` i przekazuje link. Osoba podaje nazwę, e-mail i hasło, i od razu jest w organizacji.
-2. **Kolejne osoby.** Administrator zaprasza je w **Ustawienia → Członkowie**. Konta nie da się założyć bez ważnego zaproszenia. Zaproszenie nie jest związane z adresem e-mail, tak jak przy OIDC.
+1. **Pierwszy administrator.** Operator serwera uruchamia `aftoryctl create-tenant <slug> <nazwa> <imię> <nazwisko> <e-mail> [login]` i przekazuje link. Osoba ustawia hasło i od razu jest w organizacji. Gdy operator nie poda osoby, przedstawia się ona sama.
+2. **Kolejne osoby (PSCP-159).** Administrator podaje w **Ustawienia → Członkowie** imię, nazwisko, e-mail, login i role. Zaproszona osoba widzi swoje dane i **ustawia tylko hasło**, więc nazwiska i loginy są takie, jak ustaliła je firma. Konta nie da się założyć bez ważnego zaproszenia.
 3. **Zmiana hasła.** Menu konta → **Zmień hasło**. Pozostałe sesje tej osoby się kończą.
-4. **Zgubione hasło.** Administrator wydaje jednorazowy link, ważny 24 godziny, i sam go przekazuje. Do czasu użycia działa stare hasło. Gdy hasło zgubi jedyny administrator, link wypisuje operator: `aftoryctl password-link <e-mail>`.
+4. **Zgubione hasło.** Administrator wydaje jednorazowy link, ważny 24 godziny. Do czasu użycia działa stare hasło. Gdy hasło zgubi jedyny administrator, link wypisuje operator: `aftoryctl password-link <e-mail>`.
 
-Aftory nie wysyła tych linków e-mailem, bo poczta jest w nim opcjonalna.
+Każdy z tych linków jest na ekranie, a gdy poczta jest ustawiona, idzie też e-mailem do osoby ([docs/106](106_MAIL.md)).
+
+### Zaproszenie dla konkretnej osoby
+
+| Kwestia | Zasada |
+|---|---|
+| Login | Adres e-mail, jeśli administrator nie poda innego. Inny ma od 2 do 64 znaków: `a-z`, `0-9`, kropka, łącznik, podkreślenie. Wielkość liter bez znaczenia. Jeden login na całą instalację |
+| Logowanie | Loginem albo adresem e-mail. Gdy ten sam adres mają dwa konta, działa tylko login |
+| Login ma już konto | Administrator widzi to przy linku, a osoba loguje się swoim hasłem i dołącza. Jej dane się nie zmieniają |
+| Login zajęty w tej organizacji albo czeka na niego zaproszenie | Odmowa z wyjaśnieniem |
+| Zaproszenie na liście | Zostaje także po wygaśnięciu. **Nowy link** unieważnia poprzedni, **Wycofaj** usuwa zaproszenie i dane osoby |
+| Po przyjęciu | Dane osoby znikają z zaproszenia i zostają przy jej koncie |
+| Ktoś zalogowany otwiera cudzy link | Aftory pyta, zamiast zużyć zaproszenie. Dotyczy to zwłaszcza administratora, który chce link sprawdzić |
+| Logowanie przez OIDC albo domenę Windows | Osoba przyjmuje zaproszenie kontem firmowym. Aftory nie porównuje jego adresu z zaproszeniem, bo adresy w tych systemach bywają inne; link jest dowodem |
 
 ## 3. Zasady haseł
 
@@ -50,6 +63,7 @@ Według [NIST SP 800-63B-4](https://pages.nist.gov/800-63-4/sp800-63b.html), bo 
 - Utrata `AFTORY_DATA_PROTECTION_KEY` unieważnia hasła. Pierwszy administrator dostaje wtedy link od operatora.
 - Ktoś, kto zna e-mail osoby, może ją celowo blokować na najwyżej 15 minut naraz. Po 100 błędach z rzędu potrzebny jest link do nowego hasła.
 - Czas odpowiedzi przy włączonej domenie może zdradzić, czy e-mail ma hasło w Aftory: jedno sprawdza Aftory, drugie kontroler domeny.
+- Imienia, nazwiska, e-maila i loginu istniejącego konta nie da się jeszcze zmienić na ekranie. Pomyłkę w zaproszeniu poprawia się, wycofując je i tworząc nowe.
 - Konto z hasłem i konto tej samej osoby u dostawcy OIDC to dwie osobne osoby w Aftory.
 
 ## 6. Domena Windows (PSCP-156)
@@ -58,7 +72,7 @@ Decyzja właściciela z 2026-12-26: konto lokalne ma dać się połączyć z kon
 
 | Kto | Co się dzieje |
 |---|---|
-| Osoba z kontem w Aftory | W menu konta, **Hasło i logowanie**, podaje login i hasło do Windows oraz obecne hasło do Aftory. Hasło w Aftory znika, e-mail dalej działa jako login, role i historia zostają |
+| Osoba z kontem w Aftory | W menu konta, **Hasło i logowanie**, podaje login i hasło do Windows oraz obecne hasło do Aftory. Hasło w Aftory znika, dotychczasowy login dalej działa, role i historia zostają |
 | Osoba z zaproszeniem | Wybiera „Mam konto w Aftory albo login do Windows” i dołącza kontem domenowym, bez nowego hasła |
 | Osoba z grupy domenowej | Dostaje role z reguły w **Ustawienia → Członkowie**, tak jak przy dostawcy OIDC (docs/17 §2b). Liczą się też grupy w grupach |
 | Osoba bez zaproszenia i grupy | Loguje się, ale nie widzi żadnej organizacji |

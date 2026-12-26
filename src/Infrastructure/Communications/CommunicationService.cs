@@ -122,7 +122,7 @@ public sealed class CommunicationService(AftoryDbContext db, ITenantScope scope,
         var releases = await db.Releases.AsNoTracking().Where(r => r.ProductId == c.ProductId).Select(r => r.Id).ToListAsync(ct);
         var linked = await links.ForAsync(vulnerability, releases, ct);
         return new NoticeDetail(c, product, vulnerability, current, Notices.Deserialize<NoticeContent>(current.Content), overrides, recipients, scopeChanged,
-            c.ApprovedBy is { } a ? names.GetValueOrDefault(a) : null, mailer.Available, settings.SenderIds.Contains(viewer),
+            c.ApprovedBy is { } a ? names.GetValueOrDefault(a) : null, await mailer.AvailableAsync(ct), settings.SenderIds.Contains(viewer),
             [.. revisions.Select(r => new RevisionSummary(r.Number, r.Kind, r.Sha256, r.Author, r.Author is { } au ? names.GetValueOrDefault(au) : null, r.CreatedAt,
                 r.Note, r.TemplateText))],
             [.. events.Select(e => new NoticeEventView(e, e.Actor is { } ac ? names.GetValueOrDefault(ac) : null))],
@@ -550,9 +550,9 @@ public sealed class CommunicationService(AftoryDbContext db, ITenantScope scope,
             return new(NoticeOutcome.Forbidden, null, null, "You are not on this organisation's list of people who may send notices.");
         }
 
-        if (!mailer.Available)
+        if (!await mailer.AvailableAsync(ct))
         {
-            return NoticeResult.Conflict<CustomerCommunication>("No SMTP relay is set up on this installation; nothing can be sent.");
+            return NoticeResult.Conflict<CustomerCommunication>("No SMTP relay is set up, neither for the organisation nor for this installation; nothing can be sent.");
         }
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
@@ -1083,7 +1083,7 @@ public sealed class CommunicationService(AftoryDbContext db, ITenantScope scope,
         return new NoticeFacts(vulnerability, advisory?.Aliases.Append(advisory.Identifier).Distinct().ToList() ?? [], productName, advisory?.Summary,
             advisory?.Url, advisory is null ? null : SnakeEnumPublic.ToWire(advisory.Severity), advisory?.CvssScore,
             [.. affected.Select(id => names[id]).Distinct().Order(StringComparer.Ordinal)], fix is { } target ? names.GetValueOrDefault(target) : null,
-            campaign?.DueAt, options.ReplyTo.Length > 0 ? options.ReplyTo : null, followUp)
+            campaign?.DueAt, await mailer.ReplyToAsync(ct), followUp)
         { HasSource = advisory is not null };
     }
 }

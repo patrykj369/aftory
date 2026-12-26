@@ -188,17 +188,17 @@ plain=$(sql "SELECT count(*) FROM aftory.data_protection_keys WHERE xml NOT LIKE
 check "1 data-protection keys" "stored encrypted with the key from .env" "$keys keys, $plain readable without it" "$([ "$keys" -ge 1 ] && [ "$plain" = 0 ] && echo 1 || echo 0)"
 
 # ---- 2. organisation, status --------------------------------------------------------------------------------------------
-"$ctl" create-tenant acme "Acme Software" > "$work/tenant.txt"
+"$ctl" create-tenant acme "Acme Software" Olga Owner owner@hosttest.example > "$work/tenant.txt"
 noise=$(grep -c '"LogLevel"\|^Error' "$work/tenant.txt" || true)
 check "2 create-tenant" "organisation and a one-time invitation with the whole address, nothing else on the screen" "$(grep -c 'https://.*/invite#token=' "$work/tenant.txt") invitation printed, $noise log lines" \
   "$(grep -q 'https://.*/invite#token=' "$work/tenant.txt" && [ "$noise" = 0 ] && echo 1 || echo 0)"
-# PSCP-155: both ways to sign in at once, and the whole way of a first administrator with a password.
+# PSCP-155 and 157: both ways to sign in at once, and the whole way of a first administrator, who only sets a password.
 sed -i 's|^AFTORY_LOCAL_ACCOUNTS=.*|AFTORY_LOCAL_ACCOUNTS=true|' .env
 "$ctl" up >/dev/null 2>&1
 jar="$work/cookies"; login_as="owner@hosttest.example"; phrase="$(openssl rand -hex 12)"; other="$(openssl rand -hex 12)"
 post() { curl -sk -o /dev/null -w '%{http_code}' -c "$jar" -H 'Content-Type: application/json' -d "$2" "$https/api/v1/auth/password/$1"; }
 token=$(grep -o 'token=[^[:space:]]*' "$work/tenant.txt" | cut -d= -f2)
-joined=$(post register "{\"token\":\"$token\",\"displayName\":\"Owner\",\"login\":\"$login_as\",\"password\":\"$phrase\"}")
+joined=$(post register "{\"token\":\"$token\",\"password\":\"$phrase\"}")
 session=$(curl -sk -o /dev/null -w '%{http_code}' -b "$jar" "$https/api/v1/me")
 reset=$("$ctl" password-link "$login_as" | grep -o 'token=[^[:space:]]*' | cut -d= -f2)
 renewed=$(post reset "{\"token\":\"$reset\",\"newPassword\":\"$other\"}")

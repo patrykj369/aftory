@@ -26,7 +26,7 @@ public sealed class LocalAccount
 
     public Guid UserId { get; init; }
 
-    /// <summary>What the person types: an e-mail address, kept in lower case.</summary>
+    /// <summary>What the person types: an e-mail address or a login of the company's own, kept in lower case.</summary>
     public required string Login { get; init; }
 
     /// <summary>Salted hash, encrypted with a key that is not in the database. Never leaves the identity code.</summary>
@@ -54,11 +54,23 @@ public sealed class LocalAccount
         ? null
         : TimeSpan.FromMinutes(Math.Min(LongestWait.TotalMinutes, Math.Pow(2, Math.Min(failures - FailuresBeforeWaiting, 10))));
 
-    /// <summary>The login as it is stored and looked up; null when it cannot be an e-mail address.</summary>
+    /// <summary>
+    /// The login as it is stored and looked up: an e-mail address, or 2 to 64 letters, digits, dots, hyphens and underscores
+    /// (PSCP-159). Null when it is neither.
+    /// </summary>
     public static string? NormaliseLogin(string? login)
     {
         var value = login?.Trim().ToLowerInvariant();
-        if (value is not { Length: >= 3 and <= 254 } || value.Any(c => char.IsWhiteSpace(c) || char.IsControl(c)))
+        return value is { Length: >= 2 and <= 64 } && char.IsAsciiLetterOrDigit(value[0]) && value.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '-' or '_')
+            ? value
+            : NormaliseEmail(value);
+    }
+
+    /// <summary>An e-mail address in lower case; null when it cannot be one.</summary>
+    public static string? NormaliseEmail(string? email)
+    {
+        var value = email?.Trim().ToLowerInvariant();
+        if (value is not { Length: >= 3 and <= 254 } || value.Any(c => char.IsWhiteSpace(c) || char.IsControl(c) || c is '<' or '>' or ',' or ';' or '"'))
         {
             return null;
         }

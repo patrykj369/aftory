@@ -156,7 +156,7 @@ const en = {
   install: {
     title: 'Install it on your own server.',
     scene: 'An open server cabinet. The five services of the package slide into it and light up one after another: the database, the migration, the API, the worker and the web server. Afi sleeps on top and wakes up.',
-    need: 'Linux, Docker with Compose, sign‑in over OIDC (Entra ID, Keycloak, Okta). Works without internet.',
+    need: 'Linux, Docker with Compose. Sign‑in with accounts in Aftory, a Windows domain or OIDC (Entra ID, Keycloak, Okta). Works without internet.',
     services: { db: 'PostgreSQL', migrate: 'database schema', api: 'application', worker: 'background jobs', web: 'HTTPS' } as Record<string, string>,
     label: 'Install commands',
     cmds: [
@@ -485,7 +485,7 @@ const pl: Copy = {
   install: {
     title: 'Instalacja na własnym serwerze.',
     scene: 'Otwarta szafka serwerowa. Pięć usług z paczki wsuwa się do niej i zapala jedna po drugiej: baza danych, migracja, API, worker i serwer WWW. Na wierzchu śpi Afi i budzi się.',
-    need: 'Linux, Docker z Compose, logowanie przez OIDC (Entra ID, Keycloak, Okta). Działa bez internetu.',
+    need: 'Linux, Docker z Compose. Logowanie kontem w Aftory, domeną Windows albo przez OIDC (Entra ID, Keycloak, Okta). Działa bez internetu.',
     services: { db: 'PostgreSQL', migrate: 'schemat bazy', api: 'aplikacja', worker: 'zadania w tle', web: 'HTTPS' },
     label: 'Polecenia instalacji',
     cmds: [

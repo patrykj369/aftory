@@ -127,6 +127,7 @@ app.MapReleaseNotesEndpoints();
 app.MapLicenseEndpoints();
 app.MapAuthEndpoints();
 app.MapLocalAccountEndpoints();
+app.MapMailboxEndpoints();
 app.MapMembershipEndpoints();
 app.MapIdpMappingEndpoints();
 app.MapPlatformEndpoints();

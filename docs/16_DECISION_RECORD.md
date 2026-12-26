@@ -152,6 +152,8 @@ Właściciel zatwierdził kierunek opcjonalnego, niezależnego od dostawcy wspar
 |---|---|---|
 | Logowanie bez dostawcy tożsamości | Mniejsze firmy mają mieć konta lokalne obok Keycloak, Entra i Okta | Zmienia „brak lokalnych haseł” z FR-002 i docs/17. Konta z hasłem w Aftory: PSCP-155, ADR-039, [docs/105](105_LOCAL_ACCOUNTS.md) |
 | Domena Windows | Konto lokalne ma dać się połączyć z kontem domenowym i tak używać | PSCP-156, ADR-040, [docs/105](105_LOCAL_ACCOUNTS.md) |
+| Dane osoby w zaproszeniu | Imię, nazwisko, login i e-mail podaje administrator, a z linku ustawia się tylko hasło, bo w dużych organizacjach powstawałyby rozbieżności | PSCP-159, ADR-041, [docs/105](105_LOCAL_ACCOUNTS.md) §2 |
+| Skrzynka SMTP | Gdy jest ustawiona, zaproszenie idzie też e-mailem, a link dalej widać na ekranie | PSCP-158, ADR-041, [docs/106](106_MAIL.md) |
 
 ## 7. Co dalej
 

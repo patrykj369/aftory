@@ -60,7 +60,7 @@ public class DomainAccountTests(DomainApiFactory factory) : IClassFixture<Domain
     private static string Account(string name) => $"{name}{Guid.NewGuid():N}"[..20];
 
     private async Task<string> InvitationAsync(Guid tenant, Role roles = Role.Viewer) =>
-        (await factory.InTenantAsync(tenant, s => s.GetRequiredService<IdentityService>().InviteAsync(tenant, Guid.Empty, roles, null, null, CancellationToken.None))).Value!.Token;
+        (await factory.InTenantAsync(tenant, s => s.GetRequiredService<IdentityService>().InviteAsync(tenant, Guid.Empty, null, roles, null, null, CancellationToken.None))).Value!.Token;
 
     private static Task<HttpResponseMessage> SignInAsync(HttpClient client, string login, string password) =>
         client.PostAsJsonAsync(U("/api/v1/auth/password/sign-in"), new { login, password });
