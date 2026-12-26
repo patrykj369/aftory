@@ -46,13 +46,16 @@ internal static class LocalAccountEndpoints
 
     public sealed record LinkDomainInput(string? CurrentPassword, string? Login, string? Password);
 
+    /// <summary>DisplayName and Login (an e-mail address) count only when the invitation names nobody.</summary>
     public sealed record RegisterInput(string? Token, string? DisplayName, string? Login, string? Password);
 
     public sealed record ChangePasswordInput(string? CurrentPassword, string? NewPassword);
 
     public sealed record ResetPasswordInput(string? Token, string? NewPassword);
 
-    public sealed record PasswordLinkDto(Guid UserId, string Token, DateTimeOffset ExpiresAt);
+    public sealed record PasswordLinkDto(Guid UserId, string Token, DateTimeOffset ExpiresAt, MembershipEndpoints.MailDto Mail);
+
+    public sealed record InvitationTokenInput(string? Token);
 
     public static IEndpointRouteBuilder MapLocalAccountEndpoints(this IEndpointRouteBuilder app)
     {
@@ -73,6 +76,13 @@ internal static class LocalAccountEndpoints
             })
             .WithName("SignInWithPassword").WithTags("Auth").AllowAnonymous().LimitPasswordAttempts();
 
+        app.MapPost("/api/v1/auth/invitation", async (InvitationTokenInput input, IdentityService identity, LocalAccountOptions local, CancellationToken ct) =>
+                // Whoever holds the link sees who it is for; without a valid one there is nothing to see.
+                await identity.OpenInvitationAsync(input.Token, ct) is { } open
+                    ? TypedResults.Ok(new MembershipEndpoints.OpenInvitationDto(open.Organisation, MembershipEndpoints.ToDto(open.Person), open.HasAccount && local.Enabled))
+                    : ToProblem(LocalAccountError.InvalidInvitation))
+            .WithName("OpenInvitation").WithTags("Auth").AllowAnonymous().LimitPasswordAttempts();
+
         app.MapPost("/api/v1/auth/password/register", async (RegisterInput input, HttpContext http, LocalAccountService accounts, CancellationToken ct) =>
                 await StartedAsync(http, await accounts.RegisterAsync(input.Token, input.DisplayName, input.Login, input.Password, ct)))
             .WithName("RegisterWithInvitation").WithTags("Auth").AllowAnonymous().LimitPasswordAttempts();
@@ -89,11 +99,13 @@ internal static class LocalAccountEndpoints
                 await StartedAsync(http, await accounts.LinkDomainAsync(http.User.UserId()!.Value, input.CurrentPassword, input.Login, input.Password, ct)))
             .WithName("LinkDomainAccount").WithTags("Identity").RequireAuthorization().LimitPasswordAttempts();
 
-        app.MapPost("/api/v1/tenant/members/{userId:guid}/password-link", async (Guid userId, MemberContext member, LocalAccountService accounts, CancellationToken ct) =>
+        app.MapPost("/api/v1/tenant/members/{userId:guid}/password-link", async (Guid userId, MembershipEndpoints.LinkInput? input, MemberContext member, LocalAccountService accounts, AccountMail mail,
+                CancellationToken ct) =>
             {
                 var result = await accounts.IssueResetAsync(member.TenantId, userId, ct);
                 return result.Ok
-                    ? TypedResults.Ok(new PasswordLinkDto(result.Value!.UserId, result.Value.Token, result.Value.ExpiresAt))
+                    ? TypedResults.Ok(new PasswordLinkDto(result.Value!.UserId, result.Value.Token, result.Value.ExpiresAt,
+                        MembershipEndpoints.ToDto(await mail.PasswordLinkAsync(member.TenantId, result.Value, input?.Language, ct))))
                     : ToProblem(result.Error);
             })
             .WithName("IssuePasswordLink").WithTags("Identity").RequireTenant(Role.Administrator);
@@ -128,7 +140,7 @@ internal static class LocalAccountEndpoints
         LocalAccountError.PasswordGuessable => Problems.Validation("password", "Too easy to guess: a common word, a row of keys, or your own name or address."),
         LocalAccountError.InvalidInvitation => Problems.BadRequest("The invitation is invalid, already used or expired."),
         LocalAccountError.InvalidLink => Problems.BadRequest("The link is invalid, already used or expired."),
-        LocalAccountError.LoginTaken => Problems.Conflict("login_taken", "There is already an account with this address. Sign in to accept the invitation."),
+        LocalAccountError.LoginTaken => Problems.Conflict("login_taken", "There is already an account with this login. Sign in to accept the invitation."),
         LocalAccountError.WrongPassword => Problems.Conflict("wrong_password", "The current password is wrong, or the account is locked for a while."),
         LocalAccountError.OtherOrganisation => Problems.Conflict("other_organisation", "This person also belongs to another organisation, so only whoever runs the server can issue the link."),
         LocalAccountError.DomainRefused => Problems.Conflict("domain_refused", "The domain does not accept this login and password, or it was tried too often lately."),

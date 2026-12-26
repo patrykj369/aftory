@@ -54,10 +54,12 @@ tar -xzf aftory-0.1.0.tar.gz && cd aftory-0.1.0  # this becomes the installation
 vi .env                  # AFTORY_PUBLIC_URL; with an identity provider also AFTORY_OIDC_AUTHORITY, _CLIENT_ID and _CLIENT_SECRET
 cp /path/cert.pem tls/tls.crt && cp /path/key.pem tls/tls.key
 sudo ./aftoryctl install # loads the images, starts, waits until everything is healthy
-./aftoryctl create-tenant acme "Acme Software"   # prints an invitation for the first administrator, valid once
+./aftoryctl create-tenant acme "Acme Software" Anna Nowak anna.nowak@acme.example   # prints an invitation for this first administrator, valid once
 ```
 
-The administrator opens the invitation (`https://…/invite#token=…`), creates an account or signs in through your identity provider, and joins. Everybody else is invited in the application, and roles are changed there too. An administrator does not approve assessments: that takes the role Security manager, which one person in a small team can hold as well. Creating an organisation does not make you a member of it.
+The administrator opens the invitation (`https://…/invite#token=…`), sets a password or signs in through your identity provider, and joins. A login other than the e-mail address goes last in the command. Everybody else is invited in the application in the same way: an administrator gives their name, address and login, and they only set a password, and roles are changed there too. An administrator does not approve assessments: that takes the role Security manager, which one person in a small team can hold as well. Creating an organisation does not make you a member of it.
+
+**Mail.** Aftory shows every invitation and link on the screen. To e-mail them as well, an administrator sets up a mailbox under **Settings → Mail**; it is saved once your mail server takes a test message. You can also set one mail server for the whole installation, `AFTORY_ALERT_SMTP_*` in `.env`. It has to offer STARTTLS on port 587, 25 or 2525. Microsoft 365 is switching off SMTP sign-in with a password, so use a relay there.
 
 **A lost password.** An administrator gives the person a one-time link under **Settings → Members** with the button "Link for a new password". If the only administrator lost theirs, or the person belongs to several organisations, `./aftoryctl password-link <e-mail>` prints the link. After five wrong attempts in a row the account waits 1 to 15 minutes; after a hundred it needs a new password.
 
@@ -83,8 +85,8 @@ All of them are off until you set them in `.env`. The file explains every settin
 |---|---|---|
 | Dependency-Track and Jira | The addresses in `AFTORY_DEPENDENCY_TRACK_URL_1` and `_2`, `AFTORY_JIRA_URL_1` and `_2`. An administrator of the organisation then connects under **Settings → Integrations** | `api` and worker to these servers |
 | Following public advisories (OSV, NVD, Microsoft, CISA KEV) | `AFTORY_ADVISORY_*` | Worker to the hosts in `AFTORY_ADVISORY_HOSTS`. Nothing about your products is sent. Without internet, use a local copy of the files |
-| Security alerts by e-mail and SMS | `AFTORY_ALERT_SMTP_*`, `AFTORY_ALERT_SMS_*` | `api` and `worker` to your mail relay and SMS gateway |
-| Notices to customers | `AFTORY_COMMS_*`, with the same mail relay | As above. Nothing is sent without a person's approval |
+| Mail for the whole installation, and alerts by SMS | `AFTORY_ALERT_SMTP_*`, `AFTORY_MAIL_ALLOWED_HOSTS`, `AFTORY_ALERT_SMS_*` | `api` and `worker` to your mail relay and SMS gateway |
+| Notices to customers | `AFTORY_COMMS_*`, with the mail server above or the mailbox of the organisation | As above. Nothing is sent without a person's approval |
 | Messages to Slack, Teams or your own receiver | `AFTORY_WEBHOOK_HOSTS` | Worker to these hosts |
 | Public form for vulnerability reports | `AFTORY_PUBLIC_REPORT_FORM=true` | People from outside must reach `/report/*`, `/assets/*` and `/api/v1/public/*`, and nothing else |
 | A page where a customer sees its own data | `AFTORY_CUSTOMER_PORTAL_*` | Worker to the portal, a separate small server. Customers never connect to Aftory. See `INSTALL.md` in the bundle `aftory-portal-<version>` |
@@ -132,7 +134,7 @@ Check by hand once: signing in, accepting an invitation, signing out, and that a
 
 The demo has three builds of a small application, two of them with a vulnerable library, and four customers with five servers. Use a separate organisation for it.
 
-1. `./aftoryctl create-tenant demo "Demo"`, then open the link and accept the invitation. Under **Settings → Members**, use **Change roles** to give yourself the role Security manager as well: only this role approves assessments.
+1. `./aftoryctl create-tenant demo "Demo" <first name> <last name> <e-mail>` with your own data, then open the link and accept the invitation. Under **Settings → Members**, use **Change roles** to give yourself the role Security manager as well: only this role approves assessments.
 2. **Products:** add a product with the identifier `lab-app`.
 3. `./aftoryctl demo prepare ./demo-out`, then import the three CSV files under **Installations**.
 4. **Settings → Integrations:** add two sources: “Demo pipeline” (type Pipeline, data Pipeline) and “Demo collector” (type Collector, data Running version). On the page of each, select the installations of customers A, B and C under Scope, press Activate under Status, and issue a credential under Connection. Leave D without a source on purpose. Copy both tokens.

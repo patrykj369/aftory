@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Aftory API
-  version: 1.0.0-draft.74
+  version: 1.0.0-draft.75
   summary: Versioned HTTP contract of the Aftory platform (PSCP-004).
   description: |
     Contract-first description of the MVP API (docs/06 §3). `x-aftory-status` says whether an
@@ -307,13 +307,54 @@ paths:
         '503': { $ref: '#/components/responses/Problem' }
         '429': { $ref: '#/components/responses/Problem' }
 
+  /auth/invitation:
+    post:
+      tags: [Auth]
+      operationId: openInvitation
+      summary: >-
+        What an invitation link shows to whoever holds it: the organisation, the person it names and whether that login
+        already has an account. Changes nothing. Unknown, used, withdrawn and expired tokens give the same 400.
+      security: []
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-159
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [token]
+              properties:
+                token: { type: string, minLength: 43, maxLength: 43 }
+      responses:
+        '200':
+          description: The invitation
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [organisation, hasAccount]
+                properties:
+                  organisation: { type: string }
+                  person:
+                    description: Null when the invitation names nobody, as the operator's first one may.
+                    oneOf:
+                      - { $ref: '#/components/schemas/InvitedPerson' }
+                      - { type: 'null' }
+                  hasAccount: { type: boolean, description: The person signs in and accepts instead of setting a password. }
+        '429': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
   /auth/password/register:
     post:
       tags: [Auth]
       operationId: registerWithInvitation
       summary: >-
         Creates a local account from a single-use invitation, joins its tenant and signs in. A refusal leaves the invitation
-        open. Code `login_taken`: the address has an account, which can accept the invitation after signing in.
+        open. The name, address and login come from the invitation (PSCP-159); `displayName` and `login` are read only when
+        it names nobody, and are required then. Code `login_taken`: the login has an account, which can accept the
+        invitation after signing in.
       security: []
       x-aftory-status: implemented
       x-aftory-task: PSCP-155
@@ -324,7 +365,7 @@ paths:
             schema:
               type: object
               additionalProperties: false
-              required: [token, displayName, login, password]
+              required: [token, password]
               properties:
                 token: { type: string, minLength: 43, maxLength: 43 }
                 displayName: { type: string, minLength: 1, maxLength: 200 }
@@ -654,9 +695,15 @@ paths:
       operationId: issuePasswordLink
       summary: >-
         Issues a one-time token for a member's new password, valid for 24 hours; a newer one replaces it. Administrator. Code
-        `other_organisation`: the person also belongs elsewhere, so only the platform operator can issue it.
+        `other_organisation`: the person also belongs elsewhere, so only the platform operator can issue it. With a mailbox
+        set up, the link also goes to the person's address (PSCP-158).
       x-aftory-status: implemented
       x-aftory-task: PSCP-155
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LinkLanguage' }
       responses:
         '200':
           description: The token, in this response only; Aftory stores its SHA-256.
@@ -664,11 +711,12 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [userId, token, expiresAt]
+                required: [userId, token, expiresAt, mail]
                 properties:
                   userId: { $ref: '#/components/schemas/Id' }
                   token: { type: string }
                   expiresAt: { type: string, format: date-time }
+                  mail: { $ref: '#/components/schemas/LinkMail' }
         '409': { $ref: '#/components/responses/Problem' }
         default: { $ref: '#/components/responses/Problem' }
 
@@ -678,7 +726,9 @@ paths:
     get:
       tags: [Identity]
       operationId: listInvitations
-      summary: Pending, unexpired invitations (without tokens). Administrator or security manager.
+      summary: >-
+        Pending invitations (without tokens). An expired one stays when it names a person, so that somebody can renew or
+        withdraw it. Administrator or security manager.
       x-aftory-status: implemented
       x-aftory-task: PSCP-005
       responses:
@@ -694,9 +744,14 @@ paths:
                     type: array
                     items:
                       type: object
-                      required: [id, roles, createdAt, expiresAt]
+                      required: [id, roles, createdAt, expiresAt, expired]
                       properties:
                         id: { $ref: '#/components/schemas/Id' }
+                        person:
+                          oneOf:
+                            - { $ref: '#/components/schemas/InvitedPerson' }
+                            - { type: 'null' }
+                        expired: { type: boolean }
                         roles: { $ref: '#/components/schemas/RoleList' }
                         note: { type: [string, 'null'] }
                         createdAt: { type: string, format: date-time }
@@ -705,7 +760,10 @@ paths:
     post:
       tags: [Identity]
       operationId: createInvitation
-      summary: Issues a single-use invitation. The token is in this response only; Aftory stores its SHA-256. Administrator.
+      summary: >-
+        Issues a single-use invitation for a named person, who then only sets a password (PSCP-159). The token is in this
+        response only; Aftory stores its SHA-256. With a mailbox set up, the link also goes to the person's address
+        (PSCP-158). Administrator. Codes: `login_taken`, `already_invited`.
       x-aftory-status: implemented
       x-aftory-task: PSCP-005
       requestBody:
@@ -715,24 +773,131 @@ paths:
             schema:
               type: object
               additionalProperties: false
-              required: [roles]
+              required: [firstName, lastName, email, roles]
               properties:
+                firstName: { type: string, minLength: 1, maxLength: 99 }
+                lastName: { type: string, minLength: 1, maxLength: 99 }
+                email: { type: string, format: email, maxLength: 254 }
+                login: { $ref: '#/components/schemas/NewLogin' }
                 roles: { $ref: '#/components/schemas/RoleList' }
                 note: { type: string, maxLength: 200 }
                 expiresInDays: { type: integer, minimum: 1, maximum: 30, default: 7 }
+                language: { $ref: '#/components/schemas/MailLanguage' }
       responses:
         '201':
           description: Invitation issued
           content:
             application/json:
-              schema:
-                type: object
-                required: [id, token, roles, expiresAt]
-                properties:
-                  id: { $ref: '#/components/schemas/Id' }
-                  token: { type: string }
-                  roles: { $ref: '#/components/schemas/RoleList' }
-                  expiresAt: { type: string, format: date-time }
+              schema: { $ref: '#/components/schemas/IssuedInvitation' }
+        '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /tenant/invitations/{invitationId}:
+    parameters:
+      - $ref: '#/components/parameters/Tenant'
+      - name: invitationId
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/Id' }
+    delete:
+      tags: [Identity]
+      operationId: withdrawInvitation
+      summary: Withdraws a pending invitation. Its link stops working and the person's data is removed. Administrator.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-159
+      responses:
+        '204': { description: Withdrawn }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /tenant/invitations/{invitationId}/renew:
+    parameters:
+      - $ref: '#/components/parameters/Tenant'
+      - name: invitationId
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/Id' }
+    post:
+      tags: [Identity]
+      operationId: renewInvitation
+      summary: A new link for a pending or expired invitation, valid as long as the first one was; the old link stops working. Administrator.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-159
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LinkLanguage' }
+      responses:
+        '200':
+          description: The invitation with its new token
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IssuedInvitation' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /tenant/mailbox:
+    parameters:
+      - $ref: '#/components/parameters/Tenant'
+    get:
+      tags: [Identity]
+      operationId: getMailbox
+      summary: The mailbox the organisation sends its messages from, never its password. Administrator.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-158
+      responses:
+        '200':
+          description: Mail settings
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MailSettings' }
+        default: { $ref: '#/components/responses/Problem' }
+    put:
+      tags: [Identity]
+      operationId: setMailbox
+      summary: >-
+        Sends a test message with these settings and stores them only when the mail server took it. Administrator. 502 with
+        a code when it did not: `timeout`, `unreachable`, `tls`, `auth`, `recipient_refused`, `rejected`, `interrupted`.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-158
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [host, fromAddress, testTo]
+              properties:
+                host: { type: string, maxLength: 253, description: 'The operator may limit the hosts (`Mail:AllowedHosts`).' }
+                port: { type: integer, enum: [587, 25, 2525], default: 587 }
+                startTls: { type: boolean, default: true, description: Required with a password. }
+                userName: { type: [string, 'null'], maxLength: 254 }
+                password:
+                  type: [string, 'null']
+                  maxLength: 500
+                  writeOnly: true
+                  description: Left out, the stored one stays, but only while the host, the port and the user name stay the same.
+                fromAddress: { type: string, format: email, maxLength: 254 }
+                fromName: { type: [string, 'null'], maxLength: 100 }
+                replyTo: { type: [string, 'null'], format: email, maxLength: 254 }
+                testTo: { type: string, format: email, maxLength: 254 }
+                language: { $ref: '#/components/schemas/MailLanguage' }
+      responses:
+        '200':
+          description: Stored; the server took the test message
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MailSettings' }
+        '502': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+    delete:
+      tags: [Identity]
+      operationId: removeMailbox
+      summary: Removes the mailbox with its password. Messages then go through the operator's mail server, when there is one. Administrator.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-158
+      responses:
+        '204': { description: Removed }
         default: { $ref: '#/components/responses/Problem' }
 
   /products:
@@ -9274,6 +9439,77 @@ components:
         In Unicode form NFKC. No required kinds of characters and no expiry (NIST SP 800-63B-4). Common words, rows of keys and
         the person's own name or address are refused, whatever the length.
 
+    NewLogin:
+      type: [string, 'null']
+      minLength: 2
+      maxLength: 254
+      description: An e-mail address, or 2 to 64 of `a-z 0-9 . _ -` starting with a letter or digit. Case does not matter. Left out, it is the e-mail address.
+    MailLanguage:
+      type: [string, 'null']
+      description: Language of the message, `pl` or `en`. Left out, the installation's.
+    LinkLanguage:
+      type: object
+      additionalProperties: false
+      properties:
+        language: { $ref: '#/components/schemas/MailLanguage' }
+    InvitedPerson:
+      type: object
+      required: [firstName, lastName, email, login]
+      properties:
+        firstName: { type: string }
+        lastName: { type: string }
+        email: { type: string }
+        login: { type: string }
+    LinkMail:
+      type: object
+      description: What became of the e-mail with a one-time link.
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [sent, failed, 'off']
+          description: '`sent`: the mail server took the message, which does not prove that it arrived.'
+        address: { type: [string, 'null'] }
+        reason:
+          type: [string, 'null']
+          description: 'For `off`: `no_mailbox`, `no_address` or `no_public_url`. For `failed`: the code of the mail server, as in `setMailbox`.'
+    IssuedInvitation:
+      type: object
+      required: [id, token, roles, expiresAt, hasAccount, mail]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        token: { type: string }
+        person:
+          oneOf:
+            - { $ref: '#/components/schemas/InvitedPerson' }
+            - { type: 'null' }
+        roles: { $ref: '#/components/schemas/RoleList' }
+        expiresAt: { type: string, format: date-time }
+        hasAccount: { type: boolean, description: Somebody already signs in with this login and accepts with that account. }
+        mail: { $ref: '#/components/schemas/LinkMail' }
+    MailSettings:
+      type: object
+      required: [mailbox, installationSender, linksReady]
+      properties:
+        mailbox:
+          oneOf:
+            - { $ref: '#/components/schemas/Mailbox' }
+            - { type: 'null' }
+        installationSender: { type: [string, 'null'], description: The address of the operator's mail server, used without a mailbox. }
+        linksReady: { type: boolean, description: The installation knows its public address, which links in messages need. }
+    Mailbox:
+      type: object
+      required: [host, port, startTls, passwordSet, fromAddress, updatedAt]
+      properties:
+        host: { type: string }
+        port: { type: integer }
+        startTls: { type: boolean }
+        userName: { type: [string, 'null'] }
+        passwordSet: { type: boolean }
+        fromAddress: { type: string }
+        fromName: { type: [string, 'null'] }
+        replyTo: { type: [string, 'null'] }
+        updatedAt: { type: string, format: date-time }
     Member:
       type: object
       required: [userId, roles, status, joinedAt]
@@ -9291,6 +9527,7 @@ components:
             invitation = accepted invitation, changed only by an administrator; idp-mapping = granted by the organisation's
             IdP group mapping, its roles follow the user's groups (PSCP-080). An administrator's revocation turns it into
             invitation, so no sign-in brings it back.
+        login: { type: [string, 'null'], description: What a person with a local account signs in with; the e-mail address works too (PSCP-159). }
         signsInWith: { enum: [provider, password, domain], description: password = a local account (PSCP-155), domain = a Windows domain account (PSCP-156). }
         lockedUntil:
           type: [string, 'null']

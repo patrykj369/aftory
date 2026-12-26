@@ -83,7 +83,7 @@ Historia jest append-only: `communication_revisions` i `communication_events` od
 
 ## 7. Konfiguracja (Compose)
 
-Komunikaty idą przez serwer pocztowy alertów (`AFTORY_ALERT_SMTP_*`, docs/69 §7). Bez niego można przygotować i zaakceptować komunikat, ale nie wysłać.
+Komunikaty idą ze skrzynki organizacji, a bez niej przez serwer pocztowy instalacji (`AFTORY_ALERT_SMTP_*`, [docs/106](106_MAIL.md)). Zmienne poniżej dotyczą tylko serwera instalacji. Bez poczty można przygotować i zaakceptować komunikat, ale nie wysłać.
 
 | Zmienna | Znaczenie |
 |---|---|

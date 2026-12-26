@@ -64,6 +64,7 @@ public static class DependencyInjection
         services.AddSingleton(DomainOptions.From(configuration));
         services.AddSingleton<DomainDirectory>();
         services.AddScoped<LocalAccountService>();
+        services.AddScoped<AccountMail>();
         services.AddScoped<ApiTokenService>();
 
         services.AddSingleton(configuration.GetSection("Jobs").Get<JobOptions>() ?? new JobOptions());
@@ -176,8 +177,10 @@ public static class DependencyInjection
         services.AddScoped<IJobHandler, Advisories.AdvisoryCorrelationHandler>();
         services.AddSingleton<Advisories.AdvisoryCorrelationScheduler>();
         services.AddSingleton(configuration.GetSection("Alerts").Get<Alerts.AlertOptions>() ?? new Alerts.AlertOptions());
+        services.AddSingleton(configuration.GetSection("Mail").Get<Notifications.MailOptions>() ?? new Notifications.MailOptions());
+        services.AddScoped<Notifications.OrganisationMail>();
         services.AddSingleton<Alerts.AlertTransport>();
-        services.AddSingleton<Alerts.AlertSender>();
+        services.AddScoped<Alerts.AlertSender>();
         services.AddScoped<Alerts.AlertTrigger>();
         services.AddScoped<Alerts.AlertRouter>();
         services.AddScoped<Alerts.TeamService>();
@@ -193,7 +196,7 @@ public static class DependencyInjection
         services.AddScoped<IJobHandler, Alerts.AlertEscalationHandler>();
         services.AddScoped<IJobHandler, Alerts.AlertDeliveryHandler>();
         services.AddSingleton(configuration.GetSection("Communications").Get<Communications.CommunicationOptions>() ?? new Communications.CommunicationOptions());
-        services.AddSingleton<Communications.NoticeMailer>();
+        services.AddScoped<Communications.NoticeMailer>();
         services.AddScoped<Communications.CustomerContacts>();
         services.AddScoped<Communications.CommunicationService>();
         services.AddSingleton(_ => new PublicAdvisories.CsafSchema());

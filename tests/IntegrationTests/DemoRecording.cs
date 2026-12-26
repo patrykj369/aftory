@@ -271,7 +271,7 @@ public sealed class DemoRecording(DemoRecordingFactory factory) : IClassFixture<
         await using (var scope = factory.Services.CreateAsyncScope())
         {
             var identity = scope.ServiceProvider.GetRequiredService<IdentityService>();
-            var created = await identity.CreateTenantAsync("halvorn", "Halvorn Software", CancellationToken.None);
+            var created = await identity.CreateTenantAsync("halvorn", "Halvorn Software", null, CancellationToken.None);
             Assert.True(created.Ok);
             Assert.True((await identity.AcceptInvitationAsync(_adminId, created.Value!.Token, CancellationToken.None)).Ok);
             _tenant = created.Value.TenantId;

@@ -1,10 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
-using System.Net;
-using System.Net.Mail;
-using System.Net.Sockets;
-using System.Text;
 using Aftory.Infrastructure.Alerts;
+using Aftory.Infrastructure.Notifications;
 
 namespace Aftory.Infrastructure.Communications;
 
@@ -30,98 +27,39 @@ public sealed class CommunicationOptions
     public int MaxInstallations { get; init; } = 2000;
 }
 
-/// <summary>How a failed email ends: try again later, refused for good, or not known whether it left (a person decides).</summary>
-public enum SendFailure
+/// <summary>
+/// Sends one notice to one contact, with a stable Message-ID per delivery. The operator's sender and answer address go with
+/// the operator's mail server; an organisation with a mailbox of its own (PSCP-158) writes from that one.
+/// </summary>
+public sealed class NoticeMailer(OrganisationMail mail, AlertOptions alerts, CommunicationOptions options)
 {
-    Retry = 1,
-    Permanent = 2,
-    Unknown = 3,
-}
+    public async Task<string?> SenderAsync(CancellationToken ct) => (await MailboxAsync(ct))?.From;
 
-/// <summary>Why an email did not go out. The message carries the SMTP code only, never what the server said about the address.</summary>
-public sealed class NoticeSendException(string message, SendFailure failure) : Exception(message)
-{
-    public SendFailure Failure { get; } = failure;
-}
+    public async Task<bool> AvailableAsync(CancellationToken ct) => await MailboxAsync(ct) is not null;
 
-/// <summary>Sends one plain-text email to one address. No HTML, one recipient, a stable Message-ID per delivery.</summary>
-public sealed class NoticeMailer(AlertOptions alerts, CommunicationOptions options)
-{
-    public string Sender => options.From.Length > 0 ? options.From : alerts.Smtp.From;
-
-    public bool Available => !string.IsNullOrWhiteSpace(alerts.Smtp.Host) && !string.IsNullOrWhiteSpace(Sender);
+    /// <summary>Where customers' answers go, as the notice says it.</summary>
+    public async Task<string?> ReplyToAsync(CancellationToken ct) => await MailboxAsync(ct) is { } box ? box.ReplyTo : Clean(options.ReplyTo);
 
     public async Task SendAsync(string address, string subject, string body, string messageId, CancellationToken ct)
     {
-        if (!Available)
-        {
-            throw new NoticeSendException("No SMTP relay is set up on this installation (Alerts:Smtp).", SendFailure.Permanent);
-        }
-
-        var smtp = alerts.Smtp;
-        using var mail = new MailMessage(Sender, address)
-        {
-            Subject = subject,
-            Body = body,
-            BodyEncoding = Encoding.UTF8,
-            SubjectEncoding = Encoding.UTF8,
-            IsBodyHtml = false,
-        };
-        mail.Headers.Add("Message-ID", $"<{messageId}@aftory.notice>");
-        mail.Headers.Add("Auto-Submitted", "auto-generated");
-        if (options.ReplyTo.Length > 0)
-        {
-            mail.ReplyToList.Add(options.ReplyTo);
-        }
-
-        using var client = new SmtpClient(smtp.Host, smtp.Port)
-        {
-            EnableSsl = smtp.StartTls,
-            DeliveryMethod = SmtpDeliveryMethod.Network,
-            Timeout = alerts.TimeoutSeconds * 1000,
-        };
-        if (smtp.UserName.Length > 0)
-        {
-            client.Credentials = new NetworkCredential(smtp.UserName, smtp.Password);
-        }
-
-        try
-        {
-            await client.SendMailAsync(mail, ct);
-        }
-        catch (SmtpFailedRecipientException ex)
-        {
-            throw new NoticeSendException($"SMTP {(int)ex.StatusCode}: the relay refused the recipient.", Classify(ex.StatusCode));
-        }
-        catch (SmtpException ex) when (ex.StatusCode != SmtpStatusCode.GeneralFailure)
-        {
-            throw new NoticeSendException($"SMTP {(int)ex.StatusCode}.", Classify(ex.StatusCode));
-        }
-        catch (Exception ex) when (ex is SmtpException or IOException or SocketException or InvalidOperationException)
-        {
-            // Not reached the relay at all: safe to try again. Broken mid-way: the message may have left.
-            throw Unreached(ex)
-                ? new NoticeSendException("SMTP relay not reachable.", SendFailure.Retry)
-                : new NoticeSendException("The connection to the SMTP relay broke during the transfer; the message may or may not have left.", SendFailure.Unknown);
-        }
+        var mailbox = await MailboxAsync(ct)
+            ?? throw new MailSendException("no_mailbox", "No mailbox is set up, neither for the organisation nor for this installation.", SendFailure.Permanent);
+        await Smtp.SendAsync(mailbox, address, subject, body, alerts.TimeoutSeconds, $"<{messageId}@aftory.notice>", ct);
     }
 
-    private static SendFailure Classify(SmtpStatusCode code) => (int)code is >= 400 and < 500 ? SendFailure.Retry : SendFailure.Permanent;
-
-    private static bool Unreached(Exception ex)
+    private async Task<Mailbox?> MailboxAsync(CancellationToken ct)
     {
-        for (var e = ex; e is not null; e = e.InnerException)
+        if (await mail.CurrentAsync(ct) is { OfOrganisation: true } own)
         {
-            if (e is SocketException
-                {
-                    SocketErrorCode: SocketError.ConnectionRefused or SocketError.HostNotFound or SocketError.HostUnreachable
-                or SocketError.NetworkUnreachable or SocketError.TryAgain
-                })
-            {
-                return true;
-            }
+            return own;
         }
 
-        return false;
+        // The operator may name a sender for notices alone.
+        var sender = Clean(options.From) ?? Clean(alerts.Smtp.From);
+        return string.IsNullOrWhiteSpace(alerts.Smtp.Host) || sender is null
+            ? null
+            : new Mailbox(alerts.Smtp.Host, alerts.Smtp.Port, alerts.Smtp.StartTls, alerts.Smtp.UserName, alerts.Smtp.Password, sender, null, Clean(options.ReplyTo), false);
     }
+
+    private static string? Clean(string value) => string.IsNullOrWhiteSpace(value) ? null : value;
 }

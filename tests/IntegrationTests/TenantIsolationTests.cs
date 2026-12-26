@@ -134,7 +134,7 @@ public class TenantIsolationTests(PostgresApiFactory factory) : IClassFixture<Po
 
         Assert.Equal(list, (await client.GetAsync(U("/api/v1/tenant/members"))).StatusCode);
         Assert.Equal(list, (await client.GetAsync(U("/api/v1/tenant/invitations"))).StatusCode);
-        Assert.Equal(invite, (await client.PostAsJsonAsync(U("/api/v1/tenant/invitations"), new { roles = new[] { "viewer" } })).StatusCode);
+        Assert.Equal(invite, (await client.PostAsJsonAsync(U("/api/v1/tenant/invitations"), IdentityFixture.Invitation("viewer"))).StatusCode);
     }
 
     [Fact]
@@ -156,7 +156,7 @@ public class TenantIsolationTests(PostgresApiFactory factory) : IClassFixture<Po
         var page = await chosen.GetFromJsonAsync<MemberPage>(U("/api/v1/tenant/members"));
         Assert.Contains(page!.Items, m => m.UserId == bob);
         // Security manager in B, administrator only in A: the role does not leak across tenants.
-        Assert.Equal(HttpStatusCode.Forbidden, (await chosen.PostAsJsonAsync(U("/api/v1/tenant/invitations"), new { roles = new[] { "viewer" } })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await chosen.PostAsJsonAsync(U("/api/v1/tenant/invitations"), IdentityFixture.Invitation("viewer"))).StatusCode);
     }
 
     [Fact]
@@ -214,9 +214,9 @@ public class TenantIsolationTests(PostgresApiFactory factory) : IClassFixture<Po
         await factory.TenantAsync(admin);
         var client = await factory.SessionAsync(admin);
 
-        var response = await client.PostAsJsonAsync(U("/api/v1/tenant/invitations"), new { roles = new[] { "viewer", "root" } });
+        var response = await client.PostAsJsonAsync(U("/api/v1/tenant/invitations"), IdentityFixture.Invitation("viewer", "root"));
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(U("/api/v1/tenant/invitations"), new { roles = Array.Empty<string>() })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(U("/api/v1/tenant/invitations"), IdentityFixture.Invitation())).StatusCode);
     }
 }

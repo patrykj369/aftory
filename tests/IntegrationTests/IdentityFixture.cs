@@ -24,7 +24,7 @@ internal static class IdentityFixture
     {
         await using var scope = factory.Services.CreateAsyncScope();
         var identity = scope.ServiceProvider.GetRequiredService<IdentityService>();
-        var created = await identity.CreateTenantAsync(slug ?? $"t-{Guid.NewGuid():N}"[..20], "Test organisation", CancellationToken.None);
+        var created = await identity.CreateTenantAsync(slug ?? $"t-{Guid.NewGuid():N}"[..20], "Test organisation", null, CancellationToken.None);
         Assert.True(created.Ok);
         var accepted = await identity.AcceptInvitationAsync(admin, created.Value!.Token, CancellationToken.None);
         Assert.True(accepted.Ok);
@@ -37,7 +37,7 @@ internal static class IdentityFixture
         await using var scope = factory.Services.CreateAsyncScope();
         scope.ServiceProvider.GetRequiredService<TenantScope>().Enter(tenantId);
         var identity = scope.ServiceProvider.GetRequiredService<IdentityService>();
-        var invited = await identity.InviteAsync(tenantId, Guid.Empty, roles, null, null, CancellationToken.None);
+        var invited = await identity.InviteAsync(tenantId, Guid.Empty, null, roles, null, null, CancellationToken.None);
         var accepted = await identity.AcceptInvitationAsync(userId, invited.Value!.Token, CancellationToken.None);
         Assert.True(accepted.Ok);
     }
@@ -63,6 +63,13 @@ internal static class IdentityFixture
         await using var scope = factory.Services.CreateAsyncScope();
         scope.ServiceProvider.GetRequiredService<TenantScope>().Enter(tenantId);
         return await work(scope.ServiceProvider);
+    }
+
+    /// <summary>An invitation the API takes, for a person nobody else has (PSCP-159).</summary>
+    public static object Invitation(params string[] roles)
+    {
+        var id = Guid.NewGuid().ToString("N");
+        return new { firstName = "Jan", lastName = "Kowalski", email = $"jan-{id}@halvorn.example", login = $"jan-{id}", roles };
     }
 
     internal sealed record CsrfDto(string Token);

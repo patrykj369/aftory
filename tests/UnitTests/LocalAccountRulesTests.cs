@@ -64,13 +64,18 @@ public class LocalAccountRulesTests
 
     [Theory]
     [InlineData(" Anna@Halvorn.Example ", "anna@halvorn.example")]
-    [InlineData("anna", null)]
+    [InlineData(" J.Kowalski-2 ", "j.kowalski-2")]
+    [InlineData("a", null)]
+    [InlineData(".anna", null)]
+    [InlineData("łukasz", null)]
+    [InlineData("anna nowak", null)]
+    [InlineData("FIRMA\\jan", null)]
     [InlineData("anna@", null)]
     [InlineData("@halvorn.example", null)]
     [InlineData("a@b@c", null)]
     [InlineData("anna nowak@halvorn.example", null)]
     [InlineData(null, null)]
-    public void A_login_is_an_email_address_in_lower_case(string? login, string? expected) => Assert.Equal(expected, LocalAccount.NormaliseLogin(login));
+    public void A_login_is_an_email_address_or_a_short_name_in_lower_case(string? login, string? expected) => Assert.Equal(expected, LocalAccount.NormaliseLogin(login));
 
     [Theory]
     [InlineData(null, null, true)]
@@ -89,5 +94,19 @@ public class LocalAccountRulesTests
         }).Build();
 
         Assert.Equal(expected, LocalAccountOptions.From(configuration).Enabled);
+    }
+
+    [Fact]
+    public void An_invited_person_has_both_names_an_address_and_a_login()
+    {
+        var (person, _) = InvitedPerson.From(" Jan ", "Kowalski", "Jan@Halvorn.Example", null);
+        Assert.Equal(new InvitedPerson("Jan", "Kowalski", "jan@halvorn.example", "jan@halvorn.example"), person);
+        Assert.Equal("Jan Kowalski", person!.DisplayName);
+        Assert.Equal("jkowalski", InvitedPerson.From("Jan", "Kowalski", "jan@halvorn.example", "JKowalski").Person!.Login);
+
+        Assert.Equal("firstName", InvitedPerson.From(" ", "Kowalski", "jan@halvorn.example", null).Wrong);
+        Assert.Equal("lastName", InvitedPerson.From("Jan", "Kowalski\r\nBcc: x", "jan@halvorn.example", null).Wrong);
+        Assert.Equal("email", InvitedPerson.From("Jan", "Kowalski", "jan", null).Wrong);
+        Assert.Equal("login", InvitedPerson.From("Jan", "Kowalski", "jan@halvorn.example", "jan kowalski").Wrong);
     }
 }

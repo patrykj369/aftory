@@ -192,6 +192,8 @@ public class PostgresApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Alerts:Smtp:Port", FakeSmtpServer.Instance.Port.ToString(System.Globalization.CultureInfo.InvariantCulture));
         builder.UseSetting("Alerts:Smtp:StartTls", "false");
         builder.UseSetting("Alerts:Smtp:From", "aftory@relay.test");
+        // An organisation's own mailbox (PSCP-158) may point to the same relay and nowhere else.
+        builder.UseSetting("Mail:AllowedHosts", $"127.0.0.1:{FakeSmtpServer.Instance.Port.ToString(System.Globalization.CultureInfo.InvariantCulture)}");
         builder.UseSetting("Alerts:Sms:Url", FakeSmsGateway.Url);
         builder.UseSetting("Alerts:Sms:Authorization", FakeSmsGateway.Authorization);
         builder.UseSetting("Alerts:MaxAttempts", "4");

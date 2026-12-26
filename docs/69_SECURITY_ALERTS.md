@@ -107,7 +107,7 @@ W `deploy/.env.example`, dla kontenerów `api` (kody potwierdzające) i `worker`
 
 | Zmienna | Znaczenie |
 |---|---|
-| `AFTORY_ALERT_SMTP_HOST`, `_PORT` (587), `_STARTTLS` (true), `_USER`, `_PASSWORD`, `_FROM` | Serwer pocztowy organizacji. Pusty host albo nadawca: e-mail wyłączony. |
+| `AFTORY_ALERT_SMTP_HOST`, `_PORT` (587), `_STARTTLS` (true), `_USER`, `_PASSWORD`, `_FROM` | Serwer pocztowy instalacji. Skrzynka ustawiona w **Ustawienia → Poczta** ma pierwszeństwo ([docs/106](106_MAIL.md)). Bez obu e-mail jest wyłączony. |
 | `AFTORY_ALERT_SMS_URL`, `AFTORY_ALERT_SMS_AUTHORIZATION` | Bramka SMS (tylko https). Pusty URL: SMS wyłączony. |
 | `AFTORY_ALERT_LANGUAGE` | Język e-maili i SMS-ów: `en` albo `pl`. |
 | `AFTORY_PUBLIC_URL` | Adres w linku wiadomości (wspólny z webhookami). Bez niego wiadomość prosi o zalogowanie bez linku. |

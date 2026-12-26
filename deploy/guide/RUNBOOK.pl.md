@@ -72,6 +72,7 @@ Retention__CompactAfterDays=180
 | Co | Gdzie patrzeć |
 |---|---|
 | Alerty e-mailem lub SMS-em | **Ustawienia → Alerty i powiadomienia** pokazują, które kanały są ustawione i ile wiadomości z 7 dni się nie udało. Każdy alert podaje przyczynę. Wiadomość próbna w **Ustawienia → Moje kanały alertów** sprawdza całą drogę |
+| Zaproszenia i linki e-mailem | Ekran mówi, dlaczego wiadomość nie wyszła. Administrator sprawdza skrzynkę w **Ustawienia → Poczta** wiadomością próbną. Bez `AFTORY_PUBLIC_URL` linki zostają tylko na ekranie |
 | Komunikaty do klientów | Wiadomości w komunikacie pokazują stan każdej. `unknown` znaczy, że połączenie zerwało się w trakcie wysyłania: zapytaj odbiorcę, zanim wyślesz ponownie |
 | Wiadomości na Slacka, Teams albo do własnego odbiorcy | Webhooki w **Ustawienia → Alerty i powiadomienia** pokazują nieudane. Potem sprawdź zaporę kontenera `worker` i `AFTORY_WEBHOOK_HOSTS` |
 | Strona klienta | Przyczyna jest przy każdym linku, na przykład `unreachable` albo `token`. Aftory wysyła dane ponownie samo |

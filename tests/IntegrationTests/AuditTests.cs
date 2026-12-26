@@ -42,7 +42,7 @@ public class AuditTests(PostgresApiFactory factory) : IClassFixture<PostgresApiF
         var client = await factory.SessionAsync(admin);
         using var request = new HttpRequestMessage(HttpMethod.Post, U("/api/v1/tenant/invitations"))
         {
-            Content = JsonContent.Create(new { roles = new[] { "operator" } }),
+            Content = JsonContent.Create(IdentityFixture.Invitation("operator")),
         };
         request.Headers.Add("X-Correlation-ID", "audit-test-0001");
         Assert.Equal(HttpStatusCode.Created, (await client.SendAsync(request)).StatusCode);
@@ -108,7 +108,7 @@ public class AuditTests(PostgresApiFactory factory) : IClassFixture<PostgresApiF
         var aliceClient = await factory.SessionAsync(alice);
         for (var i = 0; i < 3; i++)
         {
-            await aliceClient.PostAsJsonAsync(U("/api/v1/tenant/invitations"), new { roles = new[] { "viewer" } });
+            await aliceClient.PostAsJsonAsync(U("/api/v1/tenant/invitations"), IdentityFixture.Invitation("viewer"));
         }
 
         var bobPage = await (await factory.SessionAsync(bob)).GetFromJsonAsync<AuditPage>(U("/api/v1/tenant/audit?limit=200"));

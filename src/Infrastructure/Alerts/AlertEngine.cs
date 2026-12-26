@@ -247,7 +247,7 @@ public sealed class AlertAudience
 /// same person one message. A person's opt-out of a channel holds. A channel that cannot deliver says so and hands over
 /// to the rule's fallback; nothing is pretended sent.
 /// </summary>
-public sealed class AlertRouter(AftoryDbContext db, JobScheduler jobs, WebhookNotifier webhooks, AlertOptions options, IClock clock)
+public sealed class AlertRouter(AftoryDbContext db, JobScheduler jobs, WebhookNotifier webhooks, AlertSender sender, AlertOptions options, IClock clock)
 {
     public const string Initial = "initial";
     private const string Escalation = "escalation";
@@ -404,7 +404,7 @@ public sealed class AlertRouter(AftoryDbContext db, JobScheduler jobs, WebhookNo
             return delivery;
         }
 
-        var unavailable = !options.Available(channel)
+        var unavailable = !await sender.AvailableAsync(channel, ct)
             ? $"The {AlertWire.Channel(channel)} channel is not set up on this installation."
             : !await db.AlertContacts.AnyAsync(c => c.UserId == user && c.Channel == channel && c.VerifiedAt != null, ct)
                 ? "No confirmed address for this channel."
@@ -528,7 +528,7 @@ public sealed class AlertDeliveryHandler(AftoryDbContext db, AlertSender sender,
 
         var contact = await db.AlertContacts.AsNoTracking().SingleOrDefaultAsync(c => c.UserId == user && c.Channel == delivery.Channel && c.VerifiedAt != null, ct);
         var member = await db.Memberships.AsNoTracking().AnyAsync(m => m.UserId == user && m.Status == MembershipStatus.Active, ct);
-        if (contact is null || !member || !options.Available(delivery.Channel))
+        if (contact is null || !member || !await sender.AvailableAsync(delivery.Channel, ct))
         {
             delivery.Status = AlertDeliveryStatus.Unavailable;
             delivery.LastError = !member ? "The person is no longer a member." : contact is null ? "No confirmed address for this channel." : "The channel is not set up on this installation.";
