@@ -7,6 +7,7 @@ import { questionHref } from '../api/questions';
 import {
   nodeTypes,
   topologySources,
+  type Environment,
   type HistoryEvent,
   type Installation,
   type InstalledNode,
@@ -21,11 +22,13 @@ import { ExposurePanel } from '../components/Exposure';
 import { FleetPanel, type FleetClient } from '../components/FleetPanel';
 import { InstallationLifecyclePanel, type LifecycleClient } from '../components/ReleaseLifecycle';
 import { HistoryList, ReasonForm, TopologyBadge, UnitStatusBadge } from '../components/InstalledBase';
+import { MissingData } from '../components/MissingData';
 import { Tabs } from '../components/Tabs';
 import { TechnicalDetails } from '../components/TechnicalDetails';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
 import { Link, useSearchParam } from '../router';
+import { EnvironmentField, OwnerField } from './AddInstallation';
 import { canEditRegistry } from './Products';
 
 type Api = Pick<
@@ -37,6 +40,8 @@ type Api = Pick<
   | 'listTopology'
   | 'installationHistory'
   | 'createNode'
+  | 'updateNode'
+  | 'updateInstallation'
   | 'decommissionNode'
   | 'reinstateNode'
   | 'recordTopology'
@@ -81,6 +86,7 @@ export function InstallationDetail({
   const [evidence, setEvidence] = useState<Map<string, NodeEvidence> | null>(null);
   const [observations, setObservations] = useState<TopologyObservation[] | null>(null);
   const [history, setHistory] = useState<HistoryEvent[] | null>(null);
+  const [editing, setEditing] = useState(false);
   const [version, setVersion] = useState(0);
   const reload = useCallback(() => setVersion((v) => v + 1), []);
 
@@ -167,7 +173,19 @@ export function InstallationDetail({
           <Link href={questionHref('installation_state', { installationId: i.id })}>{t('questions.linkInstallation')}</Link> ·{' '}
           <Link href={questionHref('stale_evidence', { installationId: i.id })}>{t('questions.linkEvidence')}</Link>
         </p>
-        {editable && <Lifecycle tenant={tenant} installation={i} client={client} onChanged={reload} />}
+        {editable && !decommissioned && !editing && <MissingData installation={i} onAddOwner={() => setEditing(true)} />}
+        {editing && (
+          <EditInstallation
+            tenant={tenant}
+            installation={i}
+            client={client}
+            onDone={(changed) => {
+              setEditing(false);
+              if (changed) reload();
+            }}
+          />
+        )}
+        {editable && !editing && <Lifecycle tenant={tenant} installation={i} client={client} onChanged={reload} onEdit={() => setEditing(true)} />}
       </header>
 
       {i.status === 'withdrawal_pending' && <p className="notice">{t('base.withdrawalPendingNotice')}</p>}
@@ -311,6 +329,115 @@ function NodeEvidenceCell({ evidence }: { evidence: NodeEvidence | undefined }) 
   );
 }
 
+/** Environment and owner; the identifier, customer and product of an installation never change. */
+function EditInstallation({
+  tenant,
+  installation,
+  client,
+  onDone,
+}: {
+  tenant: Membership;
+  installation: Installation;
+  client: Api;
+  onDone: (changed: boolean) => void;
+}) {
+  const { t } = useI18n();
+  const [environment, setEnvironment] = useState<Environment>(installation.environment);
+  const [owner, setOwner] = useState(installation.processOwnerRef ?? '');
+  const [failed, setFailed] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setFailed(false);
+    setBusy(true);
+    try {
+      await client.updateInstallation(tenant.tenantId, installation.id, { environment, processOwnerRef: owner.trim() });
+      onDone(true);
+    } catch {
+      setFailed(true);
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="panel" aria-labelledby="edit-installation-title">
+      <h2 id="edit-installation-title">{t('edit.installation')}</h2>
+      <form className="form" onSubmit={(e) => void submit(e)}>
+        <div className="form-row form-row--even">
+          <EnvironmentField value={environment} onChange={setEnvironment} />
+          <OwnerField value={owner} onChange={setOwner} />
+        </div>
+        <EditActions failed={failed} busy={busy} onCancel={() => onDone(false)} />
+      </form>
+    </section>
+  );
+}
+
+function EditActions({ failed, busy, onCancel }: { failed: boolean; busy: boolean; onCancel: () => void }) {
+  const { t } = useI18n();
+  return (
+    <>
+      {failed && (
+        <p className="notice" role="alert">
+          {t('products.actionFailed')}
+        </p>
+      )}
+      <div className="actions-row">
+        <button type="submit" className="button-primary" disabled={busy}>
+          {t('base.save')}
+        </button>
+        <button type="button" className="button-quiet" onClick={onCancel}>
+          {t('members.cancel')}
+        </button>
+      </div>
+    </>
+  );
+}
+
+function EditNode({ tenant, node, client, onDone }: { tenant: Membership; node: InstalledNode; client: Api; onDone: (changed: boolean) => void }) {
+  const { t } = useI18n();
+  const [nodeType, setNodeType] = useState<NodeType>(node.nodeType);
+  const [role, setRole] = useState(node.role ?? '');
+  const [failed, setFailed] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setFailed(false);
+    setBusy(true);
+    try {
+      await client.updateNode(tenant.tenantId, node.id, { nodeType, role: role.trim() });
+      onDone(true);
+    } catch {
+      setFailed(true);
+      setBusy(false);
+    }
+  };
+
+  return (
+    <form className="form" onSubmit={(e) => void submit(e)}>
+      <div className="form-row form-row--even">
+        <label className="field">
+          <span>{t('base.nodeType')}</span>
+          <select value={nodeType} onChange={(e) => setNodeType(e.target.value as NodeType)}>
+            {nodeTypes.map((type) => (
+              <option key={type} value={type}>
+                {t(`nodeType.${type}` as MessageKey)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="field">
+          <span>{t('add.serverRole')}</span>
+          <input value={role} onChange={(e) => setRole(e.target.value)} maxLength={64} placeholder={t('base.roleExample')} />
+        </label>
+      </div>
+      <EditActions failed={failed} busy={busy} onCancel={() => onDone(false)} />
+    </form>
+  );
+}
+
 function NodeTable({
   nodes,
   evidence,
@@ -327,7 +454,7 @@ function NodeTable({
   onChanged: () => void;
 }) {
   const { t } = useI18n();
-  const [acting, setActing] = useState<{ node: InstalledNode; action: 'withdraw' | 'reinstate' } | null>(null);
+  const [acting, setActing] = useState<{ node: InstalledNode; action: 'edit' | 'withdraw' | 'reinstate' } | null>(null);
   return (
     <>
       <div className="table-wrap">
@@ -363,6 +490,12 @@ function NodeTable({
                 {editable && (
                   <td className="cell-actions">
                     {n.status !== 'decommissioned' && (
+                      <button type="button" className="button-quiet" onClick={() => setActing({ node: n, action: 'edit' })}>
+                        {t('edit.node')}
+                        <span className="visually-hidden"> {n.externalId}</span>
+                      </button>
+                    )}
+                    {n.status !== 'decommissioned' && (
                       <button type="button" className="button-quiet" onClick={() => setActing({ node: n, action: 'withdraw' })}>
                         {t(n.status === 'withdrawal_pending' ? 'lifecycle.addEvidence' : 'lifecycle.withdraw')}
                         <span className="visually-hidden"> {n.externalId}</span>
@@ -381,7 +514,24 @@ function NodeTable({
           </tbody>
         </table>
       </div>
-      {acting && (
+      {acting?.action === 'edit' && (
+        <div className="subsection">
+          <h3>
+            {t('edit.nodeTitle')} <span className="mono">{acting.node.externalId}</span>
+          </h3>
+          <EditNode
+            key={acting.node.id}
+            tenant={tenant}
+            node={acting.node}
+            client={client}
+            onDone={(changed) => {
+              setActing(null);
+              if (changed) onChanged();
+            }}
+          />
+        </div>
+      )}
+      {acting && acting.action !== 'edit' && (
         <div className="subsection">
           <h3>
             {t(acting.action === 'withdraw' ? 'lifecycle.withdrawNode' : 'lifecycle.reinstateNode')} <span className="mono">{acting.node.externalId}</span>
@@ -600,7 +750,19 @@ function ConfirmTopology({
   );
 }
 
-function Lifecycle({ tenant, installation, client, onChanged }: { tenant: Membership; installation: Installation; client: Api; onChanged: () => void }) {
+function Lifecycle({
+  tenant,
+  installation,
+  client,
+  onChanged,
+  onEdit,
+}: {
+  tenant: Membership;
+  installation: Installation;
+  client: Api;
+  onChanged: () => void;
+  onEdit: () => void;
+}) {
   const { t } = useI18n();
   const [acting, setActing] = useState<'withdraw' | 'reinstate' | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -610,6 +772,11 @@ function Lifecycle({ tenant, installation, client, onChanged }: { tenant: Member
     <>
       {acting === null && (
         <div className="cell-actions withdraw-actions">
+          {s !== 'decommissioned' && (
+            <button type="button" className="button-secondary" onClick={onEdit}>
+              {t('edit.installation')}
+            </button>
+          )}
           {s !== 'decommissioned' && (
             <button type="button" className="button-quiet" onClick={() => setActing('withdraw')}>
               {t(s === 'withdrawal_pending' ? 'lifecycle.addEvidence' : 'lifecycle.withdrawInstallation')}

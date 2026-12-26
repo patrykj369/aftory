@@ -156,6 +156,9 @@ export const listNodes = (tenantId: string, installationId: string, cursor: stri
 export const createNode = (tenantId: string, installationId: string, input: { externalId: string; nodeType: NodeType; role?: string }) =>
   api<InstalledNode>(`/installations/${enc(installationId)}/nodes`, { method: 'POST', tenantId, body: input });
 
+export const updateNode = (tenantId: string, nodeId: string, input: { nodeType?: NodeType; role?: string }) =>
+  api<InstalledNode>(`/nodes/${enc(nodeId)}`, { method: 'PATCH', tenantId, body: input });
+
 export const decommissionNode = (tenantId: string, nodeId: string, reason: string, evidence?: string) =>
   api<InstalledNode>(`/nodes/${enc(nodeId)}/decommission`, { method: 'POST', tenantId, body: { reason, evidence } });
 

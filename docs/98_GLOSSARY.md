@@ -51,6 +51,7 @@ Zmieniają się tylko słowa na ekranie. Kody w API, JSON i CSV, nazwy w modelu 
 | `security-manager` | Menedżer bezpieczeństwa | Security manager | Security Manager, kierownik bezpieczeństwa |
 | `viewer` | Tylko odczyt | Viewer | Odczyt |
 | revision | Wersja (polityki, listy, komunikatu) | Revision | Rewizja |
+| `processOwnerRef` | Opiekun instalacji | Run by | Właściciel procesu, Process owner |
 | alert rules i webhooki | Alerty i powiadomienia | Alerts and notifications | Reguły alertów; Powiadomienia |
 
 Stan `partial` powstaje tylko wtedy, gdy lista serwerów jest niepotwierdzona, wygasła albo niepełna ([docs/29](29_INSTALLATION_EXPOSURE.md)), dlatego jego nazwa mówi o liście. Serwer jest nazwą ogólną; typ (maszyna wirtualna, kontener, stacja robocza) jest podany obok.

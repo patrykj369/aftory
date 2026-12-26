@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Membership } from '../api/identity';
 import { ApiError } from '../api/client';
@@ -160,6 +160,8 @@ function client(over: Partial<Parameters<typeof InstallationDetail>[0]['client']
     installationHistory: vi.fn(() => page([])),
     createNode: vi.fn(() => Promise.resolve(node('srv-04'))),
     decommissionNode: vi.fn(() => Promise.resolve(node('srv-01', { status: 'withdrawal_pending' }))),
+    updateNode: vi.fn(() => Promise.resolve(node('srv-01'))),
+    updateInstallation: vi.fn(() => Promise.resolve(installation())),
     reinstateNode: vi.fn(() => Promise.resolve(node('srv-01'))),
     recordTopology: vi.fn(() =>
       Promise.resolve({
@@ -200,6 +202,41 @@ const renderDetail = (roles: Membership['roles'], api = client()) => {
 };
 
 describe('InstallationDetail', () => {
+  it('says what nobody has entered yet, and lets an operator fill it in later (PSCP-162)', async () => {
+    const api = client();
+    api.getInstallation = vi.fn(() =>
+      Promise.resolve(installation({ processOwnerRef: null, nodesInScope: 0, topology: topology({ state: 'incomplete', revision: null }) })),
+    );
+    renderDetail(['operator'], api);
+    const gaps = (await screen.findByText('Still to fill in')).parentElement as HTMLElement;
+    expect(within(gaps).getByRole('link', { name: 'Add a server' }).getAttribute('href')).toBe('/installations/new?installationId=i1');
+    fireEvent.click(within(gaps).getByRole('button', { name: 'Fill in' }));
+    fireEvent.change(screen.getByLabelText('Environment'), { target: { value: 'test' } });
+    fireEvent.change(screen.getByLabelText('Run by (optional)'), { target: { value: 'it-ops' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByRole('button', { name: 'Edit details' });
+    expect(api.updateInstallation).toHaveBeenCalledWith('t1', 'i1', { environment: 'test', processOwnerRef: 'it-ops' });
+  });
+
+  it('changes the type and role of a server', async () => {
+    const api = renderDetail(['operator']);
+    fireEvent.click(within(rowOf((await screen.findAllByText('srv-01'))[0])).getByRole('button', { name: /Edit/ }));
+    const form = within(screen.getByRole('heading', { name: /^Edit server/ }).parentElement as HTMLElement);
+    fireEvent.change(form.getByLabelText('Type'), { target: { value: 'vm' } });
+    fireEvent.change(form.getByLabelText('Role (optional)'), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(api.updateNode).toHaveBeenCalledWith('t1', 'n-srv-01', { nodeType: 'vm', role: '' }));
+  });
+
+  it('offers no editing to a viewer', async () => {
+    const api = client();
+    api.getInstallation = vi.fn(() => Promise.resolve(installation({ processOwnerRef: null })));
+    renderDetail(['viewer'], api);
+    await screen.findByRole('button', { name: /./ }).catch(() => undefined);
+    expect(screen.queryByText('Still to fill in')).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Edit/ })).toBeNull();
+  });
+
   it('says in words that an incomplete topology blocks fix confirmation and names the missing node', async () => {
     renderDetail(['viewer']);
 

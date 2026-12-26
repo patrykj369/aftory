@@ -9,6 +9,7 @@ import { useI18n } from './i18n/I18nProvider';
 import { About } from './pages/About';
 import { AcceptInvitation } from './pages/AcceptInvitation';
 import { ActionCatalog } from './pages/ActionCatalog';
+import { AddInstallation } from './pages/AddInstallation';
 import { AiSettings } from './pages/AiSettings';
 import { CampaignDetail } from './pages/CampaignDetail';
 import { Campaigns } from './pages/Campaigns';
@@ -122,6 +123,7 @@ export function App() {
   else if (path === '/installations') page = <Installations key={tenant.tenantId} tenant={tenant} />;
   else if (path === '/customers') page = <Customers key={tenant.tenantId} tenant={tenant} />;
   else if (path === '/installations/versions') page = <Versions key={tenant.tenantId} tenant={tenant} />;
+  else if (path === '/installations/new') page = <AddInstallation key={tenant.tenantId} tenant={tenant} />;
   else if (path === '/installations/import') page = <InstallationImport key={tenant.tenantId} tenant={tenant} />;
   else if (customerViewId) page = <CustomerViewPreview key={`${tenant.tenantId}:${customerViewId}`} tenant={tenant} customerId={customerViewId} />;
   else if (customerId) page = <CustomerDetail key={`${tenant.tenantId}:${customerId}`} tenant={tenant} customerId={customerId} />;

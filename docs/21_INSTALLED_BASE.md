@@ -9,7 +9,7 @@ Status: zaimplementowane w PSCP-012, do akceptacji w PR. Spełnia FR-020, FR-021
 | Jednostka | Tożsamość (niezmienna) | Zmienne pola | Cykl życia |
 |---|---|---|---|
 | Klient | `externalId` unikalny w tenancie | nazwa (może być pseudonimem), odnośnik CRM | `active` → `archived` (z powodem) |
-| Instalacja | `externalId` unikalny w tenancie, klient, produkt | środowisko, właściciel procesu (zespół lub rola) | `active` → `withdrawal_pending` → `decommissioned`, powrót przez `reinstate` |
+| Instalacja | `externalId` unikalny w tenancie, klient, produkt | środowisko, opiekun instalacji (`processOwnerRef`: zespół lub rola) | `active` → `withdrawal_pending` → `decommissioned`, powrót przez `reinstate` |
 | Węzeł | `externalId` unikalny w instalacji, instalacja | typ, rola w topologii | jak instalacja |
 | Potwierdzenie topologii | rewizja w instalacji | brak, rekord niezmienny | nowe potwierdzenie = nowa rewizja |
 
@@ -29,7 +29,7 @@ Każda zmiana trafia do historii `installed_base_events` (co, kto, kiedy, powód
 | Rodzic zarchiwizowany | Nowa instalacja wymaga aktywnego klienta i produktu; nowy węzeł i potwierdzenie wymagają instalacji nie wycofanej (409) | Spójność zakresu |
 | Współbieżność | Blokady wierszy: tworzenie instalacji trzyma klienta i produkt `FOR SHARE`, archiwizacja klienta `FOR UPDATE`; węzły i potwierdzenia trzymają instalację, wycofanie instalacji `FOR UPDATE`. Kolejność zawsze instalacja → węzeł | Brak wyścigu „archiwizacja vs nowa instalacja” i zakleszczeń |
 | Izolacja | Klucze obce przez `(tenant_id, id)`, filtr tenanta, obcy zasób → 404, obcy produkt przy tworzeniu instalacji → 400 „No such product” | ADR-007, T-SEC-01 |
-| Dane osobowe | Nazwa klienta może być pseudonimem, właściciel procesu to odnośnik do zespołu lub roli, nie profil osoby | docs/07, minimalizacja |
+| Dane osobowe | Nazwa klienta może być pseudonimem, opiekun instalacji to odnośnik do zespołu lub roli, nie profil osoby | docs/07, minimalizacja |
 | Źródło potwierdzenia | `customer-confirmation`, `operator-inventory`, `integration` (pisownia z łącznikiem jak w szablonie CSV) | Zgodność z `contracts/csv/columns.v1.json` |
 
 ## API
@@ -39,6 +39,21 @@ Kontrakt `1.0.0-draft.6`, tag „Installed base”: `/customers` (lista, tworzen
 ## UI
 
 Pozycja nawigacji „Instalacje”: lista instalacji ze stanem topologii, lista klientów, dodawanie klienta. Klient: instalacje (z wycofanymi), dodanie instalacji, ustawienia, archiwizacja z powodem, historia. Instalacja: topologia ze słownym wyjaśnieniem blokady, brakujące węzły, formularz potwierdzenia (węzły w zakresie zaznaczone), węzły z wycofaniem i przywróceniem, wycofanie instalacji, historia. Na telefonie tabele układają się w karty.
+
+## Dodawanie ręczne krok po kroku (PSCP-162)
+
+Uwaga właściciela z 2026-12-26: podstawą ma być formularz, a import z pliku opcją, bo wiele firm robi instalacje rzadko i uzupełnia dane stopniowo.
+
+| Temat | Decyzja |
+|---|---|
+| Wejście | `/installations/new`: „Pierwsze kroki”, główny przycisk na liście instalacji, strona klienta. Import z pliku stoi obok jako druga droga |
+| Kroki | Klient (z listy albo nowy), instalacja (produkt, środowisko), serwery. Każdy krok zapisuje się od razu istniejącym API, a adres (`?customerId=`, `?installationId=`) mówi, gdzie osoba skończyła, więc można wyjść i wrócić |
+| Co jest wymagane | Nazwa klienta i produkt. Serwery i opiekun mogą poczekać |
+| Identyfikatory | Podpowiadane z nazwy, zawsze widoczne i do zmiany przed zapisem, bo potem są niezmienne |
+| Pełna lista serwerów | Osobne, domyślnie puste pole. Dopiero jego zaznaczenie zapisuje potwierdzenie listy wraz ze źródłem. Samo wpisanie serwerów niczego nie potwierdza (FR-022) |
+| Odmowa w połowie | Zapisane serwery znikają z formularza, zostaje ten z błędem, więc ponowienie nie wysyła ich drugi raz |
+| Braki | „Do uzupełnienia” na stronie instalacji: brak serwerów, lista niepotwierdzona, brak opiekuna, każde z drogą do uzupełnienia |
+| Zmiana później | „Edytuj dane” (środowisko, opiekun) i „Edytuj” przy serwerze (typ, rola). Klient, produkt i identyfikatory zostają niezmienne |
 
 ## Poza zakresem
 

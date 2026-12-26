@@ -11,6 +11,7 @@ the application shows it as text, never as HTML. Format and rules: docs/49 §6a.
 
 ### en
 
+- Add customers, installations and servers by hand, step by step: start with a name and complete the rest later. Aftory suggests the identifiers, and the page of an installation lists what is still missing. The environment, who runs an installation and the type and role of a server can now be changed. Import from a file stays as the way for long lists.
 - Invitations for a named person: an administrator gives the first name, last name, e-mail address and login, and the invited person only sets a password. Waiting invitations show whom they are for, and you can create a new link or withdraw one. People sign in with their login or their e-mail address.
 - A mailbox of the organisation under Settings → Mail: invitations and links for a new password then also go out by e-mail, and alerts and customer notices use it too. The settings are saved only when the mail server takes a test message. AFTORY_MAIL_ALLOWED_HOSTS limits which servers may be entered.
 - Installation report: the HTML page is a company document now, with a cover, a summary with the key numbers, the states as charts and clear tables. It prints on A4 with page numbers and reads well on a phone. A report on a scope without installations says that it confirms nothing. Campaign reports and evidence packs have the same look.
@@ -42,6 +43,7 @@ the application shows it as text, never as HTML. Format and rules: docs/49 §6a.
 
 ### pl
 
+- Dodawanie klientów, instalacji i serwerów ręcznie, krok po kroku: zaczynasz od nazwy, a resztę uzupełniasz później. Aftory podpowiada identyfikatory, a strona instalacji pokazuje, czego jeszcze brakuje. Środowisko i opiekuna instalacji oraz typ i rolę serwera można teraz zmienić. Import z pliku zostaje dla długich list.
 - Zaproszenia dla konkretnej osoby: administrator podaje imię, nazwisko, e-mail i login, a zaproszona osoba ustawia tylko hasło. Oczekujące zaproszenia pokazują, dla kogo są, i można utworzyć nowy link albo wycofać zaproszenie. Logować się można loginem albo adresem e-mail.
 - Skrzynka organizacji w Ustawienia → Poczta: zaproszenia i linki do nowego hasła idą wtedy także e-mailem, a korzystają z niej też alerty i komunikaty do klientów. Ustawienia zapisują się tylko wtedy, gdy serwer pocztowy przyjmie wiadomość próbną. AFTORY_MAIL_ALLOWED_HOSTS ogranicza, jakie serwery można wpisać.
 - Raport o instalacjach: strona HTML jest teraz dokumentem firmowym, z okładką, podsumowaniem najważniejszych liczb, stanami na wykresach i czytelnymi tabelami. Drukuje się na A4 z numerami stron i dobrze czyta się na telefonie. Raport z zakresu bez instalacji mówi wprost, że niczego nie potwierdza. Raporty kampanii i pakiety dowodowe wyglądają tak samo.

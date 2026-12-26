@@ -134,9 +134,14 @@ export function Installations({ tenant, client = defaultClient }: { tenant: Memb
         <p className="lead">{t('dash.lead')}</p>
         <p className="actions-row">
           {canEditRegistry(tenant) && (
-            <Link href="/installations/import" className="button-link">
-              {t('base.import')}
-            </Link>
+            <>
+              <Link href="/installations/new" className="button-primary">
+                {t('base.addInstallation')}
+              </Link>
+              <Link href="/installations/import" className="button-secondary">
+                {t('base.import')}
+              </Link>
+            </>
           )}
           <Link href={questionHref('stale_evidence')}>{t('questions.q.stale_evidence')}</Link>
           <Link href={summaryHref({ subject: 'evidence_gaps', productId: filters.productId, customerId: filters.customerId })}>
@@ -334,7 +339,9 @@ function StateTable({ rows, sort, desc, onSort }: { rows: FleetRow[]; sort: stri
                 <td data-label={t('dash.group.freshness')}>
                   <span className={freshnessTag[r.freshness]}>{t(`fleet.freshness.${r.freshness}` as MessageKey)}</span>
                   <span className="hint observation__sub">
-                    {t('fleet.coverageValue').replace('{fresh}', String(r.nodesFresh)).replace('{total}', String(r.nodesInScope))}
+                    {r.nodesInScope === 0
+                      ? t('dash.noServers')
+                      : t('fleet.coverageValue').replace('{fresh}', String(r.nodesFresh)).replace('{total}', String(r.nodesInScope))}
                   </span>
                 </td>
                 <td data-label={t('dash.group.consistency')}>
