@@ -99,10 +99,12 @@ describe('InstallationImport', () => {
     expect(screen.queryByRole('button', { name: 'Check files' })).toBeNull();
   });
 
-  it('downloads a template per file', () => {
+  it('downloads an Excel or a CSV template per file', () => {
     const api = client(preview());
     setup(api);
-    fireEvent.click(screen.getByRole('button', { name: /Download template\s*Servers/ }));
-    expect(api.downloadTemplate).toHaveBeenCalledWith('t1', 'nodes');
+    fireEvent.click(screen.getByRole('button', { name: /Download Excel template\s*Servers/ }));
+    expect(api.downloadTemplate).toHaveBeenLastCalledWith('t1', 'nodes', 'xlsx', 'en');
+    fireEvent.click(screen.getByRole('button', { name: /^CSV\s*Servers/ }));
+    expect(api.downloadTemplate).toHaveBeenLastCalledWith('t1', 'nodes', 'csv', 'en');
   });
 });

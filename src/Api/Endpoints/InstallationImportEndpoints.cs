@@ -12,11 +12,12 @@ using Aftory.Infrastructure.InstalledBase;
 using Aftory.Infrastructure.Persistence;
 using Aftory.Infrastructure.Persistence.Configurations;
 using Aftory.Infrastructure.Platform;
+using Aftory.Infrastructure.Reports;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Aftory.Api.Endpoints;
 
-/// <summary>CSV import of the installed base with preview, commit and report (FR-023, PSCP-013).</summary>
+/// <summary>CSV or Excel import of the installed base with preview, commit and report (FR-023, PSCP-013).</summary>
 internal static class InstallationImportEndpoints
 {
     public sealed record FilesDto(bool Customers, bool Installations, bool Nodes);
@@ -107,12 +108,20 @@ internal static class InstallationImportEndpoints
             })
             .WithName("CommitInstallationImport").WithTags("Installed base").RequireTenant(Writers);
 
-        app.MapGet("/api/v1/installation-imports/templates/{file}", (string file) =>
+        app.MapGet("/api/v1/installation-imports/templates/{file}", (string file, string? lang) =>
             {
-                var name = file.EndsWith(".csv", StringComparison.Ordinal) ? file[..^4] : file;
+                var workbook = file.EndsWith(".xlsx", StringComparison.Ordinal);
+                var name = workbook ? file[..^5] : file.EndsWith(".csv", StringComparison.Ordinal) ? file[..^4] : file;
                 if (!CsvSpec.V1.Files.TryGetValue(name, out var spec))
                 {
                     return Problems.NotFound();
+                }
+
+                if (workbook)
+                {
+                    return ReportWords.Parse(lang) is { } language
+                        ? TypedResults.File(Workbooks.Template(name, spec, CsvSpec.V1.Format.MaxRows, language), Workbooks.ContentType, $"{name}.xlsx")
+                        : Problems.Validation("lang", "One of en, pl.");
                 }
 
                 var header = string.Join(',', spec.Columns.Select(c => c.Name)) + "\r\n";
@@ -123,7 +132,7 @@ internal static class InstallationImportEndpoints
         return app;
     }
 
-    /// <summary>The CSV files of a multipart request, or the refusal: same rules for a person's upload and a CRM's.</summary>
+    /// <summary>The CSV or Excel files of a multipart request, or the refusal: same rules for a person's upload and a CRM's.</summary>
     private static async Task<(Dictionary<string, byte[]>? Files, IResult? Refusal)> ReadFilesAsync(HttpRequest request, CancellationToken ct)
     {
         var maxFile = CsvSpec.V1.Format.MaxBytes;
