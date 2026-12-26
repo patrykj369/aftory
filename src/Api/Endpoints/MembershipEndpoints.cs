@@ -13,14 +13,15 @@ namespace Aftory.Api.Endpoints;
 /// <summary>Current user, tenant members and invitations (FR-001–003, docs/07 §1).</summary>
 internal static class MembershipEndpoints
 {
-    public sealed record UserDto(Guid Id, string? DisplayName, string? Email);
+    /// <summary>SignedInWith: "provider" or "password" (a local account, PSCP-155), so the page can offer to change the password.</summary>
+    public sealed record UserDto(Guid Id, string? DisplayName, string? Email, string SignedInWith);
 
     public sealed record MembershipDto(Guid TenantId, string Slug, string Name, IReadOnlyList<string> Roles);
 
     public sealed record MeDto(UserDto User, IReadOnlyList<MembershipDto> Memberships);
 
     public sealed record MemberDto(Guid UserId, string? DisplayName, string? Email, IReadOnlyList<string> Roles, string Status,
-        DateTimeOffset JoinedAt, DateTimeOffset? RevokedAt, string Source);
+        DateTimeOffset JoinedAt, DateTimeOffset? RevokedAt, string Source, string SignsInWith, DateTimeOffset? LockedUntil);
 
     public sealed record MemberPage(IReadOnlyList<MemberDto> Items);
 
@@ -49,7 +50,8 @@ internal static class MembershipEndpoints
                 }
 
                 var memberships = await identity.ActiveMembershipsAsync(userId, ct);
-                return TypedResults.Ok(new MeDto(new UserDto(user.Id, user.DisplayName, user.Email),
+                return TypedResults.Ok(new MeDto(new UserDto(user.Id, user.DisplayName, user.Email,
+                        user.Issuer == LocalAccount.Issuer ? "password" : "provider"),
                     memberships.Select(m => new MembershipDto(m.TenantId, m.TenantSlug, m.TenantName, Roles.Names(m.Roles))).ToList()));
             })
             .WithName("GetMe").WithTags("Identity").RequireAuthorization();
@@ -136,7 +138,8 @@ internal static class MembershipEndpoints
 
     private static MemberDto ToDto(MemberView m) =>
         new(m.UserId, m.DisplayName, m.Email, Roles.Names(m.Roles), m.Status == MembershipStatus.Active ? "active" : "revoked", m.CreatedAt, m.RevokedAt,
-            m.Source == MembershipSource.IdpMapping ? "idp-mapping" : "invitation");
+            m.Source == MembershipSource.IdpMapping ? "idp-mapping" : "invitation", m.HasPassword ? "password" : "provider",
+            m.LockedUntil > DateTimeOffset.UtcNow ? m.LockedUntil : null);
 
     private static MembershipDto ToDto(MembershipView m) => new(m.TenantId, m.TenantSlug, m.TenantName, Roles.Names(m.Roles));
 }

@@ -40,17 +40,28 @@ export interface RequestOptions {
   raw?: { body: Blob | string; contentType: string };
   /** Sends multipart/form-data; the browser sets the boundary. */
   form?: FormData;
+  /** A route for people who may not be signed in yet: without a session there is no CSRF token to send. */
+  anonymous?: boolean;
   /** Extra request headers, for example If-Match on a revision write. */
   headers?: Record<string, string>;
 }
 
-export async function api<T>(path: string, { method = 'GET', body, tenantId, signal, raw, form, headers: extra }: RequestOptions = {}): Promise<T> {
+export async function api<T>(
+  path: string,
+  { method = 'GET', body, tenantId, signal, raw, form, anonymous = false, headers: extra }: RequestOptions = {},
+): Promise<T> {
   const headers: Record<string, string> = { ...extra, Accept: 'application/json' };
   if (raw) headers['Content-Type'] = raw.contentType;
   // With form data, fetch sets multipart/form-data and its boundary itself.
   else if (body !== undefined && !form) headers['Content-Type'] = 'application/json';
   if (tenantId) headers['X-Aftory-Tenant'] = tenantId;
-  if (method !== 'GET') headers['X-CSRF-TOKEN'] = await csrf();
+  if (method !== 'GET') {
+    const token = await csrf().catch((e: unknown) => {
+      if (anonymous && e instanceof ApiError && e.status === 401) return null;
+      throw e;
+    });
+    if (token) headers['X-CSRF-TOKEN'] = token;
+  }
 
   const response = await fetch(`/api/v1${path}`, {
     method,

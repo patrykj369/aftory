@@ -31,8 +31,10 @@ internal static class AuthEndpoints
 
         app.MapPost("/api/v1/auth/logout", async (HttpContext http, OidcSettings oidc, IOptionsMonitor<OpenIdConnectOptions> options) =>
             {
+                // Someone who signed in with a password has no session at the identity provider to end.
+                var local = http.User.HasClaim(c => c.Type == AuthenticationSetup.StampClaim);
                 await http.SignOutAsync(AuthenticationSetup.CookieScheme);
-                return TypedResults.Ok(new LogoutResult(await EndSessionUrlAsync(http, oidc, options)));
+                return TypedResults.Ok(new LogoutResult(local ? null : await EndSessionUrlAsync(http, oidc, options)));
             })
             .WithName("Logout").WithTags("Auth").AllowAnonymous();
 

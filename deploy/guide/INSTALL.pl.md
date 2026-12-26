@@ -26,9 +26,11 @@ Aftory działa na Twoim serwerze. Instalacja nie wymaga internetu ani konta u na
 
 - **Serwer:** Linux na x86-64 z Docker Engine, wtyczką Compose v2.24 lub nowszą, `bash`, `curl`, `openssl` i `tar`. Docker Desktop i Windows Server nie były sprawdzane.
 - **Wielkość:** 4 rdzenie i 16 GB RAM zmierzono przy 1500 węzłach i domyślnym heartbeacie, z zapasem. Baza rośnie o około 1,3 GB na każde 500 tysięcy heartbeatów, zanim stare zostaną skrócone. Użyj dysku SSD.
-- **Logowanie:** własny dostawca tożsamości z OpenID Connect, na przykład Entra ID, Keycloak albo Okta. Zarejestruj klienta poufnego z przepływem authorization code i adresem zwrotnym `<AFTORY_PUBLIC_URL>/api/v1/auth/callback`. Aftory nie przechowuje haseł.
+- **Logowanie:** do wyboru.
+  - *Konta w Aftory*, gdy firma nie ma dostawcy tożsamości. Nic nie trzeba ustawiać: zaproszona osoba sama ustawia hasło, co najmniej 15 znaków.
+  - *Dostawca tożsamości* z OpenID Connect, na przykład Entra ID, Keycloak albo Okta. Zarejestruj klienta poufnego z przepływem authorization code i adresem zwrotnym `<AFTORY_PUBLIC_URL>/api/v1/auth/callback`, a dane wpisz w `AFTORY_OIDC_*`. Kont z hasłem wtedy nie ma, chyba że ustawisz `AFTORY_LOCAL_ACCOUNTS=true`.
 - **Adres:** nazwa DNS i certyfikat TLS dla niej albo własne proxy z TLS (§3).
-- **Ruch wychodzący:** tylko do dostawcy tożsamości. Funkcje opcjonalne potrzebują więcej, co podaje §5.
+- **Ruch wychodzący:** tylko do dostawcy tożsamości, jeśli go używasz. Funkcje opcjonalne potrzebują więcej, co podaje §5.
 - **Licencja:** Aftory nie jest bezpłatne dla każdej firmy. `LICENSE.md` mówi, jakie użycie jest bezpłatne dla wszystkich. Pozostałe firmy potrzebują licencji Community (bezpłatna, do 10 aktywnych instalacji, potwierdzana e-mailem: `AFTORY_COMMUNITY.md`) albo płatnej. Kontakt jest w `NOTICE.md`.
 
 ## 3. TLS
@@ -48,13 +50,15 @@ Odnowienie certyfikatu: podmień oba pliki w `tls/`, zachowaj właściciela i ur
 sha256sum -c aftory-0.1.0.tar.gz.sha256          # suma ze strony, z której pobrano paczkę
 tar -xzf aftory-0.1.0.tar.gz && cd aftory-0.1.0  # to będzie katalog instalacji, np. /opt/aftory
 ./aftoryctl install      # tworzy .env z wygenerowanymi hasłami i podaje, czego jeszcze brakuje
-vi .env                  # AFTORY_PUBLIC_URL, AFTORY_OIDC_AUTHORITY, AFTORY_OIDC_CLIENT_ID, AFTORY_OIDC_CLIENT_SECRET
+vi .env                  # AFTORY_PUBLIC_URL, a z dostawcą tożsamości także AFTORY_OIDC_AUTHORITY, _CLIENT_ID i _CLIENT_SECRET
 cp /ścieżka/cert.pem tls/tls.crt && cp /ścieżka/klucz.pem tls/tls.key
 sudo ./aftoryctl install # ładuje obrazy, uruchamia i czeka, aż wszystko będzie zdrowe
 ./aftoryctl create-tenant acme "Acme Software"   # wypisuje jednorazowe zaproszenie dla pierwszego administratora
 ```
 
-Administrator otwiera zaproszenie (`https://…/invite#token=…`), loguje się przez dostawcę tożsamości i je przyjmuje. Resztę osób zaprasza się w aplikacji i tam też zmienia się role. Administrator nie zatwierdza ocen: do tego służy rola menedżera bezpieczeństwa, którą w małym zespole może mieć ta sama osoba. Założenie organizacji nie daje Ci do niej dostępu.
+Administrator otwiera zaproszenie (`https://…/invite#token=…`), zakłada konto albo loguje się przez dostawcę tożsamości i dołącza. Resztę osób zaprasza się w aplikacji i tam też zmienia się role. Administrator nie zatwierdza ocen: do tego służy rola menedżera bezpieczeństwa, którą w małym zespole może mieć ta sama osoba. Założenie organizacji nie daje Ci do niej dostępu.
+
+**Zgubione hasło.** Administrator wydaje osobie jednorazowy link w **Ustawienia → Członkowie** przyciskiem „Link do nowego hasła”. Gdy hasło zgubi jedyny administrator albo osoba należy do kilku organizacji, link wypisuje `./aftoryctl password-link <e-mail>`. Po pięciu błędnych próbach z rzędu konto czeka od 1 do 15 minut, a po stu trzeba nowego hasła.
 
 **Skąd pochodzi paczka.** Suma kontrolna mówi, że plik pobrał się w całości. Żeby sprawdzić też, że paczka powstała z repozytorium Aftory, przed rozpakowaniem uruchom na komputerze z internetem i [GitHub CLI](https://cli.github.com):
 
@@ -62,7 +66,7 @@ Administrator otwiera zaproszenie (`https://…/invite#token=…`), loguje się 
 gh attestation verify aftory-0.1.0.tar.gz --repo patrykj369/aftory --signer-workflow patrykj369/aftory/.github/workflows/release.yml
 ```
 
-**Kopię `.env` trzymaj w bezpiecznym miejscu, osobno od kopii bazy.** Zawiera hasła bazy, sekret klienta OIDC i `AFTORY_DATA_PROTECTION_KEY`. Bez tego klucza odtworzone Aftory kończy wszystkie sesje, a klucze API integracji trzeba wpisać od nowa. Nigdy nie wkładaj `.env` do repozytorium ani do zgłoszenia.
+**Kopię `.env` trzymaj w bezpiecznym miejscu, osobno od kopii bazy.** Zawiera hasła bazy, sekret klienta OIDC i `AFTORY_DATA_PROTECTION_KEY`. Bez tego klucza odtworzone Aftory kończy wszystkie sesje, hasła kont w Aftory przestają działać (nowe ustawia się linkiem jak wyżej), a klucze API integracji trzeba wpisać od nowa. Nigdy nie wkładaj `.env` do repozytorium ani do zgłoszenia.
 
 API i worker łączą się z bazą na osobnych kontach, które nie czytają danych poza granicami organizacji. Żeby zmienić ich hasła, wpisz nowe w `.env` (`AFTORY_DB_API_PASSWORD`, `AFTORY_DB_WORKER_PASSWORD`) i uruchom `./aftoryctl up`.
 
@@ -119,7 +123,7 @@ Aftory nie szuka nowych wersji w internecie. Obserwuj miejsce, z którego je pob
 | Alarmy | Nic z [RUNBOOK.pl.md](RUNBOOK.pl.md) §2 nie wymaga uwagi |
 | Kopia młodsza niż 26 godzin | Kopie naprawdę się wykonują |
 
-Raz sprawdź ręcznie: logowanie przez dostawcę tożsamości, przyjęcie zaproszenia, wylogowanie oraz to, że konto bez zaproszenia nie widzi danych.
+Raz sprawdź ręcznie: logowanie, przyjęcie zaproszenia, wylogowanie oraz to, że konto bez zaproszenia nie widzi danych.
 
 ### Próba na danych syntetycznych
 

@@ -228,6 +228,11 @@ export function AppShell({
                     <span className="account__label">{t('theme.title')}</span>
                     <ThemeChoice />
                   </div>
+                  {me.user.signedInWith === 'password' && (
+                    <Link href="/account/password" onClick={() => setAccountOpen(false)}>
+                      {t('password.change')}
+                    </Link>
+                  )}
                   <button
                     type="button"
                     className="account__signout"

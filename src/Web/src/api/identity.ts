@@ -12,7 +12,8 @@ export interface Membership {
 }
 
 export interface Me {
-  user: { id: string; displayName: string | null; email: string | null };
+  /** signedInWith: password for an account kept in Aftory (PSCP-155), which can change its password here. */
+  user: { id: string; displayName: string | null; email: string | null; signedInWith?: 'provider' | 'password' };
   memberships: Membership[];
 }
 
@@ -26,6 +27,22 @@ export interface Member {
   revokedAt: string | null;
   /** invitation: changed by administrators; idp-mapping: roles follow the IdP groups (PSCP-080). */
   source: 'invitation' | 'idp-mapping';
+  signsInWith?: 'provider' | 'password';
+  /** Set while the account waits after too many wrong passwords. */
+  lockedUntil?: string | null;
+}
+
+/** What the sign-in page offers. */
+export interface SignInMethods {
+  provider: boolean;
+  password: boolean;
+  passwordMinLength: number;
+}
+
+export interface PasswordLink {
+  userId: string;
+  token: string;
+  expiresAt: string;
 }
 
 export interface IdpRoleRule {
@@ -71,6 +88,30 @@ export function loginUrl(returnUrl: string) {
   return `/api/v1/auth/login?returnUrl=${encodeURIComponent(returnUrl)}`;
 }
 
+export const fetchSignInMethods = (signal?: AbortSignal) => api<SignInMethods>('/auth/methods', { signal });
+
+/** One password is the same characters whatever keyboard or system it was typed on (NIST SP 800-63B-4 asks for NFKC). */
+const typed = (password: string) => password.normalize('NFKC');
+
+/** A new session has a CSRF token of its own. */
+const newSession = async (path: string, body: object, anonymous = true) => {
+  await api<undefined>(path, { method: 'POST', body, anonymous });
+  resetCsrf();
+};
+
+export const signInWithPassword = (login: string, password: string) => newSession('/auth/password/sign-in', { login, password: typed(password) });
+
+export const registerWithInvitation = (input: { token: string; displayName: string; login: string; password: string }) =>
+  newSession('/auth/password/register', { ...input, password: typed(input.password) });
+
+export const resetPassword = (token: string, newPassword: string) => newSession('/auth/password/reset', { token, newPassword: typed(newPassword) });
+
+export const changePassword = (currentPassword: string, newPassword: string) =>
+  newSession('/me/password', { currentPassword: typed(currentPassword), newPassword: typed(newPassword) }, false);
+
+export const issuePasswordLink = (tenantId: string, userId: string) =>
+  api<PasswordLink>(`/tenant/members/${encodeURIComponent(userId)}/password-link`, { method: 'POST', tenantId });
+
 export async function logout(): Promise<string | null> {
   const result = await api<{ endSessionUrl: string | null }>('/auth/logout', { method: 'POST' });
   resetCsrf();
@@ -102,6 +143,10 @@ export const acceptInvitation = (token: string) => api<Membership>('/invitations
 /** Invitation link: the token travels in the fragment, which browsers never send to a server or log. */
 export function invitationLink(token: string) {
   return `${window.location.origin}/invite#token=${token}`;
+}
+
+export function passwordLink(token: string) {
+  return `${window.location.origin}/new-password#token=${token}`;
 }
 
 export interface AuditEvent {

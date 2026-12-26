@@ -1,23 +1,42 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 import { AfiFigure } from '../components/Brand';
 import { Gate } from '../components/Gate';
+import { PasswordSignIn, useSignInMethods, type PasswordClient } from '../components/PasswordForms';
 import { useI18n } from '../i18n/I18nProvider';
 import { Link } from '../router';
 
-export function SignIn({ failed, onSignIn }: { failed: boolean; onSignIn: () => void }) {
+/** An account kept in Aftory, the company's identity provider, or both: whatever this installation offers. */
+export function SignIn({ failed, onSignIn, onSignedIn, client }: { failed: boolean; onSignIn: () => void; onSignedIn: () => void; client?: PasswordClient }) {
   const { t } = useI18n();
+  const methods = useSignInMethods(client);
   return (
     <Gate title={t('signin.title')}>
-      <p className="lead">{t('signin.body')}</p>
       {failed && (
         <p className="notice" role="alert">
           {t('signin.failed')}
         </p>
       )}
-      <button type="button" className="button-primary" onClick={onSignIn}>
-        {t('signin.button')}
-      </button>
+      {methods && !methods.password && methods.provider && <p className="lead">{t('signin.body')}</p>}
+      {methods?.password && <PasswordSignIn client={client} onSignedIn={onSignedIn} />}
+      {methods?.provider && <ProviderSignIn alone={!methods.password} onSignIn={onSignIn} />}
+      {methods && !methods.password && !methods.provider && <p className="notice">{t('signin.none')}</p>}
     </Gate>
+  );
+}
+
+export function ProviderSignIn({ alone, onSignIn }: { alone: boolean; onSignIn: () => void }) {
+  const { t } = useI18n();
+  return alone ? (
+    <button type="button" className="button-primary" onClick={onSignIn}>
+      {t('signin.button')}
+    </button>
+  ) : (
+    <>
+      <p className="gate__or">{t('signin.or')}</p>
+      <button type="button" className="button-secondary" onClick={onSignIn}>
+        {t('signin.provider')}
+      </button>
+    </>
   );
 }
 

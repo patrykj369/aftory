@@ -32,7 +32,7 @@ Ten dokument i docs/48 są dla opiekuna projektu. Do paczki trafiają krótsze i
 
 - Linux x86-64 z Docker Engine i wtyczką Compose v2.24 lub nowszą, `bash`, `openssl`, `tar`. Windows Server i Docker Desktop nie są testowane; na Windows uruchamiać w WSL 2.
 - Zasoby: pomiary PSCP-051 (docs/48 §6) dotyczą 4 rdzeni i 16 GB RAM przy 7500 węzłach. Do 1500 węzłów to wystarczy; baza rośnie około 1,3 GB na 500 tys. heartbeatów przed kompaktowaniem.
-- Dostawca tożsamości OIDC klienta (Entra ID, Keycloak, Okta i inne zgodne): klient poufny z przepływem authorization code, adres zwrotny `<AFTORY_PUBLIC_URL>/api/v1/auth/callback`. Aftory nie przechowuje haseł. Keycloak z `infra/compose` służy tylko do rozwoju.
+- Logowanie: konta z hasłem w Aftory (nic do ustawienia, [docs/105](105_LOCAL_ACCOUNTS.md)) albo dostawca tożsamości OIDC klienta (Entra ID, Keycloak, Okta i inne zgodne): klient poufny z przepływem authorization code, adres zwrotny `<AFTORY_PUBLIC_URL>/api/v1/auth/callback`. Z dostawcą kont z hasłem nie ma, chyba że `AFTORY_LOCAL_ACCOUNTS=true`. Keycloak z `infra/compose` służy tylko do rozwoju.
 - Nazwa DNS i certyfikat TLS dla niej albo istniejące proxy TLS (§3).
 - Ruch wychodzący nie jest potrzebny do pracy Aftory. Potrzebny jest do dostawcy tożsamości i, jeśli używany, do serwera Dependency-Track klienta.
 
@@ -53,15 +53,15 @@ Odnowienie certyfikatu: podmienić pliki w `tls/` (z tym samym właścicielem) i
 sha256sum -c aftory-0.1.0.tar.gz.sha256          # suma z miejsca pobrania, obok archiwum
 tar -xzf aftory-0.1.0.tar.gz && cd aftory-0.1.0  # katalog instalacji, np. /opt/aftory
 ./aftoryctl install          # pierwszy raz: tworzy .env (600) z hasłami bazy i kluczem data protection, kończy z listą brakujących ustawień
-vi .env                      # AFTORY_PUBLIC_URL, AFTORY_OIDC_AUTHORITY, AFTORY_OIDC_CLIENT_ID, AFTORY_OIDC_CLIENT_SECRET
+vi .env                      # AFTORY_PUBLIC_URL, a z dostawcą tożsamości także AFTORY_OIDC_AUTHORITY, _CLIENT_ID i _CLIENT_SECRET
 cp /ścieżka/cert.pem tls/tls.crt && cp /ścieżka/klucz.pem tls/tls.key
 sudo ./aftoryctl install     # ładuje obrazy, startuje, czeka na zdrowie wszystkich usług
 ./aftoryctl create-tenant acme "Acme Software"       # wypisuje jednorazowe zaproszenie pierwszego administratora
 ```
 
-Zaproszenie otwiera się pod adresem Aftory (`https://…/invite#token=…`), administrator loguje się przez OIDC i przyjmuje je. Operator platformy nie staje się członkiem organizacji (docs/17). Dalsze osoby zaprasza administrator w UI.
+Zaproszenie otwiera się pod adresem Aftory (`https://…/invite#token=…`), administrator zakłada konto z hasłem albo loguje się przez OIDC i dołącza. Operator platformy nie staje się członkiem organizacji (docs/17). Dalsze osoby zaprasza administrator w UI.
 
-`.env` zawiera hasła bazy, sekret szyfrujący klucze data protection i sekret klienta OIDC: tryb 600, nie do repozytorium ani zgłoszeń. **Skopiuj `.env` w bezpieczne miejsce osobno od kopii bazy.** Kopia bazy zawiera klucze data protection tylko zaszyfrowane (`AFTORY_DATA_PROTECTION_KEY`), więc sama nie wystarcza do podrobienia sesji; bez `.env` odtworzona instancja kończy sesje, a klucze API integracji trzeba wpisać od nowa.
+`.env` zawiera hasła bazy, sekret szyfrujący klucze data protection i sekret klienta OIDC: tryb 600, nie do repozytorium ani zgłoszeń. **Skopiuj `.env` w bezpieczne miejsce osobno od kopii bazy.** Kopia bazy zawiera klucze data protection tylko zaszyfrowane (`AFTORY_DATA_PROTECTION_KEY`), więc sama nie wystarcza do podrobienia sesji; bez `.env` odtworzona instancja kończy sesje, hasła kont w Aftory przestają działać (nowe ustawia się linkiem z `aftoryctl password-link`), a klucze API integracji trzeba wpisać od nowa.
 
 Role bazy (PSCP-059, docs/17 §2a): `POSTGRES_USER` jest właścicielem schematu i używa go tylko `migrate`. API łączy się jako `aftory_api`, worker jako `aftory_worker`. `migrate` przy każdym starcie zakłada te role albo ustawia im hasła z `.env` (`AFTORY_DB_API_PASSWORD`, `AFTORY_DB_WORKER_PASSWORD`), więc zmiana hasła to nowa wartość w `.env` i `aftoryctl up`. Na każdej tabeli danych organizacji działa RLS. Gdyby API łączyło się właścicielem albo superuserem, `/health/ready` jest niezdrowe, a worker nie pracuje: instalacja i aktualizacja zatrzymują się z przyczyną w logach.
 
@@ -161,7 +161,7 @@ Maszyna: 4 rdzenie, 16 GB, Ubuntu 24.04, Docker 29.9, Compose 5.7. Paczka 241 MB
 
 | Krok | Oczekiwane | Wynik |
 |---|---|---|
-| Instalacja bez dostawcy tożsamości | odmowa z instrukcją | PASS |
+| Instalacja przed wypełnieniem `.env` | odmowa z instrukcją | PASS |
 | `.env` | tryb 600, wygenerowane hasła bazy (właściciel, `aftory_api`, `aftory_worker`) i klucz data protection | PASS |
 | Instalacja `.1` | obrazy z paczki, wszystkie usługi zdrowe | PASS, 41 s |
 | HTTPS | `/health/ready` 200, nagłówek HSTS | PASS |

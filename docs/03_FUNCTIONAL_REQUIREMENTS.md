@@ -9,7 +9,7 @@ Każde wymaganie ma stabilne ID, priorytet i kryterium akceptacji. Szczegółowe
 | ID | Priorytet | Wymaganie | Kryterium akceptacji |
 |---|---|---|---|
 | FR-001 | MUST | Organizacja producenta z izolowanymi danymi i członkostwem | Żądanie użytkownika A do zasobu organizacji B nie ujawnia ani treści, ani istnienia zasobu. |
-| FR-002 | MUST | Logowanie OIDC i zaproszenia do organizacji; brak lokalnych haseł użytkowników | Użytkownik bez aktywnego członkostwa nie uzyskuje dostępu; unieważnienie członkostwa działa również dla aktywnej sesji zgodnie z polityką. |
+| FR-002 | MUST | Zaproszenia do organizacji i logowanie: przez dostawcę OIDC albo na konto w Aftory z hasłem (od 2026-12-26, ADR-039, [docs/105](105_LOCAL_ACCOUNTS.md); wcześniej tylko OIDC) | Użytkownik bez aktywnego członkostwa nie uzyskuje dostępu; unieważnienie członkostwa działa również dla aktywnej sesji zgodnie z polityką. |
 | FR-003 | MUST | Role Administrator, Security Manager, Operator, Viewer i tożsamość integracji | Viewer nie modyfikuje; Operator nie zmienia polityk zaufania ani nie zatwierdza ocen SCA; token integracji nie ma dostępu do UI. |
 | FR-004 | MUST | Audyt zmian, importów, zatwierdzeń, eksportów i prób naruszenia uprawnień | Dla zmiany można wskazać aktora, organizację, czas, obiekt, typ akcji, correlation ID i wynik. |
 

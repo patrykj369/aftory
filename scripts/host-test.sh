@@ -86,13 +86,12 @@ cd "$work/install"
 ctl="$work/install/aftoryctl"
 
 if "$ctl" install >/dev/null 2>"$work/err"; then refused=0; else refused=1; fi
-check "1 install without identity provider" "refused with instructions" "$(tail -1 "$work/err" | cut -c1-90)" "$refused"
+check "1 install before .env is filled in" "refused with instructions" "$(tail -1 "$work/err" | cut -c1-90)" "$refused"
 [ "$(stat -c %a .env)" = 600 ] && mode=1 || mode=0
 secrets=$(grep -cE '^(POSTGRES_PASSWORD|AFTORY_DB_API_PASSWORD|AFTORY_DB_WORKER_PASSWORD|AFTORY_DATA_PROTECTION_KEY)=.{20,}' .env)
 check "1 .env" "written with mode 600, generated database passwords and data-protection key" "mode $(stat -c %a .env), $secrets of 4 secrets set" "$([ "$mode" = 1 ] && [ "$secrets" = 4 ] && echo 1 || echo 0)"
 
-sed -i 's|^AFTORY_OIDC_AUTHORITY=.*|AFTORY_OIDC_AUTHORITY=https://idp.example.invalid/realms/aftory|; s|^AFTORY_OIDC_CLIENT_SECRET=.*|AFTORY_OIDC_CLIENT_SECRET=host-test-not-a-secret|' .env
-sed -i 's|^AFTORY_HTTP_PORT=.*|AFTORY_HTTP_PORT=18080|; s|^AFTORY_HTTPS_PORT=.*|AFTORY_HTTPS_PORT=18443|; s|^AFTORY_BIND_ADDRESS=.*|AFTORY_BIND_ADDRESS=127.0.0.1|' .env
+sed -i 's|^AFTORY_PUBLIC_URL=.*|AFTORY_PUBLIC_URL=https://localhost:18443|; s|^AFTORY_HTTP_PORT=.*|AFTORY_HTTP_PORT=18080|; s|^AFTORY_HTTPS_PORT=.*|AFTORY_HTTPS_PORT=18443|; s|^AFTORY_BIND_ADDRESS=.*|AFTORY_BIND_ADDRESS=127.0.0.1|' .env
 openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj "/CN=localhost" -keyout tls/tls.key -out tls/tls.crt >/dev/null 2>&1
 chmod 600 tls/tls.key
 t0=$(date +%s)
@@ -114,6 +113,10 @@ envmode=$(docker compose -f compose.yaml --env-file .env exec -T api printenv AS
 check "1 production mode" "ASPNETCORE_ENVIRONMENT=Production (no development endpoints)" "$envmode" "$([ "$envmode" = Production ] && echo 1 || echo 0)"
 me=$(curl -sk -o /dev/null -w '%{http_code}' "$https/api/v1/me")
 check "1 API without a session" "401" "$me" "$([ "$me" = 401 ] && echo 1 || echo 0)"
+
+# PSCP-155: without an identity provider people have accounts in Aftory; with one, passwords go away by themselves.
+methods() { curl -sk "$https/api/v1/auth/methods"; }
+check "1 no identity provider" "accounts in Aftory are the way to sign in" "$(methods)" "$([[ "$(methods)" == *'"provider":false,"password":true'* ]] && echo 1 || echo 0)"
 
 # PSCP-115: an identity provider whose certificate comes from the company's own authority. Signing in starts with a
 # request to it, so the redirect to its sign-in page proves that the connection was accepted.
@@ -137,7 +140,7 @@ CONF
 chmod 755 "$work" "$idp"; chmod 644 "$idp"/*
 docker run -d --name aftory-hosttest-idp --network "${COMPOSE_PROJECT_NAME}_default" --network-alias idp.hosttest \
   -v "$idp:/idp:ro" -v "$idp/default.conf:/etc/nginx/conf.d/default.conf:ro" "aftory/web:$v1" >/dev/null
-sed -i 's|^AFTORY_OIDC_AUTHORITY=.*|AFTORY_OIDC_AUTHORITY=https://idp.hosttest:8443|; s|^AFTORY_DEPENDENCY_TRACK_URL_1=.*|AFTORY_DEPENDENCY_TRACK_URL_1=https://dtrack.hosttest|; s|^AFTORY_JIRA_URL_2=.*|AFTORY_JIRA_URL_2=https://jira.hosttest|' .env
+sed -i 's|^AFTORY_OIDC_AUTHORITY=.*|AFTORY_OIDC_AUTHORITY=https://idp.hosttest:8443|; s|^AFTORY_OIDC_CLIENT_SECRET=.*|AFTORY_OIDC_CLIENT_SECRET=host-test-not-a-secret|; s|^AFTORY_DEPENDENCY_TRACK_URL_1=.*|AFTORY_DEPENDENCY_TRACK_URL_1=https://dtrack.hosttest|; s|^AFTORY_JIRA_URL_2=.*|AFTORY_JIRA_URL_2=https://jira.hosttest|' .env
 (umask 077; echo 'Operations__OutboxLag=00:07:00' > advanced.env)
 "$ctl" up >/dev/null 2>&1
 login() { curl -sk -o /dev/null -w '%{http_code} %{redirect_url}' "$https/api/v1/auth/login" | cut -c1-60; }
@@ -148,6 +151,8 @@ for _ in $(seq 1 60); do [ "$(curl -sk -o /dev/null -w '%{http_code}' "$https/he
 with=$(login)
 check "1 own certificate authority" "sign-in refused while the identity provider's authority is unknown, works with it in tls/ca" "without: $without; with: $with" \
   "$([[ "$without" != 302* ]] && [[ "$with" == 302\ https://idp.hosttest:8443/authorize* ]] && echo 1 || echo 0)"
+check "1 identity provider alone" "with a provider set, passwords are off until AFTORY_LOCAL_ACCOUNTS=true" "$(methods)" \
+  "$([[ "$(methods)" == *'"password":false'* ]] && echo 1 || echo 0)"
 # Another container takes the address of the stopped API: the web server must find the API at its new one by itself.
 address() { docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$(dc ps -q api)"; }
 was="$(address)"
@@ -187,6 +192,20 @@ check "1 data-protection keys" "stored encrypted with the key from .env" "$keys 
 noise=$(grep -c '"LogLevel"\|^Error' "$work/tenant.txt" || true)
 check "2 create-tenant" "organisation and a one-time invitation with the whole address, nothing else on the screen" "$(grep -c 'https://.*/invite#token=' "$work/tenant.txt") invitation printed, $noise log lines" \
   "$(grep -q 'https://.*/invite#token=' "$work/tenant.txt" && [ "$noise" = 0 ] && echo 1 || echo 0)"
+# PSCP-155: both ways to sign in at once, and the whole way of a first administrator with a password.
+sed -i 's|^AFTORY_LOCAL_ACCOUNTS=.*|AFTORY_LOCAL_ACCOUNTS=true|' .env
+"$ctl" up >/dev/null 2>&1
+jar="$work/cookies"; login_as="owner@hosttest.example"; phrase="$(openssl rand -hex 12)"; other="$(openssl rand -hex 12)"
+post() { curl -sk -o /dev/null -w '%{http_code}' -c "$jar" -H 'Content-Type: application/json' -d "$2" "$https/api/v1/auth/password/$1"; }
+token=$(grep -o 'token=[^[:space:]]*' "$work/tenant.txt" | cut -d= -f2)
+joined=$(post register "{\"token\":\"$token\",\"displayName\":\"Owner\",\"login\":\"$login_as\",\"password\":\"$phrase\"}")
+session=$(curl -sk -o /dev/null -w '%{http_code}' -b "$jar" "$https/api/v1/me")
+reset=$("$ctl" password-link "$login_as" | grep -o 'token=[^[:space:]]*' | cut -d= -f2)
+renewed=$(post reset "{\"token\":\"$reset\",\"newPassword\":\"$other\"}")
+old=$(post sign-in "{\"login\":\"$login_as\",\"password\":\"$phrase\"}")
+new=$(post sign-in "{\"login\":\"$login_as\",\"password\":\"$other\"}")
+check "2 account in Aftory" "invitation, session, operator's link for a new password, old password refused" "register $joined, me $session, reset $renewed, old $old, new $new" \
+  "$([ "$joined $session $renewed $old $new" = "204 200 204 401 204" ] && echo 1 || echo 0)"
 sleep 35
 "$ctl" status > "$work/status.txt" 2>&1 && st=0 || st=$?
 check "2 status" "all healthy, operations ok (exit 0)" "exit $st, $(grep -o '"status": *"[a-z]*"' "$work/status.txt" | head -1)" "$([ "$st" = 0 ] && echo 1 || echo 0)"

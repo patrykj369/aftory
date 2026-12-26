@@ -59,6 +59,9 @@ public static class DependencyInjection
         services.AddScoped<ITenantScope>(sp => sp.GetRequiredService<TenantScope>());
         services.AddScoped<IdentityService>();
         services.AddScoped<IdpRoleMappingService>();
+        services.AddSingleton(LocalAccountOptions.From(configuration));
+        services.AddSingleton<PasswordHashing>();
+        services.AddScoped<LocalAccountService>();
         services.AddScoped<ApiTokenService>();
 
         services.AddSingleton(configuration.GetSection("Jobs").Get<JobOptions>() ?? new JobOptions());

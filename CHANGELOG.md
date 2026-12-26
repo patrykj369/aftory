@@ -11,6 +11,7 @@ the application shows it as text, never as HTML. Format and rules: docs/49 §6a.
 
 ### en
 
+- Accounts in Aftory: a company without an identity provider can now sign people in with an e-mail address and a password of their own. An invited person sets the password, an administrator can hand out a one-time link for a new one, and repeated wrong attempts lock the account for a while. With an identity provider this stays off unless you set AFTORY_LOCAL_ACCOUNTS=true.
 - Java and Python libraries are now compared by version range, in the order Maven and pip use. Advisories that only name a range no longer wait for a person to decide, and the drill can ask about chosen versions of these libraries.
 - Flows: decide what Aftory does on its own when something happens to an alert, such as a missed deadline or a vulnerability that is now exploited in attacks. It can tell people, hand the alert to another team, call a webhook or prepare a notice to customers, which a person still approves. The form says how often it would have run in the last 30 days, and the history says what it did.
 - Deadlines for alerts: set how long you give yourselves to acknowledge, assess and close an alert of each priority. Aftory warns whoever answers for it before the time runs out, tells the leader of the team when it has, and shows what is overdue in the list and on the overview.
@@ -37,6 +38,7 @@ the application shows it as text, never as HTML. Format and rules: docs/49 §6a.
 
 ### pl
 
+- Konta w Aftory: firma bez dostawcy tożsamości może teraz logować ludzi e-mailem i własnym hasłem. Zaproszona osoba sama ustawia hasło, administrator może wydać jednorazowy link do nowego, a kolejne błędne próby blokują konto na jakiś czas. Przy dostawcy tożsamości jest to wyłączone, chyba że ustawisz AFTORY_LOCAL_ACCOUNTS=true.
 - Biblioteki Java i Python są teraz porównywane z zakresem wersji, w takiej kolejności, jakiej używają Maven i pip. Biuletyny, które podają tylko zakres, nie czekają już na decyzję człowieka, a próba alarmowa pozwala pytać o wybrane wersje tych bibliotek.
 - Przepływy: ustal, co Aftory robi samo, gdy z alertem coś się dzieje, na przykład mija termin albo podatność zaczyna być wykorzystywana w atakach. Może powiadomić ludzi, przekazać alert innemu zespołowi, wywołać webhook albo przygotować komunikat do klientów, który i tak zatwierdza człowiek. Formularz mówi, ile razy przepływ uruchomiłby się w ostatnich 30 dniach, a historia pokazuje, co zrobił.
 - Terminy alertów: ustaw, ile czasu dajecie sobie na potwierdzenie, ocenę i zamknięcie alertu o danym priorytecie. Aftory ostrzega odpowiedzialną osobę przed terminem, po terminie mówi też prowadzącemu zespół, a spóźnione alerty widać na liście i w przeglądzie.

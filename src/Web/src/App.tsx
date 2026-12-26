@@ -36,6 +36,7 @@ import { SecurityAlertDetail, SecurityAlerts } from './pages/SecurityAlerts';
 import { AlertSettings } from './pages/AlertSettings';
 import { MyAlerts } from './pages/MyAlerts';
 import { Overview } from './pages/Overview';
+import { MyPassword, NewPassword } from './pages/Password';
 import { ProductDetail } from './pages/ProductDetail';
 import { Products } from './pages/Products';
 import { Questions } from './pages/Questions';
@@ -77,6 +78,7 @@ export function App() {
   const { session, selectTenant, refresh, signIn, signOut } = useSession();
 
   if (path === '/invite') return <AcceptInvitation />;
+  if (path === '/new-password') return <NewPassword />;
   // An organisation's public report form (PSCP-099): the same page for everybody, signed in or not.
   const formKey = /^\/report\/([0-9a-z]{1,100})$/i.exec(path)?.[1];
   if (formKey) return <PublicReportForm formKey={formKey} />;
@@ -90,7 +92,7 @@ export function App() {
   if (session.kind === 'error') return <SessionProblem onRetry={refresh} />;
   if (session.kind === 'anonymous') {
     const failed = new URLSearchParams(currentSearch()).get('login') === 'failed';
-    return <SignIn failed={failed} onSignIn={() => signIn(failed ? '/' : undefined)} />;
+    return <SignIn failed={failed} onSignIn={() => signIn(failed ? '/' : undefined)} onSignedIn={refresh} />;
   }
 
   const { me, tenant } = session;
@@ -171,6 +173,7 @@ export function App() {
   else if (path === '/administration/alert-rules' && hasAnyRole(tenant, 'administrator', 'security-manager'))
     page = <AlertSettings key={tenant.tenantId} tenant={tenant} />;
   else if (path === '/account/alerts') page = <MyAlerts key={tenant.tenantId} tenant={tenant} />;
+  else if (path === '/account/password' && me.user.signedInWith === 'password') page = <MyPassword />;
   else if (path === '/api-tokens') page = <ApiTokens key={tenant.tenantId} tenant={tenant} />;
   else if (path === '/about') page = <About />;
   else if (path === '/settings') page = <Settings tenant={tenant} />;

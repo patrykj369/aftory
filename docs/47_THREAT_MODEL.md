@@ -34,6 +34,11 @@ Status: przegląd wykonany w PSCP-050 na kodzie z `main` po PSCP-044, do akcepta
 | Zagrożenie | Kontrola w kodzie | Test |
 |---|---|---|
 | **S:** podszycie pod użytkownika lub przejęcie sesji | OIDC, cookie HttpOnly/Secure/SameSite, CSRF synchronizer token, limit sesji 12 h | `SessionSecurityTests`, `RouteSecurityTests` (każda ścieżka zapisu bez CSRF = 403) |
+| **S:** zgadywanie hasła do konta w Aftory (PSCP-155) | Najmniej 15 znaków i odmowa haseł oczywistych; od 5. błędu z rzędu przerwa 1–15 min, po 100 konto wymaga nowego hasła; limit prób na adres; licznik i blokada w jednym zapisie, więc równoległe próby się nie prześlizną | `LocalAccountTests`, `LocalAccountRulesTests` |
+| **I:** sprawdzanie, kto ma konto | Ta sama odpowiedź i ten sam koszt obliczeń dla nieznanego loginu i złego hasła; zablokowane konto odpowiada tak samo | `LocalAccountTests` |
+| **I:** skradziona kopia bazy | PBKDF2-HMAC-SHA256 z 600 000 rund i osobną solą, wynik zaszyfrowany kluczem spoza bazy; tokeny linków tylko jako hash | `LocalAccountTests` |
+| **E:** administrator jednej organizacji przejmuje konto osoby z innej organizacji przez link do hasła | Odmowa, gdy osoba należy też do innej organizacji: link wypisuje wtedy tylko operator serwera | `LocalAccountTests` |
+| **S:** sesja przejęta przed zmianą hasła | Znacznik hasła w sesji sprawdzany przy każdym żądaniu: nowe hasło kończy pozostałe sesje | `LocalAccountTests` |
 | **S/E:** osobisty token API użyty do zapisu, w innej organizacji, po odwołaniu lub wygaśnięciu | Osobny schemat uwierzytelnienia tylko dla `aft_pat_`, strażnik przed endpointem (tylko GET organizacji), organizacja z tokenu, role z członkostwa przy każdym żądaniu, odwołanie razem z członkostwem, audyt każdego użycia | `ApiTokenTests`, `RouteSecurityTests` (token na każdej ścieżce: zapis i sesja = 403, źródła = 401), `ApiTokenRulesTests` |
 | **S:** podszycie pod źródło, token cofnięty lub spoza zakresu | Token per źródło (hash), zakres, aktywacja, cofnięcie, audyt odmów | `SourceTests`, `IngestTests`, `RouteSecurityTests` (token źródła na ścieżkach ludzi = 401 i odwrotnie) |
 | **S/T:** podrobiony, zmieniony lub powtórzony raport offline; przejęty klucz | Podpis nad id klucza i bajtami zdarzenia, klucze per źródło, odmowa przed parsowaniem, idempotencja `eventId`, unieważnienie odbiera dowód wstecz, polityka domyślnie nie liczy raportów offline | `OfflineReportTests`, `OfflineSigningTests`, test kontraktowy koperty |
@@ -150,6 +155,10 @@ Generowana z `EndpointDataSource` działającej aplikacji. „all roles” = ka�
 | GET | `/api/v1/auth/csrf` | sesja, bez tenanta | — |
 | GET | `/api/v1/auth/login` | anonimowo | — |
 | POST | `/api/v1/auth/logout` | anonimowo | — |
+| GET | `/api/v1/auth/methods` | anonimowo | — |
+| POST | `/api/v1/auth/password/register` | anonimowo | — |
+| POST | `/api/v1/auth/password/reset` | anonimowo | — |
+| POST | `/api/v1/auth/password/sign-in` | anonimowo | — |
 | POST | `/api/v1/campaign-exceptions/{exceptionId:guid}/revoke` | administrator, security-manager | — |
 | GET | `/api/v1/campaign-reports/{reportId:guid}` | all roles | odczyt |
 | GET | `/api/v1/campaign-reports/{reportId:guid}/export` | all roles | odczyt |
@@ -297,6 +306,7 @@ Generowana z `EndpointDataSource` działającej aplikacji. „all roles” = ka�
 | PUT | `/api/v1/me/alert-contacts/{channel}` | sesja, bez tenanta | — |
 | POST | `/api/v1/me/alert-contacts/{channel}/confirm` | sesja, bez tenanta | — |
 | POST | `/api/v1/me/alert-contacts/{channel}/test` | sesja, bez tenanta | — |
+| POST | `/api/v1/me/password` | sesja, bez tenanta | — |
 | GET | `/api/v1/nodes/{nodeId:guid}` | all roles | odczyt |
 | PATCH | `/api/v1/nodes/{nodeId:guid}` | administrator, security-manager, operator | — |
 | POST | `/api/v1/nodes/{nodeId:guid}/decommission` | administrator, security-manager, operator | — |
@@ -400,6 +410,7 @@ Generowana z `EndpointDataSource` działającej aplikacji. „all roles” = ka�
 | GET | `/api/v1/tenant/invitations` | administrator, security-manager | odczyt |
 | POST | `/api/v1/tenant/invitations` | administrator | — |
 | GET | `/api/v1/tenant/members` | administrator, security-manager | odczyt |
+| POST | `/api/v1/tenant/members/{userId:guid}/password-link` | administrator | — |
 | POST | `/api/v1/tenant/members/{userId:guid}/revoke` | administrator | — |
 | PUT | `/api/v1/tenant/members/{userId:guid}/roles` | administrator | — |
 | GET | `/api/v1/vex-imports/{importId:guid}/document` | all roles | odczyt |

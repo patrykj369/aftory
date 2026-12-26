@@ -12,8 +12,8 @@ public sealed class Tenant
 }
 
 /// <summary>
-/// A person known to Aftory, identified only by the OIDC issuer and subject. There are no local
-/// passwords (FR-002). Email and name are display data from the identity provider, never keys.
+/// A person known to Aftory, identified only by issuer and subject: the identity provider's, or Aftory's own for a
+/// <see cref="LocalAccount"/> (PSCP-155). Email and name are display data, never keys to someone's access.
 /// </summary>
 public sealed class User
 {

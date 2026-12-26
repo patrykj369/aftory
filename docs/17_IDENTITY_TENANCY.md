@@ -10,6 +10,7 @@ Jak Aftory wie, kim jest użytkownik, do której organizacji należy i co wolno 
 |---|---|---|
 | Dostawca OIDC dla dev | **Keycloak 26.8.2** (Apache-2.0), profil Compose `oidc`, realm z pliku `infra/compose/keycloak/aftory-realm.json` | Wybór właściciela 2026-12-01. Pełny OIDC (PKCE, end-session), działa offline, bez kont w chmurze |
 | Dostawca u klienta | Dowolny zgodny z OIDC: Keycloak klienta, Entra ID, Google Workspace itd. Aftory nie zależy od produktu, tylko od `Authority`, `ClientId`, `ClientSecret` | Self-hosted u klienta (docs/16 §4); klient zwykle ma własnego IdP |
+| Konta w Aftory | Osoba z hasłem w bazie Aftory, gdy firma nie ma dostawcy (PSCP-155). Issuer `aftory:local`, ta sama sesja, role i zaproszenia co przy OIDC | Decyzja właściciela 2026-12-26, ADR-039, [docs/105](105_LOCAL_ACCOUNTS.md) |
 | Model sesji | BFF: przeglądarka ma tylko cookie `__Host-aftory` (HttpOnly, Secure, SameSite=Lax, ścieżka `/`, bez domeny). Tokeny OIDC nie trafiają do JavaScriptu i nie są zapisywane | docs/06 §1, T-SEC-07 |
 | Czas sesji | 8 h bezczynności (przesuwane), 12 h bezwzględnie | Dzień pracy; po 12 h ponowne logowanie |
 | Tożsamość użytkownika | Para `issuer` + `subject` z tokenu ID. E-mail i nazwa tylko do wyświetlania, nigdy jako klucz | E-mail się zmienia i może się powtarzać między IdP |
@@ -40,6 +41,7 @@ Jak Aftory wie, kim jest użytkownik, do której organizacji należy i co wolno 
 | `IdentityService.ActiveMembershipsAsync` | Własne członkostwa zalogowanego użytkownika, zanim jest wybrany tenant |
 | `IdentityService.CreateTenantAsync` | Nowa organizacja nie ma jeszcze zakresu: jej pierwsze wiersze (zaproszenie, audyt) |
 | `IdentityService.AcceptInvitationAsync` | Tenant wynika z wiersza zaproszenia znalezionego po hashu tokenu |
+| `IdentityService.InvitationIsOpenAsync` | Czy zaproszenie jest ważne, zanim osoba założy konto z hasłem: odpowiedź tylko tak lub nie |
 | `IntakeDesk.EnterFormAsync` | Publiczny formularz zgłoszeń: tenant wynika z losowego adresu otwartego formularza (docs/81 §4) |
 | `CustomerPortalSync.DueAsync` | Worker: które linki klientów wymagają portalu (PSCP-103). Tylko identyfikatory linku i organizacji; każdy link jest potem obsługiwany w zakresie swojej organizacji, a migawka powstaje dla klienta z jego wiersza ([docs/84](84_CUSTOMER_VIEW.md) §5) |
 | `IdpRoleMappingService.SyncAtSignInAsync` | Logowanie (PSCP-080): mapowania grup wszystkich organizacji dla issuera użytkownika i jego własne członkostwa. Zapisuje tylko członkostwa tego użytkownika i ich audyt |
@@ -82,6 +84,7 @@ Skutek: odwołanie członkostwa albo odebranie roli działa od następnego żąd
 | Odwołanie członkostwa i odebranie roli w trakcie aktywnej sesji | jw. |
 | T-SEC-07: atrybuty cookie, zapis bez tokenu CSRF i z tokenem innej sesji = 403, nowy token przy każdym logowaniu, limit 12 h, wylogowanie | `tests/IntegrationTests/SessionSecurityTests.cs` |
 | Zaproszenia: jednorazowe, hash w bazie, wygasłe i nieznane nieodróżnialne, ponowne dołączenie po odwołaniu | jw. |
+| PSCP-155: konta z hasłem, blokada po błędnych próbach, link do nowego hasła, sesja po zmianie hasła | `tests/IntegrationTests/LocalAccountTests.cs`, `tests/UnitTests/LocalAccountRulesTests.cs` |
 | `returnUrl` po logowaniu tylko lokalny (open redirect), parsowanie ról | `tests/UnitTests/IdentityRulesTests.cs` |
 | PSCP-080: bez mapowania grupy nie dają dostępu; grupa innego issuera nic nie daje; suma ról; wyjście z grupy odbiera dostęp przy następnym logowaniu (także otwartej sesji); zmiana reguł działa od razu; członkowie z zaproszenia nietknięci; edycja ról z mapowania 409, ręczne odwołanie trwałe; ostatni administrator chroniony przy zapisie i logowaniu; odczyt admin/SM, zapis tylko admin; walidacja, 428/412; mapowanie jednej organizacji nic nie daje w drugiej; rewizje append-only; audyt | `tests/IntegrationTests/IdpRoleMappingTests.cs`, `tests/UnitTests/IdpRoleMappingRulesTests.cs` |
 | T-SEC-02 (podszycie pod integrację) | Tu tylko część ludzka (OIDC). Poświadczenia źródeł: PSCP-020 |

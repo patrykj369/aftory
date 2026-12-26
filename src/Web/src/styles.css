@@ -1093,6 +1093,27 @@ button:disabled {
 .gate__form {
   width: 100%;
 }
+.gate__form > .button-primary {
+  justify-self: stretch;
+}
+.gate__or {
+  width: 100%;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.gate__or::before,
+.gate__or::after {
+  content: '';
+  flex: 1;
+  border-top: 1px solid var(--border);
+}
+.form--narrow {
+  max-width: 440px;
+}
 .gate__contacts {
   display: grid;
   gap: 6px;
@@ -1159,11 +1180,12 @@ button:disabled {
   color: var(--unknown);
 }
 .cell-actions {
-  white-space: nowrap;
   text-align: right;
 }
-.cell-actions button + button {
-  margin-left: 6px;
+/* Buttons wrap between each other, never inside a name. */
+.cell-actions button {
+  margin: 2px 0 2px 6px;
+  white-space: nowrap;
 }
 /* Tags and states (PSCP-071, docs/11 "Status"). A plain .tag is a neutral label. A state always carries a tone,
    and every tone has its own line icon and border style, so the word, the icon and the outline say it without colour:

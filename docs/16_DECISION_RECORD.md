@@ -146,6 +146,13 @@ Właściciel zatwierdził kierunek opcjonalnego, niezależnego od dostawcy wspar
 | Adres zgłoszeń bezpieczeństwa | Skrzynka w domenie Aftory | Zmiana w SECURITY.md i docs/94 po zakupie domeny; do tego czasu obecny kontakt |
 | Klucz licencji (para kluczy właściciela) | Później | Przed pierwszym wydaniem; `scripts/release.sh` tego pilnuje |
 
+## 6f. Decyzje właściciela 2026-12-26
+
+| Temat | Decyzja | Skutek |
+|---|---|---|
+| Logowanie bez dostawcy tożsamości | Mniejsze firmy mają mieć konta lokalne obok Keycloak, Entra i Okta | Zmienia „brak lokalnych haseł” z FR-002 i docs/17. Konta z hasłem w Aftory: PSCP-155, ADR-039, [docs/105](105_LOCAL_ACCOUNTS.md) |
+| Domena Windows | Konto lokalne ma dać się połączyć z kontem domenowym i tak używać | PSCP-156, [docs/105](105_LOCAL_ACCOUNTS.md) |
+
 ## 7. Co dalej
 
 Po akceptacji: aktualizacja statusów w docs/09, wpis PSCP-001 w `DONE_TASKS.md` z odnośnikiem do PR, następnie PSCP-003 (scaffold, Compose, lokalne skrypty kontroli) i PSCP-002 (lab) równolegle, potem PSCP-004.

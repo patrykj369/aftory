@@ -3,13 +3,18 @@ import { AddForm } from '../components/AddForm';
 import { Fragment, useCallback, useEffect, useState, type FormEvent } from 'react';
 import { ApiError } from '../api/client';
 import * as identityApi from '../api/identity';
-import { roles as allRoles, type IssuedInvitation, type Member, type Membership, type PendingInvitation, type Role } from '../api/identity';
+import { roles as allRoles, type IssuedInvitation, type Member, type Membership, type PasswordLink, type PendingInvitation, type Role } from '../api/identity';
+import { OneTimeLink } from '../components/OneTimeLink';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
 import { hasAnyRole } from '../session/SessionProvider';
 import { IdpMapping, type IdpMappingApi } from './IdpMapping';
 
-type Api = Pick<typeof identityApi, 'listMembers' | 'listInvitations' | 'createInvitation' | 'revokeMember' | 'changeRoles' | 'invitationLink'> & IdpMappingApi;
+type Api = Pick<
+  typeof identityApi,
+  'listMembers' | 'listInvitations' | 'createInvitation' | 'revokeMember' | 'changeRoles' | 'invitationLink' | 'issuePasswordLink' | 'passwordLink'
+> &
+  IdpMappingApi;
 
 type Load<T> = { kind: 'loading' } | { kind: 'ready'; value: T } | { kind: 'failed' };
 
@@ -35,6 +40,7 @@ export function Members({
   const [confirming, setConfirming] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const [link, setLink] = useState<PasswordLink | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const reload = useCallback(() => setVersion((v) => v + 1), []);
 
@@ -59,6 +65,16 @@ export function Members({
     }
   };
 
+  const newPassword = async (userId: string) => {
+    setActionError(null);
+    setLink(null);
+    try {
+      setLink(await client.issuePasswordLink(tenant.tenantId, userId));
+    } catch (e) {
+      setActionError(t(e instanceof ApiError && e.code === 'other_organisation' ? 'members.otherOrganisation' : 'members.actionFailed'));
+    }
+  };
+
   const changeRoles = async (userId: string, next: Role[]) => {
     setActionError(null);
     try {
@@ -71,6 +87,8 @@ export function Members({
       setActionError(e instanceof ApiError && e.status === 409 ? t('members.lastAdmin') : t('members.actionFailed'));
     }
   };
+
+  const linkOwner = members.kind === 'ready' ? members.value.find((m) => m.userId === link?.userId) : undefined;
 
   return (
     <>
@@ -125,6 +143,7 @@ export function Members({
                       </td>
                       <td data-label={t('members.email')} className="mono">
                         {m.email ?? '—'}
+                        {m.signsInWith === 'password' && <span className="tag">{t('members.ownPassword')}</span>}
                       </td>
                       <td data-label={t('members.roles')}>
                         {m.roles.map((r) => t(roleKey(r))).join(', ')}
@@ -132,7 +151,15 @@ export function Members({
                       </td>
                       <td data-label={t('members.status')}>
                         {m.status === 'active' ? (
-                          <span className="status status-ok">{t('members.active')}</span>
+                          <>
+                            <span className="status status-ok">{t('members.active')}</span>
+                            {m.lockedUntil && (
+                              <span className="hint">
+                                {' '}
+                                {t('members.locked')} <time dateTime={m.lockedUntil}>{formatDateTime(new Date(m.lockedUntil))}</time>
+                              </span>
+                            )}
+                          </>
                         ) : (
                           <span className="status status-unknown">
                             {t('members.revoked')}
@@ -171,6 +198,11 @@ export function Members({
                                 >
                                   {t('members.changeRoles')}
                                 </button>
+                                {m.signsInWith === 'password' && (
+                                  <button type="button" className="button-quiet" onClick={() => void newPassword(m.userId)}>
+                                    {t('members.passwordLink')}
+                                  </button>
+                                )}
                                 <button type="button" className="button-quiet" onClick={() => setConfirming(m.userId)}>
                                   {t('members.revoke')}
                                 </button>
@@ -191,6 +223,12 @@ export function Members({
               </tbody>
             </table>
           </div>
+        )}
+        {linkOwner && link && (
+          <OneTimeLink
+            label={t('members.passwordLinkFor').replace('{name}', linkOwner.displayName ?? linkOwner.email ?? '—')}
+            link={client.passwordLink(link.token)}
+          />
         )}
       </section>
 
@@ -267,7 +305,6 @@ function InviteForm({ tenant, client, onCreated }: { tenant: Membership; client:
   const [days, setDays] = useState(7);
   const [error, setError] = useState<string | null>(null);
   const [issued, setIssued] = useState<IssuedInvitation | null>(null);
-  const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const toggle = (r: Role) => setSelected((s) => (s.includes(r) ? s.filter((x) => x !== r) : [...s, r]));
@@ -275,7 +312,6 @@ function InviteForm({ tenant, client, onCreated }: { tenant: Membership; client:
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
-    setCopied(false);
     if (selected.length === 0) {
       setError(t('invite.pickRole'));
       return;
@@ -291,8 +327,6 @@ function InviteForm({ tenant, client, onCreated }: { tenant: Membership; client:
       setBusy(false);
     }
   };
-
-  const link = issued ? client.invitationLink(issued.token) : '';
 
   return (
     <section className="panel" aria-labelledby="invite-title">
@@ -334,28 +368,10 @@ function InviteForm({ tenant, client, onCreated }: { tenant: Membership; client:
         </form>
       </AddForm>
       {issued && (
-        <div className="issued" role="status">
-          <p>{t('invite.created')}</p>
-          <div className="issued__row">
-            <input className="mono" readOnly value={link} aria-label={t('invite.created')} onFocus={(e) => e.target.select()} />
-            <button
-              type="button"
-              className="button-secondary"
-              onClick={() => {
-                navigator.clipboard?.writeText(link).then(
-                  () => setCopied(true),
-                  () => setCopied(false),
-                );
-              }}
-            >
-              {copied ? t('invite.copied') : t('invite.copy')}
-            </button>
-          </div>
-          <p className="hint">
-            {issued.roles.map((r) => t(roleKey(r))).join(', ')} · {t('invite.expires')}{' '}
-            <time dateTime={issued.expiresAt}>{formatDateTime(new Date(issued.expiresAt))}</time>
-          </p>
-        </div>
+        <OneTimeLink label={t('invite.created')} link={client.invitationLink(issued.token)}>
+          {issued.roles.map((r) => t(roleKey(r))).join(', ')} · {t('invite.expires')}{' '}
+          <time dateTime={issued.expiresAt}>{formatDateTime(new Date(issued.expiresAt))}</time>
+        </OneTimeLink>
       )}
     </section>
   );

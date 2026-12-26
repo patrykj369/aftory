@@ -15,8 +15,26 @@ function rowOf(el: HTMLElement): HTMLElement {
 }
 
 const tenant = (roles: Membership['roles']): Membership => ({ tenantId: 't1', slug: 'acme', name: 'Acme', roles });
-const alice: Member = { userId: 'u1', displayName: 'Alice', email: 'alice@example.test', roles: ['administrator'], status: 'active', joinedAt: '2026-12-01T10:00:00Z', revokedAt: null, source: 'invitation' };
-const olga: Member = { userId: 'u2', displayName: 'Olga', email: 'olga@example.test', roles: ['operator', 'viewer'], status: 'active', joinedAt: '2026-12-01T10:00:00Z', revokedAt: null, source: 'invitation' };
+const alice: Member = {
+  userId: 'u1',
+  displayName: 'Alice',
+  email: 'alice@example.test',
+  roles: ['administrator'],
+  status: 'active',
+  joinedAt: '2026-12-01T10:00:00Z',
+  revokedAt: null,
+  source: 'invitation',
+};
+const olga: Member = {
+  userId: 'u2',
+  displayName: 'Olga',
+  email: 'olga@example.test',
+  roles: ['operator', 'viewer'],
+  status: 'active',
+  joinedAt: '2026-12-01T10:00:00Z',
+  revokedAt: null,
+  source: 'invitation',
+};
 
 const noMapping: IdpRoleMapping = { revision: 0, issuer: null, groupsClaim: 'groups', rules: [], updatedAt: null, updatedBy: null, updatedByName: null };
 
@@ -28,6 +46,8 @@ function client(overrides: Partial<Parameters<typeof Members>[0]['client']> = {}
     changeRoles: vi.fn(() => Promise.resolve(olga)),
     revokeMember: vi.fn(() => Promise.resolve({ ...olga, status: 'revoked' as const })),
     invitationLink: (token: string) => `https://aftory.test/invite#token=${token}`,
+    issuePasswordLink: vi.fn(() => Promise.resolve({ userId: 'u2', token: 'P'.repeat(43), expiresAt: '2026-12-08T10:00:00Z' })),
+    passwordLink: (token: string) => `https://aftory.test/new-password#token=${token}`,
     getIdpMapping: vi.fn(() => Promise.resolve(noMapping)),
     saveIdpMapping: vi.fn(() => Promise.reject(new Error('not expected'))),
     ...overrides,
@@ -100,6 +120,35 @@ describe('Members', () => {
     expect(screen.queryByRole('button', { name: 'Change roles' })).toBeNull();
   });
 
+  it('gives a link for a new password to people with an account in Aftory only, and shows a lock', async () => {
+    const members = [alice, { ...olga, signsInWith: 'password' as const, lockedUntil: '2026-12-08T10:15:00Z' }];
+    const api = renderMembers(['administrator'], client({ listMembers: vi.fn(() => Promise.resolve(members)) }));
+
+    const row = rowOf(await screen.findByText('Olga'));
+    expect(within(row).getByText(/Locked until/)).toBeTruthy();
+    expect(within(rowOf(screen.getByText('Alice'))).queryByRole('button', { name: 'Link for a new password' })).toBeNull();
+    fireEvent.click(within(row).getByRole('button', { name: 'Link for a new password' }));
+
+    expect(((await screen.findByLabelText(/Link for a new password for Olga/)) as HTMLInputElement).value).toBe(
+      `https://aftory.test/new-password#token=${'P'.repeat(43)}`,
+    );
+    expect(api.issuePasswordLink).toHaveBeenCalledWith('t1', 'u2');
+  });
+
+  it('says who can help when the person belongs to another organisation too', async () => {
+    renderMembers(
+      ['administrator'],
+      client({
+        listMembers: vi.fn(() => Promise.resolve([alice, { ...olga, signsInWith: 'password' as const }])),
+        issuePasswordLink: vi.fn(() => Promise.reject(new ApiError(409, undefined, undefined, 'other_organisation'))),
+      }),
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Link for a new password' }));
+
+    expect(await screen.findByText(/also belongs to another organisation/)).toBeTruthy();
+  });
+
   it('asks for confirmation before revoking, then reloads', async () => {
     const api = renderMembers(['administrator']);
     const row = rowOf(await screen.findByText('Olga'));
@@ -129,9 +178,7 @@ describe('Members', () => {
     fireEvent.click(screen.getByLabelText('Operator'));
     fireEvent.click(screen.getByRole('button', { name: 'Create invitation link' }));
 
-    await vi.waitFor(() =>
-      expect(api.createInvitation).toHaveBeenCalledWith('t1', { roles: ['viewer', 'operator'], note: undefined, expiresInDays: 7 }),
-    );
+    await vi.waitFor(() => expect(api.createInvitation).toHaveBeenCalledWith('t1', { roles: ['viewer', 'operator'], note: undefined, expiresInDays: 7 }));
     expect(((await screen.findByLabelText(/shown only now/)) as HTMLInputElement).value).toBe(`https://aftory.test/invite#token=${'T'.repeat(43)}`);
   });
 
