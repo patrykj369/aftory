@@ -15,6 +15,7 @@ import {
 } from '../api/installedBase';
 import * as productsApi from '../api/products';
 import type { Product } from '../api/products';
+import { noVersion, useReleases, versionInput, VersionFields, type ReleasesClient, type VersionDraft } from '../components/DeclaredVersion';
 import { IdentifierField } from '../components/IdentifierField';
 import { identifierFrom, identifierPattern, installationIdentifier } from '../components/identifier';
 import { SearchField } from '../components/ListTools';
@@ -34,11 +35,13 @@ export type AddInstallationClient = Pick<
   | 'createInstallation'
   | 'listNodes'
   | 'createNode'
+  | 'declareVersion'
   | 'recordTopology'
 > &
-  Pick<typeof productsApi, 'listProducts'>;
+  Pick<typeof productsApi, 'listProducts'> &
+  ReleasesClient;
 
-const defaultClient: AddInstallationClient = { ...baseApi, listProducts: productsApi.listProducts };
+const defaultClient: AddInstallationClient = { ...baseApi, listProducts: productsApi.listProducts, listReleases: productsApi.listReleases };
 
 const steps = ['customer', 'installation', 'servers'] as const;
 type StepKey = (typeof steps)[number];
@@ -436,6 +439,7 @@ interface Row {
   externalId: string;
   nodeType: NodeType;
   role: string;
+  version: VersionDraft;
 }
 
 function ServersStep({
@@ -451,8 +455,9 @@ function ServersStep({
 }) {
   const { t } = useI18n();
   const nextKey = useRef(1);
-  const row = (): Row => ({ key: nextKey.current++, externalId: '', nodeType: 'server', role: '' });
-  const [rows, setRows] = useState<Row[]>([{ key: 0, externalId: '', nodeType: 'server', role: '' }]);
+  const row = (): Row => ({ key: nextKey.current++, externalId: '', nodeType: 'server', role: '', version: noVersion });
+  const [rows, setRows] = useState<Row[]>([{ key: 0, externalId: '', nodeType: 'server', role: '', version: noVersion }]);
+  const releases = useReleases(client, tenant.tenantId, installation.productId);
   const [known, setKnown] = useState<InstalledNode[] | 'failed' | null>(null);
   const [whole, setWhole] = useState(false);
   const [source, setSource] = useState<TopologySource>('customer-confirmation');
@@ -477,6 +482,7 @@ function ServersStep({
     setBusy(true);
     let now = active;
     let at = '';
+    let unversioned = '';
     try {
       for (const r of filled) {
         at = r.externalId.trim();
@@ -485,6 +491,12 @@ function ServersStep({
         // What is saved leaves the form at once, so trying again after a mistake sends only the rest.
         setKnown((k) => [...(Array.isArray(k) ? k : []), made]);
         setRows((all) => all.filter((x) => x.key !== r.key));
+        const version = versionInput(r.version);
+        if (version) {
+          unversioned = at;
+          await client.declareVersion(tenant.tenantId, made.id, version);
+          unversioned = '';
+        }
       }
       at = '';
       if (whole && now.length > 0)
@@ -497,7 +509,11 @@ function ServersStep({
     } catch (err) {
       const status = err instanceof ApiError ? err.status : 0;
       setError(
-        at && (status === 409 || status === 400) ? `${at}: ${t(status === 409 ? 'base.duplicateNode' : 'add.invalidIdentifier')}` : t('products.actionFailed'),
+        unversioned
+          ? t('declared.notSaved').replace('{server}', unversioned)
+          : at && (status === 409 || status === 400)
+            ? `${at}: ${t(status === 409 ? 'base.duplicateNode' : 'add.invalidIdentifier')}`
+            : t('products.actionFailed'),
       );
       setBusy(false);
     }
@@ -553,6 +569,7 @@ function ServersStep({
             <span>{t('add.serverRole')}</span>
             <input value={r.role} onChange={(e) => change(r.key, { role: e.target.value })} maxLength={64} placeholder={t('base.roleExample')} />
           </label>
+          <VersionFields releases={releases} value={r.version} onChange={(version) => change(r.key, { version })} />
           {rows.length > 1 && (
             <button type="button" className="button-quiet" onClick={() => setRows((now) => now.filter((x) => x.key !== r.key))}>
               {t('add.removeRow')}

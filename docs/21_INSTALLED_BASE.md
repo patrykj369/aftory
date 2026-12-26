@@ -55,6 +55,21 @@ Uwaga właściciela z 2026-12-26: podstawą ma być formularz, a import z pliku 
 | Braki | „Do uzupełnienia” na stronie instalacji: brak serwerów, lista niepotwierdzona, brak opiekuna, każde z drogą do uzupełnienia |
 | Zmiana później | „Edytuj dane” (środowisko, opiekun) i „Edytuj” przy serwerze (typ, rola). Klient, produkt i identyfikatory zostają niezmienne |
 
+## Wersja podana ręcznie (PSCP-163)
+
+Uwaga właściciela z 2026-12-26: dokładną wersję działającą na serwerze klienta musi dać się też wpisać, bo pomiar nie wszędzie jest od razu możliwy.
+
+| Temat | Decyzja |
+|---|---|
+| Co się zapisuje | Przy węźle: zarejestrowane wydanie produktu tej instalacji albo wersja własnymi słowami (do 100 znaków), opcjonalnie data instalacji, do tego kto i kiedy wpisał. Każda zmiana i wyczyszczenie trafia do historii (`version_declared`) i do audytu |
+| Czym nie jest | Dowodem (FR-043). Silnik węzła, ekspozycja, luki, kampanie i raporty jej nie czytają, a zapis nie publikuje zdarzenia. Pilnuje tego test: stan, ekspozycja i luki są takie same przed wpisaniem i po nim |
+| Podpowiedź | `affectedBy`: podatności, których zatwierdzona ocena mówi, że podane wydanie jest podatne. Ekran pokazuje „Może być podatna” tylko tam, gdzie nie ma potwierdzonego pomiaru. Brak podpowiedzi nie znaczy „bezpieczna”, więc ekran nic wtedy nie obiecuje |
+| Porównanie | `comparison` liczy serwer względem bieżącej potwierdzonej obserwacji: `not_measured`, `same`, `different`, `not_comparable` (wersja własnymi słowami) |
+| Wersja spoza rejestru | Nie jest dopasowywana do wydania po nazwie, bo dwa buildy mogą mieć tę samą etykietę (T-REG-01) |
+| Gdzie | Krok „Serwery” w `/installations/new` i „Podaj wersję” przy serwerze na stronie instalacji |
+
+API (`1.0.0-draft.77`): `PUT /nodes/{id}/declared-version` (pusty obiekt czyści), `GET /installations/{id}/declared-versions`. Import z pliku nie ma jeszcze kolumny na wersję.
+
 ## Poza zakresem
 
 - Import CSV z podglądem i mapowaniem: PSCP-013.

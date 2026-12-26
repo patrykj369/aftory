@@ -3,7 +3,8 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Membership } from '../api/identity';
 import { ApiError } from '../api/client';
-import type { Installation, InstallationExposure, InstalledNode, NodeEvidence, Topology } from '../api/installedBase';
+import type { Release } from '../api/products';
+import type { DeclaredVersion, Installation, InstallationExposure, InstalledNode, NodeEvidence, Topology } from '../api/installedBase';
 import { I18nProvider } from '../i18n/I18nProvider';
 import { InstallationDetail } from './InstallationDetail';
 
@@ -155,6 +156,9 @@ function client(over: Partial<Parameters<typeof InstallationDetail>[0]['client']
         evidence('n-srv-03', { state: 'missing', release: null, validUntil: null, reasons: ['no_runtime_observation'] }),
       ]),
     ),
+    listDeclaredVersions: vi.fn(() => Promise.resolve<DeclaredVersion[]>([])),
+    declareVersion: vi.fn(() => Promise.resolve({ declaration: null })),
+    listReleases: vi.fn(() => page([{ id: 'r1', releaseExternalId: 'b101', versionLabel: '4.2.1' } as Release])),
     getInstallationExposure: vi.fn(() => Promise.resolve(exposure())),
     listTopology: vi.fn(() => Promise.resolve([])),
     installationHistory: vi.fn(() => page([])),
@@ -228,6 +232,37 @@ describe('InstallationDetail', () => {
     await waitFor(() => expect(api.updateNode).toHaveBeenCalledWith('t1', 'n-srv-01', { nodeType: 'vm', role: '' }));
   });
 
+  it('shows a version given by hand as unconfirmed, and its vulnerabilities only where nothing is measured (PSCP-163)', async () => {
+    const given = (over: Partial<DeclaredVersion>): DeclaredVersion => ({
+      nodeId: 'n-srv-03',
+      release: { id: 'r1', externalId: 'b101', versionLabel: '4.2.1' },
+      version: null,
+      installedOn: '2026-03-01',
+      declaredAt: '2026-12-01T10:00:00Z',
+      declaredBy: null,
+      comparison: 'not_measured',
+      affectedBy: ['CVE-2026-1', 'CVE-2026-2', 'CVE-2026-3', 'CVE-2026-4'],
+      ...over,
+    });
+    const api = client({
+      listDeclaredVersions: vi.fn(() => Promise.resolve([given({}), given({ nodeId: 'n-srv-01', comparison: 'different' })])),
+    });
+    renderDetail(['operator'], api);
+    const unmeasured = rowOf((await screen.findByText(/Not confirmed by a measurement/)).closest('tr') as HTMLElement);
+    expect(within(unmeasured).getByText('Not measured')).toBeTruthy();
+    expect(within(unmeasured).getByText('May be affected')).toBeTruthy();
+    expect(within(unmeasured).getByText(/and 1 more/)).toBeTruthy();
+    const measured = rowOf(screen.getByText(/The measurement shows another version/).closest('tr') as HTMLElement);
+    expect(within(measured).queryByText('May be affected')).toBeNull();
+
+    fireEvent.click(within(unmeasured).getByRole('button', { name: /Change the entered version/ }));
+    await screen.findByRole('option', { name: '4.2.1 (b101)' });
+    expect((screen.getByLabelText('Installed on (optional)') as HTMLInputElement).value).toBe('2026-03-01');
+    fireEvent.change(screen.getByLabelText('Version (optional)'), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(api.declareVersion).toHaveBeenCalledWith('t1', 'n-srv-03', {}));
+  });
+
   it('offers no editing to a viewer', async () => {
     const api = client();
     api.getInstallation = vi.fn(() => Promise.resolve(installation({ processOwnerRef: null })));
@@ -235,6 +270,7 @@ describe('InstallationDetail', () => {
     await screen.findByRole('button', { name: /./ }).catch(() => undefined);
     expect(screen.queryByText('Still to fill in')).toBeNull();
     expect(screen.queryByRole('button', { name: /^Edit/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Enter the version/ })).toBeNull();
   });
 
   it('says in words that an incomplete topology blocks fix confirmation and names the missing node', async () => {

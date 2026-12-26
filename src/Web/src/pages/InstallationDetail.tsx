@@ -3,10 +3,12 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { ApiError } from '../api/client';
 import type { Membership } from '../api/identity';
 import * as baseApi from '../api/installedBase';
+import * as productsApi from '../api/products';
 import { questionHref } from '../api/questions';
 import {
   nodeTypes,
   topologySources,
+  type DeclaredVersion,
   type Environment,
   type HistoryEvent,
   type Installation,
@@ -18,6 +20,7 @@ import {
   type TopologySource,
 } from '../api/installedBase';
 import { AddForm } from '../components/AddForm';
+import { DeclaredVersionNote, DeclareVersionForm, type ReleasesClient } from '../components/DeclaredVersion';
 import { ExposurePanel } from '../components/Exposure';
 import { FleetPanel, type FleetClient } from '../components/FleetPanel';
 import { InstallationLifecyclePanel, type LifecycleClient } from '../components/ReleaseLifecycle';
@@ -36,6 +39,8 @@ type Api = Pick<
   | 'getInstallation'
   | 'listNodes'
   | 'listNodeEvidence'
+  | 'listDeclaredVersions'
+  | 'declareVersion'
   | 'getInstallationExposure'
   | 'listTopology'
   | 'installationHistory'
@@ -47,7 +52,10 @@ type Api = Pick<
   | 'recordTopology'
   | 'decommissionInstallation'
   | 'reinstateInstallation'
->;
+> &
+  ReleasesClient;
+
+const defaultClient: Api = { ...baseApi, listReleases: productsApi.listReleases };
 
 type Load<T> = { kind: 'loading' } | { kind: 'missing' } | { kind: 'failed' } | { kind: 'ready'; value: T };
 
@@ -67,7 +75,7 @@ const localInput = (d: Date) => {
 export function InstallationDetail({
   tenant,
   installationId,
-  client = baseApi,
+  client = defaultClient,
   lifecycle,
   fleet,
 }: {
@@ -84,6 +92,7 @@ export function InstallationDetail({
   const [installation, setInstallation] = useState<Load<Installation>>({ kind: 'loading' });
   const [nodes, setNodes] = useState<InstalledNode[] | null>(null);
   const [evidence, setEvidence] = useState<Map<string, NodeEvidence> | null>(null);
+  const [declared, setDeclared] = useState<Map<string, DeclaredVersion>>(new Map());
   const [observations, setObservations] = useState<TopologyObservation[] | null>(null);
   const [history, setHistory] = useState<HistoryEvent[] | null>(null);
   const [editing, setEditing] = useState(false);
@@ -103,6 +112,10 @@ export function InstallationDetail({
     );
     client.listNodeEvidence(tenant.tenantId, installationId, signal).then(
       (items) => setEvidence(new Map(items.map((e) => [e.nodeId, e]))),
+      () => undefined,
+    );
+    client.listDeclaredVersions(tenant.tenantId, installationId, signal).then(
+      (items) => setDeclared(new Map(items.map((d) => [d.nodeId, d]))),
       () => undefined,
     );
     client.listTopology(tenant.tenantId, installationId, signal).then(setObservations, () => undefined);
@@ -212,7 +225,16 @@ export function InstallationDetail({
             </div>
             {nodes !== null && nodes.length === 0 && <p className="hint">{t('base.noNodes')}</p>}
             {nodes !== null && nodes.length > 0 && (
-              <NodeTable nodes={nodes} evidence={evidence} editable={editable && !decommissioned} tenant={tenant} client={client} onChanged={reload} />
+              <NodeTable
+                productId={i.productId}
+                nodes={nodes}
+                evidence={evidence}
+                declared={declared}
+                editable={editable && !decommissioned}
+                tenant={tenant}
+                client={client}
+                onChanged={reload}
+              />
             )}
             {editable && !decommissioned && <AddNode tenant={tenant} installationId={i.id} client={client} onDone={reload} />}
           </section>
@@ -439,22 +461,26 @@ function EditNode({ tenant, node, client, onDone }: { tenant: Membership; node: 
 }
 
 function NodeTable({
+  productId,
   nodes,
   evidence,
+  declared,
   editable,
   tenant,
   client,
   onChanged,
 }: {
+  productId: string;
   nodes: InstalledNode[];
   evidence: Map<string, NodeEvidence> | null;
+  declared: Map<string, DeclaredVersion>;
   editable: boolean;
   tenant: Membership;
   client: Api;
   onChanged: () => void;
 }) {
   const { t } = useI18n();
-  const [acting, setActing] = useState<{ node: InstalledNode; action: 'edit' | 'withdraw' | 'reinstate' } | null>(null);
+  const [acting, setActing] = useState<{ node: InstalledNode; action: 'edit' | 'version' | 'withdraw' | 'reinstate' } | null>(null);
   return (
     <>
       <div className="table-wrap">
@@ -474,46 +500,75 @@ function NodeTable({
             </tr>
           </thead>
           <tbody>
-            {nodes.map((n) => (
-              <tr key={n.id} className={n.inScope ? undefined : 'is-muted'}>
-                <td data-label={t('base.node')} className="mono">
-                  {n.externalId}
-                </td>
-                <td data-label={t('base.nodeType')}>{t(`nodeType.${n.nodeType}` as MessageKey)}</td>
-                <td data-label={t('base.role')}>{n.role ?? '—'}</td>
-                <td data-label={t('products.status')}>
-                  <UnitStatusBadge status={n.status} />
-                </td>
-                <td data-label={t('nodeEvidence.column')}>
-                  <NodeEvidenceCell evidence={evidence?.get(n.id)} />
-                </td>
-                {editable && (
-                  <td className="cell-actions">
-                    {n.status !== 'decommissioned' && (
-                      <button type="button" className="button-quiet" onClick={() => setActing({ node: n, action: 'edit' })}>
-                        {t('edit.node')}
-                        <span className="visually-hidden"> {n.externalId}</span>
-                      </button>
-                    )}
-                    {n.status !== 'decommissioned' && (
-                      <button type="button" className="button-quiet" onClick={() => setActing({ node: n, action: 'withdraw' })}>
-                        {t(n.status === 'withdrawal_pending' ? 'lifecycle.addEvidence' : 'lifecycle.withdraw')}
-                        <span className="visually-hidden"> {n.externalId}</span>
-                      </button>
-                    )}
-                    {n.status !== 'active' && (
-                      <button type="button" className="button-quiet" onClick={() => setActing({ node: n, action: 'reinstate' })}>
-                        {t('lifecycle.reinstate')}
+            {nodes.map((n) => {
+              const given = declared.get(n.id);
+              return (
+                <tr key={n.id} className={n.inScope ? undefined : 'is-muted'}>
+                  <td data-label={t('base.node')} className="mono">
+                    {n.externalId}
+                  </td>
+                  <td data-label={t('base.nodeType')}>{t(`nodeType.${n.nodeType}` as MessageKey)}</td>
+                  <td data-label={t('base.role')}>{n.role ?? '—'}</td>
+                  <td data-label={t('products.status')}>
+                    <UnitStatusBadge status={n.status} />
+                  </td>
+                  <td data-label={t('nodeEvidence.column')}>
+                    <NodeEvidenceCell evidence={evidence?.get(n.id)} />
+                    {given && <DeclaredVersionNote declared={given} />}
+                    {editable && n.status !== 'decommissioned' && (
+                      <button type="button" className="link-button declare-version" onClick={() => setActing({ node: n, action: 'version' })}>
+                        {t(given ? 'declared.change' : 'declared.add')}
                         <span className="visually-hidden"> {n.externalId}</span>
                       </button>
                     )}
                   </td>
-                )}
-              </tr>
-            ))}
+                  {editable && (
+                    <td className="cell-actions">
+                      {n.status !== 'decommissioned' && (
+                        <button type="button" className="button-quiet" onClick={() => setActing({ node: n, action: 'edit' })}>
+                          {t('edit.node')}
+                          <span className="visually-hidden"> {n.externalId}</span>
+                        </button>
+                      )}
+                      {n.status !== 'decommissioned' && (
+                        <button type="button" className="button-quiet" onClick={() => setActing({ node: n, action: 'withdraw' })}>
+                          {t(n.status === 'withdrawal_pending' ? 'lifecycle.addEvidence' : 'lifecycle.withdraw')}
+                          <span className="visually-hidden"> {n.externalId}</span>
+                        </button>
+                      )}
+                      {n.status !== 'active' && (
+                        <button type="button" className="button-quiet" onClick={() => setActing({ node: n, action: 'reinstate' })}>
+                          {t('lifecycle.reinstate')}
+                          <span className="visually-hidden"> {n.externalId}</span>
+                        </button>
+                      )}
+                    </td>
+                  )}
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
+      {acting?.action === 'version' && (
+        <div className="subsection">
+          <h3>
+            {t('declared.title')} <span className="mono">{acting.node.externalId}</span>
+          </h3>
+          <DeclareVersionForm
+            key={acting.node.id}
+            tenant={tenant}
+            productId={productId}
+            node={acting.node}
+            declared={declared.get(acting.node.id)}
+            client={client}
+            onDone={(changed) => {
+              setActing(null);
+              if (changed) onChanged();
+            }}
+          />
+        </div>
+      )}
       {acting?.action === 'edit' && (
         <div className="subsection">
           <h3>
@@ -531,7 +586,7 @@ function NodeTable({
           />
         </div>
       )}
-      {acting && acting.action !== 'edit' && (
+      {(acting?.action === 'withdraw' || acting?.action === 'reinstate') && (
         <div className="subsection">
           <h3>
             {t(acting.action === 'withdraw' ? 'lifecycle.withdrawNode' : 'lifecycle.reinstateNode')} <span className="mono">{acting.node.externalId}</span>

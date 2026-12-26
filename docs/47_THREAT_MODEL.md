@@ -274,6 +274,7 @@ Generowana z `EndpointDataSource` działającej aplikacji. „all roles” = ka�
 | POST | `/api/v1/installations` | administrator, security-manager, operator | — |
 | GET | `/api/v1/installations/{installationId:guid}` | all roles | odczyt |
 | PATCH | `/api/v1/installations/{installationId:guid}` | administrator, security-manager, operator | — |
+| GET | `/api/v1/installations/{installationId:guid}/declared-versions` | all roles | odczyt |
 | POST | `/api/v1/installations/{installationId:guid}/decommission` | administrator, security-manager, operator | — |
 | GET | `/api/v1/installations/{installationId:guid}/exposure` | all roles | odczyt |
 | GET | `/api/v1/installations/{installationId:guid}/fleet` | all roles | odczyt |
@@ -318,6 +319,7 @@ Generowana z `EndpointDataSource` działającej aplikacji. „all roles” = ka�
 | POST | `/api/v1/me/password` | sesja, bez tenanta | — |
 | GET | `/api/v1/nodes/{nodeId:guid}` | all roles | odczyt |
 | PATCH | `/api/v1/nodes/{nodeId:guid}` | administrator, security-manager, operator | — |
+| PUT | `/api/v1/nodes/{nodeId:guid}/declared-version` | administrator, security-manager, operator | — |
 | POST | `/api/v1/nodes/{nodeId:guid}/decommission` | administrator, security-manager, operator | — |
 | GET | `/api/v1/nodes/{nodeId:guid}/evidence-state` | all roles | odczyt |
 | POST | `/api/v1/nodes/{nodeId:guid}/reinstate` | administrator, security-manager, operator | — |

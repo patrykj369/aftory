@@ -8,6 +8,7 @@ using Aftory.Api.Http;
 using Aftory.Domain.Identity;
 using Aftory.Domain.InstalledBase;
 using Aftory.Domain.Products;
+using Aftory.Domain.Time;
 using Aftory.Infrastructure.InstalledBase;
 using Aftory.Infrastructure.Persistence.Configurations;
 using static Aftory.Api.Endpoints.ProductEndpoints;
@@ -41,6 +42,12 @@ internal static class InstalledBaseEndpoints
 
     [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
     public sealed record NodeUpdate(string? NodeType, string? Role);
+
+    [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+    public sealed record DeclaredVersionInput(Guid? ReleaseId, string? Version, DateOnly? InstalledOn);
+
+    public sealed record DeclaredVersionDto(Guid NodeId, DeclaredRelease? Release, string? Version, DateOnly? InstalledOn, DateTimeOffset DeclaredAt,
+        Guid? DeclaredBy, string Comparison, IReadOnlyList<string> AffectedBy);
 
     [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
     public sealed record TopologyRequest(string[]? NodeExternalIds, string? ConfirmedAt, string? ValidUntil, string? Source, string? Note);
@@ -436,6 +443,50 @@ internal static class InstalledBaseEndpoints
             })
             .WithName("UpdateNode").WithTags("Installed base").RequireTenant(Writers);
 
+        app.MapPut("/api/v1/nodes/{nodeId:guid}/declared-version", async (Guid nodeId, DeclaredVersionInput input, MemberContext member,
+                InstalledBaseRegistry registry, DeclaredVersions declared, IClock clock, CancellationToken ct) =>
+            {
+                var errors = new Dictionary<string, string[]>();
+                var version = Optional(input.Version, 100, "version", errors);
+                if (input.ReleaseId is not null && version is not null)
+                {
+                    errors["version"] = ["Give a release or a version in words, not both."];
+                }
+
+                if (input.InstalledOn is { } day)
+                {
+                    if (input.ReleaseId is null && version is null)
+                    {
+                        errors["installedOn"] = ["Needs a version."];
+                    }
+                    // One day of slack: the person's day may already have begun while it is still yesterday in UTC.
+                    else if (day > DateOnly.FromDateTime(clock.UtcNow.UtcDateTime).AddDays(1))
+                    {
+                        errors["installedOn"] = ["Not in the future."];
+                    }
+                }
+
+                if (errors.Count > 0)
+                {
+                    return TypedResults.ValidationProblem(errors);
+                }
+
+                var declaration = input.ReleaseId is null && version is null ? null : new VersionDeclaration(input.ReleaseId, version, input.InstalledOn);
+                var result = await registry.DeclareVersionAsync(nodeId, declaration, member.UserId, ct);
+                return result.Outcome switch
+                {
+                    BaseOutcome.Invalid => TypedResults.ValidationProblem(result.Errors!),
+                    BaseOutcome.Updated or BaseOutcome.Unchanged =>
+                        TypedResults.Ok(new { declaration = await declared.FindAsync(nodeId, ct) is { } view ? ToDto(view) : null }),
+                    _ => Refusal(result.Outcome),
+                };
+            })
+            .WithName("DeclareNodeVersion").WithTags("Installed base").RequireTenant(Writers);
+
+        app.MapGet("/api/v1/installations/{installationId:guid}/declared-versions", async (Guid installationId, DeclaredVersions declared, CancellationToken ct) =>
+                await declared.ListAsync(installationId, ct) is { } items ? TypedResults.Ok(new { items = items.Select(ToDto).ToList() }) : Problems.NotFound())
+            .WithName("ListDeclaredVersions").WithTags("Installed base").RequireTenant(Roles.All);
+
         app.MapPost("/api/v1/nodes/{nodeId:guid}/decommission", async (Guid nodeId, DecommissionInput input, MemberContext member, InstalledBaseRegistry registry, CancellationToken ct) =>
                 Decommission(input) is not { } valid
                     ? DecommissionErrors(input)
@@ -464,6 +515,9 @@ internal static class InstalledBaseEndpoints
         outcome is BaseOutcome.Updated or BaseOutcome.Unchanged
             ? await registry.FindInstallationAsync(installationId, ct) is { } view ? TypedResults.Ok(ToDto(view)) : Problems.NotFound()
             : Refusal(outcome);
+
+    private static DeclaredVersionDto ToDto(DeclaredVersionView v) => new(v.NodeId, v.Release, v.Version, v.InstalledOn, v.DeclaredAt, v.DeclaredBy,
+        SnakeEnumPublic.ToWire(v.Comparison), v.AffectedBy);
 
     private static IResult NodeAnswer(BaseResult<Node> result) =>
         result.Outcome is BaseOutcome.Updated or BaseOutcome.Unchanged ? TypedResults.Ok(ToDto(result.Value!)) : Refusal(result.Outcome);

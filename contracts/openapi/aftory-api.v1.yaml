@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Aftory API
-  version: 1.0.0-draft.76
+  version: 1.0.0-draft.77
   summary: Versioned HTTP contract of the Aftory platform (PSCP-004).
   description: |
     Contract-first description of the MVP API (docs/06 §3). `x-aftory-status` says whether an
@@ -2068,6 +2068,66 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Node' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /nodes/{nodeId}/declared-version:
+    parameters:
+      - $ref: '#/components/parameters/NodeId'
+    put:
+      tags: [Installed base]
+      operationId: declareNodeVersion
+      summary: >-
+        Record by hand which version a person says runs on the node, as a registered release of the installation's product or in
+        their own words. An empty object clears it. A declaration is not evidence (FR-043): evidence states, exposure, gaps and
+        campaigns never read it. Every change stays in the history.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-163
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DeclaredVersionInput' }
+      responses:
+        '200':
+          description: The declaration as recorded, null after clearing
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [declaration]
+                properties:
+                  declaration:
+                    oneOf:
+                      - $ref: '#/components/schemas/DeclaredVersion'
+                      - type: 'null'
+        default: { $ref: '#/components/responses/Problem' }
+
+  /installations/{installationId}/declared-versions:
+    parameters:
+      - name: installationId
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/Id' }
+    get:
+      tags: [Installed base]
+      operationId: listDeclaredVersions
+      summary: Versions declared by hand for the nodes of the installation, compared with what is measured. Nodes without one are left out.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-163
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: One entry per node with a declaration
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/DeclaredVersion' } }
         default: { $ref: '#/components/responses/Problem' }
 
   /nodes/{nodeId}/decommission:
@@ -10531,6 +10591,51 @@ components:
         createdAt: { $ref: '../schemas/common.v1.schema.json#/$defs/timestamp' }
         statusChangedAt: { $ref: '../schemas/common.v1.schema.json#/$defs/timestamp' }
 
+    DeclaredVersionInput:
+      type: object
+      additionalProperties: false
+      description: Give releaseId or version, not both. Neither clears the declaration. installedOn needs one of them.
+      properties:
+        releaseId: { $ref: '#/components/schemas/Id' }
+        version:
+          type: string
+          maxLength: 100
+          description: The version in the person's words, when no registered release fits.
+        installedOn:
+          type: string
+          format: date
+          description: The day it was installed, not in the future.
+
+    DeclaredVersion:
+      type: object
+      required: [nodeId, declaredAt, comparison, affectedBy]
+      properties:
+        nodeId: { $ref: '#/components/schemas/Id' }
+        release:
+          description: The declared registered release, null when the version was given in words.
+          oneOf:
+            - type: object
+              required: [id, externalId, versionLabel]
+              properties:
+                id: { $ref: '#/components/schemas/Id' }
+                externalId: { type: string }
+                versionLabel: { type: string }
+            - type: 'null'
+        version: { type: [string, 'null'] }
+        installedOn: { type: [string, 'null'], format: date }
+        declaredAt: { $ref: '../schemas/common.v1.schema.json#/$defs/timestamp' }
+        declaredBy: { type: [string, 'null'], format: uuid }
+        comparison:
+          description: >-
+            Against the current verified observation. not_measured: there is none. not_comparable: the version was given in words.
+          enum: [not_measured, same, different, not_comparable]
+        affectedBy:
+          description: >-
+            Identifiers of vulnerabilities whose approved assessment says the declared release is affected. A hint for what to
+            check, not the state of the node. Empty does not mean safe.
+          type: array
+          items: { type: string }
+
     NodePage:
       type: object
       required: [items, page]
@@ -10581,7 +10686,7 @@ components:
               subjectType: { enum: [customer, installation, node] }
               subjectId: { $ref: '#/components/schemas/Id' }
               subjectExternalId: { type: [string, 'null'], description: 'Set for nodes.' }
-              kind: { enum: [created, updated, archived, reactivated, withdrawal_requested, decommissioned, reinstated, topology_confirmed] }
+              kind: { enum: [created, updated, archived, reactivated, withdrawal_requested, decommissioned, reinstated, topology_confirmed, version_declared] }
               reason: { type: [string, 'null'] }
               evidence: { type: [string, 'null'] }
               changes: { type: [object, 'null'], description: 'Changed fields as {"field": {"from": .., "to": ..}}' }

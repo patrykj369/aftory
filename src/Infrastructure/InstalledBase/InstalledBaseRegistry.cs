@@ -50,6 +50,9 @@ public sealed record InstallationFilter(Guid? CustomerId, Guid? ProductId, bool 
 
 public sealed record TopologyInput(IReadOnlyList<string> NodeExternalIds, TopologySource Source, DateTimeOffset ConfirmedAt, DateTimeOffset? ValidUntil, string? Note);
 
+/// <summary>A version a person says runs on a node: a registered release or, without one, their own words. Exactly one is set.</summary>
+public sealed record VersionDeclaration(Guid? ReleaseId, string? Version, DateOnly? InstalledOn);
+
 /// <summary>
 /// Installed base: customers, installations, nodes and confirmed topology (FR-020–022/024).
 /// Writes stamp the tenant of the request scope. Lifecycle changes lock the row they depend on,
@@ -493,6 +496,59 @@ public sealed class InstalledBaseRegistry(AftoryDbContext db, ITenantScope scope
         History("node", node.Id, node.InstallationId, "updated", null, null, changes, actor);
         audit.Add("node.updated", Tenant, objectType: "node", objectId: node.Id.ToString(), details: new { fields = changes.Keys });
         await db.SaveChangesAsync(ct);
+        return new(BaseOutcome.Updated, node);
+    }
+
+    /// <summary>
+    /// Records which version a person says runs on the node, or clears it (PSCP-163). Only a note next to the evidence: it
+    /// publishes no event and changes no evaluation, exposure, gap or campaign (FR-043).
+    /// </summary>
+    public async Task<BaseResult<Node>> DeclareVersionAsync(Guid nodeId, VersionDeclaration? declaration, Guid? actor, CancellationToken ct)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await db.Database.SqlQuery<int>($"SELECT 1 AS \"Value\" FROM aftory.nodes WHERE tenant_id = {Tenant} AND id = {nodeId} FOR UPDATE").ToListAsync(ct);
+        var node = await db.Nodes.SingleOrDefaultAsync(n => n.Id == nodeId, ct);
+        if (node is null)
+        {
+            return new(BaseOutcome.NotFound, null);
+        }
+
+        var releaseIds = new[] { node.DeclaredReleaseId, declaration?.ReleaseId }.OfType<Guid>().ToList();
+        var releases = await (from r in db.Releases.AsNoTracking()
+                              join i in db.Installations on r.ProductId equals i.ProductId
+                              where i.Id == node.InstallationId && releaseIds.Contains(r.Id)
+                              select new { r.Id, r.ExternalId, r.VersionLabel }).ToDictionaryAsync(r => r.Id, r => $"{r.VersionLabel} ({r.ExternalId})", ct);
+        if (declaration?.ReleaseId is { } wanted && !releases.ContainsKey(wanted))
+        {
+            return new(BaseOutcome.Invalid, null, new Dictionary<string, string[]> { ["releaseId"] = ["No such release of this installation's product."] });
+        }
+
+        var changes = new Dictionary<string, object?>();
+        if (declaration?.ReleaseId != node.DeclaredReleaseId || declaration?.Version != node.DeclaredVersion)
+        {
+            changes["version"] = Change(node.DeclaredReleaseId is { } was ? releases[was] : node.DeclaredVersion,
+                declaration?.ReleaseId is { } now ? releases[now] : declaration?.Version);
+        }
+
+        if (declaration?.InstalledOn != node.DeclaredInstalledOn)
+        {
+            changes["installedOn"] = Change(node.DeclaredInstalledOn, declaration?.InstalledOn);
+        }
+
+        if (changes.Count == 0)
+        {
+            return new(BaseOutcome.Unchanged, node);
+        }
+
+        node.DeclaredReleaseId = declaration?.ReleaseId;
+        node.DeclaredVersion = declaration?.Version;
+        node.DeclaredInstalledOn = declaration?.InstalledOn;
+        node.DeclaredAt = declaration is null ? null : clock.UtcNow;
+        node.DeclaredBy = declaration is null ? null : actor;
+        History("node", node.Id, node.InstallationId, "version_declared", null, null, changes, actor);
+        audit.Add("node.version_declared", Tenant, objectType: "node", objectId: node.Id.ToString(), details: new { fields = changes.Keys });
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
         return new(BaseOutcome.Updated, node);
     }
 

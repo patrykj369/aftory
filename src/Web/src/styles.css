@@ -1701,6 +1701,31 @@ td > .tag:first-child {
   border: 0;
   min-width: 0;
 }
+.version-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: 12px;
+}
+.server-row + .server-row {
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+.server-row > .version-fields {
+  grid-column: 1 / -1;
+}
+.server-row > .button-quiet {
+  grid-area: 1 / 4;
+}
+.declared-version {
+  margin-top: 8px;
+}
+.declared-version .tag {
+  margin-left: 0;
+}
+.declare-version {
+  margin-top: 6px;
+  font-size: 13px;
+}
 .server-whole {
   display: grid;
   gap: 8px;
@@ -1715,10 +1740,9 @@ td > .tag:first-child {
 @media (max-width: 720px) {
   .server-row {
     grid-template-columns: minmax(0, 1fr);
-    padding-bottom: 14px;
-    border-bottom: 1px solid var(--border);
   }
   .server-row > .button-quiet {
+    grid-area: auto;
     justify-self: start;
   }
 }

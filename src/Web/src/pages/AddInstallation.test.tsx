@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../api/client';
 import type { Membership } from '../api/identity';
 import type { Customer, Installation, InstalledNode } from '../api/installedBase';
-import type { Product } from '../api/products';
+import type { Product, Release } from '../api/products';
 import { identifierFrom, installationIdentifier } from '../components/identifier';
 import { I18nProvider } from '../i18n/I18nProvider';
 import { AddInstallation, type AddInstallationClient } from './AddInstallation';
@@ -69,6 +69,8 @@ const client = (over: Partial<AddInstallationClient> = {}) =>
     createInstallation: vi.fn(() => Promise.resolve(installation())),
     listNodes: vi.fn(() => Promise.resolve(page<InstalledNode>([]))),
     createNode: vi.fn((_t: string, _i: string, input: { externalId: string }) => Promise.resolve(node(input.externalId))),
+    declareVersion: vi.fn(() => Promise.resolve({ declaration: null })),
+    listReleases: vi.fn(() => Promise.resolve(page([{ id: 'r1', releaseExternalId: 'b101', versionLabel: '4.2.1' } as Release]))),
     recordTopology: vi.fn(() => Promise.resolve({} as never)),
     listProducts: vi.fn(() => Promise.resolve(page([product]))),
     ...over,
@@ -150,6 +152,31 @@ describe('AddInstallation', () => {
       'i1',
       expect.objectContaining({ nodeExternalIds: ['srv-01', 'srv-03'], source: 'operator-inventory' }),
     );
+  });
+
+  it('takes the version of a server from the list or in words, and says when only the version was refused (PSCP-163)', async () => {
+    window.history.replaceState(null, '', `${address}?installationId=i1`);
+    const api = client();
+    show(api);
+    await screen.findByLabelText('Server name');
+    await screen.findByRole('option', { name: '4.2.1 (b101)' });
+    type('Server name', 'srv-01');
+    type('Version (optional)', 'r1');
+    type('Installed on (optional)', '2026-03-01');
+    press('Save servers and finish');
+    await screen.findByText('The installation is saved');
+    expect(api.declareVersion).toHaveBeenCalledWith('t1', 'n-srv-01', { releaseId: 'r1', installedOn: '2026-03-01' });
+    cleanup();
+
+    const refusing = client({ declareVersion: vi.fn(() => Promise.reject(new ApiError(500))) });
+    show(refusing);
+    await screen.findByLabelText('Server name');
+    type('Server name', 'srv-02');
+    type('Version (optional)', 'other');
+    type('Version in your words', ' 2.3 ');
+    press('Save servers and finish');
+    expect(await screen.findByText(/^The server srv-02 is saved, but its version is not/)).toBeTruthy();
+    expect(refusing.declareVersion).toHaveBeenCalledWith('t1', 'n-srv-02', { version: '2.3' });
   });
 
   it('keeps what was saved when one server is refused, and sends only the rest again', async () => {

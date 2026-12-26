@@ -38,6 +38,9 @@ public class NodeEvidenceTests(PostgresApiFactory factory) : IClassFixture<Postg
     private sealed record AssessmentRef(Guid Id, int Revision, string Outcome);
     private sealed record VulnerabilityState(string VulnerabilityId, string State, string Reason, AssessmentRef? Assessment);
     private sealed record NodeDetail(Evidence Current, VulnerabilityState? Vulnerability, Recorded[] History);
+    private sealed record Declared(Guid NodeId, ReleaseRef? Release, string? Version, string? InstalledOn, Guid? DeclaredBy, string Comparison, string[] AffectedBy);
+    private sealed record DeclaredList(Declared[] Items);
+    private sealed record DeclaredAnswer(Declared? Declaration);
     private sealed record EvidenceList(Evidence[] Items);
     private sealed record AssessmentDto(Guid Id, int Revision);
     private sealed record Topology(string State, string[] MissingNodeExternalIds);
@@ -320,6 +323,50 @@ public class NodeEvidenceTests(PostgresApiFactory factory) : IClassFixture<Postg
         Assert.Equal("missing", untrusted.Current.State);
         Assert.Contains("untrusted_observations_ignored", untrusted.Current.Reasons);
         Assert.Equal(("missing", "source.trust_changed"), (recorded.History[0].State, recorded.History[0].Trigger));
+    }
+
+    /// <summary>PSCP-163, FR-043: a version typed by a person is shown next to the evidence and never counts as it.</summary>
+    [Fact]
+    public async Task A_declared_version_hints_at_vulnerabilities_but_changes_no_state_exposure_or_gap()
+    {
+        var lab = await LabAsync();
+        await AffectedB101Async(lab);
+        async Task<(string Evidence, string Exposure)> StateAsync()
+        {
+            await DrainAsync();
+            var evidence = (await NodeAsync(lab.Admin, lab.A2)).Current;
+            var exposure = await Expect<InstallationExposure>(await lab.Admin.GetAsync(U($"/api/v1/installations/{lab.Installation}/exposure?vulnerabilityId={Ghsa}")));
+            return (evidence.State, $"{exposure.State}/{exposure.Reason}/{string.Join(',', exposure.Nodes.Select(n => $"{n.ExternalId}={n.State}"))}/{string.Join(',', exposure.Gaps.Select(g => g.Id))}");
+        }
+
+        async Task<Declared> DeclareAsync(Guid node, object body) =>
+            (await Expect<DeclaredAnswer>(await lab.Admin.PutAsJsonAsync(U($"/api/v1/nodes/{node}/declared-version"), body))).Declaration!;
+
+        var before = await StateAsync();
+        var vulnerable = await DeclareAsync(lab.A2, new { releaseId = lab.Releases["lab-app-b101"], installedOn = "2026-03-01" });
+        var afterVulnerable = await StateAsync();
+        var other = await DeclareAsync(lab.A2, new { releaseId = lab.Releases["lab-app-b102"] });
+        var afterOther = await StateAsync();
+
+        Assert.Equal("missing", before.Evidence);
+        Assert.Equal("lab-app-b101", vulnerable.Release!.ExternalId);
+        Assert.Equal("2026-03-01", vulnerable.InstalledOn);
+        Assert.Equal([Ghsa], vulnerable.AffectedBy);
+        Assert.Equal("not_measured", vulnerable.Comparison);
+        Assert.Empty(other.AffectedBy);
+        Assert.Null(other.InstalledOn);
+        Assert.Equal(before, afterVulnerable);
+        Assert.Equal(before, afterOther);
+
+        // a1 measurably runs b102: the same, another and a version in words are told apart, and the measurement stands.
+        await SendAsync(lab, Measurement("a1", "declared-1", TimeSpan.FromMinutes(10)));
+        await DrainAsync();
+        Assert.Equal("same", (await DeclareAsync(lab.A1, new { releaseId = lab.Releases["lab-app-b102"] })).Comparison);
+        Assert.Equal("different", (await DeclareAsync(lab.A1, new { releaseId = lab.Releases["lab-app-b101"] })).Comparison);
+        Assert.Equal("not_comparable", (await DeclareAsync(lab.A1, new { version = "1.4 from the old installer" })).Comparison);
+        Assert.Equal("lab-app-b102", (await NodeAsync(lab.Admin, lab.A1)).Current.Release!.ExternalId);
+        var list = await Expect<DeclaredList>(await lab.Admin.GetAsync(U($"/api/v1/installations/{lab.Installation}/declared-versions")));
+        Assert.Equal([lab.A1, lab.A2], list.Items.Select(i => i.NodeId));
     }
 
     [Fact]

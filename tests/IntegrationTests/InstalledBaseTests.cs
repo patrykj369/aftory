@@ -402,6 +402,42 @@ public class InstalledBaseTests(PostgresApiFactory factory) : IClassFixture<Post
     }
 
     [Fact]
+    public async Task A_version_is_declared_changed_and_cleared_with_its_history_and_wrong_input_is_refused()
+    {
+        var (_, admin) = await TenantAsync();
+        var (_, _, installation) = await InstallationAsync(admin);
+        var node = await NodeAsync(admin, installation.Id, "srv-01");
+        var other = await Created<JsonElement>(await admin.PostAsJsonAsync(U("/api/v1/products"), new { externalId = "other-app", name = "Other" }));
+        var foreign = await Created<JsonElement>(await admin.PostAsync(U($"/api/v1/products/{other.GetProperty("id").GetGuid()}/releases"), new StringContent(
+            await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "fixtures", "releases", "lab-app-b101.json")), System.Text.Encoding.UTF8, "application/json")));
+        var path = U($"/api/v1/nodes/{node.Id}/declared-version");
+        async Task<string[]> RefusedAsync(object body)
+        {
+            var response = await admin.PutAsJsonAsync(path, body);
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+            return [.. (await response.Content.ReadFromJsonAsync<Problem>())!.Errors!.Keys];
+        }
+
+        Assert.Equal(["releaseId"], await RefusedAsync(new { releaseId = foreign.GetProperty("id").GetGuid() }));
+        Assert.Equal(["version"], await RefusedAsync(new { releaseId = Guid.NewGuid(), version = "2.3" }));
+        Assert.Equal(["version"], await RefusedAsync(new { version = new string('x', 101) }));
+        Assert.Equal(["installedOn"], await RefusedAsync(new { installedOn = "2026-03-01" }));
+        Assert.Equal(["installedOn"], await RefusedAsync(new { version = "2.3", installedOn = DateTime.UtcNow.AddDays(3).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) }));
+
+        await Ok<JsonElement>(await admin.PutAsJsonAsync(path, new { version = " 2.3 ", installedOn = "2026-03-01" }));
+        await Ok<JsonElement>(await admin.PutAsJsonAsync(path, new { version = "2.3", installedOn = "2026-03-01" }));
+        await Ok<JsonElement>(await admin.PutAsJsonAsync(path, new { version = "2.4" }));
+        var cleared = await Ok<JsonElement>(await admin.PutAsJsonAsync(path, new { }));
+
+        Assert.Equal(JsonValueKind.Null, cleared.GetProperty("declaration").ValueKind);
+        var list = await admin.GetFromJsonAsync<JsonElement>(U($"/api/v1/installations/{installation.Id}/declared-versions"));
+        Assert.Equal(0, list.GetProperty("items").GetArrayLength());
+        var history = await admin.GetFromJsonAsync<HistoryPage>(U($"/api/v1/installations/{installation.Id}/history"));
+        var declared = history!.Items.Where(e => e.Kind == "version_declared").Select(e => e.Changes!.Value.GetProperty("version")).ToList();
+        Assert.Equal([("2.4", null), ("2.3", "2.4"), (null, "2.3")], declared.Select(c => (c.GetProperty("from").GetString(), c.GetProperty("to").GetString())));
+    }
+
+    [Fact]
     public async Task Status_and_editable_fields_can_still_change_in_sql()
     {
         var (_, admin) = await TenantAsync();

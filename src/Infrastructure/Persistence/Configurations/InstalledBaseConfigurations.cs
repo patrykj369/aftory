@@ -76,11 +76,20 @@ internal sealed class NodeConfiguration : IEntityTypeConfiguration<Node>
         b.Property(x => x.ExternalId).HasColumnName("external_id").HasMaxLength(128);
         b.Property(x => x.Type).HasColumnName("node_type").HasMaxLength(20).HasConversion(SnakeEnum.Converter<NodeType>());
         b.Property(x => x.Role).HasColumnName("role").HasMaxLength(64);
+        b.Property(x => x.DeclaredReleaseId).HasColumnName("declared_release_id");
+        b.Property(x => x.DeclaredVersion).HasColumnName("declared_version").HasMaxLength(100);
+        b.Property(x => x.DeclaredInstalledOn).HasColumnName("declared_installed_on");
+        b.Property(x => x.DeclaredAt).HasColumnName("declared_at");
+        b.Property(x => x.DeclaredBy).HasColumnName("declared_by");
         b.Property(x => x.Status).HasColumnName("status").HasMaxLength(20).HasConversion(SnakeEnum.Converter<UnitStatus>());
         b.Property(x => x.CreatedAt).HasColumnName("created_at");
         b.Property(x => x.CreatedBy).HasColumnName("created_by");
         b.Property(x => x.StatusChangedAt).HasColumnName("status_changed_at");
         b.HasIndex(x => new { x.TenantId, x.InstallationId, x.ExternalId }).IsUnique();
+        b.HasOne<Release>().WithMany().HasForeignKey(x => new { x.TenantId, x.DeclaredReleaseId })
+            .HasPrincipalKey(r => new { r.TenantId, r.Id }).OnDelete(DeleteBehavior.Restrict);
+        b.ToTable(t => t.HasCheckConstraint("ck_nodes_declared_version",
+            "num_nonnulls(declared_release_id, declared_version) = CASE WHEN declared_at IS NULL THEN 0 ELSE 1 END AND (declared_installed_on IS NULL OR declared_at IS NOT NULL)"));
         b.HasOne<Installation>().WithMany().HasForeignKey(x => new { x.TenantId, x.InstallationId })
             .HasPrincipalKey(i => new { i.TenantId, i.Id }).OnDelete(DeleteBehavior.Restrict);
     }

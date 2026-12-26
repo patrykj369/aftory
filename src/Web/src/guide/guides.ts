@@ -374,11 +374,11 @@ export const guides: readonly Guide[] = [
         'add-servers-title',
         [
           'Add the servers you know',
-          'Enter the name of each server and press [add.finish]. If you do not know them, press [add.later]. Tick [add.whole] only when you are sure: without a confirmed list Aftory never calls the installation fixed.',
+          'Enter the name of each server and, when you know it, the version you installed. Then press [add.finish]. If you do not know them, press [add.later]. Tick [add.whole] only when you are sure: without a confirmed list Aftory never calls the installation fixed.',
         ],
         [
           'Dodaj serwery, które znasz',
-          'Wpisz nazwę każdego serwera i naciśnij [add.finish]. Jeśli ich nie znasz, naciśnij [add.later]. Opcję [add.whole] zaznacz tylko, gdy masz pewność: bez potwierdzonej listy Aftory nigdy nie uzna instalacji za naprawioną.',
+          'Wpisz nazwę każdego serwera i, jeśli ją znasz, zainstalowaną wersję. Potem naciśnij [add.finish]. Jeśli ich nie znasz, naciśnij [add.later]. Opcję [add.whole] zaznacz tylko, gdy masz pewność: bez potwierdzonej listy Aftory nigdy nie uzna instalacji za naprawioną.',
         ],
       ),
       step(
@@ -423,11 +423,11 @@ export const guides: readonly Guide[] = [
         'nodes-title',
         [
           'List every server',
-          'Add each server, virtual machine or container that runs the product. [edit.node] changes the type and the role of a server. A server you leave out here is a server nobody checks.',
+          'Add each server, virtual machine or container that runs the product. [edit.node] changes the type and the role of a server, and [declared.add] records which version you installed there. A server you leave out here is a server nobody checks.',
         ],
         [
           'Wypisz wszystkie serwery',
-          'Dodaj każdy serwer, maszynę wirtualną lub kontener, na którym działa produkt. [edit.node] zmienia typ i rolę serwera. Serwer pominięty tutaj to serwer, którego nikt nie sprawdzi.',
+          'Dodaj każdy serwer, maszynę wirtualną lub kontener, na którym działa produkt. [edit.node] zmienia typ i rolę serwera, a [declared.add] zapisuje, którą wersję tam zainstalowano. Serwer pominięty tutaj to serwer, którego nikt nie sprawdzi.',
         ],
       ),
       step(
