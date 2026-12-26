@@ -35,6 +35,8 @@ Otwórz <http://localhost:8080>. Usługi:
 | `worker` | proces tła tego samego monolitu: dostarcza outbox i wykonuje zadania z kolejki w PostgreSQL ([docs/18](docs/18_PLATFORM_SERVICES.md)); można uruchomić kilka instancji |
 | `web` | nginx z buildem React; jeden origin dla UI i API (`/api` jest proxowane do `api`) |
 
+Zajęte porty: ustaw inne w `infra/compose/.env` (`AFTORY_HTTP_PORT`, `AFTORY_OIDC_PORT`, `AFTORY_DB_PORT`). Adres logowania idzie za `AFTORY_OIDC_PORT`. Wybierz port, na którym nie działała wcześniej inna aplikacja PWA: jej service worker zostaje w przeglądarce i pokazuje tamtą aplikację, choć port należy już do Aftory.
+
 Zatrzymanie: `docker compose -f infra/compose/compose.yaml down` (dodaj `-v`, aby usunąć dane bazy).
 
 ### Logowanie (Keycloak, PSCP-005)
@@ -46,7 +48,7 @@ docker compose -f infra/compose/compose.yaml --profile oidc up --build -d
 docker compose -f infra/compose/compose.yaml exec api dotnet Aftory.Api.dll create-tenant demo "Demo Software"
 ```
 
-Komenda wypisuje jednorazowy link `/invite#token=...`. Otwórz `http://localhost:8080` + ten link, zaloguj się jako `alice` (hasło z `AFTORY_DEV_USER_PASSWORD`) i przyjmij zaproszenie; alice zostaje administratorem organizacji. Kolejne osoby (`sam`, `olga`) zapraszasz w UI: Członkowie → Zaproś członka. Konsola Keycloak: <http://localhost:8081> (`admin` / `KEYCLOAK_ADMIN_PASSWORD`). Bez profilu `oidc` i z pustym `AFTORY_OIDC_AUTHORITY` UI pokazuje ekran logowania, a API odpowiada 503 na `/api/v1/auth/login`. Model tożsamości i tenantów: [docs/17](docs/17_IDENTITY_TENANCY.md).
+Komenda wypisuje jednorazowy link `/invite#token=...`. Otwórz `http://localhost:8080` + ten link, zaloguj się jako `alice` (hasło z `AFTORY_DEV_USER_PASSWORD`) i przyjmij zaproszenie; alice zostaje administratorem organizacji. Konta mają stałe identyfikatory, więc odtworzenie kontenera Keycloak nie odbiera im dostępu. Kolejne osoby (`sam`, `olga`) zapraszasz w UI: Członkowie → Zaproś członka. Konsola Keycloak: <http://localhost:8081> (`admin` / `KEYCLOAK_ADMIN_PASSWORD`). Bez profilu `oidc` i z pustym `AFTORY_OIDC_AUTHORITY` UI pokazuje ekran logowania, a API odpowiada 503 na `/api/v1/auth/login`. Model tożsamości i tenantów: [docs/17](docs/17_IDENTITY_TENANCY.md).
 
 ## Praca nad kodem
 

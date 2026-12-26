@@ -125,6 +125,7 @@ Nie przenosić tutaj prac tylko dlatego, że istnieje PoC.
 | PSCP-150 | Przepływy „gdy… to…” | 2026-12-25 | PR #139 | Decyzja właściciela 2026-12-25. „Kampania” z planu to szkic komunikatu do klientów: zakres kampanii zatwierdza człowiek. [docs/103](docs/103_FLOWS.md). Dowody: opis PR #139 |
 | PSCP-151 | Strona: „Planer luk” wraca do menu, nowe funkcje na stronie Produkt i w spisie funkcji | 2026-12-25 | PR #139 | Decyzja właściciela 2026-12-25 (planer ma być widoczny, a aplikacja, demo i strona spójne). Dowody: opis PR #139 |
 | PSCP-152 | Porównywanie wersji Maven i PyPI: biuletyny i próba alarmowa oceniają zakresy bibliotek Java i Python | 2026-12-25 | PR #140 | Kolejna luka wybrana przez Claude na polecenie właściciela z 2026-12-25. [docs/68](docs/68_ADVISORY_MONITORING.md) §3. Dowody: opis PR #140 |
+| PSCP-153 | Lokalny stos: port logowania w jednym miejscu i stałe konta | 2026-12-26 | PR #141 | Zgłoszenie właściciela 2026-12-26: port 8081 należał do innej aplikacji. Dowody: opis PR #141 |
 
 ## Kontekst prac R&D poprzedzających MVP
 

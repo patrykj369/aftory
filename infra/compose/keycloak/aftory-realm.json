@@ -61,6 +61,7 @@
   ],
   "users": [
     {
+      "id": "a0000000-0000-4000-8000-000000000001",
       "username": "alice",
       "email": "alice@example.test",
       "emailVerified": true,
@@ -76,6 +77,7 @@
       ]
     },
     {
+      "id": "a0000000-0000-4000-8000-000000000002",
       "username": "sam",
       "email": "sam@example.test",
       "emailVerified": true,
@@ -94,6 +96,7 @@
       ]
     },
     {
+      "id": "a0000000-0000-4000-8000-000000000003",
       "username": "olga",
       "email": "olga@example.test",
       "emailVerified": true,
