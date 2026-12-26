@@ -19,6 +19,7 @@ COPY src/Domain src/Domain
 COPY contracts/schemas/vendor contracts/schemas/vendor
 COPY contracts/schemas/findings-import.v1.schema.json contracts/schemas/ingest-event.v1.schema.json contracts/schemas/common.v1.schema.json contracts/schemas/
 COPY contracts/csv/columns.v1.json contracts/csv/columns.v1.json
+COPY assets/wordmark/aftory-light.svg assets/wordmark/aftory-light.svg
 COPY src/Infrastructure src/Infrastructure
 COPY src/${PROJECT} src/${PROJECT}
 COPY CHANGELOG.md ./

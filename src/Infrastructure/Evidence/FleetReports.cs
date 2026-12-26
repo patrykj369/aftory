@@ -372,7 +372,11 @@ public sealed class FleetReports(AftoryDbContext db, FleetEvaluator fleet, Notif
         return csv.ToString();
     }
 
-    /// <summary>A printable page (T-SEC-05) in the reader's language.</summary>
+    /// <summary>
+    /// A printable page (T-SEC-05) in the reader's language: a cover, a summary, the states, the releases in use, what has to be
+    /// updated, what is not known, every installation, and the basis of the report. A scope without installations says that it
+    /// confirms nothing; it never prints empty sections that could be read as good news.
+    /// </summary>
     public static string Html(FleetReportDocument d, string sha256, string language = ReportWords.DefaultLanguage)
     {
         var w = new ReportWords(language);
@@ -380,11 +384,164 @@ public sealed class FleetReports(AftoryDbContext db, FleetEvaluator fleet, Notif
         var c = new ReportPage(w, $"{w.T("Aftory installation report", "Raport Aftory o instalacjach")} · {scope}");
         c.Title(w.T("Installation report", "Raport o instalacjach"));
         c.Muted(scope);
-        c.Statement(w.T(d.Statement, StatementPl));
-        c.Facts(
+        c.CoverFacts(
         [
             (w.T("Evidence evaluated at", "Stan dowodów na"), ReportWords.Time(d.Basis.EvaluatedAt)),
             (w.T("Report generated at", "Raport wygenerowano"), ReportWords.Time(d.GeneratedAt)),
+            (w.T("Origin", "Pochodzenie"), w.Code("trigger", d.Trigger) + (d.Schedule is { } named ? $": {named.Name}" : "")),
+        ]);
+
+        c.Heading(w.T("Summary", "Podsumowanie"));
+        if (d.Totals.Installations == 0)
+        {
+            c.Lead(w.T("There are no installations in this scope, so the report confirms nothing.",
+                "W tym zakresie nie ma żadnej instalacji, więc raport niczego nie potwierdza."));
+            c.Text(w.T("Add installations in Aftory or choose a wider scope, then make the report again.",
+                "Dodaj instalacje w Aftory albo wybierz szerszy zakres i utwórz raport ponownie."));
+        }
+        else
+        {
+            Summary(c, w, d);
+            States(c, w, d.Totals);
+            Adoption(c, w, d.Adoption);
+            Backlog(c, w, d);
+            Unknowns(c, w, d);
+            c.Heading(w.T("All installations in scope", "Wszystkie instalacje w zakresie"));
+            Rows(c, w, d.Installations);
+        }
+
+        Basis(c, w, d, sha256);
+        c.Footer(w.Footer);
+        return c.ToHtml();
+    }
+
+    private static void Summary(ReportPage c, ReportWords w, FleetReportDocument d)
+    {
+        var t = d.Totals;
+        var unknown = d.Uncertainty.UpdateUnknown;
+        c.Lead(w.T($"The report covers {Installations(w, t.Installations)} and {Servers(w, t.NodesInScope)}.",
+                $"Raport obejmuje {Installations(w, t.Installations)} i {Servers(w, t.NodesInScope)}.")
+            + (unknown == 0 ? "" : " " + w.T($"Whether an update is needed is not known for {N(unknown)} of them.",
+                $"Dla {N(unknown)} instalacji nie wiadomo, czy wymagają aktualizacji."))
+            + (d.Basis.Truncated
+                ? " " + w.T($"The scope is larger: only the first {N(d.Basis.MaxInstallations)} installations were evaluated.",
+                    $"Zakres jest większy: oceniono tylko pierwsze {N(d.Basis.MaxInstallations)} instalacji.")
+                : ""));
+        var of = w.T($"of {N(t.Installations)}", $"z {N(t.Installations)}");
+        ReportFigure Figure(string label, int count, ReportTone tone = ReportTone.None) => new(label, N(count), of, count > 0 ? tone : ReportTone.None);
+        c.Figures(
+        [
+            Figure(w.Code("update", "overdue"), t.Update.GetValueOrDefault("overdue"), ReportTone.Critical),
+            Figure(w.Code("support", "eol"), t.Support.GetValueOrDefault("eol"), ReportTone.Critical),
+            Figure(w.Code("update", "update_due"), t.Update.GetValueOrDefault("update_due")),
+            Figure(w.T("Without current evidence on every server", "Bez aktualnego dowodu na każdym serwerze"), d.Uncertainty.InstallationsWithoutCurrentEvidence),
+            new(w.T("Servers with current verified evidence", "Serwery z aktualnym zweryfikowanym dowodem"), N(t.NodesFresh),
+                w.T($"of {N(t.NodesInScope)}", $"z {N(t.NodesInScope)}")),
+        ]);
+        c.Statement(w.T(d.Statement, StatementPl));
+    }
+
+    private static void States(ReportPage c, ReportWords w, FleetReportTotals totals)
+    {
+        c.Heading(w.T("State of the installations", "Stan instalacji"));
+        (string, IReadOnlyList<ReportShare>) Group(string title, string group, IReadOnlyDictionary<string, int> counts) =>
+            (title, [.. counts.Select(x => new ReportShare(w.Code(group, x.Key), x.Value, Tone(group, x.Key)))]);
+        c.Shares(
+        [
+            Group(w.T("Update", "Aktualizacja"), "update", totals.Update), Group(w.T("Evidence", "Dowody"), "freshness", totals.Freshness),
+            Group(w.T("Version consistency", "Spójność wersji"), "consistency", totals.Consistency), Group(w.T("Support", "Wsparcie"), "support", totals.Support),
+        ]);
+    }
+
+    private static void Adoption(ReportPage c, ReportWords w, IReadOnlyList<FleetReportAdoption> adoption)
+    {
+        c.Heading(w.T("Versions in use", "Wersje w użyciu"));
+        foreach (var a in adoption)
+        {
+            c.Subheading(a.Product);
+            c.Muted(string.Join(" · ", new[]
+            {
+                a.Channel is null ? w.T("no lifecycle policy", "bez polityki cyklu życia") : w.T("channel ", "kanał ") + a.Channel,
+                w.T($"known servers: {N(a.NodesKnown)} of {N(a.NodesInScope)}", $"znane serwery: {N(a.NodesKnown)} z {N(a.NodesInScope)}"),
+                a.RecommendedRelease is { } target ? w.T("recommended release: ", "zalecane wydanie: ") + target : "",
+                a.UpdateDeadline is { } deadline ? w.T("deadline ", "termin ") + ReportWords.Time(deadline) : "",
+            }.Where(x => x.Length > 0)));
+            var unknown = a.NodesInScope - a.NodesKnown;
+            c.Table([new(w.T("Release", "Wydanie")), new(w.T("Support", "Wsparcie")), new(w.T("Installations", "Instalacje"), Number: true),
+                    new(w.T("Servers", "Serwery"), Number: true), new(w.T("Share of servers", "Udział serwerów"), Number: true)],
+            [
+                .. a.Releases.Select(r => new ReportCell[]
+                {
+                    new(r.Release, r.Recommended ? w.T("Recommended", "Zalecane") : null, Strong: true), Support(w, r.Support, r.SupportUntil), new(N(r.Installations)),
+                    new(N(r.Nodes)), new(ReportPage.Percent(r.Nodes, a.NodesInScope)),
+                }),
+                [new(w.T("Not known", "Nieznane")), new(""), new(""), new(N(unknown)), new(ReportPage.Percent(unknown, a.NodesInScope))],
+            ]);
+        }
+    }
+
+    private static void Backlog(ReportPage c, ReportWords w, FleetReportDocument d)
+    {
+        c.Heading(w.T("Due for an update", "Do aktualizacji"));
+        if (d.Backlog.Count > 0)
+        {
+            c.Muted(w.T("Overdue updates, releases past their end of support and updates with a deadline ahead, the most urgent first.",
+                "Aktualizacje po terminie, wydania po końcu wsparcia i aktualizacje przed terminem, od najpilniejszych."));
+            Rows(c, w, d.Backlog);
+            return;
+        }
+
+        var unknown = d.Uncertainty.UpdateUnknown;
+        c.Text(unknown == 0
+            ? w.T("Nothing has to move under the policy in force.", "Według obowiązującej polityki nic nie wymaga aktualizacji.")
+            : unknown == d.Totals.Installations
+                ? w.T("The update state of every installation is unknown, so nothing can be said about updates.",
+                    "Stan aktualizacji wszystkich instalacji jest nieznany, więc nie da się powiedzieć, czy coś wymaga aktualizacji.")
+                : w.T($"No installation with a known state has to move. The state of {N(unknown)} is unknown.",
+                    $"Żadna instalacja o znanym stanie nie wymaga aktualizacji. Stan nieznany: {N(unknown)}."));
+    }
+
+    private static void Unknowns(ReportPage c, ReportWords w, FleetReportDocument d)
+    {
+        var u = d.Uncertainty;
+        c.Heading(w.T("What is not known", "Czego nie wiadomo"));
+        c.Facts(
+        [
+            (w.T("Installations without current evidence on every server", "Instalacje bez aktualnego dowodu na każdym serwerze"), N(u.InstallationsWithoutCurrentEvidence)),
+            (w.T("Unknown servers", "Nieznane serwery"), N(u.NodesUnknown)),
+            (w.T("Installations with an unknown update state", "Instalacje z nieznanym stanem aktualizacji"), N(u.UpdateUnknown)),
+            (w.T("Installations with unknown support", "Instalacje z nieznanym wsparciem"), N(u.SupportUnknown)),
+        ]);
+        if (d.Gaps.Count == 0)
+        {
+            c.Text(w.T("Every server in scope has current verified evidence.", "Każdy serwer w zakresie ma aktualny zweryfikowany dowód."));
+            return;
+        }
+
+        if (u.GapReasons.Count > 0)
+        {
+            c.Table([new(w.T("Missing data", "Brakujące dane")), new(w.T("Installations", "Instalacje"), Number: true)],
+                [.. u.GapReasons.OrderByDescending(g => g.Value).Select(g => new ReportCell[] { new(w.Code("fleet", g.Key)), new(N(g.Value)) })]);
+        }
+
+        c.Subheading(w.T("Installations with missing data", "Instalacje z brakującymi danymi"));
+        c.Table([new(w.T("Installation", "Instalacja")), new(w.T("Product", "Produkt")), new(w.T("Evidence", "Dowody")), new(w.T("Missing data", "Brakujące dane"))],
+            [.. d.Gaps.Select(r => new[] { Name(r), Product(r, w), Evidence(r, w), Reasons(w, r.Reasons.Where(FleetReasons.IsGap)) })]);
+    }
+
+    private static void Basis(ReportPage c, ReportWords w, FleetReportDocument d, string sha256)
+    {
+        c.Heading(w.T("Basis of the report", "Podstawa raportu"));
+        if (d.Totals.Installations == 0)
+        {
+            c.Statement(w.T(d.Statement, StatementPl));
+        }
+
+        c.Facts(
+        [
+            (w.T("Scope", "Zakres"), d.Basis.Truncated
+                ? w.T($"cut to the first {N(d.Basis.MaxInstallations)} installations", $"ucięty do pierwszych {N(d.Basis.MaxInstallations)} instalacji")
+                : w.T("complete", "pełny")),
             (w.T("Origin", "Pochodzenie"), d.Schedule is { } s
                 ? $"{w.Code("trigger", d.Trigger)}: {s.Name} ({w.Code("cadence", s.Cadence)}, {s.TimeZone}), {w.T("due", "termin")} {ReportWords.Time(s.ScheduledFor)}"
                 : w.Code("trigger", d.Trigger)),
@@ -393,89 +550,52 @@ public sealed class FleetReports(AftoryDbContext db, FleetEvaluator fleet, Notif
                 ? "—"
                 : string.Join(", ", d.Basis.LifecyclePolicies.Select(p => $"{p.Product}: {(p.Revision is { } r ? N(r) : w.None)}"))),
             (w.T("Algorithm", "Algorytm"), d.Basis.Algorithm),
-            (w.T("Scope", "Zakres"), d.Basis.Truncated
-                ? w.T($"cut to the first {N(d.Basis.MaxInstallations)} installations", $"ucięty do pierwszych {N(d.Basis.MaxInstallations)} instalacji")
-                : w.T("complete", "pełny")),
             (w.T("Report id", "Identyfikator raportu"), d.ReportId.ToString()),
             (w.T("SHA-256 of the JSON report", "SHA-256 raportu JSON"), sha256),
         ]);
-
-        c.Heading(w.T("Totals", "Liczby"));
-        c.Text(w.T($"Installations in scope: {N(d.Totals.Installations)}. Servers with current verified evidence: {N(d.Totals.NodesFresh)} of {N(d.Totals.NodesInScope)}.",
-            $"Instalacje w zakresie: {N(d.Totals.Installations)}. Serwery z aktualnym zweryfikowanym dowodem: {N(d.Totals.NodesFresh)} z {N(d.Totals.NodesInScope)}."));
-        foreach (var (title, group, counts) in new[]
-                 {
-                     (w.T("Update state", "Stan aktualizacji"), "update", d.Totals.Update), (w.T("Support", "Wsparcie"), "support", d.Totals.Support),
-                     (w.T("Evidence freshness", "Aktualność dowodów"), "freshness", d.Totals.Freshness),
-                     (w.T("Version consistency", "Spójność wersji"), "consistency", d.Totals.Consistency),
-                 })
-        {
-            c.Table([title, .. counts.Keys.Select(k => w.Code(group, k))], [], [[w.T("installations", "instalacje"), .. counts.Values.Select(N)]]);
-        }
-
-        c.Heading(w.T("Uncertainty", "Czego nie wiadomo"));
-        c.Text(w.T($"Installations without current evidence on every server: {N(d.Uncertainty.InstallationsWithoutCurrentEvidence)}. Unknown servers: {N(d.Uncertainty.NodesUnknown)}. " +
-                $"Installations with an unknown update state: {N(d.Uncertainty.UpdateUnknown)}, with unknown support: {N(d.Uncertainty.SupportUnknown)}.",
-            $"Instalacje bez aktualnego dowodu na każdym serwerze: {N(d.Uncertainty.InstallationsWithoutCurrentEvidence)}. Nieznane serwery: {N(d.Uncertainty.NodesUnknown)}. " +
-                $"Instalacje z nieznanym stanem aktualizacji: {N(d.Uncertainty.UpdateUnknown)}, z nieznanym wsparciem: {N(d.Uncertainty.SupportUnknown)}."));
-        if (d.Uncertainty.GapReasons.Count > 0)
-        {
-            c.Table([w.T("Missing data", "Brakujące dane"), w.T("Installations", "Instalacje")], [], [.. d.Uncertainty.GapReasons.Select(g => new[] { w.Code("fleet", g.Key), N(g.Value) })]);
-        }
-
-        c.Heading(w.T("Release adoption", "Które wydania działają"));
-        if (d.Adoption.Count == 0)
-        {
-            c.Muted(w.T("No installations in scope.", "Brak instalacji w zakresie."));
-        }
-
-        foreach (var a in d.Adoption)
-        {
-            c.Text(string.Join(" · ", new[]
-            {
-                a.Product, a.Channel is null ? w.T("no lifecycle policy", "bez polityki cyklu życia") : w.T("channel ", "kanał ") + a.Channel,
-                w.T($"known servers: {N(a.NodesKnown)} of {N(a.NodesInScope)}", $"znane serwery: {N(a.NodesKnown)} z {N(a.NodesInScope)}"),
-                a.UpdateDeadline is { } deadline ? w.T("deadline ", "termin ") + ReportWords.Time(deadline) : "",
-            }.Where(x => x.Length > 0)));
-            c.Table([w.T("Release", "Wydanie"), w.T("Servers", "Serwery"), w.T("Installations", "Instalacje"), w.T("Support", "Wsparcie"), w.T("Recommended", "Zalecane")], [],
-            [
-                .. a.Releases.Select(r => new[]
-                {
-                    r.Release, N(r.Nodes), N(r.Installations), w.Code("support", r.Support) + (r.SupportUntil is { } until ? $" ({ReportWords.Time(until)})" : ""),
-                    r.Recommended ? w.T("yes", "tak") : "",
-                }),
-                [w.T("not known", "nieznane"), N(a.NodesInScope - a.NodesKnown), "", "", ""],
-            ]);
-        }
-
-        Rows(c, w, w.T("Update backlog", "Zaległe aktualizacje"), d.Backlog,
-            w.T("Nothing has to move under the policy in force.", "Według obowiązującej polityki nic nie wymaga aktualizacji."));
-        Rows(c, w, w.T("Missing data", "Brakujące dane"), d.Gaps,
-            w.T("Every server in scope has current verified evidence.", "Każdy serwer w zakresie ma aktualny zweryfikowany dowód."));
-        Rows(c, w, w.T("All installations in scope", "Wszystkie instalacje w zakresie"), d.Installations,
-            w.T("No installations in scope.", "Brak instalacji w zakresie."));
-        c.Muted(w.Footer);
-        return c.ToHtml();
     }
 
-    private static void Rows(ReportPage c, ReportWords w, string title, IReadOnlyList<FleetReportRow> rows, string empty)
-    {
-        c.Heading(title);
-        if (rows.Count == 0)
-        {
-            c.Muted(empty);
-            return;
-        }
-
-        c.Table([w.T("Installation", "Instalacja"), w.T("Customer · product", "Klient · produkt"), w.T("Update", "Aktualizacja"), w.T("Support", "Wsparcie"),
-                w.T("Evidence", "Dowody"), w.T("Servers", "Serwery"), w.T("Deadline", "Termin"), w.T("Target", "Cel"), w.T("Reasons", "Powody")], [],
+    private static void Rows(ReportPage c, ReportWords w, IReadOnlyList<FleetReportRow> rows) =>
+        c.Table([new(w.T("Installation", "Instalacja")), new(w.T("Product", "Produkt")), new(w.T("Update", "Aktualizacja")), new(w.T("Support", "Wsparcie")),
+                new(w.T("Evidence", "Dowody")), new(w.T("Version consistency", "Spójność wersji")), new(w.T("Target release", "Docelowe wydanie")),
+                new(w.T("Reasons", "Powody"))],
             [.. rows.Select(r => new[]
             {
-                r.ExternalId, $"{r.Customer} · {r.Product}{(r.Channel is null ? "" : " · " + r.Channel)}", w.Code("update", r.Update), w.Code("support", r.Support),
-                $"{w.Code("freshness", r.Freshness)} ({N(r.NodesFresh)}/{N(r.NodesInScope)})", w.Code("consistency", r.Consistency), ReportWords.Time(r.UpdateDeadline),
-                r.RecommendedRelease ?? "—", string.Join("\n", r.Reasons.Select(x => w.Code("fleet", x))),
+                Name(r), Product(r, w),
+                new(w.Code("update", r.Update), r.UpdateDeadline is { } deadline ? w.T("deadline ", "termin ") + ReportWords.Day(deadline) : null, Tone("update", r.Update)),
+                Support(w, r.Support, r.SupportUntil), Evidence(r, w),
+                new(w.Code("consistency", r.Consistency), Tone: Tone("consistency", r.Consistency)), new(r.RecommendedRelease ?? "—"),
+                Reasons(w, r.Reasons.Where(x => !Quiet.Contains(x))),
             })]);
-    }
+
+    /// <summary>Reasons that only repeat a state in other words, left out of the page as in the application; the JSON and the CSV have them all.</summary>
+    private static readonly string[] Quiet =
+        ["all_nodes_fresh", "single_release", "recommended_release", "allowed_release", "no_support_end_announced"];
+
+    private static ReportCell Name(FleetReportRow r) => new(r.ExternalId, r.Customer, Strong: true);
+
+    private static ReportCell Product(FleetReportRow r, ReportWords w) => new(r.Product, r.Channel is null ? null : w.T("channel ", "kanał ") + r.Channel);
+
+    private static ReportCell Evidence(FleetReportRow r, ReportWords w) => new(w.Code("freshness", r.Freshness),
+        w.T($"servers: {N(r.NodesFresh)} of {N(r.NodesInScope)}", $"serwery: {N(r.NodesFresh)} z {N(r.NodesInScope)}"), Tone("freshness", r.Freshness));
+
+    private static ReportCell Support(ReportWords w, string state, DateTimeOffset? until) =>
+        new(w.Code("support", state), until is { } at ? w.T("until ", "do ") + ReportWords.Day(at) : null, Tone("support", state));
+
+    private static ReportCell Reasons(ReportWords w, IEnumerable<string> reasons) => new(string.Join("\n", reasons.Select(x => w.Code("fleet", x))));
+
+    private static string Installations(ReportWords w, int n) => w.Count(n, ("installation", "installations"), ("instalację", "instalacje", "instalacji"));
+
+    private static string Servers(ReportWords w, int n) => w.Count(n, ("server", "servers"), ("serwer", "serwery", "serwerów"));
+
+    /// <summary>The same meaning of colours as in the application (docs/63 §13): red only for overdue and past the end of support.</summary>
+    private static ReportTone Tone(string group, string state) => (group, state) switch
+    {
+        ("update", "overdue") or ("support", "eol") => ReportTone.Critical,
+        ("update", "current" or "allowed") or ("support", "supported") or ("freshness", "fresh") or ("consistency", "consistent") => ReportTone.Good,
+        ("update", "excepted" or "update_due") or ("freshness", "stale" or "conflict" or "unverified") or ("consistency", "rollout" or "divergent") => ReportTone.Review,
+        _ => ReportTone.Unknown,
+    };
 
     private static string W<T>(T value) where T : struct, Enum => SnakeEnumPublic.ToWire(value);
 
