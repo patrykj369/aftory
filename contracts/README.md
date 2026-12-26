@@ -11,7 +11,7 @@ Jedno źródło prawdy dla wszystkiego, co przekracza granicę systemu: API HTTP
 | [schemas/signed-report.v1.schema.json](schemas/signed-report.v1.schema.json) | Koperta podpisanego raportu offline `POST /offline-reports`: id klucza, payload, podpis ECDSA P-256 | FR-047, docs/60 |
 | [schemas/common.v1.schema.json](schemas/common.v1.schema.json) | Wspólne typy: identyfikator zewnętrzny, czas, digest, MVID, artefakt | — |
 | [collector/](collector/) | Zestaw zgodności Collector SDK (`run.mjs`, scenariusze, wpis na SDK) i skrót drzewa plików źródłowych z wartościami wzorcowymi (PSCP-105–110) | FR-076–079, ADR-033, docs/85–90 |
-| [csv/](csv/) | Szablony `customers`, `installations`, `nodes` i reguły kolumn (`columns.v1.json`) | FR-020–023, T-SEC-05 |
+| [csv/](csv/) | Szablony (te same kolumny w CSV i w pliku Excel) `customers`, `installations`, `nodes` i reguły kolumn (`columns.v1.json`) | FR-020–023, T-SEC-05 |
 | [fixtures/](fixtures/) | Przykłady poprawne i niepoprawne; `invalid/index.json` mówi, dlaczego każdy ma zostać odrzucony | — |
 
 SBOM nie ma tu własnego schematu: obowiązują oficjalne schematy CycloneDX 1.6 i 1.7 (JSON i XSD), przypięte w [schemas/vendor/cyclonedx](schemas/vendor/cyclonedx/README.md) (PSCP-011, PSCP-060), oraz SPDX 2.2 i 2.3 JSON w [schemas/vendor/spdx](schemas/vendor/spdx/README.md) (PSCP-060; tag-value jest tłumaczony na JSON).

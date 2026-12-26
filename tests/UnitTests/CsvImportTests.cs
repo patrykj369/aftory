@@ -126,6 +126,20 @@ public class CsvImportTests
         Assert.Equal("too_many_rows", Assert.Single(CsvTemplates.Validate(Spec, "customers", Csv(body.ToString())).Errors).Code);
     }
 
+    [Theory]
+    [InlineData("customers")]
+    [InlineData("installations")]
+    [InlineData("nodes")]
+    public void A_file_separated_by_semicolons_reads_the_same(string file)
+    {
+        var commas = Encoding.UTF8.GetString(Fixture("csv", $"{file}.v1.csv"));
+
+        var result = CsvTemplates.Validate(Spec, file, Csv(commas.Replace(',', ';')));
+
+        Assert.Empty(result.Errors);
+        Assert.Equal(CsvTemplates.Validate(Spec, file, Csv(commas)).Records.Select(r => r.Values), result.Records.Select(r => r.Values));
+    }
+
     [Fact]
     public void Existing_records_are_matched_by_id_only_and_classified()
     {

@@ -210,7 +210,7 @@ export interface InstallationImport {
   sourceId: string | null;
 }
 
-/** Uploads the CSV files for a preview; nothing is written to the installed base yet. */
+/** Uploads the Excel or CSV files for a preview; nothing is written to the installed base yet. */
 export const previewImport = (tenantId: string, files: Partial<Record<ImportFile, File>>) => {
   const form = new FormData();
   for (const name of importFiles) {
@@ -228,9 +228,9 @@ export const listImports = (tenantId: string, signal?: AbortSignal) => api<{ ite
 export const commitImport = (tenantId: string, importId: string) =>
   api<{ import: InstallationImport }>(`/installation-imports/${enc(importId)}/commit`, { method: 'POST', tenantId });
 
-/** Saves the header-only template; fetched with the tenant header like every other call. */
-export async function downloadTemplate(tenantId: string, file: ImportFile) {
-  const response = await fetch(`/api/v1/installation-imports/templates/${file}.csv`, {
+/** Saves the empty template, Excel for people or CSV for systems; fetched with the tenant header like every other call. */
+export async function downloadTemplate(tenantId: string, file: ImportFile, format: 'xlsx' | 'csv', lang: string) {
+  const response = await fetch(`/api/v1/installation-imports/templates/${file}.${format}?lang=${lang}`, {
     credentials: 'same-origin',
     headers: { 'X-Aftory-Tenant': tenantId },
   });
@@ -238,7 +238,7 @@ export async function downloadTemplate(tenantId: string, file: ImportFile) {
   const url = URL.createObjectURL(await response.blob());
   const a = document.createElement('a');
   a.href = url;
-  a.download = `${file}.csv`;
+  a.download = `${file}.${format}`;
   a.click();
   URL.revokeObjectURL(url);
 }

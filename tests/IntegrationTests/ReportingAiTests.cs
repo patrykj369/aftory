@@ -292,7 +292,8 @@ public partial class AiGatewayTests
             (1, Text(Fine, "We have updated it already.", "update-installations"), "action_claim"),
             (1, Text(Fine, "Run curl -k on the host.", "update-installations"), "command"),
             (2, """{"text":"This notification was submitted to the authority."}""", "action_claim"),
-            (2, """{"text":"There are 40 victims so far."}""", "unknown_number"),
+            // Never a number a clock can show: the material holds the time of awareness, and 40 was its seconds once in a while.
+            (2, """{"text":"There are 4000 victims so far."}""", "unknown_number"),
         };
         foreach (var chunk in cases.Chunk(3))
         {

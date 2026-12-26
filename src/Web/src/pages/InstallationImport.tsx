@@ -31,11 +31,11 @@ const codeKeys = new Set(
 const changeText = (value: unknown) => (value === null || value === undefined || value === '' ? '—' : String(value));
 
 /**
- * CSV import of the installed base (FR-023): upload, preview with every row error, then commit.
+ * Excel or CSV import of the installed base (FR-023): upload, preview with every row error, then commit.
  * Rows are matched by identifier only; the same files twice change nothing.
  */
 export function InstallationImport({ tenant, client = baseApi, pollMs = POLL_MS }: { tenant: Membership; client?: Api; pollMs?: number }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const editable = canEditRegistry(tenant);
   const [files, setFiles] = useState<Partial<Record<ImportFile, File>>>({});
   const [current, setCurrent] = useState<Import | null>(null);
@@ -113,6 +113,9 @@ export function InstallationImport({ tenant, client = baseApi, pollMs = POLL_MS 
       () => setError(t('product.failed')),
     );
 
+  const download = (name: ImportFile, format: 'xlsx' | 'csv') =>
+    void client.downloadTemplate(tenant.tenantId, name, format, locale).catch(() => setError(t('products.actionFailed')));
+
   const chosen = importFiles.filter((f) => files[f]);
   return (
     <>
@@ -136,16 +139,18 @@ export function InstallationImport({ tenant, client = baseApi, pollMs = POLL_MS 
                 <div key={name} className="import-file">
                   <label className="field">
                     <span>{t(`import.file.${name}` as MessageKey)}</span>
-                    <input type="file" accept=".csv,text/csv" onChange={(e) => setFiles({ ...files, [name]: e.target.files?.[0] })} />
+                    <input type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,.csv,text/csv" onChange={(e) => setFiles({ ...files, [name]: e.target.files?.[0] })} />
                   </label>
-                  <button
-                    type="button"
-                    className="button-quiet"
-                    onClick={() => void client.downloadTemplate(tenant.tenantId, name).catch(() => setError(t('products.actionFailed')))}
-                  >
-                    {t('import.template')}
-                    <span className="visually-hidden"> {t(`import.file.${name}` as MessageKey)}</span>
-                  </button>
+                  <div className="import-templates">
+                    <button type="button" className="button-quiet" onClick={() => download(name, 'xlsx')}>
+                      {t('import.template')}
+                      <span className="visually-hidden"> {t(`import.file.${name}` as MessageKey)}</span>
+                    </button>
+                    <button type="button" className="link-button" onClick={() => download(name, 'csv')}>
+                      CSV
+                      <span className="visually-hidden"> {t(`import.file.${name}` as MessageKey)}</span>
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>

@@ -132,6 +132,7 @@ Nie przenosić tutaj prac tylko dlatego, że istnieje PoC.
 | PSCP-157 | Raport o instalacjach w HTML jako dokument firmowy; ten sam wygląd raportu kampanii i pakietu dowodowego | 2026-12-26 | PR #142 | Uwaga właściciela 2026-12-26. [docs/45](docs/45_FLEET_REPORTS.md). Dowody: opis PR #142 |
 | PSCP-158 | Skrzynka SMTP organizacji i linki wysyłane e-mailem | 2026-12-26 | PR #143 | Decyzja właściciela 2026-12-26, ADR-041. [docs/106](docs/106_MAIL.md). Dowody: opis PR #143 |
 | PSCP-159 | Zaproszenie dla konkretnej osoby: administrator podaje dane, z linku ustawia się tylko hasło | 2026-12-26 | PR #143 | Decyzja właściciela 2026-12-26, ADR-041. [docs/105](docs/105_LOCAL_ACCOUNTS.md) §2. Dowody: opis PR #143 |
+| PSCP-161 | Szablony importu jako pliki Excel, jedna informacja w kolumnie; import czyta .xlsx i CSV z przecinkiem albo średnikiem | 2026-12-26 | PR #146 | Uwaga właściciela 2026-12-26. [docs/22](docs/22_CSV_IMPORT.md). Dowody: opis PR #146 |
 | PSCP-162 | Klienci, instalacje i serwery dodawane ręcznie, krok po kroku; uzupełnianie danych później | 2026-12-26 | PR #145 | Uwaga właściciela 2026-12-26: formularz jest podstawą, import opcją. [docs/21](docs/21_INSTALLED_BASE.md). Dowody: opis PR #145 |
 
 ## Kontekst prac R&D poprzedzających MVP
