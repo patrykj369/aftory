@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
 using Aftory.Domain.Campaigns;
+using Aftory.Domain.Identity;
 using Aftory.Domain.Platform;
 using Aftory.Domain.Time;
 using Aftory.Infrastructure.Evidence;
@@ -20,7 +21,7 @@ public sealed record ExpiringResult(Guid CampaignId, string VulnerabilityId, Gui
 public sealed record SourceAttention(Guid Id, string Name, string Status, string Issue, DateTimeOffset? LastSeenAt);
 
 public sealed record OverviewResult(IReadOnlyList<OverviewCampaign> Campaigns, bool Truncated, int ClosedCampaigns,
-    IReadOnlyDictionary<string, int> Totals, IReadOnlyList<ExpiringResult> Expiring, IReadOnlyList<SourceAttention> Sources, int FailingJobs,
+    IReadOnlyDictionary<string, int> Totals, IReadOnlyList<ExpiringResult> Expiring, IReadOnlyList<SourceAttention>? Sources, int FailingJobs,
     int DeadLetteredJobs, DateTimeOffset EvaluatedAt);
 
 /// <summary>
@@ -28,7 +29,7 @@ public sealed record OverviewResult(IReadOnlyList<OverviewCampaign> Campaigns, b
 /// results about to expire, sources that are silent or stopped, and failing jobs. Every number is computed now from
 /// the evidence engine, like the campaign screen, never from a cached summary.
 /// </summary>
-public sealed class Overview(AftoryDbContext db, CampaignClosure closure, IntegrationHealth health, IClock clock)
+public sealed class Overview(AftoryDbContext db, CampaignClosure closure, IntegrationHealth health, ITenantScope scope, IClock clock)
 {
     /// <summary>At most this many campaigns are evaluated for one overview; each one evaluates its whole scope.</summary>
     public const int MaxCampaigns = 25;
@@ -87,6 +88,13 @@ public sealed class Overview(AftoryDbContext db, CampaignClosure closure, Integr
         var ordered = rows.OrderByDescending(r => r.ReviewRequired).ThenByDescending(r => r.Status == "reopened")
             .ThenByDescending(r => r.Totals.GetValueOrDefault("affected")).ThenBy(r => r.DueAt ?? DateTimeOffset.MaxValue).ThenBy(r => r.Title, StringComparer.Ordinal)
             .ToList();
+
+        if (scope.Products is not null)
+        {
+            // Sources and jobs belong to the whole organisation (PSCP-149): the answer says that it leaves them out, not that all is well.
+            return new OverviewResult(ordered, candidates.Count > MaxCampaigns, all.Count(c => CampaignClosure.IsClosed(c.Status)), totals,
+                [.. expiring.OrderBy(e => e.ValidUntil).Take(expiringLimit)], null, 0, 0, now);
+        }
 
         // The same states the integration status shows (docs/40), limited to those that need someone.
         var sources = (await health.GetAsync(ct)).Sources.Where(h => SourceHealthStates.NeedsAttention(h.State)).Take(50).ToList();

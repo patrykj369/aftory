@@ -168,13 +168,15 @@ internal static class SourceEndpoints
                 await health.SourceAsync(sourceId, ct) is { } h ? Results.Ok(h) : Problems.NotFound())
             .WithName("GetSourceHealth").WithTags("Evidence sources").RequireTenant(Readers);
 
-        app.MapGet("/api/v1/evidence-policy", async (HttpResponse response, EvidencePolicies policies, CancellationToken ct) =>
+        app.MapGet("/api/v1/evidence-policy", async (HttpResponse response, MemberContext member, EvidencePolicies policies, CancellationToken ct) =>
             {
+                // The rules hold for every product; the notes are free text and may name products outside the member's limit (docs/104 §5).
+                PolicyDto Shown(PolicyDto policy) => member.Products is null ? policy : policy with { Note = null };
                 var current = await policies.CurrentAsync(ct);
                 response.Headers.ETag = Tag(current.Revision);
-                return TypedResults.Ok(new PolicyView(ToDto(current), (await policies.HistoryAsync(ct)).Select(ToDto).ToList()));
+                return TypedResults.Ok(new PolicyView(Shown(ToDto(current)), (await policies.HistoryAsync(ct)).Select(p => Shown(ToDto(p))).ToList()));
             })
-            .WithName("GetEvidencePolicy").WithTags("Evidence sources").RequireTenant(Readers);
+            .WithName("GetEvidencePolicy").WithTags("Evidence sources").RequireTenant(Readers).WithinProducts();
 
         app.MapPut("/api/v1/evidence-policy", async (PolicyBody body, HttpRequest request, HttpResponse response, MemberContext member,
                 EvidencePolicies policies, CancellationToken ct) =>

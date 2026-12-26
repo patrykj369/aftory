@@ -74,16 +74,16 @@ internal static class FindingEndpoints
                     _ => TypedResults.Accepted($"/api/v1/finding-imports/{result.Import!.Import.Id}", ToDto(result.Import)),
                 };
             })
-            .WithName("ImportFindings").WithTags("Findings and assessments").RequireTenant(Writers)
+            .WithName("ImportFindings").WithTags("Findings and assessments").RequireTenant(Writers).WithinProducts()
             .WithMetadata(new RequestSizeLimitAttribute(limit + 1));
 
         app.MapGet("/api/v1/releases/{releaseId:guid}/finding-imports", async (Guid releaseId, FindingImports imports, CancellationToken ct) =>
                 await imports.ImportsAsync(releaseId, ct) is { } list ? TypedResults.Ok(new { items = list.Select(ToDto).ToList() }) : Problems.NotFound())
-            .WithName("ListFindingImports").WithTags("Findings and assessments").RequireTenant(Roles.All);
+            .WithName("ListFindingImports").WithTags("Findings and assessments").RequireTenant(Roles.All).WithinProducts();
 
         app.MapGet("/api/v1/finding-imports/{importId:guid}", async (Guid importId, FindingImports imports, CancellationToken ct) =>
                 await imports.FindImportAsync(importId, ct) is { } view ? TypedResults.Ok(ToDto(view)) : Problems.NotFound())
-            .WithName("GetFindingImport").WithTags("Findings and assessments").RequireTenant(Roles.All);
+            .WithName("GetFindingImport").WithTags("Findings and assessments").RequireTenant(Roles.All).WithinProducts();
 
         app.MapGet("/api/v1/finding-imports/{importId:guid}/document", async (Guid importId, MemberContext member, FindingImports imports, AuditLog audit,
                 CancellationToken ct) =>
@@ -99,7 +99,7 @@ internal static class FindingEndpoints
                 await audit.AppendAsync("findings.downloaded", member.TenantId, Domain.Platform.AuditOutcome.Succeeded, "finding_import", importId.ToString(), ct: ct);
                 return TypedResults.Stream(stream, FindingImports.MediaType, $"findings-{import.DocumentSha256[..12]}.json");
             })
-            .WithName("DownloadFindingImport").WithTags("Findings and assessments").RequireTenant(Roles.All);
+            .WithName("DownloadFindingImport").WithTags("Findings and assessments").RequireTenant(Roles.All).WithinProducts();
 
         app.MapGet("/api/v1/releases/{releaseId:guid}/findings", async (Guid releaseId, string? severity, string? state, string? q, string? cursor, int? limit,
                 FindingImports imports, CancellationToken ct) =>
@@ -153,7 +153,7 @@ internal static class FindingEndpoints
                 var next = skip + items.Count < filtered ? Cursor.Encode((skip + items.Count).ToString(CultureInfo.InvariantCulture)) : null;
                 return TypedResults.Ok(new FindingPage(items.Select(ToDto).ToList(), summary, new ProductEndpoints.PageInfo(filtered, next)));
             })
-            .WithName("ListFindings").WithTags("Findings and assessments").RequireTenant(Roles.All);
+            .WithName("ListFindings").WithTags("Findings and assessments").RequireTenant(Roles.All).WithinProducts();
 
         return app;
     }

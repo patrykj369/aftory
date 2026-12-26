@@ -51,20 +51,20 @@ internal static class PlanEndpoints
                     _ => TypedResults.Accepted($"/api/v1/plans/{plan!.Id}", new PlanAccepted(ToDto(plan, null, full: false), PlatformEndpoints.ToDto(job!))),
                 };
             })
-            .WithName("ComputePlan").WithTags("Planner").RequireTenant(Writers);
+            .WithName("ComputePlan").WithTags("Planner").RequireTenant(Writers).WithinProducts();
 
         app.MapGet("/api/v1/campaigns/{campaignId:guid}/plans", async Task<IResult> (Guid campaignId, PlanService plans, CancellationToken ct) =>
             await plans.ListAsync(campaignId, ct) is { } list
                 ? TypedResults.Ok(new PlanListDto([.. list.Select(p => ToDto(p, null, full: false))]))
                 : Problems.NotFound())
-            .WithName("ListCampaignPlans").WithTags("Planner").RequireTenant(Roles.All);
+            .WithName("ListCampaignPlans").WithTags("Planner").RequireTenant(Roles.All).WithinProducts();
 
         app.MapGet("/api/v1/plans/{planId:guid}", async (Guid planId, PlanService plans, CancellationToken ct) =>
             {
                 var plan = await plans.FindAsync(planId, ct);
                 return plan is null ? Problems.NotFound() : TypedResults.Ok(ToDto(plan, await plans.IsStaleAsync(plan, ct), full: true));
             })
-            .WithName("GetPlan").WithTags("Planner").RequireTenant(Roles.All);
+            .WithName("GetPlan").WithTags("Planner").RequireTenant(Roles.All).WithinProducts();
 
         app.MapPost("/api/v1/plans/{planId:guid}/approve", async (Guid planId, MemberContext member, PlanService plans, CancellationToken ct) =>
             {
@@ -78,11 +78,11 @@ internal static class PlanEndpoints
                         [.. approval.Tasks.Select(CampaignEndpoints.ToDto)], approval.Created, approval.Reused)),
                 };
             })
-            .WithName("ApprovePlan").WithTags("Planner").RequireTenant(Writers);
+            .WithName("ApprovePlan").WithTags("Planner").RequireTenant(Writers).WithinProducts();
 
         app.MapGet("/api/v1/planner", async (bool? allowCustomerContact, bool? allowOfflineReports, CompanyPlanner planner, CancellationToken ct) =>
                 TypedResults.Ok(await planner.FindAsync(allowCustomerContact ?? false, allowOfflineReports ?? false, ct)))
-            .WithName("GetCompanyPlanner").WithTags("Planner").RequireTenant(Roles.All);
+            .WithName("GetCompanyPlanner").WithTags("Planner").RequireTenant(Roles.All).WithinProducts();
 
         app.MapPost("/api/v1/planner/approve", async (CompanyApprovalRequest input, MemberContext member, CompanyPlanner planner, CancellationToken ct) =>
             {
@@ -106,7 +106,7 @@ internal static class PlanEndpoints
         app.MapGet("/api/v1/drill/components", async (string? search, Drills drills, CancellationToken ct) =>
                 search is { Length: > 200 } ? Problems.Validation("search", "At most 200 characters.")
                     : TypedResults.Ok(new DrillComponentsDto(await drills.ComponentsAsync(search, 50, ct))))
-            .WithName("ListDrillComponents").WithTags("Planner").RequireTenant(Roles.All);
+            .WithName("ListDrillComponents").WithTags("Planner").RequireTenant(Roles.All).WithinProducts();
 
         app.MapGet("/api/v1/drill", async (string? ecosystem, string? name, string? introduced, string? fixedIn, bool? allowCustomerContact,
                 bool? allowOfflineReports, Drills drills, CancellationToken ct) =>
@@ -138,7 +138,7 @@ internal static class PlanEndpoints
 
                 return TypedResults.Ok(await drills.RunAsync(question, allowCustomerContact ?? false, allowOfflineReports ?? false, ct));
             })
-            .WithName("RunDrill").WithTags("Planner").RequireTenant(Roles.All);
+            .WithName("RunDrill").WithTags("Planner").RequireTenant(Roles.All).WithinProducts();
 
         return app;
     }

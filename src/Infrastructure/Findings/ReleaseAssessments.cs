@@ -3,9 +3,9 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Aftory.Domain.Findings;
-using Aftory.Domain.Identity;
 using Aftory.Domain.Platform;
 using Aftory.Domain.Time;
+using Aftory.Infrastructure.Identity;
 using Aftory.Infrastructure.Persistence;
 using Aftory.Infrastructure.Platform;
 using Microsoft.EntityFrameworkCore;
@@ -67,7 +67,7 @@ public sealed record LinkedAssessment(string VulnerabilityId, Assessment? Approv
 /// Operators, approved only by a Security Manager, and sent back to review when their basis changes.
 /// A missing, draft or review-required assessment counts as unknown everywhere (docs/05 §4.3).
 /// </summary>
-public sealed partial class ReleaseAssessments(AftoryDbContext db, ITenantScope scope, AuditLog audit, Outbox outbox, IClock clock, ExploitDataService exploitData,
+public sealed partial class ReleaseAssessments(AftoryDbContext db, TenantScope scope, AuditLog audit, Outbox outbox, IClock clock, ExploitDataService exploitData,
     VulnerabilityLinks links, JoinedVulnerabilities joined)
 {
     public const int MaxEvidenceRefs = 20;
@@ -190,7 +190,14 @@ public sealed partial class ReleaseAssessments(AftoryDbContext db, ITenantScope 
     private async Task<ReviseResult> ReviseOnceAsync(Guid releaseId, string vulnerabilityId, int expectedRevision, AssessmentInput input, Guid? actor,
         CancellationToken ct)
     {
-        var vulnerability = await db.Vulnerabilities.SingleOrDefaultAsync(v => v.Identifier == vulnerabilityId, ct);
+        // One record per identifier in the organisation, also when only products this member does not see have it so far:
+        // from this assessment on it belongs to theirs too, and the answer is the same either way.
+        Vulnerability? vulnerability;
+        using (scope.WholeOrganisation())
+        {
+            vulnerability = await db.Vulnerabilities.SingleOrDefaultAsync(v => v.Identifier == vulnerabilityId, ct);
+        }
+
         if (vulnerability is null)
         {
             // An assessment may come before any scanner reports the vulnerability (an advisory, a customer question).

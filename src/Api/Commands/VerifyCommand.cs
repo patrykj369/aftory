@@ -41,7 +41,7 @@ internal static class VerifyCommand
 
         await using var connection = new NpgsqlConnection(db.Database.GetConnectionString());
         await connection.OpenAsync();
-        await TenantSession.ApplyAsync(connection, null, null, crossTenant: true, CancellationToken.None);
+        await TenantSession.ApplyAsync(connection, null, null, crossTenant: true, null, CancellationToken.None);
         await using (var guards = new NpgsqlCommand("""
             SELECT count(*) FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace
              WHERE n.nspname = 'aftory' AND NOT t.tgisinternal

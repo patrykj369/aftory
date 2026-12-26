@@ -4,7 +4,9 @@ using Aftory.Api.Http;
 using Aftory.Domain.Identity;
 using Aftory.Domain.Platform;
 using Aftory.Infrastructure.Identity;
+using Aftory.Infrastructure.Persistence;
 using Aftory.Infrastructure.Platform;
+using Npgsql;
 
 namespace Aftory.Api.Auth;
 
@@ -33,11 +35,38 @@ internal static class TenantAccess
         builder.AddEndpointFilter(async (ctx, next) =>
         {
             var http = ctx.HttpContext;
-            var failure = await EnterAsync(http, required);
-            return failure ?? await next(ctx);
+            if (await EnterAsync(http, required) is { } failure)
+            {
+                return failure;
+            }
+
+            try
+            {
+                return await next(ctx);
+            }
+            catch (Exception e) when (http.RequestServices.GetRequiredService<MemberContext>().Products is not null && RefusedByProductPolicy(e))
+            {
+                // The last barrier held: something let a write through to the database that the member's products do not cover.
+                http.RequestServices.GetRequiredService<AftoryDbContext>().ChangeTracker.Clear();
+                await DeniedAsync(http, http.RequestServices.GetRequiredService<MemberContext>().TenantId, "outside_products", new { });
+                return Problems.Forbidden(OutsideProducts);
+            }
         });
         return builder;
     }
+
+    /// <summary>
+    /// Opens the route to members limited to chosen products (PSCP-149): everything it reads and writes goes through the
+    /// limited queries. A route without it answers 403 to them, so a new route is closed until somebody thought about it.
+    /// </summary>
+    public static TBuilder WithinProducts<TBuilder>(this TBuilder builder)
+        where TBuilder : IEndpointConventionBuilder => builder.WithMetadata(new WithinProductsMetadata());
+
+    private const string OutsideProducts = "Your access in this organisation is limited to chosen products, and this belongs to the whole organisation.";
+
+    private static bool RefusedByProductPolicy(Exception e) =>
+        (e as PostgresException ?? e.InnerException as PostgresException) is { SqlState: PostgresErrorCodes.InsufficientPrivilege } refused
+        && refused.MessageText.Contains("row-level security", StringComparison.Ordinal);
 
     private static async Task<IResult?> EnterAsync(HttpContext http, Role required)
     {
@@ -94,7 +123,14 @@ internal static class TenantAccess
             return Problems.Forbidden("Your role in this organisation does not allow this operation.");
         }
 
-        http.RequestServices.GetRequiredService<MemberContext>().Set(selected.TenantId, userId, selected.Roles);
+        if (selected.Products is not null && http.GetEndpoint()?.Metadata.GetMetadata<WithinProductsMetadata>() is null)
+        {
+            await DeniedAsync(http, selected.TenantId, "limited_to_products", new { });
+            return Problems.Forbidden(OutsideProducts);
+        }
+
+        http.RequestServices.GetRequiredService<TenantScope>().LimitTo(selected.Products);
+        http.RequestServices.GetRequiredService<MemberContext>().Set(selected.TenantId, userId, selected.Roles, selected.Products);
         if (token is not null)
         {
             await http.RequestServices.GetRequiredService<ApiTokenService>().RecordUseAsync(token, http.Request.Method,
@@ -115,3 +151,6 @@ internal static class TenantAccess
 /// application instead of from a list that could drift.
 /// </summary>
 public sealed record TenantRolesMetadata(Role Required);
+
+/// <summary>The route admits members limited to chosen products (PSCP-149); part of the same route review.</summary>
+public sealed record WithinProductsMetadata;

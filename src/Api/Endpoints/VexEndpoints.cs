@@ -75,7 +75,7 @@ internal static class VexEndpoints
                     _ => TypedResults.Created($"/api/v1/vex-imports/{result.Import!.Id}/document", ToDto(result.Import)),
                 };
             })
-            .WithName("ImportVex").WithTags("Findings and assessments").RequireTenant(Writers)
+            .WithName("ImportVex").WithTags("Findings and assessments").RequireTenant(Writers).WithinProducts()
             .WithMetadata(new RequestSizeLimitAttribute(limit + 1));
 
         app.MapGet("/api/v1/releases/{releaseId:guid}/vex", async (Guid releaseId, string? format, VexService vex, CancellationToken ct) =>
@@ -96,20 +96,20 @@ internal static class VexEndpoints
                         export.FileName)
                     : Problems.NotFound();
             })
-            .WithName("ExportVex").WithTags("Findings and assessments").RequireTenant(Roles.All);
+            .WithName("ExportVex").WithTags("Findings and assessments").RequireTenant(Roles.All).WithinProducts();
 
         app.MapGet("/api/v1/releases/{releaseId:guid}/vex/imports", async (Guid releaseId, VexService vex, CancellationToken ct) =>
                 await vex.HistoryAsync(releaseId, ct) is { } items
                     ? TypedResults.Ok(new { items = items.Select(ToDto).ToList() })
                     : Problems.NotFound())
-            .WithName("ListVexImports").WithTags("Findings and assessments").RequireTenant(Roles.All);
+            .WithName("ListVexImports").WithTags("Findings and assessments").RequireTenant(Roles.All).WithinProducts();
 
         app.MapGet("/api/v1/vex-imports/{importId:guid}/document", async (Guid importId, VexService vex, CancellationToken ct) =>
                 await vex.OpenAsync(importId, ct) is { } opened
                     ? TypedResults.Stream(opened.Document,
                         opened.Import.Format == VexFormat.Cyclonedx ? VexDocuments.CycloneDxMediaType : VexDocuments.OpenVexMediaType, opened.Import.FileName)
                     : Problems.NotFound())
-            .WithName("DownloadVexImport").WithTags("Findings and assessments").RequireTenant(Roles.All);
+            .WithName("DownloadVexImport").WithTags("Findings and assessments").RequireTenant(Roles.All).WithinProducts();
 
         return app;
     }

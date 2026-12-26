@@ -71,7 +71,7 @@ internal static class PublicAdvisoryEndpoints
     {
         app.MapGet("/api/v1/public-advisories", async (PublicAdvisoryService advisories, CancellationToken ct) =>
                 TypedResults.Ok(new AdvisoryListDto([.. (await advisories.ListAsync(ct)).Select(s => ToDto(s.Advisory, s.ProductName, s.VulnerabilityIdentifier))])))
-            .WithName("ListPublicAdvisories").WithTags("Public advisories").RequireTenant(Roles.All);
+            .WithName("ListPublicAdvisories").WithTags("Public advisories").RequireTenant(Roles.All).WithinProducts();
 
         app.MapPost("/api/v1/public-advisories", async (CreateBody body, MemberContext member, PublicAdvisoryService advisories, CancellationToken ct) =>
             {
@@ -84,11 +84,11 @@ internal static class PublicAdvisoryEndpoints
                 var detail = ToDto((await advisories.DetailAsync(result.Value.Advisory.Id, ct))!);
                 return result.Value.Created ? TypedResults.Created($"/api/v1/public-advisories/{result.Value.Advisory.Id}", detail) : TypedResults.Ok(detail);
             })
-            .WithName("CreatePublicAdvisory").WithTags("Public advisories").RequireTenant(Writers);
+            .WithName("CreatePublicAdvisory").WithTags("Public advisories").RequireTenant(Writers).WithinProducts();
 
         app.MapGet("/api/v1/public-advisories/{publicAdvisoryId:guid}", async (Guid publicAdvisoryId, PublicAdvisoryService advisories, CancellationToken ct) =>
                 await advisories.DetailAsync(publicAdvisoryId, ct) is { } d ? TypedResults.Ok(ToDto(d)) : Problems.NotFound())
-            .WithName("GetPublicAdvisory").WithTags("Public advisories").RequireTenant(Roles.All);
+            .WithName("GetPublicAdvisory").WithTags("Public advisories").RequireTenant(Roles.All).WithinProducts();
 
         app.MapPut("/api/v1/public-advisories/{publicAdvisoryId:guid}", async (Guid publicAdvisoryId, TextBody body, MemberContext member,
                 PublicAdvisoryService advisories, CancellationToken ct) =>
@@ -98,35 +98,35 @@ internal static class PublicAdvisoryEndpoints
                 return await Answer(await advisories.EditAsync(publicAdvisoryId, new AdvisoryTextInput(body.Revision, body.Title, body.Description, remediation,
                     body.RemediationText, body.RemediationUrl, body.LeftOutReleases, body.AllowedWords), member.UserId, ct), advisories, ct);
             })
-            .WithName("EditPublicAdvisory").WithTags("Public advisories").RequireTenant(Writers);
+            .WithName("EditPublicAdvisory").WithTags("Public advisories").RequireTenant(Writers).WithinProducts();
 
         app.MapDelete("/api/v1/public-advisories/{publicAdvisoryId:guid}", async (Guid publicAdvisoryId, MemberContext member, PublicAdvisoryService advisories,
                 CancellationToken ct) => await advisories.DiscardAsync(publicAdvisoryId, member.UserId, ct) is var result && result.Outcome == NoticeOutcome.Ok
                     ? TypedResults.NoContent()
                     : Refuse(result))
-            .WithName("DiscardPublicAdvisory").WithTags("Public advisories").RequireTenant(Writers);
+            .WithName("DiscardPublicAdvisory").WithTags("Public advisories").RequireTenant(Writers).WithinProducts();
 
         app.MapPost("/api/v1/public-advisories/{publicAdvisoryId:guid}/prepare", async (Guid publicAdvisoryId, PrepareBody body, MemberContext member,
                 PublicAdvisoryService advisories, CancellationToken ct) =>
                 await Answer(await advisories.PrepareAsync(publicAdvisoryId, body.Revision, body.Summary, member.UserId, ct), advisories, ct))
-            .WithName("PreparePublicAdvisory").WithTags("Public advisories").RequireTenant(Writers);
+            .WithName("PreparePublicAdvisory").WithTags("Public advisories").RequireTenant(Writers).WithinProducts();
 
         app.MapGet("/api/v1/public-advisories/{publicAdvisoryId:guid}/prepared/{kind}", async (Guid publicAdvisoryId, string kind, PublicAdvisoryService advisories,
                 CancellationToken ct) => File(await advisories.PreparedFileAsync(publicAdvisoryId, kind, ct)))
-            .WithName("GetPreparedPublicAdvisory").WithTags("Public advisories").RequireTenant(Roles.All);
+            .WithName("GetPreparedPublicAdvisory").WithTags("Public advisories").RequireTenant(Roles.All).WithinProducts();
 
         app.MapPost("/api/v1/public-advisories/{publicAdvisoryId:guid}/publish", async (Guid publicAdvisoryId, PublishBody body, MemberContext member,
                 PublicAdvisoryService advisories, CancellationToken ct) =>
                 await Answer(await advisories.PublishAsync(publicAdvisoryId, body.Revision, body.Sha256, body.Signature, member.UserId, ct), advisories, ct))
-            .WithName("PublishPublicAdvisory").WithTags("Public advisories").RequireTenant(Managers);
+            .WithName("PublishPublicAdvisory").WithTags("Public advisories").RequireTenant(Managers).WithinProducts();
 
         app.MapGet("/api/v1/public-advisories/{publicAdvisoryId:guid}/versions/{number:int}/{kind}", async (Guid publicAdvisoryId, int number, string kind,
                 PublicAdvisoryService advisories, CancellationToken ct) => File(await advisories.PublishedFileAsync(publicAdvisoryId, number, kind, ct)))
-            .WithName("GetPublishedPublicAdvisory").WithTags("Public advisories").RequireTenant(Roles.All);
+            .WithName("GetPublishedPublicAdvisory").WithTags("Public advisories").RequireTenant(Roles.All).WithinProducts();
 
         app.MapGet("/api/v1/public-advisory-settings", async (PublicAdvisoryService advisories, IClock clock, CancellationToken ct) =>
                 TypedResults.Ok(ToDto(await advisories.SettingsAsync(ct), clock.UtcNow)))
-            .WithName("GetPublicAdvisorySettings").WithTags("Public advisories").RequireTenant(Roles.All);
+            .WithName("GetPublicAdvisorySettings").WithTags("Public advisories").RequireTenant(Roles.All).WithinProducts();
 
         app.MapPut("/api/v1/public-advisory-settings", async (SettingsBody body, MemberContext member, PublicAdvisoryService advisories, IClock clock,
                 CancellationToken ct) =>

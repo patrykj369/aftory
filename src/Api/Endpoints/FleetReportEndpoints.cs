@@ -46,7 +46,7 @@ internal static class FleetReportEndpoints
     {
         app.MapGet("/api/v1/fleet-report-schedules", async (FleetReports reports, AftoryDbContext db, CancellationToken ct) =>
                 TypedResults.Ok(new ScheduleListDto(await SchedulesAsync(await reports.SchedulesAsync(ct), db, ct))))
-            .WithName("ListFleetReportSchedules").WithTags("Fleet").RequireTenant(Roles.All);
+            .WithName("ListFleetReportSchedules").WithTags("Fleet").RequireTenant(Roles.All).WithinProducts();
 
         app.MapPost("/api/v1/fleet-report-schedules", async (ScheduleBody body, MemberContext member, FleetReports reports, AftoryDbContext db,
                 HttpResponse response, CancellationToken ct) =>
@@ -58,7 +58,7 @@ internal static class FleetReportEndpoints
 
                 return await Result(await reports.CreateScheduleAsync(input, member.UserId, ct), db, response, created: true, ct);
             })
-            .WithName("CreateFleetReportSchedule").WithTags("Fleet").RequireTenant(Reporters);
+            .WithName("CreateFleetReportSchedule").WithTags("Fleet").RequireTenant(Reporters).WithinProducts();
 
         app.MapPut("/api/v1/fleet-report-schedules/{scheduleId:guid}", async (Guid scheduleId, ScheduleBody body, HttpRequest request, HttpResponse response,
                 FleetReports reports, AftoryDbContext db, CancellationToken ct) =>
@@ -76,7 +76,7 @@ internal static class FleetReportEndpoints
 
                 return await Result(await reports.UpdateScheduleAsync(scheduleId, expected, input, ct), db, response, created: false, ct);
             })
-            .WithName("UpdateFleetReportSchedule").WithTags("Fleet").RequireTenant(Reporters);
+            .WithName("UpdateFleetReportSchedule").WithTags("Fleet").RequireTenant(Reporters).WithinProducts();
 
         app.MapGet("/api/v1/fleet-reports", async (Guid? scheduleId, int? limit, FleetReports reports, AftoryDbContext db, CancellationToken ct) =>
             {
@@ -88,7 +88,7 @@ internal static class FleetReportEndpoints
 
                 return TypedResults.Ok(new ReportListDto(await ReportsAsync(await reports.ListAsync(scheduleId, take, ct), db, ct)));
             })
-            .WithName("ListFleetReports").WithTags("Fleet").RequireTenant(Roles.All);
+            .WithName("ListFleetReports").WithTags("Fleet").RequireTenant(Roles.All).WithinProducts();
 
         app.MapPost("/api/v1/fleet-reports", async (CreateReportBody? body, MemberContext member, FleetReports reports, AftoryDbContext db,
                 CancellationToken ct) =>
@@ -106,11 +106,11 @@ internal static class FleetReportEndpoints
                 var report = await reports.CreateAsync(body?.ProductId, body?.CustomerId, null, null, member.UserId, ct);
                 return TypedResults.Created($"/api/v1/fleet-reports/{report.Id}", (await ReportsAsync([report], db, ct))[0]);
             })
-            .WithName("CreateFleetReport").WithTags("Fleet").RequireTenant(Reporters);
+            .WithName("CreateFleetReport").WithTags("Fleet").RequireTenant(Reporters).WithinProducts();
 
         app.MapGet("/api/v1/fleet-reports/{reportId:guid}", async (Guid reportId, FleetReports reports, AftoryDbContext db, CancellationToken ct) =>
                 await reports.FindAsync(reportId, ct) is { } report ? TypedResults.Ok((await ReportsAsync([report], db, ct))[0]) : Problems.NotFound())
-            .WithName("GetFleetReport").WithTags("Fleet").RequireTenant(Roles.All);
+            .WithName("GetFleetReport").WithTags("Fleet").RequireTenant(Roles.All).WithinProducts();
 
         app.MapGet("/api/v1/fleet-reports/{reportId:guid}/export", async (Guid reportId, string? format, string? lang, HttpContext http, FleetReports reports,
                 CancellationToken ct) =>
@@ -145,7 +145,7 @@ internal static class FleetReportEndpoints
                 http.Response.Headers["X-Aftory-Report-Sha256"] = report.ContentSha256;
                 return TypedResults.File(file.Content, file.ContentType, file.FileName);
             })
-            .WithName("ExportFleetReport").WithTags("Fleet").RequireTenant(Roles.All);
+            .WithName("ExportFleetReport").WithTags("Fleet").RequireTenant(Roles.All).WithinProducts();
 
         return app;
     }

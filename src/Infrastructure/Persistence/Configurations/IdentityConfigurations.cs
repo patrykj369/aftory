@@ -2,6 +2,7 @@
 
 using System.Text.Json;
 using Aftory.Domain.Identity;
+using Aftory.Domain.Products;
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
@@ -101,6 +102,22 @@ internal sealed class MembershipConfiguration : IEntityTypeConfiguration<Members
     }
 }
 
+/// <summary>The products a member is limited to (PSCP-149, docs/104); no row means all of them.</summary>
+internal sealed class MemberProductConfiguration : IEntityTypeConfiguration<MemberProduct>
+{
+    public void Configure(EntityTypeBuilder<MemberProduct> b)
+    {
+        b.ToTable("member_products");
+        b.HasKey(x => new { x.TenantId, x.UserId, x.ProductId });
+        b.Property(x => x.TenantId).HasColumnName("tenant_id");
+        b.Property(x => x.UserId).HasColumnName("user_id");
+        b.Property(x => x.ProductId).HasColumnName("product_id");
+        b.HasOne<Membership>().WithMany().HasForeignKey(x => new { x.TenantId, x.UserId }).OnDelete(DeleteBehavior.Cascade);
+        b.HasOne<Product>().WithMany().HasForeignKey(x => new { x.TenantId, x.ProductId })
+            .HasPrincipalKey(p => new { p.TenantId, p.Id }).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
 /// <summary>
 /// IdP group mapping revisions (PSCP-080). The rules are one document per revision, stored as jsonb; the database rejects
 /// any change or delete of a row (append-only), so the history of who could get which role is kept.
@@ -141,6 +158,7 @@ internal sealed class InvitationConfiguration : IEntityTypeConfiguration<Invitat
         b.Property(x => x.TokenHash).HasColumnName("token_hash").HasMaxLength(64);
         b.Property(x => x.Roles).HasColumnName("roles");
         b.Property(x => x.Note).HasColumnName("note").HasMaxLength(200);
+        b.Property(x => x.ProductIds).HasColumnName("product_ids");
         b.Property(x => x.FirstName).HasColumnName("first_name").HasMaxLength(InvitedPerson.MaxNameLength);
         b.Property(x => x.LastName).HasColumnName("last_name").HasMaxLength(InvitedPerson.MaxNameLength);
         b.Property(x => x.Email).HasColumnName("email").HasMaxLength(254);
@@ -157,6 +175,7 @@ internal sealed class InvitationConfiguration : IEntityTypeConfiguration<Invitat
         b.ToTable(t =>
         {
             t.HasCheckConstraint("ck_invitations_roles", "roles > 0 AND roles < 16");
+            t.HasCheckConstraint("ck_invitations_products", "product_ids IS NULL OR cardinality(product_ids) > 0");
             t.HasCheckConstraint("ck_invitations_person", "num_nonnulls(first_name, last_name, email, login) IN (0, 4)");
         });
     }

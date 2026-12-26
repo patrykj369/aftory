@@ -118,7 +118,7 @@ internal static class InstallationImportEndpoints
                 var header = string.Join(',', spec.Columns.Select(c => c.Name)) + "\r\n";
                 return TypedResults.File(Encoding.UTF8.GetBytes(header), "text/csv; charset=utf-8", $"{name}.csv");
             })
-            .WithName("GetCsvTemplate").WithTags("Installed base").RequireTenant(Roles.All);
+            .WithName("GetCsvTemplate").WithTags("Installed base").RequireTenant(Roles.All).WithinProducts();
 
         return app;
     }

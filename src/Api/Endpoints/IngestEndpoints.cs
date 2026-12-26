@@ -202,7 +202,7 @@ internal static class IngestEndpoints
                 return TypedResults.Ok(new EvidenceDetailDto(ToDto(view),
                     new SourceRefDto(source.Id, source.Name, SnakeEnumPublic.ToWire(source.Type), SnakeEnumPublic.ToWire(source.Status))));
             })
-            .WithName("GetEvidence").WithTags("Evidence").RequireTenant(Roles.All);
+            .WithName("GetEvidence").WithTags("Evidence").RequireTenant(Roles.All).WithinProducts();
 
         return app;
     }

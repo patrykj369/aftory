@@ -32,7 +32,8 @@ public class AppendOnlyInventoryTests(PostgresApiFactory factory) : IClassFixtur
             JOIN pg_class c ON c.oid = t.tgrelid
             JOIN pg_namespace n ON n.oid = c.relnamespace
             JOIN pg_proc p ON p.oid = t.tgfoid
-            WHERE n.nspname = 'aftory' AND NOT t.tgisinternal
+            -- The triggers "<table>_product" guard nothing: they copy the product from the parent row (docs/104).
+            WHERE n.nspname = 'aftory' AND NOT t.tgisinternal AND p.proname <> c.relname || '_product'
             ORDER BY c.relname, p.proname, 3 DESC, 4
             """, connection);
         await using var reader = await command.ExecuteReaderAsync();
