@@ -29,7 +29,7 @@ public sealed record CommitResult(CommitOutcome Outcome, InstallationImport? Imp
 public sealed record PlannedChange(string File, int Row, string ExternalId, string Kind, IReadOnlyDictionary<string, FieldChange>? Fields, string? Note);
 
 /// <summary>
-/// CSV import of customers, installations and nodes (FR-023, T-REG-03). Preview validates every
+/// CSV or Excel import of customers, installations and nodes (FR-023, T-REG-03). Preview validates every
 /// row against the template and the current installed base and writes nothing but the import
 /// record and the original files. Commit is allowed only for a preview without errors; a job then
 /// re-plans against the data as it is at that moment and applies everything in one transaction.
@@ -58,7 +58,7 @@ public sealed class InstallationImports(AftoryDbContext db, ITenantScope scope, 
             if (stored.Add(sha))
             {
                 using var stream = new MemoryStream(content, writable: false);
-                await store.PutAsync(Tenant, stream, "text/csv", ct);
+                await store.PutAsync(Tenant, stream, Workbooks.IsWorkbook(content) ? Workbooks.ContentType : "text/csv", ct);
             }
 
             hashes[name] = sha;

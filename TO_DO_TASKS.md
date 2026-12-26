@@ -102,6 +102,7 @@ Dawne prototypy landing page zostały wycofane jako wzorce; nie tworzyć kolejny
 
 | ID | P | Zadanie | Zależności | AC |
 |---|---|---|---|---|
+| PSCP-161 | P1 | Szablony importu jako pliki Excel, jedna informacja w kolumnie; import czyta .xlsx i CSV z przecinkiem albo średnikiem | 013 | Uwaga właściciela 2026-12-26: w Excelu wszystko było w pierwszej kolumnie. Szablon ma osobne kolumny, listy wartości i opis po polsku i angielsku, wypełniony plik da się wgrać bez zmiany formatu, dotychczasowe CSV działają. [docs/22](docs/22_CSV_IMPORT.md) |
 | PSCP-076 | P1 | Community-led/product-led marketing i aktualizacja copy PL/EN | 072,074,058 | docs/10/12/15; własne demo, changelog, treści techniczne, social Afi, transparentne statusy, bez kopiowania OpenBot ani obietnic niegotowych funkcji. Stan 2026-12-25: grafiki i teksty na siedem serwisów (brand/social), posty i strona podają licencję Community i słowa ze słownika (docs/98); publikacja po pierwszym wydaniu, artykuły czekają na akceptację właściciela |
 | PSCP-077 | P1 | Benchmark TCO, konwersji Community i codziennej wartości | 054,058 | Rzeczywiste koszty, porównywalne zakresy ofert, częstotliwość użytkowania, brak niepotwierdzonych twierdzeń cenowych. Stan 2026-12-24: porównanie cenników i serwerów w [docs/95](docs/95_COST_COMPARISON.md) (PR #101); czas wdrożenia i przejścia na wersję płatną można zmierzyć dopiero po wydaniu (PSCP-112) |
 

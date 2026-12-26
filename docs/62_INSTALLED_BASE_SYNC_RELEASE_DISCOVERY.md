@@ -10,7 +10,7 @@ Właściciel wybrał wariant neutralny (2026-12-16): bez adaptera konkretnego CR
 ## 1. Synchronizacja bazy instalacji
 
 1. Administrator tworzy źródło (docs/25) z rodzajem `installed-base`. Źródło z samym tym rodzajem aktywuje się bez zakresu instalacji, bo niczego nie obserwuje; źródło łączące go z rodzajami dowodów nadal wymaga zakresu.
-2. Integracja wysyła `POST /api/v1/integration/installed-base` z `Authorization: Bearer aft_src_…` i `multipart/form-data` z plikami `customers`, `installations`, `nodes` w kontrakcie CSV v1 (docs/22, `contracts/csv/installed-base/columns.v1.json`). Limity jak w imporcie ręcznym.
+2. Integracja wysyła `POST /api/v1/integration/installed-base` z `Authorization: Bearer aft_src_…` i `multipart/form-data` z plikami `customers`, `installations`, `nodes` w kontrakcie CSV v1 (przecinek albo średnik; plik .xlsx z tymi samymi kolumnami też jest przyjmowany; docs/22, `contracts/csv/installed-base/columns.v1.json`). Limity jak w imporcie ręcznym.
 3. Każde wysłanie tworzy podgląd importu z `sourceId`, widoczny w Baza instalacji → Import z oznaczeniem „ze źródła”. Dalej działa dokładnie jak import ręczny: dopasowanie wyłącznie po identyfikatorze zewnętrznym, wiersz `decommissioned` daje tylko `withdrawal_pending`, zatwierdzenie przez job `installation_import.commit`, podgląd ważny 24 h.
 4. Domyślnie podgląd czeka na osobę (Administrator, Security Manager, Operator), która go przegląda i zatwierdza. Administrator może włączyć w źródle `applyInstalledBase`: wtedy podgląd bez błędów zostaje od razu zatwierdzony (status `committing`, audyt bez osoby). Podgląd z błędami zawsze czeka i niczego nie zapisuje.
 
