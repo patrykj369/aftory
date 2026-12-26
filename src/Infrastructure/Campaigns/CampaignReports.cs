@@ -401,7 +401,7 @@ public sealed class CampaignReports(AftoryDbContext db, CampaignClosure closure,
                 })]);
         }
 
-        c.Muted(w.Footer);
+        c.Footer(w.Footer);
         return c.ToHtml();
     }
 

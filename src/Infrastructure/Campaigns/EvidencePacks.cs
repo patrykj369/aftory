@@ -372,7 +372,7 @@ public sealed class EvidencePacks(AftoryDbContext db, CampaignClosure closure, C
                 })]);
         }
 
-        c.Muted(w.Footer);
+        c.Footer(w.Footer);
     }
 
     private static string N(int value) => value.ToString(CultureInfo.InvariantCulture);

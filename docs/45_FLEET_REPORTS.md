@@ -55,6 +55,23 @@ Zmiana to nowa rewizja i wymaga `If-Match` (428 bez nagłówka, 412 przy nieaktu
 
 Eksport działa jak w docs/36: JSON to zapisany dokument bajt w bajt, CSV ma jeden wiersz na instalację, HTML to strona do druku. Przed wydaniem pliku serwer sprawdza skrót, a niezgodność daje 500 i wpis w audycie. Nagłówek `X-Aftory-Report-Sha256` pozwala sprawdzić kopię. Audyt: `fleet_report_schedule.created`, `fleet_report_schedule.changed`, `fleet_report.created`, `fleet_report.exported`. Kontrakt: draft.29.
 
+## Strona HTML (PSCP-157)
+
+Uwaga właściciela z 2026-12-26: raport ma wyglądać profesjonalnie, jak dokument firmy. Wygląd jest w jednym miejscu (`Reports/ReportPage.cs`), więc raport kampanii i pakiet dowodowy w HTML mają ten sam.
+
+| Część | Co zawiera |
+|---|---|
+| Okładka | Logo, tytuł, zakres, czas oceny, czas utworzenia, pochodzenie |
+| Podsumowanie | Zdanie o zakresie i o tym, czego nie wiadomo, pięć liczb z mianownikiem, stałe zdanie o granicach raportu |
+| Stan instalacji | Cztery grupy stanów z liczbą, udziałem i paskiem; zera zostają na liście |
+| Wersje w użyciu, Do aktualizacji, Czego nie wiadomo, Wszystkie instalacje | Tabele; kolory stanów jak w aplikacji ([docs/63](63_DESIGN_SYSTEM_UI.md) §13), zawsze ze słowem |
+| Podstawa raportu | Zakres, wersje polityk, algorytm, identyfikator i SHA-256 |
+
+- **Zakres bez instalacji** daje krótką stronę, która mówi, że raport niczego nie potwierdza. Puste sekcje nie są drukowane, bo „nic nie wymaga aktualizacji” brzmiałoby jak dobry wynik. To samo zdanie pada tylko wtedy, gdy żaden stan aktualizacji nie jest nieznany.
+- **Powody, które powtarzają stan** innymi słowami, są pominięte jak w aplikacji, a terminy w tabelach są z dokładnością do dnia. JSON i CSV mają wszystko.
+- **Druk:** A4 poziomo, nagłówki tabel powtórzone na każdej stronie, numery stron (w przeglądarkach, które je obsługują). **Telefon:** wiersz tabeli zamienia się w blok opisanych pól.
+- Strona dalej nie ma skryptów ani zewnętrznych zasobów; logo jest wbudowane.
+
 ## Interfejs
 
 Strona „Raporty o instalacjach” (`/fleet/reports`, zakładka „Raporty” przy instalacjach; do PSCP-139 „Raporty floty”) ma trzy części: raport teraz z wyborem zakresu, harmonogramy (opis rytmu słowami, następny termin, ostatni raport, edycja, wyłączenie) i historię (czas, pochodzenie, zakres, liczby nagłówkowe, „N z M” węzłów, oznaczenie spóźnienia, skrót, pobieranie HTML/CSV/JSON). Viewer widzi harmonogramy i historię i pobiera raporty, ale ich nie tworzy (od PSCP-050).
@@ -69,6 +86,7 @@ Strona „Raporty o instalacjach” (`/fleet/reports`, zakładka „Raporty” p
 ## Testy
 
 - **Jednostkowe** (`UnitTests/ReportCadenceRulesTests`, 12): godzina lokalna dziś i jutro, dzień tygodnia i miesiąca, zmiana czasu (godzina pominięta i powtórzona, bez podwójnego uruchomienia), walidacja każdego pola.
+- **Strona HTML** (`UnitTests/FleetReportRenderingTests`): treść po polsku i angielsku, zakres pusty, znany i częściowo nieznany, kodowanie wartości, brak zasobów zewnętrznych, udziały i polska odmiana liczb.
 - **Integracyjne** (`IntegrationTests/FleetTests`, 5 nowych, na Postgresie i prawdziwych zdarzeniach runtime):
   - migawka z mianownikiem, niepewnością, przyczynami luk, adopcją, zaległościami i rewizją polityki;
   - eksport JSON zgodny ze skrótem, CSV z ochroną przed formułą, HTML z CSP `sandbox`, 400 dla nieznanego formatu;
