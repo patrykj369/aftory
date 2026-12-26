@@ -70,7 +70,7 @@ public partial class EvidencePackRenderingTests
         Assert.Contains(sha, pl, StringComparison.Ordinal);
         foreach (var page in new[] { en, pl })
         {
-            Assert.DoesNotMatch("<td>[a-z]+(_[a-z]+)+</td>", page);
+            Assert.DoesNotMatch("<td[^>]*><div[^>]*>[a-z]+(_[a-z]+)+</div>", page);
         }
 
         var pdf = Encoding.Latin1.GetString(EvidencePacks.Pdf(Sample(), sha, "pl"));
