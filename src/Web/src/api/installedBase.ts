@@ -156,6 +156,9 @@ export const listNodes = (tenantId: string, installationId: string, cursor: stri
 export const createNode = (tenantId: string, installationId: string, input: { externalId: string; nodeType: NodeType; role?: string }) =>
   api<InstalledNode>(`/installations/${enc(installationId)}/nodes`, { method: 'POST', tenantId, body: input });
 
+export const updateNode = (tenantId: string, nodeId: string, input: { nodeType?: NodeType; role?: string }) =>
+  api<InstalledNode>(`/nodes/${enc(nodeId)}`, { method: 'PATCH', tenantId, body: input });
+
 export const decommissionNode = (tenantId: string, nodeId: string, reason: string, evidence?: string) =>
   api<InstalledNode>(`/nodes/${enc(nodeId)}/decommission`, { method: 'POST', tenantId, body: { reason, evidence } });
 
@@ -269,6 +272,31 @@ export interface NodeEvidence {
 
 export const listNodeEvidence = (tenantId: string, installationId: string, signal?: AbortSignal) =>
   api<{ items: NodeEvidence[] }>(`/installations/${enc(installationId)}/node-evidence`, { tenantId, signal }).then((r) => r.items);
+
+/** The version a person says runs on a server (PSCP-163): shown next to the evidence, never counted as it. */
+export interface DeclaredVersion {
+  nodeId: string;
+  release: { id: string; externalId: string; versionLabel: string } | null;
+  version: string | null;
+  installedOn: string | null;
+  declaredAt: string;
+  declaredBy: string | null;
+  comparison: 'not_measured' | 'same' | 'different' | 'not_comparable';
+  affectedBy: string[];
+}
+
+/** A release or a version in words; neither clears what was declared. */
+export interface VersionInput {
+  releaseId?: string;
+  version?: string;
+  installedOn?: string;
+}
+
+export const listDeclaredVersions = (tenantId: string, installationId: string, signal?: AbortSignal) =>
+  api<{ items: DeclaredVersion[] }>(`/installations/${enc(installationId)}/declared-versions`, { tenantId, signal }).then((r) => r.items);
+
+export const declareVersion = (tenantId: string, nodeId: string, input: VersionInput) =>
+  api<{ declaration: DeclaredVersion | null }>(`/nodes/${enc(nodeId)}/declared-version`, { method: 'PUT', tenantId, body: input });
 
 // Exposure of an installation to one vulnerability, with atomic gaps (PSCP-024). Computed by the backend at read time.
 export type InstallationState = 'affected' | 'fixed' | 'not_affected' | 'partial' | 'conflict' | 'unknown' | 'stale' | 'pending' | 'out_of_scope';

@@ -232,7 +232,7 @@ export const guides: readonly Guide[] = [
     roles: editors,
     title: { en: 'Add a product and its release', pl: 'Dodaj produkt i jego wydanie' },
     lead: { en: 'Tell Aftory what you ship, so it can recognise it at customers.', pl: 'Powiedz Aftory, co wydajesz, żeby umiała rozpoznać to u klientów.' },
-    then: 'import',
+    then: 'add-installation',
     steps: [
       step(
         '/products',
@@ -336,53 +336,99 @@ export const guides: readonly Guide[] = [
     ],
   },
   {
+    id: 'add-installation',
+    topic: 'estate',
+    roles: editors,
+    title: { en: 'Add a customer and an installation step by step', pl: 'Dodaj klienta i instalację krok po kroku' },
+    lead: {
+      en: 'Enter by hand who uses your product and on which servers. You can start with a name and complete the rest later.',
+      pl: 'Wpisz ręcznie, kto używa Twojego produktu i na jakich serwerach. Możesz zacząć od samej nazwy, a resztę uzupełnić później.',
+    },
+    then: 'source',
+    steps: [
+      step(
+        '/installations/new',
+        'add-customer-title',
+        [
+          'Choose or add the customer',
+          'Pick a customer from the list, or open [add.customer.new] and enter a name or a pseudonym. Aftory works out the identifier. Then press [add.saveAndGoOn].',
+        ],
+        [
+          'Wybierz albo dodaj klienta',
+          'Wybierz klienta z listy albo otwórz [add.customer.new] i wpisz nazwę lub pseudonim. Identyfikator Aftory podpowie. Potem naciśnij [add.saveAndGoOn].',
+        ],
+      ),
+      step(
+        '/installations/new',
+        'add-installation-title',
+        [
+          'Say what runs there',
+          'Choose the product and the environment, then press [add.saveAndGoOn]. Who runs the installation can stay empty. The product and the customer cannot be changed after saving.',
+        ],
+        [
+          'Podaj, co tam działa',
+          'Wybierz produkt i środowisko, potem naciśnij [add.saveAndGoOn]. Opiekuna instalacji możesz zostawić pustego. Produktu i klienta nie da się zmienić po zapisaniu.',
+        ],
+      ),
+      step(
+        '/installations/new',
+        'add-servers-title',
+        [
+          'Add the servers you know',
+          'Enter the name of each server and, when you know it, the version you installed. Then press [add.finish]. If you do not know them, press [add.later]. Tick [add.whole] only when you are sure: without a confirmed list Aftory never calls the installation fixed.',
+        ],
+        [
+          'Dodaj serwery, które znasz',
+          'Wpisz nazwę każdego serwera i, jeśli ją znasz, zainstalowaną wersję. Potem naciśnij [add.finish]. Jeśli ich nie znasz, naciśnij [add.later]. Opcję [add.whole] zaznacz tylko, gdy masz pewność: bez potwierdzonej listy Aftory nigdy nie uzna instalacji za naprawioną.',
+        ],
+      ),
+      step(
+        '/installations',
+        'dash-list',
+        ['Come back to it later', 'Click an installation in the list.'],
+        ['Wróć do niej później', 'Kliknij instalację na liście.'],
+      ),
+      step(
+        '/installations/:id',
+        '.page-header',
+        [
+          'Complete what is missing',
+          'Under [gaps.title] Aftory says what nobody has entered yet, when something is missing. [edit.installation] changes the environment and who runs the installation.',
+        ],
+        [
+          'Uzupełnij, czego brakuje',
+          'Gdy czegoś brakuje, pod napisem [gaps.title] widać, czego jeszcze nikt nie wpisał. [edit.installation] zmienia środowisko i opiekuna instalacji.',
+        ],
+      ),
+    ],
+  },
+  {
     id: 'installation',
     topic: 'estate',
     roles: editors,
     title: { en: 'Keep one installation in order', pl: 'Prowadź jedną instalację' },
     lead: {
-      en: 'Add an installation by hand, confirm its servers and withdraw it when it is gone.',
-      pl: 'Dodaj instalację ręcznie, potwierdź jej serwery i wycofaj ją, gdy zniknie.',
+      en: 'Complete an installation, confirm its servers and withdraw it when it is gone.',
+      pl: 'Uzupełnij instalację, potwierdź jej serwery i wycofaj ją, gdy zniknie.',
     },
     then: 'source',
     steps: [
       step(
-        '/customers',
-        'customers-title',
-        [
-          'Add the customer',
-          'Enter a name or a pseudonym and an identifier, then press [base.addCustomerSubmit]. Aftory matches customers by identifier only.',
-        ],
-        [
-          'Dodaj klienta',
-          'Podaj nazwę lub pseudonim oraz identyfikator i naciśnij [base.addCustomerSubmit]. Aftory dopasowuje klientów wyłącznie po identyfikatorze.',
-        ],
-        { unfold: true },
-      ),
-      step('/customers', 'customers-title', ['Open the customer', 'Click a customer in the list.'], ['Otwórz klienta', 'Kliknij klienta na liście.']),
-      step(
-        '/customers/:id',
-        'customer-installations-title',
-        [
-          'Add an installation',
-          'Choose the product, give the installation an identifier and press [base.addInstallationSubmit]. One installation holds one product.',
-        ],
-        ['Dodaj instalację', 'Wybierz produkt, nadaj instalacji identyfikator i naciśnij [base.addInstallationSubmit]. Jedna instalacja to jeden produkt.'],
-        { unfold: true },
-      ),
-      step(
-        '/customers/:id',
-        'customer-installations-title',
+        '/installations',
+        'dash-list',
         ['Open the installation', 'Click the installation you want to work on.'],
         ['Otwórz instalację', 'Kliknij instalację, na której chcesz pracować.'],
       ),
       step(
         '/installations/:id',
         'nodes-title',
-        ['List every server', 'Add each server, virtual machine or container that runs the product. A server you leave out here is a server nobody checks.'],
+        [
+          'List every server',
+          'Add each server, virtual machine or container that runs the product. [edit.node] changes the type and the role of a server, and [declared.add] records which version you installed there. A server you leave out here is a server nobody checks.',
+        ],
         [
           'Wypisz wszystkie serwery',
-          'Dodaj każdy serwer, maszynę wirtualną lub kontener, na którym działa produkt. Serwer pominięty tutaj to serwer, którego nikt nie sprawdzi.',
+          'Dodaj każdy serwer, maszynę wirtualną lub kontener, na którym działa produkt. [edit.node] zmienia typ i rolę serwera, a [declared.add] zapisuje, którą wersję tam zainstalowano. Serwer pominięty tutaj to serwer, którego nikt nie sprawdzi.',
         ],
       ),
       step(

@@ -50,6 +50,20 @@ export function HistoryList({ events }: { events: HistoryEvent[] }) {
               <span className="hint">{t('history.evidence')}:</span> {e.evidence}
             </p>
           )}
+          {e.kind === 'version_declared' && e.changes && (
+            <ul className="plain-list">
+              {(['version', 'installedOn'] as const)
+                .filter((field) => field in (e.changes ?? {}))
+                .map((field) => {
+                  const c = (e.changes as Record<string, { from: unknown; to: unknown }>)[field];
+                  return (
+                    <li key={field}>
+                      {t(`history.declared.${field}`)}: {changeText(c?.from)} → {changeText(c?.to)}
+                    </li>
+                  );
+                })}
+            </ul>
+          )}
           {e.kind === 'updated' && e.changes && (
             <ul className="plain-list">
               {Object.entries(e.changes).map(([field, change]) => {

@@ -1085,7 +1085,7 @@ public sealed class DemoRecording(DemoRecordingFactory factory) : IClassFixture<
 
         foreach (var i in _installations.Values)
         {
-            foreach (var tail in new[] { "", "/history", "/nodes?limit=200", "/topology-observations", "/node-evidence", "/lifecycle", "/fleet" })
+            foreach (var tail in new[] { "", "/history", "/nodes?limit=200", "/topology-observations", "/node-evidence", "/declared-versions", "/lifecycle", "/fleet" })
             {
                 await KeepAsync($"installations/{i}{tail}");
             }

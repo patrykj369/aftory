@@ -275,6 +275,7 @@ Generowana z `EndpointDataSource` działającej aplikacji. „all roles” = ka�
 | POST | `/api/v1/installations` | administrator, security-manager, operator | w swoich produktach | — |
 | GET | `/api/v1/installations/{installationId:guid}` | all roles | w swoich produktach | odczyt |
 | PATCH | `/api/v1/installations/{installationId:guid}` | administrator, security-manager, operator | w swoich produktach | — |
+| GET | `/api/v1/installations/{installationId:guid}/declared-versions` | all roles | w swoich produktach | odczyt |
 | POST | `/api/v1/installations/{installationId:guid}/decommission` | administrator, security-manager, operator | w swoich produktach | — |
 | GET | `/api/v1/installations/{installationId:guid}/exposure` | all roles | w swoich produktach | odczyt |
 | GET | `/api/v1/installations/{installationId:guid}/fleet` | all roles | w swoich produktach | odczyt |
@@ -319,6 +320,7 @@ Generowana z `EndpointDataSource` działającej aplikacji. „all roles” = ka�
 | POST | `/api/v1/me/password` | sesja, bez tenanta | — | — |
 | GET | `/api/v1/nodes/{nodeId:guid}` | all roles | w swoich produktach | odczyt |
 | PATCH | `/api/v1/nodes/{nodeId:guid}` | administrator, security-manager, operator | w swoich produktach | — |
+| PUT | `/api/v1/nodes/{nodeId:guid}/declared-version` | administrator, security-manager, operator | w swoich produktach | — |
 | POST | `/api/v1/nodes/{nodeId:guid}/decommission` | administrator, security-manager, operator | w swoich produktach | — |
 | GET | `/api/v1/nodes/{nodeId:guid}/evidence-state` | all roles | w swoich produktach | odczyt |
 | POST | `/api/v1/nodes/{nodeId:guid}/reinstate` | administrator, security-manager, operator | w swoich produktach | — |

@@ -238,6 +238,8 @@ export function createServer(recording: Recording, locale: () => Locale, now: ()
       const field = params.has('introduced') ? 'introduced' : 'fixedIn';
       return { status: 400, body: { title: 'Not recorded', errors: { [field]: ['Not recorded'] } }, refused: 'action' };
     }
+    // Nobody in the invented company entered a version by hand; its servers are measured.
+    if (found === undefined && /^installations\/[^/]+\/declared-versions$/.test(path)) return { status: 200, body: { items: [] } };
     if (found === undefined) return files.test(path) ? { status: 404, refused: 'file' } : { status: 404 };
     if (narrow.length === 0 && !params.has('limit') && !order && !reverse) return { status: 200, body: found };
 
