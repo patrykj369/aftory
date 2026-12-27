@@ -72,7 +72,7 @@ internal static class ExposureEndpoints
                 var releases = await ReleasesAsync(db, result, ct);
                 return TypedResults.Ok(ToDto(result[0], vulnerability.Value.Identifier, releases));
             })
-            .WithName("GetInstallationExposure").WithTags("Evidence").RequireTenant(Roles.All);
+            .WithName("GetInstallationExposure").WithTags("Evidence").RequireTenant(Roles.All).WithinProducts();
 
         app.MapGet("/api/v1/gaps", async (string? vulnerabilityId, Guid? productId, Exposure exposure, AftoryDbContext db, CancellationToken ct) =>
             {
@@ -89,7 +89,7 @@ internal static class ExposureEndpoints
                 var gaps = result.SelectMany(r => Gaps(r, releases)).ToList();
                 return TypedResults.Ok(new GapListDto(vulnerability.Value.Identifier, result.Count, truncated, gaps));
             })
-            .WithName("ListGaps").WithTags("Evidence").RequireTenant(Roles.All);
+            .WithName("ListGaps").WithTags("Evidence").RequireTenant(Roles.All).WithinProducts();
 
         app.MapGet("/api/v1/exposures", async (string? vulnerabilityId, Guid? productId, Guid? customerId, string? state, DateTimeOffset? expiresBefore,
                 bool? concerned, string? cursor, int? limit, Exposure exposure, EvidencePolicies policies, IClock clock, AftoryDbContext db, ExploitDataService exploitData,
@@ -129,7 +129,7 @@ internal static class ExposureEndpoints
                     await ExploitDataEndpoints.SourcesAsync(exploitData, ct),
                     VulnerabilityListEndpoints.ToDto((await links.ForAsync([v.Id], null, ct))[v.Id])));
             })
-            .WithName("ListExposures").WithTags("Evidence").RequireTenant(Roles.All);
+            .WithName("ListExposures").WithTags("Evidence").RequireTenant(Roles.All).WithinProducts();
 
         app.MapGet("/api/v1/exposures/export", async (string? vulnerabilityId, Guid? productId, Guid? customerId, string? state,
                 DateTimeOffset? expiresBefore, Exposure exposure, AftoryDbContext db, CancellationToken ct) =>
@@ -144,7 +144,7 @@ internal static class ExposureEndpoints
                 var name = $"exposure-{new string([.. v.Identifier.Select(c => char.IsAsciiLetterOrDigit(c) || c == '-' ? c : '_')])}";
                 return TypedResults.File(Encoding.UTF8.GetBytes(ImpactView.Csv(v.Identifier, filtered)), "text/csv; charset=utf-8", $"{name}.csv");
             })
-            .WithName("ExportExposures").WithTags("Evidence").RequireTenant(Roles.All);
+            .WithName("ExportExposures").WithTags("Evidence").RequireTenant(Roles.All).WithinProducts();
 
         return app;
     }

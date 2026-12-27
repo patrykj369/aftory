@@ -46,7 +46,7 @@ internal static class ReportEndpoints
     public sealed record WaitingDto(Waiting Alerts, Waiting Campaigns, Waiting? Reports, Waiting Cra);
 
     public sealed record OverviewDto(IReadOnlyList<OverviewCampaign> Campaigns, bool Truncated, int ClosedCampaigns, IReadOnlyDictionary<string, int> Totals,
-        IReadOnlyList<ExpiringResult> Expiring, IReadOnlyList<SourceAttention> Sources, OverviewJobsDto Jobs, DateTimeOffset EvaluatedAt);
+        IReadOnlyList<ExpiringResult> Expiring, IReadOnlyList<SourceAttention>? Sources, OverviewJobsDto? Jobs, DateTimeOffset EvaluatedAt);
 
     public sealed record OverviewJobsDto(int Failing, int DeadLettered);
 
@@ -57,18 +57,18 @@ internal static class ReportEndpoints
             await campaigns.FindAsync(campaignId, ct) is null
                 ? Problems.NotFound()
                 : TypedResults.Ok(new ReportListDto([.. (await reports.ListAsync(campaignId, ct)).Select(ToDto)])))
-            .WithName("ListCampaignReports").WithTags("Campaigns").RequireTenant(Roles.All);
+            .WithName("ListCampaignReports").WithTags("Campaigns").RequireTenant(Roles.All).WithinProducts();
 
         app.MapPost("/api/v1/campaigns/{campaignId:guid}/reports", async (Guid campaignId, MemberContext member, CampaignReports reports,
                 CancellationToken ct) =>
             await reports.CreateAsync(campaignId, member.UserId, ct) is { } report
                 ? TypedResults.Created($"/api/v1/campaign-reports/{report.Id}", ToDto(report))
                 : Problems.NotFound())
-            .WithName("CreateCampaignReport").WithTags("Campaigns").RequireTenant(Exporters);
+            .WithName("CreateCampaignReport").WithTags("Campaigns").RequireTenant(Exporters).WithinProducts();
 
         app.MapGet("/api/v1/campaign-reports/{reportId:guid}", async (Guid reportId, CampaignReports reports, CancellationToken ct) =>
                 await reports.FindAsync(reportId, ct) is { } report ? TypedResults.Ok(ToDto(report)) : Problems.NotFound())
-            .WithName("GetCampaignReport").WithTags("Campaigns").RequireTenant(Roles.All);
+            .WithName("GetCampaignReport").WithTags("Campaigns").RequireTenant(Roles.All).WithinProducts();
 
         app.MapGet("/api/v1/campaign-reports/{reportId:guid}/export", async (Guid reportId, string? format, string? lang, HttpContext http, CampaignReports reports,
                 CancellationToken ct) =>
@@ -103,7 +103,7 @@ internal static class ReportEndpoints
                 http.Response.Headers["X-Aftory-Report-Sha256"] = report.ContentSha256;
                 return TypedResults.File(file.Content, file.ContentType, file.FileName);
             })
-            .WithName("ExportCampaignReport").WithTags("Campaigns").RequireTenant(Roles.All);
+            .WithName("ExportCampaignReport").WithTags("Campaigns").RequireTenant(Roles.All).WithinProducts();
 
         app.MapGet("/api/v1/evaluations/{evaluationId:guid}", async (Guid evaluationId, CampaignReports reports, AftoryDbContext db, CancellationToken ct) =>
             {
@@ -117,23 +117,24 @@ internal static class ReportEndpoints
                     new EvaluationInputsDto(e.InputObservationIds, e.AssessmentIds, e.ReleaseIds), e.PolicyRevision, e.EvaluatedAt, e.ValidUntil, e.ReportId,
                     e.CampaignId));
             })
-            .WithName("GetEvaluation").WithTags("Evidence").RequireTenant(Roles.All);
+            .WithName("GetEvaluation").WithTags("Evidence").RequireTenant(Roles.All).WithinProducts();
 
         app.MapGet("/api/v1/overview", async (Overview overview, CancellationToken ct) =>
             {
                 var o = await overview.GetAsync(ct);
                 return TypedResults.Ok(new OverviewDto(o.Campaigns, o.Truncated, o.ClosedCampaigns, o.Totals, o.Expiring, o.Sources,
-                    new OverviewJobsDto(o.FailingJobs, o.DeadLetteredJobs), o.EvaluatedAt));
+                    o.Sources is null ? null : new OverviewJobsDto(o.FailingJobs, o.DeadLetteredJobs), o.EvaluatedAt));
             })
-            .WithName("GetOverview").WithTags("Campaigns").RequireTenant(Roles.All);
+            .WithName("GetOverview").WithTags("Campaigns").RequireTenant(Roles.All).WithinProducts();
 
-        // Reports of vulnerabilities belong to those who handle them (docs/47), so the others get no number for them.
+        // Reports of vulnerabilities belong to those who handle them (docs/47), so the others get no number for them;
+        // nor does somebody limited to products, because a report comes in before anybody knows its product (docs/104).
         app.MapGet("/api/v1/waiting", async (WaitingCounts counts, MemberContext member, CancellationToken ct) =>
             {
                 var w = await counts.GetAsync(ct);
-                return TypedResults.Ok(new WaitingDto(w.Alerts, w.Campaigns, (member.Roles & ReportHandlers) != 0 ? w.Reports : null, w.Cra));
+                return TypedResults.Ok(new WaitingDto(w.Alerts, w.Campaigns, (member.Roles & ReportHandlers) != 0 && member.Products is null ? w.Reports : null, w.Cra));
             })
-            .WithName("GetWaiting").WithTags("Campaigns").RequireTenant(Roles.All);
+            .WithName("GetWaiting").WithTags("Campaigns").RequireTenant(Roles.All).WithinProducts();
 
         return app;
     }

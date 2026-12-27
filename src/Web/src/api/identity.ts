@@ -9,6 +9,8 @@ export interface Membership {
   slug: string;
   name: string;
   roles: Role[];
+  /** The only products this person may see here (PSCP-149); null or left out: all of them. */
+  products?: { id: string; name: string }[] | null;
 }
 
 export type SignInWay = 'provider' | 'password' | 'domain';
@@ -43,6 +45,8 @@ export interface Member {
   lockedUntil?: string | null;
   /** What a person with an account in Aftory types to sign in, besides the e-mail address. */
   login?: string | null;
+  /** The products the member is limited to; null: all of them. */
+  productIds?: string[] | null;
 }
 
 /** Who an invitation is for: the administrator says it once, the person only sets a password (PSCP-159). */
@@ -86,6 +90,8 @@ export interface PasswordLink {
 export interface IdpRoleRule {
   group: string;
   roles: Role[];
+  /** Null: every product. */
+  productIds?: string[] | null;
 }
 
 export interface IdpRoleMapping {
@@ -115,6 +121,7 @@ export interface PendingInvitation {
   note: string | null;
   createdAt: string;
   expiresAt: string;
+  productIds?: string[] | null;
 }
 
 export interface IssuedInvitation {
@@ -126,6 +133,7 @@ export interface IssuedInvitation {
   /** Somebody already signs in with this login; the invited person joins with that account. */
   hasAccount?: boolean;
   mail?: LinkMail;
+  productIds?: string[] | null;
 }
 
 export const fetchMe = (signal?: AbortSignal) => api<Me>('/me', { signal });
@@ -195,6 +203,8 @@ export interface InvitationInput {
   /** Left out, the e-mail address is the login. */
   login?: string;
   roles: Role[];
+  /** Left out: every product. */
+  productIds?: string[];
   note?: string;
   expiresInDays?: number;
   /** Of the e-mail. */
@@ -223,6 +233,10 @@ export const revokeMember = (tenantId: string, userId: string) =>
 
 export const changeRoles = (tenantId: string, userId: string, next: Role[]) =>
   api<Member>(`/tenant/members/${encodeURIComponent(userId)}/roles`, { method: 'PUT', tenantId, body: { roles: next } });
+
+/** Limits the member to these products from their next request; null lifts the limit (PSCP-149). */
+export const changeProducts = (tenantId: string, userId: string, productIds: string[] | null) =>
+  api<Member>(`/tenant/members/${encodeURIComponent(userId)}/products`, { method: 'PUT', tenantId, body: { productIds } });
 
 export const getIdpMapping = (tenantId: string, signal?: AbortSignal) => api<IdpRoleMapping>('/tenant/idp-role-mapping', { tenantId, signal });
 

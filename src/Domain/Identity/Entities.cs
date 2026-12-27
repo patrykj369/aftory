@@ -57,6 +57,17 @@ public sealed class Membership : ITenantOwned
 }
 
 /// <summary>
+/// One product a member is limited to (PSCP-149, docs/104). A member without any such row sees every product; an
+/// administrator always does, because they manage these rows.
+/// </summary>
+public sealed class MemberProduct : ITenantOwned
+{
+    public Guid TenantId { get; init; }
+    public Guid UserId { get; init; }
+    public Guid ProductId { get; init; }
+}
+
+/// <summary>
 /// Single-use invitation into a tenant. Only a SHA-256 of the token is stored; the token itself is
 /// shown once to the administrator who created it.
 /// </summary>
@@ -67,6 +78,9 @@ public sealed class Invitation : ITenantOwned
     public required string TokenHash { get; set; }
     public Role Roles { get; init; }
     public string? Note { get; init; }
+
+    /// <summary>The products the person will be limited to (PSCP-149); null: all of them.</summary>
+    public Guid[]? ProductIds { get; init; }
 
     /// <summary>
     /// Who it is for (PSCP-159), until it is accepted: from then on the person's account holds their data and these are

@@ -42,6 +42,10 @@ describe('names of screens outside the application', () => {
     const data = ['lab-app-b102', 'Lab App', 'Demo customer C'];
     expect(pressed.length).toBeGreaterThan(30);
     expect([...new Set(pressed)].filter((p) => !words.has(p) && !data.includes(p))).toEqual([]);
+    // What the walk waits to read after a click; texts with numbers are put together by the screens.
+    const awaited = [...walk.matchAll(/getByText\(\/\^?([^/\d]+)\/\)/g)].map((m) => m[1] as string);
+    expect(awaited.length).toBeGreaterThan(2);
+    expect(awaited.filter((text) => ![...words].some((w) => w.includes(text)))).toEqual([]);
     // A tab can be renamed while its old name lives on as a heading elsewhere.
     const tabs = new Set(Object.entries(messages.en).flatMap(([key, text]) => (key.includes('.tab.') ? [text as string] : [])));
     const opened = [...walk.matchAll(/\btab\('([^']+)'\)/g)].map((m) => m[1] as string);

@@ -1649,6 +1649,7 @@ td > .tag:first-child {
 @media (max-width: 720px) {
   .table--stack td.cell-actions {
     display: flex;
+    grid-column: 1 / -1;
     flex-wrap: wrap;
     gap: 8px;
     text-align: left;
@@ -2009,6 +2010,39 @@ tr[aria-selected='true'] {
   gap: 8px;
 }
 /* IdP group mapping (PSCP-080): one rule per line, the group field first, wrapping on narrow screens. */
+.product-limit {
+  flex: 1 1 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: grid;
+  gap: 8px;
+}
+.product-limit legend {
+  margin-bottom: 6px;
+  padding: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.product-limit .hint {
+  margin: 0;
+}
+.product-limit__list {
+  max-height: 14rem;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+  gap: 8px 16px;
+}
+.limit-notice {
+  margin: 0 0 16px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent-fill);
+  border-radius: var(--radius-s);
+  background: var(--surface);
+}
 .idp-rule {
   align-items: flex-end;
   padding-bottom: 12px;

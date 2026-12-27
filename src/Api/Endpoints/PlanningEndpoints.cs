@@ -66,7 +66,7 @@ internal static class PlanningEndpoints
     {
         app.MapGet("/api/v1/actions", async (ActionCatalog catalog, CancellationToken ct) =>
                 TypedResults.Ok(new ActionListDto([.. (await catalog.ListAsync(ct)).Select(ToDto)])))
-            .WithName("ListActions").WithTags("Planner").RequireTenant(Roles.All);
+            .WithName("ListActions").WithTags("Planner").RequireTenant(Roles.All).WithinProducts();
 
         app.MapPost("/api/v1/actions", async (ActionRequest input, MemberContext member, ActionCatalog catalog, CancellationToken ct) =>
             {
@@ -85,11 +85,11 @@ internal static class PlanningEndpoints
                     _ => TypedResults.ValidationProblem(result.Errors!),
                 };
             })
-            .WithName("CreateAction").WithTags("Planner").RequireTenant(Writers);
+            .WithName("CreateAction").WithTags("Planner").RequireTenant(Writers).WithinProducts();
 
         app.MapGet("/api/v1/actions/{actionId:guid}", async (Guid actionId, ActionCatalog catalog, CancellationToken ct) =>
                 await catalog.FindAsync(actionId, ct) is { } action ? TypedResults.Ok(ToDto(action)) : Problems.NotFound())
-            .WithName("GetAction").WithTags("Planner").RequireTenant(Roles.All);
+            .WithName("GetAction").WithTags("Planner").RequireTenant(Roles.All).WithinProducts();
 
         app.MapPatch("/api/v1/actions/{actionId:guid}", async (Guid actionId, ActionRequest input, MemberContext member, ActionCatalog catalog,
                 CancellationToken ct) =>
@@ -115,7 +115,7 @@ internal static class PlanningEndpoints
                     _ => TypedResults.ValidationProblem(result.Errors!),
                 };
             })
-            .WithName("UpdateAction").WithTags("Planner").RequireTenant(Writers);
+            .WithName("UpdateAction").WithTags("Planner").RequireTenant(Writers).WithinProducts();
 
         app.MapGet("/api/v1/actions/{actionId:guid}/revisions", async (Guid actionId, ActionCatalog catalog, CancellationToken ct) =>
             {
@@ -136,7 +136,7 @@ internal static class PlanningEndpoints
                 var list = await catalog.ConstraintsAsync(includeRemoved ?? false, ct);
                 return TypedResults.Ok(new ConstraintListDto([.. list.Select(c => ToDto(c, now))]));
             })
-            .WithName("ListPlanningConstraints").WithTags("Planner").RequireTenant(Roles.All);
+            .WithName("ListPlanningConstraints").WithTags("Planner").RequireTenant(Roles.All).WithinProducts();
 
         app.MapPost("/api/v1/planning-constraints", async (ConstraintRequest input, MemberContext member, ActionCatalog catalog, Domain.Time.IClock clock,
                 CancellationToken ct) =>
@@ -175,7 +175,7 @@ internal static class PlanningEndpoints
                     ? TypedResults.Created($"/api/v1/planning-constraints/{result.Value!.Id}", ToDto(result.Value, clock.UtcNow))
                     : (IResult)TypedResults.ValidationProblem(result.Errors!);
             })
-            .WithName("CreatePlanningConstraint").WithTags("Planner").RequireTenant(Writers);
+            .WithName("CreatePlanningConstraint").WithTags("Planner").RequireTenant(Writers).WithinProducts();
 
         app.MapPost("/api/v1/planning-constraints/{constraintId:guid}/remove", async (Guid constraintId, RemoveRequest input, MemberContext member,
                 ActionCatalog catalog, Domain.Time.IClock clock, CancellationToken ct) =>
@@ -190,14 +190,14 @@ internal static class PlanningEndpoints
                 var result = await catalog.RemoveConstraintAsync(constraintId, reason!, member.UserId, ct);
                 return result.Outcome == CatalogOutcome.NotFound ? Problems.NotFound() : TypedResults.Ok(ToDto(result.Value!, clock.UtcNow));
             })
-            .WithName("RemovePlanningConstraint").WithTags("Planner").RequireTenant(Writers);
+            .WithName("RemovePlanningConstraint").WithTags("Planner").RequireTenant(Writers).WithinProducts();
 
         app.MapGet("/api/v1/campaigns/{campaignId:guid}/coverage", async (Guid campaignId, ActionCatalog catalog, CancellationToken ct) =>
             {
                 var coverage = await catalog.CoverageAsync(campaignId, ct);
                 return coverage is null ? Problems.NotFound() : TypedResults.Ok(ToDto(coverage));
             })
-            .WithName("GetCampaignCoverage").WithTags("Planner").RequireTenant(Roles.All);
+            .WithName("GetCampaignCoverage").WithTags("Planner").RequireTenant(Roles.All).WithinProducts();
 
         return app;
     }

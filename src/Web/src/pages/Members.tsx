@@ -4,6 +4,8 @@ import { Fragment, useCallback, useEffect, useState, type FormEvent } from 'reac
 import { ApiError } from '../api/client';
 import * as identityApi from '../api/identity';
 import { roles as allRoles, type IssuedInvitation, type Member, type Membership, type PasswordLink, type PendingInvitation, type Role } from '../api/identity';
+import * as productsApi from '../api/products';
+import { ProductLimitField, useAllProducts, useLimitText, type ProductAccessApi, type ProductChoice } from '../components/ProductAccess';
 import { OneTimeLink } from '../components/OneTimeLink';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
@@ -17,23 +19,30 @@ type Api = Pick<
   | 'createInvitation'
   | 'revokeMember'
   | 'changeRoles'
+  | 'changeProducts'
   | 'renewInvitation'
   | 'withdrawInvitation'
   | 'invitationLink'
   | 'issuePasswordLink'
   | 'passwordLink'
 > &
-  IdpMappingApi;
+  IdpMappingApi &
+  ProductAccessApi;
+
+const defaultClient: Api = { ...identityApi, listProducts: productsApi.listProducts };
 
 type Load<T> = { kind: 'loading' } | { kind: 'ready'; value: T } | { kind: 'failed' };
 
 const roleKey = (r: Role) => `role.${r}` as MessageKey;
 
+const sameSet = (a: string[] | null | undefined, b: string[] | null | undefined) =>
+  a && b ? a.length === b.length && a.every((x) => b.includes(x)) : !a && !b;
+
 export function Members({
   tenant,
   currentUserId,
   onOwnRolesChanged,
-  client = identityApi,
+  client = defaultClient,
 }: {
   tenant: Membership;
   currentUserId: string;
@@ -53,6 +62,8 @@ export function Members({
   const [renewed, setRenewed] = useState<IssuedInvitation | null>(null);
   const [pendingError, setPendingError] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const products = useAllProducts(tenant.tenantId, client, true);
+  const limitText = useLimitText(products);
   const reload = useCallback(() => setVersion((v) => v + 1), []);
 
   useEffect(() => {
@@ -86,10 +97,18 @@ export function Members({
     }
   };
 
-  const changeRoles = async (userId: string, next: Role[]) => {
+  const changeAccess = async (member: Member, next: Role[], limit: string[] | null) => {
+    const { userId } = member;
     setActionError(null);
     try {
-      await client.changeRoles(tenant.tenantId, userId, next);
+      const roles = async () => {
+        if (!sameSet(member.roles, next)) await client.changeRoles(tenant.tenantId, userId, next);
+      };
+      const wanted = next.includes('administrator') ? null : limit;
+      // An administrator has no limit, so the role goes first; otherwise the limit does, and new roles never meet the old, wider access.
+      if (member.roles.includes('administrator')) await roles();
+      if (!next.includes('administrator') && !sameSet(member.productIds, wanted)) await client.changeProducts(tenant.tenantId, userId, wanted);
+      if (!member.roles.includes('administrator')) await roles();
       setEditing(null);
       setSaved(true);
       reload();
@@ -177,6 +196,11 @@ export function Members({
                       <td data-label={t('members.roles')}>
                         {m.roles.map((r) => t(roleKey(r))).join(', ')}
                         {m.source === 'idp-mapping' && <span className="tag">{t('members.fromIdp')}</span>}
+                        {m.productIds && (
+                          <div className="hint">
+                            {t('access.only')} {limitText(m.productIds)}
+                          </div>
+                        )}
                       </td>
                       <td data-label={t('members.status')}>
                         {m.status === 'active' ? (
@@ -243,7 +267,7 @@ export function Members({
                     {editing === m.userId && (
                       <tr>
                         <td colSpan={5}>
-                          <RolesForm member={m} onSave={(next) => changeRoles(m.userId, next)} onCancel={() => setEditing(null)} />
+                          <AccessForm member={m} products={products} onSave={(next, limit) => changeAccess(m, next, limit)} onCancel={() => setEditing(null)} />
                         </td>
                       </tr>
                     )}
@@ -262,9 +286,9 @@ export function Members({
         )}
       </section>
 
-      {isAdmin && <InviteForm tenant={tenant} client={client} onCreated={reload} />}
+      {isAdmin && <InviteForm tenant={tenant} client={client} products={products} onCreated={reload} />}
 
-      <IdpMapping tenant={tenant} client={client} onSaved={reload} />
+      <IdpMapping tenant={tenant} client={client} products={products} onSaved={reload} />
 
       <section className="panel" aria-labelledby="pending-title">
         <h2 id="pending-title">{t('invite.pending')}</h2>
@@ -281,6 +305,12 @@ export function Members({
                   </span>
                 )}
                 <span>{i.roles.map((r) => t(roleKey(r))).join(', ')}</span>
+                {i.productIds && (
+                  <span>
+                    {' · '}
+                    {t('access.only')} {limitText(i.productIds)}
+                  </span>
+                )}
                 {i.note && <span className="hint"> · {i.note}</span>}
                 <span className="hint">
                   {' '}
@@ -328,15 +358,29 @@ export function Members({
   );
 }
 
-function RolesForm({ member, onSave, onCancel }: { member: Member; onSave: (next: Role[]) => Promise<void>; onCancel: () => void }) {
+function AccessForm({
+  member,
+  products,
+  onSave,
+  onCancel,
+}: {
+  member: Member;
+  products: ProductChoice[] | 'failed' | null;
+  onSave: (next: Role[], limit: string[] | null) => Promise<void>;
+  onCancel: () => void;
+}) {
   const { t } = useI18n();
   const [selected, setSelected] = useState<Role[]>(member.roles);
+  const [limit, setLimit] = useState<string[] | null>(member.productIds ?? null);
   const [busy, setBusy] = useState(false);
   if (member.source === 'idp-mapping') return <p className="hint">{t('members.managedByIdp')}</p>;
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);
-    await onSave(allRoles.filter((r) => selected.includes(r)));
+    await onSave(
+      allRoles.filter((r) => selected.includes(r)),
+      limit,
+    );
     setBusy(false);
   };
   return (
@@ -356,8 +400,9 @@ function RolesForm({ member, onSave, onCancel }: { member: Member; onSave: (next
       </fieldset>
       <p className="hint">{t('members.rolesHint')}</p>
       {selected.length === 0 && <p className="hint">{t('invite.pickRole')}</p>}
+      <ProductLimitField value={limit} products={products} administrator={selected.includes('administrator')} onChange={setLimit} />
       <div className="actions-row">
-        <button type="submit" className="button-primary" disabled={busy || selected.length === 0}>
+        <button type="submit" className="button-primary" disabled={busy || selected.length === 0 || (limit?.length === 0 && !selected.includes('administrator'))}>
           {t('members.saveRoles')}
         </button>
         <button type="button" className="button-quiet" onClick={onCancel}>
@@ -398,12 +443,23 @@ function inviteProblem(e: unknown): MessageKey {
   return 'members.actionFailed';
 }
 
-function InviteForm({ tenant, client, onCreated }: { tenant: Membership; client: Api; onCreated: () => void }) {
+function InviteForm({
+  tenant,
+  client,
+  products,
+  onCreated,
+}: {
+  tenant: Membership;
+  client: Api;
+  products: ProductChoice[] | 'failed' | null;
+  onCreated: () => void;
+}) {
   const { t, locale } = useI18n();
   const [person, setPerson] = useState(nobody);
   // Until somebody types a login, it is the e-mail address.
   const [ownLogin, setOwnLogin] = useState<string | null>(null);
   const [selected, setSelected] = useState<Role[]>(['viewer']);
+  const [limit, setLimit] = useState<string[] | null>(null);
   const [note, setNote] = useState('');
   const [days, setDays] = useState(7);
   const [error, setError] = useState<string | null>(null);
@@ -419,6 +475,11 @@ function InviteForm({ tenant, client, onCreated }: { tenant: Membership; client:
       setError(t('invite.pickRole'));
       return;
     }
+    const chosen = selected.includes('administrator') ? null : limit;
+    if (chosen?.length === 0) {
+      setError(t('access.pick'));
+      return;
+    }
     setBusy(true);
     try {
       setIssued(
@@ -428,6 +489,7 @@ function InviteForm({ tenant, client, onCreated }: { tenant: Membership; client:
           email: person.email.trim(),
           login: ownLogin?.trim() || undefined,
           roles: selected,
+          productIds: chosen ?? undefined,
           note: note.trim() || undefined,
           expiresInDays: days,
           language: locale,
@@ -436,6 +498,7 @@ function InviteForm({ tenant, client, onCreated }: { tenant: Membership; client:
       setPerson(nobody);
       setOwnLogin(null);
       setNote('');
+      setLimit(null);
       onCreated();
     } catch (e) {
       setIssued(null);
@@ -513,6 +576,7 @@ function InviteForm({ tenant, client, onCreated }: { tenant: Membership; client:
               </label>
             ))}
           </fieldset>
+          <ProductLimitField value={limit} products={products} administrator={selected.includes('administrator')} onChange={setLimit} />
           <div className="form-row">
             <label className="field">
               <span>{t('invite.note')}</span>

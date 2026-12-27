@@ -15,10 +15,15 @@ namespace Aftory.Infrastructure.Identity;
 public sealed class TenantScope : ITenantScope
 {
     private int _crossTenant;
+    private int _wholeOrganisation;
+    private IReadOnlyList<Guid>? _products;
 
     public Guid? TenantId { get; private set; }
 
     public bool IsCrossTenant => _crossTenant > 0;
+
+    /// <summary>The products the member is limited to (PSCP-149); null: none, or inside <see cref="WholeOrganisation"/>.</summary>
+    public IReadOnlyList<Guid>? Products => _wholeOrganisation > 0 ? null : _products;
 
     public void Enter(Guid tenantId)
     {
@@ -30,14 +35,38 @@ public sealed class TenantScope : ITenantScope
         TenantId = tenantId;
     }
 
+    /// <summary>
+    /// Limits the unit of work to these products, right after <see cref="Enter"/> and for the rest of its life; null limits
+    /// nothing. From here on both the query filters and the database hide everything else (docs/104).
+    /// </summary>
+    public void LimitTo(IReadOnlyList<Guid>? products)
+    {
+        if (_products is not null && !ProductLimits.Same(_products, products))
+        {
+            throw new InvalidOperationException("The product limit of a unit of work cannot change once set.");
+        }
+
+        _products = products is { Count: 0 } ? throw new ArgumentException("A limit names at least one product.", nameof(products)) : products;
+    }
+
+    /// <summary>
+    /// Lifts the product limit until the returned handle is disposed, for a step whose answer tells the member nothing about
+    /// other products. The call sites are pinned by a test and explained in docs/104 §4.
+    /// </summary>
+    public IDisposable WholeOrganisation()
+    {
+        _wholeOrganisation++;
+        return new Section(() => _wholeOrganisation--);
+    }
+
     /// <summary>Admits every tenant's rows until the returned handle is disposed. The EF query filters stay on.</summary>
     public IDisposable CrossTenant()
     {
         _crossTenant++;
-        return new Section(this);
+        return new Section(() => _crossTenant--);
     }
 
-    private sealed class Section(TenantScope scope) : IDisposable
+    private sealed class Section(Action leave) : IDisposable
     {
         private bool _disposed;
 
@@ -46,7 +75,7 @@ public sealed class TenantScope : ITenantScope
             if (!_disposed)
             {
                 _disposed = true;
-                scope._crossTenant--;
+                leave();
             }
         }
     }

@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Aftory API
-  version: 1.0.0-draft.76
+  version: 1.0.0-draft.77
   summary: Versioned HTTP contract of the Aftory platform (PSCP-004).
   description: |
     Contract-first description of the MVP API (docs/06 §3). `x-aftory-status` says whether an
@@ -13,6 +13,10 @@ info:
       request. A resource of another tenant answers 404, exactly like a missing one (FR-001).
       A user with several memberships selects one of their own tenants with `X-Aftory-Tenant`;
       any other value answers 404. Membership and roles are re-read on every request.
+    - A member may be limited to chosen products (`products` in `GET /me`, PSCP-149, docs/104). Everything of another
+      product answers 404 or is left out of lists, counts and reports; an operation about the whole organisation answers
+      403. docs/47 lists which operations are open within the limit. An API token has the limit of its owner at the time
+      of use.
     - Every state-changing request made with the session cookie carries `X-CSRF-TOKEN` from
       `GET /auth/csrf`; without it the answer is 403.
     - Errors are RFC 9457 problem details with a `correlationId`.
@@ -602,6 +606,36 @@ paths:
               schema: { $ref: '#/components/schemas/Member' }
         default: { $ref: '#/components/responses/Problem' }
 
+  /tenant/members/{userId}/products:
+    parameters:
+      - $ref: '#/components/parameters/UserId'
+      - $ref: '#/components/parameters/Tenant'
+    put:
+      tags: [Identity]
+      operationId: changeMemberProducts
+      summary: >-
+        Limits a member to chosen products, or lifts the limit with null (PSCP-149, docs/104). Administrator. It holds from
+        the member's next request, for their open sessions and API tokens too. An administrator cannot be limited (400); the
+        limit of a member from the IdP group mapping comes from the mapping (409). Taking the administrator role lifts the
+        limit for good.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-149
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                productIds: { $ref: '#/components/schemas/ProductLimit' }
+      responses:
+        '200':
+          description: Updated member
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Member' }
+        default: { $ref: '#/components/responses/Problem' }
+
   /tenant/members/{userId}/revoke:
     parameters:
       - $ref: '#/components/parameters/UserId'
@@ -756,6 +790,7 @@ paths:
                         note: { type: [string, 'null'] }
                         createdAt: { type: string, format: date-time }
                         expiresAt: { type: string, format: date-time }
+                        productIds: { $ref: '#/components/schemas/ProductLimit' }
         default: { $ref: '#/components/responses/Problem' }
     post:
       tags: [Identity]
@@ -780,6 +815,7 @@ paths:
                 email: { type: string, format: email, maxLength: 254 }
                 login: { $ref: '#/components/schemas/NewLogin' }
                 roles: { $ref: '#/components/schemas/RoleList' }
+                productIds: { $ref: '#/components/schemas/ProductLimit' }
                 note: { type: string, maxLength: 200 }
                 expiresInDays: { type: integer, minimum: 1, maximum: 30, default: 7 }
                 language: { $ref: '#/components/schemas/MailLanguage' }
@@ -2940,7 +2976,9 @@ paths:
     get:
       tags: [Teams]
       operationId: listTeams
-      summary: Teams with their products, who is on call now and next, stand-ins and open alerts (docs/101). Any role.
+      summary: >-
+        Teams with their products, who is on call now and next, stand-ins and open alerts (docs/101). Any role. The description is
+        null for a member limited to chosen products, because it is free text that may name others (PSCP-149).
       x-aftory-status: implemented
       x-aftory-task: PSCP-146
       parameters:
@@ -7329,7 +7367,7 @@ paths:
                   alerts: { $ref: '#/components/schemas/Waiting' }
                   campaigns: { $ref: '#/components/schemas/Waiting' }
                   reports:
-                    description: Null for a role that may not see vulnerability reports.
+                    description: Null for a role that may not see vulnerability reports, and for a member limited to chosen products.
                     oneOf: [{ $ref: '#/components/schemas/Waiting' }, { type: 'null' }]
                   cra: { $ref: '#/components/schemas/Waiting' }
         default: { $ref: '#/components/responses/Problem' }
@@ -9437,6 +9475,24 @@ components:
         slug: { type: string }
         name: { type: string }
         roles: { $ref: '#/components/schemas/RoleList' }
+        products:
+          type: [array, 'null']
+          description: The only products the person may see here, by name; null for all of them (PSCP-149).
+          items:
+            type: object
+            required: [id, name]
+            properties:
+              id: { $ref: '#/components/schemas/Id' }
+              name: { type: string }
+
+    ProductLimit:
+      type: [array, 'null']
+      minItems: 1
+      maxItems: 200
+      items: { $ref: '#/components/schemas/Id' }
+      description: >-
+        The only products the person may see (PSCP-149). Null, or left out, means all of them; an empty list is refused,
+        because it could mean either. Refused together with the administrator role, which always sees everything.
 
     NewPassword:
       type: string
@@ -9495,6 +9551,7 @@ components:
         expiresAt: { type: string, format: date-time }
         hasAccount: { type: boolean, description: Somebody already signs in with this login and accepts with that account. }
         mail: { $ref: '#/components/schemas/LinkMail' }
+        productIds: { $ref: '#/components/schemas/ProductLimit' }
     MailSettings:
       type: object
       required: [mailbox, installationSender, linksReady]
@@ -9541,6 +9598,7 @@ components:
           type: [string, 'null']
           format: date-time
           description: Set while a local account waits after wrong passwords. The administrator may issue a password link.
+        productIds: { $ref: '#/components/schemas/ProductLimit' }
 
     License:
       type: object
@@ -9619,6 +9677,11 @@ components:
           maxLength: 256
           description: Exact value of the groups claim (case-sensitive, no surrounding spaces). Keycloak without full path gives the bare name.
         roles: { $ref: '#/components/schemas/RoleList' }
+        productIds:
+          $ref: '#/components/schemas/ProductLimit'
+          description: >-
+            Limits of several matching rules add up, and a rule without one does not lift the limit of another: the person
+            sees only the products their rules name. Null means that this rule names none.
 
     IdpRoleMapping:
       type: object
@@ -12192,7 +12255,9 @@ components:
               recipient: { type: [string, 'null'], description: The person's display name; never an address. }
               webhookEndpointId: { type: [string, 'null'], format: uuid }
               webhookName: { type: [string, 'null'] }
-              status: { enum: [queued, sent, retrying, failed, unavailable, deferred, cancelled] }
+              status:
+                enum: [queued, sent, retrying, failed, unavailable, deferred, cancelled, outside_products]
+                description: 'outside_products: not sent, because this person may see other products only (PSCP-149).'
               attempts: { type: integer }
               createdAt: { type: string, format: date-time }
               notBefore: { type: [string, 'null'], format: date-time, description: End of the quiet hours a deferred message waits for. }
@@ -12848,7 +12913,8 @@ components:
               state: { enum: [fixed, not_affected] }
               validUntil: { type: string, format: date-time }
         sources:
-          type: array
+          type: [array, 'null']
+          description: Null for a member limited to chosen products; sources and jobs belong to the whole organisation (PSCP-149).
           items:
             type: object
             required: [id, name, status, issue]
@@ -12859,7 +12925,7 @@ components:
               issue: { enum: [not_activated, suspended, never_seen, silent, quarantining, degraded] }
               lastSeenAt: { type: [string, 'null'], format: date-time }
         jobs:
-          type: object
+          type: [object, 'null']
           required: [failing, deadLettered]
           properties:
             failing: { type: integer }

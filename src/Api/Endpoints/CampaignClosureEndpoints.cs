@@ -46,7 +46,7 @@ internal static class CampaignClosureEndpoints
             await campaigns.FindAsync(campaignId, ct) is null
                 ? Problems.NotFound()
                 : TypedResults.Ok(new CommunicationListDto([.. (await closure.CommunicationsAsync(campaignId, ct)).Select(ToDto)])))
-            .WithName("ListCommunications").WithTags("Campaigns").RequireTenant(Roles.All);
+            .WithName("ListCommunications").WithTags("Campaigns").RequireTenant(Roles.All).WithinProducts();
 
         app.MapPost("/api/v1/campaigns/{campaignId:guid}/communications", async (Guid campaignId, CommunicationRequest input, MemberContext member,
                 CampaignClosure closure, CancellationToken ct) =>
@@ -89,7 +89,7 @@ internal static class CampaignClosureEndpoints
                     _ => Problems.Validation(result.Field!, result.Detail!),
                 };
             })
-            .WithName("RecordCommunication").WithTags("Campaigns").RequireTenant(Writers);
+            .WithName("RecordCommunication").WithTags("Campaigns").RequireTenant(Writers).WithinProducts();
 
         app.MapPost("/api/v1/campaigns/{campaignId:guid}/exceptions", async (Guid campaignId, ExceptionRequest input, MemberContext member,
                 CampaignClosure closure, Domain.Time.IClock clock, CancellationToken ct) =>
@@ -126,7 +126,7 @@ internal static class CampaignClosureEndpoints
                     _ => Problems.Validation(result.Field!, result.Detail!),
                 };
             })
-            .WithName("GrantException").WithTags("Campaigns").RequireTenant(Deciders);
+            .WithName("GrantException").WithTags("Campaigns").RequireTenant(Deciders).WithinProducts();
 
         app.MapPost("/api/v1/campaign-exceptions/{exceptionId:guid}/revoke", async (Guid exceptionId, ReasonRequest input, MemberContext member,
                 CampaignClosure closure, Domain.Time.IClock clock, CancellationToken ct) =>
@@ -140,7 +140,7 @@ internal static class CampaignClosureEndpoints
                     _ => Problems.Validation(result.Field!, result.Detail!),
                 };
             })
-            .WithName("RevokeException").WithTags("Campaigns").RequireTenant(Deciders);
+            .WithName("RevokeException").WithTags("Campaigns").RequireTenant(Deciders).WithinProducts();
 
         app.MapPost("/api/v1/campaigns/{campaignId:guid}/close", async (Guid campaignId, ReasonRequest input, MemberContext member, CampaignClosure closure,
                 CampaignDetails details, CancellationToken ct) =>
@@ -160,7 +160,7 @@ internal static class CampaignClosureEndpoints
                     _ => Problems.Validation(result.Field!, result.Detail!),
                 };
             })
-            .WithName("CloseCampaign").WithTags("Campaigns").RequireTenant(Deciders);
+            .WithName("CloseCampaign").WithTags("Campaigns").RequireTenant(Deciders).WithinProducts();
 
         app.MapPost("/api/v1/campaigns/{campaignId:guid}/reopen", async (Guid campaignId, ReasonRequest input, MemberContext member, CampaignClosure closure,
                 CampaignDetails details, CancellationToken ct) =>
@@ -174,14 +174,14 @@ internal static class CampaignClosureEndpoints
                     _ => Problems.Validation(result.Field!, result.Detail!),
                 };
             })
-            .WithName("ReopenCampaign").WithTags("Campaigns").RequireTenant(Writers);
+            .WithName("ReopenCampaign").WithTags("Campaigns").RequireTenant(Writers).WithinProducts();
 
         app.MapGet("/api/v1/campaigns/{campaignId:guid}/status-history", async (Guid campaignId, CampaignClosure closure, CampaignService campaigns,
                 CancellationToken ct) =>
             await campaigns.FindAsync(campaignId, ct) is null
                 ? Problems.NotFound()
                 : TypedResults.Ok(new StatusHistoryDto([.. (await closure.HistoryAsync(campaignId, ct)).Select(ToDto)])))
-            .WithName("GetCampaignStatusHistory").WithTags("Campaigns").RequireTenant(Roles.All);
+            .WithName("GetCampaignStatusHistory").WithTags("Campaigns").RequireTenant(Roles.All).WithinProducts();
 
         return app;
     }

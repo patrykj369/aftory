@@ -220,6 +220,10 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("sbom_revision_id");
 
+                    b.Property<Guid?>("ScopeProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
                     b.Property<string>("State")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -281,6 +285,10 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("SbomRevisionId")
                         .HasColumnType("uuid")
                         .HasColumnName("sbom_revision_id");
+
+                    b.Property<Guid?>("ScopeProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
 
                     b.Property<string>("State")
                         .IsRequired()
@@ -554,6 +562,10 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(500)")
                         .HasColumnName("product");
 
+                    b.Property<Guid?>("ScopeProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
                     b.Property<string>("Version")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
@@ -581,6 +593,10 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset>("ReadAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("read_at");
+
+                    b.Property<Guid?>("ScopeProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
 
                     b.HasKey("TenantId", "RevisionId");
 
@@ -801,6 +817,10 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("output_tokens");
 
+                    b.PrimitiveCollection<Guid[]>("ProductIds")
+                        .HasColumnType("uuid[]")
+                        .HasColumnName("product_ids");
+
                     b.Property<string>("Provider")
                         .IsRequired()
                         .HasMaxLength(40)
@@ -988,6 +1008,10 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("RuleId")
                         .HasColumnType("uuid")
                         .HasColumnName("rule_id");
+
+                    b.Property<Guid?>("ScopeProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
 
                     b.Property<DateTimeOffset?>("SentAt")
                         .HasColumnType("timestamp with time zone")
@@ -1294,6 +1318,10 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .HasColumnType("jsonb")
                         .HasColumnName("results");
 
+                    b.Property<Guid?>("ScopeProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
@@ -1517,6 +1545,10 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                     b.Property<int>("Revision")
                         .HasColumnType("integer")
                         .HasColumnName("revision");
+
+                    b.Property<Guid?>("ScopeProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
 
                     b.Property<Guid?>("TeamId")
                         .HasColumnType("uuid")
@@ -1792,6 +1824,10 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("recorded_by");
 
+                    b.Property<Guid?>("ScopeProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
@@ -1842,6 +1878,10 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("InstallationId")
                         .HasColumnType("uuid")
                         .HasColumnName("installation_id");
+
+                    b.Property<Guid?>("ScopeProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -1911,6 +1951,10 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("policy_revision");
 
+                    b.Property<Guid?>("ScopeProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
                     b.Property<int>("ScopeRevision")
                         .HasColumnType("integer")
                         .HasColumnName("scope_revision");
@@ -1968,6 +2012,10 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("revision");
 
+                    b.Property<Guid?>("ScopeProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
@@ -2018,6 +2066,10 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)")
                         .HasColumnName("reason");
+
+                    b.Property<Guid?>("ScopeProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
 
                     b.Property<int>("ScopeRevision")
                         .HasColumnType("integer")
@@ -2094,6 +2146,10 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)")
                         .HasColumnName("result");
+
+                    b.Property<Guid?>("ScopeProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -2179,6 +2235,10 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("RevokedBy")
                         .HasColumnType("uuid")
                         .HasColumnName("revoked_by");
+
+                    b.Property<Guid?>("ScopeProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
 
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid")
@@ -2300,6 +2360,10 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("report_id");
 
+                    b.Property<Guid?>("ScopeProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
                     b.Property<string>("State")
                         .IsRequired()
                         .HasMaxLength(30)
@@ -2377,6 +2441,10 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("round");
 
+                    b.Property<Guid?>("ScopeProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
                     b.Property<DateTimeOffset?>("SentAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("sent_at");
@@ -2434,6 +2502,10 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                     b.Property<int>("Revision")
                         .HasColumnType("integer")
                         .HasColumnName("revision");
+
+                    b.Property<Guid?>("ScopeProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
 
                     b.Property<string>("Sha256")
                         .HasMaxLength(64)
@@ -2505,6 +2577,10 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("recipients");
+
+                    b.Property<Guid?>("ScopeProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
 
                     b.Property<string>("Sha256")
                         .IsRequired()
@@ -2912,6 +2988,10 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("release_id");
 
+                    b.Property<Guid?>("ScopeProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
@@ -3139,6 +3219,10 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("release_id");
 
+                    b.Property<Guid?>("ScopeProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
                     b.Property<string>("State")
                         .IsRequired()
                         .HasMaxLength(30)
@@ -3262,6 +3346,10 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(20)")
                         .HasColumnName("resolved_via");
 
+                    b.Property<Guid?>("ScopeProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
                     b.Property<Guid>("SourceId")
                         .HasColumnType("uuid")
                         .HasColumnName("source_id");
@@ -3364,6 +3452,10 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("ReleaseId")
                         .HasColumnType("uuid")
                         .HasColumnName("release_id");
+
+                    b.Property<Guid?>("ScopeProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -3670,6 +3762,10 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("removed_by");
 
+                    b.Property<Guid?>("ScopeProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
                     b.Property<Guid>("SourceId")
                         .HasColumnType("uuid")
                         .HasColumnName("source_id");
@@ -3711,6 +3807,10 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("NodeId")
                         .HasColumnType("uuid")
                         .HasColumnName("node_id");
+
+                    b.Property<Guid?>("ScopeProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
 
                     b.Property<Guid>("SourceId")
                         .HasColumnType("uuid")
@@ -3794,6 +3894,10 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("SbomRevisionId")
                         .HasColumnType("uuid")
                         .HasColumnName("sbom_revision_id");
+
+                    b.Property<Guid?>("ScopeProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -4004,6 +4108,10 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("scanner");
 
+                    b.Property<Guid?>("ScopeProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
                     b.Property<short>("Severity")
                         .HasColumnType("smallint")
                         .HasColumnName("severity_rank");
@@ -4112,6 +4220,10 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(50)")
                         .HasColumnName("scanner_version");
 
+                    b.Property<Guid?>("ScopeProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
                     b.Property<long>("Size")
                         .HasColumnType("bigint")
                         .HasColumnName("size");
@@ -4168,6 +4280,10 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset>("ScannedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("scanned_at");
+
+                    b.Property<Guid?>("ScopeProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
 
                     b.Property<short>("Severity")
                         .HasColumnType("smallint")
@@ -4291,6 +4407,10 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("jsonb")
                         .HasColumnName("results");
+
+                    b.Property<Guid?>("ScopeProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
 
                     b.Property<long>("Size")
                         .HasColumnType("bigint")
@@ -4578,6 +4698,10 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("note");
 
+                    b.PrimitiveCollection<Guid[]>("ProductIds")
+                        .HasColumnType("uuid[]")
+                        .HasColumnName("product_ids");
+
                     b.Property<int>("Roles")
                         .HasColumnType("integer")
                         .HasColumnName("roles");
@@ -4602,6 +4726,8 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                     b.ToTable("invitations", "aftory", t =>
                         {
                             t.HasCheckConstraint("ck_invitations_person", "num_nonnulls(first_name, last_name, email, login) IN (0, 4)");
+
+                            t.HasCheckConstraint("ck_invitations_products", "product_ids IS NULL OR cardinality(product_ids) > 0");
 
                             t.HasCheckConstraint("ck_invitations_roles", "roles > 0 AND roles < 16");
                         });
@@ -4672,6 +4798,27 @@ namespace Aftory.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_local_accounts_one_way", "password_hash IS NULL OR domain_account IS NULL");
                         });
+                });
+
+            modelBuilder.Entity("Aftory.Domain.Identity.MemberProduct", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
+                    b.HasKey("TenantId", "UserId", "ProductId");
+
+                    b.HasIndex("TenantId", "ProductId");
+
+                    b.ToTable("member_products", "aftory");
                 });
 
             modelBuilder.Entity("Aftory.Domain.Identity.Membership", b =>
@@ -4924,6 +5071,10 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("jsonb")
                         .HasColumnName("releases");
+
+                    b.Property<Guid?>("ScopeProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
 
                     b.Property<string>("Support")
                         .IsRequired()
@@ -5366,6 +5517,10 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(500)")
                         .HasColumnName("reason");
 
+                    b.Property<Guid?>("ScopeProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
                     b.Property<Guid>("SubjectId")
                         .HasColumnType("uuid")
                         .HasColumnName("subject_id");
@@ -5421,6 +5576,10 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)")
                         .HasColumnName("role");
+
+                    b.Property<Guid?>("ScopeProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -5482,6 +5641,10 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("revision");
 
+                    b.Property<Guid?>("ScopeProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
                     b.Property<string>("Source")
                         .IsRequired()
                         .HasMaxLength(30)
@@ -5520,6 +5683,10 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("NodeId")
                         .HasColumnType("uuid")
                         .HasColumnName("node_id");
+
+                    b.Property<Guid?>("ScopeProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
 
                     b.HasKey("TenantId", "ObservationId", "NodeId");
 
@@ -5972,6 +6139,10 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("retry_at");
 
+                    b.Property<Guid?>("ScopeProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -6039,6 +6210,10 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
                         .HasColumnName("outcome");
+
+                    b.Property<Guid?>("ScopeProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
 
                     b.Property<string>("ServerVersion")
                         .HasMaxLength(50)
@@ -6221,6 +6396,10 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("resolution");
 
+                    b.Property<Guid?>("ScopeProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
                     b.Property<string>("StatusCategory")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -6302,6 +6481,10 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
                         .HasColumnName("resolution");
+
+                    b.Property<Guid?>("ScopeProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
 
                     b.Property<string>("StatusCategory")
                         .IsRequired()
@@ -6789,6 +6972,10 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                     b.Property<string>("Result")
                         .HasColumnType("jsonb")
                         .HasColumnName("result");
+
+                    b.Property<Guid?>("ScopeProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
 
                     b.Property<string>("Snapshot")
                         .HasColumnType("jsonb")
@@ -7619,6 +7806,10 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("mvid");
 
+                    b.Property<Guid?>("ScopeProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
                     b.HasKey("TenantId", "ReleaseId", "Name");
 
                     b.HasIndex("TenantId", "Digest");
@@ -7722,6 +7913,10 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("purl");
 
+                    b.Property<Guid?>("ScopeProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
                     b.Property<string>("Type")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -7787,6 +7982,10 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("RevisionId")
                         .HasColumnType("uuid")
                         .HasColumnName("revision_id");
+
+                    b.Property<Guid?>("ScopeProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
 
                     b.Property<long>("Size")
                         .HasColumnType("bigint")
@@ -7862,6 +8061,10 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                     b.Property<int>("Revision")
                         .HasColumnType("integer")
                         .HasColumnName("revision");
+
+                    b.Property<Guid?>("ScopeProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
 
                     b.Property<string>("SerialNumber")
                         .HasColumnType("text")
@@ -8158,6 +8361,10 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("released_at");
 
+                    b.Property<Guid?>("ScopeProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
                     b.Property<string>("Sha256")
                         .IsRequired()
                         .HasMaxLength(64)
@@ -8365,6 +8572,10 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("ReleaseId")
                         .HasColumnType("uuid")
                         .HasColumnName("release_id");
+
+                    b.Property<Guid?>("ScopeProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
 
                     b.Property<long>("Size")
                         .HasColumnType("bigint")
@@ -9141,6 +9352,22 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Aftory.Domain.Identity.MemberProduct", b =>
+                {
+                    b.HasOne("Aftory.Domain.Products.Product", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ProductId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Aftory.Domain.Identity.Membership", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Aftory.Domain.Identity.Membership", b =>
                 {
                     b.HasOne("Aftory.Domain.Identity.Tenant", null)
@@ -9243,6 +9470,12 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .HasForeignKey("TenantId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("Aftory.Domain.InstalledBase.Installation", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "InstallationId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("Aftory.Domain.InstalledBase.Node", b =>

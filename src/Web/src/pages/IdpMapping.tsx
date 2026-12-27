@@ -8,6 +8,7 @@ import { roles as allRoles, type IdpRoleMapping, type IdpRoleRule, type Membersh
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
 import { hasAnyRole } from '../session/SessionProvider';
+import { ProductLimitField, useLimitText, type ProductChoice } from '../components/ProductAccess';
 
 export type IdpMappingApi = Pick<typeof identityApi, 'getIdpMapping' | 'saveIdpMapping'>;
 
@@ -22,7 +23,18 @@ interface Row extends IdpRoleRule {
 let nextKey = 1;
 const toRows = (rules: IdpRoleRule[]): Row[] => rules.map((r) => ({ ...r, key: nextKey++ }));
 
-export function IdpMapping({ tenant, client, onSaved }: { tenant: Membership; client: IdpMappingApi; onSaved: () => void }) {
+export function IdpMapping({
+  tenant,
+  client,
+  products,
+  onSaved,
+}: {
+  tenant: Membership;
+  client: IdpMappingApi;
+  products: ProductChoice[] | 'failed' | null;
+  onSaved: () => void;
+}) {
+  const limitText = useLimitText(products);
   const { t, formatDateTime } = useI18n();
   const isAdmin = hasAnyRole(tenant, 'administrator');
   const [state, setState] = useState<Load>({ kind: 'loading' });
@@ -75,8 +87,12 @@ export function IdpMapping({ tenant, client, onSaved }: { tenant: Membership; cl
     e.preventDefault();
     setError(null);
     setSaved(null);
-    const rules = rows.map(({ group, roles }) => ({ group: group.trim(), roles }));
-    if (rules.some((r) => r.group === '' || r.roles.length === 0)) {
+    const rules = rows.map(({ group, roles, productIds }) => ({
+      group: group.trim(),
+      roles,
+      productIds: roles.includes('administrator') ? null : (productIds ?? null),
+    }));
+    if (rules.some((r) => r.group === '' || r.roles.length === 0 || r.productIds?.length === 0)) {
       setError(t('idp.incomplete'));
       return;
     }
@@ -140,6 +156,7 @@ export function IdpMapping({ tenant, client, onSaved }: { tenant: Membership; cl
           {rows.map((r) => (
             <li key={r.key}>
               <span className="mono">{r.group}</span> · {r.roles.map((x) => t(roleKey(x))).join(', ')}
+              {r.productIds && ` · ${t('access.only')} ${limitText(r.productIds)}`}
             </li>
           ))}
         </ul>
@@ -166,6 +183,12 @@ export function IdpMapping({ tenant, client, onSaved }: { tenant: Membership; cl
               <button type="button" className="button-quiet" onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))}>
                 {t('idp.remove')}
               </button>
+              <ProductLimitField
+                value={r.productIds ?? null}
+                products={products}
+                administrator={r.roles.includes('administrator')}
+                onChange={(productIds) => update(r.key, { productIds })}
+              />
             </fieldset>
           ))}
           {error && (

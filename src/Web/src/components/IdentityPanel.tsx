@@ -5,7 +5,7 @@ import type { Membership } from '../api/identity';
 import * as vulnerabilitiesApi from '../api/vulnerabilities';
 import type { IdentityConfirmation, LinkedVulnerability, VulnerabilityIdentity } from '../api/vulnerabilities';
 import { useI18n } from '../i18n/I18nProvider';
-import { hasAnyRole } from '../session/SessionProvider';
+import { hasAnyRole, isLimited } from '../session/SessionProvider';
 import { LinkedIdentifiers } from './LinkedIdentifiers';
 
 export type IdentityClient = Pick<typeof vulnerabilitiesApi, 'getVulnerabilityIdentity' | 'confirmVulnerabilityIdentity' | 'revokeVulnerabilityIdentity'>;
@@ -42,7 +42,7 @@ export function IdentityPanel({
   }, [client, tenant.tenantId, vulnerabilityId, known]);
 
   if (!known) return null;
-  const canDecide = hasAnyRole(tenant, 'administrator', 'security-manager');
+  const canDecide = hasAnyRole(tenant, 'administrator', 'security-manager') && !isLimited(tenant);
   const done = (next: VulnerabilityIdentity) => {
     setIdentity({ ...next, vulnerabilityId });
     setAsking(null);

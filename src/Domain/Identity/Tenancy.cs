@@ -23,4 +23,10 @@ public interface ITenantScope
     /// integration token). The database's row-level security admits every tenant only then (docs/17 §2).
     /// </summary>
     bool IsCrossTenant { get; }
+
+    /// <summary>
+    /// The only products the current member may see and change (PSCP-149, docs/104); null when nothing limits them, as in
+    /// background work. The database's <c>product_scope</c> policies hold it as well.
+    /// </summary>
+    IReadOnlyList<Guid>? Products { get; }
 }

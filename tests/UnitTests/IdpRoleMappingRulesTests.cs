@@ -21,7 +21,24 @@ public class IdpRoleMappingRulesTests
     {
         var mapping = Mapping(new IdpRoleRule("ops", Role.Operator), new IdpRoleRule("readers", Role.Viewer), new IdpRoleRule("admins", Role.Administrator));
 
-        Assert.Equal(Role.Operator | Role.Viewer, IdpRoleMappings.Resolve(mapping, Issuer, ["readers", "ops", "unrelated"]));
+        Assert.Equal(Role.Operator | Role.Viewer, IdpRoleMappings.Resolve(mapping, Issuer, ["readers", "ops", "unrelated"]).Roles);
+    }
+
+    /// <summary>PSCP-149: limits add up among the rules that name products, and a rule without any does not lift them.</summary>
+    [Fact]
+    public void Limits_to_products_add_up_and_only_an_administrator_has_none()
+    {
+        var (a, b) = (Guid.Parse("00000000-0000-0000-0000-00000000000a"), Guid.Parse("00000000-0000-0000-0000-00000000000b"));
+        var mapping = Mapping(new IdpRoleRule("one", Role.Operator, [a]), new IdpRoleRule("two", Role.Viewer, [b, a]), new IdpRoleRule("wide", Role.Viewer), new IdpRoleRule("admins", Role.Administrator));
+
+        Assert.Equal([a], IdpRoleMappings.Resolve(mapping, Issuer, ["one"]).Products);
+        Assert.Equal([a, b], IdpRoleMappings.Resolve(mapping, Issuer, ["one", "two"]).Products);
+        Assert.Equal([a], IdpRoleMappings.Resolve(mapping, Issuer, ["one", "wide"]).Products);
+        Assert.Null(IdpRoleMappings.Resolve(mapping, Issuer, ["wide"]).Products);
+        Assert.Null(IdpRoleMappings.Resolve(mapping, Issuer, ["one", "admins"]).Products);
+        Assert.Equal(["rules[0].productIds", "rules[1].productIds", "rules[2].productIds"], IdpRoleMappings.Validate([
+            new("none", Role.Viewer, []), new("admins", Role.Administrator, [a]), new("many", Role.Viewer, [.. Enumerable.Range(0, 201).Select(_ => Guid.NewGuid())]), new("fine", Role.Viewer, [a]),
+        ]).Keys.Order(StringComparer.Ordinal));
     }
 
     [Fact]
@@ -29,11 +46,11 @@ public class IdpRoleMappingRulesTests
     {
         var mapping = Mapping(new IdpRoleRule("ops", Role.Operator));
 
-        Assert.Equal(Role.None, IdpRoleMappings.Resolve(null, Issuer, ["ops"]));
-        Assert.Equal(Role.None, IdpRoleMappings.Resolve(mapping, Issuer, null));
-        Assert.Equal(Role.None, IdpRoleMappings.Resolve(mapping, Issuer, []));
-        Assert.Equal(Role.None, IdpRoleMappings.Resolve(mapping, Issuer, ["other"]));
-        Assert.Equal(Role.None, IdpRoleMappings.Resolve(Mapping(), Issuer, ["ops"]));
+        Assert.Equal(Role.None, IdpRoleMappings.Resolve(null, Issuer, ["ops"]).Roles);
+        Assert.Equal(Role.None, IdpRoleMappings.Resolve(mapping, Issuer, null).Roles);
+        Assert.Equal(Role.None, IdpRoleMappings.Resolve(mapping, Issuer, []).Roles);
+        Assert.Equal(Role.None, IdpRoleMappings.Resolve(mapping, Issuer, ["other"]).Roles);
+        Assert.Equal(Role.None, IdpRoleMappings.Resolve(Mapping(), Issuer, ["ops"]).Roles);
     }
 
     [Fact]
@@ -41,11 +58,11 @@ public class IdpRoleMappingRulesTests
     {
         var mapping = Mapping(new IdpRoleRule("Ops", Role.Operator));
 
-        Assert.Equal(Role.None, IdpRoleMappings.Resolve(mapping, Issuer, ["ops"]));
-        Assert.Equal(Role.None, IdpRoleMappings.Resolve(mapping, Issuer, ["/Ops"]));
-        Assert.Equal(Role.None, IdpRoleMappings.Resolve(mapping, Issuer + "/", ["Ops"]));
-        Assert.Equal(Role.None, IdpRoleMappings.Resolve(mapping, "https://evil.test/realms/aftory", ["Ops"]));
-        Assert.Equal(Role.Operator, IdpRoleMappings.Resolve(mapping, Issuer, ["Ops"]));
+        Assert.Equal(Role.None, IdpRoleMappings.Resolve(mapping, Issuer, ["ops"]).Roles);
+        Assert.Equal(Role.None, IdpRoleMappings.Resolve(mapping, Issuer, ["/Ops"]).Roles);
+        Assert.Equal(Role.None, IdpRoleMappings.Resolve(mapping, Issuer + "/", ["Ops"]).Roles);
+        Assert.Equal(Role.None, IdpRoleMappings.Resolve(mapping, "https://evil.test/realms/aftory", ["Ops"]).Roles);
+        Assert.Equal(Role.Operator, IdpRoleMappings.Resolve(mapping, Issuer, ["Ops"]).Roles);
     }
 
     [Fact]

@@ -96,7 +96,7 @@ internal static class NoticeEndpoints
                 await contacts.ListAsync(customerId, (member.Roles & (Role.Administrator | Role.SecurityManager | Role.Operator)) != 0, ct) is { } list
                     ? TypedResults.Ok(new ContactListDto([.. list.Select(ToDto)], options.ContactValidityDays))
                     : Problems.NotFound())
-            .WithName("ListCustomerSecurityContacts").WithTags("Customer notices").RequireTenant(Roles.All);
+            .WithName("ListCustomerSecurityContacts").WithTags("Customer notices").RequireTenant(Roles.All).WithinProducts();
 
         app.MapPost("/api/v1/customers/{customerId:guid}/security-contacts", async (Guid customerId, ContactBody body, MemberContext member, CustomerContacts contacts,
                 CancellationToken ct) =>
@@ -153,7 +153,7 @@ internal static class NoticeEndpoints
                 return TypedResults.Ok(new NoticeListDto([.. items.Select(s => new NoticeSummaryDto(ToDto(s.Communication, s.ProductName, s.VulnerabilityIdentifier),
                     s.Kind, s.Customers, s.Contacts, s.MissingContacts))]));
             })
-            .WithName("ListCustomerNotices").WithTags("Customer notices").RequireTenant(Roles.All);
+            .WithName("ListCustomerNotices").WithTags("Customer notices").RequireTenant(Roles.All).WithinProducts();
 
         app.MapPost("/api/v1/customer-notices", async (CreateBody body, MemberContext member, CommunicationService notices, CancellationToken ct) =>
             {
@@ -171,17 +171,17 @@ internal static class NoticeEndpoints
                 var detail = await Detail(notices, result.Value.Notice.Id, member.UserId, ct);
                 return result.Value.Created ? TypedResults.Created($"/api/v1/customer-notices/{result.Value.Notice.Id}", detail) : TypedResults.Ok(detail);
             })
-            .WithName("CreateCustomerNotice").WithTags("Customer notices").RequireTenant(Writers);
+            .WithName("CreateCustomerNotice").WithTags("Customer notices").RequireTenant(Writers).WithinProducts();
 
         app.MapGet("/api/v1/customer-notices/{noticeId:guid}", async (Guid noticeId, MemberContext member, CommunicationService notices, CancellationToken ct) =>
                 await notices.DetailAsync(noticeId, member.UserId, ct) is { } d ? TypedResults.Ok(ToDto(d)) : Problems.NotFound())
-            .WithName("GetCustomerNotice").WithTags("Customer notices").RequireTenant(Roles.All);
+            .WithName("GetCustomerNotice").WithTags("Customer notices").RequireTenant(Roles.All).WithinProducts();
 
         app.MapGet("/api/v1/customer-notices/{noticeId:guid}/preview", async (Guid noticeId, Guid? customerId, string? language, CommunicationService notices,
                 CancellationToken ct) => customerId is { } customer
                     ? Answer(await notices.PreviewAsync(noticeId, customer, language ?? "en", ct), t => t)
                     : Problems.Validation("customerId", "Which customer's message to show."))
-            .WithName("PreviewCustomerNotice").WithTags("Customer notices").RequireTenant(Roles.All);
+            .WithName("PreviewCustomerNotice").WithTags("Customer notices").RequireTenant(Roles.All).WithinProducts();
 
         app.MapPut("/api/v1/customer-notices/{noticeId:guid}", async (Guid noticeId, ReviseBody body, MemberContext member, CommunicationService notices,
                 AiGatewayService ai, CancellationToken ct) =>
@@ -198,37 +198,37 @@ internal static class NoticeEndpoints
                 return await AnswerDetail(await notices.ReviseAsync(noticeId,
                     new ReviseInput(body.Revision, body.Content, body.Overrides, body.UseTemplate ?? false, body.Note, body.AiTaskId), member.UserId, ct), notices, member, ct);
             })
-            .WithName("ReviseCustomerNotice").WithTags("Customer notices").RequireTenant(Writers);
+            .WithName("ReviseCustomerNotice").WithTags("Customer notices").RequireTenant(Writers).WithinProducts();
 
         app.MapPost("/api/v1/customer-notices/{noticeId:guid}/submit", async (Guid noticeId, RevisionBody body, MemberContext member, CommunicationService notices,
                 CancellationToken ct) => await AnswerDetail(await notices.SubmitAsync(noticeId, body.Revision, member.UserId, ct), notices, member, ct))
-            .WithName("SubmitCustomerNotice").WithTags("Customer notices").RequireTenant(Writers);
+            .WithName("SubmitCustomerNotice").WithTags("Customer notices").RequireTenant(Writers).WithinProducts();
 
         app.MapPost("/api/v1/customer-notices/{noticeId:guid}/approve", async (Guid noticeId, ApproveBody body, MemberContext member, CommunicationService notices,
                 CancellationToken ct) => await AnswerDetail(await notices.ApproveAsync(noticeId, body.Revision, body.Sha256, member.UserId, ct), notices, member, ct))
-            .WithName("ApproveCustomerNotice").WithTags("Customer notices").RequireTenant(Managers);
+            .WithName("ApproveCustomerNotice").WithTags("Customer notices").RequireTenant(Managers).WithinProducts();
 
         app.MapPost("/api/v1/customer-notices/{noticeId:guid}/reject", async (Guid noticeId, RejectBody body, MemberContext member, CommunicationService notices,
                 CancellationToken ct) => await AnswerDetail(await notices.RejectAsync(noticeId, body.Revision, body.Note, member.UserId, ct), notices, member, ct))
-            .WithName("RejectCustomerNotice").WithTags("Customer notices").RequireTenant(Managers);
+            .WithName("RejectCustomerNotice").WithTags("Customer notices").RequireTenant(Managers).WithinProducts();
 
         app.MapPost("/api/v1/customer-notices/{noticeId:guid}/send", async (Guid noticeId, RevisionBody body, MemberContext member, CommunicationService notices,
                 CancellationToken ct) => await AnswerDetail(await notices.SendAsync(noticeId, body.Revision, member.UserId, ct), notices, member, ct, accepted: true))
-            .WithName("SendCustomerNotice").WithTags("Customer notices").RequireTenant(Managers);
+            .WithName("SendCustomerNotice").WithTags("Customer notices").RequireTenant(Managers).WithinProducts();
 
         app.MapPost("/api/v1/customer-notices/{noticeId:guid}/cancel", async (Guid noticeId, NoteBody body, MemberContext member, CommunicationService notices,
                 CancellationToken ct) => await AnswerDetail(await notices.CancelAsync(noticeId, body.Note, member.UserId, ct), notices, member, ct))
-            .WithName("CancelCustomerNotice").WithTags("Customer notices").RequireTenant(Managers);
+            .WithName("CancelCustomerNotice").WithTags("Customer notices").RequireTenant(Managers).WithinProducts();
 
         app.MapPost("/api/v1/customer-notices/{noticeId:guid}/deliveries/{deliveryId:guid}/retry", async (Guid noticeId, Guid deliveryId, RetryBody? body,
                 MemberContext member, CommunicationService notices, CancellationToken ct) =>
                 await AnswerDetail(await notices.RetryAsync(noticeId, deliveryId, body?.ConfirmNotDelivered ?? false, member.UserId, ct), notices, member, ct,
                     accepted: true))
-            .WithName("RetryCustomerNoticeDelivery").WithTags("Customer notices").RequireTenant(Managers);
+            .WithName("RetryCustomerNoticeDelivery").WithTags("Customer notices").RequireTenant(Managers).WithinProducts();
 
         app.MapGet("/api/v1/customer-notice-settings", async (CommunicationService notices, NoticeMailer mailer, CancellationToken ct) =>
                 TypedResults.Ok(ToDto(await notices.SettingsAsync(ct), await mailer.SenderAsync(ct))))
-            .WithName("GetCustomerNoticeSettings").WithTags("Customer notices").RequireTenant(Writers);
+            .WithName("GetCustomerNoticeSettings").WithTags("Customer notices").RequireTenant(Writers).WithinProducts();
 
         app.MapPut("/api/v1/customer-notice-settings", async (SettingsBody body, MemberContext member, CommunicationService notices, NoticeMailer mailer,
                 CancellationToken ct) =>

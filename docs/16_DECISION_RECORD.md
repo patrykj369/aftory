@@ -154,6 +154,7 @@ Właściciel zatwierdził kierunek opcjonalnego, niezależnego od dostawcy wspar
 | Domena Windows | Konto lokalne ma dać się połączyć z kontem domenowym i tak używać | PSCP-156, ADR-040, [docs/105](105_LOCAL_ACCOUNTS.md) |
 | Dane osoby w zaproszeniu | Imię, nazwisko, login i e-mail podaje administrator, a z linku ustawia się tylko hasło, bo w dużych organizacjach powstawałyby rozbieżności | PSCP-159, ADR-041, [docs/105](105_LOCAL_ACCOUNTS.md) §2 |
 | Skrzynka SMTP | Gdy jest ustawiona, zaproszenie idzie też e-mailem, a link dalej widać na ekranie | PSCP-158, ADR-041, [docs/106](106_MAIL.md) |
+| Uprawnienia do produktów | Projekt z docs/104 przyjęty razem z propozycjami odpowiedzi | PSCP-149, [docs/104](104_PRODUCT_PERMISSIONS.md) |
 
 ## 7. Co dalej
 

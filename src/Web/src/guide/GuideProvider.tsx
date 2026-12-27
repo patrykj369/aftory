@@ -181,12 +181,25 @@ function useMark(step: Step | null, key: string): boolean {
   return absentAt === key;
 }
 
-export function GuideProvider({ path: screen, roles, userId, children }: { path: string; roles: readonly Role[]; userId: string; children: ReactNode }) {
+export function GuideProvider({
+  path: screen,
+  roles,
+  limited = false,
+  userId,
+  children,
+}: {
+  path: string;
+  roles: readonly Role[];
+  /** Sees chosen products only (PSCP-149). */
+  limited?: boolean;
+  userId: string;
+  children: ReactNode;
+}) {
   // A tab of a record is a place of its own for the guide (docs/63 §11).
   const tab = useSearchParam('tab');
   const path = tab ? `${screen}?tab=${tab}` : screen;
   const memory = useContext(GuideMemoryContext);
-  const guides = useMemo(() => guidesFor(roles), [roles]);
+  const guides = useMemo(() => guidesFor(roles, limited), [roles, limited]);
   const keptKey = `aftory.guide.${userId}`;
   const runKey = `aftory.guide.run.${userId}`;
   const [kept, setKept] = useState<Kept>(() => parsed<Kept>(memory.read('kept', keptKey), (v) => Array.isArray(v.done)) ?? { done: [], welcomed: false });

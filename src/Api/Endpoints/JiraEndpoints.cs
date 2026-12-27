@@ -58,7 +58,7 @@ internal static class JiraEndpoints
         app.MapGet("/api/v1/integrations/jira", async (JiraService service, JiraOptions options, CancellationToken ct) =>
                 TypedResults.Ok(new StatusDto(await service.ConnectionAsync(ct) is { } c ? ToDto(c) : null,
                     [.. options.AllowedBaseUrls.Select(DependencyTrackOptions.Normalise).OfType<string>()])))
-            .WithName("GetJira").WithTags("Integrations").RequireTenant(Writers);
+            .WithName("GetJira").WithTags("Integrations").RequireTenant(Writers).WithinProducts();
 
         app.MapPut("/api/v1/integrations/jira", async (ConnectBody body, MemberContext member, JiraService service, CancellationToken ct) =>
                 Answer(await service.ConnectAsync(new JiraConnectInput(body.BaseUrl, body.Deployment, body.AccountEmail, body.Token, body.ProjectKey,
@@ -82,27 +82,27 @@ internal static class JiraEndpoints
                 await db.Campaigns.AnyAsync(c => c.Id == campaignId, ct)
                     ? TypedResults.Ok(new LinkListDto([.. (await service.LinksAsync(campaignId, ct)).Select(ToDto)]))
                     : Problems.NotFound())
-            .WithName("ListJiraLinks").WithTags("Campaigns").RequireTenant(Roles.All);
+            .WithName("ListJiraLinks").WithTags("Campaigns").RequireTenant(Roles.All).WithinProducts();
 
         app.MapPost("/api/v1/campaign-tasks/{taskId:guid}/jira-link", async (Guid taskId, LinkBody body, MemberContext member, JiraService service,
                 CancellationToken ct) =>
                 Answer(await service.LinkExistingAsync(taskId, body.IssueKey, member.UserId, ct), ToDto))
-            .WithName("LinkJiraIssue").WithTags("Campaigns").RequireTenant(Writers);
+            .WithName("LinkJiraIssue").WithTags("Campaigns").RequireTenant(Writers).WithinProducts();
 
         app.MapPost("/api/v1/campaign-tasks/{taskId:guid}/jira-issue", async (Guid taskId, MemberContext member, JiraService service, CancellationToken ct) =>
                 Answer(await service.CreateIssueAsync(taskId, member.UserId, ct), ToDto))
-            .WithName("CreateJiraIssue").WithTags("Campaigns").RequireTenant(Writers);
+            .WithName("CreateJiraIssue").WithTags("Campaigns").RequireTenant(Writers).WithinProducts();
 
         app.MapPost("/api/v1/jira-links/{linkId:guid}/unlink", async (Guid linkId, ReasonBody body, MemberContext member, JiraService service,
                 CancellationToken ct) =>
                 Answer(await service.UnlinkAsync(linkId, body.Reason, member.UserId, ct), ToDto))
-            .WithName("UnlinkJiraIssue").WithTags("Campaigns").RequireTenant(Writers);
+            .WithName("UnlinkJiraIssue").WithTags("Campaigns").RequireTenant(Writers).WithinProducts();
 
         app.MapGet("/api/v1/jira-links/{linkId:guid}/history", async (Guid linkId, JiraService service, CancellationToken ct) =>
                 await service.LinkAsync(linkId, ct) is { } link
                     ? TypedResults.Ok(new HistoryDto(ToDto(link), [.. (await service.HistoryAsync(linkId, ct)).Select(ToDto)]))
                     : Problems.NotFound())
-            .WithName("GetJiraLinkHistory").WithTags("Campaigns").RequireTenant(Roles.All);
+            .WithName("GetJiraLinkHistory").WithTags("Campaigns").RequireTenant(Roles.All).WithinProducts();
 
         return app;
     }

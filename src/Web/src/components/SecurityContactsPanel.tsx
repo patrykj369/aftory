@@ -6,7 +6,7 @@ import * as noticeApi from '../api/notices';
 import { contactRoles, noticeLanguages, type ContactInput, type ContactRole, type NoticeLanguage, type SecurityContact } from '../api/notices';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
-import { hasAnyRole } from '../session/SessionProvider';
+import { hasAnyRole, isLimited } from '../session/SessionProvider';
 import { AddForm } from './AddForm';
 
 export type ContactsClient = Pick<typeof noticeApi, 'listContacts' | 'addContact' | 'updateContact' | 'verifyContact' | 'setContactStatus' | 'removeContact'>;
@@ -37,7 +37,7 @@ export function SecurityContactsPanel({
   client?: ContactsClient;
 }) {
   const { t, formatDateTime } = useI18n();
-  const canWrite = hasAnyRole(tenant, 'administrator', 'security-manager', 'operator');
+  const canWrite = hasAnyRole(tenant, 'administrator', 'security-manager', 'operator') && !isLimited(tenant);
   const [items, setItems] = useState<SecurityContact[] | null>(null);
   const [days, setDays] = useState(365);
   const [version, setVersion] = useState(0);

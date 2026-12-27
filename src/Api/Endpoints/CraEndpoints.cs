@@ -54,7 +54,7 @@ internal static class CraEndpoints
 
                 return TypedResults.Ok(new CaseListDto([.. (await cases.ListAsync(open, ct)).Select(v => ToDto(v, withSteps: false))]));
             })
-            .WithName("ListCraCases").WithTags("CRA").RequireTenant(Roles.All);
+            .WithName("ListCraCases").WithTags("CRA").RequireTenant(Roles.All).WithinProducts();
 
         app.MapPost("/api/v1/cra-cases", async Task<IResult> (OpenCaseRequest input, MemberContext member, CraCases cases, CancellationToken ct) =>
             {
@@ -112,11 +112,11 @@ internal static class CraEndpoints
                         input.AwarenessNote), member.UserId, ct);
                 return Result(result, v => TypedResults.Created($"/api/v1/cra-cases/{v.Case.Id}", ToDto(v, withSteps: true)));
             })
-            .WithName("OpenCraCase").WithTags("CRA").RequireTenant(Writers);
+            .WithName("OpenCraCase").WithTags("CRA").RequireTenant(Writers).WithinProducts();
 
         app.MapGet("/api/v1/cra-cases/{caseId:guid}", async (Guid caseId, CraCases cases, CancellationToken ct) =>
                 await cases.FindAsync(caseId, ct) is { } view ? TypedResults.Ok(ToDto(view, withSteps: true)) : Problems.NotFound())
-            .WithName("GetCraCase").WithTags("CRA").RequireTenant(Roles.All);
+            .WithName("GetCraCase").WithTags("CRA").RequireTenant(Roles.All).WithinProducts();
 
         app.MapPost("/api/v1/cra-cases/{caseId:guid}/steps", async Task<IResult> (Guid caseId, StepRequest input, MemberContext member, CraCases cases,
                 CancellationToken ct) =>
@@ -159,7 +159,7 @@ internal static class CraEndpoints
                     input.ReleaseId, closure, input.Note), member.UserId, ct);
                 return Result(result, v => TypedResults.Created($"/api/v1/cra-cases/{caseId}", ToDto(v, withSteps: true)));
             })
-            .WithName("RecordCraStep").WithTags("CRA").RequireTenant(Writers);
+            .WithName("RecordCraStep").WithTags("CRA").RequireTenant(Writers).WithinProducts();
 
         app.MapGet("/api/v1/cra-candidates", async (CraCases cases, CancellationToken ct) =>
             {
@@ -167,7 +167,7 @@ internal static class CraEndpoints
                 return TypedResults.Ok(new CandidateListDto([.. c.Items.Select(i => new CandidateDto(i.VulnerabilityId, ExploitDataEndpoints.ToDto(i.Signal)!))],
                     ExploitDataEndpoints.ToDto(c.Kev), c.Truncated));
             })
-            .WithName("ListCraCandidates").WithTags("CRA").RequireTenant(Roles.All);
+            .WithName("ListCraCandidates").WithTags("CRA").RequireTenant(Roles.All).WithinProducts();
 
         return app;
     }

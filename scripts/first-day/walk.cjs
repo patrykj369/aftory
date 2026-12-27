@@ -66,11 +66,11 @@ async function main() {
   });
   await step('Roles', 'the administrator also becomes security manager', async () => {
     await page.getByRole('link', { name: 'Choose who approves' }).click();
-    await button('Change roles').click();
+    await button('Change access').click();
     await page.getByRole('group', { name: 'Roles of Alice Admin' }).getByLabel('Security manager').check();
     await shot('2-roles');
-    await button('Save roles').click();
-    await page.getByText(/Roles saved/).waitFor();
+    await button('Save access').click();
+    await page.getByText(/Access saved/).waitFor();
   });
   await step('Product', 'lab-app registered', async () => {
     await open('/products', 'Products');

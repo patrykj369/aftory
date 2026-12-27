@@ -103,7 +103,7 @@ internal static class CampaignEndpoints
                         ExploitDataEndpoints.ToDto(signals.GetValueOrDefault(s.Campaign.VulnerabilityId))))],
                     sort ?? "newest", await ExploitDataEndpoints.SourcesAsync(exploitData, ct)));
             })
-            .WithName("ListCampaigns").WithTags("Campaigns").RequireTenant(Roles.All);
+            .WithName("ListCampaigns").WithTags("Campaigns").RequireTenant(Roles.All).WithinProducts();
 
         app.MapPost("/api/v1/campaigns", async (CampaignRequest input, MemberContext member, CampaignService campaigns, CampaignDetails details,
                 CancellationToken ct) =>
@@ -147,11 +147,11 @@ internal static class CampaignEndpoints
                     _ => TypedResults.ValidationProblem(result.Errors!),
                 };
             })
-            .WithName("CreateCampaign").WithTags("Campaigns").RequireTenant(Writers);
+            .WithName("CreateCampaign").WithTags("Campaigns").RequireTenant(Writers).WithinProducts();
 
         app.MapGet("/api/v1/campaigns/{campaignId:guid}", async (Guid campaignId, CampaignDetails details, CancellationToken ct) =>
                 await details.DetailAsync(campaignId, ct) is { } dto ? TypedResults.Ok(dto) : Problems.NotFound())
-            .WithName("GetCampaign").WithTags("Campaigns").RequireTenant(Roles.All);
+            .WithName("GetCampaign").WithTags("Campaigns").RequireTenant(Roles.All).WithinProducts();
 
         app.MapPatch("/api/v1/campaigns/{campaignId:guid}", async (Guid campaignId, CampaignUpdate input, MemberContext member, CampaignService campaigns,
                 CampaignDetails details, CancellationToken ct) =>
@@ -182,17 +182,17 @@ internal static class CampaignEndpoints
                     new CampaignChanges(title, owner, due, input.DueAt == "", target, input.TargetReleaseId == ""), member.UserId, ct);
                 return await Answer(result, campaignId, details, ct);
             })
-            .WithName("UpdateCampaign").WithTags("Campaigns").RequireTenant(Writers);
+            .WithName("UpdateCampaign").WithTags("Campaigns").RequireTenant(Writers).WithinProducts();
 
         app.MapPost("/api/v1/campaigns/{campaignId:guid}/scope/include", async (Guid campaignId, ScopeRequest input, MemberContext member,
                 CampaignService campaigns, CampaignDetails details, CancellationToken ct) =>
                 await ChangeScope(campaignId, input, include: true, member, campaigns, details, ct))
-            .WithName("IncludeInCampaign").WithTags("Campaigns").RequireTenant(Writers);
+            .WithName("IncludeInCampaign").WithTags("Campaigns").RequireTenant(Writers).WithinProducts();
 
         app.MapPost("/api/v1/campaigns/{campaignId:guid}/scope/exclude", async (Guid campaignId, ScopeRequest input, MemberContext member,
                 CampaignService campaigns, CampaignDetails details, CancellationToken ct) =>
                 await ChangeScope(campaignId, input, include: false, member, campaigns, details, ct))
-            .WithName("ExcludeFromCampaign").WithTags("Campaigns").RequireTenant(Writers);
+            .WithName("ExcludeFromCampaign").WithTags("Campaigns").RequireTenant(Writers).WithinProducts();
 
         app.MapGet("/api/v1/campaigns/{campaignId:guid}/scope-history", async (Guid campaignId, CampaignService campaigns, AftoryDbContext db,
                 CancellationToken ct) =>
@@ -206,7 +206,7 @@ internal static class CampaignEndpoints
                 return TypedResults.Ok(new ScopeHistoryDto([.. events.Select(e =>
                     new ScopeEventDto(e.Revision, e.Action, e.InstallationIds, e.Reason, e.ActorId, e.OccurredAt))]));
             })
-            .WithName("GetCampaignScopeHistory").WithTags("Campaigns").RequireTenant(Roles.All);
+            .WithName("GetCampaignScopeHistory").WithTags("Campaigns").RequireTenant(Roles.All).WithinProducts();
 
         app.MapPost("/api/v1/campaigns/{campaignId:guid}/tasks", async (Guid campaignId, TaskRequest input, MemberContext member, CampaignService campaigns,
                 CancellationToken ct) =>
@@ -229,7 +229,7 @@ internal static class CampaignEndpoints
                     _ => TypedResults.ValidationProblem(result.Errors!),
                 };
             })
-            .WithName("CreateCampaignTask").WithTags("Campaigns").RequireTenant(Writers);
+            .WithName("CreateCampaignTask").WithTags("Campaigns").RequireTenant(Writers).WithinProducts();
 
         app.MapPatch("/api/v1/campaign-tasks/{taskId:guid}", async (Guid taskId, TaskUpdate input, MemberContext member, CampaignService campaigns,
                 CancellationToken ct) =>
@@ -253,7 +253,7 @@ internal static class CampaignEndpoints
                     _ => TypedResults.ValidationProblem(answer.Errors!),
                 };
             })
-            .WithName("UpdateCampaignTask").WithTags("Campaigns").RequireTenant(Writers);
+            .WithName("UpdateCampaignTask").WithTags("Campaigns").RequireTenant(Writers).WithinProducts();
 
         return app;
     }

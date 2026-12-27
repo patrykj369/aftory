@@ -56,20 +56,20 @@ internal static class SbomEndpoints
                     _ => TypedResults.Accepted($"/api/v1/jobs/{result.Job!.Id}", PlatformEndpoints.ToDto(result.Job)),
                 };
             })
-            .WithName("ImportSbom").WithTags("Products").RequireTenant(Writers)
+            .WithName("ImportSbom").WithTags("Products").RequireTenant(Writers).WithinProducts()
             .WithMetadata(new RequestSizeLimitAttribute(limit + 1));
 
         app.MapGet("/api/v1/releases/{releaseId:guid}/sbom-imports", async (Guid releaseId, SbomImports imports, CancellationToken ct) =>
                 await imports.ImportsAsync(releaseId, ct) is { } list
                     ? TypedResults.Ok(new { items = list.Select(ToDto).ToList() })
                     : Problems.NotFound())
-            .WithName("ListSbomImports").WithTags("Products").RequireTenant(Roles.All);
+            .WithName("ListSbomImports").WithTags("Products").RequireTenant(Roles.All).WithinProducts();
 
         app.MapGet("/api/v1/releases/{releaseId:guid}/sbom-revisions", async (Guid releaseId, SbomImports imports, CancellationToken ct) =>
                 await imports.RevisionsAsync(releaseId, ct) is { } list
                     ? TypedResults.Ok(new { items = list.Select((r, i) => ToDto(r, current: i == 0)).ToList() })
                     : Problems.NotFound())
-            .WithName("ListSbomRevisions").WithTags("Products").RequireTenant(Roles.All);
+            .WithName("ListSbomRevisions").WithTags("Products").RequireTenant(Roles.All).WithinProducts();
 
         app.MapGet("/api/v1/sbom-revisions/{revisionId:guid}/components", async (Guid revisionId, string? q, string? cursor, int? limit, SbomImports imports, CancellationToken ct) =>
             {
@@ -101,7 +101,7 @@ internal static class SbomEndpoints
                     items.Select(c => new ComponentDto(c.Ordinal, c.BomRef, c.Type, c.Group, c.Name, c.Version, c.Purl)).ToList(),
                     new ProductEndpoints.PageInfo(total, next)));
             })
-            .WithName("ListSbomComponents").WithTags("Products").RequireTenant(Roles.All);
+            .WithName("ListSbomComponents").WithTags("Products").RequireTenant(Roles.All).WithinProducts();
 
         app.MapGet("/api/v1/sbom-revisions/{revisionId:guid}/document", async (Guid revisionId, MemberContext member, SbomImports imports, AuditLog audit, CancellationToken ct) =>
             {
@@ -117,7 +117,7 @@ internal static class SbomEndpoints
                 return TypedResults.Stream(stream, SbomFormats.MediaType(revision!.Format),
                     $"sbom-r{revision.Revision}-{revision.DocumentSha256[..12]}{SbomFormats.FileExtension(revision.Format)}");
             })
-            .WithName("DownloadSbom").WithTags("Products").RequireTenant(Roles.All);
+            .WithName("DownloadSbom").WithTags("Products").RequireTenant(Roles.All).WithinProducts();
 
         return app;
     }

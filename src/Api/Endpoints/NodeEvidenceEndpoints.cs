@@ -63,7 +63,7 @@ internal static class NodeEvidenceEndpoints
                     h.Id, SnakeEnumPublic.ToWire(h.State), h.ReleaseId, h.ValidUntil, h.Reasons, h.InputObservationIds, h.Algorithm, h.PolicyRevision,
                     h.Trigger, h.EvaluatedAt))]));
             })
-            .WithName("GetNodeEvidenceState").WithTags("Evidence").RequireTenant(Roles.All);
+            .WithName("GetNodeEvidenceState").WithTags("Evidence").RequireTenant(Roles.All).WithinProducts();
 
         app.MapGet("/api/v1/installations/{installationId:guid}/node-evidence", async (Guid installationId, NodeEvaluator evaluator, AftoryDbContext db,
                 CancellationToken ct) =>
@@ -78,7 +78,7 @@ internal static class NodeEvidenceEndpoints
                 var releases = await ReleasesAsync(db, current.Values, ct);
                 return TypedResults.Ok(new { items = current.Values.Select(e => ToDto(e, releases)).ToList() });
             })
-            .WithName("ListInstallationNodeEvidence").WithTags("Evidence").RequireTenant(Roles.All);
+            .WithName("ListInstallationNodeEvidence").WithTags("Evidence").RequireTenant(Roles.All).WithinProducts();
 
         return app;
     }

@@ -97,6 +97,12 @@ public sealed class AiTask : ITenantOwned
     /// <summary>The settings revision the task was accepted under; a later change stops a task that has not finished.</summary>
     public int SettingsRevision { get; init; }
 
+    /// <summary>
+    /// The product limit of the requester when the answer was made (PSCP-149); null: none. Somebody whose limit is narrower
+    /// by now does not get the answer.
+    /// </summary>
+    public Guid[]? ProductIds { get; set; }
+
     public required string Provider { get; init; }
 
     /// <summary>Language of the answer: en or pl.</summary>

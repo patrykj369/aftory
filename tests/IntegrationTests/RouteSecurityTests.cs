@@ -40,7 +40,7 @@ public class RouteSecurityTests(PostgresApiFactory factory) : IClassFixture<Post
         "POST /api/v1/me/alert-contacts/{channel}/test", "DELETE /api/v1/me/alert-contacts/{channel}"];
 
 
-    internal sealed record Route(string Method, string Template, string Access, Role Roles, bool Token = false)
+    internal sealed record Route(string Method, string Template, string Access, Role Roles, bool Token = false, bool WithinProducts = false)
     {
         public string Key => $"{Method} {Template}";
 
@@ -73,7 +73,7 @@ public class RouteSecurityTests(PostgresApiFactory factory) : IClassFixture<Post
                     : e.Metadata.GetMetadata<SourceAccessMetadata>() is not null ? "source"
                     : e.Metadata.GetMetadata<IAllowAnonymous>() is null && e.Metadata.GetOrderedMetadata<IAuthorizeData>().Count > 0 ? "session"
                     : "anonymous";
-                return new Route(m, e.RoutePattern.RawText!, access, roles, ApiTokenScopes.Reachable(m, e));
+                return new Route(m, e.RoutePattern.RawText!, access, roles, ApiTokenScopes.Reachable(m, e), e.Metadata.GetMetadata<WithinProductsMetadata>() is not null);
             }))
             .OrderBy(r => r.Template, StringComparer.Ordinal).ThenBy(r => r.Method, StringComparer.Ordinal)];
 
@@ -82,7 +82,7 @@ public class RouteSecurityTests(PostgresApiFactory factory) : IClassFixture<Post
     internal static string Matrix(IReadOnlyList<Route> routes)
     {
         var md = new StringBuilder();
-        md.Append("| Metoda | Ścieżka | Dostęp | Token API |\n|---|---|---|---|\n");
+        md.Append("| Metoda | Ścieżka | Dostęp | Ograniczony do produktów | Token API |\n|---|---|---|---|---|\n");
         foreach (var r in routes)
         {
             var access = r.Access switch
@@ -92,7 +92,7 @@ public class RouteSecurityTests(PostgresApiFactory factory) : IClassFixture<Post
                 "session" => "sesja, bez tenanta",
                 _ => "anonimowo",
             };
-            md.Append(System.Globalization.CultureInfo.InvariantCulture, $"| {r.Method} | `{r.Template}` | {access} | {(r.Token ? "odczyt" : "—")} |\n");
+            md.Append(System.Globalization.CultureInfo.InvariantCulture, $"| {r.Method} | `{r.Template}` | {access} | {(r.Access != "tenant" ? "—" : r.WithinProducts ? "w swoich produktach" : "nie")} | {(r.Token ? "odczyt" : "—")} |\n");
         }
 
         return md.ToString();

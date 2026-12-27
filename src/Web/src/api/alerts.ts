@@ -10,7 +10,7 @@ export const alertPriorities: AlertPriority[] = ['immediate', 'high', 'normal'];
 export type AlertState = 'new' | 'acknowledged' | 'resolved';
 export type AlertChannel = 'in_app' | 'webhook' | 'email' | 'sms';
 export const alertChannels: AlertChannel[] = ['in_app', 'webhook', 'email', 'sms'];
-export type DeliveryStatus = 'queued' | 'sent' | 'retrying' | 'failed' | 'unavailable' | 'deferred' | 'cancelled';
+export type DeliveryStatus = 'queued' | 'sent' | 'retrying' | 'failed' | 'unavailable' | 'deferred' | 'cancelled' | 'outside_products';
 
 export type DeadlineStep = 'acknowledge' | 'assess' | 'close';
 export const deadlineSteps: DeadlineStep[] = ['acknowledge', 'assess', 'close'];

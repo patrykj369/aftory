@@ -28,7 +28,7 @@ internal static class DataQuestionEndpoints
                     _ => Problems.Validation(result.Field ?? "question", result.Message ?? "Invalid."),
                 };
             })
-            .WithName("AnswerDataQuestion").WithTags("Questions").RequireTenant(Roles.All);
+            .WithName("AnswerDataQuestion").WithTags("Questions").RequireTenant(Roles.All).WithinProducts();
 
         return app;
     }

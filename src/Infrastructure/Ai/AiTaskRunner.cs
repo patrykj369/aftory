@@ -157,6 +157,11 @@ public sealed partial class AiTaskRunner(IServiceScopeFactory scopes, AiOptions 
             return new Outcome(AiTaskState.Cancelled, "access_revoked");
         }
 
+        // The answer is made from what the person may see now, not from what they could see when they asked (PSCP-149).
+        var limit = ProductLimits.Effective(member.Roles, await db.MemberProducts.AsNoTracking().Where(p => p.UserId == task.RequestedBy).Select(p => p.ProductId).ToListAsync(ct));
+        services.GetRequiredService<TenantScope>().LimitTo(limit);
+        task.ProductIds = limit is null ? null : [.. limit];
+
         if (await AiGatewayService.CircuitOpenUntilAsync(db, options, clock.UtcNow, ct) is not null)
         {
             return new Outcome(AiTaskState.Unavailable, "circuit_open");
@@ -255,7 +260,7 @@ public sealed partial class AiTaskRunner(IServiceScopeFactory scopes, AiOptions 
 
         updated = await mine.ExecuteUpdateAsync(s => s
             .SetProperty(t => t.State, outcome.State).SetProperty(t => t.Reason, outcome.Reason)
-            .SetProperty(t => t.Result, outcome.Result).SetProperty(t => t.ContextSha256, outcome.Context == null ? null : outcome.Context.Sha256())
+            .SetProperty(t => t.ProductIds, task.ProductIds).SetProperty(t => t.Result, outcome.Result).SetProperty(t => t.ContextSha256, outcome.Context == null ? null : outcome.Context.Sha256())
             .SetProperty(t => t.DataAsOf, outcome.Context == null ? null : outcome.Context.DataAsOf)
             .SetProperty(t => t.Model, outcome.Response == null ? null : outcome.Response.Model)
             .SetProperty(t => t.InputTokens, outcome.Response == null ? null : outcome.Response.InputTokens)

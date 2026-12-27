@@ -71,7 +71,7 @@ internal static class AiEndpoints
     public static IEndpointRouteBuilder MapAiEndpoints(this IEndpointRouteBuilder app)
     {
         app.MapGet("/api/v1/ai/status", async (AiGatewayService ai, CancellationToken ct) => TypedResults.Ok(ToDto(await ai.StatusAsync(ct))))
-            .WithName("GetAiStatus").WithTags("AI").RequireTenant(Writers).WithMetadata(new SessionRequiredMetadata());
+            .WithName("GetAiStatus").WithTags("AI").RequireTenant(Writers).WithinProducts().WithMetadata(new SessionRequiredMetadata());
 
         app.MapPut("/api/v1/ai/settings", async (SettingsBody body, MemberContext member, AiGatewayService ai, CancellationToken ct) =>
             {
@@ -88,11 +88,11 @@ internal static class AiEndpoints
                     ? TypedResults.Accepted($"/api/v1/ai/tasks/{result.Value!.Id}", ToDto(result.Value))
                     : Answer(result);
             })
-            .WithName("RequestAiTask").WithTags("AI").RequireTenant(Writers).WithMetadata(new SessionRequiredMetadata());
+            .WithName("RequestAiTask").WithTags("AI").RequireTenant(Writers).WithinProducts().WithMetadata(new SessionRequiredMetadata());
 
         app.MapGet("/api/v1/ai/tasks", async (MemberContext member, AiGatewayService ai, CancellationToken ct) =>
                 TypedResults.Ok(new { items = (await ai.ListAsync(member.UserId, ct)).Select(ToDto).ToList() }))
-            .WithName("ListAiTasks").WithTags("AI").RequireTenant(Writers).WithMetadata(new SessionRequiredMetadata());
+            .WithName("ListAiTasks").WithTags("AI").RequireTenant(Writers).WithinProducts().WithMetadata(new SessionRequiredMetadata());
 
         app.MapGet("/api/v1/ai/tasks/{taskId:guid}", async (Guid taskId, MemberContext member, AiGatewayService ai, CancellationToken ct) =>
             {
@@ -106,14 +106,14 @@ internal static class AiEndpoints
                     [.. view.Sources.Select(s => new SourceDto(s.Id, s.Kind, s.Url,
                         s.RecordKind is { } kind && s.RecordId is { } id ? new RecordDto(kind, id) : null))], view.Truncated, !synthetic, view.Omitted, view.Redactions));
             })
-            .WithName("GetAiTask").WithTags("AI").RequireTenant(Writers).WithMetadata(new SessionRequiredMetadata());
+            .WithName("GetAiTask").WithTags("AI").RequireTenant(Writers).WithinProducts().WithMetadata(new SessionRequiredMetadata());
 
         app.MapPost("/api/v1/ai/tasks/{taskId:guid}/cancel", async (Guid taskId, MemberContext member, AiGatewayService ai, CancellationToken ct) =>
             {
                 var result = await ai.CancelAsync(taskId, member.UserId, ct);
                 return result.Outcome == AiOutcome.Ok ? TypedResults.Ok(ToDto(result.Value!)) : Answer(result);
             })
-            .WithName("CancelAiTask").WithTags("AI").RequireTenant(Writers).WithMetadata(new SessionRequiredMetadata());
+            .WithName("CancelAiTask").WithTags("AI").RequireTenant(Writers).WithinProducts().WithMetadata(new SessionRequiredMetadata());
 
         // The organisation's own outside services (BYOK, PSCP-095, docs/73 §2): Administrator only, keys never returned.
         app.MapGet("/api/v1/ai/profiles", async (AiProfileService profiles, AiOptions options, CancellationToken ct) =>
