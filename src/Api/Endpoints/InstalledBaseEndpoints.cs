@@ -115,7 +115,7 @@ internal static class InstalledBaseEndpoints
                 var next = page.HasMore && last is not null ? Cursor.Encode(last.Name, last.Id.ToString()) : null;
                 return TypedResults.Ok(new CustomerPage(page.Items.Select(ToDto).ToList(), new PageInfo(page.Total, next)));
             })
-            .WithName("ListCustomers").WithTags("Installed base").RequireTenant(Roles.All);
+            .WithName("ListCustomers").WithTags("Installed base").RequireTenant(Roles.All).WithinProducts();
 
         app.MapPost("/api/v1/customers", async (CustomerInput input, MemberContext member, InstalledBaseRegistry registry, CancellationToken ct) =>
             {
@@ -147,7 +147,7 @@ internal static class InstalledBaseEndpoints
 
         app.MapGet("/api/v1/customers/{customerId:guid}", async (Guid customerId, InstalledBaseRegistry registry, CancellationToken ct) =>
                 await registry.FindCustomerAsync(customerId, ct) is { } view ? TypedResults.Ok(ToDto(view)) : Problems.NotFound())
-            .WithName("GetCustomer").WithTags("Installed base").RequireTenant(Roles.All);
+            .WithName("GetCustomer").WithTags("Installed base").RequireTenant(Roles.All).WithinProducts();
 
         app.MapPatch("/api/v1/customers/{customerId:guid}", async (Guid customerId, CustomerUpdate input, MemberContext member, InstalledBaseRegistry registry, CancellationToken ct) =>
             {
@@ -183,7 +183,7 @@ internal static class InstalledBaseEndpoints
 
         app.MapGet("/api/v1/customers/{customerId:guid}/history", async (Guid customerId, string? cursor, int? limit, InstalledBaseRegistry registry, CancellationToken ct) =>
                 await History("customer", customerId, cursor, limit, registry, ct))
-            .WithName("CustomerHistory").WithTags("Installed base").RequireTenant(Roles.All);
+            .WithName("CustomerHistory").WithTags("Installed base").RequireTenant(Roles.All).WithinProducts();
     }
 
     private static void MapInstallations(IEndpointRouteBuilder app)
@@ -217,7 +217,7 @@ internal static class InstalledBaseEndpoints
                 var next = page.HasMore && last is not null ? Cursor.Encode(last.ExternalId, last.Id.ToString()) : null;
                 return TypedResults.Ok(new InstallationPage(page.Items.Select(ToDto).ToList(), new PageInfo(page.Total, next)));
             })
-            .WithName("ListInstallations").WithTags("Installed base").RequireTenant(Roles.All);
+            .WithName("ListInstallations").WithTags("Installed base").RequireTenant(Roles.All).WithinProducts();
 
         app.MapPost("/api/v1/installations", async (InstallationInput input, MemberContext member, InstalledBaseRegistry registry, CancellationToken ct) =>
             {
@@ -257,11 +257,11 @@ internal static class InstalledBaseEndpoints
                     _ => Refusal(result.Outcome),
                 };
             })
-            .WithName("CreateInstallation").WithTags("Installed base").RequireTenant(Writers);
+            .WithName("CreateInstallation").WithTags("Installed base").RequireTenant(Writers).WithinProducts();
 
         app.MapGet("/api/v1/installations/{installationId:guid}", async (Guid installationId, InstalledBaseRegistry registry, CancellationToken ct) =>
                 await registry.FindInstallationAsync(installationId, ct) is { } view ? TypedResults.Ok(ToDto(view)) : Problems.NotFound())
-            .WithName("GetInstallation").WithTags("Installed base").RequireTenant(Roles.All);
+            .WithName("GetInstallation").WithTags("Installed base").RequireTenant(Roles.All).WithinProducts();
 
         app.MapPatch("/api/v1/installations/{installationId:guid}", async (Guid installationId, InstallationUpdate input, MemberContext member,
                 InstalledBaseRegistry registry, CancellationToken ct) =>
@@ -279,7 +279,7 @@ internal static class InstalledBaseEndpoints
                     channel, input.Channel is not null);
                 return await InstallationAnswer(result.Outcome, installationId, registry, ct);
             })
-            .WithName("UpdateInstallation").WithTags("Installed base").RequireTenant(Writers);
+            .WithName("UpdateInstallation").WithTags("Installed base").RequireTenant(Writers).WithinProducts();
 
         app.MapPost("/api/v1/installations/{installationId:guid}/decommission", async (Guid installationId, DecommissionInput input, MemberContext member,
                 InstalledBaseRegistry registry, CancellationToken ct) =>
@@ -292,22 +292,22 @@ internal static class InstalledBaseEndpoints
                 var result = await registry.DecommissionInstallationAsync(installationId, valid.Reason, valid.Evidence, member.UserId, ct);
                 return await InstallationAnswer(result.Outcome, installationId, registry, ct);
             })
-            .WithName("DecommissionInstallation").WithTags("Installed base").RequireTenant(Writers);
+            .WithName("DecommissionInstallation").WithTags("Installed base").RequireTenant(Writers).WithinProducts();
 
         app.MapPost("/api/v1/installations/{installationId:guid}/reinstate", async (Guid installationId, ReasonInput input, MemberContext member,
                 InstalledBaseRegistry registry, CancellationToken ct) =>
                 Reason(input.Reason) is not { } reason
                     ? ReasonRequired()
                     : await InstallationAnswer((await registry.ReinstateInstallationAsync(installationId, reason, member.UserId, ct)).Outcome, installationId, registry, ct))
-            .WithName("ReinstateInstallation").WithTags("Installed base").RequireTenant(Writers);
+            .WithName("ReinstateInstallation").WithTags("Installed base").RequireTenant(Writers).WithinProducts();
 
         app.MapGet("/api/v1/installations/{installationId:guid}/history", async (Guid installationId, string? cursor, int? limit, InstalledBaseRegistry registry, CancellationToken ct) =>
                 await History("installation", installationId, cursor, limit, registry, ct))
-            .WithName("InstallationHistory").WithTags("Installed base").RequireTenant(Roles.All);
+            .WithName("InstallationHistory").WithTags("Installed base").RequireTenant(Roles.All).WithinProducts();
 
         app.MapGet("/api/v1/installations/{installationId:guid}/topology-observations", async (Guid installationId, InstalledBaseRegistry registry, CancellationToken ct) =>
                 await registry.ListTopologyAsync(installationId, ct) is { } list ? TypedResults.Ok(list.Select(ToDto).ToList()) : Problems.NotFound())
-            .WithName("ListTopologyObservations").WithTags("Installed base").RequireTenant(Roles.All);
+            .WithName("ListTopologyObservations").WithTags("Installed base").RequireTenant(Roles.All).WithinProducts();
 
         app.MapPost("/api/v1/installations/{installationId:guid}/topology-observations", async (Guid installationId, TopologyRequest input, MemberContext member,
                 InstalledBaseRegistry registry, CancellationToken ct) =>
@@ -369,7 +369,7 @@ internal static class InstalledBaseEndpoints
                     _ => Refusal(result.Outcome),
                 };
             })
-            .WithName("RecordTopologyObservation").WithTags("Installed base").RequireTenant(Writers);
+            .WithName("RecordTopologyObservation").WithTags("Installed base").RequireTenant(Writers).WithinProducts();
     }
 
     private static void MapNodes(IEndpointRouteBuilder app)
@@ -396,7 +396,7 @@ internal static class InstalledBaseEndpoints
                 var next = page.HasMore && last is not null ? Cursor.Encode(last.ExternalId, last.Id.ToString()) : null;
                 return TypedResults.Ok(new NodePage(page.Items.Select(ToDto).ToList(), new PageInfo(page.Total, next)));
             })
-            .WithName("ListInstallationNodes").WithTags("Installed base").RequireTenant(Roles.All);
+            .WithName("ListInstallationNodes").WithTags("Installed base").RequireTenant(Roles.All).WithinProducts();
 
         app.MapPost("/api/v1/installations/{installationId:guid}/nodes", async (Guid installationId, NodeInput input, MemberContext member,
                 InstalledBaseRegistry registry, CancellationToken ct) =>
@@ -423,11 +423,11 @@ internal static class InstalledBaseEndpoints
                     _ => Refusal(result.Outcome),
                 };
             })
-            .WithName("CreateNode").WithTags("Installed base").RequireTenant(Writers);
+            .WithName("CreateNode").WithTags("Installed base").RequireTenant(Writers).WithinProducts();
 
         app.MapGet("/api/v1/nodes/{nodeId:guid}", async (Guid nodeId, InstalledBaseRegistry registry, CancellationToken ct) =>
                 await registry.FindNodeAsync(nodeId, ct) is { } node ? TypedResults.Ok(ToDto(node)) : Problems.NotFound())
-            .WithName("GetNode").WithTags("Installed base").RequireTenant(Roles.All);
+            .WithName("GetNode").WithTags("Installed base").RequireTenant(Roles.All).WithinProducts();
 
         app.MapPatch("/api/v1/nodes/{nodeId:guid}", async (Guid nodeId, NodeUpdate input, MemberContext member, InstalledBaseRegistry registry, CancellationToken ct) =>
             {
@@ -441,7 +441,7 @@ internal static class InstalledBaseEndpoints
 
                 return NodeAnswer(await registry.UpdateNodeAsync(nodeId, type, role, input.Role is not null, member.UserId, ct));
             })
-            .WithName("UpdateNode").WithTags("Installed base").RequireTenant(Writers);
+            .WithName("UpdateNode").WithTags("Installed base").RequireTenant(Writers).WithinProducts();
 
         app.MapPut("/api/v1/nodes/{nodeId:guid}/declared-version", async (Guid nodeId, DeclaredVersionInput input, MemberContext member,
                 InstalledBaseRegistry registry, DeclaredVersions declared, IClock clock, CancellationToken ct) =>
@@ -481,23 +481,23 @@ internal static class InstalledBaseEndpoints
                     _ => Refusal(result.Outcome),
                 };
             })
-            .WithName("DeclareNodeVersion").WithTags("Installed base").RequireTenant(Writers);
+            .WithName("DeclareNodeVersion").WithTags("Installed base").RequireTenant(Writers).WithinProducts();
 
         app.MapGet("/api/v1/installations/{installationId:guid}/declared-versions", async (Guid installationId, DeclaredVersions declared, CancellationToken ct) =>
                 await declared.ListAsync(installationId, ct) is { } items ? TypedResults.Ok(new { items = items.Select(ToDto).ToList() }) : Problems.NotFound())
-            .WithName("ListDeclaredVersions").WithTags("Installed base").RequireTenant(Roles.All);
+            .WithName("ListDeclaredVersions").WithTags("Installed base").RequireTenant(Roles.All).WithinProducts();
 
         app.MapPost("/api/v1/nodes/{nodeId:guid}/decommission", async (Guid nodeId, DecommissionInput input, MemberContext member, InstalledBaseRegistry registry, CancellationToken ct) =>
                 Decommission(input) is not { } valid
                     ? DecommissionErrors(input)
                     : NodeAnswer(await registry.DecommissionNodeAsync(nodeId, valid.Reason, valid.Evidence, member.UserId, ct)))
-            .WithName("DecommissionNode").WithTags("Installed base").RequireTenant(Writers);
+            .WithName("DecommissionNode").WithTags("Installed base").RequireTenant(Writers).WithinProducts();
 
         app.MapPost("/api/v1/nodes/{nodeId:guid}/reinstate", async (Guid nodeId, ReasonInput input, MemberContext member, InstalledBaseRegistry registry, CancellationToken ct) =>
                 Reason(input.Reason) is not { } reason
                     ? ReasonRequired()
                     : NodeAnswer(await registry.ReinstateNodeAsync(nodeId, reason, member.UserId, ct)))
-            .WithName("ReinstateNode").WithTags("Installed base").RequireTenant(Writers);
+            .WithName("ReinstateNode").WithTags("Installed base").RequireTenant(Writers).WithinProducts();
     }
 
     // ---------------------------------------------------------------- answers

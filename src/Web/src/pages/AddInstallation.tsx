@@ -23,7 +23,7 @@ import { MissingData } from '../components/MissingData';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
 import { Link, navigate, useSearchParam } from '../router';
-import { canEditRegistry } from './Products';
+import { canEditOrganisation, canEditRegistry } from './Products';
 
 export type AddInstallationClient = Pick<
   typeof baseApi,
@@ -41,7 +41,11 @@ export type AddInstallationClient = Pick<
   Pick<typeof productsApi, 'listProducts'> &
   ReleasesClient;
 
-const defaultClient: AddInstallationClient = { ...baseApi, listProducts: productsApi.listProducts, listReleases: productsApi.listReleases };
+const defaultClient: AddInstallationClient = {
+  ...baseApi,
+  listProducts: productsApi.listProducts,
+  listReleases: productsApi.listReleases,
+};
 
 const steps = ['customer', 'installation', 'servers'] as const;
 type StepKey = (typeof steps)[number];
@@ -114,9 +118,11 @@ export function AddInstallation({ tenant, client = defaultClient }: { tenant: Me
         </nav>
         <h1>{t('base.addInstallation')}</h1>
         <p className="lead">{t('add.lead')}</p>
-        <p className="hint">
-          {t('add.many')} <Link href="/installations/import">{t('add.importInstead')}</Link>
-        </p>
+        {canEditOrganisation(tenant) && (
+          <p className="hint">
+            {t('add.many')} <Link href="/installations/import">{t('add.importInstead')}</Link>
+          </p>
+        )}
       </header>
 
       <Section step="customer" id="add-customer-title" state={stateOf('customer')} saved={saved.customer}>
@@ -197,7 +203,9 @@ const shownCustomers = 8;
 
 function CustomerStep({ tenant, client }: { tenant: Membership; client: AddInstallationClient }) {
   const { t } = useI18n();
-  const [mode, setMode] = useState<'list' | 'new' | null>(null);
+  // A customer belongs to no single product, so a person limited to chosen ones picks from those they see (docs/104).
+  const mayAdd = canEditOrganisation(tenant);
+  const [mode, setMode] = useState<'list' | 'new' | null>(mayAdd ? null : 'list');
   const [q, setQ] = useState('');
   const [found, setFound] = useState<{ items: Customer[]; total: number } | 'failed' | null>(null);
 
@@ -221,13 +229,15 @@ function CustomerStep({ tenant, client }: { tenant: Membership; client: AddInsta
   if (mode === null) return <p className="hint">{t('products.loading')}</p>;
   return (
     <>
-      <div className="segmented" role="group" aria-label={t('add.customer')}>
-        {(['list', 'new'] as const).map((m) => (
-          <button key={m} type="button" className="segmented__option" aria-pressed={mode === m} onClick={() => setMode(m)}>
-            {t(`add.customer.${m}`)}
-          </button>
-        ))}
-      </div>
+      {mayAdd && (
+        <div className="segmented" role="group" aria-label={t('add.customer')}>
+          {(['list', 'new'] as const).map((m) => (
+            <button key={m} type="button" className="segmented__option" aria-pressed={mode === m} onClick={() => setMode(m)}>
+              {t(`add.customer.${m}`)}
+            </button>
+          ))}
+        </div>
+      )}
       {mode === 'new' && <NewCustomer tenant={tenant} client={client} />}
       {mode === 'list' && (
         <>
@@ -273,7 +283,10 @@ function NewCustomer({ tenant, client }: { tenant: Membership; client: AddInstal
     setError(null);
     setBusy(true);
     try {
-      const made = await client.createCustomer(tenant.tenantId, { name: name.trim(), externalId: (typed ?? identifierFrom(name)).trim() });
+      const made = await client.createCustomer(tenant.tenantId, {
+        name: name.trim(),
+        externalId: (typed ?? identifierFrom(name)).trim(),
+      });
       navigate(`${address}?customerId=${made.id}`);
     } catch (err) {
       const status = err instanceof ApiError ? err.status : 0;
@@ -455,8 +468,22 @@ function ServersStep({
 }) {
   const { t } = useI18n();
   const nextKey = useRef(1);
-  const row = (): Row => ({ key: nextKey.current++, externalId: '', nodeType: 'server', role: '', version: noVersion });
-  const [rows, setRows] = useState<Row[]>([{ key: 0, externalId: '', nodeType: 'server', role: '', version: noVersion }]);
+  const row = (): Row => ({
+    key: nextKey.current++,
+    externalId: '',
+    nodeType: 'server',
+    role: '',
+    version: noVersion,
+  });
+  const [rows, setRows] = useState<Row[]>([
+    {
+      key: 0,
+      externalId: '',
+      nodeType: 'server',
+      role: '',
+      version: noVersion,
+    },
+  ]);
   const releases = useReleases(client, tenant.tenantId, installation.productId);
   const [known, setKnown] = useState<InstalledNode[] | 'failed' | null>(null);
   const [whole, setWhole] = useState(false);
@@ -486,7 +513,11 @@ function ServersStep({
     try {
       for (const r of filled) {
         at = r.externalId.trim();
-        const made = await client.createNode(tenant.tenantId, installation.id, { externalId: at, nodeType: r.nodeType, role: r.role.trim() || undefined });
+        const made = await client.createNode(tenant.tenantId, installation.id, {
+          externalId: at,
+          nodeType: r.nodeType,
+          role: r.role.trim() || undefined,
+        });
         now = [...now, made];
         // What is saved leaves the form at once, so trying again after a mistake sends only the rest.
         setKnown((k) => [...(Array.isArray(k) ? k : []), made]);

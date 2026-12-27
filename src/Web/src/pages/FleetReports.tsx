@@ -17,6 +17,7 @@ import { TechnicalDetails } from '../components/TechnicalDetails';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
 import { Link } from '../router';
+import { isLimited } from '../session/SessionProvider';
 import { canCreateReports } from './CampaignReports';
 
 export type FleetReportsClient = Pick<
@@ -113,6 +114,8 @@ export function FleetReports({ tenant, client = defaultClient }: { tenant: Membe
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<MessageKey | null>(null);
   const may = canCreateReports(tenant);
+  // A stored report covers one of the person's products, never "all": that would read as the whole organisation (PSCP-149).
+  const limited = isLimited(tenant);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -194,7 +197,7 @@ export function FleetReports({ tenant, client = defaultClient }: { tenant: Membe
           <div className="form-row form-row--even">
             <ScopeSelect
               label={t('base.product')}
-              all={t('dash.allProducts')}
+              all={t(limited ? 'base.chooseProduct' : 'dash.allProducts')}
               items={products}
               value={scope.productId}
               onChange={(v) => setScope((s) => ({ ...s, productId: v }))}
@@ -208,7 +211,7 @@ export function FleetReports({ tenant, client = defaultClient }: { tenant: Membe
             />
           </div>
           <div className="report-actions">
-            <button type="button" className="button-primary" onClick={create} disabled={busy}>
+            <button type="button" className="button-primary" onClick={create} disabled={busy || (limited && scope.productId === '')}>
               {t(busy ? 'reports.creating' : 'reports.create')}
             </button>
           </div>
@@ -229,6 +232,7 @@ export function FleetReports({ tenant, client = defaultClient }: { tenant: Membe
           <ScheduleForm
             key={editing === 'new' ? 'new' : editing.id}
             schedule={editing === 'new' ? null : editing}
+            limited={limited}
             products={products}
             customers={customers}
             onSave={(input) => (editing === 'new' ? client.createSchedule(tenant.tenantId, input) : client.updateSchedule(tenant.tenantId, editing, input))}
@@ -349,18 +353,20 @@ function ScopeSelect({
   all,
   items,
   value,
+  required,
   onChange,
 }: {
   label: string;
   all: string;
   items: { id: string; name: string }[];
   value: string;
+  required?: boolean;
   onChange: (v: string) => void;
 }) {
   return (
     <label className="field">
       <span>{label}</span>
-      <select value={value} onChange={(e) => onChange(e.target.value)}>
+      <select value={value} required={required} onChange={(e) => onChange(e.target.value)}>
         <option value="">{all}</option>
         {items.map((i) => (
           <option key={i.id} value={i.id}>
@@ -374,6 +380,7 @@ function ScopeSelect({
 
 function ScheduleForm({
   schedule,
+  limited,
   products,
   customers,
   onSave,
@@ -381,6 +388,7 @@ function ScheduleForm({
   onCancel,
 }: {
   schedule: FleetReportSchedule | null;
+  limited: boolean;
   products: Product[];
   customers: Customer[];
   onSave: (input: ScheduleInput) => Promise<FleetReportSchedule>;
@@ -451,7 +459,7 @@ function ScheduleForm({
         </label>
       </div>
       <div className="form-row form-row--even">
-        <ScopeSelect label={t('base.product')} all={t('dash.allProducts')} items={products} value={d.productId} onChange={(v) => set({ productId: v })} />
+        <ScopeSelect label={t('base.product')} all={t(limited ? 'base.chooseProduct' : 'dash.allProducts')} required={limited} items={products} value={d.productId} onChange={(v) => set({ productId: v })} />
         <ScopeSelect label={t('base.customer')} all={t('dash.allCustomers')} items={customers} value={d.customerId} onChange={(v) => set({ customerId: v })} />
       </div>
       {error && (

@@ -456,7 +456,7 @@ public sealed partial class AlertService(AftoryDbContext db, ITenantScope scope,
         }
 
         var audience = await AlertAudience.LoadAsync(db, now, ct);
-        var people = steps.ConvertAll(s => audience.People(s.Step, alert.TeamId, s.At));
+        var people = steps.ConvertAll(s => audience.WithDeputies(audience.People(s.Step, alert.TeamId, s.At), alert.ProductId).Where(p => audience.Sees(p, alert.ProductId)).ToList());
         var names = await NamesAsync([.. people.SelectMany(p => p).Distinct()], ct);
         return [.. steps.Select((s, i) => new UpcomingStep(s.Rule, s.Index + 1, s.At, [.. people[i].Select(p => names.GetValueOrDefault(p) ?? "—")]))];
     }

@@ -41,7 +41,7 @@ internal static class ApiTokenEndpoints
                 return TypedResults.Ok(new ApiTokenListDto([.. items.Select(v => ToDto(v, member.UserId))], ApiTokenRules.LifetimeDays,
                     ApiTokenRules.DefaultLifetimeDays, ApiTokenRules.Scopes, ApiTokenRules.MaxActivePerMember));
             })
-            .WithName("ListApiTokens").WithTags("Identity").RequireTenant(Roles.All).WithMetadata(new SessionRequiredMetadata());
+            .WithName("ListApiTokens").WithTags("Identity").RequireTenant(Roles.All).WithinProducts().WithMetadata(new SessionRequiredMetadata());
 
         app.MapPost("/api/v1/api-tokens", async (CreateApiTokenBody body, MemberContext member, ApiTokenService service, CancellationToken ct) =>
             {
@@ -57,14 +57,14 @@ internal static class ApiTokenEndpoints
                     _ => Problems.Conflict($"You already hold {ApiTokenRules.MaxActivePerMember} active tokens here; revoke one first."),
                 };
             })
-            .WithName("CreateApiToken").WithTags("Identity").RequireTenant(Roles.All);
+            .WithName("CreateApiToken").WithTags("Identity").RequireTenant(Roles.All).WithinProducts();
 
         app.MapPost("/api/v1/api-tokens/{tokenId:guid}/revoke", async (Guid tokenId, MemberContext member, ApiTokenService service, CancellationToken ct) =>
             {
                 var result = await service.RevokeAsync(member.TenantId, tokenId, member.UserId, member.Roles.HasFlag(Role.Administrator), ct);
                 return result.Ok ? TypedResults.Ok(ToDto(result.Value!, member.UserId)) : Problems.NotFound();
             })
-            .WithName("RevokeApiToken").WithTags("Identity").RequireTenant(Roles.All);
+            .WithName("RevokeApiToken").WithTags("Identity").RequireTenant(Roles.All).WithinProducts();
 
         return app;
     }

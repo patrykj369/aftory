@@ -8,7 +8,7 @@ import type { Product } from '../api/products';
 import { ListTools, SearchField } from '../components/ListTools';
 import { useI18n } from '../i18n/I18nProvider';
 import { Link, navigate, useFilters } from '../router';
-import { hasAnyRole } from '../session/SessionProvider';
+import { hasAnyRole, isLimited } from '../session/SessionProvider';
 
 type Api = Pick<typeof productsApi, 'listProducts' | 'createProduct'>;
 
@@ -22,6 +22,9 @@ type State =
       next: string | null;
       loadingMore: boolean;
     };
+
+/** What belongs to no single product: new products and customers, the action catalogue, plans of the whole company (PSCP-149). */
+export const canEditOrganisation = (tenant: Membership) => canEditRegistry(tenant) && !isLimited(tenant);
 
 export const canEditRegistry = (tenant: Membership) => hasAnyRole(tenant, 'administrator', 'security-manager', 'operator');
 
@@ -146,7 +149,7 @@ export function Products({ tenant, client = productsApi }: { tenant: Membership;
         )}
       </section>
 
-      {canEditRegistry(tenant) && <CreateProduct tenant={tenant} client={client} />}
+      {canEditOrganisation(tenant) && <CreateProduct tenant={tenant} client={client} />}
     </>
   );
 }

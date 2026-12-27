@@ -17,7 +17,7 @@ import { supportTag, updateTag } from '../components/ReleaseLifecycle';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
 import { Link, useFilters } from '../router';
-import { canEditRegistry } from './Products';
+import { canEditOrganisation, canEditRegistry } from './Products';
 
 export type InstallationsClient = Pick<typeof fleetApi, 'getFleet'> &
   Pick<typeof productsApi, 'listProducts'> &
@@ -38,10 +38,34 @@ const groups: {
   tag: Record<string, string>;
   label: string;
 }[] = [
-  { key: 'update', field: 'updateState', states: updateStates, tag: updateTag, label: 'support.update' },
-  { key: 'support', field: 'supportState', states: supportStates, tag: supportTag, label: 'support.state' },
-  { key: 'freshness', field: 'freshness', states: freshnessStates, tag: freshnessTag, label: 'fleet.freshness' },
-  { key: 'consistency', field: 'consistency', states: consistencyStates, tag: consistencyTag, label: 'fleet.consistency' },
+  {
+    key: 'update',
+    field: 'updateState',
+    states: updateStates,
+    tag: updateTag,
+    label: 'support.update',
+  },
+  {
+    key: 'support',
+    field: 'supportState',
+    states: supportStates,
+    tag: supportTag,
+    label: 'support.state',
+  },
+  {
+    key: 'freshness',
+    field: 'freshness',
+    states: freshnessStates,
+    tag: freshnessTag,
+    label: 'fleet.freshness',
+  },
+  {
+    key: 'consistency',
+    field: 'consistency',
+    states: consistencyStates,
+    tag: consistencyTag,
+    label: 'fleet.consistency',
+  },
 ];
 
 const environments = ['production', 'staging', 'test', 'other'] as const;
@@ -122,9 +146,22 @@ export function Installations({ tenant, client = defaultClient }: { tenant: Memb
   const f = data.kind === 'ready' ? data.value : null;
   const sort = filters.sort ?? 'urgency';
   const desc = filters.desc === 'true';
-  const order = (by: string, reverse: boolean) => setFilters({ sort: by === 'urgency' ? undefined : by, desc: reverse ? 'true' : undefined });
+  const order = (by: string, reverse: boolean) =>
+    setFilters({
+      sort: by === 'urgency' ? undefined : by,
+      desc: reverse ? 'true' : undefined,
+    });
   const narrowed = Boolean(filters.q || filters.backlog || filters.environment || groups.some((g) => filters[g.key]));
-  const clear = () => setFilters({ q: '', backlog: '', environment: '', update: '', support: '', freshness: '', consistency: '' });
+  const clear = () =>
+    setFilters({
+      q: '',
+      backlog: '',
+      environment: '',
+      update: '',
+      support: '',
+      freshness: '',
+      consistency: '',
+    });
   const label = (g: (typeof groups)[number], state: string) => t(`${g.label}.${state}` as MessageKey);
 
   return (
@@ -134,17 +171,23 @@ export function Installations({ tenant, client = defaultClient }: { tenant: Memb
         <p className="lead">{t('dash.lead')}</p>
         <p className="actions-row">
           {canEditRegistry(tenant) && (
-            <>
-              <Link href="/installations/new" className="button-primary">
-                {t('base.addInstallation')}
-              </Link>
-              <Link href="/installations/import" className="button-secondary">
-                {t('base.import')}
-              </Link>
-            </>
+            <Link href="/installations/new" className="button-primary">
+              {t('base.addInstallation')}
+            </Link>
+          )}
+          {canEditOrganisation(tenant) && (
+            <Link href="/installations/import" className="button-secondary">
+              {t('base.import')}
+            </Link>
           )}
           <Link href={questionHref('stale_evidence')}>{t('questions.q.stale_evidence')}</Link>
-          <Link href={summaryHref({ subject: 'evidence_gaps', productId: filters.productId, customerId: filters.customerId })}>
+          <Link
+            href={summaryHref({
+              subject: 'evidence_gaps',
+              productId: filters.productId,
+              customerId: filters.customerId,
+            })}
+          >
             {t('summary.title.evidence_gaps')}
           </Link>
         </p>
@@ -223,7 +266,10 @@ export function Installations({ tenant, client = defaultClient }: { tenant: Memb
             label={t('base.environment')}
             all={t('dash.allEnvironments')}
             value={filters.environment ?? ''}
-            options={environments.map((e) => ({ value: e, label: t(`environment.${e}` as MessageKey) }))}
+            options={environments.map((e) => ({
+              value: e,
+              label: t(`environment.${e}` as MessageKey),
+            }))}
             onChange={(environment) => setFilters({ environment })}
           />
           <FilterToggle
@@ -235,7 +281,10 @@ export function Installations({ tenant, client = defaultClient }: { tenant: Memb
           <SortSelect
             value={sort}
             desc={desc}
-            options={installationSorts.map((s) => ({ value: s, label: t(`dash.sort.${s}` as MessageKey) }))}
+            options={installationSorts.map((s) => ({
+              value: s,
+              label: t(`dash.sort.${s}` as MessageKey),
+            }))}
             onChange={order}
           />
         </ListTools>

@@ -80,7 +80,7 @@ internal static class FleetEndpoints
                         h.NodesFresh, h.LifecyclePolicyRevision, h.Trigger, h.EvaluatedAt))],
                     FleetRules.Algorithm, view.EvidencePolicyRevision, view.LifecyclePolicyRevision, view.EvaluatedAt));
             })
-            .WithName("GetInstallationFleet").WithTags("Fleet").RequireTenant(Roles.All);
+            .WithName("GetInstallationFleet").WithTags("Fleet").RequireTenant(Roles.All).WithinProducts();
 
         app.MapGet("/api/v1/fleet", async (Guid? productId, Guid? customerId, string? freshness, string? consistency, string? support, string? update,
                 string? environment, bool? backlog, string? q, string? sort, bool? desc, string? cursor, int? limit, FleetEvaluator fleet, AftoryDbContext db,
@@ -178,7 +178,7 @@ internal static class FleetEndpoints
                     offset + take < matching.Count ? Cursor.Encode((offset + take).ToString(CultureInfo.InvariantCulture)) : null,
                     FleetRules.Algorithm, summary.EvidencePolicyRevision, summary.EvaluatedAt));
             })
-            .WithName("GetFleet").WithTags("Fleet").RequireTenant(Roles.All);
+            .WithName("GetFleet").WithTags("Fleet").RequireTenant(Roles.All).WithinProducts();
 
         return app;
     }

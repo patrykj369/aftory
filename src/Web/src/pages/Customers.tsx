@@ -10,7 +10,7 @@ import { identifierFrom } from '../components/identifier';
 import { ListTools, SearchField } from '../components/ListTools';
 import { useI18n } from '../i18n/I18nProvider';
 import { Link, navigate, useFilters } from '../router';
-import { canEditRegistry } from './Products';
+import { canEditOrganisation } from './Products';
 
 type Api = Pick<typeof baseApi, 'listCustomers' | 'createCustomer'>;
 
@@ -96,7 +96,7 @@ export function Customers({ tenant, client = baseApi }: { tenant: Membership; cl
             </button>
           </div>
         )}
-        {canEditRegistry(tenant) && <CreateCustomer tenant={tenant} client={client} />}
+        {canEditOrganisation(tenant) && <CreateCustomer tenant={tenant} client={client} />}
       </section>
     </>
   );

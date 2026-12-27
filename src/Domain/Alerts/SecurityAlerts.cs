@@ -55,6 +55,9 @@ public enum AlertDeliveryStatus
 
     /// <summary>Not needed any more: the alert was acknowledged, resolved or revised before it went out.</summary>
     Cancelled = 7,
+
+    /// <summary>Not sent: the person's access is limited to products this alert is not about (PSCP-149). Kept, so the history says who was left out.</summary>
+    OutsideProducts = 8,
 }
 
 /// <summary>

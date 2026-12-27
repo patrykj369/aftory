@@ -10,7 +10,7 @@ import { Guide as GuidePage } from '../pages/Guide';
 import { Link, navigate, usePath } from '../router';
 import { GuidePanel, GuideToggle, GuideWelcome } from './GuidePanel';
 import { GuideProvider } from './GuideProvider';
-import { menu, settings } from '../navigation';
+import { isWholeOrganisation, menu, settings } from '../navigation';
 import { guides, guidesFor, isAt, needsRecord, pieces } from './guides';
 
 const source = (folder: string) =>
@@ -63,6 +63,16 @@ describe('the instructions', () => {
     for (const g of mine) {
       expect(g.steps.length, g.id).toBeGreaterThan(0);
       expect(g.steps.slice(0, 1).some(needsRecord), g.id).toBe(false);
+    }
+  });
+
+  it.each(allRoles)('lead a %s limited to chosen products only to screens open to them', (role) => {
+    const mine = guidesFor([role], true);
+    expect(mine[0]?.id).toBe('tour');
+    for (const g of mine) {
+      expect(g.steps.length, g.id).toBeGreaterThan(0);
+      expect(g.steps.slice(0, 1).some(needsRecord), g.id).toBe(false);
+      expect(g.steps.filter((s) => isWholeOrganisation(s.at.split('?')[0] ?? ''))).toEqual([]);
     }
   });
 

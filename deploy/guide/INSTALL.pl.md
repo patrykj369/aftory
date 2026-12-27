@@ -134,7 +134,7 @@ Raz sprawdź ręcznie: logowanie, przyjęcie zaproszenia, wylogowanie oraz to, �
 
 Demo ma trzy buildy małej aplikacji, w tym dwa z podatną biblioteką, i czterech klientów z pięcioma serwerami. Użyj do niego osobnej organizacji.
 
-1. `./aftoryctl create-tenant demo "Demo" <imię> <nazwisko> <e-mail>` ze swoimi danymi, potem otwórz link i przyjmij zaproszenie. W **Ustawienia → Członkowie** nadaj sobie przez **Zmień role** także rolę menedżera bezpieczeństwa: tylko ona zatwierdza oceny.
+1. `./aftoryctl create-tenant demo "Demo" <imię> <nazwisko> <e-mail>` ze swoimi danymi, potem otwórz link i przyjmij zaproszenie. W **Ustawienia → Członkowie** nadaj sobie przez **Zmień dostęp** także rolę menedżera bezpieczeństwa: tylko ona zatwierdza oceny.
 2. **Produkty:** dodaj produkt o identyfikatorze `lab-app`.
 3. `./aftoryctl demo prepare ./demo-out`, potem zaimportuj trzy pliki CSV w **Instalacje**.
 4. **Ustawienia → Integracje:** dodaj dwa źródła: „Demo pipeline” (typ Pipeline, dane Pipeline) i „Demo collector” (typ Kolektor, dane Pomiar działającej wersji). Na stronie każdego zaznacz w Zakresie instalacje klientów A, B i C, w Stanie naciśnij Aktywuj, a w Podłączeniu wydaj poświadczenie. D celowo zostaje bez źródła. Skopiuj oba tokeny.

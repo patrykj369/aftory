@@ -2,6 +2,7 @@
 import type { Membership } from './api/identity';
 import { useEffect } from 'react';
 import { AppShell } from './components/AppShell';
+import { ProductLimitNotice, WholeOrganisationOnly } from './components/ProductAccess';
 import { LicenseNotice } from './components/LicenseNotice';
 import { UpdateNotice } from './components/UpdateNotice';
 import { GuideProvider } from './guide/GuideProvider';
@@ -59,6 +60,7 @@ import { Vulnerabilities } from './pages/Vulnerabilities';
 import { VulnerabilityIntake } from './pages/VulnerabilityIntake';
 import { VulnerabilityReportDetail, VulnerabilityReports } from './pages/VulnerabilityReports';
 import { NoOrganisation, PageMissing, SessionProblem, SignIn } from './pages/SignIn';
+import { closedTo, inSettings } from './navigation';
 import { currentSearch, navigate, usePath } from './router';
 import { hasAnyRole, useSession } from './session/SessionProvider';
 
@@ -115,6 +117,7 @@ export function App() {
   const canSeeSources = hasAnyRole(tenant, 'administrator', 'security-manager');
   let page = <PageMissing />;
   if (!tenant) page = <NoOrganisation />;
+  else if (closedTo(tenant, path)) page = <WholeOrganisationOnly />;
   else if (path === '/') page = <Overview key={tenant.tenantId} tenant={tenant} />;
   else if (path === '/products') page = <Products key={tenant.tenantId} tenant={tenant} />;
   else if (productId) page = <ProductDetail key={`${tenant.tenantId}:${productId}`} tenant={tenant} productId={productId} />;
@@ -193,13 +196,14 @@ export function App() {
       {tenant && hasAnyRole(tenant, 'administrator') && path !== '/administration/license' && (
         <LicenseNotice key={`license-${tenant.tenantId}`} tenant={tenant} />
       )}
+      {tenant && !inSettings(path) && !closedTo(tenant, path) && !['/account/password', '/guide'].includes(path) && <ProductLimitNotice tenant={tenant} />}
       {page}
     </AppShell>
   );
   // Somebody without an organisation has no screens to be led through.
   if (!tenant) return shell;
   return (
-    <GuideProvider key={me.user.id} path={path} roles={tenant.roles} userId={me.user.id}>
+    <GuideProvider key={me.user.id} path={path} roles={tenant.roles} limited={!!tenant.products} userId={me.user.id}>
       {shell}
     </GuideProvider>
   );

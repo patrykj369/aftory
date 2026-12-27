@@ -18,6 +18,7 @@ public enum IdentityError
     AlreadyMember,
     LastAdministrator,
     InvalidRoles,
+    InvalidProducts,
     Conflict,
     ManagedByIdpMapping,
     LoginTaken,
@@ -35,15 +36,18 @@ public static class Result
     public static Result<T> Fail<T>(IdentityError error) => new(default, error);
 }
 
-public sealed record MembershipView(Guid TenantId, string TenantSlug, string TenantName, Role Roles);
+/// <summary>Products: the only ones the member may see (PSCP-149); null: all of them.</summary>
+public sealed record MembershipView(Guid TenantId, string TenantSlug, string TenantName, Role Roles, IReadOnlyList<Guid>? Products = null);
 
 public sealed record MemberView(Guid UserId, string? DisplayName, string? Email, Role Roles, MembershipStatus Status,
-    DateTimeOffset CreatedAt, DateTimeOffset? RevokedAt, MembershipSource Source, string Issuer, DateTimeOffset? LockedUntil, string? Login);
+    DateTimeOffset CreatedAt, DateTimeOffset? RevokedAt, MembershipSource Source, string Issuer, DateTimeOffset? LockedUntil, string? Login, IReadOnlyList<Guid>? Products = null);
 
 /// <summary>HasAccount: somebody already signs in with this login, so the invited person joins with the password they have.</summary>
-public sealed record IssuedInvitation(Guid Id, Guid TenantId, string Token, InvitedPerson? Person, Role Roles, DateTimeOffset ExpiresAt, bool HasAccount);
+public sealed record IssuedInvitation(Guid Id, Guid TenantId, string Token, InvitedPerson? Person, Role Roles, DateTimeOffset ExpiresAt, bool HasAccount,
+    IReadOnlyList<Guid>? Products = null);
 
-public sealed record InvitationView(Guid Id, InvitedPerson? Person, Role Roles, string? Note, DateTimeOffset CreatedAt, DateTimeOffset ExpiresAt, bool Expired);
+public sealed record InvitationView(Guid Id, InvitedPerson? Person, Role Roles, string? Note, DateTimeOffset CreatedAt, DateTimeOffset ExpiresAt, bool Expired,
+    IReadOnlyList<Guid>? Products = null);
 
 /// <summary>What the page behind an invitation link shows to whoever holds the link.</summary>
 public sealed record OpenInvitation(string Organisation, InvitedPerson? Person, bool HasAccount);
@@ -109,12 +113,35 @@ public sealed partial class IdentityService(AftoryDbContext db, TenantScope scop
     public async Task<IReadOnlyList<MembershipView>> ActiveMembershipsAsync(Guid userId, CancellationToken ct)
     {
         using var crossTenant = scope.CrossTenant();
-        return await db.Memberships.IgnoreQueryFilters().AsNoTracking()
+        var rows = await db.Memberships.IgnoreQueryFilters().AsNoTracking()
             .Where(m => m.UserId == userId && m.Status == MembershipStatus.Active)
-            .Join(db.Tenants, m => m.TenantId, t => t.Id, (m, t) => new { t.Id, t.Slug, t.Name, m.Roles })
+            .Join(db.Tenants, m => m.TenantId, t => t.Id, (m, t) => new
+            {
+                t.Id,
+                t.Slug,
+                t.Name,
+                m.Roles,
+                Products = db.MemberProducts.IgnoreQueryFilters().Where(p => p.TenantId == m.TenantId && p.UserId == m.UserId).Select(p => p.ProductId).ToList(),
+            })
             .OrderBy(v => v.Name).ThenBy(v => v.Id)
-            .Select(v => new MembershipView(v.Id, v.Slug, v.Name, v.Roles))
             .ToListAsync(ct);
+        return [.. rows.Select(v => new MembershipView(v.Id, v.Slug, v.Name, v.Roles, ProductLimits.Effective(v.Roles, v.Products)))];
+    }
+
+    /// <summary>
+    /// Names of the products the caller's own memberships are limited to, by product (PSCP-149). Deliberately cross-tenant
+    /// like the memberships themselves; it names only products from the caller's own limits.
+    /// </summary>
+    public async Task<IReadOnlyDictionary<Guid, string>> LimitNamesAsync(IReadOnlyList<MembershipView> memberships, CancellationToken ct)
+    {
+        var ids = memberships.SelectMany(m => m.Products ?? []).ToArray();
+        if (ids.Length == 0)
+        {
+            return new Dictionary<Guid, string>();
+        }
+
+        using var crossTenant = scope.CrossTenant();
+        return await db.Products.IgnoreQueryFilters().AsNoTracking().Where(p => ids.Contains(p.Id)).ToDictionaryAsync(p => p.Id, p => p.Name, ct);
     }
 
     /// <summary>Whether the person belongs, or ever belonged, to any organisation. Deliberately cross-tenant; the answer is only yes or no.</summary>
@@ -128,14 +155,18 @@ public sealed partial class IdentityService(AftoryDbContext db, TenantScope scop
     public Task<string?> DomainAccountAsync(Guid userId, CancellationToken ct) =>
         db.LocalAccounts.Where(a => a.UserId == userId).Select(a => a.DomainAccount).SingleOrDefaultAsync(ct);
 
-    public async Task<IReadOnlyList<MemberView>> MembersAsync(CancellationToken ct) =>
-        await db.Memberships.AsNoTracking()
+    public async Task<IReadOnlyList<MemberView>> MembersAsync(CancellationToken ct)
+    {
+        var members = await db.Memberships.AsNoTracking()
             .Join(db.Users, m => m.UserId, u => u.Id, (m, u) => new { m, u })
             .OrderBy(x => x.m.Status).ThenBy(x => x.u.DisplayName).ThenBy(x => x.u.Id)
             .GroupJoin(db.LocalAccounts, x => x.u.Id, a => a.UserId, (x, a) => new { x.m, x.u, a })
             .SelectMany(x => x.a.DefaultIfEmpty(), (x, a) => new MemberView(x.u.Id, x.u.DisplayName, x.u.Email, x.m.Roles, x.m.Status, x.m.CreatedAt, x.m.RevokedAt,
-                x.m.Source, x.u.Issuer, a == null ? null : a.LockedUntil, a == null ? null : a.Login))
+                x.m.Source, x.u.Issuer, a == null ? null : a.LockedUntil, a == null ? null : a.Login, null))
             .ToListAsync(ct);
+        var limits = (await db.MemberProducts.AsNoTracking().ToListAsync(ct)).ToLookup(p => p.UserId, p => p.ProductId);
+        return [.. members.Select(m => m with { Products = ProductLimits.Effective(m.Roles, [.. limits[m.UserId]]) })];
+    }
 
     /// <summary>Invitations nobody has accepted. Expired ones stay on the list while they name a person: somebody still waits for a link.</summary>
     public async Task<IReadOnlyList<InvitationView>> PendingInvitationsAsync(CancellationToken ct)
@@ -144,7 +175,7 @@ public sealed partial class IdentityService(AftoryDbContext db, TenantScope scop
         var open = await db.Invitations.AsNoTracking()
             .Where(i => i.AcceptedAt == null && (i.ExpiresAt > now || i.Email != null))
             .OrderByDescending(i => i.CreatedAt).ToListAsync(ct);
-        return [.. open.Select(i => new InvitationView(i.Id, i.Person, i.Roles, i.Note, i.CreatedAt, i.ExpiresAt, i.ExpiresAt <= now))];
+        return [.. open.Select(i => new InvitationView(i.Id, i.Person, i.Roles, i.Note, i.CreatedAt, i.ExpiresAt, i.ExpiresAt <= now, i.ProductIds))];
     }
 
     /// <summary>
@@ -175,12 +206,18 @@ public sealed partial class IdentityService(AftoryDbContext db, TenantScope scop
         return Result.Success<IssuedInvitation>(issued);
     }
 
-    public async Task<Result<IssuedInvitation>> InviteAsync(Guid tenantId, Guid invitedBy, InvitedPerson? person, Role roles, string? note, TimeSpan? lifetime, CancellationToken ct)
+    public async Task<Result<IssuedInvitation>> InviteAsync(Guid tenantId, Guid invitedBy, InvitedPerson? person, Role roles, string? note, TimeSpan? lifetime, CancellationToken ct,
+        IReadOnlyList<Guid>? products = null)
     {
         var life = lifetime ?? DefaultInvitationLifetime;
         if (!Roles.IsValid(roles) || life <= TimeSpan.Zero || life > MaxInvitationLifetime || note is { Length: > 200 })
         {
             return Result.Fail<IssuedInvitation>(IdentityError.InvalidRoles);
+        }
+
+        if (await ProductProblemAsync(roles, products, ct))
+        {
+            return Result.Fail<IssuedInvitation>(IdentityError.InvalidProducts);
         }
 
         if (person is not null)
@@ -198,9 +235,9 @@ public sealed partial class IdentityService(AftoryDbContext db, TenantScope scop
             }
         }
 
-        var issued = AddInvitation(tenantId, person, roles, note, invitedBy, life, await HasAccountAsync(person, ct));
+        var issued = AddInvitation(tenantId, person, roles, note, invitedBy, life, await HasAccountAsync(person, ct), products);
         audit.Add("invitation.created", tenantId, objectType: "invitation", objectId: issued.Id.ToString(),
-            details: new { roles = Roles.Names(roles), expiresAt = issued.ExpiresAt });
+            details: new { roles = Roles.Names(roles), products = issued.Products, expiresAt = issued.ExpiresAt });
         await db.SaveChangesAsync(ct);
         LogInvited(logger, tenantId, issued.Id, invitedBy, roles);
         return Result.Success<IssuedInvitation>(issued);
@@ -230,7 +267,8 @@ public sealed partial class IdentityService(AftoryDbContext db, TenantScope scop
         audit.Add("invitation.renewed", tenantId, objectType: "invitation", objectId: id.ToString(), details: new { expiresAt = expires });
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
-        return Result.Success<IssuedInvitation>(new IssuedInvitation(id, tenantId, token, invitation.Person, invitation.Roles, expires, await HasAccountAsync(invitation.Person, ct)));
+        return Result.Success<IssuedInvitation>(new IssuedInvitation(id, tenantId, token, invitation.Person, invitation.Roles, expires, await HasAccountAsync(invitation.Person, ct),
+            invitation.ProductIds));
     }
 
     /// <summary>Takes an invitation back: its link stops working and the invited person's data is removed. The audit log keeps that it was there.</summary>
@@ -345,8 +383,10 @@ public sealed partial class IdentityService(AftoryDbContext db, TenantScope scop
             existing.RevokedBy = null;
         }
 
+        // Whatever limit an earlier membership had is gone; the invitation says what holds now.
+        await SetProductsAsync(db, invitation.TenantId, userId, ProductLimits.Effective(invitation.Roles, invitation.ProductIds), ct);
         audit.Add("invitation.accepted", invitation.TenantId, objectType: "membership", objectId: userId.ToString(),
-            details: new { invitationId = invitation.Id, roles = Roles.Names(invitation.Roles), rejoined = existing is not null });
+            details: new { invitationId = invitation.Id, roles = Roles.Names(invitation.Roles), products = invitation.ProductIds, rejoined = existing is not null });
         await db.SaveChangesAsync(ct);
         // A password link from the person's previous organisation must not open the one they are joining (PSCP-155).
         await db.LocalAccounts.Where(a => a.UserId == userId && a.ResetTokenHash != null)
@@ -354,7 +394,8 @@ public sealed partial class IdentityService(AftoryDbContext db, TenantScope scop
         LogAccepted(logger, invitation.TenantId, invitation.Id, userId);
 
         var tenant = await db.Tenants.AsNoTracking().SingleAsync(t => t.Id == invitation.TenantId, ct);
-        return Result.Success<MembershipView>(new MembershipView(tenant.Id, tenant.Slug, tenant.Name, invitation.Roles));
+        return Result.Success<MembershipView>(new MembershipView(tenant.Id, tenant.Slug, tenant.Name, invitation.Roles,
+            ProductLimits.Effective(invitation.Roles, invitation.ProductIds)));
     }
 
     public async Task<Result<MemberView>> ChangeRolesAsync(Guid tenantId, Guid actor, Guid userId, Role roles, CancellationToken ct)
@@ -384,12 +425,68 @@ public sealed partial class IdentityService(AftoryDbContext db, TenantScope scop
 
         var before = membership.Roles;
         membership.Roles = roles;
+        // An administrator has no limit, and gets none back later without somebody deciding it.
+        var lifted = roles.HasFlag(Role.Administrator) ? await SetProductsAsync(db, tenantId, userId, null, ct) : null;
         audit.Add("membership.roles_changed", tenantId, objectType: "membership", objectId: userId.ToString(),
-            details: new { before = Roles.Names(before), after = Roles.Names(roles) });
+            details: new { before = Roles.Names(before), after = Roles.Names(roles), productLimitLifted = lifted });
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         LogRolesChanged(logger, tenantId, userId, actor, before, roles);
         return Result.Success<MemberView>(await MemberAsync(userId, ct));
+    }
+
+    /// <summary>
+    /// Limits a member to these products, or lifts the limit with null (PSCP-149). It holds from the member's next request,
+    /// in open sessions and for their API tokens too, because every request reads it again.
+    /// </summary>
+    public async Task<Result<MemberView>> ChangeProductsAsync(Guid tenantId, Guid actor, Guid userId, IReadOnlyList<Guid>? products, CancellationToken ct)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct);
+        var membership = await db.Memberships.SingleOrDefaultAsync(m => m.UserId == userId && m.Status == MembershipStatus.Active, ct);
+        if (membership is null)
+        {
+            return Result.Fail<MemberView>(IdentityError.NotFound);
+        }
+
+        if (membership.Source == MembershipSource.IdpMapping)
+        {
+            return Result.Fail<MemberView>(IdentityError.ManagedByIdpMapping);
+        }
+
+        if (await ProductProblemAsync(membership.Roles, products, ct))
+        {
+            return Result.Fail<MemberView>(IdentityError.InvalidProducts);
+        }
+
+        var before = await SetProductsAsync(db, tenantId, userId, products, ct);
+        audit.Add("membership.products_changed", tenantId, objectType: "membership", objectId: userId.ToString(),
+            details: new { before, after = products is null ? null : products.Distinct().Order() });
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        LogProductsChanged(logger, tenantId, userId, actor, products?.Count);
+        return Result.Success<MemberView>(await MemberAsync(userId, ct));
+    }
+
+    /// <summary>Whether the limit breaks a rule or names a product the organisation does not have.</summary>
+    private async Task<bool> ProductProblemAsync(Role roles, IReadOnlyList<Guid>? products, CancellationToken ct)
+    {
+        if (products is null || ProductLimits.Problem(roles, products) is not null)
+        {
+            return products is not null;
+        }
+
+        var ids = products.Distinct().ToArray();
+        return await db.Products.CountAsync(p => ids.Contains(p.Id), ct) != ids.Length;
+    }
+
+    /// <summary>Puts this limit in place of the member's old one, in the caller's unit of work, and returns the old one (null: none).</summary>
+    internal static async Task<IReadOnlyList<Guid>?> SetProductsAsync(AftoryDbContext db, Guid tenantId, Guid userId, IReadOnlyList<Guid>? products, CancellationToken ct)
+    {
+        var rows = await db.MemberProducts.IgnoreQueryFilters().Where(p => p.TenantId == tenantId && p.UserId == userId).ToListAsync(ct);
+        var wanted = (products ?? []).ToHashSet();
+        db.MemberProducts.RemoveRange(rows.Where(r => !wanted.Contains(r.ProductId)));
+        db.MemberProducts.AddRange(wanted.Except(rows.Select(r => r.ProductId)).Select(p => new MemberProduct { TenantId = tenantId, UserId = userId, ProductId = p }));
+        return rows.Count == 0 ? null : [.. rows.Select(r => r.ProductId).Order()];
     }
 
     /// <summary>
@@ -432,7 +529,8 @@ public sealed partial class IdentityService(AftoryDbContext db, TenantScope scop
     private async Task<MemberView> MemberAsync(Guid userId, CancellationToken ct) =>
         (await MembersAsync(ct)).Single(m => m.UserId == userId);
 
-    private IssuedInvitation AddInvitation(Guid tenantId, InvitedPerson? person, Role roles, string? note, Guid? createdBy, TimeSpan lifetime, bool hasAccount)
+    private IssuedInvitation AddInvitation(Guid tenantId, InvitedPerson? person, Role roles, string? note, Guid? createdBy, TimeSpan lifetime, bool hasAccount,
+        IReadOnlyList<Guid>? products = null)
     {
         var token = InvitationTokens.Create();
         var now = clock.UtcNow;
@@ -447,12 +545,13 @@ public sealed partial class IdentityService(AftoryDbContext db, TenantScope scop
             LastName = person?.LastName,
             Email = person?.Email,
             Login = person?.Login,
+            ProductIds = products is null ? null : [.. products.Distinct().Order()],
             CreatedBy = createdBy,
             CreatedAt = now,
             ExpiresAt = now + lifetime,
         };
         db.Invitations.Add(invitation);
-        return new IssuedInvitation(invitation.Id, tenantId, token, person, roles, invitation.ExpiresAt, hasAccount);
+        return new IssuedInvitation(invitation.Id, tenantId, token, person, roles, invitation.ExpiresAt, hasAccount, invitation.ProductIds);
     }
 
     private static string? Truncate(string? value, int max) =>
@@ -476,6 +575,9 @@ public sealed partial class IdentityService(AftoryDbContext db, TenantScope scop
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Tenant {TenantId}: roles of {UserId} changed by {Actor} from {Before} to {After}")]
     private static partial void LogRolesChanged(ILogger logger, Guid tenantId, Guid userId, Guid actor, Role before, Role after);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Tenant {TenantId}: {UserId} limited by {Actor} to {Products} product(s); none means all")]
+    private static partial void LogProductsChanged(ILogger logger, Guid tenantId, Guid userId, Guid actor, int? products);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Tenant {TenantId}: membership of {UserId} revoked by {Actor}")]
     private static partial void LogRevoked(ILogger logger, Guid tenantId, Guid userId, Guid actor);

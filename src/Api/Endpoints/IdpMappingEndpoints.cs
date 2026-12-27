@@ -11,13 +11,13 @@ namespace Aftory.Api.Endpoints;
 /// <summary>IdP group mapping of an organisation (PSCP-080, docs/17 §2b).</summary>
 internal static class IdpMappingEndpoints
 {
-    public sealed record RuleDto(string Group, IReadOnlyList<string> Roles);
+    public sealed record RuleDto(string Group, IReadOnlyList<string> Roles, IReadOnlyList<Guid>? ProductIds);
 
     /// <summary>Source: whose groups the rules name: "provider", "domain" (Windows, PSCP-156) or "none".</summary>
     public sealed record MappingDto(int Revision, string? Issuer, string Source, string GroupsClaim, IReadOnlyList<RuleDto> Rules,
         DateTimeOffset? UpdatedAt, Guid? UpdatedBy, string? UpdatedByName);
 
-    public sealed record RuleInput(string? Group, IReadOnlyList<string>? Roles);
+    public sealed record RuleInput(string? Group, IReadOnlyList<string>? Roles, IReadOnlyList<Guid>? ProductIds);
 
     public sealed record MappingInput(IReadOnlyList<RuleInput?>? Rules);
 
@@ -56,7 +56,7 @@ internal static class IdpMappingEndpoints
                         return Problems.Validation($"rules[{i}].roles", "Give at least one of: administrator, security-manager, operator, viewer.");
                     }
 
-                    rules.Add(new IdpRoleRule(rule.Group ?? "", roles));
+                    rules.Add(new IdpRoleRule(rule.Group ?? "", roles, rule.ProductIds));
                 }
 
                 var result = await mappings.ReviseAsync(member.TenantId, member.UserId, expected, rules, ct);
@@ -77,7 +77,7 @@ internal static class IdpMappingEndpoints
     }
 
     private static MappingDto ToDto(IdpRoleMapping? m, string? target, string? byName, OidcSettings oidc) =>
-        new(m?.Revision ?? 0, m?.Issuer, target switch { null => "none", LocalAccount.DomainIssuer => "domain", _ => "provider" }, oidc.GroupsClaim, m?.Rules.Select(r => new RuleDto(r.Group, Roles.Names(r.Roles))).ToList() ?? [],
+        new(m?.Revision ?? 0, m?.Issuer, target switch { null => "none", LocalAccount.DomainIssuer => "domain", _ => "provider" }, oidc.GroupsClaim, m?.Rules.Select(r => new RuleDto(r.Group, Roles.Names(r.Roles), r.ProductIds)).ToList() ?? [],
             m?.CreatedAt, m?.CreatedBy, byName);
 
     private static string Tag(int revision) => $"\"{revision.ToString(CultureInfo.InvariantCulture)}\"";

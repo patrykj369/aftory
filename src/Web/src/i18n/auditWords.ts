@@ -154,6 +154,7 @@ export const auditActions: Record<string, Words> = {
     'Kept the last administrator despite the identity provider',
     'Zachowano ostatniego administratora mimo zmian u dostawcy tożsamości',
   ),
+  'membership.products_changed': w('Changed which products a member sees', 'Zmieniono, które produkty widzi członek'),
   'membership.revoked': w('Removed a member', 'Zakończono członkostwo'),
   'membership.roles_changed': w('Changed a member’s roles', 'Zmieniono role członka'),
   'node.created': w('Added a server', 'Dodano serwer'),

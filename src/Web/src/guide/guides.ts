@@ -2,6 +2,7 @@
 // What the built-in guide says (PSCP-128, docs/97). A step names a screen and one section of it, by the id of the
 // section's heading, so the guide points at the real thing in any language. [key] stands for a label of the interface and
 // is replaced with the words on the button itself: the guide cannot call a button something it is not called.
+import { isWholeOrganisation } from '../navigation';
 import type { Role } from '../api/identity';
 import type { Locale } from '../i18n/core';
 
@@ -202,11 +203,11 @@ export const guides: readonly Guide[] = [
         'invite-title',
         [
           'Invite one person',
-          'Give the first name, last name, e-mail address and login, tick the roles and press [invite.create]. [role.operator] works on data, [role.viewer] only reads. The person opens the link and only sets a password. With a mailbox set up the link goes to their address by itself; otherwise copy it at once, because it is shown one time only. If they lose the password, [members.passwordLink] next to them gives a new link. Where the server is connected to a Windows domain, people can use their Windows login instead.',
+          'Give the first name, last name, e-mail address and login, tick the roles and press [invite.create]. [role.operator] works on data, [role.viewer] only reads. Under [access.title] you can limit them to chosen products; everything else then does not exist for them. The person opens the link and only sets a password. With a mailbox set up the link goes to their address by itself; otherwise copy it at once, because it is shown one time only. If they lose the password, [members.passwordLink] next to them gives a new link. Where the server is connected to a Windows domain, people can use their Windows login instead.',
         ],
         [
           'Zaproś jedną osobę',
-          'Podaj imię, nazwisko, e-mail i login, zaznacz role i naciśnij [invite.create]. Rola [role.operator] pozwala pracować na danych, a [role.viewer] tylko je czytać. Zaproszona osoba otwiera link i tylko ustawia hasło. Gdy skrzynka jest ustawiona, link sam idzie na jej adres; bez niej skopiuj go od razu, bo widać go tylko raz. Jeśli ta osoba zgubi hasło, wydasz jej przy nazwisku [members.passwordLink]. Gdy serwer jest połączony z domeną Windows, można zamiast tego użyć loginu do Windows.',
+          'Podaj imię, nazwisko, e-mail i login, zaznacz role i naciśnij [invite.create]. Rola [role.operator] pozwala pracować na danych, a [role.viewer] tylko je czytać. W polu [access.title] możesz ograniczyć ją do wybranych produktów: reszty wtedy dla niej nie ma. Zaproszona osoba otwiera link i tylko ustawia hasło. Gdy skrzynka jest ustawiona, link sam idzie na jej adres; bez niej skopiuj go od razu, bo widać go tylko raz. Jeśli ta osoba zgubi hasło, wydasz jej przy nazwisku [members.passwordLink]. Gdy serwer jest połączony z domeną Windows, można zamiast tego użyć loginu do Windows.',
         ],
         { unfold: true },
       ),
@@ -215,11 +216,11 @@ export const guides: readonly Guide[] = [
         'idp-title',
         [
           'Or use the groups you already have',
-          'If your company signs in through its own identity provider, map its groups to roles here. People then get access by belonging to a group, without invitations.',
+          'If your company signs in through its own identity provider, map its groups to roles here. People then get access by belonging to a group, without invitations. A rule can also limit the group to chosen products.',
         ],
         [
           'Albo użyj istniejących grup',
-          'Jeśli firma loguje się przez własnego dostawcę tożsamości, przypisz tu jego grupy do ról. Dostęp wynika wtedy z przynależności do grupy, bez zaproszeń.',
+          'Jeśli firma loguje się przez własnego dostawcę tożsamości, przypisz tu jego grupy do ról. Dostęp wynika wtedy z przynależności do grupy, bez zaproszeń. Reguła może też ograniczyć grupę do wybranych produktów.',
         ],
       ),
     ],
@@ -2020,14 +2021,19 @@ export const guides: readonly Guide[] = [
 
 const holds = (roles: readonly Role[], wanted?: readonly Role[]) => !wanted || wanted.some((r) => roles.includes(r));
 
-/** The guides somebody with these roles can carry out, each with the steps that are theirs. */
-export const guidesFor = (roles: readonly Role[]): Guide[] =>
-  guides
-    .filter((g) => holds(roles, g.roles))
+/**
+ * The guides somebody with these roles can carry out, each with the steps that are theirs. A person limited to chosen
+ * products cannot open the screens of the whole organisation: a guide that starts there is not theirs either (PSCP-149).
+ */
+export const guidesFor = (roles: readonly Role[], limited = false): Guide[] => {
+  const closed = (s: Step | undefined) => limited && !!s && isWholeOrganisation(pathOf(s.at));
+  return guides
+    .filter((g) => holds(roles, g.roles) && !closed(g.steps[0]))
     .map((g) => ({
       ...g,
-      steps: g.steps.filter((s) => holds(roles, s.roles)),
+      steps: g.steps.filter((s) => holds(roles, s.roles) && !closed(s)),
     }));
+};
 
 const patterns = new Map<string, RegExp>();
 const pathOf = (address: string) => address.split('?')[0] ?? '';

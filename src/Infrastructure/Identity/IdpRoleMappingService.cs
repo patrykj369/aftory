@@ -38,7 +38,7 @@ public sealed partial class IdpRoleMappingService(AftoryDbContext db, TenantScop
     {
         None,
         Granted,
-        RolesChanged,
+        AccessChanged,
         Revoked,
     }
 
@@ -79,6 +79,15 @@ public sealed partial class IdpRoleMappingService(AftoryDbContext db, TenantScop
             return new IdpMappingResult(IdpMappingOutcome.Invalid, expectedRevision, Errors: errors);
         }
 
+        var named = rules.SelectMany(r => r.ProductIds ?? []).Distinct().ToArray();
+        var known = (await db.Products.Where(p => named.Contains(p.Id)).Select(p => p.Id).ToListAsync(ct)).ToHashSet();
+        if (known.Count != named.Length)
+        {
+            return new IdpMappingResult(IdpMappingOutcome.Invalid, expectedRevision, Errors: rules.Select((r, i) => (r, i))
+                .Where(x => (x.r.ProductIds ?? []).Any(p => !known.Contains(p)))
+                .ToDictionary(x => $"rules[{x.i}].productIds", _ => "Products of this organisation."));
+        }
+
         await using var tx = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct);
         var latest = await LatestAsync(ct);
         var latestRevision = latest?.Revision ?? 0;
@@ -117,10 +126,10 @@ public sealed partial class IdpRoleMappingService(AftoryDbContext db, TenantScop
         {
             byUser.TryGetValue(user.Id, out var existing);
             var target = IdpRoleMappings.Resolve(mapping, user.Issuer, user.IdpGroups);
-            switch (Apply(tenantId, user.Id, existing, target, mapping.Revision, memberships))
+            switch (await ApplyAsync(tenantId, user.Id, existing, target, mapping.Revision, memberships, ct))
             {
                 case Change.Granted: granted++; break;
-                case Change.RolesChanged: changed++; break;
+                case Change.AccessChanged: changed++; break;
                 case Change.Revoked:
                     revoked++;
                     await ApiTokenService.RevokeForMembershipAsync(db, audit, tenantId, user.Id, clock.UtcNow, ct);
@@ -184,17 +193,17 @@ public sealed partial class IdpRoleMappingService(AftoryDbContext db, TenantScop
             var existing = own.SingleOrDefault(m => m.TenantId == tenantId);
             var target = IdpRoleMappings.Resolve(mapping, issuer, user.IdpGroups);
             if (existing is { Status: MembershipStatus.Active, Source: MembershipSource.IdpMapping } && existing.Roles.HasFlag(Role.Administrator)
-                && !target.HasFlag(Role.Administrator)
+                && !target.Roles.HasFlag(Role.Administrator)
                 && !await db.Memberships.IgnoreQueryFilters().AnyAsync(m => m.TenantId == tenantId && m.UserId != user.Id
                     && m.Status == MembershipStatus.Active && (m.Roles & Role.Administrator) != 0, ct))
             {
                 audit.Add("membership.idp_sync_blocked", tenantId, AuditOutcome.Denied, "membership", user.Id.ToString(),
-                    new { reason = "last_administrator", roles = Roles.Names(existing.Roles), mapped = Roles.Names(target), mappingRevision = mapping?.Revision });
+                    new { reason = "last_administrator", roles = Roles.Names(existing.Roles), mapped = Roles.Names(target.Roles), mappingRevision = mapping?.Revision });
                 LogBlocked(logger, tenantId, user.Id);
                 continue;
             }
 
-            if (Apply(tenantId, user.Id, existing, target, mapping?.Revision, null) == Change.Revoked)
+            if (await ApplyAsync(tenantId, user.Id, existing, target, mapping?.Revision, null, ct) == Change.Revoked)
             {
                 await ApiTokenService.RevokeForMembershipAsync(db, audit, tenantId, user.Id, clock.UtcNow, ct);
             }
@@ -216,8 +225,10 @@ public sealed partial class IdpRoleMappingService(AftoryDbContext db, TenantScop
     /// Brings one membership in line with the mapping. Invited memberships are left alone, whatever the groups say; a
     /// mapped one is granted, changed or revoked. New memberships are added to <paramref name="tracked"/> when given.
     /// </summary>
-    private Change Apply(Guid tenantId, Guid userId, Membership? existing, Role target, int? mappingRevision, List<Membership>? tracked)
+    private async Task<Change> ApplyAsync(Guid tenantId, Guid userId, Membership? existing, MappedAccess access, int? mappingRevision, List<Membership>? tracked,
+        CancellationToken ct)
     {
+        var (target, products) = access;
         var now = clock.UtcNow;
         if (existing is { Source: MembershipSource.Invitation })
         {
@@ -242,8 +253,9 @@ public sealed partial class IdpRoleMappingService(AftoryDbContext db, TenantScop
             };
             db.Memberships.Add(created);
             tracked?.Add(created);
+            await IdentityService.SetProductsAsync(db, tenantId, userId, products, ct);
             audit.Add("membership.idp_granted", tenantId, objectType: "membership", objectId: userId.ToString(),
-                details: new { roles = Roles.Names(target), mappingRevision });
+                details: new { roles = Roles.Names(target), products, mappingRevision });
             return Change.Granted;
         }
 
@@ -262,7 +274,8 @@ public sealed partial class IdpRoleMappingService(AftoryDbContext db, TenantScop
             return Change.Revoked;
         }
 
-        if (existing.Status == MembershipStatus.Active && existing.Roles == target)
+        var limitBefore = await IdentityService.SetProductsAsync(db, tenantId, userId, products, ct);
+        if (existing.Status == MembershipStatus.Active && existing.Roles == target && ProductLimits.Same(limitBefore, products))
         {
             return Change.None;
         }
@@ -275,15 +288,15 @@ public sealed partial class IdpRoleMappingService(AftoryDbContext db, TenantScop
         existing.RevokedBy = null;
         audit.Add(wasActive ? "membership.idp_roles_changed" : "membership.idp_granted", tenantId, objectType: "membership", objectId: userId.ToString(),
             details: wasActive
-                ? new { before = Roles.Names(before), after = Roles.Names(target), mappingRevision }
-                : (object)new { roles = Roles.Names(target), mappingRevision });
-        return wasActive ? Change.RolesChanged : Change.Granted;
+                ? new { before = Roles.Names(before), after = Roles.Names(target), productsBefore = limitBefore, products, mappingRevision }
+                : (object)new { roles = Roles.Names(target), products, mappingRevision });
+        return wasActive ? Change.AccessChanged : Change.Granted;
     }
 
     private Task<IdpRoleMapping?> LatestAsync(CancellationToken ct) =>
         db.IdpRoleMappings.AsNoTracking().OrderByDescending(m => m.Revision).FirstOrDefaultAsync(ct);
 
-    private static object Wire(IdpRoleRule rule) => new { group = rule.Group, roles = Roles.Names(rule.Roles) };
+    private static object Wire(IdpRoleRule rule) => new { group = rule.Group, roles = Roles.Names(rule.Roles), products = rule.ProductIds };
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Tenant {TenantId}: IdP group mapping revision {Revision} saved by {Actor} ({Granted} granted, {Changed} changed, {Revoked} revoked)")]
     private static partial void LogRevised(ILogger logger, Guid tenantId, int revision, Guid actor, int granted, int changed, int revoked);

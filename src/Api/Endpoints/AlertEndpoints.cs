@@ -153,7 +153,7 @@ internal static class AlertEndpoints
                 var (items, total) = await alerts.AlertsAsync([.. states], p, productId, teamId, take, ct);
                 return TypedResults.Ok(new AlertPage([.. items.Select(ToDto)], total));
             })
-            .WithName("ListSecurityAlerts").WithTags("Security alerts").RequireTenant(Roles.All);
+            .WithName("ListSecurityAlerts").WithTags("Security alerts").RequireTenant(Roles.All).WithinProducts();
 
         app.MapGet("/api/v1/security-alerts/{alertId:guid}", async (Guid alertId, AlertService alerts, VulnerabilityLinks links, CancellationToken ct) =>
                 await alerts.AlertAsync(alertId, ct) is { } d
@@ -168,19 +168,19 @@ internal static class AlertEndpoints
                             [.. d.Scope.Select(s => s.ReleaseId).Distinct()], ct)),
                         [.. d.Upcoming.Select(u => new UpcomingStepDto(u.Rule, u.Step, u.At, u.People))]))
                     : Problems.NotFound())
-            .WithName("GetSecurityAlert").WithTags("Security alerts").RequireTenant(Roles.All);
+            .WithName("GetSecurityAlert").WithTags("Security alerts").RequireTenant(Roles.All).WithinProducts();
 
         app.MapPost("/api/v1/security-alerts/{alertId:guid}/acknowledge", async (Guid alertId, AcknowledgeBody? body, MemberContext member, AlertService alerts,
                 CancellationToken ct) => await Answer(await alerts.AcknowledgeAsync(alertId, member.UserId, body?.TakeOwnership ?? false, ct), _ => Detail(alerts, alertId, ct)))
-            .WithName("AcknowledgeSecurityAlert").WithTags("Security alerts").RequireTenant(Responders);
+            .WithName("AcknowledgeSecurityAlert").WithTags("Security alerts").RequireTenant(Responders).WithinProducts();
 
         app.MapPost("/api/v1/security-alerts/{alertId:guid}/hand-over", async (Guid alertId, HandOverBody body, MemberContext member, AlertService alerts,
                 CancellationToken ct) => await Answer(await alerts.HandOverAsync(alertId, body.TeamId, body.Note, member.UserId, ct), _ => Detail(alerts, alertId, ct)))
-            .WithName("HandOverSecurityAlert").WithTags("Security alerts").RequireTenant(Responders);
+            .WithName("HandOverSecurityAlert").WithTags("Security alerts").RequireTenant(Responders).WithinProducts();
 
         app.MapPost("/api/v1/security-alerts/{alertId:guid}/resolve", async (Guid alertId, ResolveBody body, MemberContext member, AlertService alerts,
                 CancellationToken ct) => await Answer(await alerts.ResolveAsync(alertId, body.Note, member.UserId, ct), _ => Detail(alerts, alertId, ct)))
-            .WithName("ResolveSecurityAlert").WithTags("Security alerts").RequireTenant(Managers);
+            .WithName("ResolveSecurityAlert").WithTags("Security alerts").RequireTenant(Managers).WithinProducts();
 
         app.MapGet("/api/v1/alerting", async (AlertService alerts, CancellationToken ct) =>
             {
@@ -188,18 +188,18 @@ internal static class AlertEndpoints
                 return TypedResults.Ok(new StatusDto([.. s.Channels.Select(c => new ChannelDto(c.Channel, c.Available, c.Sent, c.Failed, c.Unavailable, c.Waiting))],
                     s.Rules, s.EnabledRules, s.WebhookEndpoints, s.Open));
             })
-            .WithName("GetAlertingStatus").WithTags("Security alerts").RequireTenant(Roles.All);
+            .WithName("GetAlertingStatus").WithTags("Security alerts").RequireTenant(Roles.All).WithinProducts();
 
         app.MapGet("/api/v1/alerting/preferences", async (MemberContext member, AlertService alerts, CancellationToken ct) =>
                 TypedResults.Ok(new PreferencesDto(await alerts.PreferencesAsync(member.UserId, ct))))
-            .WithName("GetAlertPreferences").WithTags("Security alerts").RequireTenant(Roles.All);
+            .WithName("GetAlertPreferences").WithTags("Security alerts").RequireTenant(Roles.All).WithinProducts();
 
         app.MapPut("/api/v1/alerting/preferences", async (PreferencesBody body, MemberContext member, AlertService alerts, CancellationToken ct) =>
                 await Answer(await alerts.SetPreferencesAsync(member.UserId, body.Channels, ct), v => Task.FromResult<object>(new PreferencesDto(v))))
-            .WithName("SetAlertPreferences").WithTags("Security alerts").RequireTenant(Roles.All);
+            .WithName("SetAlertPreferences").WithTags("Security alerts").RequireTenant(Roles.All).WithinProducts();
 
         app.MapGet("/api/v1/response-targets", async (AlertDeadlineService deadlines, CancellationToken ct) => TypedResults.Ok(ToDto(await deadlines.TargetsAsync(ct))))
-            .WithName("GetResponseTargets").WithTags("Security alerts").RequireTenant(Roles.All);
+            .WithName("GetResponseTargets").WithTags("Security alerts").RequireTenant(Roles.All).WithinProducts();
 
         app.MapPut("/api/v1/response-targets", async (ResponseTargetsBody body, MemberContext member, AlertDeadlineService deadlines, CancellationToken ct) =>
             {

@@ -68,7 +68,7 @@ internal static class AdvisoryEndpoints
                     new CoverageDto(s.Coverage.Releases, s.Coverage.ReleasesWithSbom, s.Coverage.Components, s.Coverage.Compared,
                         s.Coverage.Products, s.Coverage.ListOnly, s.Coverage.NotMonitored), s.Products));
             })
-            .WithName("GetAdvisoryMonitoring").WithTags("Findings and assessments").RequireTenant(Roles.All);
+            .WithName("GetAdvisoryMonitoring").WithTags("Findings and assessments").RequireTenant(Roles.All).WithinProducts();
 
         app.MapPost("/api/v1/advisory-monitoring/check", async (AdvisoryMonitoring monitoring, CancellationToken ct) =>
             {
@@ -107,7 +107,7 @@ internal static class AdvisoryEndpoints
                 var next = skip + items.Count < total ? Cursor.Encode((skip + items.Count).ToString(CultureInfo.InvariantCulture)) : null;
                 return TypedResults.Ok(new MatchPage([.. items.Select(ToDto)], new ProductEndpoints.PageInfo(total, next)));
             })
-            .WithName("ListAdvisoryMatches").WithTags("Findings and assessments").RequireTenant(Roles.All);
+            .WithName("ListAdvisoryMatches").WithTags("Findings and assessments").RequireTenant(Roles.All).WithinProducts();
 
         app.MapGet("/api/v1/advisory-matches/{matchId:guid}", async (Guid matchId, AdvisoryMonitoring monitoring, CancellationToken ct) =>
                 await monitoring.MatchAsync(matchId, ct) is { } d
@@ -115,7 +115,7 @@ internal static class AdvisoryEndpoints
                         [.. d.Events.Select(e => new MatchEventDto(e.At, SnakeEnumPublic.ToWire(e.State), e.Reason, e.AdvisoryRevision, e.SbomRevisionId, e.Actor, e.Note))],
                         [.. d.Revisions.Select(r => new RevisionDto(r.Revision, r.ModifiedAt, r.WithdrawnAt, r.DocumentSha256, r.SourceId, r.FetchedAt))]))
                     : Problems.NotFound())
-            .WithName("GetAdvisoryMatch").WithTags("Findings and assessments").RequireTenant(Roles.All);
+            .WithName("GetAdvisoryMatch").WithTags("Findings and assessments").RequireTenant(Roles.All).WithinProducts();
 
         app.MapGet("/api/v1/advisory-matches/{matchId:guid}/revisions/{revision:int}", async (Guid matchId, int revision, AdvisoryMonitoring monitoring,
                 CancellationToken ct) =>
@@ -123,7 +123,7 @@ internal static class AdvisoryEndpoints
                     // The advisory as received: untrusted text, so a download (attachment), never rendered as a page.
                     ? TypedResults.File(System.Text.Encoding.UTF8.GetBytes(document), "application/json", $"advisory-r{revision.ToString(CultureInfo.InvariantCulture)}.json")
                     : Problems.NotFound())
-            .WithName("DownloadAdvisoryRevision").WithTags("Findings and assessments").RequireTenant(Roles.All);
+            .WithName("DownloadAdvisoryRevision").WithTags("Findings and assessments").RequireTenant(Roles.All).WithinProducts();
 
         app.MapPost("/api/v1/advisory-matches/{matchId:guid}/review", async (Guid matchId, ReviewRequest body, MemberContext member,
                 AdvisoryMonitoring monitoring, CancellationToken ct) =>
@@ -137,7 +137,7 @@ internal static class AdvisoryEndpoints
                     _ => await monitoring.MatchAsync(matchId, ct) is { } d ? TypedResults.Ok(ToDto(d.View)) : Problems.NotFound(),
                 };
             })
-            .WithName("ReviewAdvisoryMatch").WithTags("Findings and assessments").RequireTenant(Reviewers);
+            .WithName("ReviewAdvisoryMatch").WithTags("Findings and assessments").RequireTenant(Reviewers).WithinProducts();
 
         return app;
     }

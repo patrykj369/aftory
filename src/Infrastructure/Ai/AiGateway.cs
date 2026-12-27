@@ -427,6 +427,7 @@ public sealed class AiGatewayService(AftoryDbContext db, ITenantScope scope, AiO
             FeatureVersion = feature.Version,
             Refs = normalised,
             SettingsRevision = settings.Revision,
+            ProductIds = scope.Products is { } limit ? [.. limit] : null,
             Provider = ProviderFor(feature, settings)!,
             Language = language,
             State = AiTaskState.Queued,
@@ -459,9 +460,22 @@ public sealed class AiGatewayService(AftoryDbContext db, ITenantScope scope, AiO
     private Task RefuseAsync(string feature, string code, CancellationToken ct) =>
         audit.AppendAsync("ai_task.refused", Tenant, AuditOutcome.Denied, "ai_task", null, new { feature, code }, ct);
 
+    /// <summary>The person's own tasks, without those made while they could see more products than now (PSCP-149).</summary>
+    private IQueryable<AiTask> OwnTasks(Guid actor)
+    {
+        var own = db.AiTasks.Where(t => t.RequestedBy == actor);
+        if (scope.Products is not { } limit)
+        {
+            return own;
+        }
+
+        var visible = limit.ToArray();
+        return own.Where(t => t.ProductIds != null && t.ProductIds.All(p => visible.Contains(p)));
+    }
+
     /// <summary>The requester's own tasks, newest first.</summary>
     public async Task<IReadOnlyList<AiTask>> ListAsync(Guid actor, CancellationToken ct) =>
-        await db.AiTasks.AsNoTracking().Where(t => t.RequestedBy == actor).OrderByDescending(t => t.CreatedAt).Take(50).ToListAsync(ct);
+        await OwnTasks(actor).AsNoTracking().OrderByDescending(t => t.CreatedAt).Take(50).ToListAsync(ct);
 
     /// <summary>
     /// One of the requester's tasks, read again under their current rights: another person's task, a feature their
@@ -470,7 +484,7 @@ public sealed class AiGatewayService(AftoryDbContext db, ITenantScope scope, AiO
     /// </summary>
     public async Task<AiTaskView?> GetAsync(Guid id, Guid actor, Role roles, CancellationToken ct)
     {
-        var task = await db.AiTasks.AsNoTracking().SingleOrDefaultAsync(t => t.Id == id && t.RequestedBy == actor, ct);
+        var task = await OwnTasks(actor).AsNoTracking().SingleOrDefaultAsync(t => t.Id == id, ct);
         var feature = Features.FirstOrDefault(f => f.Key == task?.Feature);
         if (task is null || feature is null || (roles & feature.Roles) == 0)
         {
@@ -505,7 +519,7 @@ public sealed class AiGatewayService(AftoryDbContext db, ITenantScope scope, AiO
     /// <summary>Stops one of the requester's unfinished tasks. An answer that arrives later is discarded.</summary>
     public async Task<AiResult<AiTask>> CancelAsync(Guid id, Guid actor, CancellationToken ct)
     {
-        var task = await db.AiTasks.SingleOrDefaultAsync(t => t.Id == id && t.RequestedBy == actor, ct);
+        var task = await OwnTasks(actor).SingleOrDefaultAsync(t => t.Id == id, ct);
         if (task is null)
         {
             return AiResult.Fail<AiTask>(AiOutcome.NotFound, "not_found", "Not found.");

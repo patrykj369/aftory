@@ -99,6 +99,9 @@ export function useSession(): SessionValue {
   return ctx;
 }
 
+/** The person sees chosen products only (PSCP-149). Like the roles, this only shapes the screens: the server decides. */
+export const isLimited = (tenant: Membership | null) => !!tenant?.products;
+
 export function hasAnyRole(tenant: Membership | null, ...wanted: Membership['roles']) {
   return !!tenant && tenant.roles.some((r) => wanted.includes(r));
 }

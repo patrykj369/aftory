@@ -13,7 +13,10 @@ const address = '/installations/new';
 beforeEach(() => window.history.replaceState(null, '', address));
 afterEach(cleanup);
 
-const page = <T,>(items: T[], nextCursor: string | null = null) => ({ items, page: { total: items.length, nextCursor } });
+const page = <T,>(items: T[], nextCursor: string | null = null) => ({
+  items,
+  page: { total: items.length, nextCursor },
+});
 const customer = (over: Partial<Customer> = {}): Customer => ({
   id: 'c1',
   externalId: 'szpital-polnocny',
@@ -43,7 +46,15 @@ const installation = (over: Partial<Installation> = {}): Installation => ({
   createdAt: '2026-12-01T10:00:00Z',
   statusChangedAt: '2026-12-01T10:00:00Z',
   nodesInScope: 0,
-  topology: { state: 'incomplete', blocksFixConfirmation: true, revision: null, confirmedAt: null, validUntil: null, source: null, missingNodeExternalIds: [] },
+  topology: {
+    state: 'incomplete',
+    blocksFixConfirmation: true,
+    revision: null,
+    confirmedAt: null,
+    validUntil: null,
+    source: null,
+    missingNodeExternalIds: [],
+  },
   ...over,
 });
 const node = (externalId: string): InstalledNode => ({
@@ -70,22 +81,46 @@ const client = (over: Partial<AddInstallationClient> = {}) =>
     listNodes: vi.fn(() => Promise.resolve(page<InstalledNode>([]))),
     createNode: vi.fn((_t: string, _i: string, input: { externalId: string }) => Promise.resolve(node(input.externalId))),
     declareVersion: vi.fn(() => Promise.resolve({ declaration: null })),
-    listReleases: vi.fn(() => Promise.resolve(page([{ id: 'r1', releaseExternalId: 'b101', versionLabel: '4.2.1' } as Release]))),
+    listReleases: vi.fn(() =>
+      Promise.resolve(
+        page([
+          {
+            id: 'r1',
+            releaseExternalId: 'b101',
+            versionLabel: '4.2.1',
+          } as Release,
+        ]),
+      ),
+    ),
     recordTopology: vi.fn(() => Promise.resolve({} as never)),
     listProducts: vi.fn(() => Promise.resolve(page([product]))),
     ...over,
   }) satisfies AddInstallationClient;
 
-const show = (api: AddInstallationClient, roles: Membership['roles'] = ['operator']) =>
+const show = (api: AddInstallationClient, roles: Membership['roles'] = ['operator'], products: Membership['products'] = null) =>
   render(
     <I18nProvider initialLocale="en">
-      <AddInstallation tenant={{ tenantId: 't1', slug: 'acme', name: 'Acme', roles }} client={api} />
+      <AddInstallation tenant={{ tenantId: 't1', slug: 'acme', name: 'Acme', roles, products }} client={api} />
     </I18nProvider>,
   );
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 const type = (label: string | RegExp, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 
 describe('AddInstallation', () => {
+  // PSCP-149 (docs/104 §5): a customer belongs to no single product.
+  it('lets a person limited to chosen products pick a customer, not add one or import', async () => {
+    show(
+      client({
+        listCustomers: vi.fn(() => Promise.resolve(page([customer()]))),
+      }),
+      ['operator'],
+      [{ id: 'p1', name: 'Lab App' }],
+    );
+    expect(await screen.findByRole('button', { name: /Szpital Północny/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'New customer' })).toBeNull();
+    expect(document.querySelector('a[href="/installations/import"]')).toBeNull();
+  });
+
   it('goes from a name to a saved installation, with servers left for later', async () => {
     const api = client();
     show(api);
@@ -93,7 +128,10 @@ describe('AddInstallation', () => {
     type('Name or pseudonym', 'Szpital Północny');
     press('Save and continue');
     await screen.findByLabelText('Product');
-    expect(api.createCustomer).toHaveBeenCalledWith('t1', { name: 'Szpital Północny', externalId: 'szpital-polnocny' });
+    expect(api.createCustomer).toHaveBeenCalledWith('t1', {
+      name: 'Szpital Północny',
+      externalId: 'szpital-polnocny',
+    });
     expect(window.location.search).toBe('?customerId=c1');
     press('Save and continue');
     await screen.findByLabelText('Server name');
@@ -113,14 +151,22 @@ describe('AddInstallation', () => {
   });
 
   it('offers the known customers first and goes on with the chosen one', async () => {
-    show(client({ listCustomers: vi.fn(() => Promise.resolve(page([customer()]))) }));
+    show(
+      client({
+        listCustomers: vi.fn(() => Promise.resolve(page([customer()]))),
+      }),
+    );
     fireEvent.click(await screen.findByRole('button', { name: /Szpital Północny/ }));
     expect(await screen.findByLabelText('Product')).toBeTruthy();
     expect(window.location.search).toBe('?customerId=c1');
   });
 
   it('says that a customer is already there instead of making another', async () => {
-    show(client({ createCustomer: vi.fn(() => Promise.reject(new ApiError(409))) }));
+    show(
+      client({
+        createCustomer: vi.fn(() => Promise.reject(new ApiError(409))),
+      }),
+    );
     await screen.findByLabelText('Name or pseudonym');
     type('Name or pseudonym', 'Szpital Północny');
     press('Save and continue');
@@ -129,12 +175,18 @@ describe('AddInstallation', () => {
 
   it('confirms the list of servers only when the person says it is whole', async () => {
     window.history.replaceState(null, '', `${address}?installationId=i1`);
-    const api = client({ listNodes: vi.fn(() => Promise.resolve(page([node('srv-01')]))) });
+    const api = client({
+      listNodes: vi.fn(() => Promise.resolve(page([node('srv-01')]))),
+    });
     show(api);
     await screen.findByLabelText('Server name');
     type('Server name', 'srv-02');
     // A typed name cannot be left behind by finishing.
-    expect(screen.queryByRole('button', { name: 'Finish, I will add the rest later' })).toBeNull();
+    expect(
+      screen.queryByRole('button', {
+        name: 'Finish, I will add the rest later',
+      }),
+    ).toBeNull();
     press('Save servers and finish');
     await screen.findByText('The installation is saved');
     expect(api.recordTopology).not.toHaveBeenCalled();
@@ -150,7 +202,10 @@ describe('AddInstallation', () => {
     expect(api.recordTopology).toHaveBeenCalledWith(
       't1',
       'i1',
-      expect.objectContaining({ nodeExternalIds: ['srv-01', 'srv-03'], source: 'operator-inventory' }),
+      expect.objectContaining({
+        nodeExternalIds: ['srv-01', 'srv-03'],
+        source: 'operator-inventory',
+      }),
     );
   });
 
@@ -165,10 +220,15 @@ describe('AddInstallation', () => {
     type('Installed on (optional)', '2026-03-01');
     press('Save servers and finish');
     await screen.findByText('The installation is saved');
-    expect(api.declareVersion).toHaveBeenCalledWith('t1', 'n-srv-01', { releaseId: 'r1', installedOn: '2026-03-01' });
+    expect(api.declareVersion).toHaveBeenCalledWith('t1', 'n-srv-01', {
+      releaseId: 'r1',
+      installedOn: '2026-03-01',
+    });
     cleanup();
 
-    const refusing = client({ declareVersion: vi.fn(() => Promise.reject(new ApiError(500))) });
+    const refusing = client({
+      declareVersion: vi.fn(() => Promise.reject(new ApiError(500))),
+    });
     show(refusing);
     await screen.findByLabelText('Server name');
     type('Server name', 'srv-02');
@@ -176,7 +236,9 @@ describe('AddInstallation', () => {
     type('Version in your words', ' 2.3 ');
     press('Save servers and finish');
     expect(await screen.findByText(/^The server srv-02 is saved, but its version is not/)).toBeTruthy();
-    expect(refusing.declareVersion).toHaveBeenCalledWith('t1', 'n-srv-02', { version: '2.3' });
+    expect(refusing.declareVersion).toHaveBeenCalledWith('t1', 'n-srv-02', {
+      version: '2.3',
+    });
   });
 
   it('keeps what was saved when one server is refused, and sends only the rest again', async () => {

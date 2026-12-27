@@ -15,6 +15,7 @@ Zmieniają się tylko słowa na ekranie. Kody w API, JSON i CSV, nazwy w modelu 
 | Drill | Próba alarmowa | Drill | symulacja, test |
 | `team` | Zespół | Team | grupa alertowa, dział |
 | `rotation`, `shift` | Dyżur | On call | grafik, rotacja |
+| `member_products` | Tylko wybrane produkty | Only chosen products | zakres, scope |
 | `substitute` | Zastępstwo | Stand-in | |
 | `escalation` (element listy) | Stopień eskalacji | Step | poziom |
 | `response target`, `deadline` | Termin | Deadline | SLA |
