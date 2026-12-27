@@ -161,6 +161,7 @@ export const auditActions: Record<string, Words> = {
   'node.decommissioned': w('Decommissioned a server', 'Wycofano serwer'),
   'node.reinstated': w('Reinstated a server', 'Przywrócono serwer'),
   'node.updated': w('Changed a server', 'Zmieniono serwer'),
+  'node.version_declared': w('Entered a server version by hand', 'Podano ręcznie wersję serwera'),
   'node.withdrawal_requested': w('Reported a server as withdrawn, evidence missing', 'Zgłoszono wycofanie serwera, brak dowodu'),
   'offline_key.registered': w('Registered a key for offline reports', 'Zarejestrowano klucz raportów offline'),
   'offline_key.retired': w('Retired a key for offline reports', 'Wycofano klucz raportów offline'),

@@ -208,6 +208,10 @@ Decyzja właściciela z 2026-12-25: najważniejsze rzeczy mają być do sprawdze
 | Nowa sprawa CRA | Formularz jest zwinięty nad kandydatami z KEV. „Otwórz sprawę” przy kandydacie otwiera go wypełnionego |
 | Telefon | Stan z uzasadnieniem zajmuje całą linię karty; pole „Naprawione w” bez wartości nie jest pokazywane |
 
-## 16. Dalej
+## 16. Dodawanie krok po kroku (PSCP-162)
+
+Gdy coś składa się z kilku rekordów, które bez siebie nie mają sensu, dodaje się je na jednej stronie w krokach, jak `/installations/new` ([docs/21](21_INSTALLED_BASE.md)): wszystkie kroki widać od początku, otwarty jest jeden, każdy zapisuje się osobno, a adres pozwala wrócić. Wymagane jest tylko to, bez czego rekord nie powstanie. Reszta trafia na listę „Do uzupełnienia” zamiast blokować zapis. Pojedynczy rekord nadal dodaje zwinięty formularz (§5).
+
+## 17. Dalej
 
 Pliki kanoniczne w `assets/` nadal w starej palecie (decyzja właściciela z docs/10). Kolejne w strumieniu design: PSCP-072/074/073 (strona i Afi), poza aplikacją.

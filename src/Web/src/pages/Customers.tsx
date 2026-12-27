@@ -5,6 +5,8 @@ import type { Membership } from '../api/identity';
 import * as baseApi from '../api/installedBase';
 import type { Customer } from '../api/installedBase';
 import { AddForm } from '../components/AddForm';
+import { IdentifierField } from '../components/IdentifierField';
+import { identifierFrom } from '../components/identifier';
 import { ListTools, SearchField } from '../components/ListTools';
 import { useI18n } from '../i18n/I18nProvider';
 import { Link, navigate, useFilters } from '../router';
@@ -102,7 +104,7 @@ export function Customers({ tenant, client = baseApi }: { tenant: Membership; cl
 
 function CreateCustomer({ tenant, client }: { tenant: Membership; client: Api }) {
   const { t } = useI18n();
-  const [externalId, setExternalId] = useState('');
+  const [typed, setTyped] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [crmRef, setCrmRef] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -114,7 +116,7 @@ function CreateCustomer({ tenant, client }: { tenant: Membership; client: Api })
     setBusy(true);
     try {
       const created = await client.createCustomer(tenant.tenantId, {
-        externalId: externalId.trim(),
+        externalId: (typed ?? identifierFrom(name)).trim(),
         name: name.trim(),
         crmRef: crmRef.trim() || undefined,
       });
@@ -136,18 +138,7 @@ function CreateCustomer({ tenant, client }: { tenant: Membership; client: Api })
             <span>{t('base.customerName')}</span>
             <input value={name} onChange={(e) => setName(e.target.value)} maxLength={200} required />
           </label>
-          <label className="field">
-            <span>{t('products.externalId')}</span>
-            <input
-              className="mono"
-              value={externalId}
-              onChange={(e) => setExternalId(e.target.value)}
-              maxLength={128}
-              pattern="[A-Za-z0-9][A-Za-z0-9._:/\-]*"
-              title={t('products.externalIdHint')}
-              required
-            />
-          </label>
+          <IdentifierField label={t('products.externalId')} suggested={identifierFrom(name)} typed={typed} onChange={setTyped} />
           <label className="field">
             <span>{t('base.crmRef')}</span>
             <input value={crmRef} onChange={(e) => setCrmRef(e.target.value)} maxLength={128} />

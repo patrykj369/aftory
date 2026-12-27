@@ -3,26 +3,20 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { ApiError } from '../api/client';
 import type { Membership } from '../api/identity';
 import * as baseApi from '../api/installedBase';
-import { environments, type Customer, type Environment, type HistoryEvent, type Installation } from '../api/installedBase';
-import * as productsApi from '../api/products';
-import type { Product } from '../api/products';
+import type { Customer, HistoryEvent, Installation } from '../api/installedBase';
 import { CustomerAccessPanel } from '../components/CustomerAccessPanel';
 import { EvidencePackPanel } from '../components/EvidencePackPanel';
 import { HistoryList, ReasonForm } from '../components/InstalledBase';
 import { SecurityContactsPanel } from '../components/SecurityContactsPanel';
-import { AddForm } from '../components/AddForm';
 import { Tabs } from '../components/Tabs';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
-import { Link, navigate, useSearchParam } from '../router';
+import { Link, useSearchParam } from '../router';
 import { InstallationTable } from '../components/InstallationTable';
 import { isLimited } from '../session/SessionProvider';
 import { canEditOrganisation, canEditRegistry } from './Products';
 
-type Api = Pick<typeof baseApi, 'getCustomer' | 'listInstallations' | 'customerHistory' | 'updateCustomer' | 'setCustomerArchived' | 'createInstallation'> &
-  Pick<typeof productsApi, 'listProducts'>;
-
-const defaultClient: Api = { ...baseApi, listProducts: productsApi.listProducts };
+type Api = Pick<typeof baseApi, 'getCustomer' | 'listInstallations' | 'customerHistory' | 'updateCustomer' | 'setCustomerArchived'>;
 
 type Load<T> = { kind: 'loading' } | { kind: 'missing' } | { kind: 'failed' } | { kind: 'ready'; value: T };
 
@@ -30,7 +24,7 @@ type Load<T> = { kind: 'loading' } | { kind: 'missing' } | { kind: 'failed' } | 
 const tabs = ['installations', 'contact', 'settings'] as const;
 type Tab = (typeof tabs)[number];
 
-export function CustomerDetail({ tenant, customerId, client = defaultClient }: { tenant: Membership; customerId: string; client?: Api }) {
+export function CustomerDetail({ tenant, customerId, client = baseApi }: { tenant: Membership; customerId: string; client?: Api }) {
   const { t, formatDateTime } = useI18n();
   const asked = useSearchParam('tab');
   const tab: Tab = tabs.find((x) => x === asked) ?? 'installations';
@@ -136,7 +130,13 @@ export function CustomerDetail({ tenant, customerId, client = defaultClient }: {
           </div>
           {installations !== null && installations.length === 0 && <p className="hint">{t('base.noInstallations')}</p>}
           {installations !== null && installations.length > 0 && <InstallationTable items={installations} />}
-          {editable && !archived && <CreateInstallation tenant={tenant} customer={c} client={client} />}
+          {editable && !archived && (
+            <div>
+              <Link href={`/installations/new?customerId=${c.id}`} className="button-secondary">
+                {t('base.addInstallation')}
+              </Link>
+            </div>
+          )}
         </section>
       )}
 
@@ -166,114 +166,6 @@ export function CustomerDetail({ tenant, customerId, client = defaultClient }: {
         </>
       )}
     </>
-  );
-}
-
-function CreateInstallation({ tenant, customer, client }: { tenant: Membership; customer: Customer; client: Api }) {
-  const { t } = useI18n();
-  const [products, setProducts] = useState<Product[]>([]);
-  const [externalId, setExternalId] = useState('');
-  const [productId, setProductId] = useState('');
-  const [environment, setEnvironment] = useState<Environment>('production');
-  const [owner, setOwner] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    client.listProducts(tenant.tenantId, false, null, controller.signal).then(
-      (p) => setProducts(p.items),
-      () => undefined,
-    );
-    return () => controller.abort();
-  }, [client, tenant.tenantId]);
-
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    setBusy(true);
-    try {
-      const created = await client.createInstallation(tenant.tenantId, {
-        externalId: externalId.trim(),
-        customerId: customer.id,
-        productId,
-        environment,
-        processOwnerRef: owner.trim() || undefined,
-      });
-      navigate(`/installations/${created.id}`);
-    } catch (err) {
-      if (err instanceof ApiError && err.code === 'license_limit') setError(t('base.licenseLimit'));
-      else if (err instanceof ApiError && err.status === 409 && (err.detail ?? '').includes('identifier')) setError(t('base.duplicateInstallation'));
-      else if (err instanceof ApiError && err.status === 409) setError(t('base.archivedParent'));
-      else if (err instanceof ApiError && err.status === 400) setError(t('products.invalid'));
-      else setError(t('products.actionFailed'));
-      setBusy(false);
-    }
-  };
-
-  return (
-    <AddForm label={t('base.addInstallation')}>
-      <p className="hint">{t('base.addInstallationLead')}</p>
-      {products.length === 0 ? (
-        <p className="hint">
-          {t('base.needProduct')} <Link href="/products">{t('products.title')}</Link>
-        </p>
-      ) : (
-        <form className="form" onSubmit={(e) => void submit(e)}>
-          <div className="form-row form-row--even">
-            <label className="field">
-              <span>{t('base.product')}</span>
-              <select value={productId} onChange={(e) => setProductId(e.target.value)} required>
-                <option value="">{t('base.chooseProduct')}</option>
-                {products.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name} ({p.externalId})
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="field">
-              <span>{t('base.installationId')}</span>
-              <input
-                className="mono"
-                value={externalId}
-                onChange={(e) => setExternalId(e.target.value)}
-                maxLength={128}
-                pattern="[A-Za-z0-9][A-Za-z0-9._:/\-]*"
-                title={t('products.externalIdHint')}
-                required
-              />
-            </label>
-          </div>
-          <div className="form-row form-row--even">
-            <label className="field">
-              <span>{t('base.environment')}</span>
-              <select value={environment} onChange={(e) => setEnvironment(e.target.value as Environment)}>
-                {environments.map((env) => (
-                  <option key={env} value={env}>
-                    {t(`environment.${env}` as MessageKey)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="field">
-              <span>{t('base.processOwner')}</span>
-              <input value={owner} onChange={(e) => setOwner(e.target.value)} maxLength={128} placeholder={t('base.processOwnerExample')} />
-            </label>
-          </div>
-          {error && (
-            <p className="notice" role="alert">
-              {error}
-            </p>
-          )}
-          <div>
-            <button type="submit" className="button-primary" disabled={busy || productId === ''}>
-              {t('base.addInstallationSubmit')}
-            </button>
-          </div>
-        </form>
-      )}
-    </AddForm>
   );
 }
 

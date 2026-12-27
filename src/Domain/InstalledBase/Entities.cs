@@ -95,6 +95,18 @@ public sealed class Node : ITenantOwned
     public required string ExternalId { get; init; }
     public NodeType Type { get; set; }
     public string? Role { get; set; }
+
+    // The version a person says runs here (PSCP-163). It is a declaration, never evidence: no evaluation reads it, and every
+    // change of it stays in InstalledBaseEvent.
+    /// <summary>The declared version as a registered release of the installation's product; excludes <see cref="DeclaredVersion"/>.</summary>
+    public Guid? DeclaredReleaseId { get; set; }
+    /// <summary>The declared version in the person's words, when no registered release fits.</summary>
+    public string? DeclaredVersion { get; set; }
+    /// <summary>The day the declared version was installed, when known.</summary>
+    public DateOnly? DeclaredInstalledOn { get; set; }
+    public DateTimeOffset? DeclaredAt { get; set; }
+    public Guid? DeclaredBy { get; set; }
+
     public UnitStatus Status { get; set; } = UnitStatus.Active;
     public DateTimeOffset CreatedAt { get; init; }
     public Guid? CreatedBy { get; init; }
@@ -142,7 +154,7 @@ public sealed class InstalledBaseEvent : ITenantOwned
     public Guid SubjectId { get; init; }
     /// <summary>The installation the subject belongs to (itself for an installation); null for a customer.</summary>
     public Guid? InstallationId { get; init; }
-    /// <summary>created, updated, archived, reactivated, withdrawal_requested, decommissioned, reinstated, topology_confirmed.</summary>
+    /// <summary>created, updated, archived, reactivated, withdrawal_requested, decommissioned, reinstated, topology_confirmed, version_declared.</summary>
     public required string Kind { get; init; }
     public string? Reason { get; init; }
     public string? Evidence { get; init; }

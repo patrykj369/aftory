@@ -12,7 +12,7 @@ import { Link } from '../router';
 const steps = [
   { key: 'approver', href: '/administration/members', guide: 'team' },
   { key: 'product', href: '/products', guide: 'product' },
-  { key: 'installations', href: '/installations/import', guide: 'import' },
+  { key: 'installations', href: '/installations/new', guide: 'add-installation' },
   { key: 'source', href: '/integrations', guide: 'source' },
   { key: 'release', href: '/products', guide: 'product' },
   { key: 'evidence', href: '/installations', guide: 'source-check' },

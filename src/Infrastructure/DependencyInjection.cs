@@ -88,6 +88,7 @@ public static class DependencyInjection
         services.AddSingleton<Licensing.LicenseRenewal>();
         services.AddScoped<Licensing.Licenses>();
         services.AddScoped<InstalledBase.InstalledBaseRegistry>();
+        services.AddScoped<InstalledBase.DeclaredVersions>();
         services.AddScoped<InstalledBase.InstallationImports>();
         services.AddScoped<IJobHandler, InstalledBase.InstallationImportHandler>();
         services.AddSingleton<Products.CycloneDxValidator>();

@@ -27,7 +27,7 @@ Każde wymaganie ma stabilne ID, priorytet i kryterium akceptacji. Szczegółowe
 
 | ID | Priorytet | Wymaganie | Kryterium akceptacji |
 |---|---|---|---|
-| FR-020 | MUST | Rejestr klientów i instalacji produktu, środowisko, właściciel procesu, opcjonalne identyfikatory zewnętrzne | Jeden klient ma wiele instalacji; instalacja należy do jednego produktu w MVP. |
+| FR-020 | MUST | Rejestr klientów i instalacji produktu, środowisko, opiekun instalacji, opcjonalne identyfikatory zewnętrzne | Jeden klient ma wiele instalacji; instalacja należy do jednego produktu w MVP. |
 | FR-021 | MUST | Węzły z niezmiennym ID, typem i rolą w topologii | Dwa węzły mogą mieć różne wydania; brak dowodu jednego nie może zostać przykryty dowodem drugiego. |
 | FR-022 | MUST | Jawne potwierdzenie zakresu topologii, jego źródło, czas i ważność | Niekompletna/przeterminowana topologia blokuje potwierdzenie poprawki dla całej instalacji. |
 | FR-023 | MUST | Import CSV klientów, instalacji i węzłów z podglądem, walidacją i mapowaniem ID | Błędy wierszy widoczne przed zatwierdzeniem; powtórzenie importu nie duplikuje rekordów; użytkownik otrzymuje raport. |
