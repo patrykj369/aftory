@@ -28,7 +28,7 @@ const mapping: IdpRoleMapping = {
 function renderPanel(roles: Membership['roles'], client: IdpMappingApi, onSaved = vi.fn()) {
   render(
     <I18nProvider initialLocale="en">
-      <IdpMapping tenant={tenant(roles)} client={client} onSaved={onSaved} />
+      <IdpMapping tenant={tenant(roles)} client={client} products={[{ id: 'p1', name: 'Desk' }]} onSaved={onSaved} />
     </I18nProvider>,
   );
   return onSaved;
@@ -93,12 +93,14 @@ describe('IdpMapping', () => {
     const checks = screen.getAllByLabelText('Security manager');
     fireEvent.click(second(checks));
     fireEvent.click(second(screen.getAllByLabelText('Viewer')));
+    fireEvent.click(second(screen.getAllByLabelText('Only chosen products')));
+    fireEvent.click(screen.getByLabelText('Desk'));
     fireEvent.click(screen.getByRole('button', { name: 'Save mapping' }));
 
     expect(await screen.findByText('Saved and applied: 2 granted, 0 changed, 1 revoked.')).toBeTruthy();
     expect(saveIdpMapping).toHaveBeenCalledWith('t1', 3, [
-      { group: 'aftory-ops', roles: ['operator'] },
-      { group: 'aftory-sec', roles: ['security-manager'] },
+      { group: 'aftory-ops', roles: ['operator'], productIds: null },
+      { group: 'aftory-sec', roles: ['security-manager'], productIds: ['p1'] },
     ]);
     expect(onSaved).toHaveBeenCalled();
   });
@@ -110,7 +112,7 @@ describe('IdpMapping', () => {
     await screen.findByDisplayValue('aftory-ops');
     fireEvent.click(screen.getByRole('button', { name: 'Add group' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save mapping' }));
-    expect(await screen.findByText('Each rule needs a group name and at least one role.')).toBeTruthy();
+    expect(await screen.findByText(/Each rule needs a group name and at least one role/)).toBeTruthy();
     expect(saveIdpMapping).not.toHaveBeenCalled();
 
     fireEvent.click(second(screen.getAllByRole('button', { name: 'Remove' })));

@@ -9,6 +9,7 @@ using Aftory.Domain.Platform;
 using Aftory.Domain.Products;
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata;
 
 namespace Aftory.Infrastructure.Persistence;
 
@@ -20,18 +21,23 @@ namespace Aftory.Infrastructure.Persistence;
 /// Every <see cref="ITenantOwned"/> entity gets a global query filter on the current tenant
 /// scope. Without a scope the filter matches nothing, so a forgotten tenant check fails closed
 /// instead of returning another tenant's rows (T-SEC-01). The few deliberate cross-tenant reads
-/// (resolving a user's own memberships) call <c>IgnoreQueryFilters()</c> explicitly.
+/// (resolving a user's own memberships) call <c>IgnoreQueryFilters()</c> explicitly. A second filter holds a member's
+/// limit to chosen products (docs/104).
 /// </remarks>
 public sealed class AftoryDbContext(DbContextOptions<AftoryDbContext> options, ITenantScope? tenantScope = null)
     : DbContext(options), IDataProtectionKeyContext
 {
     public const string Schema = "aftory";
 
+    private const string TenantFilter = "tenant";
+    private const string ProductFilter = "products";
+
     public DbSet<Tenant> Tenants => Set<Tenant>();
     public DbSet<User> Users => Set<User>();
     public DbSet<LocalAccount> LocalAccounts => Set<LocalAccount>();
     public DbSet<Domain.Notifications.OrganisationMailbox> OrganisationMailboxes => Set<Domain.Notifications.OrganisationMailbox>();
     public DbSet<Membership> Memberships => Set<Membership>();
+    public DbSet<MemberProduct> MemberProducts => Set<MemberProduct>();
     public DbSet<Invitation> Invitations => Set<Invitation>();
     public DbSet<ApiToken> ApiTokens => Set<ApiToken>();
     public DbSet<IdpRoleMapping> IdpRoleMappings => Set<IdpRoleMapping>();
@@ -166,6 +172,14 @@ public sealed class AftoryDbContext(DbContextOptions<AftoryDbContext> options, I
     /// <summary>The tenant the database session runs as (row-level security, <see cref="TenantSession"/>).</summary>
     internal Guid? SessionTenantId => tenantScope?.TenantId;
 
+    /// <summary>The member's product limit for the database session; null: all products.</summary>
+    internal IReadOnlyList<Guid>? SessionProducts => tenantScope?.Products;
+
+    /// <summary>Read by the product filters on every query, like <see cref="CurrentTenantId"/>.</summary>
+    internal bool AllProducts => tenantScope?.Products is null;
+
+    internal Guid[] VisibleProducts => tenantScope?.Products is { } products ? [.. products] : [];
+
     internal bool SessionCrossTenant => tenantScope?.IsCrossTenant ?? false;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -180,9 +194,45 @@ public sealed class AftoryDbContext(DbContextOptions<AftoryDbContext> options, I
             var body = Expression.Equal(
                 Expression.Property(parameter, nameof(ITenantOwned.TenantId)),
                 Expression.Property(Expression.Constant(this), nameof(CurrentTenantId)));
-            modelBuilder.Entity(entity.ClrType).HasQueryFilter(Expression.Lambda(body, parameter));
+            modelBuilder.Entity(entity.ClrType).HasQueryFilter(TenantFilter, Expression.Lambda(body, parameter));
+            LimitToProducts(modelBuilder, entity, parameter);
         }
 
         base.OnModelCreating(modelBuilder);
+    }
+
+    /// <summary>
+    /// The member's product limit (PSCP-149) on every table that carries a product, its own or an inherited one. Tables
+    /// where visibility follows other rows have no filter here; the database's policy alone answers for them.
+    /// </summary>
+    private void LimitToProducts(ModelBuilder modelBuilder, IMutableEntityType entity, ParameterExpression parameter)
+    {
+        if (ProductScopes.Of(entity.GetTableName()) is not { Kind: ProductScopeKind.Product or ProductScopeKind.Inherited } table)
+        {
+            return;
+        }
+
+        Expression product;
+        if (table.Kind == ProductScopeKind.Inherited)
+        {
+            // Written by the database only: whatever EF sends with a new row, the trigger puts the parent's product in its place.
+            modelBuilder.Entity(entity.ClrType).Property<Guid?>(ProductScopes.InheritedProperty).HasColumnName(ProductScopes.Column);
+            product = Expression.Call(typeof(EF), nameof(EF.Property), [typeof(Guid?)], parameter, Expression.Constant(ProductScopes.InheritedProperty));
+        }
+        else
+        {
+            product = Expression.Property(parameter, entity.ClrType == typeof(Product) ? nameof(Product.Id) : "ProductId");
+        }
+
+        if (product.Type == typeof(Guid?))
+        {
+            product = Expression.Property(product, nameof(Nullable<Guid>.Value));
+        }
+
+        var visible = Expression.OrElse(
+            Expression.Property(Expression.Constant(this), nameof(AllProducts)),
+            Expression.Call(typeof(Enumerable), nameof(Enumerable.Contains), [typeof(Guid)],
+                Expression.Property(Expression.Constant(this), nameof(VisibleProducts)), product));
+        modelBuilder.Entity(entity.ClrType).HasQueryFilter(ProductFilter, Expression.Lambda(visible, parameter));
     }
 }

@@ -132,6 +132,7 @@ Nie przenosić tutaj prac tylko dlatego, że istnieje PoC.
 | PSCP-157 | Raport o instalacjach w HTML jako dokument firmowy; ten sam wygląd raportu kampanii i pakietu dowodowego | 2026-12-26 | PR #142 | Uwaga właściciela 2026-12-26. [docs/45](docs/45_FLEET_REPORTS.md). Dowody: opis PR #142 |
 | PSCP-158 | Skrzynka SMTP organizacji i linki wysyłane e-mailem | 2026-12-26 | PR #143 | Decyzja właściciela 2026-12-26, ADR-041. [docs/106](docs/106_MAIL.md). Dowody: opis PR #143 |
 | PSCP-159 | Zaproszenie dla konkretnej osoby: administrator podaje dane, z linku ustawia się tylko hasło | 2026-12-26 | PR #143 | Decyzja właściciela 2026-12-26, ADR-041. [docs/105](docs/105_LOCAL_ACCOUNTS.md) §2. Dowody: opis PR #143 |
+| PSCP-149 | Uprawnienia ograniczone do wybranych produktów | 2026-12-27 | PR #147, merge 51ab4fb | Propozycje przyjęte przez właściciela 2026-12-26. [docs/104](docs/104_PRODUCT_PERMISSIONS.md). Dowody: opis PR #147 |
 
 ## Kontekst prac R&D poprzedzających MVP
 

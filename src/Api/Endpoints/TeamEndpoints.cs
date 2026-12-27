@@ -40,8 +40,13 @@ internal static class TeamEndpoints
 
     public static IEndpointRouteBuilder MapTeamEndpoints(this IEndpointRouteBuilder app)
     {
-        app.MapGet("/api/v1/teams", async (TeamService teams, CancellationToken ct) => TypedResults.Ok(ToDto(await teams.ListAsync(ct))))
-            .WithName("ListTeams").WithTags("Teams").RequireTenant(Roles.All);
+        app.MapGet("/api/v1/teams", async (MemberContext member, TeamService teams, CancellationToken ct) =>
+            {
+                var list = ToDto(await teams.ListAsync(ct));
+                // A description is free text and may name products outside the member's limit (docs/104 §5).
+                return TypedResults.Ok(member.Products is null ? list : list with { Items = [.. list.Items.Select(t => t with { Description = null })] });
+            })
+            .WithName("ListTeams").WithTags("Teams").RequireTenant(Roles.All).WithinProducts();
 
         app.MapPost("/api/v1/teams", async (TeamBody body, MemberContext member, TeamService teams, CancellationToken ct) =>
             {
@@ -71,7 +76,7 @@ internal static class TeamEndpoints
                 var result = await teams.AddSubstituteAsync(teamId, body.UserId, body.From, body.To, member.UserId, member.Roles.HasFlag(Role.Administrator), ct);
                 return result.Outcome == AlertOutcome.Ok ? TypedResults.Ok(await OneAsync(teams, teamId, ct)) : Refused(result.Outcome, result.Field, result.Detail);
             })
-            .WithName("AddTeamSubstitute").WithTags("Teams").RequireTenant(Responders);
+            .WithName("AddTeamSubstitute").WithTags("Teams").RequireTenant(Responders).WithinProducts();
 
         app.MapDelete("/api/v1/teams/{teamId:guid}/substitutes/{substituteId:guid}", async (Guid teamId, Guid substituteId, MemberContext member, TeamService teams,
                 CancellationToken ct) =>
@@ -79,7 +84,7 @@ internal static class TeamEndpoints
                 var result = await teams.RemoveSubstituteAsync(teamId, substituteId, member.UserId, member.Roles.HasFlag(Role.Administrator), ct);
                 return result.Outcome == AlertOutcome.Ok ? TypedResults.NoContent() : Refused(result.Outcome, result.Field, result.Detail);
             })
-            .WithName("RemoveTeamSubstitute").WithTags("Teams").RequireTenant(Responders);
+            .WithName("RemoveTeamSubstitute").WithTags("Teams").RequireTenant(Responders).WithinProducts();
 
         return app;
     }

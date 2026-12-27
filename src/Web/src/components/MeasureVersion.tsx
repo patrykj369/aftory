@@ -8,6 +8,7 @@ import * as measurementApi from '../api/measurement';
 import { measurementToolHref, type MeasurementPlatform, type MeasurementReceipt, type MeasurementTool } from '../api/measurement';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
+import { closedTo } from '../navigation';
 import { Link } from '../router';
 import { hasAnyRole } from '../session/SessionProvider';
 import { CopyText } from './CopyText';
@@ -196,7 +197,7 @@ function SendResult({
   return (
     <form className="form" onSubmit={(e) => void submit(e)}>
       <p className="hint">
-        {t('measureServer.sendLead')} {seesSources && <Link href="/integrations">{t('measureServer.sources')}</Link>}
+        {t('measureServer.sendLead')} {seesSources && !closedTo(tenant, '/integrations') && <Link href="/integrations">{t('measureServer.sources')}</Link>}
       </p>
       <div className="form-row form-row--even">
         <label className="field">

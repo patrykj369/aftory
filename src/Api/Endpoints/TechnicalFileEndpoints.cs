@@ -43,7 +43,7 @@ internal static class TechnicalFileEndpoints
     {
         app.MapGet("/api/v1/releases/{releaseId:guid}/technical-file", async (Guid releaseId, TechnicalFileService files, CancellationToken ct) =>
                 await files.OverviewAsync(releaseId, ct) is { } overview ? TypedResults.Ok(ToDto(overview, files)) : Problems.NotFound())
-            .WithName("GetTechnicalFile").WithTags("Technical documentation").RequireTenant(Roles.All);
+            .WithName("GetTechnicalFile").WithTags("Technical documentation").RequireTenant(Roles.All).WithinProducts();
 
         app.MapPost("/api/v1/releases/{releaseId:guid}/technical-documents", async (Guid releaseId, HttpRequest request, MemberContext member, TechnicalFileService files,
                 CancellationToken ct) =>
@@ -99,7 +99,7 @@ internal static class TechnicalFileEndpoints
                     ? TypedResults.Created($"/api/v1/releases/{releaseId}/technical-file", ToDto((await files.OverviewAsync(releaseId, ct))!, files))
                     : Refuse(result);
             })
-            .WithName("AddTechnicalDocument").WithTags("Technical documentation").RequireTenant(Writers);
+            .WithName("AddTechnicalDocument").WithTags("Technical documentation").RequireTenant(Writers).WithinProducts();
 
         app.MapGet("/api/v1/technical-documents/{technicalDocumentId:guid}/file", async (Guid technicalDocumentId, HttpContext http, TechnicalFileService files,
                 CancellationToken ct) =>
@@ -119,7 +119,7 @@ internal static class TechnicalFileEndpoints
                     return Damaged();
                 }
             })
-            .WithName("GetTechnicalDocumentFile").WithTags("Technical documentation").RequireTenant(Roles.All);
+            .WithName("GetTechnicalDocumentFile").WithTags("Technical documentation").RequireTenant(Roles.All).WithinProducts();
 
         app.MapPost("/api/v1/releases/{releaseId:guid}/technical-files", async (Guid releaseId, PackageBody body, MemberContext member, TechnicalFileService files,
                 CancellationToken ct) =>
@@ -129,7 +129,7 @@ internal static class TechnicalFileEndpoints
                     ? TypedResults.Created($"/api/v1/technical-files/{file.Id}/download", ToDto(file, null))
                     : Refuse(result);
             })
-            .WithName("CreateTechnicalFile").WithTags("Technical documentation").RequireTenant(Writers);
+            .WithName("CreateTechnicalFile").WithTags("Technical documentation").RequireTenant(Writers).WithinProducts();
 
         app.MapGet("/api/v1/technical-files/{technicalFileId:guid}/download", async (Guid technicalFileId, TechnicalFileService files, CancellationToken ct) =>
             {
@@ -144,7 +144,7 @@ internal static class TechnicalFileEndpoints
                     return Damaged();
                 }
             })
-            .WithName("DownloadTechnicalFile").WithTags("Technical documentation").RequireTenant(Roles.All);
+            .WithName("DownloadTechnicalFile").WithTags("Technical documentation").RequireTenant(Roles.All).WithinProducts();
 
         return app;
     }

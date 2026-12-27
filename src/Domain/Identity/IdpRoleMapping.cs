@@ -12,8 +12,17 @@ public enum MembershipSource
     IdpMapping = 2,
 }
 
-/// <summary>One rule: members of <see cref="Group"/> (exact, case-sensitive claim value) get <see cref="Roles"/>.</summary>
-public sealed record IdpRoleRule(string Group, Role Roles);
+/// <summary>
+/// One rule: members of <see cref="Group"/> (exact, case-sensitive claim value) get <see cref="Roles"/>, limited to
+/// <see cref="ProductIds"/> when the rule names any (PSCP-149).
+/// </summary>
+public sealed record IdpRoleRule(string Group, Role Roles, IReadOnlyList<Guid>? ProductIds = null);
+
+/// <summary>What a mapping gives one person. <see cref="Products"/> null: every product.</summary>
+public sealed record MappedAccess(Role Roles, IReadOnlyList<Guid>? Products)
+{
+    public static readonly MappedAccess None = new(Role.None, null);
+}
 
 /// <summary>
 /// One revision of an organisation's IdP group mapping (PSCP-080). Revisions are history: never changed or deleted,
@@ -40,27 +49,33 @@ public static class IdpRoleMappings
     public const int MaxGroupsPerUser = 500;
 
     /// <summary>
-    /// Roles the user gets from the mapping: the union of every rule whose group the user is in. None when the mapping
+    /// What the user gets from the mapping: the roles of every rule whose group the user is in. None when the mapping
     /// belongs to another issuer, has no rules, or the user is in none of its groups: no mapping, no access.
+    /// <para>
+    /// Roles add up, limits do not lift each other: once one matching rule names products, the person sees only the products
+    /// their rules name. Otherwise a wide "viewer" group beside a narrow "operator" one would make an operator of everything.
+    /// </para>
     /// </summary>
-    public static Role Resolve(IdpRoleMapping? mapping, string userIssuer, IReadOnlyCollection<string>? userGroups)
+    public static MappedAccess Resolve(IdpRoleMapping? mapping, string userIssuer, IReadOnlyCollection<string>? userGroups)
     {
         if (mapping is null || userGroups is not { Count: > 0 } || !string.Equals(mapping.Issuer, userIssuer, StringComparison.Ordinal))
         {
-            return Role.None;
+            return MappedAccess.None;
         }
 
         var groups = userGroups as IReadOnlySet<string> ?? new HashSet<string>(userGroups, StringComparer.Ordinal);
         var roles = Role.None;
+        var products = new HashSet<Guid>();
         foreach (var rule in mapping.Rules)
         {
             if (groups.Contains(rule.Group))
             {
                 roles |= rule.Roles;
+                products.UnionWith(rule.ProductIds ?? []);
             }
         }
 
-        return roles;
+        return new MappedAccess(roles, ProductLimits.Effective(roles, products));
     }
 
     /// <summary>Validation errors by field; empty when the rules can be saved.</summary>
@@ -89,6 +104,11 @@ public static class IdpRoleMappings
             if (!Roles.IsValid(rules[i].Roles))
             {
                 errors[$"rules[{i}].roles"] = "Give at least one of: administrator, security-manager, operator, viewer.";
+            }
+
+            if (ProductLimits.Problem(rules[i].Roles, rules[i].ProductIds) is { } problem)
+            {
+                errors[$"rules[{i}].productIds"] = problem;
             }
         }
 

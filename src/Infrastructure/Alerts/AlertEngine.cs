@@ -220,13 +220,27 @@ public sealed class AlertAudience
     private readonly Dictionary<Guid, Team> _teams;
     private readonly ILookup<Guid, TeamSubstitute> _standIns;
 
-    private AlertAudience(Dictionary<Guid, Role> members, Dictionary<Guid, Team> teams, ILookup<Guid, TeamSubstitute> standIns) =>
-        (_members, _active, _teams, _standIns) = (members, [.. members.Keys], teams, standIns);
+    private readonly ILookup<Guid, Guid> _limits;
+
+    private AlertAudience(Dictionary<Guid, Role> members, Dictionary<Guid, Team> teams, ILookup<Guid, TeamSubstitute> standIns, ILookup<Guid, Guid> limits) =>
+        (_members, _active, _teams, _standIns, _limits) = (members, [.. members.Keys], teams, standIns, limits);
 
     public static async Task<AlertAudience> LoadAsync(AftoryDbContext db, DateTimeOffset now, CancellationToken ct) => new(
         await db.Memberships.AsNoTracking().Where(m => m.Status == MembershipStatus.Active).ToDictionaryAsync(m => m.UserId, m => m.Roles, ct),
         await db.Teams.AsNoTracking().ToDictionaryAsync(t => t.Id, ct),
-        (await db.TeamSubstitutes.AsNoTracking().Where(s => s.To > now).ToListAsync(ct)).ToLookup(s => s.TeamId));
+        (await db.TeamSubstitutes.AsNoTracking().Where(s => s.To > now).ToListAsync(ct)).ToLookup(s => s.TeamId),
+        (await db.MemberProducts.AsNoTracking().ToListAsync(ct)).ToLookup(p => p.UserId, p => p.ProductId));
+
+    /// <summary>Whether the person may learn about the product (PSCP-149).</summary>
+    public bool Sees(Guid user, Guid product) => _members.TryGetValue(user, out var roles) && ProductLimits.Admits(ProductLimits.Effective(roles, [.. _limits[user]]), product);
+
+    /// <summary>
+    /// The people a message about this product is for. When none of them may see the product, those who run the organisation's
+    /// security and may see it join them, because a warning that nobody gets is worse than one that reaches a second row.
+    /// </summary>
+    public IReadOnlyList<Guid> WithDeputies(IReadOnlyList<Guid> people, Guid product) => people.Count == 0 || people.Any(p => Sees(p, product))
+        ? people
+        : [.. people, .. _members.Where(m => (m.Value & (Role.Administrator | Role.SecurityManager)) != 0 && Sees(m.Key, product)).Select(m => m.Key).Order()];
 
     public bool IsActive(Guid user) => _active.Contains(user);
 
@@ -296,17 +310,18 @@ public sealed class AlertRouter(AftoryDbContext db, JobScheduler jobs, WebhookNo
         existing.UnionWith(queued);
 
         var audience = await AlertAudience.LoadAsync(db, now, ct);
+        chosen = chosen is null ? null : audience.WithDeputies(chosen, alert.ProductId);
         foreach (var user in chosen ?? [])
         {
             // Whatever the rules say, these people see it in the application.
-            await AddAsync(alert, stage, AlertChannel.InApp, user, null, null, existing, now, ct);
+            await AddAsync(alert, stage, AlertChannel.InApp, user, null, null, existing, audience, now, ct);
         }
 
         var webhookRules = new List<AlertRule>();
         foreach (var rule in rules)
         {
             var to = step ?? new EscalationStep(0, rule.Roles, rule.UserIds, rule.TeamIds, rule.ResponsibleTeam, rule.Reach);
-            var people = chosen ?? audience.People(to, alert.TeamId, now);
+            var people = chosen ?? audience.WithDeputies(audience.People(to, alert.TeamId, now), alert.ProductId);
             foreach (var channel in rule.Channels.Select(AlertWire.ParseChannel).OfType<AlertChannel>().Distinct())
             {
                 if (channel == AlertChannel.Webhook)
@@ -322,7 +337,7 @@ public sealed class AlertRouter(AftoryDbContext db, JobScheduler jobs, WebhookNo
                         continue;
                     }
 
-                    await AddAsync(alert, stage, channel, user, rule, null, existing, now, ct);
+                    await AddAsync(alert, stage, channel, user, rule, null, existing, audience, now, ct);
                 }
             }
         }
@@ -374,7 +389,7 @@ public sealed class AlertRouter(AftoryDbContext db, JobScheduler jobs, WebhookNo
 
     /// <summary>One delivery for one person, or none when that person already has this one. Email and SMS go to the queue.</summary>
     internal async Task<AlertDelivery?> AddAsync(SecurityAlert alert, string stage, AlertChannel channel, Guid user, AlertRule? rule, Guid? fallbackFor,
-        HashSet<(AlertChannel, Guid?, Guid?)> existing, DateTimeOffset now, CancellationToken ct)
+        HashSet<(AlertChannel, Guid?, Guid?)> existing, AlertAudience audience, DateTimeOffset now, CancellationToken ct)
     {
         if (!existing.Add((channel, user, null)))
         {
@@ -396,6 +411,11 @@ public sealed class AlertRouter(AftoryDbContext db, JobScheduler jobs, WebhookNo
             CreatedAt = now,
         };
         db.AlertDeliveries.Add(delivery);
+        if (!audience.Sees(user, alert.ProductId))
+        {
+            Withhold(delivery);
+            return delivery;
+        }
 
         if (channel == AlertChannel.InApp)
         {
@@ -413,7 +433,7 @@ public sealed class AlertRouter(AftoryDbContext db, JobScheduler jobs, WebhookNo
         {
             delivery.Status = AlertDeliveryStatus.Unavailable;
             delivery.LastError = unavailable;
-            await FallbackAsync(alert, delivery, rule, existing, now, ct);
+            await FallbackAsync(alert, delivery, rule, existing, audience, now, ct);
             return delivery;
         }
 
@@ -429,9 +449,16 @@ public sealed class AlertRouter(AftoryDbContext db, JobScheduler jobs, WebhookNo
         return delivery;
     }
 
+    /// <summary>Nothing is sent and nothing falls back to another channel: the person may not know about the product at all.</summary>
+    internal static void Withhold(AlertDelivery delivery)
+    {
+        delivery.Status = AlertDeliveryStatus.OutsideProducts;
+        delivery.LastError = "Not sent: this person's access is limited to other products.";
+    }
+
     /// <summary>The rule's fallback for a person whose email or SMS could not go out.</summary>
     internal async Task FallbackAsync(SecurityAlert alert, AlertDelivery failed, AlertRule? rule, HashSet<(AlertChannel, Guid?, Guid?)>? existing,
-        DateTimeOffset now, CancellationToken ct)
+        AlertAudience audience, DateTimeOffset now, CancellationToken ct)
     {
         if (rule?.Fallback is not { } name || AlertWire.ParseChannel(name) is not { } channel || channel == failed.Channel || failed.UserId is not { } user
             || channel is AlertChannel.Webhook or AlertChannel.Sms)
@@ -441,7 +468,7 @@ public sealed class AlertRouter(AftoryDbContext db, JobScheduler jobs, WebhookNo
 
         existing ??= (await db.AlertDeliveries.AsNoTracking().Where(d => d.AlertId == alert.Id && d.Revision == alert.Revision && d.Stage == failed.Stage)
             .Select(d => new { d.Channel, d.UserId, d.WebhookEndpointId }).ToListAsync(ct)).Select(d => (d.Channel, d.UserId, d.WebhookEndpointId)).ToHashSet();
-        await AddAsync(alert, failed.Stage, channel, user, rule, failed.Id, existing, now, ct);
+        await AddAsync(alert, failed.Stage, channel, user, rule, failed.Id, existing, audience, now, ct);
     }
 }
 
@@ -526,13 +553,22 @@ public sealed class AlertDeliveryHandler(AftoryDbContext db, AlertSender sender,
             return;
         }
 
+        // Asked again here, because the message may have waited for hours and the limit may be new.
+        var audience = await AlertAudience.LoadAsync(db, now, ct);
+        if (audience.IsActive(user) && !audience.Sees(user, alert.ProductId))
+        {
+            AlertRouter.Withhold(delivery);
+            await db.SaveChangesAsync(ct);
+            return;
+        }
+
         var contact = await db.AlertContacts.AsNoTracking().SingleOrDefaultAsync(c => c.UserId == user && c.Channel == delivery.Channel && c.VerifiedAt != null, ct);
-        var member = await db.Memberships.AsNoTracking().AnyAsync(m => m.UserId == user && m.Status == MembershipStatus.Active, ct);
+        var member = audience.IsActive(user);
         if (contact is null || !member || !await sender.AvailableAsync(delivery.Channel, ct))
         {
             delivery.Status = AlertDeliveryStatus.Unavailable;
             delivery.LastError = !member ? "The person is no longer a member." : contact is null ? "No confirmed address for this channel." : "The channel is not set up on this installation.";
-            await router.FallbackAsync(alert, delivery, rule, null, now, ct);
+            await router.FallbackAsync(alert, delivery, rule, null, audience, now, ct);
             await db.SaveChangesAsync(ct);
             return;
         }
@@ -560,7 +596,7 @@ public sealed class AlertDeliveryHandler(AftoryDbContext db, AlertSender sender,
             }
 
             delivery.Status = AlertDeliveryStatus.Failed;
-            await router.FallbackAsync(alert, delivery, rule, null, now, ct);
+            await router.FallbackAsync(alert, delivery, rule, null, audience, now, ct);
             await db.SaveChangesAsync(CancellationToken.None);
         }
     }

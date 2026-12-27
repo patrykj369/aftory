@@ -341,6 +341,50 @@ public partial class AlertTests(PostgresApiFactory factory) : IClassFixture<Post
             new { name = "Theirs", teamIds = new[] { psirt.Id }, channels = new[] { "in_app" } })).StatusCode);
     }
 
+    /// <summary>
+    /// PSCP-149 (docs/104 §3.5): the rules run for the whole organisation, a person whose access is limited to other products
+    /// gets nothing and the history says so, and an alert that nobody chosen may see goes to those who answer for security.
+    /// </summary>
+    [Fact]
+    public async Task An_alert_skips_people_limited_to_other_products_and_says_so()
+    {
+        var package = Unique("Acme.Limit");
+        var a = await OrgAsync(package, "1.2.0");
+        var admin = a.Admin.Client;
+        var (other, _, _) = await ProductAsync(admin, Unique("Other "), Unique("Acme.Quiet"), "1.0.0");
+        var sees = await MemberAsync(a.Tenant, "sam", Role.Operator);
+        var limited = await MemberAsync(a.Tenant, "lia", Role.Operator);
+        var later = await MemberAsync(a.Tenant, "leo", Role.Operator);
+        async Task Limit(Person person, Guid product) =>
+            Assert.Equal(HttpStatusCode.OK, (await admin.PutAsJsonAsync(U($"/api/v1/tenant/members/{person.Id}/products"), new { productIds = new[] { product } })).StatusCode);
+        await Limit(sees, a.Product);
+        await Limit(limited, other);
+        await ConfirmAsync(later, "email");
+        var everybody = new[] { sees.Id, limited.Id, later.Id };
+        var rule = await RuleAsync(admin, new { name = "Operators", minPriority = "normal", userIds = everybody, channels = new[] { "in_app", "email" } });
+
+        var osv = Unique("OSV-LIMIT-");
+        await PublishAsync((osv, Osv(osv, package, "CRITICAL")));
+        var id = Assert.Single(await AlertsAsync(admin)).Id;
+        var detail = await DetailAsync(admin, id);
+        Assert.Equal("outside_products", Assert.Single(detail.Deliveries, d => d.UserId == limited.Id && d.Channel == "in_app").Status);
+        Assert.Contains(detail.Deliveries, d => d.UserId == sees.Id && d.Channel == "in_app" && d.Status == "sent");
+        Assert.DoesNotContain(detail.Deliveries, d => d.UserId == limited.Id && d.Status == "sent");
+        Assert.DoesNotContain(detail.Deliveries, d => d.UserId == a.Admin.Id); // somebody chosen sees it, so nobody steps in
+        Assert.Empty(await AlertsAsync(limited.Client));
+        Assert.Equal(HttpStatusCode.NotFound, (await limited.Client.GetAsync(U($"/api/v1/security-alerts/{id}"))).StatusCode);
+        Assert.Equal(id, Assert.Single(await AlertsAsync(sees.Client)).Id);
+
+        // Only people who may not see the product are chosen: the administrator steps in instead of silence.
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync(U($"/api/v1/alert-rules/{rule.Id}"))).StatusCode);
+        await RuleAsync(admin, new { name = "Lia", minPriority = "normal", userIds = new[] { limited.Id }, channels = new[] { "in_app" } });
+        var (_, _, _) = await ProductAsync(admin, Unique("Third "), package + ".More", "1.2.0");
+        var second = Unique("OSV-LIMIT-");
+        await PublishAsync((second, Osv(second, package + ".More", "CRITICAL")));
+        var raised = await DetailAsync(admin, (await AlertsAsync(admin)).Single(x => x.Id != id).Id);
+        Assert.Equal([("outside_products", limited.Id), ("sent", a.Admin.Id)], raised.Deliveries.Select(d => (d.Status, d.UserId!.Value)).OrderBy(d => d.Status, StringComparer.Ordinal));
+    }
+
     private sealed record FlowRow(Guid Id, string Name, bool Enabled, int Revision, int RunsIn30Days);
     private sealed record FlowPage(FlowRow[] Items);
     private sealed record FlowOutcome(string Kind, string Outcome, int People, string? Reason);

@@ -280,14 +280,15 @@ public sealed class FlowRunHandler(AftoryDbContext db, AlertRouter router, Alert
         switch (action.Kind)
         {
             case FlowActionKind.Notify:
-                var people = (await AlertAudience.LoadAsync(db, now, ct)).People(action.To!, alert.TeamId, now);
+                var audience = await AlertAudience.LoadAsync(db, now, ct);
+                var people = audience.WithDeputies(audience.People(action.To!, alert.TeamId, now), alert.ProductId);
                 if (people.Count == 0)
                 {
                     return Skipped("nobody");
                 }
 
                 await router.RouteAsync(alert, what.Kind, AlertRouter.FlowStage(what.Id), null, ct, chosen: people);
-                return new(action.Kind, FlowOutcome.Done, people.Count);
+                return new(action.Kind, FlowOutcome.Done, people.Count(p => audience.Sees(p, alert.ProductId)));
 
             case FlowActionKind.HandOver:
                 if (alert.State == AlertState.Resolved || alert.TeamId == action.TeamId)
@@ -348,8 +349,9 @@ public sealed class AlertHandOver(AftoryDbContext db, AlertRouter router, AuditL
         AlertEvaluator.Record(db, alert, "handed_over", now, actor, note);
         audit.Add("security_alert.handed_over", alert.TenantId, objectType: "security_alert", objectId: alert.Id.ToString(),
             details: new { from, to = team, alert.Revision, flow = actor is null ? note : null });
-        var people = (await AlertAudience.LoadAsync(db, now, ct)).Of(team, TeamReach.OnCall, now);
+        var audience = await AlertAudience.LoadAsync(db, now, ct);
+        var people = audience.WithDeputies(audience.Of(team, TeamReach.OnCall, now), alert.ProductId);
         await router.RouteAsync(alert, "handed_over", AlertRouter.Initial, null, ct, chosen: people);
-        return people.Count;
+        return people.Count(p => audience.Sees(p, alert.ProductId));
     }
 }

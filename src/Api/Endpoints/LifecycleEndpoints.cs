@@ -72,7 +72,7 @@ internal static class LifecycleEndpoints
                 response.Headers.ETag = Tag(history.LatestRevision);
                 return TypedResults.Ok(View(history, when));
             })
-            .WithName("GetLifecyclePolicy").WithTags("Release lifecycle").RequireTenant(Roles.All);
+            .WithName("GetLifecyclePolicy").WithTags("Release lifecycle").RequireTenant(Roles.All).WithinProducts();
 
         app.MapPut("/api/v1/products/{productId:guid}/lifecycle-policy", async (Guid productId, PolicyBody body, HttpRequest request, HttpResponse response,
                 MemberContext member, ReleaseLifecycle lifecycle, IClock clock, CancellationToken ct) =>
@@ -104,7 +104,7 @@ internal static class LifecycleEndpoints
                     _ => (IResult)TypedResults.Ok(ToDto(result.Policy!, clock.UtcNow, null)),
                 };
             })
-            .WithName("ReviseLifecyclePolicy").WithTags("Release lifecycle").RequireTenant(Approvers);
+            .WithName("ReviseLifecyclePolicy").WithTags("Release lifecycle").RequireTenant(Approvers).WithinProducts();
 
         app.MapGet("/api/v1/products/{productId:guid}/lifecycle", async (Guid productId, DateTimeOffset? at, ReleaseLifecycle lifecycle, IClock clock,
                 CancellationToken ct) =>
@@ -117,7 +117,7 @@ internal static class LifecycleEndpoints
                 return TypedResults.Ok(new ProductLifecycleDto(productId, view.Policy.InEffect?.Revision, view.Channels,
                     view.Releases.Select(r => new ReleaseRowDto(Ref(r.Release), r.Channels.Select(ToDto).ToList())).ToList(), view.EvaluatedAt));
             })
-            .WithName("GetProductLifecycle").WithTags("Release lifecycle").RequireTenant(Roles.All);
+            .WithName("GetProductLifecycle").WithTags("Release lifecycle").RequireTenant(Roles.All).WithinProducts();
 
         app.MapGet("/api/v1/installations/{installationId:guid}/lifecycle", async (Guid installationId, DateTimeOffset? at, ReleaseLifecycle lifecycle,
                 IClock clock, CancellationToken ct) =>
@@ -132,7 +132,7 @@ internal static class LifecycleEndpoints
                     view.Nodes.Select(n => new NodeLifecycleDto(n.NodeId, n.NodeExternalId, SnakeEnumPublic.ToWire(n.Evidence),
                         n.Release is null ? null : Ref(n.Release), ToDto(n.Verdict))).ToList(), view.EvaluatedAt));
             })
-            .WithName("GetInstallationLifecycle").WithTags("Release lifecycle").RequireTenant(Roles.All);
+            .WithName("GetInstallationLifecycle").WithTags("Release lifecycle").RequireTenant(Roles.All).WithinProducts();
 
         return app;
     }

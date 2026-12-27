@@ -13,6 +13,7 @@ afterEach(() => {
 });
 
 const tenant = (role: Membership['roles'][number]): Membership => ({ tenantId: 't1', slug: 'acme', name: 'Acme', roles: [role] });
+const limited: Membership = { ...tenant('security-manager'), products: [{ id: 'p1', name: 'Desk' }] };
 const tool: MeasurementTool = { platform: 'win-x64', fileName: 'aftory-measure.exe', size: 38_085_407, sha256: 'ab'.repeat(32) };
 const receipt = (over: Partial<MeasurementReceipt> = {}): MeasurementReceipt => ({
   evidenceId: 'o1',
@@ -23,13 +24,18 @@ const receipt = (over: Partial<MeasurementReceipt> = {}): MeasurementReceipt => 
   ...over,
 });
 
-function show({ tools = [tool], send = vi.fn().mockResolvedValue(receipt()), role = 'administrator' as Membership['roles'][number] } = {}) {
+function show({
+  tools = [tool],
+  send = vi.fn().mockResolvedValue(receipt()),
+  role = 'administrator' as Membership['roles'][number],
+  member = tenant(role),
+} = {}) {
   const client = { listMeasurementTools: vi.fn().mockResolvedValue(tools), sendMeasurement: send } satisfies MeasurementClient;
   const onSent = vi.fn();
   render(
     <I18nProvider initialLocale="en">
       <MeasureVersion
-        tenant={tenant(role)}
+        tenant={member}
         installationExternalId="inst-north-prod"
         nodeExternalId="srv-01"
         client={client}
@@ -126,6 +132,12 @@ describe('MeasureVersion', () => {
 });
 
 describe('sendMeasurement', () => {
+  it('gives a person limited to chosen products the tool, but no link to the integrations they cannot open', async () => {
+    show({ member: limited });
+    expect(await screen.findByRole('link', { name: /aftory-measure\.exe/ })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Open integrations' })).toBeNull();
+  });
+
   it('names the sender by the token alone, without the session cookie', async () => {
     const fetch = vi.fn().mockResolvedValue(Response.json(receipt(), { status: 202 }));
     vi.stubGlobal('fetch', fetch);

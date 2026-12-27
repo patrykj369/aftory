@@ -27,20 +27,20 @@ internal static class ReportingEndpoints
                     _ => Problems.Validation(result.Field ?? "subject", result.Message ?? "Invalid."),
                 };
             })
-            .WithName("GetReportBrief").WithTags("Reports").RequireTenant(Roles.All);
+            .WithName("GetReportBrief").WithTags("Reports").RequireTenant(Roles.All).WithinProducts();
 
         app.MapGet("/api/v1/campaigns/{campaignId:guid}/remediation-advice", async (Guid campaignId, RemediationAdvisor advisor, CancellationToken ct) =>
                 await advisor.ForCampaignAsync(campaignId, ct) is { } advice ? Results.Ok(advice) : Problems.NotFound())
-            .WithName("GetCampaignRemediationAdvice").WithTags("Campaigns").RequireTenant(Roles.All);
+            .WithName("GetCampaignRemediationAdvice").WithTags("Campaigns").RequireTenant(Roles.All).WithinProducts();
 
         app.MapGet("/api/v1/remediation-advice", async (string? vulnerabilityId, Guid? productId, RemediationAdvisor advisor, CancellationToken ct) =>
                 vulnerabilityId is not { Length: > 0 and <= 100 } ? Problems.Validation("vulnerabilityId", "Required, at most 100 characters.")
                 : await advisor.ForVulnerabilityAsync(vulnerabilityId, productId, ct) is { } advice ? Results.Ok(advice) : Problems.NotFound())
-            .WithName("GetRemediationAdvice").WithTags("Vulnerabilities").RequireTenant(Roles.All);
+            .WithName("GetRemediationAdvice").WithTags("Vulnerabilities").RequireTenant(Roles.All).WithinProducts();
 
         app.MapGet("/api/v1/cra-cases/{caseId:guid}/report-material/{stage}", async (Guid caseId, string stage, CraDrafts drafts, CancellationToken ct) =>
                 CraDraftStages.All.Contains(stage) && await drafts.ReadAsync(caseId, stage, ct) is { } draft ? Results.Ok(draft) : Problems.NotFound())
-            .WithName("GetCraReportMaterial").WithTags("CRA").RequireTenant(Roles.All);
+            .WithName("GetCraReportMaterial").WithTags("CRA").RequireTenant(Roles.All).WithinProducts();
 
         return app;
     }

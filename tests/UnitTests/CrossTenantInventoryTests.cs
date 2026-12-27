@@ -27,7 +27,7 @@ public class CrossTenantInventoryTests
         ["Infrastructure/Evidence/Retention.cs"] = 1,                // sweep: which tenants have node evaluations
         ["Infrastructure/Evidence/SourceAccess.cs"] = 1,             // integration token lookup, before the tenant is known
         ["Infrastructure/Identity/ApiTokenService.cs"] = 1,          // personal API token lookup, before the tenant is known
-        ["Infrastructure/Identity/IdentityService.cs"] = 5,          // own memberships, new organisation, invitation token (reading it, claiming it), ever a member
+        ["Infrastructure/Identity/IdentityService.cs"] = 6,          // own memberships, names of the products they are limited to, new organisation, invitation token (reading it, claiming it), ever a member
         ["Infrastructure/Identity/IdpRoleMappingService.cs"] = 1,    // sign-in: the user's own memberships against mappings of their issuer
         ["Infrastructure/Integrations/DependencyTrackService.cs"] = 1, // scheduler: which mappings are due a sync
         ["Infrastructure/Intake/IntakeDesk.cs"] = 1,                 // public report form: whose random address it is, before the tenant is known
@@ -40,8 +40,19 @@ public class CrossTenantInventoryTests
         ["Infrastructure/Platform/Outbox.cs"] = 1,                   // claiming an outbox message
     };
 
+    /// <summary>Where a request of a member limited to products looks at the whole organisation (PSCP-149): docs/104 §4 says why each tells them nothing.</summary>
+    private static readonly Dictionary<string, int> WholeOrganisation = new(StringComparer.Ordinal)
+    {
+        ["Infrastructure/Findings/ReleaseAssessments.cs"] = 1, // the row of a vulnerability that so far only another product had
+    };
+
     [Fact]
-    public void Every_cross_tenant_section_in_src_is_a_reviewed_one()
+    public void Every_cross_tenant_section_in_src_is_a_reviewed_one() => Matches(Section, Reviewed);
+
+    [Fact]
+    public void Every_step_outside_a_members_product_limit_is_a_reviewed_one() => Matches(new(@"\.WholeOrganisation\(\)", RegexOptions.Compiled), WholeOrganisation);
+
+    private static void Matches(Regex section, Dictionary<string, int> reviewed)
     {
         var src = Path.Combine(Root(), "src");
         var found = Directory.EnumerateFiles(src, "*.cs", SearchOption.AllDirectories)
@@ -49,11 +60,11 @@ public class CrossTenantInventoryTests
                 && !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
                 && !f.EndsWith($"Identity{Path.DirectorySeparatorChar}TenantScope.cs", StringComparison.Ordinal))
             .Select(f => (File: Path.GetRelativePath(src, f).Replace(Path.DirectorySeparatorChar, '/'),
-                Count: File.ReadLines(f).Count(l => !l.TrimStart().StartsWith("//", StringComparison.Ordinal) && Section.IsMatch(l))))
+                Count: File.ReadLines(f).Count(l => !l.TrimStart().StartsWith("//", StringComparison.Ordinal) && section.IsMatch(l))))
             .Where(x => x.Count > 0)
             .ToDictionary(x => x.File, x => x.Count, StringComparer.Ordinal);
 
-        Assert.Equal(Reviewed.OrderBy(p => p.Key, StringComparer.Ordinal), found.OrderBy(p => p.Key, StringComparer.Ordinal));
+        Assert.Equal(reviewed.OrderBy(p => p.Key, StringComparer.Ordinal), found.OrderBy(p => p.Key, StringComparer.Ordinal));
     }
 
     private static string Root()

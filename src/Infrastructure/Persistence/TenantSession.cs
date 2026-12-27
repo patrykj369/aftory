@@ -8,8 +8,9 @@ namespace Aftory.Infrastructure.Persistence;
 
 /// <summary>
 /// Carries the tenant scope into the database session, where row-level security reads it (docs/17 §2). Before a
-/// command runs, the session settings <c>aftory.tenant_id</c> and <c>aftory.cross_tenant</c> are brought in line with
-/// the scope, in one extra round trip, only when they differ from what this connection already has.
+/// command runs, the session settings <c>aftory.tenant_id</c>, <c>aftory.cross_tenant</c> and <c>aftory.products</c>
+/// ("all" or the member's products, docs/104) are brought in line with the scope, in one extra round trip, only when they
+/// differ from what this connection already has.
 /// </summary>
 /// <remarks>
 /// What a connection has is remembered per open: a connection back from the pool starts unknown (Npgsql resets the
@@ -20,44 +21,51 @@ public static class TenantSession
 {
     private static readonly ConditionalWeakTable<DbConnection, Applied> State = [];
 
-    private sealed record Applied(Guid? TenantId, bool CrossTenant);
+    private sealed record Applied(Guid? TenantId, bool CrossTenant, string Products);
 
     public static void Forget(DbConnection connection) => State.Remove(connection);
 
-    public static void Apply(DbConnection connection, DbTransaction? transaction, Guid? tenantId, bool crossTenant)
+    public static void Apply(DbConnection connection, DbTransaction? transaction, Guid? tenantId, bool crossTenant, IReadOnlyList<Guid>? products)
     {
-        if (Matches(connection, tenantId, crossTenant))
+        var wire = Wire(products);
+        if (Matches(connection, tenantId, crossTenant, wire))
         {
             return;
         }
 
-        using var command = Command(connection, transaction, tenantId, crossTenant);
+        using var command = Command(connection, transaction, tenantId, crossTenant, wire);
         command.ExecuteNonQuery();
-        State.AddOrUpdate(connection, new Applied(tenantId, crossTenant));
+        State.AddOrUpdate(connection, new Applied(tenantId, crossTenant, wire));
     }
 
-    public static async Task ApplyAsync(DbConnection connection, DbTransaction? transaction, Guid? tenantId, bool crossTenant, CancellationToken ct)
+    public static async Task ApplyAsync(DbConnection connection, DbTransaction? transaction, Guid? tenantId, bool crossTenant,
+        IReadOnlyList<Guid>? products, CancellationToken ct)
     {
-        if (Matches(connection, tenantId, crossTenant))
+        var wire = Wire(products);
+        if (Matches(connection, tenantId, crossTenant, wire))
         {
             return;
         }
 
-        await using var command = Command(connection, transaction, tenantId, crossTenant);
+        await using var command = Command(connection, transaction, tenantId, crossTenant, wire);
         await command.ExecuteNonQueryAsync(ct);
-        State.AddOrUpdate(connection, new Applied(tenantId, crossTenant));
+        State.AddOrUpdate(connection, new Applied(tenantId, crossTenant, wire));
     }
 
-    private static bool Matches(DbConnection connection, Guid? tenantId, bool crossTenant) =>
-        State.TryGetValue(connection, out var applied) && applied.TenantId == tenantId && applied.CrossTenant == crossTenant;
+    private static bool Matches(DbConnection connection, Guid? tenantId, bool crossTenant, string products) =>
+        State.TryGetValue(connection, out var applied) && applied.TenantId == tenantId && applied.CrossTenant == crossTenant && applied.Products == products;
 
-    private static DbCommand Command(DbConnection connection, DbTransaction? transaction, Guid? tenantId, bool crossTenant)
+    private static string Wire(IReadOnlyList<Guid>? products) => products is null ? "all" : string.Join(',', products);
+
+    private static DbCommand Command(DbConnection connection, DbTransaction? transaction, Guid? tenantId, bool crossTenant, string products)
     {
         var command = connection.CreateCommand();
         command.Transaction = transaction;
-        command.CommandText = "SELECT set_config('aftory.tenant_id', @tenant, false), set_config('aftory.cross_tenant', @cross, false)";
+        command.CommandText = "SELECT set_config('aftory.tenant_id', @tenant, false), "
+            + "set_config('aftory.cross_tenant', @cross, false), set_config('aftory.products', @products, false)";
         Add(command, "tenant", tenantId?.ToString("D") ?? string.Empty);
         Add(command, "cross", crossTenant ? "on" : "off");
+        Add(command, "products", products);
         return command;
     }
 
@@ -162,12 +170,12 @@ public sealed class TenantSessionInterceptor : DbCommandInterceptor, IDbConnecti
     {
         if (eventData.Context is AftoryDbContext db && command.Connection is { } connection)
         {
-            TenantSession.Apply(connection, command.Transaction, db.SessionTenantId, db.SessionCrossTenant);
+            TenantSession.Apply(connection, command.Transaction, db.SessionTenantId, db.SessionCrossTenant, db.SessionProducts);
         }
     }
 
     private static Task ApplyAsync(DbCommand command, CommandEventData eventData, CancellationToken ct) =>
         eventData.Context is AftoryDbContext db && command.Connection is { } connection
-            ? TenantSession.ApplyAsync(connection, command.Transaction, db.SessionTenantId, db.SessionCrossTenant, ct)
+            ? TenantSession.ApplyAsync(connection, command.Transaction, db.SessionTenantId, db.SessionCrossTenant, db.SessionProducts, ct)
             : Task.CompletedTask;
 }

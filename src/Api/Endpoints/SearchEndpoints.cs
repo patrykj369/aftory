@@ -31,7 +31,7 @@ internal static class SearchEndpoints
                 return TypedResults.Ok(new SearchDto(text,
                     [.. groups.Select(g => new FoundGroupDto(SnakeEnumPublic.ToWire(g.Kind), g.Total, [.. g.Items.Select(i => new FoundDto(i.Id, i.Title, i.Context))]))]));
             })
-            .WithName("Search").WithTags("Search").RequireTenant(Roles.All);
+            .WithName("Search").WithTags("Search").RequireTenant(Roles.All).WithinProducts();
 
         return app;
     }

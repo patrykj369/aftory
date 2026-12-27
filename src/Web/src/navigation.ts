@@ -3,7 +3,7 @@ import type { Membership } from './api/identity';
 import type { WaitingCounts } from './api/reports';
 import type { IconName } from './components/NavIcon';
 import type { MessageKey } from './i18n/messages';
-import { hasAnyRole } from './session/SessionProvider';
+import { hasAnyRole, isLimited } from './session/SessionProvider';
 
 export interface Entry {
   key: MessageKey;
@@ -156,7 +156,18 @@ export const settings: { key: MessageKey; entries: SettingsEntry[] }[] = [
 
 export const settingsEntry: MenuEntry = { key: 'nav.settings', href: '/settings', icon: 'settings' };
 
-export const sees = (tenant: Membership | null, { visible }: Entry) => !visible || visible(tenant);
+/** Screens about the organisation as a whole, which nobody limited to chosen products can open (PSCP-149, docs/104). */
+const wholeOrganisation = [
+  /^\/(flows|integrations|offline-reports|vulnerability-reports|administration)(\/|$)/,
+  /^\/installations\/import$/,
+  /^\/customers\/[^/]+\/customer-view$/,
+];
+
+export const isWholeOrganisation = (path: string) => wholeOrganisation.some((p) => p.test(path));
+
+export const closedTo = (tenant: Membership | null, path: string) => isLimited(tenant) && isWholeOrganisation(path);
+
+export const sees = (tenant: Membership | null, { visible, href }: Entry) => (!visible || visible(tenant)) && !closedTo(tenant, href);
 
 export const isAt = (path: string, { href, prefixes }: Entry) => path === href || (prefixes ?? []).some((p) => path.startsWith(p));
 

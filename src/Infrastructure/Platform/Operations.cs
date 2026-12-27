@@ -133,7 +133,7 @@ public sealed class OperationsMonitor(AftoryDbContext db, Identity.TenantScope s
 
         // Instance-wide counts over every tenant's queues and evidence; numbers only, no rows leave this method.
         using var crossTenant = scope.CrossTenant();
-        await TenantSession.ApplyAsync(connection, null, scope.TenantId, crossTenant: true, ct);
+        await TenantSession.ApplyAsync(connection, null, scope.TenantId, crossTenant: true, null, ct);
 
         try
         {

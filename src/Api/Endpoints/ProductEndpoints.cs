@@ -73,7 +73,7 @@ internal static class ProductEndpoints
                 var next = page.HasMore && last is not null ? Cursor.Encode(last.Product.Name, last.Product.Id.ToString()) : null;
                 return TypedResults.Ok(new ProductPage(page.Items.Select(ToDto).ToList(), new PageInfo(page.Total, next)));
             })
-            .WithName("ListProducts").WithTags("Products").RequireTenant(Roles.All);
+            .WithName("ListProducts").WithTags("Products").RequireTenant(Roles.All).WithinProducts();
 
         app.MapPost("/api/v1/products", async (ProductInput input, MemberContext member, ProductRegistry registry, CancellationToken ct) =>
             {
@@ -98,7 +98,7 @@ internal static class ProductEndpoints
 
         app.MapGet("/api/v1/products/{productId:guid}", async (Guid productId, ProductRegistry registry, CancellationToken ct) =>
                 await registry.FindAsync(productId, ct) is { } view ? TypedResults.Ok(ToDto(view)) : Problems.NotFound())
-            .WithName("GetProduct").WithTags("Products").RequireTenant(Roles.All);
+            .WithName("GetProduct").WithTags("Products").RequireTenant(Roles.All).WithinProducts();
 
         // Builds running at customers that match no registered release (PSCP-064, docs/62). Read-only; a person registers.
         app.MapGet("/api/v1/products/{productId:guid}/release-discovery", async (Guid productId, int? days, AftoryDbContext db, ReleaseDiscovery discovery,
@@ -116,7 +116,7 @@ internal static class ProductEndpoints
 
                 return TypedResults.Ok(await discovery.DiscoverAsync(productId, days ?? 30, ct));
             })
-            .WithName("DiscoverReleases").WithTags("Products").RequireTenant(Roles.All);
+            .WithName("DiscoverReleases").WithTags("Products").RequireTenant(Roles.All).WithinProducts();
 
         app.MapPatch("/api/v1/products/{productId:guid}", async (Guid productId, ProductUpdate input, ProductRegistry registry, CancellationToken ct) =>
             {
@@ -129,15 +129,15 @@ internal static class ProductEndpoints
                 var result = await registry.RenameAsync(productId, name, ct);
                 return await Answer(result, productId, registry, ct);
             })
-            .WithName("UpdateProduct").WithTags("Products").RequireTenant(Writers);
+            .WithName("UpdateProduct").WithTags("Products").RequireTenant(Writers).WithinProducts();
 
         app.MapPost("/api/v1/products/{productId:guid}/archive", async (Guid productId, MemberContext member, ProductRegistry registry, CancellationToken ct) =>
                 await Answer(await registry.SetArchivedAsync(productId, true, member.UserId, ct), productId, registry, ct))
-            .WithName("ArchiveProduct").WithTags("Products").RequireTenant(Writers);
+            .WithName("ArchiveProduct").WithTags("Products").RequireTenant(Writers).WithinProducts();
 
         app.MapPost("/api/v1/products/{productId:guid}/reactivate", async (Guid productId, MemberContext member, ProductRegistry registry, CancellationToken ct) =>
                 await Answer(await registry.SetArchivedAsync(productId, false, member.UserId, ct), productId, registry, ct))
-            .WithName("ReactivateProduct").WithTags("Products").RequireTenant(Writers);
+            .WithName("ReactivateProduct").WithTags("Products").RequireTenant(Writers).WithinProducts();
 
         app.MapGet("/api/v1/products/{productId:guid}/releases", async (Guid productId, string? cursor, int? limit, ProductRegistry registry, CancellationToken ct) =>
             {
@@ -170,7 +170,7 @@ internal static class ProductEndpoints
                     : null;
                 return TypedResults.Ok(new ReleasePage(page.Items.Select(r => ToDto(r, withArtifacts: false)).ToList(), new PageInfo(page.Total, next)));
             })
-            .WithName("ListReleases").WithTags("Products").RequireTenant(Roles.All);
+            .WithName("ListReleases").WithTags("Products").RequireTenant(Roles.All).WithinProducts();
 
         app.MapPost("/api/v1/products/{productId:guid}/releases", async (Guid productId, JsonElement body, MemberContext member, ProductRegistry registry, CancellationToken ct) =>
             {
@@ -194,12 +194,12 @@ internal static class ProductEndpoints
                     _ => throw new InvalidOperationException($"Unexpected outcome {result.Outcome}."),
                 };
             })
-            .WithName("RegisterRelease").WithTags("Products").RequireTenant(Writers)
+            .WithName("RegisterRelease").WithTags("Products").RequireTenant(Writers).WithinProducts()
             .WithMetadata(new RequestSizeLimitAttribute(ManifestSizeLimit));
 
         app.MapGet("/api/v1/releases/{releaseId:guid}", async (Guid releaseId, ProductRegistry registry, CancellationToken ct) =>
                 await registry.FindReleaseAsync(releaseId, ct) is { } release ? TypedResults.Ok(ToDto(release, withArtifacts: true)) : Problems.NotFound())
-            .WithName("GetRelease").WithTags("Products").RequireTenant(Roles.All);
+            .WithName("GetRelease").WithTags("Products").RequireTenant(Roles.All).WithinProducts();
 
         return app;
     }

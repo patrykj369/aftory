@@ -157,13 +157,27 @@ public sealed class DemoRecording(DemoRecordingFactory factory) : IClassFixture<
             return;
         }
 
+        await LiveAsync();
+        await RecordAsync();
+    }
+
+    /// <summary>The three months, without writing anything down: other tests ask their own questions about this world.</summary>
+    internal async Task LiveAsync()
+    {
         At(-92);
         await PeopleAsync();
         await RegistryAsync();
         await SourcesAsync();
         await LifeAsync();
-        await RecordAsync();
     }
+
+    internal Guid Tenant => _tenant;
+
+    internal HttpClient Administrator => _admin;
+
+    internal IReadOnlyDictionary<string, Guid> Products => _products;
+
+    internal Task CatchUpAsync() => DrainAsync();
 
     // ---- small helpers -------------------------------------------------------------------------------------------------
 

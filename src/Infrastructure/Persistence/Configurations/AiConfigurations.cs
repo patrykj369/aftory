@@ -51,6 +51,7 @@ internal sealed class AiTaskConfiguration : IEntityTypeConfiguration<AiTask>
         b.Property(x => x.FeatureVersion).HasColumnName("feature_version");
         b.Property(x => x.Refs).HasColumnName("refs").HasMaxLength(2000);
         b.Property(x => x.SettingsRevision).HasColumnName("settings_revision");
+        b.Property(x => x.ProductIds).HasColumnName("product_ids");
         b.Property(x => x.Provider).HasColumnName("provider").HasMaxLength(40);
         b.Property(x => x.Language).HasColumnName("language").HasMaxLength(2);
         b.Property(x => x.State).HasColumnName("state").HasMaxLength(20).HasConversion(SnakeEnum.Converter<AiTaskState>());

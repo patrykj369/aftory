@@ -38,7 +38,7 @@ internal static class AssessmentEndpoints
                 await assessments.OverviewAsync(releaseId, ct) is { } list
                     ? TypedResults.Ok(new { items = list.Select(ToDto).ToList(), exploitSources = await ExploitDataEndpoints.SourcesAsync(exploitData, ct) })
                     : Problems.NotFound())
-            .WithName("ListAssessments").WithTags("Findings and assessments").RequireTenant(Roles.All);
+            .WithName("ListAssessments").WithTags("Findings and assessments").RequireTenant(Roles.All).WithinProducts();
 
         app.MapGet("/api/v1/releases/{releaseId:guid}/assessments/{vulnerabilityId}", async (Guid releaseId, string vulnerabilityId, HttpResponse response,
                 ReleaseAssessments assessments, CancellationToken ct) =>
@@ -52,7 +52,7 @@ internal static class AssessmentEndpoints
                 response.Headers.ETag = Tag(latest);
                 return TypedResults.Ok(new HistoryDto(vulnerabilityId, latest, revisions.Select(a => ToDto(a, vulnerabilityId)).ToList()));
             })
-            .WithName("GetAssessmentHistory").WithTags("Findings and assessments").RequireTenant(Roles.All);
+            .WithName("GetAssessmentHistory").WithTags("Findings and assessments").RequireTenant(Roles.All).WithinProducts();
 
         app.MapPut("/api/v1/releases/{releaseId:guid}/assessments/{vulnerabilityId}", async (Guid releaseId, string vulnerabilityId, AssessmentBody body,
                 HttpRequest request, HttpResponse response, MemberContext member, ReleaseAssessments assessments, CancellationToken ct) =>
@@ -84,7 +84,7 @@ internal static class AssessmentEndpoints
                         return TypedResults.Ok(ToDto(result.Assessment, vulnerabilityId));
                 }
             })
-            .WithName("ReviseAssessment").WithTags("Findings and assessments").RequireTenant(Writers);
+            .WithName("ReviseAssessment").WithTags("Findings and assessments").RequireTenant(Writers).WithinProducts();
 
         app.MapPost("/api/v1/assessments/{assessmentId:guid}/approve", async (Guid assessmentId, HttpRequest request, HttpResponse response,
                 MemberContext member, ReleaseAssessments assessments, CancellationToken ct) =>
@@ -109,7 +109,7 @@ internal static class AssessmentEndpoints
                     _ => Approved(response, result.Assessment!, found.VulnerabilityId),
                 };
             })
-            .WithName("ApproveAssessment").WithTags("Findings and assessments").RequireTenant(Role.SecurityManager);
+            .WithName("ApproveAssessment").WithTags("Findings and assessments").RequireTenant(Role.SecurityManager).WithinProducts();
 
         return app;
     }

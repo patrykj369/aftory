@@ -12,10 +12,10 @@ afterEach(() => {
   window.history.replaceState(null, '', '/');
 });
 
-const open = (path: string, role: string) => {
+const open = (path: string, role: string, products: { id: string; name: string }[] | null = null) => {
   const me = {
     user: { id: 'u1', displayName: 'Alice', email: null },
-    memberships: [{ tenantId: 't1', slug: 'acme', name: 'Acme', roles: [role] }],
+    memberships: [{ tenantId: 't1', slug: 'acme', name: 'Acme', roles: [role], products }],
   };
   vi.stubGlobal(
     'fetch',
@@ -50,4 +50,23 @@ it.each([
 it.each([['/planner?campaignId=c1', '/campaigns/c1?tab=plan']])('leads the old address %s to %s', async (from, to) => {
   open(from, 'operator');
   await vi.waitFor(() => expect(window.location.pathname + window.location.search).toBe(to));
+});
+
+// PSCP-149 (docs/104): the server decides; the screens say that a limit holds and do not lead where it is closed.
+const desk = [{ id: 'p1', name: 'Halvorn Desk' }];
+
+it('says on a screen with data that it covers chosen products, and leaves out what belongs to the whole organisation', async () => {
+  open('/campaigns', 'security-manager', desk);
+  expect((await screen.findByRole('note')).textContent).toBe(
+    'In your products: Halvorn Desk. Numbers, lists and reports leave out the rest of the organisation.',
+  );
+  const menu = screen.getByRole('navigation', { name: 'Main navigation' });
+  expect(menu.textContent).toContain('Campaigns');
+  for (const closed of ['Flows', 'Vulnerability reports']) expect(menu.textContent).not.toContain(closed);
+});
+
+it.each(['/flows', '/integrations', '/administration/members', '/installations/import'])('explains why %s is closed to a limited person', async (path) => {
+  open(path, 'security-manager', desk);
+  expect(await screen.findByRole('heading', { level: 1, name: 'This part belongs to the whole organisation' })).toBeTruthy();
+  expect(screen.queryByRole('note')).toBeNull();
 });
