@@ -11,6 +11,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Api\Aftory.Api.csproj" />
+    <ProjectReference Include="..\..\src\Connect\Aftory.Connect.csproj" />
     <ProjectReference Include="..\..\src\Emitter\Aftory.Emitter.csproj" />
     <ProjectReference Include="..\..\src\Measure\Aftory.Measure.csproj" />
     <ProjectReference Include="..\..\src\LicenseTool\Aftory.LicenseTool.csproj" />

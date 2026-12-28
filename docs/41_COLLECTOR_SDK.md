@@ -12,6 +12,8 @@ Status: zaimplementowane w PSCP-045, do akceptacji w PR. Spełnia:
 
 ## Integracja
 
+W projekcie firmy robi to `aftory-connect` ([docs/107](107_CONNECT_PRODUCT.md)); poniżej to samo ręcznie.
+
 ```bash
 dotnet add package Aftory.Collector
 ```

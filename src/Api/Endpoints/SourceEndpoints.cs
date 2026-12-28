@@ -59,6 +59,11 @@ internal static class SourceEndpoints
     public sealed record IntegrationSelfDto(Guid SourceId, string Name, string Status, IReadOnlyList<string> AllowedKinds, int TrustRevision,
         string CredentialPrefix, DateTimeOffset? CredentialExpiresAt, bool AcceptsObservations);
 
+    public sealed record IntegrationObservationDto(string EventId, DateTimeOffset ReceivedAt, string Validation, IReadOnlyList<string> ValidationReasons,
+        DryRunRecognition? Recognition);
+
+    public sealed record IntegrationLatestDto(IntegrationObservationDto? Observation);
+
     private static readonly Role[] Readers = [Role.Administrator, Role.SecurityManager];
 
     public static IEndpointRouteBuilder MapSourceEndpoints(this IEndpointRouteBuilder app)
@@ -209,6 +214,16 @@ internal static class SourceEndpoints
                     source.TrustRevision, credential.Prefix, credential.ExpiresAt, source.Status == SourceStatus.Active && source.AllowedKinds.Count > 0));
             })
             .WithName("GetIntegrationSource").WithTags("Evidence").RequireSource();
+
+        // What became of the newest event this source sent, for aftory-connect to tell the person at the keyboard (PSCP-165, docs/107).
+        app.MapGet("/api/v1/integration/observations/latest", async (SourceContext context, EventIngest ingest, CancellationToken ct) =>
+            {
+                var view = (await ingest.RecentAsync(context.Source!.Id, null, 1, ct)).FirstOrDefault();
+                return TypedResults.Ok(new IntegrationLatestDto(view is null ? null : new(view.Observation.EventId, view.Observation.ReceivedAt,
+                    SnakeEnumPublic.ToWire(view.Observation.Validation), view.Observation.ValidationReasons,
+                    view.Recognition is not { } r ? null : new(SnakeEnumPublic.ToWire(r.Status), view.ReleaseExternalId, SnakeEnumPublic.ToWire(r.Quality), r.Reasons))));
+            })
+            .WithName("GetIntegrationLatestObservation").WithTags("Evidence").RequireSource();
 
         return app;
     }

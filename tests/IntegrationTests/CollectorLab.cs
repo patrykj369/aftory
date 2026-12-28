@@ -125,7 +125,7 @@ public abstract class CollectorLab : IClassFixture<PostgresApiFactory>, IAsyncLi
         var app = $"lab-{_setup.Language}-app";
         var adminUser = await _factory.UserAsync("admin");
         _tenant = await _factory.TenantAsync(adminUser);
-        _admin = await SessionAsync(adminUser);
+        _admin = await SessionAsync(Aftory, adminUser);
         _product = await CreateAsync("/api/v1/products", new { externalId = app, name = $"{_setup.Title} lab app" });
         var customer = await CreateAsync("/api/v1/customers", new { externalId = $"lab-cust-{_setup.Language}", name = $"Customer {_setup.Title}" });
         var installation = await CreateAsync("/api/v1/installations",
@@ -394,16 +394,17 @@ public abstract class CollectorLab : IClassFixture<PostgresApiFactory>, IAsyncLi
 
     private static Uri U(string path) => new(path, UriKind.Relative);
 
-    private static async Task<JsonNode> Json(HttpResponseMessage response, HttpStatusCode status = HttpStatusCode.OK)
+    internal static async Task<JsonNode> Json(HttpResponseMessage response, HttpStatusCode status = HttpStatusCode.OK)
     {
         var body = await response.Content.ReadAsStringAsync();
         Assert.True(response.StatusCode == status, $"{response.RequestMessage?.Method} {response.RequestMessage?.RequestUri}: {(int)response.StatusCode} {body}");
         return JsonNode.Parse(body)!;
     }
 
-    private async Task<HttpClient> SessionAsync(Guid userId)
+    /// <summary>A signed-in browser over plain http on 127.0.0.1, where the secure cookies have to be carried by hand.</summary>
+    internal static async Task<HttpClient> SessionAsync(Uri aftory, Guid userId)
     {
-        var client = new HttpClient(new CookieJar { InnerHandler = new SocketsHttpHandler { UseCookies = false, AllowAutoRedirect = false } }) { BaseAddress = Aftory };
+        var client = new HttpClient(new CookieJar { InnerHandler = new SocketsHttpHandler { UseCookies = false, AllowAutoRedirect = false } }) { BaseAddress = aftory };
         (await client.GetAsync(U($"{PostgresApiFactory.TestSignInPath}?userId={userId}"))).EnsureSuccessStatusCode();
         var csrf = await Json(await client.GetAsync(U("/api/v1/auth/csrf")));
         client.DefaultRequestHeaders.Add("X-CSRF-TOKEN", csrf["token"]!.GetValue<string>());

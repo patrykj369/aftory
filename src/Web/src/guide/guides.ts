@@ -287,6 +287,37 @@ export const guides: readonly Guide[] = [
     ],
   },
   {
+    id: 'connect',
+    topic: 'estate',
+    roles: admin,
+    title: { en: 'Connect your product with one program', pl: 'Podłącz swój produkt jednym programem' },
+    lead: {
+      en: 'The program registers the first build of a .NET or Node.js project and measures it on your computer.',
+      pl: 'Program rejestruje pierwszą zbudowaną wersję projektu .NET albo Node.js i mierzy ją na Twoim komputerze.',
+    },
+    then: 'source',
+    steps: [
+      step(
+        '/products',
+        'products-title',
+        ['Open the product', 'Click the name of the product you want to connect. If it is not here yet, add it first.'],
+        ['Otwórz produkt', 'Kliknij nazwę produktu, który chcesz podłączyć. Jeśli go tu nie ma, najpierw go dodaj.'],
+      ),
+      step(
+        '/products/:id/connect',
+        '.connect-steps',
+        [
+          'Download, prepare the code, run',
+          'Download the program, press [connect.prepareButton] and copy the code. Then run the program in the directory of your project and paste the code. It asks before it changes any file and before it starts the application.',
+        ],
+        [
+          'Pobierz, przygotuj kod, uruchom',
+          'Pobierz program, naciśnij [connect.prepareButton] i skopiuj kod. Potem uruchom program w katalogu swojego projektu i wklej kod. Zanim zmieni jakikolwiek plik i zanim uruchomi aplikację, zapyta o zgodę.',
+        ],
+      ),
+    ],
+  },
+  {
     id: 'import',
     topic: 'estate',
     roles: editors,

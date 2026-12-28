@@ -4,6 +4,8 @@
     <RootNamespace>Aftory.Collector</RootNamespace>
     <PackageId>Aftory.Collector</PackageId>
     <IsPackable>true</IsPackable>
+    <!-- aftory-connect carries the package (PSCP-165). -->
+    <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
     <Description>Optional Aftory Collector SDK for .NET applications: after an explicit opt-in, reports which assemblies the running process actually runs to your own Aftory instance, at start-up and on a heartbeat. Outbound HTTPS only; no remote commands, no business data (FR-076–079, docs/41).</Description>
     <PackageTags>aftory;sbom;runtime;evidence</PackageTags>
   </PropertyGroup>

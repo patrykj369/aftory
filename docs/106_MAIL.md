@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 -->
 # 106. Poczta organizacji (PSCP-158)
 
-[← Konta w Aftory](105_LOCAL_ACCOUNTS.md) · [Alerty bezpieczeństwa](69_SECURITY_ALERTS.md) · [Komunikaty do klientów](70_CUSTOMER_NOTICES.md) · [Model zagrożeń](47_THREAT_MODEL.md) · [Decyzje, ADR-041](09_DECISIONS_RISKS.md)
+[← Konta w Aftory](105_LOCAL_ACCOUNTS.md) · [Podłączenie produktu →](107_CONNECT_PRODUCT.md) · [Alerty bezpieczeństwa](69_SECURITY_ALERTS.md) · [Komunikaty do klientów](70_CUSTOMER_NOTICES.md) · [Model zagrożeń](47_THREAT_MODEL.md) · [Decyzje, ADR-041](09_DECISIONS_RISKS.md)
 
 Decyzja właściciela z 2026-12-26: Aftory ma mieć skrzynkę SMTP, a gdy jest ustawiona, zaproszenie idzie też e-mailem. Link dalej widać na ekranie, więc bez poczty wszystko działa jak dotąd.
 

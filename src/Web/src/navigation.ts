@@ -160,6 +160,7 @@ export const settingsEntry: MenuEntry = { key: 'nav.settings', href: '/settings'
 const wholeOrganisation = [
   /^\/(flows|integrations|offline-reports|vulnerability-reports|administration)(\/|$)/,
   /^\/installations\/import$/,
+  /^\/products\/[^/]+\/connect$/,
   /^\/customers\/[^/]+\/customer-view$/,
 ];
 

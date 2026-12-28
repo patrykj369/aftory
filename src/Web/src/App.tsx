@@ -40,6 +40,7 @@ import { AlertSettings } from './pages/AlertSettings';
 import { MyAlerts } from './pages/MyAlerts';
 import { Overview } from './pages/Overview';
 import { MyPassword, NewPassword } from './pages/Password';
+import { ConnectProduct } from './pages/ConnectProduct';
 import { ProductDetail } from './pages/ProductDetail';
 import { Products } from './pages/Products';
 import { Questions } from './pages/Questions';
@@ -101,6 +102,7 @@ export function App() {
 
   const { me, tenant } = session;
   const productId = /^\/products\/([0-9a-f-]{36})$/i.exec(path)?.[1];
+  const connectId = /^\/products\/([0-9a-f-]{36})\/connect$/i.exec(path)?.[1];
   const releaseId = /^\/releases\/([0-9a-f-]{36})$/i.exec(path)?.[1];
   const technicalFileId = /^\/releases\/([0-9a-f-]{36})\/technical-file$/i.exec(path)?.[1];
   const customerId = /^\/customers\/([0-9a-f-]{36})$/i.exec(path)?.[1];
@@ -120,6 +122,7 @@ export function App() {
   else if (closedTo(tenant, path)) page = <WholeOrganisationOnly />;
   else if (path === '/') page = <Overview key={tenant.tenantId} tenant={tenant} />;
   else if (path === '/products') page = <Products key={tenant.tenantId} tenant={tenant} />;
+  else if (connectId) page = <ConnectProduct key={`${tenant.tenantId}:${connectId}`} tenant={tenant} productId={connectId} />;
   else if (productId) page = <ProductDetail key={`${tenant.tenantId}:${productId}`} tenant={tenant} productId={productId} />;
   else if (releaseId) page = <ReleaseDetail key={`${tenant.tenantId}:${releaseId}`} tenant={tenant} releaseId={releaseId} />;
   else if (technicalFileId) page = <TechnicalFilePage key={`${tenant.tenantId}:${technicalFileId}`} tenant={tenant} releaseId={technicalFileId} />;

@@ -121,6 +121,38 @@ public class IngestTests(PostgresApiFactory factory) : IClassFixture<PostgresApi
         Assert.Equal(lab.Tenant, await InDbAsync(db => db.Observations.IgnoreQueryFilters().Where(o => o.Id == receipt.EvidenceId).Select(o => o.TenantId).SingleAsync()));
     }
 
+    /// <summary>PSCP-165: a source learns what became of its own newest event, and nothing about any other source.</summary>
+    [Fact]
+    public async Task A_source_reads_its_own_newest_observation_only()
+    {
+        var latest = U("/api/v1/integration/observations/latest");
+        var lab = await LabAsync();
+        var other = await LabAsync();
+        Assert.Null((await Expect<JsonObject>(await lab.Collector.GetAsync(latest)))["observation"]);
+
+        await Expect<Receipt>(await Send(lab.Collector, Runtime()), HttpStatusCode.Accepted);
+        var refused = Runtime("demo-runtime-002");
+        refused["method"] = "method-nobody-allowed";
+        await Expect<Receipt>(await Send(lab.Collector, refused), HttpStatusCode.Accepted);
+
+        var seen = (await Expect<JsonObject>(await lab.Collector.GetAsync(latest)))["observation"]!;
+        Assert.Equal(("demo-runtime-002", "quarantined", "method_not_in_policy"),
+            (seen["eventId"]!.GetValue<string>(), seen["validation"]!.GetValue<string>(), seen["validationReasons"]!.AsArray().Single()!.GetValue<string>()));
+        Assert.Null((await Expect<JsonObject>(await other.Collector.GetAsync(latest)))["observation"]);
+
+        // A source of the same organisation sees no more than one of another.
+        var second = (await Expect<Detail>(await lab.Admin.PostAsJsonAsync(U("/api/v1/sources"),
+            new { name = "Second", type = "collector", allowedKinds = new[] { "runtime" } }), HttpStatusCode.Created)).Source.Id;
+        var token = (await Expect<Issued>(await lab.Admin.PostAsync(U($"/api/v1/sources/{second}/credentials"), null), HttpStatusCode.Created)).Token;
+        lab.Collector.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        Assert.Null((await Expect<JsonObject>(await lab.Collector.GetAsync(latest)))["observation"]);
+
+        // Neither a person's session nor a made-up token opens it.
+        Assert.Equal(HttpStatusCode.Unauthorized, (await lab.Admin.GetAsync(latest)).StatusCode);
+        lab.Collector.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", "aft_src_" + new string('A', 43));
+        Assert.Equal(HttpStatusCode.Unauthorized, (await lab.Collector.GetAsync(latest)).StatusCode);
+    }
+
     [Fact]
     public async Task A_retry_returns_the_earlier_receipt_and_a_reused_id_with_other_content_is_a_conflict_and_an_alert()
     {

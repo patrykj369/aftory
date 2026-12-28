@@ -72,7 +72,6 @@ Uzasadnienie i kolejność: [docs/78](docs/78_COMPETITORS.md) §5, [docs/77](doc
 | ID | P | Zadanie | Zależności | AC / wymagania |
 |---|---|---|---|---|
 | PSCP-104 | P0 | Aftory jako produkt w rozumieniu CRA | — | Przygotowane i scalone 2026-12-24 (PR #99): [SECURITY.md](SECURITY.md), [docs/92](docs/92_RISK_ASSESSMENT.md), [docs/93](docs/93_REPORTING_PROCEDURE.md), [docs/94](docs/94_SECURITY_INFORMATION.md), skan i SBOM obrazów. Okres wsparcia: rok (właściciel, 2026-12-24). Zostają kroki właściciela: konto EU Login, adres i strona producenta (docs/93 §6). Przed pierwszym publicznym wydaniem: `SECURITY.md` z kontaktem i polityką, ocena ryzyka, okres wsparcia (decyzja właściciela), procedura zgłoszeń art. 14, informacje z zał. II |
-| PSCP-135 | P1 | Poprawka bezpieczeństwa wydana bez nowych funkcji | 126, 104 | W PR do akceptacji (2026-12-28), razem ze zmianą ADR-037. Workflow Release buduje też z gałęzi `release/x.y` założonych od tagu, z tymi samymi kontrolami i szkicem; pilnuje tego `scripts/release-source.sh` ([docs/49 §7a](docs/49_SELF_HOSTED.md)). Pierwsze prawdziwe użycie po pierwszym wydaniu |
 
 ## Kolejne języki dla SDK (decyzja właściciela 2026-12-23)
 
@@ -101,6 +100,7 @@ Dawne prototypy landing page zostały wycofane jako wzorce; nie tworzyć kolejny
 
 | ID | P | Zadanie | Zależności | AC |
 |---|---|---|---|---|
+| PSCP-165 | P1 | „Podłącz ten produkt”: program aftory-connect rozpoznaje projekt .NET albo Node.js, po zgodzie dodaje Collector SDK, rejestruje pierwsze wydanie i robi pierwszy pomiar; ekran z kodem i wynikiem na żywo | 041,045,107,164 | Decyzja właściciela 2026-12-28: „zacznij od 1 propozycji”. Zmiany pokazane przed zgodą i cofane po nieudanym budowaniu; dwa źródła z osobnymi rodzajami; bez zmian w regułach dowodów. Do sprawdzenia: plik na prawdziwym Windowsie. [docs/107](docs/107_CONNECT_PRODUCT.md), ADR-042, T-CON-01 |
 | PSCP-076 | P1 | Community-led/product-led marketing i aktualizacja copy PL/EN | 072,074,058 | docs/10/12/15; własne demo, changelog, treści techniczne, social Afi, transparentne statusy, bez kopiowania OpenBot ani obietnic niegotowych funkcji. Stan 2026-12-25: grafiki i teksty na siedem serwisów (brand/social), posty i strona podają licencję Community i słowa ze słownika (docs/98); publikacja po pierwszym wydaniu, artykuły czekają na akceptację właściciela |
 | PSCP-077 | P1 | Benchmark TCO, konwersji Community i codziennej wartości | 054,058 | Rzeczywiste koszty, porównywalne zakresy ofert, częstotliwość użytkowania, brak niepotwierdzonych twierdzeń cenowych. Stan 2026-12-24: porównanie cenników i serwerów w [docs/95](docs/95_COST_COMPARISON.md) (PR #101); czas wdrożenia i przejścia na wersję płatną można zmierzyć dopiero po wydaniu (PSCP-112) |
 

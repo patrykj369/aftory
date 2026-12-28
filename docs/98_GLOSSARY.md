@@ -27,6 +27,8 @@ Zmieniają się tylko słowa na ekranie. Kody w API, JSON i CSV, nazwy w modelu 
 | topology | Lista serwerów | Server list | Topologia, zakres węzłów |
 | runtime observation | Pomiar | Measurement | Obserwacja runtime |
 | `declared version` | Wersja podana ręcznie | Version entered by hand | (nowe) |
+| `aftory-connect`, pierwsze podłączenie projektu | Podłącz ten produkt | Connect this product | (nowe) |
+| `setup code` | Kod podłączenia | Setup code | (nowe) |
 | `verified_observation` | Potwierdzona wersja | Confirmed version | Zweryfikowany runtime |
 | grupa stanów nierozstrzygniętych | Do sprawdzenia | Needs verification | Brakuje informacji |
 | `not_affected` | Niepodatna | Not affected | Nie dotyczy |

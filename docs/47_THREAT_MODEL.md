@@ -78,7 +78,7 @@ Status: przegląd wykonany w PSCP-050 na kodzie z `main` po PSCP-044, do akcepta
 | **D/R:** odwołany link nadal działa, bo portal nie odpowiada (PSCP-103) | Stan „odwoływany” aż do potwierdzenia przez sam portal, ponawianie co minutę, przyczyna na ekranie; portal kończy link sam w dniu wygaśnięcia; spóźniona migawka nie otwiera miejsca ponownie | `CustomerViewTests`, `CustomerPortalTests` |
 | **I:** plik klienta trafia do kogoś innego (PSCP-103) | Szyfrowany kodem 120-bitowym, pokazanym raz i przekazywanym inną drogą; eksport w audycie z sumą SHA-256. Pliku nie można odwołać i ekran to mówi | `CustomerViewTests`, `viewer.test.tsx` |
 | **E:** podniesienie uprawnień przez rolę | Filtr ról na każdej ścieżce, macierz generowana z kodu | `RouteSecurityTests` (każda rola spoza zestawu ścieżki = 403) |
-| **E:** wykonanie polecenia u klienta | Brak takiej zdolności: żadnego `Process.Start`, listenera, ładowania kodu w `src` | `ProductCapabilityTests`, `CollectorTests`, `MeasureTests`, docs/40 (T-SEC-08) |
+| **E:** wykonanie polecenia u klienta | Brak takiej zdolności: żadnego `Process.Start`, listenera, ładowania kodu w `src`. Jeden wyjątek, ADR-042: `aftory-connect` uruchamia `dotnet`, `node` i `npm` oraz aplikację programisty na jego własnym komputerze, po jego zgodzie; nazwy są stałe w kodzie i nie zależą od Aftory ani od kodu podłączenia | `ProductCapabilityTests`, `CollectorTests`, `MeasureTests`, docs/40 (T-SEC-08) |
 
 ## 4. Mapa testów T-SEC
 
@@ -195,6 +195,8 @@ Generowana z `EndpointDataSource` działającej aplikacji. „all roles” = ka�
 | POST | `/api/v1/campaigns/{campaignId:guid}/scope/include` | administrator, security-manager, operator | w swoich produktach | — |
 | GET | `/api/v1/campaigns/{campaignId:guid}/status-history` | all roles | w swoich produktach | odczyt |
 | POST | `/api/v1/campaigns/{campaignId:guid}/tasks` | administrator, security-manager, operator | w swoich produktach | — |
+| GET | `/api/v1/connect-tools` | sesja, bez tenanta | — | — |
+| GET | `/api/v1/connect-tools/{platform}` | sesja, bez tenanta | — | — |
 | GET | `/api/v1/cra-candidates` | all roles | w swoich produktach | odczyt |
 | GET | `/api/v1/cra-cases` | all roles | w swoich produktach | odczyt |
 | POST | `/api/v1/cra-cases` | administrator, security-manager | w swoich produktach | — |
@@ -288,6 +290,7 @@ Generowana z `EndpointDataSource` działającej aplikacji. „all roles” = ka�
 | GET | `/api/v1/installations/{installationId:guid}/topology-observations` | all roles | w swoich produktach | odczyt |
 | POST | `/api/v1/installations/{installationId:guid}/topology-observations` | administrator, security-manager, operator | w swoich produktach | — |
 | POST | `/api/v1/integration/installed-base` | poświadczenie źródła (Bearer) | — | — |
+| GET | `/api/v1/integration/observations/latest` | poświadczenie źródła (Bearer) | — | — |
 | POST | `/api/v1/integration/products/{productExternalId}/releases` | poświadczenie źródła (Bearer) | — | — |
 | POST | `/api/v1/integration/products/{productExternalId}/releases/{releaseExternalId}/sbom-imports` | poświadczenie źródła (Bearer) | — | — |
 | GET | `/api/v1/integration/source` | poświadczenie źródła (Bearer) | — | — |
