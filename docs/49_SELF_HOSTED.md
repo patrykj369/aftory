@@ -125,7 +125,7 @@ Paczki dla klientów buduje GitHub Actions: `.github/workflows/release.yml` (PSC
 
 | Zadanie w workflow | Co robi |
 |---|---|
-| Version | gałąź `main`, sekcja w `CHANGELOG.md`, braki wersji końcowej (niżej), numer jeszcze niewydany |
+| Version | gałąź i numer (`scripts/release-source.sh`, §7a), sekcja w `CHANGELOG.md`, braki wersji końcowej (niżej) |
 | Quality gate | `scripts/check.sh` w całości i `lab/lab.sh e2e`; stąd SBOM w paczce |
 | T-HOST-01 | `scripts/host-test.sh`: instalacja, kopia, aktualizacja, awarie (§8) |
 | Packages | `scripts/release.sh`: paczka Aftory i paczka portalu klienta (docs/84 §6), sumy, skan obrazów |
@@ -152,6 +152,38 @@ scripts/first-day/run.sh dist/aftory-0.1.0.tar.gz
 **Czego skrypt pilnuje w wersji końcowej** (bez dopisku `-rc.1` i podobnych): okres wsparcia, adres i strona producenta w [docs/94](94_SECURITY_INFORMATION.md), wspierane wersje w [SECURITY.md](../SECURITY.md) i klucz publiczny właściciela w `LicenseTrust.ThisBuild` ([docs/91](91_LICENSE_KEY.md) §6). Bez nich odmawia. Dla wersji próbnej tylko wypisuje braki. Pozostałe kroki właściciela: [docs/93](93_REPORTING_PROCEDURE.md) §6.
 
 Obrazy mają etykiety OCI z wersją i commitem. Za proxy z inspekcją TLS: `AFTORY_BUILD_CA_FILE=<CA w PEM>`; certyfikat jest używany tylko przy pobieraniu pakietów i nie trafia do obrazów. Obrazy nie są wypychane do żadnego rejestru; paczka zawiera je w całości. Obraz `aftory/*` z rejestru wymaga tylko zmiany `AFTORY_IMAGE_PREFIX`.
+
+## 7a. Sama poprawka, bez nowych funkcji (PSCP-135)
+
+Po wydaniu `main` idzie dalej, więc pilna poprawka do `0.1.0` powstaje na osobnej gałęzi `release/0.1`, założonej od tagu. Kontrole i szkic są te same co w §7. Zakres to poprawki błędów i bezpieczeństwa; nowe funkcje czekają na wersję z `main`.
+
+1. Załóż gałąź, tylko przy pierwszej poprawce tej wersji:
+
+   ```bash
+   git fetch origin --tags
+   git push origin v0.1.0^{commit}:refs/heads/release/0.1
+   ```
+
+2. Zrób gałąź zadania od `release/0.1`, nie od `main`. Dodaj poprawkę z testem i sekcję `## 0.1.1 (RRRR-MM-DD)` w `CHANGELOG.md`. PR kieruj do `release/0.1`.
+3. GitHub → Actions → Release → Run workflow, gałąź `release/0.1`, wersja `0.1.1`. Zadanie Version wypisuje zmiany od poprzedniej wersji; przeczytaj tę listę.
+4. Opublikuj szkic jak w §7. Gdy wyższa wersja jest już wydana, odznacz „Set as the latest release”; przypomina o tym podsumowanie przebiegu.
+5. Tego samego dnia przenieś poprawkę do `main`: PR z `release/0.1` do `main`, scalony przez **merge commit**, nie squash. W `CHANGELOG.md` zostają obie części: `## Unreleased` na górze, pod nią `## 0.1.1`.
+
+| Co sprawdza `scripts/release-source.sh` | Dlaczego |
+|---|---|
+| Z `release/0.1` wychodzą tylko wersje `0.1.x`, wyższe od wydanych | numer mówi klientowi, że to poprawka |
+| Gałąź zawiera ostatnie wydane `0.1.x` | nowa poprawka nie gubi poprzedniej |
+| Na gałęzi nie ma zmian, które weszły do `main` po tym wydaniu | także gdy przyszły z gałęzią poprawki założoną od `main` |
+| Z `main` nie wyjdzie `0.1.x`, odkąd istnieje `release/0.1` | następna wersja z `main` to `0.2.0` |
+| Wersja z `main` zawiera wszystkie wydane wersje końcowe | aktualizacja do `0.2.0` nie przywraca naprawionej podatności; stąd merge commit w kroku 5 |
+
+Skrypt nie rozpozna funkcji dopisanej lub skopiowanej (`cherry-pick`) na gałąź ręcznie: to ocenia człowiek na liście z kroku 3. Przypadki sprawdza `scripts/release-source.test.sh`, część `scripts/check.sh`.
+
+**Baza danych.** Poprawka nie powinna zmieniać schematu. Gdy musi, ta sama migracja, z tym samym identyfikatorem, trafia do `main`, inaczej aktualizacja do następnej wersji wykona zmianę drugi raz i się nie powiedzie.
+
+**Zależności.** Bramka sprawdza podatności na dzień przebiegu, więc na starszej gałęzi może zatrzymać wydanie z powodu biblioteki, którą `main` już podniósł. Podnieś ją także na gałęzi.
+
+Gałąź `release/x.y` zawiera `release.yml` ze swojego tagu, więc działa to dla wydań zrobionych po scaleniu PSCP-135. Z tagów wcześniejszych workflow odmówi.
 
 ## 8. T-HOST-01: przebieg 2026-12-10 (PSCP-059, PSCP-052)
 

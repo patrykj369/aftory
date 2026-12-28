@@ -245,6 +245,7 @@ only_release_workflow() {
   echo "Only the release workflow, standard runners, pinned actions."
 }
 step "only the release workflow (ADR-037)" only_release_workflow
+step "what may be released from which branch (PSCP-135)" scripts/release-source.test.sh
 
 spdx_headers() {
   local missing
