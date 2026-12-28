@@ -2668,7 +2668,7 @@ tr[aria-selected='true'] {
 
 /* Connecting a product (PSCP-165): the code is long and only copied, never read. */
 .connect__code {
-  max-height: 88px;
+  max-height: 116px;
   overflow-y: auto;
 }
 .connect__done {
@@ -2676,7 +2676,7 @@ tr[aria-selected='true'] {
   color: var(--verified);
   font-weight: 600;
 }
-.connect__end {
+.actions-row--middle {
   align-items: center;
 }
 

@@ -187,7 +187,7 @@ function Steps({
   const shown = code && trial?.runtime.id === code.trial ? code.text : null;
   const secure = codeWorksFrom(address);
   return (
-    <section className="panel measure" aria-labelledby="connect-steps-title">
+    <section className="panel measure connect-steps" aria-labelledby="connect-steps-title">
       <h2 id="connect-steps-title" className="visually-hidden">
         {t('connect.title')}
       </h2>
@@ -433,7 +433,7 @@ function Progress({
           </ul>
         </div>
       )}
-      <div className="actions-row connect__end">
+      <div className="actions-row actions-row--middle">
         <button type="button" className="button-secondary" disabled={busy} onClick={() => void end()}>
           {t('connect.end')}
         </button>

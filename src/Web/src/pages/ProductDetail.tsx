@@ -136,7 +136,7 @@ export function ProductDetail({
             </dd>
           </div>
         </dl>
-        <p className="actions-row">
+        <p className="actions-row actions-row--middle">
           {connects && (
             <Link href={`/products/${p.id}/connect`} className="button-secondary">
               {t('connect.start')}

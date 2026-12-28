@@ -11,6 +11,7 @@ the application shows it as text, never as HTML. Format and rules: docs/49 §6a.
 
 ### en
 
+- Connect this product: on the page of a product, download one program and run it in your project. It recognises a .NET or Node.js application, shows what it would change, and after your yes adds the Collector SDK, registers the build with its libraries and takes the first measurement. The screen shows each result as it arrives. If the build fails, your files are put back as they were.
 - Measure version next to every server of an installation: download the measuring tool, copy a command that already names the installation and the server, and send the result from the same place. The tool now also reads applications that bring their own .NET, and .NET Framework applications without extra options. If the application is 32-bit, it says which file to take.
 - Access limited to chosen products: under Settings → Members, in an invitation or in a group rule, an administrator chooses which products a person sees. Lists, numbers, search, reports, exports, alerts and API tokens then leave out everything else, and each screen says so. Existing accounts see every product as before.
 - Enter by hand which version runs on a server: pick a release or type the version in, with the day it was installed. Aftory marks it as not confirmed and says when that version may be affected by a vulnerability. Only a measurement can confirm a fix.
@@ -47,6 +48,7 @@ the application shows it as text, never as HTML. Format and rules: docs/49 §6a.
 
 ### pl
 
+- Podłącz ten produkt: na stronie produktu pobierasz jeden program i uruchamiasz go w swoim projekcie. Rozpoznaje aplikację .NET albo Node.js, pokazuje, co chce zmienić, a po Twojej zgodzie dodaje Collector SDK, rejestruje zbudowaną wersję z listą bibliotek i robi pierwszy pomiar. Ekran pokazuje każdy wynik na bieżąco. Gdy budowanie się nie uda, pliki wracają do poprzedniego stanu.
 - „Zmierz wersję” przy każdym serwerze instalacji: pobierasz narzędzie do pomiaru, kopiujesz polecenie z wpisaną już instalacją i serwerem i w tym samym miejscu wysyłasz wynik. Narzędzie czyta teraz także aplikacje z własnym .NET oraz aplikacje .NET Framework bez dodatkowych opcji. Gdy aplikacja jest 32-bitowa, mówi, który plik wziąć.
 - Dostęp ograniczony do wybranych produktów: w Ustawienia → Członkowie, w zaproszeniu albo w regule grupy administrator wybiera, które produkty widzi dana osoba. Listy, liczby, wyszukiwarka, raporty, eksporty, alerty i tokeny API pomijają wtedy całą resztę, a każdy ekran o tym mówi. Dotychczasowe konta widzą wszystkie produkty jak dawniej.
 - Wersję działającą na serwerze można podać ręcznie: wybierz wydanie albo wpisz wersję, razem z datą instalacji. Aftory oznacza ją jako niepotwierdzoną i podpowiada, gdy ta wersja może być podatna. Naprawę może potwierdzić tylko pomiar.
