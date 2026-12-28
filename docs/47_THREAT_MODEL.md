@@ -318,6 +318,8 @@ Generowana z `EndpointDataSource` działającej aplikacji. „all roles” = ka�
 | POST | `/api/v1/me/alert-contacts/{channel}/test` | sesja, bez tenanta | — | — |
 | POST | `/api/v1/me/domain` | sesja, bez tenanta | — | — |
 | POST | `/api/v1/me/password` | sesja, bez tenanta | — | — |
+| GET | `/api/v1/measurement-tools` | sesja, bez tenanta | — | — |
+| GET | `/api/v1/measurement-tools/{platform}` | sesja, bez tenanta | — | — |
 | GET | `/api/v1/nodes/{nodeId:guid}` | all roles | w swoich produktach | odczyt |
 | PATCH | `/api/v1/nodes/{nodeId:guid}` | administrator, security-manager, operator | w swoich produktach | — |
 | PUT | `/api/v1/nodes/{nodeId:guid}/declared-version` | administrator, security-manager, operator | w swoich produktach | — |

@@ -30,6 +30,27 @@ ARG AFTORY_REVISION=
 RUN dotnet publish src/${PROJECT}/Aftory.${PROJECT}.csproj -c Release --no-restore -o /app /p:UseAppHost=false \
     ${AFTORY_VERSION:+/p:Version=$AFTORY_VERSION} ${AFTORY_REVISION:+/p:SourceRevisionId=$AFTORY_REVISION}
 
+# The measuring tool customers download from the application (PSCP-164, docs/39): one file for each platform, only in the API.
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS tools
+ARG PROJECT
+WORKDIR /src
+COPY global.json Directory.Build.props Directory.Packages.props .editorconfig ./
+COPY src/Observation src/Observation
+COPY src/Measure src/Measure
+ARG AFTORY_VERSION=
+ARG AFTORY_REVISION=
+RUN --mount=type=secret,id=build_ca,required=false \
+    mkdir -p /tools && if [ "$PROJECT" != Api ]; then exit 0; fi && \
+    if [ -s /run/secrets/build_ca ]; then cp /run/secrets/build_ca /usr/local/share/ca-certificates/build-ca.crt && update-ca-certificates >/dev/null; fi && \
+    dotnet restore src/Measure/Aftory.Measure.csproj --locked-mode && \
+    for platform in win-x64 win-x86 linux-x64; do \
+      dotnet publish src/Measure/Aftory.Measure.csproj -c Release -r "$platform" --no-restore -o "/out/$platform" \
+        ${AFTORY_VERSION:+/p:Version=$AFTORY_VERSION} ${AFTORY_REVISION:+/p:SourceRevisionId=$AFTORY_REVISION} || exit 1; \
+    done && \
+    mv /out/win-x64/aftory-measure.exe /tools/aftory-measure.exe && \
+    mv /out/win-x86/aftory-measure.exe /tools/aftory-measure-x86.exe && \
+    mv /out/linux-x64/aftory-measure /tools/aftory-measure && chmod 644 /tools/*
+
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 # Package fixes newer than the base image (PSCP-104, docs/92 §5); scripts/image-scan.sh checks the result.
 RUN apt-get update -qq && apt-get upgrade -y -qq --no-install-recommends >/dev/null && rm -rf /var/lib/apt/lists/*
@@ -39,6 +60,7 @@ ENV DOTNET_CLI_TELEMETRY_OPTOUT=1 \
     AFTORY_ENTRY=Aftory.${PROJECT}.dll
 WORKDIR /app
 COPY --from=build /app .
+COPY --from=tools /tools ./tools
 COPY LICENSE.md NOTICE.md /app/legal/
 # Mount point for the raw-document volume; a new named volume inherits this ownership.
 RUN mkdir -p /data/raw && chown -R $APP_UID /data

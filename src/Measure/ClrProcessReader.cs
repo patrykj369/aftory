@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
 using System.Collections.Immutable;
+using System.Diagnostics;
 using System.Reflection.Metadata;
 using System.Runtime.InteropServices;
 using Aftory.Observation;
@@ -17,11 +18,17 @@ namespace Aftory.Measure;
 public sealed class ClrProcessReader : IProcessReader
 {
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, IntPtr> Pinned = new(StringComparer.Ordinal);
+    private const string SingleFile = "An application published as a single file has no assembly files to compare; publish it as a folder to measure it.";
     private static readonly string[] DacNames = ["mscordaccore.dll", "libmscordaccore.so", "libmscordaccore.dylib", "mscordacwks.dll"];
 
     public ProcessSnapshot Read(int processId)
     {
         var started = StartTime(processId);
+        if (ProcessArchitecture.Mismatch(processId) is { } mismatch)
+        {
+            throw new MeasurementException(mismatch);
+        }
+
         ProcessSnapshot snapshot;
         try
         {
@@ -51,7 +58,7 @@ public sealed class ClrProcessReader : IProcessReader
         target.SetSymbolPath(string.Empty);
         if (target.ClrVersions.IsDefaultOrEmpty)
         {
-            throw new MeasurementException($"Process {processId} runs no .NET runtime.");
+            throw new MeasurementException($"Process {processId} runs no .NET runtime that can be read from outside. {SingleFile}");
         }
 
         var assemblies = new List<LoadedAssembly>();
@@ -62,14 +69,24 @@ public sealed class ClrProcessReader : IProcessReader
         foreach (var clr in target.ClrVersions)
         {
             var runtimeDirectory = Path.GetDirectoryName(clr.ModuleInfo.FileName) ?? "";
-            runtimeDirectories.AddRange(SharedDirectories(clr, runtimeDirectory));
+            if (IsSelfContained(clr, runtimeDirectory))
+            {
+                // The runtime lies next to the application because the vendor published it that way: its files are part of the
+                // release, and the manifest built from the publish directory names them too (same rule as the Collector SDK).
+                applicationDirectories.Add(runtimeDirectory);
+            }
+            else
+            {
+                runtimeDirectories.AddRange(SharedDirectories(clr, runtimeDirectory));
+            }
+
             runtimeNames.Add(RuntimeName(clr, runtimeDirectory));
             using var runtime = CreateRuntime(clr, runtimeDirectory, processId);
             foreach (var domain in runtime.AppDomains)
             {
-                if (!string.IsNullOrEmpty(domain.ApplicationBase))
+                if (ApplicationDirectory(domain.ApplicationBase, Environment.GetFolderPath(Environment.SpecialFolder.Windows)) is { } directory)
                 {
-                    applicationDirectories.Add(domain.ApplicationBase);
+                    applicationDirectories.Add(directory);
                 }
             }
 
@@ -94,9 +111,40 @@ public sealed class ClrProcessReader : IProcessReader
             applicationDirectories.Add(Path.GetDirectoryName(entry.Path)!);
         }
 
+        if (applicationDirectories.Count == 0 && inMemory > 0)
+        {
+            throw new MeasurementException($"Process {processId} has loaded no application assembly from a file. {SingleFile}");
+        }
+
         return new ProcessSnapshot(processId, started, string.Join(", ", runtimeNames.Distinct()), [.. runtimeDirectories.Distinct()],
             [.. applicationDirectories.Distinct(StringComparer.OrdinalIgnoreCase)], assemblies, inMemory);
     }
+
+    /// <summary>
+    /// The directory of an application domain. .NET Framework keeps it as an address (file:///C:/App/), with nothing escaped, so
+    /// it is taken apart as text. A domain based in Windows is the host's own (inetsrv for an IIS worker process), not the vendor's.
+    /// </summary>
+    internal static string? ApplicationDirectory(string? applicationBase, string windowsDirectory)
+    {
+        if (string.IsNullOrEmpty(applicationBase))
+        {
+            return null;
+        }
+
+        var path = applicationBase;
+        if (path.StartsWith("file:", StringComparison.OrdinalIgnoreCase))
+        {
+            path = path["file:".Length..].Replace('/', '\\');
+            // file:///C:/App is a drive, file://server/share a network path.
+            path = path.StartsWith(@"\\\", StringComparison.Ordinal) ? path[3..] : path;
+        }
+
+        return windowsDirectory.Length > 0 && path.StartsWith(windowsDirectory + '\\', StringComparison.OrdinalIgnoreCase) ? null : path;
+    }
+
+    /// <summary>.NET (Core) that does not run from a shared framework: .../shared/Microsoft.NETCore.App/10.0.x.</summary>
+    private static bool IsSelfContained(ClrInfo clr, string runtimeDirectory) =>
+        clr.Flavor == ClrFlavor.Core && Path.GetFileName(Path.GetDirectoryName(runtimeDirectory)) != "Microsoft.NETCore.App";
 
     /// <summary>
     /// Directories that belong to the platform, not to the vendor's release: the whole shared framework of .NET (also
@@ -165,9 +213,18 @@ public sealed class ClrProcessReader : IProcessReader
 
     private static string RuntimeName(ClrInfo clr, string runtimeDirectory)
     {
-        // Outside Windows ClrMD reports 0.0; the shared runtime's directory is named after its version.
-        var version = clr.Version.Major > 0 ? clr.Version.ToString() : Path.GetFileName(runtimeDirectory);
-        return clr.Flavor == ClrFlavor.Desktop ? $".NET Framework {version}" : $".NET {version}";
+        // Outside Windows ClrMD reports 0.0. The shared runtime's directory is named after its version; a self-contained
+        // application has the version in the core library it brings along.
+        var version = clr.Version.Major > 0 ? clr.Version.ToString()
+            : IsSelfContained(clr, runtimeDirectory) ? CoreLibraryVersion(runtimeDirectory)
+            : Path.GetFileName(runtimeDirectory);
+        return (clr.Flavor == ClrFlavor.Desktop ? $".NET Framework {version}" : $".NET {version}").TrimEnd();
+    }
+
+    private static string CoreLibraryVersion(string runtimeDirectory)
+    {
+        var file = Path.Combine(runtimeDirectory, "System.Private.CoreLib.dll");
+        return File.Exists(file) ? FileVersionInfo.GetVersionInfo(file).ProductVersion?.Split("-servicing")[0].Split('+')[0] ?? "" : "";
     }
 
     private static DateTimeOffset StartTime(int processId) => ProcessStart.Of(processId);

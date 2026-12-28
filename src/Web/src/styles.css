@@ -2632,6 +2632,39 @@ tr[aria-selected='true'] {
   overflow-wrap: anywhere;
 }
 
+/* Measuring the version of a server (PSCP-164): three steps, each a heading with what to do under it. */
+.measure,
+.measure__steps > li {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.measure__steps {
+  display: grid;
+  gap: 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.measure h4 {
+  margin: 0;
+  font-size: 14px;
+}
+.measure .button-secondary {
+  text-decoration: none;
+}
+.measure code {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  overflow-wrap: anywhere;
+}
+.measure__pid {
+  max-width: 260px;
+}
+.measure [role='status'] .actions-row {
+  align-items: center;
+  margin-top: 8px;
+}
+
 /* Integration status (PSCP-043): onboarding steps as a checklist, done steps quiet, open steps outlined. */
 .onboarding {
   margin: 8px 0 12px;

@@ -67,6 +67,7 @@ Każda tabela organizacji ma opis w `ProductScopes`. Test porównuje opis ze sch
 - Wspólne rejestry (zasady dowodów, zespoły) można czytać, ale nie zmieniać. Osoba na dyżurze może wskazać zastępstwo.
 - Opis zespołu i notatka przy zasadach dowodów są puste. To wolny tekst, w którym mogą paść nazwy innych produktów.
 - Nie dodaje produktów ani klientów, nie importuje instalacji i nie zatwierdza planu całej firmy.
+- Może zmierzyć wersję na serwerze swojej instalacji. Plik narzędzia nie należy do żadnej organizacji i jest dla wszystkich ten sam (PSCP-164, [docs/39](39_OPERATOR_MEASUREMENT.md)), a wynik wysyła token źródła, nie ta osoba.
 
 ## 6. Ograniczenia
 

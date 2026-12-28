@@ -31,9 +31,11 @@ public class RouteSecurityTests(PostgresApiFactory factory) : IClassFixture<Post
 
     /// <summary>
     /// Routes for a signed-in person before any tenant is chosen: the CSRF token, one's own memberships, accepting an
-    /// invitation, and the instance's version and release notes (PSCP-081, no tenant data).
+    /// invitation, the instance's version and release notes (PSCP-081) and its measuring tool (PSCP-164), neither with tenant data.
     /// </summary>
     private static readonly string[] SessionOnly = ["GET /api/v1/auth/csrf", "GET /api/v1/me", "GET /api/v1/system/release-notes",
+        // The measuring tool of this build (PSCP-164): the same files for everybody, no tenant data.
+        "GET /api/v1/measurement-tools", "GET /api/v1/measurement-tools/{platform}",
         "POST /api/v1/invitations/accept", "POST /api/v1/me/domain", "POST /api/v1/me/password", "POST /api/v1/system/release-notes/seen",
         // A person's own alert addresses (PSCP-091), the same in every organisation they belong to.
         "GET /api/v1/me/alert-contacts", "PUT /api/v1/me/alert-contacts/{channel}", "POST /api/v1/me/alert-contacts/{channel}/confirm",
