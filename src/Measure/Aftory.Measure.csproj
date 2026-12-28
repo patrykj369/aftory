@@ -5,9 +5,18 @@
     <AssemblyName>aftory-measure</AssemblyName>
     <RootNamespace>Aftory.Measure</RootNamespace>
     <Description>One-off operator measurement of a running .NET process: what assemblies it actually runs (FR-073). No agent, no network.</Description>
-    <!-- Operators copy one self-contained file to the server, published as described in docs/39. -->
     <IsPackable>false</IsPackable>
+    <!-- The files Aftory offers for download (PSCP-164, docs/39): one self-contained file for each platform, made by
+         "dotnet publish src/Measure -r <one of these>". The analyser for single files would tie the lock file to one SDK patch. -->
+    <RuntimeIdentifiers>win-x64;win-x86;linux-x64</RuntimeIdentifiers>
+    <PublishSelfContained>true</PublishSelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <EnableSingleFileAnalyzer>false</EnableSingleFileAnalyzer>
   </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Aftory.UnitTests" />
+  </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.Diagnostics.Runtime" />
   </ItemGroup>

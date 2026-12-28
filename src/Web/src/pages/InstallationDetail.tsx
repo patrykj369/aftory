@@ -23,6 +23,7 @@ import { AddForm } from '../components/AddForm';
 import { DeclaredVersionNote, DeclareVersionForm, type ReleasesClient } from '../components/DeclaredVersion';
 import { ExposurePanel } from '../components/Exposure';
 import { FleetPanel, type FleetClient } from '../components/FleetPanel';
+import { MeasureVersion, type MeasurementClient } from '../components/MeasureVersion';
 import { InstallationLifecyclePanel, type LifecycleClient } from '../components/ReleaseLifecycle';
 import { HistoryList, ReasonForm, TopologyBadge, UnitStatusBadge } from '../components/InstalledBase';
 import { MissingData } from '../components/MissingData';
@@ -78,12 +79,14 @@ export function InstallationDetail({
   client = defaultClient,
   lifecycle,
   fleet,
+  measurement,
 }: {
   tenant: Membership;
   installationId: string;
   client?: Api;
   lifecycle?: LifecycleClient;
   fleet?: FleetClient;
+  measurement?: MeasurementClient;
 }) {
   const { t, formatDateTime } = useI18n();
   const asked = useSearchParam('tab');
@@ -232,7 +235,9 @@ export function InstallationDetail({
                 declared={declared}
                 editable={editable && !decommissioned}
                 tenant={tenant}
+                installationExternalId={i.externalId}
                 client={client}
+                measurement={measurement}
                 onChanged={reload}
               />
             )}
@@ -467,7 +472,9 @@ function NodeTable({
   declared,
   editable,
   tenant,
+  installationExternalId,
   client,
+  measurement,
   onChanged,
 }: {
   productId: string;
@@ -476,11 +483,13 @@ function NodeTable({
   declared: Map<string, DeclaredVersion>;
   editable: boolean;
   tenant: Membership;
+  installationExternalId: string;
   client: Api;
+  measurement?: MeasurementClient;
   onChanged: () => void;
 }) {
   const { t } = useI18n();
-  const [acting, setActing] = useState<{ node: InstalledNode; action: 'edit' | 'version' | 'withdraw' | 'reinstate' } | null>(null);
+  const [acting, setActing] = useState<{ node: InstalledNode; action: 'measure' | 'edit' | 'version' | 'withdraw' | 'reinstate' } | null>(null);
   return (
     <>
       <div className="table-wrap">
@@ -525,6 +534,12 @@ function NodeTable({
                   {editable && (
                     <td className="cell-actions">
                       {n.status !== 'decommissioned' && (
+                        <button type="button" className="button-quiet" onClick={() => setActing({ node: n, action: 'measure' })}>
+                          {t('measureServer.open')}
+                          <span className="visually-hidden"> {n.externalId}</span>
+                        </button>
+                      )}
+                      {n.status !== 'decommissioned' && (
                         <button type="button" className="button-quiet" onClick={() => setActing({ node: n, action: 'edit' })}>
                           {t('edit.node')}
                           <span className="visually-hidden"> {n.externalId}</span>
@@ -550,6 +565,19 @@ function NodeTable({
           </tbody>
         </table>
       </div>
+      {acting?.action === 'measure' && (
+        <div className="subsection">
+          <MeasureVersion
+            key={acting.node.id}
+            tenant={tenant}
+            installationExternalId={installationExternalId}
+            nodeExternalId={acting.node.externalId}
+            client={measurement}
+            onSent={onChanged}
+            onClose={() => setActing(null)}
+          />
+        </div>
+      )}
       {acting?.action === 'version' && (
         <div className="subsection">
           <h3>

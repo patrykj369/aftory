@@ -179,6 +179,80 @@ public sealed class MeasureTests : IDisposable
         Assert.NotEqual(swapped.EventId, fresh.EventId);
     }
 
+    /// <summary>What .NET Framework says about an application domain, seen on Windows 11 (lab/measure-windows.ps1).</summary>
+    [Theory]
+    [InlineData("file:///C:/Apps/Vendor app #1 100%25/", @"C:\Apps\Vendor app #1 100%25\")]
+    [InlineData("file://server/share/app/", @"\\server\share\app\")]
+    [InlineData(@"C:\inetpub\site\", @"C:\inetpub\site\")]
+    [InlineData("file:///C:/Windows/System32/inetsrv/", null)]
+    [InlineData(@"c:\windows\system32\inetsrv\", null)]
+    [InlineData(@"C:\WindowsApps\vendor\", @"C:\WindowsApps\vendor\")]
+    [InlineData("", null)]
+    [InlineData(null, null)]
+    public void The_directory_of_an_application_domain_is_a_path_and_never_the_hosts_own(string? applicationBase, string? expected) =>
+        Assert.Equal(expected, ClrProcessReader.ApplicationDirectory(applicationBase, @"C:\Windows"));
+
+    [Fact]
+    public void A_shadow_copy_counts_as_the_application_although_IIS_keeps_it_under_the_framework()
+    {
+        var framework = Path.Combine(_app.FullName, "Microsoft.NET");
+        var copies = Directory.CreateDirectory(Path.Combine(framework, "Framework64", "v4.0.30319", "Temporary ASP.NET Files", "root", "assembly", "dl3"));
+        var copy = Path.Combine(copies.FullName, TargetDll);
+        File.Copy(Path.Combine(_app.FullName, TargetDll), copy);
+        var mvid = Release("app-b1").Artifacts.Single(a => a.Name == TargetDll).Mvid;
+        var snapshot = new ProcessSnapshot(1, DateTimeOffset.UtcNow.AddMinutes(1), ".NET Framework 4.8", [framework], [_app.FullName],
+            // The site's host is loaded twice, from the original and from the copy; the event names it once.
+            [new(copy, mvid), new(Path.Combine(_app.FullName, TargetDll), mvid), new(Path.Combine(framework, "mscorlib.dll"), Guid.NewGuid())], 0);
+
+        var artifacts = RuntimeObservation.Artifacts(snapshot, null);
+        Assert.Equal(["Aftory.Domain.dll", TargetDll], artifacts.Select(a => a.Name));
+        Assert.Equal((mvid, true, false), (artifacts[1].Mvid, artifacts[1].Loaded, artifacts[1].DiskChangedSinceStartup));
+    }
+
+    [Theory]
+    [InlineData(true, true, "aftory-measure-x86.exe")]
+    [InlineData(false, false, "aftory-measure.exe")]
+    [InlineData(true, false, null)]
+    [InlineData(false, true, null)]
+    public void Another_bitness_names_the_file_to_take(bool targetIs32Bit, bool toolIs64Bit, string? file)
+    {
+        var advice = ProcessArchitecture.Advice(7, targetIs32Bit, toolIs64Bit);
+        Assert.Equal(file is null, advice is null);
+        Assert.Contains(file ?? "", advice ?? "", StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_self_contained_application_is_measured_with_the_runtime_it_brings_along()
+    {
+        // The layout of "dotnet publish --self-contained": the host and the whole runtime next to the application.
+        var shared = Path.GetDirectoryName(typeof(object).Assembly.Location)!;
+        var version = Path.GetFileName(shared);
+        var hostfxr = Directory.EnumerateFiles(Path.Combine(shared, "..", "..", "..", "host", "fxr", version), "*hostfxr*").Single();
+        foreach (var file in Directory.EnumerateFiles(shared).Append(hostfxr))
+        {
+            File.Copy(file, Path.Combine(_app.FullName, Path.GetFileName(file)), overwrite: true);
+        }
+
+        await File.WriteAllTextAsync(Path.Combine(_app.FullName, "Aftory.MeasureTarget.runtimeconfig.json"),
+            $$$"""{"runtimeOptions":{"tfm":"net10.0","includedFrameworks":[{"name":"Microsoft.NETCore.App","version":"{{{version}}}"}]}}""");
+        // The runtime's own list of files says where the host finds it; the application itself needs no entry.
+        File.Move(Path.Combine(_app.FullName, "Microsoft.NETCore.App.deps.json"), Path.Combine(_app.FullName, "Aftory.MeasureTarget.deps.json"), overwrite: true);
+        var host = Path.Combine(_app.FullName, OperatingSystem.IsWindows() ? "Aftory.MeasureTarget.exe" : "Aftory.MeasureTarget");
+        File.Copy(Path.Combine(AppContext.BaseDirectory, Path.GetFileName(host)), host);
+
+        var process = Process.Start(new ProcessStartInfo(host) { RedirectStandardInput = true, RedirectStandardOutput = true, UseShellExecute = false })!;
+        _processes.Add(process);
+        Assert.Equal($"ready {process.Id}", await process.StandardOutput.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(30)));
+
+        var (exit, evt, error) = await MeasureAsync(process);
+        Assert.True(exit == 0, error);
+        Assert.Equal($".NET {version}", (string?)evt!["runtime"]);
+        var parsed = await ValidAsync(evt);
+        Assert.Contains(parsed.Artifacts, a => a.Name == "System.Private.CoreLib.dll");
+        var recognition = ReleaseRecognition.Recognise(parsed.Kind, parsed.Artifacts, [Release("app-b1")], null);
+        Assert.Equal((RecognitionStatus.Recognised, EvidenceQuality.VerifiedObservation), (recognition.Status, recognition.Quality));
+    }
+
     private sealed class Refusing : IProcessReader
     {
         public ProcessSnapshot Read(int processId) => throw new MeasurementException($"Process {processId}: access denied.");

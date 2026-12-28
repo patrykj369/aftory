@@ -11,6 +11,7 @@ the application shows it as text, never as HTML. Format and rules: docs/49 §6a.
 
 ### en
 
+- Measure version next to every server of an installation: download the measuring tool, copy a command that already names the installation and the server, and send the result from the same place. The tool now also reads applications that bring their own .NET, and .NET Framework applications without extra options. If the application is 32-bit, it says which file to take.
 - Access limited to chosen products: under Settings → Members, in an invitation or in a group rule, an administrator chooses which products a person sees. Lists, numbers, search, reports, exports, alerts and API tokens then leave out everything else, and each screen says so. Existing accounts see every product as before.
 - Enter by hand which version runs on a server: pick a release or type the version in, with the day it was installed. Aftory marks it as not confirmed and says when that version may be affected by a vulnerability. Only a measurement can confirm a fix.
 - Add customers, installations and servers by hand, step by step: start with a name and complete the rest later. Aftory suggests the identifiers, and the page of an installation lists what is still missing. The environment, who runs an installation and the type and role of a server can now be changed. Import from a file stays as the way for long lists.
@@ -46,6 +47,7 @@ the application shows it as text, never as HTML. Format and rules: docs/49 §6a.
 
 ### pl
 
+- „Zmierz wersję” przy każdym serwerze instalacji: pobierasz narzędzie do pomiaru, kopiujesz polecenie z wpisaną już instalacją i serwerem i w tym samym miejscu wysyłasz wynik. Narzędzie czyta teraz także aplikacje z własnym .NET oraz aplikacje .NET Framework bez dodatkowych opcji. Gdy aplikacja jest 32-bitowa, mówi, który plik wziąć.
 - Dostęp ograniczony do wybranych produktów: w Ustawienia → Członkowie, w zaproszeniu albo w regule grupy administrator wybiera, które produkty widzi dana osoba. Listy, liczby, wyszukiwarka, raporty, eksporty, alerty i tokeny API pomijają wtedy całą resztę, a każdy ekran o tym mówi. Dotychczasowe konta widzą wszystkie produkty jak dawniej.
 - Wersję działającą na serwerze można podać ręcznie: wybierz wydanie albo wpisz wersję, razem z datą instalacji. Aftory oznacza ją jako niepotwierdzoną i podpowiada, gdy ta wersja może być podatna. Naprawę może potwierdzić tylko pomiar.
 - Dodawanie klientów, instalacji i serwerów ręcznie, krok po kroku: zaczynasz od nazwy, a resztę uzupełniasz później. Aftory podpowiada identyfikatory, a strona instalacji pokazuje, czego jeszcze brakuje. Środowisko i opiekuna instalacji oraz typ i rolę serwera można teraz zmienić. Import z pliku zostaje dla długich list.
