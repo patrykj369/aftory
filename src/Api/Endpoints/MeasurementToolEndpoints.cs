@@ -3,6 +3,7 @@
 using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using Aftory.Api.Http;
+using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace Aftory.Api.Endpoints;
 
@@ -29,37 +30,38 @@ internal static class MeasurementToolEndpoints
 
     public static IEndpointRouteBuilder MapMeasurementToolEndpoints(this IEndpointRouteBuilder app)
     {
-        Map(app, "/api/v1/measurement-tools", "MeasurementTool", Measure);
-        Map(app, "/api/v1/connect-tools", "ConnectTool", Connect);
+        app.MapGet("/api/v1/measurement-tools", (IConfiguration configuration, CancellationToken ct) => ListAsync(Measure, configuration, ct))
+            .WithName("ListMeasurementTools").WithTags("Evidence sources").RequireAuthorization();
+        app.MapGet("/api/v1/measurement-tools/{platform}", (string platform, IConfiguration configuration) => File(Measure, platform, configuration))
+            .WithName("DownloadMeasurementTool").WithTags("Evidence sources").RequireAuthorization();
+        app.MapGet("/api/v1/connect-tools", (IConfiguration configuration, CancellationToken ct) => ListAsync(Connect, configuration, ct))
+            .WithName("ListConnectTools").WithTags("Evidence sources").RequireAuthorization();
+        app.MapGet("/api/v1/connect-tools/{platform}", (string platform, IConfiguration configuration) => File(Connect, platform, configuration))
+            .WithName("DownloadConnectTool").WithTags("Evidence sources").RequireAuthorization();
         return app;
     }
 
-    private static void Map(IEndpointRouteBuilder app, string path, string operation, (string Platform, string FileName)[] tools)
+    private static async Task<Ok<MeasurementToolsDto>> ListAsync((string Platform, string FileName)[] tools, IConfiguration configuration, CancellationToken ct)
     {
-        app.MapGet(path, async (IConfiguration configuration, CancellationToken ct) =>
+        var items = new List<MeasurementToolDto>();
+        foreach (var (platform, name) in tools)
+        {
+            var file = new FileInfo(Path.Combine(Folder(configuration), name));
+            if (file.Exists)
             {
-                var items = new List<MeasurementToolDto>();
-                foreach (var (platform, name) in tools)
-                {
-                    var file = new FileInfo(Path.Combine(Folder(configuration), name));
-                    if (file.Exists)
-                    {
-                        items.Add(new(platform, name, file.Length, await HashAsync(file.FullName, ct)));
-                    }
-                }
+                items.Add(new(platform, name, file.Length, await HashAsync(file.FullName, ct)));
+            }
+        }
 
-                return TypedResults.Ok(new MeasurementToolsDto(items));
-            })
-            .WithName($"List{operation}s").WithTags("Evidence sources").RequireAuthorization();
+        return TypedResults.Ok(new MeasurementToolsDto(items));
+    }
 
-        app.MapGet(path + "/{platform}", IResult (string platform, IConfiguration configuration) =>
-            {
-                // The name comes from the list above, never from the address.
-                var name = tools.FirstOrDefault(t => t.Platform == platform).FileName;
-                var file = name is null ? null : Path.GetFullPath(Path.Combine(Folder(configuration), name));
-                return file is null || !File.Exists(file) ? Problems.NotFound() : TypedResults.PhysicalFile(file, "application/octet-stream", name);
-            })
-            .WithName($"Download{operation}").WithTags("Evidence sources").RequireAuthorization();
+    private static IResult File((string Platform, string FileName)[] tools, string platform, IConfiguration configuration)
+    {
+        // The name comes from the list above, never from the address.
+        var name = tools.FirstOrDefault(t => t.Platform == platform).FileName;
+        var file = name is null ? null : Path.GetFullPath(Path.Combine(Folder(configuration), name));
+        return file is null || !System.IO.File.Exists(file) ? Problems.NotFound() : TypedResults.PhysicalFile(file, "application/octet-stream", name);
     }
 
     /// <summary>Filled by the container image; a build from source has no files and the list is empty.</summary>
@@ -73,7 +75,7 @@ internal static class MeasurementToolEndpoints
             return known;
         }
 
-        await using var stream = File.OpenRead(path);
+        await using var stream = System.IO.File.OpenRead(path);
         return Hashes[path] = Convert.ToHexStringLower(await SHA256.HashDataAsync(stream, ct));
     }
 }

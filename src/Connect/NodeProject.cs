@@ -158,7 +158,8 @@ internal sealed partial class NodeProject : IProject
     public ProcessStartInfo Start(Built built, SetupCode code)
     {
         var info = Tool.Info("node", [.. _options, _entry], built.Directory);
-        info.Environment["PORT"] = FreePort().ToString(System.Globalization.CultureInfo.InvariantCulture);
+        // Any free port, chosen by the system, so the application does not collide with the one the developer has running.
+        info.Environment["PORT"] = "0";
         return info;
     }
 
@@ -292,13 +293,6 @@ internal sealed partial class NodeProject : IProject
         {
             throw new ConnectException($"npm {arguments[0]} failed:\n{result.Tail()}");
         }
-    }
-
-    private static int FreePort()
-    {
-        using var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
-        listener.Start();
-        return ((System.Net.IPEndPoint)listener.LocalEndpoint).Port;
     }
 
     private string Join(string file) => System.IO.Path.Combine(Folder, file);

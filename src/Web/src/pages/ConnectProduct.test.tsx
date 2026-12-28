@@ -83,7 +83,7 @@ function server(over: Partial<ConnectClient> = {}, earlier: { sources?: Source[]
       credentials[id] = [credential];
       return Promise.resolve({ credential, token: `token-${id}` });
     }),
-    revokeCredential: vi.fn((_t: string, _id: string, _credential: string) => Promise.resolve({} as SourceCredential)),
+    revokeCredential: vi.fn<ConnectClient['revokeCredential']>(() => Promise.resolve({} as SourceCredential)),
     listObservations: vi.fn(() => Promise.resolve<Observation[]>([])),
     getEvidencePolicy: vi.fn(() =>
       Promise.resolve({ current: { revision: 4, runtimeMethods: ['other'], note: null } as unknown as EvidencePolicy, history: [] }),

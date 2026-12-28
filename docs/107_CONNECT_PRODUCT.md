@@ -39,6 +39,7 @@ Program nie ma wersji dla macOS.
 - Gdy budowanie się nie uda, wszystkie pliki wracają co do bajta.
 - Buduje poza projektem, w katalogu tymczasowym, który potem usuwa. Dla .NET to `dotnet publish`, dla Node.js kopia projektu, `npm ci` i `npm run build`.
 - Drugie uruchomienie niczego nie dopisuje.
+- Program uruchamia tylko `dotnet`, `node` i `npm` z tego komputera oraz zbudowaną aplikację. Nic z odpowiedzi Aftory ani z kodu podłączenia nie wybiera, co zostanie uruchomione (T-SEC-08, ADR-042).
 
 ## 4. Co trafia do Aftory
 
