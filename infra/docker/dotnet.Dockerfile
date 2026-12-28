@@ -30,13 +30,18 @@ ARG AFTORY_REVISION=
 RUN dotnet publish src/${PROJECT}/Aftory.${PROJECT}.csproj -c Release --no-restore -o /app /p:UseAppHost=false \
     ${AFTORY_VERSION:+/p:Version=$AFTORY_VERSION} ${AFTORY_REVISION:+/p:SourceRevisionId=$AFTORY_REVISION}
 
-# The measuring tool customers download from the application (PSCP-164, docs/39): one file for each platform, only in the API.
+# The programs people download from the application, one file for each platform, only in the API: aftory-measure for a
+# customer's server (PSCP-164, docs/39) and aftory-connect for a developer's computer (PSCP-165, docs/107).
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS tools
 ARG PROJECT
 WORKDIR /src
-COPY global.json Directory.Build.props Directory.Packages.props .editorconfig ./
+COPY global.json Directory.Build.props Directory.Packages.props .editorconfig LICENSE.md ./
 COPY src/Observation src/Observation
 COPY src/Measure src/Measure
+COPY src/Emitter src/Emitter
+COPY src/Collector src/Collector
+COPY src/CollectorNode src/CollectorNode
+COPY src/Connect src/Connect
 ARG AFTORY_VERSION=
 ARG AFTORY_REVISION=
 RUN --mount=type=secret,id=build_ca,required=false \
@@ -47,6 +52,13 @@ RUN --mount=type=secret,id=build_ca,required=false \
       dotnet publish src/Measure/Aftory.Measure.csproj -c Release -r "$platform" --no-restore -o "/out/$platform" \
         ${AFTORY_VERSION:+/p:Version=$AFTORY_VERSION} ${AFTORY_REVISION:+/p:SourceRevisionId=$AFTORY_REVISION} || exit 1; \
     done && \
+    dotnet restore src/Connect/Aftory.Connect.csproj --locked-mode && \
+    for platform in win-x64 linux-x64; do \
+      dotnet publish src/Connect/Aftory.Connect.csproj -c Release -r "$platform" --no-restore -o "/out/connect-$platform" \
+        ${AFTORY_VERSION:+/p:Version=$AFTORY_VERSION} ${AFTORY_REVISION:+/p:SourceRevisionId=$AFTORY_REVISION} || exit 1; \
+    done && \
+    mv /out/connect-win-x64/aftory-connect.exe /tools/aftory-connect.exe && \
+    mv /out/connect-linux-x64/aftory-connect /tools/aftory-connect && \
     mv /out/win-x64/aftory-measure.exe /tools/aftory-measure.exe && \
     mv /out/win-x86/aftory-measure.exe /tools/aftory-measure-x86.exe && \
     mv /out/linux-x64/aftory-measure /tools/aftory-measure && chmod 644 /tools/*

@@ -9,6 +9,7 @@ import { questionHref } from '../api/questions';
 import { ProductLifecyclePanel, type LifecycleClient } from '../components/ReleaseLifecycle';
 import { useI18n } from '../i18n/I18nProvider';
 import { Link } from '../router';
+import { canConnect } from './ConnectProduct';
 import { canEditRegistry } from './Products';
 import { ReleaseDiscoveryPanel, type DiscoveryClient } from './ReleaseDiscovery';
 
@@ -105,6 +106,7 @@ export function ProductDetail({
   }
 
   const p = product.value;
+  const connects = !p.archived && canConnect(tenant);
   return (
     <>
       <header className="page-header">
@@ -134,7 +136,12 @@ export function ProductDetail({
             </dd>
           </div>
         </dl>
-        <p>
+        <p className="actions-row">
+          {connects && (
+            <Link href={`/products/${p.id}/connect`} className="button-secondary">
+              {t('connect.start')}
+            </Link>
+          )}
           <Link href={questionHref('affected_customers', { productId: p.id })}>{t('questions.q.affected_customers')}</Link>
         </p>
       </header>
@@ -154,7 +161,11 @@ export function ProductDetail({
             {t('product.failed')}
           </p>
         )}
-        {releases.kind === 'ready' && releases.value.items.length === 0 && <p className="hint">{t('product.noReleases')}</p>}
+        {releases.kind === 'ready' && releases.value.items.length === 0 && (
+          <p className="hint">
+            {t('product.noReleases')} {connects && <Link href={`/products/${p.id}/connect`}>{t('connect.none')}</Link>}
+          </p>
+        )}
         {releases.kind === 'ready' && releases.value.items.length > 0 && (
           <div className="table-wrap">
             <table className="table table--stack">

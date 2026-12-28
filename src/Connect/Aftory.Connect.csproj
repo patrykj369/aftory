@@ -20,7 +20,7 @@
     <InternalsVisibleTo Include="Aftory.IntegrationTests" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="../Emitter/Aftory.Emitter.csproj" />
+    <ProjectReference Include="../Emitter/Aftory.Emitter.csproj" GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained;PublishSelfContained" />
     <ProjectReference Include="../Measure/Aftory.Measure.csproj" />
     <!-- Built first because its package travels inside this program. -->
     <ProjectReference Include="../Collector/Aftory.Collector.csproj" ReferenceOutputAssembly="false" />

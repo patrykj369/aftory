@@ -195,6 +195,8 @@ Generowana z `EndpointDataSource` działającej aplikacji. „all roles” = ka�
 | POST | `/api/v1/campaigns/{campaignId:guid}/scope/include` | administrator, security-manager, operator | w swoich produktach | — |
 | GET | `/api/v1/campaigns/{campaignId:guid}/status-history` | all roles | w swoich produktach | odczyt |
 | POST | `/api/v1/campaigns/{campaignId:guid}/tasks` | administrator, security-manager, operator | w swoich produktach | — |
+| GET | `/api/v1/connect-tools` | sesja, bez tenanta | — | — |
+| GET | `/api/v1/connect-tools/{platform}` | sesja, bez tenanta | — | — |
 | GET | `/api/v1/cra-candidates` | all roles | w swoich produktach | odczyt |
 | GET | `/api/v1/cra-cases` | all roles | w swoich produktach | odczyt |
 | POST | `/api/v1/cra-cases` | administrator, security-manager | w swoich produktach | — |
@@ -288,6 +290,7 @@ Generowana z `EndpointDataSource` działającej aplikacji. „all roles” = ka�
 | GET | `/api/v1/installations/{installationId:guid}/topology-observations` | all roles | w swoich produktach | odczyt |
 | POST | `/api/v1/installations/{installationId:guid}/topology-observations` | administrator, security-manager, operator | w swoich produktach | — |
 | POST | `/api/v1/integration/installed-base` | poświadczenie źródła (Bearer) | — | — |
+| GET | `/api/v1/integration/observations/latest` | poświadczenie źródła (Bearer) | — | — |
 | POST | `/api/v1/integration/products/{productExternalId}/releases` | poświadczenie źródła (Bearer) | — | — |
 | POST | `/api/v1/integration/products/{productExternalId}/releases/{releaseExternalId}/sbom-imports` | poświadczenie źródła (Bearer) | — | — |
 | GET | `/api/v1/integration/source` | poświadczenie źródła (Bearer) | — | — |

@@ -278,7 +278,7 @@ public class IntegrationStatusTests(PostgresApiFactory factory) : IClassFixture<
 
     /// <summary>
     /// T-SEC-08: what a source credential can reach is a short, fixed list, and every entry sends data to Aftory or reads
-    /// the source's own status. Nothing gives a source, or anyone through it, something to execute.
+    /// the source's own status and its own newest event. Nothing gives a source, or anyone through it, something to execute.
     /// </summary>
     [Fact]
     public void The_integration_surface_only_receives_data()
@@ -288,6 +288,7 @@ public class IntegrationStatusTests(PostgresApiFactory factory) : IClassFixture<
             .Where(r => r.Pattern.StartsWith("/api/v1/integration/", StringComparison.Ordinal) || r.Pattern.StartsWith("/api/v1/ingest/", StringComparison.Ordinal))
             .Select(r => $"{string.Join(",", r.Methods)} {r.Pattern}").Order(StringComparer.Ordinal).ToList();
         Assert.Equal([
+            "GET /api/v1/integration/observations/latest",
             "GET /api/v1/integration/source",
             "POST /api/v1/ingest/events",
             "POST /api/v1/ingest/events/dry-run",

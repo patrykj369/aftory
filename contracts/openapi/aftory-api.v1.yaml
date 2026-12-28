@@ -192,6 +192,42 @@ paths:
             application/octet-stream: { schema: { type: string, format: binary } }
         default: { $ref: '#/components/responses/Problem' }
 
+  /connect-tools:
+    get:
+      tags: [Evidence sources]
+      operationId: listConnectTools
+      summary: >-
+        The aftory-connect files that come with this build (PSCP-165, docs/107), with size and SHA-256. A build from source
+        has none and the list is empty. Any signed-in user; no tenant data.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-165
+      responses:
+        '200':
+          description: Files for download
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MeasurementTools' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /connect-tools/{platform}:
+    get:
+      tags: [Evidence sources]
+      operationId: downloadConnectTool
+      summary: One aftory-connect file, run by a developer in the directory of their own project. Any signed-in user.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-165
+      parameters:
+        - name: platform
+          in: path
+          required: true
+          schema: { enum: [win-x64, linux-x64] }
+      responses:
+        '200':
+          description: The file
+          content:
+            application/octet-stream: { schema: { type: string, format: binary } }
+        default: { $ref: '#/components/responses/Problem' }
+
   /license:
     get:
       tags: [System]
@@ -6721,6 +6757,26 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         default: { $ref: '#/components/responses/Problem' }
 
+  /integration/observations/latest:
+    get:
+      tags: [Evidence]
+      operationId: getIntegrationLatestObservation
+      summary: >-
+        For an integration: what became of the newest observation this very source sent, so a program can tell a person
+        whether the measurement counts (PSCP-165). Nothing of any other source. A user session is not accepted here.
+      security:
+        - integration: []
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-165
+      responses:
+        '200':
+          description: The newest observation of the calling source, or null when it has sent none
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IntegrationLatestObservation' }
+        '401': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
   /integration/installed-base:
     post:
       tags: [Installed base]
@@ -12963,6 +13019,31 @@ components:
         credentialPrefix: { type: string }
         credentialExpiresAt: { type: [string, 'null'], format: date-time }
         acceptsObservations: { type: boolean }
+
+    IntegrationLatestObservation:
+      type: object
+      required: [observation]
+      properties:
+        observation:
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [eventId, receivedAt, validation, validationReasons, recognition]
+              properties:
+                eventId: { type: string }
+                receivedAt: { type: string, format: date-time }
+                validation: { enum: [pending, accepted, quarantined, rejected] }
+                validationReasons: { type: array, items: { type: string } }
+                recognition:
+                  oneOf:
+                    - type: 'null'
+                    - type: object
+                      required: [status, releaseExternalId, quality, reasons]
+                      properties:
+                        status: { enum: [recognised, unknown, ambiguous, not_applicable] }
+                        releaseExternalId: { type: [string, 'null'] }
+                        quality: { type: string }
+                        reasons: { type: array, items: { type: string } }
 
     SecurityState:
       description: State of one vulnerability on a node or installation, computed by the backend only (docs/05).

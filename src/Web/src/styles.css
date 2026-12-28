@@ -2646,6 +2646,7 @@ tr[aria-selected='true'] {
   padding: 0;
   list-style: none;
 }
+.measure h3,
 .measure h4 {
   margin: 0;
   font-size: 14px;
@@ -2663,6 +2664,20 @@ tr[aria-selected='true'] {
 .measure [role='status'] .actions-row {
   align-items: center;
   margin-top: 8px;
+}
+
+/* Connecting a product (PSCP-165): the code is long and only copied, never read. */
+.connect__code {
+  max-height: 88px;
+  overflow-y: auto;
+}
+.connect__done {
+  margin: 0;
+  color: var(--verified);
+  font-weight: 600;
+}
+.connect__end {
+  align-items: center;
 }
 
 /* Integration status (PSCP-043): onboarding steps as a checklist, done steps quiet, open steps outlined. */

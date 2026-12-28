@@ -383,15 +383,17 @@ public class ProductPermissionLeakTests(LimitedMemberWorld world) : IClassFixtur
     ];
 
     /// <summary>
-    /// The measuring tool (PSCP-164) belongs to no organisation, so its paths have no product limit. That is right only as long as the
+    /// The programs for download (PSCP-164, PSCP-165) belong to no organisation, so their paths have no product limit. That is right only as long as the
     /// answer is the same for everybody.
     /// </summary>
     [Fact]
-    public async Task The_measuring_tool_is_the_same_for_a_limited_member()
+    public async Task The_programs_for_download_are_the_same_for_a_limited_member()
     {
         Directory.CreateDirectory(world.Factory.ToolPath);
         await File.WriteAllTextAsync(Path.Combine(world.Factory.ToolPath, "aftory-measure.exe"), "the tool");
-        foreach (var path in new[] { "/api/v1/measurement-tools", "/api/v1/measurement-tools/win-x64", "/api/v1/measurement-tools/linux-x64" })
+        await File.WriteAllTextAsync(Path.Combine(world.Factory.ToolPath, "aftory-connect.exe"), "the other tool");
+        foreach (var path in new[] { "/api/v1/measurement-tools", "/api/v1/measurement-tools/win-x64", "/api/v1/measurement-tools/linux-x64",
+                     "/api/v1/connect-tools", "/api/v1/connect-tools/win-x64", "/api/v1/connect-tools/linux-x64" })
         {
             var limited = await SendAsync(world.Limited, "GET", path);
             Assert.Equal(path.EndsWith("linux-x64", StringComparison.Ordinal) ? HttpStatusCode.NotFound : HttpStatusCode.OK, limited.Status);
