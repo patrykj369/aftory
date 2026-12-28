@@ -28,7 +28,12 @@ public sealed class ConnectTests : IDisposable
     {
         var json = new JsonObject
         {
-            ["url"] = url, ["product"] = "shop", ["installation"] = "own-test-shop", ["node"] = "my-computer", ["build"] = "aft_src_build", ["runtime"] = "aft_src_runtime",
+            ["url"] = url,
+            ["product"] = "shop",
+            ["installation"] = "own-test-shop",
+            ["node"] = "my-computer",
+            ["build"] = "aft_src_build",
+            ["runtime"] = "aft_src_runtime",
             ["lang"] = "pl",
         };
         if (without is not null)

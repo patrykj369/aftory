@@ -97,7 +97,13 @@ public sealed class ConnectTests : IClassFixture<PostgresApiFactory>, IAsyncLife
         var runtime = await SourceAsync("Shop test", "collector", "runtime", installation);
         var json = JsonSerializer.SerializeToUtf8Bytes(new
         {
-            url = _aftory.GetLeftPart(UriPartial.Authority), product = "shop", installation = "own-shop-test", node = "my-computer", build, runtime, lang = language,
+            url = _aftory.GetLeftPart(UriPartial.Authority),
+            product = "shop",
+            installation = "own-shop-test",
+            node = "my-computer",
+            build,
+            runtime,
+            lang = language,
         });
         return SetupCode.Prefix + Convert.ToBase64String(json).TrimEnd('=').Replace('+', '-').Replace('/', '_');
     }
@@ -245,9 +251,11 @@ public sealed class ConnectTests : IClassFixture<PostgresApiFactory>, IAsyncLife
         {
             Content = JsonContent.Create(new
             {
-                runtimeValidityHours = p["runtimeValidityHours"]!.GetValue<int>(), futureToleranceSeconds = p["futureToleranceSeconds"]!.GetValue<int>(),
+                runtimeValidityHours = p["runtimeValidityHours"]!.GetValue<int>(),
+                futureToleranceSeconds = p["futureToleranceSeconds"]!.GetValue<int>(),
                 conflictWindowMinutes = p["conflictWindowMinutes"]!.GetValue<int>(),
-                runtimeMethods = p["runtimeMethods"]!.AsArray().Select(m => m!.GetValue<string>()).Append(NodeMethod).ToArray(), note = "Node.js",
+                runtimeMethods = p["runtimeMethods"]!.AsArray().Select(m => m!.GetValue<string>()).Append(NodeMethod).ToArray(),
+                note = "Node.js",
             }),
         };
         put.Headers.IfMatch.Add(policy.Headers.ETag!);
