@@ -4,6 +4,8 @@
 # Started by hand (Actions → Release → Run workflow):
 #   with a version, e.g. 0.1.0-rc.1 or 0.1.0, on main: ends in a DRAFT release that only the owner sees.
 #     Customers can download it after the owner presses "Publish release"; GitHub creates the tag v<version> then.
+#   with a version, e.g. 0.1.1, on release/0.1: the same for fixes alone, without what main got since 0.1.0
+#     (PSCP-135, docs/49 §7a). scripts/release-source.sh says what may be released from where.
 #   without a version: a trial. The packages stay with the run for 7 days and nothing is released.
 # A pull request that changes the packaging gets the same trial.
 #
@@ -29,6 +31,7 @@ on:
       - scripts/host-test.sh
       - scripts/image-scan.sh
       - scripts/release-notes.sh
+      - scripts/release-source.sh
       - scripts/release.sh
 
 permissions:
@@ -54,29 +57,30 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
       release: ${{ steps.version.outputs.release }}
+      newest: ${{ steps.version.outputs.newest }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0 # release-source.sh compares the branch with the tags and with main
       - name: Check the version
         id: version
         env:
           REQUESTED: ${{ inputs.version }}
-          GH_TOKEN: ${{ github.token }}
         run: |
           if [ -z "$REQUESTED" ]; then
             { echo "version=0.0.0-trial.$GITHUB_RUN_NUMBER"; echo "release=false"; } >> "$GITHUB_OUTPUT"
             echo "Trial build 0.0.0-trial.$GITHUB_RUN_NUMBER; nothing will be released." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          if [ "$GITHUB_REF" != refs/heads/main ]; then
-            echo "::error::A release is built from main only, not from $GITHUB_REF_NAME."; exit 1
+          if [ "$GITHUB_REF_TYPE" != branch ]; then
+            echo "::error::A release is built from a branch, not from the tag $GITHUB_REF_NAME."; exit 1
           fi
+          scripts/release-source.sh "$REQUESTED" "$GITHUB_REF_NAME" | tee "$RUNNER_TEMP/source.txt" ||
+            { echo "::error::$REQUESTED cannot be released from $GITHUB_REF_NAME; the log says why (docs/49 §7a)."; exit 1; }
           scripts/release.sh "$REQUESTED" --check
-          tags="$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/v$REQUESTED" --jq '.[].ref')"
-          if grep -qxF "refs/tags/v$REQUESTED" <<<"$tags"; then
-            echo "::error::Version $REQUESTED is already released. Released versions never change; take the next number."; exit 1
-          fi
+          sed 's/^/    /' "$RUNNER_TEMP/source.txt" >> "$GITHUB_STEP_SUMMARY"
+          tail -1 "$RUNNER_TEMP/source.txt" >> "$GITHUB_OUTPUT" # newest=true or newest=false
           { echo "version=$REQUESTED"; echo "release=true"; } >> "$GITHUB_OUTPUT"
 
   gate:
@@ -228,7 +232,9 @@ jobs:
   draft:
     name: Draft release
     needs: [prepare, host-test, package, first-day]
-    if: needs.prepare.outputs.release == 'true' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    if: >-
+      needs.prepare.outputs.release == 'true' && github.event_name == 'workflow_dispatch' &&
+      (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/'))
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -252,6 +258,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           VERSION: ${{ needs.prepare.outputs.version }}
+          NEWEST: ${{ needs.prepare.outputs.newest }}
         run: |
           tag="v$VERSION"
           # A draft from an earlier run of this version gives way; a published release is never touched.
@@ -264,3 +271,6 @@ jobs:
           if [[ "$VERSION" == *-* ]]; then options+=(--prerelease); fi
           url="$(gh release create "$tag" "${options[@]}" release/*)"
           echo "Draft ready: $url. Customers see it after you press **Publish release**." >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$NEWEST" == false && "$VERSION" != *-* ]]; then
+            echo "A higher version is already out: untick **Set as the latest release** before you publish." >> "$GITHUB_STEP_SUMMARY"
+          fi

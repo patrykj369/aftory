@@ -202,6 +202,7 @@ try {
         Write-Host 'Only the release workflow, standard runners, pinned actions.'
         return $true
     }
+    Skip-Step 'what may be released from which branch (PSCP-135)' 'Linux only'
     Invoke-Step 'SPDX headers' {
         $files = git ls-files --cached --others --exclude-standard -- 'src/**/*.cs' 'src/**/*.ts' 'src/**/*.tsx' 'tests/**/*.cs' 'scripts/*' 'contracts/test/*' 'contracts/collector/*' 'contracts/openapi/*' 'lab/**/*.cs' 'src/**/*.java' 'src/**/pom.xml' 'lab/**/*.java' 'lab/**/pom.xml' 'src/**/*.py' 'src/**/pyproject.toml' 'lab/**/*.py' 'src/**/*.js' 'src/**/*.mjs' 'lab/**/*.mjs' 'lab/**/*.cjs' 'src/**/*.php' 'src/CollectorPhp/bin/*' 'lab/**/*.php' 'src/**/*.c' 'src/**/*.h' 'src/**/*.cpp' 'src/**/CMakeLists.txt' 'lab/**/*.cpp' 'lab/**/CMakeLists.txt' 'src/**/*.go' 'src/**/go.mod' 'lab/**/*.go' 'src/**/*.rs' 'src/**/Cargo.toml' 'lab/**/*.rs' 'deploy/portal/*' 'src/Web/*.html' 'src/Web/*.ts' 'infra/docker/*.Dockerfile' |
             Where-Object { $_ -notmatch '/Migrations/.*Designer\.cs$' }

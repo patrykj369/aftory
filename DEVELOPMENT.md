@@ -125,6 +125,7 @@ Flagi: `-SkipIntegration` / `--skip-integration` (bez Dockera), `-SkipSecrets` /
 | licencje | `artifacts/licenses.md` z SBOM; licencje copyleft i niekomercyjne wymagają decyzji właściciela | licencji wymagającej decyzji |
 | sekrety | gitleaks: cała historia git oraz `src/` i `tests/` | wykryciu sekretu |
 | ADR-037 | w `.github/workflows` tylko `release.yml`, akcje przypięte SHA, runner `ubuntu-24.04` | innym workflow, nieprzypiętej akcji, innym runnerze |
+| gałęzie wydań | `scripts/release-source.test.sh`: co wolno wydać z `main`, a co z `release/x.y` (docs/49 §7a); `check.ps1` pomija ten krok | złej decyzji skryptu w którymkolwiek przypadku |
 | SPDX | nagłówek `PolyForm-Noncommercial-1.0.0` w plikach źródłowych | brakującym nagłówku |
 
 Pliki ignorowane przez git (np. `infra/compose/.env`) nie są skanowane, bo z założenia zawierają lokalne hasła. Uruchom kontrolę po commicie, wtedy nowe pliki są objęte skanem historii.

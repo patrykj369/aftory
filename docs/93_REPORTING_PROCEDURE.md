@@ -58,13 +58,14 @@ Gdy podatność jest **już wykorzystywana**, najpierw wyślij wczesne ostrzeże
 2. **Odtwórz** na instalacji z danymi syntetycznymi. Zapisz wersje, których to dotyczy.
 3. **Oceń**: CVSS, co zyskuje atakujący, czy da się to wykorzystać przy instalacji zgodnej z instrukcją. Sprawdź tabelę z §2 jeszcze raz.
 4. **Otwórz szkic komunikatu** na GitHubie (Security, Advisories, New draft). Szkic i prywatna kopia repozytorium nie są publiczne. Poprawki nie wypychaj wcześniej na publiczną gałąź, bo sama zmiana zdradza podatność.
-5. **Napraw** z testem, który bez poprawki nie przechodzi, i podnieś ostatnią liczbę wersji. Workflow buduje tylko z `main`, więc do wydania wejdzie też wszystko, co scalono od poprzedniego. Przejrzyj tę listę; osobna gałąź wydania to PSCP-135.
+5. **Napraw** z testem, który bez poprawki nie przechodzi, i podnieś ostatnią liczbę wersji. Poprawka powstaje na gałęzi `release/x.y` założonej od tagu ostatniego wydania, więc nie ciągnie za sobą nowych funkcji ([docs/49 §7a](49_SELF_HOSTED.md)).
 6. **Sprawdź lokalnie**, zanim cokolwiek stanie się publiczne: `scripts/check.sh`, `scripts/release.sh`, `scripts/host-test.sh`. W prywatnej kopii na GitHubie nie działają Actions, więc nikt tego za Ciebie nie uruchomi.
 7. **Wydaj** w jednym posiedzeniu. Scalenie ujawnia poprawkę, a paczka powstaje dopiero po około 30 minutach:
     1. Przygotuj wcześniej: tekst komunikatu, e-mail z §5 i listę odbiorców.
     2. W `CHANGELOG.md` napisz tylko „Poprawka bezpieczeństwa, szczegóły w komunikacie” (EN i PL), bo ten plik staje się publiczny przed paczką.
-    3. Scal poprawkę, uruchom workflow Release, przejrzyj szkic i opublikuj wydanie.
+    3. Scal poprawkę do `release/x.y`, uruchom workflow Release na tej gałęzi, przejrzyj szkic i opublikuj wydanie.
     4. Od razu opublikuj komunikat. Numer CVE nie jest do tego potrzebny, można o niego poprosić także później. Publikacja usuwa prywatną kopię repozytorium.
+    5. Tego samego dnia przenieś poprawkę do `main` (docs/49 §7a, krok 5). Bez tego workflow nie wyda następnej wersji z `main`.
 8. **Powiadom** firmy z licencją e-mailem w dniu wydania: czego dotyczy, które wersje, co zrobić, do kiedy. Tekst z §5. Adresy są w e-mailach potwierdzających licencję; prowadź ich listę poza repozytorium od pierwszej licencji. Użytkownicy bez umowy dostają tylko komunikat publiczny, bo Aftory nie wie, kto je pobrał.
 9. **Zamknij**: raport końcowy, jeśli było zgłoszenie, wpis w docs/92 §6 i wniosek, czy trzeba zmienić test lub kontrolę.
 
@@ -118,7 +119,7 @@ Zmyślony przypadek: osoba z rolą „Tylko odczyt” może zatwierdzić ocenę 
 | §3.7 | `scripts/release.sh 0.1.1-rc.1 --check` i notatka wydania | Numer i sekcja `CHANGELOG.md` przyjęte. Paczki nie budowano |
 | §5 | Wypełniony tekst powiadomienia | Brakowało sposobu aktualizacji z pobranej paczki |
 
-Próba zmieniła procedurę: ostrzeżenie idzie przed odtworzeniem błędu, sprawdzanie odbywa się lokalnie, wydanie w jednym posiedzeniu, a lista firm powstaje od pierwszej licencji. Jedna luka wymaga zmiany workflow: po wydaniu `main` zawiera nowe funkcje, więc sama poprawka bezpieczeństwa nie da się wydać bez nich (PSCP-135).
+Próba zmieniła procedurę: ostrzeżenie idzie przed odtworzeniem błędu, sprawdzanie odbywa się lokalnie, wydanie w jednym posiedzeniu, a lista firm powstaje od pierwszej licencji. Jedna luka wymaga zmiany workflow: po wydaniu `main` zawiera nowe funkcje, więc sama poprawka bezpieczeństwa nie dała się wydać bez nich. Rozwiązuje to gałąź `release/x.y` (PSCP-135, [docs/49 §7a](49_SELF_HOSTED.md)).
 
 Nie sprawdzono: skrzynki pocztowej, konta EU Login, formularza ENISA, prywatnej kopii repozytorium i czasu reakcji człowieka.
 
