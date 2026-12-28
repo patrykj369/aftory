@@ -1,0 +1,42 @@
+<!-- SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>aftory-connect</AssemblyName>
+    <RootNamespace>Aftory.Connect</RootNamespace>
+    <Description>Connects a vendor's own project to Aftory: shows the changes, makes them after a yes, registers the build and takes the first measurement (PSCP-165, docs/107).</Description>
+    <IsPackable>false</IsPackable>
+    <!-- Offered for download like aftory-measure (docs/39): "dotnet publish src/Connect -r <one of these>" makes one file. -->
+    <RuntimeIdentifiers>win-x64;linux-x64</RuntimeIdentifiers>
+    <PublishSelfContained>true</PublishSelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <EnableSingleFileAnalyzer>false</EnableSingleFileAnalyzer>
+    <!-- aftory-emit and aftory-measure are programs too; here they are only libraries. -->
+    <ValidateExecutableReferencesMatchSelfContained>false</ValidateExecutableReferencesMatchSelfContained>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Aftory.UnitTests" />
+    <InternalsVisibleTo Include="Aftory.IntegrationTests" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Emitter/Aftory.Emitter.csproj" />
+    <ProjectReference Include="../Measure/Aftory.Measure.csproj" />
+    <!-- Built first because its package travels inside this program. -->
+    <ProjectReference Include="../Collector/Aftory.Collector.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The Collector SDK for Node.js, exactly the files its package.json publishes. -->
+    <EmbeddedResource Include="../CollectorNode/package.json;../CollectorNode/index.js;../CollectorNode/index.d.ts" LogicalName="node/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../CollectorNode/lib/*.js" LogicalName="node/lib/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../CollectorNode/bin/*.js" LogicalName="node/bin/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../../LICENSE.md" LogicalName="node/LICENSE.md" />
+  </ItemGroup>
+  <!-- The packages exist only once the projects above are built, so they are added here and not in an ItemGroup. -->
+  <Target Name="AddCollectorPackages" AfterTargets="ResolveProjectReferences" BeforeTargets="AssignTargetPaths;PrepareResourceNames">
+    <ItemGroup>
+      <EmbeddedResource Include="../Collector/bin/$(Configuration)/Aftory.Collector.$(Version).nupkg" LogicalName="nuget/Aftory.Collector.$(Version).nupkg" />
+      <EmbeddedResource Include="../Observation/bin/$(Configuration)/Aftory.Observation.$(Version).nupkg" LogicalName="nuget/Aftory.Observation.$(Version).nupkg" />
+    </ItemGroup>
+  </Target>
+</Project>

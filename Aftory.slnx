@@ -6,6 +6,9 @@
   <Folder Name="/src/Collector/">
     <Project Path="src/Collector/Aftory.Collector.csproj" />
   </Folder>
+  <Folder Name="/src/Connect/">
+    <Project Path="src/Connect/Aftory.Connect.csproj" />
+  </Folder>
   <Folder Name="/src/Domain/">
     <Project Path="src/Domain/Aftory.Domain.csproj" />
   </Folder>

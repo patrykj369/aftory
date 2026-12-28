@@ -14,6 +14,7 @@
     <PackageReference Include="xunit.runner.visualstudio" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="..\..\src\Connect\Aftory.Connect.csproj" />
     <ProjectReference Include="..\..\src\Api\Aftory.Api.csproj" />
     <ProjectReference Include="..\..\src\Portal\Aftory.Portal.csproj" />
     <ProjectReference Include="..\..\src\Emitter\Aftory.Emitter.csproj" />

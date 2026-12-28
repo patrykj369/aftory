@@ -5,5 +5,7 @@
     <Description>Which assemblies a .NET process actually runs, as an Aftory runtime event: memory first, disk only compared (FR-073, FR-076). No network code.</Description>
     <PackageId>Aftory.Observation</PackageId>
     <IsPackable>true</IsPackable>
+    <!-- aftory-connect carries the package (PSCP-165). -->
+    <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
   </PropertyGroup>
 </Project>
