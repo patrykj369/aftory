@@ -136,6 +136,7 @@ Nie przenosić tutaj prac tylko dlatego, że istnieje PoC.
 | PSCP-161 | Szablony importu jako pliki Excel, jedna informacja w kolumnie; import czyta .xlsx i CSV z przecinkiem albo średnikiem | 2026-12-26 | PR #146 | Uwaga właściciela 2026-12-26. [docs/22](docs/22_CSV_IMPORT.md). Dowody: opis PR #146 |
 | PSCP-162 | Klienci, instalacje i serwery dodawane ręcznie, krok po kroku; uzupełnianie danych później | 2026-12-26 | PR #145 | Uwaga właściciela 2026-12-26: formularz jest podstawą, import opcją. [docs/21](docs/21_INSTALLED_BASE.md). Dowody: opis PR #145 |
 | PSCP-163 | Wersja na serwerze podawana ręcznie, obok pomiaru i nigdy zamiast dowodu | 2026-12-26 | PR #145 | Uwaga właściciela 2026-12-26. [docs/21](docs/21_INSTALLED_BASE.md). Dowody: opis PR #145 |
+| PSCP-164 | Przycisk „Zmierz wersję” na stronie instalacji i gotowy plik aftory-measure | 2026-12-28 | PR #148, merge bc1ce76 | [docs/39](docs/39_OPERATOR_MEASUREMENT.md). Windows 11 (`lab/measure-windows.ps1`): 27 z 27; cała ścieżka w działającej aplikacji na Linuksie; 1262 testy jednostkowe i 546 integracyjnych. Ograniczenia: nie mierzono prawdziwego procesu IIS (`w3wp`), plik `.exe` bez podpisu Authenticode |
 
 ## Kontekst prac R&D poprzedzających MVP
 

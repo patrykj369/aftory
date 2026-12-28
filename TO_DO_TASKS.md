@@ -101,7 +101,6 @@ Dawne prototypy landing page zostały wycofane jako wzorce; nie tworzyć kolejny
 
 | ID | P | Zadanie | Zależności | AC |
 |---|---|---|---|---|
-| PSCP-164 | P1 | Przycisk „Zmierz wersję” na stronie instalacji: gotowy plik aftory-measure, polecenie z identyfikatorami, wysłanie wyniku; sprawdzenie narzędzia na prawdziwym Windowsie | 042 | Uwaga właściciela 2026-12-26: „skąd system będzie znał polecenie aftory-measure?”. Plik win-x64, win-x86 i linux-x64 jest w obrazie API i ma SHA-256 na ekranie; polecenie potrzebuje tylko numeru procesu; wynik idzie zwykłym ingestem z tokenem źródła, bez zmian w regułach dowodów. [docs/39](docs/39_OPERATOR_MEASUREMENT.md) |
 | PSCP-076 | P1 | Community-led/product-led marketing i aktualizacja copy PL/EN | 072,074,058 | docs/10/12/15; własne demo, changelog, treści techniczne, social Afi, transparentne statusy, bez kopiowania OpenBot ani obietnic niegotowych funkcji. Stan 2026-12-25: grafiki i teksty na siedem serwisów (brand/social), posty i strona podają licencję Community i słowa ze słownika (docs/98); publikacja po pierwszym wydaniu, artykuły czekają na akceptację właściciela |
 | PSCP-077 | P1 | Benchmark TCO, konwersji Community i codziennej wartości | 054,058 | Rzeczywiste koszty, porównywalne zakresy ofert, częstotliwość użytkowania, brak niepotwierdzonych twierdzeń cenowych. Stan 2026-12-24: porównanie cenników i serwerów w [docs/95](docs/95_COST_COMPARISON.md) (PR #101); czas wdrożenia i przejścia na wersję płatną można zmierzyć dopiero po wydaniu (PSCP-112) |
 
