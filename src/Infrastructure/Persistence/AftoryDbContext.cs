@@ -125,6 +125,8 @@ public sealed class AftoryDbContext(DbContextOptions<AftoryDbContext> options, I
     public DbSet<Domain.TechnicalFiles.TechnicalDocument> TechnicalDocuments => Set<Domain.TechnicalFiles.TechnicalDocument>();
     public DbSet<Domain.TechnicalFiles.TechnicalFile> TechnicalFiles => Set<Domain.TechnicalFiles.TechnicalFile>();
     public DbSet<Domain.CustomerAccess.CustomerAccessLink> CustomerAccessLinks => Set<Domain.CustomerAccess.CustomerAccessLink>();
+    public DbSet<Domain.CustomerScans.CustomerScan> CustomerScans => Set<Domain.CustomerScans.CustomerScan>();
+    public DbSet<Domain.CustomerScans.CustomerScanReply> CustomerScanReplies => Set<Domain.CustomerScans.CustomerScanReply>();
     public DbSet<Domain.Notifications.WebhookEndpoint> WebhookEndpoints => Set<Domain.Notifications.WebhookEndpoint>();
     public DbSet<Domain.Notifications.WebhookDelivery> WebhookDeliveries => Set<Domain.Notifications.WebhookDelivery>();
     public DbSet<Domain.Notifications.WebhookSignal> WebhookSignals => Set<Domain.Notifications.WebhookSignal>();

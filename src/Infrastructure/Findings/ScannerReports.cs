@@ -65,9 +65,13 @@ public static partial class ScannerReports
         }
     }
 
-    /// <summary>Translates a native report. <paramref name="receivedAt"/> stands in for a scan time the report does not carry.</summary>
+    /// <summary>
+    /// Translates a native report. <paramref name="receivedAt"/> stands in for a scan time the report does not carry. With
+    /// <paramref name="skipUnreadable"/> an entry that cannot be translated is left out and counted as ignored: for a customer's
+    /// own scan of a whole server (docs/112).
+    /// </summary>
     public static ScannerConversion Convert(FindingReportFormat format, ReadOnlyMemory<byte> document, string importId, string releaseExternalId,
-        DateTimeOffset receivedAt)
+        DateTimeOffset receivedAt, bool skipUnreadable = false)
     {
         if (Precheck(format, document) is { } shape)
         {
@@ -96,6 +100,12 @@ public static partial class ScannerReports
                 break;
             default:
                 throw new ArgumentOutOfRangeException(nameof(format), format, "Aftory's own format needs no conversion.");
+        }
+
+        if (skipUnreadable)
+        {
+            ignored += issues.Count;
+            issues.Clear();
         }
 
         if (issues.Count > 0)
