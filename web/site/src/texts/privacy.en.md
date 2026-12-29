@@ -78,7 +78,7 @@ You do not have to give us any data. Without an address we cannot answer you.
 
 An order needs your company's details, an e-mail address and the plan you chose. We use them to make and carry out the agreement, issue the license key and write to you about the subscription (art. 6(1)(b) GDPR), and for bills and taxes, which the law requires (art. 6(1)(c) GDPR). Without them no agreement can be made.
 
-You pay on Stripe's page. We do not see your card details. Stripe tells us that the payment has arrived, and gets the e-mail address, the plan and the amount from us. Stripe Payments Europe, Ltd. in Ireland is responsible for the payment data in its own right and may pass some of it to Stripe in the USA. [Stripe's privacy policy](https://stripe.com/privacy) describes this.
+You pay on Stripe's page. We do not see your card details. Stripe tells us that the payment has arrived, and gets the e-mail address, the plan and the amount from us. Stripe's companies in Ireland are responsible for the payment data in their own right, and some of it may go to Stripe in the USA. [Stripe's privacy center](https://stripe.com/en-gb/legal/privacy-center) describes this.
 
 We delete orders that nobody paid for after about 3 days. We keep the details of paid ones for as long as the agreement lasts, and then until they can no longer be needed for taxes or claims, usually 6 years.
 

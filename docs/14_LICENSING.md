@@ -8,7 +8,7 @@ Status: wybór właściciela zaakceptowany (ADR-018); właściciel praw i kontak
 
 - Licencja publiczna: PolyForm Noncommercial License 1.0.0, SPDX `PolyForm-Noncommercial-1.0.0`. Tekst angielski w LICENSE.md ma pierwszeństwo przed skrótami marketingowymi. Nie zmieniać jego postanowień.
 - Użytek dozwolony na podstawie PolyForm jest bezpłatny. Licencja przyznaje także uprawnienia do modyfikowania i rozpowszechniania oprogramowania na swoich warunkach. Nie jest to open source w rozumieniu OSI.
-- Osobne uprawnienie komercyjne (płatna licencja lub udzielone Community) dla użycia nieobjętego PolyForm, np. typowego użytku wewnętrznego przedsiębiorstwa, JDG, kontraktora B2B i świadczenia usług klientom. Self-hosting nie zmienia zakresu praw. Dodatkowe uprawnienia, okres, limity, wsparcie i ewentualne wyjątki wymagają osobnej umowy. Ceny są publiczne (docs/79 §3a), umowę zawiera się e-mailem. Automatycznej sprzedaży nie ma (PSCP-114).
+- Osobne uprawnienie komercyjne (płatna licencja lub udzielone Community) dla użycia nieobjętego PolyForm, np. typowego użytku wewnętrznego przedsiębiorstwa, JDG, kontraktora B2B i świadczenia usług klientom. Self-hosting nie zmienia zakresu praw. Dodatkowe uprawnienia, okres, limity, wsparcie i ewentualne wyjątki wymagają osobnej umowy. Ceny są publiczne (docs/79 §3a), umowę zawiera się e-mailem. Zakup na stronie jest gotowy w trybie próbnym i ruszy po decyzji właściciela ([docs/110](110_ONLINE_PURCHASE.md) §7).
 
 ## Przykłady
 

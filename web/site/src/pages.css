@@ -242,6 +242,7 @@ html { scroll-padding-top: 104px; }
 .buy__sum dl { margin-top: 20px; }
 .buy__sum dl div { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 10px 0; }
 .buy__sum dt { color: var(--muted); } .buy__sum dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.buy__sum .buy__facts { margin-top: 0; }
 .buy__total { border-top: 1px solid color-mix(in srgb, var(--text) 14%, transparent); margin-top: 6px; }
 .buy__sum .buy__total dt { color: var(--text); } .buy__total dd { font-size: clamp(26px, 2.4vw, 34px); font-weight: 650; letter-spacing: -0.03em; }
 .buy__sum a:not(.btn) { color: var(--accent); text-underline-offset: 3px; }
@@ -249,7 +250,7 @@ html { scroll-padding-top: 104px; }
 .buy__sum .btn { width: 100%; justify-content: center; margin-top: 14px; white-space: normal; text-align: center; }
 .buy .btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .buy__seller { margin-top: 18px; padding-top: 16px; border-top: 1px solid color-mix(in srgb, var(--text) 10%, transparent); color: var(--muted); font-size: 14px; } .buy__seller b { color: var(--text); font-weight: 600; }
-.buy__key { display: block; padding: 18px; border-radius: 14px; background: var(--field); border: 1px solid var(--border); font: 500 15px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; overflow-wrap: anywhere; user-select: all; }
+.buy__key { display: block; padding: 18px; border-radius: 14px; background: var(--field); border: 1px solid var(--border); font: 500 15px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; word-break: break-all; user-select: all; }
 .buy__form section > * + * { margin-top: 16px; }
 .buy__wait { display: flex; align-items: center; gap: 14px; margin-top: 40px; color: var(--muted); max-width: 60ch; }
 .buy__wait i { flex: none; width: 20px; height: 20px; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--accent) 25%, transparent); border-top-color: var(--accent); animation: buy-turn 0.9s linear infinite; }

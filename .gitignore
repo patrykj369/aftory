@@ -38,3 +38,7 @@ dist/
 
 # The owner's licence signing key (docs/91 §6)
 *.private.pem
+
+# The shop's settings and secrets (docs/110 §5)
+deploy/shop/.env
+deploy/shop/secrets/

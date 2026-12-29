@@ -7,7 +7,7 @@ Version 1.0 of 2026-12-29. In force from the start of sales on the Aftory websit
 
 ## 1. Who sells and what
 
-1. The seller and Licensor is Patryk Jabłoński, the maker of Aftory. The address, e-mail and tax number, if there is one, are on the purchase page next to the order summary.
+1. The seller and Licensor is Patryk Jabłoński, the maker of Aftory. The address, contact and tax details are on the purchase page next to the order summary.
 2. You buy a subscription to use Aftory in a company, up to the number of active installations you choose: 50, 200 or 1000. The [commercial agreement](COMMERCIAL_AGREEMENT.en.md) sets the terms of the license. Higher limits, and a change of plan within a paid period, are agreed by e-mail.
 3. Aftory is for managing the security of software that a company delivers to its customers. The purchase is meant for companies.
 

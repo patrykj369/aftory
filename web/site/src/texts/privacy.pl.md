@@ -78,7 +78,7 @@ Podanie danych jest dobrowolne. Bez adresu nie możemy odpowiedzieć.
 
 Do zamówienia potrzebujemy danych firmy, adresu e-mail i wybranego planu. Używamy ich, żeby zawrzeć i wykonać umowę, wydać klucz licencji i napisać do Ciebie w sprawie abonamentu (art. 6 ust. 1 lit. b RODO), oraz do rachunków i podatków, czego wymaga prawo (art. 6 ust. 1 lit. c RODO). Bez nich nie można zawrzeć umowy.
 
-Płacisz na stronie Stripe. Danych karty nie widzimy. Od Stripe dostajemy informację, że płatność dotarła, a Stripe dostaje od nas adres e-mail, plan i kwotę. Stripe Payments Europe, Ltd. z Irlandii odpowiada za dane płatności samodzielnie, a część z nich może przekazywać do Stripe w USA. Zasady opisuje [polityka prywatności Stripe](https://stripe.com/pl/privacy).
+Płacisz na stronie Stripe. Danych karty nie widzimy. Od Stripe dostajemy informację, że płatność dotarła, a Stripe dostaje od nas adres e-mail, plan i kwotę. Za dane płatności odpowiadają samodzielnie spółki Stripe z Irlandii, a część danych może trafić do Stripe w USA. Zasady opisuje [centrum prywatności Stripe](https://stripe.com/pl/legal/privacy-center).
 
 Zamówienia, za które nikt nie zapłacił, usuwamy po około 3 dniach. Dane opłaconych przechowujemy przez czas umowy, a potem do końca okresu, w którym mogą być potrzebne do podatków i roszczeń, zwykle 6 lat.
 

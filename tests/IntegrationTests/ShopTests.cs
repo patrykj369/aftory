@@ -22,8 +22,19 @@ public class ShopTests
 
     private static Dictionary<string, object?> Form(int installations = 50, bool yearly = false, int total = 299_00, string? renews = null) => new()
     {
-        ["installations"] = installations, ["yearly"] = yearly, ["total"] = total, ["company"] = "  Przykładowa   Firma sp. z o.o. ", ["taxId"] = "PL 526-104-08-28",
-        ["street"] = "ul. Prosta 1", ["postalCode"] = "00-001", ["city"] = "Warszawa", ["country"] = "PL", ["email"] = "biuro@example.test", ["lang"] = "pl", ["terms"] = "1.0", ["renews"] = renews,
+        ["installations"] = installations,
+        ["yearly"] = yearly,
+        ["total"] = total,
+        ["company"] = "  Przykładowa   Firma sp. z o.o. ",
+        ["taxId"] = "PL 526-104-08-28",
+        ["street"] = "ul. Prosta 1",
+        ["postalCode"] = "00-001",
+        ["city"] = "Warszawa",
+        ["country"] = "PL",
+        ["email"] = "biuro@example.test",
+        ["lang"] = "pl",
+        ["terms"] = "1.0",
+        ["renews"] = renews,
     };
 
     private static Dictionary<string, object?> With(Dictionary<string, object?> form, string field, object? value)
@@ -401,7 +412,18 @@ public sealed class ShopRenewalTests(ShopApiFactory factory) : IClassFixture<Sho
         using var visitor = shop.Visitor();
         using var ordered = await visitor.PostAsJsonAsync(new Uri("/orders", UriKind.Relative), new
         {
-            installations = 50, yearly = false, total = 299_00, company = "Firma", taxId = "5261040828", street = "Prosta 1", postalCode = "00-001", city = "Warszawa", country = "PL", email = "biuro@example.test", lang = "pl", terms = "1.0",
+            installations = 50,
+            yearly = false,
+            total = 299_00,
+            company = "Firma",
+            taxId = "5261040828",
+            street = "Prosta 1",
+            postalCode = "00-001",
+            city = "Warszawa",
+            country = "PL",
+            email = "biuro@example.test",
+            lang = "pl",
+            terms = "1.0",
         });
         ordered.EnsureSuccessStatusCode();
         var token = shop.Stripe.Asked[0].Form["client_reference_id"];

@@ -14,6 +14,7 @@ Dokument przygotował Claude na podstawie tekstów ustaw. Nie sprawdzał go praw
 | Aftory Community ([PL](../legal/AFTORY_COMMUNITY.md), [EN](../legal/AFTORY_COMMUNITY.en.md)) | Bezpłatna licencja dla firm do 10 aktywnych instalacji, z prawem do SDK w produktach |
 | Umowa komercyjna ([PL](../legal/UMOWA_KOMERCYJNA.md), [EN](../legal/COMMERCIAL_AGREEMENT.en.md)) | Abonament powyżej limitu Community: miesięczny albo roczny z rabatem 20%, ceny w §3a |
 | Warunki wkładów ([PL](../legal/WARUNKI_WKLADOW.md), [EN](../legal/CONTRIBUTION_TERMS.en.md)) | Prawa do kodu od innych osób, potrzebne do licencjonowania komercyjnego |
+| Regulamin zakupu ([PL](../legal/REGULAMIN_ZAKUPU.md), [EN](../legal/PURCHASE_TERMS.en.md)) | Zakup na stronie (PSCP-114, [docs/110](110_ONLINE_PURCHASE.md)). Przygotowany 2026-12-29, **czeka na akceptację właściciela**; działa od uruchomienia sprzedaży |
 
 Wiążąca jest wersja polska; angielska jest tłumaczeniem. Zmiana treści dostaje nowy numer wersji i datę. Kto przyjął starszą, zostaje przy niej, dopóki nie zaakceptuje nowej.
 
@@ -83,7 +84,7 @@ OpenBot ma tę samą licencję publiczną (PolyForm Noncommercial) i osobną umo
 
 ## 3c. Zakup przez internet (przepisy, 2026-12-24)
 
-Dziś umowę zawiera się e-mailem. Zakup na stronie (PSCP-114) wymaga więcej:
+Do uruchomienia sprzedaży umowę zawiera się e-mailem. Zakup na stronie wymaga więcej, a [docs/110](110_ONLINE_PURCHASE.md) §3 to realizuje. Umowa i regulamin idą w załącznikach jako tekst, nie PDF:
 
 | Przepis | Co mówi | Co z tego wynika |
 |---|---|---|
@@ -110,7 +111,7 @@ Osoba fizyczna odpowiada całym majątkiem. Limity z umów zmniejszają ryzyko, 
 | Adres i strona licencjodawcy w umowie i w [docs/94](94_SECURITY_INFORMATION.md) | Po zakupie domeny |
 | Czas pierwszej odpowiedzi i długość okresu bez opłat w karcie zamówienia | Przed pierwszą umową. Dziś uzupełnia się je osobno dla każdej firmy |
 | Para kluczy właściciela, bez niej limit nie działa ([docs/91](91_LICENSE_KEY.md) §6) | Przed pierwszym wydaniem |
-| Sprawdzenie przepisów z §3c i operatora płatności | Przed sprzedażą przez internet (PSCP-114) |
+| Ponowne sprawdzenie przepisów z §3c, konto u operatora i pozostałe kroki z [docs/110](110_ONLINE_PURCHASE.md) §7 | Przed sprzedażą przez internet |
 
 Community jest w paczce wydania po polsku i angielsku. Strona i README opisują Community i ceny tak samo jak §3a.
 
@@ -118,7 +119,7 @@ Community jest w paczce wydania po polsku i angielsku. Strona i README opisują 
 
 - Prawa innych państw niż Polska, także dla klientów zagranicznych.
 - Orzecznictwa: analiza opiera się na brzmieniu przepisów.
-- Podatków przy sprzedaży przez internet, także klientom z innych państw. Warunków operatora płatności.
+- Podatków przy sprzedaży przez internet, także klientom z innych państw. Tego, czy operator płatności przyjmie sprzedawcę: rozstrzygnie to weryfikacja konta.
 
 ## 7. Źródła (2026-12-23)
 

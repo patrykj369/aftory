@@ -7,7 +7,7 @@ Wersja 1.0 z 2026-12-29. Obowiązuje od uruchomienia zakupu na stronie Aftory.
 
 ## 1. Kto sprzedaje i co
 
-1. Sprzedawcą i Licencjodawcą jest Patryk Jabłoński, twórca Aftory. Jego adres, e-mail i numer podatkowy, jeśli go ma, są na stronie zakupu przy podsumowaniu zamówienia.
+1. Sprzedawcą i Licencjodawcą jest Patryk Jabłoński, twórca Aftory. Jego dane adresowe, kontaktowe i podatkowe są na stronie zakupu przy podsumowaniu zamówienia.
 2. Kupujesz abonament na używanie Aftory w firmie, do wybranej liczby aktywnych instalacji: 50, 200 albo 1000. Warunki licencji określa [umowa komercyjna](UMOWA_KOMERCYJNA.md). Większe limity i zmianę planu w trakcie okresu uzgadniamy e-mailem.
 3. Aftory służy do zarządzania bezpieczeństwem oprogramowania, które firma dostarcza swoim klientom. Zakup jest przeznaczony dla firm.
 

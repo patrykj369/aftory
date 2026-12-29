@@ -31,10 +31,10 @@ internal sealed class ShopOptions
     /// <summary>Countries of buyers, two letters each, separated by commas. Every other country writes to the owner.</summary>
     public string Countries { get; init; } = "PL";
 
-    /// <summary>VAT added for buyers in Poland; 0 while the seller is exempt. Companies elsewhere settle the tax themselves.</summary>
+    /// <summary>VAT added for buyers in Poland; 0: none is added. Companies elsewhere settle the tax themselves.</summary>
     public int VatPercent { get; init; }
 
-    /// <summary>Net PLN a calendar quarter above which the shop takes no further orders; 0: no such limit. Months that renew themselves are not stopped, only counted.</summary>
+    /// <summary>Net PLN a calendar quarter above which the shop takes no further orders, so that sales do not outrun support; 0: no such limit. Months that renew themselves are not stopped, only counted.</summary>
     public int MaxSalesPerQuarter { get; init; }
 
     public string SellerName { get; init; } = "";

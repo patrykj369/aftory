@@ -43,6 +43,7 @@ Lokalny build (`npm run check`: typy, 23 testy, build z prerenderem), podgląd `
 8. Akceptacja trzech pierwszych artykułów bloga (§4).
 9. Konfiguracja serwera: `404.html` jako odpowiedź na brakujący adres, HTTPS, mapa strony zgłoszona w Google Search Console i Bing Webmaster Tools (konta zakłada właściciel).
 10. Statystyki odwiedzin: uruchomione Umami, build ze `STATS_URL` i `STATS_ID` oraz akceptacja terminu 12 miesięcy na stronie prywatności ([docs/109](109_WEBSITE_STATISTICS.md) §4).
+11. Zakup online nie blokuje publikacji: bez `SHOP_URL` strona go nie pokazuje. Włączenie: [docs/110](110_ONLINE_PURCHASE.md) §7.
 
 Dlatego PSCP-072 zostaje w TO_DO do publikacji.
 

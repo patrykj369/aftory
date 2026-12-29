@@ -1,0 +1,54 @@
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# The owner's shop (PSCP-114, docs/110 §5). Copy .env.example to .env, fill it in, then "docker compose up -d --build".
+# Put your own TLS proxy in front. Without SHOP_OPERATOR=stripe nobody pays and the keys open nothing.
+name: aftory-shop
+
+services:
+  shop:
+    build:
+      context: ../..
+      dockerfile: infra/docker/shop.Dockerfile
+    image: aftory-shop
+    environment:
+      Shop__Operator: ${SHOP_OPERATOR:-test}
+      Shop__PublicUrl: ${SHOP_PUBLIC_URL:?Set SHOP_PUBLIC_URL in .env}
+      Shop__SiteUrl: ${SHOP_SITE_URL:?Set SHOP_SITE_URL in .env}
+      Shop__Countries: ${SHOP_COUNTRIES:-PL}
+      Shop__VatPercent: ${SHOP_VAT_PERCENT:-0}
+      Shop__MaxSalesPerQuarter: ${SHOP_MAX_SALES_PER_QUARTER:-0}
+      Shop__SellerName: ${SHOP_SELLER_NAME:?Set SHOP_SELLER_NAME in .env}
+      Shop__SellerAddress: ${SHOP_SELLER_ADDRESS:?Set SHOP_SELLER_ADDRESS in .env}
+      Shop__SellerTaxId: ${SHOP_SELLER_TAX_ID:-}
+      Shop__SellerEmail: ${SHOP_SELLER_EMAIL:?Set SHOP_SELLER_EMAIL in .env}
+      Shop__SmtpHost: ${SHOP_SMTP_HOST:-}
+      Shop__SmtpPort: ${SHOP_SMTP_PORT:-587}
+      Shop__SmtpStartTls: ${SHOP_SMTP_STARTTLS:-true}
+      Shop__SmtpUser: ${SHOP_SMTP_USER:-}
+      Shop__MailFrom: ${SHOP_MAIL_FROM:-}
+      # The port below is bound to this machine only, so the header can come from your proxy alone.
+      Shop__TrustForwardedHeaders: ${SHOP_TRUST_FORWARDED_HEADERS:-true}
+    ports:
+      - "${SHOP_BIND_ADDRESS:-127.0.0.1}:${SHOP_HTTP_PORT:-8097}:8080"
+    volumes:
+      # Orders and buyers' data: back this volume up (docs/110 §6).
+      - shop-data:/data
+      # One file per secret: Shop__StripeApiKey, Shop__StripeWebhookSecret, Shop__SigningPassphrase, Shop__SmtpPassword, signing.private.pem
+      - ${SHOP_SECRETS_DIR:-./secrets}:/run/secrets:ro
+    healthcheck:
+      test: ["CMD", "dotnet", "Aftory.Shop.dll", "healthcheck"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    mem_limit: 512m
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+    restart: unless-stopped
+
+volumes:
+  shop-data:

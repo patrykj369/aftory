@@ -177,13 +177,21 @@ describe('privacy', () => {
   it('says about statistics what the build does', () => {
     for (const l of LANGS) {
       const md = readFileSync(`${repo}web/site/src/texts/privacy.${l}.md`, 'utf8');
-      const on = privacyFor(md, true), off = privacyFor(md, false);
+      const on = privacyFor(md, true, false), off = privacyFor(md, false, false);
       expect(on).not.toContain('stats-->');
       expect(off).not.toContain('stats-->');
       expect(on).toContain('Umami');
       expect(on).toContain(`${ASK_AGAIN_DAYS}`);
       expect(on).toContain(`“${copy[l].consent.change}”`.replace('“', l === 'pl' ? '„' : '“'));
       expect(off).not.toMatch(/Umami|aftory\.consent/);
+    }
+  });
+  it('says about purchases what the build does', () => {
+    for (const l of LANGS) {
+      const md = readFileSync(`${repo}web/site/src/texts/privacy.${l}.md`, 'utf8');
+      expect(privacyFor(md, false, true)).toContain('Stripe');
+      expect(privacyFor(md, false, true)).not.toContain('shop-->');
+      expect(privacyFor(md, true, false)).not.toMatch(/Stripe|shop-->/);
     }
   });
   it('security.txt expires within a year', () => {
