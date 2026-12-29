@@ -99,6 +99,18 @@ internal static class Cli
             changes.Show(terminal);
         }
 
+        if (application.MeasuredBy == MeasuredBy.Collector)
+        {
+            foreach (var missing in Dockerfiles.Missing(root, application.Path))
+            {
+                var file = Path.GetRelativePath(root, missing.File).Replace('\\', '/');
+                terminal.Line();
+                terminal.Line(words[$"! {file} restores packages before it has the aftory directory, so the image will not build. This program does not change it; add after line {missing.After}:",
+                    $"! {file} pobiera pakiety, zanim ma katalog aftory, więc obraz się nie zbuduje. Ten program go nie zmienia; dopisz po linii {missing.After}:"]);
+                terminal.Line("      " + missing.Line);
+            }
+        }
+
         if (code is null)
         {
             return 0;

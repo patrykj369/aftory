@@ -38,6 +38,7 @@ Program nie ma wersji dla macOS.
 - Kolektor jest wyłączony, dopóki zmienna środowiskowa go nie włączy, więc sama zmiana kodu niczego nie wysyła.
 - Gdy budowanie się nie uda, wszystkie pliki wracają co do bajta.
 - Buduje poza projektem, w katalogu tymczasowym, który potem usuwa. Dla .NET to `dotnet publish`, dla Node.js kopia projektu, `npm ci` i `npm run build`.
+- Dockerfile, który kopiuje sam plik projektu i pobiera pakiety przed resztą kodu, potrzebuje też katalogu `aftory/`, inaczej obraz się nie zbuduje. Program go nie zmienia, tylko pokazuje brakującą linię i miejsce.
 - Drugie uruchomienie niczego nie dopisuje.
 - Program uruchamia tylko `dotnet`, `node` i `npm` z tego komputera oraz zbudowaną aplikację. Nic z odpowiedzi Aftory ani z kodu podłączenia nie wybiera, co zostanie uruchomione (T-SEC-08, ADR-042).
 
@@ -79,4 +80,6 @@ T-CON-01: `tests/IntegrationTests/ConnectTests.cs` (prawdziwe Aftory, PostgreSQL
 
 - Aplikacja z własnym .NET, zmierzona raz z zewnątrz: rozpoznana. Wersja .NET była na Windows podawana jako `10.0.926.27113` zamiast `10.0.9`; poprawione. W katalogu tymczasowym zostaje jeden plik `mscordaccore.dll`, bo program trzyma go otwartym do końca pracy.
 
-**Nie sprawdzono:** dużego projektu firmy ani ostrzeżenia, które Windows może pokazać przy pobranym z przeglądarki pliku bez podpisu.
+**Prawdziwy projekt, 2026-12-29 (PSCP-170).** Kopia aplikacji właściciela: ASP.NET Core na .NET 10 z PostgreSQL, około 250 plików C#, pusta baza testowa. Podłączenie, wydanie, SBOM i pomiar przeszły w około pół minuty. Bez ustawionej bazy program pokazał błąd aplikacji. Obraz Docker przestał się budować z powodu opisanego w §3; z podpowiedzianą linią buduje się.
+
+**Nie sprawdzono:** projektu z wieloma aplikacjami i rozwiązaniem wieloprojektowym w skali firmy ani ostrzeżenia, które Windows może pokazać przy pobranym z przeglądarki pliku bez podpisu.

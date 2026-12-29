@@ -195,6 +195,31 @@ public sealed class ConnectTests : IDisposable
     [Fact]
     public void The_packed_collector_is_the_same_every_time() => Assert.Equal(NodeProject.Pack(), NodeProject.Pack());
 
+    // ---------------------------------------------------------------- Dockerfile (PSCP-170)
+
+    [Theory]
+    [InlineData("Shop.csproj", "FROM sdk AS build\nWORKDIR /src\nCOPY Shop.csproj .\nRUN dotnet restore\nCOPY . .\n", 3, "COPY aftory/ ./aftory/")]
+    [InlineData("Shop.csproj", "FROM sdk\r\nCOPY [\"src/Shop/Shop.csproj\", \"src/Shop/\"]\r\nRUN dotnet restore \"src/Shop/Shop.csproj\"\r\n", 2, "COPY src/Shop/aftory/ src/Shop/aftory/")]
+    [InlineData("Shop.csproj", "FROM sdk\nCOPY src/Shop/Shop.csproj src/Shop/Shop.csproj\nRUN dotnet restore src/Shop\n", 2, "COPY src/Shop/aftory/ src/Shop/aftory/")]
+    [InlineData("package.json", "FROM node\nCOPY --chown=node package*.json ./\nRUN npm ci\nCOPY . .\n", 2, "COPY aftory/ ./aftory/")]
+    public void An_image_that_restores_too_early_is_told_its_missing_line(string project, string dockerfile, int after, string line)
+    {
+        var file = Write("deploy/Dockerfile", dockerfile);
+        var missing = Assert.Single(Dockerfiles.Missing(_dir.FullName, Path.Combine(_dir.FullName, project)));
+        Assert.Equal((Path.GetFullPath(file), after, line), (Path.GetFullPath(missing.File), missing.After, missing.Line));
+    }
+
+    [Theory]
+    [InlineData("FROM sdk\nCOPY . .\nRUN dotnet publish\n")]
+    [InlineData("FROM sdk\nCOPY Shop.csproj .\nCOPY aftory/ ./aftory/\nRUN dotnet restore\nCOPY . .\n")]
+    [InlineData("FROM sdk\nCOPY Other.csproj .\nRUN dotnet restore\n")]
+    [InlineData("FROM aspnet\nCOPY --from=build /out .\n")]
+    public void An_image_that_has_the_packages_in_time_is_left_in_peace(string dockerfile)
+    {
+        Write("Dockerfile", dockerfile);
+        Assert.Empty(Dockerfiles.Missing(_dir.FullName, Path.Combine(_dir.FullName, "Shop.csproj")));
+    }
+
     // ---------------------------------------------------------------- release and languages
 
     [Fact]
