@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Aftory API
-  version: 1.0.0-draft.81
+  version: 1.0.0-draft.82
   summary: Versioned HTTP contract of the Aftory platform (PSCP-004).
   description: |
     Contract-first description of the MVP API (docs/06 §3). `x-aftory-status` says whether an
@@ -50,6 +50,10 @@ tags:
   - name: Evidence
   - name: Campaigns
   - name: Planner
+  - name: Assistant
+    description: >-
+      An AI assistant the company already uses reads Aftory's answers over the Model Context Protocol (PSCP-168, docs/111).
+      Off until an administrator turns it on.
   - name: Teams
   - name: Jobs
   - name: Audit
@@ -4242,6 +4246,110 @@ paths:
         '400': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
         default: { $ref: '#/components/responses/Problem' }
+  /assistant-access:
+    get:
+      tags: [Assistant]
+      operationId: getAssistantAccess
+      summary: >-
+        Whether an outside AI assistant may read this organisation's data, where it connects and what it may ask. Every
+        member, signed in: it says whether they can connect an assistant of their own.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-168
+      security:
+        - session: []
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: The organisation's choice
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AssistantAccess' }
+        default: { $ref: '#/components/responses/Problem' }
+    put:
+      tags: [Assistant]
+      operationId: setAssistantAccess
+      summary: >-
+        Turns access for AI assistants on or off. Applies from the next question on. Administrator only. Audited as
+        assistant_access.changed. 409 with the code changed when somebody else changed it since the given revision.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-168
+      security:
+        - session: []
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [mode, revision]
+              properties:
+                mode: { $ref: '#/components/schemas/AssistantMode' }
+                revision: { type: integer, minimum: 0 }
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AssistantAccess' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+  /mcp:
+    post:
+      tags: [Assistant]
+      operationId: askAsAssistant
+      description: >-
+        One message of the Model Context Protocol (Streamable HTTP, revisions 2026-07-28, 2025-11-25, 2025-06-18 and
+        2025-03-26; one JSON answer, no session, no stream). Only with an API token of scope assistant; its owner's roles
+        and products apply. The tools are a fixed list of reads (docs/111 §4). 403 while the organisation keeps assistants
+        off, for any other caller, and for a request a web page of another origin sends. At most 60 questions a minute
+        per token. Every question is audited as assistant.asked, without the text a person typed.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-168
+      security:
+        - apiToken: []
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - { name: MCP-Protocol-Version, in: header, schema: { type: string } }
+        - { name: Mcp-Method, in: header, description: Needed from revision 2026-07-28., schema: { type: string } }
+        - { name: Mcp-Name, in: header, description: Needed for tools/call from revision 2026-07-28., schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [jsonrpc, method]
+              properties:
+                jsonrpc: { const: '2.0' }
+                id: { type: [string, number] }
+                method: { type: string }
+                params: { type: object }
+      responses:
+        '200':
+          description: The JSON-RPC answer. A question that could not be answered is a result with isError.
+          content:
+            application/json:
+              schema: { type: object }
+        '202': { description: A notification was taken. }
+        '400':
+          description: Not a valid message, headers that do not match it, or an unknown revision; a JSON-RPC error.
+          content:
+            application/json:
+              schema: { type: object }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404':
+          description: Unknown method (revision 2026-07-28); a JSON-RPC error.
+          content:
+            application/json:
+              schema: { type: object }
+        '413': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
   /report-briefs/{subject}:
     get:
       tags: [Reports]
@@ -4849,7 +4957,7 @@ paths:
                   items: { type: array, items: { $ref: '#/components/schemas/ApiToken' } }
                   lifetimeDays: { type: array, items: { type: integer }, description: 'Lifetimes on offer, in days (7, 30, 90, 180, 365).' }
                   defaultLifetimeDays: { type: integer }
-                  scopes: { type: array, items: { type: string, enum: [read] } }
+                  scopes: { type: array, items: { type: string, enum: [read, assistant] } }
                   maxActive: { type: integer, description: Active tokens one member may hold in the organisation. }
         '403': { $ref: '#/components/responses/Problem' }
         default: { $ref: '#/components/responses/Problem' }
@@ -4878,7 +4986,7 @@ paths:
               properties:
                 name: { type: string, minLength: 1, maxLength: 100 }
                 lifetimeDays: { type: integer, enum: [7, 30, 90, 180, 365] }
-                scope: { type: string, enum: [read] }
+                scope: { type: string, enum: [read, assistant], default: read, description: 'assistant: only POST /mcp (PSCP-168); 409 assistant_off while the organisation keeps assistants off.' }
       responses:
         '201':
           description: Issued
@@ -11210,6 +11318,30 @@ components:
         webhook: { $ref: '#/components/schemas/Webhook' }
         secret: { type: string, description: 'whsec_… signing secret; shown in this answer only.' }
 
+    AssistantMode:
+      type: string
+      enum: ['off', names_hidden, names_shown]
+      description: >-
+        off: nothing. names_hidden: states, counts, versions and identifiers of vulnerabilities, with customers,
+        installations, servers, products and campaigns as codes. names_shown: the same with the names.
+    AssistantAccess:
+      type: object
+      required: [mode, revision, updatedAt, address, addressConfirmed, questions]
+      properties:
+        mode: { $ref: '#/components/schemas/AssistantMode' }
+        revision: { type: integer, minimum: 0 }
+        updatedAt: { type: [string, 'null'], format: date-time }
+        address: { type: string, description: Where an assistant connects. }
+        addressConfirmed: { type: boolean, description: 'True: the operator set the public address. False: it is the address of this request.' }
+        questions:
+          type: array
+          items:
+            type: object
+            required: [name, title]
+            properties:
+              name: { type: string }
+              title: { type: string }
+
     ApiToken:
       type: object
       required: [id, ownerId, ownerName, mine, name, prefix, scope, createdAt, expiresAt, lastUsedAt, revokedAt, revokedReason, active]
@@ -11220,7 +11352,7 @@ components:
         mine: { type: boolean }
         name: { type: string }
         prefix: { type: string, description: 'aft_pat_ and the next four characters, to tell tokens apart.' }
-        scope: { type: string, enum: [read] }
+        scope: { type: string, enum: [read, assistant], description: 'read: every GET of the organisation. assistant: only POST /mcp.' }
         createdAt: { type: string, format: date-time }
         expiresAt: { type: string, format: date-time }
         lastUsedAt: { type: [string, 'null'], format: date-time, description: Updated at most once a minute; the audit has every use. }

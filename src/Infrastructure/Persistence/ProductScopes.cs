@@ -56,6 +56,7 @@ public static class ProductScopes
         new("alert_rules", ProductScopeKind.Shared, Reason: "settings that background work reads; only whole-organisation paths show them"),
         new("api_tokens", ProductScopeKind.Shared, Reason: "a person's own tokens"),
         new("assessments", ProductScopeKind.Inherited, "releases", "release_id"),
+        new("assistant_access", ProductScopeKind.Shared, Reason: "whether an AI assistant may read; no record of a product"),
         new("audit_events", ProductScopeKind.Unrestricted),
         new("campaign_communications", ProductScopeKind.Inherited, "campaigns", "campaign_id"),
         new("campaign_exceptions", ProductScopeKind.Inherited, "campaigns", "campaign_id"),

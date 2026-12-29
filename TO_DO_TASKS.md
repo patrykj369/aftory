@@ -46,6 +46,7 @@ Status: proponowany backlog v0.7. Zadania niżej są otwarte; ukończone przenie
 | ID | P | Zadanie | Zależności | AC / wymagania |
 |---|---|---|---|---|
 | PSCP-112 | P0 | Pierwsze publiczne wydanie i odzew rynku | 104, 058, 113, 072, 073 | Decyzja właściciela 2026-12-23 (docs/16 §6d), zastępuje pilotaże (PSCP-055, usunięte): paczka po bramce G3 (docs/50 §1) na GitHub Releases, strona i marketing (PSCP-076), potem obserwacja odzewu firm: zgłoszenia, pytania, prośby o licencję, bez śledzenia użytkowników. Wydanie i publikacja tylko po zgodzie właściciela |
+| PSCP-168 | P1 | Asystent AI firmy (np. Claude) czyta dane z Aftory przez MCP | 087, 097, 149 | Prośba właściciela o kolejne ciekawe funkcje, 2026-12-29; wybór Claude. [docs/111](docs/111_AI_ASSISTANT_MCP.md), ADR-045 (propozycja), T-MCP-01 do T-MCP-05. Czeka na akceptację |
 
 ## M6 — rozwój po MVP (decyzje właściciela 2026-12-10, docs/16 §6a)
 

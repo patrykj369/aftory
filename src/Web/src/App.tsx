@@ -11,6 +11,7 @@ import { About } from './pages/About';
 import { AcceptInvitation } from './pages/AcceptInvitation';
 import { ActionCatalog } from './pages/ActionCatalog';
 import { AddInstallation } from './pages/AddInstallation';
+import { AiAssistant } from './pages/AiAssistant';
 import { AiSettings } from './pages/AiSettings';
 import { CampaignDetail } from './pages/CampaignDetail';
 import { Campaigns } from './pages/Campaigns';
@@ -190,6 +191,7 @@ export function App() {
   else if (path === '/account/alerts') page = <MyAlerts key={tenant.tenantId} tenant={tenant} />;
   else if (path === '/account/password' && (me.user.signedInWith === 'password' || me.user.domainAccount)) page = <MyPassword user={me.user} />;
   else if (path === '/api-tokens') page = <ApiTokens key={tenant.tenantId} tenant={tenant} />;
+  else if (path === '/ai-assistant') page = <AiAssistant key={tenant.tenantId} tenant={tenant} />;
   else if (path === '/about') page = <About />;
   else if (path === '/settings') page = <Settings tenant={tenant} />;
   else if (path === '/settings/actions') page = <ActionCatalog key={tenant.tenantId} tenant={tenant} />;

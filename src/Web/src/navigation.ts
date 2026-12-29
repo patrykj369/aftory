@@ -142,6 +142,7 @@ export const settings: { key: MessageKey; entries: SettingsEntry[] }[] = [
         visible: administrator,
       },
       { key: 'nav.apiTokens', hint: 'settings.hint.apiTokens', href: '/api-tokens' },
+      { key: 'nav.aiAssistant', hint: 'settings.hint.aiAssistant', href: '/ai-assistant' },
       { key: 'nav.ai', hint: 'settings.hint.ai', href: '/administration/ai', visible: administrator },
       { key: 'nav.audit', hint: 'settings.hint.audit', href: '/administration/audit', visible: admins },
     ],

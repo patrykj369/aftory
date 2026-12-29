@@ -154,6 +154,8 @@ public static class DependencyInjection
         services.AddScoped<Evidence.LibraryUses>();
         services.AddScoped<IOutboxHandler, Evidence.RecordLoadedFiles>();
         services.AddScoped<Questions.DataQuestions>();
+        services.AddScoped<Assistant.AssistantAccessService>();
+        services.AddScoped<Assistant.AssistantTools>();
         services.AddScoped<Reporting.ReportBriefs>();
         services.AddScoped<Reporting.RemediationAdvisor>();
         services.AddScoped<Reporting.CraDrafts>();

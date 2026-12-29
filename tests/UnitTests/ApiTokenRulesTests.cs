@@ -45,7 +45,7 @@ public class ApiTokenRulesTests
     {
         Assert.All(ApiTokenRules.LifetimeDays, d => Assert.InRange(d, 1, 365));
         Assert.Contains(ApiTokenRules.DefaultLifetimeDays, ApiTokenRules.LifetimeDays);
-        Assert.Equal(["read"], ApiTokenRules.Scopes);
+        Assert.Equal(["read", "assistant"], ApiTokenRules.Scopes);
     }
 
     [Fact]

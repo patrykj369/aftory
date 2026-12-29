@@ -38,6 +38,23 @@ internal sealed class AiSettingsConfiguration : IEntityTypeConfiguration<AiSetti
     }
 }
 
+/// <summary>Whether an outside AI assistant may read the organisation's data (PSCP-168, docs/111).</summary>
+internal sealed class AssistantAccessConfiguration : IEntityTypeConfiguration<AssistantAccess>
+{
+    public void Configure(EntityTypeBuilder<AssistantAccess> b)
+    {
+        b.ToTable("assistant_access");
+        b.HasKey(x => x.TenantId);
+        b.Property(x => x.TenantId).HasColumnName("tenant_id").ValueGeneratedNever();
+        b.Property(x => x.Mode).HasColumnName("mode").HasMaxLength(20).HasConversion(SnakeEnum.Converter<AssistantMode>());
+        b.Property(x => x.NameKey).HasColumnName("name_key").HasMaxLength(64);
+        b.Property(x => x.Revision).HasColumnName("revision").IsConcurrencyToken();
+        b.Property(x => x.UpdatedAt).HasColumnName("updated_at");
+        b.Property(x => x.UpdatedBy).HasColumnName("updated_by");
+        b.HasOne<Domain.Identity.Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
 internal sealed class AiTaskConfiguration : IEntityTypeConfiguration<AiTask>
 {
     public void Configure(EntityTypeBuilder<AiTask> b)

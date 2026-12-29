@@ -174,7 +174,7 @@ public sealed class DataAnswerFeature(DataQuestions questions) : IAiFeature
         items.Add(new(ResultId, "data_result", new JsonObject
         {
             ["question"] = QuestionText(answer.Question),
-            ["answer"] = Said(answer),
+            ["answer"] = InWords(answer),
             ["unit"] = answer.Unit,
             ["inScope"] = answer.InScope,
             ["found"] = answer.Found,
@@ -223,7 +223,7 @@ public sealed class DataAnswerFeature(DataQuestions questions) : IAiFeature
     private static string Clip(string value) => value.Length > MaxCell ? value[..MaxCell] : value;
 
     /// <summary>The answer in one or two plain sentences, by rules. Small models misread bare counts and rows without it (docs/75 §6).</summary>
-    private static string Said(DataAnswer a)
+    internal static string InWords(DataAnswer a)
     {
         var match = Matching(a.Question);
         var known = a.Found > 0 ? $"{a.Found} of {a.InScope} {a.Unit}: {match}." : $"None of the {a.InScope} {a.Unit} is known to match ({match}).";

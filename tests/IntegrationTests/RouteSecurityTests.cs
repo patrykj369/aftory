@@ -42,7 +42,7 @@ public class RouteSecurityTests(PostgresApiFactory factory) : IClassFixture<Post
         "POST /api/v1/me/alert-contacts/{channel}/test", "DELETE /api/v1/me/alert-contacts/{channel}"];
 
 
-    internal sealed record Route(string Method, string Template, string Access, Role Roles, bool Token = false, bool WithinProducts = false)
+    internal sealed record Route(string Method, string Template, string Access, Role Roles, bool Token = false, bool WithinProducts = false, bool Assistant = false)
     {
         public string Key => $"{Method} {Template}";
 
@@ -75,7 +75,8 @@ public class RouteSecurityTests(PostgresApiFactory factory) : IClassFixture<Post
                     : e.Metadata.GetMetadata<SourceAccessMetadata>() is not null ? "source"
                     : e.Metadata.GetMetadata<IAllowAnonymous>() is null && e.Metadata.GetOrderedMetadata<IAuthorizeData>().Count > 0 ? "session"
                     : "anonymous";
-                return new Route(m, e.RoutePattern.RawText!, access, roles, ApiTokenScopes.Reachable(m, e), e.Metadata.GetMetadata<WithinProductsMetadata>() is not null);
+                return new Route(m, e.RoutePattern.RawText!, access, roles, ApiTokenScopes.Reachable(m, e), e.Metadata.GetMetadata<WithinProductsMetadata>() is not null,
+                    e.Metadata.GetMetadata<AssistantRouteMetadata>() is not null);
             }))
             .OrderBy(r => r.Template, StringComparer.Ordinal).ThenBy(r => r.Method, StringComparer.Ordinal)];
 
@@ -94,7 +95,7 @@ public class RouteSecurityTests(PostgresApiFactory factory) : IClassFixture<Post
                 "session" => "sesja, bez tenanta",
                 _ => "anonimowo",
             };
-            md.Append(System.Globalization.CultureInfo.InvariantCulture, $"| {r.Method} | `{r.Template}` | {access} | {(r.Access != "tenant" ? "—" : r.WithinProducts ? "w swoich produktach" : "nie")} | {(r.Token ? "odczyt" : "—")} |\n");
+            md.Append(System.Globalization.CultureInfo.InvariantCulture, $"| {r.Method} | `{r.Template}` | {access} | {(r.Access != "tenant" ? "—" : r.WithinProducts ? "w swoich produktach" : "nie")} | {(r.Token ? "odczyt" : r.Assistant ? "asystent AI" : "—")} |\n");
         }
 
         return md.ToString();
@@ -271,5 +272,27 @@ public class RouteSecurityTests(PostgresApiFactory factory) : IClassFixture<Post
         Assert.Empty(refused);
         Assert.Empty(sourceRoutes);
         Assert.Empty(admitted);
+    }
+
+    [Fact]
+    public async Task A_key_for_an_assistant_reaches_one_route_and_nobody_else_reaches_that_one()
+    {
+        var admin = await factory.UserAsync("admin");
+        await factory.TenantAsync(admin);
+        var session = await factory.SessionAsync(admin);
+        (await session.PutAsJsonAsync(new Uri("/api/v1/assistant-access", UriKind.Relative), new { mode = "names_hidden", revision = 0 })).EnsureSuccessStatusCode();
+        var issued = (await (await session.PostAsJsonAsync(new Uri("/api/v1/api-tokens", UriKind.Relative), new { name = "Route review", scope = "assistant" }))
+            .Content.ReadFromJsonAsync<System.Text.Json.Nodes.JsonObject>())!;
+        var bearer = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost") });
+        bearer.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", issued["token"]!.GetValue<string>());
+        var routes = Routes(factory.Services);
+        var assistant = Assert.Single(routes, r => r.Assistant);
+        Assert.Equal("POST /api/v1/mcp", assistant.Key);
+
+        // An administrator's key: still not one other route, reading or writing.
+        Assert.Empty(await UnexpectedAsync(bearer, routes.Where(r => (r.Access is "tenant" or "session") && !r.Assistant), HttpStatusCode.Forbidden));
+        Assert.Empty(await UnexpectedAsync(bearer, routes.Where(r => r.Access == "source"), HttpStatusCode.Unauthorized));
+        Assert.Empty(await UnexpectedAsync(bearer, [assistant], HttpStatusCode.BadRequest));
+        Assert.Empty(await UnexpectedAsync(session, [assistant], HttpStatusCode.Forbidden));
     }
 }

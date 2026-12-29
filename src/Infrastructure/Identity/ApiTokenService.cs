@@ -16,6 +16,7 @@ public enum ApiTokenError
     InvalidName,
     InvalidLifetime,
     InvalidScope,
+    AssistantOff,
     TooMany,
 }
 
@@ -86,6 +87,12 @@ public sealed class ApiTokenService(AftoryDbContext db, TenantScope scope, Audit
         if (!ApiTokenRules.Scopes.Contains(tokenScope))
         {
             return Fail<IssuedApiToken>(ApiTokenError.InvalidScope);
+        }
+
+        if (tokenScope == ApiTokenRules.AssistantScope
+            && (await db.AssistantAccesses.AsNoTracking().SingleOrDefaultAsync(ct))?.Mode is null or Domain.Ai.AssistantMode.Off)
+        {
+            return Fail<IssuedApiToken>(ApiTokenError.AssistantOff);
         }
 
         var now = clock.UtcNow;

@@ -3,6 +3,7 @@
 using System.Security.Claims;
 using System.Text.Encodings.Web;
 using Aftory.Api.Http;
+using Aftory.Domain.Identity;
 using Aftory.Domain.Platform;
 using Aftory.Infrastructure.Identity;
 using Aftory.Infrastructure.Platform;
@@ -81,22 +82,28 @@ internal static class ApiTokenPrincipal
 /// <summary>Marks a route a personal API token may never reach, although it reads: managing tokens needs a person.</summary>
 public sealed record SessionRequiredMetadata;
 
+/// <summary>Marks the one route of a token for an AI assistant (PSCP-168, docs/111). It answers nobody else, neither a session nor a token for scripts.</summary>
+public sealed record AssistantRouteMetadata;
+
 /// <summary>
 /// The read-only rule (PSCP-087): a token reaches only organisation routes that read (GET), and none marked
-/// <see cref="SessionRequiredMetadata"/>. Everything else answers 403 before the endpoint runs, recorded in the audit.
+/// <see cref="SessionRequiredMetadata"/>. A token for an AI assistant (PSCP-168) reaches only the route with
+/// <see cref="AssistantRouteMetadata"/>, whose questions are all reads. Everything else answers 403 before the endpoint runs, recorded in the audit.
 /// </summary>
 internal sealed class ApiTokenGuardMiddleware(RequestDelegate next)
 {
     public async Task InvokeAsync(HttpContext context)
     {
-        if (context.User.ApiToken() is { } token && RequiresSignIn(context) && !Admits(context))
+        if (context.User.ApiToken() is { } token && RequiresSignIn(context) && !Admits(context, token.Scope))
         {
             context.RequestServices.GetRequiredService<TenantScope>().Enter(token.TenantId);
             await context.RequestServices.GetRequiredService<AuditLog>().AppendAsync("access.denied", token.TenantId, AuditOutcome.Denied,
                 objectType: "api_token", objectId: token.TokenId.ToString(),
-                details: new { reason = "api_token_read_only", method = context.Request.Method, route = RouteOf(context), prefix = token.Prefix },
+                details: new { reason = token.Scope == ApiTokenRules.AssistantScope ? "api_token_assistant_only" : "api_token_read_only", method = context.Request.Method, route = RouteOf(context), prefix = token.Prefix },
                 ct: context.RequestAborted);
-            await Problems.Forbidden("An API token can only read organisation data. Sign in to change anything or to manage tokens.").ExecuteAsync(context);
+            await Problems.Forbidden(token.Scope == ApiTokenRules.AssistantScope
+                ? "This key only answers the questions of an AI assistant."
+                : "An API token can only read organisation data. Sign in to change anything or to manage tokens.").ExecuteAsync(context);
             return;
         }
 
@@ -111,10 +118,12 @@ internal sealed class ApiTokenGuardMiddleware(RequestDelegate next)
         context.GetEndpoint()?.Metadata.GetOrderedMetadata<Microsoft.AspNetCore.Authorization.IAuthorizeData>().Count > 0
         && context.GetEndpoint()?.Metadata.GetMetadata<Microsoft.AspNetCore.Authorization.IAllowAnonymous>() is null;
 
-    internal static bool Admits(HttpContext context)
+    internal static bool Admits(HttpContext context, string scope)
     {
         var endpoint = context.GetEndpoint();
-        return endpoint is not null && ApiTokenScopes.Reachable(context.Request.Method.ToUpperInvariant(), endpoint);
+        return endpoint is not null && (scope == ApiTokenRules.AssistantScope
+            ? endpoint.Metadata.GetMetadata<AssistantRouteMetadata>() is not null
+            : ApiTokenScopes.Reachable(context.Request.Method.ToUpperInvariant(), endpoint));
     }
 
     internal static string RouteOf(HttpContext context) =>

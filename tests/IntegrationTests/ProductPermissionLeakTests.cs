@@ -310,6 +310,56 @@ public class ProductPermissionLeakTests(LimitedMemberWorld world) : IClassFixtur
     private static async Task InParallelAsync<T>(IEnumerable<T> items, Func<T, Task> work) =>
         await Parallel.ForEachAsync(items, new ParallelOptions { MaxDegreeOfParallelism = 6 }, async (item, _) => await work(item));
 
+    /// <summary>PSCP-168: the same for an AI assistant with the key of a limited member, in the wider of the two modes.</summary>
+    [Fact]
+    public async Task An_assistant_learns_nothing_of_a_hidden_product()
+    {
+        var (secretIds, secretNames) = await SecretsAsync();
+        var (ids, hidden) = (await IdsAsync(visible: true), await IdsAsync(visible: false));
+        var access = JsonNode.Parse(await world.Administrator.GetStringAsync(LimitedMemberWorld.U("assistant-access")))!;
+        using var put = await world.Administrator.PutAsJsonAsync(LimitedMemberWorld.U("assistant-access"), new { mode = "names_shown", revision = access["revision"]!.GetValue<int>() });
+        Assert.True(put.IsSuccessStatusCode, await put.Content.ReadAsStringAsync());
+        using var issue = await world.Limited.PostAsJsonAsync(LimitedMemberWorld.U("api-tokens"), new { name = "Assistant", scope = "assistant" });
+        var token = JsonNode.Parse(await issue.Content.ReadAsStringAsync())!["token"]!.GetValue<string>();
+        using var assistant = world.Factory.CreateClient(new() { BaseAddress = new Uri("https://localhost") });
+        assistant.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        var calls = new List<(string Tool, object Arguments)> { ("what_needs_attention", new { }), ("affected_customers", new { }), ("stale_evidence", new { }), ("fleet_backlog", new { }), ("list_vulnerabilities", new { }) };
+        // The words of the hidden records themselves: the answer must not repeat them, so they are left out of the question's echo below.
+        calls.AddRange(new[] { "zorvik", "gateway", "halvorn", "CVE", "log4j" }.Select(q => ("find_records", (object)new { text = q })));
+        foreach (var of in new[] { ids, hidden })
+        {
+            calls.AddRange(of["products"].Take(3).SelectMany(p => new (string, object)[]
+            {
+                ("affected_customers", new { productId = p }), ("stale_evidence", new { productId = p }), ("fleet_backlog", new { productId = p }), ("list_vulnerabilities", new { productId = p }),
+                ("release_assessments", new { productId = p, vulnerabilityId = "CVE-2024-21907" }),
+            }));
+            calls.AddRange(of["customers"].Take(5).Select(c => ("affected_customers", (object)new { customerId = c })));
+            calls.AddRange(of["installations"].Take(5).Select(i => ("installation_state", (object)new { installationId = i, vulnerabilityId = "CVE-2024-21907" })));
+            calls.AddRange(of["campaigns"].Take(3).Select(c => ("campaign_blockers", (object)new { campaignId = c })));
+        }
+
+        Assert.True(calls.Count < 60, "One key asks at most 60 questions a minute.");
+        var answered = new HashSet<string>();
+        foreach (var (tool, arguments) in calls)
+        {
+            var (status, body) = await SendAsync(assistant, "POST", "/api/v1/mcp",
+                new { jsonrpc = "2.0", id = 1, method = "tools/call", @params = new { name = tool, arguments } });
+            Assert.Equal(HttpStatusCode.OK, status);
+            var result = JsonNode.Parse(body)!["result"]!;
+            if (result["isError"] is null)
+            {
+                answered.Add(tool);
+            }
+
+            var text = result["content"]![0]!["text"]!.GetValue<string>();
+            Assert.DoesNotContain(AnyId.Matches(text).Select(m => m.Value), secretIds.Contains);
+            Assert.DoesNotContain(secretNames, n => text.Contains(n, StringComparison.OrdinalIgnoreCase));
+        }
+
+        Assert.Equal(9, answered.Count);
+    }
+
     [Fact]
     public async Task No_answer_names_a_record_of_a_hidden_product()
     {

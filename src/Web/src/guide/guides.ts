@@ -2037,6 +2037,47 @@ export const guides: readonly Guide[] = [
     ],
   },
   {
+    id: 'ai-assistant',
+    topic: 'organisation',
+    title: {
+      en: 'Connect your AI assistant',
+      pl: 'Połącz swojego asystenta AI',
+    },
+    lead: {
+      en: 'Ask about your data in the assistant you already use, such as Claude.',
+      pl: 'Pytaj o swoje dane w asystencie, którego już używasz, na przykład w Claude.',
+    },
+    steps: [
+      step(
+        '/ai-assistant',
+        'assistant-access',
+        [
+          'See whether it is allowed',
+          'An administrator decides here whether assistants may read data and whether they see names. The answers leave Aftory for the company that runs the assistant, so [assistant.mode.names_hidden] is the safer start.',
+        ],
+        [
+          'Sprawdź, czy to dozwolone',
+          'Tutaj administrator decyduje, czy asystenci mogą czytać dane i czy widzą nazwy. Odpowiedzi wychodzą z Aftory do firmy, która prowadzi asystenta, dlatego bezpieczniej zacząć od [assistant.mode.names_hidden].',
+        ],
+      ),
+      step(
+        '/ai-assistant',
+        'assistant-connect, assistant-access',
+        [
+          'Connect it',
+          'When access is on, choose your assistant and press [assistant.issue]. The instructions already contain the address and the key. The key is shown once.',
+        ],
+        ['Połącz go', 'Gdy dostęp jest włączony, wybierz asystenta i naciśnij [assistant.issue]. Instrukcja zawiera już adres i klucz. Klucz widać tylko raz.'],
+      ),
+      step(
+        '/ai-assistant',
+        'assistant-samples',
+        ['Ask', 'Here are questions to start with. Every answer comes with links to the records in Aftory, where you can check it.'],
+        ['Zapytaj', 'Tu są pytania na początek. Każda odpowiedź ma linki do rekordów w Aftory, gdzie możesz ją sprawdzić.'],
+      ),
+    ],
+  },
+  {
     id: 'audit',
     topic: 'organisation',
     roles: managers,

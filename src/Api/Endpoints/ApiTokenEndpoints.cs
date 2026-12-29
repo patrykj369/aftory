@@ -53,7 +53,8 @@ internal static class ApiTokenEndpoints
                     ApiTokenError.InvalidName => Problems.Validation("name", $"Give the token a name of 1 to {ApiTokenRules.MaxNameLength} characters."),
                     ApiTokenError.InvalidLifetime => Problems.Validation("lifetimeDays",
                         $"A token expires after one of: {string.Join(", ", ApiTokenRules.LifetimeDays)} days."),
-                    ApiTokenError.InvalidScope => Problems.Validation("scope", "The only scope is \"read\"."),
+                    ApiTokenError.InvalidScope => Problems.Validation("scope", $"One of {string.Join(", ", ApiTokenRules.Scopes)}."),
+                    ApiTokenError.AssistantOff => Problems.Conflict("assistant_off", "An administrator has not turned on access for AI assistants in this organisation."),
                     _ => Problems.Conflict($"You already hold {ApiTokenRules.MaxActivePerMember} active tokens here; revoke one first."),
                 };
             })
