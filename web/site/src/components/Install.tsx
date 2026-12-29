@@ -10,6 +10,7 @@ import { useEffect, useState, type CSSProperties } from 'react';
 import { Check, Copy as CopyIcon } from 'lucide-react';
 import type { Copy, Lang } from '../i18n';
 import { HAS_RELEASE, INSTALL_GUIDE_URL, RELEASES_URL, REPO_URL } from '../links';
+import { track } from '../stats';
 import { useMode } from '../stage/mode';
 import { setup } from '../stage/part';
 import Part from './Part';
@@ -23,6 +24,7 @@ export default function Install({ t, lang }: { t: Copy; lang: Lang }) {
     return () => { setup.tell = null; };
   }, [live, all]);
   const copy = async () => {
+    track('install-copy');
     try { await navigator.clipboard.writeText(I.cmds.map(([c]) => c).join('\n')); setCopied(true); window.setTimeout(() => setCopied(false), 1800); } catch { /* clipboard blocked: the commands stay selectable */ }
   };
   return (

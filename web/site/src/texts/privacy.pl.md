@@ -4,21 +4,57 @@ Tu piszemy, co dzieje się z Twoimi danymi, gdy wchodzisz na tę stronę albo do
 
 ## Ciasteczka (cookies)
 
+<!--no-stats-->
+
 Ta strona nie zapisuje ciasteczek. Nie ma analityki, reklam ani śledzenia, a czcionki, obrazy i skrypty ładuje tylko z własnego serwera. Dlatego nie widzisz okienka z prośbą o zgodę: nie ma na co się zgadzać.
 
-W Twojej przeglądarce mogą zostać trzy małe notatki. Nie zawierają żadnego identyfikatora i nigdy nie są do nas wysyłane:
+<!--/no-stats-->
+
+<!--stats-->
+
+Ta strona nie zapisuje ciasteczek i nie ma reklam, a czcionki, obrazy i skrypty ładuje tylko z własnego serwera. Odwiedziny liczy tylko wtedy, gdy się na to zgodzisz. Opisujemy to niżej, w części „Statystyki odwiedzin”.
+
+<!--/stats-->
+
+W Twojej przeglądarce mogą zostać małe notatki. Nie zawierają żadnego identyfikatora i nigdy nie są do nas wysyłane:
 
 | Nazwa | Co zawiera | Kiedy powstaje | Jak długo zostaje |
 |---|---|---|---|
 | `aftory-lang` | Wybrany język | Gdy użyjesz przełącznika języka | Dopóki nie wyczyścisz danych tej strony |
 | `aftory.theme` | Wybrany motyw, jasny albo ciemny | Gdy przełącznikiem wybierzesz inny motyw niż w systemie | Dopóki nie wrócisz do motywu systemu albo nie wyczyścisz danych tej strony |
 | `aftory-contact-hint` | Informację, że dymek kontaktu jest zamknięty | Gdy go zamkniesz albo otworzysz okno kontaktu | Do zamknięcia karty |
+<!--stats-->
+| `aftory.consent` | Odpowiedź na pytanie o statystyki i jej datę | Gdy odpowiesz w okienku zgody | Po 180 dniach przestaje obowiązywać i pytamy ponownie; zapis zostaje, dopóki nie odpowiesz znowu albo nie wyczyścisz danych tej strony |
+<!--/stats-->
 
 Wszystkie możesz usunąć w ustawieniach przeglądarki. Strona działa bez nich.
 
 Strona główna rysuje obraz 3D na Twoim urządzeniu. Sprawdza przy tym, czy karta graficzna nadąża, a jeśli nie, pokazuje zwykłe obrazy. Wyniku nie zapisuje ani nigdzie nie wysyła.
 
 Demo Aftory działa w całości w Twojej przeglądarce. Pokazuje dane zmyślonej firmy, niczego nie zapisuje i nigdzie nie wysyła tego, co w nim wpiszesz.
+
+<!--stats-->
+
+## Statystyki odwiedzin
+
+Jeśli się zgodzisz, zapisujemy, jak używasz tej strony. Chcemy wiedzieć, które treści są przydatne i skąd ludzie dowiadują się o Aftory. Podstawą jest Twoja zgoda (art. 6 ust. 1 lit. a RODO i art. 399 Prawa komunikacji elektronicznej). Bez niej nic z tej listy nie jest wysyłane, a strona działa tak samo.
+
+Zapisujemy:
+
+- otwarte strony, ich tytuły i czas,
+- stronę, z której przychodzisz, i oznaczenie kampanii w linku,
+- sekcje, przy których się zatrzymujesz, otwarte pytania w FAQ i doczytane artykuły,
+- otwarcie dema, okna kontaktu i linków do innych stron, skopiowanie poleceń instalacji i liczbę instalacji wybraną w cenniku,
+- przeglądarkę, system, rodzaj urządzenia, rozmiar ekranu i język,
+- kraj, region i miasto ustalone na podstawie adresu IP.
+
+Nie zapisujemy treści wiadomości ani tego, co robisz w demie. Adres IP służy tylko do ustalenia miejsca i do obliczenia skrótu, który pozwala odróżnić odwiedzających. Samego adresu nie zapisujemy w statystykach. Skrót zmienia się co miesiąc, więc nie łączymy wizyt z różnych miesięcy.
+
+Dane trafiają do programu Umami, który działa na naszym serwerze. Nie dostają ich firmy reklamowe ani dostawcy analityki. Usuwamy je po 12 miesiącach.
+
+Zgodę możesz wycofać w każdej chwili przyciskiem „Zmień zgodę” w stopce każdej strony. Od tej chwili nic nie wysyłamy, a wycofanie nie wpływa na to, co zapisaliśmy wcześniej. Jeśli Twoja przeglądarka wysyła sygnał „nie śledź” (Global Privacy Control albo Do Not Track), uznajemy to za odmowę i nie pytamy.
+
+<!--/stats-->
 
 ## Kto odpowiada za dane
 
@@ -42,10 +78,10 @@ Stopka prowadzi do GitHuba i mediów społecznościowych. Dopóki nie klikniesz,
 
 ## Twoje prawa
 
-Możesz poprosić o kopię swoich danych, o ich poprawienie lub usunięcie, o ograniczenie ich użycia oraz o wydanie podanych nam danych w postaci, którą można przenieść. Możesz sprzeciwić się przetwarzaniu opartemu na naszym uzasadnionym interesie. Możesz też złożyć skargę do Prezesa Urzędu Ochrony Danych Osobowych ([UODO](https://uodo.gov.pl/)).
+Możesz poprosić o kopię swoich danych, o ich poprawienie lub usunięcie, o ograniczenie ich użycia oraz o wydanie podanych nam danych w postaci, którą można przenieść. Zgodę możesz wycofać w każdej chwili. Możesz sprzeciwić się przetwarzaniu opartemu na naszym uzasadnionym interesie. Możesz też złożyć skargę do Prezesa Urzędu Ochrony Danych Osobowych ([UODO](https://uodo.gov.pl/)).
 
 Nie podejmujemy wobec Ciebie zautomatyzowanych decyzji, nie sprzedajemy danych i nie udostępniamy ich do reklam.
 
 ## Zmiany
 
-Ten tekst opisuje stronę na dzień 25 grudnia 2026. Gdy coś się zmieni, poprawimy tekst i tę datę.
+Ten tekst opisuje stronę na dzień 29 grudnia 2026. Gdy coś się zmieni, poprawimy tekst i tę datę.

@@ -41,7 +41,14 @@ function devPages(): Plugin {
   };
 }
 
+// Visit statistics (docs/109): the address of our Umami server and the number it gave this site. Both or none.
+const stats = { url: (process.env.STATS_URL ?? '').replace(/\/+$/, ''), id: process.env.STATS_ID ?? '' };
+if (!stats.url !== !stats.id) throw new Error('Set both STATS_URL and STATS_ID, or neither');
+if (stats.url && !/^https?:$/.test(new URL(stats.url).protocol)) throw new Error('STATS_URL must be a full http(s) address');
+if (stats.id && !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(stats.id)) throw new Error('STATS_ID must be the website ID from Umami');
+
 export default defineConfig({
+  define: { 'import.meta.env.STATS_URL': JSON.stringify(stats.url), 'import.meta.env.STATS_ID': JSON.stringify(stats.id) },
   plugins: [react(), devPages()],
   // relative addresses, so the site also works in a subdirectory
   base: './',

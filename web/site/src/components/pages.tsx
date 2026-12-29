@@ -12,9 +12,11 @@ import { posts, type Post } from '../blog/posts';
 import { functions } from '../texts/functions';
 import { REPO_URL } from '../links';
 import { markdown, slug } from '../markdown';
+import { HAS_STATS } from '../stats';
 import { usePage } from '../page';
 import { postPath } from '../routes';
 import ContactAfi, { CONTACT_EVENT } from './ContactAfi';
+import Consent from './Consent';
 import CursorDot from './CursorDot';
 import Figure from './Figures';
 import Footer from './Footer';
@@ -26,6 +28,7 @@ export function Shell({ children, bar = false }: { children: ReactNode; bar?: bo
   return (
     <>
       <a className="skip" href="#main">{t.skip}</a>
+      <Consent t={t} />
       {bar && <ScrollBar />}
       <Topbar t={t} />
       <main id="main" className="page">{children}</main>
@@ -122,13 +125,17 @@ export function FunctionsPage() {
   );
 }
 
+/** The privacy text has parts for a site with statistics and for one without; the page shows what this build does. */
+export const privacyFor = (md: string, stats: boolean): string =>
+  md.replace(stats ? /<!--no-stats-->[\s\S]*?<!--\/no-stats-->/g : /<!--stats-->[\s\S]*?<!--\/stats-->/g, '').replace(/<!--\/?(no-)?stats-->\n?/g, '');
+
 export function PrivacyPage() {
   const { lang } = usePage();
   return (
     <Shell>
       <div className="wrap">
         <h1 className="page__title page__title--long">{copy[lang].privacyPage.title}</h1>
-        <div className="prose">{markdown(lang === 'pl' ? privacyPl : privacyEn)}</div>
+        <div className="prose">{markdown(privacyFor(lang === 'pl' ? privacyPl : privacyEn, HAS_STATS))}</div>
       </div>
     </Shell>
   );

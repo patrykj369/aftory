@@ -59,6 +59,7 @@ W tym repozytorium słowo „chroniony” zawsze dotyczy wskazanej podatności, 
 | [Poczta](docs/106_MAIL.md) | Skrzynka SMTP organizacji: zaproszenia, linki, alerty i komunikaty e-mailem |
 | [Podłączenie produktu jednym poleceniem](docs/107_CONNECT_PRODUCT.md) | aftory-connect: co zmienia w projekcie, co wysyła, kod podłączenia i czego nie obsługuje |
 | [Czy podatna biblioteka działa u klienta](docs/108_LIBRARY_USE.md) | Skąd Aftory to wie, kiedy mówi „nie wiadomo” i dlaczego „niezaładowana” nie znaczy „bezpieczna” |
+| [Statystyki odwiedzin strony](docs/109_WEBSITE_STATISTICS.md) | Co liczy strona marketingowa za zgodą, jak uruchomić Umami i jak czytać wyniki |
 | [Uprawnienia do produktów](docs/104_PRODUCT_PERMISSIONS.md) | Jak ograniczyć osobę do wybranych produktów, co wtedy widzi i czym to jest sprawdzane |
 | [Próba alarmowa](docs/100_DRILL.md) | Co by było, gdyby dziś wyszła podatność w składniku: reguły i granice |
 | [Zasady licencjonowania](docs/14_LICENSING.md) | Model komercyjny, dystrybucja, obowiązki i wyjątki PolyForm |

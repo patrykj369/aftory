@@ -42,6 +42,7 @@ Lokalny build (`npm run check`: typy, 23 testy, build z prerenderem), podgląd `
 7. Strona prywatności: adres pocztowy administratora (jak w docs/94), sprawdzenie, że wybrany hosting trzyma logi nie dłużej niż 30 dni i ma umowę powierzenia, oraz akceptacja terminu 12 miesięcy dla korespondencji. Te dwa terminy zaproponował Claude.
 8. Akceptacja trzech pierwszych artykułów bloga (§4).
 9. Konfiguracja serwera: `404.html` jako odpowiedź na brakujący adres, HTTPS, mapa strony zgłoszona w Google Search Console i Bing Webmaster Tools (konta zakłada właściciel).
+10. Statystyki odwiedzin: uruchomione Umami, build ze `STATS_URL` i `STATS_ID` oraz akceptacja terminu 12 miesięcy na stronie prywatności ([docs/109](109_WEBSITE_STATISTICS.md) §4).
 
 Dlatego PSCP-072 zostaje w TO_DO do publikacji.
 
@@ -65,7 +66,7 @@ Na prośbę właściciela: zgodność z repozytorium, stopka, cookies, blog, poz
 
 **Dodane:** blog (trzy artykuły w obu językach, RSS), lista funkcji, prywatność i cookies, strona 404, `security.txt`, mapa strony, dane strukturalne, ikony.
 
-**Bez okienka cookies.** Strona nie zapisuje ciasteczek i nie ma analityki. [Art. 399 Prawa komunikacji elektronicznej](https://api.sejm.gov.pl/eli/acts/DU/2024/1221/text.html/dzial%3DVII/rozdzial%3D5/art%3D399) wymaga zgody na przechowywanie informacji w urządzeniu, poza tym, co jest konieczne do usługi, o którą prosi użytkownik. Dwa zapisy w przeglądarce powstają dopiero po kliknięciu i służą temu, co osoba właśnie wybrała. To ocena Claude, nie prawnika. Analityka albo osadzone treści z innych serwerów wymagałyby okienka ze zgodą.
+**Bez okienka cookies.** Strona nie zapisuje ciasteczek i nie ma analityki. [Art. 399 Prawa komunikacji elektronicznej](https://api.sejm.gov.pl/eli/acts/DU/2024/1221/text.html/dzial%3DVII/rozdzial%3D5/art%3D399) wymaga zgody na przechowywanie informacji w urządzeniu, poza tym, co jest konieczne do usługi, o którą prosi użytkownik. Dwa zapisy w przeglądarce powstają dopiero po kliknięciu i służą temu, co osoba właśnie wybrała. To ocena Claude, nie prawnika. Analityka albo osadzone treści z innych serwerów wymagałyby okienka ze zgodą. **Zmiana 2026-12-29:** na prośbę właściciela doszły statystyki odwiedzin i okienko zgody ([docs/109](109_WEBSITE_STATISTICS.md)).
 
 **Sprawdzone 2026-12-24** lokalnie, w Chromium: wyniki są w PR. Firefox i silnik Safari sprawdzone 2026-12-25 (niżej).
 
