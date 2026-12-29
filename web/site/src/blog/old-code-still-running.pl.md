@@ -42,7 +42,7 @@ Windows nie pozwala usunąć ani nadpisać działającego programu, ale pozwala 
 1. Porównaj czas startu procesu z czasem zmiany plików. Jeśli pliki są nowsze, ktoś musi jeszcze zrestartować aplikację.
 2. Pytaj proces, nie dysk. Na początek wystarczy adres z wersją, który czyta identyfikator buildu z pamięci.
 3. Porównuj sumę kontrolną z wydaniem, które opublikowałeś, a nie z etykietą wersji. Dwa buildy mogą mieć tę samą etykietę.
-4. Powtarzaj sprawdzenie. Powrót do starej wersji za tydzień zmienia odpowiedź.
+4. Powtarzaj sprawdzenie. Powrót do starej wersji za tydzień zmienia odpowiedź. Jak prowadzić taką listę dla wszystkich klientów, opisuje [inny artykuł](jak-sprawdzic-wersje-oprogramowania-u-klientow.html).
 
 Aftory robi to małą biblioteką w Twojej aplikacji. Zgłasza ona sumy kontrolne kodu, który naprawdę został załadowany, i mówi, kiedy pliki na dysku zmieniły się od startu. Taka instalacja dostaje stan „do przeglądu”, a nie „naprawiona”.
 

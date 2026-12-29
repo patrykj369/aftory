@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Pictures for the articles, drawn from text and lines so that they stay sharp
 // and speak both languages. Each one shows what the article says: the reporting
-// deadlines on one line, a file replaced under a running process, and the three
-// files side by side. They move once when they appear, except the replaced file,
+// deadlines on one line, a file replaced under a running process, the three files
+// side by side, which side the software runs on, a list of versions against what
+// was measured, and the questions an advisory answers. They move once when they appear, except the replaced file,
 // whose three steps repeat. With reduced motion they show the main step.
 import type { Copy } from '../i18n';
 
@@ -49,7 +50,44 @@ function Papers({ t }: Props) {
   );
 }
 
-const ALL: Record<string, (p: Props) => React.ReactNode> = { clock: Clock, disk: Disk, papers: Papers };
+function Sides({ t }: Props) {
+  const s = t.sides;
+  return (
+    <div className="fig fig--sides">
+      <p className="fig__side">{s.there}</p><p className="fig__side fig__side--here">{s.here}</p>
+      {s.cases.map(([name, there, here, verdict], i) => (
+        <div className={`fig__case${i === 2 ? ' is-out' : ''}`} key={name} style={{ '--i': i } as React.CSSProperties}>
+          <b>{name}</b>
+          <div className={here ? 'is-linked' : undefined}><i>{there}</i>{here ? <i>{here}</i> : <i className="is-empty" />}</div>
+          <span>{verdict}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+const MEASURED = ['is-same', 'is-other', 'is-unknown'];
+function Versions({ t }: Props) {
+  const v = t.versions;
+  return (
+    <div className="fig fig--versions">
+      <p>{v.head.map((h) => <small key={h}>{h}</small>)}</p>
+      {v.rows.map(([server, listed, measured], i) => (
+        <p key={server} style={{ '--i': i } as React.CSSProperties}><span>{server}</span><b>{listed}</b><i className={MEASURED[i]}>{measured}</i></p>
+      ))}
+    </div>
+  );
+}
+
+function Letter({ t }: Props) {
+  return (
+    <div className="fig fig--letter">
+      {t.letter.map(([question, answer], i) => <p key={question} style={{ '--i': i } as React.CSSProperties}><span>{question}</span><b>{answer}</b></p>)}
+    </div>
+  );
+}
+
+const ALL: Record<string, (p: Props) => React.ReactNode> = { clock: Clock, disk: Disk, papers: Papers, sides: Sides, versions: Versions, letter: Letter };
 
 export const figureNames = Object.keys(ALL);
 export default function Figure({ name, t }: Props & { name: string }) {

@@ -280,6 +280,9 @@ const en = {
     clock: { zero: 'you learn about it', warn: ['24 h', 'early warning'], note: ['72 h', 'notification'], fix: 'fix available', report: ['14 days', 'final report'] },
     disk: { disk: 'File on the disk', memory: 'Running process', since: 'started 3 weeks ago', copied: 'copied today', wait: 'waiting for a restart' },
     papers: [['SBOM', 'What is inside?', '"name": "openssl",\n"version": "3.0.13"'], ['VEX', 'Does it affect us?', '"vulnerability": "CVE-2026-1234",\n"status": "not_affected"'], ['CSAF', 'What should we do?', '"category": "vendor_fix",\n"details": "Update to 4.2.1"']],
+    sides: { there: 'At the customer', here: 'On your side', cases: [['Installed program', 'program', '', 'Covered'], ['Program with your service', 'program', 'service', 'Both covered'], ['Browser only', 'browser', 'application', 'Usually not covered']] },
+    versions: { head: ['Server', 'In the list', 'Measured'], rows: [['app-01', '4.2.1', 'the same build'], ['app-02', '4.2.1', 'a different build'], ['app-03', '4.2.1', 'no data since March']] },
+    letter: [['Does it affect me?', 'Orders 4.0.0 to 4.1.8 and 4.2.0'], ['How serious is it?', 'Medium, CVSS 6.5'], ['What do I do?', 'Update to 4.2.1 or 4.1.9'], ['And if I cannot today?', 'Turn off invoice export']],
   } as BlogCopy,
   consent: {
     title: 'May we count your visit?',
@@ -340,6 +343,9 @@ type BlogCopy = {
   clock: { zero: string; warn: [string, string]; note: [string, string]; fix: string; report: [string, string] };
   disk: { disk: string; memory: string; since: string; copied: string; wait: string };
   papers: [string, string, string][];
+  sides: { there: string; here: string; cases: [string, string, string, string][] };
+  versions: { head: [string, string, string]; rows: [string, string, string][] };
+  letter: [string, string][];
 };
 export type Copy = typeof en;
 
@@ -620,6 +626,9 @@ const pl: Copy = {
     clock: { zero: 'dowiadujesz się', warn: ['24 h', 'wczesne ostrzeżenie'], note: ['72 h', 'zgłoszenie'], fix: 'poprawka dostępna', report: ['14 dni', 'raport końcowy'] },
     disk: { disk: 'Plik na dysku', memory: 'Działający proces', since: 'start 3 tygodnie temu', copied: 'skopiowany dzisiaj', wait: 'czeka na restart' },
     papers: [['SBOM', 'Co jest w środku?', '"name": "openssl",\n"version": "3.0.13"'], ['VEX', 'Czy to nas dotyczy?', '"vulnerability": "CVE-2026-1234",\n"status": "not_affected"'], ['CSAF', 'Co mamy zrobić?', '"category": "vendor_fix",\n"details": "Update to 4.2.1"']],
+    sides: { there: 'U klienta', here: 'U Ciebie', cases: [['Program instalowany', 'program', '', 'Objęty'], ['Program z Twoją usługą', 'program', 'usługa', 'Objęte oba'], ['Tylko przeglądarka', 'przeglądarka', 'aplikacja', 'Zwykle nieobjęta']] },
+    versions: { head: ['Serwer', 'Na liście', 'Zmierzone'], rows: [['app-01', '4.2.1', 'ten sam build'], ['app-02', '4.2.1', 'inny build'], ['app-03', '4.2.1', 'brak danych od marca']] },
+    letter: [['Czy to mnie dotyczy?', 'Orders od 4.0.0 do 4.1.8 i 4.2.0'], ['Jak to poważne?', 'Średnia waga, CVSS 6.5'], ['Co mam zrobić?', 'Zaktualizować do 4.2.1 albo 4.1.9'], ['A jeśli nie mogę dziś?', 'Wyłączyć eksport faktur']],
   },
   consent: {
     title: 'Czy możemy policzyć Twoją wizytę?',
