@@ -60,7 +60,8 @@ public partial class AiGatewayTests
         await Expect<JsonObject>(await SetAssistantAsync(admin, "names_hidden"));
         Assert.Equal(HttpStatusCode.Conflict, (await admin.PutAsJsonAsync(U("/api/v1/assistant-access"), new { mode = "names_shown", revision = 0 })).StatusCode);
         var (assistant, _, _) = await AssistantAsync(viewer);
-        Assert.NotNull((await AskAssistantAsync(assistant, "what_needs_attention")).Answer);
+        // Nothing is recorded yet: no answer may read as "nobody is affected" (PSCP-170).
+        Assert.StartsWith("Aftory cannot say yet", (await AskAssistantAsync(assistant, "what_needs_attention")).Answer!["answer"]!.GetValue<string>(), StringComparison.Ordinal);
 
         // A web page of another origin gets nothing, even with the key; the application's own address is not one.
         using (var foreign = new HttpRequestMessage(HttpMethod.Post, U(Mcp)) { Content = JsonContent.Create(new { jsonrpc = "2.0", id = 1, method = "tools/list" }) })
@@ -97,6 +98,11 @@ public partial class AiGatewayTests
         Assert.StartsWith("customer-", row["customer"]!.GetValue<string>(), StringComparison.Ordinal);
         Assert.StartsWith("installation-", row["installation"]!.GetValue<string>(), StringComparison.Ordinal);
         Assert.Equal($"https://aftory.example.test/installations/{w.NorthProd}", row["link"]!.GetValue<string>());
+
+        // A customer known to be affected is urgent also without an alert or a campaign (PSCP-170).
+        var urgent = (await AskAssistantAsync(assistant, "what_needs_attention")).Answer!;
+        Assert.Equal(screen["found"]!.GetValue<int>(), urgent["affectedInstallations"]!["found"]!.GetValue<int>());
+        Assert.Contains(urgent["affectedInstallations"]!["rows"]!.AsArray(), r => r!["installationId"]!.GetValue<string>() == w.NorthProd.ToString());
 
         // Not one name in any answer. Asking for a name the person typed returns the id, and still not the name.
         string[] names = ["Northwind", "Contoso", "north-prod", "north-old", "contoso", "Lab App", "lab-app", "cust-n", "hunter2"];

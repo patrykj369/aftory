@@ -1,4 +1,6 @@
 **/bin
+# Source, not a build output: aftory-connect carries this file (src/Connect).
+!src/CollectorNode/bin
 **/obj
 **/node_modules
 **/dist

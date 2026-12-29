@@ -40,8 +40,8 @@ W trybie `names_hidden` klient, instalacja, serwer, produkt i kampania są kodam
 
 | Narzędzie | Odpowiada na |
 |---|---|
-| `find_records` | Identyfikatory rekordów po fragmencie nazwy |
-| `what_needs_attention` | Pilne alerty, kampanie, wygasające dowody, nieocenione podatności |
+| `find_records` | Identyfikatory rekordów po fragmencie nazwy, bez względu na wielkość liter i znaki diakrytyczne |
+| `what_needs_attention` | Klienci z wersją ocenioną jako podatna, także bez alertu i kampanii; pilne alerty, kampanie, wygasające dowody, nieocenione podatności |
 | `affected_customers`, `installation_state`, `stale_evidence`, `fleet_backlog`, `release_assessments`, `campaign_blockers` | Pytania z docs/75, te same usługi co na ekranie |
 | `list_vulnerabilities` | Znane podatności i to, co o nich zdecydowano |
 
@@ -82,4 +82,7 @@ Adres bierze się z `AFTORY_PUBLIC_URL`. Logowania przez OAuth nie ma: wymagało
 - Ekran: `src/Web/src/pages/AiAssistant.test.tsx`.
 - Ręcznie, 2026-12-29, na danych wymyślonej firmy: Claude Code 2.1.358 łączy się poleceniem z ekranu (`Connected`), a klient z oficjalnego SDK (`@modelcontextprotocol/sdk` 1.32.3) czyta listę narzędzi i siedem odpowiedzi.
 
-**Niesprawdzone:** rozmowa z modelem od pytania do odpowiedzi (w środowisku testowym nie było zalogowanego konta), konektor w aplikacji Claude, asystenci innych firm.
+- Windows, 2026-12-29 (PSCP-170), wymyślone dane w osobnej organizacji: Claude Code 2.1.358 łączy się i widzi dziewięć narzędzi. Odpowiedzi narzędzi odczytane osobno. Wyszły dwa braki, oba poprawione: „co najpilniejsze” pomijało klienta z podatną wersją bez alertu i kampanii, a wyszukiwanie nie znajdowało „Świerk” po wpisaniu „swierk”. Gdy żadne wydanie nie jest jeszcze ocenione jako podatne, „co najpilniejsze” mówi, że Aftory tego nie wie, zamiast podawać zero.
+- Rozmowa z prawdziwym modelem, 2026-12-29 (PSCP-170): Claude Code 2.1.358, te same wymyślone dane, nazwy ukryte, cztery rozmowy, osiem pytań po polsku. Model sam dobierał narzędzia i użył ośmiu z dziewięciu. Odpowiedzi zgadzały się z wynikami narzędzi: wskazał serwer z podatną wersją, brak pomiaru podał jako „nie wiadomo”, a przy CVE nieznanym Aftory nie odpowiedział „nie”. Odmówił oznaczenia klienta jako naprawionego i wysłania wiadomości. W wynikach narzędzi nie było prawdziwych nazw; model poznał tylko te wpisane w pytaniu. Próba dotyczyła wersji sprzed poprawek PSCP-170.
+
+**Niesprawdzone:** pytanie do modelu o blokady kampanii (`campaign_blockers`), konektor w aplikacji Claude, asystenci innych firm.

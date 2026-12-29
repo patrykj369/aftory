@@ -29,7 +29,8 @@
     <!-- The Collector SDK for Node.js, exactly the files its package.json publishes. -->
     <EmbeddedResource Include="../CollectorNode/package.json;../CollectorNode/index.js;../CollectorNode/index.d.ts" LogicalName="node/%(Filename)%(Extension)" />
     <EmbeddedResource Include="../CollectorNode/lib/*.js" LogicalName="node/lib/%(Filename)%(Extension)" />
-    <EmbeddedResource Include="../CollectorNode/bin/*.js" LogicalName="node/bin/%(Filename)%(Extension)" />
+    <!-- By name and not by *.js: without this file the build of this program has to fail, not every connected project. -->
+    <EmbeddedResource Include="../CollectorNode/bin/aftory-collector.js" LogicalName="node/bin/aftory-collector.js" />
     <EmbeddedResource Include="../../LICENSE.md" LogicalName="node/LICENSE.md" />
   </ItemGroup>
   <!-- The packages exist only once the projects above are built, so they are added here and not in an ItemGroup. -->

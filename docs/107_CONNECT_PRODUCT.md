@@ -38,6 +38,8 @@ Program nie ma wersji dla macOS.
 - Kolektor jest wyłączony, dopóki zmienna środowiskowa go nie włączy, więc sama zmiana kodu niczego nie wysyła.
 - Gdy budowanie się nie uda, wszystkie pliki wracają co do bajta.
 - Buduje poza projektem, w katalogu tymczasowym, który potem usuwa. Dla .NET to `dotnet publish`, dla Node.js kopia projektu, `npm ci` i `npm run build`.
+- Dockerfile, który kopiuje sam plik projektu i pobiera pakiety przed resztą kodu, potrzebuje też katalogu `aftory/`, inaczej obraz się nie zbuduje. Program go nie zmienia, tylko pokazuje brakującą linię i miejsce.
+- Katalog, którego konto osoby nie może czytać (na przykład dane bazy zapisane obok kodu przez kontener), jest przy szukaniu aplikacji pomijany.
 - Drugie uruchomienie niczego nie dopisuje.
 - Program uruchamia tylko `dotnet`, `node` i `npm` z tego komputera oraz zbudowaną aplikację. Nic z odpowiedzi Aftory ani z kodu podłączenia nie wybiera, co zostanie uruchomione (T-SEC-08, ADR-042).
 
@@ -71,4 +73,14 @@ Plik nie ma podpisu Authenticode, tak samo jak `aftory-measure`.
 
 T-CON-01: `tests/IntegrationTests/ConnectTests.cs` (prawdziwe Aftory, PostgreSQL, `dotnet` i `npm`; potrzebują sieci), `tests/UnitTests/ConnectTests.cs`, `ConnectProduct.test.tsx`. Osobno, 2026-12-28, w przeglądarce na Linuksie: pobranie zbudowanego pliku, kod, prawdziwy terminal, projekt ASP.NET Core i projekt TypeScript, zgoda na metodę, zakończenie próby i nowy kod. Oba projekty były małymi przykładami.
 
-**Nie sprawdzono:** pliku dla Windows na prawdziwym Windowsie i na dużym projekcie firmy.
+**Windows, 2026-12-29 (PSCP-170).** Plik `.exe` pobrany z lokalnego Aftory, Windows 11, katalog ze spacjami i polskimi znakami, dwa małe wymyślone projekty:
+
+- ASP.NET Core obok drugiej aplikacji i biblioteki: podłączony i zmierzony; drugie uruchomienie niczego nie dopisało.
+- TypeScript: plik z obrazu Docker zawsze kończył się błędem i przywracał projekt, bo `.dockerignore` pomijał `src/CollectorNode/bin`. Po poprawce projekt jest podłączony, a pomiar czeka na zgodę administratora (§4). Brak tego pliku przerywa teraz budowanie programu.
+- Prawdziwa konsola Windows: kod wpisany klawisz po klawiszu jest przyjęty w całości i niewidoczny, polskie znaki są poprawne, „nie” kończy się kodem 4.
+
+- Aplikacja z własnym .NET, zmierzona raz z zewnątrz: rozpoznana. Wersja .NET była na Windows podawana jako `10.0.926.27113` zamiast `10.0.9`; poprawione. W katalogu tymczasowym zostaje jeden plik `mscordaccore.dll`, bo program trzyma go otwartym do końca pracy.
+
+**Prawdziwy projekt, 2026-12-29 (PSCP-170).** Kopia aplikacji właściciela: ASP.NET Core na .NET 10 z PostgreSQL, około 250 plików C#, pusta baza testowa. Podłączenie, wydanie, SBOM i pomiar przeszły w około pół minuty. Bez ustawionej bazy program pokazał błąd aplikacji. Obraz Docker przestał się budować z powodu opisanego w §3; z podpowiedzianą linią buduje się.
+
+**Nie sprawdzono:** projektu z wieloma aplikacjami i rozwiązaniem wieloprojektowym w skali firmy ani ostrzeżenia, które Windows może pokazać przy pobranym z przeglądarki pliku bez podpisu.

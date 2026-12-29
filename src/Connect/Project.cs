@@ -82,7 +82,7 @@ internal static class Projects
     public static async Task<IReadOnlyList<IProject>> FindAsync(string root, List<string> skipped, CancellationToken ct)
     {
         var found = new List<IProject>();
-        foreach (var file in Walk(root, 0))
+        foreach (var file in Walk(root, f => f.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase) || f == "package.json", Skipped))
         {
             ct.ThrowIfCancellationRequested();
             if (System.IO.Path.GetExtension(file).Equals(".csproj", StringComparison.OrdinalIgnoreCase))
@@ -110,30 +110,35 @@ internal static class Projects
         return known.FirstOrDefault(k => File.Exists(System.IO.Path.Combine(root, k.File))).Name;
     }
 
-    private static IEnumerable<string> Walk(string directory, int depth)
+    /// <summary>Files under a directory whose name is wanted, nearest first and four levels deep, without hidden and skipped directories.</summary>
+    internal static IEnumerable<string> Walk(string directory, Func<string, bool> wanted, string[] skipped, int depth = 0)
     {
-        foreach (var file in Directory.EnumerateFiles(directory).Order(StringComparer.Ordinal))
+        string[] files, children;
+        try
         {
-            if (file.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase) || System.IO.Path.GetFileName(file) == "package.json")
-            {
-                yield return file;
-            }
+            files = Directory.GetFiles(directory);
+            children = depth == 4 ? [] : Directory.GetDirectories(directory);
         }
-
-        if (depth == 4)
+        catch (UnauthorizedAccessException) when (depth > 0)
         {
+            // Such as the data of a database that a container keeps next to the code under its own account.
             yield break;
         }
 
-        foreach (var child in Directory.EnumerateDirectories(directory).Order(StringComparer.Ordinal))
+        foreach (var file in files.Where(f => wanted(System.IO.Path.GetFileName(f))).Order(StringComparer.Ordinal))
+        {
+            yield return file;
+        }
+
+        foreach (var child in children.Order(StringComparer.Ordinal))
         {
             var name = System.IO.Path.GetFileName(child);
-            if (name.StartsWith('.') || Skipped.Contains(name, StringComparer.OrdinalIgnoreCase) || new DirectoryInfo(child).LinkTarget is not null)
+            if (name.StartsWith('.') || skipped.Contains(name, StringComparer.OrdinalIgnoreCase) || new DirectoryInfo(child).LinkTarget is not null)
             {
                 continue;
             }
 
-            foreach (var file in Walk(child, depth + 1))
+            foreach (var file in Walk(child, wanted, skipped, depth + 1))
             {
                 yield return file;
             }
