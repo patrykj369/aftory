@@ -32,6 +32,8 @@ Zmieniają się tylko słowa na ekranie. Kody w API, JSON i CSV, nazwy w modelu 
 | `library use` | Czy biblioteka działa | Does the library run | (nowe) |
 | `loaded` | Załadowana | Loaded | w użyciu, aktywna |
 | `not_seen` | Niezaładowana w pomiarach | Not loaded in measurements | nieużywana |
+| `assistant access`, program przez MCP | Asystent AI | AI assistant | (nowe; pomoc AI w samym Aftory to „AI”) |
+| token o zakresie `assistant` | Klucz (asystenta) | Key | (nowe) |
 | `verified_observation` | Potwierdzona wersja | Confirmed version | Zweryfikowany runtime |
 | grupa stanów nierozstrzygniętych | Do sprawdzenia | Needs verification | Brakuje informacji |
 | `not_affected` | Niepodatna | Not affected | Nie dotyczy |

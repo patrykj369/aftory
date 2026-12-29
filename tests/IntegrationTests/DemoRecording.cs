@@ -973,7 +973,7 @@ public sealed class DemoRecording(DemoRecordingFactory factory) : IClassFixture<
             "me", "system/info", "system/release-notes?lang=en", "system/release-notes?lang=pl", "overview", "waiting", "products", "products?includeArchived=true", "customers", "customers?includeArchived=true",
             "installations", "installations?includeDecommissioned=true", "installation-imports", "campaigns", "campaigns?sort=priority",
             "actions", "planning-constraints", "sources", "integrations/status", "integrations/dependency-track", "integrations/dependency-track/mappings", "integrations/jira",
-            "evidence-policy", "advisory-monitoring", "exploit-data", "alerting", "alert-rules", "response-targets", "teams", "alert-flows", "alerting/preferences", "me/alert-contacts", "webhooks", "api-tokens", "license",
+            "evidence-policy", "advisory-monitoring", "exploit-data", "alerting", "alert-rules", "response-targets", "teams", "alert-flows", "alerting/preferences", "me/alert-contacts", "webhooks", "api-tokens", "assistant-access", "license",
             "ai/status", "ai/profiles", "ai/tasks", "tenant/members", "tenant/invitations", "tenant/mailbox", "tenant/audit", "tenant/idp-role-mapping", "cra-cases", "cra-candidates",
             "vulnerability-reports", "vulnerability-intake", "vulnerability-intake/security-txt", "vulnerability-intake/policy?language=en", "vulnerability-intake/policy?language=pl", "customer-notices", "customer-notice-settings", "public-advisories", "public-advisory-settings",
             "fleet-report-schedules", "fleet-reports",

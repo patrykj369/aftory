@@ -25,13 +25,21 @@ describe('Settings', () => {
       'Organisation',
       'This installation',
     ]);
-    expect(links()).toHaveLength(14);
+    expect(links()).toHaveLength(15);
     const sources = screen.getByRole('region', { name: 'Data sources' });
     expect(within(sources).getByRole('link', { name: 'Vulnerability sources' }).getAttribute('href')).toBe('/settings/vulnerability-sources');
   });
 
   it('shows a viewer only what the role may open', () => {
     show(['viewer']);
-    expect(links()).toEqual(['Vulnerability sources', 'KEV and EPSS', 'Action catalogue', 'My alert channels', 'API tokens', 'Version and changes']);
+    expect(links()).toEqual([
+      'Vulnerability sources',
+      'KEV and EPSS',
+      'Action catalogue',
+      'My alert channels',
+      'API tokens',
+      'AI assistant',
+      'Version and changes',
+    ]);
   });
 });

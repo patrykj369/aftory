@@ -141,7 +141,7 @@ function status(token: ApiToken, now: number): { key: MessageKey; className: str
   return { key: 'tokens.active', className: 'tag' };
 }
 
-function TokenTable({
+export function TokenTable({
   tenant,
   client,
   items,
@@ -207,6 +207,7 @@ function TokenTable({
                 <td data-label={t('tokens.name')}>
                   {x.name}
                   <span className="observation__sub mono">{x.prefix}…</span>
+                  {x.scope === 'assistant' && <span className="observation__sub">{t('tokens.forAssistant')}</span>}
                 </td>
                 {showOwner && <td data-label={t('tokens.owner')}>{x.ownerName ?? t('tokens.unknownOwner')}</td>}
                 <td data-label={t('tokens.state')}>

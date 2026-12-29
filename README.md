@@ -61,6 +61,7 @@ W tym repozytorium słowo „chroniony” zawsze dotyczy wskazanej podatności, 
 | [Czy podatna biblioteka działa u klienta](docs/108_LIBRARY_USE.md) | Skąd Aftory to wie, kiedy mówi „nie wiadomo” i dlaczego „niezaładowana” nie znaczy „bezpieczna” |
 | [Statystyki odwiedzin strony](docs/109_WEBSITE_STATISTICS.md) | Co liczy strona marketingowa za zgodą, jak uruchomić Umami i jak czytać wyniki |
 | [Zakup subskrypcji online](docs/110_ONLINE_PURCHASE.md) | Strona zakupu, sklep wydający klucze, tryb próbny, uruchomienie ze Stripe i kroki przed sprzedażą |
+| [Asystent AI firmy czyta dane z Aftory](docs/111_AI_ASSISTANT_MCP.md) | Jak podłączyć Claude lub innego asystenta, co wychodzi z Aftory, kto to włącza i o co można pytać |
 | [Uprawnienia do produktów](docs/104_PRODUCT_PERMISSIONS.md) | Jak ograniczyć osobę do wybranych produktów, co wtedy widzi i czym to jest sprawdzane |
 | [Próba alarmowa](docs/100_DRILL.md) | Co by było, gdyby dziś wyszła podatność w składniku: reguły i granice |
 | [Zasady licencjonowania](docs/14_LICENSING.md) | Model komercyjny, dystrybucja, obowiązki i wyjątki PolyForm |

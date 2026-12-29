@@ -36,6 +36,7 @@ public sealed class AftoryDbContext(DbContextOptions<AftoryDbContext> options, I
     public DbSet<User> Users => Set<User>();
     public DbSet<LocalAccount> LocalAccounts => Set<LocalAccount>();
     public DbSet<Domain.Notifications.OrganisationMailbox> OrganisationMailboxes => Set<Domain.Notifications.OrganisationMailbox>();
+    public DbSet<Domain.Ai.AssistantAccess> AssistantAccesses => Set<Domain.Ai.AssistantAccess>();
     public DbSet<Membership> Memberships => Set<Membership>();
     public DbSet<MemberProduct> MemberProducts => Set<MemberProduct>();
     public DbSet<Invitation> Invitations => Set<Invitation>();

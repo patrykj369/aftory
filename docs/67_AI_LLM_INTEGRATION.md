@@ -98,3 +98,5 @@ Mierzyć: poprawność ugruntowania faktów i wskazanych źródeł, odsetek odpo
 ## 7. Odroczone
 
 Autonomiczni agenci, MCP/narzędzia z możliwością wykonywania operacji, autonomiczne wysyłki i naprawy, trenowanie własnego modelu, publiczny chatbot, masowe automatyczne oceny CVE przez LLM, zaawansowany RAG wymagający obowiązkowej nowej infrastruktury. Dalsza rozbudowa po odrębnej decyzji i modelu zagrożeń. Afi pozostaje maskotką, nie asystentem (docs/13).
+
+MCP **tylko do odczytu** jest od PSCP-168 ([docs/111](111_AI_ASSISTANT_MCP.md), ADR-045). Narzędzia wykonujące operacje pozostają odroczone.

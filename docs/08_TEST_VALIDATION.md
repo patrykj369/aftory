@@ -92,6 +92,11 @@ Firma, która używa Aftory poza zakresem PolyForm, potrzebuje licencji komercyj
 | T-USE-02 | Czas obserwacji: 6,99 i 7 dni, nakładanie się, przerwy, nieznany start | „Niezaładowana” dopiero po 7 pełnych dniach pokrytych pomiarami. |
 | T-USE-03 | Biblioteka niezaładowana, potem załadowana przy jednym żądaniu | Odpowiedź się zmienia i wskazuje pierwszy pomiar; stan instalacji i serwerów ten sam. |
 | T-USE-04 | Powtórzone zdarzenie, odwołane źródło, kilka procesów roboczych | Pomiar liczy się raz i tylko przy zaufanym źródle; biblioteka załadowana w innym procesie dociera do Aftory. |
+| T-MCP-01 | Asystent AI bez zgody administratora, po wyłączeniu, z obcej strony, za duże żądanie | Klucza nie da się wydać; po wyłączeniu 403 od następnego pytania; zmienia tylko administrator. |
+| T-MCP-02 | Te same pytania na ekranie i przez asystenta, nazwy ukryte i widoczne | Liczby równe; w trybie ukrytym żadna nazwa w żadnej odpowiedzi; sekret maskowany zawsze. |
+| T-MCP-03 | Rekordy innej organizacji i błędne argumenty | „Nie ma takiego rekordu”; błąd ze słowami, z którymi model może coś zrobić. |
+| T-MCP-04 | Audyt, limit 60 pytań na minutę, utrata członkostwa | Wpis przy każdym pytaniu bez wpisanego tekstu i klucza; potem 403. |
+| T-MCP-05 | Protokół MCP w wersji bezstanowej i wcześniejszych, sprzeczne nagłówki, śmieci | Odpowiedzi i kody zgodne ze specyfikacją. |
 
 Dodatkowo mierzyć czas integracji referencyjnej aplikacji (roboczy cel ≤ 1 dzień roboczy), odsetek świeżych obserwacji w uzgodnionym zakresie, koszt utrzymania konektorów, regularność korzystania z Fleet Intelligence, TCO self-hosted oraz konwersję Community na płatne licencje. Zachować G3 i benchmark planera. Community nie liczy się jako sprzedaż. Cel CRA: mapa obowiązków i dowodów, ocena prawna zakresu i testy przed 11.12.2027, bez deklaracji zgodności.
 

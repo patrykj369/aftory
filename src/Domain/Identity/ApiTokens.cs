@@ -22,7 +22,7 @@ public sealed class ApiToken : ITenantOwned
     /// <summary>The first characters of the token (<c>aft_pat_</c> plus four), so its owner can tell tokens apart.</summary>
     public required string Prefix { get; init; }
 
-    /// <summary>Wire spelling of the scope; only "read" exists for now.</summary>
+    /// <summary>Wire spelling of the scope: "read" for scripts, "assistant" for the questions of an AI assistant (PSCP-168).</summary>
     public required string Scope { get; init; }
 
     public DateTimeOffset CreatedAt { get; init; }
@@ -43,6 +43,13 @@ public static class ApiTokenRules
 {
     public const string Marker = "aft_pat_";
     public const string ReadScope = "read";
+
+    /// <summary>
+    /// Reaches only the questions an AI assistant may ask (docs/111), and nothing while the organisation keeps assistants
+    /// off. A token for scripts does not reach those questions, so each key does one thing.
+    /// </summary>
+    public const string AssistantScope = "assistant";
+
     public const int MaxNameLength = 100;
 
     /// <summary>Active tokens one person may hold in one organisation.</summary>
@@ -53,7 +60,7 @@ public static class ApiTokenRules
 
     public const int DefaultLifetimeDays = 90;
 
-    public static readonly IReadOnlyList<string> Scopes = [ReadScope];
+    public static readonly IReadOnlyList<string> Scopes = [ReadScope, AssistantScope];
 
     public static string Create() =>
         Marker + Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)).TrimEnd('=').Replace('+', '-').Replace('/', '_');

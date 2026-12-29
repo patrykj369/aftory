@@ -18,7 +18,7 @@ Stan na 2026-12-23. „Jest” znaczy: na main, z testami w repozytorium (DONE_T
 | Naprawa | Kampanie, plan, zadania, wyjątki, zamknięcie z dowodem, Jira | Test z prawdziwą Jirą | po wydaniu, PSCP-112 |
 | Komunikacja z klientami | Szkic z odbiorcami, akceptacja, wysyłka, historia, pakiet dowodów w PDF; podpisany komunikat publiczny w CSAF 2.0 i HTML (PSCP-100) | — | — |
 | Zgłoszenia CRA | Terminy dla podatności (24 h, 72 h, 14 dni) i poważnych incydentów (24 h, 72 h, miesiąc), ślad, materiał do zgłoszenia | — | — |
-| Pomoc AI | Opcjonalna, lokalna lub własny dostawca: objaśnienia, szkice, pytania o dane | — | — |
+| Pomoc AI | Opcjonalna, lokalna lub własny dostawca: objaśnienia, szkice, pytania o dane, także z asystenta, którego firma już używa (MCP, PSCP-168) | — | — |
 | Dostęp i bezpieczeństwo | Role, logowanie firmowe, tokeny API, izolacja organizacji, audyt | — | — |
 | Instalacja | Docker Compose, kopie, aktualizacja, monitoring, własny urząd certyfikatów, instrukcje po polsku i angielsku (PSCP-115) | — | — |
 

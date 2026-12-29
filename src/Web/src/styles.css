@@ -1345,6 +1345,22 @@ td > .tag:first-child {
   border-radius: var(--radius-s);
   background: var(--bg-deep);
 }
+.assistant-modes .check {
+  align-items: flex-start;
+}
+.assistant-modes .check .hint {
+  display: block;
+  margin-top: 2px;
+}
+.assistant-steps {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding-left: 20px;
+}
+.assistant-value {
+  overflow-wrap: anywhere;
+}
 .issued__row {
   display: flex;
   gap: 8px;

@@ -135,6 +135,8 @@ Wszystkie testy działają na adapterach skryptowanych i nagrywającym transporc
 
 ## 9. Czego nie ma
 
+Ten dokument dotyczy tego, co Aftory wysyła samo. Dane, które czyta z Aftory asystent AI firmy, mają osobną zgodę i osobne zasady nazw: [docs/111](111_AI_ASSISTANT_MCP.md).
+
 - Funkcji poza listą. „Objaśnij” i szkic komunikatu: PSCP-096 ([docs/74](74_ADVISORY_ASSISTANT.md)); pytania o dane, wyłącznie na lokalnym adapterze: PSCP-097 ([docs/75](75_DATA_ASSISTANT.md)); opis raportów i kroków oraz szkic CRA (tylko lokalnie): PSCP-098 ([docs/76](76_AI_REPORTING.md)). Nowe funkcje muszą zadeklarować kategorie danych; funkcja bez kategorii nic nie wysyła.
 - Zewnętrznego magazynu sekretów (Vault, KMS). Klucze są w bazie, zaszyfrowane kluczami Data Protection.
 - Kosztu w walucie i alertu o zbliżaniu się do limitu.

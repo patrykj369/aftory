@@ -18,7 +18,7 @@ Status: zaimplementowane w PSCP-087, PR #59 (merge 3884334, 2026-12-14).
 
 ## 2. Zakres
 
-Jedyny zakres to `read`. Żądanie z `Authorization: Bearer aft_pat_…`:
+Są dwa zakresy. `read` jest opisany tutaj. `assistant` (PSCP-168) otwiera tylko `POST /api/v1/mcp` i wydaje się go, gdy administrator włączył dostęp asystentów AI: [docs/111](111_AI_ASSISTANT_MCP.md). Dla `read` żądanie z `Authorization: Bearer aft_pat_…`:
 
 1. Osobny schemat uwierzytelnienia. Token źródła (`aft_src_`) nigdy do niego nie trafia, a token osobisty na ścieżkach integracji dostaje 401 jak każdy obcy bearer.
 2. Strażnik przed endpointem przepuszcza tylko ścieżki **GET organizacji** (z kontrolą roli), bez ścieżek oznaczonych jako tylko dla sesji (tokeny). Wszystko inne, także `GET /api/v1/me`, CSRF i zapisy, kończy się 403 i wpisem `access.denied` z powodem `api_token_read_only`. Lista ścieżek dostępnych dla tokenu to kolumna „Token API” w docs/47 §7.
