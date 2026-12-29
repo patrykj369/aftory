@@ -8,6 +8,7 @@ import { Download, Moon, Sun, Terminal } from 'lucide-react';
 import type { Copy, Lang } from '../i18n';
 import { HAS_RELEASE, RELEASES_URL, REPO_URL } from '../links';
 import { saveLang, usePage } from '../page';
+import { orderIn } from '../shop';
 import { socials } from '../socials';
 import { switchTheme, useLight } from '../theme';
 import Wordmark from './Wordmark';
@@ -21,7 +22,9 @@ function useOtherLanguage() {
   const onClick = (e: ReactMouseEvent<HTMLAnchorElement>) => {
     saveLang(code);
     const here = Array.from(document.querySelectorAll<HTMLElement>('main [id]')).filter((el) => el.matches('section') && el.getBoundingClientRect().top < window.innerHeight * 0.4).pop();
-    if (here && window.scrollY > 200) e.currentTarget.href = `${root}${other}#${here.id}`;
+    // an order stays open in the other language (docs/110)
+    if (orderIn(window.location.hash)) e.currentTarget.href = `${root}${other}${window.location.hash}`;
+    else if (here && window.scrollY > 200) e.currentTarget.href = `${root}${other}#${here.id}`;
   };
   return { href: `${root}${other}`, hrefLang: code, lang: code, onClick };
 }

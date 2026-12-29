@@ -72,6 +72,20 @@ Korespondencję usuwamy w ciągu 12 miesięcy od jej zakończenia. Dłużej trzy
 
 Podanie danych jest dobrowolne. Bez adresu nie możemy odpowiedzieć.
 
+<!--shop-->
+
+## Gdy kupujesz Aftory
+
+Do zamówienia potrzebujemy danych firmy, adresu e-mail i wybranego planu. Używamy ich, żeby zawrzeć i wykonać umowę, wydać klucz licencji i napisać do Ciebie w sprawie abonamentu (art. 6 ust. 1 lit. b RODO), oraz do rachunków i podatków, czego wymaga prawo (art. 6 ust. 1 lit. c RODO). Bez nich nie można zawrzeć umowy.
+
+Płacisz na stronie Stripe. Danych karty nie widzimy. Od Stripe dostajemy informację, że płatność dotarła, a Stripe dostaje od nas adres e-mail, plan i kwotę. Za dane płatności odpowiadają samodzielnie spółki Stripe z Irlandii, a część danych może trafić do Stripe w USA. Zasady opisuje [centrum prywatności Stripe](https://stripe.com/pl/legal/privacy-center).
+
+Zamówienia, za które nikt nie zapłacił, usuwamy po około 3 dniach. Dane opłaconych przechowujemy przez czas umowy, a potem do końca okresu, w którym mogą być potrzebne do podatków i roszczeń, zwykle 6 lat.
+
+Aftory raz dziennie pyta nasz serwer o nowszy klucz. Wysyła tylko numer licencji. Możesz to wyłączyć w Aftory.
+
+<!--/shop-->
+
 ## Linki do innych stron
 
 Stopka prowadzi do GitHuba i mediów społecznościowych. Dopóki nie klikniesz, nic się z nich nie ładuje. Po kliknięciu obowiązują zasady prywatności tamtych serwisów.

@@ -5,6 +5,7 @@ import { socials } from '../socials';
 import { AFI_BODY, AfiFaces } from './AfiFigure';
 import Wordmark from './Wordmark';
 import { AGREEMENTS_URL, CHANGES_URL, CONTACT_EMAIL, INSTALL_GUIDE_URL, REPO_URL, SECURITY_URL } from '../links';
+import { HAS_SHOP } from '../shop';
 import { HAS_STATS } from '../stats';
 import { ConsentButton } from './Consent';
 import { usePage } from '../page';
@@ -16,7 +17,7 @@ export default function Footer({ t }: { t: Copy }) {
   const groups: [string, [string, string][]][] = [
     [f.groups.product, [[to('product'), f.product], [to('home', '#story'), t.nav.story], [to('functions'), f.functions], [to('home', '#planner'), t.nav.planner], [to('home', '#pricing'), t.nav.pricing], [to('home', '#install'), t.nav.install]]],
     [f.groups.learn, [[to('blog'), t.nav.blog], [to('home', '#faq'), f.faq], [INSTALL_GUIDE_URL[lang], f.guide], [CHANGES_URL, f.changes], [REPO_URL, f.source]]],
-    [f.groups.legal, [[`mailto:${CONTACT_EMAIL}`, f.contact], [SECURITY_URL[lang], f.report], [to('license'), f.licenseLink], [AGREEMENTS_URL, f.agreements], [to('privacy'), f.privacy]]],
+    [f.groups.legal, [[`mailto:${CONTACT_EMAIL}`, f.contact], [SECURITY_URL[lang], f.report], [to('license'), f.licenseLink], [AGREEMENTS_URL, f.agreements], ...(HAS_SHOP ? [[to('terms'), f.terms] as [string, string]] : []), [to('privacy'), f.privacy]]],
   ];
   const [homeRef, homeIn] = useInView<HTMLDivElement>('-60px');
   return (

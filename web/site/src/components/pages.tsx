@@ -5,6 +5,8 @@
 // and the footer to it (text-main.tsx).
 import type { ReactNode } from 'react';
 import licenseRaw from '../../../../LICENSE.md?raw';
+import termsEn from '../../../../legal/PURCHASE_TERMS.en.md?raw';
+import termsPl from '../../../../legal/REGULAMIN_ZAKUPU.md?raw';
 import privacyEn from '../texts/privacy.en.md?raw';
 import privacyPl from '../texts/privacy.pl.md?raw';
 import { copy, type Lang } from '../i18n';
@@ -12,7 +14,9 @@ import { posts, type Post } from '../blog/posts';
 import { functions } from '../texts/functions';
 import { REPO_URL } from '../links';
 import { markdown, slug } from '../markdown';
+import { HAS_SHOP } from '../shop';
 import { HAS_STATS } from '../stats';
+import { terms } from '../texts/buy';
 import { usePage } from '../page';
 import { postPath } from '../routes';
 import ContactAfi, { CONTACT_EVENT } from './ContactAfi';
@@ -125,9 +129,9 @@ export function FunctionsPage() {
   );
 }
 
-/** The privacy text has parts for a site with statistics and for one without; the page shows what this build does. */
-export const privacyFor = (md: string, stats: boolean): string =>
-  md.replace(stats ? /<!--no-stats-->[\s\S]*?<!--\/no-stats-->/g : /<!--stats-->[\s\S]*?<!--\/stats-->/g, '').replace(/<!--\/?(no-)?stats-->\n?/g, '');
+/** The privacy text has parts for a site with statistics or a shop and for one without; the page shows what this build does. */
+export const privacyFor = (md: string, stats: boolean, shop: boolean): string =>
+  md.replace(stats ? /<!--no-stats-->[\s\S]*?<!--\/no-stats-->/g : /<!--stats-->[\s\S]*?<!--\/stats-->/g, '').replace(shop ? /$^/ : /<!--shop-->[\s\S]*?<!--\/shop-->/g, '').replace(/<!--\/?((no-)?stats|shop)-->\n?/g, '');
 
 export function PrivacyPage() {
   const { lang } = usePage();
@@ -135,7 +139,22 @@ export function PrivacyPage() {
     <Shell>
       <div className="wrap">
         <h1 className="page__title page__title--long">{copy[lang].privacyPage.title}</h1>
-        <div className="prose">{markdown(privacyFor(lang === 'pl' ? privacyPl : privacyEn, HAS_STATS))}</div>
+        <div className="prose">{markdown(privacyFor(lang === 'pl' ? privacyPl : privacyEn, HAS_STATS, HAS_SHOP))}</div>
+      </div>
+    </Shell>
+  );
+}
+
+/** The purchase terms from legal/, without the title, which the page has, and the box that is not part of them. */
+export function TermsPage() {
+  const { lang } = usePage();
+  const text = (lang === 'pl' ? termsPl : termsEn).replace(/^# .*$/m, '').replace(/^> .*$/m, '');
+  const link = (href: string) => (/^https?:/.test(href) ? href : new URL(href, `${REPO_URL}/blob/main/legal/`).href);
+  return (
+    <Shell>
+      <div className="wrap">
+        <h1 className="page__title page__title--long">{terms[lang].title}</h1>
+        <div className="prose">{markdown(text, { link })}</div>
       </div>
     </Shell>
   );

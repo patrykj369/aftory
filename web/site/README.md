@@ -72,13 +72,17 @@ SITE_URL=https://aftory.example npm run check
 
 Without `SITE_URL` the build has no canonical addresses, `hreflang`, structured data, sitemap or feeds, because all of them need full addresses. `robots.txt` and `404.html` must be served from the root of the domain; set the server to answer missing addresses with `404.html` and status 404. `/.well-known/security.txt` expires 330 days after the build, so build and publish the site at least twice a year.
 
+## Selling
+
+A build made with `SHOP_URL` has a "Buy" button, the purchase page and the purchase terms (`src/shop.ts`, `src/components/BuyPage.tsx`, `src/texts/buy.ts`, docs/110). Without it nothing about buying is on the site. The privacy text has a part between `<!--shop-->` marks for it. `scripts/check-shop.mjs` buys in a browser from a shop in test mode.
+
 ## Privacy
 
 The site sets no cookies and loads nothing from other servers. Kept in the browser, each only after a click: `aftory-lang`, `aftory.theme` and, with statistics, `aftory.consent` (localStorage), and `aftory-contact-hint` (sessionStorage).
 
 Visits are counted only after the visitor agrees, and only in a build made with `STATS_URL` and `STATS_ID` (`src/stats.ts`, `src/components/Consent.tsx`, docs/109). They go to our own Umami (`stats/compose.yaml`). Without these two variables there are no statistics and no consent window. The privacy text has parts for both cases between `<!--stats-->` and `<!--no-stats-->` marks. `scripts/check-stats.mjs` checks consent and counting in a browser.
 
-Anything new that is stored, counted or loaded from outside must be described in `src/texts/privacy.*.md` first, and anything beyond the statistics above needs its own consent (art. 399 of the Polish Electronic Communications Law).
+Anything new that is stored, counted or loaded from outside must be described in `src/texts/privacy.*.md` first, and anything beyond the statistics and purchases above needs its own consent (art. 399 of the Polish Electronic Communications Law).
 
 ## Motion and performance
 

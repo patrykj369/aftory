@@ -214,3 +214,46 @@ html { scroll-padding-top: 104px; }
 @keyframes prod-rise { from { transform: rotateX(16deg) scale(0.94); } }
 @keyframes shot-pan { to { transform: translateY(-38%); } }
 @keyframes shot-to-end { to { transform: translateY(min(0px, calc(var(--window) - 100%))); } }
+
+/* ---------- Purchase (docs/110) ---------- */
+.buy { display: grid; gap: 48px; margin-top: clamp(36px, 5vw, 64px); }
+.buy__test { margin-top: 24px; padding: 12px 16px; border-radius: 12px; background: color-mix(in srgb, var(--accent) 14%, transparent); max-width: 720px; }
+.buy fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.buy fieldset + fieldset { margin-top: 44px; }
+.buy legend, .buy__form h2 { padding: 0; margin-bottom: 14px; font-size: 22px; font-weight: 640; letter-spacing: -0.025em; }
+.buy .pcalc__bill { margin-top: 0; }
+.buy__plans label { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 18px 0; border-top: 1px solid color-mix(in srgb, var(--text) 12%, transparent); cursor: pointer; transition: padding .4s var(--ease); }
+.buy__plans label:last-child { border-bottom: 1px solid color-mix(in srgb, var(--text) 12%, transparent); }
+.buy__plans label.is-on { padding-left: 12px; }
+.buy__plans span { flex: 1; } .buy__plans b { font-weight: 620; font-variant-numeric: tabular-nums; }
+.buy input[type='radio'], .buy input[type='checkbox'] { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--accent-fill); }
+.buy__fields { display: grid; gap: 18px; }
+.buy__field { display: grid; gap: 6px; align-content: start; }
+.buy__field label { font-size: var(--fs-small); color: var(--muted); }
+.buy__field input, .buy__field select { width: 100%; min-height: 48px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--border); background: var(--field); color: var(--text); font: inherit; font-size: 16px; }
+.buy__field input:focus-visible, .buy__field select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.buy [aria-invalid='true'] { border-color: var(--affected); }
+.buy__field small, .buy__error { color: var(--affected); font-size: var(--fs-small); }
+.buy__error { margin-top: 14px; max-width: 60ch; }
+.buy__note { margin-top: 14px; color: var(--muted); font-size: var(--fs-small); text-wrap: pretty; }
+.linklike { padding: 0; border: 0; background: none; font: inherit; color: var(--accent); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.buy__sum { align-self: start; padding: clamp(22px, 2.6vw, 34px); border-radius: 22px; background: var(--surface); box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 10%, transparent), 0 30px 70px -40px var(--shadow); }
+.buy__sum h2 { font-size: 22px; font-weight: 640; letter-spacing: -0.025em; margin-bottom: 8px; }
+.buy__sum dl { margin-top: 20px; }
+.buy__sum dl div { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 10px 0; }
+.buy__sum dt { color: var(--muted); } .buy__sum dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.buy__sum .buy__facts { margin-top: 0; }
+.buy__total { border-top: 1px solid color-mix(in srgb, var(--text) 14%, transparent); margin-top: 6px; }
+.buy__sum .buy__total dt { color: var(--text); } .buy__total dd { font-size: clamp(26px, 2.4vw, 34px); font-weight: 650; letter-spacing: -0.03em; }
+.buy__sum a:not(.btn) { color: var(--accent); text-underline-offset: 3px; }
+.buy__agree { display: flex; gap: 12px; margin-top: 22px; cursor: pointer; }
+.buy__sum .btn { width: 100%; justify-content: center; margin-top: 14px; white-space: normal; text-align: center; }
+.buy .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.buy__seller { margin-top: 18px; padding-top: 16px; border-top: 1px solid color-mix(in srgb, var(--text) 10%, transparent); color: var(--muted); font-size: 14px; } .buy__seller b { color: var(--text); font-weight: 600; }
+.buy__key { display: block; padding: 18px; border-radius: 14px; background: var(--field); border: 1px solid var(--border); font: 500 15px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; word-break: break-all; user-select: all; }
+.buy__form section > * + * { margin-top: 16px; }
+.buy__wait { display: flex; align-items: center; gap: 14px; margin-top: 40px; color: var(--muted); max-width: 60ch; }
+.buy__wait i { flex: none; width: 20px; height: 20px; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--accent) 25%, transparent); border-top-color: var(--accent); animation: buy-turn 0.9s linear infinite; }
+@keyframes buy-turn { to { transform: rotate(1turn); } }
+@media (min-width: 640px) { .buy__fields { grid-template-columns: repeat(6, 1fr); } .buy__field { grid-column: span 6; } .buy__field--postalCode { grid-column: span 2; } .buy__field--city { grid-column: span 4; } .buy__field--taxId, .buy__field--country { grid-column: span 3; } }
+@media (min-width: 980px) { .buy { grid-template-columns: minmax(0, 1fr) minmax(340px, 420px); gap: clamp(56px, 7vw, 110px); } .buy__sum { position: sticky; top: 104px; } }

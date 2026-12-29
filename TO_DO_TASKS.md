@@ -46,7 +46,7 @@ Status: proponowany backlog v0.7. Zadania niżej są otwarte; ukończone przenie
 | ID | P | Zadanie | Zależności | AC / wymagania |
 |---|---|---|---|---|
 | PSCP-112 | P0 | Pierwsze publiczne wydanie i odzew rynku | 104, 058, 113, 072, 073 | Decyzja właściciela 2026-12-23 (docs/16 §6d), zastępuje pilotaże (PSCP-055, usunięte): paczka po bramce G3 (docs/50 §1) na GitHub Releases, strona i marketing (PSCP-076), potem obserwacja odzewu firm: zgłoszenia, pytania, prośby o licencję, bez śledzenia użytkowników. Wydanie i publikacja tylko po zgodzie właściciela |
-| PSCP-114 | P1 | Usługa odnawiania licencji i płatność kartą | 113, 058 | ADR-035. Mała usługa właściciela poza Aftory: po opłaceniu wydaje klucz i wysyła go e-mailem, po kolejnej opłacie oddaje nowszy klucz po numerze licencji, po końcu abonamentu przestaje. Najpierw sprawdzić, czy operator płatności (np. Stripe) obsłuży właściciela w jego formie prawnej, i warunki sprzedaży przez internet. Wymaga hostingu, konta u operatora i wersji 1.0 umów; bez decyzji właściciela nie zaczynać |
+| PSCP-114 | P1 | Zakup subskrypcji online, który oddaje klucz licencji, i usługa odnawiania | 113, 058 | ADR-035, ADR-044, [docs/110](docs/110_ONLINE_PURCHASE.md). Zlecone przez właściciela 2026-12-29, na razie bez klucza Stripe. Zbudowane i sprawdzone w trybie próbnym; czeka na akceptację. Uruchomienie sprzedaży: kroki właściciela z docs/110 §7 |
 
 ## M6 — rozwój po MVP (decyzje właściciela 2026-12-10, docs/16 §6a)
 
@@ -100,7 +100,6 @@ Dawne prototypy landing page zostały wycofane jako wzorce; nie tworzyć kolejny
 
 | ID | P | Zadanie | Zależności | AC |
 |---|---|---|---|---|
-| PSCP-167 | P1 | Statystyki odwiedzin strony marketingowej i zgoda odwiedzających | 072 | Prośba właściciela 2026-12-29. Bez zgody nic nie jest wysyłane, własne Umami, strona prywatności zgodna z kodem. [docs/109](docs/109_WEBSITE_STATISTICS.md). Uruchomienie serwera przy publikacji strony (PSCP-072) |
 | PSCP-076 | P1 | Community-led/product-led marketing i aktualizacja copy PL/EN | 072,074,058 | docs/10/12/15; własne demo, changelog, treści techniczne, social Afi, transparentne statusy, bez kopiowania OpenBot ani obietnic niegotowych funkcji. Stan 2026-12-25: grafiki i teksty na siedem serwisów (brand/social), posty i strona podają licencję Community i słowa ze słownika (docs/98); publikacja po pierwszym wydaniu, artykuły czekają na akceptację właściciela |
 | PSCP-077 | P1 | Benchmark TCO, konwersji Community i codziennej wartości | 054,058 | Rzeczywiste koszty, porównywalne zakresy ofert, częstotliwość użytkowania, brak niepotwierdzonych twierdzeń cenowych. Stan 2026-12-24: porównanie cenników i serwerów w [docs/95](docs/95_COST_COMPARISON.md) (PR #101); czas wdrożenia i przejścia na wersję płatną można zmierzyć dopiero po wydaniu (PSCP-112) |
 

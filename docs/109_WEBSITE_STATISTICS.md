@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 -->
 # 109. Statystyki odwiedzin strony i zgody (PSCP-167)
 
-[← Czy podatna biblioteka działa](108_LIBRARY_USE.md) · [Strona publiczna](12_MARKETING_WEBSITE.md) · [Gotowość strony](66_WEBSITE_READINESS.md)
+[← Czy podatna biblioteka działa](108_LIBRARY_USE.md) · [Strona publiczna](12_MARKETING_WEBSITE.md) · [Gotowość strony](66_WEBSITE_READINESS.md) · [Zakup online →](110_ONLINE_PURCHASE.md)
 
 Prośba właściciela 2026-12-29: śledzenie ruchu na stronie marketingowej, żeby dało się wyciągać wnioski, oraz potrzebne zgody. Dotyczy tylko `web/site`. Aplikacja Aftory nadal niczego takiego nie zbiera.
 
@@ -31,6 +31,7 @@ Pytamy, choć Umami nie używa ciasteczek: [art. 399 Prawa komunikacji elektroni
 | `question` | otwarcie pytania w FAQ | `question` |
 | `article-end` | dojście do końca artykułu | |
 | `pricing` | zatrzymanie suwaka w cenniku | `installations`; 1 ponad ostatni próg oznacza „więcej” |
+| `buy`, `buy-pay`, `buy-done` | „Kup” w cenniku, przejście do płatności, potwierdzona płatność (docs/110) | `installations`, `period`; bez danych firmy i zamówienia |
 | `demo` | otwarcie dema | `screen` |
 | `install-copy`, `install-guide`, `download` | skopiowanie poleceń, instrukcja, lista wydań | |
 | `contact-open`, `contact-send`, `contact-email` | okno kontaktu, „Wyślij”, adres e-mail | bez treści |

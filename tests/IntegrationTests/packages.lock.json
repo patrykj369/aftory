@@ -645,6 +645,12 @@
           "aftory-measure": "[0.1.0, )"
         }
       },
+      "aftory-license": {
+        "type": "Project",
+        "dependencies": {
+          "Aftory.Domain": "[0.1.0, )"
+        }
+      },
       "aftory-measure": {
         "type": "Project",
         "dependencies": {
@@ -695,6 +701,12 @@
       },
       "aftory.portal": {
         "type": "Project"
+      },
+      "aftory.shop": {
+        "type": "Project",
+        "dependencies": {
+          "Aftory.Domain": "[0.1.0, )"
+        }
       },
       "BouncyCastle.Cryptography": {
         "type": "CentralTransitive",

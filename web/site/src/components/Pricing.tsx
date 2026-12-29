@@ -8,9 +8,11 @@
 import { memo, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { Copy, Lang } from '../i18n';
 import { LEGAL_URL } from '../links';
-import { trackLater } from '../stats';
+import { HAS_SHOP } from '../shop';
+import { track, trackLater } from '../stats';
 import { count, countAt, FREE_LIMIT, LAST_LIMIT, money, planFor, PLANS, positionOf, STOPS, yearly } from '../prices';
 import { CONTACT_EVENT } from './ContactAfi';
+import { usePage } from '../page';
 import PriceBand from './PriceBand';
 import Rolling from './Rolling';
 import SplitTitle from './SplitTitle';
@@ -72,6 +74,7 @@ const PriceTable = memo(function PriceTable({ t, lang, active, byYear, onPick }:
 
 export default function Pricing({ t, lang }: { t: Copy; lang: Lang }) {
   const P = t.pricing;
+  const { to } = usePage();
   const [pos, setPos] = useState(() => positionOf(START));
   const [byYear, setByYear] = useState(false);
   const band = useRef<HTMLDivElement | null>(null);
@@ -144,7 +147,8 @@ export default function Pricing({ t, lang }: { t: Copy; lang: Lang }) {
               </div>
             </div>
             <div className="pricing__cta" data-reveal>
-              <button type="button" className="btn btn--primary" onClick={() => window.dispatchEvent(new Event(CONTACT_EVENT))}>{P.write}</button>
+              {HAS_SHOP && plan.month ? <a className="btn btn--primary" href={`${to('buy')}?plan=${plan.limit}&period=${byYear ? 'year' : 'month'}`} onClick={() => track('buy', { installations: plan.limit, period: byYear ? 'year' : 'month' })}>{P.buy}</a> : null}
+              <button type="button" className={`btn ${HAS_SHOP && plan.month ? 'btn--line' : 'btn--primary'}`} onClick={() => window.dispatchEvent(new Event(CONTACT_EVENT))}>{P.write}</button>
               <a href={LEGAL_URL[lang].community}>{P.community}</a>
               <a href={LEGAL_URL[lang].agreement}>{P.agreement}</a>
             </div>

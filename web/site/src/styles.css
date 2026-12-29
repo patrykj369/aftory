@@ -760,8 +760,8 @@ button.btn { font-family: inherit; }
 .prices__box.is-in .prices tbody tr { opacity: 1; transform: none; }
 @media (hover: hover) and (pointer: fine) { .prices tbody tr { cursor: pointer; } .prices tbody tr:hover th b { color: var(--accent); } }
 .pricing__net { color: var(--muted); font-size: var(--fs-small); margin-top: 16px; line-height: 1.5; }
-.pricing__cta a { font-size: var(--fs-small); }
-.pricing__cta a, .ld3 p a { color: var(--accent); text-underline-offset: 3px; }
+.pricing__cta a:not(.btn) { font-size: var(--fs-small); }
+.pricing__cta a:not(.btn), .ld3 p a { color: var(--accent); text-underline-offset: 3px; }
 @media (prefers-reduced-motion: reduce) { .prices tbody tr { opacity: 1; transform: none; } }
 @media (max-width: 599.98px) {
   /* phones: the count on the left, both prices under each other on the right */

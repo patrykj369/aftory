@@ -30,6 +30,9 @@
   <Folder Name="/src/Portal/">
     <Project Path="src/Portal/Aftory.Portal.csproj" />
   </Folder>
+  <Folder Name="/src/Shop/">
+    <Project Path="src/Shop/Aftory.Shop.csproj" />
+  </Folder>
   <Folder Name="/src/Worker/">
     <Project Path="src/Worker/Aftory.Worker.csproj" />
   </Folder>

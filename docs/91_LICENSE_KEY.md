@@ -53,7 +53,7 @@ Limit pilnują dwa miejsca: `InstalledBaseRegistry.CreateInstallationAsync` i `I
 - Odpowiedź jest niezaufana. Działa tylko klucz podpisany przez właściciela, tej samej licencji, nowszy i jeszcze ważny. Wszystko inne zostawia obecny klucz.
 - Próba jest zapisywana przed wysłaniem, więc awaria nie zamieni jednego pytania dziennie w wiele.
 - Administrator może to wyłączyć. Bez klucza i przy użyciu niekomercyjnym nic nie jest wysyłane.
-- Adres i usługa powstaną w PSCP-114. Do tego czasu wydanie nie zna adresu, nic nie wysyła, a nowy klucz wkleja się ręcznie.
+- Usługa to sklep z [docs/110](110_ONLINE_PURCHASE.md). Jej adres trafi do wydania przed uruchomieniem sprzedaży. Do tego czasu wydanie nic nie wysyła, a nowy klucz wkleja się ręcznie.
 
 ## 5. W aplikacji
 
@@ -83,6 +83,7 @@ dotnet run --project src/LicenseTool -- show --public ~/aftory-owner.pem --licen
 
 - **Plik prywatny** nigdy nie trafia do repozytorium, czatu ani e-maila. Jest zaszyfrowany hasłem (AES-256, PBKDF2 600 000 powtórzeń). Potrzebna jest kopia w drugim bezpiecznym miejscu: bez niego nie da się wydać ani przedłużyć żadnej licencji. `.gitignore` pomija `*.private.pem`.
 - **Plik publiczny** trafia do `LicenseTrust.ThisBuild` przed pierwszym wydaniem, w osobnym PR. Od tego wydania działa limit.
+- **Sklep** ma własną parę kluczy ([docs/110](110_ONLINE_PURCHASE.md) §3). Wydanie ufa obu.
 - **Wymiana pary:** nowe wydanie zawiera oba klucze publiczne, dopóki działa jakakolwiek licencja podpisana starym.
 - **Kto ma jaki numer**, właściciel zapisuje u siebie, poza repozytorium.
 
@@ -95,6 +96,6 @@ dotnet run --project src/LicenseTool -- show --public ~/aftory-owner.pem --licen
 
 ## 8. Ograniczenia
 
-- Usługa odnawiania i płatność kartą: PSCP-114.
+- Sklep odnawia tylko licencje, które sam sprzedał.
 - Klucz nie rozpoznaje, że ta sama firma używa go na kilku serwerach. Umowa liczy instalacje łącznie; pilnuje tego firma.
 - Przestawienie zegara serwera przesuwa daty. Świadomie nie jest wykrywane.

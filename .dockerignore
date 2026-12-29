@@ -4,6 +4,7 @@
 **/dist
 **/TestResults
 **/.env
+deploy/shop/secrets
 artifacts
 .git
 web

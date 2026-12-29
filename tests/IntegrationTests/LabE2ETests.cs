@@ -171,7 +171,14 @@ public sealed class LabE2ETests : IClassFixture<PostgresApiFactory>, IAsyncLifet
         {
             var manifest = Path.Combine(_out, "work", $"{build}.json");
             await EmitOkAsync(pipeline.Token, "manifest", "--release", build, "--version", label, "--publish-dir", Publish(build), "--out", manifest);
-            var same = JsonNode.DeepEquals(JsonNode.Parse(await File.ReadAllTextAsync(manifest)),
+            // Without "components": a hint of aftory-emit that is not part of the identity and that the lab tool does not write (docs/108).
+            var emitted = JsonNode.Parse(await File.ReadAllTextAsync(manifest))!;
+            foreach (var artifact in emitted["artifacts"]!.AsArray())
+            {
+                artifact!.AsObject().Remove("components");
+            }
+
+            var same = JsonNode.DeepEquals(emitted,
                 JsonNode.Parse(await File.ReadAllTextAsync(Path.Combine(LabDir!, "fixtures", "releases", $"{build}.json"))));
             Record($"1 manifest {build}", "identical to fixtures/releases", same ? "identical" : "differs (another SDK?)", same);
             await EmitOkAsync(pipeline.Token, "release", "--product", Product, "--manifest", manifest);
