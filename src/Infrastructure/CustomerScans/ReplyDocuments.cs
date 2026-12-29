@@ -54,7 +54,7 @@ internal static class ReplyDocuments
         }
 
         page.Heading(w.T("Answers", "Odpowiedzi"));
-        page.Table([new(w.T("No.", "Lp.")), new(w.T("Vulnerability", "Podatność")), new(w.T("Library", "Biblioteka")), new(w.T("Status", "Stan")), new(w.T("Our answer", "Nasza odpowiedź"))],
+        page.Table([new(w.T("No.", "Lp.")), new(w.T("Vulnerability", "Podatność"), Name: true), new(w.T("Library", "Biblioteka"), Name: true), new(w.T("Status", "Stan")), new(w.T("Our answer", "Nasza odpowiedź"))],
             [.. content.Rows.OrderBy(r => KindOf(r.Kind)).ThenBy(r => r.Number).Select(r => new ReportCell[]
             {
                 new(r.Number.ToString(CultureInfo.InvariantCulture)), new(string.Join("\n", r.Ids), Severity(w, r.Severity), Strong: true), new(r.Component ?? "", r.Version),

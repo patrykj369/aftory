@@ -42,7 +42,10 @@ public enum ReportTone
 /// <summary>A cell with an optional second line and an optional state mark. A line break in the text starts a new line.</summary>
 public sealed record ReportCell(string Text, string? Detail = null, ReportTone Tone = ReportTone.None, bool Strong = false);
 
-public sealed record ReportColumn(string Header, bool Number = false);
+/// <param name="Header">The words over the column.</param>
+/// <param name="Number">Numbers stand to the right.</param>
+/// <param name="Name">Holds identifiers or names, which need room to stay in one piece beside a long text.</param>
+public sealed record ReportColumn(string Header, bool Number = false, bool Name = false);
 
 /// <summary>A headline number. The tone colours it only when there is something to act on.</summary>
 public sealed record ReportFigure(string Label, string Value, string? Detail = null, ReportTone Tone = ReportTone.None);
@@ -70,7 +73,7 @@ public sealed class ReportPage : IReportCanvas
         ".cover dl{display:flex;flex-wrap:wrap;gap:16px 48px;margin:32px 0 0}.cover dt{font-size:13px;color:#a3b5d6}.cover dd{margin:2px 0 0;font-weight:600;overflow-wrap:anywhere}" +
         // Body
         "main{padding:16px 56px 40px}p{margin:0 0 12px;max-width:80ch}.muted,.statement{color:var(--muted)}" +
-        ".lead{font-size:18px;line-height:1.5;margin-bottom:20px}.statement{font-size:13px;margin:20px 0}" +
+        ".lead{font-size:18px;line-height:1.5;margin-bottom:20px}.figures+.lead{margin-top:20px}.statement{font-size:13px;margin:20px 0}" +
         "h2{font-size:21px;line-height:1.3;font-weight:600;letter-spacing:-.01em;margin:44px 0 14px;overflow-wrap:anywhere}main>:first-child{margin-top:24px}" +
         "h3{font-size:15px;line-height:1.4;font-weight:600;margin:24px 0 4px;overflow-wrap:anywhere}" +
         ".figures{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin:0;border-top:2px solid var(--rule);border-bottom:1px solid var(--line)}" +
@@ -83,7 +86,7 @@ public sealed class ReportPage : IReportCanvas
         "th{font-weight:600;color:var(--muted);text-align:left;vertical-align:bottom;padding:6px 14px 6px 0;border-bottom:1.5px solid var(--rule)}" +
         "td{padding:8px 14px 8px 0;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;overflow-wrap:anywhere}" +
         "th:last-child,td:last-child{padding-right:0}.n{text-align:right;white-space:nowrap}td small{display:block;font-size:12px;font-weight:400;color:var(--muted)}" +
-        ".strong{font-weight:600}.shares td{padding-top:6px;padding-bottom:6px}.shares .bar{width:34%}.shares .zero{color:var(--muted)}" +
+        "th.name{width:19%}.strong{font-weight:600}.shares td{padding-top:6px;padding-bottom:6px}.shares .bar{width:34%}.shares .zero{color:var(--muted)}" +
         ".bar i{display:block;height:8px;margin-top:6px;background:#edf1f7}.bar b{display:block;height:8px;min-width:2px;background:var(--accent)}" +
         ".tone,td small{overflow-wrap:break-word}.tone+small{white-space:nowrap;padding-left:15px}.tone{position:relative;display:block;padding-left:15px}.tone:before{content:'';position:absolute;left:0;top:.42em;width:8px;height:8px;border-radius:50%;background:currentColor}" +
         ".tone.good:before,.bar b.good{background:var(--good)}.tone.info:before,.bar b.info{background:var(--info)}.tone.review:before,.bar b.review{background:var(--review)}" +
@@ -216,7 +219,7 @@ public sealed class ReportPage : IReportCanvas
         Body().Append("<table class=\"rows\"><thead><tr>");
         foreach (var c in columns)
         {
-            html.Append(c.Number ? "<th class=\"n\">" : "<th>").Append(E(c.Header)).Append("</th>");
+            html.Append(c.Number ? "<th class=\"n\">" : c.Name ? "<th class=\"name\">" : "<th>").Append(E(c.Header)).Append("</th>");
         }
 
         html.Append("</tr></thead><tbody>");
