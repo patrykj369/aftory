@@ -47,8 +47,12 @@ if (!stats.url !== !stats.id) throw new Error('Set both STATS_URL and STATS_ID, 
 if (stats.url && !/^https?:$/.test(new URL(stats.url).protocol)) throw new Error('STATS_URL must be a full http(s) address');
 if (stats.id && !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(stats.id)) throw new Error('STATS_ID must be the website ID from Umami');
 
+// The shop (docs/110): its address, or nothing and then the site sells nothing.
+const shop = (process.env.SHOP_URL ?? '').replace(/\/+$/, '');
+if (shop && !/^https?:$/.test(new URL(shop).protocol)) throw new Error('SHOP_URL must be a full http(s) address');
+
 export default defineConfig({
-  define: { 'import.meta.env.STATS_URL': JSON.stringify(stats.url), 'import.meta.env.STATS_ID': JSON.stringify(stats.id) },
+  define: { 'import.meta.env.SHOP_URL': JSON.stringify(shop), 'import.meta.env.STATS_URL': JSON.stringify(stats.url), 'import.meta.env.STATS_ID': JSON.stringify(stats.id) },
   plugins: [react(), devPages()],
   // relative addresses, so the site also works in a subdirectory
   base: './',

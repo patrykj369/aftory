@@ -5,7 +5,7 @@
 // page uses it too.
 import type { Lang } from './i18n';
 
-export type FixedPage = 'home' | 'product' | 'functions' | 'blog' | 'license' | 'privacy' | 'missing';
+export type FixedPage = 'home' | 'product' | 'functions' | 'blog' | 'license' | 'privacy' | 'buy' | 'terms' | 'missing';
 export type PageId = FixedPage | `post:${string}`;
 
 const PATHS: Record<FixedPage, Record<Lang, string>> = {
@@ -15,6 +15,9 @@ const PATHS: Record<FixedPage, Record<Lang, string>> = {
   blog: { en: 'blog/', pl: 'pl/blog/' },
   license: { en: 'license.html', pl: 'pl/licencja.html' },
   privacy: { en: 'privacy.html', pl: 'pl/prywatnosc.html' },
+  // only in a build with a shop (shop.ts); src/Shop/ShopOptions.cs knows the first one
+  buy: { en: 'buy.html', pl: 'pl/kup.html' },
+  terms: { en: 'terms.html', pl: 'pl/regulamin.html' },
   // one file for every missing address, so it speaks both languages
   missing: { en: '404.html', pl: '404.html' },
 };

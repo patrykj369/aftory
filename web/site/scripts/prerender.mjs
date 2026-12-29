@@ -61,4 +61,5 @@ if (site) {
   put('pl/blog/feed.xml', mod.feed('pl', site));
 } else console.log('SITE_URL is not set: no canonical addresses, sitemap or feeds in this build');
 if (!process.env.STATS_URL) console.log('STATS_URL is not set: this build counts no visits and shows no consent window (docs/109)');
+if (!process.env.SHOP_URL) console.log('SHOP_URL is not set: this build sells nothing and has no purchase page (docs/110)');
 rmSync(`${root}.ssr`, { recursive: true, force: true });

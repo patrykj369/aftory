@@ -1,0 +1,16 @@
+<!-- SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 -->
+<!-- The owner's shop (PSCP-114, docs/110): stands on the owner's server, apart from Aftory, and is not part of a release. -->
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Only for the format of the licence key. -->
+    <ProjectReference Include="../Domain/Aftory.Domain.csproj" />
+    <InternalsVisibleTo Include="Aftory.IntegrationTests" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- What the buyer agrees to goes out with the first e-mail, so that it can be kept (docs/79 §3c). -->
+    <Content Include="../../legal/UMOWA_KOMERCYJNA.md;../../legal/COMMERCIAL_AGREEMENT.en.md;../../legal/AFTORY_COMMUNITY.md;../../legal/AFTORY_COMMUNITY.en.md;../../legal/REGULAMIN_ZAKUPU.md;../../legal/PURCHASE_TERMS.en.md" LinkBase="legal" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>
