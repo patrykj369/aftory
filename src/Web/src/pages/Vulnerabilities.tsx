@@ -14,6 +14,7 @@ import * as vulnerabilitiesApi from '../api/vulnerabilities';
 import type { AiAssistClient } from '../components/AiAssist';
 import { RemediationAdvicePanel, type AdviceClient } from '../components/RemediationAdvicePanel';
 import { stateTag } from '../components/Exposure';
+import { hasLibraryUse, libraryUseStates, libraryUseTag, LibraryUseLine } from '../components/LibraryUse';
 import { ExploitBadge, ExploitSourcesLine } from '../components/Exploitation';
 import { KnownVulnerabilitiesPanel } from '../components/KnownVulnerabilitiesPanel';
 import { IdentityPanel, type IdentityClient } from '../components/IdentityPanel';
@@ -149,6 +150,7 @@ export function Vulnerabilities({
   };
 
   const part = result.kind !== 'ready' ? null : result.concerned === null ? result.page : result.concerned ? result.page.concerned : result.page.others;
+  const use = result.kind === 'ready' && result.concerned && hasLibraryUse(result.page.libraryUse) ? result.page.libraryUse : null;
   const count = (states: InstallationState[]) => String(states.reduce((n, s) => n + (part?.totals[s] ?? 0), 0));
 
   return (
@@ -283,7 +285,18 @@ export function Vulnerabilities({
           {result.concerned === null && result.page.scope > 0 && <p className="hint">{t('impact.noRecord')}</p>}
           {result.concerned === false && (
             <p>
-              <button type="button" className="text-button" onClick={() => setNarrowed({ ...narrowed, concerned: true, state: null })}>
+              <button
+                type="button"
+                className="text-button"
+                onClick={() =>
+                  setNarrowed({
+                    ...narrowed,
+                    concerned: true,
+                    state: null,
+                    libraryUse: null,
+                  })
+                }
+              >
                 {t('impact.showConcerned')}
               </button>
             </p>
@@ -329,10 +342,46 @@ export function Vulnerabilities({
               </div>
             ))}
           </div>
-          {result.filter.state && (
+          {use && (
+            <div className="library-use" role="group" aria-label={t('use.title')}>
+              <strong>{t('use.title')}</strong>
+              {use.libraries.length > 0 && <span className="hint mono"> {use.libraries.join(', ')}</span>}
+              <div className="impact-totals__row">
+                {libraryUseStates
+                  .filter((s) => s === 'loaded' || (use.totals[s] ?? 0) > 0 || result.filter.libraryUse === s)
+                  .map((s) => (
+                    <button
+                      key={s}
+                      type="button"
+                      className="impact-total"
+                      aria-pressed={result.filter.libraryUse === s}
+                      onClick={() =>
+                        setNarrowed({
+                          ...narrowed,
+                          libraryUse: result.filter.libraryUse === s ? null : s,
+                        })
+                      }
+                    >
+                      <span className="impact-total__count">{use.totals[s] ?? 0}</span>
+                      <span className={use.totals[s] ? libraryUseTag(s) : 'tag'}>{t(`use.state.${s}` as MessageKey)}</span>
+                    </button>
+                  ))}
+              </div>
+              <p className="hint">{t('use.lead').replace('{days}', String(use.enoughDays))}</p>
+            </div>
+          )}
+          {(result.filter.state || result.filter.libraryUse) && (
             <p className="hint">
-              {t('impact.filtered').replace('{state}', t(`exposure.state.${result.filter.state}` as MessageKey))}{' '}
-              <button type="button" className="button-link" onClick={() => filterState(null)}>
+              {t('impact.filtered').replace(
+                '{state}',
+                [
+                  result.filter.state && t(`exposure.state.${result.filter.state}` as MessageKey),
+                  result.filter.libraryUse && t(`use.state.${result.filter.libraryUse}` as MessageKey),
+                ]
+                  .filter(Boolean)
+                  .join(' + '),
+              )}{' '}
+              <button type="button" className="button-link" onClick={() => setNarrowed({ ...narrowed, state: null, libraryUse: null })}>
                 {t('impact.clearFilter')}
               </button>
             </p>
@@ -346,6 +395,7 @@ export function Vulnerabilities({
                   <tr>
                     <th scope="col">{t('base.installation')}</th>
                     <th scope="col">{t('impact.state')}</th>
+                    {use && <th scope="col">{t('use.column')}</th>}
                     <th scope="col">{t('exposure.gaps')}</th>
                     <th scope="col">{t('topology.validUntil')}</th>
                   </tr>
@@ -365,6 +415,11 @@ export function Vulnerabilities({
                         <span className={stateTag(r.state)}>{t(`exposure.state.${r.state}` as MessageKey)}</span>
                         <span className="observation__sub">{t(`exposure.reason.${r.reason}` as MessageKey)}</span>
                       </td>
+                      {use && (
+                        <td data-label={t('use.column')} className={r.libraryUse ? undefined : 'cell-none'}>
+                          {r.libraryUse ? <LibraryUseLine use={r.libraryUse} /> : '—'}
+                        </td>
+                      )}
                       <td data-label={t('exposure.gaps')}>{r.gaps}</td>
                       <td data-label={t('topology.validUntil')} className={r.validUntil ? undefined : 'cell-none'}>
                         {r.validUntil ? <time dateTime={r.validUntil}>{formatDateTime(new Date(r.validUntil))}</time> : '—'}
@@ -383,7 +438,18 @@ export function Vulnerabilities({
           {result.concerned && result.page.others.scope > 0 && (
             <p className="hint">
               {t('impact.others').replace('{n}', String(result.page.others.scope))}{' '}
-              <button type="button" className="text-button" onClick={() => setNarrowed({ ...narrowed, concerned: false, state: null })}>
+              <button
+                type="button"
+                className="text-button"
+                onClick={() =>
+                  setNarrowed({
+                    ...narrowed,
+                    concerned: false,
+                    state: null,
+                    libraryUse: null,
+                  })
+                }
+              >
                 {t('impact.showOthers')}
               </button>
             </p>

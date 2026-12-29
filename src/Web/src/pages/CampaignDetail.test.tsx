@@ -205,6 +205,21 @@ describe('CampaignDetail', () => {
     expect(screen.queryByRole('button', { name: 'Finish' })).toBeNull();
   });
 
+  it('names the installations where the library was seen loaded, and says nothing on the others (PSCP-166)', async () => {
+    const use = (state: 'loaded' | 'not_seen', reason: string) => ({ state, reason, watchedDays: 9, seenAt: '2026-12-01T10:00:00Z', observationId: 'o-1' });
+    const scoped = (exposure: ExposureRow) => ({ exposure, inclusionReason: 'initial_scope' as const, includedInRevision: 1, includedAt: '' });
+    const installations = [
+      scoped(row('inst-1', { state: 'affected', reason: 'node_affected', libraryUse: use('loaded', 'seen_loaded') })),
+      scoped(row('inst-2', { state: 'affected', reason: 'node_affected', libraryUse: use('not_seen', 'not_seen_loaded') })),
+    ];
+    renderPage(['viewer'], client({ getCampaign: vi.fn(() => Promise.resolve(detail({ installations, newInstallations: [], tasks: [] }))) }));
+
+    const first = within((await screen.findByText('inst-1')).closest('tr') as HTMLElement);
+    expect(first.getByText('Loaded')).toBeTruthy();
+    expect(first.getByRole('link', { name: /Measurement of/ }).getAttribute('href')).toBe('/evidence/o-1');
+    expect(within(screen.getByText('inst-2').closest('tr') as HTMLElement).queryByText(/Not loaded/)).toBeNull();
+  });
+
   it('counts each group, filters by it and hides nothing in the full list', async () => {
     renderPage(['viewer']);
     const scope = await screen.findByRole('region', { name: 'Installations in scope' });

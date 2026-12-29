@@ -4,6 +4,7 @@ using System.IO.Compression;
 using System.Reflection.Metadata;
 using System.Reflection.PortableExecutable;
 using System.Security.Cryptography;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 
 namespace Aftory.Emitter;
@@ -20,6 +21,7 @@ public static class ReleaseManifestBuilder
 
     public static JsonObject Build(string releaseExternalId, string versionLabel, string publishDirectory, DateTimeOffset? publishedAt = null)
     {
+        var packages = Packages(publishDirectory);
         var artifacts = new JsonArray();
         foreach (var file in Directory.EnumerateFiles(publishDirectory, "*.dll").OrderBy(f => Path.GetFileName(f), StringComparer.Ordinal))
         {
@@ -31,13 +33,15 @@ public static class ReleaseManifestBuilder
             }
 
             stream.Position = 0;
-            artifacts.Add(new JsonObject
+            var artifact = new JsonObject
             {
                 ["name"] = Path.GetFileName(file),
                 ["mvid"] = mvid.ToString(),
                 ["algorithm"] = "sha256",
                 ["digest"] = Convert.ToHexStringLower(SHA256.HashData(stream)),
-            });
+            };
+            Name(artifact, packages.GetValueOrDefault(Path.GetFileName(file)) ?? []);
+            artifacts.Add(artifact);
         }
 
         if (artifacts.Count == 0)
@@ -92,12 +96,104 @@ public static class ReleaseManifestBuilder
         }
 
         var artifacts = new JsonArray();
-        foreach (var (name, (digest, _)) in byName)
+        foreach (var (name, (digest, path)) in byName)
         {
-            artifacts.Add(new JsonObject { ["name"] = name, ["algorithm"] = "sha256", ["digest"] = digest });
+            var artifact = new JsonObject { ["name"] = name, ["algorithm"] = "sha256", ["digest"] = digest };
+            Name(artifact, MavenPackages(path));
+            artifacts.Add(artifact);
         }
 
         return Manifest(releaseExternalId, versionLabel, JvmIdentity, artifacts, publishedAt);
+    }
+
+    /// <summary>The package URL of a NuGet package.</summary>
+    public static string NuGetPackage(string id, string version) => $"pkg:nuget/{Uri.EscapeDataString(id)}@{Uri.EscapeDataString(version)}";
+
+    /// <summary>What Aftory accepts for one file (release manifest v1).</summary>
+    private const int MaxComponents = 200;
+
+    /// <summary>
+    /// Says which libraries a file is, so that Aftory can tell whether a vulnerable one was loaded (docs/108). A package may
+    /// have another name than its files, and may have several. Nothing is guessed: a file nobody names has no libraries.
+    /// </summary>
+    private static void Name(JsonObject artifact, HashSet<string> packages)
+    {
+        if (packages.Count is > 0 and <= MaxComponents)
+        {
+            artifact["components"] = new JsonArray([.. packages.Order(StringComparer.Ordinal).Select(p => (JsonNode)p)]);
+        }
+    }
+
+    /// <summary>File name to NuGet package, from the *.deps.json files the compiler wrote. .NET Framework has none.</summary>
+    private static Dictionary<string, HashSet<string>> Packages(string publishDirectory)
+    {
+        var found = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
+        foreach (var file in Directory.EnumerateFiles(publishDirectory, "*.deps.json"))
+        {
+            try
+            {
+                using var deps = JsonDocument.Parse(File.ReadAllBytes(file));
+                var root = deps.RootElement;
+                var packages = root.GetProperty("libraries").EnumerateObject().Where(l => l.Value.GetProperty("type").GetString() == "package")
+                    .Select(l => l.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                foreach (var library in root.GetProperty("targets").EnumerateObject().SelectMany(t => t.Value.EnumerateObject()).Where(l => packages.Contains(l.Name)))
+                {
+                    var parts = library.Name.Split('/', 2);
+                    foreach (var list in new[] { "runtime", "runtimeTargets" })
+                    {
+                        if (!library.Value.TryGetProperty(list, out var files))
+                        {
+                            continue;
+                        }
+
+                        foreach (var path in files.EnumerateObject().Select(f => f.Name))
+                        {
+                            var name = path[(path.LastIndexOf('/') + 1)..];
+                            if (!found.TryGetValue(name, out var names))
+                            {
+                                found[name] = names = [];
+                            }
+
+                            names.Add(NuGetPackage(parts[0], parts[1]));
+                        }
+                    }
+                }
+            }
+            catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException or IndexOutOfRangeException)
+            {
+                // Not a file the compiler wrote. The manifest is complete without it; Aftory then says it does not know.
+            }
+        }
+
+        return found;
+    }
+
+    /// <summary>The Maven artifacts in a JAR, from the pom.properties Maven puts into it; a shaded JAR has several.</summary>
+    private static HashSet<string> MavenPackages(string jar)
+    {
+        var found = new HashSet<string>(StringComparer.Ordinal);
+        try
+        {
+            using var zip = ZipFile.OpenRead(jar);
+            foreach (var entry in zip.Entries.Where(e => e.FullName.StartsWith("META-INF/maven/", StringComparison.Ordinal)
+                && e.Name == "pom.properties" && e.Length is > 0 and < 64 * 1024))
+            {
+                using var reader = new StreamReader(entry.Open());
+                var values = reader.ReadToEnd().Split('\n').Select(l => l.Trim()).Where(l => !l.StartsWith('#')).Select(l => l.Split('=', 2))
+                    .Where(p => p.Length == 2).DistinctBy(p => p[0].Trim()).ToDictionary(p => p[0].Trim(), p => p[1].Trim(), StringComparer.Ordinal);
+                if (values.GetValueOrDefault("groupId") is { Length: > 0 } group && values.GetValueOrDefault("artifactId") is { Length: > 0 } artifact
+                    && values.GetValueOrDefault("version") is { Length: > 0 } version)
+                {
+                    found.Add($"pkg:maven/{Uri.EscapeDataString(group)}/{Uri.EscapeDataString(artifact)}@{Uri.EscapeDataString(version)}");
+                }
+            }
+        }
+        catch (InvalidDataException)
+        {
+            // Not a readable archive; its digest still identifies it.
+        }
+
+        return found;
     }
 
     private static JsonObject Manifest(string releaseExternalId, string versionLabel, string identity, JsonArray artifacts, DateTimeOffset? publishedAt)

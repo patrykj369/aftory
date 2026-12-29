@@ -4,6 +4,7 @@ import * as alertApi from '../api/alerts';
 import type { AlertDetail, AlertFacts, AlertPriority, AlertState, DeliveryStatus, SecurityAlert } from '../api/alerts';
 import { ApiError } from '../api/client';
 import type { Membership } from '../api/identity';
+import * as impactApi from '../api/impact';
 import * as teamsApi from '../api/teams';
 import type { Team } from '../api/teams';
 import { assessmentTag } from '../components/AssessmentsPanel';
@@ -11,6 +12,7 @@ import { DeadlineNote, DeadlineTrack, nextDeadline } from '../components/AlertDe
 import { AiAssist, AnswerList, type AiAssistClient } from '../components/AiAssist';
 import { CustomerNoticeLink } from '../components/CustomerNoticeLink';
 import { LinkedIdentifiers } from '../components/LinkedIdentifiers';
+import { AlertLibraryUse } from '../components/LibraryUse';
 import { FilterNote, FilterSelect, ListTools, SearchField, SortSelect } from '../components/ListTools';
 import { holds, sorted } from '../components/listOrder';
 import { MetricStrip } from '../components/Metric';
@@ -301,6 +303,7 @@ export function SecurityAlertDetail({
   tenant,
   alertId,
   client = alertApi,
+  impact = impactApi,
   handOverClient,
   aiClient,
   aiPollMs,
@@ -308,6 +311,7 @@ export function SecurityAlertDetail({
   tenant: Membership;
   alertId: string;
   client?: AlertsClient;
+  impact?: Pick<typeof impactApi, 'listExposures'>;
   handOverClient?: HandOverClient;
   aiClient?: AiAssistClient;
   aiPollMs?: number;
@@ -440,6 +444,7 @@ export function SecurityAlertDetail({
           </div>
         </dl>
         {a.deadlines.length > 0 && <DeadlineTrack deadlines={a.deadlines} />}
+        <AlertLibraryUse key={a.revision} tenant={tenant} vulnerabilityId={a.vulnerabilityId} productId={a.productId} client={impact} />
         <p>
           <Link href={`/vulnerabilities?vulnerabilityId=${encodeURIComponent(a.vulnerabilityId)}`}>{t('alerts.impact')}</Link>
         </p>

@@ -270,26 +270,14 @@ public sealed class NodeEvaluator(AftoryDbContext db, EvidencePolicies policies,
         var recognitions = (await db.ObservationRecognitions.AsNoTracking().Where(r => ids.Contains(r.ObservationId)).ToListAsync(ct))
             .GroupBy(r => r.ObservationId).ToDictionary(g => g.Key, g => g.OrderByDescending(r => r.RecognisedAt).ThenByDescending(r => r.Id).First());
 
-        // Trust is judged now, not when the event arrived: a suspended source or a narrowed scope drops its observations (T-EV-09).
-        var sourceIds = rows.Select(r => r.SourceId).Distinct().ToList();
-        var active = (await db.Sources.AsNoTracking().Where(s => sourceIds.Contains(s.Id) && s.Status == Domain.Evidence.SourceStatus.Active)
-            .Select(s => s.Id).ToListAsync(ct)).ToHashSet();
-        // A scope entry without a node covers the whole installation.
-        var scope = (await db.SourceScope.AsNoTracking().Where(e => sourceIds.Contains(e.SourceId))
-            .Select(e => new { e.SourceId, e.InstallationId, e.NodeId }).ToListAsync(ct)).Select(e => (e.SourceId, e.InstallationId, e.NodeId)).ToHashSet();
-        // A signed offline report whose key was revoked since (compromise, PSCP-062) no longer vouches for anything.
-        var keyIds = rows.Where(r => r.OfflineKeyId is not null).Select(r => r.OfflineKeyId!.Value).Distinct().ToList();
-        var revoked = keyIds.Count == 0 ? []
-            : (await db.OfflineReportKeys.AsNoTracking().Where(k => keyIds.Contains(k.Id) && k.Status == Domain.Evidence.OfflineKeyStatus.Revoked)
-                .Select(k => k.Id).ToListAsync(ct)).ToHashSet();
-        bool Trusted(Guid source, Guid node, Guid? key) => active.Contains(source) && (key is null || !revoked.Contains(key.Value))
-            && (scope.Contains((source, installationOf[node], null)) || scope.Contains((source, installationOf[node], node)));
+        var trust = await ObservationTrust.ReadAsync(db, installationOf, [.. rows.Select(r => r.SourceId).Distinct()],
+            [.. rows.Select(r => r.OfflineKeyId).OfType<Guid>().Distinct()], ct);
 
         return rows.GroupBy(r => r.NodeId).ToDictionary(g => g.Key, g => g.Select(r =>
         {
             var recognition = recognitions.GetValueOrDefault(r.Id);
             return new EngineObservation(r.Id, r.Kind, r.ObservedAt, r.ReceivedAt, r.ProcessStartedAt, recognition?.ReleaseId, recognition?.Quality,
-                ChangeTypeOf(r.Kind, r.Payload!), Trusted(r.SourceId, r.NodeId, r.OfflineKeyId));
+                ChangeTypeOf(r.Kind, r.Payload!), trust.Holds(r.SourceId, r.NodeId, r.OfflineKeyId));
         }).ToList());
     }
 

@@ -41,7 +41,13 @@
         "name": { "$ref": "#/$defs/artifactName" },
         "mvid": { "$ref": "#/$defs/mvid" },
         "algorithm": { "const": "sha256" },
-        "digest": { "$ref": "#/$defs/sha256" }
+        "digest": { "$ref": "#/$defs/sha256" },
+        "components": {
+          "description": "Package URLs of the libraries this file is or holds, for example pkg:nuget/Newtonsoft.Json@13.0.3 (docs/108). A hint that lets Aftory say whether a library was seen loaded; never part of the identity.",
+          "type": "array",
+          "maxItems": 200,
+          "items": { "type": "string", "maxLength": 500, "pattern": "^pkg:[a-z][a-z0-9.+-]*/[^\\s\\u0000-\\u001f]+$" }
+        }
       }
     }
   }

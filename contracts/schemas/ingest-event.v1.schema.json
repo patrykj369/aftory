@@ -40,7 +40,7 @@
           },
           "loaded": {
             "type": "boolean",
-            "description": "false: the process has not loaded this assembly yet, so its identity was read from the file it will load (operator measurement, docs/39). Absent means loaded."
+            "description": "false: the process has not loaded this assembly yet, so its identity was read from the file it will load (operator measurement, docs/39). Absent means loaded. Aftory uses it to say whether a vulnerable library runs (docs/108), never to decide a state."
           }
         }
       }

@@ -359,7 +359,7 @@ internal static class CampaignEndpoints
 }
 
 /// <summary>Builds the campaign view: scope with live exposure, excluded rows, new installations and tasks.</summary>
-internal sealed class CampaignDetails(CampaignService campaigns, EvidencePolicies policies, Domain.Time.IClock clock, AftoryDbContext db)
+internal sealed class CampaignDetails(CampaignService campaigns, EvidencePolicies policies, LibraryUses libraryUses, Domain.Time.IClock clock, AftoryDbContext db)
 {
     public async Task<CampaignEndpoints.CampaignDetailDto?> DetailAsync(Guid campaignId, CancellationToken ct)
     {
@@ -383,14 +383,16 @@ internal sealed class CampaignDetails(CampaignService campaigns, EvidencePolicie
         var closure = new CampaignEndpoints.ClosureDto(check.Result is { } result ? SnakeEnumPublic.ToWire(result) : null, reviewRequired,
             check.Units.Count(u => u.Verdict == ClosureVerdicts.Verified), check.Units.Count(u => u.Verdict == ClosureVerdicts.Exception),
             [.. check.Units.Where(u => u.Verdict == ClosureVerdicts.Blocking).Select(CampaignEndpoints.ToDto)], check.NewInstallationIds);
+        // Who first (docs/108). Closing the campaign never looks at it.
+        var use = await libraryUses.ForAsync(view.Campaign.VulnerabilityId, view.Exposure, ct);
         return new CampaignEndpoints.CampaignDetailDto(
             CampaignEndpoints.ToDto(view.Campaign, view.ProductName, view.VulnerabilityIdentifier),
             view.TargetRelease is { } r ? new ReleaseRef(r.Id, r.ExternalId, r.VersionLabel) : null,
             ImpactView.Totals(view.Exposure),
-            [.. view.Exposure.Select(e =>
+            [.. ImpactView.Sort(view.Exposure, use.Installations).Select(e =>
             {
                 var row = scope[e.Installation.Installation.Id];
-                return new CampaignEndpoints.ScopeRowDto(ExposureEndpoints.Row(e), row.InclusionReason, row.IncludedInRevision, row.IncludedAt);
+                return new CampaignEndpoints.ScopeRowDto(ExposureEndpoints.Row(e, use.Installations.GetValueOrDefault(row.InstallationId)), row.InclusionReason, row.IncludedInRevision, row.IncludedAt);
             })],
             [.. view.Scope.Where(s => s.Status == CampaignInstallationStatus.Excluded).OrderByDescending(s => s.ExcludedAt)
                 .Select(s => new CampaignEndpoints.ExcludedDto(s.InstallationId, names.GetValueOrDefault(s.InstallationId, ""), s.ExclusionReason,

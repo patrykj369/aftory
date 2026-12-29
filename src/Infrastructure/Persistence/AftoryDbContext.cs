@@ -85,6 +85,8 @@ public sealed class AftoryDbContext(DbContextOptions<AftoryDbContext> options, I
     public DbSet<OfflineReportKey> OfflineReportKeys => Set<OfflineReportKey>();
     public DbSet<EvidencePolicy> EvidencePolicies => Set<EvidencePolicy>();
     public DbSet<Observation> Observations => Set<Observation>();
+    public DbSet<ProcessWatch> ProcessWatches => Set<ProcessWatch>();
+    public DbSet<LoadedFile> LoadedFiles => Set<LoadedFile>();
     public DbSet<ObservationRecognition> ObservationRecognitions => Set<ObservationRecognition>();
     public DbSet<NodeEvaluation> NodeEvaluations => Set<NodeEvaluation>();
     public DbSet<Domain.InstalledBase.FleetEvaluation> FleetEvaluations => Set<Domain.InstalledBase.FleetEvaluation>();

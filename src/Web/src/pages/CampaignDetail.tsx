@@ -9,6 +9,7 @@ import { undecidedStates, type ExposureRow } from '../api/impact';
 import type { InstallationState } from '../api/installedBase';
 import * as reportsApi from '../api/reports';
 import { stateTag } from '../components/Exposure';
+import { LibraryUseLine } from '../components/LibraryUse';
 import type { AiAssistClient } from '../components/AiAssist';
 import { RemediationAdvicePanel, type AdviceClient } from '../components/RemediationAdvicePanel';
 import { CustomerNoticeLink } from '../components/CustomerNoticeLink';
@@ -523,6 +524,8 @@ function ScopeTable({
                 )}
                 {excepted?.has(r.installationId) && groupOf(r.state) !== 'resolved' && <span className="tag tag--info">{t('campaign.excepted')}</span>}
                 <span className="observation__sub">{t(`exposure.reason.${r.reason}` as MessageKey)}</span>
+                {/* Only where it helps to choose whom to call first. */}
+                {r.libraryUse?.state === 'loaded' && <LibraryUseLine use={r.libraryUse} flush />}
               </td>
               {next && (
                 <td data-label={t('campaign.next')}>

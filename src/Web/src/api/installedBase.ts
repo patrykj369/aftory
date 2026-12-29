@@ -330,6 +330,28 @@ export interface Gap {
   release: ReleaseRef | null;
 }
 
+export type LibraryUseState = 'loaded' | 'unknown' | 'too_early' | 'not_seen';
+
+/** Whether the vulnerable library was seen loaded by a running process (docs/108). It orders work and never changes a state. */
+export interface LibraryUse {
+  state: LibraryUseState;
+  reason: string;
+  /** Whole days that measurements of the running release cover. */
+  watchedDays: number;
+  seenAt: string | null;
+  /** The first measurement that shows it loaded. */
+  observationId: string | null;
+}
+
+export interface LibraryUseSummary {
+  /** Names and versions as the scanners report them. */
+  libraries: string[];
+  totals: Partial<Record<LibraryUseState, number>>;
+  loadedCustomers: number;
+  enoughDays: number;
+  algorithm: string;
+}
+
 export interface NodeExposure {
   nodeId: string;
   externalId: string;
@@ -340,6 +362,7 @@ export interface NodeExposure {
   assessment: { id: string; revision: number; outcome: string } | null;
   validUntil: string | null;
   inputObservationIds: string[];
+  libraryUse?: LibraryUse | null;
 }
 
 export interface InstallationExposure {
@@ -356,6 +379,9 @@ export interface InstallationExposure {
   algorithm: string;
   policyRevision: number;
   evaluatedAt: string;
+  /** Null when the installation is already decided. */
+  libraryUse?: LibraryUse | null;
+  libraries?: string[];
 }
 
 export const getInstallationExposure = (tenantId: string, installationId: string, vulnerabilityId: string, signal?: AbortSignal) =>

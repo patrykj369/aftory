@@ -42,6 +42,26 @@ public class ReleaseManifestTests
     }
 
     [Fact]
+    public void The_libraries_of_a_file_are_read_and_never_part_of_the_identity()
+    {
+        var named = Parse(Fixture("valid/release-manifest-with-components.json"));
+        Assert.Empty(named.Errors);
+        Assert.Equal(["pkg:nuget/BouncyCastle.Cryptography@2.4.0"], named.Manifest!.Artifacts[1].Components!);
+        Assert.Null(named.Manifest.Artifacts[0].Components);
+
+        var plain = Lab("lab-app-b101");
+        var before = Parse(plain.ToJsonString()).Manifest!;
+        plain["artifacts"]![1]!["components"] = new JsonArray("pkg:nuget/Newtonsoft.Json@12.0.3");
+        var after = Parse(plain.ToJsonString()).Manifest!;
+        Assert.Equal((before.Digest(), before.ArtifactSetDigest()), (after.Digest(), after.ArtifactSetDigest()));
+
+        var refused = Parse(Fixture("invalid/release-manifest-component-without-type.json"));
+        Assert.Contains("artifacts[0].components", refused.Errors.Keys);
+        plain["artifacts"]![1]!["components"] = new JsonArray([.. Enumerable.Range(0, ReleaseManifest.MaxComponents + 1).Select(i => (JsonNode)$"pkg:nuget/P{i}@1")]);
+        Assert.Contains("artifacts[1].components", Parse(plain.ToJsonString()).Errors.Keys);
+    }
+
+    [Fact]
     public void Same_label_different_build_gives_different_identity()
     {
         var b102 = Parse(Fixture("releases/lab-app-b102.json")).Manifest!;

@@ -29,6 +29,9 @@ Zmieniają się tylko słowa na ekranie. Kody w API, JSON i CSV, nazwy w modelu 
 | `declared version` | Wersja podana ręcznie | Version entered by hand | (nowe) |
 | `aftory-connect`, pierwsze podłączenie projektu | Podłącz ten produkt | Connect this product | (nowe) |
 | `setup code` | Kod podłączenia | Setup code | (nowe) |
+| `library use` | Czy biblioteka działa | Does the library run | (nowe) |
+| `loaded` | Załadowana | Loaded | w użyciu, aktywna |
+| `not_seen` | Niezaładowana w pomiarach | Not loaded in measurements | nieużywana |
 | `verified_observation` | Potwierdzona wersja | Confirmed version | Zweryfikowany runtime |
 | grupa stanów nierozstrzygniętych | Do sprawdzenia | Needs verification | Brakuje informacji |
 | `not_affected` | Niepodatna | Not affected | Nie dotyczy |

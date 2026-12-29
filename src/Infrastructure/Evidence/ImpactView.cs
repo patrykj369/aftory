@@ -2,6 +2,7 @@
 
 using System.Globalization;
 using System.Text;
+using Aftory.Domain.Evidence;
 using Aftory.Infrastructure.Persistence.Configurations;
 
 namespace Aftory.Infrastructure.Evidence;
@@ -30,10 +31,13 @@ public static class ImpactView
     [
         "vulnerability_id", "installation_external_id", "customer", "product", "environment", "state", "reason", "valid_until",
         "nodes_in_scope", "gaps", "topology", "input_observations", "policy_revision", "evaluated_at",
+        "library_use", "library_use_reason", "library_watched_days", "library_seen_at",
     ];
 
-    public static List<InstallationExposure> Sort(IEnumerable<InstallationExposure> rows) =>
+    /// <summary>By state, and within a state the installations where the vulnerable library was seen loaded first (docs/108).</summary>
+    public static List<InstallationExposure> Sort(IEnumerable<InstallationExposure> rows, IReadOnlyDictionary<Guid, LibraryUseResult>? use = null) =>
         [.. rows.OrderBy(r => Array.IndexOf(Order, r.Result.State))
+            .ThenBy(r => use?.GetValueOrDefault(r.Installation.Installation.Id) is { } u ? (int)u.State : int.MaxValue)
             .ThenBy(r => r.Installation.Installation.ExternalId, StringComparer.Ordinal)
             .ThenBy(r => r.Installation.Installation.Id)];
 
@@ -45,13 +49,14 @@ public static class ImpactView
             .ToDictionary(SnakeEnumPublic.ToWire, s => counts.GetValueOrDefault(s));
     }
 
-    public static string Csv(string vulnerabilityId, IEnumerable<InstallationExposure> rows)
+    public static string Csv(string vulnerabilityId, IEnumerable<InstallationExposure> rows, IReadOnlyDictionary<Guid, LibraryUseResult> use)
     {
         var csv = new StringBuilder();
         csv.Append(string.Join(',', CsvColumns)).Append("\r\n");
         foreach (var r in rows)
         {
             var i = r.Installation;
+            var u = use.GetValueOrDefault(i.Installation.Id);
             string[] cells =
             [
                 vulnerabilityId, i.Installation.ExternalId, i.CustomerName, i.ProductName, SnakeEnumPublic.ToWire(i.Installation.Environment),
@@ -59,6 +64,8 @@ public static class ImpactView
                 r.Nodes.Count(n => n.Verdict.State != OperationalState.OutOfScope).ToString(CultureInfo.InvariantCulture),
                 r.Result.Gaps.Count.ToString(CultureInfo.InvariantCulture), SnakeEnumPublic.ToWire(i.Topology.State),
                 string.Join(' ', r.Result.Inputs), r.PolicyRevision.ToString(CultureInfo.InvariantCulture), Time(r.EvaluatedAt),
+                u is null ? "" : SnakeEnumPublic.ToWire(u.State), u?.Reason ?? "",
+                u is null ? "" : ((int)u.WatchedFor.TotalDays).ToString(CultureInfo.InvariantCulture), Time(u?.SeenAt),
             ];
             csv.Append(string.Join(',', cells.Select(Cell))).Append("\r\n");
         }

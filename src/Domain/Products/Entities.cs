@@ -60,4 +60,6 @@ public sealed class ReleaseArtifact : ITenantOwned
     public Guid? Mvid { get; init; }
     public required string Algorithm { get; init; }
     public required string Digest { get; init; }
+    /// <summary>Package URLs of the libraries the file is or holds, as the manifest named them (docs/108); empty when it did not.</summary>
+    public List<string> Components { get; init; } = [];
 }

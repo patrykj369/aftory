@@ -2314,6 +2314,28 @@ tr[aria-selected='true'] {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
+/* Whether the vulnerable library runs (docs/108). */
+.library-use {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 16px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+}
+.library-use p {
+  margin: 0;
+}
+.exposure .library-use {
+  margin-top: 14px;
+}
+.library-use--node {
+  margin-top: 6px;
+}
+.library-use--node .observation__sub {
+  display: inline;
+  margin-left: 6px;
+}
 .exposure-inputs {
   display: block;
   margin-top: 4px;

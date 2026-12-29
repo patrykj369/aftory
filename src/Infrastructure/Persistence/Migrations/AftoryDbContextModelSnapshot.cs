@@ -3179,6 +3179,67 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Aftory.Domain.Evidence.LoadedFile", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(260)
+                        .HasColumnType("character varying(260)")
+                        .HasColumnName("name");
+
+                    b.Property<Guid>("NodeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("node_id");
+
+                    b.Property<Guid>("ObservationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("observation_id");
+
+                    b.Property<Guid?>("OfflineKeyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("offline_key_id");
+
+                    b.Property<Guid>("ReleaseId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("release_id");
+
+                    b.Property<Guid?>("ScopeProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
+                    b.Property<DateTimeOffset>("SeenAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("seen_at");
+
+                    b.Property<Guid>("SourceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("source_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "ObservationId");
+
+                    b.HasIndex("TenantId", "ReleaseId");
+
+                    b.HasIndex("TenantId", "SourceId");
+
+                    b.HasIndex("TenantId", "NodeId", "ReleaseId", "Name", "SourceId", "OfflineKeyId")
+                        .IsUnique();
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("TenantId", "NodeId", "ReleaseId", "Name", "SourceId", "OfflineKeyId"), false);
+
+                    b.ToTable("loaded_files", "aftory");
+                });
+
             modelBuilder.Entity("Aftory.Domain.Evidence.NodeEvaluation", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3576,6 +3637,70 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_offline_report_keys_fingerprint", "fingerprint ~ '^[0-9a-f]{64}$'");
 
                             t.HasCheckConstraint("ck_offline_report_keys_status", "(status = 'active' AND retired_at IS NULL AND revoked_at IS NULL) OR (status = 'retired' AND retired_at IS NOT NULL AND accept_until IS NOT NULL AND revoked_at IS NULL) OR (status = 'revoked' AND revoked_at IS NOT NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("Aftory.Domain.Evidence.ProcessWatch", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("LastLookAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_look_at");
+
+                    b.Property<int>("Looks")
+                        .HasColumnType("integer")
+                        .HasColumnName("looks");
+
+                    b.Property<Guid>("NodeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("node_id");
+
+                    b.Property<Guid?>("OfflineKeyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("offline_key_id");
+
+                    b.Property<DateTimeOffset?>("ProcessStartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("process_started_at");
+
+                    b.Property<Guid>("ReleaseId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("release_id");
+
+                    b.Property<Guid?>("ScopeProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
+                    b.Property<Guid>("SourceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("source_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset>("WatchedFrom")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("watched_from");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "ReleaseId");
+
+                    b.HasIndex("TenantId", "SourceId");
+
+                    b.HasIndex("TenantId", "NodeId", "ReleaseId", "SourceId", "OfflineKeyId", "ProcessStartedAt")
+                        .IsUnique();
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("TenantId", "NodeId", "ReleaseId", "SourceId", "OfflineKeyId", "ProcessStartedAt"), false);
+
+                    b.ToTable("process_watches", "aftory", t =>
+                        {
+                            t.HasCheckConstraint("ck_process_watches_time", "watched_from <= last_look_at AND looks >= 1");
                         });
                 });
 
@@ -7821,6 +7946,13 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(20)")
                         .HasColumnName("algorithm");
 
+                    b.PrimitiveCollection<List<string>>("Components")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text[]")
+                        .HasColumnName("components")
+                        .HasDefaultValueSql("'{}'");
+
                     b.Property<string>("Digest")
                         .IsRequired()
                         .HasMaxLength(64)
@@ -9057,6 +9189,37 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Aftory.Domain.Evidence.LoadedFile", b =>
+                {
+                    b.HasOne("Aftory.Domain.InstalledBase.Node", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "NodeId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Aftory.Domain.Evidence.Observation", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ObservationId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Aftory.Domain.Products.Release", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ReleaseId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Aftory.Domain.Evidence.Source", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "SourceId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Aftory.Domain.Evidence.NodeEvaluation", b =>
                 {
                     b.HasOne("Aftory.Domain.InstalledBase.Node", null)
@@ -9131,6 +9294,30 @@ namespace Aftory.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Aftory.Domain.Evidence.OfflineReportKey", b =>
                 {
+                    b.HasOne("Aftory.Domain.Evidence.Source", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "SourceId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Aftory.Domain.Evidence.ProcessWatch", b =>
+                {
+                    b.HasOne("Aftory.Domain.InstalledBase.Node", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "NodeId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Aftory.Domain.Products.Release", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ReleaseId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("Aftory.Domain.Evidence.Source", null)
                         .WithMany()
                         .HasForeignKey("TenantId", "SourceId")

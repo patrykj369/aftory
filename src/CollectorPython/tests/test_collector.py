@@ -32,7 +32,7 @@ class TurnTests(unittest.TestCase):
     def test_event(self) -> None:
         c = self.collector(RELEASE)
         self.assertTrue(c.observe())
-        event = json.loads(c._queue[0])
+        event = json.loads(c._queue[0][0])
         self.assertRegex(event.pop("eventId"), r"^py-web-1-1766000000250-\d+-\d+$")
         self.assertRegex(event.pop("observedAt"), r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$")
         self.assertRegex(event.pop("runtime"), r"^\w+ 3\.\d+\.\d+")
@@ -58,6 +58,25 @@ class TurnTests(unittest.TestCase):
         for c in (first, second):
             c._observe = lambda: CHANGED
         self.assertEqual([True, False], [second.observe(), first.observe()])
+
+    @unittest.skipIf(os.name == "nt", "no flock")
+    def test_what_only_another_worker_has_loaded_is_reported_too(self) -> None:
+        # docs/108 §4: the reporter alone would leave the library "not seen" for ever.
+        first, second = self.collector(RELEASE), self.collector([RELEASE[0], Artifact("tree:lib@1.0", "b" * 64, False, True)])
+        first._send = second._send = lambda body: (True, None, False)
+        self.assertEqual([True, False], [first.observe(), second.observe()], "the reporter first")
+        first.deliver()
+        self.assertFalse(second.observe(), "what is quarantined does not count")
+        first._send = second._send = lambda body: (True, None, True)
+        first.observe()
+        first.deliver()
+        self.assertTrue(second.observe())
+        self.assertNotIn("loaded", json.loads(second._queue[0][0])["artifacts"][1])
+        self.assertTrue(second.status.standby)
+        self.assertTrue(second.observe(), "until it has arrived")
+        second.deliver()
+        self.assertFalse(second.observe(), "once is enough")
+        self.assertTrue(first.observe())
 
     @unittest.skipIf(os.name == "nt", "no flock")
     def test_directory_of_somebody_else_is_not_used(self) -> None:

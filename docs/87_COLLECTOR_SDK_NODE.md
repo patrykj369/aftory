@@ -69,6 +69,7 @@ To mocniejszy dowód niż w innych językach: nie opiera się na datach plików.
 Zasady są te same co w Pythonie ([docs/86](86_COLLECTOR_SDK_PYTHON.md) §4):
 
 - **Procesy, które widzą to samo, wysyłają jedno zdarzenie.** Node.js nie ma blokad plików, więc raportujący co heartbeat odświeża swój plik w prywatnym katalogu użytkownika w katalogu tymczasowym. Gdy proces się skończy albo zamilknie na dwa heartbeaty i minutę, przejmuje następny. W rzadkim wyścigu wyślą dwa: to jedno zdarzenie więcej, nie fałszywy wynik.
+- **Proces, który czeka, wysyła zdarzenie, gdy załadował coś nowego.** Biblioteka używana tylko w jednym procesie roboczym nie ginie ([docs/108](108_LIBRARY_USE.md) §4).
 - **Procesy, które widzą co innego, wysyłają osobno.** Po częściowym wdrożeniu Aftory pokazuje sprzeczność.
 - `processStartedAt` procesu roboczego to start procesu głównego klastra. Poza Linuksem nie da się go odczytać, więc pole jest puste i Aftory nie zakłada restartu.
 

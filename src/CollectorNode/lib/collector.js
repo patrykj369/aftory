@@ -84,10 +84,12 @@ class Collector {
     for (const note of this.#observer.notes.slice(this.#noted)) this.#log.warn(note);
     this.#noted = this.#observer.notes.length;
     const now = Date.now();
-    const mine = await this.#turn.take(this.#key(artifacts));
+    const key = this.#key(artifacts);
+    const names = artifacts.filter((a) => a.loaded).map((a) => a.name);
+    const mine = await this.#turn.take(key);
     this.#state.lastObservedAt = new Date(now).toISOString();
     this.#state.standby = !mine;
-    if (!mine) return false;
+    if (!mine && !(await this.#turn.news(key, names))) return false;
     const body = Buffer.from(JSON.stringify(this.#event(artifacts, now)));
     if (body.length > this.#settings.maxEventBytes) {
       this.#fail('too_large', 'the observation is larger than the event limit and was not sent');
@@ -97,7 +99,7 @@ class Collector {
       this.#queue.shift();
       this.#state.dropped++;
     }
-    this.#queue.push(body);
+    this.#queue.push({ body, key, names });
     return true;
   }
 
@@ -126,9 +128,11 @@ class Collector {
   /** Sends what is queued, oldest first. How long to wait before trying again (ms); null when there is nothing to retry. */
   async deliver() {
     while (this.#queue.length > 0 && !this.#stopped.signal.aborted) {
-      const { delivered, retry } = await this.#send(this.#queue[0]);
+      const { body, key, names } = this.#queue[0];
+      const { delivered, counts, retry } = await this.#send(body);
       if (retry !== undefined) return retry;
       this.#queue.shift();
+      if (counts) await this.#turn.told(key, names);
       if (!delivered) this.#state.dropped++;
     }
     return null;
@@ -145,9 +149,9 @@ class Collector {
     }
     const { status, retryAfter, text } = answer;
     if (status === 200 || status === 201 || status === 202) {
-      this.#readReceipt(text);
+      const counts = this.#readReceipt(text);
       Object.assign(this.#state, { lastDeliveredAt: new Date().toISOString(), lastFailure: null, consecutiveFailures: 0 });
-      return { delivered: true };
+      return { delivered: true, counts };
     }
     if (status === 429) {
       this.#fail('rate_limited', 'Aftory asked to slow down');
@@ -196,17 +200,18 @@ class Collector {
     });
   }
 
-  /** A quarantined observation is accepted but does not count: the log says why, so that the vendor can fix the identity. */
+  /** Whether the observation counts. A quarantined one does not: the log says why, so that the vendor can fix the identity. */
   #readReceipt(text) {
     let receipt;
     try {
       receipt = JSON.parse(text);
     } catch {
-      return;
+      return true;
     }
-    if (receipt?.validation !== 'quarantined') return;
+    if (receipt?.validation !== 'quarantined') return true;
     const reasons = Array.isArray(receipt.validationReasons) ? receipt.validationReasons.slice(0, 10).map((r) => String(r).replace(/[^\w.:-]/g, '?').slice(0, 100)) : [];
     this.#log.warn(`Aftory quarantined the observation of node ${this.#settings.node}: ${reasons.join(', ')}`);
+    return false;
   }
 
   /** 2 s, 4 s, 8 s ... up to the maximum, give or take 20%. */

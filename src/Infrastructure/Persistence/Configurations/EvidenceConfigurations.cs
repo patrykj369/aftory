@@ -272,6 +272,62 @@ internal sealed class ObservationRecognitionConfiguration : IEntityTypeConfigura
     }
 }
 
+internal sealed class ProcessWatchConfiguration : IEntityTypeConfiguration<ProcessWatch>
+{
+    public void Configure(EntityTypeBuilder<ProcessWatch> b)
+    {
+        b.ToTable("process_watches");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).HasColumnName("id");
+        b.Property(x => x.TenantId).HasColumnName("tenant_id");
+        b.Property(x => x.NodeId).HasColumnName("node_id");
+        b.Property(x => x.ReleaseId).HasColumnName("release_id");
+        b.Property(x => x.SourceId).HasColumnName("source_id");
+        b.Property(x => x.OfflineKeyId).HasColumnName("offline_key_id");
+        b.Property(x => x.ProcessStartedAt).HasColumnName("process_started_at");
+        b.Property(x => x.WatchedFrom).HasColumnName("watched_from");
+        b.Property(x => x.LastLookAt).HasColumnName("last_look_at");
+        b.Property(x => x.Looks).HasColumnName("looks");
+        b.HasIndex(x => new { x.TenantId, x.NodeId, x.ReleaseId, x.SourceId, x.OfflineKeyId, x.ProcessStartedAt }).IsUnique().AreNullsDistinct(false);
+        b.HasOne<Node>().WithMany().HasForeignKey(x => new { x.TenantId, x.NodeId })
+            .HasPrincipalKey(n => new { n.TenantId, n.Id }).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Aftory.Domain.Products.Release>().WithMany().HasForeignKey(x => new { x.TenantId, x.ReleaseId })
+            .HasPrincipalKey(r => new { r.TenantId, r.Id }).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Source>().WithMany().HasForeignKey(x => new { x.TenantId, x.SourceId })
+            .HasPrincipalKey(s => new { s.TenantId, s.Id }).OnDelete(DeleteBehavior.Restrict);
+        b.ToTable(t => t.HasCheckConstraint("ck_process_watches_time", "watched_from <= last_look_at AND looks >= 1"));
+    }
+}
+
+internal sealed class LoadedFileConfiguration : IEntityTypeConfiguration<LoadedFile>
+{
+    public void Configure(EntityTypeBuilder<LoadedFile> b)
+    {
+        b.ToTable("loaded_files");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).HasColumnName("id");
+        b.Property(x => x.TenantId).HasColumnName("tenant_id");
+        b.Property(x => x.NodeId).HasColumnName("node_id");
+        b.Property(x => x.ReleaseId).HasColumnName("release_id");
+        b.Property(x => x.SourceId).HasColumnName("source_id");
+        b.Property(x => x.OfflineKeyId).HasColumnName("offline_key_id");
+        b.Property(x => x.Name).HasColumnName("name").HasMaxLength(260);
+        b.Property(x => x.SeenAt).HasColumnName("seen_at");
+        b.Property(x => x.ObservationId).HasColumnName("observation_id");
+        b.HasIndex(x => new { x.TenantId, x.NodeId, x.ReleaseId, x.Name, x.SourceId, x.OfflineKeyId }).IsUnique().AreNullsDistinct(false);
+        b.HasIndex(x => new { x.TenantId, x.ObservationId });
+        b.HasOne<Node>().WithMany().HasForeignKey(x => new { x.TenantId, x.NodeId })
+            .HasPrincipalKey(n => new { n.TenantId, n.Id }).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Aftory.Domain.Products.Release>().WithMany().HasForeignKey(x => new { x.TenantId, x.ReleaseId })
+            .HasPrincipalKey(r => new { r.TenantId, r.Id }).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Source>().WithMany().HasForeignKey(x => new { x.TenantId, x.SourceId })
+            .HasPrincipalKey(s => new { s.TenantId, s.Id }).OnDelete(DeleteBehavior.Restrict);
+        // The observation stays as long as this row names it (RetentionCompaction keeps it).
+        b.HasOne<Observation>().WithMany().HasForeignKey(x => new { x.TenantId, x.ObservationId })
+            .HasPrincipalKey(o => new { o.TenantId, o.Id }).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
 internal sealed class NodeEvaluationConfiguration : IEntityTypeConfiguration<NodeEvaluation>
 {
     public void Configure(EntityTypeBuilder<NodeEvaluation> b)

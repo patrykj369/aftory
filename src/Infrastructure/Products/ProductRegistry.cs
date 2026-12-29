@@ -231,6 +231,7 @@ public sealed class ProductRegistry(AftoryDbContext db, ITenantScope scope, Audi
             Mvid = a.Mvid,
             Algorithm = a.Algorithm,
             Digest = a.Digest,
+            Components = [.. a.Components ?? []],
         }));
         db.Releases.Add(release);
         audit.Add("release.registered", tenant, objectType: "release", objectId: release.Id.ToString(),

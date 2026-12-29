@@ -149,6 +149,8 @@ public static class DependencyInjection
                 sp.GetRequiredService<Evidence.FleetEvaluator>(), type));
         }
         services.AddScoped<Evidence.Exposure>();
+        services.AddScoped<Evidence.LibraryUses>();
+        services.AddScoped<IOutboxHandler, Evidence.RecordLoadedFiles>();
         services.AddScoped<Questions.DataQuestions>();
         services.AddScoped<Reporting.ReportBriefs>();
         services.AddScoped<Reporting.RemediationAdvisor>();

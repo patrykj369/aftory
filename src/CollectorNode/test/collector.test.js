@@ -80,6 +80,34 @@ test('one of the same reports, and everyone who differs', async (t) => {
   assert.deepEqual([await second.c.observe(), await first.c.observe()], [true, false], 'one reports the change');
 });
 
+test('what only another worker has loaded is reported too', async (t) => {
+  // docs/108 §4: the reporter alone would leave the library "not seen" for ever.
+  const locks = path.join(folder(t), 'locks');
+  let validation = 'quarantined';
+  const server = createServer((q, r) => { q.resume(); q.on('end', () => r.writeHead(202).end(JSON.stringify({ validation }))); });
+  await new Promise((r) => { server.listen(0, '127.0.0.1', r); });
+  t.after(() => server.close());
+  const make = (artifacts) => {
+    const turn = new Turn(60_000, locks);
+    t.after(() => turn.giveUp());
+    const settings = { ...SETTINGS, ingestUrl: `http://127.0.0.1:${server.address().port}/x` };
+    return new Collector(settings, { observer: { notes: [], observe: async () => artifacts }, turn, started: STARTED, log: { info: () => {}, warn: () => {} } });
+  };
+  const [first, second] = [make(RELEASE), make(RELEASE.map((a) => ({ ...a, loaded: true })))];
+  assert.deepEqual([await first.observe(), await second.observe()], [true, false], 'the reporter first');
+  await first.deliver();
+  assert.equal(await second.observe(), false, 'what is quarantined does not count');
+  validation = 'accepted';
+  await first.observe();
+  await first.deliver();
+  assert.equal(await second.observe(), true);
+  assert.equal(second.status.standby, true);
+  assert.equal(await second.observe(), true, 'until it has arrived');
+  await second.deliver();
+  assert.equal(await second.observe(), false, 'once is enough');
+  assert.equal(await first.observe(), true);
+});
+
 test('a reporter that ended without a word, or hangs', async (t) => {
   const locks = path.join(folder(t), 'locks');
   const { spawnSync } = require('node:child_process');

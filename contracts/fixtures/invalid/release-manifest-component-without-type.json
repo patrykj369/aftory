@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "releaseExternalId": "shop-3.2.0",
+  "versionLabel": "3.2.0",
+  "artifacts": [
+    { "name": "Shop.dll", "algorithm": "sha256", "digest": "1111111111111111111111111111111111111111111111111111111111111111", "components": ["Newtonsoft.Json 13.0.3"] }
+  ]
+}

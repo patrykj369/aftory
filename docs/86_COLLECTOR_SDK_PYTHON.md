@@ -59,6 +59,7 @@ Python nie trzyma skrótu załadowanego kodu. Kolektor liczy skróty plików zar
 Gunicorn i Celery uruchamiają kilka procesów z tym samym kodem. Zasady:
 
 - **Procesy, które widzą to samo, wysyłają jedno zdarzenie.** Pierwszy zajmuje blokadę pliku w prywatnym katalogu użytkownika w katalogu tymczasowym. Gdy się zakończy, system ją zwalnia, a następny proces przejmuje raportowanie przy swoim heartbeacie.
+- **Proces, który czeka, wysyła zdarzenie, gdy załadował coś nowego.** Biblioteka używana tylko w jednym procesie roboczym nie ginie ([docs/108](108_LIBRARY_USE.md) §4).
 - **Procesy, które widzą co innego, wysyłają osobno.** Po częściowym wdrożeniu Aftory dostaje oba obrazy i pokazuje sprzeczność zamiast wybrać wygodniejszy.
 - Gdy blokady nie da się założyć (inny właściciel katalogu, Windows), wysyła każdy proces. To więcej zdarzeń, ale nie fałszywy wynik.
 - `processStartedAt` to start serwera, nie procesu roboczego. Gdyby nowy proces roboczy podawał własny start, Aftory uznałoby to za restart całej aplikacji, choć stare procesy mogą jeszcze działać.

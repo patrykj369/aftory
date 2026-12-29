@@ -200,7 +200,8 @@ public sealed partial class IngestEventValidator
             Text(a, "name")!,
             Text(a, "mvid") is { } m && Guid.TryParse(m, out var mvid) ? mvid : null,
             Text(a, "digest")?.ToLowerInvariant(),
-            a.TryGetProperty("diskChangedSinceStartup", out var changed) && changed.ValueKind == JsonValueKind.True))];
+            a.TryGetProperty("diskChangedSinceStartup", out var changed) && changed.ValueKind == JsonValueKind.True,
+            !(a.TryGetProperty("loaded", out var loaded) && loaded.ValueKind == JsonValueKind.False)))];
     }
 
     private static string? Text(JsonElement e, string name) =>

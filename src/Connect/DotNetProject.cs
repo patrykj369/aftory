@@ -202,7 +202,7 @@ internal sealed partial class DotNetProject : IProject
         var libraries = root.GetProperty("libraries").EnumerateObject().ToDictionary(l => l.Name, l => l.Value.GetProperty("type").GetString() ?? "", StringComparer.OrdinalIgnoreCase);
         var target = root.GetProperty("targets").GetProperty(root.GetProperty("runtimeTarget").GetProperty("name").GetString()!);
 
-        static string Purl(string key) => $"pkg:nuget/{Uri.EscapeDataString(key[..key.IndexOf('/', StringComparison.Ordinal)])}@{Uri.EscapeDataString(key[(key.IndexOf('/', StringComparison.Ordinal) + 1)..])}";
+        static string Purl(string key) => ReleaseManifestBuilder.NuGetPackage(key[..key.IndexOf('/', StringComparison.Ordinal)], key[(key.IndexOf('/', StringComparison.Ordinal) + 1)..]);
         string Reference(string key) => libraries[key] == "package" ? Purl(key) : key;
 
         var components = new JsonArray();
