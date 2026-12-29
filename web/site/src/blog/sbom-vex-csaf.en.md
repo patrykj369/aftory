@@ -33,7 +33,7 @@ A person should make this statement. Customers switch off alerts because of it, 
 
 An advisory tells customers that a vulnerability exists, which versions have it, how serious it is and what to do. [CSAF 2.0](https://docs.oasis-open.org/csaf/csaf/v2.0/os/csaf-v2.0-os.html) is the OASIS standard for writing it so that a machine can read it too.
 
-Once a fix is out, the CRA requires the maker to publish information about the vulnerability: a description, the affected products, impact, severity and how to fix it. It does not name a format. A web page is enough for people. A CSAF file helps customers who follow dozens of suppliers.
+Once a fix is out, the CRA requires the maker to publish information about the vulnerability: a description, the affected products, impact, severity and how to fix it. It does not name a format. A web page is enough for people, and here is [a template for it](how-to-write-a-security-advisory-template.html). A CSAF file helps customers who follow dozens of suppliers.
 
 ## Where to start
 

@@ -6,7 +6,7 @@ description: Od 11 września 2026 producenci oprogramowania na rynku UE muszą z
 ---
 Akt o cyberodporności (CRA) będzie stosowany w całości od 11 grudnia 2027, ale obowiązek zgłoszeń nie czekał. Od 11 września 2026 producent oprogramowania sprzedawanego w UE musi zgłaszać dwie rzeczy: podatność w swoim produkcie, którą ktoś już wykorzystuje, i poważny incydent, który wpływa na bezpieczeństwo produktu ([art. 14](https://www.springlex.eu/en/packages/cra/cra-regulation/article-14/)).
 
-Dotyczy to też produktów wydanych wiele lat temu. Reszta rozporządzenia obejmuje starsze produkty dopiero po istotnej zmianie, ale zgłoszenia obowiązują dla wszystkich ([art. 69](https://www.springlex.eu/en/packages/cra/cra-regulation/article-69/)).
+Dotyczy to też produktów wydanych wiele lat temu. Reszta rozporządzenia obejmuje starsze produkty dopiero po istotnej zmianie, ale zgłoszenia obowiązują dla wszystkich ([art. 69](https://www.springlex.eu/en/packages/cra/cra-regulation/article-69/)). Jakie oprogramowanie w ogóle jest takim produktem, opisuje [inny artykuł](czy-cra-dotyczy-saas-on-premise-oprogramowania-na-zamowienie.html).
 
 ![clock]
 

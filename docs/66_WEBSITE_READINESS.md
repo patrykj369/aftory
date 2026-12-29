@@ -40,7 +40,7 @@ Lokalny build (`npm run check`: typy, 23 testy, build z prerenderem), podgląd `
 5. Pomiar płynności sceny na żywo na prawdziwej karcie graficznej (`web/site/scripts/frames.mjs`) i na telefonie (§5).
 6. Zgoda właściciela na publikację.
 7. Strona prywatności: adres pocztowy administratora (jak w docs/94), sprawdzenie, że wybrany hosting trzyma logi nie dłużej niż 30 dni i ma umowę powierzenia, oraz akceptacja terminu 12 miesięcy dla korespondencji. Te dwa terminy zaproponował Claude.
-8. Akceptacja trzech pierwszych artykułów bloga (§4).
+8. Akceptacja sześciu artykułów bloga (§4).
 9. Konfiguracja serwera: `404.html` jako odpowiedź na brakujący adres, HTTPS, mapa strony zgłoszona w Google Search Console i Bing Webmaster Tools (konta zakłada właściciel).
 10. Statystyki odwiedzin: uruchomione Umami, build ze `STATS_URL` i `STATS_ID` oraz akceptacja terminu 12 miesięcy na stronie prywatności ([docs/109](109_WEBSITE_STATISTICS.md) §4).
 11. Zakup online nie blokuje publikacji: bez `SHOP_URL` strona go nie pokazuje. Włączenie: [docs/110](110_ONLINE_PURCHASE.md) §7.
@@ -66,6 +66,8 @@ Na prośbę właściciela: zgodność z repozytorium, stopka, cookies, blog, poz
 | Język był zapisywany w przeglądarce bez działania osoby | Zapis tylko po użyciu przełącznika |
 
 **Dodane:** blog (trzy artykuły w obu językach, RSS), lista funkcji, prywatność i cookies, strona 404, `security.txt`, mapa strony, dane strukturalne, ikony.
+
+**Artykuły dodane 2026-12-29** na prośbę właściciela, pod pytania z wyszukiwarki: czy CRA dotyczy SaaS, on-premise i programów na zamówienie; jak sprawdzić, jaką wersję ma każdy klient; jak napisać komunikat bezpieczeństwa (z wzorem). Tytuły do około 60 znaków, opisy do około 170, odnośniki między artykułami w obie strony. Wytyczne Komisji znamy z omówień prawników, nie z pełnego tekstu końcowego (docs/77 §7).
 
 **Bez okienka cookies.** Strona nie zapisuje ciasteczek i nie ma analityki. [Art. 399 Prawa komunikacji elektronicznej](https://api.sejm.gov.pl/eli/acts/DU/2024/1221/text.html/dzial%3DVII/rozdzial%3D5/art%3D399) wymaga zgody na przechowywanie informacji w urządzeniu, poza tym, co jest konieczne do usługi, o którą prosi użytkownik. Dwa zapisy w przeglądarce powstają dopiero po kliknięciu i służą temu, co osoba właśnie wybrała. To ocena Claude, nie prawnika. Analityka albo osadzone treści z innych serwerów wymagałyby okienka ze zgodą. **Zmiana 2026-12-29:** na prośbę właściciela doszły statystyki odwiedzin i okienko zgody ([docs/109](109_WEBSITE_STATISTICS.md)).
 

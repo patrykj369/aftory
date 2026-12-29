@@ -44,7 +44,7 @@ Windows does not let you delete or overwrite a running program, but it does let 
 1. Compare the start time of the process with the time the files changed. If the files are newer, somebody still has to restart the app.
 2. Ask the process, not the disk: a version endpoint that reads the build identifier from memory is a good start.
 3. Compare the checksum with the release you published, not with the version label. Two builds can carry the same label.
-4. Repeat it. A rollback next week changes the answer.
+4. Repeat it. A rollback next week changes the answer. How to keep such a list for all customers is described in [another article](track-software-versions-installed-at-customers.html).
 
 Aftory does this with a small library inside your app. It reports the checksums of the code that was really loaded and says when the files on the disk have changed since the start. Such an installation is marked for review, not as fixed.
 
