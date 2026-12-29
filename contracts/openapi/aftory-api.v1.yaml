@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Aftory API
-  version: 1.0.0-draft.79
+  version: 1.0.0-draft.81
   summary: Versioned HTTP contract of the Aftory platform (PSCP-004).
   description: |
     Contract-first description of the MVP API (docs/06 §3). `x-aftory-status` says whether an
@@ -76,6 +76,10 @@ tags:
       advisories, and SBOM and VEX files when the link allows them. The customer has no account and never calls this API:
       Aftory encrypts a snapshot and sends it to a separate customer portal, or a member passes it on as an encrypted file.
       Every route here is for members.
+  - name: Customer scans
+    description: >-
+      Lists of vulnerabilities that customers found with their own scanners, answered row by row from approved assessments,
+      measured versions and SBOMs, and the replies kept as they were handed out (PSCP-169, docs/112).
   - name: Notifications
     description: >-
       Optional outgoing webhooks (PSCP-086, docs/55), administrator only. Sent from this server to hosts the installation's
@@ -5993,6 +5997,178 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/CustomerViewExport' }
+        '404': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /customer-scans:
+    get:
+      tags: [Customer scans]
+      operationId: listCustomerScans
+      description: The newest 200 lists, of one customer when asked. Any role; closed to people limited to some products.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-169
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - { name: customerId, in: query, required: false, schema: { $ref: '#/components/schemas/Id' } }
+      responses:
+        '200':
+          description: Lists, newest first
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CustomerScanList' }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Customer scans]
+      operationId: addCustomerScan
+      description: >-
+        Reads a customer's list: XLSX or CSV of any scanner with a column of CVE or GHSA identifiers, JSON of Trivy, Grype,
+        OSV-Scanner or SARIF 2.1.0, or plain text with identifiers in it. The kind is recognised from the content. Identifier,
+        library, version and severity are kept, with the file's SHA-256; the file itself and the names of machines in it are
+        not. At most 5000 different rows. A file that cannot be read is answered with 400 and one code under `file`:
+        unreadable, invalid_workbook, no_identifiers or too_many_rows. Administrator, Security Manager or Operator. Audited
+        as customer_scan.received.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-169
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - { name: customerId, in: query, required: true, schema: { $ref: '#/components/schemas/Id' } }
+        - { name: productId, in: query, required: false, description: Answer for this product only., schema: { $ref: '#/components/schemas/Id' } }
+        - { name: title, in: query, required: false, description: What the list is called; the date when left out., schema: { type: string, maxLength: 200 } }
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: { type: string, format: binary }
+      responses:
+        '201':
+          description: The list was read
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CustomerScanCreated' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '413': { $ref: '#/components/responses/Problem' }
+        '415': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /customer-scans/changes:
+    get:
+      tags: [Customer scans]
+      operationId: listCustomerScanChanges
+      description: Of the 25 newest answered lists, those whose answers are no longer the ones in the last reply. Any role.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-169
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Lists with changed answers
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CustomerScanChanges' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /customer-scans/{scanId}:
+    parameters:
+      - { name: scanId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+    get:
+      tags: [Customer scans]
+      operationId: getCustomerScan
+      description: The list with an answer to every row, computed at this moment. Any role.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-169
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: The list and its answers
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CustomerScan' }
+        '404': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+    delete:
+      tags: [Customer scans]
+      operationId: deleteCustomerScan
+      description: >-
+        Takes away a list added by mistake. One with a reply stays on record (409, code answered). Administrator, Security
+        Manager or Operator. Audited as customer_scan.deleted.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-169
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '204': { description: Removed }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /customer-scans/{scanId}/notes:
+    parameters:
+      - { name: scanId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+    put:
+      tags: [Customer scans]
+      operationId: setCustomerScanNote
+      description: The comment a person adds to one row, for the customer to read; empty text removes it. Administrator, Security Manager or Operator.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-169
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CustomerScanNoteInput' }
+      responses:
+        '204': { description: Kept }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /customer-scans/{scanId}/replies:
+    parameters:
+      - { name: scanId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+    post:
+      tags: [Customer scans]
+      operationId: replyToCustomerScan
+      description: >-
+        Keeps the answers as they are now, for the documents handed to the customer. A reply never changes; when no answer
+        changed since the last one, that one is returned. Aftory sends nothing. Administrator, Security Manager or Operator.
+        Audited as customer_scan.answered.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-169
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: The reply
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CustomerScanReply' }
+        '404': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /customer-scan-replies/{replyId}/document:
+    parameters:
+      - { name: replyId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+    get:
+      tags: [Customer scans]
+      operationId: downloadCustomerScanReply
+      description: >-
+        One reply as a file: XLSX in the order of the customer's list, or a printable HTML page with every value escaped, no
+        script and a sandboxing CSP. Holds nothing internal. Any role. Audited as customer_scan.downloaded.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-169
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - { name: format, in: query, required: true, schema: { enum: [xlsx, html] } }
+        - $ref: '#/components/parameters/PrintLanguage'
+      responses:
+        '200':
+          description: The document
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet: { schema: { type: string, format: binary } }
+            text/html: { schema: { type: string } }
+        '400': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
         default: { $ref: '#/components/responses/Problem' }
 
@@ -14393,6 +14569,133 @@ components:
           description: 'Why the last attempt failed: unreachable, timeout, token, not_a_portal, too_large, closed, key_lost or http_ with the status.'
         opens: { type: integer, minimum: 0, description: As reported by the portal with the last contact. }
         lastOpenedAt: { type: [string, 'null'], format: date-time }
+
+    CustomerScanNamed:
+      type: object
+      required: [id, name]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        name: { type: string }
+
+    CustomerScanCreated:
+      type: object
+      required: [id]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+
+    CustomerScanList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, title, customer, productName, rows, createdAt, replies, repliedAt]
+            properties:
+              id: { $ref: '#/components/schemas/Id' }
+              title: { type: string }
+              customer: { $ref: '#/components/schemas/CustomerScanNamed' }
+              productName: { type: [string, 'null'] }
+              rows: { type: integer }
+              createdAt: { type: string, format: date-time }
+              replies: { type: integer }
+              repliedAt: { type: [string, 'null'], format: date-time }
+
+    CustomerScanChanges:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [scanId, changed]
+            properties:
+              scanId: { $ref: '#/components/schemas/Id' }
+              changed: { type: integer, minimum: 1 }
+
+    CustomerScanNoteInput:
+      type: object
+      additionalProperties: false
+      required: [row]
+      properties:
+        row: { type: integer, minimum: 1 }
+        text: { type: [string, 'null'], maxLength: 1000 }
+
+    CustomerScanReply:
+      type: object
+      required: [id, number, createdAt, createdByName]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        number: { type: integer, minimum: 1 }
+        createdAt: { type: string, format: date-time }
+        createdByName: { type: [string, 'null'] }
+
+    CustomerScanRow:
+      type: object
+      required: [number, ids, component, version, severity, count, kind, reason, confirmed, text, vulnerabilityId, knownAs, releases, targets, installations, assessmentReason, note, before]
+      properties:
+        number: { type: integer, minimum: 1 }
+        ids: { type: array, minItems: 1, items: { type: string } }
+        component: { type: [string, 'null'] }
+        version: { type: [string, 'null'] }
+        severity: { enum: [critical, high, medium, low, none, unknown], description: As the customer's scanner put it. }
+        count: { type: integer, minimum: 1, description: How many lines of the file said the same. }
+        kind: { enum: [update_available, affected, checking, fixed, not_affected, not_included] }
+        reason:
+          type: [string, 'null']
+          description: >-
+            Why a row is still being checked: no_installation, version_unknown, measurement_unclear, not_assessed,
+            review_required, assessment_unknown, other_library_version or identifier_not_confirmed.
+        confirmed: { type: boolean, description: 'The answer rests on current, verified measurements; otherwise on the version on record, and the sentence says so.' }
+        text:
+          type: object
+          description: The sentence the customer reads.
+          required: [en, pl]
+          properties:
+            en: { type: string }
+            pl: { type: string }
+        vulnerabilityId: { type: [string, 'null'] }
+        knownAs: { type: [string, 'null'], description: Another identifier a scanner of the organisation lists beside this one; not confirmed (ADR-038). }
+        releases: { type: array, items: { $ref: '#/components/schemas/CustomerScanNamed' } }
+        targets: { type: array, items: { $ref: '#/components/schemas/CustomerScanNamed' } }
+        installations: { type: array, items: { $ref: '#/components/schemas/CustomerScanNamed' } }
+        assessmentReason: { type: [string, 'null'], description: Internal; never in a reply unless a person copies it into the comment. }
+        note: { type: [string, 'null'] }
+        before:
+          description: What the last reply said, when that is no longer the answer.
+          enum: [update_available, affected, checking, fixed, not_affected, not_included, null]
+
+    CustomerScan:
+      type: object
+      required: [id, title, customer, product, format, scanner, scannedAt, skippedRows, createdAt, installations, asOf, rows, updates, replies]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        title: { type: string }
+        customer: { $ref: '#/components/schemas/CustomerScanNamed' }
+        product:
+          oneOf:
+            - $ref: '#/components/schemas/CustomerScanNamed'
+            - type: 'null'
+        format: { enum: [table, text, trivy, grype, osv_scanner, sarif] }
+        scanner: { type: [string, 'null'] }
+        scannedAt: { type: [string, 'null'], format: date-time }
+        skippedRows: { type: integer, description: Lines of the file without an identifier. }
+        createdAt: { type: string, format: date-time }
+        installations: { type: integer, description: Installations of the customer the answers cover. }
+        asOf: { type: string, format: date-time }
+        rows: { type: array, items: { $ref: '#/components/schemas/CustomerScanRow' } }
+        updates:
+          type: array
+          items:
+            type: object
+            required: [release, closes, affected]
+            properties:
+              release: { $ref: '#/components/schemas/CustomerScanNamed' }
+              closes: { type: integer }
+              affected: { type: integer }
+        replies: { type: array, items: { $ref: '#/components/schemas/CustomerScanReply' } }
 
     CustomerAccessLinkList:
       type: object

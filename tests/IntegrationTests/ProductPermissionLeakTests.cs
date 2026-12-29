@@ -174,6 +174,8 @@ public class ProductPermissionLeakTests(LimitedMemberWorld world) : IClassFixtur
         ["publicAdvisoryId"] = "public_advisories",
         ["releaseId"] = "releases",
         ["revisionId"] = "sbom_revisions",
+        ["replyId"] = "customer_scan_replies",
+        ["scanId"] = "customer_scans",
         ["scheduleId"] = "fleet_report_schedules",
         ["teamId"] = "teams",
         ["substituteId"] = "team_substitutes",

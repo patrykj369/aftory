@@ -4747,3 +4747,216 @@ th:is([aria-sort='ascending'], [aria-sort='descending']) .sort-th {
     display: grid;
   }
 }
+
+/* Customer scans (PSCP-169): how much is answered at a glance, then the sentences the customer reads. */
+.scan-form__who {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--space-3);
+}
+.scan-form .segmented {
+  justify-self: start;
+}
+.scan-drop {
+  display: grid;
+  gap: var(--space-1);
+  place-items: center;
+  padding: var(--space-8) var(--space-4);
+  border: 1.5px dashed var(--border);
+  border-radius: var(--radius-m);
+  background: var(--bg-deep);
+  text-align: center;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.scan-drop:hover,
+.scan-drop.is-over,
+.scan-drop:focus-within {
+  border-color: var(--accent);
+}
+.scan-drop:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.scan-drop.is-over {
+  background: var(--elevated);
+}
+.scan-drop.is-set {
+  border-style: solid;
+}
+.scan__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4) var(--space-6);
+}
+.scan__sum {
+  font-size: var(--text-lg);
+  font-weight: 500;
+}
+.scan__sum strong {
+  margin-right: 2px;
+  font-size: 48px;
+  line-height: 52px;
+  font-weight: 650;
+  letter-spacing: -0.03em;
+}
+.scan__reply {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: end;
+}
+.scan__reply .hint {
+  margin: 0;
+}
+.scan__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.scan__bar {
+  display: flex;
+  gap: 3px;
+  height: 14px;
+}
+.scan__bar span {
+  flex: var(--n) 1 6px;
+  min-width: 6px;
+  border-radius: 4px;
+  background: var(--tone);
+}
+.scan .is-update_available,
+.scan .is-affected {
+  --tone: var(--critical);
+}
+.scan .is-checking {
+  --tone: var(--review);
+}
+.scan .is-fixed,
+.scan .is-not_affected {
+  --tone: var(--verified);
+}
+.scan .is-not_included {
+  --tone: var(--info);
+}
+.scan__kinds {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.scan__kinds button {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  height: 100%;
+  align-content: start;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--tone);
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.scan__kinds strong {
+  font-size: var(--text-xl);
+  line-height: 26px;
+}
+.scan__kinds button:hover {
+  background: var(--row-hover);
+}
+.scan__kinds button[aria-pressed='true'] {
+  background: var(--elevated);
+  border-color: var(--accent);
+  border-left-color: var(--tone);
+}
+.scan__update {
+  margin: 0;
+  font-size: var(--text-lg);
+}
+.scan__sev {
+  display: block;
+  margin-top: 6px;
+}
+.scan-table td {
+  vertical-align: top;
+}
+.scan-table th:nth-child(1) {
+  width: 21%;
+}
+.scan-table th:nth-child(2) {
+  width: 20%;
+}
+.scan__answer {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}
+.scan__answer p {
+  margin: 0;
+  max-width: 78ch;
+}
+.scan__answer .form {
+  width: 100%;
+}
+.scan__state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+.scan__note {
+  white-space: pre-line;
+}
+.scan__inside {
+  color: var(--muted);
+}
+.scan__inside-mark {
+  font-weight: 600;
+}
+.scan__replies {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.scan__replies li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .scan__bar span {
+    animation: scan-grow 0.5s ease-out backwards;
+    animation-delay: calc(var(--i) * 60ms);
+    transform-origin: left;
+  }
+}
+@keyframes scan-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+@media (max-width: 640px) {
+  .scan__reply {
+    justify-items: start;
+  }
+  .scan__kinds {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 760px) {
+  /* The answer is a sentence or two, too much for half a card. */
+  .scan-table td:last-child {
+    grid-column: 1 / -1;
+  }
+}

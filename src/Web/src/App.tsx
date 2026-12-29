@@ -51,6 +51,7 @@ import { ReleaseDetail } from './pages/ReleaseDetail';
 import { Settings } from './pages/Settings';
 import { SourceDetail } from './pages/SourceDetail';
 import { EvidencePolicyPage, Sources } from './pages/Sources';
+import { CustomerScanDetail, CustomerScans } from './pages/CustomerScans';
 import { Drill } from './pages/Drill';
 import { Flows } from './pages/Flows';
 import { GapPlanner } from './pages/GapPlanner';
@@ -115,6 +116,7 @@ export function App() {
   const alertId = /^\/security-alerts\/([0-9a-f-]{36})$/i.exec(path)?.[1];
   const reportId = /^\/vulnerability-reports\/([0-9a-f-]{36})$/i.exec(path)?.[1];
   const publicAdvisoryId = /^\/public-advisories\/([0-9a-f-]{36})$/i.exec(path)?.[1];
+  const scanId = /^\/customer-scans\/([0-9a-f-]{36})$/i.exec(path)?.[1];
   const noticeId = /^\/customer-notices\/([0-9a-f-]{36})$/i.exec(path)?.[1];
   const canSeeSources = hasAnyRole(tenant, 'administrator', 'security-manager');
   let page = <PageMissing />;
@@ -176,6 +178,8 @@ export function App() {
     page = <OfflineReports key={tenant.tenantId} tenant={tenant} />;
   else if (path === '/security-alerts') page = <SecurityAlerts key={tenant.tenantId} tenant={tenant} />;
   else if (alertId) page = <SecurityAlertDetail key={`${tenant.tenantId}:${alertId}`} tenant={tenant} alertId={alertId} />;
+  else if (path === '/customer-scans') page = <CustomerScans key={tenant.tenantId} tenant={tenant} />;
+  else if (scanId) page = <CustomerScanDetail key={`${tenant.tenantId}:${scanId}`} tenant={tenant} scanId={scanId} />;
   else if (path === '/customer-notices') page = <CustomerNotices key={tenant.tenantId} tenant={tenant} />;
   else if (noticeId) page = <CustomerNoticeDetailPage key={`${tenant.tenantId}:${noticeId}`} tenant={tenant} noticeId={noticeId} />;
   else if (path === '/public-advisories') page = <PublicAdvisories key={tenant.tenantId} tenant={tenant} />;

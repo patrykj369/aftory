@@ -221,6 +221,14 @@ Generowana z `EndpointDataSource` działającej aplikacji. „all roles” = ka�
 | POST | `/api/v1/customer-notices/{noticeId:guid}/reject` | administrator, security-manager | w swoich produktach | — |
 | POST | `/api/v1/customer-notices/{noticeId:guid}/send` | administrator, security-manager | w swoich produktach | — |
 | POST | `/api/v1/customer-notices/{noticeId:guid}/submit` | administrator, security-manager, operator | w swoich produktach | — |
+| GET | `/api/v1/customer-scan-replies/{replyId:guid}/document` | all roles | nie | odczyt |
+| GET | `/api/v1/customer-scans` | all roles | nie | odczyt |
+| POST | `/api/v1/customer-scans` | administrator, security-manager, operator | nie | — |
+| GET | `/api/v1/customer-scans/changes` | all roles | nie | odczyt |
+| DELETE | `/api/v1/customer-scans/{scanId:guid}` | administrator, security-manager, operator | nie | — |
+| GET | `/api/v1/customer-scans/{scanId:guid}` | all roles | nie | odczyt |
+| PUT | `/api/v1/customer-scans/{scanId:guid}/notes` | administrator, security-manager, operator | nie | — |
+| POST | `/api/v1/customer-scans/{scanId:guid}/replies` | administrator, security-manager, operator | nie | — |
 | GET | `/api/v1/customers` | all roles | w swoich produktach | odczyt |
 | POST | `/api/v1/customers` | administrator, security-manager, operator | nie | — |
 | GET | `/api/v1/customers/{customerId:guid}` | all roles | w swoich produktach | odczyt |
@@ -510,6 +518,9 @@ Generowany z `pg_trigger` po migracjach. `reject_*` odrzuca operację w całośc
 | `customer_communications` | `reject_registry_change` | statement | TRUNCATE |
 | `customer_evidence_packs` | `reject_registry_change` | row | UPDATE, DELETE |
 | `customer_evidence_packs` | `reject_registry_change` | statement | TRUNCATE |
+| `customer_scan_replies` | `reject_registry_change` | row | UPDATE, DELETE |
+| `customer_scan_replies` | `reject_registry_change` | statement | TRUNCATE |
+| `customer_scans` | `reject_registry_change` | statement | TRUNCATE |
 | `customer_security_contacts` | `reject_registry_change` | row | DELETE |
 | `customer_security_contacts` | `reject_registry_change` | statement | TRUNCATE |
 | `customers` | `guard_identity_columns` | row | UPDATE, DELETE |
@@ -610,5 +621,5 @@ Generowany z `pg_trigger` po migracjach. `reject_*` odrzuca operację w całośc
 | `vulnerability_reports` | `reject_registry_change` | row | UPDATE, DELETE |
 | `vulnerability_reports` | `reject_registry_change` | statement | TRUNCATE |
 
-71 tabel, 139 wyzwalaczy.
+73 tabel, 142 wyzwalaczy.
 <!-- append-only:end -->

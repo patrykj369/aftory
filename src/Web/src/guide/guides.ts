@@ -303,6 +303,7 @@ export const guides: readonly Guide[] = [
         ['Open the product', 'Click the name of the product you want to connect. If it is not here yet, add it first.'],
         ['Otwórz produkt', 'Kliknij nazwę produktu, który chcesz podłączyć. Jeśli go tu nie ma, najpierw go dodaj.'],
       ),
+      step('/products/:id', '.page-header', ['Start connecting', 'Press [connect.start].'], ['Zacznij podłączanie', 'Naciśnij [connect.start].']),
       step(
         '/products/:id/connect',
         '.connect-steps',
@@ -1461,6 +1462,43 @@ export const guides: readonly Guide[] = [
     ],
   },
 
+  {
+    id: 'customer-scan',
+    topic: 'communication',
+    roles: editors,
+    title: { en: 'Answer a customer’s scan', pl: 'Odpowiedz na skan klienta' },
+    lead: {
+      en: 'From the customer’s list of vulnerabilities to a reply they can read.',
+      pl: 'Od listy podatności przysłanej przez klienta do odpowiedzi, którą przeczyta.',
+    },
+    steps: [
+      step(
+        '/customer-scans',
+        'scan-form',
+        ['Hand the list over', 'Choose the customer and drop their file, or paste the text of the e-mail. Then press [scans.submit].'],
+        ['Wgraj listę', 'Wybierz klienta i upuść jego plik albo wklej treść e-maila. Potem naciśnij [scans.submit].'],
+        { unfold: true },
+      ),
+      step(
+        '/customer-scans',
+        'scans-title',
+        ['Open a list', 'Click a list to see the answers.'],
+        ['Otwórz listę', 'Kliknij listę, aby zobaczyć odpowiedzi.'],
+      ),
+      step(
+        '/customer-scans/:id',
+        'scan-rows-title',
+        ['Fill the gaps', 'Every row shows the sentence the customer will read. Where it is still being checked, a link leads to what is missing. You can add a comment to any row.'],
+        ['Uzupełnij braki', 'Każda pozycja pokazuje zdanie, które przeczyta klient. Tam, gdzie wciąż sprawdzamy, link prowadzi do tego, czego brakuje. Do każdej pozycji możesz dodać komentarz.'],
+      ),
+      step(
+        '/customer-scans/:id',
+        'scan-reply',
+        ['Take the reply', 'Choose the language and press [scans.downloadXlsx]. Aftory remembers what the customer was told and shows when an answer changes.'],
+        ['Pobierz odpowiedź', 'Wybierz język i naciśnij [scans.downloadXlsx]. Aftory pamięta, co usłyszał klient, i pokazuje, gdy odpowiedź się zmieni.'],
+      ),
+    ],
+  },
   {
     id: 'notice',
     topic: 'communication',

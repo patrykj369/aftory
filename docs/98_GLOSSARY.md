@@ -32,6 +32,10 @@ Zmieniają się tylko słowa na ekranie. Kody w API, JSON i CSV, nazwy w modelu 
 | `library use` | Czy biblioteka działa | Does the library run | (nowe) |
 | `loaded` | Załadowana | Loaded | w użyciu, aktywna |
 | `not_seen` | Niezaładowana w pomiarach | Not loaded in measurements | nieużywana |
+| `customer_scan` | Skan klienta, lista od klienta | Customer’s scan, list | raport klienta |
+| `customer_scan_reply` | Odpowiedź | Reply | |
+| `checking` (odpowiedź na skan) | Sprawdzamy | Being checked | |
+| `not_included` | Nie ma jej w produkcie | Not part of the product | |
 | `verified_observation` | Potwierdzona wersja | Confirmed version | Zweryfikowany runtime |
 | grupa stanów nierozstrzygniętych | Do sprawdzenia | Needs verification | Brakuje informacji |
 | `not_affected` | Niepodatna | Not affected | Nie dotyczy |
