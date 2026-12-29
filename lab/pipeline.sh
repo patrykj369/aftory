@@ -20,7 +20,8 @@ trap 'rm -rf "$tmp"' EXIT
 for build in b101:1.4.0 b102:1.4.1 b103:1.4.1; do
   id="lab-app-${build%%:*}"
   emit manifest --release "$id" --version "${build##*:}" --publish-dir "$LAB/out/$id/publish" --out "$tmp/$id.json"
-  cmp -s <(node -e 'console.log(JSON.stringify(JSON.parse(require("fs").readFileSync(process.argv[1]))))' "$tmp/$id.json") \
+  # Without "components": a hint of aftory-emit that is not part of the identity and that the lab tool does not write (docs/108).
+  cmp -s <(node -e 'console.log(JSON.stringify(JSON.parse(require("fs").readFileSync(process.argv[1])), (k, v) => (k === "components" ? undefined : v)))' "$tmp/$id.json") \
          <(node -e 'console.log(JSON.stringify(JSON.parse(require("fs").readFileSync(process.argv[1]))))' "$LAB/fixtures/releases/$id.json") \
     && echo "$id: manifest identical to fixtures/releases" || echo "$id: manifest differs from fixtures/releases (other SDK?)"
   emit release --product lab-app --manifest "$tmp/$id.json"

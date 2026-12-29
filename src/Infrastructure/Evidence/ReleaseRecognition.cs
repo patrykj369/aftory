@@ -4,8 +4,11 @@ using Aftory.Domain.Evidence;
 
 namespace Aftory.Infrastructure.Evidence;
 
-/// <summary>One artifact as a runtime observation reports it.</summary>
-public sealed record ObservedArtifact(string Name, Guid? Mvid, string? Digest, bool DiskChangedSinceStartup);
+/// <summary>
+/// One artifact as a runtime observation reports it. <c>Loaded</c> is false when the sender says the process had not loaded
+/// the file; recognition does not look at it.
+/// </summary>
+public sealed record ObservedArtifact(string Name, Guid? Mvid, string? Digest, bool DiskChangedSinceStartup, bool Loaded = true);
 
 /// <summary>One artifact of a registered release.</summary>
 public sealed record ReleaseArtifactIdentity(string Name, Guid? Mvid, string Digest);

@@ -47,7 +47,33 @@ class Turn:
             os.close(self._fd)
         self._key = self._fd = None
 
-    def _open(self, key: str) -> int | None:
+    def news(self, key: str, names: list[str]) -> bool:
+        """
+        Whether this process has loaded something Aftory has not heard of from any process with this key (docs/108 §4). Only
+        one worker reports, and a library may be loaded in another. False until the reporter has said what it loaded itself.
+        """
+        told = self._told(key)
+        return told is not None and not told.issuperset(names)
+
+    def told(self, key: str, names: list[str]) -> None:
+        """Aftory has accepted an event that names these as loaded."""
+        if fcntl is None:
+            return
+        known = self._told(key) or set()
+        fd = self._open(key, "loaded", os.O_APPEND)
+        if fd is not None:
+            # Appending keeps what another process writes at this moment.
+            with open(fd, "a", encoding="utf-8") as file:
+                file.writelines(f"{name}\n" for name in names if name not in known)
+
+    def _told(self, key: str) -> set[str] | None:
+        fd = None if fcntl is None else self._open(key, "loaded", create=0)
+        if fd is None:
+            return None
+        with open(fd, encoding="utf-8") as file:
+            return set(file.read().split("\n"))
+
+    def _open(self, key: str, kind: str = "lock", flags: int = 0, create: int = os.O_CREAT) -> int | None:
         folder = self._folder or os.path.join(tempfile.gettempdir(), f"aftory-collector-{os.getuid()}")
         try:
             os.makedirs(folder, mode=0o700, exist_ok=True)
@@ -55,6 +81,6 @@ class Turn:
             found = os.lstat(folder)
             if not stat.S_ISDIR(found.st_mode) or found.st_uid != os.getuid() or found.st_mode & 0o022:
                 return None
-            return os.open(os.path.join(folder, f"{key}.lock"), os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
+            return os.open(os.path.join(folder, f"{key}.{kind}"), os.O_RDWR | create | flags | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
         except OSError:
             return None

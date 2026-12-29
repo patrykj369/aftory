@@ -314,6 +314,21 @@ describe('InstallationDetail', () => {
     expect(exposurePanel.getByText('Measurements: 1, policy revision: 2, computed', { exact: false })).toBeTruthy();
   });
 
+  it('says for the installation and each server whether the library was seen loaded (PSCP-166)', async () => {
+    const e = exposure();
+    const unknown = { state: 'unknown' as const, reason: 'not_watched', watchedDays: 0, seenAt: null, observationId: null };
+    const loaded = { state: 'loaded' as const, reason: 'seen_loaded', watchedDays: 1, seenAt: '2026-12-01T10:00:00Z', observationId: 'o1' };
+    e.nodes = e.nodes.map((n, i) => ({ ...n, libraryUse: i === 0 ? loaded : unknown }));
+    renderDetail(['viewer'], client({ getInstallationExposure: vi.fn(() => Promise.resolve({ ...e, libraryUse: loaded, libraries: ['log4j-core 2.14.1'] })) }));
+    fireEvent.change(await screen.findByLabelText('Vulnerability'), { target: { value: 'CVE-2026-1234' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Check' }));
+
+    const use = within(await screen.findByRole('group', { name: 'Does the library run here?' }));
+    expect(use.getByText('log4j-core 2.14.1')).toBeTruthy();
+    expect(use.getByText('Loaded')).toBeTruthy();
+    expect(screen.getByText('No measurement of this version says which files are loaded.')).toBeTruthy();
+  });
+
   it('says plainly when the vulnerability is not known yet', async () => {
     renderDetail(['viewer'], client({ getInstallationExposure: vi.fn(() => Promise.reject(new ApiError(400, 'Bad request'))) }));
 

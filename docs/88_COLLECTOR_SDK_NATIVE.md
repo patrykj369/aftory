@@ -72,6 +72,7 @@ Zasady są te same co w Pythonie ([docs/86](86_COLLECTOR_SDK_PYTHON.md) §4):
 - **Procesy, które widzą to samo, wysyłają jedno zdarzenie.** Raportuje ten, który trzyma blokadę pliku w prywatnym katalogu użytkownika w `$TMPDIR` albo `/tmp`. Gdy się skończy, system zwalnia blokadę i przejmuje następny.
 - **Procesy, które widzą co innego, wysyłają osobno.**
 - `processStartedAt` procesu roboczego to start serwera, który go utworzył. Gdy nie da się tego ustalić, bo serwer działa jako inny użytkownik, pole jest puste i Aftory nie zakłada restartu.
+- Raportuje jeden proces, więc biblioteka albo wtyczka załadowana tylko w innym procesie roboczym z tym samym kodem nie dociera do Aftory jako załadowana ([docs/108](108_LIBRARY_USE.md) §6).
 
 Proces roboczy utworzony po podmianie plików dziedziczy biblioteki załadowane przez serwer. Kolektor widzi, że nie są tym, co leży na dysku, i daje pusty skrót. Biblioteki, które ładuje sam, są nowe i rozpoznane. Żeby wymienić wszystko, trzeba zrestartować serwer.
 

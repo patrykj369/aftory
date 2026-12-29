@@ -681,6 +681,147 @@ public class NodeEvidenceTests(PostgresApiFactory factory) : IClassFixture<Postg
         Assert.All(lines.Skip(1), l => Assert.Equal("partial", l.Split(',')[5]));
     }
 
+    private sealed record Use(string State, string Reason, int WatchedDays, DateTimeOffset? SeenAt, Guid? ObservationId);
+    private sealed record NodeWithUse(string ExternalId, string State, Use? LibraryUse);
+    private sealed record ExposureWithUse(string State, NodeWithUse[] Nodes, Use? LibraryUse, string[] Libraries);
+    private sealed record RowWithUse(string InstallationExternalId, string State, Use? LibraryUse);
+    private sealed record UseSummary(string[] Libraries, Dictionary<string, int> Totals, int LoadedCustomers, int EnoughDays, string Algorithm);
+    private sealed record CampaignRowWithUse(RowWithUse Exposure);
+    private sealed record CampaignWithUse(CampaignRowWithUse[] Installations);
+    private sealed record PageWithUse(RowWithUse[] Items, PageInfo Page, UseSummary LibraryUse);
+
+    private static async Task<ExposureWithUse> UseAsync(Lab lab) =>
+        await Expect<ExposureWithUse>(await lab.Admin.GetAsync(U($"/api/v1/installations/{lab.Installation}/exposure?vulnerabilityId={Ghsa}")));
+
+    /// <summary>The vulnerable build with its libraries named, as aftory-emit does since PSCP-166; and what a process of it reports.</summary>
+    private static async Task<(string Id, Func<string, TimeSpan, TimeSpan, string, bool, JsonObject> Look)> NamedReleaseAsync(Lab lab)
+    {
+        const string Id = "lab-app-named";
+        var product = (await Expect<JsonObject>(await lab.Admin.GetAsync(U($"/api/v1/installations/{lab.Installation}"))))["productId"]!.GetValue<Guid>();
+        var (app, library) = (Guid.NewGuid(), Guid.NewGuid());
+        var release = (await Expect<Created>(await lab.Admin.PostAsJsonAsync(U($"/api/v1/products/{product}/releases"), new
+        {
+            schemaVersion = 1,
+            releaseExternalId = Id,
+            versionLabel = "1.3.9",
+            artifacts = new object[]
+            {
+                new { name = "LabApp.dll", mvid = app, algorithm = "sha256", digest = new string('1', 64) },
+                new { name = "Newtonsoft.Json.dll", mvid = library, algorithm = "sha256", digest = new string('2', 64), components = new[] { "pkg:nuget/Newtonsoft.Json@12.0.3" } },
+            },
+        }), HttpStatusCode.Created)).Id;
+        var findings = JsonNode.Parse(Fixture("findings", "findings-import-b101.json"))!.AsObject();
+        findings["releaseExternalId"] = Id;
+        findings["importId"] = "named";
+        Assert.Equal(HttpStatusCode.Accepted, (await lab.Admin.PostAsync(U($"/api/v1/releases/{release}/finding-imports"),
+            new StringContent(findings.ToJsonString(), Encoding.UTF8, "application/json"))).StatusCode);
+        var now = DateTimeOffset.UtcNow;
+        return (Id, (eventId, ago, startedAgo, node, loaded) => JsonNode.Parse(System.Text.Json.JsonSerializer.Serialize(new
+        {
+            schemaVersion = 1,
+            eventId,
+            kind = "runtime",
+            installationExternalId = "lab-cust-a-prod",
+            nodeExternalId = node,
+            observedAt = At(now - ago),
+            processStartedAt = At(now - startedAgo),
+            method = "collector-sdk-in-process-v1",
+            artifacts = new object[]
+            {
+                new { name = "LabApp.dll", mvid = app, algorithm = "sha256", digest = new string('1', 64), diskChangedSinceStartup = false },
+                new { name = "Newtonsoft.Json.dll", mvid = library, algorithm = "sha256", digest = new string('2', 64), diskChangedSinceStartup = false, loaded },
+            },
+        }))!.AsObject());
+    }
+
+    [Fact]
+    public async Task The_impact_says_where_the_vulnerable_library_was_seen_loaded_and_changes_no_state()
+    {
+        // T-USE-03, docs/108
+        var lab = await LabAsync();
+        await AffectedB101Async(lab);
+        var before = await UseAsync(lab);
+        Assert.Equal(("unknown", "release_unknown"), (before.LibraryUse!.State, before.LibraryUse.Reason));
+
+        var (_, look) = await NamedReleaseAsync(lab);
+        await SendAsync(lab, look("early-1", TimeSpan.FromMinutes(20), TimeSpan.FromDays(3), "a1", false));
+        await SendAsync(lab, look("early-2", TimeSpan.FromMinutes(20), TimeSpan.FromDays(9), "a2", false));
+        await DrainAsync();
+        var open = await UseAsync(lab);
+        Assert.Equal(["Newtonsoft.Json 12.0.3"], open.Libraries);
+        Assert.Equal([("a1", "too_early", 2), ("a2", "not_seen", 8)], open.Nodes.Select(n => (n.ExternalId, n.LibraryUse!.State, n.LibraryUse.WatchedDays)));
+        // Nobody confirmed that these are all servers.
+        Assert.Equal(("unknown", "servers_not_confirmed"), (open.LibraryUse!.State, open.LibraryUse.Reason));
+        await ConfirmScopeAsync(lab, "a1", "a2");
+        Assert.Equal("too_early", (await UseAsync(lab)).LibraryUse!.State);
+
+        await SendAsync(lab, look("late-1", TimeSpan.FromMinutes(10), TimeSpan.FromDays(9), "a1", false));
+        await DrainAsync();
+        var notSeen = await UseAsync(lab);
+        Assert.Equal(("not_seen", 8), (notSeen.LibraryUse!.State, notSeen.LibraryUse.WatchedDays));
+
+        // The first request that needs it: from now on it is loaded, whatever a later look says.
+        await SendAsync(lab, look("used", TimeSpan.FromMinutes(5), TimeSpan.FromDays(9), "a1", true));
+        await SendAsync(lab, look("other-process", TimeSpan.FromMinutes(2), TimeSpan.FromMinutes(3), "a1", false));
+        await DrainAsync();
+        var used = await UseAsync(lab);
+        Assert.Equal(("loaded", "seen_loaded"), (used.LibraryUse!.State, used.LibraryUse.Reason));
+        var evidence = await Expect<EvidenceDetail>(await lab.Admin.GetAsync(U($"/api/v1/evidence/{used.LibraryUse.ObservationId}")));
+        Assert.Equal("used", evidence.Observation.EventId);
+        Assert.Equal(notSeen.State, used.State);
+        Assert.Equal(notSeen.Nodes.Select(n => n.State), used.Nodes.Select(n => n.State));
+    }
+
+    [Fact]
+    public async Task The_impact_list_counts_filters_and_exports_the_use_of_the_library()
+    {
+        var lab = await ThreeInstallationsAsync();
+        await DrainAsync();
+
+        var page = await Expect<PageWithUse>(await lab.Admin.GetAsync(U($"/api/v1/exposures?vulnerabilityId={Ghsa}")));
+        Assert.Equal(("loaded", 1, 2, 7), (page.Items[0].LibraryUse!.State, page.LibraryUse.Totals["loaded"], page.LibraryUse.Totals["unknown"], page.LibraryUse.EnoughDays));
+        Assert.Equal((1, "library-use-v1", "Newtonsoft.Json 12.0.3"), (page.LibraryUse.LoadedCustomers, page.LibraryUse.Algorithm, Assert.Single(page.LibraryUse.Libraries)));
+        var loaded = await Expect<PageWithUse>(await lab.Admin.GetAsync(U($"/api/v1/exposures?vulnerabilityId={Ghsa}&libraryUse=loaded")));
+        Assert.Equal("lab-cust-a-prod", Assert.Single(loaded.Items).InstallationExternalId);
+        Assert.Equal(page.LibraryUse.Totals, loaded.LibraryUse.Totals);
+        Assert.Equal(HttpStatusCode.BadRequest, (await lab.Admin.GetAsync(U($"/api/v1/exposures?vulnerabilityId={Ghsa}&libraryUse=used"))).StatusCode);
+
+        var csv = (await (await lab.Admin.GetAsync(U($"/api/v1/exposures/export?vulnerabilityId={Ghsa}&libraryUse=loaded"))).Content.ReadAsStringAsync())
+            .Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
+        Assert.EndsWith(",library_use,library_use_reason,library_watched_days,library_seen_at", csv[0], StringComparison.Ordinal);
+        Assert.Contains(",loaded,seen_loaded,0,", Assert.Single(csv[1..]), StringComparison.Ordinal);
+
+        // The campaign lists the same answer, the loaded installation first.
+        var product = (await Expect<InstallationDto>(await lab.Admin.GetAsync(U($"/api/v1/installations/{lab.Installation}")))).ProductId;
+        var campaign = (await Expect<CampaignDetail>(await lab.Admin.PostAsJsonAsync(U("/api/v1/campaigns"),
+            new { productId = product, vulnerabilityId = Ghsa, ownerRef = "security-lead" }), HttpStatusCode.Created)).Campaign.Id;
+        var rows = (await Expect<CampaignWithUse>(await lab.Admin.GetAsync(U($"/api/v1/campaigns/{campaign}")))).Installations;
+        Assert.Equal(page.Items.Select(i => (i.InstallationExternalId, i.LibraryUse!.State)), rows.Select(r => (r.Exposure.InstallationExternalId, r.Exposure.LibraryUse!.State)));
+    }
+
+    [Fact]
+    public async Task An_observation_counts_once_and_only_while_its_source_is_trusted()
+    {
+        // T-USE-04
+        var lab = await LabAsync();
+        await AffectedB101Async(lab);
+        await SendAsync(lab, Measurement("b2", "m-1", TimeSpan.FromMinutes(10)));
+        await DrainAsync();
+        Assert.Equal("loaded", (await UseAsync(lab)).Nodes[0].LibraryUse!.State);
+        async Task<(int Looks, int Files)> Stored() => await InDbAsync(async db =>
+            (await db.ProcessWatches.IgnoreQueryFilters().Where(w => w.TenantId == lab.Tenant).SumAsync(w => w.Looks),
+             await db.LoadedFiles.IgnoreQueryFilters().CountAsync(f => f.TenantId == lab.Tenant)));
+        var stored = await Stored();
+        // The same event again is the same observation.
+        await lab.Collector.PostAsync(U("/api/v1/ingest/events"), new StringContent(Measurement("b2", "m-1", TimeSpan.FromMinutes(10)).ToJsonString(), Encoding.UTF8, "application/json"));
+        await DrainAsync();
+        Assert.Equal(stored, await Stored());
+
+        await Expect<JsonObject>(await lab.Admin.PostAsJsonAsync(U($"/api/v1/sources/{lab.Source}/revoke"), new { reason = "The key leaked." }));
+        await DrainAsync();
+        Assert.NotEqual("loaded", (await UseAsync(lab)).Nodes[0].LibraryUse?.State);
+    }
+
     [Fact]
     public async Task The_impact_list_tells_apart_installations_of_products_with_a_record_of_the_vulnerability_and_hides_none()
     {

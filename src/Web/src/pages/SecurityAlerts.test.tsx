@@ -5,6 +5,7 @@ import * as alertApi from '../api/alerts';
 import type { AlertDetail, AlertingStatus, SecurityAlert } from '../api/alerts';
 import { ApiError } from '../api/client';
 import type { Membership, Role } from '../api/identity';
+import type { ExposurePage } from '../api/impact';
 import type { Team } from '../api/teams';
 import { I18nProvider } from '../i18n/I18nProvider';
 import { aiAnswer, aiClient, noAi } from '../testing/ai';
@@ -291,6 +292,28 @@ describe('SecurityAlertDetail', () => {
     fireEvent.click(close);
     await waitFor(() => expect(c.resolveAlert).toHaveBeenCalledWith('t1', alert.id, 'Not shipped to customers'));
     expect(await screen.findByText(/Someone changed this alert/)).toBeTruthy();
+  });
+
+  it('says at how many customers the library runs, and nothing when that cannot be read (PSCP-166)', async () => {
+    const totals = { loaded: 2, unknown: 3, too_early: 0, not_seen: 1 };
+    const libraryUse = { libraries: ['log4j-core 2.14.1'], totals, loadedCustomers: 1, enoughDays: 7, algorithm: 'library-use-v1' };
+    const listExposures = vi.fn(() => Promise.resolve({ libraryUse } as ExposurePage));
+    const show = (impact: { listExposures: typeof listExposures }) =>
+      render(
+        <I18nProvider initialLocale="en">
+          <SecurityAlertDetail tenant={tenant(['viewer'])} alertId={alert.id} client={client()} impact={impact} aiClient={noAi} />
+        </I18nProvider>,
+      );
+    const first = show({ listExposures });
+    expect(await screen.findByText(/Loaded in installations: 2, at customers: 1\. Start with them\. Not known: 3/)).toBeTruthy();
+    expect(listExposures).toHaveBeenCalledWith('t1', { vulnerabilityId: alert.vulnerabilityId, productId: alert.productId, concerned: true }, null, expect.anything());
+    first.unmount();
+
+    const failing = vi.fn(() => Promise.reject(new ApiError(503)));
+    show({ listExposures: failing });
+    await screen.findByRole('heading', { name: alert.vulnerabilityId });
+    await vi.waitFor(() => expect(failing).toHaveBeenCalled());
+    expect(screen.queryByRole('group', { name: 'Does the library run at customers?' })).toBeNull();
   });
 
   it('gives a viewer no actions', async () => {

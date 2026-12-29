@@ -74,6 +74,7 @@ Mieszanka dwóch wydań nie jest możliwa, bo plik jest jeden. Wtyczki i bibliot
 
 - **Go:** serwer, który uruchamia sam siebie jako procesy robocze (na przykład tryb prefork), wysyła jedno zdarzenie, a `processStartedAt` to start pierwszego z tych procesów. Proces uruchomiony już z nowego pliku raportuje osobno.
 - **Rust:** jak w C. Program, który używa `fork()`, woła `start` w każdym procesie.
+- Raportuje jeden proces, więc biblioteka albo wtyczka załadowana tylko w innym procesie roboczym z tym samym kodem nie dociera do Aftory jako załadowana ([docs/108](108_LIBRARY_USE.md) §6).
 
 ## 5. Manifest wydania
 

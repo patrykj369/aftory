@@ -59,7 +59,7 @@ class Collector:
         self._gate = threading.Lock()
         self._stopped = threading.Event()
         self._thread: threading.Thread | None = None
-        self._queue: deque[bytes] = deque()
+        self._queue: deque[tuple[bytes, str, list[str]]] = deque()
         self._first_after = first_after
         self._observed: datetime | None = None
         self._delivered: datetime | None = None
@@ -115,10 +115,11 @@ class Collector:
             LOG.warning("Aftory collector: %s.", note)
         self._noted = len(self._notes)
         now = datetime.now(UTC)
-        mine = self._turn.take(self._key(artifacts))
+        key, names = self._key(artifacts), [a.name for a in artifacts if a.loaded]
+        mine = self._turn.take(key)
         with self._gate:
             self._observed, self._standby = now, not mine
-        if not mine:
+        if not mine and not self._turn.news(key, names):
             return False
         body = self._event(artifacts, now)
         if len(body) > self.settings.max_event_bytes:
@@ -128,7 +129,7 @@ class Collector:
             while len(self._queue) >= self.settings.max_queued:
                 self._queue.popleft()
                 self._dropped += 1
-            self._queue.append(body)
+            self._queue.append((body, key, names))
         return True
 
     def _key(self, artifacts: list[Artifact]) -> str:
@@ -161,17 +162,20 @@ class Collector:
             with self._gate:
                 if not self._queue:
                     return None
-                body = self._queue[0]
-            delivered, retry = self._send(body)
+                body, key, names = self._queue[0]
+            delivered, retry, counts = self._send(body)
             if retry is not None:
                 return retry
+            if counts:
+                self._turn.told(key, names)
             with self._gate:
                 self._queue.popleft()
                 if not delivered:
                     self._dropped += 1
         return None
 
-    def _send(self, body: bytes) -> tuple[bool, float | None]:
+    def _send(self, body: bytes) -> tuple[bool, float | None, bool]:
+        """Whether it arrived, how long to wait before trying again, and whether it counts for Aftory."""
         # Imported here: an application whose collector is off does not pay for the HTTP client.
         import http.client
         import urllib.error
@@ -197,33 +201,35 @@ class Collector:
                 self._fail("timeout", "Aftory did not answer in time.")
             else:
                 self._fail("unreachable", f"Aftory could not be reached: {type(reason).__name__}.")
-            return False, self._backoff()
+            return False, self._backoff(), False
 
         if status in (200, 201, 202):
-            self._read_receipt(answer)
+            counts = self._read_receipt(answer)
             with self._gate:
                 self._delivered, self._failure, self._failures = datetime.now(UTC), None, 0
-            return True, None
+            return True, None, counts
         if status == 429:
             self._fail("rate_limited", "Aftory asked to slow down.")
             asked = retry_after.strip() if retry_after else ""
-            return False, min(float(asked), s.max_retry_delay) if asked.isascii() and asked.isdigit() else self._backoff()
+            return False, min(float(asked), s.max_retry_delay) if asked.isascii() and asked.isdigit() else self._backoff(), False
         if status >= 500:
             self._fail("server_error", f"Aftory answered {status}.")
-            return False, self._backoff()
+            return False, self._backoff(), False
         self._fail({401: "unauthorized", 403: "forbidden"}.get(status, "rejected"), f"Aftory refused the observation ({status}); it is not sent again.", True)
-        return False, None
+        return False, None, False
 
-    def _read_receipt(self, answer: bytes) -> None:
-        """A quarantined observation is accepted but does not count: the log says why, so that the vendor can fix the identity."""
+    def _read_receipt(self, answer: bytes) -> bool:
+        """Whether the observation counts. A quarantined one does not: the log says why, so that the vendor can fix the identity."""
         try:
             receipt = json.loads(answer)
         except ValueError:
-            return
-        if isinstance(receipt, dict) and receipt.get("validation") == "quarantined":
-            reasons = receipt.get("validationReasons")
-            LOG.warning("Aftory quarantined the observation of node %s: %s.", self.settings.node,
-                        ", ".join(str(r)[:100] for r in reasons[:10]) if isinstance(reasons, list) else "")
+            return True
+        if not isinstance(receipt, dict) or receipt.get("validation") != "quarantined":
+            return True
+        reasons = receipt.get("validationReasons")
+        LOG.warning("Aftory quarantined the observation of node %s: %s.", self.settings.node,
+                    ", ".join(str(r)[:100] for r in reasons[:10]) if isinstance(reasons, list) else "")
+        return False
 
     def _backoff(self) -> float:
         """2 s, 4 s, 8 s ... up to the maximum, give or take 20%."""

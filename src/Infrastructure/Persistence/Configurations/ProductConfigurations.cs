@@ -74,6 +74,7 @@ internal sealed class ReleaseArtifactConfiguration : IEntityTypeConfiguration<Re
         b.Property(x => x.Mvid).HasColumnName("mvid");
         b.Property(x => x.Algorithm).HasColumnName("algorithm").HasMaxLength(20);
         b.Property(x => x.Digest).HasColumnName("digest").HasMaxLength(64);
+        b.Property(x => x.Components).HasColumnName("components").HasDefaultValueSql("'{}'");
         // Runtime recognition (PSCP-022) looks artifacts up by MVID and by digest.
         b.HasIndex(x => new { x.TenantId, x.Mvid }).HasFilter("mvid IS NOT NULL");
         b.HasIndex(x => new { x.TenantId, x.Digest });

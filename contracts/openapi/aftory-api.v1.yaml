@@ -6178,6 +6178,7 @@ paths:
         - $ref: '#/components/parameters/ExposureCustomer'
         - $ref: '#/components/parameters/ExposureState'
         - $ref: '#/components/parameters/ExposureExpiresBefore'
+        - $ref: '#/components/parameters/ExposureLibraryUse'
         - name: concerned
           in: query
           schema: { type: boolean }
@@ -6209,11 +6210,13 @@ paths:
         - $ref: '#/components/parameters/ExposureCustomer'
         - $ref: '#/components/parameters/ExposureState'
         - $ref: '#/components/parameters/ExposureExpiresBefore'
+        - $ref: '#/components/parameters/ExposureLibraryUse'
       responses:
         '200':
           description: >-
             CSV with columns vulnerability_id, installation_external_id, customer, product, environment, state, reason,
-            valid_until, nodes_in_scope, gaps, topology, input_observations, policy_revision, evaluated_at
+            valid_until, nodes_in_scope, gaps, topology, input_observations, policy_revision, evaluated_at, library_use, library_use_reason,
+            library_watched_days, library_seen_at
           content:
             text/csv:
               schema: { type: string }
@@ -9503,6 +9506,11 @@ components:
       name: state
       in: query
       schema: { $ref: '#/components/schemas/InstallationState' }
+    ExposureLibraryUse:
+      name: libraryUse
+      in: query
+      schema: { enum: [loaded, unknown, too_early, not_seen] }
+      description: Only installations with this answer to whether the vulnerable library was seen loaded (docs/108).
     ExposureExpiresBefore:
       name: expiresBefore
       in: query
@@ -9934,6 +9942,7 @@ components:
         mvid: { type: [string, 'null'], format: uuid }
         algorithm: { const: sha256 }
         digest: { $ref: '../schemas/common.v1.schema.json#/$defs/sha256' }
+        components: { type: array, items: { type: string }, description: Package URLs of the libraries the file is or holds, as the manifest named them. }
 
     Release:
       type: object
@@ -13276,6 +13285,7 @@ components:
             nextCursor: { type: [string, 'null'] }
         exploitation: { oneOf: [{ $ref: '#/components/schemas/Exploitation' }, { type: 'null' }], description: What the loaded KEV and EPSS files say about this vulnerability (PSCP-083); context only. }
         exploitSources: { $ref: '#/components/schemas/ExploitSources' }
+        libraryUse: { $ref: '#/components/schemas/LibraryUseSummary' }
         algorithm: { type: string }
         policyRevision: { type: integer }
         evaluatedAt: { type: string, format: date-time }
@@ -13311,6 +13321,39 @@ components:
         gaps: { type: integer }
         topologyState: { enum: [confirmed, unconfirmed, expired, incomplete] }
         inputObservationIds: { type: array, items: { $ref: '#/components/schemas/Id' } }
+        libraryUse:
+          description: Null when the installation is decided (fixed, not affected, out of scope) or nothing is recorded for its product.
+          oneOf: [{ $ref: '#/components/schemas/LibraryUse' }, { type: 'null' }]
+
+    LibraryUse:
+      type: object
+      description: >-
+        Whether the vulnerable library was seen loaded by a running process (PSCP-166, docs/108). It says what to look at first. It is
+        never an assessment and changes no state: a library that was not seen may load at a rare request.
+      required: [state, reason, watchedDays]
+      properties:
+        state:
+          enum: [loaded, unknown, too_early, not_seen]
+          description: too_early means not seen, but watched for less than seven days.
+        reason:
+          enum: [seen_loaded, not_seen_loaded, watched_too_short, library_not_named, no_file, built_in, shared_file, only_main_file_known,
+            release_unknown, not_watched, servers_not_confirmed]
+        watchedDays: { type: integer, minimum: 0, description: Whole days that observations of the running release cover; for an installation the shortest of its servers. }
+        seenAt: { type: [string, 'null'], format: date-time, description: The earliest observation that shows it loaded. }
+        observationId: { oneOf: [{ $ref: '#/components/schemas/Id' }, { type: 'null' }] }
+
+    LibraryUseSummary:
+      type: object
+      required: [libraries, totals, loadedCustomers, enoughDays, algorithm]
+      properties:
+        libraries: { type: array, items: { type: string }, description: Name and version of the vulnerable libraries in the running releases, as the scanners report them. }
+        totals:
+          type: object
+          description: Installations of the concerned products that may still be affected, per answer.
+          additionalProperties: { type: integer, minimum: 0 }
+        loadedCustomers: { type: integer, minimum: 0 }
+        enoughDays: { type: integer }
+        algorithm: { type: string }
 
     EvidenceDetail:
       type: object
@@ -13670,6 +13713,9 @@ components:
                   - type: 'null'
               validUntil: { type: [string, 'null'], format: date-time }
               inputObservationIds: { type: array, items: { $ref: '#/components/schemas/Id' } }
+              libraryUse: { oneOf: [{ $ref: '#/components/schemas/LibraryUse' }, { type: 'null' }] }
+        libraryUse: { oneOf: [{ $ref: '#/components/schemas/LibraryUse' }, { type: 'null' }] }
+        libraries: { type: array, items: { type: string }, description: The vulnerable libraries of the running releases, as the scanners report them. }
         gaps: { type: array, items: { $ref: '#/components/schemas/Gap' } }
         inputObservationIds: { type: array, items: { $ref: '#/components/schemas/Id' } }
         algorithm: { type: string, examples: [installation-aggregation-v1] }

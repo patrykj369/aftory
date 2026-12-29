@@ -7,7 +7,11 @@ using System.Text.RegularExpressions;
 
 namespace Aftory.Domain.Products;
 
-public sealed record ManifestArtifact(string Name, Guid? Mvid, string Algorithm, string Digest);
+/// <summary>
+/// One file of the build. <c>Components</c> are package URLs of the libraries the file is, or holds: a hint that says which
+/// library runs (docs/108), never part of the identity.
+/// </summary>
+public sealed record ManifestArtifact(string Name, Guid? Mvid, string Algorithm, string Digest, IReadOnlyList<string>? Components = null);
 
 /// <summary>
 /// Release manifest v1 (contracts/schemas/release-manifest.v1.schema.json), validated by the
@@ -22,14 +26,17 @@ public sealed partial record ReleaseManifest(
     IReadOnlyList<ManifestArtifact> Artifacts)
 {
     public const int MaxArtifacts = 5000;
+    /// <summary>Libraries named for one file; a JAR with more than that inside says nothing useful about any of them.</summary>
+    public const int MaxComponents = 200;
 
     private static readonly HashSet<string> RootFields = ["schemaVersion", "releaseExternalId", "versionLabel", "identity", "publishedAt", "artifacts"];
-    private static readonly HashSet<string> ArtifactFields = ["name", "mvid", "algorithm", "digest"];
+    private static readonly HashSet<string> ArtifactFields = ["name", "mvid", "algorithm", "digest", "components"];
 
     /// <summary>
     /// SHA-256 over the normalised manifest: artifacts sorted by name, MVID and time in one
     /// canonical form. The same build described with another key order, artifact order or time
-    /// zone gives the same digest; any change of content does not.
+    /// zone gives the same digest; any change of content does not. The libraries named for a file are left out: they are a
+    /// hint, and a build sent again by a newer aftory-emit that names them is still the same build.
     /// </summary>
     public string Digest() => Sha256(writer =>
     {
@@ -225,8 +232,24 @@ public sealed partial record ReleaseManifest(
             errors.Add($"{at}.digest", "64 lower-case hexadecimal characters.");
         }
 
-        return errors.Count == before ? new ManifestArtifact(name!, mvid, algorithm!, digest!) : null;
+        List<string>? components = null;
+        if (item.TryGetProperty("components", out var listed))
+        {
+            if (listed.ValueKind == JsonValueKind.Array && listed.GetArrayLength() <= MaxComponents && listed.EnumerateArray().All(IsPackageUrl))
+            {
+                components = [.. listed.EnumerateArray().Select(c => c.GetString()!).Distinct(StringComparer.Ordinal)];
+            }
+            else
+            {
+                errors.Add($"{at}.components", $"At most {MaxComponents} package URLs (pkg:type/name@version), each up to 500 characters.");
+            }
+        }
+
+        return errors.Count == before ? new ManifestArtifact(name!, mvid, algorithm!, digest!, components) : null;
     }
+
+    private static bool IsPackageUrl(JsonElement value) =>
+        value.ValueKind == JsonValueKind.String && value.GetString() is { Length: <= 500 } text && PackageUrlPattern().IsMatch(text);
 
     private static string? RequiredString(JsonElement json, string field, Errors errors, string? at = null)
     {
@@ -254,6 +277,9 @@ public sealed partial record ReleaseManifest(
 
     [GeneratedRegex("^[A-Za-z0-9][A-Za-z0-9._:/-]*$")]
     private static partial Regex ExternalIdPattern();
+
+    [GeneratedRegex(@"^pkg:[a-z][a-z0-9.+-]*/[^\s\x00-\x1f]+$")]
+    private static partial Regex PackageUrlPattern();
 
     [GeneratedRegex("^[0-9a-f]{64}$")]
     private static partial Regex Sha256Hex();

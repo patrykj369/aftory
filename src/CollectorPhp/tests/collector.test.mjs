@@ -459,6 +459,36 @@ foreach ($children as $child) { pcntl_waitpid($child, $status); }
     await until(() => aftory.requests.length === 2, 'the report of the other one', 20_000);
     assert.notEqual(JSON.parse(aftory.requests[1].body).eventId.split('-').at(-1), String(reporter));
   });
+
+  test('what only another worker has loaded is reported too', async (t) => {
+    // docs/108 §4: the reporter alone would leave the library "not seen" for ever.
+    const a = application(t);
+    const aftory = await new FakeAftory().listen();
+    t.after(() => aftory.close());
+    put(join(a.app, 'loop.php'), `<?php
+require __DIR__ . '/vendor/autoload.php';
+Aftory\\Collector\\Collector::start(json_decode($argv[1], true));
+$children = [];
+for ($i = 0; $i < 2; $i++) {
+    if (($child = pcntl_fork()) === 0) {
+        if ($i === 1) { Conformance\\Library::ready(); sleep(3); }
+        while (true) { Aftory\\Collector\\Collector::tick(); usleep(20000); }
+    }
+    $children[] = $child;
+}
+echo json_encode($children), "\\n";
+foreach ($children as $child) { pcntl_waitpid($child, $status); }
+`, OLD);
+    await sleep(2100);
+    const settings = JSON.stringify({ enabled: true, endpoint: `http://127.0.0.1:${aftory.port}`, installationExternalId: 'i1', nodeExternalId: 'n1', applicationDirectory: a.app, heartbeatInterval: 60 });
+    const child = spawn(PHP, [join(a.app, 'loop.php'), settings], { env: { ...process.env, AFTORY_COLLECTOR_TOKEN: TOKEN, TMPDIR: a.dir }, stdio: ['ignore', 'pipe', 'inherit'] });
+    const children = JSON.parse((await createInterface({ input: child.stdout })[Symbol.asyncIterator]().next()).value);
+    t.after(() => { for (const pid of children) try { process.kill(pid, 'SIGKILL'); } catch { /* it ended already */ } });
+    await until(() => aftory.requests.length === 2, 'a report of each', 30_000);
+    const events = aftory.requests.map((r) => JSON.parse(r.body));
+    assert.deepEqual(events.map((e) => Number(e.eventId.split('-').at(-1))), children);
+    assert.deepEqual(events.map((e) => e.artifacts.find((x) => x.name === LIBRARY).loaded), [false, true]);
+  });
 });
 
 test('the tree digest has the values every collector has to give', () => {

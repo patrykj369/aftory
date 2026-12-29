@@ -78,7 +78,7 @@ Drugi wiersz nie jest teorią. Obrazy i archiwa budowane powtarzalnie dają wszy
 - **Bez ruchu nie ma heartbeatu.** Gdy strona bywa pusta dłużej, niż polityka uznaje dowód za aktualny, wystarczy sonda monitoringu, która co kilka minut pyta o dowolną stronę z aplikacji.
 - `processStartedAt` to start albo ostatnie przeładowanie serwera.
 
-**Procesy CLI** działają jak w Pythonie ([docs/86](86_COLLECTOR_SDK_PYTHON.md) §4): z kilku, które widzą to samo i mają wspólny proces główny, wysyła jeden, a pozostałe są w `standby`.
+**Procesy CLI** działają jak w Pythonie ([docs/86](86_COLLECTOR_SDK_PYTHON.md) §4): z kilku, które widzą to samo i mają wspólny proces główny, wysyła jeden, a pozostałe są w `standby`. Proces w `standby` wysyła jednak własne zdarzenie, gdy załadował coś, o czym Aftory jeszcze nie słyszało ([docs/108](108_LIBRARY_USE.md) §4).
 
 Strony i kolejka raportują osobno. Dzięki temu widać **kolejkę zapomnianą przy wdrożeniu**: strony mają nową wersję, a kolejka nadal wykonuje starą i dostaje `review_required`.
 

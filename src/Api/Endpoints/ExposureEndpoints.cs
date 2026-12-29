@@ -3,6 +3,7 @@
 using System.Text;
 using Aftory.Api.Auth;
 using Aftory.Api.Http;
+using Aftory.Domain.Evidence;
 using Aftory.Domain.Identity;
 using Aftory.Domain.Time;
 using Aftory.Infrastructure.Evidence;
@@ -23,21 +24,30 @@ internal static class ExposureEndpoints
     public sealed record TopologyRef(string State, IReadOnlyList<string> MissingNodeExternalIds);
 
     public sealed record NodeExposureDto(Guid NodeId, string ExternalId, string EvidenceState, ReleaseRef? Release, string State, string Reason,
-        AssessmentRef? Assessment, DateTimeOffset? ValidUntil, IReadOnlyList<Guid> InputObservationIds);
+        AssessmentRef? Assessment, DateTimeOffset? ValidUntil, IReadOnlyList<Guid> InputObservationIds, LibraryUseDto? LibraryUse);
+
+    /// <summary>Whether the vulnerable library was seen loaded (docs/108). Orders work; it never changes the state.</summary>
+    public sealed record LibraryUseDto(string State, string Reason, int WatchedDays, DateTimeOffset? SeenAt, Guid? ObservationId);
+
+    /// <summary>The same over the installations of the concerned products that may still be affected.</summary>
+    public sealed record LibraryUseSummaryDto(IReadOnlyList<string> Libraries, IReadOnlyDictionary<string, int> Totals, int LoadedCustomers, int EnoughDays,
+        string Algorithm);
 
     public sealed record GapDto(Guid Id, Guid InstallationId, string InstallationExternalId, Guid? NodeId, string? NodeExternalId, string Reason,
         string Resolution, ReleaseRef? Release);
 
     public sealed record InstallationExposureDto(Guid InstallationId, string InstallationExternalId, string VulnerabilityId, string State, string Reason,
         DateTimeOffset? ValidUntil, TopologyRef Topology, IReadOnlyList<NodeExposureDto> Nodes, IReadOnlyList<GapDto> Gaps,
-        IReadOnlyList<Guid> InputObservationIds, string Algorithm, int PolicyRevision, DateTimeOffset EvaluatedAt);
+        IReadOnlyList<Guid> InputObservationIds, string Algorithm, int PolicyRevision, DateTimeOffset EvaluatedAt,
+        LibraryUseDto? LibraryUse, IReadOnlyList<string> Libraries);
 
     public sealed record GapListDto(string VulnerabilityId, int Installations, bool Truncated, IReadOnlyList<GapDto> Items);
 
     public sealed record NamedRef(Guid Id, string Name);
 
     public sealed record ExposureRowDto(Guid InstallationId, string InstallationExternalId, NamedRef Customer, NamedRef Product, string Environment,
-        string State, string Reason, DateTimeOffset? ValidUntil, int NodesInScope, int Gaps, string TopologyState, IReadOnlyList<Guid> InputObservationIds);
+        string State, string Reason, DateTimeOffset? ValidUntil, int NodesInScope, int Gaps, string TopologyState, IReadOnlyList<Guid> InputObservationIds,
+        LibraryUseDto? LibraryUse = null);
 
     public sealed record PageInfo(int Total, string? NextCursor);
 
@@ -47,7 +57,7 @@ internal static class ExposureEndpoints
     public sealed record ExposurePageDto(string VulnerabilityId, int Scope, bool Truncated, IReadOnlyDictionary<string, int> Totals,
         ExposurePartDto Concerned, ExposurePartDto Others, IReadOnlyList<ExposureRowDto> Items, PageInfo Page, string Algorithm, int PolicyRevision, DateTimeOffset EvaluatedAt,
         ExploitDataEndpoints.ExploitationDto? Exploitation, ExploitDataEndpoints.ExploitSourcesDto ExploitSources,
-        IReadOnlyList<VulnerabilityListEndpoints.LinkedVulnerabilityDto> Linked);
+        IReadOnlyList<VulnerabilityListEndpoints.LinkedVulnerabilityDto> Linked, LibraryUseSummaryDto LibraryUse);
 
     /// <summary>Installations evaluated by one impact list or export; the rest is reported as truncated.</summary>
     private const int ImpactInstallationLimit = 2000;
@@ -55,7 +65,7 @@ internal static class ExposureEndpoints
     public static IEndpointRouteBuilder MapExposureEndpoints(this IEndpointRouteBuilder app)
     {
         app.MapGet("/api/v1/installations/{installationId:guid}/exposure", async (Guid installationId, string? vulnerabilityId, Exposure exposure,
-                AftoryDbContext db, CancellationToken ct) =>
+                LibraryUses libraryUses, AftoryDbContext db, CancellationToken ct) =>
             {
                 if (!await db.Installations.AnyAsync(i => i.Id == installationId, ct))
                 {
@@ -70,7 +80,8 @@ internal static class ExposureEndpoints
 
                 var result = await exposure.EvaluateAsync(vulnerability.Value.Id, [installationId], ct);
                 var releases = await ReleasesAsync(db, result, ct);
-                return TypedResults.Ok(ToDto(result[0], vulnerability.Value.Identifier, releases));
+                var use = await libraryUses.ForAsync(vulnerability.Value.Id, result, ct);
+                return TypedResults.Ok(ToDto(result[0], vulnerability.Value.Identifier, releases, use));
             })
             .WithName("GetInstallationExposure").WithTags("Evidence").RequireTenant(Roles.All).WithinProducts();
 
@@ -92,7 +103,7 @@ internal static class ExposureEndpoints
             .WithName("ListGaps").WithTags("Evidence").RequireTenant(Roles.All).WithinProducts();
 
         app.MapGet("/api/v1/exposures", async (string? vulnerabilityId, Guid? productId, Guid? customerId, string? state, DateTimeOffset? expiresBefore,
-                bool? concerned, string? cursor, int? limit, Exposure exposure, EvidencePolicies policies, IClock clock, AftoryDbContext db, ExploitDataService exploitData,
+                bool? concerned, string? libraryUse, string? cursor, int? limit, Exposure exposure, LibraryUses libraryUses, EvidencePolicies policies, IClock clock, AftoryDbContext db, ExploitDataService exploitData,
                 VulnerabilityLinks links, JoinedVulnerabilities joined, CancellationToken ct) =>
             {
                 var offset = 0;
@@ -101,14 +112,13 @@ internal static class ExposureEndpoints
                     return Problems.Validation("cursor", "Not a cursor from this list.");
                 }
 
-                var impact = await ImpactAsync(db, exposure, vulnerabilityId, productId, customerId, state, expiresBefore, ct);
+                var impact = await ImpactAsync(db, exposure, libraryUses, joined, vulnerabilityId, productId, customerId, state, libraryUse, expiresBefore, ct);
                 if (impact.Error is { } error)
                 {
                     return error;
                 }
 
-                var (v, scope, truncated, all, filtered) = impact.Value;
-                var products = await joined.ProductsAsync(v.Id, ct);
+                var (v, scope, truncated, all, filtered, products, use) = impact.Value;
                 bool Concerned(InstallationExposure r) => products.Contains(r.Installation.Installation.ProductId);
                 ExposurePartDto Part(IReadOnlyCollection<InstallationExposure> rows) => new(rows.Count, ImpactView.Totals(rows),
                     [.. rows.Select(r => new NamedRef(r.Installation.Installation.ProductId, r.Installation.ProductName)).Distinct().OrderBy(p => p.Name, StringComparer.Ordinal)]);
@@ -123,26 +133,27 @@ internal static class ExposureEndpoints
                 var policy = await policies.CurrentAsync(ct);
                 var evaluatedAt = all.Count > 0 ? all[0].EvaluatedAt : clock.UtcNow;
                 return TypedResults.Ok(new ExposurePageDto(v.Identifier, scope, truncated, ImpactView.Totals(all),
-                    Part([.. all.Where(Concerned)]), Part([.. all.Where(r => !Concerned(r))]), [.. page.Select(Row)],
+                    Part([.. all.Where(Concerned)]), Part([.. all.Where(r => !Concerned(r))]), [.. page.Select(r => Row(r, use.Installations.GetValueOrDefault(r.Installation.Installation.Id)))],
                     new PageInfo(filtered.Count, next), InstallationAggregator.Algorithm, policy.Revision, evaluatedAt,
                     ExploitDataEndpoints.ToDto((await exploitData.SignalsAsync([v.Id], ct)).GetValueOrDefault(v.Id)),
                     await ExploitDataEndpoints.SourcesAsync(exploitData, ct),
-                    VulnerabilityListEndpoints.ToDto((await links.ForAsync([v.Id], null, ct))[v.Id])));
+                    VulnerabilityListEndpoints.ToDto((await links.ForAsync([v.Id], null, ct))[v.Id]), Summary(use, all)));
             })
             .WithName("ListExposures").WithTags("Evidence").RequireTenant(Roles.All).WithinProducts();
 
         app.MapGet("/api/v1/exposures/export", async (string? vulnerabilityId, Guid? productId, Guid? customerId, string? state,
-                DateTimeOffset? expiresBefore, Exposure exposure, AftoryDbContext db, CancellationToken ct) =>
+                string? libraryUse, DateTimeOffset? expiresBefore, Exposure exposure, LibraryUses libraryUses, JoinedVulnerabilities joined, AftoryDbContext db,
+                CancellationToken ct) =>
             {
-                var impact = await ImpactAsync(db, exposure, vulnerabilityId, productId, customerId, state, expiresBefore, ct);
+                var impact = await ImpactAsync(db, exposure, libraryUses, joined, vulnerabilityId, productId, customerId, state, libraryUse, expiresBefore, ct);
                 if (impact.Error is { } error)
                 {
                     return error;
                 }
 
-                var (v, _, _, _, filtered) = impact.Value;
+                var (v, _, _, _, filtered, _, use) = impact.Value;
                 var name = $"exposure-{new string([.. v.Identifier.Select(c => char.IsAsciiLetterOrDigit(c) || c == '-' ? c : '_')])}";
-                return TypedResults.File(Encoding.UTF8.GetBytes(ImpactView.Csv(v.Identifier, filtered)), "text/csv; charset=utf-8", $"{name}.csv");
+                return TypedResults.File(Encoding.UTF8.GetBytes(ImpactView.Csv(v.Identifier, filtered, use.Installations)), "text/csv; charset=utf-8", $"{name}.csv");
             })
             .WithName("ExportExposures").WithTags("Evidence").RequireTenant(Roles.All).WithinProducts();
 
@@ -150,14 +161,15 @@ internal static class ExposureEndpoints
     }
 
     private sealed record Impact((Guid Id, string Identifier) Vulnerability, int Scope, bool Truncated, List<InstallationExposure> All,
-        List<InstallationExposure> Filtered);
+        List<InstallationExposure> Filtered, IReadOnlySet<Guid> Products, LibraryUseOverview Use);
 
     /// <summary>
     /// Evaluates the scope (installations in scope of the product and customer filters) and applies the state and time
     /// filters afterwards, so the totals always describe the whole scope (FR-034) and the list and export agree.
     /// </summary>
-    private static async Task<(Impact Value, IResult? Error)> ImpactAsync(AftoryDbContext db, Exposure exposure, string? vulnerabilityId, Guid? productId,
-        Guid? customerId, string? state, DateTimeOffset? expiresBefore, CancellationToken ct)
+    private static async Task<(Impact Value, IResult? Error)> ImpactAsync(AftoryDbContext db, Exposure exposure, LibraryUses libraryUses,
+        JoinedVulnerabilities joined, string? vulnerabilityId, Guid? productId, Guid? customerId, string? state, string? libraryUse,
+        DateTimeOffset? expiresBefore, CancellationToken ct)
     {
         var vulnerability = await VulnerabilityAsync(db, vulnerabilityId, ct);
         if (vulnerability is null)
@@ -175,21 +187,48 @@ internal static class ExposureEndpoints
             }
         }
 
+        LibraryUseState? wantedUse = null;
+        if (libraryUse is not null)
+        {
+            wantedUse = Enum.GetValues<LibraryUseState>().Cast<LibraryUseState?>().FirstOrDefault(s => SnakeEnumPublic.ToWire(s!.Value) == libraryUse);
+            if (wantedUse is null)
+            {
+                return (null!, Problems.Validation("libraryUse", $"One of {string.Join(", ", Enum.GetValues<LibraryUseState>().Select(SnakeEnumPublic.ToWire))}."));
+            }
+        }
+
         var ids = await exposure.InstallationsInScopeAsync(productId, customerId, ImpactInstallationLimit + 1, ct);
         var truncated = ids.Count > ImpactInstallationLimit;
-        var all = ImpactView.Sort(await exposure.EvaluateAsync(vulnerability.Value.Id, [.. ids.Take(ImpactInstallationLimit)], ct));
+        var evaluated = await exposure.EvaluateAsync(vulnerability.Value.Id, [.. ids.Take(ImpactInstallationLimit)], ct);
+        var products = await joined.ProductsAsync(vulnerability.Value.Id, ct);
+        // Nothing is recorded for the other products, so there is no library to look for.
+        var use = await libraryUses.ForAsync(vulnerability.Value.Id, [.. evaluated.Where(e => products.Contains(e.Installation.Installation.ProductId))], ct);
+        var all = ImpactView.Sort(evaluated, use.Installations);
         var filtered = all.Where(r => (wanted is null || r.Result.State == wanted)
+            && (wantedUse is null || use.Installations.GetValueOrDefault(r.Installation.Installation.Id)?.State == wantedUse)
             && (expiresBefore is null || (r.Result.ValidUntil is { } until && until < expiresBefore))).ToList();
-        return (new Impact(vulnerability.Value, all.Count, truncated, all, filtered), null);
+        return (new Impact(vulnerability.Value, all.Count, truncated, all, filtered, products, use), null);
     }
 
-    internal static ExposureRowDto Row(InstallationExposure r)
+    private static LibraryUseSummaryDto Summary(LibraryUseOverview use, IEnumerable<InstallationExposure> all) => new(use.Libraries,
+        Enum.GetValues<LibraryUseState>().ToDictionary(SnakeEnumPublic.ToWire, s => use.Installations.Values.Count(u => u.State == s)),
+        all.Where(r => use.Installations.GetValueOrDefault(r.Installation.Installation.Id)?.State == LibraryUseState.Loaded)
+            .Select(r => r.Installation.Installation.CustomerId).Distinct().Count(),
+        (int)LibraryUse.EnoughTime.TotalDays, LibraryUse.Algorithm);
+
+    /// <summary>Whole days, rounded down: "7 days" is never said before the seventh one has passed.</summary>
+    internal static LibraryUseDto? ToDto(LibraryUseResult? use) =>
+        use is null ? null : new(SnakeEnumPublic.ToWire(use.State), use.Reason, (int)use.WatchedFor.TotalDays, use.SeenAt, use.ObservationId);
+
+    internal static ExposureRowDto Row(InstallationExposure r) => Row(r, null);
+
+    internal static ExposureRowDto Row(InstallationExposure r, LibraryUseResult? use)
     {
         var i = r.Installation;
         return new ExposureRowDto(i.Installation.Id, i.Installation.ExternalId, new NamedRef(i.Installation.CustomerId, i.CustomerName),
             new NamedRef(i.Installation.ProductId, i.ProductName), SnakeEnumPublic.ToWire(i.Installation.Environment), SnakeEnumPublic.ToWire(r.Result.State),
             r.Result.Reason, r.Result.ValidUntil, r.Nodes.Count(n => n.Verdict.State != OperationalState.OutOfScope), r.Result.Gaps.Count,
-            SnakeEnumPublic.ToWire(i.Topology.State), r.Result.Inputs);
+            SnakeEnumPublic.ToWire(i.Topology.State), r.Result.Inputs, ToDto(use));
     }
 
     private static async Task<(Guid Id, string Identifier)?> VulnerabilityAsync(AftoryDbContext db, string? identifier, CancellationToken ct)
@@ -219,13 +258,15 @@ internal static class ExposureEndpoints
             g.NodeId is { } n ? names.GetValueOrDefault(n) : null, g.Reason, g.Resolution, g.ReleaseId is { } r ? releases.GetValueOrDefault(r) : null));
     }
 
-    private static InstallationExposureDto ToDto(InstallationExposure e, string vulnerabilityId, Dictionary<Guid, ReleaseRef> releases) =>
+    private static InstallationExposureDto ToDto(InstallationExposure e, string vulnerabilityId, Dictionary<Guid, ReleaseRef> releases,
+        LibraryUseOverview use) =>
         new(e.Installation.Installation.Id, e.Installation.Installation.ExternalId, vulnerabilityId, SnakeEnumPublic.ToWire(e.Result.State),
             e.Result.Reason, e.Result.ValidUntil,
             new TopologyRef(SnakeEnumPublic.ToWire(e.Installation.Topology.State), e.Installation.MissingNodeExternalIds),
             [.. e.Nodes.Select(n => new NodeExposureDto(n.NodeId, n.ExternalId, SnakeEnumPublic.ToWire(n.Evidence.Result.State),
                 n.Evidence.Result.ReleaseId is { } r ? releases.GetValueOrDefault(r) : null, SnakeEnumPublic.ToWire(n.Verdict.State), n.Verdict.Reason,
                 n.Assessment is null ? null : new AssessmentRef(n.Assessment.Id, n.Assessment.Revision, SnakeEnumPublic.ToWire(n.Assessment.Outcome)),
-                n.Evidence.Result.ValidUntil, n.Evidence.Result.Inputs))],
-            [.. Gaps(e, releases)], e.Result.Inputs, InstallationAggregator.Algorithm, e.PolicyRevision, e.EvaluatedAt);
+                n.Evidence.Result.ValidUntil, n.Evidence.Result.Inputs, ToDto(use.Nodes.GetValueOrDefault(n.NodeId))))],
+            [.. Gaps(e, releases)], e.Result.Inputs, InstallationAggregator.Algorithm, e.PolicyRevision, e.EvaluatedAt,
+            ToDto(use.Installations.GetValueOrDefault(e.Installation.Installation.Id)), use.Libraries);
 }

@@ -29,7 +29,7 @@ public sealed record CompactionResult(int Evaluations, int Observations, int Rec
 /// Older than the cutoff, the middle of every run of identical node evaluations (same state, release, reasons, policy,
 /// algorithm) is removed, and then the middle of every run of identical accepted runtime observations (same process
 /// start, claimed and recognised release, method, artifacts) that nothing kept refers to. Always kept: every change,
-/// the first and last of each run, anything a remaining evaluation or a campaign report refers to, rechecks, and every
+/// the first and last of each run, anything a remaining evaluation or a campaign report refers to, the observation that first shows a file loaded, rechecks, and every
 /// quarantined or rejected observation. Each run is one transaction per organisation and is audited with its counts.
 /// The database refuses these deletes from anywhere else (migration RetentionCompaction).
 /// </summary>
@@ -58,6 +58,7 @@ public sealed class RetentionCompaction(AftoryDbContext db, AuditLog audit, IClo
             SELECT unnest(input_observation_ids) AS id FROM aftory.node_evaluations
              WHERE tenant_id = {tenantId} AND id NOT IN (SELECT id FROM doomed_evaluations)
             UNION SELECT unnest(input_observation_ids) FROM aftory.report_evaluations WHERE tenant_id = {tenantId}
+            UNION SELECT observation_id FROM aftory.loaded_files WHERE tenant_id = {tenantId}
             UNION SELECT recheck_of FROM aftory.observations WHERE tenant_id = {tenantId} AND recheck_of IS NOT NULL
             """, ct);
         await db.Database.ExecuteSqlAsync($"""

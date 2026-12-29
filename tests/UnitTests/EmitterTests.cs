@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
+using System.IO.Compression;
 using System.Net;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Aftory.Domain.Products;
 using Aftory.Emitter;
 using Aftory.Infrastructure.Evidence;
@@ -213,5 +215,50 @@ public class EmitterTests
         var error = new StringWriter();
         Assert.Equal(2, await Cli.RunAsync(args, TextWriter.Null, error, name => env.GetValueOrDefault(name), null, CancellationToken.None));
         Assert.DoesNotContain("aft_token", error.ToString(), StringComparison.Ordinal);
+    }
+
+    private static string[] Components(JsonObject manifest, string file) =>
+        [.. manifest["artifacts"]!.AsArray().Single(a => (string)a!["name"]! == file)!["components"]?.AsArray().Select(c => (string)c!) ?? []];
+
+    [Fact]
+    public void A_dotnet_manifest_names_the_package_of_each_file()
+    {
+        // docs/108: this very test project. The package has another name than its file, which nobody could guess.
+        var manifest = ReleaseManifestBuilder.Build("r", "1", AppContext.BaseDirectory);
+        Assert.StartsWith("pkg:nuget/xunit.extensibility.core@", Assert.Single(Components(manifest, "xunit.core.dll")), StringComparison.Ordinal);
+        Assert.Empty(Components(manifest, "Aftory.Domain.dll"));
+        using var parsed = JsonDocument.Parse(manifest.ToJsonString());
+        Assert.Empty(ReleaseManifest.Parse(parsed.RootElement).Errors);
+    }
+
+    [Fact]
+    public void A_jvm_manifest_names_the_Maven_artifacts_inside_a_jar()
+    {
+        var folder = Directory.CreateTempSubdirectory("aftory-jar-");
+        try
+        {
+            void Jar(string name, params (string Path, string Text)[] entries)
+            {
+                using var zip = ZipFile.Open(Path.Combine(folder.FullName, name), ZipArchiveMode.Create);
+                foreach (var (path, text) in entries)
+                {
+                    using var writer = new StreamWriter(zip.CreateEntry(path).Open());
+                    writer.Write(text);
+                }
+            }
+
+            Jar("shop-all.jar", ("META-INF/maven/org.yaml/snakeyaml/pom.properties", "#Generated\r\nversion=1.33\r\ngroupId=org.yaml\r\nartifactId=snakeyaml\r\n"),
+                ("META-INF/maven/com.acme/shop/pom.properties", "groupId=com.acme\nartifactId=shop\nversion=3.0"),
+                ("META-INF/maven/broken/pom.properties", "version=1"));
+            Jar("plain.jar", ("A.class", "x"));
+
+            var manifest = ReleaseManifestBuilder.BuildJvm("r", "1", folder.FullName);
+            Assert.Equal(["pkg:maven/com.acme/shop@3.0", "pkg:maven/org.yaml/snakeyaml@1.33"], Components(manifest, "shop-all.jar"));
+            Assert.Empty(Components(manifest, "plain.jar"));
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
     }
 }

@@ -14,5 +14,6 @@
   "event-pipeline-without-details.json": { "schema": "ingest-event", "reason": "pipeline events need run, stage and result" },
   "event-future-schema-version.json": { "schema": "ingest-event", "reason": "unknown schemaVersion is rejected, not guessed" },
   "findings-with-assessment.json": { "schema": "findings-import", "reason": "a finding cannot carry an assessment outcome" },
-  "release-manifest-without-artifacts.json": { "schema": "release-manifest", "reason": "a release needs at least one artifact" }
+  "release-manifest-without-artifacts.json": { "schema": "release-manifest", "reason": "a release needs at least one artifact" },
+  "release-manifest-component-without-type.json": { "schema": "release-manifest", "reason": "a library is named by its package URL, never by free words" }
 }

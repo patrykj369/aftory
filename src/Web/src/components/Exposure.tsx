@@ -7,6 +7,7 @@ import type { Gap, InstallationExposure, InstallationState, NodeVulnerabilitySta
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
 import { Link } from '../router';
+import { LibraryUseLine } from './LibraryUse';
 
 type Api = Pick<typeof baseApi, 'getInstallationExposure'>;
 
@@ -105,6 +106,16 @@ function ExposureResult({ exposure, formatDateTime }: { exposure: InstallationEx
         <p className="hint">{t('nodeEvidence.validUntil').replace('{time}', formatDateTime(new Date(exposure.validUntil)))}</p>
       )}
 
+      {exposure.libraryUse && (
+        <div className="library-use" role="group" aria-label={t('use.titleHere')}>
+          <strong>{t('use.titleHere')}</strong>
+          {(exposure.libraries ?? []).length > 0 && <span className="hint mono"> {(exposure.libraries ?? []).join(', ')}</span>}
+          <div>
+            <LibraryUseLine use={exposure.libraryUse} flush />
+          </div>
+        </div>
+      )}
+
       <h3>
         {t('exposure.gaps')}
         <span className="count">{exposure.gaps.length}</span>
@@ -133,6 +144,11 @@ function ExposureResult({ exposure, formatDateTime }: { exposure: InstallationEx
                   </span>
                 )}
               </div>
+              {n.libraryUse && exposure.nodes.length > 1 && (
+                <div className="library-use--node">
+                  <span className="hint">{t('use.column')}:</span> <LibraryUseLine use={n.libraryUse} />
+                </div>
+              )}
               {n.inputObservationIds.length > 0 && (
                 <span className="hint exposure-inputs">
                   {t('exposure.inputs')}{' '}

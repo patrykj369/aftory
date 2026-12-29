@@ -26,8 +26,11 @@ final class Reporter
     private string $answer = '';
     private ?string $retryAfter = null;
 
-    /** @param \Closure(string, string): void $log */
-    public function __construct(private readonly Settings $settings, private readonly \Closure $log)
+    /**
+     * @param \Closure(string, string): void $log
+     * @param \Closure(string): void|null $counted told of each event that Aftory has accepted
+     */
+    public function __construct(private readonly Settings $settings, private readonly \Closure $log, private readonly ?\Closure $counted = null)
     {
     }
 
@@ -115,7 +118,9 @@ final class Reporter
             $this->fail('unreachable', 'Aftory could not be reached: ' . curl_strerror($result) . '.');
             $this->retry();
         } elseif ($status === 200 || $status === 201 || $status === 202) {
-            $this->readReceipt();
+            if ($this->readReceipt() && $this->counted !== null) {
+                ($this->counted)($this->sending);
+            }
             $this->deliveredAt = microtime(true);
             $this->failure = null;
             $this->failures = 0;
@@ -160,15 +165,17 @@ final class Reporter
         ($this->log)($level, "$message [$code]");
     }
 
-    /** A quarantined observation is accepted but does not count: the log says why, so that the vendor can fix the identity. */
-    private function readReceipt(): void
+    /** Whether the observation counts. A quarantined one does not: the log says why, so that the vendor can fix the identity. */
+    private function readReceipt(): bool
     {
         $receipt = json_decode($this->answer, true);
         if (is_array($receipt) && ($receipt['validation'] ?? null) === 'quarantined') {
             $reasons = array_filter(is_array($receipt['validationReasons'] ?? null) ? $receipt['validationReasons'] : [], 'is_string');
             $reasons = array_map(static fn (string $r): string => preg_replace('/[^\x20-\x7e]/', '?', substr($r, 0, 100)), array_slice($reasons, 0, 10));
             ($this->log)('warning', "Aftory quarantined the observation of node {$this->settings->node}: " . implode(', ', $reasons) . '.');
+            return false;
         }
+        return true;
     }
 
     /** What the next request goes on with. @return array<string, mixed> */

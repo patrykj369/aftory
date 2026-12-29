@@ -45,6 +45,7 @@ Błędne ustawienie wyłącza kolektor z powodem w statusie i w logu. Nigdy nie 
 - **Raportuje to, co proces wykonuje, a nie to, co teraz leży na dysku.** Po podmianie pliku bez restartu skrót nowego pliku nie może się pojawić: zostaje skrót sprzed podmiany albo pusty, a `diskChangedSinceStartup` jest `true`.
 - Gdy nie wiadomo, czy plik zmienił się przed pierwszym odczytem, a po starcie procesu, skrót jest pusty.
 - Kod aplikacji jeszcze niezaładowany idzie z `loaded: false`. Kod, którego proces używa, a którego SDK nie umie przypisać do żadnego artefaktu, musi być opisany w ograniczeniach SDK.
+- Gdy z kilku procesów z tym samym kodem raportuje jeden, inny wysyła własne zdarzenie, jeśli załadował coś, o czym Aftory jeszcze nie słyszało. Bez tego Aftory uznałoby tę bibliotekę za niezaładowaną ([docs/108](108_LIBRARY_USE.md) §4). SDK, który tego nie robi, ma to w ograniczeniach.
 - Gdy żadna część aplikacji nie jest rozpoznana jako załadowana, zdarzenia nie ma (`not_observed`).
 - Nazwy artefaktów w zdarzeniu są różne, bez rozróżniania wielkości liter, bo Aftory dopasowuje po nazwie.
 

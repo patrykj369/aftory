@@ -612,8 +612,10 @@ public class ProductPermissionLeakTests(LimitedMemberWorld world) : IClassFixtur
             var rows = new List<string>();
             foreach (var t in ProductScopes.Tables.Where(t => t.Kind == ProductScopeKind.Inherited))
             {
-                // The row without the product, so that a row changed on the way shows too.
-                var sql = $"SELECT '{t.Table} ' || coalesce(product_id::text, 'none') || ' ' || md5((to_jsonb(t) - 'product_id')::text) AS \"Value\" FROM aftory.{t.Table} t";
+                // The row without the product, so that a row changed on the way shows too. What is loaded where is worked out
+                // again from the observations (PSCP-166): the same facts under new ids.
+                var id = t.Table is "loaded_files" or "process_watches" ? " - 'id'" : "";
+                var sql = $"SELECT '{t.Table} ' || coalesce(product_id::text, 'none') || ' ' || md5((to_jsonb(t) - 'product_id'{id})::text) AS \"Value\" FROM aftory.{t.Table} t";
                 rows.AddRange(await db.Database.SqlQueryRaw<string>(sql).ToListAsync());
             }
 

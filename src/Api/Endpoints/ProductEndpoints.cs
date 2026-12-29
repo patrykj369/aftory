@@ -31,7 +31,7 @@ internal static class ProductEndpoints
 
     public sealed record ProductPage(IReadOnlyList<ProductDto> Items, PageInfo Page);
 
-    public sealed record ArtifactDto(string Name, Guid? Mvid, string Algorithm, string Digest);
+    public sealed record ArtifactDto(string Name, Guid? Mvid, string Algorithm, string Digest, IReadOnlyList<string> Components);
 
     public sealed record ReleaseDto(Guid Id, Guid ProductId, string ReleaseExternalId, string VersionLabel, string ManifestDigest,
         DateTimeOffset RegisteredAt, DateTimeOffset? PublishedAt, string? Identity, int ArtifactCount, IReadOnlyList<ArtifactDto>? Artifacts);
@@ -217,5 +217,5 @@ internal static class ProductEndpoints
 
     internal static ReleaseDto ToDto(Release r, bool withArtifacts) =>
         new(r.Id, r.ProductId, r.ExternalId, r.VersionLabel, r.ManifestDigest, r.RegisteredAt, r.PublishedAt, r.IdentityNote, r.Artifacts.Count,
-            withArtifacts ? r.Artifacts.OrderBy(a => a.Name, StringComparer.Ordinal).Select(a => new ArtifactDto(a.Name, a.Mvid, a.Algorithm, a.Digest)).ToList() : null);
+            withArtifacts ? r.Artifacts.OrderBy(a => a.Name, StringComparer.Ordinal).Select(a => new ArtifactDto(a.Name, a.Mvid, a.Algorithm, a.Digest, a.Components)).ToList() : null);
 }

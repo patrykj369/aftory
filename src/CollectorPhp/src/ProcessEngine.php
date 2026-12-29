@@ -28,6 +28,8 @@ final class ProcessEngine implements Engine
     /** @var list<string> */
     private array $notes = [];
     private string $turn = '';
+    /** Per event that is on its way: who shares its turn, and what it names as loaded. @var array<string, array{string, list<string>}> */
+    private array $said = [];
     private mixed $lock = null;
     private bool $standby = false;
     private bool $stopped = false;
@@ -42,7 +44,8 @@ final class ProcessEngine implements Engine
         $this->process = (int) getmypid();
         $this->start = ProcessStart::read();
         $this->code = new ProcessCode($this->settings, $this->start);
-        $this->reporter = new Reporter($this->settings, fn (string $level, string $message) => Collector::log($this->settings, $level, $message));
+        $this->reporter = new Reporter($this->settings, fn (string $level, string $message) => Collector::log($this->settings, $level, $message), $this->counted(...));
+        $this->said = [];
         $this->work = null;
         $this->lock = null;
         $this->turn = '';
@@ -88,24 +91,64 @@ final class ProcessEngine implements Engine
         }
         $this->notes = $observation->notes;
         $this->observedAt = microtime(true);
-        $this->standby = !$this->take($observation->key());
-        if ($this->standby) {
+        $artifacts = $observation->artifacts();
+        $turn = $this->turnFor($observation->key());
+        $loaded = array_column(array_filter($artifacts, static fn (array $a): bool => $a['loaded']), 'name');
+        $this->standby = !$this->take($turn);
+        if ($this->standby && !self::news($turn, $loaded)) {
             return;
         }
-        $body = Event::write($this->settings, $observation->artifacts(), $this->start->application, $this->observedAt);
+        $body = Event::write($this->settings, $artifacts, $this->start->application, $this->observedAt);
         if (strlen($body) > Event::MAX_BYTES) {
             $this->reporter->fail('too_large', 'The observation is larger than the event limit and was not sent.', 'warning');
         } else {
             $this->reporter->add($body);
+            $this->said = array_slice([...$this->said, hash('sha256', $body) => [$turn, $loaded]], -$this->settings->maxQueued - 1, null, true);
+        }
+    }
+
+    private function turnFor(string $observed): string
+    {
+        $s = $this->settings;
+        return 'cli-' . substr(hash('sha256', json_encode([$s->ingestUrl, $s->installation, $s->node, $s->applicationDirectory, $s->claimedRelease,
+            $this->start->id, $observed], JSON_THROW_ON_ERROR)), 0, 32);
+    }
+
+    /**
+     * Whether this process has loaded something Aftory has not heard of from any process with this turn (docs/108 §4). Only
+     * one worker reports, and a library may be loaded in another. False until the reporter has said what it loaded itself.
+     *
+     * @param list<string> $loaded
+     */
+    private static function news(string $turn, array $loaded): bool
+    {
+        $told = self::told($turn);
+        return $told !== null && array_diff($loaded, $told) !== [];
+    }
+
+    /** What Aftory knows to be loaded, one name a line, beside the lock. @return list<string>|null */
+    private static function told(string $turn): ?array
+    {
+        $file = PrivateDirectory::path() . "/$turn.loaded";
+        $names = is_file($file) ? file($file, FILE_IGNORE_NEW_LINES) : false;
+        return $names === false ? null : $names;
+    }
+
+    private function counted(string $body): void
+    {
+        $event = hash('sha256', $body);
+        [$turn, $loaded] = $this->said[$event] ?? ['', []];
+        unset($this->said[$event]);
+        if ($turn !== '' && PrivateDirectory::path() !== null) {
+            // Appending keeps what another process writes at this moment.
+            $new = array_map(static fn (string $name): string => "$name\n", array_diff($loaded, self::told($turn) ?? []));
+            file_put_contents(PrivateDirectory::path() . "/$turn.loaded", implode('', $new), FILE_APPEND);
         }
     }
 
     /** Workers that see the same code share a lock, and the one that holds it reports. The system frees it when that process ends. */
-    private function take(string $observed): bool
+    private function take(string $turn): bool
     {
-        $s = $this->settings;
-        $turn = 'cli-' . substr(hash('sha256', json_encode([$s->ingestUrl, $s->installation, $s->node, $s->applicationDirectory, $s->claimedRelease,
-            $this->start->id, $observed], JSON_THROW_ON_ERROR)), 0, 32);
         if ($this->lock !== null && $this->turn === $turn) {
             return true;
         }
@@ -122,6 +165,7 @@ final class ProcessEngine implements Engine
     {
         if (is_resource($this->lock)) {
             unlink(PrivateDirectory::path() . "/$this->turn.lock");
+            unlink(PrivateDirectory::path() . "/$this->turn.loaded");
             fclose($this->lock);
         }
         $this->lock = null;

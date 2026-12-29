@@ -1008,11 +1008,11 @@ export const guides: readonly Guide[] = [
         'impact-result-title, impact-filter-title',
         [
           'Read the result',
-          'Installations of the products it was found in come first; the rest is counted in one line below the list. Click a state to filter. Unknown and out of date do not mean safe: somebody has to measure those installations.',
+          'Installations of the products it was found in come first; the rest is counted in one line below the list. Click a state to filter. Unknown and out of date do not mean safe: somebody has to measure those installations. "[use.title]" shows where to start: at the installations where the library is loaded.',
         ],
         [
           'Odczytaj wynik',
-          'Najpierw są instalacje produktów, w których ją znaleziono, a reszta to jedna linia pod listą. Kliknij stan, aby przefiltrować. „Nieznana” i „dane nieaktualne” nie znaczą „bezpieczna”: te instalacje trzeba zmierzyć.',
+          'Najpierw są instalacje produktów, w których ją znaleziono, a reszta to jedna linia pod listą. Kliknij stan, aby przefiltrować. „Nieznana” i „dane nieaktualne” nie znaczą „bezpieczna”: te instalacje trzeba zmierzyć. „[use.title]” pokazuje, od kogo zacząć: od instalacji, w których biblioteka jest załadowana.',
         ],
       ),
       step(

@@ -2,7 +2,7 @@
 // Impact of one vulnerability across installations and the evidence trail behind every result (PSCP-025).
 import { api } from './client';
 import type { ExploitSources, Exploitation } from './exploitData';
-import type { InstallationState, TopologyState } from './installedBase';
+import type { InstallationState, LibraryUse, LibraryUseState, LibraryUseSummary, TopologyState } from './installedBase';
 import type { Observation } from './sources';
 import type { LinkedVulnerability } from './vulnerabilities';
 
@@ -19,6 +19,7 @@ export interface ExposureRow {
   gaps: number;
   topologyState: TopologyState;
   inputObservationIds: string[];
+  libraryUse?: LibraryUse | null;
 }
 
 /** A part of the scope: installations of products with any record of the vulnerability, or the rest. */
@@ -45,6 +46,7 @@ export interface ExposurePage {
   exploitation?: Exploitation | null;
   exploitSources?: ExploitSources;
   linked?: LinkedVulnerability[];
+  libraryUse?: LibraryUseSummary;
 }
 
 export interface ExposureFilter {
@@ -54,6 +56,8 @@ export interface ExposureFilter {
   state?: InstallationState | null;
   /** Only installations of products with a record of the vulnerability, or only the others; without it, all. */
   concerned?: boolean | null;
+  /** Only installations where the vulnerable library was seen loaded, was not, or nobody can tell. */
+  libraryUse?: LibraryUseState | null;
 }
 
 /** Decided states and states that still lack information; the impact view keeps both in sight (FR-034). */

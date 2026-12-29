@@ -88,6 +88,10 @@ Firma, która używa Aftory poza zakresem PolyForm, potrzebuje licencji komercyj
 | T-HOST-01 | Czysta instalacja Compose, backup/restore, aktualizacja i awaria | Udokumentowana procedura, trwałość danych, bez obowiązkowego cloud. |
 | T-HOST-02 | Nowy klient: instalacja paczki, logowanie przez prawdziwy IdP za własnym urzędem certyfikatów, próba na danych demo tylko przez UI | Każdy krok instrukcji wykonalny dla jednej osoby, wynik zgodny z INSTALL.md §7. |
 | T-CON-01 | aftory-connect na nowym projekcie .NET i Node.js: zgoda, odmowa, nieudane budowanie, odwołany kod | Pierwszy pomiar rozpoznaje dokładnie to wydanie; bez zgody i po nieudanym budowaniu projekt jest co do bajta taki sam; bez tokenu na ekranie. |
+| T-USE-01 | Biblioteka ze skanera a pliki wydania: inna wersja, inna nazwa, kilka bibliotek w pliku, brak listy | Tylko pewne dopasowanie daje odpowiedź; reszta to „nie wiadomo” z powodem. |
+| T-USE-02 | Czas obserwacji: 6,99 i 7 dni, nakładanie się, przerwy, nieznany start | „Niezaładowana” dopiero po 7 pełnych dniach pokrytych pomiarami. |
+| T-USE-03 | Biblioteka niezaładowana, potem załadowana przy jednym żądaniu | Odpowiedź się zmienia i wskazuje pierwszy pomiar; stan instalacji i serwerów ten sam. |
+| T-USE-04 | Powtórzone zdarzenie, odwołane źródło, kilka procesów roboczych | Pomiar liczy się raz i tylko przy zaufanym źródle; biblioteka załadowana w innym procesie dociera do Aftory. |
 
 Dodatkowo mierzyć czas integracji referencyjnej aplikacji (roboczy cel ≤ 1 dzień roboczy), odsetek świeżych obserwacji w uzgodnionym zakresie, koszt utrzymania konektorów, regularność korzystania z Fleet Intelligence, TCO self-hosted oraz konwersję Community na płatne licencje. Zachować G3 i benchmark planera. Community nie liczy się jako sprzedaż. Cel CRA: mapa obowiązków i dowodów, ocena prawna zakresu i testy przed 11.12.2027, bez deklaracji zgodności.
 
