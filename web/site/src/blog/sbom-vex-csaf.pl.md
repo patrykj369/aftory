@@ -31,7 +31,7 @@ Takie stwierdzenie powinien wydać człowiek. Klienci wyłączają na jego podst
 
 Komunikat bezpieczeństwa mówi klientom, że podatność istnieje, które wersje ją mają, jak jest poważna i co zrobić. [CSAF 2.0](https://docs.oasis-open.org/csaf/csaf/v2.0/os/csaf-v2.0-os.html) to standard OASIS, dzięki któremu odczyta go też maszyna.
 
-Po wydaniu poprawki CRA wymaga od producenta publicznej informacji o podatności: opisu, produktów, których dotyczy, skutków, wagi i sposobu naprawy. Formatu nie narzuca. Ludziom wystarczy strona internetowa. Plik CSAF pomaga klientom, którzy śledzą dziesiątki dostawców.
+Po wydaniu poprawki CRA wymaga od producenta publicznej informacji o podatności: opisu, produktów, których dotyczy, skutków, wagi i sposobu naprawy. Formatu nie narzuca. Ludziom wystarczy strona internetowa, a do niej mamy [gotowy wzór](jak-napisac-komunikat-bezpieczenstwa-wzor.html). Plik CSAF pomaga klientom, którzy śledzą dziesiątki dostawców.
 
 ## Od czego zacząć
 

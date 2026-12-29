@@ -80,7 +80,9 @@ export function ArticlePage({ post }: { post: Post }) {
   const b = copy[lang].blogPage;
   const p = post[lang];
   const parts = [...p.body.matchAll(/^## (.+)$/gm)].map((m) => m[1]!);
-  const others = posts.filter((x) => x.id !== post.id).slice(0, 2);
+  // the two after this one, round the end of the list, so that every article is linked from another
+  const at = posts.indexOf(post);
+  const others = [...posts.slice(at + 1), ...posts.slice(0, at)].slice(0, 2);
   return (
     <Shell bar>
       <article className="wrap art">
