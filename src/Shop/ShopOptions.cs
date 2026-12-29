@@ -34,8 +34,8 @@ internal sealed class ShopOptions
     /// <summary>VAT added for buyers in Poland; 0: none is added. Companies elsewhere settle the tax themselves.</summary>
     public int VatPercent { get; init; }
 
-    /// <summary>Net PLN a calendar quarter above which the shop takes no further orders, so that sales do not outrun support; 0: no such limit. Months that renew themselves are not stopped, only counted.</summary>
-    public int MaxSalesPerQuarter { get; init; }
+    /// <summary>Net PLN a calendar quarter above which the notice of a payment warns the owner; 0: no warning. It never stops an order.</summary>
+    public decimal QuarterAlert { get; init; }
 
     public string SellerName { get; init; } = "";
 
@@ -89,7 +89,7 @@ internal sealed class ShopOptions
         Need(IsAddress(SiteUrl), "SiteUrl must be a full https address");
         Need(CountryList.Length > 0 && CountryList.All(c => c.Length == 2 && c.All(char.IsAsciiLetterUpper)), "Countries must be codes such as PL,DE");
         Need(VatPercent is >= 0 and <= 30, "VatPercent is out of range");
-        Need(MaxSalesPerQuarter >= 0, "MaxSalesPerQuarter is out of range");
+        Need(QuarterAlert >= 0, "QuarterAlert is out of range");
         Need(SellerName.Length > 0 && SellerAddress.Length > 0 && SellerEmail.Contains('@', StringComparison.Ordinal), "SellerName, SellerAddress and SellerEmail are shown to the buyer and must be set");
         if (!IsTest)
         {

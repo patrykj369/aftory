@@ -244,25 +244,33 @@ public class ShopTests
     }
 
     [Fact]
-    public async Task The_owners_limit_for_a_quarter_stops_new_orders_and_open_payment_pages_count()
+    public async Task Passing_the_owners_quarter_threshold_warns_at_once_and_stops_no_order()
     {
-        await using var shop = new TestShop(settings: ("MaxSalesPerQuarter", "8000"));
-        var (token, checkout) = await BuyAsync(shop, Form(200, true, 767040));
-        Assert.Equal("closed", (string?)(await PostAsync(shop, "/orders", Form(200, false, 79900))).Body!["error"]);
-        using var client = shop.Visitor();
-        var offer = (await client.GetFromJsonAsync<JsonNode>(U("/offer")))!;
-        Assert.Equal("[[50,true,false],[200,false,false],[1000,false,false]]", new JsonArray([.. offer["plans"]!.AsArray().Select(p => new JsonArray((int)p!["installations"]!, (bool)p["month"]!, (bool)p["year"]!))]).ToJsonString());
+        await using var shop = new TestShop(settings: ("QuarterAlert", "11137.50"));
+        async Task<string> PaidNoticeAsync(int letters)
+        {
+            var (token, checkout) = await BuyAsync(shop, Form(200, true, 767040));
+            shop.Stripe.PayOnce(checkout);
+            await shop.NoticeAsync(Paid(token));
+            await LettersAsync(shop, letters);
+            return shop.Mail.Letters.Last(l => l.To == "seller@example.test").Text;
+        }
 
-        // Not paid within two hours: the place is free again. Paid: taken until the next quarter starts in Poland.
-        shop.Time.Pass(TimeSpan.FromHours(3));
-        Assert.True(shop.Sales.HasRoom(799_00));
-        shop.Stripe.PayOnce(checkout);
-        await shop.NoticeAsync(Paid(token));
-        Assert.False(shop.Sales.HasRoom(799_00));
-        shop.Time.Pass(new DateTimeOffset(2027, 3, 31, 21, 59, 0, TimeSpan.Zero) - shop.Time.GetUtcNow());
-        Assert.False(shop.Sales.HasRoom(799_00));
-        shop.Time.Pass(TimeSpan.FromMinutes(1));
-        Assert.True(shop.Sales.HasRoom(799_00));
+        Assert.DoesNotContain("Próg", await PaidNoticeAsync(2), StringComparison.Ordinal);
+        shop.Time.Pass(TimeSpan.FromHours(1));
+        var day = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(shop.Time.GetUtcNow(), TimeZoneInfo.FindSystemTimeZoneById("Europe/Warsaw")).DateTime);
+        var warning = $"15 340,80 zł. Próg 11 137,50 zł przekroczony {day:yyyy-MM-dd}.";
+        Assert.Contains(warning, await PaidNoticeAsync(4), StringComparison.Ordinal);
+
+        // The next order goes through too and names the same day.
+        shop.Time.Pass(TimeSpan.FromDays(2));
+        Assert.Contains($"23 011,20 zł. Próg 11 137,50 zł przekroczony {day:yyyy-MM-dd}.", await PaidNoticeAsync(6), StringComparison.Ordinal);
+
+        // A new quarter in Poland starts from zero.
+        shop.Time.Pass(TimeSpan.FromDays(92));
+        await shop.Sales.RoundAsync(default);
+        Assert.Equal((0L, null), shop.Sales.QuarterOf(shop.Time.GetUtcNow()));
+        Assert.Equal((0L, null), shop.Sales.QuarterOf(new DateTimeOffset(2027, 3, 31, 22, 0, 0, TimeSpan.Zero)));
     }
 
     [Fact]

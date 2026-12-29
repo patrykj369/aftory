@@ -15,7 +15,7 @@ services:
       Shop__SiteUrl: ${SHOP_SITE_URL:?Set SHOP_SITE_URL in .env}
       Shop__Countries: ${SHOP_COUNTRIES:-PL}
       Shop__VatPercent: ${SHOP_VAT_PERCENT:-0}
-      Shop__MaxSalesPerQuarter: ${SHOP_MAX_SALES_PER_QUARTER:-0}
+      Shop__QuarterAlert: ${SHOP_QUARTER_ALERT:-0}
       Shop__SellerName: ${SHOP_SELLER_NAME:?Set SHOP_SELLER_NAME in .env}
       Shop__SellerAddress: ${SHOP_SELLER_ADDRESS:?Set SHOP_SELLER_ADDRESS in .env}
       Shop__SellerTaxId: ${SHOP_SELLER_TAX_ID:-}

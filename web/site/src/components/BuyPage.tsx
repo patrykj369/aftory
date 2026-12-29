@@ -25,12 +25,11 @@ const zl = (grosze: number, lang: Lang) => money(grosze / 100, lang);
 
 function Trouble({ refused, lang }: { refused: Refused; lang: Lang }) {
   const e = refused.error;
-  return <p className="buy__error" role="alert">{buy[lang].errors[e]} {(e === 'closed' || e === 'unavailable' || e === 'too_many' || e === 'missing') && <Write lang={lang} />}</p>;
+  return <p className="buy__error" role="alert">{buy[lang].errors[e]} {(e === 'unavailable' || e === 'too_many' || e === 'missing') && <Write lang={lang} />}</p>;
 }
 
 function Form({ offer, lang, renews }: { offer: Offer; lang: Lang; renews: { token: string; order: Order } | null }) {
   const b = buy[lang], { to } = usePage(), id = useId();
-  const canBuy = (n: number, y: boolean) => { const p = offer.plans.find((x) => x.installations === n); return !!p && (y ? p.year : p.month); };
   const [plan, setPlan] = useState<number>(() => {
     const asked = renews?.order.installations ?? Number(new URLSearchParams(window.location.search).get('plan'));
     return PLANS.find((p) => p.limit === asked)?.limit ?? PLANS[0].limit;
@@ -44,7 +43,6 @@ function Form({ offer, lang, renews }: { offer: Offer; lang: Lang; renews: { tok
   const month = PLANS.find((p) => p.limit === plan)!.month;
   const sum = amounts(byYear ? yearly(month) : month, offer.vatPercent, buyer.country);
   const wrong = new Set(refused?.fields ?? []);
-  const open = canBuy(plan, byYear);
   const names = new Intl.DisplayNames([lang], { type: 'region' });
   const set = (k: keyof Buyer, v: string) => { setBuyer((x) => ({ ...x, [k]: v })); setRefused((r) => (r?.fields ? { ...r, fields: r.fields.filter((f) => f !== k) } : r)); };
 
@@ -95,7 +93,7 @@ function Form({ offer, lang, renews }: { offer: Offer; lang: Lang; renews: { tok
               <label key={p.limit} className={p.limit === plan ? 'is-on' : undefined}>
                 <input type="radio" name="plan" checked={p.limit === plan} onChange={() => setPlan(p.limit)} />
                 <span>{b.upTo.replace('{n}', count(p.limit, lang))}</span>
-                <b>{canBuy(p.limit, byYear) ? money(byYear ? yearly(p.month) : p.month, lang) : b.gone}</b>
+                <b>{money(byYear ? yearly(p.month) : p.month, lang)}</b>
               </label>
             ))}
           </div>
@@ -132,8 +130,8 @@ function Form({ offer, lang, renews }: { offer: Offer; lang: Lang; renews: { tok
           <span>{b.agree[0]}<a href={to('terms')} target="_blank">{b.agree[1]}</a>{b.agree[2]}<a href={LEGAL_URL[lang].agreement} target="_blank" rel="noopener noreferrer">{b.agree[3]}</a>{b.agree[4]}</span>
         </label>
         {wrong.has('terms') && <p className="buy__error" role="alert">{b.agreeFirst}</p>}
-        <button className="btn btn--primary btn--lg" disabled={busy || !open}>{busy ? b.paying : b.pay}</button>
-        {!open ? <Trouble refused={{ error: 'closed' }} lang={lang} /> : refused && !(refused.fields?.length === 1 && wrong.has('terms')) && <Trouble refused={refused} lang={lang} />}
+        <button className="btn btn--primary btn--lg" disabled={busy}>{busy ? b.paying : b.pay}</button>
+        {refused && !(refused.fields?.length === 1 && wrong.has('terms')) && <Trouble refused={refused} lang={lang} />}
         <p className="buy__note">{b.after}</p>
         <p className="buy__seller"><b>{b.seller}</b> {offer.seller.name}, {offer.seller.address}{offer.seller.taxId && `, ${b.tax} ${offer.seller.taxId}`}, <a href={`mailto:${offer.seller.email}`}>{offer.seller.email}</a></p>
       </aside>

@@ -37,8 +37,6 @@ internal enum Refusal
 {
     /// <summary>The price on the page is not the price here: one of the two is out of date.</summary>
     Price,
-    /// <summary>The order would pass the owner's limit for this quarter.</summary>
-    Closed,
     /// <summary>The licence to be extended is unknown or still has a long time to run.</summary>
     NotRenewable,
 }
@@ -81,22 +79,9 @@ internal sealed partial class Sales(OrderStore orders, IPaymentOperator payments
         }
 
         var order = new Order(Order.NewToken(), number, installations, yearly, net, vat, buyer, lang, terms, now);
-        await _gate.WaitAsync(ct);
-        try
-        {
-            if (!HasRoom(net))
-            {
-                return (null, Refusal.Closed);
-            }
+        await orders.SaveAsync(order);
 
-            await orders.SaveAsync(order);
-        }
-        finally
-        {
-            _gate.Release();
-        }
-
-        // Outside the gate: Stripe may take seconds. The order without a checkout is forgotten like every unpaid one.
+        // The order without a checkout is forgotten like every unpaid one.
         var (checkout, url) = await payments.StartAsync(order, now + CheckoutOpen, ct);
         await orders.SaveAsync(order with { Checkout = checkout });
         return (url, null);
@@ -110,19 +95,25 @@ internal sealed partial class Sales(OrderStore orders, IPaymentOperator payments
         return last is not null && Today >= last.PaidUntil!.Value.AddDays(last.Yearly ? -RenewableDays : 1);
     }
 
-    /// <summary>Whether an order of this value fits under the owner's limit, counting payment pages that are still open.</summary>
-    public bool HasRoom(int net)
+    /// <summary>
+    /// Net grosze received in the calendar quarter (in Poland) of the given moment, and the day the owner's threshold was passed,
+    /// if it was. The threshold stops nothing: it only tells the owner in time.
+    /// </summary>
+    public (long Sold, DateOnly? PassedOn) QuarterOf(DateTimeOffset moment)
     {
-        var openSince = time.GetUtcNow() - CheckoutOpen;
-        return options.MaxSalesPerQuarter == 0
-            || SoldThisQuarter() + orders.All.Where(o => o.Payments.Count == 0 && o.CreatedAt > openSince).Sum(o => (long)o.Net) + net <= options.MaxSalesPerQuarter * 100L;
-    }
+        var quarter = Quarter(moment);
+        var sold = 0L;
+        DateOnly? passed = null;
+        foreach (var payment in orders.All.SelectMany(o => o.Payments).Where(p => Quarter(p.PaidAt) == quarter).OrderBy(p => p.PaidAt))
+        {
+            sold += payment.Net;
+            if (options.QuarterAlert > 0 && sold > options.QuarterAlert * 100)
+            {
+                passed ??= DayOf(payment.PaidAt);
+            }
+        }
 
-    /// <summary>Net grosze received in the current calendar quarter in Poland.</summary>
-    public long SoldThisQuarter()
-    {
-        var quarter = Quarter(time.GetUtcNow());
-        return orders.All.SelectMany(o => o.Payments).Where(p => Quarter(p.PaidAt) == quarter).Sum(p => (long)p.Net);
+        return (sold, passed);
     }
 
     /// <summary>The newest key of a licence, while it is still worth anything.</summary>
@@ -186,7 +177,7 @@ internal sealed partial class Sales(OrderStore orders, IPaymentOperator payments
                     order = await MarkAsync(order, payment.Id, p => p with { BuyerToldAt = time.GetUtcNow() });
                 }
 
-                if (payment.OwnerToldAt is null && await mailer.TryNoticeAsync(order, payment, SoldThisQuarter(), ct))
+                if (payment.OwnerToldAt is null && await mailer.TryNoticeAsync(order, payment, QuarterOf(payment.PaidAt), ct))
                 {
                     order = await MarkAsync(order, payment.Id, p => p with { OwnerToldAt = time.GetUtcNow() });
                 }
@@ -241,9 +232,11 @@ internal sealed partial class Sales(OrderStore orders, IPaymentOperator payments
 
     private DateOnly Today => DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime);
 
+    private static DateOnly DayOf(DateTimeOffset at) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(at, Warsaw).DateTime);
+
     private static (int Year, int Quarter) Quarter(DateTimeOffset at)
     {
-        var local = TimeZoneInfo.ConvertTime(at, Warsaw);
+        var local = DayOf(at);
         return (local.Year, (local.Month - 1) / 3);
     }
 

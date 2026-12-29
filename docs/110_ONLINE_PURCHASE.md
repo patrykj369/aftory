@@ -81,7 +81,7 @@ dotnet run --project src/LicenseTool -- keygen --out-private ~/aftory-shop.priva
 
 Z niepełną konfiguracją sklep nie startuje i mówi, czego brakuje.
 
-`SHOP_MAX_SALES_PER_QUARTER` zatrzymuje nowe zamówienia po podanej kwocie netto w kwartale, żeby sprzedaż nie wyprzedziła obsługi. Plan, który się nie mieści, ma „tylko przez e-mail”. Odnowień miesięcznych nie zatrzymuje, tylko je liczy.
+`SHOP_QUARTER_ALERT` to kwota netto, po której przekroczeniu w kwartale e-mail o wpłacie zaczyna się od „Próg kwartału przekroczony” i podaje dzień przekroczenia. **Niczego nie blokuje** (decyzja właściciela 2026-12-29). Liczą się wpłaty ze sklepu, bez umów zawartych e-mailem i bez odejmowania zwrotów.
 
 Przed sklepem stoi serwer z HTTPS. Przykład dla Caddy pod tą samą domeną co strona:
 

@@ -85,7 +85,7 @@ internal sealed partial class Mailer(ShopOptions options, ILogger<Mailer> logger
     }
 
     /// <summary>Everything the owner needs for the invoice, in Polish.</summary>
-    public Task<bool> TryNoticeAsync(Order order, Payment payment, long soldThisQuarter, CancellationToken ct) => TrySendAsync(options.SellerEmail, Subject($"Wpłata {Money(order.Total, true)}: {order.Buyer.Company}"), $"""
+    public Task<bool> TryNoticeAsync(Order order, Payment payment, (long Sold, DateOnly? PassedOn) quarter, CancellationToken ct) => TrySendAsync(options.SellerEmail, Subject($"{(quarter.PassedOn is null ? "" : "Próg kwartału przekroczony. ")}Wpłata {Money(order.Total, true)}: {order.Buyer.Company}"), $"""
         Wpłata za Aftory. Wystaw rachunek albo fakturę.
 
         Nabywca: {order.Buyer.Company}
@@ -101,7 +101,7 @@ internal sealed partial class Mailer(ShopOptions options, ILogger<Mailer> logger
         Numer u operatora: {payment.Id}
         Licencja: {order.Number}
 
-        Sprzedaż netto w tym kwartale: {Money(soldThisQuarter, true)}{(options.MaxSalesPerQuarter == 0 ? "" : $" z ustawionego limitu {Money(options.MaxSalesPerQuarter * 100L, true)}")}
+        Sprzedaż netto w tym kwartale: {Money(quarter.Sold, true)}{(quarter.PassedOn is { } day ? $". Próg {Money((long)(options.QuarterAlert * 100), true)} przekroczony {Day(day)}." : "")}
         """, [], order.Number, ct);
 
     public Task<bool> TryReminderAsync(Order order, CancellationToken ct)

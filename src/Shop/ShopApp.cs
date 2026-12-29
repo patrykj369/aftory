@@ -111,14 +111,13 @@ internal static class ShopApp
 
     private static void MapBuying(WebApplication app, ShopOptions options)
     {
-        app.MapGet("/offer", (Sales sales) => Results.Ok(new
+        app.MapGet("/offer", () => Results.Ok(new
         {
             test = options.IsTest,
             terms = OrderForm.TermsInForce,
             vatPercent = options.VatPercent,
             countries = options.CountryList,
             seller = new { name = options.SellerName, address = options.SellerAddress, taxId = options.SellerTaxId, email = options.SellerEmail },
-            plans = Plans.Monthly.Keys.Select(n => new { installations = n, month = sales.HasRoom(Plans.Net(n, false)), year = sales.HasRoom(Plans.Net(n, true)) }),
         })).RequireRateLimiting("visitor");
 
         app.MapPost("/orders", async (OrderForm form, Sales sales, ILogger<Sales> logger, CancellationToken ct) =>
@@ -133,7 +132,7 @@ internal static class ShopApp
             {
                 var (url, refusal) = await sales.OrderAsync(form.Installations, form.Yearly, form.Total, buyer, form.Lang!, form.Terms!, form.Renews, ct);
                 return refusal is { } no
-                    ? Results.Conflict(new { error = no switch { Refusal.Price => "price", Refusal.Closed => "closed", _ => "not_renewable" } })
+                    ? Results.Conflict(new { error = no == Refusal.Price ? "price" : "not_renewable" })
                     : Results.Ok(new { url });
             }
             catch (OperatorException ex)

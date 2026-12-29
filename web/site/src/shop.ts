@@ -8,8 +8,6 @@ export const HAS_SHOP = SHOP !== '';
 export type Offer = {
   test: boolean; terms: string; vatPercent: number; countries: string[];
   seller: { name: string; address: string; taxId: string; email: string };
-  /** Whether each plan can be ordered now, by the month and by the year. */
-  plans: { installations: number; month: boolean; year: boolean }[];
 };
 export type Buyer = { company: string; taxId: string; street: string; postalCode: string; city: string; country: string; email: string };
 export type Order = {
@@ -18,7 +16,7 @@ export type Order = {
 };
 export type NewOrder = Buyer & { installations: number; yearly: boolean; total: number; lang: string; terms: string; renews: string | null };
 /** Fields the shop did not accept, or why it takes no order; `unavailable` also stands for no answer at all. */
-export type Refused = { error: 'fields' | 'price' | 'closed' | 'not_renewable' | 'too_many' | 'missing' | 'unavailable'; fields?: string[] };
+export type Refused = { error: 'fields' | 'price' | 'not_renewable' | 'too_many' | 'missing' | 'unavailable'; fields?: string[] };
 
 async function ask<T>(path: string, body?: unknown): Promise<T | Refused> {
   try {
