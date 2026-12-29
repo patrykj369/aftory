@@ -77,18 +77,22 @@ public static class ScanAnswerRules
     /// Whether an SBOM may list the library a scanner named. Scanners write names in many ways ("Apache Log4j" for log4j-core,
     /// libssl3 for openssl), so any word in common counts as listed: only a clear absence may be told to the customer.
     /// </summary>
-    public static bool MayInclude(string scanned, string listed)
+    public static bool MayInclude(string scanned, string listed) => MayInclude(Words(scanned), Words(listed));
+
+    /// <summary>The same for names already split into <see cref="Words"/>: a long list meets thousands of components.</summary>
+    public static bool MayInclude(IReadOnlyList<string> scanned, IReadOnlyList<string> listed)
     {
-        var a = Words(scanned);
-        var b = Words(listed);
-        return a.Count == 0 || a.Any(x => b.Any(y => x.Contains(y, StringComparison.Ordinal) || y.Contains(x, StringComparison.Ordinal)));
+        ArgumentNullException.ThrowIfNull(scanned);
+        ArgumentNullException.ThrowIfNull(listed);
+        return scanned.Count == 0 || scanned.Any(x => listed.Any(y => x.Contains(y, StringComparison.Ordinal) || y.Contains(x, StringComparison.Ordinal)));
     }
 
     /// <summary>Words that name a publisher or a kind of file, not a library.</summary>
     private static readonly HashSet<string> Common = ["microsoft", "system", "apache", "org", "com", "dll", "exe", "jar", "lib"];
 
-    private static List<string> Words(string name)
+    public static IReadOnlyList<string> Words(string name)
     {
+        ArgumentNullException.ThrowIfNull(name);
         var words = new List<string>();
         var letters = new System.Text.StringBuilder();
         foreach (var c in name.ToLowerInvariant() + " ")

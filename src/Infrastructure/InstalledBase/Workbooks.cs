@@ -242,8 +242,8 @@ public static class Workbooks
         IgnoreProcessingInstructions = true,
     });
 
-    /// <summary>The worksheets in the order Excel shows them.</summary>
-    private static List<ZipArchiveEntry> SheetParts(ZipArchive zip)
+    /// <summary>The worksheets in the order Excel shows them, looked up one by one: an import needs only the first.</summary>
+    private static IEnumerable<ZipArchiveEntry> SheetParts(ZipArchive zip)
     {
         var ids = new List<string>();
         using (var reader = Open(zip.GetEntry("xl/workbook.xml") ?? throw new InvalidDataException("No workbook part.")))
@@ -277,9 +277,14 @@ public static class Workbooks
             }
         }
 
-        var parts = ids.Where(targets.ContainsKey).Select(id => targets[id]).Select(target =>
-            zip.GetEntry(target.StartsWith('/') ? target[1..] : $"xl/{target}") ?? throw new InvalidDataException("A sheet is missing.")).ToList();
-        return parts.Count > 0 ? parts : throw new InvalidDataException("The workbook has no sheet.");
+        if (ids.Count == 0)
+        {
+            throw new InvalidDataException("The workbook has no sheet.");
+        }
+
+        return ids.Select(id => targets.TryGetValue(id, out var target) && zip.GetEntry(target.StartsWith('/') ? target[1..] : $"xl/{target}") is { } part
+            ? part
+            : throw new InvalidDataException("A sheet is missing."));
     }
 
     private static List<string> SharedStrings(ZipArchive zip)

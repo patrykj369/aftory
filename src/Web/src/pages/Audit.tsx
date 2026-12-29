@@ -17,6 +17,7 @@ const pages: Record<string, string> = {
   source: '/integrations/sources',
   campaign: '/campaigns',
   customer_notice: '/customer-notices',
+  customer_scan: '/customer-scans',
   public_advisory: '/public-advisories',
   cra_case: '/cra',
   security_alert: '/security-alerts',

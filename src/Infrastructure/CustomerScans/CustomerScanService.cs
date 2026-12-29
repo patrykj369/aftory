@@ -38,7 +38,8 @@ public sealed record CustomerScanListItem(Guid Id, string Title, Guid CustomerId
     int Replies, DateTimeOffset? RepliedAt);
 
 /// <summary>One row as it was handed out: everything the documents need, in both languages.</summary>
-public sealed record ReplyRow(int Number, IReadOnlyList<string> Ids, string? Component, string? Version, string Severity, int Count, string Kind, string En, string Pl, string? Note);
+public sealed record ReplyRow(int Number, IReadOnlyList<string> Ids, string? Component, string? Version, string Severity, int Count, string Kind, string En, string Pl, string? Note,
+    string Substance);
 
 public sealed record ReplyUpdate(string Release, int Closes, int Affected);
 
@@ -47,7 +48,7 @@ public sealed record ReplyContent(string Organisation, string Customer, string? 
 
 public sealed record CustomerScanReplyView(Guid Id, int Number, DateTimeOffset CreatedAt, string? CreatedByName);
 
-/// <summary>A row whose answer is no longer the one the customer has.</summary>
+/// <summary>A row whose answer is no longer the one the customer has: another answer, another version or another comment.</summary>
 public sealed record ChangedAnswer(int Number, string Before);
 
 public sealed record CustomerScanView(CustomerScan Scan, string CustomerName, string? ProductName, AnsweredScan Answers, IReadOnlyList<CustomerScanReplyView> Replies,
@@ -212,7 +213,7 @@ public sealed class CustomerScanService(AftoryDbContext db, ScanAnswers answers,
         var (customer, product) = await NamesAsync(scan, ct);
         var content = new ReplyContent(await db.Tenants.AsNoTracking().Where(t => t.Id == tenant).Select(t => t.Name).SingleAsync(ct), customer, product, scan.Title,
             scan.Scanner, scan.ScannedAt, answered.AsOf,
-            [.. answered.Rows.Select(r => new ReplyRow(r.Row.Number, r.Row.Ids, r.Row.Component, r.Row.Version, r.Row.Severity, r.Row.Count, SnakeEnumPublic.ToWire(r.Kind), r.En, r.Pl, r.Note))],
+            [.. answered.Rows.Select(r => new ReplyRow(r.Row.Number, r.Row.Ids, r.Row.Component, r.Row.Version, r.Row.Severity, r.Row.Count, SnakeEnumPublic.ToWire(r.Kind), r.En, r.Pl, r.Note, r.Substance))],
             [.. answered.Updates.Select(u => new ReplyUpdate(u.Release.Name, u.Closes, u.Affected))]);
         var json = JsonSerializer.Serialize(content, Json);
         var reply = new CustomerScanReply
@@ -293,7 +294,7 @@ public sealed class CustomerScanService(AftoryDbContext db, ScanAnswers answers,
     private static List<ChangedAnswer> Changed(AnsweredScan now, ReplyContent then)
     {
         var before = then.Rows.ToDictionary(r => r.Number);
-        return [.. now.Rows.Where(r => before.TryGetValue(r.Row.Number, out var b) && (b.En != r.En || b.Note != r.Note))
+        return [.. now.Rows.Where(r => before.TryGetValue(r.Row.Number, out var b) && (b.Kind != SnakeEnumPublic.ToWire(r.Kind) || b.Substance != r.Substance || b.Note != r.Note))
             .Select(r => new ChangedAnswer(r.Row.Number, before[r.Row.Number].Kind))];
     }
 

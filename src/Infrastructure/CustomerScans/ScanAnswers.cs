@@ -24,9 +24,11 @@ public sealed record ScanInstallation(Guid Id, string ExternalId);
 /// <summary>
 /// The answer to one row, for the organisation (reason, assessment, links) and in the words the customer reads.
 /// <c>Vulnerability</c> is the record the answer rests on; <c>AssessmentReason</c> is internal and never handed out by itself.
+/// <c>Substance</c> is what the answer says apart from its words: a measurement that has gone out of date, or came back, is no
+/// news for the customer as long as the version and the answer stay.
 /// </summary>
 public sealed record RowAnswer(ScanRow Row, ScanAnswerKind Kind, string? Reason, bool Confirmed, string En, string Pl, string? Vulnerability, string? KnownAs,
-    IReadOnlyList<ScanRelease> Releases, IReadOnlyList<ScanRelease> Targets, IReadOnlyList<ScanInstallation> Installations, string? AssessmentReason, string? Note);
+    IReadOnlyList<ScanRelease> Releases, IReadOnlyList<ScanRelease> Targets, IReadOnlyList<ScanInstallation> Installations, string? AssessmentReason, string? Note, string Substance);
 
 /// <summary>One update and how many of the affected rows it settles.</summary>
 public sealed record SuggestedUpdate(ScanRelease Release, int Closes, int Affected);
@@ -43,6 +45,26 @@ public sealed class ScanAnswers(AftoryDbContext db, Exposure exposure, JoinedVul
     public const int MaxInstallations = 500;
 
     private sealed record Site(InstallationExposure Exposure, IReadOnlyList<Guid>? OnRecord, string? Unclear);
+
+    /// <summary>The libraries of the releases, and those that resemble a scanned name: asked once per name and release.</summary>
+    private sealed class Shipped(Dictionary<Guid, List<(IReadOnlyList<string> Words, string? Version)>> listed)
+    {
+        private readonly Dictionary<(Guid Release, string Component), List<string?>> _similar = [];
+
+        public bool Knows(Guid release) => listed.TryGetValue(release, out var components) && components.Count > 0;
+
+        /// <summary>The versions of the listed libraries that may be the scanned one.</summary>
+        public List<string?> Similar(Guid release, string component)
+        {
+            if (!_similar.TryGetValue((release, component), out var versions))
+            {
+                var words = ScanAnswerRules.Words(component);
+                _similar[(release, component)] = versions = [.. listed[release].Where(c => ScanAnswerRules.MayInclude(words, c.Words)).Select(c => c.Version)];
+            }
+
+            return versions;
+        }
+    }
 
     private sealed record Found(IReadOnlyList<Guid> Primaries, string? Name, string? KnownAs);
 
@@ -134,7 +156,7 @@ public sealed class ScanAnswers(AftoryDbContext db, Exposure exposure, JoinedVul
     }
 
     /// <summary>Names and versions in the newest SBOM of each release; a release without one is not in the answer.</summary>
-    private async Task<Dictionary<Guid, List<(string Name, string? Version)>>> ShippedAsync(List<Guid> releaseIds, CancellationToken ct)
+    private async Task<Shipped> ShippedAsync(List<Guid> releaseIds, CancellationToken ct)
     {
         var revisions = (await db.SbomRevisions.AsNoTracking().Where(r => releaseIds.Contains(r.ReleaseId)).Select(r => new { r.Id, r.ReleaseId, r.Revision }).ToListAsync(ct))
             .GroupBy(r => r.ReleaseId).ToDictionary(g => g.MaxBy(r => r.Revision)!.Id, g => g.Key);
@@ -142,11 +164,11 @@ public sealed class ScanAnswers(AftoryDbContext db, Exposure exposure, JoinedVul
         var listed = (await db.SbomComponents.AsNoTracking().Where(c => ids.Contains(c.RevisionId)).Select(c => new { c.RevisionId, c.Name, c.Version }).ToListAsync(ct))
             .Concat(await db.SbomPlatformComponents.AsNoTracking().Where(c => ids.Contains(c.RevisionId)).Select(c => new { c.RevisionId, c.Name, c.Version }).ToListAsync(ct))
             .ToLookup(c => c.RevisionId);
-        return revisions.ToDictionary(r => r.Value, r => listed[r.Key].Select(c => (c.Name, c.Version)).ToList());
+        return new(revisions.ToDictionary(r => r.Value, r => listed[r.Key].Select(c => (ScanAnswerRules.Words(c.Name), c.Version)).ToList()));
     }
 
     private static SiteVerdict Verdict(Site site, ScanRow row, Found found, IReadOnlyDictionary<(Guid VulnerabilityId, Guid ReleaseId), EffectiveAssessment> assessments,
-        Dictionary<Guid, List<(string Name, string? Version)>> shipped)
+        Shipped shipped)
     {
         var view = site.Exposure.Installation;
         SiteVerdict Say(ScanAnswerKind kind, IReadOnlyList<Guid> versions, bool confirmed, string? reason = null) =>
@@ -207,16 +229,16 @@ public sealed class ScanAnswers(AftoryDbContext db, Exposure exposure, JoinedVul
         }
 
         // Nobody has assessed it. What can still be told is whether the library is in the product at all.
-        if (row.Component is { } component && versions.All(shipped.ContainsKey))
+        if (row.Component is { } component && versions.All(shipped.Knows))
         {
-            var similar = versions.SelectMany(v => shipped[v]).Where(c => ScanAnswerRules.MayInclude(component, c.Name)).ToList();
+            var similar = versions.SelectMany(v => shipped.Similar(v, component)).ToList();
             var measuredNow = site.Exposure.Nodes.All(n => n.Evidence.Result.State is NodeEvidenceState.VerifiedObservation or NodeEvidenceState.Decommissioned);
-            if (similar.Count == 0 && versions.All(v => shipped[v].Count > 0))
+            if (similar.Count == 0)
             {
                 return Say(ScanAnswerKind.NotIncluded, versions, measuredNow);
             }
 
-            if (row.Version is not null && similar.Count > 0 && similar.All(c => c.Version is not null && c.Version != row.Version))
+            if (row.Version is not null && similar.Count > 0 && similar.All(v => v is not null && v != row.Version))
             {
                 return Say(ScanAnswerKind.Checking, versions, false, ScanCheckReasons.OtherLibraryVersion);
             }
@@ -271,8 +293,10 @@ public sealed class ScanAnswers(AftoryDbContext db, Exposure exposure, JoinedVul
         var basis = answer.Kind == ScanAnswerKind.Checking ? null : versions.SelectMany(v => found.Primaries.Select(p => assessments.GetValueOrDefault((p, v.Id))?.Basis?.Reason))
             .FirstOrDefault(r => r is not null);
         string Words(string language) => ScanAnswerWords.Say(new ReportWords(language), kind, row.Component, answer, [.. versions.Select(v => v.Name)], [.. to.Select(v => v.Name)]);
+        var substance = kind == ScanAnswerKind.Checking ? "" : string.Join('|', string.Join(',', versions.Select(v => v.Name)), string.Join(',', to.Select(v => v.Name)),
+            answer.Partial ? string.Join(',', answer.Sites.Select(s => s.InstallationExternalId).Order(StringComparer.Ordinal)) : "", answer.OthersOpen ? "open" : "");
         return new(row, kind, answer.Reason, answer.Confirmed, Words("en"), Words("pl"), found.Name, found.KnownAs, versions, to,
-            [.. answer.Sites.Select(s => new ScanInstallation(s.InstallationId, s.InstallationExternalId))], basis, note);
+            [.. answer.Sites.Select(s => new ScanInstallation(s.InstallationId, s.InstallationExternalId))], basis, note, substance);
     }
 }
 

@@ -149,13 +149,14 @@ public static partial class CustomerScanFiles
         var skipped = 0;
         foreach (var line in text.Split('\n'))
         {
-            var found = Split(line);
+            // A sentence may name two different vulnerabilities, so each identifier in it is a question of its own.
+            var found = Identifiers(line);
             if (found.Count == 0 && !string.IsNullOrWhiteSpace(line))
             {
                 skipped++;
             }
 
-            lines.AddRange(found.Select(ids => new Line(ids, null, null, "unknown")));
+            lines.AddRange(found.Select(id => new Line([id], null, null, "unknown")));
         }
 
         // The other lines of an e-mail are not rows of a list that somebody forgot.
@@ -239,12 +240,14 @@ public static partial class CustomerScanFiles
         return text.Length == 0 ? null : text.Length <= max ? text : text[..max];
     }
 
-    /// <summary>One set per vulnerability: several CVEs are several vulnerabilities, another identifier beside one CVE is its other name.</summary>
+    /// <summary>
+    /// One set per question: another identifier beside a single CVE is its other name. Beside several CVEs nobody can tell whose
+    /// name it is, so each stands for itself and none is dropped.
+    /// </summary>
     private static List<IReadOnlyList<string>> Split(string text)
     {
         var ids = Identifiers(text);
-        var cves = ids.Where(i => i.StartsWith("CVE-", StringComparison.Ordinal)).ToList();
-        return cves.Count == 1 ? [[cves[0], .. ids.Where(i => i != cves[0])]] : [.. (cves.Count > 1 ? cves : ids).Select(i => (IReadOnlyList<string>)[i])];
+        return ids.Count(i => i.StartsWith("CVE-", StringComparison.Ordinal)) == 1 ? [ids] : [.. ids.Select(i => (IReadOnlyList<string>)[i])];
     }
 
     /// <summary>The identifiers in a text, spelled the way Aftory keeps them, a CVE first.</summary>

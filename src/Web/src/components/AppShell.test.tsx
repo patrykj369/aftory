@@ -51,6 +51,7 @@ describe('AppShell', () => {
       'Installation reports',
     ]);
     expect(names(within(nav).getByRole('list', { name: 'Reporting duties' }))).toEqual([
+      'Customer scans',
       'Customer notices',
       'Public advisories',
       'Reported vulnerabilities',

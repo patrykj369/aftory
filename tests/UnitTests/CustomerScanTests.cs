@@ -57,10 +57,10 @@ public class CustomerScanTests
     [Fact]
     public void Text_pasted_from_an_email_gives_the_identifiers_in_it()
     {
-        var scan = Read("Hello,\nour scanner found cve-2026-20001, and also CVE-2026-20002 (see the appendix).\nPlease answer by Friday.\nCVE-2026-20001 is urgent.");
+        var scan = Read("Hello,\nour scanner found cve-2026-20001, and also CVE-2026-20002 (see the appendix).\nPlease answer by Friday.\nCVE-2026-20001 and GHSA-5crp-9r3c-p9vr are urgent.");
 
         Assert.Equal((CustomerScanFormat.Text, 0), (scan.Format, scan.Skipped));
-        Assert.Equal(["1|CVE-2026-20001|||unknown|2", "2|CVE-2026-20002|||unknown|1"], scan.Rows.Select(Show));
+        Assert.Equal(["1|CVE-2026-20001|||unknown|2", "2|CVE-2026-20002|||unknown|1", "3|GHSA-5crp-9r3c-p9vr|||unknown|1"], scan.Rows.Select(Show));
     }
 
     [Fact]

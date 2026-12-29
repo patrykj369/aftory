@@ -252,6 +252,15 @@ public class CustomerScanTests(PostgresApiFactory factory) : IClassFixture<Postg
     }
 
     [Fact]
+    public async Task The_longest_list_is_answered_row_by_row()
+    {
+        var lab = await LabAsync();
+        var list = "cve,package,version\n" + string.Concat(Enumerable.Range(0, 5000).Select(i => $"CVE-2025-{10000 + i},library-{i % 900},1.{i}\n"));
+        var scan = await Json(await lab.Viewer.GetAsync(U($"customer-scans/{await AddAsync(lab.Operator, lab.Customers["a"], list)}")));
+        Assert.Equal(5000, Kinds(scan).Count(k => k == "not_included"));
+    }
+
+    [Fact]
     public async Task Bad_input_is_refused_with_a_reason_and_a_viewer_changes_nothing()
     {
         var lab = await LabAsync();

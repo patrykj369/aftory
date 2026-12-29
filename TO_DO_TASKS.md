@@ -53,6 +53,7 @@ Bez stałych cykli wydań: funkcje powstają po kolei, każda jako osobne zadani
 
 | ID | P | Zadanie | Zależności | AC / wymagania |
 |---|---|---|---|---|
+| PSCP-169 | P1 | Odpowiedź na skan klienta: lista z jego skanera, odpowiedź na każdą pozycję, dokument do pobrania | 015, 060, 088, 166 | Wybrane przez Claude na prośbę właściciela z 2026-12-29 o kolejną ciekawą funkcję. [docs/112](docs/112_CUSTOMER_SCANS.md), ADR-046, T-SCAN-01 do T-SCAN-03. Gotowe w PR, czeka na akceptację właściciela |
 
 
 Wszystkie pozycje M6 z 2026-12-10 są w DONE_TASKS.md (ostatnia PSCP-089, 2026-12-15). Sekcja P1 funkcji jest zamknięta (PSCP-064 w DONE, 2026-12-16). 2026-12-17 właściciel wybrał PSCP-070/071 (design system w aplikacji, docs/63); etap 1 scalony (PR #66), etapy 2–4 w PR #67; oba wiersze są w DONE_TASKS.md.

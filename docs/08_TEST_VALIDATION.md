@@ -92,6 +92,9 @@ Firma, która używa Aftory poza zakresem PolyForm, potrzebuje licencji komercyj
 | T-USE-02 | Czas obserwacji: 6,99 i 7 dni, nakładanie się, przerwy, nieznany start | „Niezaładowana” dopiero po 7 pełnych dniach pokrytych pomiarami. |
 | T-USE-03 | Biblioteka niezaładowana, potem załadowana przy jednym żądaniu | Odpowiedź się zmienia i wskazuje pierwszy pomiar; stan instalacji i serwerów ten sam. |
 | T-USE-04 | Powtórzone zdarzenie, odwołane źródło, kilka procesów roboczych | Pomiar liczy się raz i tylko przy zaufanym źródle; biblioteka załadowana w innym procesie dociera do Aftory. |
+| T-SCAN-01 | Pliki klientów: eksport z wierszem na maszynę, polskie nagłówki, stare kodowanie, Excel z tytułem, e-mail, JSON skanera, pliki uszkodzone i za duże | Jedna pozycja na wynik, bez nazw maszyn; nieczytelny plik mówi dlaczego. |
+| T-SCAN-02 | Kilka instalacji z różnym wynikiem, kilka możliwych wydań, różne nazwy tej samej biblioteki | Decyduje najgorsza instalacja, brak danych nigdy nie jest dobrą wiadomością, jedno wydanie dla największej liczby pozycji. |
+| T-SCAN-03 | Ocena zmieniona po wydaniu odpowiedzi, uzasadnienie wewnętrzne, próba zmiany zapisu | Dokument mówi to, co usłyszał klient; zmiana jest widoczna na ekranie; uzasadnienie nie wychodzi samo; baza odrzuca zmianę. |
 
 Dodatkowo mierzyć czas integracji referencyjnej aplikacji (roboczy cel ≤ 1 dzień roboczy), odsetek świeżych obserwacji w uzgodnionym zakresie, koszt utrzymania konektorów, regularność korzystania z Fleet Intelligence, TCO self-hosted oraz konwersję Community na płatne licencje. Zachować G3 i benchmark planera. Community nie liczy się jako sprzedaż. Cel CRA: mapa obowiązków i dowodów, ocena prawna zakresu i testy przed 11.12.2027, bez deklaracji zgodności.
 

@@ -761,6 +761,21 @@ public sealed class DemoRecording(DemoRecordingFactory factory) : IClassFixture<
             }
         }
 
+        // Corvane scanned its servers and was answered before the next advisory came out, so one answer is out of date by now.
+        At(-14);
+        var scan = await ScanAsync("corvane", "corvane-server-scan.csv", """
+            CVE,Severity,Package,Installed version,Host
+            CVE-2024-21907,High,Newtonsoft.Json,12.0.3,cv-app-01
+            CVE-2024-21907,High,Newtonsoft.Json,12.0.3,cv-app-02
+            CVE-2024-0056,High,Microsoft.Data.SqlClient,5.1.2,cv-app-01
+            CVE-2021-44228,Critical,Apache Log4j,2.17.1,cv-sync-01
+            CVE-2023-0286,High,OpenSSL,3.0.2,cv-app-01
+            CVE-2023-38545,Critical,curl,8.1.2,cv-app-02
+            CVE-2022-42889,Critical,commons-text,1.10.0,cv-sync-01
+            """);
+        await Json(_security.PutAsJsonAsync(U($"customer-scans/{scan}/notes"), new { row = 4, text = T("OpenSSL comes with the operating system of the server. Please update it there.", "OpenSSL należy do systemu operacyjnego serwera. Prosimy zaktualizować go w systemie.") }));
+        await Post(_security, $"customer-scans/{scan}/replies");
+
         // Two more running campaigns, so that one check can answer several of them: the same servers run Desk with both
         // vulnerable libraries, and Gateway has a fix that one customer already installed.
         At(-13);
@@ -827,6 +842,7 @@ public sealed class DemoRecording(DemoRecordingFactory factory) : IClassFixture<
         At(0, -3);
         await AdvisoryAsync("GHSA-hh2w-p6rv-4g7w");
         await BeatsAsync(0);
+        await ScanAsync("brennik", T("E-mail from Brennik", "E-mail od Brennik"), "Our auditor asks about CVE-2024-21907, CVE-2024-43485 and GHSA-hh2w-p6rv-4g7w. Do they concern us?");
         await Post(_security, $"campaigns/{campaign}/reports");
         await Post(_security, "fleet-reports", new { });
         await WorkAsync();
@@ -864,6 +880,9 @@ public sealed class DemoRecording(DemoRecordingFactory factory) : IClassFixture<
     }.ToJsonString();
 
     /// <summary>The notice to the customers: written from the template, approved, sent to the fake relay, then made public.</summary>
+    private async Task<Guid> ScanAsync(string customer, string title, string list) =>
+        G((await Upload(_security, $"customer-scans?customerId={_customers[customer]}&title={Uri.EscapeDataString(title)}", list, "application/octet-stream"))["id"]);
+
     private async Task NoticeAsync()
     {
         var settings = await Get(_admin, "customer-notice-settings");
@@ -1061,6 +1080,7 @@ public sealed class DemoRecording(DemoRecordingFactory factory) : IClassFixture<
             }
 
             await KeepAsync($"installations?customerId={c}&includeDecommissioned=true");
+            await KeepAsync($"customer-scans?customerId={c}");
         }
 
         foreach (var p in products)
@@ -1185,6 +1205,12 @@ public sealed class DemoRecording(DemoRecordingFactory factory) : IClassFixture<
                 await KeepAsync($"customer-notices/{n}/preview?customerId={S(customer!["customerId"])}&language=en");
                 await KeepAsync($"customer-notices/{n}/preview?customerId={S(customer["customerId"])}&language=pl");
             }
+        }
+
+        await KeepAsync("customer-scans/changes");
+        foreach (var scan in await IdsAsync("customer-scans"))
+        {
+            await KeepAsync($"customer-scans/{scan}");
         }
 
         foreach (var a in await IdsAsync("public-advisories"))
