@@ -10,6 +10,8 @@ import { figureNames } from './components/Figures';
 import { feed, headTags, robots, securityTxt, sitemap } from './head';
 import { copy, type Lang } from './i18n';
 import { markdown } from './markdown';
+import { privacyFor } from './components/pages';
+import { ASK_AGAIN_DAYS } from './stats';
 import { PageProvider } from './page';
 import { redirectFor } from './routes';
 import screens from './screens.json';
@@ -170,6 +172,18 @@ describe('privacy', () => {
     for (const l of LANGS) {
       const text = readFileSync(`${repo}web/site/src/texts/privacy.${l}.md`, 'utf8');
       for (const k of keys) expect(text).toContain(`\`${k}\``);
+    }
+  });
+  it('says about statistics what the build does', () => {
+    for (const l of LANGS) {
+      const md = readFileSync(`${repo}web/site/src/texts/privacy.${l}.md`, 'utf8');
+      const on = privacyFor(md, true), off = privacyFor(md, false);
+      expect(on).not.toContain('stats-->');
+      expect(off).not.toContain('stats-->');
+      expect(on).toContain('Umami');
+      expect(on).toContain(`${ASK_AGAIN_DAYS}`);
+      expect(on).toContain(`“${copy[l].consent.change}”`.replace('“', l === 'pl' ? '„' : '“'));
+      expect(off).not.toMatch(/Umami|aftory\.consent/);
     }
   });
   it('security.txt expires within a year', () => {

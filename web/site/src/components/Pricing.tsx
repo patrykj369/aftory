@@ -8,6 +8,7 @@
 import { memo, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { Copy, Lang } from '../i18n';
 import { LEGAL_URL } from '../links';
+import { trackLater } from '../stats';
 import { count, countAt, FREE_LIMIT, LAST_LIMIT, money, planFor, PLANS, positionOf, STOPS, yearly } from '../prices';
 import { CONTACT_EVENT } from './ContactAfi';
 import PriceBand from './PriceBand';
@@ -80,7 +81,7 @@ export default function Pricing({ t, lang }: { t: Copy; lang: Lang }) {
   const plan = planFor(n);
 
   /** The reader takes over: the run on arrival ends at once and does not come back. */
-  const take = useCallback((p: number) => { cancelAnimationFrame(run.current); run.current = -1; setPos(p); }, []);
+  const take = useCallback((p: number) => { cancelAnimationFrame(run.current); run.current = -1; setPos(p); trackLater('pricing', { installations: Math.min(countAt(p), LAST_LIMIT + 1) }); }, []);
   const pick = useCallback((count: number) => take(positionOf(count)), [take]);
 
   useEffect(() => {

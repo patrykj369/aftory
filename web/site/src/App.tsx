@@ -23,6 +23,7 @@ import ScrollBar from './components/ScrollBar';
 import Topbar from './components/Topbar';
 import Finale from './components/Finale';
 import ContactAfi from './components/ContactAfi';
+import Consent from './components/Consent';
 import CursorDot from './components/CursorDot';
 
 export default function App() {
@@ -37,6 +38,7 @@ export default function App() {
   return (
     <>
       <a className="skip" href="#main">{t.skip}</a>
+      <Consent t={t} />
       <ScrollBar />
       <Topbar t={t} />
       <Stage t={t} />

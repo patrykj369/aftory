@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Visit statistics of the marketing site: Umami (MIT) with its own database (docs/109).
+# Not a part of the Aftory product. Start: docker compose --env-file .env up -d
+name: aftory-stats
+services:
+  umami:
+    image: ghcr.io/umami-software/umami:3.5.1@sha256:3a7d6bc4a873db874c0674fd38cddb2507d416dc7beccacd19e2d196d02222a0
+    # only this computer: the web server passes on /stats/api/send and nothing else
+    ports: ["127.0.0.1:${STATS_PORT:-8095}:3000"]
+    environment:
+      DATABASE_URL: postgresql://umami:${STATS_DB_PASSWORD:?Set STATS_DB_PASSWORD in .env}@db:5432/umami
+      APP_SECRET: ${STATS_APP_SECRET:?Set STATS_APP_SECRET in .env}
+      TWO_FACTOR_ENCRYPTION_KEY: ${STATS_2FA_KEY:?Set STATS_2FA_KEY in .env}
+      DISABLE_TELEMETRY: "1"
+    depends_on: { db: { condition: service_healthy } }
+    init: true
+    restart: unless-stopped
+    healthcheck: { test: ["CMD-SHELL", "curl -fsS http://localhost:3000/api/heartbeat"], interval: 10s, timeout: 5s, retries: 12 }
+  db:
+    image: postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+    environment: { POSTGRES_DB: umami, POSTGRES_USER: umami, POSTGRES_PASSWORD: "${STATS_DB_PASSWORD}" }
+    volumes: ["db:/var/lib/postgresql/data"]
+    restart: unless-stopped
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U umami -d umami"], interval: 5s, timeout: 5s, retries: 12 }
+  # Umami keeps everything for ever; the privacy page promises 12 months, so this removes the rest once a day.
+  prune:
+    image: postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+    environment: { PGHOST: db, PGUSER: umami, PGDATABASE: umami, PGPASSWORD: "${STATS_DB_PASSWORD}" }
+    volumes: ["./prune.sql:/prune.sql:ro"]
+    depends_on: { umami: { condition: service_healthy } }
+    init: true
+    restart: unless-stopped
+    command: ["sh", "-c", "while :; do psql -v ON_ERROR_STOP=1 -f /prune.sql || echo 'prune failed' >&2; sleep 86400; done"]
+volumes:
+  db:

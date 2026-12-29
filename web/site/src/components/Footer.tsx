@@ -5,6 +5,8 @@ import { socials } from '../socials';
 import { AFI_BODY, AfiFaces } from './AfiFigure';
 import Wordmark from './Wordmark';
 import { AGREEMENTS_URL, CHANGES_URL, CONTACT_EMAIL, INSTALL_GUIDE_URL, REPO_URL, SECURITY_URL } from '../links';
+import { HAS_STATS } from '../stats';
+import { ConsentButton } from './Consent';
 import { usePage } from '../page';
 import { useInView } from '../hooks/motion';
 
@@ -46,7 +48,7 @@ export default function Footer({ t }: { t: Copy }) {
       </div>
       <div className="wrap footer__facts">
         <p>{f.platforms}</p>
-        <p>{f.demo} <a href={to('privacy')}>{f.cookies}</a></p>
+        <p>{f.demo} <a href={to('privacy')}>{HAS_STATS ? f.cookiesStats : f.cookies}</a> <ConsentButton t={t} /></p>
       </div>
       <div className="wrap footer__bar">
         <p>{f.copyright} · {f.license}</p>

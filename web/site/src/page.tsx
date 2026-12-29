@@ -3,6 +3,7 @@
 // root. The build writes it into <html lang data-page data-root data-other>.
 import { createContext, useContext } from 'react';
 import type { Lang } from './i18n';
+import { HAS_STATS, withSource } from './stats';
 import { useLight } from './theme';
 import { pathOf, redirectFor, type FixedPage, type Page, type PageId } from './routes';
 
@@ -39,6 +40,6 @@ export function moveToLanguage(now: Page): boolean {
   const { search, hash } = window.location;
   const target = redirectFor(now, search, hash, saved, navigator.language ?? '');
   if (target === null) return false;
-  window.location.replace(target);
+  window.location.replace(HAS_STATS ? withSource(target, search, document.referrer, window.location.host) : target);
   return true;
 }

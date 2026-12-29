@@ -11,6 +11,7 @@ import { onPointer } from '../motion/pointer';
 import { startTricks, type Tricks } from './afiTricks';
 import type { copy } from '../i18n';
 import { CONTACT_EMAIL } from '../links';
+import { track } from '../stats';
 import { usePage } from '../page';
 
 /** Any "Write to us" button on the page opens this window with this event. */
@@ -117,6 +118,7 @@ export default function ContactAfi({ t }: { t: (typeof copy)['en'] }) {
     return () => window.removeEventListener(CONTACT_EVENT, on);
   }, []);
 
+  useEffect(() => { if (open) track('contact-open'); }, [open]);
   useEffect(() => {
     if (!open) return;
     // keyboard and mouse users land in the message field; on touch, focus the
@@ -136,9 +138,10 @@ export default function ContactAfi({ t }: { t: (typeof copy)['en'] }) {
     if (!body) { area.current?.focus(); return; }
     window.location.href = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(c.subject)}&body=${encodeURIComponent(body)}`;
     setSent(true);
+    track('contact-send');
   };
   const copyAddr = async () => {
-    try { await navigator.clipboard.writeText(CONTACT_EMAIL); setCopied(true); window.setTimeout(() => setCopied(false), 1800); } catch { /* clipboard blocked: the address stays visible */ }
+    try { track('contact-email'); await navigator.clipboard.writeText(CONTACT_EMAIL); setCopied(true); window.setTimeout(() => setCopied(false), 1800); } catch { /* clipboard blocked: the address stays visible */ }
   };
 
   // hops and somersaults now and then, while the page is still (afiTricks.ts)

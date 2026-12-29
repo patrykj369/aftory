@@ -1,6 +1,6 @@
 # Aftory — public website (PSCP-072)
 
-Marketing site for Aftory, PL/EN. React + TypeScript + Vite, no external fonts loaded at runtime, CDNs, trackers or third-party services. Product views use synthetic data (`src/demo/`); by the owner's decision of 2026-11-29 they carry no "demo" labels, and one footer line says that product views on the page are illustrative (AGENTS.md, docs/12).
+Marketing site for Aftory, PL/EN. React + TypeScript + Vite, no external fonts loaded at runtime, CDNs or third-party services. Product views use synthetic data (`src/demo/`); by the owner's decision of 2026-11-29 they carry no "demo" labels, and one footer line says that product views on the page are illustrative (AGENTS.md, docs/12).
 
 ## Local commands
 
@@ -16,6 +16,7 @@ npm audit          # dependency vulnerability check (SCA)
 npm run preview    # serve the production build from dist/
 node scripts/stills.mjs   # redraw the still pictures (dev server running)
 node scripts/screens.mjs      # retake the screenshots of the Product page in both themes (docs/96)
+node scripts/check-stats.mjs  # consent and visit statistics in a browser (docs/109)
 node scripts/crawl-demo.mjs   # walk through every screen of the demo
 ```
 
@@ -73,7 +74,11 @@ Without `SITE_URL` the build has no canonical addresses, `hreflang`, structured 
 
 ## Privacy
 
-The site sets no cookies and loads nothing from other servers, so it needs no consent banner. Two keys can be kept in the browser, both only after a click: `aftory-lang` (localStorage) and `aftory-contact-hint` (sessionStorage). Anything new that is stored, counted or loaded from outside must be described in `src/texts/privacy.*.md` first, and analytics or embeds would need consent (art. 399 of the Polish Electronic Communications Law).
+The site sets no cookies and loads nothing from other servers. Kept in the browser, each only after a click: `aftory-lang`, `aftory.theme` and, with statistics, `aftory.consent` (localStorage), and `aftory-contact-hint` (sessionStorage).
+
+Visits are counted only after the visitor agrees, and only in a build made with `STATS_URL` and `STATS_ID` (`src/stats.ts`, `src/components/Consent.tsx`, docs/109). They go to our own Umami (`stats/compose.yaml`). Without these two variables there are no statistics and no consent window. The privacy text has parts for both cases between `<!--stats-->` and `<!--no-stats-->` marks. `scripts/check-stats.mjs` checks consent and counting in a browser.
+
+Anything new that is stored, counted or loaded from outside must be described in `src/texts/privacy.*.md` first, and anything beyond the statistics above needs its own consent (art. 399 of the Polish Electronic Communications Law).
 
 ## Motion and performance
 

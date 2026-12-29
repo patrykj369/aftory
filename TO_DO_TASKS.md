@@ -100,7 +100,7 @@ Dawne prototypy landing page zostały wycofane jako wzorce; nie tworzyć kolejny
 
 | ID | P | Zadanie | Zależności | AC |
 |---|---|---|---|---|
-| PSCP-166 | P1 | Czy podatna biblioteka działa u klienta: odpowiedź z pomiarów przy podatności, alercie, instalacji i kampanii | 022,025,041,106,107,109 | Prośba właściciela 2026-12-29. Ustala kolejność pracy, nie zmienia stanu; bez pewności „nie wiadomo” z powodem. [docs/108](docs/108_LIBRARY_USE.md), ADR-043, T-USE-01 do T-USE-04 |
+| PSCP-167 | P1 | Statystyki odwiedzin strony marketingowej i zgoda odwiedzających | 072 | Prośba właściciela 2026-12-29. Bez zgody nic nie jest wysyłane, własne Umami, strona prywatności zgodna z kodem. [docs/109](docs/109_WEBSITE_STATISTICS.md). Uruchomienie serwera przy publikacji strony (PSCP-072) |
 | PSCP-076 | P1 | Community-led/product-led marketing i aktualizacja copy PL/EN | 072,074,058 | docs/10/12/15; własne demo, changelog, treści techniczne, social Afi, transparentne statusy, bez kopiowania OpenBot ani obietnic niegotowych funkcji. Stan 2026-12-25: grafiki i teksty na siedem serwisów (brand/social), posty i strona podają licencję Community i słowa ze słownika (docs/98); publikacja po pierwszym wydaniu, artykuły czekają na akceptację właściciela |
 | PSCP-077 | P1 | Benchmark TCO, konwersji Community i codziennej wartości | 054,058 | Rzeczywiste koszty, porównywalne zakresy ofert, częstotliwość użytkowania, brak niepotwierdzonych twierdzeń cenowych. Stan 2026-12-24: porównanie cenników i serwerów w [docs/95](docs/95_COST_COMPARISON.md) (PR #101); czas wdrożenia i przejścia na wersję płatną można zmierzyć dopiero po wydaniu (PSCP-112) |
 
