@@ -46,7 +46,6 @@ Status: proponowany backlog v0.7. Zadania niżej są otwarte; ukończone przenie
 | ID | P | Zadanie | Zależności | AC / wymagania |
 |---|---|---|---|---|
 | PSCP-112 | P0 | Pierwsze publiczne wydanie i odzew rynku | 104, 058, 113, 072, 073 | Decyzja właściciela 2026-12-23 (docs/16 §6d), zastępuje pilotaże (PSCP-055, usunięte): paczka po bramce G3 (docs/50 §1) na GitHub Releases, strona i marketing (PSCP-076), potem obserwacja odzewu firm: zgłoszenia, pytania, prośby o licencję, bez śledzenia użytkowników. Wydanie i publikacja tylko po zgodzie właściciela |
-| PSCP-114 | P1 | Zakup subskrypcji online, który oddaje klucz licencji, i usługa odnawiania | 113, 058 | ADR-035, ADR-044, [docs/110](docs/110_ONLINE_PURCHASE.md). Zlecone przez właściciela 2026-12-29, na razie bez klucza Stripe. Zbudowane i sprawdzone w trybie próbnym; czeka na akceptację. Uruchomienie sprzedaży: kroki właściciela z docs/110 §7 |
 
 ## M6 — rozwój po MVP (decyzje właściciela 2026-12-10, docs/16 §6a)
 

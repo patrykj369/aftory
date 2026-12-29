@@ -8,7 +8,7 @@ figure: clock
 ---
 The Cyber Resilience Act applies in full from 11 December 2027, but its reporting duty did not wait. Since 11 September 2026 a maker of software sold in the EU has to report two things: a vulnerability in its product that somebody is already exploiting, and a severe incident that affects the security of the product ([art. 14](https://www.springlex.eu/en/packages/cra/cra-regulation/article-14/)).
 
-It also covers products released years ago. The rest of the regulation reaches older products only after a substantial modification, but reporting applies to all of them ([art. 69](https://www.springlex.eu/en/packages/cra/cra-regulation/article-69/)).
+It also covers products released years ago. The rest of the regulation reaches older products only after a substantial modification, but reporting applies to all of them ([art. 69](https://www.springlex.eu/en/packages/cra/cra-regulation/article-69/)). Which software counts as a product at all is described in [another article](does-the-cra-apply-saas-on-premise-custom-software.html).
 
 ![clock]
 
