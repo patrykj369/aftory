@@ -82,6 +82,6 @@ Adres bierze się z `AFTORY_PUBLIC_URL`. Logowania przez OAuth nie ma: wymagało
 - Ekran: `src/Web/src/pages/AiAssistant.test.tsx`.
 - Ręcznie, 2026-12-29, na danych wymyślonej firmy: Claude Code 2.1.358 łączy się poleceniem z ekranu (`Connected`), a klient z oficjalnego SDK (`@modelcontextprotocol/sdk` 1.32.3) czyta listę narzędzi i siedem odpowiedzi.
 
-- Windows, 2026-12-29 (PSCP-170), wymyślone dane w osobnej organizacji: Claude Code 2.1.358 łączy się i widzi dziewięć narzędzi. Odpowiedzi narzędzi odczytane osobno. Wyszły dwa braki, oba poprawione: „co najpilniejsze” pomijało klienta z podatną wersją bez alertu i kampanii, a wyszukiwanie nie znajdowało „Świerk” po wpisaniu „swierk”.
+- Windows, 2026-12-29 (PSCP-170), wymyślone dane w osobnej organizacji: Claude Code 2.1.358 łączy się i widzi dziewięć narzędzi. Odpowiedzi narzędzi odczytane osobno. Wyszły dwa braki, oba poprawione: „co najpilniejsze” pomijało klienta z podatną wersją bez alertu i kampanii, a wyszukiwanie nie znajdowało „Świerk” po wpisaniu „swierk”. Gdy żadne wydanie nie jest jeszcze ocenione jako podatne, „co najpilniejsze” mówi, że Aftory tego nie wie, zamiast podawać zero.
 
 **Niesprawdzone:** rozmowa z modelem od pytania do odpowiedzi (Claude Code uruchomiony do testu nie był zalogowany), konektor w aplikacji Claude, asystenci innych firm.

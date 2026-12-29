@@ -60,7 +60,8 @@ public partial class AiGatewayTests
         await Expect<JsonObject>(await SetAssistantAsync(admin, "names_hidden"));
         Assert.Equal(HttpStatusCode.Conflict, (await admin.PutAsJsonAsync(U("/api/v1/assistant-access"), new { mode = "names_shown", revision = 0 })).StatusCode);
         var (assistant, _, _) = await AssistantAsync(viewer);
-        Assert.NotNull((await AskAssistantAsync(assistant, "what_needs_attention")).Answer);
+        // Nothing is recorded yet: no answer may read as "nobody is affected" (PSCP-170).
+        Assert.StartsWith("Aftory cannot say yet", (await AskAssistantAsync(assistant, "what_needs_attention")).Answer!["answer"]!.GetValue<string>(), StringComparison.Ordinal);
 
         // A web page of another origin gets nothing, even with the key; the application's own address is not one.
         using (var foreign = new HttpRequestMessage(HttpMethod.Post, U(Mcp)) { Content = JsonContent.Create(new { jsonrpc = "2.0", id = 1, method = "tools/list" }) })

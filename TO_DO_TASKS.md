@@ -46,7 +46,6 @@ Status: proponowany backlog v0.7. Zadania niżej są otwarte; ukończone przenie
 | ID | P | Zadanie | Zależności | AC / wymagania |
 |---|---|---|---|---|
 | PSCP-112 | P0 | Pierwsze publiczne wydanie i odzew rynku | 104, 058, 113, 072, 073 | Decyzja właściciela 2026-12-23 (docs/16 §6d), zastępuje pilotaże (PSCP-055, usunięte): paczka po bramce G3 (docs/50 §1) na GitHub Releases, strona i marketing (PSCP-076), potem obserwacja odzewu firm: zgłoszenia, pytania, prośby o licencję, bez śledzenia użytkowników. Wydanie i publikacja tylko po zgodzie właściciela |
-| PSCP-168 | P1 | Asystent AI firmy (np. Claude) czyta dane z Aftory przez MCP | 087, 097, 149 | Prośba właściciela o kolejne ciekawe funkcje, 2026-12-29; wybór Claude. [docs/111](docs/111_AI_ASSISTANT_MCP.md), ADR-045 (propozycja), T-MCP-01 do T-MCP-05. Czeka na akceptację |
 
 ## M6 — rozwój po MVP (decyzje właściciela 2026-12-10, docs/16 §6a)
 
@@ -54,7 +53,6 @@ Bez stałych cykli wydań: funkcje powstają po kolei, każda jako osobne zadani
 
 | ID | P | Zadanie | Zależności | AC / wymagania |
 |---|---|---|---|---|
-| PSCP-169 | P1 | Odpowiedź na skan klienta: lista z jego skanera, odpowiedź na każdą pozycję, dokument do pobrania | 015, 060, 088, 166 | Wybrane przez Claude na prośbę właściciela z 2026-12-29 o kolejną ciekawą funkcję. [docs/112](docs/112_CUSTOMER_SCANS.md), ADR-046, T-SCAN-01 do T-SCAN-03. Gotowe w PR, czeka na akceptację właściciela |
 | PSCP-170 | P1 | Poprawki po próbie na prawdziwym Windowsie: aftory-connect dla Node.js, „co najpilniejsze” dla asystenta AI, wyszukiwanie bez znaków diakrytycznych | 165, 168, 139 | Prośba właściciela o testy i poprawki, 2026-12-29. [docs/107](docs/107_CONNECT_PRODUCT.md) §7, [docs/111](docs/111_AI_ASSISTANT_MCP.md) §8. Otwarte: pełna rozmowa z modelem i duży prawdziwy projekt |
 
 

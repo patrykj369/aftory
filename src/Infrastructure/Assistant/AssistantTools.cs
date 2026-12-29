@@ -216,6 +216,10 @@ public sealed class AssistantTools(DataQuestions questions, RecordSearch search,
         var known = await vulnerabilities.GetAsync(new VulnerabilityListQuery(), 0, 1, ct);
         // A confirmed problem at a customer has no alert once assessed and no campaign until somebody starts one, so it is asked for by itself.
         var affected = (await questions.AnswerAsync(DataQuestionKeys.AffectedCustomers, new DataQuestionScope(null, null, null, null, null), ct)).Answer!;
+        // Without a single such assessment two zeros would read as "nobody is affected", which nobody has checked.
+        var confirmed = affected.Outcome == DataOutcomes.NoData
+            ? "Aftory cannot say yet which installations are affected: no release has been assessed as affected, or there are no installations. That does not mean that everything is safe."
+            : $"{affected.Found} installations run a release assessed as affected without a confirmed fix, and for {affected.Undecided} more nobody knows yet.";
         var alertRows = new JsonArray([.. open.Select(a =>
         {
             var item = new JsonObject
@@ -273,7 +277,7 @@ public sealed class AssistantTools(DataQuestions questions, RecordSearch search,
         })]);
         return new(new JsonObject
         {
-            ["answer"] = $"{affected.Found} installations run a release assessed as affected without a confirmed fix, and for {affected.Undecided} more nobody knows yet. {total} open alerts, {now.Campaigns.Count} campaigns that need someone, {known.ToAssess} vulnerabilities with a release nobody has assessed yet.",
+            ["answer"] = $"{confirmed} {total} open alerts, {now.Campaigns.Count} campaigns that need someone, {known.ToAssess} vulnerabilities with a release nobody has assessed yet.",
             ["asOf"] = Time(now.EvaluatedAt),
             ["affectedInstallations"] = Content(affected with { Rows = [.. affected.Rows.Take(10)] }, names, link),
             ["openAlerts"] = total,
