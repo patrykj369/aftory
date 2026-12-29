@@ -161,7 +161,7 @@ public sealed class ConnectTests : IDisposable
         var project = NodeProject.Read(Write("package.json", packageJson));
         Assert.NotNull(project);
         var plan = await project.PlanAsync(CancellationToken.None);
-        return Encoding.UTF8.GetString(plan.Single(c => c.Path == Path.Combine(_dir.FullName, file.Replace('/', Path.DirectorySeparatorChar))).Content!);
+        return Encoding.UTF8.GetString(plan.Single(c => Path.GetFullPath(c.Path) == Path.GetFullPath(file, _dir.FullName)).Content!);
     }
 
     [Fact]

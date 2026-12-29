@@ -98,6 +98,11 @@ public partial class AiGatewayTests
         Assert.StartsWith("installation-", row["installation"]!.GetValue<string>(), StringComparison.Ordinal);
         Assert.Equal($"https://aftory.example.test/installations/{w.NorthProd}", row["link"]!.GetValue<string>());
 
+        // A customer known to be affected is urgent also without an alert or a campaign (PSCP-170).
+        var urgent = (await AskAssistantAsync(assistant, "what_needs_attention")).Answer!;
+        Assert.Equal(screen["found"]!.GetValue<int>(), urgent["affectedInstallations"]!["found"]!.GetValue<int>());
+        Assert.Contains(urgent["affectedInstallations"]!["rows"]!.AsArray(), r => r!["installationId"]!.GetValue<string>() == w.NorthProd.ToString());
+
         // Not one name in any answer. Asking for a name the person typed returns the id, and still not the name.
         string[] names = ["Northwind", "Contoso", "north-prod", "north-old", "contoso", "Lab App", "lab-app", "cust-n", "hunter2"];
         var (found, foundText) = await AskAssistantAsync(assistant, "find_records", new { text = "northwind" });

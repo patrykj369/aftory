@@ -10,6 +10,7 @@ using Aftory.Domain.Products;
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
+using Microsoft.EntityFrameworkCore.Query.SqlExpressions;
 
 namespace Aftory.Infrastructure.Persistence;
 
@@ -192,6 +193,9 @@ public sealed class AftoryDbContext(DbContextOptions<AftoryDbContext> options, I
         ArgumentNullException.ThrowIfNull(modelBuilder);
         modelBuilder.HasDefaultSchema(Schema);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AftoryDbContext).Assembly);
+        modelBuilder.HasDbFunction(typeof(SqlPattern).GetMethod(nameof(SqlPattern.Plain))!).HasTranslation(args => new SqlFunctionExpression("translate",
+            [args[0], new SqlConstantExpression(SqlPattern.Accented, args[0].TypeMapping), new SqlConstantExpression(SqlPattern.Unaccented, args[0].TypeMapping)],
+            nullable: true, argumentsPropagateNullability: [true, false, false], typeof(string), args[0].TypeMapping));
 
         foreach (var entity in modelBuilder.Model.GetEntityTypes().Where(e => typeof(ITenantOwned).IsAssignableFrom(e.ClrType)))
         {

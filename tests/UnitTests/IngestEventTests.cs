@@ -14,9 +14,9 @@ public class IngestEventTests
 
     private static string FixturePath(string name) => Path.Combine(AppContext.BaseDirectory, "fixtures", "events", name);
 
-    public static TheoryData<string> ValidFixtures() => [.. Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "fixtures", "events"), "ingest-*.json").Select(f => Path.GetFileName(f))];
+    public static TheoryData<string> ValidFixtures() => new(Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "fixtures", "events"), "ingest-*.json").Select(f => Path.GetFileName(f)));
 
-    public static TheoryData<string> InvalidFixtures() => [.. Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "fixtures", "events"), "event-*.json").Select(f => Path.GetFileName(f))];
+    public static TheoryData<string> InvalidFixtures() => new(Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "fixtures", "events"), "event-*.json").Select(f => Path.GetFileName(f)));
 
     internal static JsonObject Runtime() => new()
     {

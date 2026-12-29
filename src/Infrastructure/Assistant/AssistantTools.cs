@@ -49,10 +49,10 @@ public sealed class AssistantTools(DataQuestions questions, RecordSearch search,
     public static IReadOnlyList<AssistantTool> All { get; } =
     [
         new("find_records", "Find records by name",
-            "Finds customers, installations, products, releases, campaigns and vulnerabilities by a part of their name, and returns the ids the other tools take. Use it first when the person names a customer, a product or an installation. It says nothing about security.",
+            "Finds customers, installations, products, releases, campaigns and vulnerabilities by a part of their name, whatever its case and accents, and returns the ids the other tools take. Use it first when the person names a customer, a product or an installation. When nothing matches, try one distinctive word or its beginning, because people inflect names. It says nothing about security.",
             [new("text", "A part of the name, 2 to 100 characters.", Required: true)]),
         new("what_needs_attention", "What needs attention now",
-            "The most urgent open security alerts, the remediation campaigns that need someone with the state of their installations, evidence that expires within 7 days, and how many vulnerabilities nobody has assessed yet. Use it for questions such as \"what is most urgent today\".",
+            "The customers that run a release assessed as affected, the most urgent open security alerts, the remediation campaigns that need someone with the state of their installations, evidence that expires within 7 days, and how many vulnerabilities nobody has assessed yet. Use it for questions such as \"what is most urgent today\".",
             []),
         new(DataQuestionKeys.AffectedCustomers, "Affected customers",
             "Which customers and installations run a release assessed as affected by a vulnerability, without a confirmed fix. Without a vulnerability it covers every one a person assessed as affecting a release.",
@@ -214,6 +214,8 @@ public sealed class AssistantTools(DataQuestions questions, RecordSearch search,
         var (open, total) = await alerts.AlertsAsync([AlertState.New, AlertState.Acknowledged], null, null, null, 10, ct);
         var now = await overview.GetAsync(ct);
         var known = await vulnerabilities.GetAsync(new VulnerabilityListQuery(), 0, 1, ct);
+        // A confirmed problem at a customer has no alert once assessed and no campaign until somebody starts one, so it is asked for by itself.
+        var affected = (await questions.AnswerAsync(DataQuestionKeys.AffectedCustomers, new DataQuestionScope(null, null, null, null, null), ct)).Answer!;
         var alertRows = new JsonArray([.. open.Select(a =>
         {
             var item = new JsonObject
@@ -271,8 +273,9 @@ public sealed class AssistantTools(DataQuestions questions, RecordSearch search,
         })]);
         return new(new JsonObject
         {
-            ["answer"] = $"{total} open alerts, {now.Campaigns.Count} campaigns that need someone, {known.ToAssess} vulnerabilities with a release nobody has assessed yet.",
+            ["answer"] = $"{affected.Found} installations run a release assessed as affected without a confirmed fix, and for {affected.Undecided} more nobody knows yet. {total} open alerts, {now.Campaigns.Count} campaigns that need someone, {known.ToAssess} vulnerabilities with a release nobody has assessed yet.",
             ["asOf"] = Time(now.EvaluatedAt),
+            ["affectedInstallations"] = Content(affected with { Rows = [.. affected.Rows.Take(10)] }, names, link),
             ["openAlerts"] = total,
             ["alerts"] = alertRows,
             ["campaignsThatNeedSomeone"] = now.Campaigns.Count,

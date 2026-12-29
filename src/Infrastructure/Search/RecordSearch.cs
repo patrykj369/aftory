@@ -42,13 +42,15 @@ public sealed class RecordSearch(AftoryDbContext db)
     public async Task<IReadOnlyList<FoundRecords>> FindAsync(string text, CancellationToken ct)
     {
         var pattern = SqlPattern.Holding(text);
-        var starts = SqlPattern.Starting(text);
+        // Names are compared without accents: people leave them out when they type, and so do assistants.
+        var plain = SqlPattern.Plain(pattern);
+        var starts = SqlPattern.Plain(SqlPattern.Starting(text));
         List<FoundRecords> found = [];
 
         // What starts with the text comes before what only holds it, then by name.
         async Task Add(RecordKind kind, IQueryable<Row> rows)
         {
-            var page = await rows.OrderByDescending(r => EF.Functions.ILike(r.Title, starts, SqlPattern.Escape)).ThenBy(r => r.Title).ThenBy(r => r.Id).Take(PerKind).ToListAsync(ct);
+            var page = await rows.OrderByDescending(r => EF.Functions.ILike(SqlPattern.Plain(r.Title), starts, SqlPattern.Escape)).ThenBy(r => r.Title).ThenBy(r => r.Id).Take(PerKind).ToListAsync(ct);
             if (page.Count > 0)
             {
                 var total = page.Count < PerKind ? page.Count : await rows.CountAsync(ct);
@@ -66,7 +68,7 @@ public sealed class RecordSearch(AftoryDbContext db)
             }));
         await Add(RecordKind.Installation, db.Installations.AsNoTracking()
             .Where(i => EF.Functions.ILike(i.ExternalId, pattern, SqlPattern.Escape) || db.Nodes.Any(n => n.InstallationId == i.Id && EF.Functions.ILike(n.ExternalId, pattern, SqlPattern.Escape))
-                || db.Customers.Any(c => c.Id == i.CustomerId && EF.Functions.ILike(c.Name, pattern, SqlPattern.Escape)))
+                || db.Customers.Any(c => c.Id == i.CustomerId && EF.Functions.ILike(SqlPattern.Plain(c.Name), plain, SqlPattern.Escape)))
             .Select(i => new Row
             {
                 Id = i.Id.ToString(),
@@ -75,10 +77,10 @@ public sealed class RecordSearch(AftoryDbContext db)
                 Second = db.Products.Where(p => p.Id == i.ProductId).Select(p => p.Name).FirstOrDefault(),
             }));
         await Add(RecordKind.Customer, db.Customers.AsNoTracking()
-            .Where(c => EF.Functions.ILike(c.Name, pattern, SqlPattern.Escape) || EF.Functions.ILike(c.ExternalId, pattern, SqlPattern.Escape))
+            .Where(c => EF.Functions.ILike(SqlPattern.Plain(c.Name), plain, SqlPattern.Escape) || EF.Functions.ILike(c.ExternalId, pattern, SqlPattern.Escape))
             .Select(c => new Row { Id = c.Id.ToString(), Title = c.Name, First = c.ExternalId }));
         await Add(RecordKind.Product, db.Products.AsNoTracking()
-            .Where(p => EF.Functions.ILike(p.Name, pattern, SqlPattern.Escape) || EF.Functions.ILike(p.ExternalId, pattern, SqlPattern.Escape))
+            .Where(p => EF.Functions.ILike(SqlPattern.Plain(p.Name), plain, SqlPattern.Escape) || EF.Functions.ILike(p.ExternalId, pattern, SqlPattern.Escape))
             .Select(p => new Row { Id = p.Id.ToString(), Title = p.Name, First = p.ExternalId }));
         await Add(RecordKind.Release, db.Releases.AsNoTracking()
             .Where(r => EF.Functions.ILike(r.ExternalId, pattern, SqlPattern.Escape) || EF.Functions.ILike(r.VersionLabel, pattern, SqlPattern.Escape))
@@ -90,7 +92,7 @@ public sealed class RecordSearch(AftoryDbContext db)
                 Second = r.VersionLabel,
             }));
         await Add(RecordKind.Campaign, db.Campaigns.AsNoTracking()
-            .Where(c => EF.Functions.ILike(c.Title, pattern, SqlPattern.Escape) || db.Vulnerabilities.Any(v => v.Id == c.VulnerabilityId && EF.Functions.ILike(v.Identifier, pattern, SqlPattern.Escape)))
+            .Where(c => EF.Functions.ILike(SqlPattern.Plain(c.Title), plain, SqlPattern.Escape) || db.Vulnerabilities.Any(v => v.Id == c.VulnerabilityId && EF.Functions.ILike(v.Identifier, pattern, SqlPattern.Escape)))
             .Select(c => new Row
             {
                 Id = c.Id.ToString(),

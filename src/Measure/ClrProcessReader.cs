@@ -213,9 +213,9 @@ public sealed class ClrProcessReader : IProcessReader
 
     private static string RuntimeName(ClrInfo clr, string runtimeDirectory)
     {
-        // Outside Windows ClrMD reports 0.0. The shared runtime's directory is named after its version; a self-contained
-        // application has the version in the core library it brings along.
-        var version = clr.Version.Major > 0 ? clr.Version.ToString()
+        // What ClrMD reports is the version of a file: "10.0.926.27113" for .NET 10.0.9 on Windows, 0.0 elsewhere. The shared
+        // runtime's directory is named after its version; a self-contained application has it in the core library it brings along.
+        var version = clr.Flavor == ClrFlavor.Desktop ? clr.Version.ToString()
             : IsSelfContained(clr, runtimeDirectory) ? CoreLibraryVersion(runtimeDirectory)
             : Path.GetFileName(runtimeDirectory);
         return (clr.Flavor == ClrFlavor.Desktop ? $".NET Framework {version}" : $".NET {version}").TrimEnd();
