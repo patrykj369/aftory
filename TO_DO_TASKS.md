@@ -53,7 +53,7 @@ Bez stałych cykli wydań: funkcje powstają po kolei, każda jako osobne zadani
 
 | ID | P | Zadanie | Zależności | AC / wymagania |
 |---|---|---|---|---|
-| PSCP-170 | P1 | Poprawki po próbie na prawdziwym Windowsie: aftory-connect dla Node.js, „co najpilniejsze” dla asystenta AI, wyszukiwanie bez znaków diakrytycznych | 165, 168, 139 | Prośba właściciela o testy i poprawki, 2026-12-29. [docs/107](docs/107_CONNECT_PRODUCT.md) §7, [docs/111](docs/111_AI_ASSISTANT_MCP.md) §8. Otwarte: pełna rozmowa z modelem i duży prawdziwy projekt |
+| PSCP-170 | P1 | Poprawki po próbie na prawdziwym Windowsie: aftory-connect dla Node.js, „co najpilniejsze” dla asystenta AI, wyszukiwanie bez znaków diakrytycznych, podpowiedź dla Dockerfile | 165, 168, 139 | Prośba właściciela o testy i poprawki, 2026-12-29. [docs/107](docs/107_CONNECT_PRODUCT.md) §7, [docs/111](docs/111_AI_ASSISTANT_MCP.md) §8. Otwarte: pełna rozmowa z modelem |
 
 
 Wszystkie pozycje M6 z 2026-12-10 są w DONE_TASKS.md (ostatnia PSCP-089, 2026-12-15). Sekcja P1 funkcji jest zamknięta (PSCP-064 w DONE, 2026-12-16). 2026-12-17 właściciel wybrał PSCP-070/071 (design system w aplikacji, docs/63); etap 1 scalony (PR #66), etapy 2–4 w PR #67; oba wiersze są w DONE_TASKS.md.
