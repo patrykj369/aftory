@@ -327,6 +327,15 @@ public class CrossTenantSweepTests(PostgresApiFactory factory) : IClassFixture<P
         ids["secret:customer-file"] = (await Json(await admin.PostAsJsonAsync(U($"/api/v1/customers/{customer}/customer-view/export"),
             new { includeSbom = true, includeVex = true })))["code"]!.GetValue<string>();
 
+        // PSCP-169: a list from B's customer and the reply to it.
+        using (var list = new ByteArrayContent(System.Text.Encoding.UTF8.GetBytes($"cve,package\nCVE-2026-20001,{Marker} library\n")))
+        {
+            list.Headers.ContentType = new("application/octet-stream");
+            ids["customer-scans:scanId"] = Id(await Json(await admin.PostAsync(U($"/api/v1/customer-scans?customerId={customer}&title={Marker}"), list), HttpStatusCode.Created));
+        }
+
+        ids["customer-scan-replies:replyId"] = Id(await Json(await admin.PostAsync(U($"/api/v1/customer-scans/{ids["customer-scans:scanId"]}/replies"), null)));
+
         ids["fleet-report-schedules:scheduleId"] = Id(await Json(await admin.PostAsJsonAsync(U("/api/v1/fleet-report-schedules"),
             new { name = $"{Marker} weekly", productId = product, cadence = "weekly", timeOfDay = "07:00", dayOfWeek = 1, timeZone = "Europe/Warsaw" }),
             HttpStatusCode.Created));

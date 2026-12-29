@@ -58,6 +58,8 @@ public sealed class AuditObjects(AftoryDbContext db)
             .Join(db.Customers, x => x.CustomerId, c => c.Id, (x, c) => new Row(x.Id, c.Name, c.Id))),
         ["customer_access_link"] = new("customer", (db, ids) => db.Set<CustomerAccessLink>().Where(x => ids.Contains(x.Id))
             .Join(db.Customers, x => x.CustomerId, c => c.Id, (x, c) => new Row(x.Id, c.Name + ": " + x.Label, c.Id))),
+        ["customer_scan"] = new("customer_scan", (db, ids) => db.CustomerScans.Where(x => ids.Contains(x.Id))
+            .Join(db.Customers, x => x.CustomerId, c => c.Id, (x, c) => new Row(x.Id, c.Name + ": " + x.Title, x.Id))),
         // The customer, never the person: contact data stays where it is managed and can be erased (docs/70).
         ["customer_contact"] = new("customer", (db, ids) => db.Set<CustomerSecurityContact>().Where(x => ids.Contains(x.Id))
             .Join(db.Customers, x => x.CustomerId, c => c.Id, (x, c) => new Row(x.Id, c.Name, c.Id))),

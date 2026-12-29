@@ -34,6 +34,10 @@ Zmieniają się tylko słowa na ekranie. Kody w API, JSON i CSV, nazwy w modelu 
 | `not_seen` | Niezaładowana w pomiarach | Not loaded in measurements | nieużywana |
 | `assistant access`, program przez MCP | Asystent AI | AI assistant | (nowe; pomoc AI w samym Aftory to „AI”) |
 | token o zakresie `assistant` | Klucz (asystenta) | Key | (nowe) |
+| `customer_scan` | Skan klienta, lista od klienta | Customer’s scan, list | raport klienta |
+| `customer_scan_reply` | Odpowiedź | Reply | |
+| `checking` (odpowiedź na skan) | Sprawdzamy | Being checked | |
+| `not_included` | Nie ma jej w produkcie | Not part of the product | |
 | `verified_observation` | Potwierdzona wersja | Confirmed version | Zweryfikowany runtime |
 | grupa stanów nierozstrzygniętych | Do sprawdzenia | Needs verification | Brakuje informacji |
 | `not_affected` | Niepodatna | Not affected | Nie dotyczy |

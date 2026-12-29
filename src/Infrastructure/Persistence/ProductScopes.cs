@@ -79,6 +79,8 @@ public static class ProductScopes
         new("customer_access_links", ProductScopeKind.Unrestricted),
         new("customer_communications", ProductScopeKind.Product),
         new("customer_evidence_packs", ProductScopeKind.Unrestricted),
+        new("customer_scan_replies", ProductScopeKind.Unrestricted),
+        new("customer_scans", ProductScopeKind.Unrestricted),
         new("customer_security_contacts", ProductScopeKind.Related, Reason: "the customer"),
         new("customers", ProductScopeKind.Related, Reason: "an installation of a visible product"),
         new("dependency_track_connections", ProductScopeKind.Shared, Reason: "the address of the server; only whole-organisation paths show it"),

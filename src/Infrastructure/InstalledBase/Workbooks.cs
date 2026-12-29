@@ -45,13 +45,51 @@ public static class Workbooks
         try
         {
             using var zip = new ZipArchive(new MemoryStream(content, writable: false), ZipArchiveMode.Read);
-            var sheet = FirstSheet(zip);
-            return ReadSheet(sheet, SharedStrings(zip), columns, maxRows);
+            return ReadSheet(SheetParts(zip).First(), SharedStrings(zip), columns, maxRows, formulas: false);
         }
         catch (Exception e) when (e is InvalidDataException or XmlException or FormatException or OverflowException or NotSupportedException)
         {
             throw new InvalidWorkbookException("The workbook is damaged or not an .xlsx file.", e);
         }
+    }
+
+    /// <summary>
+    /// Every sheet of a workbook somebody else made, in order. A cell with a formula gives the value Excel stored beside it;
+    /// the formula itself is never evaluated.
+    /// </summary>
+    public static List<List<List<string>>> ReadSheets(byte[] content, int columns, int maxRows, int maxSheets)
+    {
+        try
+        {
+            using var zip = new ZipArchive(new MemoryStream(content, writable: false), ZipArchiveMode.Read);
+            var shared = SharedStrings(zip);
+            return [.. SheetParts(zip).Take(maxSheets).Select(s => ReadSheet(s, shared, columns, maxRows, formulas: true).Select(r => r.Cells).ToList())];
+        }
+        catch (Exception e) when (e is InvalidDataException or XmlException or FormatException or OverflowException or NotSupportedException)
+        {
+            throw new InvalidWorkbookException("The workbook is damaged or not an .xlsx file.", e);
+        }
+    }
+
+    /// <summary>A workbook with one sheet of text: a header that stays in view, a filter, and rows that wrap.</summary>
+    public static byte[] Table(string title, IReadOnlyList<(string Header, int Width)> columns, IReadOnlyList<string[]> rows)
+    {
+        var xml = new StringBuilder(SheetStart);
+        xml.Append("<cols>");
+        foreach (var (index, (_, width)) in columns.Index())
+        {
+            xml.Append(CultureInfo.InvariantCulture, $"<col min=\"{index + 1}\" max=\"{index + 1}\" width=\"{width}\" customWidth=\"1\"/>");
+        }
+
+        xml.Append("</cols><sheetData>");
+        Row(xml, 1, columns.Select(c => (c.Header, 2)));
+        for (var i = 0; i < rows.Count; i++)
+        {
+            Row(xml, i + 2, rows[i].Select(c => (c.Length > MaxCellCharacters ? c[..MaxCellCharacters] : c, 4)));
+        }
+
+        xml.Append(CultureInfo.InvariantCulture, $"</sheetData><autoFilter ref=\"A1:{ColumnName(columns.Count - 1)}{rows.Count + 1}\"/></worksheet>");
+        return Package([(title, xml.ToString())]);
     }
 
     /// <summary>An empty template: the columns on the first sheet, what each one means on the second.</summary>
@@ -65,38 +103,44 @@ public static class Workbooks
             _ => w.T("Servers", "Serwery"),
         };
 
+        return Package([(title, DataSheet(spec, maxRows, w)), (w.T("About the columns", "Opis kolumn"), AboutSheet(spec, w))]);
+    }
+
+    private static byte[] Package(IReadOnlyList<(string Title, string Xml)> sheets)
+    {
         using var output = new MemoryStream();
         using (var zip = new ZipArchive(output, ZipArchiveMode.Create, leaveOpen: true))
         {
             void Part(string name, string xml)
             {
-                using var stream = zip.CreateEntry(name).Open();
-                stream.Write(Encoding.UTF8.GetBytes(Declaration + xml));
+                using var writer = new StreamWriter(zip.CreateEntry(name).Open(), new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+                writer.Write(Declaration);
+                writer.Write(xml);
             }
 
             const string types = "application/vnd.openxmlformats-officedocument.spreadsheetml.";
+            string Each(Func<int, string, string> part) => string.Concat(sheets.Select((s, i) => part(i + 1, s.Title)));
             Part("[Content_Types].xml",
                 "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">"
                 + "<Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>"
                 + "<Default Extension=\"xml\" ContentType=\"application/xml\"/>"
                 + $"<Override PartName=\"/xl/workbook.xml\" ContentType=\"{types}sheet.main+xml\"/>"
-                + $"<Override PartName=\"/xl/worksheets/sheet1.xml\" ContentType=\"{types}worksheet+xml\"/>"
-                + $"<Override PartName=\"/xl/worksheets/sheet2.xml\" ContentType=\"{types}worksheet+xml\"/>"
+                + Each((n, _) => $"<Override PartName=\"/xl/worksheets/sheet{n}.xml\" ContentType=\"{types}worksheet+xml\"/>")
                 + $"<Override PartName=\"/xl/styles.xml\" ContentType=\"{types}styles+xml\"/></Types>");
             Part("_rels/.rels",
                 $"<Relationships xmlns=\"{PackageRelationships}\"><Relationship Id=\"rId1\" Type=\"{OfficeRelationships}/officeDocument\" Target=\"xl/workbook.xml\"/></Relationships>");
             Part("xl/workbook.xml",
                 $"<workbook xmlns=\"{Main}\" xmlns:r=\"{OfficeRelationships}\"><sheets>"
-                + $"<sheet name=\"{Text(title)}\" sheetId=\"1\" r:id=\"rId1\"/>"
-                + $"<sheet name=\"{Text(w.T("About the columns", "Opis kolumn"))}\" sheetId=\"2\" r:id=\"rId2\"/></sheets></workbook>");
+                + Each((n, title) => $"<sheet name=\"{Text(title)}\" sheetId=\"{n}\" r:id=\"rId{n}\"/>") + "</sheets></workbook>");
             Part("xl/_rels/workbook.xml.rels",
                 $"<Relationships xmlns=\"{PackageRelationships}\">"
-                + $"<Relationship Id=\"rId1\" Type=\"{OfficeRelationships}/worksheet\" Target=\"worksheets/sheet1.xml\"/>"
-                + $"<Relationship Id=\"rId2\" Type=\"{OfficeRelationships}/worksheet\" Target=\"worksheets/sheet2.xml\"/>"
-                + $"<Relationship Id=\"rId3\" Type=\"{OfficeRelationships}/styles\" Target=\"styles.xml\"/></Relationships>");
+                + Each((n, _) => $"<Relationship Id=\"rId{n}\" Type=\"{OfficeRelationships}/worksheet\" Target=\"worksheets/sheet{n}.xml\"/>")
+                + $"<Relationship Id=\"rId{sheets.Count + 1}\" Type=\"{OfficeRelationships}/styles\" Target=\"styles.xml\"/></Relationships>");
             Part("xl/styles.xml", Styles);
-            Part("xl/worksheets/sheet1.xml", DataSheet(spec, maxRows, w));
-            Part("xl/worksheets/sheet2.xml", AboutSheet(spec, w));
+            foreach (var (index, (_, xml)) in sheets.Index())
+            {
+                Part($"xl/worksheets/sheet{index + 1}.xml", xml);
+            }
         }
 
         return output.ToArray();
@@ -198,12 +242,13 @@ public static class Workbooks
         IgnoreProcessingInstructions = true,
     });
 
-    private static ZipArchiveEntry FirstSheet(ZipArchive zip)
+    /// <summary>The worksheets in the order Excel shows them, looked up one by one: an import needs only the first.</summary>
+    private static IEnumerable<ZipArchiveEntry> SheetParts(ZipArchive zip)
     {
-        string? id = null;
+        var ids = new List<string>();
         using (var reader = Open(zip.GetEntry("xl/workbook.xml") ?? throw new InvalidDataException("No workbook part.")))
         {
-            while (id is null && reader.Read())
+            while (reader.Read())
             {
                 if (reader.NodeType == XmlNodeType.Element && reader.LocalName == "sheet")
                 {
@@ -212,26 +257,34 @@ public static class Workbooks
                     {
                         if (reader.LocalName == "id" && reader.NamespaceURI.Length > 0)
                         {
-                            id = reader.Value;
+                            ids.Add(reader.Value);
                         }
                     }
                 }
             }
         }
 
+        var targets = new Dictionary<string, string>(StringComparer.Ordinal);
         using (var reader = Open(zip.GetEntry("xl/_rels/workbook.xml.rels") ?? throw new InvalidDataException("No workbook relationships.")))
         {
             while (reader.Read())
             {
-                if (reader.NodeType == XmlNodeType.Element && reader.LocalName == "Relationship" && id is not null && reader.GetAttribute("Id") == id
+                if (reader.NodeType == XmlNodeType.Element && reader.LocalName == "Relationship" && reader.GetAttribute("Id") is { } id
                     && reader.GetAttribute("Target") is { } target)
                 {
-                    return zip.GetEntry(target.StartsWith('/') ? target[1..] : $"xl/{target}") ?? throw new InvalidDataException("The first sheet is missing.");
+                    targets[id] = target;
                 }
             }
         }
 
-        throw new InvalidDataException("The workbook has no sheet.");
+        if (ids.Count == 0)
+        {
+            throw new InvalidDataException("The workbook has no sheet.");
+        }
+
+        return ids.Select(id => targets.TryGetValue(id, out var target) && zip.GetEntry(target.StartsWith('/') ? target[1..] : $"xl/{target}") is { } part
+            ? part
+            : throw new InvalidDataException("A sheet is missing."));
     }
 
     private static List<string> SharedStrings(ZipArchive zip)
@@ -292,7 +345,7 @@ public static class Workbooks
         text.Append(value);
     }
 
-    private static List<(int Number, List<string> Cells)> ReadSheet(ZipArchiveEntry sheet, List<string> shared, int columns, int maxRows)
+    private static List<(int Number, List<string> Cells)> ReadSheet(ZipArchiveEntry sheet, List<string> shared, int columns, int maxRows, bool formulas)
     {
         var rows = new List<(int Number, List<string> Cells)>();
         using var reader = Open(sheet);
@@ -331,7 +384,7 @@ public static class Workbooks
             {
                 var index = reader.GetAttribute("r") is { } reference ? ColumnIndex(reference) : next;
                 next = index + 1;
-                var value = CellValue(reader, shared);
+                var value = CellValue(reader, shared, formulas);
                 if (index < columns)
                 {
                     cells[index] = value;
@@ -347,8 +400,8 @@ public static class Workbooks
         return rows;
     }
 
-    /// <summary>The value as stored: text, or a number the way Excel keeps it. A formula becomes "=", which the import refuses.</summary>
-    private static string CellValue(XmlReader reader, List<string> shared)
+    /// <summary>The value as stored: text, or a number the way Excel keeps it. A formula becomes "=", which the import refuses, unless its stored value is asked for.</summary>
+    private static string CellValue(XmlReader reader, List<string> shared, bool formulas)
     {
         var type = reader.GetAttribute("t");
         if (reader.IsEmptyElement)
@@ -377,7 +430,7 @@ public static class Workbooks
             }
         }
 
-        if (formula)
+        if (formula && !formulas)
         {
             return "=";
         }

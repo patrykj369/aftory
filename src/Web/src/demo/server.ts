@@ -91,7 +91,7 @@ const narrowing: { path: RegExp; fields: Record<string, (item: Item, wanted: str
     fields: { q: holds, severity: (v, wanted) => (v.severity ?? 'unknown') === wanted, exploited: (v) => Boolean((v.exploitation as Item | null)?.kev) },
   },
   { path: /^(customers|products)$/, fields: { q: (i, wanted) => says(wanted, i.name, i.externalId) } },
-  { path: /^installations$/, fields: { status: is('status') } },
+  { path: /^installations$/, fields: { status: is('status'), productId: is('productId') } },
   {
     path: /^releases\/[^/]+\/findings$/,
     fields: { severity: is('severity'), state: (f, wanted) => (f.notReportedSince === null) === (wanted === 'reported'), q: holds },
@@ -242,6 +242,10 @@ export function createServer(recording: Recording, locale: () => Locale, now: ()
     }
     // Nobody in the invented company entered a version by hand; its servers are measured.
     if (found === undefined && /^installations\/[^/]+\/declared-versions$/.test(path)) return { status: 200, body: { items: [] } };
+    // A vulnerability nobody has assessed in a release has an empty history.
+    const unassessed = found === undefined && /^(releases\/[^/]+)\/assessments\/([^/]+)$/.exec(path);
+    if (unassessed && kept.has(unassessed[1] ?? ''))
+      return { status: 200, body: { vulnerabilityId: decodeURIComponent(unassessed[2] ?? ''), latestRevision: 0, revisions: [] } };
     if (found === undefined) return files.test(path) ? { status: 404, refused: 'file' } : { status: 404 };
     if (narrow.length === 0 && !params.has('limit') && !order && !reverse) return { status: 200, body: found };
 

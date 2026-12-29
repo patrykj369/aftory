@@ -177,6 +177,7 @@ app.MapJiraEndpoints();
 app.MapWebhookEndpoints();
 app.MapApiTokenEndpoints();
 app.MapCustomerViewEndpoints();
+app.MapCustomerScanEndpoints();
 app.MapPipelineEndpoints();
 
 await app.RunAsync();

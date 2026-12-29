@@ -84,6 +84,7 @@ export const menuGroups: MenuGroup[] = [
   {
     key: 'nav.group.inform',
     entries: [
+      { key: 'nav.customerScans', href: '/customer-scans', prefixes: ['/customer-scans/'], icon: 'scans' },
       { key: 'nav.customerNotices', href: '/customer-notices', prefixes: ['/customer-notices/'], icon: 'notices' },
       { key: 'nav.publicAdvisories', href: '/public-advisories', prefixes: ['/public-advisories/'], icon: 'advisories' },
       {
@@ -159,7 +160,7 @@ export const settingsEntry: MenuEntry = { key: 'nav.settings', href: '/settings'
 
 /** Screens about the organisation as a whole, which nobody limited to chosen products can open (PSCP-149, docs/104). */
 const wholeOrganisation = [
-  /^\/(flows|integrations|offline-reports|vulnerability-reports|administration)(\/|$)/,
+  /^\/(customer-scans|flows|integrations|offline-reports|vulnerability-reports|administration)(\/|$)/,
   /^\/installations\/import$/,
   /^\/products\/[^/]+\/connect$/,
   /^\/customers\/[^/]+\/customer-view$/,

@@ -147,6 +147,16 @@ export function CustomerDetail({ tenant, customerId, client = baseApi }: { tenan
           {/* Both speak to the customer about every product they have. */}
           {!isLimited(tenant) && (
             <>
+              <section className="panel" aria-labelledby="customer-scans-title">
+                <h2 id="customer-scans-title">{t('nav.customerScans')}</h2>
+                <p className="hint">{t('scans.lead')}</p>
+                <div>
+                  <Link href={`/customer-scans?customerId=${c.id}`} className="button-secondary">
+                    {t(canEditRegistry(tenant) ? 'scans.add' : 'scans.list')}
+                  </Link>
+                </div>
+              </section>
+
               <CustomerAccessPanel tenant={tenant} customerId={c.id} customerExternalId={c.externalId} archived={archived} />
 
               <EvidencePackPanel tenant={tenant} customerId={c.id} />

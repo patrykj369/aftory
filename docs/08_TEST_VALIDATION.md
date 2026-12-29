@@ -97,6 +97,9 @@ Firma, która używa Aftory poza zakresem PolyForm, potrzebuje licencji komercyj
 | T-MCP-03 | Rekordy innej organizacji i błędne argumenty | „Nie ma takiego rekordu”; błąd ze słowami, z którymi model może coś zrobić. |
 | T-MCP-04 | Audyt, limit 60 pytań na minutę, utrata członkostwa | Wpis przy każdym pytaniu bez wpisanego tekstu i klucza; potem 403. |
 | T-MCP-05 | Protokół MCP w wersji bezstanowej i wcześniejszych, sprzeczne nagłówki, śmieci | Odpowiedzi i kody zgodne ze specyfikacją. |
+| T-SCAN-01 | Pliki klientów: eksport z wierszem na maszynę, polskie nagłówki, stare kodowanie, Excel z tytułem, e-mail, JSON skanera, pliki uszkodzone i za duże | Jedna pozycja na wynik, bez nazw maszyn; nieczytelny plik mówi dlaczego. |
+| T-SCAN-02 | Kilka instalacji z różnym wynikiem, kilka możliwych wydań, różne nazwy tej samej biblioteki | Decyduje najgorsza instalacja, brak danych nigdy nie jest dobrą wiadomością, jedno wydanie dla największej liczby pozycji. |
+| T-SCAN-03 | Ocena zmieniona po wydaniu odpowiedzi, uzasadnienie wewnętrzne, próba zmiany zapisu | Dokument mówi to, co usłyszał klient; zmiana jest widoczna na ekranie; uzasadnienie nie wychodzi samo; baza odrzuca zmianę. |
 
 Dodatkowo mierzyć czas integracji referencyjnej aplikacji (roboczy cel ≤ 1 dzień roboczy), odsetek świeżych obserwacji w uzgodnionym zakresie, koszt utrzymania konektorów, regularność korzystania z Fleet Intelligence, TCO self-hosted oraz konwersję Community na płatne licencje. Zachować G3 i benchmark planera. Community nie liczy się jako sprzedaż. Cel CRA: mapa obowiązków i dowodów, ocena prawna zakresu i testy przed 11.12.2027, bez deklaracji zgodności.
 

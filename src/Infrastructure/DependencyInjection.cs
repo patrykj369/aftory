@@ -113,6 +113,8 @@ public static class DependencyInjection
         services.AddScoped<CustomerAccess.CustomerSnapshots>();
         services.AddScoped<CustomerAccess.CustomerAccessService>();
         services.AddScoped<CustomerAccess.CustomerViews>();
+        services.AddScoped<CustomerScans.ScanAnswers>();
+        services.AddScoped<CustomerScans.CustomerScanService>();
         services.AddSingleton(configuration.GetSection("Webhooks").Get<Notifications.WebhookOptions>() ?? new Notifications.WebhookOptions());
         services.AddSingleton<Notifications.WebhookTransport>();
         services.AddScoped<Notifications.WebhookNotifier>();

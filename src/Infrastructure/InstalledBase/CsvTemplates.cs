@@ -223,7 +223,7 @@ public static partial class CsvTemplates
 
     /// <summary>RFC 4180: quoted fields, doubled quotes, CRLF or LF; a leading BOM is ignored. Never evaluates content.</summary>
     /// <remarks>Excel separates CSV with ; where the comma is the decimal sign (Poland, Germany), so a header with ; and no comma is read that way.</remarks>
-    public static List<List<string>> Parse(string text)
+    public static List<List<string>> Parse(string text, char? separatedBy = null)
     {
         var rows = new List<List<string>>();
         var row = new List<string>();
@@ -231,7 +231,7 @@ public static partial class CsvTemplates
         var quoted = false;
         var src = text.StartsWith('﻿') ? text[1..] : text;
         var firstLine = src.AsSpan(0, src.AsSpan().IndexOfAny('\r', '\n') is var end and >= 0 ? end : src.Length);
-        var separator = firstLine.Contains(';') && !firstLine.Contains(',') ? ';' : ',';
+        var separator = separatedBy ?? (firstLine.Contains(';') && !firstLine.Contains(',') ? ';' : ',');
         for (var i = 0; i < src.Length; i++)
         {
             var c = src[i];
