@@ -7,7 +7,7 @@ Prośba właściciela 2026-12-29: śledzenie ruchu na stronie marketingowej, że
 
 ## 1. Narzędzie
 
-Umami 3.5.1 (MIT) na własnym serwerze, z własną bazą. To propozycja Claude; wybór właściciela jest w wątku projektu. Powody: dane nie wychodzą do obcej firmy, brak ciasteczek, brak opłat, a są źródła, kampanie, lejki, cele, ścieżki i powroty.
+Umami 3.5.1 (MIT) na własnym serwerze, z własną bazą. Decyzja właściciela 2026-12-29 (do wyboru były też Google Analytics 4 i Matomo). Powody: dane nie wychodzą do obcej firmy, brak ciasteczek, brak opłat, a są źródła, kampanie, lejki, cele, ścieżki i powroty.
 
 Strona nie ładuje skryptu Umami. Wysyła wizyty sama, przez opisany w dokumentacji Umami adres `POST /api/send` (`web/site/src/stats.ts`). Dlatego nagrania sesji, mapy cieplne, wydajność i błędy w panelu Umami zostają puste.
 
