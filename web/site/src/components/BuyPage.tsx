@@ -44,7 +44,7 @@ function Form({ offer, lang, renews }: { offer: Offer; lang: Lang; renews: { tok
   const sum = amounts(byYear ? yearly(month) : month, offer.vatPercent, buyer.country);
   const wrong = new Set(refused?.fields ?? []);
   const names = new Intl.DisplayNames([lang], { type: 'region' });
-  const set = (k: keyof Buyer, v: string) => { setBuyer((x) => ({ ...x, [k]: v })); setRefused((r) => (r?.fields ? { ...r, fields: r.fields.filter((f) => f !== k) } : r)); };
+  const set = (k: keyof Buyer, v: string) => { setBuyer((x) => ({ ...x, [k]: v })); setRefused((r) => { const left = r?.fields?.filter((f) => f !== k); return left?.length ? { ...r!, fields: left } : null; }); };
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();

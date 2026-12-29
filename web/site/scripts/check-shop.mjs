@@ -31,7 +31,11 @@ const open = async (opts = {}) => {
   page.on('request', (r) => { if (![SITE, SHOP].some((s) => r.url().startsWith(s)) && !/^(data|blob):/.test(r.url())) problems.push(`request to ${r.url()}`); });
   return page;
 };
-const shot = (page, name, fullPage = true) => process.env.SHOTS && page.screenshot({ path: `${process.env.SHOTS}/${name}.png`, fullPage });
+const shot = async (page, name, fullPage = true) => {
+  if (!process.env.SHOTS) return;
+  if (fullPage) { await page.evaluate(() => { document.activeElement?.blur(); window.scrollTo(0, 0); }); await page.waitForTimeout(700); }
+  await page.screenshot({ path: `${process.env.SHOTS}/${name}.png`, fullPage });
+};
 const fits = async (page, name) => check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `nothing sticks out: ${name}`);
 const fill = async (page, data) => { for (const [label, value] of Object.entries(data)) await page.getByLabel(label, { exact: true }).fill(value); };
 const FIRMA = { 'Nazwa firmy': 'Przykładowa Firma sp. z o.o.', NIP: '526-000-12-46', 'Ulica i numer': 'ul. Długa 5/12', 'Kod pocztowy': '00-238', 'Miejscowość': 'Warszawa', 'E-mail do klucza i faktur': 'it@firma.example' };
@@ -62,6 +66,7 @@ await page.getByRole('button', { name: 'Zamawiam i płacę' }).click();
 await page.getByText('Wpisz poprawny numer').waitFor();
 check(await page.locator('.buy__field small').count() === 1, 'the shop refuses a wrong NIP');
 await fill(page, FIRMA);
+check(await page.locator('.buy__error').count() === 0, 'the message goes away with the last correction');
 await shot(page, 'zakup');
 await page.getByRole('button', { name: 'Zamawiam i płacę' }).click();
 await page.waitForURL(`${SHOP}/test-pay/*`);
