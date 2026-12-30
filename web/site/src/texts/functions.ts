@@ -5,7 +5,7 @@ import type { Lang } from '../i18n';
 
 /** `id`: its picture is `close-<id>`, a panel of the real screen (scripts/screens.mjs) */
 export type Area = 'releases' | 'installations' | 'evidence' | 'vulnerabilities' | 'alerting' | 'fixing' | 'customers' | 'cra' | 'running';
-export type FunctionsText = { title: string; description: string; areas: { id: Area; name: string; items: [string, string][] }[]; more: string; docs: string };
+export type FunctionsText = { title: string; description: string; areas: { id: Area; name: string; items: [string, string][] }[]; docs: string };
 
 export const functions: Record<Lang, FunctionsText> = {
   en: {
@@ -27,6 +27,7 @@ export const functions: Record<Lang, FunctionsText> = {
       ] },
       { id: 'evidence', name: 'Evidence', items: [
         ['Libraries for your app', '.NET, Java, Python, Node.js, PHP, Go, Rust, C and C++. They report the code that was really loaded.'],
+        ['Systems', 'Linux, and Windows 11 for .NET, C and C++. Windows Server and IIS are not tested yet.'],
         ['Connecting a project', 'One program adds the library to a .NET or Node.js (npm) project, registers the build and takes the first measurement. It shows every change before you agree.'],
         ['Measurement by hand', 'For .NET processes, started once by an authorised person. The tool and the ready command are on the page of the installation.'],
         ['Signed offline reports', 'For servers with no connection to Aftory.'],
@@ -72,8 +73,7 @@ export const functions: Record<Lang, FunctionsText> = {
         ['Your AI assistant', 'Ask about customers and vulnerabilities in the assistant you already use, such as Claude (MCP). Read‑only and off by default; you decide whether it sees names.'],
       ] },
     ],
-    more: 'Tested on Linux. Also on Windows 11: the libraries for .NET, C and C++, the measurement by hand and the program that connects a project. Not tested yet on Windows Server or IIS, or with a live Jira, SMS gateway, Slack or Teams.',
-    docs: 'Documentation in the repository (Polish)',
+    docs: 'Documentation on GitHub (Polish)',
   },
   pl: {
     title: 'Funkcje',
@@ -94,6 +94,7 @@ export const functions: Record<Lang, FunctionsText> = {
       ] },
       { id: 'evidence', name: 'Dowody', items: [
         ['Biblioteki do aplikacji', '.NET, Java, Python, Node.js, PHP, Go, Rust, C i C++. Zgłaszają kod, który naprawdę został załadowany.'],
+        ['Systemy', 'Linux, a dla .NET, C i C++ także Windows 11. Windows Server i IIS jeszcze niesprawdzone.'],
         ['Podłączenie projektu', 'Jeden program dodaje bibliotekę do projektu .NET lub Node.js (npm), rejestruje build i robi pierwszy pomiar. Każdą zmianę pokazuje, zanim się zgodzisz.'],
         ['Pomiar ręczny', 'Dla procesów .NET, uruchamiany jednorazowo przez uprawnioną osobę. Narzędzie i gotowe polecenie są na stronie instalacji.'],
         ['Podpisane raporty offline', 'Dla serwerów bez połączenia z Aftory.'],
@@ -139,7 +140,6 @@ export const functions: Record<Lang, FunctionsText> = {
         ['Twój asystent AI', 'Pytaj o klientów i podatności w asystencie, którego już używasz, na przykład w Claude (MCP). Tylko odczyt, domyślnie wyłączone; Ty decydujesz, czy widzi nazwy.'],
       ] },
     ],
-    more: 'Sprawdzone na Linuksie. Na Windows 11 także biblioteki dla .NET, C i C++, pomiar ręczny i program do podłączania projektu. Jeszcze niesprawdzone na Windows Server i IIS ani z prawdziwą Jirą, bramką SMS, Slackiem i Teams.',
-    docs: 'Dokumentacja w repozytorium',
+    docs: 'Dokumentacja na GitHubie',
   },
 };

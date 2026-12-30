@@ -132,7 +132,7 @@ export function FunctionsPage() {
             </section>
           ))}
         </div>
-        <p className="areas__more">{f.more} <a href={`${REPO_URL}/tree/main/docs`}>{f.docs}</a></p>
+        <p className="areas__more"><a href={`${REPO_URL}/tree/main/docs`}>{f.docs}</a></p>
       </div>
     </Shell>
   );
