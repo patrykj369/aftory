@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Aftory API
-  version: 1.0.0-draft.83
+  version: 1.0.0-draft.84
   summary: Versioned HTTP contract of the Aftory platform (PSCP-004).
   description: |
     Contract-first description of the MVP API (docs/06 §3). `x-aftory-status` says whether an
@@ -2975,7 +2975,8 @@ paths:
       summary: >-
         Security alerts (PSCP-091, docs/69): one per advisory and product from open advisory matches, with the priority of
         the fixed policy (immediate: CVSS 9.0+, critical severity or KEV; high: CVSS 7.0+, high severity or EPSS percentile
-        0.95+; normal otherwise), most urgent first. An alert is not an assessment. Without `state`: new and acknowledged.
+        0.95+; normal otherwise). Order: open alerts before resolved ones; then those that still concern a customer; then the
+        priority, a missed deadline, the nearest deadline and the last change. An alert is not an assessment. Without `state`: new and acknowledged.
         Any role.
       x-aftory-status: implemented
       x-aftory-task: PSCP-091
@@ -7453,6 +7454,16 @@ paths:
           required: false
           description: Only installations that have to move (overdue, due, or end of support), most urgent first. Unknown is a gap, not backlog.
           schema: { type: boolean }
+        - name: vulnerabilities
+          in: query
+          required: false
+          description: Adds what is known about vulnerabilities to the totals and to every row (PSCP-172, docs/113). Costs more, so ask only when it is shown.
+          schema: { type: boolean, default: false }
+        - name: vulnerability
+          in: query
+          required: false
+          description: Only installations in this state; implies `vulnerabilities`.
+          schema: { $ref: '#/components/schemas/VulnerabilityStanding' }
         - { name: environment, in: query, required: false, schema: { enum: [production, staging, test, other] } }
         - name: q
           in: query
@@ -8461,6 +8472,7 @@ paths:
       x-aftory-task: PSCP-143
       parameters:
         - $ref: '#/components/parameters/Tenant'
+        - { name: campaignId, in: query, required: false, schema: { type: string, format: uuid }, description: 'One campaign alone (PSCP-172). `campaigns` is empty when it does not exist or is not running.' }
         - { name: allowCustomerContact, in: query, required: false, schema: { type: boolean, default: false } }
         - { name: allowOfflineReports, in: query, required: false, schema: { type: boolean, default: false } }
       responses:
@@ -8479,6 +8491,7 @@ paths:
         Create one task per check of the selection for this budget, each in the campaign it answers that is due first.
         A check with an open task reuses it. 409 when anything that decides the selection changed since the digest was
         read, or when no check fits the budget. Tasks never change any evidence state.
+        A member whose access is limited to products approves one campaign at a time; without `campaignId` the answer is 403.
       x-aftory-status: implemented
       x-aftory-task: PSCP-143
       parameters:
@@ -8492,6 +8505,7 @@ paths:
               additionalProperties: false
               required: [minutesBudget, inputDigest]
               properties:
+                campaignId: { type: [string, 'null'], format: uuid, description: The plan of this campaign alone; the digest must come from the same question. }
                 minutesBudget: { type: integer, minimum: 0 }
                 allowCustomerContact: { type: boolean, default: false }
                 allowOfflineReports: { type: boolean, default: false }
@@ -10729,11 +10743,28 @@ components:
       enum: [all_nodes_fresh, no_nodes_in_scope, node_stale, node_missing, node_conflict, node_unverified, single_release, nodes_unknown,
         rollout_within_policy, mixed_without_policy, mixed_outside_policy, rollout_deadline_passed, rollout_without_deadline, no_node_on_recommended]
 
+    VulnerabilityStanding:
+      enum: [affected, undecided, to_assess, none]
+      description: >-
+        An installation and every vulnerability known for its product, worst first (PSCP-172, docs/113). `undecided`: data is
+        missing, old or in conflict for at least one. `to_assess`: a release that runs there has a reported vulnerability
+        nobody assessed. `none`: everything reported or assessed is decided and none affects it, which is no proof that no
+        vulnerability exists.
+    InstallationStanding:
+      type: object
+      required: [state, affected, undecided, toAssess]
+      properties:
+        state: { $ref: '#/components/schemas/VulnerabilityStanding' }
+        affected: { type: array, items: { type: string }, description: Identifiers that affect the installation. }
+        undecided: { type: array, items: { type: string } }
+        toAssess: { type: integer, minimum: 0, description: Reported for what runs there and assessed by nobody. }
+
     InstallationFleet:
       type: object
       description: Orthogonal to vulnerability state; stale or missing evidence never counts as fixed or current (T-FLEET-03).
-      required: [installationId, freshness, consistency, supportState, updateState, reasons, nodesInScope, nodesFresh, releases, nodes, changes, history, algorithm, evidencePolicyRevision, evaluatedAt]
+      required: [installationId, freshness, consistency, supportState, updateState, reasons, nodesInScope, nodesFresh, releases, nodes, changes, history, vulnerabilities, algorithm, evidencePolicyRevision, evaluatedAt]
       properties:
+        vulnerabilities: { oneOf: [{ $ref: '#/components/schemas/InstallationStanding' }, { type: 'null' }] }
         installationId: { $ref: '#/components/schemas/Id' }
         freshness: { $ref: '#/components/schemas/Freshness' }
         consistency: { $ref: '#/components/schemas/Consistency' }
@@ -10824,7 +10855,7 @@ components:
                     context: { type: array, items: { type: string }, description: Where it belongs, such as the customer and the product of an installation. }
     Fleet:
       type: object
-      required: [installations, truncated, nodesInScope, nodesFresh, freshness, consistency, supportState, updateState, adoption, backlog, matching, items,
+      required: [installations, truncated, nodesInScope, nodesFresh, freshness, consistency, supportState, updateState, vulnerabilities, adoption, backlog, matching, items,
         nextCursor, algorithm, evidencePolicyRevision, evaluatedAt]
       properties:
         installations: { type: integer, minimum: 0, description: The denominator of every count below. }
@@ -10835,6 +10866,17 @@ components:
         consistency: { type: object, additionalProperties: { type: integer } }
         supportState: { type: object, additionalProperties: { type: integer } }
         updateState: { type: object, additionalProperties: { type: integer } }
+        vulnerabilities:
+          description: Null when the question did not ask for it.
+          oneOf:
+            - type: object
+              required: [installations, customers, considered, more]
+              properties:
+                installations: { type: object, description: Installations per state., additionalProperties: { type: integer } }
+                customers: { type: object, description: 'Customers per state, each once, by the worst of their installations.', additionalProperties: { type: integer } }
+                considered: { type: integer, minimum: 0, description: Vulnerabilities taken into account. }
+                more: { type: integer, minimum: 0, description: 'Vulnerabilities left out, because a product has more than 200.' }
+            - { type: 'null' }
         adoption:
           type: array
           description: Release adoption per product and channel. Nodes without current verified evidence are `nodesInScope - nodesKnown`.
@@ -10868,8 +10910,11 @@ components:
           type: array
           items:
             type: object
-            required: [installationId, installationExternalId, customer, product, freshness, consistency, supportState, updateState, reasons, nodesInScope, nodesFresh, environment, releases]
+            required: [installationId, installationExternalId, customer, product, freshness, consistency, supportState, updateState, reasons, nodesInScope, nodesFresh, environment, releases, vulnerabilities]
             properties:
+              vulnerabilities:
+                description: Null when the question did not ask for it.
+                oneOf: [{ $ref: '#/components/schemas/InstallationStanding' }, { type: 'null' }]
               installationId: { $ref: '#/components/schemas/Id' }
               installationExternalId: { type: string }
               customer: { type: object, properties: { id: { $ref: '#/components/schemas/Id' }, name: { type: string } } }
@@ -12571,8 +12616,21 @@ components:
         sender: { type: [string, 'null'], description: The From address of notices, when email is set up. }
     SecurityAlert:
       type: object
-      required: [id, vulnerabilityId, priority, priorityReasons, state, revision, releases, matched, candidates, kev, raisedAt, revisedAt, productId, productName, advisory, deadlines]
+      required: [id, vulnerabilityId, priority, priorityReasons, state, revision, releases, matched, candidates, kev, raisedAt, revisedAt, productId, productName, advisory, deadlines, customers]
       properties:
+        customers:
+          description: >-
+            Customers of the product seen through this vulnerability, each counted once by the worst of their installations
+            (PSCP-172, docs/113). Null for a resolved alert in a list, and when the product has more installations than can be
+            read. Zero affected and zero undecided means that nobody has anything left to do; closing stays a person's decision.
+          oneOf:
+            - type: object
+              required: [affected, undecided, total]
+              properties:
+                affected: { type: integer, minimum: 0 }
+                undecided: { type: integer, minimum: 0, description: 'Not known to be affected, but not decided for every installation either.' }
+                total: { type: integer, minimum: 0 }
+            - { type: 'null' }
         deadlines:
           type: array
           description: What is due when (PSCP-148). Empty for a resolved alert and when no response times are set.

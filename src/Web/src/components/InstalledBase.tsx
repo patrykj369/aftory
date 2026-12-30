@@ -11,9 +11,10 @@ const unitClass: Record<UnitStatus, string> = {
   decommissioned: 'status status-unknown',
 };
 
-export function UnitStatusBadge({ status }: { status: UnitStatus }) {
+export function UnitStatusBadge({ status, of = 'server' }: { status: UnitStatus; of?: 'server' | 'installation' }) {
   const { t } = useI18n();
-  return <span className={unitClass[status]}>{t(`unit.${status}` as MessageKey)}</span>;
+  // Polish words agree with what they describe.
+  return <span className={unitClass[status]}>{t(`${of === 'installation' ? 'installation.unit' : 'unit'}.${status}` as MessageKey)}</span>;
 }
 
 /** Topology state as a word; only "confirmed" lets a fix be confirmed for the whole installation (FR-022). */

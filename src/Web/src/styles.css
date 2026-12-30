@@ -4991,3 +4991,164 @@ th:is([aria-sort='ascending'], [aria-sort='descending']) .sort-th {
     grid-column: 1 / -1;
   }
 }
+
+/* After the visual audit (PSCP-172, docs/63 §17). */
+.cell-count {
+  min-width: 118px;
+}
+.page-header:has(> .page-add) {
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 24px;
+}
+.page-header:has(> .page-add) > * {
+  grid-column: 1;
+}
+.page-header > .page-add {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: start;
+}
+/* An open form takes the whole width, below the title. */
+.page-header > .page-add:has(> .add-form[open]) {
+  grid-column: 1 / -1;
+  grid-row: auto;
+  margin-top: 8px;
+}
+.page-add .add-form__body h2 {
+  font-size: var(--text-md, 16px);
+}
+.confirm--inline {
+  max-width: 440px;
+  text-align: left;
+  white-space: normal;
+}
+.actions-row > .button-quiet,
+.actions-row > .button-danger {
+  min-height: var(--control-h);
+}
+.confirm .button-danger {
+  border-color: var(--critical-text);
+  color: var(--critical-text);
+}
+.late {
+  color: var(--critical-text);
+  font-weight: 600;
+}
+.use-mark {
+  color: var(--muted);
+}
+.use-mark--loaded {
+  color: var(--text);
+  font-weight: 600;
+}
+.use-mark--loaded::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.standing__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+}
+.standing__id {
+  white-space: nowrap;
+}
+.roles--grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+}
+.roles--group {
+  flex-basis: 100%;
+}
+.list-tools__more {
+  display: none;
+}
+.list-tools__rest {
+  display: contents;
+}
+/* A small laptop: the last columns stay on the screen instead of behind a sideways scroll. */
+@media (min-width: 761px) and (max-width: 1180px) {
+  .main .panel {
+    padding-inline: 14px;
+  }
+  .table :is(td, th) {
+    padding-inline: 6px;
+    font-size: 13px;
+  }
+  .table thead th {
+    white-space: normal;
+  }
+  .table .tag {
+    padding-inline: 6px;
+    white-space: normal;
+    border-radius: 12px;
+  }
+  .table .mono {
+    overflow-wrap: anywhere;
+  }
+  .table .actions-row {
+    flex-wrap: wrap;
+  }
+  .cell-count {
+    min-width: 0;
+  }
+}
+/* Settings stay in sight at the bottom of a low window, while the daily entries scroll behind them. */
+@media (min-width: 761px) {
+  .nav-list--settings {
+    position: sticky;
+    bottom: -20px;
+    margin-bottom: -20px;
+    padding-bottom: 20px;
+    background: var(--bg-deep);
+  }
+}
+@media (max-width: 760px) {
+  .page-header:has(> .page-add) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .page-header > .page-add,
+  .page-header > .page-add:has(> .add-form[open]) {
+    grid-column: 1;
+    grid-row: auto;
+    margin-top: 6px;
+  }
+  /* On a phone a short last fact stands in one line with its name. */
+  .table--stack .cell-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 10px;
+    grid-column: 1 / -1;
+  }
+  .table--stack .cell-line > * {
+    margin-top: 0;
+  }
+  .table--stack .tag {
+    margin-left: 0;
+  }
+  .table--stack :is(button, .button, [class*='button-']) {
+    max-width: 100%;
+    white-space: normal;
+  }
+  .list-tools__more {
+    display: inline-flex;
+  }
+  .list-tools__rest {
+    display: none;
+    flex-basis: 100%;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .list-tools__rest.is-open {
+    display: flex;
+  }
+}

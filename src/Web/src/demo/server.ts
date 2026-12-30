@@ -81,6 +81,7 @@ const narrowing: { path: RegExp; fields: Record<string, (item: Item, wanted: str
       support: is('supportState'),
       update: is('updateState'),
       environment: is('environment'),
+      vulnerability: (i, wanted) => (i.vulnerabilities as Item | null)?.state === wanted,
       q: (i, wanted) => says(wanted, i.installationExternalId, nameIn(i.customer), nameIn(i.product)),
     },
   },
@@ -137,8 +138,8 @@ const files = /\/(export|document|template|templates\/.*|revisions\/\d+)$/;
 
 export function createServer(recording: Recording, locale: () => Locale, now: () => Date = () => new Date()) {
   const kept = new Map<string, unknown>();
-  // The recording asks for whole lists; how much of one a page takes at a time is decided below.
-  const paging = ['limit', 'cursor'];
+  // The recording asks for whole lists, with the state of known vulnerabilities; how much of one a page takes is decided below.
+  const paging = ['limit', 'cursor', 'vulnerabilities'];
   for (const [address, answer] of Object.entries(recording.get)) {
     const [path = '', query = ''] = address.split('?', 2);
     const drop = [...paging, ...(/^(security-alerts|advisory-matches)$/.test(path) ? ['state'] : [])];
@@ -378,8 +379,14 @@ export function createServer(recording: Recording, locale: () => Locale, now: ()
   }
 
   /** One task per check of the chosen selection, in the campaign it answers that is due first (docs/99). */
-  function approveCompany(input: { minutesBudget: number; allowCustomerContact: boolean; allowOfflineReports: boolean }): Answer {
-    const view = at<CompanyPlanner>(`planner?allowCustomerContact=${input.allowCustomerContact}&allowOfflineReports=${input.allowOfflineReports}`);
+  function approveCompany(input: { minutesBudget: number; allowCustomerContact: boolean; allowOfflineReports: boolean; campaignId?: string }): Answer {
+    const view = at<CompanyPlanner>(
+      nameOf('planner', [
+        ['allowCustomerContact', String(input.allowCustomerContact)],
+        ['allowOfflineReports', String(input.allowOfflineReports)],
+        ...(input.campaignId ? [['campaignId', input.campaignId] as [string, string]] : []),
+      ]),
+    );
     const point = view.points.reduce((a, b) => (b.budgetMinutes <= input.minutesBudget ? b : a));
     const campaignOf = new Map(view.gaps.map((g) => [g.id, g.campaignId]));
     const planId = newId();

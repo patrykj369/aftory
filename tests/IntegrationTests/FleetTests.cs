@@ -151,6 +151,95 @@ public class FleetTests(PostgresApiFactory factory) : IClassFixture<PostgresApiF
         }
     }
 
+    private sealed record StandingRow(string State, string[] Affected, string[] Undecided, int ToAssess);
+    private sealed record StandingTotals(Dictionary<string, int> Installations, Dictionary<string, int> Customers, int Considered, int More);
+    private sealed record StandingItem(string InstallationExternalId, StandingRow? Vulnerabilities);
+    private sealed record StandingFleet(int Installations, int Matching, StandingTotals? Vulnerabilities, StandingItem[] Items);
+    private sealed record StandingOne(StandingRow Vulnerabilities);
+
+    /// <summary>
+    /// PSCP-172 (docs/113): the list says which known vulnerabilities affect an installation, without a question per
+    /// identifier. It repeats what the exposure decides, so missing or mixed evidence is undecided and never a good word.
+    /// </summary>
+    [Fact]
+    public async Task The_list_says_which_known_vulnerabilities_affect_an_installation_and_never_calls_missing_data_good()
+    {
+        const string first = "GHSA-5crp-9r3c-p9vr";
+        const string second = "CVE-2021-44228";
+        var lab = await LabAsync();
+        var managerId = await factory.UserAsync("security");
+        await factory.AddMemberAsync(lab.Tenant, managerId, Role.SecurityManager);
+        var manager = await factory.SessionAsync(managerId, lab.Tenant);
+        async Task Assess(Guid release, string vulnerability, string outcome)
+        {
+            var put = new HttpRequestMessage(HttpMethod.Put, U($"/api/v1/releases/{release}/assessments/{vulnerability}"))
+            {
+                Content = JsonContent.Create(new { outcome, reason = $"Lab: {outcome}.", evidenceRefs = new[] { "SEC-1" } }),
+            };
+            put.Headers.IfMatch.Add(new EntityTagHeaderValue("\"0\""));
+            var draft = await Expect<JsonObject>(await manager.SendAsync(put));
+            if (draft["status"]!.GetValue<string>() != "approved")
+            {
+                var approve = new HttpRequestMessage(HttpMethod.Post, U($"/api/v1/assessments/{draft["id"]!.GetValue<Guid>()}/approve"));
+                approve.Headers.IfMatch.Add(new EntityTagHeaderValue($"\"{draft["revision"]!.GetValue<int>()}\""));
+                await Expect<JsonObject>(await manager.SendAsync(approve));
+            }
+        }
+
+        async Task<StandingFleet> List(string query = "vulnerabilities=true", HttpClient? by = null) =>
+            await Expect<StandingFleet>(await (by ?? lab.Admin).GetAsync(U($"/api/v1/fleet?{query}")));
+        async Task<StandingRow> One() => (await Expect<StandingOne>(await lab.Admin.GetAsync(U($"/api/v1/installations/{lab.Installation}/fleet")))).Vulnerabilities;
+
+        // Asked for only when it is shown.
+        var silent = await List("limit=5");
+        Assert.Null(silent.Vulnerabilities);
+        Assert.Null(Assert.Single(silent.Items).Vulnerabilities);
+        // Nothing reported and nothing assessed: none known, and nothing was considered.
+        var nothing = await List();
+        Assert.Equal((0, 1, "none"), (nothing.Vulnerabilities!.Considered, nothing.Vulnerabilities.Customers["none"], nothing.Items[0].Vulnerabilities!.State));
+
+        // An affected release exists and nobody measured the servers: undecided, never none.
+        await Assess(lab.B101, first, "affected");
+        await Assess(lab.B102, first, "fixed");
+        var unknown = await One();
+        Assert.Equal(("undecided", first), (unknown.State, Assert.Single(unknown.Undecided)));
+        Assert.Empty(unknown.Affected);
+
+        // One server on the affected build is enough to be affected; the second identifier stays undecided beside it.
+        await SendAsync(lab, "b2", "a1", "s-1", TimeSpan.FromMinutes(20));
+        await DrainAsync();
+        await Assess(lab.B102, second, "affected");
+        var affected = await One();
+        Assert.Equal(("affected", first, second), (affected.State, Assert.Single(affected.Affected), Assert.Single(affected.Undecided)));
+        var page = await List();
+        Assert.Equal((2, 0, 1, 0), (page.Vulnerabilities!.Considered, page.Vulnerabilities.More, page.Vulnerabilities.Customers["affected"], page.Vulnerabilities.Customers["undecided"]));
+        Assert.Equal(1, page.Vulnerabilities.Installations["affected"]);
+
+        // The filter narrows the rows and leaves the counts of the whole scope.
+        Assert.Equal((1, 1), ((await List("vulnerability=affected")).Matching, (await List("vulnerability=affected")).Items.Length));
+        var none = await List("vulnerability=none");
+        Assert.Equal((0, 1, 1), (none.Matching, none.Installations, none.Vulnerabilities!.Installations["affected"]));
+        Assert.Equal(HttpStatusCode.BadRequest, (await lab.Admin.GetAsync(U("/api/v1/fleet?vulnerability=safe"))).StatusCode);
+
+        // Both servers on the fixed build, but nobody confirmed that the list of servers is whole: still undecided.
+        await SendAsync(lab, "a1", "a1", "s-2", TimeSpan.FromMinutes(5));
+        await SendAsync(lab, "a1", "a2", "s-3", TimeSpan.FromMinutes(4));
+        await DrainAsync();
+        var moved = await One();
+        Assert.Equal(("affected", second, first), (moved.State, Assert.Single(moved.Affected), Assert.Single(moved.Undecided)));
+
+        // Another organisation sees nothing of it, and a member limited to another product neither.
+        var other = await LabAsync();
+        Assert.Equal(0, (await List(by: other.Admin)).Vulnerabilities!.Considered);
+        Assert.Equal(HttpStatusCode.NotFound, (await other.Admin.GetAsync(U($"/api/v1/installations/{lab.Installation}/fleet"))).StatusCode);
+        var user = await factory.UserAsync("limited");
+        await factory.AddMemberAsync(lab.Tenant, user, Role.Viewer);
+        var quiet = await Expect<Created>(await lab.Admin.PostAsJsonAsync(U("/api/v1/products"), new { externalId = "quiet", name = "Quiet" }), HttpStatusCode.Created);
+        Assert.Equal(HttpStatusCode.OK, (await lab.Admin.PutAsJsonAsync(U($"/api/v1/tenant/members/{user}/products"), new { productIds = new[] { quiet.Id } })).StatusCode);
+        var limited = await List(by: await factory.SessionAsync(user, lab.Tenant));
+        Assert.Equal((0, 0), (limited.Installations, limited.Vulnerabilities!.Considered));
+    }
+
     [Fact]
     public async Task Mixed_builds_diverge_without_a_policy_are_a_rollout_within_one_and_diverge_again_after_the_deadline()
     {
@@ -342,14 +431,14 @@ public class FleetTests(PostgresApiFactory factory) : IClassFixture<PostgresApiF
         Assert.Null(second.NextCursor);
         Assert.NotEqual(first.Items.Single().InstallationId, second.Items.Single().InstallationId);
 
-        // Bad input is refused, and nothing in the answer is about vulnerabilities.
-        foreach (var bad in new[] { "update=bogus", "freshness=ok", "limit=0", "limit=201", "cursor=xyz", "sort=risk", "environment=moon", $"q={new string('a', 101)}" })
+        // Bad input is refused. Unless the question asks for it, nothing in the answer is about vulnerabilities (docs/113).
+        foreach (var bad in new[] { "update=bogus", "freshness=ok", "limit=0", "limit=201", "cursor=xyz", "sort=risk", "environment=moon", "vulnerability=safe", $"q={new string('a', 101)}" })
         {
             Assert.Equal(HttpStatusCode.BadRequest, (await lab.Admin.GetAsync(U($"/api/v1/fleet?{bad}"))).StatusCode);
         }
 
         var raw = await lab.Admin.GetStringAsync(U("/api/v1/fleet"));
-        Assert.DoesNotContain("vulnerab", raw, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("vulnerab", raw.Replace("\"vulnerabilities\":null", "", StringComparison.Ordinal), StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("finding", raw, StringComparison.OrdinalIgnoreCase);
     }
 

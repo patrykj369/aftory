@@ -167,6 +167,11 @@ export function CustomerNotices({ tenant, client = defaultClient }: { tenant: Me
       <header className="page-header">
         <h1>{t('notices.title')}</h1>
         <p className="lead">{t('notices.lead')}</p>
+        {canWrite && (
+          <div className="page-add">
+            <StartNotice tenant={tenant} client={client} />
+          </div>
+        )}
       </header>
 
       {settings && !settings.emailAvailable && (
@@ -176,10 +181,7 @@ export function CustomerNotices({ tenant, client = defaultClient }: { tenant: Me
       )}
 
       {view === 'open' && load.kind === 'ready' && (
-        <section className="panel" aria-labelledby="notices-metrics">
-          <h2 id="notices-metrics" className="visually-hidden">
-            {t('notices.open')}
-          </h2>
+        <div className="panel">
           <MetricStrip
             label={t('notices.open')}
             items={[
@@ -189,7 +191,7 @@ export function CustomerNotices({ tenant, client = defaultClient }: { tenant: Me
               { key: 'missing', label: t('notices.metric.missing'), value: missing, attention: 'review' },
             ]}
           />
-        </section>
+        </div>
       )}
 
       <section className="panel" aria-labelledby="notices-list" aria-busy={load.kind === 'loading'}>
@@ -255,7 +257,6 @@ export function CustomerNotices({ tenant, client = defaultClient }: { tenant: Me
             </table>
           </div>
         )}
-        {canWrite && <StartNotice tenant={tenant} client={client} />}
       </section>
 
       {settings && <SettingsPanel key={settings.revision} tenant={tenant} client={client} settings={settings} onSaved={() => setVersion((v) => v + 1)} />}
@@ -573,6 +574,7 @@ export function CustomerNoticeDetailPage({
   const included = d.recipients.customers.filter((c) => c.included);
   const missing = included.filter((c) => c.contacts.length === 0).length;
   const excluded = d.recipients.customers.length - included.length;
+  const firstWithout = included.find((c) => c.contacts.length === 0);
   const revise = (input: { content?: NoticeContent; overrides?: NoticeOverrides; useTemplate?: boolean; note?: string; aiTaskId?: string }) =>
     act(() => client.reviseNotice(tenant.tenantId, n.id, { revision: n.revision, ...input }), 'notices.done.revised');
 
@@ -589,7 +591,9 @@ export function CustomerNoticeDetailPage({
         <nav aria-label={t('product.breadcrumb')} className="breadcrumb">
           <Link href="/customer-notices">{t('notices.title')}</Link>
         </nav>
-        <h1 className="mono-title">{n.vulnerabilityId}</h1>
+        <h1>
+          {t('notices.titleOf').replace('{vulnerability}', '')} <span className="mono-title">{n.vulnerabilityId}</span>
+        </h1>
         <p className="lead">
           {t('notices.detailLead').replace('{product}', n.productName)}
           {d.current.kind === 'follow_up' && ` ${t('notices.followUpLead')}`}
@@ -674,14 +678,21 @@ export function CustomerNoticeDetailPage({
           <p className="hint">{t('notices.decisionLead')}</p>
         </div>
         {reach.length === 0 && !d.scopeChanged && ['draft', 'rejected', 'stale', 'in_review'].includes(n.state) && (
-          <p className="notice">{t('notices.approveNobody')}</p>
+          <div className="notice notice--action">
+            <p>{t('notices.approveNobody')}</p>
+            {firstWithout && canWrite && (
+              <Link href={`/customers/${firstWithout.customerId}?tab=contact`} className="button-primary">
+                {t('notices.addContact').replace('{name}', firstWithout.name)}
+              </Link>
+            )}
+          </div>
         )}
         {(n.state === 'draft' || n.state === 'rejected' || n.state === 'stale') && canWrite && (
           <div className="actions-row">
             <button
               type="button"
-              className="button-primary"
-              disabled={busy}
+              className={reach.length === 0 ? 'button-secondary' : 'button-primary'}
+              disabled={busy || reach.length === 0}
               onClick={() => void act(() => client.submitNotice(tenant.tenantId, n.id, n.revision), 'notices.done.submitted')}
             >
               {t('notices.submit').replace('{n}', String(n.revision))}

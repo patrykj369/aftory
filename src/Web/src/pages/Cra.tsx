@@ -139,6 +139,9 @@ export function Cra({ tenant, client = craApi, products = productsApi }: { tenan
       <header className="page-header">
         <h1>{t('cra.title')}</h1>
         <p className="lead">{t('cra.lead')}</p>
+        {mayRecord && (
+          <OpenCase key={prefill} tenant={tenant} client={client} products={productList} vulnerabilityId={prefill} onOpened={(c) => navigate(`/cra/${c.id}`)} />
+        )}
       </header>
 
       <ShortListSearch label={t('cra.search')} value={q} rows={all.length} onChange={(value) => setFilters({ q: value })} />
@@ -154,14 +157,10 @@ export function Cra({ tenant, client = craApi, products = productsApi }: { tenan
         {open.length > 0 && table(open)}
       </section>
 
-      {mayRecord && (
-        <OpenCase key={prefill} tenant={tenant} client={client} products={productList} vulnerabilityId={prefill} onOpened={(c) => navigate(`/cra/${c.id}`)} />
-      )}
-
       {candidates && (
         <section className="panel" aria-labelledby="cra-candidates">
           <h2 id="cra-candidates">{t('cra.candidates')}</h2>
-          <p className="hint">{candidates.kev ? t('cra.candidatesLead').replace('{file}', candidates.kev.fileName) : t('cra.noKev')}</p>
+          <p className="hint">{t(candidates.kev ? 'cra.candidatesLead' : 'cra.noKev')}</p>
           {candidates.kev && candidates.items.length === 0 && <p className="hint">{t('cra.noCandidates')}</p>}
           {candidates.items.length > 0 && (
             <ul className="catalog">
@@ -169,7 +168,7 @@ export function Cra({ tenant, client = craApi, products = productsApi }: { tenan
                 <li key={c.vulnerabilityId} className="catalog__item">
                   <span className="catalog__head">
                     <span className="mono">{c.vulnerabilityId}</span>
-                    <span className="tag tag--affected">KEV</span>
+                    <span className="tag tag--review">KEV</span>
                   </span>
                   <span className="observation__sub">
                     {t(c.exploitation.viaAlias ? 'cra.kevViaAlias' : 'cra.kevAdded')
@@ -227,7 +226,7 @@ function OpenCase({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const incident = kind === 'severe_incident';
-  const panel = useRef<HTMLElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
   // A candidate chosen lower on the page opens the form up here.
   useEffect(() => {
     if (vulnerabilityId) panel.current?.scrollIntoView?.({ block: 'nearest' });
@@ -268,10 +267,7 @@ function OpenCase({
   };
 
   return (
-    <section className="panel" aria-labelledby="cra-new" ref={panel}>
-      <h2 id="cra-new" className="visually-hidden">
-        {t('cra.new')}
-      </h2>
+    <div className="page-add" id="cra-new" ref={panel}>
       <AddForm label={t('cra.new')} defaultOpen={vulnerabilityId !== ''}>
         <div className="segmented" role="group" aria-label={t('cra.kind')}>
           {caseKinds.map((k) => (
@@ -359,7 +355,7 @@ function OpenCase({
           </button>
         </form>
       </AddForm>
-    </section>
+    </div>
   );
 }
 

@@ -45,6 +45,7 @@ public class CrossTenantInventoryTests
     private static readonly Dictionary<string, int> WholeOrganisation = new(StringComparer.Ordinal)
     {
         ["Infrastructure/Findings/ReleaseAssessments.cs"] = 1, // the row of a vulnerability that so far only another product had
+        ["Infrastructure/Planning/CompanyPlanner.cs"] = 1, // the record of an approved plan of one campaign, written and never read back
     };
 
     [Fact]

@@ -10,6 +10,7 @@ import * as productApi from '../api/products';
 import * as teamsApi from '../api/teams';
 import * as webhooksApi from '../api/webhooks';
 import { AudienceFields, audienceText, type AudienceContext } from '../components/Audience';
+import { ConfirmButton } from '../components/ConfirmButton';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
 import { Link } from '../router';
@@ -154,6 +155,13 @@ export function Flows({ tenant, client = defaultClient }: { tenant: Membership; 
       <header className="page-header">
         <h1>{t('nav.flows')}</h1>
         <p className="lead">{t('flows.lead')}</p>
+        {load.kind === 'ready' && canEdit && !editing && load.value.flows.length < load.value.maxFlows && (
+          <div className="page-add">
+            <button type="button" className="button-primary" onClick={() => setEditing({ id: null, input: blank })}>
+              {t('flows.add')}
+            </button>
+          </div>
+        )}
       </header>
       {load.kind === 'loading' && <p className="hint">{t('products.loading')}</p>}
       {load.kind === 'failed' && (
@@ -168,13 +176,6 @@ export function Flows({ tenant, client = defaultClient }: { tenant: Membership; 
       )}
       {load.kind === 'ready' && (
         <>
-          {canEdit && !editing && load.value.flows.length < load.value.maxFlows && (
-            <p>
-              <button type="button" className="button-primary" onClick={() => setEditing({ id: null, input: blank })}>
-                {t('flows.add')}
-              </button>
-            </p>
-          )}
           {editing && (
             <FlowForm
               key={editing.id ?? 'new'}
@@ -218,14 +219,13 @@ export function Flows({ tenant, client = defaultClient }: { tenant: Membership; 
                   >
                     {t(flow.enabled ? 'rules.disable' : 'rules.enable')}
                   </button>
-                  <button
-                    type="button"
-                    className="button-quiet"
+                  <ConfirmButton
+                    label={t('rules.remove')}
+                    question={t('flows.removeAsk').replace('{name}', flow.name)}
+                    consequence={t('flows.removeHint')}
                     disabled={busy}
-                    onClick={() => run(client.removeFlow(tenant.tenantId, flow.id), t('flows.removed').replace('{name}', flow.name))}
-                  >
-                    {t('rules.remove')}
-                  </button>
+                    onConfirm={() => run(client.removeFlow(tenant.tenantId, flow.id), t('flows.removed').replace('{name}', flow.name))}
+                  />
                 </>
               )}
             </FlowCard>
@@ -445,7 +445,7 @@ function FlowForm({
           <span>{t('flows.name')}</span>
           <input value={input.name} maxLength={100} onChange={(e) => onChange({ ...input, name: e.target.value })} required />
         </label>
-        <fieldset className="roles">
+        <fieldset className="roles roles--grid">
           <legend>{t('flows.when')}</legend>
           {context.triggers.map((x) => (
             <label key={x} className="check">

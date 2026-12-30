@@ -122,7 +122,7 @@ describe('Campaigns', () => {
     expect(screen.getByText(/KEV · ransomware/)).toBeTruthy();
     expect(screen.getByText('EPSS 97.43% (percentile 99.9%)')).toBeTruthy();
     expect(percent(0.97432, 'pl')).toBe('97,43%');
-    expect(screen.getByText(/KEV: known_exploited_vulnerabilities\.json, published/)).toBeTruthy();
+    expect(screen.getByText(/KEV list of .*, loaded/)).toBeTruthy();
     expect(screen.getByText(/EPSS: not loaded/)).toBeTruthy();
 
     fireEvent.change(screen.getByRole('combobox', { name: 'Order' }), { target: { value: 'priority' } });

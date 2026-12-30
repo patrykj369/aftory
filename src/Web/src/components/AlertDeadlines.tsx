@@ -21,7 +21,9 @@ export function DeadlineNote({ alert }: { alert: Pick<SecurityAlert, 'deadlines'
     <>
       <time dateTime={next.dueAt}>{formatDateTime(new Date(next.dueAt))}</time>
       <span className="hint block">{t(`deadlines.${next.step}` as MessageKey)}</span>
-      {(next.state === 'missed' || next.state === 'near') && <span className={`tag tag--flush ${tag[next.state]}`}>{t(`deadlines.state.${next.state}`)}</span>}
+      {(next.state === 'missed' || next.state === 'near') && (
+        <span className={next.state === 'missed' ? 'late' : `tag tag--flush ${tag[next.state]}`}>{t(`deadlines.state.${next.state}`)}</span>
+      )}
     </>
   );
 }

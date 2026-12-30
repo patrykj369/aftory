@@ -102,16 +102,14 @@ function ExposureResult({ exposure, formatDateTime }: { exposure: InstallationEx
         </Link>
       </div>
       <p>{t(`exposure.reason.${exposure.reason}` as MessageKey)}</p>
-      {exposure.validUntil && (
-        <p className="hint">{t('nodeEvidence.validUntil').replace('{time}', formatDateTime(new Date(exposure.validUntil)))}</p>
-      )}
+      {exposure.validUntil && <p className="hint">{t('nodeEvidence.validUntil').replace('{time}', formatDateTime(new Date(exposure.validUntil)))}</p>}
 
       {exposure.libraryUse && (
         <div className="library-use" role="group" aria-label={t('use.titleHere')}>
           <strong>{t('use.titleHere')}</strong>
           {(exposure.libraries ?? []).length > 0 && <span className="hint mono"> {(exposure.libraries ?? []).join(', ')}</span>}
           <div>
-            <LibraryUseLine use={exposure.libraryUse} flush />
+            <LibraryUseLine use={exposure.libraryUse} />
           </div>
         </div>
       )}

@@ -39,6 +39,7 @@ const row = (over: Partial<FleetRow>): FleetRow => ({
   supportUntil: null,
   recommendedRelease: b102,
   environment: 'production',
+  vulnerabilities: { state: 'affected', affected: ['CVE-2026-1', 'CVE-2026-2', 'CVE-2026-3'], undecided: [], toAssess: 0 },
   releases: [
     { release: b101, nodes: 1 },
     { release: b102, nodes: 1 },
@@ -56,6 +57,7 @@ const unknownRow = row({
   updateState: 'unknown',
   nodesFresh: 0,
   updateDeadline: null,
+  vulnerabilities: { state: 'undecided', affected: [], undecided: ['CVE-2026-1'], toAssess: 0 },
   releases: [],
 });
 
@@ -68,6 +70,12 @@ const fleet = (over: Partial<FleetData>): FleetData => ({
   consistency: { consistent: 0, rollout: 1, divergent: 0, incomplete: 1 },
   supportState: { supported: 1, eol: 0, unknown: 1 },
   updateState: { current: 0, allowed: 0, excepted: 0, update_due: 0, overdue: 1, unknown: 1 },
+  vulnerabilities: {
+    installations: { affected: 1, undecided: 1, to_assess: 0, none: 0 },
+    customers: { affected: 1, undecided: 1, to_assess: 0, none: 0 },
+    considered: 3,
+    more: 0,
+  },
   adoption: [
     {
       product: { id: 'p1', name: 'Lab App' },
@@ -113,15 +121,21 @@ describe('Installations', () => {
     const c = client(() => Promise.resolve(fleet({})));
     show(c);
     expect(await screen.findByText('Installations in scope: 2 · servers with current evidence: 2 of 4')).toBeTruthy();
-    expect(screen.getByText(/say nothing about vulnerabilities/)).toBeTruthy();
-    expect(c.getFleet).toHaveBeenCalledWith('t1', expect.objectContaining({ sort: 'urgency', limit: 20 }), expect.anything());
+    expect(screen.getByText(/3 vulnerabilities of your products taken into account\..*does not prove that no vulnerability exists/)).toBeTruthy();
+    expect(c.getFleet).toHaveBeenCalledWith('t1', expect.objectContaining({ sort: 'urgency', limit: 20, vulnerabilities: true }), expect.anything());
 
     const list = must(screen.getByRole('heading', { name: /^Installations2/ }).closest('section'));
     const north = must(within(list).getByRole('link', { name: 'north-prod' }).closest('tr'));
     expect(within(north).getByRole('link', { name: '1.4.1' }).getAttribute('href')).toBe('/releases/r1');
     expect(within(north).getByText('recommended 1.5.0')).toBeTruthy();
+    expect(within(north).getByText('Affected')).toBeTruthy();
+    expect(within(north).getByRole('link', { name: 'CVE-2026-1' }).getAttribute('href')).toBe('/vulnerabilities?vulnerabilityId=CVE-2026-1');
+    expect(within(north).getByText('and 1 more')).toBeTruthy();
     const south = must(within(list).getByRole('link', { name: 'south-prod' }).closest('tr'));
     expect(within(south).getByText('Not known')).toBeTruthy();
+    expect(within(south).getByText('Needs verification')).toBeTruthy();
+    // What is missing is named once, not in every column.
+    expect(within(south).getByText('Needs a known version')).toBeTruthy();
     expect(within(south).queryByText(/recommended/)).toBeNull();
   });
 
@@ -167,7 +181,9 @@ describe('Installations', () => {
     expect(await screen.findByText('No installation matches.')).toBeTruthy();
     expect(c.getFleet).toHaveBeenCalledWith('t1', expect.objectContaining({ consistency: 'divergent', productId: 'p1', limit: 20 }), expect.anything());
     act(() => navigate('/installations?support=eol'));
-    await waitFor(() => expect(c.getFleet).toHaveBeenLastCalledWith('t1', { support: 'eol', sort: 'urgency', limit: 20 }, expect.anything()));
+    await waitFor(() =>
+      expect(c.getFleet).toHaveBeenLastCalledWith('t1', { support: 'eol', vulnerabilities: true, sort: 'urgency', limit: 20 }, expect.anything()),
+    );
   });
 });
 

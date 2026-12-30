@@ -135,7 +135,7 @@ export function ResponseTargets({ tenant, client = alertApi }: { tenant: Members
           )}
           {canEdit && (
             <div className="actions-row">
-              <button type="button" className={saved.items.length === 0 ? 'button-primary' : 'button'} onClick={() => edit(saved)}>
+              <button type="button" className={saved.items.length === 0 ? 'button-primary' : 'button-secondary'} onClick={() => edit(saved)}>
                 {t(saved.items.length === 0 ? 'deadlines.set' : 'deadlines.edit')}
               </button>
             </div>

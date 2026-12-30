@@ -33,7 +33,7 @@ public class PlanTests(PostgresApiFactory factory) : IClassFixture<PostgresApiFa
     private sealed record Accepted(Plan Plan, Job Job);
     private sealed record PlanList(Plan[] Items);
 
-    private sealed record Lab(HttpClient Admin, HttpClient Viewer, Guid Product, Guid North, Guid South, Guid InstallationNorth, Guid InstallationSouth);
+    private sealed record Lab(Guid Tenant, HttpClient Admin, HttpClient Viewer, Guid Product, Guid North, Guid South, Guid InstallationNorth, Guid InstallationSouth);
 
     public Task InitializeAsync() => factory.EnsureMigratedAsync();
 
@@ -80,7 +80,7 @@ public class PlanTests(PostgresApiFactory factory) : IClassFixture<PostgresApiFa
         };
         put.Headers.IfMatch.Add(new System.Net.Http.Headers.EntityTagHeaderValue("\"0\""));
         Assert.Equal(HttpStatusCode.OK, (await client.SendAsync(put)).StatusCode);
-        return new Lab(client, await factory.SessionAsync(viewer), product.Id, north.Id, south.Id, installations[0], installations[1]);
+        return new Lab(tenant, client, await factory.SessionAsync(viewer), product.Id, north.Id, south.Id, installations[0], installations[1]);
     }
 
     private async Task DrainAsync()
@@ -286,6 +286,31 @@ public class PlanTests(PostgresApiFactory factory) : IClassFixture<PostgresApiFa
         Assert.Empty((await Expect<CampaignDetail>(await lab.Viewer.GetAsync(U($"/api/v1/campaigns/{ids[0]}")))).Tasks);
         var again = await Expect<CompanyApprovalDto>(await Approve(lab.Admin, 30, view.InputDigest));
         Assert.Equal((0, 1), (again.Created, again.Reused));
+
+        // One campaign alone (PSCP-172): its own gaps and digest, and the task lands in it, whatever is due first elsewhere.
+        var one = await Expect<CompanyDto>(await lab.Viewer.GetAsync(U($"/api/v1/planner?campaignId={ids[0]}")));
+        Assert.Equal((ids[0], 4, 2), (Assert.Single(one.Campaigns).Id, one.Gaps.Length, Assert.Single(one.Checks).GapIds.Length));
+        Assert.All(one.Gaps, g => Assert.Equal(ids[0], g.CampaignId));
+        Assert.Empty((await Expect<CompanyDto>(await lab.Viewer.GetAsync(U($"/api/v1/planner?campaignId={Guid.NewGuid()}")))).Campaigns);
+        Task<HttpResponseMessage> ApproveOne(HttpClient who, Guid? campaign, string digest) => who.PostAsJsonAsync(U("/api/v1/planner/approve"),
+            new { campaignId = campaign, minutesBudget = 30, inputDigest = digest });
+        Assert.Equal(HttpStatusCode.Conflict, (await ApproveOne(lab.Admin, ids[0], view.InputDigest)).StatusCode);
+
+        // Somebody limited to the product approves its campaign, but not the plan of the whole organisation.
+        var limitedId = await factory.UserAsync("limited");
+        await factory.AddMemberAsync(lab.Tenant, limitedId, Role.Operator);
+        var limited = await factory.SessionAsync(limitedId, lab.Tenant);
+        async Task Limit(Guid product) => Assert.Equal(HttpStatusCode.OK,
+            (await lab.Admin.PutAsJsonAsync(U($"/api/v1/tenant/members/{limitedId}/products"), new { productIds = new[] { product } })).StatusCode);
+        var elsewhere = await Expect<Created>(await lab.Admin.PostAsJsonAsync(U("/api/v1/products"), new { externalId = "quiet", name = "Quiet" }), HttpStatusCode.Created);
+        await Limit(elsewhere.Id);
+        Assert.Empty((await Expect<CompanyDto>(await limited.GetAsync(U($"/api/v1/planner?campaignId={ids[0]}")))).Campaigns);
+        Assert.Equal(HttpStatusCode.Conflict, (await ApproveOne(limited, ids[0], one.InputDigest)).StatusCode);
+        await Limit(lab.Product);
+        Assert.Equal(HttpStatusCode.Forbidden, (await ApproveOne(limited, null, view.InputDigest)).StatusCode);
+        var alone = await Expect<CompanyApprovalDto>(await ApproveOne(limited, ids[0], one.InputDigest));
+        Assert.Equal((1, 0), (alone.Created, alone.Reused));
+        Assert.Single((await Expect<CampaignDetail>(await lab.Viewer.GetAsync(U($"/api/v1/campaigns/{ids[0]}")))).Tasks);
 
         // A changed price means a different plan than the one on the screen.
         await Expect<ActionDto>(await lab.Admin.PatchAsJsonAsync(U($"/api/v1/actions/{monitoring.Id}"), new { revision = 1, expectedMinutes = 45 }));

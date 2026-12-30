@@ -1,105 +1,105 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-import { cleanup, render, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Membership, Role } from '../api/identity';
-import type { Coverage } from '../api/planner';
+import type { CompanyPlanner } from '../api/planner';
 import { I18nProvider } from '../i18n/I18nProvider';
 import { CampaignPlan, type PlannerClient } from './CampaignPlan';
 
 afterEach(cleanup);
+beforeEach(() => window.history.replaceState(null, '', '/campaigns/c1?tab=plan'));
 
 const tenant = (roles: Role[]): Membership => ({ tenantId: 't1', slug: 'acme', name: 'Acme', roles });
 
-const coverage: Coverage = {
-  campaignId: 'c1',
-  vulnerabilityId: 'GHSA-1',
-  totals: { gaps: 4, coverable: 3, uncovered: 1 },
+const view: CompanyPlanner = {
+  campaigns: [{ id: 'c1', title: 'Log4j in Desk', vulnerabilityIdentifier: 'CVE-1', productId: 'p', productName: 'Desk', dueAt: null, gaps: 1 }],
   gaps: [
     {
       id: 'g1',
+      campaignId: 'c1',
       installationId: 'i1',
       installationExternalId: 'north-prod',
-      nodeId: 'n1',
       nodeExternalId: 'n1',
-      reason: 'runtime_observation_missing',
+      reason: 'runtime_missing',
       resolution: 'measure_runtime',
-      coveredBy: ['a1', 'a2/i1'],
-    },
-    {
-      id: 'g4',
-      installationId: 'i2',
-      installationExternalId: 'south-prod',
-      nodeId: null,
-      nodeExternalId: null,
-      reason: 'topology_unconfirmed',
-      resolution: 'confirm_topology',
-      coveredBy: [],
+      coverable: true,
+      exclusionReasons: [],
     },
   ],
-  candidates: [
+  checks: [
     {
-      id: 'a1',
-      action: { id: 'a1', name: 'Monitoring export', type: 'monitoring_read', revision: 2, requiresCustomerContact: false, offlineReport: false },
-      installationId: null,
-      installationExternalId: null,
-      minutes: 30,
-      gapIds: ['g1', 'g2'],
-    },
-    {
-      id: 'a2/i1',
-      action: { id: 'a2', name: 'Customer report', type: 'customer_report', revision: 1, requiresCustomerContact: true, offlineReport: true },
+      id: 'm:1',
+      actionId: 'measure',
+      actionName: 'Measure on the server',
+      actionType: 'runtime_measurement',
+      ownerRef: 'field-team',
       installationId: 'i1',
       installationExternalId: 'north-prod',
-      minutes: 60,
-      gapIds: ['g1', 'g3'],
+      campaignId: null,
+      minutes: 45,
+      waitHours: null,
+      requiresCustomerContact: false,
+      gapIds: ['g1'],
     },
   ],
-  exclusions: [
-    {
-      action: { id: 'a2', name: 'Customer report', type: 'customer_report', revision: 1, requiresCustomerContact: true, offlineReport: true },
-      installationId: 'i2',
-      installationExternalId: 'south-prod',
-      reason: 'customer_contact_forbidden',
-      gapIds: ['g2', 'g4'],
-    },
+  points: [
+    { budgetMinutes: 0, minutes: 0, covered: 0, mode: 'optimal', checkIds: [] },
+    { budgetMinutes: 45, minutes: 45, covered: 1, mode: 'optimal', checkIds: ['m:1'] },
   ],
-  uncoveredGapIds: ['g4'],
-  policyRevision: 1,
-  evaluatedAt: '2026-12-02T12:00:00Z',
+  stepMinutes: 45,
+  inputDigest: 'd1',
+  moreCampaigns: 0,
+  evaluatedAt: '2026-12-30T10:00:00Z',
 };
 
-function client(over: Partial<PlannerClient> = {}): PlannerClient {
-  return {
-    getCoverage: vi.fn(() => Promise.resolve(coverage)),
-    listPlans: vi.fn(() => Promise.resolve({ items: [] })),
-    getPlan: vi.fn(() => Promise.reject(new Error('unused'))),
-    computePlan: vi.fn(() => Promise.reject(new Error('unused'))),
-    approvePlan: vi.fn(() => Promise.reject(new Error('unused'))),
-    ...over,
-  };
-}
+const client = (over: Partial<PlannerClient> = {}): PlannerClient => ({
+  getCompanyPlanner: vi.fn(() => Promise.resolve(view)),
+  approveCompanyPlan: vi.fn(() => Promise.resolve({ planId: 'x', tasks: [{ id: 't', campaignId: 'c1' }], created: 1, reused: 0 })),
+  listPlans: vi.fn(() => Promise.resolve({ items: [] })),
+  getPlan: vi.fn(() => Promise.reject(new Error('unused'))),
+  ...over,
+});
 
-const renderPage = (roles: Role[], api = client()) => {
+const show = (roles: Role[], api = client(), onApproved = vi.fn()) => {
   render(
     <I18nProvider initialLocale="en">
-      <CampaignPlan tenant={tenant(roles)} campaignId="c1" client={api} />
+      <CampaignPlan tenant={tenant(roles)} campaignId="c1" client={api} onApproved={onApproved} />
     </I18nProvider>,
   );
   return api;
 };
 
 describe('CampaignPlan', () => {
-  it('shows the data a campaign lacks: candidates with cost, exclusions with reasons, uncovered gaps', async () => {
-    renderPage(['viewer']);
+  it('is the planner of the organisation asked about this campaign, and approves only it', async () => {
+    const approved = vi.fn();
+    const api = show(['operator'], client(), approved);
+    fireEvent.click(await screen.findByRole('button', { name: 'Approve and create tasks (1)' }));
+    expect(api.getCompanyPlanner).toHaveBeenCalledWith('t1', { campaignId: 'c1', allowCustomerContact: true, allowOfflineReports: true }, expect.anything());
+    await waitFor(() =>
+      expect(api.approveCompanyPlan).toHaveBeenCalledWith('t1', {
+        campaignId: 'c1',
+        minutesBudget: 45,
+        allowCustomerContact: true,
+        allowOfflineReports: true,
+        inputDigest: 'd1',
+      }),
+    );
+    await waitFor(() => expect(approved).toHaveBeenCalled());
+    expect(screen.getByRole('link', { name: 'See the plan for all campaigns' }).getAttribute('href')).toBe('/planner');
+    expect(screen.queryByRole('heading', { name: 'What it gives each campaign' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Earlier plans' })).toBeNull();
+  });
 
-    expect(await screen.findByText('Missing data: 4. With an available action: 3, without one: 1.')).toBeTruthy();
-    const candidates = screen.getByRole('heading', { name: 'Available actions' }).parentElement as HTMLElement;
-    const bulk = within(candidates).getByText('All matching installations').closest('tr') as HTMLElement;
-    expect(within(bulk).getByText('30 min')).toBeTruthy();
-    const excluded = screen.getByRole('heading', { name: 'Excluded' }).parentElement as HTMLElement;
-    expect(within(excluded).getByText(/The customer must not be contacted\./)).toBeTruthy();
-    const uncovered = screen.getByRole('heading', { name: 'Missing data without an available action' }).parentElement as HTMLElement;
-    expect(within(uncovered).getByRole('link', { name: 'south-prod' })).toBeTruthy();
-    expect(within(uncovered).getByRole('link', { name: 'Action catalogue' }).getAttribute('href')).toBe('/settings/actions');
+  it('says when nothing is missing, and gives a viewer no approval', async () => {
+    show(['viewer']);
+    expect((await screen.findAllByRole('link', { name: 'north-prod' })).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('button', { name: /Approve/ })).toBeNull();
+    cleanup();
+    show(['viewer'], client({ getCompanyPlanner: () => Promise.resolve({ ...view, gaps: [], checks: [], points: [] }) }));
+    expect(await screen.findByRole('heading', { name: 'Nothing is missing in this campaign' })).toBeTruthy();
+    cleanup();
+    // A closed campaign is not one without gaps.
+    show(['viewer'], client({ getCompanyPlanner: () => Promise.resolve({ ...view, campaigns: [], gaps: [], checks: [], points: [] }) }));
+    expect(await screen.findByRole('heading', { name: 'This campaign is closed' })).toBeTruthy();
   });
 });

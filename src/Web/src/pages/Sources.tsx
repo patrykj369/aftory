@@ -56,6 +56,11 @@ export function Sources({ tenant, client = sourcesApi }: { tenant: Membership; c
       <header className="page-header">
         <h1>{t('sources.title')}</h1>
         <p className="lead">{t('sources.lead')}</p>
+        {isAdmin && (
+          <div className="page-add" id="sources-new">
+            <CreateSource tenant={tenant} client={client} />
+          </div>
+        )}
       </header>
 
       <section className="panel" aria-labelledby="sources-title" aria-busy={list.kind === 'loading'}>
@@ -112,7 +117,6 @@ export function Sources({ tenant, client = sourcesApi }: { tenant: Membership; c
             </table>
           </div>
         )}
-        {isAdmin && <CreateSource tenant={tenant} client={client} />}
       </section>
     </>
   );

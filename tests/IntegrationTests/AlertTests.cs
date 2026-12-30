@@ -385,6 +385,55 @@ public partial class AlertTests(PostgresApiFactory factory) : IClassFixture<Post
         Assert.Equal([("outside_products", limited.Id), ("sent", a.Admin.Id)], raised.Deliveries.Select(d => (d.Status, d.UserId!.Value)).OrderBy(d => d.Status, StringComparer.Ordinal));
     }
 
+    private sealed record CustomersRow(int Affected, int Undecided, int Total);
+    private sealed record CountedAlert(Guid Id, string VulnerabilityId, string Priority, string State, CustomersRow? Customers);
+    private sealed record CountedPage(CountedAlert[] Items);
+    private sealed record CountedDetail(CountedAlert Alert);
+
+    /// <summary>
+    /// PSCP-172 (docs/113): an alert says how many customers it concerns, and one that concerns nobody any more stands below
+    /// those that do, also when its priority is higher. Missing evidence counts as undecided, never as nobody.
+    /// </summary>
+    [Fact]
+    public async Task An_alert_counts_its_customers_and_one_that_concerns_nobody_stands_last()
+    {
+        var urgent = Unique("Acme.Empty");
+        var plain = Unique("Acme.Used");
+        var a = await OrgAsync(urgent, "1.2.0");
+        var admin = a.Admin.Client;
+        var (used, _, _) = await ProductAsync(admin, Unique("Used "), plain, "1.2.0");
+        var (first, second) = (Unique("OSV-NOBODY-"), Unique("OSV-USED-"));
+        await PublishAsync((first, Osv(first, urgent, "CRITICAL")), (second, Osv(second, plain, "MODERATE")));
+        async Task<CountedAlert[]> List(HttpClient by) => (await by.GetFromJsonAsync<CountedPage>(U("/api/v1/security-alerts")))!.Items;
+
+        // Nobody has either product yet, so only the priority speaks.
+        Assert.Equal([(first, 0), (second, 0)], (await List(admin)).Select(x => (x.VulnerabilityId, x.Customers!.Total)));
+
+        // Two installations at one customer and nothing measured: one customer, undecided.
+        var customer = await Expect<Created>(await admin.PostAsJsonAsync(U("/api/v1/customers"), new { externalId = "north", name = "North" }), HttpStatusCode.Created);
+        foreach (var externalId in new[] { "north-prod", "north-test" })
+        {
+            await Expect<Created>(await admin.PostAsJsonAsync(U("/api/v1/installations"),
+                new { externalId, customerId = customer.Id, productId = used, environment = "production" }), HttpStatusCode.Created);
+        }
+
+        var items = await List(admin);
+        Assert.Equal([second, first], items.Select(x => x.VulnerabilityId));
+        Assert.Equal(new CustomersRow(0, 1, 1), items[0].Customers);
+        Assert.Equal(new CustomersRow(0, 0, 0), items[1].Customers);
+
+        // A closed alert is not counted in the list, but its page still says it.
+        await Expect<Alert>(await admin.PostAsJsonAsync(U($"/api/v1/security-alerts/{items[1].Id}/resolve"), new { note = "No customer has it." }));
+        var closed = Assert.Single((await admin.GetFromJsonAsync<CountedPage>(U("/api/v1/security-alerts?state=resolved")))!.Items);
+        Assert.Null(closed.Customers);
+        Assert.Equal(0, (await admin.GetFromJsonAsync<CountedDetail>(U($"/api/v1/security-alerts/{closed.Id}")))!.Alert.Customers!.Total);
+
+        // Customers of another organisation never enter the count.
+        var b = await OrgAsync(plain, "1.2.0");
+        await PublishAsync((second, Osv(second, plain, "MODERATE")));
+        Assert.All(await List(b.Admin.Client), x => Assert.Equal(0, x.Customers!.Total));
+    }
+
     private sealed record FlowRow(Guid Id, string Name, bool Enabled, int Revision, int RunsIn30Days);
     private sealed record FlowPage(FlowRow[] Items);
     private sealed record FlowOutcome(string Kind, string Outcome, int People, string? Reason);

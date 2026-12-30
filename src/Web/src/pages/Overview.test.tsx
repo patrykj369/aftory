@@ -25,6 +25,9 @@ const alert = (vulnerabilityId: string, priority: AlertPriority) =>
     productName: 'Lab App',
     revisedAt: '2026-12-01T10:00:00Z',
     deadlines: [] as SecurityAlert['deadlines'],
+    state: 'new',
+    ownerId: null,
+    customers: { affected: 1, undecided: 0, total: 2 },
   }) as SecurityAlert;
 
 describe('Overview', () => {
@@ -126,6 +129,60 @@ describe('Overview', () => {
     // A viewer sees the source but not a link into the integration settings.
     expect(within(todo).queryByRole('link', { name: 'Check integration' })).toBeNull();
     expect(screen.queryByText(/does not mean that nothing is affected/)).toBeNull();
+  });
+
+  it('puts every overdue alert first, also one somebody took, and an alert that concerns nobody last', async () => {
+    const quiet = {
+      campaigns: [],
+      sources: [],
+      expiring: [],
+      totals: {},
+      closedCampaigns: 1,
+      truncated: false,
+      jobs: { failing: 0, deadLettered: 0 },
+      evaluatedAt: '2026-12-24T10:00:00Z',
+    } as unknown as OverviewData;
+    const missed = [{ step: 'assess', dueAt: '2026-12-20T10:00:00Z', state: 'missed' }] as SecurityAlert['deadlines'];
+    const loadAlerts = vi.fn(() =>
+      Promise.resolve({
+        items: [
+          { ...alert('CVE-2026-1', 'immediate'), customers: { affected: 0, undecided: 0, total: 2 } },
+          alert('CVE-2026-2', 'normal'),
+          { ...alert('CVE-2026-3', 'high'), state: 'acknowledged' as const, ownerId: 'u1', deadlines: missed },
+        ],
+        total: 3,
+      }),
+    );
+    const fleet = {
+      installations: 5,
+      supportState: {},
+      updateState: {},
+      vulnerabilities: {
+        installations: { affected: 3, undecided: 1, to_assess: 0, none: 1 },
+        customers: { affected: 2, undecided: 1, to_assess: 0, none: 1 },
+        considered: 7,
+        more: 0,
+      },
+    } as unknown as Fleet;
+    render(
+      <I18nProvider initialLocale="en">
+        <Overview
+          tenant={{ tenantId: 't1', slug: 'acme', name: 'Acme', roles: ['viewer'] }}
+          loadInfo={() => new Promise(() => undefined)}
+          loadOverview={() => Promise.resolve(quiet)}
+          loadFleet={() => Promise.resolve(fleet)}
+          loadAlerts={loadAlerts}
+        />
+      </I18nProvider>,
+    );
+    const todo = await screen.findByRole('region', { name: 'To do' });
+    await within(todo).findByText('1 alert overdue');
+    expect([...todo.querySelectorAll('.todo__title')].map((x) => x.textContent)).toEqual(['1 alert overdue', '2 new security alerts']);
+    expect(within(todo).getByText(/^Most urgent: CVE-2026-2 in/)).toBeTruthy();
+    expect(within(todo).getAllByRole('link', { name: 'Open alerts' })[0]?.getAttribute('href')).toBe('/security-alerts?due=missed');
+    expect(loadAlerts).toHaveBeenCalledWith('t1', ['new', 'acknowledged'], expect.anything());
+    const customers = await screen.findByRole('region', { name: 'Customers and vulnerabilities' });
+    expect(within(customers).getByRole('link', { name: '2' }).getAttribute('href')).toBe('/installations?vulnerability=affected');
   });
 
   it('shows an administrator of a new organisation what is still open, and no empty view over existing data', async () => {

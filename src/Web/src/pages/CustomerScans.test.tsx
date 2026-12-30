@@ -53,7 +53,9 @@ const page = <T,>(items: T[]) => ({ items, page: { total: items.length, nextCurs
 const client = (more: Partial<ScansClient> = {}) => ({
   listScans: vi.fn<ScansClient['listScans']>(() =>
     Promise.resolve({
-      items: [{ id: 's1', title: 'scan.xlsx', customer: scan.customer, productName: null, rows: 3, createdAt: scan.createdAt, replies: 1, repliedAt: scan.createdAt }],
+      items: [
+        { id: 's1', title: 'scan.xlsx', customer: scan.customer, productName: null, rows: 3, createdAt: scan.createdAt, replies: 1, repliedAt: scan.createdAt },
+      ],
     }),
   ),
   listScanChanges: vi.fn<ScansClient['listScanChanges']>(() => Promise.resolve({ items: [{ scanId: 's1', changed: 1 }] })),

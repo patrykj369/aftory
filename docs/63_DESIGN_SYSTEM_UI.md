@@ -212,6 +212,22 @@ Decyzja właściciela z 2026-12-25: najważniejsze rzeczy mają być do sprawdze
 
 Gdy coś składa się z kilku rekordów, które bez siebie nie mają sensu, dodaje się je na jednej stronie w krokach, jak `/installations/new` ([docs/21](21_INSTALLED_BASE.md)): wszystkie kroki widać od początku, otwarty jest jeden, każdy zapisuje się osobno, a adres pozwala wrócić. Wymagane jest tylko to, bez czego rekord nie powstanie. Reszta trafia na listę „Do uzupełnienia” zamiast blokować zapis. Pojedynczy rekord nadal dodaje zwinięty formularz (§5).
 
-## 17. Dalej
+## 17. Po audycie wizualnym (PSCP-172)
+
+Polecenie właściciela z 2026-12-30: „popraw wszystkie wykryte problemy”.
+
+| Temat | Decyzja |
+|---|---|
+| Usuwanie | Nic nie znika po jednym kliknięciu. `ConfirmButton` w tym samym miejscu pyta, mówi, co się stanie, i daje „Anuluj”. Escape zostawia wszystko bez zmian. Bez okna przeglądarki |
+| Dodawanie | Przycisk stoi w nagłówku strony (`.page-add`), nie pod listą. Otwarty formularz zajmuje całą szerokość pod tytułem |
+| Alerty | Lista ma liczbę klientów i najwyżej sześć kolumn. Wysłane powiadomienia są zwinięte, a nieudane widać bez rozwijania |
+| Czerwony | Wypełnione czerwone etykiety tylko dla podatnych i po terminie (§13). KEV i „załadowana” to opis, nie stan, więc nie są czerwone |
+| Mały laptop (761 do 1180 px) | Tabele mają mniejsze odstępy i zawijają etykiety, więc ostatnia kolumna mieści się na ekranie |
+| Telefon | Filtry są pod przyciskiem „Filtry”. Krótki ostatni fakt stoi w jednej linii z nazwą. Lista instalacji wczytuje po 10 |
+| Lista zmian | Osiem najnowszych z tematem na początku, reszta i starsze wersje zwinięte |
+| Ustawienia w menu | Zawsze widoczne na dole, także w niskim oknie |
+| Teksty | Ekran nie odsyła do numerów plików w `docs/` |
+
+## 18. Dalej
 
 Pliki kanoniczne w `assets/` nadal w starej palecie (decyzja właściciela z docs/10). Kolejne w strumieniu design: PSCP-072/074/073 (strona i Afi), poza aplikacją.

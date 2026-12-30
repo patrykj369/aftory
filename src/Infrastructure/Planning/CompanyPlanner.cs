@@ -8,6 +8,7 @@ using Aftory.Domain.Planning;
 using Aftory.Domain.Time;
 using Aftory.Infrastructure.Campaigns;
 using Aftory.Infrastructure.Evidence;
+using Aftory.Infrastructure.Identity;
 using Aftory.Infrastructure.Persistence;
 using Aftory.Infrastructure.Platform;
 using Microsoft.EntityFrameworkCore;
@@ -42,7 +43,7 @@ public sealed record CompanyApproval(CompanyPlan Plan, IReadOnlyList<CampaignTas
 /// one campaign (docs/05 §5), but a check that answers several campaigns is paid for once. It answers for a whole range of
 /// time budgets at once, so a person can move the time and see what it buys. Nothing here changes a state of evidence.
 /// </summary>
-public sealed class CompanyPlanner(AftoryDbContext db, CampaignService campaigns, ActionCatalog catalog, AuditLog audit, IClock clock)
+public sealed class CompanyPlanner(AftoryDbContext db, CampaignService campaigns, ActionCatalog catalog, AuditLog audit, TenantScope scope, IClock clock)
 {
     /// <summary>Campaigns due first are taken; the answer says how many were left out.</summary>
     public const int MaxCampaigns = 50;
@@ -53,9 +54,11 @@ public sealed class CompanyPlanner(AftoryDbContext db, CampaignService campaigns
 
     internal sealed record PlannedSite(GapSite Gap, Guid CampaignId);
 
-    public async Task<CompanyPlanView> FindAsync(bool allowContact, bool allowOffline, CancellationToken ct)
+    /// <summary>Every running campaign, or only the one named; the same rules, settings and selections either way (PSCP-172).</summary>
+    public async Task<CompanyPlanView> FindAsync(bool allowContact, bool allowOffline, Guid? campaignId, CancellationToken ct)
     {
-        var running = await db.Campaigns.AsNoTracking().Where(c => c.Status == CampaignStatus.Open || c.Status == CampaignStatus.Reopened)
+        var running = await db.Campaigns.AsNoTracking()
+            .Where(c => (c.Status == CampaignStatus.Open || c.Status == CampaignStatus.Reopened) && (campaignId == null || c.Id == campaignId))
             .OrderBy(c => c.DueAt == null).ThenBy(c => c.DueAt).ThenBy(c => c.Id).Select(c => c.Id).ToListAsync(ct);
         var sites = new List<PlannedSite>();
         var listed = new List<CompanyCampaign>();
@@ -168,12 +171,12 @@ public sealed class CompanyPlanner(AftoryDbContext db, CampaignService campaigns
     /// constraints have changed since, nothing is created and they look again.
     /// </summary>
     public async Task<(PlanOutcome Outcome, CompanyApproval? Approval)> ApproveAsync(int budgetMinutes, bool allowContact, bool allowOffline, string digest,
-        Guid? actor, CancellationToken ct)
+        Guid? campaignId, Guid? actor, CancellationToken ct)
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         // One approval at a time in the organisation, and none beside the approval of one campaign's plan.
         await db.Database.ExecuteSqlAsync($"SELECT 1 FROM aftory.campaigns WHERE tenant_id = {db.CurrentTenantId} AND status IN ('open', 'reopened') ORDER BY id FOR UPDATE", ct);
-        var view = await FindAsync(allowContact, allowOffline, ct);
+        var view = await FindAsync(allowContact, allowOffline, campaignId, ct);
         if (!string.Equals(view.InputDigest, digest, StringComparison.Ordinal))
         {
             return (PlanOutcome.Stale, null);
@@ -244,9 +247,13 @@ public sealed class CompanyPlanner(AftoryDbContext db, CampaignService campaigns
             ApprovedAt = now,
             ApprovedBy = actor,
         };
+        // The tasks go through the limit of the member; the record of what was approved belongs to the whole organisation and
+        // a limited member can only write it, never read it back (docs/104 §4).
+        await db.SaveChangesAsync(ct);
+        using var whole = scope.WholeOrganisation();
         db.CompanyPlans.Add(plan);
         audit.Add("company_plan.approved", plan.TenantId, objectType: "company_plan", objectId: plan.Id.ToString(),
-            details: new { plan.BudgetMinutes, plan.ExpectedMinutes, plan.CoveredGaps, plan.TotalGaps, created, reused = tasks.Count - created, plan.InputDigest });
+            details: new { campaignId, plan.BudgetMinutes, plan.ExpectedMinutes, plan.CoveredGaps, plan.TotalGaps, created, reused = tasks.Count - created, plan.InputDigest });
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return (PlanOutcome.Ok, new CompanyApproval(plan, tasks, created, tasks.Count - created));

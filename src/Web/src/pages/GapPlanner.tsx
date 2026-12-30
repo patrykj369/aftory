@@ -17,6 +17,33 @@ export type CompanyClient = Pick<typeof plannerApi, 'getCompanyPlanner' | 'appro
  */
 export function GapPlanner({ tenant, client = plannerApi }: { tenant: Membership; client?: CompanyClient }) {
   const { t } = useI18n();
+  return (
+    <>
+      <header className="page-header">
+        <h1>{t('nav.planner')}</h1>
+        <p className="lead">{t('gaps.lead')}</p>
+      </header>
+      <PlannerView tenant={tenant} client={client} canApprove={canEditOrganisation(tenant)} />
+    </>
+  );
+}
+
+/** The planner itself, for every running campaign or for one: the same settings, words and numbers in both places. */
+export function PlannerView({
+  tenant,
+  client = plannerApi,
+  campaignId,
+  canApprove,
+  onApproved,
+}: {
+  tenant: Membership;
+  client?: CompanyClient;
+  campaignId?: string;
+  canApprove: boolean;
+  /** Approval made tasks in the campaign, so the page around has to read them. */
+  onApproved?: () => void;
+}) {
+  const { t } = useI18n();
   const [filters, setFilters] = useFilters(['minutes', 'contact', 'offline']);
   const contact = filters.contact !== 'no';
   const offline = filters.offline !== 'no';
@@ -27,24 +54,27 @@ export function GapPlanner({ tenant, client = plannerApi }: { tenant: Membership
   useEffect(() => {
     const controller = new AbortController();
     client
-      .getCompanyPlanner(tenant.tenantId, { allowCustomerContact: contact, allowOfflineReports: offline }, controller.signal)
+      .getCompanyPlanner(tenant.tenantId, { campaignId, allowCustomerContact: contact, allowOfflineReports: offline }, controller.signal)
       .then(setView, () => !controller.signal.aborted && setView('failed'));
     return () => controller.abort();
-  }, [client, tenant.tenantId, contact, offline, version]);
+  }, [client, tenant.tenantId, campaignId, contact, offline, version]);
 
+  const none = view !== null && view !== 'failed' && view.gaps.length === 0;
   return (
     <>
-      <header className="page-header">
-        <h1>{t('nav.planner')}</h1>
-        <p className="lead">{t('gaps.lead')}</p>
-      </header>
       {view === null && <p className="hint">{t('products.loading')}</p>}
       {view === 'failed' && (
         <p className="notice" role="alert">
           {t('product.failed')}
         </p>
       )}
-      {view !== null && view !== 'failed' && view.gaps.length === 0 && (
+      {none && campaignId && (
+        <section className="panel" aria-labelledby="gaps-none">
+          <h2 id="gaps-none">{t(view.campaigns.length === 0 ? 'gaps.notRunning' : 'gaps.noGapsHere')}</h2>
+          <p className="hint">{t(view.campaigns.length === 0 ? 'gaps.notRunningHint' : 'gaps.noGapsHint')}</p>
+        </section>
+      )}
+      {none && !campaignId && (
         <section className="panel" aria-labelledby="gaps-none">
           <h2 id="gaps-none">{t(view.campaigns.length === 0 ? 'gaps.noCampaigns' : 'gaps.noGaps')}</h2>
           <p className="hint">{t(view.campaigns.length === 0 ? 'gaps.noCampaignsHint' : 'gaps.noGapsHint')}</p>
@@ -59,7 +89,8 @@ export function GapPlanner({ tenant, client = plannerApi }: { tenant: Membership
           minutes={Number(filters.minutes) || 0}
           contact={contact}
           offline={offline}
-          canEdit={canEditOrganisation(tenant)}
+          canEdit={canApprove}
+          single={campaignId !== undefined}
           message={message}
           onMinutes={(n) => setFilters({ minutes: String(n) })}
           onContact={(on) => setFilters({ contact: on ? undefined : 'no' })}
@@ -67,18 +98,21 @@ export function GapPlanner({ tenant, client = plannerApi }: { tenant: Membership
           onApprove={(minutesBudget) =>
             client
               .approveCompanyPlan(tenant.tenantId, {
+                campaignId,
                 minutesBudget,
                 allowCustomerContact: contact,
                 allowOfflineReports: offline,
                 inputDigest: view.inputDigest,
               })
               .then(
-                (a) =>
+                (a) => {
                   setMessage({
                     text: t('plan.approved').replace('{created}', String(a.created)).replace('{reused}', String(a.reused)),
                     alert: false,
                     campaigns: [...new Set(a.tasks.map((x) => x.campaignId))],
-                  }),
+                  });
+                  onApproved?.();
+                },
                 (err: unknown) => {
                   setMessage({ text: t(err instanceof ApiError && err.status === 409 ? 'gaps.changed' : 'plan.approveFailed'), alert: true });
                   setVersion((v) => v + 1);
@@ -97,6 +131,7 @@ function Board({
   contact,
   offline,
   canEdit,
+  single,
   message,
   onMinutes,
   onContact,
@@ -108,6 +143,8 @@ function Board({
   contact: boolean;
   offline: boolean;
   canEdit: boolean;
+  /** One campaign: what each campaign gets would only repeat the board. */
+  single: boolean;
   message: { text: string; alert: boolean; campaigns?: string[] } | null;
   onMinutes: (n: number) => void;
   onContact: (on: boolean) => void;
@@ -149,7 +186,9 @@ function Board({
               {message.campaigns?.map((c, i) => (
                 <span key={c}>
                   {i > 0 && ', '}
-                  <Link href={`/campaigns/${c}?tab=tasks`}>{view.campaigns.find((x) => x.id === c)?.title ?? t('nav.campaigns')}</Link>
+                  <Link href={`/campaigns/${c}?tab=tasks`}>
+                    {single ? t('plan.toTasks') : (view.campaigns.find((x) => x.id === c)?.title ?? t('nav.campaigns'))}
+                  </Link>
                 </span>
               ))}
             </p>
@@ -167,29 +206,31 @@ function Board({
             </section>
           )}
 
-          <section className="panel" aria-labelledby="gaps-campaigns">
-            <h2 id="gaps-campaigns">{t('gaps.byCampaign')}</h2>
-            <ul className="gapplan__campaigns">
-              {view.campaigns.map((c) => {
-                const mine = view.gaps.filter((g) => g.campaignId === c.id && planned.has(g.id)).length;
-                return (
-                  <li key={c.id}>
-                    <span>
-                      <Link href={`/campaigns/${c.id}?tab=plan`}>{c.title}</Link>
-                      {c.dueAt && <span className="hint"> · {t('gaps.due').replace('{date}', formatDate(new Date(c.dueAt)))}</span>}
-                    </span>
-                    <span className="gapplan__bar" aria-hidden="true">
-                      <span style={{ width: `${c.gaps === 0 ? 0 : (mine / c.gaps) * 100}%` }} />
-                    </span>
-                    <span className="gapplan__meta">
-                      {c.gaps === 0 ? t('gaps.none') : t('gaps.planned').replace('{n}', String(mine)).replace('{all}', String(c.gaps))}
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
-            {view.moreCampaigns > 0 && <p className="hint">{t('gaps.moreCampaigns').replace('{n}', String(view.moreCampaigns))}</p>}
-          </section>
+          {!single && (
+            <section className="panel" aria-labelledby="gaps-campaigns">
+              <h2 id="gaps-campaigns">{t('gaps.byCampaign')}</h2>
+              <ul className="gapplan__campaigns">
+                {view.campaigns.map((c) => {
+                  const mine = view.gaps.filter((g) => g.campaignId === c.id && planned.has(g.id)).length;
+                  return (
+                    <li key={c.id}>
+                      <span>
+                        <Link href={`/campaigns/${c.id}?tab=plan`}>{c.title}</Link>
+                        {c.dueAt && <span className="hint"> · {t('gaps.due').replace('{date}', formatDate(new Date(c.dueAt)))}</span>}
+                      </span>
+                      <span className="gapplan__bar" aria-hidden="true">
+                        <span style={{ width: `${c.gaps === 0 ? 0 : (mine / c.gaps) * 100}%` }} />
+                      </span>
+                      <span className="gapplan__meta">
+                        {c.gaps === 0 ? t('gaps.none') : t('gaps.planned').replace('{n}', String(mine)).replace('{all}', String(c.gaps))}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+              {view.moreCampaigns > 0 && <p className="hint">{t('gaps.moreCampaigns').replace('{n}', String(view.moreCampaigns))}</p>}
+            </section>
+          )}
         </>
       )}
     </PlanBoard>

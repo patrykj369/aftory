@@ -31,7 +31,7 @@ internal static class PlanEndpoints
     public sealed record PlanListDto(IReadOnlyList<PlanDto> Items);
 
     [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-    public sealed record CompanyApprovalRequest(int? MinutesBudget, bool? AllowCustomerContact, bool? AllowOfflineReports, string? InputDigest);
+    public sealed record CompanyApprovalRequest(int? MinutesBudget, bool? AllowCustomerContact, bool? AllowOfflineReports, string? InputDigest, Guid? CampaignId);
 
     public sealed record CompanyApprovalDto(Guid PlanId, IReadOnlyList<CampaignEndpoints.TaskDto> Tasks, int Created, int Reused);
 
@@ -80,8 +80,8 @@ internal static class PlanEndpoints
             })
             .WithName("ApprovePlan").WithTags("Planner").RequireTenant(Writers).WithinProducts();
 
-        app.MapGet("/api/v1/planner", async (bool? allowCustomerContact, bool? allowOfflineReports, CompanyPlanner planner, CancellationToken ct) =>
-                TypedResults.Ok(await planner.FindAsync(allowCustomerContact ?? false, allowOfflineReports ?? false, ct)))
+        app.MapGet("/api/v1/planner", async (bool? allowCustomerContact, bool? allowOfflineReports, Guid? campaignId, CompanyPlanner planner,
+                CancellationToken ct) => TypedResults.Ok(await planner.FindAsync(allowCustomerContact ?? false, allowOfflineReports ?? false, campaignId, ct)))
             .WithName("GetCompanyPlanner").WithTags("Planner").RequireTenant(Roles.All).WithinProducts();
 
         app.MapPost("/api/v1/planner/approve", async (CompanyApprovalRequest input, MemberContext member, CompanyPlanner planner, CancellationToken ct) =>
@@ -92,8 +92,14 @@ internal static class PlanEndpoints
                         input.InputDigest is null ? "The digest of the plan you looked at." : $"Between 0 and {PlanService.MaxBudgetMinutes}.");
                 }
 
+                // The plan of the whole organisation is not for somebody limited to products; one campaign they see is (docs/104).
+                if (input.CampaignId is null && member.Products is not null)
+                {
+                    return Problems.Forbidden("Your access is limited to chosen products. Approve the plan of one campaign.");
+                }
+
                 var (outcome, approval) = await planner.ApproveAsync(input.MinutesBudget.Value, input.AllowCustomerContact ?? false,
-                    input.AllowOfflineReports ?? false, input.InputDigest, member.UserId, ct);
+                    input.AllowOfflineReports ?? false, input.InputDigest, input.CampaignId, member.UserId, ct);
                 return outcome switch
                 {
                     PlanOutcome.Stale => Problems.Conflict("Gaps, actions or constraints changed since you looked. Look at the plan again."),
@@ -101,7 +107,7 @@ internal static class PlanEndpoints
                     _ => TypedResults.Ok(new CompanyApprovalDto(approval!.Plan.Id, [.. approval.Tasks.Select(CampaignEndpoints.ToDto)], approval.Created, approval.Reused)),
                 };
             })
-            .WithName("ApproveCompanyPlan").WithTags("Planner").RequireTenant(Writers);
+            .WithName("ApproveCompanyPlan").WithTags("Planner").RequireTenant(Writers).WithinProducts();
 
         app.MapGet("/api/v1/drill/components", async (string? search, Drills drills, CancellationToken ct) =>
                 search is { Length: > 200 } ? Problems.Validation("search", "At most 200 characters.")

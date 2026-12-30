@@ -64,7 +64,16 @@ const waiting = {
   expiresAt: '2026-12-08T10:00:00Z',
 };
 
-const product = (id: string, name: string): Product => ({ id, name, externalId: name.toLowerCase(), createdAt: '2026-12-01T10:00:00Z', releaseCount: 0, archived: false, archivedAt: null, latestReleaseAt: null });
+const product = (id: string, name: string): Product => ({
+  id,
+  name,
+  externalId: name.toLowerCase(),
+  createdAt: '2026-12-01T10:00:00Z',
+  releaseCount: 0,
+  archived: false,
+  archivedAt: null,
+  latestReleaseAt: null,
+});
 const products = { items: [product('p1', 'Desk'), product('p2', 'Gateway')], page: { total: 2, nextCursor: null } };
 
 function client(overrides: Partial<Parameters<typeof Members>[0]['client']> = {}) {

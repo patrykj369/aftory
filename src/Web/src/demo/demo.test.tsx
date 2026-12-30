@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AlertDetail, SecurityAlert } from '../api/alerts';
 import type { CampaignDetail, CampaignList } from '../api/campaigns';
 import type { Fleet } from '../api/fleet';
-import type { Plan } from '../api/planner';
+import type { CompanyPlanner, Plan } from '../api/planner';
 import type { Locale } from '../i18n/core';
 import { Demo, refuse } from './Demo';
 import { createServer, movedTo } from './server';
@@ -109,6 +109,19 @@ describe('the recorded server', () => {
     expect(approve(whole.id)).toMatchObject({ created: 0, reused: there(whole.result).steps.length });
     // a plan is work, never evidence: no state moves
     expect(get<CampaignDetail>(server, `campaigns/${campaign}`).totals).toEqual(states);
+  });
+
+  it('plans one campaign with the planner of all of them and turns its selection into tasks once', () => {
+    const server = make();
+    const campaignId = openCampaign(server);
+    const settings = { allowCustomerContact: true, allowOfflineReports: false };
+    const view = get<CompanyPlanner>(server, `planner?allowCustomerContact=true&allowOfflineReports=false&campaignId=${campaignId}`);
+    expect(view.campaigns.map((c) => c.id)).toEqual([campaignId]);
+    const minutesBudget = there(view.points.at(-1)).budgetMinutes;
+    const approve = () => server.answer('POST', 'planner/approve', { ...settings, minutesBudget, campaignId }).body as { created: number; reused: number };
+    const { created } = approve();
+    expect(created).toBeGreaterThan(0);
+    expect(approve()).toMatchObject({ created: 0, reused: created });
   });
 
   it('refuses everything else, also any change of evidence', () => {

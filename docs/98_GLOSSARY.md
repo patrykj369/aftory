@@ -65,6 +65,10 @@ Zmieniają się tylko słowa na ekranie. Kody w API, JSON i CSV, nazwy w modelu 
 | `viewer` | Tylko odczyt | Viewer | Odczyt |
 | revision | Wersja (polityki, listy, komunikatu) | Revision | Rewizja |
 | `processOwnerRef` | Opiekun instalacji | Run by | Właściciel procesu, Process owner |
+| stan znanych podatności, `standing` | Znane podatności | Known vulnerabilities | (nowe) |
+| `to_assess` | Do oceny | To assess | (nowe) |
+| `none` (stan znanych podatności) | Brak znanych | No known | (nowe; nigdy „bezpieczna”) |
+| klient z najgorszą instalacją `affected`, `undecided` | Podatni klienci, klienci do sprawdzenia | Affected customers, customers to verify | (nowe) |
 | alert rules i webhooki | Alerty i powiadomienia | Alerts and notifications | Reguły alertów; Powiadomienia |
 
 Stan `partial` powstaje tylko wtedy, gdy lista serwerów jest niepotwierdzona, wygasła albo niepełna ([docs/29](29_INSTALLATION_EXPOSURE.md)), dlatego jego nazwa mówi o liście. Serwer jest nazwą ogólną; typ (maszyna wirtualna, kontener, stacja robocza) jest podany obok.

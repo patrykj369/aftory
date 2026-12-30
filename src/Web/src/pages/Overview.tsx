@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { listAlerts, type AlertPriority, type SecurityAlert } from '../api/alerts';
+import { listAlerts, nobodyLeft, type AlertPriority, type SecurityAlert } from '../api/alerts';
 import { listMembers, type Membership } from '../api/identity';
 import { undecidedStates } from '../api/impact';
 import { getFleet, type Fleet as FleetData } from '../api/fleet';
@@ -11,6 +11,7 @@ import { fetchSystemInfo, type SystemInfo } from '../api/system';
 import { AfiFigure } from '../components/Brand';
 import { FirstSteps, firstStepsOpen, useFirstSteps, type FirstStepsClient } from '../components/FirstSteps';
 import { MetricStrip } from '../components/Metric';
+import { StandingNote } from '../components/Standing';
 import { GuideWelcome } from '../guide/GuidePanel';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
@@ -22,7 +23,7 @@ type ApiState = { kind: 'checking' } | { kind: 'connected'; info: SystemInfo; ch
 
 type OverviewState = { kind: 'loading' } | { kind: 'failed' } | { kind: 'ready'; value: OverviewData };
 
-type NewAlerts = { items: SecurityAlert[]; total: number } | 'failed' | null;
+type OpenAlerts = { items: SecurityAlert[]; total: number } | 'failed' | null;
 
 /** The answer lists at most this many expiring results (Overview.cs), so that many means at least that many. */
 const EXPIRING_LIMIT = 20;
@@ -80,15 +81,15 @@ export function Overview({
   useEffect(() => {
     if (!tenant) return;
     const controller = new AbortController();
-    loadFleet(tenant.tenantId, { limit: 1 }, controller.signal).then(setFleet, () => undefined);
+    loadFleet(tenant.tenantId, { limit: 1, vulnerabilities: true }, controller.signal).then(setFleet, () => undefined);
     return () => controller.abort();
   }, [loadFleet, tenant, attempt]);
 
-  const [alerts, setAlerts] = useState<NewAlerts>(null);
+  const [alerts, setAlerts] = useState<OpenAlerts>(null);
   useEffect(() => {
     if (!tenant) return;
     const controller = new AbortController();
-    loadAlerts(tenant.tenantId, ['new'], controller.signal).then(setAlerts, () => !controller.signal.aborted && setAlerts('failed'));
+    loadAlerts(tenant.tenantId, ['new', 'acknowledged'], controller.signal).then(setAlerts, () => !controller.signal.aborted && setAlerts('failed'));
     return () => controller.abort();
   }, [loadAlerts, tenant, attempt]);
 
@@ -136,6 +137,44 @@ export function Overview({
       )}
 
       {showSteps && steps && <FirstSteps done={steps} />}
+
+      {fleet?.vulnerabilities && fleet.installations > 0 && !showSteps && (
+        <section className="panel" aria-labelledby="overview-customers">
+          <h2 id="overview-customers">{t('overview.customers')}</h2>
+          <MetricStrip
+            label={t('overview.customers')}
+            items={[
+              {
+                key: 'affected',
+                label: t('overview.customersAffected'),
+                value: fleet.vulnerabilities.customers.affected,
+                href: '/installations?vulnerability=affected',
+                attention: 'affected',
+              },
+              {
+                key: 'undecided',
+                label: t('overview.customersUndecided'),
+                value: fleet.vulnerabilities.customers.undecided,
+                href: '/installations?vulnerability=undecided',
+                attention: 'review',
+              },
+              {
+                key: 'to_assess',
+                label: t('overview.customersToAssess'),
+                value: fleet.vulnerabilities.customers.to_assess,
+                href: '/installations?vulnerability=to_assess',
+              },
+              {
+                key: 'none',
+                label: t('overview.customersNone'),
+                value: fleet.vulnerabilities.customers.none,
+                href: '/installations?vulnerability=none',
+              },
+            ]}
+          />
+          <StandingNote totals={fleet.vulnerabilities} />
+        </section>
+      )}
 
       {tenant && data && !showSteps && <ToDo tenant={tenant} data={data} alerts={alerts} />}
 
@@ -241,34 +280,55 @@ interface Task {
   tone?: 'critical' | 'review';
 }
 
-function ToDo({ tenant, data, alerts }: { tenant: Membership; data: OverviewData; alerts: NewAlerts }) {
+function ToDo({ tenant, data, alerts }: { tenant: Membership; data: OverviewData; alerts: OpenAlerts }) {
   const { t, tn, formatDate, formatDateTime } = useI18n();
   const [all, setAll] = useState(false);
   const canSeeSources = hasAnyRole(tenant, 'administrator', 'security-manager');
   const at = (value: string, format = formatDateTime) => <time dateTime={value}>{format(new Date(value))}</time>;
   const tasks: Task[] = [];
 
-  if (alerts !== null && alerts !== 'failed' && alerts.items.length > 0) {
-    const [first] = [...alerts.items].sort(
-      (a, b) => urgency[a.priority] - urgency[b.priority] || Number(b.kev) - Number(a.kev) || a.revisedAt.localeCompare(b.revisedAt),
-    );
-    const late = alerts.items.filter((a) => a.deadlines.some((d) => d.state === 'missed')).length;
-    if (first)
-      tasks.push({
-        key: 'alerts',
-        tone: first.priority === 'immediate' ? 'critical' : 'review',
-        title: tn('todo.alerts', alerts.total),
-        why: (
-          <>
-            {t('todo.alertsWhy').replace('{vulnerability}', first.vulnerabilityId).replace('{product}', first.productName)}
-            {first.kev && ` ${t('todo.alertsKev')}`}
-            {late > 0 && ` ${t('todo.alertsLate').replace('{n}', String(late))}`} {t('todo.since')} {at(first.revisedAt, formatDate)}
-          </>
-        ),
-        href: '/security-alerts',
-        action: t('todo.alertsOpen'),
-      });
-  }
+  const open = alerts !== null && alerts !== 'failed' ? alerts.items : [];
+  const late = open.filter((a) => a.deadlines.some((d) => d.state === 'missed'));
+  // Overdue alerts come first, also those somebody already took: they are the ones that get forgotten.
+  if (late.length > 0)
+    tasks.push({
+      key: 'late',
+      tone: 'critical',
+      title: tn('todo.late', late.length),
+      why: (
+        <>
+          {[...new Set(late.map((a) => a.vulnerabilityId))].slice(0, 3).join(', ')}
+          {late.some((a) => !a.ownerId) && `. ${t('todo.lateNobody').replace('{n}', String(late.filter((a) => !a.ownerId).length))}`}
+        </>
+      ),
+      href: '/security-alerts?due=missed',
+      action: t('todo.alertsOpen'),
+    });
+
+  const fresh = open.filter((a) => a.state === 'new');
+  const [first] = [...fresh].sort(
+    (a, b) =>
+      Number(nobodyLeft(a)) - Number(nobodyLeft(b)) ||
+      urgency[a.priority] - urgency[b.priority] ||
+      Number(b.kev) - Number(a.kev) ||
+      a.revisedAt.localeCompare(b.revisedAt),
+  );
+  if (first)
+    tasks.push({
+      key: 'alerts',
+      tone: first.priority === 'immediate' && !nobodyLeft(first) ? 'critical' : 'review',
+      title: tn('todo.alerts', fresh.length),
+      why: (
+        <>
+          {t('todo.alertsWhy').replace('{vulnerability}', first.vulnerabilityId).replace('{product}', first.productName)}
+          {first.kev && ` ${t('todo.alertsKev')}`}
+          {first.customers && first.customers.affected > 0 && ` ${tn('todo.alertsCustomers', first.customers.affected)}`} {t('todo.since')}{' '}
+          {at(first.revisedAt, formatDate)}
+        </>
+      ),
+      href: '/security-alerts',
+      action: t('todo.alertsOpen'),
+    });
 
   for (const c of data.campaigns.filter((x) => x.reviewRequired))
     tasks.push({
@@ -295,12 +355,12 @@ function ToDo({ tenant, data, alerts }: { tenant: Membership; data: OverviewData
     });
 
   for (const c of data.campaigns) {
-    const open = undecidedStates.reduce((n, x) => n + (c.totals[x] ?? 0), 0);
-    if (open > 0)
+    const waiting = undecidedStates.reduce((n, x) => n + (c.totals[x] ?? 0), 0);
+    if (waiting > 0)
       tasks.push({
         key: `undecided:${c.id}`,
         tone: 'review',
-        title: tn('todo.undecided', open),
+        title: tn('todo.undecided', waiting),
         why: `${c.title}. ${t('todo.undecidedWhy')}`,
         href: `/campaigns/${c.id}?tab=plan`,
         action: t('todo.undecidedOpen'),
@@ -374,6 +434,8 @@ function ToDo({ tenant, data, alerts }: { tenant: Membership; data: OverviewData
       why: t('overview.jobsLine').replace('{failing}', String(data.jobs.failing)).replace('{dead}', String(data.jobs.deadLettered)),
     });
 
+  // A button that hides one or two lines takes as much room as the lines.
+  const shown = tasks.length <= SHOWN + 2 ? tasks.length : SHOWN;
   return (
     <section className="panel" aria-labelledby="overview-todo" aria-busy={alerts === null}>
       <h2 id="overview-todo">{t('todo.title')}</h2>
@@ -384,7 +446,7 @@ function ToDo({ tenant, data, alerts }: { tenant: Membership; data: OverviewData
       )}
       {tasks.length === 0 && alerts !== null && alerts !== 'failed' && <p className="hint">{t(isLimited(tenant) ? 'todo.noneInYours' : 'todo.none')}</p>}
       <ul className="todo">
-        {(all ? tasks : tasks.slice(0, SHOWN)).map((x) => (
+        {(all ? tasks : tasks.slice(0, shown)).map((x) => (
           <li key={x.key} className={x.tone ? `todo__item todo__item--${x.tone}` : 'todo__item'}>
             <div>
               <p className="todo__title">{x.title}</p>
@@ -404,9 +466,9 @@ function ToDo({ tenant, data, alerts }: { tenant: Membership; data: OverviewData
           </li>
         ))}
       </ul>
-      {!all && tasks.length > SHOWN && (
+      {!all && tasks.length > shown && (
         <button type="button" className="button-quiet" onClick={() => setAll(true)}>
-          {t('todo.more').replace('{n}', String(tasks.length - SHOWN))}
+          {t('todo.more').replace('{n}', String(tasks.length - shown))}
         </button>
       )}
     </section>

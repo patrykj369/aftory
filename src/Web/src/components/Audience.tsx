@@ -34,7 +34,8 @@ export function AudienceFields<T extends AlertAudience>({ value, context, onChan
   return (
     <>
       {context.teams.length > 0 && (
-        <>
+        <fieldset className="roles roles--group">
+          <legend>{t('audience.teams')}</legend>
           <label className="check">
             <input type="checkbox" checked={value.responsibleTeam} onChange={() => onChange({ ...value, responsibleTeam: !value.responsibleTeam })} />
             {t('rules.responsibleTeam')}
@@ -58,20 +59,32 @@ export function AudienceFields<T extends AlertAudience>({ value, context, onChan
               </select>
             </label>
           )}
-        </>
+        </fieldset>
       )}
-      {roleNames.map((x) => (
-        <label key={x} className="check">
-          <input type="checkbox" checked={value.roles.includes(x)} onChange={() => onChange({ ...value, roles: flip(value.roles, x) })} />
-          {t(`role.${x}` as MessageKey)}
-        </label>
-      ))}
-      {context.members.map((m) => (
-        <label key={m.userId} className="check">
-          <input type="checkbox" checked={value.userIds.includes(m.userId)} onChange={() => onChange({ ...value, userIds: flip(value.userIds, m.userId) })} />
-          {m.displayName ?? m.email ?? m.userId}
-        </label>
-      ))}
+      <fieldset className="roles roles--group">
+        <legend>{t('audience.roles')}</legend>
+        {roleNames.map((x) => (
+          <label key={x} className="check">
+            <input type="checkbox" checked={value.roles.includes(x)} onChange={() => onChange({ ...value, roles: flip(value.roles, x) })} />
+            {t(`role.${x}` as MessageKey)}
+          </label>
+        ))}
+      </fieldset>
+      {context.members.length > 0 && (
+        <fieldset className="roles roles--group">
+          <legend>{t('audience.people')}</legend>
+          {context.members.map((m) => (
+            <label key={m.userId} className="check">
+              <input
+                type="checkbox"
+                checked={value.userIds.includes(m.userId)}
+                onChange={() => onChange({ ...value, userIds: flip(value.userIds, m.userId) })}
+              />
+              {m.displayName ?? m.email ?? m.userId}
+            </label>
+          ))}
+        </fieldset>
+      )}
     </>
   );
 }
