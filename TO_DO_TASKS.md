@@ -62,55 +62,55 @@ Wszystkie pozycje M6 z 2026-12-10 są w DONE_TASKS.md (ostatnia PSCP-089, 2026-1
 
 **Planowane, żadne z zadań PSCP-176–192 nie jest rozpoczęte.** Decyzja: [docs/16](docs/16_DECISION_RECORD.md) §6g, ADR-047–049. **Nie blokują PSCP-112:** pierwsze publiczne wydanie i zadania P0 idą pierwsze.
 
-Kolejność: PSCP-176 → 177 → 178 → 179 → 180 → 181 → 182 → 183 → 184 → 185 → 186 → 187 → 188 → 189 → 190 → 191 → 192. Zadania 176, 177 i 182 nie zależą od żadnego innego. Po PSCP-179 i PSCP-186 właściciel decyduje, czy iść dalej, na podstawie odzewu rynku.
+Kolejność: PSCP-176 → 177 → 178 → 179 → 180 → 181 → 182 → 183 → 184 → 185 → 186 → 187 → 188 → 189 → 190 → 191 → 192. Zadania 176 i 182 nie zależą od żadnego innego. PSCP-176 i 177 dają listę klientów bez zmian w kampaniach; uogólnienie kampanii (178) przychodzi dopiero wtedy, gdy jest potrzebne. Po PSCP-179 i PSCP-186 właściciel decyduje, czy iść dalej, na podstawie odzewu rynku.
 
 Wspólne AC każdego zadania: osobny branch i PR; RLS, wpis w `ProductScopes.cs` i testy uprawnień dla każdej nowej tabeli i ścieżki (docs/104); audyt i historia tylko do dopisywania; dane potwierdzone, podane ręcznie, nieaktualne i nieznane rozróżnione; działanie bez internetu i bez AI; PL i EN, oba motywy, słownik (docs/98), instrukcja (docs/97); OpenAPI, macierz w docs/47 §7 i mapa funkcji zaktualizowane; `scripts/check.sh` z wynikiem w PR.
 
 | ID | P | Zadanie | Zależności | AC / wymagania |
 |---|---|---|---|---|
 | PSCP-193 | P1 | Specyfikacja trzech obszarów i podział na zadania | — | Prośba właściciela z 2026-12-30. docs/114–116, ADR-047–049, FR-105–130, zadania PSCP-176–192, bez kodu aplikacji. Otwarte: akceptacja PR |
-| PSCP-176 | P1 | Kampania przyjmuje temat: podatność albo znany problem | — | FR-109; [docs/114](docs/114_KNOWN_ISSUES.md) §3, §6. Szczegóły niżej |
-| PSCP-177 | P1 | Rejestr znanych problemów i oceny wydań | — | FR-105, 106, 111; [docs/114](docs/114_KNOWN_ISSUES.md) §4, §7. Szczegóły niżej |
-| PSCP-178 | P1 | Których klientów dotyczy znany problem | 177 | FR-107; [docs/114](docs/114_KNOWN_ISSUES.md) §5. Szczegóły niżej |
-| PSCP-179 | P1 | Kampania, zamknięcie i powrót znanego problemu | 176, 178 | FR-109; [docs/114](docs/114_KNOWN_ISSUES.md) §6, §8. Szczegóły niżej |
+| PSCP-176 | P1 | Rejestr znanych problemów i oceny wydań | — | FR-105, 106, 111; [docs/114](docs/114_KNOWN_ISSUES.md) §4, §7. Szczegóły niżej |
+| PSCP-177 | P1 | Których klientów dotyczy znany problem | 176 | FR-107; [docs/114](docs/114_KNOWN_ISSUES.md) §5. Szczegóły niżej |
+| PSCP-178 | P1 | Kampania przyjmuje temat: podatność albo znany problem | 176 | FR-109; [docs/114](docs/114_KNOWN_ISSUES.md) §3, §6. Szczegóły niżej |
+| PSCP-179 | P1 | Kampania, zamknięcie i powrót znanego problemu | 177, 178 | FR-109; [docs/114](docs/114_KNOWN_ISSUES.md) §6, §8. Szczegóły niżej |
 | PSCP-180 | P1 | Komunikat o znanym problemie i widok klienta | 179 | FR-110; [docs/114](docs/114_KNOWN_ISSUES.md) §8. Szczegóły niżej |
 | PSCP-181 | P1 | Co powiedział klient: zgłoszenie błędu i potwierdzenie rozwiązania | 179 | FR-112; [docs/114](docs/114_KNOWN_ISSUES.md) §7. Szczegóły niżej |
 | PSCP-182 | P1 | Dane o środowisku instalacji i serwerów | — | FR-113; [docs/115](docs/115_UPGRADE_INTELLIGENCE.md) §4. Szczegóły niżej |
-| PSCP-183 | P1 | Warunki techniczne znanego problemu | 178, 182 | FR-108; [docs/114](docs/114_KNOWN_ISSUES.md) §4.3, §5. Szczegóły niżej |
+| PSCP-183 | P1 | Warunki techniczne znanego problemu | 177, 182 | FR-108; [docs/114](docs/114_KNOWN_ISSUES.md) §4.3, §5. Szczegóły niżej |
 | PSCP-184 | P1 | Wymagania wydań i dozwolone przejścia | 182 | FR-114, 115; [docs/115](docs/115_UPGRADE_INTELLIGENCE.md) §5. Szczegóły niżej |
 | PSCP-185 | P1 | Ścieżka aktualizacji jednej instalacji | 184 | FR-116, 117; [docs/115](docs/115_UPGRADE_INTELLIGENCE.md) §6. Szczegóły niżej |
 | PSCP-186 | P1 | Gotowość całej bazy i symulacja nowych wymagań | 185 | FR-118, 119; [docs/115](docs/115_UPGRADE_INTELLIGENCE.md) §8. Szczegóły niżej |
 | PSCP-187 | P1 | Plan aktualizacji klienta, eksport i kampania | 185 | FR-120; [docs/115](docs/115_UPGRADE_INTELLIGENCE.md) §9. Szczegóły niżej |
 | PSCP-188 | P1 | Zależności między produktami i usługami | 185 | FR-121; [docs/115](docs/115_UPGRADE_INTELLIGENCE.md) §7. Szczegóły niżej |
-| PSCP-189 | P1 | Gałęzie, strategie i pokrycie | 178, 186 | FR-122, 123, 125; [docs/116](docs/116_PATCH_STRATEGY.md) §3, §4, §6. Szczegóły niżej |
+| PSCP-189 | P1 | Gałęzie, strategie i pokrycie | 177, 186 | FR-122, 123, 125; [docs/116](docs/116_PATCH_STRATEGY.md) §3, §4, §6. Szczegóły niżej |
 | PSCP-190 | P1 | Nakład, czas i rekomendacja | 189 | FR-124, 126, 127; [docs/116](docs/116_PATCH_STRATEGY.md) §5–7. Szczegóły niżej |
 | PSCP-191 | P1 | Porównanie strategii na ekranie, historia i eksport | 190 | FR-126, 130; [docs/116](docs/116_PATCH_STRATEGY.md) §9. Szczegóły niżej |
 | PSCP-192 | P1 | Zatwierdzenie strategii i połączenie z kampanią | 179, 191 | FR-128, 129, 130; [docs/116](docs/116_PATCH_STRATEGY.md) §8. Szczegóły niżej |
 
 #### Known Issue Intelligence
 
-**PSCP-176. Kampania przyjmuje temat: podatność albo znany problem** (zależności: —)
-
-- **Zakres:** Uogólnienie tematu w kampanii, zamknięciu, raporcie kampanii i planerze. Dokładnie jeden temat, pilnowany w bazie. Migracja istniejących kampanii bez zmiany danych. Tylko wewnętrzny model i kontrakt; ekrany bez zmian.
-- **AC:** Wszystkie istniejące testy kampanii przechodzą bez zmiany oczekiwań; wyniki, liczby i zapisane skróty na danych demo i labu są identyczne przed i po; druga trwająca kampania na ten sam temat jest odrzucana; migracja działa na kopii bazy z danymi, a cofnięcie jest opisane.
-- **Testy:** T-KI-01, T-CAM-01/02, T-PL-01–04, T-SEC, test aktualizacji ze starszej wersji. Negatywne: kampania bez tematu, z dwoma tematami, z tematem innej organizacji.
-- **Ograniczenia:** Bez rejestru znanych problemów i nowych funkcji. Komunikaty, pakiety dowodów, CSAF i CRA zostają przy podatnościach.
-
-**PSCP-177. Rejestr znanych problemów i oceny wydań** (zależności: —)
+**PSCP-176. Rejestr znanych problemów i oceny wydań** (zależności: —)
 
 - **Zakres:** Problem z kategorią, ważnością, objawami, wpływem, obejściem, odnośnikami i problemami powiązanymi. Oceny wydań: szkic, zatwierdzenie, rewizje. Podpowiedź wydań ze składnika SBOM. Lista, szczegół i dodawanie krok po kroku, wpis w wyszukiwarce i instrukcji.
 - **AC:** Sześć kategorii; niezatwierdzona ocena nie wpływa na nic; dwa buildy z tą samą etykietą mają osobne oceny; edycja nieaktualnej rewizji daje 412; wycofanie wymaga powodu; historia jest tylko do dopisywania; problem nie pojawia się w VEX, CSAF, CRA, stanie znanych podatności i skanach klientów.
 - **Testy:** T-KI-02, T-KI-07, T-KI-08. Negatywne: odnośnik `http` i `javascript:`, HTML w opisie, zatwierdzenie przez Operatora, produkt spoza zakresu osoby.
 - **Ograniczenia:** Bez warunków, wpływu i kampanii. Aftory nie otwiera odnośników i nie pobiera statusów. Bez statusów programistycznych.
 
-**PSCP-178. Których klientów dotyczy znany problem** (zależności: 177)
+**PSCP-177. Których klientów dotyczy znany problem** (zależności: 176)
 
 - **Zakres:** Cztery grupy instalacji, serwerów i klientów z istniejącego `Exposure`, z przyczyną i dowodem. Widok na stronie problemu, listy na stronie wydania i instalacji, eksport CSV.
 - **AC:** Suma grup równa się liczbie instalacji produktu; brak danych i wersja podana ręcznie nigdy nie dają „poza zakresem”; warunek opisany tylko tekstem daje „może być objęta”; tekst ekranu nie twierdzi, że klient doświadczył błędu; p95 do 2 s na danych NFR-03.
 - **Testy:** T-KI-03, T-KI-08, pomiar NFR-13. Negatywne: konflikt, dowód po terminie, niepotwierdzona lista serwerów, zawieszone źródło.
 - **Ograniczenia:** Żadnych nowych reguł dowodowych i drugiego agregatora.
 
-**PSCP-179. Kampania, zamknięcie i powrót znanego problemu** (zależności: 176, 178)
+**PSCP-178. Kampania przyjmuje temat: podatność albo znany problem** (zależności: 176)
+
+- **Zakres:** Uogólnienie tematu w kampanii, zamknięciu, raporcie kampanii i planerze. Dokładnie jeden temat, pilnowany w bazie. Migracja istniejących kampanii bez zmiany danych. Tylko wewnętrzny model i kontrakt; ekrany bez zmian.
+- **AC:** Wszystkie istniejące testy kampanii przechodzą bez zmiany oczekiwań; wyniki, liczby i zapisane skróty na danych demo i labu są identyczne przed i po; druga trwająca kampania na ten sam temat jest odrzucana; migracja działa na kopii bazy z danymi, a cofnięcie jest opisane.
+- **Testy:** T-KI-01, T-CAM-01/02, T-PL-01–04, T-SEC, test aktualizacji ze starszej wersji. Negatywne: kampania bez tematu, z dwoma tematami, z tematem innej organizacji.
+- **Ograniczenia:** Bez zakładania kampanii o znanym problemie na ekranie, to jest PSCP-179. Komunikaty, pakiety dowodów, CSAF i CRA zostają przy podatnościach.
+
+**PSCP-179. Kampania, zamknięcie i powrót znanego problemu** (zależności: 177, 178)
 
 - **Zakres:** Kampania z tematem „znany problem”, wydanie docelowe, zadania, planer, wyjątki, zamknięcie z dowodem, ponowne otwarcie, raport, „Do zrobienia” i temat webhooka `known_issues`.
 - **AC:** Zamknięcie tylko przy aktualnym dowodzie wydania bez błędu na każdej instalacji z zakresu; powrót do błędnego wydania otwiera kampanię bez udziału osoby; zamknięty ticket niczego nie zmienia; raport nazywa temat i mówi „działa wydanie z poprawką”; jeden pomiar odpowiada w planerze także kampaniom o podatnościach.
@@ -140,7 +140,7 @@ Wspólne AC każdego zadania: osobny branch i PR; RLS, wpis w `ProductScopes.cs`
 - **Testy:** T-UP-01, kontrakt CSV i Excel z docs/22, T-SEC, T-REG-03. Negatywne: wersja dłuższa niż limit, nieznany składnik, źródło spoza zakresu, czas z przyszłości, formuła w komórce.
 - **Ograniczenia:** Bez zmian w SDK i kolektorach, bez skanowania, nazw hostów i konfiguracji.
 
-**PSCP-183. Warunki techniczne znanego problemu** (zależności: 178, 182)
+**PSCP-183. Warunki techniczne znanego problemu** (zależności: 177, 182)
 
 - **Zakres:** Do pięciu warunków łączonych przez „i” na składnikach ze słownika. Wynik warunku z klasą danych przy każdej instalacji.
 - **AC:** Tylko potwierdzone niespełnienie daje „poza zakresem”; dane ręczne, nieaktualne, sprzeczne i brak danych dają „może być objęta” z przyczyną; zmiana warunku to nowa rewizja i przelicza wynik.
@@ -184,7 +184,7 @@ Wspólne AC każdego zadania: osobny branch i PR; RLS, wpis w `ProductScopes.cs`
 
 #### Patch Strategy Engine
 
-**PSCP-189. Gałęzie, strategie i pokrycie** (zależności: 178, 186)
+**PSCP-189. Gałęzie, strategie i pokrycie** (zależności: 177, 186)
 
 - **Zakres:** Rozkład wydań i gałęzi dla tematu, cztery szablony strategii i zmiany osoby, planowane wydanie jako założenie, pięć grup pokrycia z przyczynami. Czysta funkcja domeny i podgląd w API. Na początku sprawdzenie na trzech układach kanałów, czy kanał wystarcza jako gałąź.
 - **AC:** Wynik czterech strategii zgodny z ręcznym obliczeniem; suma grup równa się zakresowi; nierozstrzygnięte instalacje nie są pokryciem; każda nieobjęta ma przyczynę; planowane wydanie nie trafia do rejestru; podgląd niczego nie zapisuje.

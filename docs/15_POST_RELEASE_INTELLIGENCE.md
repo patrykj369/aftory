@@ -117,7 +117,7 @@ PSCP-045–049: SDK i Fleet Intelligence. PSCP-056–058: dystrybucja self-hoste
 
 | Kolejność | Obszar | Zadania | Pierwszy moment, gdy daje wartość |
 |---|---|---|---|
-| 1 | [Known Issue Intelligence](114_KNOWN_ISSUES.md) | PSCP-176–181, 183 | PSCP-178: lista klientów, których dotyczy błąd |
+| 1 | [Known Issue Intelligence](114_KNOWN_ISSUES.md) | PSCP-176–181, 183 | PSCP-177: lista klientów, których dotyczy błąd |
 | 2 | [Upgrade Intelligence](115_UPGRADE_INTELLIGENCE.md) | PSCP-182, 184–188 | PSCP-185: ścieżka dla jednej instalacji |
 | 3 | [Patch Strategy Engine](116_PATCH_STRATEGY.md) | PSCP-189–192 | PSCP-191: porównanie strategii na ekranie |
 

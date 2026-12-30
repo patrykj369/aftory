@@ -26,14 +26,14 @@ Te zdania obowiązują na ekranach, w raportach, w komunikatach i w widoku klien
 |---|---|---|
 | Kogo dotyczy | `Exposure` i `InstallationAggregator` ([docs/29](29_INSTALLATION_EXPOSURE.md), [docs/30](30_IMPACT_VIEW.md)). Próba alarmowa ([docs/100](100_DRILL.md)) już podaje im własny zestaw ocen przez `EvaluateSupposedAsync` | Podać oceny znanego problemu. Reguły bez zmian |
 | Które wydania mają błąd | Wzór ocen wydania z podatności ([docs/24](24_ASSESSMENTS.md)): szkic, zatwierdzenie, rewizje | Osobna tabela, ten sam cykl |
-| Naprawa i zamknięcie | Kampania ([docs/31](31_CAMPAIGNS.md)), zadania, wyjątki, `CampaignClosure` ([docs/35](35_CAMPAIGN_CLOSURE.md)) | Kampania musi przyjąć znany problem zamiast podatności (PSCP-176) |
+| Naprawa i zamknięcie | Kampania ([docs/31](31_CAMPAIGNS.md)), zadania, wyjątki, `CampaignClosure` ([docs/35](35_CAMPAIGN_CLOSURE.md)) | Kampania musi przyjąć znany problem zamiast podatności (PSCP-178) |
 | Brakujące pomiary | Planer luk ([docs/99](99_GAP_PLANNER.md)) | Bez zmian: kampania o znanym problemie wchodzi do niego sama |
 | Komunikat do klienta | Komunikaty z akceptacją i osobną wysyłką ([docs/70](70_CUSTOMER_NOTICES.md)) | Drugi rodzaj tematu i własny szablon bez słów o bezpieczeństwie |
 | Zgłoszenie u programistów | Jira przy zadaniu kampanii ([docs/61](61_JIRA_GITHUB_ACTIONS.md)) | Dodatkowo zwykły odnośnik przy problemie (§7) |
 | Raport i historia | Migawki kampanii ([docs/36](36_CAMPAIGN_REPORTS.md)), audyt | Pole z tematem w raporcie |
 | Widok klienta | Zaszyfrowana migawka ([docs/84](84_CUSTOMER_VIEW.md)) | Nowa część migawki |
 
-Dziś kampania, komunikat, raport i pakiet dowodów mają obowiązkowe `VulnerabilityId`. To największy koszt tego obszaru i powód, dla którego PSCP-176 jest osobnym zadaniem bez widocznej zmiany dla użytkownika.
+Dziś kampania, komunikat, raport i pakiet dowodów mają obowiązkowe `VulnerabilityId`. To największy koszt tego obszaru i powód, dla którego PSCP-178 jest osobnym zadaniem bez widocznej zmiany dla użytkownika.
 
 ## 4. Model
 
@@ -169,7 +169,7 @@ Istniejące pola API się nie zmieniają. `vulnerabilityId` kampanii pozostaje w
 ## 12. Miary odbioru obszaru
 
 - Zestaw kontrolny z oczekiwanymi wynikami: zero instalacji uznanych za „Poza zakresem” bez potwierdzonego dowodu.
-- Wyniki podatności przed PSCP-176 i po nim są identyczne na danych demo i labu.
+- Wyniki podatności przed PSCP-178 i po nim są identyczne na danych demo i labu.
 - Wpływ dla 500 instalacji i 1500 serwerów mieści się w NFR-04 (p95 do 2 s).
 - Od wpisania problemu do listy klientów prowadzi jeden ciąg ekranów bez eksportu do arkusza.
 
