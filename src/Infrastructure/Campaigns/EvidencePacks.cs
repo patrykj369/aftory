@@ -109,7 +109,9 @@ public sealed class EvidencePacks(AftoryDbContext db, CampaignClosure closure, C
             .Join(db.Products.AsNoTracking(), i => i.ProductId, p => p.Id, (i, p) => new { i.Id, i.ExternalId, Product = p.Name, i.Environment, i.Status })
             .OrderBy(i => i.ExternalId).ToListAsync(ct);
         var ids = installations.Select(i => i.Id).ToList();
-        var scope = await db.CampaignInstallations.AsNoTracking().Where(s => ids.Contains(s.InstallationId))
+        // A pack is about security: a campaign for a known issue is not in it and is not counted as reached (ADR-047).
+        var scope = await db.CampaignInstallations.AsNoTracking()
+            .Where(s => ids.Contains(s.InstallationId) && db.Campaigns.Any(c => c.Id == s.CampaignId && c.VulnerabilityId != null))
             .Select(s => new { s.CampaignId, s.InstallationId, s.Status, s.IncludedAt }).ToListAsync(ct);
         var campaignIds = scope.Select(s => s.CampaignId).Distinct().ToList();
         var newest = await db.Campaigns.AsNoTracking().Where(c => campaignIds.Contains(c.Id))
@@ -237,7 +239,7 @@ public sealed class EvidencePacks(AftoryDbContext db, CampaignClosure closure, C
         {
             foreach (var r in c.Results)
             {
-                Row(d.PackId.ToString(), sha256, d.Customer.Name, c.Campaign.VulnerabilityId, c.Campaign.ProductExternalId, c.Campaign.Status, r.ExternalId,
+                Row(d.PackId.ToString(), sha256, d.Customer.Name, c.Campaign.Identifier, c.Campaign.ProductExternalId, c.Campaign.Status, r.ExternalId,
                     r.Environment, Time(r.InScopeSince), r.State, r.Reason, Time(r.ValidUntil), Time(r.LatestEvidenceAt), r.Verdict,
                     r.ExceptionId?.ToString() ?? "", string.Join(' ', r.Nodes.Select(n => $"{n.ExternalId}:{n.State}")),
                     string.Join(' ', r.Gaps.Select(g => g.Reason)), string.Join(' ', r.EvidenceIds),
@@ -304,7 +306,7 @@ public sealed class EvidencePacks(AftoryDbContext db, CampaignClosure closure, C
                 [3, 2.6, 2.2, 1.2, 1.7, 1.9, 2.4],
                 [.. d.Campaigns.Select(x => new[]
                 {
-                    x.Campaign.VulnerabilityId, x.Campaign.ProductName, w.Code("campaign", x.Campaign.Status), N(x.InScope), N(x.Verified), N(x.Unresolved),
+                    x.Campaign.Identifier, x.Campaign.ProductName, w.Code("campaign", x.Campaign.Status), N(x.InScope), N(x.Verified), N(x.Unresolved),
                     ReportWords.Time(x.Basis.EvaluatedAt),
                 })]);
             c.Muted(w.T("Verified means fixed or not affected, backed by evidence that is valid at the evaluation time.",
@@ -313,7 +315,7 @@ public sealed class EvidencePacks(AftoryDbContext db, CampaignClosure closure, C
 
         foreach (var x in d.Campaigns)
         {
-            c.Heading($"{x.Campaign.VulnerabilityId} · {x.Campaign.ProductName}");
+            c.Heading($"{x.Campaign.Identifier} · {x.Campaign.ProductName}");
             c.Muted(string.Join(" · ", x.Campaign.Title, w.T("campaign: ", "kampania: ") + w.Code("campaign", x.Campaign.Status),
                 w.T("policy revision ", "wersja polityki ") + N(x.Basis.PolicyRevision), w.T("evaluated at ", "stan na ") + ReportWords.Time(x.Basis.EvaluatedAt)));
             c.Table([w.T("Installation", "Instalacja"), w.T("In scope since", "W zakresie od"), w.T("State", "Stan"), w.T("Reason", "Powód"),

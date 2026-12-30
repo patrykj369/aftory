@@ -2,11 +2,14 @@
 
 using System.Text.Json;
 using Aftory.Domain.Campaigns;
+using Aftory.Domain.KnownIssues;
+using Aftory.Domain.Notifications;
 using Aftory.Domain.Platform;
 using Aftory.Domain.Time;
 using Aftory.Infrastructure.Evidence;
 using Aftory.Infrastructure.Findings;
 using Aftory.Infrastructure.Identity;
+using Aftory.Infrastructure.Notifications;
 using Aftory.Infrastructure.Persistence;
 using Aftory.Infrastructure.Persistence.Configurations;
 using Aftory.Infrastructure.Platform;
@@ -68,7 +71,8 @@ public sealed record ExceptionInput(Guid InstallationId, string Reason, DateTime
 /// campaign is reviewed again on every evidence, assessment, scope or policy change and by a periodic sweep (expiry), and
 /// reopened with its causes when the closure no longer holds. Nothing here changes an evidence state.
 /// </summary>
-public sealed class CampaignClosure(AftoryDbContext db, CampaignService campaigns, JoinedVulnerabilities joined, AuditLog audit, Outbox outbox, IClock clock)
+public sealed class CampaignClosure(AftoryDbContext db, CampaignService campaigns, JoinedVulnerabilities joined, WebhookNotifier notifier, AuditLog audit,
+    Outbox outbox, IClock clock)
 {
     public const int MaxExceptionDays = 365;
 
@@ -181,13 +185,20 @@ public sealed class CampaignClosure(AftoryDbContext db, CampaignService campaign
 
         if (await OtherRunningAsync(campaign, ct))
         {
-            return new(ClosureOutcome.Conflict, null, Detail: "Another campaign for this product and vulnerability is running.");
+            return new(ClosureOutcome.Conflict, null, Detail: campaign.KnownIssueId is null
+                ? "Another campaign for this product and vulnerability is running." : "Another campaign for this known issue is running.");
+        }
+
+        if (campaign.KnownIssueId is { } issueId && !await db.KnownIssues.AnyAsync(i => i.Id == issueId && i.Status == KnownIssueStatus.Approved, ct))
+        {
+            return new(ClosureOutcome.Conflict, null, Detail: "The known issue is withdrawn. Approve it again first.");
         }
 
         var checkedNow = (await CheckAsync(campaignId, ct))!.Value;
         Transition(campaign, CampaignStatus.Reopened, reason.Trim(), [], checkedNow.Check, actor);
         audit.Add("campaign.reopened", Tenant, objectType: "campaign", objectId: campaign.Id.ToString(), details: new { manual = true });
         outbox.Add("campaign.reopened", Tenant, new { campaignId, causes = Array.Empty<string>() });
+        await ReturnedAsync(campaign, manual: true, ct);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return new(ClosureOutcome.Ok, campaign);
@@ -200,7 +211,9 @@ public sealed class CampaignClosure(AftoryDbContext db, CampaignService campaign
     public async Task<int> ReviewAsync(Guid? productId, CancellationToken ct)
     {
         var closed = await db.Campaigns.Where(c => (c.Status == CampaignStatus.VerifiedClosed || c.Status == CampaignStatus.ClosedWithExceptions || c.Status == CampaignStatus.ClosedWithoutScope)
-                && (productId == null || c.ProductId == productId))
+                && (productId == null || c.ProductId == productId)
+                // Nobody works on a withdrawn issue: what it said about releases no longer counts, which is not the fault coming back.
+                && (c.KnownIssueId == null || db.KnownIssues.Any(i => i.Id == c.KnownIssueId && i.Status == KnownIssueStatus.Approved)))
             .Select(c => c.Id).ToListAsync(ct);
         var reopened = 0;
         foreach (var id in closed)
@@ -228,6 +241,7 @@ public sealed class CampaignClosure(AftoryDbContext db, CampaignService campaign
             Transition(campaign, CampaignStatus.Reopened, "Reopened by the system: the closure no longer holds.", causes, check, null);
             audit.Add("campaign.reopened", Tenant, objectType: "campaign", objectId: id.ToString(), details: new { manual = false, causes });
             outbox.Add("campaign.reopened", Tenant, new { campaignId = id, causes });
+            await ReturnedAsync(campaign, manual: false, ct);
             reopened++;
         }
 
@@ -237,6 +251,17 @@ public sealed class CampaignClosure(AftoryDbContext db, CampaignService campaign
         }
 
         return reopened;
+    }
+
+    /// <summary>Tells the subscribers that a known issue is back; a vulnerability has its own alerts.</summary>
+    private async Task ReturnedAsync(Campaign campaign, bool manual, CancellationToken ct)
+    {
+        if (campaign.KnownIssueId is { } issueId)
+        {
+            await notifier.QueueAsync(WebhookTopic.KnownIssues, new WebhookEvent("known_issue.returned", clock.UtcNow,
+                new Dictionary<string, object?> { ["issueId"] = issueId, ["productId"] = campaign.ProductId, ["campaignId"] = campaign.Id, ["manual"] = manual },
+                $"/campaigns/{campaign.Id}"), ct);
+        }
     }
 
     private static List<string> Causes(ClosureCheck check, IReadOnlyList<CampaignWaiver> exceptions, DateTimeOffset now)
@@ -443,9 +468,15 @@ public sealed class CampaignClosure(AftoryDbContext db, CampaignService campaign
 
     private async Task<bool> OtherRunningAsync(Campaign campaign, CancellationToken ct)
     {
-        var same = (await joined.GroupAsync(campaign.VulnerabilityId, ct)).Ids;
-        return await db.Campaigns.AnyAsync(c => c.Id != campaign.Id && c.ProductId == campaign.ProductId && same.Contains(c.VulnerabilityId)
-            && (c.Status == CampaignStatus.Open || c.Status == CampaignStatus.Reopened), ct);
+        var others = db.Campaigns.Where(c => c.Id != campaign.Id && c.ProductId == campaign.ProductId
+            && (c.Status == CampaignStatus.Open || c.Status == CampaignStatus.Reopened));
+        if (campaign.VulnerabilityId is not { } vulnerabilityId)
+        {
+            return await others.AnyAsync(c => c.KnownIssueId == campaign.KnownIssueId, ct);
+        }
+
+        var same = (await joined.GroupAsync(vulnerabilityId, ct)).Ids;
+        return await others.AnyAsync(c => c.VulnerabilityId != null && same.Contains(c.VulnerabilityId.Value), ct);
     }
 
     private Task<bool> InScopeAsync(Guid campaignId, Guid installationId, CancellationToken ct) =>
@@ -471,6 +502,10 @@ public sealed class ReviewClosedCampaigns(AftoryDbContext db, CampaignClosure cl
         {
             var id = r.GetGuid();
             product = await db.Releases.Where(x => x.Id == id).Select(x => (Guid?)x.ProductId).SingleOrDefaultAsync(ct);
+        }
+        else if (payload.TryGetProperty("productId", out var p) && p.ValueKind == JsonValueKind.String)
+        {
+            product = p.GetGuid();
         }
 
         await closure.ReviewAsync(product, ct);

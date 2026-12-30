@@ -49,6 +49,10 @@ public sealed class Exposure(AftoryDbContext db, NodeEvaluator evaluator, Instal
     public Task<IReadOnlyDictionary<Guid, IReadOnlyList<InstallationExposure>>> EvaluateAsync(SubjectKind kind, IReadOnlyCollection<Guid> subjectIds,
         IReadOnlyCollection<Guid> installationIds, CancellationToken ct) => EvaluateAsync(subjectIds, installationIds, Decisions(kind, subjectIds, ct), ct);
 
+    /// <summary>What counts for the releases of one subject right now: the approved decisions, joined identifiers included.</summary>
+    public async Task<IReadOnlyDictionary<Guid, EffectiveAssessment>> DecidedAsync(Subject subject, IReadOnlyCollection<Guid> releaseIds, CancellationToken ct) =>
+        (await Decisions(subject.Kind, [subject.Id], ct)(releaseIds)).Where(d => d.Key.VulnerabilityId == subject.Id).ToDictionary(d => d.Key.ReleaseId, d => d.Value);
+
     /// <summary>What people decided about releases, from the register the subjects belong to.</summary>
     private Func<IReadOnlyCollection<Guid>, Task<IReadOnlyDictionary<(Guid VulnerabilityId, Guid ReleaseId), EffectiveAssessment>>> Decisions(SubjectKind kind,
         IReadOnlyCollection<Guid> ids, CancellationToken ct) => kind == SubjectKind.KnownIssue

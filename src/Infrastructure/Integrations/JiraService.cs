@@ -2,9 +2,11 @@
 
 using System.Globalization;
 using Aftory.Domain.Campaigns;
+using Aftory.Domain.Findings;
 using Aftory.Domain.Integrations;
 using Aftory.Domain.Platform;
 using Aftory.Domain.Time;
+using Aftory.Infrastructure.Campaigns;
 using Aftory.Infrastructure.Identity;
 using Aftory.Infrastructure.Notifications;
 using Aftory.Infrastructure.Persistence;
@@ -261,7 +263,7 @@ public sealed class JiraService(AftoryDbContext db, JiraClient client, JiraOptio
         }
 
         var campaign = await db.Campaigns.AsNoTracking().SingleAsync(c => c.Id == task!.CampaignId, ct);
-        var vulnerability = await db.Vulnerabilities.AsNoTracking().Where(v => v.Id == campaign.VulnerabilityId).Select(v => v.Identifier).SingleAsync(ct);
+        var subject = (await db.SubjectNamesAsync([campaign], ct))[campaign.Subject];
         var product = await db.Products.AsNoTracking().Where(p => p.Id == campaign.ProductId).Select(p => p.Name).SingleAsync(ct);
         var installation = task!.InstallationId is { } installationId
             ? await db.Installations.AsNoTracking().Where(i => i.Id == installationId).Select(i => i.ExternalId).SingleAsync(ct)
@@ -279,7 +281,7 @@ public sealed class JiraService(AftoryDbContext db, JiraClient client, JiraOptio
             else
             {
                 var created = await client.CreateAsync(credentials, connection.ProjectKey, connection.IssueType,
-                    Cut($"{vulnerability}: {task.Title}", 255)!, Description(task, vulnerability, product, installation), ["aftory", label], ct);
+                    Cut($"{subject.Identifier}: {task.Title}", 255)!, Description(task, subject, product, installation), ["aftory", label], ct);
                 if (created.Id is null || created.Key is null)
                 {
                     throw new JiraException("unexpected_response", "Jira created the issue but did not say which.");
@@ -546,13 +548,13 @@ public sealed class JiraService(AftoryDbContext db, JiraClient client, JiraOptio
     public static string Label(Guid taskId) => $"aftory-task-{taskId:N}";
 
     /// <summary>What the person in Jira needs to start the work, and the way back; plain text (REST v2), no customer contacts.</summary>
-    private string Description(CampaignTask task, string vulnerability, string product, string? installation)
+    private string Description(CampaignTask task, CampaignSubject subject, string product, string? installation)
     {
         var lines = new List<string>
         {
             $"Created from an Aftory campaign task ({task.Type.ToString().ToLowerInvariant()}).",
             "",
-            $"Vulnerability: {vulnerability}",
+            subject.Kind == SubjectKind.Vulnerability ? $"Vulnerability: {subject.Identifier}" : $"Known issue: {subject.Identifier}, {subject.Title}",
             $"Product: {product}",
         };
         if (installation is not null)

@@ -79,8 +79,8 @@ public sealed class RemediationAdvisor(AftoryDbContext db, Exposure exposure, Ca
             ExceptionsEnding = ending.Count,
             ClosureHolds = check.Holds,
         };
-        return await BuildAsync(situation, view.VulnerabilityIdentifier, c.VulnerabilityId, view.Exposure, [c.ProductId],
-            [campaign, Record("product", c.ProductId, view.ProductName), Vulnerable(view.VulnerabilityIdentifier)], steps, [], ct);
+        return await BuildAsync(situation, view.Subject, view.Exposure, [c.ProductId],
+            [campaign, Record("product", c.ProductId, view.ProductName), About(view.Subject)], steps, [], ct);
     }
 
     /// <summary>For one vulnerability, over every installation or those of one product; null when either is not this organisation's.</summary>
@@ -123,16 +123,17 @@ public sealed class RemediationAdvisor(AftoryDbContext db, Exposure exposure, Ca
             .Where(e => productId is not null || concerned.Contains(e.Installation.Installation.ProductId)).ToList();
         var affectedProducts = units.Where(Affected).Select(e => e.Installation.Installation.ProductId).Distinct().ToList();
         var running = await db.Campaigns.AsNoTracking()
-            .Where(x => same.Contains(x.VulnerabilityId) && affectedProducts.Contains(x.ProductId)
+            .Where(x => x.VulnerabilityId != null && same.Contains(x.VulnerabilityId.Value) && affectedProducts.Contains(x.ProductId)
                 && x.Status != CampaignStatus.VerifiedClosed && x.Status != CampaignStatus.ClosedWithExceptions && x.Status != CampaignStatus.ClosedWithoutScope)
             .Select(x => x.ProductId).ToListAsync(ct);
         var without = units.Where(e => affectedProducts.Contains(e.Installation.Installation.ProductId) && !running.Contains(e.Installation.Installation.ProductId))
             .Select(e => Record("product", e.Installation.Installation.ProductId, e.Installation.ProductName)).Distinct().ToList();
-        return await BuildAsync(new RemediationSituation { ProductsWithoutCampaign = without.Count }, vulnerability.Identifier, vulnerability.Id, units,
+        return await BuildAsync(new RemediationSituation { ProductsWithoutCampaign = without.Count },
+            new CampaignSubject(SubjectKind.Vulnerability, vulnerability.Id, vulnerability.Identifier, null), units,
             productId is { } one ? [one] : concerned, scope, new Dictionary<string, IReadOnlyList<DataRecord>> { [RemediationActions.OpenCampaign] = without }, limits, ct);
     }
 
-    private async Task<RemediationAdvice> BuildAsync(RemediationSituation situation, string identifier, Guid vulnerabilityId, IReadOnlyList<InstallationExposure> units,
+    private async Task<RemediationAdvice> BuildAsync(RemediationSituation situation, CampaignSubject subject, IReadOnlyList<InstallationExposure> units,
         IReadOnlyList<Guid> productIds, IReadOnlyList<DataRecord> scope, Dictionary<string, IReadOnlyList<DataRecord>> records, List<DataLimit> limits,
         CancellationToken ct)
     {
@@ -146,10 +147,12 @@ public sealed class RemediationAdvisor(AftoryDbContext db, Exposure exposure, Ca
 
         // Releases to assess: the ones seen running, and the ones a scanner reported, in the products in scope.
         var seen = units.SelectMany(e => e.Nodes).Select(n => n.Evidence.Result.ReleaseId).OfType<Guid>().ToHashSet();
-        var same = (await joined.GroupAsync(vulnerabilityId, ct)).Ids;
+        // A known issue has no scanner, no advisory and no reporting duty: those questions are asked about a vulnerability only.
+        IReadOnlyList<Guid> same = subject.Kind == SubjectKind.Vulnerability ? (await joined.GroupAsync(subject.Id, ct)).Ids : [];
         var reported = await db.Findings.AsNoTracking().Where(f => same.Contains(f.VulnerabilityId)).Select(f => f.ReleaseId).Distinct().ToListAsync(ct);
         seen.UnionWith(reported);
-        var assessed = await joined.AssessmentsAsync(vulnerabilityId, null, ct);
+        var assessed = subject.Kind == SubjectKind.Vulnerability ? await joined.AssessmentsAsync(subject.Id, null, ct)
+            : await exposure.DecidedAsync(subject.Subject, await db.Releases.Where(r => productIds.Contains(r.ProductId)).Select(r => r.Id).ToListAsync(ct), ct);
         seen.UnionWith(assessed.Keys);
         var releases = await db.Releases.AsNoTracking().Where(r => seen.Contains(r.Id) && productIds.Contains(r.ProductId))
             .OrderBy(r => r.ExternalId).Select(r => new { r.Id, r.ExternalId }).ToListAsync(ct);
@@ -172,6 +175,7 @@ public sealed class RemediationAdvisor(AftoryDbContext db, Exposure exposure, Ca
         {
             Affected = affected.Count,
             Undecided = units.Count - affected.Count - settled,
+            AdvisoryApplies = subject.Kind == SubjectKind.Vulnerability,
             AdvisoryKnown = advisories.Count > 0,
             AdvisoryWithdrawn = advisories.Count > 0 && live.Count == 0,
             FixInSource = ranges.Any(r => OsvRecords.ReadRanges(r).Any(x => x.Events.Any(e => e.Kind == "fixed" && e.Version.Length > 0))),
@@ -191,8 +195,8 @@ public sealed class RemediationAdvisor(AftoryDbContext db, Exposure exposure, Ca
         records[RemediationActions.CollectRuntimeEvidence] = [.. measure.Concat(restart).Select(Named)];
         records[RemediationActions.IdentifyRelease] = [.. release.Select(Named)];
         records[RemediationActions.ConfirmTopology] = [.. topology.Select(Named)];
-        records[RemediationActions.CheckAdvisory] = [Vulnerable(identifier)];
-        records[RemediationActions.CheckReporting] = [Vulnerable(identifier)];
+        records[RemediationActions.CheckAdvisory] = [About(subject)];
+        records[RemediationActions.CheckReporting] = [About(subject)];
 
         var steps = RemediationRules.Propose(situation).Select(s =>
         {
@@ -210,6 +214,9 @@ public sealed class RemediationAdvisor(AftoryDbContext db, Exposure exposure, Ca
     private static DataRecord Named(InstallationExposure e) => Record("installation", Id(e), e.Installation.Installation.ExternalId);
 
     private static DataRecord Record(string kind, Guid id, string name) => new(kind, id.ToString(), name);
+
+    private static DataRecord About(CampaignSubject subject) =>
+        subject.Kind == SubjectKind.Vulnerability ? Vulnerable(subject.Identifier) : Record("known_issue", subject.Id, subject.Identifier);
 
     private static DataRecord Vulnerable(string identifier) => new("vulnerability", identifier, identifier);
 }

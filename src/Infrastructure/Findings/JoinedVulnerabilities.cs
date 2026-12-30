@@ -81,7 +81,7 @@ public sealed class JoinedVulnerabilities(AftoryDbContext db)
                    where names.Contains(a.Identifier) || a.Aliases.Any(x => names.Contains(x))
                    select m.ReleaseId);
         return (await db.Releases.AsNoTracking().Where(r => releases.Contains(r.Id)).Select(r => r.ProductId)
-            .Union(db.Campaigns.Where(c => ids.Contains(c.VulnerabilityId)).Select(c => c.ProductId)).ToListAsync(ct)).ToHashSet();
+            .Union(db.Campaigns.Where(c => c.VulnerabilityId != null && ids.Contains(c.VulnerabilityId.Value)).Select(c => c.ProductId)).ToListAsync(ct)).ToHashSet();
     }
 
     /// <summary>

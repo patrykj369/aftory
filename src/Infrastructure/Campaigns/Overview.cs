@@ -11,11 +11,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Aftory.Infrastructure.Campaigns;
 
-public sealed record OverviewCampaign(Guid Id, string Title, string Status, string ProductName, string VulnerabilityId, int Installations,
+public sealed record OverviewCampaign(Guid Id, string Title, string Status, string ProductName, SubjectRef Subject, string? VulnerabilityId, int Installations,
     IReadOnlyDictionary<string, int> Totals, int Blocking, int NewInstallations, bool ReviewRequired, int OpenTasks, DateTimeOffset? DueAt,
     DateTimeOffset? NextExpiry);
 
-public sealed record ExpiringResult(Guid CampaignId, string VulnerabilityId, Guid InstallationId, string InstallationExternalId, string CustomerName,
+public sealed record ExpiringResult(Guid CampaignId, SubjectRef Subject, string? VulnerabilityId, Guid InstallationId, string InstallationExternalId, string CustomerName,
     string State, DateTimeOffset ValidUntil);
 
 public sealed record SourceAttention(Guid Id, string Name, string Status, string Issue, DateTimeOffset? LastSeenAt);
@@ -77,10 +77,10 @@ public sealed class Overview(AftoryDbContext db, CampaignClosure closure, Integr
 
             var soon = view.Exposure.Where(e => e.Result.State is InstallationState.Fixed or InstallationState.NotAffected
                 && e.Result.ValidUntil is { } v && v > now && v <= now + ExpiryHorizon).ToList();
-            expiring.AddRange(soon.Select(e => new ExpiringResult(view.Campaign.Id, view.VulnerabilityIdentifier, e.Installation.Installation.Id,
+            expiring.AddRange(soon.Select(e => new ExpiringResult(view.Campaign.Id, view.Subject.Ref, view.Subject.VulnerabilityId, e.Installation.Installation.Id,
                 e.Installation.Installation.ExternalId, e.Installation.CustomerName, SnakeEnumPublic.ToWire(e.Result.State), e.Result.ValidUntil!.Value)));
             rows.Add(new OverviewCampaign(view.Campaign.Id, view.Campaign.Title, SnakeEnumPublic.ToWire(view.Campaign.Status), view.ProductName,
-                view.VulnerabilityIdentifier, view.Exposure.Count, counts, check.Units.Count(u => u.Verdict == ClosureVerdicts.Blocking),
+                view.Subject.Ref, view.Subject.VulnerabilityId, view.Exposure.Count, counts, check.Units.Count(u => u.Verdict == ClosureVerdicts.Blocking),
                 view.NewInstallations.Count, review, openTasks.GetValueOrDefault(view.Campaign.Id), view.Campaign.DueAt,
                 soon.Count > 0 ? soon.Min(e => e.Result.ValidUntil) : null));
         }

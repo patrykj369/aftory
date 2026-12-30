@@ -4,7 +4,9 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Aftory.Domain.Campaigns;
+using Aftory.Domain.Findings;
 using Aftory.Domain.Time;
 using Aftory.Infrastructure.Evidence;
 using Aftory.Infrastructure.Persistence;
@@ -34,8 +36,18 @@ public sealed record ReportDocument(
     IReadOnlyList<ReportCommunication> Communications,
     IReadOnlyList<ReportTask> Tasks);
 
-public sealed record ReportCampaign(Guid Id, string Title, string Status, string ProductExternalId, string ProductName, string VulnerabilityId,
-    string OwnerRef, DateTimeOffset? DueAt, string? TargetRelease, DateTimeOffset CreatedAt);
+public sealed record ReportCampaign(Guid Id, string Title, string Status, string ProductExternalId, string ProductName,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? VulnerabilityId,
+    string OwnerRef, DateTimeOffset? DueAt, string? TargetRelease, DateTimeOffset CreatedAt,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ReportIssue? KnownIssue = null)
+{
+    /// <summary>What the report is about, whichever of the two it is. A report about a vulnerability reads as it always did.</summary>
+    [JsonIgnore]
+    public string Identifier => VulnerabilityId ?? KnownIssue!.ExternalId;
+}
+
+/// <summary>The known issue a report is about, in the words it had when the report was made.</summary>
+public sealed record ReportIssue(Guid Id, string ExternalId, string Title);
 
 public sealed record ReportBasis(DateTimeOffset EvaluatedAt, int PolicyRevision, int ScopeRevision, string Algorithm);
 
@@ -94,6 +106,18 @@ public sealed class CampaignReports(AftoryDbContext db, CampaignClosure closure,
         "only. It is not a statement that any installation is secure in general. Results that are unknown, out of date, " +
         "conflicting, awaiting a measurement or without a confirmed server list are reported as such and are not counted as fixed.";
 
+    /// <summary>The same for a campaign about a known issue: what is proved is which release runs, not that the customer has no trouble.</summary>
+    public const string IssueStatement =
+        "This report states what the evidence showed at the evaluation time for one known issue and the listed installations only. " +
+        "\"Fixed\" means that a release with the fix runs there. It does not mean that the customer confirmed the solution. Results " +
+        "that are unknown, out of date, conflicting, awaiting a measurement or without a confirmed server list are reported as such " +
+        "and are not counted as fixed.";
+
+    public const string IssueStatementPl =
+        "Ten raport mówi, co dowody pokazywały w chwili oceny dla jednego znanego problemu i tylko dla wymienionych instalacji. " +
+        "„Działa wydanie z poprawką” mówi o wydaniu, a nie o tym, że klient potwierdził rozwiązanie. Wyniki nieznane, nieaktualne, " +
+        "sprzeczne, czekające na pomiar albo bez potwierdzonej listy serwerów są pokazane jako takie i nie liczą się jako naprawione.";
+
     /// <summary>The Polish wording of <see cref="Statement"/> for a printed report; the stored document keeps the English one.</summary>
     public const string StatementPl =
         "Ten raport mówi, co dowody pokazywały w chwili oceny dla jednej podatności i tylko dla wymienionych instalacji. Nie jest " +
@@ -132,7 +156,6 @@ public sealed class CampaignReports(AftoryDbContext db, CampaignClosure closure,
             CreatedBy = actor,
         };
         db.CampaignReports.Add(report);
-        var vulnerabilityId = view.Campaign.VulnerabilityId;
         var byInstallation = view.Exposure.ToDictionary(e => e.Installation.Installation.Id);
         db.ReportEvaluations.AddRange(document.Installations.Select(i =>
         {
@@ -144,7 +167,8 @@ public sealed class CampaignReports(AftoryDbContext db, CampaignClosure closure,
                 ReportId = id,
                 CampaignId = campaignId,
                 InstallationId = i.InstallationId,
-                VulnerabilityId = vulnerabilityId,
+                VulnerabilityId = view.Campaign.VulnerabilityId,
+                KnownIssueId = view.Campaign.KnownIssueId,
                 State = i.State,
                 Reason = i.Reason,
                 ValidUntil = i.ValidUntil,
@@ -190,7 +214,7 @@ public sealed class CampaignReports(AftoryDbContext db, CampaignClosure closure,
 
         var document = JsonSerializer.Deserialize<ReportDocument>(report.Content, Json)
             ?? throw new InvalidOperationException("Stored report is empty.");
-        var name = $"aftory-report-{FileSafe(document.Campaign.VulnerabilityId)}-{report.CreatedAt.UtcDateTime:yyyyMMdd'T'HHmmss'Z'}-{report.ContentSha256[..8]}";
+        var name = $"aftory-report-{FileSafe(document.Campaign.Identifier)}-{report.CreatedAt.UtcDateTime:yyyyMMdd'T'HHmmss'Z'}-{report.ContentSha256[..8]}";
         var file = format switch
         {
             ReportFormat.Json => new ReportFile(Encoding.UTF8.GetBytes(report.Content), "application/json; charset=utf-8", name + ".json"),
@@ -257,10 +281,12 @@ public sealed class CampaignReports(AftoryDbContext db, CampaignClosure closure,
             .ToDictionary(g => g.Key, g => g.Count());
         return new ReportDocument(
             SchemaVersion, id, now, actor,
-            new ReportCampaign(c.Id, c.Title, SnakeEnumPublic.ToWire(c.Status), product, view.ProductName, view.VulnerabilityIdentifier, c.OwnerRef,
-                c.DueAt, view.TargetRelease is { } t ? $"{t.ExternalId} ({t.VersionLabel})" : null, c.CreatedAt),
+            new ReportCampaign(c.Id, c.Title, SnakeEnumPublic.ToWire(c.Status), product, view.ProductName,
+                view.Subject.VulnerabilityId, c.OwnerRef,
+                c.DueAt, view.TargetRelease is { } t ? $"{t.ExternalId} ({t.VersionLabel})" : null, c.CreatedAt,
+                view.Subject.Kind == SubjectKind.KnownIssue ? new(view.Subject.Id, view.Subject.Identifier, view.Subject.Title!) : null),
             new ReportBasis(check.EvaluatedAt, check.PolicyRevision, c.ScopeRevision, NodeEngine.Algorithm),
-            Statement,
+            view.Subject.Kind == SubjectKind.KnownIssue ? IssueStatement : Statement,
             ImpactView.Totals(view.Exposure),
             new ReportUncertainty(unresolved, installations.Sum(i => i.Gaps.Count), fresh.Count, gapReasons),
             new ReportClosure(check.Result is { } r ? SnakeEnumPublic.ToWire(r) : null, check.Units.Count(u => u.Verdict == ClosureVerdicts.Verified),
@@ -286,7 +312,7 @@ public sealed class CampaignReports(AftoryDbContext db, CampaignClosure closure,
         {
             string[] cells =
             [
-                d.ReportId.ToString(), sha256, d.Campaign.VulnerabilityId, d.Campaign.ProductExternalId, d.Campaign.Status, i.ExternalId, i.CustomerName,
+                d.ReportId.ToString(), sha256, d.Campaign.Identifier, d.Campaign.ProductExternalId, d.Campaign.Status, i.ExternalId, i.CustomerName,
                 i.Environment, i.State, i.Reason, Time(i.ValidUntil), i.Verdict, i.ExceptionId?.ToString() ?? "", i.Topology,
                 string.Join(' ', i.Nodes.Select(n => $"{n.ExternalId}:{n.State}")), string.Join(' ', i.Gaps.Select(g => g.Reason)),
                 string.Join(' ', i.EvidenceIds), d.Basis.PolicyRevision.ToString(CultureInfo.InvariantCulture),
@@ -302,10 +328,19 @@ public sealed class CampaignReports(AftoryDbContext db, CampaignClosure closure,
     public static string Html(ReportDocument d, string sha256, string language = ReportWords.DefaultLanguage)
     {
         var w = new ReportWords(language);
-        var c = new ReportPage(w, $"{w.T("Aftory report", "Raport Aftory")} {d.Campaign.VulnerabilityId} · {d.Campaign.ProductName}");
+        var c = new ReportPage(w, $"{w.T("Aftory report", "Raport Aftory")} {d.Campaign.Identifier} · {d.Campaign.ProductName}");
         c.Title(d.Campaign.Title);
-        c.Muted($"{d.Campaign.VulnerabilityId} · {d.Campaign.ProductName} ({d.Campaign.ProductExternalId})");
-        c.Statement(w.T(d.Statement, StatementPl));
+        c.Muted($"{d.Campaign.Identifier} · {d.Campaign.ProductName} ({d.Campaign.ProductExternalId})");
+        // The states of a known issue are about the release that runs, so they have their own words.
+        var issue = d.Campaign.KnownIssue;
+        string State(string code) => issue is not null && w.Code("issue_state", code) is { } own && own != code ? own : w.Code("state", code);
+        string Reason(string code) => issue is not null && w.Code("issue_reason", code) is { } own && own != code ? own : w.Code("reason", code);
+        if (issue is not null)
+        {
+            c.Muted(w.T("Known issue: ", "Znany problem: ") + issue.Title);
+        }
+
+        c.Statement(w.T(d.Statement, issue is null ? StatementPl : IssueStatementPl));
         c.Facts(
         [
             (w.T("Campaign status", "Status kampanii"), w.Code("campaign", d.Campaign.Status)),
@@ -322,12 +357,17 @@ public sealed class CampaignReports(AftoryDbContext db, CampaignClosure closure,
         ]);
 
         c.Heading(w.T("Totals", "Liczby"));
-        c.Table([.. d.Totals.Keys.Select(k => w.Code("state", k))], [], [[.. d.Totals.Values.Select(N)]]);
+        c.Table([.. d.Totals.Keys.Select(k => State(k))], [], [[.. d.Totals.Values.Select(N)]]);
 
         c.Heading(w.T("Uncertainty", "Czego nie wiadomo"));
-        c.Text(w.T($"Installations without a fixed or not-affected result: {N(d.Uncertainty.Unresolved)}. Missing data: {N(d.Uncertainty.Gaps)}. " +
+        c.Text((issue is null
+                ? w.T($"Installations without a fixed or not-affected result: {N(d.Uncertainty.Unresolved)}. ",
+                    $"Instalacje bez wyniku „naprawiona” albo „niepodatna”: {N(d.Uncertainty.Unresolved)}. ")
+                : w.T($"Installations where a release without the fault is not confirmed: {N(d.Uncertainty.Unresolved)}. ",
+                    $"Instalacje bez potwierdzonego wydania bez błędu: {N(d.Uncertainty.Unresolved)}. ")) +
+            w.T($"Missing data: {N(d.Uncertainty.Gaps)}. " +
                 $"New installations not yet decided for this campaign: {N(d.Uncertainty.NewInstallations)}.",
-            $"Instalacje bez wyniku „naprawiona” albo „niepodatna”: {N(d.Uncertainty.Unresolved)}. Brakujące dane: {N(d.Uncertainty.Gaps)}. " +
+            $"Brakujące dane: {N(d.Uncertainty.Gaps)}. " +
                 $"Nowe instalacje bez decyzji w tej kampanii: {N(d.Uncertainty.NewInstallations)}."));
         if (d.Uncertainty.GapReasons.Count > 0)
         {
@@ -339,9 +379,9 @@ public sealed class CampaignReports(AftoryDbContext db, CampaignClosure closure,
                 w.T("Closure", "Zamknięcie"), w.T("Servers", "Serwery"), w.T("Missing data", "Brakujące dane")], [],
             [.. d.Installations.Select(i => new[]
             {
-                $"{i.ExternalId}\n{w.Code("environment", i.Environment)}", i.CustomerName, w.Code("state", i.State), w.Code("reason", i.Reason),
+                $"{i.ExternalId}\n{w.Code("environment", i.Environment)}", i.CustomerName, State(i.State), Reason(i.Reason),
                 ReportWords.Time(i.ValidUntil), w.Code("verdict", i.Verdict),
-                string.Join("\n", i.Nodes.Select(n => $"{n.ExternalId}: {w.Code("state", n.State)}{(n.Release is null ? "" : " · " + n.Release)}")),
+                string.Join("\n", i.Nodes.Select(n => $"{n.ExternalId}: {State(n.State)}{(n.Release is null ? "" : " · " + n.Release)}")),
                 string.Join("\n", i.Gaps.Select(g => w.Gap(g.NodeExternalId, g.Reason))),
             })]);
         Entries(c, w, w.T("New installations not yet decided", "Nowe instalacje bez decyzji"), d.NewInstallations);

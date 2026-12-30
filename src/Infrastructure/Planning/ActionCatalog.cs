@@ -57,7 +57,7 @@ public sealed record ActionInput(
 public sealed record ConstraintInput(ConstraintKind Kind, Guid? CustomerId, Guid? InstallationId, Guid? ActionId, string Reason, DateTimeOffset? ValidUntil);
 
 /// <summary>Gaps of a campaign's scope against the catalogue, with what each action costs and why some cannot be used.</summary>
-public sealed record CampaignCoverage(Guid CampaignId, string VulnerabilityIdentifier, CoverageResult Result, IReadOnlyDictionary<Guid, CatalogAction> Actions,
+public sealed record CampaignCoverage(Guid CampaignId, CampaignSubject Subject, CoverageResult Result, IReadOnlyDictionary<Guid, CatalogAction> Actions,
     int PolicyRevision, DateTimeOffset EvaluatedAt);
 
 /// <summary>
@@ -260,7 +260,7 @@ public sealed class ActionCatalog(AftoryDbContext db, CampaignService campaigns,
         var inputs = await InputsAsync(ct);
         var result = CoverageBuilder.Build([.. Sites(view)], inputs.Actions, inputs.Constraints, inputs.ActiveSources);
         var first = view.Exposure.Count > 0 ? view.Exposure[0] : null;
-        return new CampaignCoverage(campaignId, view.VulnerabilityIdentifier, result, inputs.Actions.ToDictionary(a => a.Id),
+        return new CampaignCoverage(campaignId, view.Subject, result, inputs.Actions.ToDictionary(a => a.Id),
             first?.PolicyRevision ?? 0, first?.EvaluatedAt ?? clock.UtcNow);
     }
 

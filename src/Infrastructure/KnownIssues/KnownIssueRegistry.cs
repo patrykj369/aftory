@@ -2,10 +2,13 @@
 
 using System.Globalization;
 using Aftory.Domain.Advisories;
+using Aftory.Domain.Campaigns;
 using Aftory.Domain.Findings;
 using Aftory.Domain.Identity;
 using Aftory.Domain.KnownIssues;
+using Aftory.Domain.Notifications;
 using Aftory.Domain.Time;
+using Aftory.Infrastructure.Notifications;
 using Aftory.Infrastructure.Persistence;
 using Aftory.Infrastructure.Persistence.Configurations;
 using Aftory.Infrastructure.Platform;
@@ -55,7 +58,7 @@ public sealed record KnownIssueFilter(Guid? ProductId, KnownIssueCategory? Categ
 /// Operators write, Administrators and Security Managers approve; the endpoints enforce the roles. Nothing here reaches
 /// vulnerabilities, VEX, CSAF or CRA cases, and nothing opens a link.
 /// </summary>
-public sealed class KnownIssueRegistry(AftoryDbContext db, ITenantScope scope, AuditLog audit, Outbox outbox, IClock clock)
+public sealed class KnownIssueRegistry(AftoryDbContext db, ITenantScope scope, WebhookNotifier notifier, AuditLog audit, Outbox outbox, IClock clock)
 {
     public const int MaxAssessmentsAtOnce = 200;
     public const int MaxListed = 500;
@@ -308,6 +311,8 @@ public sealed class KnownIssueRegistry(AftoryDbContext db, ITenantScope scope, A
         issue.UpdatedAt = now;
         audit.Add("known_issue.approved", Tenant, objectType: "known_issue", objectId: issue.Id.ToString(), details: new { issue.Revision });
         outbox.Add("known_issue.approved", Tenant, new { issueId = issue.Id, issue.ProductId, issue.Revision, first });
+        await notifier.QueueAsync(WebhookTopic.KnownIssues, new WebhookEvent("known_issue.approved", now,
+            new Dictionary<string, object?> { ["issueId"] = issue.Id, ["productId"] = issue.ProductId, ["revision"] = issue.Revision }, $"/known-issues/{issue.Id}"), ct);
     }
 
     public async Task<Change<KnownIssue>> WithdrawAsync(Guid id, string? reason, Guid? actor, CancellationToken ct)
@@ -326,6 +331,11 @@ public sealed class KnownIssueRegistry(AftoryDbContext db, ITenantScope scope, A
         if (issue.Status == KnownIssueStatus.Withdrawn)
         {
             return Change.Conflict<KnownIssue>("The issue is already withdrawn.");
+        }
+
+        if (await db.Campaigns.AnyAsync(c => c.KnownIssueId == id && (c.Status == CampaignStatus.Open || c.Status == CampaignStatus.Reopened), ct))
+        {
+            return Change.Conflict<KnownIssue>("A campaign for this issue is running. Close it first, then withdraw the issue.");
         }
 
         var now = clock.UtcNow;

@@ -940,7 +940,7 @@ public sealed class CommunicationService(AftoryDbContext db, ITenantScope scope,
     {
         var same = (await joined.GroupAsync(notice.VulnerabilityId, ct)).Ids;
         return await db.Campaigns.AsNoTracking()
-            .Where(c => c.ProductId == notice.ProductId && same.Contains(c.VulnerabilityId)
+            .Where(c => c.ProductId == notice.ProductId && c.VulnerabilityId != null && same.Contains(c.VulnerabilityId.Value)
                 && (c.Status == CampaignStatus.Open || c.Status == CampaignStatus.Reopened))
             .OrderByDescending(c => c.VulnerabilityId == notice.VulnerabilityId).ThenBy(c => c.Id)
             .Select(c => (Guid?)c.Id).FirstOrDefaultAsync(ct);

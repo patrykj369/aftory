@@ -92,12 +92,14 @@ public sealed class RecordSearch(AftoryDbContext db)
                 Second = r.VersionLabel,
             }));
         await Add(RecordKind.Campaign, db.Campaigns.AsNoTracking()
-            .Where(c => EF.Functions.ILike(SqlPattern.Plain(c.Title), plain, SqlPattern.Escape) || db.Vulnerabilities.Any(v => v.Id == c.VulnerabilityId && EF.Functions.ILike(v.Identifier, pattern, SqlPattern.Escape)))
+            .Where(c => EF.Functions.ILike(SqlPattern.Plain(c.Title), plain, SqlPattern.Escape) || db.Vulnerabilities.Any(v => v.Id == c.VulnerabilityId && EF.Functions.ILike(v.Identifier, pattern, SqlPattern.Escape))
+                || db.KnownIssues.Any(i => i.Id == c.KnownIssueId && EF.Functions.ILike(i.ExternalId, pattern, SqlPattern.Escape)))
             .Select(c => new Row
             {
                 Id = c.Id.ToString(),
                 Title = c.Title,
-                First = db.Vulnerabilities.Where(v => v.Id == c.VulnerabilityId).Select(v => v.Identifier).FirstOrDefault(),
+                First = db.Vulnerabilities.Where(v => v.Id == c.VulnerabilityId).Select(v => v.Identifier).FirstOrDefault()
+                    ?? db.KnownIssues.Where(i => i.Id == c.KnownIssueId).Select(i => i.ExternalId).FirstOrDefault(),
                 Second = db.Products.Where(p => p.Id == c.ProductId).Select(p => p.Name).FirstOrDefault(),
             }));
         return found;

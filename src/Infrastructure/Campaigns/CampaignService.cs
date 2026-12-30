@@ -3,6 +3,7 @@
 using Aftory.Domain.Campaigns;
 using Aftory.Domain.Findings;
 using Aftory.Domain.InstalledBase;
+using Aftory.Domain.KnownIssues;
 using Aftory.Domain.Time;
 using Aftory.Infrastructure.Evidence;
 using Aftory.Infrastructure.Findings;
@@ -30,8 +31,8 @@ internal static class CampaignResult
         new(CampaignOutcome.Invalid, default, new Dictionary<string, string[]> { [field] = [message] });
 }
 
-public sealed record CampaignInput(Guid ProductId, string VulnerabilityId, string? Title, string OwnerRef, DateTimeOffset? DueAt, Guid? TargetReleaseId,
-    IReadOnlyList<Guid>? InstallationIds);
+public sealed record CampaignInput(Guid ProductId, string? VulnerabilityId, string? Title, string OwnerRef, DateTimeOffset? DueAt, Guid? TargetReleaseId,
+    IReadOnlyList<Guid>? InstallationIds, Guid? KnownIssueId = null);
 
 public sealed record CampaignChanges(string? Title, string? OwnerRef, DateTimeOffset? DueAt, bool ClearDueAt, Guid? TargetReleaseId, bool ClearTargetRelease);
 
@@ -43,7 +44,7 @@ public sealed record TaskChanges(CampaignTaskStatus? Status, string? Result, str
 public sealed record CampaignView(
     Campaign Campaign,
     string ProductName,
-    string VulnerabilityIdentifier,
+    CampaignSubject Subject,
     (Guid Id, string ExternalId, string VersionLabel)? TargetRelease,
     IReadOnlyList<CampaignInstallation> Scope,
     IReadOnlyList<InstallationExposure> Exposure,
@@ -51,7 +52,7 @@ public sealed record CampaignView(
     IReadOnlyList<CampaignTask> Tasks,
     IReadOnlyList<(Guid Id, string ExternalId, string VersionLabel)> TargetCandidates);
 
-public sealed record CampaignSummary(Campaign Campaign, string ProductName, string VulnerabilityIdentifier, int Included, int Excluded, int OpenTasks);
+public sealed record CampaignSummary(Campaign Campaign, string ProductName, CampaignSubject Subject, int Included, int Excluded, int OpenTasks);
 
 /// <summary>
 /// Campaigns (FR-060) and their tasks (FR-061). The scope is remembered as revisions with an append-only history;
@@ -74,7 +75,7 @@ public sealed class CampaignService(AftoryDbContext db, Exposure exposure, Joine
             .Where(t => ids.Contains(t.CampaignId) && (t.Status == CampaignTaskStatus.Open || t.Status == CampaignTaskStatus.InProgress))
             .GroupBy(t => t.CampaignId).Select(g => new { CampaignId = g.Key, Count = g.Count() }).ToDictionaryAsync(g => g.CampaignId, g => g.Count, ct);
         var names = await NamesAsync(campaigns, ct);
-        return [.. campaigns.Select(c => new CampaignSummary(c, names.Products[c.ProductId], names.Vulnerabilities[c.VulnerabilityId],
+        return [.. campaigns.Select(c => new CampaignSummary(c, names.Products[c.ProductId], names.Subjects[c.Subject],
             scope.Where(s => s.CampaignId == c.Id && s.Status == CampaignInstallationStatus.Included).Sum(s => s.Count),
             scope.Where(s => s.CampaignId == c.Id && s.Status == CampaignInstallationStatus.Excluded).Sum(s => s.Count),
             open.GetValueOrDefault(c.Id)))];
@@ -96,14 +97,14 @@ public sealed class CampaignService(AftoryDbContext db, Exposure exposure, Joine
             .Where(i => i.ProductId == campaign.ProductId && i.Status != UnitStatus.Decommissioned).Select(i => i.Id).ToListAsync(ct);
         var unlisted = candidates.Where(id => !listed.Contains(id)).Take(MaxScope).ToList();
         var included = scope.Where(s => s.Status == CampaignInstallationStatus.Included).Select(s => s.InstallationId).ToList();
-        var evaluated = await exposure.EvaluateAsync(campaign.VulnerabilityId, [.. included, .. unlisted], ct);
+        var evaluated = await exposure.EvaluateAsync(campaign.Subject, [.. included, .. unlisted], ct);
         var target = campaign.TargetReleaseId is { } r
             ? await db.Releases.AsNoTracking().Where(x => x.Id == r).Select(x => new { x.Id, x.ExternalId, x.VersionLabel }).SingleAsync(ct)
             : null;
         var tasks = await db.CampaignTasks.AsNoTracking().Where(t => t.CampaignId == campaignId)
             .OrderBy(t => t.CreatedAt).ThenBy(t => t.Id).ToListAsync(ct);
         var includedSet = included.ToHashSet();
-        return new CampaignView(campaign, names.Products[campaign.ProductId], names.Vulnerabilities[campaign.VulnerabilityId],
+        return new CampaignView(campaign, names.Products[campaign.ProductId], names.Subjects[campaign.Subject],
             target is null ? null : (target.Id, target.ExternalId, target.VersionLabel), scope,
             ImpactView.Sort(evaluated.Where(e => includedSet.Contains(e.Installation.Installation.Id))),
             ImpactView.Sort(evaluated.Where(e => !includedSet.Contains(e.Installation.Installation.Id))), tasks,
@@ -115,7 +116,7 @@ public sealed class CampaignService(AftoryDbContext db, Exposure exposure, Joine
     {
         var releases = await db.Releases.AsNoTracking().Where(r => r.ProductId == campaign.ProductId)
             .Select(r => new { r.Id, r.ExternalId, r.VersionLabel, r.RegisteredAt }).ToListAsync(ct);
-        var counting = await joined.AssessmentsAsync(campaign.VulnerabilityId, [.. releases.Select(r => r.Id)], ct);
+        var counting = await exposure.DecidedAsync(campaign.Subject, [.. releases.Select(r => r.Id)], ct);
         return [.. releases.Where(r => counting.GetValueOrDefault(r.Id)?.Outcome is AssessmentOutcome.Fixed or AssessmentOutcome.NotAffected)
             .OrderByDescending(r => r.RegisteredAt).ThenBy(r => r.ExternalId, StringComparer.Ordinal).Select(r => (r.Id, r.ExternalId, r.VersionLabel))];
     }
@@ -132,21 +133,15 @@ public sealed class CampaignService(AftoryDbContext db, Exposure exposure, Joine
             return CampaignResult.Invalid<Campaign>("productId", "Not a product of this organisation.");
         }
 
-        // Identifiers a person joined as one vulnerability have one campaign, under the primary one (ADR-038).
-        var vulnerability = await joined.PrimaryAsync(input.VulnerabilityId, ct);
-        if (vulnerability is null)
+        // The issue stays locked until the campaign is written, so nobody withdraws it in between.
+        await using var tx = input.KnownIssueId is null ? null : await db.Database.BeginTransactionAsync(ct);
+        var (found, refusal) = input.KnownIssueId is { } issueId ? await IssueAsync(product.Id, issueId, ct) : await VulnerabilityAsync(product.Id, input.VulnerabilityId ?? "", ct);
+        if (found is not { } subject)
         {
-            return CampaignResult.Invalid<Campaign>("vulnerabilityId", "Not a vulnerability known to this organisation. Import findings or write an assessment first.");
+            return refusal!;
         }
 
-        var same = await joined.GroupAsync(vulnerability.Id, ct);
-        if (same.IsJoined && await db.Campaigns.AnyAsync(c => c.ProductId == product.Id && same.Ids.Contains(c.VulnerabilityId)
-                && (c.Status == CampaignStatus.Open || c.Status == CampaignStatus.Reopened), ct))
-        {
-            return new(CampaignOutcome.Conflict, null, Detail: "A running campaign for this product and vulnerability already exists.");
-        }
-
-        if (input.TargetReleaseId is { } target && await TargetProblemAsync(product.Id, vulnerability.Id, target, ct) is { } problem)
+        if (input.TargetReleaseId is { } target && await TargetProblemAsync(product.Id, subject.Subject, target, ct) is { } problem)
         {
             return CampaignResult.Invalid<Campaign>("targetReleaseId", problem);
         }
@@ -181,8 +176,9 @@ public sealed class CampaignService(AftoryDbContext db, Exposure exposure, Joine
             Id = Guid.CreateVersion7(),
             TenantId = Tenant,
             ProductId = product.Id,
-            VulnerabilityId = vulnerability.Id,
-            Title = string.IsNullOrWhiteSpace(input.Title) ? $"{vulnerability.Identifier} in {product.Name}" : input.Title.Trim(),
+            VulnerabilityId = subject.Kind == SubjectKind.Vulnerability ? subject.Id : null,
+            KnownIssueId = subject.Kind == SubjectKind.KnownIssue ? subject.Id : null,
+            Title = string.IsNullOrWhiteSpace(input.Title) ? DefaultTitle(subject, product.Name) : input.Title.Trim(),
             OwnerRef = input.OwnerRef.Trim(),
             TargetReleaseId = input.TargetReleaseId,
             DueAt = input.DueAt,
@@ -209,15 +205,21 @@ public sealed class CampaignService(AftoryDbContext db, Exposure exposure, Joine
 
         ScopeEvent(campaign, "created", scope, null, actor, now);
         audit.Add("campaign.created", Tenant, objectType: "campaign", objectId: campaign.Id.ToString(),
-            details: new { productId = product.Id, vulnerability = vulnerability.Identifier, installations = scope.Count });
-        outbox.Add("campaign.created", Tenant, new { campaignId = campaign.Id, productId = product.Id, vulnerabilityId = vulnerability.Id });
+            details: subject.Kind == SubjectKind.Vulnerability
+                ? new { productId = product.Id, vulnerability = subject.Identifier, installations = scope.Count }
+                : new { productId = product.Id, knownIssueId = subject.Id, installations = scope.Count });
+        outbox.Add("campaign.created", Tenant, new { campaignId = campaign.Id, productId = product.Id, vulnerabilityId = campaign.VulnerabilityId, knownIssueId = campaign.KnownIssueId });
         try
         {
             await db.SaveChangesAsync(ct);
+            if (tx is not null)
+            {
+                await tx.CommitAsync(ct);
+            }
         }
-        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "ux_campaigns_running" })
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "ux_campaigns_running" or "ux_campaigns_running_issue" })
         {
-            return new(CampaignOutcome.Conflict, null, Detail: "A running campaign for this product and vulnerability already exists.");
+            return new(CampaignOutcome.Conflict, null, Detail: subject.Kind == SubjectKind.Vulnerability ? AlreadyRunning : IssueAlreadyRunning);
         }
 
         return new(CampaignOutcome.Ok, campaign);
@@ -254,7 +256,7 @@ public sealed class CampaignService(AftoryDbContext db, Exposure exposure, Joine
         var target = changes.ClearTargetRelease ? null : changes.TargetReleaseId ?? campaign.TargetReleaseId;
         if (target != campaign.TargetReleaseId)
         {
-            if (target is { } t && await TargetProblemAsync(campaign.ProductId, campaign.VulnerabilityId, t, ct) is { } problem)
+            if (target is { } t && await TargetProblemAsync(campaign.ProductId, campaign.Subject, t, ct) is { } problem)
             {
                 return CampaignResult.Invalid<Campaign>("targetReleaseId", problem);
             }
@@ -467,17 +469,60 @@ public sealed class CampaignService(AftoryDbContext db, Exposure exposure, Joine
         return new(CampaignOutcome.Ok, task);
     }
 
+    private const string AlreadyRunning = "A running campaign for this product and vulnerability already exists.";
+    private const string IssueAlreadyRunning = "A running campaign for this known issue already exists.";
+
+    private async Task<(CampaignSubject? Subject, CampaignResult<Campaign>? Refusal)> VulnerabilityAsync(Guid productId, string identifier, CancellationToken ct)
+    {
+        // Identifiers a person joined as one vulnerability have one campaign, under the primary one (ADR-038).
+        if (await joined.PrimaryAsync(identifier, ct) is not { } vulnerability)
+        {
+            return (null, CampaignResult.Invalid<Campaign>("vulnerabilityId", "Not a vulnerability known to this organisation. Import findings or write an assessment first."));
+        }
+
+        var same = await joined.GroupAsync(vulnerability.Id, ct);
+        return same.IsJoined && await db.Campaigns.AnyAsync(c => c.ProductId == productId && c.VulnerabilityId != null && same.Ids.Contains(c.VulnerabilityId.Value)
+                && (c.Status == CampaignStatus.Open || c.Status == CampaignStatus.Reopened), ct)
+            ? (null, new(CampaignOutcome.Conflict, null, Detail: AlreadyRunning))
+            : (new(SubjectKind.Vulnerability, vulnerability.Id, vulnerability.Identifier, null), null);
+    }
+
+    /// <summary>Only an approved issue may start work.</summary>
+    private async Task<(CampaignSubject? Subject, CampaignResult<Campaign>? Refusal)> IssueAsync(Guid productId, Guid issueId, CancellationToken ct)
+    {
+        var issue = await db.KnownIssues.FromSql($"SELECT * FROM aftory.known_issues WHERE id = {issueId} FOR SHARE").AsNoTracking().SingleOrDefaultAsync(ct);
+        if (issue is null || issue.ProductId != productId)
+        {
+            return (null, CampaignResult.Invalid<Campaign>("knownIssueId", "Not a known issue of this product."));
+        }
+
+        if (issue.Status != KnownIssueStatus.Approved)
+        {
+            return (null, new(CampaignOutcome.Conflict, null, Detail: "Approve the known issue first: a campaign needs approved content and assessments."));
+        }
+
+        var title = await db.KnownIssueRevisions.AsNoTracking().Where(r => r.IssueId == issueId && r.Number == issue.ApprovedRevision).Select(r => r.Title).SingleAsync(ct);
+        return (new(SubjectKind.KnownIssue, issue.Id, issue.ExternalId, title), null);
+    }
+
+    private static string DefaultTitle(CampaignSubject subject, string productName)
+    {
+        var title = subject.Title is { } said ? $"{subject.Identifier}: {said}" : $"{subject.Identifier} in {productName}";
+        return title.Length <= Campaign.MaxTitleLength ? title : title[..(Campaign.MaxTitleLength - 1)].TrimEnd() + "…";
+    }
+
     /// <summary>The target must be a release of the product whose approved assessment says fixed or not affected.</summary>
-    private async Task<string?> TargetProblemAsync(Guid productId, Guid vulnerabilityId, Guid releaseId, CancellationToken ct)
+    private async Task<string?> TargetProblemAsync(Guid productId, Subject subject, Guid releaseId, CancellationToken ct)
     {
         if (!await db.Releases.AnyAsync(r => r.Id == releaseId && r.ProductId == productId, ct))
         {
             return "Not a release of this product.";
         }
 
-        var outcome = (await joined.AssessmentsAsync(vulnerabilityId, [releaseId], ct)).GetValueOrDefault(releaseId)?.Outcome;
+        var outcome = (await exposure.DecidedAsync(subject, [releaseId], ct)).GetValueOrDefault(releaseId)?.Outcome;
         return outcome is AssessmentOutcome.Fixed or AssessmentOutcome.NotAffected
             ? null
+            : subject.Kind == SubjectKind.KnownIssue ? "The target release needs an approved decision that it has the fix or never had the fault."
             : "The target release needs an approved fixed or not affected assessment for this vulnerability.";
     }
 
@@ -495,12 +540,11 @@ public sealed class CampaignService(AftoryDbContext db, Exposure exposure, Joine
             OccurredAt = now,
         });
 
-    private async Task<(Dictionary<Guid, string> Products, Dictionary<Guid, string> Vulnerabilities)> NamesAsync(IReadOnlyCollection<Campaign> campaigns,
+    private async Task<(Dictionary<Guid, string> Products, IReadOnlyDictionary<Subject, CampaignSubject> Subjects)> NamesAsync(IReadOnlyCollection<Campaign> campaigns,
         CancellationToken ct)
     {
         var productIds = campaigns.Select(c => c.ProductId).Distinct().ToList();
-        var vulnerabilityIds = campaigns.Select(c => c.VulnerabilityId).Distinct().ToList();
         return (await db.Products.AsNoTracking().Where(p => productIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id, p => p.Name, ct),
-            await db.Vulnerabilities.AsNoTracking().Where(v => vulnerabilityIds.Contains(v.Id)).ToDictionaryAsync(v => v.Id, v => v.Identifier, ct));
+            await db.SubjectNamesAsync(campaigns, ct));
     }
 }

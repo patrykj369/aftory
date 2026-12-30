@@ -221,7 +221,7 @@ public static class DependencyInjection
         services.AddScoped<Reporting.WaitingCounts>();
         services.AddSingleton<Campaigns.CampaignReviewSweep>();
         foreach (var type in new[] { "node.evaluated", "assessment.approved", "assessment.review_required", "installation.scope_changed", "policy.changed",
-            "source.trust_changed", "campaign.exception_revoked", "vulnerability.identity_changed" })
+            "source.trust_changed", "campaign.exception_revoked", "vulnerability.identity_changed", "known_issue.approved", "known_issue.assessments_changed" })
         {
             services.AddScoped<IOutboxHandler>(sp => new Campaigns.ReviewClosedCampaigns(sp.GetRequiredService<AftoryDbContext>(),
                 sp.GetRequiredService<Campaigns.CampaignClosure>(), type));

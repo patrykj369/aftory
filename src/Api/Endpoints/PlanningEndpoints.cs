@@ -8,6 +8,7 @@ using Aftory.Domain.Identity;
 using Aftory.Domain.InstalledBase;
 using Aftory.Domain.Planning;
 using Aftory.Domain.Products;
+using Aftory.Infrastructure.Campaigns;
 using Aftory.Infrastructure.Persistence.Configurations;
 using Aftory.Infrastructure.Planning;
 
@@ -58,7 +59,7 @@ internal static class PlanningEndpoints
 
     public sealed record CoverageTotals(int Gaps, int Coverable, int Uncovered);
 
-    public sealed record CoverageDto(Guid CampaignId, string VulnerabilityId, CoverageTotals Totals, IReadOnlyList<CoverageGapDto> Gaps,
+    public sealed record CoverageDto(Guid CampaignId, SubjectRef Subject, string? VulnerabilityId, CoverageTotals Totals, IReadOnlyList<CoverageGapDto> Gaps,
         IReadOnlyList<CandidateDto> Candidates, IReadOnlyList<ExclusionDto> Exclusions, IReadOnlyList<Guid> UncoveredGapIds, int PolicyRevision,
         DateTimeOffset EvaluatedAt);
 
@@ -294,7 +295,7 @@ internal static class PlanningEndpoints
         string? Name(Guid? installation) => installation is { } i ? names.GetValueOrDefault(i) : null;
         var gaps = r.Gaps.Select(g => new CoverageGapDto(g.Gap.Id, g.InstallationId, g.InstallationExternalId, g.Gap.NodeId, g.NodeExternalId, g.Gap.Reason,
             g.Gap.Resolution, [.. r.CoveredBy(g.Gap.Id)])).ToList();
-        return new CoverageDto(coverage.CampaignId, coverage.VulnerabilityIdentifier,
+        return new CoverageDto(coverage.CampaignId, coverage.Subject.Ref, coverage.Subject.VulnerabilityId,
             new CoverageTotals(r.Gaps.Count, r.Gaps.Count - r.Uncovered.Count, r.Uncovered.Count), gaps,
             [.. r.Candidates.Select(c => new CandidateDto(c.Id, Ref(c.ActionId), c.InstallationId, Name(c.InstallationId), c.Minutes, c.GapIds))],
             [.. r.Exclusions.Select(e => new ExclusionDto(Ref(e.ActionId), e.InstallationId, Name(e.InstallationId), e.Reason, e.GapIds))],

@@ -1755,6 +1755,10 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("due_at");
 
+                    b.Property<Guid?>("KnownIssueId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("known_issue_id");
+
                     b.Property<string>("OwnerRef")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -1794,7 +1798,7 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
 
-                    b.Property<Guid>("VulnerabilityId")
+                    b.Property<Guid?>("VulnerabilityId")
                         .HasColumnType("uuid")
                         .HasColumnName("vulnerability_id");
 
@@ -1802,16 +1806,26 @@ namespace Aftory.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("TenantId", "CreatedAt");
 
+                    b.HasIndex("TenantId", "KnownIssueId");
+
                     b.HasIndex("TenantId", "TargetReleaseId");
 
                     b.HasIndex("TenantId", "VulnerabilityId");
+
+                    b.HasIndex("TenantId", "ProductId", "KnownIssueId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_campaigns_running_issue")
+                        .HasFilter("status IN ('open', 'reopened') AND known_issue_id IS NOT NULL");
 
                     b.HasIndex("TenantId", "ProductId", "VulnerabilityId")
                         .IsUnique()
                         .HasDatabaseName("ux_campaigns_running")
                         .HasFilter("status IN ('open', 'reopened')");
 
-                    b.ToTable("campaigns", "aftory");
+                    b.ToTable("campaigns", "aftory", t =>
+                        {
+                            t.HasCheckConstraint("ck_campaigns_subject", "num_nonnulls(vulnerability_id, known_issue_id) = 1");
+                        });
                 });
 
             modelBuilder.Entity("Aftory.Domain.Campaigns.CampaignCommunication", b =>
@@ -2375,6 +2389,10 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("installation_id");
 
+                    b.Property<Guid?>("KnownIssueId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("known_issue_id");
+
                     b.Property<int>("PolicyRevision")
                         .HasColumnType("integer")
                         .HasColumnName("policy_revision");
@@ -2412,7 +2430,7 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("valid_until");
 
-                    b.Property<Guid>("VulnerabilityId")
+                    b.Property<Guid?>("VulnerabilityId")
                         .HasColumnType("uuid")
                         .HasColumnName("vulnerability_id");
 
@@ -2422,7 +2440,10 @@ namespace Aftory.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("TenantId", "ReportId");
 
-                    b.ToTable("report_evaluations", "aftory");
+                    b.ToTable("report_evaluations", "aftory", t =>
+                        {
+                            t.HasCheckConstraint("ck_report_evaluations_subject", "num_nonnulls(vulnerability_id, known_issue_id) = 1");
+                        });
                 });
 
             modelBuilder.Entity("Aftory.Domain.Communications.CommunicationDelivery", b =>
@@ -9448,6 +9469,12 @@ namespace Aftory.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Aftory.Domain.Campaigns.Campaign", b =>
                 {
+                    b.HasOne("Aftory.Domain.KnownIssues.KnownIssue", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "KnownIssueId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Aftory.Domain.Products.Product", null)
                         .WithMany()
                         .HasForeignKey("TenantId", "ProductId")
@@ -9465,8 +9492,7 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("TenantId", "VulnerabilityId")
                         .HasPrincipalKey("TenantId", "Id")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("Aftory.Domain.Campaigns.CampaignCommunication", b =>

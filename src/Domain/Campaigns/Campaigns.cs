@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
+using Aftory.Domain.Findings;
 using Aftory.Domain.Identity;
 
 namespace Aftory.Domain.Campaigns;
@@ -17,15 +18,20 @@ public enum CampaignStatus
 }
 
 /// <summary>
-/// Coordination of the fix and its verification for one vulnerability of one product (FR-060). The scope is remembered
+/// Coordination of the fix and its verification for one vulnerability or one known issue of one product (FR-060, FR-108). The scope is remembered
 /// as revisions; the security state of each installation is always computed by the evidence engine, never stored here.
 /// </summary>
 public sealed class Campaign : ITenantOwned
 {
+    public const int MaxTitleLength = 200;
+
     public Guid Id { get; init; }
     public Guid TenantId { get; init; }
     public Guid ProductId { get; init; }
-    public Guid VulnerabilityId { get; init; }
+    /// <summary>What it is about: exactly one of the two is set, which the database checks (ADR-047).</summary>
+    public Guid? VulnerabilityId { get; init; }
+    public Guid? KnownIssueId { get; init; }
+    public Subject Subject => KnownIssueId is { } issue ? Subject.KnownIssue(issue) : Subject.Vulnerability(VulnerabilityId!.Value);
     public required string Title { get; set; }
     public required string OwnerRef { get; set; }
     /// <summary>The release that carries the fix; it must have an approved fixed or not affected assessment. May come later.</summary>
@@ -232,7 +238,9 @@ public sealed class ReportEvaluation : ITenantOwned
     public Guid ReportId { get; init; }
     public Guid CampaignId { get; init; }
     public Guid InstallationId { get; init; }
-    public Guid VulnerabilityId { get; init; }
+    /// <summary>The subject of the campaign: one of the two is set.</summary>
+    public Guid? VulnerabilityId { get; init; }
+    public Guid? KnownIssueId { get; init; }
     public required string State { get; init; }
     public required string Reason { get; init; }
     public DateTimeOffset? ValidUntil { get; init; }
