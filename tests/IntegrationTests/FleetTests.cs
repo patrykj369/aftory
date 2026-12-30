@@ -215,6 +215,8 @@ public class FleetTests(PostgresApiFactory factory) : IClassFixture<PostgresApiF
         Assert.Equal((2, 0, 1, 0), (page.Vulnerabilities!.Considered, page.Vulnerabilities.More, page.Vulnerabilities.Customers["affected"], page.Vulnerabilities.Customers["undecided"]));
         Assert.Equal(1, page.Vulnerabilities.Installations["affected"]);
 
+        await SameAsOneByOneAsync(lab, [first, second]);
+
         // The filter narrows the rows and leaves the counts of the whole scope.
         Assert.Equal((1, 1), ((await List("vulnerability=affected")).Matching, (await List("vulnerability=affected")).Items.Length));
         var none = await List("vulnerability=none");
@@ -227,6 +229,7 @@ public class FleetTests(PostgresApiFactory factory) : IClassFixture<PostgresApiF
         await DrainAsync();
         var moved = await One();
         Assert.Equal(("affected", second, first), (moved.State, Assert.Single(moved.Affected), Assert.Single(moved.Undecided)));
+        await SameAsOneByOneAsync(lab, [first, second]);
 
         // Another organisation sees nothing of it, and a member limited to another product neither.
         var other = await LabAsync();
@@ -238,6 +241,25 @@ public class FleetTests(PostgresApiFactory factory) : IClassFixture<PostgresApiF
         Assert.Equal(HttpStatusCode.OK, (await lab.Admin.PutAsJsonAsync(U($"/api/v1/tenant/members/{user}/products"), new { productIds = new[] { quiet.Id } })).StatusCode);
         var limited = await List(by: await factory.SessionAsync(user, lab.Tenant));
         Assert.Equal((0, 0), (limited.Installations, limited.Vulnerabilities!.Considered));
+    }
+
+    /// <summary>The fast answer for lists gives for each vulnerability the state that a question about it alone gives.</summary>
+    private async Task SameAsOneByOneAsync(Lab lab, string[] identifiers)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<TenantScope>().Enter(lab.Tenant);
+        var db = scope.ServiceProvider.GetRequiredService<AftoryDbContext>();
+        var exposure = scope.ServiceProvider.GetRequiredService<Exposure>();
+        // The empty id stands for a vulnerability nobody knows.
+        var ids = await db.Vulnerabilities.Where(v => identifiers.Contains(v.Identifier)).Select(v => v.Id).ToListAsync();
+        Assert.Equal(identifiers.Length, ids.Count);
+        var all = await exposure.StatesAsync([.. ids, Guid.Empty], [lab.Installation], CancellationToken.None);
+        Assert.Equal(lab.Installation, Assert.Single(all.Installations).Id);
+        foreach (var id in ids.Append(Guid.Empty))
+        {
+            var one = Assert.Single(await exposure.EvaluateAsync(id, [lab.Installation], CancellationToken.None));
+            Assert.Equal(one.Result.State, Assert.Single(all.States[id]));
+        }
     }
 
     [Fact]

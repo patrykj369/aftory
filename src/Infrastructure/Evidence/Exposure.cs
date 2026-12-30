@@ -20,6 +20,15 @@ public sealed record InstallationExposure(
     int PolicyRevision,
     DateTimeOffset EvaluatedAt);
 
+/// <summary>An installation in <see cref="ExposureStates"/>: whose it is and which releases its servers are known to run.</summary>
+public sealed record ExposedInstallation(Guid Id, Guid CustomerId, IReadOnlyList<Guid> Releases);
+
+/// <summary>
+/// Only the states, for many vulnerabilities at once (PSCP-172): <c>States[v][i]</c> is the state of vulnerability
+/// <c>v</c> on <c>Installations[i]</c>, the same that <see cref="Exposure.EvaluateAsync(Guid, IReadOnlyCollection{Guid}, CancellationToken)"/> gives.
+/// </summary>
+public sealed record ExposureStates(IReadOnlyList<ExposedInstallation> Installations, IReadOnlyDictionary<Guid, InstallationState[]> States);
+
 /// <summary>
 /// The state of one vulnerability for installations and their nodes (FR-033) with every gap (FR-050), computed at read
 /// time from the node engine (PSCP-023), the approved assessments and the confirmed topology. Nothing here is stored:
@@ -49,10 +58,61 @@ public sealed class Exposure(AftoryDbContext db, NodeEvaluator evaluator, Instal
         IReadOnlyCollection<Guid> installationIds,
         Func<IReadOnlyCollection<Guid>, Task<IReadOnlyDictionary<(Guid VulnerabilityId, Guid ReleaseId), EffectiveAssessment>>> assessments, CancellationToken ct)
     {
+        if (await FactsAsync(installationIds, assessments, ct) is not { } facts)
+        {
+            return vulnerabilityIds.ToDictionary(v => v, _ => (IReadOnlyList<InstallationExposure>)[]);
+        }
+
+        IReadOnlyList<InstallationExposure> Evaluate(Guid vulnerabilityId) => [.. facts.Views.OrderBy(v => v.Installation.ExternalId, StringComparer.Ordinal).Select(view =>
+            facts.Evaluate(vulnerabilityId, view))];
+
+        return vulnerabilityIds.Distinct().ToDictionary(v => v, Evaluate);
+    }
+
+    /// <summary>
+    /// The states alone, for lists and totals over everything that is known. A state follows from the servers' evidence, the
+    /// server list and what counts for the releases that run there, so vulnerabilities with the same decisions for those
+    /// releases share one evaluation of an installation; the time does not grow with every vulnerability.
+    /// </summary>
+    public async Task<ExposureStates> StatesAsync(IReadOnlyCollection<Guid> vulnerabilityIds, IReadOnlyCollection<Guid> installationIds, CancellationToken ct)
+    {
+        var vulnerabilities = vulnerabilityIds.Distinct().ToList();
+        if (await FactsAsync(installationIds, releases => joined.AssessmentsAsync(vulnerabilities, releases, ct), ct) is not { } facts)
+        {
+            return new([], vulnerabilities.ToDictionary(v => v, _ => Array.Empty<InstallationState>()));
+        }
+
+        var installations = facts.Views.Select(v => new ExposedInstallation(v.Installation.Id, v.Installation.CustomerId, facts.Releases(v))).ToList();
+        var states = vulnerabilities.ToDictionary(v => v, _ => new InstallationState[installations.Count]);
+        foreach (var same in Enumerable.Range(0, installations.Count).GroupBy(i => string.Join('|', installations[i].Releases)))
+        {
+            var releases = installations[same.First()].Releases;
+            var decisions = vulnerabilities.GroupBy(v => string.Join('|', releases.Select(r =>
+                facts.Counting.GetValueOrDefault((v, r)) is { } e ? $"{e.Outcome}:{e.Disagree}" : "-"))).Select(g => g.ToList()).ToList();
+            foreach (var i in same)
+            {
+                foreach (var alike in decisions)
+                {
+                    var state = facts.Evaluate(alike[0], facts.Views[i]).Result.State;
+                    foreach (var vulnerability in alike)
+                    {
+                        states[vulnerability][i] = state;
+                    }
+                }
+            }
+        }
+
+        return new(installations, states);
+    }
+
+    /// <summary>What an evaluation reads once for all its vulnerabilities; null when no installation is visible.</summary>
+    private async Task<Facts?> FactsAsync(IReadOnlyCollection<Guid> installationIds,
+        Func<IReadOnlyCollection<Guid>, Task<IReadOnlyDictionary<(Guid VulnerabilityId, Guid ReleaseId), EffectiveAssessment>>> assessments, CancellationToken ct)
+    {
         var views = await registry.FindInstallationsAsync(installationIds, ct);
         if (views.Count == 0)
         {
-            return vulnerabilityIds.ToDictionary(v => v, _ => (IReadOnlyList<InstallationExposure>)[]);
+            return null;
         }
 
         var policy = await policies.CurrentAsync(ct);
@@ -61,16 +121,25 @@ public sealed class Exposure(AftoryDbContext db, NodeEvaluator evaluator, Instal
             .Select(n => new { n.Id, n.InstallationId, n.ExternalId }).ToListAsync(ct);
         var evidence = await evaluator.CurrentAsync([.. nodes.Select(n => n.Id)], ct);
         var evaluatedAt = evidence.Values.Select(e => e.EvaluatedAt).DefaultIfEmpty(clock.UtcNow).First();
-        var releaseIds = evidence.Values.Select(e => e.Result.ReleaseId).OfType<Guid>().Distinct().ToList();
-        var counting = await assessments(releaseIds);
-        var byInstallation = nodes.ToLookup(n => n.InstallationId);
+        var counting = await assessments([.. evidence.Values.Select(e => e.Result.ReleaseId).OfType<Guid>().Distinct()]);
+        return new(views, nodes.Where(n => evidence.ContainsKey(n.Id)).ToLookup(n => n.InstallationId, n => new NodeFacts(n.Id, n.ExternalId, evidence[n.Id])),
+            counting, policy.Revision, evaluatedAt);
+    }
 
-        IReadOnlyList<InstallationExposure> Evaluate(Guid vulnerabilityId) => [.. views.OrderBy(v => v.Installation.ExternalId, StringComparer.Ordinal).Select(view =>
+    private sealed record NodeFacts(Guid Id, string ExternalId, NodeEvidence Evidence);
+
+    private sealed record Facts(IReadOnlyList<InstallationView> Views, ILookup<Guid, NodeFacts> Nodes,
+        IReadOnlyDictionary<(Guid VulnerabilityId, Guid ReleaseId), EffectiveAssessment> Counting, int PolicyRevision, DateTimeOffset EvaluatedAt)
+    {
+        public IReadOnlyList<Guid> Releases(InstallationView view) =>
+            [.. Nodes[view.Installation.Id].Select(n => n.Evidence.Result.ReleaseId).OfType<Guid>().Distinct().Order()];
+
+        public InstallationExposure Evaluate(Guid vulnerabilityId, InstallationView view)
         {
-            var own = byInstallation[view.Installation.Id].Where(n => evidence.ContainsKey(n.Id)).Select(n =>
+            var own = Nodes[view.Installation.Id].Select(n =>
             {
-                var e = evidence[n.Id];
-                var effective = e.Result.ReleaseId is { } release ? counting.GetValueOrDefault((vulnerabilityId, release)) : null;
+                var e = n.Evidence;
+                var effective = e.Result.ReleaseId is { } release ? Counting.GetValueOrDefault((vulnerabilityId, release)) : null;
                 var (state, reason) = NodeEngine.Operational(e.Result, effective);
                 // Only an assessment that decided the state is shown as its basis.
                 var basis = state is OperationalState.Fixed or OperationalState.NotAffected or OperationalState.Affected
@@ -80,10 +149,8 @@ public sealed class Exposure(AftoryDbContext db, NodeEvaluator evaluator, Instal
 
             var result = InstallationAggregator.Aggregate(vulnerabilityId, view.Installation.Id, !view.Installation.InScope, view.Topology,
                 view.LatestTopology?.ValidUntil, [.. own.Select(n => n.Verdict)]);
-            return new InstallationExposure(view, result, own, policy.Revision, own.Count > 0 ? own[0].Evidence.EvaluatedAt : evaluatedAt);
-        })];
-
-        return vulnerabilityIds.Distinct().ToDictionary(v => v, Evaluate);
+            return new InstallationExposure(view, result, own, PolicyRevision, own.Count > 0 ? own[0].Evidence.EvaluatedAt : EvaluatedAt);
+        }
     }
 
     /// <summary>Installations that still count (not decommissioned), optionally of one product or customer, in external id order.</summary>
