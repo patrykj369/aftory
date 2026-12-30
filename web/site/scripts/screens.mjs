@@ -37,6 +37,7 @@ const screens = {
   teams: '/teams',
   flows: '/flows',
   drill: '/drill?ecosystem=Maven&name=org.apache.logging.log4j:log4j-core',
+  scan: `/customer-scans/${one('customer-scans', (s) => s.customer.name === 'Corvane Insurance').id}`,
   notice: `/customer-notices/${one('customer-notices', (n) => n.notice.state === 'sent').notice.id}`,
   customer: `/customers/${one('customers', (c) => c.externalId === 'brennik').id}/customer-view`,
   cra: `/cra/${one('cra-cases', () => true).id}`,

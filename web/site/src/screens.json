@@ -7,6 +7,7 @@
   "teams": "/teams",
   "flows": "/flows",
   "drill": "/drill?ecosystem=Maven&name=org.apache.logging.log4j:log4j-core",
+  "scan": "/customer-scans/01a2c726-a1e5-78e8-becb-623a32314bad",
   "notice": "/customer-notices/01a2c726-96de-76a5-8bcf-2740af93e04d",
   "customer": "/customers/01a2c726-4ad3-73f4-81b0-21daa7ebc9c8/customer-view",
   "cra": "/cra/01a2c726-bdf6-7512-ab06-2e835e7c37c1"

@@ -2,7 +2,7 @@
 // The Product page: real screens of the interface, taken from the demo by scripts/screens.mjs.
 import type { Lang } from '../i18n';
 
-export type Screen = 'alert' | 'impact' | 'installation' | 'planner' | 'drill' | 'teams' | 'flows' | 'notice' | 'customer' | 'cra';
+export type Screen = 'alert' | 'impact' | 'installation' | 'planner' | 'drill' | 'teams' | 'flows' | 'scan' | 'notice' | 'customer' | 'cra';
 type Texts = {
   title: string; description: string; lead: string; open: string; openHere: string; overview: string; end: string; install: string;
   screens: { id: Screen; name: string; text: string }[];
@@ -26,6 +26,7 @@ export const product: Record<Lang, Texts> = {
       { id: 'drill', name: 'What if it happened today', text: 'Pick a component. Aftory says which customers a vulnerability in it would touch and how long finding out the rest would take.' },
       { id: 'teams', name: 'Who answers for it', text: 'Every department has its products and somebody on call. An alert that nobody takes goes on to the next person.' },
       { id: 'flows', name: 'What happens on its own', text: 'When a deadline is missed, the leader hears of it. When a vulnerability is exploited, support knows and a draft notice waits.' },
+      { id: 'scan', name: 'When a customer sends a scan', text: 'Upload the list from their scanner. Each row gets an answer, and what nobody knows yet stays marked as being checked.' },
       { id: 'notice', name: 'A message to customers', text: 'It goes to the customers on this list, and only after a person approves the text.' },
       { id: 'customer', name: 'What the customer sees', text: 'Their own installations, the messages they got and the documents of their versions.' },
       { id: 'cra', name: 'CRA deadlines', text: 'An incident with its 24-hour and 72-hour deadlines and the final report.' },
@@ -48,6 +49,7 @@ export const product: Record<Lang, Texts> = {
       { id: 'drill', name: 'A gdyby to było dziś', text: 'Wskaż składnik. Aftory powie, których klientów dotknęłaby podatność w nim i ile zajmie sprawdzenie reszty.' },
       { id: 'teams', name: 'Kto za to odpowiada', text: 'Każdy dział ma swoje produkty i osobę na dyżurze. Alert, którego nikt nie przyjmie, idzie do następnej osoby.' },
       { id: 'flows', name: 'Co dzieje się samo', text: 'Gdy mija termin, wie o tym prowadzący. Gdy podatność jest wykorzystywana w atakach, wie o tym wsparcie i czeka szkic komunikatu.' },
+      { id: 'scan', name: 'Gdy klient przyśle skan', text: 'Wgrywasz listę z jego skanera. Każda pozycja dostaje odpowiedź, a to, czego jeszcze nie wiadomo, zostaje oznaczone jako sprawdzane.' },
       { id: 'notice', name: 'Wiadomość do klientów', text: 'Trafia do klientów z tej listy, dopiero gdy człowiek zaakceptuje treść.' },
       { id: 'customer', name: 'Co widzi klient', text: 'Swoje instalacje, otrzymane komunikaty i dokumenty swoich wersji.' },
       { id: 'cra', name: 'Terminy CRA', text: 'Incydent z terminami 24 i 72 godzin oraz raportem końcowym.' },

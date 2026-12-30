@@ -18,13 +18,15 @@ export const functions: Record<Lang, FunctionsText> = {
         ['Technical documentation', 'What a release has and what is missing, following annex VII of the CRA, and a ZIP to take away.'],
       ] },
       { name: 'Installations', items: [
-        ['Installed base', 'Customers, installations and servers, each counted on its own. Import from CSV, a CRM or ITSM.'],
+        ['Installed base', 'Customers, installations and servers, each counted on its own. Add them by hand step by step, or import Excel, CSV, a CRM or ITSM.'],
+        ['Version entered by hand', 'For a server nobody has measured yet. It is marked as not confirmed and never proves a fix.'],
         ['Installation reports', 'State of all installations on one page, also on a schedule.'],
         ['Unknown builds', 'Builds seen at customers that match no release, with the files that differ.'],
       ] },
       { name: 'Evidence', items: [
         ['Libraries for your app', '.NET, Java, Python, Node.js, PHP, Go, Rust, C and C++. They report the code that was really loaded.'],
-        ['Measurement by hand', 'For .NET processes, started once by an authorised person.'],
+        ['Connecting a project', 'One program adds the library to a .NET or Node.js (npm) project, registers the build and takes the first measurement. It shows every change before you agree.'],
+        ['Measurement by hand', 'For .NET processes, started once by an authorised person. The tool and the ready command are on the page of the installation.'],
         ['Signed offline reports', 'For servers with no connection to Aftory.'],
         ['Expiry', 'Evidence loses its validity after a time you set. A rollback cancels it at once.'],
       ] },
@@ -32,6 +34,7 @@ export const functions: Record<Lang, FunctionsText> = {
         ['Monitoring', 'OSV, NVD and Microsoft updates compared with every SBOM on your own server, with CISA KEV and EPSS for order.'],
         ['Import from scanners', 'Dependency‑Track, Trivy, Grype, OSV‑Scanner and SARIF.'],
         ['Reports from outside', 'An inbox for researchers and customers, with your own deadlines and a ready security.txt.'],
+        ['Is the library in use', 'Where measurements show the vulnerable library loaded, so you know whom to call first. It never changes the state of an installation.'],
         ['Drill', 'Suppose a component has a vulnerability today: which customers it would touch and what nobody knows yet.'],
       ] },
       { name: 'Alerting', items: [
@@ -47,6 +50,7 @@ export const functions: Record<Lang, FunctionsText> = {
         ['Jira', 'Create an issue from a task and read its status. A closed ticket closes nothing in Aftory.'],
       ] },
       { name: 'Customers', items: [
+        ['Answers to customer scans', 'Upload the list from a customer’s scanner: Excel, CSV, JSON or the text of an email. Every row gets an answer from your assessments, their versions and your SBOMs, to download as Excel or print.'],
         ['Notices', 'A draft with the affected recipients, approval, sending by email and history.'],
         ['Public advisories', 'CSAF 2.0 and a web page, signed with your own key.'],
         ['Customer view', 'A separate portal or an encrypted file. The customer never connects to your Aftory.'],
@@ -59,11 +63,14 @@ export const functions: Record<Lang, FunctionsText> = {
       { name: 'Running it', items: [
         ['Your server', 'Linux with Docker. Installs without internet access; backups and upgrades with one tool.'],
         ['Sign‑in and roles', 'Accounts in Aftory, your Windows domain or OpenID Connect provider, roles from its groups, separate organisations, a log of every action.'],
+        ['Access to chosen products', 'A person can be limited to some products. Lists, search, reports, exports and alerts then leave out the rest.'],
+        ['Invitations and mail', 'An invited person only sets a password. Invitations, alerts and notices can go out from your own mailbox.'],
         ['Pipelines', 'Azure DevOps and GitHub Actions through one API, and read‑only tokens for your scripts.'],
         ['AI', 'Off by default. Local or from your own provider: explains alerts and drafts notices, decides nothing.'],
+        ['Your AI assistant', 'Ask about customers and vulnerabilities in the assistant you already use, such as Claude (MCP). Read‑only and off by default; you decide whether it sees names.'],
       ] },
     ],
-    more: 'Tested on Linux, the library for C and C++ also on Windows 11. Not tested yet on Windows Server or IIS, or with a live Jira, SMS gateway, Slack or Teams.',
+    more: 'Tested on Linux. Also on Windows 11: the libraries for .NET, C and C++, the measurement by hand and the program that connects a project. Not tested yet on Windows Server or IIS, or with a live Jira, SMS gateway, Slack or Teams.',
     docs: 'Documentation in the repository (Polish)',
   },
   pl: {
@@ -78,13 +85,15 @@ export const functions: Record<Lang, FunctionsText> = {
         ['Dokumentacja techniczna', 'Co wydanie już ma, a czego brakuje według załącznika VII CRA, i paczka ZIP do pobrania.'],
       ] },
       { name: 'Instalacje', items: [
-        ['Baza instalacji', 'Klienci, instalacje i serwery, każdy liczony osobno. Import z CSV, CRM albo ITSM.'],
+        ['Baza instalacji', 'Klienci, instalacje i serwery, każdy liczony osobno. Dodasz je ręcznie krok po kroku albo zaimportujesz z Excela, CSV, CRM lub ITSM.'],
+        ['Wersja wpisana ręcznie', 'Dla serwera, którego nikt jeszcze nie zmierzył. Jest oznaczona jako niepotwierdzona i nigdy nie dowodzi poprawki.'],
         ['Raporty o instalacjach', 'Stan wszystkich instalacji na jednej stronie, także według harmonogramu.'],
         ['Nieznane buildy', 'Buildy widziane u klientów, które nie pasują do żadnego wydania, z listą różnych plików.'],
       ] },
       { name: 'Dowody', items: [
         ['Biblioteki do aplikacji', '.NET, Java, Python, Node.js, PHP, Go, Rust, C i C++. Zgłaszają kod, który naprawdę został załadowany.'],
-        ['Pomiar ręczny', 'Dla procesów .NET, uruchamiany jednorazowo przez uprawnioną osobę.'],
+        ['Podłączenie projektu', 'Jeden program dodaje bibliotekę do projektu .NET lub Node.js (npm), rejestruje build i robi pierwszy pomiar. Każdą zmianę pokazuje, zanim się zgodzisz.'],
+        ['Pomiar ręczny', 'Dla procesów .NET, uruchamiany jednorazowo przez uprawnioną osobę. Narzędzie i gotowe polecenie są na stronie instalacji.'],
         ['Podpisane raporty offline', 'Dla serwerów bez połączenia z Aftory.'],
         ['Ważność', 'Dowód traci ważność po czasie, który ustalisz. Powrót do starej wersji unieważnia go od razu.'],
       ] },
@@ -92,6 +101,7 @@ export const functions: Record<Lang, FunctionsText> = {
         ['Monitoring', 'OSV, NVD i aktualizacje Microsoft porównywane z każdym SBOM na Twoim serwerze, a kolejność według CISA KEV i EPSS.'],
         ['Import ze skanerów', 'Dependency‑Track, Trivy, Grype, OSV‑Scanner i SARIF.'],
         ['Zgłoszenia z zewnątrz', 'Skrzynka dla badaczy i klientów, z własnymi terminami i gotowym plikiem security.txt.'],
+        ['Czy biblioteka działa', 'U kogo pomiary pokazują załadowaną podatną bibliotekę, więc wiesz, do kogo dzwonić najpierw. Nigdy nie zmienia to stanu instalacji.'],
         ['Próba alarmowa', 'Gdyby dziś wyszła podatność w składniku: których klientów by dotknęła i czego jeszcze nikt nie wie.'],
       ] },
       { name: 'Alertowanie', items: [
@@ -107,6 +117,7 @@ export const functions: Record<Lang, FunctionsText> = {
         ['Jira', 'Zgłoszenie z zadania i odczyt jego statusu. Zamknięty ticket niczego w Aftory nie zamyka.'],
       ] },
       { name: 'Klienci', items: [
+        ['Odpowiedzi na skany klientów', 'Wgrywasz listę ze skanera klienta: Excel, CSV, JSON albo treść e‑maila. Każda pozycja dostaje odpowiedź z Twoich ocen, wersji u klienta i SBOM, do pobrania w Excelu albo do druku.'],
         ['Komunikaty', 'Szkic z listą odbiorców, zatwierdzenie, wysyłka e-mailem i historia.'],
         ['Komunikaty publiczne', 'CSAF 2.0 i strona internetowa, podpisane Twoim kluczem.'],
         ['Widok dla klienta', 'Osobny portal albo zaszyfrowany plik. Klient nigdy nie łączy się z Twoim Aftory.'],
@@ -119,11 +130,14 @@ export const functions: Record<Lang, FunctionsText> = {
       { name: 'Utrzymanie', items: [
         ['Twój serwer', 'Linux z Dockerem. Instalacja bez internetu, kopie i aktualizacje jednym narzędziem.'],
         ['Logowanie i role', 'Konta w Aftory, domena Windows albo Twój dostawca OpenID Connect, role z jego grup, osobne organizacje, dziennik każdej operacji.'],
+        ['Dostęp do wybranych produktów', 'Osobie można pokazać tylko część produktów. Listy, wyszukiwarka, raporty, eksporty i alerty pomijają wtedy resztę.'],
+        ['Zaproszenia i poczta', 'Zaproszona osoba tylko ustawia hasło. Zaproszenia, alerty i komunikaty mogą wychodzić z Twojej skrzynki.'],
         ['Pipeline’y', 'Azure DevOps i GitHub Actions przez jedno API oraz tokeny tylko do odczytu dla skryptów.'],
         ['AI', 'Domyślnie wyłączone. Lokalne albo od Twojego dostawcy: objaśnia alerty i pisze szkice, o niczym nie decyduje.'],
+        ['Twój asystent AI', 'Pytaj o klientów i podatności w asystencie, którego już używasz, na przykład w Claude (MCP). Tylko odczyt, domyślnie wyłączone; Ty decydujesz, czy widzi nazwy.'],
       ] },
     ],
-    more: 'Sprawdzone na Linuksie, a biblioteka dla C i C++ także na Windows 11. Jeszcze niesprawdzone na Windows Server i IIS ani z prawdziwą Jirą, bramką SMS, Slackiem i Teams.',
+    more: 'Sprawdzone na Linuksie. Na Windows 11 także biblioteki dla .NET, C i C++, pomiar ręczny i program do podłączania projektu. Jeszcze niesprawdzone na Windows Server i IIS ani z prawdziwą Jirą, bramką SMS, Slackiem i Teams.',
     docs: 'Dokumentacja w repozytorium',
   },
 };
