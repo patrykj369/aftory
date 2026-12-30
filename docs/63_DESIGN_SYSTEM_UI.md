@@ -49,7 +49,7 @@ Przejrzane systemy: IBM Carbon (typografia produktowa, tabele danych), Atlassian
 | Konto i ustawienia osobiste za awatarem w prawym górnym rogu | Menu konta: inicjały, imię i nazwisko, e-mail, język, wylogowanie; Escape i kliknięcie obok zamykają |
 | Środowisko jako etykieta przy organizacji, pasek górny stały | Etykieta „Środowisko lokalne” w obramowaniu; pasek przyklejony u góry (na telefonie nie) |
 | Liczniki jako pasek statystyk z podziałami | Przegląd: komórki z linią podziału, etykieta nad wartością 24 px |
-| Szerokość treści dopasowana do dużych ekranów | `main` do 1440 px (było 1120); pojedyncze pole w sekcji do 420 px |
+| Szerokość treści dopasowana do dużych ekranów | `main` do 1440 px (było 1120), od PSCP-174 do 1760 px na środku (§19); pojedyncze pole w sekcji do 420 px |
 | Opis sekcji bezpośrednio pod tytułem | Odstęp tytuł–opis 6 px zamiast 16 px |
 | Przyciski drugorzędne neutralne, akcent tylko dla akcji głównej | `button-secondary` na powierzchni z ramką zamiast konturu w kolorze akcentu |
 
@@ -242,6 +242,16 @@ Polecenie właściciela z 2026-12-30: „Popraw wszystko” po poszerzonym audyc
 | Odrzucony wpis | Zostaje w polu, żeby go poprawić |
 | Osoba bez organizacji | Nie widzi menu, bo każda pozycja prowadziłaby do tego samego komunikatu. Konto i wylogowanie zostają |
 
-## 19. Dalej
+## 19. Szeroki ekran (PSCP-174)
+
+Uwaga właściciela z 2026-12-30 ze zrzutem okna szerokości 3432 px: treść do 1440 px stała przy menu, a ponad połowa ekranu po prawej była pusta.
+
+| Temat | Decyzja |
+|---|---|
+| Szerokość treści | Token `--content-max`: 1760 px razem z odstępami. Na ekranie 1920 px treść wypełnia całe miejsce obok menu |
+| Szerszy ekran | Treść stoi na środku miejsca obok menu, także przy otwartej instrukcji. Nie rozciąga się dalej, bo w bardzo szerokim wierszu trudno połączyć nazwę z przyciskiem na jego końcu |
+| Górny pasek | Tło przez całą szerokość, a nazwa organizacji i przyciski w tych samych krawędziach co treść |
+
+## 20. Dalej
 
 Pliki kanoniczne w `assets/` nadal w starej palecie (decyzja właściciela z docs/10). Kolejne w strumieniu design: PSCP-072/074/073 (strona i Afi), poza aplikacją.
