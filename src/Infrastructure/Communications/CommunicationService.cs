@@ -1183,10 +1183,19 @@ public sealed class CommunicationService(AftoryDbContext db, ITenantScope scope,
         var faulty = releases.Where(r => decided.GetValueOrDefault(r)?.Outcome == AssessmentOutcome.Affected).ToList();
         var campaign = notice.CampaignId is { } cid ? await db.Campaigns.AsNoTracking().SingleOrDefaultAsync(c => c.Id == cid, ct) : null;
         var fix = campaign?.TargetReleaseId ?? releases.Where(r => decided.GetValueOrDefault(r)?.Outcome == AssessmentOutcome.Fixed).Select(r => (Guid?)r).FirstOrDefault();
-        var names = await ReleaseLabels.ReadAsync(db, [.. faulty.Concat(fix is { } f ? [f] : []).Distinct()], ct);
+        var own = await InstallationTargetsAsync(campaign, ct);
+        var names = await ReleaseLabels.ReadAsync(db, [.. faulty.Concat(fix is { } f ? [f] : []).Concat(own).Distinct()], ct);
         return new(issue.ExternalId, said.Title, productName, said.Symptoms, Conditions(said), [.. faulty.Select(id => names[id]).Distinct().Order(StringComparer.Ordinal)],
-            said.Workaround, said.WorkaroundText, fix is { } target ? names.GetValueOrDefault(target) : null, campaign?.DueAt, await mailer.ReplyToAsync(ct), followUp);
+            said.Workaround, said.WorkaroundText, Fix(own, fix, names), campaign?.DueAt, await mailer.ReplyToAsync(ct), followUp);
     }
+
+    /// <summary>Releases that single installations of a campaign go to: with fixes in several channels no one release is right for everybody (docs/116 §8).</summary>
+    private async Task<List<Guid>> InstallationTargetsAsync(Campaign? campaign, CancellationToken ct) => campaign is null ? []
+        : await db.CampaignInstallations.AsNoTracking().Where(s => s.CampaignId == campaign.Id && s.Status == CampaignInstallationStatus.Included && s.TargetReleaseId != null)
+            .Select(s => s.TargetReleaseId!.Value).Distinct().ToListAsync(ct);
+
+    private static string? Fix(List<Guid> own, Guid? campaign, IReadOnlyDictionary<Guid, string> names) => own.Count > 0
+        ? string.Join(" / ", own.Select(names.GetValueOrDefault).OfType<string>().Distinct().Order(StringComparer.Ordinal)) : campaign is { } one ? names.GetValueOrDefault(one) : null;
 
     /// <summary>When the fault occurs, in one text: the comparable conditions line by line, then the sentence of the producer.</summary>
     private static string? Conditions(KnownIssueRevision said) =>
@@ -1215,10 +1224,11 @@ public sealed class CommunicationService(AftoryDbContext db, ITenantScope scope,
         var campaign = notice.CampaignId is { } cid ? await db.Campaigns.AsNoTracking().SingleOrDefaultAsync(c => c.Id == cid, ct) : null;
         var fix = campaign?.TargetReleaseId
             ?? latest.Where(x => x.Outcome == AssessmentOutcome.Fixed).OrderByDescending(x => x.RegisteredAt).Select(x => (Guid?)x.ReleaseId).FirstOrDefault();
-        var names = await ReleaseLabels.ReadAsync(db, [.. affected.Concat(fix is { } f ? [f] : []).Distinct()], ct);
+        var own = await InstallationTargetsAsync(campaign, ct);
+        var names = await ReleaseLabels.ReadAsync(db, [.. affected.Concat(fix is { } f ? [f] : []).Concat(own).Distinct()], ct);
         return new NoticeFacts(vulnerability, advisory?.Aliases.Append(advisory.Identifier).Distinct().ToList() ?? [], productName, advisory?.Summary,
             advisory?.Url, advisory is null ? null : SnakeEnumPublic.ToWire(advisory.Severity), advisory?.CvssScore,
-            [.. affected.Select(id => names[id]).Distinct().Order(StringComparer.Ordinal)], fix is { } target ? names.GetValueOrDefault(target) : null,
+            [.. affected.Select(id => names[id]).Distinct().Order(StringComparer.Ordinal)], Fix(own, fix, names),
             campaign?.DueAt, await mailer.ReplyToAsync(ct), followUp)
         { HasSource = advisory is not null };
     }

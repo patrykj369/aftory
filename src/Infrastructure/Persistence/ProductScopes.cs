@@ -126,6 +126,8 @@ public static class ProductScopes
         new("offline_report_keys", ProductScopeKind.Shared, Reason: "keys of the sources; only whole-organisation paths show them"),
         new("organisation_mailboxes", ProductScopeKind.Shared, Reason: "the mail server of the organisation; only administrators see it"),
         new("outbox_messages", ProductScopeKind.Shared, Reason: "work in the queue, never shown"),
+        new("patch_comparisons", ProductScopeKind.Product),
+        new("patch_decisions", ProductScopeKind.Product),
         new("planning_constraints", ProductScopeKind.Related, Reason: "the installation, customer and action it names"),
         new("process_watches", ProductScopeKind.Inherited, "nodes", "node_id"),
         new("products", ProductScopeKind.Product),

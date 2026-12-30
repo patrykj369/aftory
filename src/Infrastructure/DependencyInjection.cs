@@ -137,7 +137,9 @@ public static class DependencyInjection
         services.AddScoped<Environments.InstallationEnvironments>();
         services.AddScoped<Upgrades.UpgradePolicies>();
         services.AddScoped<Upgrades.UpgradeEvaluator>();
+        services.AddScoped<Campaigns.CampaignTaskDrafts>();
         services.AddScoped<Upgrades.UpgradePlans>();
+        services.AddScoped<Strategies.PatchStrategyService>();
         services.AddScoped<Upgrades.InstallationLinkService>();
         services.AddScoped<IOutboxHandler, Findings.ReviewOnSbomRevision>();
         services.AddScoped<IOutboxHandler, Findings.ReviewOnFindingNotReported>();

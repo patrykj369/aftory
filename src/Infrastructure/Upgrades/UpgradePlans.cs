@@ -9,8 +9,8 @@ using Aftory.Domain.Identity;
 using Aftory.Domain.Platform;
 using Aftory.Domain.Time;
 using Aftory.Domain.Upgrades;
+using Aftory.Infrastructure.Campaigns;
 using Aftory.Infrastructure.Persistence;
-using Aftory.Infrastructure.Persistence.Configurations;
 using Aftory.Infrastructure.Platform;
 using Aftory.Infrastructure.Reports;
 using Microsoft.EntityFrameworkCore;
@@ -33,19 +33,13 @@ public sealed record PlanFile(byte[] Content, string ContentType, string FileNam
 /// <summary>A step a person chose: "update" carries out the step, "contact" agrees its environment work with the customer.</summary>
 public sealed record PlanTaskInput(Guid? InstallationId, Guid? FromReleaseId, Guid? ToReleaseId, CampaignTaskType? Type);
 
-public sealed record PlanTaskRow(Guid InstallationId, string InstallationExternalId, Guid ToReleaseId, string Type, string Title, string Status, Guid? TaskId);
-
-/// <summary>What would be added to the campaign, and the mark of exactly this list, which the confirmation has to bring back.</summary>
-public sealed record PlanTasksPreview(Guid CampaignId, IReadOnlyList<PlanTaskRow> Rows, int New, string PreviewSha256);
-
 /// <summary>
 /// Upgrade plans of customers (FR-120, PSCP-187, docs/115 §9): written once, exported, and turned into tasks of a running
 /// campaign when a person picks the steps. A finished task proves nothing; only evidence changes a result.
 /// </summary>
-public sealed class UpgradePlans(AftoryDbContext db, UpgradeEvaluator evaluator, ITenantScope scope, AuditLog audit, IClock clock)
+public sealed class UpgradePlans(AftoryDbContext db, UpgradeEvaluator evaluator, CampaignTaskDrafts drafts, ITenantScope scope, AuditLog audit, IClock clock)
 {
     public const int MaxListed = 100;
-    public const int MaxTasks = 200;
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -252,107 +246,55 @@ public sealed class UpgradePlans(AftoryDbContext db, UpgradeEvaluator evaluator,
     /// First without <paramref name="confirmed"/>: what would be added. Then with the mark of that preview: the same list is
     /// worked out again, and only when nothing changed the tasks are created. A step that already has a task gets no second one.
     /// </summary>
-    public async Task<Change<PlanTasksPreview>> TasksAsync(Guid planId, Guid? campaignId, IReadOnlyList<PlanTaskInput?>? chosen, string language, string? confirmed, Guid? actor, CancellationToken ct)
+    public async Task<Change<TaskDraftPreview>> TasksAsync(Guid planId, Guid? campaignId, IReadOnlyList<PlanTaskInput?>? chosen, string language, string? confirmed, Guid? actor, CancellationToken ct)
     {
         if (await FindAsync(planId, ct) is not { } view)
         {
-            return Change.NotFound<PlanTasksPreview>();
+            return Change.NotFound<TaskDraftPreview>();
         }
 
-        if (chosen is not { Count: >= 1 and <= MaxTasks })
+        if (chosen is not { Count: >= 1 and <= CampaignTaskDrafts.MaxTasks })
         {
-            return Change.Invalid<PlanTasksPreview>("steps", $"Between 1 and {MaxTasks} steps.");
+            return Change.Invalid<TaskDraftPreview>("steps", $"Between 1 and {CampaignTaskDrafts.MaxTasks} steps.");
         }
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        var campaign = campaignId is null ? null : await db.Campaigns.FromSql($"SELECT * FROM aftory.campaigns WHERE id = {campaignId} FOR UPDATE").AsNoTracking().SingleOrDefaultAsync(ct);
-        if (campaign is null || campaign.ProductId != view.Summary.Plan.ProductId)
+        var locked = await drafts.LockAsync(campaignId, view.Summary.Plan.ProductId, ct);
+        if (locked.Value is not { } campaign)
         {
-            return Change.Invalid<PlanTasksPreview>("campaignId", "A campaign about the product of this plan.");
-        }
-
-        if (campaign.Status is not (CampaignStatus.Open or CampaignStatus.Reopened))
-        {
-            return Change.Conflict<PlanTasksPreview>("Tasks can only be added to a running campaign.", "campaign_not_running");
+            return locked.As<Campaign, TaskDraftPreview>();
         }
 
         var words = new ReportWords(language);
         var installations = view.Document.Installations.ToDictionary(i => i.InstallationId);
-        var inScope = (await db.CampaignInstallations.AsNoTracking().Where(s => s.CampaignId == campaign.Id && s.Status == CampaignInstallationStatus.Included).Select(s => s.InstallationId).ToListAsync(ct)).ToHashSet();
-        var had = (await db.CampaignTasks.AsNoTracking().Where(t => t.CampaignId == campaign.Id && t.PlanCandidateId != null && t.PlanCandidateId.StartsWith("upgrade/")
-            && t.Status != CampaignTaskStatus.Cancelled && t.Status != CampaignTaskStatus.Failed).Select(t => new { t.Id, t.PlanCandidateId }).ToListAsync(ct))
-            .GroupBy(t => t.PlanCandidateId!, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First().Id, StringComparer.Ordinal);
-        var rows = new List<(PlanTaskRow Row, string Key, CampaignTaskType Type)>();
+        var tasks = new List<TaskDraft>();
         foreach (var (c, i) in chosen.Select((c, i) => (c, i)))
         {
             if (c?.InstallationId is not { } installationId || !installations.TryGetValue(installationId, out var installation)
                 || installation.Paths.Where(p => c.FromReleaseId is null || p.Steps.Any(s => s.From.Id == c.FromReleaseId)).SelectMany(p => p.Steps)
                     .FirstOrDefault(s => s.To.Id == c.ToReleaseId && (c.FromReleaseId is null || s.From.Id == c.FromReleaseId)) is not { } step)
             {
-                return Change.Invalid<PlanTasksPreview>($"steps[{i}]", "A step of this plan.");
+                return Change.Invalid<TaskDraftPreview>($"steps[{i}]", "A step of this plan.");
             }
 
             if (c.Type is not (CampaignTaskType.Update or CampaignTaskType.Contact))
             {
-                return Change.Invalid<PlanTasksPreview>($"steps[{i}].type", "One of update, contact.");
-            }
-
-            var key = $"upgrade/{installationId:N}/{step.To.Id:N}/{(c.Type == CampaignTaskType.Update ? 'u' : 'c')}";
-            if (rows.Any(r => r.Key == key))
-            {
-                continue;
+                return Change.Invalid<TaskDraftPreview>($"steps[{i}].type", "One of update, contact.");
             }
 
             var title = c.Type == CampaignTaskType.Update
                 ? words.T("Update ", "Aktualizacja ") + $"{step.From.VersionLabel} → {step.To.VersionLabel} · {installation.InstallationExternalId}"
                 : words.T("Agree on the environment before ", "Uzgodnić środowisko przed ") + $"{step.To.VersionLabel} · {installation.InstallationExternalId}"
                     + (step.Work.Count == 0 ? "" : ": " + string.Join("; ", step.Work.Select(x => string.Join(words.T(" or ", " lub "), x.Options.Select(o => UpgradeWords.Range(o.Range, words))))));
-            rows.Add((new(installationId, installation.InstallationExternalId, step.To.Id, SnakeEnumPublic.ToWire(c.Type.Value), title.Length <= 200 ? title : title[..200],
-                !inScope.Contains(installationId) ? "not_in_campaign" : had.ContainsKey(key) ? "exists" : "new", had.TryGetValue(key, out var task) ? task : null), key, c.Type.Value));
+            tasks.Add(new($"upgrade/{installationId:N}/{step.To.Id:N}/{(c.Type == CampaignTaskType.Update ? 'u' : 'c')}", c.Type.Value, title, installationId, installation.InstallationExternalId));
         }
 
-        var mark = Sha(string.Join('\n', rows.Select(r => $"{r.Key} {r.Row.Status} {r.Row.Title}").Prepend($"{planId} {campaign.Id}")));
-        var preview = new PlanTasksPreview(campaign.Id, [.. rows.Select(r => r.Row)], rows.Count(r => r.Row.Status == "new"), mark);
-        if (confirmed is null)
+        var added = await drafts.AddAsync(campaign, "upgrade_plan", planId, tasks, confirmed, actor, ct);
+        if (added.Value is not null && confirmed is not null)
         {
-            return Change.Done(preview);
+            await tx.CommitAsync(ct);
         }
 
-        if (!string.Equals(confirmed, mark, StringComparison.Ordinal))
-        {
-            return Change.Conflict<PlanTasksPreview>("The list of tasks changed since it was shown. Look at it again.", "preview_changed");
-        }
-
-        var now = clock.UtcNow;
-        var created = new List<PlanTaskRow>();
-        foreach (var (row, key, type) in rows)
-        {
-            if (row.Status != "new")
-            {
-                created.Add(row);
-                continue;
-            }
-
-            var task = new CampaignTask
-            {
-                Id = Guid.CreateVersion7(),
-                TenantId = Tenant,
-                CampaignId = campaign.Id,
-                InstallationId = row.InstallationId,
-                Type = type,
-                Title = row.Title,
-                CreatedAt = now,
-                CreatedBy = actor,
-                UpdatedAt = now,
-                PlanCandidateId = key,
-            };
-            db.CampaignTasks.Add(task);
-            audit.Add("campaign.task_created", Tenant, objectType: "campaign_task", objectId: task.Id.ToString(), details: new { campaignId = campaign.Id, type = row.Type, upgradePlanId = planId });
-            created.Add(row with { Status = "created", TaskId = task.Id });
-        }
-
-        await db.SaveChangesAsync(ct);
-        await tx.CommitAsync(ct);
-        return Change.Done(preview with { Rows = created });
+        return added;
     }
 }

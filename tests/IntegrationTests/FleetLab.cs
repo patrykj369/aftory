@@ -315,19 +315,19 @@ internal sealed class FleetLab
 
     public static object IssueContent(string title = "Invoice import drops lines", string? conditionNote = null, string severity = "high", string category = "regression",
         string[]? componentPurls = null, Guid[]? relatedIssueIds = null, object[]? conditions = null) => new
-    {
-        category,
-        severity,
-        title,
-        symptoms = "After the update an imported invoice misses its last line.",
-        businessImpact = "Internal: two customers may stop paying.",
-        workaround = "available",
-        workaroundText = "Import the invoice again with the old importer.",
-        componentPurls,
-        relatedIssueIds,
-        conditionNote,
-        conditions,
-    };
+        {
+            category,
+            severity,
+            title,
+            symptoms = "After the update an imported invoice misses its last line.",
+            businessImpact = "Internal: two customers may stop paying.",
+            workaround = "available",
+            workaroundText = "Import the invoice again with the old importer.",
+            componentPurls,
+            relatedIssueIds,
+            conditionNote,
+            conditions,
+        };
 
     public async Task<Guid> AddIssueAsync(string number, string product = "app", object? content = null, params (string Release, string Outcome)[] decisions)
     {

@@ -159,6 +159,7 @@ app.MapAssessmentEndpoints();
 app.MapKnownIssueEndpoints();
 app.MapEnvironmentEndpoints();
 app.MapUpgradeEndpoints();
+app.MapPatchStrategyEndpoints();
 app.MapSourceEndpoints();
 app.MapMeasurementToolEndpoints();
 app.MapIngestEndpoints();

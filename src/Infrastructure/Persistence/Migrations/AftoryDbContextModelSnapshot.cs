@@ -1937,6 +1937,10 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(20)")
                         .HasColumnName("status");
 
+                    b.Property<Guid?>("TargetReleaseId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("target_release_id");
+
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
@@ -1944,6 +1948,8 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("TenantId", "InstallationId");
+
+                    b.HasIndex("TenantId", "TargetReleaseId");
 
                     b.HasIndex("TenantId", "CampaignId", "InstallationId")
                         .IsUnique();
@@ -9358,6 +9364,154 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                     b.ToTable("public_advisory_versions", "aftory");
                 });
 
+            modelBuilder.Entity("Aftory.Domain.Strategies.PatchComparison", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Document")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("document");
+
+                    b.Property<string>("InputSha256")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("input_sha256");
+
+                    b.Property<Guid?>("KnownIssueId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("known_issue_id");
+
+                    b.Property<bool>("OutsideAccess")
+                        .HasColumnType("boolean")
+                        .HasColumnName("outside_access");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
+                    b.PrimitiveCollection<List<Guid>>("RelatedProducts")
+                        .IsRequired()
+                        .HasColumnType("uuid[]")
+                        .HasColumnName("related_products");
+
+                    b.Property<string>("Request")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("request");
+
+                    b.Property<string>("Sha256")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("sha256");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("title");
+
+                    b.Property<Guid?>("VulnerabilityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("vulnerability_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "KnownIssueId");
+
+                    b.HasIndex("TenantId", "VulnerabilityId");
+
+                    b.HasIndex("TenantId", "ProductId", "CreatedAt");
+
+                    b.ToTable("patch_comparisons", "aftory", t =>
+                        {
+                            t.HasCheckConstraint("ck_patch_comparisons_subject", "num_nonnulls(vulnerability_id, known_issue_id) = 1");
+                        });
+                });
+
+            modelBuilder.Entity("Aftory.Domain.Strategies.PatchDecision", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CampaignId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("campaign_id");
+
+                    b.Property<Guid>("ComparisonId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("comparison_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("reason");
+
+                    b.Property<Guid?>("ReplacesId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("replaces_id");
+
+                    b.Property<string>("StrategyKey")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("strategy_key");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<bool>("WasRecommended")
+                        .HasColumnType("boolean")
+                        .HasColumnName("was_recommended");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "ComparisonId");
+
+                    b.HasIndex("TenantId", "ProductId");
+
+                    b.HasIndex("TenantId", "ReplacesId")
+                        .IsUnique()
+                        .HasFilter("replaces_id IS NOT NULL");
+
+                    b.HasIndex("TenantId", "CampaignId", "CreatedAt");
+
+                    b.ToTable("patch_decisions", "aftory");
+                });
+
             modelBuilder.Entity("Aftory.Domain.TechnicalFiles.TechnicalDocument", b =>
                 {
                     b.Property<Guid>("Id")
@@ -9959,6 +10113,12 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("Aftory.Domain.Products.Release", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "TargetReleaseId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("Aftory.Domain.Campaigns.CampaignReport", b =>
@@ -11168,6 +11328,52 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                     b.HasOne("Aftory.Domain.PublicAdvisories.PublicAdvisory", null)
                         .WithMany()
                         .HasForeignKey("TenantId", "AdvisoryId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Aftory.Domain.Strategies.PatchComparison", b =>
+                {
+                    b.HasOne("Aftory.Domain.KnownIssues.KnownIssue", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "KnownIssueId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Aftory.Domain.Products.Product", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ProductId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Aftory.Domain.Findings.Vulnerability", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "VulnerabilityId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("Aftory.Domain.Strategies.PatchDecision", b =>
+                {
+                    b.HasOne("Aftory.Domain.Campaigns.Campaign", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "CampaignId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Aftory.Domain.Strategies.PatchComparison", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ComparisonId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Aftory.Domain.Products.Product", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ProductId")
                         .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();

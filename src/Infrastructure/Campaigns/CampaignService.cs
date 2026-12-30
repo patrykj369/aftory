@@ -135,7 +135,7 @@ public sealed class CampaignService(AftoryDbContext db, Exposure exposure, Joine
         }
 
         // The issue stays locked until the campaign is written, so nobody withdraws it in between.
-        await using var tx = input.KnownIssueId is null ? null : await db.Database.BeginTransactionAsync(ct);
+        await using var tx = input.KnownIssueId is null || db.Database.CurrentTransaction is not null ? null : await db.Database.BeginTransactionAsync(ct);
         var (found, refusal) = input.KnownIssueId is { } issueId ? await IssueAsync(product.Id, issueId, ct) : await VulnerabilityAsync(product.Id, input.VulnerabilityId ?? "", ct);
         if (found is not { } subject)
         {
@@ -299,6 +299,40 @@ public sealed class CampaignService(AftoryDbContext db, Exposure exposure, Joine
 
         campaign.UpdatedAt = clock.UtcNow;
         audit.Add("campaign.updated", Tenant, objectType: "campaign", objectId: campaign.Id.ToString(), details: new { fields, actor });
+        await db.SaveChangesAsync(ct);
+        return new(CampaignOutcome.Ok, campaign);
+    }
+
+    /// <summary>
+    /// The release chosen installations go to, before the one of the campaign (PSCP-192); null takes their own target away.
+    /// The same rule as for the campaign: a release of the product with an approved decision that it has the fix.
+    /// </summary>
+    public async Task<CampaignResult<Campaign>> TargetAsync(Guid campaignId, IReadOnlyList<Guid> installationIds, Guid? releaseId, CancellationToken ct)
+    {
+        if (await db.Campaigns.SingleOrDefaultAsync(c => c.Id == campaignId, ct) is not { } campaign)
+        {
+            return new(CampaignOutcome.NotFound, null);
+        }
+
+        if (releaseId is { } target && await TargetProblemAsync(campaign.ProductId, campaign.Subject, target, ct) is { } problem)
+        {
+            return CampaignResult.Invalid<Campaign>("targetReleaseId", problem);
+        }
+
+        var ids = installationIds.Distinct().ToList();
+        var rows = await db.CampaignInstallations.Where(s => s.CampaignId == campaignId && s.Status == CampaignInstallationStatus.Included && ids.Contains(s.InstallationId)).ToListAsync(ct);
+        if (ids.Count == 0 || rows.Count != ids.Count)
+        {
+            return CampaignResult.Invalid<Campaign>("installationIds", "Only installations in the campaign's scope can have a target.");
+        }
+
+        foreach (var row in rows)
+        {
+            row.TargetReleaseId = releaseId;
+        }
+
+        campaign.UpdatedAt = clock.UtcNow;
+        audit.Add("campaign.targets_set", Tenant, objectType: "campaign", objectId: campaignId.ToString(), details: new { targetReleaseId = releaseId, installations = ids.Count });
         await db.SaveChangesAsync(ct);
         return new(CampaignOutcome.Ok, campaign);
     }
@@ -539,7 +573,7 @@ public sealed class CampaignService(AftoryDbContext db, Exposure exposure, Joine
     }
 
     /// <summary>The target must be a release of the product whose approved assessment says fixed or not affected.</summary>
-    private async Task<string?> TargetProblemAsync(Guid productId, Subject subject, Guid releaseId, CancellationToken ct)
+    internal async Task<string?> TargetProblemAsync(Guid productId, Subject subject, Guid releaseId, CancellationToken ct)
     {
         if (!await db.Releases.AnyAsync(r => r.Id == releaseId && r.ProductId == productId, ct))
         {

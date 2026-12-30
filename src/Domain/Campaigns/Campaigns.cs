@@ -82,6 +82,9 @@ public sealed class CampaignInstallation : ITenantOwned
     public int IncludedInRevision { get; set; }
     public DateTimeOffset? ExcludedAt { get; set; }
     public string? ExclusionReason { get; set; }
+
+    /// <summary>The release this installation goes to, before the one of the campaign (ADR-049). It proves nothing; only evidence closes.</summary>
+    public Guid? TargetReleaseId { get; set; }
 }
 
 /// <summary>Append-only history of scope changes: which installations, which revision, who and why.</summary>

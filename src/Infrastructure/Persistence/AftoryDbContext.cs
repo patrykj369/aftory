@@ -177,6 +177,10 @@ public sealed class AftoryDbContext(DbContextOptions<AftoryDbContext> options, I
     public DbSet<Domain.Upgrades.InstallationLink> InstallationLinks => Set<Domain.Upgrades.InstallationLink>();
 
     public DbSet<Domain.Upgrades.UpgradePlan> UpgradePlans => Set<Domain.Upgrades.UpgradePlan>();
+
+    public DbSet<Domain.Strategies.PatchComparison> PatchComparisons => Set<Domain.Strategies.PatchComparison>();
+
+    public DbSet<Domain.Strategies.PatchDecision> PatchDecisions => Set<Domain.Strategies.PatchDecision>();
     public DbSet<Domain.KnownIssues.KnownIssueReference> KnownIssueReferences => Set<Domain.KnownIssues.KnownIssueReference>();
     public DbSet<Domain.Ai.AiSettings> AiSettings => Set<Domain.Ai.AiSettings>();
     public DbSet<Domain.Ai.AiTask> AiTasks => Set<Domain.Ai.AiTask>();

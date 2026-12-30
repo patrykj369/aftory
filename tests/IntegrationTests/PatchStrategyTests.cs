@@ -1,0 +1,272 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+
+using System.Net;
+using System.Text.Json.Nodes;
+using Aftory.Domain.Identity;
+using static Aftory.IntegrationTests.FleetLab;
+
+namespace Aftory.IntegrationTests;
+
+/// <summary>
+/// Strategies compared on real records, the decision, the campaign it starts and its tasks (PSCP-189 to PSCP-192, T-PS-05 to
+/// T-PS-08, docs/116). Two channels: v6 has a release with the fix, v5-lts would need one.
+/// </summary>
+public class PatchStrategyTests(PostgresApiFactory factory) : IClassFixture<PostgresApiFactory>, IAsyncLifetime
+{
+    private sealed record Base(FleetLab Lab, Guid Issue)
+    {
+        public Guid Product => Lab.Product("app");
+    }
+
+    public Task InitializeAsync() => factory.EnsureMigratedAsync();
+
+    public Task DisposeAsync() => Task.CompletedTask;
+
+    private static Dictionary<string, string?> Server(string? release) => new() { ["web"] = release };
+
+    private async Task<Base> BaseAsync(bool lifecycle = true)
+    {
+        var lab = await CreateAsync(factory);
+        foreach (var r in new[] { "4.0", "5.2", "6.0", "6.1" })
+        {
+            await lab.AddReleaseAsync(r);
+        }
+
+        await lab.ComponentsAsync("engine:database:dotted");
+        await lab.AddInstallationAsync("new", "a", Server("6.0"));
+        await lab.AddInstallationAsync("lts-ready", "b", Server("5.2"));
+        await lab.AddInstallationAsync("lts-old-engine", "c", Server("5.2"));
+        await lab.AddInstallationAsync("fixed", "d", Server("6.1"));
+        var (_, source) = await lab.EnvironmentSourceAsync("CMDB", "new", "lts-ready", "lts-old-engine", "fixed");
+        foreach (var (installation, version) in new[] { ("new", "15.1"), ("lts-ready", "15.4"), ("lts-old-engine", "13.2") })
+        {
+            await lab.SeenAsync(source, installation, "engine", version);
+        }
+
+        object Needs(string release, string from) => new { releaseId = lab.Release(release), complete = true, needs = new[] { new { anyOf = new[] { new { componentKey = "engine", from } } } } };
+        object Step(string from, string to) => new { fromReleaseId = lab.Release(from), toReleaseId = lab.Release(to), rule = "allowed", schemaMigration = "automatic", reversible = "no" };
+        await Put(lab.Security, $"products/{lab.Product("app")}/upgrade-policy",
+            new { releases = new[] { Needs("5.2", "13"), Needs("6.0", "15"), Needs("6.1", "15") }, transitions = new[] { Step("5.2", "6.1"), Step("6.0", "6.1") } }, 0);
+        if (lifecycle)
+        {
+            await ChannelsAsync(lab, 0);
+        }
+
+        var issue = await lab.AddIssueAsync("BUG-7", decisions: [("4.0", "not_affected"), ("5.2", "affected"), ("6.0", "affected"), ("6.1", "fixed")]);
+        return new(lab, issue);
+    }
+
+    private static Task<JsonNode> ChannelsAsync(FleetLab lab, int revision, bool all = true) => Put(lab.Security, $"products/{lab.Product("app")}/lifecycle-policy", new
+    {
+        channels = new[] { ("v6", true, new[] { "6.0", "6.1" }), ("v5-lts", false, ["5.2"]) }.Take(all ? 2 : 1).Select(c => new
+        {
+            name = c.Item1,
+            isDefault = c.Item2,
+            releases = c.Item3.Select(r => new { releaseId = lab.Release(r), supportUntil = (string?)null }),
+            allowedReleaseIds = Array.Empty<Guid>(),
+        }),
+        exceptions = Array.Empty<object>(),
+    }, revision);
+
+    private static object Hours(int from, int to) => new { from, to, source = "team" };
+
+    /// <summary>The whole question; without the numbers of the older channel Aftory cannot recommend.</summary>
+    private static object Question(Base b, bool complete = true, string? fix = "possible") => new
+    {
+        productId = b.Product,
+        knownIssueId = b.Issue,
+        startsOn = "2027-01-04",
+        branches = new[]
+        {
+            new { name = "v6", fix, development = (object?)null, testing = (object?)null, release = (object?)null, maintenance = (object?)null, maintenanceMonths = (int?)null },
+            new
+            {
+                name = "v5-lts", fix, development = complete ? Hours(40, 80) : null, testing = (object?)Hours(10, 20), release = (object?)Hours(4, 4), maintenance = (object?)Hours(4, 6),
+                maintenanceMonths = (int?)6,
+            },
+        },
+        costs = new { rolloutDirect = Hours(2, 4), rolloutViaIntermediate = Hours(6, 8), rolloutWithEnvironment = Hours(16, 40), customerService = Hours(1, 2) },
+        capacity = new { development = 40, testing = 20, rollout = 40, service = 20 },
+    };
+
+    private static JsonNode Strategy(JsonNode document, string template) => document["strategies"]!.AsArray().Single(s => (string?)s!["template"] == template)!;
+
+    private static async Task<int> CampaignsAsync(Base b) => (await Get(b.Lab.Viewer, $"campaigns?productId={b.Product}"))["items"]!.AsArray().Count;
+
+    [Fact]
+    public async Task A_preview_saves_nothing_and_says_what_each_strategy_covers()
+    {
+        var b = await BaseAsync();
+        await Refused(HttpStatusCode.Forbidden, b.Lab.Viewer, HttpMethod.Post, "patch-strategies/preview", Question(b));
+        var document = await Post(b.Lab.Operator, "patch-strategies/preview", Question(b));
+        Assert.Equal((3, 3), (N(document["scope"]!["installations"]), N(document["scope"]!["customers"])));
+        var newest = Strategy(document, "newest_only");
+        var lts = Strategy(document, "newest_and_lts");
+        Assert.Equal((2, 1, 3, 0), (N(newest["covered"]), N(newest["afterEnvironment"]), N(lts["covered"]), N(lts["afterEnvironment"])));
+        Assert.Equal(("lts-old-engine", "environment_first"), (S(newest["open"]![0]!["installationExternalId"]), S(newest["open"]![0]!["reason"])));
+        Assert.Equal((0, 54), (N(newest["engineering"]!["from"]), N(lts["engineering"]!["from"])));
+        // The third template is the second one again, and the fourth needs channels somebody chose.
+        Assert.Equal(["every_supported", "chosen_branches"], document["notBuilt"]!.AsArray().Select(t => S(t!["template"])).Order(StringComparer.Ordinal).Reverse());
+        var target = document["branches"]!.AsArray().Single(x => S(x!["name"]) == "v5-lts")!["target"]!;
+        Assert.Equal(("5.2+fix", true, true), (S(target["label"]), target["planned"]!.GetValue<bool>(), target["assumed"]!.GetValue<bool>()));
+        Assert.Equal("trade_off", S(document["verdict"]));
+        Assert.Null(document["recommended"]);
+
+        var incomplete = await Post(b.Lab.Operator, "patch-strategies/preview", Question(b, complete: false));
+        Assert.Equal(("not_enough_data", "estimate_missing"), (S(incomplete["verdict"]), S(incomplete["missing"]![0])));
+        Assert.Equal("development", S(Strategy(incomplete, "newest_and_lts")["total"]!["missing"]![0]!["item"]));
+        Assert.Contains("fix_possibility_unknown", (await Post(b.Lab.Operator, "patch-strategies/preview", Question(b, fix: null)))["missing"]!.AsArray().Select(S));
+
+        Assert.Empty((await Get(b.Lab.Viewer, "patch-strategies")).AsArray());
+        Assert.Equal(0, await CampaignsAsync(b));
+        await Refused(HttpStatusCode.BadRequest, b.Lab.Operator, HttpMethod.Post, "patch-strategies/preview", new { productId = b.Product, knownIssueId = Guid.NewGuid() }, field: "knownIssueId");
+        await Refused(HttpStatusCode.BadRequest, b.Lab.Operator, HttpMethod.Post, "patch-strategies/preview",
+            new { productId = b.Product, knownIssueId = b.Issue, branches = new[] { new { name = "v7" } } }, field: "branches[0].name");
+        await Refused(HttpStatusCode.BadRequest, b.Lab.Operator, HttpMethod.Post, "patch-strategies/preview",
+            new { productId = b.Product, knownIssueId = b.Issue, branches = new[] { new { name = "v5-lts", releaseId = b.Lab.Release("5.2") } } }, field: "branches[0].releaseId");
+        await Refused(HttpStatusCode.BadRequest, b.Lab.Operator, HttpMethod.Post, "patch-strategies/preview",
+            new { productId = b.Product, knownIssueId = b.Issue, branches = new[] { new { name = "v5-lts", fix = "maybe" } } });
+    }
+
+    [Fact]
+    public async Task Without_channels_there_is_nothing_to_compare_and_a_new_channel_changes_the_answer()
+    {
+        var b = await BaseAsync(lifecycle: false);
+        await Refused(HttpStatusCode.Conflict, b.Lab.Operator, HttpMethod.Post, "patch-strategies/preview", new { productId = b.Product, knownIssueId = b.Issue });
+        await ChannelsAsync(b.Lab, 0, all: false);
+        var one = await Post(b.Lab.Operator, "patch-strategies/preview", new { productId = b.Product, knownIssueId = b.Issue });
+        Assert.Single(one["branches"]!.AsArray());
+        Assert.Equal(2, Strategy(one, "newest_only")["open"]!.AsArray().Count(o => S(o!["reason"]) == "no_branch"));
+        await ChannelsAsync(b.Lab, 1);
+        var two = await Post(b.Lab.Operator, "patch-strategies/preview", new { productId = b.Product, knownIssueId = b.Issue });
+        Assert.Equal(2, two["branches"]!.AsArray().Count);
+        Assert.DoesNotContain(Strategy(two, "newest_only")["open"]!.AsArray(), o => S(o!["reason"]) == "no_branch");
+    }
+
+    [Fact]
+    public async Task A_decision_starts_the_campaign_once_sets_the_targets_and_gives_tasks()
+    {
+        var b = await BaseAsync();
+        var lab = b.Lab;
+        await Refused(HttpStatusCode.Forbidden, lab.Viewer, HttpMethod.Post, "patch-strategies", Question(b));
+        var saved = await Post(lab.Operator, "patch-strategies", Question(b), HttpStatusCode.Created);
+        var id = G(saved["summary"]!["id"]);
+        var sha = S(saved["summary"]!["inputSha256"]);
+        var key = S(Strategy(saved["document"]!, "newest_and_lts")["key"]);
+        Assert.False(saved["summary"]!["dataChanged"]!.GetValue<bool>());
+        object Approve(string? reason = "Customers on v5 cannot change the engine this quarter.", string? input = null, Guid? replaces = null, string? owner = "Support", string? strategy = null) =>
+            new { strategyKey = strategy ?? key, reason, inputSha256 = input ?? sha, replacesDecisionId = replaces, campaignOwnerRef = owner };
+        var path = $"patch-strategies/{id}/approve";
+        await Refused(HttpStatusCode.Forbidden, lab.Operator, HttpMethod.Post, path, Approve());
+        await Refused(HttpStatusCode.BadRequest, lab.Security, HttpMethod.Post, path, Approve(reason: " "), field: "reason");
+        await Refused(HttpStatusCode.BadRequest, lab.Security, HttpMethod.Post, path, Approve(strategy: "none"), field: "strategyKey");
+        await Refused(HttpStatusCode.Conflict, lab.Security, HttpMethod.Post, path, Approve(input: new string('0', 64)));
+        await Refused(HttpStatusCode.Conflict, lab.Security, HttpMethod.Post, path, Approve(owner: null));
+        await Refused(HttpStatusCode.Conflict, lab.Security, HttpMethod.Post, path, Approve(replaces: Guid.NewGuid()));
+        Assert.Equal(0, await CampaignsAsync(b));
+
+        // Two people at once: one decision, one campaign.
+        var both = await Task.WhenAll(Send(lab.Security, HttpMethod.Post, path, Approve()), Send(lab.Admin, HttpMethod.Post, path, Approve()));
+        Assert.Equal([HttpStatusCode.OK, HttpStatusCode.Conflict], both.Select(r => r.StatusCode).Order());
+        var approved = await Json(both.Single(r => r.StatusCode == HttpStatusCode.OK));
+        Assert.Equal((true, 1, false), (approved["campaignCreated"]!.GetValue<bool>(), N(approved["targetsSet"]), approved["decision"]!["wasRecommended"]!.GetValue<bool>()));
+        Assert.Equal(1, await CampaignsAsync(b));
+        var campaign = G(approved["campaignId"]);
+        var decision = G(approved["decision"]!["id"]);
+
+        async Task<Dictionary<string, string?>> TargetsAsync() => (await Get(lab.Viewer, $"campaigns/{campaign}"))["installations"]!.AsArray()
+            .ToDictionary(s => S(s!["exposure"]!["installationExternalId"]), s => (string?)s!["targetRelease"]?["versionLabel"]);
+        // Only a release that exists can be a target; 5.2+fix is a plan.
+        Assert.Equal("6.1", (await TargetsAsync())["new"]);
+        Assert.Null((await TargetsAsync())["lts-ready"]);
+
+        var tasks = $"patch-decisions/{decision}/tasks";
+        object Tasks(string? mark, params string[] sites) => new { backports = true, installationIds = sites.Select(lab.Installation), lang = "pl", previewSha256 = mark };
+        await Refused(HttpStatusCode.BadRequest, lab.Operator, HttpMethod.Post, tasks, Tasks(null, "fixed"));
+        await Refused(HttpStatusCode.Forbidden, lab.Viewer, HttpMethod.Post, tasks, Tasks(null, "new"));
+        var preview = await Post(lab.Operator, tasks, Tasks(null, "new"));
+        Assert.Equal(["Wydać poprawkę w kanale v5-lts jako 5.2+fix, na podstawie 5.2", "Aktualizacja do 6.1 · new"], preview["rows"]!.AsArray().Select(r => S(r!["title"])));
+        Assert.Empty((await Get(lab.Viewer, $"campaigns/{campaign}"))["tasks"]!.AsArray());
+        await Post(lab.Operator, tasks, Tasks(S(preview["previewSha256"]), "new"));
+        Assert.Equal(0, N((await Post(lab.Operator, tasks, Tasks(null, "new")))["new"]));
+        Assert.Equal(2, (await Get(lab.Viewer, $"campaigns/{campaign}"))["tasks"]!.AsArray().Count);
+
+        // The release for v5 comes out: the comparison no longer describes the data, and a person sets the target.
+        await lab.AddReleaseAsync("5.3");
+        var scope = $"campaigns/{campaign}/scope/target";
+        object Target(string release, params string[] sites) => new { installationIds = sites.Select(lab.Installation), targetReleaseId = release };
+        await Refused(HttpStatusCode.BadRequest, lab.Operator, HttpMethod.Post, scope, Target(lab.Release("5.3").ToString(), "lts-ready"), field: "targetReleaseId");
+        await lab.DecideAsync(b.Issue, ("5.3", "fixed"));
+        await Refused(HttpStatusCode.Forbidden, lab.Viewer, HttpMethod.Post, scope, Target(lab.Release("5.3").ToString(), "lts-ready"));
+        await Post(lab.Operator, scope, Target(lab.Release("5.3").ToString(), "lts-ready", "lts-old-engine"));
+        Assert.Equal("5.3", (await TargetsAsync())["lts-old-engine"]);
+        await Post(lab.Operator, scope, Target("", "lts-old-engine"));
+        Assert.Null((await TargetsAsync())["lts-old-engine"]);
+
+        await Put(lab.Security, $"products/{b.Product}/lifecycle-policy", new
+        {
+            channels = new[] { new { name = "all", isDefault = true, releases = new[] { "5.2", "5.3", "6.0", "6.1" }.Select(r => new { releaseId = lab.Release(r) }), allowedReleaseIds = Array.Empty<Guid>() } },
+            exceptions = Array.Empty<object>(),
+        }, 1);
+        var stale = await Get(lab.Viewer, $"patch-strategies/{id}");
+        Assert.True(stale["summary"]!["dataChanged"]!.GetValue<bool>());
+        Assert.Equal(saved["document"]!.ToJsonString(), stale["document"]!.ToJsonString());
+        await Refused(HttpStatusCode.Conflict, lab.Security, HttpMethod.Post, path, Approve(replaces: decision));
+        Assert.Equal(decision, G((await Get(lab.Viewer, $"campaigns/{campaign}/patch-decisions"))[0]!["id"]));
+    }
+
+    [Fact]
+    public async Task A_second_decision_replaces_the_first_and_clears_its_targets()
+    {
+        var b = await BaseAsync();
+        var lab = b.Lab;
+        // A campaign that runs already is used, together with what a person took out of it.
+        var campaign = G((await Post(lab.Security, "campaigns", new { productId = b.Product, knownIssueId = b.Issue, ownerRef = "Support", targetReleaseId = lab.Release("6.1") }, HttpStatusCode.Created))["campaign"]!["id"]);
+        var saved = await Post(lab.Operator, "patch-strategies", Question(b), HttpStatusCode.Created);
+        var id = G(saved["summary"]!["id"]);
+        Assert.Equal(campaign, G(saved["runningCampaignId"]));
+        async Task<JsonNode> ApproveAsync(string template, Guid? replaces) => await Post(lab.Security, $"patch-strategies/{id}/approve",
+            new { strategyKey = S(Strategy(saved["document"]!, template)["key"]), reason = "Agreed with support.", inputSha256 = S(saved["summary"]!["inputSha256"]), replacesDecisionId = replaces });
+        var first = await ApproveAsync("newest_only", null);
+        Assert.Equal((campaign, false, 3), (G(first["campaignId"]), first["campaignCreated"]!.GetValue<bool>(), N(first["targetsSet"])));
+        var second = await ApproveAsync("newest_and_lts", G(first["decision"]!["id"]));
+        Assert.Equal(1, N(second["targetsSet"]));
+        await Refused(HttpStatusCode.Conflict, lab.Operator, HttpMethod.Post, $"patch-decisions/{G(first["decision"]!["id"])}/tasks", new { backports = true, lang = "en" });
+        var history = (await Get(lab.Viewer, $"campaigns/{campaign}/patch-decisions")).AsArray();
+        Assert.Equal([G(second["decision"]!["id"]), G(first["decision"]!["id"])], history.Select(d => G(d!["id"])));
+        Assert.Equal(G(first["decision"]!["id"]), G(history[0]!["replacesId"]));
+
+        foreach (var (format, needle) in new[] { ("json", "newest_and_lts"), ("html", "5.2+fix"), ("csv", "lts-old-engine") })
+        {
+            Assert.Contains(needle, await lab.Viewer.GetStringAsync(U($"patch-strategies/{id}/export?format={format}&lang=pl")), StringComparison.Ordinal);
+        }
+
+        Assert.Equal("%PDF"u8.ToArray(), (await lab.Viewer.GetByteArrayAsync(U($"patch-strategies/{id}/export?format=pdf")))[..4]);
+        Assert.Single((await Get(lab.Viewer, $"patch-strategies?productId={b.Product}&knownIssueId={b.Issue}")).AsArray());
+        var actions = (await Get(lab.Admin, "tenant/audit"))["items"]!.AsArray().Select(a => S(a!["action"])).ToList();
+        Assert.Equal(2, actions.Count(a => a == "patch_strategy.approved"));
+    }
+
+    [Fact]
+    public async Task Another_organisation_and_a_member_without_the_product_see_none_of_it()
+    {
+        var b = await BaseAsync();
+        await b.Lab.AddProductAsync("other");
+        var id = G((await Post(b.Lab.Operator, "patch-strategies", Question(b), HttpStatusCode.Created))["summary"]!["id"]);
+        var stranger = await CreateAsync(factory);
+        var limited = await b.Lab.LimitedAsync("limited", Role.SecurityManager, "other");
+        foreach (var client in new[] { stranger.Security, limited })
+        {
+            await Refused(HttpStatusCode.NotFound, client, HttpMethod.Get, $"patch-strategies/{id}");
+            await Refused(HttpStatusCode.NotFound, client, HttpMethod.Get, $"patch-strategies/{id}/export?format=json");
+            await Refused(HttpStatusCode.NotFound, client, HttpMethod.Post, $"patch-strategies/{id}/approve", new { strategyKey = "x", reason = "x", inputSha256 = "x" });
+            await Refused(HttpStatusCode.BadRequest, client, HttpMethod.Post, "patch-strategies/preview", Question(b), field: "productId");
+            Assert.Empty((await Get(client, "patch-strategies")).AsArray());
+        }
+
+        // A need for a product the reader cannot see: the comparison is not theirs, a new one names nothing of it.
+        var allowed = await b.Lab.LimitedAsync("allowed", Role.SecurityManager, "app");
+        Assert.Equal(id, G((await Get(allowed, $"patch-strategies/{id}"))["summary"]!["id"]));
+        Assert.Equal("trade_off", S((await Post(allowed, "patch-strategies/preview", Question(b)))["verdict"]));
+    }
+}

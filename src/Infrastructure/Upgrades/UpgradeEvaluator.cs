@@ -101,6 +101,29 @@ public sealed class UpgradeEvaluator(AftoryDbContext db, UpgradePolicies policie
             .Select(r => new GroupChange(r.InstallationId, r.InstallationExternalId, r.CustomerName, before[r.InstallationId], r.Outcome))]));
     }
 
+    /// <summary>
+    /// The bare answers for several targets, with a policy that may name releases nobody registered yet (PSCP-189). The
+    /// evidence and the facts are read once.
+    /// </summary>
+    public async Task<(IReadOnlyDictionary<(Guid Installation, Guid Target), UpgradeResult> Results, bool HiddenProducts)> WaysAsync(Guid productId, UpgradePolicy? policy,
+        IReadOnlyCollection<Guid> targets, IReadOnlyCollection<Guid> installationIds, CancellationToken ct)
+    {
+        var none = new UpgradeReleaseRef(Guid.Empty, "", "");
+        var context = new Context(productId, policy, none, new Dictionary<Guid, UpgradeReleaseRef>(), new Dictionary<Guid, DateTimeOffset?>(), await policies.VisibleAsync(ProductsOf(policy), ct), clock.UtcNow);
+        var data = await DataAsync(context, installationIds, ct);
+        var results = new Dictionary<(Guid, Guid), UpgradeResult>();
+        foreach (var row in data.Installations)
+        {
+            var input = Input(context, data, row);
+            foreach (var target in targets)
+            {
+                results[(row.Installation.Id, target)] = UpgradePaths.Evaluate(input with { TargetReleaseId = target });
+            }
+        }
+
+        return (results, ProductsOf(policy).Any(p => !context.Products.ContainsKey(p)));
+    }
+
     // ---- reading -----------------------------------------------------------------------------------------------------
 
     private sealed record Context(Guid ProductId, UpgradePolicy? Policy, UpgradeReleaseRef Target, IReadOnlyDictionary<Guid, UpgradeReleaseRef> Releases, IReadOnlyDictionary<Guid, DateTimeOffset?> Support,
@@ -179,17 +202,22 @@ public sealed class UpgradeEvaluator(AftoryDbContext db, UpgradePolicies policie
 
     // ---- answering ---------------------------------------------------------------------------------------------------
 
-    private static InstallationUpgrade Evaluate(Context context, Data data, Row row)
+    private static UpgradeInput Input(Context context, Data data, Row row)
     {
         var id = row.Installation.Id;
         var asked = (context.Policy?.Releases ?? []).SelectMany(r => r.Needs).SelectMany(n => n.AnyOf).Select(a => a.ComponentId).Distinct().ToList();
         var facts = asked.Select(c => new UpgradeFact(null, c, data.Environment.Read(id, null, c)))
             .Concat(from n in row.Nodes from c in asked where data.Environment.HasNodeFact(id, n.Node.Id, c) select new UpgradeFact(n.Node.Id, c, data.Environment.Read(id, n.Node.Id, c))).ToList();
-        var input = new UpgradeInput(id, context.Target.Id, context.Policy, [.. row.Nodes.Select(n => new UpgradeNode(n.Node.Id, n.Node.Role, n.ReleaseId))], data.Environment.Components, facts,
+        return new UpgradeInput(id, context.Target.Id, context.Policy, [.. row.Nodes.Select(n => new UpgradeNode(n.Node.Id, n.Node.Role, n.ReleaseId))], data.Environment.Components, facts,
             [.. data.Dependencies[id]])
         {
             HiddenProducts = ProductsOf(context.Policy).Where(p => !context.Products.ContainsKey(p)).ToHashSet(),
         };
+    }
+
+    private static InstallationUpgrade Evaluate(Context context, Data data, Row row)
+    {
+        var (id, input) = (row.Installation.Id, Input(context, data, row));
         var result = UpgradePaths.Evaluate(input);
         IReadOnlyList<PathView> indicative = [];
         if (result.StartUnknown && row.Nodes.Any(n => n.ReleaseId is null && n.Node.DeclaredReleaseId is not null))

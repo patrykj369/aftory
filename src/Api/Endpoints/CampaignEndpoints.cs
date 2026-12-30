@@ -51,7 +51,11 @@ internal static class CampaignEndpoints
     /// <param name="ExploitSources">The KEV and EPSS files the exploitation values come from.</param>
     public sealed record CampaignListDto(IReadOnlyList<CampaignSummaryDto> Items, string Sort, ExploitDataEndpoints.ExploitSourcesDto ExploitSources);
 
-    public sealed record ScopeRowDto(ExposureRowDto Exposure, string InclusionReason, int IncludedInRevision, DateTimeOffset IncludedAt);
+    // TargetRelease: where this installation goes, when that is not the target of the campaign (PSCP-192).
+    public sealed record ScopeRowDto(ExposureRowDto Exposure, string InclusionReason, int IncludedInRevision, DateTimeOffset IncludedAt, ReleaseRef? TargetRelease);
+
+    [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+    public sealed record TargetRequest(Guid[]? InstallationIds, string? TargetReleaseId);
 
     public sealed record ExcludedDto(Guid InstallationId, string InstallationExternalId, string? Reason, DateTimeOffset ExcludedAt);
 
@@ -202,6 +206,29 @@ internal static class CampaignEndpoints
                 CampaignService campaigns, CampaignDetails details, CancellationToken ct) =>
                 await ChangeScope(campaignId, input, include: false, member, campaigns, details, ct))
             .WithName("ExcludeFromCampaign").WithTags("Campaigns").RequireTenant(Writers).WithinProducts();
+
+        // targetReleaseId "" takes the installations' own target away.
+        app.MapPost("/api/v1/campaigns/{campaignId:guid}/scope/target", async (Guid campaignId, TargetRequest input, CampaignService campaigns, CampaignDetails details, CancellationToken ct) =>
+            {
+                if (input.InstallationIds is not { Length: > 0 and <= CampaignService.MaxScope })
+                {
+                    return Problems.Validation("installationIds", $"1–{CampaignService.MaxScope} installations.");
+                }
+
+                Guid? target = null;
+                if (input.TargetReleaseId is not "")
+                {
+                    if (!Guid.TryParse(input.TargetReleaseId, out var id))
+                    {
+                        return Problems.Validation("targetReleaseId", "A release id, or \"\" to clear it.");
+                    }
+
+                    target = id;
+                }
+
+                return await Answer(await campaigns.TargetAsync(campaignId, input.InstallationIds, target, ct), campaignId, details, ct);
+            })
+            .WithName("SetCampaignInstallationTargets").WithTags("Campaigns").RequireTenant(Writers).WithinProducts();
 
         app.MapGet("/api/v1/campaigns/{campaignId:guid}/scope-history", async (Guid campaignId, CampaignService campaigns, AftoryDbContext db,
                 CancellationToken ct) =>
@@ -391,6 +418,8 @@ internal sealed class CampaignDetails(CampaignService campaigns, EvidencePolicie
         var closure = new CampaignEndpoints.ClosureDto(check.Result is { } result ? SnakeEnumPublic.ToWire(result) : null, reviewRequired,
             check.Units.Count(u => u.Verdict == ClosureVerdicts.Verified), check.Units.Count(u => u.Verdict == ClosureVerdicts.Exception),
             [.. check.Units.Where(u => u.Verdict == ClosureVerdicts.Blocking).Select(CampaignEndpoints.ToDto)], check.NewInstallationIds);
+        var ownTargets = view.Scope.Select(s => s.TargetReleaseId).OfType<Guid>().Distinct().ToList();
+        var targets = ownTargets.Count == 0 ? [] : await db.Releases.AsNoTracking().Where(x => ownTargets.Contains(x.Id)).Select(x => new ReleaseRef(x.Id, x.ExternalId, x.VersionLabel)).ToDictionaryAsync(x => x.Id, ct);
         // Who first (docs/108). Closing the campaign never looks at it.
         var use = view.Campaign.VulnerabilityId is { } v ? await libraryUses.ForAsync(v, view.Exposure, ct) : LibraryUseOverview.Empty;
         return new CampaignEndpoints.CampaignDetailDto(
@@ -400,7 +429,8 @@ internal sealed class CampaignDetails(CampaignService campaigns, EvidencePolicie
             [.. ImpactView.Sort(view.Exposure, use.Installations).Select(e =>
             {
                 var row = scope[e.Installation.Installation.Id];
-                return new CampaignEndpoints.ScopeRowDto(ExposureEndpoints.Row(e, use.Installations.GetValueOrDefault(row.InstallationId)), row.InclusionReason, row.IncludedInRevision, row.IncludedAt);
+                return new CampaignEndpoints.ScopeRowDto(ExposureEndpoints.Row(e, use.Installations.GetValueOrDefault(row.InstallationId)), row.InclusionReason, row.IncludedInRevision, row.IncludedAt,
+                    row.TargetReleaseId is { } to ? targets.GetValueOrDefault(to) : null);
             })],
             [.. view.Scope.Where(s => s.Status == CampaignInstallationStatus.Excluded).OrderByDescending(s => s.ExcludedAt)
                 .Select(s => new CampaignEndpoints.ExcludedDto(s.InstallationId, names.GetValueOrDefault(s.InstallationId, ""), s.ExclusionReason,

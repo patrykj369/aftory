@@ -67,7 +67,10 @@ internal sealed class CampaignInstallationConfiguration : IEntityTypeConfigurati
         b.Property(x => x.IncludedInRevision).HasColumnName("included_in_revision");
         b.Property(x => x.ExcludedAt).HasColumnName("excluded_at");
         b.Property(x => x.ExclusionReason).HasColumnName("exclusion_reason").HasMaxLength(2000);
+        b.Property(x => x.TargetReleaseId).HasColumnName("target_release_id");
         b.HasIndex(x => new { x.TenantId, x.CampaignId, x.InstallationId }).IsUnique();
+        b.HasOne<Release>().WithMany().HasForeignKey(x => new { x.TenantId, x.TargetReleaseId })
+            .HasPrincipalKey(r => new { r.TenantId, r.Id }).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<Campaign>().WithMany().HasForeignKey(x => new { x.TenantId, x.CampaignId })
             .HasPrincipalKey(c => new { c.TenantId, c.Id }).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<Installation>().WithMany().HasForeignKey(x => new { x.TenantId, x.InstallationId })
