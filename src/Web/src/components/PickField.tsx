@@ -16,6 +16,9 @@ export interface PickOption {
 export const plainSelect = 50;
 const shownAtOnce = 20;
 
+/** A field near the bottom of the window opens its list below the edge; the page moves just enough to show it. */
+const bringIntoView = (popup: HTMLElement | null) => popup?.scrollIntoView?.({ block: 'nearest' });
+
 export interface PickProps {
   options: PickOption[];
   value: string;
@@ -106,7 +109,7 @@ function SearchedPick({ options, value, all, required, onChange }: PickProps) {
       />
       {open && (
         // The press must not take the focus away before the click arrives.
-        <span className="pick__popup" onMouseDown={(e) => e.preventDefault()}>
+        <span ref={bringIntoView} className="pick__popup" onMouseDown={(e) => e.preventDefault()}>
           <span role="listbox" id={`${id}-list`} aria-label={all} className="pick__list">
             {shown.map((o, i) => (
               <span
