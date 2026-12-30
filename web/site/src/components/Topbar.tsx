@@ -38,7 +38,7 @@ function ThemeButton({ t }: { t: Copy }) {
 function useLinks(t: Copy): [string, string][] {
   const { to } = usePage();
   const n = t.nav;
-  return [[to('home', '#story'), n.story], [to('product'), n.features], [to('home', '#planner'), n.planner], [to('home', '#install'), n.install], [to('home', '#pricing'), n.pricing], [to('home', '#license'), n.license], [to('home', '#faq'), n.faq], [to('blog'), n.blog]];
+  return [[to('home', '#story'), n.story], [to('product'), n.features], [to('functions'), n.functions], [to('home', '#planner'), n.planner], [to('home', '#install'), n.install], [to('home', '#pricing'), n.pricing], [to('home', '#license'), n.license], [to('home', '#faq'), n.faq], [to('blog'), n.blog]];
 }
 
 /* Phones and small tablets: the links live behind a menu button in the header. */
@@ -55,7 +55,7 @@ function MobileMenu({ t }: { t: Copy }) {
     document.documentElement.classList.add('menu-open');
     panel.current?.querySelector('a')?.focus({ preventScroll: true });
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { setOpen(false); btn.current?.focus(); } };
-    const wide = window.matchMedia('(min-width: 960px)');
+    const wide = window.matchMedia('(min-width: 1080px)');
     const onWide = () => { if (wide.matches) setOpen(false); };
     window.addEventListener('keydown', key);
     wide.addEventListener('change', onWide);
@@ -111,7 +111,7 @@ export default function Topbar({ t }: { t: Copy }) {
     window.addEventListener('scroll', on, { passive: true });
     return () => window.removeEventListener('scroll', on);
   }, [home]);
-  const current = page === 'blog' || page.startsWith('post:') ? to('blog') : page === 'product' ? to('product') : '';
+  const current = page === 'blog' || page.startsWith('post:') ? to('blog') : page === 'product' || page === 'functions' ? to(page) : '';
   return (
     <header className={`topbar${scrolled ? ' is-scrolled' : ''}`}>
       <div className="topbar__inner">

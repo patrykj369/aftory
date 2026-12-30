@@ -53,7 +53,7 @@ Bez stałych cykli wydań: funkcje powstają po kolei, każda jako osobne zadani
 
 | ID | P | Zadanie | Zależności | AC / wymagania |
 |---|---|---|---|---|
-| PSCP-175 | P1 | Strona publiczna zna nowości z końca grudnia: podstrona „Funkcje”, integracje i „Skany od klientów” na podstronie „Produkt” | 127, 164, 165, 166, 168, 169 | Prośba właściciela, 2026-12-30: „to uzupełnij to czego brakuje”. Opisy zgodne z docs/104, 106–108, 111 i 112, PL i EN; zrzuty i obrazy zapasowe z nowymi podpisami. Otwarte: akceptacja PR |
+| PSCP-175 | P1 | Strona publiczna zna nowości z końca grudnia: podstrona „Funkcje”, integracje i „Skany od klientów” na podstronie „Produkt” | 127, 164, 165, 166, 168, 169 | Prośba właściciela, 2026-12-30: „to uzupełnij to czego brakuje”. Opisy zgodne z docs/104, 106–108, 111 i 112, PL i EN; zrzuty i obrazy zapasowe z nowymi podpisami. Tego samego dnia właściciel poprosił o „Funkcje” w menu i lepszy wygląd tej podstrony. Otwarte: akceptacja PR |
 
 
 Wszystkie pozycje M6 z 2026-12-10 są w DONE_TASKS.md (ostatnia PSCP-089, 2026-12-15). Sekcja P1 funkcji jest zamknięta (PSCP-064 w DONE, 2026-12-16). 2026-12-17 właściciel wybrał PSCP-070/071 (design system w aplikacji, docs/63); etap 1 scalony (PR #66), etapy 2–4 w PR #67; oba wiersze są w DONE_TASKS.md.

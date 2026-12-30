@@ -3,7 +3,9 @@
 // screen, theme, language and shape (a wide window and a phone), in public/product/, and the addresses of the screens in the
 // demo, in src/screens.json. Run it again after a new recording (scripts/demo-recording.sh) or a change of the interface.
 //
-// Usage: node scripts/demo.mjs, then node scripts/screens.mjs
+// Usage: node scripts/demo.mjs, then node scripts/screens.mjs           every picture
+//        node scripts/screens.mjs close                                the panels of the Features page only
+//        node scripts/screens.mjs scan alert                           only these
 // Needs Playwright with Chromium and ffmpeg with libaom on this computer; the site itself does not depend on them.
 import { execFile } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -42,14 +44,34 @@ const screens = {
   customer: `/customers/${one('customers', (c) => c.externalId === 'brennik').id}/customer-view`,
   cra: `/cra/${one('cra-cases', () => true).id}`,
 };
+const release = one('products/' + desk + '/releases', () => true).id;
+/** one panel of a screen, for the Features page: its address and what the panel is labelled by */
+const panels = {
+  releases: [`/releases/${release}/technical-file`, 'techfile-list'],
+  installations: ['/installations', 'dash-state'],
+  evidence: [screens.installation, 'nodes-title'],
+  vulnerabilities: [screens.impact, 'impact-result-title'],
+  alerting: [screens.alert, 'alert-facts'],
+  fixing: [`/campaigns/${one('campaigns', (c) => c.campaign.productId !== desk && c.campaign.status === 'open').campaign.id}`, 'campaign-scope'],
+  customers: [screens.scan, 'scan-answers-title'],
+  cra: [screens.cra, 'cra-clocks'],
+  running: ['/administration/audit', 'audit-title'],
+};
+const labels = {};
+for (const [name, [address, label]] of Object.entries(panels)) { screens[`close-${name}`] = address; labels[`close-${name}`] = label; }
 writeFileSync(at('../src/screens.json'), `${JSON.stringify(screens, null, 2)}\n`);
+const want = process.argv.slice(2), names = Object.keys(screens).filter((n) => !want.length || want.includes(n) || (want.includes('close') && labels[n]));
 
 const SHAPES = { wide: { width: 1200, height: 1500, scale: 1.6 }, tall: { width: 390, height: 1240, scale: 2 } };
+/** a panel is drawn in a narrower window, so its text stays readable in half a page */
+const PANELS = { wide: { width: 1000, height: 1100, scale: 2, high: 720 }, tall: { width: 390, height: 1240, scale: 2, high: 500 } };
 const server = await serveDemo(), browser = await chromium.launch();
 mkdirSync(join(out, 'light'), { recursive: true });
 for (const theme of ['dark', 'light']) await Promise.all(['en', 'pl'].flatMap((lang) => Object.entries(SHAPES).map(async ([shape, s]) => {
   const page = await browser.newPage({ viewport: { width: s.width, height: s.height }, deviceScaleFactor: s.scale, locale: lang });
-  for (const [name, address] of Object.entries(screens)) {
+  for (const name of names) {
+    const address = screens[name], label = labels[name], panel = PANELS[shape];
+    await page.setViewportSize(label ? { width: panel.width, height: panel.height } : { width: s.width, height: s.height });
     await page.goto(`${server.url}?lang=${lang}&theme=${theme}#${address}`);
     await page.reload();
     await page.waitForSelector('main .panel, main table');
@@ -58,7 +80,10 @@ for (const theme of ['dark', 'light']) await Promise.all(['en', 'pl'].flatMap((l
     await page.addStyleTag({ content: '.demo { --demo-bar-h: 0px !important; } .demo-bar, .guide-welcome { display: none !important; }' });
     await page.waitForTimeout(400);
     const png = join(tmp, `${theme}-${name}-${lang}-${shape}.png`);
-    await page.screenshot({ path: png });
+    if (label) {
+      const box = await page.locator(`main [aria-labelledby="${label}"]`).first().boundingBox();
+      await page.screenshot({ path: png, fullPage: true, clip: { x: box.x, y: box.y, width: box.width, height: panel.high } });
+    } else await page.screenshot({ path: png });
     await run('ffmpeg', ['-v', 'error', '-y', '-i', png, '-c:v', 'libaom-av1', '-still-picture', '1', '-crf', '30', '-cpu-used', '6', '-pix_fmt', 'yuv444p', join(out, theme === 'light' ? 'light' : '', `${name}-${lang}-${shape}.avif`)]);
   }
   await page.close();
