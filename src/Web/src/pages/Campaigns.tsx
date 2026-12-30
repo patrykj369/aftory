@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+import { Pick as PickOne } from '../components/PickField';
+import { everyPage, largestPage } from '../api/everyPage';
 import { useEffect, useState, type FormEvent } from 'react';
 import * as campaignsApi from '../api/campaigns';
 import type { CampaignSort, CampaignSummary } from '../api/campaigns';
@@ -182,10 +184,7 @@ function CreateCampaign({ tenant, client }: { tenant: Membership; client: Campai
 
   useEffect(() => {
     const controller = new AbortController();
-    client.listProducts(tenant.tenantId, false, null, controller.signal).then(
-      (p) => setProducts(p.items),
-      () => undefined,
-    );
+    everyPage((c) => client.listProducts(tenant.tenantId, false, c, controller.signal, undefined, largestPage)).then(setProducts, () => undefined);
     return () => controller.abort();
   }, [client, tenant.tenantId]);
 
@@ -223,14 +222,13 @@ function CreateCampaign({ tenant, client }: { tenant: Membership; client: Campai
         <form className="form-inline" onSubmit={submit}>
           <label className="field field--narrow">
             <span>{t('base.product')}</span>
-            <select value={productId} onChange={(e) => setProductId(e.target.value)} required>
-              <option value="">{t('campaigns.choose')}</option>
-              {products.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
+            <PickOne
+              value={productId}
+              required
+              all={t('campaigns.choose')}
+              options={products.map((p) => ({ value: p.id, label: p.name }))}
+              onChange={(v) => setProductId(v)}
+            />
           </label>
           <label className="field">
             <span>{t('campaigns.vulnerability')}</span>

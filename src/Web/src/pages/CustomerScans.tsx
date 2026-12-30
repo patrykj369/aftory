@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+import { Pick as PickOne } from '../components/PickField';
+import { everyPage, largestPage } from '../api/everyPage';
 import { useCallback, useEffect, useState, type CSSProperties, type DragEvent, type FormEvent } from 'react';
 import { ApiError } from '../api/client';
 import * as scanApi from '../api/customerScans';
@@ -41,19 +43,6 @@ export const answerTag: Record<AnswerKind, string> = {
 };
 
 const fileErrors = ['unreadable', 'invalid_workbook', 'no_identifiers', 'too_many_rows'];
-
-/** Customers and products come in pages; a select needs them all. */
-async function all<T>(page: (cursor: string | null) => Promise<{ items: T[]; page: { nextCursor: string | null } }>): Promise<T[]> {
-  const items: T[] = [];
-  let cursor: string | null = null;
-  for (let i = 0; i < 20; i++) {
-    const next: { items: T[]; page: { nextCursor: string | null } } = await page(cursor);
-    items.push(...next.items);
-    cursor = next.page.nextCursor;
-    if (!cursor) break;
-  }
-  return items;
-}
 
 /**
  * Lists of vulnerabilities that customers found with their own scanners (PSCP-169, docs/112): hand one over, and every row
@@ -186,8 +175,11 @@ function NewScan({ tenant, client, customerId }: { tenant: Membership; client: S
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
-    all((c) => client.listCustomers(tenant.tenantId, false, c, signal)).then(setCustomers, () => !signal.aborted && setError(t('product.failed')));
-    all((c) => client.listProducts(tenant.tenantId, false, c, signal)).then(setProducts, () => undefined);
+    everyPage((c) => client.listCustomers(tenant.tenantId, false, c, signal, undefined, largestPage)).then(
+      setCustomers,
+      () => !signal.aborted && setError(t('product.failed')),
+    );
+    everyPage((c) => client.listProducts(tenant.tenantId, false, c, signal, undefined, largestPage)).then(setProducts, () => undefined);
     return () => controller.abort();
   }, [client, tenant.tenantId, t]);
 
@@ -249,14 +241,12 @@ function NewScan({ tenant, client, customerId }: { tenant: Membership; client: S
         {products.length > 1 && (
           <label className="field">
             <span>{t('scans.product')}</span>
-            <select value={product} onChange={(e) => setProduct(e.target.value)}>
-              <option value="">{t('scans.allProducts')}</option>
-              {products.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
+            <PickOne
+              value={product}
+              all={t('scans.allProducts')}
+              options={products.map((p) => ({ value: p.id, label: p.name }))}
+              onChange={(v) => setProduct(v)}
+            />
           </label>
         )}
       </div>

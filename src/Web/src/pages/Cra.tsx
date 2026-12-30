@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+import { Pick as PickOne } from '../components/PickField';
+import { everyPage, largestPage } from '../api/everyPage';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ApiError } from '../api/client';
 import * as craApi from '../api/cra';
@@ -79,10 +81,7 @@ export function Cra({ tenant, client = craApi, products = productsApi }: { tenan
     );
     client.listCraCandidates(tenant.tenantId, controller.signal).then(setCandidates, () => undefined);
     if (mayRecord)
-      products.listProducts(tenant.tenantId, false, null, controller.signal).then(
-        (p) => setProductList(p.items),
-        () => undefined,
-      );
+      everyPage((c) => products.listProducts(tenant.tenantId, false, c, controller.signal, undefined, largestPage)).then(setProductList, () => undefined);
     return () => controller.abort();
   }, [client, products, tenant.tenantId, mayRecord]);
 
@@ -312,14 +311,12 @@ function OpenCase({
           )}
           <label className="field">
             <span>{t('cra.product')}</span>
-            <select value={productId} onChange={(e) => setProductId(e.target.value)}>
-              <option value="">{t('cra.anyProduct')}</option>
-              {products.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
+            <PickOne
+              value={productId}
+              all={t('cra.anyProduct')}
+              options={products.map((p) => ({ value: p.id, label: p.name }))}
+              onChange={(v) => setProductId(v)}
+            />
           </label>
           <label className="field">
             <span>{t('cra.awareAt')}</span>
@@ -675,14 +672,12 @@ function RecordStep({
         {type === 'corrective_measure_available' && releases.length > 0 && (
           <label className="field">
             <span>{t('cra.fixedRelease')}</span>
-            <select value={releaseId} onChange={(e) => setReleaseId(e.target.value)}>
-              <option value="">{t('cra.fixedRelease.none')}</option>
-              {releases.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.name}
-                </option>
-              ))}
-            </select>
+            <PickOne
+              value={releaseId}
+              all={t('cra.fixedRelease.none')}
+              options={releases.map((r) => ({ value: r.id, label: r.name }))}
+              onChange={(v) => setReleaseId(v)}
+            />
           </label>
         )}
         {type === 'early_warning_sent' && (

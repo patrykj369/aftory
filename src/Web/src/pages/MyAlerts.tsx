@@ -45,14 +45,16 @@ export function MyAlerts({ tenant, client = alertApi }: { tenant: Membership; cl
     return () => controller.abort();
   }, [client, tenant.tenantId, version]);
 
-  const run = (call: Promise<unknown>, ok: string) => {
+  /** Says whether it worked, so that a refused entry stays in its field to be corrected. */
+  const run = (call: Promise<unknown>, ok: string): Promise<boolean> => {
     setBusy(true);
     setMessage(null);
-    call.then(
+    return call.then(
       () => {
         setBusy(false);
         setMessage({ text: ok, error: false });
         setVersion((v) => v + 1);
+        return true;
       },
       (err: unknown) => {
         setBusy(false);
@@ -63,6 +65,7 @@ export function MyAlerts({ tenant, client = alertApi }: { tenant: Membership; cl
               ? t('myAlerts.unavailable')
               : t('myAlerts.failed');
         setMessage({ text, error: true });
+        return false;
       },
     );
   };
@@ -70,7 +73,7 @@ export function MyAlerts({ tenant, client = alertApi }: { tenant: Membership; cl
   const togglePreference = (channel: string) => {
     if (prefs.kind !== 'ready') return;
     const next = prefs.value.includes(channel) ? prefs.value.filter((c) => c !== channel) : [...prefs.value, channel];
-    run(client.setPreferences(tenant.tenantId, next), t('myAlerts.prefsSaved'));
+    void run(client.setPreferences(tenant.tenantId, next), t('myAlerts.prefsSaved'));
   };
 
   return (
@@ -103,8 +106,8 @@ export function MyAlerts({ tenant, client = alertApi }: { tenant: Membership; cl
               busy={busy}
               onSet={(address) => run(client.setContact(channel, address), t('myAlerts.codeSent'))}
               onConfirm={(code) => run(client.confirmContact(channel, code), t('myAlerts.confirmed'))}
-              onTest={() => run(client.testContact(channel), t('myAlerts.testSent'))}
-              onRemove={() => run(client.removeContact(channel), t('myAlerts.removed'))}
+              onTest={() => void run(client.testContact(channel), t('myAlerts.testSent'))}
+              onRemove={() => void run(client.removeContact(channel), t('myAlerts.removed'))}
             />
           ))}
       </section>
@@ -142,26 +145,26 @@ function ContactRow(props: {
   channel: ContactChannel;
   contact: AlertContact | undefined;
   busy: boolean;
-  onSet: (address: string) => void;
-  onConfirm: (code: string) => void;
+  onSet: (address: string) => Promise<boolean>;
+  onConfirm: (code: string) => Promise<boolean>;
   onTest: () => void;
   onRemove: () => void;
 }) {
   const { t } = useI18n();
-  const { channel, contact } = props;
+  const { channel, contact: entry } = props;
+  // The server lists every channel, also one without an address: only a hint or a waiting code means there is one.
+  const contact = entry && (entry.hint || entry.codePending) ? entry : undefined;
   const [address, setAddress] = useState('');
   const [code, setCode] = useState('');
   const label = t(`alerts.channel.${channel}` as MessageKey);
 
   const submitAddress = (e: FormEvent) => {
     e.preventDefault();
-    props.onSet(address.trim());
-    setAddress('');
+    void props.onSet(address.trim()).then((ok) => ok && setAddress(''));
   };
   const submitCode = (e: FormEvent) => {
     e.preventDefault();
-    props.onConfirm(code.trim());
-    setCode('');
+    void props.onConfirm(code.trim()).then((ok) => ok && setCode(''));
   };
 
   return (
@@ -177,7 +180,7 @@ function ContactRow(props: {
       ) : (
         <p className="hint">{t('myAlerts.noContact')}</p>
       )}
-      {contact && !contact.available && <p className="hint">{t('myAlerts.channelOff')}</p>}
+      {entry && !entry.available && <p className="hint">{t('myAlerts.channelOff')}</p>}
       {contact?.codePending && (
         <form className="form-inline" onSubmit={submitCode}>
           <label className="field field--narrow">

@@ -39,15 +39,15 @@ export interface Page<T> {
   page: { total: number; nextCursor: string | null };
 }
 
-const query = (params: Record<string, string | boolean | null | undefined>) => {
+const query = (params: Record<string, string | number | boolean | null | undefined>) => {
   const q = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) if (v !== null && v !== undefined && v !== false) q.set(k, String(v));
   const s = q.toString();
   return s ? `?${s}` : '';
 };
 
-export const listProducts = (tenantId: string, includeArchived: boolean, cursor: string | null, signal?: AbortSignal, q?: string) =>
-  api<Page<Product>>(`/products${query({ includeArchived, cursor, q: q || null })}`, {
+export const listProducts = (tenantId: string, includeArchived: boolean, cursor: string | null, signal?: AbortSignal, q?: string, limit?: number) =>
+  api<Page<Product>>(`/products${query({ includeArchived, cursor, q: q || null, limit })}`, {
     tenantId,
     signal,
   });

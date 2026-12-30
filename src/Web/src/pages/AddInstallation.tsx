@@ -80,7 +80,19 @@ export function AddInstallation({ tenant, client = defaultClient }: { tenant: Me
   const chosen = customer?.id === customerId ? customer : null;
   const done = base !== null && finished === base.id;
 
-  if (!canEditRegistry(tenant)) return <p className="notice">{t('add.noRole')}</p>;
+  if (!canEditRegistry(tenant)) {
+    return (
+      <>
+        <header className="page-header">
+          <nav aria-label={t('product.breadcrumb')} className="breadcrumb">
+            <Link href="/installations">{t('base.title')}</Link>
+          </nav>
+          <h1>{t('base.addInstallation')}</h1>
+        </header>
+        <p className="notice">{t('add.noRole')}</p>
+      </>
+    );
+  }
 
   const saved: Partial<Record<StepKey, ReactNode>> = {
     customer: base ? (
@@ -383,7 +395,7 @@ function InstallationStep({ tenant, client, customer }: { tenant: Membership; cl
       navigate(`${address}?installationId=${made.id}`);
     } catch (err) {
       if (err instanceof ApiError && err.code === 'license_limit') setError(t('base.licenseLimit'));
-      else if (err instanceof ApiError && err.status === 409 && (err.detail ?? '').includes('identifier')) setError(t('base.duplicateInstallation'));
+      else if (err instanceof ApiError && err.status === 409 && err.said.includes('identifier')) setError(t('base.duplicateInstallation'));
       else if (err instanceof ApiError && err.status === 409) setError(t('base.archivedParent'));
       else if (err instanceof ApiError && err.status === 400) setError(t('add.invalidIdentifier'));
       else setError(t('products.actionFailed'));

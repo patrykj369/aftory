@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Vulnerability reports from outside (PSCP-099, docs/81): the inbox, the texts to publish and the public form. Aftory
 // writes to no reporter and publishes nothing; the screens record what the organisation did.
-import { api, ApiError } from './client';
+import { api, ApiError, refusal } from './client';
 
 export const manualChannels = ['email', 'phone', 'customer', 'authority', 'internal', 'other'] as const;
 export type ReportChannel = 'public_form' | (typeof manualChannels)[number];
@@ -175,7 +175,7 @@ async function anonymous<T>(formKey: string, init?: RequestInit): Promise<T> {
     } catch {
       problem = {};
     }
-    throw new ApiError(response.status, undefined, problem.errors);
+    throw await refusal(response.status, undefined, problem.errors);
   }
   return (await response.json()) as T;
 }

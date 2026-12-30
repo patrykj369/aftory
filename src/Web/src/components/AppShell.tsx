@@ -125,6 +125,8 @@ export function AppShell({
     return () => window.removeEventListener('keydown', onKey);
   }, [menuOpen]);
   const waiting = useWaiting(tenant?.tenantId, path);
+  // Without an organisation every entry would lead to the same message (PSCP-173).
+  const belongs = me.memberships.length > 0;
   const userLabel = me.user.displayName ?? me.user.email ?? me.user.id;
 
   return (
@@ -137,32 +139,36 @@ export function AppShell({
           <Link className="brand" href="/">
             <Wordmark />
           </Link>
-          <button ref={toggle} type="button" className="menu-toggle" aria-expanded={menuOpen} aria-controls="app-menu" onClick={() => setMenuOpen((o) => !o)}>
-            <span className="menu-toggle__icon" aria-hidden="true" />
-            {t(menuOpen ? 'nav.close' : 'nav.menu')}
-          </button>
+          {belongs && (
+            <button ref={toggle} type="button" className="menu-toggle" aria-expanded={menuOpen} aria-controls="app-menu" onClick={() => setMenuOpen((o) => !o)}>
+              <span className="menu-toggle__icon" aria-hidden="true" />
+              {t(menuOpen ? 'nav.close' : 'nav.menu')}
+            </button>
+          )}
         </div>
-        <nav id="app-menu" className="sidebar__nav" aria-label={t('nav.label')}>
-          {menuGroups.map((g) => (
-            <div key={g.key ?? 'first'} className="nav-group">
-              {g.key && (
-                <p id={g.key} className="nav-group__name">
-                  {t(g.key)}
-                </p>
-              )}
-              <ul className="nav-list" aria-labelledby={g.key}>
-                {g.entries
-                  .filter((e) => sees(tenant, e))
-                  .map((e) => (
-                    <NavLink key={e.key} entry={e} path={path} within={isWithin(path, e)} waiting={e.waiting && waiting?.[e.waiting]} />
-                  ))}
-              </ul>
-            </div>
-          ))}
-          <ul className="nav-list nav-list--settings">
-            <NavLink entry={settingsEntry} path={path} within={inSettings(path)} />
-          </ul>
-        </nav>
+        {belongs && (
+          <nav id="app-menu" className="sidebar__nav" aria-label={t('nav.label')}>
+            {menuGroups.map((g) => (
+              <div key={g.key ?? 'first'} className="nav-group">
+                {g.key && (
+                  <p id={g.key} className="nav-group__name">
+                    {t(g.key)}
+                  </p>
+                )}
+                <ul className="nav-list" aria-labelledby={g.key}>
+                  {g.entries
+                    .filter((e) => sees(tenant, e))
+                    .map((e) => (
+                      <NavLink key={e.key} entry={e} path={path} within={isWithin(path, e)} waiting={e.waiting && waiting?.[e.waiting]} />
+                    ))}
+                </ul>
+              </div>
+            ))}
+            <ul className="nav-list nav-list--settings">
+              <NavLink entry={settingsEntry} path={path} within={inSettings(path)} />
+            </ul>
+          </nav>
+        )}
       </aside>
       <div className="workspace">
         <header className="topbar">
@@ -189,7 +195,7 @@ export function AppShell({
                 {t('nav.ask')}
               </Link>
             )}
-            <GuideToggle />
+            {belongs && <GuideToggle />}
             <ThemeButton />
             <div className="account">
               <button
@@ -204,7 +210,9 @@ export function AppShell({
                 <span className="account__avatar" aria-hidden="true">
                   {initials(userLabel)}
                 </span>
-                <span className="account__name" aria-hidden="true">{userLabel}</span>
+                <span className="account__name" aria-hidden="true">
+                  {userLabel}
+                </span>
                 <span className="account__chevron" aria-hidden="true" />
               </button>
               {accountOpen && (

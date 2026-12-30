@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+import { everyPage, largestPage } from '../api/everyPage';
+import { ShortListSearch } from '../components/ListTools';
+import { holds } from '../components/listOrder';
+import { Pick as PickOne } from '../components/PickField';
+import { useShown } from '../components/ShowMore';
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { ApiError } from '../api/client';
 import type { Membership } from '../api/identity';
@@ -352,14 +357,14 @@ function useInstallations(tenant: Membership, client: InstallationsClient) {
   const [items, setItems] = useState<Installation[] | null>(null);
   useEffect(() => {
     const controller = new AbortController();
-    client.listInstallations(tenant.tenantId, {}, null, controller.signal).then(
-      (p) => setItems(p.items),
-      () => setItems([]),
-    );
+    everyPage((c) => client.listInstallations(tenant.tenantId, { limit: largestPage }, c, controller.signal)).then(setItems, () => setItems([]));
     return () => controller.abort();
   }, [client, tenant.tenantId]);
   return items;
 }
+
+/** The server takes no more entries for one source (SourceRegistry.MaxScopeEntries). */
+const scopeLimit = 1000;
 
 function Scope({
   tenant,
@@ -378,8 +383,29 @@ function Scope({
   const all = useInstallations(tenant, installations);
   const whole = detail.scope.filter((e) => !e.nodeId).map((e) => e.installationId);
   const single = detail.scope.filter((e) => e.nodeId);
-  const [selected, setSelected] = useState<string[]>(whole);
-  const changed = selected.length !== whole.length || selected.some((id) => !whole.includes(id));
+  const covered = useShown(
+    detail.scope.filter((e) => !e.nodeId),
+    '',
+  );
+  const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set(whole));
+  const [q, setQ] = useState('');
+  // What the source already covers stands first, so it can be checked and taken out without a search.
+  const covers = new Set(whole);
+  const found = (all ?? [])
+    .filter((i) => holds(q, i.externalId, i.customerName, i.productName))
+    .sort((a, b) => Number(covers.has(b.id)) - Number(covers.has(a.id)));
+  const { shown, more } = useShown(found, q);
+  const entries = selected.size + single.length;
+  const allFound = found.length > 0 && found.every((i) => selected.has(i.id));
+  const set = (ids: string[], on: boolean) => {
+    const next = new Set(selected);
+    for (const id of ids) {
+      if (on) next.add(id);
+      else next.delete(id);
+    }
+    setSelected(next);
+  };
+  const changed = selected.size !== covers.size || whole.some((id) => !selected.has(id));
   return (
     <section className="panel" aria-labelledby="source-scope">
       <div>
@@ -403,15 +429,16 @@ function Scope({
         </ul>
       )}
       {!editable && whole.length > 0 && (
-        <ul className="change-list">
-          {detail.scope
-            .filter((e) => !e.nodeId)
-            .map((e) => (
+        <>
+          <ul className="change-list">
+            {covered.shown.map((e) => (
               <li key={e.installationId} className="mono">
                 {e.installationExternalId}
               </li>
             ))}
-        </ul>
+          </ul>
+          {covered.more}
+        </>
       )}
       {editable && all && (
         <form
@@ -419,20 +446,34 @@ function Scope({
           onSubmit={(e) => {
             e.preventDefault();
             void onSave(
-              selected,
+              [...selected],
               single.flatMap((x) => (x.nodeId ? [x.nodeId] : [])),
             );
           }}
         >
+          <ShortListSearch label={t('sources.scopeSearch')} value={q} rows={all.length} onChange={setQ} />
+          {found.length > 1 && (
+            <div>
+              <button
+                type="button"
+                className="button-quiet"
+                onClick={() =>
+                  set(
+                    found.map((i) => i.id),
+                    !allFound,
+                  )
+                }
+              >
+                {t(allFound ? 'sources.scopeNoneOf' : 'sources.scopeAll').replace('{n}', String(found.length))}
+              </button>
+            </div>
+          )}
+          {found.length === 0 && all.length > 0 && <p className="hint">{t('list.none')}</p>}
           <fieldset className="scope-list">
             <legend className="visually-hidden">{t('sources.scope')}</legend>
-            {all.map((i) => (
+            {shown.map((i) => (
               <label key={i.id} className="check">
-                <input
-                  type="checkbox"
-                  checked={selected.includes(i.id)}
-                  onChange={() => setSelected(selected.includes(i.id) ? selected.filter((x) => x !== i.id) : [...selected, i.id])}
-                />
+                <input type="checkbox" checked={selected.has(i.id)} onChange={(e) => set([i.id], e.target.checked)} />
                 <span className="mono">{i.externalId}</span>
                 <span className="hint">
                   {i.customerName} · {i.productName}
@@ -440,8 +481,14 @@ function Scope({
               </label>
             ))}
           </fieldset>
+          {more}
+          <p className={entries > scopeLimit ? 'notice' : 'hint'} role="status">
+            {t(entries > scopeLimit ? 'sources.scopeOver' : 'sources.scopeChosen')
+              .replace('{n}', String(entries))
+              .replace('{max}', String(scopeLimit))}
+          </p>
           <div>
-            <button type="submit" className="button-secondary" disabled={!changed}>
+            <button type="submit" className="button-secondary" disabled={!changed || entries > scopeLimit}>
               {t('sources.saveScope')}
             </button>
           </div>
@@ -467,34 +514,28 @@ function Identities({
   onRemove: (mappingId: string) => Promise<boolean>;
 }) {
   const { t } = useI18n();
-  const [nodes, setNodes] = useState<(InstalledNode & { installationExternalId: string })[]>([]);
+  const [nodes, setNodes] = useState<{ of: string; items: InstalledNode[] } | null>(null);
   const [ref, setRef] = useState('');
+  const [chosen, setChosen] = useState('');
   const [nodeId, setNodeId] = useState('');
+  const known = useShown(detail.nodeIdentities, '');
+  const inScope = [...new Map(detail.scope.map((e) => [e.installationId, e.installationExternalId]))].map(([value, label]) => ({ value, label }));
+  // One installation needs no choice.
+  const installationId = inScope.length === 1 ? (inScope[0]?.value ?? '') : inScope.some((o) => o.value === chosen) ? chosen : '';
 
+  // The servers of one installation at a time: a source may cover a thousand of them.
   useEffect(() => {
-    if (!editable) return;
+    if (!editable || !installationId) return;
     const controller = new AbortController();
-    const byInstallation = new Map<string, { externalId: string; nodeIds: Set<string> | null }>();
-    for (const e of detail.scope) {
-      const entry = byInstallation.get(e.installationId) ?? { externalId: e.installationExternalId, nodeIds: new Set<string>() };
-      if (!e.nodeId) entry.nodeIds = null;
-      else entry.nodeIds?.add(e.nodeId);
-      byInstallation.set(e.installationId, entry);
-    }
-    Promise.all(
-      [...byInstallation].map(([id, entry]) =>
-        installations
-          .listNodes(tenant.tenantId, id, null, controller.signal)
-          .then((p) =>
-            p.items.filter((n) => entry.nodeIds === null || entry.nodeIds.has(n.id)).map((n) => ({ ...n, installationExternalId: entry.externalId })),
-          ),
-      ),
-    ).then(
-      (lists) => setNodes(lists.flat()),
+    const entries = detail.scope.filter((e) => e.installationId === installationId);
+    const whole = entries.some((e) => !e.nodeId);
+    everyPage((c) => installations.listNodes(tenant.tenantId, installationId, c, controller.signal)).then(
+      (items) => setNodes({ of: installationId, items: items.filter((n) => whole || entries.some((e) => e.nodeId === n.id)) }),
       () => undefined,
     );
     return () => controller.abort();
-  }, [editable, installations, tenant.tenantId, detail.scope]);
+  }, [editable, installations, tenant.tenantId, detail.scope, installationId]);
+  const offered = nodes?.of === installationId ? nodes.items : [];
 
   return (
     <section className="panel" aria-labelledby="source-identities">
@@ -507,7 +548,7 @@ function Identities({
       </div>
       {detail.nodeIdentities.length > 0 && (
         <ul className="change-list">
-          {detail.nodeIdentities.map((m) => (
+          {known.shown.map((m) => (
             <li key={m.id} className="identity-row">
               <span className="mono">{m.externalRef}</span>
               <span aria-hidden="true">→</span>
@@ -526,6 +567,7 @@ function Identities({
           ))}
         </ul>
       )}
+      {known.more}
       {editable && (
         <AddForm label={t('sources.addIdentity')}>
           <form
@@ -544,16 +586,28 @@ function Identities({
               <span>{t('sources.externalRef')}</span>
               <input className="mono" value={ref} onChange={(e) => setRef(e.target.value)} maxLength={128} placeholder="host-7f3a" />
             </label>
+            {inScope.length > 1 && (
+              <label className="field">
+                <span>{t('sources.identityInstallation')}</span>
+                <PickOne
+                  value={installationId}
+                  all={t('sources.pickInstallation')}
+                  options={inScope}
+                  onChange={(v) => {
+                    setChosen(v);
+                    setNodeId('');
+                  }}
+                />
+              </label>
+            )}
             <label className="field">
               <span>{t('sources.node')}</span>
-              <select value={nodeId} onChange={(e) => setNodeId(e.target.value)}>
-                <option value="">{nodes.length ? t('sources.pickNode') : t('sources.noNodes')}</option>
-                {nodes.map((n) => (
-                  <option key={n.id} value={n.id}>
-                    {n.installationExternalId} / {n.externalId}
-                  </option>
-                ))}
-              </select>
+              <PickOne
+                value={nodeId}
+                all={t(offered.length > 0 || (inScope.length > 1 && !installationId) ? 'sources.pickNode' : 'sources.noNodes')}
+                options={offered.map((n) => ({ value: n.id, label: n.externalId }))}
+                onChange={setNodeId}
+              />
             </label>
             <button type="submit" className="button-secondary" disabled={!ref.trim() || !nodeId}>
               {t('sources.map')}

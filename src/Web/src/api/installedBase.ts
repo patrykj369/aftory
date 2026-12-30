@@ -95,15 +95,15 @@ export interface HistoryEvent {
 
 const enc = encodeURIComponent;
 
-const query = (params: Record<string, string | boolean | null | undefined>) => {
+const query = (params: Record<string, string | number | boolean | null | undefined>) => {
   const q = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) if (v !== null && v !== undefined && v !== false) q.set(k, String(v));
   const s = q.toString();
   return s ? `?${s}` : '';
 };
 
-export const listCustomers = (tenantId: string, includeArchived: boolean, cursor: string | null, signal?: AbortSignal, q?: string) =>
-  api<Page<Customer>>(`/customers${query({ includeArchived, cursor, q: q || null })}`, { tenantId, signal });
+export const listCustomers = (tenantId: string, includeArchived: boolean, cursor: string | null, signal?: AbortSignal, q?: string, limit?: number) =>
+  api<Page<Customer>>(`/customers${query({ includeArchived, cursor, q: q || null, limit })}`, { tenantId, signal });
 
 export const getCustomer = (tenantId: string, customerId: string, signal?: AbortSignal) => api<Customer>(`/customers/${enc(customerId)}`, { tenantId, signal });
 
@@ -124,6 +124,7 @@ export interface InstallationFilter {
   productId?: string;
   includeDecommissioned?: boolean;
   status?: UnitStatus;
+  limit?: number;
 }
 
 export const listInstallations = (tenantId: string, filter: InstallationFilter, cursor: string | null, signal?: AbortSignal) =>

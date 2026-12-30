@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+import { everyPage, largestPage } from '../api/everyPage';
 import { Fragment, useCallback, useEffect, useState, type FormEvent } from 'react';
 import { ApiError } from '../api/client';
 import * as dtApi from '../api/dependencyTrack';
@@ -609,18 +610,15 @@ function ProposeForm({
 
   useEffect(() => {
     const controller = new AbortController();
-    client.listProducts(tenant.tenantId, false, null, controller.signal).then(
-      (page) => setProducts(page.items),
-      () => undefined,
-    );
+    everyPage((c) => client.listProducts(tenant.tenantId, false, c, controller.signal, undefined, largestPage)).then(setProducts, () => undefined);
     return () => controller.abort();
   }, [client, tenant.tenantId]);
 
   useEffect(() => {
     if (!product) return;
     const controller = new AbortController();
-    client.listReleases(tenant.tenantId, product, null, controller.signal).then(
-      (page) => setLoaded({ product, items: page.items }),
+    everyPage((c) => client.listReleases(tenant.tenantId, product, c, controller.signal)).then(
+      (items) => setLoaded({ product, items }),
       () => undefined,
     );
     return () => controller.abort();

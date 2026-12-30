@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+import { Pick as PickOne } from '../components/PickField';
+import { everyPage, largestPage } from '../api/everyPage';
 import { useEffect, useState, type FormEvent } from 'react';
 import { ApiError } from '../api/client';
 import type { Membership } from '../api/identity';
@@ -42,10 +44,7 @@ export function ActionCatalog({ tenant, client = defaultClient }: { tenant: Memb
 
   useEffect(() => {
     const controller = new AbortController();
-    client.listCustomers(tenant.tenantId, false, null, controller.signal).then(
-      (p) => setCustomers(p.items),
-      () => undefined,
-    );
+    everyPage((c) => client.listCustomers(tenant.tenantId, false, c, controller.signal, undefined, largestPage)).then(setCustomers, () => undefined);
     return () => controller.abort();
   }, [client, tenant.tenantId]);
 
@@ -395,26 +394,22 @@ function NewConstraint({
         </label>
         <label className="field field--select">
           <span>{t('base.customer')}</span>
-          <select value={customerId} onChange={(e) => setCustomerId(e.target.value)}>
-            <option value="">{t('planner.chooseCustomer')}</option>
-            {customers.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
+          <PickOne
+            value={customerId}
+            all={t('planner.chooseCustomer')}
+            options={customers.map((c) => ({ value: c.id, label: c.name, hint: c.externalId }))}
+            onChange={(v) => setCustomerId(v)}
+          />
         </label>
         {kind === 'action_unavailable' && (
           <label className="field field--select">
             <span>{t('planner.action')}</span>
-            <select value={actionId} onChange={(e) => setActionId(e.target.value)}>
-              <option value="">{t('planner.chooseAction')}</option>
-              {actions.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.name}
-                </option>
-              ))}
-            </select>
+            <PickOne
+              value={actionId}
+              all={t('planner.chooseAction')}
+              options={actions.map((a) => ({ value: a.id, label: a.name }))}
+              onChange={(v) => setActionId(v)}
+            />
           </label>
         )}
         <label className="field">

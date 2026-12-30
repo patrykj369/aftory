@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+import { Pick as PickOne } from '../components/PickField';
+import { everyPage, largestPage } from '../api/everyPage';
 import { useEffect, useState, type FormEvent } from 'react';
 import { ApiError } from '../api/client';
 import * as reportsApi from '../api/fleetReports';
@@ -128,14 +130,8 @@ export function FleetReports({ tenant, client = defaultClient }: { tenant: Membe
       (r) => setReports(r.items),
       () => !s.aborted && setReports([]),
     );
-    client.listProducts(tenant.tenantId, false, null, s).then(
-      (p) => setProducts(p.items),
-      () => undefined,
-    );
-    client.listCustomers(tenant.tenantId, false, null, s).then(
-      (p) => setCustomers(p.items),
-      () => undefined,
-    );
+    everyPage((c) => client.listProducts(tenant.tenantId, false, c, s, undefined, largestPage)).then(setProducts, () => undefined);
+    everyPage((c) => client.listCustomers(tenant.tenantId, false, c, s, undefined, largestPage)).then(setCustomers, () => undefined);
     return () => controller.abort();
   }, [client, tenant.tenantId]);
 
@@ -322,13 +318,7 @@ export function FleetReports({ tenant, client = defaultClient }: { tenant: Membe
                     <td data-label={t('reports.download')}>
                       <span className="report-formats" role="group" aria-label={t('reports.download')}>
                         {reportFormats.map((f) => (
-                          <button
-                            key={f}
-                            type="button"
-                            className="button-quiet"
-                            title={t(`reports.format.${f}` as MessageKey)}
-                            onClick={() => download(r, f)}
-                          >
+                          <button key={f} type="button" className="button-quiet" title={t(`reports.format.${f}` as MessageKey)} onClick={() => download(r, f)}>
                             {f.toUpperCase()}
                           </button>
                         ))}
@@ -366,14 +356,7 @@ function ScopeSelect({
   return (
     <label className="field">
       <span>{label}</span>
-      <select value={value} required={required} onChange={(e) => onChange(e.target.value)}>
-        <option value="">{all}</option>
-        {items.map((i) => (
-          <option key={i.id} value={i.id}>
-            {i.name}
-          </option>
-        ))}
-      </select>
+      <PickOne value={value} required={required} all={all} options={items.map((i) => ({ value: i.id, label: i.name }))} onChange={(v) => onChange(v)} />
     </label>
   );
 }
@@ -459,7 +442,14 @@ function ScheduleForm({
         </label>
       </div>
       <div className="form-row form-row--even">
-        <ScopeSelect label={t('base.product')} all={t(limited ? 'base.chooseProduct' : 'dash.allProducts')} required={limited} items={products} value={d.productId} onChange={(v) => set({ productId: v })} />
+        <ScopeSelect
+          label={t('base.product')}
+          all={t(limited ? 'base.chooseProduct' : 'dash.allProducts')}
+          required={limited}
+          items={products}
+          value={d.productId}
+          onChange={(v) => set({ productId: v })}
+        />
         <ScopeSelect label={t('base.customer')} all={t('dash.allCustomers')} items={customers} value={d.customerId} onChange={(v) => set({ customerId: v })} />
       </div>
       {error && (

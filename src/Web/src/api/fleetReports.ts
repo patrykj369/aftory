@@ -68,8 +68,7 @@ export interface FleetReport {
 
 const enc = encodeURIComponent;
 
-export const listSchedules = (tenantId: string, signal?: AbortSignal) =>
-  api<{ items: FleetReportSchedule[] }>('/fleet-report-schedules', { tenantId, signal });
+export const listSchedules = (tenantId: string, signal?: AbortSignal) => api<{ items: FleetReportSchedule[] }>('/fleet-report-schedules', { tenantId, signal });
 
 export const createSchedule = (tenantId: string, input: ScheduleInput) =>
   api<FleetReportSchedule>('/fleet-report-schedules', { method: 'POST', tenantId, body: input });

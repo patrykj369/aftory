@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+import { everyPage, largestPage } from '../api/everyPage';
 import { useEffect, useState, type FormEvent } from 'react';
 import * as alertApi from '../api/alerts';
 import type { AlertChannel, AlertingStatus, AlertPriority, AlertRule, AlertRuleInput } from '../api/alerts';
@@ -101,7 +102,7 @@ export function AlertRules({ tenant, client = defaultClient, changed = 0 }: { te
       client.listRules(tenant.tenantId, s),
       client.getAlertingStatus(tenant.tenantId, s),
       client.listMembers(tenant.tenantId, s),
-      client.listProducts(tenant.tenantId, false, null, s),
+      everyPage((c) => client.listProducts(tenant.tenantId, false, c, s, undefined, largestPage)),
       client.listTeams(tenant.tenantId, s),
     ]).then(
       ([rules, status, members, products, teams]) =>
@@ -112,7 +113,7 @@ export function AlertRules({ tenant, client = defaultClient, changed = 0 }: { te
             maxRules: rules.maxRules,
             status,
             members: members.filter((m) => m.status === 'active'),
-            products: products.items.map((p) => ({ id: p.id, name: p.name })),
+            products: products.map((p) => ({ id: p.id, name: p.name })),
             teams: teams.items.map((x) => ({ id: x.id, name: x.name })),
           },
         }),

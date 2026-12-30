@@ -193,6 +193,18 @@ describe('SecurityAlerts', () => {
     await waitFor(() => expect(c.listAlerts).toHaveBeenCalledWith('t1', ['resolved'], expect.anything()));
   });
 
+  it('shows twenty alerts at a time', async () => {
+    const items = Array.from({ length: 25 }, (_, i) => ({ ...alert, id: `a${i}`, vulnerabilityId: `CVE-2026-10${i}` }));
+    render(
+      <I18nProvider initialLocale="en">
+        <SecurityAlerts tenant={tenant(['viewer'])} client={client({ listAlerts: () => Promise.resolve({ items, total: 25 }) })} />
+      </I18nProvider>,
+    );
+    expect(await screen.findAllByRole('link', { name: /^CVE-2026-10/ })).toHaveLength(20);
+    fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
+    expect(screen.getAllByRole('link', { name: /^CVE-2026-10/ })).toHaveLength(25);
+  });
+
   it('shows what is overdue first, counts it and filters by it', async () => {
     const late = { ...alert, deadlines: [{ step: 'acknowledge' as const, dueAt: '2026-12-01T08:00:00Z', state: 'missed' as const }] };
     const fine = {

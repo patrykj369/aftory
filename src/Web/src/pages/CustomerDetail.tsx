@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+import { everyPage, largestPage } from '../api/everyPage';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { ApiError } from '../api/client';
 import { getFleet, type Standing } from '../api/fleet';
@@ -54,12 +55,17 @@ export function CustomerDetail({
       (value) => setCustomer({ kind: 'ready', value }),
       (e: unknown) => !signal.aborted && setCustomer({ kind: e instanceof ApiError && e.status === 404 ? 'missing' : 'failed' }),
     );
-    client.listInstallations(tenant.tenantId, { customerId, includeDecommissioned: true }, null, signal).then(
-      (p) => setInstallations(p.items),
+    everyPage((c) => client.listInstallations(tenant.tenantId, { customerId, includeDecommissioned: true, limit: largestPage }, c, signal)).then(
+      setInstallations,
       () => undefined,
     );
-    loadFleet(tenant.tenantId, { customerId, vulnerabilities: true, limit: 200 }, signal).then(
-      (f) => setStandings(new Map(f.items.map((i) => [i.installationId, i.vulnerabilities]))),
+    everyPage((cursor) =>
+      loadFleet(tenant.tenantId, { customerId, vulnerabilities: true, limit: largestPage, ...(cursor ? { cursor } : {}) }, signal).then((f) => ({
+        items: f.items,
+        page: { total: f.matching, nextCursor: f.nextCursor },
+      })),
+    ).then(
+      (rows) => setStandings(new Map(rows.map((i) => [i.installationId, i.vulnerabilities]))),
       () => undefined,
     );
     client.customerHistory(tenant.tenantId, customerId, signal).then(

@@ -70,4 +70,26 @@ describe('MyAlerts', () => {
     fireEvent.click(screen.getAllByRole('button', { name: 'Send code' })[0] as HTMLElement);
     expect(await screen.findByText('This channel is not set up on this installation.')).toBeTruthy();
   });
+
+  it('treats a channel without an address as empty, and keeps a refused number to be corrected', async () => {
+    const c = client(
+      [
+        { channel: 'email', hint: '', verifiedAt: null, codePending: false, available: true },
+        { channel: 'sms', hint: '', verifiedAt: null, codePending: false, available: true },
+      ],
+      { setContact: vi.fn(() => Promise.reject(new ApiError(400, undefined, { address: ['A phone number.'] }))) },
+    );
+    render(
+      <I18nProvider initialLocale="en">
+        <MyAlerts tenant={tenant} client={c} />
+      </I18nProvider>,
+    );
+    const phone = (await screen.findByLabelText('Phone number with country code')) as HTMLInputElement;
+    expect(screen.queryByText('Not confirmed')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull();
+    fireEvent.change(phone, { target: { value: '600' } });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Send code' })[1] as HTMLElement);
+    expect((await screen.findByRole('alert')).textContent).toBe('A phone number.');
+    expect(phone.value).toBe('600');
+  });
 });

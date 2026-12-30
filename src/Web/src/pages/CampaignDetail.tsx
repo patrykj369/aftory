@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+import { ShortListSearch } from '../components/ListTools';
+import { holds } from '../components/listOrder';
+import { useShown } from '../components/ShowMore';
+import { Pick as PickOne } from '../components/PickField';
 import { AddForm } from '../components/AddForm';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import * as campaignsApi from '../api/campaigns';
@@ -292,6 +296,7 @@ export function CampaignDetail({
               <p className="hint">{t('campaign.noScope')}</p>
             ) : (
               <ScopeTable
+                listKey={group}
                 rows={groupOrder
                   .filter((g) => group === 'all' || group === g)
                   .flatMap((g) => detail.installations.map((r) => r.exposure).filter((r) => groupOf(r.state) === g))}
@@ -454,6 +459,7 @@ function TargetRelease({
 
 function ScopeTable({
   rows,
+  listKey,
   next,
   start,
   excepted,
@@ -463,6 +469,8 @@ function ScopeTable({
   onExclude,
 }: {
   rows: ExposureRow[];
+  /** Another list, such as another state, starts from its first rows. */
+  listKey?: string;
   /** What this installation needs; left out where the scope itself is still to be decided. */
   next?: (row: ExposureRow) => string;
   /** The button that starts it, for people who may. */
@@ -477,6 +485,9 @@ function ScopeTable({
   const { t, formatDateTime } = useI18n();
   const [excluding, setExcluding] = useState<string | null>(null);
   const [reason, setReason] = useState('');
+  const [q, setQ] = useState('');
+  const found = q ? rows.filter((r) => holds(q, r.installationExternalId, r.customer.name)) : rows;
+  const { shown, more } = useShown(found, `${listKey ?? ''}|${q}`);
 
   const confirm = (e: FormEvent, id: string) => {
     e.preventDefault();
@@ -490,98 +501,105 @@ function ScopeTable({
 
   if (rows.length === 0) return <p className="hint">{t('impact.none')}</p>;
   return (
-    <div className="table-wrap">
-      <table className="table table--stack">
-        <thead>
-          <tr>
-            <th scope="col">{t('base.installation')}</th>
-            <th scope="col">{t('impact.state')}</th>
-            {next && <th scope="col">{t('campaign.next')}</th>}
-            <th scope="col">{t('campaign.confirmedUntil')}</th>
-            {canEdit && (
-              <th scope="col">
-                <span className="visually-hidden">{t('campaigns.scope')}</span>
-              </th>
-            )}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r.installationId}>
-              <td data-label={t('base.installation')}>
-                <Link href={`/installations/${r.installationId}`} className="mono">
-                  {r.installationExternalId}
-                </Link>
-                <span className="hint observation__sub">
-                  {r.customer.name} · {t(`environment.${r.environment}` as MessageKey)}
-                </span>
-              </td>
-              <td data-label={t('impact.state')}>
-                {groupOf(r.state) === 'undecided' ? (
-                  <span className="tag tag--review tag--flush">{t('impact.undecided')}</span>
-                ) : (
-                  <span className={`${stateTag(r.state)} tag--flush`}>{t(`exposure.state.${r.state}` as MessageKey)}</span>
+    <>
+      <ShortListSearch label={t('campaign.search')} value={q} rows={rows.length} onChange={setQ} />
+      {found.length === 0 && <p className="hint">{t('list.none')}</p>}
+      {found.length > 0 && (
+        <div className="table-wrap">
+          <table className="table table--stack">
+            <thead>
+              <tr>
+                <th scope="col">{t('base.installation')}</th>
+                <th scope="col">{t('impact.state')}</th>
+                {next && <th scope="col">{t('campaign.next')}</th>}
+                <th scope="col">{t('campaign.confirmedUntil')}</th>
+                {canEdit && (
+                  <th scope="col">
+                    <span className="visually-hidden">{t('campaigns.scope')}</span>
+                  </th>
                 )}
-                {excepted?.has(r.installationId) && groupOf(r.state) !== 'resolved' && <span className="tag tag--info">{t('campaign.excepted')}</span>}
-                <span className="observation__sub">{t(`exposure.reason.${r.reason}` as MessageKey)}</span>
-                {/* Only where it helps to choose whom to call first. */}
-                {r.libraryUse?.state === 'loaded' && <LibraryUseLine use={r.libraryUse} />}
-              </td>
-              {next && (
-                <td data-label={t('campaign.next')}>
-                  <div className="next-step">
-                    <span>{next(r)}</span>
-                    {start?.(r)}
-                  </div>
-                </td>
-              )}
-              <td data-label={t('campaign.confirmedUntil')}>
-                {r.validUntil ? <time dateTime={r.validUntil}>{formatDateTime(new Date(r.validUntil))}</time> : '—'}
-              </td>
-              {canEdit && (
-                <td data-label={t('campaigns.scope')}>
-                  {excluding === r.installationId ? (
-                    <form className="campaign-exclude" onSubmit={(e) => confirm(e, r.installationId)}>
-                      <label className="field">
-                        <span>{t('campaign.excludeReason')}</span>
-                        <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} required autoFocus />
-                      </label>
-                      <div className="actions-row">
-                        <button type="submit" className="button-secondary" disabled={busy || !reason.trim()}>
-                          {t('campaign.excludeConfirm')}
-                        </button>
-                        <button type="button" className="button-quiet" onClick={() => setExcluding(null)}>
-                          {t('campaign.cancel')}
-                        </button>
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map((r) => (
+                <tr key={r.installationId}>
+                  <td data-label={t('base.installation')}>
+                    <Link href={`/installations/${r.installationId}`} className="mono">
+                      {r.installationExternalId}
+                    </Link>
+                    <span className="hint observation__sub">
+                      {r.customer.name} · {t(`environment.${r.environment}` as MessageKey)}
+                    </span>
+                  </td>
+                  <td data-label={t('impact.state')}>
+                    {groupOf(r.state) === 'undecided' ? (
+                      <span className="tag tag--review tag--flush">{t('impact.undecided')}</span>
+                    ) : (
+                      <span className={`${stateTag(r.state)} tag--flush`}>{t(`exposure.state.${r.state}` as MessageKey)}</span>
+                    )}
+                    {excepted?.has(r.installationId) && groupOf(r.state) !== 'resolved' && <span className="tag tag--info">{t('campaign.excepted')}</span>}
+                    <span className="observation__sub">{t(`exposure.reason.${r.reason}` as MessageKey)}</span>
+                    {/* Only where it helps to choose whom to call first. */}
+                    {r.libraryUse?.state === 'loaded' && <LibraryUseLine use={r.libraryUse} />}
+                  </td>
+                  {next && (
+                    <td data-label={t('campaign.next')}>
+                      <div className="next-step">
+                        <span>{next(r)}</span>
+                        {start?.(r)}
                       </div>
-                    </form>
-                  ) : (
-                    <div className="actions-row">
-                      {onInclude && (
-                        <button type="button" className="button-secondary" disabled={busy} onClick={() => onInclude(r.installationId)}>
-                          {t('campaign.include')}
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        className={onInclude ? 'button-quiet' : 'text-button text-button--quiet'}
-                        disabled={busy}
-                        onClick={() => {
-                          setExcluding(r.installationId);
-                          setReason('');
-                        }}
-                      >
-                        {t('campaign.exclude')}
-                      </button>
-                    </div>
+                    </td>
                   )}
-                </td>
-              )}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+                  <td data-label={t('campaign.confirmedUntil')}>
+                    {r.validUntil ? <time dateTime={r.validUntil}>{formatDateTime(new Date(r.validUntil))}</time> : '—'}
+                  </td>
+                  {canEdit && (
+                    <td data-label={t('campaigns.scope')}>
+                      {excluding === r.installationId ? (
+                        <form className="campaign-exclude" onSubmit={(e) => confirm(e, r.installationId)}>
+                          <label className="field">
+                            <span>{t('campaign.excludeReason')}</span>
+                            <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} required autoFocus />
+                          </label>
+                          <div className="actions-row">
+                            <button type="submit" className="button-secondary" disabled={busy || !reason.trim()}>
+                              {t('campaign.excludeConfirm')}
+                            </button>
+                            <button type="button" className="button-quiet" onClick={() => setExcluding(null)}>
+                              {t('campaign.cancel')}
+                            </button>
+                          </div>
+                        </form>
+                      ) : (
+                        <div className="actions-row">
+                          {onInclude && (
+                            <button type="button" className="button-secondary" disabled={busy} onClick={() => onInclude(r.installationId)}>
+                              {t('campaign.include')}
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            className={onInclude ? 'button-quiet' : 'text-button text-button--quiet'}
+                            disabled={busy}
+                            onClick={() => {
+                              setExcluding(r.installationId);
+                              setReason('');
+                            }}
+                          >
+                            {t('campaign.exclude')}
+                          </button>
+                        </div>
+                      )}
+                    </td>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {more}
+    </>
   );
 }
 
@@ -724,14 +742,12 @@ function NewTask({
           </label>
           <label className="field field--select">
             <span>{t('campaign.task.installation')}</span>
-            <select value={installationId} onChange={(e) => setInstallationId(e.target.value)}>
-              <option value="">{t('campaign.task.any')}</option>
-              {installations.map((i) => (
-                <option key={i.installationId} value={i.installationId}>
-                  {i.installationExternalId}
-                </option>
-              ))}
-            </select>
+            <PickOne
+              value={installationId}
+              all={t('campaign.task.any')}
+              options={installations.map((i) => ({ value: i.installationId, label: i.installationExternalId, hint: i.customer.name }))}
+              onChange={(v) => setInstallationId(v)}
+            />
           </label>
           <label className="field field--narrow">
             <span>{t('campaign.task.owner')}</span>

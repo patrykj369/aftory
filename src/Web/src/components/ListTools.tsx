@@ -3,6 +3,7 @@
 // a person learns on one works on all. Filters live in the address (router.tsx, useFilters).
 import { Children, isValidElement, useEffect, useId, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { useI18n } from '../i18n/I18nProvider';
+import { Pick, type PickOption } from './PickField';
 
 /** A phone shows the search and one button for the rest, with how many filters are set, so the list starts on the first screen. */
 export function ListTools({ children }: { children: ReactNode }) {
@@ -81,10 +82,7 @@ export function ShortListSearch({ label, value, rows, onChange }: { label: strin
   );
 }
 
-export interface Choice {
-  value: string;
-  label: string;
-}
+export type Choice = PickOption;
 
 /** A filter with one value; the empty one shows everything and says of what. */
 export function FilterSelect({
@@ -103,14 +101,7 @@ export function FilterSelect({
   return (
     <label className={`field list-tools__filter${value ? ' is-set' : ''}`}>
       <span className="visually-hidden">{label}</span>
-      <select value={value} onChange={(e) => onChange(e.target.value)}>
-        <option value="">{all}</option>
-        {options.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
-      </select>
+      <Pick value={value} all={all} options={options} onChange={onChange} />
     </label>
   );
 }

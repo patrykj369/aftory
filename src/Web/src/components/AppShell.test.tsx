@@ -175,4 +175,24 @@ describe('AppShell', () => {
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
     expect(document.activeElement).toBe(toggle);
   });
+
+  it('offers no menu to a person without an organisation, only their account', () => {
+    render(
+      <I18nProvider initialLocale="en">
+        <AppShell
+          path="/"
+          me={{ user: { id: 'u1', displayName: 'Alice', email: null }, memberships: [] }}
+          tenant={null}
+          onSelectTenant={vi.fn()}
+          onSignOut={() => Promise.resolve()}
+        >
+          <p>content</p>
+        </AppShell>
+      </I18nProvider>,
+    );
+    expect(screen.queryByRole('navigation', { name: 'Main navigation' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Menu' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Signed in as/ }));
+    expect(screen.getByRole('button', { name: 'Sign out' })).toBeTruthy();
+  });
 });

@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+import { Pick as PickOne } from '../components/PickField';
+import { everyPage, largestPage } from '../api/everyPage';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { ApiError } from '../api/client';
 import type { Membership } from '../api/identity';
@@ -84,14 +86,8 @@ export function Vulnerabilities({
 
   useEffect(() => {
     const controller = new AbortController();
-    client.listProducts(tenant.tenantId, false, null, controller.signal).then(
-      (p) => setProducts(p.items),
-      () => undefined,
-    );
-    client.listCustomers(tenant.tenantId, false, null, controller.signal).then(
-      (p) => setCustomers(p.items),
-      () => undefined,
-    );
+    everyPage((c) => client.listProducts(tenant.tenantId, false, c, controller.signal, undefined, largestPage)).then(setProducts, () => undefined);
+    everyPage((c) => client.listCustomers(tenant.tenantId, false, c, controller.signal, undefined, largestPage)).then(setCustomers, () => undefined);
     return () => controller.abort();
   }, [client, tenant.tenantId]);
 
@@ -179,25 +175,21 @@ export function Vulnerabilities({
           </label>
           <label className="field field--narrow">
             <span>{t('base.product')}</span>
-            <select value={productId} onChange={(e) => setProductId(e.target.value)}>
-              <option value="">{t('impact.allProducts')}</option>
-              {products.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
+            <PickOne
+              value={productId}
+              all={t('impact.allProducts')}
+              options={products.map((p) => ({ value: p.id, label: p.name }))}
+              onChange={(v) => setProductId(v)}
+            />
           </label>
           <label className="field field--narrow">
             <span>{t('base.customer')}</span>
-            <select value={customerId} onChange={(e) => setCustomerId(e.target.value)}>
-              <option value="">{t('impact.allCustomers')}</option>
-              {customers.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
+            <PickOne
+              value={customerId}
+              all={t('impact.allCustomers')}
+              options={customers.map((c) => ({ value: c.id, label: c.name, hint: c.externalId }))}
+              onChange={(v) => setCustomerId(v)}
+            />
           </label>
           <button type="submit" className="button-secondary" disabled={result.kind === 'loading' || vulnerability.trim() === ''}>
             {t('exposure.check')}
