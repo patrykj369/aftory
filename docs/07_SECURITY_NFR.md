@@ -54,6 +54,8 @@ Przegląd modelu zagrożeń na kodzie, granice zaufania, mapa testów i znalezis
 | NFR-09 | Dostępność UX | Nawigacja klawiaturą, czytelne etykiety, kontrast, brak statusów wyłącznie kolorem; test podstawowych przepływów. |
 | NFR-10 | Portability | Uruchomienie w udokumentowanym Docker Compose, brak dostawcy cloud w domenie. |
 | NFR-11 | Utrzymanie | Powtarzalne testy automatyczne uruchamiane lokalnie, sprawdzone migracje uruchamiane w kontrolowany sposób, opis konfiguracji i API, release notes, SBOM własnego produktu. Dowody kontroli w PR; brak zależności od GitHub Actions/CI/CD projektu na początkowym etapie. |
+| NFR-12 | Powtarzalność analiz M6 (planowane) | Wpływ znanego problemu, ścieżka i porównanie strategii dają ten sam wynik i skrót dla tych samych danych, niezależnie od kolejności rekordów i strefy czasowej; bez LLM i bez sieci. |
+| NFR-13 | Skala analiz M6 (planowane) | 500 instalacji, 1500 węzłów, 50 wydań, 20 składników, 8 strategii: odczyt p95 ≤ 2 s; przekroczenie limitu jawne, nic nie jest pomijane po cichu. |
 
 ## 4. Minimalizacja danych i retencja
 
@@ -80,3 +82,15 @@ Threat model rozszerzyć o podszywanie się pod węzeł, replay, przejęte crede
 | NFR-AI-05 | Audyt i retencja | Metadane, model/profil/polityka i źródła, ślad użycia szkicu bez pełnego promptu/wyjścia/sekretu w logach; kontrola retencji i usuwania kopii pomocniczych bez kasowania wymaganej historii (T-AI-01/06/08/09). |
 
 Warunkiem użycia AI na danych organizacji jest akceptacja PSCP-095 z aktualizacją docs/47 (model i macierz RBAC), docs/48/49 (runbook, konfiguracja, opt-out, backup/retencja), testami lokalnymi i aktualną dokumentacją. Funkcje bez AI działają nadal. Ochrona nie jest gwarancją bezbłędności LLM ani deklaracją zgodności prawnej.
+
+## 8. Planowane obszary M6: dodatkowe kontrole (niezaimplementowane)
+
+Dotyczy [docs/114](114_KNOWN_ISSUES.md), [docs/115](115_UPGRADE_INTELLIGENCE.md) i [docs/116](116_PATCH_STRATEGY.md). Przegląd modelu zagrożeń w docs/47 i macierz tras są uzupełniane w PR każdego zadania.
+
+| Zagrożenie | Kontrola |
+|---|---|
+| Lista starych baz i systemów klientów ułatwia atak | Tylko klucz składnika i wersja; bez hostów, adresów i konfiguracji; eksport w audycie; brak w webhookach |
+| Fakt o środowisku podany przez obce źródło | Osobny rodzaj i zakres źródła, kwarantanna, odwołanie zaufania działa od razu przy odczycie |
+| Dane ręczne udają dowód | Klasa danych przy każdym wyniku; tylko potwierdzone wyłączają instalację z zakresu znanego problemu |
+| Ujawnienie klientowi treści wewnętrznej | Wpływ biznesowy, odnośniki, szacunki i liczba innych klientów nigdy nie wychodzą; widok klienta dopiero po wysłanym komunikacie |
+| Wyciek przez produkt zależny albo problem powiązany | Osoba ograniczona do produktów widzi tylko, że coś jest poza jej zakresem |

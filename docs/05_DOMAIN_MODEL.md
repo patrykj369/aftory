@@ -131,3 +131,20 @@ ReleaseSupportPolicy zaimplementowano w PSCP-046 jako `release_lifecycle_policie
 ## 9. Granica pomocniczych danych AI (ADR-028)
 
 Projekt PSCP-093–098 ([docs/67](67_AI_LLM_INTEGRATION.md)): profil dostawcy/polityka AI i rewizja, żądanie z identyfikatorem tenanta i aktora, celem, odnośnikami do autoryzowanych źródeł i szablonem, wykonanie ze stanem i metadanymi, wynik pomocniczy oraz audyt użycia. Nazwy i schemat do zatwierdzenia w PR. Wszystkie są tenant-scoped; nie są Evidence, Finding, Assessment, VEX, statusem instalacji ani zamknięciem kampanii. Dane do modelu stanowią projekcję odczytu, która nie przyznaje nowych uprawnień. Zmiana zakresu/aktualności danych albo uprawnień wymaga ponownego sprawdzenia i może unieważnić szkic; model nie zmienia historii. Zapisanie do istniejącego szkicu raportu/komunikatu odbywa się przez zwykłą autoryzowaną ścieżkę edycji i akceptacji; nie tworzy dowodu. Reguły §4–5 i Fleet Intelligence pozostają deterministyczne, identyczne niezależnie od konfiguracji AI.
+
+## 10. Planowane encje M6 (ADR-047–049, niezaimplementowane)
+
+Nazwy i schemat są propozycją do akceptacji w PR zadań. Wszystkie encje mają `tenant_id` i produkt, historia jest tylko do dopisywania.
+
+| Obszar | Encje | Relacja z istniejącymi |
+|---|---|---|
+| Znane problemy ([docs/114](114_KNOWN_ISSUES.md)) | KnownIssue, KnownIssueRevision, KnownIssueAssessment, KnownIssueReference, KnownIssueStatement, KnownIssueCondition | Assessment dla pary (problem, wydanie) zasila ten sam silnik §4. Campaign i komunikat mają jeden temat: podatność albo znany problem |
+| Ścieżki aktualizacji ([docs/115](115_UPGRADE_INTELLIGENCE.md)) | EnvironmentComponent, EnvironmentFact, UpgradePolicy, UpgradePlan, InstallationLink | Fakty należą do Installation albo Node. Wsparcie i kanały wyłącznie z ReleaseSupportPolicy (§8) |
+| Strategia poprawek ([docs/116](116_PATCH_STRATEGY.md)) | PatchStrategyComparison, PatchStrategyDecision | Decyzja wskazuje Campaign. Cel wydania na CampaignInstallation |
+
+Niezmienniki:
+
+1. Znany problem nie jest podatnością i nie pojawia się w Finding, VEX, CSAF, sprawie CRA ani stanie znanych podatności.
+2. EnvironmentFact, KnownIssueStatement, UpgradePlan i decyzja o strategii nie są Evidence. Nie zmieniają stanu instalacji ani nie zamykają kampanii.
+3. Verified closure z §4.5 obowiązuje bez zmian dla obu tematów.
+4. Planer z §5 optymalizuje tylko pozyskanie dowodów. Strategia poprawek go nie rozszerza.

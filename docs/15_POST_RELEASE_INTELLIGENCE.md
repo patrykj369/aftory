@@ -110,3 +110,21 @@ PSCP-045–049: SDK i Fleet Intelligence. PSCP-056–058: dystrybucja self-hoste
 ## Rozszerzenie P0 / NEXT 2026-12-18 — Continuous Vulnerability Intelligence & Customer Response
 
 [docs/64](64_CONTINUOUS_VULNERABILITY_RESPONSE.md) / ADR-027 / PSCP-090–092 (FR-080–087, P0/MUST, decyzja właściciela: rozpocząć teraz 090 → 091 → 092, bez czekania na homelab). Cel: użyć aktualnych i historycznych SBOM oraz zarejestrowanej bazy instalacji również wtedy, gdy nie ma kolejnego builda/skanu. Monitorować nowe i zmienione advisory, generować wewnętrzne alerty 24/7 i automatycznie proponować komunikację do właściwych klientów. Zatwierdzenie treści, odbiorców i jawne zlecenie wysyłki przez człowieka to obowiązkowe bramki. Ustalenie nie jest dowodem runtime, a komunikacja nie jest potwierdzeniem poprawki. Nie wprowadzać do deklarowanego wsparcia/marketingu przed implementacją i weryfikacją.
+
+## Rozszerzenie po MVP 2026-12-30: znane problemy, ścieżki aktualizacji, strategia poprawek
+
+**Planowane, niezaimplementowane.** Etap M6, priorytet P1. Nie blokuje pierwszego publicznego wydania (PSCP-112). Nie wprowadzać do marketingu przed implementacją i weryfikacją.
+
+| Kolejność | Obszar | Zadania | Pierwszy moment, gdy daje wartość |
+|---|---|---|---|
+| 1 | [Known Issue Intelligence](114_KNOWN_ISSUES.md) | PSCP-176–181, 183 | PSCP-178: lista klientów, których dotyczy błąd |
+| 2 | [Upgrade Intelligence](115_UPGRADE_INTELLIGENCE.md) | PSCP-182, 184–188 | PSCP-185: ścieżka dla jednej instalacji |
+| 3 | [Patch Strategy Engine](116_PATCH_STRATEGY.md) | PSCP-189–192 | PSCP-191: porównanie strategii na ekranie |
+
+PSCP-182 (dane o środowisku) należy do drugiego obszaru, ale wyprzedza PSCP-183, bo warunki znanych problemów korzystają z tych samych danych.
+
+**Wspólne zasady.** Jeden rejestr produktów, wydań, klientów, instalacji i dowodów. Cztery rodzaje danych rozróżnione wszędzie: potwierdzone, podane ręcznie, nieaktualne, nieznane. Wynik deterministyczny, z przyczyną i skrótem danych. Izolacja organizacji i uprawnienia do produktów od pierwszej migracji. Działanie bez internetu i bez LLM. PL i EN, istniejący design system, bez nowych pozycji w menu.
+
+**Przyjęte uproszczenia.** Bez drugiego silnika wpływu, modułu kampanii i systemu zadań. Bez nowego rodzaju alertu. Bez adaptera Azure DevOps na start. Bez solvera w strategii. Bez nowej telemetrii. Gałąź to kanał, a obowiązkowy przystanek to zestaw zakazanych przejść.
+
+**Punkty zatrzymania.** Po PSCP-179 i po PSCP-186 właściciel decyduje, czy iść dalej, na podstawie odzewu z PSCP-112. PSCP-188 można pominąć, jeśli nikt nie ma produktów zależnych.

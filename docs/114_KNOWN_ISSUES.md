@@ -1,0 +1,178 @@
+<!-- SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 -->
+# 114. Znane problemy: kogo dotyczy błąd produktu (Known Issue Intelligence)
+
+[← Stan znanych podatności](113_KNOWN_VULNERABILITIES.md) · [Ścieżki aktualizacji →](115_UPGRADE_INTELLIGENCE.md) · [Strategia poprawek](116_PATCH_STRATEGY.md) · [Kampanie](31_CAMPAIGNS.md) · [Komunikaty do klientów](70_CUSTOMER_NOTICES.md) · [Decyzje, ADR-047](09_DECISIONS_RISKS.md)
+
+**Status: planowane, niezaimplementowane.** Decyzja właściciela z 2026-12-30 o kierunku i kolejności ([docs/16](16_DECISION_RECORD.md) §6g). Zadania PSCP-176–181 i PSCP-183, wymagania FR-105–112, testy T-KI-01–08. Szczegóły modelu i API są propozycją do akceptacji w PR. Nic z tego dokumentu nie działa jeszcze w aplikacji i nie wolno tego zapowiadać na stronie publicznej.
+
+## 1. Po co
+
+Producent znajduje błąd w wydaniu 4.2: po aktualizacji import faktur gubi pozycje. Musi wiedzieć, u których klientów działa to wydanie, kogo uprzedzić, komu dostarczyć poprawkę i kto już ją ma. To te same pytania, na które Aftory odpowiada dla podatności, więc odpowiedzi mają pochodzić z tego samego silnika.
+
+**Aftory odpowiada za wpływ błędu na bazę klientów i za dostarczenie poprawki.** Nie jest helpdeskiem, systemem ITSM ani backlogiem programistów. Praca nad kodem zostaje w Jirze, Azure DevOps albo innym systemie, a Aftory trzyma do niej odnośnik.
+
+## 2. Czego wynik nie znaczy
+
+1. „Objęta problemem” znaczy: działa wydanie, w którym ten błąd jest, i spełnione są znane warunki. Nie znaczy, że klient błędu doświadczył.
+2. „Działa wydanie z poprawką” znaczy tylko to. Nie znaczy, że problem u klienta ustąpił.
+3. Brak danych nie znaczy, że problem klienta nie dotyczy.
+4. Zamknięte zgłoszenie w Jirze, pobranie instalatora i potwierdzenie od klienta nie zmieniają stanu instalacji.
+
+Te zdania obowiązują na ekranach, w raportach, w komunikatach i w widoku klienta.
+
+## 3. Co wykorzystujemy
+
+| Potrzeba | Istniejący mechanizm | Co trzeba zmienić |
+|---|---|---|
+| Kogo dotyczy | `Exposure` i `InstallationAggregator` ([docs/29](29_INSTALLATION_EXPOSURE.md), [docs/30](30_IMPACT_VIEW.md)). Próba alarmowa ([docs/100](100_DRILL.md)) już podaje im własny zestaw ocen przez `EvaluateSupposedAsync` | Podać oceny znanego problemu. Reguły bez zmian |
+| Które wydania mają błąd | Wzór ocen wydania z podatności ([docs/24](24_ASSESSMENTS.md)): szkic, zatwierdzenie, rewizje | Osobna tabela, ten sam cykl |
+| Naprawa i zamknięcie | Kampania ([docs/31](31_CAMPAIGNS.md)), zadania, wyjątki, `CampaignClosure` ([docs/35](35_CAMPAIGN_CLOSURE.md)) | Kampania musi przyjąć znany problem zamiast podatności (PSCP-176) |
+| Brakujące pomiary | Planer luk ([docs/99](99_GAP_PLANNER.md)) | Bez zmian: kampania o znanym problemie wchodzi do niego sama |
+| Komunikat do klienta | Komunikaty z akceptacją i osobną wysyłką ([docs/70](70_CUSTOMER_NOTICES.md)) | Drugi rodzaj tematu i własny szablon bez słów o bezpieczeństwie |
+| Zgłoszenie u programistów | Jira przy zadaniu kampanii ([docs/61](61_JIRA_GITHUB_ACTIONS.md)) | Dodatkowo zwykły odnośnik przy problemie (§7) |
+| Raport i historia | Migawki kampanii ([docs/36](36_CAMPAIGN_REPORTS.md)), audyt | Pole z tematem w raporcie |
+| Widok klienta | Zaszyfrowana migawka ([docs/84](84_CUSTOMER_VIEW.md)) | Nowa część migawki |
+
+Dziś kampania, komunikat, raport i pakiet dowodów mają obowiązkowe `VulnerabilityId`. To największy koszt tego obszaru i powód, dla którego PSCP-176 jest osobnym zadaniem bez widocznej zmiany dla użytkownika.
+
+## 4. Model
+
+**Znany problem nie jest wierszem w tabeli podatności** (ADR-047). Gdyby nim był, trafiłby do VEX, CSAF, spraw CRA, stanu „Znane podatności” i odpowiedzi na skany klientów.
+
+```text
+KnownIssue ─┬─ KnownIssueRevision      treść, tylko do dopisywania
+            ├─ KnownIssueAssessment    ocena jednego wydania
+            ├─ KnownIssueReference     odnośnik do obcego systemu
+            ├─ KnownIssueStatement     co powiedział klient
+            └─ KnownIssueCondition     warunek techniczny (PSCP-183)
+```
+
+### 4.1 Problem
+
+| Pole | Zasada |
+|---|---|
+| `productId` | Jeden produkt. Ten sam błąd w dwóch produktach to dwa powiązane problemy (`relatedIssueIds`). Dzięki temu uprawnienia do produktów ([docs/104](104_PRODUCT_PERMISSIONS.md)) działają bez wyjątków |
+| `externalId` | Numer producenta, niepowtarzalny w produkcie, np. `KI-2041` |
+| `category` | `regression`, `performance`, `integration`, `functional`, `migration`, `data_integrity` |
+| `severity` | `critical`, `high`, `medium`, `low`. Wybiera człowiek. Bez CVSS |
+| `title`, `symptoms`, `businessImpact` | Zwykły tekst. Pole wpływu biznesowego jest wewnętrzne i nie trafia do klienta |
+| `workaround` | Stan `none`, `available` albo `unknown` i opis. „Brak obejścia” to decyzja osoby, puste pole to „nie wiadomo” |
+| `componentPurls` | Opcjonalne biblioteki z SBOM. Służą tylko do podpowiedzi wydań (§4.2) |
+| `status` | `draft`, `approved`, `withdrawn` |
+
+Statusów programistycznych, takich jak „w toku” albo „w testach”, nie ma. To, czy istnieje poprawka i ile instalacji ją ma, Aftory liczy z ocen i dowodów.
+
+### 4.2 Ocena wydania
+
+Dla pary (problem, wydanie) ocena ma wartość `affected`, `fixed`, `not_affected` albo `unknown`, uzasadnienie, autora i rewizje. Cykl jest ten sam co przy podatnościach: szkic, zatwierdzenie, ponowny przegląd, zastąpienie. Zatwierdza Administrator albo Menedżer bezpieczeństwa, także własny szkic (decyzja z 2026-12-02).
+
+- **Build.** Wydanie jest niezmienne i ma własny manifest, więc dwa buildy z tą samą etykietą to dwa wydania i dwie oceny. Osobne pole „build” nie jest potrzebne.
+- **Zakres wydań.** Osoba wskazuje wydania na liście. Aftory nie wylicza zakresu z tekstu wersji. Kolejność rejestracji może tylko podpowiedzieć zaznaczenie „od–do”.
+- **Składnik.** Gdy problem ma `componentPurls`, Aftory pokazuje wydania, których SBOM zawiera tę bibliotekę. To podpowiedź do szkicu, nie ocena.
+- **Nowe wydanie.** Bez oceny jest `unknown`. Nie dziedziczy niczego po poprzednim.
+
+### 4.3 Warunki
+
+Wiele błędów występuje tylko przy konkretnej bazie danych albo wersji systemu. Warunek mówi na przykład: `postgresql` poniżej 15.4. Warunki łączy „i”. Najwięcej pięć na problem.
+
+Wartość do porównania pochodzi z danych o środowisku instalacji ([docs/115](115_UPGRADE_INTELLIGENCE.md) §4), a nie z nowego pomiaru. Dlatego PSCP-183 przychodzi po PSCP-182. Wcześniej problem może mieć warunek opisany tylko tekstem, którego Aftory nie rozstrzyga.
+
+Warunki na ustawienia aplikacji, włączone funkcje i zachowanie użytkowników są poza zakresem. To byłoby Contextual Exposure Intelligence.
+
+## 5. Wynik dla instalacji
+
+Najpierw istniejący silnik daje stan z dowodów. Potem warunki mogą go tylko osłabić.
+
+| Stan z silnika | Warunki | Wynik | Na ekranie |
+|---|---|---|---|
+| `affected` | brak | `in_scope` | Objęta problemem |
+| `affected` | wszystkie spełnione według danych potwierdzonych | `in_scope` | Objęta problemem |
+| `affected` | co najmniej jeden niespełniony według danych potwierdzonych | `out_of_scope` | Poza zakresem |
+| `affected` | pozostałe przypadki: tekst, dane podane ręcznie, nieaktualne, brak danych | `possibly_in_scope` | Może być objęta |
+| `fixed`, `not_affected`, instalacja wycofana z zakresu | bez znaczenia | `out_of_scope` | Poza zakresem |
+| `partial`, `conflict`, `unknown`, `stale`, `pending` | bez znaczenia | `insufficient_data` | Za mało danych |
+
+Zasady:
+
+- Każdy wynik niesie przyczynę, wydanie, dowód, jego czas i użyte rewizje oceny oraz warunków.
+- Wersja podana ręcznie nie zmienia wyniku. Przy „Za mało danych” ekran może ją pokazać jako wskazówkę, z podpisem „podana ręcznie”.
+- Dane podane ręcznie nigdy nie wyłączają instalacji. Mówią „może być objęta” i dodają, co podano.
+- Poza zakresem przyczyny są rozdzielone: działa wydanie z poprawką, wydanie bez błędu, warunek niespełniony.
+- Klient dostaje wynik najgorszej ze swoich instalacji, w kolejności: objęta, może być objęta, za mało danych, poza zakresem.
+- Suma czterech grup zawsze równa się liczbie instalacji produktu.
+
+Gdy wydanie ma serwery w różnym stanie, obowiązują obecne reguły agregacji z docs/29.
+
+## 6. Kampania, zamknięcie i powrót błędu
+
+Kampania ma dokładnie jeden temat: podatność albo znany problem. Zakres, zadania, wyjątki i planer działają bez zmian.
+
+- Do zakresu trafiają instalacje „Objęta”, „Może być objęta” i „Za mało danych”. Osoba może wyłączyć instalację z powodem, jak dziś.
+- Wydanie docelowe wymaga zatwierdzonej oceny `fixed` albo `not_affected` tego problemu.
+- Zamknięcie potwierdzone wymaga, żeby każda instalacja z zakresu miała aktualny dowód wydania bez błędu. Warunek uznany za niespełniony nie wystarcza: środowisko klienta może się zmienić, a błędne wydanie nadal działa. Taką instalację zamyka się wyjątkiem albo wyłączeniem z zakresu.
+- Tekst zamknięcia brzmi: „Na wszystkich instalacjach z zakresu działa wydanie z poprawką albo bez tego błędu”.
+- Powrót do wadliwego wydania, wygaśnięcie dowodu, nowy serwer i zmiana oceny otwierają kampanię ponownie. Robi to istniejący `CampaignClosure`.
+- Jedna trwająca kampania na produkt i problem.
+
+## 7. Zgłoszenia zewnętrzne i głos klienta
+
+**Odnośnik** ma system (`jira`, `azure_devops`, `other`), klucz i adres `https`. Aftory go nie otwiera i nie pobiera z niego statusu, więc nie potrzebuje poświadczeń ani listy hostów. Dla zadań kampanii zostaje istniejące połączenie z Jirą. Adapter Azure DevOps nie powstaje, dopóki klienci o niego nie poproszą.
+
+**Oświadczenie** zapisuje, co powiedział klient o jednej instalacji: `occurrence_reported` (zgłosił błąd), `resolution_confirmed` (problem ustąpił), `still_occurs` (nadal występuje). Ma datę, źródło, notatkę i autora, i jest tylko do dopisywania.
+
+- Oświadczenie nie zmienia wyniku instalacji, oceny ani kampanii.
+- `still_occurs` na wydaniu ocenionym jako `fixed` trafia do „Do zrobienia” jako prośba o ponowny przegląd oceny. Decyduje człowiek.
+- Raport liczy je osobno: „Działa wydanie z poprawką: 18 z 20. Klient potwierdził rozwiązanie: 7 z 20”.
+
+## 8. Komunikaty, alerty i widok klienta
+
+**Komunikat** korzysta z rewizji, akceptacji, odbiorców, dostaw i historii z docs/70. Szablon PL i EN zawiera: numer, objawy, wersje z błędem, obejście, wersję z poprawką, instalacje klienta. Nie używa słów „podatność” ani „bezpieczeństwo”. Domyślni odbiorcy to kontakty o roli `technical`; gdy ich nie ma, ekran to pokazuje i nie wybiera innych za osobę. Komunikat nie trafia do CSAF ani na listę publicznych biuletynów.
+
+**Alerty.** `SecurityAlert` wymaga biuletynu i podatności, więc nie obsłuży znanego problemu bez udawania. Upraszczamy: problem wpisuje człowiek, zatem nikt nie musi budzić się w nocy, żeby się o nim dowiedzieć. Praca, która czeka, pojawia się w „Do zrobienia” w Przeglądzie. Dochodzi temat webhooka `known_issues` ze zdarzeniami `known_issue.approved` i `known_issue.returned` (kampania otwarta ponownie), bez nazw i treści, jak w [docs/55](55_WEBHOOKS.md). Dyżury i eskalacja zostają dla alertów bezpieczeństwa.
+
+**Widok klienta** pokazuje problem dopiero po wysłanym komunikacie, w brzmieniu zatwierdzonej i wysłanej wersji, z wynikiem dla instalacji tego klienta. Nigdy nie pokazuje wpływu biznesowego, odnośników, notatek ani liczby innych klientów. Migawka dostaje nową część; starszy portal musi ją pominąć bez błędu.
+
+## 9. Ekrany
+
+Bez nowej pozycji w menu, bo grupa „Reaguj” ma ich już siedem. „Znane problemy” to zakładka obok „Podatności”.
+
+1. **Lista:** numer, tytuł, kategoria, ważność, cztery liczby instalacji, kampania. Filtry po produkcie, kategorii i ważności.
+2. **Szczegół:** opis i obejście, wydania z ocenami, wynik dla klientów i instalacji, kampania, komunikat, odnośniki, historia.
+3. **Dodawanie krok po kroku** ([docs/63](63_DESIGN_SYSTEM_UI.md) §16): produkt i opis, wydania z błędem, wydania z poprawką.
+4. Strona wydania i strona instalacji dostają listę znanych problemów.
+
+Obowiązują wspólne zasady: PL i EN, jasny i ciemny motyw, klawiatura, WCAG 2.2 AA, wpis we wbudowanej instrukcji. Krytyczny czerwony zostaje dla podatności i dla `data_integrity` o ważności `critical`.
+
+## 10. API (propozycja)
+
+| Metoda i ścieżka | Kto |
+|---|---|
+| `GET /known-issues`, `GET /known-issues/{id}` | Każdy członek z dostępem do produktu |
+| `POST /known-issues`, `PUT /known-issues/{id}` (`If-Match`) | Administrator, Menedżer bezpieczeństwa, Operator |
+| `POST /known-issues/{id}/approve`, `/withdraw` (z powodem) | Administrator, Menedżer bezpieczeństwa |
+| `PUT /known-issues/{id}/assessments/{releaseId}` i zatwierdzenie | Szkic: Operator i wyżej. Zatwierdzenie: Administrator, Menedżer bezpieczeństwa |
+| `GET /known-issues/{id}/impact`, eksport CSV | Każdy członek z dostępem do produktu |
+| `POST /known-issues/{id}/statements`, `/references` | Administrator, Menedżer bezpieczeństwa, Operator |
+| `POST /campaigns` z `knownIssueId` zamiast `vulnerabilityId` | Jak dziś |
+
+Istniejące pola API się nie zmieniają. `vulnerabilityId` kampanii pozostaje wypełnione dla kampanii o podatności, a w kampanii o znanym problemie jest puste i obok stoi `subject`. Klient API, który zakłada, że pole jest zawsze pełne, zobaczy różnicę dopiero po utworzeniu takiej kampanii; opisze to kontrakt i lista zmian.
+
+## 11. Bezpieczeństwo i izolacja
+
+- Każda tabela ma `tenant_id`, politykę RLS i wpis w `ProductScopes.cs`. Tabele podrzędne mają klucz obcy do problemu i dziedziczą produkt.
+- Nowe ścieżki przechodzą testy `RouteSecurityTests`, `CrossTenantSweepTests` i `ProductPermissionLeakTests`, a macierz w docs/47 §7 jest odświeżana.
+- Osoba ograniczona do produktów widzi, że istnieje problem powiązany w produkcie spoza jej zakresu, tylko jako „1 powiązany problem poza Twoimi produktami”.
+- Opisy to tekst bez HTML. Odnośniki tylko `https`, otwierane z `rel="noopener noreferrer"`.
+- Rewizje, oceny i oświadczenia są tylko do dopisywania, z blokadą w bazie.
+- AI nie bierze udziału. Szkic komunikatu przez istniejącą bramę ([docs/71](71_AI_GATEWAY.md)) to osobna decyzja na później.
+
+## 12. Miary odbioru obszaru
+
+- Zestaw kontrolny z oczekiwanymi wynikami: zero instalacji uznanych za „Poza zakresem” bez potwierdzonego dowodu.
+- Wyniki podatności przed PSCP-176 i po nim są identyczne na danych demo i labu.
+- Wpływ dla 500 instalacji i 1500 serwerów mieści się w NFR-04 (p95 do 2 s).
+- Od wpisania problemu do listy klientów prowadzi jeden ciąg ekranów bez eksportu do arkusza.
+
+## 13. Świadomie poza zakresem
+
+Przyjmowanie zgłoszeń od klientów, kolejki i SLA wsparcia, planowanie sprintów, dwustronna synchronizacja z Jirą i Azure DevOps, automatyczne wykrywanie błędów z logów, telemetria funkcji, publiczna strona ze znanymi problemami, automatyczna wysyłka.

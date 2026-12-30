@@ -82,3 +82,35 @@ Tabela z filtrami, paginacją, zachowaniem kontekstu i pustym stanem; szczegół
 ## WF-07. Codzienna kontrola floty
 
 Overview pokazuje aktualne / zaległe / EOL / unknown oraz rozbieżności węzłów i świeżość danych, oddzielnie od ekspozycji CVE. Operator definiuje politykę wydania i termin aktualizacji per kanał; drill-down prowadzi do instalacji, manifestu, przyczyn i historii. Raporty okresowe są snapshotami, nie domniemaniem pełnego pokrycia. Użytkownik może rozpocząć istniejącą kampanię z listy luk. Implementacja: [docs/44](44_FLEET_DASHBOARD.md). Administrator/programista może pełnić role operacyjne i security, z audytem i polityką zatwierdzeń; stanowisko PSIRT nie jest wymagane.
+
+## Planowane przepływy (M6, niezaimplementowane)
+
+### WF-08. Błąd produktu: od wpisu do poprawki u klientów
+
+Aktor: Operator, Menedżer bezpieczeństwa. Specyfikacja: [docs/114](114_KNOWN_ISSUES.md).
+
+1. Operator wpisuje znany problem i wskazuje wydania z błędem. Osoba uprawniona zatwierdza oceny.
+2. Aftory dzieli instalacje na cztery grupy i podaje przyczynę każdej.
+3. Osoba otwiera kampanię, wysyła zatwierdzony komunikat z obejściem i uzupełnia brakujące pomiary przez Planer luk.
+4. Poprawka wychodzi dotychczasową drogą producenta. Dowód pokazuje, gdzie naprawdę działa.
+5. Kampania zamyka się, gdy na wszystkich instalacjach z zakresu działa wydanie bez błędu. Potwierdzenie klienta, że problem ustąpił, jest zapisane osobno.
+6. Powrót do błędnego wydania otwiera kampanię ponownie.
+
+### WF-09. Aktualizacja, która wymaga nowszego środowiska
+
+Aktor: Operator. Specyfikacja: [docs/115](115_UPGRADE_INTELLIGENCE.md).
+
+1. Producent opisuje wymagania wydania i dozwolone przejścia.
+2. Symulacja pokazuje, ilu klientów utknie, zanim wymaganie wejdzie w życie.
+3. Dla wydania docelowego Aftory dzieli instalacje na sześć grup i wskazuje przeszkody oraz braki.
+4. Operator uzupełnia braki, tworzy plan klienta i dołącza wybrane kroki do kampanii.
+5. Aktualizację wykonuje klient albo wdrożeniowiec poza Aftory. Wynik potwierdza dowód.
+
+### WF-10. Wybór strategii poprawki
+
+Aktor: Menedżer bezpieczeństwa z kierownikiem technicznym. Specyfikacja: [docs/116](116_PATCH_STRATEGY.md).
+
+1. Z kampanii osoba otwiera porównanie i wybiera szablony strategii.
+2. Wpisuje możliwość backportu, nakład i moce, albo zostawia je jako nieznane.
+3. Porównuje pokrycie, nakład, czas i listę nieobjętych. Aftory rekomenduje strategię tylko wtedy, gdy wynik jest jednoznaczny.
+4. Osoba uprawniona zatwierdza strategię z powodem. Kampania dostaje cele dla instalacji, a zadania powstają po podglądzie.

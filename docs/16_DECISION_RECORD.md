@@ -156,6 +156,17 @@ Właściciel zatwierdził kierunek opcjonalnego, niezależnego od dostawcy wspar
 | Skrzynka SMTP | Gdy jest ustawiona, zaproszenie idzie też e-mailem, a link dalej widać na ekranie | PSCP-158, ADR-041, [docs/106](106_MAIL.md) |
 | Uprawnienia do produktów | Projekt z docs/104 przyjęty razem z propozycjami odpowiedzi | PSCP-149, [docs/104](104_PRODUCT_PERMISSIONS.md) |
 
+## 6g. Decyzja właściciela 2026-12-30 — trzy obszary Post-Release Intelligence
+
+| Temat | Decyzja | Skutek |
+|---|---|---|
+| Kierunek | Known Issue Intelligence, Upgrade Intelligence i Patch Strategy Engine, w tej kolejności, etap M6, P1 | [docs/114](114_KNOWN_ISSUES.md), [docs/115](115_UPGRADE_INTELLIGENCE.md), [docs/116](116_PATCH_STRATEGY.md); PSCP-176–192; FR-105–130; ADR-047–049 |
+| Zakres teraz | Tylko specyfikacja i zadania, bez kodu aplikacji | PSCP-193, wszystkie obszary oznaczone jako planowane |
+| Pierwsze wydanie | Nowe funkcje go nie blokują | PSCP-112 i bramka G3 bez zmian |
+| Granice | Bez Contextual Exposure Intelligence, bez wykonywania aktualizacji, bez obowiązkowego LLM i usług zewnętrznych | Zapisane w specyfikacjach i AGENTS.md |
+
+Sposób realizacji, uproszczenia i podział na zadania to propozycje Claude. Obowiązują po akceptacji PR.
+
 ## 7. Co dalej
 
 Po akceptacji: aktualizacja statusów w docs/09, wpis PSCP-001 w `DONE_TASKS.md` z odnośnikiem do PR, następnie PSCP-003 (scaffold, Compose, lokalne skrypty kontroli) i PSCP-002 (lab) równolegle, potem PSCP-004.

@@ -135,3 +135,35 @@ Stan 2026-12-21 (PSCP-096): T-AI-07/08 dla objaśnienia alertu i szkicu komunika
 Stan 2026-12-22 (PSCP-097): T-AI-01/04/06/07/09 dla pytań o dane i ich opisu, T-AI-10 na korpusie trzech funkcji (`IntegrationTests/DataAssistantTests`, `UnitTests/DataAssistantTests`, `IntegrationTests/LabOllamaTests`), szczegóły w [docs/75](75_DATA_ASSISTANT.md) §6–7.
 
 Stan 2026-12-22 (PSCP-098): T-AI-01/06/07/08/09 dla podsumowań raportów, proponowanych kroków i materiału CRA, T-AI-10 na korpusie sześciu funkcji (`IntegrationTests/ReportingAiTests`, `UnitTests/ReportingTests`, `IntegrationTests/LabOllamaTests`), szczegóły w [docs/76](76_AI_REPORTING.md) §8–9.
+
+## 8. Known Issue, Upgrade i Patch Strategy (plan M6, nie wyniki)
+
+Żaden z tych testów nie był uruchomiony, bo funkcje nie istnieją. Zestawy kontrolne mają wyniki policzone ręcznie przed napisaniem kodu.
+
+| ID | Scenariusz | Warunek |
+|---|---|---|
+| T-KI-01 | Te same dane przed uogólnieniem tematu kampanii i po nim | Stany, raporty, skróty zapisanych dokumentów, planer, komunikaty i zamknięcia podatności identyczne; istniejące testy bez zmian. |
+| T-KI-02 | Dwa buildy z tą samą etykietą, wydanie bez oceny, szkic, wycofana ocena, podpowiedź z SBOM | Liczy się tylko zatwierdzona ocena konkretnego wydania; reszta nieznana. |
+| T-KI-03 | Serwery z różnymi wydaniami, konflikt, brak dowodu, wersja tylko podana ręcznie | Cztery grupy sumują się do wszystkich instalacji; brak danych nigdy nie jest „poza zakresem”. |
+| T-KI-04 | Warunek spełniony, niespełniony i nieznany dla danych potwierdzonych, ręcznych, nieaktualnych i sprzecznych | Wyłącza tylko potwierdzone niespełnienie. |
+| T-KI-05 | Zamknięcie, rollback do błędnego wydania, nowy serwer, zmiana oceny, zamknięty ticket, potwierdzenie klienta | Kampania otwiera się ponownie; ticket i oświadczenie niczego nie zamykają. |
+| T-KI-06 | Komunikat bez kontaktu, zmiana odbiorców po akceptacji, widok klienta przed wysyłką i po niej, starszy portal | Brak wysyłki bez akceptacji; klient widzi tylko wysłaną treść i swoje instalacje. |
+| T-KI-07 | Znany problem a VEX, CSAF, CRA, stan znanych podatności, skan klienta, alerty | Zero wpisów w każdym z nich. |
+| T-KI-08 | Dwie organizacje, osoba ograniczona do produktu, każda rola, każda nowa ścieżka i eksport | Brak odczytu i zapisu poza zakresem; brak nazwy ukrytego produktu. |
+| T-UP-01 | Fakty ręczne, z importu i ze źródła; upływ ważności, konflikt, zawieszone źródło, obcy zakres | Właściwa klasa na odczycie; historia zostaje; stan podatności bez zmian. |
+| T-UP-02 | Wymagania z zakresem, listą, zamiennikiem; wersja nieporównywalna; lista niekompletna | Brak pewności daje „nie wiadomo”, nigdy „spełnia”. |
+| T-UP-03 | Przejście bezpośrednie, przez przystanek, zakazane, nieopisane, cykl, cel równy obecnemu | Kod wyniku zgodny z docs/115 §6.4; żadnego kroku bez zgody producenta. |
+| T-UP-04 | Scenariusz właściciela: poprawka wymaga nowszego środowiska, pięciu klientów w różnych sytuacjach | Każdy trafia do właściwej grupy z listą kroków. |
+| T-UP-05 | Nowa wersja bazy niezgodna z obecnym wydaniem | „Zmień razem z aktualizacją” albo „sprawdź”, nigdy „zmień przed”. |
+| T-UP-06 | Zmiana kolejności rekordów, dwie równie krótkie ścieżki, powtórzenie | Ten sam wynik i skrót. |
+| T-UP-07 | Symulacja nowych wymagań | Liczby zgodne z wynikiem po rzeczywistym zapisie; w bazie nic poza audytem. |
+| T-UP-08 | Plan klienta, zmiana danych po utworzeniu, zadania w kampanii, eksport z formułą w nazwie | Migawka niezmienna i oznaczona; zadanie nie zmienia wyniku; eksport bezpieczny; zdanie o braku gwarancji zawsze obecne. |
+| T-UP-09 | Zależność od innego produktu: brak powiązania, cykl, osoba bez dostępu, inny klient | „Nie wiadomo”, zgłoszony cykl, brak wycieku, powiązanie między klientami odrzucone. |
+| T-PS-01 | Cztery strategie właściciela na zestawie z trzema gałęziami, LTS i EOL | Pokrycie i przyczyny zgodne z ręcznym obliczeniem; suma grup równa zakresowi. |
+| T-PS-02 | Brak jednego kosztu, brak mocy, nieznana możliwość backportu, zero wpisane jawnie | Bez rekomendacji i z nazwą braku; zero nie jest brakiem. |
+| T-PS-03 | Strategia lepsza pod każdym względem, dwie niewspółmierne, szerokie przedziały | `recommended` tylko w pierwszym przypadku. |
+| T-PS-04 | Termin przed, wewnątrz i po przedziale czasu | Dotrzymuje, niepewne, nie dotrzymuje. |
+| T-PS-05 | 25% instalacji bez znanego wydania | `not_enough_data` i wejście do Planera luk; nierozstrzygnięte poza pokryciem. |
+| T-PS-06 | Zatwierdzenie po zmianie danych, przez Operatora, dwa równoczesne, wybór innej strategii | 409, 403, jedna decyzja, wymagany powód. |
+| T-PS-07 | Kampania z różnymi celami instalacji, instalacja nieobjęta, rollback | Zamknięcie nadal wymaga dowodu; nieobjęta zostaje otwarta. |
+| T-PS-08 | Planer luk i strategia na tych samych danych; AI wyłączone | Wynik planera bajt w bajt jak wcześniej; strategia nie woła solvera ani modelu. |

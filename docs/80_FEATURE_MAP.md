@@ -3,7 +3,7 @@
 
 [← Community i umowy](79_COMMERCIAL_TERMS.md) · [Porównanie z konkurencją](78_COMPETITORS.md) · [CRA](77_CRA_SCOPE.md) · [Backlog](../TO_DO_TASKS.md) · [Ukończone](../DONE_TASKS.md)
 
-Stan na 2026-12-23. „Jest” znaczy: na main, z testami w repozytorium (DONE_TASKS). Nie znaczy: sprawdzone u prawdziwego klienta, bo Aftory nie ma jeszcze publicznego wydania.
+Stan na 2026-12-23, z wierszami dopisywanymi przez późniejsze zadania; §3a z 2026-12-30. „Jest” znaczy: na main, z testami w repozytorium (DONE_TASKS). Nie znaczy: sprawdzone u prawdziwego klienta, bo Aftory nie ma jeszcze publicznego wydania.
 
 ## 1. Funkcje
 
@@ -34,6 +34,16 @@ Stan na 2026-12-23. „Jest” znaczy: na main, z testami w repozytorium (DONE_T
 ## 3. Kolejność
 
 Właściciel polecił 2026-12-23 działać dalej według listy z [docs/78](78_COMPETITORS.md) §5: PSCP-101, 099, 100, 102 i 103 (zrobione). Potem kolejne języki SDK (PSCP-105–110). PSCP-104 musi być gotowe przed pierwszym publicznym wydaniem.
+
+## 3a. Planowane po MVP (decyzja właściciela 2026-12-30)
+
+**Żadna z tych funkcji jeszcze nie istnieje.** Etap M6, P1, po kolei. Nie blokują pierwszego wydania.
+
+| Obszar | Co już jest i zostanie użyte | Do dodania | Zadanie |
+|---|---|---|---|
+| Znane problemy produktu ([docs/114](114_KNOWN_ISSUES.md)) | Silnik wpływu, kampanie, komunikaty, planer, widok klienta | Rejestr, oceny wydań, cztery grupy klientów, warunki, potwierdzenia klienta | PSCP-176–181, 183 |
+| Ścieżki aktualizacji ([docs/115](115_UPGRADE_INTELLIGENCE.md)) | Potwierdzone wydania, kanały, LTS i EOL, import | Dane o środowisku, wymagania, przejścia, ścieżki, symulacja, plany klientów | PSCP-182, 184–188 |
+| Strategia poprawek ([docs/116](116_PATCH_STRATEGY.md)) | Kampanie, zatwierdzanie ze skrótem danych, raporty | Porównanie strategii, szacunki nakładu, rekomendacja, cel na instalację | PSCP-189–192 |
 
 ## 4. Świadomie poza zakresem
 

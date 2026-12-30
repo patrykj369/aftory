@@ -156,3 +156,50 @@ Decyzja właściciela 2026-12-18, ADR-028, PSCP-093–098. MUST oznacza implemen
 | FR-098 | MUST | Analiza dopuszczonych raportów i dokumentów z powiązaniem do źródeł | Minimalny autoryzowany kontekst, jawne ograniczenia; niezaufana treść nie może zlecać narzędzi, wysyłki ani zmiany stanu. |
 | FR-099 | MUST | Opcjonalna narracja techniczna/zarządcza dla istniejących raportów | Liczby/mianowniki, daty i zakres z deterministycznego snapshotu, odnośniki; raport podstawowy identyczny bez AI, brak automatycznych deklaracji zgodności i zgłoszeń. |
 | FR-100 | MUST | Sugestie działań naprawczych i weryfikacyjnych z kontrolą człowieka | Wyjaśnienie źródeł i ograniczeń, brak automatycznego wykonania; istniejący planner, akceptacja i dowody pozostają niezależne. |
+
+## FR-13. Known Issue Intelligence (P1, M6, planowane)
+
+Decyzja właściciela z 2026-12-30, ADR-047. **Niezaimplementowane.** Szczegóły: [docs/114](114_KNOWN_ISSUES.md).
+
+| ID | P | Wymaganie | Kryterium akceptacji |
+|---|---|---|---|
+| FR-105 | SHOULD | Rejestr znanych problemów produktu z kategorią, ważnością, objawami, wpływem biznesowym i obejściem | Sześć kategorii; rewizje; brak obejścia odróżniony od braku informacji; wycofanie z powodem; żaden wpis w VEX, CSAF, CRA i stanie znanych podatności. |
+| FR-106 | SHOULD | Oceny wydań: z błędem, z poprawką, bez błędu, nieznane | Dotyczą identyfikatora wydania, nie etykiety; liczy się tylko zatwierdzona; podpowiedź z SBOM jest szkicem; nowe wydanie jest nieznane. |
+| FR-107 | SHOULD | Wpływ na klientów, instalacje i serwery w czterech grupach | Objęta, może być objęta, poza zakresem, za mało danych; wynik z istniejącego silnika z przyczyną i dowodem; suma równa liczbie instalacji. |
+| FR-108 | SHOULD | Proste warunki techniczne występowania błędu | Tylko potwierdzone dane wyłączają instalację; dane ręczne, nieaktualne i brak danych dają „może być objęta”; bez warunków na konfigurację aplikacji. |
+| FR-109 | SHOULD | Kampania o znanym problemie: zadania, planer, zamknięcie z dowodem, ponowne otwarcie | Dokładnie jeden temat kampanii; wyniki kampanii o podatnościach bez zmian; powrót błędnego wydania otwiera kampanię. |
+| FR-110 | SHOULD | Komunikat do właściwych klientów i zatwierdzona informacja w widoku klienta | Własny szablon PL i EN; akceptacja i osobna wysyłka jak w FR-086; klient widzi tylko wysłaną treść i swoje instalacje. |
+| FR-111 | SHOULD | Odnośniki do Jiry, Azure DevOps i innych systemów | Klucz i adres https; Aftory go nie otwiera; status obcego systemu nie zmienia żadnego stanu. |
+| FR-112 | SHOULD | Oświadczenia klienta, raport i historia | Zgłoszenie błędu i potwierdzenie rozwiązania są osobno od dowodu wydania i nie zmieniają wyniku; historia tylko do dopisywania; eksport PL i EN. |
+
+## FR-14. Upgrade Intelligence (P1, M6, planowane)
+
+Decyzja właściciela z 2026-12-30, ADR-048. **Niezaimplementowane.** Szczegóły: [docs/115](115_UPGRADE_INTELLIGENCE.md).
+
+| ID | P | Wymaganie | Kryterium akceptacji |
+|---|---|---|---|
+| FR-113 | SHOULD | Dane o środowisku instalacji i serwera: ręcznie, z importu, z autoryzowanego źródła | Słownik organizacji bez nazw technologii w kodzie; klasy: potwierdzone, podane ręcznie, nieaktualne, sprzeczne, nieznane; historia; nigdy nie są dowodem wydania. |
+| FR-114 | SHOULD | Wymagania techniczne wydania | Zakresy, listy i zamienniki; lista jest kompletna tylko decyzją osoby; nieporównywalna wersja daje „nie wiadomo”. |
+| FR-115 | SHOULD | Dozwolone i zakazane przejścia, przystanki obowiązkowe, migracje schematu | Brak wpisu znaczy niepotwierdzone; rewizje z `If-Match`; kanały, LTS i EOL wyłącznie z polityki FR-025. |
+| FR-116 | SHOULD | Deterministyczne wyznaczanie ścieżki aktualizacji instalacji | Ten sam wynik i skrót dla tych samych danych; żadnego przejścia bez zgody producenta; wynik z krokami, przeszkodami i podstawą danych. |
+| FR-117 | SHOULD | Jawny brak danych i brak potwierdzonej ścieżki | Lista braków; rozróżnienie przejścia zakazanego i nieopisanego; braki nigdy nie dają „można od razu”. |
+| FR-118 | SHOULD | Zgodność planowanej aktualizacji dla całej bazy klientów | Sześć grup o sumie równej liczbie instalacji, najczęstsze przeszkody, eksport. |
+| FR-119 | SHOULD | Symulacja nowych wymagań technicznych | Grupy przed i po oraz lista zmian; żadnego zapisu poza audytem. |
+| FR-120 | SHOULD | Plan aktualizacji klienta, eksport i powiązanie z kampanią | Niezmienna migawka ze skrótem; zadania po wyborze osoby; stałe zdanie, że zgodność nie gwarantuje powodzenia; brak wykonywania aktualizacji. |
+| FR-121 | SHOULD | Zależności między produktami i usługami | Jawne powiązania w obrębie klienta; brak powiązania to „nie wiadomo”; osoba bez dostępu nie poznaje drugiego produktu; cykl zgłoszony. |
+
+## FR-15. Patch Strategy Engine (P1, M6, planowane)
+
+Decyzja właściciela z 2026-12-30, ADR-049. **Niezaimplementowane.** Szczegóły: [docs/116](116_PATCH_STRATEGY.md).
+
+| ID | P | Wymaganie | Kryterium akceptacji |
+|---|---|---|---|
+| FR-122 | SHOULD | Rozkład wydań i gałęzi u klientów dla jednego tematu | Gałąź to kanał z FR-025; wsparcie, LTS i EOL; nieznane wydania osobno. |
+| FR-123 | SHOULD | Od dwóch do ośmiu strategii: szablony i zmiany osoby, backporty, przenoszenie klientów | Cztery szablony; planowane wydanie jest jawnym założeniem i nie trafia do rejestru. |
+| FR-124 | SHOULD | Szacunki nakładu i moce zespołów | Przedziały godzin ze źródłem; puste pole to nieznane, nie zero; brak wartości domyślnych; bez pieniędzy. |
+| FR-125 | SHOULD | Pokrycie każdej strategii i instalacje nieobjęte z przyczyną | Pięć grup o sumie równej zakresowi; nierozstrzygnięte nigdy nie są pokryciem. |
+| FR-126 | SHOULD | Porównanie nakładu, czasu, terminu, pokrycia i liczby utrzymywanych gałęzi | Przedziały, termin z wynikiem niepewnym, nieznana pozycja opisana jako „co najmniej”. |
+| FR-127 | SHOULD | Rekomendacja z uzasadnieniem i założeniami | Tylko gdy strategia nie jest gorsza pod żadnym względem od każdej innej; w przeciwnym razie kompromis albo za mało danych; bez punktów i wag. |
+| FR-128 | SHOULD | Zatwierdzenie strategii przez uprawnioną osobę | Powód, skrót danych, 409 przy zmianie; wybór innej niż rekomendowana dozwolony. |
+| FR-129 | SHOULD | Powiązanie z kampanią i zadaniami | Jedna kampania na temat; cel na instalację; zadania po podglądzie; zamknięcie nadal wymaga dowodu. |
+| FR-130 | SHOULD | Historia porównań i decyzji, eksport | Tylko do dopisywania; oznaczenie nieaktualnych danych; PL i EN; identyczny wynik bez AI. |
