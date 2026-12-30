@@ -5,7 +5,7 @@ import type { ExploitSources, Exploitation } from './exploitData';
 import type { ExposureRow } from './impact';
 import type { InstallationState } from './installedBase';
 
-export type CampaignStatus = 'open' | 'verified_closed' | 'closed_with_exceptions' | 'reopened';
+export type CampaignStatus = 'open' | 'verified_closed' | 'closed_with_exceptions' | 'closed_without_scope' | 'reopened';
 export type TaskType = 'analysis' | 'contact' | 'update' | 'verification';
 export type TaskStatus = 'open' | 'in_progress' | 'done' | 'failed' | 'cancelled';
 
@@ -100,7 +100,7 @@ export interface ClosureUnit {
 
 /** Whether the campaign could close now and as what; reviewRequired: closed, but the evidence no longer supports it. */
 export interface Closure {
-  result: 'verified_closed' | 'closed_with_exceptions' | null;
+  result: 'verified_closed' | 'closed_with_exceptions' | 'closed_without_scope' | null;
   reviewRequired: boolean;
   verified: number;
   excepted: number;

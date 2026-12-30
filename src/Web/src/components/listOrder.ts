@@ -1,9 +1,17 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Searching and sorting a list the screen already holds in full (PSCP-139). Long lists are searched by the server.
 
-/** Whether one of the texts holds what the person typed, upper or lower case. */
+/** Without case and without the marks of Polish letters, so "zgloszenia" finds "Zgłoszenia"; the server compares the same way. */
+export const plain = (text: string) =>
+  text
+    .toLowerCase()
+    .replaceAll('ł', 'l')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+
+/** Whether one of the texts holds what the person typed, whatever its case and accents. */
 export const holds = (wanted: string | undefined, ...texts: (string | null | undefined)[]) =>
-  !wanted || texts.some((text) => text?.toLowerCase().includes(wanted.toLowerCase()));
+  !wanted || texts.some((text) => text != null && plain(text).includes(plain(wanted)));
 
 type Key = string | number | null;
 

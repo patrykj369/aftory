@@ -94,6 +94,8 @@ Wszystkie są wyłączone, dopóki nie ustawisz ich w `.env`. Każde ustawienie 
 
 **Publiczny formularz za kolejnym proxy.** Limit 5 zgłoszeń na godzinę liczy się dla adresu, który widzi kontener `web`. Za Twoim proxy albo NAT jest to jeden adres dla wszystkich: ogranicz ruch tam i podnieś `AFTORY_PUBLIC_REPORTS_PER_HOUR` oraz `AFTORY_PUBLIC_REPORT_VIEWS_PER_MINUTE`.
 
+**Logowanie za kolejnym proxy.** Limit prób hasła (`AFTORY_PASSWORD_ATTEMPTS_PER_MINUTE`, domyślnie 30) też liczy się dla adresu. Za Twoim proxy dzielą go wszyscy: w większej firmie go podnieś, żeby pomyłki jednej osoby nie zatrzymywały innych.
+
 **AI.** Aftory działa w pełni bez niego. Ty decydujesz, co jest możliwe na tym serwerze, a każda organizacja wybiera potem sama. Dla modelu na własnej maszynie ustaw `AFTORY_AI_LOCAL_*` i jego sieć (`AFTORY_AI_LOCAL_NETWORKS`). Usługi zewnętrzne działają tylko pod adresami z `AFTORY_AI_EXTERNAL_ENDPOINT_1` do `_3`, z kluczem organizacji, miesięcznym limitem i jej zgodą na wysyłane kategorie danych.
 
 **Ustawienia, których nie ma w `.env`,** wpisz do `advanced.env` ([RUNBOOK.pl.md](RUNBOOK.pl.md) §5).

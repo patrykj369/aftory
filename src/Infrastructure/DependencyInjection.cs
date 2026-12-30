@@ -130,6 +130,7 @@ public static class DependencyInjection
         services.AddScoped<IOutboxHandler, Findings.ReviewOnSbomRevision>();
         services.AddScoped<IOutboxHandler, Findings.ReviewOnFindingNotReported>();
         services.AddScoped<Evidence.SourceRegistry>();
+        services.AddSingleton<Platform.DeniedAccess>();
         services.AddScoped<Evidence.SourceAuthenticator>();
         services.AddScoped<Evidence.SourceDirectory>();
         services.AddScoped<Evidence.EvidencePolicies>();

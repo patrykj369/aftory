@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
+using Aftory.Domain.Advisories;
 using Aftory.Domain.CustomerScans;
 using Aftory.Domain.Evidence;
 using Aftory.Domain.Findings;
@@ -42,9 +43,21 @@ public sealed record AnsweredScan(IReadOnlyList<RowAnswer> Rows, IReadOnlyList<S
 /// </summary>
 public sealed class ScanAnswers(AftoryDbContext db, Exposure exposure, JoinedVulnerabilities joined, IClock clock)
 {
-    public const int MaxInstallations = 500;
+    public const int MaxInstallations = 2000;
 
-    private sealed record Site(InstallationExposure Exposure, IReadOnlyList<Guid>? OnRecord, string? Unclear);
+    /// <summary>How many installations a row carries: enough to start from, while thousands of rows times all of them would be a file of its own.</summary>
+    public const int NamedInstallations = 20;
+
+    private sealed record Site(InstallationExposure Exposure, IReadOnlyList<Guid>? OnRecord, string? Unclear)
+    {
+        /// <summary>Whether what is on record was also measured now.</summary>
+        public bool MeasuredNow { get; } = Exposure.Nodes.All(n => n.Evidence.Result.State is NodeEvidenceState.VerifiedObservation or NodeEvidenceState.Decommissioned);
+
+        /// <summary>All that a verdict about an unknown vulnerability depends on.</summary>
+        public string Shape => _shape ??= $"{Unclear}|{MeasuredNow}|{string.Join(',', OnRecord ?? [])}";
+
+        private string? _shape;
+    }
 
     /// <summary>The libraries of the releases, and those that resemble a scanned name: asked once per name and release.</summary>
     private sealed class Shipped(Dictionary<Guid, List<(IReadOnlyList<string> Words, string? Version)>> listed)
@@ -66,23 +79,27 @@ public sealed class ScanAnswers(AftoryDbContext db, Exposure exposure, JoinedVul
         }
     }
 
-    private sealed record Found(IReadOnlyList<Guid> Primaries, string? Name, string? KnownAs);
+    /// <summary><c>Reported</c>: the releases for which a scanner of ours, or a match of a public advisory, already names it.</summary>
+    private sealed record Found(IReadOnlyList<Guid> Primaries, string? Name, string? KnownAs, IReadOnlySet<Guid> Reported);
 
     public async Task<AnsweredScan> AnswerAsync(Guid customerId, Guid? productId, IReadOnlyList<ScanRow> rows, IReadOnlyDictionary<int, string> notes, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(rows);
         ArgumentNullException.ThrowIfNull(notes);
-        var ids = await exposure.InstallationsInScopeAsync(productId, customerId, MaxInstallations, ct);
+        var ids = await exposure.InstallationsInScopeAsync(productId, customerId, MaxInstallations + 1, ct);
+        var more = ids.Count > MaxInstallations;
+        ids = [.. ids.Take(MaxInstallations)];
         // One reading of the evidence serves every row: the engine is asked about a vulnerability nobody has assessed.
         var measured = await exposure.EvaluateSupposedAsync(Guid.Empty, new Dictionary<Guid, EffectiveAssessment>(), ids, ct);
         var sites = await SitesAsync(measured, ct);
-        var found = await FindAsync(rows, ct);
+        var onRecord = sites.SelectMany(s => s.OnRecord ?? []).Distinct().ToList();
+        var found = await FindAsync(rows, onRecord, ct);
         var primaries = found.Values.SelectMany(f => f.Primaries).Distinct().ToList();
         var assessments = await joined.AssessmentsAsync(primaries, null, ct);
         var releases = await ReleasesAsync(sites, assessments.Keys.Select(k => k.ReleaseId), ct);
-        var shipped = await ShippedAsync([.. sites.SelectMany(s => s.OnRecord ?? []).Distinct()], ct);
+        var shipped = await ShippedAsync(onRecord, ct);
 
-        var answers = rows.ToDictionary(r => r.Number, r => ScanAnswerRules.Combine([.. sites.Select(s => Verdict(s, r, found[r.Number], assessments, shipped))]));
+        var answers = rows.ToDictionary(r => r.Number, r => ScanAnswerRules.Combine(Verdicts(sites, r, found[r.Number], assessments, shipped), more));
         var (targets, updates) = Targets(rows, answers, found, assessments, releases);
         return new([.. rows.Select(r => Describe(r, answers[r.Number], found[r.Number], targets.GetValueOrDefault(r.Number) ?? [], assessments, releases,
             notes.GetValueOrDefault(r.Number)))], updates, ids.Count, measured.Count > 0 ? measured[0].EvaluatedAt : clock.UtcNow);
@@ -127,7 +144,7 @@ public sealed class ScanAnswers(AftoryDbContext db, Exposure exposure, JoinedVul
     }
 
     /// <summary>The records behind each row's identifiers, and when there is none, one that a scanner of ours lists the identifier for.</summary>
-    private async Task<Dictionary<int, Found>> FindAsync(IReadOnlyList<ScanRow> rows, CancellationToken ct)
+    private async Task<Dictionary<int, Found>> FindAsync(IReadOnlyList<ScanRow> rows, List<Guid> releases, CancellationToken ct)
     {
         var names = rows.SelectMany(r => r.Ids).Distinct().ToList();
         var known = await db.Vulnerabilities.AsNoTracking().Where(v => names.Contains(v.Identifier)).ToDictionaryAsync(v => v.Identifier, v => v.Id, ct);
@@ -138,10 +155,23 @@ public sealed class ScanAnswers(AftoryDbContext db, Exposure exposure, JoinedVul
         var aliases = missing.Count == 0 ? [] : (await db.Findings.AsNoTracking().Where(f => f.Aliases.Any(a => missing.Contains(a)))
                 .Join(db.Vulnerabilities, f => f.VulnerabilityId, v => v.Id, (f, v) => new { v.Identifier, f.Aliases }).ToListAsync(ct))
             .SelectMany(x => x.Aliases.Select(a => (Alias: a, x.Identifier))).GroupBy(x => x.Alias).ToDictionary(g => g.Key, g => g.Min(x => x.Identifier)!, StringComparer.Ordinal);
+        // By the number, whatever the library is called: a name the SBOM writes another way must not turn a known finding into "not ours".
+        var records = groups.Values.SelectMany(g => g.Ids).Distinct().ToList();
+        var primaryOf = groups.Values.SelectMany(g => g.Ids.Select(id => (Id: id, g.PrimaryId))).Distinct().ToDictionary(x => x.Id, x => x.PrimaryId);
+        var reported = (await db.Findings.AsNoTracking().Where(f => releases.Contains(f.ReleaseId) && records.Contains(f.VulnerabilityId))
+                .Select(f => new { f.VulnerabilityId, f.ReleaseId }).Distinct().ToListAsync(ct))
+            .ToLookup(f => primaryOf[f.VulnerabilityId], f => f.ReleaseId);
+        var matched = (await (from m in db.AdvisoryMatches.AsNoTracking()
+                              where releases.Contains(m.ReleaseId) && m.State != AdvisoryMatchState.Dismissed && m.State != AdvisoryMatchState.Resolved
+                              join a in db.Advisories on m.AdvisoryId equals a.Id
+                              where names.Contains(a.Identifier) || a.Aliases.Any(x => names.Contains(x))
+                              select new { m.ReleaseId, a.Identifier, a.Aliases }).ToListAsync(ct))
+            .SelectMany(m => m.Aliases.Append(m.Identifier).Select(i => (Id: i, m.ReleaseId))).ToLookup(x => x.Id, x => x.ReleaseId, StringComparer.Ordinal);
         return rows.ToDictionary(r => r.Number, r =>
         {
             var own = r.Ids.Where(known.ContainsKey).Select(i => groups[known[i]].PrimaryId).Distinct().ToList();
-            return new Found(own, own.Count > 0 ? primaryNames[own[0]] : null, own.Count > 0 ? null : r.Ids.Select(i => aliases.GetValueOrDefault(i)).FirstOrDefault(a => a is not null));
+            return new Found(own, own.Count > 0 ? primaryNames[own[0]] : null, own.Count > 0 ? null : r.Ids.Select(i => aliases.GetValueOrDefault(i)).FirstOrDefault(a => a is not null),
+                own.SelectMany(p => reported[p]).Concat(r.Ids.SelectMany(i => matched[i])).ToHashSet());
         });
     }
 
@@ -161,10 +191,35 @@ public sealed class ScanAnswers(AftoryDbContext db, Exposure exposure, JoinedVul
         var revisions = (await db.SbomRevisions.AsNoTracking().Where(r => releaseIds.Contains(r.ReleaseId)).Select(r => new { r.Id, r.ReleaseId, r.Revision }).ToListAsync(ct))
             .GroupBy(r => r.ReleaseId).ToDictionary(g => g.MaxBy(r => r.Revision)!.Id, g => g.Key);
         var ids = revisions.Keys.ToList();
-        var listed = (await db.SbomComponents.AsNoTracking().Where(c => ids.Contains(c.RevisionId)).Select(c => new { c.RevisionId, c.Name, c.Version }).ToListAsync(ct))
-            .Concat(await db.SbomPlatformComponents.AsNoTracking().Where(c => ids.Contains(c.RevisionId)).Select(c => new { c.RevisionId, c.Name, c.Version }).ToListAsync(ct))
+        var listed = (await db.SbomComponents.AsNoTracking().Where(c => ids.Contains(c.RevisionId)).Select(c => new { c.RevisionId, c.Name, c.Version, c.Group, c.Purl }).ToListAsync(ct))
+            .Concat(await db.SbomPlatformComponents.AsNoTracking().Where(c => ids.Contains(c.RevisionId)).Select(c => new { c.RevisionId, c.Name, c.Version, Group = (string?)null, Purl = (string?)null }).ToListAsync(ct))
             .ToLookup(c => c.RevisionId);
-        return new(revisions.ToDictionary(r => r.Value, r => listed[r.Key].Select(c => (ScanAnswerRules.Words(c.Name), c.Version)).ToList()));
+        return new(revisions.ToDictionary(r => r.Value, r => listed[r.Key].Select(c => (ScanAnswerRules.Words(c.Name, c.Group, c.Purl), c.Version)).ToList()));
+    }
+
+    /// <summary>
+    /// The verdict of every installation. A row nobody has a record for depends only on what is on record at an installation, and
+    /// most rows are such: installations with the same versions then share one verdict, so a large customer does not wait.
+    /// </summary>
+    private static List<SiteVerdict> Verdicts(List<Site> sites, ScanRow row, Found found,
+        IReadOnlyDictionary<(Guid VulnerabilityId, Guid ReleaseId), EffectiveAssessment> assessments, Shipped shipped)
+    {
+        if (found.Primaries.Count > 0)
+        {
+            return [.. sites.Select(s => Verdict(s, row, found, assessments, shipped))];
+        }
+
+        var same = new Dictionary<string, SiteVerdict>(StringComparer.Ordinal);
+        return [.. sites.Select(s =>
+        {
+            if (!same.TryGetValue(s.Shape, out var verdict))
+            {
+                same[s.Shape] = verdict = Verdict(s, row, found, assessments, shipped);
+            }
+
+            var installation = s.Exposure.Installation.Installation;
+            return verdict with { InstallationId = installation.Id, InstallationExternalId = installation.ExternalId, ProductId = installation.ProductId };
+        })];
     }
 
     private static SiteVerdict Verdict(Site site, ScanRow row, Found found, IReadOnlyDictionary<(Guid VulnerabilityId, Guid ReleaseId), EffectiveAssessment> assessments,
@@ -228,14 +283,18 @@ public sealed class ScanAnswers(AftoryDbContext db, Exposure exposure, JoinedVul
             return Say(ScanAnswerKind.Checking, versions, false, ScanCheckReasons.IdentifierNotConfirmed);
         }
 
+        if (versions.Any(found.Reported.Contains))
+        {
+            return Say(ScanAnswerKind.Checking, versions, false, ScanCheckReasons.NotAssessed);
+        }
+
         // Nobody has assessed it. What can still be told is whether the library is in the product at all.
         if (row.Component is { } component && versions.All(shipped.Knows))
         {
             var similar = versions.SelectMany(v => shipped.Similar(v, component)).ToList();
-            var measuredNow = site.Exposure.Nodes.All(n => n.Evidence.Result.State is NodeEvidenceState.VerifiedObservation or NodeEvidenceState.Decommissioned);
             if (similar.Count == 0)
             {
-                return Say(ScanAnswerKind.NotIncluded, versions, measuredNow);
+                return Say(ScanAnswerKind.NotIncluded, versions, site.MeasuredNow);
             }
 
             if (row.Version is not null && similar.Count > 0 && similar.All(v => v is not null && v != row.Version))
@@ -296,7 +355,7 @@ public sealed class ScanAnswers(AftoryDbContext db, Exposure exposure, JoinedVul
         var substance = kind == ScanAnswerKind.Checking ? "" : string.Join('|', string.Join(',', versions.Select(v => v.Name)), string.Join(',', to.Select(v => v.Name)),
             answer.Partial ? string.Join(',', answer.Sites.Select(s => s.InstallationExternalId).Order(StringComparer.Ordinal)) : "", answer.OthersOpen ? "open" : "");
         return new(row, kind, answer.Reason, answer.Confirmed, Words("en"), Words("pl"), found.Name, found.KnownAs, versions, to,
-            [.. answer.Sites.Select(s => new ScanInstallation(s.InstallationId, s.InstallationExternalId))], basis, note, substance);
+            [.. answer.Sites.Take(NamedInstallations).Select(s => new ScanInstallation(s.InstallationId, s.InstallationExternalId))], basis, note, substance);
     }
 }
 

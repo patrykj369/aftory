@@ -65,10 +65,18 @@ public sealed class AiProviderProfile
     /// <summary>Overrides <see cref="AiOptions.TimeoutSeconds"/> for this adapter, e.g. a slow CPU model.</summary>
     public int? TimeoutSeconds { get; set; }
 
-    /// <summary>Most tokens the model may write (num_predict / max_tokens / maxOutputTokens).</summary>
-    public int MaxOutputTokens { get; set; } = 1024;
+    /// <summary>
+    /// Most tokens the model may write (num_predict / max_tokens / maxOutputTokens). Without a value 1024 for a server of one's own
+    /// and 8192 for the external services, whose models count what they think before they answer.
+    /// </summary>
+    public int? MaxOutputTokens { get; set; }
 
-    public double Temperature { get; set; }
+    public int EffectiveMaxOutputTokens => MaxOutputTokens ?? (EffectiveLocation == AiProviderLocation.External ? 8192 : 1024);
+
+    /// <summary>Without a value 0 for a server of one's own; the external services are not sent any, because their newer models refuse it.</summary>
+    public double? Temperature { get; set; }
+
+    public double? EffectiveTemperature => Temperature ?? (EffectiveLocation == AiProviderLocation.External ? null : 0);
 
     public AiProviderLocation EffectiveLocation =>
         AiProviderTypes.AlwaysExternal(Type) || string.Equals(Location, "external", StringComparison.OrdinalIgnoreCase)

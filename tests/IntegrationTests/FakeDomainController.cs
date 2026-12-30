@@ -21,7 +21,7 @@ internal sealed class FakeDomainController : IAsyncDisposable
     public const string Domain = "firma.test";
     private const string BaseName = "DC=firma,DC=test";
 
-    public sealed record Person(string Account, string Password, Guid Id, string? DisplayName, string? Mail, string[] Groups, string NetBios = "FIRMA");
+    public sealed record Person(string Account, string Password, Guid Id, string? DisplayName, string? Mail, string[] Groups, string NetBios = "FIRMA", string? PrincipalName = null);
 
     private readonly TcpListener _listener = new(IPAddress.Loopback, 0);
     private readonly CancellationTokenSource _stop = new();
@@ -186,6 +186,8 @@ internal sealed class FakeDomainController : IAsyncDisposable
             {
                 attributes["mail"] = Utf8(bound.Mail);
             }
+
+            attributes["userPrincipalName"] = Utf8(bound.PrincipalName ?? $"{bound.Account}@{Domain}");
 
             yield return (DistinguishedName(bound), attributes);
         }

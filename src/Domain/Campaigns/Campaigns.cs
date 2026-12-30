@@ -11,6 +11,9 @@ public enum CampaignStatus
     VerifiedClosed = 2,
     ClosedWithExceptions = 3,
     Reopened = 4,
+
+    /// <summary>Closed with every installation taken out of the scope, so nothing was verified (docs/35 §3).</summary>
+    ClosedWithoutScope = 5,
 }
 
 /// <summary>

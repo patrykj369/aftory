@@ -48,7 +48,8 @@ public sealed class ProductRegistry(AftoryDbContext db, ITenantScope scope, Audi
         if (!string.IsNullOrWhiteSpace(search))
         {
             var pattern = SqlPattern.Holding(search);
-            all = all.Where(p => EF.Functions.ILike(p.Name, pattern, SqlPattern.Escape) || EF.Functions.ILike(p.ExternalId, pattern, SqlPattern.Escape));
+            var plain = SqlPattern.Plain(pattern);
+            all = all.Where(p => EF.Functions.ILike(SqlPattern.Plain(p.Name), plain, SqlPattern.Escape) || EF.Functions.ILike(p.ExternalId, pattern, SqlPattern.Escape));
         }
 
         var query = all;

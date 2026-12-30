@@ -24,7 +24,7 @@ export type ClosureClient = Pick<
 /** Closing a campaign and accepting a risk are security decisions (FR-063). */
 export const canDecide = (tenant: Membership) => hasAnyRole(tenant, 'administrator', 'security-manager');
 
-const closedStatuses = ['verified_closed', 'closed_with_exceptions'];
+const closedStatuses = ['verified_closed', 'closed_with_exceptions', 'closed_without_scope'];
 
 export const isClosed = (detail: Detail) => closedStatuses.includes(detail.campaign.status);
 

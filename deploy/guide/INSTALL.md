@@ -94,6 +94,8 @@ All of them are off until you set them in `.env`. The file explains every settin
 
 **The public form behind another proxy.** The limit of 5 reports an hour counts per address that the `web` container sees. Behind your own proxy or NAT that is one address for everybody: limit the traffic there, and raise `AFTORY_PUBLIC_REPORTS_PER_HOUR` and `AFTORY_PUBLIC_REPORT_VIEWS_PER_MINUTE`.
 
+**Signing in behind another proxy.** The limit on password attempts (`AFTORY_PASSWORD_ATTEMPTS_PER_MINUTE`, 30 by default) counts per address in the same way. Behind your own proxy everybody shares it: raise it for a larger company, so that one person's mistakes do not make others wait.
+
 **AI.** Aftory works fully without it. You decide what is possible on this server; each organisation then chooses for itself. For a model on your own machine, set `AFTORY_AI_LOCAL_*` and the network it is in (`AFTORY_AI_LOCAL_NETWORKS`). Outside services work only at the addresses in `AFTORY_AI_EXTERNAL_ENDPOINT_1` to `_3`, with the organisation's own key, a monthly limit, and its consent to the categories of data that are sent.
 
 **Settings without a name in `.env`** go into `advanced.env` ([RUNBOOK.md](RUNBOOK.md) §5).

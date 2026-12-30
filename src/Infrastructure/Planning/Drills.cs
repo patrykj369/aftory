@@ -159,7 +159,8 @@ public sealed class Drills(AftoryDbContext db, Exposure exposure, CompanyPlanner
         if (text is not null)
         {
             var pattern = SqlPattern.Holding(text);
-            query = query.Where(x => EF.Functions.ILike(x.Name, pattern, SqlPattern.Escape) || EF.Functions.ILike(x.Purl, pattern, SqlPattern.Escape));
+            var plain = SqlPattern.Plain(pattern);
+            query = query.Where(x => EF.Functions.ILike(SqlPattern.Plain(x.Name), plain, SqlPattern.Escape) || EF.Functions.ILike(x.Purl, pattern, SqlPattern.Escape));
         }
 
         var ordered = query.OrderBy(x => x.Name).ThenBy(x => x.ReleaseId).ThenBy(x => x.Purl);

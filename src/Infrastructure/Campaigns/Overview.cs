@@ -63,7 +63,7 @@ public sealed class Overview(AftoryDbContext db, CampaignClosure closure, Integr
             var (view, check, _) = found;
 
             var closed = CampaignClosure.IsClosed(view.Campaign.Status);
-            var review = closed && (!check.Holds || (view.Campaign.Status == CampaignStatus.VerifiedClosed && check.Result != CampaignStatus.VerifiedClosed));
+            var review = closed && !CampaignClosure.StillHolds(view.Campaign.Status, check);
             if (closed && !review)
             {
                 continue;

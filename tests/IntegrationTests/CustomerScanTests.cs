@@ -6,6 +6,7 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json.Nodes;
 using Aftory.Domain.Identity;
+using Aftory.Infrastructure.CustomerScans;
 using Aftory.Infrastructure.InstalledBase;
 using Aftory.Infrastructure.Platform;
 using Microsoft.Extensions.DependencyInjection;
@@ -276,5 +277,59 @@ public class CustomerScanTests(PostgresApiFactory factory) : IClassFixture<Postg
         Assert.Equal(HttpStatusCode.BadRequest, (await lab.Operator.PutAsJsonAsync(U($"customer-scans/{id}/notes"), new { row = 1, text = new string('x', 1001) })).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, (await lab.Operator.DeleteAsync(U($"customer-scans/{id}"))).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await lab.Operator.GetAsync(U($"customer-scans/{id}"))).StatusCode);
+    }
+
+    [Fact]
+    public async Task A_vulnerability_our_own_scanner_reported_is_never_called_absent_whatever_the_library_is_called()
+    {
+        var lab = await LabAsync();
+        var b101 = lab.Releases["lab-app-b101"];
+        var sbom = """{"bomFormat":"CycloneDX","specVersion":"1.6","version":2,"components":[{"type":"library","group":"org.bouncycastle","name":"bcprov-jdk18on","version":"1.77","purl":"pkg:maven/org.bouncycastle/bcprov-jdk18on@1.77"},{"type":"library","name":"Acme.Json","version":"1.2.0"}]}""";
+        Assert.Equal(HttpStatusCode.Accepted, (await lab.Admin.PostAsync(U($"releases/{b101}/sbom-imports"), new StringContent(sbom, Encoding.UTF8, "application/vnd.cyclonedx+json"))).StatusCode);
+        await DrainAsync();
+        var doc = JsonNode.Parse(Fixture("findings", "findings-import-b101.json"))!.AsObject();
+        doc["importId"] = "own-scanner";
+        doc["findings"] = new JsonArray(new JsonObject
+        {
+            ["vulnerabilityId"] = "CVE-2024-29857",
+            ["severity"] = "high",
+            ["component"] = new JsonObject { ["purl"] = "pkg:maven/org.bouncycastle/bcprov-jdk18on@1.77", ["name"] = "bcprov-jdk18on", ["version"] = "1.77" },
+        });
+        Assert.Equal(HttpStatusCode.Accepted, (await lab.Admin.PostAsync(U($"releases/{b101}/finding-imports"), new StringContent(doc.ToJsonString(), Encoding.UTF8, "application/json"))).StatusCode);
+        await DrainAsync();
+
+        const string list = "CVE,Package,Installed version\nCVE-2024-29857,Legion crypto,1.77\nCVE-2024-29858,Bouncy Castle,1.77\nCVE-2024-29859,Legion crypto,1.77\n";
+        var scan = await Json(await lab.Viewer.GetAsync(U($"customer-scans/{await AddAsync(lab.Operator, lab.Customers["a"], list)}")));
+
+        Assert.Equal(["checking:not_assessed", "checking:not_assessed", "not_included"], Kinds(scan));
+    }
+
+    [Fact]
+    public async Task A_customer_with_more_installations_than_one_reply_reads_is_told_so_instead_of_good_news()
+    {
+        var lab = await LabAsync();
+        await factory.ExecuteAsOwnerAsync($"""
+            INSERT INTO aftory.installations SELECT (jsonb_populate_record(i, jsonb_build_object('id', gen_random_uuid(), 'external_id', 'many-' || g))).*
+              FROM aftory.installations i, generate_series(1, {ScanAnswers.MaxInstallations}) g WHERE i.tenant_id = '{lab.Tenant}' AND i.external_id = 'lab-cust-a-prod'
+            """);
+
+        var scan = await Json(await lab.Viewer.GetAsync(U($"customer-scans/{await AddAsync(lab.Operator, lab.Customers["a"], "CVE,Package,Installed version\nCVE-2026-29999,Unknown thing,1.0\n")}")));
+
+        Assert.StartsWith("checking:", Assert.Single(Kinds(scan)), StringComparison.Ordinal);
+        Assert.Equal(ScanAnswers.MaxInstallations, N(scan["installations"]));
+    }
+
+    [Fact]
+    public async Task Lists_find_a_name_typed_without_Polish_marks()
+    {
+        var adminId = await factory.UserAsync("admin");
+        var admin = await factory.SessionAsync(adminId, await factory.TenantAsync(adminId));
+        await New(admin, "customers", new { externalId = "c-1", name = "Szpital Świerk" });
+        await New(admin, "products", new { externalId = "p-1", name = "Żółty Łącznik" });
+
+        foreach (var (path, typed) in new[] { ("customers", "swierk"), ("customers", "ŚWIERK"), ("products", "zolty lacznik"), ("products", "Żółty") })
+        {
+            Assert.Single((await Json(await admin.GetAsync(U($"{path}?q={Uri.EscapeDataString(typed)}"))))["items"]!.AsArray());
+        }
     }
 }

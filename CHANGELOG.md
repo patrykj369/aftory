@@ -3,7 +3,21 @@
 
 Release notes shown in the application (Settings → Version and changes) and shipped in every release bundle. Each version
 has a heading `## <version> (<YYYY-MM-DD>)`, or `## Unreleased` for work not yet in a release, then the items in English
-(`### en`) and in Polish (`### pl`), one `- ` line per change, written for the people who use and run Aftory.
+(`### en`)- Customer scans: a reply no longer says a library is not in the product when your own scanner reported the same vulnerability there under another name. Up to 2000 installations of a customer are read, and when there are more, Aftory says so.
+- A campaign with no installation left in scope now closes as "Closed, nothing in scope" instead of verified.
+- Sending a skipped webhook delivery again now really sends it.
+- The search field of every list ignores accents too: "swierk" finds "Świerk".
+- AI: newer models of outside services answer again. Aftory no longer sends them a temperature unless you set one.
+- A flood of requests without a valid token no longer fills the audit trail: after ten entries the rest is counted in one.
+- Windows domain: a person's two sign-in names now share one limit of four wrong passwords in 15 minutes.
+ and in Polish (`### pl`)- Skany klientów: odpowiedź nie mówi już, że biblioteki nie ma w produkcie, gdy Twój skaner zgłosił w nim tę samą podatność pod inną nazwą. Aftory czyta do 2000 instalacji klienta, a gdy jest ich więcej, mówi o tym.
+- Kampania bez żadnej instalacji w zakresie zamyka się teraz jako „Zamknięta, nic w zakresie”, a nie jako zweryfikowana.
+- Ponowne wysłanie pominiętej wiadomości webhooka naprawdę ją wysyła.
+- Pole szukania na każdej liście też nie zważa na polskie znaki: „swierk” znajduje „Świerk”.
+- AI: nowsze modele usług zewnętrznych znów odpowiadają. Aftory nie wysyła im temperatury, jeśli jej nie ustawisz.
+- Zalew żądań bez ważnego tokenu nie zapycha już dziennika audytu: po dziesięciu wpisach reszta jest policzona w jednym.
+- Domena Windows: dwa loginy jednej osoby mają teraz wspólny limit czterech błędnych haseł na 15 minut.
+, one `- ` line per change, written for the people who use and run Aftory.
 `scripts/release.sh <version>` refuses to build a bundle without a dated section for that version. Plain text only:
 the application shows it as text, never as HTML. Format and rules: docs/49 §6a.
 

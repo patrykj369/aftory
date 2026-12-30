@@ -46,7 +46,7 @@ Eksporty (CSV ekspozycji, raporty kampanii i floty, pakiety dowodów) są GET, w
 | `api_token.created` | Wydanie: nazwa, prefiks, zakres, data wygaśnięcia |
 | `api_token.used` | **Każde** wpuszczone żądanie: metoda i wzorzec ścieżki (bez parametrów zapytania) |
 | `access.denied` | Token na ścieżce zapisu albo sesji (`api_token_read_only`), rola spoza zestawu ścieżki (`missing_role`, jak dla sesji) |
-| `api_token.denied` | Token odwołany albo wygasły (w organizacji tokenu), nieznany albo źle zbudowany (bez organizacji) |
+| `api_token.denied` | Token odwołany albo wygasły (w organizacji tokenu), nieznany albo źle zbudowany (bez organizacji). Pierwsze 10 odmów jednego rodzaju (powód i token) w 10 minut to osobne wpisy, dalsze są liczone i trafiają do jednego wpisu z `more` i `since` (PSCP-171) |
 | `api_token.revoked` | Odwołanie: przez właściciela, administratora albo z członkostwem |
 
 Sam token nie trafia do audytu, logów ani odpowiedzi poza wydaniem (T-SEC-04 w `CrossTenantSweepTests` szuka go we wszystkich wierszach i logach). `last_used_at` aktualizowane najwyżej raz na minutę; pełną historię ma audyt.

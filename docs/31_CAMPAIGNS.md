@@ -6,7 +6,7 @@ Status: zaimplementowane w PSCP-030, do akceptacji w PR. Spełnia FR-060 (kampan
 
 ## Zasada
 
-Kampania koordynuje pracę, ale nigdy nie ustala stanu bezpieczeństwa. Stan każdej instalacji w kampanii jest liczony przy odczycie tym samym algorytmem co widok instalacji i lista wpływu (docs/29, docs/30). Status kampanii (`open`, `verified_closed`, `closed_with_exceptions`, `reopened`) jest statusem przepływu pracy. Zamknięcie i ponowne otwarcie opisuje [docs/35](35_CAMPAIGN_CLOSURE.md). Zakończenie zadania nie jest dowodem.
+Kampania koordynuje pracę, ale nigdy nie ustala stanu bezpieczeństwa. Stan każdej instalacji w kampanii jest liczony przy odczycie tym samym algorytmem co widok instalacji i lista wpływu (docs/29, docs/30). Status kampanii (`open`, `verified_closed`, `closed_with_exceptions`, `closed_without_scope`, `reopened`) jest statusem przepływu pracy. Zamknięcie i ponowne otwarcie opisuje [docs/35](35_CAMPAIGN_CLOSURE.md). Zakończenie zadania nie jest dowodem.
 
 ## Tworzenie
 

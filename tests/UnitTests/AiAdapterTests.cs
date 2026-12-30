@@ -43,7 +43,7 @@ public class AiAdapterTests
     private static HttpResponseMessage Ok(string json) => new(HttpStatusCode.OK) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
 
     private static AiProviderProfile Profile(string type, string url, bool withKey = true, string? apiVersion = null) =>
-        new() { Name = $"{type.Replace('_', '-')}-test", Type = type, BaseUrl = url, Model = "m-1", ApiKey = withKey ? Key : null, ApiVersion = apiVersion, MaxOutputTokens = 256 };
+        new() { Name = $"{type.Replace('_', '-')}-test", Type = type, BaseUrl = url, Model = "m-1", ApiKey = withKey ? Key : null, ApiVersion = apiVersion, MaxOutputTokens = 256, Location = type == "ollama" ? null : "external" };
 
     private static (IAiProvider Provider, Recorder Recorder) Adapter(AiProviderProfile profile, Func<HttpRequestMessage, HttpResponseMessage> answer)
     {
@@ -71,6 +71,7 @@ public class AiAdapterTests
         Assert.False(json["stream"]!.GetValue<bool>());
         Assert.Equal("object", json["format"]!["type"]!.GetValue<string>());
         Assert.Equal(256, json["options"]!["num_predict"]!.GetValue<int>());
+        Assert.Equal(0, json["options"]!["temperature"]!.GetValue<double>());
         var system = json["messages"]![0]!["content"]!.GetValue<string>();
         var data = json["messages"]![1]!["content"]!.GetValue<string>();
         Assert.Contains("connection test", system, StringComparison.Ordinal);
@@ -96,6 +97,7 @@ public class AiAdapterTests
         var json = JsonNode.Parse(body)!;
         Assert.Equal(format, json["response_format"]!["type"]!.GetValue<string>());
         Assert.Equal(256, json[limit]!.GetValue<int>());
+        Assert.Null(json["temperature"]);
         Assert.Equal(["system", "user"], json["messages"]!.AsArray().Select(m => m!["role"]!.GetValue<string>()));
     }
 
@@ -113,6 +115,9 @@ public class AiAdapterTests
         Assert.Equal("https://acme.openai.azure.com/openai/deployments/m-1/chat/completions?api-version=2024-10-21",
             seenDated.Seen[0].Request.RequestUri!.ToString());
         Assert.Null(JsonNode.Parse(seenDated.Seen[0].Body)!["model"]);
+        // Reasoning models refuse max_tokens; the dated versions from before them know nothing else.
+        Assert.Equal(256, JsonNode.Parse(seenV1.Seen[0].Body)!["max_completion_tokens"]!.GetValue<int>());
+        Assert.Equal(256, JsonNode.Parse(seenDated.Seen[0].Body)!["max_tokens"]!.GetValue<int>());
         Assert.All([seenV1.Seen[0].Request, seenDated.Seen[0].Request], r =>
         {
             Assert.Equal(Key, Header(r, "api-key"));
@@ -136,6 +141,27 @@ public class AiAdapterTests
         Assert.Contains("SCHEMA", json["system"]!.GetValue<string>(), StringComparison.Ordinal);
         Assert.Equal("user", Assert.Single(json["messages"]!.AsArray())!["role"]!.GetValue<string>());
         Assert.Equal(256, json["max_tokens"]!.GetValue<int>());
+        Assert.Null(json["temperature"]);
+    }
+
+    [Theory]
+    [InlineData("anthropic")]
+    [InlineData("openai")]
+    [InlineData("openai_compatible")]
+    [InlineData("azure_openai")]
+    [InlineData("gemini")]
+    public async Task An_outside_model_gets_a_temperature_only_when_the_operator_set_one(string type)
+    {
+        foreach (var temperature in new double?[] { null, 0.2 })
+        {
+            var profile = Profile(type, "https://models.example.test");
+            profile.Temperature = temperature;
+            var (provider, seen) = Adapter(profile, _ => Ok("{}"));
+            await Assert.ThrowsAnyAsync<Exception>(() => provider.CompleteAsync(Request(), CancellationToken.None));
+
+            Assert.Equal(temperature is not null, Assert.Single(seen.Seen).Body.Contains("\"temperature\":0.2", StringComparison.Ordinal));
+            Assert.Equal(temperature is not null, seen.Seen[0].Body.Contains("temperature", StringComparison.Ordinal));
+        }
     }
 
     [Fact]

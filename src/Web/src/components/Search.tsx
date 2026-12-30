@@ -2,6 +2,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import type { Membership } from '../api/identity';
 import { minSearchLength, searchRecords, type FoundRecord, type RecordKind, type SearchResult } from '../api/search';
+import { plain } from './listOrder';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
 import { menu, sees, settings, settingsEntry } from '../navigation';
@@ -51,14 +52,6 @@ interface Group {
   label: string;
   rows: Row[];
 }
-
-/** Without case and without the marks of Polish letters, so "zgloszenia" finds "Zgłoszenia". */
-const plain = (text: string) =>
-  text
-    .toLowerCase()
-    .replaceAll('ł', 'l')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '');
 
 /** Opens with the button in the top bar, Ctrl+K (⌘K) or "/" from any screen (PSCP-139, docs/63 §14). */
 export function Search({ tenant, find = searchRecords, delayMs = 180 }: { tenant: Membership; find?: typeof searchRecords; delayMs?: number }) {

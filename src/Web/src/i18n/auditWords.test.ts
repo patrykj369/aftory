@@ -11,7 +11,7 @@ const files = (dir: string): string[] =>
 const source = ['Api', 'Infrastructure', 'Worker'].flatMap((p) => files(join(process.cwd(), '..', p))).map((f) => readFileSync(f, 'utf8'));
 
 /** The arguments of every audit call, cut at the end of the statement. */
-const calls = source.flatMap((text) => [...text.matchAll(/(?:audit|AuditLog>\(\))\s*\.(?:Add|AppendAsync)\(([^;]*);/g)].map((m) => m[1] ?? ''));
+const calls = source.flatMap((text) => [...text.matchAll(/(?:(?:audit|AuditLog>\(\))\s*\.(?:Add|AppendAsync)\(|denied\.RecordAsync\(audit, )([^;]*);/g)].map((m) => m[1] ?? ''));
 
 /** Codes put together from parts: units of the installed base, states of a source, Jira links, ends of an AI task, e-mailed links. */
 const composed = [

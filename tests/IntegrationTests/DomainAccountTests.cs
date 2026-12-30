@@ -131,7 +131,7 @@ public class DomainAccountTests(DomainApiFactory factory) : IClassFixture<Domain
     }
 
     [Fact]
-    public async Task Wrong_empty_or_too_many_passwords_are_refused_and_the_domain_is_asked_five_times_at_most()
+    public async Task Wrong_empty_or_too_many_passwords_are_refused_and_the_domain_is_asked_four_times_at_most()
     {
         var jan = factory.Controller.Add(Account("jan"), Windows);
         var client = factory.CreateBrowserClient();
@@ -312,5 +312,24 @@ public class DomainAccountTests(DomainApiFactory factory) : IClassFixture<Domain
             factory.Services.GetRequiredService<Aftory.Domain.Time.IClock>(), Microsoft.Extensions.Logging.Abstractions.NullLogger<DomainDirectory>.Instance);
 
         Assert.Equal(DomainAnswer.Unavailable, (await directory.CheckAsync("jan", Windows, CancellationToken.None)).Answer);
+    }
+
+    [Fact]
+    public async Task The_short_name_and_the_mail_name_share_their_attempts_once_the_domain_has_shown_whose_they_are()
+    {
+        var jan = factory.Controller.Add(Account("jan"), Windows);
+        var mailName = $"mail.{jan.Account}@firma.test";
+        factory.Controller.People[jan.Account] = jan with { PrincipalName = mailName };
+        await DomainSessionAsync(jan.Account);
+        var asked = Asked();
+
+        var client = factory.CreateBrowserClient();
+        for (var i = 0; i < 6; i++)
+        {
+            Assert.Equal(HttpStatusCode.Unauthorized, (await SignInAsync(client, i % 2 == 0 ? jan.Account : mailName, "wrong")).StatusCode);
+        }
+
+        Assert.Equal(DomainAttempts.Limit, Asked() - asked);
+        int Asked() => factory.Controller.Binds.Count(b => b.Contains(jan.Account, StringComparison.Ordinal));
     }
 }

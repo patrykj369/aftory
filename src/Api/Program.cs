@@ -36,6 +36,7 @@ builder.Services.AddSingleton<Aftory.Api.Endpoints.PublicFormLimiter>();
 builder.Services.AddSingleton<Aftory.Api.Endpoints.PasswordAttemptLimiter>();
 builder.Services.AddSingleton<Aftory.Api.Endpoints.AssistantLimiter>();
 builder.Services.AddScoped<Aftory.Api.Endpoints.CampaignDetails>();
+builder.Services.AddHostedService<DeniedAccessWriter>();
 builder.Services.AddProblemDetails(options =>
     options.CustomizeProblemDetails = ctx => ctx.ProblemDetails.Extensions["correlationId"] = ctx.HttpContext.TraceIdentifier);
 builder.Services.AddOpenApi("v1");

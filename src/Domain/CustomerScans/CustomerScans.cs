@@ -51,9 +51,12 @@ public static class ScanCheckReasons
     /// <summary>Known under another identifier that nobody has confirmed as the same vulnerability (ADR-038).</summary>
     public const string IdentifierNotConfirmed = "identifier_not_confirmed";
 
+    /// <summary>The customer has more installations than one answer reads, so nothing may be said about all of them.</summary>
+    public const string TooManyInstallations = "too_many_installations";
+
     /// <summary>In the order they are reported when installations differ: what blocks the most first.</summary>
     public static readonly IReadOnlyList<string> All =
-        [NoInstallation, VersionUnknown, MeasurementUnclear, IdentifierNotConfirmed, ReviewRequired, AssessmentUnknown, OtherLibraryVersion, NotAssessed];
+        [NoInstallation, VersionUnknown, MeasurementUnclear, IdentifierNotConfirmed, ReviewRequired, AssessmentUnknown, OtherLibraryVersion, NotAssessed, TooManyInstallations];
 }
 
 /// <summary>

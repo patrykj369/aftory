@@ -25,7 +25,9 @@ public sealed record UpdateCandidate(Guid ReleaseId, DateTimeOffset At, IReadOnl
 /// </summary>
 public static class ScanAnswerRules
 {
-    public static ScanAnswer Combine(IReadOnlyList<SiteVerdict> sites)
+    /// <param name="sites">One verdict per installation that was looked at.</param>
+    /// <param name="more">The customer has more installations than were looked at: nothing is known about the rest.</param>
+    public static ScanAnswer Combine(IReadOnlyList<SiteVerdict> sites, bool more = false)
     {
         ArgumentNullException.ThrowIfNull(sites);
         if (sites.Count == 0)
@@ -37,12 +39,17 @@ public static class ScanAnswerRules
         var affected = sites.Where(s => s.Kind == ScanAnswerKind.Affected).ToList();
         if (affected.Count > 0)
         {
-            return new(ScanAnswerKind.Affected, null, affected.All(s => s.Confirmed), affected, affected.Count < sites.Count, open.Count > 0);
+            return new(ScanAnswerKind.Affected, null, affected.All(s => s.Confirmed), affected, more || affected.Count < sites.Count, more || open.Count > 0);
         }
 
         if (open.Count > 0)
         {
             return new(ScanAnswerKind.Checking, ScanCheckReasons.All.First(r => open.Any(s => s.Reason == r)), false, open, open.Count < sites.Count, false);
+        }
+
+        if (more)
+        {
+            return new(ScanAnswerKind.Checking, ScanCheckReasons.TooManyInstallations, false, [], false, false);
         }
 
         var kind = sites.Min(s => s.Kind);
@@ -79,7 +86,7 @@ public static class ScanAnswerRules
     /// </summary>
     public static bool MayInclude(string scanned, string listed) => MayInclude(Words(scanned), Words(listed));
 
-    /// <summary>The same for names already split into <see cref="Words"/>: a long list meets thousands of components.</summary>
+    /// <summary>The same for names already split into words: a long list meets thousands of components.</summary>
     public static bool MayInclude(IReadOnlyList<string> scanned, IReadOnlyList<string> listed)
     {
         ArgumentNullException.ThrowIfNull(scanned);
@@ -89,6 +96,23 @@ public static class ScanAnswerRules
 
     /// <summary>Words that name a publisher or a kind of file, not a library.</summary>
     private static readonly HashSet<string> Common = ["microsoft", "system", "apache", "org", "com", "dll", "exe", "jar", "lib"];
+
+    /// <summary>Hosts of code, which stand in front of the names of many publishers.</summary>
+    private static readonly HashSet<string> Hosts = ["github", "gitlab", "bitbucket", "golang", "google", "gopkg"];
+
+    /// <summary>
+    /// The words of a listed library with those of its publisher: "org.bouncycastle" says what "bcprov-jdk18on" is. The publisher
+    /// comes from the SBOM's group, or else from the package URL. Short parts such as "io" would match nearly anything.
+    /// </summary>
+    public static IReadOnlyList<string> Words(string name, string? group, string? purl) =>
+        [.. Words(name).Concat(Words(string.IsNullOrWhiteSpace(group) ? Namespace(purl) : group).Where(w => w.Length >= 4 && !Hosts.Contains(w))).Distinct()];
+
+    private static string Namespace(string? purl)
+    {
+        // pkg:type/namespace/name@version?qualifiers#subpath
+        var parts = (purl ?? "").Split('@', '?', '#')[0].Split('/');
+        return parts.Length > 2 ? Uri.UnescapeDataString(string.Join('/', parts[1..^1])) : "";
+    }
 
     public static IReadOnlyList<string> Words(string name)
     {

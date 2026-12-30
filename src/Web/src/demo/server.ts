@@ -2,6 +2,7 @@
 // The server of the browser demo (PSCP-127, docs/96): it answers from a recording of the real API made by
 // tests/IntegrationTests/DemoRecording.cs. Every security state in it was decided by the real engine; nothing here computes
 // one. The few things a visitor may change are notes and tasks; they live in memory and are gone after a reload.
+import { plain } from '../components/listOrder';
 import { alertPriorities, type AlertDetail, type AlertEvent, type SecurityAlert } from '../api/alerts';
 import type { FlowInput, FlowList } from '../api/flows';
 import type { TeamList } from '../api/teams';
@@ -118,7 +119,7 @@ const orders: Record<string, Record<string, (item: Item) => string | number | nu
 
 const nameIn = (ref: unknown) => String((ref as { name?: string } | null)?.name ?? '');
 
-const says = (wanted: string, ...texts: unknown[]) => texts.some((text) => String(text).toLowerCase().includes(wanted.toLowerCase()));
+const says = (wanted: string, ...texts: unknown[]) => texts.some((text) => plain(String(text)).includes(plain(wanted)));
 
 function is(field: string) {
   return (item: Item, wanted: string) => item[field] === wanted;
@@ -129,7 +130,7 @@ function among(field: string) {
 }
 
 function holds(item: Item, wanted: string) {
-  return JSON.stringify(item).toLowerCase().includes(wanted.toLowerCase());
+  return plain(JSON.stringify(item)).includes(plain(wanted));
 }
 
 const files = /\/(export|document|template|templates\/.*|revisions\/\d+)$/;

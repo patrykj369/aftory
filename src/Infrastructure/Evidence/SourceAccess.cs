@@ -2,7 +2,6 @@
 
 using Aftory.Domain.Evidence;
 using Aftory.Domain.Identity;
-using Aftory.Domain.Platform;
 using Aftory.Domain.Time;
 using Aftory.Infrastructure.Persistence;
 using Aftory.Infrastructure.Platform;
@@ -24,9 +23,9 @@ public sealed record SourceAuthResult(Source? Source, SourceCredential? Credenti
 /// <summary>
 /// Authenticates an integration by its bearer token (T-SEC-02). Runs before any tenant is known, so it reads across
 /// tenants by the token hash only; the tenant then comes from the credential, never from the request. Every refusal
-/// is audited without the token.
+/// is audited without the token, a flood of them as a count (<see cref="DeniedAccess"/>).
 /// </summary>
-public sealed class SourceAuthenticator(AftoryDbContext db, Identity.TenantScope scope, AuditLog audit, IClock clock)
+public sealed class SourceAuthenticator(AftoryDbContext db, Identity.TenantScope scope, AuditLog audit, DeniedAccess denied, IClock clock)
 {
     /// <summary>Last-use stamps are written at most this often, so a busy collector does not write on every call.</summary>
     private static readonly TimeSpan TouchInterval = TimeSpan.FromMinutes(1);
@@ -73,9 +72,8 @@ public sealed class SourceAuthenticator(AftoryDbContext db, Identity.TenantScope
 
     private async Task<SourceAuthResult> DenyAsync(Source? source, SourceCredential? credential, SourceAuthFailure failure, CancellationToken ct)
     {
-        await audit.AppendAsync("integration.denied", source?.TenantId, AuditOutcome.Denied, objectType: source is null ? null : "source",
-            objectId: source?.Id.ToString(),
-            details: new { reason = Persistence.Configurations.SnakeEnumPublic.ToWire(failure), credentialPrefix = credential?.Prefix }, ct: ct);
+        await denied.RecordAsync(audit, "integration.denied", Persistence.Configurations.SnakeEnumPublic.ToWire(failure), source?.TenantId,
+            source is null ? null : "source", source?.Id.ToString(), credential?.Prefix, ct);
         return new SourceAuthResult(source, credential, failure);
     }
 }

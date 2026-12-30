@@ -20,7 +20,7 @@ Osoba wybiera klienta i wgrywa plik. Dostaje odpowiedź na każdą pozycję, uzu
 
 W tej kolejności stoją pozycje na ekranie i w wydruku. Excel trzyma kolejność z listy klienta.
 
-Powody „sprawdzamy”: brak instalacji klienta, nieznana wersja, sprzeczne pomiary, brak oceny, ocena do ponownego sprawdzenia, ocena „nieznany wpływ”, biblioteka w innej wersji niż w SBOM, numer znany tylko jako alias ze skanera ([ADR-038](09_DECISIONS_RISKS.md)). Przy powodzie jest link do miejsca, w którym można to uzupełnić.
+Powody „sprawdzamy”: brak instalacji klienta, nieznana wersja, sprzeczne pomiary, brak oceny, ocena do ponownego sprawdzenia, ocena „nieznany wpływ”, biblioteka w innej wersji niż w SBOM, numer znany tylko jako alias ze skanera ([ADR-038](09_DECISIONS_RISKS.md)), klient ma więcej instalacji, niż czyta jedna odpowiedź. Przy powodzie jest link do miejsca, w którym można to uzupełnić.
 
 ## 2. Co można wgrać
 
@@ -37,7 +37,7 @@ Ten sam wynik na kilku maszynach to jedna pozycja z liczbą powtórzeń. Kilka C
 1. Zakres to instalacje klienta poza wycofanymi, na życzenie jednego produktu.
 2. Najpierw liczy się pomiar, tym samym silnikiem co na innych ekranach. Gdy pomiar jest nieaktualny albo wersję wpisano ręcznie, odpowiedź opiera się na wersji zapisanej i mówi o tym: „którą mamy zapisaną dla Państwa instalacji”. Takie zdanie nie zmienia stanu instalacji.
 3. Decyduje najgorsza instalacja. Jedna podatna daje „podatna” z listą tych instalacji. Jedna nierozstrzygnięta daje „sprawdzamy”, nigdy dobrą wiadomość.
-4. „Nie ma jej w produkcie” wymaga SBOM dla każdej wersji u klienta. Skanery nazywają biblioteki różnie, więc jedno wspólne słowo w nazwie wystarcza, żeby odpowiedź została na „sprawdzamy”.
+4. „Nie ma jej w produkcie” wymaga SBOM dla każdej wersji u klienta. Skanery nazywają biblioteki różnie, więc jedno wspólne słowo w nazwie biblioteki albo w nazwie jej wydawcy (grupa z SBOM lub przestrzeń z purl) wystarcza, żeby odpowiedź została na „sprawdzamy”. Gdy tę samą podatność zgłosił w wydaniu własny skaner albo dopasowanie advisory, które nie zostało odrzucone, odpowiedzią jest „sprawdzamy, brak oceny”, niezależnie od nazwy biblioteki.
 5. Do aktualizacji wskazywane jest jedno wydanie, które zamyka najwięcej pozycji. Wydanie starsze od używanego nie jest brane pod uwagę.
 6. Uzasadnienie z oceny jest wewnętrzne. Trafia do klienta tylko wtedy, gdy osoba wstawi je do komentarza.
 
@@ -51,7 +51,7 @@ Listę można usunąć do pierwszej odpowiedzi.
 
 ## 5. API i dostęp
 
-`/api/v1/customer-scans` i `/api/v1/customer-scan-replies`, kontrakt `1.0.0-draft.81`. Czyta każda rola, zapisuje administrator, menedżer bezpieczeństwa i operator. Lista dotyczy wszystkiego, czego używa klient, dlatego osoba z dostępem tylko do wybranych produktów jej nie otworzy ([docs/104](104_PRODUCT_PERMISSIONS.md)); pilnuje tego też baza. Audyt: `customer_scan.received`, `.answered`, `.downloaded`, `.deleted`.
+`/api/v1/customer-scans` i `/api/v1/customer-scan-replies`, kontrakt `1.0.0-draft.83`. Czyta każda rola, zapisuje administrator, menedżer bezpieczeństwa i operator. Lista dotyczy wszystkiego, czego używa klient, dlatego osoba z dostępem tylko do wybranych produktów jej nie otworzy ([docs/104](104_PRODUCT_PERMISSIONS.md)); pilnuje tego też baza. Audyt: `customer_scan.received`, `.answered`, `.downloaded`, `.deleted`.
 
 ## 6. Ograniczenia
 
@@ -59,7 +59,7 @@ Listę można usunąć do pierwszej odpowiedzi.
 - Gdy w komórce jest kilka CVE, GHSA obok nich to osobna pozycja, bo nie wiadomo, do którego należy. Ta sama podatność może więc wystąpić dwa razy.
 - Podobieństwo nazw jest celowo szerokie, więc część obcych bibliotek zostanie na „sprawdzamy”.
 - SBOM mówi, co jest w produkcie. Nie mówi, co klient ma na serwerze poza nim. Dlatego zdanie mówi „prawdopodobnie z innego oprogramowania”.
-- Zawarte instalacje: najwyżej 500 na klienta.
+- Jedna odpowiedź czyta najwyżej 2000 instalacji klienta. Gdy jest ich więcej, dobra wiadomość zamienia się w „sprawdzamy” z tym powodem, a „podatna” mówi, że reszta jest sprawdzana. Pomaga wybór jednego produktu.
 
 ## 7. Sprawdzenie
 

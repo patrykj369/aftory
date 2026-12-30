@@ -69,6 +69,8 @@ Zmieniają się tylko słowa na ekranie. Kody w API, JSON i CSV, nazwy w modelu 
 
 Stan `partial` powstaje tylko wtedy, gdy lista serwerów jest niepotwierdzona, wygasła albo niepełna ([docs/29](29_INSTALLATION_EXPOSURE.md)), dlatego jego nazwa mówi o liście. Serwer jest nazwą ogólną; typ (maszyna wirtualna, kontener, stacja robocza) jest podany obok.
 
+Kampania bez żadnej instalacji w zakresie jest „Zamknięta, nic w zakresie” („Closed, nothing in scope”), nigdy „zweryfikowana”.
+
 Zostają: kampania, wyjątek, wydanie, SBOM, VEX, CVE oraz dowód, gdy mowa o samym dowodzie. „Nie dotyczy” zostaje w dokumentacji technicznej wydania, bo tam znaczy „punkt nie ma zastosowania”.
 
 ## 2. Zasady tekstów

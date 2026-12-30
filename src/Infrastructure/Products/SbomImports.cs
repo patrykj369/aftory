@@ -144,7 +144,8 @@ public sealed class SbomImports(AftoryDbContext db, ITenantScope scope, RawDocum
         if (!string.IsNullOrWhiteSpace(search))
         {
             var pattern = SqlPattern.Holding(search);
-            all = all.Where(c => EF.Functions.ILike(c.Name, pattern, SqlPattern.Escape) || (c.Purl != null && EF.Functions.ILike(c.Purl, pattern, SqlPattern.Escape)));
+            var plain = SqlPattern.Plain(pattern);
+            all = all.Where(c => EF.Functions.ILike(SqlPattern.Plain(c.Name), plain, SqlPattern.Escape) || (c.Purl != null && EF.Functions.ILike(c.Purl, pattern, SqlPattern.Escape)));
         }
 
         var rows = await all.Where(c => c.Ordinal > after).OrderBy(c => c.Ordinal).Take(take + 1).ToListAsync(ct);

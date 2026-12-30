@@ -3,11 +3,11 @@ import { useState } from 'react';
 import { GuideText } from '../guide/GuidePanel';
 import { useGuide } from '../guide/GuideProvider';
 import { topics, type Guide as GuideData } from '../guide/guides';
+import { plain } from '../components/listOrder';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
 
 /** Lower case and without accents, so "wydan" and "ocen" typed in a hurry find "wydań" and "oceń". */
-const plain = (text: string) => text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replaceAll('ł', 'l');
 
 /** Every instruction for the person's role (PSCP-128): to start on the real screens, or to read as a manual. */
 export function Guide() {
