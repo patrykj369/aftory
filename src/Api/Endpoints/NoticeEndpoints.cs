@@ -8,6 +8,7 @@ using Aftory.Domain.Alerts;
 using Aftory.Domain.Communications;
 using Aftory.Domain.Identity;
 using Aftory.Infrastructure.Ai;
+using Aftory.Infrastructure.Campaigns;
 using Aftory.Infrastructure.Communications;
 using Aftory.Infrastructure.Persistence.Configurations;
 
@@ -45,7 +46,7 @@ internal static class NoticeEndpoints
 
     // ---- notices -------------------------------------------------------------------------------------------------------
 
-    public sealed record NoticeDto(Guid Id, Guid ProductId, string ProductName, string VulnerabilityId, Guid? AdvisoryId, Guid? CampaignId, string State,
+    public sealed record NoticeDto(Guid Id, Guid ProductId, string ProductName, SubjectRef Subject, string? VulnerabilityId, Guid? AdvisoryId, Guid? CampaignId, string State,
         int Revision, string Origin, string? Priority, int? ApprovedRevision, string? ApprovedSha256, Guid? ApprovedBy, DateTimeOffset? ApprovedAt,
         int? SentRevision, DateTimeOffset? SendRequestedAt, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt);
 
@@ -66,7 +67,7 @@ internal static class NoticeEndpoints
         IReadOnlyList<DeliveryDto> Deliveries, IReadOnlyList<VulnerabilityListEndpoints.LinkedVulnerabilityDto> Linked);
 
     [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-    public sealed record CreateBody(Guid? ProductId, string? VulnerabilityId);
+    public sealed record CreateBody(Guid? ProductId, string? VulnerabilityId, Guid? KnownIssueId);
 
     [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
     public sealed record ReviseBody(int? Revision, NoticeContent? Content, RecipientOverrides? Overrides, bool? UseTemplate, string? Note, Guid? AiTaskId);
@@ -150,19 +151,25 @@ internal static class NoticeEndpoints
                 }
 
                 var items = await notices.ListAsync(states, campaignId, ct);
-                return TypedResults.Ok(new NoticeListDto([.. items.Select(s => new NoticeSummaryDto(ToDto(s.Communication, s.ProductName, s.VulnerabilityIdentifier),
+                return TypedResults.Ok(new NoticeListDto([.. items.Select(s => new NoticeSummaryDto(ToDto(s.Communication, s.ProductName, s.Subject),
                     s.Kind, s.Customers, s.Contacts, s.MissingContacts))]));
             })
             .WithName("ListCustomerNotices").WithTags("Customer notices").RequireTenant(Roles.All).WithinProducts();
 
         app.MapPost("/api/v1/customer-notices", async (CreateBody body, MemberContext member, CommunicationService notices, CancellationToken ct) =>
             {
-                if (body.ProductId is not { } product || string.IsNullOrWhiteSpace(body.VulnerabilityId))
+                if (body.ProductId is not { } product || (body.KnownIssueId is null && string.IsNullOrWhiteSpace(body.VulnerabilityId)))
                 {
                     return Problems.Validation("productId", "A product and a vulnerability are required.");
                 }
 
-                var result = await notices.ProposeAsync(product, body.VulnerabilityId.Trim(), null, null, member.UserId, ct);
+                if (body is { KnownIssueId: not null, VulnerabilityId: not null })
+                {
+                    return Problems.Validation("knownIssueId", "A notice has one subject: a vulnerability or a known issue, not both.");
+                }
+
+                var result = body.KnownIssueId is { } issue ? await notices.CreateForIssueAsync(product, issue, member.UserId, ct)
+                    : await notices.ProposeAsync(product, body.VulnerabilityId!.Trim(), null, null, member.UserId, ct);
                 if (result.Outcome != NoticeOutcome.Ok)
                 {
                     return Answer(result);
@@ -277,13 +284,13 @@ internal static class NoticeEndpoints
             v.Current, c.VerifiedAt, c.VerifiedBy, v.VerifiedByName, c.VerificationNote, c.Revision, c.UpdatedAt);
     }
 
-    private static NoticeDto ToDto(CustomerCommunication c, string product, string vulnerability) => new(c.Id, c.ProductId, product, vulnerability, c.AdvisoryId,
+    private static NoticeDto ToDto(CustomerCommunication c, string product, CampaignSubject subject) => new(c.Id, c.ProductId, product, subject.Ref, subject.VulnerabilityId, c.AdvisoryId,
         c.CampaignId, SnakeEnumPublic.ToWire(c.State), c.Revision, c.Origin, c.Priority is { } p ? AlertWire.Priority(p) : null, c.ApprovedRevision,
         c.ApprovedSha256, c.ApprovedBy, c.ApprovedAt, c.SentRevision, c.SendRequestedAt, c.CreatedAt, c.UpdatedAt);
 
     private static RevisionDto ToDto(RevisionSummary r) => new(r.Number, r.Kind, r.Sha256, r.TemplateText, r.Author, r.AuthorName, r.CreatedAt, r.Note);
 
-    private static NoticeDetailDto ToDto(NoticeDetail d) => new(ToDto(d.Communication, d.ProductName, d.VulnerabilityIdentifier),
+    private static NoticeDetailDto ToDto(NoticeDetail d) => new(ToDto(d.Communication, d.ProductName, d.Subject),
         ToDto(d.Revisions.Single(r => r.Number == d.Current.Number)), d.Content, d.Overrides, d.Recipients, d.ScopeChanged, d.ApprovedByName, d.EmailAvailable,
         d.MaySend, [.. d.Revisions.Select(ToDto)],
         [.. d.Events.Select(e => new EventDto(e.Event.At, e.Event.Kind, e.Event.Revision, e.Event.Actor, e.ActorName, e.Event.Note, e.Event.Sha256))],

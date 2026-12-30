@@ -6,6 +6,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
+using Aftory.Domain.Findings;
 
 namespace Aftory.Domain.Communications;
 
@@ -23,7 +24,7 @@ public sealed record RecipientContact(Guid ContactId, string Name, string Role, 
 /// <summary>
 /// A customer in a notice. The reason says why it is in (affected, potentially_affected, to_verify, added_by_person)
 /// or out (resolved_by_evidence, excluded_by_person). The contact problem says why an included customer has nobody to
-/// write to: no_contact, unverified, stale or do_not_contact. Nobody is guessed.
+/// write to: no_contact, unverified, stale, do_not_contact or, for a known issue, no_technical_contact. Nobody is guessed.
 /// </summary>
 public sealed record RecipientCustomer(Guid CustomerId, string ExternalId, string Name, bool Included, string Reason, string? Note,
     IReadOnlyList<RecipientInstallation> Installations, IReadOnlyList<RecipientContact> Contacts, string? ContactProblem);
@@ -226,13 +227,13 @@ public static partial class Notices
     private static string Date(DateTimeOffset at) => at.UtcDateTime.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
     /// <summary>The message one customer's contact receives: the customer's own name and installations, nothing of others.</summary>
-    public static NoticeText Personalise(NoticeText text, RecipientCustomer customer, string language)
+    public static NoticeText Personalise(NoticeText text, RecipientCustomer customer, string language, SubjectKind subject = SubjectKind.Vulnerability)
     {
         ArgumentNullException.ThrowIfNull(text);
         ArgumentNullException.ThrowIfNull(customer);
         var pl = language == "pl";
         var lines = customer.Installations.Where(Concerns).Select(i =>
-            $"- {i.ExternalId} ({Environment(pl, i.Environment)}): {Versions(pl, i.Versions)}; {State(pl, i.Inclusion)}");
+            $"- {i.ExternalId} ({Environment(pl, i.Environment)}): {Versions(pl, i.Versions)}; {(subject == SubjectKind.KnownIssue ? IssueNotices.State(pl, i.Inclusion) : State(pl, i.Inclusion))}");
         var list = string.Join("\n", lines);
         if (list.Length == 0)
         {

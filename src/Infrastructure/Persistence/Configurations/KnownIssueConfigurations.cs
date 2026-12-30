@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
 using Aftory.Domain.Findings;
+using Aftory.Domain.InstalledBase;
 using Aftory.Domain.KnownIssues;
 using Aftory.Domain.Products;
 using Microsoft.EntityFrameworkCore;
@@ -129,5 +130,30 @@ internal sealed class KnownIssueReferenceConfiguration : IEntityTypeConfiguratio
         b.HasOne<KnownIssue>().WithMany().HasForeignKey(x => new { x.TenantId, x.IssueId })
             .HasPrincipalKey(i => new { i.TenantId, i.Id }).OnDelete(DeleteBehavior.Restrict);
         b.ToTable(t => t.HasCheckConstraint("ck_known_issue_references_url", "url LIKE 'https://%'"));
+    }
+}
+
+internal sealed class KnownIssueStatementConfiguration : IEntityTypeConfiguration<KnownIssueStatement>
+{
+    public void Configure(EntityTypeBuilder<KnownIssueStatement> b)
+    {
+        b.ToTable("known_issue_statements");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).HasColumnName("id");
+        b.Property(x => x.TenantId).HasColumnName("tenant_id");
+        b.Property(x => x.IssueId).HasColumnName("issue_id");
+        b.Property(x => x.InstallationId).HasColumnName("installation_id");
+        b.Property(x => x.Kind).HasColumnName("kind").HasMaxLength(30).HasConversion(SnakeEnum.Converter<IssueStatementKind>());
+        b.Property(x => x.StatedAt).HasColumnName("stated_at");
+        b.Property(x => x.Source).HasColumnName("source").HasMaxLength(KnownIssueStatement.MaxSourceLength);
+        b.Property(x => x.Note).HasColumnName("note").HasMaxLength(KnownIssueStatement.MaxNoteLength);
+        b.Property(x => x.ReleaseIds).HasColumnName("release_ids");
+        b.Property(x => x.RecordedAt).HasColumnName("recorded_at");
+        b.Property(x => x.RecordedBy).HasColumnName("recorded_by");
+        b.HasIndex(x => new { x.TenantId, x.IssueId, x.InstallationId, x.StatedAt });
+        b.HasOne<KnownIssue>().WithMany().HasForeignKey(x => new { x.TenantId, x.IssueId })
+            .HasPrincipalKey(i => new { i.TenantId, i.Id }).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Installation>().WithMany().HasForeignKey(x => new { x.TenantId, x.InstallationId })
+            .HasPrincipalKey(i => new { i.TenantId, i.Id }).OnDelete(DeleteBehavior.Restrict);
     }
 }

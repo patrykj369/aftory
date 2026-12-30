@@ -2747,6 +2747,10 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("created_by");
 
+                    b.Property<Guid?>("KnownIssueId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("known_issue_id");
+
                     b.Property<string>("Origin")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -2792,13 +2796,18 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
 
-                    b.Property<Guid>("VulnerabilityId")
+                    b.Property<Guid?>("VulnerabilityId")
                         .HasColumnType("uuid")
                         .HasColumnName("vulnerability_id");
 
                     b.HasKey("Id");
 
                     b.HasIndex("TenantId", "CampaignId");
+
+                    b.HasIndex("TenantId", "KnownIssueId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_customer_communications_issue")
+                        .HasFilter("known_issue_id IS NOT NULL");
 
                     b.HasIndex("TenantId", "State");
 
@@ -2807,7 +2816,10 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                     b.HasIndex("TenantId", "ProductId", "VulnerabilityId")
                         .IsUnique();
 
-                    b.ToTable("customer_communications", "aftory");
+                    b.ToTable("customer_communications", "aftory", t =>
+                        {
+                            t.HasCheckConstraint("ck_customer_communications_subject", "num_nonnulls(vulnerability_id, known_issue_id) = 1");
+                        });
                 });
 
             modelBuilder.Entity("Aftory.Domain.Communications.CustomerSecurityContact", b =>
@@ -7219,6 +7231,72 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Aftory.Domain.KnownIssues.KnownIssueStatement", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("InstallationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("installation_id");
+
+                    b.Property<Guid>("IssueId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("issue_id");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("note");
+
+                    b.Property<DateTimeOffset>("RecordedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("recorded_at");
+
+                    b.Property<Guid?>("RecordedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("recorded_by");
+
+                    b.PrimitiveCollection<List<Guid>>("ReleaseIds")
+                        .IsRequired()
+                        .HasColumnType("uuid[]")
+                        .HasColumnName("release_ids");
+
+                    b.Property<Guid?>("ScopeProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("source");
+
+                    b.Property<DateTimeOffset>("StatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("stated_at");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "InstallationId");
+
+                    b.HasIndex("TenantId", "IssueId", "InstallationId", "StatedAt");
+
+                    b.ToTable("known_issue_statements", "aftory");
+                });
+
             modelBuilder.Entity("Aftory.Domain.Licensing.LicenseState", b =>
                 {
                     b.Property<short>("Id")
@@ -9664,6 +9742,12 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("Aftory.Domain.KnownIssues.KnownIssue", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "KnownIssueId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Aftory.Domain.Products.Product", null)
                         .WithMany()
                         .HasForeignKey("TenantId", "ProductId")
@@ -9675,8 +9759,7 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("TenantId", "VulnerabilityId")
                         .HasPrincipalKey("TenantId", "Id")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("Aftory.Domain.Communications.CustomerSecurityContact", b =>
@@ -10438,6 +10521,23 @@ namespace Aftory.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Aftory.Domain.KnownIssues.KnownIssueRevision", b =>
                 {
+                    b.HasOne("Aftory.Domain.KnownIssues.KnownIssue", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "IssueId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Aftory.Domain.KnownIssues.KnownIssueStatement", b =>
+                {
+                    b.HasOne("Aftory.Domain.InstalledBase.Installation", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "InstallationId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("Aftory.Domain.KnownIssues.KnownIssue", null)
                         .WithMany()
                         .HasForeignKey("TenantId", "IssueId")

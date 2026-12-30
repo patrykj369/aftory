@@ -5,6 +5,7 @@ using Aftory.Domain.Identity;
 using Aftory.Domain.Platform;
 using Aftory.Domain.Time;
 using Aftory.Infrastructure.Evidence;
+using Aftory.Infrastructure.KnownIssues;
 using Aftory.Infrastructure.Persistence;
 using Aftory.Infrastructure.Persistence.Configurations;
 using Microsoft.EntityFrameworkCore;
@@ -22,17 +23,20 @@ public sealed record SourceAttention(Guid Id, string Name, string Status, string
 
 public sealed record OverviewResult(IReadOnlyList<OverviewCampaign> Campaigns, bool Truncated, int ClosedCampaigns,
     IReadOnlyDictionary<string, int> Totals, IReadOnlyList<ExpiringResult> Expiring, IReadOnlyList<SourceAttention>? Sources, int FailingJobs,
-    int DeadLetteredJobs, DateTimeOffset EvaluatedAt);
+    int DeadLetteredJobs, DateTimeOffset EvaluatedAt, IReadOnlyList<ReviewRequest> IssueReviews);
 
 /// <summary>
 /// The start page (docs/04, docs/36): campaigns that need someone, ordered by urgency, with their live state counts,
 /// results about to expire, sources that are silent or stopped, and failing jobs. Every number is computed now from
 /// the evidence engine, like the campaign screen, never from a cached summary.
 /// </summary>
-public sealed class Overview(AftoryDbContext db, CampaignClosure closure, IntegrationHealth health, ITenantScope scope, IClock clock)
+public sealed class Overview(AftoryDbContext db, CampaignClosure closure, IntegrationHealth health, ITenantScope scope, KnownIssueStatements statements,
+    IClock clock)
 {
     /// <summary>At most this many campaigns are evaluated for one overview; each one evaluates its whole scope.</summary>
     public const int MaxCampaigns = 25;
+
+    public const int MaxReviews = 20;
 
     public static readonly TimeSpan ExpiryHorizon = TimeSpan.FromDays(7);
 
@@ -89,11 +93,13 @@ public sealed class Overview(AftoryDbContext db, CampaignClosure closure, Integr
             .ThenByDescending(r => r.Totals.GetValueOrDefault("affected")).ThenBy(r => r.DueAt ?? DateTimeOffset.MaxValue).ThenBy(r => r.Title, StringComparer.Ordinal)
             .ToList();
 
+        // Customers who still have a known issue on a release that was decided to have the fix (docs/114 §7).
+        var reviews = (await statements.ToReviewAsync(null, ct)).Take(MaxReviews).ToList();
         if (scope.Products is not null)
         {
             // Sources and jobs belong to the whole organisation (PSCP-149): the answer says that it leaves them out, not that all is well.
             return new OverviewResult(ordered, candidates.Count > MaxCampaigns, all.Count(c => CampaignClosure.IsClosed(c.Status)), totals,
-                [.. expiring.OrderBy(e => e.ValidUntil).Take(expiringLimit)], null, 0, 0, now);
+                [.. expiring.OrderBy(e => e.ValidUntil).Take(expiringLimit)], null, 0, 0, now, reviews);
         }
 
         // The same states the integration status shows (docs/40), limited to those that need someone.
@@ -105,6 +111,6 @@ public sealed class Overview(AftoryDbContext db, CampaignClosure closure, Integr
             [.. expiring.OrderBy(e => e.ValidUntil).Take(expiringLimit)],
             [.. sources.Select(h => new SourceAttention(h.SourceId, h.Name, h.Status,
                 h.State == SourceHealthStates.AwaitingFirstContact ? "never_seen" : h.State, h.LastContactAt))],
-            jobs.GetValueOrDefault(JobState.Failed), jobs.GetValueOrDefault(JobState.DeadLettered), now);
+            jobs.GetValueOrDefault(JobState.Failed), jobs.GetValueOrDefault(JobState.DeadLettered), now, reviews);
     }
 }

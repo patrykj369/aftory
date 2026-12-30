@@ -931,13 +931,32 @@ public sealed class DemoRecording(DemoRecordingFactory factory) : IClassFixture<
             T("With more than 20 000 customers the list needs about 15 seconds to open.", "Przy ponad 20 000 klientów lista otwiera się około 15 sekund."),
             null,
             ("4.2.1", "affected", T("Measured on a copy of a large database.", "Zmierzone na kopii dużej bazy.")));
-        await IssueAsync("gateway", "HG-88", "integration", "high",
+        var forwarding = await IssueAsync("gateway", "HG-88", "integration", "high",
             T("Messages with an empty subject are not forwarded", "Wiadomości bez tematu nie są przekazywane"),
             T("Gateway accepts such a message and never sends it on. The log shows no error.", "Gateway przyjmuje taką wiadomość i nigdy jej nie wysyła. Dziennik nie pokazuje błędu."),
             T("Ask the partner to send a subject.", "Poprosić partnera o wysyłanie tematu."),
             ("1.6.0", "affected", T("Reproduced in the lab.", "Błąd odtworzony w laboratorium.")),
             ("1.6.1", "fixed", T("Fixed and checked with the partner.", "Naprawione i sprawdzone z partnerem.")));
+
+        await SaidAsync(import, "corvane-prod", "occurrence_reported", T("Phone call with the accounting lead", "Rozmowa z kierownikiem księgowości"),
+            T("Two invoices were short by one line this month.", "W tym miesiącu w dwóch fakturach zabrakło jednej pozycji."));
+        await SaidAsync(import, "alder-prod", "resolution_confirmed", T("Answer to ticket HD-1183", "Odpowiedź w zgłoszeniu HD-1183"),
+            T("Imported the same invoice again after the update: complete.", "Ta sama faktura zaimportowana ponownie po aktualizacji: kompletna."));
+        await SaidAsync(forwarding, "brennik-gw", "occurrence_reported", T("E-mail from the integration team", "E-mail od zespołu integracji"), null);
+        await Post(_security, "campaigns", new
+        {
+            knownIssueId = import,
+            productId = _products["desk"],
+            title = T("Invoice import: 4.2.1 at every customer", "Import faktur: 4.2.1 u każdego klienta"),
+            ownerRef = "Oskar Wendt",
+            targetReleaseId = _releases["desk-4.2.1"].Id,
+            dueAt = Utc(Now.AddDays(40)),
+        });
+        await DrainAsync();
     }
+
+    private Task<JsonNode> SaidAsync(Guid issue, string installation, string kind, string source, string? note) =>
+        Post(_operator, $"known-issues/{issue}/statements", new { installationId = _installations[installation], kind, statedAt = Utc(Now.AddHours(-20)), source, note });
 
     private async Task<Guid> IssueAsync(string product, string number, string category, string severity, string title, string symptoms, string? workaround,
         params (string Version, string Outcome, string Reason)[] decisions)

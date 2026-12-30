@@ -93,6 +93,19 @@ internal static class KnownIssueEndpoints
     internal static readonly Role[] Writers = [Role.Administrator, Role.SecurityManager, Role.Operator];
     internal static readonly Role[] Approvers = [Role.Administrator, Role.SecurityManager];
 
+    [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+    public sealed record StatementBody(Guid? InstallationId, string? Kind, DateTimeOffset? StatedAt, string? Source, string? Note);
+
+    public sealed record StatementDto(Guid Id, Guid InstallationId, string InstallationExternalId, string CustomerName, string Kind, DateTimeOffset StatedAt,
+        string Source, string? Note, DateTimeOffset RecordedAt, string? RecordedByName);
+
+    /// <summary>A customer still has the problem on a release that was decided to have the fix.</summary>
+    public sealed record ReviewRequestDto(Guid IssueId, string IssueNumber, Guid StatementId, Guid InstallationId, string InstallationExternalId, string CustomerName,
+        DateTimeOffset StatedAt, IReadOnlyList<Guid> ReleaseIds);
+
+    /// <summary>What customers say now, one voice per installation, and everything they said, newest first.</summary>
+    public sealed record StatementsDto(int Confirmed, int StillOccurs, int Reported, IReadOnlyList<StatementDto> Items, IReadOnlyList<ReviewRequestDto> ToReview);
+
     public static IEndpointRouteBuilder MapKnownIssueEndpoints(this IEndpointRouteBuilder app)
     {
         app.MapGet("/api/v1/known-issues", async (Guid? productId, string? category, string? severity, string? status, string? q, string? cursor, int? limit,
@@ -271,6 +284,19 @@ internal static class KnownIssueEndpoints
             })
             .WithName("GetKnownIssueHistory").WithTags("Known issues").RequireTenant(Roles.All).WithinProducts();
 
+        app.MapGet("/api/v1/known-issues/{issueId:guid}/statements", async (Guid issueId, KnownIssueStatements statements, CancellationToken ct) =>
+                await statements.ListAsync(issueId, ct) is { } said
+                    ? TypedResults.Ok(new StatementsDto(said.Counts.Confirmed, said.Counts.StillOccurs, said.Counts.Reported, [.. said.Items.Select(ToDto)],
+                        [.. said.ToReview.Select(ToDto)]))
+                    : Problems.NotFound())
+            .WithName("ListKnownIssueStatements").WithTags("Known issues").RequireTenant(Roles.All).WithinProducts();
+
+        app.MapPost("/api/v1/known-issues/{issueId:guid}/statements", async (Guid issueId, StatementBody body, HttpResponse response, MemberContext member,
+                KnownIssueStatements statements, CancellationToken ct) =>
+                Revisions.Answer(response, await statements.AddAsync(issueId, new(body.InstallationId, SnakeEnumPublic.Parse<IssueStatementKind>(body.Kind), body.StatedAt,
+                    body.Source, body.Note), member.UserId, ct), s => TypedResults.Created($"/api/v1/known-issues/{issueId}/statements", new { id = s.Id })))
+            .WithName("AddKnownIssueStatement").WithTags("Known issues").RequireTenant(Writers).WithinProducts();
+
         app.MapPost("/api/v1/known-issues/{issueId:guid}/references", async (Guid issueId, ReferenceBody body, HttpResponse response, MemberContext member,
                 KnownIssueRegistry issues, CancellationToken ct) =>
                 Revisions.Answer(response, await issues.AddReferenceAsync(issueId, SnakeEnumPublic.Parse<IssueReferenceSystem>(body.System), body.Key, body.Url, member.UserId, ct),
@@ -284,6 +310,11 @@ internal static class KnownIssueEndpoints
 
         return app;
     }
+
+    private static StatementDto ToDto(StatementView v) => new(v.Statement.Id, v.Statement.InstallationId, v.InstallationExternalId, v.CustomerName,
+        SnakeEnumPublic.ToWire(v.Statement.Kind), v.Statement.StatedAt, v.Statement.Source, v.Statement.Note, v.Statement.RecordedAt, v.RecordedByName);
+
+    private static ReviewRequestDto ToDto(ReviewRequest r) => new(r.IssueId, r.IssueNumber, r.StatementId, r.InstallationId, r.InstallationExternalId, r.CustomerName, r.StatedAt, r.ReleaseIds);
 
     /// <summary>A filter that was not given is no filter; one that names nothing is refused.</summary>
     private static bool Wanted<T>(string? wire, out T? value) where T : struct, Enum

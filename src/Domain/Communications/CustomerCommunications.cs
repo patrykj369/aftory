@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
 using Aftory.Domain.Alerts;
+using Aftory.Domain.Findings;
 using Aftory.Domain.Identity;
 
 namespace Aftory.Domain.Communications;
@@ -69,7 +70,7 @@ public enum CommunicationState
 }
 
 /// <summary>
-/// One security notice for a product and a vulnerability (FR-085): proposed by Aftory or started by a person, edited in
+/// One notice for a product and a vulnerability (FR-085) or a known issue (FR-110): proposed by Aftory or started by a person, edited in
 /// revisions, approved by a person for one exact revision and sent only when a person orders it (FR-086). The current
 /// revision is the one people see and edit; earlier revisions, approvals and deliveries stay.
 /// </summary>
@@ -78,7 +79,10 @@ public sealed class CustomerCommunication : ITenantOwned
     public Guid Id { get; init; }
     public Guid TenantId { get; init; }
     public Guid ProductId { get; init; }
-    public Guid VulnerabilityId { get; init; }
+    /// <summary>What it is about: exactly one of the two is set (ADR-047).</summary>
+    public Guid? VulnerabilityId { get; init; }
+    public Guid? KnownIssueId { get; init; }
+    public Subject Subject => KnownIssueId is { } issue ? Subject.KnownIssue(issue) : Subject.Vulnerability(VulnerabilityId!.Value);
     /// <summary>The advisory that started a proposal, if one did.</summary>
     public Guid? AdvisoryId { get; set; }
     public Guid? CampaignId { get; set; }

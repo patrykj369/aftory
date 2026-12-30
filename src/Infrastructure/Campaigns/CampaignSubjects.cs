@@ -29,10 +29,12 @@ public sealed record SubjectRef(string Kind, Guid Id, string Identifier, string?
 /// <summary>Names of the subjects of campaigns; the only place that knows where each kind of subject is kept (ADR-047).</summary>
 public static class CampaignSubjects
 {
-    public static async Task<IReadOnlyDictionary<Subject, CampaignSubject>> SubjectNamesAsync(this AftoryDbContext db, IEnumerable<Campaign> campaigns,
-        CancellationToken ct)
+    public static Task<IReadOnlyDictionary<Subject, CampaignSubject>> SubjectNamesAsync(this AftoryDbContext db, IEnumerable<Campaign> campaigns,
+        CancellationToken ct) => db.SubjectNamesAsync(campaigns.Select(c => c.Subject), ct);
+
+    public static async Task<IReadOnlyDictionary<Subject, CampaignSubject>> SubjectNamesAsync(this AftoryDbContext db, IEnumerable<Subject> of, CancellationToken ct)
     {
-        var subjects = campaigns.Select(c => c.Subject).Distinct().ToList();
+        var subjects = of.Distinct().ToList();
         var vulnerabilityIds = subjects.Where(s => s.Kind == SubjectKind.Vulnerability).Select(s => s.Id).ToList();
         var issueIds = subjects.Where(s => s.Kind == SubjectKind.KnownIssue).Select(s => s.Id).ToList();
         var names = new Dictionary<Subject, CampaignSubject>();

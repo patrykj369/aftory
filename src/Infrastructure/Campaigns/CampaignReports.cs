@@ -9,6 +9,7 @@ using Aftory.Domain.Campaigns;
 using Aftory.Domain.Findings;
 using Aftory.Domain.Time;
 using Aftory.Infrastructure.Evidence;
+using Aftory.Infrastructure.KnownIssues;
 using Aftory.Infrastructure.Persistence;
 using Aftory.Infrastructure.Persistence.Configurations;
 using Aftory.Infrastructure.Platform;
@@ -34,7 +35,11 @@ public sealed record ReportDocument(
     IReadOnlyList<ReportEvidence> Evidence,
     IReadOnlyList<ReportWaiver> Exceptions,
     IReadOnlyList<ReportCommunication> Communications,
-    IReadOnlyList<ReportTask> Tasks);
+    IReadOnlyList<ReportTask> Tasks,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ReportVoices? Voices = null);
+
+/// <summary>For a known issue: where a release without the fault runs, and, apart from it, what the customers said (FR-112).</summary>
+public sealed record ReportVoices(int Installations, int WithoutFault, int Confirmed, int StillOccurs);
 
 public sealed record ReportCampaign(Guid Id, string Title, string Status, string ProductExternalId, string ProductName,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? VulnerabilityId,
@@ -97,7 +102,8 @@ public sealed record ReportFile(byte[] Content, string ContentType, string FileN
 /// partial installations and their gaps as such, and never says that anything is safe in general. Creating and taking
 /// out a report are audited; renderings are made from the stored bytes only.
 /// </summary>
-public sealed class CampaignReports(AftoryDbContext db, CampaignClosure closure, Notifications.WebhookNotifier notifier, AuditLog audit, IClock clock)
+public sealed class CampaignReports(AftoryDbContext db, CampaignClosure closure, KnownIssueStatements statements, Notifications.WebhookNotifier notifier,
+    AuditLog audit, IClock clock)
 {
     public const int SchemaVersion = 1;
 
@@ -279,6 +285,13 @@ public sealed class CampaignReports(AftoryDbContext db, CampaignClosure closure,
         var unresolved = installations.Count(i => i.State is not ("fixed" or "not_affected"));
         var gapReasons = installations.SelectMany(i => i.Gaps).GroupBy(g => g.Reason).OrderBy(g => g.Key, StringComparer.Ordinal)
             .ToDictionary(g => g.Key, g => g.Count());
+        ReportVoices? voices = null;
+        if (c.KnownIssueId is { } issueId)
+        {
+            var said = await statements.CountsAsync(issueId, [.. installations.Select(i => i.InstallationId)], ct);
+            voices = new(installations.Count, installations.Count - unresolved, said.Confirmed, said.StillOccurs);
+        }
+
         return new ReportDocument(
             SchemaVersion, id, now, actor,
             new ReportCampaign(c.Id, c.Title, SnakeEnumPublic.ToWire(c.Status), product, view.ProductName,
@@ -294,7 +307,7 @@ public sealed class CampaignReports(AftoryDbContext db, CampaignClosure closure,
             installations, excluded, fresh, evidenceList,
             [.. exceptions.Select(e => new ReportWaiver(e.Id, NameOf(e.InstallationId), e.Reason, e.GrantedAt, e.ExpiresAt, e.RevokedAt, e.InForceAt(now)))],
             [.. communications.Select(m => new ReportCommunication(NameOf(m.InstallationId), SnakeEnumPublic.ToWire(m.Channel), m.OccurredAt, m.Outcome))],
-            tasks);
+            tasks, voices);
     }
 
     public static readonly string[] CsvColumns =
@@ -358,6 +371,13 @@ public sealed class CampaignReports(AftoryDbContext db, CampaignClosure closure,
 
         c.Heading(w.T("Totals", "Liczby"));
         c.Table([.. d.Totals.Keys.Select(k => State(k))], [], [[.. d.Totals.Values.Select(N)]]);
+
+        if (d.Voices is { } v)
+        {
+            c.Text(w.T($"A release without the fault runs: {N(v.WithoutFault)} of {N(v.Installations)}. The customer confirmed the solution: {N(v.Confirmed)} of {N(v.Installations)}.",
+                $"Działa wydanie bez błędu: {N(v.WithoutFault)} z {N(v.Installations)}. Klient potwierdził rozwiązanie: {N(v.Confirmed)} z {N(v.Installations)}.")
+                + (v.StillOccurs == 0 ? "" : w.T($" The customer says it still occurs: {N(v.StillOccurs)}.", $" Klient mówi, że problem nadal występuje: {N(v.StillOccurs)}.")));
+        }
 
         c.Heading(w.T("Uncertainty", "Czego nie wiadomo"));
         c.Text((issue is null

@@ -130,6 +130,7 @@ public static class DependencyInjection
         services.AddScoped<KnownIssues.KnownIssueRegistry>();
         services.AddScoped<KnownIssues.KnownIssueAssessments>();
         services.AddScoped<KnownIssues.KnownIssueImpact>();
+        services.AddScoped<KnownIssues.KnownIssueStatements>();
         services.AddScoped<IOutboxHandler, Findings.ReviewOnSbomRevision>();
         services.AddScoped<IOutboxHandler, Findings.ReviewOnFindingNotReported>();
         services.AddScoped<Evidence.SourceRegistry>();

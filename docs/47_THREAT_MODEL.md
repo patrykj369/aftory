@@ -338,6 +338,8 @@ Generowana z `EndpointDataSource` działającej aplikacji. „all roles” = ka�
 | POST | `/api/v1/known-issues/{issueId:guid}/references` | administrator, security-manager, operator | w swoich produktach | — |
 | DELETE | `/api/v1/known-issues/{issueId:guid}/references/{referenceId:guid}` | administrator, security-manager, operator | w swoich produktach | — |
 | GET | `/api/v1/known-issues/{issueId:guid}/releases` | all roles | w swoich produktach | odczyt |
+| GET | `/api/v1/known-issues/{issueId:guid}/statements` | all roles | w swoich produktach | odczyt |
+| POST | `/api/v1/known-issues/{issueId:guid}/statements` | administrator, security-manager, operator | w swoich produktach | — |
 | POST | `/api/v1/known-issues/{issueId:guid}/withdraw` | administrator, security-manager | w swoich produktach | — |
 | GET | `/api/v1/license` | administrator | nie | odczyt |
 | PATCH | `/api/v1/license` | administrator | nie | — |
@@ -584,6 +586,8 @@ Generowany z `pg_trigger` po migracjach. `reject_*` odrzuca operację w całośc
 | `known_issue_references` | `reject_registry_change` | statement | DELETE, TRUNCATE |
 | `known_issue_revisions` | `guard_identity_columns` | row | UPDATE |
 | `known_issue_revisions` | `reject_registry_change` | statement | DELETE, TRUNCATE |
+| `known_issue_statements` | `reject_registry_change` | row | UPDATE, DELETE |
+| `known_issue_statements` | `reject_registry_change` | statement | TRUNCATE |
 | `known_issues` | `guard_identity_columns` | row | UPDATE |
 | `known_issues` | `reject_registry_change` | statement | DELETE, TRUNCATE |
 | `license_keys` | `reject_registry_change` | row | UPDATE, DELETE |
@@ -652,5 +656,5 @@ Generowany z `pg_trigger` po migracjach. `reject_*` odrzuca operację w całośc
 | `vulnerability_reports` | `reject_registry_change` | row | UPDATE, DELETE |
 | `vulnerability_reports` | `reject_registry_change` | statement | TRUNCATE |
 
-77 tabel, 150 wyzwalaczy.
+78 tabel, 152 wyzwalaczy.
 <!-- append-only:end -->

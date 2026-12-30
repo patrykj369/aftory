@@ -110,6 +110,7 @@ public static class ProductScopes
         new("known_issue_assessments", ProductScopeKind.Inherited, "known_issues", "issue_id"),
         new("known_issue_references", ProductScopeKind.Inherited, "known_issues", "issue_id"),
         new("known_issue_revisions", ProductScopeKind.Inherited, "known_issues", "issue_id"),
+        new("known_issue_statements", ProductScopeKind.Inherited, "known_issues", "issue_id"),
         new("known_issues", ProductScopeKind.Product),
         new("loaded_files", ProductScopeKind.Inherited, "nodes", "node_id"),
         new("member_products", ProductScopeKind.Shared, Reason: "the limits themselves: an alert must know that a person may not see it; only administrators read them"),

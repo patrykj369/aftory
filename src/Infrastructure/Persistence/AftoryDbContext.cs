@@ -164,6 +164,7 @@ public sealed class AftoryDbContext(DbContextOptions<AftoryDbContext> options, I
     public DbSet<Domain.KnownIssues.KnownIssue> KnownIssues => Set<Domain.KnownIssues.KnownIssue>();
     public DbSet<Domain.KnownIssues.KnownIssueRevision> KnownIssueRevisions => Set<Domain.KnownIssues.KnownIssueRevision>();
     public DbSet<Domain.KnownIssues.KnownIssueAssessment> KnownIssueAssessments => Set<Domain.KnownIssues.KnownIssueAssessment>();
+    public DbSet<Domain.KnownIssues.KnownIssueStatement> KnownIssueStatements => Set<Domain.KnownIssues.KnownIssueStatement>();
     public DbSet<Domain.KnownIssues.KnownIssueReference> KnownIssueReferences => Set<Domain.KnownIssues.KnownIssueReference>();
     public DbSet<Domain.Ai.AiSettings> AiSettings => Set<Domain.Ai.AiSettings>();
     public DbSet<Domain.Ai.AiTask> AiTasks => Set<Domain.Ai.AiTask>();

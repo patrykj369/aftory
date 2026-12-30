@@ -200,3 +200,37 @@ public static class KnownIssueRules
         return new(counting.Status == AssessmentStatus.Approved ? counting.Outcome : null, basis, false);
     }
 }
+
+public enum IssueStatementKind
+{
+    /// <summary>The customer reported the fault.</summary>
+    OccurrenceReported = 1,
+    /// <summary>The customer says that the problem is gone.</summary>
+    ResolutionConfirmed = 2,
+    /// <summary>The customer says that the problem is still there.</summary>
+    StillOccurs = 3,
+}
+
+/// <summary>
+/// What a customer said about one installation (docs/114 §7). It is kept as said and never edited; it changes neither the state
+/// of the installation, nor an assessment, nor a campaign, because people can be wrong about what runs.
+/// </summary>
+public sealed class KnownIssueStatement : ITenantOwned
+{
+    public const int MaxSourceLength = 200;
+    public const int MaxNoteLength = 1000;
+
+    public Guid Id { get; init; }
+    public Guid TenantId { get; init; }
+    public Guid IssueId { get; init; }
+    public Guid InstallationId { get; init; }
+    public IssueStatementKind Kind { get; init; }
+    public DateTimeOffset StatedAt { get; init; }
+    /// <summary>Where it was said, such as a ticket number or a phone call.</summary>
+    public required string Source { get; init; }
+    public string? Note { get; init; }
+    /// <summary>The releases confirmed to run there when the statement was written down; empty when that was not known.</summary>
+    public List<Guid> ReleaseIds { get; init; } = [];
+    public DateTimeOffset RecordedAt { get; init; }
+    public Guid? RecordedBy { get; init; }
+}
