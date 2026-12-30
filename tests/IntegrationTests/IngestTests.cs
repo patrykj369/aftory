@@ -383,7 +383,8 @@ public class IngestTests(PostgresApiFactory factory) : IClassFixture<PostgresApi
         }
 
         Assert.Equal([HttpStatusCode.Accepted, HttpStatusCode.Accepted, HttpStatusCode.Accepted, (HttpStatusCode)429, (HttpStatusCode)429], statuses);
-        Assert.True(last!.Headers.RetryAfter is not null);
+        // Three a minute give one back every 20 seconds, however slow the machine that sends the burst.
+        Assert.InRange(last!.Headers.RetryAfter!.Delta!.Value.TotalSeconds, 2, 21);
         Assert.Equal(3, await StoredAsync(lab.Tenant));
     }
 }
