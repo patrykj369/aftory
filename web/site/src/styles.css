@@ -120,8 +120,7 @@ code, .mono { font-family: var(--mono); font-size: 0.9em; font-feature-settings:
 .nav { display: none; gap: 2px; margin: 0 auto; }
 .nav a { position: relative; text-decoration: none; color: var(--muted); font-size: 14px; padding: 8px 14px; white-space: nowrap; transition: color .16s; }
 .nav a:hover { color: var(--text); }
-@media (max-width: 1199.98px) { .nav a { padding: 8px 9px; } }
-@media (max-width: 1039.98px) { .nav a { padding: 8px 5px; font-size: 13.5px; } }
+@media (max-width: 1279.98px) { .nav a { padding: 8px 5px; } }
 .topbar__end { display: flex; gap: 8px; align-items: center; margin-left: auto; }
 .lang { display: inline-grid; place-items: center; text-decoration: none; font: 650 13px var(--font); letter-spacing: 0.04em; color: var(--muted); background: none; border: 0; padding: 0 12px; height: 44px; cursor: pointer; transition: color .16s; }
 .lang:hover { color: var(--text); }
@@ -129,7 +128,7 @@ code, .mono { font-family: var(--mono); font-size: 0.9em; font-feature-settings:
 .theme:hover { color: var(--text); }
 :root:not([data-theme='light']) .on-light, :root[data-theme='light'] .on-dark { display: none; }
 .topbar .btn--sm { display: none; }
-@media (min-width: 960px) { .nav { display: flex; } .topbar__end { margin-left: 0; } .topbar .btn--sm { display: inline-flex; } }
+@media (min-width: 1080px) { .nav { display: flex; } .topbar__end { margin-left: 0; } .topbar .btn--sm { display: inline-flex; } }
 
 /* ---------- Buttons ---------- */
 .btn {
@@ -458,7 +457,7 @@ input[type='range']::-moz-range-thumb { width: 18px; height: 18px; border-radius
     .scene { view-timeline: --sec block; }
   }
 }
-/* Mobile menu (below 960 px). The button's two lines turn into a cross; the panel opens as a
+/* Mobile menu (below 1080 px). The button's two lines turn into a cross; the panel opens as a
    circle from the button: a cobalt wave first, the page colour right behind it, then the links
    rise out of their own masks one after another and their rules draw in. Closing runs it back,
    faster. Transforms, opacity and one clip-path only. */
@@ -488,7 +487,7 @@ input[type='range']::-moz-range-thumb { width: 18px; height: 18px; border-radius
 .mnav.is-open .mnav__foot { opacity: 1; transition: opacity .6s ease .8s; }
 .menu-open, .menu-open body { overflow: hidden; }
 .menu-open .topbar { background: transparent; border-color: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; }
-@media (min-width: 960px) { .burger, .mnav { display: none !important; } }
+@media (min-width: 1080px) { .burger, .mnav { display: none !important; } }
 @media (prefers-reduced-motion: reduce) {
   .mnav__wave { display: none; }
   .mnav__bg, .mnav.is-open .mnav__bg { clip-path: none; opacity: 0; transition: opacity .2s; }
@@ -637,7 +636,7 @@ input[type='range']::-moz-range-thumb { width: 18px; height: 18px; border-radius
 /* ---------- header: GitHub next to the language switch ---------- */
 .gh { display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; color: var(--muted); transition: color .2s; }
 .gh:hover { color: var(--text); }
-@media (max-width: 959.98px) { .topbar .gh { display: none; } }
+@media (max-width: 1079.98px) { .topbar .gh { display: none; } }
 
 
 /* contact Afi: the tricks move this wrapper (transform only), hover keeps moving .cafi__afi inside it */

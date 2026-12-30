@@ -5,27 +5,9 @@
 import type { CSSProperties } from 'react';
 import { usePage } from '../page';
 import screens from '../screens.json';
-import { product, type Screen } from '../texts/product';
+import { product } from '../texts/product';
 import { Shell } from './pages';
-
-function Shot({ id, alt, first = false }: { id: Screen | 'overview'; alt: string; first?: boolean }) {
-  const { lang, root } = usePage();
-  // the page is built before anybody's theme is known: both pictures are in it, the style sheet shows one and the browser
-  // does not fetch the other
-  return (
-    <span className="shot">
-      {['dark', 'light'].map((theme) => {
-        const file = (shape: string) => `${root}product/${theme === 'light' ? 'light/' : ''}${id}-${lang}-${shape}.avif`;
-        return (
-          <picture key={theme} className={`on-${theme}`}>
-            <source media="(max-width: 759px)" srcSet={file('tall')} width={780} height={2480} />
-            <img src={file('wide')} width={1920} height={2400} alt={alt} loading="lazy" fetchPriority={first ? 'high' : 'auto'} decoding="async" />
-          </picture>
-        );
-      })}
-    </span>
-  );
-}
+import Shot from './Shot';
 
 export default function ProductPage() {
   const { lang, to, demo } = usePage();

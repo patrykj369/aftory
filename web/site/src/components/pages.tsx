@@ -11,7 +11,9 @@ import privacyEn from '../texts/privacy.en.md?raw';
 import privacyPl from '../texts/privacy.pl.md?raw';
 import { copy, type Lang } from '../i18n';
 import { posts, type Post } from '../blog/posts';
+import screens from '../screens.json';
 import { functions } from '../texts/functions';
+import { product } from '../texts/product';
 import { REPO_URL } from '../links';
 import { markdown, slug } from '../markdown';
 import { HAS_SHOP } from '../shop';
@@ -25,6 +27,7 @@ import CursorDot from './CursorDot';
 import Figure from './Figures';
 import Footer from './Footer';
 import ScrollBar from './ScrollBar';
+import Shot from './Shot';
 import Topbar from './Topbar';
 
 export function Shell({ children, bar = false }: { children: ReactNode; bar?: boolean }) {
@@ -111,21 +114,25 @@ export function ArticlePage({ post }: { post: Post }) {
 }
 
 export function FunctionsPage() {
-  const { lang } = usePage();
+  const { lang, demo } = usePage();
   const f = functions[lang];
   return (
     <Shell>
       <div className="wrap">
         <h1 className="page__title">{f.title}</h1>
+        <nav className="areas__nav" aria-label={f.title}>{f.areas.map((a) => <a key={a.id} href={`#${slug(a.name)}`}>{a.name}</a>)}</nav>
         <div className="areas">
           {f.areas.map((a) => (
-            <section key={a.name} aria-labelledby={slug(a.name)}>
-              <h2 id={slug(a.name)}>{a.name}</h2>
+            <section key={a.id} aria-labelledby={slug(a.name)}>
+              <div className="areas__see">
+                <h2 id={slug(a.name)}>{a.name}</h2>
+                <a href={demo(screens[`close-${a.id}`])} aria-label={`${product[lang].openHere}: ${a.name}`}><Shot id={`close-${a.id}`} alt="" /></a>
+              </div>
               <dl>{a.items.map(([name, text]) => <div key={name}><dt>{name}</dt><dd>{text}</dd></div>)}</dl>
             </section>
           ))}
         </div>
-        <p className="areas__more">{f.more} <a href={`${REPO_URL}/tree/main/docs`}>{f.docs}</a></p>
+        <p className="areas__more"><a href={`${REPO_URL}/tree/main/docs`}>{f.docs}</a></p>
       </div>
     </Shell>
   );
