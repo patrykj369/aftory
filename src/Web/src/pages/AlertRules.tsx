@@ -10,6 +10,7 @@ import * as productApi from '../api/products';
 import * as teamsApi from '../api/teams';
 import { AudienceFields, audienceText, type AudienceContext } from '../components/Audience';
 import { duration } from '../components/PlanBoard';
+import { ConfirmButton } from '../components/ConfirmButton';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
 import { hasAnyRole } from '../session/SessionProvider';
@@ -240,9 +241,13 @@ export function AlertRules({ tenant, client = defaultClient, changed = 0 }: { te
                               <button type="button" className="button-quiet" disabled={busy} onClick={() => toggle(r)}>
                                 {t(r.enabled ? 'rules.disable' : 'rules.enable')}
                               </button>
-                              <button type="button" className="button-quiet" disabled={busy} onClick={() => remove(r)}>
-                                {t('rules.remove')}
-                              </button>
+                              <ConfirmButton
+                                label={t('rules.remove')}
+                                question={t('rules.removeAsk').replace('{name}', r.name)}
+                                consequence={t('rules.removeHint')}
+                                disabled={busy}
+                                onConfirm={() => remove(r)}
+                              />
                             </>
                           )}
                         </td>

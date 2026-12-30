@@ -3,11 +3,13 @@
 
 [← Słownik](98_GLOSSARY.md) · [Solver planu](33_PLAN_SOLVER.md) · [Zatwierdzenie planu](34_PLAN_APPROVAL.md) · [Katalog działań](32_ACTION_CATALOG.md) · [Model domeny §5](05_DOMAIN_MODEL.md)
 
-Decyzja właściciela z 2026-12-25: planer luk to rzecz, która wyróżnia Aftory, więc ma stać w menu pod swoją nazwą i odpowiadać za całą firmę, a nie być zakładką jednej kampanii. Plan jednej kampanii (docs/33, docs/34) zostaje w kampanii bez zmian. Spełnia FR-057.
+Decyzja właściciela z 2026-12-25: planer luk to rzecz, która wyróżnia Aftory, więc ma stać w menu pod swoją nazwą i odpowiadać za całą firmę, a nie być zakładką jednej kampanii. Spełnia FR-057.
+
+Od PSCP-172 (polecenie właściciela z 2026-12-30 po audycie UX) jest jeden planer. Zakładka „Planer luk” w kampanii to ten sam ekran zawężony do niej przez `campaignId`. Wcześniej były dwa, z innymi liczbami dla tych samych luk. Dawne zapisane plany kampanii (docs/33, docs/34) zostają do odczytu pod „Wcześniejsze plany”, a ich trasy API działają bez zmian.
 
 ## Co liczy
 
-`GET /api/v1/planner?allowCustomerContact=&allowOfflineReports=` bierze luki ze wszystkich trwających kampanii (`open`, `reopened`), najwyżej 50, zaczynając od najbliższego terminu. `moreCampaigns` mówi, ile pominięto. Odpowiedź zawiera luki, sprawdzenia, które mogą je zamknąć, i najlepszy wybór dla całego zakresu budżetów czasu.
+`GET /api/v1/planner?allowCustomerContact=&allowOfflineReports=&campaignId=` bierze luki ze wszystkich trwających kampanii (`open`, `reopened`), najwyżej 50, zaczynając od najbliższego terminu. `moreCampaigns` mówi, ile pominięto. Z `campaignId` bierze tylko tę kampanię; gdy jest zamknięta, `campaigns` jest puste. Odpowiedź zawiera luki, sprawdzenia, które mogą je zamknąć, i najlepszy wybór dla całego zakresu budżetów czasu.
 
 Reguły pokrycia, wykluczeń i celu są te same, co w planie kampanii (docs/32, docs/05 §5). Dochodzi jedna:
 
@@ -26,11 +28,11 @@ Interfejs niczego nie liczy: suwak tylko wybiera jeden z gotowych punktów.
 - Zapis zostaje w `company_plans`: ustawienia, wejście solvera, wybór i zadania. Tabela jest tylko do dopisywania, a audyt dostaje `company_plan.approved`.
 - Zadanie nie zmienia stanu dowodów. Luka zamyka się dopiero wtedy, gdy przyjdzie dowód (T-PL-04).
 
-Odczyt mają wszystkie role, zatwierdzenie administrator, menedżer bezpieczeństwa i operator (docs/47).
+Odczyt mają wszystkie role, zatwierdzenie administrator, menedżer bezpieczeństwa i operator (docs/47). Osoba ograniczona do produktów zatwierdza tylko plan jednej kampanii ze swojego produktu; bez `campaignId` dostaje 403.
 
 ## Ekran
 
-`/planner`, w menu „Planer luk”. Od góry: czas zespołu z krzywą, która pokazuje, ile luk zamyka każda kolejna godzina, przełączniki kontaktu z klientem i raportów offline, tablica z działaniami i instalacjami połączonymi światłem, przycisk tworzący zadania, lista kroków, to, co plan daje każdej kampanii, i wszystko, czego plan nie zamyka, z powodem. Bez wyboru czas to dwie godziny albo mniej, jeśli mniej wystarczy. Ustawienia są w adresie (`minutes`, `contact=no`, `offline=no`). Stary adres `/planner?campaignId=` prowadzi do planu tej kampanii.
+`/planner`, w menu „Planer luk”. Od góry: czas zespołu z krzywą, która pokazuje, ile luk zamyka każda kolejna godzina, przełączniki kontaktu z klientem i raportów offline, tablica z działaniami i instalacjami połączonymi światłem, przycisk tworzący zadania, lista kroków, to, co plan daje każdej kampanii, i wszystko, czego plan nie zamyka, z powodem. Bez wyboru czas to dwie godziny albo mniej, jeśli mniej wystarczy. Ustawienia są w adresie (`minutes`, `contact=no`, `offline=no`). Stary adres `/planner?campaignId=` prowadzi do zakładki tej kampanii.
 
 Kable są rysunkiem dla oka. To samo mówią słowa w obu listach, a przy ograniczonym ruchu kable stoją w miejscu.
 

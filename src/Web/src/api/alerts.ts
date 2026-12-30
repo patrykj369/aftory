@@ -36,6 +36,13 @@ export interface ResponseTargetsView {
   updatedAt: string | null;
 }
 
+export interface AlertCustomers {
+  affected: number;
+  /** Not known to be affected, but not decided for every installation either. */
+  undecided: number;
+  total: number;
+}
+
 export interface SecurityAlert {
   id: string;
   vulnerabilityId: string;
@@ -62,6 +69,8 @@ export interface SecurityAlert {
   productName: string;
   /** Empty for a closed alert and when the organisation set no response times. */
   deadlines: AlertDeadline[];
+  /** Customers of the product seen through this vulnerability, each counted once (PSCP-172). Null for a closed alert in a list. */
+  customers: AlertCustomers | null;
   advisory: {
     id: string;
     identifier: string;
@@ -262,3 +271,7 @@ export const confirmContact = (channel: string, code: string) => api<AlertContac
 export const testContact = (channel: string) => api<undefined>(`/me/alert-contacts/${channel}/test`, { method: 'POST' });
 
 export const removeContact = (channel: string) => api<undefined>(`/me/alert-contacts/${channel}`, { method: 'DELETE' });
+
+/** No customer is affected and none waits for a check: the alert can be closed, but a person decides that. */
+export const nobodyLeft = (alert: Pick<SecurityAlert, 'customers'>) =>
+  alert.customers !== null && alert.customers.affected === 0 && alert.customers.undecided === 0;

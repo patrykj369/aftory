@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 import { useEffect, useState, type FormEvent } from 'react';
 import * as alertApi from '../api/alerts';
+import { nobodyLeft } from '../api/alerts';
 import type { AlertDetail, AlertFacts, AlertPriority, AlertState, DeliveryStatus, SecurityAlert } from '../api/alerts';
 import { ApiError } from '../api/client';
 import type { Membership } from '../api/identity';
@@ -64,12 +65,41 @@ function PriorityTag({ alert }: { alert: Pick<SecurityAlert, 'priority' | 'prior
   );
 }
 
+/** How many customers it is about: the first thing that decides whether to hurry. */
+function Customers({ alert }: { alert: Pick<SecurityAlert, 'customers'> }) {
+  const { t, tn } = useI18n();
+  const c = alert.customers;
+  if (!c) return <>—</>;
+  if (c.total === 0) return <span className="hint">{t('alerts.customers.nobody')}</span>;
+  return (
+    <>
+      {c.affected > 0 && <strong className="block">{tn('alerts.customers.affected', c.affected)}</strong>}
+      {c.undecided > 0 && <span className="block">{tn('alerts.customers.undecided', c.undecided)}</span>}
+      {nobodyLeft(alert) && <span className="block">{t('alerts.customers.none')}</span>}
+      <span className="hint block">{tn('alerts.customers.of', c.total)}</span>
+    </>
+  );
+}
+
+/** What was matched, without the parts that are zero. */
+function scopeText(
+  a: Pick<SecurityAlert, 'releases' | 'matched' | 'candidates'>,
+  t: (key: MessageKey) => string,
+  tn: (key: 'alerts.releasesOf', n: number) => string,
+) {
+  return [
+    tn('alerts.releasesOf', a.releases),
+    ...(a.matched > 0 ? [t('alerts.matchedN').replace('{n}', String(a.matched))] : []),
+    ...(a.candidates > 0 ? [t('alerts.candidatesN').replace('{n}', String(a.candidates))] : []),
+  ].join(' · ');
+}
+
 /**
  * The organisation's security alerts (PSCP-091, docs/69): one per vulnerability and product, from advisory matches.
  * An alert is a call to look, not an assessment; the matches and their releases are in the detail.
  */
 export function SecurityAlerts({ tenant, client = alertApi }: { tenant: Membership; client?: AlertsClient }) {
-  const { t, formatDateTime } = useI18n();
+  const { t, tn, formatDateTime } = useI18n();
   const [filters, setFilters] = useFilters(['view', 'priority', 'productId', 'team', 'owner', 'due', 'q', 'sort', 'desc'] as const);
   const view = filters.view === 'resolved' ? 'resolved' : 'open';
   const { priority, productId, team, owner, due, q = '' } = filters;
@@ -122,10 +152,7 @@ export function SecurityAlerts({ tenant, client = alertApi }: { tenant: Membersh
       </header>
 
       {status && (
-        <section className="panel" aria-labelledby="alerts-open">
-          <h2 id="alerts-open" className="visually-hidden">
-            {t('alerts.open')}
-          </h2>
+        <div className="panel">
           <MetricStrip
             label={t('alerts.open')}
             items={[
@@ -139,17 +166,19 @@ export function SecurityAlerts({ tenant, client = alertApi }: { tenant: Membersh
               { key: 'high', label: t('alerts.metric.high'), value: status.open.high, attention: 'review', href: '/security-alerts?priority=high' },
               { key: 'normal', label: t('alerts.metric.normal'), value: status.open.normal, href: '/security-alerts?priority=normal' },
               ...(measured && view === 'open'
-                ? [{ key: 'late', label: t('deadlines.state.missed'), value: late, attention: 'affected' as const, href: '/security-alerts?due=missed' }]
+                ? [{ key: 'late', label: t('alerts.metric.late'), value: late, attention: 'affected' as const, href: '/security-alerts?due=missed' }]
                 : []),
             ]}
           />
           {status.enabledRules === 0 && (
             <p className="hint">
               {t('alerts.noRules')}{' '}
-              {hasAnyRole(tenant, 'administrator', 'security-manager') && !isLimited(tenant) && <Link href="/administration/alert-rules">{t('alerts.rulesLink')}</Link>}
+              {hasAnyRole(tenant, 'administrator', 'security-manager') && !isLimited(tenant) && (
+                <Link href="/administration/alert-rules">{t('alerts.rulesLink')}</Link>
+              )}
             </p>
           )}
-        </section>
+        </div>
       )}
 
       <section className="panel" aria-labelledby="alerts-list" aria-busy={load.kind === 'loading'}>
@@ -246,11 +275,10 @@ export function SecurityAlerts({ tenant, client = alertApi }: { tenant: Membersh
                 <tr>
                   <th scope="col">{t('alerts.priority')}</th>
                   <th scope="col">{t('alerts.vulnerability')}</th>
+                  <th scope="col">{t('alerts.customers')}</th>
                   <th scope="col">{t('alerts.product')}</th>
-                  <th scope="col">{t('alerts.scope')}</th>
                   <th scope="col">{t('alerts.state')}</th>
                   {measured && <th scope="col">{t('deadlines.filter')}</th>}
-                  <th scope="col">{t('alerts.changed')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -265,28 +293,26 @@ export function SecurityAlerts({ tenant, client = alertApi }: { tenant: Membersh
                       </Link>
                       {a.advisory.summary && <span className="hint block">{a.advisory.summary}</span>}
                     </td>
+                    <td className="cell-count" data-label={t('alerts.customers')}>
+                      <Customers alert={a} />
+                    </td>
                     <td data-label={t('alerts.product')}>
                       <Link href={`/products/${a.productId}`}>{a.productName}</Link>
-                    </td>
-                    <td data-label={t('alerts.scope')}>
-                      {t('alerts.scopeSummary')
-                        .replace('{releases}', String(a.releases))
-                        .replace('{matched}', String(a.matched))
-                        .replace('{candidates}', String(a.candidates))}
+                      <span className="hint block">{scopeText(a, t, tn)}</span>
                     </td>
                     <td data-label={t('alerts.state')}>
                       <span className={`tag tag--flush ${stateTag[a.state]}`}>{t(`alerts.state.${a.state}` as MessageKey)}</span>
                       {a.teamName && <span className="hint block">{a.teamName}</span>}
                       {a.ownerName && <span className="hint block">{t('alerts.ownerIs').replace('{name}', a.ownerName)}</span>}
+                      <span className="hint block">
+                        {t('alerts.changed')} <time dateTime={a.revisedAt}>{formatDateTime(new Date(a.revisedAt))}</time>
+                      </span>
                     </td>
                     {measured && (
-                      <td data-label={t('deadlines.filter')}>
+                      <td className="cell-line" data-label={t('deadlines.filter')}>
                         <DeadlineNote alert={a} />
                       </td>
                     )}
-                    <td data-label={t('alerts.changed')}>
-                      <time dateTime={a.revisedAt}>{formatDateTime(new Date(a.revisedAt))}</time>
-                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -316,7 +342,7 @@ export function SecurityAlertDetail({
   aiClient?: AiAssistClient;
   aiPollMs?: number;
 }) {
-  const { t, formatDateTime, locale } = useI18n();
+  const { t, tn, formatDateTime, locale } = useI18n();
   const [load, setLoad] = useState<Load<AlertDetail>>({ kind: 'loading' });
   const [version, setVersion] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -370,6 +396,7 @@ export function SecurityAlertDetail({
 
   const { alert: a, events, deliveries, scope, facts, linked, upcoming = [] } = load.value;
   const when = (v: string | null) => (v ? formatDateTime(new Date(v)) : '—');
+  const trouble = deliveries.filter((d) => d.status === 'failed' || d.status === 'unavailable').length;
 
   return (
     <>
@@ -384,6 +411,19 @@ export function SecurityAlertDetail({
       <section className="panel" aria-labelledby="alert-facts">
         <h2 id="alert-facts">{t('alerts.facts')}</h2>
         <dl className="facts">
+          {a.customers && (
+            <div>
+              <dt>{t('alerts.customers')}</dt>
+              <dd>
+                <Customers alert={a} />
+                {!nobodyLeft(a) && (
+                  <span className="hint block">
+                    <Link href={`/vulnerabilities?vulnerabilityId=${encodeURIComponent(a.vulnerabilityId)}`}>{t('alerts.customers.show')}</Link>
+                  </span>
+                )}
+              </dd>
+            </div>
+          )}
           <div>
             <dt>{t('alerts.priority')}</dt>
             <dd>
@@ -448,6 +488,24 @@ export function SecurityAlertDetail({
         <p>
           <Link href={`/vulnerabilities?vulnerabilityId=${encodeURIComponent(a.vulnerabilityId)}`}>{t('alerts.impact')}</Link>
         </p>
+        {a.state !== 'resolved' && nobodyLeft(a) && (
+          <div className="notice notice--calm notice--action">
+            <p>{t(a.customers?.total === 0 ? 'alerts.nobodyUses' : 'alerts.nobodyLeft')}</p>
+            {canResolve && !resolving && (
+              <button
+                type="button"
+                className="button-secondary"
+                disabled={busy}
+                onClick={() => {
+                  setNote(t(a.customers?.total === 0 ? 'alerts.nobodyUsesNote' : 'alerts.nobodyLeftNote'));
+                  setResolving(true);
+                }}
+              >
+                {t('alerts.nobodyLeftClose')}
+              </button>
+            )}
+          </div>
+        )}
         {a.state !== 'resolved' && canRespond && (
           <div className="actions-row">
             {a.state === 'new' && (
@@ -554,43 +612,49 @@ export function SecurityAlertDetail({
         {deliveries.length === 0 ? (
           <p className="hint">{t('alerts.noDeliveries')}</p>
         ) : (
-          <div className="table-wrap">
-            <table className="table table--stack">
-              <thead>
-                <tr>
-                  <th scope="col">{t('alerts.recipient')}</th>
-                  <th scope="col">{t('alerts.channel')}</th>
-                  <th scope="col">{t('alerts.deliveryStatus')}</th>
-                  <th scope="col">{t('alerts.when')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {deliveries.map((d) => (
-                  <tr key={d.id}>
-                    <td data-label={t('alerts.recipient')}>
-                      {d.webhookName ?? d.recipient ?? '—'}
-                      <span className="hint block">
-                        {t('alerts.revision').replace('{n}', String(d.revision))}
-                        {stageText(d.stage, t)}
-                        {d.fallbackFor &&
-                          ` · ${t('alerts.fallback').replace(
-                            '{c}',
-                            t(`alerts.channel.${deliveries.find((x) => x.id === d.fallbackFor)?.channel ?? 'email'}` as MessageKey),
-                          )}`}
-                      </span>
-                    </td>
-                    <td data-label={t('alerts.channel')}>{t(`alerts.channel.${d.channel}` as MessageKey)}</td>
-                    <td data-label={t('alerts.deliveryStatus')}>
-                      <span className={`tag tag--flush ${deliveryTag[d.status]}`}>{t(`alerts.delivery.${d.status}` as MessageKey)}</span>
-                      {d.lastError && <span className="hint block">{deliveryError(d.lastError, t)}</span>}
-                      {d.status === 'deferred' && d.notBefore && <span className="hint block">{t('alerts.until').replace('{time}', when(d.notBefore))}</span>}
-                    </td>
-                    <td data-label={t('alerts.when')}>{when(d.sentAt ?? d.createdAt)}</td>
+          <details className="details">
+            <summary>
+              {tn('alerts.deliveriesN', deliveries.length)}
+              {trouble > 0 && <span className="late"> · {t('alerts.deliveriesFailed').replace('{n}', String(trouble))}</span>}
+            </summary>
+            <div className="table-wrap">
+              <table className="table table--stack">
+                <thead>
+                  <tr>
+                    <th scope="col">{t('alerts.recipient')}</th>
+                    <th scope="col">{t('alerts.channel')}</th>
+                    <th scope="col">{t('alerts.deliveryStatus')}</th>
+                    <th scope="col">{t('alerts.when')}</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {deliveries.map((d) => (
+                    <tr key={d.id}>
+                      <td data-label={t('alerts.recipient')}>
+                        {d.webhookName ?? d.recipient ?? '—'}
+                        <span className="hint block">
+                          {t('alerts.revision').replace('{n}', String(d.revision))}
+                          {stageText(d.stage, t)}
+                          {d.fallbackFor &&
+                            ` · ${t('alerts.fallback').replace(
+                              '{c}',
+                              t(`alerts.channel.${deliveries.find((x) => x.id === d.fallbackFor)?.channel ?? 'email'}` as MessageKey),
+                            )}`}
+                        </span>
+                      </td>
+                      <td data-label={t('alerts.channel')}>{t(`alerts.channel.${d.channel}` as MessageKey)}</td>
+                      <td data-label={t('alerts.deliveryStatus')}>
+                        <span className={`tag tag--flush ${deliveryTag[d.status]}`}>{t(`alerts.delivery.${d.status}` as MessageKey)}</span>
+                        {d.lastError && <span className="hint block">{deliveryError(d.lastError, t)}</span>}
+                        {d.status === 'deferred' && d.notBefore && <span className="hint block">{t('alerts.until').replace('{time}', when(d.notBefore))}</span>}
+                      </td>
+                      <td data-label={t('alerts.when')}>{when(d.sentAt ?? d.createdAt)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </details>
         )}
       </section>
 

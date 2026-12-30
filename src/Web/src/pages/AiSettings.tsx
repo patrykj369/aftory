@@ -24,6 +24,7 @@ import type { Membership } from '../api/identity';
 import { AddForm } from '../components/AddForm';
 import { aiReasonText, aiStateTag } from '../components/AiAssist';
 import { MetricStrip } from '../components/Metric';
+import { ConfirmButton } from '../components/ConfirmButton';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
 
@@ -339,9 +340,13 @@ function OwnAdapters({ tenant, client, status, onChanged }: { tenant: Membership
                   </td>
                   <td data-label={t('ai.own.actions')}>
                     <RotateKey tenant={tenant} client={client} profile={p} onChanged={onChanged} />
-                    <button type="button" className="button-quiet" onClick={() => remove(p)} aria-label={t('ai.own.remove').replace('{name}', p.kind)}>
-                      {t('ai.own.removeShort')}
-                    </button>
+                    <ConfirmButton
+                      label={t('ai.own.removeShort')}
+                      name={t('ai.own.remove').replace('{name}', p.kind)}
+                      question={t('ai.own.removeAsk').replace('{name}', p.kind)}
+                      consequence={t('ai.own.removeHint')}
+                      onConfirm={() => remove(p)}
+                    />
                   </td>
                 </tr>
               ))}

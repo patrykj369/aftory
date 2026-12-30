@@ -81,7 +81,7 @@ Do logów nie trafiają adresy, kody ani nagłówek bramki SMS. W historii dosta
 
 | Trasa | Kto |
 |---|---|
-| `GET /security-alerts`, `GET /security-alerts/{id}` | każda rola |
+| `GET /security-alerts`, `GET /security-alerts/{id}` (kolejność i `customers`: [docs/113](113_KNOWN_VULNERABILITIES.md) §3) | każda rola |
 | `POST /security-alerts/{id}/acknowledge` (`takeOwnership`) | Administrator, Security Manager, Operator |
 | `/alert-flows` (przepływy „gdy… to…”; [docs/103](103_FLOWS.md) §4) | Administrator; odczyt także Security Manager |
 | `POST /security-alerts/{id}/hand-over` (`teamId`, `note`; docs/101 §4) | Administrator, Security Manager, Operator |

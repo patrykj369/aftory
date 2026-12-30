@@ -382,6 +382,9 @@ describe('AiSettings', () => {
     expect(within(table).getByText('https://llm.example.test/v1')).toBeTruthy();
     expect(within(table).getByText(/Set, changed/)).toBeTruthy();
     fireEvent.click(within(table).getByRole('button', { name: 'Remove @team' }));
+    // The first click only asks.
+    expect(c.deleteAiProfile).not.toHaveBeenCalled();
+    fireEvent.click(within(within(table).getByRole('group', { name: 'Remove the model “@team”?' })).getByRole('button', { name: 'Remove' }));
     expect((await screen.findByRole('alert')).textContent).toContain('still use this service');
   });
 

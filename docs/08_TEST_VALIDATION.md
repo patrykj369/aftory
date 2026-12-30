@@ -100,6 +100,8 @@ Firma, która używa Aftory poza zakresem PolyForm, potrzebuje licencji komercyj
 | T-SCAN-01 | Pliki klientów: eksport z wierszem na maszynę, polskie nagłówki, stare kodowanie, Excel z tytułem, e-mail, JSON skanera, pliki uszkodzone i za duże | Jedna pozycja na wynik, bez nazw maszyn; nieczytelny plik mówi dlaczego. |
 | T-SCAN-02 | Kilka instalacji z różnym wynikiem, kilka możliwych wydań, różne nazwy tej samej biblioteki | Decyduje najgorsza instalacja, brak danych nigdy nie jest dobrą wiadomością, jedno wydanie dla największej liczby pozycji. |
 | T-SCAN-03 | Ocena zmieniona po wydaniu odpowiedzi, uzasadnienie wewnętrzne, próba zmiany zapisu | Dokument mówi to, co usłyszał klient; zmiana jest widoczna na ekranie; uzasadnienie nie wychodzi samo; baza odrzuca zmianę. |
+| T-STAND-01 | Instalacja podatna, bez dowodu, ze zgłoszoną i nieocenioną podatnością oraz rozstrzygnięta; ograniczenie do produktu | Cztery różne stany; brak danych nigdy nie jest „brak znanych”; klient policzony raz, według najgorszej instalacji |
+| T-STAND-02 | Alert o wyższym priorytecie, który nikogo nie dotyczy, obok alertu z podatnym klientem | Pierwszy stoi ten z klientem; zamknięcie zostaje decyzją człowieka |
 
 Dodatkowo mierzyć czas integracji referencyjnej aplikacji (roboczy cel ≤ 1 dzień roboczy), odsetek świeżych obserwacji w uzgodnionym zakresie, koszt utrzymania konektorów, regularność korzystania z Fleet Intelligence, TCO self-hosted oraz konwersję Community na płatne licencje. Zachować G3 i benchmark planera. Community nie liczy się jako sprzedaż. Cel CRA: mapa obowiązków i dowodów, ocena prawna zakresu i testy przed 11.12.2027, bez deklaracji zgodności.
 

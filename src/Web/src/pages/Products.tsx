@@ -72,6 +72,7 @@ export function Products({ tenant, client = productsApi }: { tenant: Membership;
       <header className="page-header">
         <h1>{t('products.title')}</h1>
         <p className="lead">{t('products.lead')}</p>
+        {canEditOrganisation(tenant) && <CreateProduct tenant={tenant} client={client} />}
       </header>
 
       <section className="panel" aria-labelledby="products-title" aria-busy={state.kind === 'loading'}>
@@ -148,8 +149,6 @@ export function Products({ tenant, client = productsApi }: { tenant: Membership;
           </div>
         )}
       </section>
-
-      {canEditOrganisation(tenant) && <CreateProduct tenant={tenant} client={client} />}
     </>
   );
 }
@@ -180,12 +179,9 @@ function CreateProduct({ tenant, client }: { tenant: Membership; client: Api }) 
   };
 
   return (
-    <section className="panel" aria-labelledby="create-product-title">
-      <div>
-        <h2 id="create-product-title">{t('products.create')}</h2>
-        <p className="hint">{t('products.createLead')}</p>
-      </div>
+    <div className="page-add" id="products-new">
       <AddForm label={t('products.createSubmit')}>
+        <p className="hint">{t('products.createLead')}</p>
         <form className="form" onSubmit={(e) => void submit(e)}>
           <div className="form-row form-row--even">
             <label className="field">
@@ -218,6 +214,6 @@ function CreateProduct({ tenant, client }: { tenant: Membership; client: Api }) 
           </div>
         </form>
       </AddForm>
-    </section>
+    </div>
   );
 }

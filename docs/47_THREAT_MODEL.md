@@ -349,7 +349,7 @@ Generowana z `EndpointDataSource` działającej aplikacji. „all roles” = ka�
 | POST | `/api/v1/offline-reports` | administrator, security-manager, operator | nie | — |
 | GET | `/api/v1/overview` | all roles | w swoich produktach | odczyt |
 | GET | `/api/v1/planner` | all roles | w swoich produktach | odczyt |
-| POST | `/api/v1/planner/approve` | administrator, security-manager, operator | nie | — |
+| POST | `/api/v1/planner/approve` | administrator, security-manager, operator | w swoich produktach | — |
 | GET | `/api/v1/planning-constraints` | all roles | w swoich produktach | odczyt |
 | POST | `/api/v1/planning-constraints` | administrator, security-manager, operator | w swoich produktach | — |
 | POST | `/api/v1/planning-constraints/{constraintId:guid}/remove` | administrator, security-manager, operator | w swoich produktach | — |

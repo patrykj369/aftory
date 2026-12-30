@@ -246,15 +246,20 @@ export interface CompanyPlanner {
 }
 
 export interface CompanySettings {
+  /** One campaign alone; without it, every running one. */
+  campaignId?: string;
   allowCustomerContact: boolean;
   allowOfflineReports: boolean;
 }
 
 export const getCompanyPlanner = (tenantId: string, settings: CompanySettings, signal?: AbortSignal) =>
-  api<CompanyPlanner>(`/planner?allowCustomerContact=${settings.allowCustomerContact}&allowOfflineReports=${settings.allowOfflineReports}`, {
-    tenantId,
-    signal,
-  });
+  api<CompanyPlanner>(
+    `/planner?allowCustomerContact=${settings.allowCustomerContact}&allowOfflineReports=${settings.allowOfflineReports}${settings.campaignId ? `&campaignId=${enc(settings.campaignId)}` : ''}`,
+    {
+      tenantId,
+      signal,
+    },
+  );
 
 export const approveCompanyPlan = (tenantId: string, input: CompanySettings & { minutesBudget: number; inputDigest: string }) =>
   api<{ planId: string; tasks: { id: string; campaignId: string }[]; created: number; reused: number }>('/planner/approve', {

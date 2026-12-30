@@ -236,7 +236,7 @@ export const guides: readonly Guide[] = [
     steps: [
       step(
         '/products',
-        'create-product-title',
+        'products-new',
         [
           'Name the product',
           'Enter the name and the identifier, then press [products.createSubmit]. Pipelines and imports use the identifier and it cannot be changed later, so choose a short and lasting one.',
@@ -617,7 +617,7 @@ export const guides: readonly Guide[] = [
     steps: [
       step(
         '/integrations',
-        'sources-title',
+        'sources-new',
         [
           'Register the source',
           'Give it a name and a type, tick what it may report and press [sources.create]. A collector reports running code. A pipeline reports builds and deployments, which alone never prove a fix.',
@@ -1349,21 +1349,15 @@ export const guides: readonly Guide[] = [
       ),
       step(
         '/campaigns/:id?tab=plan',
-        'planner-coverage',
-        ['See what is missing', 'Here are the missing data of the campaign and the actions that could bring them.'],
-        ['Zobacz, czego brakuje', 'Tu są brakujące dane kampanii i działania, które mogą je przynieść.'],
+        'gaps-time',
+        ['Set the time', 'This is the gap planner for this one campaign. Move the slider to the time you have and see which installations it answers for.'],
+        ['Ustaw czas', 'To planer luk dla tej jednej kampanii. Przesuń suwak na czas, jaki masz, i zobacz, za które instalacje da odpowiedź.'],
       ),
       step(
         '/campaigns/:id?tab=plan',
-        'planner-plan',
-        [
-          'Compute and approve',
-          'Give the budget in minutes and press [plan.compute]. If the steps suit you, approve the plan and it becomes tasks in the campaign.',
-        ],
-        [
-          'Oblicz i zatwierdź',
-          'Podaj budżet w minutach i naciśnij [plan.compute]. Jeśli kroki Ci odpowiadają, zatwierdź plan, a zamieni się w zadania kampanii.',
-        ],
+        'gaps-steps',
+        ['Approve the steps', 'If the steps suit you, press [plan.approve] above the list and they become tasks in the campaign.'],
+        ['Zatwierdź kroki', 'Jeśli kroki Ci odpowiadają, naciśnij nad listą [plan.approve], a staną się zadaniami kampanii.'],
       ),
     ],
   },
@@ -1479,17 +1473,18 @@ export const guides: readonly Guide[] = [
         ['Wgraj listę', 'Wybierz klienta i upuść jego plik albo wklej treść e-maila. Potem naciśnij [scans.submit].'],
         { unfold: true },
       ),
-      step(
-        '/customer-scans',
-        'scans-title',
-        ['Open a list', 'Click a list to see the answers.'],
-        ['Otwórz listę', 'Kliknij listę, aby zobaczyć odpowiedzi.'],
-      ),
+      step('/customer-scans', 'scans-title', ['Open a list', 'Click a list to see the answers.'], ['Otwórz listę', 'Kliknij listę, aby zobaczyć odpowiedzi.']),
       step(
         '/customer-scans/:id',
         'scan-rows-title',
-        ['Fill the gaps', 'Every row shows the sentence the customer will read. Where it is still being checked, a link leads to what is missing. You can add a comment to any row.'],
-        ['Uzupełnij braki', 'Każda pozycja pokazuje zdanie, które przeczyta klient. Tam, gdzie wciąż sprawdzamy, link prowadzi do tego, czego brakuje. Do każdej pozycji możesz dodać komentarz.'],
+        [
+          'Fill the gaps',
+          'Every row shows the sentence the customer will read. Where it is still being checked, a link leads to what is missing. You can add a comment to any row.',
+        ],
+        [
+          'Uzupełnij braki',
+          'Każda pozycja pokazuje zdanie, które przeczyta klient. Tam, gdzie wciąż sprawdzamy, link prowadzi do tego, czego brakuje. Do każdej pozycji możesz dodać komentarz.',
+        ],
       ),
       step(
         '/customer-scans/:id',
@@ -1728,10 +1723,10 @@ export const guides: readonly Guide[] = [
       step(
         '/vulnerability-reports',
         'intake-open',
-        ['Record and open a report', 'Unfold [intake.record] for a report that came by e-mail or phone. Then click a report to open it.'],
+        ['Record and open a report', 'Unfold [intake.record] at the top for a report that came by e-mail or phone. Then click a report to open it.'],
         [
           'Zapisz i otwórz zgłoszenie',
-          'Rozwiń [intake.record], jeśli zgłoszenie przyszło e-mailem lub telefonicznie. Potem kliknij zgłoszenie, aby je otworzyć.',
+          'Rozwiń u góry [intake.record], jeśli zgłoszenie przyszło e-mailem lub telefonicznie. Potem kliknij zgłoszenie, aby je otworzyć.',
         ],
       ),
       step(

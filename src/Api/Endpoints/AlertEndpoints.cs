@@ -30,7 +30,10 @@ internal static class AlertEndpoints
     public sealed record AlertDto(Guid Id, string VulnerabilityId, string Priority, IReadOnlyList<string> PriorityReasons, string State, int Revision, int Releases,
         int Matched, int Candidates, bool Kev, DateTimeOffset RaisedAt, DateTimeOffset RevisedAt, DateTimeOffset EvaluatedAt, Guid? OwnerId, string? OwnerName, Guid? TeamId, string? TeamName,
         DateTimeOffset? AcknowledgedAt, DateTimeOffset? ResolvedAt, string? ResolvedReason, Guid ProductId, string ProductName, AdvisoryRefDto Advisory,
-        IReadOnlyList<DeadlineDto> Deadlines);
+        IReadOnlyList<DeadlineDto> Deadlines, AlertCustomersDto? Customers);
+
+    /// <summary>Customers of the product by what is known about the vulnerability at them; null when it was not counted (PSCP-172).</summary>
+    public sealed record AlertCustomersDto(int Affected, int Undecided, int Total);
 
     public sealed record DeadlineDto(string Step, DateTimeOffset DueAt, string State);
 
@@ -298,7 +301,8 @@ internal static class AlertEndpoints
             a.Matched, a.Candidates, a.Kev, a.RaisedAt, a.RevisedAt, a.EvaluatedAt, a.OwnerId, v.OwnerName, a.TeamId, v.TeamName, a.AcknowledgedAt, a.ResolvedAt, a.ResolvedReason,
             a.ProductId, v.ProductName, new AdvisoryRefDto(adv.Id, adv.Identifier, adv.Aliases, adv.Summary, SnakeEnumPublic.ToWire(adv.Severity), adv.CvssScore,
                 adv.Url, adv.WithdrawnAt),
-            [.. v.Deadlines.Select(d => new DeadlineDto(SnakeEnumPublic.ToWire(d.Step), d.DueAt, SnakeEnumPublic.ToWire(d.State)))]);
+            [.. v.Deadlines.Select(d => new DeadlineDto(SnakeEnumPublic.ToWire(d.Step), d.DueAt, SnakeEnumPublic.ToWire(d.State)))],
+            v.Customers is { } c ? new AlertCustomersDto(c.Affected, c.Undecided, c.Total) : null);
     }
 
     private static PackageFixesDto ToDto(PackageFixes p) => new(p.Ecosystem, p.Package, p.Introduced, p.Fixed, p.LastAffected, p.ListedVersions);

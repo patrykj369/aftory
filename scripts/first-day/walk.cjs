@@ -215,8 +215,7 @@ async function main() {
     await main.locator('.catalog__item', { hasText: 'Read the collector' }).waitFor();
     await campaign();
     await tab('Gap planner');
-    await button('Compute plan').click();
-    await main.locator('.plan').getByRole('cell', { name: 'Read the collector on the server' }).waitFor();
+    await main.locator('section', { hasText: 'Checks, those that close most first' }).getByRole('cell', { name: 'Read the collector on the server' }).waitFor();
     await button('Approve and create tasks (1)').click();
     await main.getByRole('link', { name: 'Open the campaign tasks' }).click();
     await main.getByText('Read the collector on the server · lab-cust-d-prod').waitFor();

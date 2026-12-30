@@ -5,6 +5,7 @@ import * as identityApi from '../api/identity';
 import type { Member, Membership } from '../api/identity';
 import * as teamsApi from '../api/teams';
 import type { Shift, Team, TeamInput, TeamList } from '../api/teams';
+import { ConfirmButton } from '../components/ConfirmButton';
 import { useI18n } from '../i18n/I18nProvider';
 import { Link } from '../router';
 import { hasAnyRole } from '../session/SessionProvider';
@@ -114,6 +115,13 @@ export function Teams({ tenant, userId, client = defaultClient }: { tenant: Memb
       <header className="page-header">
         <h1>{t('nav.teams')}</h1>
         <p className="lead">{t('teams.lead')}</p>
+        {!editing && canEdit && list.items.length < list.maxTeams && (
+          <div className="page-add">
+            <button type="button" className="button-primary" onClick={() => setEditing({ id: null, input: blank() })}>
+              {t('teams.add')}
+            </button>
+          </div>
+        )}
       </header>
       {saved && (
         <p className="notice" role="status">
@@ -130,13 +138,6 @@ export function Teams({ tenant, userId, client = defaultClient }: { tenant: Memb
           <h2 id="teams-none">{t('teams.none')}</h2>
           <p className="hint">{t(canEdit ? 'teams.noneHint' : 'teams.noneAsk')}</p>
         </section>
-      )}
-      {!editing && canEdit && list.items.length < list.maxTeams && (
-        <p>
-          <button type="button" className="button-primary" onClick={() => setEditing({ id: null, input: blank() })}>
-            {t('teams.add')}
-          </button>
-        </p>
       )}
       {editing && (
         <TeamForm
@@ -305,9 +306,13 @@ function TeamPanel({
               </button>
             )}
             {onRemove && (
-              <button type="button" className="button-quiet" disabled={busy} onClick={onRemove}>
-                {t('teams.remove')}
-              </button>
+              <ConfirmButton
+                label={t('teams.remove')}
+                question={t('teams.removeAsk').replace('{name}', team.name)}
+                consequence={team.products.length > 0 ? t('teams.removeProducts').replace('{names}', team.products.map((p) => p.name).join(', ')) : undefined}
+                disabled={busy}
+                onConfirm={onRemove}
+              />
             )}
           </div>
         )

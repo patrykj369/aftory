@@ -39,6 +39,7 @@ const alert: SecurityAlert = {
   productId: 'p1',
   productName: 'Billing',
   deadlines: [],
+  customers: { affected: 2, undecided: 1, total: 4 },
   advisory: {
     id: 'adv1',
     identifier: 'GHSA-xxxx-yyyy-zzzz',
@@ -183,7 +184,10 @@ describe('SecurityAlerts', () => {
     const row = (await screen.findByRole('link', { name: 'CVE-2026-0001' })).closest('tr') as HTMLElement;
     expect(within(row).getByText('Immediate')).toBeTruthy();
     expect(within(row).getByText('CVSS 9.0 or more, exploited (CISA KEV)')).toBeTruthy();
-    expect(within(row).getByText('Releases: 3 · matched: 2 · to review: 1')).toBeTruthy();
+    expect(within(row).getByText('3 releases · matched: 2 · to review: 1')).toBeTruthy();
+    expect(within(row).getByText('2 affected')).toBeTruthy();
+    expect(within(row).getByText('1 to verify')).toBeTruthy();
+    expect(within(row).getByText('of 4 customers')).toBeTruthy();
     expect(c.listAlerts).toHaveBeenCalledWith('t1', ['new', 'acknowledged'], expect.anything());
     fireEvent.click(screen.getByRole('button', { name: 'Resolved' }));
     await waitFor(() => expect(c.listAlerts).toHaveBeenCalledWith('t1', ['resolved'], expect.anything()));
@@ -234,6 +238,8 @@ describe('SecurityAlertDetail', () => {
       </I18nProvider>,
     );
     expect(await screen.findByRole('heading', { name: 'CVE-2026-0001' })).toBeTruthy();
+    // The list of attempts is folded; what did not arrive is said without opening it.
+    expect(screen.getByText('2 notifications').textContent).toContain('did not arrive: 1');
     expect(screen.getByText('No channel')).toBeTruthy();
     expect(screen.getByText(/instead of SMS/)).toBeTruthy();
     expect(screen.getByText('billing-2.4.1')).toBeTruthy();
@@ -278,6 +284,39 @@ describe('SecurityAlertDetail', () => {
     await waitFor(() => expect(handOver.handOverAlert).toHaveBeenCalledWith('t1', alert.id, 't-b', 'Dates to agree'));
   });
 
+  it('proposes to close an alert that concerns no customer, and leaves the decision to a person', async () => {
+    const show = (customers: SecurityAlert['customers'], role: Role = 'security-manager') => {
+      const c = client({ getAlert: vi.fn(() => Promise.resolve({ ...detail, alert: { ...alert, customers } })) });
+      render(
+        <I18nProvider initialLocale="en">
+          <SecurityAlertDetail tenant={tenant([role])} alertId={alert.id} client={c} aiClient={noAi} />
+        </I18nProvider>,
+      );
+      return c;
+    };
+    const c = show({ affected: 0, undecided: 0, total: 3 });
+    fireEvent.click(await screen.findByRole('button', { name: 'Close with this reason' }));
+    expect(c.resolveAlert).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(c.resolveAlert).toHaveBeenCalledWith('t1', alert.id, 'No customer is affected: every installation is fixed or not affected.'));
+    cleanup();
+
+    // Undecided is not "nobody": missing data never invites to close.
+    show({ affected: 0, undecided: 1, total: 3 });
+    await screen.findByRole('button', { name: 'Close the alert' });
+    expect(screen.queryByRole('button', { name: 'Close with this reason' })).toBeNull();
+    cleanup();
+
+    show(null);
+    await screen.findByRole('button', { name: 'Close the alert' });
+    expect(screen.queryByText(/You can close this alert/)).toBeNull();
+    cleanup();
+
+    show({ affected: 0, undecided: 0, total: 0 }, 'viewer');
+    expect(await screen.findByText(/No customer has this product, so nobody is affected/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Close with this reason' })).toBeNull();
+  });
+
   it('closes only with a note and reports a conflict', async () => {
     const c = client({ resolveAlert: vi.fn(() => Promise.reject(new ApiError(409))) });
     render(
@@ -306,7 +345,12 @@ describe('SecurityAlertDetail', () => {
       );
     const first = show({ listExposures });
     expect(await screen.findByText(/Loaded in installations: 2, at customers: 1\. Start with them\. Not known: 3/)).toBeTruthy();
-    expect(listExposures).toHaveBeenCalledWith('t1', { vulnerabilityId: alert.vulnerabilityId, productId: alert.productId, concerned: true }, null, expect.anything());
+    expect(listExposures).toHaveBeenCalledWith(
+      't1',
+      { vulnerabilityId: alert.vulnerabilityId, productId: alert.productId, concerned: true },
+      null,
+      expect.anything(),
+    );
     first.unmount();
 
     const failing = vi.fn(() => Promise.reject(new ApiError(503)));

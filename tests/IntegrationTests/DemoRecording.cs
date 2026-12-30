@@ -1011,6 +1011,10 @@ public sealed class DemoRecording(DemoRecordingFactory factory) : IClassFixture<
             foreach (var offline in new[] { "false", "true" })
             {
                 await KeepAsync($"planner?allowCustomerContact={contact}&allowOfflineReports={offline}");
+                foreach (var c in await IdsAsync("campaigns"))
+                {
+                    await KeepAsync($"planner?allowCustomerContact={contact}&allowOfflineReports={offline}&campaignId={c}");
+                }
             }
         }
 
@@ -1087,9 +1091,9 @@ public sealed class DemoRecording(DemoRecordingFactory factory) : IClassFixture<
         {
             foreach (var c in customers)
             {
-                await KeepAsync($"fleet{Q(("productId", p), ("customerId", c))}");
-                await KeepAsync($"fleet{Q(("productId", p), ("customerId", c), ("sort", "urgency"))}");
-                await KeepAsync($"fleet{Q(("productId", p), ("customerId", c), ("backlog", "true"))}");
+                await KeepAsync($"fleet{Q(("productId", p), ("customerId", c), ("vulnerabilities", "true"))}");
+                await KeepAsync($"fleet{Q(("productId", p), ("customerId", c), ("sort", "urgency"), ("vulnerabilities", "true"))}");
+                await KeepAsync($"fleet{Q(("productId", p), ("customerId", c), ("backlog", "true"), ("vulnerabilities", "true"))}");
                 foreach (var question in new[] { "affected_customers", "stale_evidence", "fleet_backlog" })
                 {
                     await KeepAsync($"data-questions/{question}{Q(("productId", p), ("customerId", c))}");

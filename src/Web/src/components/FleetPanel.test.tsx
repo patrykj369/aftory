@@ -31,6 +31,7 @@ const fleet = (over: Partial<InstallationFleet>): InstallationFleet => ({
   nodes: [],
   changes: [],
   history: [],
+  vulnerabilities: null,
   algorithm: 'fleet-v1',
   evidencePolicyRevision: 0,
   lifecyclePolicyRevision: null,

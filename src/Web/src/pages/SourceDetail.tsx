@@ -21,6 +21,7 @@ import { AddForm } from '../components/AddForm';
 import { explained, flaggedBy, qualityClass } from '../components/observation';
 import { Tabs } from '../components/Tabs';
 import { TechnicalDetails } from '../components/TechnicalDetails';
+import { ConfirmButton } from '../components/ConfirmButton';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
 import { Link, useSearchParam } from '../router';
@@ -514,9 +515,12 @@ function Identities({
                 {m.installationExternalId} / {m.nodeExternalId}
               </span>
               {editable && (
-                <button type="button" className="button-quiet" onClick={() => void onRemove(m.id)}>
-                  {t('sources.remove')}
-                </button>
+                <ConfirmButton
+                  label={t('sources.remove')}
+                  question={t('sources.removeAsk').replace('{name}', m.externalRef)}
+                  consequence={t('sources.removeHint')}
+                  onConfirm={() => void onRemove(m.id)}
+                />
               )}
             </li>
           ))}

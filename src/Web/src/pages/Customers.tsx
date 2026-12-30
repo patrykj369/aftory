@@ -45,6 +45,11 @@ export function Customers({ tenant, client = baseApi }: { tenant: Membership; cl
       <header className="page-header">
         <h1>{t('customers.title')}</h1>
         <p className="lead">{t('base.customersLead')}</p>
+        {canEditOrganisation(tenant) && (
+          <div className="page-add">
+            <CreateCustomer tenant={tenant} client={client} />
+          </div>
+        )}
       </header>
       <section className="panel" aria-labelledby="customers-title" aria-busy={load.kind === 'loading'}>
         <h2 id="customers-title">
@@ -96,7 +101,6 @@ export function Customers({ tenant, client = baseApi }: { tenant: Membership; cl
             </button>
           </div>
         )}
-        {canEditOrganisation(tenant) && <CreateCustomer tenant={tenant} client={client} />}
       </section>
     </>
   );

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { ApiError } from '../api/client';
+import * as fleetApi from '../api/fleet';
+import type { Standing } from '../api/fleet';
 import type { Membership } from '../api/identity';
 import * as baseApi from '../api/installedBase';
 import * as productsApi from '../api/products';
@@ -27,6 +29,7 @@ import { MeasureVersion, type MeasurementClient } from '../components/MeasureVer
 import { InstallationLifecyclePanel, type LifecycleClient } from '../components/ReleaseLifecycle';
 import { HistoryList, ReasonForm, TopologyBadge, UnitStatusBadge } from '../components/InstalledBase';
 import { MissingData } from '../components/MissingData';
+import { StandingPanel } from '../components/Standing';
 import { Tabs } from '../components/Tabs';
 import { TechnicalDetails } from '../components/TechnicalDetails';
 import { useI18n } from '../i18n/I18nProvider';
@@ -78,7 +81,7 @@ export function InstallationDetail({
   installationId,
   client = defaultClient,
   lifecycle,
-  fleet,
+  fleet = fleetApi,
   measurement,
 }: {
   tenant: Membership;
@@ -98,6 +101,7 @@ export function InstallationDetail({
   const [declared, setDeclared] = useState<Map<string, DeclaredVersion>>(new Map());
   const [observations, setObservations] = useState<TopologyObservation[] | null>(null);
   const [history, setHistory] = useState<HistoryEvent[] | null>(null);
+  const [standing, setStanding] = useState<Standing | null>(null);
   const [editing, setEditing] = useState(false);
   const [version, setVersion] = useState(0);
   const reload = useCallback(() => setVersion((v) => v + 1), []);
@@ -121,13 +125,17 @@ export function InstallationDetail({
       (items) => setDeclared(new Map(items.map((d) => [d.nodeId, d]))),
       () => undefined,
     );
+    fleet.getInstallationFleet(tenant.tenantId, installationId, signal).then(
+      (x) => setStanding(x.vulnerabilities),
+      () => undefined,
+    );
     client.listTopology(tenant.tenantId, installationId, signal).then(setObservations, () => undefined);
     client.installationHistory(tenant.tenantId, installationId, signal).then(
       (p) => setHistory(p.items),
       () => undefined,
     );
     return () => controller.abort();
-  }, [client, tenant.tenantId, installationId, version]);
+  }, [client, fleet, tenant.tenantId, installationId, version]);
 
   if (installation.kind === 'missing') {
     return (
@@ -177,7 +185,7 @@ export function InstallationDetail({
           <div>
             <dt>{t('products.status')}</dt>
             <dd>
-              <UnitStatusBadge status={i.status} />
+              <UnitStatusBadge status={i.status} of="installation" />
             </dd>
           </div>
           <div>
@@ -218,6 +226,8 @@ export function InstallationDetail({
 
       {tab === 'servers' && (
         <>
+          {!decommissioned && standing && <StandingPanel standing={standing} />}
+
           <section className="panel" aria-labelledby="nodes-title" aria-busy={nodes === null}>
             <div>
               <h2 id="nodes-title">

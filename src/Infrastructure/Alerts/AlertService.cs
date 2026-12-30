@@ -10,6 +10,7 @@ using Aftory.Domain.Findings;
 using Aftory.Domain.Identity;
 using Aftory.Domain.Notifications;
 using Aftory.Domain.Time;
+using Aftory.Infrastructure.Evidence;
 using Aftory.Infrastructure.Findings;
 using Aftory.Infrastructure.Persistence;
 using Aftory.Infrastructure.Persistence.Configurations;
@@ -38,7 +39,7 @@ public sealed record EscalationStepInput(int? AfterMinutes, IReadOnlyList<string
     bool? ResponsibleTeam, string? Reach);
 
 public sealed record AlertView(SecurityAlert Alert, Advisory Advisory, string ProductName, string? OwnerName, string? TeamName,
-    IReadOnlyList<AlertDeadline> Deadlines);
+    IReadOnlyList<AlertDeadline> Deadlines, CustomerStanding? Customers);
 
 public sealed record AlertScopeRow(Guid ReleaseId, string ReleaseExternalId, string ComponentName, string? ComponentVersion, AdvisoryMatchState State, Guid MatchId)
 {
@@ -69,10 +70,13 @@ public sealed record ContactView(string Channel, string Hint, DateTimeOffset? Ve
 /// addresses and channels.
 /// </summary>
 public sealed partial class AlertService(AftoryDbContext db, ITenantScope scope, AlertOptions options, AlertSender sender, AuditLog audit,
-    AlertDeadlineService deadlines, AlertHandOver handOver, IDataProtectionProvider protection, IClock clock)
+    AlertDeadlineService deadlines, AlertHandOver handOver, VulnerabilityStandings standings, IDataProtectionProvider protection, IClock clock)
 {
     public const int MaxRules = 50;
     public const int MaxSteps = 5;
+
+    /// <summary>Open alerts read to find the most urgent ones; the endpoint gives at most as many.</summary>
+    private const int MaxOrdered = 500;
     private const int MaxCodeAttempts = 5;
     private const int CodeIntervalSeconds = 60;
     private static readonly string[] PersonChannels = ["in_app", "email", "sms"];
@@ -396,12 +400,25 @@ public sealed partial class AlertService(AftoryDbContext db, ITenantScope scope,
         }
 
         var total = await q.CountAsync(ct);
-        // The column holds words, whose alphabet would put "high" before "immediate".
+        // What matters most in the list depends on deadlines and customers, which no column holds: the open ones are read
+        // together and ordered here. The column holds words, whose alphabet would put "high" before "immediate".
         var alerts = await q.OrderBy(a => a.State == AlertState.Resolved)
             .ThenBy(a => a.Priority == AlertPriority.Immediate ? 0 : a.Priority == AlertPriority.High ? 1 : 2)
-            .ThenByDescending(a => a.RevisedAt).ThenBy(a => a.Id).Take(take).ToListAsync(ct);
-        return (await ViewsAsync(alerts, ct), total);
+            .ThenByDescending(a => a.RevisedAt).ThenBy(a => a.Id).Take(Math.Max(take, MaxOrdered)).ToListAsync(ct);
+        return ([.. MostUrgentFirst(await ViewsAsync(alerts, ct)).Take(take)], total);
     }
+
+    /// <summary>
+    /// Open before closed; an alert with no customer left to help after the others; then by priority; within one priority
+    /// what is late, then the nearest deadline, then the newest change (PSCP-172, docs/113).
+    /// </summary>
+    internal static IEnumerable<AlertView> MostUrgentFirst(IEnumerable<AlertView> views) => views
+        .OrderBy(v => v.Alert.State == AlertState.Resolved)
+        .ThenBy(v => v.Customers?.NobodyLeft ?? false)
+        .ThenBy(v => v.Alert.Priority == AlertPriority.Immediate ? 0 : v.Alert.Priority == AlertPriority.High ? 1 : 2)
+        .ThenBy(v => v.Deadlines.All(d => d.State != DeadlineState.Missed))
+        .ThenBy(v => v.Deadlines.Where(d => d.State != DeadlineState.Done).Select(d => (DateTimeOffset?)d.DueAt).Min() ?? DateTimeOffset.MaxValue)
+        .ThenByDescending(v => v.Alert.RevisedAt).ThenBy(v => v.Alert.Id);
 
     public async Task<AlertDetail?> AlertAsync(Guid id, CancellationToken ct)
     {
@@ -411,7 +428,7 @@ public sealed partial class AlertService(AftoryDbContext db, ITenantScope scope,
             return null;
         }
 
-        var view = (await ViewsAsync([alert], ct))[0];
+        var view = (await ViewsAsync([alert], ct, always: true))[0];
         var events = await db.SecurityAlertEvents.AsNoTracking().Where(e => e.AlertId == id).OrderBy(e => e.At).ThenBy(e => e.Id).ToListAsync(ct);
         var deliveries = await db.AlertDeliveries.AsNoTracking().Where(d => d.AlertId == id).OrderByDescending(d => d.Revision).ThenBy(d => d.CreatedAt).ThenBy(d => d.Id)
             .Take(500).ToListAsync(ct);
@@ -483,7 +500,7 @@ public sealed partial class AlertService(AftoryDbContext db, ITenantScope scope,
         })];
     }
 
-    private async Task<List<AlertView>> ViewsAsync(List<SecurityAlert> alerts, CancellationToken ct)
+    private async Task<List<AlertView>> ViewsAsync(List<SecurityAlert> alerts, CancellationToken ct, bool always = false)
     {
         var advisoryIds = alerts.Select(a => a.AdvisoryId).Distinct().ToList();
         var productIds = alerts.Select(a => a.ProductId).Distinct().ToList();
@@ -492,9 +509,12 @@ public sealed partial class AlertService(AftoryDbContext db, ITenantScope scope,
         var names = await NamesAsync([.. alerts.Select(a => a.OwnerId).OfType<Guid>().Distinct()], ct);
         var teams = await db.Teams.AsNoTracking().ToDictionaryAsync(t => t.Id, t => t.Name, ct);
         var due = await deadlines.OfAsync(alerts, ct);
+        // A closed alert in a list asks nothing of anybody, so its customers are counted only on its own page.
+        var customers = await standings.CustomersAsync(
+            [.. alerts.Where(a => always || a.State != AlertState.Resolved).Select(a => (a.VulnerabilityId, a.ProductId))], ct);
         return [.. alerts.Select(a => new AlertView(a, advisories[a.AdvisoryId], products.GetValueOrDefault(a.ProductId) ?? "",
             a.OwnerId is { } o ? names.GetValueOrDefault(o) : null, a.TeamId is { } t ? teams.GetValueOrDefault(t) : null,
-            due.GetValueOrDefault(a.Id) ?? []))];
+            due.GetValueOrDefault(a.Id) ?? [], customers.GetValueOrDefault((a.VulnerabilityId, a.ProductId))))];
     }
 
     /// <summary>Display names of members of this organisation only; someone who left keeps no name here.</summary>

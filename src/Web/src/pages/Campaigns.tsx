@@ -74,9 +74,8 @@ export function Campaigns({ tenant, client = defaultClient }: { tenant: Membersh
       <header className="page-header">
         <h1>{t('campaigns.title')}</h1>
         <p className="lead">{t('campaigns.lead')}</p>
+        {canEditRegistry(tenant) && <CreateCampaign tenant={tenant} client={client} />}
       </header>
-
-      {canEditRegistry(tenant) && <CreateCampaign tenant={tenant} client={client} />}
 
       <section className="panel" aria-labelledby="campaigns-list">
         <h2 id="campaigns-list" className="visually-hidden">
@@ -218,10 +217,7 @@ function CreateCampaign({ tenant, client }: { tenant: Membership; client: Campai
   };
 
   return (
-    <section className="panel" aria-labelledby="campaigns-new">
-      <h2 id="campaigns-new" className="visually-hidden">
-        {t('campaigns.new')}
-      </h2>
+    <div className="page-add" id="campaigns-new">
       <AddForm label={t('campaigns.new')} defaultOpen={params.has('vulnerabilityId')}>
         <p className="hint">{t('campaigns.scopeHint')}</p>
         <form className="form-inline" onSubmit={submit}>
@@ -271,6 +267,6 @@ function CreateCampaign({ tenant, client }: { tenant: Membership; client: Campai
           </p>
         )}
       </AddForm>
-    </section>
+    </div>
   );
 }

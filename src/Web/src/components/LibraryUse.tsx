@@ -10,15 +10,15 @@ import { Link } from '../router';
 /** In the order of the backend: what to look at first comes first. */
 export const libraryUseStates: LibraryUseState[] = ['loaded', 'unknown', 'too_early', 'not_seen'];
 
-/** "Not seen" is no good news in green: a library may load at the first rare request (docs/108). */
-export const libraryUseTag = (state: LibraryUseState) => (state === 'loaded' ? 'tag tag--affected' : state === 'unknown' ? 'tag tag--unknown' : 'tag');
+/** Plain words with a mark: red belongs to the state of the installation, which stands above (docs/63 §13). "Not seen" is no good news in green: a library may load at the first rare request (docs/108). */
+export const libraryUseTag = (state: LibraryUseState) => `use-mark${state === 'loaded' ? ' use-mark--loaded' : ''}`;
 
 /** Whether the vulnerable library was seen loaded, with the reason or the measurement that shows it. */
-export function LibraryUseLine({ use, flush = false }: { use: LibraryUse; flush?: boolean }) {
+export function LibraryUseLine({ use }: { use: LibraryUse }) {
   const { t, formatDateTime } = useI18n();
   return (
     <>
-      <span className={`${libraryUseTag(use.state)}${flush ? ' tag--flush' : ''}`}>{t(`use.state.${use.state}` as MessageKey)}</span>
+      <span className={libraryUseTag(use.state)}>{t(`use.state.${use.state}` as MessageKey)}</span>
       <span className="observation__sub">
         {t(`use.reason.${use.reason}` as MessageKey).replace('{n}', String(use.watchedDays))}
         {use.state === 'loaded' && use.observationId && use.seenAt && (

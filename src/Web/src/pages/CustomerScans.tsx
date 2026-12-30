@@ -90,15 +90,14 @@ export function CustomerScans({ tenant, client = defaultClient }: { tenant: Memb
       <header className="page-header">
         <h1>{t('nav.customerScans')}</h1>
         <p className="lead">{t('scans.lead')}</p>
+        {canWrite(tenant) && state.kind === 'ready' && (
+          <div id="scan-form" className="page-add">
+            <AddForm key={`${customerId}:${items.length === 0}`} label={t('scans.add')} defaultOpen={items.length === 0 || customerId !== ''}>
+              <NewScan tenant={tenant} client={client} customerId={customerId} />
+            </AddForm>
+          </div>
+        )}
       </header>
-
-      {canWrite(tenant) && state.kind === 'ready' && (
-        <div id="scan-form">
-          <AddForm key={`${customerId}:${items.length === 0}`} label={t('scans.add')} defaultOpen={items.length === 0 || customerId !== ''}>
-            <NewScan tenant={tenant} client={client} customerId={customerId} />
-          </AddForm>
-        </div>
-      )}
 
       <section className="panel" aria-labelledby="scans-title" aria-busy={state.kind === 'loading'}>
         <h2 id="scans-title">
@@ -153,7 +152,11 @@ export function CustomerScans({ tenant, client = defaultClient }: { tenant: Memb
                         ) : (
                           <span className="tag tag--flush tag--verified">{t('scans.replied')}</span>
                         )}
-                        {s.repliedAt !== null && <time className="hint block" dateTime={s.repliedAt}>{formatDateTime(new Date(s.repliedAt))}</time>}
+                        {s.repliedAt !== null && (
+                          <time className="hint block" dateTime={s.repliedAt}>
+                            {formatDateTime(new Date(s.repliedAt))}
+                          </time>
+                        )}
                       </td>
                     </tr>
                   );
@@ -371,7 +374,9 @@ function Answers({ tenant, client, scan, onChanged }: { tenant: Membership; clie
   const rows = scan.rows
     .filter(
       (r) =>
-        (kind === '' || r.kind === kind) && (changed === '' || r.before !== null) && holds(q, ...r.ids, r.component ?? '', r.version ?? '', r.vulnerabilityId ?? ''),
+        (kind === '' || r.kind === kind) &&
+        (changed === '' || r.before !== null) &&
+        holds(q, ...r.ids, r.component ?? '', r.version ?? '', r.vulnerabilityId ?? ''),
     )
     .sort((a, b) => answerKinds.indexOf(a.kind) - answerKinds.indexOf(b.kind) || a.number - b.number);
   const open = counts.get('checking') ?? 0;
@@ -399,8 +404,7 @@ function Answers({ tenant, client, scan, onChanged }: { tenant: Membership; clie
             .map((k) => (
               <li key={k}>
                 <button type="button" className={`is-${k}`} aria-pressed={kind === k} onClick={() => setFilters({ kind: kind === k ? '' : k })}>
-                  <strong>{counts.get(k)}</strong>{' '}
-                  {t(`scans.kind.${k}`)}
+                  <strong>{counts.get(k)}</strong> {t(`scans.kind.${k}`)}
                 </button>
               </li>
             ))}
@@ -422,8 +426,7 @@ function Answers({ tenant, client, scan, onChanged }: { tenant: Membership; clie
         )}
         {scan.installations === 0 && (
           <p className="notice" role="status">
-            {t('scans.noInstallation')}{' '}
-            {editable && <Link href={`/installations/new?customerId=${scan.customer.id}`}>{t('base.addInstallation')}</Link>}
+            {t('scans.noInstallation')} {editable && <Link href={`/installations/new?customerId=${scan.customer.id}`}>{t('base.addInstallation')}</Link>}
           </p>
         )}
       </section>
@@ -440,7 +443,12 @@ function Answers({ tenant, client, scan, onChanged }: { tenant: Membership; clie
           <ListTools>
             <SearchField label={t('scans.searchRows')} value={q} onChange={(v) => setFilters({ q: v })} />
             {changedRows > 0 && (
-              <FilterToggle label={t('scans.onlyChanged')} count={changedRows} pressed={changed !== ''} onChange={(on) => setFilters({ changed: on ? '1' : '' })} />
+              <FilterToggle
+                label={t('scans.onlyChanged')}
+                count={changedRows}
+                pressed={changed !== ''}
+                onChange={(on) => setFilters({ changed: on ? '1' : '' })}
+              />
             )}
           </ListTools>
         )}
@@ -630,9 +638,7 @@ function Row({
           )}
           {editable && !writing && (
             <button type="button" className="text-button" onClick={() => setWriting(true)}>
-              {t(row.note ? 'scans.changeNote' : 'scans.addNote')}
-              {' '}
-              <span className="visually-hidden">{id}</span>
+              {t(row.note ? 'scans.changeNote' : 'scans.addNote')} <span className="visually-hidden">{id}</span>
             </button>
           )}
           {writing && <Note tenant={tenant} client={client} scan={scan} row={row} onClose={() => setWriting(false)} onSaved={onChanged} />}
@@ -678,7 +684,11 @@ function Note({
         <textarea rows={3} value={text} maxLength={maxNote} onChange={(e) => setText(e.target.value)} />
       </label>
       {row.assessmentReason && (
-        <button type="button" className="text-button" onClick={() => setText(`${text.trim()}${text.trim() ? '\n' : ''}${row.assessmentReason}`.slice(0, maxNote))}>
+        <button
+          type="button"
+          className="text-button"
+          onClick={() => setText(`${text.trim()}${text.trim() ? '\n' : ''}${row.assessmentReason}`.slice(0, maxNote))}
+        >
           {t('scans.copyReason')}
         </button>
       )}
@@ -699,7 +709,19 @@ function Note({
   );
 }
 
-function Replies({ tenant, client, scan, language, editable }: { tenant: Membership; client: ScansClient; scan: CustomerScan; language: Locale; editable: boolean }) {
+function Replies({
+  tenant,
+  client,
+  scan,
+  language,
+  editable,
+}: {
+  tenant: Membership;
+  client: ScansClient;
+  scan: CustomerScan;
+  language: Locale;
+  editable: boolean;
+}) {
   const { t, formatDateTime } = useI18n();
   const [failed, setFailed] = useState(false);
   const [removing, setRemoving] = useState(false);
@@ -735,8 +757,7 @@ function Replies({ tenant, client, scan, language, editable }: { tenant: Members
               <span className="scan__buttons">
                 {(['xlsx', 'html'] as const).map((f) => (
                   <button key={f} type="button" className="button-quiet" onClick={() => get(r.id, f)}>
-                    {t(f === 'xlsx' ? 'scans.excel' : 'scans.page')}
-                    {' '}
+                    {t(f === 'xlsx' ? 'scans.excel' : 'scans.page')}{' '}
                     <span className="visually-hidden">{t('scans.replyNo').replace('{n}', String(r.number))}</span>
                   </button>
                 ))}

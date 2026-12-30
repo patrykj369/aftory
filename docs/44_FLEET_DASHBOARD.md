@@ -14,7 +14,7 @@ Raporty cykliczne i snapshoty to PSCP-049 ([docs/45](45_FLEET_REPORTS.md)).
 
 | Ekran | Treść |
 |---|---|
-| Instalacje (`/installations`) | **Stan instalacji:** liczba w zakresie, serwery z aktualnym dowodem „N z M” i cztery grupy liczników: aktualizacje, wsparcie, dowody, serwery. Każdy licznik filtruje listę. **Lista:** każda instalacja raz, z klientem, wersją, terminem aktualizacji, wsparciem, dowodami i zgodnością serwerów. Na starcie od najpilniejszej |
+| Instalacje (`/installations`) | **Stan instalacji:** liczba w zakresie, serwery z aktualnym dowodem „N z M” i pięć grup liczników: podatności, aktualizacje, wsparcie, dowody, serwery. Każdy licznik filtruje listę. **Lista:** każda instalacja raz, z klientem, wersją, znanymi podatnościami, terminem aktualizacji albo końcem wsparcia oraz dowodami z niezgodnością serwerów. Na starcie od najpilniejszej |
 | Klienci (`/customers`) | Lista klientów z wyszukiwaniem i liczbą instalacji, formularz dodania zwinięty |
 | Wersje w użyciu (`/installations/versions`) | Dla każdego produktu i kanału: wydania z liczbą serwerów i procentem, oznaczenie wydania zalecanego i EOL oraz osobny pasek „Nieznane” dla serwerów bez aktualnego zweryfikowanego dowodu |
 | Raporty (`/fleet/reports`) | [docs/45](45_FLEET_REPORTS.md) |
@@ -31,7 +31,7 @@ Przegląd ma panel „Wersje u klientów”; każda liczba prowadzi do przefiltr
 - **Grupa adopcji to produkt i kanał**, w którym obowiązuje polityka: kanał instalacji albo domyślny kanał polityki. Bez polityki grupa nie ma kanału, a wsparcie wydań jest `unknown`.
 - **Zaległość to tylko polityka.** Do zaległości należy instalacja z `overdue`, `update_due` albo `eol`. Stan `unknown` nie jest zaległością, tylko luką, i jest liczony w stanie floty. Kolejność: po terminie, EOL, do aktualizacji według najwcześniejszego terminu (brak terminu na końcu).
 - **Termin i cel z polityki.** `updateDeadline` to najwcześniejszy termin wśród węzłów, które muszą się zaktualizować. `supportUntil` to najwcześniejszy koniec wsparcia wśród potwierdzonych wydań. `recommendedRelease` to wydanie zalecane kanału.
-- **Bez CVE.** Odpowiedź nie ma pól o podatnościach ani znaleziskach. Ekran mówi to wprost i linkuje do widoku podatności. EOL i zaległość nie są podatnością (docs/42).
+- **Podatności osobno.** Aktualizacja, wsparcie i dowody nie zależą od podatności, a EOL i zaległość nie są podatnością (docs/42). Od PSCP-172 lista pokazuje też stan znanych podatności, policzony osobno i tylko na pytanie ([docs/113](113_KNOWN_VULNERABILITIES.md)). Wcześniej odpowiedź celowo nie miała o nich nic.
 
 Logika jest w `Domain/InstalledBase/FleetRollup` (czyste funkcje nad wynikami `FleetRules`), a API tylko filtruje, stronicuje i dokleja nazwy.
 
@@ -43,6 +43,8 @@ Logika jest w `Domain/InstalledBase/FleetRollup` (czyste funkcje nad wynikami `F
 |---|---|
 | `productId`, `customerId` | Zakres. Wpływa na sumy, adopcję i listę |
 | `freshness`, `consistency`, `support`, `update` | Filtr listy; nieznana wartość daje 400 |
+| `vulnerabilities=true` | Dodaje stan znanych podatności ([docs/113](113_KNOWN_VULNERABILITIES.md)) |
+| `vulnerability` | Filtr listy: `affected`, `undecided`, `to_assess`, `none` |
 | `environment` | Filtr listy: środowisko |
 | `q` | Filtr listy: część nazwy instalacji, klienta albo produktu |
 | `backlog=true` | Lista tylko z zaległościami, od najpilniejszej |

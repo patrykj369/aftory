@@ -1,13 +1,37 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // The tools above a list (PSCP-139, docs/63 §14): one search field, a few selects, an order. The same on every list, so what
 // a person learns on one works on all. Filters live in the address (router.tsx, useFilters).
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Children, isValidElement, useEffect, useId, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { useI18n } from '../i18n/I18nProvider';
 
+/** A phone shows the search and one button for the rest, with how many filters are set, so the list starts on the first screen. */
 export function ListTools({ children }: { children: ReactNode }) {
+  const { t } = useI18n();
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  const all = Children.toArray(children);
+  const search = all.filter((c) => isValidElement(c) && c.type === SearchField);
+  const rest = all.filter((c) => !search.includes(c));
+  const set = rest.filter(
+    (c) =>
+      isValidElement(c) &&
+      ((c.type === FilterSelect && (c.props as ComponentProps<typeof FilterSelect>).value) ||
+        (c.type === FilterToggle && (c.props as ComponentProps<typeof FilterToggle>).pressed)),
+  ).length;
   return (
     <div className="list-tools" role="search">
-      {children}
+      {search}
+      {rest.length > 0 && (
+        <>
+          <button type="button" className="list-tools__toggle list-tools__more" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
+            {t('list.filters')}
+            {set > 0 && <span className="list-tools__count">{set}</span>}
+          </button>
+          <div id={id} className={open ? 'list-tools__rest is-open' : 'list-tools__rest'}>
+            {rest}
+          </div>
+        </>
+      )}
     </div>
   );
 }

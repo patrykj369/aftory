@@ -53,7 +53,7 @@ Bez stałych cykli wydań: funkcje powstają po kolei, każda jako osobne zadani
 
 | ID | P | Zadanie | Zależności | AC / wymagania |
 |---|---|---|---|---|
-| PSCP-171 | P1 | Poprawki po audycie całej aplikacji: odpowiedzi na skany klientów, ponowne wysłanie webhooka, zalew odmów w audycie, temperatura dla modeli AI, zamknięcie pustej kampanii, wyszukiwanie na listach, limit prób hasła domeny, dostępność | 169, 086, 087, 072, 034, 156 | Polecenie właściciela, 2026-12-30: „popraw wszystkie wykazane błędy”. [docs/112](docs/112_CUSTOMER_SCANS.md) §3, [docs/35](docs/35_CAMPAIGN_CLOSURE.md), [docs/47](docs/47_THREAT_MODEL.md), [docs/72](docs/72_AI_ADAPTERS.md), [docs/105](docs/105_LOCAL_ACCOUNTS.md). Otwarte: akceptacja PR |
+| PSCP-172 | P1 | Poprawki po audycie wizualnym i UX: stan znanych podatności na liście instalacji, klienci w alertach i ich kolejność, liczby na Przeglądzie, jeden planer luk, pytanie przed usunięciem, dodawanie w nagłówku, tabele na laptopie, krótsze ekrany na telefonie | 171, 139, 143, 149 | Polecenie właściciela, 2026-12-30: „popraw wszystkie wykryte problemy”. [docs/113](docs/113_KNOWN_VULNERABILITIES.md), [docs/63](docs/63_DESIGN_SYSTEM_UI.md) §17, [docs/99](docs/99_GAP_PLANNER.md), T-STAND-01, T-STAND-02. Otwarte: akceptacja PR |
 
 
 Wszystkie pozycje M6 z 2026-12-10 są w DONE_TASKS.md (ostatnia PSCP-089, 2026-12-15). Sekcja P1 funkcji jest zamknięta (PSCP-064 w DONE, 2026-12-16). 2026-12-17 właściciel wybrał PSCP-070/071 (design system w aplikacji, docs/63); etap 1 scalony (PR #66), etapy 2–4 w PR #67; oba wiersze są w DONE_TASKS.md.

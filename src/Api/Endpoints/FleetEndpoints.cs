@@ -30,14 +30,19 @@ internal static class FleetEndpoints
     public sealed record InstallationFleetDto(Guid InstallationId, string Freshness, string Consistency, string SupportState, string UpdateState,
         IReadOnlyList<string> Reasons, int NodesInScope, int NodesFresh, IReadOnlyList<ReleaseCountDto> Releases, DateTimeOffset? ValidUntil,
         IReadOnlyList<FleetNodeDto> Nodes, IReadOnlyList<ChangeDto> Changes, IReadOnlyList<RecordedDto> History, string Algorithm,
-        int EvidencePolicyRevision, int? LifecyclePolicyRevision, DateTimeOffset EvaluatedAt);
+        int EvidencePolicyRevision, int? LifecyclePolicyRevision, DateTimeOffset EvaluatedAt, StandingDto? Vulnerabilities);
+
+    /// <summary>Known vulnerabilities at one installation (PSCP-172, docs/113).</summary>
+    public sealed record StandingDto(string State, IReadOnlyList<string> Affected, IReadOnlyList<string> Undecided, int ToAssess);
+
+    public sealed record StandingTotalsDto(IReadOnlyDictionary<string, int> Installations, IReadOnlyDictionary<string, int> Customers, int Considered, int More);
 
     public sealed record NamedRef(Guid Id, string Name);
 
     public sealed record FleetRowDto(Guid InstallationId, string InstallationExternalId, NamedRef Customer, NamedRef Product, string? Channel,
         string Freshness, string Consistency, string SupportState, string UpdateState, IReadOnlyList<string> Reasons, int NodesInScope, int NodesFresh,
         DateTimeOffset? ValidUntil, int? LifecyclePolicyRevision, DateTimeOffset? UpdateDeadline, DateTimeOffset? SupportUntil,
-        ReleaseRefDto? RecommendedRelease, string Environment, IReadOnlyList<ReleaseCountDto> Releases);
+        ReleaseRefDto? RecommendedRelease, string Environment, IReadOnlyList<ReleaseCountDto> Releases, StandingDto? Vulnerabilities);
 
     public sealed record AdoptionReleaseDto(ReleaseRefDto Release, int Nodes, int Installations, string SupportState, DateTimeOffset? SupportUntil,
         bool Recommended);
@@ -48,11 +53,12 @@ internal static class FleetEndpoints
     public sealed record FleetDto(int Installations, bool Truncated, int NodesInScope, int NodesFresh, IReadOnlyDictionary<string, int> Freshness,
         IReadOnlyDictionary<string, int> Consistency, IReadOnlyDictionary<string, int> SupportState, IReadOnlyDictionary<string, int> UpdateState,
         IReadOnlyList<AdoptionDto> Adoption, int Backlog, int Matching, IReadOnlyList<FleetRowDto> Items, string? NextCursor, string Algorithm,
-        int EvidencePolicyRevision, DateTimeOffset EvaluatedAt);
+        int EvidencePolicyRevision, DateTimeOffset EvaluatedAt, StandingTotalsDto? Vulnerabilities);
 
     public static IEndpointRouteBuilder MapFleetEndpoints(this IEndpointRouteBuilder app)
     {
-        app.MapGet("/api/v1/installations/{installationId:guid}/fleet", async (Guid installationId, FleetEvaluator fleet, AftoryDbContext db,
+        app.MapGet("/api/v1/installations/{installationId:guid}/fleet", async (Guid installationId, FleetEvaluator fleet,
+                VulnerabilityStandings standings, AftoryDbContext db,
                 CancellationToken ct) =>
             {
                 var current = await fleet.CurrentAsync([installationId], ct);
@@ -78,16 +84,18 @@ internal static class FleetEndpoints
                         W(c.Kind), c.At))],
                     [.. history.Select(h => new RecordedDto(h.Id, W(h.Freshness), W(h.Consistency), W(h.Support), W(h.Update), h.Reasons, h.NodesInScope,
                         h.NodesFresh, h.LifecyclePolicyRevision, h.Trigger, h.EvaluatedAt))],
-                    FleetRules.Algorithm, view.EvidencePolicyRevision, view.LifecyclePolicyRevision, view.EvaluatedAt));
+                    FleetRules.Algorithm, view.EvidencePolicyRevision, view.LifecyclePolicyRevision, view.EvaluatedAt,
+                    ToDto((await standings.ForAsync([installationId], ct)).Installations.GetValueOrDefault(installationId))));
             })
             .WithName("GetInstallationFleet").WithTags("Fleet").RequireTenant(Roles.All).WithinProducts();
 
         app.MapGet("/api/v1/fleet", async (Guid? productId, Guid? customerId, string? freshness, string? consistency, string? support, string? update,
-                string? environment, bool? backlog, string? q, string? sort, bool? desc, string? cursor, int? limit, FleetEvaluator fleet, AftoryDbContext db,
-                CancellationToken ct) =>
+                string? environment, bool? backlog, string? q, string? sort, bool? desc, string? cursor, int? limit, bool? vulnerabilities, string? vulnerability,
+                FleetEvaluator fleet, VulnerabilityStandings standings, AftoryDbContext db, CancellationToken ct) =>
             {
                 var bad = Invalid<Freshness>(freshness) ?? Invalid<Consistency>(consistency) ?? Invalid<SupportState>(support)
-                    ?? Invalid<UpdateState>(update) ?? Invalid<InstallationEnvironment>(environment);
+                    ?? Invalid<UpdateState>(update) ?? Invalid<InstallationEnvironment>(environment)
+                    ?? Invalid<VulnerabilityStanding>(vulnerability);
                 if (bad is not null)
                 {
                     return Problems.BadRequest($"Unknown state '{bad}'.");
@@ -118,6 +126,8 @@ internal static class FleetEndpoints
                 var summary = await fleet.SummaryAsync(new FleetFilter(productId, customerId), ct);
 
                 var scope = summary.Items.Select(i => i.InstallationId).ToList();
+                // Asked for on its own: it evaluates every known vulnerability, which the other columns do not need.
+                var standing = vulnerabilities is true || vulnerability is not null ? await standings.ForAsync(scope, ct) : null;
                 var names = await db.Installations.AsNoTracking().Where(i => scope.Contains(i.Id))
                     .Join(db.Customers, i => i.CustomerId, c => c.Id, (i, c) => new { i.Id, i.ExternalId, i.Environment, i.CustomerId, CustomerName = c.Name, CustomerExternalId = c.ExternalId })
                     .ToDictionaryAsync(x => x.Id, ct);
@@ -131,6 +141,7 @@ internal static class FleetEndpoints
                     (freshness is null || W(i.Result.Freshness) == freshness) && (consistency is null || W(i.Result.Consistency) == consistency)
                     && (support is null || W(i.Result.Support) == support) && (update is null || W(i.Result.Update) == update)
                     && (environment is null || W(names[i.InstallationId].Environment) == environment)
+                    && (vulnerability is null || (standing!.Installations.TryGetValue(i.InstallationId, out var known) && W(known.State) == vulnerability))
                     && (backlog is not true || FleetRollup.InBacklog(i.Result))
                     && (wanted.Length == 0 || Holds(names[i.InstallationId].ExternalId) || Holds(names[i.InstallationId].CustomerName)
                         || Holds(names[i.InstallationId].CustomerExternalId) || Holds(products[i.ProductId]))).ToList();
@@ -173,15 +184,21 @@ internal static class FleetEndpoints
                             new NamedRef(i.ProductId, products.GetValueOrDefault(i.ProductId, "")), i.Channel, W(r.Freshness), W(r.Consistency),
                             W(r.Support), W(r.Update), r.Reasons, r.NodesInScope, r.NodesFresh, r.ValidUntil, i.LifecyclePolicyRevision,
                             FleetRollup.UpdateDeadline(r), FleetRollup.SupportUntil(r), Ref(FleetRollup.RecommendedRelease(r)),
-                            W(n.Environment), [.. r.Releases.OrderByDescending(x => x.Value).Select(x => new ReleaseCountDto(releases[x.Key], x.Value))]);
+                            W(n.Environment), [.. r.Releases.OrderByDescending(x => x.Value).Select(x => new ReleaseCountDto(releases[x.Key], x.Value))],
+                            ToDto(standing?.Installations.GetValueOrDefault(i.InstallationId)));
                     })],
                     offset + take < matching.Count ? Cursor.Encode((offset + take).ToString(CultureInfo.InvariantCulture)) : null,
-                    FleetRules.Algorithm, summary.EvidencePolicyRevision, summary.EvaluatedAt));
+                    FleetRules.Algorithm, summary.EvidencePolicyRevision, summary.EvaluatedAt,
+                    standing is null ? null : new StandingTotalsDto(States(standing.InstallationsIn), States(standing.CustomersIn), standing.Considered, standing.More)));
             })
             .WithName("GetFleet").WithTags("Fleet").RequireTenant(Roles.All).WithinProducts();
 
         return app;
     }
+
+    private static Dictionary<string, int> States(Func<VulnerabilityStanding, int> count) => Enum.GetValues<VulnerabilityStanding>().ToDictionary(W, count);
+
+    private static StandingDto? ToDto(InstallationStanding? s) => s is null ? null : new(W(s.State), s.Affected, s.Undecided, s.ToAssess);
 
     private static string? Invalid<T>(string? value) where T : struct, Enum =>
         value is null || Enum.GetValues<T>().Any(v => W(v) == value) ? null : value;

@@ -155,8 +155,16 @@ describe('Vulnerabilities', () => {
   it('says where the library runs, filters by it and links the measurement that shows it (PSCP-166)', async () => {
     const loaded = { state: 'loaded' as const, reason: 'seen_loaded', watchedDays: 3, seenAt: '2026-12-01T10:00:00Z', observationId: 'o-9' };
     const notSeen = { state: 'not_seen' as const, reason: 'not_seen_loaded', watchedDays: 12, seenAt: null, observationId: null };
-    const summary = { libraries: ['Newtonsoft.Json 12.0.3'], totals: { loaded: 1, unknown: 0, too_early: 0, not_seen: 1 }, loadedCustomers: 1, enoughDays: 7, algorithm: 'library-use-v1' };
-    const page = pageOf([row('inst-1', { libraryUse: loaded }), row('inst-2', { libraryUse: notSeen }), row('inst-3', { state: 'fixed', libraryUse: null })], { libraryUse: summary });
+    const summary = {
+      libraries: ['Newtonsoft.Json 12.0.3'],
+      totals: { loaded: 1, unknown: 0, too_early: 0, not_seen: 1 },
+      loadedCustomers: 1,
+      enoughDays: 7,
+      algorithm: 'library-use-v1',
+    };
+    const page = pageOf([row('inst-1', { libraryUse: loaded }), row('inst-2', { libraryUse: notSeen }), row('inst-3', { state: 'fixed', libraryUse: null })], {
+      libraryUse: summary,
+    });
     const api = renderPage(client({ listExposures: vi.fn(() => Promise.resolve(page)) }));
     check('CVE-2026-1234');
 
@@ -164,7 +172,11 @@ describe('Vulnerabilities', () => {
     expect(within(use).getByText('Newtonsoft.Json 12.0.3')).toBeTruthy();
     expect(within(use).queryByRole('button', { name: /Not known/ })).toBeNull();
     const cells = (name: string) => within(screen.getByText(name).closest('tr') as HTMLElement);
-    expect(cells('inst-1').getByRole('link', { name: /Measurement of/ }).getAttribute('href')).toBe('/evidence/o-9');
+    expect(
+      cells('inst-1')
+        .getByRole('link', { name: /Measurement of/ })
+        .getAttribute('href'),
+    ).toBe('/evidence/o-9');
     expect(cells('inst-2').getByText('No measurement shows it. Days watched: 12.')).toBeTruthy();
     // Not loaded is no good news: the installation is still affected, and the text says so.
     expect(cells('inst-2').getByText('Affected')).toBeTruthy();

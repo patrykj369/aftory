@@ -105,7 +105,7 @@ export function ApiTokens({ tenant, client = tokensApi }: { tenant: Membership; 
           <section className="panel" aria-labelledby="tokens-use">
             <h2 id="tokens-use">{t('tokens.useTitle')}</h2>
             <p className="hint">{t('tokens.useHint')}</p>
-            <pre className="code-sample" tabIndex={0} role="region" aria-label={t('tokens.useTitle')}>
+            <pre className="code-sample" tabIndex={0} role="group" aria-label={t('tokens.useTitle')}>
               <code>{`curl -H "Authorization: Bearer aft_pat_…" \\\n     -H "Accept: application/json" \\\n     ${window.location.origin}/api/v1/products`}</code>
             </pre>
             <p className="hint">{t('tokens.useLimits')}</p>

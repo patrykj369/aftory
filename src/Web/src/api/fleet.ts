@@ -23,6 +23,27 @@ export type FleetReason =
   | 'rollout_without_deadline'
   | 'no_node_on_recommended';
 
+export const standingStates = ['affected', 'undecided', 'to_assess', 'none'] as const;
+/** Where an installation stands with every known vulnerability of its product, worst first (PSCP-172, docs/113). */
+export type StandingState = (typeof standingStates)[number];
+
+export interface Standing {
+  state: StandingState;
+  affected: string[];
+  undecided: string[];
+  /** Reported for what runs there, assessed by nobody. */
+  toAssess: number;
+}
+
+export interface StandingTotals {
+  installations: Record<StandingState, number>;
+  /** Each customer once, by the worst installation. */
+  customers: Record<StandingState, number>;
+  considered: number;
+  /** Left out because a product has too many. */
+  more: number;
+}
+
 export interface FleetReleaseRef {
   id: string;
   releaseExternalId: string;
@@ -62,6 +83,7 @@ export interface InstallationFleet {
     trigger: string;
     evaluatedAt: string;
   }[];
+  vulnerabilities: Standing | null;
   algorithm: string;
   evidencePolicyRevision: number;
   lifecyclePolicyRevision: number | null;
@@ -84,6 +106,9 @@ export interface FleetQuery {
   update?: UpdateState;
   environment?: Environment;
   backlog?: boolean;
+  /** Asks also for the state of known vulnerabilities; it costs more, so only the screens that show it ask. */
+  vulnerabilities?: boolean;
+  vulnerability?: StandingState;
   /** A part of the installation's identifier, its customer or its product. */
   q?: string;
   sort?: InstallationSort;
@@ -111,6 +136,8 @@ export interface FleetRow {
   supportUntil: string | null;
   recommendedRelease: FleetReleaseRef | null;
   environment: Environment;
+  /** Null when the question did not ask for it. */
+  vulnerabilities: Standing | null;
   /** What the servers verifiably run; empty when nothing is known. */
   releases: { release: FleetReleaseRef; nodes: number }[];
 }
@@ -136,6 +163,7 @@ export interface Fleet {
   consistency: Record<Consistency, number>;
   supportState: Record<SupportState, number>;
   updateState: Record<UpdateState, number>;
+  vulnerabilities: StandingTotals | null;
   adoption: AdoptionGroup[];
   /** Installations of the scope that have to move, whatever the filters. */
   backlog: number;

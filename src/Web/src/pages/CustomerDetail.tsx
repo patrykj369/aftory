@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { ApiError } from '../api/client';
+import { getFleet, type Standing } from '../api/fleet';
 import type { Membership } from '../api/identity';
 import * as baseApi from '../api/installedBase';
 import type { Customer, HistoryEvent, Installation } from '../api/installedBase';
@@ -24,7 +25,17 @@ type Load<T> = { kind: 'loading' } | { kind: 'missing' } | { kind: 'failed' } | 
 const tabs = ['installations', 'contact', 'settings'] as const;
 type Tab = (typeof tabs)[number];
 
-export function CustomerDetail({ tenant, customerId, client = baseApi }: { tenant: Membership; customerId: string; client?: Api }) {
+export function CustomerDetail({
+  tenant,
+  customerId,
+  client = baseApi,
+  loadFleet = getFleet,
+}: {
+  tenant: Membership;
+  customerId: string;
+  client?: Api;
+  loadFleet?: typeof getFleet;
+}) {
   const { t, formatDateTime } = useI18n();
   const asked = useSearchParam('tab');
   const tab: Tab = tabs.find((x) => x === asked) ?? 'installations';
@@ -32,6 +43,7 @@ export function CustomerDetail({ tenant, customerId, client = baseApi }: { tenan
   const [customer, setCustomer] = useState<Load<Customer>>({ kind: 'loading' });
   const [installations, setInstallations] = useState<Installation[] | null>(null);
   const [history, setHistory] = useState<HistoryEvent[] | null>(null);
+  const [standings, setStandings] = useState<ReadonlyMap<string, Standing | null> | undefined>();
   const [version, setVersion] = useState(0);
   const reload = useCallback(() => setVersion((v) => v + 1), []);
 
@@ -46,18 +58,22 @@ export function CustomerDetail({ tenant, customerId, client = baseApi }: { tenan
       (p) => setInstallations(p.items),
       () => undefined,
     );
+    loadFleet(tenant.tenantId, { customerId, vulnerabilities: true, limit: 200 }, signal).then(
+      (f) => setStandings(new Map(f.items.map((i) => [i.installationId, i.vulnerabilities]))),
+      () => undefined,
+    );
     client.customerHistory(tenant.tenantId, customerId, signal).then(
       (p) => setHistory(p.items),
       () => undefined,
     );
     return () => controller.abort();
-  }, [client, tenant.tenantId, customerId, version]);
+  }, [client, loadFleet, tenant.tenantId, customerId, version]);
 
   if (customer.kind === 'missing') {
     return (
       <section className="panel">
         <h1>{t('base.customerMissing')}</h1>
-        <Link href="/installations">{t('base.back')}</Link>
+        <Link href="/customers">{t('customers.back')}</Link>
       </section>
     );
   }
@@ -77,7 +93,7 @@ export function CustomerDetail({ tenant, customerId, client = baseApi }: { tenan
     <>
       <header className="page-header">
         <nav aria-label={t('product.breadcrumb')} className="breadcrumb">
-          <Link href="/installations">{t('base.title')}</Link>
+          <Link href="/customers">{t('customers.title')}</Link>
         </nav>
         <h1>{c.name}</h1>
         <dl className="facts">
@@ -129,7 +145,7 @@ export function CustomerDetail({ tenant, customerId, client = baseApi }: { tenan
             <p className="hint">{t('base.customerInstallationsLead')}</p>
           </div>
           {installations !== null && installations.length === 0 && <p className="hint">{t('base.noInstallations')}</p>}
-          {installations !== null && installations.length > 0 && <InstallationTable items={installations} />}
+          {installations !== null && installations.length > 0 && <InstallationTable items={installations} standings={standings} />}
           {editable && !archived && (
             <div>
               <Link href={`/installations/new?customerId=${c.id}`} className="button-secondary">

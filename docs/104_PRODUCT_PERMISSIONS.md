@@ -51,11 +51,12 @@ Każda tabela organizacji ma opis w `ProductScopes`. Test porównuje opis ze sch
 
 ## 4. Wyjątek w kodzie
 
-`TenantScope.WholeOrganisation()` zdejmuje zakres na jeden krok. Miejsca użycia przypina `CrossTenantInventoryTests`. Jest jedno:
+`TenantScope.WholeOrganisation()` zdejmuje zakres na jeden krok. Miejsca użycia przypina `CrossTenantInventoryTests`. Są dwa:
 
 | Miejsce | Po co | Dlaczego nic nie zdradza |
 |---|---|---|
 | `ReleaseAssessments.ReviseOnceAsync` | Podatność ma jeden rekord na organizację. Osoba może oceniać identyfikator, który dotąd znają tylko cudze produkty | Odpowiedź jest taka sama, czy rekord już był, czy powstał teraz |
+| `CompanyPlanner.ApproveAsync` (PSCP-172) | Zapis zatwierdzonego planu jednej kampanii w `company_plans`, które należą do całej organizacji | Osoba tylko dopisuje to, co sama widziała i zatwierdziła. Zadania powstają wcześniej, w jej zakresie |
 
 ## 5. Co widzi osoba z ograniczeniem
 

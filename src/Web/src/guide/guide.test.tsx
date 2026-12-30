@@ -117,8 +117,8 @@ function Screens() {
           <h2 id="products-title">List</h2>
           {!empty && <Link href={product}>Desk</Link>}
         </section>
-        <section aria-labelledby="create-product-title" data-testid="new">
-          <h2 id="create-product-title">New</h2>
+        <section aria-labelledby="products-new" data-testid="new">
+          <h2 id="products-new">New</h2>
           <details>
             <summary>Add</summary>
           </details>

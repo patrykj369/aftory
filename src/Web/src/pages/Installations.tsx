@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 import { useEffect, useState } from 'react';
 import * as fleetApi from '../api/fleet';
-import { consistencyStates, freshnessStates, installationSorts, supportStates, updateStates } from '../api/fleet';
+import { consistencyStates, freshnessStates, installationSorts, standingStates, supportStates, updateStates } from '../api/fleet';
 import type { Fleet, FleetQuery, FleetRow } from '../api/fleet';
 import type { Membership } from '../api/identity';
 import * as baseApi from '../api/installedBase';
@@ -14,6 +14,7 @@ import { consistencyTag, freshnessTag } from '../components/FleetPanel';
 import { InstallationTable } from '../components/InstallationTable';
 import { FilterNote, FilterSelect, FilterToggle, ListTools, SearchField, SortSelect, SortTh } from '../components/ListTools';
 import { supportTag, updateTag } from '../components/ReleaseLifecycle';
+import { StandingCell, StandingNote, standingTag } from '../components/Standing';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
 import { Link, useFilters } from '../router';
@@ -32,36 +33,43 @@ const defaultClient: InstallationsClient = {
 
 /** One count group: its query key, the totals field, the states in order, their tags and label prefix. */
 const groups: {
-  key: 'update' | 'support' | 'freshness' | 'consistency';
-  field: 'updateState' | 'supportState' | 'freshness' | 'consistency';
-  states: string[];
+  key: 'vulnerability' | 'update' | 'support' | 'freshness' | 'consistency';
+  counts: (f: Fleet) => Record<string, number> | undefined;
+  states: readonly string[];
   tag: Record<string, string>;
   label: string;
 }[] = [
   {
+    key: 'vulnerability',
+    counts: (f) => f.vulnerabilities?.installations,
+    states: standingStates,
+    tag: standingTag,
+    label: 'standing',
+  },
+  {
     key: 'update',
-    field: 'updateState',
+    counts: (f) => f.updateState,
     states: updateStates,
     tag: updateTag,
     label: 'support.update',
   },
   {
     key: 'support',
-    field: 'supportState',
+    counts: (f) => f.supportState,
     states: supportStates,
     tag: supportTag,
     label: 'support.state',
   },
   {
     key: 'freshness',
-    field: 'freshness',
+    counts: (f) => f.freshness,
     states: freshnessStates,
     tag: freshnessTag,
     label: 'fleet.freshness',
   },
   {
     key: 'consistency',
-    field: 'consistency',
+    counts: (f) => f.consistency,
     states: consistencyStates,
     tag: consistencyTag,
     label: 'fleet.consistency',
@@ -71,26 +79,41 @@ const groups: {
 const environments = ['production', 'staging', 'test', 'other'] as const;
 
 /** Everything the address may say about the list; the first two are its scope, which the counts follow. */
-const keys = ['productId', 'customerId', 'update', 'support', 'freshness', 'consistency', 'environment', 'backlog', 'q', 'sort', 'desc'] as const;
+const keys = [
+  'productId',
+  'customerId',
+  'vulnerability',
+  'update',
+  'support',
+  'freshness',
+  'consistency',
+  'environment',
+  'backlog',
+  'q',
+  'sort',
+  'desc',
+] as const;
 type Filters = Partial<Record<(typeof keys)[number], string>>;
 
-const pageSize = 20;
+/** Half as many at a time on a phone, where every installation is a card. */
+const pageSize = () => (window.matchMedia?.('(max-width: 760px)').matches ? 10 : 20);
 
 const asked = (f: Filters): FleetQuery =>
   ({
     ...f,
+    vulnerabilities: true,
     backlog: f.backlog === 'true' || undefined,
     desc: f.desc === 'true' || undefined,
     sort: f.sort ?? 'urgency',
-    limit: pageSize,
+    limit: pageSize(),
   }) as FleetQuery;
 
 type Load<T> = { kind: 'loading' } | { kind: 'failed' } | { kind: 'ready'; value: T };
 
 /**
- * The one list of installations (WF-07, FR-020–028, PSCP-139, docs/44): what runs where, whether it is up to date by the
- * release policy, how fresh the evidence is and whether servers agree. Every count is over the whole scope; the filters only
- * narrow the list. Nothing here is about vulnerabilities, which have their own view.
+ * The one list of installations (WF-07, FR-020–028, PSCP-139, docs/44): what runs where, which known
+ * vulnerabilities affect it (PSCP-172), whether it is up to date by the release policy, how fresh the evidence is and whether
+ * servers agree. Every count is over the whole scope; the filters only narrow the list.
  */
 export function Installations({ tenant, client = defaultClient }: { tenant: Membership; client?: InstallationsClient }) {
   const { t, formatDateTime } = useI18n();
@@ -157,6 +180,7 @@ export function Installations({ tenant, client = defaultClient }: { tenant: Memb
       q: '',
       backlog: '',
       environment: '',
+      vulnerability: '',
       update: '',
       support: '',
       freshness: '',
@@ -169,17 +193,21 @@ export function Installations({ tenant, client = defaultClient }: { tenant: Memb
       <header className="page-header">
         <h1>{t('dash.title')}</h1>
         <p className="lead">{t('dash.lead')}</p>
+        {(canEditRegistry(tenant) || canEditOrganisation(tenant)) && (
+          <div className="page-add actions-row">
+            {canEditOrganisation(tenant) && (
+              <Link href="/installations/import" className="button-secondary">
+                {t('base.import')}
+              </Link>
+            )}
+            {canEditRegistry(tenant) && (
+              <Link href="/installations/new" className="button-primary">
+                {t('base.addInstallation')}
+              </Link>
+            )}
+          </div>
+        )}
         <p className="actions-row">
-          {canEditRegistry(tenant) && (
-            <Link href="/installations/new" className="button-primary">
-              {t('base.addInstallation')}
-            </Link>
-          )}
-          {canEditOrganisation(tenant) && (
-            <Link href="/installations/import" className="button-secondary">
-              {t('base.import')}
-            </Link>
-          )}
           <Link href={questionHref('stale_evidence')}>{t('questions.q.stale_evidence')}</Link>
           <Link
             href={summaryHref({
@@ -217,7 +245,7 @@ export function Installations({ tenant, client = defaultClient }: { tenant: Memb
                   </h3>
                   <ul>
                     {g.states.map((s) => {
-                      const count = (f[g.field] as Record<string, number>)[s] ?? 0;
+                      const count = g.counts(f)?.[s] ?? 0;
                       const pressed = filters[g.key] === s;
                       if (count === 0 && !pressed) return null;
                       return (
@@ -235,8 +263,9 @@ export function Installations({ tenant, client = defaultClient }: { tenant: Memb
             </div>
             <p className="hint">
               {t('overview.evaluatedAt').replace('{time}', formatDateTime(new Date(f.evaluatedAt)))}
-              {f.truncated && ` ${t('dash.truncated')}`} {t('dash.notCve')}
+              {f.truncated && ` ${t('dash.truncated')}`}
             </p>
+            {f.vulnerabilities && <StandingNote totals={f.vulnerabilities} />}
           </>
         )}
       </section>
@@ -334,21 +363,22 @@ function StateTable({ rows, sort, desc, onSort }: { rows: FleetRow[]; sort: stri
               {t('base.customer')}
             </SortTh>
             <th scope="col">{t('dash.version')}</th>
+            <th scope="col">{t('dash.group.vulnerability')}</th>
             <SortTh by="urgency" {...heading}>
               {t('dash.group.update')}
             </SortTh>
-            <th scope="col">{t('dash.group.support')}</th>
             <th scope="col">{t('dash.group.freshness')}</th>
-            <th scope="col">{t('dash.group.consistency')}</th>
           </tr>
         </thead>
         <tbody>
           {rows.map((r) => {
             const toMove = r.updateState === 'overdue' || r.updateState === 'update_due' || r.supportState === 'eol';
             const more = r.releases.length - 2;
+            // Without a version nothing below can be said, so the lack is named once, in the last column.
+            const unknown = r.updateState === 'unknown' && r.supportState === 'unknown';
             return (
               <tr key={r.installationId}>
-                <td>
+                <td className="cell-line">
                   <Link href={`/installations/${r.installationId}`} className="mono">
                     {r.installationExternalId}
                   </Link>
@@ -373,28 +403,36 @@ function StateTable({ rows, sort, desc, onSort }: { rows: FleetRow[]; sort: stri
                     <span className="hint observation__sub">{t('dash.recommendedIs').replace('{version}', r.recommendedRelease.versionLabel)}</span>
                   )}
                 </td>
+                <td data-label={t('dash.group.vulnerability')}>
+                  <StandingCell standing={r.vulnerabilities} />
+                </td>
                 <td data-label={t('dash.group.update')}>
-                  <span className={updateTag[r.updateState]}>{t(`support.update.${r.updateState}` as MessageKey)}</span>
-                  {r.updateDeadline && (
-                    <span className="hint observation__sub">{t('dash.deadline').replace('{date}', formatDate(new Date(r.updateDeadline)))}</span>
+                  {unknown ? (
+                    <span className="hint">{t(r.releases.length === 0 ? 'dash.needsVersion' : 'dash.noPolicy')}</span>
+                  ) : (
+                    <>
+                      <span className={updateTag[r.updateState]}>{t(`support.update.${r.updateState}` as MessageKey)}</span>
+                      {r.updateDeadline && (
+                        <span className="hint observation__sub">{t('dash.deadline').replace('{date}', formatDate(new Date(r.updateDeadline)))}</span>
+                      )}
+                      {r.supportState === 'eol' && (
+                        <span className="hint observation__sub">
+                          {r.supportUntil ? t('dash.supportEnded').replace('{date}', formatDate(new Date(r.supportUntil))) : t('support.state.eol')}
+                        </span>
+                      )}
+                    </>
                   )}
                 </td>
-                <td data-label={t('dash.group.support')}>
-                  <span className={supportTag[r.supportState]}>{t(`support.state.${r.supportState}` as MessageKey)}</span>
-                  {r.supportState === 'eol' && r.supportUntil && (
-                    <span className="hint observation__sub">{t('dash.supportEnded').replace('{date}', formatDate(new Date(r.supportUntil)))}</span>
-                  )}
-                </td>
-                <td data-label={t('dash.group.freshness')}>
+                <td className="cell-line" data-label={t('dash.group.freshness')}>
                   <span className={freshnessTag[r.freshness]}>{t(`fleet.freshness.${r.freshness}` as MessageKey)}</span>
                   <span className="hint observation__sub">
                     {r.nodesInScope === 0
                       ? t('dash.noServers')
                       : t('fleet.coverageValue').replace('{fresh}', String(r.nodesFresh)).replace('{total}', String(r.nodesInScope))}
                   </span>
-                </td>
-                <td data-label={t('dash.group.consistency')}>
-                  <span className={consistencyTag[r.consistency]}>{t(`fleet.consistency.${r.consistency}` as MessageKey)}</span>
+                  {(r.consistency === 'rollout' || r.consistency === 'divergent') && (
+                    <span className={consistencyTag[r.consistency]}>{t(`fleet.consistency.${r.consistency}` as MessageKey)}</span>
+                  )}
                 </td>
               </tr>
             );

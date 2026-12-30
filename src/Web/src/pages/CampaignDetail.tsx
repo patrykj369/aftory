@@ -525,7 +525,7 @@ function ScopeTable({
                 {excepted?.has(r.installationId) && groupOf(r.state) !== 'resolved' && <span className="tag tag--info">{t('campaign.excepted')}</span>}
                 <span className="observation__sub">{t(`exposure.reason.${r.reason}` as MessageKey)}</span>
                 {/* Only where it helps to choose whom to call first. */}
-                {r.libraryUse?.state === 'loaded' && <LibraryUseLine use={r.libraryUse} flush />}
+                {r.libraryUse?.state === 'loaded' && <LibraryUseLine use={r.libraryUse} />}
               </td>
               {next && (
                 <td data-label={t('campaign.next')}>
